@@ -759,11 +759,11 @@ namespace adsim {
   //    flux is single valued, as check 1, also across the layer interface and
   //    when the mole fractions sum to 1 + 1e-6.
   //
-  // Measured: cell sums at most 1.4e-15, species sums at most 3e-16.
+  // Measured: cell sums at most 4.3e-16, species sums at most 9.2e-17.
   //
   // GUARD: the residuals differ from those of the Ramshaw closure by a
-  // sizeable fraction (measured 2.6e-2 of the largest), so the
-  // Maxwell-Stefan path really runs.
+  // sizeable fraction (measured 0.21 of the largest), so the Maxwell-Stefan
+  // path really runs.
   TEST(PerComponentDispersion, MaxwellStefanFluxesSumToZeroInEveryCell) {
     for (double sum_error : {0.0, 1e-6}) {
       Column c;
@@ -878,9 +878,9 @@ namespace adsim {
   //     check 6 keeps the mole fractions summing to 1 to round-off, and its
   //     profiles differ from the Ramshaw closure's.
   //
-  // Measured on 40 cells: max |sum y - 1| 1.6e-15; the largest difference
-  // of y_H2 from the Ramshaw run 6.2e-3 at the end of the feed and 8.7e-3 at
-  // the end of the hold (y_N2: 4.7e-3, 6.3e-3).
+  // Measured on 40 cells: max |sum y - 1| 1.3e-15; the largest difference
+  // of y_H2 from the Ramshaw run 6.5e-3 at the end of the feed and 1.8e-3 at
+  // the end of the hold (y_N2: 1.3e-4, 1.4e-5).
   TEST(PerComponentDispersion, MaxwellStefanKeepsTheSumAtOneWhenSolved) {
     const SumResult ramshaw = RunFeedThenHold(40);
     SumResult ms;
