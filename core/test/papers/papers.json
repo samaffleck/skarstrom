@@ -181,6 +181,19 @@
         "The sorption-enhanced runs are recorded, not asserted. The model's conversion has no plateau before breakthrough, and CO2 breaks through after 1.6-3.4 min against the thesis's 4-15 min. A 60 s reading seemed to agree at 1.5 bar, but that is an artefact of the read time.",
         "The open input is the sorbent capacity below 0.05 bar CO2: the thesis's Freundlich fit (0.13 mol/kg at 0.024 bar), its Table 3 and its Henry constant disagree by up to 2x (skarstrom#245)."
       ]
+    },
+    {
+      "id": "fernandez_2015",
+      "label": "Fernández et al. (2015)",
+      "citation": "J. Fernández, P. Marín, F.V. Díez, S. Ordóñez, Coal mine ventilation air methane combustion in a catalytic reverse flow reactor: Influence of emission humidity, Fuel Processing Technology 133 (2015) 202-209.",
+      "doi": "10.1016/j.fuproc.2015.02.005",
+      "system": "Lean CH4 combustion on a Pd/cordierite monolith: isothermal light-off and a bench reverse-flow reactor (monolith catalyst between inert monoliths)",
+      "reference_kind": "measured light-off conversion (Fig. 2), mid-cycle thermocouple profiles (Figs. 3, 4, 6b) and ignition/extinction of 14 experiments (Fig. 7a), all digitised",
+      "findings": [
+        "The engine reproduces the paper's kinetics (Eq. 1) to 0.006 in conversion and the light-off of Fig. 2b, the data they were fitted to, to 0.009-0.033. The dry light-off of Fig. 2a is 40 % slower than the printed constants give: a disagreement inside the paper.",
+        "With the steel tube modelled (2 mm, h_i 30 W/(m2 K), insulated outside), the dry mid-cycle profiles agree to 20-54 K RMSE and the centre temperature to 15-33 K. The wet case of Fig. 6b is 100 K too hot in the centre, as is the paper's own model. Without the tube the adiabatic monolith traps the heat and runs away (above 1250 C). The tube's coupling, an assumption, is the largest factor in the attribution.",
+        "12 of 14 experiments of the stability map are classified correctly. The two misses lie on the stability boundary, where the model stays ignited, as does the paper's model. The decks use Upwind on 64 cells: WENO and van Leer stall on the reaction front (skarstrom#348). The grid-converged model is about 75 K hotter at the peak. Gas-to-solid film mass transfer (skarstrom#347) moves the results by 1 K or less."
+      ]
     }
   ]
 }

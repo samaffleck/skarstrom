@@ -1,0 +1,4 @@
+case,quantity,value,unit,source,note
+RFR_Stability_Dry,lowest_stable_feed_tsw600,5400,ppm,"Sect. 3.3, p. 9: ""at switching time 600 s stable reactor operation is only achieved for methane feed concentration above 5400 ppm""","stated for the dry feed (Fig. 3a context); the map of Fig. 7a has 4500 ppm unstable and 5400 ppm stable at 600 s"
+RFR_Stability_Dry,lowest_stable_feed_tsw100,3600,ppm,"Sect. 3.3, p. 9: ""while at 100 s the reactor is stable for methane concentrations as low as 3600 ppm""","the map of Fig. 7a has 2700 ppm unstable and 3600 ppm stable at 100 s"
+LightOff,activation_energy,80,kJ/mol,"Sect. 3.2, p. 7: ""An activation energy of 80 kJ mol-1 was obtained""","input of the deck (k_w), recorded for provenance"

@@ -257,3 +257,10 @@ fraction drives it. Remedies, from the least intrusive:
   without bound as the component goes to zero, up to the activity floor; make sure the orders, the
   denominator exponents and the units of the constants (bar, not Pa, on the partial-pressure basis) are those
   of the source.
+
+## Validation
+
+The reaction models are validated against the reverse-flow catalytic oxidation of lean methane of Fernández et al. (2015): the light-off of a Pd monolith catalyst, the axial temperature profiles of a bench reverse-flow reactor and its ignition/extinction map. See [Validation](validation.md#fernandez-2015). The decks are the bundled examples `Fernandez2015_LightOff` (a steady catalytic bed) and `Fernandez2015_RFR_Dry` (a reverse-flow reactor).
+
+!!! note "New in 0.19"
+    The example decks `Fernandez2015_LightOff` and `Fernandez2015_RFR_Dry`.
