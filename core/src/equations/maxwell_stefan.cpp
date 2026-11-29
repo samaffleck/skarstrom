@@ -50,6 +50,10 @@ namespace adsim {
 		const ConstMap Ka(K_a, m, m);
 		const ConstMap Kb(K_b, m, m);
 		Map Kf(K_f, m, m);
+		if (!Ka.allFinite() || !Kb.allFinite()) {
+			Kf.setZero();
+			return false;
+		}
 		if (Ka == Kb) {
 			Kf = Ka;
 			return true;

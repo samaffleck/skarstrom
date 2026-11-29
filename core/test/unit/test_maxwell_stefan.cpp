@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numeric>
 #include <vector>
 
@@ -215,6 +216,17 @@ namespace adsim {
 
     const std::vector<double> Z(4, 0.0);
     EXPECT_FALSE(FaceMatrix(A.data(), 0.5, Z.data(), 0.5, 2, F.data()));
+    EXPECT_EQ(F, Z);
+
+    // Non-finite cells (a Newton probe with a non-physical T or P) are
+    // refused, also when both cells hold the same matrix.
+    std::vector<double> N = A;
+    N[1] = std::numeric_limits<double>::quiet_NaN();
+    EXPECT_FALSE(FaceMatrix(N.data(), 0.5, A.data(), 0.5, 2, F.data()));
+    EXPECT_EQ(F, Z);
+    std::vector<double> I = A;
+    I[0] = std::numeric_limits<double>::infinity();
+    EXPECT_FALSE(FaceMatrix(I.data(), 0.5, I.data(), 0.5, 2, F.data()));
     EXPECT_EQ(F, Z);
   }
 

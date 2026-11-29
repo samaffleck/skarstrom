@@ -101,7 +101,9 @@ namespace adsim {
   //    (dy_i - y^_i,f sum_j dy_j). The last component's flux is minus the sum
   //    of the others. The fluxes sum to zero to round-off. Binary: the same
   //    flux as kRamshaw. The kinetic models keep Wilke's D_m,i.
-  // Process-wide; a test that changes it must set kRamshaw again.
+  // Process-wide (an atomic, read once per residual function); change it only
+  // while no run is in progress, and a test that changes it must set
+  // kRamshaw again.
   enum class DispersionClosure { kRamshaw, kFick, kMaxwellStefan };
   void SetDispersionClosureForTesting(DispersionClosure closure);
   DispersionClosure GetDispersionClosureForTesting();

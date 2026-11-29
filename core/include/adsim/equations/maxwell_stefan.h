@@ -36,6 +36,15 @@ namespace adsim {
 	//   alpha [D] + beta I + gamma (delta I + epsilon [D])^-1,
 	// so the mechanical part (beta, and gamma at fixed [D]) acts on every
 	// component alike and only the molecular part couples them.
+	//
+	// ASSUMPTION. For the affine correlations this is the linear-dispersion
+	// split of volume averaging (Quintard, Bletzacker, Chenu and Whitaker,
+	// Chem. Eng. Sci. 61 (2006) 2643: the molecular diffusion matrix plus a
+	// mechanical term times I). The Taylor-Aris form [D] + c [D]^-1 and the
+	// matrix form of the Edwards-Richardson blending term are applied by
+	// analogy and are not taken from a derivation; check them against the
+	// multicomponent Taylor-dispersion literature (e.g. Taylor and Krishna,
+	// Multicomponent Mass Transfer, 1993) before relying on them.
 	struct DispersionForm {
 		double alpha = 0.0;
 		double beta = 0.0;
@@ -66,8 +75,8 @@ namespace adsim {
 	//   K_f = (w_a K_a^-1 + w_b K_b^-1)^-1,   w_a + w_b = 1,
 	// the conductance of the two half cells in series. K_a itself when
 	// K_a == K_b; for m = 1 it is the scalar harmonic mean. Returns false (and
-	// leaves K_f zero) when either matrix is singular or the result is not
-	// finite.
+	// leaves K_f zero) when either matrix is singular or not finite, or the
+	// result is not finite; the dispersion closure then writes NaN fluxes.
 	bool FaceMatrix(const double* K_a, double w_a, const double* K_b, double w_b, int m, double* K_f);
 
 } // namespace adsim

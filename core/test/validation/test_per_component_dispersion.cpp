@@ -824,7 +824,12 @@ namespace adsim {
 
   // 9. Each correlation's DispersionForm, evaluated on the component's own
   //    D_m,i, is the D_ax,i that UpdateComponent writes, in a flowing column
-  //    (so the velocity terms count) of varying composition.
+  //    (so the velocity terms count) of varying composition. Taylor-Aris runs
+  //    on laminate layers, so its channel term counts.
+  //
+  // GUARD: the velocity-dependent part of every form is a sizeable share of
+  // D_ax in some cell (measured: Ruthven 0.86, Edwards-Richardson 0.73,
+  // Wakao-Funazkri 0.07, Taylor-Aris 0.50), so a wrong velocity term fails.
   TEST(PerComponentDispersion, DispersionFormIsTheScalarCorrelation) {
     for (const auto kind : {AxialDispersionType::RUTHVEN, AxialDispersionType::EDWARDS_RICHARDSON,
                             AxialDispersionType::WAKAO_FUNAZKRI, AxialDispersionType::TAYLOR_ARIS}) {
@@ -832,6 +837,9 @@ namespace adsim {
       Column c;
       c.kind = kind;
       BuildColumn(data, c);
+      const bool channels = kind == AxialDispersionType::TAYLOR_ARIS;
+      if (channels)
+        for (auto& layer : data.bed.layers_.layers_) layer.kind_ = LayerKind::Laminate;
       data.cycle.AddStep("Hold");
       Step& step = data.cycle.GetStep("Hold");
       step.step_time_ = 1.0;
@@ -842,9 +850,7 @@ namespace adsim {
           std::move(closed);
       }
       std::string error;
-      // (Taylor-Aris is refused on a packed layer by the deck checks, which
-      // are not run here: there it is molecular diffusion alone.)
-      ASSERT_TRUE(data.EvaluateAllExpressions(error)) << error;
+      ASSERT_TRUE(data.EvaluateAllExpressions(error) && data.PerformChecks(error)) << error;
       data.Initialise();
       data.cycle.step_list_.front().Initialise(data.state);
       auto& s = data.state;
@@ -855,22 +861,29 @@ namespace adsim {
         s.mole_fraction.at(kCO2).var[i] = 0.4 - 0.3 * x;
         s.mole_fraction.at(kN2).var[i] = 0.5 - 0.2 * x;
       }
-      for (size_t f = 0; f < s.velocity.var.size(); ++f) s.velocity.var[f] = 0.02 + 0.01 * std::sin(0.3 * f);
+      // Channels need a faster flow for the Taylor-Aris term to matter.
+      const double u0 = channels ? 0.5 : 0.02;
+      for (size_t f = 0; f < s.velocity.var.size(); ++f) s.velocity.var[f] = u0 * (1.0 + 0.5 * std::sin(0.3 * f));
       s.UpdateIndependentEquations(&data);
 
-      double worst = 0.0;
+      double worst = 0.0, flow_share = 0.0;
       for (const auto& layer : data.bed.layers_.layers_) {
         const auto& model = layer.equations_.dispersion_model_;
         for (int n = layer.domain_.start_index; n <= layer.domain_.end_index; ++n)
           for (const auto& comp : c.components) {
             const double dax = s.component_axial_dispersion.at(comp).var[n];
-            const double form = model->Form(s, n).Scalar(s.molecular_diffusion.at(comp).var[n]);
+            const DispersionForm f = model->Form(s, n);
+            const double dm = s.molecular_diffusion.at(comp).var[n];
+            const double form = f.Scalar(dm);
             ASSERT_GT(dax, 0.0);
             worst = std::max(worst, std::abs(form - dax) / dax);
+            flow_share = std::max(flow_share, (form - f.alpha * dm) / form);  // the part that is not alpha D
           }
       }
-      std::printf("[form, %s] max relative difference %.2e\n", AxialDispersionModeList[static_cast<int>(kind)], worst);
+      std::printf("[form, %s] max relative difference %.2e, velocity share of D_ax up to %.2f\n",
+                  AxialDispersionModeList[static_cast<int>(kind)], worst, flow_share);
       EXPECT_LT(worst, 1e-14);
+      EXPECT_GT(flow_share, 0.02) << "the velocity term is not tested";
     }
   }
 
@@ -888,6 +901,8 @@ namespace adsim {
       ClosureGuard guard(DispersionClosure::kMaxwellStefan);
       ms = RunFeedThenHold(40);
     }
+    ASSERT_EQ(ms.y_h2_end_feed.size(), ramshaw.y_h2_end_feed.size());
+    ASSERT_EQ(ms.y_h2_end_hold.size(), ramshaw.y_h2_end_hold.size());
     auto max_diff = [](const std::vector<double>& a, const std::vector<double>& b) {
       double worst = 0.0;
       for (size_t i = 0; i < a.size(); ++i) worst = std::max(worst, std::abs(a[i] - b[i]));
@@ -900,7 +915,6 @@ namespace adsim {
     std::printf("[Maxwell-Stefan solved] max |sum y - 1| %.2e, bed mean %.2e; max |y_MS - y_Ramshaw| H2 %.2e / %.2e, "
                 "N2 %.2e / %.2e (end of feed / hold)\n",
                 ms.max_error, ms.mean_end_hold, dh2_feed, dh2_hold, dn2_feed, dn2_hold);
-    ASSERT_EQ(ms.y_h2_end_feed.size(), ramshaw.y_h2_end_feed.size());
     EXPECT_LT(ms.max_error, 1e-10);
     EXPECT_LT(std::abs(ms.mean_end_hold), 1e-10);
     EXPECT_GT(std::max(dh2_feed, dh2_hold), 1e-4) << "the Maxwell-Stefan closure gives the Ramshaw profiles";

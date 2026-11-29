@@ -14,6 +14,8 @@
 // STL includes
 #include <vector>
 #include <functional>
+#include <atomic>
+#include <limits>
 #include <algorithm>
 #include <map>
 
@@ -1079,16 +1081,21 @@ namespace adsim {
 
   namespace {
     // SetDispersionClosureForTesting (adsorbent_equations.h).
-    DispersionClosure& DispersionClosureSetting() {
-      static DispersionClosure closure = DispersionClosure::kRamshaw;
+    // Atomic: residuals of runs on other threads read it while a test may
+    // change it. Each residual evaluation reads it once per function.
+    std::atomic<DispersionClosure>& DispersionClosureAtomic() {
+      static std::atomic<DispersionClosure> closure{DispersionClosure::kRamshaw};
       return closure;
     }
+    DispersionClosure DispersionClosureSetting() { return DispersionClosureAtomic().load(std::memory_order_relaxed); }
   } // namespace
 
-  void SetDispersionClosureForTesting(DispersionClosure closure) { DispersionClosureSetting() = closure; }
+  void SetDispersionClosureForTesting(DispersionClosure closure) {
+    DispersionClosureAtomic().store(closure, std::memory_order_relaxed);
+  }
   DispersionClosure GetDispersionClosureForTesting() { return DispersionClosureSetting(); }
   void SetDispersionDriftCorrectionForTesting(bool on) {
-    DispersionClosureSetting() = on ? DispersionClosure::kRamshaw : DispersionClosure::kFick;
+    SetDispersionClosureForTesting(on ? DispersionClosure::kRamshaw : DispersionClosure::kFick);
   }
 
   void UpdateMoleFraction(UserData* udata, Component component) {
@@ -2089,8 +2096,14 @@ namespace adsim {
         const int a = f, b = f + 1;
         if (!disperses[a] || !disperses[b]) continue;
         const double w_b = dx[b] / (dx[a] + dx[b]);
-        if (!FaceMatrix(&K[static_cast<size_t>(a) * mm], 1.0 - w_b, &K[static_cast<size_t>(b) * mm], w_b, m, kf.data()))
+        if (!FaceMatrix(&K[static_cast<size_t>(a) * mm], 1.0 - w_b, &K[static_cast<size_t>(b) * mm], w_b, m, kf.data())) {
+          // A singular or non-finite cell matrix (a Newton probe with a
+          // non-physical T or P) must not read as "no dispersion": a NaN
+          // residual makes the integrator reject the iterate, as a NaN in
+          // the Ramshaw closure's coefficients does.
+          for (int i = 0; i < nc; ++i) flux[i][f] = std::numeric_limits<double>::quiet_NaN();
           continue;
+        }
         // Face differences made to sum to zero, with the normalised mean face
         // mole fractions as weights (as the drift correction's y^_i,f).
         double dy_sum = 0.0;
