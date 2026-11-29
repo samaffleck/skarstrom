@@ -1279,7 +1279,7 @@ namespace adsim {
           }
         }
 
-        E("heat_of_reaction", "heat of reaction", "J/mol", r.heat_of_reaction_, -1e6, 1e6, false);
+        E("heat_of_reaction", "heat of reaction", "J/mol", r.heat_of_reaction_, -1e6, 1e6, true);
         EmplaceEnum(rp + "heat_mode", ra + "heat_mode", "reaction", sub, "heat of reaction mode", r.heat_mode_,
                     "constant,kirchhoff");
         E("heat_reference_temperature", "heat of reaction reference temperature", "K",
