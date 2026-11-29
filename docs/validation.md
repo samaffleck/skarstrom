@@ -60,7 +60,7 @@ A. Arora, M.M.F. Hasan, Flexible oxygen concentrators for medical applications, 
     - paper's optimised model result (simulation, not experiment)
     - paper's optimised model result; recovery net of the O2 product recycled to purge and pressurisation
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/arora_hasan_2021/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/arora_hasan_2021/README.md). Plots: [Reproduced Figures](validation-figures.md#arora-hasan-2021).
+Input decks, assumptions and known discrepancies: [`core/test/papers/arora_hasan_2021/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/arora_hasan_2021/README.md).
 
 ## Casas et al. (2012) / Schell et al. (2012) {#casas-2012}
 
@@ -93,7 +93,7 @@ N. Casas, J. Schell, R. Pini, M. Mazzotti, Fixed bed adsorption of CO2/H2 mixtur
     - approximate experimental value: 'the temperature peak at 110 cm is measured at about 110 s, which corresponds to the H2 breakthrough time observed in Fig. 4'; text value is approximate ('about 110 s')
     - ArrheniusSipsIsotherm with the casas_2012.h constants vs the paper's per-temperature Sips fits
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/casas_2012/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/casas_2012/README.md). Plots: [Reproduced Figures](validation-figures.md#casas-2012).
+Input decks, assumptions and known discrepancies: [`core/test/papers/casas_2012/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/casas_2012/README.md).
 
 ## Ferré et al. (2026) {#ferre-2026}
 
@@ -137,7 +137,7 @@ A. Ferré, C. Wedler, A. Ward, J. Burger, R. Pini, C. Petit, Co-production of hi
     - paper's optimised detailed-model result (simulation)
     - CH4 produced per bed volume per total cycle time (Sect. 4.2)
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/ferre_2026/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ferre_2026/README.md). Plots: [Reproduced Figures](validation-figures.md#ferre-2026).
+Input decks, assumptions and known discrepancies: [`core/test/papers/ferre_2026/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ferre_2026/README.md).
 
 ## Haghpanah et al. (2013) / Glover et al. (2026) {#haghpanah-2013}
 
@@ -214,7 +214,7 @@ R. Haghpanah, A. Majumder, R. Nilam, A. Rajendran, S. Farooq, I.A. Karimi, M. Am
     - Glover's model on Haghpanah's design; printed as the fraction 0.911
     - paper model, WENO on 1000 cells, 500 cycles; design of Table 4
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/haghpanah_2013/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/haghpanah_2013/README.md). Plots: [Reproduced Figures](validation-figures.md#haghpanah-2013).
+Input decks, assumptions and known discrepancies: [`core/test/papers/haghpanah_2013/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/haghpanah_2013/README.md).
 
 ## Nguyen et al. (2022) {#nguyen-2022}
 
@@ -294,7 +294,7 @@ T.T.T. Nguyen, J.-B. Lin, G.K.H. Shimizu, A. Rajendran, Separation of CO2 and N2
     - RMSE over 48 digitised points
     - RMSE over 16 digitised points; normalised by 0.05 -
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/nguyen_2022/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/nguyen_2022/README.md). Plots: [Reproduced Figures](validation-figures.md#nguyen-2022).
+Input decks, assumptions and known discrepancies: [`core/test/papers/nguyen_2022/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/nguyen_2022/README.md).
 
 ## Nguyen et al. (2023) {#nguyen-2023}
 
@@ -384,7 +384,7 @@ T.T.T. Nguyen, G.K.H. Shimizu, A. Rajendran, CO2/N2 separation by vacuum swing a
     - repeat VII.b: 0.13
     - repeat experiment; repeat run of VII
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/nguyen_2023/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/nguyen_2023/README.md). Plots: [Reproduced Figures](validation-figures.md#nguyen-2023).
+Input decks, assumptions and known discrepancies: [`core/test/papers/nguyen_2023/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/nguyen_2023/README.md).
 
 ## Nguyen et al. (2025) {#nguyen-2024}
 
@@ -472,7 +472,7 @@ L. Estupiñan Perez, P. Sarkar, A. Rajendran, Experimental validation of multi-o
     - repeat D2: 83.4 %
     - repeat of D1; repeat run
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/perez_2019/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/perez_2019/README.md). Plots: [Reproduced Figures](validation-figures.md#perez-2019).
+Input decks, assumptions and known discrepancies: [`core/test/papers/perez_2019/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/perez_2019/README.md).
 
 ## Streb & Mazzotti (2021) {#streb-2021}
 
@@ -651,7 +651,7 @@ R. Vysyaraju, J.A. Sawada, L. Estupiñan Perez, A. Rajendran, Simulation and exp
     - measured at CSS (3-bed rig); single-bed model with self-equalisation vs the paper's 3-bed rig; recovery by He conservation
     - paper's detailed model; single-bed model with self-equalisation vs the paper's 3-bed model
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/vysyarajua_2024/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/vysyarajua_2024/README.md). Plots: [Reproduced Figures](validation-figures.md#vysyarajua-2024).
+Input decks, assumptions and known discrepancies: [`core/test/papers/vysyarajua_2024/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/vysyarajua_2024/README.md).
 
 ## Ward & Pini (2022) {#ward-2022}
 
@@ -763,7 +763,7 @@ A. Ward, R. Pini, Efficient Bayesian optimization of industrial-scale pressure-v
     - CO2 from evacuation per column volume pi r_in^2 L per cycle time (Eq. 9); per column volume
     - compression and evacuation work per tonne of CO2 product (Eq. 10, SI Eqs. 44-49)
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/ward_pini_2022/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ward_pini_2022/README.md). Plots: [Reproduced Figures](validation-figures.md#ward-pini-2022).
+Input decks, assumptions and known discrepancies: [`core/test/papers/ward_pini_2022/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ward_pini_2022/README.md).
 
 ## Ward & Pini (2024) {#ward-pini-2024}
 
@@ -788,7 +788,7 @@ A. Ward, R. Pini, Design and Performance Evaluation of Multisorbent Vacuum-Swing
     - paper's detailed-model result
     - CO2 from the evacuation step per bed volume (V_bed = L A) per total cycle time (Sect. 4.2)
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/ward_pini_2024/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ward_pini_2024/README.md). Plots: [Reproduced Figures](validation-figures.md#ward-pini-2024).
+Input decks, assumptions and known discrepancies: [`core/test/papers/ward_pini_2024/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ward_pini_2024/README.md).
 
 ## Halabi (2011) {#halabi-2011}
 
@@ -887,7 +887,7 @@ M.H. Halabi, Sorption enhanced catalytic reforming of methane for pure hydrogen 
     - measured; taken as dry, Ar-free (the thesis reports effluent composition on a dry basis, Fig. 3, p. 201); recorded only: no plateau before breakthrough, early breakthrough (README)
     - low end of the range the thesis gives for all Table 6 runs; no per-row value is printed; recorded only: the thesis gives a range of 4-15 min for all rows; the reference is its low end
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/halabi_2011/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/halabi_2011/README.md). Plots: [Reproduced Figures](validation-figures.md#halabi-2011).
+Input decks, assumptions and known discrepancies: [`core/test/papers/halabi_2011/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/halabi_2011/README.md).
 
 ## Fernández et al. (2015) {#fernandez-2015}
 
@@ -929,7 +929,7 @@ J. Fernández, P. Marín, F.V. Díez, S. Ordóñez, Coal mine ventilation air me
     - stated for the dry feed (Fig. 3a context); the map of Fig. 7a has 4500 ppm unstable and 5400 ppm stable at 600 s; lowest of the Fig. 7a feed levels the model keeps ignited
     - the map of Fig. 7a has 2700 ppm unstable and 3600 ppm stable at 100 s; lowest of the Fig. 7a feed levels the model keeps ignited
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/fernandez_2015/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/fernandez_2015/README.md). Plots: [Reproduced Figures](validation-figures.md#fernandez-2015).
+Input decks, assumptions and known discrepancies: [`core/test/papers/fernandez_2015/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/fernandez_2015/README.md).
 
 ## Reproducing this page
 

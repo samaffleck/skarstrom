@@ -5,7 +5,7 @@
 
 # Reproduced Figures
 
-This page puts the results of Skarstrom next to the figures of the papers it is validated against. Each plot is drawn from the curves that a paper test in [`core/test/papers/`](https://github.com/samaffleck/skarstrom/tree/main/core/test/papers) records when it runs: the simulated curve is the one the error metrics are computed from, and the reference is the digitised experiment or the paper's own model curve. The page and its plots are generated from that run, so they show the current engine, not a picture made once. The error metrics, the tolerances and the findings of each paper are on the [Validation](validation.md) page.
+This page puts the results of Skarstrom next to the figures of the papers it is validated against. It shows only the papers whose validation is complete: every step of the validation protocol is done and no question about the deck, the data or a disagreement is open. A paper is listed here when its entry in `core/test/papers/papers.json` has a `showcase` record; a calibrated case says which values were fitted to the data it is shown against. Each plot is drawn from the curves that a paper test in [`core/test/papers/`](https://github.com/samaffleck/skarstrom/tree/main/core/test/papers) records when it runs: the simulated curve is the one the error metrics are computed from, and the reference is the digitised experiment or the paper's own model curve. The page and its plots are generated from that run, so they show the current engine, not a picture made once. The error metrics, the tolerances and the findings of each paper are on the [Validation](validation.md) page.
 
 **How to read the plots.**
 
@@ -14,153 +14,13 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 - **Parity plots** show the published scalar values (purity, recovery, productivity, energy, breakthrough times) against the simulated ones. Points on the dashed diagonal agree exactly. Colour shows what the value is compared against.
 - Times are measured from the start of the experiment or step, as in the paper.
 
-## Arora & Hasan (2021) {#arora-hasan-2021}
-
-*System:* O2/N2 (air) on LiLSX, 4-step PSA and PVSA. [doi:10.1038/s41598-021-93796-3](https://doi.org/10.1038/s41598-021-93796-3). Metrics and findings: [Validation](validation.md#arora-hasan-2021). Decks and data provenance: [`README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/arora_hasan_2021/README.md).
-
-### Published against simulated values
-
-![Arora & Hasan (2021): published against simulated values](assets/validation/arora_hasan_2021/parity.svg#only-light)
-![Arora & Hasan (2021): published against simulated values](assets/validation/arora_hasan_2021/parity-dark.svg#only-dark)
-
-## Casas et al. (2012) / Schell et al. (2012) {#casas-2012}
-
-*System:* CO2/H2 breakthrough on activated carbon AP3-60. [doi:10.1007/s10450-012-9389-z](https://doi.org/10.1007/s10450-012-9389-z). Metrics and findings: [Validation](validation.md#casas-2012). Decks and data provenance: [`README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/casas_2012/README.md).
-
-### Published against simulated values
-
-![Casas et al. (2012) / Schell et al. (2012): published against simulated values](assets/validation/casas_2012/parity.svg#only-light)
-![Casas et al. (2012) / Schell et al. (2012): published against simulated values](assets/validation/casas_2012/parity-dark.svg#only-dark)
-
-## Ferré et al. (2026) {#ferre-2026}
-
-*System:* CO2/CH4 (biogas) 4-step PVSA, four adsorbents. [doi:10.1016/j.seppur.2026.138821](https://doi.org/10.1016/j.seppur.2026.138821). Metrics and findings: [Validation](validation.md#ferre-2026). Decks and data provenance: [`README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ferre_2026/README.md).
-
-### Published against simulated values
-
-![Ferré et al. (2026): published against simulated values](assets/validation/ferre_2026/parity.svg#only-light)
-![Ferré et al. (2026): published against simulated values](assets/validation/ferre_2026/parity-dark.svg#only-dark)
-
-## Haghpanah et al. (2013) / Glover et al. (2026) {#haghpanah-2013}
-
-*System:* CO2/N2 4-step PVSA on zeolite 13X (pressurisation, adsorption, forward blowdown, reverse evacuation). [doi:10.1021/ie302658y](https://doi.org/10.1021/ie302658y). Metrics and findings: [Validation](validation.md#haghpanah-2013). Decks and data provenance: [`README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/haghpanah_2013/README.md).
-
-### Published against simulated values
-
-![Haghpanah et al. (2013) / Glover et al. (2026): published against simulated values](assets/validation/haghpanah_2013/parity.svg#only-light)
-![Haghpanah et al. (2013) / Glover et al. (2026): published against simulated values](assets/validation/haghpanah_2013/parity-dark.svg#only-dark)
-
-## Nguyen et al. (2022) {#nguyen-2022}
-
-*System:* CO2/He and CO2/N2 breakthrough on CALF-20 (six runs of Figs. 4 and 5). [doi:10.1016/j.cej.2022.136263](https://doi.org/10.1016/j.cej.2022.136263). Metrics and findings: [Validation](validation.md#nguyen-2022). Decks and data provenance: [`README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/nguyen_2022/README.md).
-
-### Fig4 100pct
-
-![Nguyen et al. (2022), Fig4 100pct](assets/validation/nguyen_2022/Fig4_100pct.svg#only-light)
-![Nguyen et al. (2022), Fig4 100pct](assets/validation/nguyen_2022/Fig4_100pct-dark.svg#only-dark)
-
-| Comparison | Against | Error | Tolerance |
-|---|---|---|---|
-| outlet y_CO2 | experiment | 16.7 % NRMSE | 33 % |
-| CO2 front time (y_CO2 = y_feed/2) | experiment | 3.58 % rel. error | 7.5 % |
-| thermocouple T (1.82 cm from the outlet) | experiment | 6.6 K RMSE | 9 K |
-| outlet y_CO2 vs paper model | paper model | 21.2 % NRMSE | 24 % |
-| CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 4.5 % rel. error | 5 % |
-
-### Fig4 50pct
-
-![Nguyen et al. (2022), Fig4 50pct](assets/validation/nguyen_2022/Fig4_50pct.svg#only-light)
-![Nguyen et al. (2022), Fig4 50pct](assets/validation/nguyen_2022/Fig4_50pct-dark.svg#only-dark)
-
-| Comparison | Against | Error | Tolerance |
-|---|---|---|---|
-| outlet y_CO2 | experiment | 14.6 % NRMSE | 21 % |
-| CO2 front time (y_CO2 = y_feed/2) | experiment | 9.45 % rel. error | 12 % |
-| thermocouple T (1.82 cm from the outlet) | experiment | 5.45 K RMSE | 7 K |
-| outlet y_CO2 vs paper model | paper model | 9.33 % NRMSE | 12 % |
-| CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 5.12 % rel. error | 6 % |
-
-### Fig4 70pct
-
-![Nguyen et al. (2022), Fig4 70pct](assets/validation/nguyen_2022/Fig4_70pct.svg#only-light)
-![Nguyen et al. (2022), Fig4 70pct](assets/validation/nguyen_2022/Fig4_70pct-dark.svg#only-dark)
-
-| Comparison | Against | Error | Tolerance |
-|---|---|---|---|
-| outlet y_CO2 | experiment | 5.67 % NRMSE | 13 % |
-| CO2 front time (y_CO2 = y_feed/2) | experiment | 1.23 % rel. error | 4 % |
-| thermocouple T (1.82 cm from the outlet) | experiment | 4.43 K RMSE | 6 K |
-| outlet y_CO2 vs paper model | paper model | 9.04 % NRMSE | 10 % |
-| CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 3.58 % rel. error | 4 % |
-
-### Fig5 15pct
-
-![Nguyen et al. (2022), Fig5 15pct](assets/validation/nguyen_2022/Fig5_15pct.svg#only-light)
-![Nguyen et al. (2022), Fig5 15pct](assets/validation/nguyen_2022/Fig5_15pct-dark.svg#only-dark)
-
-| Comparison | Against | Error | Tolerance |
-|---|---|---|---|
-| outlet y_CO2 | experiment | 13 % NRMSE | 15 % |
-| CO2 front time (y_CO2 = y_feed/2) | experiment | 5.59 % rel. error | 6.5 % |
-| thermocouple T (1.82 cm from the outlet) | experiment | 1.03 K RMSE | 1.25 K |
-| outlet y_N2 | experiment | 0.0395 RMSE | 0.16 |
-| outlet y_CO2 vs paper model | paper model | 8.26 % NRMSE | 10 % |
-| CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 3.97 % rel. error | 4.5 % |
-
-### Fig5 30pct
-
-![Nguyen et al. (2022), Fig5 30pct](assets/validation/nguyen_2022/Fig5_30pct.svg#only-light)
-![Nguyen et al. (2022), Fig5 30pct](assets/validation/nguyen_2022/Fig5_30pct-dark.svg#only-dark)
-
-| Comparison | Against | Error | Tolerance |
-|---|---|---|---|
-| outlet y_CO2 | experiment | 15.1 % NRMSE | 17 % |
-| CO2 front time (y_CO2 = y_feed/2) | experiment | 7.26 % rel. error | 8 % |
-| thermocouple T (1.82 cm from the outlet) | experiment | 2.66 K RMSE | 3 K |
-| outlet y_N2 | experiment | 0.0982 RMSE | 0.32 |
-| outlet y_CO2 vs paper model | paper model | 9.71 % NRMSE | 11 % |
-| CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 0.153 % rel. error | 0.5 % |
-
-### Fig5 5pct
-
-![Nguyen et al. (2022), Fig5 5pct](assets/validation/nguyen_2022/Fig5_5pct.svg#only-light)
-![Nguyen et al. (2022), Fig5 5pct](assets/validation/nguyen_2022/Fig5_5pct-dark.svg#only-dark)
-
-| Comparison | Against | Error | Tolerance |
-|---|---|---|---|
-| outlet y_CO2 | experiment | 9.37 % NRMSE | 11 % |
-| CO2 front time (y_CO2 = y_feed/2) | experiment | 9.62 % rel. error | 11 % |
-| thermocouple T (1.82 cm from the outlet) | experiment | 1.72 K RMSE | 2 K |
-| outlet y_N2 | experiment | 0.0262 RMSE | 0.04 |
-| outlet y_CO2 vs paper model | paper model | 12.7 % NRMSE | 15 % |
-| CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 4.1 % rel. error | 5 % |
-
-### Published against simulated values
-
-![Nguyen et al. (2022): published against simulated values](assets/validation/nguyen_2022/parity.svg#only-light)
-![Nguyen et al. (2022): published against simulated values](assets/validation/nguyen_2022/parity-dark.svg#only-dark)
-
-## Nguyen et al. (2023) {#nguyen-2023}
-
-*System:* CO2/N2 VSA on CALF-20 (4-step and LPP). [doi:10.1016/j.cej.2022.139550](https://doi.org/10.1016/j.cej.2022.139550). Metrics and findings: [Validation](validation.md#nguyen-2023). Decks and data provenance: [`README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/nguyen_2023/README.md).
-
-### Published against simulated values
-
-![Nguyen et al. (2023): published against simulated values](assets/validation/nguyen_2023/parity.svg#only-light)
-![Nguyen et al. (2023): published against simulated values](assets/validation/nguyen_2023/parity-dark.svg#only-dark)
-
-## Estupiñan Perez et al. (2019) {#perez-2019}
-
-*System:* CO2/N2 VSA on zeolite 13X (4-step and LPP). [doi:10.1016/j.seppur.2019.05.039](https://doi.org/10.1016/j.seppur.2019.05.039). Metrics and findings: [Validation](validation.md#perez-2019). Decks and data provenance: [`README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/perez_2019/README.md).
-
-### Published against simulated values
-
-![Estupiñan Perez et al. (2019): published against simulated values](assets/validation/perez_2019/parity.svg#only-light)
-![Estupiñan Perez et al. (2019): published against simulated values](assets/validation/perez_2019/parity-dark.svg#only-dark)
-
 ## Streb & Mazzotti (2021) {#streb-2021}
 
 *System:* CO2/CH4 and H2/CO2/CH4 breakthrough on zeolite 13X. [doi:10.1007/s10450-021-00306-y](https://doi.org/10.1007/s10450-021-00306-y). Metrics and findings: [Validation](validation.md#streb-2021). Decks and data provenance: [`README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/streb_2021/README.md).
+
+!!! info "Calibrated on these data"
+
+    Calibrated on these data: the two LDF coefficients, the wall heat-transfer coefficient and the sampling-line volume are fitted to experiment A3, and the feed flow of every other run is fitted to its own thermocouples (factors 0.89-1.06). The composition fronts therefore agree by construction more than by prediction.
 
 ### ExperimentA1
 
@@ -409,18 +269,13 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 ![Streb & Mazzotti (2021): published against simulated values](assets/validation/streb_2021/parity.svg#only-light)
 ![Streb & Mazzotti (2021): published against simulated values](assets/validation/streb_2021/parity-dark.svg#only-dark)
 
-## Vysyaraju et al. (2024) {#vysyarajua-2024}
-
-*System:* He/N2 on zeolite 5A: breakthrough and 5-step PSA. [doi:10.1016/j.cej.2024.155929](https://doi.org/10.1016/j.cej.2024.155929). Metrics and findings: [Validation](validation.md#vysyarajua-2024). Decks and data provenance: [`README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/vysyarajua_2024/README.md).
-
-### Published against simulated values
-
-![Vysyaraju et al. (2024): published against simulated values](assets/validation/vysyarajua_2024/parity.svg#only-light)
-![Vysyaraju et al. (2024): published against simulated values](assets/validation/vysyarajua_2024/parity-dark.svg#only-dark)
-
 ## Ward & Pini (2022) {#ward-2022}
 
 *System:* CO2 breakthrough on activated carbon at 50/100/200 ccm. [doi:10.1007/s10450-022-00361-z](https://doi.org/10.1007/s10450-022-00361-z). Metrics and findings: [Validation](validation.md#ward-2022). Decks and data provenance: [`README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ward_2022/README.md).
+
+!!! info "Calibrated on these data"
+
+    Calibrated on these data: the second-site saturation capacity, the axial-dispersion factor, the inside heat-transfer coefficient of each flow and the ambient temperature are fitted to the three runs shown. With the paper's own values the front is 1.7-4.5 % late.
 
 ### Q100ccm
 
@@ -466,97 +321,23 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 ![Ward & Pini (2022): published against simulated values](assets/validation/ward_2022/parity.svg#only-light)
 ![Ward & Pini (2022): published against simulated values](assets/validation/ward_2022/parity-dark.svg#only-dark)
 
-## Ward & Pini (2022), PVSA {#ward-pini-2022}
+## Not on this page yet
 
-*System:* CO2/N2 4-step PVSA with feed pressurisation on zeolite 13X and ZIF-36-FRL, ten cost-optimal designs. [doi:10.1021/acs.iecr.2c02313](https://doi.org/10.1021/acs.iecr.2c02313). Metrics and findings: [Validation](validation.md#ward-pini-2022). Decks and data provenance: [`README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ward_pini_2022/README.md).
+These papers are compared on the [Validation](validation.md) page, but their validation still has open items (listed in each paper's README), so their figures are not shown here:
 
-### Published against simulated values
-
-![Ward & Pini (2022), PVSA: published against simulated values](assets/validation/ward_pini_2022/parity.svg#only-light)
-![Ward & Pini (2022), PVSA: published against simulated values](assets/validation/ward_pini_2022/parity-dark.svg#only-dark)
-
-## Ward & Pini (2024) {#ward-pini-2024}
-
-*System:* CO2/N2 4-step VSA on Mg-MOF-74. [doi:10.1021/acs.iecr.4c01345](https://doi.org/10.1021/acs.iecr.4c01345). Metrics and findings: [Validation](validation.md#ward-pini-2024). Decks and data provenance: [`README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ward_pini_2024/README.md).
-
-### Published against simulated values
-
-![Ward & Pini (2024): published against simulated values](assets/validation/ward_pini_2024/parity.svg#only-light)
-![Ward & Pini (2024): published against simulated values](assets/validation/ward_pini_2024/parity-dark.svg#only-dark)
-
-## Halabi (2011) {#halabi-2011}
-
-*System:* Sorption-enhanced steam methane reforming: Rh/Ce0.6Zr0.4O2 catalyst mixed with K2CO3-promoted hydrotalcite, 450 C, 1.5-6 bar. [doi:10.6100/IR709035](https://doi.org/10.6100/IR709035). Metrics and findings: [Validation](validation.md#halabi-2011). Decks and data provenance: [`README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/halabi_2011/README.md).
-
-### Published against simulated values
-
-![Halabi (2011): published against simulated values](assets/validation/halabi_2011/parity.svg#only-light)
-![Halabi (2011): published against simulated values](assets/validation/halabi_2011/parity-dark.svg#only-dark)
-
-## Fernández et al. (2015) {#fernandez-2015}
-
-*System:* Lean CH4 combustion on a Pd/cordierite monolith: isothermal light-off and a bench reverse-flow reactor (monolith catalyst between inert monoliths). [doi:10.1016/j.fuproc.2015.02.005](https://doi.org/10.1016/j.fuproc.2015.02.005). Metrics and findings: [Validation](validation.md#fernandez-2015). Decks and data provenance: [`README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/fernandez_2015/README.md).
-
-### LightOff
-
-![Fernández et al. (2015), LightOff](assets/validation/fernandez_2015/LightOff.svg#only-light)
-![Fernández et al. (2015), LightOff](assets/validation/fernandez_2015/LightOff-dark.svg#only-dark)
-
-| Comparison | Against | Error | Tolerance |
-|---|---|---|---|
-| Fig2a_dry: CH4 conversion vs experiment | experiment | 15 % NRMSE | 16 % |
-| Fig2a_dry: CH4 conversion vs Eq. 1 plug flow | reference | 0.574 % NRMSE | 0.7 % |
-| Fig2b_w3000: CH4 conversion vs experiment | experiment | 2.01 % NRMSE | 2.3 % |
-| Fig2b_w3000: CH4 conversion vs Eq. 1 plug flow | reference | 0.0872 % NRMSE | 0.11 % |
-| Fig2b_w8000: CH4 conversion vs experiment | experiment | 0.882 % NRMSE | 1 % |
-| Fig2b_w8000: CH4 conversion vs Eq. 1 plug flow | reference | 0.0848 % NRMSE | 0.11 % |
-| Fig2b_w23000: CH4 conversion vs experiment | experiment | 3.32 % NRMSE | 3.6 % |
-| Fig2b_w23000: CH4 conversion vs Eq. 1 plug flow | reference | 0.0218 % NRMSE | 0.03 % |
-
-### RFR Dry Fig3a tsw600 y5400
-
-![Fernández et al. (2015), RFR Dry Fig3a tsw600 y5400](assets/validation/fernandez_2015/RFR_Dry_Fig3a_tsw600_y5400.svg#only-light)
-![Fernández et al. (2015), RFR Dry Fig3a tsw600 y5400](assets/validation/fernandez_2015/RFR_Dry_Fig3a_tsw600_y5400-dark.svg#only-dark)
-
-| Comparison | Against | Error | Tolerance |
-|---|---|---|---|
-| thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | 20.2 K RMSE | 22 K |
-
-### RFR Dry Fig3b tsw100 y3600
-
-![Fernández et al. (2015), RFR Dry Fig3b tsw100 y3600](assets/validation/fernandez_2015/RFR_Dry_Fig3b_tsw100_y3600.svg#only-light)
-![Fernández et al. (2015), RFR Dry Fig3b tsw100 y3600](assets/validation/fernandez_2015/RFR_Dry_Fig3b_tsw100_y3600-dark.svg#only-dark)
-
-| Comparison | Against | Error | Tolerance |
-|---|---|---|---|
-| thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | 53.8 K RMSE | 58 K |
-
-### RFR Dry Fig4a tsw300 y3600
-
-![Fernández et al. (2015), RFR Dry Fig4a tsw300 y3600](assets/validation/fernandez_2015/RFR_Dry_Fig4a_tsw300_y3600.svg#only-light)
-![Fernández et al. (2015), RFR Dry Fig4a tsw300 y3600](assets/validation/fernandez_2015/RFR_Dry_Fig4a_tsw300_y3600-dark.svg#only-dark)
-
-| Comparison | Against | Error | Tolerance |
-|---|---|---|---|
-| thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | 45.8 K RMSE | 50 K |
-
-### RFR Dry Fig4b tsw300 y4500
-
-![Fernández et al. (2015), RFR Dry Fig4b tsw300 y4500](assets/validation/fernandez_2015/RFR_Dry_Fig4b_tsw300_y4500.svg#only-light)
-![Fernández et al. (2015), RFR Dry Fig4b tsw300 y4500](assets/validation/fernandez_2015/RFR_Dry_Fig4b_tsw300_y4500-dark.svg#only-dark)
-
-| Comparison | Against | Error | Tolerance |
-|---|---|---|---|
-| thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | 44.7 K RMSE | 49 K |
-
-### RFR Wet Fig6b
-
-![Fernández et al. (2015), RFR Wet Fig6b](assets/validation/fernandez_2015/RFR_Wet_Fig6b.svg#only-light)
-![Fernández et al. (2015), RFR Wet Fig6b](assets/validation/fernandez_2015/RFR_Wet_Fig6b-dark.svg#only-dark)
-
-| Comparison | Against | Error | Tolerance |
-|---|---|---|---|
-| thermocouple RMSE vs experiment (Fig. 6b, three stages) | experiment | 92.7 K RMSE | 100 K |
+- [Arora & Hasan (2021)](validation.md#arora-hasan-2021): O2/N2 (air) on LiLSX, 4-step PSA and PVSA
+- [Casas et al. (2012) / Schell et al. (2012)](validation.md#casas-2012): CO2/H2 breakthrough on activated carbon AP3-60
+- [Ferré et al. (2026)](validation.md#ferre-2026): CO2/CH4 (biogas) 4-step PVSA, four adsorbents
+- [Haghpanah et al. (2013) / Glover et al. (2026)](validation.md#haghpanah-2013): CO2/N2 4-step PVSA on zeolite 13X (pressurisation, adsorption, forward blowdown, reverse evacuation)
+- [Nguyen et al. (2022)](validation.md#nguyen-2022): CO2/He and CO2/N2 breakthrough on CALF-20 (six runs of Figs. 4 and 5)
+- [Nguyen et al. (2023)](validation.md#nguyen-2023): CO2/N2 VSA on CALF-20 (4-step and LPP)
+- [Nguyen et al. (2025)](validation.md#nguyen-2024): CO2/N2 VSA with light-product pressurisation on CALF-20 (dry cases of a humid-feed study)
+- [Estupiñan Perez et al. (2019)](validation.md#perez-2019): CO2/N2 VSA on zeolite 13X (4-step and LPP)
+- [Vysyaraju et al. (2024)](validation.md#vysyarajua-2024): He/N2 on zeolite 5A: breakthrough and 5-step PSA
+- [Ward & Pini (2022), PVSA](validation.md#ward-pini-2022): CO2/N2 4-step PVSA with feed pressurisation on zeolite 13X and ZIF-36-FRL, ten cost-optimal designs
+- [Ward & Pini (2024)](validation.md#ward-pini-2024): CO2/N2 4-step VSA on Mg-MOF-74
+- [Halabi (2011)](validation.md#halabi-2011): Sorption-enhanced steam methane reforming: Rh/Ce0.6Zr0.4O2 catalyst mixed with K2CO3-promoted hydrotalcite, 450 C, 1.5-6 bar
+- [Fernández et al. (2015)](validation.md#fernandez-2015): Lean CH4 combustion on a Pd/cordierite monolith: isothermal light-off and a bench reverse-flow reactor (monolith catalyst between inert monoliths)
 
 ## Regenerating this page
 

@@ -209,6 +209,12 @@ report.CheckCurve("outlet y_CO2", validation::FaceMoleFraction(solver, "CarbonDi
   The parity plots of the scalar comparisons (purity, recovery, productivity,
   energy, front times) are drawn from the metrics; they need no code.
 
+  The page shows a paper only when its `papers.json` entry has a `showcase`
+  record: all seven protocol steps are done and nothing in its README is open.
+  A case fitted to the data it is shown against gets
+  `"showcase": {"basis": "calibrated", "note": "<which values were fitted>"}`,
+  and the page says so. Every other paper stays on the Validation page only.
+
 Regenerate the summary and the docs page after a run:
 
 ```bash

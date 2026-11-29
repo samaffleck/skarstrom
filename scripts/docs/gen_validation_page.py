@@ -405,6 +405,9 @@ def render_figures(summary: dict, figures: dict, manifest: list):
     out("# Reproduced Figures")
     out("")
     out("This page puts the results of Skarstrom next to the figures of the papers it is validated against. "
+        "It shows only the papers whose validation is complete: every step of the validation protocol is done and no question about "
+        "the deck, the data or a disagreement is open. A paper is listed here when its entry in `core/test/papers/papers.json` "
+        "has a `showcase` record; a calibrated case says which values were fitted to the data it is shown against. "
         "Each plot is drawn from the curves that a paper test in "
         f"[`core/test/papers/`]({REPO_URL}/tree/main/core/test/papers) records when it runs: the simulated curve is the one "
         "the error metrics are computed from, and the reference is the digitised experiment or the paper's own model curve. "
@@ -421,10 +424,14 @@ def render_figures(summary: dict, figures: dict, manifest: list):
     out("- Times are measured from the start of the experiment or step, as in the paper.")
     out("")
 
+    pending = []
     for p in manifest:
         pid = p["id"]
         cases = by_paper.get(pid)
         if not cases:
+            continue
+        if not p.get("showcase"):
+            pending.append(p)
             continue
         curve_cases = [c for c in cases if (pid, c["case"]) in panels_of]
         parity = parity_panels(pid, cases)
@@ -437,6 +444,15 @@ def render_figures(summary: dict, figures: dict, manifest: list):
             f"Metrics and findings: [Validation](validation.md#{anchor(pid)}). "
             f"Decks and data provenance: [`README.md`]({REPO_URL}/blob/main/core/test/papers/{pid}/README.md).")
         out("")
+        show = p["showcase"]
+        if show.get("basis") == "calibrated":
+            out('!!! info "Calibrated on these data"')
+            out("")
+            out(f"    {cell(show['note'])}")
+            out("")
+        elif show.get("note"):
+            out(cell(show["note"]))
+            out("")
         base = [c for c in curve_cases if not c["case"].endswith("_IAST")]
         variants = {c["case"][: -len("_IAST")]: c for c in curve_cases if c["case"].endswith("_IAST")}
         for c in base:
@@ -477,6 +493,15 @@ def render_figures(summary: dict, figures: dict, manifest: list):
             L.extend(svg_pair(pid, "parity", alt))
             out("")
 
+    if pending:
+        out("## Not on this page yet")
+        out("")
+        out("These papers are compared on the [Validation](validation.md) page, but their validation still has open items "
+            "(listed in each paper's README), so their figures are not shown here:")
+        out("")
+        for p in pending:
+            out(f"- [{cell(p['label'])}](validation.md#{anchor(p['id'])}): {cell(p['system'])}")
+        out("")
     out("## Regenerating this page")
     out("")
     out("<!-- no-run: builds the engine and runs the paper tests -->")
