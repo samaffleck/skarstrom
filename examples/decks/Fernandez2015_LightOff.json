@@ -544,10 +544,26 @@
                                                 "value0": {},
                                                 "ISO_Params": [
                                                     {
-                                                        "key": "Nitrogen",
+                                                        "key": "CarbonDioxide",
                                                         "value": {
                                                             "cereal_class_version": 0
                                                         }
+                                                    },
+                                                    {
+                                                        "key": "Methane",
+                                                        "value": {}
+                                                    },
+                                                    {
+                                                        "key": "Nitrogen",
+                                                        "value": {}
+                                                    },
+                                                    {
+                                                        "key": "Oxygen",
+                                                        "value": {}
+                                                    },
+                                                    {
+                                                        "key": "Water",
+                                                        "value": {}
                                                     }
                                                 ]
                                             }
@@ -1334,7 +1350,23 @@
                                                 "value0": {},
                                                 "ISO_Params": [
                                                     {
+                                                        "key": "CarbonDioxide",
+                                                        "value": {}
+                                                    },
+                                                    {
+                                                        "key": "Methane",
+                                                        "value": {}
+                                                    },
+                                                    {
                                                         "key": "Nitrogen",
+                                                        "value": {}
+                                                    },
+                                                    {
+                                                        "key": "Oxygen",
+                                                        "value": {}
+                                                    },
+                                                    {
+                                                        "key": "Water",
                                                         "value": {}
                                                     }
                                                 ]

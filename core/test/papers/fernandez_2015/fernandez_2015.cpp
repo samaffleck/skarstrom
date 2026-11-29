@@ -111,6 +111,11 @@ std::map<std::string, double> Feed(double y_ch4, double y_h2o) {
   return {{CH4, y_ch4}, {H2O, y_h2o}, {O2, 0.21 * air}, {N2, 0.79 * air}, {CO2, kTraceCO2}};
 }
 
+// The inert isotherm over every component, as `skarstrom.to_script` writes
+// it (AddAdsorbent's default inert isotherm holds the parameter entry of the
+// first component only), so the decks round-trip through the script.
+void SetInert(UserData& d, AdsorbentID ads) { build::SetIsotherm(d, ads, "inert", {N2, O2, CH4, CO2, H2O}); }
+
 // ---- deck pieces --------------------------------------------------------------
 
 void Set(Simulation& sim, const std::vector<std::pair<std::string, std::string>>& values) {
@@ -128,6 +133,7 @@ void Set(Simulation& sim, const std::vector<std::pair<std::string, std::string>>
 AdsorbentID AddCatalyst(Simulation& sim, const std::string& name, const std::string& effectiveness) {
   UserData& d = sim.Data();
   const AdsorbentID cat = build::AddAdsorbent(d, name);
+  SetInert(d, cat);
   const ReactionID rx =
       build::AddReaction(d, cat, "Combustion", {{CH4, -1.0}, {O2, -2.0}, {CO2, 1.0}, {H2O, 2.0}}, "lhhw");
   build::SetReactionBasis(d, cat, rx, "partial_pressure");
@@ -181,6 +187,7 @@ void BuildLightOff(LightOff& lo, double T, double y_ch4, double y_h2o, double wh
   AddComponents(d);
   const AdsorbentID cat = AddCatalyst(sim, "Pd monolith (ground)", "constant");
   const AdsorbentID glass = build::AddAdsorbent(d, "Glass");
+  SetInert(d, glass);
   build::SetBedShape(d, "cylinder");
   build::SetWallMaterial(d, "ss316l");
   build::SetWallBoundary(d, "zero_flux");
@@ -328,6 +335,7 @@ void BuildRfr(Rfr& r, const RfrCase& c, const RfrOptions& o) {
   if (o.effectiveness == "thiele")
     Set(sim, {{"adsorbent[Pd monolith].reaction[Combustion].tortuosity", Num(o.tortuosity)}});
   const AdsorbentID inert = build::AddAdsorbent(d, "Inert monolith");
+  SetInert(d, inert);
   build::SetBedShape(d, "cylinder");
   build::SetWallMaterial(d, "ss316l");
   build::SetWallBoundary(d, "zero_flux");
