@@ -357,7 +357,8 @@ What each part takes:
 | `sim.bed.set_shape(kind, **values)` | `cylinder` (diameter), `square` (width), `rectangle` (width, length) |
 | `sim.bed.set_thermal_equilibrium(kind)`, `sim.bed.set_particle_heat_transfer("constant", particle_htc=...)` | `lte` or `ltne` |
 | `sim.wall.set_material(kind, **values)`, `sim.wall.set_boundary(kind, **values)` | a library material or `custom`; `zero_flux` or `fixed` |
-| `sim.add_layer(name, composition=, momentum=, **values)` | composition by adsorbent name (mass fractions: numbers, or expressions over deck variables such as `"x"` and `"1 - x"`); momentum `ergun`, `kozeny_carman` or `blake_kozeny`; `length`, `cells`, `bed_void_fraction`, `particle_diameter` |
+| `sim.add_layer(name, composition=, momentum=, kind=, channel_shape=, **values)` | composition by adsorbent name (mass fractions: numbers, or expressions over deck variables such as `"x"` and `"1 - x"`); momentum `ergun`, `kozeny_carman` or `blake_kozeny`; `length`, `cells`, `bed_void_fraction`, `particle_diameter`; `kind` `packed` (default), `monolith` or `laminate` with its geometry ([below](#monolith-and-laminate-layers); *New in 0.19.*) |
+| `layer.set_kind(kind, channel_shape=, **values)`, `layer.set_channel_shape(shape)` | `packed`, `monolith` or `laminate`, then the geometry of that kind; `square` or `circular` channels. *New in 0.19.* |
 | `layer.set_dispersion`, `set_heat_dispersion`, `set_internal_heat_transfer`, `set_external_heat_transfer` | `constant` or a correlation (`ruthven`, `krupiczka`, `zehner_schlunder` (*New in 0.17.*), `channel`, `dixon`, `leva`, `li_finlayson`, `martin_nilles` (*New in 0.17.*), `holman`, `churchill_chu_vertical`, `churchill_chu_horizontal`, `yang_vertical_cylinder`, `churchill_bernstein`, `mixed_convection_vertical`, `mixed_convection_horizontal`) with its values |
 | `sim.add_step(name, time=)` or `fraction=` | appended to the cycle |
 | `end.set_streams(direction, [streams])` | `"inlet"` or `"outlet"`; `sk.Stream(name, flow=, y=, temperature=, pump=)`, `sk.ValveStream(name, pressure=, cv=, xt=, check_valve=)` or `sk.PumpStream(name, power=, pump=, y=, temperature=)` |
@@ -373,6 +374,35 @@ Flows are `sk.velocity`, `sk.volumetric_flow`, `sk.molar_flow` or `sk.mass_flow`
 `set_*` replaces what was there: setting an end's streams removes its old streams and their connections, and a new model kind starts from that model's defaults. Objects held in variables (a step, a layer, `sim.bed`) follow these changes. `sim.describe()` returns the structure (the kind of every model, how each step end is set up, connections and KPI endpoints), and `sim.check()` runs the deck checks without running it.
 
 `skarstrom.to_script(sim)` writes the builder code for any deck, every value explicit, so you can turn a deck into a script and edit it from there; `python/tests/test_build.py` checks that this round trip reproduces every example deck parameter for parameter and, for five of them, that a run gives the same KPIs and series. The [example scripts](examples.md) build every bundled case this way, written by hand with units and comments.
+
+### Monolith and laminate layers
+
+!!! note "New in 0.19"
+    `layer.set_kind`, `layer.set_channel_shape`, the `kind=` and `channel_shape=` arguments of `sim.add_layer`, and the layer fields `channel_shape`, `cell_density`, `wall_thickness`, `sheet_thickness`, `gap`, `washcoat_thickness` and `entrance_effects`.
+
+A layer is `packed` (particles) unless its kind is set to `monolith` (parallel channels) or `laminate` (parallel sheets). The structured geometry exists only once the kind is set, so set the kind first and the geometry after it. A structured layer uses laminar channel flow in place of the momentum model (see [Momentum balance](momentum-balance.md#structured-layers-laminar-flow-in-channels)). The switch installs the channel closures: Taylor–Aris dispersion, channel heat conduction, a constant wall coefficient and the film gas–solid heat transfer. Change them afterwards with `set_dispersion` and the like.
+
+```python
+mono = sk.Simulation.new(title="Monolith")
+mono.add_component("Methane")
+mono.add_component("Nitrogen")
+mono.add_adsorbent("Cordierite", solid_density=2500, heat_capacity=900, thermal_conductivity=2.5,
+                   particle_void_fraction=0.3)
+channels = mono.add_layer("Catalyst", composition={"Cordierite": 1.0}, kind="monolith", channel_shape="square",
+                          length=0.15, cells=24, cell_density=390 * 1550 / u.m**2, wall_thickness=0.15 * u.mm,
+                          washcoat_thickness=30 * u.um)
+sheets = mono.add_layer("Sheets", composition={"Cordierite": 1.0}, length=0.1, cells=10)
+sheets = sheets.set_kind("laminate", sheet_thickness=0.5 * u.mm, gap=0.4 * u.mm)
+print(mono.describe()["layers"][0]["kind"], channels.cell_density, sheets.gap)
+```
+
+| Kind | Fields |
+|---|---|
+| `packed` | `bed_void_fraction`, `particle_diameter`, `particle_shape`, `momentum_model`, `film_correlation` |
+| `monolith` | `channel_shape` (`square` or `circular`), `cell_density` [1/m²], `wall_thickness` [m], `washcoat_thickness` [m], `entrance_effects` |
+| `laminate` | `sheet_thickness` [m], `gap` [m], `washcoat_thickness` [m], `entrance_effects` |
+
+A switch keeps every value of the layer, including the fields the new kind does not list, so a switch back to `packed` restores them. `build_kinds()["layer"]` and `build_kinds()["channel_shape"]` list the kinds, and `sim.describe()` gives each layer's `kind` and `channel_shape`. `to_script` writes a structured layer as a packed `add_layer(...)` with its packed-bed values, then `set_kind(...)` with the geometry, so the script reproduces the deck.
 
 ### Pump-driven streams and buffer tanks
 

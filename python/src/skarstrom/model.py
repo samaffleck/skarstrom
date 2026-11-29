@@ -1658,6 +1658,21 @@ class Layer(_Node):
     """Gas-particle film correlation of a packed layer, giving both the particle Nusselt number (film particle
     heat transfer) and the Sherwood number (the "haynes" rate coefficient's k_f): "wakao_funazkri" (default),
     "gunn" or "ranz_marshall" (a single sphere; a deck warning). See docs/transport-correlations.md."""
+    channel_shape = Choice()
+    """Channel cross-section of a monolith layer: "square" or "circular". Set the layer kind first
+    (:meth:`set_kind`); a packed or laminate layer has no channel shape. New in 0.19."""
+    cell_density = Real()
+    """Channels per unit frontal area of a monolith layer [1/m2] (1 cpsi = 1550 1/m2). New in 0.19."""
+    wall_thickness = Real()
+    """Channel wall thickness of a monolith layer, washcoat excluded [m]. New in 0.19."""
+    sheet_thickness = Real()
+    """Sheet thickness of a laminate layer [m]. New in 0.19."""
+    gap = Real()
+    """Gap between the sheets of a laminate layer (the channel height) [m]. New in 0.19."""
+    washcoat_thickness = Real()
+    """Washcoat thickness on the channel walls of a structured (monolith or laminate) layer [m]. New in 0.19."""
+    entrance_effects = Boolean()
+    """Developing-flow (Hawthorn) film coefficients over the length of a structured layer. New in 0.19."""
     dispersion_coefficient = Real()
     """Constant axial dispersion coefficient [m2/s]."""
     heat_dispersion_coefficient = Real()
@@ -1728,6 +1743,32 @@ class Layer(_Node):
         2019). See docs/momentum-balance.md.
         """
         self._sim._build("set_momentum", self._id, kind)
+        return self._fresh()
+
+    def set_kind(self, kind: str, channel_shape: Optional[str] = None, **values: Value) -> "Layer":
+        """What the layer is packed with: ``"packed"`` (particles), ``"monolith"`` (parallel
+        channels; :attr:`channel_shape`, :attr:`cell_density`, :attr:`wall_thickness`) or
+        ``"laminate"`` (parallel sheets; :attr:`sheet_thickness`, :attr:`gap`). New in 0.19.
+
+        The structured fields exist only once the kind is set, so set the kind first, then the
+        geometry (``values``). The composition, domain and every other value are kept, so a
+        switch back restores them. A switch to a structured kind uses laminar channel flow
+        instead of the momentum model and installs the channel closures: Taylor-Aris
+        dispersion, channel heat conduction and a constant wall coefficient. A switch back to
+        ``"packed"`` restores constant dispersion and heat dispersion. ``channel_shape``
+        (``"square"`` or ``"circular"``) applies to a monolith. See docs/momentum-balance.md
+        ("Structured layers") and docs/transport-correlations.md.
+        """
+        self._sim._build("set_layer_kind", self._id, kind)
+        if channel_shape is not None:
+            self._sim._build("set_channel_shape", self._id, channel_shape)
+        layer = self._fresh()
+        _apply(layer, values)
+        return layer
+
+    def set_channel_shape(self, shape: str) -> "Layer":
+        """The channel cross-section of a monolith layer: ``"square"`` or ``"circular"``. New in 0.19."""
+        self._sim._build("set_channel_shape", self._id, shape)
         return self._fresh()
 
     def _set_model(self, op: str, kind: str, values: Dict[str, Value]) -> "Layer":
