@@ -38,6 +38,13 @@
       "summary": "CO2/H2 breakthrough on activated carbon, 75/25 feed at 15 bar and 25 C"
     },
     {
+      "file": "Fernandez2015_LightOff.json",
+      "family": "Fernandez (2015)",
+      "family_key": "Fernandez2015",
+      "hidden": false,
+      "summary": "Isothermal light-off of lean methane on a Pd monolith catalyst (steady catalytic bed)"
+    },
+    {
       "file": "Ferre2026_NaYF.json",
       "family": "Ferre (2026)",
       "family_key": "Ferre2026",

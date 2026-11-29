@@ -16,7 +16,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 
 ## Summary
 
-78 cases from 14 publications; 284 asserted comparisons (0 outside their recorded tolerance) and 141 informational ones. Summary generated on 2026-11-17.
+85 cases from 15 publications; 298 asserted comparisons (0 outside their recorded tolerance) and 143 informational ones. Summary generated on 2026-11-29.
 
 | Publication | Cases | Against | Comparisons | Median error | Worst error |
 |---|---|---|---|---|---|
@@ -34,6 +34,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 | [Ward & Pini (2022), PVSA](#ward-pini-2022) | 10 | paper model | 29 | 0.38 pp (abs. error)<br/>0.693 % (rel. error) | 2.26 pp (abs. error)<br/>3.36 % (rel. error) |
 | [Ward & Pini (2024)](#ward-pini-2024) | 1 | paper model | 3 | 2.32 pp (abs. error)<br/>1.59 % (rel. error) | 2.64 pp (abs. error)<br/>1.59 % (rel. error) |
 | [Halabi (2011)](#halabi-2011) | 2 | paper model | 15 | 0.61 pp (abs. error) | 1.95 pp (abs. error) |
+| [Fernández et al. (2015)](#fernandez-2015) | 7 | experiment, reference | 14 | 0.574 % (NRMSE)<br/>45.8 K (RMSE)<br/>2 (count) | 15 % (NRMSE)<br/>92.7 K (RMSE)<br/>2 (count) |
 
 ## Arora & Hasan (2021) {#arora-hasan-2021}
 
@@ -887,6 +888,48 @@ M.H. Halabi, Sorption enhanced catalytic reforming of methane for pure hydrogen 
     - low end of the range the thesis gives for all Table 6 runs; no per-row value is printed; recorded only: the thesis gives a range of 4-15 min for all rows; the reference is its low end
 
 Input decks, assumptions and known discrepancies: [`core/test/papers/halabi_2011/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/halabi_2011/README.md).
+
+## Fernández et al. (2015) {#fernandez-2015}
+
+J. Fernández, P. Marín, F.V. Díez, S. Ordóñez, Coal mine ventilation air methane combustion in a catalytic reverse flow reactor: Influence of emission humidity, Fuel Processing Technology 133 (2015) 202-209. [doi:10.1016/j.fuproc.2015.02.005](https://doi.org/10.1016/j.fuproc.2015.02.005)
+
+*System:* Lean CH4 combustion on a Pd/cordierite monolith: isothermal light-off and a bench reverse-flow reactor (monolith catalyst between inert monoliths). *Compared against:* measured light-off conversion (Fig. 2), mid-cycle thermocouple profiles (Figs. 3, 4, 6b) and ignition/extinction of 14 experiments (Fig. 7a), all digitised.
+
+**Findings.**
+
+- The engine reproduces the paper's kinetics (Eq. 1) to 0.006 in conversion and the light-off of Fig. 2b, the data they were fitted to, to 0.009-0.033. The dry light-off of Fig. 2a is 40 % slower than the printed constants give: a disagreement inside the paper.
+- With the steel tube modelled (2 mm, h_i 30 W/(m2 K), insulated outside), the dry mid-cycle profiles agree to 20-54 K RMSE and the centre temperature to 15-33 K. The wet case of Fig. 6b is 100 K too hot in the centre, as is the paper's own model. Without the tube the adiabatic monolith traps the heat and runs away (above 1250 C). The tube's coupling, an assumption, is the largest factor in the attribution.
+- 12 of 14 experiments of the stability map are classified correctly. The two misses lie on the stability boundary, where the model stays ignited, as does the paper's model. The decks use Upwind on 64 cells: WENO and van Leer stall on the reaction front (skarstrom#348). The grid-converged model is about 75 K hotter at the peak. Gas-to-solid film mass transfer (skarstrom#347) moves the results by 1 K or less.
+
+| Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
+|---|---|---|---|---|---|---|---|
+| LightOff | Fig2a_dry: CH4 conversion vs experiment | experiment | curve | digitised data | 15 % NRMSE | 16 % | Fig. 2 (digitised) |
+| LightOff | Fig2a_dry: CH4 conversion vs Eq. 1 plug flow | reference | curve | digitised data | 0.574 % NRMSE | 0.7 % | Eq. 1, Sect. 3.2 constants |
+| LightOff | Fig2b_w3000: CH4 conversion vs experiment | experiment | curve | digitised data | 2.01 % NRMSE | 2.3 % | Fig. 2 (digitised) |
+| LightOff | Fig2b_w3000: CH4 conversion vs Eq. 1 plug flow | reference | curve | digitised data | 0.0872 % NRMSE | 0.11 % | Eq. 1, Sect. 3.2 constants |
+| LightOff | Fig2b_w8000: CH4 conversion vs experiment | experiment | curve | digitised data | 0.882 % NRMSE | 1 % | Fig. 2 (digitised) |
+| LightOff | Fig2b_w8000: CH4 conversion vs Eq. 1 plug flow | reference | curve | digitised data | 0.0848 % NRMSE | 0.11 % | Eq. 1, Sect. 3.2 constants |
+| LightOff | Fig2b_w23000: CH4 conversion vs experiment | experiment | curve | digitised data | 3.32 % NRMSE | 3.6 % | Fig. 2 (digitised) |
+| LightOff | Fig2b_w23000: CH4 conversion vs Eq. 1 plug flow | reference | curve | digitised data | 0.0218 % NRMSE | 0.03 % | Eq. 1, Sect. 3.2 constants |
+| RFR_Dry_Fig3a_tsw600_y5400 | thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | curve | digitised data | 20.2 K RMSE | 22 K | Figs. 3-4 (digitised) |
+| RFR_Dry_Fig3b_tsw100_y3600 | thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | curve | digitised data | 53.8 K RMSE | 58 K | Figs. 3-4 (digitised) |
+| RFR_Dry_Fig4a_tsw300_y3600 | thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | curve | digitised data | 45.8 K RMSE | 50 K | Figs. 3-4 (digitised) |
+| RFR_Dry_Fig4b_tsw300_y4500 | thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | curve | digitised data | 44.7 K RMSE | 49 K | Figs. 3-4 (digitised) |
+| RFR_Stability_Dry | lowest stable CH4 feed vs experiment (Sect. 3.3) at t_sw = 600 s (map points) | experiment | 4500 ppm | 5400 ppm | 900 ppm abs. error | info | Sect. 3.3, p. 9: "at switching time 600 s stable reactor operation is only achieved for methane feed concentration above 5400 ppm" |
+| RFR_Stability_Dry | lowest stable CH4 feed vs experiment (Sect. 3.3) at t_sw = 100 s (map points) | experiment | 2700 ppm | 3600 ppm | 900 ppm abs. error | info | Sect. 3.3, p. 9: "while at 100 s the reactor is stable for methane concentrations as low as 3600 ppm" |
+| RFR_Stability_Dry | ignition/extinction vs experiment: experiments misclassified (Fig. 7a, of 14) | experiment | 2 | 0 | 2 count | 2 | Fig. 7a (digitised) |
+| RFR_Wet_Fig6b | thermocouple RMSE vs experiment (Fig. 6b, three stages) | experiment | curve | digitised data | 92.7 K RMSE | 100 K | Fig. 6b (digitised) |
+
+??? note "Notes on these comparisons"
+
+    - RMSE over 13 digitised points; normalised by 1 -
+    - RMSE over 6 digitised points; normalised by 1 -
+    - RMSE over 4 digitised points; normalised by 1 -
+    - RMSE over 7 digitised points; normalised by 1 -
+    - stated for the dry feed (Fig. 3a context); the map of Fig. 7a has 4500 ppm unstable and 5400 ppm stable at 600 s; lowest of the Fig. 7a feed levels the model keeps ignited
+    - the map of Fig. 7a has 2700 ppm unstable and 3600 ppm stable at 100 s; lowest of the Fig. 7a feed levels the model keeps ignited
+
+Input decks, assumptions and known discrepancies: [`core/test/papers/fernandez_2015/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/fernandez_2015/README.md).
 
 ## Reproducing this page
 

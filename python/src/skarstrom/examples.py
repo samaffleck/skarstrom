@@ -29,6 +29,7 @@ __all__ = [
     "Casas2012_Fig4_50_50_15bar_25C",
     "Casas2012_Fig6_25_75_15bar_25C",
     "Casas2012_Fig6_75_25_15bar_25C",
+    "Fernandez2015_LightOff",
     "Ferre2026_NaYF",
     "FiveStepProductPurge",
     "Haghpanah2013_Fig5Benchmark",
@@ -120,6 +121,13 @@ Casas2012_Fig6_75_25_15bar_25C = Example('Casas2012_Fig6_75_25_15bar_25C', 'Casa
 Binary CO2/H2 breakthrough on AP3-60 activated carbon (Casas et al. 2012). CO2-rich
 75/25 CO2/H2 feed at 15 bar and 25 C, predicted with the same isotherm and transport
 parameters fitted to the 50/50 reference case."""
+
+Fernandez2015_LightOff = Example('Fernandez2015_LightOff', 'Fernandez 2015 - methane light-off on a Pd monolith catalyst', 'Isothermal fixed bed of ground Pd/cordierite monolith diluted in glass: 1000 ppm CH4 in air at 450 C, WHSV 0.98 m3(n.t.p.)/(kg min), the LHHW rate of Fernandez et al., Fuel Process. Technol. 133 (2015) 202 (Eq. 1). A steady catalytic bed.')
+"""Fernandez 2015 - methane light-off on a Pd monolith catalyst
+
+Isothermal fixed bed of ground Pd/cordierite monolith diluted in glass: 1000 ppm CH4 in
+air at 450 C, WHSV 0.98 m3(n.t.p.)/(kg min), the LHHW rate of Fernandez et al., Fuel
+Process. Technol. 133 (2015) 202 (Eq. 1). A steady catalytic bed."""
 
 Ferre2026_NaYF = Example('Ferre2026_NaYF', 'Ferre 2026 - NaY(F)', '')
 """Ferre 2026 - NaY(F)"""
@@ -614,6 +622,7 @@ ALL: Tuple[Example, ...] = (
     Casas2012_Fig4_50_50_15bar_25C,
     Casas2012_Fig6_25_75_15bar_25C,
     Casas2012_Fig6_75_25_15bar_25C,
+    Fernandez2015_LightOff,
     Ferre2026_NaYF,
     FiveStepProductPurge,
     Haghpanah2013_Fig5Benchmark,
