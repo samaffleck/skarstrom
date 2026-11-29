@@ -14,6 +14,7 @@
 // does not use it (its channels have their own Nu = Sh; porous_media.h,
 // ChannelFilmNumber). Sources and validity: docs/film-correlations.md.
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -24,12 +25,13 @@ namespace adsim {
   enum class FilmCorrelation {
     WakaoFunazkri = 0,  // default
     Gunn = 1,
-    RanzMarshall = 2
+    RanzMarshall = 2,
+    WilsonGeankoplis = 3  // liquids
   };
 
   // Kind names in enum order (deck builder, parameter registry).
   inline const std::vector<std::string>& FilmCorrelationKinds() {
-    static const std::vector<std::string> k{"wakao_funazkri", "gunn", "ranz_marshall"};
+    static const std::vector<std::string> k{"wakao_funazkri", "gunn", "ranz_marshall", "wilson_geankoplis"};
     return k;
   }
 
@@ -61,13 +63,31 @@ namespace adsim {
     return 2.0 + 0.6 * std::sqrt(re) * std::cbrt(x);
   }
 
+  // Wilson and Geankoplis (1966), Ind. Eng. Chem. Fundam. 5, 9-14: a LIQUID
+  // correlation for packed beds, eps j_D = 1.09 Re^(-2/3) with
+  // j_D = Sh / (Re Sc^(1/3)), i.e. N = (1.09 / eps) Re^(1/3) X^(1/3).
+  // Re = rho u d_p / mu on the superficial velocity and the particle
+  // diameter (the engine's Re). Fitted for 0.0016 < Re < 55 and
+  // 165 < Sc < 70600 (eps 0.35 to 0.75); outside the Sc range it is an
+  // extrapolation (a gas, Sc about 1, is outside it). Below Re = 0.0016 the
+  // Re is clamped to the limit (the film number stays at its Re = 0.0016
+  // value; there is no extrapolation to N = 0). The heat transfer use takes
+  // the same function with X = Pr (heat-mass analogy, as the other
+  // correlations of this file); its Pr range is outside the fit.
+  inline constexpr double kWilsonGeankoplisReMin = 0.0016;
+  inline double WilsonGeankoplisNumber(double re, double x, double eps) {
+    const double r = std::max(re, kWilsonGeankoplisReMin);
+    return (1.09 / eps) * std::cbrt(r) * std::cbrt(x);
+  }
+
   // Nu (x = Pr) or Sh (x = Sc) of a packed layer by `c`; `re` >= 0 is the
   // particle Reynolds number on the superficial velocity and d_p, `eps` the
-  // bed void fraction (read by Gunn only).
+  // bed void fraction (read by Gunn and Wilson-Geankoplis).
   inline double PackedFilmNumber(FilmCorrelation c, double re, double x, double eps) {
     switch (c) {
     case FilmCorrelation::Gunn: return GunnNumber(re, x, eps);
     case FilmCorrelation::RanzMarshall: return RanzMarshallNumber(re, x);
+    case FilmCorrelation::WilsonGeankoplis: return WilsonGeankoplisNumber(re, x, eps);
     case FilmCorrelation::WakaoFunazkri:
     default: return WakaoFunazkriNumber(re, x);
     }

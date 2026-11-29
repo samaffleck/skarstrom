@@ -34,7 +34,8 @@ namespace adsim {
 		"Ruthven (1984)",				// 1
 		"Taylor-Aris (channels)",		// 2
 		"Edwards-Richardson (1968)",	// 3
-		"Wakao-Funazkri (1978)"			// 4
+		"Wakao-Funazkri (1978)",		// 4
+		"Chung-Wen (1968)"				// 5
 	};
 
 	// Stored values; never renumber.
@@ -43,7 +44,8 @@ namespace adsim {
 		RUTHVEN = 1,
 		TAYLOR_ARIS = 2,
 		EDWARDS_RICHARDSON = 3,
-		WAKAO_FUNAZKRI = 4
+		WAKAO_FUNAZKRI = 4,
+		CHUNG_WEN = 5
 	};
 
 	static const char* AxialHeatDispersionModeList[] = {
@@ -288,6 +290,30 @@ namespace adsim {
 		}
 	};
 
+	// Chung and Wen (1968), AIChE J. 14, 857-866: a LIQUID correlation,
+	//   eb Pe = 0.2 + 0.011 Re^0.48,  Pe = u_i d_p / D_ax,
+	// with u_i = u / eb the interstitial velocity and Re = rho u d_p / mu on
+	// the superficial velocity u (the engine's Re); so
+	//   D_ax = u d_p / (0.2 + 0.011 Re^0.48).
+	// Fitted for fixed beds at 0.001 < Re < 10 (outside it an extrapolation).
+	// It reads no molecular diffusivity (so it is not per component) and its
+	// u -> 0 limit is 0 (Re^0.48 -> 0, D_ax -> 5 u d_p).
+	class DispersionModelChungWen : public IDispersionModel {
+	public:
+		void Update(Equations& state, const MixedAdsorbentLayer& layer) override;
+		AxialDispersionType GetModelType() override { return AxialDispersionType::CHUNG_WEN; }
+		unsigned ReadsTransportProperties() const override { return kReynoldsNumber; }
+		static double Coefficient(double re, double u, double dp);
+
+	private:
+		friend class cereal::access;
+		template <class Archive>
+		void serialize(Archive& ar, std::uint32_t const version) {
+			(void)version;
+			ar(cereal::virtual_base_class<IDispersionModel>(this));
+		}
+	};
+
 	class HeatDispersionModelConstant : public IHeatDispersionModel {
 	public:
     void Update(Equations& state, const MixedAdsorbentLayer& layer) override;
@@ -447,6 +473,7 @@ namespace adsim {
 		case AxialDispersionType::TAYLOR_ARIS: return std::make_unique<DispersionModelTaylorAris>();
 		case AxialDispersionType::EDWARDS_RICHARDSON: return std::make_unique<DispersionModelEdwardsRichardson>();
 		case AxialDispersionType::WAKAO_FUNAZKRI: return std::make_unique<DispersionModelWakaoFunazkri>();
+		case AxialDispersionType::CHUNG_WEN: return std::make_unique<DispersionModelChungWen>();
 		default: return nullptr;
 		}
 	}
@@ -473,6 +500,7 @@ CEREAL_CLASS_VERSION(adsim::DispersionModelRuthven, 3);
 CEREAL_CLASS_VERSION(adsim::DispersionModelTaylorAris, 3);
 CEREAL_CLASS_VERSION(adsim::DispersionModelEdwardsRichardson, 1);
 CEREAL_CLASS_VERSION(adsim::DispersionModelWakaoFunazkri, 1);
+CEREAL_CLASS_VERSION(adsim::DispersionModelChungWen, 1);
 CEREAL_CLASS_VERSION(adsim::HeatDispersionModelRuthven, 1);
 CEREAL_CLASS_VERSION(adsim::HeatDispersionModelYagiandKunii, 1);
 CEREAL_CLASS_VERSION(adsim::HeatDispersionModelChannel, 1);
