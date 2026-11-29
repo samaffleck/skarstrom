@@ -58,6 +58,12 @@ namespace adsim {
 		}
 	}
 
+	DispersionForm IDispersionModel::Form(const Equations& state, int n) const {
+		DispersionForm f;
+		f.beta = state.axial_dispersion_coefficient.var[n];
+		return f;
+	}
+
 	namespace {
 		// sum_i y_i f(D_m,i) over the layer's cells, into out: the logged
 		// mixture value of a per-component dispersion coefficient. Summed in
@@ -97,6 +103,13 @@ namespace adsim {
 		}
 	}
 
+	DispersionForm DispersionModelRuthven::Form(const Equations& state, int n) const {
+		DispersionForm f;
+		f.alpha = 0.7;
+		f.beta = (std::abs(state.velocity.var[n]) / state.domain_vectors.eb[n]) * 0.5 * state.domain_vectors.dp[n];
+		return f;
+	}
+
 	// D_ax = D_m + u_ch^2 D_h^2 / (kappa D_m) in cell n; D_m alone where the
 	// cell is not a channel.
 	double DispersionModelTaylorAris::TaylorAris(int n, double dm, const std::vector<double>& u,
@@ -128,6 +141,18 @@ namespace adsim {
 		}
 	}
 
+	DispersionForm DispersionModelTaylorAris::Form(const Equations& state, int n) const {
+		DispersionForm f;
+		f.alpha = 1.0;
+		const double kappa = state.domain_vectors.taylor_aris_kappa[n];
+		if (!(kappa > 0.0)) return f;  // not a channel: molecular diffusion only
+		const double u_ch = std::abs(state.velocity.var[n]) / state.domain_vectors.eb[n];
+		const double dh = state.domain_vectors.hydraulic_diameter[n];
+		f.gamma = u_ch * u_ch * dh * dh / kappa;
+		f.epsilon = 1.0;
+		return f;
+	}
+
 	double DispersionModelEdwardsRichardson::Coefficient(double dm, double ui, double dp) {
 		// 0.5 ui dp / (1 + 9.49 dm / (ui dp)), written so that ui = 0 gives 0.
 		const double v = ui * dp;
@@ -154,6 +179,19 @@ namespace adsim {
 			Dxi[n] = Coefficient(Dmi[n], std::abs(u[n]) / eb[n], dp[n]);
 	}
 
+	DispersionForm DispersionModelEdwardsRichardson::Form(const Equations& state, int n) const {
+		DispersionForm f;
+		f.alpha = 0.73;
+		const double v = (std::abs(state.velocity.var[n]) / state.domain_vectors.eb[n]) * state.domain_vectors.dp[n];
+		if (v > 0.0) {
+			// 0.5 v^2 / (v + 9.49 D), as Coefficient.
+			f.gamma = 0.5 * v * v;
+			f.delta = v;
+			f.epsilon = 9.49;
+		}
+		return f;
+	}
+
 	double DispersionModelWakaoFunazkri::Coefficient(double dm, double eb, double ui, double dp) {
 		return 20.0 * dm / eb + 0.5 * ui * dp;
 	}
@@ -175,6 +213,14 @@ namespace adsim {
 		const auto& Dmi = state.molecular_diffusion.at(component).var;
 		for (int n = layer.domain_.start_index; n <= layer.domain_.end_index; ++n)
 			Dxi[n] = Coefficient(Dmi[n], eb[n], std::abs(u[n]) / eb[n], dp[n]);
+	}
+
+	DispersionForm DispersionModelWakaoFunazkri::Form(const Equations& state, int n) const {
+		DispersionForm f;
+		const double eb = state.domain_vectors.eb[n];
+		f.alpha = 20.0 / eb;
+		f.beta = 0.5 * (std::abs(state.velocity.var[n]) / eb) * state.domain_vectors.dp[n];
+		return f;
 	}
 
 	void HeatDispersionModelRuthven::Update(Equations& state, const MixedAdsorbentLayer& layer) {
