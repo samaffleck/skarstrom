@@ -22,26 +22,116 @@ of every fed component and the five centre-line thermocouples at z = 10, 35,
 | B1 | 25 | 1 | 20 | H₂:CO₂:CH₄ 75:20:5 |
 | B2 | 25 | 10 | 10 | H₂:CO₂:CH₄ 75:20:5 |
 
-(Conditions from Table 2 as transcribed in `core/test/papers/streb_2021/README.md`.)
+(Conditions from Table 2 of part I, checked against the paper on 2026-11-29.)
 
-**These are digitised figure points, not measured data files.** No SI table
-or data repository with the measurements is recorded. If one exists, it
-replaces these files (protocol step 4 in `core/test/papers/README.md`).
+**These are digitised figure points, not measured data files.** Part I has no
+supplementary information and no data-availability statement (checked: the
+full text). Part II (doi:10.1007/s10450-021-00308-w, the cyclic experiments)
+has an SI; it was not read, because the Springer page refused the download,
+and it is about the cycles, not these breakthroughs. If the measurements are
+ever published or sent by the authors, they replace these files (protocol
+step 4 in `core/test/papers/README.md`).
 
-## Source figures
+**The files mix measured points and the paper's simulated curves (re-check of
+2026-11-29, below).** Treat them as provisional until they are re-digitised.
+
+## Source figures (re-checked 2026-11-29)
+
+All figures are in part I (Adsorption 27:541–558). Each panel plots the
+measured points as symbols and the paper's three simulations as lines:
+extended Sips (dashed), IAST (dotted) and RAST (solid). The temperature axis
+is in °C; the files are in K (°C + 273.15: the 25 °C baselines read
+297.4–298.6 K). The time axis of every panel ends at the last point of its
+files, so each file covers the whole panel.
+
+| Files | Figure, panel (page) | Time axis | Temperature axis | Mole-fraction axis |
+|---|---|---|---|---|
+| `A3/*` | Fig. 6, top "Temperatures inside column", bottom "Composition after column outlet" (p. 550) | 0 to about 1180 s | 20–160 °C | 0–1.0 |
+| `A2/*` | Fig. 7a (p. 552) | 0 to about 1450 s | 20–160 °C | 0–1.0 |
+| `A4/*` | Fig. 7b | 0 to about 920 s | 20–160 °C | 0–1.0 |
+| `A1/*` | Fig. 7c | 0 to about 4040 s | 20–160 °C | 0–1.0 |
+| `A5/*` | Fig. 7d | 0 to about 695 s | 20–160 °C | 0–1.0 |
+| `A6/*` | Fig. 7e | 0 to about 1005 s | 20–160 °C | 0–1.0 |
+| `A7/*` | Fig. 7f | 0 to about 1060 s | 20–160 °C | 0–1.0 |
+| `B2/*` | Fig. 11a (p. 554) | 0 to about 3310 s | **20–140 °C** | 0–1.0 (CH₄ at 5 % and CO₂ at 20 % use a small part of it) |
+| `B1/*` | Fig. 11c | 0 to about 10 350 s | 20–160 °C | 0–1.0 |
 
 | Item | Record |
 |---|---|
-| Figure | A3: Fig. 6; A1, A2, A4–A7: Fig. 7; B1, B2: Fig. 11 (the labels the test source `streb_2021.cpp` attaches to each comparison; not re-checked against the paper) |
-| Panel per experiment | not recorded |
-| Figure axis ranges | not recorded |
+| Thermocouples | TI1–TI5 at 10, 35, 60, 85 and 110 cm from the column bottom, at r = 0 (part I, Sect. 2.2.2) |
 | Digitising tool and operator | not recorded (the files predate the repository's history, which starts with the open-source release of 2026-10-17) |
+| Points per file | 10–45. The figures plot the measurements every few seconds, so the files are much sparser than the figures. |
+
+## Re-check against the figures (2026-11-29)
+
+The figures were rendered from the PDF. The files of A1, A2, A3 and B2 were
+plotted on their panels (axes calibrated on the panel frame and gridlines);
+the other panels were read by eye (about ±2 K, ±0.02 in mole fraction and
+±3 s on the short fronts). Where the symbols and the lines of a panel
+coincide, the files agree with both. **Where they separate, the files follow
+the paper's simulated line, mostly the dashed extended-Sips line, and not the
+measured symbols.** In the overlays: A1's thermocouple files follow the lines
+through the whole peak and decay, above the symbols; A2's and A3's CH₄ fronts
+lie on the dashed line, about 40 s and 11 s after the symbols; A3's CH₄ and
+CO₂ tails lie on the dashed line; B2's TI5 peak, CH₄ front and the dip of
+y_H₂ at CH₄ breakthrough lie on the model line. A3's TI1 tail is the one
+segment that follows the symbols. A colour trace
+that takes the line and the symbols of one series together (they share the
+colour) gives this result, because on the steep fronts and the peaks the
+figure has only a few symbols and a continuous line.
+
+Half-feed CH₄ front times (y_CH₄ = y_feed/2):
+
+| Case | File [s] | Measured symbols [s] | Extended-Sips line [s] |
+|---|---|---|---|
+| A2 | 365.0 | about 325 | about 368 |
+| A3 | 156.5 | about 145 | about 158 |
+| A5 | 95.0 | about 84 | about 96 |
+| A6 | 160.6 | about 153 | about 160 |
+| A7 | 146.2 | about 142 | about 150 |
+| B2 | 713 | about 600 | about 707 |
+| A1, A4 | 458.6, 85.7 | the lines and symbols coincide | |
+| B1 | 337.7 | not resolvable (5 % on a 0–1 axis) | |
+
+The text supports the symbols: for A3 it says "After 140 s ... CH₄ breaks
+through" (Sect. 4.2.1). The file's first CH₄ point above 0.01 is at 154 s.
+The CO₂ fronts agree better: A3's file crosses y = 0.25 at 415 s, the symbols
+at about 406 s, and the lines lie close to the symbols in every panel.
+After CO₂ breakthrough the A3 files follow the dashed line, which nears 0.5
+sooner than the symbols (at 600 s: file y_CO₂ ≈ 0.475, symbols about 0.44,
+dashed about 0.48).
+
+Thermocouple peaks, TI1 / TI5 [°C]:
+
+| Case | File | Measured symbols | Paper's lines |
+|---|---|---|---|
+| A1 | 92.4 / 86.8 | about 81 / 79 | about 91 / 86 |
+| A2 | 125.7 / 106.5 | about 128 / 115 | about 126 / 111 |
+| A3 | 124.6 / 109.8 | about 133 / 117 | dashed about 125 / 110 |
+| A4 | 117.8 / 108.4 | about 138 / 129 | about 121 / 112 |
+| A5 | 122.6 / 113.3 | about 150 / 137 | about 127 / 122 |
+| A6 | 137.5 / 124.2 | about 144 / 134 | about 141 / 126 |
+| A7 | 149.8 / 139.5 | about 151 / 143 | about 149 / 141 |
+| B1 | 67.9 / 66.9 | about 67 / 57 | about 68 / 68 |
+| B2 | 112.3 / 109.4 | about 116 / 91 | about 113 / 109 |
+
+Also: after the CO₂ front, TI1 of A6 and A7 settles below the thermostat
+temperature. The symbols settle at about 39 °C (A6, 45 °C run) and 52 °C (A7,
+65 °C run); the paper's lines settle lower, at about 37 and 47 °C. The files
+settle at 35.9 and 46.7 °C, on the lines. Elsewhere in the tails (for example
+A3 TI1 at 200 s: file 65.4 °C, symbols about 62 °C, lines about 41 °C) the
+files follow the symbols.
+
+Consequences: the CH₄ front times and the thermocouple peaks of the
+validation compare partly with the paper's model, not with the experiment.
+The A3 calibration fitted the sampling line to a CH₄ front that is about 8 %
+later than the measured one. The fix is a marker-only re-digitisation of all
+61 files, or the measured data from the authors (open item, below).
 
 ## Files
 
 Columns: *Points* counts data rows; *Time range* and *Data range* are the
-minimum and maximum of the points in the file (the figure's own axis ranges
-were not recorded when the curves were digitised). Every file is two columns,
+minimum and maximum of the points in the file. Every file is two columns,
 time in s and the quantity named in the header, comma-separated.
 
 | File | Quantity (header) | Points | Time range [s] | Data range | Note |
@@ -123,12 +213,25 @@ time in s and the quantity named in the header, comma-separated.
 
 ## Known caveats
 
-- **Sampling line.** The measured compositions are taken at the mass
-  spectrometer after about 10.5 m of sampling line (Table 1), which the paper
-  models and the decks do not; the curves therefore include a transport delay
-  of order seconds to tens of seconds.
-- **Thermocouples on the centre line.** The paper notes that the centre line
-  cools more slowly than its 1D model predicts.
+- **Simulated curves in the files.** See the re-check above. The CH₄ fronts of
+  A2, A3, A5, A6 and B2, most thermocouple peaks and the TI1 tails of A6 and A7
+  follow the paper's simulated lines.
+- **Piping delays.** The compositions are measured at the mass spectrometer,
+  downstream of the back-pressure regulator and the mass flow meters, after
+  10.51 m of piping. The feed also passes 3.52 m (high-flow MFC) or 2.84 m
+  (low-flow MFC) of piping before the column. Part I gives both lengths with
+  an effective diameter of 6 mm that includes the dead volume of valves,
+  regulators and sensors (Table 1, footnote c). The paper models both pipes as
+  isothermal plug flow, the downstream one at column pressure up to the BPR
+  and at ambient pressure after it (Sect. 3.2). The decks model the
+  downstream line as one plug-flow volume at column pressure (0.142 L, fitted
+  on A3) and have no upstream delay. The upstream pipe delays the arrival of
+  the feed, and so also the thermocouple fronts, by its volume over the feed
+  flow: about 0.08 L / 20 cm³/s = 4 s for A3.
+- **Thermocouples on the centre line.** The paper says its simulated
+  temperatures cool slightly faster than the centre-line thermocouples
+  (Sect. 4.2.1) and peak slightly lower than them in the ternary runs
+  (Sect. 4.2.3), because the 1D model has no radial profile.
 - **Out-of-order points.** Two files have a point earlier in time than the
   one before it: `A1/A1_temperature_z=10[cm].csv` (rows 15–16, near 260 s on
   the steep rise) and `B1/B1_mole_fraction_H2.csv` (rows 3–4, near 58 s).
@@ -137,3 +240,9 @@ time in s and the quantity named in the header, comma-separated.
   `Y_CH4` in A7); the loaders do not read the header.
 - Values slightly above the physical limit (y up to 1.003) are digitising
   error.
+
+## Open items
+
+- **Re-digitise all 61 files from the symbols only**, or get the measured data
+  from the authors (ETH Zurich). Then re-derive the per-case flow factors and
+  the A3 calibration, and reset the tolerances. Closable without engine work.

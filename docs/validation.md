@@ -618,7 +618,7 @@ A. Streb, M. Mazzotti, Adsorption for efficient low carbon hydrogen production: 
     - RMSE over 17 digitised points; normalised by 0.05 -
     - RMSE pooled over 160 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/streb_2021/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/streb_2021/README.md). Plots: [Reproduced Figures](validation-figures.md#streb-2021).
+Input decks, assumptions and known discrepancies: [`core/test/papers/streb_2021/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/streb_2021/README.md).
 
 ## Vysyaraju et al. (2024) {#vysyarajua-2024}
 
@@ -699,7 +699,7 @@ A. Ward, R. Pini, Integrated uncertainty quantification and sensitivity analysis
     - 95% credibility interval of the paper's MODEL prediction (not a measurement); t_br = time y_out reaches 0.5 (Table 9); reference = CI midpoint; simulated value inside the paper's 95% CI [2132, 2949]; t_br = the time y_CO2,out reaches 0.5 (Table 9)
     - 95% credibility interval of the paper's model prediction; reference = CI midpoint; simulated value outside the paper's 95% CI [7.36, 9.53]; simulated = max T at the thermocouple minus T_F (Table 9)
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/ward_2022/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ward_2022/README.md). Plots: [Reproduced Figures](validation-figures.md#ward-2022).
+Input decks, assumptions and known discrepancies: [`core/test/papers/ward_2022/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ward_2022/README.md).
 
 ## Ward & Pini (2022), PVSA {#ward-pini-2022}
 

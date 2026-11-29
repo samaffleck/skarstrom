@@ -493,6 +493,13 @@ def render_figures(summary: dict, figures: dict, manifest: list):
             L.extend(svg_pair(pid, "parity", alt))
             out("")
 
+    if not sections:
+        out("!!! note \"No paper is shown yet\"")
+        out("")
+        out("    No paper case has completed every step of the validation protocol with nothing left open. "
+            "The re-validation of the breakthrough papers (re-digitising the measured points, which earlier digitisations "
+            "had partly taken from the papers' model lines) is in progress.")
+        out("")
     if pending:
         out("## Not on this page yet")
         out("")

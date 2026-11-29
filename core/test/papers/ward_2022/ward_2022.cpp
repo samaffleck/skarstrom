@@ -37,6 +37,14 @@ namespace adsim {
     // README.md "Calibration"); the front-time bounds have a floor of 0.2 %.
     // Q50ccm: measured NRMSE 0.0276, T RMSE 0.181 K, front-time error 0.00021
     //   (before the calibration: 0.3521, 1.243 K, 0.0449)
+    //
+    // The digitised curves these bounds refer to are the PAPER'S MODEL (Fig. 2,
+    // solid lines), not the measurements (README "Figure provenance"); the
+    // measured open circles are compared separately (WardTol::*_exp).
+    struct WardTol {
+      double y, T, t50, flow;              // vs the paper's model lines
+      double y_exp, T_exp, t50_exp, flow_exp;  // vs the measured circles
+    };
     constexpr double kTolY_50 = 0.033, kTolT_50 = 0.22, kTolT50_50 = 0.002;
     // Q100ccm: measured NRMSE 0.0272, T RMSE 0.675 K, front-time error 0.00020
     //   (before the calibration: 0.2645, 1.147 K, 0.0356)
@@ -44,6 +52,12 @@ namespace adsim {
     // Q200ccm: measured NRMSE 0.0389, T RMSE 1.403 K, front-time error 0.00404
     //   (before the calibration: 0.1410, 2.555 K, 0.0173)
     constexpr double kTolY_200 = 0.045, kTolT_200 = 1.6, kTolT50_200 = 0.0047;
+    // Not yet measured: set from the first run (outlet flow vs the paper's
+    // model, and every comparison with the measured circles).
+    constexpr double kUnset = 1e9;
+    constexpr WardTol kTol50{kTolY_50, kTolT_50, kTolT50_50, kUnset, kUnset, kUnset, kUnset, kUnset};
+    constexpr WardTol kTol100{kTolY_100, kTolT_100, kTolT50_100, kUnset, kUnset, kUnset, kUnset, kUnset};
+    constexpr WardTol kTol200{kTolY_200, kTolT_200, kTolT50_200, kUnset, kUnset, kUnset, kUnset, kUnset};
 
     // The paper's model forms (WP10 audit, see README.md "Provenance"): its
     // dispersion coefficient is Eq. 4, D_L = 0.7 D_m + v_F r_p with the
@@ -114,35 +128,52 @@ namespace adsim {
 
   class Ward2022Test : public UserDataTest {
   public:
-    // Quantitative comparison with the digitised experiments of Ward & Pini
-    // (2022), Adsorption 28:161-183, doi:10.1007/s10450-022-00361-z (data of
-    // their ref. [5]): outlet CO2 mole fraction (feed is pure CO2, so the
-    // RMSE is already normalised) and the thermocouple at z = 0.0715 m. The
-    // paper's 95 % credibility intervals for the model-predicted breakthrough
-    // time and temperature rise (Table 10) are recorded for context only. The
+    // Quantitative comparison with Ward & Pini (2022), Adsorption 28:161-183,
+    // doi:10.1007/s10450-022-00361-z, Fig. 2 (adsorption column, data of their
+    // ref. [5]). Fig. 2 shows the measurements as open circles and the paper's
+    // fitted 1D model as solid lines; both are digitised (core/data/ward_2022).
+    // Outlet CO2 mole fraction (feed is pure CO2, so the RMSE is already
+    // normalised), the thermocouple at z = 0.0715 m and the outlet volumetric
+    // flow (at outlet conditions; normalised by the feed flow). The paper's
+    // 95 % credibility intervals (Table 10) are recorded for context only. The
     // indicators follow Table 9: t_br is the time y_out reaches 0.5 and dT_ads
     // is the thermocouple maximum less the feed temperature.
-    void ValidateWard(const CoupledSolver& solver, const std::string& case_name, int flow_ccm,
-                      double tol_y_rmse, double tol_T_rmse,
-                      double tol_t50) {
+    void ValidateWard(const CoupledSolver& solver, const std::string& case_name, int flow_ccm, const WardTol& tol) {
       using namespace validation;
       CaseReport report("ward_2022", case_name);
       const std::string q = std::to_string(flow_ccm);
-      const std::string dir = "data/ward_2022/Qin=" + q + "/";
+      const std::string dir = "data/ward_2022/Qin=" + q + "/";               // measurements
+      const std::string model_dir = "data/ward_2022/paper_model/Qin=" + q + "/";  // the paper's model lines
+      const std::string model_src = "Fig. 2, paper's model (solid lines), digitised";
+      const std::string exp_src = "Fig. 2, measurements (open circles), digitised";
+      const double q_feed = flow_ccm * 1e-6 / 60.0;  // [m3/s]
       const Series y_sim = FaceMoleFraction(solver, "CarbonDioxide", 0, 0);
+      const Series T_sim = CellVariableAt(solver, VariableType::TEMPERATURE, 0.0715, 0.286, 60);
+      const Series f_sim = FaceVariable(solver, VariableType::VOLUMETRIC_FLOW_RATE, 0, 0, true);
+      const Series y_mod = LoadSeriesCsv(model_dir + "outlet_CO2_mole_fraction[-]_Qin=" + q + "[ccm].csv");
+      const Series T_mod = LoadSeriesCsv(model_dir + "temperature[K]_z=0.0715[m]_Qin=" + q + "[ccm].csv");
+      const Series f_mod = LoadSeriesCsv(model_dir + "outlet_volumetric_flowrate_Qin=" + q + "[ccm].csv");
       const Series y_exp = LoadSeriesCsv(dir + "outlet_CO2_mole_fraction[-]_Qin=" + q + "[ccm].csv");
       const Series T_exp = LoadSeriesCsv(dir + "temperature[K]_z=0.0715[m]_Qin=" + q + "[ccm].csv");
-      report.CheckCurve("outlet y_CO2", y_sim, y_exp,
-                        tol_y_rmse, "-", "Fig. 3 / data of ref. [5] (digitised)", 1.0);
-      report.CheckCrossingTime("CO2 front time (y_CO2 = 0.5)", y_sim, y_exp,
-                               0.5, tol_t50, "Fig. 3 / data of ref. [5] (digitised)");
-      const Series T_sim = CellVariableAt(solver, VariableType::TEMPERATURE, 0.0715, 0.286, 60);
-      report.CheckCurve("thermocouple T at z = 0.0715 m", T_sim, T_exp,
-                        tol_T_rmse, "K", "Fig. 3 / data of ref. [5] (digitised)");
+      const Series f_exp = LoadSeriesCsv(dir + "outlet_volumetric_flowrate_Qin=" + q + "[ccm].csv");
+
+      report.CheckCurve("outlet y_CO2 vs experiment", y_sim, y_exp, tol.y_exp, "-", exp_src, 1.0);
+      report.CheckCrossingTime("CO2 front time (y_CO2 = 0.5) vs experiment", y_sim, y_exp, 0.5, tol.t50_exp, exp_src);
+      report.CheckCurve("thermocouple T at z = 0.0715 m vs experiment", T_sim, T_exp, tol.T_exp, "K", exp_src);
+      report.CheckCurve("outlet volumetric flow vs experiment", f_sim, f_exp, tol.flow_exp, "m3/s", exp_src, q_feed);
+
+      report.CheckCurve("outlet y_CO2 vs paper model", y_sim, y_mod, tol.y, "-", model_src, 1.0);
+      report.CheckCrossingTime("CO2 front time (y_CO2 = 0.5) vs paper model", y_sim, y_mod, 0.5, tol.t50, model_src);
+      report.CheckCurve("thermocouple T at z = 0.0715 m vs paper model", T_sim, T_mod, tol.T, "K", model_src);
+      report.CheckCurve("outlet volumetric flow vs paper model", f_sim, f_mod, tol.flow, "m3/s", model_src, q_feed);
+
+      auto ccm = [](Series s) { for (double& v : s.y) v *= 60.0e6; return s; };  // m3/s -> cm3/min
       report.AddPanel("Outlet CO₂ mole fraction", "Time [s]", "Mole fraction [-]")
-        .Simulated("CO₂", y_sim).Measured("CO₂", y_exp);
+        .Simulated("CO₂", y_sim).PaperModel("CO₂", y_mod).Measured("CO₂", y_exp);
       report.AddPanel("Thermocouple at z = 7.15 cm", "Time [s]", "Temperature [K]")
-        .Simulated("T", T_sim).Measured("T", T_exp);
+        .Simulated("T", T_sim).PaperModel("T", T_mod).Measured("T", T_exp);
+      report.AddPanel("Outlet flow", "Time [s]", "Flow at outlet conditions [cm³/min]")
+        .Simulated("Flow", ccm(f_sim)).PaperModel("Flow", ccm(f_mod)).Measured("Flow", ccm(f_exp));
 
       auto ci_note = [](double v, double lo, double hi) {
         return std::string(v >= lo && v <= hi ? "inside" : "outside") + " the paper's 95% CI [" +
@@ -300,7 +331,7 @@ namespace adsim {
 
     SaveResultsAsExample("Ward2022_Q100ccm", solver);
 
-    ValidateWard(solver, "Q100ccm", 100, kTolY_100, kTolT_100, kTolT50_100);
+    ValidateWard(solver, "Q100ccm", 100, kTol100);
   }
 
   TEST_F(Ward2022Test, Q50ccm) {
@@ -435,7 +466,7 @@ namespace adsim {
     // solver.PrintStatistics();
     SaveResultsAsExample("Ward2022_Q50ccm", solver);
 
-    ValidateWard(solver, "Q50ccm", 50, kTolY_50, kTolT_50, kTolT50_50);
+    ValidateWard(solver, "Q50ccm", 50, kTol50);
   }
 
   TEST_F(Ward2022Test, Q200ccm) {
@@ -571,7 +602,7 @@ namespace adsim {
     // solver.PrintStatistics();
     SaveResultsAsExample("Ward2022_Q200ccm", solver);
 
-    ValidateWard(solver, "Q200ccm", 200, kTolY_200, kTolT_200, kTolT50_200);
+    ValidateWard(solver, "Q200ccm", 200, kTol200);
   }
 
   // Reproduces a suspected bug: the total CO2 accumulated in the bed should be

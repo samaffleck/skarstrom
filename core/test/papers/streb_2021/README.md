@@ -6,6 +6,23 @@
 > production: part 1 — adsorption equilibrium and breakthrough studies for
 > H₂/CO₂/CH₄ on zeolite 13X.* Adsorption 27:541–558 (2021).
 > DOI: [10.1007/s10450-021-00306-y](https://doi.org/10.1007/s10450-021-00306-y)
+> (CC BY 4.0)
+
+Part I holds everything these tests use: the setup, the experiments
+(Table 2), the isotherms, the model, the MFC uncertainty, the piping model
+and the IAST/RAST comparison. Part II (Streb & Mazzotti, *part 2 — cyclic
+experiments and model predictions*, Adsorption 27:559–575 (2021),
+doi:[10.1007/s10450-021-00308-w](https://doi.org/10.1007/s10450-021-00308-w))
+was also read. It adds the RAST value λ = 4.0 kJ/mol (Sect. 3.2), the name of
+the heat-transfer correlation (Specchia et al., Sect. 2.3) and the same
+"2 % of full scale" MFC error (Sect. 2.4). Below, "I" and "II" name the part.
+Part I has no SI. The SI of part II was not read (the download was refused).
+
+**Reference numbers in part I.** From about ref. [7], the bracket numbers in
+the text are one lower than the numbered list. Read [14] as Hefti et al.
+2015 (the CO₂ isotherms), [23] as Marx et al. 2016 (the setup and h_w),
+[39] as Specchia, Baldi & Sicardi 1980 (the heat-transfer correlation; II
+names it) and [41] as part II. This README keeps the printed numbers.
 
 
 ## Files
@@ -40,21 +57,170 @@
 | Particle diameter | 1.8 mm | Table 1 (pellets 1.6–2 mm, Sect. 2.1) | |
 | Particle density, skeletal density, bed density | 1085, 2359, 595 kg/m³ | Table 1 | ε_p = 1 − 1085/2359 = 0.540, ε_b = 1 − 595/1085 = 0.452 (derived) |
 | Adsorbent C_p | 1100 J/(kg K) | Table 1 | |
-| Adsorbent thermal conductivity | 0.15 W/(m K) | not in the paper | enters only the Dixon coefficient's static term |
-| Isotherm | extended Sips (Eqs. 1–4, 6) | Table 3 (CO₂ from ref. [14]) | B_1 converted from 10⁻⁴ bar⁻¹ to Pa⁻¹, B_2 from kJ/mol to J/mol; T_ref 25 °C |
-| Competition | **extended Sips** | Sect. 4.2.1: the k values in Table 4 were estimated with IAST; IAST and RAST "predict the time when CH₄ breakthrough occurs and the shape of the CO₂ breakthrough front better than extended isotherms" | IAST over the same pure Sips terms is recorded for every case (`*_IAST_RecordOnly`); it fits worse overall, see "IAST versus extended Sips" |
+| Adsorbent thermal conductivity | 0.15 W/(m K) | **assumption**: not stated (checked: I Table 1, Sects. 2.1, 3.2; II Table 1) | enters only the static terms of the Dixon coefficients |
+| Isotherm | extended Sips (Eqs. 1–4, 6) | Table 3 (CO₂ from ref. [14]) | B_1 converted from 10⁻⁴ bar⁻¹ to Pa⁻¹, B_2 from kJ/mol to J/mol; T_ref 25 °C. Eq. 4 is printed as s = C₁ + C₂ exp(T/T_ref − 1), which gives s = C₁ + C₂ = 1.149 for CO₂ at 25 °C. Fig. 5 needs s = C₁ at 25 °C (pure CO₂ at 5 bar: about 6.1 mol/kg; s = 0.425 gives 6.14, s = 1.149 gives 7.2), so the deck uses s = C₁ + C₂ (T/T_ref − 1). Only CO₂ has C₂ ≠ 0; at 65 °C the linear form and exp(T/T_ref − 1) − 1 differ by 0.007 in s |
+| Competition | **extended Sips** | Sect. 4.2.1: the k values in Table 4 were estimated with IAST; IAST and RAST "predict the time when CH₄ breakthrough occurs and the shape of the CO₂ breakthrough front better than extended isotherms" | IAST over the same pure Sips terms is recorded for every case (`*_IAST_RecordOnly`), with the extended-Sips flow factors; see "Paper audit" for why that comparison is not fair. RAST is not in the engine, and the paper does not give all its parameters |
+| Gas heat capacity | constant, each component's ideal-gas C_p0 at the feed temperature | **assumption**: I Sect. 3.2 uses "constant, average values" for C_g and prints no value (checked: I Tables 1–4, II Tables 1–2) | see "Constant gas heat capacity" below |
+| Adsorbed-phase heat capacity | 0 | **assumption**: Eq. 18 has a constant ρ_b C_ads term; no value is printed (checked as above) | |
+| Gas viscosity | **local mixture value (engine polynomials)** | I Sect. 3.2: a constant, average viscosity; no value in part I. II Table 1 gives 1.38 × 10⁻⁵ kg/(m s) for its cyclic base case | enters the Ergun pressure drop and the Reynolds number of the heat-transfer correlation |
 | LDF coefficients | **CO₂ 0.0592, CH₄ 0.137 s⁻¹ (calibrated on A3)**; H₂ 1.0 s⁻¹ | Table 4 (a, b): CO₂ 0.06, CH₄ 0.2 s⁻¹, themselves fitted to A3 | see [Calibration on A3](#calibration-on-a3-2026-11); the ternary-fitted values (0.09, 0.4, 1.2; footnote c) were not used by the paper for prediction either |
 | Heats of adsorption | 36.3, 18.8, 10.7 kJ/mol | Sect. 3.1.1 (temperature-averaged isosteric heats) | constant, as the paper assumes |
 | Axial dispersion, axial conduction | 0, 0 | Sect. 3.2 assumptions ("diffusion is neglected"; Eq. 18 has no conduction term) | |
-| Bed-to-wall HTC | Dixon (1996) | Eq. 21 and ref. [39] | h_L lumps λ_e and α_w |
-| Wall-to-thermofluid HTC | **49.7 W/(m² K) (calibrated on A3)** | Sect. 3.2.1: 220 W/(m² K), h_w from ref. [23] | the column is double-jacketed and thermostated, so the ambient is the experiment temperature |
+| Bed-to-wall HTC | **engine kind "Dixon (1996)": Eq. 21 lumping with Dixon's own α_w and λ_e, from the local gas state** | I Eq. 21 and Sect. 3.2.1: λ_e and α_w "have a static and a convective component that was calculated according to [39]" = Specchia, Baldi & Sicardi (1980) (II Sect. 2.3 names it), "based on the column inlet conditions", so one h_L per experiment (I Fig. 8) | the lumping is the same; the λ_e and α_w correlations differ. The engine has no Specchia closure |
+| Wall-to-thermofluid HTC | **49.7 W/(m² K) (calibrated on A3)** | I Sect. 3.2.1: 220 (printed "W/(m K)"), from ref. [23]; II Table 1: 220 W/(m² K) "for the same columns and thermostats" | the column is double-jacketed and thermostated, so the ambient is the experiment temperature |
 | Pressure drop | Ergun | Eq. 20 | |
-| Feed | Table 2 flows "at P and T" × a flow factor per case, 50:50 CO₂:CH₄ or 75:20:5 H₂:CO₂:CH₄ | Table 2, Sect. 2.1 | the paper fits the feed velocity per experiment within the MFC's ±2 % of full scale (Sect. 3.2.1); **the flow factors (0.887–1.057) are fitted to each case's thermocouples** ([Calibration on A3](#calibration-on-a3-2026-11)) |
+| Feed | Table 2 flows "at P and T" × a flow factor per case, 50:50 CO₂:CH₄ or 75:20:5 H₂:CO₂:CH₄ | Table 2, Sect. 2.1 | the paper fits the feed velocity of every experiment and every competition model (I Sects. 3.2.1, 4.2.5; Figs. 7 middle, 12); **the flow factors (0.887–1.057) are fitted to each case's thermocouples** ([Calibration on A3](#calibration-on-a3-2026-11)); see "Paper audit" for the MFC full scale |
+| Feed temperature | the thermostat temperature | **assumption**: not stated (checked: I Sects. 2.2, 3.2; II Table 1 gives only the thermofluid temperature) | TI1 of A6 and A7 settles about 6 and 13 K below the thermostat after the CO₂ front, and the paper's simulated TI1 settles lower still (I Fig. 7e, f), so the paper's model and the rig feed cooler gas; the decks cannot show this |
 | Initial gas | helium | Sect. 2.2 | |
 | Thermocouples | z = 10, 35, 60, 85, 110 cm, centre line (r = 0) | Sect. 2.2 | the paper notes the centre line cools slower than its 1D model |
-| Sampling line | **0.142 L of gas at column pressure, plug flow (calibrated on A3)**: an inert layer above the bed, bed voidage 0.99, 40 cells, adiabatic, no dispersion | Table 1: 10.51 m × 6 mm downstream, modelled by the paper as plug flow at column pressure up to the BPR and at ambient after | 0.13 L for a 4 mm bore, 0.30 L for 6 mm. **The deck keeps the whole line at column pressure and the gas at the bed-outlet temperature.** The engine's void region is one well-mixed cell and smears the CH₄ front; the engine has no plug-flow void option yet |
+| Upstream piping | **none** | I Table 1: 3.52 m (MFC1, high flow) or 2.84 m (MFC2, low flow) × 6 mm; Sect. 3.2: plug flow, "could be accounted for with a simple time shift" | 0.100 or 0.080 L: a delay of 2.5–8 s at the feed flow, on the outlet curves and the thermocouples alike |
+| Sampling line | **0.142 L of gas at column pressure, plug flow (calibrated on A3)**: an inert layer above the bed, bed voidage 0.99, 40 cells, adiabatic, no dispersion | I Table 1: 10.51 m × 6 mm downstream, the 6 mm "slightly increased compared to setup piping diameter to account for additional dead volume due to valves, regulators and sensors"; Sect. 3.2: "isothermal plugflow reactor ... at high (adsorption) pressure until the BPR, and at ambient pressure thereafter" | 0.297 L at 6 mm. The paper does not say where on the 10.51 m the BPR is, or the line temperature (II Sect. 2.4 uses 25 °C for its time-shift estimate). **The deck keeps the whole line at column pressure and the gas at the bed-outlet temperature, and the fitted volume also absorbs the upstream delay.** The engine's void region is one well-mixed cell and smears the CH₄ front; the engine has no plug-flow void option yet (issue #590). The A3 CH₄ front the volume was fitted to is the paper's extended-Sips curve, not the measurement (`core/data/streb_2021/README.md`) |
 
 Bold entries differ from the paper's model.
+
+## Paper audit (2026-11-29)
+
+Both parts were read in full (issue samaffleck/skarstrom-gui#727). Values
+marked "about" are read by eye from the figures. They are not reference
+values.
+
+**Data.** The digitised files mix measured points and the paper's simulated
+curves. Where the two separate, the files mostly follow the dashed
+extended-Sips line: the CH₄ fronts of A2, A3, A5, A6 and B2 are 3–19 % later
+than the measured symbols, and most thermocouple peaks are the model's
+(7–27 K below the symbols at TI1 and TI5 of A2–A5; 8–18 K above them in A1
+and at TI5 of B1 and B2). The per-file record is in
+[`core/data/streb_2021/README.md`](../../../data/streb_2021/README.md#re-check-against-the-figures-2026-11-29).
+So every CH₄ front-time and thermocouple result below compares partly with
+the paper's model, and the A3 calibration used those curves.
+
+**MFC full scale.** Not printed in either part. Part I says:
+
+- "the inlet velocity is allowed to vary within a few percentage points to
+  account for the range of uncertainty of the MFCs, i.e. ± 2% of the full
+  scale" (I Sect. 3.2.1). II Sect. 2.4 repeats "2% of full scale".
+- Two MFCs fed the column: MFC1 (high flow) and MFC2 (low flow) (I Table 1,
+  footnotes a, b).
+- For A3, "the inflow is close to the maximum range of the MFC, and thus has
+  a low expected relative error of just above 2%" (I Sect. 4.2.5). So A3's MFC
+  has a full scale just above 10.86 NL/min, and the 21.7 and 27.1 NL/min of A4
+  and A5 need the other one.
+- "Almost 90% of all estimated velocities are within the expected error
+  (Fig. 12b) with maximum deviations of just over 10% from the setpoint
+  velocity" (I Sect. 4.2.5). The extended-Sips fit of A3 is the outlier "with
+  a deviation of four times the specified uncertainty" (Fig. 12: about −9 %).
+
+With a low-flow full scale of about 11 NL/min (±0.22 NL/min) for the seven
+cases at or below 10.86 NL/min, A1, A3, A7 and B1 are within the bound; A2
+(−0.33), A6 (−0.36) and B2 (−0.61 NL/min) are outside. A5 (−0.60) is within
+if MFC1 is at least 30 NL/min; A4 (−2.04) needs at least 102 NL/min. The
+paper's own extended-Sips velocities (Fig. 7, middle) are close to our flow
+factors: A1 about +6.5 % (ours +5.1), A2 −4 % (−6.1), A4 −9 % (−9.4), A5 −2.5 %
+(−2.2), A6 −2 % (−3.5), A7 0 % (−0.5). Only A3 differs: about −9 % in the
+paper, +2.0 % here (+3.3 % from the thermocouples). The paper's A4 fit is
+outside the bound too. The fits for IAST are about 2–11 points higher than
+for extended Sips in every case, and RAST lies between. The paper gives no flow uncertainty beyond
+the MFC specification, and no velocities for B1, B2.
+
+**Sampling line and back-pressure regulator.** See the provenance rows
+"Upstream piping" and "Sampling line". The MS is downstream of the MFMs
+(I Sect. 2.2.2). Not stated: the split of the 10.51 m at the BPR, the line
+temperature and the MS sample volume. The paper's two-section line (column
+pressure, then ambient) at 1, 10 and 25 bar cannot be reproduced exactly by
+one volume at column pressure: at 10 bar the ambient section counts one tenth
+of its volume, at 1 bar all of it. An exact model needs a plug-flow void
+region in the engine (#590) with its own pressure and temperature.
+
+**IAST and RAST.** The paper claims: "Ideal and real adsorbed solution
+theories (IAST and RAST, respectively) both model the observed breakthrough
+composition profiles well, whereas extended isotherms are inferior for
+predicting the competitive behavior between CH₄ and CO₂ adsorption" (I
+abstract), and "extended Sips isotherms underpredict CO₂ adsorption at high
+partial pressures and low temperatures" (I Sect. 5). For the ternary cases
+"there is barely any difference" except at 25 bar (B5) (I Sect. 4.2.3).
+RAST (I Eqs. 7–13) uses the Wilson activity model with
+Λ_ij = (ν_j/ν_i) exp(−λ_i/RT), Λ_ij = 1 for every pair with H₂,
+λ_CO₂ = −λ_CH₄, no spreading-pressure dependence, and λ₁ = −4 kJ/mol (I
+Sect. 3.1.2; II Sect. 3.2: "A value of 4.0 kJ/mol worked well"), fitted to the
+cycles of part II. Not given: the molar volumes ν_i (only their ratio
+enters), and which component is "1" (the sign of λ). So RAST cannot be
+rebuilt from the paper alone; the engine also has no RAST. Two reasons explain
+why our IAST scores worse than extended Sips:
+
+1. The paper fits the feed velocity again for each competition model, and its
+   IAST velocities are about 2–11 points above its extended-Sips ones (Fig. 7,
+   middle). Our IAST runs keep the extended-Sips flow factors, so their CO₂
+   fronts come late by about the same amount (A2 +11 %, A4 +8.6 %, A5 +14 %,
+   A6 +7.8 %, A7 +6.4 %, A1 +2.4 %; "IAST versus extended Sips").
+2. Where IAST and extended Sips differ most (the CH₄ fronts at 10–25 bar and
+   the A3 tails), the digitised "experiment" is the paper's extended-Sips
+   curve.
+
+The Table 4 LDF coefficients were estimated "using IAST" (I Sect. 4.2.1).
+
+**Adsorbent thermal conductivity, gas C_p, C_ads, viscosity.** Not printed
+for the breakthroughs (provenance rows). Part I says only that C_g, C_ads and
+μ are constant averages.
+
+**Text temperature rises of A3** (I Sect. 4.2.1, p. 549):
+
+- CH₄: "Its moderate heat of adsorption gives rise to a temperature increase
+  of about 30 K that propagates through the column."
+- CO₂: "its adsorption therefore results in a larger temperature increase of
+  about 100 K. The temperature increase for TI1 is the highest, because the
+  column does not have time to cool down after CH₄ adsorption. It decreases
+  the further up the column CO₂ adsorption occurs".
+
+Both are rises above the initial 25 °C, not above the CH₄ plateau: Fig. 6
+shows the CH₄ plateaus at about 52–57 °C and the CO₂ peaks at about 133 °C
+(TI1) to 117 °C (TI5), that is 92–108 K. The text also says that at TI1 the two
+fronts cannot be told apart.
+
+**The paper's own temperature fit.** For A3: "Both the height and timing of
+the temperature fronts is reproduced almost exactly by the model ... The
+simulated temperatures show a slightly faster cooling (especially visible for
+TI1), which can be due to the positioning of the thermocouples: they are
+mounted in the center of the column at r = 0, where radial heat transfer is
+worse than closer to the wall" (I Sect. 4.2.1). For A1–A7: "Timing, shape
+and height of the temperature fronts are predicted well" (I Sect. 4.2.2). For
+the ternary runs: "The model predicts a temperature increase slightly below
+that measured for CO₂ at the center of the column" and "The temperature
+increase due to CH₄ adsorption is slightly overestimated" (I Sect. 4.2.3).
+The figures show more than "slightly": the paper's lines peak about 17–23 K
+below the symbols at TI1 of A4 and A5, and about 11–18 K above them at TI5 of
+B1 and B2. The paper gives no RMSE. On composition it says that its
+extended-Sips CH₄ breakthrough is late at high pressure (I Sects. 4.2.1,
+4.2.2) and shows the extended-Sips tails nearing the feed composition sooner
+than measured (Fig. 6). So our centre-line misfit (5.5–11.4 K) and the CH₄
+roll-up NRMSE (12–31 %) are of the same kind as the paper's own misfits with
+extended Sips. Because the data files contain the paper's curves, the two
+cannot be compared number for number.
+
+## Open items
+
+1. **Re-digitise the data from the symbols only** (or get the measurements
+   from the authors), then repeat the A3 calibration, the flow factors, the
+   IAST comparison and the tolerances. Closable now; no engine work.
+2. **Two-section plug-flow sampling line** at column and ambient pressure, at
+   a set temperature, plus the upstream delay. Needs engine issue #590
+   (plug-flow void region). The split at the BPR is not printed, so it stays
+   a fitted value.
+3. **Specchia et al. (1980) heat-transfer closure**, evaluated once at the
+   inlet conditions as in the paper. Needs a new engine kind. Until then the
+   Dixon kind is a bold deviation.
+4. **RAST.** Needs an engine mixing rule and the molar volumes, which the
+   paper does not give (ask the authors, or use a documented assumption).
+5. **A fair IAST comparison**: fit the IAST flow factors with the same
+   thermocouple method instead of reusing the extended-Sips ones. Test-code
+   change only.
+6. **Feed temperature at 45 and 65 °C.** The TI1 tails show the feed enters
+   cooler than the column, by an amount the paper does not state. Fitting it
+   needs the re-digitised TI1 tails (item 1).
+7. **MFC full scale and the line split** are not printed. Only the authors
+   can close these; the bounds above use the reading of I Sect. 4.2.5.
+8. **The A3 velocity.** The paper's extended-Sips A3 fit is about −9 %; ours
+   is +2 %. For the six other binary cases the two agree within 2 points.
+   Recheck after item 1.
 
 ## Validation
 
@@ -66,8 +232,8 @@ value in a comment next to it. Results of the last run:
 [validation page](../../../../docs/validation.md#streb-2021)
 (generated from `../validation_summary.json`).
 
-- With the decks calibrated on A3 ([Calibration on A3](#calibration-on-a3-2026-11)), the CO₂ front (half the feed fraction) is within 1.4 % of the measurement in every case and the CH₄ front within 2.4 %, except B1 (4.7 % early). The outlet NRMSE is 1.3–16 % for CO₂ and 4.7–31 % for CH₄, and the thermocouple RMSE 5.5–11.4 K (before: 0.3–11 %, 0.2–18 %, 2.4–45 %, 13–84 % and 8.7–28.5 K).
-- Only A3 informs the calibrated values. The other eight cases are predictions, except their feed flows: each case's flow factor is fitted to the speed of its own CO₂ temperature front, which uses none of the outlet data. Six cases need more than 2 % of the set point (up to −11.3 % in B2). All but A4 are within the paper's ±2 % of the MFC full scale if the full scale is at least 31 NL/min; A4 needs 102 NL/min.
+- With the decks calibrated on A3 ([Calibration on A3](#calibration-on-a3-2026-11)), the CO₂ front (half the feed fraction) is within 1.4 % of the digitised curve in every case and the CH₄ front within 2.4 %, except B1 (4.7 % early). The digitised CH₄ fronts of A2, A3, A5, A6 and B2 are the paper's extended-Sips curves, 3–19 % later than the measured symbols, so against the measurement the decks' CH₄ fronts are late by about that much ("Paper audit"). The outlet NRMSE is 1.3–16 % for CO₂ and 4.7–31 % for CH₄, and the thermocouple RMSE 5.5–11.4 K (before: 0.3–11 %, 0.2–18 %, 2.4–45 %, 13–84 % and 8.7–28.5 K).
+- Only A3 informs the calibrated values. The other eight cases are predictions, except their feed flows: each case's flow factor is fitted to the speed of its own CO₂ temperature front, which uses none of the outlet data. Six cases need more than 2 % of the set point (up to −11.3 % in B2). The full scale is not printed. Read with I Sect. 4.2.5 (A3 is near the top of a low-flow MFC of about 11 NL/min), A2, A6 and B2 are outside the paper's ±2 % of full scale and A4 needs at least 102 NL/min; the paper's own extended-Sips velocities are similar to these flow factors ("Paper audit").
 - The decks keep extended Sips competition; the paper shows IAST/RAST predict the binary cases better than extended Sips ([IAST versus extended Sips](#iast-versus-extended-sips-2026-11-10), measured before the calibration).
 - The sections below record the history of the decks, oldest first. Their numbers are the results at the time.
 - A1/A3 previously compared simulated CO2 against the digitised CH4 curve (alphabetical file order) with a bound of 0.8 in mole fraction; fixed.
@@ -121,7 +287,7 @@ The low h_w is what brings the thermocouples closer. The 1D model cools the bed 
 | B1 | 1.09 | 1.057 (+5.7 %) | +0.06 | 3.1 |
 | B2 | 5.43 | 0.887 (−11.3 %) | −0.61 | 30.7 |
 
-The paper's bound is ±2 % of the MFC full scale, and the full scale is not printed. A5's set point means it is at least 27 NL/min if one controller delivers every case. With a full scale of 31 NL/min every case except A4 is within the bound. A4 needs 2.04 NL/min. We first held every case to ±2 % of the *set point*, the strictest reading. That fits A3, A5, A6 and A7 but not the other five (Python, the same engine and decks):
+The paper's bound is ±2 % of the MFC full scale, and the full scale is not printed. (This paragraph first assumed one controller for every case, with a full scale of 31 NL/min. Part I names two MFCs and puts A3 near the top of its range; "Paper audit" has the bounds that follow.) A4 needs 2.04 NL/min. We first held every case to ±2 % of the *set point*, the strictest reading. That fits A3, A5, A6 and A7 but not the other five (Python, the same engine and decks):
 
 | Case | ±2 % of the set point: CO₂ / CH₄ front, T RMSE | Flow from the thermocouples (the decks) |
 |---|---|---|
@@ -156,6 +322,7 @@ Limits:
 - The line gas leaves the bed at the bed-outlet temperature and stays there, because the layer is adiabatic. A real sampling line is at room temperature.
 - The CH₄ outlet NRMSE stays at 12–31 % in the binary cases. Most of it comes from the CH₄ roll-up and its fall at CO₂ breakthrough, whose height depends on the competition model (extended Sips here).
 - A5 (25 bar) keeps the largest thermocouple RMSE, 11.4 K.
+- (Added 2026-11-29.) The A3 outlet curves used in the fit follow the paper's extended-Sips line on the CH₄ front and in both tails, not the measured symbols (`core/data/streb_2021/README.md`). The fitted line volume and LDF coefficients are therefore partly fitted to the paper's model.
 
 ### Grid and advection scheme (2026-11-04)
 
@@ -242,7 +409,7 @@ fraction (y = 0.25) against the digitised Fig. 6:
 
 A velocity shift moves the two fronts together, so it cannot close the CO₂
 error (7 %) without opening a CH₄ error: with extended Sips the CO₂ front is
-late *relative to* the CH₄ front, which is what the paper reports for extended
+late *relative to* the CH₄ front (2026-11-29: the digitised CH₄ front of A3 is the paper's extended-Sips curve, so this comparison is partly circular), which is what the paper reports for extended
 isotherms against IAST/RAST (Sect. 4.2.1). The sampling line as a void at
 column pressure delays both fronts by 3–7 % and is not what the paper models
 (plug flow at column pressure to the BPR, ambient after it). The remaining
