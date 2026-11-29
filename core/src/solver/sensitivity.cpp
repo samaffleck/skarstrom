@@ -211,6 +211,11 @@ double KPIValue(const KPIRecord& k, const std::string& kpi) {
   if (kpi == "electrical_energy") return k.electrical_energy;
   if (kpi == "thermal_energy") return k.thermal_energy;
   if (kpi == "cooling_duty") return k.cooling_duty;
+  if (kpi == "conversion") return k.conversion;
+  if (kpi == "selectivity") return k.selectivity;
+  if (kpi == "reaction_yield") return k.reaction_yield;
+  if (kpi == "space_time_yield") return k.space_time_yield;
+  if (kpi == "peak_temperature") return k.peak_temperature;
   throw std::invalid_argument("unknown KPI '" + kpi + "'");
 }
 
@@ -424,7 +429,9 @@ const std::vector<std::string>& KPINames() {
                                                  "productivity_mass", "productivity_volume",
                                                  "energy_consumption", "production_rate",
                                                  "electrical_energy", "thermal_energy",
-                                                 "cooling_duty"};
+                                                 "cooling_duty",      "conversion",
+                                                 "selectivity",       "reaction_yield",
+                                                 "space_time_yield",  "peak_temperature"};
   return names;
 }
 
