@@ -178,6 +178,27 @@ TEST(ReactionDeck, RegistryPathsAndAliases) {
   EXPECT_FALSE(k.Info().unit_checked);
   EXPECT_EQ(k.Info().unit, "mol/(kg-s-bar^2)");  // orders CH4 1 + H2O 1
 
+  // The heat of reaction is read at each evaluation (no cached copy), so it is
+  // tunable and a registry write changes the heat that the source term uses.
+  Parameter& dh = reg.Get(head + "heat_of_reaction");
+  EXPECT_TRUE(dh.Info().tunable);
+  EXPECT_EQ(dh.Info().unit, "J/mol");
+  {
+    bool listed = false;
+    for (const Parameter* t : reg.Tunable()) listed = listed || t->Path() == dh.Path();
+    EXPECT_TRUE(listed);
+  }
+  {
+    // At the reference temperature the Kirchhoff heat equals the stored value.
+    const auto& smr = b.sim.Data().adsorbent_directory.Get(b.ni).reaction_source_.Get(b.smr);
+    const std::map<std::string, double> no_cp;
+    const double t_ref = smr.heat_reference_temperature_.Get();
+    dh.SetValue(-41.2e3);
+    EXPECT_DOUBLE_EQ(smr.HeatOfReaction(t_ref, no_cp), -41.2e3);
+    dh.SetValue(206.1e3);
+    EXPECT_DOUBLE_EQ(smr.HeatOfReaction(t_ref, no_cp), 206.1e3);
+  }
+
   const Parameter& basis = reg.Get(head + "basis");
   EXPECT_EQ(basis.Info().choices, (std::vector<std::string>{"partial_pressure", "concentration"}));
   EXPECT_EQ(reg.Get(head + "heat_mode").Info().choices, (std::vector<std::string>{"constant", "kirchhoff"}));
