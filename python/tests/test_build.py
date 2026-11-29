@@ -302,6 +302,52 @@ def test_ruthven_dispersion_takes_no_diffusivity_and_round_trips():
     assert layer.dispersion_coefficient == 1e-4
 
 
+def test_structured_layers_build_and_round_trip():
+    """A monolith and a laminate layer: the kind API, the structured fields, the packed-bed
+    values kept for a switch back, describe(), and the generated script."""
+    kinds = sk.build_kinds()
+    assert kinds["layer"] == ["packed", "monolith", "laminate"]
+    assert kinds["channel_shape"] == ["square", "circular"]
+    sim, parts = build_vsa()
+    layer = parts["layer"]
+    layer.particle_shape = "cylinder"  # a packed-bed value the monolith keeps, unlisted
+    layer.bed_void_fraction = 0.37
+    layer = layer.set_kind("monolith", channel_shape="circular", cell_density="400 1/in2",
+                           wall_thickness="0.2 mm", washcoat_thickness=2e-5)
+    assert "bed_void_fraction" not in layer.fields and "particle_shape" not in layer.fields
+    assert layer.channel_shape == "circular" and layer.cell_density == pytest.approx(400 / 0.0254**2)
+    assert layer.wall_thickness == pytest.approx(2e-4)
+    described = sim.describe()["layers"][0]
+    assert (described["kind"], described["channel_shape"], described["dispersion"]) == ("monolith", "circular",
+                                                                                         "taylor_aris")
+    sheets = sim.add_layer("Sheets", composition={"Beads": 1.0}, kind="laminate", length=0.05, cells=5,
+                           sheet_thickness="0.5 mm", gap="0.4 mm", entrance_effects=True)
+    assert sheets.gap == pytest.approx(4e-4) and sheets.entrance_effects is True
+    assert "channel_shape" not in sheets.fields and "cell_density" not in sheets.fields
+    with pytest.raises(AttributeError):
+        sim.add_layer("Bad", kind="laminate", bed_void_fraction=0.4)  # a packed-bed field on a laminate
+    sim.edit.remove_layer(sim.layers["Bad"].id)
+    with pytest.raises(ValueError, match="layer kind"):
+        sheets.set_kind("honeycomb")
+    ok, message = sim.check()
+    assert ok, message
+
+    copy = sk.Simulation.from_json(sim.to_json())
+    assert_same_deck(sim, copy)
+    script = sk.to_script(sim)
+    assert "set_kind('monolith', channel_shape='circular'" in script
+    assert "set_kind('laminate'" in script
+    ns = {}
+    exec(compile(script, "<structured>", "exec"), ns)
+    assert_same_deck(sim, ns["sim"])
+
+    # A switch back to packed restores the packed-bed values.
+    layer = layer.set_kind("packed")
+    assert layer.particle_shape == "cylinder" and layer.bed_void_fraction == 0.37
+    assert "cell_density" not in layer.fields
+    assert sim.describe()["layers"][0]["dispersion"] == "constant"
+
+
 def test_layer_fractions_as_expressions_build_and_round_trip():
     """Mass fractions written as x and 1 - x over a deck variable: the builder,
     the registry, describe(), the generated script and a sweep over x."""

@@ -1411,6 +1411,8 @@ PYBIND11_MODULE(_core, m) {
           b::SetLayerComposition(d, id(0), args[1].cast<std::vector<std::pair<adsim::AdsorbentID, double>>>());
         else if (op == "set_momentum") b::SetMomentum(d, id(0), str(1));
         else if (op == "set_film_correlation") b::SetFilmCorrelation(d, id(0), str(1));
+        else if (op == "set_layer_kind") b::SetLayerKind(d, id(0), str(1));
+        else if (op == "set_channel_shape") b::SetChannelShape(d, id(0), str(1));
         else if (op == "set_dispersion") b::SetDispersion(d, id(0), str(1));
         else if (op == "set_heat_dispersion") b::SetHeatDispersion(d, id(0), str(1));
         else if (op == "set_internal_heat_transfer") b::SetInternalHeatTransfer(d, id(0), str(1));
@@ -1746,6 +1748,8 @@ PYBIND11_MODULE(_core, m) {
           py::dict l;
           l["id"] = layer.id_;
           l["name"] = layer.name_;
+          l["kind"] = kind(b::LayerKinds(), static_cast<int>(layer.kind_));
+          l["channel_shape"] = kind(b::ChannelShapeKinds(), static_cast<int>(layer.structured_.channel_shape_));
           l["momentum"] = kind(b::MomentumKinds(), static_cast<int>(layer.momentum_model_));
           l["film_correlation"] = kind(b::FilmCorrelationKinds(), static_cast<int>(layer.film_correlation_));
           auto& le = layer.equations_;
@@ -1949,6 +1953,8 @@ PYBIND11_MODULE(_core, m) {
     k["reaction_rate"] = b::ReactionRateKinds();
     k["reaction_basis"] = b::ReactionBasisKinds();
     k["effectiveness"] = b::EffectivenessKinds();
+    k["layer"] = b::LayerKinds();
+    k["channel_shape"] = b::ChannelShapeKinds();
     k["momentum"] = b::MomentumKinds();
     k["film_correlation"] = b::FilmCorrelationKinds();
     k["particle_shape"] = adsim::ParticleShapeKinds();
