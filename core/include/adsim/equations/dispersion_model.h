@@ -17,6 +17,7 @@
 #include <cereal/access.hpp>
 #include <cereal/cereal.hpp>
 
+#include "adsim/equations/maxwell_stefan.h"
 #include "adsim/equations/transport_properties.h"
 #include "adsim/math/expression_param.h"
 
@@ -127,6 +128,14 @@ namespace adsim {
 		// when PerComponent().
 		virtual void UpdateComponent(Equations& state, const MixedAdsorbentLayer& layer,
 		                             const std::string& component, std::vector<double>& Dxi) {}
+		// The model in cell n as a function of the molecular diffusivity,
+		// D_ax = alpha D + beta + gamma / (delta + epsilon D) (DispersionForm),
+		// with the cell's velocity, voidage and geometry. Its Scalar(D_m,i) is
+		// the D_ax,i that UpdateComponent writes. The Maxwell-Stefan closure
+		// (SetDispersionClosureForTesting) evaluates it on the matrix of
+		// molecular diffusivities. The default is the cell's one coefficient
+		// (beta = state.axial_dispersion_coefficient), which Update has written.
+		virtual DispersionForm Form(const Equations& state, int n) const;
 
 	private:
 		friend class cereal::access;
@@ -178,6 +187,7 @@ namespace adsim {
 		bool PerComponent() const override { return true; }
 		void UpdateComponent(Equations& state, const MixedAdsorbentLayer& layer,
 		                     const std::string& component, std::vector<double>& Dxi) override;
+		DispersionForm Form(const Equations& state, int n) const override;
 
 	private:
 		friend class cereal::access;
@@ -218,6 +228,7 @@ namespace adsim {
 		bool PerComponent() const override { return true; }
 		void UpdateComponent(Equations& state, const MixedAdsorbentLayer& layer,
 		                     const std::string& component, std::vector<double>& Dxi) override;
+		DispersionForm Form(const Equations& state, int n) const override;
 
 	private:
 		static double TaylorAris(int n, double dm, const std::vector<double>& u, const std::vector<double>& eb,
@@ -250,6 +261,7 @@ namespace adsim {
 		bool PerComponent() const override { return true; }
 		void UpdateComponent(Equations& state, const MixedAdsorbentLayer& layer,
 		                     const std::string& component, std::vector<double>& Dxi) override;
+		DispersionForm Form(const Equations& state, int n) const override;
 		// D_ax for a molecular diffusivity dm, interstitial velocity ui and
 		// particle diameter dp.
 		static double Coefficient(double dm, double ui, double dp);
@@ -277,6 +289,7 @@ namespace adsim {
 		bool PerComponent() const override { return true; }
 		void UpdateComponent(Equations& state, const MixedAdsorbentLayer& layer,
 		                     const std::string& component, std::vector<double>& Dxi) override;
+		DispersionForm Form(const Equations& state, int n) const override;
 		static double Coefficient(double dm, double eb, double ui, double dp);
 
 	private:

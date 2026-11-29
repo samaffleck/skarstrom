@@ -83,11 +83,29 @@ namespace adsim {
   // Equations::PerComponentDispersion().
   void UpdateComponentAxialDispersion(UserData* udata, Component component);
   void UpdateDispersionDrift(UserData* udata);
-  // TESTING ONLY. Off, the per-component dispersive flux is Fick's law of each
-  // component alone, k_i,f (y_i,b - y_i,a), without the drift correction
-  // - y^_i,f S_f: the fluxes no longer sum to zero, and the mole fractions
-  // stop summing to 1 (test_per_component_dispersion.cpp, check 6). On by
-  // default and process-wide; a test that turns it off must turn it on again.
+  // TESTING ONLY. The closure of the per-component dispersive flux through an
+  // interior face (only when Equations::PerComponentDispersion()):
+  //  - kRamshaw (the default): k_i,f (y_i,b - y_i,a) - y^_i,f S_f, Fick's law
+  //    of each component with the drift correction (Ramshaw 1990, molar
+  //    frame), so the fluxes sum to zero.
+  //  - kFick: Fick's law of each component alone, k_i,f (y_i,b - y_i,a). The
+  //    fluxes no longer sum to zero, and the mole fractions stop summing to 1
+  //    (test_per_component_dispersion.cpp, check 6).
+  //  - kMaxwellStefan: the multicomponent (Maxwell-Stefan) flux. In each cell
+  //    the generalised Fick matrix [D] of the molecular diffusion
+  //    (MaxwellStefanFickMatrix, from the binary D_ij of the cell) goes
+  //    through the layer's dispersion correlation as a matrix function
+  //    (IDispersionModel::Form, DispersionMatrix); the face matrix of eb [D_ax]
+  //    is the half cells in series (FaceMatrix), and it acts on the face
+  //    differences of the mole fractions, first made to sum to zero
+  //    (dy_i - y^_i,f sum_j dy_j). The last component's flux is minus the sum
+  //    of the others. The fluxes sum to zero to round-off. Binary: the same
+  //    flux as kRamshaw. The kinetic models keep Wilke's D_m,i.
+  // Process-wide; a test that changes it must set kRamshaw again.
+  enum class DispersionClosure { kRamshaw, kFick, kMaxwellStefan };
+  void SetDispersionClosureForTesting(DispersionClosure closure);
+  DispersionClosure GetDispersionClosureForTesting();
+  // TESTING ONLY. On: kRamshaw; off: kFick (SetDispersionClosureForTesting).
   void SetDispersionDriftCorrectionForTesting(bool on);
   // The reaction fields of the state (Equations::reaction_heat and its
   // siblings): per interior non-void cell, per solid present, per reaction,

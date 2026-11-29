@@ -8,6 +8,7 @@
 #include "adsim/objects/user_data.h"
 #include "adsim/boundary_conditions/step.h"
 #include "adsim/math/constants.h"  // kMinDenomPressure/Temperature, detail::DenomFloor
+#include "adsim/equations/maxwell_stefan.h"
 #include "adsim/objects/reaction.h"
 
 // STL includes
@@ -1077,14 +1078,18 @@ namespace adsim {
   }
 
   namespace {
-    // SetDispersionDriftCorrectionForTesting (adsorbent_equations.h).
-    bool& DispersionDriftCorrectionOn() {
-      static bool on = true;
-      return on;
+    // SetDispersionClosureForTesting (adsorbent_equations.h).
+    DispersionClosure& DispersionClosureSetting() {
+      static DispersionClosure closure = DispersionClosure::kRamshaw;
+      return closure;
     }
   } // namespace
 
-  void SetDispersionDriftCorrectionForTesting(bool on) { DispersionDriftCorrectionOn() = on; }
+  void SetDispersionClosureForTesting(DispersionClosure closure) { DispersionClosureSetting() = closure; }
+  DispersionClosure GetDispersionClosureForTesting() { return DispersionClosureSetting(); }
+  void SetDispersionDriftCorrectionForTesting(bool on) {
+    DispersionClosureSetting() = on ? DispersionClosure::kRamshaw : DispersionClosure::kFick;
+  }
 
   void UpdateMoleFraction(UserData* udata, Component component) {
     auto& state = udata->state;
@@ -1123,7 +1128,16 @@ namespace adsim {
       per_component_dispersion ? &state.component_axial_dispersion.at(component).var : nullptr;
     const std::vector<double>* drift = per_component_dispersion ? &state.dispersion_drift.var : nullptr;
     const std::vector<double>* face_mole_sum = per_component_dispersion ? &state.dispersion_face_mole_sum : nullptr;
-    const bool drift_correction = DispersionDriftCorrectionOn();
+    const DispersionClosure closure = DispersionClosureSetting();
+    const bool drift_correction = closure == DispersionClosure::kRamshaw;
+    // The Maxwell-Stefan closure: this component's face fluxes, which
+    // UpdateDispersionDrift has computed for every component.
+    const std::vector<double>* closure_flux = nullptr;
+    if (per_component_dispersion && closure == DispersionClosure::kMaxwellStefan) {
+      const auto& comps = fluid.components_;
+      const auto at = std::find(comps.begin(), comps.end(), component);
+      closure_flux = &state.dispersion_closure_flux.at(static_cast<size_t>(at - comps.begin()));
+    }
 
     const auto& dx = domain_vectors.cell_width;
     const auto& dV = domain_vectors.volume;
@@ -1226,9 +1240,11 @@ namespace adsim {
         // so that the fluxes of all components sum to zero to round-off even
         // where the solver's sum of y is not exactly 1. With equal D_ax,i the
         // correction is k_f y^_i,f sum_j (y_j,b - y_j,a), zero to within the
-        // solver tolerance.
+        // solver tolerance. Under the Maxwell-Stefan closure (testing only)
+        // the face fluxes come from UpdateDispersionDrift instead.
         const auto& Di = *Dax_i;
         auto face_flux = [&](int a, int b) {
+          if (closure_flux) return (*closure_flux)[a];
           const double y_sum = (*face_mole_sum)[a];
           const double y_hat = y_sum > 0.0 ? 0.5 * (yi[a] + yi[b]) / y_sum : 0.0;
           const double correction = drift_correction ? y_hat * (*drift)[a] : 0.0;
@@ -1994,6 +2010,108 @@ namespace adsim {
     ZeroVoidCellsAndMirrorGhosts(Dxi, bed);
   }
 
+  namespace {
+    // The Maxwell-Stefan closure of the per-component dispersive flux
+    // (SetDispersionClosureForTesting, kMaxwellStefan): the face fluxes of
+    // every component into Equations::dispersion_closure_flux, in the form
+    // k (y_b - y_a) of the other closures. Reads the mole fractions, the
+    // binary D_ij of each cell (refreshed by UpdateMolecularDiffusionCoefficient),
+    // the face mole-fraction sums of UpdateDispersionDrift and each layer's
+    // dispersion correlation (IDispersionModel::Form).
+    void UpdateMaxwellStefanDispersion(UserData* udata) {
+      auto& state = udata->state;
+      const auto& fluid = udata->fluid;
+      const auto& bed = udata->bed;
+      const auto& eb = state.domain_vectors.eb;
+      const auto& dx = state.domain_vectors.cell_width;
+      const auto& y_sum = state.dispersion_face_mole_sum;
+      auto& flux = state.dispersion_closure_flux;
+      for (auto& v : flux) std::fill(v.begin(), v.end(), 0.0);
+
+      const auto& comps = fluid.components_;
+      const int nc = static_cast<int>(comps.size());
+      if (nc < 2 || flux.size() != comps.size()) return;
+      const int m = nc - 1;
+      const int mm = m * m;
+      const int N = static_cast<int>(state.pressure.var.size());
+      const int F = N - 1;
+
+      // Per-component and per-pair vectors, resolved once.
+      static thread_local std::vector<const std::vector<double>*> y_of, dij_of;
+      y_of.assign(nc, nullptr);
+      dij_of.assign(static_cast<size_t>(nc) * nc, nullptr);
+      const auto& pairs = bed.equations_.binary_diffusion_model_.m_DiffusionCoefficients;
+      for (int i = 0; i < nc; ++i) {
+        y_of[i] = &state.mole_fraction.at(comps[i]).var;
+        for (int j = 0; j < nc; ++j) {
+          if (j == i) continue;
+          const auto it = pairs.find(ComponentPair{comps[i], comps[j]});
+          if (it == pairs.end()) throw std::runtime_error("Maxwell-Stefan dispersion: no binary diffusivity " + comps[i] + "-" + comps[j]);
+          dij_of[i * nc + j] = &it->second.Dm_ij;
+        }
+      }
+      // A cell disperses when its D_ax is > 0 (ZeroVoidCellsAndMirrorGhosts
+      // zeroes the voids).
+      const auto& dax_any = state.component_axial_dispersion.at(comps.front()).var;
+
+      // eb [D_ax] of each cell (m x m).
+      static thread_local std::vector<double> K, y_cell, d_cell, dm, dax, kf, dy;
+      static thread_local std::vector<char> disperses;
+      K.assign(static_cast<size_t>(N) * mm, 0.0);
+      disperses.assign(N, 0);
+      y_cell.resize(nc);
+      d_cell.assign(static_cast<size_t>(nc) * nc, 1.0);
+      dm.resize(mm);
+      dax.resize(mm);
+      for (const auto& layer : bed.layers_.layers_) {
+        const auto& model = layer.equations_.dispersion_model_;
+        for (int n = layer.domain_.start_index; n <= layer.domain_.end_index; ++n) {
+          if (n <= 0 || n >= N - 1 || !(dax_any[n] > 0.0)) continue;
+          double sum = 0.0;
+          for (int i = 0; i < nc; ++i) sum += (*y_of[i])[n];
+          if (!(sum > 0.0)) continue;
+          for (int i = 0; i < nc; ++i) {
+            y_cell[i] = (*y_of[i])[n] / sum;
+            for (int j = 0; j < nc; ++j)
+              if (j != i) d_cell[i * nc + j] = std::abs((*dij_of[i * nc + j])[n]);  // a P < 0 probe makes D_ij < 0
+          }
+          MaxwellStefanFickMatrix(y_cell.data(), d_cell.data(), nc, dm.data());
+          DispersionMatrix(model->Form(state, n), dm.data(), m, dax.data());
+          for (int k = 0; k < mm; ++k) K[static_cast<size_t>(n) * mm + k] = eb[n] * dax[k];
+          disperses[n] = 1;
+        }
+      }
+
+      // The interior faces (the two bed-end faces carry no dispersive flux).
+      kf.resize(mm);
+      dy.resize(nc);
+      for (int f = 1; f < F - 1; ++f) {
+        const int a = f, b = f + 1;
+        if (!disperses[a] || !disperses[b]) continue;
+        const double w_b = dx[b] / (dx[a] + dx[b]);
+        if (!FaceMatrix(&K[static_cast<size_t>(a) * mm], 1.0 - w_b, &K[static_cast<size_t>(b) * mm], w_b, m, kf.data()))
+          continue;
+        // Face differences made to sum to zero, with the normalised mean face
+        // mole fractions as weights (as the drift correction's y^_i,f).
+        double dy_sum = 0.0;
+        for (int i = 0; i < nc; ++i) {
+          dy[i] = (*y_of[i])[b] - (*y_of[i])[a];
+          dy_sum += dy[i];
+        }
+        if (y_sum[f] > 0.0)
+          for (int i = 0; i < nc; ++i) dy[i] -= 0.5 * ((*y_of[i])[a] + (*y_of[i])[b]) / y_sum[f] * dy_sum;
+        double rest = 0.0;
+        for (int i = 0; i < m; ++i) {
+          double g = 0.0;
+          for (int j = 0; j < m; ++j) g += kf[i * m + j] * dy[j];
+          flux[i][f] = g;
+          rest += g;
+        }
+        flux[m][f] = -rest;
+      }
+    }
+  } // namespace
+
   void UpdateDispersionDrift(UserData* udata) {
     auto& state = udata->state;
     auto& fluid = udata->fluid;
@@ -2014,6 +2132,7 @@ namespace adsim {
         y_sum[f] += 0.5 * (y[f] + y[f + 1]);
       }
     }
+    if (DispersionClosureSetting() == DispersionClosure::kMaxwellStefan) UpdateMaxwellStefanDispersion(udata);
   }
 
   void UpdateMolarMass(UserData* udata) {

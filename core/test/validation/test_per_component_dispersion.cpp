@@ -43,6 +43,11 @@
 //     1 by several per cent, independent of the grid, and the bed keeps the
 //     error once its ends close; the corrected flux keeps the sum at 1 to
 //     round-off.
+//  7.-11. The Maxwell-Stefan closure (SetDispersionClosureForTesting, testing
+//     only): the fluxes sum to zero in every cell; binary, they are the
+//     Ramshaw closure's; each correlation's DispersionForm is its scalar
+//     D_ax,i; solved, the mole fractions sum to 1 and every component's
+//     balance closes, while the profiles differ from the Ramshaw closure's.
 
 #include "validation_helpers.h"
 
@@ -490,7 +495,10 @@ namespace adsim {
   //    fractions still sum to 1 (to the solver tolerance), and the moles of
   //    each component the logged streams carry in and out equal the change of
   //    the bed's inventory.
-  TEST(PerComponentDispersion, ComparableFractionsKeepEveryComponentBalance) {
+  namespace {
+    // The body of check 4, under the closure that is set
+    // (SetDispersionClosureForTesting). `tag` names the closure in the output.
+    void CheckComparableFractions(const char* tag) {
     UserData data;
     const double t_front = kLength / kU;
     BuildBreakthrough(data, {{kN2, 0.3}, {kH2, 0.4}, {kCO2, 0.3}}, 1.5 * t_front, 60);
@@ -522,13 +530,18 @@ namespace adsim {
       const double inventory =
         CalculateComponentAccumulation_Volume(log, 0, 0, ComponentVariableType::COMPONENT_MOLAR_CONCENTRATION, comp);
       const double scale = std::max({std::abs(moles_in), std::abs(moles_out), std::abs(inventory)});
-      std::printf("[comparable] %s: in %.6e, out %.6e, inventory change %.6e mol, closure %.2e\n", comp.c_str(),
+      std::printf("[comparable, %s] %s: in %.6e, out %.6e, inventory change %.6e mol, closure %.2e\n", tag, comp.c_str(),
                   moles_in, moles_out, inventory, std::abs(moles_in - moles_out - inventory) / scale);
       // Measured 6e-8 to 1.7e-7 (the trapezoidal quadrature of the stream logs).
       EXPECT_LT(std::abs(moles_in - moles_out - inventory), 1e-5 * scale) << comp;
     }
-    std::printf("[comparable] max |sum y - 1| %.2e\n", worst_sum);
+    std::printf("[comparable, %s] max |sum y - 1| %.2e\n", tag, worst_sum);
     EXPECT_LT(worst_sum, 1e-6);
+    }
+  } // namespace
+
+  TEST(PerComponentDispersion, ComparableFractionsKeepEveryComponentBalance) {
+    CheckComparableFractions("Ramshaw");
   }
 
   // 5. The Ruthven and Taylor-Aris models have no molecular-diffusivity input
@@ -598,6 +611,8 @@ namespace adsim {
       double max_error = 0.0;      // max over both steps, every log row, every bed cell of |sum y - 1|
       double mean_end_feed = 0.0;  // bed mean of sum y - 1, weighted by the gas moles eb V P / T, end of the feed
       double mean_end_hold = 0.0;  // the same at the end of the hold
+      std::vector<double> y_h2_end_feed, y_n2_end_feed;  // bed cells, end of the feed
+      std::vector<double> y_h2_end_hold, y_n2_end_hold;  // bed cells, end of the hold
     };
 
     // A 50/50 H2/CO2 feed into an inert bed of N2 for 40 s (the front passes
@@ -642,6 +657,14 @@ namespace adsim {
             excess += n * (ysum[row][i] - 1.0);
           }
           (step == 0 ? r.mean_end_feed : r.mean_end_hold) = excess / moles;  // the last row wins
+        }
+        const auto y_h2 = log.GetComponentVariable(0, step, ComponentVariableType::MOLE_FRACTION, kH2).values.back();
+        const auto y_n2 = log.GetComponentVariable(0, step, ComponentVariableType::MOLE_FRACTION, kN2).values.back();
+        auto& h2 = step == 0 ? r.y_h2_end_feed : r.y_h2_end_hold;
+        auto& n2 = step == 0 ? r.y_n2_end_feed : r.y_n2_end_hold;
+        for (int i : dom.bed_cell_indices) {
+          h2.push_back(y_h2[i]);
+          n2.push_back(y_n2[i]);
         }
       }
       return r;
@@ -696,6 +719,198 @@ namespace adsim {
     EXPECT_LT(mean_limit, -1e-3);
     // Closed ends: the bed mean of sum y - 1 is locked in over the hold.
     EXPECT_NEAR(off40.mean_end_hold, off40.mean_end_feed, 1e-6);
+  }
+
+  // =========================================================================
+  // The Maxwell-Stefan closure (testing only)
+  // =========================================================================
+  //
+  // SetDispersionClosureForTesting(kMaxwellStefan): the generalised Fick
+  // matrix of each cell goes through the layer's correlation as a matrix
+  // function, and its face value acts on the face differences of all the mole
+  // fractions (adsorbent_equations.h). It is the reference that the Ramshaw
+  // closure approximates.
+
+  namespace {
+
+    // Sets a closure for the life of the object and kRamshaw again after.
+    struct ClosureGuard {
+      explicit ClosureGuard(DispersionClosure closure) { SetDispersionClosureForTesting(closure); }
+      ~ClosureGuard() { SetDispersionClosureForTesting(DispersionClosure::kRamshaw); }
+      ClosureGuard(const ClosureGuard&) = delete;
+      ClosureGuard& operator=(const ClosureGuard&) = delete;
+    };
+
+    double MaxAbsDifference(const std::vector<std::vector<double>>& a, const std::vector<std::vector<double>>& b,
+                            double& scale) {
+      double worst = 0.0;
+      scale = 0.0;
+      for (size_t k = 0; k < a.size(); ++k)
+        for (size_t i = 0; i < a[k].size(); ++i) {
+          worst = std::max(worst, std::abs(a[k][i] - b[k][i]));
+          scale = std::max(scale, std::abs(b[k][i]));
+        }
+      return worst;
+    }
+
+  } // namespace
+
+  // 7. The Maxwell-Stefan fluxes sum to zero through every face and each face
+  //    flux is single valued, as check 1, also across the layer interface and
+  //    when the mole fractions sum to 1 + 1e-6.
+  //
+  // Measured: cell sums at most 1.4e-15, species sums at most 3e-16.
+  //
+  // GUARD: the residuals differ from those of the Ramshaw closure by a
+  // sizeable fraction (measured 2.6e-2 of the largest), so the
+  // Maxwell-Stefan path really runs.
+  TEST(PerComponentDispersion, MaxwellStefanFluxesSumToZeroInEveryCell) {
+    for (double sum_error : {0.0, 1e-6}) {
+      Column c;
+      const StillColumn ramshaw = StillColumnResiduals(c, sum_error);
+      StillColumn ms;
+      {
+        ClosureGuard guard(DispersionClosure::kMaxwellStefan);
+        ms = StillColumnResiduals(c, sum_error);
+      }
+      const int N = static_cast<int>(ms.width.size());
+      double worst_cell = 0.0;
+      for (int i = 1; i < N - 1; ++i) {
+        double net = 0.0, mag = 0.0;
+        for (const auto& res : ms.residual) {
+          net += res[i];
+          mag += std::abs(res[i]);
+        }
+        if (mag > 0.0) worst_cell = std::max(worst_cell, std::abs(net) / mag);
+      }
+      double worst_species = 0.0;
+      for (const auto& res : ms.residual) {
+        double net = 0.0, mag = 0.0;
+        for (int i = 1; i < N - 1; ++i) {
+          net += res[i];
+          mag += std::abs(res[i]);
+        }
+        EXPECT_GT(mag, 0.0) << "a component does not disperse";
+        worst_species = std::max(worst_species, std::abs(net) / mag);
+      }
+      double scale = 0.0;
+      const double diff = MaxAbsDifference(ms.residual, ramshaw.residual, scale);
+      std::printf("[Maxwell-Stefan still column, sum error %.0e] cell sum %.2e, species sum %.2e, "
+                  "difference from Ramshaw %.2e of the largest residual\n",
+                  sum_error, worst_cell, worst_species, diff / scale);
+      EXPECT_LT(worst_cell, 1e-12) << "the Maxwell-Stefan fluxes do not sum to zero in a cell";
+      EXPECT_LT(worst_species, 1e-12) << "a Maxwell-Stefan face flux is not single valued";
+      EXPECT_GT(diff, 1e-3 * scale) << "the Maxwell-Stefan closure gives the Ramshaw residuals";
+    }
+  }
+
+  // 8. Binary: the Maxwell-Stefan matrix is D_12, so the flux is the Ramshaw
+  //    closure's (which is then Fick's law at 0.7 D_12, check 2).
+  TEST(PerComponentDispersion, MaxwellStefanBinaryEqualsRamshaw) {
+    Column c;
+    c.components = {kN2, kCO2};
+    const StillColumn ramshaw = StillColumnResiduals(c);
+    StillColumn ms;
+    {
+      ClosureGuard guard(DispersionClosure::kMaxwellStefan);
+      ms = StillColumnResiduals(c);
+    }
+    double scale = 0.0;
+    const double diff = MaxAbsDifference(ms.residual, ramshaw.residual, scale);
+    std::printf("[Maxwell-Stefan binary] max residual difference from Ramshaw %.2e of the largest\n", diff / scale);
+    EXPECT_GT(scale, 0.0);
+    EXPECT_LT(diff, 1e-12 * scale);
+  }
+
+  // 9. Each correlation's DispersionForm, evaluated on the component's own
+  //    D_m,i, is the D_ax,i that UpdateComponent writes, in a flowing column
+  //    (so the velocity terms count) of varying composition.
+  TEST(PerComponentDispersion, DispersionFormIsTheScalarCorrelation) {
+    for (const auto kind : {AxialDispersionType::RUTHVEN, AxialDispersionType::EDWARDS_RICHARDSON,
+                            AxialDispersionType::WAKAO_FUNAZKRI, AxialDispersionType::TAYLOR_ARIS}) {
+      UserData data;
+      Column c;
+      c.kind = kind;
+      BuildColumn(data, c);
+      data.cycle.AddStep("Hold");
+      Step& step = data.cycle.GetStep("Hold");
+      step.step_time_ = 1.0;
+      for (const auto location : {BoundaryLocation::BOTTOM, BoundaryLocation::TOP}) {
+        auto closed = std::make_unique<ClosedBoundaryCondition>();
+        closed->location_ = location;
+        (location == BoundaryLocation::TOP ? step.top_boundary_condition_ : step.bottom_boundary_condition_) =
+          std::move(closed);
+      }
+      std::string error;
+      // (Taylor-Aris is refused on a packed layer by the deck checks, which
+      // are not run here: there it is molecular diffusion alone.)
+      ASSERT_TRUE(data.EvaluateAllExpressions(error)) << error;
+      data.Initialise();
+      data.cycle.step_list_.front().Initialise(data.state);
+      auto& s = data.state;
+      const int N = static_cast<int>(s.pressure.var.size());
+      for (int i = 0; i < N; ++i) {
+        const double x = static_cast<double>(i) / (N - 1);
+        s.mole_fraction.at(kH2).var[i] = 0.1 + 0.5 * x;
+        s.mole_fraction.at(kCO2).var[i] = 0.4 - 0.3 * x;
+        s.mole_fraction.at(kN2).var[i] = 0.5 - 0.2 * x;
+      }
+      for (size_t f = 0; f < s.velocity.var.size(); ++f) s.velocity.var[f] = 0.02 + 0.01 * std::sin(0.3 * f);
+      s.UpdateIndependentEquations(&data);
+
+      double worst = 0.0;
+      for (const auto& layer : data.bed.layers_.layers_) {
+        const auto& model = layer.equations_.dispersion_model_;
+        for (int n = layer.domain_.start_index; n <= layer.domain_.end_index; ++n)
+          for (const auto& comp : c.components) {
+            const double dax = s.component_axial_dispersion.at(comp).var[n];
+            const double form = model->Form(s, n).Scalar(s.molecular_diffusion.at(comp).var[n]);
+            ASSERT_GT(dax, 0.0);
+            worst = std::max(worst, std::abs(form - dax) / dax);
+          }
+      }
+      std::printf("[form, %s] max relative difference %.2e\n", AxialDispersionModeList[static_cast<int>(kind)], worst);
+      EXPECT_LT(worst, 1e-14);
+    }
+  }
+
+  // 10. Solved under the Maxwell-Stefan closure: the feed-then-hold run of
+  //     check 6 keeps the mole fractions summing to 1 to round-off, and its
+  //     profiles differ from the Ramshaw closure's.
+  //
+  // Measured on 40 cells: max |sum y - 1| 1.6e-15; the largest difference
+  // of y_H2 from the Ramshaw run 6.2e-3 at the end of the feed and 8.7e-3 at
+  // the end of the hold (y_N2: 4.7e-3, 6.3e-3).
+  TEST(PerComponentDispersion, MaxwellStefanKeepsTheSumAtOneWhenSolved) {
+    const SumResult ramshaw = RunFeedThenHold(40);
+    SumResult ms;
+    {
+      ClosureGuard guard(DispersionClosure::kMaxwellStefan);
+      ms = RunFeedThenHold(40);
+    }
+    auto max_diff = [](const std::vector<double>& a, const std::vector<double>& b) {
+      double worst = 0.0;
+      for (size_t i = 0; i < a.size(); ++i) worst = std::max(worst, std::abs(a[i] - b[i]));
+      return worst;
+    };
+    const double dh2_feed = max_diff(ms.y_h2_end_feed, ramshaw.y_h2_end_feed);
+    const double dh2_hold = max_diff(ms.y_h2_end_hold, ramshaw.y_h2_end_hold);
+    const double dn2_feed = max_diff(ms.y_n2_end_feed, ramshaw.y_n2_end_feed);
+    const double dn2_hold = max_diff(ms.y_n2_end_hold, ramshaw.y_n2_end_hold);
+    std::printf("[Maxwell-Stefan solved] max |sum y - 1| %.2e, bed mean %.2e; max |y_MS - y_Ramshaw| H2 %.2e / %.2e, "
+                "N2 %.2e / %.2e (end of feed / hold)\n",
+                ms.max_error, ms.mean_end_hold, dh2_feed, dh2_hold, dn2_feed, dn2_hold);
+    ASSERT_EQ(ms.y_h2_end_feed.size(), ramshaw.y_h2_end_feed.size());
+    EXPECT_LT(ms.max_error, 1e-10);
+    EXPECT_LT(std::abs(ms.mean_end_hold), 1e-10);
+    EXPECT_GT(std::max(dh2_feed, dh2_hold), 1e-4) << "the Maxwell-Stefan closure gives the Ramshaw profiles";
+  }
+
+  // 11. Check 4 under the Maxwell-Stefan closure: every component's balance
+  //     closes against the logged streams.
+  TEST(PerComponentDispersion, MaxwellStefanKeepsEveryComponentBalance) {
+    ClosureGuard guard(DispersionClosure::kMaxwellStefan);
+    CheckComparableFractions("Maxwell-Stefan");
   }
 
   // =========================================================================
