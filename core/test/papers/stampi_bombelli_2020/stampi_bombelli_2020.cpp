@@ -369,13 +369,13 @@ namespace adsim {
     }
   };
 
-  TEST_F(StampiBombelli2020Test, DISABLED_CycleA_Base) {
+  TEST_F(StampiBombelli2020Test, CycleA_Base) {
     Case c;
     const Outcome o = Run(c);
     ASSERT_TRUE(o.result.Ok());
   }
 
-  TEST_F(StampiBombelli2020Test, DISABLED_CycleB_Base) {
+  TEST_F(StampiBombelli2020Test, CycleB_Base) {
     Case c;
     c.steam = false;
     const Outcome o = Run(c);
