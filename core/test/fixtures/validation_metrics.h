@@ -266,6 +266,20 @@ namespace adsim::validation {
     return MakeStrictlyIncreasing(s);
   }
 
+  // A face variable (e.g. VOLUMETRIC_FLOW_RATE) at the outlet (top) or inlet
+  // face during one step.
+  inline Series FaceVariable(const CoupledSolver& solver, VariableType type, int cycle_index, int step_index,
+                             bool top = true) {
+    const auto e = solver.GetLog().GetFaceVariable(cycle_index, step_index, type);
+    Series s;
+    for (size_t i = 0; i < e.times.size() && i < e.values.size(); ++i) {
+      if (e.values[i].empty()) continue;
+      s.t.push_back(e.times[i]);
+      s.y.push_back(top ? e.values[i].back() : e.values[i].front());
+    }
+    return MakeStrictlyIncreasing(s);
+  }
+
   // A cell variable (e.g. gas temperature) sampled at axial position z [m] of a
   // single-layer bed of length L with n_cells cells, linearly interpolated
   // between cell centres. Handles logs that include one ghost cell at each end.
