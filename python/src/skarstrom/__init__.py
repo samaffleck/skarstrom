@@ -1209,7 +1209,7 @@ class Simulation:
         return ads
 
     def add_layer(self, name: str, composition: Optional[Mapping[Any, Any]] = None, momentum: str = "ergun",
-                  **values: Any) -> Layer:
+                  kind: str = "packed", channel_shape: Optional[str] = None, **values: Any) -> Layer:
         """A new layer at the product end of the bed.
 
         ``composition`` maps adsorbents (names, IDs or Adsorbent objects) to
@@ -1220,11 +1220,21 @@ class Simulation:
         particle_diameter...). The transport models start as constant
         dispersion and constant heat transfer; change them with
         ``layer.set_dispersion(...)`` and the like.
+
+        ``kind`` is ``"packed"`` (default), ``"monolith"`` or ``"laminate"``, and
+        ``channel_shape`` (``"square"`` or ``"circular"``) a monolith's channels (see
+        ``Layer.set_kind``; new in 0.19). They are set before ``values``, so ``values``
+        take the structured geometry (cell_density, wall_thickness, sheet_thickness,
+        gap, washcoat_thickness...); a structured kind installs the channel closures.
         """
         layer_id = self._build("add_layer", name)
         if composition:
             _model._set_layer_composition(self, layer_id, composition)
         self._build("set_momentum", layer_id, momentum)
+        if kind != "packed":
+            self._build("set_layer_kind", layer_id, kind)
+        if channel_shape is not None:
+            self._build("set_channel_shape", layer_id, channel_shape)
         layer = self.layers.by_id(layer_id)
         _model._apply(layer, values)
         return layer
