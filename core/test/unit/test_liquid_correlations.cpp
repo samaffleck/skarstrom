@@ -72,7 +72,7 @@ TEST(ChungWen, DeckRoundTripAndSchema) {
   UserData loaded;
   LoadFromString(loaded, text);
   ASSERT_EQ(loaded.bed.layers_.layers_.size(), 1u);
-  const auto* disp = loaded.bed.layers_.layers_[0].equations_.dispersion_model_.get();
+  auto* disp = loaded.bed.layers_.layers_[0].equations_.dispersion_model_.get();
   ASSERT_NE(disp, nullptr);
   EXPECT_EQ(disp->GetModelType(), AxialDispersionType::CHUNG_WEN);
 
