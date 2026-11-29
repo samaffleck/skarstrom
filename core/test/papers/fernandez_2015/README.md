@@ -195,8 +195,24 @@ gas differs by ≤ 1.5 K RMSE.
 - **Wet (Fig. 6b).** The model is 100 K too hot in the centre. The paper's own
   model shows the same: its Fig. 6b lines peak at about 545 °C against 465 °C
   measured. The paper puts this on the poorer temperature control in the hot
-  middle of the reactor (Sect. 3.4, l. 241–244). The model's inhibition is that
-  of Eq. 1, fitted below 470 °C (Fig. 2b).
+  middle of the reactor (Sect. 3.4, l. 241–244). **The 100 K is not the water
+  term.** The wet-case attribution ([below](#wet-case-fig-6b)) found that:
+  - the ignited model converts the methane completely (X = 0.999), so its
+    profile is set by the heat released and the axial heat transport, not by
+    the kinetics;
+  - with the feed water removed, the profile moves by 3 K (RMSE 92.7 → 93.0 K);
+  - with Eq. 1's inhibition 3× stronger, or its rate constant halved, the
+    reactor goes out. No ignited state lies in between.
+
+  So within Eq. 1 the model cannot show the 30–140 K drop that the measured wet
+  profiles of Figs. 3–4 show against the dry ones. That drop needs incomplete
+  conversion in the experiment, which the paper does not report, or a heat loss
+  that grows with temperature. The likely causes lie outside the kinetic model:
+  the rig's heat loss at the hot centre, which is the paper's explanation, and
+  the tube coupling and the grid (h_i 100: 86 K; 128 cells: 115 K). The
+  thermocouple positions are those of Sect. 3.4. The 100 K bound is therefore a
+  **regression bound, not a claim of agreement**: it holds the current
+  disagreement so that a change is seen.
 - Fig. 4a and Fig. 6b stop at 60 cycles without CSS. The peak still moves by
   < 1 K per cycle there.
 
@@ -277,6 +293,21 @@ named here is a field of `RfrOptions` in `fernandez_2015.cpp`.
 | Thiele, τ = 90 (Knudsen-limited 12 nm pores) | 547 °C | 42.6 K | X 0.9964 |
 | no water term in the rate | 528 °C | 45.2 K | the product water's inhibition |
 | grid and scheme | 493–606 °C | 44.7–65 K | [Numerics](#numerics) |
+
+#### Wet case (Fig. 6b)
+
+| Change | RMSE (14 pts) | X | Peak T_s | Model, middle of the half-cycle (z = 0.05 … 0.35 m) |
+|---|---|---|---|---|
+| final deck | 92.7 K | 0.9988 | 618 °C | 257 / 470 / 565 / 540 / 304 |
+| no water in the feed | 93.0 K | 0.9988 | 620 °C | 260 / 472 / 562 / 541 / 307 |
+| K_H₂O × 3, × 5, × 10, × 100 | 330 K | 0.000 | 23 °C | extinguished |
+| k_w × 0.6 | 95.9 K | 0.9988 | 620 °C | 256 / 471 / 574 / 542 / 303 |
+| k_w × 0.3, × 0.1 | 330 K | 0.000 | 23 °C | extinguished |
+| h_i 100 W/(m² K) | 86.0 K | 0.9989 | 590 °C | 269 / 462 / 560 / 514 / 299 |
+| 8 cells per 25 mm | 114.7 K | 0.9988 | 659 °C | 271 / 499 / 585 / 575 / 319 |
+| measured | | | | 232 / 335 / 465 / 433 / 318 |
+
+#### Fig. 3a
 
 Fig. 3a (600 s, 5400 ppm): final 545 °C / 20.2 K; h_i 10: 618 °C / 47.7 K;
 h_i 100: 565 °C / 36.4 K; film: 546 °C / 20.2 K; Thiele τ = 90: 564 °C / 26.2 K;
