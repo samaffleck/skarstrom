@@ -16,12 +16,14 @@
 #include <string>
 
 #include <gtest/gtest.h>
-#include <rapidjson/document.h>
+#include <cereal/archives/json.hpp>
+#include <cereal/external/rapidjson/document.h>
 
 #include "adsim/equations/binary_diffusion_model.h"
 #include "adsim/equations/dispersion_model.h"
 #include "adsim/objects/deck_builder.h"
 #include "adsim/objects/deck_view.h"
+#include "adsim/objects/user_data.h"
 #include "adsim/simulation.h"
 
 namespace adsim {
