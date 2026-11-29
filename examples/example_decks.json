@@ -45,13 +45,6 @@
       "summary": "Isothermal light-off of lean methane on a Pd monolith catalyst (steady catalytic bed)"
     },
     {
-      "file": "Fernandez2015_RFR_Dry.json",
-      "family": "Fernandez (2015)",
-      "family_key": "Fernandez2015",
-      "hidden": false,
-      "summary": "Reverse-flow catalytic combustion of lean methane: Pd monolith between inert monoliths"
-    },
-    {
       "file": "Ferre2026_NaYF.json",
       "family": "Ferre (2026)",
       "family_key": "Ferre2026",

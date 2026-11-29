@@ -23,12 +23,17 @@ It covers a steady catalytic bed (light-off) and a cyclic reverse-flow reactor.
   and their provenance (`README.md` there).
 - `assets/` (git-ignored): the accepted manuscript and a local text extraction.
 
-Bundled example decks (`SaveResultsAsExample`-style, written by the tests):
+Bundled example deck (written by the test):
 
 - `Fernandez2015_LightOff`: the steady catalytic bed. It is the isothermal fixed
   bed of ground catalyst, dry, 1000 ppm CH₄, 450 °C, WHSV 0.98 m³(n.t.p.)/(kg min).
-- `Fernandez2015_RFR_Dry`: the cyclic reverse-flow reactor at t_sw = 300 s and
-  4500 ppm CH₄, dry (Fig. 4b). Two steps, `Forward` and `Reverse`, each of t_sw.
+
+The cyclic reverse-flow deck (Fig. 4b: t_sw = 300 s, 4500 ppm CH₄, dry, two steps
+`Forward` and `Reverse` of t_sw each) is **not shipped yet**. Its monolith layers
+do not round-trip through the Python package (`skarstrom.to_script`, `model.py`),
+which has no structured-layer support: issue
+[#350](https://github.com/samaffleck/skarstrom/issues/350). `RFR_Dry_Profiles`
+builds and validates it; it becomes `Fernandez2015_RFR_Dry` once #350 lands.
 
 ## Reproduced cases
 
@@ -325,6 +330,8 @@ are broader, and the measured ends are hotter.
 
 ## Open items
 
+- The reverse-flow example deck waits on Python structured-layer support
+  ([#350](https://github.com/samaffleck/skarstrom/issues/350)).
 - The transport correlations of ref. [22] (Thompson et al. 2013) and of
   Marín et al. (AIChE J. 56 (2010) 3162), which the paper uses, were not available.
 - The tube thickness and the glass-wool coefficient are estimates (they dominate

@@ -180,8 +180,6 @@ const std::vector<Exception>& Exceptions() {
       // field while it takes part in the model, and the structural edit that
       // activates it makes it listed.
       {R"(^/simulation/Bed/Layers/Layers\[\]/Structured_Geometry/.*)", "structured-layer geometry of a packed layer (listed for monoliths and laminates)"},
-      {R"(^/simulation/Bed/Layers/Layers\[\]/(Bed_Void_Fraction|Momentum_Model|Film_Correlation|Particle_Shape)$)",
-       "packed-bed fields of a structured layer (listed for packed layers)"},
       {R"(^/simulation/Cycle/Step_List\[\]/Step_Fraction$)", "step fraction in absolute step-time mode (listed in fraction mode)"},
       {R"(^/simulation/Cycle/Total_Cycle_Time$)", "total cycle time in absolute step-time mode (listed in fraction mode)"},
       {R"(^/simulation/Cycle/Step_List\[\]/Step_Time$)", "step time in fraction step-time mode (listed in absolute mode)"},
