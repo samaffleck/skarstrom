@@ -31,6 +31,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -481,6 +482,14 @@ double ProfileRmse(const Profile& p, const validation::Series& exp) {
   return exp.t.empty() ? std::nan("") : std::sqrt(ss / exp.t.size());
 }
 
+// The profile as a plot series: x = z [m], y = T [C].
+validation::Series ProfileCelsius(const Profile& p) {
+  validation::Series s;
+  s.t = p.z;
+  for (double T : p.T) s.y.push_back(T - kC2K);
+  return s;
+}
+
 // Highest solid temperature of the last logged cycle [K].
 double PeakSolidTemperature(const Simulation& sim) {
   double peak = 0.0;
@@ -556,6 +565,9 @@ TEST_F(Fernandez2015Test, LightOff) {
   };
   const double y_ch4 = 1000e-6;
   validation::CaseReport report(kPaper, "LightOff");
+  validation::Panel& dry_panel = report.AddPanel("Fig. 2a: dry feed, WHSV 0.98", "Temperature [°C]", "CH₄ conversion [-]");
+  validation::Panel wet_panel{"Fig. 2b: wet feed, WHSV 1.22", "Temperature [°C]", "CH₄ conversion [-]", {}, "Eq. 1 (plug flow)"};
+  dry_panel.reference_name = wet_panel.reference_name;
   for (const auto& s : series) {
     const auto exp = validation::LoadSeriesCsv(std::string(kData) + s.file);
     ASSERT_FALSE(exp.t.empty()) << s.file;
@@ -580,7 +592,14 @@ TEST_F(Fernandez2015Test, LightOff) {
                       1.0);
     report.CheckCurve(s.label + ": CH4 conversion vs Eq. 1 plug flow", sim_x, pf_x, tol.vs_eq1, "-",
                       "Eq. 1, Sect. 3.2 constants", 1.0);
+    const std::string label =
+        s.y_h2o > 0.0 ? "H₂O " + std::to_string(static_cast<int>(std::lround(s.y_h2o * 1e6))) + " ppm" : "Dry";
+    validation::Panel& panel = s.y_h2o > 0.0 ? wet_panel : dry_panel;
+    panel.Simulated(label, sim_x).Measured(label, exp).ReferenceCurve(label, pf_x);
   }
+  validation::Panel& wet = report.AddPanel(wet_panel.title, wet_panel.x_label, wet_panel.y_label);
+  wet.series = wet_panel.series;
+  wet.reference_name = wet_panel.reference_name;
   // Deck shipped dry at 450 C (the middle of the light-off curve), WHSV 0.98.
   {
     LightOff lo;
@@ -629,6 +648,10 @@ TEST_F(Fernandez2015Test, RFR_Dry_Profiles) {
                   At(solid, exp.t[i]) - kC2K, At(gas, exp.t[i]) - kC2K);
     report.CheckError("thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle)", rmse, "rmse",
                       kProfileTol.at(c.name), "K", "Figs. 3-4 (digitised)", "");
+    report.AddPanel("Bed temperature at mid half-cycle", "Axial position [m]", "Temperature [°C]")
+        .Simulated("Solid", ProfileCelsius(solid))
+        .Measured("Solid", exp)
+        .Simulated("Gas", ProfileCelsius(gas));
     report.Write();
     // No bundled deck yet: the Python package cannot round-trip a monolith
     // layer (skarstrom#350). Fig. 4b becomes Fernandez2015_RFR_Dry once it can.
@@ -656,10 +679,13 @@ TEST_F(Fernandez2015Test, RFR_Wet_Fig6b) {
   const std::vector<std::pair<std::string, double>> stages = {{"begin", 0.0}, {"middle", 0.5}, {"end", 1.0}};
   double ss = 0.0;
   size_t n = 0;
+  validation::Panel& panel = report.AddPanel("Solid temperature in the half-cycle", "Axial position [m]", "Temperature [°C]");
   for (const auto& [stage, f] : stages) {
     const auto exp =
         validation::LoadSeriesCsv(std::string(kData) + "fig6b_profile_" + stage + "_tsw=300s_y=5400ppm_w=37000ppm.csv");
     const Profile solid = TemperatureProfile(r.sim, r.n_cells, 0, f * c.t_sw, VariableType::SOLID_TEMPERATURE);
+    const std::string label = std::string(1, static_cast<char>(std::toupper(stage[0]))) + stage.substr(1);
+    panel.Simulated(label, ProfileCelsius(solid)).Measured(label, exp);
     for (size_t i = 0; i < exp.t.size(); ++i) {
       const double d = At(solid, exp.t[i]) - kC2K - exp.y[i];
       ss += d * d;

@@ -5,7 +5,7 @@
 
 # Validation
 
-Skarstrom is checked against published adsorption studies by automated tests. Every comparison on this page is produced by a test in [`core/test/papers/`](https://github.com/samaffleck/skarstrom/tree/main/core/test/papers) that runs the bundled input deck, computes an explicit error metric against numbers transcribed from the paper (`reference_values.csv` in each paper folder) or digitised from its figures (`core/data/`), and writes the result to a machine-readable summary. This page is generated from that summary — it is never edited by hand.
+Skarstrom is checked against published adsorption studies by automated tests. Every comparison on this page is produced by a test in [`core/test/papers/`](https://github.com/samaffleck/skarstrom/tree/main/core/test/papers) that runs the bundled input deck, computes an explicit error metric against numbers transcribed from the paper (`reference_values.csv` in each paper folder) or digitised from its figures (`core/data/`), and writes the result to a machine-readable summary. This page is generated from that summary — it is never edited by hand. The simulated curves next to the published figures are on [Reproduced Figures](validation-figures.md).
 
 **How to read the tables.**
 
@@ -24,13 +24,13 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 | [Casas et al. (2012) / Schell et al. (2012)](#casas-2012) | 4 | paper model, isotherm fit | 8 | 3.16 % (rel. error)<br/>0.595 % (max rel. error) | 17.1 % (rel. error)<br/>6.99 % (max rel. error) |
 | [Ferré et al. (2026)](#ferre-2026) | 4 | paper model | 20 | 0.805 pp (abs. error)<br/>6.74 % (rel. error) | 11.5 pp (abs. error)<br/>59.4 % (rel. error) |
 | [Haghpanah et al. (2013) / Glover et al. (2026)](#haghpanah-2013) | 7 | reference | 23 | 4.10e-4 (abs. error)<br/>0.61 pp (abs. error)<br/>2.77 % (rel. error) | 4.10e-4 (abs. error)<br/>1.59 pp (abs. error)<br/>4.11 % (rel. error) |
-| [Nguyen et al. (2022)](#nguyen-2022) | 6 | experiment, paper model | 33 | 9.71 % (NRMSE)<br/>4.1 % (rel. error)<br/>1.72 K (RMSE) | 21.2 % (NRMSE)<br/>9.62 % (rel. error)<br/>6.61 K (RMSE) |
+| [Nguyen et al. (2022)](#nguyen-2022) | 6 | experiment, paper model | 33 | 9.71 % (NRMSE)<br/>4.1 % (rel. error)<br/>1.72 K (RMSE) | 21.2 % (NRMSE)<br/>9.62 % (rel. error)<br/>6.6 K (RMSE) |
 | [Nguyen et al. (2023)](#nguyen-2023) | 10 | experiment, paper model | 60 | 2.08 pp (abs. error)<br/>8.76 % (rel. error) | 8.04 pp (abs. error)<br/>15.6 % (rel. error) |
 | [Nguyen et al. (2025)](#nguyen-2024) | 2 | experiment | 2 | 0.947 pp (abs. error)<br/>1.42 % (rel. error) | 0.947 pp (abs. error)<br/>1.42 % (rel. error) |
 | [Estupiñan Perez et al. (2019)](#perez-2019) | 6 | experiment, paper model | 24 | 1.74 pp (abs. error) | 6.22 pp (abs. error) |
 | [Streb & Mazzotti (2021)](#streb-2021) | 18 | experiment | 47 | 10.5 % (NRMSE)<br/>0.691 % (rel. error)<br/>7.37 K (RMSE) | 31.2 % (NRMSE)<br/>4.7 % (rel. error)<br/>11.4 K (RMSE) |
 | [Vysyaraju et al. (2024)](#vysyarajua-2024) | 3 | experiment, isotherm (derived), paper model | 7 | 1.89 % (rel. error)<br/>0.223 K (abs. error)<br/>1.95 pp (abs. error) | 3.92 % (rel. error)<br/>0.223 K (abs. error)<br/>32.5 pp (abs. error) |
-| [Ward & Pini (2022)](#ward-2022) | 3 | experiment | 9 | 2.76 % (NRMSE)<br/>0.0206 % (rel. error)<br/>0.675 K (RMSE) | 3.88 % (NRMSE)<br/>0.402 % (rel. error)<br/>1.4 K (RMSE) |
+| [Ward & Pini (2022)](#ward-2022) | 3 | experiment | 9 | 2.76 % (NRMSE)<br/>0.0205 % (rel. error)<br/>0.675 K (RMSE) | 3.88 % (NRMSE)<br/>0.402 % (rel. error)<br/>1.4 K (RMSE) |
 | [Ward & Pini (2022), PVSA](#ward-pini-2022) | 10 | paper model | 29 | 0.38 pp (abs. error)<br/>0.693 % (rel. error) | 2.26 pp (abs. error)<br/>3.36 % (rel. error) |
 | [Ward & Pini (2024)](#ward-pini-2024) | 1 | paper model | 3 | 2.32 pp (abs. error)<br/>1.59 % (rel. error) | 2.64 pp (abs. error)<br/>1.59 % (rel. error) |
 | [Halabi (2011)](#halabi-2011) | 2 | paper model | 15 | 0.61 pp (abs. error) | 1.95 pp (abs. error) |
@@ -60,7 +60,7 @@ A. Arora, M.M.F. Hasan, Flexible oxygen concentrators for medical applications, 
     - paper's optimised model result (simulation, not experiment)
     - paper's optimised model result; recovery net of the O2 product recycled to purge and pressurisation
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/arora_hasan_2021/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/arora_hasan_2021/README.md).
+Input decks, assumptions and known discrepancies: [`core/test/papers/arora_hasan_2021/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/arora_hasan_2021/README.md). Plots: [Reproduced Figures](validation-figures.md#arora-hasan-2021).
 
 ## Casas et al. (2012) / Schell et al. (2012) {#casas-2012}
 
@@ -93,7 +93,7 @@ N. Casas, J. Schell, R. Pini, M. Mazzotti, Fixed bed adsorption of CO2/H2 mixtur
     - approximate experimental value: 'the temperature peak at 110 cm is measured at about 110 s, which corresponds to the H2 breakthrough time observed in Fig. 4'; text value is approximate ('about 110 s')
     - ArrheniusSipsIsotherm with the casas_2012.h constants vs the paper's per-temperature Sips fits
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/casas_2012/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/casas_2012/README.md).
+Input decks, assumptions and known discrepancies: [`core/test/papers/casas_2012/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/casas_2012/README.md). Plots: [Reproduced Figures](validation-figures.md#casas-2012).
 
 ## Ferré et al. (2026) {#ferre-2026}
 
@@ -137,7 +137,7 @@ A. Ferré, C. Wedler, A. Ward, J. Burger, R. Pini, C. Petit, Co-production of hi
     - paper's optimised detailed-model result (simulation)
     - CH4 produced per bed volume per total cycle time (Sect. 4.2)
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/ferre_2026/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ferre_2026/README.md).
+Input decks, assumptions and known discrepancies: [`core/test/papers/ferre_2026/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ferre_2026/README.md). Plots: [Reproduced Figures](validation-figures.md#ferre-2026).
 
 ## Haghpanah et al. (2013) / Glover et al. (2026) {#haghpanah-2013}
 
@@ -214,7 +214,7 @@ R. Haghpanah, A. Majumder, R. Nilam, A. Rajendran, S. Farooq, I.A. Karimi, M. Am
     - Glover's model on Haghpanah's design; printed as the fraction 0.911
     - paper model, WENO on 1000 cells, 500 cycles; design of Table 4
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/haghpanah_2013/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/haghpanah_2013/README.md).
+Input decks, assumptions and known discrepancies: [`core/test/papers/haghpanah_2013/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/haghpanah_2013/README.md). Plots: [Reproduced Figures](validation-figures.md#haghpanah-2013).
 
 ## Nguyen et al. (2022) {#nguyen-2022}
 
@@ -232,36 +232,36 @@ T.T.T. Nguyen, J.-B. Lin, G.K.H. Shimizu, A. Rajendran, Separation of CO2 and N2
 |---|---|---|---|---|---|---|---|
 | Fig4_100pct | outlet y_CO2 | experiment | curve | digitised data | 16.7 % NRMSE | 33 % | Fig. 4 (measured markers, re-digitised) |
 | Fig4_100pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 1202 s | 1160 s | 3.58 % rel. error | 7.5 % | Fig. 4 (measured markers, re-digitised) |
-| Fig4_100pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 6.61 K RMSE | 9 K | Fig. 4 (measured markers, re-digitised) |
+| Fig4_100pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 6.6 K RMSE | 9 K | Fig. 4 (measured markers, re-digitised) |
 | Fig4_100pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 21.2 % NRMSE | 24 % | Fig. 4 (paper's model curve, digitised) |
 | Fig4_100pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 1202 s | 1258 s | 4.5 % rel. error | 5 % | Fig. 4 (paper's model curve, digitised) |
 | Fig4_50pct | outlet y_CO2 | experiment | curve | digitised data | 14.6 % NRMSE | 21 % | Fig. 4 (measured markers, re-digitised) |
 | Fig4_50pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 2316 s | 2116 s | 9.45 % rel. error | 12 % | Fig. 4 (measured markers, re-digitised) |
 | Fig4_50pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 5.45 K RMSE | 7 K | Fig. 4 (measured markers, re-digitised) |
-| Fig4_50pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 9.32 % NRMSE | 12 % | Fig. 4 (paper's model curve, digitised) |
+| Fig4_50pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 9.33 % NRMSE | 12 % | Fig. 4 (paper's model curve, digitised) |
 | Fig4_50pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 2316 s | 2441 s | 5.12 % rel. error | 6 % | Fig. 4 (paper's model curve, digitised) |
 | Fig4_70pct | outlet y_CO2 | experiment | curve | digitised data | 5.67 % NRMSE | 13 % | Fig. 4 (measured markers, re-digitised) |
 | Fig4_70pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 1685 s | 1664 s | 1.23 % rel. error | 4 % | Fig. 4 (measured markers, re-digitised) |
 | Fig4_70pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 4.43 K RMSE | 6 K | Fig. 4 (measured markers, re-digitised) |
-| Fig4_70pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 9.03 % NRMSE | 10 % | Fig. 4 (paper's model curve, digitised) |
-| Fig4_70pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 1685 s | 1747 s | 3.57 % rel. error | 4 % | Fig. 4 (paper's model curve, digitised) |
+| Fig4_70pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 9.04 % NRMSE | 10 % | Fig. 4 (paper's model curve, digitised) |
+| Fig4_70pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 1685 s | 1747 s | 3.58 % rel. error | 4 % | Fig. 4 (paper's model curve, digitised) |
 | Fig5_15pct | outlet y_CO2 | experiment | curve | digitised data | 13 % NRMSE | 15 % | Fig. 5 (measured markers, re-digitised) |
 | Fig5_15pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 3230 s | 3059 s | 5.59 % rel. error | 6.5 % | Fig. 5 (measured markers, re-digitised) |
 | Fig5_15pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 1.03 K RMSE | 1.25 K | Fig. 5 (measured markers, re-digitised) |
-| Fig5_15pct | outlet y_N2 | experiment | curve | digitised data | 0.0396 RMSE | 0.16 | Fig. 5 (measured markers, re-digitised) |
-| Fig5_15pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 8.27 % NRMSE | 10 % | Fig. 5 (paper's model curve, digitised) |
+| Fig5_15pct | outlet y_N2 | experiment | curve | digitised data | 0.0395 RMSE | 0.16 | Fig. 5 (measured markers, re-digitised) |
+| Fig5_15pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 8.26 % NRMSE | 10 % | Fig. 5 (paper's model curve, digitised) |
 | Fig5_15pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 3230 s | 3364 s | 3.97 % rel. error | 4.5 % | Fig. 5 (paper's model curve, digitised) |
 | Fig5_30pct | outlet y_CO2 | experiment | curve | digitised data | 15.1 % NRMSE | 17 % | Fig. 5 (measured markers, re-digitised) |
-| Fig5_30pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 1706 s | 1839 s | 7.25 % rel. error | 8 % | Fig. 5 (measured markers, re-digitised) |
+| Fig5_30pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 1706 s | 1839 s | 7.26 % rel. error | 8 % | Fig. 5 (measured markers, re-digitised) |
 | Fig5_30pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 2.66 K RMSE | 3 K | Fig. 5 (measured markers, re-digitised) |
-| Fig5_30pct | outlet y_N2 | experiment | curve | digitised data | 0.0983 RMSE | 0.32 | Fig. 5 (measured markers, re-digitised) |
+| Fig5_30pct | outlet y_N2 | experiment | curve | digitised data | 0.0982 RMSE | 0.32 | Fig. 5 (measured markers, re-digitised) |
 | Fig5_30pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 9.71 % NRMSE | 11 % | Fig. 5 (paper's model curve, digitised) |
-| Fig5_30pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 1706 s | 1708 s | 0.152 % rel. error | 0.5 % | Fig. 5 (paper's model curve, digitised) |
+| Fig5_30pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 1706 s | 1708 s | 0.153 % rel. error | 0.5 % | Fig. 5 (paper's model curve, digitised) |
 | Fig5_5pct | outlet y_CO2 | experiment | curve | digitised data | 9.37 % NRMSE | 11 % | Fig. 5 (measured markers, re-digitised) |
 | Fig5_5pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 7094 s | 7849 s | 9.62 % rel. error | 11 % | Fig. 5 (measured markers, re-digitised) |
 | Fig5_5pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 1.72 K RMSE | 2 K | Fig. 5 (measured markers, re-digitised) |
 | Fig5_5pct | outlet y_N2 | experiment | curve | digitised data | 0.0262 RMSE | 0.04 | Fig. 5 (measured markers, re-digitised) |
-| Fig5_5pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 12.8 % NRMSE | 15 % | Fig. 5 (paper's model curve, digitised) |
+| Fig5_5pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 12.7 % NRMSE | 15 % | Fig. 5 (paper's model curve, digitised) |
 | Fig5_5pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 7094 s | 7397 s | 4.1 % rel. error | 5 % | Fig. 5 (paper's model curve, digitised) |
 
 ??? note "Notes on these comparisons"
@@ -294,7 +294,7 @@ T.T.T. Nguyen, J.-B. Lin, G.K.H. Shimizu, A. Rajendran, Separation of CO2 and N2
     - RMSE over 48 digitised points
     - RMSE over 16 digitised points; normalised by 0.05 -
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/nguyen_2022/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/nguyen_2022/README.md).
+Input decks, assumptions and known discrepancies: [`core/test/papers/nguyen_2022/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/nguyen_2022/README.md). Plots: [Reproduced Figures](validation-figures.md#nguyen-2022).
 
 ## Nguyen et al. (2023) {#nguyen-2023}
 
@@ -384,7 +384,7 @@ T.T.T. Nguyen, G.K.H. Shimizu, A. Rajendran, CO2/N2 separation by vacuum swing a
     - repeat VII.b: 0.13
     - repeat experiment; repeat run of VII
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/nguyen_2023/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/nguyen_2023/README.md).
+Input decks, assumptions and known discrepancies: [`core/test/papers/nguyen_2023/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/nguyen_2023/README.md). Plots: [Reproduced Figures](validation-figures.md#nguyen-2023).
 
 ## Nguyen et al. (2025) {#nguyen-2024}
 
@@ -472,7 +472,7 @@ L. Estupiñan Perez, P. Sarkar, A. Rajendran, Experimental validation of multi-o
     - repeat D2: 83.4 %
     - repeat of D1; repeat run
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/perez_2019/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/perez_2019/README.md).
+Input decks, assumptions and known discrepancies: [`core/test/papers/perez_2019/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/perez_2019/README.md). Plots: [Reproduced Figures](validation-figures.md#perez-2019).
 
 ## Streb & Mazzotti (2021) {#streb-2021}
 
@@ -618,7 +618,7 @@ A. Streb, M. Mazzotti, Adsorption for efficient low carbon hydrogen production: 
     - RMSE over 17 digitised points; normalised by 0.05 -
     - RMSE pooled over 160 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/streb_2021/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/streb_2021/README.md).
+Input decks, assumptions and known discrepancies: [`core/test/papers/streb_2021/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/streb_2021/README.md). Plots: [Reproduced Figures](validation-figures.md#streb-2021).
 
 ## Vysyaraju et al. (2024) {#vysyarajua-2024}
 
@@ -651,7 +651,7 @@ R. Vysyaraju, J.A. Sawada, L. Estupiñan Perez, A. Rajendran, Simulation and exp
     - measured at CSS (3-bed rig); single-bed model with self-equalisation vs the paper's 3-bed rig; recovery by He conservation
     - paper's detailed model; single-bed model with self-equalisation vs the paper's 3-bed model
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/vysyarajua_2024/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/vysyarajua_2024/README.md).
+Input decks, assumptions and known discrepancies: [`core/test/papers/vysyarajua_2024/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/vysyarajua_2024/README.md). Plots: [Reproduced Figures](validation-figures.md#vysyarajua-2024).
 
 ## Ward & Pini (2022) {#ward-2022}
 
@@ -667,7 +667,7 @@ A. Ward, R. Pini, Integrated uncertainty quantification and sensitivity analysis
 
 | Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
 |---|---|---|---|---|---|---|---|
-| Q100ccm | outlet y_CO2 | experiment | curve | digitised data | 2.72 % NRMSE | 3.2 % | Fig. 3 / data of ref. [5] (digitised) |
+| Q100ccm | outlet y_CO2 | experiment | curve | digitised data | 2.73 % NRMSE | 3.2 % | Fig. 3 / data of ref. [5] (digitised) |
 | Q100ccm | CO2 front time (y_CO2 = 0.5) | experiment | 1259 s | 1259 s | 0.0203 % rel. error | 0.2 % | Fig. 3 / data of ref. [5] (digitised) |
 | Q100ccm | thermocouple T at z = 0.0715 m | experiment | curve | digitised data | 0.675 K RMSE | 0.78 K | Fig. 3 / data of ref. [5] (digitised) |
 | Q100ccm | breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 1259 s | 1250 s | 9.2 s abs. error | info | Table 10, adsorption, f_in = 100 ccm, t_br 95% CI |
@@ -678,7 +678,7 @@ A. Ward, R. Pini, Integrated uncertainty quantification and sensitivity analysis
 | Q200ccm | breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 593.5 s | 575 s | 18.5 s abs. error | info | Table 10, adsorption, f_in = 200 ccm, t_br 95% CI |
 | Q200ccm | temperature rise at z = 0.0715 m | paper model (95% CI) | 20.87 K | 23.6 K | 2.73 K abs. error | info | Table 10, adsorption, f_in = 200 ccm, Delta T_ads 95% CI |
 | Q50ccm | outlet y_CO2 | experiment | curve | digitised data | 2.76 % NRMSE | 3.3 % | Fig. 3 / data of ref. [5] (digitised) |
-| Q50ccm | CO2 front time (y_CO2 = 0.5) | experiment | 2574 s | 2574 s | 0.0206 % rel. error | 0.2 % | Fig. 3 / data of ref. [5] (digitised) |
+| Q50ccm | CO2 front time (y_CO2 = 0.5) | experiment | 2574 s | 2574 s | 0.0205 % rel. error | 0.2 % | Fig. 3 / data of ref. [5] (digitised) |
 | Q50ccm | thermocouple T at z = 0.0715 m | experiment | curve | digitised data | 0.181 K RMSE | 0.22 K | Fig. 3 / data of ref. [5] (digitised) |
 | Q50ccm | breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 2574 s | 2540 s | 33.7 s abs. error | info | Table 10, adsorption, f_in = 50 ccm, t_br 95% CI |
 | Q50ccm | temperature rise at z = 0.0715 m | paper model (95% CI) | 6.666 K | 8.445 K | 1.78 K abs. error | info | Table 10, adsorption, f_in = 50 ccm, Delta T_ads 95% CI |
@@ -699,7 +699,7 @@ A. Ward, R. Pini, Integrated uncertainty quantification and sensitivity analysis
     - 95% credibility interval of the paper's MODEL prediction (not a measurement); t_br = time y_out reaches 0.5 (Table 9); reference = CI midpoint; simulated value inside the paper's 95% CI [2132, 2949]; t_br = the time y_CO2,out reaches 0.5 (Table 9)
     - 95% credibility interval of the paper's model prediction; reference = CI midpoint; simulated value outside the paper's 95% CI [7.36, 9.53]; simulated = max T at the thermocouple minus T_F (Table 9)
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/ward_2022/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ward_2022/README.md).
+Input decks, assumptions and known discrepancies: [`core/test/papers/ward_2022/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ward_2022/README.md). Plots: [Reproduced Figures](validation-figures.md#ward-2022).
 
 ## Ward & Pini (2022), PVSA {#ward-pini-2022}
 
@@ -763,7 +763,7 @@ A. Ward, R. Pini, Efficient Bayesian optimization of industrial-scale pressure-v
     - CO2 from evacuation per column volume pi r_in^2 L per cycle time (Eq. 9); per column volume
     - compression and evacuation work per tonne of CO2 product (Eq. 10, SI Eqs. 44-49)
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/ward_pini_2022/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ward_pini_2022/README.md).
+Input decks, assumptions and known discrepancies: [`core/test/papers/ward_pini_2022/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ward_pini_2022/README.md). Plots: [Reproduced Figures](validation-figures.md#ward-pini-2022).
 
 ## Ward & Pini (2024) {#ward-pini-2024}
 
@@ -788,7 +788,7 @@ A. Ward, R. Pini, Design and Performance Evaluation of Multisorbent Vacuum-Swing
     - paper's detailed-model result
     - CO2 from the evacuation step per bed volume (V_bed = L A) per total cycle time (Sect. 4.2)
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/ward_pini_2024/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ward_pini_2024/README.md).
+Input decks, assumptions and known discrepancies: [`core/test/papers/ward_pini_2024/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ward_pini_2024/README.md). Plots: [Reproduced Figures](validation-figures.md#ward-pini-2024).
 
 ## Halabi (2011) {#halabi-2011}
 
@@ -887,7 +887,7 @@ M.H. Halabi, Sorption enhanced catalytic reforming of methane for pure hydrogen 
     - measured; taken as dry, Ar-free (the thesis reports effluent composition on a dry basis, Fig. 3, p. 201); recorded only: no plateau before breakthrough, early breakthrough (README)
     - low end of the range the thesis gives for all Table 6 runs; no per-row value is printed; recorded only: the thesis gives a range of 4-15 min for all rows; the reference is its low end
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/halabi_2011/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/halabi_2011/README.md).
+Input decks, assumptions and known discrepancies: [`core/test/papers/halabi_2011/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/halabi_2011/README.md). Plots: [Reproduced Figures](validation-figures.md#halabi-2011).
 
 ## Fernández et al. (2015) {#fernandez-2015}
 
@@ -929,7 +929,7 @@ J. Fernández, P. Marín, F.V. Díez, S. Ordóñez, Coal mine ventilation air me
     - stated for the dry feed (Fig. 3a context); the map of Fig. 7a has 4500 ppm unstable and 5400 ppm stable at 600 s; lowest of the Fig. 7a feed levels the model keeps ignited
     - the map of Fig. 7a has 2700 ppm unstable and 3600 ppm stable at 100 s; lowest of the Fig. 7a feed levels the model keeps ignited
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/fernandez_2015/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/fernandez_2015/README.md).
+Input decks, assumptions and known discrepancies: [`core/test/papers/fernandez_2015/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/fernandez_2015/README.md). Plots: [Reproduced Figures](validation-figures.md#fernandez-2015).
 
 ## Reproducing this page
 

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 300" width="360" height="300" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" role="img">
+<title>Nguyen et al. (2022): published against simulated values</title>
+<text x="58" y="18" fill="#efefef" font-size="13" font-weight="600">Breakthrough and front times (12)</text>
+<circle cx="69" cy="37" r="4" fill="#338ced"/>
+<text x="86" y="41" fill="#9c9c9c" font-size="12">vs experiment</text>
+<circle cx="198.2" cy="37" r="4" fill="#e76624"/>
+<text x="215.2" y="41" fill="#9c9c9c" font-size="12">vs paper model</text>
+<line x1="58" y1="256" x2="261" y2="256" stroke="#33363d" stroke-width="1"/>
+<text x="52" y="260" fill="#9c9c9c" font-size="11" text-anchor="end">0</text>
+<line x1="58" y1="215.4" x2="261" y2="215.4" stroke="#33363d" stroke-width="1"/>
+<text x="52" y="219.4" fill="#9c9c9c" font-size="11" text-anchor="end">2000</text>
+<line x1="58" y1="174.8" x2="261" y2="174.8" stroke="#33363d" stroke-width="1"/>
+<text x="52" y="178.8" fill="#9c9c9c" font-size="11" text-anchor="end">4000</text>
+<line x1="58" y1="134.2" x2="261" y2="134.2" stroke="#33363d" stroke-width="1"/>
+<text x="52" y="138.2" fill="#9c9c9c" font-size="11" text-anchor="end">6000</text>
+<line x1="58" y1="93.6" x2="261" y2="93.6" stroke="#33363d" stroke-width="1"/>
+<text x="52" y="97.6" fill="#9c9c9c" font-size="11" text-anchor="end">8000</text>
+<line x1="58" y1="53" x2="261" y2="53" stroke="#33363d" stroke-width="1"/>
+<text x="52" y="57" fill="#9c9c9c" font-size="11" text-anchor="end">10 000</text>
+<line x1="58" y1="256" x2="58" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="58" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">0</text>
+<line x1="98.6" y1="256" x2="98.6" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="98.6" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">2000</text>
+<line x1="139.2" y1="256" x2="139.2" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="139.2" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">4000</text>
+<line x1="179.8" y1="256" x2="179.8" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="179.8" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">6000</text>
+<line x1="220.4" y1="256" x2="220.4" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="220.4" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">8000</text>
+<line x1="261" y1="256" x2="261" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="261" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">10 000</text>
+<line x1="58" y1="256" x2="261" y2="256" stroke="#6b6f78" stroke-width="1"/>
+<text x="159.5" y="292" fill="#9c9c9c" font-size="12" text-anchor="middle">Published [s]</text>
+<text x="14" y="154.5" fill="#9c9c9c" font-size="12" text-anchor="middle" transform="rotate(-90 14 154.5)">Skarstrom [s]</text>
+<clipPath id="nguyen_2022-parity-dark-0"><rect x="58" y="53" width="203" height="203"/></clipPath>
+<g clip-path="url(#nguyen_2022-parity-dark-0)">
+<line x1="58" y1="256" x2="261" y2="53" stroke="#5c6068" stroke-width="1" stroke-dasharray="4 3"/>
+<circle cx="81.6" cy="231.6" r="3.5" fill="#338ced" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="101" cy="209" r="3.5" fill="#338ced" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="91.8" cy="221.8" r="3.5" fill="#338ced" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="120.1" cy="190.4" r="3.5" fill="#338ced" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="95.3" cy="221.4" r="3.5" fill="#338ced" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="217.3" cy="112" r="3.5" fill="#338ced" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="83.5" cy="231.6" r="3.5" fill="#e76624" stroke="#e76624" stroke-width="1.5"/>
+<circle cx="107.6" cy="209" r="3.5" fill="#e76624" stroke="#e76624" stroke-width="1.5"/>
+<circle cx="93.5" cy="221.8" r="3.5" fill="#e76624" stroke="#e76624" stroke-width="1.5"/>
+<circle cx="126.3" cy="190.4" r="3.5" fill="#e76624" stroke="#e76624" stroke-width="1.5"/>
+<circle cx="92.7" cy="221.4" r="3.5" fill="#e76624" stroke="#e76624" stroke-width="1.5"/>
+<circle cx="208.2" cy="112" r="3.5" fill="#e76624" stroke="#e76624" stroke-width="1.5"/>
+</g>
+</svg>

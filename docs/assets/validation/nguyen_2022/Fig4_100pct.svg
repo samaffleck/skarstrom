@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" role="img">
+<title>Nguyen et al. (2022), Fig4 100pct</title>
+<text x="58" y="18" fill="#191919" font-size="13" font-weight="600">Outlet mole fraction</text>
+<line x1="58" y1="37" x2="80" y2="37" stroke="#666666" stroke-width="2"/>
+<text x="86" y="41" fill="#666666" font-size="12">Skarstrom</text>
+<circle cx="172.6" cy="37" r="4" fill="none" stroke="#666666" stroke-width="1.5"/>
+<text x="189.6" y="41" fill="#666666" font-size="12">Experiment</text>
+<line x1="58" y1="54" x2="80" y2="54" stroke="#666666" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="86" y="58" fill="#666666" font-size="12">Paper model</text>
+<line x1="58" y1="256" x2="336" y2="256" stroke="#e4e4e4" stroke-width="1"/>
+<text x="52" y="260" fill="#666666" font-size="11" text-anchor="end">0.0</text>
+<line x1="58" y1="218.8" x2="336" y2="218.8" stroke="#e4e4e4" stroke-width="1"/>
+<text x="52" y="222.8" fill="#666666" font-size="11" text-anchor="end">0.2</text>
+<line x1="58" y1="181.6" x2="336" y2="181.6" stroke="#e4e4e4" stroke-width="1"/>
+<text x="52" y="185.6" fill="#666666" font-size="11" text-anchor="end">0.4</text>
+<line x1="58" y1="144.4" x2="336" y2="144.4" stroke="#e4e4e4" stroke-width="1"/>
+<text x="52" y="148.4" fill="#666666" font-size="11" text-anchor="end">0.6</text>
+<line x1="58" y1="107.2" x2="336" y2="107.2" stroke="#e4e4e4" stroke-width="1"/>
+<text x="52" y="111.2" fill="#666666" font-size="11" text-anchor="end">0.8</text>
+<line x1="58" y1="70" x2="336" y2="70" stroke="#e4e4e4" stroke-width="1"/>
+<text x="52" y="74" fill="#666666" font-size="11" text-anchor="end">1.0</text>
+<line x1="58" y1="256" x2="58" y2="260" stroke="#9a9a9a" stroke-width="1"/>
+<text x="58" y="273" fill="#666666" font-size="11" text-anchor="middle">0</text>
+<line x1="127.5" y1="256" x2="127.5" y2="260" stroke="#9a9a9a" stroke-width="1"/>
+<text x="127.5" y="273" fill="#666666" font-size="11" text-anchor="middle">2000</text>
+<line x1="197" y1="256" x2="197" y2="260" stroke="#9a9a9a" stroke-width="1"/>
+<text x="197" y="273" fill="#666666" font-size="11" text-anchor="middle">4000</text>
+<line x1="266.5" y1="256" x2="266.5" y2="260" stroke="#9a9a9a" stroke-width="1"/>
+<text x="266.5" y="273" fill="#666666" font-size="11" text-anchor="middle">6000</text>
+<line x1="336" y1="256" x2="336" y2="260" stroke="#9a9a9a" stroke-width="1"/>
+<text x="336" y="273" fill="#666666" font-size="11" text-anchor="middle">8000</text>
+<line x1="58" y1="256" x2="336" y2="256" stroke="#9a9a9a" stroke-width="1"/>
+<text x="197" y="292" fill="#666666" font-size="12" text-anchor="middle">Time [s]</text>
+<text x="14" y="163" fill="#666666" font-size="12" text-anchor="middle" transform="rotate(-90 14 163)">Mole fraction [-]</text>
+<clipPath id="nguyen_2022-Fig4_100pct-light-0"><rect x="58" y="70" width="278" height="186"/></clipPath>
+<g clip-path="url(#nguyen_2022-Fig4_100pct-light-0)">
+<polyline points="58,256 91.9,256 95.2,254 97,249.7 98.9,238.7 100.2,220 101.8,159.6 103.1,74.1 103.9,70.6 107.3,70 303.7,70" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>
+<polyline points="58,256 92.4,255.9 94.5,255 95.7,252.1 97.1,240.1 98.3,215.9 101.8,83.4 102.4,73.6 103.5,70.3 106.2,70 304.7,70" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="58" cy="256" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="66.2" cy="256" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="74.4" cy="256" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="82.6" cy="256" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="90.8" cy="256" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="96.1" cy="175.3" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="96.9" cy="250.1" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="98.7" cy="142.6" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="100.4" cy="113.7" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="100.8" cy="94.9" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="101.2" cy="142.6" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="101.4" cy="82" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="102.3" cy="76.8" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+</g>
+<text x="418" y="18" fill="#191919" font-size="13" font-weight="600">Thermocouple 1.82 cm from the outlet</text>
+<line x1="418" y1="37" x2="440" y2="37" stroke="#666666" stroke-width="2"/>
+<text x="446" y="41" fill="#666666" font-size="12">Skarstrom</text>
+<circle cx="532.6" cy="37" r="4" fill="none" stroke="#666666" stroke-width="1.5"/>
+<text x="549.6" y="41" fill="#666666" font-size="12">Experiment</text>
+<line x1="418" y1="256" x2="696" y2="256" stroke="#e4e4e4" stroke-width="1"/>
+<text x="412" y="260" fill="#666666" font-size="11" text-anchor="end">290</text>
+<line x1="418" y1="215.4" x2="696" y2="215.4" stroke="#e4e4e4" stroke-width="1"/>
+<text x="412" y="219.4" fill="#666666" font-size="11" text-anchor="end">300</text>
+<line x1="418" y1="174.8" x2="696" y2="174.8" stroke="#e4e4e4" stroke-width="1"/>
+<text x="412" y="178.8" fill="#666666" font-size="11" text-anchor="end">310</text>
+<line x1="418" y1="134.2" x2="696" y2="134.2" stroke="#e4e4e4" stroke-width="1"/>
+<text x="412" y="138.2" fill="#666666" font-size="11" text-anchor="end">320</text>
+<line x1="418" y1="93.6" x2="696" y2="93.6" stroke="#e4e4e4" stroke-width="1"/>
+<text x="412" y="97.6" fill="#666666" font-size="11" text-anchor="end">330</text>
+<line x1="418" y1="53" x2="696" y2="53" stroke="#e4e4e4" stroke-width="1"/>
+<text x="412" y="57" fill="#666666" font-size="11" text-anchor="end">340</text>
+<line x1="418" y1="256" x2="418" y2="260" stroke="#9a9a9a" stroke-width="1"/>
+<text x="418" y="273" fill="#666666" font-size="11" text-anchor="middle">0</text>
+<line x1="473.6" y1="256" x2="473.6" y2="260" stroke="#9a9a9a" stroke-width="1"/>
+<text x="473.6" y="273" fill="#666666" font-size="11" text-anchor="middle">500</text>
+<line x1="529.2" y1="256" x2="529.2" y2="260" stroke="#9a9a9a" stroke-width="1"/>
+<text x="529.2" y="273" fill="#666666" font-size="11" text-anchor="middle">1000</text>
+<line x1="584.8" y1="256" x2="584.8" y2="260" stroke="#9a9a9a" stroke-width="1"/>
+<text x="584.8" y="273" fill="#666666" font-size="11" text-anchor="middle">1500</text>
+<line x1="640.4" y1="256" x2="640.4" y2="260" stroke="#9a9a9a" stroke-width="1"/>
+<text x="640.4" y="273" fill="#666666" font-size="11" text-anchor="middle">2000</text>
+<line x1="696" y1="256" x2="696" y2="260" stroke="#9a9a9a" stroke-width="1"/>
+<text x="696" y="273" fill="#666666" font-size="11" text-anchor="middle">2500</text>
+<line x1="418" y1="256" x2="696" y2="256" stroke="#9a9a9a" stroke-width="1"/>
+<text x="557" y="292" fill="#666666" font-size="12" text-anchor="middle">Time [s]</text>
+<text x="374" y="154.5" fill="#666666" font-size="12" text-anchor="middle" transform="rotate(-90 374 154.5)">Temperature [K]</text>
+<clipPath id="nguyen_2022-Fig4_100pct-light-1"><rect x="418" y="53" width="278" height="203"/></clipPath>
+<g clip-path="url(#nguyen_2022-Fig4_100pct-light-1)">
+<polyline points="418,233.5 441.8,233.2 448.5,232.5 454.5,231.3 466.5,226.2 476.9,217.7 486.5,204.5 495.1,186.6 514.2,122.7 520.5,107.8 527.9,100 532.8,97.8 545.9,94.2 557.9,84.8 562.1,87.9 583.3,115.9 599.4,133.9 615.5,148.5 631.6,160.3 654.2,173.5 680,184.9 705.8,193.8 738.1,202.3 773.6,209.3 812.3,215 857.4,219.9 910,223.9 969,227 1035.3,229.3 1112.7,230.9 1207.5,232.1" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="468.3" cy="210.4" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="476.9" cy="199.3" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="485.5" cy="199.3" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="486.3" cy="184.8" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="488.7" cy="166.6" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="493.1" cy="148.4" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="497.7" cy="132.6" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="502" cy="120.9" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="506" cy="113.4" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="528.6" cy="113" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="537.2" cy="113" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="541.5" cy="116.2" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="553.1" cy="112.3" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="558.3" cy="116" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="563.2" cy="121.7" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="568" cy="127.4" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="609" cy="167.6" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="615.1" cy="170.3" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="619.9" cy="172.9" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="624.5" cy="175.5" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="629.1" cy="177.9" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="633.9" cy="180.9" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="638.8" cy="183.3" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="642" cy="186" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="656.8" cy="191.8" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
+</g>
+</svg>

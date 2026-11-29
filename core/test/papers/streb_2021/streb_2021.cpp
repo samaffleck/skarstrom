@@ -337,12 +337,24 @@ namespace adsim {
         report.CheckCurve(std::string("outlet y_H2") + tag, FaceMoleFraction(solver, "Hydrogen", 0, 0),
                           LoadSeriesCsv(dir + "_mole_fraction_H2.csv"), c.tol_nrmse_h2, "-", fig, 0.75);
 
+      Panel& y_panel = report.AddPanel("Outlet mole fraction", "Time [s]", "Mole fraction [-]");
+      y_panel.Simulated("CO₂", FaceMoleFraction(solver, "CarbonDioxide", 0, 0))
+        .Measured("CO₂", LoadSeriesCsv(dir + "_mole_fraction_CO2.csv"))
+        .Simulated("CH₄", FaceMoleFraction(solver, "Methane", 0, 0))
+        .Measured("CH₄", LoadSeriesCsv(dir + "_mole_fraction_CH4.csv"));
+      if (c.ternary)
+        y_panel.Simulated("H₂", FaceMoleFraction(solver, "Hydrogen", 0, 0))
+          .Measured("H₂", LoadSeriesCsv(dir + "_mole_fraction_H2.csv"));
+      Panel& t_panel = report.AddPanel("Centre-line thermocouples", "Time [s]", "Temperature [K]");
+
       // Pooled RMSE over the five centre-line thermocouples.
       double sum_sq = 0.0;
       size_t n_tot = 0;
       for (int z_cm : { 10, 35, 60, 85, 110 }) {
         Series sim = CellVariableAt(solver, VariableType::TEMPERATURE, z_cm / 100.0, kLength, kCells, 0, 0, /*first_cell=*/1);
         Series exp = LoadSeriesCsv(dir + "_temperature_z=" + std::to_string(z_cm) + "[cm].csv");
+        const std::string z_label = "z = " + std::to_string(z_cm) + " cm";
+        t_panel.Simulated(z_label, sim).Measured(z_label, exp);
         size_t n = 0;
         const double rmse = CurveRMSE(sim, exp, &n);
         if (n > 0 && std::isfinite(rmse)) { sum_sq += rmse * rmse * n; n_tot += n; }

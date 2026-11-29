@@ -130,16 +130,19 @@ namespace adsim {
       const std::string q = std::to_string(flow_ccm);
       const std::string dir = "data/ward_2022/Qin=" + q + "/";
       const Series y_sim = FaceMoleFraction(solver, "CarbonDioxide", 0, 0);
-      report.CheckCurve("outlet y_CO2", y_sim,
-                        LoadSeriesCsv(dir + "outlet_CO2_mole_fraction[-]_Qin=" + q + "[ccm].csv"),
+      const Series y_exp = LoadSeriesCsv(dir + "outlet_CO2_mole_fraction[-]_Qin=" + q + "[ccm].csv");
+      const Series T_exp = LoadSeriesCsv(dir + "temperature[K]_z=0.0715[m]_Qin=" + q + "[ccm].csv");
+      report.CheckCurve("outlet y_CO2", y_sim, y_exp,
                         tol_y_rmse, "-", "Fig. 3 / data of ref. [5] (digitised)", 1.0);
-      report.CheckCrossingTime("CO2 front time (y_CO2 = 0.5)", y_sim,
-                               LoadSeriesCsv(dir + "outlet_CO2_mole_fraction[-]_Qin=" + q + "[ccm].csv"),
+      report.CheckCrossingTime("CO2 front time (y_CO2 = 0.5)", y_sim, y_exp,
                                0.5, tol_t50, "Fig. 3 / data of ref. [5] (digitised)");
       const Series T_sim = CellVariableAt(solver, VariableType::TEMPERATURE, 0.0715, 0.286, 60);
-      report.CheckCurve("thermocouple T at z = 0.0715 m", T_sim,
-                        LoadSeriesCsv(dir + "temperature[K]_z=0.0715[m]_Qin=" + q + "[ccm].csv"),
+      report.CheckCurve("thermocouple T at z = 0.0715 m", T_sim, T_exp,
                         tol_T_rmse, "K", "Fig. 3 / data of ref. [5] (digitised)");
+      report.AddPanel("Outlet CO₂ mole fraction", "Time [s]", "Mole fraction [-]")
+        .Simulated("CO₂", y_sim).Measured("CO₂", y_exp);
+      report.AddPanel("Thermocouple at z = 7.15 cm", "Time [s]", "Temperature [K]")
+        .Simulated("T", T_sim).Measured("T", T_exp);
 
       auto ci_note = [](double v, double lo, double hi) {
         return std::string(v >= lo && v <= hi ? "inside" : "outside") + " the paper's 95% CI [" +

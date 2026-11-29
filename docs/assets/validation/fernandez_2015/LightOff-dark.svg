@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" role="img">
+<title>Fernández et al. (2015), LightOff</title>
+<text x="58" y="18" fill="#efefef" font-size="13" font-weight="600">Fig. 2a: dry feed, WHSV 0.98</text>
+<line x1="58" y1="37" x2="80" y2="37" stroke="#9c9c9c" stroke-width="2"/>
+<text x="86" y="41" fill="#9c9c9c" font-size="12">Skarstrom</text>
+<circle cx="172.6" cy="37" r="4" fill="none" stroke="#9c9c9c" stroke-width="1.5"/>
+<text x="189.6" y="41" fill="#9c9c9c" font-size="12">Experiment</text>
+<line x1="58" y1="54" x2="80" y2="54" stroke="#9c9c9c" stroke-width="2" stroke-dasharray="2 3"/>
+<text x="86" y="58" fill="#9c9c9c" font-size="12">Eq. 1 (plug flow)</text>
+<line x1="58" y1="256" x2="336" y2="256" stroke="#33363d" stroke-width="1"/>
+<text x="52" y="260" fill="#9c9c9c" font-size="11" text-anchor="end">0.0</text>
+<line x1="58" y1="218.8" x2="336" y2="218.8" stroke="#33363d" stroke-width="1"/>
+<text x="52" y="222.8" fill="#9c9c9c" font-size="11" text-anchor="end">0.2</text>
+<line x1="58" y1="181.6" x2="336" y2="181.6" stroke="#33363d" stroke-width="1"/>
+<text x="52" y="185.6" fill="#9c9c9c" font-size="11" text-anchor="end">0.4</text>
+<line x1="58" y1="144.4" x2="336" y2="144.4" stroke="#33363d" stroke-width="1"/>
+<text x="52" y="148.4" fill="#9c9c9c" font-size="11" text-anchor="end">0.6</text>
+<line x1="58" y1="107.2" x2="336" y2="107.2" stroke="#33363d" stroke-width="1"/>
+<text x="52" y="111.2" fill="#9c9c9c" font-size="11" text-anchor="end">0.8</text>
+<line x1="58" y1="70" x2="336" y2="70" stroke="#33363d" stroke-width="1"/>
+<text x="52" y="74" fill="#9c9c9c" font-size="11" text-anchor="end">1.0</text>
+<line x1="58" y1="256" x2="58" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="58" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">200</text>
+<line x1="127.5" y1="256" x2="127.5" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="127.5" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">300</text>
+<line x1="197" y1="256" x2="197" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="197" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">400</text>
+<line x1="266.5" y1="256" x2="266.5" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="266.5" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">500</text>
+<line x1="336" y1="256" x2="336" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="336" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">600</text>
+<line x1="58" y1="256" x2="336" y2="256" stroke="#6b6f78" stroke-width="1"/>
+<text x="197" y="292" fill="#9c9c9c" font-size="12" text-anchor="middle">Temperature [°C]</text>
+<text x="14" y="163" fill="#9c9c9c" font-size="12" text-anchor="middle" transform="rotate(-90 14 163)">CH₄ conversion [-]</text>
+<clipPath id="fernandez_2015-LightOff-dark-0"><rect x="58" y="70" width="278" height="186"/></clipPath>
+<g clip-path="url(#fernandez_2015-LightOff-dark-0)">
+<polyline points="116.3,254 129.3,252.5 143.9,249.8 158.9,245.3 173.9,238.3 189.9,227.1 205.1,212.3 222.1,190.3 235.6,169.6 267.2,117.9 282.7,97.2 293.3,86.7" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"/>
+<polyline points="116.3,254.1 129.3,252.6 143.9,249.9 158.9,245.5 173.9,238.6 189.9,227.6 205.1,213.1 222.1,191.5 235.6,171 267.2,119.6 282.7,98.8 293.3,88.1" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="116.3" cy="254.7" r="3.5" fill="none" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="129.3" cy="254.7" r="3.5" fill="none" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="143.9" cy="252.7" r="3.5" fill="none" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="158.9" cy="248.7" r="3.5" fill="none" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="173.9" cy="243.2" r="3.5" fill="none" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="189.9" cy="233.9" r="3.5" fill="none" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="205.1" cy="223.9" r="3.5" fill="none" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="222.1" cy="210.2" r="3.5" fill="none" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="235.6" cy="196.1" r="3.5" fill="none" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="251.6" cy="181.2" r="3.5" fill="none" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="267.2" cy="166.6" r="3.5" fill="none" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="282.7" cy="150.4" r="3.5" fill="none" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="293.3" cy="140.1" r="3.5" fill="none" stroke="#338ced" stroke-width="1.5"/>
+</g>
+<text x="418" y="18" fill="#efefef" font-size="13" font-weight="600">Fig. 2b: wet feed, WHSV 1.22</text>
+<rect x="422" y="32" width="14" height="10" fill="#338ced"/>
+<text x="446" y="41" fill="#9c9c9c" font-size="12">H₂O 3000 ppm</text>
+<rect x="544.8" y="32" width="14" height="10" fill="#e76624"/>
+<text x="568.8" y="41" fill="#9c9c9c" font-size="12">H₂O 8000 ppm</text>
+<rect x="422" y="49" width="14" height="10" fill="#00a888"/>
+<text x="446" y="58" fill="#9c9c9c" font-size="12">H₂O 23000 ppm</text>
+<line x1="418" y1="71" x2="440" y2="71" stroke="#9c9c9c" stroke-width="2"/>
+<text x="446" y="75" fill="#9c9c9c" font-size="12">Skarstrom</text>
+<circle cx="532.6" cy="71" r="4" fill="none" stroke="#9c9c9c" stroke-width="1.5"/>
+<text x="549.6" y="75" fill="#9c9c9c" font-size="12">Experiment</text>
+<line x1="418" y1="88" x2="440" y2="88" stroke="#9c9c9c" stroke-width="2" stroke-dasharray="2 3"/>
+<text x="446" y="92" fill="#9c9c9c" font-size="12">Eq. 1 (plug flow)</text>
+<line x1="418" y1="256" x2="696" y2="256" stroke="#33363d" stroke-width="1"/>
+<text x="412" y="260" fill="#9c9c9c" font-size="11" text-anchor="end">0.0</text>
+<line x1="418" y1="218" x2="696" y2="218" stroke="#33363d" stroke-width="1"/>
+<text x="412" y="222" fill="#9c9c9c" font-size="11" text-anchor="end">0.1</text>
+<line x1="418" y1="180" x2="696" y2="180" stroke="#33363d" stroke-width="1"/>
+<text x="412" y="184" fill="#9c9c9c" font-size="11" text-anchor="end">0.2</text>
+<line x1="418" y1="142" x2="696" y2="142" stroke="#33363d" stroke-width="1"/>
+<text x="412" y="146" fill="#9c9c9c" font-size="11" text-anchor="end">0.3</text>
+<line x1="418" y1="104" x2="696" y2="104" stroke="#33363d" stroke-width="1"/>
+<text x="412" y="108" fill="#9c9c9c" font-size="11" text-anchor="end">0.4</text>
+<line x1="418" y1="256" x2="418" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="418" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">300</text>
+<line x1="487.5" y1="256" x2="487.5" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="487.5" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">350</text>
+<line x1="557" y1="256" x2="557" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="557" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">400</text>
+<line x1="626.5" y1="256" x2="626.5" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="626.5" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">450</text>
+<line x1="696" y1="256" x2="696" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="696" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">500</text>
+<line x1="418" y1="256" x2="696" y2="256" stroke="#6b6f78" stroke-width="1"/>
+<text x="557" y="292" fill="#9c9c9c" font-size="12" text-anchor="middle">Temperature [°C]</text>
+<text x="374" y="180" fill="#9c9c9c" font-size="12" text-anchor="middle" transform="rotate(-90 374 180)">CH₄ conversion [-]</text>
+<clipPath id="fernandez_2015-LightOff-dark-1"><rect x="418" y="104" width="278" height="152"/></clipPath>
+<g clip-path="url(#fernandez_2015-LightOff-dark-1)">
+<polyline points="472.6,249.6 500.8,242.9 530.6,230.6 561.6,210.1 589.9,182.9 619.7,145.2" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"/>
+<polyline points="551.9,230.3 582.9,207.9 613.9,174 642.5,132.3" fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"/>
+<polyline points="455,255.3 490.3,253.7 520.7,250.4 552.8,242.8 580.9,230.3 611.9,206.9 643.5,169.5" fill="none" stroke="#00a888" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"/>
+<polyline points="472.6,249.7 500.8,242.9 530.6,230.7 561.6,210.3 589.9,183.3 619.7,145.9" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="551.9,230.4 582.9,208 613.9,174.3 642.5,132.8" fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="455,255.3 490.3,253.7 520.7,250.4 552.8,242.9 580.9,230.4 611.9,206.9 643.5,169.7" fill="none" stroke="#00a888" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="472.6" cy="242.5" r="3.5" fill="none" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="500.8" cy="237.9" r="3.5" fill="none" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="530.6" cy="225.8" r="3.5" fill="none" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="561.6" cy="206.3" r="3.5" fill="none" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="589.9" cy="179.3" r="3.5" fill="none" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="619.7" cy="131.2" r="3.5" fill="none" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="551.9" cy="228.6" r="3.5" fill="none" stroke="#e76624" stroke-width="1.5"/>
+<circle cx="582.9" cy="207.4" r="3.5" fill="none" stroke="#e76624" stroke-width="1.5"/>
+<circle cx="613.9" cy="172.9" r="3.5" fill="none" stroke="#e76624" stroke-width="1.5"/>
+<circle cx="642.5" cy="126.5" r="3.5" fill="none" stroke="#e76624" stroke-width="1.5"/>
+<circle cx="455" cy="253.9" r="3.5" fill="none" stroke="#00a888" stroke-width="1.5"/>
+<circle cx="490.3" cy="252.1" r="3.5" fill="none" stroke="#00a888" stroke-width="1.5"/>
+<circle cx="520.7" cy="247.2" r="3.5" fill="none" stroke="#00a888" stroke-width="1.5"/>
+<circle cx="552.8" cy="237.5" r="3.5" fill="none" stroke="#00a888" stroke-width="1.5"/>
+<circle cx="580.9" cy="219.4" r="3.5" fill="none" stroke="#00a888" stroke-width="1.5"/>
+<circle cx="611.9" cy="190.2" r="3.5" fill="none" stroke="#00a888" stroke-width="1.5"/>
+<circle cx="643.5" cy="143.8" r="3.5" fill="none" stroke="#00a888" stroke-width="1.5"/>
+</g>
+</svg>

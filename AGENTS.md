@@ -317,7 +317,7 @@ python/                pybind11 bindings (src/bindings.cpp), the skarstrom packa
 examples/              decks/ (bundled decks), one script per deck family, notebooks/
 data/adsorbents/       curated adsorbent library: library.json + <key>.json
 data/cycles/           cycle templates (written by test_cycle_designs.cpp)
-docs/                  MkDocs sources (validation.md and adsorbent-library.md are GENERATED)
+docs/                  MkDocs sources (validation.md, validation-figures.md, assets/validation/ and adsorbent-library.md are GENERATED)
 scripts/               docs generators (scripts/docs/), release and consumer test scripts
 external/              submodules (sundials, cereal, muparser, dlib, units, googletest) + vendored eigen-3.4.0
 ```
@@ -346,6 +346,7 @@ pip install -r requirements-docs.txt && mkdocs build --strict
 - **Never commit `core/Results/`** (test output, git-ignored) or build trees.
 - **Keep generated docs generated.**
   - `python scripts/docs/gen_validation_page.py` makes `docs/validation.md` from `core/test/papers/validation_summary.json`. After you run the paper tests, add `--merge <build>/validation`.
+  - The same script makes `docs/validation-figures.md` and its plots (`docs/assets/validation/`) from `core/test/papers/validation_figures.json`. A paper test records a plot with `CaseReport::AddPanel`. A case that compares curves (RMSE or NRMSE) must record one, or the script fails.
   - `python scripts/docs/gen_adsorbent_library.py` makes `docs/adsorbent-library.md` from `data/adsorbents/library.json`. This script also validates the catalogue.
   - Do not edit the generated pages. CI runs the two scripts with `--check`.
 - **Cite every adsorbent parameter.** A library entry must have a DOI and a table or figure reference for each value. If the source does not give a value, write `Not stated in source (checked: ...)`.
@@ -364,7 +365,7 @@ pip install -r requirements-docs.txt && mkdocs build --strict
   - Put markers on the line before the fence:
     - `<!-- no-run: reason -->`: for a block that must not run (installs, builds, placeholders). For a known engine bug, write `<!-- no-run: engine bug #N -->`.
     - `<!-- long: reason -->`: for a block that is too slow for pull requests. `--full` still runs it. `--full` is the run without the cycle limit, as at night, and it must have `pymoo`.
-  - Do not edit a generated page (`validation.md`, `adsorbent-library.md`) to add a marker. Change its generator.
+  - Do not edit a generated page (`validation.md`, `validation-figures.md`, `adsorbent-library.md`) to add a marker. Change its generator.
   - `--list` shows the blocks that run.
 - **Keep the fast tier fast.**
   - Pull-request CI runs `ctest -LE "paper|slow"` on three platforms. A test in this tier must answer only two questions: does it run, and does the feature work?

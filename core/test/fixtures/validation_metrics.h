@@ -17,9 +17,14 @@
 //    running in parallel never race on a shared file. <dir> is
 //    $ADSIM_VALIDATION_DIR (CMake sets it to <build>/validation for ctest) or,
 //    if unset, ./Results/validation.
+//  * A case can also record figure panels (AddPanel): the simulated curves
+//    next to the digitised experiment or the paper's own model curve. They go
+//    into the same JSON file under "panels".
 //  * scripts/docs/gen_validation_page.py merges those files into
-//    core/test/papers/validation_summary.json and generates
-//    docs/validation.md.
+//    core/test/papers/validation_summary.json (metrics) and
+//    core/test/papers/validation_figures.json (panels), and generates
+//    docs/validation.md, docs/validation-figures.md and the plots in
+//    docs/assets/validation/.
 //
 //  Tolerances are set in the tests from the MEASURED error (rounded up
 //  modestly) with a comment giving the measured value — they are regression
@@ -308,6 +313,39 @@ namespace adsim::validation {
     std::string note;
   };
 
+  // One series of a figure panel. `kind` sets how the docs draw it:
+  //   "simulation"  Skarstrom (solid line)
+  //   "experiment"  measured or digitised data (open markers)
+  //   "paper_model" the authors' own simulation (dashed line)
+  //   "reference"   another reference curve, e.g. an analytic solution (dotted line)
+  // Series with the same `label` in one panel share a colour, so a simulated
+  // curve and the data it is compared with match.
+  struct PlotSeries {
+    std::string label;
+    std::string kind;
+    Series data;
+  };
+
+  // A figure panel for the generated "Reproduced figures" docs page. The
+  // simulated curves are the ones the metrics were computed from, so the
+  // plots are always the result of the last validation run.
+  struct Panel {
+    std::string title;
+    std::string x_label;
+    std::string y_label;
+    std::vector<PlotSeries> series;
+    std::string reference_name;  // legend name of the "reference" curves (default "Reference")
+
+    Panel& Add(const std::string& label, const std::string& kind, const Series& s) {
+      series.push_back({label, kind, s});
+      return *this;
+    }
+    Panel& Simulated(const std::string& label, const Series& s) { return Add(label, "simulation", s); }
+    Panel& Measured(const std::string& label, const Series& s) { return Add(label, "experiment", s); }
+    Panel& PaperModel(const std::string& label, const Series& s) { return Add(label, "paper_model", s); }
+    Panel& ReferenceCurve(const std::string& label, const Series& s) { return Add(label, "reference", s); }
+  };
+
   inline std::string JsonEscape(const std::string& s) {
     std::string o;
     for (char c : s) {
@@ -330,6 +368,23 @@ namespace adsim::validation {
     std::ostringstream ss;
     ss.precision(10);
     ss << v;
+    return ss.str();
+  }
+
+  // A JSON array of numbers. A long series is thinned to at most `max_points`
+  // samples (the first and last kept); the docs generator simplifies it again.
+  inline std::string JsonArray(const std::vector<double>& v, size_t max_points = 4000) {
+    std::ostringstream ss;
+    ss << '[';
+    const size_t stride = v.size() > max_points ? (v.size() + max_points - 1) / max_points : 1;
+    bool first = true;
+    for (size_t i = 0; i < v.size(); ++i) {
+      if (i % stride != 0 && i + 1 != v.size()) continue;
+      if (!first) ss << ", ";
+      first = false;
+      ss << JsonNumber(v[i]);
+    }
+    ss << ']';
     return ss.str();
   }
 
@@ -467,6 +522,13 @@ namespace adsim::validation {
       metrics_.push_back(m);
     }
 
+    // Add a figure panel (x and y labels with their units, e.g. "Time [s]").
+    // The reference stays valid until the next AddPanel call.
+    Panel& AddPanel(const std::string& title, const std::string& x_label, const std::string& y_label) {
+      panels_.push_back(Panel{title, x_label, y_label, {}, {}});
+      return panels_.back();
+    }
+
     void Write() {
       if (written_ || metrics_.empty()) return;
       written_ = true;
@@ -491,7 +553,26 @@ namespace adsim::validation {
           << JsonEscape(m.source) << "\", \"note\": \"" << JsonEscape(m.note) << "\"}"
           << (i + 1 < metrics_.size() ? ",\n" : "\n");
       }
-      f << "  ]\n}\n";
+      f << "  ]";
+      if (!panels_.empty()) {
+        f << ",\n  \"panels\": [\n";
+        for (size_t i = 0; i < panels_.size(); ++i) {
+          const auto& p = panels_[i];
+          f << "    {\"title\": \"" << JsonEscape(p.title) << "\", \"x_label\": \"" << JsonEscape(p.x_label)
+            << "\", \"y_label\": \"" << JsonEscape(p.y_label) << "\"";
+          if (!p.reference_name.empty()) f << ", \"reference_name\": \"" << JsonEscape(p.reference_name) << "\"";
+          f << ", \"series\": [\n";
+          for (size_t j = 0; j < p.series.size(); ++j) {
+            const auto& ps = p.series[j];
+            f << "      {\"label\": \"" << JsonEscape(ps.label) << "\", \"kind\": \"" << JsonEscape(ps.kind)
+              << "\", \"x\": " << JsonArray(ps.data.t) << ", \"y\": " << JsonArray(ps.data.y) << "}"
+              << (j + 1 < p.series.size() ? ",\n" : "\n");
+          }
+          f << "    ]}" << (i + 1 < panels_.size() ? ",\n" : "\n");
+        }
+        f << "  ]";
+      }
+      f << "\n}\n";
     }
 
   private:
@@ -527,6 +608,7 @@ namespace adsim::validation {
     std::string paper_;
     std::string case_;
     std::vector<Metric> metrics_;
+    std::vector<Panel> panels_;
     bool written_ = false;
   };
 
