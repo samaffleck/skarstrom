@@ -55,6 +55,10 @@ void ReconcileMoleFractions(UserData& data, const std::string& component, bool a
 }
 
 bool AddComponentToDeck(UserData& data, const std::string& name, std::string& err) {
+  if (!name.empty() && name.back() == '*') {
+    err = "'" + name + "' is not a component name: a trailing '*' marks an adsorbed species";
+    return false;
+  }
   if (!IsAvailableComponent(name)) {
     err = "Unknown component: " + name;
     return false;
@@ -1416,34 +1420,46 @@ bool SetReactionKind(UserData& data, AdsorbentID solid, ReactionID reaction, Rea
   if (static_cast<std::size_t>(kind) >= kAllReactionRateKinds.size())
     return BadKind(err, "reaction rate", static_cast<int>(kind));
   if (r->rate_ && r->rate_->GetType() == kind) return true;
-  return RunBuilder(err, [&] { build::SetReactionKind(data, solid, reaction, ReactionRateKindString(kind)); });
+  return RunBuilder(err, [&] {
+    build::SetReactionKind(data, solid, reaction, ReactionRateKindString(kind));
+    data.adsorbent_directory.Get(solid).reaction_source_.SyncReferenceCapacities();
+  });
 }
 
 bool SetStoichiometricCoefficient(UserData& data, AdsorbentID solid, ReactionID reaction,
-                                  const std::string& component, double coefficient, std::string& err) {
+                                  const std::string& component, double coefficient, std::string& err, Phase phase) {
   Reaction* r = ReactionOrError(data, solid, reaction, err);
   if (!r || !HasComponent(data, component, err)) return false;
+  if (phase != Phase::Gas && phase != Phase::Adsorbed) return BadKind(err, "phase", static_cast<int>(phase));
+  const std::string key = SpeciesKey(component, phase);
   if (!std::isfinite(coefficient)) {
-    err = "the coefficient of " + component + " is not finite";
+    err = "the coefficient of " + key + " is not finite";
+    return false;
+  }
+  if (phase == Phase::Adsorbed && coefficient != 0.0 && r->effectiveness_.mode_ == EffectivenessMode::Thiele) {
+    err = "reaction '" + r->name_ + "' uses the Thiele effectiveness, which has no meaning for an adsorbed species;"
+          " set its effectiveness to constant first";
     return false;
   }
   std::map<std::string, double> nu = r->nu_;
-  auto it = nu.find(component);
+  auto it = nu.find(key);
   const bool had = it != nu.end();
   if (coefficient == 0.0 ? !had : (had && it->second == coefficient)) return true;
   auto* orders = RateOrders(r->rate_.get());
   if (coefficient == 0.0) {
-    nu.erase(component);
+    nu.erase(key);
   } else {
     // A new entry takes the default order, not a stale one the rate kept.
-    if (!had && orders) orders->erase(component);
-    nu[component] = coefficient;
+    if (!had && orders) orders->erase(key);
+    nu[key] = coefficient;
   }
   // Not build::SetReactionStoichiometry: it checks every entry, and an
   // imported solid may keep entries of components the deck lacks.
   r->SetStoichiometry(nu);
-  if (coefficient == 0.0 && orders) orders->erase(component);
-  if (r->effectiveness_.key_component_ == component && !(coefficient < 0.0)) r->effectiveness_.key_component_.clear();
+  if (coefficient == 0.0 && orders) orders->erase(key);
+  if (r->effectiveness_.key_component_ == key && !(coefficient < 0.0)) r->effectiveness_.key_component_.clear();
+  // Seed (or prune) the reference capacities of the solid's adsorbed species.
+  data.adsorbent_directory.Get(solid).reaction_source_.SyncReferenceCapacities();
   return true;
 }
 
@@ -1463,6 +1479,11 @@ bool SetReactionEffectiveness(UserData& data, AdsorbentID solid, ReactionID reac
   if (static_cast<std::size_t>(mode) >= build::EffectivenessKinds().size())
     return BadKind(err, "effectiveness", static_cast<int>(mode));
   const bool thiele = mode == EffectivenessMode::Thiele;
+  if (thiele && r->HasAdsorbedSpecies()) {
+    err = "reaction '" + r->name_ + "' has an adsorbed species, so it takes a constant effectiveness only"
+          " (the Thiele modulus has no meaning for an adsorbed reactant)";
+    return false;
+  }
   if (thiele && !key_component.empty()) {
     auto it = r->nu_.find(key_component);
     if (it == r->nu_.end() || !(it->second < 0.0)) {

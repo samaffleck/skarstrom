@@ -20,9 +20,22 @@
 // an effectiveness factor and a heat of reaction at a given state. The
 // balances of a run take them through UpdateReactions
 // (equations/adsorbent_equations.h): component i gains
-// S_i = sum_k rho_b,k sum_r nu_r,i eta_k,r r_k,r [mol/(m3 bed s)], the total
-// balance the sum over i, and the energy balance (the solid's in LTNE)
+// S_i = sum_k rho_b,k sum_r (nu_r,i + nu_r,i*) eta_k,r r_k,r [mol/(m3 bed s)]
+// (its net chemical generation in both phases), the total balance the sum
+// over i, and the energy balance (the solid's in LTNE)
 // Q = sum_k rho_b,k sum_r (-dH_r(T)) eta_k,r r_k,r [W/m3 bed].
+//
+// Adsorbed species. A stoichiometry (and every per-species map of a rate:
+// orders, LHHW exponents) is keyed by species key: the component name for the
+// gas ("CarbonDioxide"), and the name with kAdsorbedSuffix for the species
+// adsorbed on the reaction's own solid ("CarbonDioxide*"; AdsorbedKey). An
+// adsorbed species is a source in the loading balance of that solid,
+//   dq_k,C/dt = J_k,C + R_k,C,  R_k,C = sum_r nu_r,C* eta_k,r r_k,r [mol/(kg s)],
+// with J the transfer flux of the pair's rate model (0 when the pair's
+// isotherm is Inert: a reaction-only loading). Its activity in a rate law is
+// the coverage theta_C = q_C / q_ref,C, with q_ref the solid's reference
+// capacity (ReactionSource::reference_capacity_). There is no spillover: a
+// species adsorbed on one solid is not seen by another.
 
 #include <cstdint>
 #include <map>
@@ -69,11 +82,32 @@ namespace adsim {
     Thiele = 1
   };
 
-  // Phase of a stoichiometry entry. Only the gas phase exists; the field is
-  // stored so a later version can add others without a format change.
+  // Phase of a stoichiometry entry (stored in the deck; never renumber).
+  //   Gas:      the component in the gas phase.
+  //   Adsorbed: the component adsorbed on the reaction's own solid (the
+  //             species key "<Component>*").
   enum class Phase {
-    Gas = 0
+    Gas = 0,
+    Adsorbed = 1
   };
+
+  // The suffix of an adsorbed species key ("CarbonDioxide*").
+  inline constexpr char kAdsorbedSuffix = '*';
+  // "<component>*".
+  inline std::string AdsorbedKey(const std::string& component) { return component + kAdsorbedSuffix; }
+  // True when `key` names an adsorbed species.
+  inline bool IsAdsorbedKey(const std::string& key) { return !key.empty() && key.back() == kAdsorbedSuffix; }
+  // The component and the phase of a species key.
+  inline std::pair<std::string, Phase> SplitSpeciesKey(const std::string& key) {
+    if (IsAdsorbedKey(key)) return {key.substr(0, key.size() - 1), Phase::Adsorbed};
+    return {key, Phase::Gas};
+  }
+  // The species key of a component in a phase.
+  inline std::string SpeciesKey(const std::string& component, Phase phase) {
+    return phase == Phase::Adsorbed ? AdsorbedKey(component) : component;
+  }
+  // The default reference capacity q_ref of an adsorbed species [mol/kg].
+  inline constexpr double kDefaultReferenceCapacity = 1.0;
 
   const char* HeatOfReactionModeString(HeatOfReactionMode m);   // "constant", "kirchhoff"
   const char* EffectivenessModeString(EffectivenessMode m);     // "constant", "thiele"
@@ -124,7 +158,7 @@ namespace adsim {
 
     std::string name_ = "Reaction";
     ReactionID id_ = 0;                               // stable; registry path reaction[ID]
-    std::map<std::string, double> nu_{};              // stoichiometry; < 0 reactant, > 0 product
+    std::map<std::string, double> nu_{};              // stoichiometry by species key; < 0 reactant, > 0 product
     std::unique_ptr<IReactionRate> rate_{};
     RateBasis basis_ = RateBasis::PartialPressure;
     ExpressionParam heat_of_reaction_{0.0};           // dH_r at T_ref [J/mol of extent], < 0 exothermic
@@ -139,22 +173,36 @@ namespace adsim {
     // new layout shares keep their expression text.
     void SetRateType(ReactionRateType type);
 
-    // Every component the reaction names: the stoichiometry and every
-    // per-component rate entry (orders, adsorption exponents).
+    // Every species key the reaction names: the stoichiometry and every
+    // per-species rate entry (orders, adsorption exponents), and, for the
+    // expression kind, the adsorbed species whose q_<C> or theta_<C> its
+    // formula names.
     std::vector<std::string> Components() const;
-    // True when `component` matters to the reaction: a nonzero coefficient,
-    // order or adsorption exponent (or the expression kind names it).
+    // True when the species `key` matters to the reaction: a nonzero
+    // coefficient, order or adsorption exponent (or the expression kind names
+    // it). A component name matches its gas species; "<C>*" its adsorbed one.
+    bool UsesSpecies(const std::string& key) const;
+    // True when the reaction uses component C in either phase (C or C*).
     bool UsesComponent(const std::string& component) const;
-    // Erase the exact-zero entries of a component the reaction does not use.
-    // False (nothing changed) when UsesComponent.
+    // Erase the exact-zero entries of a component (both of its species) the
+    // reaction does not use. False (nothing changed) when UsesComponent.
     bool RemoveComponent(const std::string& component);
-    // True when every component the reaction uses is in `components`.
+    // True when the component of every species the reaction uses is in
+    // `components`.
     bool IsActive(const std::vector<std::string>& components) const;
+    // A negative (positive) coefficient in either phase.
     bool HasReactant() const;
     bool HasProduct() const;
+    // True when AdsorbedComponents is not empty.
+    bool HasAdsorbedSpecies() const;
+    // The components whose adsorbed species the reaction names (sorted): a
+    // stoichiometry entry "<C>*", or a nonzero order or exponent of a rate
+    // kind. The q_<C> / theta_<C> names of an expression rate do not count.
+    std::vector<std::string> AdsorbedComponents() const;
 
-    // Element balance with the element formulas of fluid.h; an element sums to
-    // zero when |sum| <= tolerance.
+    // Element balance with the element formulas of fluid.h (an adsorbed
+    // species counts as its component); an element sums to zero when
+    // |sum| <= tolerance.
     ElementBalance CheckElements(double tolerance = 1e-9) const;
 
     // Intrinsic rate per kg of solid [mol/(kg s)] at a state (cached values;
@@ -184,16 +232,27 @@ namespace adsim {
     // The key reactant of the Thiele mode: key_component_ when it is a
     // reactant, else the first reactant ("" without one).
     std::string KeyReactant() const;
-    // dCp = sum_i nu_i Cp_i [J/(mol K)] from molar heat capacities (a
-    // component absent from `molar_cp` counts as 0).
-    double DeltaHeatCapacity(const std::map<std::string, double>& molar_cp) const;
-    // dH_r(T) [J/mol] by heat_mode_.
-    double HeatOfReaction(double T, const std::map<std::string, double>& molar_cp) const;
+    // dCp = sum_i nu_i Cp_i + sum_C nu_C* Cpa_C [J/(mol K)] from the molar
+    // gas heat capacities `molar_cp` and the adsorbed-phase heat capacities
+    // `adsorbed_cp` of the solid (both by component; an absent component
+    // counts as 0).
+    double DeltaHeatCapacity(const std::map<std::string, double>& molar_cp,
+                             const std::map<std::string, double>& adsorbed_cp = {}) const;
+    // dH_r(T) [J/mol] by heat_mode_. The heat of reaction is entered per mol
+    // of extent with the adsorbed species in their adsorbed state:
+    // dH_r(ads basis) = dH_r(gas) + sum_C nu_C* dH_ads,C.
+    double HeatOfReaction(double T, const std::map<std::string, double>& molar_cp,
+                          const std::map<std::string, double>& adsorbed_cp = {}) const;
     // As above with the fluid's heat capacities, integrated from T_ref to T
-    // (Fluid::MolarEnthalpyChange; the fluid must be initialised).
+    // (Fluid::MolarEnthalpyChange; the fluid must be initialised). An
+    // adsorbed species takes the adsorbed-phase heat capacity the energy
+    // balance uses (Fluid::AdsorbedPhaseHeatCapacity: the gas polynomial,
+    // integrated, or the constant value).
     double HeatOfReaction(double T, const Fluid& fluid) const;
 
-    void EvaluateExpressions(const EvalContext& ctx);
+    // `adsorbed` lists the components that have a reference capacity on the
+    // solid: an expression rate may name their q_<C> and theta_<C>.
+    void EvaluateExpressions(const EvalContext& ctx, const std::vector<std::string>& adsorbed = {});
 
   private:
     friend class cereal::access;
@@ -210,6 +269,11 @@ namespace adsim {
     ReactionSource& operator=(const ReactionSource&) = delete;
 
     std::vector<Reaction> reactions_{};
+    // Reference capacity q_ref,C of each adsorbed species on this solid
+    // [mol/kg]: the coverage of a rate is theta_C = q_C / q_ref,C. One entry
+    // per component that a reaction of the solid names as C*
+    // (SyncReferenceCapacities seeds and prunes them).
+    std::map<std::string, ExpressionParam> reference_capacity_{};
 
     // A new reaction with a fresh ID (1, 2, ...) and a rate of `type`.
     ReactionID Add(const std::string& name, const std::map<std::string, double>& nu,
@@ -226,6 +290,16 @@ namespace adsim {
 
     // Names of the reactions that use `component` (Reaction::UsesComponent).
     std::vector<std::string> ReactionsUsing(const std::string& component) const;
+    // The components some reaction names as an adsorbed species (sorted).
+    std::vector<std::string> AdsorbedComponents() const;
+    // True when some reaction names component C as an adsorbed species.
+    bool NamesAdsorbed(const std::string& component) const;
+    // Seed a reference capacity (kDefaultReferenceCapacity) for every
+    // component that a reaction names as an adsorbed species, and erase the
+    // ones no reaction names any more.
+    void SyncReferenceCapacities();
+    // The cached reference capacity of C [mol/kg]; NaN when it has none.
+    double ReferenceCapacity(const std::string& component) const;
     // Erase the exact-zero entries of `component` from every reaction.
     // Reactions that use it are left unchanged (callers refuse that case
     // first; RemoveComponentFromDeck does).
@@ -239,10 +313,13 @@ namespace adsim {
     ReactionID next_id_ = 0;
 
     friend class cereal::access;
+    // Version 2 adds the reference capacities (absent in version 1: empty).
     template <class Archive>
-    void serialize(Archive& ar, std::uint32_t const /*version*/) {
+    void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("Reactions", reactions_),
          cereal::make_nvp("Next_Reaction_ID", next_id_));
+      if (version >= 2) ar(cereal::make_nvp("Reference_Capacities", reference_capacity_));
+      else reference_capacity_.clear();
     }
   };
 
@@ -264,7 +341,10 @@ namespace adsim {
   void Reaction::serialize(Archive& ar, std::uint32_t const /*version*/) {
     std::vector<StoichiometryEntry> stoichiometry;
     if constexpr (!Archive::is_loading::value) {
-      for (const auto& [c, v] : nu_) stoichiometry.push_back({c, v, Phase::Gas});
+      for (const auto& [key, v] : nu_) {
+        auto [component, phase] = SplitSpeciesKey(key);
+        stoichiometry.push_back({component, v, phase});
+      }
     }
     ar(cereal::make_nvp("Name", name_),
        cereal::make_nvp("ID", id_),
@@ -278,9 +358,9 @@ namespace adsim {
     if constexpr (Archive::is_loading::value) {
       nu_.clear();
       for (const auto& e : stoichiometry) {
-        if (e.phase != Phase::Gas)
+        if (e.phase != Phase::Gas && e.phase != Phase::Adsorbed)
           throw cereal::Exception("reaction '" + name_ + "': unsupported phase for " + e.component);
-        nu_[e.component] = e.nu;
+        nu_[SpeciesKey(e.component, e.phase)] = e.nu;
       }
     }
   }
@@ -292,7 +372,11 @@ namespace adsim {
   // reactant or no product, an element imbalance with known formulas, a
   // non-finite or negative pre-exponential factor (a non-positive equilibrium
   // one for a reversible rate), a Thiele effectiveness without a key reactant,
-  // a missing rate. Solids in no layer are not checked (ReactionWarnings
+  // a missing rate; and for adsorbed species: one whose component is not in
+  // the fluid, one on a Thiele effectiveness, a non-positive or non-finite
+  // reference capacity of a species whose coverage a rate uses, an
+  // expression naming q_<C> or theta_<C> of a component with no adsorbed
+  // entry on the solid. Solids in no layer are not checked (ReactionWarnings
   // reports them). Expressions must already be evaluated. False on an error.
   bool ReactionChecks(const AdsorbentDirectory& dir, const Bed& bed, const Fluid& fluid, std::string& err);
 
@@ -301,4 +385,4 @@ namespace adsim {
 CEREAL_CLASS_VERSION(adsim::EffectivenessModel, 1);
 CEREAL_CLASS_VERSION(adsim::StoichiometryEntry, 1);
 CEREAL_CLASS_VERSION(adsim::Reaction, 1);
-CEREAL_CLASS_VERSION(adsim::ReactionSource, 1);
+CEREAL_CLASS_VERSION(adsim::ReactionSource, 2);

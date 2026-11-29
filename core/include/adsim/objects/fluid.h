@@ -399,6 +399,8 @@ namespace adsim {
     // Temperature of the seed of a constant gas heat capacity [K] (25 degC).
     static constexpr double kGasHeatCapacitySeedTemperature = 298.15;
 
+    // Throws std::invalid_argument for a name ending in '*' (the suffix of an
+    // adsorbed species key, objects/reaction.h).
     void AddComponent(const std::string& component_name);
     void RemoveComponent(const std::string& component_name);
     void Initialise(InitialConditions& ic);

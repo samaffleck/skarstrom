@@ -1189,6 +1189,14 @@ namespace adsim {
     // activation energies, orders and the effectiveness factor are tunable.
     void AddReactions(ReactionSource& source, const std::string& ap, const std::string& aa, const std::string& an) {
       const double nan = std::numeric_limits<double>::quiet_NaN();
+      // The reference capacity q_ref of each adsorbed species (the coverage
+      // theta = q / q_ref the rates read): adsorbent[A].reference_capacity[C].
+      for (auto& [component, q_ref] : source.reference_capacity_) {
+        const std::string leaf = ".reference_capacity[" + component + "]";
+        Emplace(ap + leaf, aa + leaf, "reaction", an + ", " + component, component + " reference capacity", "mol/kg",
+                q_ref, 0.0, 1e3);
+        out.back().info_.tunable = !q_ref.HasExpression();
+      }
       for (auto& r : source.reactions_) {
         const std::string rp = ap + ".reaction[" + std::to_string(r.id_) + "].";
         const std::string ra = aa + ".reaction[" + r.name_ + "].";
@@ -1215,12 +1223,15 @@ namespace adsim {
 
         if (r.rate_) {
           IReactionRate* rate = r.rate_.get();
-          // Sum of the orders (the rate constant's activity power) and of the
-          // stoichiometric coefficients (the equilibrium constant's).
+          // Sum of the gas orders (the rate constant's activity power) and of
+          // the gas stoichiometric coefficients (the equilibrium constant's).
+          // An adsorbed species' activity is its coverage, which has no unit.
           double order_sum = 0.0, nu_sum = 0.0;
           for (auto& [leaf, param] : ReactionRateFields(rate))
-            if (leaf.rfind("order[", 0) == 0) order_sum += param->Get();
-          for (const auto& [c, v] : r.nu_) nu_sum += v;
+            if (leaf.rfind("order[", 0) == 0 && !IsAdsorbedKey(leaf.substr(6, leaf.size() - 7)))
+              order_sum += param->Get();
+          for (const auto& [c, v] : r.nu_)
+            if (!IsAdsorbedKey(c)) nu_sum += v;
           const std::string k_unit = order_sum == 0.0 ? "mol/(kg-s)" : "mol/(kg-s-" + power(order_sum) + ")";
           if (auto* l = dynamic_cast<LhhwRate*>(rate)) {
             EmplaceBool(rp + "rate.reversible", ra + "rate.reversible", "reaction", sub, "reversible",
@@ -1263,7 +1274,8 @@ namespace adsim {
                   if (auto* l = dynamic_cast<LhhwRate*>(rate);
                       l && k >= 1 && k <= l->denominators_.size() && j >= 1 &&
                       j <= l->denominators_[k - 1].adsorption_.size())
-                    for (const auto& [c, e] : l->denominators_[k - 1].adsorption_[j - 1].exponent_) e_sum += e.Get();
+                    for (const auto& [c, e] : l->denominators_[k - 1].adsorption_[j - 1].exponent_)
+                      if (!IsAdsorbedKey(c)) e_sum += e.Get();
                   E(path_leaf, label + " pre-exponential factor", e_sum == 0.0 ? "-" : "1/" + power(e_sum), *param,
                     0.0, 1e10, true, false);
                 } else if (field == "energy") {

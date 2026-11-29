@@ -370,6 +370,21 @@ namespace adsim {
         if (isothermal && r.heat_of_reaction_.Get() != 0.0)
           warnings.push_back("Warning: " + who + " has a nonzero heat of reaction, but the run is isothermal,"
                              " so the heat is not applied.");
+        // A reaction that turns gas C into adsorbed C* on a solid whose C
+        // isotherm is not Inert: two parallel adsorption paths (the isotherm's
+        // transfer flux and the reaction).
+        for (const auto& [key, nu] : r.nu_) {
+          if (!IsAdsorbedKey(key) || !(nu > 0.0)) continue;
+          const std::string c = SplitSpeciesKey(key).first;
+          auto gas = r.nu_.find(c);
+          if (gas == r.nu_.end() || !(gas->second < 0.0)) continue;
+          const auto& isotherms = ads.adsorption_source_.IsothermMap();
+          auto iso = isotherms.find(c);
+          if (iso == isotherms.end() || iso->second == IsothermType::INERT) continue;
+          warnings.push_back("Warning: " + who + " turns gas " + c + " into adsorbed " + key + ", and " + c +
+                             " also adsorbs on " + ads.name_ + " through its isotherm: two parallel adsorption"
+                             " paths. Set the " + c + " isotherm to inert if the reaction is the only one.");
+        }
         const ElementBalance eb = r.CheckElements();
         if (!eb.checked) {
           std::string list;

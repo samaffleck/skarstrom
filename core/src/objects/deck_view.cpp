@@ -274,7 +274,12 @@ namespace adsim {
             Set(cv, "isotherm", iso != src.IsothermMap().end() ? std::string(IsothermKindString(iso->second))
                                                                  : std::string("none"), a_);
             const auto mt = src.mass_transfer_models_.find(c);
-            const bool has_rate = mt != src.mass_transfer_models_.end() && mt->second && mt->second->mtc_model_;
+            // A reaction-only loading (Inert isotherm, a reaction of the solid
+            // names the adsorbed species) ignores its mass-transfer model: hide it.
+            const bool reaction_only = iso != src.IsothermMap().end() && iso->second == IsothermType::INERT &&
+                                       ads.reaction_source_.NamesAdsorbed(c);
+            const bool has_rate = !reaction_only && mt != src.mass_transfer_models_.end() && mt->second &&
+                                  mt->second->mtc_model_;
             if (has_rate) {
               Set(cv, "rate_model", KindName(b::RateModelKinds(), static_cast<int>(mt->second->GetModelType())), a_);
               const KindDescriptor* ck = KindAt(ModelFamily::RateCoefficient,
@@ -289,7 +294,9 @@ namespace adsim {
             Value values(rapidjson::kArrayType);
             for (const std::string head : {".isotherm[", ".kinetics[", ".heat_of_adsorption[", ".heat_of_adsorption_mode["}) {
               const std::string prefix = ap + head + c + "]";
-              for (const auto* p : pool_.Claim(prefix)) values.PushBack(ParameterValue(*p, ap + ".", a_), a_);
+              const auto claimed = pool_.Claim(prefix);
+              if (reaction_only && head == ".kinetics[") continue;  // claimed, not shown
+              for (const auto* p : claimed) values.PushBack(ParameterValue(*p, ap + ".", a_), a_);
             }
             Set(cv, "values", std::move(values), a_);
             comps.PushBack(cv, a_);
@@ -304,9 +311,11 @@ namespace adsim {
             Set(rv, "kind", r.rate_ ? std::string(ReactionRateKindString(r.rate_->GetType())) : std::string("none"), a_);
             Set(rv, "basis", KindName(b::ReactionBasisKinds(), static_cast<int>(r.basis_)), a_);
             Value nu(rapidjson::kArrayType);
-            for (const auto& [comp, coefficient] : r.nu_) {
+            for (const auto& [key, coefficient] : r.nu_) {
+              const auto [comp, phase] = SplitSpeciesKey(key);
               Value e(rapidjson::kObjectType);
               Set(e, "component", comp, a_);
+              Set(e, "phase", std::string(phase == Phase::Adsorbed ? "adsorbed" : "gas"), a_);
               Set(e, "nu", Num(coefficient), a_);
               nu.PushBack(e, a_);
             }
@@ -844,8 +853,9 @@ namespace adsim {
                      "knudsen": {"type": "boolean"}, "micropore": {"type": "boolean"}, "lumped": {"type": "boolean"}}
     },
     "StoichiometricCoefficient": {
-      "type": "object", "additionalProperties": false, "required": ["component", "nu"],
-      "properties": {"component": {"type": "string"}, "nu": {"type": ["number", "null"]}}
+      "type": "object", "additionalProperties": false, "required": ["component", "phase", "nu"],
+      "properties": {"component": {"type": "string"}, "phase": {"type": "string", "enum": ["gas", "adsorbed"]},
+                     "nu": {"type": ["number", "null"]}}
     },
 )JSON"
         // Split: MSVC limits one string literal to 16 KB.

@@ -91,7 +91,7 @@ namespace adsim {
     if (rate_) {
       for (auto& [leaf, param] : ReactionRateFields(rate_.get())) {
         (void)param;
-        // Per-component leaves end in "[Component]".
+        // Per-species leaves end in "[Species]".
         if (leaf.empty() || leaf.back() != ']') continue;
         const size_t open = leaf.rfind('[');
         if (open == std::string::npos) continue;
@@ -100,26 +100,35 @@ namespace adsim {
                                  (head.size() >= 8 && head.compare(head.size() - 8, 8, "exponent") == 0)))
           out.insert(leaf.substr(open + 1, leaf.size() - open - 2));
       }
+      if (const auto* e = dynamic_cast<const ExpressionRate*>(rate_.get()))
+        for (const auto& c : e->AdsorbedNames()) out.insert(AdsorbedKey(c));
     }
     return {out.begin(), out.end()};
   }
 
-  bool Reaction::UsesComponent(const std::string& component) const {
-    auto it = nu_.find(component);
+  bool Reaction::UsesSpecies(const std::string& key) const {
+    auto it = nu_.find(key);
     if (it != nu_.end() && it->second != 0.0) return true;
-    return rate_ && rate_->UsesComponent(component);
+    return rate_ && rate_->UsesComponent(key);
+  }
+
+  bool Reaction::UsesComponent(const std::string& component) const {
+    return UsesSpecies(component) || UsesSpecies(AdsorbedKey(component));
   }
 
   bool Reaction::RemoveComponent(const std::string& component) {
     if (UsesComponent(component)) return false;
-    nu_.erase(component);
-    if (rate_) rate_->RemoveComponent(component);
+    for (const std::string& key : {component, AdsorbedKey(component)}) {
+      nu_.erase(key);
+      if (rate_) rate_->RemoveComponent(key);
+    }
     return true;
   }
 
   bool Reaction::IsActive(const std::vector<std::string>& components) const {
-    for (const auto& c : Components()) {
-      if (!UsesComponent(c)) continue;
+    for (const auto& key : Components()) {
+      if (!UsesSpecies(key)) continue;
+      const std::string c = SplitSpeciesKey(key).first;
       if (std::find(components.begin(), components.end(), c) == components.end()) return false;
     }
     return true;
@@ -133,13 +142,29 @@ namespace adsim {
     return std::any_of(nu_.begin(), nu_.end(), [](const auto& e) { return e.second > 0.0; });
   }
 
+  bool Reaction::HasAdsorbedSpecies() const { return !AdsorbedComponents().empty(); }
+
+  std::vector<std::string> Reaction::AdsorbedComponents() const {
+    // The stoichiometry's adsorbed species and those a rate law's per-species
+    // entries use. An expression's q_<C> / theta_<C> names do not count: they
+    // read a species some reaction of the solid must have (ReactionChecks).
+    std::set<std::string> out;
+    for (const auto& [key, v] : nu_)
+      if (IsAdsorbedKey(key)) out.insert(SplitSpeciesKey(key).first);
+    if (rate_ && rate_->GetType() != ReactionRateType::Expression)
+      for (const auto& key : Components())
+        if (IsAdsorbedKey(key) && rate_->UsesComponent(key)) out.insert(SplitSpeciesKey(key).first);
+    return {out.begin(), out.end()};
+  }
+
   ElementBalance Reaction::CheckElements(double tolerance) const {
     ElementBalance out;
     std::map<std::string, double> sums;
-    for (const auto& [c, v] : nu_) {
+    for (const auto& [key, v] : nu_) {
+      const std::string c = SplitSpeciesKey(key).first;
       const auto* formula = Components::GetElementFormula(c);
       if (!formula) {
-        out.unknown.push_back(c);
+        if (std::find(out.unknown.begin(), out.unknown.end(), c) == out.unknown.end()) out.unknown.push_back(c);
         continue;
       }
       for (const auto& [element, atoms] : *formula) sums[element] += v * atoms;
@@ -275,19 +300,23 @@ namespace adsim {
     return SphereEffectiveness(phi);
   }
 
-  double Reaction::DeltaHeatCapacity(const std::map<std::string, double>& molar_cp) const {
+  double Reaction::DeltaHeatCapacity(const std::map<std::string, double>& molar_cp,
+                                     const std::map<std::string, double>& adsorbed_cp) const {
     double dcp = 0.0;
-    for (const auto& [c, v] : nu_) {
-      auto it = molar_cp.find(c);
-      if (it != molar_cp.end()) dcp += v * it->second;
+    for (const auto& [key, v] : nu_) {
+      const auto [c, phase] = SplitSpeciesKey(key);
+      const auto& table = phase == Phase::Adsorbed ? adsorbed_cp : molar_cp;
+      auto it = table.find(c);
+      if (it != table.end()) dcp += v * it->second;
     }
     return dcp;
   }
 
-  double Reaction::HeatOfReaction(double T, const std::map<std::string, double>& molar_cp) const {
+  double Reaction::HeatOfReaction(double T, const std::map<std::string, double>& molar_cp,
+                                  const std::map<std::string, double>& adsorbed_cp) const {
     const double h_ref = heat_of_reaction_.Get();
     if (heat_mode_ == HeatOfReactionMode::Constant) return h_ref;
-    return h_ref + DeltaHeatCapacity(molar_cp) * (T - heat_reference_temperature_.Get());
+    return h_ref + DeltaHeatCapacity(molar_cp, adsorbed_cp) * (T - heat_reference_temperature_.Get());
   }
 
   double Reaction::HeatOfReaction(double T, const Fluid& fluid) const {
@@ -296,30 +325,55 @@ namespace adsim {
     // Kirchhoff with the gas heat capacities of the energy balance:
     // dH_r(T) = dH_ref + sum_i nu_i integral_{T_ref}^{T} Cp_i dT, exact for the
     // ideal-gas polynomials (Fluid::MolarEnthalpyChange) and dCp (T - T_ref)
-    // for held values.
+    // for held values. An adsorbed species takes its adsorbed-phase heat
+    // capacity: the gas polynomial (GAS_PHASE) or the constant Cpa.
     const double T_ref = heat_reference_temperature_.Get();
     double dh = h_ref;
-    for (const auto& [c, v] : nu_) {
+    for (const auto& [key, v] : nu_) {
+      const auto [c, phase] = SplitSpeciesKey(key);
+      if (phase == Phase::Adsorbed) {
+        if (fluid.AdsorbedPhaseHeatCapacityPolynomial(c)) {
+          if (fluid.heat_capacity_.count(c) && fluid.molar_mass_.count(c)) dh += v * fluid.MolarEnthalpyChange(c, T_ref, T);
+        } else if (fluid.adsorbed_heat_capacity_.count(c)) {
+          dh += v * fluid.AdsorbedPhaseHeatCapacity(c, T) * (T - T_ref);
+        }
+        continue;
+      }
       if (fluid.heat_capacity_.count(c) && fluid.molar_mass_.count(c)) dh += v * fluid.MolarEnthalpyChange(c, T_ref, T);
     }
     return dh;
   }
 
-  void Reaction::EvaluateExpressions(const EvalContext& ctx) {
+  void Reaction::EvaluateExpressions(const EvalContext& ctx, const std::vector<std::string>& adsorbed) {
     heat_of_reaction_.Evaluate(ctx);
     heat_reference_temperature_.Evaluate(ctx);
     effectiveness_.EvaluateExpressions(ctx);
     if (!rate_) return;
     if (rate_->GetType() == ReactionRateType::Expression && !ctx.audit) {
       // Outside a run there is no gas state: bind the per-component names of
-      // the stoichiometry to an equimolar placeholder at ctx's T and P so the
-      // formula parses; its value there is not meaningful.
+      // the stoichiometry to an equimolar placeholder at ctx's T and P (and
+      // the adsorbed species of the solid to an empty surface) so the formula
+      // parses; its value there is not meaningful.
       std::vector<ComponentStateValue> comps;
-      const double n = nu_.empty() ? 1.0 : static_cast<double>(nu_.size());
+      std::vector<std::string> gas;
+      for (const auto& [key, v] : nu_)
+        if (!IsAdsorbedKey(key)) gas.push_back(key);
+      const double n = gas.empty() ? 1.0 : static_cast<double>(gas.size());
       const double c_total = ctx.P / (8.31446261815324 * std::max(ctx.T, 1e-6));
-      for (const auto& [c, v] : nu_) comps.push_back({c, ctx.P / n, c_total / n, 1.0 / n});
+      for (const auto& c : gas) comps.push_back({c, ctx.P / n, c_total / n, 1.0 / n});
+      auto add_adsorbed = [&](const std::string& c) {
+        for (auto& e : comps)
+          if (e.name == c) { e.has_loading = true; return; }
+        ComponentStateValue e{c};
+        e.has_loading = true;
+        comps.push_back(e);
+      };
+      for (const auto& c : adsorbed) add_adsorbed(c);
+      for (const auto& [key, v] : nu_)
+        if (IsAdsorbedKey(key)) add_adsorbed(SplitSpeciesKey(key).first);
       EvalContext local = ctx;
       local.components = &comps;
+      local.theta_free = 1.0;
       rate_->EvaluateExpressions(local);
       return;
     }
@@ -372,15 +426,51 @@ namespace adsim {
 
   void ReactionSource::RemoveComponent(const std::string& component) {
     for (auto& r : reactions_) r.RemoveComponent(component);
+    SyncReferenceCapacities();
+  }
+
+  std::vector<std::string> ReactionSource::AdsorbedComponents() const {
+    std::set<std::string> out;
+    for (const auto& r : reactions_)
+      for (const auto& c : r.AdsorbedComponents()) out.insert(c);
+    return {out.begin(), out.end()};
+  }
+
+  bool ReactionSource::NamesAdsorbed(const std::string& component) const {
+    for (const auto& r : reactions_) {
+      const auto names = r.AdsorbedComponents();
+      if (std::find(names.begin(), names.end(), component) != names.end()) return true;
+    }
+    return false;
+  }
+
+  void ReactionSource::SyncReferenceCapacities() {
+    const auto named = AdsorbedComponents();
+    for (const auto& c : named) reference_capacity_.try_emplace(c, kDefaultReferenceCapacity);
+    for (auto it = reference_capacity_.begin(); it != reference_capacity_.end();) {
+      if (std::find(named.begin(), named.end(), it->first) == named.end()) it = reference_capacity_.erase(it);
+      else ++it;
+    }
+  }
+
+  double ReactionSource::ReferenceCapacity(const std::string& component) const {
+    auto it = reference_capacity_.find(component);
+    return it == reference_capacity_.end() ? std::numeric_limits<double>::quiet_NaN() : it->second.Get();
   }
 
   void ReactionSource::Initialise(const Fluid& /*fluid*/) {
     for (auto& r : reactions_)
       if (r.rate_) r.rate_->SeedComponents(r.nu_);
+    SyncReferenceCapacities();
   }
 
   void ReactionSource::EvaluateExpressions(const EvalContext& ctx) {
-    for (auto& r : reactions_) r.EvaluateExpressions(ctx);
+    std::vector<std::string> adsorbed;
+    for (auto& [c, q_ref] : reference_capacity_) {
+      q_ref.Evaluate(ctx);
+      adsorbed.push_back(c);
+    }
+    for (auto& r : reactions_) r.EvaluateExpressions(ctx, adsorbed);
   }
 
   // ---- checks ----------------------------------------------------------------------
@@ -407,9 +497,33 @@ namespace adsim {
           fail(who + " has no rate law.");
           continue;
         }
-        for (const auto& c : r.Components()) {
-          if (r.UsesComponent(c) && !in_fluid(c))
-            fail(who + " uses " + c + ", which is not a component of the deck. Add the component or remove the reaction.");
+        for (const auto& key : r.Components()) {
+          const auto [c, phase] = SplitSpeciesKey(key);
+          if ((r.UsesSpecies(key) || (phase == Phase::Adsorbed && r.nu_.count(key))) && !in_fluid(c))
+            fail(who + " uses " + key + ", which is not a component of the deck. Add the component or remove the reaction.");
+        }
+        const auto adsorbed = r.AdsorbedComponents();
+        if (!adsorbed.empty() && r.effectiveness_.mode_ == EffectivenessMode::Thiele)
+          fail(who + " has an adsorbed species, so its effectiveness must be constant (the Thiele modulus has no"
+                     " meaning for an adsorbed reactant).");
+        // The coverages the rate reads: the adsorbed species of the kinds, the
+        // theta_<C> names (and every capacity for theta_free) of an expression.
+        std::set<std::string> covered(adsorbed.begin(), adsorbed.end());
+        if (const auto* e = dynamic_cast<const ExpressionRate*>(r.rate_.get())) {
+          for (const auto& c : e->AdsorbedNames()) {
+            if (!ads.reaction_source_.reference_capacity_.count(c))
+              fail(who + ": the rate expression names q_" + c + " or theta_" + c + ", but no reaction of " +
+                   ads.name_ + " has the adsorbed species " + AdsorbedKey(c) + ".");
+          }
+          if (e->UsesFreeCoverage())
+            for (const auto& [c, q_ref] : ads.reaction_source_.reference_capacity_) covered.insert(c);
+        }
+        for (const auto& c : covered) {
+          const double q_ref = ads.reaction_source_.ReferenceCapacity(c);
+          if (!(std::isfinite(q_ref) && q_ref > 0.0))
+            fail(who + ": the reference capacity of " + AdsorbedKey(c) + " on " + ads.name_ +
+                 " must be finite and greater than 0 (adsorbent[" + std::to_string(id) + "].reference_capacity[" +
+                 c + "]).");
         }
         if (!r.HasReactant()) fail(who + " has no reactant (no negative stoichiometric coefficient).");
         if (!r.HasProduct()) fail(who + " has no product (no positive stoichiometric coefficient).");
