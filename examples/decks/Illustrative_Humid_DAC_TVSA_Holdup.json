@@ -2050,7 +2050,7 @@
             "Title": "Illustrative humid DAC TVSA with a liquid hold-up - APDES-NFC, condensation on the solid",
             "Description": "ILLUSTRATIVE, not a validated reproduction, and the hold-up model is not validated against measured in-bed condensation. The Illustrative_Humid_DAC_TVSA cycle (humid air adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with 20 C water, feed pressurisation) with water condensing on the solid as an immobile liquid hold-up: the hold-up takes the vapour above saturation at the solid temperature, releases its latent heat in the bed, and evaporates again as the bed warms. The wall film is off.",
             "Author": "Skarstrom examples",
-            "Version": 2
+            "Version": 3
         },
         "KPI_Config": {
             "cereal_class_version": 4,
