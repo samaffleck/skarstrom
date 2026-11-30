@@ -18,6 +18,9 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <map>
+#include <string>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -97,6 +100,60 @@ TEST(HumidDacTvsaHoldup, FilmAndHoldupTogetherCloseTheWaterBalance) {
   std::string error;
   ASSERT_TRUE(sim.Check(error)) << error;
   ExpectWaterBalanceClosed(sim);
+}
+
+// Parity: with the hold-up off (and with only the wall film on), the engine
+// gives the results of the engine before the hold-up was added. The golden
+// sums below are the end-of-step profiles of one cycle on 10 cells, from the
+// engine at the commit before this feature (Linux, GCC, Release); the two
+// engines gave bit-identical series there. Per step: the sums over the cells
+// of P, T, T_w, y_Water, q_Water and q_CO2. The tolerance (1e-9 relative)
+// allows only for another compiler or platform.
+TEST(HumidDacTvsaHoldup, BothOffMatchesTheParityGolden) {
+  const std::map<std::string, std::vector<double>> golden = {
+    {"Illustrative_Humid_DAC_TVSA", {
+      1000001.4398468371, 2935.604186402989, 2931.910046593965, 0.11475794718974369, 26.896440430392985, 6.647143365137969,
+      200000.29494798402, 2922.4794095824936, 2931.6700675727043, 0.5045751497972132, 26.71710343406166, 6.645947106604593,
+      200000.0070715193, 3679.0657915911447, 3681.485996612172, 9.126778077059432, 9.612036691228933, 4.704503125334116,
+      6184.96780267894, 2931.500196585134, 2931.500001144654, 9.96504535537802, 11.137319317299328, 4.856755337538736,
+      999999.9280859664, 2945.0299451358983, 2931.7683290743194, 0.06980095464257914, 11.254719660326044, 4.861103998659066,
+    }},
+    {"Illustrative_Humid_DAC_TVSA_Wall_Film", {
+      1000001.4398468477, 2935.6042078634923, 2931.9100469192044, 0.11475796934011823, 26.896439797625614, 6.6471429642373305,
+      200000.29494793294, 2922.4794464879997, 2931.6700687919424, 0.5045753185921904, 26.717103419863616, 6.64594700649241,
+      200000.0070714899, 3679.065796961274, 3681.4859966423037, 9.12677526778692, 9.612029404345762, 4.704503164225247,
+      6185.0559922467555, 2931.5002128918386, 2931.5000012395344, 9.964870765881995, 11.137311824285703, 4.856756460700087,
+      999999.9280857428, 2945.029887984618, 2931.7683276429134, 0.06980126550384276, 11.254711070898875, 4.861104208456814,
+    }},
+  };
+  for (const auto& [name, expected] : golden) {
+    Simulation sim = Simulation::FromFile((std::filesystem::current_path() / kDecks / (name + ".json")).string());
+    ASSERT_FALSE(sim.Data().fluid.holdup_.Any()) << name;
+    sim.SetParameter("layer[1].cells", 10);
+    sim.SetParameter("cycle.number_of_cycles", 1);
+    sim.SetParameter("css.method", 0);
+    const RunResult r = sim.Run();
+    ASSERT_TRUE(r.Ok()) << r.message;
+    const EquationLog& log = sim.Log();
+    const int cycle = sim.LastCycle();
+    const std::vector<int>& cells = log.GetDomain().bed_cell_indices;  // no ghosts
+    auto sum = [&cells](const std::vector<double>& row) {
+      double s = 0.0;
+      for (int i : cells) s += row[i];
+      return s;
+    };
+    std::vector<double> got;
+    for (int s = 0; s < static_cast<int>(sim.StepNames().size()); ++s) {
+      for (VariableType v : {VariableType::PRESSURE, VariableType::TEMPERATURE, VariableType::WALL_TEMPERATURE})
+        got.push_back(sum(log.GetVariable(cycle, s, v).values.back()));
+      got.push_back(sum(log.GetComponentVariable(cycle, s, ComponentVariableType::MOLE_FRACTION, "Water").values.back()));
+      for (const char* c : {"Water", "CarbonDioxide"})
+        got.push_back(sum(log.GetComponentVariable(cycle, s, ComponentVariableType::ADSORBED_CONCENTRATION, c).values.back()));
+    }
+    ASSERT_EQ(got.size(), expected.size()) << name;
+    for (size_t k = 0; k < got.size(); ++k)
+      EXPECT_NEAR(got[k], expected[k], 1e-9 * std::max(std::abs(expected[k]), 1.0)) << name << " entry " << k;
+  }
 }
 
 }  // namespace adsim
