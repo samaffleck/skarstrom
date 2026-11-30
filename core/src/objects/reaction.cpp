@@ -14,6 +14,10 @@
 #include <limits>
 #include <stdexcept>
 
+#include <array>
+#include <atomic>
+#include <iostream>
+#include "adsim/equations/dusty_gas.h"
 #include "adsim/math/constants.h"
 #include "adsim/objects/fluid.h"
 #include "adsim/objects/porous_media.h"
@@ -26,7 +30,11 @@ namespace adsim {
   }
 
   const char* EffectivenessModeString(EffectivenessMode m) {
-    return m == EffectivenessMode::Thiele ? "thiele" : "constant";
+    switch (m) {
+      case EffectivenessMode::Thiele: return "thiele";
+      case EffectivenessMode::DustyGas: return "dusty_gas";
+      default: return "constant";
+    }
   }
 
   // ---- Reaction ----------------------------------------------------------------
@@ -216,12 +224,11 @@ namespace adsim {
     }
   }  // namespace
 
-  double Reaction::Effectiveness(const ReactionState& surface, double particle_radius, double particle_density,
-                                 double effective_diffusivity, double* warm_start) {
-    if (effectiveness_.mode_ != EffectivenessMode::Thiele) return effectiveness_.effectiveness_.Get();
+  double Reaction::ThieleEffectiveness(const ReactionState& surface, const ParticleGeometry& geometry,
+                                       double particle_density, double effective_diffusivity, double* warm_start) {
     const std::string key = KeyReactant();
     if (key.empty() || !rate_ || !surface.y) return 1.0;
-    if (!(particle_radius > 0.0) || !(particle_density > 0.0) || !(effective_diffusivity > 0.0)) return 1.0;
+    if (!(geometry.length > 0.0) || !(particle_density > 0.0) || !(effective_diffusivity > 0.0)) return 1.0;
     const double nu_A = nu_.at(key);
     const double T = std::max(surface.T, constants::kMinDenomTemperature);
     const double C_total = surface.P / (constants::kIdealGasConstant * T);
@@ -304,8 +311,367 @@ namespace adsim {
     for (int k = 0; k < 8; ++k) integral += kGaussWeights[k] * rate_at(mid + half * kGaussNodes[k]);
     integral *= half * scale;
     if (!(integral > 0.0) || !std::isfinite(integral)) return 1.0;
-    const double phi = (particle_radius / 3.0) * scale * std::abs(r_s) / std::sqrt(2.0 * effective_diffusivity * integral);
-    return SphereEffectiveness(phi);
+    const double phi = geometry.length * scale * std::abs(r_s) / std::sqrt(2.0 * effective_diffusivity * integral);
+    return ShapeEffectiveness(geometry.shape, phi);
+  }
+
+  namespace {
+    // eta of an infinite cylinder: I1(2 phi) / (phi I0(2 phi)). The modified
+    // Bessel functions are summed here (std::cyl_bessel_i is not in every
+    // standard library): their power series (all terms positive) up to
+    // x = 2 phi = 30, and above it the ratio of their asymptotic series
+    // I_nu(x) ~ e^x / sqrt(2 pi x) sum_k (-1)^k a_k(nu) / x^k, whose common
+    // factor e^x cancels, so nothing overflows at any phi.
+    double CylinderEffectiveness(double phi) {
+      if (!(phi > 0.0)) return 1.0;
+      if (phi < 1e-3) return 1.0 - 0.5 * phi * phi + phi * phi * phi * phi / 3.0;
+      const double x = 2.0 * phi;
+      double ratio;  // I1(x) / I0(x)
+      if (x <= 30.0) {
+        const double q = 0.25 * x * x;
+        double t0 = 1.0, t1 = 0.5 * x, s0 = 1.0, s1 = 0.5 * x;
+        for (int k = 1; k < 200; ++k) {
+          t0 *= q / (static_cast<double>(k) * k);
+          t1 *= q / (static_cast<double>(k) * (k + 1));
+          s0 += t0;
+          s1 += t1;
+          if (t0 < 1e-17 * s0 && t1 < 1e-17 * s1) break;
+        }
+        ratio = s1 / s0;
+      } else {
+        // a_k(nu) = prod_{j=1..k} (4 nu^2 - (2j - 1)^2) / (k! 8^k).
+        double a0 = 1.0, a1 = 1.0, s0 = 1.0, s1 = 1.0, xk = 1.0;
+        for (int k = 1; k <= 20; ++k) {
+          const double odd = (2.0 * k - 1.0) * (2.0 * k - 1.0);
+          a0 *= (0.0 - odd) / (8.0 * k);
+          a1 *= (4.0 - odd) / (8.0 * k);
+          xk *= -x;
+          s0 += a0 / xk;
+          s1 += a1 / xk;
+        }
+        ratio = s1 / s0;
+      }
+      return ratio / phi;
+    }
+
+    // eta of a slab: tanh(phi) / phi, with its series near 0.
+    double SlabEffectiveness(double phi) {
+      if (!(phi > 0.0)) return 1.0;
+      if (phi < 1e-3) return 1.0 - phi * phi / 3.0 + 2.0 * phi * phi * phi * phi / 15.0;
+      if (phi > 20.0) return 1.0 / phi;  // tanh = 1 to double precision
+      return std::tanh(phi) / phi;
+    }
+  }  // namespace
+
+  double ShapeEffectiveness(ParticleGeometry::Shape shape, double phi) {
+    switch (shape) {
+      case ParticleGeometry::Shape::Cylinder: return CylinderEffectiveness(phi);
+      case ParticleGeometry::Shape::Slab: return SlabEffectiveness(phi);
+      default: return SphereEffectiveness(phi);
+    }
+  }
+
+  double Reaction::Effectiveness(const ReactionState& surface, double particle_radius, double particle_density,
+                                 double effective_diffusivity, double* warm_start) {
+    // L = R / 3 as the sphere formula wrote it, so the doubles are the same.
+    return Effectiveness(surface, ParticleGeometry{ParticleGeometry::Shape::Sphere, particle_radius / 3.0},
+                         particle_density, effective_diffusivity, nullptr, warm_start);
+  }
+
+  double Reaction::Effectiveness(const ReactionState& surface, const ParticleGeometry& geometry,
+                                 double particle_density, double effective_diffusivity, const PoreTransport* pores,
+                                 double* warm_start) {
+    switch (effectiveness_.mode_) {
+      case EffectivenessMode::Thiele:
+        return ThieleEffectiveness(surface, geometry, particle_density, effective_diffusivity, warm_start);
+      case EffectivenessMode::DustyGas:
+        if (!pores) return 1.0;
+        return DustyGasModulus(surface, geometry, particle_density, *pores, 16, warm_start).eta;
+      default:
+        return effectiveness_.effectiveness_.Get();
+    }
+  }
+
+  namespace {
+    constexpr int kMaxGas = dusty_gas::detail::kMaxComponents;
+
+    // The effective transport of one particle state at a fixed temperature:
+    // Knudsen diffusivities and B0 once, D_ij scaled with the local pressure.
+    class DustyGasEvaluator {
+    public:
+      DustyGasEvaluator(const PoreTransport& pores, double T) : pores_(pores), T_(T) {
+        if (!pores.components) return;
+        n_ = static_cast<int>(pores.components->size());
+        if (n_ < 1 || n_ > kMaxGas || !pores.molar_mass || (n_ > 1 && !pores.D)) return;
+        f_ = pores.porosity_over_tortuosity;
+        const double r = pores.pore_radius;
+        if (!(f_ > 0.0) || !std::isfinite(f_) || !(r > 0.0) || !std::isfinite(r) || !(T > 0.0)) return;
+        for (int i = 0; i < n_; ++i) {
+          if (!(pores.molar_mass[i] > 0.0)) return;
+          DK_[i] = f_ * dusty_gas::KnudsenDiffusivity(r, T, pores.molar_mass[i]);
+        }
+        if (pores.viscous_flow) {
+          B0_ = pores.permeability > 0.0 ? pores.permeability : f_ * r * r / 8.0;
+          if (!std::isfinite(B0_)) return;
+        } else {
+          B0_ = -1.0;  // the kernel's isobaric limit
+        }
+        ok_ = true;
+      }
+
+      bool Ok() const { return ok_; }
+      int Size() const { return n_; }
+
+      // D_eff,A = 1 / H_A and dp_i/dp_A; NaN when refused, 0 when H_A <= 0.
+      double Evaluate(const double* p, const double* alpha, int key, double* slope) const {
+        const double nan = std::numeric_limits<double>::quiet_NaN();
+        if (!ok_) return nan;
+        double P = 0.0;
+        for (int i = 0; i < n_; ++i) P += std::max(p[i], 0.0);
+        if (!(P > 0.0) || !std::isfinite(P)) return nan;
+        std::array<double, kMaxGas> y{}, H{};
+        std::array<double, kMaxGas * kMaxGas> D{};
+        for (int i = 0; i < n_; ++i) y[i] = std::max(p[i], 0.0) / P;
+        const double scale = pores_.pressure > 0.0 ? f_ * pores_.pressure / P : f_;
+        for (int i = 0; i < n_; ++i)
+          for (int j = 0; j < n_; ++j)
+            if (i != j) D[i * n_ + j] = scale * pores_.D[i * n_ + j];
+        dusty_gas::Mixture m{n_, y.data(), P, T_, pores_.viscosity, D.data(), DK_.data(), B0_};
+        double G = 0.0;
+        try {
+          dusty_gas::FluxRatioCoefficients(m, alpha, H.data(), &G);
+        } catch (const std::invalid_argument&) {
+          return nan;
+        }
+        const double HA = H[key];
+        if (std::isnan(HA)) return nan;
+        if (!(HA > 0.0)) return 0.0;
+        if (slope)
+          for (int i = 0; i < n_; ++i) slope[i] = H[i] / HA;
+        return 1.0 / HA;
+      }
+
+    private:
+      const PoreTransport& pores_;
+      double T_ = 0.0;
+      int n_ = 0;
+      double f_ = 0.0;
+      double B0_ = -1.0;
+      std::array<double, kMaxGas> DK_{};
+      bool ok_ = false;
+    };
+
+    // One warning per process for the H_A <= 0 guard (not reachable for a
+    // physical state: H_A = 1 / D_eff,A).
+    void WarnDustyGasGuardOnce(const std::string& reaction) {
+      static std::atomic<bool> warned{false};
+      if (!warned.exchange(true))
+        std::cerr << "Warning: the dusty-gas effectiveness of reaction '" << reaction
+                  << "' met a state with H_A <= 0 (or a state the dusty-gas kernel refuses); eta = 1 there."
+                     " Reported once.\n";
+    }
+
+    // Cubic Hermite basis on [0, 1]: value at s from end values y0, y1 and
+    // end slopes m0, m1 (per unit s).
+    double Hermite(double s, double y0, double y1, double m0, double m1) {
+      const double s2 = s * s, s3 = s2 * s;
+      return (2.0 * s3 - 3.0 * s2 + 1.0) * y0 + (s3 - 2.0 * s2 + s) * m0 + (-2.0 * s3 + 3.0 * s2) * y1 +
+             (s3 - s2) * m1;
+    }
+
+    // The root in (0, 1] of g with g(0) > 0 >= g(1): Illinois regula falsi
+    // (a secant that keeps the bracket).
+    template <class G>
+    double FindEnd(G&& g, double g0, double g1) {
+      if (g1 == 0.0) return 1.0;
+      double a = 0.0, b = 1.0, fa = g0, fb = g1;
+      int side = 0;
+      for (int it = 0; it < 100 && b - a > 1e-14; ++it) {
+        const double c = (a * fb - b * fa) / (fb - fa);
+        if (!std::isfinite(c)) break;
+        const double fc = g(c);
+        if (fc == 0.0) return c;
+        if (fc > 0.0) {
+          a = c; fa = fc;
+          if (side == 1) fb *= 0.5;
+          side = 1;
+        } else {
+          b = c; fb = fc;
+          if (side == -1) fa *= 0.5;
+          side = -1;
+        }
+      }
+      return 0.5 * (a + b);
+    }
+  }  // namespace
+
+  double DustyGasKeyDiffusivity(const PoreTransport& pores, const double* p, double T, const double* alpha,
+                                int key, double* slope) {
+    DustyGasEvaluator ev(pores, T);
+    if (!ev.Ok() || key < 0 || key >= ev.Size()) return std::numeric_limits<double>::quiet_NaN();
+    return ev.Evaluate(p, alpha, key, slope);
+  }
+
+  DustyGasPath Reaction::DustyGasModulus(const ReactionState& surface, const ParticleGeometry& geometry,
+                                         double particle_density, const PoreTransport& pores, int steps,
+                                         double* warm_start) {
+    DustyGasPath out;
+    const std::string key = KeyReactant();
+    if (key.empty() || !rate_ || !surface.y || !pores.components) return out;
+    if (!(geometry.length > 0.0) || !(particle_density > 0.0) || steps < 1) return out;
+    const auto& comps = *pores.components;
+    const int n = static_cast<int>(comps.size());
+    if (n < 1 || n > kMaxGas) return out;
+    auto index_of = [&](const std::string& c) {
+      const auto it = std::find(comps.begin(), comps.end(), c);
+      return it == comps.end() ? -1 : static_cast<int>(it - comps.begin());
+    };
+    const int kA = index_of(key);
+    if (kA < 0) return out;
+    const double nu_A = nu_.at(key);
+    // alpha_j = nu_j / nu_A: the flux of j per flux of A in a steady particle.
+    std::array<double, kMaxGas> alpha{};
+    for (const auto& [c, v] : nu_) {
+      const int i = index_of(c);
+      if (i < 0) return out;  // an adsorbed species or a component outside the table
+      alpha[i] = v / nu_A;
+    }
+    const double T = std::max(surface.T, constants::kMinDenomTemperature);
+    const double RT = constants::kIdealGasConstant * T;
+    const DustyGasEvaluator ev(pores, T);
+    if (!ev.Ok()) return out;
+
+    // The rate at partial pressures p: y_i = p_i / P with P = sum p_i.
+    std::map<std::string, double> y_path = *surface.y;
+    std::array<double*, kMaxGas> slot{};
+    for (int i = 0; i < n; ++i) slot[i] = &y_path[comps[i]];
+    ReactionState state = surface;
+    state.y = &y_path;
+    auto rate_at = [&](const double* p) {
+      double P = 0.0;
+      for (int i = 0; i < n; ++i) P += std::max(p[i], 0.0);
+      if (!(P > 0.0)) return 0.0;
+      for (int i = 0; i < n; ++i) *slot[i] = std::max(p[i], 0.0) / P;
+      state.P = P;
+      return rate_->Rate(state, basis_, nu_);
+    };
+
+    // The state: p_0 .. p_{n-1}, then the integral I. The march variable is
+    // t = |p_A - p_A,s| [Pa].
+    using X = std::array<double, kMaxGas + 1>;
+    const int nI = n;  // index of I
+    X x0{};
+    for (int i = 0; i < n; ++i) {
+      const auto it = surface.y->find(comps[i]);
+      x0[i] = it == surface.y->end() ? 0.0 : std::max(it->second, 0.0) * surface.P;
+    }
+    const double r_s = rate_at(x0.data());
+    out.ok = true;
+    if (!(r_s != 0.0) || !std::isfinite(r_s)) return out;
+    const double dir = r_s > 0.0 ? 1.0 : -1.0;
+    const double sgn = -dir;  // dp_A / dt
+
+    // The march's step: the stoichiometric line's range of p_A, split in `steps`.
+    const double pA_s = x0[kA];
+    double lo = 0.0, hi = std::numeric_limits<double>::infinity();
+    for (int i = 0; i < n; ++i) {
+      if (alpha[i] > 0.0) lo = std::max(lo, pA_s - x0[i] / alpha[i]);
+      else if (alpha[i] < 0.0) hi = std::min(hi, pA_s - x0[i] / alpha[i]);
+    }
+    const double far = dir > 0.0 ? lo : hi;
+    if (!std::isfinite(far)) return out;
+    const double h = std::abs(far - pA_s) / steps;
+    if (!(h > 0.0) || !std::isfinite(h)) return out;
+
+    std::array<double, kMaxGas> slope{};
+    // dX/dt and the rate; false on the guard.
+    auto deriv = [&](const X& x, X& dx, double& r) {
+      const double D_eff = ev.Evaluate(x.data(), alpha.data(), kA, slope.data());
+      if (!(D_eff > 0.0) || !std::isfinite(D_eff)) return false;
+      r = rate_at(x.data());
+      for (int i = 0; i < n; ++i) dx[i] = sgn * slope[i];
+      dx[nI] = D_eff * r * dir / RT;
+      return true;
+    };
+    auto guard = [&] {
+      WarnDustyGasGuardOnce(name_);
+      out.ok = false;
+      out.guard = true;
+      out.eta = 1.0;
+      return out;
+    };
+
+    X d0{}, k2{}, k3{}, k4{}, d1{}, xs{}, x1{};
+    double r0 = 0.0, r1 = 0.0, rk = 0.0;
+    if (!deriv(x0, d0, r0)) return guard();
+    double integral = 0.0, pA_end = pA_s;
+    bool ended = false;
+    for (int k = 0; k < 2 * steps && !ended; ++k) {
+      for (int i = 0; i <= nI; ++i) xs[i] = x0[i] + 0.5 * h * d0[i];
+      if (!deriv(xs, k2, rk)) return guard();
+      for (int i = 0; i <= nI; ++i) xs[i] = x0[i] + 0.5 * h * k2[i];
+      if (!deriv(xs, k3, rk)) return guard();
+      for (int i = 0; i <= nI; ++i) xs[i] = x0[i] + h * k3[i];
+      if (!deriv(xs, k4, rk)) return guard();
+      for (int i = 0; i <= nI; ++i) x1[i] = x0[i] + h / 6.0 * (d0[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]);
+      if (!deriv(x1, d1, r1)) return guard();
+      ++out.steps;
+
+      // End events inside the step, on its cubic Hermite interpolant.
+      double s_end = 2.0;
+      for (int i = 0; i < n; ++i) {
+        if (!(x0[i] > 0.0) || x1[i] > 0.0) continue;  // a component running out
+        const double m0 = h * d0[i], m1 = h * d1[i];
+        const double s = FindEnd([&](double s) { return Hermite(s, x0[i], x1[i], m0, m1); }, x0[i], x1[i]);
+        s_end = std::min(s_end, s);
+      }
+      if (!(dir * r1 > 0.0)) {  // the rate changes sign (equilibrium)
+        X xh{};
+        const double s = FindEnd(
+            [&](double s) {
+              for (int i = 0; i < n; ++i) xh[i] = Hermite(s, x0[i], x1[i], h * d0[i], h * d1[i]);
+              return dir * rate_at(xh.data());
+            },
+            dir * r0, dir * r1);
+        s_end = std::min(s_end, s);
+      }
+      if (s_end <= 1.0) {
+        // The last step again, truncated at the end: the integral with RK4
+        // accuracy over [0, s_end h] (the Hermite interpolant of a step that
+        // overshoots the equilibrium is too coarse near it).
+        const double hs = s_end * h;
+        for (int i = 0; i <= nI; ++i) xs[i] = x0[i] + 0.5 * hs * d0[i];
+        if (!deriv(xs, k2, rk)) return guard();
+        for (int i = 0; i <= nI; ++i) xs[i] = x0[i] + 0.5 * hs * k2[i];
+        if (!deriv(xs, k3, rk)) return guard();
+        for (int i = 0; i <= nI; ++i) xs[i] = x0[i] + hs * k3[i];
+        if (!deriv(xs, k4, rk)) return guard();
+        integral = x0[nI] + hs / 6.0 * (d0[nI] + 2.0 * k2[nI] + 2.0 * k3[nI] + k4[nI]);
+        pA_end = x0[kA] + sgn * hs;
+        ended = true;
+      } else {
+        x0 = x1;
+        d0 = d1;
+        r0 = r1;
+        integral = x0[nI];
+        pA_end = x0[kA];
+      }
+    }
+    out.ended = ended;
+    out.C_end = pA_end / RT;
+    if (warm_start) *warm_start = out.C_end;
+    const double scale = std::abs(nu_A) * particle_density;
+    out.integral = integral * scale;
+    if (!(integral > 0.0) || !std::isfinite(integral)) return out;
+    out.phi = geometry.length * scale * std::abs(r_s) / std::sqrt(2.0 * scale * integral);
+    out.eta = ShapeEffectiveness(geometry.shape, out.phi);
+    return out;
+  }
+
+  bool Reaction::RateReadsLoading() const {
+    if (const auto* e = dynamic_cast<const ExpressionRate*>(rate_.get()))
+      return e->UsesFreeCoverage() || !e->AdsorbedNames().empty();
+    return false;
   }
 
   double Reaction::DeltaHeatCapacity(const std::map<std::string, double>& molar_cp,
@@ -509,6 +875,9 @@ namespace adsim {
         const double r_pore = ads.pore_structure_.pore_radius_.Get();
         if (!(std::isfinite(r_pore) && r_pore >= 0.0))
           fail("the pore radius of " + ads.name_ + " must be finite and not negative (0 = not set).");
+        const double b0 = ads.pore_structure_.permeability_.Get();
+        if (!(std::isfinite(b0) && b0 >= 0.0))
+          fail("the permeability of " + ads.name_ + " must be finite and not negative (0 = derived).");
       }
       for (const auto& r : ads.reaction_source_.reactions_) {
         const std::string who = "reaction '" + r.name_ + "' (on " + ads.name_ + ")";
@@ -522,9 +891,15 @@ namespace adsim {
             fail(who + " uses " + key + ", which is not a component of the deck. Add the component or remove the reaction.");
         }
         const auto adsorbed = r.AdsorbedComponents();
-        if (!adsorbed.empty() && r.effectiveness_.mode_ == EffectivenessMode::Thiele)
-          fail(who + " has an adsorbed species, so its effectiveness must be constant (the Thiele modulus has no"
-                     " meaning for an adsorbed reactant).");
+        const EffectivenessMode mode = r.effectiveness_.mode_;
+        const bool diffusion = mode == EffectivenessMode::Thiele || mode == EffectivenessMode::DustyGas;
+        const char* mode_name = mode == EffectivenessMode::DustyGas ? "dusty-gas" : "Thiele";
+        if (!adsorbed.empty() && diffusion)
+          fail(who + " has an adsorbed species, so its effectiveness must be constant (the " + mode_name +
+               " modulus has no meaning for an adsorbed reactant).");
+        else if (diffusion && r.RateReadsLoading())
+          fail(who + ": the rate reads the loading (q_<C>, theta_<C> or theta_free), so its effectiveness must be"
+                     " constant (the " + mode_name + " modulus has no meaning for an adsorbed reactant).");
         // The coverages the rate reads: the adsorbed species of the kinds, the
         // theta_<C> names (and every capacity for theta_free) of an expression.
         std::set<std::string> covered(adsorbed.begin(), adsorbed.end());
@@ -567,11 +942,30 @@ namespace adsim {
             fail(who + ": the pre-exponential factor " + leaf + " must be finite and not negative.");
           }
         }
-        if (r.effectiveness_.mode_ == EffectivenessMode::Thiele) {
+        if (diffusion) {
           const auto& key = r.effectiveness_.key_component_;
           auto it = r.nu_.find(key);
           if (key.empty() || it == r.nu_.end() || !(it->second < 0.0))
-            fail(who + ": the Thiele effectiveness model needs a key reactant (a component with a negative coefficient).");
+            fail(who + ": the " + mode_name +
+                 " effectiveness model needs a key reactant (a component with a negative coefficient).");
+        }
+        if (mode == EffectivenessMode::DustyGas) {
+          const double r_pore = ads.pore_structure_.pore_radius_.Get();
+          if (!(std::isfinite(r_pore) && r_pore > 0.0))
+            fail(who + ": the dusty-gas effectiveness needs the pore radius of " + ads.name_ +
+                 " (adsorbent[" + std::to_string(id) + "].pore_structure.pore_radius > 0).");
+          const double tau = ads.pore_structure_.tortuosity_.Get();
+          if (!(std::isfinite(tau) && tau > 0.0))
+            fail(who + ": the dusty-gas effectiveness needs a finite tortuosity greater than 0 on " + ads.name_ +
+                 " (adsorbent[" + std::to_string(id) + "].pore_structure.tortuosity).");
+          // Every gas component takes part in the dusty-gas fluxes.
+          for (const auto& c : comps) {
+            if (!(GetMolarMass(c) > 0.0))
+              fail(who + ": the dusty-gas effectiveness needs the molar mass of " + c + ".");
+            if (!Components::componentData.count(c))
+              fail(who + ": the dusty-gas effectiveness needs the Lennard-Jones parameters of " + c +
+                   " for its binary diffusivities; the component has none.");
+          }
         }
       }
     }

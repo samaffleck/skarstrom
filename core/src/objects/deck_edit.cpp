@@ -1487,9 +1487,10 @@ bool SetStoichiometricCoefficient(UserData& data, AdsorbentID solid, ReactionID 
     err = "the coefficient of " + key + " is not finite";
     return false;
   }
-  if (phase == Phase::Adsorbed && coefficient != 0.0 && r->effectiveness_.mode_ == EffectivenessMode::Thiele) {
-    err = "reaction '" + r->name_ + "' uses the Thiele effectiveness, which has no meaning for an adsorbed species;"
-          " set its effectiveness to constant first";
+  if (phase == Phase::Adsorbed && coefficient != 0.0 && r->effectiveness_.mode_ != EffectivenessMode::Constant) {
+    err = "reaction '" + r->name_ + "' uses the " +
+          (r->effectiveness_.mode_ == EffectivenessMode::DustyGas ? "dusty-gas" : "Thiele") +
+          " effectiveness, which has no meaning for an adsorbed species; set its effectiveness to constant first";
     return false;
   }
   std::map<std::string, double> nu = r->nu_;
@@ -1529,22 +1530,34 @@ bool SetReactionEffectiveness(UserData& data, AdsorbentID solid, ReactionID reac
   if (!r) return false;
   if (static_cast<std::size_t>(mode) >= build::EffectivenessKinds().size())
     return BadKind(err, "effectiveness", static_cast<int>(mode));
-  const bool thiele = mode == EffectivenessMode::Thiele;
-  if (thiele && r->HasAdsorbedSpecies()) {
+  const bool diffusion = mode == EffectivenessMode::Thiele || mode == EffectivenessMode::DustyGas;
+  const std::string modulus = mode == EffectivenessMode::DustyGas ? "dusty-gas" : "Thiele";
+  if (diffusion && r->HasAdsorbedSpecies()) {
     err = "reaction '" + r->name_ + "' has an adsorbed species, so it takes a constant effectiveness only"
-          " (the Thiele modulus has no meaning for an adsorbed reactant)";
+          " (the " + modulus + " modulus has no meaning for an adsorbed reactant)";
     return false;
   }
-  if (thiele && !key_component.empty()) {
+  if (diffusion && r->RateReadsLoading()) {
+    err = "the rate of reaction '" + r->name_ + "' reads the loading (q_<C>, theta_<C> or theta_free), so it takes"
+          " a constant effectiveness only (the " + modulus + " modulus has no meaning for an adsorbed reactant)";
+    return false;
+  }
+  if (diffusion && !key_component.empty()) {
     auto it = r->nu_.find(key_component);
     if (it == r->nu_.end() || !(it->second < 0.0)) {
-      err = "the Thiele effectiveness needs a key reactant of reaction '" + r->name_ + "'; '" + key_component +
-            "' is not one";
+      err = "the " + modulus + " effectiveness needs a key reactant of reaction '" + r->name_ + "'; '" +
+            key_component + "' is not one";
       return false;
     }
   }
+  // The first switch to dusty-gas seeds a mean pore radius of 10 nm on a
+  // solid that has none (the mode needs one).
+  if (mode == EffectivenessMode::DustyGas) {
+    auto& radius = data.adsorbent_directory.Get(solid).pore_structure_.pore_radius_;
+    if (!radius.HasExpression() && radius.Get() == 0.0) radius = ExpressionParam{kDefaultDustyGasPoreRadius};
+  }
   r->effectiveness_.mode_ = mode;
-  r->effectiveness_.key_component_ = thiele ? key_component : std::string{};
+  r->effectiveness_.key_component_ = diffusion ? key_component : std::string{};
   return true;
 }
 

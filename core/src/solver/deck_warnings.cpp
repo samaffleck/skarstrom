@@ -365,6 +365,29 @@ namespace adsim {
                            " but no layer uses it, so they take no part in the run.");
         continue;
       }
+      // The dusty-gas effectiveness takes each reaction alone (its own flux
+      // ratios): a note for every pair that shares a gas component, and one
+      // for mixed viscous-flow switches on the solid.
+      {
+        auto dusty = [](const Reaction& r) { return r.effectiveness_.mode_ == EffectivenessMode::DustyGas; };
+        bool viscous = false, isobaric = false;
+        for (size_t a = 0; a < reactions.size(); ++a) {
+          if (dusty(reactions[a])) (reactions[a].effectiveness_.viscous_flow_ ? viscous : isobaric) = true;
+          for (size_t b = a + 1; b < reactions.size(); ++b) {
+            if (!dusty(reactions[a]) && !dusty(reactions[b])) continue;
+            const bool shared = std::any_of(reactions[a].nu_.begin(), reactions[a].nu_.end(), [&](const auto& e) {
+              return !IsAdsorbedKey(e.first) && reactions[b].nu_.count(e.first);
+            });
+            if (shared)
+              warnings.push_back("Warning: reactions '" + reactions[a].name_ + "' and '" + reactions[b].name_ +
+                                 "' on solid '" + ads.name_ + "' share components; the dusty-gas effectiveness"
+                                 " treats each one alone.");
+          }
+        }
+        if (viscous && isobaric)
+          warnings.push_back("Warning: the dusty-gas reactions on solid '" + ads.name_ + "' mix viscous_flow on and"
+                             " off; the pores of one solid have one transport, so set them all the same.");
+      }
       for (const auto& r : reactions) {
         const std::string who = "reaction '" + r.name_ + "' (on " + ads.name_ + ")";
         if (isothermal && r.heat_of_reaction_.Get() != 0.0)
@@ -578,6 +601,37 @@ namespace adsim {
         check(model->mtc_model_.get(), "");
         if (const auto* dual = dynamic_cast<const DualRateLinearDrivingForce*>(model.get()))
           if (dual->HasSlowSite()) check(dual->slow_mtc_model_.get(), " (slow site)");
+      }
+
+      // A dusty-gas effectiveness with viscous_flow off (the isobaric limit)
+      // where the viscous flux is not small: B0 P / (mu D_K) > 1 for some
+      // component, with the effective B0 (the permeability, or
+      // (eps_p / tau) r^2 / 8) and D_K = (eps_p / tau) (2/3) r v.
+      const double r_pore = ads.pore_structure_.pore_radius_.Get();
+      const double tau = ads.pore_structure_.tortuosity_.Get();
+      const double f = tau > 0.0 ? ads.ep_.Get() / tau : 0.0;
+      if (!(r_pore > 0.0) || !(f > 0.0)) continue;
+      const double B0 = ads.pore_structure_.permeability_.Get() > 0.0 ? ads.pore_structure_.permeability_.Get()
+                                                                      : f * r_pore * r_pore / 8.0;
+      double worst = 0.0;
+      std::string worst_component;
+      for (const auto& c : fluid.components_) {
+        const double M = GetMolarMass(c);
+        if (!(M > 0.0)) continue;
+        const double DK = f * (2.0 / 3.0) * r_pore * std::sqrt(8.0 * kR * T / (kPi * M));
+        const double ratio = B0 * P_max / (mu * DK);
+        if (ratio > worst) { worst = ratio; worst_component = c; }
+      }
+      if (!(worst > 1.0)) continue;
+      for (const auto& r : ads.reaction_source_.reactions_) {
+        if (r.effectiveness_.mode_ != EffectivenessMode::DustyGas || r.effectiveness_.viscous_flow_) continue;
+        std::ostringstream os;
+        os << std::setprecision(3) << "Warning: reaction '" << r.name_ << "' (on " << ads.name_
+           << ") takes the isobaric dusty-gas effectiveness (viscous_flow off), but the viscous flux in the pores is"
+              " not small: B0 P / (mu D_K) is "
+           << worst << " for " << worst_component << " (permeability " << B0 << " m2, highest pressure "
+           << P_max / 1.0e5 << " bar, viscosity " << mu << " Pa s), above 1. Turn viscous_flow on.";
+        warnings.push_back(os.str());
       }
     }
     return warnings;

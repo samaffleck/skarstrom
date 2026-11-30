@@ -498,7 +498,7 @@ bool SetReactionKind(UserData& data, AdsorbentID solid, ReactionID reaction, Rea
 // first reaction of the solid that names it seeds the solid's reference
 // capacity (ReactionSource::reference_capacity_, 1 mol/kg), and the capacity
 // is removed when no reaction names it any more. Refused for an adsorbed
-// entry on a reaction with the Thiele effectiveness.
+// entry on a reaction with the Thiele or dusty-gas effectiveness.
 bool SetStoichiometricCoefficient(UserData& data, AdsorbentID solid, ReactionID reaction,
                                   const std::string& component, double coefficient, std::string& err,
                                   Phase phase = Phase::Gas);
@@ -507,10 +507,13 @@ bool SetStoichiometricCoefficient(UserData& data, AdsorbentID solid, ReactionID 
 bool SetReactionBasis(UserData& data, AdsorbentID solid, ReactionID reaction, RateBasis basis, std::string& err);
 
 // The effectiveness model: constant (eta through the registry; the key is
-// cleared) or Thiele with its key reactant. An empty key uses the first
-// reactant (Reaction::KeyReactant). Refused for an unknown mode or, for
-// Thiele, a key component that is not a reactant of the reaction or a
-// reaction with an adsorbed species (Reaction::HasAdsorbedSpecies).
+// cleared), or Thiele or dusty-gas with its key reactant. An empty key uses
+// the first reactant (Reaction::KeyReactant). Refused for an unknown mode or,
+// for Thiele and dusty-gas, a key component that is not a reactant of the
+// reaction, a reaction with an adsorbed species (Reaction::HasAdsorbedSpecies)
+// or a rate that reads the loading (Reaction::RateReadsLoading). Dusty-gas
+// gives the solid a pore radius of kDefaultDustyGasPoreRadius (10 nm) when it
+// has none (0); its other values go through the registry.
 bool SetReactionEffectiveness(UserData& data, AdsorbentID solid, ReactionID reaction, EffectivenessMode mode,
                               const std::string& key_component, std::string& err);
 

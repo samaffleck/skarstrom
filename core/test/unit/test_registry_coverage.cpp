@@ -188,7 +188,8 @@ const std::vector<Exception>& Exceptions() {
       {R"(.*/Boundary_Pressure/ptr_wrapper/data/Start_Value$)", "start of a pressure ramp: the bed pressure when the step starts, set at run time"},
       {R"(.*/Boundary_Pressure/ptr_wrapper/data/(Ramp_Time|Step_Time)$)", "pressure ramp time while the ramp lasts the step (listed once <kind>_use_step_time is off)"},
       {R"(.*/Pump/ptr_wrapper/data/(Suction_Pressure|Discharge_Pressure|value0/.*)$)", "pump of an endpoint whose pump is off (listed once SetPumpKind turns it on)"},
-      {R"(.*/Reactions\[\]/Effectiveness/(Effectiveness|Tortuosity)$)", "the effectiveness value of the mode not in use (eta for constant, tortuosity for Thiele)"},
+      {R"(.*/Reactions\[\]/Effectiveness/(Effectiveness|Tortuosity|Viscous_Flow)$)", "the effectiveness value of the mode not in use (eta for constant, tortuosity for Thiele, viscous flow for dusty-gas)"},
+      {R"(.*/Pore_Structure/(Tortuosity|Permeability)$)", "dusty-gas pore values of a solid with no dusty-gas reaction (listed once one uses the mode)"},
       {R"(.*/Buffer_Tank_Source/Percentage$)", "share drawn by an inactive buffer tank (listed once the tank is set)"},
       // Legacy.
       {R"(.*/Boundary_Pressure/ptr_wrapper/data/Proportional_Gain$)", "unused field kept for the archive layout of the exponential profile"},
@@ -281,7 +282,7 @@ std::set<std::string> Uncovered(UserData& d) {
 
 // The example decks have no reactions: a deck with one reaction of every
 // rate kind (an LHHW one with two denominators and adsorption terms, a reversible one, a
-// rate expression), both effectiveness modes and both bases.
+// rate expression), every effectiveness mode and both bases.
 TEST(RegistryCoverage, EveryReactionValueHasAPath) {
   UserData d;
   for (const char* c : {"Methane", "Water", "CarbonMonoxide", "Hydrogen", "CarbonDioxide"}) build::AddComponent(d, c);
@@ -297,6 +298,10 @@ TEST(RegistryCoverage, EveryReactionValueHasAPath) {
   build::AddAdsorptionTerm(d, cat, lhhw, 2);
   build::SetEffectiveness(d, cat, lhhw, "thiele", "Methane");
   build::AddReaction(d, cat, "expression", wgs, "expression");
+  // A second solid with a dusty-gas reaction (its pore values and viscous flow).
+  const AdsorbentID dgm = build::AddAdsorbent(d, "Dusty catalyst");
+  const ReactionID dusty = build::AddReaction(d, dgm, "dusty", smr, "power_law");
+  build::SetEffectiveness(d, dgm, dusty, "dusty_gas", "Methane");
   const std::set<std::string> missing = Uncovered(d);
   std::string report;
   for (const auto& p : missing) report += "  " + p + "\n";

@@ -1971,7 +1971,8 @@ class Reaction(Group):
 
     Its values are the fields of ``adsorbent[A].reaction[R].*``: ``basis``,
     ``heat_of_reaction``, ``heat_mode``, ``heat_reference_temperature``,
-    ``effectiveness`` (constant mode) or ``tortuosity`` (Thiele mode); the rate
+    ``effectiveness`` (constant mode), ``tortuosity`` (Thiele mode) or ``viscous_flow``
+    (dusty-gas mode: ``False`` takes the isobaric limit; *New in 0.19*); the rate
     law's parameters are under ``.rate`` (``r.rate.pre_exp_factor``,
     ``r.rate.order["Water"]``, ``r.rate.denominator[1].adsorption[1].energy``...) and the
     stoichiometric coefficients are ``r.nu["Hydrogen"]`` (read-only; change them
@@ -2031,8 +2032,15 @@ class Reaction(Group):
         return self._fresh()
 
     def set_effectiveness(self, mode: str = "constant", key_component: Optional[str] = None) -> "Reaction":
-        """The effectiveness model: ``"constant"`` (the ``effectiveness`` field) or ``"thiele"``
-        (from the Thiele modulus of ``key_component``, a reactant of this reaction)."""
+        """The effectiveness model: ``"constant"`` (the ``effectiveness`` field), ``"thiele"``
+        (from the generalised Thiele modulus of ``key_component``, a reactant of this reaction,
+        with one effective diffusivity and the reaction's ``tortuosity``) or ``"dusty_gas"``
+        (the same modulus with the key reactant's diffusivity from the dusty-gas model along
+        the composition path in the particle, from the solid's ``pore_structure``:
+        ``pore_radius``, ``tortuosity`` and ``permeability``; *New in 0.19*). Both diffusion
+        modes take the shape of the layer: sphere, cylinder or washcoat slab. The first switch
+        to ``"dusty_gas"`` sets a pore radius of 10 nm on a solid that has none. A reaction
+        with an adsorbed species, or a rate that reads the loading, keeps ``"constant"``."""
         args = [mode] + ([self._sim._component(key_component)] if key_component else [])
         self._sim._build("set_effectiveness", *self._args(*args))
         return self._fresh()
@@ -2149,7 +2157,10 @@ class Adsorbent(_Node):
 
     ``pore_structure.pore_radius`` [m] (0 = not set) switches a Thiele reaction's diffusivity
     from the molecular value to the Bosanquet mean of the Knudsen and molecular values.
-    *New in 0.19.*"""
+    A ``"dusty_gas"`` reaction needs it (> 0) and also reads ``pore_structure.tortuosity``
+    [-] (default 3) and ``pore_structure.permeability`` [m2] (the effective pellet
+    permeability B0; 0, the default, is (eps_p / tau) r^2 / 8); those two leaves exist
+    while a reaction of the solid uses the dusty-gas mode. *New in 0.19.*"""
 
     __slots__ = ("_id", "_name")
 
@@ -2318,7 +2329,8 @@ class Adsorbent(_Node):
         (*new in 0.19*; its activity in a rate is the coverage, see :attr:`reference_capacity`);
         ``kind`` is the rate law (``skarstrom.build_kinds()["reaction_rate"]``); ``basis`` is
         ``"partial_pressure"`` (the default) or ``"concentration"``; ``effectiveness`` is
-        ``"constant"`` or ``"thiele"`` (with its ``key_component``); ``adsorption_terms`` adds
+        ``"constant"``, ``"thiele"`` or ``"dusty_gas"`` (*new in 0.19*; both with their
+        ``key_component``, see :meth:`Reaction.set_effectiveness`); ``adsorption_terms`` adds
         that many terms to the denominator of an ``"lhhw"`` rate; ``denominators`` (*new in
         0.14*) gives an ``"lhhw"`` rate one denominator per entry, with that many terms each
         (``[4, 2]``: a two-site rate; not with ``adsorption_terms``). ``values`` set the reaction's fields

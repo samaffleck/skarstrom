@@ -2685,6 +2685,63 @@ namespace adsim {
     static thread_local std::vector<Target> targets;
 
     const int N = static_cast<int>(Q.size());
+
+    // The particle geometry of each cell's layer (Thiele and dusty-gas), on
+    // the Aris length L = V_p / S_x: a sphere R / 3 (R = d_p / 2, written as
+    // the sphere formula always had it), a cylinder R / 2, a slab its
+    // diffusion length.
+    static thread_local std::vector<ParticleGeometry> cell_geometry;
+    bool geometry_ready = false;
+    auto ensure_geometry = [&] {
+      if (geometry_ready) return;
+      geometry_ready = true;
+      cell_geometry.assign(static_cast<size_t>(N), ParticleGeometry{});
+      for (const auto& layer : udata->bed.layers_.layers_) {
+        const auto g = layer.GetDiffusionGeometry();
+        ParticleGeometry pg;
+        switch (g.shape) {
+          case MixedAdsorbentLayer::Shape::Cylinder:
+            pg = {ParticleGeometry::Shape::Cylinder, 0.5 * g.length};
+            break;
+          case MixedAdsorbentLayer::Shape::Slab:
+            pg = {ParticleGeometry::Shape::Slab, g.length};
+            break;
+          default:
+            pg = {ParticleGeometry::Shape::Sphere, (0.5 * g.length) / 3.0};
+            break;
+        }
+        for (int i = std::max(layer.domain_.start_index, 0); i <= layer.domain_.end_index && i < N; ++i)
+          cell_geometry[static_cast<size_t>(i)] = pg;
+      }
+    };
+
+    // Dusty-gas: the binary diffusivity vector of each pair and the molar
+    // masses, resolved once per call (string-keyed lookups out of the cell
+    // loop), and the dense D_ij table each cell fills.
+    const int nc = static_cast<int>(fluid.components_.size());
+    static thread_local std::vector<const std::vector<double>*> dij_of;
+    static thread_local std::vector<double> dij_cell, molar_masses;
+    bool pairs_ready = false;
+    auto ensure_pairs = [&] {
+      if (pairs_ready) return;
+      pairs_ready = true;
+      dij_of.assign(static_cast<size_t>(nc) * nc, nullptr);
+      dij_cell.assign(static_cast<size_t>(nc) * nc, 0.0);
+      molar_masses.assign(static_cast<size_t>(nc), 0.0);
+      const auto& pairs = udata->bed.equations_.binary_diffusion_model_.m_DiffusionCoefficients;
+      for (int i = 0; i < nc; ++i) {
+        const auto& ci = fluid.components_[i];
+        auto mm = fluid.molar_mass_.find(ci);
+        molar_masses[i] = mm != fluid.molar_mass_.end() ? mm->second : GetMolarMass(ci);
+        for (int j = 0; j < nc; ++j) {
+          if (j == i) continue;
+          const auto it = pairs.find(ComponentPair{ci, fluid.components_[j]});
+          if (it != pairs.end()) dij_of[i * nc + j] = &it->second.Dm_ij;
+        }
+      }
+    };
+    const auto& viscosity = state.viscosity.var;
+
     for (auto& field : state.reaction_fields) {
       auto& rate = field->rate.var;
       auto& extent = field->extent_rate.var;
@@ -2736,6 +2793,26 @@ namespace adsim {
       // Thiele: the key reactant's effective diffusivity in the particle,
       // D_eff = (eps_p / tau) D_m,A, with the cell's molecular diffusivity.
       const bool thiele = r->effectiveness_.mode_ == EffectivenessMode::Thiele;
+      const bool dusty_gas = r->effectiveness_.mode_ == EffectivenessMode::DustyGas;
+      if (thiele || dusty_gas) ensure_geometry();
+      // Dusty-gas: the solid's pore structure (its tortuosity, not the
+      // reaction's) and the cell's binary diffusivities and viscosity.
+      PoreTransport pores;
+      bool pairs_complete = true;
+      if (dusty_gas) {
+        ensure_pairs();
+        const double tau = ads.pore_structure_.tortuosity_.Get();
+        pores.porosity_over_tortuosity = tau > 0.0 ? ads.ep_.Get() / tau : 0.0;
+        pores.pore_radius = ads.pore_structure_.pore_radius_.Get();
+        pores.permeability = ads.pore_structure_.permeability_.Get();
+        pores.viscous_flow = r->effectiveness_.viscous_flow_;
+        pores.components = &fluid.components_;
+        pores.D = dij_cell.data();
+        pores.molar_mass = molar_masses.data();
+        for (int i = 0; i < nc; ++i)
+          for (int j = 0; j < nc; ++j)
+            if (i != j && !dij_of[i * nc + j]) pairs_complete = false;
+      }
       const std::vector<double>* Dm = nullptr;
       double diffusivity_factor = 0.0;
       double pore_radius = 0.0;  // [m]; 0 = molecular diffusivity only
@@ -2791,7 +2868,16 @@ namespace adsim {
             d = 1.0 / (1.0 / dk + 1.0 / d);
           }
           const double d_eff = diffusivity_factor * d;
-          eta = r->Effectiveness(rs, 0.5 * dv.dp[n], particle_density, d_eff, &field->equilibrium_guess[n]);
+          eta = r->Effectiveness(rs, cell_geometry[n], particle_density, d_eff, nullptr, &field->equilibrium_guess[n]);
+        } else if (dusty_gas) {
+          if (pairs_complete) {
+            for (int i = 0; i < nc; ++i)
+              for (int j = 0; j < nc; ++j)
+                if (i != j) dij_cell[i * nc + j] = (*dij_of[i * nc + j])[n];
+            pores.pressure = P[n];
+            pores.viscosity = viscosity[n];
+            eta = r->Effectiveness(rs, cell_geometry[n], particle_density, 0.0, &pores, &field->equilibrium_guess[n]);
+          }
         } else {
           eta = r->effectiveness_.effectiveness_.Get();
         }

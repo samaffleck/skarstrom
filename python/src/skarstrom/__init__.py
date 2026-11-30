@@ -1230,7 +1230,8 @@ class Simulation:
         thermal_conductivity, particle_void_fraction). ``pore_radius`` [m] sets
         ``adsorbent.pore_structure.pore_radius``: when it is above 0, a Thiele reaction's
         diffusivity is the Bosanquet mean of the Knudsen and molecular values (0, the
-        default, keeps the molecular value). *New in 0.19.*"""
+        default, keeps the molecular value); a ``"dusty_gas"`` reaction needs it.
+        *New in 0.19.*"""
         adsorbent_id = self._build("add_adsorbent", name)
         ads = self.adsorbents.by_id(adsorbent_id)
         _model._apply(ads, values)
