@@ -80,19 +80,24 @@ Bold entries differ from the paper's model.
 
 ## Paper audit (2026-11-29)
 
-Both parts were read in full (issue samaffleck/skarstrom-gui#727). Values
+Both parts were read in full. Values
 marked "about" are read by eye from the figures. They are not reference
 values.
 
-**Data.** The digitised files mix measured points and the paper's simulated
-curves. Where the two separate, the files mostly follow the dashed
-extended-Sips line: the CH₄ fronts of A2, A3, A5, A6 and B2 are 3–19 % later
-than the measured symbols, and most thermocouple peaks are the model's
-(7–27 K below the symbols at TI1 and TI5 of A2–A5; 8–18 K above them in A1
-and at TI5 of B1 and B2). The per-file record is in
-[`core/data/streb_2021/README.md`](../../../data/streb_2021/README.md#re-check-against-the-figures-2026-11-29).
-So every CH₄ front-time and thermocouple result below compares partly with
-the paper's model, and the A3 calibration used those curves.
+**Data.** The earlier digitised files mixed measured points and the paper's
+simulated curves: where the two separate, they followed the dashed
+extended-Sips line (CH₄ fronts of A2, A3, A5, A6 and B2 3–19 % late, most
+thermocouple peaks the model's). **On 2026-11-30 all 65 files were
+re-digitised from the measured symbols only** (Fig. 6 from its vector paths,
+Figs. 7 and 11 by symbol-template matching on the 300 ppi rasters; method,
+uncertainty and per-file record in
+[`core/data/streb_2021/README.md`](../../../data/streb_2021/README.md)).
+Against the new files the CH₄ fronts are 4–13 % earlier than before (A3 156.5
+→ 143.9 s; first CH₄ above 0.01 at 143 s, text "after 140 s") and most
+thermocouple peaks are higher (A3 TI1 397.7 → 406.9 K). **Every number below
+this section (the calibration, the flow factors, the IAST comparison and the
+tolerances in `streb_2021.cpp`) was measured against the earlier files** and
+must be re-run (open item 1).
 
 **MFC full scale.** Not printed in either part. Part I says:
 
@@ -193,14 +198,44 @@ extended-Sips CH₄ breakthrough is late at high pressure (I Sects. 4.2.1,
 4.2.2) and shows the extended-Sips tails nearing the feed composition sooner
 than measured (Fig. 6). So our centre-line misfit (5.5–11.4 K) and the CH₄
 roll-up NRMSE (12–31 %) are of the same kind as the paper's own misfits with
-extended Sips. Because the data files contain the paper's curves, the two
-cannot be compared number for number.
+extended Sips. The earlier data files contained the paper's curves, so the
+two could not be compared number for number; with the re-digitised files
+(2026-11-30) they can, once open item 1 is done.
+
+## Against the re-digitised measurements (2026-11-30)
+
+The data were re-digitised from the measured symbols (data README). The deck
+is unchanged: its A3 calibration and the per-run flow factors were fitted to
+the earlier files, which partly traced the paper's model lines. Errors of the
+extended-Sips decks against the new data:
+
+| Run | CO₂ front | CH₄ front | y_CO₂ NRMSE | y_CH₄ NRMSE | Thermocouple RMSE |
+|---|---|---|---|---|---|
+| A1 | 0.7 % | 5.5 % | 0.098 | 0.32 | 9.1 K |
+| A2 | 2.0 % | 15 % | 0.14 | 0.62 | 8.5 K |
+| A3 | 2.7 % | 11 % | 0.058 | 0.23 | 7.4 K |
+| A4 | 1.2 % | 2.6 % | 0.029 | 0.31 | 10.7 K |
+| A5 | 1.5 % | 13 % | 0.046 | 0.32 | 11.2 K |
+| A6 | 1.7 % | 5.8 % | 0.063 | 0.37 | 8.5 K |
+| A7 | 2.2 % | 3.9 % | 0.071 | 0.35 | 8.2 K |
+| B1 | 0.3 % | 9.2 % | 0.041 | 0.15 | 8.4 K |
+| B2 | 0.8 % | 17 % | 0.048 | 0.29 | 15.6 K |
+
+The CO₂ fronts stay within 3 %. The CH₄ fronts are late by 3–17 % and the
+thermocouples are 7–16 K out. The paper itself says that extended Sips gives
+a late CH₄ breakthrough at high pressure (Part I, Sect. 4.2.1). The
+regression bounds in `streb_2021.cpp` are reset to these errors. Whether to
+re-fit the A3 calibration and the flow factors to the new data, or to use the
+paper's values, is open (open item 1).
 
 ## Open items
 
-1. **Re-digitise the data from the symbols only** (or get the measurements
-   from the authors), then repeat the A3 calibration, the flow factors, the
-   IAST comparison and the tolerances. Closable now; no engine work.
+1. ~~Re-digitise the data from the symbols only~~ **Done 2026-11-30**
+   (`core/data/streb_2021/digitise_figures.py`). Still to do: repeat the A3
+   calibration, the per-case flow factors, the IAST comparison and the
+   tolerances on the new files (the tests will fail their bounds until then).
+   Needs a build and a test run; no engine work. The measurements from the
+   authors would still replace the digitised files.
 2. **Two-section plug-flow sampling line** at column and ambient pressure, at
    a set temperature, plus the upstream delay. Needs engine issue #590
    (plug-flow void region). The split at the BPR is not printed, so it stays
@@ -214,13 +249,13 @@ cannot be compared number for number.
    thermocouple method instead of reusing the extended-Sips ones. Test-code
    change only.
 6. **Feed temperature at 45 and 65 °C.** The TI1 tails show the feed enters
-   cooler than the column, by an amount the paper does not state. Fitting it
-   needs the re-digitised TI1 tails (item 1).
+   cooler than the column, by an amount the paper does not state. The
+   re-digitised TI1 tails (about 39 and 52 °C) allow a fit.
 7. **MFC full scale and the line split** are not printed. Only the authors
    can close these; the bounds above use the reading of I Sect. 4.2.5.
 8. **The A3 velocity.** The paper's extended-Sips A3 fit is about −9 %; ours
    is +2 %. For the six other binary cases the two agree within 2 points.
-   Recheck after item 1.
+   Recheck with the new files (item 1).
 
 ## Validation
 
@@ -232,7 +267,7 @@ value in a comment next to it. Results of the last run:
 [validation page](../../../../docs/validation.md#streb-2021)
 (generated from `../validation_summary.json`).
 
-- With the decks calibrated on A3 ([Calibration on A3](#calibration-on-a3-2026-11)), the CO₂ front (half the feed fraction) is within 1.4 % of the digitised curve in every case and the CH₄ front within 2.4 %, except B1 (4.7 % early). The digitised CH₄ fronts of A2, A3, A5, A6 and B2 are the paper's extended-Sips curves, 3–19 % later than the measured symbols, so against the measurement the decks' CH₄ fronts are late by about that much ("Paper audit"). The outlet NRMSE is 1.3–16 % for CO₂ and 4.7–31 % for CH₄, and the thermocouple RMSE 5.5–11.4 K (before: 0.3–11 %, 0.2–18 %, 2.4–45 %, 13–84 % and 8.7–28.5 K).
+- With the decks calibrated on A3 ([Calibration on A3](#calibration-on-a3-2026-11)), the CO₂ front (half the feed fraction) is within 1.4 % of the earlier digitised curve in every case and the CH₄ front within 2.4 %, except B1 (4.7 % early). Those earlier CH₄ fronts of A2, A3, A5, A6 and B2 were the paper's extended-Sips curves; the re-digitised measured fronts are 4–13 % earlier, so against the measurement the decks' CH₄ fronts are late by about that much (to be re-measured, open item 1). The outlet NRMSE is 1.3–16 % for CO₂ and 4.7–31 % for CH₄, and the thermocouple RMSE 5.5–11.4 K (before: 0.3–11 %, 0.2–18 %, 2.4–45 %, 13–84 % and 8.7–28.5 K).
 - Only A3 informs the calibrated values. The other eight cases are predictions, except their feed flows: each case's flow factor is fitted to the speed of its own CO₂ temperature front, which uses none of the outlet data. Six cases need more than 2 % of the set point (up to −11.3 % in B2). The full scale is not printed. Read with I Sect. 4.2.5 (A3 is near the top of a low-flow MFC of about 11 NL/min), A2, A6 and B2 are outside the paper's ±2 % of full scale and A4 needs at least 102 NL/min; the paper's own extended-Sips velocities are similar to these flow factors ("Paper audit").
 - The decks keep extended Sips competition; the paper shows IAST/RAST predict the binary cases better than extended Sips ([IAST versus extended Sips](#iast-versus-extended-sips-2026-11-10), measured before the calibration).
 - The sections below record the history of the decks, oldest first. Their numbers are the results at the time.

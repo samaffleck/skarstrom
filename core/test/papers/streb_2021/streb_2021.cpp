@@ -402,33 +402,42 @@ namespace adsim {
     Streb2021Test::StrebCase StrebCaseFor(const std::string& name) {
       using StrebCase = Streb2021Test::StrebCase;
       static const std::vector<StrebCase> cases = {
-        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002 (calibrated decks, README "Calibration on A3") (measured: NRMSE y_CO2 0.08258, y_CH4 0.1772, T RMSE 5.451 K, front time CO2 0.01426, CH4 0.02393).
+        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 against the
+        // data re-digitised from the symbols, deck unchanged (calibrated on the earlier files) (NRMSE y_CO2 0.0578, y_CH4 0.2265, T RMSE 7.42 K, front time CO2 0.02657, CH4 0.1137).
         StrebCase{ "A3", 10e5, 298, 20e-6, false, 4100.0, 1.020,
-                   0.1, 0.2, kNotUsed, 6, 0.02, 0.03 },
-        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002 (calibrated decks, README "Calibration on A3") (measured: NRMSE y_CO2 0.1646, y_CH4 0.2034, T RMSE 6.912 K, front time CO2 0.00639, CH4 0.01299).
+                   0.064, 0.25, kNotUsed, 8.2, 0.03, 0.13 },
+        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 against the
+        // data re-digitised from the symbols, deck unchanged (calibrated on the earlier files) (NRMSE y_CO2 0.09843, y_CH4 0.3203, T RMSE 9.101 K, front time CO2 0.006571, CH4 0.05488).
         StrebCase{ "A1", 1e5, 298, 20e-6, false, 4100.0, 1.051,
-                   0.19, 0.23, kNotUsed, 8, 0.01, 0.015 },
-        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002 (calibrated decks, README "Calibration on A3") (measured: NRMSE y_CO2 0.1046, y_CH4 0.264, T RMSE 8.513 K, front time CO2 0.007827, CH4 0.01764).
+                   0.11, 0.36, kNotUsed, 11, 0.0073, 0.061 },
+        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 against the
+        // data re-digitised from the symbols, deck unchanged (calibrated on the earlier files) (NRMSE y_CO2 0.1347, y_CH4 0.6164, T RMSE 8.534 K, front time CO2 0.02043, CH4 0.1506).
         StrebCase{ "A2", 10e5, 298, 10e-6, false, 1500.0, 0.939,
-                   0.12, 0.3, kNotUsed, 9.5, 0.01, 0.02 },
-        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002 (calibrated decks, README "Calibration on A3") (measured: NRMSE y_CO2 0.02341, y_CH4 0.2891, T RMSE 7.072 K, front time CO2 0.003391, CH4 0.006905).
+                   0.15, 0.68, kNotUsed, 9.4, 0.023, 0.17 },
+        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 against the
+        // data re-digitised from the symbols, deck unchanged (calibrated on the earlier files) (NRMSE y_CO2 0.02926, y_CH4 0.3093, T RMSE 10.69 K, front time CO2 0.01178, CH4 0.02624).
         StrebCase{ "A4", 10e5, 298, 40e-6, false, 1000.0, 0.906,
-                   0.03, 0.32, kNotUsed, 8, 0.005, 0.01 },
-        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002 (calibrated decks, README "Calibration on A3") (measured: NRMSE y_CO2 0.04989, y_CH4 0.3121, T RMSE 11.4 K, front time CO2 0.01402, CH4 0.0101).
+                   0.033, 0.35, kNotUsed, 12, 0.013, 0.029 },
+        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 against the
+        // data re-digitised from the symbols, deck unchanged (calibrated on the earlier files) (NRMSE y_CO2 0.04599, y_CH4 0.3208, T RMSE 11.22 K, front time CO2 0.01456, CH4 0.1298).
         StrebCase{ "A5", 25e5, 298, 20e-6, false, 750.0, 0.978,
-                   0.06, 0.35, kNotUsed, 13, 0.02, 0.015 },
-        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002 (calibrated decks, README "Calibration on A3") (measured: NRMSE y_CO2 0.01319, y_CH4 0.1175, T RMSE 7.459 K, front time CO2 0.001863, CH4 0.001715).
+                   0.051, 0.36, kNotUsed, 13, 0.017, 0.15 },
+        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 against the
+        // data re-digitised from the symbols, deck unchanged (calibrated on the earlier files) (NRMSE y_CO2 0.06276, y_CH4 0.3665, T RMSE 8.461 K, front time CO2 0.01694, CH4 0.05776).
         StrebCase{ "A6", 10e5, 318.15, 20e-6, false, 1050.0, 0.965,
-                   0.02, 0.13, kNotUsed, 8.5, 0.005, 0.005 },
-        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002 (calibrated decks, README "Calibration on A3") (measured: NRMSE y_CO2 0.01381, y_CH4 0.2592, T RMSE 7.16 K, front time CO2 0.004063, CH4 0.002858).
+                   0.07, 0.41, kNotUsed, 9.4, 0.019, 0.064 },
+        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 against the
+        // data re-digitised from the symbols, deck unchanged (calibrated on the earlier files) (NRMSE y_CO2 0.07096, y_CH4 0.3464, T RMSE 8.148 K, front time CO2 0.02189, CH4 0.03929).
         StrebCase{ "A7", 10e5, 338.15, 20e-6, false, 1100.0, 0.995,
-                   0.02, 0.29, kNotUsed, 8, 0.005, 0.005 },
-        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002 (calibrated decks, README "Calibration on A3") (measured: NRMSE y_CO2 0.04515, y_CH4 0.06507, y_H2 0.2493, T RMSE 7.367 K, front time CO2 0.0009689, CH4 0.04696).
+                   0.079, 0.39, kNotUsed, 9, 0.025, 0.044 },
+        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 against the
+        // data re-digitised from the symbols, deck unchanged (calibrated on the earlier files) (NRMSE y_CO2 0.04119, y_CH4 0.1541, y_H2 0.1042, T RMSE 8.441 K, front time CO2 0.003277, CH4 0.09188).
         StrebCase{ "B1", 1e5, 298, 20e-6, true, 10400.0, 1.057,
-                   0.05, 0.08, 0.28, 8.5, 0.005, 0.055 },
-        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002 (calibrated decks, README "Calibration on A3") (measured: NRMSE y_CO2 0.04955, y_CH4 0.04676, y_H2 0.2165, T RMSE 9.126 K, front time CO2 0.0006391, CH4 0.01669).
+                   0.046, 0.17, 0.12, 9.3, 0.0037, 0.11 },
+        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 against the
+        // data re-digitised from the symbols, deck unchanged (calibrated on the earlier files) (NRMSE y_CO2 0.04782, y_CH4 0.2933, y_H2 0.1511, T RMSE 15.63 K, front time CO2 0.008493, CH4 0.1731).
         StrebCase{ "B2", 10e5, 298, 10e-6, true, 3350.0, 0.887,
-                   0.06, 0.06, 0.24, 10.5, 0.005, 0.02 },
+                   0.053, 0.33, 0.17, 18, 0.0094, 0.2 },
       };
       for (const auto& c : cases)
         if (c.name == name) return c;

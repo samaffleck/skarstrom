@@ -3922,37 +3922,37 @@
       "metrics": [
         {
           "quantity": "outlet y_CO2",
-          "simulated": 0.08229680108,
+          "simulated": 0.04921386465,
           "reference": 0.5,
-          "error": 0.1645936022,
+          "error": 0.0984277293,
           "metric": "nrmse",
-          "tolerance": 0.19,
+          "tolerance": 0.11,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 13 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 137 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "outlet y_CH4",
-          "simulated": 0.1017118416,
+          "simulated": 0.1601395405,
           "reference": 0.5,
-          "error": 0.2034236831,
+          "error": 0.3202790809,
           "metric": "nrmse",
-          "tolerance": 0.23,
+          "tolerance": 0.36,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 17 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 136 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "CO2 front time (y_CO2 = y_feed/2)",
           "simulated": 3686.348787,
-          "reference": 3662.942437,
-          "error": 0.00639004051,
+          "reference": 3662.282253,
+          "error": 0.006571458157,
           "metric": "rel_error",
-          "tolerance": 0.01,
+          "tolerance": 0.0073,
           "pass": true,
           "units": "s",
           "error_units": "-",
@@ -3962,10 +3962,10 @@
         {
           "quantity": "CH4 front time (y_CH4 = y_feed/2)",
           "simulated": 464.524907,
-          "reference": 458.5703733,
-          "error": 0.01298499432,
+          "reference": 440.3573986,
+          "error": 0.05488157667,
           "metric": "rel_error",
-          "tolerance": 0.015,
+          "tolerance": 0.061,
           "pass": true,
           "units": "s",
           "error_units": "-",
@@ -3974,16 +3974,16 @@
         },
         {
           "quantity": "thermocouple T (5 positions, pooled)",
-          "simulated": 6.911802216,
+          "simulated": 9.101137034,
           "reference": 0,
-          "error": 6.911802216,
+          "error": 9.101137034,
           "metric": "rmse",
-          "tolerance": 8,
+          "tolerance": 11,
           "pass": true,
           "units": "K",
           "error_units": "K",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE pooled over 179 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
+          "note": "RMSE pooled over 445 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
         }
       ]
     },
@@ -3993,35 +3993,35 @@
       "metrics": [
         {
           "quantity": "outlet y_CO2 vs experiment (IAST)",
-          "simulated": 0.159837496,
+          "simulated": 0.0835036888,
           "reference": 0.5,
-          "error": 0.3196749921,
+          "error": 0.1670073776,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 13 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 137 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "outlet y_CH4 vs experiment (IAST)",
-          "simulated": 0.171582409,
+          "simulated": 0.139710712,
           "reference": 0.5,
-          "error": 0.3431648181,
+          "error": 0.279421424,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 17 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 136 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST)",
           "simulated": 3773.060811,
-          "reference": 3662.942437,
-          "error": 0.03006281867,
+          "reference": 3662.282253,
+          "error": 0.03024850371,
           "metric": "rel_error",
           "tolerance": null,
           "pass": true,
@@ -4033,8 +4033,8 @@
         {
           "quantity": "CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST)",
           "simulated": 457.2989989,
-          "reference": 458.5703733,
-          "error": 0.002772473761,
+          "reference": 440.3573986,
+          "error": 0.03847238712,
           "metric": "rel_error",
           "tolerance": null,
           "pass": true,
@@ -4045,16 +4045,16 @@
         },
         {
           "quantity": "thermocouple T (5 positions, pooled) vs experiment (IAST)",
-          "simulated": 13.62288951,
+          "simulated": 13.04252296,
           "reference": 0,
-          "error": 13.62288951,
+          "error": 13.04252296,
           "metric": "rmse",
           "tolerance": null,
           "pass": true,
           "units": "K",
           "error_units": "K",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE pooled over 179 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
+          "note": "RMSE pooled over 445 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
         }
       ]
     },
@@ -4064,37 +4064,37 @@
       "metrics": [
         {
           "quantity": "outlet y_CO2",
-          "simulated": 0.05229095642,
+          "simulated": 0.06732938928,
           "reference": 0.5,
-          "error": 0.1045819128,
+          "error": 0.1346587786,
           "metric": "nrmse",
-          "tolerance": 0.12,
+          "tolerance": 0.15,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 21 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 145 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "outlet y_CH4",
-          "simulated": 0.1320109187,
+          "simulated": 0.3082048615,
           "reference": 0.5,
-          "error": 0.2640218375,
+          "error": 0.6164097231,
           "metric": "nrmse",
-          "tolerance": 0.3,
+          "tolerance": 0.68,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 27 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 119 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "CO2 front time (y_CO2 = y_feed/2)",
           "simulated": 973.2225875,
-          "reference": 965.6643207,
-          "error": 0.007827012597,
+          "reference": 953.7380627,
+          "error": 0.02042963948,
           "metric": "rel_error",
-          "tolerance": 0.01,
+          "tolerance": 0.023,
           "pass": true,
           "units": "s",
           "error_units": "-",
@@ -4104,10 +4104,10 @@
         {
           "quantity": "CH4 front time (y_CH4 = y_feed/2)",
           "simulated": 371.4166119,
-          "reference": 364.9774903,
-          "error": 0.01764251718,
+          "reference": 322.8099279,
+          "error": 0.1505736962,
           "metric": "rel_error",
-          "tolerance": 0.02,
+          "tolerance": 0.17,
           "pass": true,
           "units": "s",
           "error_units": "-",
@@ -4116,16 +4116,16 @@
         },
         {
           "quantity": "thermocouple T (5 positions, pooled)",
-          "simulated": 8.51268917,
+          "simulated": 8.534471344,
           "reference": 0,
-          "error": 8.51268917,
+          "error": 8.534471344,
           "metric": "rmse",
-          "tolerance": 9.5,
+          "tolerance": 9.4,
           "pass": true,
           "units": "K",
           "error_units": "K",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE pooled over 192 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
+          "note": "RMSE pooled over 733 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
         }
       ]
     },
@@ -4135,35 +4135,35 @@
       "metrics": [
         {
           "quantity": "outlet y_CO2 vs experiment (IAST)",
-          "simulated": 0.2232974422,
+          "simulated": 0.1336838492,
           "reference": 0.5,
-          "error": 0.4465948843,
+          "error": 0.2673676985,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 21 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 145 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "outlet y_CH4 vs experiment (IAST)",
-          "simulated": 0.2242231905,
+          "simulated": 0.3189208913,
           "reference": 0.5,
-          "error": 0.4484463809,
+          "error": 0.6378417825,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 27 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 119 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST)",
           "simulated": 1072.317126,
-          "reference": 965.6643207,
-          "error": 0.1104450102,
+          "reference": 953.7380627,
+          "error": 0.1243308497,
           "metric": "rel_error",
           "tolerance": null,
           "pass": true,
@@ -4175,8 +4175,8 @@
         {
           "quantity": "CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST)",
           "simulated": 363.9648433,
-          "reference": 364.9774903,
-          "error": 0.002774546359,
+          "reference": 322.8099279,
+          "error": 0.1274896211,
           "metric": "rel_error",
           "tolerance": null,
           "pass": true,
@@ -4187,16 +4187,16 @@
         },
         {
           "quantity": "thermocouple T (5 positions, pooled) vs experiment (IAST)",
-          "simulated": 21.97328446,
+          "simulated": 18.11433479,
           "reference": 0,
-          "error": 21.97328446,
+          "error": 18.11433479,
           "metric": "rmse",
           "tolerance": null,
           "pass": true,
           "units": "K",
           "error_units": "K",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE pooled over 192 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
+          "note": "RMSE pooled over 733 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
         }
       ]
     },
@@ -4206,48 +4206,35 @@
       "metrics": [
         {
           "quantity": "outlet y_CO2",
-          "simulated": 0.04128782692,
+          "simulated": 0.02889913623,
           "reference": 0.5,
-          "error": 0.08257565384,
+          "error": 0.05779827246,
           "metric": "nrmse",
-          "tolerance": 0.1,
+          "tolerance": 0.064,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 6 (digitised)",
-          "note": "RMSE over 26 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 956 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "outlet y_CH4",
-          "simulated": 0.08857965017,
+          "simulated": 0.1132643194,
           "reference": 0.5,
-          "error": 0.1771593003,
+          "error": 0.2265286389,
           "metric": "nrmse",
-          "tolerance": 0.2,
+          "tolerance": 0.25,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 6 (digitised)",
-          "note": "RMSE over 33 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 956 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "CO2 front time (y_CO2 = y_feed/2)",
           "simulated": 420.7785613,
-          "reference": 414.8614599,
-          "error": 0.01426283691,
-          "metric": "rel_error",
-          "tolerance": 0.02,
-          "pass": true,
-          "units": "s",
-          "error_units": "-",
-          "source": "Fig. 6 (digitised)",
-          "note": "first time the curve reaches 0.25 (reference time interpolated from the digitised points)"
-        },
-        {
-          "quantity": "CH4 front time (y_CH4 = y_feed/2)",
-          "simulated": 160.2704023,
-          "reference": 156.5251645,
-          "error": 0.02392738507,
+          "reference": 409.8868041,
+          "error": 0.02657259761,
           "metric": "rel_error",
           "tolerance": 0.03,
           "pass": true,
@@ -4257,17 +4244,30 @@
           "note": "first time the curve reaches 0.25 (reference time interpolated from the digitised points)"
         },
         {
+          "quantity": "CH4 front time (y_CH4 = y_feed/2)",
+          "simulated": 160.2704023,
+          "reference": 143.9037833,
+          "error": 0.1137330696,
+          "metric": "rel_error",
+          "tolerance": 0.13,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 6 (digitised)",
+          "note": "first time the curve reaches 0.25 (reference time interpolated from the digitised points)"
+        },
+        {
           "quantity": "thermocouple T (5 positions, pooled)",
-          "simulated": 5.450838079,
+          "simulated": 7.419842914,
           "reference": 0,
-          "error": 5.450838079,
+          "error": 7.419842914,
           "metric": "rmse",
-          "tolerance": 6,
+          "tolerance": 8.2,
           "pass": true,
           "units": "K",
           "error_units": "K",
           "source": "Fig. 6 (digitised)",
-          "note": "RMSE pooled over 196 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
+          "note": "RMSE pooled over 1184 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
         },
         {
           "quantity": "CH4 breakthrough time (y > 0.01)",
@@ -4303,35 +4303,35 @@
       "metrics": [
         {
           "quantity": "outlet y_CO2 vs experiment (IAST)",
-          "simulated": 0.1389761426,
+          "simulated": 0.068395949,
           "reference": 0.5,
-          "error": 0.2779522852,
+          "error": 0.136791898,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 6 (digitised)",
-          "note": "RMSE over 26 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 956 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "outlet y_CH4 vs experiment (IAST)",
-          "simulated": 0.1566596977,
+          "simulated": 0.118117799,
           "reference": 0.5,
-          "error": 0.3133193955,
+          "error": 0.2362355979,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 6 (digitised)",
-          "note": "RMSE over 33 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 956 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST)",
           "simulated": 456.4697574,
-          "reference": 414.8614599,
-          "error": 0.1002944391,
+          "reference": 409.8868041,
+          "error": 0.1136483359,
           "metric": "rel_error",
           "tolerance": null,
           "pass": true,
@@ -4343,8 +4343,8 @@
         {
           "quantity": "CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST)",
           "simulated": 156.8282342,
-          "reference": 156.5251645,
-          "error": 0.001936236768,
+          "reference": 143.9037833,
+          "error": 0.08981314178,
           "metric": "rel_error",
           "tolerance": null,
           "pass": true,
@@ -4355,16 +4355,16 @@
         },
         {
           "quantity": "thermocouple T (5 positions, pooled) vs experiment (IAST)",
-          "simulated": 13.91868043,
+          "simulated": 9.371698951,
           "reference": 0,
-          "error": 13.91868043,
+          "error": 9.371698951,
           "metric": "rmse",
           "tolerance": null,
           "pass": true,
           "units": "K",
           "error_units": "K",
           "source": "Fig. 6 (digitised)",
-          "note": "RMSE pooled over 196 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
+          "note": "RMSE pooled over 1184 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
         },
         {
           "quantity": "CH4 breakthrough time (y > 0.01)",
@@ -4400,37 +4400,37 @@
       "metrics": [
         {
           "quantity": "outlet y_CO2",
-          "simulated": 0.01170657059,
+          "simulated": 0.0146311966,
           "reference": 0.5,
-          "error": 0.02341314117,
+          "error": 0.0292623932,
           "metric": "nrmse",
-          "tolerance": 0.03,
+          "tolerance": 0.033,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 19 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 140 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "outlet y_CH4",
-          "simulated": 0.1445471621,
+          "simulated": 0.1546540612,
           "reference": 0.5,
-          "error": 0.2890943243,
+          "error": 0.3093081224,
           "metric": "nrmse",
-          "tolerance": 0.32,
+          "tolerance": 0.35,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 31 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 91 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "CO2 front time (y_CO2 = y_feed/2)",
           "simulated": 225.4144889,
-          "reference": 226.1815423,
-          "error": 0.003391317624,
+          "reference": 222.7907562,
+          "error": 0.01177666784,
           "metric": "rel_error",
-          "tolerance": 0.005,
+          "tolerance": 0.013,
           "pass": true,
           "units": "s",
           "error_units": "-",
@@ -4440,10 +4440,10 @@
         {
           "quantity": "CH4 front time (y_CH4 = y_feed/2)",
           "simulated": 86.25087008,
-          "reference": 85.65936771,
-          "error": 0.006905285286,
+          "reference": 84.0456,
+          "error": 0.02623897123,
           "metric": "rel_error",
-          "tolerance": 0.01,
+          "tolerance": 0.029,
           "pass": true,
           "units": "s",
           "error_units": "-",
@@ -4452,16 +4452,16 @@
         },
         {
           "quantity": "thermocouple T (5 positions, pooled)",
-          "simulated": 7.071529924,
+          "simulated": 10.69417894,
           "reference": 0,
-          "error": 7.071529924,
+          "error": 10.69417894,
           "metric": "rmse",
-          "tolerance": 8,
+          "tolerance": 12,
           "pass": true,
           "units": "K",
           "error_units": "K",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE pooled over 196 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
+          "note": "RMSE pooled over 694 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
         }
       ]
     },
@@ -4471,35 +4471,35 @@
       "metrics": [
         {
           "quantity": "outlet y_CO2 vs experiment (IAST)",
-          "simulated": 0.118144198,
+          "simulated": 0.07573049067,
           "reference": 0.5,
-          "error": 0.2362883959,
+          "error": 0.1514609813,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 19 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 140 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "outlet y_CH4 vs experiment (IAST)",
-          "simulated": 0.2574748747,
+          "simulated": 0.1256120501,
           "reference": 0.5,
-          "error": 0.5149497494,
+          "error": 0.2512241002,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 31 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 91 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST)",
           "simulated": 242.6874876,
-          "reference": 226.1815423,
-          "error": 0.07297653517,
+          "reference": 222.7907562,
+          "error": 0.0893068088,
           "metric": "rel_error",
           "tolerance": null,
           "pass": true,
@@ -4511,8 +4511,8 @@
         {
           "quantity": "CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST)",
           "simulated": 84.12825777,
-          "reference": 85.65936771,
-          "error": 0.01787440163,
+          "reference": 84.0456,
+          "error": 0.0009834871475,
           "metric": "rel_error",
           "tolerance": null,
           "pass": true,
@@ -4523,16 +4523,16 @@
         },
         {
           "quantity": "thermocouple T (5 positions, pooled) vs experiment (IAST)",
-          "simulated": 8.999727057,
+          "simulated": 10.27444434,
           "reference": 0,
-          "error": 8.999727057,
+          "error": 10.27444434,
           "metric": "rmse",
           "tolerance": null,
           "pass": true,
           "units": "K",
           "error_units": "K",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE pooled over 196 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
+          "note": "RMSE pooled over 694 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
         }
       ]
     },
@@ -4542,37 +4542,37 @@
       "metrics": [
         {
           "quantity": "outlet y_CO2",
-          "simulated": 0.02494441759,
+          "simulated": 0.02299597531,
           "reference": 0.5,
-          "error": 0.04988883518,
+          "error": 0.04599195062,
           "metric": "nrmse",
-          "tolerance": 0.06,
+          "tolerance": 0.051,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 19 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 152 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "outlet y_CH4",
-          "simulated": 0.1560734693,
+          "simulated": 0.1604183028,
           "reference": 0.5,
-          "error": 0.3121469386,
+          "error": 0.3208366056,
           "metric": "nrmse",
-          "tolerance": 0.35,
+          "tolerance": 0.36,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 34 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 120 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "CO2 front time (y_CO2 = y_feed/2)",
           "simulated": 186.7992312,
-          "reference": 189.454498,
-          "error": 0.01401532705,
+          "reference": 184.1180367,
+          "error": 0.01456236743,
           "metric": "rel_error",
-          "tolerance": 0.02,
+          "tolerance": 0.017,
           "pass": true,
           "units": "s",
           "error_units": "-",
@@ -4582,10 +4582,10 @@
         {
           "quantity": "CH4 front time (y_CH4 = y_feed/2)",
           "simulated": 94.02215897,
-          "reference": 94.98151658,
-          "error": 0.01010046635,
+          "reference": 83.22320598,
+          "error": 0.129758916,
           "metric": "rel_error",
-          "tolerance": 0.015,
+          "tolerance": 0.15,
           "pass": true,
           "units": "s",
           "error_units": "-",
@@ -4594,16 +4594,16 @@
         },
         {
           "quantity": "thermocouple T (5 positions, pooled)",
-          "simulated": 11.39627688,
+          "simulated": 11.2215306,
           "reference": 0,
-          "error": 11.39627688,
+          "error": 11.2215306,
           "metric": "rmse",
           "tolerance": 13,
           "pass": true,
           "units": "K",
           "error_units": "K",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE pooled over 168 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
+          "note": "RMSE pooled over 639 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
         }
       ]
     },
@@ -4613,35 +4613,35 @@
       "metrics": [
         {
           "quantity": "outlet y_CO2 vs experiment (IAST)",
-          "simulated": 0.1364509503,
+          "simulated": 0.09436483845,
           "reference": 0.5,
-          "error": 0.2729019006,
+          "error": 0.1887296769,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 19 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 152 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "outlet y_CH4 vs experiment (IAST)",
-          "simulated": 0.2481054256,
+          "simulated": 0.1893678052,
           "reference": 0.5,
-          "error": 0.4962108511,
+          "error": 0.3787356105,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 34 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 120 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST)",
           "simulated": 210.0831175,
-          "reference": 189.454498,
-          "error": 0.1088842953,
+          "reference": 184.1180367,
+          "error": 0.1410241018,
           "metric": "rel_error",
           "tolerance": null,
           "pass": true,
@@ -4653,8 +4653,8 @@
         {
           "quantity": "CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST)",
           "simulated": 92.25501902,
-          "reference": 94.98151658,
-          "error": 0.02870555937,
+          "reference": 83.22320598,
+          "error": 0.1085251756,
           "metric": "rel_error",
           "tolerance": null,
           "pass": true,
@@ -4665,16 +4665,16 @@
         },
         {
           "quantity": "thermocouple T (5 positions, pooled) vs experiment (IAST)",
-          "simulated": 14.25242345,
+          "simulated": 11.27949884,
           "reference": 0,
-          "error": 14.25242345,
+          "error": 11.27949884,
           "metric": "rmse",
           "tolerance": null,
           "pass": true,
           "units": "K",
           "error_units": "K",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE pooled over 168 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
+          "note": "RMSE pooled over 639 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
         }
       ]
     },
@@ -4684,37 +4684,37 @@
       "metrics": [
         {
           "quantity": "outlet y_CO2",
-          "simulated": 0.006596280479,
+          "simulated": 0.03138124707,
           "reference": 0.5,
-          "error": 0.01319256096,
+          "error": 0.06276249414,
           "metric": "nrmse",
-          "tolerance": 0.02,
+          "tolerance": 0.07,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 19 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 144 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "outlet y_CH4",
-          "simulated": 0.05876108134,
+          "simulated": 0.1832373013,
           "reference": 0.5,
-          "error": 0.1175221627,
+          "error": 0.3664746026,
           "metric": "nrmse",
-          "tolerance": 0.13,
+          "tolerance": 0.41,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 26 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 119 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "CO2 front time (y_CO2 = y_feed/2)",
           "simulated": 447.0411807,
-          "reference": 447.8755249,
-          "error": 0.001862893022,
+          "reference": 439.5959668,
+          "error": 0.01693649262,
           "metric": "rel_error",
-          "tolerance": 0.005,
+          "tolerance": 0.019,
           "pass": true,
           "units": "s",
           "error_units": "-",
@@ -4724,10 +4724,10 @@
         {
           "quantity": "CH4 front time (y_CH4 = y_feed/2)",
           "simulated": 160.8483326,
-          "reference": 160.5729072,
-          "error": 0.001715267053,
+          "reference": 152.065,
+          "error": 0.05776038262,
           "metric": "rel_error",
-          "tolerance": 0.005,
+          "tolerance": 0.064,
           "pass": true,
           "units": "s",
           "error_units": "-",
@@ -4736,16 +4736,16 @@
         },
         {
           "quantity": "thermocouple T (5 positions, pooled)",
-          "simulated": 7.459029273,
+          "simulated": 8.460914999,
           "reference": 0,
-          "error": 7.459029273,
+          "error": 8.460914999,
           "metric": "rmse",
-          "tolerance": 8.5,
+          "tolerance": 9.4,
           "pass": true,
           "units": "K",
           "error_units": "K",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE pooled over 166 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
+          "note": "RMSE pooled over 715 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
         }
       ]
     },
@@ -4755,35 +4755,35 @@
       "metrics": [
         {
           "quantity": "outlet y_CO2 vs experiment (IAST)",
-          "simulated": 0.1501288765,
+          "simulated": 0.09237270937,
           "reference": 0.5,
-          "error": 0.3002577529,
+          "error": 0.1847454187,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 19 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 144 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "outlet y_CH4 vs experiment (IAST)",
-          "simulated": 0.2293620313,
+          "simulated": 0.1780217395,
           "reference": 0.5,
-          "error": 0.4587240627,
+          "error": 0.3560434789,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 26 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 119 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST)",
           "simulated": 477.8302827,
-          "reference": 447.8755249,
-          "error": 0.06688188163,
+          "reference": 439.5959668,
+          "error": 0.08697603883,
           "metric": "rel_error",
           "tolerance": null,
           "pass": true,
@@ -4795,8 +4795,8 @@
         {
           "quantity": "CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST)",
           "simulated": 157.3435993,
-          "reference": 160.5729072,
-          "error": 0.02011116269,
+          "reference": 152.065,
+          "error": 0.03471278273,
           "metric": "rel_error",
           "tolerance": null,
           "pass": true,
@@ -4807,16 +4807,16 @@
         },
         {
           "quantity": "thermocouple T (5 positions, pooled) vs experiment (IAST)",
-          "simulated": 12.9602914,
+          "simulated": 10.48598912,
           "reference": 0,
-          "error": 12.9602914,
+          "error": 10.48598912,
           "metric": "rmse",
           "tolerance": null,
           "pass": true,
           "units": "K",
           "error_units": "K",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE pooled over 166 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
+          "note": "RMSE pooled over 715 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
         }
       ]
     },
@@ -4826,37 +4826,37 @@
       "metrics": [
         {
           "quantity": "outlet y_CO2",
-          "simulated": 0.006906977365,
+          "simulated": 0.03548204369,
           "reference": 0.5,
-          "error": 0.01381395473,
+          "error": 0.07096408737,
           "metric": "nrmse",
-          "tolerance": 0.02,
+          "tolerance": 0.079,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 17 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 143 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "outlet y_CH4",
-          "simulated": 0.1295992631,
+          "simulated": 0.173184002,
           "reference": 0.5,
-          "error": 0.2591985261,
+          "error": 0.3463680041,
           "metric": "nrmse",
-          "tolerance": 0.29,
+          "tolerance": 0.39,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 28 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 112 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "CO2 front time (y_CO2 = y_feed/2)",
           "simulated": 424.7189361,
-          "reference": 426.4514271,
-          "error": 0.004062575376,
+          "reference": 415.6195414,
+          "error": 0.02189356791,
           "metric": "rel_error",
-          "tolerance": 0.005,
+          "tolerance": 0.025,
           "pass": true,
           "units": "s",
           "error_units": "-",
@@ -4866,10 +4866,10 @@
         {
           "quantity": "CH4 front time (y_CH4 = y_feed/2)",
           "simulated": 145.8061999,
-          "reference": 146.2241796,
-          "error": 0.002858485717,
+          "reference": 140.2935082,
+          "error": 0.03929398957,
           "metric": "rel_error",
-          "tolerance": 0.005,
+          "tolerance": 0.044,
           "pass": true,
           "units": "s",
           "error_units": "-",
@@ -4878,16 +4878,16 @@
         },
         {
           "quantity": "thermocouple T (5 positions, pooled)",
-          "simulated": 7.159714955,
+          "simulated": 8.14785432,
           "reference": 0,
-          "error": 7.159714955,
+          "error": 8.14785432,
           "metric": "rmse",
-          "tolerance": 8,
+          "tolerance": 9,
           "pass": true,
           "units": "K",
           "error_units": "K",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE pooled over 154 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
+          "note": "RMSE pooled over 724 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
         }
       ]
     },
@@ -4897,35 +4897,35 @@
       "metrics": [
         {
           "quantity": "outlet y_CO2 vs experiment (IAST)",
-          "simulated": 0.1028218051,
+          "simulated": 0.09041608839,
           "reference": 0.5,
-          "error": 0.2056436101,
+          "error": 0.1808321768,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 17 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 143 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "outlet y_CH4 vs experiment (IAST)",
-          "simulated": 0.2548284426,
+          "simulated": 0.1393366604,
           "reference": 0.5,
-          "error": 0.5096568851,
+          "error": 0.2786733208,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE over 28 digitised points; normalised by 0.5 -"
+          "note": "RMSE over 112 digitised points; normalised by 0.5 -"
         },
         {
           "quantity": "CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST)",
           "simulated": 448.5243039,
-          "reference": 426.4514271,
-          "error": 0.05175941588,
+          "reference": 415.6195414,
+          "error": 0.07917039315,
           "metric": "rel_error",
           "tolerance": null,
           "pass": true,
@@ -4937,8 +4937,8 @@
         {
           "quantity": "CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST)",
           "simulated": 142.5934512,
-          "reference": 146.2241796,
-          "error": 0.0248298772,
+          "reference": 140.2935082,
+          "error": 0.01639379457,
           "metric": "rel_error",
           "tolerance": null,
           "pass": true,
@@ -4949,16 +4949,16 @@
         },
         {
           "quantity": "thermocouple T (5 positions, pooled) vs experiment (IAST)",
-          "simulated": 9.859598081,
+          "simulated": 9.261551109,
           "reference": 0,
-          "error": 9.859598081,
+          "error": 9.261551109,
           "metric": "rmse",
           "tolerance": null,
           "pass": true,
           "units": "K",
           "error_units": "K",
           "source": "Fig. 7 (digitised)",
-          "note": "RMSE pooled over 154 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
+          "note": "RMSE pooled over 724 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
         }
       ]
     },
@@ -4968,37 +4968,37 @@
       "metrics": [
         {
           "quantity": "outlet y_CO2",
-          "simulated": 0.009029127097,
+          "simulated": 0.00823836893,
           "reference": 0.2,
-          "error": 0.04514563548,
+          "error": 0.04119184465,
           "metric": "nrmse",
-          "tolerance": 0.05,
+          "tolerance": 0.046,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 11 (digitised)",
-          "note": "RMSE over 14 digitised points; normalised by 0.2 -"
+          "note": "RMSE over 132 digitised points; normalised by 0.2 -"
         },
         {
           "quantity": "outlet y_CH4",
-          "simulated": 0.003253291789,
+          "simulated": 0.007705648267,
           "reference": 0.05,
-          "error": 0.06506583577,
+          "error": 0.1541129653,
           "metric": "nrmse",
-          "tolerance": 0.08,
+          "tolerance": 0.17,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 11 (digitised)",
-          "note": "RMSE over 13 digitised points; normalised by 0.05 -"
+          "note": "RMSE over 125 digitised points; normalised by 0.05 -"
         },
         {
           "quantity": "CO2 front time (y_CO2 = y_feed/2)",
           "simulated": 8465.968427,
-          "reference": 8474.179189,
-          "error": 0.0009689153732,
+          "reference": 8438.315168,
+          "error": 0.003277106606,
           "metric": "rel_error",
-          "tolerance": 0.005,
+          "tolerance": 0.0037,
           "pass": true,
           "units": "s",
           "error_units": "-",
@@ -5008,10 +5008,10 @@
         {
           "quantity": "CH4 front time (y_CH4 = y_feed/2)",
           "simulated": 321.8101218,
-          "reference": 337.6671702,
-          "error": 0.04696058655,
+          "reference": 354.369831,
+          "error": 0.09188059016,
           "metric": "rel_error",
-          "tolerance": 0.055,
+          "tolerance": 0.11,
           "pass": true,
           "units": "s",
           "error_units": "-",
@@ -5020,29 +5020,29 @@
         },
         {
           "quantity": "outlet y_H2",
-          "simulated": 0.1869492133,
+          "simulated": 0.07817670364,
           "reference": 0.75,
-          "error": 0.2492656177,
+          "error": 0.1042356049,
           "metric": "nrmse",
-          "tolerance": 0.28,
+          "tolerance": 0.12,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 11 (digitised)",
-          "note": "RMSE over 24 digitised points; normalised by 0.75 -"
+          "note": "RMSE over 144 digitised points; normalised by 0.75 -"
         },
         {
           "quantity": "thermocouple T (5 positions, pooled)",
-          "simulated": 7.366941574,
+          "simulated": 8.440811401,
           "reference": 0,
-          "error": 7.366941574,
+          "error": 8.440811401,
           "metric": "rmse",
-          "tolerance": 8.5,
+          "tolerance": 9.3,
           "pass": true,
           "units": "K",
           "error_units": "K",
           "source": "Fig. 11 (digitised)",
-          "note": "RMSE pooled over 92 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
+          "note": "RMSE pooled over 271 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
         }
       ]
     },
@@ -5052,35 +5052,35 @@
       "metrics": [
         {
           "quantity": "outlet y_CO2 vs experiment (IAST)",
-          "simulated": 0.01786687918,
+          "simulated": 0.01156663644,
           "reference": 0.2,
-          "error": 0.08933439592,
+          "error": 0.05783318219,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 11 (digitised)",
-          "note": "RMSE over 14 digitised points; normalised by 0.2 -"
+          "note": "RMSE over 132 digitised points; normalised by 0.2 -"
         },
         {
           "quantity": "outlet y_CH4 vs experiment (IAST)",
-          "simulated": 0.003447670813,
+          "simulated": 0.008240843268,
           "reference": 0.05,
-          "error": 0.06895341625,
+          "error": 0.1648168654,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 11 (digitised)",
-          "note": "RMSE over 13 digitised points; normalised by 0.05 -"
+          "note": "RMSE over 125 digitised points; normalised by 0.05 -"
         },
         {
           "quantity": "CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST)",
           "simulated": 8498.872746,
-          "reference": 8474.179189,
-          "error": 0.002913976202,
+          "reference": 8438.315168,
+          "error": 0.007176501013,
           "metric": "rel_error",
           "tolerance": null,
           "pass": true,
@@ -5092,8 +5092,8 @@
         {
           "quantity": "CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST)",
           "simulated": 321.8112313,
-          "reference": 337.6671702,
-          "error": 0.04695730082,
+          "reference": 354.369831,
+          "error": 0.0918774593,
           "metric": "rel_error",
           "tolerance": null,
           "pass": true,
@@ -5104,29 +5104,29 @@
         },
         {
           "quantity": "outlet y_H2 vs experiment (IAST)",
-          "simulated": 0.1872012815,
+          "simulated": 0.07858674202,
           "reference": 0.75,
-          "error": 0.2496017087,
+          "error": 0.1047823227,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 11 (digitised)",
-          "note": "RMSE over 24 digitised points; normalised by 0.75 -"
+          "note": "RMSE over 144 digitised points; normalised by 0.75 -"
         },
         {
           "quantity": "thermocouple T (5 positions, pooled) vs experiment (IAST)",
-          "simulated": 6.593205248,
+          "simulated": 8.686880281,
           "reference": 0,
-          "error": 6.593205248,
+          "error": 8.686880281,
           "metric": "rmse",
           "tolerance": null,
           "pass": true,
           "units": "K",
           "error_units": "K",
           "source": "Fig. 11 (digitised)",
-          "note": "RMSE pooled over 92 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
+          "note": "RMSE pooled over 271 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
         }
       ]
     },
@@ -5136,37 +5136,37 @@
       "metrics": [
         {
           "quantity": "outlet y_CO2",
-          "simulated": 0.009910871481,
+          "simulated": 0.009564287456,
           "reference": 0.2,
-          "error": 0.04955435741,
+          "error": 0.04782143728,
           "metric": "nrmse",
-          "tolerance": 0.06,
+          "tolerance": 0.053,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 11 (digitised)",
-          "note": "RMSE over 10 digitised points; normalised by 0.2 -"
+          "note": "RMSE over 114 digitised points; normalised by 0.2 -"
         },
         {
           "quantity": "outlet y_CH4",
-          "simulated": 0.002337931013,
+          "simulated": 0.01466253199,
           "reference": 0.05,
-          "error": 0.04675862026,
+          "error": 0.2932506398,
           "metric": "nrmse",
-          "tolerance": 0.06,
+          "tolerance": 0.33,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 11 (digitised)",
-          "note": "RMSE over 17 digitised points; normalised by 0.05 -"
+          "note": "RMSE over 108 digitised points; normalised by 0.05 -"
         },
         {
           "quantity": "CO2 front time (y_CO2 = y_feed/2)",
           "simulated": 2692.553348,
-          "reference": 2694.275144,
-          "error": 0.0006390573558,
+          "reference": 2669.878849,
+          "error": 0.008492707065,
           "metric": "rel_error",
-          "tolerance": 0.005,
+          "tolerance": 0.0094,
           "pass": true,
           "units": "s",
           "error_units": "-",
@@ -5176,10 +5176,10 @@
         {
           "quantity": "CH4 front time (y_CH4 = y_feed/2)",
           "simulated": 725.1576011,
-          "reference": 713.2539071,
-          "error": 0.01668927982,
+          "reference": 618.14,
+          "error": 0.1731284193,
           "metric": "rel_error",
-          "tolerance": 0.02,
+          "tolerance": 0.2,
           "pass": true,
           "units": "s",
           "error_units": "-",
@@ -5188,29 +5188,29 @@
         },
         {
           "quantity": "outlet y_H2",
-          "simulated": 0.1623958613,
+          "simulated": 0.1133432161,
           "reference": 0.75,
-          "error": 0.2165278151,
+          "error": 0.1511242881,
           "metric": "nrmse",
-          "tolerance": 0.24,
+          "tolerance": 0.17,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 11 (digitised)",
-          "note": "RMSE over 24 digitised points; normalised by 0.75 -"
+          "note": "RMSE over 144 digitised points; normalised by 0.75 -"
         },
         {
           "quantity": "thermocouple T (5 positions, pooled)",
-          "simulated": 9.125861477,
+          "simulated": 15.63497347,
           "reference": 0,
-          "error": 9.125861477,
+          "error": 15.63497347,
           "metric": "rmse",
-          "tolerance": 10.5,
+          "tolerance": 18,
           "pass": true,
           "units": "K",
           "error_units": "K",
           "source": "Fig. 11 (digitised)",
-          "note": "RMSE pooled over 160 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
+          "note": "RMSE pooled over 456 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
         }
       ]
     },
@@ -5220,35 +5220,35 @@
       "metrics": [
         {
           "quantity": "outlet y_CO2 vs experiment (IAST)",
-          "simulated": 0.041888808,
+          "simulated": 0.02484159505,
           "reference": 0.2,
-          "error": 0.20944404,
+          "error": 0.1242079752,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 11 (digitised)",
-          "note": "RMSE over 10 digitised points; normalised by 0.2 -"
+          "note": "RMSE over 114 digitised points; normalised by 0.2 -"
         },
         {
           "quantity": "outlet y_CH4 vs experiment (IAST)",
-          "simulated": 0.004716888429,
+          "simulated": 0.01605800462,
           "reference": 0.05,
-          "error": 0.09433776858,
+          "error": 0.3211600923,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 11 (digitised)",
-          "note": "RMSE over 17 digitised points; normalised by 0.05 -"
+          "note": "RMSE over 108 digitised points; normalised by 0.05 -"
         },
         {
           "quantity": "CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST)",
           "simulated": 2755.045314,
-          "reference": 2694.275144,
-          "error": 0.02255529462,
+          "reference": 2669.878849,
+          "error": 0.03189899984,
           "metric": "rel_error",
           "tolerance": null,
           "pass": true,
@@ -5260,8 +5260,8 @@
         {
           "quantity": "CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST)",
           "simulated": 715.6045885,
-          "reference": 713.2539071,
-          "error": 0.003295714697,
+          "reference": 618.14,
+          "error": 0.1576739711,
           "metric": "rel_error",
           "tolerance": null,
           "pass": true,
@@ -5272,29 +5272,29 @@
         },
         {
           "quantity": "outlet y_H2 vs experiment (IAST)",
-          "simulated": 0.1667013402,
+          "simulated": 0.1136906057,
           "reference": 0.75,
-          "error": 0.2222684536,
+          "error": 0.1515874743,
           "metric": "nrmse",
           "tolerance": null,
           "pass": true,
           "units": "-",
           "error_units": "-",
           "source": "Fig. 11 (digitised)",
-          "note": "RMSE over 24 digitised points; normalised by 0.75 -"
+          "note": "RMSE over 144 digitised points; normalised by 0.75 -"
         },
         {
           "quantity": "thermocouple T (5 positions, pooled) vs experiment (IAST)",
-          "simulated": 16.15523201,
+          "simulated": 16.70343358,
           "reference": 0,
-          "error": 16.15523201,
+          "error": 16.70343358,
           "metric": "rmse",
           "tolerance": null,
           "pass": true,
           "units": "K",
           "error_units": "K",
           "source": "Fig. 11 (digitised)",
-          "note": "RMSE pooled over 160 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
+          "note": "RMSE pooled over 456 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm"
         }
       ]
     },
