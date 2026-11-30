@@ -164,6 +164,13 @@
       "summary": "Illustrative humid DAC temperature-vacuum swing cycle on APDES-NFC with a chilled-water adsorption step, so that water condenses on the solid near the feed end as an immobile liquid hold-up and evaporates on heating (not a validated reproduction)"
     },
     {
+      "file": "Illustrative_Steam_DAC_TVSA.json",
+      "family": "Illustrative",
+      "family_key": "Illustrative",
+      "hidden": false,
+      "summary": "Illustrative steam-regenerated DAC TVSA on APDES-NFC: a steam purge onto a bed below the steam dew point, where water condenses on the solid as an immobile liquid hold-up at the steam front and evaporates behind it (not a validated reproduction; the condensation model is not validated against measured in-bed condensation)"
+    },
+    {
       "file": "Illustrative_TSA_13X.json",
       "family": "Illustrative",
       "family_key": "Illustrative",

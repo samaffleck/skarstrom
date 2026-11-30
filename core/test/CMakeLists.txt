@@ -56,7 +56,7 @@ set(ADSIM_PAPER_TESTS
     "Arora2021Test.*" "Casas2012Test.*" "Ferre2026Test.*" "Haghpanah2013Test.*" "Nguyen2022Test.*"
     "Nguyen2023Test.*" "Perez2019Test.*" "Streb2021Test.*" "Vysyaraju2024Test.*"
     "Ward2022Test.*" "WardPini2022Test.*" "WardPini2024Test.*" "Halabi2011Test.*" "Nguyen2024Test.*"
-    "Fernandez2015Test.*" "StampiBombelli2020Test.*" "Dolat2025Test.*")
+    "Fernandez2015Test.*" "StampiBombelli2020Test.*" "Dolat2025Test.*" "Ferru2026Test.*")
 set(ADSIM_SLOW_TESTS
     # Cycles to CSS with and without Aitken acceleration on a slow cycle, and
     # on the thermal four-step LPP deck (87 vs 39 cycles, ~10 s).
@@ -96,6 +96,8 @@ set(ADSIM_SLOW_TESTS
     # wall film and the hold-up both on.
     "HumidDacTvsaHoldup.ReachesCssWithTheWaterBalanceClosed"
     "HumidDacTvsaHoldup.FilmAndHoldupTogetherCloseTheWaterBalance"
+    # The illustrative steam DAC deck to CSS with the water balance closed (57 cycles, ~1 min).
+    "SteamDacTvsa.ReachesCssWithTheWaterBalanceClosed"
     # CSS behaviour on a slow (rate 0.97) cycle: needs 100+ cycles.
     "CSSConvergence.SlowCycleFollowsTheGeometricModel"
     "CSSConvergence.AitkenAccelerationReachesTheSameKpis"
