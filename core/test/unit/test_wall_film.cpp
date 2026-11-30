@@ -217,6 +217,13 @@ namespace {
     drop("Wall_Film_Rate_Multiplier");
     drop("Wall_Film_Evaporation_Holdup");
     drop("Initial_Wall_Liquid_Film");
+    // The liquid hold-up's fields of the later versions (Fluid 6,
+    // InitialConditions 5).
+    drop("Holdup_Components");
+    drop("Holdup_Rate_Multiplier");
+    drop("Holdup_Evaporation_Holdup");
+    drop("Holdup_Max_Holdup");
+    drop("Initial_Liquid_Holdup");
     // The class versions: the first occurrence of each class writes it.
     auto set_version = [&](const std::string& section, int from, int to) {
       const size_t s = json.find("\"" + section + "\"");
@@ -226,8 +233,8 @@ namespace {
       ASSERT_NE(v, std::string::npos) << section;
       json.replace(v, key.size(), "\"cereal_class_version\": " + std::to_string(to));
     };
-    set_version("Fluid", 5, 4);
-    set_version("Initial_Conditions", 4, 3);
+    set_version("Fluid", 6, 4);
+    set_version("Initial_Conditions", 5, 3);
     UserData b;
     LoadFromString(b, json);
     EXPECT_FALSE(b.fluid.wall_film_.Any());

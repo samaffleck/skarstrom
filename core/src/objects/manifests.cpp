@@ -366,6 +366,12 @@ namespace adsim {
          "its saturation pressure (more than {limit}), in the gas or at the wall temperature. Condensation is not "
          "modelled. The same switch warns at the start of a run about supersaturated inlets and initial gas.",
          "SUPERSATURATION"},
+        {"liquid_holdup", "Liquid hold-up past the model's range", "end", "settings.warn_liquid_holdup",
+         defaults.liquid_holdup,
+         "the liquid {component} hold-up on the solid reaches {value} (more than {limit}) in step {step} of cycle "
+         "{cycle}: either L / L_max, or the liquid volume fraction of the bed's void. The hold-up does not drain, "
+         "take gas volume or block adsorption.",
+         "LIQUID_HOLDUP"},
       };
       return w;
     }();

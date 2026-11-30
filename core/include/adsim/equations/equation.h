@@ -230,6 +230,13 @@ namespace adsim {
     bool HasWallFilm() const { return !wall_film_component_.empty(); }
     // The condensing component (empty without a film).
     const std::string& WallFilmComponent() const { return wall_film_component_; }
+    // True when a component condenses on the solid as an immobile liquid
+    // hold-up (Fluid::holdup_): liquid_holdup is then a DAE unknown and the
+    // energy, pressure and component balances take its terms. False for
+    // every other deck.
+    bool HasLiquidHoldup() const { return !liquid_holdup_component_.empty(); }
+    // The condensing component (empty without a hold-up).
+    const std::string& LiquidHoldupComponent() const { return liquid_holdup_component_; }
     // True when the loading of `component` on adsorbent `id` is not a DAE
     // unknown: its isotherm is Inert and no reaction of the solid names the
     // adsorbed species, so q = 0 and dq/dt = 0 for the whole run (the field
@@ -275,6 +282,11 @@ namespace adsim {
     // Registered only when a component condenses on the wall (HasWallFilm),
     // after every other field, so a deck without it keeps its layout exactly.
     Equation wall_liquid_film{ "Wall Liquid Film", CellType::CellCentre, EquationType::Differential, UpdateWallLiquidFilm, 1e-6 };
+    // Liquid hold-up on the solid L [mol/m3 of bed] (equations/wall_film.h,
+    // UpdateLiquidHoldup). Registered only when a component condenses on the
+    // solid (HasLiquidHoldup), after the wall film, so a deck without it
+    // keeps its layout exactly. Packed (porous) cells only: 0 in void cells.
+    Equation liquid_holdup{ "Liquid Holdup", CellType::CellCentre, EquationType::Differential, UpdateLiquidHoldup, 1e-6 };
     Equation velocity{ "Velocity", CellType::CellFace, EquationType::Algebraic, UpdateVelocity, 1e-6 };
     ComponentEquation mole_fraction;
     AdsorbentComponentEquation ads_concentration; // Actual adsorbed conc (rate equation), per adsorbent
@@ -381,6 +393,7 @@ namespace adsim {
     bool has_reactions_ = false;
     bool per_component_dispersion_ = false;
     std::string wall_film_component_;
+    std::string liquid_holdup_component_;
     // Loading equations of the inert (adsorbent, component) pairs: kept out
     // of equations_, held at zero (see IsInertLoading).
     std::vector<Equation*> inert_loadings_;

@@ -358,16 +358,31 @@ namespace adsim {
     }
   }
 
-  // The wall liquid film's sink of gas per unit bed volume [mol/(m3 s)],
-  // S_w = (4 / d_i) dL_w/dt (the inner wall area per bed volume times the
-  // film's rate), or null without a film. Filled per call into a reused buffer.
-  static const std::vector<double>* WallFilmSink(const Equations& state) {
-    if (!state.HasWallFilm()) return nullptr;
+  // The condensation sink of gas per unit bed volume [mol/(m3 s)], or null
+  // when nothing condenses (for `component`, or for any component when it is
+  // null): the wall liquid film's S_w = (4 / d_i) dL_w/dt (the inner wall
+  // area per bed volume times the film's rate) plus the liquid hold-up's
+  // S_L = dL/dt (already per bed volume; 0 in void cells). The two add when
+  // both are on (a deck check makes them condense the same component).
+  // Filled per call into a reused buffer.
+  static const std::vector<double>* CondensationSink(const Equations& state, const std::string* component = nullptr) {
+    const bool film = state.HasWallFilm() && (!component || state.WallFilmComponent() == *component);
+    const bool holdup = state.HasLiquidHoldup() && (!component || state.LiquidHoldupComponent() == *component);
+    if (!film && !holdup) return nullptr;
     static thread_local std::vector<double> sink;
-    const auto& dL = state.wall_liquid_film.ddt_var;
-    const auto& di = state.domain_vectors.di;
-    sink.assign(dL.size(), 0.0);
-    for (size_t i = 1; i + 1 < dL.size(); ++i) sink[i] = 4.0 * dL[i] / di[i];
+    const size_t N = film ? state.wall_liquid_film.ddt_var.size() : state.liquid_holdup.ddt_var.size();
+    sink.assign(N, 0.0);
+    if (film) {
+      const auto& dL = state.wall_liquid_film.ddt_var;
+      const auto& di = state.domain_vectors.di;
+      for (size_t i = 1; i + 1 < dL.size(); ++i) sink[i] = 4.0 * dL[i] / di[i];
+    }
+    if (holdup) {
+      const auto& dL = state.liquid_holdup.ddt_var;
+      const auto& dv = state.domain_vectors;
+      for (size_t i = 1; i + 1 < dL.size() && i < N; ++i)
+        if (!dv.IsVoidCell(i)) sink[i] += dL[i];
+    }
     return &sink;
   }
 
@@ -402,7 +417,7 @@ namespace adsim {
     // Manufactured overall-balance source [mol/(m3 s)] (verification hook).
     const auto& mms_total = udata->manufactured_sources_.total;
     const std::vector<double>* S_tot = state.HasReactions() ? &state.reaction_total_source : nullptr;
-    const std::vector<double>* S_film = WallFilmSink(state);
+    const std::vector<double>* S_film = CondensationSink(state);
 
     int N = P.size(); // Includes ghost cells
     for (int n = 1; n < N - 1; ++n) { // Interior
@@ -453,12 +468,43 @@ namespace adsim {
       if (S_tot)
         res_P[n] -= R * T[n] * dx[n] * (*S_tot)[n] / Pc;
 
-      // Moles the wall film takes from the gas, S_w [mol/(m3 s)]: a sink of
-      // gas that makes no gas, as adsorption is.
+      // Moles the wall film and the liquid hold-up take from the gas,
+      // S_w + S_L [mol/(m3 s)]: a sink of gas, as adsorption is.
       if (S_film)
         res_P[n] += R * T[n] * dx[n] * (*S_film)[n] / Pc;
     }
   }
+
+  // The liquid hold-up's terms in the bed (LTE) or solid (LTNE) energy
+  // balance, or off (Equations::HasLiquidHoldup). The liquid has the wall
+  // film's enthalpy, h_v(T_s) - Dh_v(T_s): condensation at T_s releases
+  // Dh_v(T_s) (plus, in LTNE, the vapour's sensible heat from the gas
+  // temperature to T_s), and the liquid adds L Cp_L(T_s) to the heat capacity.
+  struct HoldupEnergy {
+    bool on = false;
+    std::string component;
+    const ComponentProperties* curve = nullptr;
+    const LiquidProperties* liquid = nullptr;
+    const std::vector<double>* L = nullptr;
+    const std::vector<double>* dL = nullptr;
+
+    explicit HoldupEnergy(const Equations& state) {
+      if (!state.HasLiquidHoldup()) return;
+      component = state.LiquidHoldupComponent();
+      curve = FindComponentProperties(component);
+      liquid = FindLiquidProperties(component);
+      L = &state.liquid_holdup.var;
+      dL = &state.liquid_holdup.ddt_var;
+      on = liquid != nullptr;  // the deck check requires liquid data
+    }
+    // Dh_v(T) [J/mol]; 0 at or above T_c or where the curve gives no value.
+    double LatentHeat(double T) const {
+      double heat = curve && T < curve->T_critical ? LatentHeatOfVaporisation(*curve, T) : 0.0;
+      return std::isfinite(heat) ? heat : 0.0;
+    }
+    // L Cp_L(T) [J/(m3 K)].
+    double HeatCapacity(int i, double T) const { return (*L)[i] * LiquidHeatCapacity(*liquid, T); }
+  };
 
   void UpdateTemperature(UserData* udata) {
     if (udata->bed.equations_.thermal_equilibrium_mode_ == ThermalEquilibriumMode::NON_LOCAL) {
@@ -524,6 +570,8 @@ namespace adsim {
     // The step's internal heat exchanger (medium -> bed), in bed cells only.
     const InternalExchanger exchanger = ActiveInternalExchanger(udata);
     const auto& is_void = state.domain_vectors.is_void_cell;
+    // The liquid hold-up on the solid (or off).
+    const HoldupEnergy holdup(state);
 
     for (int i = 1; i < N - 1; ++i) {
       // Adsorbed-phase heat capacity contribution, per adsorbent:
@@ -535,6 +583,9 @@ namespace adsim {
         }
       }
       double Cbed = et[i] * rho[i] * Cpg[i] + rho_b[i] * Cps[i] + ads_heat_cap;
+      // The liquid hold-up's heat capacity L Cp_L(T) (0 in void cells).
+      const bool holdup_cell = holdup.on && !(i < (int)is_void.size() && is_void[i]);
+      if (holdup_cell) Cbed += holdup.HeatCapacity(i, T[i]);
 
       double u_e = u[i];
       double u_w = u[i - 1];
@@ -557,6 +608,9 @@ namespace adsim {
           Se += heat * ca.bulk_density * (*t.loading_rate)[i];
         }
       }
+      // Latent heat of the liquid hold-up, Dh_v(T) dL/dt (T_s = T in LTE);
+      // evaporation (dL/dt < 0) cools the bed.
+      if (holdup_cell) Se += holdup.LatentHeat(T[i]) * (*holdup.dL)[i];
       Se *= dV[i];
       double Acc = dV[i] * Cbed * ddt_T[i];
 
@@ -758,6 +812,8 @@ namespace adsim {
     const auto& is_void = state.domain_vectors.is_void_cell;
     const int first_bed = bed.GetFirstBedCellIndex();
     const int last_bed = bed.GetLastBedCellIndex();
+    // The liquid hold-up on the solid (or off).
+    const HoldupEnergy holdup(state);
 
     // Axial conduction through the solid of a structured layer, whose channel
     // walls are continuous along the column (packed and void cells have
@@ -793,6 +849,14 @@ namespace adsim {
         }
       }
       double Csolid = rho_b[i] * Cps[i] + ads_heat_cap;
+      // The liquid hold-up is at the solid temperature: its heat capacity
+      // L Cp_L(Ts), and the heat released on condensation, [Dh_v(Ts) +
+      // int_{Ts}^{Tg} Cp_v dT] dL/dt (the vapour leaves the gas at Tg and
+      // condenses at Ts). The gas balance, in temperature form, takes no term.
+      if (holdup.on) {
+        Csolid += holdup.HeatCapacity(i, Ts[i]);
+        Se += (holdup.LatentHeat(Ts[i]) + fluid.MolarEnthalpyChange(holdup.component, Ts[i], Tf[i])) * (*holdup.dL)[i];
+      }
       Se *= dV[i];
 
       // Gas-to-solid heat transfer (hp is volumetric: W/(m3.K))
@@ -1016,6 +1080,64 @@ namespace adsim {
     // Ghost cells mirror the end cells (they carry no film).
     res_L[0] = L[0] - L[1];
     res_L[N - 1] = L[N - 1] - L[N - 2];
+  }
+
+  void UpdateLiquidHoldup(UserData* udata) {
+    auto& state = udata->state;
+    const auto& fluid = udata->fluid;
+    const auto& bed = udata->bed;
+    auto& holdup = state.liquid_holdup;
+    auto& res_L = holdup.res_var;
+    const auto& L = holdup.var;
+    const auto& ddt_L = holdup.ddt_var;
+    const int N = static_cast<int>(L.size());
+    if (N < 2) return;
+
+    const std::string& component = state.LiquidHoldupComponent();
+    const auto& y = state.mole_fraction.at(component).var;
+    const auto& D = state.molecular_diffusion.at(component).var;
+    const auto& Sh = state.sherwood_number.var;
+    const auto& P = state.pressure.var;
+    const auto& T = state.fluid_temperature.var;
+    // The condensate is at the solid temperature: T in LTE, Ts in LTNE (in
+    // LTE solid_temperature holds T, aliased or by the constraint Ts = T).
+    const bool ltne = bed.equations_.thermal_equilibrium_mode_ == ThermalEquilibriumMode::NON_LOCAL;
+    const auto& Ts = ltne ? state.solid_temperature.var : T;
+    const auto& dv = state.domain_vectors;
+
+    const double f_c = fluid.holdup_.rate_multiplier.Get();
+    const double L_eps = fluid.holdup_.evaporation_holdup.Get();
+    constexpr double D_min = 1e-9;  // [m2/s], as UpdateSchmidtNumber
+
+    for (int i = 1; i < N - 1; ++i) {
+      if (dv.IsVoidCell(i)) continue;  // void cells: L is not part of the state vector
+      const double Pc = detail::DenomFloor(P[i], constants::kMinDenomPressure);
+      const double Tc = detail::DenomFloor(T[i], constants::kMinDenomTemperature);
+      // c_sat on the gas temperature's basis: p_sat(T_s) / (R T), the curve
+      // of SaturationPressure (p_c above T_c, held below 0.75 T_triple).
+      const double p_sat = SaturationPressure(component, Ts[i]);
+      const double c_sat = std::isfinite(p_sat) ? p_sat / (R * Tc) : std::numeric_limits<double>::infinity();
+      const double c_w = y[i] * Pc / (R * Tc);
+      // k_c a_v [1/s]: the film coefficient Sh D / l of the layer (l = d_p
+      // packed, the hydraulic diameter structured, as the film term of the
+      // mass-transfer models) over the gas-solid area per bed volume a_v.
+      const double l = (i < (int)dv.hydraulic_diameter.size() && dv.hydraulic_diameter[i] > 0.0)
+                           ? dv.hydraulic_diameter[i] : dv.dp[i];
+      const double k_c = l > 0.0 ? f_c * Sh[i] * std::max(D[i], D_min) / l : 0.0;
+      const double ka = k_c * dv.av[i];
+      double rate = 0.0;
+      if (ka > 0.0 && std::isfinite(c_sat)) {
+        const double eps = std::max(wall_film::kSwitchWidth * c_sat, 1e-12);
+        rate = ka * wall_film::DrivingForce(c_w - c_sat, L[i], L_eps, eps);
+      }
+      res_L[i] = ddt_L[i] - rate;
+    }
+    // Ghost cells mirror the first/last packed cell, as
+    // ZeroVoidCellsAndMirrorGhosts does for the coefficients.
+    const int first_bed = bed.GetFirstBedCellIndex();
+    const int last_bed = bed.GetLastBedCellIndex();
+    res_L[0] = L[0] - L[std::clamp(first_bed, 0, N - 1)];
+    res_L[N - 1] = L[N - 1] - L[std::clamp(last_bed, 0, N - 1)];
   }
 
   void UpdateMolarConcentration(UserData* udata, Component component) {
@@ -1291,8 +1413,9 @@ namespace adsim {
 
     // Reaction source of this component (null without reactions).
     const std::vector<double>* S_rxn = state.HasReactions() ? &state.component_reaction_source.at(component).var : nullptr;
-    // The wall film's sink of the condensing component (null otherwise).
-    const std::vector<double>* S_film = state.WallFilmComponent() == component ? WallFilmSink(state) : nullptr;
+    // The condensation sink of this component (wall film and liquid hold-up;
+    // null when it does not condense).
+    const std::vector<double>* S_film = CondensationSink(state, &component);
 
     // Bed voidage at the face between cells a and b whose harmonic face
     // dispersion coefficient is d_f. Where the two cells share eb it is that
@@ -1407,7 +1530,7 @@ namespace adsim {
       if (S_rxn)
         res_yi[n] += R * Tc * dx[n] * (*S_rxn)[n] / Pc;
 
-      // Wall film sink S_w [mol/(m3 s)], the same scaling.
+      // Condensation sink S_w + S_L [mol/(m3 s)], the same scaling.
       if (S_film)
         res_yi[n] -= R * Tc * dx[n] * (*S_film)[n] / Pc;
     }

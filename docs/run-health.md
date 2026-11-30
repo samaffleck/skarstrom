@@ -145,6 +145,35 @@ or ambient temperature for the wall measure; the pressure of the step. What to d
   keeps the wall above the dew point;
 - if it fires only briefly ahead of a front, a finer grid tells whether the overshoot is numerical.
 
+### `LIQUID_HOLDUP`
+
+!!! note "New in 0.19"
+    The `LIQUID_HOLDUP` check, its switch `settings.warn_liquid_holdup` and the `liquid_holdup_ratio` and
+    `liquid_volume_fraction` measures of `sim.run_health().cycles` are not in 0.18.
+
+The [liquid hold-up on the solid](mass-balance.md#condensation-on-the-solid-liquid-hold-up) grew past what the
+model can carry. The hold-up does not drain, does not take gas volume and does not block adsorption, so a large
+hold-up is outside the model's range. The check runs only for a deck with the hold-up on. Two measures, over
+the cycle's logged times and the packed cells:
+
+- **(a)** $L / L_{max}$, with $L_{max}$ the leaf `condensation.holdup.max_holdup` or, at 0 (auto, the
+  default), the pore volume the adsorbed phase does not fill,
+  $L_{max} = \max[(1 - \varepsilon_b)\,\varepsilon_p\,\rho_{L,sat}(T_s) - \rho_b\,q_c,\ 0]$ per cell;
+- **(b)** the liquid volume fraction of the bed's void, $L / \rho_{L,sat}(T_s) / \varepsilon_t$.
+
+$T_s$ is the solid temperature, $\rho_{L,sat}$ the saturated-liquid molar density and $q_c$ the adsorbed loading
+of the condensing component. It fires when (a) passes 1 or (b) passes 0.01 (1 %, a stated threshold to be tuned
+against measured in-bed condensation). The value is the measure that passed, (a) first; the message names the
+measure, the component, the cell and its height, the step and the time in the step. The measures of each cycle
+are `liquid_holdup_ratio` and `liquid_volume_fraction` in `sim.run_health().cycles` (NaN without a hold-up).
+A cell holding less than $10^{-6}$ mol m⁻³ (the unknown's absolute tolerance) counts as dry.
+
+`SUPERSATURATION` is unchanged when the hold-up is on: it still reports a gas above its saturation pressure.
+
+Suspects: the water (or other vapour) content and temperature of the feed and of `initial.y`; a cold bed,
+jacket or ambient; `condensation.holdup.max_holdup`. What to do: lower the vapour content of the feed, or raise
+the bed temperature; treat results after the warning as outside the model's range.
+
 ## Thresholds
 
 The thresholds come from the engine's own decks: every one of the 40 bundled example decks (which include
@@ -161,6 +190,7 @@ was measured on all 60 bundled example decks, and the table gives its margin all
 | `STEP_RETRIES` | rejected attempts per accepted step, per cycle | 0.078 (Perez2019_B) | 0.25 | 3.2 |
 | `REACTION_STIFF` | steps shorter than $10^{-4}$ s at a reacting cell, per cycle step | 0 (no example deck has a reaction) | 100 | |
 | `SUPERSATURATION` | relative saturation $y_i P / p_{sat,i}(T)$, gas or wall | 0.49 (Illustrative_Humid_DAC_Breakthrough, water) | 1 | 2.0 |
+| `LIQUID_HOLDUP` | $L / L_{max}$; liquid volume fraction of the void | $1.1 \times 10^{-3}$; $6.4 \times 10^{-4}$ (Illustrative_Humid_DAC_TVSA_Holdup, the only deck with a hold-up) | 1; 0.01 | 900; 16 |
 
 Distribution over the decks (the largest value of each deck):
 
@@ -173,6 +203,11 @@ Distribution over the decks (the largest value of each deck):
   water at 293.15 K and 1 atm), the only deck with water. Carbon dioxide, the one other component below its
   critical temperature in these decks, reaches at most 0.20 (Streb2021_A5) and 0.17 (Casas 2012 at 15 bar);
   most decks stay below 0.02.
+- Liquid hold-up (*New in 0.19*): every deck without the hold-up is silent by construction (the measures are NaN).
+  Illustrative_Humid_DAC_TVSA_Holdup, the only deck with it, condenses about 35 mol m⁻³ of bed near the feed end
+  in its chilled adsorption step: at most $L/L_{max} = 1.1 \times 10^{-3}$ and a liquid volume fraction of
+  $6.4 \times 10^{-4}$ over its run to CSS. The 1 % volume threshold is not set from the decks: it is a stated
+  limit, to be tuned against measured in-bed condensation.
 
 The broken cases in `core/test/integration/test_run_health.cpp` sit well past the thresholds: a manufactured
 CO2 sink in the component balance only (the sum drifts), the same sink in the overall balance too (a leak:

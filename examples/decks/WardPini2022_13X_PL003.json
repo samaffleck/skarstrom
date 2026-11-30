@@ -654,7 +654,7 @@
             }
         },
         "Fluid": {
-            "cereal_class_version": 5,
+            "cereal_class_version": 6,
             "Components": [
                 "CarbonDioxide",
                 "Nitrogen"
@@ -714,10 +714,26 @@
                 "Value": 0.001,
                 "Expression": "0.001",
                 "DisplayUnitIndex": 0
+            },
+            "Holdup_Components": [],
+            "Holdup_Rate_Multiplier": {
+                "Value": 1.0,
+                "Expression": "1",
+                "DisplayUnitIndex": 0
+            },
+            "Holdup_Evaporation_Holdup": {
+                "Value": 0.001,
+                "Expression": "0.001",
+                "DisplayUnitIndex": 0
+            },
+            "Holdup_Max_Holdup": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
             }
         },
         "Initial_Conditions": {
-            "cereal_class_version": 4,
+            "cereal_class_version": 5,
             "Initial_Temperature": {
                 "Value": 298.15,
                 "Expression": "298.15",
@@ -758,6 +774,11 @@
             ],
             "Adsorbed_Concentration": [],
             "Initial_Wall_Liquid_Film": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Initial_Liquid_Holdup": {
                 "Value": 0.0,
                 "Expression": "0",
                 "DisplayUnitIndex": 0
@@ -1820,7 +1841,7 @@
             },
             "Maximum_Log_Points_Per_Step": 200,
             "Warnings": {
-                "cereal_class_version": 6,
+                "cereal_class_version": 7,
                 "Pressure_Step_Change": true,
                 "Wall_Thickness": true,
                 "Design_Pressure": true,
@@ -1834,7 +1855,8 @@
                 "Outlet_Backflow": true,
                 "Reaction_Stiff": true,
                 "Connection_Pressure": true,
-                "Supersaturation": true
+                "Supersaturation": true,
+                "Liquid_Holdup": true
             },
             "Valve_Bed_Pressure": 0
         },

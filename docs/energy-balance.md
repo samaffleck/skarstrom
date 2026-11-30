@@ -206,6 +206,38 @@ The sign convention is the opposite of the heat of adsorption's: an exothermic r
 
 Under LTE $Q_r$ enters the single energy equation; under LTNE it is released on the catalyst, in the solid equation. $Q_r$ is 0 in a void region and in an isothermal run.
 
+## Condensation on the solid (liquid hold-up)
+
+!!! note "New in 0.19"
+    The heat of the liquid hold-up on the solid. Not validated against measured in-bed condensation.
+
+When a component condenses on the solid ([Condensation on the solid](mass-balance.md#condensation-on-the-solid-liquid-hold-up)), the hold-up $L$ [mol per m³ of bed] adds its heat capacity to the bed and releases its latent heat there. The liquid has the [wall film](wall-energy-balance.md#liquid-film-on-the-inner-wall)'s enthalpy, $h_v(T_s) - \Delta h_v(T_s)$, at the solid temperature $T_s$.
+
+**LTE** (one temperature $T = T_s$). The bed heat capacity of the [LTE balance](#local-thermal-equilibrium-lte) and its source become
+
+$$
+C_{bed} \to C_{bed} + L\,C_{p,L}(T), \qquad S_e \to S_e + \Delta h_v(T)\,\frac{\partial L}{\partial t}
+$$
+
+**LTNE.** The hold-up sits on the solid: the [solid balance](#local-thermal-non-equilibrium-ltne) takes
+
+$$
+C_{solid} \to C_{solid} + L\,C_{p,L}(T_s), \qquad S_e \to S_e + \left[\Delta h_v(T_s) + \int_{T_s}^{T_g} C_{p,v}\,dT\right]\frac{\partial L}{\partial t}
+$$
+
+The integral is the vapour's sensible heat between the gas temperature, at which it leaves the gas, and the solid temperature, at which it condenses. The gas balance takes no term: it is in temperature form, and a sink at the gas temperature leaves it unchanged (as for the wall film, [Liquid film on the inner wall](wall-energy-balance.md#liquid-film-on-the-inner-wall)).
+
+$\Delta h_v(T) = R T^2\,\mathrm{d}\ln p_{sat}/\mathrm{d}T$ is the latent heat on the vapour-pressure curve that sets the saturation (Clausius–Clapeyron, `LatentHeatOfVaporisation`), so the condensation equilibrium and its heat agree; it is 0 at and above the critical temperature. $C_{p,L}$ is the heat capacity of the saturated liquid (`LiquidHeatCapacity`, [liquid properties](equation-of-state.md#liquid-properties-and-latent-heat)). Evaporation is the same term with $\partial L/\partial t < 0$: it cools the bed. The energy of the gas, the solid and the hold-up is conserved; the verification test `test_liquid_holdup.cpp` checks it to $2\times10^{-3}$ of the latent heat, and that a rigid closed cell warms by $(C_{bed} + L C_{p,L})\,\mathrm{d}T = (\Delta h_v - R T)\,\mathrm{d}n$ to first order.
+
+| Symbol | Description | Unit |
+|--------|-------------|------|
+| $L$ | Liquid hold-up on the solid, per m³ of bed | mol m⁻³ |
+| $C_{p,L}$ | Heat capacity of the saturated liquid at $T_s$ | J mol⁻¹ K⁻¹ |
+| $\Delta h_v$ | Latent heat of vaporisation at $T_s$ | J mol⁻¹ |
+| $C_{p,v}$ | Ideal-gas heat capacity of the vapour | J mol⁻¹ K⁻¹ |
+
+In an [isothermal run](#isothermal-mode) the hold-up still takes and gives back moles, at the isothermal temperature, with no energy terms.
+
 ## Isothermal mode
 
 Many validation cases and short-cut studies assume an isothermal column. Selecting **Isothermal** removes the fluid, solid and wall temperatures from the set of unknowns altogether and holds them at

@@ -100,6 +100,7 @@ from .model import (
     Cycle,
     EnergyBalance,
     EnergySource,
+    Holdup,
     Endpoint,
     Reaction,
     Fluid,
@@ -159,6 +160,7 @@ __all__ = [
     "Flow",
     "Fluid",
     "Condensation",
+    "Holdup",
     "Info",
     "InitialConditions",
     "Isotherm",
@@ -887,7 +889,8 @@ class Simulation:
 
     @property
     def condensation(self) -> Condensation:
-        """Condensation models: ``condensation.wall_film`` (a static liquid film on the inner wall)."""
+        """Condensation models: ``condensation.wall_film`` (a static liquid film on the inner wall) and
+        ``condensation.holdup`` (an immobile liquid hold-up on the solid)."""
         return _model._group(self, Condensation, "condensation")
 
     @property

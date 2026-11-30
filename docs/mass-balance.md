@@ -146,6 +146,70 @@ print(sim["initial.wall_liquid_film"])
 
 - T. H. Chilton and A. P. Colburn, "Mass transfer (absorption) coefficients: prediction from data on heat transfer and fluid friction", Ind. Eng. Chem. 26 (1934) 1183–1187, doi:10.1021/ie50299a012.
 
+### Condensation on the solid (liquid hold-up)
+
+!!! note "New in 0.19"
+    The liquid hold-up on the solid: `condensation.holdup.*`, `initial.liquid_holdup`, the bulk series `liquid_holdup` and the [LIQUID_HOLDUP](run-health.md#liquid_holdup) warning.
+
+!!! warning "Not validated against measured in-bed condensation"
+    The verification tests (`core/test/validation/test_liquid_holdup.cpp`) check the model's own mass and energy balances and limits. No measured in-bed condensation data have been compared yet.
+
+A vapour can also condense in the packed bed itself, on the solid. One component of the deck can be switched to do so (`condensation.holdup.enabled[Water] = true`; the default is off for every component, and a deck that leaves it off is unchanged). Each packed cell then holds an **immobile liquid hold-up** $L$ [mol per m³ of bed], a differential unknown (0 in void cells; logged as the bulk series `liquid_holdup`). It uses the rate law and the smooth switch of the [wall film](#condensation-on-the-wall), with the solid's film coefficient in place of the wall's:
+
+$$
+\frac{\partial L}{\partial t} = k_c\,a_v\,F\!\left(c_w - c_{sat},\,L\right), \qquad
+c_w = \frac{y_c P}{R T}, \qquad c_{sat} = \frac{p_{sat}(T_s)}{R T}
+$$
+
+$T_s$ is the solid temperature ($T$ in local thermal equilibrium, the solid temperature in LTNE), and $c_{sat}$ is on the gas temperature's basis, as for the wall film. $F$ is the switched driving force of the wall film, with $L_\varepsilon$ in mol m⁻³ (`condensation.holdup.evaporation_holdup`, default $10^{-3}$ mol m⁻³): condensation is always allowed, evaporation only while a hold-up is present, and $L$ does not go below zero.
+
+**Rate.** $a_v$ is the gas–solid area per bed volume (6 (1 − ε_b)/d_p in a packed layer, the channel wall area per bed volume in a structured layer) and $k_c$ the film coefficient of the [mass-transfer models](kinetic-models.md):
+
+$$
+k_c = f_c\,\frac{Sh\,D_{c,m}}{l}
+$$
+
+with $Sh$ the layer's film Sherwood number ([Transport Correlations](transport-correlations.md)), $D_{c,m}$ the mixture diffusivity of the condensing component and $l = d_p$ in a packed layer or the channel hydraulic diameter in a structured (monolith, laminate) layer. $f_c$ is `condensation.holdup.rate_multiplier` (default 1). The time constant $1/(k_c a_v)$ is short (well under a second in a packed bed), so the gas leaves a condensing zone at saturation.
+
+**Sink.** Per unit bed volume the sink of gas is $S_L = \partial L/\partial t$ (already per bed volume, unlike the wall film's $4/d_i$ factor). It enters the component balance of the condensing component and the overall balance in the same place as the wall film's $S_w$ and the adsorption term. When the wall film and the hold-up are both on, they must condense the same component (a deck check), and their sinks add.
+
+The heat of condensation is released in the bed (LTE) or on the solid (LTNE): see [Condensation on the solid](energy-balance.md#condensation-on-the-solid-liquid-hold-up). The column inventory of the KPI and cycle mole balances counts the hold-up ($V L$ per cell), so the cycle water balance closes and `MASS_BALANCE_STUCK` stays silent.
+
+| Symbol | Description | Unit | Registry path |
+|--------|-------------|------|---------------|
+| $L$ | Liquid hold-up on the solid, per m³ of bed | mol m⁻³ | initial value `initial.liquid_holdup` (default 0, every packed cell) |
+| $k_c$ | Film mass-transfer coefficient | m s⁻¹ | |
+| $a_v$ | Gas–solid area per bed volume | m⁻¹ | |
+| $f_c$ | Rate multiplier | – | `condensation.holdup.rate_multiplier` (default 1) |
+| $L_\varepsilon$ | Evaporation hold-up of the switch | mol m⁻³ | `condensation.holdup.evaporation_holdup` (default 10⁻³) |
+| $L_{max}$ | Hold-up of the LIQUID_HOLDUP warning | mol m⁻³ | `condensation.holdup.max_holdup` (default 0 = auto) |
+| $S_L$ | Hold-up sink of gas per bed volume | mol m⁻³ s⁻¹ | |
+
+**Maximum hold-up.** $L_{max}$ does not limit $L$ in the equations: it is the threshold of the [LIQUID_HOLDUP](run-health.md#liquid_holdup) run-health warning. At 0 (auto) it is the pore volume that the adsorbed phase does not fill, per cell,
+
+$$
+L_{max} = \max\!\left[(1 - \varepsilon_b)\,\varepsilon_p\,\rho_{L,sat}(T_s) - \rho_b\,q_c,\; 0\right]
+$$
+
+with $\rho_{L,sat}$ the saturated-liquid molar density ([liquid properties](equation-of-state.md#liquid-properties-and-latent-heat)) and $q_c$ the adsorbed loading of the condensing component.
+
+Limits of the model:
+
+- $L$ is only the condensate **above saturation**. Capillary condensation below saturation stays in the isotherm (for example the GAB water isotherm); there is no Kelvin pore filling.
+- The hold-up is **immobile**: it does not drain or flow, does not reduce the gas void, does not block the uptake of CO₂ or any other component, and other gases do not dissolve in it.
+- The water-coupled CO₂ isotherm kinds read the adsorbed water loading $q_w$ only, never $L$.
+- One component condenses (a deck check refuses a second). It must have a saturation curve and liquid data.
+- The [SUPERSATURATION](run-health.md) check is unchanged: it still reports a gas above its saturation pressure, which a hold-up brings back towards saturation.
+
+```python
+import skarstrom as sk
+
+sim = sk.examples.Illustrative_Humid_DAC_TVSA_Holdup.load()
+holdup = sim.condensation.holdup
+print(holdup.enabled["Water"], holdup.rate_multiplier, holdup.evaporation_holdup, holdup.max_holdup)
+print(sim["initial.liquid_holdup"])
+```
+
 ### Inlet and outlet conditions
 
 At an **inlet** the boundary condition is of the Danckwerts type: the total flux of each component entering the bed (convection plus dispersion) equals the feed's,

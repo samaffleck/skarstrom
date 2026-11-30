@@ -551,6 +551,11 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
         w(f"{name}.condensation.wall_film.enabled[{c!r}] = {_literal(sim, path)}")
     for f in film.fields:
         w(f"{name}.condensation.wall_film.{f} = {_literal(sim, film.path(f))}")
+    holdup = sim.condensation.holdup
+    for c, path in holdup.enabled._paths.items():
+        w(f"{name}.condensation.holdup.enabled[{c!r}] = {_literal(sim, path)}")
+    for f in holdup.fields:
+        w(f"{name}.condensation.holdup.{f} = {_literal(sim, holdup.path(f))}")
 
     w("")
     w("# ---- adsorbents -----------------------------------------------------------------")
