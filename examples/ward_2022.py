@@ -7,13 +7,13 @@ solver settings. Every value is set explicitly, with its unit, so this file is
 also a template for a breakthrough simulation of your own.
 
 Each case is run and the outlet CO2 mole fraction and the thermocouple at
-z = 0.0715 m are compared with the digitised experiments (core/data/ward_2022/).
+z = 0.0715 m are compared with the measured circles of Fig. 2 (core/data/ward_2022/).
 The breakthrough time (outlet y_CO2 = 0.5) is set against the 95 % credibility
 interval of the paper's own model (Table 10).
 
-The decks use the paper's model with four values calibrated against the digitised
-curves (ambient temperature, site-2 capacity, dispersion factor and the inside heat
-transfer coefficient; core/test/papers/ward_2022/README.md, "Calibration").
+The decks use the paper's model forms and values; nothing is fitted. The one
+assumption is the ambient and wall-end temperature, 293 K (Table 1 prints 291.4 K;
+core/test/papers/ward_2022/README.md).
 
     python examples/ward_2022.py                 # all three flow rates
     python examples/ward_2022.py --case 100      # the fastest single case
@@ -34,20 +34,22 @@ import _common as c
 import skarstrom as sk
 from skarstrom import ureg as u  # pint units: 3.2 * u.cm, 40.98 * u.kJ / u.mol
 
-# The three experiments differ only in the CO2 feed flow, in the bed-to-wall
-# heat transfer coefficient fitted for each flow and in the paper's dispersion
-# coefficient (core/test/papers/ward_2022/ward_2022.cpp).
-#
-# Calibrated values (core/test/papers/ward_2022/README.md, "Calibration"): fitted to
-# the digitised outlet and thermocouple curves of all three flows together. Each
-# replaces the paper value in its comment.
-AMBIENT = 293.0 * u.K           # T_a and the wall ends; Table 1: 291.4 K (the thermocouple settles at 293 K)
-SITE2_CAPACITY = 5.89           # q_s,2 [mol/kg]; Table 2: 6.04 (Table 7 95 % CI [5.64, 6.42])
-DISPERSION_FACTOR = 3.75        # multiplies Eq. 4; Sect. 3.2: 4
-FLOW_RATES = {                  # internal_htc: Table 6 gives 77.5, 57.9 and 45.2 W/(m2 K)
-    "50":  dict(feed_flow=50 * u.cm**3 / u.min,  internal_htc=97.3 * u.W / (u.m**2 * u.K)),
-    "100": dict(feed_flow=100 * u.cm**3 / u.min, internal_htc=81.5 * u.W / (u.m**2 * u.K)),
-    "200": dict(feed_flow=200 * u.cm**3 / u.min, internal_htc=69.0 * u.W / (u.m**2 * u.K)),
+# The three experiments differ only in the CO2 feed flow and in the quantities that
+# depend on it: the bed-to-wall heat transfer coefficient the paper fitted for each
+# flow (Table 6), its LDF coefficient (Eqs. 6-7), its axial thermal conductivity
+# (Eqs. 8-10) and its dispersion coefficient (Eq. 4). The LDF coefficient and the
+# conductivity are the paper's formulas evaluated with the constants of Table 1, to
+# 4 significant figures (core/test/papers/ward_2022/ward_2022.cpp checks them).
+AMBIENT = 293.0 * u.K           # assumption: T_a and the wall ends; Table 1 prints 291.4 K (README)
+SITE2_CAPACITY = 6.04           # q_s,2 [mol/kg], Table 2
+DISPERSION_FACTOR = 4.0         # multiplies Eq. 4, Sect. 3.2
+FLOW_RATES = {
+    "50":  dict(feed_flow=50 * u.cm**3 / u.min,  internal_htc=77.5 * u.W / (u.m**2 * u.K),
+                ldf=4.930 / u.s, axial_conductivity=0.09363 * u.W / (u.m * u.K)),
+    "100": dict(feed_flow=100 * u.cm**3 / u.min, internal_htc=57.9 * u.W / (u.m**2 * u.K),
+                ldf=5.257 / u.s, axial_conductivity=0.1038 * u.W / (u.m * u.K)),
+    "200": dict(feed_flow=200 * u.cm**3 / u.min, internal_htc=45.2 * u.W / (u.m**2 * u.K),
+                ldf=5.635 / u.s, axial_conductivity=0.1240 * u.W / (u.m * u.K)),
 }
 DECKS = {q: f"Ward2022_Q{q}ccm" for q in FLOW_RATES}   # the shipped deck of each case
 Z_TC = 0.0715  # thermocouple position [m]
@@ -56,8 +58,8 @@ SPEED = {"50": "low", "100": "medium", "200": "high"}
 
 
 def paper_dispersion(feed_flow) -> float:
-    """Ward & Pini's dispersion coefficient [m2/s] for one feed flow, with the calibrated factor:
-    DISPERSION_FACTOR x (0.7 D_m + v_F r_p) (the paper uses 4)."""
+    """Ward & Pini's dispersion coefficient [m2/s] for one feed flow:
+    DISPERSION_FACTOR x (0.7 D_m + v_F r_p) (Eq. 4 and Sect. 3.2)."""
     Dm, rp, Di, eb = 0.605e-5, 1.5e-3, 0.0189, 0.456
     # Computed exactly as the paper test that writes the shipped decks does (PaperDispersion in
     # core/test/papers/ward_2022/ward_2022.cpp): the engine's pi (adsim::constants::kPI, 15 digits,
@@ -70,7 +72,7 @@ def paper_dispersion(feed_flow) -> float:
     return DISPERSION_FACTOR * (0.7 * Dm + vF * rp)
 
 
-def add_activated_carbon(sim: sk.Simulation) -> sk.Adsorbent:
+def add_activated_carbon(sim: sk.Simulation, ldf) -> sk.Adsorbent:
     """The activated carbon of the lab-scale rig (Tables 1, 2 and 6 of the paper)."""
     ads = sim.add_adsorbent(
         "Activated Carbon",
@@ -85,11 +87,12 @@ def add_activated_carbon(sim: sk.Simulation) -> sk.Adsorbent:
                           "m2": SITE2_CAPACITY * u.mol / u.kg,  "b2": 3.32e-6 * u.m**3 / u.mol, "q2": 20.367 * u.kJ / u.mol},
     }, components=["CarbonDioxide"])
     ads.set_isotherm("inert", components=["Helium"])
-    # Linear driving force; the CO2 coefficient from the Haynes (1973) macropore correlation.
-    ads.set_rate_model("CarbonDioxide", "ldf", "haynes", tortuosity=3.0, macropore_void_fraction=0.59)
+    # Linear driving force; the paper's CO2 coefficient (Eqs. 6-7: film and macropore resistances).
+    ads.set_rate_model("CarbonDioxide", "ldf", "constant", k=ldf)
     ads.set_rate_model("Helium", "ldf", "constant", k=0 / u.s)
-    # The paper's energy balance releases -dU_1 + R T per mole adsorbed (Eq. A4), at T_F = 293 K.
-    ads.heat_of_adsorption["CarbonDioxide"] = (29980.0 + 8.314462618 * 293.0) * u.J / u.mol
+    # -dU_1 of Table 2; with the isosteric_rt convention the engine releases -dU + R T at the
+    # local temperature, as the paper's energy balance does (Eq. A4).
+    ads.heat_of_adsorption["CarbonDioxide"] = 29980.0 * u.J / u.mol
     ads.heat_of_adsorption["Helium"] = 0 * u.J / u.mol
     return ads
 
@@ -108,7 +111,7 @@ def build(case: str) -> sk.Simulation:
     sim.add_component("CarbonDioxide")
     sim.add_component("Helium")                                # the CO2/He experiment (Sect. 2)
     sim.fluid.adsorbed_heat_capacity_mode = "constant"
-    sim.fluid.heat_of_adsorption_convention = "isosteric"
+    sim.fluid.heat_of_adsorption_convention = "isosteric_rt"
     sim.fluid.adsorbed_heat_capacity["CarbonDioxide"] = 36.96 * u.J / (u.mol * u.K)
     sim.fluid.adsorbed_heat_capacity["Helium"] = 0 * u.J / (u.mol * u.K)
     # Table 1: one constant 840 J/(kg K) for the gas, given to each component per mole with its
@@ -118,11 +121,11 @@ def build(case: str) -> sk.Simulation:
     sim.fluid.gas_heat_capacity["Helium"] = 840.0 * 4.002602e-3 * u.J / (u.mol * u.K)
 
     # ---- adsorbent -------------------------------------------------------------------
-    add_activated_carbon(sim)
+    add_activated_carbon(sim, cfg["ldf"])
 
     # ---- column: 0.286 m x 18.9 mm tube ---------------------------------------------------
     sim.bed.set_shape("cylinder", diameter=18.9 * u.mm)
-    sim.bed.ambient_temperature = AMBIENT                       # calibrated (Table 1: 291.4 K)
+    sim.bed.ambient_temperature = AMBIENT                       # assumption (Table 1: 291.4 K)
     sim.bed.set_thermal_equilibrium("lte")                     # gas and solid at one temperature
     sim.bed.set_particle_heat_transfer("constant", particle_htc=100 * u.W / (u.m**2 * u.K))
     for void in (sim.bed.bottom_void, sim.bed.top_void):       # no dead volume at the column ends
@@ -135,12 +138,12 @@ def build(case: str) -> sk.Simulation:
     sim.wall.thickness = 0.00325   # 3.25 mm, in m as the deck stores it (3.25 * u.mm converts to 0.0032500000000000003)
     sim.wall.set_boundary("fixed", fixed_temperature=AMBIENT)       # Table 4: wall ends at T_a
 
-    layer = sim.add_layer("Activated Carbon", composition={"Activated Carbon": 1.0}, momentum="ergun",
+    layer = sim.add_layer("Activated Carbon", composition={"Activated Carbon": 1.0}, momentum="blake_kozeny",
                           length=0.286 * u.m, cells=60, bed_void_fraction=0.456, particle_diameter=3 * u.mm)
     # The paper's dispersion: Eq. 4, D_L = 0.7 D_m + v_F r_p (D_m = 0.605e-5 m2/s, Table 1), times the
     # factor 4 fitted to the outlet composition (Sect. 3.2); a constant per flow rate.
     layer.set_dispersion("constant", dispersion_coefficient=paper_dispersion(cfg["feed_flow"]) * u.m**2 / u.s)
-    layer.set_heat_dispersion("yagi_kunii")                    # axial conductivity from Yagi & Kunii
+    layer.set_heat_dispersion("constant", heat_dispersion_coefficient=cfg["axial_conductivity"])  # Eqs. 8-10
     layer.set_internal_heat_transfer("constant", internal_htc=cfg["internal_htc"])
     # Wall to ambient by natural convection, Holman correlation Nu = c Re^m Pr^n.
     layer.set_external_heat_transfer("holman", holman_c=0.027, holman_m=0.8, holman_n=1 / 3,

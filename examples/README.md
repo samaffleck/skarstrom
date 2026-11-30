@@ -27,8 +27,8 @@ figure per case through one helper, `_common.breakthrough_figure`: outlet compos
 on the left, thermocouple temperature(s) on the right, measured points as markers,
 Skarstrom as lines and, for Nguyen 2022, the paper's own model as dashed lines. The
 header gives the conditions, the front-time, curve (NRMSE) and thermocouple (RMSE)
-metrics of the table, and says which results are calibrated (Ward: fitted to the same
-curves; Streb: calibrated on A3; Nguyen: nothing fitted). The series palette is
+metrics of the table, and says which results are calibrated (Ward: nothing fitted, the
+paper's values; Streb: calibrated on A3; Nguyen: nothing fitted). The series palette is
 defined once in `_common.py`.
 
 Options common to every script (`optimise_nsga2.py` and `perez_2019_case_study_optimise.py` have `--pop`, `--gen` and
@@ -58,7 +58,7 @@ configuration).
 | [`illustrative_humid_dac_tvsa.py`](illustrative_humid_dac_tvsa.py) | `Illustrative_Humid_DAC_TVSA` | Illustrative humid DAC TVSA on APDES-NFC whose cooling step crosses water saturation at the wall, to CSS | — (KPIs, CSS status, the SUPERSATURATION warning and the gas and wall relative saturation) | 5 s |
 | [`five_step_product_purge.py`](five_step_product_purge.py) | `FiveStepProductPurge` | CO₂/N₂ VSA template with product purge | — (CSS status, integrator statistics) | 4 s |
 | [`optimise_nsga2.py`](optimise_nsga2.py) | `Perez2019_A` | NSGA-II search (pymoo) of feed time and evacuation pressure, each candidate run to CSS in a process pool | — (the CO₂ purity / recovery Pareto front) | about 10 min (estimated: 60 runs of about 30 s, 4 cores) |
-| [`calibrate_ward_2022.py`](calibrate_ward_2022.py) | `Ward2022_Q50ccm`, `_Q100ccm`, `_Q200ccm` | `skarstrom.calibrate`: the three breakthrough runs fitted together (shared q_s,2 and dispersion factor, one h_in per flow), the reproducible method of the decks' calibration | the hand calibration (`core/test/papers/ward_2022/README.md`) | 40 s (`--quick`: 3 s) |
+| [`calibrate_ward_2022.py`](calibrate_ward_2022.py) | `Ward2022_Q50ccm`, `_Q100ccm`, `_Q200ccm` | `skarstrom.calibrate`: the three breakthrough runs fitted together to the measured curves (shared q_s,2 and dispersion factor, one h_in per flow) | the paper's values and the earlier hand calibration (`core/test/papers/ward_2022/README.md`) | 40 s (`--quick`: 3 s) |
 | [`calibrate_cycle_kpis.py`](calibrate_cycle_kpis.py) | `Perez2019_A` | `skarstrom.calibrate` against per-cycle purity and recovery (KPI observables): a twin experiment that fits the CO₂ affinity and the bed voidage back | the values that made the data | 30 s (`--quick`: 13 s) |
 
 Runtimes: wall-clock time of a full run of each script (all cases, to cyclic

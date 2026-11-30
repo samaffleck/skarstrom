@@ -57,8 +57,8 @@
                                                                     "DisplayUnitIndex": 0
                                                                 },
                                                                 "Macropore_Void_Fraction": {
-                                                                    "Value": 0.59,
-                                                                    "Expression": "0.59",
+                                                                    "Value": 0.35,
+                                                                    "Expression": "0.35",
                                                                     "DisplayUnitIndex": 0
                                                                 },
                                                                 "Molecular_Diffusion_Coefficient": {
@@ -93,17 +93,17 @@
                                                                 },
                                                                 "Resistances": {
                                                                     "cereal_class_version": 2,
-                                                                    "Film": true,
-                                                                    "Macropore": true,
+                                                                    "Film": false,
+                                                                    "Macropore": false,
                                                                     "Knudsen": false,
                                                                     "Micropore": false,
-                                                                    "Lumped": false,
-                                                                    "Molecular": true
+                                                                    "Lumped": true,
+                                                                    "Molecular": false
                                                                 },
                                                                 "Capacity_Factor_Mode": 0,
                                                                 "Mass_Transfer_Coefficient": {
-                                                                    "Value": 0.5,
-                                                                    "Expression": "0.5",
+                                                                    "Value": 5.635,
+                                                                    "Expression": "5.635",
                                                                     "DisplayUnitIndex": 0
                                                                 },
                                                                 "Activation_Energy": {
@@ -220,8 +220,8 @@
                                 {
                                     "key": "CarbonDioxide",
                                     "value": {
-                                        "Value": 32416.137547074,
-                                        "Expression": "32416.137547074",
+                                        "Value": 29980.0,
+                                        "Expression": "2.998e+04",
                                         "DisplayUnitIndex": 0
                                     }
                                 },
@@ -288,8 +288,8 @@
                                                                 "DisplayUnitIndex": 0
                                                             },
                                                             "IP_m2": {
-                                                                "Value": 5.89,
-                                                                "Expression": "5.89",
+                                                                "Value": 6.04,
+                                                                "Expression": "6.04",
                                                                 "DisplayUnitIndex": 0
                                                             },
                                                             "IP_b2": {
@@ -432,7 +432,7 @@
                             "Expression": "0.003",
                             "DisplayUnitIndex": 0
                         },
-                        "Momentum_Model": 1,
+                        "Momentum_Model": 2,
                         "Layer_Equations": {
                             "cereal_class_version": 1,
                             "Dispersion_Model": {
@@ -446,8 +446,8 @@
                                             "cereal_class_version": 0
                                         },
                                         "Constant_Longitudinal_Dispersion": {
-                                            "Value": 0.00016244377540881112,
-                                            "Expression": "0.00016244377540881112",
+                                            "Value": 0.0001732733604360652,
+                                            "Expression": "0.0001732733604360652",
                                             "DisplayUnitIndex": 0
                                         }
                                     }
@@ -455,13 +455,18 @@
                             },
                             "Heat_Dispersion_Model": {
                                 "polymorphic_id": 2147483654,
-                                "polymorphic_name": "adsim::HeatDispersionModelYagiandKunii",
+                                "polymorphic_name": "adsim::HeatDispersionModelConstant",
                                 "ptr_wrapper": {
                                     "valid": 1,
                                     "data": {
                                         "cereal_class_version": 1,
                                         "value0": {
                                             "cereal_class_version": 0
+                                        },
+                                        "Constant_Longitudinal_Heat_Dispersion": {
+                                            "Value": 0.124,
+                                            "Expression": "0.124",
+                                            "DisplayUnitIndex": 0
                                         }
                                     }
                                 }
@@ -477,8 +482,8 @@
                                             "cereal_class_version": 0
                                         },
                                         "Gas_Wall_Heat_Transfer_Coefficient": {
-                                            "Value": 69.0,
-                                            "Expression": "69",
+                                            "Value": 45.2,
+                                            "Expression": "45.2",
                                             "DisplayUnitIndex": 0
                                         }
                                     }
@@ -675,7 +680,7 @@
                 }
             ],
             "Adsorbed_Heat_Capacity_Mode": 0,
-            "Heat_Of_Adsorption_Convention": 0,
+            "Heat_Of_Adsorption_Convention": 2,
             "Gas_Heat_Capacity_Mode": 1,
             "Gas_Heat_Capacity": [
                 {
@@ -882,16 +887,16 @@
                                 "Cycle_Endpoint_Summary": {
                                     "cereal_class_version": 1,
                                     "Is_Valid": true,
-                                    "Total_Moles": 0.3209832467915955,
-                                    "Average_Temperature": 293.5843796049177,
+                                    "Total_Moles": 0.31905437320240206,
+                                    "Average_Temperature": 293.9965274780154,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.9952952712478354
+                                            "value": 0.9952668374375931
                                         },
                                         {
                                             "key": "Helium",
-                                            "value": 0.004704728752164709
+                                            "value": 0.00473316256240677
                                         }
                                     ],
                                     "Source_Cycle_Index": 0
@@ -966,8 +971,8 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 0.41049630292137886,
-                                                        "Average_Temperature": 292.9999999999998,
+                                                        "Total_Moles": 0.410495427807432,
+                                                        "Average_Temperature": 292.99999999999985,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "Helium",
@@ -1446,7 +1451,7 @@
         "System_Information": {
             "cereal_class_version": 0,
             "Title": "Ward 2022 - 200 ccm Flow Rate",
-            "Description": "CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is initially saturated with helium and then fed with pure CO2. The adsorbent uses a dual-site Langmuir isotherm model and Haynes linear driving force model for mass transfer. The simulation includes coupled heat and mass transfer effects with wall heat transfer. Experimental breakthrough data is included and can be plotted to validate the solver performance. The ambient temperature, the site-2 capacity, the dispersion factor and the inside heat transfer coefficient are calibrated against that data (see the validation page). This configuration tests the high flow rate condition (200 ccm/min) of three flow rates studied.",
+            "Description": "CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is initially saturated with helium and then fed with pure CO2. The adsorbent uses the paper's dual-site Langmuir isotherm and its linear driving force coefficient (Eqs. 6-7). The simulation includes coupled heat and mass transfer effects with wall heat transfer. The measured outlet composition, thermocouple and outlet flow of Fig. 2 are included as experimental data. Every value is the paper's own (nothing is fitted to the data); the ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K). This configuration tests the high flow rate condition (200 ccm/min) of three flow rates studied.",
             "Author": "Sam Affleck",
             "Version": 3
         },

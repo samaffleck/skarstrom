@@ -1,11 +1,10 @@
 """Calibrate the Ward 2022 breakthrough decks against the measured curves with skarstrom.calibrate.
 
-The shipped Ward 2022 decks (``Ward2022_Q50ccm``, ``_Q100ccm``, ``_Q200ccm``) were
-calibrated by hand: a weighted least-squares fit of the three breakthrough runs
-together to the digitised outlet CO2 mole fraction and the thermocouple at
-z = 0.0715 m (core/test/papers/ward_2022/README.md, "Calibration"). This script
-does the same fit with the calibration API, so it is the reproducible method of
-that calibration and a template for a fit of your own:
+The shipped Ward 2022 decks (``Ward2022_Q50ccm``, ``_Q100ccm``, ``_Q200ccm``) use the
+paper's values; nothing in them is fitted. They carry the measured outlet CO2 mole
+fraction and the thermocouple at z = 0.0715 m (the open circles of the paper's
+Fig. 2). This script fits the three breakthrough runs together to those
+measurements with the calibration API, as a template for a fit of your own:
 
 - three cases, one per flow rate (50, 100, 200 cm3/min), each with its two bound
   datasets (the decks carry them, ``sim.experimental_data``);
@@ -15,11 +14,15 @@ that calibration and a template for a fit of your own:
 - shared parameters: q_s,2 of the CO2 isotherm and the factor on the paper's
   dispersion correlation (Eq. 4), the factor as a user variable that the three
   decks' dispersion coefficients use; the ambient and wall-end temperature, also
-  a shared user variable, is held at 293 K as in the hand calibration
+  a shared user variable, is held at the decks' 293 K
   (``--fit-ambient`` fits it too);
 - one inside heat transfer coefficient h_in per case;
 - the start at the paper's values (q_s,2 6.04 mol/kg, factor 4, h_in 77.5 / 57.9 /
-  45.2 W/(m2 K)), so the fit has to find the calibration, not confirm it.
+  45.2 W/(m2 K)), which are also the decks' values.
+
+The "hand" column of the printed table is an earlier hand calibration, which was
+fitted to the paper's model lines (digitised by mistake as the measurements;
+core/test/papers/ward_2022/README.md), kept for comparison.
 
     python examples/calibrate_ward_2022.py            # the full fit (60 cells, central differences)
     python examples/calibrate_ward_2022.py --quick    # coarse grid and budget: a look in seconds
@@ -53,7 +56,7 @@ SIGMA_T = 0.5    # assumed digitising error of the thermocouple [K]
 PAPER = {"q_s2": 6.04, "factor": 4.0, "h_in": {"50": 77.5, "100": 57.9, "200": 45.2}}
 HAND = {"q_s2": (5.89, 0.01), "factor": (3.75, 0.12),
         "h_in": {"50": (97.3, 6.6), "100": (81.5, 2.4), "200": (69.0, 1.1)}}
-DECK_FACTOR = 3.75   # the factor the shipped decks' dispersion coefficients carry
+DECK_FACTOR = 4.0    # the factor the shipped decks' dispersion coefficients carry (the paper's)
 
 Q_S2 = "adsorbent[1].isotherm[CarbonDioxide].m2"
 FACTOR = "variable[dispersion_factor]"
@@ -64,7 +67,7 @@ H_IN = "layer[1].internal_htc"
 def case(q: str, cells: int | None = None) -> cal.Case:
     """One flow rate: the shipped deck, made ready for the fit (in memory only)."""
     sim = c.load(DECKS[q])
-    # The deck's dispersion coefficient is 3.75 x Eq. 4 at this flow. Write it as
+    # The deck's dispersion coefficient is 4 x Eq. 4 at this flow. Write it as
     # dispersion_factor x Eq. 4, so one shared variable is the factor of all three decks.
     eq4 = sim.get("layer[1].dispersion_coefficient") / DECK_FACTOR
     sim.add_variable("dispersion_factor", DECK_FACTOR)

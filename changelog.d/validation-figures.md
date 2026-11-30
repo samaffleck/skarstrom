@@ -25,3 +25,14 @@
   lines); Streb CO2 fronts within 3 %, CH4 fronts 3-17 % late,
   thermocouples 7-16 K. The decks are unchanged; both READMEs list the
   open items.
+
+### Changed — Ward 2022 decks use the paper's values and model forms
+- The `Ward2022_Q50ccm`, `_Q100ccm` and `_Q200ccm` decks no longer carry
+  the 2026-11 calibration (it had been fitted to the paper's model lines).
+  They use the paper's values (q_s,2 6.04 mol/kg, the factor 4 on Eq. 4,
+  Table 6 h_in) and forms: the LDF coefficient of Eqs. 6-7 and the axial
+  conductivity of Eqs. 8-10 with Table 1's constants, Blake-Kozeny, and
+  -dU + RT at the local temperature (`isosteric_rt`). The ambient and
+  wall-end temperature stays 293 K, labelled as an assumption. Against the
+  measurements the front is 4.1-4.5 % late and the thermocouple RMSE
+  0.9-1.4 K. `examples/ward_2022.py` builds the new decks.

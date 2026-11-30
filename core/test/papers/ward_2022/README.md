@@ -59,15 +59,20 @@ experiment", "vs paper model"). The deck is still the one calibrated on the
 model lines; earlier sections of this README that call the curves "the
 experiment" or "measured" mean the model lines.
 
-**Against the measurements (2026-11-30).** The current deck and the paper's
-own values (nothing fitted: q_s,2 = 6.04 mol/kg, factor 4, Table 6 h_in),
-50 / 100 / 200 ccm:
+**Against the measurements (2026-11-30).** 50 / 100 / 200 ccm. The shipped
+decks are the last row: the paper's values and model forms, nothing fitted.
 
 | Deck | CO₂ front time error | Thermocouple RMSE | Outlet flow NRMSE |
 |---|---|---|---|
-| Current (calibrated on the model lines) | 2.8 / 3.5 / 5.6 % | 0.89 / 1.38 / 1.48 K | 0.22 / 0.18 / 0.10 |
-| Paper values, ambient 291.4 K (Table 1) | 7.4 / 7.3 / 7.1 % | 1.47 / 2.11 / 2.24 K | 0.31 / 0.20 / 0.11 |
-| Paper values, ambient 293 K | 4.5 / 4.3 / 4.2 % | 0.87 / 1.41 / 1.27 K | 0.26 / 0.19 / 0.08 |
+| Calibrated on the model lines (until 2026-11-30) | 2.8 / 3.5 / 5.6 % | 0.89 / 1.38 / 1.48 K | 0.22 / 0.18 / 0.10 |
+| Paper values, engine forms, ambient 291.4 K (Table 1) | 7.4 / 7.3 / 7.1 % | 1.47 / 2.11 / 2.24 K | 0.31 / 0.20 / 0.11 |
+| Paper values, engine forms, ambient 293 K | 4.5 / 4.3 / 4.2 % | 0.87 / 1.41 / 1.27 K | 0.26 / 0.19 / 0.08 |
+| **Paper values and forms, ambient 293 K (shipped)** | **4.5 / 4.2 / 4.1 %** | **0.88 / 1.41 / 1.28 K** | **0.26 / 0.19 / 0.07** |
+
+Against the paper's own model lines the shipped decks differ by 1.7 / 0.7 /
+1.1 % in front time and 0.64 / 1.50 / 3.02 K in thermocouple RMSE. With the
+forms now matching, the composition term of Eq. A4 (audit item 11) is the
+main remaining difference between the two models.
 
 The simulated fronts are late in every case. The measured fronts are pinned
 to about ±20 s (50 ccm) and ±40 s (100, 200 ccm) only, because no circle lies
@@ -81,7 +86,8 @@ with a 293 K ambient.
 One row per deck value of the three paper cases. Registry paths are read
 from the registry source (`core/src/parameters/parameter_registry.cpp`,
 `core/src/objects/model_kinds.cpp`); the layer and the adsorbent both have
-ID 1 in the bundled decks. Bold rows differ from the paper's model.
+ID 1 in the bundled decks. Bold rows differ from the paper's model. Since 2026-11-30
+the decks use the paper's values and forms; nothing is fitted (owner decision).
 
 | Value | Deck parameter (registry path) | Source (table / equation / page / sentence) | Note (derived arithmetic, assumption status) |
 |---|---|---|---|
@@ -101,18 +107,18 @@ ID 1 in the bundled decks. Bold rows differ from the paper's model.
 | **mixture polynomial gas conductivity** | none (the engine has no constant mode) | Table 1: constant k_g = 9.38 × 10⁻³ Btu/(hr ft °F) = 0.01623 W/(m K) | enters Eqs. 8–10; the engine's k_g in helium is about 9 times larger (row "Axial thermal conductivity") |
 | DSL, concentration form | `adsorbent[1].isotherm[CarbonDioxide]` (kind) | Eqs. 1–3, p. 164 | Table 2 labels its site-2 rows q_s,1 and ΔU₁ by mistake; they are q_s,2 and ΔU₂ |
 | q_s,1 0.418 mol/kg; b₀,₁ 2.05 × 10⁻⁶ m³/mol; −ΔU₁ 29 980 J/mol | `adsorbent[1].isotherm[CarbonDioxide].m1`, `.b1`, `.q1` | Table 2 | |
-| **q_s,2 5.89 mol/kg** | `adsorbent[1].isotherm[CarbonDioxide].m2` | Table 2: 6.04 mol/kg | calibrated to the digitised paper-model curves (History, "Calibration"); inside Table 7's 95 % interval [5.64, 6.42] |
+| q_s,2 6.04 mol/kg | `adsorbent[1].isotherm[CarbonDioxide].m2` | Table 2 | |
 | b₀,₂ 3.32 × 10⁻⁶ m³/mol; −ΔU₂ 20 367 J/mol | `adsorbent[1].isotherm[CarbonDioxide].b2`, `.q2` | Table 2 | |
 | He inert | the helium isotherm (inert), `adsorbent[1].kinetics[Helium].k` = 0 | Sect. 3.2, p. 165: "an inert non-adsorbing gas" | |
-| **32 416 J/mol, constant** | `adsorbent[1].heat_of_adsorption[CarbonDioxide]`, `fluid.heat_of_adsorption_convention` = isosteric | Eq. A4: heat (−ΔU₁ + RT) per mole adsorbed; Table 2, ΔU₁ | derived: 29 980 + 8.314 × 293. Differs in two ways: RT is frozen at 293 K (the `isosteric_rt` convention is exact), and A4 carries a composition term the engine has no option for ([Model-form audit](#model-form-audit-2026-11-29), item 9) |
-| **Haynes LDF: film + macropore, τ_p 3, ε_p 0.59, local D_m** | `adsorbent[1].kinetics[CarbonDioxide]` (haynes preset), `.tortuosity`, `.macropore_void_fraction`, `.molecular_diffusion_coefficient` = 0 | Eqs. 6–7, p. 166; Table 1: τ_p, ε_p, D_m = 0.605 × 10⁻⁵ m²/s | the formula is the paper's (no capacity factor). The inputs differ: the engine uses the local CO₂–He diffusivity (about 5.9 × 10⁻⁵ m²/s) and gives k ≈ 45 1/s; Table 1's values give 4.93 / 5.26 / 5.64 1/s (audit item 6) |
-| **D_L = 3.75 × (0.7 D_m + v_F r_p): 5.25 × 10⁻⁵ / 8.92 × 10⁻⁵ / 1.62 × 10⁻⁴ m²/s** | `layer[1].dispersion` = constant, `layer[1].dispersion_coefficient` | Eq. 4 and the sentence after it, p. 165 (factor 4); Table 1: D_m, r_p, ε | v_F = Q / (π r_in² ε), the interstitial feed velocity. Factor 3.75 calibrated; the paper's 4 gives 5.60 × 10⁻⁵ / 9.51 × 10⁻⁵ / 1.73 × 10⁻⁴ m²/s |
-| Yagi–Kunii | `layer[1].heat_dispersion` = yagi_kunii | Eqs. 8–10, p. 166 | the engine's stagnant term is Eqs. 9–10 exactly and its dynamic term 0.75 k_g Pr Re_p is Eq. 8; the input k_g differs (row above) |
-| **h_in 97.3 / 81.5 / 69.0 W/(m² K)** | `layer[1].internal_htc` | Table 6: 77.5 / 57.9 / 45.2 W/(m² K) (fitted by the paper to the measured thermocouple) | calibrated to the digitised paper-model curves |
+| 29 980 J/mol, `isosteric_rt` | `adsorbent[1].heat_of_adsorption[CarbonDioxide]`, `fluid.heat_of_adsorption_convention` = isosteric_rt | Eq. A4: heat (−ΔU₁ + RT) per mole adsorbed; Table 2, ΔU₁ | the engine releases −ΔU + RT at the local temperature, as Eq. A4. **A4 also carries a composition term the engine has no option for** ([Model-form audit](#model-form-audit-2026-11-29), item 11) |
+| k₁ = 4.930 / 5.257 / 5.635 1/s, constant | `adsorbent[1].kinetics[CarbonDioxide]` (constant), `.k` | Eqs. 6–7, p. 166; Table 1: τ_p, ε_p, D_m, μ, r_p; ρ = p_F ω₁/(R T_F) | the paper's formula with Table 1's constants, to 4 significant figures (`PaperLdfFormula` in `ward_2022.cpp`; a test checks the stored values against it) |
+| D_L = 4 × (0.7 D_m + v_F r_p): 5.60 × 10⁻⁵ / 9.51 × 10⁻⁵ / 1.73 × 10⁻⁴ m²/s | `layer[1].dispersion` = constant, `layer[1].dispersion_coefficient` | Eq. 4 and the sentence after it, p. 165 (factor 4, fitted by the authors); Table 1: D_m, r_p, ε | v_F = Q / (π r_in² ε), the interstitial feed velocity |
+| K_z = 0.09363 / 0.1038 / 0.1240 W/(m K), constant | `layer[1].heat_dispersion` = constant, `layer[1].heat_dispersion_coefficient` | Eqs. 8–10, p. 166, with Table 1's constant k_g, μ, C_p,g, k_s and ε | to 4 significant figures (`PaperAxialConductivityFormula`; checked by a test) |
+| h_in 77.5 / 57.9 / 45.2 W/(m² K) | `layer[1].internal_htc` | Table 6 (fitted by the authors to their measured thermocouple) | |
 | Holman: c 0.027, m 0.8, n 1/3, u 0.5 m/s | `layer[1].holman_c`, `.holman_m`, `.holman_n`, `.external_velocity` | Eq. 5 and the text after it, p. 166 | the engine takes dry-air properties at the film temperature; the paper takes Table 1's (C_p,air 1012 J/(kg K), μ_air 1.81 × 10⁻⁵ Pa s, k_air 0.0258 W/(m K), ω_air 0.029 kg/mol). The model is insensitive to h_out (Sect. 5.4; Sect. 6.3, Fig. 15) |
-| **293 K** | `bed.ambient_temperature` | Table 1: T_a = 291.4 K | set from Fig. 2, not stated in the text ([Ambient and wall-end temperature](#ambient-and-wall-end-temperature)) |
+| **293 K** | `bed.ambient_temperature` | Table 1: T_a = 291.4 K | **assumption**, inferred from Fig. 2, not stated in the text ([Ambient and wall-end temperature](#ambient-and-wall-end-temperature)) |
 | **wall ends fixed at 293 K** | wall temperature boundary condition = fixed, `wall.fixed_temperature` | Table 4, "Tight thermal contact": T_w(0) = T_w(L) = T_a | the form is the paper's; the value is the deck's 293 K, not Table 1's T_a |
-| **Ergun** | `layer[1].momentum_model` = Ergun | Eq. A3: Blake–Kozeny (Darcy, constant 150) | Ergun adds the inertial Burke–Plummer term, negligible here. The engine's `BlakeKozeny` option ("Darcy (Blake-Kozeny)") is Eq. A3 exactly |
+| Blake–Kozeny | `layer[1].momentum_model` = BlakeKozeny | Eq. A3 | |
 | 60 cells, WENO | `layer[1].cells` | Table 5: N = 30; p. 165: WENO finite volumes | a numerical choice; 60 cells are grid-converged (History, "Grid and advection scheme") |
 | 1 bar, 291.4 K bed and wall, pure helium | `initial.pressure`, `initial.temperature`, `initial.wall_temperature`, `initial.y[Helium]` | Sect. 2: "an initially regenerated packed bed", regenerated with pure helium; Fig. 2: the thermocouple starts at about 291.5 K | **assumption**: the paper states no initial temperature or pressure (checked: Sect. 2, Tables 1, 4, 5, Appendix A). 291.4 K is Table 1's T_a and matches the start of Fig. 2; 1 bar is the outlet pressure of Table 4 |
 | pure CO₂, 50 / 100 / 200 ccm = 8.333 × 10⁻⁷ / 1.667 × 10⁻⁶ / 3.333 × 10⁻⁶ m³/s, 293 K | `step[Feed].bottom[CO2 Inlet].y[CarbonDioxide]`, `.volumetric_flow`, `.temperature` | Sect. 2: "pure CO₂"; Table 6: f_in; Table 1: T_F = 293 K; Table 4: v̄(Z=0) = 1 | derived: ccm × 1.6667 × 10⁻⁸. The paper does not state the reference conditions of ccm; the deck takes the flow at the feed conditions |
@@ -209,32 +215,29 @@ Eqs. 4–10, Appendix A) with the engine docs (`docs/mass-balance.md`,
 
 ## Open items
 
-1. **Calibration.** The deck is calibrated on the paper's model lines, not
-   on the measurements. Decide: the paper's values (nothing fitted), or a
-   calibration on the measured circles, after the model forms below match
-   the paper. Owner decision.
-2. ~~Digitise the measured circles~~: done 2026-11-30.
-3. ~~Test labels and the outlet flow~~: done 2026-11-30 (both references,
-   outlet flow compared).
-4. **LDF inputs** (audit item 6). The deck's coefficient is about 9 times
-   the paper's.
-5. **D_m of Table 1** (audit item 7). Possibly a factor-10 misprint; not
-   resolvable from the paper.
-6. **Composition term of the heat of adsorption** (audit item 11). The
-   engine has no option for it; its effect is not measured.
-7. **Axial thermal conductivity input k_g** (audit item 14).
-8. **Small form differences with an existing engine option**: Ergun instead
-   of Blake–Kozeny (item 8) and RT frozen at 293 K (item 10).
-9. **Inlet energy condition** (audit item 12). No engine option; expected
+1. **Composition term of the heat of adsorption** (audit item 11). The
+   engine has no option for it. It is the main remaining model-form
+   difference: the paper's model and the decks differ by up to 3 K at the
+   thermocouple (200 ccm). A bracketing run (the heat lowered by its
+   front-mean, about 4.9 kJ/mol) would size it; an engine option would close
+   it.
+2. **D_m of Table 1** (audit item 7). Possibly a factor-10 misprint; not
+   resolvable from the paper. The decks use it as printed.
+3. **Ambient 293 K and initial 291.4 K** are assumptions inferred from
+   Fig. 2 ([Ambient and wall-end temperature](#ambient-and-wall-end-temperature)).
+4. **Inlet energy condition** (audit item 12). No engine option; expected
    to be minor.
-10. **Calibration.** q_s,2, the factor on Eq. 4 and h_in are fitted to the
-    paper's model curves. Items 4, 6, 7 and 8 are candidate causes of the
-    gap they close. After those forms match the paper, re-run with the
-    paper's own values (Table 2, the factor 4, Table 6) and the 293 K
-    assumption, and keep a calibration only for what remains.
-11. **Ambient 293 K and initial 291.4 K** are assumptions inferred from
-    Fig. 2 (above).
-12. **Desorption runs** not reproduced.
+5. **Desorption runs** (Fig. 2 right; 100 / 150 / 250 ccm) not reproduced.
+6. **Viscosity and gas conductivity** are the engine's mixture values where
+   the paper's are constants (provenance rows). The conductivity enters
+   only K_z, which is now the paper's constant; the viscosity enters only
+   the pressure drop, which is negligible.
+
+Closed 2026-11-30: the measured circles are digitised and compared, with the
+outlet flow; the decks use the paper's values and model forms (LDF from
+Eqs. 6–7, K_z from Eqs. 8–10, Blake–Kozeny, −ΔU + RT at the local
+temperature, q_s,2 = 6.04 mol/kg, the factor 4, Table 6 h_in); the 2026-11
+calibration (fitted to the model lines) is dropped.
 
 ## Validation
 
@@ -246,11 +249,12 @@ measured value in a comment next to it. Results of the last run:
 [validation page](../../../../docs/validation.md#ward-2022)
 (generated from `../validation_summary.json`).
 
-- With the calibrated decks ([Calibration](#calibration-2026-11)), the CO₂
-  front (y = 0.5) is within 0.4 % of the digitised paper-model time at all
-  three flows, the outlet-curve NRMSE is 2.7–3.9 % and the thermocouple RMSE
-  0.18–1.40 K. The temperature rise per Table 9 is 6.7 / 13.1 / 20.9 K
-  against the paper model's 6.4 / 13.1 / 20.3 K.
+- Against the measurements, with the paper's values and forms (nothing
+  fitted): the CO₂ front is 4.1–4.5 % late at all three flows, the
+  thermocouple RMSE is 0.88–1.41 K and the outlet-flow NRMSE 0.07–0.26. The
+  measured fronts are pinned only to about ±20–40 s by the digitised circles.
+- Against the paper's model lines: front 0.7–1.7 %, thermocouple RMSE
+  0.64–3.02 K (open item 1).
 
 ## History
 
@@ -356,7 +360,11 @@ bound).
 | Q50ccm | breakthrough time (y_CO2,out = 0.5) | 2540.50 | 2681.75 | 2689.05 | 141.25 → 148.55 | – |
 | Q50ccm | temperature rise at z = 0.0715 m | 8.45 | 5.42 | 5.85 | 3.03 → 2.60 | – |
 
-### Calibration (2026-11)
+### Calibration (2026-11, dropped 2026-11-30)
+
+The calibration below was fitted to the paper's model lines (digitised by
+mistake as the measurements). It is kept as history; the decks no longer
+use it.
 
 After the steps above the decks used the paper's model with the paper's values,
 and the CO2 front still arrived 1.7-4.5 % late (most at 50 ccm), with an

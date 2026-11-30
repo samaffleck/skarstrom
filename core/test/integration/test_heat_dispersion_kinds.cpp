@@ -34,8 +34,16 @@ const std::filesystem::path kExamples = std::filesystem::current_path() / ".." /
 
 constexpr int kShortCells = 20;
 
+// The Ward 2022 100 ccm deck as it was saved before it took the paper's
+// model forms (2026-11-30): Haynes LDF, Ergun, yagi_kunii. Kept as a fixture
+// of a deck that stores the legacy yagi_kunii kind.
+const std::string kLegacyWard = "legacy:Ward2022_Q100ccm_haynes_ergun_yagi.json";
+
 Simulation ShortDeck(const std::string& name) {
-  Simulation sim = Simulation::FromFile((kExamples / name).string());
+  const std::filesystem::path file = name.rfind("legacy:", 0) == 0
+                                         ? std::filesystem::current_path() / "test" / "fixtures" / "legacy" / name.substr(7)
+                                         : kExamples / name;
+  Simulation sim = Simulation::FromFile(file.string());
   sim.SetParameter("cycle.number_of_cycles", 1);
   for (auto& layer : sim.Data().bed.layers_.layers_) layer.domain_.n_cells = kShortCells;
   return sim;
@@ -90,7 +98,7 @@ TEST_P(KrupiczkaMatchesYagiKunii, Bitwise) {
 
 // The bundled decks that use yagi_kunii.
 INSTANTIATE_TEST_SUITE_P(HeatDispersionKinds, KrupiczkaMatchesYagiKunii,
-                         ::testing::Values("Ward2022_Q100ccm.json", "Illustrative_Diluted_Bed.json"));
+                         ::testing::Values(kLegacyWard, "Illustrative_Diluted_Bed.json"));
 
 TEST(HeatDispersionKinds, ZehnerSchlunderRunsAndDiffers) {
   Simulation base = ShortDeck("Ward2022_Q100ccm.json");
@@ -144,7 +152,7 @@ TEST(HeatDispersionKinds, YagiKuniiIsLegacy) {
 // named by its enum value over every tag, legacy ones included), and its
 // schema accepts it.
 TEST(HeatDispersionKinds, DeckViewNamesTheLegacyKind) {
-  Simulation sim = ShortDeck("Ward2022_Q100ccm.json");
+  Simulation sim = ShortDeck(kLegacyWard);
   std::string view = DeckView(sim.Data());
   // Compact or pretty printed: compare without whitespace.
   view.erase(std::remove_if(view.begin(), view.end(), [](unsigned char ch) { return std::isspace(ch); }), view.end());
