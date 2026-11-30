@@ -546,6 +546,11 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
             w(f"{name}.fluid.adsorbed_heat_capacity[{c!r}] = 0  # no value in the deck: 0")
     for c, path in fluid.gas_heat_capacity._paths.items():
         w(f"{name}.fluid.gas_heat_capacity[{c!r}] = {_literal(sim, path)}")
+    film = sim.condensation.wall_film
+    for c, path in film.enabled._paths.items():
+        w(f"{name}.condensation.wall_film.enabled[{c!r}] = {_literal(sim, path)}")
+    for f in film.fields:
+        w(f"{name}.condensation.wall_film.{f} = {_literal(sim, film.path(f))}")
 
     w("")
     w("# ---- adsorbents -----------------------------------------------------------------")

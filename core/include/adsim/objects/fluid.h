@@ -9,6 +9,7 @@
 // STL includes
 #include <string>
 #include <vector>
+#include <algorithm>
 #include <array>
 #include <map>
 #include <unordered_map>
@@ -391,6 +392,34 @@ namespace adsim {
 
   class InitialConditions;
 
+  // Condensation of a vapour on the inner column wall as a static liquid film
+  // (equations/wall_film.h). Off for every component by default. The film
+  // has mass and heat capacity only: it does not drain, it does not reduce
+  // the gas void and it does not conduct heat along the wall.
+  struct WallFilmCondensation {
+    static constexpr double kDefaultRateMultiplier = 1.0;
+    static constexpr double kDefaultEvaporationHoldup = 1e-3;  // [mol/m2]
+    // The components that condense on the wall, sorted. A deck check
+    // (Fluid::PerformChecks) allows at most one.
+    std::vector<std::string> components{};
+    // f_c [-]: multiplies the Chilton-Colburn mass-transfer coefficient.
+    ExpressionParam rate_multiplier{kDefaultRateMultiplier};
+    // L_eps [mol/m2]: the hold-up below which evaporation slows down
+    // smoothly, phi = L_w / (L_w + L_eps).
+    ExpressionParam evaporation_holdup{kDefaultEvaporationHoldup};
+
+    bool Enabled(const std::string& component) const {
+      return std::find(components.begin(), components.end(), component) != components.end();
+    }
+    bool Any() const { return !components.empty(); }
+    void SetEnabled(const std::string& component, bool on) {
+      auto it = std::lower_bound(components.begin(), components.end(), component);
+      const bool present = it != components.end() && *it == component;
+      if (on && !present) components.insert(it, component);
+      if (!on && present) components.erase(it);
+    }
+  };
+
   class Fluid {
   public:
     // Fallback seed of a constant gas heat capacity [J/(mol-K)]: 7/2 R, the
@@ -405,6 +434,9 @@ namespace adsim {
     void RemoveComponent(const std::string& component_name);
     void Initialise(InitialConditions& ic);
     bool PerformChecks(std::string& error_message) const;
+    // The wall-film part of PerformChecks: at most one condensing component,
+    // with a saturation curve and liquid data, and positive f_c and L_eps.
+    bool WallFilmChecks(std::string& error_message) const;
 
     // Refresh the cached value of every ExpressionParam owned by the fluid
     // (currently the per-component adsorbed heat capacities). Part of the
@@ -414,6 +446,8 @@ namespace adsim {
       for (auto& [c, p] : adsorbed_heat_capacity_) p.Evaluate(ctx);
       for (auto& [c, p] : gas_heat_capacity_) p.Evaluate(ctx);
       viscosity_.Evaluate(ctx);
+      wall_film_.rate_multiplier.Evaluate(ctx);
+      wall_film_.evaporation_holdup.Evaluate(ctx);
     }
 
     // Gas mixture viscosity [Pa-s] of the CONSTANT viscosity mode, or a
@@ -581,6 +615,8 @@ namespace adsim {
     std::unordered_map<std::string, ExpressionParam> gas_heat_capacity_{}; // [J/(mol-K)] - used when gas_heat_capacity_mode_ is CONSTANT
     ViscosityMode viscosity_mode_ = ViscosityMode::POLYNOMIAL;
     ExpressionParam viscosity_{1.8e-5}; // [Pa-s] - mixture value, used when viscosity_mode_ is CONSTANT
+    // Condensation on the inner wall (version 5; off by default).
+    WallFilmCondensation wall_film_{};
 
 
   private:
@@ -615,6 +651,14 @@ namespace adsim {
         ar(cereal::make_nvp("Viscosity_Mode", viscosity_mode_),
            cereal::make_nvp("Viscosity", viscosity_));
       }
+      // Version 5 added the wall liquid film; older decks load with it off.
+      if (version >= 5) {
+        ar(cereal::make_nvp("Wall_Film_Components", wall_film_.components),
+           cereal::make_nvp("Wall_Film_Rate_Multiplier", wall_film_.rate_multiplier),
+           cereal::make_nvp("Wall_Film_Evaporation_Holdup", wall_film_.evaporation_holdup));
+        if constexpr (Archive::is_loading::value)
+          std::sort(wall_film_.components.begin(), wall_film_.components.end());
+      }
       // Legacy v1-v3 files: CoolProp heat capacities and polynomial viscosities.
       // On load, seed an editable constant heat capacity for every component
       // without one (as AddComponentToDeck does), so the map lists them all.
@@ -635,4 +679,4 @@ namespace adsim {
 
 // Here rather than in the .cpp, so that every archive that serialises this
 // class sees the version (a translation unit without it would use 0).
-CEREAL_CLASS_VERSION(adsim::Fluid, 4);
+CEREAL_CLASS_VERSION(adsim::Fluid, 5);

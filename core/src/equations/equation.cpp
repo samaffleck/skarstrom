@@ -347,6 +347,18 @@ namespace adsim {
       }
     }
 
+    // The wall liquid film, after every other DAE field (a deck without it
+    // keeps its layout exactly). Only the first condensing component: a deck
+    // check allows one (Fluid::WallFilmChecks).
+    wall_film_component_.clear();
+    for (const auto& component : fluid.wall_film_.components) {
+      if (std::find(fluid.components_.begin(), fluid.components_.end(), component) == fluid.components_.end())
+        continue;
+      wall_film_component_ = component;
+      break;
+    }
+    if (HasWallFilm()) equations_.emplace_back(&wall_liquid_film);
+
     molar_concentration.clear();
     for (const auto& component : fluid.components_) {
       auto [it, inserted] = molar_concentration.emplace(
@@ -559,7 +571,10 @@ namespace adsim {
     // before approach to fluidisation, component sources before their totals).
     // Transport properties no selected model reads are only needed for the
     // log. Dm before Sc before Sh: each reads the one before.
-    const unsigned transport_reads = TransportPropertiesRead(bed, dir);
+    unsigned transport_reads = TransportPropertiesRead(bed, dir);
+    // The film's k_w reads the gas conductivity and the condensing
+    // component's diffusivity (the Lewis number).
+    if (HasWallFilm()) transport_reads |= kMolecularDiffusion | kGasThermalConductivity;
     diagnostic_equations_.clear();
     if (!(transport_reads & kMolecularDiffusion))
       for (const auto& component : fluid.components_)
@@ -644,6 +659,8 @@ namespace adsim {
       solid_temperature.Resize(n_cells);
       wall_temperature.Resize(n_cells);
     }
+    // Not registered without a film, but read by the logs and the inventory.
+    if (!HasWallFilm()) wall_liquid_film.Resize(n_cells);
     for (auto* eq : inert_loadings_) eq->Resize(n_cells);
     if (has_reactions_) {
       for (auto& [component, eq] : component_reaction_source) eq.Resize(n_cells);
@@ -704,6 +721,7 @@ namespace adsim {
     solid_temperature.SetInitialConditions(ic.temperature);
     wall_temperature.SetInitialConditions(ic.wall_temperature);
     velocity.SetInitialConditions(ic.velocity);
+    wall_liquid_film.SetInitialConditions(HasWallFilm() ? ic.wall_liquid_film.Get() : 0.0);
     
     for (auto& [component, eq] : mole_fraction){
       double yi_0 = 0.0;

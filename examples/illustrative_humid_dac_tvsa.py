@@ -22,6 +22,11 @@ sorbent takes the water back up. The engine does not model condensation, so the 
 says that the run has left the model's range; the deck exists to show that warning on a
 realistic cycle.
 
+The "WallFilm" case is the same cycle with water condensing on the inner wall as a
+static liquid film (condensation.wall_film): the film takes the excess vapour in the
+cooling step and gives it back when the wall warms, the latent heat goes into the wall,
+and the wall measure of SUPERSATURATION falls towards 1.
+
 The feed, the column diameter and the bed-to-wall and wall-to-ambient
 coefficients are those of the Illustrative_Humid_DAC_Breakthrough deck. The step
 times, the vacuum level, the medium temperatures and the exchanger are round
@@ -48,7 +53,11 @@ P_VACUUM = 0.2 * u.bar
 
 
 def build(case: str = "TVSA") -> sk.Simulation:
-    """The illustrative humid DAC TVSA cycle, ready to run (there is one case, "TVSA")."""
+    """The illustrative humid DAC TVSA cycle, ready to run: "TVSA", or "WallFilm" with condensation on the wall."""
+    if case not in DECKS:
+        raise ValueError(f"unknown case {case!r}; choose from {sorted(DECKS)}")
+    if case == "WallFilm":
+        return _with_wall_film(build("TVSA"))
     sim = sk.Simulation.new(
         title="Illustrative humid DAC TVSA - APDES-NFC, crossing water saturation",
         description="ILLUSTRATIVE, not a validated reproduction. Five-step temperature-vacuum swing cycle for direct "
@@ -132,23 +141,38 @@ def build(case: str = "TVSA") -> sk.Simulation:
     return sim
 
 
-DECKS = {"TVSA": "Illustrative_Humid_DAC_TVSA"}       # the shipped deck
+def _with_wall_film(sim: sk.Simulation) -> sk.Simulation:
+    """The TVSA cycle with water condensing on the inner wall (a static liquid film)."""
+    sim.info.title = "Illustrative humid DAC TVSA with a wall film - APDES-NFC, condensation on the wall"
+    sim.info.description = (
+        "ILLUSTRATIVE, not a validated reproduction. The Illustrative_Humid_DAC_TVSA cycle (humid air adsorption "
+        "on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with 20 C water, feed "
+        "pressurisation) with water condensing on the inner wall as a static liquid film: the film takes the "
+        "vapour that passes its saturation pressure at the cold wall in the cooling step, releases its latent "
+        "heat into the wall, and evaporates again as the wall warms.")
+    sim.condensation.wall_film.enabled["Water"] = True
+    return sim
+
+
+DECKS = {"TVSA": "Illustrative_Humid_DAC_TVSA",              # the shipped decks
+         "WallFilm": "Illustrative_Humid_DAC_TVSA_Wall_Film"}
 
 
 def main(argv=None) -> int:
-    args = c.parser(__doc__.splitlines()[0], ["TVSA"]).parse_args(argv)
-    sim = build()
-    if args.cycles is not None:
-        sim.cycle.number_of_cycles = int(args.cycles)
-    result = c.run(sim, "Illustrative humid DAC TVSA", args.quiet)
-    print(f"  {c.css_status(sim)}")
-    c.print_kpis(sim)
-    for w in result.warnings:
-        if w.code == "SUPERSATURATION":
-            print(f"  {w.code}: {w.message}")
-    cycle = sim.run_health().cycles[-1]
-    print(f"  last cycle: max relative saturation {cycle.supersaturation_gas:.2f} in the gas, "
-          f"{cycle.supersaturation_wall:.2f} at the wall")
+    args = c.parser(__doc__.splitlines()[0], list(DECKS)).parse_args(argv)
+    for case in c.selected(args):
+        sim = build(case)
+        if args.cycles is not None:
+            sim.cycle.number_of_cycles = int(args.cycles)
+        result = c.run(sim, f"Illustrative humid DAC TVSA ({case})", args.quiet)
+        print(f"  {c.css_status(sim)}")
+        c.print_kpis(sim)
+        for w in result.warnings:
+            if w.code == "SUPERSATURATION":
+                print(f"  {w.code}: {w.message}")
+        cycle = sim.run_health().cycles[-1]
+        print(f"  last cycle: max relative saturation {cycle.supersaturation_gas:.2f} in the gas, "
+              f"{cycle.supersaturation_wall:.2f} at the wall")
     return 0
 
 

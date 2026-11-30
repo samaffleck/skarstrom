@@ -224,6 +224,12 @@ namespace adsim {
     // takes the drift-corrected dispersive flux. False for every other deck,
     // whose balances keep the one-coefficient flux (nothing is registered).
     bool PerComponentDispersion() const { return per_component_dispersion_; }
+    // True when a component condenses on the wall (Fluid::wall_film_):
+    // wall_liquid_film is then a DAE unknown and the wall, pressure and
+    // component balances take the film's terms. False for every other deck.
+    bool HasWallFilm() const { return !wall_film_component_.empty(); }
+    // The condensing component (empty without a film).
+    const std::string& WallFilmComponent() const { return wall_film_component_; }
     // True when the loading of `component` on adsorbent `id` is not a DAE
     // unknown: its isotherm is Inert and no reaction of the solid names the
     // adsorbed species, so q = 0 and dq/dt = 0 for the whole run (the field
@@ -265,6 +271,10 @@ namespace adsim {
     Equation fluid_temperature{ "Fluid Temperature", CellType::CellCentre, EquationType::Differential, UpdateTemperature, 1e-4 };
     Equation solid_temperature{ "Solid Temperature", CellType::CellCentre, EquationType::Differential, UpdateSolidTemperature, 1e-4 };
     Equation wall_temperature{ "Wall Temperature", CellType::CellCentre, EquationType::Differential, UpdateWallTemperature, 1e-4 };
+    // Liquid film on the inner wall L_w [mol/m2 of wall] (equations/wall_film.h).
+    // Registered only when a component condenses on the wall (HasWallFilm),
+    // after every other field, so a deck without it keeps its layout exactly.
+    Equation wall_liquid_film{ "Wall Liquid Film", CellType::CellCentre, EquationType::Differential, UpdateWallLiquidFilm, 1e-6 };
     Equation velocity{ "Velocity", CellType::CellFace, EquationType::Algebraic, UpdateVelocity, 1e-6 };
     ComponentEquation mole_fraction;
     AdsorbentComponentEquation ads_concentration; // Actual adsorbed conc (rate equation), per adsorbent
@@ -370,6 +380,7 @@ namespace adsim {
     Step* current_step_ = nullptr;
     bool has_reactions_ = false;
     bool per_component_dispersion_ = false;
+    std::string wall_film_component_;
     // Loading equations of the inert (adsorbent, component) pairs: kept out
     // of equations_, held at zero (see IsInertLoading).
     std::vector<Equation*> inert_loadings_;

@@ -45,6 +45,29 @@ Notes:
 - Axial conduction is discretised with central differences on the same cells as the bed, one flux per face: the two half cells in series over the distance between the cell centres ([Numerics](numerics.md#spatial-discretisation-cell-centred-finite-volumes)), so heat is conserved along the wall also where the cell width changes (a layer interface, a void region).
 - In an [isothermal run](energy-balance.md#isothermal-mode) the wall is held at the isothermal temperature and this equation is not solved.
 
+### Liquid film on the inner wall
+
+!!! note "New in 0.19"
+    The heat of the wall liquid film.
+
+When a component condenses on the wall ([Condensation on the wall](mass-balance.md#condensation-on-the-wall)), the film releases its heat of condensation on the wall's inner face and adds its heat capacity to the wall. Per unit volume of wall, with the same area factor as the inner exchange:
+
+$$
+\left(\rho_w C_{p,w} + \frac{4\thinspace d_i}{d_o^2 - d_i^2}\,L_w C_{p,L}\right)\frac{\partial T_w}{\partial t}
+= \dots + \frac{4\thinspace d_i}{d_o^2 - d_i^2}\left[\Delta h_v(T_w) + \int_{T_w}^{T} C_{p,v}\,dT\right]\frac{\partial L_w}{\partial t}
+$$
+
+The dots are the terms of the governing equation above. $\Delta h_v(T_w) = R T_w^2\,\mathrm{d}\ln p_{sat}/\mathrm{d}T$ is the latent heat on the same vapour-pressure curve that sets the saturation (Clausius–Clapeyron, `LatentHeatOfVaporisation` in `adsim/objects/liquid_properties.h`), so the condensation equilibrium and its heat agree. The integral is the vapour's sensible heat between the gas temperature $T$, at which it leaves the gas, and the wall temperature, at which it condenses (the ideal-gas $C_{p,v}$ of the [energy balance](energy-balance.md)). The gas side needs no extra term: the gas energy balance is written in temperature form, and a sink at the gas temperature leaves it unchanged. So the energy of the gas, the solid, the wall and the film (a liquid of enthalpy $h_v(T_w) - \Delta h_v(T_w)$) is conserved; the verification test `test_wall_liquid_film.cpp` checks this to $2\times10^{-3}$ of the latent heat. Evaporation is the same term with $\partial L_w/\partial t < 0$: it cools the wall.
+
+| Symbol | Description | Unit |
+|--------|-------------|------|
+| $L_w$ | Liquid film on the inner wall, per m² of wall | mol m⁻² |
+| $C_{p,L}$ | Heat capacity of the saturated liquid at $T_w$ ([liquid properties](equation-of-state.md#liquid-properties-and-latent-heat)) | J mol⁻¹ K⁻¹ |
+| $\Delta h_v$ | Latent heat of vaporisation at $T_w$ | J mol⁻¹ |
+| $C_{p,v}$ | Ideal-gas heat capacity of the vapour | J mol⁻¹ K⁻¹ |
+
+Above the critical temperature no latent heat is released. In an [isothermal run](energy-balance.md#isothermal-mode) the film still takes and gives back moles, at the isothermal temperature, but there is no wall energy balance.
+
 ### Boundary conditions at the column ends
 
 The wall has two ends, at $z = 0$ and $z = L$. **Column Properties → Wall → Wall temperature boundary condition** selects what happens there (`wall_temperature_boundary_condition.cpp`):
