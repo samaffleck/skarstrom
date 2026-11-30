@@ -397,7 +397,7 @@ const std::vector<std::string>& ReactionBasisKinds() {
   return k;
 }
 const std::vector<std::string>& EffectivenessKinds() {
-  static const std::vector<std::string> k{"constant", "thiele"};
+  static const std::vector<std::string> k{"constant", "thiele", "dusty_gas"};
   return k;
 }
 
@@ -421,11 +421,13 @@ void SetReactionStoichiometry(UserData& data, AdsorbentID solid, ReactionID reac
                               const std::map<std::string, double>& nu) {
   Reaction& r = GetReaction(data, solid, reaction);
   CheckStoichiometry(data, nu);
-  if (r.effectiveness_.mode_ == EffectivenessMode::Thiele)
+  if (r.effectiveness_.mode_ != EffectivenessMode::Constant)
     for (const auto& [key, v] : nu)
       if (IsAdsorbedKey(key) && v != 0.0)
-        throw std::invalid_argument("reaction '" + r.name_ + "' uses the Thiele effectiveness, which has no meaning"
-                                    " for an adsorbed species; set its effectiveness to constant first");
+        throw std::invalid_argument(
+            "reaction '" + r.name_ + "' uses the " +
+            (r.effectiveness_.mode_ == EffectivenessMode::DustyGas ? "dusty-gas" : "Thiele") +
+            " effectiveness, which has no meaning for an adsorbed species; set its effectiveness to constant first");
   r.SetStoichiometry(nu);
   GetAdsorbent(data, solid).reaction_source_.SyncReferenceCapacities();
 }
@@ -438,17 +440,21 @@ void SetEffectiveness(UserData& data, AdsorbentID solid, ReactionID reaction, co
                       const std::string& key_component) {
   Reaction& r = GetReaction(data, solid, reaction);
   const auto m = KindEnum<EffectivenessMode>(EffectivenessKinds(), mode, "effectiveness");
-  if (m == EffectivenessMode::Thiele && r.HasAdsorbedSpecies())
-    throw std::invalid_argument("reaction '" + r.name_ + "' has an adsorbed species, so it takes a constant"
-                                " effectiveness only (the Thiele modulus has no meaning for an adsorbed reactant)");
-  if (m == EffectivenessMode::Thiele) {
+  std::string err;
+  if (m != EffectivenessMode::Constant && (r.HasAdsorbedSpecies() || r.RateReadsLoading())) {
+    SetReactionEffectiveness(data, solid, reaction, m, key_component, err);  // refused, with the reason
+    throw std::invalid_argument(err);
+  }
+  if (m != EffectivenessMode::Constant) {
     auto it = r.nu_.find(key_component);
     if (it == r.nu_.end() || !(it->second < 0.0))
-      throw std::invalid_argument("the Thiele effectiveness needs a key reactant of reaction '" + r.name_ +
-                                  "'; '" + key_component + "' is not one");
+      throw std::invalid_argument("the " + std::string(m == EffectivenessMode::DustyGas ? "dusty-gas" : "Thiele") +
+                                  " effectiveness needs a key reactant of reaction '" + r.name_ + "'; '" +
+                                  key_component + "' is not one");
   }
-  r.effectiveness_.mode_ = m;
-  r.effectiveness_.key_component_ = m == EffectivenessMode::Thiele ? key_component : std::string{};
+  // The adsorbed-species and loading refusals and the pore-radius seed are
+  // the edit cascade's (SetReactionEffectiveness).
+  if (!SetReactionEffectiveness(data, solid, reaction, m, key_component, err)) throw std::invalid_argument(err);
 }
 
 size_t AddDenominator(UserData& data, AdsorbentID solid, ReactionID reaction) {

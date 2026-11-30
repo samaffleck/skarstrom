@@ -1186,6 +1186,17 @@ namespace adsim {
       // 0 = not set (molecular diffusivity only in the Thiele modulus).
       E("pore_structure.pore_radius", "adsorbent", an, "pore radius", "m", ads.pore_structure_.pore_radius_,
         0.0, 1e-5);
+      // The dusty-gas effectiveness reads the solid's tortuosity and
+      // permeability (0 = derived, (eps_p / tau) r^2 / 8); shown only when a
+      // reaction of the solid uses it.
+      const auto& reactions = ads.reaction_source_.reactions_;
+      if (std::any_of(reactions.begin(), reactions.end(),
+                      [](const Reaction& r) { return r.effectiveness_.mode_ == EffectivenessMode::DustyGas; })) {
+        E("pore_structure.tortuosity", "adsorbent", an, "pore tortuosity", "-", ads.pore_structure_.tortuosity_,
+          1.0, 10.0);
+        E("pore_structure.permeability", "adsorbent", an, "pellet permeability", "m2",
+          ads.pore_structure_.permeability_, 0.0, 1e-10);
+      }
 
       auto& source = ads.adsorption_source_;
       // 0 = none (each isotherm on its own), 1 = IAST over the pure isotherms.
@@ -1351,6 +1362,10 @@ namespace adsim {
           r.heat_reference_temperature_, 200.0, 1500.0, false);
         if (r.effectiveness_.mode_ == EffectivenessMode::Constant) {
           E("effectiveness", "effectiveness factor", "-", r.effectiveness_.effectiveness_, 0.0, 1.0, true);
+        } else if (r.effectiveness_.mode_ == EffectivenessMode::DustyGas) {
+          // The tortuosity is the solid's (pore_structure.tortuosity).
+          EmplaceBool(rp + "viscous_flow", ra + "viscous_flow", "reaction", sub, "viscous flow",
+                      r.effectiveness_.viscous_flow_);
         } else {
           E("tortuosity", "tortuosity", "-", r.effectiveness_.tortuosity_, 1.0, 10.0, false);
         }

@@ -153,7 +153,7 @@ def test_build_kinds_list_reaction_kinds():
     k = sk.build_kinds()
     assert k["reaction_rate"] == ["power_law", "reversible_power_law", "lhhw", "expression"]
     assert k["reaction_basis"] == ["partial_pressure", "concentration"]
-    assert k["effectiveness"] == ["constant", "thiele"]
+    assert k["effectiveness"] == ["constant", "thiele", "dusty_gas"]
 
 
 # ---- several LHHW denominators ---------------------------------------------------------

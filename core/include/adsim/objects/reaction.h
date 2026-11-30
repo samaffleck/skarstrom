@@ -73,13 +73,19 @@ namespace adsim {
     Kirchhoff = 1
   };
 
-  //   Constant: a user effectiveness factor eta (default 1).
-  //   Thiele:   eta from the generalised (Aris-Bischoff) Thiele modulus of the
-  //             key reactant in a spherical, isothermal particle without film
-  //             resistance (Reaction::Effectiveness).
+  //   Constant:  a user effectiveness factor eta (default 1).
+  //   Thiele:    eta from the generalised (Aris-Bischoff) Thiele modulus of the
+  //              key reactant in an isothermal particle without film
+  //              resistance, with one effective diffusivity
+  //              (Reaction::Effectiveness).
+  //   DustyGas:  as Thiele, with the key reactant's effective diffusivity from
+  //              the dusty-gas model along the composition path inside the
+  //              particle (Reaction::DustyGasModulus). An older engine reads
+  //              this value as unknown and runs the constant eta.
   enum class EffectivenessMode {
     Constant = 0,
-    Thiele = 1
+    Thiele = 1,
+    DustyGas = 2
   };
 
   // Phase of a stoichiometry entry (stored in the deck; never renumber).
@@ -106,6 +112,9 @@ namespace adsim {
   inline std::string SpeciesKey(const std::string& component, Phase phase) {
     return phase == Phase::Adsorbed ? AdsorbedKey(component) : component;
   }
+  // The mean pore radius [m] that the first switch of a reaction to the
+  // dusty-gas effectiveness gives a solid without one (SetReactionEffectiveness).
+  inline constexpr double kDefaultDustyGasPoreRadius = 1e-8;
   // The default reference capacity q_ref of an adsorbed species [mol/kg].
   inline constexpr double kDefaultReferenceCapacity = 1.0;
 
@@ -119,14 +128,18 @@ namespace adsim {
   };
 
   const char* HeatOfReactionModeString(HeatOfReactionMode m);   // "constant", "kirchhoff"
-  const char* EffectivenessModeString(EffectivenessMode m);     // "constant", "thiele"
+  const char* EffectivenessModeString(EffectivenessMode m);     // "constant", "thiele", "dusty_gas"
 
   class EffectivenessModel {
   public:
     EffectivenessMode mode_ = EffectivenessMode::Constant;
     ExpressionParam effectiveness_{1.0};   // eta [-] (Constant)
-    std::string key_component_{};          // key reactant (Thiele)
-    ExpressionParam tortuosity_{3.0};      // particle tortuosity [-] (Thiele)
+    std::string key_component_{};          // key reactant (Thiele, DustyGas)
+    ExpressionParam tortuosity_{3.0};      // particle tortuosity [-] (Thiele; DustyGas reads the solid's)
+    // DustyGas: true keeps the viscous (pressure-driven) flux with the
+    // permeability of the solid's pore structure; false is the isobaric limit
+    // (B0 -> infinity, grad P = 0).
+    bool viscous_flow_ = true;
 
     void EvaluateExpressions(const EvalContext& ctx) {
       effectiveness_.Evaluate(ctx);
@@ -135,14 +148,75 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 2 adds the viscous-flow switch (absent in version 1: true).
     template <class Archive>
-    void serialize(Archive& ar, std::uint32_t const /*version*/) {
+    void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("Mode", mode_),
          cereal::make_nvp("Effectiveness", effectiveness_),
          cereal::make_nvp("Key_Component", key_component_),
          cereal::make_nvp("Tortuosity", tortuosity_));
+      if (version >= 2) ar(cereal::make_nvp("Viscous_Flow", viscous_flow_));
+      else if constexpr (Archive::is_loading::value) viscous_flow_ = true;
     }
   };
+
+  // The particle (or washcoat) a reaction diffuses into, by its Aris length
+  // L = V_p / S_x (particle volume over the external surface that the gas
+  // reaches). Sphere of radius R: L = R / 3; infinite cylinder of radius R
+  // (end faces excluded): L = R / 2; slab of half-thickness l (a washcoat on
+  // an impermeable wall, or half a wall wetted on both faces): L = l.
+  struct ParticleGeometry {
+    enum class Shape { Sphere, Cylinder, Slab };
+    Shape shape = Shape::Sphere;
+    double length = 0.0;  // L [m]
+  };
+
+  // eta of a shape from its generalised (Aris) modulus phi:
+  //   sphere    (1 / phi) (coth(3 phi) - 1 / (3 phi))   ~ 1 - 0.6 phi^2
+  //   cylinder  I1(2 phi) / (phi I0(2 phi))              ~ 1 - phi^2 / 2
+  //   slab      tanh(phi) / phi                          ~ 1 - phi^2 / 3
+  // each -> 1 / phi at large phi. 1 for phi <= 0 or NaN.
+  double ShapeEffectiveness(ParticleGeometry::Shape shape, double phi);
+
+  // Gas transport in the pores of a solid for the dusty-gas effectiveness.
+  // `D` is the dense n x n table (row-major, diagonal unused) of the
+  // molecular binary diffusivities D_ij [m2/s] at `pressure` (not effective;
+  // D_ij P is held constant along the path), in the order of `components`;
+  // `molar_mass` [kg/mol] in the same order. The effective values are
+  // (eps_p / tau) D_ij and (eps_p / tau) D_K,i with D_K,i from the pore radius.
+  struct PoreTransport {
+    double porosity_over_tortuosity = 0.0;  // eps_p / tau [-]
+    double pore_radius = 0.0;               // mean pore radius r [m]
+    // Effective permeability B0 [m2]; 0 = (eps_p / tau) r^2 / 8.
+    double permeability = 0.0;
+    double viscosity = 0.0;                 // gas viscosity [Pa s], fixed along the path
+    bool viscous_flow = true;               // false: isobaric limit
+    double pressure = 0.0;                  // pressure of the D table [Pa]
+    const std::vector<std::string>* components = nullptr;
+    const double* D = nullptr;
+    const double* molar_mass = nullptr;
+  };
+
+  // The dusty-gas modulus of a reaction (Reaction::DustyGasModulus).
+  struct DustyGasPath {
+    bool ok = false;          // false: eta = 1 by a guard (see `guard`)
+    bool guard = false;       // true: H_A <= 0 or the kernel refused a state
+    bool ended = false;       // the path reached an end event
+    int steps = 0;            // RK4 steps taken
+    double C_end = 0.0;       // key reactant concentration at the end [mol/m3]
+    double integral = 0.0;    // integral of D_eff,A R_A dC_A [mol^2 / (m4 s^2)]
+    double phi = 0.0;         // generalised modulus [-]
+    double eta = 1.0;         // effectiveness factor [-]
+  };
+
+  // The key reactant's effective diffusivity D_eff,A = 1 / H_A [m2/s] of the
+  // dusty-gas flux-ratio reduction (N_j = alpha_j N_A) at partial pressures
+  // p [Pa] (order of pores.components) and temperature T [K]; `key` is A's
+  // index. Writes dp_i/dp_A = H_i / H_A to `slope` when given. Returns NaN
+  // when the state is refused (no gas, or the kernel refuses its inputs) and
+  // a value <= 0 when H_A <= 0.
+  double DustyGasKeyDiffusivity(const PoreTransport& pores, const double* p, double T, const double* alpha,
+                                int key, double* slope = nullptr);
 
   // The element balance of a reaction (Reaction::CheckElements).
   struct ElementBalance {
@@ -247,9 +321,37 @@ namespace adsim {
     // eta = 3 / phi1^2 (phi1 coth phi1 - 1), phi1 = R_p sqrt(k_v / D_eff).
     double Effectiveness(const ReactionState& surface, double particle_radius, double particle_density,
                          double effective_diffusivity, double* warm_start = nullptr);
-    // The key reactant of the Thiele mode: key_component_ when it is a
-    // reactant, else the first reactant ("" without one).
+    // As above for a particle of any shape (ParticleGeometry; the sphere of
+    // radius R is {Sphere, R / 3}), with phi on the Aris length L in place of
+    // R_p / 3 and eta = ShapeEffectiveness(shape, phi). DustyGas mode reads
+    // `pores` (nullptr: eta = 1) and ignores `effective_diffusivity`
+    // (DustyGasModulus).
+    double Effectiveness(const ReactionState& surface, const ParticleGeometry& geometry, double particle_density,
+                         double effective_diffusivity, const PoreTransport* pores = nullptr,
+                         double* warm_start = nullptr);
+    // The dusty-gas effectiveness, whatever the mode. With alpha_j =
+    // nu_j / nu_A (alpha_A = 1, 0 for a component outside the reaction), the
+    // flux-ratio coefficients H_i of the kernel (equations/dusty_gas.h) give
+    // dp_i/dp_A = H_i / H_A and D_eff,A = 1 / H_A. From the surface state the
+    // path dp_i/dp_A = H_i / H_A is integrated with fixed-step classical RK4
+    // (`steps` steps over the stoichiometric line's range of C_A, then at
+    // most `steps` more), together with integral D_eff,A R_A dC_A, at the
+    // catalyst temperature (isothermal particle). The path ends where the
+    // rate changes sign, a component runs out, or (guard: eta = 1) H_A <= 0;
+    // the end is found by regula falsi on the step's cubic Hermite
+    // interpolant, and the last step is taken again up to the end. Then
+    //   phi = L R_A,s / sqrt(2 integral_{C_end}^{C_A,s} D_eff,A R_A dC_A),
+    //   eta = ShapeEffectiveness(shape, phi).
+    // C_end is stored in *warm_start when given.
+    DustyGasPath DustyGasModulus(const ReactionState& surface, const ParticleGeometry& geometry,
+                                 double particle_density, const PoreTransport& pores, int steps = 16,
+                                 double* warm_start = nullptr);
+    // The key reactant of the Thiele and DustyGas modes: key_component_ when
+    // it is a reactant, else the first reactant ("" without one).
     std::string KeyReactant() const;
+    // True when the rate reads the loading: an expression naming q_<C>,
+    // theta_<C> or theta_free.
+    bool RateReadsLoading() const;
     // dCp = sum_i nu_i Cp_i + sum_C nu_C* Cpa_C [J/(mol K)] from the molar
     // gas heat capacities `molar_cp` and the adsorbed-phase heat capacities
     // `adsorbed_cp` of the solid (both by component; an absent component
@@ -273,6 +375,9 @@ namespace adsim {
     void EvaluateExpressions(const EvalContext& ctx, const std::vector<std::string>& adsorbed = {});
 
   private:
+    double ThieleEffectiveness(const ReactionState& surface, const ParticleGeometry& geometry,
+                               double particle_density, double effective_diffusivity, double* warm_start);
+
     friend class cereal::access;
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const /*version*/);
@@ -408,7 +513,7 @@ namespace adsim {
 
 }  // namespace adsim
 
-CEREAL_CLASS_VERSION(adsim::EffectivenessModel, 1);
+CEREAL_CLASS_VERSION(adsim::EffectivenessModel, 2);
 CEREAL_CLASS_VERSION(adsim::StoichiometryEntry, 1);
 CEREAL_CLASS_VERSION(adsim::Reaction, 2);
 CEREAL_CLASS_VERSION(adsim::ReactionSource, 2);

@@ -1730,6 +1730,8 @@ PYBIND11_MODULE(_core, m) {
             rx["basis"] = kind(b::ReactionBasisKinds(), static_cast<int>(r.basis_));
             rx["effectiveness"] = std::string(EffectivenessModeString(r.effectiveness_.mode_));
             rx["key_component"] = r.effectiveness_.key_component_;
+            if (r.effectiveness_.mode_ == EffectivenessMode::DustyGas)
+              rx["viscous_flow"] = r.effectiveness_.viscous_flow_;
             rx["step_scope"] = std::string(r.step_scope_ == StepScope::Listed ? "listed" : "all");
             rx["steps"] = r.steps_;
             const auto* lhhw = r.rate_ ? dynamic_cast<const LhhwRate*>(r.rate_.get()) : nullptr;
@@ -1743,6 +1745,14 @@ PYBIND11_MODULE(_core, m) {
             reactions.append(rx);
           }
           a["reactions"] = reactions;
+          {
+            // The pore structure the Thiele (radius) and dusty-gas (all three) modes read.
+            py::dict pores;
+            pores["pore_radius"] = ads.pore_structure_.pore_radius_.Get();
+            pores["tortuosity"] = ads.pore_structure_.tortuosity_.Get();
+            pores["permeability"] = ads.pore_structure_.permeability_.Get();
+            a["pore_structure"] = pores;
+          }
           // The adsorbed species of the reactions (a reference capacity each).
           std::vector<std::string> adsorbed;
           for (const auto& [c, q_ref] : ads.reaction_source_.reference_capacity_) adsorbed.push_back(c);

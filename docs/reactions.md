@@ -41,26 +41,53 @@ The reversible factor is evaluated as the difference of two monomials, $k\,[\pro
 
 ### Effectiveness factor
 
-The effectiveness factor $\eta$ multiplies the intrinsic rate. It is `constant` (the `effectiveness` value, default 1) or `thiele`. The `thiele` model computes $\eta$ in each cell from the generalised (Aris–Bischoff) Thiele modulus of a key reactant A, for an isothermal sphere without film resistance:
+The effectiveness factor $\eta$ multiplies the intrinsic rate. There are three modes:
+
+| Mode | $\eta$ |
+|---|---|
+| `constant` | The `effectiveness` value (default 1). |
+| `thiele` | The generalised Thiele modulus of a key reactant A, with one effective diffusivity $D_\text{eff}$. |
+| `dusty_gas` | The same modulus, with the diffusivity of A from the dusty-gas model along the composition path inside the particle. *New in 0.19.* |
+
+The two diffusion modes compute $\eta$ in each cell, for an isothermal particle without film resistance, from the generalised (Aris–Bischoff) modulus on the Aris length $L = V_p/S_x$ of the particle:
 
 $$
-\phi = \frac{R}{3}\,\frac{\rho_p\,|\nu_A|\,|r_s|}{\sqrt{2\,D_\text{eff}\displaystyle\int_{C_{A,\text{eq}}}^{C_{A,s}} \rho_p\,|\nu_A|\, r\, dC_A}}, \qquad
-\eta = \frac{1}{\phi}\left[\frac{1}{\tanh 3\phi} - \frac{1}{3\phi}\right], \qquad
-D_\text{eff} = \frac{\varepsilon_p}{\tau}\, D_{m,A}
+\phi = \frac{L\,\rho_p\,|\nu_A|\,|r_s|}{\sqrt{2\displaystyle\int_{C_{A,\text{end}}}^{C_{A,s}} D_{\text{eff},A}(C_A)\, \rho_p\,|\nu_A|\, r(C_A)\, dC_A}}, \qquad
+\eta = \eta_\text{shape}(\phi)
 $$
 
 | Symbol | Description | Unit |
 |---|---|---|
-| $R$ | Particle radius, half the layer's `particle_diameter` | m |
+| $L$ | Aris length of the particle (table below) | m |
 | $\rho_p$ | Particle density of the solid (`solid_density`) | kg m⁻³ |
 | $r_s$ | Intrinsic rate at the cell's gas state (the particle surface) | mol kg⁻¹ s⁻¹ |
 | $C_{A,s}$ | Concentration of A in the cell's gas | mol m⁻³ |
+| $C_{A,\text{end}}$ | Concentration of A where the path inside the particle ends | mol m⁻³ |
 | $\varepsilon_p$ | The adsorbent's `particle_void_fraction` | – |
-| $\tau$ | The reaction's `tortuosity` (default 3) | – |
-| $D_{m,A}$ | Molecular diffusivity of A in the cell's gas ([Equation of State](equation-of-state.md)) | m² s⁻¹ |
 | $r_p$ | The adsorbent's `pore_structure.pore_radius` (default 0 = not set) | m |
 
-Inside the particle the other components follow the stoichiometric line $C_j = C_{j,s} + (\nu_j/\nu_A)(C_A - C_{A,s})$ (clipped at 0): every component diffuses with the same effective diffusivity, and temperature and pressure are those of the surface. $C_{A,\text{eq}}$ is the concentration of A on that line where the rate is zero (the equilibrium, found by regula falsi) or, for a rate that does not change sign, where a concentration on the line reaches zero. The integral uses 8-point Gauss–Legendre quadrature. The key reactant is `key_component` when it is a reactant of the reaction, else the first reactant. The particle is a sphere of radius $d_p/2$ also in a layer of cylinders or a structured layer. Where the modulus cannot be formed (no reactant, $r_s = 0$, a non-positive $R$, $\rho_p$ or $D_\text{eff}$), $\eta = 1$.
+The key reactant is `key_component` when it is a reactant of the reaction, else the first reactant. A reaction that runs backwards at the surface ($r_s < 0$) is treated the same way, with A as the product. Where the modulus cannot be formed (no reactant, $r_s = 0$, a non-positive $L$, $\rho_p$ or $D_\text{eff}$), $\eta = 1$.
+
+**Particle shape.** The shape comes from the cell's layer, so a solid in two layers can have a different $\eta$ in each:
+
+| Layer | $L$ | $\eta_\text{shape}(\phi)$ | Small $\phi$ |
+|---|---|---|---|
+| Packed spheres, radius $R = d_p/2$ | $R/3$ | $\dfrac{1}{\phi}\left[\dfrac{1}{\tanh 3\phi} - \dfrac{1}{3\phi}\right]$ | $1 - 0.6\,\phi^2$ |
+| Packed cylinders, radius $R = d_p/2$ (end faces excluded) | $R/2$ | $\dfrac{I_1(2\phi)}{\phi\, I_0(2\phi)}$ | $1 - \phi^2/2$ |
+| Monolith or laminate (slab) | the layer's diffusion length: the washcoat thickness, or half the wall or sheet | $\dfrac{\tanh\phi}{\phi}$ | $1 - \phi^2/3$ |
+
+Each $\eta_\text{shape} \to 1/\phi$ at large $\phi$. For a first-order irreversible rate the sphere gives $\eta = 3/\phi_1^2\,(\phi_1 \coth\phi_1 - 1)$ with $\phi_1 = R\sqrt{k_v/D_\text{eff}}$.
+
+!!! note "New in 0.19"
+    The shape of the layer. Before 0.19 the `thiele` mode took a sphere of radius $d_p/2$ in every layer. Results in a layer of packed spheres are unchanged bit for bit; layers of cylinders and structured layers get the cylinder and slab forms.
+
+#### The `thiele` mode
+
+$$
+D_{\text{eff},A} = \frac{\varepsilon_p}{\tau}\, D_{m,A}
+$$
+
+$\tau$ is the reaction's own `tortuosity` (default 3) and $D_{m,A}$ the Wilke molecular diffusivity of A in the cell's gas ([Equation of State](equation-of-state.md)). $D_\text{eff}$ is constant inside the particle. The other components follow the stoichiometric line $C_j = C_{j,s} + (\nu_j/\nu_A)(C_A - C_{A,s})$ (clipped at 0): every component diffuses with the same effective diffusivity, and temperature and pressure are those of the surface. $C_{A,\text{end}}$ is the concentration of A on that line where the rate is zero (the equilibrium, found by regula falsi) or, for a rate that does not change sign, where a concentration on the line reaches zero. The integral uses 8-point Gauss–Legendre quadrature. The model has no stoichiometric counter-diffusion.
 
 !!! note "New in 0.19"
     The adsorbent leaf `adsorbent[A].pore_structure.pore_radius` (m). Python: `adsorbent.pore_structure.pore_radius`, or `pore_radius=` in `add_adsorbent`.
@@ -73,9 +100,55 @@ D_{K,A} = \frac{2}{3}\, r_p \sqrt{\frac{8 R_g T}{\pi M_A}}, \qquad
 D_\text{eff} = \frac{\varepsilon_p}{\tau}\, D
 $$
 
-$M_A$ is the molar mass of the key reactant. The pore radius belongs to the solid, so all the reactions of the solid use it. The tortuosity stays the reaction's own `tortuosity`. A radius of 0 (the default) is "not set": $D = D_{m,A}$, the model above, with identical results. A negative or non-finite radius is a deck error. A radius on a solid whose reactions have constant effectiveness is not used. The search range of the leaf is 0 to 10 µm.
+$M_A$ is the molar mass of the key reactant. The pore radius belongs to the solid, so all the reactions of the solid use it. A radius of 0 (the default) is "not set": $D = D_{m,A}$, with identical results. A negative or non-finite radius is a deck error. A radius on a solid whose reactions have constant effectiveness is not used. The search range of the leaf is 0 to 10 µm.
 
-The molecular diffusivity $D_{m,A}$ is the Wilke mixture value of the cell. The model has no stoichiometric counter-diffusion.
+#### The `dusty_gas` mode
+
+!!! note "New in 0.19"
+    The `dusty_gas` mode, the adsorbent leaves `pore_structure.tortuosity` and `pore_structure.permeability`, and the reaction leaf `viscous_flow`. Python: `rx.set_effectiveness("dusty_gas", key_component=...)`, `adsorbent.pore_structure.tortuosity`, `adsorbent.pore_structure.permeability`, `rx.viscous_flow`. An engine older than 0.19 reads the mode as unknown and runs the constant $\eta$ (the `effectiveness` value, default 1) without an error.
+
+The `thiele` mode gives every component the same diffusivity and ignores the change of the moles. The `dusty_gas` mode takes the transport inside the pores from the dusty-gas model (Mason and Malinauskas 1983): molecular (Stefan–Maxwell), Knudsen and viscous flux in parallel. For each component $i$:
+
+$$
+\frac{N_i}{D^e_{K,i}} + \sum_{j \neq i} \frac{y_j N_i - y_i N_j}{D^e_{ij}}
+= -\frac{1}{R_g T}\,\nabla p_i - \frac{y_i}{R_g T}\,\beta_i\,\nabla P, \qquad
+\beta_i = \frac{B_0\, P}{\mu\, D^e_{K,i}}
+$$
+
+with the effective values $D^e_{ij} = (\varepsilon_p/\tau)\, D_{ij}$, $D^e_{K,i} = (\varepsilon_p/\tau)\, D_{K,i}$ (the formula above, with each component's molar mass) and $B_0$.
+
+| Symbol | Leaf | Description | Unit |
+|---|---|---|---|
+| $\tau$ | `adsorbent[A].pore_structure.tortuosity` | Particle tortuosity (default 3, range 1–10). The solid's, not the reaction's. | – |
+| $B_0$ | `adsorbent[A].pore_structure.permeability` | Effective pellet permeability. 0 (the default) is $(\varepsilon_p/\tau)\, r_p^2/8$. Range 0 to $10^{-10}$. | m² |
+| $r_p$ | `adsorbent[A].pore_structure.pore_radius` | Mean pore radius; must be above 0. The first switch of a reaction to `dusty_gas` sets 10 nm on a solid that has none. | m |
+| – | `adsorbent[A].reaction[R].viscous_flow` | On (the default): the full model. Off: the isobaric limit $B_0 \to \infty$, $\nabla P = 0$. | – |
+| $D_{ij}$ | – | Chapman–Enskog binary diffusivities of the cell, at its pressure | m² s⁻¹ |
+| $\mu$ | – | Gas viscosity of the cell, constant inside the particle | Pa s |
+
+The two tortuosity and permeability leaves exist while a reaction of the solid uses `dusty_gas`; such a reaction shows `viscous_flow` and no `effectiveness` or `tortuosity` leaf.
+
+**Flux ratios.** In a steady particle with one reaction, each flux is a fixed multiple of the flux of A: $N_j = \alpha_j N_A$ with $\alpha_j = \nu_j/\nu_A$ ($\alpha_A = 1$, 0 for an inert). The dusty-gas equations then give $\nabla p_i = -R_g T\, N_A\, H_i$ and $\nabla P = -R_g T\, N_A\, G$, with
+
+$$
+F_i = \frac{\alpha_i}{D^e_{K,i}} + \sum_{j \neq i} \frac{\alpha_i y_j - \alpha_j y_i}{D^e_{ij}}, \qquad
+G = \frac{\sum_i F_i}{\sum_k y_k (1 + \beta_k)}, \qquad
+H_i = F_i - y_i\, \beta_i\, G
+$$
+
+(isobaric: $G = 0$ and $H_i = F_i - (y_i/D^e_{K,i}) \sum_k F_k / \sum_k (y_k / D^e_{K,k})$). So $N_A = -D_{\text{eff},A}\,\nabla C_A$ with $D_{\text{eff},A} = 1/H_A$, and the partial pressures inside the particle follow the path
+
+$$
+\frac{dp_i}{dp_A} = \frac{H_i}{H_A}
+$$
+
+**The path.** From the surface state, the path and the integral of the modulus are integrated together with fixed-step classical Runge–Kutta (RK4): 16 steps over the range of $C_A$ of the stoichiometric line, then at most 16 more if the path has not ended. Fixed steps keep $\eta$ a smooth function of the cell state, which the Jacobian needs. Inerts move along the path and $P = \sum_i p_i$; $D_{ij}$ is scaled with $P_\text{surface}/P$ ($D_{ij} P$ is constant) and $C_A = p_A/(R_g T)$ at the catalyst temperature. The path ends at the first of: the rate changes sign (equilibrium), a component runs out, or $H_A \le 0$ (a guard: $\eta = 1$, reported once). The end inside the last step is found by regula falsi on the step's cubic Hermite interpolant, and that step is taken again with the length up to the end.
+
+Limits of a binary or trace system: with equal $D_{ij}$, an equimolar reaction and no Knudsen resistance, $D_{\text{eff},A} = (\varepsilon_p/\tau) D$ and the two modes agree. A non-equimolar reaction with equal $D_{ij}$ (isobaric) has $D_{\text{eff},A} = D^e/(1 - y_A \sum_k \alpha_k)$. One component has $D_\text{eff} = D^e_K + B_0 P/\mu$. A trace of A ($y_A \to 0$) gives the Bosanquet mean of the `thiele` mode, with Blanc's law $1/D_{A,m} = \sum_j y_j/D_{Aj}$ for the mixture.
+
+**Limitations.** The particle is isothermal. The pores have one mean radius (no pore-size distribution). There is no surface diffusion and no binary friction model. Each reaction is treated alone, with its own flux ratios: two reactions of a solid that share components (steam reforming and water-gas shift) each take the path they would have alone. A deck warning names such pairs, mixed `viscous_flow` settings on one solid, and an isobaric reaction where $B_0 P/(\mu D^e_K) > 1$ (the viscous flux is not small). A `dusty_gas` reaction without a key reactant or a pore radius, a negative or non-finite permeability, and a component without a molar mass or Lennard-Jones parameters are deck errors. The mode costs 1 to 7 times the `thiele` mode per reaction and cell (3.5 times over the three rates of a steam-reforming deck); a path that ends close to the surface, near equilibrium, is the cheapest.
+
+**Adsorbed species.** Neither diffusion modulus has a meaning for an adsorbed reactant: a reaction with an adsorbed species, or a rate that reads the loading (`q_<C>`, `theta_<C>`, `theta_free`), takes the `constant` effectiveness only.
 
 ### Source terms and heat of reaction
 
@@ -133,7 +206,7 @@ A user variable with the same name takes precedence. An expression that names `q
 
 **Reference capacity.** Each adsorbed species of a solid has a reference capacity $q_{\text{ref},C}$, `adsorbent[ID].reference_capacity[C]` [mol kg⁻¹] (default 1, tunable). The first reaction of the solid that names $C^*$ creates it, and it goes when the last one stops naming it. It is an expression, so a temperature-dependent capacity can be a user variable. A non-positive capacity of a species whose coverage a rate reads is a deck error.
 
-**Effectiveness.** The Thiele modulus has no meaning for an adsorbed reactant: a reaction with an adsorbed species takes the `constant` effectiveness only.
+**Effectiveness.** The Thiele and dusty-gas moduli have no meaning for an adsorbed reactant: a reaction with an adsorbed species, or a rate that reads the loading, takes the `constant` effectiveness only.
 
 **Heat.** Enter $\Delta H_r$ per mol of extent with the adsorbed species in their adsorbed state, $\Delta H_r(\text{ads}) = \Delta H_r(\text{gas}) + \sum_C \nu_{C^*} \Delta H_{\text{ads},C}$. The heat of adsorption multiplies the transfer flux $J$ only, so a reaction that consumes $C^*$ is not charged a desorption heat as well. Under `kirchhoff`, an adsorbed species takes the adsorbed-phase heat capacity of the energy balance, $\Delta C_p = \sum_i \nu_i C_{p,i} + \sum_C \nu_{C^*} C_{pa,C}$ (`fluid.adsorbed_heat_capacity_mode`).
 
@@ -271,7 +344,7 @@ The structure setters of a `Reaction` replace what was there. A new rate law kee
 | `rx.set_kind(kind)` | A new rate law. |
 | `rx.set_stoichiometry({component: nu})` | Replace the stoichiometry. |
 | `rx.set_basis("partial_pressure" \| "concentration")` | The activity of the rate. |
-| `rx.set_effectiveness("constant" \| "thiele", key_component=None)` | The effectiveness model. A Thiele model needs a reactant of the reaction as `key_component`. |
+| `rx.set_effectiveness("constant" \| "thiele" \| "dusty_gas", key_component=None)` | The effectiveness model. The Thiele and dusty-gas models need a reactant of the reaction as `key_component`. `"dusty_gas"`: *New in 0.19.* |
 | `rx.add_denominator()` / `rx.remove_denominator(k)` | The denominators of an `lhhw` rate (one per kind of site). They are numbered from 1. The last one cannot be removed. *New in 0.14.* |
 | `rx.add_adsorption_term(denominator=1)` / `rx.remove_adsorption_term(j, denominator=1)` | The terms of a denominator of an `lhhw` rate. They are numbered from 1. |
 | `rx.set_steps(["Adsorption", ...])` / `rx.set_steps(None)` | Run the reaction only in these steps (names, IDs or step objects), or in every step (`None`). An empty list runs it in none of them and gives a warning. *New in 0.19.* |
@@ -310,7 +383,7 @@ sim.edit.remove_reaction(ni, rid)
 | `SetReactionKind` (`set_reaction_kind`) | A new rate law; the parameters the two kinds share keep their values. |
 | `SetStoichiometricCoefficient` (`set_stoichiometric_coefficient`) | One coefficient. A new entry gets the default order ($-\nu$ for a reactant, 0 for a product); a changed coefficient keeps the order. 0 removes the entry and its order. A Thiele key reactant that stops being a reactant is cleared. Refused for a component the deck does not have. `phase="adsorbed"` sets the entry of the adsorbed species and seeds or prunes its reference capacity; refused on a Thiele reaction (*New in 0.19.*). |
 | `SetReactionBasis` (`set_reaction_basis`) | `partial_pressure` or `concentration`. |
-| `SetReactionEffectiveness` (`set_reaction_effectiveness`) | `constant`, or `thiele` with a key reactant (empty: the first reactant). |
+| `SetReactionEffectiveness` (`set_reaction_effectiveness`) | `constant`, or `thiele` or `dusty_gas` (*New in 0.19.*) with a key reactant (empty: the first reactant). |
 | `SetReactionStepScope` (`set_reaction_step_scope(adsorbent, reaction, "all" \| "listed")`) | The steps of the reaction: every step, or the listed ones. *New in 0.19.* |
 | `SetReactionStepActive` (`set_reaction_step_active(adsorbent, reaction, step, active=True)`) | Run the reaction in a step, or not. The scope becomes `listed`. Refused for an unknown step. *New in 0.19.* |
 | `AddReactionDenominator` / `RemoveReactionDenominator` | The denominators of an `lhhw` rate, from 1. The last one cannot be removed. |

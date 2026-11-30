@@ -250,21 +250,40 @@ namespace adsim {
     "Darcy (Blake-Kozeny)"    // 2
   };
 
-  // Pore structure of the solid, shared by all reactions it catalyses. Only the
-  // pore radius for now; tortuosity stays with each reaction's effectiveness model.
+  // Pore structure of the solid, shared by all reactions it catalyses.
   class PoreStructure {
   public:
     // Mean pore radius [m]. 0 = not set: the Thiele diffusivity is the molecular
     // one. When set, it is the Bosanquet mean of the Knudsen and molecular values.
+    // The dusty-gas effectiveness needs it (> 0).
     ExpressionParam pore_radius_{0.0};
+    // Particle tortuosity tau [-] of the dusty-gas effectiveness (the Thiele
+    // mode keeps each reaction's own tortuosity).
+    ExpressionParam tortuosity_{3.0};
+    // Effective pellet permeability B0 [m2] of the dusty-gas viscous flux.
+    // 0 = derived, (eps_p / tau) r^2 / 8.
+    ExpressionParam permeability_{0.0};
 
-    void EvaluateExpressions(const EvalContext& ctx) { pore_radius_.Evaluate(ctx); }
+    void EvaluateExpressions(const EvalContext& ctx) {
+      pore_radius_.Evaluate(ctx);
+      tortuosity_.Evaluate(ctx);
+      permeability_.Evaluate(ctx);
+    }
 
   private:
     friend class cereal::access;
+    // Version 2 adds the tortuosity and the permeability (absent in version
+    // 1: the defaults).
     template<class Archive>
-    void serialize(Archive& ar, std::uint32_t const /*version*/) {
+    void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("Pore_Radius", pore_radius_));
+      if (version >= 2) {
+        ar(cereal::make_nvp("Tortuosity", tortuosity_),
+           cereal::make_nvp("Permeability", permeability_));
+      } else if constexpr (Archive::is_loading::value) {
+        tortuosity_ = ExpressionParam{3.0};
+        permeability_ = ExpressionParam{0.0};
+      }
     }
   };
 
@@ -879,7 +898,7 @@ namespace adsim {
 // In the header (not porous_media.cpp) because Adsorbent::serialize branches
 // on it: every translation unit that saves or loads a deck must see version 6.
 CEREAL_CLASS_VERSION(adsim::Adsorbent, 6);
-CEREAL_CLASS_VERSION(adsim::PoreStructure, 1);
+CEREAL_CLASS_VERSION(adsim::PoreStructure, 2);
 
 // Class versions live next to the inline serialize templates: every
 // translation unit that saves or loads a deck must see the same numbers.

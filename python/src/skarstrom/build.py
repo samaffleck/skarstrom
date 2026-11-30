@@ -649,8 +649,9 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
             if rx.get("step_scope") == "listed":
                 scoped.append((rv, rn.steps))  # written after the steps exist
             for f in rn.fields:
-                if f != "basis":
-                    w(f"{rv}.{f} = {_literal(sim, rn.path(f))}")
+                if f == "basis" or (f == "viscous_flow" and sim.get(rn.path(f))):  # on is the default
+                    continue
+                w(f"{rv}.{f} = {_literal(sim, rn.path(f))}")
             tree = rn._tree_or_raise()
             rate = tree.groups.get("rate")
             if rate is not None:
@@ -669,6 +670,11 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
                         for m, entries in jt.maps.items():
                             for c, path in entries.items():
                                 w(f"{dv}.adsorption[{j}].{m}[{c!r}] = {_literal(sim, path)}")
+        # The dusty-gas pore values (their leaves exist once a reaction uses the mode).
+        pores = node.pore_structure
+        for f, default in (("tortuosity", 3.0), ("permeability", 0.0)):
+            if f in pores.fields and sim.get(pores.path(f)) != default:
+                w(f"{v}.pore_structure.{f} = {_literal(sim, pores.path(f))}")
         # Reference capacities of the adsorbed species (seeded by add_reaction).
         for c, path in node._tree_or_raise().maps.get("reference_capacity", {}).items():
             w(f"{v}.reference_capacity[{c!r}] = {_literal(sim, path)}")
