@@ -168,6 +168,24 @@ print(result.status, round(float(theta.values.max()), 3))
 
 To add an adsorbed entry one at a time, pass `phase="adsorbed"` (or the `*` key) to `sim.edit.set_stoichiometric_coefficient`. In C++, `SetStoichiometricCoefficient` takes a `Phase` (`Phase::Gas` or `Phase::Adsorbed`). The deck view writes each stoichiometry entry with its `"phase"` (`"gas"` or `"adsorbed"`) and the plain component name.
 
+### Reactions in some steps only
+
+!!! note "New in 0.19"
+    The step scope of a reaction is new in 0.19.
+
+By default a reaction runs in every step of the cycle. A reaction can instead run in a list of steps. Outside these steps its rate is 0 for every rate kind. It adds no generation, no heat and no loading source there, and its logged rate is 0.
+
+Use this when the literature model changes the rate expression from step to step. A dual-function material for capture and methanation is an example. CO2 uptake runs only in adsorption, the Temkin desorption only in the purge, and the hydrogen-assisted release only in the hydrogenation. If the uptake stays on in the hydrogenation step, it can cancel a large part of the release.
+
+The scope holds step IDs, not names or positions. A rename or a reorder of the steps does not change it. `RemoveStep` removes the ID from every scope. `DuplicateStep` adds the copy to each scope that lists the original. A scope that lists no step gives the warning "reaction X is active in no step".
+
+The integrator restarts at each step boundary, so the switch is not a discontinuity inside one integration. In cycle 0 the Jacobian pattern is learned again in each step. A reaction that starts in a later step thus gets its couplings in that step.
+
+The scope is structural. It is not a registry value, and it has no `--set` path. Change it with the cascades `SetReactionStepScope` (`set_reaction_step_scope`) and `SetReactionStepActive` (`set_reaction_step_active`), or with `rx.set_steps` in Python. The first switches between `all` and `listed`. From `all`, `listed` lists every step, so the run does not change. The second adds or removes one step and makes the scope `listed`. Both are refused for an unknown step, reaction or solid, and then they leave the deck unchanged. The deck view gives each reaction `"step_scope"` (`"all"` or `"listed"`) and `"steps"` (the step IDs).
+
+!!! warning "Older engines"
+    An engine older than 0.19 does not know the scope. It drops the scope when it loads the deck, and the reaction then runs in every step. Do not run a scoped deck with an older engine.
+
 ### Building reactions in Python
 
 !!! note "New in 0.9"
@@ -240,10 +258,12 @@ The structure setters of a `Reaction` replace what was there. A new rate law kee
 | `rx.set_effectiveness("constant" \| "thiele", key_component=None)` | The effectiveness model. A Thiele model needs a reactant of the reaction as `key_component`. |
 | `rx.add_denominator()` / `rx.remove_denominator(k)` | The denominators of an `lhhw` rate (one per kind of site). They are numbered from 1. The last one cannot be removed. *New in 0.14.* |
 | `rx.add_adsorption_term(denominator=1)` / `rx.remove_adsorption_term(j, denominator=1)` | The terms of a denominator of an `lhhw` rate. They are numbered from 1. |
+| `rx.set_steps(["Adsorption", ...])` / `rx.set_steps(None)` | Run the reaction only in these steps (names, IDs or step objects), or in every step (`None`). An empty list runs it in none of them and gives a warning. *New in 0.19.* |
+| `rx.steps` | The names of the steps of the scope, in cycle order, or `None` for every step. *New in 0.19.* |
 | `ads.remove_reaction(reaction)` | Remove a reaction. IDs are not reused. |
 | `ads.reactions` | The reactions: `ads.reactions["SMR"]`, `ads.reactions.by_id(1)`. |
 
-`skarstrom.to_script(sim)` writes the reactions, their rate-law values, their denominators and their adsorption terms. Running the script gives the same deck. The raw operations (`sim._build("add_reaction", ...)`) are the C++ functions of `adsim/objects/deck_builder.h`. The reaction KPIs are in [Performance Metrics](performance-metrics.md).
+`skarstrom.to_script(sim)` writes the reactions, their step scopes (by step name), their rate-law values, their denominators and their adsorption terms. Running the script gives the same deck. The raw operations (`sim._build("add_reaction", ...)`) are the C++ functions of `adsim/objects/deck_builder.h`. The reaction KPIs are in [Performance Metrics](performance-metrics.md).
 
 ### Editing reactions from a front end
 
@@ -275,6 +295,8 @@ sim.edit.remove_reaction(ni, rid)
 | `SetStoichiometricCoefficient` (`set_stoichiometric_coefficient`) | One coefficient. A new entry gets the default order ($-\nu$ for a reactant, 0 for a product); a changed coefficient keeps the order. 0 removes the entry and its order. A Thiele key reactant that stops being a reactant is cleared. Refused for a component the deck does not have. `phase="adsorbed"` sets the entry of the adsorbed species and seeds or prunes its reference capacity; refused on a Thiele reaction (*New in 0.19.*). |
 | `SetReactionBasis` (`set_reaction_basis`) | `partial_pressure` or `concentration`. |
 | `SetReactionEffectiveness` (`set_reaction_effectiveness`) | `constant`, or `thiele` with a key reactant (empty: the first reactant). |
+| `SetReactionStepScope` (`set_reaction_step_scope(adsorbent, reaction, "all" \| "listed")`) | The steps of the reaction: every step, or the listed ones. *New in 0.19.* |
+| `SetReactionStepActive` (`set_reaction_step_active(adsorbent, reaction, step, active=True)`) | Run the reaction in a step, or not. The scope becomes `listed`. Refused for an unknown step. *New in 0.19.* |
 | `AddReactionDenominator` / `RemoveReactionDenominator` | The denominators of an `lhhw` rate, from 1. The last one cannot be removed. |
 | `AddReactionAdsorptionTerm` / `RemoveReactionAdsorptionTerm` | The terms of denominator `k`, from 1. |
 

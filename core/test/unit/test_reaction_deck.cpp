@@ -864,5 +864,147 @@ TEST(ReactionEdit, CascadesBuildTheBuilderDeck) {
   EXPECT_EQ(Snapshot(edited.Data()), Snapshot(built.Data()));
 }
 
+// ---- step scope (StepScope) -------------------------------------------------------------
+
+const std::vector<size_t>& ScopeOf(UserData& d, AdsorbentID solid, ReactionID r) {
+  return d.adsorbent_directory.Get(solid).reaction_source_.Get(r).steps_;
+}
+
+TEST(ReactionStepScope, DefaultsToAllAndActiveInFollowsTheList) {
+  Reaction r("R", 1);
+  EXPECT_EQ(r.step_scope_, StepScope::All);
+  EXPECT_TRUE(r.ActiveIn(7));
+  r.step_scope_ = StepScope::Listed;
+  EXPECT_FALSE(r.ActiveIn(7));
+  r.steps_ = {3, 7};
+  EXPECT_TRUE(r.ActiveIn(7));
+  EXPECT_FALSE(r.ActiveIn(4));
+}
+
+TEST(ReactionStepScope, CascadesKeepScopesByStepId) {
+  Reformer b;
+  Build(b);
+  UserData& d = b.sim.Data();
+  const size_t s1 = AddStep(d, "A"), s2 = AddStep(d, "B"), s3 = AddStep(d, "C");
+  std::string err;
+
+  // All -> Listed lists every step (the run does not change); unlisting one step.
+  ASSERT_TRUE(SetReactionStepScope(d, b.ni, b.smr, StepScope::Listed, err)) << err;
+  EXPECT_EQ(ScopeOf(d, b.ni, b.smr), (std::vector<size_t>{s1, s2, s3}));
+  ASSERT_TRUE(SetReactionStepActive(d, b.ni, b.smr, s1, false, err)) << err;
+  ASSERT_TRUE(SetReactionStepActive(d, b.ni, b.smr, s3, false, err)) << err;
+  EXPECT_EQ(ScopeOf(d, b.ni, b.smr), (std::vector<size_t>{s2}));
+  // Idempotent.
+  ASSERT_TRUE(SetReactionStepActive(d, b.ni, b.smr, s2, true, err)) << err;
+  ASSERT_TRUE(SetReactionStepActive(d, b.ni, b.smr, s1, false, err)) << err;
+  EXPECT_EQ(ScopeOf(d, b.ni, b.smr), (std::vector<size_t>{s2}));
+  // From All, one change starts from every step.
+  ASSERT_TRUE(SetReactionStepActive(d, b.ni, b.wgs, s2, false, err)) << err;
+  EXPECT_EQ(d.adsorbent_directory.Get(b.ni).reaction_source_.Get(b.wgs).step_scope_, StepScope::Listed);
+  EXPECT_EQ(ScopeOf(d, b.ni, b.wgs), (std::vector<size_t>{s1, s3}));
+
+  // Moving or renaming a step changes nothing: the scopes hold IDs.
+  ASSERT_TRUE(MoveStep(d, s2, 1, err)) << err;
+  EXPECT_EQ(ScopeOf(d, b.ni, b.smr), (std::vector<size_t>{s2}));
+  d.cycle.step_list_[static_cast<size_t>(d.cycle.StepIndexById(s2))].step_name_ = "Renamed";
+  EXPECT_TRUE(d.adsorbent_directory.Get(b.ni).reaction_source_.Get(b.smr).ActiveIn(s2));
+
+  // Duplicating adds the copy wherever the original is listed.
+  size_t copy = 0;
+  ASSERT_TRUE(DuplicateStep(d, s2, copy, err)) << err;
+  EXPECT_EQ(ScopeOf(d, b.ni, b.smr), (std::vector<size_t>{s2, copy}));
+  EXPECT_EQ(ScopeOf(d, b.ni, b.wgs), (std::vector<size_t>{s1, s3}));
+  size_t copy3 = 0;
+  ASSERT_TRUE(DuplicateStep(d, s3, copy3, err)) << err;
+  EXPECT_EQ(ScopeOf(d, b.ni, b.wgs), (std::vector<size_t>{s1, s3, copy3}));
+  EXPECT_EQ(ScopeOf(d, b.ni, b.smr), (std::vector<size_t>{s2, copy}));
+
+  // Removing drops the ID; an emptied Listed scope stays Listed and warns.
+  ASSERT_TRUE(RemoveStep(d, s2, err)) << err;
+  ASSERT_TRUE(RemoveStep(d, copy, err)) << err;
+  EXPECT_TRUE(ScopeOf(d, b.ni, b.smr).empty());
+  EXPECT_EQ(d.adsorbent_directory.Get(b.ni).reaction_source_.Get(b.smr).step_scope_, StepScope::Listed);
+  bool warned = false;
+  for (const auto& w : ReactionWarnings(d.adsorbent_directory, d.bed))
+    warned = warned || w.find("active in no step") != std::string::npos;
+  EXPECT_TRUE(warned);
+  EXPECT_EQ(ScopeOf(d, b.ni, b.wgs), (std::vector<size_t>{s1, s3, copy3}));
+
+  // Back to All clears the list.
+  ASSERT_TRUE(SetReactionStepScope(d, b.ni, b.smr, StepScope::All, err)) << err;
+  EXPECT_TRUE(ScopeOf(d, b.ni, b.smr).empty());
+  for (const auto& w : ReactionWarnings(d.adsorbent_directory, d.bed))
+    EXPECT_EQ(w.find("active in no step"), std::string::npos) << w;
+}
+
+TEST(ReactionStepScope, RefusalsLeaveTheDeckUnchanged) {
+  Reformer b;
+  Build(b);
+  UserData& d = b.sim.Data();
+  const size_t s1 = AddStep(d, "A");
+  std::string err;
+  ASSERT_TRUE(SetReactionStepActive(d, b.ni, b.smr, s1, true, err)) << err;
+  const std::string before = Snapshot(d);
+  const std::vector<std::pair<std::string, std::function<bool(std::string&)>>> refusals = {
+      {"no step with ID 99", [&](std::string& e) { return SetReactionStepActive(d, b.ni, b.smr, 99, true, e); }},
+      {"no reaction with ID 99", [&](std::string& e) { return SetReactionStepActive(d, b.ni, 99, s1, true, e); }},
+      {"no adsorbent with ID 99", [&](std::string& e) { return SetReactionStepScope(d, 99, b.smr, StepScope::All, e); }},
+      {"unknown reaction step scope",
+       [&](std::string& e) { return SetReactionStepScope(d, b.ni, b.smr, static_cast<StepScope>(5), e); }},
+  };
+  for (const auto& [message, call] : refusals) {
+    err.clear();
+    EXPECT_FALSE(call(err)) << message;
+    EXPECT_NE(err.find(message), std::string::npos) << err;
+    EXPECT_EQ(Snapshot(d), before) << message;
+  }
+}
+
+TEST(ReactionStepScope, FormatVersionTwoRoundTripsAndVersionOneLoadsAsAll) {
+  Reformer b;
+  Build(b);
+  UserData& d = b.sim.Data();
+  const size_t s1 = AddStep(d, "A"), s2 = AddStep(d, "B");
+  std::string err;
+  ASSERT_TRUE(SetReactionStepActive(d, b.ni, b.smr, s1, false, err)) << err;
+  const std::string json = Snapshot(d);
+  EXPECT_NE(json.find("\"Step_Scope\""), std::string::npos);
+  UserData back;
+  ASSERT_NO_THROW(LoadFromJsonText(back, json));
+  const auto& smr = back.adsorbent_directory.Get(b.ni).reaction_source_.Get(b.smr);
+  EXPECT_EQ(smr.step_scope_, StepScope::Listed);
+  EXPECT_EQ(smr.steps_, (std::vector<size_t>{s2}));
+  EXPECT_EQ(back.adsorbent_directory.Get(b.ni).reaction_source_.Get(b.wgs).step_scope_, StepScope::All);
+  EXPECT_EQ(Snapshot(back), json);
+
+  // A version 1 archive of a reaction has no scope fields.
+  Reaction r("R", 1);
+  r.step_scope_ = StepScope::Listed;
+  r.steps_ = {4};
+  std::ostringstream os;
+  {
+    cereal::JSONOutputArchive ar(os);
+    ar(r);
+  }
+  std::string v1 = os.str();
+  const auto cut = v1.find("\"Step_Scope\"");
+  ASSERT_NE(cut, std::string::npos);
+  EXPECT_NE(v1.find("\"cereal_class_version\": 2"), std::string::npos);
+  const auto comma = v1.rfind(',', cut);
+  v1.erase(comma, v1.rfind('}') - comma);
+  v1.replace(v1.find("\"cereal_class_version\": 2"), std::string("\"cereal_class_version\": 2").size(),
+             "\"cereal_class_version\": 1");
+  std::istringstream is(v1);
+  Reaction old;
+  old.step_scope_ = StepScope::Listed;
+  old.steps_ = {9};
+  {
+    cereal::JSONInputArchive ar(is);
+    ar(old);
+  }
+  EXPECT_EQ(old.step_scope_, StepScope::All);
+  EXPECT_TRUE(old.steps_.empty());
+}
+
 }  // namespace
 }  // namespace adsim

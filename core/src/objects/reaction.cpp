@@ -31,6 +31,11 @@ namespace adsim {
 
   // ---- Reaction ----------------------------------------------------------------
 
+  bool Reaction::ActiveIn(std::size_t step_id) const {
+    if (step_scope_ == StepScope::All) return true;
+    return std::find(steps_.begin(), steps_.end(), step_id) != steps_.end();
+  }
+
   void Reaction::SetStoichiometry(const std::map<std::string, double>& nu) {
     nu_.clear();
     for (const auto& [c, v] : nu)

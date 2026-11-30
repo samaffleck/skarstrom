@@ -28,6 +28,7 @@
 //
 // Fast tier: 10-30 cells, short steps.
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <map>
@@ -37,6 +38,7 @@
 #include <gtest/gtest.h>
 
 #include "adsim/objects/deck_builder.h"
+#include "adsim/objects/deck_edit.h"
 #include "adsim/objects/fluid.h"
 #include "adsim/objects/reaction.h"
 #include "adsim/simulation.h"
@@ -458,6 +460,100 @@ TEST(AdsorbedReactions, MixedLayerReactionActsOnItsOwnSolid) {
   // Per kg of A the loading is the same; per bed volume the extent scales with w_A.
   EXPECT_NEAR(loading[0.25] / loading[0.5], 1.0, 1e-3);
   EXPECT_NEAR(extent[0.5] / extent[0.25], 2.0, 2e-3);
+}
+
+// ---- (g) step scope --------------------------------------------------------------
+
+namespace {
+Options ScopeOptions() {
+  Options o;
+  o.y_initial = o.y_feed;
+  o.velocity = 0.5;
+  o.length = 0.02;
+  o.cells = 10;
+  o.step_time = 5.0;
+  o.capacity = {{CO2, 0.01}};
+  o.reactions = {{"Uptake", {{CO2, -1}, {CO2s, 1}}, "1e-5 * c_CarbonDioxide * theta_free"}};
+  return o;
+}
+
+// A two-step bed (the second step a copy of the first) whose reaction runs in
+// the steps `active` (indices) when `scoped`.
+void BuildTwoSteps(Bed& b, bool scoped, const std::vector<int>& active) {
+  Build(b, ScopeOptions());
+  UserData& d = b.sim.Data();
+  std::string err;
+  size_t second = 0;
+  ASSERT_TRUE(DuplicateStep(d, b.feed, second, err)) << err;
+  b.sim.RefreshParameters();
+  if (!scoped) return;
+  const size_t ids[2] = {b.feed, second};
+  for (int i = 0; i < 2; ++i) {
+    const bool on = std::find(active.begin(), active.end(), i) != active.end();
+    ASSERT_TRUE(SetReactionStepActive(d, b.cat, b.rxn[0], ids[i], on, err)) << err;
+  }
+}
+
+double MaxAbs(const std::vector<std::vector<double>>& v) {
+  double m = 0.0;
+  for (const auto& row : v)
+    for (double x : row) m = std::max(m, std::abs(x));
+  return m;
+}
+}  // namespace
+
+TEST(AdsorbedReactions, StepScopeSwitchesTheRateOffOutsideItsSteps) {
+  // The reference: one step, the reaction unscoped.
+  Bed one;
+  Build(one, ScopeOptions());
+  ASSERT_TRUE(RunBed(one).Ok());
+  const auto q1 = one.sim.Log().GetComponentVariable(0, 0, ComponentVariableType::ADSORBED_CONCENTRATION, CO2);
+  const auto r1 = one.sim.Log().GetReactionRate(0, 0, one.cat, one.rxn[0]);
+  ASSERT_FALSE(q1.values.empty());
+  ASSERT_GT(MaxAbs(r1.values), 0.0);
+
+  for (const int only : {0, 1}) {
+    Bed b;
+    BuildTwoSteps(b, true, {only});
+    const RunResult run = RunBed(b);
+    ASSERT_TRUE(run.Ok()) << run.message;
+    const auto& log = b.sim.Log();
+    const int off = 1 - only;
+    // Outside the scope: rate, loading source and loading are exactly 0.
+    EXPECT_EQ(MaxAbs(log.GetReactionRate(0, off, b.cat, b.rxn[0]).values), 0.0);
+    EXPECT_EQ(MaxAbs(log.GetReactionLoadingSource(0, off, b.cat, CO2).values), 0.0);
+    if (only == 1)
+      EXPECT_EQ(MaxAbs(log.GetComponentVariable(0, off, ComponentVariableType::ADSORBED_CONCENTRATION, CO2).values), 0.0);
+    // Inside it: the run of the unscoped one-step deck.
+    const auto q = log.GetComponentVariable(0, only, ComponentVariableType::ADSORBED_CONCENTRATION, CO2);
+    const auto r = log.GetReactionRate(0, only, b.cat, b.rxn[0]);
+    ASSERT_EQ(q.values.size(), q1.values.size());
+    ASSERT_EQ(r.values.size(), r1.values.size());
+    if (only == 0) {
+      // Same initial state, so the same run (bit for bit: the gate adds nothing).
+      EXPECT_EQ(q.values, q1.values);
+      EXPECT_EQ(r.values, r1.values);
+    } else {
+      // The state entering step 2 is the clean bed at the feed composition
+      // after a step of flow, so the uptake agrees to the flow's settling.
+      for (size_t t = 0; t < q.values.size(); ++t)
+        for (size_t i = 0; i < q.values[t].size(); ++i)
+          EXPECT_NEAR(q.values[t][i], q1.values[t][i], 1e-6 * (1.0 + std::abs(q1.values[t][i]))) << t << "," << i;
+    }
+  }
+
+  // Listed in every step: the same run as unscoped, bit for bit.
+  Bed all, both;
+  BuildTwoSteps(all, false, {});
+  BuildTwoSteps(both, true, {0, 1});
+  ASSERT_TRUE(RunBed(all).Ok());
+  ASSERT_TRUE(RunBed(both).Ok());
+  for (int step : {0, 1}) {
+    EXPECT_EQ(all.sim.Log().GetComponentVariable(0, step, ComponentVariableType::ADSORBED_CONCENTRATION, CO2).values,
+              both.sim.Log().GetComponentVariable(0, step, ComponentVariableType::ADSORBED_CONCENTRATION, CO2).values);
+    EXPECT_EQ(all.sim.Log().GetReactionRate(0, step, all.cat, all.rxn[0]).values,
+              both.sim.Log().GetReactionRate(0, step, both.cat, both.rxn[0]).values);
+  }
 }
 
 }  // namespace
