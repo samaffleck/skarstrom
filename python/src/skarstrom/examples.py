@@ -47,7 +47,6 @@ __all__ = [
     "Illustrative_Humid_DAC_TVSA",
     "Illustrative_Humid_DAC_TVSA_Holdup",
     "Illustrative_Humid_DAC_TVSA_Wall_Film",
-    "Illustrative_Steam_DAC_TVSA",
     "Illustrative_TSA_13X",
     "Nguyen2022_Fig4",
     "Nguyen2022_Fig4_100pct",
@@ -273,20 +272,6 @@ air adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cool
 liquid film: the film takes the vapour that passes its saturation pressure at the cold
 wall in the cooling step, releases its latent heat into the wall, and evaporates again
 as the wall warms."""
-
-Illustrative_Steam_DAC_TVSA = Example('Illustrative_Steam_DAC_TVSA', 'Illustrative steam DAC TVSA - APDES-NFC, condensation on a cold bed', 'ILLUSTRATIVE, not a validated reproduction, and the condensation model is not validated against measured in-bed condensation. Five-step steam-assisted temperature-vacuum swing cycle for direct air capture on the library adsorbent APDES-NFC: humid air (400 ppm CO2, 50 % RH at 20 C) adsorption, evacuation to 0.3 bar, a purge of steam at 0.3 bar and 80 C onto the bed that starts near 28 C (below the 69 C dew point): at the steam front water condenses on the solid as an immobile liquid hold-up and evaporates again behind it. Then drying at 50 mbar and feed pressurisation. A 75 C jacket keeps the wall above the dew point from evacuation to pressurisation. The SUPERSATURATION warning fires at the condensation front. Step times, pressures, the steam and the jacket are round numbers for the example.')
-"""Illustrative steam DAC TVSA - APDES-NFC, condensation on a cold bed
-
-ILLUSTRATIVE, not a validated reproduction, and the condensation model is not validated
-against measured in-bed condensation. Five-step steam-assisted temperature-vacuum swing
-cycle for direct air capture on the library adsorbent APDES-NFC: humid air (400 ppm CO2,
-50 % RH at 20 C) adsorption, evacuation to 0.3 bar, a purge of steam at 0.3 bar and 80 C
-onto the bed that starts near 28 C (below the 69 C dew point): at the steam front water
-condenses on the solid as an immobile liquid hold-up and evaporates again behind it.
-Then drying at 50 mbar and feed pressurisation. A 75 C jacket keeps the wall above the
-dew point from evacuation to pressurisation. The SUPERSATURATION warning fires at the
-condensation front. Step times, pressures, the steam and the jacket are round numbers
-for the example."""
 
 Illustrative_TSA_13X = Example('Illustrative_TSA_13X', 'Illustrative TSA - CO2/N2 on 13X', "ILLUSTRATIVE, not a validated reproduction. Four-step indirectly heated TSA (adsorption, heating with a 150 C medium in a jacket and an internal exchanger with CO2 product at the feed end, cooling with 25 C water, feed pressurisation) for a 15 % CO2 / 85 % N2 flue gas. Adsorbent: library entry Zeolite 13X (Perez 2019); column, wall and heat transfer from the Perez2019 decks. Operating conditions are round numbers for the docs tutorial; heating goes above the isotherm's 298-348 K fit range.")
 """Illustrative TSA - CO2/N2 on 13X
@@ -700,7 +685,6 @@ ALL: Tuple[Example, ...] = (
     Illustrative_Humid_DAC_TVSA,
     Illustrative_Humid_DAC_TVSA_Holdup,
     Illustrative_Humid_DAC_TVSA_Wall_Film,
-    Illustrative_Steam_DAC_TVSA,
     Illustrative_TSA_13X,
     Nguyen2022_Fig4,
     Nguyen2022_Fig4_100pct,

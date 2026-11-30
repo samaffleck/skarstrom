@@ -96,8 +96,6 @@ set(ADSIM_SLOW_TESTS
     # wall film and the hold-up both on.
     "HumidDacTvsaHoldup.ReachesCssWithTheWaterBalanceClosed"
     "HumidDacTvsaHoldup.FilmAndHoldupTogetherCloseTheWaterBalance"
-    # The illustrative steam DAC deck to CSS with the water balance closed (57 cycles, ~1 min).
-    "SteamDacTvsa.ReachesCssWithTheWaterBalanceClosed"
     # CSS behaviour on a slow (rate 0.97) cycle: needs 100+ cycles.
     "CSSConvergence.SlowCycleFollowsTheGeometricModel"
     "CSSConvergence.AitkenAccelerationReachesTheSameKpis"
