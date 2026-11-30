@@ -50,8 +50,13 @@
 //    so L_b = C_bed (T_sat - T0) / (Dh_v(T_sat) + int_{T_sat}^{T_in} Cp_v) to
 //    the gas terms, and the front speed is w = n_dot / (L_b + et c_v). (The
 //    liquid's enthalpy h_v - Dh_v carries the condensate's sensible heat.)
-//    The front speed does not depend on f_c once it is large (f_c = 10 and
-//    100 agree to 2 %).
+//    The model meets the closed form to 1.9 % (front speed and L_b; 3 %
+//    tolerance): the closed form takes the liquid's enthalpy as h_v - Dh_v
+//    at T_sat, while the model condenses it at the local temperature in the
+//    front and heats it with C_p,L, which is not exactly the Kirchhoff slope
+//    C_p,v - dDh_v/dT of the Clausius-Clapeyron latent heat. Behind the front
+//    T = T_sat(p) to within 0.3 K. The front speed does not depend on f_c
+//    once it is large: f_c = 10 and 100 agree to 2 % (measured: 3e-5).
 // V6 (steam purge above the dew point): steam on an inert bed at T > T_sat(p)
 //    leaves L at 0 within its absolute tolerance, and LIQUID_HOLDUP and
 //    SUPERSATURATION stay silent.

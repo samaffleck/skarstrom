@@ -98,7 +98,8 @@ namespace {
     err.clear();
     EXPECT_TRUE(data.fluid.HoldupChecks(err)) << err;
 
-    // A negative initial hold-up.
+    // A negative initial hold-up (with a valid composition).
+    AddInitialConditions(1.0e5, 300.0, 300.0, {{"Nitrogen", 1.0}, {"Water", 0.0}, {"Methanol", 0.0}});
     data.ic.liquid_holdup = -1.0;
     err.clear();
     EXPECT_FALSE(data.ic.PerformChecks(data.fluid, err));
