@@ -73,8 +73,9 @@ class Params:
     line_cells: int = 40
 
 
-def build(case: str, p: Params) -> sk.Simulation:
-    P, T, Q, ternary, duration = CASES[case]
+def build(case: str, p: Params, duration: float | None = None) -> sk.Simulation:
+    P, T, Q, ternary, deck_duration = CASES[case]
+    duration = deck_duration if duration is None else duration
     comps = ["CarbonDioxide", "Methane"] + (["Hydrogen"] if ternary else []) + ["Helium"]
     sim = sk.Simulation.new(title=f"Streb 2021 {case}", description="calibration", author="streb_calibration.py")
     for c in comps:
@@ -225,12 +226,26 @@ def score(sim, case):
     return metrics, np.concatenate(residuals)
 
 
-def run(case, p):
-    sim = build(case, p)
+def calibration_duration(case):
+    """Feed time of the calibration runs: the end of the digitised record + 60 s (at most the deck's)."""
+    end = max(load_csv(f)[0].max() for f in (DATA / case).glob("*.csv"))
+    return min(CASES[case][4], math.ceil(end) + 60.0)
+
+
+def run(case, p, full=True):
+    """Build, run and score one case. full=False stops 60 s after the last digitised point
+    (same metrics, shorter A3 run); full=True runs the deck's feed time, as the test does."""
+    sim = build(case, p, None if full else calibration_duration(case))
     r = sim.run()
     if not r.ok:
         raise RuntimeError(f"{case}: {r.message}")
     return sim, *score(sim, case)
+
+
+def run_metrics(args):
+    """Pool worker: the metrics only (a Simulation does not pickle)."""
+    case, p, full = args
+    return run(case, p, full)[1]
 
 
 def fmt(m):
@@ -243,6 +258,9 @@ ZS = [35, 60, 85, 110]
 
 
 def front_arrival(t, y, t0):
+    """Time at which a thermocouple first reaches half its rise from t0 (the run's thermostat
+    temperature) to its peak. The raster files of TI2-TI4 start at their fronts (the baseline
+    symbols are hidden), so t0 is the thermostat temperature, not the first data point."""
     return crossing(t, y, t0 + 0.5 * (y.max() - t0))
 
 
@@ -250,23 +268,30 @@ def front_slope(times):
     return np.polyfit(ZS, times, 1)[0]
 
 
+def exp_arrivals(case):
+    T0 = CASES[case][1]
+    return [front_arrival(*load_csv(DATA / case / f"{case}_temperature_z={zc}[cm].csv"), T0) for zc in ZS]
+
+
+def sim_arrivals(sim, case):
+    T0 = CASES[case][1]
+    return [front_arrival(*increasing(*(lambda s: (s.time, s.values))(sim.series("temperature", z=zc / 100, cycle=0))), T0)
+            for zc in ZS]
+
+
 def flow_factor(args):
-    case, p = args
-    exp = []
-    for zc in ZS:
-        te, ye = load_csv(DATA / case / f"{case}_temperature_z={zc}[cm].csv")
-        exp.append(front_arrival(te, ye, ye[0]))
-    f = 1.0
-    for _ in range(4):
-        sim, m, _ = run(case, replace(p, flow_factor=f))
-        T0 = CASES[case][1]
-        sim_t = [front_arrival(*increasing(*(lambda s: (s.time, s.values))(sim.series("temperature", z=zc / 100, cycle=0))), T0)
-                 for zc in ZS]
+    """The flow factor at which the simulated CO2 thermal front crosses 35-110 cm at the measured
+    speed (slope of arrival time against position). Fixed-point iteration: the slope scales as 1/flow."""
+    case, p, f = args
+    exp = exp_arrivals(case)
+    for _ in range(8):
+        sim, m, _ = run(case, replace(p, flow_factor=f), full=False)
+        sim_t = sim_arrivals(sim, case)
         ratio = front_slope(sim_t) / front_slope(exp)
-        if abs(ratio - 1) < 2e-3:
+        if abs(ratio - 1) < 5e-4:
             break
         f *= ratio
-    return case, f, m
+    return case, f, m, sim_t, exp
 
 
 # ---- stage 2: least squares on A3 -----------------------------------------------------------
@@ -274,54 +299,66 @@ def flow_factor(args):
 NAMES = ["k_co2", "k_ch4", "h_out", "line_volume"]
 
 
-def to_params(x):
+def to_params(x, f_a3):
     return Params(k_co2=math.exp(x[0]), k_ch4=math.exp(x[1]), h_out=math.exp(x[2]),
-                  line_volume=x[3] * 1e-3, flow_factor=FLOW_FACTORS["A3"])
+                  line_volume=x[3] * 1e-3, flow_factor=f_a3)
 
 
-def residual(x):
-    return run("A3", to_params(x))[2]
+def residual(args):
+    x, f_a3 = args
+    return run("A3", to_params(x, f_a3), full=False)[2]
 
 
-def fit(jobs):
+def fit(jobs, f_a3):
     from scipy.optimize import least_squares
-    x0 = np.array([math.log(0.084), math.log(0.39), math.log(108.0), 0.18])   # the first fit's values
+    p0 = Params()
+    x0 = np.array([math.log(p0.k_co2), math.log(p0.k_ch4), math.log(p0.h_out), p0.line_volume * 1e3])  # the decks' values
     lo = [math.log(0.01), math.log(0.02), math.log(10.0), 0.0]
     hi = [math.log(1.0), math.log(5.0), math.log(2000.0), 0.6]
     steps = np.array([0.05, 0.05, 0.05, 0.01])
     with ProcessPoolExecutor(jobs) as pool:
+        def fun(x):
+            return residual((x, f_a3))
+
         def jac(x):
-            xs = [x] + [x + np.eye(len(x))[i] * steps[i] for i in range(len(x))]
+            xs = [(x, f_a3)] + [(x + np.eye(len(x))[i] * steps[i], f_a3) for i in range(len(x))]
             r = list(pool.map(residual, xs))
             return np.column_stack([(r[i + 1] - r[0]) / steps[i] for i in range(len(x))])
-        sol = least_squares(residual, x0, jac=jac, bounds=(lo, hi), max_nfev=30, xtol=1e-3, ftol=1e-4)
+        sol = least_squares(fun, x0, jac=jac, bounds=(lo, hi), max_nfev=30, xtol=1e-3, ftol=1e-4)
     cov = np.linalg.pinv(sol.jac.T @ sol.jac) * (2 * sol.cost / max(1, len(sol.fun) - len(sol.x)))
     sd = np.sqrt(np.diag(cov))
-    p = to_params(sol.x)
-    print(json.dumps({"params": {n: getattr(p, n) for n in NAMES}, "sd (log for k, h; L for the line)": dict(zip(NAMES, sd.tolist())),
-                      "cost": sol.cost}, indent=1))
+    p = to_params(sol.x, f_a3)
+    print(json.dumps({"A3 flow factor (held)": f_a3, "params": {n: getattr(p, n) for n in NAMES},
+                      "sd (log for k, h; L for the line)": dict(zip(NAMES, sd.tolist())),
+                      "correlation": np.round(cov / np.outer(sd, sd), 3).tolist(),
+                      "cost": sol.cost, "nfev": sol.nfev, "n_residuals": len(sol.fun)}, indent=1))
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("stage", choices=["flows", "fit", "predict"])
     ap.add_argument("--jobs", type=int, default=4)
-    ap.add_argument("--clip", type=float, default=0.0, help="hold flow factors to +-clip of the set point")
+    ap.add_argument("--cases", nargs="*", default=list(CASES), help="flows, predict: the cases to run")
+    ap.add_argument("--a3-flow", type=float, default=FLOW_FACTORS["A3"], help="fit: A3's flow factor, held")
+    ap.add_argument("--clip", type=float, default=0.0, help="predict: hold flow factors to +-clip of the set point")
     args = ap.parse_args()
     p = Params()
     if args.stage == "flows":
         with ProcessPoolExecutor(args.jobs) as pool:
-            for case, f, m in pool.map(flow_factor, [(c, p) for c in CASES]):
+            for case, f, m, sim_t, exp_t in pool.map(flow_factor, [(c, p, FLOW_FACTORS[c]) for c in args.cases]):
                 print(f"{case} flow factor {f:.4f}  {fmt(m)}", flush=True)
+                print(f"   thermal-front arrival at 35/60/85/110 cm [s]: sim {np.round(sim_t, 1).tolist()}"
+                      f"  exp {np.round(exp_t, 1).tolist()}", flush=True)
     elif args.stage == "fit":
-        fit(args.jobs)
+        fit(args.jobs, args.a3_flow)
     else:
         def clipped(f):
             return min(max(f, 1 - args.clip), 1 + args.clip) if args.clip > 0 else f
         with ProcessPoolExecutor(args.jobs) as pool:
-            futures = {c: pool.submit(run, c, replace(p, flow_factor=clipped(FLOW_FACTORS[c]))) for c in CASES}
+            futures = {c: pool.submit(run_metrics, (c, replace(p, flow_factor=clipped(FLOW_FACTORS[c])), True))
+                       for c in args.cases}
             for c, fut in futures.items():
-                print(f"{c} flow factor {clipped(FLOW_FACTORS[c]):.3f}  {fmt(fut.result()[1])}", flush=True)
+                print(f"{c} flow factor {clipped(FLOW_FACTORS[c]):.3f}  {fmt(fut.result())}", flush=True)
 
 
 if __name__ == "__main__":
