@@ -225,7 +225,7 @@ Go through these before concluding that two models disagree.
 
 | Setting | Skarstrom default | Parameter |
 |---|---|---|
-| Advection scheme for the species balance | WENO (third order) | `settings.advection_scheme`: `"upwind"`, `"weno"`, `"van_leer"` |
+| Advection scheme for the species balance | WENO (third order) | `settings.advection_scheme`: `"upwind"`, `"weno"`, `"van_leer"`, `"weno_scaled"` (*New in 0.19*) |
 | Number of cells | per layer | `layer[ID].cells` |
 | Gas heat capacity | ideal-gas $C_{p0,i}(T)$ per component (NASA polynomials), at the local temperature ([Equation of State](equation-of-state.md#gas-heat-capacity)) | `fluid.gas_heat_capacity_mode` (`"ideal_gas"`, `"constant"`), `fluid.gas_heat_capacity[C]` in J mol⁻¹ K⁻¹ |
 | Gas viscosity | mole-fraction average of pure-component $\mu_i(T)$ polynomials | `fluid.viscosity_mode` (`"polynomial"`, `"constant"`), `fluid.viscosity` in Pa s |
