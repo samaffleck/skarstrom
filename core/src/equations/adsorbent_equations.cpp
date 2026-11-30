@@ -1364,9 +1364,28 @@ namespace adsim {
     // cell its value sits on the face of c, half a cell away, so the
     // extrapolation becomes 2 y_c - y_cu with beta = (2 (y_c - y_cu))^2,
     // exactly the reference's first interior face.
+    //
+    // eps_rel > 0 selects the scaled-epsilon variant (AdvectionScheme::
+    // WENOScaled): epsilon = 1e-12 + eps_rel s^2, with s the stencil's scale
+    // min(max y, 1 - min y) (the distance of the stencil from the nearer bound
+    // of [0, 1], so that y and 1 - y get the same weights). Where the profile
+    // varies by less than about sqrt(eps_rel) s per cell the weights stay
+    // near the linear ones (2/3, 1/3), the dissipative third-order
+    // upwind-biased reconstruction; a front steeper than that still gets the
+    // nonlinear weights. With the absolute epsilon of WENO, a nearly flat
+    // profile of any size gets fully nonlinear weights that can lean on the
+    // central stencil, and behind a steep reaction front the product then
+    // carries undamped ripples that IDA has to resolve (issue #356). eps_rel =
+    // 0 is WENO itself, with the same arithmetic.
     inline double WenoFace(double y_cu, double y_c, double y_cd,
-                           double dx_cu, double dx_c, double dx_cd, bool cu_lumped) {
-      constexpr double eps = 1e-12;
+                           double dx_cu, double dx_c, double dx_cd, bool cu_lumped,
+                           double eps_rel = 0.0) {
+      constexpr double kEps = 1e-12;
+      double eps = kEps;
+      if (eps_rel > 0.0) {
+        const double s = std::max(0.0, std::min(std::max({y_cu, y_c, y_cd}), 1.0 - std::min({y_cu, y_c, y_cd})));
+        eps = kEps + eps_rel * s * s;
+      }
       const double h_up = cu_lumped ? 0.5 * dx_c : 0.5 * (dx_cu + dx_c);
       const double h_dn = 0.5 * (dx_c + dx_cd);
       const double s_up = (y_c - y_cu) / h_up;   // slope on the upwind stencil
@@ -1382,6 +1401,9 @@ namespace adsim {
   }
 
   void UpdateMoleFractionFaceWENO(UserData* udata, Component component) {
+    // The scaled-epsilon variant shares everything but the weights' epsilon.
+    const double eps_rel =
+        udata->settings.advection_scheme_ == AdvectionScheme::WENOScaled ? kWenoScaledRelativeEpsilon : 0.0;
     auto& state = udata->state;
     auto& yi_face = state.mole_fraction_face.at(component).var;
     const auto& yi = state.mole_fraction.at(component).var;
@@ -1413,13 +1435,13 @@ namespace adsim {
         // the stream integrals the cycle balance and KPIs are built from.
         if (IsLumpedCell(dv, n, N) || IsLumpedCell(dv, n + 1, N)) return yi[n];
         return BoundFace(WenoFace(yi[n - 1], yi[n], yi[n + 1], dx[n - 1], dx[n], dx[n + 1],
-                                  IsLumpedCell(dv, n - 1, N)), yi[n], yi[n + 1]);
+                                  IsLumpedCell(dv, n - 1, N), eps_rel), yi[n], yi[n + 1]);
       };
       // Negative velocity: mirror image (cells n + 2, n + 1, n).
       auto right_biased = [&]() {
         if (IsLumpedCell(dv, n + 1, N) || IsLumpedCell(dv, n, N)) return yi[n + 1];
         return BoundFace(WenoFace(yi[n + 2], yi[n + 1], yi[n], dx[n + 2], dx[n + 1], dx[n],
-                                  IsLumpedCell(dv, n + 2, N)), yi[n], yi[n + 1]);
+                                  IsLumpedCell(dv, n + 2, N), eps_rel), yi[n], yi[n + 1]);
       };
       yi_face[n] = UpwindFace(u[n], left_biased, right_biased);
     }
@@ -1473,7 +1495,11 @@ namespace adsim {
     //     flat profile in the range where the weights switch, which made the
     //     residual noisy (more steps, run-to-run scatter). Relative to T_c a
     //     temperature has the scale of a mole fraction, and both
-    //     reconstructions are otherwise homogeneous of degree one.
+    //     reconstructions are otherwise homogeneous of degree one;
+    //   * WENOScaled reconstructs the temperature with plain WENO: its scaled
+    //     epsilon is for the product ripples of the species balances behind a
+    //     reaction front (see WenoFace), and its bound-relative scale has no
+    //     meaning for T / T_c.
     // T_face[i] and T_face[i - 1] are the east and west faces of cell i, so
     // both cells of a face see the same value. The stencil reaches two cells
     // on either side, as the mole fractions' do, which the Jacobian band of
@@ -1499,7 +1525,7 @@ namespace adsim {
           const bool cu_lumped = IsLumpedCell(dv, n - 1, last);
           const double T_cu = cu_lumped ? lumped_value(n - 1, n) : T[n - 1];
           const double s = T[n];
-          return s * (scheme == AdvectionScheme::WENO
+          return s * ((scheme == AdvectionScheme::WENO || scheme == AdvectionScheme::WENOScaled)
                           ? WenoFace(T_cu / s, 1.0, T[n + 1] / s, dx[n - 1], dx[n], dx[n + 1], cu_lumped)
                           : VanLeerFace(T_cu / s, 1.0, T[n + 1] / s, cu_lumped));
         };
@@ -1511,7 +1537,7 @@ namespace adsim {
           const bool cu_lumped = IsLumpedCell(dv, n + 2, last);
           const double T_cu = cu_lumped ? lumped_value(n + 2, n + 1) : T[n + 2];
           const double s = T[n + 1];
-          return s * (scheme == AdvectionScheme::WENO
+          return s * ((scheme == AdvectionScheme::WENO || scheme == AdvectionScheme::WENOScaled)
                           ? WenoFace(T_cu / s, 1.0, T[n] / s, dx[n + 2], dx[n + 1], dx[n], cu_lumped)
                           : VanLeerFace(T_cu / s, 1.0, T[n] / s, cu_lumped));
         };
@@ -1598,6 +1624,7 @@ namespace adsim {
   void UpdateMoleFractionFace(UserData* udata, Component component) {
     switch (udata->settings.advection_scheme_) {
       case AdvectionScheme::WENO:
+      case AdvectionScheme::WENOScaled:
         UpdateMoleFractionFaceWENO(udata, component);
         break;
       case AdvectionScheme::VanLeer:

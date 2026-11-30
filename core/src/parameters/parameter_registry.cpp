@@ -170,7 +170,7 @@ namespace adsim {
       IntField("settings", "advection_scheme", "advection scheme",
                [](const UserData& u) { return (long long)static_cast<int>(u.settings.advection_scheme_); },
                [](UserData& u, long long x) { u.settings.advection_scheme_ = static_cast<AdvectionScheme>((int)x); },
-               "upwind,weno,van_leer"),
+               "upwind,weno,van_leer,weno_scaled"),
       // Bed side of every valve stream's linear valve law (ida_settings.h).
       IntField("settings", "valve_bed_pressure", "valve bed-side pressure",
                [](const UserData& u) { return (long long)static_cast<int>(u.settings.valve_bed_pressure_); },

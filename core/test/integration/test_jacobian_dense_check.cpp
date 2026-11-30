@@ -84,6 +84,7 @@ namespace adsim {
         case AdvectionScheme::Upwind: return "upwind";
         case AdvectionScheme::WENO: return "WENO";
         case AdvectionScheme::VanLeer: return "van Leer";
+        case AdvectionScheme::WENOScaled: return "WENOScaled";
       }
       return "?";
     }
@@ -305,6 +306,13 @@ namespace adsim {
     for (auto scheme : kSchemes)
       for (int cells : { 0, 10, 20 })
         ExpectMatchesDense({ "Nguyen2022_Fig5.json", scheme, cells }, {});
+  }
+
+  // WENO with the scaled epsilon has WENO's stencil and couplings; only the
+  // weights differ.
+  TEST(JacobianDenseCheck, Nguyen2022Fig5_WenoScaled) {
+    for (int cells : { 0, 10 })
+      ExpectMatchesDense({ "Nguyen2022_Fig5.json", AdvectionScheme::WENOScaled, cells }, {});
   }
 
   TEST(JacobianDenseCheck, Nguyen2022Fig5_Isothermal) {

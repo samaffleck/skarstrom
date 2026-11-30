@@ -497,6 +497,7 @@ namespace adsim {
       switch (s) {
         case AdvectionScheme::WENO: return "WENO";
         case AdvectionScheme::VanLeer: return "van Leer";
+        case AdvectionScheme::WENOScaled: return "WENOScaled";
         default: return "upwind";
       }
     }
@@ -700,6 +701,18 @@ namespace adsim {
     MeasureOrders(MmsCase{}, AdvectionScheme::VanLeer, e);
     // Measured: L2 1.86-2.10, max and outlet cell 1.83-1.90.
     ExpectOrders(e, 1.75, 2.3, 1.75, "van Leer");
+  }
+
+  // WENO with the scaled epsilon (steep reaction fronts): second order like
+  // WENO. On this smooth solution its weights stay near the linear ones, so
+  // the interior error is the linear scheme's (orders 1.55-1.88, rising with
+  // the grid) rather than WENO's 2.55-2.79; the cell fields are unaffected.
+  TEST(ManufacturedSolutions, WenoScaledOrder) {
+    std::vector<Errors> e;
+    MeasureOrders(MmsCase{}, AdvectionScheme::WENOScaled, e);
+    // Measured: L2 1.82-2.43 (P lowest, u highest), max and outlet cell
+    // 1.80-1.96.
+    ExpectOrders(e, 1.7, 2.6, 1.7, "WENOScaled");
   }
 
   // Non-isothermal: the energy balance's convective face temperature is

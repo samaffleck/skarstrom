@@ -37,6 +37,7 @@ namespace adsim {
         case AdvectionScheme::Upwind: return "upwind";
         case AdvectionScheme::WENO:   return "weno";
         case AdvectionScheme::VanLeer: return "van_leer";
+        case AdvectionScheme::WENOScaled: return "weno_scaled";
       }
       return "?";
     }
