@@ -84,6 +84,7 @@ namespace adsim {
         case AdvectionScheme::Upwind: return "upwind";
         case AdvectionScheme::WENO: return "WENO";
         case AdvectionScheme::VanLeer: return "van Leer";
+        case AdvectionScheme::WENOScaled: return "WENOScaled";
       }
       return "?";
     }
@@ -307,6 +308,13 @@ namespace adsim {
         ExpectMatchesDense({ "Nguyen2022_Fig5.json", scheme, cells }, {});
   }
 
+  // WENO with the scaled epsilon has WENO's stencil and couplings; only the
+  // weights differ.
+  TEST(JacobianDenseCheck, Nguyen2022Fig5_WenoScaled) {
+    for (int cells : { 0, 10 })
+      ExpectMatchesDense({ "Nguyen2022_Fig5.json", AdvectionScheme::WENOScaled, cells }, {});
+  }
+
   TEST(JacobianDenseCheck, Nguyen2022Fig5_Isothermal) {
     for (auto scheme : kSchemes)
       for (int cells : { 0, 10 })
@@ -334,6 +342,14 @@ namespace adsim {
     for (auto scheme : kSchemes)
       ExpectMatchesDense({ "Illustrative_TSA_13X.json", scheme, 0, false, 2 }, { .ergun = true });
     ExpectMatchesDense({ "Illustrative_TSA_13X.json", kVanLeer, 10, false, 2 }, { .ergun = true });
+  }
+
+  // The wall liquid film (a differential unknown per wall cell, coupled to
+  // the wall temperature and to the gas of its own cell): the humid DAC TVSA
+  // deck with water condensing on the wall, Ergun momentum, on 10 cells. The
+  // film forms in the cooling step and evaporates in the heating step.
+  TEST(JacobianDenseCheck, HumidDacTvsaWallFilm) {
+    ExpectMatchesDense({ "Illustrative_Humid_DAC_TVSA_Wall_Film.json", kUpwind, 10, false, 2 }, { .ergun = true });
   }
 
   // The coarse-grid higher-order cases of issue #77 (Streb2021_A1, van Leer

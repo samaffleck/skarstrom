@@ -159,6 +159,7 @@ namespace adsim {
         Set(root, "components", Components(), a_);
         Set(root, "fluid", Node("fluid."), a_);
         Set(root, "initial_conditions", Node("initial."), a_);
+        Set(root, "condensation", Node("condensation."), a_);
         Set(root, "adsorbents", Adsorbents(), a_);
         Set(root, "layers", Layers(), a_);
         Set(root, "bed", Bed(), a_);
@@ -765,6 +766,7 @@ namespace adsim {
     "components": {"type": "array", "items": {"$ref": "#/definitions/Component"}},
     "fluid": {"$ref": "#/definitions/Node"},
     "initial_conditions": {"$ref": "#/definitions/Node"},
+    "condensation": {"$ref": "#/definitions/Node"},
     "adsorbents": {"type": "array", "items": {"$ref": "#/definitions/Adsorbent"}},
     "layers": {"type": "array", "items": {"$ref": "#/definitions/Layer"}},
     "bed": {"$ref": "#/definitions/Bed"},

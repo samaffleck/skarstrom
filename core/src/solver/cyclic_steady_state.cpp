@@ -209,6 +209,17 @@ namespace adsim {
       if (a) add(a, b, rms(*a));
     }
 
+    // The wall liquid film (logged only when a component condenses on the
+    // wall). Its scale is floored at the unknown's absolute tolerance
+    // (1e-6 mol/m2, Equations::wall_liquid_film): a dry wall holds only
+    // round-off, which must not read as an O(1) change.
+    {
+      constexpr double kFilmAbsTol = 1e-6;  // [mol/m2]
+      const auto* a = last_row(bulk(curr, VariableType::WALL_LIQUID_FILM));
+      const auto* b = last_row(bulk(prev, VariableType::WALL_LIQUID_FILM));
+      if (a) add(a, b, std::max(rms(*a), kFilmAbsTol));
+    }
+
     const auto& components = logger.sys_data.components_;
     std::vector<double> total_loading;
     for (const auto& name : components) {
@@ -399,6 +410,14 @@ namespace adsim {
           && eq != &state.fluid_temperature;
     }
 
+    // The floor of a moved field's squared RMS scale: 1e-30, or for the wall
+    // liquid film the square of its absolute tolerance, so that a dry wall
+    // (round-off only) cannot dominate the scaled fit.
+    double FieldScaleFloorSq(const Equations& state, const Equation* eq) {
+      if (eq == &state.wall_liquid_film) return eq->abstol * eq->abstol;
+      return 1e-30;
+    }
+
     // Mole fractions must remain a valid composition after a jump: renormalise
     // them to sum to one in every cell, or the species balance seeds an
     // impossible gas mixture. (Negative values are clipped where the jump is
@@ -507,7 +526,7 @@ namespace adsim {
         r2d    += r2 * d;
         dd     += d * d;
       }
-      const double scale_sq = std::max(mag_sq / static_cast<double>(x2.size()), 1e-30);
+      const double scale_sq = std::max(mag_sq / static_cast<double>(x2.size()), FieldScaleFloorSq(state, equations[i]));
       const double w = 1.0 / scale_sq;
       num += w * r2d;
       den += w * dd;
@@ -686,7 +705,8 @@ namespace adsim {
       double mag_sq = 0.0;
       for (size_t k = r.begin; k < r.end; ++k) mag_sq += end_state[k] * end_state[k];
       const size_t n = r.end - r.begin;
-      const double scale = std::sqrt(std::max(n > 0 ? mag_sq / static_cast<double>(n) : 0.0, 1e-30));
+      const double scale = std::sqrt(std::max(n > 0 ? mag_sq / static_cast<double>(n) : 0.0,
+                                              FieldScaleFloorSq(state, equations[r.eq])));
       for (size_t k = r.begin; k < r.end; ++k) weight[k] = 1.0 / scale;
     }
 
@@ -831,7 +851,7 @@ namespace adsim {
           field.weight = 1.0 / loading_scale;
         } else {
           const double rms = std::sqrt(sq / static_cast<double>(field.end - field.begin));
-          field.weight = 1.0 / std::max(rms, 1e-12);
+          field.weight = 1.0 / std::max(rms, eq == &state.wall_liquid_film ? eq->abstol : 1e-12);
         }
         layout.fields.push_back(field);
       }

@@ -45,6 +45,7 @@ __all__ = [
     "Illustrative_Diluted_Bed",
     "Illustrative_Humid_DAC_Breakthrough",
     "Illustrative_Humid_DAC_TVSA",
+    "Illustrative_Humid_DAC_TVSA_Wall_Film",
     "Illustrative_TSA_13X",
     "Nguyen2022_Fig4",
     "Nguyen2022_Fig4_100pct",
@@ -247,6 +248,16 @@ water, feed pressurisation. Step times, vacuum and medium are round numbers for 
 example. On cooling, the water-rich gas left by the heating step passes its saturation
 pressure at the cold wall: condensation is not modelled, and the SUPERSATURATION
 run-health warning says so."""
+
+Illustrative_Humid_DAC_TVSA_Wall_Film = Example('Illustrative_Humid_DAC_TVSA_Wall_Film', 'Illustrative humid DAC TVSA with a wall film - APDES-NFC, condensation on the wall', 'ILLUSTRATIVE, not a validated reproduction. The Illustrative_Humid_DAC_TVSA cycle (humid air adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with 20 C water, feed pressurisation) with water condensing on the inner wall as a static liquid film: the film takes the vapour that passes its saturation pressure at the cold wall in the cooling step, releases its latent heat into the wall, and evaporates again as the wall warms.')
+"""Illustrative humid DAC TVSA with a wall film - APDES-NFC, condensation on the wall
+
+ILLUSTRATIVE, not a validated reproduction. The Illustrative_Humid_DAC_TVSA cycle (humid
+air adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with
+20 C water, feed pressurisation) with water condensing on the inner wall as a static
+liquid film: the film takes the vapour that passes its saturation pressure at the cold
+wall in the cooling step, releases its latent heat into the wall, and evaporates again
+as the wall warms."""
 
 Illustrative_TSA_13X = Example('Illustrative_TSA_13X', 'Illustrative TSA - CO2/N2 on 13X', "ILLUSTRATIVE, not a validated reproduction. Four-step indirectly heated TSA (adsorption, heating with a 150 C medium in a jacket and an internal exchanger with CO2 product at the feed end, cooling with 25 C water, feed pressurisation) for a 15 % CO2 / 85 % N2 flue gas. Adsorbent: library entry Zeolite 13X (Perez 2019); column, wall and heat transfer from the Perez2019 decks. Operating conditions are round numbers for the docs tutorial; heating goes above the isotherm's 298-348 K fit range.")
 """Illustrative TSA - CO2/N2 on 13X
@@ -658,6 +669,7 @@ ALL: Tuple[Example, ...] = (
     Illustrative_Diluted_Bed,
     Illustrative_Humid_DAC_Breakthrough,
     Illustrative_Humid_DAC_TVSA,
+    Illustrative_Humid_DAC_TVSA_Wall_Film,
     Illustrative_TSA_13X,
     Nguyen2022_Fig4,
     Nguyen2022_Fig4_100pct,

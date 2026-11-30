@@ -29,8 +29,23 @@ namespace adsim {
   // face value; Upwind is first order (the default up to engine 0.4, and what a
   // deck saved before the setting existed runs with). Selecting a scheme changes only
   // how the face mole fraction is interpolated, not the conserved cell-centred
-  // state, so total species mass is unaffected.
-  enum class AdvectionScheme { Upwind, WENO, VanLeer };
+  // state, so total species mass is unaffected. WENOScaled is WENO with an
+  // epsilon relative to the profile's scale (kWenoScaledRelativeEpsilon): it
+  // keeps the dissipative linear weights on nearly flat profiles, for steep
+  // reaction fronts where WENO and van Leer leave undamped ripples on the
+  // products (docs/numerics.md). Values are serialised as integers: append
+  // new schemes, never renumber.
+  enum class AdvectionScheme { Upwind, WENO, VanLeer, WENOScaled };
+
+  // Relative epsilon of AdvectionScheme::WENOScaled: epsilon = 1e-12 +
+  // kWenoScaledRelativeEpsilon s^2, s = min(max y, 1 - min y) over the stencil,
+  // so the weights stay near linear where the profile changes by less than
+  // about sqrt(0.03) s = 0.17 s per cell. Chosen on the steep reaction-front
+  // reproducer (test_reaction_front_advection.cpp): 0.01 still took 7.6 times
+  // Upwind's steps on 60 cells, 0.03 to 0.1 took about 2 times on every
+  // variant, and the step-front overshoot grows with it (1.0e-2, 1.6e-2 and
+  // 2.2e-2 on a 0.2 -> 0.5 step for 0.01, 0.03 and 0.1).
+  inline constexpr double kWenoScaledRelativeEpsilon = 0.03;
 
   // Where a valve stream reads the bed-side pressure of its linear valve law.
   // Face (the default) is the bed end: the mean of the ghost and the end cell,

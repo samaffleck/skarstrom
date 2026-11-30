@@ -369,6 +369,48 @@ TEST(AdsorbedSpeciesDeck, ChecksAndWarnings) {
   EXPECT_NE(w[0].find("two parallel adsorption paths"), std::string::npos) << w[0];
 }
 
+TEST(AdsorbedSpeciesDeck, ExpressionReadsAGasComponentOutsideItsStoichiometry) {
+  // CO2* -> CO2 at a rate proportional to c_H2 (H2-assisted carbonate
+  // decomposition on a DFM): H2 changes the rate but takes no part in the
+  // reaction. The registry accepts the formula and the run-time rate reads
+  // the live H2 concentration.
+  Dfm b;
+  Build(b);
+  UserData& d = b.sim.Data();
+  const ReactionID rx = build::AddReaction(d, b.dfm, "Release", {{CO2s, -1}, {CO2, 1}}, "expression");
+  b.sim.RefreshParameters();
+  const std::string path = "adsorbent[DFM].reaction[Release].rate.expression";
+  ASSERT_NO_THROW(b.sim.SetParameterText(path, "3 * theta_CarbonDioxide * c_Hydrogen + y_Methane"));
+  auto& src = d.adsorbent_directory.Get(b.dfm).reaction_source_;
+  Reaction& r = src.Get(rx);
+  auto& e = dynamic_cast<ExpressionRate&>(*r.rate_);
+  EXPECT_EQ(e.GasNames(), (std::vector<std::string>{H2, CH4}));
+  EXPECT_TRUE(r.UsesComponent(H2));
+  EXPECT_EQ(r.nu_.count(H2), 0u);  // still not in the stoichiometry
+  std::string err;
+  ASSERT_TRUE(d.EvaluateAllExpressions(err)) << err;
+  EXPECT_TRUE(ReactionChecks(d.adsorbent_directory, d.bed, d.fluid, err)) << err;
+
+  Surface s;
+  s.y[CH4] = 0.1;
+  const double c_h2 = 0.5 * 2e5 / (R * 500.0);
+  EXPECT_NEAR(r.IntrinsicRate(s.State()), 3.0 * 0.3 * c_h2 + 0.1, 1e-9);
+
+  // The deck round-trips: the formula parses again on load.
+  UserData back;
+  ASSERT_NO_THROW(LoadFromJsonText(back, b.sim.ToJson()));
+  ASSERT_TRUE(back.EvaluateAllExpressions(err)) << err;
+
+  // H2 cannot be removed while the formula reads it.
+  EXPECT_FALSE(r.RemoveComponent(H2));
+
+  // A gas name that is not a component of the deck is a deck error.
+  e.expression_.SetExpr("theta_CarbonDioxide * c_Helium");
+  err.clear();
+  EXPECT_FALSE(ReactionChecks(d.adsorbent_directory, d.bed, d.fluid, err));
+  EXPECT_NE(err.find("uses Helium, which is not a component of the deck"), std::string::npos) << err;
+}
+
 TEST(AdsorbedSpeciesDeck, EditCascades) {
   Dfm b;
   Build(b);

@@ -8,6 +8,7 @@
 #include "adsim/objects/fluid.h"
 #include "adsim/objects/viscosity_coefficients.h"
 #include "adsim/solver/initial_conditions.h"
+#include "adsim/objects/liquid_properties.h"
 
 #include <stdexcept>
 
@@ -48,6 +49,7 @@ namespace adsim {
     if (!IsComponentInList(component_name)) 
 			return;
 		components_.erase(std::find(components_.begin(), components_.end(), component_name));
+		wall_film_.SetEnabled(component_name, false);
 	}
 
 	void Fluid::Initialise(InitialConditions& ic) {
@@ -95,7 +97,41 @@ namespace adsim {
 			error_message += "The constant gas viscosity must be positive. ";
 			return false;
 		}
+		if (!WallFilmChecks(error_message)) return false;
 
+		return true;
+	}
+
+	bool Fluid::WallFilmChecks(std::string& error_message) const {
+		if (!wall_film_.Any()) return true;
+		if (wall_film_.components.size() > 1) {
+			error_message += "Only one component can condense on the wall (condensation.wall_film.enabled), not " +
+			                 std::to_string(wall_film_.components.size()) + ". ";
+			return false;
+		}
+		const std::string& c = wall_film_.components.front();
+		if (!IsComponentInList(c)) {
+			error_message += "The wall film component " + c + " is not a component of the deck. ";
+			return false;
+		}
+		const ComponentProperties* props = FindComponentProperties(c);
+		if (!props || !props->p_sat.valid) {
+			error_message += c + " has no saturation curve, so it cannot condense on the wall. ";
+			return false;
+		}
+		if (!FindLiquidProperties(c)) {
+			error_message += c + " has no liquid data (heat capacity), so it cannot condense on the wall. ";
+			return false;
+		}
+		if (!(wall_film_.rate_multiplier.Get() > 0.0)) {
+			error_message += "The wall film rate multiplier (condensation.wall_film.rate_multiplier) must be positive. ";
+			return false;
+		}
+		if (!(wall_film_.evaporation_holdup.Get() > 0.0)) {
+			error_message += "The wall film evaporation hold-up (condensation.wall_film.evaporation_holdup) must be "
+			                 "positive. ";
+			return false;
+		}
 		return true;
 	}
 

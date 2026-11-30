@@ -288,6 +288,9 @@ namespace adsim {
     log_comp_var(ComponentVariableType::COMPONENT_MASS_SOURCE, state.component_mass_source);
     log_comp_var(ComponentVariableType::COMPONENT_ENERGY_SOURCE, state.component_energy_source);
 
+    // The wall liquid film (only when a component condenses on the wall).
+    if (state.HasWallFilm()) log_var(VariableType::WALL_LIQUID_FILM, state.wall_liquid_film.var);
+
     // Reactions: the heat, each component's source and each reaction's rate
     // on each solid (only for a deck with reactions).
     if (state.HasReactions()) {
@@ -1211,6 +1214,7 @@ namespace adsim {
       case VariableType::SOLID_TEMPERATURE: return "[K]";
       case VariableType::PARTICLE_HEAT_TRANSFER_COEFFICIENT: return "[W/(m^3.K)]";
       case VariableType::REACTION_HEAT: return "[J/(m^3.s)]";
+      case VariableType::WALL_LIQUID_FILM: return "[mol/m^2]";
       default: return "[-]";
     }
   }

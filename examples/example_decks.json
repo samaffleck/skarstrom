@@ -150,6 +150,13 @@
       "summary": "Illustrative humid DAC temperature-vacuum swing cycle on APDES-NFC whose cooling step crosses water saturation at the wall, so the SUPERSATURATION warning fires (not a validated reproduction)"
     },
     {
+      "file": "Illustrative_Humid_DAC_TVSA_Wall_Film.json",
+      "family": "Illustrative",
+      "family_key": "Illustrative",
+      "hidden": false,
+      "summary": "Illustrative humid DAC temperature-vacuum swing cycle on APDES-NFC with water condensing on the cold wall as a static liquid film (not a validated reproduction)"
+    },
+    {
       "file": "Illustrative_TSA_13X.json",
       "family": "Illustrative",
       "family_key": "Illustrative",

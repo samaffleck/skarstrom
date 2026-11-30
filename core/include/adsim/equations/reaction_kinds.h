@@ -309,14 +309,20 @@ namespace adsim {
     }
   };
 
-  // A user formula of the state (see the file comment). The per-component
-  // names are bound for the components of the reaction's stoichiometry.
+  // A user formula of the state (see the file comment). In a run the
+  // per-component gas names are bound for every component of the gas; outside
+  // a run (parse checks) for the stoichiometry and the gas names the formula
+  // uses (GasNames).
   class ExpressionRate : public IReactionRate {
   public:
     // True when the formula names theta_free.
     bool UsesFreeCoverage() const;
     // The components whose q_<C> or theta_<C> the formula names.
     std::vector<std::string> AdsorbedNames() const;
+    // The components whose p_<C>, c_<C> or y_<C> the formula names; they need
+    // not be in the stoichiometry (a component that changes the rate without
+    // taking part in the reaction).
+    std::vector<std::string> GasNames() const;
     ReactionRateType GetType() const override { return ReactionRateType::Expression; }
     double Rate(const ReactionState& state, RateBasis basis, const std::map<std::string, double>& nu) override;
     bool UsesComponent(const std::string& component) const override;

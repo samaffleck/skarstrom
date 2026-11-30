@@ -787,7 +787,7 @@ class Settings(_Node):
     max_iters_per_step = Integer()
     """Maximum iterations per step."""
     advection_scheme = Choice()
-    """Advection discretisation: "weno" (the default), "van_leer" or "upwind"."""
+    """Advection discretisation: "weno" (the default), "van_leer", "upwind" or "weno_scaled" (steep reaction fronts)."""
     valve_bed_pressure = Choice()
     """Bed-side pressure of the valve law: "face" (the bed end) or "end_cell" (the last cell, as toPSAil)."""
     max_cycles_to_keep = Integer()
@@ -1592,6 +1592,9 @@ class InitialConditions(_Node):
     """Initial wall temperature [K]."""
     velocity = Real()
     """Initial superficial velocity [m/s]."""
+    wall_liquid_film = Real()
+    """Initial liquid film on the inner wall, per m2 of wall [mol/m2]; used only when a component condenses on the
+    wall (``sim.condensation.wall_film``)."""
 
     @property
     def y(self) -> ValueMap:
@@ -1625,6 +1628,29 @@ class Fluid(_Node):
         """Gas-phase molar heat capacity by component of the "constant" gas heat capacity mode [J/(mol-K)]."""
         return ValueMap(self._sim, self._tree_or_raise().maps.get("gas_heat_capacity", {}),
                         f"{self._label}.gas_heat_capacity")
+
+
+class WallFilm(_Node):
+    """Condensation of one vapour on the inner wall as a static liquid film (off by default)."""
+
+    rate_multiplier = Real()
+    """Multiplier f_c of the Chilton-Colburn wall mass-transfer coefficient [-]."""
+    evaporation_holdup = Real()
+    """Film hold-up L_eps below which evaporation slows down smoothly [mol/m2]."""
+
+    @property
+    def enabled(self) -> ValueMap:
+        """Whether each component condenses on the wall (at most one may)."""
+        return ValueMap(self._sim, self._tree_or_raise().maps.get("enabled", {}), f"{self._label}.enabled")
+
+
+class Condensation(_Node):
+    """Condensation models (the wall liquid film)."""
+
+    @property
+    def wall_film(self) -> WallFilm:
+        """The liquid film on the inner wall."""
+        return WallFilm(self._sim, self._tree_or_raise().groups.get("wall_film", _Tree()), f"{self._label}.wall_film")
 
 
 def _set_layer_composition(sim: Any, layer_id: int, composition: Mapping[Any, Any]) -> None:
@@ -2306,7 +2332,7 @@ class Adsorbent(_Node):
 
 # The deck-wide groups (sim.bed, sim.cycle...), read again by name when stale.
 _TOP_LEVEL = (Info, Settings, CSS, EnergyBalance, Cycle, Bed, Wall, InitialConditions, Fluid, CostData,
-              StudySettings)
+              StudySettings, Condensation)
 
 
 def _kpi_tracked(sim: "Simulation") -> ValueMap:

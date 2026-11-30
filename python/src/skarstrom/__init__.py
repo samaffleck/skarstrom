@@ -96,6 +96,7 @@ from .model import (
     Bed,
     BufferTank,
     Collection,
+    Condensation,
     Cycle,
     EnergyBalance,
     EnergySource,
@@ -115,6 +116,7 @@ from .model import (
     ValueMap,
     VoidRegion,
     Wall,
+    WallFilm,
 )
 from . import build
 from . import model as _model
@@ -156,6 +158,7 @@ __all__ = [
     "Example",
     "Flow",
     "Fluid",
+    "Condensation",
     "Info",
     "InitialConditions",
     "Isotherm",
@@ -183,6 +186,7 @@ __all__ = [
     "ValveStream",
     "VoidRegion",
     "Wall",
+    "WallFilm",
     "__version__",
     "adsorbent_library",
     "adsorbent_library_dir",
@@ -880,6 +884,11 @@ class Simulation:
     def fluid(self) -> Fluid:
         """Gas and adsorbed-phase properties (adsorbed-phase heat capacity, heat of adsorption convention)."""
         return _model._group(self, Fluid, "fluid")
+
+    @property
+    def condensation(self) -> Condensation:
+        """Condensation models: ``condensation.wall_film`` (a static liquid film on the inner wall)."""
+        return _model._group(self, Condensation, "condensation")
 
     @property
     def experimental_data(self) -> ExperimentalData:

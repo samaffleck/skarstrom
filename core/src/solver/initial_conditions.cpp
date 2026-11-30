@@ -25,6 +25,11 @@ namespace adsim {
       return false;
     }
 
+    if (!(wall_liquid_film.Get() >= 0.0)) {
+      error_message += "The initial wall liquid film (initial.wall_liquid_film) must not be negative. ";
+      return false;
+    }
+
     return true;
   }
 

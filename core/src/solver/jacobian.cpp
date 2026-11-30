@@ -22,6 +22,9 @@ namespace adsim {
     // matched by identity and the per-component block starts after it).
     std::string VariableName(const Equations& eqs, size_t e) {
       const auto& equations = eqs.GetEquations();
+      // The wall liquid film is registered after every other field
+      // (Equations::HasWallFilm): named by identity, outside the blocks below.
+      if (e < equations.size() && equations[e] == &eqs.wall_liquid_film) return "Lw";
       const std::pair<const Equation*, const char*> fixed[] = {
         { &eqs.concentration, "C" }, { &eqs.pressure, "P" },
         { &eqs.fluid_temperature, "Tf" }, { &eqs.solid_temperature, "Ts" },

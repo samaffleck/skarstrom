@@ -259,8 +259,8 @@ See [Kinetic Models](kinetic-models.md) for the mass-transfer coefficients.
 
 ### Liquid properties and latent heat
 
-!!! note "Not used by the solver yet"
-    The engine has the data and the functions below (`adsim/objects/liquid_properties.h`), and the tests cover them. No solver path calls them yet. They are for condensation of a vapour in the bed and for a liquid mobile phase.
+!!! note "Used by the wall liquid film only"
+    The engine has the data and the functions below (`adsim/objects/liquid_properties.h`), and the tests cover them. Only the [wall liquid film](mass-balance.md#condensation-on-the-wall) uses them (the latent heat and the liquid heat capacity, *New in 0.19*). The other functions are for condensation of a vapour in the bed and for a liquid mobile phase.
 
 **Latent heat of vaporisation.** The latent heat of a component with a saturation curve is the ideal-gas Clausius–Clapeyron relation on the vapour-pressure ancillary that the equilibrium uses (see [Where the component constants come from](#where-the-component-constants-come-from)):
 

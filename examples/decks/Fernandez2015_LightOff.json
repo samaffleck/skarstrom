@@ -1728,7 +1728,7 @@
             }
         },
         "Fluid": {
-            "cereal_class_version": 4,
+            "cereal_class_version": 5,
             "Components": [
                 "Nitrogen",
                 "Oxygen",
@@ -1828,10 +1828,21 @@
                 "Value": 0.000018,
                 "Expression": "1.8e-05",
                 "DisplayUnitIndex": 0
+            },
+            "Wall_Film_Components": [],
+            "Wall_Film_Rate_Multiplier": {
+                "Value": 1.0,
+                "Expression": "1",
+                "DisplayUnitIndex": 0
+            },
+            "Wall_Film_Evaporation_Holdup": {
+                "Value": 0.001,
+                "Expression": "0.001",
+                "DisplayUnitIndex": 0
             }
         },
         "Initial_Conditions": {
-            "cereal_class_version": 3,
+            "cereal_class_version": 4,
             "Initial_Temperature": {
                 "Value": 723.15,
                 "Expression": "723.15",
@@ -1894,7 +1905,12 @@
                     }
                 }
             ],
-            "Adsorbed_Concentration": []
+            "Adsorbed_Concentration": [],
+            "Initial_Wall_Liquid_Film": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            }
         },
         "Cycle": {
             "cereal_class_version": 2,
