@@ -9,7 +9,7 @@ Each rate law gives the intrinsic rate $r$ per kilogram of the solid that carrie
 | `power_law` | $r = k(T) \prod_i a_i^{n_i}$ |
 | `reversible_power_law` | $r = k(T) \prod_i a_i^{n_i} (1 - Q / K(T))$, $Q = \prod_i a_i^{\nu_i}$ |
 | `lhhw` | $r = k(T) \prod_i a_i^{n_i} (1 - Q/K(T)) / \prod_k \mathrm{DEN}_k^{m_k}$, $\mathrm{DEN}_k = 1 + \sum_j K_{kj}(T) \prod_i a_i^{e_{kji}}$ |
-| `expression` | a user expression of `T`, `P`, `c` and `p_<C>`, `c_<C>`, `y_<C>` |
+| `expression` | a user expression of `T`, `P`, `c` and `p_<C>`, `c_<C>`, `y_<C>` (and `q_<C>`, `theta_<C>`, `theta_free`, see [Adsorbed species](#adsorbed-species)) |
 
 The temperature-dependent constants all have the Arrhenius form:
 
@@ -81,6 +81,92 @@ into the [energy balance](energy-balance.md) (the solid's under LTNE), with $T$ 
 - `constant`: $\Delta H_r = \Delta H_\text{ref}$ at every temperature.
 
 $\Delta H_\text{ref}$ is `heat_of_reaction` [J mol⁻¹] and $T_\text{ref}$ is `heat_reference_temperature` (default 298.15 K). Under the default mode, enter the heat of reaction at $T_\text{ref}$, not at the operating temperature.
+
+### Adsorbed species
+
+!!! note "New in 0.19"
+    Adsorbed species in reactions (`"<Component>*"`), the reference capacities `adsorbent[ID].reference_capacity[C]`, the expression names `q_<C>`, `theta_<C>` and `theta_free`, the log series `"<C> Reaction Loading Source (<solid>)"` and `Simulation.coverage`.
+
+A reaction can consume and produce the **adsorbed phase** of its own solid. Write the species as the component name with a trailing `*`: `"CarbonDioxide*"` is CO₂ adsorbed on the solid that carries the reaction. An adsorbed species stays on that solid: a mixed layer has no spillover between solids. A component name cannot end in `*`.
+
+An adsorbed species is a source in the loading balance of its solid $k$:
+
+$$
+\frac{\partial q_{k,C}}{\partial t} = J_{k,C} + R_{k,C}, \qquad R_{k,C} = \sum_r \nu_{r,C^*}\, \eta_{k,r}\, r_{k,r} \qquad [\text{mol kg}^{-1}\,\text{s}^{-1}]
+$$
+
+$J$ is the transfer flux of the pair's rate model and isotherm (see [Kinetic Models](kinetic-models.md)). When the isotherm of the pair is `inert`, there is no transfer flux ($J = 0$): the loading changes only through the reactions (a **reaction-only loading**). Such a pair is an unknown of the run only when a reaction of the solid names its adsorbed species, and its rate model is then ignored. With another isotherm, $J$ and $R$ add: physisorption and the reaction run in parallel, which the deck checks report as a warning.
+
+The source of component $i$ in the gas balances becomes its net generation over both phases,
+
+$$
+S_i = \sum_k \rho_{b,k} \sum_r \left(\nu_{r,i} + \nu_{r,i^*}\right) \eta_{k,r}\, r_{k,r},
+$$
+
+so the gas sees $-\rho_b J + \rho_b \nu_{\text{gas}}\, \eta\, r$. The reaction KPIs, the logged `reaction_source`, the reaction generation and the mass-balance CSS tests read $S_i$, which now counts what the reactions put on the solid. The element balance treats $C^*$ as $C$. A reaction such as $\mathrm{CO_2^* \rightarrow CO_2}$ is valid: a reactant and a product in either phase are enough.
+
+**Rates.** In the `power_law`, `reversible_power_law` and `lhhw` kinds the activity of $C^*$ is its **coverage** $\theta_C = q_C / q_{\text{ref},C}$ on either basis (clipped at 0, and floored at $10^{-10}$ when raised to a negative power). The orders and exponents of adsorbed species are ordinary registry leaves: `rate.order[CarbonDioxide*]`, `nu[CarbonDioxide*]`, `rate.denominator[k].adsorption[j].exponent[CarbonDioxide*]`. The rate constant's unit sums the gas orders only. These kinds have no vacancy species: write a rate with $(1 - \sum \theta)$ with the `expression` kind, whose extra variables are, for each adsorbed species of the solid,
+
+| Variable | Description | Unit |
+|---|---|---|
+| `q_<C>` | Loading of C on the reaction's solid | mol kg⁻¹ |
+| `theta_<C>` | Coverage $q_C / q_{\text{ref},C}$ | – |
+| `theta_free` | $\max(0,\ 1 - \sum_C \theta_C)$ over the solid's adsorbed species | – |
+
+A user variable with the same name takes precedence. An expression that names `q_<C>` or `theta_<C>` of a component no reaction of the solid has as an adsorbed species is a deck error.
+
+**Reference capacity.** Each adsorbed species of a solid has a reference capacity $q_{\text{ref},C}$, `adsorbent[ID].reference_capacity[C]` [mol kg⁻¹] (default 1, tunable). The first reaction of the solid that names $C^*$ creates it, and it goes when the last one stops naming it. It is an expression, so a temperature-dependent capacity can be a user variable. A non-positive capacity of a species whose coverage a rate reads is a deck error.
+
+**Effectiveness.** The Thiele modulus has no meaning for an adsorbed reactant: a reaction with an adsorbed species takes the `constant` effectiveness only.
+
+**Heat.** Enter $\Delta H_r$ per mol of extent with the adsorbed species in their adsorbed state, $\Delta H_r(\text{ads}) = \Delta H_r(\text{gas}) + \sum_C \nu_{C^*} \Delta H_{\text{ads},C}$. The heat of adsorption multiplies the transfer flux $J$ only, so a reaction that consumes $C^*$ is not charged a desorption heat as well. Under `kirchhoff`, an adsorbed species takes the adsorbed-phase heat capacity of the energy balance, $\Delta C_p = \sum_i \nu_i C_{p,i} + \sum_C \nu_{C^*} C_{pa,C}$ (`fluid.adsorbed_heat_capacity_mode`).
+
+**Outputs.** Each (solid, adsorbed species) pair logs $R_{k,C}$ as `"<C> Reaction Loading Source (<solid>)"` (a CSV file of `save_logs`). The loading itself is the usual adsorbed concentration of the solid, and `sim.coverage(adsorbent, component)` divides it by the reference capacity.
+
+A dual-function material (DFM) for CO₂ capture and methanation, after the coverage form of its literature model: CO₂ adsorbs at $k_1 C_\mathrm{CO_2} \theta_\text{free}$, and the adsorbed CO₂ reacts with hydrogen. The solid has no isotherm, so every change of its coverage is a reaction.
+
+```python
+import skarstrom as sk
+
+dfm_sim = sk.Simulation.new(title="DFM capture and methanation")
+for c in ("Nitrogen", "CarbonDioxide", "Hydrogen", "Methane", "Water"):
+    dfm_sim.add_component(c)
+dfm = dfm_sim.add_adsorbent("DFM", solid_density=1500, heat_capacity=900,
+                            thermal_conductivity=0.5, particle_void_fraction=0.4)
+dfm_sim.bed.set_shape("cylinder", diameter=0.02)
+dfm_sim.wall.set_material("ss316l")
+dfm_sim.wall.set_boundary("zero_flux")
+dfm_sim.add_layer("DFM bed", composition={"DFM": 1.0}, momentum="kozeny_carman", length=0.05,
+                  cells=10, bed_void_fraction=0.4, particle_diameter=1e-3)
+dfm_sim.initial_conditions.pressure = 1e5
+dfm_sim.initial_conditions.temperature = 593
+dfm_sim.initial_conditions.y["Nitrogen"] = 1.0
+capture = dfm_sim.add_step("Capture", time=10)
+capture.bottom.set_streams("inlet", [sk.Stream("Flue gas", flow=sk.velocity(0.05),
+                                               y={"Nitrogen": 0.9, "CarbonDioxide": 0.1}, temperature=593)])
+capture.top.set_pressure("outlet", 1e5)
+hydro = dfm_sim.add_step("Hydrogenation", time=10)
+hydro.bottom.set_streams("inlet", [sk.Stream("Hydrogen", flow=sk.velocity(0.05),
+                                             y={"Hydrogen": 1.0}, temperature=593)])
+hydro.top.set_pressure("outlet", 1e5)
+
+uptake = dfm.add_reaction("Uptake", {"CarbonDioxide": -1, "CarbonDioxide*": 1}, kind="expression",
+                          heat_of_reaction=-4e4)
+uptake.rate.expression = "2e-2 * c_CarbonDioxide * theta_free"
+sabatier = dfm.add_reaction("Surface Sabatier",
+                            {"CarbonDioxide*": -1, "Hydrogen": -4, "Methane": 1, "Water": 2},
+                            kind="power_law", basis="concentration")
+sabatier.rate.pre_exp_factor = 1e-4      # r = k theta_CO2 c_H2 [mol/(kg s)]
+sabatier.rate.order["Hydrogen"] = 1.0
+dfm.reference_capacity["CarbonDioxide"] = 0.5   # [mol/kg]
+
+dfm_sim.settings.advection_scheme = "upwind"
+result = dfm_sim.run(cycles=1)
+theta = dfm_sim.coverage("DFM", "CarbonDioxide", location="bottom")
+print(result.status, round(float(theta.values.max()), 3))
+```
+
+To add an adsorbed entry one at a time, pass `phase="adsorbed"` (or the `*` key) to `sim.edit.set_stoichiometric_coefficient`. In C++, `SetStoichiometricCoefficient` takes a `Phase` (`Phase::Gas` or `Phase::Adsorbed`). The deck view writes each stoichiometry entry with its `"phase"` (`"gas"` or `"adsorbed"`) and the plain component name.
 
 ### Building reactions in Python
 
@@ -186,7 +272,7 @@ sim.edit.remove_reaction(ni, rid)
 | `RemoveReaction` (`remove_reaction`) | Remove a reaction. IDs are not reused. |
 | `RenameReaction` (`rename_reaction`) | Refused for an empty name or a name another reaction of the solid has. |
 | `SetReactionKind` (`set_reaction_kind`) | A new rate law; the parameters the two kinds share keep their values. |
-| `SetStoichiometricCoefficient` (`set_stoichiometric_coefficient`) | One coefficient. A new entry gets the default order ($-\nu$ for a reactant, 0 for a product); a changed coefficient keeps the order. 0 removes the entry and its order. A Thiele key reactant that stops being a reactant is cleared. Refused for a component the deck does not have. |
+| `SetStoichiometricCoefficient` (`set_stoichiometric_coefficient`) | One coefficient. A new entry gets the default order ($-\nu$ for a reactant, 0 for a product); a changed coefficient keeps the order. 0 removes the entry and its order. A Thiele key reactant that stops being a reactant is cleared. Refused for a component the deck does not have. `phase="adsorbed"` sets the entry of the adsorbed species and seeds or prunes its reference capacity; refused on a Thiele reaction (*New in 0.19.*). |
 | `SetReactionBasis` (`set_reaction_basis`) | `partial_pressure` or `concentration`. |
 | `SetReactionEffectiveness` (`set_reaction_effectiveness`) | `constant`, or `thiele` with a key reactant (empty: the first reactant). |
 | `AddReactionDenominator` / `RemoveReactionDenominator` | The denominators of an `lhhw` rate, from 1. The last one cannot be removed. |

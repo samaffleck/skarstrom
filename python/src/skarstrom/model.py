@@ -536,6 +536,11 @@ def _apply(node: "_Node", values: Dict[str, Any]) -> None:
 def _resolve_key(key: str, keys: List[str], what: str) -> str:
     if key in keys:
         return key
+    # An adsorbed species key "<component>*": resolve the component part.
+    if isinstance(key, str) and len(key) > 1 and key.endswith("*"):
+        bases = [k[:-1] for k in keys if k.endswith("*")]
+        if bases:
+            return _resolve_key(key[:-1], bases, what) + "*"
     alias = component_aliases().get(key)
     if alias in keys:
         return alias  # type: ignore[return-value]
@@ -1960,7 +1965,8 @@ class Reaction(Group):
         return self._fresh()
 
     def set_stoichiometry(self, nu: Mapping[str, float]) -> "Reaction":
-        """Replace the stoichiometry: component -> coefficient (< 0 reactant, > 0 product)."""
+        """Replace the stoichiometry: species -> coefficient (< 0 reactant, > 0 product). A key
+        ``"<component>*"`` is the component adsorbed on this reaction's solid."""
         self._sim._build("set_reaction_stoichiometry", *self._args(_nu(self._sim, nu)))
         return self._fresh()
 
@@ -2040,8 +2046,15 @@ class _RateGroup(Group):
         super().__setattr__(name, value)
 
 
+def _species(sim: "Simulation", key: str) -> str:
+    """A species key: a component (gas) or ``"<component>*"`` (adsorbed on the solid)."""
+    if isinstance(key, str) and len(key) > 1 and key.endswith("*"):
+        return sim._component(key[:-1]) + "*"
+    return sim._component(key)
+
+
 def _nu(sim: "Simulation", nu: Mapping[str, float]) -> Dict[str, float]:
-    return {sim._component(c): float(v) for c, v in nu.items()}
+    return {_species(sim, c): float(v) for c, v in nu.items()}
 
 
 class Adsorbent(_Node):
@@ -2075,6 +2088,15 @@ class Adsorbent(_Node):
     @property
     def name(self) -> str:
         return self._name
+
+    @property
+    def reference_capacity(self) -> ValueMap:
+        """Reference capacity q_ref of each adsorbed species of this solid's reactions [mol/kg]
+        (``adsorbent[A].reference_capacity[C]``): a rate reads the coverage theta = q / q_ref.
+        An entry exists for each component that a reaction names as an adsorbed species
+        (``"CarbonDioxide*"``). *New in 0.19.*"""
+        paths = self._tree_or_raise().maps.get("reference_capacity", {})
+        return ValueMap(self._sim, paths, f"{self._label}.reference_capacity")
 
     @property
     def heat_of_adsorption(self) -> ValueMap:
@@ -2200,7 +2222,9 @@ class Adsorbent(_Node):
                      denominators: Optional[Sequence[int]] = None, **values: Value) -> "Reaction":
         """A reaction on this adsorbent.
 
-        ``nu`` maps components to stoichiometric coefficients (< 0 reactant, > 0 product);
+        ``nu`` maps species to stoichiometric coefficients (< 0 reactant, > 0 product): a
+        component for the gas, ``"<component>*"`` for the component adsorbed on this solid
+        (*new in 0.19*; its activity in a rate is the coverage, see :attr:`reference_capacity`);
         ``kind`` is the rate law (``skarstrom.build_kinds()["reaction_rate"]``); ``basis`` is
         ``"partial_pressure"`` (the default) or ``"concentration"``; ``effectiveness`` is
         ``"constant"`` or ``"thiele"`` (with its ``key_component``); ``adsorption_terms`` adds

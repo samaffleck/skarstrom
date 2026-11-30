@@ -237,11 +237,16 @@ class Editor:
         self._do("set_reaction_kind", *self._rx(adsorbent, reaction), kind)
 
     def set_stoichiometric_coefficient(self, adsorbent: Any, reaction: Any, component: str,
-                                       coefficient: float) -> None:
+                                       coefficient: float, phase: str = "gas") -> None:
         """One coefficient (< 0 reactant, > 0 product); 0 removes the entry and its order. A new
-        entry takes the default order (-coefficient for a reactant, 0 for a product)."""
+        entry takes the default order (-coefficient for a reactant, 0 for a product).
+        ``phase="adsorbed"`` (*new in 0.19*) sets the entry of the component adsorbed on the
+        solid (``"<component>*"``); the first such entry seeds the solid's reference capacity.
+        ``component`` may also be given as ``"<component>*"``."""
+        if isinstance(component, str) and len(component) > 1 and component.endswith("*"):
+            component, phase = component[:-1], "adsorbed"
         self._do("set_stoichiometric_coefficient", *self._rx(adsorbent, reaction),
-                 self._sim._component(component), float(coefficient))
+                 self._sim._component(component), float(coefficient), phase)
 
     def set_reaction_basis(self, adsorbent: Any, reaction: Any, basis: str) -> None:
         """``"partial_pressure"`` (bar) or ``"concentration"`` (mol/m3)."""
