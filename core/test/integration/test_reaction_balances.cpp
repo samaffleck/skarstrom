@@ -575,6 +575,73 @@ TEST(ReactionBalances, ThieleEffectivenessInARun) {
   EXPECT_NEAR(X, 1.0 - ratio, 2e-4);
 }
 
+// Thiele with a pore radius on the solid: D = Bosanquet mean of D_K and D_m.
+struct KnudsenRun {
+  std::vector<double> rate, C, y, Dm;
+  double k = 0.0, tau = 4.0, ep = 0.4, T = 0.0, M = 0.0, rho = 0.0, dp = 0.0;
+};
+
+KnudsenRun RunThieleWithPoreRadius(const std::string& radius) {
+  Options o;
+  o.nu = {{BUT, -1}, {IBUT, 1}};
+  o.k = 4.0 * 0.1 / ((1.0 - o.eb) * o.solid_density * o.length);
+  o.cells = 40;
+  o.step_time = 5.0;
+  Reactor r;
+  Build(r, o);
+  build::SetEffectiveness(r.sim.Data(), r.cat, r.rxn, "thiele", BUT);
+  r.sim.RefreshParameters();
+  r.sim.SetParameterText("adsorbent[Catalyst].reaction[R1].tortuosity", "4");
+  if (!radius.empty()) r.sim.SetParameterText("adsorbent[Catalyst].pore_structure.pore_radius", radius);
+  EXPECT_TRUE(RunReactor(r).Ok());
+  KnudsenRun out;
+  out.rate = r.sim.Log().GetReactionRate(0, 0, r.cat, r.rxn).values.back();
+  out.C = LastRow(r.sim, VariableType::MOLAR_CONCENTRATION);
+  out.y = LastRow(r.sim, ComponentVariableType::MOLE_FRACTION, BUT);
+  out.Dm = LastRow(r.sim, ComponentVariableType::MOLECULAR_DIFFUSION, BUT);
+  out.k = o.k;
+  out.T = o.temperature;
+  out.M = r.sim.Data().fluid.molar_mass_.at(BUT);
+  out.rho = o.solid_density;
+  out.dp = o.particle_diameter;
+  return out;
+}
+
+// eta * k C y with D_eff = (eps/tau) D.
+double ExpectedRate(const KnudsenRun& r, size_t n, double D) {
+  const double phi1 = 0.5 * r.dp * std::sqrt(r.rho * r.k / (r.ep / r.tau * D));
+  return ClosedFormEta(phi1) * r.k * r.C.at(n) * r.y.at(n);
+}
+
+double Bosanquet(const KnudsenRun& r, double radius, double Dm) {
+  const double Dk = (2.0 / 3.0) * radius * std::sqrt(8.0 * constants::kIdealGasConstant * r.T / (constants::kPI * r.M));
+  return 1.0 / (1.0 / Dk + 1.0 / Dm);
+}
+
+TEST(ReactionBalances, ThielePoreRadiusUsesTheBosanquetDiffusivity) {
+  const auto unset = RunThieleWithPoreRadius("");
+  const auto zero = RunThieleWithPoreRadius("0");
+  ASSERT_FALSE(unset.rate.empty());
+  // 0 means not set: the same doubles as a deck that never named the leaf.
+  EXPECT_EQ(unset.rate, zero.rate);
+
+  const size_t n = 10;
+  const double radius = 2e-8;
+  const auto knud = RunThieleWithPoreRadius("2e-8");
+  EXPECT_NEAR(knud.rate.at(n), ExpectedRate(knud, n, Bosanquet(knud, radius, knud.Dm.at(n))),
+              1e-9 * knud.rate.at(n));
+  // Knudsen pores slow the diffusion down: lower eta, lower rate.
+  EXPECT_LT(knud.rate.at(n), 0.98 * unset.rate.at(n));
+
+  // Wide pores approach the molecular result; very narrow pores the Knudsen value.
+  const auto wide = RunThieleWithPoreRadius("1e-5");
+  EXPECT_NEAR(wide.rate.at(n), unset.rate.at(n), 1e-2 * unset.rate.at(n));
+  const auto narrow = RunThieleWithPoreRadius("1e-10");
+  const double Dk = (2.0 / 3.0) * 1e-10 *
+      std::sqrt(8.0 * constants::kIdealGasConstant * narrow.T / (constants::kPI * narrow.M));
+  EXPECT_NEAR(narrow.rate.at(n), ExpectedRate(narrow, n, Dk), 1e-2 * narrow.rate.at(n));
+}
+
 // ---- (h) -----------------------------------------------------------------------
 
 TEST(ReactionBalances, InertLoadingsAreNotUnknowns) {

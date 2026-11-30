@@ -2145,7 +2145,11 @@ def _nu(sim: "Simulation", nu: Mapping[str, float]) -> Dict[str, float]:
 
 
 class Adsorbent(_Node):
-    """An adsorbent used by the bed's layers."""
+    """An adsorbent used by the bed's layers.
+
+    ``pore_structure.pore_radius`` [m] (0 = not set) switches a Thiele reaction's diffusivity
+    from the molecular value to the Bosanquet mean of the Knudsen and molecular values.
+    *New in 0.19.*"""
 
     __slots__ = ("_id", "_name")
 

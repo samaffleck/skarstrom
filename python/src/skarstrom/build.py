@@ -566,7 +566,11 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
         node = sim.adsorbents.by_id(a["id"])
         v = _var("ads_" + a["name"], taken)
         ads_var[a["id"]] = v
-        w(f"{v} = {name}.add_adsorbent({a['name']!r}, {_kwargs(sim, node)})")
+        kwargs = _kwargs(sim, node)
+        radius_path = node.pore_structure.path("pore_radius")
+        if sim.get(radius_path) > 0.0:  # 0 = not set: left out
+            kwargs += f", pore_radius={_literal(sim, radius_path)}"
+        w(f"{v} = {name}.add_adsorbent({a['name']!r}, {kwargs})")
         for iso in a["isotherms"]:
             params = []
             for c in iso["components"]:

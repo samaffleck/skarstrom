@@ -58,8 +58,24 @@ $$
 | $\varepsilon_p$ | The adsorbent's `particle_void_fraction` | – |
 | $\tau$ | The reaction's `tortuosity` (default 3) | – |
 | $D_{m,A}$ | Molecular diffusivity of A in the cell's gas ([Equation of State](equation-of-state.md)) | m² s⁻¹ |
+| $r_p$ | The adsorbent's `pore_structure.pore_radius` (default 0 = not set) | m |
 
 Inside the particle the other components follow the stoichiometric line $C_j = C_{j,s} + (\nu_j/\nu_A)(C_A - C_{A,s})$ (clipped at 0): every component diffuses with the same effective diffusivity, and temperature and pressure are those of the surface. $C_{A,\text{eq}}$ is the concentration of A on that line where the rate is zero (the equilibrium, found by regula falsi) or, for a rate that does not change sign, where a concentration on the line reaches zero. The integral uses 8-point Gauss–Legendre quadrature. The key reactant is `key_component` when it is a reactant of the reaction, else the first reactant. The particle is a sphere of radius $d_p/2$ also in a layer of cylinders or a structured layer. Where the modulus cannot be formed (no reactant, $r_s = 0$, a non-positive $R$, $\rho_p$ or $D_\text{eff}$), $\eta = 1$.
+
+!!! note "New in 0.19"
+    The adsorbent leaf `adsorbent[A].pore_structure.pore_radius` (m). Python: `adsorbent.pore_structure.pore_radius`, or `pore_radius=` in `add_adsorbent`.
+
+Pores of 5–50 nm are partly in the Knudsen regime, and the molecular diffusivity alone gives an $\eta$ that is too high. When the solid's `pore_structure.pore_radius` $r_p$ is above 0, the diffusivity in $D_\text{eff}$ is the Bosanquet mean of the Knudsen and molecular values, in each cell at the catalyst temperature $T$:
+
+$$
+\frac{1}{D} = \frac{1}{D_{K,A}} + \frac{1}{D_{m,A}}, \qquad
+D_{K,A} = \frac{2}{3}\, r_p \sqrt{\frac{8 R_g T}{\pi M_A}}, \qquad
+D_\text{eff} = \frac{\varepsilon_p}{\tau}\, D
+$$
+
+$M_A$ is the molar mass of the key reactant. The pore radius belongs to the solid, so all the reactions of the solid use it. The tortuosity stays the reaction's own `tortuosity`. A radius of 0 (the default) is "not set": $D = D_{m,A}$, the model above, with identical results. A negative or non-finite radius is a deck error. A radius on a solid whose reactions have constant effectiveness is not used. The search range of the leaf is 0 to 10 µm.
+
+The molecular diffusivity $D_{m,A}$ is the Wilke mixture value of the cell. The model has no stoichiometric counter-diffusion.
 
 ### Source terms and heat of reaction
 

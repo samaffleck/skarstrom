@@ -7,7 +7,7 @@
                 {
                     "key": 1,
                     "value": {
-                        "cereal_class_version": 5,
+                        "cereal_class_version": 6,
                         "Name": "Pd monolith",
                         "Density": {
                             "cereal_class_version": 2,
@@ -820,6 +820,14 @@
                             ],
                             "Next_Reaction_ID": 1,
                             "Reference_Capacities": []
+                        },
+                        "Pore_Structure": {
+                            "cereal_class_version": 1,
+                            "Pore_Radius": {
+                                "Value": 0.0,
+                                "Expression": "0",
+                                "DisplayUnitIndex": 0
+                            }
                         }
                     }
                 },
@@ -1433,6 +1441,13 @@
                             "Reactions": [],
                             "Next_Reaction_ID": 0,
                             "Reference_Capacities": []
+                        },
+                        "Pore_Structure": {
+                            "Pore_Radius": {
+                                "Value": 0.0,
+                                "Expression": "0",
+                                "DisplayUnitIndex": 0
+                            }
                         }
                     }
                 }
