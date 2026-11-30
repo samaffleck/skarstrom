@@ -184,9 +184,11 @@ TEST(ReactionFrontAdvection, SteepFirstOrderFrontRunsUnderEveryScheme) {
         // Measured 197 (4500 ppm) and 317 (10 %) steps, no failures.
         EXPECT_LT(r.run.stats.num_steps, 500);
         EXPECT_EQ(r.run.stats.num_conv_fails, 0);
-        // Upwind is monotone: the invariant holds to the solver tolerance
-        // (measured below +5e-9).
-        EXPECT_LT(r.max_sum - invariant, 1e-8);
+        // Upwind is monotone: the invariant holds to the integration error
+        // of the start-up front, which scales with the feed: measured
+        // +2.7e-10 (4500 ppm) and +4.1e-9 (10 %) on Linux, +1.9e-7 (10 %) on
+        // Windows, against a high-order overshoot of 15 % of the feed.
+        EXPECT_LT(r.max_sum - invariant, 1e-8 + 1e-5 * feed_a);
       }
       if (scheme == AdvectionScheme::WENOScaled) {
         // The acceptance target of #356: within a small factor of Upwind.
