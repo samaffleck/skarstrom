@@ -23,7 +23,7 @@ Sources (development time only; the engine does not link CoolProp):
 A component whose window is narrower than MIN_WINDOW, or for which CoolProp
 has no liquid transport model, has no row.
 
-The coefficients and the recorded fit errors are rounded to a fixed number of digits
+The coefficients (6 significant digits) and the recorded fit errors are rounded to a fixed number of digits
 (errors below 1e-9 are recorded as 1e-9) so that the output
 does not depend on the platform. The maximum relative error of each fit
 (the fitted value against CoolProp, on a grid of the window) is written next
@@ -57,7 +57,7 @@ MIN_WINDOW = 20.0  # [K]
 GRID = 241  # points of the error grid and of the fits
 CP_DEG, BETA_DEG, K_DEG = 4, 3, 2
 LAWSON_ITERATIONS = 60
-SIG_POLY = 10  # significant digits of the polynomial coefficients
+SIG_POLY = 6  # significant digits of the polynomial coefficients (rounding 5e-7 is far below the fit errors, >= 9e-5; far above the ~1e-10 BLAS round-off)
 SIG_VOGEL = 8  # of the Vogel A, B (C is 6)
 SIG_VOGEL_C = 6
 SIG_ERR = 3  # of the recorded fit errors
