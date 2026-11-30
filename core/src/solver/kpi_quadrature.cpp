@@ -96,7 +96,7 @@ namespace adsim {
 
       const Step* step = state.CurrentStep();
       const HeatingMedium* medium = step ? step->ActiveHeatingMedium() : nullptr;
-      const double T_outer = medium ? medium->Temperature(t_relative) : user_data.bed.ambient_temperature_;
+      const double T_outer = medium ? medium->Temperature(t_relative) : user_data.bed.ambient_temperature_.Get();
       const double ua = medium ? medium->ExchangerConductance() : 0.0;
       const double T_m = medium ? T_outer : 0.0;
 
