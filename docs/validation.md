@@ -35,7 +35,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 | [Ward & Pini (2024)](#ward-pini-2024) | 1 | paper model | 3 | 2.32 pp (abs. error)<br/>1.59 % (rel. error) | 2.64 pp (abs. error)<br/>1.59 % (rel. error) |
 | [Halabi (2011)](#halabi-2011) | 2 | paper model | 15 | 0.61 pp (abs. error) | 1.95 pp (abs. error) |
 | [Dolat et al. (2025)](#dolat-2025) | 5 | experiment, paper model, reference | 20 | 11 % (NRMSE)<br/>8.87 % (rel. error)<br/>1.79e-6 (abs. error) | 501 % (NRMSE)<br/>10.7 % (rel. error)<br/>0.0766 (abs. error) |
-| [Fernández et al. (2015)](#fernandez-2015) | 7 | experiment, reference | 14 | 0.574 % (NRMSE)<br/>45.8 K (RMSE)<br/>2 (count) | 15 % (NRMSE)<br/>92.7 K (RMSE)<br/>2 (count) |
+| [Fernández et al. (2015)](#fernandez-2015) | 7 | experiment, reference | 14 | 0.574 % (NRMSE)<br/>64.1 K (RMSE)<br/>3 (count) | 15 % (NRMSE)<br/>148 K (RMSE)<br/>3 (count) |
 | [Stampi-Bombelli et al. (2020)](#stampi-bombelli-2020) | 2 | reference | 5 | 1.57 % (rel. error)<br/>0.0341 (abs. error)<br/>6.35 degC (abs. error) | 1.57 % (rel. error)<br/>0.2 (abs. error)<br/>6.35 degC (abs. error) |
 
 ## Arora & Hasan (2021) {#arora-hasan-2021}
@@ -979,14 +979,14 @@ J. Fernández, P. Marín, F.V. Díez, S. Ordóñez, Coal mine ventilation air me
 | LightOff | Fig2b_w8000: CH4 conversion vs Eq. 1 plug flow | reference | curve | digitised data | 0.0848 % NRMSE | 0.11 % | Eq. 1, Sect. 3.2 constants |
 | LightOff | Fig2b_w23000: CH4 conversion vs experiment | experiment | curve | digitised data | 3.32 % NRMSE | 3.6 % | Fig. 2 (digitised) |
 | LightOff | Fig2b_w23000: CH4 conversion vs Eq. 1 plug flow | reference | curve | digitised data | 0.0218 % NRMSE | 0.03 % | Eq. 1, Sect. 3.2 constants |
-| RFR_Dry_Fig3a_tsw600_y5400 | thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | curve | digitised data | 20.2 K RMSE | 22 K | Figs. 3-4 (digitised) |
-| RFR_Dry_Fig3b_tsw100_y3600 | thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | curve | digitised data | 53.8 K RMSE | 58 K | Figs. 3-4 (digitised) |
-| RFR_Dry_Fig4a_tsw300_y3600 | thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | curve | digitised data | 45.8 K RMSE | 50 K | Figs. 3-4 (digitised) |
-| RFR_Dry_Fig4b_tsw300_y4500 | thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | curve | digitised data | 44.7 K RMSE | 49 K | Figs. 3-4 (digitised) |
-| RFR_Stability_Dry | lowest stable CH4 feed vs experiment (Sect. 3.3) at t_sw = 600 s (map points) | experiment | 4500 ppm | 5400 ppm | 900 ppm abs. error | info | Sect. 3.3, p. 9: "at switching time 600 s stable reactor operation is only achieved for methane feed concentration above 5400 ppm" |
+| RFR_Dry_Fig3a_tsw600_y5400 | thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | curve | digitised data | 33.8 K RMSE | 37 K | Figs. 3-4 (digitised) |
+| RFR_Dry_Fig3b_tsw100_y3600 | thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | curve | digitised data | 109 K RMSE | 118 K | Figs. 3-4 (digitised) |
+| RFR_Dry_Fig4a_tsw300_y3600 | thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | curve | digitised data | 31.6 K RMSE | 35 K | Figs. 3-4 (digitised) |
+| RFR_Dry_Fig4b_tsw300_y4500 | thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | curve | digitised data | 64.1 K RMSE | 70 K | Figs. 3-4 (digitised) |
+| RFR_Stability_Dry | lowest stable CH4 feed vs experiment (Sect. 3.3) at t_sw = 600 s (map points) | experiment | 3600 ppm | 5400 ppm | 1800 ppm abs. error | info | Sect. 3.3, p. 9: "at switching time 600 s stable reactor operation is only achieved for methane feed concentration above 5400 ppm" |
 | RFR_Stability_Dry | lowest stable CH4 feed vs experiment (Sect. 3.3) at t_sw = 100 s (map points) | experiment | 2700 ppm | 3600 ppm | 900 ppm abs. error | info | Sect. 3.3, p. 9: "while at 100 s the reactor is stable for methane concentrations as low as 3600 ppm" |
-| RFR_Stability_Dry | ignition/extinction vs experiment: experiments misclassified (Fig. 7a, of 14) | experiment | 2 | 0 | 2 count | 2 | Fig. 7a (digitised) |
-| RFR_Wet_Fig6b | thermocouple RMSE vs experiment (Fig. 6b, three stages) | experiment | curve | digitised data | 92.7 K RMSE | 100 K | Fig. 6b (digitised) |
+| RFR_Stability_Dry | ignition/extinction vs experiment: experiments misclassified (Fig. 7a, of 14) | experiment | 3 | 0 | 3 count | 3 | Fig. 7a (digitised) |
+| RFR_Wet_Fig6b | thermocouple RMSE vs experiment (Fig. 6b, three stages) | experiment | curve | digitised data | 148 K RMSE | 160 K | Fig. 6b (digitised) |
 
 ??? note "Notes on these comparisons"
 

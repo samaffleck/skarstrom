@@ -275,6 +275,9 @@ struct RfrCase {
 
 struct RfrOptions {
   int cells_per_25mm = 4;                  // cells per 25 mm (0.125 m -> 5 x)
+  // WENOScaled: grid-converged within about 7 K of peak at 64 cells; Upwind
+  // (the earlier decks) is 70 K low there (README, "Numerics").
+  AdvectionScheme advection = AdvectionScheme::WENOScaled;
   std::string effectiveness = "constant";  // "constant" (eta = 1) or "thiele"
   double tortuosity = 3.0;                 // of the Thiele model
   int max_cycles = 60;
@@ -419,13 +422,14 @@ void BuildRfr(Rfr& r, const RfrCase& c, const RfrOptions& o) {
     for (const auto& [comp, y] : Feed(c.y_ch4, c.y_h2o)) v.push_back({s + in + "[Feed].y[" + comp + "]", Num(y)});
   }
   Set(sim, v);
-  // reltol 1e-7: at the default 1e-6 the integration error of the CO2
-  // (product) cycle balance of the wet case sits at 0.24 % and trips
-  // MASS_BALANCE_STUCK (README, "Run health").
+  // reltol 1e-7: chosen when the cycle balance of the 1 ppm CO2 seed was
+  // still divided by the seed alone (at 1e-6 it tripped MASS_BALANCE_STUCK).
+  // Kept: the decks are validated at it (README, "Run health").
   Set(sim, {{"settings.reltol", "1e-7"}});
-  // Upwind: WENO and van Leer stall ("too much work") where the reaction
-  // front meets the switching flow (README, "Numerics").
-  d.settings.advection_scheme_ = AdvectionScheme::Upwind;
+  // WENO and van Leer stall ("too much work") on the steep reaction front;
+  // Upwind runs but its numerical dispersion is not grid-converged at 64
+  // cells (README, "Numerics").
+  d.settings.advection_scheme_ = o.advection;
   d.cycle.number_of_cycles_ = o.max_cycles;
   // The per-component balance with the state test, which also watches the
   // gas, solid and wall temperatures (docs/cyclic-steady-state.md).
@@ -525,13 +529,13 @@ const std::map<std::string, LightOffBound> kLightOffTol = {
     {"Fig2b_w23000", {0.036, 0.0003}},  // measured 0.0332, 0.00022
 };
 const std::map<std::string, double> kProfileTol = {
-    {"Fig3a_tsw600_y5400", 22.0},  // measured 20.2 K
-    {"Fig3b_tsw100_y3600", 58.0},  // measured 53.8 K
-    {"Fig4a_tsw300_y3600", 50.0},  // measured 45.8 K
-    {"Fig4b_tsw300_y4500", 49.0},  // measured 44.7 K
+    {"Fig3a_tsw600_y5400", 37.0},   // measured 33.8 K
+    {"Fig3b_tsw100_y3600", 118.0},  // measured 108.9 K
+    {"Fig4a_tsw300_y3600", 35.0},   // measured 31.6 K
+    {"Fig4b_tsw300_y4500", 70.0},   // measured 64.1 K
 };
-constexpr double kWetTol = 100.0;      // measured 92.7 K (14 points)
-constexpr double kStabilityTol = 2.0;  // measured 2 of 14 misclassified
+constexpr double kWetTol = 160.0;      // measured 148.4 K (14 points)
+constexpr double kStabilityTol = 3.0;  // measured 3 of 14 misclassified
 
 class Fernandez2015Test : public ::testing::Test {};
 
@@ -614,7 +618,9 @@ TEST_F(Fernandez2015Test, RFR_Dry_Profiles) {
     BuildRfr(r, c, o);
     const RunResult res = RunSim(r.sim, r.o.max_cycles);
     ASSERT_TRUE(res.Ok()) << c.name << ": " << res.message;
-    for (const auto& w : res.health_warnings) ADD_FAILURE() << c.name << ": run-health warning " << w.code;
+    for (const auto& w : res.health_warnings)
+      ADD_FAILURE() << c.name << ": run-health warning " << w.code << " (value " << w.value << ", threshold "
+                    << w.threshold << "): " << w.message;
     const auto exp = validation::LoadSeriesCsv(std::string(kData) + file);
     // Mid half-cycle, flow from z = 0 to z = L (the Forward step).
     const Profile gas = TemperatureProfile(r.sim, r.n_cells, 0, 0.5 * c.t_sw, VariableType::TEMPERATURE);
@@ -651,11 +657,11 @@ TEST_F(Fernandez2015Test, RFR_Wet_Fig6b) {
   RfrOptions o;
   o.max_cycles = CyclesFor(c.t_sw);
   BuildRfr(r, c, o);
-  // MASS_BALANCE_STUCK is off for this case: the run is not at CSS after 60 cycles,
-  // and the CO2 cycle balance jumps between about -4e-3 and +1e-3 from cycle to cycle
-  // around the 2e-3 threshold, so whether five cycles in a row exceed it depends on
-  // the platform's round-off (README, "Run health"). Every other check stays on.
-  Set(r.sim, {{"settings.warn_mass_balance_stuck", "false"}});
+  // SUPERSATURATION is off for this case: the paper's feed, 37000 ppm H2O at
+  // 20 C, is itself above saturation (p_sat 2.34 kPa against 3.75 kPa), and the
+  // cold inlet end of the bed reaches a relative saturation of 1.05 (README,
+  // "Run health"). Every other check stays on.
+  Set(r.sim, {{"settings.warn_supersaturation", "false"}});
   const RunResult res = RunSim(r.sim, r.o.max_cycles);
   ASSERT_TRUE(res.Ok()) << res.message;
   for (const auto& w : res.health_warnings)
