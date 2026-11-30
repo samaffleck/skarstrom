@@ -284,6 +284,12 @@ namespace adsim {
     // component balance subtracts y_i,f S_f / sum (UpdateMoleFraction).
     IndependentEquation dispersion_drift{ "Dispersion Drift", CellType::CellFace, UpdateDispersionDrift };
     vec dispersion_face_mole_sum;
+    // Per component (the fluid's order), per interior face, only when
+    // PerComponentDispersion() and the Maxwell-Stefan closure is set
+    // (SetDispersionClosureForTesting): the dispersive face flux in the form
+    // k (y_b - y_a) that UpdateMoleFraction reads. Filled by
+    // UpdateDispersionDrift.
+    std::vector<vec> dispersion_closure_flux;
     AdsorbentComponentIndependentEquation mass_transfer_coefficient; // per adsorbent
     AdsorbentComponentIndependentEquation slow_mass_transfer_coefficient; // slow-site k2, same pairs as ads_concentration_slow
     ComponentIndependentEquation molecular_diffusion;

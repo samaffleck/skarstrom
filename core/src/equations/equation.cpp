@@ -629,7 +629,11 @@ namespace adsim {
     }
     if (solid_temperature_aliased_) solid_temperature.Resize(n_cells);
     if (derived_concentration_) concentration.Resize(n_cells);
-    if (per_component_dispersion_) dispersion_face_mole_sum.assign(n_cells > 0 ? n_cells - 1 : 0, 1.0);
+    if (per_component_dispersion_) {
+      const size_t n_faces = n_cells > 0 ? n_cells - 1 : 0;
+      dispersion_face_mole_sum.assign(n_faces, 1.0);
+      dispersion_closure_flux.assign(component_axial_dispersion.size(), vec(n_faces, 0.0));
+    }
 
     for (const auto& eq : independent_equations_) {
       eq->Resize(n_cells);
