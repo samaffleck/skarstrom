@@ -2738,12 +2738,19 @@ namespace adsim {
       const bool thiele = r->effectiveness_.mode_ == EffectivenessMode::Thiele;
       const std::vector<double>* Dm = nullptr;
       double diffusivity_factor = 0.0;
+      double pore_radius = 0.0;  // [m]; 0 = molecular diffusivity only
+      double molar_mass = 0.0;   // key reactant [kg/mol]
       if (thiele) {
         const std::string key = r->KeyReactant();
         auto it = state.molecular_diffusion.find(key);
         if (it != state.molecular_diffusion.end()) Dm = &it->second.var;
         const double tau = r->effectiveness_.tortuosity_.Get();
         diffusivity_factor = tau > 0.0 ? ads.ep_.Get() / tau : 0.0;
+        pore_radius = ads.pore_structure_.pore_radius_.Get();
+        if (pore_radius > 0.0 && !key.empty()) {
+          auto mm = fluid.molar_mass_.find(key);
+          if (mm != fluid.molar_mass_.end()) molar_mass = mm->second;
+        }
       }
       const double particle_density = ads.solid_density_.Get();
 
@@ -2776,7 +2783,14 @@ namespace adsim {
         rs.P = P[n];
         double eta = 1.0;
         if (thiele) {
-          const double d_eff = Dm ? diffusivity_factor * (*Dm)[n] : 0.0;
+          double d = Dm ? (*Dm)[n] : 0.0;
+          if (pore_radius > 0.0 && molar_mass > 0.0 && d > 0.0 && T_cat[n] > 0.0) {
+            // Bosanquet mean of the Knudsen and molecular diffusivities.
+            const double dk = (2.0 / 3.0) * pore_radius *
+                std::sqrt(8.0 * constants::kIdealGasConstant * T_cat[n] / (constants::kPI * molar_mass));
+            d = 1.0 / (1.0 / dk + 1.0 / d);
+          }
+          const double d_eff = diffusivity_factor * d;
           eta = r->Effectiveness(rs, 0.5 * dv.dp[n], particle_density, d_eff, &field->equilibrium_guess[n]);
         } else {
           eta = r->effectiveness_.effectiveness_.Get();

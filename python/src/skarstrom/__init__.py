@@ -1224,13 +1224,18 @@ class Simulation:
         :meth:`set` by path and structure with the builder, then take a new view."""
         return json.loads(self._sim.deck_view())
 
-    def add_adsorbent(self, name: str, **values: Any) -> Adsorbent:
+    def add_adsorbent(self, name: str, pore_radius: Any = None, **values: Any) -> Adsorbent:
         """A new adsorbent (default physics for every component: inert isotherm, LDF with a
         constant coefficient); ``values`` set its fields (solid_density, heat_capacity,
-        thermal_conductivity, particle_void_fraction)."""
+        thermal_conductivity, particle_void_fraction). ``pore_radius`` [m] sets
+        ``adsorbent.pore_structure.pore_radius``: when it is above 0, a Thiele reaction's
+        diffusivity is the Bosanquet mean of the Knudsen and molecular values (0, the
+        default, keeps the molecular value). *New in 0.19.*"""
         adsorbent_id = self._build("add_adsorbent", name)
         ads = self.adsorbents.by_id(adsorbent_id)
         _model._apply(ads, values)
+        if pore_radius is not None:
+            ads.pore_structure.pore_radius = pore_radius
         return ads
 
     def add_layer(self, name: str, composition: Optional[Mapping[Any, Any]] = None, momentum: str = "ergun",

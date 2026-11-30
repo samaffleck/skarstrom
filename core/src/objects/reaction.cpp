@@ -504,6 +504,12 @@ namespace adsim {
 
     for (AdsorbentID id : used) {
       const Adsorbent& ads = dir.Get(id);
+      {
+        // 0 = not set; a negative or non-finite radius is an error (unused if no reaction is Thiele).
+        const double r_pore = ads.pore_structure_.pore_radius_.Get();
+        if (!(std::isfinite(r_pore) && r_pore >= 0.0))
+          fail("the pore radius of " + ads.name_ + " must be finite and not negative (0 = not set).");
+      }
       for (const auto& r : ads.reaction_source_.reactions_) {
         const std::string who = "reaction '" + r.name_ + "' (on " + ads.name_ + ")";
         if (!r.rate_) {

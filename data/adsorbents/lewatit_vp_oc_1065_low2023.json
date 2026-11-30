@@ -1,6 +1,6 @@
 {
     "value0": {
-        "cereal_class_version": 5,
+        "cereal_class_version": 6,
         "Name": "Lewatit VP OC 1065 (Low 2023)",
         "Density": {
             "cereal_class_version": 2,
@@ -262,6 +262,14 @@
             "Reactions": [],
             "Next_Reaction_ID": 0,
             "Reference_Capacities": []
+        },
+        "Pore_Structure": {
+            "cereal_class_version": 1,
+            "Pore_Radius": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            }
         }
     }
 }
