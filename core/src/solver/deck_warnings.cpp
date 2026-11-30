@@ -385,6 +385,8 @@ namespace adsim {
                              " also adsorbs on " + ads.name_ + " through its isotherm: two parallel adsorption"
                              " paths. Set the " + c + " isotherm to inert if the reaction is the only one.");
         }
+        if (r.step_scope_ == StepScope::Listed && r.steps_.empty())
+          warnings.push_back("Warning: " + who + " is active in no step, so it never runs.");
         const ElementBalance eb = r.CheckElements();
         if (!eb.checked) {
           std::string list;

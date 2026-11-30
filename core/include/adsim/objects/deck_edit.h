@@ -275,17 +275,19 @@ bool MoveLayer(UserData& data, LayerID id, int offset, std::string& err);
 size_t AddStep(UserData& data, const std::string& name = "");
 
 // Remove a step: its connections are disconnected together with their
-// partners, its KPI references dropped, and buffer tanks on other steps that
-// drew from it deactivated.
+// partners, its KPI references dropped, buffer tanks on other steps that
+// drew from it deactivated, and its ID dropped from every reaction's step
+// scope (a Listed scope may end up empty; DeckWarnings reports that).
 bool RemoveStep(UserData& data, size_t step_id, std::string& err);
 
 // Copy a step (UserData::DuplicateStep: inserted after it, named
 // "<name> (copy)", fully disconnected, no KPI roles); `new_step_id` is the
-// copy's ID.
+// copy's ID. The copy is added to every reaction scope that lists the
+// original.
 bool DuplicateStep(UserData& data, size_t step_id, size_t& new_step_id, std::string& err);
 
 // Move a step one place later (+1) or earlier (-1) in the cycle; KPI
-// references follow it.
+// references follow it and reaction scopes are unchanged (they hold step IDs).
 bool MoveStep(UserData& data, size_t step_id, int offset, std::string& err);
 
 // ---- streams --------------------------------------------------------------------------------
@@ -452,6 +454,19 @@ bool SetPumpPowerKind(UserData& data, size_t endpoint_id, PumpPowerType kind, st
 // one denominator with no terms. Refused for an unknown kind.
 bool AddReaction(UserData& data, AdsorbentID solid, const std::string& name, ReactionRateType kind,
                  ReactionID& reaction_id, std::string& err);
+
+// The steps a reaction runs in (StepScope). `All` clears the step list.
+// `Listed` keeps the current list; from All it lists every step, so the run
+// does not change until steps are unlisted. Refused for an unknown scope.
+bool SetReactionStepScope(UserData& data, AdsorbentID solid, ReactionID reaction, StepScope scope,
+                          std::string& err);
+
+// Make a reaction run (`active`) or not run in the step with ID `step_id`.
+// The scope becomes Listed (from All, the list starts as every step). Refused
+// for an unknown step. Adding a listed step or removing an unlisted one
+// changes nothing.
+bool SetReactionStepActive(UserData& data, AdsorbentID solid, ReactionID reaction, size_t step_id, bool active,
+                           std::string& err);
 
 // Remove a reaction from its solid (the other reactions keep their IDs).
 bool RemoveReaction(UserData& data, AdsorbentID solid, ReactionID reaction, std::string& err);

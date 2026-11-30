@@ -1592,6 +1592,14 @@ PYBIND11_MODULE(_core, m) {
           ok = SetStoichiometricCoefficient(d, id(0), id(1), str(2), args[3].cast<double>(), err,
                                             phase == "adsorbed" ? Phase::Adsorbed : Phase::Gas);
         }
+        else if (op == "set_reaction_step_scope") {  // [solid, reaction, "all" | "listed"]
+          const std::string scope = str(2);
+          if (scope != "all" && scope != "listed")
+            throw py::value_error("unknown step scope '" + scope + "'; one of: all, listed");
+          ok = SetReactionStepScope(d, id(0), id(1), scope == "all" ? StepScope::All : StepScope::Listed, err);
+        }
+        else if (op == "set_reaction_step_active")  // [solid, reaction, step ID, active]
+          ok = SetReactionStepActive(d, id(0), id(1), id(2), args[3].cast<bool>(), err);
         else if (op == "set_reaction_basis" || op == "set_reaction_effectiveness") {
           const bool basis = op == "set_reaction_basis";
           const auto& tags = basis ? adsim::build::ReactionBasisKinds() : adsim::build::EffectivenessKinds();
@@ -1720,6 +1728,8 @@ PYBIND11_MODULE(_core, m) {
             rx["basis"] = kind(b::ReactionBasisKinds(), static_cast<int>(r.basis_));
             rx["effectiveness"] = std::string(EffectivenessModeString(r.effectiveness_.mode_));
             rx["key_component"] = r.effectiveness_.key_component_;
+            rx["step_scope"] = std::string(r.step_scope_ == StepScope::Listed ? "listed" : "all");
+            rx["steps"] = r.steps_;
             const auto* lhhw = r.rate_ ? dynamic_cast<const LhhwRate*>(r.rate_.get()) : nullptr;
             // The term count of each LHHW denominator; adsorption_terms is
             // that of denominator 1 (the only one before there could be several).

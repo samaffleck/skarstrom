@@ -109,6 +109,15 @@ namespace adsim {
   // The default reference capacity q_ref of an adsorbed species [mol/kg].
   inline constexpr double kDefaultReferenceCapacity = 1.0;
 
+  // The steps of the cycle a reaction runs in (stored in the deck; never
+  // renumber). All: every step. Listed: only the steps whose ID is in
+  // Reaction::steps_. Outside its scope a reaction has rate 0 (every rate
+  // kind), so its generation, heat and loading source vanish there.
+  enum class StepScope {
+    All = 0,
+    Listed = 1
+  };
+
   const char* HeatOfReactionModeString(HeatOfReactionMode m);   // "constant", "kirchhoff"
   const char* EffectivenessModeString(EffectivenessMode m);     // "constant", "thiele"
 
@@ -165,6 +174,15 @@ namespace adsim {
     HeatOfReactionMode heat_mode_ = HeatOfReactionMode::Kirchhoff;
     ExpressionParam heat_reference_temperature_{298.15};  // T_ref [K]
     EffectivenessModel effectiveness_{};
+    // The steps the reaction runs in. `steps_` holds Step::id_ values (stable
+    // under renaming and reordering) and is used only when Listed. An older
+    // engine drops both and runs the reaction in every step.
+    StepScope step_scope_ = StepScope::All;
+    std::vector<std::size_t> steps_{};
+
+    // True when the reaction runs in the step with ID `step_id`: always for
+    // All, else when the ID is listed.
+    bool ActiveIn(std::size_t step_id) const;
 
     // Replace the stoichiometry. Exact-zero coefficients are dropped; the rate
     // gets default orders for components it has none for.
@@ -338,7 +356,7 @@ namespace adsim {
   };
 
   template <class Archive>
-  void Reaction::serialize(Archive& ar, std::uint32_t const /*version*/) {
+  void Reaction::serialize(Archive& ar, std::uint32_t const version) {
     std::vector<StoichiometryEntry> stoichiometry;
     if constexpr (!Archive::is_loading::value) {
       for (const auto& [key, v] : nu_) {
@@ -355,6 +373,14 @@ namespace adsim {
        cereal::make_nvp("Heat_Mode", heat_mode_),
        cereal::make_nvp("Heat_Reference_Temperature", heat_reference_temperature_),
        cereal::make_nvp("Effectiveness", effectiveness_));
+    // Version 2 adds the step scope (absent in version 1: every step).
+    if (version >= 2) {
+      ar(cereal::make_nvp("Step_Scope", step_scope_),
+         cereal::make_nvp("Steps", steps_));
+    } else if constexpr (Archive::is_loading::value) {
+      step_scope_ = StepScope::All;
+      steps_.clear();
+    }
     if constexpr (Archive::is_loading::value) {
       nu_.clear();
       for (const auto& e : stoichiometry) {
@@ -384,5 +410,5 @@ namespace adsim {
 
 CEREAL_CLASS_VERSION(adsim::EffectivenessModel, 1);
 CEREAL_CLASS_VERSION(adsim::StoichiometryEntry, 1);
-CEREAL_CLASS_VERSION(adsim::Reaction, 1);
+CEREAL_CLASS_VERSION(adsim::Reaction, 2);
 CEREAL_CLASS_VERSION(adsim::ReactionSource, 2);

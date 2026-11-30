@@ -322,6 +322,10 @@ namespace adsim {
             Set(rv, "stoichiometry", std::move(nu), a_);
             Set(rv, "effectiveness", KindName(b::EffectivenessKinds(), static_cast<int>(r.effectiveness_.mode_)), a_);
             Set(rv, "key_component", r.effectiveness_.key_component_, a_);
+            Set(rv, "step_scope", std::string(r.step_scope_ == StepScope::Listed ? "listed" : "all"), a_);
+            Value step_ids(rapidjson::kArrayType);
+            for (const std::size_t id : r.steps_) step_ids.PushBack(Value(static_cast<uint64_t>(id)), a_);
+            Set(rv, "steps", std::move(step_ids), a_);
             const std::string rp = ap + ".reaction[" + std::to_string(r.id_) + "].";
             // LHHW denominators (one per kind of site), each with its exponent
             // and its adsorption terms; empty for the other kinds. Claimed
@@ -862,7 +866,7 @@ namespace adsim {
         R"JSON(    "Reaction": {
       "type": "object", "additionalProperties": false,
       "required": ["id", "name", "kind", "basis", "stoichiometry", "effectiveness", "key_component",
-                   "denominators", "values"],
+                   "step_scope", "steps", "denominators", "values"],
       "properties": {
         "id": {"type": "integer"},
         "name": {"type": "string"},
@@ -871,6 +875,8 @@ namespace adsim {
         "stoichiometry": {"type": "array", "items": {"$ref": "#/definitions/StoichiometricCoefficient"}},
         "effectiveness": {"type": "string", "enum": @EFFECTIVENESS@},
         "key_component": {"type": "string"},
+        "step_scope": {"type": "string", "enum": ["all", "listed"]},
+        "steps": {"type": "array", "items": {"type": "integer"}},
         "denominators": {"type": "array", "items": {"$ref": "#/definitions/LhhwDenominator"}},
         "values": {"$ref": "#/definitions/ValueList"}
       }
