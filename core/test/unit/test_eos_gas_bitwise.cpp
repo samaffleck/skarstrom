@@ -1,0 +1,129 @@
+/*
+ * Skarstrom - pressure and temperature swing adsorption simulator
+ * Copyright (c) 2024-2026 Sam Affleck and contributors
+ *
+ * Licensed under the terms in the LICENSE file at the repository root.
+ */
+
+// The ideal-gas EOS object (equation_of_state.h) against the expressions it
+// replaced in the balances and the concentration isotherms, bit for bit on a
+// (T, P, y) grid, and its derivatives against central differences of C(T, P).
+
+#include <gtest/gtest.h>
+
+#include "adsim/equations/equation_of_state.h"
+#include "adsim/math/constants.h"
+
+#include <bit>
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
+namespace {
+
+  using adsim::IdealGasEOS;
+
+  // Bit pattern of a double: equal patterns are equal results to the last bit.
+  std::uint64_t Bits(double x) { return std::bit_cast<std::uint64_t>(x); }
+
+  const std::vector<double>& Temperatures() {
+    static const std::vector<double> v = {1e-6, 77.0, 233.15, 298.15, 300.0, 373.15, 412.7, 650.0, 1000.0};
+    return v;
+  }
+  const std::vector<double>& Pressures() {
+    static const std::vector<double> v = {1e-6, 1.0, 523.4, 1.0e4, 101325.0, 1.0e5, 3.3e5, 1.5e6, 1.0e7};
+    return v;
+  }
+  const std::vector<double>& Fractions() {
+    static const std::vector<double> v = {0.0, 1e-9, 0.0004, 0.1, 0.15, 1.0 / 3.0, 0.85, 0.999, 1.0};
+    return v;
+  }
+  // Generic multiplicands: cell widths, velocities, rates, differences.
+  const std::vector<double>& Multiplicands() {
+    static const std::vector<double> v = {-3.7e-2, -1e-9, 0.0, 1e-12, 0.0123, 0.085, 1.0, 7.31, 2.5e4};
+    return v;
+  }
+
+  TEST(EosGasBitwise, ConcentrationsMatchTheOldExpressions) {
+    const double R = adsim::constants::kIdealGasConstant;
+    for (double T : Temperatures())
+      for (double P : Pressures()) {
+        // UpdateConcentration, UpdateMolarFlowRate: P / (R T).
+        EXPECT_EQ(Bits(IdealGasEOS::Concentration(P, T)), Bits(P / (R * T))) << "T=" << T << " P=" << P;
+        for (double y : Fractions()) {
+          // The concentration isotherms: P y / (R T).
+          EXPECT_EQ(Bits(IdealGasEOS::ConcentrationOf(P, T, y)), Bits(P * y / (R * T)));
+          // The condensation c_w: y P / (R T) (the product commutes exactly).
+          EXPECT_EQ(Bits(IdealGasEOS::ConcentrationOf(P, T, y)), Bits(y * P / (R * T)));
+        }
+      }
+  }
+
+  TEST(EosGasBitwise, BalanceTermsMatchTheOldExpressions) {
+    const double R = adsim::constants::kIdealGasConstant;
+    const auto& m = Multiplicands();
+    for (double Tc : Temperatures())
+      for (double Pc : Pressures())
+        for (double x : m) {
+          // dP = dx et dP/dt / P and dT = dx et dT/dt / T (overall balance);
+          // (y / P) dP/dt and (y / T) dT/dt (component balance).
+          EXPECT_EQ(Bits(IdealGasEOS::ApplyDlnCdP(x, Pc)), Bits(x / Pc));
+          EXPECT_EQ(Bits(IdealGasEOS::ApplyMinusDlnCdT(x, Tc)), Bits(x / Tc));
+          // The energy balance's work term dV dP/dt et.
+          EXPECT_EQ(Bits(IdealGasEOS::ApplyPressureWork(x, Tc)), Bits(x));
+          for (double dx : {1e-3, 0.0125, 0.3}) {
+            // The sources: R T dx S / P.
+            EXPECT_EQ(Bits(IdealGasEOS::SourceOverConcentration(Tc, Pc, dx, x)), Bits(R * Tc * dx * x / Pc));
+          }
+        }
+  }
+
+  TEST(EosGasBitwise, FaceFluxesMatchTheOldExpressions) {
+    const auto& m = Multiplicands();
+    const std::vector<double> T = {233.15, 298.15, 373.15, 650.0};
+    const std::vector<double> P = {1.0e4, 101325.0, 3.3e5, 1.5e6};
+    for (double Tc : T)
+      for (double Pc : P)
+        for (double Tf : T)
+          for (double Pf : P)
+            for (double u : m) {
+              // Overall balance: (Tc / Pc) (Pe u_e / Te).
+              EXPECT_EQ(Bits(IdealGasEOS::ConvectiveFlux(Pc, Tc, Pf, Tf, u)), Bits((Tc / Pc) * (Pf * u / Tf)));
+              for (double y : Fractions()) {
+                // Component balance: Tc / Pc (y_e Pe u_e / Te).
+                EXPECT_EQ(Bits(IdealGasEOS::ConvectiveFlux(Pc, Tc, Pf, Tf, y, u)), Bits(Tc / Pc * (y * Pf * u / Tf)));
+              }
+              for (double h : {1e-3, 0.0125}) {
+                // Dispersion, one D_ax: ((eb Tc d) / (Pc h)) (Pe / Te dy).
+                const double a = 0.41, k = 2.3e-4;
+                EXPECT_EQ(Bits(IdealGasEOS::DispersiveFlux(Pc, Tc, Pf, Tf, a, k, h, u)),
+                          Bits(((a * Tc * k) / (Pc * h)) * (Pf / Tf * u)));
+                // Dispersion, one D_ax per component: (Tc / (Pc h)) (Pe / Te) J.
+                EXPECT_EQ(Bits(IdealGasEOS::DispersiveFlux(Pc, Tc, Pf, Tf, h, u)),
+                          Bits((Tc / (Pc * h)) * (Pf / Tf) * u));
+              }
+            }
+  }
+
+  // d ln C / dP, -d ln C / dT and the work coefficient T (d ln v / dT)_P
+  // (v = 1 / C) against central differences of C(T, P).
+  TEST(EosGasBitwise, DerivativesMatchCentralDifferences) {
+    for (double T : {233.15, 298.15, 373.15, 650.0})
+      for (double P : {1.0e3, 1.0e5, 1.5e6}) {
+        const double C = IdealGasEOS::Concentration(P, T);
+        const double hP = 1e-4 * P, hT = 1e-5 * T;
+        const double dlnC_dP = (IdealGasEOS::Concentration(P + hP, T) - IdealGasEOS::Concentration(P - hP, T)) / (2 * hP) / C;
+        const double dlnC_dT = (IdealGasEOS::Concentration(P, T + hT) - IdealGasEOS::Concentration(P, T - hT)) / (2 * hT) / C;
+        const double exact_dP = IdealGasEOS::ApplyDlnCdP(1.0, P);
+        const double exact_dT = IdealGasEOS::ApplyMinusDlnCdT(1.0, T);
+        const double work = IdealGasEOS::ApplyPressureWork(1.0, T);
+        EXPECT_NEAR(dlnC_dP, exact_dP, 1e-8 * std::abs(exact_dP)) << "T=" << T << " P=" << P;
+        EXPECT_NEAR(-dlnC_dT, exact_dT, 1e-8 * std::abs(exact_dT)) << "T=" << T << " P=" << P;
+        // T (d ln v / dT)_P = -T d ln C / dT.
+        EXPECT_NEAR(-T * dlnC_dT, work, 1e-8 * std::abs(work)) << "T=" << T << " P=" << P;
+        // c_i = y_i C.
+        EXPECT_NEAR(IdealGasEOS::ConcentrationOf(P, T, 0.3), 0.3 * C, 1e-14 * C);
+      }
+  }
+
+} // namespace

@@ -8,6 +8,7 @@
 #include "adsim/objects/user_data.h"
 #include "adsim/boundary_conditions/step.h"
 #include "adsim/math/constants.h"  // kMinDenomPressure/Temperature, detail::DenomFloor
+#include "adsim/equations/equation_of_state.h"
 #include "adsim/equations/maxwell_stefan.h"
 #include "adsim/objects/reaction.h"
 #include "adsim/equations/wall_film.h"
@@ -198,13 +199,12 @@ namespace adsim {
     const auto& temperature = state.fluid_temperature;
     const auto& T = temperature.var;
 
-    const double R = constants::kIdealGasConstant;
     int N = C.size();
     for (int i = 0; i < N; ++i) {
       // Floor T in the ideal-gas denominator so a transient non-positive
       // temperature cannot produce Inf/NaN (no-op for physical T).
       const double Tc = detail::DenomFloor(T[i], constants::kMinDenomTemperature);
-      const double conc = P[i] / (R * Tc);
+      const double conc = EquationOfState::Concentration(P[i], Tc);
       res_C[i] = C[i] - conc;
     }
   }
@@ -431,17 +431,17 @@ namespace adsim {
       double Tw = 0.5 * (T[n] + T[n - 1]);
       Te = detail::DenomFloor(Te, constants::kMinDenomTemperature);
       Tw = detail::DenomFloor(Tw, constants::kMinDenomTemperature);
-      double dT = dx[n] * et[n] * ddt_T[n] / Tc;
+      double dT = EquationOfState::ApplyMinusDlnCdT(dx[n] * et[n] * ddt_T[n], Tc);
 
       double Pe = 0.5 * (P[n] + P[n + 1]);
       double Pw = 0.5 * (P[n] + P[n - 1]);
-      double dP = dx[n] * et[n] * ddt_P[n] / Pc;
+      double dP = EquationOfState::ApplyDlnCdP(dx[n] * et[n] * ddt_P[n], Pc);
 
       double u_e = u[n];
       double u_w = u[n - 1];
 
-      double F_e = (Tc / Pc) * (Pe * u_e / Te);
-      double F_w = (Tc / Pc) * (Pw * u_w / Tw);
+      double F_e = EquationOfState::ConvectiveFlux(Pc, Tc, Pe, Te, u_e);
+      double F_w = EquationOfState::ConvectiveFlux(Pc, Tc, Pw, Tw, u_w);
 
       // Total adsorption source: sum over every adsorbent present and every
       // component, each loading rate weighted by that adsorbent's bulk density.
@@ -452,7 +452,7 @@ namespace adsim {
         }
       }
 
-      double S = R * T[n] * dx[n] * rho_b_ddt_q / Pc;
+      double S = EquationOfState::SourceOverConcentration(T[n], Pc, dx[n], rho_b_ddt_q);
 
       res_P[n] = 
         dP - dT 
@@ -461,17 +461,18 @@ namespace adsim {
 
       // The residual is the balance times R T dx / P, as S above.
       if (mms_total)
-        res_P[n] -= R * T[n] * dx[n] * mms_total(CellCentre(domain_vectors, n), udata->residual_time_) / Pc;
+        res_P[n] -= EquationOfState::SourceOverConcentration(
+          T[n], Pc, dx[n], mms_total(CellCentre(domain_vectors, n), udata->residual_time_));
 
       // Net moles made by the reactions, S_tot = sum_i S_i [mol/(m3 s)]: a
       // mole-changing reaction drives the velocity field as adsorption does.
       if (S_tot)
-        res_P[n] -= R * T[n] * dx[n] * (*S_tot)[n] / Pc;
+        res_P[n] -= EquationOfState::SourceOverConcentration(T[n], Pc, dx[n], (*S_tot)[n]);
 
       // Moles the wall film and the liquid hold-up take from the gas,
       // S_w + S_L [mol/(m3 s)]: a sink of gas, as adsorption is.
       if (S_film)
-        res_P[n] += R * T[n] * dx[n] * (*S_film)[n] / Pc;
+        res_P[n] += EquationOfState::SourceOverConcentration(T[n], Pc, dx[n], (*S_film)[n]);
     }
   }
 
@@ -598,7 +599,7 @@ namespace adsim {
       double F_e = rho[i] * Cpg[i] * u_avr * T_e;
       double F_w = rho[i] * Cpg[i] * u_avr * T_w;
 
-      double work = dV[i] * ddt_P[i] * et[i];
+      double work = EquationOfState::ApplyPressureWork(dV[i] * ddt_P[i] * et[i], T[i]);
 
       // Adsorption energy source: sum_k sum_comp heat_{k,comp} * rho_b,k * dq/dt.
       double Se = 0.0;
@@ -719,7 +720,7 @@ namespace adsim {
       double F_e = rho[i] * Cpg[i] * u_avr * T_e;
       double F_w = rho[i] * Cpg[i] * u_avr * T_w;
 
-      double work = dV[i] * ddt_P[i] * et[i];
+      double work = EquationOfState::ApplyPressureWork(dV[i] * ddt_P[i] * et[i], T[i]);
       double Acc = dV[i] * Cfluid * ddt_T[i];
 
       // Bed-to-wall exchange over the internal wall area pi*di*dx (= 4*dV/di).
@@ -1064,7 +1065,7 @@ namespace adsim {
       // of SaturationPressure (p_c above T_c, held below 0.75 T_triple).
       const double p_sat = SaturationPressure(component, Tw[i]);
       const double c_sat = std::isfinite(p_sat) ? p_sat / (R * Tc) : std::numeric_limits<double>::infinity();
-      const double c_w = y[i] * Pc / (R * Tc);
+      const double c_w = EquationOfState::ConcentrationOf(Pc, Tc, y[i]);
       // k_w [m/s]: Chilton-Colburn on the bed-to-wall coefficient, with
       // Le = Sc / Pr = k_g / (rho Cp_g D) of the condensing component.
       const double rho_cp = rho[i] * Cpg[i];
@@ -1117,7 +1118,7 @@ namespace adsim {
       // of SaturationPressure (p_c above T_c, held below 0.75 T_triple).
       const double p_sat = SaturationPressure(component, Ts[i]);
       const double c_sat = std::isfinite(p_sat) ? p_sat / (R * Tc) : std::numeric_limits<double>::infinity();
-      const double c_w = y[i] * Pc / (R * Tc);
+      const double c_w = EquationOfState::ConcentrationOf(Pc, Tc, y[i]);
       // k_c a_v [1/s]: the film coefficient Sh D / l of the layer (l = d_p
       // packed, the hydraulic diameter structured, as the film term of the
       // mass-transfer models) over the gas-solid area per bed volume a_v.
@@ -1450,7 +1451,8 @@ namespace adsim {
       double yie = yi_face[n];
       double yiw = yi_face[n - 1];
 
-      double acc = dx[n] * et[n] * (-ddt_yi[n] - (yi[n] / Pc) * ddt_P[n] + (yi[n] / Tc) * ddt_T[n]);
+      double acc = dx[n] * et[n] * (-ddt_yi[n] - EquationOfState::ApplyDlnCdP(yi[n], Pc) * ddt_P[n]
+                                    + EquationOfState::ApplyMinusDlnCdT(yi[n], Tc) * ddt_T[n]);
 
       double fe = dx[n + 1] / (dx[n] + dx[n + 1]);
       double fw = dx[n] / (dx[n - 1] + dx[n]);
@@ -1477,9 +1479,11 @@ namespace adsim {
       double D_e, D_w;
       if (!per_component_dispersion) {
         D_e = (n == N - 2) ? 0.0
-          : ((face_eb(n, n + 1, d_e) * Tc * d_e) / (Pc * FaceSpacing(dx[n], dx[n + 1]))) * (Pe / Te * (yi[n + 1] - yi[n]));
+          : EquationOfState::DispersiveFlux(Pc, Tc, Pe, Te, face_eb(n, n + 1, d_e), d_e,
+                                            FaceSpacing(dx[n], dx[n + 1]), yi[n + 1] - yi[n]);
         D_w = (n == 1) ? 0.0
-          : ((face_eb(n - 1, n, d_w) * Tc * d_w) / (Pc * FaceSpacing(dx[n - 1], dx[n]))) * (Pw / Tw * (yi[n] - yi[n - 1]));
+          : EquationOfState::DispersiveFlux(Pc, Tc, Pw, Tw, face_eb(n - 1, n, d_w), d_w,
+                                            FaceSpacing(dx[n - 1], dx[n]), yi[n] - yi[n - 1]);
       } else {
         // Each component its own D_ax,i, with the drift correction that keeps
         // the dispersive molar fluxes summing to zero (Ramshaw 1990, molar
@@ -1500,12 +1504,14 @@ namespace adsim {
           const double correction = drift_correction ? y_hat * (*drift)[a] : 0.0;
           return DispersionFaceCoefficient(Di, eb, dx, a, b) * (yi[b] - yi[a]) - correction;
         };
-        D_e = (n == N - 2) ? 0.0 : (Tc / (Pc * FaceSpacing(dx[n], dx[n + 1]))) * (Pe / Te) * face_flux(n, n + 1);
-        D_w = (n == 1) ? 0.0 : (Tc / (Pc * FaceSpacing(dx[n - 1], dx[n]))) * (Pw / Tw) * face_flux(n - 1, n);
+        D_e = (n == N - 2) ? 0.0
+          : EquationOfState::DispersiveFlux(Pc, Tc, Pe, Te, FaceSpacing(dx[n], dx[n + 1]), face_flux(n, n + 1));
+        D_w = (n == 1) ? 0.0
+          : EquationOfState::DispersiveFlux(Pc, Tc, Pw, Tw, FaceSpacing(dx[n - 1], dx[n]), face_flux(n - 1, n));
       }
 
-      double F_e = Tc / Pc * (yie * Pe * u_e / Te);
-      double F_w = Tc / Pc * (yiw * Pw * u_w / Tw);
+      double F_e = EquationOfState::ConvectiveFlux(Pc, Tc, Pe, Te, yie, u_e);
+      double F_w = EquationOfState::ConvectiveFlux(Pc, Tc, Pw, Tw, yiw, u_w);
 
       // Adsorption source for this component, summed over the adsorbents present
       // in this cell, each weighted by its own bulk density: sum_k rho_b,k * dq_k/dt.
@@ -1513,7 +1519,7 @@ namespace adsim {
       for (const auto& ca : cell_ads[n]) {
         rho_b_ddt_q += ca.bulk_density * ddt_q_of(ca.id)[n];
       }
-      double adsorption_source = R * Tc * dx[n] * rho_b_ddt_q / Pc;
+      double adsorption_source = EquationOfState::SourceOverConcentration(Tc, Pc, dx[n], rho_b_ddt_q);
 
       res_yi[n] =
         acc                   // Accumulation
@@ -1524,15 +1530,16 @@ namespace adsim {
       // The residual is minus the balance times R T dx / P, as the
       // adsorption source above.
       if (mms_species)
-        res_yi[n] += R * Tc * dx[n] * (*mms_species)(CellCentre(domain_vectors, n), udata->residual_time_) / Pc;
+        res_yi[n] += EquationOfState::SourceOverConcentration(
+          Tc, Pc, dx[n], (*mms_species)(CellCentre(domain_vectors, n), udata->residual_time_));
 
       // Reaction source S_i [mol/(m3 s)] (UpdateReactions), the same scaling.
       if (S_rxn)
-        res_yi[n] += R * Tc * dx[n] * (*S_rxn)[n] / Pc;
+        res_yi[n] += EquationOfState::SourceOverConcentration(Tc, Pc, dx[n], (*S_rxn)[n]);
 
       // Condensation sink S_w + S_L [mol/(m3 s)], the same scaling.
       if (S_film)
-        res_yi[n] -= R * Tc * dx[n] * (*S_film)[n] / Pc;
+        res_yi[n] -= EquationOfState::SourceOverConcentration(Tc, Pc, dx[n], (*S_film)[n]);
     }
   }
 
@@ -2477,13 +2484,12 @@ namespace adsim {
     const auto& pressure = state.pressure.var;
     const auto& temperature = state.fluid_temperature.var;
 
-    const double R = constants::kIdealGasConstant;
     int N = molar_flow_rate.size();
     for (int n = 0; n < N; ++n) {
       // Pressure and temperature at face (average of adjacent cells)
       double Pf = 0.5 * (pressure[n] + pressure[n + 1]);
       double Tf = 0.5 * (temperature[n] + temperature[n + 1]);
-      double Cf = Pf / (R * Tf); // Face concentration
+      double Cf = EquationOfState::Concentration(Pf, Tf); // Face concentration
       molar_flow_rate[n] = volumetric_flow_rate[n] * Cf;
     }
   }
