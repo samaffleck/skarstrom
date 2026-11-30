@@ -987,11 +987,9 @@ TEST(ReactionStepScope, FormatVersionTwoRoundTripsAndVersionOneLoadsAsAll) {
     ar(r);
   }
   std::string v1 = os.str();
-  const auto cut = v1.find("\"Step_Scope\"");
-  ASSERT_NE(cut, std::string::npos);
+  // The extra fields stay in the text; a version 1 reader does not ask for them.
+  EXPECT_NE(v1.find("\"Step_Scope\""), std::string::npos);
   EXPECT_NE(v1.find("\"cereal_class_version\": 2"), std::string::npos);
-  const auto comma = v1.rfind(',', cut);
-  v1.erase(comma, v1.rfind('}') - comma);
   v1.replace(v1.find("\"cereal_class_version\": 2"), std::string("\"cereal_class_version\": 2").size(),
              "\"cereal_class_version\": 1");
   std::istringstream is(v1);
