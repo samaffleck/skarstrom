@@ -478,8 +478,15 @@ bool SetReactionKind(UserData& data, AdsorbentID solid, ReactionID reaction, Rea
 // effectiveness and is no longer a reactant, the key is cleared (the first
 // reactant is then used, Reaction::KeyReactant). Refused for a component not
 // in the deck's fluid or a coefficient that is not finite.
+// `phase` Adsorbed sets the entry of the species adsorbed on the solid
+// (species key "<component>*"; the order and the capacity go under it): the
+// first reaction of the solid that names it seeds the solid's reference
+// capacity (ReactionSource::reference_capacity_, 1 mol/kg), and the capacity
+// is removed when no reaction names it any more. Refused for an adsorbed
+// entry on a reaction with the Thiele effectiveness.
 bool SetStoichiometricCoefficient(UserData& data, AdsorbentID solid, ReactionID reaction,
-                                  const std::string& component, double coefficient, std::string& err);
+                                  const std::string& component, double coefficient, std::string& err,
+                                  Phase phase = Phase::Gas);
 
 // The activity the rate law is written in. Refused for an unknown basis.
 bool SetReactionBasis(UserData& data, AdsorbentID solid, ReactionID reaction, RateBasis basis, std::string& err);
@@ -487,7 +494,8 @@ bool SetReactionBasis(UserData& data, AdsorbentID solid, ReactionID reaction, Ra
 // The effectiveness model: constant (eta through the registry; the key is
 // cleared) or Thiele with its key reactant. An empty key uses the first
 // reactant (Reaction::KeyReactant). Refused for an unknown mode or, for
-// Thiele, a key component that is not a reactant of the reaction.
+// Thiele, a key component that is not a reactant of the reaction or a
+// reaction with an adsorbed species (Reaction::HasAdsorbedSpecies).
 bool SetReactionEffectiveness(UserData& data, AdsorbentID solid, ReactionID reaction, EffectivenessMode mode,
                               const std::string& key_component, std::string& err);
 

@@ -34,9 +34,20 @@
 //                         two-site Langmuir-Hinshelwood rate has two.
 //   expression            a user expression of T [K], P [Pa], c [mol/m3] and
 //                         each component's p_<C> [Pa], c_<C> [mol/m3] and
-//                         y_<C> [-], e.g. "1e-3 * exp(-5e4/(R*T)) * p_Methane/1e5"
+//                         y_<C> [-], e.g. "1e-3 * exp(-5e4/(R*T)) * p_Methane/1e5";
+//                         for the species adsorbed on the reaction's solid
+//                         (those with a reference capacity) also q_<C>
+//                         [mol/kg], theta_<C> = q_C / q_ref,C [-] and
+//                         theta_free = max(0, 1 - sum_C theta_C) [-]
 // Orders n_i default to -nu_i for reactants and 0 for products (an
 // elementary reaction).
+//
+// Adsorbed species. A per-species map is keyed by species key (objects/
+// reaction.h): "<C>*" is component C adsorbed on the reaction's solid. Its
+// activity, on either basis, is its coverage theta_C = q_C / q_ref,C
+// (ReactionState::theta), clipped at 0 and floored at kMinCoverage when
+// raised to a negative power. These kinds have no vacancy species: a rate
+// with (1 - sum theta) is written with the expression kind and theta_free.
 //
 // The reversible factor is evaluated as the difference of the two monomials,
 // never through Q, so a zero product (or reactant) activity gives a finite
@@ -83,6 +94,7 @@ namespace adsim {
 
   inline constexpr double kMinActivityBar = 1e-10;            // [bar]
   inline constexpr double kMinActivityConcentration = 1e-6;   // [mol/m3]
+  inline constexpr double kMinCoverage = 1e-10;               // [-] (adsorbed species)
 
   // Stable kind tag; "unknown" for an out-of-range value.
   const char* ReactionRateKindString(ReactionRateType t);
@@ -97,13 +109,19 @@ namespace adsim {
   static_assert(kAllReactionRateKinds.size() == static_cast<std::size_t>(ReactionRateType::Expression) + 1,
                 "kAllReactionRateKinds must list every ReactionRateType");
 
-  // The local gas state a rate is evaluated at. `y` maps a component to its
-  // mole fraction; components absent from it count as 0.
+  // The local state a rate is evaluated at. `y` maps a component to its
+  // mole fraction; components absent from it count as 0. `q` and `theta` map
+  // the components with a reference capacity on the reaction's solid to
+  // their loading and coverage (absent: 0); theta_free is
+  // max(0, 1 - sum theta) over them.
   struct ReactionState {
     double T = 298.15;                                  // [K]
     double P = 1e5;                                     // [Pa]
     const std::map<std::string, double>* y = nullptr;   // mole fractions [-]
     const UserVariableRegistry* registry = nullptr;     // for expression parameters
+    const std::map<std::string, double>* q = nullptr;      // loadings [mol/kg]
+    const std::map<std::string, double>* theta = nullptr;  // coverages [-]
+    double theta_free = 1.0;                                // [-]
   };
 
   // Activity of a component with mole fraction y at (T, P) on a basis.
@@ -128,9 +146,10 @@ namespace adsim {
     // Seed a default order (and, for LHHW, nothing else) for every component
     // of `nu` that has none: -nu_i for a reactant, 0 for a product.
     virtual void SeedComponents(const std::map<std::string, double>& /*nu*/) {}
-    // True when a parameter of this rate depends on `component` (a nonzero
-    // order or adsorption exponent; the expression kind: its formula names
-    // p_, c_ or y_<component>).
+    // True when a parameter of this rate depends on the species `component`
+    // (a species key: a nonzero order or adsorption exponent; the expression
+    // kind: its formula names p_, c_ or y_<C> for the gas species C, q_<C>
+    // or theta_<C> for the adsorbed species C*).
     virtual bool UsesComponent(const std::string& /*component*/) const { return false; }
     // Erase every per-component entry of `component`.
     virtual void RemoveComponent(const std::string& /*component*/) {}
@@ -294,6 +313,10 @@ namespace adsim {
   // names are bound for the components of the reaction's stoichiometry.
   class ExpressionRate : public IReactionRate {
   public:
+    // True when the formula names theta_free.
+    bool UsesFreeCoverage() const;
+    // The components whose q_<C> or theta_<C> the formula names.
+    std::vector<std::string> AdsorbedNames() const;
     ReactionRateType GetType() const override { return ReactionRateType::Expression; }
     double Rate(const ReactionState& state, RateBasis basis, const std::map<std::string, double>& nu) override;
     bool UsesComponent(const std::string& component) const override;

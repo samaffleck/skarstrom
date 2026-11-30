@@ -398,6 +398,13 @@ namespace adsim {
   std::string ReactionRateVariableName(const std::string& reaction, const std::string& adsorbent_label);
   inline constexpr const char* kReactionRateUnits = "[mol/(kg.s)]";
 
+  // Reaction source of one loading, keyed (adsorbent id, component): the
+  // R_k,C of the loading balance of an adsorbed species (objects/reaction.h).
+  using ReactionLoadingKey = std::pair<AdsorbentID, std::string>;
+  using ReactionLoadingLog = std::map<ReactionLoadingKey, VariableData>;
+  // "CarbonDioxide Reaction Loading Source (DFM)".
+  std::string ReactionLoadingSourceVariableName(const std::string& component, const std::string& adsorbent_label);
+
   struct Log {
     StepData step_data;  // Shared metadata including times
     VariableLog variables;
@@ -405,6 +412,10 @@ namespace adsim {
     // Logged only for a deck with reactions: eta r of each reaction on each
     // solid in every cell [mol/(kg of that solid s)], 0 where it is absent.
     ReactionVariableLog reaction_variables;
+    // Logged only for a deck whose reactions name adsorbed species: R_k,C of
+    // each such (solid, component) pair in every cell [mol/(kg of that solid
+    // s)], 0 where the solid is absent.
+    ReactionLoadingLog reaction_loading_variables;
     // Moles of each component made by the reactions in the bed over the step,
     // integral of sum_n dV_n S_i,n dt [mol] (trapezoidal rule over every
     // logged point, as the log is written; empty without reactions). The
@@ -448,6 +459,10 @@ namespace adsim {
     // Moles of `component` made by the reactions over one step [mol]
     // (Log::reaction_generation); 0 when none or not logged.
     double ReactionGeneration(int cycle_index, int step_index, const std::string& component) const;
+    // R_k,C of the adsorbed species `component` on `adsorbent` (Log::
+    // reaction_loading_variables); empty when not logged.
+    VariableLogEntry GetReactionLoadingSource(int cycle_index, int step_index, AdsorbentID adsorbent,
+                                              const std::string& component) const;
 
     // The adsorbents of the bed (id -> label, the adsorbent's name, made
     // unique with " #<id>" when two share one), set by Initialise.

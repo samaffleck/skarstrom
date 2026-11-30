@@ -335,9 +335,10 @@
             "DisplayUnitIndex": 0
         },
         "Reaction_Source": {
-            "cereal_class_version": 1,
+            "cereal_class_version": 2,
             "Reactions": [],
-            "Next_Reaction_ID": 0
+            "Next_Reaction_ID": 0,
+            "Reference_Capacities": []
         }
     }
 }

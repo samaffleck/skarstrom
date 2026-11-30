@@ -965,6 +965,18 @@ namespace adsim {
     // Manufactured rate source [mol/(kg s)] (verification hook).
     const auto* mms_loading = SourceOf(udata->manufactured_sources_.loading, component);
 
+    // Reaction source of the loading, R [mol/(kg s)] (UpdateReactions), when a
+    // reaction of this solid names the adsorbed species. A reaction-only pair
+    // (Inert isotherm) has no transfer flux: J = 0.
+    const std::vector<double>* R_rxn = nullptr;
+    bool reaction_only = false;
+    if (state.HasReactions()) {
+      if (const auto* rl = state.FindReactionLoading(ads_id, component)) {
+        R_rxn = &rl->source.var;
+        reaction_only = rl->reaction_only;
+      }
+    }
+
     // Dual-rate LDF with a slow site: the total loading's rate is the sum of
     // the two sites' (DualRateLinearDrivingForce), the slow-site loading q2
     // and its coefficient k2 being state fields of their own.
@@ -988,13 +1000,17 @@ namespace adsim {
       if (i < (int)is_void.size() && is_void[i]) continue;  // void cells: qi is not part of the state vector
       if (mask && !(*mask)[i]) continue;  // adsorbent absent here: loading DOF is inactive
       double rate;
-      if (q2) {
+      if (reaction_only) {
+        rate = 0.0;
+      } else if (q2) {
         rate = DualRateLinearDrivingForce::FastRate(phi, qi_sat[i], qi[i], (*q2)[i], Ki[i])
                + DualRateLinearDrivingForce::SlowRate(phi, qi_sat[i], (*q2)[i], (*K2)[i]);
       } else {
         rate = rate_model ? rate_model->Rate(qi_sat[i], qi[i], Ki[i]) : Ki[i] * (qi_sat[i] - qi[i]);
       }
       res_qi[i] = ddt_qi[i] * dx[i] - dx[i] * rate;
+      if (R_rxn)
+        res_qi[i] -= dx[i] * (*R_rxn)[i];
       if (mms_loading)
         res_qi[i] -= dx[i] * (*mms_loading)(CellCentre(domain, i), udata->residual_time_);
     }
@@ -2298,8 +2314,11 @@ namespace adsim {
     // few adsorbents, so the per-cell lookup is a short linear scan).
     static thread_local std::vector<std::pair<AdsorbentID, const std::vector<double>*>> ddt_q;
     ddt_q.clear();
-    for (const auto& [ads_id, comp_map] : ads_conc)
-      ddt_q.emplace_back(ads_id, &comp_map.at(component).ddt_var);
+    // A pair a reaction changes reads its transfer flux J = dq/dt - R.
+    for (const auto& [ads_id, comp_map] : ads_conc) {
+      const auto* rl = state.HasReactions() ? state.FindReactionLoading(ads_id, component) : nullptr;
+      ddt_q.emplace_back(ads_id, rl ? &rl->transfer_rate : &comp_map.at(component).ddt_var);
+    }
     auto ddt_q_of = [](AdsorbentID id) -> const std::vector<double>& {
       for (const auto& [ads_id, v] : ddt_q) if (ads_id == id) return *v;
       throw std::out_of_range("UpdateComponentMassSource: unknown adsorbent");
@@ -2342,8 +2361,12 @@ namespace adsim {
     struct Term { AdsorbentID id; const std::vector<double>* dH; const std::vector<double>* ddt_q; };
     static thread_local std::vector<Term> terms;
     terms.clear();
-    for (const auto& [ads_id, comp_map] : ads_conc)
-      terms.push_back({ ads_id, &dH_ads.at(ads_id).at(component), &comp_map.at(component).ddt_var });
+    for (const auto& [ads_id, comp_map] : ads_conc) {
+      // The heat of adsorption multiplies the transfer flux J only.
+      const auto* rl = state.HasReactions() ? state.FindReactionLoading(ads_id, component) : nullptr;
+      terms.push_back({ ads_id, &dH_ads.at(ads_id).at(component),
+                        rl ? &rl->transfer_rate : &comp_map.at(component).ddt_var });
+    }
     auto term_of = [](AdsorbentID id) -> const Term& {
       for (const auto& t : terms) if (t.id == id) return t;
       throw std::out_of_range("UpdateComponentEnergySource: unknown adsorbent");
@@ -2381,6 +2404,7 @@ namespace adsim {
     std::fill(Q.begin(), Q.end(), 0.0);
     std::fill(S_tot.begin(), S_tot.end(), 0.0);
     for (auto& [component, eq] : state.component_reaction_source) std::fill(eq.var.begin(), eq.var.end(), 0.0);
+    for (auto& f : state.reaction_loading_fields) std::fill(f->source.var.begin(), f->source.var.end(), 0.0);
 
     // The cell's gas composition, in the map the rate laws read.
     static thread_local std::map<std::string, double> y;
@@ -2390,7 +2414,16 @@ namespace adsim {
     for (const auto& component : fluid.components_)
       y_slots.emplace_back(&y[component], &state.mole_fraction.at(component).var);
 
-    struct Target { std::vector<double>* S; double nu; };
+    // The loadings and coverages of the solid's adsorbed species (those with
+    // a reference capacity), for the rates that read them.
+    static thread_local std::map<std::string, double> q_map;
+    static thread_local std::map<std::string, double> theta_map;
+    struct Coverage { double* q; double* theta; const std::vector<double>* var; double q_ref; };
+    static thread_local std::vector<Coverage> coverages;
+
+    // Each stoichiometry entry's targets: the component's total source S_i
+    // (both phases) and, for an adsorbed species, the loading source R.
+    struct Target { std::vector<double>* S; std::vector<double>* R; double nu; };
     static thread_local std::vector<Target> targets;
 
     const int N = static_cast<int>(Q.size());
@@ -2405,11 +2438,33 @@ namespace adsim {
 
       targets.clear();
       double sum_nu = 0.0;
-      for (const auto& [component, nu] : r->nu_) {
+      for (const auto& [key, nu] : r->nu_) {
+        const auto [component, phase] = SplitSpeciesKey(key);
         auto it = state.component_reaction_source.find(component);
         if (it == state.component_reaction_source.end()) continue;
-        targets.push_back({&it->second.var, nu});
+        std::vector<double>* R = nullptr;
+        if (phase == Phase::Adsorbed) {
+          for (auto& f : state.reaction_loading_fields)
+            if (f->adsorbent == field->adsorbent && f->component == component) { R = &f->source.var; break; }
+          if (!R) continue;  // the solid is in no layer
+        }
+        targets.push_back({&it->second.var, R, nu});
         sum_nu += nu;
+      }
+
+      // The coverages: only for a solid whose reactions name adsorbed species.
+      q_map.clear();
+      theta_map.clear();
+      coverages.clear();
+      const bool surface = !ads.reaction_source_.reference_capacity_.empty();
+      if (surface) {
+        const auto ads_q = state.ads_concentration.find(field->adsorbent);
+        for (const auto& [component, q_ref] : ads.reaction_source_.reference_capacity_) {
+          if (ads_q == state.ads_concentration.end()) break;
+          const auto c = ads_q->second.find(component);
+          if (c == ads_q->second.end()) continue;
+          coverages.push_back({&q_map[component], &theta_map[component], &c->second.var, q_ref.Get()});
+        }
       }
 
       // Thiele: the key reactant's effective diffusivity in the particle,
@@ -2429,6 +2484,10 @@ namespace adsim {
       ReactionState rs;
       rs.y = &y;
       rs.registry = &udata->variable_registry;
+      if (surface) {
+        rs.q = &q_map;
+        rs.theta = &theta_map;
+      }
       for (int n = 1; n < N - 1; ++n) {
         if (dv.IsVoidCell(n)) continue;
         double rho_b = -1.0;
@@ -2437,6 +2496,16 @@ namespace adsim {
         if (rho_b < 0.0) continue;  // solid absent here
 
         for (auto& [slot, yi] : y_slots) *slot = (*yi)[n];
+        if (surface) {
+          double sum_theta = 0.0;
+          for (auto& cv : coverages) {
+            const double qn = (*cv.var)[n];
+            *cv.q = qn;
+            *cv.theta = qn / cv.q_ref;
+            sum_theta += *cv.theta;
+          }
+          rs.theta_free = std::max(0.0, 1.0 - sum_theta);
+        }
         rs.T = T_cat[n];
         rs.P = P[n];
         double eta = 1.0;
@@ -2450,10 +2519,29 @@ namespace adsim {
         const double ext = rho_b * rate_n;                 // [mol/(m3 s)]
         rate[n] = rate_n;
         extent[n] = ext;
-        for (const auto& t : targets) (*t.S)[n] += t.nu * ext;
+        for (const auto& t : targets) {
+          (*t.S)[n] += t.nu * ext;
+          if (t.R) (*t.R)[n] += t.nu * rate_n;
+        }
         S_tot[n] += sum_nu * ext;
         if (!isothermal) Q[n] -= r->HeatOfReaction(T_cat[n], fluid) * ext;
       }
+    }
+
+    // The transfer flux of each pair a reaction changes, J = dq/dt - R (0 for
+    // a reaction-only pair), which the heat of adsorption multiplies.
+    for (auto& f : state.reaction_loading_fields) {
+      auto& J = f->transfer_rate;
+      std::fill(J.begin(), J.end(), 0.0);
+      if (f->reaction_only) continue;
+      const auto a = state.ads_concentration.find(f->adsorbent);
+      if (a == state.ads_concentration.end()) continue;
+      const auto c = a->second.find(f->component);
+      if (c == a->second.end()) continue;
+      const auto& dq = c->second.ddt_var;
+      const auto& R = f->source.var;
+      const int M = std::min({static_cast<int>(J.size()), static_cast<int>(dq.size()), static_cast<int>(R.size())});
+      for (int n = 1; n < M - 1; ++n) J[n] = dq[n] - R[n];
     }
   }
 

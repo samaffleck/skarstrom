@@ -45,12 +45,16 @@ namespace {
 // Names Evaluate() binds to the run-time state (EvalContext T, P, c, y, v).
 constexpr const char* kStateVariables[] = {"T", "P", "c", "y", "v"};
 
-// A per-component state name (EvalContext::components): p_, c_ or y_ followed
-// by a component name, which starts with an upper-case letter (CoolProp
-// names: Methane, CarbonDioxide, ...). User variables such as p_feed are not.
+// A per-component state name (EvalContext::components): p_, c_, y_, q_ or
+// theta_ followed by a component name, which starts with an upper-case letter
+// (CoolProp names: Methane, CarbonDioxide, ...), or theta_free. User
+// variables such as p_feed are not.
 bool IsComponentStateName(const std::string& name) {
+    if (name == "theta_free") return true;
+    if (name.size() > 7 && name.compare(0, 6, "theta_") == 0)
+        return std::isupper(static_cast<unsigned char>(name[6])) != 0;
     if (name.size() < 3 || name[1] != '_') return false;
-    if (name[0] != 'p' && name[0] != 'c' && name[0] != 'y') return false;
+    if (name[0] != 'p' && name[0] != 'c' && name[0] != 'y' && name[0] != 'q') return false;
     return std::isupper(static_cast<unsigned char>(name[2])) != 0;
 }
 } // namespace
@@ -127,19 +131,28 @@ bool ExpressionParam::Evaluate(const EvalContext& ctx) {
         // Per-component state (reaction rate expressions), before the user
         // variables so a user variable of the same name wins.
         std::vector<double> comp_vals;
+        double theta_free = ctx.theta_free;
         if (ctx.components) {
-            comp_vals.reserve(3 * ctx.components->size());
+            comp_vals.reserve(5 * ctx.components->size());
             for (const auto& cs : *ctx.components) {
                 comp_vals.push_back(cs.p);
                 comp_vals.push_back(cs.c);
                 comp_vals.push_back(cs.y);
+                comp_vals.push_back(cs.q);
+                comp_vals.push_back(cs.theta);
             }
             for (size_t i = 0; i < ctx.components->size(); ++i) {
-                const std::string& n = (*ctx.components)[i].name;
-                p.DefineVar("p_" + n, &comp_vals[3 * i]);
-                p.DefineVar("c_" + n, &comp_vals[3 * i + 1]);
-                p.DefineVar("y_" + n, &comp_vals[3 * i + 2]);
+                const auto& cs = (*ctx.components)[i];
+                const std::string& n = cs.name;
+                p.DefineVar("p_" + n, &comp_vals[5 * i]);
+                p.DefineVar("c_" + n, &comp_vals[5 * i + 1]);
+                p.DefineVar("y_" + n, &comp_vals[5 * i + 2]);
+                if (cs.has_loading) {
+                    p.DefineVar("q_" + n, &comp_vals[5 * i + 3]);
+                    p.DefineVar("theta_" + n, &comp_vals[5 * i + 4]);
+                }
             }
+            p.DefineVar("theta_free", &theta_free);
         }
 
         // User-defined variables

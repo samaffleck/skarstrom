@@ -1585,8 +1585,13 @@ PYBIND11_MODULE(_core, m) {
         }
         else if (op == "remove_reaction") ok = RemoveReaction(d, id(0), id(1), err);
         else if (op == "rename_reaction") ok = RenameReaction(d, id(0), id(1), str(2), err);
-        else if (op == "set_stoichiometric_coefficient")
-          ok = SetStoichiometricCoefficient(d, id(0), id(1), str(2), args[3].cast<double>(), err);
+        else if (op == "set_stoichiometric_coefficient") {  // [solid, reaction, component, nu, phase = "gas"]
+          const std::string phase = args.size() > 4 ? str(4) : std::string("gas");
+          if (phase != "gas" && phase != "adsorbed")
+            throw py::value_error("unknown phase '" + phase + "'; one of: gas, adsorbed");
+          ok = SetStoichiometricCoefficient(d, id(0), id(1), str(2), args[3].cast<double>(), err,
+                                            phase == "adsorbed" ? Phase::Adsorbed : Phase::Gas);
+        }
         else if (op == "set_reaction_basis" || op == "set_reaction_effectiveness") {
           const bool basis = op == "set_reaction_basis";
           const auto& tags = basis ? adsim::build::ReactionBasisKinds() : adsim::build::EffectivenessKinds();
@@ -1726,6 +1731,10 @@ PYBIND11_MODULE(_core, m) {
             reactions.append(rx);
           }
           a["reactions"] = reactions;
+          // The adsorbed species of the reactions (a reference capacity each).
+          std::vector<std::string> adsorbed;
+          for (const auto& [c, q_ref] : ads.reaction_source_.reference_capacity_) adsorbed.push_back(c);
+          a["adsorbed_species"] = adsorbed;
           adsorbents.append(a);
         }
         out["adsorbents"] = adsorbents;

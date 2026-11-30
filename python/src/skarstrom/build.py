@@ -650,6 +650,9 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
                         for m, entries in jt.maps.items():
                             for c, path in entries.items():
                                 w(f"{dv}.adsorption[{j}].{m}[{c!r}] = {_literal(sim, path)}")
+        # Reference capacities of the adsorbed species (seeded by add_reaction).
+        for c, path in node._tree_or_raise().maps.get("reference_capacity", {}).items():
+            w(f"{v}.reference_capacity[{c!r}] = {_literal(sim, path)}")
         try:
             heats = node.heat_of_adsorption._paths
         except AttributeError:  # an adsorbent no component has been set up on
