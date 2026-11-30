@@ -238,6 +238,48 @@ $\Delta h_v(T) = R T^2\,\mathrm{d}\ln p_{sat}/\mathrm{d}T$ is the latent heat on
 
 In an [isothermal run](#isothermal-mode) the hold-up still takes and gives back moles, at the isothermal temperature, with no energy terms.
 
+## Cycle energy balance
+
+!!! note "New in 0.19"
+    The cycle energy balance: the KPI fields `energy_balance_error`, `trapezoid_energy_balance_error`, `energy_in`, `energy_out`, `heat_exchanged`, `energy_conversion` and `energy_stored_change`, and the run-health check `ENERGY_BALANCE`.
+
+After every cycle the engine closes the energy balance of the column, beside the [cycle mole balance](performance-metrics.md#how-the-kpis-are-integrated-and-the-mole-balance). The control volume is the bed plus the wall. The closure is
+
+$$
+e = \frac{H_{in} - H_{out} + Q + C - \Delta E}{S}
+$$
+
+| Term | What it is |
+|---|---|
+| $H_{in}$, $H_{out}$ | Enthalpy that the endpoints carry into and out of the bed over the cycle, $\int \sum_c \dot n_c\,[h_c(T) - h_c(T_{ref})]\,dt$, at the stream-side temperature of each endpoint (the inlet temperature after any compressor; the bed-end temperature at an outlet), with the component flows that the mole balance uses and the gas heat capacity of the energy balance ([Equation of State](equation-of-state.md#gas-heat-capacity)) |
+| $Q$ | Heat into the column: the step [energy sources](#energy-source-heating-cooling), the heating medium's [jacket](wall-energy-balance.md#heating-medium-jacket) and [internal exchanger](wall-energy-balance.md#internal-heat-exchanger), the surroundings through the wall's outer face, and conduction through the wall's two end faces (zero for the zero-flux end condition) |
+| $C$ | Conversions inside the column: the heat of adsorption released, $\sum_k \rho_{b,k} \sum_i \Delta H^{\mathrm{eff}}_{k,i}\,\partial q_{k,i}/\partial t$, and the heat of condensation released on the solid and on the wall (the model's own source terms, so the [convention](#heat-of-adsorption-convention) and the [heat mode](#heat-of-adsorption-from-the-isotherm) match), plus the sensible enthalpy that the moles carry when they leave the gas at its temperature and join the adsorbed phase or the liquid at theirs |
+| $\Delta E$ | Change over the cycle of the energy stored in the gas, $\epsilon_t (\sum_c c_c [h_c(T) - h_c(T_{ref})] - P)$; the solid, $\rho_b C_{p,s}(T_s - T_{ref})$; the adsorbed phase, $\sum_k \rho_{b,k} \sum_i q_{k,i} \int_{T_{ref}}^{T_s} C_{pa,i}\,dT$; the wall, $\rho_w C_{p,w}(T_w - T_{ref})$; and the liquid hold-up and wall film, $L \int_{T_{ref}}^{T} C_{p,L}\,dT$ |
+| $S$ | The scale: the gross endpoint enthalpy $\int \sum_c \lvert \dot n_c \rvert\,\lvert h_c - h_{c,ref}\rvert\,dt$, plus the gross heat (the magnitudes, cell by cell, of every heat and conversion term), plus $\lvert \Delta E \rvert$ |
+
+$T_{ref}$ is 298.15 K. Any fixed value gives the same closure once the moles close, because every term that depends on it is a multiple of a change of moles; the gross enthalpy in the scale does depend on it. The error is NaN when the scale is round-off (below $10^{-12}$ of the stored energy).
+
+The integrals are KPI quadratures, integrated by the solver alongside the solution ([Performance Metrics](performance-metrics.md#how-the-kpis-are-integrated-and-the-mole-balance)). `trapezoid_energy_balance_error` takes the endpoint enthalpy from the trapezoid over the logged endpoint samples instead; the heat and conversion terms are quadratures in both.
+
+**What it measures.** The energy balances above are solved in temperature form: the convection is $u \rho_g C_{p,g}\,\partial T/\partial z$, discretised as $\rho_g C_{p,g} \bar u\,(T_{e} - T_{w})$ with the cell's own $\rho_g C_{p,g}$, not as the difference of conservative enthalpy fluxes. For the continuous equations the closure is exact; for the discretised ones it is not. The closure therefore measures how far the discretised balances are from conserving energy. A closed bed closes to the integrator's accuracy (below $10^{-8}$ in the verification tests, with adsorption, LTNE, a wall, a jacket, the surroundings and condensation on the solid or the wall). A temperature front that moves through the bed opens it in proportion to the cell width: nitrogen fed 50 K above the bed temperature gives $-3.0 \times 10^{-2}$ on 10 cells, $-9.9 \times 10^{-3}$ on 40 and $-2.8 \times 10^{-3}$ on 160. A heat source that the closure does not see keeps it open whatever the grid; the [run-health check](run-health.md#energy_balance) `ENERGY_BALANCE` looks for that.
+
+**Not covered.**
+
+- An [isothermal run](#isothermal-mode) has no energy balance: the error is NaN.
+- A deck with [reactions](reactions.md) is NaN: the heat of reaction needs the formation enthalpies of the components, which the closure does not have.
+- The species dispersive fluxes carry no enthalpy in the energy balances; the closure sees that approximation as part of its error.
+
+The fields are on every KPI record of the cycle (the same value for each tracked component) in `sim.kpis()`, `kpi_table()` and the CLI's `--json` output, and the error is in `sim.run_health().cycles` (`energy_balance_error`) for every deck, tracked components or not. In C++, `ComputeCycleEnergyBalance` (adsim/solver/kpi_history.h) gives the terms in more detail (energy sources, medium, surroundings, wall ends, adsorption, condensation), and `BoundaryLog::GetStepBalance` the terms of each step (`StepBalance`, adsim/solver/kpi_quadrature.h).
+
+```python
+import skarstrom
+sim = skarstrom.examples.Perez2019_A.load()
+sim.run(cycles=2)
+k = sim.kpis()[0]
+print(k.energy_balance_error, k.energy_in, k.energy_out, k.heat_exchanged, k.energy_conversion, k.energy_stored_change)
+print([c.energy_balance_error for c in sim.run_health().cycles])
+```
+
 ## Isothermal mode
 
 Many validation cases and short-cut studies assume an isothermal column. Selecting **Isothermal** removes the fluid, solid and wall temperatures from the set of unknowns altogether and holds them at

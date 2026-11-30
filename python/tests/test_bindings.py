@@ -169,6 +169,9 @@ def test_run_results(perez_run):
     assert len(health.cycles[0].mass_balance_error) == len(health.components)
     assert "MOLE_FRACTION_SUM" in skarstrom._core.RUN_HEALTH_CODES
     assert "SUPERSATURATION" in skarstrom._core.RUN_HEALTH_CODES
+    assert "ENERGY_BALANCE" in skarstrom._core.RUN_HEALTH_CODES
+    # The cycle energy balance closes within the warning threshold on every cycle.
+    assert all(abs(c.energy_balance_error) < 2e-2 for c in health.cycles)
     # CO2 below its critical temperature counts, far from saturation; N2 never does.
     assert all(0 <= c.supersaturation_gas < 0.5 and 0 <= c.supersaturation_wall < 0.5 for c in health.cycles)
 

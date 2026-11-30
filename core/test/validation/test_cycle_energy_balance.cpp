@@ -79,8 +79,8 @@ namespace adsim {
 
     // A bed of `cells` cells: nitrogen with a Langmuir isotherm (heat of
     // adsorption 20 kJ/mol) or an inert packing.
-    void BuildBed(int cells, bool adsorbing, bool ltne = false) {
-      AddComponents({"Nitrogen", "Oxygen"});
+    void BuildBed(int cells, bool adsorbing, bool ltne = false, bool humid = false) {
+      AddComponents({"Nitrogen", humid ? "Water" : "Oxygen"});
       auto ids = AddLayer("Packing");
       layer_id = ids.first;
       ads_id = ids.second;
@@ -308,17 +308,62 @@ namespace adsim {
     EXPECT_GT(fine.energy_in, 0.0);
     EXPECT_GT(fine.stored_change, 100.0);
     EXPECT_EQ(fine.conversion, 0.0);
-    // Measured: coarse 1e-3, fine 2e-4.
-    EXPECT_LT(std::abs(fine.error), 1e-3);
-    EXPECT_LT(std::abs(fine.error), 0.5 * std::abs(coarse.error));
+    // First order in the cell width (measured: 10 cells -3.0e-2, 20 -1.7e-2,
+    // 40 -9.9e-3, 80 -5.3e-3, 160 -2.8e-3): the temperature form convects
+    // with the cell's rho Cp, so a front opens the closure by O(dz).
+    EXPECT_LT(std::abs(fine.error), 1.2e-2);
+    EXPECT_LT(std::abs(fine.error), 0.6 * std::abs(coarse.error));
   }
 
-  // 4. Condensation: the latent terms are in the closure. Removing the heat
-  // of condensation from the closure (the model's own source term) opens it
-  // by that heat over the scale.
+  // 4. Condensation: the latent terms are in the closure. A closed cell of
+  // supersaturated humid nitrogen condenses on the solid (the hold-up) or on
+  // a cold wall (the wall film): the heat of condensation is a large part of
+  // the energy moved, the closure holds with it, and removing it from the
+  // closure (the model's own source term) opens the closure by that heat.
+  class ClosedCondensation : public CycleEnergyBalanceTest,
+                             public ::testing::WithParamInterface<std::tuple<const char*, bool>> {};
+
+  TEST_P(ClosedCondensation, LatentHeatIsInTheClosure) {
+    const std::string where = std::get<0>(GetParam());
+    const bool ltne = std::get<1>(GetParam());
+    data.info.title = "Validation: cycle energy balance with condensation";
+    BuildBed(10, false, ltne, true);
+    GetAdsorbent(ads_id).heat_capacity_ = 10.0;
+    if (where == "holdup") {
+      AddConstantInternalHeatTransferCoefficientModel(0.0, layer_id);
+      AddConstantExternalHeatTransferCoefficientModel(0.0, layer_id);
+      data.fluid.holdup_.SetEnabled("Water", true);
+      AddInitialConditions(1e5, 300.0, 300.0, {{"Nitrogen", 0.94}, {"Water", 0.06}});
+    } else {
+      AddConstantInternalHeatTransferCoefficientModel(20.0, layer_id);
+      AddConstantExternalHeatTransferCoefficientModel(0.0, layer_id);
+      data.fluid.wall_film_.SetEnabled("Water", true);
+      AddInitialConditions(1e5, 330.0, 290.0, {{"Nitrogen", 0.95}, {"Water", 0.05}});
+    }
+    AddStep("Hold", 200.0);
+    Seal("Hold");
+    ConfigureCycle(1);
+    CoupledSolver solver{data};
+    Run(solver);
+    const CycleEnergyBalance e = Balance(solver);
+    ASSERT_TRUE(std::isfinite(e.error));
+    ASSERT_GT(e.latent_heat, 0.1 * e.scale) << "too little condensed: the test proves nothing";
+    // Measured: below 1e-8.
+    EXPECT_LT(std::abs(e.error), 1e-6) << "latent heat " << e.latent_heat << " J of " << e.scale << " J";
+    const double without = e.error - e.latent_heat / e.scale;
+    EXPECT_GT(std::abs(without), 0.1);
+  }
+  INSTANTIATE_TEST_SUITE_P(CycleEnergyBalance, ClosedCondensation,
+                           ::testing::Combine(::testing::Values("holdup", "film"), ::testing::Bool()),
+                           [](const auto& info) {
+                             return std::string(std::get<0>(info.param)) + (std::get<1>(info.param) ? "_LTNE" : "_LTE");
+                           });
+
+  // The two condensing example decks close within the warning threshold
+  // over their first cycle.
   class CondensationDeck : public ::testing::TestWithParam<const char*> {};
 
-  TEST_P(CondensationDeck, LatentHeatIsInTheClosure) {
+  TEST_P(CondensationDeck, ClosesItsFirstCycle) {
     Simulation sim = Simulation::FromFile((kExamples / (std::string(GetParam()) + ".json")).string());
     sim.SetParameter("cycle.number_of_cycles", 1);
     sim.SetParameter("css.method", 0);
@@ -327,11 +372,8 @@ namespace adsim {
     const CycleEnergyBalance e =
         ComputeCycleEnergyBalance(sim.Log(), sim.Boundaries(), 0, KPIIntegration::QUADRATURE);
     ASSERT_TRUE(std::isfinite(e.error));
-    const double without = e.error - e.latent_heat / e.scale;
-    EXPECT_GT(std::abs(e.latent_heat), 0.0);
-    EXPECT_GT(std::abs(without), 10.0 * std::abs(e.error))
-        << "latent heat " << e.latent_heat << " J, scale " << e.scale << " J, error " << e.error;
-    EXPECT_LT(std::abs(e.error), RunHealthThresholds::kEnergyBalance);
+    // Measured: -2.6e-6 (wall film), -2.6e-4 (hold-up).
+    EXPECT_LT(std::abs(e.error), 1e-3);
   }
   INSTANTIATE_TEST_SUITE_P(CycleEnergyBalance, CondensationDeck,
                            ::testing::Values("Illustrative_Humid_DAC_TVSA_Wall_Film",
