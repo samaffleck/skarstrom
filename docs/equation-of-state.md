@@ -21,6 +21,32 @@ This is one of the residuals the solver satisfies at every time step (the *Conce
 | $T$     | Gas temperature                  | K           |
 | $R$     | Gas constant, 8.314462618 J mol⁻¹ K⁻¹ | J mol⁻¹ K⁻¹ |
 
+### The EOS object and what a second EOS must give
+
+The balances and the concentration isotherms do not write the ideal-gas law themselves. They get every concentration and every derivative of $\ln C$ from one equation-of-state (EOS) object, `IdealGasEOS` in `core/include/adsim/equations/equation_of_state.h`. The object is a plain struct of inline functions, chosen at compile time (`EquationOfState`). There is no virtual call, because the functions run in the per-cell loops of the residual.
+
+The overall balance is solved in the form "balance divided by $C$". With $C = C(T, P)$, the accumulation $\partial (\varepsilon C)/\partial t$ divided by $C$ becomes
+
+$$
+\varepsilon\left(\frac{\partial \ln C}{\partial P}\frac{\partial P}{\partial t} + \frac{\partial \ln C}{\partial T}\frac{\partial T}{\partial t}\right)
+$$
+
+and a face flux $C_f u_f$ becomes $u_f\thinspace C_f / C_c$, with $C_c$ the concentration of the cell. The component balance has the same form with $y_i$. Thus an EOS must give these quantities per cell:
+
+| Quantity | Ideal gas (the engine) | Weakly compressible liquid (example) |
+|---|---|---|
+| Total concentration $C(T, P)$ | $P/(R T)$ | $1/v(T, P)$, $v = v_0[1 + \alpha_P (T - T_0) - \beta_T (P - P_0)]$ |
+| $\partial \ln C / \partial P$ | $1/P$ | $\beta_T$ |
+| $-\partial \ln C / \partial T$ | $1/T$ | $\alpha_P$ |
+| Pressure-work coefficient $T (\partial \ln v / \partial T)_P$ (energy balance, $\varepsilon\thinspace\partial P/\partial t$ term) | $1$ | $\alpha_P T$ |
+| Concentration of component $i$ | $P y_i/(R T)$ | $x_i C$ |
+| Face-to-cell ratio $C_f / C_c$ (convective and dispersive fluxes) | $(T_c/P_c)(P_f/T_f)$, $R$ cancels | $v_c / v_f$ |
+| Source scaling $1/C_c$ | $R T / P$ | $v$ |
+
+Each function takes the factor that multiplies its quantity and returns the whole product. The order of the floating-point operations is the order of the expressions that the object replaced. Thus the object changes no result of the ideal-gas engine, to the last bit (`test_eos_gas_bitwise.cpp` examines the functions against the old expressions, and their derivatives against central differences of $C(T, P)$). The callers keep the floors of $P$ and $T$ in the denominators.
+
+These sites still use the ideal-gas law directly. A second EOS must also change them: the reaction rates in concentration form (`reaction.cpp`, `reaction_kinds.cpp`), the mass-transfer models (`mass_transfer_model.cpp`), the boundary conditions (`boundary_conditions.cpp`, `flow_boundary_value.cpp`), the compressor (`compressor.cpp`), the column inventory of the KPIs (`kpi_quadrature.cpp`), the isotherm fit (`isotherm_fit.cpp`) and the initial state (`user_data.cpp`). The saturation concentration $p_\text{sat}/(R T)$ of the condensation terms is a vapour property, so it stays on the gas law.
+
 ### Where the component constants come from
 
 Components are chosen by their [CoolProp](https://coolprop.org/) fluid names in the deck's fluid package. The engine does not call CoolProp. The fixed constants of each component are in a table, `core/include/adsim/objects/component_properties.h`. The script `scripts/gen_component_properties.py` writes this table from the CoolProp fluid files:
