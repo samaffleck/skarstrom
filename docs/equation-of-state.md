@@ -256,3 +256,30 @@ See [Kinetic Models](kinetic-models.md) for the mass-transfer coefficients.
 - **Molecular diffusivities** come from the Chapman–Enskog binary-diffusion model and the mixture rules above.
 - **Adsorbed-phase heat capacity** is either a constant per component or, with the *Gas phase* option of the energy balance, $C_{p,i}\thinspace M_i$ from the same gas heat capacity at the adsorbed phase's temperature; see [Energy Balance](energy-balance.md#adsorbed-phase-heat-capacity).
 - **Isothermal runs** evaluate all of the above at the fixed temperature $T_{\text{iso}}$; see [Isothermal mode](energy-balance.md#isothermal-mode).
+
+### Liquid properties and latent heat
+
+!!! note "Not used by the solver yet"
+    The engine has the data and the functions below (`adsim/objects/liquid_properties.h`), and the tests cover them. No solver path calls them yet. They are for condensation of a vapour in the bed and for a liquid mobile phase.
+
+**Latent heat of vaporisation.** The latent heat of a component with a saturation curve is the ideal-gas Clausius–Clapeyron relation on the vapour-pressure ancillary that the equilibrium uses (see [Where the component constants come from](#where-the-component-constants-come-from)):
+
+$$
+\Delta H_{vap}(T) = R\thinspace T^2 \frac{d \ln p_{sat}}{dT}
+$$
+
+The derivative is analytic. With $\theta = 1 - T/T_r$ and $S = \sum_i n_i \theta^{t_i}$, it is $dS/dT = -\frac{1}{T_r}\sum_i n_i t_i \theta^{t_i - 1}$, and $d\ln p_{sat}/dT = dS/dT$. When the ancillary uses $\tau_r$, it is $\frac{T_r}{T}\frac{dS}{dT} - \frac{T_r}{T^2}S$. Like the saturation pressure, the derivative is 0 at $T \ge T_c$ and below $0.75\,T_{triple}$. The value is consistent with the equilibrium by construction. It is the ideal-gas value: for water it is 44.06 kJ/mol at 298.15 K and 41.32 kJ/mol at 373.15 K, while the true enthalpy of vaporisation is 43.99 and 40.65 kJ/mol. Without an ancillary the value is NaN.
+
+**Saturated-liquid data.** Each component of the table that has a saturation curve and a liquid window of at least 20 K has fits to the saturated liquid over the window $[T_{lo}, T_{hi}] = [\max(T_{triple}, 200\ \mathrm{K}), \min(0.9\,T_c, 600\ \mathrm{K})]$:
+
+| Property | Form |
+|---|---|
+| Molar density | The CoolProp `rhoL` ancillary, $\rho = \rho_{red}(1 + \sum_i n_i \theta^{t_i})$ |
+| Isobaric heat capacity $C_{p,L}$ [J/(mol K)] | Degree-4 polynomial in $T$ |
+| Isothermal compressibility $\beta_T$ [1/Pa] | Degree-3 polynomial in $T$ |
+| Viscosity $\mu$ [Pa s] | Vogel, $\ln\mu = A + B/(T - C)$ |
+| Thermal conductivity $k$ [W/(m K)] | Degree-2 polynomial in $T$ |
+
+The polynomials are in $x = 2(T - T_{lo})/(T_{hi} - T_{lo}) - 1$ and have near-minimax relative error. The molar volume at pressure $p$ is $v = \exp(-\beta_T (p - p_{sat}))/\rho$. The expansivity is $-d\ln\rho/dT$ from the density ancillary. The accessors clamp $T$ to the window and do not extrapolate (as the gas viscosity does).
+
+The data come from CoolProp 6.7.0 at development time, from the fluid files that the component table pins (by commit and SHA-256) and from CoolProp's own functions at saturation. The engine does not link CoolProp. `scripts/gen_liquid_properties.py` writes `liquid_properties.gen.h`, and CI runs it with `--check`. The header records the maximum relative error of each fit for each component. For water they are 0.1 % (density), 0.7 % ($C_{p,L}$), 16 % ($\beta_T$), 4 % ($\mu$) and 1.5 % ($k$). The $\beta_T$ error is large because a degree-3 polynomial cannot follow the minimum of $\beta_T$ and its rise towards $0.9\,T_c$ (11 % at 298 K for water). The expansivity, as a derivative of the ancillary, is less accurate than the density: for water at 298 K it is 2.04 × 10⁻⁴ 1/K against 2.57 × 10⁻⁴ 1/K from CoolProp.

@@ -9,6 +9,8 @@
 #include "adsim/objects/viscosity_coefficients.h"
 #include "adsim/solver/initial_conditions.h"
 
+#include <stdexcept>
+
 
 namespace adsim {
 
@@ -28,6 +30,11 @@ namespace adsim {
 	}
 
 	void Fluid::AddComponent(const std::string& component_name) {
+		// A trailing '*' marks an adsorbed species in a reaction (objects/
+		// reaction.h), never a component.
+		if (!component_name.empty() && component_name.back() == '*')
+			throw std::invalid_argument("'" + component_name +
+			                            "' is not a component name: a trailing '*' marks an adsorbed species");
 		assert(IsComponentValid(component_name));
 
 		if (IsComponentInList(component_name)) 

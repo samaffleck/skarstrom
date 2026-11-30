@@ -237,11 +237,16 @@ class Editor:
         self._do("set_reaction_kind", *self._rx(adsorbent, reaction), kind)
 
     def set_stoichiometric_coefficient(self, adsorbent: Any, reaction: Any, component: str,
-                                       coefficient: float) -> None:
+                                       coefficient: float, phase: str = "gas") -> None:
         """One coefficient (< 0 reactant, > 0 product); 0 removes the entry and its order. A new
-        entry takes the default order (-coefficient for a reactant, 0 for a product)."""
+        entry takes the default order (-coefficient for a reactant, 0 for a product).
+        ``phase="adsorbed"`` (*new in 0.19*) sets the entry of the component adsorbed on the
+        solid (``"<component>*"``); the first such entry seeds the solid's reference capacity.
+        ``component`` may also be given as ``"<component>*"``."""
+        if isinstance(component, str) and len(component) > 1 and component.endswith("*"):
+            component, phase = component[:-1], "adsorbed"
         self._do("set_stoichiometric_coefficient", *self._rx(adsorbent, reaction),
-                 self._sim._component(component), float(coefficient))
+                 self._sim._component(component), float(coefficient), phase)
 
     def set_reaction_basis(self, adsorbent: Any, reaction: Any, basis: str) -> None:
         """``"partial_pressure"`` (bar) or ``"concentration"`` (mol/m3)."""
@@ -251,6 +256,17 @@ class Editor:
         """``"constant"`` or ``"thiele"`` with a key reactant (empty: the first reactant)."""
         key = self._sim._component(key_component) if key_component else ""
         self._do("set_reaction_effectiveness", *self._rx(adsorbent, reaction), mode, key)
+
+    def set_reaction_step_scope(self, adsorbent: Any, reaction: Any, scope: str) -> None:
+        """``"all"`` (every step) or ``"listed"`` (only the steps of
+        :meth:`set_reaction_step_active`). From ``"all"``, ``"listed"`` starts with every step
+        listed. *New in 0.19.*"""
+        self._do("set_reaction_step_scope", *self._rx(adsorbent, reaction), scope)
+
+    def set_reaction_step_active(self, adsorbent: Any, reaction: Any, step: Any, active: bool = True) -> None:
+        """Run (or stop) the reaction in ``step`` (name, ID or object); the scope becomes
+        ``"listed"``. *New in 0.19.*"""
+        self._do("set_reaction_step_active", *self._rx(adsorbent, reaction), self._step(step), bool(active))
 
     def add_reaction_denominator(self, adsorbent: Any, reaction: Any) -> int:
         """A new LHHW denominator (exponent 1, no terms); returns its index k (from 1)."""

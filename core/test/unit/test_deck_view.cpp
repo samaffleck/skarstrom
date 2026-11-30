@@ -290,6 +290,10 @@ TEST(Manifests, KpisFollowTheEngineKpiList) {
     if (!k.per_step && !k.diagnostic && !k.reaction) scalars.push_back(k.key);
     EXPECT_FALSE(k.reaction && k.diagnostic) << k.key;
   }
+  // The reaction KPIs a study can watch follow the scalars.
+  for (const char* r : {"conversion", "selectivity", "reaction_yield", "space_time_yield", "peak_temperature"}) {
+    scalars.emplace_back(r);
+  }
   EXPECT_EQ(scalars, names);
   // Reported KPIs first, then the diagnostics.
   const auto& defs = KpiDefinitions();

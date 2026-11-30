@@ -64,23 +64,40 @@ namespace adsim {
       return it == s.y->end() ? 0.0 : it->second;
     }
 
+    bool IsAdsorbed(const std::string& key) { return !key.empty() && key.back() == '*'; }
+
+    // The coverage theta_C of the adsorbed species key "C*" (0 when absent).
+    double Coverage(const ReactionState& s, const std::string& key) {
+      if (!s.theta) return 0.0;
+      auto it = s.theta->find(key.substr(0, key.size() - 1));
+      return it == s.theta->end() ? 0.0 : it->second;
+    }
+
     // a^e with the clipping of the file comment: the activity is clipped at 0,
-    // and floored at the basis' minimum when e < 0. e == 0 gives exactly 1.
-    double Power(double a, double e, RateBasis basis) {
+    // and floored at `floor` when e < 0. e == 0 gives exactly 1.
+    double PowerFloor(double a, double e, double floor) {
       if (e == 0.0) return 1.0;
       double base = std::max(a, 0.0);
-      if (e < 0.0) {
-        const double floor = basis == RateBasis::Concentration ? kMinActivityConcentration : kMinActivityBar;
-        base = std::max(base, floor);
-      }
+      if (e < 0.0) base = std::max(base, floor);
       return std::pow(base, e);
+    }
+
+    double Power(double a, double e, RateBasis basis) {
+      return PowerFloor(a, e, basis == RateBasis::Concentration ? kMinActivityConcentration : kMinActivityBar);
+    }
+
+    // a_key^e for a species key: the gas activity on the basis, or the
+    // coverage of an adsorbed species (floored at kMinCoverage).
+    double SpeciesPower(const ReactionState& s, RateBasis basis, const std::string& key, double e) {
+      if (IsAdsorbed(key)) return PowerFloor(Coverage(s, key), e, kMinCoverage);
+      return Power(Activity(basis, MoleFraction(s, key), s.T, s.P), e, basis);
     }
 
     // prod_i a_i^e_i over the entries of `exponents` (cached values).
     double Monomial(const ReactionState& s, RateBasis basis,
                     const std::map<std::string, ExpressionParam>& exponents) {
       double prod = 1.0;
-      for (const auto& [c, e] : exponents) prod *= Power(Activity(basis, MoleFraction(s, c), s.T, s.P), e.Get(), basis);
+      for (const auto& [c, e] : exponents) prod *= SpeciesPower(s, basis, c, e.Get());
       return prod;
     }
 
@@ -96,7 +113,7 @@ namespace adsim {
         double e = 0.0;
         if (auto it = order.find(c); it != order.end()) e += it->second.Get();
         if (auto it = nu.find(c); it != nu.end()) e += it->second;
-        prod *= Power(Activity(basis, MoleFraction(s, c), s.T, s.P), e, basis);
+        prod *= SpeciesPower(s, basis, c, e);
       }
       return prod;
     }
@@ -253,19 +270,35 @@ namespace adsim {
     const double Tc = std::max(s.T, constants::kMinDenomTemperature);
     const double c_total = s.P / (constants::kIdealGasConstant * Tc);
     std::vector<ComponentStateValue> comps;
+    auto find = [&](const std::string& name) -> ComponentStateValue* {
+      for (auto& e : comps)
+        if (e.name == name) return &e;
+      return nullptr;
+    };
     auto add = [&](const std::string& name, double y) {
-      for (const auto& e : comps)
-        if (e.name == name) return;
+      if (find(name)) return;
       comps.push_back({name, y * s.P, y * c_total, y});
     };
     if (s.y)
       for (const auto& [c, y] : *s.y) add(c, y);
-    for (const auto& [c, v] : nu) add(c, 0.0);
+    for (const auto& [c, v] : nu) add(IsAdsorbed(c) ? c.substr(0, c.size() - 1) : c, 0.0);
+    // The adsorbed species of the solid: q_<C> and theta_<C>.
+    if (s.theta) {
+      for (const auto& [c, th] : *s.theta) {
+        add(c, 0.0);
+        ComponentStateValue* e = find(c);
+        e->has_loading = true;
+        e->theta = th;
+        if (s.q)
+          if (auto it = s.q->find(c); it != s.q->end()) e->q = it->second;
+      }
+    }
     EvalContext ctx;
     ctx.registry = s.registry;
     ctx.T = s.T;
     ctx.P = s.P;
     ctx.c = c_total;
+    ctx.theta_free = s.theta_free;
     ctx.components = &comps;
     expression_.Evaluate(ctx);
     return expression_.Get();
@@ -275,9 +308,52 @@ namespace adsim {
     return UsesComponent(c) ? 1.0 : std::numeric_limits<double>::infinity();
   }
 
-  bool ExpressionRate::UsesComponent(const std::string& c) const {
+  namespace {
+    // The identifiers of an expression text, in order.
+    std::vector<std::string> Identifiers(const std::string& e) {
+      std::vector<std::string> out;
+      auto start = [](char ch) { return std::isalpha(static_cast<unsigned char>(ch)) || ch == '_'; };
+      auto ident = [](char ch) { return std::isalnum(static_cast<unsigned char>(ch)) || ch == '_'; };
+      for (size_t i = 0; i < e.size();) {
+        if (start(e[i]) && (i == 0 || !(ident(e[i - 1]) || e[i - 1] == '.'))) {
+          size_t j = i;
+          while (j < e.size() && ident(e[j])) ++j;
+          out.push_back(e.substr(i, j - i));
+          i = j;
+        } else {
+          ++i;
+        }
+      }
+      return out;
+    }
+  }  // namespace
+
+  bool ExpressionRate::UsesFreeCoverage() const {
+    for (const auto& id : Identifiers(expression_.GetExpr()))
+      if (id == "theta_free") return true;
+    return false;
+  }
+
+  std::vector<std::string> ExpressionRate::AdsorbedNames() const {
+    std::set<std::string> out;
+    for (const auto& id : Identifiers(expression_.GetExpr())) {
+      if (id == "theta_free") continue;
+      for (const std::string prefix : {"q_", "theta_"}) {
+        if (id.size() > prefix.size() && id.compare(0, prefix.size(), prefix) == 0 &&
+            std::isupper(static_cast<unsigned char>(id[prefix.size()])))
+          out.insert(id.substr(prefix.size()));
+      }
+    }
+    return {out.begin(), out.end()};
+  }
+
+  bool ExpressionRate::UsesComponent(const std::string& key) const {
     const std::string& e = expression_.GetExpr();
-    for (const char* prefix : {"p_", "c_", "y_"}) {
+    const bool adsorbed = IsAdsorbed(key);
+    const std::string c = adsorbed ? key.substr(0, key.size() - 1) : key;
+    const std::vector<const char*> gas{"p_", "c_", "y_"};
+    const std::vector<const char*> ads{"q_", "theta_"};
+    for (const char* prefix : adsorbed ? ads : gas) {
       const std::string name = prefix + c;
       for (size_t pos = e.find(name); pos != std::string::npos; pos = e.find(name, pos + 1)) {
         auto ident = [](char ch) { return std::isalnum(static_cast<unsigned char>(ch)) || ch == '_'; };

@@ -17,8 +17,8 @@
 //   RFR_Dry_Profiles   the bench-scale reverse flow reactor (Sect. 2.3) at the
 //                      four dry operating points of Figs. 3-4: the axial
 //                      temperature profile at mid half-cycle at cyclic steady
-//                      state against the five thermocouples. Not shipped as
-//                      an example deck yet (skarstrom#350).
+//                      state against the five thermocouples. Fig. 4b is the
+//                      reverse-flow example deck.
 //   RFR_Wet_Fig6b      5400 ppm CH4, 37000 ppm H2O, t_sw = 300 s: the profiles
 //                      at the beginning, middle and end of a half-cycle
 //                      (Fig. 6b), with the water-inhibited LHHW rate.
@@ -653,8 +653,15 @@ TEST_F(Fernandez2015Test, RFR_Dry_Profiles) {
         .Measured("Solid", exp)
         .Simulated("Gas", ProfileCelsius(gas));
     report.Write();
-    // No bundled deck yet: the Python package cannot round-trip a monolith
-    // layer (skarstrom#350). Fig. 4b becomes Fernandez2015_RFR_Dry once it can.
+    // Deck shipped: Fig. 4b, the middle of the dry operating range.
+    if (c.name == "Fig4b_tsw300_y4500") {
+      r.sim.Data().info.title = "Fernandez 2015 - reverse-flow monolith reactor, lean methane (dry)";
+      r.sim.Data().info.description =
+          "Bench reverse-flow reactor of Pd/cordierite monolith between two inert monoliths (Fernandez et al., "
+          "Fuel Process. Technol. 133 (2015) 202, Sect. 2.3, Fig. 4b): 4500 ppm CH4 in air, switching time 300 s, "
+          "the LHHW rate of Eq. 1, LTNE, square channels. Two steps, Forward and Reverse, to cyclic steady state.";
+      SaveAsExample(r.sim, res, "Fernandez2015_RFR_Dry");
+    }
   }
 }
 

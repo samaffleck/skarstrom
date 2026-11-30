@@ -1,3 +1,3 @@
 ### Added — validation: reverse-flow catalytic oxidation of lean methane
 - New paper validation `core/test/papers/fernandez_2015/` (Fernández, Marín, Díez, Ordóñez, *Fuel Processing Technology* 133 (2015) 202–209, doi:10.1016/j.fuproc.2015.02.005). It is the first validation of the reaction models against measurements. The cases are the isothermal light-off of the Pd/Al₂O₃ monolith catalyst (Fig. 2), the mid-cycle temperature profiles of the bench reverse-flow reactor (Figs. 3, 4, 6b) and the ignition/extinction map (Fig. 7a). The digitised curves are in `core/data/fernandez_2015/`.
-- Example deck `Fernandez2015_LightOff` (a steady isothermal catalytic bed). The reverse-flow deck follows once the Python package supports monolith layers (#350).
+- Example deck `Fernandez2015_LightOff` (a steady isothermal catalytic bed).

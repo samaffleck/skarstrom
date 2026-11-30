@@ -58,7 +58,8 @@ def test_deck_view_schema_names_the_kinds():
 def test_kpi_manifest_matches_kpi_records():
     kpis = sk.kpi_manifest()
     scalar = [k["key"] for k in kpis if not k["per_step"] and not k["diagnostic"] and not k["reaction"]]
-    assert scalar == list(sk.sensitivity.kpi_names())
+    reaction = ["conversion", "selectivity", "reaction_yield", "space_time_yield", "peak_temperature"]
+    assert scalar + reaction == list(sk.sensitivity.kpi_names())
     # Reported KPIs first, then the diagnostics.
     flags = [k["diagnostic"] for k in kpis]
     assert flags == sorted(flags)

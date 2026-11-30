@@ -365,10 +365,12 @@ ReactionRateType RateKind(const std::string& kind) {
   return t;
 }
 
+// Species keys: "<C>" (gas) or "<C>*" (adsorbed on the solid); C must be a
+// component of the deck.
 void CheckStoichiometry(const UserData& data, const std::map<std::string, double>& nu) {
-  for (const auto& [c, v] : nu) {
-    CheckComponent(data, c);
-    if (!std::isfinite(v)) throw std::invalid_argument("the coefficient of " + c + " is not finite");
+  for (const auto& [key, v] : nu) {
+    CheckComponent(data, SplitSpeciesKey(key).first);
+    if (!std::isfinite(v)) throw std::invalid_argument("the coefficient of " + key + " is not finite");
   }
 }
 
@@ -404,19 +406,28 @@ ReactionID AddReaction(UserData& data, AdsorbentID solid, const std::string& nam
   Adsorbent& ads = GetAdsorbent(data, solid);
   const ReactionRateType type = RateKind(kind);
   CheckStoichiometry(data, nu);
-  return ads.reaction_source_.Add(name, nu, type);
+  const ReactionID id = ads.reaction_source_.Add(name, nu, type);
+  ads.reaction_source_.SyncReferenceCapacities();
+  return id;
 }
 
 void SetReactionKind(UserData& data, AdsorbentID solid, ReactionID reaction, const std::string& kind) {
   const ReactionRateType type = RateKind(kind);
   GetReaction(data, solid, reaction).SetRateType(type);
+  GetAdsorbent(data, solid).reaction_source_.SyncReferenceCapacities();
 }
 
 void SetReactionStoichiometry(UserData& data, AdsorbentID solid, ReactionID reaction,
                               const std::map<std::string, double>& nu) {
   Reaction& r = GetReaction(data, solid, reaction);
   CheckStoichiometry(data, nu);
+  if (r.effectiveness_.mode_ == EffectivenessMode::Thiele)
+    for (const auto& [key, v] : nu)
+      if (IsAdsorbedKey(key) && v != 0.0)
+        throw std::invalid_argument("reaction '" + r.name_ + "' uses the Thiele effectiveness, which has no meaning"
+                                    " for an adsorbed species; set its effectiveness to constant first");
   r.SetStoichiometry(nu);
+  GetAdsorbent(data, solid).reaction_source_.SyncReferenceCapacities();
 }
 
 void SetReactionBasis(UserData& data, AdsorbentID solid, ReactionID reaction, const std::string& basis) {
@@ -427,6 +438,9 @@ void SetEffectiveness(UserData& data, AdsorbentID solid, ReactionID reaction, co
                       const std::string& key_component) {
   Reaction& r = GetReaction(data, solid, reaction);
   const auto m = KindEnum<EffectivenessMode>(EffectivenessKinds(), mode, "effectiveness");
+  if (m == EffectivenessMode::Thiele && r.HasAdsorbedSpecies())
+    throw std::invalid_argument("reaction '" + r.name_ + "' has an adsorbed species, so it takes a constant"
+                                " effectiveness only (the Thiele modulus has no meaning for an adsorbed reactant)");
   if (m == EffectivenessMode::Thiele) {
     auto it = r.nu_.find(key_component);
     if (it == r.nu_.end() || !(it->second < 0.0))
@@ -476,7 +490,9 @@ void RemoveAdsorptionTerm(UserData& data, AdsorbentID solid, ReactionID reaction
 
 void RemoveReaction(UserData& data, AdsorbentID solid, ReactionID reaction) {
   GetReaction(data, solid, reaction);  // throws when absent
-  GetAdsorbent(data, solid).reaction_source_.Remove(reaction);
+  auto& source = GetAdsorbent(data, solid).reaction_source_;
+  source.Remove(reaction);
+  source.SyncReferenceCapacities();
 }
 
 // ---- column -------------------------------------------------------------------------------

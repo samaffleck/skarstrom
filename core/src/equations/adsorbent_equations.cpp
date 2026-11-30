@@ -8,11 +8,14 @@
 #include "adsim/objects/user_data.h"
 #include "adsim/boundary_conditions/step.h"
 #include "adsim/math/constants.h"  // kMinDenomPressure/Temperature, detail::DenomFloor
+#include "adsim/equations/maxwell_stefan.h"
 #include "adsim/objects/reaction.h"
 
 // STL includes
 #include <vector>
 #include <functional>
+#include <atomic>
+#include <limits>
 #include <algorithm>
 #include <map>
 
@@ -962,6 +965,18 @@ namespace adsim {
     // Manufactured rate source [mol/(kg s)] (verification hook).
     const auto* mms_loading = SourceOf(udata->manufactured_sources_.loading, component);
 
+    // Reaction source of the loading, R [mol/(kg s)] (UpdateReactions), when a
+    // reaction of this solid names the adsorbed species. A reaction-only pair
+    // (Inert isotherm) has no transfer flux: J = 0.
+    const std::vector<double>* R_rxn = nullptr;
+    bool reaction_only = false;
+    if (state.HasReactions()) {
+      if (const auto* rl = state.FindReactionLoading(ads_id, component)) {
+        R_rxn = &rl->source.var;
+        reaction_only = rl->reaction_only;
+      }
+    }
+
     // Dual-rate LDF with a slow site: the total loading's rate is the sum of
     // the two sites' (DualRateLinearDrivingForce), the slow-site loading q2
     // and its coefficient k2 being state fields of their own.
@@ -985,13 +1000,17 @@ namespace adsim {
       if (i < (int)is_void.size() && is_void[i]) continue;  // void cells: qi is not part of the state vector
       if (mask && !(*mask)[i]) continue;  // adsorbent absent here: loading DOF is inactive
       double rate;
-      if (q2) {
+      if (reaction_only) {
+        rate = 0.0;
+      } else if (q2) {
         rate = DualRateLinearDrivingForce::FastRate(phi, qi_sat[i], qi[i], (*q2)[i], Ki[i])
                + DualRateLinearDrivingForce::SlowRate(phi, qi_sat[i], (*q2)[i], (*K2)[i]);
       } else {
         rate = rate_model ? rate_model->Rate(qi_sat[i], qi[i], Ki[i]) : Ki[i] * (qi_sat[i] - qi[i]);
       }
       res_qi[i] = ddt_qi[i] * dx[i] - dx[i] * rate;
+      if (R_rxn)
+        res_qi[i] -= dx[i] * (*R_rxn)[i];
       if (mms_loading)
         res_qi[i] -= dx[i] * (*mms_loading)(CellCentre(domain, i), udata->residual_time_);
     }
@@ -1077,14 +1096,23 @@ namespace adsim {
   }
 
   namespace {
-    // SetDispersionDriftCorrectionForTesting (adsorbent_equations.h).
-    bool& DispersionDriftCorrectionOn() {
-      static bool on = true;
-      return on;
+    // SetDispersionClosureForTesting (adsorbent_equations.h).
+    // Atomic: residuals of runs on other threads read it while a test may
+    // change it. Each residual evaluation reads it once per function.
+    std::atomic<DispersionClosure>& DispersionClosureAtomic() {
+      static std::atomic<DispersionClosure> closure{DispersionClosure::kRamshaw};
+      return closure;
     }
+    DispersionClosure DispersionClosureSetting() { return DispersionClosureAtomic().load(std::memory_order_relaxed); }
   } // namespace
 
-  void SetDispersionDriftCorrectionForTesting(bool on) { DispersionDriftCorrectionOn() = on; }
+  void SetDispersionClosureForTesting(DispersionClosure closure) {
+    DispersionClosureAtomic().store(closure, std::memory_order_relaxed);
+  }
+  DispersionClosure GetDispersionClosureForTesting() { return DispersionClosureSetting(); }
+  void SetDispersionDriftCorrectionForTesting(bool on) {
+    SetDispersionClosureForTesting(on ? DispersionClosure::kRamshaw : DispersionClosure::kFick);
+  }
 
   void UpdateMoleFraction(UserData* udata, Component component) {
     auto& state = udata->state;
@@ -1123,7 +1151,16 @@ namespace adsim {
       per_component_dispersion ? &state.component_axial_dispersion.at(component).var : nullptr;
     const std::vector<double>* drift = per_component_dispersion ? &state.dispersion_drift.var : nullptr;
     const std::vector<double>* face_mole_sum = per_component_dispersion ? &state.dispersion_face_mole_sum : nullptr;
-    const bool drift_correction = DispersionDriftCorrectionOn();
+    const DispersionClosure closure = DispersionClosureSetting();
+    const bool drift_correction = closure == DispersionClosure::kRamshaw;
+    // The Maxwell-Stefan closure: this component's face fluxes, which
+    // UpdateDispersionDrift has computed for every component.
+    const std::vector<double>* closure_flux = nullptr;
+    if (per_component_dispersion && closure == DispersionClosure::kMaxwellStefan) {
+      const auto& comps = fluid.components_;
+      const auto at = std::find(comps.begin(), comps.end(), component);
+      closure_flux = &state.dispersion_closure_flux.at(static_cast<size_t>(at - comps.begin()));
+    }
 
     const auto& dx = domain_vectors.cell_width;
     const auto& dV = domain_vectors.volume;
@@ -1226,9 +1263,11 @@ namespace adsim {
         // so that the fluxes of all components sum to zero to round-off even
         // where the solver's sum of y is not exactly 1. With equal D_ax,i the
         // correction is k_f y^_i,f sum_j (y_j,b - y_j,a), zero to within the
-        // solver tolerance.
+        // solver tolerance. Under the Maxwell-Stefan closure (testing only)
+        // the face fluxes come from UpdateDispersionDrift instead.
         const auto& Di = *Dax_i;
         auto face_flux = [&](int a, int b) {
+          if (closure_flux) return (*closure_flux)[a];
           const double y_sum = (*face_mole_sum)[a];
           const double y_hat = y_sum > 0.0 ? 0.5 * (yi[a] + yi[b]) / y_sum : 0.0;
           const double correction = drift_correction ? y_hat * (*drift)[a] : 0.0;
@@ -1395,8 +1434,19 @@ namespace adsim {
     // pair sums to one) and goes smoothly to 0 when b vanishes. A lumped cu
     // (ghost or void) sits on the face of c, half a cell away, which doubles
     // its slope.
+    //
+    // delta sets the scale of differences below which the limiter is smooth:
+    // |a|, |b| ~ sqrt(delta) = 1e-6, a hundred times the absolute tolerance of
+    // a mole fraction (1e-8). The limiter has a kink at r = 0 (a local
+    // extremum), and with delta = 1e-24 it switched on differences down to
+    // 1e-12: trace components (a 1 ppm product, a 1e-7 reactant slip behind a
+    // fast reaction front, round-off wiggles of an absent component) toggled
+    // it between Newton iterations, far below anything the error test sees.
+    // A reverse-flow catalytic combustor took 730 Newton convergence failures
+    // in 6 cycles (Upwind: 3); with 1e-12 it took 6. Differences of profiles
+    // that matter (>= 1e-5) see r change by at most 1 % (GitHub issue #348).
     inline double VanLeerFace(double y_cu, double y_c, double y_cd, bool cu_lumped) {
-      constexpr double delta = 1e-24;
+      constexpr double delta = 1e-12;
       const double a = (cu_lumped ? 2.0 : 1.0) * (y_c - y_cu);
       const double b = y_cd - y_c;
       const double r = a * b / (b * b + delta);
@@ -1994,6 +2044,114 @@ namespace adsim {
     ZeroVoidCellsAndMirrorGhosts(Dxi, bed);
   }
 
+  namespace {
+    // The Maxwell-Stefan closure of the per-component dispersive flux
+    // (SetDispersionClosureForTesting, kMaxwellStefan): the face fluxes of
+    // every component into Equations::dispersion_closure_flux, in the form
+    // k (y_b - y_a) of the other closures. Reads the mole fractions, the
+    // binary D_ij of each cell (refreshed by UpdateMolecularDiffusionCoefficient),
+    // the face mole-fraction sums of UpdateDispersionDrift and each layer's
+    // dispersion correlation (IDispersionModel::Form).
+    void UpdateMaxwellStefanDispersion(UserData* udata) {
+      auto& state = udata->state;
+      const auto& fluid = udata->fluid;
+      const auto& bed = udata->bed;
+      const auto& eb = state.domain_vectors.eb;
+      const auto& dx = state.domain_vectors.cell_width;
+      const auto& y_sum = state.dispersion_face_mole_sum;
+      auto& flux = state.dispersion_closure_flux;
+      for (auto& v : flux) std::fill(v.begin(), v.end(), 0.0);
+
+      const auto& comps = fluid.components_;
+      const int nc = static_cast<int>(comps.size());
+      if (nc < 2 || flux.size() != comps.size()) return;
+      const int m = nc - 1;
+      const int mm = m * m;
+      const int N = static_cast<int>(state.pressure.var.size());
+      const int F = N - 1;
+
+      // Per-component and per-pair vectors, resolved once.
+      static thread_local std::vector<const std::vector<double>*> y_of, dij_of;
+      y_of.assign(nc, nullptr);
+      dij_of.assign(static_cast<size_t>(nc) * nc, nullptr);
+      const auto& pairs = bed.equations_.binary_diffusion_model_.m_DiffusionCoefficients;
+      for (int i = 0; i < nc; ++i) {
+        y_of[i] = &state.mole_fraction.at(comps[i]).var;
+        for (int j = 0; j < nc; ++j) {
+          if (j == i) continue;
+          const auto it = pairs.find(ComponentPair{comps[i], comps[j]});
+          if (it == pairs.end()) throw std::runtime_error("Maxwell-Stefan dispersion: no binary diffusivity " + comps[i] + "-" + comps[j]);
+          dij_of[i * nc + j] = &it->second.Dm_ij;
+        }
+      }
+      // A cell disperses when its D_ax is > 0 (ZeroVoidCellsAndMirrorGhosts
+      // zeroes the voids).
+      const auto& dax_any = state.component_axial_dispersion.at(comps.front()).var;
+
+      // eb [D_ax] of each cell (m x m).
+      static thread_local std::vector<double> K, y_cell, d_cell, dm, dax, kf, dy;
+      static thread_local std::vector<char> disperses;
+      K.assign(static_cast<size_t>(N) * mm, 0.0);
+      disperses.assign(N, 0);
+      y_cell.resize(nc);
+      d_cell.assign(static_cast<size_t>(nc) * nc, 1.0);
+      dm.resize(mm);
+      dax.resize(mm);
+      for (const auto& layer : bed.layers_.layers_) {
+        const auto& model = layer.equations_.dispersion_model_;
+        for (int n = layer.domain_.start_index; n <= layer.domain_.end_index; ++n) {
+          if (n <= 0 || n >= N - 1 || !(dax_any[n] > 0.0)) continue;
+          double sum = 0.0;
+          for (int i = 0; i < nc; ++i) sum += (*y_of[i])[n];
+          if (!(sum > 0.0)) continue;
+          for (int i = 0; i < nc; ++i) {
+            y_cell[i] = (*y_of[i])[n] / sum;
+            for (int j = 0; j < nc; ++j)
+              if (j != i) d_cell[i * nc + j] = std::abs((*dij_of[i * nc + j])[n]);  // a P < 0 probe makes D_ij < 0
+          }
+          MaxwellStefanFickMatrix(y_cell.data(), d_cell.data(), nc, dm.data());
+          DispersionMatrix(model->Form(state, n), dm.data(), m, dax.data());
+          for (int k = 0; k < mm; ++k) K[static_cast<size_t>(n) * mm + k] = eb[n] * dax[k];
+          disperses[n] = 1;
+        }
+      }
+
+      // The interior faces (the two bed-end faces carry no dispersive flux).
+      kf.resize(mm);
+      dy.resize(nc);
+      for (int f = 1; f < F - 1; ++f) {
+        const int a = f, b = f + 1;
+        if (!disperses[a] || !disperses[b]) continue;
+        const double w_b = dx[b] / (dx[a] + dx[b]);
+        if (!FaceMatrix(&K[static_cast<size_t>(a) * mm], 1.0 - w_b, &K[static_cast<size_t>(b) * mm], w_b, m, kf.data())) {
+          // A singular or non-finite cell matrix (a Newton probe with a
+          // non-physical T or P) must not read as "no dispersion": a NaN
+          // residual makes the integrator reject the iterate, as a NaN in
+          // the Ramshaw closure's coefficients does.
+          for (int i = 0; i < nc; ++i) flux[i][f] = std::numeric_limits<double>::quiet_NaN();
+          continue;
+        }
+        // Face differences made to sum to zero, with the normalised mean face
+        // mole fractions as weights (as the drift correction's y^_i,f).
+        double dy_sum = 0.0;
+        for (int i = 0; i < nc; ++i) {
+          dy[i] = (*y_of[i])[b] - (*y_of[i])[a];
+          dy_sum += dy[i];
+        }
+        if (y_sum[f] > 0.0)
+          for (int i = 0; i < nc; ++i) dy[i] -= 0.5 * ((*y_of[i])[a] + (*y_of[i])[b]) / y_sum[f] * dy_sum;
+        double rest = 0.0;
+        for (int i = 0; i < m; ++i) {
+          double g = 0.0;
+          for (int j = 0; j < m; ++j) g += kf[i * m + j] * dy[j];
+          flux[i][f] = g;
+          rest += g;
+        }
+        flux[m][f] = -rest;
+      }
+    }
+  } // namespace
+
   void UpdateDispersionDrift(UserData* udata) {
     auto& state = udata->state;
     auto& fluid = udata->fluid;
@@ -2014,6 +2172,7 @@ namespace adsim {
         y_sum[f] += 0.5 * (y[f] + y[f + 1]);
       }
     }
+    if (DispersionClosureSetting() == DispersionClosure::kMaxwellStefan) UpdateMaxwellStefanDispersion(udata);
   }
 
   void UpdateMolarMass(UserData* udata) {
@@ -2155,8 +2314,11 @@ namespace adsim {
     // few adsorbents, so the per-cell lookup is a short linear scan).
     static thread_local std::vector<std::pair<AdsorbentID, const std::vector<double>*>> ddt_q;
     ddt_q.clear();
-    for (const auto& [ads_id, comp_map] : ads_conc)
-      ddt_q.emplace_back(ads_id, &comp_map.at(component).ddt_var);
+    // A pair a reaction changes reads its transfer flux J = dq/dt - R.
+    for (const auto& [ads_id, comp_map] : ads_conc) {
+      const auto* rl = state.HasReactions() ? state.FindReactionLoading(ads_id, component) : nullptr;
+      ddt_q.emplace_back(ads_id, rl ? &rl->transfer_rate : &comp_map.at(component).ddt_var);
+    }
     auto ddt_q_of = [](AdsorbentID id) -> const std::vector<double>& {
       for (const auto& [ads_id, v] : ddt_q) if (ads_id == id) return *v;
       throw std::out_of_range("UpdateComponentMassSource: unknown adsorbent");
@@ -2199,8 +2361,12 @@ namespace adsim {
     struct Term { AdsorbentID id; const std::vector<double>* dH; const std::vector<double>* ddt_q; };
     static thread_local std::vector<Term> terms;
     terms.clear();
-    for (const auto& [ads_id, comp_map] : ads_conc)
-      terms.push_back({ ads_id, &dH_ads.at(ads_id).at(component), &comp_map.at(component).ddt_var });
+    for (const auto& [ads_id, comp_map] : ads_conc) {
+      // The heat of adsorption multiplies the transfer flux J only.
+      const auto* rl = state.HasReactions() ? state.FindReactionLoading(ads_id, component) : nullptr;
+      terms.push_back({ ads_id, &dH_ads.at(ads_id).at(component),
+                        rl ? &rl->transfer_rate : &comp_map.at(component).ddt_var });
+    }
     auto term_of = [](AdsorbentID id) -> const Term& {
       for (const auto& t : terms) if (t.id == id) return t;
       throw std::out_of_range("UpdateComponentEnergySource: unknown adsorbent");
@@ -2238,6 +2404,7 @@ namespace adsim {
     std::fill(Q.begin(), Q.end(), 0.0);
     std::fill(S_tot.begin(), S_tot.end(), 0.0);
     for (auto& [component, eq] : state.component_reaction_source) std::fill(eq.var.begin(), eq.var.end(), 0.0);
+    for (auto& f : state.reaction_loading_fields) std::fill(f->source.var.begin(), f->source.var.end(), 0.0);
 
     // The cell's gas composition, in the map the rate laws read.
     static thread_local std::map<std::string, double> y;
@@ -2247,7 +2414,16 @@ namespace adsim {
     for (const auto& component : fluid.components_)
       y_slots.emplace_back(&y[component], &state.mole_fraction.at(component).var);
 
-    struct Target { std::vector<double>* S; double nu; };
+    // The loadings and coverages of the solid's adsorbed species (those with
+    // a reference capacity), for the rates that read them.
+    static thread_local std::map<std::string, double> q_map;
+    static thread_local std::map<std::string, double> theta_map;
+    struct Coverage { double* q; double* theta; const std::vector<double>* var; double q_ref; };
+    static thread_local std::vector<Coverage> coverages;
+
+    // Each stoichiometry entry's targets: the component's total source S_i
+    // (both phases) and, for an adsorbed species, the loading source R.
+    struct Target { std::vector<double>* S; std::vector<double>* R; double nu; };
     static thread_local std::vector<Target> targets;
 
     const int N = static_cast<int>(Q.size());
@@ -2259,14 +2435,44 @@ namespace adsim {
       Adsorbent& ads = udata->adsorbent_directory.Get(field->adsorbent);
       Reaction* r = ads.reaction_source_.Find(field->reaction);
       if (!r) continue;
+      // Outside its step scope a reaction has rate 0 (the fields above are
+      // already zero), whatever its rate kind. Steps are told apart by their
+      // stable ID; IDA restarts at a step boundary, so the switch is no
+      // discontinuity inside an integration.
+      if (r->step_scope_ != StepScope::All) {
+        const Step* step = state.CurrentStep();
+        if (!step || !r->ActiveIn(step->id_)) continue;
+      }
 
       targets.clear();
       double sum_nu = 0.0;
-      for (const auto& [component, nu] : r->nu_) {
+      for (const auto& [key, nu] : r->nu_) {
+        const auto [component, phase] = SplitSpeciesKey(key);
         auto it = state.component_reaction_source.find(component);
         if (it == state.component_reaction_source.end()) continue;
-        targets.push_back({&it->second.var, nu});
+        std::vector<double>* R = nullptr;
+        if (phase == Phase::Adsorbed) {
+          for (auto& f : state.reaction_loading_fields)
+            if (f->adsorbent == field->adsorbent && f->component == component) { R = &f->source.var; break; }
+          if (!R) continue;  // the solid is in no layer
+        }
+        targets.push_back({&it->second.var, R, nu});
         sum_nu += nu;
+      }
+
+      // The coverages: only for a solid whose reactions name adsorbed species.
+      q_map.clear();
+      theta_map.clear();
+      coverages.clear();
+      const bool surface = !ads.reaction_source_.reference_capacity_.empty();
+      if (surface) {
+        const auto ads_q = state.ads_concentration.find(field->adsorbent);
+        for (const auto& [component, q_ref] : ads.reaction_source_.reference_capacity_) {
+          if (ads_q == state.ads_concentration.end()) break;
+          const auto c = ads_q->second.find(component);
+          if (c == ads_q->second.end()) continue;
+          coverages.push_back({&q_map[component], &theta_map[component], &c->second.var, q_ref.Get()});
+        }
       }
 
       // Thiele: the key reactant's effective diffusivity in the particle,
@@ -2286,6 +2492,10 @@ namespace adsim {
       ReactionState rs;
       rs.y = &y;
       rs.registry = &udata->variable_registry;
+      if (surface) {
+        rs.q = &q_map;
+        rs.theta = &theta_map;
+      }
       for (int n = 1; n < N - 1; ++n) {
         if (dv.IsVoidCell(n)) continue;
         double rho_b = -1.0;
@@ -2294,6 +2504,16 @@ namespace adsim {
         if (rho_b < 0.0) continue;  // solid absent here
 
         for (auto& [slot, yi] : y_slots) *slot = (*yi)[n];
+        if (surface) {
+          double sum_theta = 0.0;
+          for (auto& cv : coverages) {
+            const double qn = (*cv.var)[n];
+            *cv.q = qn;
+            *cv.theta = qn / cv.q_ref;
+            sum_theta += *cv.theta;
+          }
+          rs.theta_free = std::max(0.0, 1.0 - sum_theta);
+        }
         rs.T = T_cat[n];
         rs.P = P[n];
         double eta = 1.0;
@@ -2307,10 +2527,29 @@ namespace adsim {
         const double ext = rho_b * rate_n;                 // [mol/(m3 s)]
         rate[n] = rate_n;
         extent[n] = ext;
-        for (const auto& t : targets) (*t.S)[n] += t.nu * ext;
+        for (const auto& t : targets) {
+          (*t.S)[n] += t.nu * ext;
+          if (t.R) (*t.R)[n] += t.nu * rate_n;
+        }
         S_tot[n] += sum_nu * ext;
         if (!isothermal) Q[n] -= r->HeatOfReaction(T_cat[n], fluid) * ext;
       }
+    }
+
+    // The transfer flux of each pair a reaction changes, J = dq/dt - R (0 for
+    // a reaction-only pair), which the heat of adsorption multiplies.
+    for (auto& f : state.reaction_loading_fields) {
+      auto& J = f->transfer_rate;
+      std::fill(J.begin(), J.end(), 0.0);
+      if (f->reaction_only) continue;
+      const auto a = state.ads_concentration.find(f->adsorbent);
+      if (a == state.ads_concentration.end()) continue;
+      const auto c = a->second.find(f->component);
+      if (c == a->second.end()) continue;
+      const auto& dq = c->second.ddt_var;
+      const auto& R = f->source.var;
+      const int M = std::min({static_cast<int>(J.size()), static_cast<int>(dq.size()), static_cast<int>(R.size())});
+      for (int n = 1; n < M - 1; ++n) J[n] = dq[n] - R[n];
     }
   }
 

@@ -45,7 +45,7 @@ import keyword
 import math
 import re
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Sequence, Union
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 from . import _core
 
@@ -551,6 +551,7 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
     w("# ---- adsorbents -----------------------------------------------------------------")
     ads_var: Dict[int, str] = {}
     taken: set = set()
+    scoped: List[Tuple[str, List[str]]] = []  # (reaction variable, step names) of the Listed scopes
     for a in d["adsorbents"]:
         node = sim.adsorbents.by_id(a["id"])
         v = _var("ads_" + a["name"], taken)
@@ -629,6 +630,8 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
                 rkw.append(f"effectiveness={rx['effectiveness']!r}, key_component={rx['key_component']!r}")
             rv = _var(f"{a['name']}_{rx['name']}", taken)
             w(f"{rv} = {v}.add_reaction({rx['name']!r}, {rx['nu']!r}, {', '.join(rkw)})")
+            if rx.get("step_scope") == "listed":
+                scoped.append((rv, rn.steps))  # written after the steps exist
             for f in rn.fields:
                 if f != "basis":
                     w(f"{rv}.{f} = {_literal(sim, rn.path(f))}")
@@ -650,6 +653,9 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
                         for m, entries in jt.maps.items():
                             for c, path in entries.items():
                                 w(f"{dv}.adsorption[{j}].{m}[{c!r}] = {_literal(sim, path)}")
+        # Reference capacities of the adsorbed species (seeded by add_reaction).
+        for c, path in node._tree_or_raise().maps.get("reference_capacity", {}).items():
+            w(f"{v}.reference_capacity[{c!r}] = {_literal(sim, path)}")
         try:
             heats = node.heat_of_adsorption._paths
         except AttributeError:  # an adsorbent no component has been set up on
@@ -674,7 +680,8 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
     w(f"{name}.bed.ambient_temperature = {_literal(sim, bed.path('ambient_temperature'))}")
     w(f"{name}.bed.set_thermal_equilibrium({b['thermal_equilibrium']!r})")
     pkw = f", particle_htc={_literal(sim, bed.path('particle_htc'))}" if "particle_htc" in bed.fields else ""
-    w(f"{name}.bed.set_particle_heat_transfer({b['particle_heat_transfer']!r}{pkw})")
+    particle_heat_transfer = f"{name}.bed.set_particle_heat_transfer({b['particle_heat_transfer']!r}{pkw})"
+    w(particle_heat_transfer)
     for void in ("bottom_void", "top_void"):
         vnode = getattr(bed, void)
         for f in vnode.fields:
@@ -697,6 +704,13 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
                                    "mixed_convection_exponent"),
     }
     model_owned = {f for fs in model_fields.values() for f in fs} | {"momentum_model"}
+    structured = [l for l in d["layers"] if l.get("kind", "packed") != "packed"]
+    # A structured layer keeps its packed-bed values, unlisted, for a switch back
+    # to packed. A copy switched back lists them; the script sets them while the
+    # new layer is still packed, then sets the kind, then the geometry.
+    packed_view = sim.copy() if structured else None
+    for l in structured:
+        packed_view._build("set_layer_kind", l["id"], "packed")
     for l in d["layers"]:
         node = sim.layers.by_id(l["id"])
         v = _var("layer_" + l["name"], taken)
@@ -704,11 +718,23 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
         names = {i: sim.adsorbents.by_id(i).name for i, _ in l["composition"]}
         exprs = l.get("composition_expressions", {})
         comp = "{" + ", ".join(f"{names[i]!r}: {exprs.get(i, fr)!r}" for i, fr in l["composition"]) + "}"
-        kw = _kwargs(sim, node, skip=model_owned)
-        w(f"{v} = {name}.add_layer({l['name']!r}, composition={comp}, momentum={l['momentum']!r}, {kw})")
+        kind = l.get("kind", "packed")
+        if kind == "packed":
+            kw = _kwargs(sim, node, skip=model_owned)
+            w(f"{v} = {name}.add_layer({l['name']!r}, composition={comp}, momentum={l['momentum']!r}, {kw})")
+        else:
+            packed = packed_view.layers.by_id(l["id"])
+            kw = _kwargs(packed_view, packed, skip=model_owned)
+            w(f"{v} = {name}.add_layer({l['name']!r}, composition={comp}, momentum={l['momentum']!r}, {kw})")
+            shape = f", channel_shape={l['channel_shape']!r}" if kind == "monolith" else ""
+            skw = _kwargs(sim, node, skip=model_owned | set(packed.fields) | {"channel_shape"})
+            w(f"{v} = {v}.set_kind({kind!r}{shape}{', ' + skw if skw else ''})")
         for model, fs in model_fields.items():
             mkw = ", ".join(f"{f}={_literal(sim, node.path(f))}" for f in fs if f in node.fields)
             w(f"{v}.set_{model}({l[model]!r}{', ' + mkw if mkw else ''})")
+    if structured:
+        # The switch to a structured kind installs the film gas-solid model; keep the deck's.
+        w(particle_heat_transfer)
 
     w("")
     w("# ---- initial conditions --------------------------------------------------------")
@@ -789,6 +815,8 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
             for f in ("heat_transfer_coefficient", "exchanger_area_per_volume", "exchanger_heat_transfer_coefficient"):
                 if f"{mp}.{f}" in paths:
                     w(f"{v}.medium.{f} = {_literal(sim, f'{mp}.{f}')}")
+    for rv, names in scoped:
+        w(f"{rv}.set_steps({names!r})")
     for a_id, b_id in d["connections"]:
         w(f"{name}.connect({ep_expr.get(a_id, a_id)}, {ep_expr.get(b_id, b_id)})")
     for s in d["steps"]:

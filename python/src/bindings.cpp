@@ -1411,6 +1411,8 @@ PYBIND11_MODULE(_core, m) {
           b::SetLayerComposition(d, id(0), args[1].cast<std::vector<std::pair<adsim::AdsorbentID, double>>>());
         else if (op == "set_momentum") b::SetMomentum(d, id(0), str(1));
         else if (op == "set_film_correlation") b::SetFilmCorrelation(d, id(0), str(1));
+        else if (op == "set_layer_kind") b::SetLayerKind(d, id(0), str(1));
+        else if (op == "set_channel_shape") b::SetChannelShape(d, id(0), str(1));
         else if (op == "set_dispersion") b::SetDispersion(d, id(0), str(1));
         else if (op == "set_heat_dispersion") b::SetHeatDispersion(d, id(0), str(1));
         else if (op == "set_internal_heat_transfer") b::SetInternalHeatTransfer(d, id(0), str(1));
@@ -1583,8 +1585,21 @@ PYBIND11_MODULE(_core, m) {
         }
         else if (op == "remove_reaction") ok = RemoveReaction(d, id(0), id(1), err);
         else if (op == "rename_reaction") ok = RenameReaction(d, id(0), id(1), str(2), err);
-        else if (op == "set_stoichiometric_coefficient")
-          ok = SetStoichiometricCoefficient(d, id(0), id(1), str(2), args[3].cast<double>(), err);
+        else if (op == "set_stoichiometric_coefficient") {  // [solid, reaction, component, nu, phase = "gas"]
+          const std::string phase = args.size() > 4 ? str(4) : std::string("gas");
+          if (phase != "gas" && phase != "adsorbed")
+            throw py::value_error("unknown phase '" + phase + "'; one of: gas, adsorbed");
+          ok = SetStoichiometricCoefficient(d, id(0), id(1), str(2), args[3].cast<double>(), err,
+                                            phase == "adsorbed" ? Phase::Adsorbed : Phase::Gas);
+        }
+        else if (op == "set_reaction_step_scope") {  // [solid, reaction, "all" | "listed"]
+          const std::string scope = str(2);
+          if (scope != "all" && scope != "listed")
+            throw py::value_error("unknown step scope '" + scope + "'; one of: all, listed");
+          ok = SetReactionStepScope(d, id(0), id(1), scope == "all" ? StepScope::All : StepScope::Listed, err);
+        }
+        else if (op == "set_reaction_step_active")  // [solid, reaction, step ID, active]
+          ok = SetReactionStepActive(d, id(0), id(1), id(2), args[3].cast<bool>(), err);
         else if (op == "set_reaction_basis" || op == "set_reaction_effectiveness") {
           const bool basis = op == "set_reaction_basis";
           const auto& tags = basis ? adsim::build::ReactionBasisKinds() : adsim::build::EffectivenessKinds();
@@ -1713,6 +1728,8 @@ PYBIND11_MODULE(_core, m) {
             rx["basis"] = kind(b::ReactionBasisKinds(), static_cast<int>(r.basis_));
             rx["effectiveness"] = std::string(EffectivenessModeString(r.effectiveness_.mode_));
             rx["key_component"] = r.effectiveness_.key_component_;
+            rx["step_scope"] = std::string(r.step_scope_ == StepScope::Listed ? "listed" : "all");
+            rx["steps"] = r.steps_;
             const auto* lhhw = r.rate_ ? dynamic_cast<const LhhwRate*>(r.rate_.get()) : nullptr;
             // The term count of each LHHW denominator; adsorption_terms is
             // that of denominator 1 (the only one before there could be several).
@@ -1724,6 +1741,10 @@ PYBIND11_MODULE(_core, m) {
             reactions.append(rx);
           }
           a["reactions"] = reactions;
+          // The adsorbed species of the reactions (a reference capacity each).
+          std::vector<std::string> adsorbed;
+          for (const auto& [c, q_ref] : ads.reaction_source_.reference_capacity_) adsorbed.push_back(c);
+          a["adsorbed_species"] = adsorbed;
           adsorbents.append(a);
         }
         out["adsorbents"] = adsorbents;
@@ -1746,6 +1767,8 @@ PYBIND11_MODULE(_core, m) {
           py::dict l;
           l["id"] = layer.id_;
           l["name"] = layer.name_;
+          l["kind"] = kind(b::LayerKinds(), static_cast<int>(layer.kind_));
+          l["channel_shape"] = kind(b::ChannelShapeKinds(), static_cast<int>(layer.structured_.channel_shape_));
           l["momentum"] = kind(b::MomentumKinds(), static_cast<int>(layer.momentum_model_));
           l["film_correlation"] = kind(b::FilmCorrelationKinds(), static_cast<int>(layer.film_correlation_));
           auto& le = layer.equations_;
@@ -1949,6 +1972,8 @@ PYBIND11_MODULE(_core, m) {
     k["reaction_rate"] = b::ReactionRateKinds();
     k["reaction_basis"] = b::ReactionBasisKinds();
     k["effectiveness"] = b::EffectivenessKinds();
+    k["layer"] = b::LayerKinds();
+    k["channel_shape"] = b::ChannelShapeKinds();
     k["momentum"] = b::MomentumKinds();
     k["film_correlation"] = b::FilmCorrelationKinds();
     k["particle_shape"] = adsim::ParticleShapeKinds();

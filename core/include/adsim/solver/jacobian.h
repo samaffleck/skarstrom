@@ -60,8 +60,13 @@ namespace adsim {
   //   mole fraction for a negative power, ActivityFloorMoleFraction, else 0)
   // upwards, whenever that is smaller than IDA's. 1e-4 gives the tangent of
   // y^-n to (n + 1) 5e-5 and stays far above the round-off of the other
-  // couplings in the column. Every other column, and every column of a deck
-  // without reactions, keeps IDA's increment bit for bit.
+  // couplings in the column. The loading column of an adsorbed species
+  // that a reaction involves (objects/reaction.h; its activity is the
+  // coverage theta = q / q_ref, clipped at 0 and floored at kMinCoverage)
+  // takes the same treatment, with kMinCoverage q_ref as the floor of a
+  // negative power: a clean bed starts at theta = 0. Every other column, and
+  // every column of a deck without reactions, keeps IDA's increment bit for
+  // bit.
   //
   // In Coloured mode the coupling pattern is learned from band DQ evaluations:
   // at a few randomised "generic" states near the current one (so couplings

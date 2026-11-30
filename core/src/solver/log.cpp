@@ -40,6 +40,10 @@ namespace adsim {
     return reaction + " Rate (" + adsorbent_label + ")";
   }
 
+  std::string ReactionLoadingSourceVariableName(const std::string& component, const std::string& adsorbent_label) {
+    return component + " Reaction Loading Source (" + adsorbent_label + ")";
+  }
+
   void EquationLog::Initialise(UserData& user_data) {
     auto& settings = user_data.settings;
     auto& fluid = user_data.fluid;
@@ -300,6 +304,17 @@ namespace adsim {
         }
         entry.values.push_back(CopyRow(field->rate.var));
       }
+      for (const auto& field : state.reaction_loading_fields) {
+        auto& entry = sim_log.reaction_loading_variables[{field->adsorbent, field->component}];
+        if (entry.values.empty()) {
+          auto label = adsorbent_labels_.find(field->adsorbent);
+          entry.variable_name = ReactionLoadingSourceVariableName(
+              field->component, label == adsorbent_labels_.end() ? std::to_string(field->adsorbent) : label->second);
+          entry.units = kReactionRateUnits;
+          entry.step_name = step_name;
+        }
+        entry.values.push_back(CopyRow(field->source.var));
+      }
     }
 
     // Adsorbed-phase quantities are tracked per adsorbent internally. Log the
@@ -457,6 +472,7 @@ namespace adsim {
         for (auto& [component, vars] : comps)
           for (auto& [type, data] : vars) f(data.values);
       for (auto& [key, data] : log.reaction_variables) f(data.values);
+      for (auto& [key, data] : log.reaction_loading_variables) f(data.values);
     };
     if (sd.row_bytes == 0) {
       std::size_t doubles = 1;  // the time
@@ -659,6 +675,20 @@ namespace adsim {
             }
           }
         }
+        // Reaction loading sources, "CarbonDioxide_Reaction_Loading_Source__DFM_.csv"
+        for (const auto& [key, entry] : step_data.reaction_loading_variables) {
+          if (step_data.step_data.times.empty() || entry.values.empty()) continue;
+          const std::string filename = SanitizeFilename(entry.variable_name) + ".csv";
+          if (files.find(filename) == files.end()) {
+            files[filename].open(out_dir / filename);
+            if (files[filename].is_open()) {
+              files[filename] << "Cycle Index,Step Index,time";
+              const size_t num_cells = entry.values[0].size();
+              for (size_t i = 0; i < num_cells; ++i) files[filename] << ",cell_" << i;
+              files[filename] << "\n";
+            }
+          }
+        }
       }
     }
 
@@ -712,6 +742,12 @@ namespace adsim {
           if (!file.is_open()) continue;
           WriteCsvRows(file, cycle_index, step_index, shared_times, entry.values, max_log_points_per_step_);
         }
+        for (const auto& [key, entry] : step_data.reaction_loading_variables) {
+          if (shared_times.empty() || entry.values.empty()) continue;
+          auto& file = files[SanitizeFilename(entry.variable_name) + ".csv"];
+          if (!file.is_open()) continue;
+          WriteCsvRows(file, cycle_index, step_index, shared_times, entry.values, max_log_points_per_step_);
+        }
       }
     }
   }
@@ -741,6 +777,7 @@ namespace adsim {
       for (auto& [component, vars] : comps)
         for (auto& [type, data] : vars) recycle(data);
     for (auto& [key, data] : log.reaction_variables) recycle(data);
+    for (auto& [key, data] : log.reaction_loading_variables) recycle(data);
   }
 
   void EquationLog::Clear() {
@@ -863,6 +900,14 @@ namespace adsim {
     const Log& log = GetLog(cycle_index, step_index);
     auto it = log.reaction_variables.find({adsorbent, reaction});
     if (it == log.reaction_variables.end()) return VariableLogEntry{};
+    return MakeEntry(log.step_data, it->second);
+  }
+
+  VariableLogEntry EquationLog::GetReactionLoadingSource(int cycle_index, int step_index, AdsorbentID adsorbent,
+                                                       const std::string& component) const {
+    const Log& log = GetLog(cycle_index, step_index);
+    auto it = log.reaction_loading_variables.find({adsorbent, component});
+    if (it == log.reaction_loading_variables.end()) return VariableLogEntry{};
     return MakeEntry(log.step_data, it->second);
   }
 

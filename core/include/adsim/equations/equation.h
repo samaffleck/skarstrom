@@ -225,10 +225,33 @@ namespace adsim {
     // whose balances keep the one-coefficient flux (nothing is registered).
     bool PerComponentDispersion() const { return per_component_dispersion_; }
     // True when the loading of `component` on adsorbent `id` is not a DAE
-    // unknown: its isotherm is Inert, so q = 0 and dq/dt = 0 for the whole run
-    // (the field keeps its storage, filled with zeros, for the logs, the
-    // KPIs and the per-adsorbent series).
+    // unknown: its isotherm is Inert and no reaction of the solid names the
+    // adsorbed species, so q = 0 and dq/dt = 0 for the whole run (the field
+    // keeps its storage, filled with zeros, for the logs, the KPIs and the
+    // per-adsorbent series).
     bool IsInertLoading(AdsorbentID id, const Component& component) const;
+    // One (solid, component) pair whose adsorbed species a reaction of the
+    // solid names (only when HasReactions()). Filled by UpdateReactions:
+    //   source         R_k,C = sum_r nu_r,C* eta_k,r r_k,r [mol/(kg s)], the
+    //                  reaction source of the loading balance
+    //                  dq/dt = J + R; logged as "<C> Reaction Loading
+    //                  Source (<solid>)"
+    //   transfer_rate  J = dq/dt - R [mol/(kg s)] (0 for a reaction-only
+    //                  pair), the loading rate the heat of adsorption
+    //                  multiplies (AdsorbentEnergyTerm::loading_rate) and the
+    //                  logged component mass and energy sources read
+    // A reaction-only pair has an Inert isotherm: its loading is a DAE
+    // unknown with J = 0 (its mass-transfer model is ignored).
+    struct ReactionLoadingField {
+      AdsorbentID adsorbent;
+      Component component;
+      bool reaction_only;
+      IndependentEquation source;
+      vec transfer_rate;
+    };
+    std::vector<std::unique_ptr<ReactionLoadingField>> reaction_loading_fields;
+    // The pair's field, or null when no reaction of the solid names C*.
+    const ReactionLoadingField* FindReactionLoading(AdsorbentID id, const Component& component) const;
     // Per-adsorbent active-cell mask (true where the adsorbent is present),
     // or nullptr if the adsorbent is unknown. Stable after Initialise().
     const std::vector<bool>* GetAdsorbentMask(AdsorbentID id) const {
@@ -284,6 +307,12 @@ namespace adsim {
     // component balance subtracts y_i,f S_f / sum (UpdateMoleFraction).
     IndependentEquation dispersion_drift{ "Dispersion Drift", CellType::CellFace, UpdateDispersionDrift };
     vec dispersion_face_mole_sum;
+    // Per component (the fluid's order), per interior face, only when
+    // PerComponentDispersion() and the Maxwell-Stefan closure is set
+    // (SetDispersionClosureForTesting): the dispersive face flux in the form
+    // k (y_b - y_a) that UpdateMoleFraction reads. Filled by
+    // UpdateDispersionDrift.
+    std::vector<vec> dispersion_closure_flux;
     AdsorbentComponentIndependentEquation mass_transfer_coefficient; // per adsorbent
     AdsorbentComponentIndependentEquation slow_mass_transfer_coefficient; // slow-site k2, same pairs as ads_concentration_slow
     ComponentIndependentEquation molecular_diffusion;

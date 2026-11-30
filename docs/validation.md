@@ -16,7 +16,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 
 ## Summary
 
-85 cases from 15 publications; 313 asserted comparisons (0 outside their recorded tolerance) and 143 informational ones. Summary generated on 2026-11-30.
+87 cases from 16 publications; 318 asserted comparisons (0 outside their recorded tolerance) and 148 informational ones. Summary generated on 2026-11-30.
 
 | Publication | Cases | Against | Comparisons | Median error | Worst error |
 |---|---|---|---|---|---|
@@ -35,6 +35,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 | [Ward & Pini (2024)](#ward-pini-2024) | 1 | paper model | 3 | 2.32 pp (abs. error)<br/>1.59 % (rel. error) | 2.64 pp (abs. error)<br/>1.59 % (rel. error) |
 | [Halabi (2011)](#halabi-2011) | 2 | paper model | 15 | 0.61 pp (abs. error) | 1.95 pp (abs. error) |
 | [Fernández et al. (2015)](#fernandez-2015) | 7 | experiment, reference | 14 | 0.574 % (NRMSE)<br/>45.8 K (RMSE)<br/>2 (count) | 15 % (NRMSE)<br/>92.7 K (RMSE)<br/>2 (count) |
+| [Stampi-Bombelli et al. (2020)](#stampi-bombelli-2020) | 2 | reference | 5 | 1.57 % (rel. error)<br/>0.0341 (abs. error)<br/>6.35 degC (abs. error) | 1.57 % (rel. error)<br/>0.2 (abs. error)<br/>6.35 degC (abs. error) |
 
 ## Arora & Hasan (2021) {#arora-hasan-2021}
 
@@ -960,6 +961,46 @@ J. Fernández, P. Marín, F.V. Díez, S. Ordóñez, Coal mine ventilation air me
     - the map of Fig. 7a has 2700 ppm unstable and 3600 ppm stable at 100 s; lowest of the Fig. 7a feed levels the model keeps ignited
 
 Input decks, assumptions and known discrepancies: [`core/test/papers/fernandez_2015/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/fernandez_2015/README.md).
+
+## Stampi-Bombelli et al. (2020) {#stampi-bombelli-2020}
+
+V. Stampi-Bombelli, M. van der Spek, M. Mazzotti, Analysis of direct capture of CO2 from ambient air via steam-assisted temperature-vacuum swing adsorption, Adsorption 26 (2020) 1183-1197; Correction, Adsorption 28 (2022) 105. [doi:10.1007/s10450-020-00249-w](https://doi.org/10.1007/s10450-020-00249-w); [doi:10.1007/s10450-021-00351-7](https://doi.org/10.1007/s10450-021-00351-7)
+
+*System:* Direct air capture (400 ppm CO2, humid air) on APDES-NFC: four-step TVSA with (cycle A) and without (cycle B) a steam purge at 50 mbar. *Compared against:* paper's simulation results stated in the text (Sects. 3.1 and 3.3); the paper has no result table.
+
+**Findings.**
+
+- The steam purge runs without condensation: at 95 C and 50 mbar the water in the gas stays below 0.44 of saturation through the steam step. The SUPERSATURATION check fires once, for a millisecond at the start of adsorption, where the 1 bar outlet pushes the steam-rich gas at the top of the bed back into the hot top cell; a check-valve outlet removes it without changing any compared quantity.
+- At the column exit the bed reaches 90.1 % of its humid Toth capacity by the end of adsorption (paper: 90 %), and that capacity is 2.052 mol/kg against the paper's 2.02.
+- Cycle B's peak production is 5.6 % below cycle A's (paper: 9 %) and its specific thermal energy at the peak 90 % below (paper: 70 %). Over the t4 range of the figure captions (up to 6100 s) the gaps are 10.8 % and 85 %; counting the bed-side term of Eq. 18 as well brings the thermal gap to 78 %. The paper's specific thermal energy definition and t4 range are ambiguous, so R6 stays an open disagreement.
+
+| Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
+|---|---|---|---|---|---|---|---|
+| CycleA_Base | CO2 capacity at the column exit, end of adsorption | reference | 2.052 mol/kg | 2.02 mol/kg | 1.57 % rel. error | 2 % | p. 1191, Sect. 3.1 (Fig. 4a): 'how 90% of its adsorption capacity in that point is reached, which is 2.02 mmol/g' |
+| CycleA_Base | CO2 loading at the column exit, end of adsorption | reference | 1.849 mol/kg | 2.02 mol/kg | 8.47 % rel. error | info | p. 1191, Sect. 3.1 (Fig. 4a): 'how 90% of its adsorption capacity in that point is reached, which is 2.02 mmol/g' |
+| CycleA_Base | fraction of the exit capacity reached | reference | 0.9011 | 0.9 | 0.00109 abs. error | 0.005 | p. 1191, Sect. 3.1: 't1 = time at which the last gridpoint reaches 90% saturation'; 'how 90% of its adsorption capacity in that point is reached' |
+| CycleA_Base | coldest bed temperature at the end of heating | reference | 48.35 degC | 42 degC | 6.35 degC abs. error | 7 degC | Table 5, Heating, minimum temperature T_M(p_L) = 42 C (p_L = 50 mbar); p. 1191: 5 C above the boiling point |
+| CycleA_Base | outlet air mole fraction at the end of heating | reference | 0.001773 | 0.2 | 0.198 abs. error | info | p. 1191, Sect. 3.1: 'removal of air (yAir &lt; 20%) from the column' |
+| PeakProduction_BvsA | peak CO2 production, decrease of cycle B against cycle A | reference | 0.05593 | 0.09 | 0.0341 abs. error | 0.04 | p. 1194, Sect. 3.3: 'the peak in production rate in cycle B with no steam yields a decrease in production of 9% ... with respect to the peak at flow rates of Fs = 25 cm3/s' |
+| PeakProduction_BvsA | specific thermal energy at the peak, decrease of cycle B against cycle A | reference | 0.9001 | 0.7 | 0.2 abs. error | 0.21 | p. 1194, Sect. 3.3: '... and in specific thermal energy consumptions of 70% with respect to the peak at flow rates of Fs = 25 cm3/s' |
+| PeakProduction_BvsA | production decrease of B against A, largest values over t4 &lt;= 6100 s | reference | 0.1082 | 0.09 | 0.0182 abs. error | info | p. 1194, Sect. 3.3: 'the peak in production rate in cycle B with no steam yields a decrease in production of 9% ... with respect to the peak at flow rates of Fs = 25 cm3/s' |
+| PeakProduction_BvsA | thermal energy decrease of B against A, largest values over t4 &lt;= 6100 s | reference | 0.8482 | 0.7 | 0.148 abs. error | info | p. 1194, Sect. 3.3: '... and in specific thermal energy consumptions of 70% with respect to the peak at flow rates of Fs = 25 cm3/s' |
+| PeakProduction_BvsA | cycle B peak production (paper: below this value) | reference | 2.77e-5 kg/h | 2.45e-5 kg/h | 13.1 % rel. error | info | p. 1194-1195, Sect. 3.4 (Fig. 7): 'Such a rate [2.45 x 10^-5 kg/h] can be produced at lower evacuation pressures ... at 50 and 100 mbar. However, even at such low pressures, it is not possible to reach such production rate without steam' |
+
+??? note "Notes on these comparisons"
+
+    - paper's simulation, cyclic steady state, p_L = 50 mbar, F_s = 25 cm3/s; adsorbed CO2 at the column exit at the end of adsorption; humid Toth at the exit cell's T, P, y_CO2 and adsorbed water
+    - paper's simulation, cyclic steady state, p_L = 50 mbar, F_s = 25 cm3/s; adsorbed CO2 at the column exit at the end of adsorption; the other reading of the sentence (2.02 mmol/g as the loading reached)
+    - paper's step-time criterion for t1 (reached from a fully regenerated column); loading / humid Toth capacity at the exit cell, end of adsorption, at cyclic steady state
+    - criterion that sets t3 = 704 s: the column reaches T_M by the end of heating; the paper's t3 is the time the column reaches T_M; the deck's bed is warmer by then
+    - criterion that sets t3: outlet air fraction below 20 % by the end of heating; criterion y_air &lt; 0.20 (met)
+    - 1 - (peak CO2 production rate of cycle B) / (peak of cycle A at F_s = 25 cm3/s), peaks over t4 at p_L = 50 mbar (Fig. 6a); peaks over t4 = 4000-16000 s (parabola through the largest grid point and its neighbours)
+    - 1 - (specific thermal energy, Eq. 17, at the production peak of cycle B) / (that at the peak of cycle A), Fig. 6b; Eq. 17: net jacket heat over heating and desorption plus the steam enthalpy of Eq. 19
+    - 1 - (peak CO2 production rate of cycle B) / (peak of cycle A at F_s = 25 cm3/s), peaks over t4 at p_L = 50 mbar (Fig. 6a); t4 range of the Fig. 6 caption; both largest values at t4 = 6000 s
+    - 1 - (specific thermal energy, Eq. 17, at the production peak of cycle B) / (that at the peak of cycle A), Fig. 6b; t4 range of the Fig. 6 caption; both at t4 = 6000 s
+    - an upper bound on the cycle B production at p_L = 50 mbar over the paper's t4 range; over t4 = 4000-16000 s; 2.476074302e-05 kg/h at t4 = 6000 s
+
+Input decks, assumptions and known discrepancies: [`core/test/papers/stampi_bombelli_2020/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/stampi_bombelli_2020/README.md).
 
 ## Reproducing this page
 

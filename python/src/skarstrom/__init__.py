@@ -32,7 +32,7 @@ import json
 import math
 import os
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Union
+from typing import Any, Callable, Dict, List, Mapping, NamedTuple, Optional, Sequence, Union
 
 import numpy as np
 
@@ -145,6 +145,7 @@ __all__ = [
     "StepOperatingSummary",
     "WallDesignResult",
     "Collection",
+    "CoverageSeries",
     "Cycle",
     "EnergyBalance",
     "EnergySource",
@@ -730,6 +731,18 @@ class ExperimentalData:
         return "<experimental data" + (":\n" + "\n".join(rows) if rows else ": none") + ">"
 
 
+
+class CoverageSeries(NamedTuple):
+    """:meth:`Simulation.coverage`: ``time`` [s] and ``values`` (theta [-]) as NumPy arrays,
+    the ``component``, the ``adsorbent`` label and the ``reference_capacity`` [mol/kg] used.
+    *New in 0.19.*"""
+
+    time: Any
+    values: Any
+    component: str
+    adsorbent: str
+    reference_capacity: float
+
 class Simulation:
     """One deck and its solver.
 
@@ -1209,7 +1222,7 @@ class Simulation:
         return ads
 
     def add_layer(self, name: str, composition: Optional[Mapping[Any, Any]] = None, momentum: str = "ergun",
-                  **values: Any) -> Layer:
+                  kind: str = "packed", channel_shape: Optional[str] = None, **values: Any) -> Layer:
         """A new layer at the product end of the bed.
 
         ``composition`` maps adsorbents (names, IDs or Adsorbent objects) to
@@ -1220,11 +1233,21 @@ class Simulation:
         particle_diameter...). The transport models start as constant
         dispersion and constant heat transfer; change them with
         ``layer.set_dispersion(...)`` and the like.
+
+        ``kind`` is ``"packed"`` (default), ``"monolith"`` or ``"laminate"``, and
+        ``channel_shape`` (``"square"`` or ``"circular"``) a monolith's channels (see
+        ``Layer.set_kind``; new in 0.19). They are set before ``values``, so ``values``
+        take the structured geometry (cell_density, wall_thickness, sheet_thickness,
+        gap, washcoat_thickness...); a structured kind installs the channel closures.
         """
         layer_id = self._build("add_layer", name)
         if composition:
             _model._set_layer_composition(self, layer_id, composition)
         self._build("set_momentum", layer_id, momentum)
+        if kind != "packed":
+            self._build("set_layer_kind", layer_id, kind)
+        if channel_shape is not None:
+            self._build("set_channel_shape", layer_id, channel_shape)
         layer = self.layers.by_id(layer_id)
         _model._apply(layer, values)
         return layer
@@ -1423,6 +1446,19 @@ class Simulation:
             location = "position"
         return self._sim.series(variable, component or "", location, 0.0 if z is None else float(z), cycle,
                                 _adsorbent_arg(adsorbent), _reaction_arg(reaction))
+
+    def coverage(self, adsorbent: Any, component: str, location: str = "top", z: Optional[float] = None,
+                 cycle: int = -1) -> "CoverageSeries":
+        """The coverage theta = q / q_ref of an adsorbed species of a reaction over one cycle:
+        the solid's loading of ``component`` (:meth:`series` of ``"adsorbed_concentration"``
+        with ``adsorbent``) over its reference capacity (``adsorbent.reference_capacity``).
+        ``location`` and ``z`` as in :meth:`series`. Raises KeyError when no reaction of the
+        solid names the component as an adsorbed species. *New in 0.19.*"""
+        node = self.adsorbents.by_id(self._adsorbent_id(adsorbent))
+        name = self._component(component)
+        q_ref = float(node.reference_capacity[name])
+        s = self.series("adsorbed_concentration", name, location=location, z=z, cycle=cycle, adsorbent=node.id)
+        return CoverageSeries(s.time, s.values / q_ref, name, s.adsorbent, q_ref)
 
     def series_adsorbents(self) -> List[Dict[str, Any]]:
         """The adsorbents packed in the last run's bed: ``id`` (deck ID), ``label`` (the name,

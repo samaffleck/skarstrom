@@ -102,6 +102,27 @@ namespace adsim {
     return num / std::abs(den);
   }
 
+  // Wilke and Chang (1955), AIChE J. 1, 264-270: the diffusivity of a dilute
+  // solute A in a liquid solvent B,
+  //   D_AB = 7.4e-8 (phi M_B)^0.5 T / (mu_B V_A^0.6)   [cm2/s]
+  // with M_B in g/mol, mu_B in cP and V_A in cm3/mol. This function takes and
+  // returns SI base units: M_B [kg/mol], T [K], mu_B [Pa s], V_A [m3/mol]
+  // (the solute molar volume at its normal boiling point) and gives m2/s.
+  // phi is the association factor of the solvent: 2.6 water, 1.9 methanol,
+  // 1.5 ethanol, 1.0 unassociated (kWilkeChangPhi*). Typical error 10 %.
+  inline constexpr double kWilkeChangPhiWater = 2.6;
+  inline constexpr double kWilkeChangPhiMethanol = 1.9;
+  inline constexpr double kWilkeChangPhiEthanol = 1.5;
+  inline constexpr double kWilkeChangPhiUnassociated = 1.0;
+  inline double WilkeChangDiffusivity(double phi, double molar_mass_solvent, double temperature,
+                                      double viscosity_solvent, double molar_volume_solute) {
+    const double m_gmol = molar_mass_solvent * 1.0e3;
+    const double mu_cp = viscosity_solvent * 1.0e3;
+    const double v_cm3 = molar_volume_solute * 1.0e6;
+    const double d_cm2s = 7.4e-8 * std::sqrt(phi * m_gmol) * temperature / (mu_cp * std::pow(v_cm3, 0.6));
+    return d_cm2s * 1.0e-4;
+  }
+
   class BinaryDiffusionCoefficientModel {
   public:
     void Initialise(int numberOfCells, const std::vector<std::string>& componentList);

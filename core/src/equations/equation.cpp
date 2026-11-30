@@ -47,11 +47,24 @@ namespace adsim {
     }
 
     // True when `component` uses the Inert isotherm on adsorbent `ads_id`.
-    bool InertPair(const AdsorbentDirectory& dir, AdsorbentID ads_id, const std::string& component) {
+    bool InertIsothermPair(const AdsorbentDirectory& dir, AdsorbentID ads_id, const std::string& component) {
       if (!dir.Contains(ads_id)) return false;
       const auto& map = dir.Get(ads_id).adsorption_source_.IsothermMap();
       auto it = map.find(component);
       return it != map.end() && it->second == IsothermType::INERT;
+    }
+
+    // True when a reaction of adsorbent `ads_id` names the adsorbed species
+    // of `component` (objects/reaction.h).
+    bool ReactionNamesAdsorbed(const AdsorbentDirectory& dir, AdsorbentID ads_id, const std::string& component) {
+      return dir.Contains(ads_id) && dir.Get(ads_id).reaction_source_.NamesAdsorbed(component);
+    }
+
+    // True when the loading of `component` on `ads_id` has no unknown: an
+    // Inert isotherm and no reaction that names the adsorbed species (else
+    // it is a reaction-only loading, an unknown with no transfer flux).
+    bool InertPair(const AdsorbentDirectory& dir, AdsorbentID ads_id, const std::string& component) {
+      return InertIsothermPair(dir, ads_id, component) && !ReactionNamesAdsorbed(dir, ads_id, component);
     }
 
     // True when some solid of some layer has a reaction.
@@ -314,7 +327,7 @@ namespace adsim {
       for (const auto& component : fluid.components_) {
         auto m = models.find(component);
         if (m == models.end() || !m->second || !m->second->HasSlowSite()) continue;
-        if (InertPair(dir, ads_id, component)) continue;
+        if (InertIsothermPair(dir, ads_id, component)) continue;
         auto& comp_map = ads_concentration_slow[ads_id];
         auto [it, inserted] = comp_map.emplace(
           std::piecewise_construct,
@@ -460,6 +473,7 @@ namespace adsim {
     // read (state, Dm), before the logging-only sources.
     component_reaction_source.clear();
     reaction_fields.clear();
+    reaction_loading_fields.clear();
     reaction_total_source.clear();
     has_reactions_ = BedHasReactions(bed, dir);
     if (has_reactions_) {
@@ -478,6 +492,15 @@ namespace adsim {
             ads_id, r.id_, r.name_,
             IndependentEquation(label, CellType::CellCentre, [](UserData*) {}),
             IndependentEquation(r.name_ + " Extent Rate (" + ads.name_ + ")", CellType::CellCentre, [](UserData*) {}),
+            {}}));
+        }
+        // The loadings the reactions of this solid change (adsorbed species).
+        for (const auto& component : fluid.components_) {
+          if (!ads.reaction_source_.NamesAdsorbed(component)) continue;
+          reaction_loading_fields.push_back(std::make_unique<ReactionLoadingField>(ReactionLoadingField{
+            ads_id, component, InertIsothermPair(dir, ads_id, component),
+            IndependentEquation(component + " Reaction Loading Source (" + ads.name_ + ")", CellType::CellCentre,
+                                [](UserData*) {}),
             {}}));
         }
       }
@@ -586,7 +609,11 @@ namespace adsim {
         rates.push_back(&qi.ddt_var);
         const NasaPolynomial* poly = fluid.AdsorbedPhaseHeatCapacityPolynomial(component);
         const double Cpa = poly ? 0.0 : fluid.AdsorbedPhaseHeatCapacity(component, 0.0);
-        terms.push_back({ Cpa, &qi.var, &qi.ddt_var, &dH.at(component), poly });
+        // The heat of adsorption multiplies the transfer flux J only: a pair
+        // a reaction changes takes J = dq/dt - R, so the reaction's own
+        // heat (entered on the adsorbed basis) is not charged a second time.
+        const ReactionLoadingField* rl = FindReactionLoading(ads_id, component);
+        terms.push_back({ Cpa, &qi.var, rl ? &rl->transfer_rate : &qi.ddt_var, &dH.at(component), poly });
       }
     }
   }
@@ -626,10 +653,18 @@ namespace adsim {
         f->equilibrium_guess.assign(n_cells, std::numeric_limits<double>::quiet_NaN());
       }
       reaction_total_source.assign(n_cells, 0.0);
+      for (auto& f : reaction_loading_fields) {
+        f->source.Resize(n_cells);
+        f->transfer_rate.assign(n_cells, 0.0);
+      }
     }
     if (solid_temperature_aliased_) solid_temperature.Resize(n_cells);
     if (derived_concentration_) concentration.Resize(n_cells);
-    if (per_component_dispersion_) dispersion_face_mole_sum.assign(n_cells > 0 ? n_cells - 1 : 0, 1.0);
+    if (per_component_dispersion_) {
+      const size_t n_faces = n_cells > 0 ? n_cells - 1 : 0;
+      dispersion_face_mole_sum.assign(n_faces, 1.0);
+      dispersion_closure_flux.assign(component_axial_dispersion.size(), vec(n_faces, 0.0));
+    }
 
     for (const auto& eq : independent_equations_) {
       eq->Resize(n_cells);
@@ -708,6 +743,13 @@ namespace adsim {
     auto c = a->second.find(component);
     if (c == a->second.end()) return false;
     return std::find(inert_loadings_.begin(), inert_loadings_.end(), &c->second) != inert_loadings_.end();
+  }
+
+  const Equations::ReactionLoadingField* Equations::FindReactionLoading(AdsorbentID id,
+                                                                       const Component& component) const {
+    for (const auto& f : reaction_loading_fields)
+      if (f->adsorbent == id && f->component == component) return f.get();
+    return nullptr;
   }
 
   void Equations::ZeroInertLoadings() {

@@ -30,6 +30,7 @@ __all__ = [
     "Casas2012_Fig6_25_75_15bar_25C",
     "Casas2012_Fig6_75_25_15bar_25C",
     "Fernandez2015_LightOff",
+    "Fernandez2015_RFR_Dry",
     "Ferre2026_NaYF",
     "FiveStepProductPurge",
     "Haghpanah2013_Fig5Benchmark",
@@ -128,6 +129,14 @@ Fernandez2015_LightOff = Example('Fernandez2015_LightOff', 'Fernandez 2015 - met
 Isothermal fixed bed of ground Pd/cordierite monolith diluted in glass: 1000 ppm CH4 in
 air at 450 C, WHSV 0.98 m3(n.t.p.)/(kg min), the LHHW rate of Fernandez et al., Fuel
 Process. Technol. 133 (2015) 202 (Eq. 1). A steady catalytic bed."""
+
+Fernandez2015_RFR_Dry = Example('Fernandez2015_RFR_Dry', 'Fernandez 2015 - reverse-flow monolith reactor, lean methane (dry)', 'Bench reverse-flow reactor of Pd/cordierite monolith between two inert monoliths (Fernandez et al., Fuel Process. Technol. 133 (2015) 202, Sect. 2.3, Fig. 4b): 4500 ppm CH4 in air, switching time 300 s, the LHHW rate of Eq. 1, LTNE, square channels. Two steps, Forward and Reverse, to cyclic steady state.')
+"""Fernandez 2015 - reverse-flow monolith reactor, lean methane (dry)
+
+Bench reverse-flow reactor of Pd/cordierite monolith between two inert monoliths
+(Fernandez et al., Fuel Process. Technol. 133 (2015) 202, Sect. 2.3, Fig. 4b): 4500 ppm
+CH4 in air, switching time 300 s, the LHHW rate of Eq. 1, LTNE, square channels. Two
+steps, Forward and Reverse, to cyclic steady state."""
 
 Ferre2026_NaYF = Example('Ferre2026_NaYF', 'Ferre 2026 - NaY(F)', '')
 """Ferre 2026 - NaY(F)"""
@@ -623,6 +632,7 @@ ALL: Tuple[Example, ...] = (
     Casas2012_Fig6_25_75_15bar_25C,
     Casas2012_Fig6_75_25_15bar_25C,
     Fernandez2015_LightOff,
+    Fernandez2015_RFR_Dry,
     Ferre2026_NaYF,
     FiveStepProductPurge,
     Haghpanah2013_Fig5Benchmark,

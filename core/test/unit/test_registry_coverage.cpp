@@ -170,6 +170,7 @@ const std::vector<Exception>& Exceptions() {
        "KPI endpoints (build::SetKPI)"},
       {R"(.*/Reactions\[\]/Effectiveness/(Mode|Key_Component)$)", "effectiveness model and key reactant (build::SetEffectiveness)"},
       {R"(.*/Reactions\[\]/Stoichiometry\[\]/Component$)", "which components react (build::SetReactionStoichiometry)"},
+      {R"(.*/Reactions\[\]/(Step_Scope|Steps\[\])$)", "the steps a reaction runs in (SetReactionStepScope, SetReactionStepActive)"},
       {R"(.*/Reactions\[\]/Stoichiometry\[\]/Phase$)", "phase of a stoichiometry entry: only the gas phase exists"},
       {R"(^/simulation/Experimental_Data/.*)", "measured data series (sim.experimental_data: add, load_csv)"},
       {R"(^/simulation/Variable_Registry/Variables\[\]/(Description|UnitCategory)$)",
@@ -180,6 +181,7 @@ const std::vector<Exception>& Exceptions() {
       // field while it takes part in the model, and the structural edit that
       // activates it makes it listed.
       {R"(^/simulation/Bed/Layers/Layers\[\]/Structured_Geometry/.*)", "structured-layer geometry of a packed layer (listed for monoliths and laminates)"},
+      {R"(^/simulation/Bed/Layers/Layers\[\]/(Bed_Void_Fraction|Momentum_Model|Film_Correlation|Particle_Shape)$)", "packed-bed fields of a structured layer (listed for packed layers)"},
       {R"(^/simulation/Cycle/Step_List\[\]/Step_Fraction$)", "step fraction in absolute step-time mode (listed in fraction mode)"},
       {R"(^/simulation/Cycle/Total_Cycle_Time$)", "total cycle time in absolute step-time mode (listed in fraction mode)"},
       {R"(^/simulation/Cycle/Step_List\[\]/Step_Time$)", "step time in fraction step-time mode (listed in absolute mode)"},

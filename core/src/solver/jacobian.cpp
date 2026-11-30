@@ -125,6 +125,48 @@ namespace adsim {
         }
       }
     }
+    // The loading columns of the adsorbed species: the same treatment, with
+    // the coverage floor's loading as the floor of a negative power. A clean
+    // bed starts at theta = 0, where a loading is as close to its clip as a
+    // product mole fraction ahead of its front. An expression rate's
+    // theta_free reads every capacity of the solid; it counts as power 1.
+    const auto& equations = state.GetEquations();
+    for (const auto& field : state.reaction_fields) {
+      const auto& source = udata.adsorbent_directory.Get(field->adsorbent).reaction_source_;
+      const Reaction* r = source.Find(field->reaction);
+      if (!r || !r->rate_) continue;
+      const auto* expr = dynamic_cast<const ExpressionRate*>(r->rate_.get());
+      const bool free_coverage = expr && expr->UsesFreeCoverage();
+      const auto ads_q = state.ads_concentration.find(field->adsorbent);
+      if (ads_q == state.ads_concentration.end()) continue;
+      for (const auto& [component, q_ref] : source.reference_capacity_) {
+        const std::string key = AdsorbedKey(component);
+        double m = r->rate_->MinExponent(key, r->nu_);
+        if (!std::isfinite(m) && free_coverage) m = 1.0;
+        if (!std::isfinite(m) && r->nu_.count(key) == 0) continue;
+        const auto qc = ads_q->second.find(component);
+        if (qc == ads_q->second.end()) continue;
+        int e = -1;
+        for (int k = 0; k < n_vars_ && k < static_cast<int>(equations.size()); ++k)
+          if (equations[k] == &qc->second) { e = k; break; }
+        if (e < 0) continue;  // not an unknown
+        const ReactionColumn kind = m < 1.0 ? ReactionColumn::Singular : ReactionColumn::Participant;
+        if (kind_of[e].empty()) {
+          kind_of[e].assign(n_cells_, ReactionColumn::None);
+          floor_of[e].assign(n_cells_, 0.0);
+        }
+        const double q_floor = m < 0.0 ? kMinCoverage * q_ref.Get() : 0.0;
+        const int cells = std::min(n_cells_, static_cast<int>(dv.cell_adsorbents.size()));
+        for (int n = 0; n < cells; ++n) {
+          bool present = false;
+          for (const auto& ca : dv.cell_adsorbents[n])
+            if (ca.id == field->adsorbent) { present = true; break; }
+          if (!present) continue;
+          kind_of[e][n] = std::max(kind_of[e][n], kind);
+          if (std::isfinite(q_floor)) floor_of[e][n] = std::max(floor_of[e][n], q_floor);
+        }
+      }
+    }
     for (sunindextype j = 0; j < n_; ++j) {
       const auto& kinds = kind_of[var_[j]];
       if (kinds.empty() || kinds[cell_[j]] == ReactionColumn::None) continue;

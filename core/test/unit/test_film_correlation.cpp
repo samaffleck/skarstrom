@@ -36,7 +36,7 @@ namespace adsim {
 namespace {
 
 constexpr FilmCorrelation kAll[] = {FilmCorrelation::WakaoFunazkri, FilmCorrelation::Gunn,
-                                    FilmCorrelation::RanzMarshall};
+                                    FilmCorrelation::RanzMarshall, FilmCorrelation::WilsonGeankoplis};
 
 // Re -> 0: the conduction limit of a sphere, Nu = Sh = 2 (Wakao, Ranz-Marshall
 // at any Pr; Gunn at e = 1). Gunn in a bed: 7 - 10 e + 5 e^2.
@@ -121,6 +121,27 @@ MixedAdsorbentLayer LoadLayer(const std::string& json) {
   return layer;
 }
 
+// Wilson and Geankoplis (1966): N = (1.09 / eps) Re^(1/3) X^(1/3), worked out
+// by hand (Python, double precision) at three points inside 0.0016 < Re < 55,
+// 165 < Sc < 70600; below Re = 0.0016 the Re is clamped (no extrapolation).
+TEST(FilmCorrelation, WilsonGeankoplisHandValuesAndClamp) {
+  struct Case { double re, sc, eps, expected; };
+  const Case cases[] = {{0.01, 1000, 0.4, 5.870834530336882},
+                        {1.0, 1000, 0.4, 27.25},
+                        {30.0, 5000, 0.45, 128.69976004544955}};
+  for (const Case& c : cases) {
+    EXPECT_NEAR(WilsonGeankoplisNumber(c.re, c.sc, c.eps), c.expected, 1e-12 * c.expected);
+    EXPECT_DOUBLE_EQ(PackedFilmNumber(FilmCorrelation::WilsonGeankoplis, c.re, c.sc, c.eps),
+                     WilsonGeankoplisNumber(c.re, c.sc, c.eps));
+  }
+  const double at_limit = WilsonGeankoplisNumber(kWilsonGeankoplisReMin, 1000, 0.4);
+  EXPECT_NEAR(at_limit, 3.187179334652024, 1e-12);
+  for (double re : {0.0, 1e-6, 0.0015}) EXPECT_DOUBLE_EQ(WilsonGeankoplisNumber(re, 1000, 0.4), at_limit);
+  EXPECT_GT(WilsonGeankoplisNumber(0.002, 1000, 0.4), at_limit);
+  // The default is unchanged.
+  EXPECT_EQ(MixedAdsorbentLayer{}.film_correlation_, FilmCorrelation::WakaoFunazkri);
+}
+
 // The choice is saved with the layer; an archive older than v6 (without it)
 // loads the default.
 TEST(FilmCorrelation, StoredWithTheLayerAndOlderArchivesLoadTheDefault) {
@@ -165,10 +186,12 @@ TEST(FilmCorrelation, RegistryAndBuilder) {
   EXPECT_EQ(d.bed.layers_.Get(layer).film_correlation_, FilmCorrelation::Gunn);
   sim.SetParameter(path, 2.0);
   EXPECT_EQ(d.bed.layers_.Get(layer).film_correlation_, FilmCorrelation::RanzMarshall);
-  EXPECT_ANY_THROW(sim.SetParameter(path, 3.0));
+  sim.SetParameterText(path, "wilson_geankoplis");
+  EXPECT_EQ(d.bed.layers_.Get(layer).film_correlation_, FilmCorrelation::WilsonGeankoplis);
+  EXPECT_ANY_THROW(sim.SetParameter(path, 4.0));
 
   EXPECT_EQ(build::FilmCorrelationKinds(),
-            (std::vector<std::string>{"wakao_funazkri", "gunn", "ranz_marshall"}));
+            (std::vector<std::string>{"wakao_funazkri", "gunn", "ranz_marshall", "wilson_geankoplis"}));
   build::SetFilmCorrelation(d, layer, "wakao_funazkri");
   EXPECT_EQ(d.bed.layers_.Get(layer).film_correlation_, FilmCorrelation::WakaoFunazkri);
   EXPECT_THROW(build::SetFilmCorrelation(d, layer, "colburn"), std::invalid_argument);

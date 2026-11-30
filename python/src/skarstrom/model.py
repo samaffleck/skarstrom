@@ -536,6 +536,11 @@ def _apply(node: "_Node", values: Dict[str, Any]) -> None:
 def _resolve_key(key: str, keys: List[str], what: str) -> str:
     if key in keys:
         return key
+    # An adsorbed species key "<component>*": resolve the component part.
+    if isinstance(key, str) and len(key) > 1 and key.endswith("*"):
+        bases = [k[:-1] for k in keys if k.endswith("*")]
+        if bases:
+            return _resolve_key(key[:-1], bases, what) + "*"
     alias = component_aliases().get(key)
     if alias in keys:
         return alias  # type: ignore[return-value]
@@ -1658,6 +1663,21 @@ class Layer(_Node):
     """Gas-particle film correlation of a packed layer, giving both the particle Nusselt number (film particle
     heat transfer) and the Sherwood number (the "haynes" rate coefficient's k_f): "wakao_funazkri" (default),
     "gunn" or "ranz_marshall" (a single sphere; a deck warning). See docs/transport-correlations.md."""
+    channel_shape = Choice()
+    """Channel cross-section of a monolith layer: "square" or "circular". Set the layer kind first
+    (:meth:`set_kind`); a packed or laminate layer has no channel shape. New in 0.19."""
+    cell_density = Real()
+    """Channels per unit frontal area of a monolith layer [1/m2] (1 cpsi = 1550 1/m2). New in 0.19."""
+    wall_thickness = Real()
+    """Channel wall thickness of a monolith layer, washcoat excluded [m]. New in 0.19."""
+    sheet_thickness = Real()
+    """Sheet thickness of a laminate layer [m]. New in 0.19."""
+    gap = Real()
+    """Gap between the sheets of a laminate layer (the channel height) [m]. New in 0.19."""
+    washcoat_thickness = Real()
+    """Washcoat thickness on the channel walls of a structured (monolith or laminate) layer [m]. New in 0.19."""
+    entrance_effects = Boolean()
+    """Developing-flow (Hawthorn) film coefficients over the length of a structured layer. New in 0.19."""
     dispersion_coefficient = Real()
     """Constant axial dispersion coefficient [m2/s]."""
     heat_dispersion_coefficient = Real()
@@ -1728,6 +1748,32 @@ class Layer(_Node):
         2019). See docs/momentum-balance.md.
         """
         self._sim._build("set_momentum", self._id, kind)
+        return self._fresh()
+
+    def set_kind(self, kind: str, channel_shape: Optional[str] = None, **values: Value) -> "Layer":
+        """What the layer is packed with: ``"packed"`` (particles), ``"monolith"`` (parallel
+        channels; :attr:`channel_shape`, :attr:`cell_density`, :attr:`wall_thickness`) or
+        ``"laminate"`` (parallel sheets; :attr:`sheet_thickness`, :attr:`gap`). New in 0.19.
+
+        The structured fields exist only once the kind is set, so set the kind first, then the
+        geometry (``values``). The composition, domain and every other value are kept, so a
+        switch back restores them. A switch to a structured kind uses laminar channel flow
+        instead of the momentum model and installs the channel closures: Taylor-Aris
+        dispersion, channel heat conduction and a constant wall coefficient. A switch back to
+        ``"packed"`` restores constant dispersion and heat dispersion. ``channel_shape``
+        (``"square"`` or ``"circular"``) applies to a monolith. See docs/momentum-balance.md
+        ("Structured layers") and docs/transport-correlations.md.
+        """
+        self._sim._build("set_layer_kind", self._id, kind)
+        if channel_shape is not None:
+            self._sim._build("set_channel_shape", self._id, channel_shape)
+        layer = self._fresh()
+        _apply(layer, values)
+        return layer
+
+    def set_channel_shape(self, shape: str) -> "Layer":
+        """The channel cross-section of a monolith layer: ``"square"`` or ``"circular"``. New in 0.19."""
+        self._sim._build("set_channel_shape", self._id, shape)
         return self._fresh()
 
     def _set_model(self, op: str, kind: str, values: Dict[str, Value]) -> "Layer":
@@ -1919,7 +1965,8 @@ class Reaction(Group):
         return self._fresh()
 
     def set_stoichiometry(self, nu: Mapping[str, float]) -> "Reaction":
-        """Replace the stoichiometry: component -> coefficient (< 0 reactant, > 0 product)."""
+        """Replace the stoichiometry: species -> coefficient (< 0 reactant, > 0 product). A key
+        ``"<component>*"`` is the component adsorbed on this reaction's solid."""
         self._sim._build("set_reaction_stoichiometry", *self._args(_nu(self._sim, nu)))
         return self._fresh()
 
@@ -1933,6 +1980,38 @@ class Reaction(Group):
         (from the Thiele modulus of ``key_component``, a reactant of this reaction)."""
         args = [mode] + ([self._sim._component(key_component)] if key_component else [])
         self._sim._build("set_effectiveness", *self._args(*args))
+        return self._fresh()
+
+    @property
+    def steps(self) -> Optional[List[str]]:
+        """The names of the steps the reaction runs in, in cycle order, or ``None`` when it runs
+        in every step (the default). *New in 0.19.*"""
+        info = next(r for r in self._sim.describe()["adsorbents"] if r["id"] == self._adsorbent)
+        rx = next(r for r in info["reactions"] if r["id"] == self._id)
+        if rx["step_scope"] == "all":
+            return None
+        listed = set(rx["steps"])
+        return [s.name for s in self._sim.steps if s.id in listed]
+
+    def set_steps(self, steps: Optional[Sequence[Any]]) -> "Reaction":
+        """Run the reaction only in ``steps`` (names, IDs or step objects). Outside them its rate
+        is 0, for every rate kind: a capture cycle can have uptake only in adsorption and release
+        only in the purge. ``None`` runs it in every step (the default); an empty list runs it in
+        none (a deck warning). Steps are held by ID, so renaming or moving a step keeps the scope;
+        removing a step drops it from the scope and duplicating one copies its membership.
+        An engine older than 0.19 ignores the scope. *New in 0.19.*"""
+        edit = self._sim.edit
+        if steps is None:
+            edit.set_reaction_step_scope(self._adsorbent, self._id, "all")
+            return self._fresh()
+        ids = []
+        for st in ([steps] if isinstance(steps, (str, int)) or hasattr(steps, "id") else steps):
+            node = st if hasattr(st, "id") and not isinstance(st, (str, int)) else (
+                self._sim.steps.by_id(st) if isinstance(st, int) else self._sim.steps[st])
+            ids.append(int(node.id))
+        edit.set_reaction_step_scope(self._adsorbent, self._id, "listed")
+        for s in self._sim.steps:
+            edit.set_reaction_step_active(self._adsorbent, self._id, s.id, int(s.id) in ids)
         return self._fresh()
 
     def add_adsorption_term(self, denominator: int = 1) -> int:
@@ -1999,8 +2078,15 @@ class _RateGroup(Group):
         super().__setattr__(name, value)
 
 
+def _species(sim: "Simulation", key: str) -> str:
+    """A species key: a component (gas) or ``"<component>*"`` (adsorbed on the solid)."""
+    if isinstance(key, str) and len(key) > 1 and key.endswith("*"):
+        return sim._component(key[:-1]) + "*"
+    return sim._component(key)
+
+
 def _nu(sim: "Simulation", nu: Mapping[str, float]) -> Dict[str, float]:
-    return {sim._component(c): float(v) for c, v in nu.items()}
+    return {_species(sim, c): float(v) for c, v in nu.items()}
 
 
 class Adsorbent(_Node):
@@ -2034,6 +2120,15 @@ class Adsorbent(_Node):
     @property
     def name(self) -> str:
         return self._name
+
+    @property
+    def reference_capacity(self) -> ValueMap:
+        """Reference capacity q_ref of each adsorbed species of this solid's reactions [mol/kg]
+        (``adsorbent[A].reference_capacity[C]``): a rate reads the coverage theta = q / q_ref.
+        An entry exists for each component that a reaction names as an adsorbed species
+        (``"CarbonDioxide*"``). *New in 0.19.*"""
+        paths = self._tree_or_raise().maps.get("reference_capacity", {})
+        return ValueMap(self._sim, paths, f"{self._label}.reference_capacity")
 
     @property
     def heat_of_adsorption(self) -> ValueMap:
@@ -2159,7 +2254,9 @@ class Adsorbent(_Node):
                      denominators: Optional[Sequence[int]] = None, **values: Value) -> "Reaction":
         """A reaction on this adsorbent.
 
-        ``nu`` maps components to stoichiometric coefficients (< 0 reactant, > 0 product);
+        ``nu`` maps species to stoichiometric coefficients (< 0 reactant, > 0 product): a
+        component for the gas, ``"<component>*"`` for the component adsorbed on this solid
+        (*new in 0.19*; its activity in a rate is the coverage, see :attr:`reference_capacity`);
         ``kind`` is the rate law (``skarstrom.build_kinds()["reaction_rate"]``); ``basis`` is
         ``"partial_pressure"`` (the default) or ``"concentration"``; ``effectiveness`` is
         ``"constant"`` or ``"thiele"`` (with its ``key_component``); ``adsorption_terms`` adds

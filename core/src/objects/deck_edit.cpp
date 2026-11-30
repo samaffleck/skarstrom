@@ -55,6 +55,10 @@ void ReconcileMoleFractions(UserData& data, const std::string& component, bool a
 }
 
 bool AddComponentToDeck(UserData& data, const std::string& name, std::string& err) {
+  if (!name.empty() && name.back() == '*') {
+    err = "'" + name + "' is not a component name: a trailing '*' marks an adsorbed species";
+    return false;
+  }
   if (!IsAvailableComponent(name)) {
     err = "Unknown component: " + name;
     return false;
@@ -645,6 +649,14 @@ size_t AddStep(UserData& data, const std::string& name) {
   return steps.back().id_;
 }
 
+namespace {
+template <class F>
+void ForEachReaction(UserData& data, F&& f) {
+  for (auto& [id, ads_const] : data.adsorbent_directory.GetAll())
+    for (auto& r : const_cast<Adsorbent&>(ads_const).reaction_source_.reactions_) f(r);
+}
+}  // namespace
+
 bool RemoveStep(UserData& data, size_t step_id, std::string& err) {
   const int index = data.cycle.StepIndexById(step_id);
   if (index < 0) {
@@ -652,6 +664,9 @@ bool RemoveStep(UserData& data, size_t step_id, std::string& err) {
     return false;
   }
   data.RemoveStep(static_cast<size_t>(index));
+  ForEachReaction(data, [&](Reaction& r) {
+    r.steps_.erase(std::remove(r.steps_.begin(), r.steps_.end(), step_id), r.steps_.end());
+  });
   AfterEndpointsRemoved(data);
   return true;
 }
@@ -665,6 +680,9 @@ bool DuplicateStep(UserData& data, size_t step_id, size_t& new_step_id, std::str
   const size_t at = data.DuplicateStep(static_cast<size_t>(index));
   data.cycle.EnsureIds();
   new_step_id = data.cycle.step_list_[at].id_;
+  ForEachReaction(data, [&](Reaction& r) {
+    if (std::find(r.steps_.begin(), r.steps_.end(), step_id) != r.steps_.end()) r.steps_.push_back(new_step_id);
+  });
   return true;
 }
 
@@ -1390,6 +1408,43 @@ bool RemoveReaction(UserData& data, AdsorbentID solid, ReactionID reaction, std:
   return RunBuilder(err, [&] { build::RemoveReaction(data, solid, reaction); });
 }
 
+bool SetReactionStepScope(UserData& data, AdsorbentID solid, ReactionID reaction, StepScope scope,
+                          std::string& err) {
+  Reaction* r = ReactionOrError(data, solid, reaction, err);
+  if (!r) return false;
+  if (scope != StepScope::All && scope != StepScope::Listed)
+    return BadKind(err, "reaction step scope", static_cast<int>(scope));
+  if (scope == StepScope::All) {
+    r->steps_.clear();
+  } else if (r->step_scope_ == StepScope::All) {
+    // All -> Listed lists every step, so the run does not change.
+    r->steps_.clear();
+    for (const auto& step : data.cycle.step_list_) r->steps_.push_back(step.id_);
+  }
+  r->step_scope_ = scope;
+  return true;
+}
+
+bool SetReactionStepActive(UserData& data, AdsorbentID solid, ReactionID reaction, size_t step_id, bool active,
+                           std::string& err) {
+  Reaction* r = ReactionOrError(data, solid, reaction, err);
+  if (!r) return false;
+  if (data.cycle.StepIndexById(step_id) < 0) {
+    err = "no step with ID " + std::to_string(step_id);
+    return false;
+  }
+  // From All the list starts as every step, so only the one step changes.
+  if (r->step_scope_ == StepScope::All) {
+    r->steps_.clear();
+    for (const auto& step : data.cycle.step_list_) r->steps_.push_back(step.id_);
+    r->step_scope_ = StepScope::Listed;
+  }
+  auto it = std::find(r->steps_.begin(), r->steps_.end(), step_id);
+  if (active && it == r->steps_.end()) r->steps_.push_back(step_id);
+  if (!active && it != r->steps_.end()) r->steps_.erase(it);
+  return true;
+}
+
 bool RenameReaction(UserData& data, AdsorbentID solid, ReactionID reaction, const std::string& name,
                     std::string& err) {
   Reaction* r = ReactionOrError(data, solid, reaction, err);
@@ -1416,34 +1471,46 @@ bool SetReactionKind(UserData& data, AdsorbentID solid, ReactionID reaction, Rea
   if (static_cast<std::size_t>(kind) >= kAllReactionRateKinds.size())
     return BadKind(err, "reaction rate", static_cast<int>(kind));
   if (r->rate_ && r->rate_->GetType() == kind) return true;
-  return RunBuilder(err, [&] { build::SetReactionKind(data, solid, reaction, ReactionRateKindString(kind)); });
+  return RunBuilder(err, [&] {
+    build::SetReactionKind(data, solid, reaction, ReactionRateKindString(kind));
+    data.adsorbent_directory.Get(solid).reaction_source_.SyncReferenceCapacities();
+  });
 }
 
 bool SetStoichiometricCoefficient(UserData& data, AdsorbentID solid, ReactionID reaction,
-                                  const std::string& component, double coefficient, std::string& err) {
+                                  const std::string& component, double coefficient, std::string& err, Phase phase) {
   Reaction* r = ReactionOrError(data, solid, reaction, err);
   if (!r || !HasComponent(data, component, err)) return false;
+  if (phase != Phase::Gas && phase != Phase::Adsorbed) return BadKind(err, "phase", static_cast<int>(phase));
+  const std::string key = SpeciesKey(component, phase);
   if (!std::isfinite(coefficient)) {
-    err = "the coefficient of " + component + " is not finite";
+    err = "the coefficient of " + key + " is not finite";
+    return false;
+  }
+  if (phase == Phase::Adsorbed && coefficient != 0.0 && r->effectiveness_.mode_ == EffectivenessMode::Thiele) {
+    err = "reaction '" + r->name_ + "' uses the Thiele effectiveness, which has no meaning for an adsorbed species;"
+          " set its effectiveness to constant first";
     return false;
   }
   std::map<std::string, double> nu = r->nu_;
-  auto it = nu.find(component);
+  auto it = nu.find(key);
   const bool had = it != nu.end();
   if (coefficient == 0.0 ? !had : (had && it->second == coefficient)) return true;
   auto* orders = RateOrders(r->rate_.get());
   if (coefficient == 0.0) {
-    nu.erase(component);
+    nu.erase(key);
   } else {
     // A new entry takes the default order, not a stale one the rate kept.
-    if (!had && orders) orders->erase(component);
-    nu[component] = coefficient;
+    if (!had && orders) orders->erase(key);
+    nu[key] = coefficient;
   }
   // Not build::SetReactionStoichiometry: it checks every entry, and an
   // imported solid may keep entries of components the deck lacks.
   r->SetStoichiometry(nu);
-  if (coefficient == 0.0 && orders) orders->erase(component);
-  if (r->effectiveness_.key_component_ == component && !(coefficient < 0.0)) r->effectiveness_.key_component_.clear();
+  if (coefficient == 0.0 && orders) orders->erase(key);
+  if (r->effectiveness_.key_component_ == key && !(coefficient < 0.0)) r->effectiveness_.key_component_.clear();
+  // Seed (or prune) the reference capacities of the solid's adsorbed species.
+  data.adsorbent_directory.Get(solid).reaction_source_.SyncReferenceCapacities();
   return true;
 }
 
@@ -1463,6 +1530,11 @@ bool SetReactionEffectiveness(UserData& data, AdsorbentID solid, ReactionID reac
   if (static_cast<std::size_t>(mode) >= build::EffectivenessKinds().size())
     return BadKind(err, "effectiveness", static_cast<int>(mode));
   const bool thiele = mode == EffectivenessMode::Thiele;
+  if (thiele && r->HasAdsorbedSpecies()) {
+    err = "reaction '" + r->name_ + "' has an adsorbed species, so it takes a constant effectiveness only"
+          " (the Thiele modulus has no meaning for an adsorbed reactant)";
+    return false;
+  }
   if (thiele && !key_component.empty()) {
     auto it = r->nu_.find(key_component);
     if (it == r->nu_.end() || !(it->second < 0.0)) {
