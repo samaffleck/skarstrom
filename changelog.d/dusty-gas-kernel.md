@@ -1,0 +1,2 @@
+### Added — dusty-gas model kernel
+- `adsim/equations/dusty_gas.h`: a header-only kernel for the dusty-gas model of a multicomponent ideal gas in a porous solid (Knudsen, molecular and viscous transport). It gives partial-pressure gradients from fluxes, fluxes from gradients, the flux-ratio coefficients for a reacting particle, and the Knudsen diffusivity. It has an isobaric limit. Nothing in the solver calls it yet.
