@@ -90,7 +90,8 @@ def test_add_reaction_creates_structure_and_fields():
     assert "adsorption" in smr.rate.keys() if hasattr(smr.rate, "keys") else True
     assert sim.describe()["adsorbents"][0]["reactions"] == [{
         "id": 1, "name": "SMR", "nu": SMR, "kind": "lhhw", "basis": "partial_pressure",
-        "effectiveness": "constant", "key_component": "", "denominators": [2], "adsorption_terms": 2}]
+        "effectiveness": "constant", "key_component": "",
+            "step_scope": "all", "steps": [], "denominators": [2], "adsorption_terms": 2}]
     assert ni.reactions["SMR"].id == 1
     assert sim.adsorbents["Sorbent"].reactions.names == []
 

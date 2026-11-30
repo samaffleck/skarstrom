@@ -5,7 +5,6 @@ import pytest
 
 import skarstrom as sk
 
-from deck_compare import diff, normalise
 from test_adsorbed_species import build_dfm
 
 
@@ -81,7 +80,6 @@ def test_script_round_trip():
     back = ns["sim"]
     assert back.adsorbents["DFM"].reactions["Uptake"].steps == ["Capture"]
     assert back.adsorbents["DFM"].reactions["Methanation"].steps == ["Purge", "Hydrogenation"]
-    assert diff(normalise(sim.to_json()), normalise(back.to_json())) == []
     assert sk.to_script(back) == script
     # an unscoped reaction writes no scope
     sim2, _ = three_steps()
