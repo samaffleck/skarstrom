@@ -176,6 +176,30 @@ Suspects: the water (or other vapour) content and temperature of the feed and of
 jacket or ambient; `condensation.holdup.max_holdup`. What to do: lower the vapour content of the feed, or raise
 the bed temperature; treat results after the warning as outside the model's range.
 
+### `ENERGY_BALANCE`
+
+!!! note "New in 0.19"
+    The `ENERGY_BALANCE` check, its switch `settings.warn_energy_balance` and the `energy_balance_error`
+    measure of `sim.run_health().cycles` are not in 0.18.
+
+The [cycle energy balance](energy-balance.md#cycle-energy-balance) of the column, bed plus wall: the
+enthalpy that the endpoints carried in and out, the heat that the column exchanged and the heats of adsorption
+and condensation released in it, against the change of the energy stored in the gas, the solid, the adsorbed
+phase, the wall and the liquid, over a scale (the gross terms). The energy balances are solved in temperature
+form, not as a conservative enthalpy balance, so this closure is not exact: it measures how far the discretised
+balances are from conserving energy. It falls with the grid (first order) and is largest at steep temperature
+fronts. A closure that stays open as the run settles means a coarse grid for the deck's fronts, or an energy
+source or sink that the closure does not see (a model error).
+
+The rule is the stuck rule of [`MASS_BALANCE_STUCK`](#mass_balance_stuck) (window of 5 cycles, state change at
+most $10^{-3}$, falling by less than 10 % per cycle) with the threshold $10^{-2}$ on $|e|$. The measure of each
+cycle is `energy_balance_error` in `sim.run_health().cycles`, the same value as the KPI field. It is NaN, and
+the check is skipped, without the KPI quadratures, in an isothermal run and for a deck with reactions.
+
+Suspects: the grid (`layer[ID].cells`) and the temperature fronts; energy sources, the jacket, the heat
+transfer models. What to do: re-run with twice the cells; a closure that halves is numerical, one that does
+not is in the model.
+
 ## Thresholds
 
 The thresholds come from the engine's own decks: every one of the 40 bundled example decks (which include
@@ -193,6 +217,7 @@ was measured on all 60 bundled example decks, and the table gives its margin all
 | `REACTION_STIFF` | steps shorter than $10^{-4}$ s at a reacting cell, per cycle step | 0 (no example deck has a reaction) | 100 | |
 | `SUPERSATURATION` | relative saturation $y_i P / p_{sat,i}(T)$, gas or wall | 0.49 (Illustrative_Humid_DAC_Breakthrough, water) | 1 | 2.0 |
 | `LIQUID_HOLDUP` | $L / L_{max}$; liquid volume fraction of the void | $1.1 \times 10^{-3}$; $6.4 \times 10^{-4}$ (Illustrative_Humid_DAC_TVSA_Holdup, the only deck with a hold-up) | 1; 0.01 | 900; 16 |
+| `ENERGY_BALANCE` | $\lvert e\rvert$ of the cycle energy balance once the state change is $\le 10^{-3}$ | $1.3 \times 10^{-3}$ (Vysyaraju2024_PSA_exp1) | $10^{-2}$ | 7.7 |
 
 Distribution over the decks (the largest value of each deck):
 
@@ -210,6 +235,15 @@ Distribution over the decks (the largest value of each deck):
   in its chilled adsorption step: at most $L/L_{max} = 1.1 \times 10^{-3}$ and a liquid volume fraction of
   $6.4 \times 10^{-4}$ over its run to CSS. The 1 % volume threshold is not set from the decks: it is a stated
   limit, to be tuned against measured in-bed condensation.
+- Cycle energy balance (*New in 0.19*), on the 52 decks that the suites run to their own CSS or cycle count:
+  $|e|$ at most $1.3 \times 10^{-3}$ once the state has settled (Vysyaraju2024_PSA_exp1; Ferre2026_NaYF
+  $1.2 \times 10^{-3}$, WardPini2022_13X_PL003 $8.7 \times 10^{-4}$), $10^{-5}$ to $2 \times 10^{-4}$ for most.
+  Early cycles reach $1.4 \times 10^{-2}$ (WardPini2022_13X_PL003, first cycle) while the state still changes
+  by more than 40 % per cycle; the stuck rule does not count them. The decks with reactions (Dolat 2025,
+  Fernández 2015) and the isothermal Illustrative_DAC_Breakthrough have no closure (NaN). The test
+  `CycleEnergyBalanceDecks.ShortRunMatchesTheRegressionTable` keeps the second-cycle value of every shipped deck
+  as a regression bound. An inert bed with a 50 K inlet step gives $3 \times 10^{-2}$ on 10 cells and
+  $10^{-2}$ on 40.
 
 The broken cases in `core/test/integration/test_run_health.cpp` sit well past the thresholds: a manufactured
 CO2 sink in the component balance only (the sum drifts), the same sink in the overall balance too (a leak:

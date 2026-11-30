@@ -4,8 +4,6 @@
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
-#include <fstream>
-#include <sstream>
 #include <unordered_map>
 #include <vector>
 #include <memory>
@@ -517,15 +515,6 @@ namespace adsim {
       // Every example deck and paper case runs without a run-health warning
       // (run_health.h): the thresholds are set so the engine's own decks are
       // silent with margin.
-      {  // TEMP survey of the cycle energy balance
-        std::ofstream f(std::filesystem::current_path() / "Results" / "energy_balance_survey.csv", std::ios::app);
-        std::ostringstream line;
-        line << test_name;
-        for (const auto& c : solver.GetRunHealth().cycles)
-          line << "," << c.energy_balance_error << ":" << c.state_change;
-        line << "\n";
-        f << line.str();
-      }
       for (const auto& w : solver.GetRunHealth().warnings)
         ADD_FAILURE() << test_name << ": run-health warning " << w.code << " (value " << w.value
                       << ", threshold " << w.threshold << "): " << w.message;

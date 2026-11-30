@@ -30,7 +30,13 @@
 
 #include "validation_helpers.h"
 
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <filesystem>
+#include <limits>
+#include <string>
+#include <vector>
 
 #include "adsim/simulation.h"
 #include "adsim/solver/kpi_history.h"
@@ -428,6 +434,134 @@ namespace adsim {
     CoupledSolver solver{data};
     Run(solver);
     EXPECT_TRUE(std::isnan(Balance(solver).error));
+  }
+
+  // Every shipped deck, run for two cycles from its initial state (no CSS):
+  // the second cycle's energy balance against a regression table. The bounds
+  // are the measured errors with margin; they are not physical limits. A deck
+  // with reactions has no closure (NaN), as has an isothermal deck. That no
+  // shipped deck raises ENERGY_BALANCE at its own CSS or cycle count is
+  // checked where the suites save the decks (user_data_test.h). Runs every
+  // deck (several minutes): in the slow tier. Bound = max(2 |measured|, 1e-5).
+  // ADSIM_ENERGY_BALANCE_SURVEY=1 prints the measured values instead.
+  namespace {
+    struct DeckBound {
+      const char* deck;
+      double measured;  // cycle 2; NaN: no closure expected
+      double bound;     // |error| at cycle 2
+    };
+    constexpr double kNoClosure = std::numeric_limits<double>::quiet_NaN();
+    // clang-format off
+    const DeckBound kShippedDecks[] = {
+      {"Arora2021_LiLSX_PSA", -2.272e-05, 4.5e-05},
+      {"Arora2021_LiLSX_PVSA", 6.680e-05, 1.3e-04},
+      {"Casas2012_Fig4_50_50_15bar_25C", -4.343e-08, 1.0e-05},
+      {"Casas2012_Fig6_25_75_15bar_25C", -5.355e-07, 1.0e-05},
+      {"Casas2012_Fig6_75_25_15bar_25C", -4.955e-07, 1.0e-05},
+      {"Dolat2025_DFM_Cycle", kNoClosure, 0.0},  // reactions
+      {"Fernandez2015_LightOff", kNoClosure, 0.0},  // reactions
+      {"Fernandez2015_RFR_Dry", kNoClosure, 0.0},  // reactions
+      {"Ferre2026_NaYF", 6.099e-04, 1.2e-03},
+      {"FiveStepProductPurge", -3.338e-05, 6.7e-05},
+      {"Haghpanah2013_Fig5Benchmark", -2.489e-03, 5.0e-03},
+      {"Haghpanah2013_PL002", -2.045e-03, 4.1e-03},
+      {"Haghpanah2013_PL003", -2.060e-03, 4.1e-03},
+      {"Haghpanah2013_PL005", -1.163e-03, 2.3e-03},
+      {"Haghpanah2013_PL007", -8.967e-04, 1.8e-03},
+      {"Haghpanah2013_PL010", -6.666e-04, 1.3e-03},
+      {"Haghpanah2013_Sec61", -3.742e-03, 7.5e-03},
+      {"Illustrative_DAC_Breakthrough", kNoClosure, 0.0},  // isothermal
+      {"Illustrative_Diluted_Bed", -2.558e-04, 5.1e-04},
+      {"Illustrative_Humid_DAC_Breakthrough", 2.956e-08, 1.0e-05},
+      {"Illustrative_Humid_DAC_TVSA", -1.823e-06, 1.0e-05},
+      {"Illustrative_Humid_DAC_TVSA_Holdup", -2.764e-04, 5.5e-04},
+      {"Illustrative_Humid_DAC_TVSA_Wall_Film", -1.405e-06, 1.0e-05},
+      {"Illustrative_TSA_13X", -2.919e-06, 1.0e-05},
+      {"Nguyen2022_Fig4", 5.875e-05, 1.2e-04},
+      {"Nguyen2022_Fig4_100pct", -1.260e-05, 2.5e-05},
+      {"Nguyen2022_Fig4_50pct", 1.776e-04, 3.6e-04},
+      {"Nguyen2022_Fig5", 1.894e-05, 3.8e-05},
+      {"Nguyen2022_Fig5_30pct", 5.291e-06, 1.1e-05},
+      {"Nguyen2022_Fig5_5pct", -3.489e-06, 1.0e-05},
+      {"Nguyen2023_Exp_I", 1.195e-04, 2.4e-04},
+      {"Nguyen2023_Exp_II", 8.504e-05, 1.7e-04},
+      {"Nguyen2023_Exp_III", 7.247e-05, 1.4e-04},
+      {"Nguyen2023_Exp_IV", 6.605e-05, 1.3e-04},
+      {"Nguyen2023_Exp_IX", -1.347e-04, 2.7e-04},
+      {"Nguyen2023_Exp_V", 5.059e-05, 1.0e-04},
+      {"Nguyen2023_Exp_VI", -1.854e-05, 3.7e-05},
+      {"Nguyen2023_Exp_VII", -9.475e-05, 1.9e-04},
+      {"Nguyen2023_Exp_VIII", -1.153e-04, 2.3e-04},
+      {"Nguyen2023_Exp_X", -1.289e-04, 2.6e-04},
+      {"Nguyen2024_A0", 1.283e-05, 2.6e-05},
+      {"Nguyen2024_B0", -9.108e-05, 1.8e-04},
+      {"Perez2019_A", -4.027e-05, 8.1e-05},
+      {"Perez2019_B", -4.538e-05, 9.1e-05},
+      {"Perez2019_C1", -5.005e-05, 1.0e-04},
+      {"Perez2019_CaseStudy_Base", -4.208e-05, 8.4e-05},
+      {"Perez2019_CaseStudy_Base_LPP", -2.154e-05, 4.3e-05},
+      {"Perez2019_D1", -6.276e-05, 1.3e-04},
+      {"Perez2019_E", -7.755e-05, 1.6e-04},
+      {"Perez2019_F", -7.816e-05, 1.6e-04},
+      {"Streb2021_A1", -7.475e-07, 1.0e-05},
+      {"Streb2021_A2", 1.080e-05, 2.2e-05},
+      {"Streb2021_A3", 8.561e-11, 1.0e-05},
+      {"Streb2021_A4", 1.193e-05, 2.4e-05},
+      {"Streb2021_A5", 2.337e-05, 4.7e-05},
+      {"Streb2021_A6", 9.209e-06, 1.8e-05},
+      {"Streb2021_A7", 5.913e-06, 1.2e-05},
+      {"Streb2021_B1", 9.306e-06, 1.9e-05},
+      {"Streb2021_B2", 2.040e-05, 4.1e-05},
+      {"Vysyaraju2024_PSA_exp1", 2.500e-03, 5.0e-03},
+      {"Ward2022_Q100ccm", 7.091e-07, 1.0e-05},
+      {"Ward2022_Q200ccm", 1.496e-08, 1.0e-05},
+      {"Ward2022_Q50ccm", 3.699e-04, 7.4e-04},
+      {"Ward2024", -1.589e-04, 3.2e-04},
+      {"WardPini2022_13X_PL003", -1.396e-02, 2.8e-02},
+      {"WardPini2022_ZIF36FRL_PL007", -2.427e-03, 4.9e-03},
+    };
+    // clang-format on
+  }  // namespace
+
+  TEST(CycleEnergyBalanceDecks, ShortRunMatchesTheRegressionTable) {
+    const std::filesystem::path dir = std::filesystem::current_path() / ".." / "examples" / "decks";
+    std::vector<std::string> decks;
+    for (const auto& e : std::filesystem::directory_iterator(dir))
+      if (e.path().extension() == ".json") decks.push_back(e.path().stem().string());
+    std::sort(decks.begin(), decks.end());
+    const bool survey = std::getenv("ADSIM_ENERGY_BALANCE_SURVEY") != nullptr;
+    for (const auto& deck : decks) {
+      SCOPED_TRACE(deck);
+      const DeckBound* row = nullptr;
+      for (const auto& r : kShippedDecks)
+        if (deck == r.deck) row = &r;
+      if (!survey && !row) {
+        ADD_FAILURE() << deck << ": not in the regression table";
+        continue;
+      }
+      Simulation sim = Simulation::FromFile((dir / (deck + ".json")).string());
+      sim.Data().settings.css.method_ = CSSMethod::NONE;
+      RunOptions options;
+      options.cycles = 2;
+      sim.Run(options);
+      ASSERT_TRUE(sim.HasResults());
+      const int cycle = sim.LastCycle();
+      const double e = ComputeCycleEnergyBalance(sim.Log(), sim.Boundaries(), cycle, KPIIntegration::QUADRATURE).error;
+      if (survey) {
+        std::printf("      {\"%s\", %.3e, ...},\n", deck.c_str(), e);
+        continue;
+      }
+      if (std::isnan(row->measured)) {
+        EXPECT_TRUE(std::isnan(e)) << "error " << e;
+      } else {
+        ASSERT_TRUE(std::isfinite(e));
+        EXPECT_LE(std::abs(e), row->bound) << "measured " << row->measured;
+      }
+      for (const auto& c : sim.KPIs(cycle)) {
+        if (std::isnan(e)) EXPECT_TRUE(std::isnan(c.energy_balance_error));
+        else EXPECT_DOUBLE_EQ(c.energy_balance_error, e);
+      }
+    }
   }
 
 }  // namespace adsim

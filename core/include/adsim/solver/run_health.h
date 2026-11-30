@@ -164,9 +164,10 @@ namespace adsim {
     static constexpr double kLiquidVolumeFraction = 0.01;
     // |cycle energy balance| [-] (CycleEnergyBalance, kpi_history.h), with the
     // stuck rule of MASS_BALANCE_STUCK (kStuckWindow, kStuckStateChange,
-    // kStuckRate). From the errors measured on the shipped decks
-    // (docs/run-health.md).
-    static constexpr double kEnergyBalance = 2e-2;
+    // kStuckRate). The shipped decks give at most 1.3e-3 once their state has
+    // settled (Vysyaraju 2024; docs/run-health.md); an inert bed with a 50 K
+    // inlet step gives 1e-2 on 40 cells.
+    static constexpr double kEnergyBalance = 1e-2;
   };
 
   struct RunHealthWarning {
