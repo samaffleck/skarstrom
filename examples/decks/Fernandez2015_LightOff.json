@@ -626,7 +626,7 @@
                             "cereal_class_version": 2,
                             "Reactions": [
                                 {
-                                    "cereal_class_version": 1,
+                                    "cereal_class_version": 2,
                                     "Name": "Combustion",
                                     "ID": 1,
                                     "Stoichiometry": [
@@ -813,7 +813,9 @@
                                             "Expression": "3",
                                             "DisplayUnitIndex": 0
                                         }
-                                    }
+                                    },
+                                    "Step_Scope": 0,
+                                    "Steps": []
                                 }
                             ],
                             "Next_Reaction_ID": 1,
