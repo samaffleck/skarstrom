@@ -70,6 +70,18 @@
 //    passes kSupersaturation; its value is the gas measure when the gas itself
 //    is supersaturated, else the wall measure, and its message names the measure, the component, the cell (and its height), the step
 //    and the time.
+//  * LIQUID_HOLDUP: the liquid hold-up on the solid (condensation.holdup)
+//    grew past what the model can carry: it does not drain, does not reduce
+//    the gas void and does not block adsorption. Two measures over the
+//    cycle's logged times and the packed cells: (a) L / L_max, with L_max
+//    the condensation.holdup.max_holdup leaf or, at 0 (auto), the pore
+//    volume the adsorbed phase does not fill, (1 - eb) ep rho_L,sat(T) -
+//    rho_b q of the condensing component, floored at 0; and (b) the liquid
+//    volume fraction of the bed's void, L / rho_L,sat(T) / et. T is the solid
+//    temperature. The warning fires when (a) passes kLiquidHoldupRatio or
+//    (b) passes kLiquidVolumeFraction; its value is the measure that passed,
+//    (a) first, and its message names the measure, the component, the cell,
+//    the step and the time. Only for a deck with the hold-up on.
 //
 // No check depends on how many cycles of series and profiles the log keeps
 // (settings.max_cycles_to_keep).
@@ -97,7 +109,8 @@ namespace adsim {
     MassBalanceStuck,
     StepRetries,
     ReactionStiff,
-    Supersaturation
+    Supersaturation,
+    LiquidHoldup
   };
 
   // The codes, in RunHealthCheck order.
@@ -106,7 +119,8 @@ namespace adsim {
     "MASS_BALANCE_STUCK",
     "STEP_RETRIES",
     "REACTION_STIFF",
-    "SUPERSATURATION"
+    "SUPERSATURATION",
+    "LIQUID_HOLDUP"
   };
   const char* RunHealthCode(RunHealthCheck check);
 
@@ -129,6 +143,10 @@ namespace adsim {
     static constexpr double kReactionStiffStep = 1e-4;    // accepted step size [s]
     static constexpr long kReactionStiffMinSteps = 100;   // such steps in one cycle step
     static constexpr double kSupersaturation = 1.0;       // relative saturation y P / p_sat [-]
+    static constexpr double kLiquidHoldupRatio = 1.0;     // L / L_max [-]
+    // Liquid volume fraction of the bed's void, L / rho_L / et [-]. A stated
+    // threshold, to be tuned against measured in-bed condensation.
+    static constexpr double kLiquidVolumeFraction = 0.01;
   };
 
   struct RunHealthWarning {
@@ -140,7 +158,8 @@ namespace adsim {
     int step = -1;                    // 0-based step index; -1 when not one step
     std::string step_name;
     std::string component;            // MASS_BALANCE_STUCK: the component; REACTION_STIFF: the near-zero one;
-                                      // SUPERSATURATION: the supersaturated one
+                                      // SUPERSATURATION: the supersaturated one;
+                                      // LIQUID_HOLDUP: the condensing one
     std::string reaction;             // REACTION_STIFF: the reaction's name
     std::vector<std::string> suspects;  // what to look at first
     std::string hint;                 // what to try
@@ -162,6 +181,10 @@ namespace adsim {
     // and at the wall temperature; NaN when no component can condense.
     double supersaturation_gas = std::numeric_limits<double>::quiet_NaN();
     double supersaturation_wall = std::numeric_limits<double>::quiet_NaN();
+    // LIQUID_HOLDUP: the largest L / L_max and the largest liquid volume
+    // fraction L / rho_L,sat / et over the packed cells; NaN without a hold-up.
+    double liquid_holdup_ratio = std::numeric_limits<double>::quiet_NaN();
+    double liquid_volume_fraction = std::numeric_limits<double>::quiet_NaN();
   };
 
   struct RunHealthReport {

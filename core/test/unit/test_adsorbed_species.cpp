@@ -27,6 +27,7 @@
 #include <gtest/gtest.h>
 
 #include <cereal/archives/json.hpp>
+#include <cereal/external/rapidjson/document.h>
 
 #include "adsim/equations/reaction_kinds.h"
 #include "adsim/math/constants.h"
@@ -409,6 +410,47 @@ TEST(AdsorbedSpeciesDeck, ExpressionReadsAGasComponentOutsideItsStoichiometry) {
   err.clear();
   EXPECT_FALSE(ReactionChecks(d.adsorbent_directory, d.bed, d.fluid, err));
   EXPECT_NE(err.find("uses Helium, which is not a component of the deck"), std::string::npos) << err;
+}
+
+TEST(AdsorbedSpeciesDeck, RegistryLeavesOutTheRateModelOfAReactionOnlyLoading) {
+  // A reaction-only loading (Inert isotherm, a reaction names the adsorbed
+  // species) ignores its rate model: the registry lists no kinetics[C] entry
+  // for it, as the deck view shows none. A pair that is not reaction-only
+  // keeps its entries.
+  Dfm b;
+  Build(b);
+  UserData& d = b.sim.Data();
+  build::SetIsotherm(d, b.dfm, "inert", {N2, CO2, H2O, H2, CH4});
+  build::SetIsotherm(d, b.sorbent, "inert", {N2, CO2, H2O, H2, CH4});
+  b.sim.RefreshParameters();
+  auto& reg = b.sim.Parameters();
+  for (const auto& c : {CO2, H2O}) {
+    EXPECT_EQ(reg.Find("adsorbent[DFM].kinetics[" + c + "].k"), nullptr) << c;
+    for (const auto& p : reg.All()) EXPECT_EQ(p.Path().find("adsorbent[1].kinetics[" + c + "]"), std::string::npos) << p.Path();
+  }
+  EXPECT_NE(reg.Find("adsorbent[DFM].kinetics[Methane].k"), nullptr);   // not named by a reaction
+  EXPECT_NE(reg.Find("adsorbent[Sorbent].kinetics[CarbonDioxide].k"), nullptr);  // another solid
+
+  // Every registry path is in the deck view exactly once.
+  rapidjson::Document view;
+  view.Parse(DeckView(d).c_str());
+  ASSERT_FALSE(view.HasParseError());
+  std::map<std::string, int> seen;
+  std::function<void(const rapidjson::Value&)> walk = [&](const rapidjson::Value& v) {
+    if (v.IsObject()) {
+      if (v.HasMember("path") && v["path"].IsString() && v.HasMember("value")) ++seen[v["path"].GetString()];
+      for (auto it = v.MemberBegin(); it != v.MemberEnd(); ++it) walk(it->value);
+    } else if (v.IsArray()) {
+      for (const auto& e : v.GetArray()) walk(e);
+    }
+  };
+  walk(view);
+  for (const auto& p : reg.All()) EXPECT_EQ(seen[p.Path()], 1) << p.Path();
+
+  // An isotherm that is not inert makes the pair an ordinary one again.
+  build::SetIsotherm(d, b.dfm, "henry", {CO2});
+  b.sim.RefreshParameters();
+  EXPECT_NE(b.sim.Parameters().Find("adsorbent[DFM].kinetics[CarbonDioxide].k"), nullptr);
 }
 
 TEST(AdsorbedSpeciesDeck, EditCascades) {

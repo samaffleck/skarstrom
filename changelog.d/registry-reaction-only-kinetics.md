@@ -1,0 +1,2 @@
+### Fixed — rate-model entries of a reaction-only loading
+- The parameter registry no longer lists `adsorbent[ID].kinetics[C].*` for a reaction-only loading (an `inert` isotherm whose adsorbed species a reaction of the solid names). The engine ignores that rate model, and the deck view already hid these entries. The registry and the deck view now agree, and the entries no longer appear in `skarstrom params`, sweeps or `--set` (#370).

@@ -50,6 +50,7 @@ namespace adsim {
 			return;
 		components_.erase(std::find(components_.begin(), components_.end(), component_name));
 		wall_film_.SetEnabled(component_name, false);
+		holdup_.SetEnabled(component_name, false);
 	}
 
 	void Fluid::Initialise(InitialConditions& ic) {
@@ -98,6 +99,7 @@ namespace adsim {
 			return false;
 		}
 		if (!WallFilmChecks(error_message)) return false;
+		if (!HoldupChecks(error_message)) return false;
 
 		return true;
 	}
@@ -130,6 +132,49 @@ namespace adsim {
 		if (!(wall_film_.evaporation_holdup.Get() > 0.0)) {
 			error_message += "The wall film evaporation hold-up (condensation.wall_film.evaporation_holdup) must be "
 			                 "positive. ";
+			return false;
+		}
+		return true;
+	}
+
+	bool Fluid::HoldupChecks(std::string& error_message) const {
+		if (!holdup_.Any()) return true;
+		if (holdup_.components.size() > 1) {
+			error_message += "Only one component can condense on the solid (condensation.holdup.enabled), not " +
+			                 std::to_string(holdup_.components.size()) + ". ";
+			return false;
+		}
+		const std::string& c = holdup_.components.front();
+		if (!IsComponentInList(c)) {
+			error_message += "The liquid hold-up component " + c + " is not a component of the deck. ";
+			return false;
+		}
+		if (wall_film_.Any() && !wall_film_.Enabled(c)) {
+			error_message += "The wall film (" + wall_film_.components.front() + ") and the liquid hold-up (" + c +
+			                 ") must condense the same component. ";
+			return false;
+		}
+		const ComponentProperties* props = FindComponentProperties(c);
+		if (!props || !props->p_sat.valid) {
+			error_message += c + " has no saturation curve, so it cannot condense on the solid. ";
+			return false;
+		}
+		if (!FindLiquidProperties(c)) {
+			error_message += c + " has no liquid data (heat capacity, density), so it cannot condense on the solid. ";
+			return false;
+		}
+		if (!(holdup_.rate_multiplier.Get() > 0.0)) {
+			error_message += "The liquid hold-up rate multiplier (condensation.holdup.rate_multiplier) must be positive. ";
+			return false;
+		}
+		if (!(holdup_.evaporation_holdup.Get() > 0.0)) {
+			error_message += "The liquid hold-up evaporation hold-up (condensation.holdup.evaporation_holdup) must be "
+			                 "positive. ";
+			return false;
+		}
+		if (!(holdup_.max_holdup.Get() >= 0.0)) {
+			error_message += "The maximum liquid hold-up (condensation.holdup.max_holdup) must not be negative "
+			                 "(0 = auto). ";
 			return false;
 		}
 		return true;

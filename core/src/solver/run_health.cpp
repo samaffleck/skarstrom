@@ -8,6 +8,7 @@
 #include "adsim/solver/run_health.h"
 #include "adsim/equations/reaction_kinds.h"
 #include "adsim/objects/component_properties.h"
+#include "adsim/objects/liquid_properties.h"
 #include "adsim/objects/reaction.h"
 #include "adsim/objects/user_data.h"
 #include "adsim/solver/coupled_solver.h"
@@ -60,6 +61,7 @@ namespace adsim {
         case RunHealthCheck::StepRetries:      return on.step_retries;
         case RunHealthCheck::ReactionStiff:    return on.reaction_stiff;
         case RunHealthCheck::Supersaturation:  return on.supersaturation;
+        case RunHealthCheck::LiquidHoldup:     return on.liquid_holdup;
       }
       return true;
     }
@@ -170,6 +172,72 @@ namespace adsim {
       }
     }
 
+    // LIQUID_HOLDUP: the largest value of one measure over one cycle, and where.
+    struct HoldupPeak {
+      double value = std::numeric_limits<double>::quiet_NaN();
+      int step = -1;
+      int cell = -1;
+      double time = 0.0;     // [s] since the step start
+      double holdup = 0.0;   // L [mol/m3]
+      double limit = 0.0;    // L_max [mol/m3] for (a); rho_L,sat et [mol/m3] for (b)
+    };
+
+    // The two LIQUID_HOLDUP measures of one logged cycle (see the header
+    // comment), over the packed cells. Nothing without a hold-up.
+    void LiquidHoldup(const UserData& data, const EquationLog& log, int cycle, HoldupPeak& ratio,
+                      HoldupPeak& volume) {
+      const auto& holdup = data.fluid.holdup_;
+      if (!holdup.Any()) return;
+      const std::string& c = holdup.components.front();
+      const LiquidProperties* liquid = FindLiquidProperties(c);
+      if (!liquid) return;
+      const auto& sim_log = log.GetSimulationLog();
+      const auto it = sim_log.find(cycle);
+      if (it == sim_log.end()) return;
+      const auto& dv = data.state.domain_vectors;
+      const std::vector<int>& cells = log.GetDomain().bed_cell_indices;
+      const double max_holdup = holdup.max_holdup.Get();
+      // Below the hold-up's absolute tolerance the bed is dry (round-off only).
+      constexpr double kDry = 1e-6;  // [mol/m3]
+      auto offer = [](HoldupPeak& peak, double v, int step, int cell, double t, double L, double limit) {
+        if (!std::isfinite(v) || (!std::isnan(peak.value) && v <= peak.value)) return;
+        peak = {v, step, cell, t, L, limit};
+      };
+      for (const auto& [step, entry] : it->second) {
+        const auto Lv = entry.variables.find(VariableType::LIQUID_HOLDUP);
+        if (Lv == entry.variables.end()) continue;
+        auto Tv = entry.variables.find(VariableType::SOLID_TEMPERATURE);
+        if (Tv == entry.variables.end()) Tv = entry.variables.find(VariableType::TEMPERATURE);
+        if (Tv == entry.variables.end()) continue;
+        const std::vector<Var1D>* Q = nullptr;
+        if (const auto ci = entry.component_variables.find(c); ci != entry.component_variables.end())
+          if (const auto qi = ci->second.find(ComponentVariableType::ADSORBED_CONCENTRATION); qi != ci->second.end())
+            Q = &qi->second.values;
+        const auto& times = entry.step_data.times;
+        const size_t rows = std::min(Lv->second.values.size(), Tv->second.values.size());
+        for (size_t r = 0; r < rows; ++r) {
+          const auto& L = Lv->second.values[r];
+          const auto& T = Tv->second.values[r];
+          const Var1D* q = Q && r < Q->size() ? &(*Q)[r] : nullptr;
+          const double t = r < times.size() ? times[r] - times.front() : 0.0;
+          for (int i : cells) {
+            if (i < 0 || i >= static_cast<int>(L.size()) || i >= static_cast<int>(T.size())) continue;
+            if (!(L[i] > kDry)) continue;
+            const double rho_L = LiquidMolarDensitySat(*liquid, T[i]);
+            double limit = max_holdup;
+            if (!(limit > 0.0)) {
+              // Auto: the pore volume the adsorbed phase does not fill.
+              const double qi = q && i < static_cast<int>(q->size()) ? std::max((*q)[i], 0.0) : 0.0;
+              limit = std::max((1.0 - dv.eb[i]) * dv.ep[i] * rho_L - dv.bulk_density[i] * qi, 0.0);
+            }
+            offer(ratio, L[i] / std::max(limit, kDry), step, i, t, L[i], limit);
+            if (rho_L > 0.0 && dv.et[i] > 0.0)
+              offer(volume, L[i] / rho_L / dv.et[i], step, i, t, L[i], rho_L * dv.et[i]);
+          }
+        }
+      }
+    }
+
     // Height of the centre of cell i above the column's bottom face [m]
     // (ghost cells have no width in the sum).
     double CellHeight(const UserData& data, int i) {
@@ -272,7 +340,10 @@ namespace adsim {
     w.code = RunHealthCode(w.check);
     for (auto& existing : report_.warnings) {
       if (existing.check != w.check) continue;
-      if (w.value > existing.value) existing = std::move(w);
+      // Ranked by value / threshold: the same order as the value for every
+      // check with one threshold, and one scale for LIQUID_HOLDUP's two.
+      const auto rank = [](const RunHealthWarning& x) { return x.threshold > 0.0 ? x.value / x.threshold : x.value; };
+      if (rank(w) > rank(existing)) existing = std::move(w);
       return;
     }
     report_.warnings.push_back(std::move(w));
@@ -295,6 +366,11 @@ namespace adsim {
       Supersaturation(data, eq_log, cycle, sat_gas, sat_wall);
     m.supersaturation_gas = sat_gas.value;
     m.supersaturation_wall = sat_wall.value;
+    HoldupPeak holdup_ratio, holdup_volume;
+    if (Enabled(data.settings.warnings_, RunHealthCheck::LiquidHoldup))
+      LiquidHoldup(data, eq_log, cycle, holdup_ratio, holdup_volume);
+    m.liquid_holdup_ratio = holdup_ratio.value;
+    m.liquid_volume_fraction = holdup_volume.value;
     m.steps = at_end.num_steps - at_start.num_steps;
     m.rejected = (at_end.num_err_test_fails - at_start.num_err_test_fails)
                + (at_end.num_conv_fails - at_start.num_conv_fails)
@@ -420,6 +496,47 @@ namespace adsim {
       if (at_wall) msg << " (in the gas: " << Num(sat_gas.value) << ")";
       else if (std::isfinite(sat_wall.value)) msg << " (at the wall temperature: " << Num(sat_wall.value) << ")";
       msg << ". " << w.hint;
+      w.message = msg.str();
+      Offer(std::move(w));
+    }
+
+    // (e) The liquid hold-up on the solid past what the model can carry.
+    const bool ratio_over = holdup_ratio.value > T::kLiquidHoldupRatio;
+    const bool volume_over = holdup_volume.value > T::kLiquidVolumeFraction;
+    if (ratio_over || volume_over) {
+      // (a) first: the ratio to L_max when it passed, else the volume fraction.
+      const HoldupPeak& peak = ratio_over ? holdup_ratio : holdup_volume;
+      RunHealthWarning w;
+      w.check = RunHealthCheck::LiquidHoldup;
+      w.value = peak.value;
+      w.threshold = ratio_over ? T::kLiquidHoldupRatio : T::kLiquidVolumeFraction;
+      w.cycle = cycle;
+      w.step = peak.step;
+      w.step_name = StepName(data, w.step);
+      w.component = data.fluid.holdup_.components.front();
+      const double z = CellHeight(data, peak.cell);
+      const std::string where = "cell " + std::to_string(peak.cell)
+                                + (std::isfinite(z) ? " (z = " + Num(z) + " m)" : std::string{});
+      const bool auto_max = !(data.fluid.holdup_.max_holdup.Get() > 0.0);
+      w.suspects = { "the " + w.component + " content and temperature of the feed and of initial.y",
+                     "a cold bed, jacket or ambient in step \"" + w.step_name + "\" (" + where + ")",
+                     std::string(ratio_over ? (auto_max ? "condensation.holdup.max_holdup (0 = auto: the free pore volume)"
+                                                        : "condensation.holdup.max_holdup")
+                                            : "the model's range: the liquid takes no gas volume"),
+                     "the model's range: the liquid hold-up does not drain or block adsorption" };
+      w.hint = "The liquid hold-up is larger than the model can carry: it does not drain, does not take gas "
+               "volume and does not block adsorption, so results after this point are not physical. Lower the "
+               + w.component + " content of the feed or raise the bed temperature; see docs/run-health.md.";
+      std::ostringstream msg;
+      msg << "Warning: the liquid " << w.component << " hold-up on the solid ";
+      if (ratio_over)
+        msg << "reaches " << Num(w.value) << " times its maximum (L = " << Num(peak.holdup) << " mol/m3, L_max = "
+            << Num(peak.limit) << " mol/m3" << (auto_max ? ", auto" : "") << ")";
+      else
+        msg << "fills " << Num(100.0 * w.value) << " % of the bed's void (L = " << Num(peak.holdup)
+            << " mol/m3, more than " << Num(100.0 * w.threshold) << " %)";
+      msg << " in " << where << ", step \"" << w.step_name << "\" of cycle " << cycle + 1 << ", t = "
+          << Num(peak.time, 4) << " s. " << w.hint;
       w.message = msg.str();
       Offer(std::move(w));
     }

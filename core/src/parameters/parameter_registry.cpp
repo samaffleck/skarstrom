@@ -234,6 +234,10 @@ namespace adsim {
                 "warn when a component's partial pressure passes its saturation pressure (SUPERSATURATION)",
                 [](const UserData& u) { return u.settings.warnings_.supersaturation; },
                 [](UserData& u, bool b) { u.settings.warnings_.supersaturation = b; }),
+      BoolField("settings", "warn_liquid_holdup",
+                "warn when the liquid hold-up on the solid passes what the model can carry (LIQUID_HOLDUP)",
+                [](const UserData& u) { return u.settings.warnings_.liquid_holdup; },
+                [](UserData& u, bool b) { u.settings.warnings_.liquid_holdup = b; }),
 
       // css (cyclic steady state)
       IntField("css", "method", "CSS method",
@@ -919,6 +923,8 @@ namespace adsim {
       Emplace("initial.velocity", "", "initial", "initial", "initial velocity", "m/s", ic.velocity, -10.0, 10.0);
       Emplace("initial.wall_liquid_film", "", "initial", "initial", "initial wall liquid film", "mol/m2",
               ic.wall_liquid_film, 0.0, 100.0);
+      Emplace("initial.liquid_holdup", "", "initial", "initial", "initial liquid hold-up on the solid", "mol/m3",
+              ic.liquid_holdup, 0.0, 1e4);
       for (auto& [component, yi] : ic.mole_fraction)
         Emplace("initial.y[" + component + "]", "", "initial", "initial", component + " initial mole fraction", "-",
                 yi, 0.0, 1.0);
@@ -955,7 +961,7 @@ namespace adsim {
       }
     }
 
-    // ---- condensation on the wall (Fluid::wall_film_) ----------------------
+    // ---- condensation on the wall and the solid (Fluid::wall_film_, holdup_)
     void AddCondensation(Fluid& fluid) {
       WallFilmCondensation& film = fluid.wall_film_;
       for (const auto& component : fluid.components_) {
@@ -970,6 +976,24 @@ namespace adsim {
               "wall film mass-transfer rate multiplier", "-", film.rate_multiplier, 0.1, 10.0);
       Emplace("condensation.wall_film.evaporation_holdup", "", "fluid", "condensation",
               "wall film evaporation hold-up", "mol/m2", film.evaporation_holdup, 1e-5, 1e-1);
+
+      // Condensation on the solid: the liquid hold-up (Fluid::holdup_).
+      LiquidHoldupCondensation& holdup = fluid.holdup_;
+      for (const auto& component : fluid.components_) {
+        auto& p = Add(Info("condensation.holdup.enabled[" + component + "]", "", "fluid", "condensation",
+                           component + " condenses on the solid (liquid hold-up)", "-", ParameterKind::Boolean,
+                           std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN()));
+        LiquidHoldupCondensation* h = &holdup;
+        p.get_bool_ = [h, component] { return h->Enabled(component); };
+        p.set_bool_ = [h, component](bool on) { h->SetEnabled(component, on); };
+      }
+      Emplace("condensation.holdup.rate_multiplier", "", "fluid", "condensation",
+              "liquid hold-up mass-transfer rate multiplier", "-", holdup.rate_multiplier, 0.1, 1000.0);
+      Emplace("condensation.holdup.evaporation_holdup", "", "fluid", "condensation",
+              "liquid hold-up evaporation hold-up", "mol/m3", holdup.evaporation_holdup, 1e-5, 1.0);
+      Emplace("condensation.holdup.max_holdup", "", "fluid", "condensation",
+              "maximum liquid hold-up for the LIQUID_HOLDUP warning (0 = auto)", "mol/m3", holdup.max_holdup, 0.0,
+              1e5);
     }
 
     void AddLayer(MixedAdsorbentLayer& layer, AdsorbentDirectory& dir) {
@@ -1179,6 +1203,13 @@ namespace adsim {
 
       for (auto& [component, mtm] : source.mass_transfer_models_) {
         if (!mtm || !mtm->mtc_model_) continue;
+        // A reaction-only loading (Inert isotherm, a reaction of the solid
+        // names the adsorbed species) ignores its rate model: no entries, as
+        // the deck view hides them.
+        if (const auto iso = source.IsothermMap().find(component);
+            iso != source.IsothermMap().end() && iso->second == IsothermType::INERT &&
+            ads.reaction_source_.NamesAdsorbed(component))
+          continue;
         auto* mtc = mtm->mtc_model_.get();
         const std::string sub = an + ", " + component;
         const std::string kp = "kinetics[" + component + "].";

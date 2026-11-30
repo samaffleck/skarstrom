@@ -95,7 +95,7 @@ $$
 \frac{\partial q_{k,C}}{\partial t} = J_{k,C} + R_{k,C}, \qquad R_{k,C} = \sum_r \nu_{r,C^*}\, \eta_{k,r}\, r_{k,r} \qquad [\text{mol kg}^{-1}\,\text{s}^{-1}]
 $$
 
-$J$ is the transfer flux of the pair's rate model and isotherm (see [Kinetic Models](kinetic-models.md)). When the isotherm of the pair is `inert`, there is no transfer flux ($J = 0$): the loading changes only through the reactions (a **reaction-only loading**). Such a pair is an unknown of the run only when a reaction of the solid names its adsorbed species, and its rate model is then ignored. With another isotherm, $J$ and $R$ add: physisorption and the reaction run in parallel, which the deck checks report as a warning.
+$J$ is the transfer flux of the pair's rate model and isotherm (see [Kinetic Models](kinetic-models.md)). When the isotherm of the pair is `inert`, there is no transfer flux ($J = 0$): the loading changes only through the reactions (a **reaction-only loading**). Such a pair is an unknown of the run only when a reaction of the solid names its adsorbed species, and its rate model is then ignored. The registry then lists none of its `kinetics[<C>].*` entries, and the deck view shows none. With another isotherm, $J$ and $R$ add: physisorption and the reaction run in parallel, which the deck checks report as a warning.
 
 The source of component $i$ in the gas balances becomes its net generation over both phases,
 

@@ -290,6 +290,8 @@ namespace adsim {
 
     // The wall liquid film (only when a component condenses on the wall).
     if (state.HasWallFilm()) log_var(VariableType::WALL_LIQUID_FILM, state.wall_liquid_film.var);
+    // The liquid hold-up on the solid (only when a component condenses on it).
+    if (state.HasLiquidHoldup()) log_var(VariableType::LIQUID_HOLDUP, state.liquid_holdup.var);
 
     // Reactions: the heat, each component's source and each reaction's rate
     // on each solid (only for a deck with reactions).
@@ -1215,6 +1217,7 @@ namespace adsim {
       case VariableType::PARTICLE_HEAT_TRANSFER_COEFFICIENT: return "[W/(m^3.K)]";
       case VariableType::REACTION_HEAT: return "[J/(m^3.s)]";
       case VariableType::WALL_LIQUID_FILM: return "[mol/m^2]";
+      case VariableType::LIQUID_HOLDUP: return "[mol/m^3]";
       default: return "[-]";
     }
   }

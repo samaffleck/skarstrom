@@ -16,6 +16,7 @@
 
 #include "../src/pch.h"
 #include "adsim/solver/run_health.h"
+#include "adsim/equations/isotherm.h"
 #include "adsim/solver/coupled_solver.h"
 #include "adsim/objects/manifests.h"
 #include "adsim/simulation.h"
@@ -313,6 +314,105 @@ namespace adsim {
     const auto messages = Run(solver);
     EXPECT_EQ(Find(solver.GetRunHealth()), nullptr);
     for (const auto& m : messages) EXPECT_EQ(m.find("supersaturated"), std::string::npos) << m;
+  }
+
+  // LIQUID_HOLDUP: a closed bed of saturated humid nitrogen on an inert
+  // packing that starts wet (initial.liquid_holdup): the hold-up stays near
+  // its initial value, so the measures are set by L0, L_max and the pore
+  // volume. At 300 K rho_L,sat(water) = 55.3 kmol/m3.
+  class LiquidHoldupRunTest : public UserDataTest {
+  protected:
+    void Build(double L0, double max_holdup, double ep) {
+      AddComponents({ "Water", "Nitrogen" });
+      const double y_sat = SaturationPressure("Water", 300.0) / 1.0e5;
+      AddInitialConditions(1.0e5, 300, 300, { {"Water", y_sat}, {"Nitrogen", 1.0 - y_sat} });
+      auto [layer_id, ads_id] = AddLayer("Inert");
+      GetLayer(layer_id).domain_.n_cells = 10;
+      GetLayer(layer_id).domain_.length = 0.2;
+      GetAdsorbent(ads_id).ep_ = ep;
+      AddConstantInternalHeatTransferCoefficientModel(0.0, layer_id);
+      AddConstantExternalHeatTransferCoefficientModel(0.0, layer_id);
+      data.fluid.holdup_.SetEnabled("Water", true);
+      data.fluid.holdup_.max_holdup = max_holdup;
+      data.ic.liquid_holdup = L0;
+      AddStep("Hold", 10.0);
+      AddClosedBC(BoundaryLocation::BOTTOM, "Hold");
+      AddClosedBC(BoundaryLocation::TOP, "Hold");
+      ConfigureCycle(2);
+      data.settings.css.method_ = CSSMethod::NONE;
+    }
+    std::vector<std::string> Run(CoupledSolver& solver) {
+      std::string error;
+      EXPECT_TRUE(data.PerformChecks(error)) << error;
+      std::vector<std::string> messages;
+      solver.SetLogLevel(LogLevel::LOW);
+      solver.SetMessageCallback([&messages](LogLevel, const std::string& msg) { messages.push_back(msg); });
+      EXPECT_GE(solver.IntegrateCycle(data.cycle, false), 0);
+      return messages;
+    }
+    static const RunHealthWarning* Find(const RunHealthReport& r) {
+      for (const auto& w : r.warnings)
+        if (w.check == RunHealthCheck::LiquidHoldup) return &w;
+      return nullptr;
+    }
+  };
+
+  TEST_F(LiquidHoldupRunTest, SmallHoldupIsSilent) {
+    Build(1.0, 0.0, 0.37);  // auto L_max = 0.63 * 0.37 * 55.3e3 = 12.9e3 mol/m3
+    CoupledSolver solver{ data };
+    Run(solver);
+    const auto& report = solver.GetRunHealth();
+    EXPECT_EQ(Find(report), nullptr);
+    ASSERT_EQ(report.cycles.size(), 2u);
+    EXPECT_NEAR(report.cycles.back().liquid_holdup_ratio, 1.0 / 12.9e3, 1e-5);
+    EXPECT_LT(report.cycles.back().liquid_volume_fraction, 1e-4);
+  }
+
+  TEST_F(LiquidHoldupRunTest, HoldupOverTheMaximumFires) {
+    Build(5.0, 1.0, 0.37);
+    CoupledSolver solver{ data };
+    const auto messages = Run(solver);
+    const RunHealthWarning* w = Find(solver.GetRunHealth());
+    ASSERT_NE(w, nullptr);
+    EXPECT_EQ(w->code, "LIQUID_HOLDUP");
+    EXPECT_EQ(w->component, "Water");
+    EXPECT_NEAR(w->value, 5.0, 0.05);
+    EXPECT_EQ(w->threshold, RunHealthThresholds::kLiquidHoldupRatio);
+    EXPECT_EQ(w->step_name, "Hold");
+    EXPECT_NE(w->message.find("times its maximum"), std::string::npos) << w->message;
+    EXPECT_NE(w->message.find("cell "), std::string::npos) << w->message;
+    EXPECT_FALSE(solver.GetRunHealth().Healthy());
+    EXPECT_EQ(std::count(messages.begin(), messages.end(), w->message), 1);
+  }
+
+  TEST_F(LiquidHoldupRunTest, AutoMaximumIsTheFreePoreVolume) {
+    Build(50.0, 0.0, 0.001);  // auto L_max = 0.63 * 0.001 * 55.3e3 = 34.9 mol/m3
+    CoupledSolver solver{ data };
+    Run(solver);
+    const RunHealthWarning* w = Find(solver.GetRunHealth());
+    ASSERT_NE(w, nullptr);
+    EXPECT_NEAR(w->value, 50.0 / 34.9, 0.03);
+    EXPECT_NE(w->message.find("auto"), std::string::npos) << w->message;
+  }
+
+  TEST_F(LiquidHoldupRunTest, LiquidFillingTheVoidFires) {
+    Build(500.0, 1e5, 0.37);  // 500 / 55.3e3 / 0.603 = 1.5 % of the void
+    CoupledSolver solver{ data };
+    Run(solver);
+    const RunHealthWarning* w = Find(solver.GetRunHealth());
+    ASSERT_NE(w, nullptr);
+    EXPECT_EQ(w->threshold, RunHealthThresholds::kLiquidVolumeFraction);
+    EXPECT_NEAR(w->value, 0.015, 0.001);
+    EXPECT_NE(w->message.find("of the bed's void"), std::string::npos) << w->message;
+  }
+
+  TEST_F(LiquidHoldupRunTest, SwitchedOffIsNotReported) {
+    Build(5.0, 1.0, 0.37);
+    data.settings.warnings_.liquid_holdup = false;
+    CoupledSolver solver{ data };
+    Run(solver);
+    EXPECT_EQ(Find(solver.GetRunHealth()), nullptr);
+    EXPECT_TRUE(std::isnan(solver.GetRunHealth().cycles.back().liquid_holdup_ratio));
   }
 
   TEST(RunHealth, EveryCodeHasASwitchedManifestEntry) {
