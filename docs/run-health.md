@@ -190,6 +190,7 @@ was measured on all 60 bundled example decks, and the table gives its margin all
 | `STEP_RETRIES` | rejected attempts per accepted step, per cycle | 0.078 (Perez2019_B) | 0.25 | 3.2 |
 | `REACTION_STIFF` | steps shorter than $10^{-4}$ s at a reacting cell, per cycle step | 0 (no example deck has a reaction) | 100 | |
 | `SUPERSATURATION` | relative saturation $y_i P / p_{sat,i}(T)$, gas or wall | 0.49 (Illustrative_Humid_DAC_Breakthrough, water) | 1 | 2.0 |
+| `LIQUID_HOLDUP` | $L / L_{max}$; liquid volume fraction of the void | $8.5 \times 10^{-9}$; $5.0 \times 10^{-9}$ (Illustrative_Humid_DAC_TVSA_Holdup, the only deck with a hold-up) | 1; 0.01 | $10^8$; $2 \times 10^6$ |
 
 Distribution over the decks (the largest value of each deck):
 
@@ -202,6 +203,11 @@ Distribution over the decks (the largest value of each deck):
   water at 293.15 K and 1 atm), the only deck with water. Carbon dioxide, the one other component below its
   critical temperature in these decks, reaches at most 0.20 (Streb2021_A5) and 0.17 (Casas 2012 at 15 bar);
   most decks stay below 0.02.
+- Liquid hold-up (*New in 0.19*): every deck without the hold-up is silent by construction (the measures are NaN).
+  Illustrative_Humid_DAC_TVSA_Holdup, the only deck with it, reaches at most $L/L_{max} = 8.5 \times 10^{-9}$ and a
+  liquid volume fraction of $5.0 \times 10^{-9}$ over its run to CSS: its bed gas stays at or just below
+  saturation (0.96 to 1.00), so the hold-up holds only round-off. The 1 % volume threshold is not set from the
+  decks: it is a stated limit, to be tuned against measured in-bed condensation.
 
 The broken cases in `core/test/integration/test_run_health.cpp` sit well past the thresholds: a manufactured
 CO2 sink in the component balance only (the sum drifts), the same sink in the overall balance too (a leak:
