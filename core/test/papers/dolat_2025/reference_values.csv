@@ -1,0 +1,7 @@
+case,quantity,value,unit,source,note
+Hydrogenation_220C,theta_CO2_start,0.85,-,"Table 3","CO2 coverage at the start of hydrogenation at 220 C; output of the paper's purge model (code-to-code)"
+Hydrogenation_300C,theta_CO2_start,0.79,-,"Table 3","CO2 coverage at the start of hydrogenation at 300 C; output of the paper's purge model (code-to-code)"
+Hydrogenation_380C,theta_CO2_start,0.68,-,"Table 3","CO2 coverage at the start of hydrogenation at 380 C; output of the paper's purge model (code-to-code)"
+Capacity_220C,Omega_CO2,0.665,mmol/g,"Table 3","measured CO2 capacity at 220 C; a deck input (the variable omega), listed for provenance"
+Capacity_300C,Omega_CO2,0.550,mmol/g,"Table 3","measured CO2 capacity at 300 C; a deck input (the variable omega), listed for provenance"
+Capacity_380C,Omega_CO2,0.448,mmol/g,"Table 3","measured CO2 capacity at 380 C; a deck input (the variable omega), listed for provenance"

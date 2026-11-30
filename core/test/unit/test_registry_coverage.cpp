@@ -254,8 +254,23 @@ std::set<std::string> Uncovered(UserData& d) {
   // are intersected on concrete paths (one map entry, e.g. one component's
   // capacity-factor mode, can be unchanged in one pass and another entry in the
   // next); the generic path ([*] for every map entry) is for the report.
+  // The rate model of a reaction-only loading (Inert isotherm, a reaction of
+  // the solid names the adsorbed species) is ignored: the registry lists none
+  // of its values, as the deck view shows none (docs/reactions.md).
+  std::vector<std::string> ignored;
+  for (const auto& [id, ads] : d.adsorbent_directory.GetAll()) {
+    const auto& src = ads.adsorption_source_;
+    for (const auto& [c, m] : src.mass_transfer_models_) {
+      const auto iso = src.IsothermMap().find(c);
+      if (iso != src.IsothermMap().end() && iso->second == IsothermType::INERT && ads.reaction_source_.NamesAdsorbed(c))
+        ignored.push_back("/Adsorbents[" + std::to_string(id) + "]/Adsorption_Source/Mass_Transfer_Models[" + c + "]/");
+    }
+  }
   std::set<std::string> out;
   for (const auto& path : unchanged) {
+    if (std::any_of(ignored.begin(), ignored.end(),
+                    [&](const std::string& prefix) { return path.find(prefix) != std::string::npos; }))
+      continue;
     const std::string generic = std::regex_replace(path, std::regex(R"(\[[^\]]+\])"), "[*]");
     if (!Excepted(generic)) out.insert(generic);
   }

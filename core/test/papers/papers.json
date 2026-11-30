@@ -183,6 +183,19 @@
       ]
     },
     {
+      "id": "dolat_2025",
+      "label": "Dolat et al. (2025)",
+      "citation": "M. Dolat, A.D. Wright, S. Bahrami Gharamaleki, L.-P. Merkouri, M.S. Duyar, M. Short, Kinetic modelling of the CO2 capture and utilisation on NiRu-Ca/Al dual function material via parameter estimation, Computers & Chemical Engineering 206 (2026) 109537.",
+      "doi": "10.1016/j.compchemeng.2025.109537",
+      "system": "Cyclic CO2 capture and methanation on a NiRu-Ca/Al dual-function material (2.0 g, 1 cm bed): adsorption of 12.2 % CO2, N2 purge and hydrogenation in 10 % H2 at 220, 300 and 380 C, with coverage kinetics as reactions of the adsorbed phase switched by step",
+      "reference_kind": "the authors' measured outlet data (Zenodo, CC BY 4.0): the 380 C CO2 breakthrough and the hydrogenation CH4, H2O and CO2 at three temperatures; Table 3 coverages (code-to-code)",
+      "findings": [
+        "After the paper's analyser filter, the 380 C breakthrough agrees to NRMSE 0.027 and a front time within 5 %. The hydrogenation CH4 and H2O follow the data to 9-11 % and 11-18 % of the peak, and the CH4 yield is within 11 % at every temperature.",
+        "The engine reproduces the paper's model: the purge coverage matches the script's purge equation to 2e-6, and the hydrogenation outlet matches an independent re-implementation of the paper's 5-node scheme to 2 % (CH4) and 3-5 % (H2O).",
+        "Two disagreements are inside the paper. Table 3's coverages (0.85, 0.79, 0.68) do not follow from Table 2's purge constants (0.84, 0.73, 0.60), and the published constants give 4-9 times the measured CO2 in hydrogenation at 220 and 300 C. The text and the code also differ (k2, k3, the purge rate form, k5, the filter constants); the README records each choice and its effect."
+      ]
+    },
+    {
       "id": "fernandez_2015",
       "label": "Fernández et al. (2015)",
       "citation": "J. Fernández, P. Marín, F.V. Díez, S. Ordóñez, Coal mine ventilation air methane combustion in a catalytic reverse flow reactor: Influence of emission humidity, Fuel Processing Technology 133 (2015) 202-209.",
