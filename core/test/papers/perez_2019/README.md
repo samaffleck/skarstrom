@@ -389,3 +389,42 @@ Slower kinetics lower the recovery only by 1.6 pp and cost 5 pp of purity, so
 the 8–10 pp recovery excess is not a kinetics effect; the paper's own
 capacity-factor form (now the `macropore_capacity` coefficient, which the decks
 use) moves it by 0.5 pp. See "Attribution runs" below for the cause.
+
+## Cycle profiles (2026-11-30)
+
+The measured symbols of Fig. 6 (experiment C1) and Fig. 7 (D1) are digitised
+from the vector figures (`core/data/perez_2019/`, with its README). The C1 and
+D1 tests compare the decks with them and record the figures: CO₂ purity per
+cycle (a), the thermocouples at 8, 15 and 27 cm over the whole run (b), the
+pressure over one cycle at CSS (c), and the outlet flow and CO₂ mole fraction
+of the adsorption, blowdown and evacuation steps (d–f).
+
+| Comparison (C1 / D1) | Error |
+|---|---|
+| Pressure over one cycle (mid-column) | 4.1 / 6.1 kPa RMSE |
+| Outlet y_CO₂, adsorption | 0.075 / 0.092 NRMSE (by y_feed) |
+| Outlet y_CO₂, blowdown | 0.38 / 0.13 |
+| Outlet y_CO₂, evacuation | 0.071 / 0.19 |
+| Outlet flow, adsorption / blowdown / evacuation | 0.05 / 0.98 / 0.10 and 0.48 / 0.78 / 0.11 NRMSE (by the measured adsorption-outlet flow) |
+| Thermocouples T1–T3, pooled over the run | 9.3 / 5.4 K RMSE |
+
+Findings:
+
+- **The pressure cycle matches** (blowdown, evacuation and pressurisation),
+  except the LPP donor part of D1: the rig drops from 97 to 83 kPa in the
+  first 25 s of the feed, the deck stays at 100 kPa. The adsorption plateau
+  is 95.3 kPa (C1) and 98.6 kPa (D1) in the rig; the decks use 100 kPa.
+- **The thermocouples are 5–9 K too cold.** The decks hold the ambient and
+  the wall ends at 293 K (source not recorded; the paper text does not state
+  T_a), while the rig's thermocouples start at 24.9 °C and settle near
+  26 °C, and the feed and the DCB runs are at 298 K. Open item.
+- **Outlet compositions:** C1's evacuation product follows the measurement
+  closely; the blowdown CO₂ rises to 0.33 against 0.21 measured (the paper's
+  own model under-predicts it); D1's evacuation product is 0.93–0.95
+  against 0.96–0.98, consistent with its 3 pp low purity.
+- **Outlet flows:** the reference state of the printed "LPM" is not stated;
+  the tests convert at 1 bar and 25 °C (an assumption). The blowdown-flow
+  NRMSE is dominated by the first seconds of the step.
+- The decks start from a feed-loaded bed, the experiments from N₂, so the
+  first cycles of (a) and (b) are not comparable. Fig. 6a ends near 82.5 %,
+  the paper's model value, not Table 3's measured 88.1 % (data README).

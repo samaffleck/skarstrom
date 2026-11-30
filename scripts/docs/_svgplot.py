@@ -191,7 +191,16 @@ def _panel(svg, panel, ox, oy, theme, clip_id, parity=False):
         hi = max(ref) + 0.04 * (max(ref) - min(xs)) if ref else max(xs)
         xlo, xhi, xt, xstep = nice_ticks(min(xs), min(max(xs), hi))
         ys = [y for x, y in pts if xlo <= x <= xhi] or ys
-        ylo, yhi, yt, ystep = nice_ticks(min(ys), max(ys))
+        lo, hi = min(ys), max(ys)
+        # A simulated spike (e.g. one sample at a step switch) may widen the
+        # y range by at most half the reference span; the plot area clips it.
+        ref_y = [y for s in panel["series"] if s["kind"] != "simulation"
+                 for x, y in _finite_points(s["x"], s["y"]) if xlo <= x <= xhi]
+        if ref_y:
+            rlo, rhi = min(ref_y), max(ref_y)
+            span = (rhi - rlo) or abs(rhi) or 1.0
+            lo, hi = max(lo, rlo - 0.5 * span), min(hi, rhi + 0.5 * span)
+        ylo, yhi, yt, ystep = nice_ticks(lo, hi)
 
     def sx(v):
         return x0 + (v - xlo) / (xhi - xlo) * (x1 - x0)
