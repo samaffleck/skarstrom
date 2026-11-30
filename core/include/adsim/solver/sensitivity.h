@@ -105,7 +105,13 @@ Plan MonteCarloPlan(const std::vector<Input>& inputs, int runs, std::uint64_t se
 // The KPI fields a study can watch (KPIRecord members): purity, recovery,
 // productivity_mass, productivity_volume, energy_consumption, production_rate,
 // electrical_energy (the same value as energy_consumption, the compressor and
-// pump work), thermal_energy (heat supplied) and cooling_duty (heat removed).
+// pump work), thermal_energy (heat supplied), cooling_duty (heat removed) and
+// the reaction KPIs conversion, selectivity, reaction_yield, space_time_yield
+// and peak_temperature. A reaction KPI is defined only on the records of the
+// key reactant (conversion, peak_temperature) and of the products
+// (selectivity, reaction_yield, space_time_yield) of the deck's reaction KPI
+// configuration; the output of any other component is NaN, as for a
+// deck without reactions.
 // The default outputs are purity, recovery, productivity_mass and
 // energy_consumption, plus thermal_energy when the deck supplies heat
 // (DeckSuppliesHeat).
