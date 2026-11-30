@@ -62,19 +62,26 @@ namespace {
     ASSERT_NE(w, nullptr);
     const double T = 298.15, p = SaturationPressure("Water", T);
     const double M = Water().molar_mass;
-    const auto& e = w->max_rel_error;  // rho, Cp, beta, mu, k
+    const auto& e = w->max_rel_error;  // rho, Cp, beta, mu, k, alpha
     EXPECT_NEAR(M / LiquidMolarVolume(*w, p, T), 997.0034, 997.0034 * e[0]);
     EXPECT_NEAR(LiquidHeatCapacity(*w, T), 75.33264, 75.33264 * e[1]);
     EXPECT_NEAR(LiquidCompressibility(*w, T), 4.525759e-10, 4.525759e-10 * e[2]);
     EXPECT_NEAR(LiquidViscosity(*w, T), 8.900362e-4, 8.900362e-4 * e[3]);
     EXPECT_NEAR(LiquidThermalConductivity(*w, T), 0.6064604, 0.6064604 * e[4]);
-    // Expansivity at 298.15 K: CoolProp's isobaric_expansion_coefficient is
-    // 2.572e-4 1/K. The derivative of the density ancillary is 2.04e-4: the
-    // ancillary is accurate to 0.1 % in density, but a derivative amplifies its
-    // error (near the density maximum of water by far more). The bound is the
-    // measured disagreement, not a model accuracy.
-    EXPECT_NEAR(LiquidExpansivity(*w, p, T), 2.572e-4, 0.25 * 2.572e-4);
-    // Fits are recorded and small enough to be useful, except near T_c.
+    // Expansivity: CoolProp's isobaric_expansion_coefficient at saturation,
+    // 2.571796e-4 1/K at 298.15 K (a fit to it, not the derivative of the
+    // density ancillary, which was 2.04e-4).
+    EXPECT_NEAR(LiquidExpansivity(*w, p, T), 2.571796e-4, 2.571796e-4 * e[5]);
+    // Fits are recorded and small enough to be useful: 2 % over 278-368 K.
+    EXPECT_LT(e[2], 2e-2);
+    EXPECT_LT(e[5], 2e-2);
+    // 343.15 K, CoolProp 6.7.0 at Q = 0.
+    const double T2 = 343.15, p2 = SaturationPressure("Water", T2);
+    EXPECT_NEAR(LiquidCompressibility(*w, T2), 4.517572e-10, 4.517572e-10 * e[2]);
+    EXPECT_NEAR(LiquidExpansivity(*w, p2, T2), 5.840139e-4, 5.840139e-4 * e[5]);
+    // Pressure rise of a closed heated liquid, dP/dT = alpha_P / beta_T:
+    // CoolProp 2.572e-4 / 4.5258e-10 = 5.683e5 Pa/K (5.7 bar/K) at 298.15 K.
+    EXPECT_NEAR(LiquidExpansivity(*w, p, T) / LiquidCompressibility(*w, T), 5.683e5, 0.03 * 5.683e5);
     EXPECT_LT(e[0], 2e-3);
     EXPECT_LT(e[1], 2e-2);
     EXPECT_LT(e[3], 5e-2);

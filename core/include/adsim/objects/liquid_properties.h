@@ -87,9 +87,10 @@ namespace adsim {
     return l.rho.reducing_value * (1.0 + s);
   }
 
-  // Isothermal compressibility [1/Pa] of the liquid.
+  // Isothermal compressibility [1/Pa] of the liquid (fit to the saturated
+  // liquid; ln beta_T is the fitted polynomial).
   inline double LiquidCompressibility(const LiquidProperties& l, double T) {
-    return liquid_detail::Poly(l.beta, l, T);
+    return std::exp(liquid_detail::Poly(l.beta, l, T));
   }
 
   // Molar volume [m3/mol] at p [Pa], T [K]: the saturated volume corrected for
@@ -102,11 +103,14 @@ namespace adsim {
     return std::exp(-LiquidCompressibility(l, T) * (p - psat)) / LiquidMolarDensitySat(l, T);
   }
 
-  // Isobaric expansivity -d ln rho / dT [1/K] (analytic from the rhoL ancillary).
+  // Isobaric expansivity -d ln rho / dT [1/K]: a fit to CoolProp's value at
+  // saturation (ln alpha_P is the fitted polynomial), not the derivative of the
+  // rhoL ancillary. Water has its density maximum at 277 K, where alpha_P is
+  // zero: the fit is scored only where alpha_P >= 2 % of its maximum (water:
+  // T >= 283.5 K; see max_rel_error[5]) and stays positive below that. p is
+  // not used.
   inline double LiquidExpansivity(const LiquidProperties& l, double /*p*/, double T) {
-    double s, ds;
-    liquid_detail::DensitySum(l.rho, liquid_detail::Clamp(l, T), s, ds);
-    return -ds / (1.0 + s);
+    return std::exp(liquid_detail::Poly(l.alpha, l, T));
   }
 
   // Isobaric heat capacity [J/(mol K)].
