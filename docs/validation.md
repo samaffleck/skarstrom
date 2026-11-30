@@ -16,7 +16,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 
 ## Summary
 
-87 cases from 16 publications; 303 asserted comparisons (0 outside their recorded tolerance) and 148 informational ones. Summary generated on 2026-11-29.
+92 cases from 17 publications; 323 asserted comparisons (0 outside their recorded tolerance) and 154 informational ones. Summary generated on 2026-11-30.
 
 | Publication | Cases | Against | Comparisons | Median error | Worst error |
 |---|---|---|---|---|---|
@@ -34,6 +34,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 | [Ward & Pini (2022), PVSA](#ward-pini-2022) | 10 | paper model | 29 | 0.38 pp (abs. error)<br/>0.693 % (rel. error) | 2.26 pp (abs. error)<br/>3.36 % (rel. error) |
 | [Ward & Pini (2024)](#ward-pini-2024) | 1 | paper model | 3 | 2.32 pp (abs. error)<br/>1.59 % (rel. error) | 2.64 pp (abs. error)<br/>1.59 % (rel. error) |
 | [Halabi (2011)](#halabi-2011) | 2 | paper model | 15 | 0.61 pp (abs. error) | 1.95 pp (abs. error) |
+| [Dolat et al. (2025)](#dolat-2025) | 5 | experiment, paper model, reference | 20 | 11 % (NRMSE)<br/>8.87 % (rel. error)<br/>1.79e-6 (abs. error) | 501 % (NRMSE)<br/>10.7 % (rel. error)<br/>0.0766 (abs. error) |
 | [Fernández et al. (2015)](#fernandez-2015) | 7 | experiment, reference | 14 | 0.574 % (NRMSE)<br/>45.8 K (RMSE)<br/>2 (count) | 15 % (NRMSE)<br/>92.7 K (RMSE)<br/>2 (count) |
 | [Stampi-Bombelli et al. (2020)](#stampi-bombelli-2020) | 2 | reference | 5 | 1.57 % (rel. error)<br/>0.0341 (abs. error)<br/>6.35 degC (abs. error) | 1.57 % (rel. error)<br/>0.2 (abs. error)<br/>6.35 degC (abs. error) |
 
@@ -889,6 +890,72 @@ M.H. Halabi, Sorption enhanced catalytic reforming of methane for pure hydrogen 
     - low end of the range the thesis gives for all Table 6 runs; no per-row value is printed; recorded only: the thesis gives a range of 4-15 min for all rows; the reference is its low end
 
 Input decks, assumptions and known discrepancies: [`core/test/papers/halabi_2011/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/halabi_2011/README.md).
+
+## Dolat et al. (2025) {#dolat-2025}
+
+M. Dolat, A.D. Wright, S. Bahrami Gharamaleki, L.-P. Merkouri, M.S. Duyar, M. Short, Kinetic modelling of the CO2 capture and utilisation on NiRu-Ca/Al dual function material via parameter estimation, Computers & Chemical Engineering 206 (2026) 109537. [doi:10.1016/j.compchemeng.2025.109537](https://doi.org/10.1016/j.compchemeng.2025.109537)
+
+*System:* Cyclic CO2 capture and methanation on a NiRu-Ca/Al dual-function material (2.0 g, 1 cm bed): adsorption of 12.2 % CO2, N2 purge and hydrogenation in 10 % H2 at 220, 300 and 380 C, with coverage kinetics as reactions of the adsorbed phase switched by step. *Compared against:* the authors' measured outlet data (Zenodo, CC BY 4.0): the 380 C CO2 breakthrough and the hydrogenation CH4, H2O and CO2 at three temperatures; Table 3 coverages (code-to-code).
+
+**Findings.**
+
+- After the paper's analyser filter, the 380 C breakthrough agrees to NRMSE 0.027 and a front time within 5 %. The hydrogenation CH4 and H2O follow the data to 9-11 % and 11-18 % of the peak, and the CH4 yield is within 11 % at every temperature.
+- The engine reproduces the paper's model: the purge coverage matches the script's purge equation to 2e-6, and the hydrogenation outlet matches an independent re-implementation of the paper's 5-node scheme to 2 % (CH4) and 3-5 % (H2O).
+- Two disagreements are inside the paper. Table 3's coverages (0.85, 0.79, 0.68) do not follow from Table 2's purge constants (0.84, 0.73, 0.60), and the published constants give 4-9 times the measured CO2 in hydrogenation at 220 and 300 C. The text and the code also differ (k2, k3, the purge rate form, k5, the filter constants); the README records each choice and its effect.
+
+| Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
+|---|---|---|---|---|---|---|---|
+| Adsorption_380C | outlet CO2 vs experiment (filtered, Eq. 16) | experiment | curve | digitised data | 2.73 % NRMSE | 3 % | Zenodo 10.5281/zenodo.15678772, Adsorption_Data_delagged.xlsx |
+| Adsorption_380C | CO2 front time y = y_feed/2 vs experiment (filtered) | experiment | 321.8 s | 306.2 s | 5.08 % rel. error | 5.5 % | Zenodo 10.5281/zenodo.15678772, Adsorption_Data_delagged.xlsx |
+| Adsorption_380C | outlet CO2 NRMSE vs experiment without the analyser filter | experiment | 0.3967 | 0 | 0.397 abs. error | info | Adsorption_Data_delagged.xlsx |
+| Adsorption_380C | outlet CO2 NRMSE vs experiment with Table 2 k2 = 20, k3 = 1.0 cm3/(g s) | experiment | 0.02697 | 0 | 0.027 abs. error | info | Table 2 |
+| ChainedCycle_380C | theta_CO2 at the start of hydrogenation, chained cycle, vs paper model (Table 3) | paper model | 0.6034 | 0.68 | 0.0766 abs. error | info | Table 3 |
+| ChainedCycle_380C | outlet CH4 NRMSE vs experiment, chained cycle (filtered) | experiment | 0.09367 | 0 | 0.0937 abs. error | info | Zenodo 10.5281/zenodo.15678772 |
+| ChainedCycle_380C | outlet H2O NRMSE vs experiment, chained cycle (filtered) | experiment | 0.1074 | 0 | 0.107 abs. error | info | Zenodo 10.5281/zenodo.15678772 |
+| ChainedCycle_380C | outlet CO2 NRMSE vs experiment, chained cycle (filtered) | experiment | 0.4152 | 0 | 0.415 abs. error | info | Zenodo 10.5281/zenodo.15678772 |
+| Hydrogenation_220C | theta_CO2 at the start of hydrogenation vs paper model (Table 3) | paper model | 0.8369 | 0.85 | 0.0131 abs. error | 0.015 | Table 3 |
+| Hydrogenation_220C | theta_CO2 at the start of hydrogenation vs paper model equation (script purge, RK4) | paper model | 0.8369 | 0.8369 | 5.92e-7 abs. error | 1.00e-5 | Purge_Hydrogenation_PE.py, Table 2 constants |
+| Hydrogenation_220C | outlet CH4 vs experiment (filtered, Eq. 16) | experiment | curve | digitised data | 11 % NRMSE | 12 % | Zenodo 10.5281/zenodo.15678772, CH4-220.xlsx |
+| Hydrogenation_220C | CH4 yield 0-1800 s (Eq. 2) vs the yield integrated from the data | reference | 0.2391 | 0.2159 | 10.7 % rel. error | 12 % | Eq. 2 over the CH4 data |
+| Hydrogenation_220C | outlet H2O vs experiment (filtered, Eq. 16) | experiment | curve | digitised data | 17.7 % NRMSE | 19 % | Zenodo 10.5281/zenodo.15678772, H2O-220.xlsx |
+| Hydrogenation_220C | outlet CO2 vs experiment (filtered, Eq. 16) | experiment | curve | digitised data | 501 % NRMSE | 520 % | Zenodo 10.5281/zenodo.15678772, CO2-220.xlsx |
+| Hydrogenation_300C | theta_CO2 at the start of hydrogenation vs paper model (Table 3) | paper model | 0.7268 | 0.79 | 0.0632 abs. error | 0.07 | Table 3 |
+| Hydrogenation_300C | theta_CO2 at the start of hydrogenation vs paper model equation (script purge, RK4) | paper model | 0.7268 | 0.7268 | 7.40e-7 abs. error | 1.00e-5 | Purge_Hydrogenation_PE.py, Table 2 constants |
+| Hydrogenation_300C | outlet CH4 vs experiment (filtered, Eq. 16) | experiment | curve | digitised data | 8.82 % NRMSE | 9.5 % | Zenodo 10.5281/zenodo.15678772, CH4-300.xlsx |
+| Hydrogenation_300C | CH4 yield 0-1800 s (Eq. 2) vs the yield integrated from the data | reference | 0.3308 | 0.3012 | 9.83 % rel. error | 11 % | Eq. 2 over the CH4 data |
+| Hydrogenation_300C | outlet H2O vs experiment (filtered, Eq. 16) | experiment | curve | digitised data | 17.8 % NRMSE | 19 % | Zenodo 10.5281/zenodo.15678772, H2O-300.xlsx |
+| Hydrogenation_300C | outlet CO2 vs experiment (filtered, Eq. 16) | experiment | curve | digitised data | 228 % NRMSE | 240 % | Zenodo 10.5281/zenodo.15678772, CO2-300.xlsx |
+| Hydrogenation_380C | theta_CO2 at the start of hydrogenation vs paper model (Table 3) | paper model | 0.6034 | 0.68 | 0.0766 abs. error | 0.085 | Table 3 |
+| Hydrogenation_380C | theta_CO2 at the start of hydrogenation vs paper model equation (script purge, RK4) | paper model | 0.6034 | 0.6034 | 1.79e-6 abs. error | 1.00e-5 | Purge_Hydrogenation_PE.py, Table 2 constants |
+| Hydrogenation_380C | outlet CH4 vs experiment (filtered, Eq. 16) | experiment | curve | digitised data | 9.37 % NRMSE | 10 % | Zenodo 10.5281/zenodo.15678772, CH4-380.xlsx |
+| Hydrogenation_380C | CH4 yield 0-1800 s (Eq. 2) vs the yield integrated from the data | reference | 0.2744 | 0.3012 | 8.87 % rel. error | 10 % | Eq. 2 over the CH4 data |
+| Hydrogenation_380C | outlet H2O vs experiment (filtered, Eq. 16) | experiment | curve | digitised data | 10.7 % NRMSE | 12 % | Zenodo 10.5281/zenodo.15678772, H2O-380.xlsx |
+| Hydrogenation_380C | outlet CO2 vs experiment (filtered, Eq. 16) | experiment | curve | digitised data | 41.5 % NRMSE | 45 % | Zenodo 10.5281/zenodo.15678772, CO2-380.xlsx |
+
+??? note "Notes on these comparisons"
+
+    - NRMSE over the feed mole fraction 0.122; RMSE over 193 digitised points; normalised by 0.122 -
+    - first time the curve reaches 0.061 (reference time interpolated from the digitised points)
+    - the data are delagged; the script filters the model all the same (README, decision 5)
+    - README, decision 1
+    - CO2 coverage at the start of hydrogenation at 380 C; output of the paper's purge model (code-to-code); the paper's stages are not chained (README, decision 6)
+    - periodic state of the chained cycle
+    - CO2 coverage at the start of hydrogenation at 220 C; output of the paper's purge model (code-to-code)
+    - code-to-code: the purge coverage is uniform and follows a local ODE
+    - NRMSE over the measured peak, 0-1800 s; RMSE over 303 digitised points; normalised by 0.0049 -
+    - mmol/g; filtered model
+    - NRMSE over the measured peak, 0-1800 s; RMSE over 283 digitised points; normalised by 0.0091 -
+    - NRMSE over the measured peak, 0-1800 s; RMSE over 283 digitised points; normalised by 0.0009 -
+    - CO2 coverage at the start of hydrogenation at 300 C; output of the paper's purge model (code-to-code)
+    - NRMSE over the measured peak, 0-1800 s; RMSE over 317 digitised points; normalised by 0.0079 -
+    - NRMSE over the measured peak, 0-1800 s; RMSE over 317 digitised points; normalised by 0.0091 -
+    - NRMSE over the measured peak, 0-1800 s; RMSE over 317 digitised points; normalised by 0.0008 -
+    - CO2 coverage at the start of hydrogenation at 380 C; output of the paper's purge model (code-to-code)
+    - NRMSE over the measured peak, 0-1800 s; RMSE over 316 digitised points; normalised by 0.0066 -
+    - NRMSE over the measured peak, 0-1800 s; RMSE over 316 digitised points; normalised by 0.0082 -
+    - NRMSE over the measured peak, 0-1800 s; RMSE over 316 digitised points; normalised by 0.0019 -
+
+Input decks, assumptions and known discrepancies: [`core/test/papers/dolat_2025/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/dolat_2025/README.md).
 
 ## Fernández et al. (2015) {#fernandez-2015}
 

@@ -29,6 +29,7 @@ __all__ = [
     "Casas2012_Fig4_50_50_15bar_25C",
     "Casas2012_Fig6_25_75_15bar_25C",
     "Casas2012_Fig6_75_25_15bar_25C",
+    "Dolat2025_DFM_Cycle",
     "Fernandez2015_LightOff",
     "Fernandez2015_RFR_Dry",
     "Ferre2026_NaYF",
@@ -124,6 +125,16 @@ Casas2012_Fig6_75_25_15bar_25C = Example('Casas2012_Fig6_75_25_15bar_25C', 'Casa
 Binary CO2/H2 breakthrough on AP3-60 activated carbon (Casas et al. 2012). CO2-rich
 75/25 CO2/H2 feed at 15 bar and 25 C, predicted with the same isotherm and transport
 parameters fitted to the 50/50 reference case."""
+
+Dolat2025_DFM_Cycle = Example('Dolat2025_DFM_Cycle', 'Dolat 2025 - CO2 capture and methanation on a NiRu-Ca/Al dual function material', "Cyclic CO2 capture and methanation on 2.0 g of 15Ni-1Ru-10CaO/Al2O3 DFM at 380 C, 1 atm, isothermal (Dolat et al., Comput. Chem. Eng. 2025, doi:10.1016/j.compchemeng.2025.109537): adsorption of 12.2 % CO2/N2 for 1200 s, N2 purge for 900 s, hydrogenation in 10 % H2/N2 for 1800 s. The paper's coverage kinetics as reactions with adsorbed species on a solid with inert isotherms, switched by step (the per-step reaction scope); Omega(T) from Table 3 through the variable T_bed.")
+"""Dolat 2025 - CO2 capture and methanation on a NiRu-Ca/Al dual function material
+
+Cyclic CO2 capture and methanation on 2.0 g of 15Ni-1Ru-10CaO/Al2O3 DFM at 380 C, 1 atm,
+isothermal (Dolat et al., Comput. Chem. Eng. 2025,
+doi:10.1016/j.compchemeng.2025.109537): adsorption of 12.2 % CO2/N2 for 1200 s, N2 purge
+for 900 s, hydrogenation in 10 % H2/N2 for 1800 s. The paper's coverage kinetics as
+reactions with adsorbed species on a solid with inert isotherms, switched by step (the
+per-step reaction scope); Omega(T) from Table 3 through the variable T_bed."""
 
 Fernandez2015_LightOff = Example('Fernandez2015_LightOff', 'Fernandez 2015 - methane light-off on a Pd monolith catalyst', 'Isothermal fixed bed of ground Pd/cordierite monolith diluted in glass: 1000 ppm CH4 in air at 450 C, WHSV 0.98 m3(n.t.p.)/(kg min), the LHHW rate of Fernandez et al., Fuel Process. Technol. 133 (2015) 202 (Eq. 1). A steady catalytic bed.')
 """Fernandez 2015 - methane light-off on a Pd monolith catalyst
@@ -656,6 +667,7 @@ ALL: Tuple[Example, ...] = (
     Casas2012_Fig4_50_50_15bar_25C,
     Casas2012_Fig6_25_75_15bar_25C,
     Casas2012_Fig6_75_25_15bar_25C,
+    Dolat2025_DFM_Cycle,
     Fernandez2015_LightOff,
     Fernandez2015_RFR_Dry,
     Ferre2026_NaYF,
