@@ -194,6 +194,20 @@
         "With the steel tube modelled (2 mm, h_i 30 W/(m2 K), insulated outside), the dry mid-cycle profiles agree to 20-54 K RMSE and the centre temperature to 15-33 K. The wet case of Fig. 6b is 100 K too hot in the centre, as is the paper's own model. Without the tube the adiabatic monolith traps the heat and runs away (above 1250 C). The tube's coupling, an assumption, is the largest factor in the attribution.",
         "12 of 14 experiments of the stability map are classified correctly. The two misses lie on the stability boundary, where the model stays ignited, as does the paper's model. The decks use Upwind on 64 cells: WENO and van Leer stall on the reaction front (skarstrom#348). The grid-converged model is about 75 K hotter at the peak. Gas-to-solid film mass transfer (skarstrom#347) moves the results by 1 K or less."
       ]
+    },
+    {
+      "id": "stampi_bombelli_2020",
+      "label": "Stampi-Bombelli et al. (2020)",
+      "citation": "V. Stampi-Bombelli, M. van der Spek, M. Mazzotti, Analysis of direct capture of CO2 from ambient air via steam-assisted temperature-vacuum swing adsorption, Adsorption 26 (2020) 1183-1197; Correction, Adsorption 28 (2022) 105.",
+      "doi": "10.1007/s10450-020-00249-w",
+      "doi_secondary": "10.1007/s10450-021-00351-7",
+      "system": "Direct air capture (400 ppm CO2, humid air) on APDES-NFC: four-step TVSA with (cycle A) and without (cycle B) a steam purge at 50 mbar",
+      "reference_kind": "paper's simulation results stated in the text (Sects. 3.1 and 3.3); the paper has no result table",
+      "findings": [
+        "The steam purge runs without condensation: at 95 C and 50 mbar the water in the gas stays below 0.44 of saturation through the steam step. The SUPERSATURATION check fires once, for a millisecond at the start of adsorption, where the 1 bar outlet pushes the steam-rich gas at the top of the bed back into the hot top cell; a check-valve outlet removes it without changing any compared quantity.",
+        "At the column exit the bed reaches 90.1 % of its humid Toth capacity by the end of adsorption (paper: 90 %), and that capacity is 2.052 mol/kg against the paper's 2.02.",
+        "Cycle B's peak production is 5.6 % below cycle A's (paper: 9 %) and its specific thermal energy at the peak 90 % below (paper: 70 %). Over the t4 range of the figure captions (up to 6100 s) the gaps are 10.8 % and 85 %; counting the bed-side term of Eq. 18 as well brings the thermal gap to 78 %. The paper's specific thermal energy definition and t4 range are ambiguous, so R6 stays an open disagreement."
+      ]
     }
   ]
 }

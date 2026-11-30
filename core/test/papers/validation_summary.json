@@ -3917,6 +3917,148 @@
       ]
     },
     {
+      "paper": "stampi_bombelli_2020",
+      "case": "CycleA_Base",
+      "metrics": [
+        {
+          "quantity": "CO2 capacity at the column exit, end of adsorption",
+          "simulated": 2.051745485,
+          "reference": 2.02,
+          "error": 0.0157155864,
+          "metric": "rel_error",
+          "tolerance": 0.02,
+          "pass": true,
+          "units": "mol/kg",
+          "error_units": "-",
+          "source": "p. 1191, Sect. 3.1 (Fig. 4a): 'how 90% of its adsorption capacity in that point is reached, which is 2.02 mmol/g'",
+          "note": "paper's simulation, cyclic steady state, p_L = 50 mbar, F_s = 25 cm3/s; adsorbed CO2 at the column exit at the end of adsorption; humid Toth at the exit cell's T, P, y_CO2 and adsorbed water"
+        },
+        {
+          "quantity": "CO2 loading at the column exit, end of adsorption",
+          "simulated": 1.84880562,
+          "reference": 2.02,
+          "error": 0.08474969303,
+          "metric": "rel_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "mol/kg",
+          "error_units": "-",
+          "source": "p. 1191, Sect. 3.1 (Fig. 4a): 'how 90% of its adsorption capacity in that point is reached, which is 2.02 mmol/g'",
+          "note": "paper's simulation, cyclic steady state, p_L = 50 mbar, F_s = 25 cm3/s; adsorbed CO2 at the column exit at the end of adsorption; the other reading of the sentence (2.02 mmol/g as the loading reached)"
+        },
+        {
+          "quantity": "fraction of the exit capacity reached",
+          "simulated": 0.9010891624,
+          "reference": 0.9,
+          "error": 0.001089162383,
+          "metric": "abs_error",
+          "tolerance": 0.005,
+          "pass": true,
+          "units": "-",
+          "error_units": "-",
+          "source": "p. 1191, Sect. 3.1: 't1 = time at which the last gridpoint reaches 90% saturation'; 'how 90% of its adsorption capacity in that point is reached'",
+          "note": "paper's step-time criterion for t1 (reached from a fully regenerated column); loading / humid Toth capacity at the exit cell, end of adsorption, at cyclic steady state"
+        },
+        {
+          "quantity": "coldest bed temperature at the end of heating",
+          "simulated": 48.34599389,
+          "reference": 42,
+          "error": 6.345993888,
+          "metric": "abs_error",
+          "tolerance": 7,
+          "pass": true,
+          "units": "degC",
+          "error_units": "degC",
+          "source": "Table 5, Heating, minimum temperature T_M(p_L) = 42 C (p_L = 50 mbar); p. 1191: 5 C above the boiling point",
+          "note": "criterion that sets t3 = 704 s: the column reaches T_M by the end of heating; the paper's t3 is the time the column reaches T_M; the deck's bed is warmer by then"
+        },
+        {
+          "quantity": "outlet air mole fraction at the end of heating",
+          "simulated": 0.001772683081,
+          "reference": 0.2,
+          "error": 0.1982273169,
+          "metric": "abs_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "-",
+          "error_units": "-",
+          "source": "p. 1191, Sect. 3.1: 'removal of air (yAir < 20%) from the column'",
+          "note": "criterion that sets t3: outlet air fraction below 20 % by the end of heating; criterion y_air < 0.20 (met)"
+        }
+      ]
+    },
+    {
+      "paper": "stampi_bombelli_2020",
+      "case": "PeakProduction_BvsA",
+      "metrics": [
+        {
+          "quantity": "peak CO2 production, decrease of cycle B against cycle A",
+          "simulated": 0.05593295817,
+          "reference": 0.09,
+          "error": 0.03406704183,
+          "metric": "abs_error",
+          "tolerance": 0.04,
+          "pass": true,
+          "units": "-",
+          "error_units": "-",
+          "source": "p. 1194, Sect. 3.3: 'the peak in production rate in cycle B with no steam yields a decrease in production of 9% ... with respect to the peak at flow rates of Fs = 25 cm3/s'",
+          "note": "1 - (peak CO2 production rate of cycle B) / (peak of cycle A at F_s = 25 cm3/s), peaks over t4 at p_L = 50 mbar (Fig. 6a); peaks over t4 = 4000-16000 s (parabola through the largest grid point and its neighbours)"
+        },
+        {
+          "quantity": "specific thermal energy at the peak, decrease of cycle B against cycle A",
+          "simulated": 0.900095345,
+          "reference": 0.7,
+          "error": 0.200095345,
+          "metric": "abs_error",
+          "tolerance": 0.21,
+          "pass": true,
+          "units": "-",
+          "error_units": "-",
+          "source": "p. 1194, Sect. 3.3: '... and in specific thermal energy consumptions of 70% with respect to the peak at flow rates of Fs = 25 cm3/s'",
+          "note": "1 - (specific thermal energy, Eq. 17, at the production peak of cycle B) / (that at the peak of cycle A), Fig. 6b; Eq. 17: net jacket heat over heating and desorption plus the steam enthalpy of Eq. 19"
+        },
+        {
+          "quantity": "production decrease of B against A, largest values over t4 <= 6100 s",
+          "simulated": 0.1082422053,
+          "reference": 0.09,
+          "error": 0.01824220532,
+          "metric": "abs_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "-",
+          "error_units": "-",
+          "source": "p. 1194, Sect. 3.3: 'the peak in production rate in cycle B with no steam yields a decrease in production of 9% ... with respect to the peak at flow rates of Fs = 25 cm3/s'",
+          "note": "1 - (peak CO2 production rate of cycle B) / (peak of cycle A at F_s = 25 cm3/s), peaks over t4 at p_L = 50 mbar (Fig. 6a); t4 range of the Fig. 6 caption; both largest values at t4 = 6000 s"
+        },
+        {
+          "quantity": "thermal energy decrease of B against A, largest values over t4 <= 6100 s",
+          "simulated": 0.8481629321,
+          "reference": 0.7,
+          "error": 0.1481629321,
+          "metric": "abs_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "-",
+          "error_units": "-",
+          "source": "p. 1194, Sect. 3.3: '... and in specific thermal energy consumptions of 70% with respect to the peak at flow rates of Fs = 25 cm3/s'",
+          "note": "1 - (specific thermal energy, Eq. 17, at the production peak of cycle B) / (that at the peak of cycle A), Fig. 6b; t4 range of the Fig. 6 caption; both at t4 = 6000 s"
+        },
+        {
+          "quantity": "cycle B peak production (paper: below this value)",
+          "simulated": 2.771422884e-05,
+          "reference": 2.45e-05,
+          "error": 0.131193014,
+          "metric": "rel_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "kg/h",
+          "error_units": "-",
+          "source": "p. 1194-1195, Sect. 3.4 (Fig. 7): 'Such a rate [2.45 x 10^-5 kg/h] can be produced at lower evacuation pressures ... at 50 and 100 mbar. However, even at such low pressures, it is not possible to reach such production rate without steam'",
+          "note": "an upper bound on the cycle B production at p_L = 50 mbar over the paper's t4 range; over t4 = 4000-16000 s; 2.476074302e-05 kg/h at t4 = 6000 s"
+        }
+      ]
+    },
+    {
       "paper": "streb_2021",
       "case": "ExperimentA1",
       "metrics": [
