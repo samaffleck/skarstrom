@@ -580,6 +580,8 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
         if a.get("mixing_rule", "none") != "none":
             w(f"{v}.set_mixing_rule({a['mixing_rule']!r})")
         for c, r in a["rate_models"].items():
+            if c not in node.kinetics:  # a reaction-only loading: its rate model is ignored
+                continue
             kn = node.kinetics[c]
             # The coefficient: a preset tag (which sets the switches and the
             # mode), or series_resistance with its switches; the mode when it
