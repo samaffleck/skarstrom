@@ -16,7 +16,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 
 ## Summary
 
-92 cases from 17 publications; 323 asserted comparisons (0 outside their recorded tolerance) and 154 informational ones. Summary generated on 2026-11-30.
+96 cases from 18 publications; 338 asserted comparisons (0 outside their recorded tolerance) and 166 informational ones. Summary generated on 2026-11-30.
 
 | Publication | Cases | Against | Comparisons | Median error | Worst error |
 |---|---|---|---|---|---|
@@ -24,19 +24,20 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 | [Casas et al. (2012) / Schell et al. (2012)](#casas-2012) | 4 | paper model, isotherm fit | 8 | 3.16 % (rel. error)<br/>0.595 % (max rel. error) | 17.1 % (rel. error)<br/>6.99 % (max rel. error) |
 | [Ferré et al. (2026)](#ferre-2026) | 4 | paper model | 20 | 0.805 pp (abs. error)<br/>6.74 % (rel. error) | 11.5 pp (abs. error)<br/>59.4 % (rel. error) |
 | [Haghpanah et al. (2013) / Glover et al. (2026)](#haghpanah-2013) | 7 | reference | 23 | 4.10e-4 (abs. error)<br/>0.61 pp (abs. error)<br/>2.77 % (rel. error) | 4.10e-4 (abs. error)<br/>1.59 pp (abs. error)<br/>4.11 % (rel. error) |
-| [Nguyen et al. (2022)](#nguyen-2022) | 6 | experiment, paper model | 33 | 9.71 % (NRMSE)<br/>4.1 % (rel. error)<br/>1.72 K (RMSE) | 21.2 % (NRMSE)<br/>9.62 % (rel. error)<br/>6.61 K (RMSE) |
-| [Nguyen et al. (2023)](#nguyen-2023) | 10 | experiment, paper model | 60 | 2.08 pp (abs. error)<br/>8.76 % (rel. error) | 8.04 pp (abs. error)<br/>15.6 % (rel. error) |
+| [Nguyen et al. (2022)](#nguyen-2022) | 6 | experiment, paper model | 33 | 9.71 % (NRMSE)<br/>4.1 % (rel. error)<br/>1.72 K (RMSE) | 21.2 % (NRMSE)<br/>9.62 % (rel. error)<br/>6.6 K (RMSE) |
+| [Nguyen et al. (2023)](#nguyen-2023) | 10 | experiment, paper model | 60 | 2.08 pp (abs. error)<br/>8.77 % (rel. error) | 8.04 pp (abs. error)<br/>15.6 % (rel. error) |
 | [Nguyen et al. (2025)](#nguyen-2024) | 2 | experiment | 2 | 0.947 pp (abs. error)<br/>1.42 % (rel. error) | 0.947 pp (abs. error)<br/>1.42 % (rel. error) |
-| [Estupiñan Perez et al. (2019)](#perez-2019) | 6 | experiment, paper model | 24 | 1.74 pp (abs. error) | 6.22 pp (abs. error) |
+| [Estupiñan Perez et al. (2019)](#perez-2019) | 6 | experiment, paper model | 24 | 1.74 pp (abs. error) | 6.21 pp (abs. error) |
 | [Streb & Mazzotti (2021)](#streb-2021) | 18 | experiment | 47 | 10.5 % (NRMSE)<br/>0.691 % (rel. error)<br/>7.37 K (RMSE) | 31.2 % (NRMSE)<br/>4.7 % (rel. error)<br/>11.4 K (RMSE) |
 | [Vysyaraju et al. (2024)](#vysyarajua-2024) | 3 | experiment, isotherm (derived), paper model | 7 | 1.89 % (rel. error)<br/>0.223 K (abs. error)<br/>1.95 pp (abs. error) | 3.92 % (rel. error)<br/>0.223 K (abs. error)<br/>32.5 pp (abs. error) |
-| [Ward & Pini (2022)](#ward-2022) | 3 | experiment | 9 | 2.76 % (NRMSE)<br/>0.0206 % (rel. error)<br/>0.675 K (RMSE) | 3.88 % (NRMSE)<br/>0.402 % (rel. error)<br/>1.4 K (RMSE) |
+| [Ward & Pini (2022)](#ward-2022) | 3 | experiment | 9 | 2.76 % (NRMSE)<br/>0.0205 % (rel. error)<br/>0.675 K (RMSE) | 3.88 % (NRMSE)<br/>0.402 % (rel. error)<br/>1.4 K (RMSE) |
 | [Ward & Pini (2022), PVSA](#ward-pini-2022) | 10 | paper model | 29 | 0.38 pp (abs. error)<br/>0.693 % (rel. error) | 2.26 pp (abs. error)<br/>3.36 % (rel. error) |
 | [Ward & Pini (2024)](#ward-pini-2024) | 1 | paper model | 3 | 2.32 pp (abs. error)<br/>1.59 % (rel. error) | 2.64 pp (abs. error)<br/>1.59 % (rel. error) |
 | [Halabi (2011)](#halabi-2011) | 2 | paper model | 15 | 0.61 pp (abs. error) | 1.95 pp (abs. error) |
 | [Dolat et al. (2025)](#dolat-2025) | 5 | experiment, paper model, reference | 20 | 11 % (NRMSE)<br/>8.87 % (rel. error)<br/>1.79e-6 (abs. error) | 501 % (NRMSE)<br/>10.7 % (rel. error)<br/>0.0766 (abs. error) |
 | [Fernández et al. (2015)](#fernandez-2015) | 7 | experiment, reference | 14 | 0.574 % (NRMSE)<br/>64.1 K (RMSE)<br/>3 (count) | 15 % (NRMSE)<br/>148 K (RMSE)<br/>3 (count) |
 | [Stampi-Bombelli et al. (2020)](#stampi-bombelli-2020) | 2 | reference | 5 | 1.57 % (rel. error)<br/>0.0341 (abs. error)<br/>6.35 degC (abs. error) | 1.57 % (rel. error)<br/>0.2 (abs. error)<br/>6.35 degC (abs. error) |
+| [Ferru et al. (2026)](#ferru-2026) | 4 | reference | 15 | 1.52 pp (abs. error)<br/>5.91 degC (abs. error)<br/>32.9 % (rel. error) | 3.61 pp (abs. error)<br/>6.04 degC (abs. error)<br/>1010 % (rel. error) |
 
 ## Arora & Hasan (2021) {#arora-hasan-2021}
 
@@ -128,7 +129,7 @@ A. Ferré, C. Wedler, A. Ward, J. Burger, R. Pini, C. Petit, Co-production of hi
 | NaY_W | CH4 productivity | paper model | 2.891 mol/(m3 s) | 3.1 mol/(m3 s) | 6.74 % rel. error | 8.5 % | Table 5, NaY (W), recovery-recovery case, first row |
 | Zeolite13X | CO2 purity (heavy product) | paper model | 93.66 % | 95 % | 1.34 pp abs. error | 1.5 pp | Table 5, 13X, recovery-recovery case, first row |
 | Zeolite13X | CO2 recovery | paper model | 95.61 % | 95.9 % | 0.288 pp abs. error | 0.35 pp | Table 5, 13X, recovery-recovery case, first row |
-| Zeolite13X | CH4 purity (light product) | paper model | 97.97 % | 98 % | 0.026 pp abs. error | 0.076 pp | Table 5, 13X, recovery-recovery case, first row |
+| Zeolite13X | CH4 purity (light product) | paper model | 97.97 % | 98 % | 0.0261 pp abs. error | 0.076 pp | Table 5, 13X, recovery-recovery case, first row |
 | Zeolite13X | CH4 recovery | paper model | 43.63 % | 48.6 % | 4.97 pp abs. error | 5.7 pp | Table 5, 13X, recovery-recovery case, first row |
 | Zeolite13X | CH4 productivity | paper model | 1.188 mol/(m3 s) | 1.3 mol/(m3 s) | 8.6 % rel. error | 11 % | Table 5, 13X, recovery-recovery case, first row |
 
@@ -234,36 +235,36 @@ T.T.T. Nguyen, J.-B. Lin, G.K.H. Shimizu, A. Rajendran, Separation of CO2 and N2
 |---|---|---|---|---|---|---|---|
 | Fig4_100pct | outlet y_CO2 | experiment | curve | digitised data | 16.7 % NRMSE | 33 % | Fig. 4 (measured markers, re-digitised) |
 | Fig4_100pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 1202 s | 1160 s | 3.58 % rel. error | 7.5 % | Fig. 4 (measured markers, re-digitised) |
-| Fig4_100pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 6.61 K RMSE | 9 K | Fig. 4 (measured markers, re-digitised) |
+| Fig4_100pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 6.6 K RMSE | 9 K | Fig. 4 (measured markers, re-digitised) |
 | Fig4_100pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 21.2 % NRMSE | 24 % | Fig. 4 (paper's model curve, digitised) |
 | Fig4_100pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 1202 s | 1258 s | 4.5 % rel. error | 5 % | Fig. 4 (paper's model curve, digitised) |
 | Fig4_50pct | outlet y_CO2 | experiment | curve | digitised data | 14.6 % NRMSE | 21 % | Fig. 4 (measured markers, re-digitised) |
 | Fig4_50pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 2316 s | 2116 s | 9.45 % rel. error | 12 % | Fig. 4 (measured markers, re-digitised) |
 | Fig4_50pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 5.45 K RMSE | 7 K | Fig. 4 (measured markers, re-digitised) |
-| Fig4_50pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 9.32 % NRMSE | 12 % | Fig. 4 (paper's model curve, digitised) |
+| Fig4_50pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 9.33 % NRMSE | 12 % | Fig. 4 (paper's model curve, digitised) |
 | Fig4_50pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 2316 s | 2441 s | 5.12 % rel. error | 6 % | Fig. 4 (paper's model curve, digitised) |
 | Fig4_70pct | outlet y_CO2 | experiment | curve | digitised data | 5.67 % NRMSE | 13 % | Fig. 4 (measured markers, re-digitised) |
 | Fig4_70pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 1685 s | 1664 s | 1.23 % rel. error | 4 % | Fig. 4 (measured markers, re-digitised) |
 | Fig4_70pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 4.43 K RMSE | 6 K | Fig. 4 (measured markers, re-digitised) |
-| Fig4_70pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 9.03 % NRMSE | 10 % | Fig. 4 (paper's model curve, digitised) |
-| Fig4_70pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 1685 s | 1747 s | 3.57 % rel. error | 4 % | Fig. 4 (paper's model curve, digitised) |
+| Fig4_70pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 9.04 % NRMSE | 10 % | Fig. 4 (paper's model curve, digitised) |
+| Fig4_70pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 1685 s | 1747 s | 3.58 % rel. error | 4 % | Fig. 4 (paper's model curve, digitised) |
 | Fig5_15pct | outlet y_CO2 | experiment | curve | digitised data | 13 % NRMSE | 15 % | Fig. 5 (measured markers, re-digitised) |
 | Fig5_15pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 3230 s | 3059 s | 5.59 % rel. error | 6.5 % | Fig. 5 (measured markers, re-digitised) |
 | Fig5_15pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 1.03 K RMSE | 1.25 K | Fig. 5 (measured markers, re-digitised) |
-| Fig5_15pct | outlet y_N2 | experiment | curve | digitised data | 0.0396 RMSE | 0.16 | Fig. 5 (measured markers, re-digitised) |
-| Fig5_15pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 8.27 % NRMSE | 10 % | Fig. 5 (paper's model curve, digitised) |
+| Fig5_15pct | outlet y_N2 | experiment | curve | digitised data | 0.0395 RMSE | 0.16 | Fig. 5 (measured markers, re-digitised) |
+| Fig5_15pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 8.26 % NRMSE | 10 % | Fig. 5 (paper's model curve, digitised) |
 | Fig5_15pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 3230 s | 3364 s | 3.97 % rel. error | 4.5 % | Fig. 5 (paper's model curve, digitised) |
 | Fig5_30pct | outlet y_CO2 | experiment | curve | digitised data | 15.1 % NRMSE | 17 % | Fig. 5 (measured markers, re-digitised) |
-| Fig5_30pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 1706 s | 1839 s | 7.25 % rel. error | 8 % | Fig. 5 (measured markers, re-digitised) |
+| Fig5_30pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 1706 s | 1839 s | 7.26 % rel. error | 8 % | Fig. 5 (measured markers, re-digitised) |
 | Fig5_30pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 2.66 K RMSE | 3 K | Fig. 5 (measured markers, re-digitised) |
-| Fig5_30pct | outlet y_N2 | experiment | curve | digitised data | 0.0983 RMSE | 0.32 | Fig. 5 (measured markers, re-digitised) |
+| Fig5_30pct | outlet y_N2 | experiment | curve | digitised data | 0.0982 RMSE | 0.32 | Fig. 5 (measured markers, re-digitised) |
 | Fig5_30pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 9.71 % NRMSE | 11 % | Fig. 5 (paper's model curve, digitised) |
-| Fig5_30pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 1706 s | 1708 s | 0.152 % rel. error | 0.5 % | Fig. 5 (paper's model curve, digitised) |
+| Fig5_30pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 1706 s | 1708 s | 0.153 % rel. error | 0.5 % | Fig. 5 (paper's model curve, digitised) |
 | Fig5_5pct | outlet y_CO2 | experiment | curve | digitised data | 9.37 % NRMSE | 11 % | Fig. 5 (measured markers, re-digitised) |
 | Fig5_5pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 7094 s | 7849 s | 9.62 % rel. error | 11 % | Fig. 5 (measured markers, re-digitised) |
 | Fig5_5pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 1.72 K RMSE | 2 K | Fig. 5 (measured markers, re-digitised) |
 | Fig5_5pct | outlet y_N2 | experiment | curve | digitised data | 0.0262 RMSE | 0.04 | Fig. 5 (measured markers, re-digitised) |
-| Fig5_5pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 12.8 % NRMSE | 15 % | Fig. 5 (paper's model curve, digitised) |
+| Fig5_5pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 12.7 % NRMSE | 15 % | Fig. 5 (paper's model curve, digitised) |
 | Fig5_5pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 7094 s | 7397 s | 4.1 % rel. error | 5 % | Fig. 5 (paper's model curve, digitised) |
 
 ??? note "Notes on these comparisons"
@@ -322,11 +323,11 @@ T.T.T. Nguyen, G.K.H. Shimizu, A. Rajendran, CO2/N2 separation by vacuum swing a
 | ExperimentII | CO2 recovery vs experiment | experiment | 72.71 % | 71.7 % | 1.01 pp abs. error | 1.6 pp | Table 2, Exp. II, Experimental Re |
 | ExperimentII | CO2 productivity vs experiment | experiment | 0.4695 mol CO2/(m3 s) | 0.52 mol CO2/(m3 s) | 9.71 % rel. error | 11 % | Table 2, Exp. II, Experimental Pr |
 | ExperimentII | CO2 purity vs paper model | paper model | 89.31 % | 90.3 % | 0.986 pp abs. error | 1.3 pp | Table 2, Exp. II, Model Pu |
-| ExperimentII | CO2 recovery vs paper model | paper model | 72.71 % | 72.3 % | 0.408 pp abs. error | 0.94 pp | Table 2, Exp. II, Model Re |
+| ExperimentII | CO2 recovery vs paper model | paper model | 72.71 % | 72.3 % | 0.407 pp abs. error | 0.94 pp | Table 2, Exp. II, Model Re |
 | ExperimentII | CO2 productivity vs paper model | paper model | 0.4695 mol CO2/(m3 s) | 0.54 mol CO2/(m3 s) | 13.1 % rel. error | 15 % | Table 2, Exp. II, Model Pr |
 | ExperimentIII | CO2 purity vs experiment | experiment | 83.87 % | 85.6 % | 1.73 pp abs. error | 2.1 pp | Table 2, Exp. III, Experimental Pu |
 | ExperimentIII | CO2 recovery vs experiment | experiment | 74.08 % | 71.8 % | 2.28 pp abs. error | 2.9 pp | Table 2, Exp. III, Experimental Re |
-| ExperimentIII | CO2 productivity vs experiment | experiment | 0.4379 mol CO2/(m3 s) | 0.48 mol CO2/(m3 s) | 8.76 % rel. error | 9.8 % | Table 2, Exp. III, Experimental Pr |
+| ExperimentIII | CO2 productivity vs experiment | experiment | 0.4379 mol CO2/(m3 s) | 0.48 mol CO2/(m3 s) | 8.77 % rel. error | 9.8 % | Table 2, Exp. III, Experimental Pr |
 | ExperimentIII | CO2 purity vs paper model | paper model | 83.87 % | 85.7 % | 1.83 pp abs. error | 2.2 pp | Table 2, Exp. III, Model Pu |
 | ExperimentIII | CO2 recovery vs paper model | paper model | 74.08 % | 73.4 % | 0.682 pp abs. error | 1.2 pp | Table 2, Exp. III, Model Re |
 | ExperimentIII | CO2 productivity vs paper model | paper model | 0.4379 mol CO2/(m3 s) | 0.51 mol CO2/(m3 s) | 14.1 % rel. error | 16 % | Table 2, Exp. III, Model Pr |
@@ -338,7 +339,7 @@ T.T.T. Nguyen, G.K.H. Shimizu, A. Rajendran, CO2/N2 separation by vacuum swing a
 | ExperimentIV | CO2 productivity vs paper model | paper model | 0.4264 mol CO2/(m3 s) | 0.5 mol CO2/(m3 s) | 14.7 % rel. error | 17 % | Table 2, Exp. IV, Model Pr |
 | ExperimentIX | CO2 purity vs experiment | experiment | 84.58 % | 85.67 % | 1.09 pp abs. error | 1.6 pp | Table 2, Exp. IX, Experimental Pu |
 | ExperimentIX | CO2 recovery vs experiment | experiment | 98.54 % | 90.5 % | 8.04 pp abs. error | 12 pp | Table 2, Exp. IX, Experimental Re |
-| ExperimentIX | CO2 productivity vs experiment | experiment | 0.1426 mol CO2/(m3 s) | 0.13 mol CO2/(m3 s) | 9.66 % rel. error | 14 % | Table 2, Exp. IX, Experimental Pr |
+| ExperimentIX | CO2 productivity vs experiment | experiment | 0.1426 mol CO2/(m3 s) | 0.13 mol CO2/(m3 s) | 9.65 % rel. error | 14 % | Table 2, Exp. IX, Experimental Pr |
 | ExperimentIX | CO2 purity vs paper model | paper model | 84.58 % | 88.3 % | 3.72 pp abs. error | 4.2 pp | Table 2, Exp. IX, Model Pu |
 | ExperimentIX | CO2 recovery vs paper model | paper model | 98.54 % | 91.6 % | 6.94 pp abs. error | 11 pp | Table 2, Exp. IX, Model Re |
 | ExperimentIX | CO2 productivity vs paper model | paper model | 0.1426 mol CO2/(m3 s) | 0.14 mol CO2/(m3 s) | 1.82 % rel. error | 4.7 % | Table 2, Exp. IX, Model Pr |
@@ -353,7 +354,7 @@ T.T.T. Nguyen, G.K.H. Shimizu, A. Rajendran, CO2/N2 separation by vacuum swing a
 | ExperimentVI | CO2 productivity vs experiment | experiment | 0.279 mol CO2/(m3 s) | 0.3 mol CO2/(m3 s) | 6.99 % rel. error | 7.6 % | Table 2, Exp. VI, Experimental Pr |
 | ExperimentVI | CO2 purity vs paper model | paper model | 96.21 % | 96.7 % | 0.492 pp abs. error | 0.74 pp | Table 2, Exp. VI, Model Pu |
 | ExperimentVI | CO2 recovery vs paper model | paper model | 89.48 % | 84.8 % | 4.68 pp abs. error | 5.9 pp | Table 2, Exp. VI, Model Re |
-| ExperimentVI | CO2 productivity vs paper model | paper model | 0.279 mol CO2/(m3 s) | 0.28 mol CO2/(m3 s) | 0.341 % rel. error | 0.42 % | Table 2, Exp. VI, Model Pr |
+| ExperimentVI | CO2 productivity vs paper model | paper model | 0.279 mol CO2/(m3 s) | 0.28 mol CO2/(m3 s) | 0.342 % rel. error | 0.42 % | Table 2, Exp. VI, Model Pr |
 | ExperimentVII | CO2 purity vs experiment | experiment | 93.48 % | 94.3 % | 0.818 pp abs. error | 1.1 pp | Table 2, Exp. VII.a, Experimental Pu |
 | ExperimentVII | CO2 recovery vs experiment | experiment | 94.71 % | 88.4 % | 6.31 pp abs. error | 9 pp | Table 2, Exp. VII.a, Experimental Re |
 | ExperimentVII | CO2 productivity vs experiment | experiment | 0.1571 mol CO2/(m3 s) | 0.14 mol CO2/(m3 s) | 12.2 % rel. error | 16 % | Table 2, Exp. VII.a, Experimental Pr |
@@ -370,7 +371,7 @@ T.T.T. Nguyen, G.K.H. Shimizu, A. Rajendran, CO2/N2 separation by vacuum swing a
 | ExperimentVIII | CO2 productivity vs paper model | paper model | 0.1544 mol CO2/(m3 s) | 0.16 mol CO2/(m3 s) | 3.49 % rel. error | 4 % | Table 2, Exp. VIII, Model Pr |
 | ExperimentX | CO2 purity vs experiment | experiment | 80.81 % | 80.6 % | 0.207 pp abs. error | 0.25 pp | Table 2, Exp. X, Experimental Pu |
 | ExperimentX | CO2 recovery vs experiment | experiment | 99.17 % | 92.4 % | 6.77 pp abs. error | 9.7 pp | Table 2, Exp. X, Experimental Re |
-| ExperimentX | CO2 productivity vs experiment | experiment | 0.1503 mol CO2/(m3 s) | 0.15 mol CO2/(m3 s) | 0.194 % rel. error | 2.9 % | Table 2, Exp. X, Experimental Pr |
+| ExperimentX | CO2 productivity vs experiment | experiment | 0.1503 mol CO2/(m3 s) | 0.15 mol CO2/(m3 s) | 0.193 % rel. error | 2.9 % | Table 2, Exp. X, Experimental Pr |
 | ExperimentX | CO2 purity vs paper model | paper model | 80.81 % | 80.6 % | 0.207 pp abs. error | 0.25 pp | Table 2, Exp. X, Model Pu |
 | ExperimentX | CO2 recovery vs paper model | paper model | 99.17 % | 93.6 % | 5.57 pp abs. error | 8.3 pp | Table 2, Exp. X, Model Re |
 | ExperimentX | CO2 productivity vs paper model | paper model | 0.1503 mol CO2/(m3 s) | 0.13 mol CO2/(m3 s) | 15.6 % rel. error | 21 % | Table 2, Exp. X, Model Pr |
@@ -437,17 +438,17 @@ L. Estupiñan Perez, P. Sarkar, A. Rajendran, Experimental validation of multi-o
 | ConfigA | CO2 purity vs experiment | experiment | 99.53 % | 99.7 % | 0.17 pp abs. error | 0.3 pp | Table 3, 4-step, Experiment A, Experimental Purity |
 | ConfigA | CO2 recovery vs experiment | experiment | 59.73 % | 58.7 % | 1.03 pp abs. error | 1.5 pp | Table 3, 4-step, Experiment A, Experimental Recovery |
 | ConfigA | CO2 purity vs paper model | paper model | 99.53 % | 99.3 % | 0.23 pp abs. error | 0.3 pp | Table 3, 4-step, Experiment A, Model Purity |
-| ConfigA | CO2 recovery vs paper model | paper model | 59.73 % | 60 % | 0.269 pp abs. error | 0.43 pp | Table 3, 4-step, Experiment A, Model Recovery |
+| ConfigA | CO2 recovery vs paper model | paper model | 59.73 % | 60 % | 0.27 pp abs. error | 0.43 pp | Table 3, 4-step, Experiment A, Model Recovery |
 | ConfigB | CO2 purity vs experiment | experiment | 96.94 % | 96.1 % | 0.841 pp abs. error | 0.9 pp | Table 3, 4-step, Experiment B, Experimental Purity |
-| ConfigB | CO2 recovery vs experiment | experiment | 61.75 % | 61.8 % | 0.0486 pp abs. error | 0.3 pp | Table 3, 4-step, Experiment B, Experimental Recovery |
+| ConfigB | CO2 recovery vs experiment | experiment | 61.75 % | 61.8 % | 0.0479 pp abs. error | 0.3 pp | Table 3, 4-step, Experiment B, Experimental Recovery |
 | ConfigB | CO2 purity vs paper model | paper model | 96.94 % | 95.2 % | 1.74 pp abs. error | 1.8 pp | Table 3, 4-step, Experiment B, Model Purity |
 | ConfigB | CO2 recovery vs paper model | paper model | 61.75 % | 64.1 % | 2.35 pp abs. error | 4.3 pp | Table 3, 4-step, Experiment B, Model Recovery |
 | ConfigC1 | CO2 purity vs experiment | experiment | 88.36 % | 88.1 % | 0.261 pp abs. error | 0.4 pp | Table 3, 4-step, Experiment C1, Experimental Purity |
-| ConfigC1 | CO2 recovery vs experiment | experiment | 61.98 % | 64.6 % | 2.62 pp abs. error | 2.9 pp | Table 3, 4-step, Experiment C1, Experimental Recovery |
+| ConfigC1 | CO2 recovery vs experiment | experiment | 61.99 % | 64.6 % | 2.61 pp abs. error | 2.9 pp | Table 3, 4-step, Experiment C1, Experimental Recovery |
 | ConfigC1 | CO2 purity vs paper model | paper model | 88.36 % | 83.4 % | 4.96 pp abs. error | 5.1 pp | Table 3, 4-step, Experiment C1/C2, Model Purity |
-| ConfigC1 | CO2 recovery vs paper model | paper model | 61.98 % | 68.2 % | 6.22 pp abs. error | 9.7 pp | Table 3, 4-step, Experiment C1/C2, Model Recovery |
+| ConfigC1 | CO2 recovery vs paper model | paper model | 61.99 % | 68.2 % | 6.21 pp abs. error | 9.7 pp | Table 3, 4-step, Experiment C1/C2, Model Recovery |
 | ConfigC1 | CO2 purity vs repeat experiment C2 | experiment | 88.36 % | 86.9 % | 1.46 pp abs. error | info | Table 3, 4-step, Experiment C2, Experimental Purity |
-| ConfigC1 | CO2 recovery vs repeat experiment C2 | experiment | 61.98 % | 71.9 % | 9.92 pp abs. error | info | Table 3, 4-step, Experiment C2, Experimental Recovery |
+| ConfigC1 | CO2 recovery vs repeat experiment C2 | experiment | 61.99 % | 71.9 % | 9.91 pp abs. error | info | Table 3, 4-step, Experiment C2, Experimental Recovery |
 | ConfigD1 | CO2 purity vs experiment | experiment | 94.07 % | 97.1 % | 3.03 pp abs. error | 3.9 pp | Table 3, LPP, Experiment D1, Experimental Purity |
 | ConfigD1 | CO2 recovery vs experiment | experiment | 88.84 % | 86.1 % | 2.74 pp abs. error | 4.5 pp | Table 3, LPP, Experiment D1, Experimental Recovery |
 | ConfigD1 | CO2 purity vs paper model | paper model | 94.07 % | 96.1 % | 2.03 pp abs. error | 2.7 pp | Table 3, LPP, Experiment D1/D2, Model Purity |
@@ -459,7 +460,7 @@ L. Estupiñan Perez, P. Sarkar, A. Rajendran, Experimental validation of multi-o
 | ConfigE | CO2 purity vs paper model | paper model | 87.26 % | 90.4 % | 3.14 pp abs. error | 4.3 pp | Table 3, LPP, Experiment E, Model Purity |
 | ConfigE | CO2 recovery vs paper model | paper model | 93.25 % | 91.1 % | 2.15 pp abs. error | 4 pp | Table 3, LPP, Experiment E, Model Recovery |
 | ConfigF | CO2 purity vs experiment | experiment | 76.96 % | 77.7 % | 0.741 pp abs. error | 2.6 pp | Table 3, LPP, Experiment F, Experimental Purity |
-| ConfigF | CO2 recovery vs experiment | experiment | 96.59 % | 95.6 % | 0.987 pp abs. error | 2.6 pp | Table 3, LPP, Experiment F, Experimental Recovery |
+| ConfigF | CO2 recovery vs experiment | experiment | 96.59 % | 95.6 % | 0.986 pp abs. error | 2.6 pp | Table 3, LPP, Experiment F, Experimental Recovery |
 | ConfigF | CO2 purity vs paper model | paper model | 76.96 % | 79.9 % | 2.94 pp abs. error | 4.4 pp | Table 3, LPP, Experiment F, Model Purity |
 | ConfigF | CO2 recovery vs paper model | paper model | 96.59 % | 94.6 % | 1.99 pp abs. error | 3.8 pp | Table 3, LPP, Experiment F, Model Recovery |
 
@@ -639,7 +640,7 @@ R. Vysyaraju, J.A. Sawada, L. Estupiñan Perez, A. Rajendran, Simulation and exp
 | DCB_Ambient_N2 | peak bed temperature | experiment | 304.2 K | 304 K | 0.223 K abs. error | 0.56 K | Sect. 4.2 text (Fig. 4) |
 | DCB_HighPressure_N2 | N2 equilibrium loading | isotherm (derived) | 2.126 mol/kg | 2.167 mol/kg | 1.89 % rel. error | 2.9 % | Table 2 DSL parameters evaluated at 11.2 bar, 298 K (Sect. 4.2, Fig. 5b) |
 | PSA_Exp1 | He purity vs experiment | experiment | 99.95 % | 98 % | 1.95 pp abs. error | 2.4 pp | Table 3, Exp. 1, Exp Pu_He |
-| PSA_Exp1 | He purity vs paper model | paper model | 99.95 % | 99.9 % | 0.0537 pp abs. error | 0.084 pp | Table 3, Exp. 1, Model Pu_He |
+| PSA_Exp1 | He purity vs paper model | paper model | 99.95 % | 99.9 % | 0.0535 pp abs. error | 0.084 pp | Table 3, Exp. 1, Model Pu_He |
 | PSA_Exp1 | He recovery vs experiment | experiment | 63.14 % | 30.6 % | 32.5 pp abs. error | 36 pp | Table 3, Exp. 1, Exp Re_He |
 | PSA_Exp1 | He recovery vs paper model | paper model | 63.14 % | 31.3 % | 31.8 pp abs. error | 35 pp | Table 3, Exp. 1, Model Re_He |
 
@@ -669,7 +670,7 @@ A. Ward, R. Pini, Integrated uncertainty quantification and sensitivity analysis
 
 | Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
 |---|---|---|---|---|---|---|---|
-| Q100ccm | outlet y_CO2 | experiment | curve | digitised data | 2.72 % NRMSE | 3.2 % | Fig. 3 / data of ref. [5] (digitised) |
+| Q100ccm | outlet y_CO2 | experiment | curve | digitised data | 2.73 % NRMSE | 3.2 % | Fig. 3 / data of ref. [5] (digitised) |
 | Q100ccm | CO2 front time (y_CO2 = 0.5) | experiment | 1259 s | 1259 s | 0.0203 % rel. error | 0.2 % | Fig. 3 / data of ref. [5] (digitised) |
 | Q100ccm | thermocouple T at z = 0.0715 m | experiment | curve | digitised data | 0.675 K RMSE | 0.78 K | Fig. 3 / data of ref. [5] (digitised) |
 | Q100ccm | breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 1259 s | 1250 s | 9.2 s abs. error | info | Table 10, adsorption, f_in = 100 ccm, t_br 95% CI |
@@ -680,7 +681,7 @@ A. Ward, R. Pini, Integrated uncertainty quantification and sensitivity analysis
 | Q200ccm | breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 593.5 s | 575 s | 18.5 s abs. error | info | Table 10, adsorption, f_in = 200 ccm, t_br 95% CI |
 | Q200ccm | temperature rise at z = 0.0715 m | paper model (95% CI) | 20.87 K | 23.6 K | 2.73 K abs. error | info | Table 10, adsorption, f_in = 200 ccm, Delta T_ads 95% CI |
 | Q50ccm | outlet y_CO2 | experiment | curve | digitised data | 2.76 % NRMSE | 3.3 % | Fig. 3 / data of ref. [5] (digitised) |
-| Q50ccm | CO2 front time (y_CO2 = 0.5) | experiment | 2574 s | 2574 s | 0.0206 % rel. error | 0.2 % | Fig. 3 / data of ref. [5] (digitised) |
+| Q50ccm | CO2 front time (y_CO2 = 0.5) | experiment | 2574 s | 2574 s | 0.0205 % rel. error | 0.2 % | Fig. 3 / data of ref. [5] (digitised) |
 | Q50ccm | thermocouple T at z = 0.0715 m | experiment | curve | digitised data | 0.181 K RMSE | 0.22 K | Fig. 3 / data of ref. [5] (digitised) |
 | Q50ccm | breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 2574 s | 2540 s | 33.7 s abs. error | info | Table 10, adsorption, f_in = 50 ccm, t_br 95% CI |
 | Q50ccm | temperature rise at z = 0.0715 m | paper model (95% CI) | 6.666 K | 8.445 K | 1.78 K abs. error | info | Table 10, adsorption, f_in = 50 ccm, Delta T_ads 95% CI |
@@ -822,53 +823,53 @@ M.H. Halabi, Sorption enhanced catalytic reforming of methane for pure hydrogen 
 | GasPhaseEquilibrium | CH4 equilibrium conversion vs paper model, Table 6, S/C 6, 4.5 bar | paper model | 43.04 % | 42.4 % | 0.645 pp abs. error | 2.5 pp | Ch. 9, Table 6 (p. 204), CH4 equil. conversion |
 | GasPhaseEquilibrium | CH4 equilibrium conversion vs paper model, Table 6, S/C 6, 6 bar | paper model | 38.97 % | 38.5 % | 0.472 pp abs. error | 2.5 pp | Ch. 9, Table 6 (p. 204), CH4 equil. conversion |
 | SorptionEnhanced | CH4 conversion at 60 s vs experiment, S/C 3, 1.5 bar | experiment | 79.16 % | 82 % | 2.84 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
-| SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 3, 1.5 bar | experiment | 93.33 % | 82 % | 11.3 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
-| SorptionEnhanced | H2 dry Ar-free at 60 s vs experiment, S/C 3, 1.5 bar | experiment | 93.57 % | 94.7 % | 1.13 pp abs. error | info | Ch. 9, Table 6 (p. 204), H2 concentration |
-| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 3, 1.5 bar | experiment | 1.476 min | 4 min | 2.52 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
+| SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 3, 1.5 bar | experiment | 93.35 % | 82 % | 11.3 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
+| SorptionEnhanced | H2 dry Ar-free at 60 s vs experiment, S/C 3, 1.5 bar | experiment | 93.56 % | 94.7 % | 1.14 pp abs. error | info | Ch. 9, Table 6 (p. 204), H2 concentration |
+| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 3, 1.5 bar | experiment | 1.479 min | 4 min | 2.52 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
 | SorptionEnhanced | CH4 conversion at 60 s vs experiment, S/C 4, 1.5 bar | experiment | 88.29 % | 92.7 % | 4.41 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
-| SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 4, 1.5 bar | experiment | 98.77 % | 92.7 % | 6.07 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
+| SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 4, 1.5 bar | experiment | 98.76 % | 92.7 % | 6.06 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
 | SorptionEnhanced | H2 dry Ar-free at 60 s vs experiment, S/C 4, 1.5 bar | experiment | 96.57 % | 98 % | 1.43 pp abs. error | info | Ch. 9, Table 6 (p. 204), H2 concentration |
-| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 4, 1.5 bar | experiment | 1.518 min | 4 min | 2.48 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
+| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 4, 1.5 bar | experiment | 1.519 min | 4 min | 2.48 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
 | SorptionEnhanced | CH4 conversion at 60 s vs experiment, S/C 5, 1.5 bar | experiment | 94.75 % | 98 % | 3.25 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
 | SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 5, 1.5 bar | experiment | 99.87 % | 98 % | 1.87 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
-| SorptionEnhanced | H2 dry Ar-free at 60 s vs experiment, S/C 5, 1.5 bar | experiment | 98.5 % | 99.5 % | 0.995 pp abs. error | info | Ch. 9, Table 6 (p. 204), H2 concentration |
-| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 5, 1.5 bar | experiment | 1.622 min | 4 min | 2.38 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
-| SorptionEnhanced | CH4 conversion at 60 s vs experiment, S/C 6, 1.5 bar | experiment | 98.36 % | 99.6 % | 1.24 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
-| SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 6, 1.5 bar | experiment | 99.96 % | 99.6 % | 0.365 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
-| SorptionEnhanced | H2 dry Ar-free at 60 s vs experiment, S/C 6, 1.5 bar | experiment | 99.53 % | 99.8 % | 0.27 pp abs. error | info | Ch. 9, Table 6 (p. 204), H2 concentration |
-| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 6, 1.5 bar | experiment | 1.765 min | 4 min | 2.23 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
-| SorptionEnhanced | CH4 conversion at 60 s vs experiment, S/C 3, 4.5 bar | experiment | 70.63 % | 74.9 % | 4.27 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
+| SorptionEnhanced | H2 dry Ar-free at 60 s vs experiment, S/C 5, 1.5 bar | experiment | 98.5 % | 99.5 % | 0.996 pp abs. error | info | Ch. 9, Table 6 (p. 204), H2 concentration |
+| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 5, 1.5 bar | experiment | 1.619 min | 4 min | 2.38 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
+| SorptionEnhanced | CH4 conversion at 60 s vs experiment, S/C 6, 1.5 bar | experiment | 98.35 % | 99.6 % | 1.25 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
+| SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 6, 1.5 bar | experiment | 99.97 % | 99.6 % | 0.365 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
+| SorptionEnhanced | H2 dry Ar-free at 60 s vs experiment, S/C 6, 1.5 bar | experiment | 99.53 % | 99.8 % | 0.271 pp abs. error | info | Ch. 9, Table 6 (p. 204), H2 concentration |
+| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 6, 1.5 bar | experiment | 1.75 min | 4 min | 2.25 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
+| SorptionEnhanced | CH4 conversion at 60 s vs experiment, S/C 3, 4.5 bar | experiment | 70.62 % | 74.9 % | 4.28 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
 | SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 3, 4.5 bar | experiment | 82.87 % | 74.9 % | 7.97 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
 | SorptionEnhanced | H2 dry Ar-free at 60 s vs experiment, S/C 3, 4.5 bar | experiment | 90.57 % | 91.9 % | 1.33 pp abs. error | info | Ch. 9, Table 6 (p. 204), H2 concentration |
-| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 3, 4.5 bar | experiment | 2.698 min | 4 min | 1.3 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
+| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 3, 4.5 bar | experiment | 2.694 min | 4 min | 1.31 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
 | SorptionEnhanced | CH4 conversion at 60 s vs experiment, S/C 4, 4.5 bar | experiment | 78.68 % | 85.2 % | 6.52 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
 | SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 4, 4.5 bar | experiment | 90.39 % | 85.2 % | 5.19 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
 | SorptionEnhanced | H2 dry Ar-free at 60 s vs experiment, S/C 4, 4.5 bar | experiment | 93.62 % | 95.6 % | 1.98 pp abs. error | info | Ch. 9, Table 6 (p. 204), H2 concentration |
-| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 4, 4.5 bar | experiment | 2.635 min | 4 min | 1.36 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
+| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 4, 4.5 bar | experiment | 2.625 min | 4 min | 1.37 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
 | SorptionEnhanced | CH4 conversion at 60 s vs experiment, S/C 5, 4.5 bar | experiment | 84.81 % | 93.4 % | 8.59 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
 | SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 5, 4.5 bar | experiment | 94.75 % | 93.4 % | 1.35 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
 | SorptionEnhanced | H2 dry Ar-free at 60 s vs experiment, S/C 5, 4.5 bar | experiment | 95.67 % | 98.2 % | 2.53 pp abs. error | info | Ch. 9, Table 6 (p. 204), H2 concentration |
-| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 5, 4.5 bar | experiment | 2.643 min | 4 min | 1.36 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
-| SorptionEnhanced | CH4 conversion at 60 s vs experiment, S/C 6, 4.5 bar | experiment | 89.54 % | 97.5 % | 7.96 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
-| SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 6, 4.5 bar | experiment | 97.25 % | 97.5 % | 0.254 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
+| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 5, 4.5 bar | experiment | 2.644 min | 4 min | 1.36 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
+| SorptionEnhanced | CH4 conversion at 60 s vs experiment, S/C 6, 4.5 bar | experiment | 89.53 % | 97.5 % | 7.97 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
+| SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 6, 4.5 bar | experiment | 97.25 % | 97.5 % | 0.247 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
 | SorptionEnhanced | H2 dry Ar-free at 60 s vs experiment, S/C 6, 4.5 bar | experiment | 97.12 % | 99.2 % | 2.08 pp abs. error | info | Ch. 9, Table 6 (p. 204), H2 concentration |
-| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 6, 4.5 bar | experiment | 2.684 min | 4 min | 1.32 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
+| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 6, 4.5 bar | experiment | 2.677 min | 4 min | 1.32 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
 | SorptionEnhanced | CH4 conversion at 60 s vs experiment, S/C 3, 6 bar | experiment | 67.9 % | 72 % | 4.1 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
-| SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 3, 6 bar | experiment | 79.24 % | 72 % | 7.24 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
+| SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 3, 6 bar | experiment | 79.21 % | 72 % | 7.21 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
 | SorptionEnhanced | H2 dry Ar-free at 60 s vs experiment, S/C 3, 6 bar | experiment | 89.46 % | 91.3 % | 1.84 pp abs. error | info | Ch. 9, Table 6 (p. 204), H2 concentration |
-| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 3, 6 bar | experiment | 3.182 min | 4 min | 0.818 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
+| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 3, 6 bar | experiment | 3.183 min | 4 min | 0.817 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
 | SorptionEnhanced | CH4 conversion at 60 s vs experiment, S/C 4, 6 bar | experiment | 75.59 % | 83.4 % | 7.81 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
-| SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 4, 6 bar | experiment | 86.7 % | 83.4 % | 3.3 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
+| SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 4, 6 bar | experiment | 86.71 % | 83.4 % | 3.31 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
 | SorptionEnhanced | H2 dry Ar-free at 60 s vs experiment, S/C 4, 6 bar | experiment | 92.53 % | 95.3 % | 2.77 pp abs. error | info | Ch. 9, Table 6 (p. 204), H2 concentration |
-| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 4, 6 bar | experiment | 3.073 min | 4 min | 0.927 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
+| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 4, 6 bar | experiment | 3.078 min | 4 min | 0.922 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
 | SorptionEnhanced | CH4 conversion at 60 s vs experiment, S/C 5, 6 bar | experiment | 81.48 % | 91.4 % | 9.92 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
-| SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 5, 6 bar | experiment | 91.5 % | 91.4 % | 0.102 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
+| SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 5, 6 bar | experiment | 91.48 % | 91.4 % | 0.0785 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
 | SorptionEnhanced | H2 dry Ar-free at 60 s vs experiment, S/C 5, 6 bar | experiment | 94.61 % | 97.5 % | 2.89 pp abs. error | info | Ch. 9, Table 6 (p. 204), H2 concentration |
-| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 5, 6 bar | experiment | 3.063 min | 4 min | 0.937 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
-| SorptionEnhanced | CH4 conversion at 60 s vs experiment, S/C 6, 6 bar | experiment | 86.11 % | 95.2 % | 9.09 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
-| SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 6, 6 bar | experiment | 94.63 % | 95.2 % | 0.575 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
+| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 5, 6 bar | experiment | 3.065 min | 4 min | 0.935 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
+| SorptionEnhanced | CH4 conversion at 60 s vs experiment, S/C 6, 6 bar | experiment | 86.1 % | 95.2 % | 9.1 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
+| SorptionEnhanced | max CH4 conversion (t &gt;= 5 s) vs experiment, S/C 6, 6 bar | experiment | 94.62 % | 95.2 % | 0.581 pp abs. error | info | Ch. 9, Table 6 (p. 204), CH4 conversion |
 | SorptionEnhanced | H2 dry Ar-free at 60 s vs experiment, S/C 6, 6 bar | experiment | 96.1 % | 98.8 % | 2.7 pp abs. error | info | Ch. 9, Table 6 (p. 204), H2 concentration |
-| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 6, 6 bar | experiment | 3.073 min | 4 min | 0.927 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
+| SorptionEnhanced | CO2 breakthrough time vs experiment, S/C 6, 6 bar | experiment | 3.103 min | 4 min | 0.897 min abs. error | info | Ch. 9, p. 203: "average breakthrough times were determined in the range of 4-15 min" |
 
 ??? note "Notes on these comparisons"
 
@@ -1038,6 +1039,65 @@ V. Stampi-Bombelli, M. van der Spek, M. Mazzotti, Analysis of direct capture of 
     - an upper bound on the cycle B production at p_L = 50 mbar over the paper's t4 range; over t4 = 4000-16000 s; 2.476074302e-05 kg/h at t4 = 6000 s
 
 Input decks, assumptions and known discrepancies: [`core/test/papers/stampi_bombelli_2020/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/stampi_bombelli_2020/README.md).
+
+## Ferru et al. (2026) {#ferru-2026}
+
+N. Ferru, N. Antunes Morgado, A. Bardow, M. Mazzotti, Leveraging the phase change of water for energy efficient direct air capture, Chemical Engineering Journal 535 (2026) 175574. [doi:10.1016/j.cej.2026.175574](https://doi.org/10.1016/j.cej.2026.175574)
+
+*System:* Direct air capture (400 ppm CO2, humid air) on an amine-alumina monolith: latent-heat TVSA with direct steam heating at 300 mbar and vacuum water desorption for cooling; steam onto a cold monolith with condensation (Sect. 4.2). *Compared against:* paper's simulation results (Table 2 and the text of Sects. 2.3 and 4.2.2); a model-to-model comparison. The engine's condensation model is not validated against measured in-bed condensation..
+
+**Findings.**
+
+- Model to model: the paper prints no measured value, and the engine's liquid hold-up is not validated against measured in-bed condensation (no open dataset with measured in-bed condensate is known). Not to be confused with Ferré et al. (2026), biogas PVSA.
+- Steam onto a cold monolith above the condensation threshold (x_loss = 2.0): the hold-up leaves a persistent film of 5.8 % of the solid pore volume (paper: about 6 %), the bed behind the front sits at 57.80 C (saturated steam at 180 mbar, paper 57.8 C) and the CO2 pulse reaches 163 mbar (paper: about 160). Below the threshold (x_loss = 0.5) no condensate is left, as in the paper, but the paper's transient pulse of about 4 % does not form with the paper's transport coefficients; it forms with a slower water uptake.
+- The full cycle is limited by the CO2 isotherm form: the paper uses CATSO, which the engine does not have. With WADST the CO2 stays on the sorbent under steam (94 % low); with the dry Toth site alone it is 31 % low, while the specific water loss agrees to 1.2 % and T_D,max is 6 K low. The hold-up stays at zero in the reference cycle, as the paper assumes, but the engine leaves 48 mol/m3 at RH 90 %.
+
+| Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
+|---|---|---|---|---|---|---|---|
+| Fig10_CondensationWindow | x_loss 2.0: persistent condensate film (mean over the depth, end of step) | reference | 5.837 % | 6 % | 0.163 pp abs. error | 0.2 pp | Sect. 4.2.2, p. 12: 'a condensate film of about 6 % of the pore volume forms across the entire contactor depth and persists well beyond the time at which the step-like wave front reaches the end of the channel' |
+| Fig10_CondensationWindow | x_loss 2.0: condensate peak near the inlet | reference | 8.393 % | 12 % | 3.61 pp abs. error | 3.7 pp | Sect. 4.2.2, p. 12: 'a condensate peak does form near the inlet, reaching a condensed-liquid volume equivalent to approximately 12 % of the solid pore volume' |
+| Fig10_CondensationWindow | bed temperature behind the front (saturated steam at 180 mbar) | reference | 57.8 degC | 57.8 degC | 0.00311 degC abs. error | 0.01 degC | Sect. 4.2.2, p. 12: 'the temperature immediately reduces at the inlet from the injection level to that of saturated steam at 180 mbar (T ~ 57.8 C)' |
+| Fig10_CondensationWindow | x_loss 2.0: CO2 partial pressure in the pulse | reference | 162.9 mbar | 160 mbar | 1.84 % rel. error | 2 % | Sect. 4.2.2, p. 12: 'the broader pulse on the right panel, which reaches approximately 160 mbar' |
+| Fig10_CondensationWindow | x_loss 2.0: CO2 mole fraction in the pulse (wet basis) | reference | 90.52 % | 89 % | 1.52 pp abs. error | 1.6 pp | Sect. 4.2.2, p. 12: 'the CO2 purity within this pulse is seen to reach high values (approx. 89% for x_loss = 2.0), not only relative to air impurities but also relative to water vapor' |
+| Fig10_CondensationWindow | x_loss 0.5: transient condensate peak | reference | 3.20e-13 % | 4 % | 4 pp abs. error | info | Sect. 4.2.2, p. 12: 'the cold surface near the inlet rapidly condenses an amount of liquid equivalent to approximately 4 % of the pore volume'; 'a peak of roughly 4 % of eps_p' |
+| Fig10_CondensationWindow | x_loss 0.5: CO2 partial pressure in the pulse | reference | 161.9 mbar | 10 mbar | 1520 % rel. error | info | Sect. 4.2.2, p. 12: 'the approx. 10 mbar peak in the left panel of Fig. 11' |
+| ReferenceCycle_DryToth | CO2 captured per cycle (Eq. 11) | reference | 0.5837 kg | 0.85 kg | 31.3 % rel. error | 32 % | Table 2, RH = 50 % row (the reference cycle of Sect. 2.3; Table 1, T_A = 25 C row, prints the same values) |
+| ReferenceCycle_DryToth | specific water loss (Eq. 15 / Eq. 11) | reference | 5.63 kg/kg | 5.7 kg/kg | 1.23 % rel. error | 1.5 % | Table 2, RH = 50 % row |
+| ReferenceCycle_DryToth | relative water loss (Eq. 15 / steam) | reference | 0.1445 kg/kg | 0.21 kg/kg | 31.2 % rel. error | 32 % | Table 2, RH = 50 % row |
+| ReferenceCycle_DryToth | largest desorption temperature | reference | 71.96 degC | 78 degC | 6.04 degC abs. error | 6.1 degC | Table 2, RH = 50 % row, T_D max. |
+| ReferenceCycle_DryToth | net water loss per cycle | reference | 3.286 kg | 4.9 kg | 32.9 % rel. error | 34 % | Sect. 2.3, p. 4: 'the net water loss amounts to 4.9 kg per cycle, equivalent to around 20 % of the mass of steam injected' |
+| ReferenceCycle_DryToth | induction period of desorption (CO2 outflow at 10 % of its peak) | reference | 5.665 min | 10 min | 4.34 min abs. error | info | Sect. 2.3, p. 4: 'Induction period: In the first 10 min of desorption, zero outflow is observed for both CO2 and H2O' |
+| ReferenceCycle_DryToth | water fed with the air | reference | 0.1279 mol/s | 0.15 mol/s | 14.7 % rel. error | info | Sect. 2.3, p. 4: 'more water flows out of the column in the first 10 min of adsorption (~0.4 mol s-1) than is being fed into the column (0.15 mol s-1)' |
+| ReferenceCycle_Wadst | CO2 captured per cycle (Eq. 11) | reference | 0.04769 kg | 0.85 kg | 94.4 % rel. error | 95 % | Table 2, RH = 50 % row (the reference cycle of Sect. 2.3; Table 1, T_A = 25 C row, prints the same values) |
+| ReferenceCycle_Wadst | specific water loss (Eq. 15 / Eq. 11) | reference | 63.47 kg/kg | 5.7 kg/kg | 1010 % rel. error | 1050 % | Table 2, RH = 50 % row |
+| ReferenceCycle_Wadst | relative water loss (Eq. 15 / steam) | reference | 0.1331 kg/kg | 0.21 kg/kg | 36.6 % rel. error | 37 % | Table 2, RH = 50 % row |
+| ReferenceCycle_Wadst | largest desorption temperature | reference | 72.09 degC | 78 degC | 5.91 degC abs. error | 6 degC | Table 2, RH = 50 % row, T_D max. |
+| ReferenceCycle_Wadst | net water loss per cycle | reference | 3.027 kg | 4.9 kg | 38.2 % rel. error | 39 % | Sect. 2.3, p. 4: 'the net water loss amounts to 4.9 kg per cycle, equivalent to around 20 % of the mass of steam injected' |
+| ReferenceCycle_Wadst | induction period of desorption (CO2 outflow at 10 % of its peak) | reference | 8.568 min | 10 min | 1.43 min abs. error | info | Sect. 2.3, p. 4: 'Induction period: In the first 10 min of desorption, zero outflow is observed for both CO2 and H2O' |
+| ReferenceCycle_Wadst | water fed with the air | reference | 0.1279 mol/s | 0.15 mol/s | 14.7 % rel. error | info | Sect. 2.3, p. 4: 'more water flows out of the column in the first 10 min of adsorption (~0.4 mol s-1) than is being fed into the column (0.15 mol s-1)' |
+| Table2_HumiditySweep | RH10: CO2 captured per cycle | reference | 1.108 kg | 1.03 kg | 7.52 % rel. error | info | Table 2, RH = 10 % row |
+| Table2_HumiditySweep | RH10: relative water loss | reference | 0.1962 kg/kg | 0.36 kg/kg | 45.5 % rel. error | info | Table 2, RH = 10 % row |
+| Table2_HumiditySweep | RH10: largest desorption temperature | reference | 74.4 degC | 91 degC | 16.6 degC abs. error | info | Table 2, RH = 10 % row |
+| Table2_HumiditySweep | RH90: CO2 captured per cycle | reference | 0.1981 kg | 0.73 kg | 72.9 % rel. error | info | Table 2, RH = 90 % row |
+| Table2_HumiditySweep | RH90: relative water loss | reference | 0.08888 kg/kg | 0.14 kg/kg | 36.5 % rel. error | info | Table 2, RH = 90 % row |
+| Table2_HumiditySweep | RH90: largest desorption temperature | reference | 69.34 degC | 71 degC | 1.66 degC abs. error | info | Table 2, RH = 90 % row |
+
+??? note "Notes on these comparisons"
+
+    - x_loss = 2.0; approximate
+    - x_loss = 2.0; CO2 mole fraction in the channel gas (wet basis); approximate
+    - x_loss = 0.5, (RH, q_inf) = (0.6, 0.6); condensate volume as a percentage of the solid pore volume; approximate; the engine forms no transient pulse with the Table S5 transport (README, Step 6: it appears with a slower water uptake)
+    - x_loss = 0.5; approximate; open disagreement (README)
+    - paper's simulation, cyclic steady state, 1 m long 1 m2 column (SI Table S1); CO2 recovered per cycle, Eq. 11
+    - net water loss (Eq. 15) per kg CO2 captured
+    - net water loss per kg of steam injected
+    - largest temperature in the desorption step (steam saturated at 70 C, 300 mbar)
+    - approximate statement; not asserted; the paper states 'the first 10 min'; not asserted
+    - water fed with the 50 % RH air; not asserted; the deck's 50 % RH at 25 C, 1 bar and 0.2 m/s superficial; the paper prints 0.15 mol/s
+    - same step times and desorption conditions as the reference cycle; dry Toth site only; not asserted (the CO2 isotherm form differs, README)
+    - dry Toth site only; not asserted (the CO2 isotherm form differs, README)
+
+Input decks, assumptions and known discrepancies: [`core/test/papers/ferru_2026/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ferru_2026/README.md).
 
 ## Reproducing this page
 

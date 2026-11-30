@@ -1,0 +1,21 @@
+case,quantity,value,unit,source,note
+ReferenceCycle,co2_captured,0.85,kg,"Table 2, RH = 50 % row (the reference cycle of Sect. 2.3; Table 1, T_A = 25 C row, prints the same values)","paper's simulation, cyclic steady state, 1 m long 1 m2 column (SI Table S1); CO2 recovered per cycle, Eq. 11"
+ReferenceCycle,specific_water_loss,5.7,kg/kg,"Table 2, RH = 50 % row","net water loss (Eq. 15) per kg CO2 captured"
+ReferenceCycle,relative_water_loss,0.21,kg/kg,"Table 2, RH = 50 % row","net water loss per kg of steam injected"
+ReferenceCycle,T_D_max,78,degC,"Table 2, RH = 50 % row, T_D max.","largest temperature in the desorption step (steam saturated at 70 C, 300 mbar)"
+ReferenceCycle,net_water_loss,4.9,kg,"Sect. 2.3, p. 4: 'the net water loss amounts to 4.9 kg per cycle, equivalent to around 20 % of the mass of steam injected'",
+ReferenceCycle,induction_time,10,min,"Sect. 2.3, p. 4: 'Induction period: In the first 10 min of desorption, zero outflow is observed for both CO2 and H2O'","approximate statement; not asserted"
+ReferenceCycle,water_feed_rate,0.15,mol/s,"Sect. 2.3, p. 4: 'more water flows out of the column in the first 10 min of adsorption (~0.4 mol s-1) than is being fed into the column (0.15 mol s-1)'","water fed with the 50 % RH air; not asserted"
+Table2_RH10,co2_captured,1.03,kg,"Table 2, RH = 10 % row","same step times and desorption conditions as the reference cycle"
+Table2_RH10,relative_water_loss,0.36,kg/kg,"Table 2, RH = 10 % row",
+Table2_RH10,T_D_max,91,degC,"Table 2, RH = 10 % row",
+Table2_RH90,co2_captured,0.73,kg,"Table 2, RH = 90 % row",
+Table2_RH90,relative_water_loss,0.14,kg/kg,"Table 2, RH = 90 % row",
+Table2_RH90,T_D_max,71,degC,"Table 2, RH = 90 % row",
+Fig10,peak_xloss05,4,%,"Sect. 4.2.2, p. 12: 'the cold surface near the inlet rapidly condenses an amount of liquid equivalent to approximately 4 % of the pore volume'; 'a peak of roughly 4 % of eps_p'","x_loss = 0.5, (RH, q_inf) = (0.6, 0.6); condensate volume as a percentage of the solid pore volume; approximate"
+Fig10,peak_xloss2,12,%,"Sect. 4.2.2, p. 12: 'a condensate peak does form near the inlet, reaching a condensed-liquid volume equivalent to approximately 12 % of the solid pore volume'","x_loss = 2.0; approximate"
+Fig10,film_xloss2,6,%,"Sect. 4.2.2, p. 12: 'a condensate film of about 6 % of the pore volume forms across the entire contactor depth and persists well beyond the time at which the step-like wave front reaches the end of the channel'","x_loss = 2.0; approximate"
+Fig10,T_saturation,57.8,degC,"Sect. 4.2.2, p. 12: 'the temperature immediately reduces at the inlet from the injection level to that of saturated steam at 180 mbar (T ~ 57.8 C)'",
+Fig10,pco2_xloss05,10,mbar,"Sect. 4.2.2, p. 12: 'the approx. 10 mbar peak in the left panel of Fig. 11'","x_loss = 0.5; approximate"
+Fig10,pco2_xloss2,160,mbar,"Sect. 4.2.2, p. 12: 'the broader pulse on the right panel, which reaches approximately 160 mbar'","x_loss = 2.0; approximate"
+Fig10,purity_xloss2,89,%,"Sect. 4.2.2, p. 12: 'the CO2 purity within this pulse is seen to reach high values (approx. 89% for x_loss = 2.0), not only relative to air impurities but also relative to water vapor'","x_loss = 2.0; CO2 mole fraction in the channel gas (wet basis); approximate"

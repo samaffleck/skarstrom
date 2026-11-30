@@ -11,6 +11,8 @@ recovery from biogas, reported by Ferré et al. (2026).
 > pressure-vacuum swing adsorption process"*, Separation and Purification
 > Technology **406**, 138821. DOI: `10.1016/j.seppur.2026.138821`.
 
+Not to be confused with Ferru et al. (2026), steam-heated direct air capture, in [`../ferru_2026`](../ferru_2026/).
+
 
 ## Model notes
 
