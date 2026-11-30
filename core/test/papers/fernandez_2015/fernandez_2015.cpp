@@ -651,6 +651,11 @@ TEST_F(Fernandez2015Test, RFR_Wet_Fig6b) {
   RfrOptions o;
   o.max_cycles = CyclesFor(c.t_sw);
   BuildRfr(r, c, o);
+  // MASS_BALANCE_STUCK is off for this case: the run is not at CSS after 60 cycles,
+  // and the CO2 cycle balance jumps between about -4e-3 and +1e-3 from cycle to cycle
+  // around the 2e-3 threshold, so whether five cycles in a row exceed it depends on
+  // the platform's round-off (README, "Run health"). Every other check stays on.
+  Set(r.sim, {{"settings.warn_mass_balance_stuck", "false"}});
   const RunResult res = RunSim(r.sim, r.o.max_cycles);
   ASSERT_TRUE(res.Ok()) << res.message;
   for (const auto& w : res.health_warnings)

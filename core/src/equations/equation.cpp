@@ -359,6 +359,19 @@ namespace adsim {
     }
     if (HasWallFilm()) equations_.emplace_back(&wall_liquid_film);
 
+    // The liquid hold-up on the solid, after the wall film (a deck without it
+    // keeps its layout exactly). Only the first condensing component: a deck
+    // check allows one (Fluid::HoldupChecks). Packed cells only.
+    liquid_holdup_component_.clear();
+    for (const auto& component : fluid.holdup_.components) {
+      if (std::find(fluid.components_.begin(), fluid.components_.end(), component) == fluid.components_.end())
+        continue;
+      liquid_holdup_component_ = component;
+      break;
+    }
+    liquid_holdup.SetDomain(EquationDomain::PorousMediaOnly);
+    if (HasLiquidHoldup()) equations_.emplace_back(&liquid_holdup);
+
     molar_concentration.clear();
     for (const auto& component : fluid.components_) {
       auto [it, inserted] = molar_concentration.emplace(
@@ -575,6 +588,10 @@ namespace adsim {
     // The film's k_w reads the gas conductivity and the condensing
     // component's diffusivity (the Lewis number).
     if (HasWallFilm()) transport_reads |= kMolecularDiffusion | kGasThermalConductivity;
+    // The hold-up's k_c = f_c Sh D / l reads the film Sherwood number (and so
+    // Sc and Re) and the condensing component's diffusivity.
+    if (HasLiquidHoldup())
+      transport_reads |= kSherwoodNumber | kSchmidtNumber | kReynoldsNumber | kMolecularDiffusion;
     diagnostic_equations_.clear();
     if (!(transport_reads & kMolecularDiffusion))
       for (const auto& component : fluid.components_)
@@ -661,6 +678,7 @@ namespace adsim {
     }
     // Not registered without a film, but read by the logs and the inventory.
     if (!HasWallFilm()) wall_liquid_film.Resize(n_cells);
+    if (!HasLiquidHoldup()) liquid_holdup.Resize(n_cells);
     for (auto* eq : inert_loadings_) eq->Resize(n_cells);
     if (has_reactions_) {
       for (auto& [component, eq] : component_reaction_source) eq.Resize(n_cells);
@@ -722,6 +740,23 @@ namespace adsim {
     wall_temperature.SetInitialConditions(ic.wall_temperature);
     velocity.SetInitialConditions(ic.velocity);
     wall_liquid_film.SetInitialConditions(HasWallFilm() ? ic.wall_liquid_film.Get() : 0.0);
+    // The hold-up starts at initial.liquid_holdup in packed cells, 0 in void
+    // cells (it is not an unknown there) and mirrored in the ghost cells.
+    liquid_holdup.SetInitialConditions(HasLiquidHoldup() ? ic.liquid_holdup.Get() : 0.0);
+    {
+      auto& L = liquid_holdup.var;
+      const auto& is_void = domain_vectors.is_void_cell;
+      for (size_t i = 0; i < L.size() && i < is_void.size(); ++i)
+        if (is_void[i]) L[i] = 0.0;
+      const size_t N = L.size();
+      if (N >= 3) {
+        size_t first = 1, last = N - 2;
+        while (first < N - 1 && first < is_void.size() && is_void[first]) ++first;
+        while (last > 0 && last < is_void.size() && is_void[last]) --last;
+        if (first < N) L[0] = L[first];
+        if (last < N) L[N - 1] = L[last];
+      }
+    }
     
     for (auto& [component, eq] : mole_fraction){
       double yi_0 = 0.0;

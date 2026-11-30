@@ -792,7 +792,9 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("steps", &adsim::RunHealthCycle::steps)
       .def_readonly("rejected", &adsim::RunHealthCycle::rejected)
       .def_readonly("supersaturation_gas", &adsim::RunHealthCycle::supersaturation_gas)
-      .def_readonly("supersaturation_wall", &adsim::RunHealthCycle::supersaturation_wall);
+      .def_readonly("supersaturation_wall", &adsim::RunHealthCycle::supersaturation_wall)
+      .def_readonly("liquid_holdup_ratio", &adsim::RunHealthCycle::liquid_holdup_ratio)
+      .def_readonly("liquid_volume_fraction", &adsim::RunHealthCycle::liquid_volume_fraction);
 
   py::class_<adsim::RunHealthReport>(m, "RunHealthReport")
       .def_readonly("components", &adsim::RunHealthReport::components)

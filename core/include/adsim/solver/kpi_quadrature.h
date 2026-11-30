@@ -66,7 +66,8 @@ namespace adsim {
   // Gas plus adsorbed amount of each component in the column [mol], in
   // fluid.components_ order, from the current state: the sum over the bed cells
   // of V (et y P / (R T) + sum_k rho_b,k q_k), plus the wall liquid film
-  // A_w L_w of the condensing component (A_w = 4 V / d_i), the quantity whose
+  // A_w L_w of the condensing component (A_w = 4 V / d_i) and the liquid
+  // hold-up V L on the solid, the quantity whose
   // time derivative the species balance holds.
   std::vector<double> ColumnInventory(const UserData& user_data);
 

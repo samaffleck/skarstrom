@@ -420,6 +420,44 @@ namespace adsim {
     }
   };
 
+  // Condensation of a vapour on the solid as an immobile bulk liquid hold-up
+  // L [mol per m3 of bed] in each packed cell (UpdateLiquidHoldup; the rate
+  // and switch of equations/wall_film.h). Off for every component by
+  // default. L is only the condensate above saturation (capillary
+  // condensation below it stays in the isotherm). It has mass, heat capacity
+  // and latent heat only: it does not drain, does not reduce the gas void,
+  // does not block adsorption and does not dissolve gases, and the isotherms
+  // read the adsorbed loading, never L.
+  struct LiquidHoldupCondensation {
+    static constexpr double kDefaultRateMultiplier = 1.0;
+    static constexpr double kDefaultEvaporationHoldup = 1e-3;  // [mol/m3]
+    static constexpr double kDefaultMaxHoldup = 0.0;           // [mol/m3]; 0 = auto
+    // The components that condense on the solid, sorted. A deck check
+    // (Fluid::PerformChecks) allows at most one.
+    std::vector<std::string> components{};
+    // f_c [-]: multiplies the film coefficient k_c = Sh D / l.
+    ExpressionParam rate_multiplier{kDefaultRateMultiplier};
+    // L_eps [mol/m3]: the hold-up below which evaporation slows down
+    // smoothly, phi = L / (L + L_eps).
+    ExpressionParam evaporation_holdup{kDefaultEvaporationHoldup};
+    // L_max [mol/m3 of bed]: the hold-up above which the LIQUID_HOLDUP
+    // run-health warning fires. 0 = auto: the pore volume the adsorbed phase
+    // does not fill, (1 - eb) ep rho_L,sat(T) - rho_b q, per cell. It does not
+    // limit L in the equations.
+    ExpressionParam max_holdup{kDefaultMaxHoldup};
+
+    bool Enabled(const std::string& component) const {
+      return std::find(components.begin(), components.end(), component) != components.end();
+    }
+    bool Any() const { return !components.empty(); }
+    void SetEnabled(const std::string& component, bool on) {
+      auto it = std::lower_bound(components.begin(), components.end(), component);
+      const bool present = it != components.end() && *it == component;
+      if (on && !present) components.insert(it, component);
+      if (!on && present) components.erase(it);
+    }
+  };
+
   class Fluid {
   public:
     // Fallback seed of a constant gas heat capacity [J/(mol-K)]: 7/2 R, the
@@ -437,6 +475,11 @@ namespace adsim {
     // The wall-film part of PerformChecks: at most one condensing component,
     // with a saturation curve and liquid data, and positive f_c and L_eps.
     bool WallFilmChecks(std::string& error_message) const;
+    // The hold-up part of PerformChecks: at most one component condensing on
+    // the solid, with a saturation curve and liquid data, positive f_c and
+    // L_eps, L_max >= 0, and the same component as the wall film when both
+    // are on.
+    bool HoldupChecks(std::string& error_message) const;
 
     // Refresh the cached value of every ExpressionParam owned by the fluid
     // (currently the per-component adsorbed heat capacities). Part of the
@@ -448,6 +491,9 @@ namespace adsim {
       viscosity_.Evaluate(ctx);
       wall_film_.rate_multiplier.Evaluate(ctx);
       wall_film_.evaporation_holdup.Evaluate(ctx);
+      holdup_.rate_multiplier.Evaluate(ctx);
+      holdup_.evaporation_holdup.Evaluate(ctx);
+      holdup_.max_holdup.Evaluate(ctx);
     }
 
     // Gas mixture viscosity [Pa-s] of the CONSTANT viscosity mode, or a
@@ -617,6 +663,8 @@ namespace adsim {
     ExpressionParam viscosity_{1.8e-5}; // [Pa-s] - mixture value, used when viscosity_mode_ is CONSTANT
     // Condensation on the inner wall (version 5; off by default).
     WallFilmCondensation wall_film_{};
+    // Condensation on the solid, the liquid hold-up (version 6; off by default).
+    LiquidHoldupCondensation holdup_{};
 
 
   private:
@@ -659,6 +707,15 @@ namespace adsim {
         if constexpr (Archive::is_loading::value)
           std::sort(wall_film_.components.begin(), wall_film_.components.end());
       }
+      // Version 6 added the liquid hold-up on the solid; older decks load with it off.
+      if (version >= 6) {
+        ar(cereal::make_nvp("Holdup_Components", holdup_.components),
+           cereal::make_nvp("Holdup_Rate_Multiplier", holdup_.rate_multiplier),
+           cereal::make_nvp("Holdup_Evaporation_Holdup", holdup_.evaporation_holdup),
+           cereal::make_nvp("Holdup_Max_Holdup", holdup_.max_holdup));
+        if constexpr (Archive::is_loading::value)
+          std::sort(holdup_.components.begin(), holdup_.components.end());
+      }
       // Legacy v1-v3 files: CoolProp heat capacities and polynomial viscosities.
       // On load, seed an editable constant heat capacity for every component
       // without one (as AddComponentToDeck does), so the map lists them all.
@@ -679,4 +736,4 @@ namespace adsim {
 
 // Here rather than in the .cpp, so that every archive that serialises this
 // class sees the version (a translation unit without it would use 0).
-CEREAL_CLASS_VERSION(adsim::Fluid, 5);
+CEREAL_CLASS_VERSION(adsim::Fluid, 6);
