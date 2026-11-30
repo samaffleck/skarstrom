@@ -5,7 +5,13 @@
 // is not validated against measured in-bed condensation. The deck is
 // Illustrative_Humid_DAC_TVSA (test_humid_dac_tvsa.cpp) with the liquid
 // hold-up on the solid switched on for water (condensation.holdup.enabled
-// [Water]) and the wall film off.
+// [Water]), the wall film off, and chilled water (8 C) in the jacket and the
+// internal exchanger during adsorption. The 20 C humid air (p_w = 1.15 kPa)
+// is supersaturated against the cold bed (p_sat(8 C) = 1.07 kPa): once the
+// sorbent near the feed end is loaded, the excess vapour condenses there
+// (about 35 mol/m3 of bed at CSS, at z = 1.75 cm, at the end of adsorption),
+// and the hold-up evaporates again in the heating step. LIQUID_HOLDUP stays
+// silent (L / L_max 1.1e-3, 0.06 % of the void).
 //
 // The deck is built by examples/illustrative_humid_dac_tvsa.py, case
 // "Holdup" (python/tests/test_examples_build.py keeps the script and the
@@ -38,14 +44,32 @@ std::filesystem::path Deck() {
   return std::filesystem::current_path() / kDecks / "Illustrative_Humid_DAC_TVSA_Holdup.json";
 }
 
-double MaxHoldup(const Simulation& sim) {
+// The largest hold-up of step s of the last cycle (every step when s < 0),
+// or of its last logged row only.
+double MaxHoldup(const Simulation& sim, int step = -1, bool last_row_only = false) {
   const EquationLog& log = sim.Log();
   const int cycle = sim.LastCycle();
   double peak = 0.0;
-  for (int s = 0; s < static_cast<int>(sim.StepNames().size()); ++s)
-    for (const auto& row : log.GetVariable(cycle, s, VariableType::LIQUID_HOLDUP).values)
-      for (size_t i = 1; i + 1 < row.size(); ++i) peak = std::max(peak, row[i]);
+  for (int s = 0; s < static_cast<int>(sim.StepNames().size()); ++s) {
+    if (step >= 0 && s != step) continue;
+    const auto& rows = log.GetVariable(cycle, s, VariableType::LIQUID_HOLDUP).values;
+    for (size_t r = last_row_only && !rows.empty() ? rows.size() - 1 : 0; r < rows.size(); ++r)
+      for (size_t i = 1; i + 1 < rows[r].size(); ++i) peak = std::max(peak, rows[r][i]);
+  }
   return peak;
+}
+
+// Steps of the deck: 0 adsorption, 1 evacuation, 2 heating, 3 cooling,
+// 4 pressurisation. The hold-up forms in adsorption and is gone by the end of
+// heating.
+void ExpectHoldupFormsAndEvaporates(const Simulation& sim) {
+  const double adsorption = MaxHoldup(sim, 0);
+  const double end_of_heating = MaxHoldup(sim, 2, true);
+  std::printf("  hold-up: largest %.3f mol/m3 in adsorption, %.3e at the end of heating\n", adsorption,
+              end_of_heating);
+  EXPECT_GT(adsorption, 10.0);
+  EXPECT_LT(end_of_heating, 1e-3);
+  for (const RunHealthWarning& w : sim.RunHealth().warnings) EXPECT_NE(w.code, "LIQUID_HOLDUP") << w.message;
 }
 
 void ExpectWaterBalanceClosed(Simulation& sim) {
@@ -58,6 +82,7 @@ void ExpectWaterBalanceClosed(Simulation& sim) {
               MaxHoldup(sim));
   EXPECT_LT(std::abs(water), 5e-3);
   for (const RunHealthWarning& w : sim.RunHealth().warnings) EXPECT_NE(w.code, "MASS_BALANCE_STUCK") << w.message;
+  ExpectHoldupFormsAndEvaporates(sim);
 }
 
 }  // namespace
@@ -84,6 +109,7 @@ TEST(HumidDacTvsaHoldup, HoldupRunsAndClosesTheWaterBalance) {
                 report.cycles[c].liquid_holdup_ratio, report.cycles[c].liquid_volume_fraction);
   std::printf("  largest hold-up %.4e mol/m3\n", MaxHoldup(sim));
   for (const RunHealthWarning& w : report.warnings) EXPECT_NE(w.code, "MASS_BALANCE_STUCK") << w.message;
+  ExpectHoldupFormsAndEvaporates(sim);
 }
 
 // Slow tier: to CSS (the deck's per-component balance).

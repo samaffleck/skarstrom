@@ -239,16 +239,18 @@ example. On cooling, the water-rich gas left by the heating step passes its satu
 pressure at the cold wall: condensation is not modelled, and the SUPERSATURATION
 run-health warning says so."""
 
-Illustrative_Humid_DAC_TVSA_Holdup = Example('Illustrative_Humid_DAC_TVSA_Holdup', 'Illustrative humid DAC TVSA with a liquid hold-up - APDES-NFC, condensation on the solid', 'ILLUSTRATIVE, not a validated reproduction, and the hold-up model is not validated against measured in-bed condensation. The Illustrative_Humid_DAC_TVSA cycle (humid air adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with 20 C water, feed pressurisation) with water condensing on the solid as an immobile liquid hold-up: the hold-up takes the vapour above saturation at the solid temperature, releases its latent heat in the bed, and evaporates again as the bed warms. The wall film is off.')
+Illustrative_Humid_DAC_TVSA_Holdup = Example('Illustrative_Humid_DAC_TVSA_Holdup', 'Illustrative humid DAC TVSA with a liquid hold-up - APDES-NFC, condensation on the solid', 'ILLUSTRATIVE, not a validated reproduction, and the hold-up model is not validated against measured in-bed condensation. The Illustrative_Humid_DAC_TVSA cycle (humid air adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with 20 C water, feed pressurisation) with water condensing on the solid as an immobile liquid hold-up, and chilled water (8 C) in the jacket and the internal exchanger during adsorption: the 20 C humid air is supersaturated against the cold bed, so once the sorbent near the feed end is loaded the excess vapour condenses there (about 35 mol/m3 at CSS), releasing its latent heat in the bed, and the hold-up evaporates again in the heating step. The wall film is off.')
 """Illustrative humid DAC TVSA with a liquid hold-up - APDES-NFC, condensation on the solid
 
 ILLUSTRATIVE, not a validated reproduction, and the hold-up model is not validated
 against measured in-bed condensation. The Illustrative_Humid_DAC_TVSA cycle (humid air
 adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with 20
 C water, feed pressurisation) with water condensing on the solid as an immobile liquid
-hold-up: the hold-up takes the vapour above saturation at the solid temperature,
-releases its latent heat in the bed, and evaporates again as the bed warms. The wall
-film is off."""
+hold-up, and chilled water (8 C) in the jacket and the internal exchanger during
+adsorption: the 20 C humid air is supersaturated against the cold bed, so once the
+sorbent near the feed end is loaded the excess vapour condenses there (about 35 mol/m3
+at CSS), releasing its latent heat in the bed, and the hold-up evaporates again in the
+heating step. The wall film is off."""
 
 Illustrative_Humid_DAC_TVSA_Wall_Film = Example('Illustrative_Humid_DAC_TVSA_Wall_Film', 'Illustrative humid DAC TVSA with a wall film - APDES-NFC, condensation on the wall', 'ILLUSTRATIVE, not a validated reproduction. The Illustrative_Humid_DAC_TVSA cycle (humid air adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with 20 C water, feed pressurisation) with water condensing on the inner wall as a static liquid film: the film takes the vapour that passes its saturation pressure at the cold wall in the cooling step, releases its latent heat into the wall, and evaporates again as the wall warms.')
 """Illustrative humid DAC TVSA with a wall film - APDES-NFC, condensation on the wall
