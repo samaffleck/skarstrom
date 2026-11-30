@@ -105,8 +105,11 @@ namespace adsim {
                                  (head.size() >= 8 && head.compare(head.size() - 8, 8, "exponent") == 0)))
           out.insert(leaf.substr(open + 1, leaf.size() - open - 2));
       }
-      if (const auto* e = dynamic_cast<const ExpressionRate*>(rate_.get()))
+      if (const auto* e = dynamic_cast<const ExpressionRate*>(rate_.get())) {
         for (const auto& c : e->AdsorbedNames()) out.insert(AdsorbedKey(c));
+        // Gas components the formula reads without a stoichiometric entry.
+        for (const auto& c : e->GasNames()) out.insert(c);
+      }
     }
     return {out.begin(), out.end()};
   }
@@ -356,13 +359,18 @@ namespace adsim {
     if (!rate_) return;
     if (rate_->GetType() == ReactionRateType::Expression && !ctx.audit) {
       // Outside a run there is no gas state: bind the per-component names of
-      // the stoichiometry to an equimolar placeholder at ctx's T and P (and
+      // the stoichiometry, and the gas names the formula uses (a run binds
+      // every component of the gas, so a rate may read one that takes no part
+      // in the reaction), to an equimolar placeholder at ctx's T and P (and
       // the adsorbed species of the solid to an empty surface) so the formula
-      // parses; its value there is not meaningful.
+      // parses; its value there is not meaningful. A gas name that is not a
+      // component of the deck is a deck error (ReactionChecks).
       std::vector<ComponentStateValue> comps;
       std::vector<std::string> gas;
       for (const auto& [key, v] : nu_)
         if (!IsAdsorbedKey(key)) gas.push_back(key);
+      for (const auto& c : static_cast<const ExpressionRate*>(rate_.get())->GasNames())
+        if (std::find(gas.begin(), gas.end(), c) == gas.end()) gas.push_back(c);
       const double n = gas.empty() ? 1.0 : static_cast<double>(gas.size());
       const double c_total = ctx.P / (8.31446261815324 * std::max(ctx.T, 1e-6));
       for (const auto& c : gas) comps.push_back({c, ctx.P / n, c_total / n, 1.0 / n});
