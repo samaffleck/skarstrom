@@ -43,6 +43,9 @@ namespace adsim {
     // LIQUID_HOLDUP: the liquid hold-up on the solid past what the model can
     // carry (run_health.h).
     bool liquid_holdup = true;
+    // ENERGY_BALANCE: the cycle energy balance stays open as the run settles
+    // (run_health.h).
+    bool energy_balance = true;
 
   private:
     friend class ::cereal::access;
@@ -88,9 +91,12 @@ namespace adsim {
       // v7: the liquid hold-up warning (on for older decks).
       if (version >= 7) ar(cereal::make_nvp("Liquid_Holdup", liquid_holdup));
       else liquid_holdup = true;
+      // v8: the cycle energy balance warning (on for older decks).
+      if (version >= 8) ar(cereal::make_nvp("Energy_Balance", energy_balance));
+      else energy_balance = true;
     }
   };
 
 } // namespace adsim
 
-CEREAL_CLASS_VERSION(adsim::WarningSettings, 7);
+CEREAL_CLASS_VERSION(adsim::WarningSettings, 8);

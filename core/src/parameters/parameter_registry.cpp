@@ -238,6 +238,10 @@ namespace adsim {
                 "warn when the liquid hold-up on the solid passes what the model can carry (LIQUID_HOLDUP)",
                 [](const UserData& u) { return u.settings.warnings_.liquid_holdup; },
                 [](UserData& u, bool b) { u.settings.warnings_.liquid_holdup = b; }),
+      BoolField("settings", "warn_energy_balance",
+                "warn when the cycle energy balance stays open as the run settles (ENERGY_BALANCE)",
+                [](const UserData& u) { return u.settings.warnings_.energy_balance; },
+                [](UserData& u, bool b) { u.settings.warnings_.energy_balance = b; }),
 
       // css (cyclic steady state)
       IntField("css", "method", "CSS method",

@@ -20,7 +20,8 @@
 // a run without them.
 //
 // Each cycle step starts the integrals from zero. The vector layout is the same
-// for every step: the face block first, then one endpoint block per logged
+// for every step: the face block first, then the column block (the energy
+// closure's heat and conversion terms), then one endpoint block per logged
 // endpoint of the current step (Step::LoggedEndpoints order; unused blocks
 // stay zero). The layout is a plain vector of integrals so that quadrature
 // sensitivities (IDAQuadSensInit) could be added over the same states later.
@@ -33,17 +34,48 @@ namespace adsim {
   class UserData;
   class Step;
 
+  // Reference temperature of the energy closure's enthalpies and stored
+  // energies [K]. Any fixed value gives the same cycle closure once the moles
+  // close (every term that depends on it is a multiple of a mole change).
+  inline constexpr double kEnergyReferenceTemperature = 298.15;
+
   struct KpiQuadratureLayout {
     int n_components = 0;
     int max_endpoints = 0;  // most logged endpoints of any step of the cycle
+
+    // Column block (after the face block): the heat that crosses the column's
+    // boundary and the conversions inside it, each the sum over the cells of
+    // the term the energy residuals use [W]; the *Abs entries integrate the
+    // sum of the cells' magnitudes (the gross values of the closure's scale).
+    enum ColumnTerm {
+      kHeater,               // step energy sources, Qe dV (heaters > 0, coolers < 0)
+      kHeaterAbs,
+      kExchanger,            // the step medium's internal exchanger, into the bed
+      kExchangerAbs,
+      kJacket,               // the step medium's jacket, into the wall (outer face)
+      kJacketAbs,
+      kAmbient,              // the surroundings, into the wall (outer face, no medium)
+      kAmbientAbs,
+      kWallEnds,             // conduction into the wall through its two end faces
+      kWallEndsAbs,
+      kAdsorptionHeat,       // heat of adsorption released, sum rho_b,k heat dq/dt dV
+      kAdsorptionHeatAbs,
+      kAdsorptionTransfer,   // sensible enthalpy the adsorbed moles carry between the phases
+      kLatentHeat,           // heat of condensation released (hold-up and wall film)
+      kLatentHeatAbs,
+      kLatentTransfer,       // sensible enthalpy the condensed moles carry between the phases
+      kColumnTerms
+    };
+    int Column(int term) const { return 2 * n_components + term; }
 
     // Face block: species flux entering the bed through the bottom (end 0) and
     // top (end 1) face, per component.
     int Face(int end, int component) const { return end * n_components + component; }
     // Endpoint block k: moles in, moles out, component in (n), component out
-    // (n), pump energy, integral of |molar flow|, integral of T |molar flow|.
-    int BlockSize() const { return 5 + 2 * n_components; }
-    int Block(int k) const { return 2 * n_components + k * BlockSize(); }
+    // (n), pump energy, integral of |molar flow|, integral of T |molar flow|,
+    // enthalpy in, enthalpy out, gross enthalpy (sum_c |n_c| |h_c - h_c,ref|).
+    int BlockSize() const { return 8 + 2 * n_components; }
+    int Block(int k) const { return 2 * n_components + kColumnTerms + k * BlockSize(); }
     static int In() { return 0; }
     static int Out() { return 1; }
     int ComponentIn(int c) const { return 2 + c; }
@@ -51,10 +83,17 @@ namespace adsim {
     int Energy() const { return 2 + 2 * n_components; }
     int AbsMoles() const { return 3 + 2 * n_components; }
     int TemperatureMoles() const { return 4 + 2 * n_components; }
-    int Size() const { return 2 * n_components + max_endpoints * BlockSize(); }
+    int EnthalpyIn() const { return 5 + 2 * n_components; }
+    int EnthalpyOut() const { return 6 + 2 * n_components; }
+    int EnthalpyAbs() const { return 7 + 2 * n_components; }
+    int Size() const { return 2 * n_components + kColumnTerms + max_endpoints * BlockSize(); }
 
     // The layout for the deck's components and cycle.
     static KpiQuadratureLayout For(const UserData& user_data);
+    // The layout of a quadrature vector of `size` entries for `n_components`
+    // (max_endpoints from the size; Size() differs from `size` when no layout
+    // fits).
+    static KpiQuadratureLayout ForSize(int n_components, int size);
   };
 
   // Writes the integrands at the current state into out[0 .. layout.Size()).
@@ -71,6 +110,38 @@ namespace adsim {
   // time derivative the species balance holds.
   std::vector<double> ColumnInventory(const UserData& user_data);
 
+  // Energy stored in the column (bed plus wall) [J], relative to
+  // kEnergyReferenceTemperature, from the current state; each a sum over the
+  // interior cells of the cell volume times:
+  //   gas       et (sum_c c_c (h_c(T) - h_c(T_ref)) - P), c_c = y_c P / (R T),
+  //             h_c the ideal-gas enthalpy of the energy balance's C_p
+  //   solid     rho_b Cps (T_s - T_ref)       (T_s = T under LTE)
+  //   adsorbed  sum_k rho_b,k sum_c q_k,c (h_a,c(T_s) - h_a,c(T_ref)), h_a the
+  //             integral of the adsorbed-phase Cpa
+  //   wall      V_w / V rho_w Cpw (T_w - T_ref), V_w = V (d_o^2 - d_i^2) / d_i^2
+  //             the wall volume the wall balance's area factors imply
+  //   hold-up   L (h_L(T_s) - h_L(T_ref)), h_L the integral of the saturated
+  //             liquid's C_p,L (packed cells)
+  //   film      A_w / V L_w (h_L(T_w) - h_L(T_ref)), A_w = 4 V / d_i
+  // Their time derivatives are the accumulation terms of the energy balances
+  // (with the gas, adsorbed and liquid mole changes the conversion terms of
+  // the KPI quadratures carry). `valid` is false for an isothermal run (no
+  // energy balance) and for a deck with reactions (the heat of reaction needs
+  // formation enthalpies, which the closure does not have).
+  struct ColumnEnergy {
+    bool valid = false;
+    double gas = 0.0;
+    double solid = 0.0;
+    double adsorbed = 0.0;
+    double wall = 0.0;
+    double holdup = 0.0;
+    double film = 0.0;
+    double Total() const { return gas + solid + adsorbed + wall + holdup + film; }
+    // Sum of the magnitudes of the parts (the floor of the closure's scale).
+    double Magnitude() const;
+  };
+  ColumnEnergy ColumnStoredEnergy(const UserData& user_data);
+
   // Mole balance of one cycle step from the quadratures and the column
   // inventory at the step's start and end (the per-step accumulation form of
   // Glover, Papathanasiou & Pini 2026): what entered through the endpoints (or
@@ -86,6 +157,27 @@ namespace adsim {
     std::vector<double> face_in_top;       // [mol] ... through the top face
     std::vector<double> endpoint_in;       // [mol] entering through the step's endpoints (gross)
     std::vector<double> endpoint_out;      // [mol] leaving through the step's endpoints (gross)
+
+    // Energy balance of the step (kpi_history.h, CycleEnergyBalance): the
+    // stored energy at the step's start and end, and the step's integrals of
+    // the column block (KpiQuadratureLayout::ColumnTerm order) and of the
+    // endpoint enthalpy, sum_c n_c (h_c(T_endpoint) - h_c(T_ref)) entering
+    // (in) and leaving (out), from the quadratures and from the trapezoid
+    // over the logged endpoint samples [J].
+    ColumnEnergy energy_start;
+    ColumnEnergy energy_end;
+    std::vector<double> column;            // [J] per ColumnTerm; empty without the quadratures
+    double enthalpy_in = 0.0;
+    double enthalpy_out = 0.0;
+    double enthalpy_abs = 0.0;             // gross: integral of sum_c |n_c| |h_c - h_c,ref|
+    bool trapezoid_enthalpy_valid = false;
+    double trapezoid_enthalpy_in = 0.0;
+    double trapezoid_enthalpy_out = 0.0;
+    double trapezoid_enthalpy_abs = 0.0;
+    bool EnergyValid() const {
+      return valid && energy_start.valid && energy_end.valid
+             && column.size() == static_cast<size_t>(KpiQuadratureLayout::kColumnTerms);
+    }
 
     double InventoryChange(size_t c) const { return inventory_end[c] - inventory_start[c]; }
     double EndpointNetIn(size_t c) const { return endpoint_in[c] - endpoint_out[c]; }
@@ -111,5 +203,12 @@ namespace adsim {
   void DistributeKpiQuadratures(Step& step, const KpiQuadratureLayout& layout,
                                 const std::vector<std::string>& components,
                                 const std::vector<double>& q, bool valid, StepBalance& balance);
+
+  // Stores the step's energy terms in `balance` (after
+  // DistributeKpiQuadratures): the stored energy at the start (taken when
+  // the step started) and at the end (from the current state, which must hold
+  // the step's end), and the trapezoid over the logged samples of each
+  // logged endpoint of `step` of its enthalpy flow.
+  void RecordStepEnergy(const UserData& user_data, Step& step, ColumnEnergy energy_start, StepBalance& balance);
 
 }  // namespace adsim

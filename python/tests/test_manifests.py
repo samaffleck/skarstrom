@@ -88,6 +88,8 @@ def test_check_unit():
 def test_warning_and_component_manifests():
     warnings = {w["key"]: w for w in sk.warning_manifest()}
     assert warnings["channel_reynolds"]["setting"] == "settings.warn_channel_reynolds"
+    assert warnings["energy_balance"]["setting"] == "settings.warn_energy_balance"
+    assert warnings["energy_balance"]["code"] == "ENERGY_BALANCE"
     sim = sk.Simulation.new(title="t")
     for w in warnings.values():
         if w["setting"]:

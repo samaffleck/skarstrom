@@ -89,6 +89,28 @@ namespace adsim {
     double mass_balance_error = std::numeric_limits<double>::quiet_NaN();
     double trapezoid_mass_balance_error = std::numeric_limits<double>::quiet_NaN();
 
+    // Cycle energy balance of the column, bed plus wall (CycleEnergyBalance):
+    // (net enthalpy in through the endpoints + heat exchanged + conversions
+    // inside the column - change of stored energy) over the energy scale [-],
+    // with the endpoint enthalpy from the quadratures (energy_balance_error)
+    // or from the trapezoid over the logged samples. Not per component: the
+    // same on every record of the cycle. Zero for an exactly conservative
+    // integration; NaN without the quadratures, in an isothermal run and for a
+    // deck with reactions. The terms [J], from the quadratures: enthalpy that
+    // entered and left through the endpoints (relative to
+    // kEnergyReferenceTemperature, kpi_quadrature.h), the heat into the column
+    // (energy sources, heating medium, surroundings, wall ends), the
+    // conversion terms (heats of adsorption and condensation released, with
+    // the sensible enthalpy the moles carry between the phases) and the change
+    // of the stored energy over the cycle.
+    double energy_balance_error = std::numeric_limits<double>::quiet_NaN();
+    double trapezoid_energy_balance_error = std::numeric_limits<double>::quiet_NaN();
+    double energy_in = std::numeric_limits<double>::quiet_NaN();             // [J]
+    double energy_out = std::numeric_limits<double>::quiet_NaN();            // [J]
+    double heat_exchanged = std::numeric_limits<double>::quiet_NaN();        // [J]
+    double energy_conversion = std::numeric_limits<double>::quiet_NaN();     // [J]
+    double energy_stored_change = std::numeric_limits<double>::quiet_NaN();  // [J]
+
     // Uncounted inflow diagnostic: moles of the component that entered the
     // bed over the cycle (gross inflow) through external endpoints that are
     // neither feed nor recycle endpoints of it, e.g. a vent valve that
@@ -158,6 +180,48 @@ namespace adsim {
   // With the default integration (the quadratures).
   double CycleMassBalanceError(const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
                                const std::string& component);
+
+  // Cycle energy balance of one logged cycle (KPIRecord::energy_balance_error).
+  // The control volume is the bed plus the wall. Over the cycle's steps, from
+  // the step balances (StepBalance, kpi_quadrature.h):
+  //   in, out     endpoint enthalpy, sum_c n_c (h_c(T) - h_c(T_ref)) entering
+  //               and leaving, at the stream-side temperature
+  //   heat        energy sources + heating medium (jacket and internal
+  //               exchanger) + surroundings + conduction through the wall ends
+  //   conversion  heat of adsorption and of condensation released (the
+  //               energy balances' own source terms) plus the sensible
+  //               enthalpy the transferred moles carry from the gas to the
+  //               adsorbed phase or the liquid
+  //   stored      ColumnEnergy at the end of the last step minus that at the
+  //               start of the first
+  //   error = (in - out + heat + conversion - stored) / scale,
+  //   scale = gross endpoint enthalpy + gross heat (each heat and conversion
+  //           term's cell magnitudes) + |stored|
+  // NaN when a step balance or its energy terms are missing (no
+  // quadratures, a failed step), in an isothermal run, for a deck with
+  // reactions, and when the scale is round-off (below 1e-12 of the stored
+  // energy's magnitude). `integration` picks the endpoint enthalpy (the
+  // quadratures, or the trapezoid over the logged samples); the heat and
+  // conversion terms are quadratures in both.
+  struct CycleEnergyBalance {
+    double error = std::numeric_limits<double>::quiet_NaN();
+    double energy_in = std::numeric_limits<double>::quiet_NaN();             // [J]
+    double energy_out = std::numeric_limits<double>::quiet_NaN();            // [J]
+    double heat_exchanged = std::numeric_limits<double>::quiet_NaN();        // [J]
+    double conversion = std::numeric_limits<double>::quiet_NaN();            // [J]
+    double stored_change = std::numeric_limits<double>::quiet_NaN();         // [J]
+    double scale = std::numeric_limits<double>::quiet_NaN();                 // [J]
+    // The parts of heat_exchanged and conversion [J].
+    double heater = std::numeric_limits<double>::quiet_NaN();
+    double medium = std::numeric_limits<double>::quiet_NaN();     // jacket + internal exchanger
+    double ambient = std::numeric_limits<double>::quiet_NaN();
+    double wall_ends = std::numeric_limits<double>::quiet_NaN();
+    double adsorption = std::numeric_limits<double>::quiet_NaN();  // heat of adsorption + its transfer term
+    double latent = std::numeric_limits<double>::quiet_NaN();      // heat of condensation + its transfer term
+    double latent_heat = std::numeric_limits<double>::quiet_NaN(); // the heat of condensation alone
+  };
+  CycleEnergyBalance ComputeCycleEnergyBalance(const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
+                                               KPIIntegration integration);
 
   // KPIs of every tracked component of `config` at one logged cycle, computed
   // from the logs, plus the records of the reaction KPIs' key reactant and

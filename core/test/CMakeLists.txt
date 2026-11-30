@@ -58,6 +58,9 @@ set(ADSIM_PAPER_TESTS
     "Ward2022Test.*" "WardPini2022Test.*" "WardPini2024Test.*" "Halabi2011Test.*" "Nguyen2024Test.*"
     "Fernandez2015Test.*" "StampiBombelli2020Test.*" "Dolat2025Test.*" "Ferru2026Test.*")
 set(ADSIM_SLOW_TESTS
+    # The cycle energy balance of every shipped deck over two cycles against
+    # its regression table (~5 min).
+    "CycleEnergyBalanceDecks.ShortRunMatchesTheRegressionTable"
     # Cycles to CSS with and without Aitken acceleration on a slow cycle, and
     # on the thermal four-step LPP deck (87 vs 39 cycles, ~10 s).
     "CSSAcceleration.ReducesCyclesToCSS*"

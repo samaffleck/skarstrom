@@ -62,6 +62,7 @@ namespace adsim {
         case RunHealthCheck::ReactionStiff:    return on.reaction_stiff;
         case RunHealthCheck::Supersaturation:  return on.supersaturation;
         case RunHealthCheck::LiquidHoldup:     return on.liquid_holdup;
+        case RunHealthCheck::EnergyBalance:    return on.energy_balance;
       }
       return true;
     }
@@ -371,6 +372,7 @@ namespace adsim {
       LiquidHoldup(data, eq_log, cycle, holdup_ratio, holdup_volume);
     m.liquid_holdup_ratio = holdup_ratio.value;
     m.liquid_volume_fraction = holdup_volume.value;
+    m.energy_balance_error = ComputeCycleEnergyBalance(eq_log, b_log, cycle, KPIIntegration::QUADRATURE).error;
     m.steps = at_end.num_steps - at_start.num_steps;
     m.rejected = (at_end.num_err_test_fails - at_start.num_err_test_fails)
                + (at_end.num_conv_fails - at_start.num_conv_fails)
@@ -434,6 +436,35 @@ namespace adsim {
                     + std::to_string(W) + " cycles, falling by less than "
                     + Num(100.0 * (1.0 - T::kStuckRate), 2) + " % per cycle) while the end-of-cycle state changes by "
                     + Num(m.state_change) + ": moles are gained or lost. " + w.hint;
+        Offer(std::move(w));
+      }
+    }
+
+    // (b2) A cycle energy balance that stays open while the state has settled.
+    if (Enabled(on, RunHealthCheck::EnergyBalance) && n >= W && m.state_change <= T::kStuckStateChange) {
+      bool stuck = true;
+      for (int k = n - W; k < n && stuck; ++k)
+        stuck = std::abs(report_.cycles[k].energy_balance_error) > T::kEnergyBalance;
+      const double first = std::abs(report_.cycles[n - W].energy_balance_error);
+      const double last = std::abs(m.energy_balance_error);
+      const double rate = stuck ? std::pow(last / first, 1.0 / (W - 1)) : 0.0;
+      if (stuck && rate >= T::kStuckRate) {
+        RunHealthWarning w;
+        w.check = RunHealthCheck::EnergyBalance;
+        w.value = last;
+        w.threshold = T::kEnergyBalance;
+        w.cycle = cycle;
+        w.suspects = { "grid (" + std::to_string(TotalCells(data)) + " cells) and steep temperature fronts",
+                       "heat sources outside the closure (energy sources, media, walls, condensation)",
+                       "advection scheme (settings.advection_scheme = "
+                           + SchemeName(data.settings.advection_scheme_) + ")" };
+        w.hint = "The energy balances are solved in temperature form, so a coarse grid opens the cycle energy "
+                 "balance: re-run with more cells; a balance that does not fall with the grid is a model error.";
+        w.message = "Warning: the cycle energy balance stays at " + Num(m.energy_balance_error) + " in cycle "
+                    + std::to_string(cycle + 1) + " (above " + Num(w.threshold) + " for " + std::to_string(W)
+                    + " cycles, falling by less than " + Num(100.0 * (1.0 - T::kStuckRate), 2)
+                    + " % per cycle) while the end-of-cycle state changes by " + Num(m.state_change)
+                    + ": energy is gained or lost. " + w.hint;
         Offer(std::move(w));
       }
     }
