@@ -97,7 +97,7 @@ const std::vector<Pinned>& PinnedVersions() {
       ADSIM_PIN(adsim::EffectivenessModel, 1),
       ADSIM_PIN(adsim::StoichiometryEntry, 1),
       ADSIM_PIN(adsim::Reaction, 1),
-      ADSIM_PIN(adsim::ReactionSource, 1),
+      ADSIM_PIN(adsim::ReactionSource, 2),
       ADSIM_PIN(adsim::ConstantPumpPowerModel, 2),
       ADSIM_PIN(adsim::PolyPumpPowerModel, 2),
       ADSIM_PIN(adsim::IsothermalCompressorEnergyModel, 1),
