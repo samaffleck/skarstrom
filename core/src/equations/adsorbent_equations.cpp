@@ -1418,8 +1418,19 @@ namespace adsim {
     // pair sums to one) and goes smoothly to 0 when b vanishes. A lumped cu
     // (ghost or void) sits on the face of c, half a cell away, which doubles
     // its slope.
+    //
+    // delta sets the scale of differences below which the limiter is smooth:
+    // |a|, |b| ~ sqrt(delta) = 1e-6, a hundred times the absolute tolerance of
+    // a mole fraction (1e-8). The limiter has a kink at r = 0 (a local
+    // extremum), and with delta = 1e-24 it switched on differences down to
+    // 1e-12: trace components (a 1 ppm product, a 1e-7 reactant slip behind a
+    // fast reaction front, round-off wiggles of an absent component) toggled
+    // it between Newton iterations, far below anything the error test sees.
+    // A reverse-flow catalytic combustor took 730 Newton convergence failures
+    // in 6 cycles (Upwind: 3); with 1e-12 it took 6. Differences of profiles
+    // that matter (>= 1e-5) see r change by at most 1 % (GitHub issue #348).
     inline double VanLeerFace(double y_cu, double y_c, double y_cd, bool cu_lumped) {
-      constexpr double delta = 1e-24;
+      constexpr double delta = 1e-12;
       const double a = (cu_lumped ? 2.0 : 1.0) * (y_c - y_cu);
       const double b = y_cd - y_c;
       const double r = a * b / (b * b + delta);
