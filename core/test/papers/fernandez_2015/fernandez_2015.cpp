@@ -275,9 +275,6 @@ struct RfrCase {
 
 struct RfrOptions {
   int cells_per_25mm = 4;                  // cells per 25 mm (0.125 m -> 5 x)
-  // WENOScaled: grid-converged within about 7 K of peak at 64 cells; Upwind
-  // (the earlier decks) is 70 K low there (README, "Numerics").
-  AdvectionScheme advection = AdvectionScheme::WENOScaled;
   std::string effectiveness = "constant";  // "constant" (eta = 1) or "thiele"
   double tortuosity = 3.0;                 // of the Thiele model
   int max_cycles = 60;
@@ -426,10 +423,9 @@ void BuildRfr(Rfr& r, const RfrCase& c, const RfrOptions& o) {
   // (product) cycle balance of the wet case sits at 0.24 % and trips
   // MASS_BALANCE_STUCK (README, "Run health").
   Set(sim, {{"settings.reltol", "1e-7"}});
-  // WENO and van Leer stall ("too much work") on the steep reaction front;
-  // Upwind runs but its numerical dispersion is not grid-converged at 64
-  // cells (README, "Numerics").
-  d.settings.advection_scheme_ = o.advection;
+  // Upwind: WENO and van Leer stall ("too much work") where the reaction
+  // front meets the switching flow (README, "Numerics").
+  d.settings.advection_scheme_ = AdvectionScheme::Upwind;
   d.cycle.number_of_cycles_ = o.max_cycles;
   // The per-component balance with the state test, which also watches the
   // gas, solid and wall temperatures (docs/cyclic-steady-state.md).
@@ -618,9 +614,7 @@ TEST_F(Fernandez2015Test, RFR_Dry_Profiles) {
     BuildRfr(r, c, o);
     const RunResult res = RunSim(r.sim, r.o.max_cycles);
     ASSERT_TRUE(res.Ok()) << c.name << ": " << res.message;
-    for (const auto& w : res.health_warnings)
-      ADD_FAILURE() << c.name << ": run-health warning " << w.code << " (value " << w.value << ", threshold "
-                    << w.threshold << "): " << w.message;
+    for (const auto& w : res.health_warnings) ADD_FAILURE() << c.name << ": run-health warning " << w.code;
     const auto exp = validation::LoadSeriesCsv(std::string(kData) + file);
     // Mid half-cycle, flow from z = 0 to z = L (the Forward step).
     const Profile gas = TemperatureProfile(r.sim, r.n_cells, 0, 0.5 * c.t_sw, VariableType::TEMPERATURE);
