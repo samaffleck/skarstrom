@@ -1179,6 +1179,13 @@ namespace adsim {
 
       for (auto& [component, mtm] : source.mass_transfer_models_) {
         if (!mtm || !mtm->mtc_model_) continue;
+        // A reaction-only loading (Inert isotherm, a reaction of the solid
+        // names the adsorbed species) ignores its rate model: no entries, as
+        // the deck view hides them.
+        if (const auto iso = source.IsothermMap().find(component);
+            iso != source.IsothermMap().end() && iso->second == IsothermType::INERT &&
+            ads.reaction_source_.NamesAdsorbed(component))
+          continue;
         auto* mtc = mtm->mtc_model_.get();
         const std::string sub = an + ", " + component;
         const std::string kp = "kinetics[" + component + "].";

@@ -134,7 +134,6 @@ void Build(Bed& b, const Options& o) {
       {"adsorbent[Catalyst].heat_capacity", "900"},
       {"adsorbent[Catalyst].particle_void_fraction", "0.4"},
       {"adsorbent[Catalyst].heat_of_adsorption[CarbonDioxide]", Num(o.heat_of_adsorption)},
-      {"adsorbent[Catalyst].kinetics[CarbonDioxide].k", Num(o.ldf_k)},
       {"layer[Bed].length", Num(o.length)},
       {"layer[Bed].cells", Num(o.cells)},
       {"layer[Bed].bed_void_fraction", Num(o.eb)},
@@ -170,6 +169,9 @@ void Build(Bed& b, const Options& o) {
   }
   for (const auto& [c, q] : o.capacity)
     values.push_back({"adsorbent[Catalyst].reference_capacity[" + c + "]", Num(q)});
+  // A reaction-only loading has no rate-model entries (its rate model is ignored).
+  if (b.sim.Parameters().Find("adsorbent[Catalyst].kinetics[CarbonDioxide].k"))
+    values.push_back({"adsorbent[Catalyst].kinetics[CarbonDioxide].k", Num(o.ldf_k)});
   for (const auto& [path, text] : values) b.sim.SetParameterText(path, text);
 
   // Cpa = 0: the adsorbed phase holds no sensible heat.
