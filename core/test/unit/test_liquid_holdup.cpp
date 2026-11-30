@@ -101,7 +101,7 @@ namespace {
     // A negative initial hold-up.
     data.ic.liquid_holdup = -1.0;
     err.clear();
-    EXPECT_FALSE(data.ic.PerformChecks(err));
+    EXPECT_FALSE(data.ic.PerformChecks(data.fluid, err));
     EXPECT_NE(err.find("initial.liquid_holdup"), std::string::npos) << err;
     data.ic.liquid_holdup = 0.0;
 
