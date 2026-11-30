@@ -38,6 +38,13 @@
       "summary": "CO2/H2 breakthrough on activated carbon, 75/25 feed at 15 bar and 25 C"
     },
     {
+      "file": "Dolat2025_DFM_Cycle.json",
+      "family": "Dolat (2025)",
+      "family_key": "Dolat2025",
+      "hidden": false,
+      "summary": "Cyclic CO2 capture and methanation on a NiRu-Ca/Al dual-function material at 380 C: adsorption, purge, hydrogenation"
+    },
+    {
       "file": "Fernandez2015_LightOff.json",
       "family": "Fernandez (2015)",
       "family_key": "Fernandez2015",

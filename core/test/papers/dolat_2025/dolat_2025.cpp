@@ -47,6 +47,7 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <string>
 #include <utility>
@@ -563,17 +564,76 @@ double Nrmse(const validation::Series& sim, const validation::Series& exp, doubl
   return validation::CurveRMSE(sim, e) / validation::MaxValue(e);
 }
 
+const std::map<std::string, std::string> kTag = {{CH4, "CH4"}, {H2O, "H2O"}, {CO2, "CO2"}};
+
+validation::Series HydData(const std::string& label, const std::string& comp) {
+  return Clip(validation::LoadSeriesCsv(std::string(kData) + "hydrogenation_" + label + "_mole_fraction_" +
+                                        kTag.at(comp) + ".csv"),
+              kTimeHydrogenation);
+}
+
+// The errors of one purge-hydrogenation run against the data.
+struct HydErrors {
+  double theta = 0, ch4 = 0, h2o = 0, co2 = 0, yield_sim = 0, yield_exp = 0;
+  double YieldError() const { return std::abs(yield_sim - yield_exp) / yield_exp; }
+};
+
+HydErrors Score(const HydrogenationResult& r, const std::string& label) {
+  HydErrors e;
+  e.theta = r.theta_start;
+  e.ch4 = Nrmse(r.filtered.at(CH4), HydData(label, CH4), kTimeHydrogenation);
+  e.h2o = Nrmse(r.filtered.at(H2O), HydData(label, H2O), kTimeHydrogenation);
+  e.co2 = Nrmse(r.filtered.at(CO2), HydData(label, CO2), kTimeHydrogenation);
+  e.yield_sim = Yield(r.filtered.at(CH4), kTimeHydrogenation);
+  e.yield_exp = Yield(HydData(label, CH4), kTimeHydrogenation);
+  return e;
+}
+
+// The filtered outlet, for plots and code-to-code checks: written next to the
+// validation summary (git-ignored).
+void DumpCurves(const HydrogenationResult& r, const std::string& name) {
+  const auto path = validation::OutputDirectory() / ("dolat_2025__" + name + ".csv");
+  std::filesystem::create_directories(path.parent_path());
+  std::FILE* f = std::fopen(path.string().c_str(), "w");
+  if (!f) return;
+  std::fprintf(f, "t,CH4,H2O,CO2\n");
+  const auto& t = r.filtered.at(CH4).t;
+  for (size_t i = 0; i < t.size(); i += 5)
+    std::fprintf(f, "%g,%.6g,%.6g,%.6g\n", t[i], r.filtered.at(CH4).y[i], r.filtered.at(H2O).y[i],
+                 r.filtered.at(CO2).y[i]);
+  std::fclose(f);
+}
+
 // Validation tolerances = measured error rounded up (regression bounds,
 // README "Errors").
 struct HydBound {
   double theta, ch4, h2o, co2, yield;
 };
 const std::map<std::string, HydBound> kHydTol = {
-    {"220C", {1.0, 1.0, 1.0, 1.0, 1.0}},
-    {"300C", {1.0, 1.0, 1.0, 1.0, 1.0}},
-    {"380C", {1.0, 1.0, 1.0, 1.0, 1.0}},
+    // theta vs Table 3 [-]; NRMSE CH4, H2O, CO2 [-]; CH4 yield [rel]
+    {"220C", {0.015, 0.12, 0.19, 5.2, 0.12}},   // measured 0.0131, 0.1103, 0.1767, 5.010, 0.1073
+    {"300C", {0.07, 0.095, 0.19, 2.4, 0.11}},   // measured 0.0632, 0.0882, 0.1783, 2.282, 0.0983
+    {"380C", {0.085, 0.10, 0.12, 0.45, 0.10}},  // measured 0.0766, 0.0937, 0.1073, 0.4152, 0.0887
 };
-constexpr double kAdsNrmseTol = 1.0, kAdsFrontTol = 1.0;
+constexpr double kAdsNrmseTol = 0.03;   // measured 0.0273
+constexpr double kAdsFrontTol = 0.055;  // measured 0.0508
+constexpr double kPurgeOdeTol = 1e-5;   // measured 1.8e-6 (380 C)
+
+// The script's purge (Purge_Hydrogenation_PE.py) leaves theta_CO2 uniform:
+// its only CO2 rate is the desorption, a function of theta alone, so the
+// coverage follows d(theta)/dt = -(k4 / Omega) exp(-(E4/RT)(1 - alpha theta))
+// theta from 1. Classical RK4, 0.05 s steps, for the code-to-code check.
+double PurgeOdeTheta(double T, const Kinetics& k) {
+  const double om = Omega(T);
+  auto f = [&](double th) { return -k.k4 / om * std::exp(-k.E4 / (kRgas * T) * (1.0 - k.alpha * th)) * th; };
+  double th = 1.0;
+  const double h = 0.05;
+  for (int i = 0; i < static_cast<int>(kTimePurge / h); ++i) {
+    const double a = f(th), b = f(th + 0.5 * h * a), c = f(th + 0.5 * h * b), d = f(th + h * c);
+    th += h / 6.0 * (a + 2 * b + 2 * c + d);
+  }
+  return th;
+}
 
 class Dolat2025Test : public ::testing::Test {};
 
@@ -629,10 +689,16 @@ TEST_F(Dolat2025Test, Hydrogenation) {
     o.T = T;
     const HydrogenationResult r = RunPurgeHydrogenation(o, Filter{});
     ASSERT_TRUE(r.ok);
+    DumpCurves(r, "Hydrogenation_" + label);
     const auto& tol = kHydTol.at(label);
-    report.CheckAbs("theta_CO2 at the start of hydrogenation vs the paper's purge model (Table 3)", r.theta_start,
+    report.CheckAbs("theta_CO2 at the start of hydrogenation vs paper model (Table 3)", r.theta_start,
                     validation::Reference(kPaper, "Hydrogenation_" + label, "theta_CO2_start"), tol.theta);
     std::printf("[dolat_2025] %s: theta_CO2 start %.4f, end %.4f\n", label.c_str(), r.theta_start, r.theta_end);
+    const double ode = PurgeOdeTheta(T, o.kin);
+    report.CheckError("theta_CO2 at the start of hydrogenation vs paper model equation (script purge, RK4)",
+                      std::abs(r.theta_start - ode), "abs_error", kPurgeOdeTol, "-",
+                      "Purge_Hydrogenation_PE.py, Table 2 constants",
+                      "code-to-code: the purge coverage is uniform and follows a local ODE", r.theta_start, ode);
     const std::map<std::string, double> bounds = {{CH4, tol.ch4}, {H2O, tol.h2o}, {CO2, tol.co2}};
     const std::map<std::string, std::string> tag = {{CH4, "CH4"}, {H2O, "H2O"}, {CO2, "CO2"}};
     for (const auto& c : {CH4, H2O, CO2}) {
@@ -664,8 +730,12 @@ TEST_F(Dolat2025Test, Hydrogenation) {
 
 // ---- the chained cycle -----------------------------------------------------------
 
+// The periodic state is reached in five cycles. Adsorption saturates the bed
+// (theta_CO2 = 1) every cycle, so the purge and the hydrogenation repeat the
+// per-stage runs; the case runs at 380 C only, which ships the deck
+// (README, decision 6).
 TEST_F(Dolat2025Test, ChainedCycle) {
-  for (const double T : kTableT) {
+  for (const double T : {kTableT[2]}) {
     const std::string label = TempLabel(T);
     validation::CaseReport report(kPaper, "ChainedCycle_" + label);
     Deck deck;
@@ -684,7 +754,7 @@ TEST_F(Dolat2025Test, ChainedCycle) {
                 "theta_H2O %.4f\n",
                 label.c_str(), res.cycles_run, res.css_reached ? 1 : 0, res.css_cycle, theta,
                 MeanCoverage(deck.sim, h, H2O, false, T));
-    report.Info("theta_CO2 at the start of hydrogenation, chained cycle, vs Table 3", theta,
+    report.Info("theta_CO2 at the start of hydrogenation, chained cycle, vs paper model (Table 3)", theta,
                 validation::Reference(kPaper, "Hydrogenation_" + label, "theta_CO2_start"), "abs_error",
                 "the paper's stages are not chained (README, decision 6)");
     const std::map<std::string, std::string> tag = {{CH4, "CH4"}, {H2O, "H2O"}, {CO2, "CO2"}};
@@ -714,6 +784,69 @@ TEST_F(Dolat2025Test, ChainedCycle) {
       SaveAsExample(deck.sim, res, "Dolat2025_DFM_Cycle");
     }
   }
+}
+
+// ---- attribution (README, "Attribution") ----------------------------------------
+//
+// One factor at a time against the cases above; recorded, not asserted. About
+// 12 minutes, so it does not run with the paper suite: run it with
+//   AdsorptionSimulatorTests --gtest_filter=Dolat2025Test.DISABLED_Attribution --gtest_also_run_disabled_tests
+
+TEST_F(Dolat2025Test, DISABLED_Attribution) {
+  validation::CaseReport report(kPaper, "Attribution");
+  struct Variant {
+    std::string name;
+    std::function<void(DeckOptions&, Filter&)> apply;
+  };
+  const std::vector<Variant> variants = {
+      {"baseline", [](DeckOptions&, Filter&) {}},
+      {"paper grid: 5 nodes (4 cells), upwind",
+       [](DeckOptions& o, Filter&) {
+         o.cells = 4;
+         o.advection = "upwind";
+       }},
+      {"fine grid: 40 cells", [](DeckOptions& o, Filter&) { o.cells = 40; }},
+      {"falling filter of Fig. 4b (229.4 s, 0.80)",
+       [](DeckOptions&, Filter& f) {
+         f.tau_fall = 229.4;
+         f.zeta_fall = 0.80;
+       }},
+      {"no analyser filter", [](DeckOptions&, Filter& f) { f.on = false; }},
+      {"purge rate as printed (Eq. 10)", [](DeckOptions& o, Filter&) { o.kin.temkin_script_form = false; }},
+      {"k5 of Sect. 4.3 (58.5e3)", [](DeckOptions& o, Filter&) { o.kin.k5 = 58.5e3; }},
+      {"dispersion D_ax = D (not D / eps)", [](DeckOptions& o, Filter&) { o.dax = 0.16e-4; }},
+  };
+  for (const double T : {kTableT[0], kTableT[2]}) {
+    const std::string label = TempLabel(T);
+    for (const auto& v : variants) {
+      DeckOptions o;
+      o.T = T;
+      Filter f;
+      v.apply(o, f);
+      const HydErrors e = Score(RunPurgeHydrogenation(o, f), label);
+      std::printf("[dolat_2025] attribution %s | %-42s | theta %.4f | NRMSE CH4 %.4f H2O %.4f CO2 %.4f | "
+                  "yield %.4f (exp %.4f, err %.3f)\n",
+                  label.c_str(), v.name.c_str(), e.theta, e.ch4, e.h2o, e.co2, e.yield_sim, e.yield_exp,
+                  e.YieldError());
+      const validation::RefValue none{0.0, "-", "attribution run", ""};
+      report.Info(label + " " + v.name + ": CH4 NRMSE", e.ch4, none, "abs_error", "one-factor run");
+      report.Info(label + " " + v.name + ": CO2 NRMSE", e.co2, none, "abs_error", "one-factor run");
+    }
+  }
+  // The adsorption breakthrough on the paper's grid.
+  {
+    const auto exp = validation::LoadSeriesCsv(std::string(kData) + "adsorption_380C_mole_fraction_CO2_delagged.csv");
+    for (const int cells : {4, 20, 40}) {
+      DeckOptions o;
+      o.cells = cells;
+      if (cells == 4) o.advection = "upwind";
+      const AdsorptionResult r = RunAdsorption(o, Filter{});
+      const double e = validation::CurveRMSE(r.filtered, exp) / kFeedCO2;
+      std::printf("[dolat_2025] attribution adsorption 380C | %d cells | NRMSE %.4f | t_1/2 %.1f s\n", cells, e,
+                  validation::CrossingTime(r.filtered, 0.5 * kFeedCO2));
+    }
+  }
+  report.Write();
 }
 
 }  // namespace adsim

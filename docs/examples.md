@@ -1,6 +1,6 @@
 # Examples
 
-Skarstrom ships 63 example decks in `examples/decks/`, most of them reproducing published adsorption studies. The Python package bundles all of them (`skarstrom examples`, `skarstrom.examples.<name>`), so they are the quickest way to see a complete process: run one, inspect how it is set up (`skarstrom params deck.json --all`), and adapt it.
+Skarstrom ships 64 example decks in `examples/decks/`, most of them reproducing published adsorption studies. The Python package bundles all of them (`skarstrom examples`, `skarstrom.examples.<name>`), so they are the quickest way to see a complete process: run one, inspect how it is set up (`skarstrom params deck.json --all`), and adapt it.
 
 Every paper-based deck is also an automated validation test; the [Validation](validation.md) page lists the simulated and published values and the error metric for each case, including where Skarstrom and the paper disagree, and why.
 
@@ -53,6 +53,7 @@ Five executed notebooks are in `examples/notebooks/`: a parametric study of the 
 |---|---|---|
 | **Arora (2021)** | `Arora2021_LiLSX_PSA`, `Arora2021_LiLSX_PVSA` | O₂ from air on LiLSX zeolite, 4-step PSA and vacuum PSA (Table 4) |
 | **Casas (2012)** | `Casas2012_Fig4_50_50_15bar_25C`, `Casas2012_Fig6_25_75_15bar_25C`, `Casas2012_Fig6_75_25_15bar_25C` | CO₂/H₂ breakthrough on activated carbon AP3-60 at 15 bar and 25 °C, three feed compositions (Figs. 4 and 6) |
+| **Dolat (2025)** | `Dolat2025_DFM_Cycle` | Cyclic CO₂ capture and methanation on a NiRu–Ca/Al dual-function material at 380 °C: adsorption (12.2 % CO₂), N₂ purge and hydrogenation (10 % H₂), with the coverage kinetics as reactions of the adsorbed phase switched by step, from the [DFM validation](validation.md#dolat-2025). *New in 0.19.* |
 | **Fernández (2015)** | `Fernandez2015_LightOff`, `Fernandez2015_RFR_Dry` | Lean methane combustion on a Pd monolith catalyst: the isothermal light-off, a steady catalytic bed (Fig. 2a), and the bench reverse-flow reactor of monolith layers (Fig. 4b: 4500 ppm CH₄, switching time 300 s, dry), from the [reaction validation](validation.md#fernandez-2015). *New in 0.19.* |
 | **Ferré (2026)** | `Ferre2026_NaYF` | CO₂/CH₄ biogas upgrading, 4-step PVSA on zeolite NaY (Table 5) |
 | **Haghpanah (2013)** | `Haghpanah2013_Sec61`, `Haghpanah2013_PL002` … `_PL010`, `Haghpanah2013_Fig5Benchmark` | CO₂/N₂ 4-step PVSA on zeolite 13X (pressurisation, adsorption, forward blowdown, reverse evacuation) with compressor and vacuum-pump energy: the Sect. 6.1 reference design, the five minimum-energy designs of Table 6, and the CSS benchmark design of Glover et al. (2026) |
