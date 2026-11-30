@@ -1,0 +1,391 @@
+/*
+ * Skarstrom - pressure and temperature swing adsorption simulator
+ * Copyright (c) 2024-2026 Sam Affleck and contributors
+ *
+ * Licensed under the terms in the LICENSE file at the repository root.
+ */
+
+// The cycle energy balance (kpi_history.h: CycleEnergyBalance, and the
+// column block of the KPI quadratures, kpi_quadrature.h).
+//
+// The closure compares the enthalpy through the endpoints, the heat the
+// column exchanges and the heats of adsorption and condensation released
+// with the change of the energy stored in the gas, the solid, the adsorbed
+// phase, the wall and the liquid. Each case drives one mechanism:
+//
+//  1. a closed adiabatic bed with Langmuir adsorption, heated and then cooled
+//     by an energy source (LTE and LTNE): the heat of adsorption and the
+//     sensible heat of every phase must close the cycle;
+//  2. a heated closed bed coupled to its wall, a jacket and the surroundings:
+//     the heat of each step equals the change of stored energy, and the
+//     quadrature heats equal the logged duties;
+//  3. an inert flow-through bed with an inlet temperature step: the net
+//     enthalpy in equals the stored sensible energy, and the closure (a
+//     measure of how far the temperature-form balance is from conservative)
+//     falls with the grid;
+//  4. condensation (the wall film and the liquid hold-up): the latent terms
+//     are in the closure; without them it opens by the latent heat;
+//  5. an energy source the closure does not see (a manufactured source)
+//     raises the ENERGY_BALANCE warning.
+
+#include "validation_helpers.h"
+
+#include <filesystem>
+
+#include "adsim/simulation.h"
+#include "adsim/solver/kpi_history.h"
+#include "adsim/solver/kpi_quadrature.h"
+#include "adsim/solver/kpis.h"
+#include "adsim/solver/run_health.h"
+
+namespace adsim {
+
+  using namespace adsim::validation;
+
+  namespace {
+    constexpr double kLength = 0.3;    // [m]
+    constexpr double kDiameter = 0.03; // [m]
+    constexpr double kBedVoidFraction = 0.4;
+
+    CycleEnergyBalance Balance(const CoupledSolver& solver, int cycle = 0,
+                               KPIIntegration integration = KPIIntegration::QUADRATURE) {
+      return ComputeCycleEnergyBalance(solver.GetLog(), solver.GetBoundaryLog(), cycle, integration);
+    }
+
+    // Energy terms of one step [J]: heat, conversions, net endpoint enthalpy
+    // and the change of stored energy.
+    struct StepEnergy {
+      double heat = 0.0, conversion = 0.0, net_in = 0.0, stored = 0.0;
+      double Residual() const { return net_in + heat + conversion - stored; }
+    };
+    StepEnergy OfStep(const StepBalance& b) {
+      using L = KpiQuadratureLayout;
+      StepEnergy e;
+      const auto& c = b.column;
+      e.heat = c[L::kHeater] + c[L::kExchanger] + c[L::kJacket] + c[L::kAmbient] + c[L::kWallEnds];
+      e.conversion = c[L::kAdsorptionHeat] + c[L::kAdsorptionTransfer] + c[L::kLatentHeat] + c[L::kLatentTransfer];
+      e.net_in = b.enthalpy_in - b.enthalpy_out;
+      e.stored = b.energy_end.Total() - b.energy_start.Total();
+      return e;
+    }
+
+    const std::filesystem::path kExamples = std::filesystem::current_path() / ".." / "examples" / "decks";
+  }  // namespace
+
+  class CycleEnergyBalanceTest : public UserDataTest {
+  protected:
+    LayerID layer_id{};
+    AdsorbentID ads_id{};
+
+    // A bed of `cells` cells: nitrogen with a Langmuir isotherm (heat of
+    // adsorption 20 kJ/mol) or an inert packing.
+    void BuildBed(int cells, bool adsorbing, bool ltne = false) {
+      AddComponents({"Nitrogen", "Oxygen"});
+      auto ids = AddLayer("Packing");
+      layer_id = ids.first;
+      ads_id = ids.second;
+      auto& layer = GetLayer(layer_id);
+      layer.domain_.length = kLength;
+      layer.domain_.n_cells = cells;
+      layer.eb_ = kBedVoidFraction;
+      layer.particle_diameter_ = 0.002;
+      std::get<CylinderBed>(data.bed.shape_).diameter = kDiameter;
+      auto& ads = GetAdsorbent(ads_id);
+      ads.solid_density_ = 1100.0;
+      ads.heat_capacity_ = 400.0;
+      ads.thermal_conductivity_ = 0.0;
+      ads.ep_ = 0.3;
+      if (adsorbing) {
+        auto iso = std::make_unique<LangmuirIsotherm>();
+        iso->params_["Nitrogen"].m1 = 3.0;     // [mol/kg]
+        iso->params_["Nitrogen"].b1 = 5.0e-8;  // [1/Pa]
+        iso->params_["Nitrogen"].q1 = 20000.0; // [J/mol]
+        AddIsotherm({"Nitrogen"}, ads_id, std::move(iso));
+        AddLinearDrivingForceModel(ads_id, "Nitrogen", 0.2);
+        SetHOA(ads_id, "Nitrogen", 20000.0);
+      }
+      data.bed.wall_.thickness_ = 0.002;
+      data.bed.wall_.density_ = 7900.0;
+      data.bed.wall_.heat_capacity_ = 500.0;
+      data.bed.wall_.thermal_conductivity_ = 16.2;
+      data.bed.equations_.wall_temperature_boundary_condition_ =
+          CreateWallTemperatureBoundaryCondition(WallTemperatureBoundaryConditionType::ZERO_FLUX);
+      if (ltne) {
+        data.bed.equations_.thermal_equilibrium_mode_ = ThermalEquilibriumMode::NON_LOCAL;
+        auto php = std::make_unique<ConstantParticleHeatTransferModel>();
+        php->heat_transfer_coefficient_ = 2.0e4;  // [W/(m3 K)]
+        data.bed.equations_.particle_heat_transfer_model_ = std::move(php);
+      }
+      data.bed.ambient_temperature_ = 300.0;
+      data.settings.reltol = 1e-8;
+      data.settings.max_step = 1.0;
+    }
+
+    void Seal(const std::string& step) {
+      AddClosedBC(BoundaryLocation::BOTTOM, step);
+      AddClosedBC(BoundaryLocation::TOP, step);
+    }
+
+    void Heater(const std::string& step, double power) {
+      EnergySource heater;
+      heater.enabled_ = true;
+      heater.power_ = power;
+      data.cycle.GetStep(step).energy_sources_[layer_id] = heater;
+    }
+
+    // Runs one cycle; fails the test when the solver does not complete.
+    void Run(CoupledSolver& solver) {
+      std::string error;
+      ASSERT_TRUE(data.PerformChecks(error)) << error;
+      ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0) << "solver did not complete";
+    }
+  };
+
+  // 1. A closed adiabatic bed with Langmuir adsorption: the heater desorbs,
+  // the cooler re-adsorbs. Nothing crosses the boundary but the heater's
+  // heat, so the stored energy (gas, solid, adsorbed, wall) must change by
+  // exactly that, with the heat of adsorption converted inside.
+  class ClosedAdiabaticLangmuir : public CycleEnergyBalanceTest, public ::testing::WithParamInterface<bool> {};
+
+  TEST_P(ClosedAdiabaticLangmuir, ClosesTheCycle) {
+    const bool ltne = GetParam();
+    data.info.title = "Validation: cycle energy balance, closed adiabatic Langmuir bed";
+    BuildBed(20, true, ltne);
+    AddConstantInternalHeatTransferCoefficientModel(0.0, layer_id);
+    AddConstantExternalHeatTransferCoefficientModel(0.0, layer_id);
+    AddInitialConditions(3e5, 300.0, 300.0, {{"Nitrogen", 1.0}, {"Oxygen", 0.0}});
+    AddStep("Heat", 150.0);
+    Seal("Heat");
+    Heater("Heat", 20.0);
+    AddStep("Cool", 150.0);
+    Seal("Cool");
+    Heater("Cool", -20.0);
+    ConfigureCycle(1);
+    CoupledSolver solver{data};
+    Run(solver);
+
+    const CycleEnergyBalance e = Balance(solver);
+    ASSERT_TRUE(std::isfinite(e.error));
+    // Measured: 3e-9 (LTE), 3e-9 (LTNE).
+    EXPECT_LT(std::abs(e.error), 1e-6) << "residual " << e.error * e.scale << " J of " << e.scale << " J";
+    // The heat of adsorption moved energy: desorption absorbed it while
+    // heating, adsorption released it while cooling.
+    const auto* heat = solver.GetBoundaryLog().GetStepBalance(0, 0);
+    ASSERT_NE(heat, nullptr);
+    EXPECT_LT(heat->column[KpiQuadratureLayout::kAdsorptionHeat], -50.0) << "the bed barely desorbed";
+    EXPECT_NEAR(e.heater, 0.0, 1e-9 * 3000.0);
+    EXPECT_EQ(e.energy_in, 0.0);
+    EXPECT_EQ(e.energy_out, 0.0);
+    // Each step closes on its own.
+    for (int s = 0; s < 2; ++s) {
+      const auto* b = solver.GetBoundaryLog().GetStepBalance(0, s);
+      ASSERT_NE(b, nullptr);
+      const StepEnergy se = OfStep(*b);
+      EXPECT_NEAR(se.heat, s == 0 ? 3000.0 : -3000.0, 1e-9 * 3000.0);
+      EXPECT_LT(std::abs(se.Residual()), 1e-6 * 3000.0) << "step " << s;
+    }
+  }
+  INSTANTIATE_TEST_SUITE_P(CycleEnergyBalance, ClosedAdiabaticLangmuir, ::testing::Values(false, true),
+                           [](const auto& info) { return info.param ? "LTNE" : "LTE"; });
+
+  // 2. A heated closed bed coupled to its wall: the heater, the jacket of a
+  // heating medium and the surroundings are the only heat. Over every step
+  // their heat equals the change of the stored energy, and the quadrature
+  // heats agree with the logged duties (StepHeatDuty).
+  TEST_F(CycleEnergyBalanceTest, HeatedClosedBedStepEnergyEqualsHeat) {
+    data.info.title = "Validation: cycle energy balance, heated closed bed with wall, jacket and surroundings";
+    BuildBed(20, true);
+    AddConstantInternalHeatTransferCoefficientModel(60.0, layer_id);
+    AddConstantExternalHeatTransferCoefficientModel(8.0, layer_id);
+    AddInitialConditions(2e5, 300.0, 300.0, {{"Nitrogen", 1.0}, {"Oxygen", 0.0}});
+    AddStep("Heat", 200.0);
+    Seal("Heat");
+    Heater("Heat", 30.0);
+    AddStep("Jacket", 200.0);
+    Seal("Jacket");
+    auto& medium = data.cycle.GetStep("Jacket").heating_medium_;
+    medium.enabled_ = true;
+    medium.heat_transfer_coefficient_ = 200.0;
+    medium.temperature_ = 280.0;
+    AddStep("Rest", 200.0);
+    Seal("Rest");
+    ConfigureCycle(1);
+    CoupledSolver solver{data};
+    Run(solver);
+
+    const auto& b_log = solver.GetBoundaryLog();
+    const auto& log = solver.GetLog();
+    for (int s = 0; s < 3; ++s) {
+      SCOPED_TRACE(s);
+      const auto* b = b_log.GetStepBalance(0, s);
+      ASSERT_NE(b, nullptr);
+      ASSERT_TRUE(b->EnergyValid());
+      const StepEnergy se = OfStep(*b);
+      ASSERT_GT(std::abs(se.stored), 100.0) << "the column barely changed; the test proves nothing";
+      // Measured: below 1e-8 of the heat.
+      EXPECT_LT(std::abs(se.Residual()), 1e-6 * (std::abs(se.heat) + std::abs(se.stored)));
+      EXPECT_EQ(se.net_in, 0.0);
+    }
+    using L = KpiQuadratureLayout;
+    // The heater: constant power over the step.
+    const auto* heat = b_log.GetStepBalance(0, 0);
+    EXPECT_NEAR(heat->column[L::kHeater], 30.0 * 200.0, 1e-9 * 6000.0);
+    EXPECT_NEAR(heat->column[L::kHeater], log.GetLog(0, 0).heat_duty.heating_power * 200.0, 1e-9 * 6000.0);
+    EXPECT_LT(heat->column[L::kAmbient], 0.0) << "the warm wall loses heat to the surroundings";
+    // The jacket replaces the surroundings in its step and agrees with the
+    // logged medium duty (the trapezoid over the logged points).
+    const auto* jacket = b_log.GetStepBalance(0, 1);
+    EXPECT_EQ(jacket->column[L::kAmbient], 0.0);
+    const StepHeatDuty& duty = log.GetLog(0, 1).heat_duty;
+    const double logged = duty.medium_heat_in - duty.medium_heat_out;
+    EXPECT_LT(logged, 0.0);
+    EXPECT_NEAR(jacket->column[L::kJacket], logged, 1e-3 * std::abs(logged));
+
+    // The cycle closes too.
+    const CycleEnergyBalance e = Balance(solver);
+    ASSERT_TRUE(std::isfinite(e.error));
+    EXPECT_LT(std::abs(e.error), 1e-6);
+    EXPECT_NEAR(e.heat_exchanged, e.heater + e.medium + e.ambient + e.wall_ends, 1e-12 * e.scale);
+  }
+
+  // The fixed wall-end condition conducts heat out of the wall's end faces:
+  // the closure counts it.
+  TEST_F(CycleEnergyBalanceTest, FixedWallEndsConductIntoTheClosure) {
+    data.info.title = "Validation: cycle energy balance, fixed wall-end temperature";
+    BuildBed(20, false);
+    data.bed.equations_.wall_temperature_boundary_condition_ =
+        CreateWallTemperatureBoundaryCondition(WallTemperatureBoundaryConditionType::FIXED);
+    static_cast<WallTemperatureBoundaryConditionFixed*>(data.bed.equations_.wall_temperature_boundary_condition_.get())
+        ->temperature_ = 280.0;
+    AddConstantInternalHeatTransferCoefficientModel(60.0, layer_id);
+    AddConstantExternalHeatTransferCoefficientModel(0.0, layer_id);
+    AddInitialConditions(1e5, 320.0, 320.0, {{"Nitrogen", 1.0}, {"Oxygen", 0.0}});
+    AddStep("Hold", 300.0);
+    Seal("Hold");
+    ConfigureCycle(1);
+    CoupledSolver solver{data};
+    Run(solver);
+    const CycleEnergyBalance e = Balance(solver);
+    ASSERT_TRUE(std::isfinite(e.error));
+    EXPECT_LT(e.wall_ends, -10.0) << "the cold wall ends drew no heat";
+    EXPECT_LT(std::abs(e.error), 1e-6);
+  }
+
+  // 3. An inert bed fed nitrogen 50 K above its temperature: the net enthalpy
+  // in is stored as sensible heat. The temperature-form balance
+  // (rho Cp u dT/dz) is not conservative, so the closure is a discretisation
+  // error: it must fall when the grid is refined.
+  class InertFlowThrough : public CycleEnergyBalanceTest {
+  protected:
+    CycleEnergyBalance RunFeed(int cells) {
+      BuildBed(cells, false);
+      AddConstantInternalHeatTransferCoefficientModel(0.0, layer_id);
+      AddConstantExternalHeatTransferCoefficientModel(0.0, layer_id);
+      AddInitialConditions(1e5, 300.0, 300.0, {{"Nitrogen", 1.0}, {"Oxygen", 0.0}});
+      AddStep("Feed", 60.0);
+      std::vector<std::unique_ptr<IBoundaryStream>> feed;
+      feed.push_back(CreateNoValveInletStream(CreateVelocityBC(0.05), {{"Nitrogen", 1.0}, {"Oxygen", 0.0}}, 350.0));
+      AddFlowBC(std::move(feed), BoundaryLocation::BOTTOM, BoundaryDirection::INLET, "Feed");
+      AddPressureOutletBC(CreateConstantBoundaryValue(1e5), BoundaryLocation::TOP, "Feed",
+                          {{"Nitrogen", 1.0}, {"Oxygen", 0.0}});
+      ConfigureCycle(1);
+      CoupledSolver solver{data};
+      std::string error;
+      EXPECT_TRUE(data.PerformChecks(error)) << error;
+      EXPECT_GE(solver.IntegrateCycle(data.cycle, false), 0);
+      return Balance(solver);
+    }
+  };
+
+  TEST_F(InertFlowThrough, ClosureFallsWithTheGrid) {
+    data.info.title = "Validation: cycle energy balance, inert flow-through";
+    const CycleEnergyBalance coarse = RunFeed(10);
+    data = UserData{};
+    const CycleEnergyBalance fine = RunFeed(40);
+    ASSERT_TRUE(std::isfinite(coarse.error));
+    ASSERT_TRUE(std::isfinite(fine.error));
+    // The hot gas entered and was stored as sensible heat.
+    EXPECT_GT(fine.energy_in, 0.0);
+    EXPECT_GT(fine.stored_change, 100.0);
+    EXPECT_EQ(fine.conversion, 0.0);
+    // Measured: coarse 1e-3, fine 2e-4.
+    EXPECT_LT(std::abs(fine.error), 1e-3);
+    EXPECT_LT(std::abs(fine.error), 0.5 * std::abs(coarse.error));
+  }
+
+  // 4. Condensation: the latent terms are in the closure. Removing the heat
+  // of condensation from the closure (the model's own source term) opens it
+  // by that heat over the scale.
+  class CondensationDeck : public ::testing::TestWithParam<const char*> {};
+
+  TEST_P(CondensationDeck, LatentHeatIsInTheClosure) {
+    Simulation sim = Simulation::FromFile((kExamples / (std::string(GetParam()) + ".json")).string());
+    sim.SetParameter("cycle.number_of_cycles", 1);
+    sim.SetParameter("css.method", 0);
+    const RunResult r = sim.Run();
+    ASSERT_TRUE(r.Ok()) << r.message;
+    const CycleEnergyBalance e =
+        ComputeCycleEnergyBalance(sim.Log(), sim.Boundaries(), 0, KPIIntegration::QUADRATURE);
+    ASSERT_TRUE(std::isfinite(e.error));
+    const double without = e.error - e.latent_heat / e.scale;
+    EXPECT_GT(std::abs(e.latent_heat), 0.0);
+    EXPECT_GT(std::abs(without), 10.0 * std::abs(e.error))
+        << "latent heat " << e.latent_heat << " J, scale " << e.scale << " J, error " << e.error;
+    EXPECT_LT(std::abs(e.error), RunHealthThresholds::kEnergyBalance);
+  }
+  INSTANTIATE_TEST_SUITE_P(CycleEnergyBalance, CondensationDeck,
+                           ::testing::Values("Illustrative_Humid_DAC_TVSA_Wall_Film",
+                                             "Illustrative_Humid_DAC_TVSA_Holdup"));
+
+  // 5. A heat source the closure does not see: a manufactured energy source
+  // in a closed bed held at its steady state against the surroundings. The
+  // state does not change, the surroundings take the source's heat, and the
+  // closure misses it: ENERGY_BALANCE fires.
+  TEST_F(CycleEnergyBalanceTest, UnseenSourceRaisesTheWarning) {
+    data.info.title = "Validation: an unseen energy source raises ENERGY_BALANCE";
+    BuildBed(10, false);
+    const double h_i = 50.0, h_o = 20.0, T_amb = 300.0, Q = 2000.0;  // Q [W/m3]
+    AddConstantInternalHeatTransferCoefficientModel(h_i, layer_id);
+    AddConstantExternalHeatTransferCoefficientModel(h_o, layer_id);
+    // Steady state: Q V = h_o A_o (T_w - T_amb) = h_i A_i (T - T_w) per length.
+    const double d_i = kDiameter, d_o = kDiameter + 2 * data.bed.wall_.thickness_;
+    const double q_len = Q * 0.25 * M_PI * d_i * d_i;  // [W/m]
+    const double Tw = T_amb + q_len / (h_o * M_PI * d_o);
+    const double T = Tw + q_len / (h_i * M_PI * d_i);
+    AddInitialConditions(1e5, T, Tw, {{"Nitrogen", 1.0}, {"Oxygen", 0.0}});
+    AddStep("Hold", 100.0);
+    Seal("Hold");
+    data.manufactured_sources_.energy = [Q](double, double) { return Q; };
+    ConfigureCycle(8);
+    CoupledSolver solver{data};
+    Run(solver);
+    const auto& health = solver.GetRunHealth();
+    ASSERT_GE(health.cycles.size(), 8u);
+    const double e = health.cycles.back().energy_balance_error;
+    EXPECT_LT(e, -0.3) << "the closure saw the unseen source";
+    bool fired = false;
+    for (const auto& w : health.warnings) fired = fired || w.check == RunHealthCheck::EnergyBalance;
+    EXPECT_TRUE(fired);
+    // The switch turns it off.
+    data.settings.warnings_.energy_balance = false;
+    CoupledSolver quiet{data};
+    Run(quiet);
+    for (const auto& w : quiet.GetRunHealth().warnings) EXPECT_NE(w.check, RunHealthCheck::EnergyBalance);
+  }
+
+  // No closure without an energy balance: an isothermal run is NaN.
+  TEST_F(CycleEnergyBalanceTest, IsothermalRunHasNoClosure) {
+    BuildBed(10, true);
+    data.bed.equations_.energy_balance_mode_ = EnergyBalanceMode::ISOTHERMAL;
+    AddConstantInternalHeatTransferCoefficientModel(0.0, layer_id);
+    AddConstantExternalHeatTransferCoefficientModel(0.0, layer_id);
+    AddInitialConditions(1e5, 300.0, 300.0, {{"Nitrogen", 1.0}, {"Oxygen", 0.0}});
+    AddStep("Hold", 10.0);
+    Seal("Hold");
+    ConfigureCycle(1);
+    CoupledSolver solver{data};
+    Run(solver);
+    EXPECT_TRUE(std::isnan(Balance(solver).error));
+  }
+
+}  // namespace adsim

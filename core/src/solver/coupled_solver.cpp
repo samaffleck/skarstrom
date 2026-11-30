@@ -168,9 +168,8 @@ namespace adsim {
         state.UnpackBanded(N_VGetArrayPointer(y), N_VGetArrayPointer(yp));
         state.UpdateIndependentEquations(udata);
         state.UpdateDiagnosticEquations(udata);
-        KpiQuadratureLayout layout;
-        layout.n_components = static_cast<int>(udata->fluid.components_.size());
-        layout.max_endpoints = static_cast<int>((n - 2 * layout.n_components) / layout.BlockSize());
+        const KpiQuadratureLayout layout =
+            KpiQuadratureLayout::ForSize(static_cast<int>(udata->fluid.components_.size()), static_cast<int>(n));
         if (layout.Size() != n) throw std::runtime_error("KPI quadrature layout mismatch");
         EvaluateKpiQuadratureIntegrands(*udata, t - udata->step_start_time_, layout, q);
       } catch (...) {
@@ -183,7 +182,8 @@ namespace adsim {
     // (before BoundaryLog::LogEndOfStep copies them) and returns the step's
     // mole balance. The state must hold the step's end (its last Log).
     StepBalance FinishStepQuadratures(SolverData& solver_data, UserData& user_data, Step& step,
-                                      std::vector<double> inventory_start, bool step_ok) {
+                                      std::vector<double> inventory_start, ColumnEnergy energy_start,
+                                      bool step_ok) {
       StepBalance balance;
       if (!solver_data.QuadraturesActive()) return balance;
       std::vector<double> q;
@@ -191,6 +191,7 @@ namespace adsim {
       balance.inventory_start = std::move(inventory_start);
       balance.inventory_end = ColumnInventory(user_data);
       DistributeKpiQuadratures(step, solver_data.QuadratureLayout(), user_data.fluid.components_, q, ok, balance);
+      RecordStepEnergy(user_data, step, std::move(energy_start), balance);
       return balance;
     }
 
@@ -295,7 +296,11 @@ namespace adsim {
     }
     // Column inventory at the step start, for the step's mole balance.
     std::vector<double> inventory_start;
-    if (solver_data_.QuadraturesActive()) inventory_start = ColumnInventory(user_data_);
+    ColumnEnergy energy_start;
+    if (solver_data_.QuadraturesActive()) {
+      inventory_start = ColumnInventory(user_data_);
+      energy_start = ColumnStoredEnergy(user_data_);
+    }
   
     if (verbose) {
       std::cout << "Solving Step: " << step.step_name_ << " (from t=" << t_start << " to t=" << t_final << ", step time: 0 to " << step.step_time_ << ")" << std::endl;
@@ -472,7 +477,8 @@ namespace adsim {
     {
       ProfileTimer log_timer(profile.enabled, profile.log_ns);
       const bool step_ok = flag >= 0 && flag != 99;
-      StepBalance balance = FinishStepQuadratures(solver_data_, user_data_, step, std::move(inventory_start), step_ok);
+      StepBalance balance = FinishStepQuadratures(solver_data_, user_data_, step, std::move(inventory_start),
+                                                   std::move(energy_start), step_ok);
       boundary_log_.LogEndOfStep(step, cycle_index, step_index);
       if (balance.valid) {
         LogMessage(LogLevel::HIGH, DescribeStepBalance(step, balance));
@@ -1044,8 +1050,10 @@ namespace adsim {
 
       status_.StepComplete();
       StepBalance balance = FinishStepQuadratures(solver_data_, user_data_, step,
-                                                  std::move(step_inventory_start_), true);
+                                                  std::move(step_inventory_start_),
+                                                  std::move(step_energy_start_), true);
       step_inventory_start_.clear();
+      step_energy_start_ = ColumnEnergy{};
       boundary_log_.LogEndOfStep(step, cycle_index, step_index);
       if (balance.valid) {
         LogMessage(LogLevel::HIGH, DescribeStepBalance(step, balance));
@@ -1204,7 +1212,11 @@ namespace adsim {
     // Log initial state
     Log(step, t_start, step_index, cycle_index);
     step_inventory_start_.clear();
-    if (solver_data_.QuadraturesActive()) step_inventory_start_ = ColumnInventory(user_data_);
+    step_energy_start_ = ColumnEnergy{};
+    if (solver_data_.QuadraturesActive()) {
+      step_inventory_start_ = ColumnInventory(user_data_);
+      step_energy_start_ = ColumnStoredEnergy(user_data_);
+    }
     
     status_.StepInitialised(t_start, t_final);
     return true;

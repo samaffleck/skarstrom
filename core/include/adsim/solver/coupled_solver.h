@@ -617,6 +617,7 @@ namespace adsim {
     long int ida_steps_before_step_ = 0;
     // Column inventory at the start of the current step (step mole balance).
     std::vector<double> step_inventory_start_;
+    ColumnEnergy step_energy_start_;  // ... and its stored energy (step energy balance)
     const CycleState* initial_state_ = nullptr;
     // CycleState::cycles of the state the active run started from (0: cold).
     int start_cycles_ = 0;

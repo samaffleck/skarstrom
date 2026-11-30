@@ -110,6 +110,29 @@ namespace adsim {
       {"trapezoid_mass_balance_error", "Mole balance error (trapezoid)", "mass balance error (trap.)", "mol/mol",
        "balance", "Cycle mole balance error with the endpoint flows from the trapezoid over the logged samples.",
        false, false, true},
+      {"energy_balance_error", "Energy balance error", "energy balance error", "J/J", "balance",
+       "Cycle energy balance of the column, bed plus wall: (enthalpy in - enthalpy out through the endpoints + "
+       "heat exchanged + heats of adsorption and condensation - change of stored energy) over the gross energy "
+       "moved, with the endpoint enthalpy from the KPI quadratures. The same on every record of the cycle; NaN "
+       "without the quadratures, in an isothermal run and with reactions.", false, false, true},
+      {"trapezoid_energy_balance_error", "Energy balance error (trapezoid)", "energy balance error (trap.)", "J/J",
+       "balance", "Cycle energy balance error with the endpoint enthalpy from the trapezoid over the logged "
+       "samples.", false, false, true},
+      {"energy_in", "Enthalpy in", "enthalpy in", "J", "balance",
+       "Enthalpy that entered the column through the endpoints over the cycle, relative to 298.15 K.", false,
+       false, true},
+      {"energy_out", "Enthalpy out", "enthalpy out", "J", "balance",
+       "Enthalpy that left the column through the endpoints over the cycle, relative to 298.15 K.", false, false,
+       true},
+      {"heat_exchanged", "Heat exchanged", "heat exchanged", "J", "balance",
+       "Heat into the column over the cycle: energy sources, heating medium, surroundings and wall ends "
+       "(negative when it lost heat).", false, false, true},
+      {"energy_conversion", "Energy conversion", "conversion", "J", "balance",
+       "Heats of adsorption and condensation released in the column over the cycle, with the sensible enthalpy "
+       "the moles carry between the phases.", false, false, true},
+      {"energy_stored_change", "Stored energy change", "stored energy change", "J", "balance",
+       "Change of the energy stored in the gas, solid, adsorbed phase, wall and liquid over the cycle.", false,
+       false, true},
       {"uncounted_inflow", "Uncounted inflow", "uncounted inflow", "mol", "balance",
        "Moles of the component that entered the bed in the cycle through unconnected endpoints that are neither "
        "feed nor recycle endpoints of it (gross inflow, e.g. a vent that backflows).", false, false, true},
@@ -372,6 +395,12 @@ namespace adsim {
          "{cycle}: either L / L_max, or the liquid volume fraction of the bed's void. The hold-up does not drain, "
          "take gas volume or block adsorption.",
          "LIQUID_HOLDUP"},
+        {"energy_balance", "Cycle energy balance stays open", "end", "settings.warn_energy_balance",
+         defaults.energy_balance,
+         "the cycle energy balance of the column stays at {value} in cycle {cycle} (above {limit}, no longer "
+         "falling) while the end-of-cycle state has settled: energy is gained or lost. A coarse grid opens it "
+         "(the energy balances are in temperature form); one that does not fall with more cells is a model error.",
+         "ENERGY_BALANCE"},
       };
       return w;
     }();

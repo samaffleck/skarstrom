@@ -12,6 +12,7 @@
 #include <set>
 
 #include "adsim/solver/bed_series.h"
+#include "adsim/solver/kpi_quadrature.h"
 #include "adsim/solver/kpis.h"
 #include "adsim/solver/log.h"
 
@@ -179,6 +180,66 @@ namespace adsim {
     return CycleMassBalanceError(eq_log, b_log, cycle, component, KPIIntegration::QUADRATURE);
   }
 
+  CycleEnergyBalance ComputeCycleEnergyBalance(const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
+                                               KPIIntegration integration) {
+    CycleEnergyBalance out;
+    const int n_steps = static_cast<int>(eq_log.sys_data.step_list_.size());
+    if (n_steps == 0 || !eq_log.Reactions().empty()) return out;
+    using L = KpiQuadratureLayout;
+    double in = 0.0, outflow = 0.0, gross = 0.0;
+    double heater = 0.0, medium = 0.0, ambient = 0.0, wall_ends = 0.0, adsorption = 0.0, latent = 0.0,
+           latent_heat = 0.0, gross_heat = 0.0;
+    const StepBalance* first = nullptr;
+    const StepBalance* last = nullptr;
+    for (int s = 0; s < n_steps; ++s) {
+      const StepBalance* b = b_log.GetStepBalance(cycle, s);
+      if (!b || !b->EnergyValid()) return out;
+      if (s == 0) first = b;
+      last = b;
+      if (integration == KPIIntegration::TRAPEZOID) {
+        if (!b->trapezoid_enthalpy_valid) return out;
+        in += b->trapezoid_enthalpy_in;
+        outflow += b->trapezoid_enthalpy_out;
+        gross += b->trapezoid_enthalpy_abs;
+      } else {
+        in += b->enthalpy_in;
+        outflow += b->enthalpy_out;
+        gross += b->enthalpy_abs;
+      }
+      const auto& c = b->column;
+      heater += c[L::kHeater];
+      medium += c[L::kJacket] + c[L::kExchanger];
+      ambient += c[L::kAmbient];
+      wall_ends += c[L::kWallEnds];
+      adsorption += c[L::kAdsorptionHeat] + c[L::kAdsorptionTransfer];
+      latent += c[L::kLatentHeat] + c[L::kLatentTransfer];
+      latent_heat += c[L::kLatentHeat];
+      gross_heat += c[L::kHeaterAbs] + c[L::kExchangerAbs] + c[L::kJacketAbs] + c[L::kAmbientAbs]
+                  + c[L::kWallEndsAbs] + c[L::kAdsorptionHeatAbs] + c[L::kLatentHeatAbs];
+    }
+    const double stored = last->energy_end.Total() - first->energy_start.Total();
+    const double heat = heater + medium + ambient + wall_ends;
+    const double conversion = adsorption + latent;
+    const double scale = gross + gross_heat + std::abs(stored);
+    out.energy_in = in;
+    out.energy_out = outflow;
+    out.heat_exchanged = heat;
+    out.conversion = conversion;
+    out.stored_change = stored;
+    out.scale = scale;
+    out.heater = heater;
+    out.medium = medium;
+    out.ambient = ambient;
+    out.wall_ends = wall_ends;
+    out.adsorption = adsorption;
+    out.latent = latent;
+    out.latent_heat = latent_heat;
+    const double residual = in - outflow + heat + conversion - stored;
+    if (!std::isfinite(residual) || !(scale > 1e-12 * first->energy_start.Magnitude())) return out;
+    out.error = residual / scale;
+    return out;
+  }
+
   std::vector<KPIRecord> ComputeCycleKPIs(const KPIConfig& config_in, const std::vector<Step>& steps,
                                           const EquationLog& eq_log, const BoundaryLog& b_log,
                                           int cycle) {
@@ -209,6 +270,10 @@ namespace adsim {
     }
 
     const std::vector<KPIEndpointRef> external = ExternalEndpoints(steps, b_log, cycle);
+    // The cycle energy balance: one per cycle, on every record.
+    const CycleEnergyBalance energy = ComputeCycleEnergyBalance(eq_log, b_log, cycle, KPIIntegration::QUADRATURE);
+    const CycleEnergyBalance energy_trapezoid =
+        ComputeCycleEnergyBalance(eq_log, b_log, cycle, KPIIntegration::TRAPEZOID);
 
     for (const auto& cfg : config.per_component) {
       const bool is_key = reactive && cfg.product_component == rx.key_reactant;
@@ -269,6 +334,13 @@ namespace adsim {
           CycleMassBalanceError(eq_log, b_log, cycle, cfg.product_component, KPIIntegration::QUADRATURE);
       r.trapezoid_mass_balance_error =
           CycleMassBalanceError(eq_log, b_log, cycle, cfg.product_component, KPIIntegration::TRAPEZOID);
+      r.energy_balance_error = energy.error;
+      r.trapezoid_energy_balance_error = energy_trapezoid.error;
+      r.energy_in = energy.energy_in;
+      r.energy_out = energy.energy_out;
+      r.heat_exchanged = energy.heat_exchanged;
+      r.energy_conversion = energy.conversion;
+      r.energy_stored_change = energy.stored_change;
       if (is_key || is_product) {
         r.reaction_kpis = true;
         double g = 0.0;

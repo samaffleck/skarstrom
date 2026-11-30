@@ -1408,8 +1408,9 @@ class Simulation:
     def run_health(self) -> RunHealthReport:
         """The run-health checks of the last run: ``cycles`` (per completed cycle:
         ``mole_fraction_sum_error``, ``state_change``, ``mass_balance_error`` per
-        component in ``components`` order, integrator ``steps`` and ``rejected``
-        attempts), ``warnings`` (the same as ``RunResult.warnings``) and
+        component in ``components`` order, ``energy_balance_error`` (the
+        cycle energy balance of the column), integrator ``steps`` and
+        ``rejected`` attempts), ``warnings`` (the same as ``RunResult.warnings``) and
         ``healthy``. See docs/run-health.md."""
         return self._sim.run_health()
 

@@ -82,6 +82,19 @@
 //    (b) passes kLiquidVolumeFraction; its value is the measure that passed,
 //    (a) first, and its message names the measure, the component, the cell,
 //    the step and the time. Only for a deck with the hold-up on.
+//  * ENERGY_BALANCE: the cycle energy balance of the column, bed plus wall
+//    (CycleEnergyBalance, kpi_history.h: the enthalpy through the endpoints,
+//    the heat exchanged and the heats of adsorption and condensation against
+//    the change of the energy stored in the gas, solid, adsorbed phase, wall
+//    and liquid), is large and has stopped falling while the end-of-cycle
+//    state change is already small: the stuck rule of MASS_BALANCE_STUCK with
+//    kEnergyBalance in place of kStuckBalance. The energy balances are solved
+//    in temperature form (rho Cp u dT/dz), not as a conservative enthalpy
+//    balance, so the closure measures how far the discretised balances are
+//    from conserving energy: a coarse grid or a steep front opens it, and an
+//    energy source the closure does not see (a model error) keeps it open.
+//    Needs the KPI quadratures; skipped in an isothermal run and for a deck
+//    with reactions (NaN).
 //
 // No check depends on how many cycles of series and profiles the log keeps
 // (settings.max_cycles_to_keep).
@@ -110,7 +123,8 @@ namespace adsim {
     StepRetries,
     ReactionStiff,
     Supersaturation,
-    LiquidHoldup
+    LiquidHoldup,
+    EnergyBalance
   };
 
   // The codes, in RunHealthCheck order.
@@ -120,7 +134,8 @@ namespace adsim {
     "STEP_RETRIES",
     "REACTION_STIFF",
     "SUPERSATURATION",
-    "LIQUID_HOLDUP"
+    "LIQUID_HOLDUP",
+    "ENERGY_BALANCE"
   };
   const char* RunHealthCode(RunHealthCheck check);
 
@@ -147,6 +162,11 @@ namespace adsim {
     // Liquid volume fraction of the bed's void, L / rho_L / et [-]. A stated
     // threshold, to be tuned against measured in-bed condensation.
     static constexpr double kLiquidVolumeFraction = 0.01;
+    // |cycle energy balance| [-] (CycleEnergyBalance, kpi_history.h), with the
+    // stuck rule of MASS_BALANCE_STUCK (kStuckWindow, kStuckStateChange,
+    // kStuckRate). From the errors measured on the shipped decks
+    // (docs/run-health.md).
+    static constexpr double kEnergyBalance = 2e-2;
   };
 
   struct RunHealthWarning {
@@ -185,6 +205,10 @@ namespace adsim {
     // fraction L / rho_L,sat / et over the packed cells; NaN without a hold-up.
     double liquid_holdup_ratio = std::numeric_limits<double>::quiet_NaN();
     double liquid_volume_fraction = std::numeric_limits<double>::quiet_NaN();
+    // ENERGY_BALANCE: the cycle energy balance of the column (quadrature
+    // endpoint enthalpy); NaN when not available (no quadratures, an
+    // isothermal run, a deck with reactions).
+    double energy_balance_error = std::numeric_limits<double>::quiet_NaN();
   };
 
   struct RunHealthReport {

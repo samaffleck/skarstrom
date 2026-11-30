@@ -830,6 +830,9 @@ class Settings(_Node):
     warn_liquid_holdup = Boolean()
     """Run health: warn when the liquid hold-up on the solid passes L_max or fills more than 1 % of the bed's
     void (LIQUID_HOLDUP). *New in 0.19.*"""
+    warn_energy_balance = Boolean()
+    """Run health: warn when the cycle energy balance of the column stays open as the run settles
+    (ENERGY_BALANCE). *New in 0.19.*"""
     acceleration_method = Choice()
     """Cyclic-steady-state acceleration: "none", "aitken" (Graves-Morris extrapolation), "anderson" or
     "newton_krylov" (Newton-Krylov with finite-difference Jacobian-vector products)."""
