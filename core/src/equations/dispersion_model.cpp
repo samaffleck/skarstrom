@@ -223,6 +223,19 @@ namespace adsim {
 		return f;
 	}
 
+	double DispersionModelChungWen::Coefficient(double re, double u, double dp) {
+		return u * dp / (0.2 + 0.011 * std::pow(std::max(re, 0.0), 0.48));
+	}
+
+	void DispersionModelChungWen::Update(Equations& state, const MixedAdsorbentLayer& layer) {
+		const auto& u = state.velocity.var;
+		const auto& re = state.reynolds_number.var;
+		const auto& dp = state.domain_vectors.dp;
+		auto& D = state.axial_dispersion_coefficient.var;
+		for (int n = layer.domain_.start_index; n <= layer.domain_.end_index; ++n)
+			D[n] = Coefficient(re[n], std::abs(u[n]), dp[n]);
+	}
+
 	void HeatDispersionModelRuthven::Update(Equations& state, const MixedAdsorbentLayer& layer) {
 		auto& Lam = state.axial_thermal_conductivity.var;
 		auto& Cpg = state.heat_capacity.var;
@@ -313,6 +326,7 @@ CEREAL_REGISTER_TYPE(adsim::DispersionModelConstant)
 CEREAL_REGISTER_TYPE(adsim::HeatDispersionModelConstant)
 CEREAL_REGISTER_TYPE(adsim::DispersionModelEdwardsRichardson)
 CEREAL_REGISTER_TYPE(adsim::DispersionModelWakaoFunazkri)
+CEREAL_REGISTER_TYPE(adsim::DispersionModelChungWen)
 CEREAL_REGISTER_TYPE(adsim::DispersionModelRuthven)
 CEREAL_REGISTER_TYPE(adsim::DispersionModelTaylorAris)
 CEREAL_REGISTER_TYPE(adsim::HeatDispersionModelRuthven)
@@ -324,6 +338,7 @@ CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IDispersionModel, adsim::DispersionM
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IHeatDispersionModel, adsim::HeatDispersionModelConstant)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IDispersionModel, adsim::DispersionModelEdwardsRichardson)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IDispersionModel, adsim::DispersionModelWakaoFunazkri)
+CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IDispersionModel, adsim::DispersionModelChungWen)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IDispersionModel, adsim::DispersionModelRuthven)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IDispersionModel, adsim::DispersionModelTaylorAris)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IHeatDispersionModel, adsim::HeatDispersionModelRuthven)

@@ -119,6 +119,7 @@ const std::vector<Pinned>& PinnedVersions() {
       ADSIM_PIN(adsim::DispersionModelTaylorAris, 3),
       ADSIM_PIN(adsim::DispersionModelEdwardsRichardson, 1),
       ADSIM_PIN(adsim::DispersionModelWakaoFunazkri, 1),
+      ADSIM_PIN(adsim::DispersionModelChungWen, 1),
       ADSIM_PIN(adsim::HeatDispersionModelRuthven, 1),
       ADSIM_PIN(adsim::HeatDispersionModelYagiandKunii, 1),
       ADSIM_PIN(adsim::HeatDispersionModelChannel, 1),

@@ -98,6 +98,7 @@ namespace adsim {
       const char* packed_dispersion = dynamic_cast<const DispersionModelRuthven*>(disp)              ? "Ruthven's"
                                       : dynamic_cast<const DispersionModelEdwardsRichardson*>(disp) ? "Edwards and Richardson's"
                                       : dynamic_cast<const DispersionModelWakaoFunazkri*>(disp)     ? "Wakao and Funazkri's"
+                                      : dynamic_cast<const DispersionModelChungWen*>(disp)          ? "Chung and Wen's"
                                                                                                      : nullptr;
       if (layer.IsStructured() && packed_dispersion) {
         errorMsg += "Error: Layer \"" + layer.name_ + "\" is a " + LayerKindList[static_cast<int>(layer.kind_)] +

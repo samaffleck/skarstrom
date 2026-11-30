@@ -80,6 +80,23 @@ with $Re\,Sc_i = |u| d_p/D_{m,i}$ ($u$ superficial). At high flow $Pe \to 2$. **
 - J. C. Knox, A. D. Ebner, M. D. LeVan, R. F. Coker and J. A. Ritter, "Limitations of breakthrough curve analysis in fixed-bed adsorption", Ind. Eng. Chem. Res. 55 (2016) 4734–4748, doi:10.1021/acs.iecr.6b00516 (eqs. 10a, 10b and 11: the forms used here).
 - J. M. P. Q. Delgado, "A critical review of dispersion in packed beds", Heat Mass Transfer 42 (2006) 279–310, doi:10.1007/s00231-005-0019-0.
 
+### Chung–Wen (1968): liquids
+
+!!! note "New in 0.19"
+    The `chung_wen` dispersion kind.
+
+A **liquid** correlation for packed beds, offered for a liquid mobile phase. It is a valid choice on a gas deck but not a default and not a fit for gases.
+
+$$
+\epsilon_b\thinspace Pe = 0.2 + 0.011\thinspace Re^{0.48}, \qquad\text{i.e.}\qquad D_{ax} = \frac{|u|\thinspace d_p}{0.2 + 0.011\thinspace Re^{0.48}}
+$$
+
+with $Pe = u_i d_p/D_{ax}$ on the interstitial velocity $u_i = |u|/\epsilon_b$, and $Re = \rho|u|d_p/\mu$ on the superficial velocity $u$ (the engine's Re). Fitted for fixed beds at $0.001 < Re < 10$; outside it the model extrapolates. It reads no molecular diffusivity, so it has one coefficient for every component, and the model takes no input. The deck checks refuse it on a structured layer. At $u \to 0$ it gives $D_{ax} \to 5\,|u|\,d_p$, so $D_{ax} \to 0$ with no flow: it has no molecular-diffusion floor.
+
+The velocity and Re basis is *not confirmed* against the paper (checked: secondary sources only; the full text was not available). 
+
+- J. F. Chung and C. Y. Wen, "Longitudinal dispersion of liquid flowing through fixed and fluidized beds", AIChE J. 14 (1968) 857–866, doi:10.1002/aic.690140608.
+
 ### Molecular diffusivity of each component
 
 !!! note "Changed in 0.15"
@@ -101,6 +118,23 @@ With three or more components, the engine replaces each partner mole fraction $y
 It is the same $D_{m,i}$ that the macropore resistance of the [kinetic models](kinetic-models.md) uses. It varies as $T^{3/2}/P$, so the coefficient grows at vacuum pressures. In a binary mixture $D_{m,1} = D_{m,2} = D_{12}$, so the two components share one coefficient; in a pure gas $D_{m}$ is the self-diffusivity. Components differ most in mixtures of three or more components with a light one (H₂, He), and where the molecular term is not small against the mechanical term (low velocity, small particles, the channels of a structured layer).
 
 The Ruthven, Taylor–Aris, Edwards–Richardson and Wakao–Funazkri models all use this $D_{m,i}$. With coefficients that differ, the component balance takes a corrected dispersive flux, so the total moles stay conserved ([Mass Balance](mass-balance.md#dispersion-with-a-coefficient-per-component)). The logged **Axial Dispersion Coefficient** is the mole-fraction-weighted mean $\sum_i y_i D_{ax,i}$. The Constant model always has one coefficient for every component; use it to impose a fitted or published $D_{ax}$.
+
+---
+
+## Liquid diffusivity: Wilke and Chang (1955)
+
+!!! note "New in 0.19"
+    The function `WilkeChangDiffusivity` (`adsim/equations/binary_diffusion_model.h`). The solver does not call it yet.
+
+The diffusivity of a dilute solute A in a liquid solvent B:
+
+$$
+D_{AB} = 7.4\times10^{-8}\thinspace\frac{(\phi\thinspace M_B)^{1/2}\thinspace T}{\mu_B\thinspace V_A^{0.6}} \quad[\mathrm{cm^2\,s^{-1}}]
+$$
+
+with $M_B$ in g mol⁻¹, $\mu_B$ in cP, and $V_A$ the solute molar volume at its normal boiling point in cm³ mol⁻¹. The C++ function takes and returns SI base units (kg mol⁻¹, K, Pa s, m³ mol⁻¹; result in m² s⁻¹). The association factor $\phi$ of the solvent is 2.6 for water, 1.9 for methanol, 1.5 for ethanol and 1.0 for an unassociated solvent. The typical error is about 10 %. It is a liquid correlation for dilute solutions. The factors are as commonly quoted (*not confirmed* against the paper: the full text was not available).
+
+- C. R. Wilke and P. Chang, "Correlation of diffusion coefficients in dilute solutions", AIChE J. 1 (1955) 264–270, doi:10.1002/aic.690010222.
 
 ---
 
@@ -490,19 +524,29 @@ Each packed layer has one gas–particle **film correlation** (`layer[ID].film_c
 - $\mathrm{Nu} = h\thinspace d_p/k_g$ feeds the **Film** gas–solid heat transfer model (above), $h_p^{vol} = h\thinspace a_v$;
 - $\mathrm{Sh} = k_f\thinspace d_p/D_m$ feeds the external-film resistance of the mass-transfer coefficient ([Kinetic Models](kinetic-models.md#resistances); the `haynes` preset).
 
-In both, $\mathrm{Re} = \rho\thinspace |u|\thinspace d_p/\mu$ on the superficial velocity $u$, $\mathrm{Pr} = c_p\thinspace\mu/k_g$ and $\mathrm{Sc} = \mu/(\rho\thinspace D_m)$ with the mole-fraction-weighted molecular diffusivity. A structured layer ignores the setting: its channels use the laminar Nu = Sh [below](#film-coefficients-in-structured-layers). Gas phase only.
+In both, $\mathrm{Re} = \rho\thinspace |u|\thinspace d_p/\mu$ on the superficial velocity $u$, $\mathrm{Pr} = c_p\thinspace\mu/k_g$ and $\mathrm{Sc} = \mu/(\rho\thinspace D_m)$ with the mole-fraction-weighted molecular diffusivity. A structured layer ignores the setting: its channels use the laminar Nu = Sh [below](#film-coefficients-in-structured-layers). Gas phase, except `wilson_geankoplis` (liquids).
 
 | Choice | Correlation ($X$ = Pr for Nu, Sc for Sh) | Limit at Re → 0 |
 |---|---|---|
 | `wakao_funazkri` (default) | $2 + 1.1\thinspace X^{1/3}\thinspace \mathrm{Re}^{0.6}$ | 2 |
 | `gunn` | $(7 - 10\epsilon_b + 5\epsilon_b^2)(1 + 0.7\thinspace \mathrm{Re}^{0.2} X^{1/3}) + (1.33 - 2.4\epsilon_b + 1.2\epsilon_b^2)\thinspace \mathrm{Re}^{0.7} X^{1/3}$ | $7 - 10\epsilon_b + 5\epsilon_b^2$ (2 at $\epsilon_b = 1$) |
 | `ranz_marshall` | $2 + 0.6\thinspace \mathrm{Re}^{1/2} X^{1/3}$ (single sphere) | 2 |
+| `wilson_geankoplis` | $\dfrac{1.09}{\epsilon_b}\thinspace \mathrm{Re}^{1/3} X^{1/3}$ (**liquids**) | clamped at Re = 0.0016 |
 
 **Wakao–Funazkri (mass) and Wakao–Kaguei–Funazkri (heat).** Fitted to packed-bed data re-reduced with the axial dispersion included, which matches the engine's dispersed plug-flow model. This is the Sherwood number the engine has always used for the Haynes coefficient, so decks keep their results bit for bit. (The cube root is evaluated as $X^{0.3333333}$, as before; it differs from $X^{1/3}$ by a relative $3.3\times10^{-8}\ln X$.) Validity ranges quoted for these fits are roughly $3 < \mathrm{Re} < 10\,000$ for mass and $15 < \mathrm{Re} < 8\,500$ for heat. These are *not confirmed* (checked: no access to the 1978 and 1979 papers; the `ht` library documentation, which cites Wakao and Kaguei's book, gives $3 < \mathrm{Re} < 3000$ for the heat form, which does not match). Equation numbers: *not confirmed* (same reason).
 
 **Gunn (1978).** Covers fixed and fluidised beds over the whole voidage range, and reduces to an isolated sphere's $\mathrm{Nu} = 2$ at $\epsilon_b = 1$, Re = 0. The void fraction is the layer's bed void fraction $\epsilon_b$. Re is on the superficial velocity and $d_p$, the basis of the engine's Re: Gunn's correlation is usually quoted with the superficial (empty-tube) slip velocity, which in CFD–DEM codes appears as $\epsilon\thinspace|u_f - u_p|$ (the velocity basis is *not confirmed* against the paper: checked Crossref metadata only; the full text was not available). Validity of $0.35 \le \epsilon_b \le 1$ and Re up to about $10^5$ is also *not confirmed* (checked: web search and the ANSYS DEM–CFD coupling help page, which give no numbers). At low Re in a packed bed ($\epsilon_b \approx 0.4$) its limit is $7 - 4 + 0.8 = 3.8$, above Wakao's 2.
 
 **Ranz–Marshall (1952).** A correlation for a **single sphere** (evaporating drops), not for a packed bed: in a bed at moderate Re it under-predicts the coefficients. It is offered so that papers that use it can be reproduced, and the run log carries a warning for every packed layer that selects it (a warning, not an error). Re on the superficial velocity, as the papers that apply it to beds usually do.
+
+**Wilson and Geankoplis (1966): liquids.**
+
+!!! note "New in 0.19"
+    The `wilson_geankoplis` film correlation.
+
+A liquid correlation: $\epsilon_b\, j_D = 1.09\,\mathrm{Re}^{-2/3}$ with $j_D = \mathrm{Sh}/(\mathrm{Re}\,\mathrm{Sc}^{1/3})$. It is fitted for $0.0016 < \mathrm{Re} < 55$ and $165 < \mathrm{Sc} < 70\,600$ (liquids; a gas, Sc ≈ 1, is outside it). Re is on the superficial velocity and $d_p$, the engine's Re. **Below Re = 0.0016 the engine clamps Re to that limit**: the film number does not extrapolate to 0. The heat form takes the same function with Pr (the heat–mass analogy); its Pr range is outside the fit. It is a valid choice on a gas deck but not a default. The Re basis and ranges are *not confirmed* against the paper (checked: secondary sources only).
+
+- C. R. Wilson and C. J. Geankoplis, Ind. Eng. Chem. Fundam. 5 (1966) 9–14, doi:10.1021/i160017a002.
 
 Not included: older j-factor fits reduced without axial dispersion, which are not consistent with a dispersed plug-flow model.
 

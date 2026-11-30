@@ -197,8 +197,11 @@ const std::vector<K>& Dispersion() {
       {"taylor_aris", "Taylor-Aris (channels)", {}},
       {"edwards_richardson", "Edwards-Richardson (1968)", {}},
       {"wakao_funazkri", "Wakao-Funazkri (1978)", {}},
+      // Liquid correlation; reads no molecular diffusivity.
+      {"chung_wen", "Chung-Wen (1968)", {}},
   }, {{"constant", AnyLayer()}, {"ruthven", PackedLayer()}, {"taylor_aris", StructuredLayer()},
-      {"edwards_richardson", PackedLayer()}, {"wakao_funazkri", PackedLayer()}});
+      {"edwards_richardson", PackedLayer()}, {"wakao_funazkri", PackedLayer()},
+      {"chung_wen", PackedLayer()}});
   return k;
 }
 
@@ -981,6 +984,9 @@ std::vector<std::string> FilmCorrelationLatex(FilmCorrelation c) {
            R"( + \left(1.33 - 2.4\,\varepsilon_b + 1.2\,\varepsilon_b^{2}\right)Re^{0.7}\,Sc^{1/3})";
       break;
     case FilmCorrelation::RanzMarshall: sh = R"(Sh = 2 + 0.6\,Re^{1/2}\,Sc^{1/3})"; break;
+    case FilmCorrelation::WilsonGeankoplis:
+      sh = R"(Sh = \frac{1.09}{\varepsilon_b}\,Re^{1/3}\,Sc^{1/3})";
+      break;
     case FilmCorrelation::WakaoFunazkri:
     default: sh = R"(Sh = 2 + 1.1\,Sc^{1/3}\,Re^{0.6})"; break;
   }
