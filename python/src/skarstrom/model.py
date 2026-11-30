@@ -827,6 +827,9 @@ class Settings(_Node):
     """Run health: warn when a component's partial pressure passes its saturation pressure, in the gas or at
     the wall temperature (SUPERSATURATION); also checks the inlets and the initial gas at the start of a run.
     *New in 0.16.*"""
+    warn_liquid_holdup = Boolean()
+    """Run health: warn when the liquid hold-up on the solid passes L_max or fills more than 1 % of the bed's
+    void (LIQUID_HOLDUP). *New in 0.19.*"""
     acceleration_method = Choice()
     """Cyclic-steady-state acceleration: "none", "aitken" (Graves-Morris extrapolation), "anderson" or
     "newton_krylov" (Newton-Krylov with finite-difference Jacobian-vector products)."""
@@ -1595,6 +1598,9 @@ class InitialConditions(_Node):
     wall_liquid_film = Real()
     """Initial liquid film on the inner wall, per m2 of wall [mol/m2]; used only when a component condenses on the
     wall (``sim.condensation.wall_film``)."""
+    liquid_holdup = Real()
+    """Initial liquid hold-up on the solid, per m3 of bed, in every packed cell [mol/m3]; used only when a component
+    condenses on the solid (``sim.condensation.holdup``). *New in 0.19.*"""
 
     @property
     def y(self) -> ValueMap:
@@ -1644,13 +1650,36 @@ class WallFilm(_Node):
         return ValueMap(self._sim, self._tree_or_raise().maps.get("enabled", {}), f"{self._label}.enabled")
 
 
+class Holdup(_Node):
+    """Condensation of one vapour on the solid as an immobile liquid hold-up per m3 of bed (off by default).
+    *New in 0.19.*"""
+
+    rate_multiplier = Real()
+    """Multiplier f_c of the film mass-transfer coefficient k_c = Sh D / l [-]."""
+    evaporation_holdup = Real()
+    """Hold-up L_eps below which evaporation slows down smoothly [mol/m3]."""
+    max_holdup = Real()
+    """Hold-up L_max above which the LIQUID_HOLDUP warning fires [mol/m3]; 0 = auto, the pore volume the
+    adsorbed phase does not fill. It does not limit the hold-up."""
+
+    @property
+    def enabled(self) -> ValueMap:
+        """Whether each component condenses on the solid (at most one may)."""
+        return ValueMap(self._sim, self._tree_or_raise().maps.get("enabled", {}), f"{self._label}.enabled")
+
+
 class Condensation(_Node):
-    """Condensation models (the wall liquid film)."""
+    """Condensation models (the wall liquid film and the liquid hold-up on the solid)."""
 
     @property
     def wall_film(self) -> WallFilm:
         """The liquid film on the inner wall."""
         return WallFilm(self._sim, self._tree_or_raise().groups.get("wall_film", _Tree()), f"{self._label}.wall_film")
+
+    @property
+    def holdup(self) -> Holdup:
+        """The liquid hold-up on the solid. *New in 0.19.*"""
+        return Holdup(self._sim, self._tree_or_raise().groups.get("holdup", _Tree()), f"{self._label}.holdup")
 
 
 def _set_layer_composition(sim: Any, layer_id: int, composition: Mapping[Any, Any]) -> None:

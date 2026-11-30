@@ -96,6 +96,8 @@ namespace adsim {
       const auto& y = y_it->second.var;
       const std::vector<double>* film =
           state.HasWallFilm() && state.WallFilmComponent() == components[c] ? &state.wall_liquid_film.var : nullptr;
+      const std::vector<double>* holdup = state.HasLiquidHoldup() && state.LiquidHoldupComponent() == components[c]
+                                              ? &state.liquid_holdup.var : nullptr;
       double total = 0.0;
       for (int n = 1; n < N - 1; ++n) {  // interior cells; 0 and N-1 are ghosts
         double amount = dv.et[n] * y[n] * P[n] / (R * T[n]);
@@ -111,6 +113,8 @@ namespace adsim {
         // The wall liquid film of the condensing component: A_w L_w, with
         // A_w = 4 V / d_i the inner wall area of the cell.
         if (film && n < static_cast<int>(film->size())) amount += 4.0 * (*film)[n] / dv.di[n];
+        // The liquid hold-up on the solid, already per bed volume (0 in void cells).
+        if (holdup && n < static_cast<int>(holdup->size()) && !dv.IsVoidCell(n)) amount += (*holdup)[n];
         total += dv.volume[n] * amount;
       }
       inventory[c] = total;

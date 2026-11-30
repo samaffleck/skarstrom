@@ -27,6 +27,12 @@ static liquid film (condensation.wall_film): the film takes the excess vapour in
 cooling step and gives it back when the wall warms, the latent heat goes into the wall,
 and the wall measure of SUPERSATURATION falls towards 1.
 
+The "Holdup" case is the same cycle with water condensing on the solid instead, as an
+immobile liquid hold-up per m3 of bed (condensation.holdup; the wall film is off): the
+hold-up takes the vapour above saturation at the solid temperature and gives it back
+when the bed warms, with the latent heat released in the bed. It is not validated
+against measured in-bed condensation.
+
 The feed, the column diameter and the bed-to-wall and wall-to-ambient
 coefficients are those of the Illustrative_Humid_DAC_Breakthrough deck. The step
 times, the vacuum level, the medium temperatures and the exchanger are round
@@ -53,11 +59,14 @@ P_VACUUM = 0.2 * u.bar
 
 
 def build(case: str = "TVSA") -> sk.Simulation:
-    """The illustrative humid DAC TVSA cycle, ready to run: "TVSA", or "WallFilm" with condensation on the wall."""
+    """The illustrative humid DAC TVSA cycle, ready to run: "TVSA", "WallFilm" with condensation on the wall, or
+    "Holdup" with condensation on the solid (a liquid hold-up)."""
     if case not in DECKS:
         raise ValueError(f"unknown case {case!r}; choose from {sorted(DECKS)}")
     if case == "WallFilm":
         return _with_wall_film(build("TVSA"))
+    if case == "Holdup":
+        return _with_holdup(build("TVSA"))
     sim = sk.Simulation.new(
         title="Illustrative humid DAC TVSA - APDES-NFC, crossing water saturation",
         description="ILLUSTRATIVE, not a validated reproduction. Five-step temperature-vacuum swing cycle for direct "
@@ -154,8 +163,23 @@ def _with_wall_film(sim: sk.Simulation) -> sk.Simulation:
     return sim
 
 
+def _with_holdup(sim: sk.Simulation) -> sk.Simulation:
+    """The TVSA cycle with water condensing on the solid (an immobile liquid hold-up; the wall film is off)."""
+    sim.info.title = "Illustrative humid DAC TVSA with a liquid hold-up - APDES-NFC, condensation on the solid"
+    sim.info.description = (
+        "ILLUSTRATIVE, not a validated reproduction, and the hold-up model is not validated against measured "
+        "in-bed condensation. The Illustrative_Humid_DAC_TVSA cycle (humid air adsorption on APDES-NFC, "
+        "evacuation, heating with a 95 C medium, closed cooling with 20 C water, feed pressurisation) with water "
+        "condensing on the solid as an immobile liquid hold-up: the hold-up takes the vapour above saturation at "
+        "the solid temperature, releases its latent heat in the bed, and evaporates again as the bed warms. The "
+        "wall film is off.")
+    sim.condensation.holdup.enabled["Water"] = True
+    return sim
+
+
 DECKS = {"TVSA": "Illustrative_Humid_DAC_TVSA",              # the shipped decks
-         "WallFilm": "Illustrative_Humid_DAC_TVSA_Wall_Film"}
+         "WallFilm": "Illustrative_Humid_DAC_TVSA_Wall_Film",
+         "Holdup": "Illustrative_Humid_DAC_TVSA_Holdup"}
 
 
 def main(argv=None) -> int:
@@ -168,7 +192,7 @@ def main(argv=None) -> int:
         print(f"  {c.css_status(sim)}")
         c.print_kpis(sim)
         for w in result.warnings:
-            if w.code == "SUPERSATURATION":
+            if w.code in ("SUPERSATURATION", "LIQUID_HOLDUP"):
                 print(f"  {w.code}: {w.message}")
         cycle = sim.run_health().cycles[-1]
         print(f"  last cycle: max relative saturation {cycle.supersaturation_gas:.2f} in the gas, "

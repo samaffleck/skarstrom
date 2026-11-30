@@ -352,6 +352,14 @@ namespace adsim {
     ExpectMatchesDense({ "Illustrative_Humid_DAC_TVSA_Wall_Film.json", kUpwind, 10, false, 2 }, { .ergun = true });
   }
 
+  // The liquid hold-up on the solid (a differential unknown per packed cell,
+  // coupled to the bed temperature and to the gas of its own cell): the humid
+  // DAC TVSA deck with water condensing on the solid, Ergun momentum, on 10
+  // cells.
+  TEST(JacobianDenseCheck, HumidDacTvsaHoldup) {
+    ExpectMatchesDense({ "Illustrative_Humid_DAC_TVSA_Holdup.json", kUpwind, 10, false, 2 }, { .ergun = true });
+  }
+
   // The coarse-grid higher-order cases of issue #77 (Streb2021_A1, van Leer
   // and WENO on 10 and 20 cells, also over three cycles).
   TEST(JacobianDenseCheck, Streb2021A1_CoarseHigherOrder) {

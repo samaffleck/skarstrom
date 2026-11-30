@@ -105,7 +105,10 @@ namespace adsim {
     REACTION_HEAT,
     // Liquid film on the inner wall per m2 of wall, L_w (logged only when a
     // component condenses on the wall; Equations::wall_liquid_film).
-    WALL_LIQUID_FILM
+    WALL_LIQUID_FILM,
+    // Liquid hold-up on the solid per m3 of bed, L (logged only when a
+    // component condenses on the solid; Equations::liquid_holdup).
+    LIQUID_HOLDUP
   };
 
   enum class ComponentVariableType {
@@ -169,10 +172,11 @@ namespace adsim {
     "Solid Temperature",
     "Particle Heat Transfer Coefficient",
     "Reaction Heat",
-    "Wall Liquid Film"
+    "Wall Liquid Film",
+    "Liquid Holdup"
   };
 
-  static_assert(std::size(VariableTypeList) == static_cast<size_t>(VariableType::WALL_LIQUID_FILM) + 1,
+  static_assert(std::size(VariableTypeList) == static_cast<size_t>(VariableType::LIQUID_HOLDUP) + 1,
                 "VariableTypeList must have one entry per VariableType");
 
   static const char* ComponentVariableTypeList[] = {

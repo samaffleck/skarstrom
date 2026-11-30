@@ -145,6 +145,35 @@ or ambient temperature for the wall measure; the pressure of the step. What to d
   keeps the wall above the dew point;
 - if it fires only briefly ahead of a front, a finer grid tells whether the overshoot is numerical.
 
+### `LIQUID_HOLDUP`
+
+!!! note "New in 0.19"
+    The `LIQUID_HOLDUP` check, its switch `settings.warn_liquid_holdup` and the `liquid_holdup_ratio` and
+    `liquid_volume_fraction` measures of `sim.run_health().cycles` are not in 0.18.
+
+The [liquid hold-up on the solid](mass-balance.md#condensation-on-the-solid-liquid-hold-up) grew past what the
+model can carry. The hold-up does not drain, does not take gas volume and does not block adsorption, so a large
+hold-up is outside the model's range. The check runs only for a deck with the hold-up on. Two measures, over
+the cycle's logged times and the packed cells:
+
+- **(a)** $L / L_{max}$, with $L_{max}$ the leaf `condensation.holdup.max_holdup` or, at 0 (auto, the
+  default), the pore volume the adsorbed phase does not fill,
+  $L_{max} = \max[(1 - \varepsilon_b)\,\varepsilon_p\,\rho_{L,sat}(T_s) - \rho_b\,q_c,\ 0]$ per cell;
+- **(b)** the liquid volume fraction of the bed's void, $L / \rho_{L,sat}(T_s) / \varepsilon_t$.
+
+$T_s$ is the solid temperature, $\rho_{L,sat}$ the saturated-liquid molar density and $q_c$ the adsorbed loading
+of the condensing component. It fires when (a) passes 1 or (b) passes 0.01 (1 %, a stated threshold to be tuned
+against measured in-bed condensation). The value is the measure that passed, (a) first; the message names the
+measure, the component, the cell and its height, the step and the time in the step. The measures of each cycle
+are `liquid_holdup_ratio` and `liquid_volume_fraction` in `sim.run_health().cycles` (NaN without a hold-up).
+A cell holding less than $10^{-6}$ mol m⁻³ (the unknown's absolute tolerance) counts as dry.
+
+`SUPERSATURATION` is unchanged when the hold-up is on: it still reports a gas above its saturation pressure.
+
+Suspects: the water (or other vapour) content and temperature of the feed and of `initial.y`; a cold bed,
+jacket or ambient; `condensation.holdup.max_holdup`. What to do: lower the vapour content of the feed, or raise
+the bed temperature; treat results after the warning as outside the model's range.
+
 ## Thresholds
 
 The thresholds come from the engine's own decks: every one of the 40 bundled example decks (which include

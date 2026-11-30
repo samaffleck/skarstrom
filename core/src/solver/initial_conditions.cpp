@@ -30,6 +30,11 @@ namespace adsim {
       return false;
     }
 
+    if (!(liquid_holdup.Get() >= 0.0)) {
+      error_message += "The initial liquid hold-up (initial.liquid_holdup) must not be negative. ";
+      return false;
+    }
+
     return true;
   }
 

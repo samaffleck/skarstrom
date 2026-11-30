@@ -91,6 +91,11 @@ set(ADSIM_SLOW_TESTS
     # The humid DAC TVSA deck with a wall film to CSS on the per-component
     # balance, checking the water balance (~15 s).
     "HumidDacTvsaWallFilm.ReachesCssWithTheWaterBalanceClosed"
+    # The humid DAC TVSA deck with a liquid hold-up on the solid to CSS on the
+    # per-component balance, checking the water balance; and the deck with the
+    # wall film and the hold-up both on.
+    "HumidDacTvsaHoldup.ReachesCssWithTheWaterBalanceClosed"
+    "HumidDacTvsaHoldup.FilmAndHoldupTogetherCloseTheWaterBalance"
     # CSS behaviour on a slow (rate 0.97) cycle: needs 100+ cycles.
     "CSSConvergence.SlowCycleFollowsTheGeometricModel"
     "CSSConvergence.AitkenAccelerationReachesTheSameKpis"

@@ -44,6 +44,9 @@ namespace adsim {
   // Residual of the wall liquid film L_w (equations/wall_film.h); registered
   // only when Equations::HasWallFilm().
   void UpdateWallLiquidFilm(UserData* udata);
+  // Residual of the liquid hold-up L on the solid (equations/wall_film.h);
+  // registered only when Equations::HasLiquidHoldup().
+  void UpdateLiquidHoldup(UserData* udata);
   void UpdateParticleHeatTransferCoefficient(UserData* udata);
   void UpdatePressure(UserData* udata);
   void UpdateMolarConcentration(UserData* udata, Component component);

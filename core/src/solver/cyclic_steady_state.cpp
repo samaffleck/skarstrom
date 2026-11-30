@@ -220,6 +220,16 @@ namespace adsim {
       if (a) add(a, b, std::max(rms(*a), kFilmAbsTol));
     }
 
+    // The liquid hold-up on the solid (logged only when a component
+    // condenses on the solid), floored likewise at its absolute tolerance
+    // (1e-6 mol/m3, Equations::liquid_holdup): a dry bed holds only round-off.
+    {
+      constexpr double kHoldupAbsTol = 1e-6;  // [mol/m3]
+      const auto* a = last_row(bulk(curr, VariableType::LIQUID_HOLDUP));
+      const auto* b = last_row(bulk(prev, VariableType::LIQUID_HOLDUP));
+      if (a) add(a, b, std::max(rms(*a), kHoldupAbsTol));
+    }
+
     const auto& components = logger.sys_data.components_;
     std::vector<double> total_loading;
     for (const auto& name : components) {
@@ -411,10 +421,11 @@ namespace adsim {
     }
 
     // The floor of a moved field's squared RMS scale: 1e-30, or for the wall
-    // liquid film the square of its absolute tolerance, so that a dry wall
-    // (round-off only) cannot dominate the scaled fit.
+    // liquid film and the liquid hold-up the square of its absolute
+    // tolerance, so that a dry wall or bed (round-off only) cannot dominate
+    // the scaled fit.
     double FieldScaleFloorSq(const Equations& state, const Equation* eq) {
-      if (eq == &state.wall_liquid_film) return eq->abstol * eq->abstol;
+      if (eq == &state.wall_liquid_film || eq == &state.liquid_holdup) return eq->abstol * eq->abstol;
       return 1e-30;
     }
 
@@ -851,7 +862,8 @@ namespace adsim {
           field.weight = 1.0 / loading_scale;
         } else {
           const double rms = std::sqrt(sq / static_cast<double>(field.end - field.begin));
-          field.weight = 1.0 / std::max(rms, eq == &state.wall_liquid_film ? eq->abstol : 1e-12);
+          const bool condensate = eq == &state.wall_liquid_film || eq == &state.liquid_holdup;
+          field.weight = 1.0 / std::max(rms, condensate ? eq->abstol : 1e-12);
         }
         layout.fields.push_back(field);
       }
