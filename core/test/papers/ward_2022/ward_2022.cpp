@@ -52,12 +52,18 @@ namespace adsim {
     // Q200ccm: measured NRMSE 0.0389, T RMSE 1.403 K, front-time error 0.00404
     //   (before the calibration: 0.1410, 2.555 K, 0.0173)
     constexpr double kTolY_200 = 0.045, kTolT_200 = 1.6, kTolT50_200 = 0.0047;
-    // Not yet measured: set from the first run (outlet flow vs the paper's
-    // model, and every comparison with the measured circles).
-    constexpr double kUnset = 1e9;
-    constexpr WardTol kTol50{kTolY_50, kTolT_50, kTolT50_50, kUnset, kUnset, kUnset, kUnset, kUnset};
-    constexpr WardTol kTol100{kTolY_100, kTolT_100, kTolT50_100, kUnset, kUnset, kUnset, kUnset, kUnset};
-    constexpr WardTol kTol200{kTolY_200, kTolT_200, kTolT50_200, kUnset, kUnset, kUnset, kUnset, kUnset};
+    // Outlet flow vs the paper's model and every comparison with the measured
+    // circles (2026-11-30, first run; the deck is still the one calibrated on
+    // the model lines). Measured, in the order flow-vs-model, y NRMSE, T RMSE,
+    // front-time error, flow NRMSE (the last four vs the measurements):
+    //   Q50ccm  0.0259 | 0.2502, 0.889 K, 0.0276, 0.2194
+    //   Q100ccm 0.0319 | 0.2401, 1.381 K, 0.0347, 0.1796
+    //   Q200ccm 0.0801 | 0.2025, 1.483 K, 0.0563, 0.0994
+    // The measured fronts are pinned to about +-20 s (50 ccm) and +-40 s
+    // (100, 200 ccm) by the circles on either side of them (data README).
+    constexpr WardTol kTol50{kTolY_50, kTolT_50, kTolT50_50, 0.029, 0.27, 0.98, 0.031, 0.24};
+    constexpr WardTol kTol100{kTolY_100, kTolT_100, kTolT50_100, 0.035, 0.26, 1.5, 0.038, 0.2};
+    constexpr WardTol kTol200{kTolY_200, kTolT_200, kTolT50_200, 0.088, 0.22, 1.6, 0.062, 0.11};
 
     // The paper's model forms (WP10 audit, see README.md "Provenance"): its
     // dispersion coefficient is Eq. 4, D_L = 0.7 D_m + v_F r_p with the

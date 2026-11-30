@@ -42,15 +42,39 @@ typeset pages. The paper has no supplementary information. Its data
 repository (doi:10.14469/hpc/10397) holds example MATLAB code for the
 isotherm analysis only, not the breakthrough data.
 
-**The reference curves are the paper's model, not the experiment.** The
-files in `core/data/ward_2022/` trace the solid lines of Fig. 2, which the
-caption calls "predictions by the fitted 1D DCB model". The measurements are
-the open circles of the same panels, and they were never digitised (figure
-check in the [data README](../../../data/ward_2022/README.md)). Every
-comparison in this folder, and the 2026-11 calibration, is therefore code to
-code: the engine against the paper's own fitted model. Earlier sections of
-this README call the curves "the experiment" or "measured"; read that as
-"the digitised paper-model curves".
+**Two references: the measurements and the paper's model.** Fig. 2 shows
+the measurements as open circles and the paper's fitted 1D model ("predictions
+by the fitted 1D DCB model", caption) as solid lines. Until 2026-11-30 the
+files in `core/data/ward_2022/` traced the solid lines, so every comparison and
+the 2026-11 calibration were code to code. Now:
+
+- `core/data/ward_2022/Qin=<flow>/`: the measured circles (digitised
+  2026-11-30 by `core/data/ward_2022/digitise_fig2.py`; method, dropped
+  circles and uncertainty in the [data README](../../../data/ward_2022/README.md)).
+  The example decks embed these.
+- `core/data/ward_2022/paper_model/Qin=<flow>/`: the paper's model lines.
+
+The test compares with both, and the quantity names say which ("vs
+experiment", "vs paper model"). The deck is still the one calibrated on the
+model lines; earlier sections of this README that call the curves "the
+experiment" or "measured" mean the model lines.
+
+**Against the measurements (2026-11-30).** The current deck and the paper's
+own values (nothing fitted: q_s,2 = 6.04 mol/kg, factor 4, Table 6 h_in),
+50 / 100 / 200 ccm:
+
+| Deck | CO₂ front time error | Thermocouple RMSE | Outlet flow NRMSE |
+|---|---|---|---|
+| Current (calibrated on the model lines) | 2.8 / 3.5 / 5.6 % | 0.89 / 1.38 / 1.48 K | 0.22 / 0.18 / 0.10 |
+| Paper values, ambient 291.4 K (Table 1) | 7.4 / 7.3 / 7.1 % | 1.47 / 2.11 / 2.24 K | 0.31 / 0.20 / 0.11 |
+| Paper values, ambient 293 K | 4.5 / 4.3 / 4.2 % | 0.87 / 1.41 / 1.27 K | 0.26 / 0.19 / 0.08 |
+
+The simulated fronts are late in every case. The measured fronts are pinned
+to about ±20 s (50 ccm) and ±40 s (100, 200 ccm) only, because no circle lies
+on the steep part at 100 and 200 ccm, so the front-time errors carry about
+±1.5–7 % of digitising uncertainty. The calibration on the model lines does
+not improve the agreement with the measurements over the paper's own values
+with a 293 K ambient.
 
 ## Provenance (rewritten 2026-11-29 from `ward_2022.cpp`)
 
@@ -185,15 +209,13 @@ Eqs. 4–10, Appendix A) with the engine docs (`docs/mass-balance.md`,
 
 ## Open items
 
-1. **The reference curves are the paper's model.** Digitise the open circles
-   of Fig. 2 (outlet y, thermocouple, outlet flow; three flows) into new
-   files and compare with them as the experiment. Keep the present files as
-   the paper-model (code-to-code) reference. The raw data of ref. [5] would
-   replace both.
-2. **Test labels.** `ward_2022.cpp` cites "Fig. 3 / data of ref. [5]" and
-   records the curves as `Measured`. They are Fig. 2's model lines. The
-   `papers.json` entry also calls them experimental.
-3. **The outlet flow is not compared** (above).
+1. **Calibration.** The deck is calibrated on the paper's model lines, not
+   on the measurements. Decide: the paper's values (nothing fitted), or a
+   calibration on the measured circles, after the model forms below match
+   the paper. Owner decision.
+2. ~~Digitise the measured circles~~: done 2026-11-30.
+3. ~~Test labels and the outlet flow~~: done 2026-11-30 (both references,
+   outlet flow compared).
 4. **LDF inputs** (audit item 6). The deck's coefficient is about 9 times
    the paper's.
 5. **D_m of Table 1** (audit item 7). Possibly a factor-10 misprint; not

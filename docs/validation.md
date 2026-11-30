@@ -16,7 +16,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 
 ## Summary
 
-85 cases from 15 publications; 298 asserted comparisons (0 outside their recorded tolerance) and 143 informational ones. Summary generated on 2026-11-29.
+85 cases from 15 publications; 313 asserted comparisons (0 outside their recorded tolerance) and 143 informational ones. Summary generated on 2026-11-30.
 
 | Publication | Cases | Against | Comparisons | Median error | Worst error |
 |---|---|---|---|---|---|
@@ -30,7 +30,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 | [Estupiñan Perez et al. (2019)](#perez-2019) | 6 | experiment, paper model | 24 | 1.74 pp (abs. error) | 6.22 pp (abs. error) |
 | [Streb & Mazzotti (2021)](#streb-2021) | 18 | experiment | 47 | 10.5 % (NRMSE)<br/>0.691 % (rel. error)<br/>7.37 K (RMSE) | 31.2 % (NRMSE)<br/>4.7 % (rel. error)<br/>11.4 K (RMSE) |
 | [Vysyaraju et al. (2024)](#vysyarajua-2024) | 3 | experiment, isotherm (derived), paper model | 7 | 1.89 % (rel. error)<br/>0.223 K (abs. error)<br/>1.95 pp (abs. error) | 3.92 % (rel. error)<br/>0.223 K (abs. error)<br/>32.5 pp (abs. error) |
-| [Ward & Pini (2022)](#ward-2022) | 3 | experiment | 9 | 2.76 % (NRMSE)<br/>0.0205 % (rel. error)<br/>0.675 K (RMSE) | 3.88 % (NRMSE)<br/>0.402 % (rel. error)<br/>1.4 K (RMSE) |
+| [Ward & Pini (2022)](#ward-2022) | 3 | experiment, paper model | 24 | 8.01 % (NRMSE)<br/>0.402 % (rel. error)<br/>0.889 K (RMSE) | 25 % (NRMSE)<br/>5.63 % (rel. error)<br/>1.48 K (RMSE) |
 | [Ward & Pini (2022), PVSA](#ward-pini-2022) | 10 | paper model | 29 | 0.38 pp (abs. error)<br/>0.693 % (rel. error) | 2.26 pp (abs. error)<br/>3.36 % (rel. error) |
 | [Ward & Pini (2024)](#ward-pini-2024) | 1 | paper model | 3 | 2.32 pp (abs. error)<br/>1.59 % (rel. error) | 2.64 pp (abs. error)<br/>1.59 % (rel. error) |
 | [Halabi (2011)](#halabi-2011) | 2 | paper model | 15 | 0.61 pp (abs. error) | 1.95 pp (abs. error) |
@@ -667,35 +667,62 @@ A. Ward, R. Pini, Integrated uncertainty quantification and sensitivity analysis
 
 | Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
 |---|---|---|---|---|---|---|---|
-| Q100ccm | outlet y_CO2 | experiment | curve | digitised data | 2.73 % NRMSE | 3.2 % | Fig. 3 / data of ref. [5] (digitised) |
-| Q100ccm | CO2 front time (y_CO2 = 0.5) | experiment | 1259 s | 1259 s | 0.0203 % rel. error | 0.2 % | Fig. 3 / data of ref. [5] (digitised) |
-| Q100ccm | thermocouple T at z = 0.0715 m | experiment | curve | digitised data | 0.675 K RMSE | 0.78 K | Fig. 3 / data of ref. [5] (digitised) |
+| Q100ccm | outlet y_CO2 vs experiment | experiment | curve | digitised data | 24 % NRMSE | 26 % | Fig. 2, measurements (open circles), digitised |
+| Q100ccm | CO2 front time (y_CO2 = 0.5) vs experiment | experiment | 1259 s | 1216 s | 3.47 % rel. error | 3.8 % | Fig. 2, measurements (open circles), digitised |
+| Q100ccm | thermocouple T at z = 0.0715 m vs experiment | experiment | curve | digitised data | 1.38 K RMSE | 1.5 K | Fig. 2, measurements (open circles), digitised |
+| Q100ccm | outlet volumetric flow vs experiment | experiment | curve | digitised data | 18 % NRMSE | 20 % | Fig. 2, measurements (open circles), digitised |
+| Q100ccm | outlet y_CO2 vs paper model | paper model | curve | digitised data | 2.73 % NRMSE | 3.2 % | Fig. 2, paper's model (solid lines), digitised |
+| Q100ccm | CO2 front time (y_CO2 = 0.5) vs paper model | paper model | 1259 s | 1259 s | 0.0203 % rel. error | 0.2 % | Fig. 2, paper's model (solid lines), digitised |
+| Q100ccm | thermocouple T at z = 0.0715 m vs paper model | paper model | curve | digitised data | 0.675 K RMSE | 0.78 K | Fig. 2, paper's model (solid lines), digitised |
+| Q100ccm | outlet volumetric flow vs paper model | paper model | curve | digitised data | 3.19 % NRMSE | 3.5 % | Fig. 2, paper's model (solid lines), digitised |
 | Q100ccm | breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 1259 s | 1250 s | 9.2 s abs. error | info | Table 10, adsorption, f_in = 100 ccm, t_br 95% CI |
 | Q100ccm | temperature rise at z = 0.0715 m | paper model (95% CI) | 13.09 K | 15.05 K | 1.96 K abs. error | info | Table 10, adsorption, f_in = 100 ccm, Delta T_ads 95% CI |
-| Q200ccm | outlet y_CO2 | experiment | curve | digitised data | 3.88 % NRMSE | 4.5 % | Fig. 3 / data of ref. [5] (digitised) |
-| Q200ccm | CO2 front time (y_CO2 = 0.5) | experiment | 593.5 s | 591.1 s | 0.402 % rel. error | 0.47 % | Fig. 3 / data of ref. [5] (digitised) |
-| Q200ccm | thermocouple T at z = 0.0715 m | experiment | curve | digitised data | 1.4 K RMSE | 1.6 K | Fig. 3 / data of ref. [5] (digitised) |
+| Q200ccm | outlet y_CO2 vs experiment | experiment | curve | digitised data | 20.2 % NRMSE | 22 % | Fig. 2, measurements (open circles), digitised |
+| Q200ccm | CO2 front time (y_CO2 = 0.5) vs experiment | experiment | 593.5 s | 561.8 s | 5.63 % rel. error | 6.2 % | Fig. 2, measurements (open circles), digitised |
+| Q200ccm | thermocouple T at z = 0.0715 m vs experiment | experiment | curve | digitised data | 1.48 K RMSE | 1.6 K | Fig. 2, measurements (open circles), digitised |
+| Q200ccm | outlet volumetric flow vs experiment | experiment | curve | digitised data | 9.94 % NRMSE | 11 % | Fig. 2, measurements (open circles), digitised |
+| Q200ccm | outlet y_CO2 vs paper model | paper model | curve | digitised data | 3.88 % NRMSE | 4.5 % | Fig. 2, paper's model (solid lines), digitised |
+| Q200ccm | CO2 front time (y_CO2 = 0.5) vs paper model | paper model | 593.5 s | 591.1 s | 0.402 % rel. error | 0.47 % | Fig. 2, paper's model (solid lines), digitised |
+| Q200ccm | thermocouple T at z = 0.0715 m vs paper model | paper model | curve | digitised data | 1.4 K RMSE | 1.6 K | Fig. 2, paper's model (solid lines), digitised |
+| Q200ccm | outlet volumetric flow vs paper model | paper model | curve | digitised data | 8.01 % NRMSE | 8.8 % | Fig. 2, paper's model (solid lines), digitised |
 | Q200ccm | breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 593.5 s | 575 s | 18.5 s abs. error | info | Table 10, adsorption, f_in = 200 ccm, t_br 95% CI |
 | Q200ccm | temperature rise at z = 0.0715 m | paper model (95% CI) | 20.87 K | 23.6 K | 2.73 K abs. error | info | Table 10, adsorption, f_in = 200 ccm, Delta T_ads 95% CI |
-| Q50ccm | outlet y_CO2 | experiment | curve | digitised data | 2.76 % NRMSE | 3.3 % | Fig. 3 / data of ref. [5] (digitised) |
-| Q50ccm | CO2 front time (y_CO2 = 0.5) | experiment | 2574 s | 2574 s | 0.0205 % rel. error | 0.2 % | Fig. 3 / data of ref. [5] (digitised) |
-| Q50ccm | thermocouple T at z = 0.0715 m | experiment | curve | digitised data | 0.181 K RMSE | 0.22 K | Fig. 3 / data of ref. [5] (digitised) |
+| Q50ccm | outlet y_CO2 vs experiment | experiment | curve | digitised data | 25 % NRMSE | 27 % | Fig. 2, measurements (open circles), digitised |
+| Q50ccm | CO2 front time (y_CO2 = 0.5) vs experiment | experiment | 2574 s | 2505 s | 2.76 % rel. error | 3.1 % | Fig. 2, measurements (open circles), digitised |
+| Q50ccm | thermocouple T at z = 0.0715 m vs experiment | experiment | curve | digitised data | 0.889 K RMSE | 0.98 K | Fig. 2, measurements (open circles), digitised |
+| Q50ccm | outlet volumetric flow vs experiment | experiment | curve | digitised data | 21.9 % NRMSE | 24 % | Fig. 2, measurements (open circles), digitised |
+| Q50ccm | outlet y_CO2 vs paper model | paper model | curve | digitised data | 2.76 % NRMSE | 3.3 % | Fig. 2, paper's model (solid lines), digitised |
+| Q50ccm | CO2 front time (y_CO2 = 0.5) vs paper model | paper model | 2574 s | 2574 s | 0.0205 % rel. error | 0.2 % | Fig. 2, paper's model (solid lines), digitised |
+| Q50ccm | thermocouple T at z = 0.0715 m vs paper model | paper model | curve | digitised data | 0.181 K RMSE | 0.22 K | Fig. 2, paper's model (solid lines), digitised |
+| Q50ccm | outlet volumetric flow vs paper model | paper model | curve | digitised data | 2.59 % NRMSE | 2.9 % | Fig. 2, paper's model (solid lines), digitised |
 | Q50ccm | breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 2574 s | 2540 s | 33.7 s abs. error | info | Table 10, adsorption, f_in = 50 ccm, t_br 95% CI |
 | Q50ccm | temperature rise at z = 0.0715 m | paper model (95% CI) | 6.666 K | 8.445 K | 1.78 K abs. error | info | Table 10, adsorption, f_in = 50 ccm, Delta T_ads 95% CI |
 
 ??? note "Notes on these comparisons"
 
-    - RMSE over 29 digitised points; normalised by 1 -
+    - RMSE over 5 digitised points; normalised by 1 -
     - first time the curve reaches 0.5 (reference time interpolated from the digitised points)
+    - RMSE over 26 digitised points
+    - RMSE over 33 digitised points; normalised by 1.666666667e-06 m3/s
+    - RMSE over 29 digitised points; normalised by 1 -
     - RMSE over 37 digitised points
+    - RMSE over 25 digitised points; normalised by 1.666666667e-06 m3/s
     - 95% credibility interval of the paper's model prediction; reference = CI midpoint; simulated value inside the paper's 95% CI [1048, 1451]; t_br = the time y_CO2,out reaches 0.5 (Table 9)
     - 95% credibility interval of the paper's model prediction; reference = CI midpoint; simulated value inside the paper's 95% CI [12.9, 17.2]; simulated = max T at the thermocouple minus T_F (Table 9)
+    - RMSE over 3 digitised points; normalised by 1 -
+    - RMSE over 47 digitised points
+    - RMSE over 40 digitised points; normalised by 3.333333333e-06 m3/s
     - RMSE over 28 digitised points; normalised by 1 -
     - RMSE over 39 digitised points
+    - RMSE over 30 digitised points; normalised by 3.333333333e-06 m3/s
     - 95% credibility interval of the paper's model prediction; reference = CI midpoint; simulated value inside the paper's 95% CI [482, 668]; t_br = the time y_CO2,out reaches 0.5 (Table 9)
     - 95% credibility interval of the paper's model prediction; reference = CI midpoint; simulated value inside the paper's 95% CI [20, 27.2]; simulated = max T at the thermocouple minus T_F (Table 9)
+    - RMSE over 6 digitised points; normalised by 1 -
+    - RMSE over 17 digitised points
+    - RMSE over 25 digitised points; normalised by 8.333333333e-07 m3/s
     - RMSE over 27 digitised points; normalised by 1 -
     - RMSE over 31 digitised points
+    - RMSE over 23 digitised points; normalised by 8.333333333e-07 m3/s
     - 95% credibility interval of the paper's MODEL prediction (not a measurement); t_br = time y_out reaches 0.5 (Table 9); reference = CI midpoint; simulated value inside the paper's 95% CI [2132, 2949]; t_br = the time y_CO2,out reaches 0.5 (Table 9)
     - 95% credibility interval of the paper's model prediction; reference = CI midpoint; simulated value outside the paper's 95% CI [7.36, 9.53]; simulated = max T at the thermocouple minus T_F (Table 9)
 
