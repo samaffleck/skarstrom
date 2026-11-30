@@ -170,6 +170,7 @@ const std::vector<Exception>& Exceptions() {
        "KPI endpoints (build::SetKPI)"},
       {R"(.*/Reactions\[\]/Effectiveness/(Mode|Key_Component)$)", "effectiveness model and key reactant (build::SetEffectiveness)"},
       {R"(.*/Reactions\[\]/Stoichiometry\[\]/Component$)", "which components react (build::SetReactionStoichiometry)"},
+      {R"(.*/Reactions\[\]/(Step_Scope|Steps\[\])$)", "the steps a reaction runs in (SetReactionStepScope, SetReactionStepActive)"},
       {R"(.*/Reactions\[\]/Stoichiometry\[\]/Phase$)", "phase of a stoichiometry entry: only the gas phase exists"},
       {R"(^/simulation/Experimental_Data/.*)", "measured data series (sim.experimental_data: add, load_csv)"},
       {R"(^/simulation/Variable_Registry/Variables\[\]/(Description|UnitCategory)$)",

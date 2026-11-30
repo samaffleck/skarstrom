@@ -2008,6 +2008,38 @@ class Reaction(Group):
         self._sim._build("set_effectiveness", *self._args(*args))
         return self._fresh()
 
+    @property
+    def steps(self) -> Optional[List[str]]:
+        """The names of the steps the reaction runs in, in cycle order, or ``None`` when it runs
+        in every step (the default). *New in 0.19.*"""
+        info = next(r for r in self._sim.describe()["adsorbents"] if r["id"] == self._adsorbent)
+        rx = next(r for r in info["reactions"] if r["id"] == self._id)
+        if rx["step_scope"] == "all":
+            return None
+        listed = set(rx["steps"])
+        return [s.name for s in self._sim.steps if s.id in listed]
+
+    def set_steps(self, steps: Optional[Sequence[Any]]) -> "Reaction":
+        """Run the reaction only in ``steps`` (names, IDs or step objects). Outside them its rate
+        is 0, for every rate kind: a capture cycle can have uptake only in adsorption and release
+        only in the purge. ``None`` runs it in every step (the default); an empty list runs it in
+        none (a deck warning). Steps are held by ID, so renaming or moving a step keeps the scope;
+        removing a step drops it from the scope and duplicating one copies its membership.
+        An engine older than 0.19 ignores the scope. *New in 0.19.*"""
+        edit = self._sim.edit
+        if steps is None:
+            edit.set_reaction_step_scope(self._adsorbent, self._id, "all")
+            return self._fresh()
+        ids = []
+        for st in ([steps] if isinstance(steps, (str, int)) or hasattr(steps, "id") else steps):
+            node = st if hasattr(st, "id") and not isinstance(st, (str, int)) else (
+                self._sim.steps.by_id(st) if isinstance(st, int) else self._sim.steps[st])
+            ids.append(int(node.id))
+        edit.set_reaction_step_scope(self._adsorbent, self._id, "listed")
+        for s in self._sim.steps:
+            edit.set_reaction_step_active(self._adsorbent, self._id, s.id, int(s.id) in ids)
+        return self._fresh()
+
     def add_adsorption_term(self, denominator: int = 1) -> int:
         """A new term of denominator ``denominator`` (from 1) of an ``"lhhw"`` rate; returns its
         index j (from 1). Its values are ``rate.denominator[k].adsorption[j].*``.

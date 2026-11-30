@@ -2543,6 +2543,14 @@ namespace adsim {
       Adsorbent& ads = udata->adsorbent_directory.Get(field->adsorbent);
       Reaction* r = ads.reaction_source_.Find(field->reaction);
       if (!r) continue;
+      // Outside its step scope a reaction has rate 0 (the fields above are
+      // already zero), whatever its rate kind. Steps are told apart by their
+      // stable ID; IDA restarts at a step boundary, so the switch is no
+      // discontinuity inside an integration.
+      if (r->step_scope_ != StepScope::All) {
+        const Step* step = state.CurrentStep();
+        if (!step || !r->ActiveIn(step->id_)) continue;
+      }
 
       targets.clear();
       double sum_nu = 0.0;

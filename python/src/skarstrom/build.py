@@ -45,7 +45,7 @@ import keyword
 import math
 import re
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Sequence, Union
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 from . import _core
 
@@ -556,6 +556,7 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
     w("# ---- adsorbents -----------------------------------------------------------------")
     ads_var: Dict[int, str] = {}
     taken: set = set()
+    scoped: List[Tuple[str, List[str]]] = []  # (reaction variable, step names) of the Listed scopes
     for a in d["adsorbents"]:
         node = sim.adsorbents.by_id(a["id"])
         v = _var("ads_" + a["name"], taken)
@@ -634,6 +635,8 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
                 rkw.append(f"effectiveness={rx['effectiveness']!r}, key_component={rx['key_component']!r}")
             rv = _var(f"{a['name']}_{rx['name']}", taken)
             w(f"{rv} = {v}.add_reaction({rx['name']!r}, {rx['nu']!r}, {', '.join(rkw)})")
+            if rx.get("step_scope") == "listed":
+                scoped.append((rv, rn.steps))  # written after the steps exist
             for f in rn.fields:
                 if f != "basis":
                     w(f"{rv}.{f} = {_literal(sim, rn.path(f))}")
@@ -817,6 +820,8 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
             for f in ("heat_transfer_coefficient", "exchanger_area_per_volume", "exchanger_heat_transfer_coefficient"):
                 if f"{mp}.{f}" in paths:
                     w(f"{v}.medium.{f} = {_literal(sim, f'{mp}.{f}')}")
+    for rv, names in scoped:
+        w(f"{rv}.set_steps({names!r})")
     for a_id, b_id in d["connections"]:
         w(f"{name}.connect({ep_expr.get(a_id, a_id)}, {ep_expr.get(b_id, b_id)})")
     for s in d["steps"]:

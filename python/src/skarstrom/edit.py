@@ -257,6 +257,17 @@ class Editor:
         key = self._sim._component(key_component) if key_component else ""
         self._do("set_reaction_effectiveness", *self._rx(adsorbent, reaction), mode, key)
 
+    def set_reaction_step_scope(self, adsorbent: Any, reaction: Any, scope: str) -> None:
+        """``"all"`` (every step) or ``"listed"`` (only the steps of
+        :meth:`set_reaction_step_active`). From ``"all"``, ``"listed"`` starts with every step
+        listed. *New in 0.19.*"""
+        self._do("set_reaction_step_scope", *self._rx(adsorbent, reaction), scope)
+
+    def set_reaction_step_active(self, adsorbent: Any, reaction: Any, step: Any, active: bool = True) -> None:
+        """Run (or stop) the reaction in ``step`` (name, ID or object); the scope becomes
+        ``"listed"``. *New in 0.19.*"""
+        self._do("set_reaction_step_active", *self._rx(adsorbent, reaction), self._step(step), bool(active))
+
     def add_reaction_denominator(self, adsorbent: Any, reaction: Any) -> int:
         """A new LHHW denominator (exponent 1, no terms); returns its index k (from 1)."""
         return int(self._do("add_reaction_denominator", *self._rx(adsorbent, reaction)))
