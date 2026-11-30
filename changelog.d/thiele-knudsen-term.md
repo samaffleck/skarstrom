@@ -1,0 +1,3 @@
+### Added — Knudsen diffusion in the Thiele effectiveness factor
+- New adsorbent leaf `adsorbent[ID].pore_structure.pore_radius` (m, default 0 = not set; Python `adsorbent.pore_structure.pore_radius`, or `pore_radius=` in `add_adsorbent`). When it is above 0, the diffusivity of the key reactant in the Thiele modulus is the Bosanquet mean of the Knudsen and molecular values, 1/D = 1/D_K + 1/D_m with D_K = (2/3) r sqrt(8 R T / (pi M)), in each cell. Pores of 5–50 nm are partly Knudsen, so the molecular value alone gives an effectiveness factor that is too high. Unset, results are identical to before. A negative pore radius is a deck error.
+- Adsorbent cereal version 6 (new `Pore_Structure` entry); an older engine ignores the new key.

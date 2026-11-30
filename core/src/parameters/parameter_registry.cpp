@@ -1183,6 +1183,9 @@ namespace adsim {
       E("thermal_conductivity", "adsorbent", an, "thermal conductivity", "W/(m-K)",
         ads.thermal_conductivity_, 0.01, 10.0);
       E("particle_void_fraction", "adsorbent", an, "particle void fraction", "-", ads.ep_, 0.0, 0.8);
+      // 0 = not set (molecular diffusivity only in the Thiele modulus).
+      E("pore_structure.pore_radius", "adsorbent", an, "pore radius", "m", ads.pore_structure_.pore_radius_,
+        0.0, 1e-5);
 
       auto& source = ads.adsorption_source_;
       // 0 = none (each isotherm on its own), 1 = IAST over the pure isotherms.

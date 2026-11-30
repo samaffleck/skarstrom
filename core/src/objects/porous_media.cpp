@@ -26,6 +26,7 @@ namespace adsim {
 		ep_.Evaluate(ctx);
 		adsorption_source_.EvaluateExpressions(ctx);
 		reaction_source_.EvaluateExpressions(ctx);
+		pore_structure_.EvaluateExpressions(ctx);
 	}
 
 	void AdsorptionSource::Initialise(const Fluid& fluid) {
