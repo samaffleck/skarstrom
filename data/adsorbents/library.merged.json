@@ -2075,7 +2075,7 @@
       "recommended": false,
       "adsorbent": {
         "value0": {
-          "cereal_class_version": 5,
+          "cereal_class_version": 6,
           "Name": "Zeolite 5A",
           "Density": {
             "cereal_class_version": 2,
@@ -2414,6 +2414,14 @@
             "Reactions": [],
             "Next_Reaction_ID": 0,
             "Reference_Capacities": []
+          },
+          "Pore_Structure": {
+            "cereal_class_version": 1,
+            "Pore_Radius": {
+              "Value": 0.0,
+              "Expression": "0",
+              "DisplayUnitIndex": 0
+            }
           }
         }
       }
@@ -3352,7 +3360,7 @@
       "recommended": false,
       "adsorbent": {
         "value0": {
-          "cereal_class_version": 5,
+          "cereal_class_version": 6,
           "Name": "LiX Zeolite",
           "Density": {
             "cereal_class_version": 2,
@@ -3503,6 +3511,14 @@
             "Reactions": [],
             "Next_Reaction_ID": 0,
             "Reference_Capacities": []
+          },
+          "Pore_Structure": {
+            "cereal_class_version": 1,
+            "Pore_Radius": {
+              "Value": 0.0,
+              "Expression": "0",
+              "DisplayUnitIndex": 0
+            }
           }
         }
       }
@@ -3605,7 +3621,7 @@
       "recommended": true,
       "adsorbent": {
         "value0": {
-          "cereal_class_version": 5,
+          "cereal_class_version": 6,
           "Name": "LiLSX Zeolite",
           "Density": {
             "cereal_class_version": 2,
@@ -3944,6 +3960,14 @@
             "Reactions": [],
             "Next_Reaction_ID": 0,
             "Reference_Capacities": []
+          },
+          "Pore_Structure": {
+            "cereal_class_version": 1,
+            "Pore_Radius": {
+              "Value": 0.0,
+              "Expression": "0",
+              "DisplayUnitIndex": 0
+            }
           }
         }
       }
@@ -4484,7 +4508,7 @@
       "recommended": true,
       "adsorbent": {
         "value0": {
-          "cereal_class_version": 5,
+          "cereal_class_version": 6,
           "Name": "Zeolite Na-Y (Azzan 2023)",
           "Density": {
             "cereal_class_version": 2,
@@ -4637,6 +4661,14 @@
             "Reactions": [],
             "Next_Reaction_ID": 0,
             "Reference_Capacities": []
+          },
+          "Pore_Structure": {
+            "cereal_class_version": 1,
+            "Pore_Radius": {
+              "Value": 0.0,
+              "Expression": "0",
+              "DisplayUnitIndex": 0
+            }
           }
         }
       }
@@ -5820,7 +5852,7 @@
       "recommended": true,
       "adsorbent": {
         "value0": {
-          "cereal_class_version": 5,
+          "cereal_class_version": 6,
           "Name": "Zeolite H-Y (Azzan 2023)",
           "Density": {
             "cereal_class_version": 2,
@@ -5941,6 +5973,14 @@
             "Reactions": [],
             "Next_Reaction_ID": 0,
             "Reference_Capacities": []
+          },
+          "Pore_Structure": {
+            "cereal_class_version": 1,
+            "Pore_Radius": {
+              "Value": 0.0,
+              "Expression": "0",
+              "DisplayUnitIndex": 0
+            }
           }
         }
       }
@@ -6471,7 +6511,7 @@
       "recommended": true,
       "adsorbent": {
         "value0": {
-          "cereal_class_version": 5,
+          "cereal_class_version": 6,
           "Name": "Zeolite NaTMA-Y (Azzan 2023)",
           "Density": {
             "cereal_class_version": 2,
@@ -6624,6 +6664,14 @@
             "Reactions": [],
             "Next_Reaction_ID": 0,
             "Reference_Capacities": []
+          },
+          "Pore_Structure": {
+            "cereal_class_version": 1,
+            "Pore_Radius": {
+              "Value": 0.0,
+              "Expression": "0",
+              "DisplayUnitIndex": 0
+            }
           }
         }
       }
@@ -7885,7 +7933,7 @@
       "recommended": false,
       "adsorbent": {
         "value0": {
-          "cereal_class_version": 5,
+          "cereal_class_version": 6,
           "Name": "Activated Carbon",
           "Density": {
             "cereal_class_version": 2,
@@ -8019,6 +8067,14 @@
             "Reactions": [],
             "Next_Reaction_ID": 0,
             "Reference_Capacities": []
+          },
+          "Pore_Structure": {
+            "cereal_class_version": 1,
+            "Pore_Radius": {
+              "Value": 0.0,
+              "Expression": "0",
+              "DisplayUnitIndex": 0
+            }
           }
         }
       }
@@ -9265,7 +9321,7 @@
       "recommended": true,
       "adsorbent": {
         "value0": {
-          "cereal_class_version": 5,
+          "cereal_class_version": 6,
           "Name": "CMS-3KT (Zhang 2021)",
           "Density": {
             "cereal_class_version": 2,
@@ -9418,6 +9474,14 @@
             "Reactions": [],
             "Next_Reaction_ID": 0,
             "Reference_Capacities": []
+          },
+          "Pore_Structure": {
+            "cereal_class_version": 1,
+            "Pore_Radius": {
+              "Value": 0.0,
+              "Expression": "0",
+              "DisplayUnitIndex": 0
+            }
           }
         }
       }
@@ -9520,7 +9584,7 @@
       "recommended": true,
       "adsorbent": {
         "value0": {
-          "cereal_class_version": 5,
+          "cereal_class_version": 6,
           "Name": "Mg-MOF-74",
           "Density": {
             "cereal_class_version": 2,
@@ -9671,6 +9735,14 @@
             "Reactions": [],
             "Next_Reaction_ID": 0,
             "Reference_Capacities": []
+          },
+          "Pore_Structure": {
+            "cereal_class_version": 1,
+            "Pore_Radius": {
+              "Value": 0.0,
+              "Expression": "0",
+              "DisplayUnitIndex": 0
+            }
           }
         }
       }
@@ -9773,7 +9845,7 @@
       "recommended": true,
       "adsorbent": {
         "value0": {
-          "cereal_class_version": 5,
+          "cereal_class_version": 6,
           "Name": "CPO-27-Ni (Krishnamurthy 2020)",
           "Density": {
             "cereal_class_version": 2,
@@ -9924,6 +9996,14 @@
             "Reactions": [],
             "Next_Reaction_ID": 0,
             "Reference_Capacities": []
+          },
+          "Pore_Structure": {
+            "cereal_class_version": 1,
+            "Pore_Radius": {
+              "Value": 0.0,
+              "Expression": "0",
+              "DisplayUnitIndex": 0
+            }
           }
         }
       }
@@ -11190,7 +11270,7 @@
       "recommended": false,
       "adsorbent": {
         "value0": {
-          "cereal_class_version": 5,
+          "cereal_class_version": 6,
           "Name": "CALF-20 (structured, with water)",
           "Density": {
             "cereal_class_version": 2,
@@ -11435,6 +11515,14 @@
             "Reactions": [],
             "Next_Reaction_ID": 0,
             "Reference_Capacities": []
+          },
+          "Pore_Structure": {
+            "cereal_class_version": 1,
+            "Pore_Radius": {
+              "Value": 0.0,
+              "Expression": "0",
+              "DisplayUnitIndex": 0
+            }
           }
         }
       }
@@ -12788,7 +12876,7 @@
       "recommended": true,
       "adsorbent": {
         "value0": {
-          "cereal_class_version": 5,
+          "cereal_class_version": 6,
           "Name": "MOF-508b",
           "Density": {
             "cereal_class_version": 2,
@@ -12909,6 +12997,14 @@
             "Reactions": [],
             "Next_Reaction_ID": 0,
             "Reference_Capacities": []
+          },
+          "Pore_Structure": {
+            "cereal_class_version": 1,
+            "Pore_Radius": {
+              "Value": 0.0,
+              "Expression": "0",
+              "DisplayUnitIndex": 0
+            }
           }
         }
       }
@@ -14223,7 +14319,7 @@
       "recommended": true,
       "adsorbent": {
         "value0": {
-          "cereal_class_version": 5,
+          "cereal_class_version": 6,
           "Name": "TIFSIX-3-Ni (Low 2024)",
           "Density": {
             "cereal_class_version": 2,
@@ -14368,6 +14464,14 @@
             "Reactions": [],
             "Next_Reaction_ID": 0,
             "Reference_Capacities": []
+          },
+          "Pore_Structure": {
+            "cereal_class_version": 1,
+            "Pore_Radius": {
+              "Value": 0.0,
+              "Expression": "0",
+              "DisplayUnitIndex": 0
+            }
           }
         }
       }
@@ -15134,7 +15238,7 @@
       "recommended": true,
       "adsorbent": {
         "value0": {
-          "cereal_class_version": 5,
+          "cereal_class_version": 6,
           "Name": "Lewatit VP OC 1065 (Low 2023)",
           "Density": {
             "cereal_class_version": 2,
@@ -15396,6 +15500,14 @@
             "Reactions": [],
             "Next_Reaction_ID": 0,
             "Reference_Capacities": []
+          },
+          "Pore_Structure": {
+            "cereal_class_version": 1,
+            "Pore_Radius": {
+              "Value": 0.0,
+              "Expression": "0",
+              "DisplayUnitIndex": 0
+            }
           }
         }
       }
@@ -17128,7 +17240,7 @@
       "recommended": true,
       "adsorbent": {
         "value0": {
-          "cereal_class_version": 5,
+          "cereal_class_version": 6,
           "Name": "Purolite A110 (Low 2023)",
           "Density": {
             "cereal_class_version": 2,
@@ -17355,6 +17467,14 @@
             "Reactions": [],
             "Next_Reaction_ID": 0,
             "Reference_Capacities": []
+          },
+          "Pore_Structure": {
+            "cereal_class_version": 1,
+            "Pore_Radius": {
+              "Value": 0.0,
+              "Expression": "0",
+              "DisplayUnitIndex": 0
+            }
           }
         }
       }
@@ -17935,7 +18055,7 @@
       "recommended": true,
       "adsorbent": {
         "value0": {
-          "cereal_class_version": 5,
+          "cereal_class_version": 6,
           "Name": "Triamine-Grafted Alumina (Grossmann 2025)",
           "Density": {
             "cereal_class_version": 2,
@@ -18143,6 +18263,14 @@
             "Reactions": [],
             "Next_Reaction_ID": 0,
             "Reference_Capacities": []
+          },
+          "Pore_Structure": {
+            "cereal_class_version": 1,
+            "Pore_Radius": {
+              "Value": 0.0,
+              "Expression": "0",
+              "DisplayUnitIndex": 0
+            }
           }
         }
       }
