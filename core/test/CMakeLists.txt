@@ -128,6 +128,10 @@ set(ADSIM_SLOW_TESTS
     # Knaebel-Hill Skarstrom cycle refined to 400 cells (the gap halves per
     # level and extrapolates to the theory): ~16 s.
     "SkarstromCycleEquilibriumTheory.GapVanishesUnderRefinement"
+    # The effectiveness models against the steady dusty-gas pellet reference
+    # on the full grid of docs/reactions.md (6300 points, two grids each,
+    # ~40 s on two cores).
+    "PelletReferenceMap.*"
 )
 set(_adsim_test_props ENVIRONMENT "ADSIM_VALIDATION_DIR=${ADSIM_BINARY_DIR}/validation")
 if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.22)  # TEST_FILTER
