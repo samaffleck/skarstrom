@@ -49,8 +49,10 @@ them is numerical, one that does not is in the model.
 ### `MASS_BALANCE_STUCK`
 
 The cycle mole balance of each component (the `mass_balance_error` diagnostic of the KPIs, from the KPI
-quadratures when they are on, else the trapezoid): the net moles that entered through every endpoint minus the
-change of the column's gas and adsorbed inventory, over the moles that entered. It compares flows with the
+quadratures when they are on, else the trapezoid): the net moles that entered through every endpoint, plus the
+moles that the reactions made, minus the change of the column's gas and adsorbed inventory, over the moles
+supplied (those that entered plus those that the reactions made; a reactant's net generation is negative and adds
+nothing; *changed in 0.19*). A reaction product that enters only as a trace is thus measured against its production. It compares flows with the
 inventory, so a conservative run closes it on *every* cycle up to the integration error, whether or not it is
 near the cyclic steady state. One that stays open as the run settles is a model error (moles gained or lost),
 not slow convergence. The rule, at cycle $k$, with the window $W$ = 5 cycles:

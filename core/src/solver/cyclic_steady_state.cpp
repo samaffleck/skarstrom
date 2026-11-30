@@ -382,12 +382,17 @@ namespace adsim {
       // check, which would leave result.converged false for every cycle. Its
       // inflow need not be exactly zero: under IAST an absent component takes
       // round-off loadings, and the relative error of round-off is O(1).
-      if (NegligibleThroughput(b.in, total_moles_in)) {
+      // The scale is what the cycle supplied of the component: its inflow plus
+      // what the reactions made (CycleMassBalanceError, kpi_history.h). A
+      // product that enters only as a trace is measured against its
+      // production, not against the trace; a reactant against its inflow.
+      const double supplied = b.in + std::max(b.generated, 0.0);
+      if (NegligibleThroughput(supplied, total_moles_in)) {
         result.untested_components.push_back(components[i]);
         continue;
       }
 
-      double comp_error = std::abs(b.in + b.generated - b.out) / b.in;
+      double comp_error = std::abs(b.in + b.generated - b.out) / supplied;
       max_error = std::max(max_error, comp_error);
     }
 
