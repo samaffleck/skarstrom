@@ -146,9 +146,71 @@ $$
 
 Limits of a binary or trace system: with equal $D_{ij}$, an equimolar reaction and no Knudsen resistance, $D_{\text{eff},A} = (\varepsilon_p/\tau) D$ and the two modes agree. A non-equimolar reaction with equal $D_{ij}$ (isobaric) has $D_{\text{eff},A} = D^e/(1 - y_A \sum_k \alpha_k)$. One component has $D_\text{eff} = D^e_K + B_0 P/\mu$. A trace of A ($y_A \to 0$) gives the Bosanquet mean of the `thiele` mode, with Blanc's law $1/D_{A,m} = \sum_j y_j/D_{Aj}$ for the mixture.
 
-**Limitations.** The particle is isothermal. The pores have one mean radius (no pore-size distribution). There is no surface diffusion and no binary friction model. Each reaction is treated alone, with its own flux ratios: two reactions of a solid that share components (steam reforming and water-gas shift) each take the path they would have alone. A deck warning names such pairs, mixed `viscous_flow` settings on one solid, and an isobaric reaction where $B_0 P/(\mu D^e_K) > 1$ (the viscous flux is not small). A `dusty_gas` reaction without a key reactant or a pore radius, a negative or non-finite permeability, and a component without a molar mass or Lennard-Jones parameters are deck errors. The mode costs 1 to 7 times the `thiele` mode per reaction and cell (3.5 times over the three rates of a steam-reforming deck); a path that ends close to the surface, near equilibrium, is the cheapest.
+**Limitations.** The particle is isothermal. The pores have one mean radius (no pore-size distribution). There is no surface diffusion and no binary friction model. Each reaction is treated alone, with its own flux ratios: two reactions of a solid that share components (steam reforming and water-gas shift) each take the path they would have alone. A deck warning names such pairs, mixed `viscous_flow` settings on one solid, and an isobaric reaction where $B_0 P/(\mu D^e_K) > 1$ (the viscous flux is not small). The error of these assumptions against an exact pellet solution is in [Accuracy of the effectiveness models](#accuracy-of-the-effectiveness-models). A `dusty_gas` reaction without a key reactant or a pore radius, a negative or non-finite permeability, and a component without a molar mass or Lennard-Jones parameters are deck errors. The mode costs 1 to 7 times the `thiele` mode per reaction and cell (3.5 times over the three rates of a steam-reforming deck); a path that ends close to the surface, near equilibrium, is the cheapest.
 
 **Adsorbed species.** Neither diffusion modulus has a meaning for an adsorbed reactant: a reaction with an adsorbed species, or a rate that reads the loading (`q_<C>`, `theta_<C>`, `theta_free`), takes the `constant` effectiveness only.
+
+#### Accuracy of the effectiveness models
+
+The test suite has a reference solution of the steady, isothermal pellet with the full dusty-gas model (`core/test/fixtures/pellet_reference.h`). It solves the balance of every gas component, $\frac{1}{\xi^s}\frac{d}{d\xi}(\xi^s N_i) = R\,\rho_p \sum_r \nu_{ri}\, r_r$, on a graded grid of finite volumes. The fluxes come from the full dusty-gas equations at the local state, and the total pressure varies inside the pellet. All the reactions of the solid run at the same time, each with its own rate law. The solution is extrapolated from 200 and 400 cells (Richardson). It is accepted only when the two grids agree to $10^{-4}$. The reference matches the closed-form first-order $\eta$ of each shape to $10^{-4}$, and its mass balance closes to $10^{-12}$. $\eta_r$ is $\int r_r\, dV / (V\, r_r(\text{surface}))$.
+
+The modes were compared with the reference over this grid (6300 points, all converged):
+
+| Axis | Values |
+|---|---|
+| Reaction set | (i) butane → isobutane, first order (equal molar masses), 500 K; (ii) A → 3 B, first order, $M_B/M_A = 1/8$, 600 K; (iii) CO₂ + 4 H₂ ⇌ CH₄ + 2 H₂O, reversible power law, first order in CO₂ and H₂, 600 K; (iv) Xu–Froment steam reforming, water-gas shift and global reforming on one solid (LHHW), 800 K |
+| Pore radius | 2, 5, 20, 100, 1000 nm |
+| Pressure | 1, 5, 30 bar |
+| Surface composition | stoichiometric feed (set iv: CH₄ : H₂O = 1 : 1 with 2 % H₂, which the negative H₂ orders need); key reactant at 1 %; half converted; 95 % of the way to equilibrium (sets iii and iv) |
+| Modulus | rates scaled so that the `dusty_gas` $\phi$ of the first reaction is 0.1, 1, 3, 10 or 30 |
+| Transport | full model; isobaric (`viscous_flow` off); $B_0 = 0$ (reference only) |
+| Shape | sphere; also cylinder and slab for sets (i) and (iii) |
+
+$\varepsilon_p/\tau = 1/6$, $\mu = 2 \times 10^{-5}$ Pa s, and the $D_{ij}$ are Chapman–Enskog values. The `thiele` mode uses the Wilke $D_{m,A}$ at the surface. "Bosanquet" adds the Knudsen term of the key reactant. The tables give $|\eta/\eta_\text{ref} - 1|$ as maximum / median over the full and isobaric points.
+
+**Set (i)**, equimolar with equal molar masses: `thiele` + Bosanquet and `dusty_gas` agree with the reference to $10^{-8}$. Both are exact for a binary pair with equal Knudsen diffusivities. `thiele` without the Knudsen term is up to 370 % high in 2 nm pores.
+
+**Set (ii)**, A → 3 B with a light product:
+
+| Mode | $\phi \le 1$ | $1 < \phi < 10$ | $\phi \ge 10$ |
+|---|---|---|---|
+| `thiele` | 51 % / 0.79 % | 236 % / 92 % | 1140 % / 121 % |
+| `thiele` + Bosanquet | 24 % / 0.21 % | 42 % / 2.8 % | 48 % / 3.0 % |
+| `dusty_gas` | 4.1 % / 0.053 % | 1.6 % / 0.088 % | 0.47 % / 0.014 % |
+| path frozen at the surface slopes | 4.1 % / 0.053 % | 1.6 % / 0.088 % | 0.47 % / 0.014 % |
+| stoichiometric line with the dusty-gas $D_\text{eff}(C_A)$ | 4.7 % / 0.006 % | 11 % / 0.60 % | 14 % / 0.72 % |
+
+**Set (iii)**, CO₂ methanation (reversible):
+
+| Mode | $\phi \le 1$ | $1 < \phi < 10$ | $\phi \ge 10$ |
+|---|---|---|---|
+| `thiele` | 51 % / 0.65 % | 233 % / 59 % | 1510 % / 70 % |
+| `thiele` + Bosanquet | 16 % / 0.21 % | 25 % / 11 % | 25 % / 12 % |
+| `dusty_gas` | 2.1 % / 0.079 % | 0.72 % / 0.42 % | 0.21 % / 0.029 % |
+| path frozen at the surface slopes | 2.2 % / 0.080 % | 0.99 % / 0.49 % | 0.50 % / 0.056 % |
+| stoichiometric line with the dusty-gas $D_\text{eff}(C_A)$ | 16 % / 0.19 % | 25 % / 14 % | 25 % / 15 % |
+
+For one reaction the dusty-gas reduction is exact (the flux ratios are fixed by the stoichiometry). The remaining error of `dusty_gas` is the generalised-modulus interpolation. It is largest near $\phi = 1$, and in the stoichiometric and half-converted states, where $D_{\text{eff},A}$ changes most along the path. It goes to zero as $\phi^2$ at small $\phi$ (set ii, sphere: $1.5 \times 10^{-5}$, $1.4 \times 10^{-4}$ and $1.5 \times 10^{-3}$ at $\phi$ = 0.01, 0.03 and 0.1). At large $\phi$ it goes to zero as $1/\phi$ in spheres and cylinders: their shape functions carry the curvature correction of a first-order rate ($1.1 \times 10^{-3}$ at $\phi = 30$, $3 \times 10^{-4}$ at 100). In a slab it is $10^{-7}$ at $\phi \ge 30$. The test asserts the exact limits (see `test_pellet_reference.cpp`). The frozen surface path is almost as good as the integrated path. The stoichiometric line with the dusty-gas $D_\text{eff}$ is not: the path, not only the diffusivity, carries the counter-diffusion. The viscous flux changes $\eta$ by at most 2.3 % (isobaric against full), and $B_0 = 0$ against the default $B_0$ by at most 0.15 %.
+
+**Set (iv)**, three reactions on one solid. The modes treat each reaction alone, with its own flux ratios and key reactant (CH₄, CO, CH₄):
+
+| Reaction | Mode | $\phi \le 1$ | $1 < \phi < 10$ | $\phi \ge 10$ |
+|---|---|---|---|---|
+| SMR | `thiele` + Bosanquet | 85 % / 5.6 % | 112 % / 20 % | 123 % / 22 % |
+| SMR | `dusty_gas` | 94 % / 6.4 % | 127 % / 37 % | 140 % / 26 % |
+| SMR | one ratio for the solid (key CH₄) | 31 % / 2.6 % | 47 % / 18 % | 57 % / 19 % |
+| WGS | `thiele` + Bosanquet | 51 % / 2.8 % | 69 % / 37 % | 74 % / 39 % |
+| WGS | `dusty_gas` | 51 % / 2.8 % | 69 % / 38 % | 74 % / 40 % |
+| WGS | one ratio for the solid (key CH₄) | 19 % / 3.0 % | 47 % / 29 % | 73 % / 32 % |
+| Global | `thiele` + Bosanquet | 32 % / 5.7 % | 107 % / 12 % | 166 % / 11 % |
+| Global | `dusty_gas` | 40 % / 11 % | 122 % / 38 % | 202 % / 51 % |
+| Global | one ratio for the solid (key CH₄) | 45 % / 5.9 % | 52 % / 19 % | 64 % / 23 % |
+
+Here the error comes from the coupling of the reactions, not from the transport model. Against a reference that runs the same reaction alone, `dusty_gas` has a median error of 0.02–2.2 % (SMR: 0.67 % at $\phi \le 1$, 0.23 % at $\phi \ge 10$). In the pellet, the shift and the global reaction make more hydrogen than SMR alone. With H₂ orders of −2.5 to −3.5, every rate falls further inside than its own path predicts. The global reaction can even run backwards inside the pellet once the shift makes CO₂ (140 points with $\eta_\text{ref} \le 0$, left out of the table). One flux ratio for the whole solid, $\alpha_j = \omega_j/\omega_{\text{CH}_4}$ from the net production rates $\omega$ at the surface, halves the median error of SMR. It is still not accurate. It is singular where the net production of the key reactant passes through zero: with CO as the key the error reaches 2000 % where the net CO production at the surface is small (median 125 % where it is below 5 % of the CH₄ consumption). The `dusty_gas` mode is the most accurate model for one reaction. For coupled networks such as Xu–Froment, none of the three modes is accurate to better than tens of percent at $\phi > 1$.
+
+**RK4 steps.** For sets (i)–(iii) the step error of the path is below $10^{-4}$ at $M = 4$ (set ii: $6 \times 10^{-5}$ at $M = 4$, $2 \times 10^{-7}$ at $M = 16$, against $M = 32$), far below the interpolation error. So $M = 4$ already reaches the floor. The stiff LHHW rates of set (iv) need more steps: against $M = 32$ the step error is at most 19 % at $M = 4$, 4.8 % at $M = 8$ and 0.7 % at $M = 16$ (medians $10^{-6}$ or less). The default $M = 16$ is adequate.
+
+**Caveats.** The reference has the same physics as the `dusty_gas` mode. The pellet is isothermal, the pores have one mean radius, there is no surface diffusion, and there is no film resistance. The reference measures the error of the reductions inside that model, not the error of the model against a real catalyst. The slow test `PelletReferenceMap.FullGrid` writes the raw grid to `core/Results/pellet_reference/grid.csv` and these tables to `summary.md`.
 
 ### Source terms and heat of reaction
 
