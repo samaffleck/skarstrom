@@ -484,8 +484,18 @@
                             "Reference_Capacities": []
                         },
                         "Pore_Structure": {
-                            "cereal_class_version": 1,
+                            "cereal_class_version": 2,
                             "Pore_Radius": {
+                                "Value": 0.0,
+                                "Expression": "0",
+                                "DisplayUnitIndex": 0
+                            },
+                            "Tortuosity": {
+                                "Value": 3.0,
+                                "Expression": "3",
+                                "DisplayUnitIndex": 0
+                            },
+                            "Permeability": {
                                 "Value": 0.0,
                                 "Expression": "0",
                                 "DisplayUnitIndex": 0
