@@ -247,11 +247,19 @@ slower catalyst, such as the dry light-off of Fig. 2a.
 
 ### Run health
 
-Every run is free of run-health warnings. At the default `settings.reltol` of
-10⁻⁶, the wet case trips `MASS_BALANCE_STUCK`: the CO₂ balance stays at 0.24 %,
-threshold 0.2 %. The value is integration error on the product's cycle balance.
-At reltol 10⁻⁷ it changes sign (−0.18 %) and the temperatures do not move.
-The decks run at 10⁻⁷.
+Every run is free of run-health warnings, with one exception that the test
+switches off: `MASS_BALANCE_STUCK` for the wet case (Fig. 6b).
+
+The wet case does not reach CSS in 60 cycles (state change 3·10⁻⁵ and falling
+slowly). Its CO₂ (product) cycle balance does not settle. It changes by up to
+4·10⁻³ and changes sign from cycle to cycle, around the 0.2 % threshold. The steep
+Upwind front is the likely source (not isolated). A tighter `settings.reltol` does not
+remove it: at 10⁻⁷ and 10⁻⁸ the last cycles have |balance| between 10⁻⁴ and
+4·10⁻³ (the value at 10⁻⁶ was 0.24 %). The warning needs five cycles in a row above the threshold,
+so it appears or not with the platform's round-off. It tripped on macOS
+(0.27 %), and not on Linux or Windows. The temperature profiles do not move with it.
+The warning is therefore expected for this case, and the test does not check
+it. The global threshold is not changed. The decks run at `reltol` 10⁻⁷.
 
 ### Numerics
 

@@ -23,7 +23,8 @@ Sources (development time only; the engine does not link CoolProp):
 A component whose window is narrower than MIN_WINDOW, or for which CoolProp
 has no liquid transport model, has no row.
 
-The coefficients are rounded to a fixed number of digits so that the output
+The coefficients and the recorded fit errors are rounded to a fixed number of digits
+(errors below 1e-9 are recorded as 1e-9) so that the output
 does not depend on the platform. The maximum relative error of each fit
 (the fitted value against CoolProp, on a grid of the window) is written next
 to each row, and the largest per property in the header comment.
@@ -59,6 +60,8 @@ LAWSON_ITERATIONS = 60
 SIG_POLY = 10  # significant digits of the polynomial coefficients
 SIG_VOGEL = 8  # of the Vogel A, B (C is 6)
 SIG_VOGEL_C = 6
+SIG_ERR = 3  # of the recorded fit errors
+ERR_FLOOR = 1e-9  # smaller errors are recorded as this value
 
 
 def sig(x: float, digits: int) -> float:
@@ -125,6 +128,8 @@ def vogel_fit(np, T, mu):
             b = lo + g * (hi - lo)
             fb = solve(b)[1]
     C = sig(0.5 * (lo + hi), SIG_VOGEL_C)
+    if C < 1e-6:
+        C = 0.0  # the search ended at its lower limit; a value near 1e-13 is round-off
     (A, B), _ = solve(C)
     return sig(float(A), SIG_VOGEL), sig(float(B), SIG_VOGEL), C
 
@@ -159,7 +164,10 @@ def component_row(np, PropsSI, name: str, path: Path):
     A, B, C = vogel_fit(np, T, mu)
 
     def err(fit, ref):
-        return float(np.max(np.abs(fit / ref - 1.0)))
+        # Rounded to SIG_ERR digits and floored at ERR_FLOOR: an error far below the
+        # floor (e.g. the ancillary against the EOS) is round-off noise that differs
+        # between BLAS/CPU paths.
+        return sig(max(float(np.max(np.abs(fit / ref - 1.0))), ERR_FLOOR), SIG_ERR)
 
     rho_anc = np.array([rho_ancillary(rho, float(t)) for t in T])
     errs = [
