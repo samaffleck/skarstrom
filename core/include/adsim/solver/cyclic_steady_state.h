@@ -208,7 +208,10 @@ namespace adsim {
     // (a negative state_change, meaning "not available", fails).
     static bool MassBalanceCyclePasses(double balance_error, double balance_tolerance,
                                        double state_change, double state_tolerance);
-    // The per-component balance skips a component whose inflow over the cycle
+    // The per-component balance divides each component's error by what the
+    // cycle supplied of it: its inflow plus what the reactions made (a product
+    // that enters only as a trace is measured against its production). It
+    // skips a component whose supply over the cycle
     // is negligible: below kNegligibleThroughputFraction times the moles of all
     // components fed in the cycle, or below kNegligibleThroughputAbsolute. Such
     // a component is not fed; its flows are round-off (an absent component takes

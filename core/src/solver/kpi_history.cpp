@@ -160,12 +160,18 @@ namespace adsim {
         entered += std::max(n, 0.0);
       }
     }
-    // A component that (to round-off) never entered has no balance: its
-    // round-off over its round-off is meaningless.
+    // The scale is what the cycle supplied: the moles that entered plus
+    // those the reactions made. A product that enters only as a trace (a
+    // 1 ppm seed) is measured against its production, not against the trace,
+    // which would blow up the reaction quadrature's round-off a thousandfold.
+    // A reactant's scale stays its inflow. A component that (to round-off)
+    // was neither fed nor made has no balance: its round-off over its
+    // round-off is meaningless.
+    const double supplied = entered + std::max(generated, 0.0);
     double inventory = 0.0;
     for (double v : first->inventory_start) inventory += std::abs(v);
-    if (!std::isfinite(net_in) || !(entered > 1e-12 * inventory)) return nan;
-    return (net_in + generated - accumulation) / entered;
+    if (!std::isfinite(net_in) || !std::isfinite(generated) || !(supplied > 1e-12 * inventory)) return nan;
+    return (net_in + generated - accumulation) / supplied;
   }
 
   double CycleMassBalanceError(const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,

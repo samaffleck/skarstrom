@@ -35,12 +35,17 @@ summed over all steps and all faces, **and** that the bed itself has stopped cha
 The same as above but with the balance evaluated **per component**, using the worst-offending component:
 
 $$
-\max_i \frac{\lvert n_{\text{in},i} - n_{\text{out},i} \rvert}{n_{\text{in},i}} \thickspace \le\thickspace \varepsilon_{mb}
+\max_i \frac{\lvert n_{\text{in},i} + G_i - n_{\text{out},i} \rvert}{n_{\text{in},i} + \max(G_i, 0)} \thickspace \le\thickspace \varepsilon_{mb}
 $$
 
-Components that are never fed are skipped. Together with the state test this is the safest choice when component-level purity and recovery are the outputs you care about.
+$G_i$ is the net amount of component $i$ that the reactions make in the bed over the cycle (0 without reactions; negative for a reactant). The scale is what the cycle supplied of the component: its inflow plus what the reactions made. A reaction product that enters only as a trace (for example a 1 ppm seed in the feed) is thus measured against its production, not against the trace.
 
-A component counts as never fed when its inflow over the cycle is below 10⁻¹² times the moles of all components fed in the cycle (or below 10⁻³⁰ mol). The threshold is relative because the round-off of a flow scales with the cycle: a lab column and a plant have different round-off, while a fed component, even a trace at parts per million, is many orders above it. It matters mainly under the IAST [mixing rule](isotherms.md#mixture-loadings-the-mixing-rule-and-iast): a component that is in the deck but has mole fraction 0 everywhere takes round-off loadings, so its flows are round-off but not exactly zero, and their relative error is of order 1. Without the threshold that error fails the test at random and the run reaches CSS only by chance. The solver logs each skipped component once per run, at the Low level: *component Water: negligible throughput, mass balance not tested*. The Mass Balance (Total) test and the state test are not affected.
+!!! note "Changed in 0.19"
+    The scale includes the moles that the reactions make. Before, it was the inflow alone: the quadrature error of a product's generation, divided by a trace inflow, kept the test from passing.
+
+Components that are neither fed nor made are skipped. Together with the state test this is the safest choice when component-level purity and recovery are the outputs you care about.
+
+A component counts as never fed when its inflow (plus what the reactions make of it) over the cycle is below 10⁻¹² times the moles of all components fed in the cycle (or below 10⁻³⁰ mol). The threshold is relative because the round-off of a flow scales with the cycle: a lab column and a plant have different round-off, while a fed component, even a trace at parts per million, is many orders above it. It matters mainly under the IAST [mixing rule](isotherms.md#mixture-loadings-the-mixing-rule-and-iast): a component that is in the deck but has mole fraction 0 everywhere takes round-off loadings, so its flows are round-off but not exactly zero, and their relative error is of order 1. Without the threshold that error fails the test at random and the run reaches CSS only by chance. The solver logs each skipped component once per run, at the Low level: *component Water: negligible throughput, mass balance not tested*. The Mass Balance (Total) test and the state test are not affected.
 
 Both balance tests integrate the logged flux through the two bed faces (the species balance's own face flux) with the trapezoid rule over the logged points. They do not use the KPI integrals. The reported KPIs and their `mass_balance_error` use the quadratures the solver integrates alongside the solution, with the trapezoid as fallback ([Performance Metrics](performance-metrics.md#how-the-kpis-are-integrated-and-the-mole-balance)). The quadratures restart from zero at every step of every cycle.
 

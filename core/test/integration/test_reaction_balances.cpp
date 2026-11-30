@@ -20,7 +20,8 @@
 //      integral(Q dV) = F cp dT at steady state;
 //  (e) element and component closure of a reactive step from the logs, with
 //      the generation the log integrates;
-//  (f) both mass-balance CSS methods converge on a short reactive cycle;
+//  (f) both mass-balance CSS methods converge on a short reactive cycle, and
+//      a product fed only as a trace is balanced against its production;
 //  (g) the Thiele effectiveness factor against the closed form of a
 //      first-order rate, irreversible and reversible, and in a run;
 //  (h) inert loadings are not unknowns: the same run with Henry (k = 0)
@@ -28,6 +29,7 @@
 //
 // Fast tier: 40-100 cells, one or a few short steps.
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <iostream>
@@ -487,6 +489,48 @@ TEST(ReactionBalances, MassBalanceCssMethodsCountGeneration) {
     ASSERT_EQ(kpis.size(), 1u);
     EXPECT_LT(std::abs(kpis[0].mass_balance_error), 2e-3) << kpis[0].mass_balance_error;
     EXPECT_TRUE(r.sim.Data().state.HasReactions());
+  }
+}
+
+// A product fed only as a trace (a 1 ppm seed, as the reverse-flow decks use
+// to start a fast reaction) is measured against what the cycle supplied of it,
+// its inflow plus its production, not against the trace. Over the trace alone
+// the generation quadrature's small error reads a thousand times too large and
+// the per-component CSS test cannot pass. A product that is never fed (here
+// hydrogen) gets a balance too: it is made, so it is not round-off.
+TEST(ReactionBalances, TraceFedProductIsBalancedAgainstItsProduction) {
+  Reactor r;
+  BuildCycle(r);
+  const double seed = 1e-6;
+  r.sim.SetParameterText("step[Feed].bottom[Feed inlet].y[Ethylene]", Num(seed));
+  r.sim.SetParameterText("step[Feed].bottom[Feed inlet].y[Nitrogen]", Num(0.8 - seed));
+  UserData& d = r.sim.Data();
+  d.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+  d.settings.css.mass_balance_tolerance_ = 1e-3;
+  const RunResult run = RunReactor(r, 15);
+  ASSERT_TRUE(run.Ok()) << run.message;
+  EXPECT_TRUE(run.css_reached) << run.message;
+  EXPECT_LT(run.cycles_run, 15);
+  for (const auto& w : run.health_warnings) ADD_FAILURE() << "run-health warning " << w.code << ": " << w.message;
+
+  const int c = run.cycles_run - 1;
+  const auto& rh = r.sim.RunHealth();
+  ASSERT_EQ(static_cast<int>(rh.cycles.size()), run.cycles_run);
+  for (const std::string comp : {C2H4, H2}) {
+    SCOPED_TRACE(comp);
+    double entered = 0.0, G = 0.0;
+    for (int s = 0; s < 2; ++s) {
+      G += r.sim.Log().ReactionGeneration(c, s, comp);
+      for (auto loc : {BoundaryLocation::BOTTOM, BoundaryLocation::TOP})
+        entered += std::max(GetTotalComponentMolesIn(r.sim.Log(), c, s, loc, comp), 0.0);
+    }
+    ASSERT_GT(G, 0.0);
+    EXPECT_LT(entered, 1e-4 * G);  // the trace regime: inflow far below production
+    const auto it = std::find(rh.components.begin(), rh.components.end(), comp);
+    ASSERT_NE(it, rh.components.end());
+    const double e = rh.cycles.back().mass_balance_error[static_cast<size_t>(it - rh.components.begin())];
+    ASSERT_TRUE(std::isfinite(e));
+    EXPECT_LT(std::abs(e), 2e-3) << e;
   }
 }
 

@@ -146,9 +146,11 @@ namespace adsim {
   // (KPIRecord::mass_balance_error): the net moles that entered through every
   // endpoint of every step, plus the moles the reactions made in the bed
   // (EquationLog::ReactionGeneration; 0 without reactions), minus the change
-  // of the column inventory over the cycle, over the moles that entered. NaN when the cycle's step balances
+  // of the column inventory over the cycle, over the moles supplied: those
+  // that entered plus those the reactions made (a reactant's net generation
+  // is negative and adds nothing). NaN when the cycle's step balances
   // (recorded with the KPI quadratures) or a stream log are missing, or when
-  // the component's inflow is round-off (below 1e-12 of the column inventory).
+  // the moles supplied are round-off (below 1e-12 of the column inventory).
   // `integration` picks the endpoint integrals (kpis.h: QUADRATURE, which
   // falls back to the trapezoid per endpoint, or TRAPEZOID).
   double CycleMassBalanceError(const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
