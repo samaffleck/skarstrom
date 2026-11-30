@@ -162,6 +162,7 @@ namespace adsim {
       {"solid_temperature", VariableType::SOLID_TEMPERATURE},
       {"particle_heat_transfer_coefficient", VariableType::PARTICLE_HEAT_TRANSFER_COEFFICIENT},
       {"reaction_heat", VariableType::REACTION_HEAT},
+      {"wall_liquid_film", VariableType::WALL_LIQUID_FILM},
     };
     static_assert(std::size(kBulk) == std::size(VariableTypeList),
                   "kBulk must name every VariableType (keep it in VariableTypeList order)");

@@ -917,6 +917,8 @@ namespace adsim {
       Emplace("initial.wall_temperature", "", "initial", "initial", "initial wall temperature", "K",
               ic.wall_temperature, 200.0, 800.0);
       Emplace("initial.velocity", "", "initial", "initial", "initial velocity", "m/s", ic.velocity, -10.0, 10.0);
+      Emplace("initial.wall_liquid_film", "", "initial", "initial", "initial wall liquid film", "mol/m2",
+              ic.wall_liquid_film, 0.0, 100.0);
       for (auto& [component, yi] : ic.mole_fraction)
         Emplace("initial.y[" + component + "]", "", "initial", "initial", component + " initial mole fraction", "-",
                 yi, 0.0, 1.0);
@@ -951,6 +953,23 @@ namespace adsim {
         Emplace("fluid.gas_heat_capacity[" + component + "]", "", "fluid", "fluid",
                 component + " constant gas heat capacity", "J/(mol-K)", it->second, 10.0, 500.0);
       }
+    }
+
+    // ---- condensation on the wall (Fluid::wall_film_) ----------------------
+    void AddCondensation(Fluid& fluid) {
+      WallFilmCondensation& film = fluid.wall_film_;
+      for (const auto& component : fluid.components_) {
+        auto& p = Add(Info("condensation.wall_film.enabled[" + component + "]", "", "fluid", "condensation",
+                           component + " condenses on the wall", "-", ParameterKind::Boolean,
+                           std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN()));
+        WallFilmCondensation* f = &film;
+        p.get_bool_ = [f, component] { return f->Enabled(component); };
+        p.set_bool_ = [f, component](bool on) { f->SetEnabled(component, on); };
+      }
+      Emplace("condensation.wall_film.rate_multiplier", "", "fluid", "condensation",
+              "wall film mass-transfer rate multiplier", "-", film.rate_multiplier, 0.1, 10.0);
+      Emplace("condensation.wall_film.evaporation_holdup", "", "fluid", "condensation",
+              "wall film evaporation hold-up", "mol/m2", film.evaporation_holdup, 1e-5, 1e-1);
     }
 
     void AddLayer(MixedAdsorbentLayer& layer, AdsorbentDirectory& dir) {
@@ -1489,6 +1508,7 @@ namespace adsim {
     b.AddBed(data_.bed, data_.adsorbent_directory);
     b.AddInitialConditions(data_.ic);
     b.AddFluid(data_.fluid);
+    b.AddCondensation(data_.fluid);
     b.AddUserVariables(data_.variable_registry);
     b.AddKpi(data_.kpi_config);
     b.AddCost(data_.cost_estimator, data_.adsorbent_directory);

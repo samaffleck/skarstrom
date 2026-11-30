@@ -82,6 +82,70 @@ Ramshaw derives the correction relative to the mass-average velocity (his eq. 16
 - J. D. Ramshaw, "Self-consistent effective binary diffusion in multicomponent gas mixtures", J. Non-Equilib. Thermodyn. 15 (1990) 295–300, doi:10.1515/jnet.1990.15.3.295.
 - T. P. Coffee and J. M. Heimerl, "Transport algorithms for premixed, laminar steady-state flames", Combust. Flame 43 (1981) 273–289, doi:10.1016/0010-2180(81)90027-4.
 
+### Condensation on the wall
+
+!!! note "New in 0.19"
+    The wall liquid film: `condensation.wall_film.*` and `initial.wall_liquid_film`.
+
+A vapour can condense on a cold column wall. One component of the deck can be switched to do so (`condensation.wall_film.enabled[Water] = true`; the default is off for every component, and a deck that leaves it off is unchanged). It then forms a **static liquid film** on the inner wall, with the hold-up $L_w$ [mol per m² of inner wall] of each wall cell as a differential unknown (logged as the bulk series `wall_liquid_film`):
+
+$$
+\frac{\partial L_w}{\partial t} = k_w\,F\!\left(c_w - c_{sat},\,L_w\right), \qquad
+c_w = \frac{y_c P}{R T}, \qquad c_{sat} = \frac{p_{sat}(T_w)}{R T}
+$$
+
+$y_c$ is the mole fraction of the condensing component in the gas cell next to the wall, $T$ the gas temperature and $T_w$ the wall temperature. $p_{sat}$ is the component's vapour-pressure curve, the same one the [SUPERSATURATION](run-health.md) check and the GAB isotherm use. The film takes the moles from that gas cell: per unit bed volume the sink is
+
+$$
+S_w = \frac{4}{d_i}\,\frac{\partial L_w}{\partial t}
+$$
+
+($4/d_i$ is the inner wall area per bed volume). $S_w$ enters the component balance of the condensing component and the overall balance as a consumer of gas, in the same place as the adsorption term $\sum_k \rho_{b,k}\,\partial q_{i,k}/\partial t$: the velocity responds to condensation as it does to adsorption.
+
+**Rate.** The mass-transfer coefficient comes from the bed-to-wall heat-transfer coefficient $h_i$ by the Chilton–Colburn analogy ($j_D = j_H$, so $h/h_m = \rho c_p\,Le^{2/3}$; Chilton and Colburn 1934, Incropera et al., *Fundamentals of Heat and Mass Transfer*, Sec. 6.7):
+
+$$
+k_w = f_c\,\frac{h_i}{\rho\,C_{p,g}\,Le^{2/3}}, \qquad Le = \frac{Sc}{Pr} = \frac{\lambda_g}{\rho\,C_{p,g}\,D_{c,m}}
+$$
+
+with $\rho C_{p,g}$ the gas's volumetric heat capacity, $\lambda_g$ its thermal conductivity and $D_{c,m}$ the mixture diffusivity of the condensing component ([Transport Correlations](transport-correlations.md#molecular-diffusivity-of-each-component)). For air and water vapour near 300 K, $Le \approx 0.87$ and $k_w \approx 0.94\,h_i/(\rho C_{p,g})$. $f_c$ (`condensation.wall_film.rate_multiplier`, default 1) scales the rate. Where $h_i = 0$ (a void region, or $h_i$ set to zero) nothing condenses.
+
+**Switch.** Condensation is always allowed; evaporation only while a film is present. $F$ is the driving force $d = c_w - c_{sat}$ times a smooth switch $\phi$:
+
+$$
+F = d + (1 - g)\,\varepsilon\,\ln\!\left(1 + e^{-d/\varepsilon}\right), \qquad g = \frac{L_w}{L_w + L_\varepsilon}, \qquad \varepsilon = 10^{-3}\,c_{sat}
+$$
+
+Far above saturation $F = d$ ($\phi = 1$); far below it $F = g\,d$ ($\phi = g$), so evaporation slows down smoothly as the film runs out. $F$ has no kink at $d = 0$, and on a dry wall $F \ge 0$, so the hold-up does not go below zero (except by the solver tolerance). $L_\varepsilon$ is `condensation.wall_film.evaporation_holdup` (default $10^{-3}$ mol m⁻²). The film's time constant $1/(4 k_w / d_i)$ is short (milliseconds to seconds); the implicit integrator takes it without trouble.
+
+| Symbol | Description | Unit | Registry path |
+|--------|-------------|------|---------------|
+| $L_w$ | Liquid film on the inner wall, per m² of wall | mol m⁻² | initial value `initial.wall_liquid_film` (default 0) |
+| $k_w$ | Wall mass-transfer coefficient | m s⁻¹ | |
+| $f_c$ | Rate multiplier | – | `condensation.wall_film.rate_multiplier` (default 1) |
+| $L_\varepsilon$ | Evaporation hold-up of the switch | mol m⁻² | `condensation.wall_film.evaporation_holdup` (default 10⁻³) |
+| $S_w$ | Film sink of gas per bed volume | mol m⁻³ s⁻¹ | |
+
+The heat of condensation goes to the wall: see the [wall energy balance](wall-energy-balance.md#liquid-film-on-the-inner-wall). The column inventory of the KPI and cycle mole balances counts the film ($\pi d_i\,\Delta z\,L_w$ per cell), so the water balance of a cycle closes with condensation and the `MASS_BALANCE_STUCK` check stays silent.
+
+Limits of the model:
+
+- The film is **static**: it does not drain, flow along the wall or drip into the bed. There is no capillary effect.
+- The film has mass and heat capacity only: it does not reduce the gas void and it does not conduct heat along the wall.
+- One component condenses (a deck check refuses a second). It must have a saturation curve and liquid data ([liquid properties](equation-of-state.md#liquid-properties-and-latent-heat)). Other gases do not dissolve in the film (for example CO₂ in water).
+- Gas is still the only phase in the bed: the gas itself is not limited to saturation, and the [SUPERSATURATION](run-health.md) check still reports a gas above its saturation pressure.
+
+```python
+import skarstrom as sk
+
+sim = sk.examples.Illustrative_Humid_DAC_TVSA_Wall_Film.load()
+film = sim.condensation.wall_film
+print(film.enabled["Water"], film.rate_multiplier, film.evaporation_holdup)
+print(sim["initial.wall_liquid_film"])
+```
+
+- T. H. Chilton and A. P. Colburn, "Mass transfer (absorption) coefficients: prediction from data on heat transfer and fluid friction", Ind. Eng. Chem. 26 (1934) 1183–1187, doi:10.1021/ie50299a012.
+
 ### Inlet and outlet conditions
 
 At an **inlet** the boundary condition is of the Danckwerts type: the total flux of each component entering the bed (convection plus dispersion) equals the feed's,

@@ -88,6 +88,9 @@ set(ADSIM_SLOW_TESTS
     # A humid CALF-20 VSA cycle to CSS on the per-component balance: the water
     # profile settles over 161 cycles (~11 s).
     "HumidCalf20.SmallHumidCycleReachesCss"
+    # The humid DAC TVSA deck with a wall film to CSS on the per-component
+    # balance, checking the water balance (~15 s).
+    "HumidDacTvsaWallFilm.ReachesCssWithTheWaterBalanceClosed"
     # CSS behaviour on a slow (rate 0.97) cycle: needs 100+ cycles.
     "CSSConvergence.SlowCycleFollowsTheGeometricModel"
     "CSSConvergence.AitkenAccelerationReachesTheSameKpis"

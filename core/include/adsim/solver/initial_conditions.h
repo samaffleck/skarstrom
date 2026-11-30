@@ -33,6 +33,10 @@ namespace adsim {
 	  ExpressionParam wall_temperature{293.0};  // [K]
 	  ExpressionParam pressure{constants::kStandardAtmosphere};       // [Pa]
 	  ExpressionParam velocity{0.0};            // [m/s]
+	  // Liquid film on the inner wall at the start, per m2 of wall [mol/m2]
+	  // (version 4). Used only when a component condenses on the wall
+	  // (Fluid::wall_film_).
+	  ExpressionParam wall_liquid_film{0.0};
 	  ExpressionMap mole_fraction{}; // [mol/mol]
 	  std::unordered_map<std::string, double> adsorbed_concentration{}; // [mol/kg]
 
@@ -41,6 +45,7 @@ namespace adsim {
       wall_temperature.Evaluate(ctx);
       pressure.Evaluate(ctx);
       velocity.Evaluate(ctx);
+      wall_liquid_film.Evaluate(ctx);
       EvaluateExpressionMap(mole_fraction, ctx);
     }
 
@@ -57,9 +62,11 @@ namespace adsim {
       // version < 3: the mole fractions were plain numbers.
       SerializeExpressionMap(ar, "Initial_Composition", mole_fraction, version < 3);
       SerializeMap(ar, "Adsorbed_Concentration", adsorbed_concentration);
+      // version < 4: no wall liquid film (the default 0 is kept).
+      if (version >= 4) ar(cereal::make_nvp("Initial_Wall_Liquid_Film", wall_liquid_film));
     }
   };
 
 } // end adsim namespace
 
-CEREAL_CLASS_VERSION(adsim::InitialConditions, 3);
+CEREAL_CLASS_VERSION(adsim::InitialConditions, 4);

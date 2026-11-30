@@ -102,7 +102,10 @@ namespace adsim {
     PARTICLE_HEAT_TRANSFER_COEFFICIENT,
     // Heat of reaction released per bed volume, Q_rxn (logged only when the
     // deck has reactions; Equations::reaction_heat).
-    REACTION_HEAT
+    REACTION_HEAT,
+    // Liquid film on the inner wall per m2 of wall, L_w (logged only when a
+    // component condenses on the wall; Equations::wall_liquid_film).
+    WALL_LIQUID_FILM
   };
 
   enum class ComponentVariableType {
@@ -165,10 +168,11 @@ namespace adsim {
     "Axial Dispersion Coefficient",
     "Solid Temperature",
     "Particle Heat Transfer Coefficient",
-    "Reaction Heat"
+    "Reaction Heat",
+    "Wall Liquid Film"
   };
 
-  static_assert(std::size(VariableTypeList) == static_cast<size_t>(VariableType::REACTION_HEAT) + 1,
+  static_assert(std::size(VariableTypeList) == static_cast<size_t>(VariableType::WALL_LIQUID_FILM) + 1,
                 "VariableTypeList must have one entry per VariableType");
 
   static const char* ComponentVariableTypeList[] = {

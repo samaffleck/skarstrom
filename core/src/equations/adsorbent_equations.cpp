@@ -10,6 +10,8 @@
 #include "adsim/math/constants.h"  // kMinDenomPressure/Temperature, detail::DenomFloor
 #include "adsim/equations/maxwell_stefan.h"
 #include "adsim/objects/reaction.h"
+#include "adsim/equations/wall_film.h"
+#include "adsim/objects/liquid_properties.h"
 
 // STL includes
 #include <vector>
@@ -356,6 +358,19 @@ namespace adsim {
     }
   }
 
+  // The wall liquid film's sink of gas per unit bed volume [mol/(m3 s)],
+  // S_w = (4 / d_i) dL_w/dt (the inner wall area per bed volume times the
+  // film's rate), or null without a film. Filled per call into a reused buffer.
+  static const std::vector<double>* WallFilmSink(const Equations& state) {
+    if (!state.HasWallFilm()) return nullptr;
+    static thread_local std::vector<double> sink;
+    const auto& dL = state.wall_liquid_film.ddt_var;
+    const auto& di = state.domain_vectors.di;
+    sink.assign(dL.size(), 0.0);
+    for (size_t i = 1; i + 1 < dL.size(); ++i) sink[i] = 4.0 * dL[i] / di[i];
+    return &sink;
+  }
+
   void UpdatePressure(UserData* udata) {
     auto& fluid = udata->fluid;
     auto& bed = udata->bed;
@@ -387,6 +402,7 @@ namespace adsim {
     // Manufactured overall-balance source [mol/(m3 s)] (verification hook).
     const auto& mms_total = udata->manufactured_sources_.total;
     const std::vector<double>* S_tot = state.HasReactions() ? &state.reaction_total_source : nullptr;
+    const std::vector<double>* S_film = WallFilmSink(state);
 
     int N = P.size(); // Includes ghost cells
     for (int n = 1; n < N - 1; ++n) { // Interior
@@ -436,6 +452,11 @@ namespace adsim {
       // mole-changing reaction drives the velocity field as adsorption does.
       if (S_tot)
         res_P[n] -= R * T[n] * dx[n] * (*S_tot)[n] / Pc;
+
+      // Moles the wall film takes from the gas, S_w [mol/(m3 s)]: a sink of
+      // gas that makes no gas, as adsorption is.
+      if (S_film)
+        res_P[n] += R * T[n] * dx[n] * (*S_film)[n] / Pc;
     }
   }
 
@@ -862,6 +883,24 @@ namespace adsim {
       Tamb = medium->Temperature(udata->residual_time_ - udata->step_start_time_);
     }
 
+    // The wall liquid film (Equations::HasWallFilm), or off.
+    struct {
+      bool on = false;
+      std::string component;
+      const ComponentProperties* curve = nullptr;
+      const LiquidProperties* liquid = nullptr;
+      const std::vector<double>* L = nullptr;
+      const std::vector<double>* dL = nullptr;
+    } film;
+    if (state.HasWallFilm()) {
+      film.component = state.WallFilmComponent();
+      film.curve = FindComponentProperties(film.component);
+      film.liquid = FindLiquidProperties(film.component);
+      film.L = &state.wall_liquid_film.var;
+      film.dL = &state.wall_liquid_film.ddt_var;
+      film.on = film.liquid != nullptr;  // the deck check requires liquid data
+    }
+
     int N = Tw.size();
 
     // Interior cells only (exclude ghost cells)
@@ -911,9 +950,72 @@ namespace adsim {
         : (kw_e * (Tw[i + 1] - Tw[i]) / h_e - kw_w * (Tw[i] - Tw[i - 1]) / h_w) / dx[i];
 
       res_Tw[i] = Acc - flux_i + flux_o - conduction;
+
+      // Wall liquid film: the heat released on the inner face per m2 of wall,
+      // [Dh_v(T_w) + int_{T_w}^{T} Cp_v dT] dL_w/dt (the vapour leaves the gas
+      // at T and condenses at T_w), and the film's heat capacity L_w Cp_L,
+      // both over the wall cross-section as the inner flux above.
+      if (film.on) {
+        const double area = 4 * d_i[i] / denominator;  // [1/m]: inner wall area per wall volume
+        const double Tw_i = Tw[i];
+        double heat = film.curve && Tw_i < film.curve->T_critical ? LatentHeatOfVaporisation(*film.curve, Tw_i) : 0.0;
+        if (!std::isfinite(heat)) heat = 0.0;
+        heat += udata->fluid.MolarEnthalpyChange(film.component, Tw_i, Tf[i]);
+        res_Tw[i] += area * ((*film.L)[i] * LiquidHeatCapacity(*film.liquid, Tw_i) * ddt_Tw[i] - heat * (*film.dL)[i]);
+      }
     }
 
     bed.equations_.wall_temperature_boundary_condition_->Update(state);
+  }
+
+  void UpdateWallLiquidFilm(UserData* udata) {
+    auto& state = udata->state;
+    const auto& fluid = udata->fluid;
+    auto& film = state.wall_liquid_film;
+    auto& res_L = film.res_var;
+    const auto& L = film.var;
+    const auto& ddt_L = film.ddt_var;
+    const int N = static_cast<int>(L.size());
+    if (N < 2) return;
+
+    const std::string& component = state.WallFilmComponent();
+    const auto& y = state.mole_fraction.at(component).var;
+    const auto& D = state.molecular_diffusion.at(component).var;
+    const auto& P = state.pressure.var;
+    const auto& T = state.fluid_temperature.var;
+    const auto& Tw = state.wall_temperature.var;
+    const auto& hi = state.internal_heat_transfer_coefficient.var;
+    const auto& rho = state.fluid_density.var;
+    const auto& Cpg = state.heat_capacity.var;
+    const auto& kg = state.fluid_thermal_conductivity.var;
+
+    const double f_c = fluid.wall_film_.rate_multiplier.Get();
+    const double L_eps = fluid.wall_film_.evaporation_holdup.Get();
+    constexpr double D_min = 1e-9;  // [m2/s], as UpdateSchmidtNumber
+
+    for (int i = 1; i < N - 1; ++i) {
+      const double Pc = detail::DenomFloor(P[i], constants::kMinDenomPressure);
+      const double Tc = detail::DenomFloor(T[i], constants::kMinDenomTemperature);
+      // c_sat on the gas temperature's basis: p_sat(T_w) / (R T), the curve
+      // of SaturationPressure (p_c above T_c, held below 0.75 T_triple).
+      const double p_sat = SaturationPressure(component, Tw[i]);
+      const double c_sat = std::isfinite(p_sat) ? p_sat / (R * Tc) : std::numeric_limits<double>::infinity();
+      const double c_w = y[i] * Pc / (R * Tc);
+      // k_w [m/s]: Chilton-Colburn on the bed-to-wall coefficient, with
+      // Le = Sc / Pr = k_g / (rho Cp_g D) of the condensing component.
+      const double rho_cp = rho[i] * Cpg[i];
+      const double Le = rho_cp > 0.0 ? kg[i] / (rho_cp * std::max(D[i], D_min)) : 0.0;
+      const double k_w = wall_film::MassTransferCoefficient(hi[i], rho_cp, Le, f_c);
+      double rate = 0.0;
+      if (k_w > 0.0 && std::isfinite(c_sat)) {
+        const double eps = std::max(wall_film::kSwitchWidth * c_sat, 1e-12);
+        rate = k_w * wall_film::DrivingForce(c_w - c_sat, L[i], L_eps, eps);
+      }
+      res_L[i] = ddt_L[i] - rate;
+    }
+    // Ghost cells mirror the end cells (they carry no film).
+    res_L[0] = L[0] - L[1];
+    res_L[N - 1] = L[N - 1] - L[N - 2];
   }
 
   void UpdateMolarConcentration(UserData* udata, Component component) {
@@ -1189,6 +1291,8 @@ namespace adsim {
 
     // Reaction source of this component (null without reactions).
     const std::vector<double>* S_rxn = state.HasReactions() ? &state.component_reaction_source.at(component).var : nullptr;
+    // The wall film's sink of the condensing component (null otherwise).
+    const std::vector<double>* S_film = state.WallFilmComponent() == component ? WallFilmSink(state) : nullptr;
 
     // Bed voidage at the face between cells a and b whose harmonic face
     // dispersion coefficient is d_f. Where the two cells share eb it is that
@@ -1302,6 +1406,10 @@ namespace adsim {
       // Reaction source S_i [mol/(m3 s)] (UpdateReactions), the same scaling.
       if (S_rxn)
         res_yi[n] += R * Tc * dx[n] * (*S_rxn)[n] / Pc;
+
+      // Wall film sink S_w [mol/(m3 s)], the same scaling.
+      if (S_film)
+        res_yi[n] -= R * Tc * dx[n] * (*S_film)[n] / Pc;
     }
   }
 

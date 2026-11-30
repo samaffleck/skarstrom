@@ -336,6 +336,14 @@ namespace adsim {
     ExpectMatchesDense({ "Illustrative_TSA_13X.json", kVanLeer, 10, false, 2 }, { .ergun = true });
   }
 
+  // The wall liquid film (a differential unknown per wall cell, coupled to
+  // the wall temperature and to the gas of its own cell): the humid DAC TVSA
+  // deck with water condensing on the wall, Ergun momentum, on 10 cells. The
+  // film forms in the cooling step and evaporates in the heating step.
+  TEST(JacobianDenseCheck, HumidDacTvsaWallFilm) {
+    ExpectMatchesDense({ "Illustrative_Humid_DAC_TVSA_Wall_Film.json", kUpwind, 10, false, 2 }, { .ergun = true });
+  }
+
   // The coarse-grid higher-order cases of issue #77 (Streb2021_A1, van Leer
   // and WENO on 10 and 20 cells, also over three cycles).
   TEST(JacobianDenseCheck, Streb2021A1_CoarseHigherOrder) {
