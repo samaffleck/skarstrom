@@ -370,5 +370,7 @@ fraction drives it. Remedies, from the least intrusive:
 
 The reaction models are validated against the reverse-flow catalytic oxidation of lean methane of Fernández et al. (2015): the light-off of a Pd monolith catalyst, the axial temperature profiles of a bench reverse-flow reactor and its ignition/extinction map. See [Validation](validation.md#fernandez-2015). The steady catalytic bed is the bundled example `Fernandez2015_LightOff`.
 
+The reactions of the adsorbed phase and the per-step scope are validated against the cyclic CO<sub>2</sub> capture and methanation on a NiRu–Ca/Al dual-function material of Dolat et al. (2025): the CO<sub>2</sub> breakthrough at 380 °C and the CH<sub>4</sub>, H<sub>2</sub>O and CO<sub>2</sub> outlet of the hydrogenation step at 220, 300 and 380 °C. See [Validation](validation.md#dolat-2025). The chained three-step cycle is the bundled example `Dolat2025_DFM_Cycle`.
+
 !!! note "New in 0.19"
-    The example deck `Fernandez2015_LightOff`.
+    The example decks `Fernandez2015_LightOff` and `Dolat2025_DFM_Cycle`.
