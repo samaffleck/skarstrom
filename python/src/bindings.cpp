@@ -794,7 +794,8 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("supersaturation_gas", &adsim::RunHealthCycle::supersaturation_gas)
       .def_readonly("supersaturation_wall", &adsim::RunHealthCycle::supersaturation_wall)
       .def_readonly("liquid_holdup_ratio", &adsim::RunHealthCycle::liquid_holdup_ratio)
-      .def_readonly("liquid_volume_fraction", &adsim::RunHealthCycle::liquid_volume_fraction);
+      .def_readonly("liquid_volume_fraction", &adsim::RunHealthCycle::liquid_volume_fraction)
+      .def_readonly("energy_balance_error", &adsim::RunHealthCycle::energy_balance_error);
 
   py::class_<adsim::RunHealthReport>(m, "RunHealthReport")
       .def_readonly("components", &adsim::RunHealthReport::components)
@@ -891,6 +892,13 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("trapezoid_production_rate", &adsim::KPIRecord::trapezoid_production_rate)
       .def_readonly("mass_balance_error", &adsim::KPIRecord::mass_balance_error)
       .def_readonly("trapezoid_mass_balance_error", &adsim::KPIRecord::trapezoid_mass_balance_error)
+      .def_readonly("energy_balance_error", &adsim::KPIRecord::energy_balance_error)
+      .def_readonly("trapezoid_energy_balance_error", &adsim::KPIRecord::trapezoid_energy_balance_error)
+      .def_readonly("energy_in", &adsim::KPIRecord::energy_in)
+      .def_readonly("energy_out", &adsim::KPIRecord::energy_out)
+      .def_readonly("heat_exchanged", &adsim::KPIRecord::heat_exchanged)
+      .def_readonly("energy_conversion", &adsim::KPIRecord::energy_conversion)
+      .def_readonly("energy_stored_change", &adsim::KPIRecord::energy_stored_change)
       .def_readonly("uncounted_inflow", &adsim::KPIRecord::uncounted_inflow)
       .def_readonly("uncounted_inflow_fraction", &adsim::KPIRecord::uncounted_inflow_fraction)
       .def_readonly("reaction_kpis", &adsim::KPIRecord::reaction_kpis)
@@ -927,6 +935,13 @@ PYBIND11_MODULE(_core, m) {
         d["trapezoid_production_rate"] = k.trapezoid_production_rate;
         d["mass_balance_error"] = k.mass_balance_error;
         d["trapezoid_mass_balance_error"] = k.trapezoid_mass_balance_error;
+        d["energy_balance_error"] = k.energy_balance_error;
+        d["trapezoid_energy_balance_error"] = k.trapezoid_energy_balance_error;
+        d["energy_in"] = k.energy_in;
+        d["energy_out"] = k.energy_out;
+        d["heat_exchanged"] = k.heat_exchanged;
+        d["energy_conversion"] = k.energy_conversion;
+        d["energy_stored_change"] = k.energy_stored_change;
         d["uncounted_inflow"] = k.uncounted_inflow;
         d["uncounted_inflow_fraction"] = k.uncounted_inflow_fraction;
         // The reaction KPIs only on the records that carry them, so a deck

@@ -208,7 +208,7 @@ namespace {
       json.erase(start, end - start);
     };
     for (const char* key : {"Holdup_Components", "Holdup_Rate_Multiplier", "Holdup_Evaporation_Holdup",
-                            "Holdup_Max_Holdup", "Initial_Liquid_Holdup", "Liquid_Holdup"})
+                            "Holdup_Max_Holdup", "Initial_Liquid_Holdup", "Liquid_Holdup", "Energy_Balance"})
       drop(key);
     auto set_version = [&](const std::string& section, int from, int to) {
       const size_t s = json.find("\"" + section + "\"");
@@ -220,7 +220,7 @@ namespace {
     };
     set_version("Fluid", 6, 5);
     set_version("Initial_Conditions", 5, 4);
-    set_version("Warnings", 7, 6);
+    set_version("Warnings", 8, 6);
     UserData b;
     LoadFromString(b, json);
     EXPECT_FALSE(b.fluid.holdup_.Any());

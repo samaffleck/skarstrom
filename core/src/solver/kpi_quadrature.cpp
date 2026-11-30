@@ -11,6 +11,8 @@
 #include <cmath>
 
 #include "adsim/math/constants.h"
+#include "adsim/objects/component_properties.h"
+#include "adsim/objects/liquid_properties.h"
 #include "adsim/objects/user_data.h"
 #include "adsim/boundary_conditions/step.h"
 
@@ -26,6 +28,157 @@ namespace adsim {
       layout.max_endpoints = std::max(layout.max_endpoints, n);
     }
     return layout;
+  }
+
+  KpiQuadratureLayout KpiQuadratureLayout::ForSize(int n_components, int size) {
+    KpiQuadratureLayout layout;
+    layout.n_components = n_components;
+    layout.max_endpoints = std::max(0, (size - 2 * n_components - kColumnTerms) / layout.BlockSize());
+    return layout;
+  }
+
+  namespace {
+    // Sensible enthalpy of the saturated liquid from T_ref to T [J/mol]: the
+    // integral of C_p,L (5-point Gauss-Legendre, exact for its polynomial
+    // forms to degree 9).
+    double LiquidEnthalpy(const LiquidProperties& liquid, double T) {
+      static constexpr double x[5] = {0.0, -0.5384693101056831, 0.5384693101056831, -0.9061798459386640,
+                                      0.9061798459386640};
+      static constexpr double w[5] = {0.5688888888888889, 0.4786286704993665, 0.4786286704993665,
+                                      0.2369268850561891, 0.2369268850561891};
+      const double a = kEnergyReferenceTemperature, half = 0.5 * (T - a), mid = 0.5 * (T + a);
+      double sum = 0.0;
+      for (int k = 0; k < 5; ++k) sum += w[k] * LiquidHeatCapacity(liquid, mid + half * x[k]);
+      return half * sum;
+    }
+
+    // Latent heat of `curve` at T [J/mol], as the energy balances take it: 0 at
+    // or above T_c, without a curve, or where it is not finite.
+    double LatentHeat(const ComponentProperties* curve, double T) {
+      const double heat = curve && T < curve->T_critical ? LatentHeatOfVaporisation(*curve, T) : 0.0;
+      return std::isfinite(heat) ? heat : 0.0;
+    }
+
+    // Sensible enthalpy of the adsorbed phase from T_ref to T [J/mol]: the
+    // integral of Cpa (Fluid::AdsorbedPhaseHeatCapacity).
+    double AdsorbedEnthalpy(const Fluid& fluid, const std::string& component, double T) {
+      if (const NasaPolynomial* p = fluid.AdsorbedPhaseHeatCapacityPolynomial(component))
+        return Fluid::EvalIdealGasEnthalpy(*p, T) - Fluid::EvalIdealGasEnthalpy(*p, kEnergyReferenceTemperature);
+      return fluid.AdsorbedPhaseHeatCapacity(component, T) * (T - kEnergyReferenceTemperature);
+    }
+
+    // Wall volume of cell i over its bed volume: (d_o^2 - d_i^2) / d_i^2,
+    // with the wall balance's floored annulus, so the wall balance's terms
+    // times V_w are the bed balance's terms (4 h_i V / d_i (T - T_w)).
+    double WallVolumeRatio(const DomainVectors& dv, int i) {
+      const double den = detail::DenomFloor(dv.de[i] * dv.de[i] - dv.di[i] * dv.di[i], constants::kMinDenomWallArea);
+      return den / (dv.di[i] * dv.di[i]);
+    }
+
+    // The column block's integrands at the current state (see ColumnTerm).
+    void EvaluateColumnIntegrands(UserData& user_data, double t_relative, const KpiQuadratureLayout& layout,
+                                  double* out) {
+      auto& state = user_data.state;
+      if (state.IsIsothermal()) return;
+      const auto& dv = state.domain_vectors;
+      const auto& fluid = user_data.fluid;
+      const auto& T = state.fluid_temperature.var;
+      const bool ltne = user_data.bed.equations_.thermal_equilibrium_mode_ == ThermalEquilibriumMode::NON_LOCAL;
+      const auto& Ts = ltne ? state.solid_temperature.var : T;
+      const auto& Tw = state.wall_temperature.var;
+      const auto& ho = state.external_heat_transfer_coefficient.var;
+      const int N = static_cast<int>(T.size());
+      if (N < 3) return;
+      auto add = [&](int term, double v) {
+        out[layout.Column(term)] += v;
+        out[layout.Column(term + 1)] += std::abs(v);
+      };
+
+      const Step* step = state.CurrentStep();
+      const HeatingMedium* medium = step ? step->ActiveHeatingMedium() : nullptr;
+      const double T_outer = medium ? medium->Temperature(t_relative) : user_data.bed.ambient_temperature_.Get();
+      const double ua = medium ? medium->ExchangerConductance() : 0.0;
+      const double T_m = medium ? T_outer : 0.0;
+
+      // Condensation (or nothing).
+      const std::string* holdup_component = state.HasLiquidHoldup() ? &state.LiquidHoldupComponent() : nullptr;
+      const LiquidProperties* holdup_liquid = holdup_component ? FindLiquidProperties(*holdup_component) : nullptr;
+      const ComponentProperties* holdup_curve = holdup_component ? FindComponentProperties(*holdup_component) : nullptr;
+      const std::string* film_component = state.HasWallFilm() ? &state.WallFilmComponent() : nullptr;
+      const LiquidProperties* film_liquid = film_component ? FindLiquidProperties(*film_component) : nullptr;
+      const ComponentProperties* film_curve = film_component ? FindComponentProperties(*film_component) : nullptr;
+
+      for (int i = 1; i < N - 1; ++i) {
+        const double V = dv.volume[i];
+        const bool is_void = dv.IsVoidCell(i);
+        // Energy sources (UpdateTemperature / UpdateFluidTemperature: Qe dV).
+        add(KpiQuadratureLayout::kHeater, dv.energy_source_power[i] * V);
+        // Internal exchanger, bed cells (the eb / 1 - eb split under LTNE).
+        if (ua > 0.0 && !is_void) {
+          const double dT = ltne ? dv.eb[i] * (T_m - T[i]) + (1.0 - dv.eb[i]) * (T_m - Ts[i]) : T_m - T[i];
+          add(KpiQuadratureLayout::kExchanger, ua * V * dT);
+        }
+        // Outer face of the wall (UpdateWallTemperature's flux_o times V_w).
+        const double den = detail::DenomFloor(dv.de[i] * dv.de[i] - dv.di[i] * dv.di[i], constants::kMinDenomWallArea);
+        const double Vw = V * WallVolumeRatio(dv, i);
+        const double outer = Vw * 4 * dv.de[i] * ho[i] * (T_outer - Tw[i]) / den;
+        add(medium ? KpiQuadratureLayout::kJacket : KpiQuadratureLayout::kAmbient, outer);
+
+        // Heat of adsorption, the model's own source (the logged component
+        // energy source: sum_k heat rho_b,k J), and the sensible enthalpy the
+        // transferred moles carry: they leave the gas at its temperature and
+        // join the adsorbed phase at the solid temperature.
+        double heat = 0.0, transfer = 0.0;
+        for (const auto& c : fluid.components_) {
+          const auto se = state.component_energy_source.find(c);
+          const auto sm = state.component_mass_source.find(c);
+          if (se != state.component_energy_source.end() && i < static_cast<int>(se->second.var.size()))
+            heat += se->second.var[i];
+          if (sm != state.component_mass_source.end() && i < static_cast<int>(sm->second.var.size())) {
+            const double rate = sm->second.var[i];
+            if (rate != 0.0)
+              transfer += rate * (AdsorbedEnthalpy(fluid, c, Ts[i])
+                                  - fluid.MolarEnthalpyChange(c, kEnergyReferenceTemperature, T[i]));
+          }
+        }
+        add(KpiQuadratureLayout::kAdsorptionHeat, heat * V);
+        out[layout.Column(KpiQuadratureLayout::kAdsorptionTransfer)] += transfer * V;
+
+        // Condensation on the solid: UpdateTemperature (LTE, Dh_v(T) dL/dt) or
+        // UpdateSolidTemperature (LTNE, [Dh_v(Ts) + int_Ts^T Cp_v] dL/dt).
+        double latent = 0.0, latent_transfer = 0.0;
+        if (holdup_liquid && !is_void) {
+          const double dL = state.liquid_holdup.ddt_var[i];
+          double h = LatentHeat(holdup_curve, Ts[i]);
+          if (ltne) h += fluid.MolarEnthalpyChange(*holdup_component, Ts[i], T[i]);
+          latent += h * dL * V;
+          latent_transfer += dL * V * (LiquidEnthalpy(*holdup_liquid, Ts[i])
+                                       - fluid.MolarEnthalpyChange(*holdup_component, kEnergyReferenceTemperature, T[i]));
+        }
+        // Condensation on the wall: [Dh_v(T_w) + int_Tw^T Cp_v] dL_w/dt over
+        // the inner wall area A_w = 4 V / d_i.
+        if (film_liquid) {
+          const double Aw = 4.0 * V / dv.di[i];
+          const double dL = state.wall_liquid_film.ddt_var[i];
+          const double h = LatentHeat(film_curve, Tw[i]) + fluid.MolarEnthalpyChange(*film_component, Tw[i], T[i]);
+          latent += Aw * h * dL;
+          latent_transfer += Aw * dL * (LiquidEnthalpy(*film_liquid, Tw[i])
+                                        - fluid.MolarEnthalpyChange(*film_component, kEnergyReferenceTemperature, T[i]));
+        }
+        add(KpiQuadratureLayout::kLatentHeat, latent);
+        out[layout.Column(KpiQuadratureLayout::kLatentTransfer)] += latent_transfer;
+      }
+
+      // Conduction into the wall through its end faces (the wall balance's
+      // ghost-cell flux at cells 1 and N - 2: zero for the zero-flux end
+      // condition, the flux to the held temperature for the fixed one).
+      const auto& kw = dv.kw;
+      const auto& dx = dv.cell_width;
+      const int a = 1, b = N - 2;
+      const double ends = dv.volume[a] * WallVolumeRatio(dv, a) * kw[a] * (Tw[0] - Tw[a]) / (dx[a] * dx[a])
+                        + dv.volume[b] * WallVolumeRatio(dv, b) * kw[b] * (Tw[N - 1] - Tw[b]) / (dx[b] * dx[b]);
+      add(KpiQuadratureLayout::kWallEnds, ends);
+    }
   }
 
   void EvaluateKpiQuadratureIntegrands(UserData& user_data, double t_relative,
@@ -50,6 +203,9 @@ namespace adsim {
         out[layout.Face(1, c)] = -n_face[top] * y_face[top];
       }
     }
+
+    // The energy closure's heat and conversion terms.
+    EvaluateColumnIntegrands(user_data, t_relative, layout, out);
 
     // Endpoints of the current step, as the stream log samples them.
     // CurrentStep is the step the residual applies (Equations only hands out
@@ -78,6 +234,18 @@ namespace adsim {
       b[layout.Energy()] = s.power;
       b[layout.AbsMoles()] = std::abs(s.molar_flow);
       b[layout.TemperatureMoles()] = s.temperature * std::abs(s.molar_flow);
+      // Enthalpy the endpoint carries, sum_c n_c (h_c(T) - h_c(T_ref)) at the
+      // stream-side temperature, with the energy balance's C_p.
+      for (int c = 0; c < nc; ++c) {
+        const auto it = s.component_molar_flow.find(components[c]);
+        if (it == s.component_molar_flow.end()) continue;
+        const double e = sign * it->second;
+        if (e == 0.0) continue;
+        const double h = user_data.fluid.MolarEnthalpyChange(components[c], kEnergyReferenceTemperature, s.temperature);
+        b[layout.EnthalpyIn()] += std::max(e, 0.0) * h;
+        b[layout.EnthalpyOut()] += std::max(-e, 0.0) * h;
+        b[layout.EnthalpyAbs()] += std::abs(e * h);
+      }
     }
   }
 
@@ -122,6 +290,65 @@ namespace adsim {
     return inventory;
   }
 
+  double ColumnEnergy::Magnitude() const {
+    return std::abs(gas) + std::abs(solid) + std::abs(adsorbed) + std::abs(wall) + std::abs(holdup) + std::abs(film);
+  }
+
+  ColumnEnergy ColumnStoredEnergy(const UserData& user_data) {
+    ColumnEnergy e;
+    const auto& state = user_data.state;
+    if (state.IsIsothermal() || state.HasReactions()) return e;
+    const auto& fluid = user_data.fluid;
+    const auto& components = fluid.components_;
+    const auto& dv = state.domain_vectors;
+    const auto& P = state.pressure.var;
+    const auto& T = state.fluid_temperature.var;
+    const bool ltne = user_data.bed.equations_.thermal_equilibrium_mode_ == ThermalEquilibriumMode::NON_LOCAL;
+    const auto& Ts = ltne ? state.solid_temperature.var : T;
+    const auto& Tw = state.wall_temperature.var;
+    const double R = constants::kIdealGasConstant;
+    const double Tref = kEnergyReferenceTemperature;
+    const int N = static_cast<int>(P.size());
+
+    std::vector<const std::vector<double>*> y(components.size(), nullptr);
+    for (size_t c = 0; c < components.size(); ++c) {
+      const auto it = state.mole_fraction.find(components[c]);
+      if (it != state.mole_fraction.end()) y[c] = &it->second.var;
+    }
+    const LiquidProperties* holdup_liquid =
+        state.HasLiquidHoldup() ? FindLiquidProperties(state.LiquidHoldupComponent()) : nullptr;
+    const LiquidProperties* film_liquid = state.HasWallFilm() ? FindLiquidProperties(state.WallFilmComponent()) : nullptr;
+
+    for (int n = 1; n < N - 1; ++n) {  // interior cells; 0 and N-1 are ghosts
+      const double V = dv.volume[n];
+      double h_gas = 0.0;
+      for (size_t c = 0; c < components.size(); ++c) {
+        if (!y[c]) continue;
+        h_gas += (*y[c])[n] * fluid.MolarEnthalpyChange(components[c], Tref, T[n]);
+      }
+      e.gas += V * dv.et[n] * (P[n] / (R * T[n]) * h_gas - P[n]);
+      if (!dv.IsVoidCell(n)) {
+        e.solid += V * dv.bulk_density[n] * dv.Cps[n] * (Ts[n] - Tref);
+        if (n < static_cast<int>(dv.cell_adsorbents.size())) {
+          for (const auto& ca : dv.cell_adsorbents[n]) {
+            const auto ads = state.ads_concentration.find(ca.id);
+            if (ads == state.ads_concentration.end()) continue;
+            for (const auto& c : components) {
+              const auto q = ads->second.find(c);
+              if (q == ads->second.end()) continue;
+              e.adsorbed += V * ca.bulk_density * q->second.var[n] * AdsorbedEnthalpy(fluid, c, Ts[n]);
+            }
+          }
+        }
+        if (holdup_liquid) e.holdup += V * state.liquid_holdup.var[n] * LiquidEnthalpy(*holdup_liquid, Ts[n]);
+      }
+      e.wall += V * WallVolumeRatio(dv, n) * dv.rho_w[n] * dv.Cpw[n] * (Tw[n] - Tref);
+      if (film_liquid) e.film += 4.0 * V / dv.di[n] * state.wall_liquid_film.var[n] * LiquidEnthalpy(*film_liquid, Tw[n]);
+    }
+    e.valid = std::isfinite(e.Total());
+    return e;
+  }
+
   namespace {
     double Sum(const std::vector<double>& v) {
       double s = 0.0;
@@ -150,6 +377,7 @@ namespace adsim {
     balance.endpoint_in.assign(nc, 0.0);
     balance.endpoint_out.assign(nc, 0.0);
     balance.open_ends = step.NumberOfOpenEnds();
+    balance.enthalpy_in = balance.enthalpy_out = balance.enthalpy_abs = 0.0;
     valid = valid && static_cast<int>(q.size()) == layout.Size();
     const auto endpoints = step.LoggedEndpoints();
     for (int k = 0; k < static_cast<int>(endpoints.size()); ++k) {
@@ -168,17 +396,65 @@ namespace adsim {
         ints.energy = b[layout.Energy()];
         ints.abs_axial_moles = b[layout.AbsMoles()];
         ints.temperature_weighted_moles = b[layout.TemperatureMoles()];
+        balance.enthalpy_in += b[layout.EnthalpyIn()];
+        balance.enthalpy_out += b[layout.EnthalpyOut()];
+        balance.enthalpy_abs += b[layout.EnthalpyAbs()];
       }
       endpoints[k].data->integrals_ = std::move(ints);
     }
+    balance.column.clear();
     if (valid) {
       for (int c = 0; c < nc; ++c) {
         balance.face_in_bottom[c] = q[layout.Face(0, c)];
         balance.face_in_top[c] = q[layout.Face(1, c)];
       }
+      balance.column.assign(q.begin() + layout.Column(0), q.begin() + layout.Column(KpiQuadratureLayout::kColumnTerms));
     }
     balance.valid = valid && balance.inventory_start.size() == static_cast<size_t>(nc)
                     && balance.inventory_end.size() == static_cast<size_t>(nc);
+  }
+
+  void RecordStepEnergy(const UserData& user_data, Step& step, ColumnEnergy energy_start, StepBalance& balance) {
+    balance.energy_start = std::move(energy_start);
+    balance.energy_end = ColumnStoredEnergy(user_data);
+    // The trapezoid over each logged endpoint's samples of
+    // sum_c n_c (h_c(T) - h_c(T_ref)), entering and leaving.
+    const auto& fluid = user_data.fluid;
+    double in = 0.0, out = 0.0, gross = 0.0;
+    bool ok = true;
+    for (const auto& ep : step.LoggedEndpoints()) {
+      const StreamData& d = *ep.data;
+      const auto& t = d.time_series_;
+      if (d.temperature_boundary_.size() != t.size()) { ok = false; break; }
+      const double sign = ep.location == BoundaryLocation::BOTTOM ? 1.0 : -1.0;
+      for (const auto& c : fluid.components_) {
+        const auto it = d.component_molar_flow_.find(c);
+        if (it == d.component_molar_flow_.end()) continue;
+        const auto& n = it->second;
+        if (n.size() != t.size()) { ok = false; break; }
+        auto rates = [&](size_t j, double& r_in, double& r_out, double& r_abs) {
+          const double e = sign * n[j];
+          const double h = fluid.MolarEnthalpyChange(c, kEnergyReferenceTemperature, d.temperature_boundary_[j]);
+          r_in = std::max(e, 0.0) * h;
+          r_out = std::max(-e, 0.0) * h;
+          r_abs = std::abs(e * h);
+        };
+        for (size_t j = 1; j < t.size(); ++j) {
+          double a_in, a_out, a_abs, b_in, b_out, b_abs;
+          rates(j - 1, a_in, a_out, a_abs);
+          rates(j, b_in, b_out, b_abs);
+          const double dt = t[j] - t[j - 1];
+          in += 0.5 * dt * (a_in + b_in);
+          out += 0.5 * dt * (a_out + b_out);
+          gross += 0.5 * dt * (a_abs + b_abs);
+        }
+      }
+      if (!ok) break;
+    }
+    balance.trapezoid_enthalpy_valid = ok && std::isfinite(in) && std::isfinite(out);
+    balance.trapezoid_enthalpy_in = in;
+    balance.trapezoid_enthalpy_out = out;
+    balance.trapezoid_enthalpy_abs = gross;
   }
 
 }  // namespace adsim

@@ -9,6 +9,7 @@
 #include "adsim/equations/equation.h"
 #include "adsim/objects/porous_media.h"
 #include "adsim/math/constants.h"
+#include "adsim/equations/equation_of_state.h"
 
 #include <cmath>
 #include <numbers>
@@ -219,13 +220,13 @@ namespace adsim {
 	}
 
 	void IsothermFunction::Langmuir_Concentration(double& qi, double T, double P, double yi, const LangmuirIsothermParametersConcentration& ips) {
-		double ci = P * yi / (constants::kIdealGasConstant * T);
+		double ci = EquationOfState::ConcentrationOf(P, T, yi);
 		const double e1 = std::exp(ips.q1 / (constants::kIdealGasConstant * T));
 		qi = LangmuirConcentrationQ(e1, ci, ips);
 	}
 
 	void IsothermFunction::DualSiteLangmuir_Concentration(double& qi, double T, double P, double yi, const DualSiteLangmuirIsothermParametersConcentration& ips) {
-		double ci = P * yi / (constants::kIdealGasConstant * T);
+		double ci = EquationOfState::ConcentrationOf(P, T, yi);
 		const double e1 = std::exp(ips.q1 / (constants::kIdealGasConstant * T));
 		const double e2 = std::exp(ips.q2 / (constants::kIdealGasConstant * T));
 		qi = DualSiteLangmuirConcentrationQ(e1, e2, ci, ips);
@@ -243,7 +244,7 @@ namespace adsim {
     if (!DslWaterFactors::Active(ips)) { DualSiteLangmuir_Concentration(qi, T, P, yi, ips); return; }
     const DslWater w = DslWaterAt(q_w, ips);
     const double B1 = ips.b1 * ExpOverRT(T, ips.q1) * w.aff, B2 = ips.b2 * ExpOverRT(T, ips.q2) * w.aff;
-    const double ci = P * yi / (constants::kIdealGasConstant * T);
+    const double ci = EquationOfState::ConcentrationOf(P, T, yi);
     qi = ips.m1 * B1 * ci / (1 + B1 * ci) * w.f1 + ips.m2 * B2 * ci / (1 + B2 * ci) * w.f2;
   }
 
@@ -453,7 +454,7 @@ namespace adsim {
 
     const double q1 = params.q1;
     for (int n = start_index; n <= end_index; ++n) {
-      double ci = P[n] * yi[n] / (constants::kIdealGasConstant * T[n]);
+      double ci = EquationOfState::ConcentrationOf(P[n], T[n], yi[n]);
       qi_sat[n] = LangmuirConcentrationQ(ExpOverRT(T[n], q1), ci, params);
     }
 	}
@@ -476,7 +477,7 @@ namespace adsim {
     }
     const double q1 = params.q1, q2 = params.q2;
     for (int n = start_index; n <= end_index; ++n) {
-      double ci = P[n] * yi[n] / (constants::kIdealGasConstant * T[n]);
+      double ci = EquationOfState::ConcentrationOf(P[n], T[n], yi[n]);
       const double e1 = ExpOverRT(T[n], q1);
       const double e2 = ExpOverRT(T[n], q2);
       qi_sat[n] = DualSiteLangmuirConcentrationQ(e1, e2, ci, params);
@@ -625,7 +626,6 @@ namespace adsim {
     auto& P = state.P;
     int start_index = state.start_index;
     int end_index = state.end_index;
-    const double R = constants::kIdealGasConstant;
 
     for (const auto& comp : components) params_[comp];
 
@@ -650,14 +650,14 @@ namespace adsim {
       // Denominator over all components (using concentration)
       double denominator = 0.0;
       for (auto& t : terms) {
-        double ci = P[n] * (*t.yi)[n] / (R * T[n]);
+        double ci = EquationOfState::ConcentrationOf(P[n], T[n], (*t.yi)[n]);
         t.e = ExpOverRT(T[n], t.q1);
         denominator += t.p->b1 * t.e * ci;
       }
 
       for (const auto& out : outputs) {
         const double e = terms[out.term_index].e;
-        double ci = P[n] * (*out.yi)[n] / (R * T[n]);
+        double ci = EquationOfState::ConcentrationOf(P[n], T[n], (*out.yi)[n]);
         (*out.qi_sat)[n] = out.p->m1 * out.p->b1 * e * ci / (1 + denominator);
       }
     }
@@ -672,7 +672,6 @@ namespace adsim {
     auto& P = state.P;
     int start_index = state.start_index;
     int end_index = state.end_index;
-    const double R = constants::kIdealGasConstant;
 
     for (const auto& comp : components) params_[comp];
 
@@ -705,7 +704,7 @@ namespace adsim {
         for (size_t j = 0; j < terms.size(); ++j) {
           auto& t = terms[j];
           w[j] = DslWaterAt(q_w ? (*q_w)[n] : 0.0, *t.p);
-          const double ci = P[n] * (*t.yi)[n] / (R * T[n]);
+          const double ci = EquationOfState::ConcentrationOf(P[n], T[n], (*t.yi)[n]);
           t.e1 = ExpOverRT(T[n], t.q1) * w[j].aff;
           t.e2 = ExpOverRT(T[n], t.q2) * w[j].aff;
           denominator1 += t.p->b1 * t.e1 * ci;
@@ -714,7 +713,7 @@ namespace adsim {
         for (const auto& out : outputs) {
           const auto& t = terms[out.term_index];
           const DslWater& wo = w[out.term_index];
-          const double ci = P[n] * (*out.yi)[n] / (R * T[n]);
+          const double ci = EquationOfState::ConcentrationOf(P[n], T[n], (*out.yi)[n]);
           (*out.qi_sat)[n] =
             out.p->m1 * out.p->b1 * t.e1 * ci / (1 + denominator1) * wo.f1 +
             out.p->m2 * out.p->b2 * t.e2 * ci / (1 + denominator2) * wo.f2;
@@ -728,7 +727,7 @@ namespace adsim {
       double denominator1 = 0.0;
       double denominator2 = 0.0;
       for (auto& t : terms) {
-        double ci = P[n] * (*t.yi)[n] / (R * T[n]);
+        double ci = EquationOfState::ConcentrationOf(P[n], T[n], (*t.yi)[n]);
         t.e1 = ExpOverRT(T[n], t.q1);
         t.e2 = ExpOverRT(T[n], t.q2);
         denominator1 += t.p->b1 * t.e1 * ci;
@@ -737,7 +736,7 @@ namespace adsim {
 
       for (const auto& out : outputs) {
         const auto& t = terms[out.term_index];
-        double ci = P[n] * (*out.yi)[n] / (R * T[n]);
+        double ci = EquationOfState::ConcentrationOf(P[n], T[n], (*out.yi)[n]);
         (*out.qi_sat)[n] =
           out.p->m1 * out.p->b1 * t.e1 * ci / (1 + denominator1) +
           out.p->m2 * out.p->b2 * t.e2 * ci / (1 + denominator2);
@@ -1162,7 +1161,7 @@ namespace adsim {
   }
 
   void IsothermFunction::CubicLangmuir(double& qi, double T, double P, double yi, const CubicLangmuirIsothermParameters& ips) {
-    const double C = P * yi / (constants::kIdealGasConstant * T);
+    const double C = EquationOfState::ConcentrationOf(P, T, yi);
     qi = CubicLangmuirQ(C, ips.q_sb, ips.q_sd, CubicLangmuirConstantsAt(T, ips));
   }
 
@@ -1170,9 +1169,8 @@ namespace adsim {
     auto& qi_sat = state.qi_sat_map.at(state.component).var;
     const auto& yi = state.yi_map.at(state.component).var;
     const auto& params = params_[state.component];
-    const double R = constants::kIdealGasConstant;
     for (int n = state.start_index; n <= state.end_index; ++n) {
-      const double C = state.P[n] * yi[n] / (R * state.T[n]);
+      const double C = EquationOfState::ConcentrationOf(state.P[n], state.T[n], yi[n]);
       qi_sat[n] = CubicLangmuirQ(C, params.q_sb, params.q_sd, CubicLangmuirConstantsAt(state.T[n], params));
     }
   }
