@@ -36,3 +36,19 @@
   wall-end temperature stays 293 K, labelled as an assumption. Against the
   measurements the front is 4.1-4.5 % late and the thermocouple RMSE
   0.9-1.4 K. `examples/ward_2022.py` builds the new decks.
+
+### Changed — Streb 2021 decks re-calibrated on the measured A3 data
+- The A3 calibration is re-fitted to the data re-digitised from the measured
+  symbols. CO2 LDF coefficient 0.0592 → 0.0670 1/s, wall-to-thermofluid
+  coefficient 49.7 → 44.2 W/(m² K), sampling-line volume 0.142 → 0.0431 L.
+  The CH4 LDF coefficient is now the paper's 0.2 1/s (it was 0.137): A3
+  cannot determine it.
+- Each case's flow factor now comes from the time of its outlet CO2 front,
+  not from the speed of its CO2 thermal front, which against the measured
+  symbols gave fronts 2-9 % early. Flow factors 0.889-1.059 (A3 1.033).
+- Against the measurements: CH4 fronts better in seven of nine cases (A2
+  15 → 9 %, A3 11 → 5 %, A5 13 → 6.5 % late), CH4 NRMSE 0.15-0.62 →
+  0.04-0.50, thermocouple RMSE unchanged on average (7.6-16.6 K). The CO2
+  front times now match by construction. `streb_calibration.py` has the
+  new `calibrate` stage and the outlet rule; `examples/streb_2021.py` builds
+  the new decks.

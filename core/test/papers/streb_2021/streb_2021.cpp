@@ -39,18 +39,20 @@
 //  Digitised outlet compositions and five centre-line thermocouples
 //  (z = 10, 35, 60, 85, 110 cm) live in core/data/streb_2021/<case>/.
 //
-//  CALIBRATED on A3 (README, "Calibration on A3"): the LDF coefficients of CO2
-//  and CH4, the wall-to-thermofluid coefficient and the volume of the sampling
-//  line to the MS (an inert, nearly empty layer above the bed, run as plug
-//  flow) are fitted to the outlet curves and thermocouples of A3 alone, with
-//  A3's feed flow held within 2 % of the set point. Every other case is a
+//  CALIBRATED on A3 (README, "Calibration on A3", re-fitted 2026-11-30 to the
+//  data re-digitised from the measured symbols): the CO2 LDF coefficient, the
+//  wall-to-thermofluid coefficient and the volume of the sampling line to the
+//  MS (an inert, nearly empty layer above the bed, run as plug flow) are fitted
+//  to the outlet curves and thermocouples of A3 alone. The CH4 LDF coefficient
+//  is the paper's (Table 4); A3 cannot determine it. Every other case is a
 //  PREDICTION with those values and the extended-Sips competitive isotherm of
 //  Table 3, except its feed flow: like the paper, which fits the feed velocity
-//  per experiment (Sect. 3.2.1), each case's flow factor is fitted, here to the
-//  speed of its own CO2 temperature front between the thermocouples at 35 and
-//  110 cm. That uses none of the outlet data. Six cases are more than 2 % from
-//  the set point (A1 +5.1, A2 -6.1, A4 -9.4, A6 -3.5, B1 +5.7, B2 -11.3 %); the
-//  paper's bound is 2 % of the unprinted MFC full scale (README). The
+//  per experiment (Sect. 3.2.1), each case's flow factor (A3's too) is fitted,
+//  here to the time of its own outlet CO2 front (half the feed fraction). So
+//  the CO2 front times are not a check; the CH4 fronts, the outlet curves and
+//  the thermocouples are. Eight cases are more than 2 % from the set point
+//  (A1 +5.4, A2 -5.5, A3 +3.3, A4 -9.4, A5 -3.1, A6 -3.2, B1 +5.9, B2 -11.1 %);
+//  the paper's bound is 2 % of the unprinted MFC full scale (README). The
 //  *_IAST_RecordOnly tests run every case under IAST over the pure
 //  Sips terms of the same parameters and record it without assertion (README,
 //  "IAST versus extended Sips").
@@ -72,7 +74,7 @@ namespace adsim {
       double vol_flow;           // [m3/s] at column P and T (Table 2)
       bool ternary;              // false: CO2:CH4 = 50:50, true: H2:CO2:CH4 = 75:20:5
       double duration;           // [s]
-      double flow_factor;        // actual / Table 2 flow, from the CO2 thermal-front speed (README "Calibration on A3")
+      double flow_factor;        // actual / Table 2 flow, from the outlet CO2 front time (README "Calibration on A3")
       // Regression tolerances (measured error, rounded up; see TEST_F comments)
       double tol_nrmse_co2;
       double tol_nrmse_ch4;
@@ -381,12 +383,13 @@ namespace adsim {
     static constexpr double kLength = 1.2;
     static constexpr double kArea = 0.25 * 3.14159265358979323846 * 0.025 * 0.025;  // column cross-section [m2]
 
-    // Calibrated on A3 (README "Calibration on A3"; weighted least squares on
-    // the outlet y_CO2, y_CH4 and the five thermocouples, A3's flow within 2 %).
-    static constexpr double kLdfCO2 = 0.0592;        // [1/s] (+-4.7 %; Table 4: 0.06)
-    static constexpr double kLdfCH4 = 0.137;         // [1/s] (+-13 %; Table 4: 0.2)
-    static constexpr double kExternalHTC = 49.7;     // [W/(m2 K)] (+-6.7 %; Sect. 3.2.1: 220)
-    static constexpr double kLineVolume = 1.42e-4;   // [m3] gas volume of the sampling line (+-0.03e-4)
+    // Calibrated on A3 (README "Calibration on A3", 2026-11-30; weighted least
+    // squares on the outlet y_CO2, y_CH4 and the five thermocouples, A3's flow
+    // factor from its outlet CO2 front time like every case).
+    static constexpr double kLdfCO2 = 0.0670;        // [1/s] (+-3.8 %; Table 4: 0.06)
+    static constexpr double kLdfCH4 = 0.2;           // [1/s] Table 4 (held: not identifiable on A3)
+    static constexpr double kExternalHTC = 44.2;     // [W/(m2 K)] (+-2.3 %; Sect. 3.2.1: 220)
+    static constexpr double kLineVolume = 4.31e-5;   // [m3] gas volume of the sampling line (+-0.12e-5)
     static constexpr double kLineVoidFraction = 0.99;
     static constexpr int kLineCells = 40;
     static constexpr int kCells = 160;  // grid-converged with the default WENO scheme (README.md "Grid")
@@ -402,42 +405,42 @@ namespace adsim {
     Streb2021Test::StrebCase StrebCaseFor(const std::string& name) {
       using StrebCase = Streb2021Test::StrebCase;
       static const std::vector<StrebCase> cases = {
-        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 against the
-        // data re-digitised from the symbols, deck unchanged (calibrated on the earlier files) (NRMSE y_CO2 0.0578, y_CH4 0.2265, T RMSE 7.42 K, front time CO2 0.02657, CH4 0.1137).
-        StrebCase{ "A3", 10e5, 298, 20e-6, false, 4100.0, 1.020,
-                   0.064, 0.25, kNotUsed, 8.2, 0.03, 0.13 },
-        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 against the
-        // data re-digitised from the symbols, deck unchanged (calibrated on the earlier files) (NRMSE y_CO2 0.09843, y_CH4 0.3203, T RMSE 9.101 K, front time CO2 0.006571, CH4 0.05488).
-        StrebCase{ "A1", 1e5, 298, 20e-6, false, 4100.0, 1.051,
-                   0.11, 0.36, kNotUsed, 11, 0.0073, 0.061 },
-        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 against the
-        // data re-digitised from the symbols, deck unchanged (calibrated on the earlier files) (NRMSE y_CO2 0.1347, y_CH4 0.6164, T RMSE 8.534 K, front time CO2 0.02043, CH4 0.1506).
-        StrebCase{ "A2", 10e5, 298, 10e-6, false, 1500.0, 0.939,
-                   0.15, 0.68, kNotUsed, 9.4, 0.023, 0.17 },
-        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 against the
-        // data re-digitised from the symbols, deck unchanged (calibrated on the earlier files) (NRMSE y_CO2 0.02926, y_CH4 0.3093, T RMSE 10.69 K, front time CO2 0.01178, CH4 0.02624).
+        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 after the
+        // re-fit to the measured data (README "Calibration on A3"); the CO2 front matches by construction (NRMSE y_CO2 0.04273, y_CH4 0.1419, T RMSE 7.619 K, front time CO2 0.0004138, CH4 0.05086).
+        StrebCase{ "A3", 10e5, 298, 20e-6, false, 4100.0, 1.033,
+                   0.048, 0.16, kNotUsed, 8.4, 0.002, 0.056 },
+        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 after the
+        // re-fit to the measured data (README "Calibration on A3"); the CO2 front matches by construction (NRMSE y_CO2 0.04196, y_CH4 0.2094, T RMSE 8.474 K, front time CO2 0.0001533, CH4 0.03002).
+        StrebCase{ "A1", 1e5, 298, 20e-6, false, 4100.0, 1.054,
+                   0.047, 0.24, kNotUsed, 9.4, 0.002, 0.034 },
+        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 after the
+        // re-fit to the measured data (README "Calibration on A3"); the CO2 front matches by construction (NRMSE y_CO2 0.03218, y_CH4 0.5001, T RMSE 7.813 K, front time CO2 0.0002302, CH4 0.09422).
+        StrebCase{ "A2", 10e5, 298, 10e-6, false, 1500.0, 0.945,
+                   0.036, 0.56, kNotUsed, 8.6, 0.002, 0.11 },
+        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 after the
+        // re-fit to the measured data (README "Calibration on A3"); the CO2 front matches by construction (NRMSE y_CO2 0.02174, y_CH4 0.03962, T RMSE 10.53 K, front time CO2 0.0003198, CH4 0.02043).
         StrebCase{ "A4", 10e5, 298, 40e-6, false, 1000.0, 0.906,
-                   0.033, 0.35, kNotUsed, 12, 0.013, 0.029 },
-        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 against the
-        // data re-digitised from the symbols, deck unchanged (calibrated on the earlier files) (NRMSE y_CO2 0.04599, y_CH4 0.3208, T RMSE 11.22 K, front time CO2 0.01456, CH4 0.1298).
-        StrebCase{ "A5", 25e5, 298, 20e-6, false, 750.0, 0.978,
-                   0.051, 0.36, kNotUsed, 13, 0.017, 0.15 },
-        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 against the
-        // data re-digitised from the symbols, deck unchanged (calibrated on the earlier files) (NRMSE y_CO2 0.06276, y_CH4 0.3665, T RMSE 8.461 K, front time CO2 0.01694, CH4 0.05776).
-        StrebCase{ "A6", 10e5, 318.15, 20e-6, false, 1050.0, 0.965,
-                   0.07, 0.41, kNotUsed, 9.4, 0.019, 0.064 },
-        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 against the
-        // data re-digitised from the symbols, deck unchanged (calibrated on the earlier files) (NRMSE y_CO2 0.07096, y_CH4 0.3464, T RMSE 8.148 K, front time CO2 0.02189, CH4 0.03929).
-        StrebCase{ "A7", 10e5, 338.15, 20e-6, false, 1100.0, 0.995,
-                   0.079, 0.39, kNotUsed, 9, 0.025, 0.044 },
-        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 against the
-        // data re-digitised from the symbols, deck unchanged (calibrated on the earlier files) (NRMSE y_CO2 0.04119, y_CH4 0.1541, y_H2 0.1042, T RMSE 8.441 K, front time CO2 0.003277, CH4 0.09188).
-        StrebCase{ "B1", 1e5, 298, 20e-6, true, 10400.0, 1.057,
-                   0.046, 0.17, 0.12, 9.3, 0.0037, 0.11 },
-        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 against the
-        // data re-digitised from the symbols, deck unchanged (calibrated on the earlier files) (NRMSE y_CO2 0.04782, y_CH4 0.2933, y_H2 0.1511, T RMSE 15.63 K, front time CO2 0.008493, CH4 0.1731).
-        StrebCase{ "B2", 10e5, 298, 10e-6, true, 3350.0, 0.887,
-                   0.053, 0.33, 0.17, 18, 0.0094, 0.2 },
+                   0.024, 0.044, kNotUsed, 12, 0.002, 0.023 },
+        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 after the
+        // re-fit to the measured data (README "Calibration on A3"); the CO2 front matches by construction (NRMSE y_CO2 0.04462, y_CH4 0.2027, T RMSE 10.7 K, front time CO2 0.0002799, CH4 0.06468).
+        StrebCase{ "A5", 25e5, 298, 20e-6, false, 750.0, 0.969,
+                   0.05, 0.23, kNotUsed, 12, 0.002, 0.072 },
+        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 after the
+        // re-fit to the measured data (README "Calibration on A3"); the CO2 front matches by construction (NRMSE y_CO2 0.02536, y_CH4 0.1276, T RMSE 8.543 K, front time CO2 0.0002434, CH4 0.004444).
+        StrebCase{ "A6", 10e5, 318.15, 20e-6, false, 1050.0, 0.968,
+                   0.028, 0.15, kNotUsed, 9.4, 0.002, 0.0049 },
+        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 after the
+        // re-fit to the measured data (README "Calibration on A3"); the CO2 front matches by construction (NRMSE y_CO2 0.01816, y_CH4 0.1874, T RMSE 8.42 K, front time CO2 0.0002786, CH4 0.02197).
+        StrebCase{ "A7", 10e5, 338.15, 20e-6, false, 1100.0, 1.002,
+                   0.02, 0.21, kNotUsed, 9.3, 0.002, 0.025 },
+        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 after the
+        // re-fit to the measured data (README "Calibration on A3"); the CO2 front matches by construction (NRMSE y_CO2 0.03346, y_CH4 0.1558, y_H2 0.1039, T RMSE 8.674 K, front time CO2 0.0004812, CH4 0.09715).
+        StrebCase{ "B1", 1e5, 298, 20e-6, true, 10400.0, 1.059,
+                   0.037, 0.18, 0.12, 9.6, 0.002, 0.11 },
+        // Tolerances = measured error x 1.1, rounded up; front times at least 0.002. Measured 2026-11-30 after the
+        // re-fit to the measured data (README "Calibration on A3"); the CO2 front matches by construction (NRMSE y_CO2 0.01254, y_CH4 0.2852, y_H2 0.1108, T RMSE 16.6 K, front time CO2 0.0002753, CH4 0.1558).
+        StrebCase{ "B2", 10e5, 298, 10e-6, true, 3350.0, 0.889,
+                   0.014, 0.32, 0.13, 19, 0.002, 0.18 },
       };
       for (const auto& c : cases)
         if (c.name == name) return c;

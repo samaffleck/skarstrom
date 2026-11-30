@@ -102,8 +102,8 @@
                                                                 },
                                                                 "Capacity_Factor_Mode": 0,
                                                                 "Mass_Transfer_Coefficient": {
-                                                                    "Value": 0.0592,
-                                                                    "Expression": "0.0592",
+                                                                    "Value": 0.067,
+                                                                    "Expression": "0.067",
                                                                     "DisplayUnitIndex": 0
                                                                 },
                                                                 "Activation_Energy": {
@@ -375,8 +375,8 @@
                                                                 },
                                                                 "Capacity_Factor_Mode": 0,
                                                                 "Mass_Transfer_Coefficient": {
-                                                                    "Value": 0.137,
-                                                                    "Expression": "0.137",
+                                                                    "Value": 0.2,
+                                                                    "Expression": "0.2",
                                                                     "DisplayUnitIndex": 0
                                                                 },
                                                                 "Activation_Energy": {
@@ -1296,8 +1296,8 @@
                                             "cereal_class_version": 0
                                         },
                                         "Wall_Ambient_Heat_Transfer_Coefficient": {
-                                            "Value": 49.7,
-                                            "Expression": "49.7",
+                                            "Value": 44.2,
+                                            "Expression": "44.2",
                                             "DisplayUnitIndex": 0
                                         }
                                     }
@@ -1358,8 +1358,8 @@
                         "Domain": {
                             "Number_Of_Cells": 40,
                             "Length": {
-                                "Value": 0.2922020450139686,
-                                "Expression": "0.2922020450139686",
+                                "Value": 0.08868949394438061,
+                                "Expression": "0.08868949394438061",
                                 "DisplayUnitIndex": 0
                             }
                         },
@@ -1858,24 +1858,24 @@
                                 "Cycle_Endpoint_Summary": {
                                     "cereal_class_version": 1,
                                     "Is_Valid": true,
-                                    "Total_Moles": 10.008493487830604,
-                                    "Average_Temperature": 306.318707843781,
+                                    "Total_Moles": 10.036317296302043,
+                                    "Average_Temperature": 306.6827735362884,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.040435931893667269
+                                            "value": 0.041775979431547229
                                         },
                                         {
                                             "key": "Methane",
-                                            "value": 0.056127825563979858
+                                            "value": 0.056309348840434637
                                         },
                                         {
                                             "key": "Hydrogen",
-                                            "value": 0.8799474788814644
+                                            "value": 0.8824682494829325
                                         },
                                         {
                                             "key": "Helium",
-                                            "value": 0.02348876366088853
+                                            "value": 0.019446422245085739
                                         }
                                     ],
                                     "Source_Cycle_Index": 0
@@ -1966,8 +1966,8 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 11.993175792578488,
-                                                        "Average_Temperature": 298.0000000000013,
+                                                        "Total_Moles": 12.020220135879896,
+                                                        "Average_Temperature": 298.0000000000006,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "Helium",
@@ -1975,15 +1975,15 @@
                                                             },
                                                             {
                                                                 "key": "Hydrogen",
-                                                                "value": 0.7500000000000018
+                                                                "value": 0.7500000000000004
                                                             },
                                                             {
                                                                 "key": "Methane",
-                                                                "value": 0.049999999999999659
+                                                                "value": 0.049999999999999929
                                                             },
                                                             {
                                                                 "key": "CarbonDioxide",
-                                                                "value": 0.19999999999999863
+                                                                "value": 0.1999999999999997
                                                             }
                                                         ],
                                                         "Source_Cycle_Index": 0
@@ -2008,8 +2008,8 @@
                                                                     "data": {
                                                                         "value0": {},
                                                                         "Constant_Value": {
-                                                                            "Value": 0.000008870000000000002,
-                                                                            "Expression": "8.870000000000001e-06",
+                                                                            "Value": 0.000008890000000000002,
+                                                                            "Expression": "8.890000000000001e-06",
                                                                             "DisplayUnitIndex": 0
                                                                         }
                                                                     }

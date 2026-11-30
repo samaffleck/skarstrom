@@ -256,8 +256,8 @@ the quantity named in the header, comma-separated, sorted by time.
   regulators and sensors (Table 1, footnote c). The paper models both pipes as
   isothermal plug flow, the downstream one at column pressure up to the BPR
   and at ambient pressure after it (Sect. 3.2). The decks model the
-  downstream line as one plug-flow volume at column pressure (0.142 L, fitted
-  on A3 against the earlier files) and have no upstream delay. The upstream
+  downstream line as one plug-flow volume at column pressure (0.0431 L, fitted
+  on A3 against these files on 2026-11-30) and have no upstream delay. The upstream
   pipe delays the arrival of the feed, and so also the thermocouple fronts, by
   its volume over the feed flow: about 0.08 L / 20 cm³/s = 4 s for A3.
 - **Thermocouples on the centre line.** The paper says its simulated
@@ -273,6 +273,6 @@ the quantity named in the header, comma-separated, sorted by time.
 
 ## Open items
 
-- None for the data themselves. The calibration, flow factors and tolerances
-  of `core/test/papers/streb_2021/` were derived from the earlier files and
-  must be re-run on these (see that README).
+- None for the data themselves. The A3 calibration and the flow factors of
+  `core/test/papers/streb_2021/` were re-fitted to these files on 2026-11-30;
+  the tolerances and the IAST comparison follow (see that README).

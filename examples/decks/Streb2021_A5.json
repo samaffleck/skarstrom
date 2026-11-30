@@ -102,8 +102,8 @@
                                                                 },
                                                                 "Capacity_Factor_Mode": 0,
                                                                 "Mass_Transfer_Coefficient": {
-                                                                    "Value": 0.0592,
-                                                                    "Expression": "0.0592",
+                                                                    "Value": 0.067,
+                                                                    "Expression": "0.067",
                                                                     "DisplayUnitIndex": 0
                                                                 },
                                                                 "Activation_Energy": {
@@ -284,8 +284,8 @@
                                                                 },
                                                                 "Capacity_Factor_Mode": 0,
                                                                 "Mass_Transfer_Coefficient": {
-                                                                    "Value": 0.137,
-                                                                    "Expression": "0.137",
+                                                                    "Value": 0.2,
+                                                                    "Expression": "0.2",
                                                                     "DisplayUnitIndex": 0
                                                                 },
                                                                 "Activation_Energy": {
@@ -1038,8 +1038,8 @@
                                             "cereal_class_version": 0
                                         },
                                         "Wall_Ambient_Heat_Transfer_Coefficient": {
-                                            "Value": 49.7,
-                                            "Expression": "49.7",
+                                            "Value": 44.2,
+                                            "Expression": "44.2",
                                             "DisplayUnitIndex": 0
                                         }
                                     }
@@ -1100,8 +1100,8 @@
                         "Domain": {
                             "Number_Of_Cells": 40,
                             "Length": {
-                                "Value": 0.2922020450139686,
-                                "Expression": "0.2922020450139686",
+                                "Value": 0.08868949394438061,
+                                "Expression": "0.08868949394438061",
                                 "DisplayUnitIndex": 0
                             }
                         },
@@ -1567,20 +1567,20 @@
                                 "Cycle_Endpoint_Summary": {
                                     "cereal_class_version": 1,
                                     "Is_Valid": true,
-                                    "Total_Moles": 12.708985600082011,
-                                    "Average_Temperature": 328.46406858199318,
+                                    "Total_Moles": 12.574071050325914,
+                                    "Average_Temperature": 329.8009231180145,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.42019603787444378
+                                            "value": 0.4231138567617323
                                         },
                                         {
                                             "key": "Methane",
-                                            "value": 0.5335598376737302
+                                            "value": 0.5380819643366246
                                         },
                                         {
                                             "key": "Helium",
-                                            "value": 0.046244124451826098
+                                            "value": 0.03880417890164317
                                         }
                                     ],
                                     "Source_Cycle_Index": 0
@@ -1663,8 +1663,8 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 14.802695357274965,
-                                                        "Average_Temperature": 297.9999999999999,
+                                                        "Total_Moles": 14.66647118585563,
+                                                        "Average_Temperature": 298.00000000000076,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "Helium",
@@ -1701,8 +1701,8 @@
                                                                     "data": {
                                                                         "value0": {},
                                                                         "Constant_Value": {
-                                                                            "Value": 0.000019560000000000004,
-                                                                            "Expression": "1.9560000000000002e-05",
+                                                                            "Value": 0.00001938,
+                                                                            "Expression": "1.938e-05",
                                                                             "DisplayUnitIndex": 0
                                                                         }
                                                                     }
