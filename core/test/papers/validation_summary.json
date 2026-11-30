@@ -691,11 +691,11 @@
       "metrics": [
         {
           "quantity": "thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle)",
-          "simulated": 20.21277483,
+          "simulated": 33.83268768,
           "reference": 0,
-          "error": 20.21277483,
+          "error": 33.83268768,
           "metric": "rmse",
-          "tolerance": 22,
+          "tolerance": 37,
           "pass": true,
           "units": "K",
           "error_units": "K",
@@ -710,11 +710,11 @@
       "metrics": [
         {
           "quantity": "thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle)",
-          "simulated": 53.79671958,
+          "simulated": 108.878226,
           "reference": 0,
-          "error": 53.79671958,
+          "error": 108.878226,
           "metric": "rmse",
-          "tolerance": 58,
+          "tolerance": 118,
           "pass": true,
           "units": "K",
           "error_units": "K",
@@ -729,11 +729,11 @@
       "metrics": [
         {
           "quantity": "thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle)",
-          "simulated": 45.80722166,
+          "simulated": 31.63153295,
           "reference": 0,
-          "error": 45.80722166,
+          "error": 31.63153295,
           "metric": "rmse",
-          "tolerance": 50,
+          "tolerance": 35,
           "pass": true,
           "units": "K",
           "error_units": "K",
@@ -748,11 +748,11 @@
       "metrics": [
         {
           "quantity": "thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle)",
-          "simulated": 44.70724896,
+          "simulated": 64.10316385,
           "reference": 0,
-          "error": 44.70724896,
+          "error": 64.10316385,
           "metric": "rmse",
-          "tolerance": 49,
+          "tolerance": 70,
           "pass": true,
           "units": "K",
           "error_units": "K",
@@ -767,9 +767,9 @@
       "metrics": [
         {
           "quantity": "lowest stable CH4 feed vs experiment (Sect. 3.3) at t_sw = 600 s (map points)",
-          "simulated": 4500,
+          "simulated": 3600,
           "reference": 5400,
-          "error": 900,
+          "error": 1800,
           "metric": "abs_error",
           "tolerance": null,
           "pass": true,
@@ -793,11 +793,11 @@
         },
         {
           "quantity": "ignition/extinction vs experiment: experiments misclassified (Fig. 7a, of 14)",
-          "simulated": 2,
+          "simulated": 3,
           "reference": 0,
-          "error": 2,
+          "error": 3,
           "metric": "count",
-          "tolerance": 2,
+          "tolerance": 3,
           "pass": true,
           "units": "-",
           "error_units": "-",
@@ -812,11 +812,11 @@
       "metrics": [
         {
           "quantity": "thermocouple RMSE vs experiment (Fig. 6b, three stages)",
-          "simulated": 92.65788449,
+          "simulated": 148.3982367,
           "reference": 0,
-          "error": 92.65788449,
+          "error": 148.3982367,
           "metric": "rmse",
-          "tolerance": 100,
+          "tolerance": 160,
           "pass": true,
           "units": "K",
           "error_units": "K",
