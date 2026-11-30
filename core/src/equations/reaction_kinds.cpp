@@ -347,6 +347,18 @@ namespace adsim {
     return {out.begin(), out.end()};
   }
 
+  std::vector<std::string> ExpressionRate::GasNames() const {
+    std::set<std::string> out;
+    for (const auto& id : Identifiers(expression_.GetExpr())) {
+      for (const std::string prefix : {"p_", "c_", "y_"}) {
+        if (id.size() > prefix.size() && id.compare(0, prefix.size(), prefix) == 0 &&
+            std::isupper(static_cast<unsigned char>(id[prefix.size()])))
+          out.insert(id.substr(prefix.size()));
+      }
+    }
+    return {out.begin(), out.end()};
+  }
+
   bool ExpressionRate::UsesComponent(const std::string& key) const {
     const std::string& e = expression_.GetExpr();
     const bool adsorbed = IsAdsorbed(key);
