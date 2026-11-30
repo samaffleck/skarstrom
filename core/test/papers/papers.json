@@ -221,6 +221,19 @@
         "At the column exit the bed reaches 90.1 % of its humid Toth capacity by the end of adsorption (paper: 90 %), and that capacity is 2.052 mol/kg against the paper's 2.02.",
         "Cycle B's peak production is 5.6 % below cycle A's (paper: 9 %) and its specific thermal energy at the peak 90 % below (paper: 70 %). Over the t4 range of the figure captions (up to 6100 s) the gaps are 10.8 % and 85 %; counting the bed-side term of Eq. 18 as well brings the thermal gap to 78 %. The paper's specific thermal energy definition and t4 range are ambiguous, so R6 stays an open disagreement."
       ]
+    },
+    {
+      "id": "ferru_2026",
+      "label": "Ferru et al. (2026)",
+      "citation": "N. Ferru, N. Antunes Morgado, A. Bardow, M. Mazzotti, Leveraging the phase change of water for energy efficient direct air capture, Chemical Engineering Journal 535 (2026) 175574.",
+      "doi": "10.1016/j.cej.2026.175574",
+      "system": "Direct air capture (400 ppm CO2, humid air) on an amine-alumina monolith: latent-heat TVSA with direct steam heating at 300 mbar and vacuum water desorption for cooling; steam onto a cold monolith with condensation (Sect. 4.2)",
+      "reference_kind": "paper's simulation results (Table 2 and the text of Sects. 2.3 and 4.2.2); a model-to-model comparison. The engine's condensation model is not validated against measured in-bed condensation.",
+      "findings": [
+        "Model to model: the paper prints no measured value, and the engine's liquid hold-up is not validated against measured in-bed condensation (no open dataset with measured in-bed condensate is known). Not to be confused with Ferré et al. (2026), biogas PVSA.",
+        "Steam onto a cold monolith above the condensation threshold (x_loss = 2.0): the hold-up leaves a persistent film of 5.8 % of the solid pore volume (paper: about 6 %), the bed behind the front sits at 57.80 C (saturated steam at 180 mbar, paper 57.8 C) and the CO2 pulse reaches 163 mbar (paper: about 160). Below the threshold (x_loss = 0.5) no condensate is left, as in the paper, but the paper's transient pulse of about 4 % does not form with the paper's transport coefficients; it forms with a slower water uptake.",
+        "The full cycle is limited by the CO2 isotherm form: the paper uses CATSO, which the engine does not have. With WADST the CO2 stays on the sorbent under steam (94 % low); with the dry Toth site alone it is 31 % low, while the specific water loss agrees to 1.2 % and T_D,max is 6 K low. The hold-up stays at zero in the reference cycle, as the paper assumes, but the engine leaves 48 mol/m3 at RH 90 %."
+      ]
     }
   ]
 }

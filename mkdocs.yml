@@ -109,4 +109,5 @@ nav:
       - Adsorbent Library: adsorbent-library.md
   - Validation:
       - Validation: validation.md
+      - Steam Regeneration: steam-regeneration-validation.md
       - Verification: verification.md
