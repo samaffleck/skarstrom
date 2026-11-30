@@ -18,8 +18,9 @@
 //    saturation, and the film grows in every cell;
 //  * at the end the gas is saturated at the wall temperature;
 //  * moles of water condensed + moles in the gas = the initial moles;
-//  * the wall's temperature rise carries the latent heat, to first order
-//    (wall + film + bed heat capacity) dT = Dh_v dn;
+//  * the wall's temperature rise carries the heat of condensation, to first
+//    order (wall + film + bed heat capacity) dT = (Dh_v - R T) dn (a rigid
+//    cell: the internal energy of vaporisation);
 //  * the energy of the whole closed system (ideal gas U = H - R T, inert
 //    solid, wall, and the film as a liquid of enthalpy h_v(T_w) - Dh_v(T_w))
 //    is conserved.
@@ -192,9 +193,10 @@ namespace adsim {
                 s1.energy - s0.energy, (s1.energy - s0.energy) / latent);
     EXPECT_NEAR(s1.energy - s0.energy, 0.0, 2e-3 * latent);
 
-    // First order: the wall (with its film) and the bed take the latent heat
-    // and the gas's sensible heat; with the bed's tiny heat capacity, the wall
-    // temperature rise is Dh_v dn + Q_sensible = (C_wall + L Cp_L A) dT_w.
+    // First order: the wall (with its film) takes the heat of condensation
+    // and the gas's sensible heat. In a rigid closed cell a mole condensed
+    // releases Dh_v - R T (the gas also loses the flow work R T of the vapour
+    // it gives up), so (C_wall + L Cp_L A) dT_w = (Dh_v - R T) dn - C_bed dT.
     double C_wall = 0.0, C_bed_dT = 0.0;
     for (size_t i = 1; i + 1 < Prows[last].size(); ++i) {
       C_wall += WallCellVolume(dom, i) * dom.rho_w[i] * dom.Cpw[i];
@@ -209,11 +211,17 @@ namespace adsim {
     double dTw = 0.0;
     for (size_t i = 1; i + 1 < Twrows[last].size(); ++i) dTw += (Twrows[last][i] - Twrows[0][i]) / kCells;
     EXPECT_GT(dTw, 0.1) << "the wall did not warm";
-    EXPECT_NEAR(C_wall * dTw, latent - C_bed_dT, 0.03 * latent);
+    const double expected = n_cond * (WaterLatentHeat(Tw0) - kR * Tw0) - C_bed_dT;
+    std::printf("  wall heat %.4e J, expected to first order %.4e J\n", C_wall * dTw, expected);
+    EXPECT_NEAR(C_wall * dTw, expected, 0.01 * std::abs(expected));
   }
 
-  // Wall at the gas temperature, gas supersaturated there: the literal
-  // first-order statement, Dh_v dn = (C_wall + L Cp_L A + C_bed) dT.
+  // Wall at the gas temperature, gas supersaturated there: the first-order
+  // statement (Dh_v - R T) dn = (C_wall + L Cp_L A + C_bed) dT. In a rigid
+  // closed cell a mole condensed releases its internal energy of
+  // vaporisation, Dh_v - R T: the remaining gas loses the flow work R T of the
+  // vapour it gives up (the gas temperature equation carries it as the
+  // pressure work et dP/dt).
   TEST_F(WallLiquidFilmTest, LatentHeatWarmsTheWallToFirstOrder) {
     data.info.title = "Validation: wall film latent heat";
     BuildColumn(/*hi=*/20.0, /*ho=*/0.0, /*solid_cp=*/10.0);
@@ -247,8 +255,9 @@ namespace adsim {
       dT += (Tw[last][i] - T0) / kCells;
       EXPECT_NEAR(T[last][i], Tw[last][i], 0.05);  // gas and wall have equilibrated
     }
-    std::printf("  dn %.4e mol, dT %.4f K, C dT %.4e J, Dh dn %.4e J\n", dn, dT, C * dT, WaterLatentHeat(T0) * dn);
-    EXPECT_NEAR(C * dT, WaterLatentHeat(T0) * dn, 0.02 * WaterLatentHeat(T0) * dn);
+    const double released = (WaterLatentHeat(T0) - kR * T0) * dn;
+    std::printf("  dn %.4e mol, dT %.4f K, C dT %.4e J, (Dh - RT) dn %.4e J\n", dn, dT, C * dT, released);
+    EXPECT_NEAR(C * dT, released, 0.01 * released);
     EXPECT_NEAR(s1.energy - s0.energy, 0.0, 2e-3 * WaterLatentHeat(T0) * dn);
   }
 
@@ -271,7 +280,6 @@ namespace adsim {
     AddPressureOutletBC(CreateConstantBoundaryValue(1.0e5), BoundaryLocation::TOP, "Purge",
                         {{"Nitrogen", 1.0}, {"Water", 0.0}});
     ConfigureCycle(1);
-    data.cycle.number_of_cycles = 1;
     data.settings.css.method_ = CSSMethod::NONE;
 
     Simulation sim;

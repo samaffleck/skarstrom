@@ -176,9 +176,17 @@ namespace {
     EXPECT_DOUBLE_EQ(b.fluid.wall_film_.rate_multiplier.Get(), 2.5);
     EXPECT_DOUBLE_EQ(b.fluid.wall_film_.evaporation_holdup.Get(), 4e-3);
     EXPECT_DOUBLE_EQ(b.ic.wall_liquid_film.Get(), 0.125);
-    std::string again;
-    SaveToString(b, again);
-    EXPECT_EQ(json, again);
+    // A second load and save changes nothing (the first load also normalises
+    // unrelated parts of a freshly built deck, as every load does).
+    std::string once, twice;
+    b.info.sim_version = 0;  // the save stamps the engine's deck version
+    SaveToString(b, once);
+    UserData c;
+    LoadFromString(c, once);
+    c.info.sim_version = 0;
+    SaveToString(c, twice);
+    EXPECT_EQ(once, twice);
+    EXPECT_TRUE(c.fluid.wall_film_.Enabled("Water"));
   }
 
   // A deck from before the film (Fluid 4, InitialConditions 3) loads with it off.
