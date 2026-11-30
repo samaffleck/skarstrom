@@ -24,10 +24,13 @@
 // built on DustyGasKeyDiffusivity: the path frozen at the surface slopes, the
 // stoichiometric line with the DGM D_eff(C_A), and (set iv) one flux ratio
 // for the whole solid from the surface net production rates.
-//  - PelletReference.Subset (fast): 24 points; asserts the asymptotes.
+//  - PelletReference.Subset (fast): 24 points; convergence and closure.
+//  - PelletReference.Asymptotes (fast) and PelletReferenceMap.Asymptotes
+//    (slow, every radius, pressure, composition and transport): dusty_gas
+//    against the reference where the reduction is exact (AsymptoteTolerance).
 //  - PelletReferenceMap.FullGrid (slow): every point; writes
-//    Results/pellet_reference/{grid.csv, summary.md}; asserts the asymptotes,
-//    convergence and closure.
+//    Results/pellet_reference/{grid.csv, summary.md}; asserts convergence,
+//    closure and the slab asymptote.
 
 #include <algorithm>
 #include <array>
@@ -828,9 +831,20 @@ TEST(PelletReference, LinearReversibleIsTheThieleMode) {
 
 // ---- the map -----------------------------------------------------------------------------
 
-bool Asymptote(const PointResult& r) {
-  return r.spec.set != Set::IV && r.spec.transport != PelletTransport::FinePore &&
-         (r.spec.phi <= 0.1 || r.spec.phi >= 30.0);
+// The limits where the dusty-gas reduction of one reaction is exact, and the
+// tolerance there (sets i-iii, full and isobaric transport). The
+// generalised-modulus interpolation error goes to zero as phi^2 at small phi
+// and as 1/phi at large phi in spheres and cylinders (their shape functions
+// carry the curvature correction of a first-order rate); in a slab it
+// vanishes at large phi. At phi = 0.1 and 30 it is up to 2e-3 in curved
+// pellets (set ii, stoichiometric): reported in docs/reactions.md, not
+// asserted. 0 = not asserted.
+double AsymptoteTolerance(const PointSpec& s) {
+  if (s.set == Set::IV || s.transport == PelletTransport::FinePore) return 0.0;
+  if (s.phi <= 0.01) return 1e-4;
+  if (s.phi >= 100.0) return 1e-3;
+  if (s.shape == Shape::Slab && s.phi >= 30.0) return 1e-5;
+  return 0.0;
 }
 
 void CheckPoint(const PointResult& r) {
@@ -840,11 +854,35 @@ void CheckPoint(const PointResult& r) {
                             TransportName(r.spec.transport);
   ASSERT_TRUE(r.converged) << where << ": " << r.message;
   EXPECT_LT(r.closure, 1e-6) << where;
-  if (Asymptote(r)) {
+  if (const double tol = AsymptoteTolerance(r.spec); tol > 0.0) {
     const auto& rr = r.reactions[0];
-    EXPECT_NEAR(Rel(rr.eta_dgm[2], rr.eta_ref), 0.0, 1e-3) << where << ": eta_ref " << rr.eta_ref << " dusty_gas "
-                                                           << rr.eta_dgm[2];
+    EXPECT_NEAR(Rel(rr.eta_dgm[2], rr.eta_ref), 0.0, tol) << where << ": eta_ref " << rr.eta_ref << " dusty_gas "
+                                                          << rr.eta_dgm[2];
   }
+}
+
+// The asymptotes phi = 0.01 and 100 for sets i-iii in every shape.
+std::vector<PointSpec> AsymptotePoints(bool full) {
+  std::vector<PointSpec> out;
+  const std::vector<double> radii = full ? std::vector<double>{2.0, 5.0, 20.0, 100.0, 1000.0} : std::vector<double>{20.0};
+  const std::vector<double> pressures = full ? std::vector<double>{1.0, 5.0, 30.0} : std::vector<double>{30.0};
+  const std::vector<PelletTransport> transports =
+      full ? std::vector<PelletTransport>{PelletTransport::Full, PelletTransport::Isobaric}
+           : std::vector<PelletTransport>{PelletTransport::Full};
+  for (Set set : {Set::I, Set::II, Set::III}) {
+    std::vector<Composition> comps{Composition::Stoichiometric};
+    if (full) {
+      comps = {Composition::Stoichiometric, Composition::Dilute, Composition::HalfConverted};
+      if (set == Set::III) comps.push_back(Composition::NearEquilibrium);
+    }
+    for (Shape sh : {Shape::Sphere, Shape::Cylinder, Shape::Slab})
+      for (double r : radii)
+        for (double P : pressures)
+          for (Composition c : comps)
+            for (PelletTransport tr : transports)
+              for (double phi : {0.01, 100.0}) out.push_back({set, sh, r, P, c, phi, tr});
+  }
+  return out;
 }
 
 std::vector<PointSpec> FastSubset() {
@@ -893,6 +931,10 @@ std::vector<PointResult> EvaluateAll(const std::vector<PointSpec>& specs) {
 
 TEST(PelletReference, Subset) {
   for (const auto& r : EvaluateAll(FastSubset())) CheckPoint(r);
+}
+
+TEST(PelletReference, Asymptotes) {
+  for (const auto& r : EvaluateAll(AsymptotePoints(false))) CheckPoint(r);
 }
 
 // ---- outputs -----------------------------------------------------------------------------
@@ -1052,6 +1094,10 @@ std::string Summary(const std::vector<PointResult>& rs) {
     }
   }
   return os.str();
+}
+
+TEST(PelletReferenceMap, Asymptotes) {
+  for (const auto& r : EvaluateAll(AsymptotePoints(true))) CheckPoint(r);
 }
 
 TEST(PelletReferenceMap, FullGrid) {
