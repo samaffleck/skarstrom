@@ -21,6 +21,7 @@
 #include "adsim/solver/newton_krylov.h"
 #include "adsim/solver/log.h"
 #include "adsim/solver/kpis.h"
+#include "adsim/solver/kpi_history.h"
 #include "adsim/objects/reactor.h"
 
 
@@ -65,6 +66,15 @@ namespace adsim {
   bool CyclicSteadyState::NegligibleThroughput(double component_moles_in, double total_moles_in) {
     return component_moles_in < std::max(kNegligibleThroughputAbsolute,
                                          kNegligibleThroughputFraction * total_moles_in);
+  }
+
+  bool CyclicSteadyState::NegligibleThroughput(double component_moles_in, double total_moles_in,
+                                               double trace_floor) {
+    if (!(trace_floor > 0.0) || !std::isfinite(trace_floor))
+      return NegligibleThroughput(component_moles_in, total_moles_in);
+    // Never above the two-argument rule: a component tested before stays tested.
+    const double relative = std::min(kNegligibleThroughputFraction * total_moles_in, trace_floor);
+    return component_moles_in < std::max(kNegligibleThroughputAbsolute, relative);
   }
 
   int CyclicSteadyState::TrailingPasses(int cycle_index, int required,
@@ -387,6 +397,7 @@ namespace adsim {
       total_moles_in += b.in;
     }
 
+    const auto& x_refs = logger.sys_data.reference_mole_fraction;
     double max_error = 0.0;
     for (size_t i = 0; i < components.size(); ++i) {
       const Balance& b = balances[i];
@@ -399,8 +410,16 @@ namespace adsim {
       // what the reactions made (CycleMassBalanceError, kpi_history.h). A
       // product that enters only as a trace is measured against its
       // production, not against the trace; a reactant against its inflow.
+      // A trace component of a liquid deck (one with a reference mole
+      // fraction) is measured against its own scale, by the floor of the
+      // run-health cycle balance (TraceBalanceFloor), so a 1 ng/L solute
+      // is tested. A gas deck has no references: the rule is unchanged.
       const double supplied = b.in + std::max(b.generated, 0.0);
-      if (NegligibleThroughput(supplied, total_moles_in)) {
+      const auto x_ref = x_refs.find(components[i]);
+      const bool negligible = x_ref == x_refs.end()
+          ? NegligibleThroughput(supplied, total_moles_in)
+          : NegligibleThroughput(supplied, total_moles_in, TraceBalanceFloor(x_ref->second, total_moles_in));
+      if (negligible) {
         result.untested_components.push_back(components[i]);
         continue;
       }

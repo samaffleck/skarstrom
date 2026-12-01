@@ -278,9 +278,15 @@ namespace adsim {
       for (double v : b->endpoint_in)
         if (std::isfinite(v)) total_entered += std::max(v, 0.0);
     }
-    const double trace_floor = kCycleBalanceTraceFloor * r->second * total_entered;
+    const double trace_floor = TraceBalanceFloor(r->second, total_entered);
     // Never above the inventory floor: a component checked before stays checked.
     return trace_floor > 0.0 ? std::min(inventory_floor, trace_floor) : inventory_floor;
+  }
+
+  double TraceBalanceFloor(double reference_mole_fraction, double total_entered) {
+    if (!(reference_mole_fraction > 0.0) || !std::isfinite(reference_mole_fraction))
+      return std::numeric_limits<double>::quiet_NaN();
+    return kCycleBalanceTraceFloor * reference_mole_fraction * total_entered;
   }
 
   double CycleMassBalanceError(const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,

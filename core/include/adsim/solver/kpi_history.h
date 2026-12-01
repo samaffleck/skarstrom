@@ -231,6 +231,12 @@ namespace adsim {
   inline constexpr double kCycleBalanceTraceFloor = 1e-6;
   double CycleBalanceFloor(const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
                            const std::string& component, double inventory);
+  // The trace part of that floor on plain numbers: kCycleBalanceTraceFloor *
+  // x_ref * total_entered [mol], where total_entered is the moles of all
+  // components that entered over the cycle. NaN when x_ref is not a positive
+  // finite number (no trace reference). The per-component CSS balance
+  // (CyclicSteadyState::NegligibleThroughput) uses the same rule.
+  double TraceBalanceFloor(double reference_mole_fraction, double total_entered);
   // With the default integration (the quadratures).
   double CycleMassBalanceError(const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
                                const std::string& component);

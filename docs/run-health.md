@@ -70,7 +70,8 @@ component with a reference mole fraction $x_\text{ref}$ (its largest inlet or in
 $10^{-6}\,x_\text{ref}$ times the moles of all components that entered over the cycle. Thus a 1 ng/L solute
 (about $10^{-16}$ mol per cycle against an inventory of a few moles) is checked too. Gas decks, and liquid
 decks with trace scaling off (`settings.trace_tolerance_factor` 0 and no `fluid.component_abstol`), keep the
-inventory floor. *Changed in 0.19.*
+inventory floor. *Changed in 0.19.* The per-component CSS balance (Mass Balance (Per-Component), [Cyclic steady
+state](cyclic-steady-state.md)) uses the same trace floor, so a trace solute that this check tests is tested there too.
 
 Needs the KPI quadratures (on by default, [Performance metrics](performance-metrics.md)): without them the column inventory is
 not recorded and the check is skipped.
