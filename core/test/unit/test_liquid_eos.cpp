@@ -195,7 +195,7 @@ namespace {
   }
 
   // A deck whose Fluid is at cereal version 6 (no phase) loads as a gas and
-  // re-saves at version 7.
+  // re-saves at version 8.
   TEST(LiquidFluid, VersionSixFluidLoadsAsGasAndResaves) {
     namespace fs = std::filesystem;
     const fs::path dir = fs::temp_directory_path() / "adsim_liquid_fluid_v6";
@@ -211,16 +211,17 @@ namespace {
     const std::string key = "\"Fluid\": {";
     const size_t at = text.find(key);
     ASSERT_NE(at, std::string::npos);
-    const size_t ver = text.find("\"cereal_class_version\": 7", at);
+    const size_t ver = text.find("\"cereal_class_version\": 8", at);
     ASSERT_NE(ver, std::string::npos);
-    text.replace(ver, std::string("\"cereal_class_version\": 7").size(), "\"cereal_class_version\": 6");
+    text.replace(ver, std::string("\"cereal_class_version\": 8").size(), "\"cereal_class_version\": 6");
     for (const char* name : {"Phase", "Liquid_Reference_Temperature", "Liquid_Reference_Pressure",
                              "Liquid_Molar_Volume", "Liquid_Expansivity", "Liquid_Compressibility",
                              "Liquid_Association_Factor"})
       EXPECT_NE(text.find(std::string("\"") + name + "\"", at), std::string::npos) << name;
-    // Cut every version-7 field: from "Phase" to the end of Solute_Molar_Volume.
+    // Cut every version-7 and version-8 field: from "Phase" to the end of
+    // Component_Abstol, the last map of version 8.
     const size_t start = text.rfind(",", text.find("\"Phase\"", at));
-    const size_t sol = text.find("\"Solute_Molar_Volume\"", at);
+    const size_t sol = text.find("\"Component_Abstol\"", at);
     ASSERT_NE(sol, std::string::npos);
     const size_t close = text.find("]", sol);
     text.erase(start, close + 1 - start);
@@ -239,7 +240,7 @@ namespace {
     const std::string out = ReadText(again);
     const size_t fl = out.find(key);
     ASSERT_NE(fl, std::string::npos);
-    EXPECT_NE(out.find("\"cereal_class_version\": 7", fl), std::string::npos);
+    EXPECT_NE(out.find("\"cereal_class_version\": 8", fl), std::string::npos);
     EXPECT_NE(out.find("\"Phase\": 0", fl), std::string::npos);
     std::error_code ec;
     fs::remove_all(dir, ec);

@@ -17,9 +17,9 @@
 #include <string>
 
 #include <gtest/gtest.h>
-#include <rapidjson/document.h>
-#include <rapidjson/stringbuffer.h>
-#include <rapidjson/writer.h>
+#include <cereal/external/rapidjson/document.h>
+#include <cereal/external/rapidjson/stringbuffer.h>
+#include <cereal/external/rapidjson/writer.h>
 
 #include "../src/pch.h"
 #include "adsim/equations/binary_diffusion_model.h"
@@ -205,8 +205,11 @@ namespace adsim {
     EXPECT_NE(err.find("Ethanol"), std::string::npos) << err;
     EXPECT_FALSE(DefineUserComponent(data, {"CO2", 0.044, "", 1e-4, 0.0}, err));
     EXPECT_NE(err.find("CarbonDioxide"), std::string::npos) << err;
-    // A hand-edited deck with the same name fails the checks.
-    data.fluid.user_components_.front().name = "nh3";
+    // A hand-edited deck with such a name fails the checks.
+    UserComponent nh3;
+    nh3.name = "nh3";
+    nh3.molar_mass = 0.017;
+    data.fluid.user_components_.push_back(nh3);
     std::string msg;
     EXPECT_FALSE(data.fluid.UserComponentChecks(msg));
     EXPECT_NE(msg.find("Ammonia"), std::string::npos) << msg;

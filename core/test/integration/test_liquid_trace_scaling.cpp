@@ -10,9 +10,12 @@
 // breaks through a water-filled bed at 1 mg/L and at 1 ng/L. The balances
 // are linear in a trace solute, so the normalised outlet c/c0 must be the
 // same curve at both feeds. With the per-component tolerances scaled to the
-// feed it is, to about 1e-4. With the scalar 1e-8 of a gas deck (s large
-// enough to hit the cap) the 1 ng/L solute, x ~ 4e-17, sits far below its
-// absolute tolerance: the error test ignores it and the curve is wrong.
+// feed it is: 2e-5 apart with a short max step that logs the front densely
+// (s from 1e-3 to 1e-8 all give about 1e-4, the time integration's own
+// error at reltol 1e-6). With the scalar 1e-8 of a gas deck (s large enough
+// to hit the cap) and the default free step control, the 1 ng/L solute,
+// x ~ 4e-17, sits far below its absolute tolerance: the error test ignores
+// it and the curve is off by 0.4.
 //
 // The front also matches the equilibrium (Henry) retention time
 // t = L / v (1 + (1 - eb) rho_s k / eb) at c/c0 = 1/2.
@@ -47,13 +50,17 @@ namespace adsim {
     static constexpr double kT = 298.15;
     static constexpr double kP = 1.0e5;
     static constexpr double kU = 1.0e-3;           // [m/s]
-    static constexpr double kStep = 600.0;         // [s]
+    static constexpr double kStep = 150.0;         // [s]
     static constexpr double kLength = 0.1;         // [m]
     static constexpr double kVoid = 0.4;
     static constexpr double kHenry = 2.0e-4;       // [m3/kg]
     static constexpr double kSolidDensity = 1000.0;
 
     // The feed mole fraction of a mass concentration [kg/m3] at (T0, P0).
+    // A short maximum step: both runs log the front densely, so comparing
+    // them by linear interpolation adds no error of its own.
+    double max_step_ = 0.25;
+
     static double FeedX(double c_mass) { return c_mass * kV0 / kMolarMass; }
 
     void Build(double feed_x, double factor) {
@@ -89,6 +96,7 @@ namespace adsim {
       AddPressureOutletBC(CreateConstantBoundaryValue(kP), BoundaryLocation::TOP, "Feed", { {kWater, 1.0} });
       ConfigureCycle(1);
       data.settings.css.method_ = CSSMethod::NONE;
+      data.settings.max_step = max_step_;
 
       std::string err;
       ASSERT_TRUE(DefineUserComponent(data, {kSolute, kMolarMass, "C8HF15O2", 0.0, 5e-10}, err)) << err;
@@ -160,7 +168,9 @@ namespace adsim {
     const Curve ng = Run(FeedX(1e-9), IDASettings::kDefaultTraceToleranceFactor);   // 1 ng/L
     const double gap = Gap(mg, ng);
     std::cout << "[LiquidTraceScaling] max |c/c0 (1 mg/L) - c/c0 (1 ng/L)| = " << gap << std::endl;
-    EXPECT_LT(gap, 1e-4);
+    // The two runs take different steps; their difference is the time
+    // integration's own (reltol 1e-6), about 1e-4 for any s from 1e-3 to 1e-8.
+    EXPECT_LT(gap, 2e-4);
 
     // The front at the equilibrium retention time.
     const double retention = 1.0 + (1.0 - kVoid) * kSolidDensity * kHenry / kVoid;
@@ -179,6 +189,10 @@ namespace adsim {
   }
 
   TEST_F(LiquidTraceScalingTest, TheScalarGasToleranceFailsAtOneNanogramPerLitre) {
+    // Free step control, the default of a deck (no max step): the error test
+    // alone sets the step, and it no longer sees the 1 ng/L solute. With a
+    // capped step the scalar tolerance would ride along unharmed.
+    max_step_ = 0.0;
     const Curve mg = Run(FeedX(1e-3), IDASettings::kDefaultTraceToleranceFactor);
     data = UserData{};
     SetUp();
@@ -186,7 +200,16 @@ namespace adsim {
     const Curve ng = Run(FeedX(1e-9), 1e30);
     const double gap = Gap(mg, ng);
     std::cout << "[LiquidTraceScaling] scalar 1e-8 at 1 ng/L: max |c/c0 error| = " << gap << std::endl;
-    EXPECT_GT(gap, 1e-2);
+    EXPECT_GT(gap, 1e-1);
+    // The scaled tolerances with the same free step control stay close
+    // (the gap is then mostly the linear interpolation between the runs'
+    // different log points on the front).
+    data = UserData{};
+    SetUp();
+    const Curve ng_scaled = Run(FeedX(1e-9), IDASettings::kDefaultTraceToleranceFactor);
+    const double scaled_gap = Gap(mg, ng_scaled);
+    std::cout << "[LiquidTraceScaling] scaled tolerances, free steps: max |c/c0 error| = " << scaled_gap << std::endl;
+    EXPECT_LT(scaled_gap, 1e-2);
   }
 
 }  // namespace adsim
