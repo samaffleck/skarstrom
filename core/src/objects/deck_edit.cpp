@@ -123,6 +123,47 @@ bool RemoveComponentFromDeck(UserData& data, const std::string& name, std::strin
   return true;
 }
 
+bool MoveComponent(UserData& data, const std::string& name, std::size_t new_index, std::string& err) {
+  auto& components = data.fluid.components_;
+  const auto it = std::find(components.begin(), components.end(), name);
+  if (it == components.end()) {
+    err = "No component " + name + " in the deck";
+    return false;
+  }
+  if (new_index >= components.size()) {
+    err = "Cannot move " + name + " to position " + std::to_string(new_index) + ": the deck has " +
+          std::to_string(components.size()) + (components.size() == 1 ? " component" : " components") +
+          " (positions 0 to " + std::to_string(components.size() - 1) + ")";
+    return false;
+  }
+  const std::size_t old_index = static_cast<std::size_t>(it - components.begin());
+  if (old_index == new_index) return true;
+  std::vector<std::string> order = components;
+  if (old_index < new_index)
+    std::rotate(order.begin() + old_index, order.begin() + old_index + 1, order.begin() + new_index + 1);
+  else
+    std::rotate(order.begin() + new_index, order.begin() + old_index, order.begin() + old_index + 1);
+  if (data.fluid.IsLiquid() && data.fluid.IsUserComponent(order.front())) {
+    err = "The user component " + order.front() + " cannot be the solvent (the first component) of the liquid: "
+          "a user component has no liquid data";
+    return false;
+  }
+  components = std::move(order);
+  // The other stores are keyed by name; only the KPI configuration follows
+  // the component order (one entry per component, in the list's order).
+  data.kpi_config.SyncToComponents(components);
+  return true;
+}
+
+bool SetSolvent(UserData& data, const std::string& name, std::string& err) {
+  if (!data.fluid.IsLiquid()) {
+    err = "A gas deck has no solvent: set fluid.phase = liquid first (to reorder the components of a gas, "
+          "move a component)";
+    return false;
+  }
+  return MoveComponent(data, name, 0, err);
+}
+
 namespace {
 
 // The user-component checks of the deck after a definition or an edit.
