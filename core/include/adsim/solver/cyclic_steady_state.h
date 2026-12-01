@@ -222,6 +222,15 @@ namespace adsim {
     static constexpr double kNegligibleThroughputFraction = 1e-12;
     static constexpr double kNegligibleThroughputAbsolute = 1e-30;  // mol
     static bool NegligibleThroughput(double component_moles_in, double total_moles_in);
+    // The same test for a trace component of a liquid deck, one with a
+    // reference mole fraction x_ref (SystemData::reference_mole_fraction):
+    // the threshold is the smaller of the rule above and trace_floor, the
+    // run-health cycle balance's trace floor (TraceBalanceFloor, kpi_history.h:
+    // 1e-6 x_ref times the moles of all components fed). A 1 ng/L solute
+    // (x_ref ~ 4e-17) is far below 1e-12 of the feed, but it is solved to its
+    // own scale, so its balance is tested. A trace_floor that is not a
+    // positive number gives the two-argument rule.
+    static bool NegligibleThroughput(double component_moles_in, double total_moles_in, double trace_floor);
     // Number of consecutive cycles ending at cycle_index (counting back to cycle
     // 0 at most) for which passes(c) is true, capped at `required`.
     static int TrailingPasses(int cycle_index, int required, const std::function<bool(int)>& passes);
