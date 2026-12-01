@@ -247,6 +247,7 @@ sim.edit.set_isotherm_kind("13X", "CarbonDioxide", "extended_dual_site_langmuir_
 sim.edit.set_mass_transfer_kind("13X", "CarbonDioxide", "ldf", "macropore_knudsen")  # keeps the tortuosity, ...
 sim.edit.set_dispersion_kind(layer, "ruthven"); sim.edit.set_pump_kind(4, "none")      # a pressure boundary's pump (endpoint 4 of Perez2019_A)
 sim.edit.connect(valve, 3); sim.edit.ensure_ids(); sim.edit.repair_connections(); sim.edit.fill_gaps()
+sim.edit.move_component("Nitrogen", 0)         # reorder the components; their settings are kept (New in 0.19)
 ```
 
 `ensure_ids()` numbers steps, endpoints and layers by first appearance and renumbers the connection pair ids 1..N, so two decks of the same structure save the same IDs. `fill_gaps()` fills every entry the run would otherwise fill in (a mole fraction per component everywhere, heat capacities, default physics on every adsorbent, empty layer compositions, KPI entries); a deck edited only through these methods already has them.

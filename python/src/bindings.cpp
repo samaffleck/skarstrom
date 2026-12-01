@@ -1539,6 +1539,8 @@ PYBIND11_MODULE(_core, m) {
         if (op == "add_layer") out = py::int_(AddLayer(d, str(0)));
         else if (op == "remove_layer") ok = RemoveLayer(d, id(0), err);
         else if (op == "move_layer") ok = MoveLayer(d, id(0), args[1].cast<int>(), err);
+        else if (op == "move_component") ok = MoveComponent(d, str(0), id(1), err);
+        else if (op == "set_solvent") ok = SetSolvent(d, str(0), err);
         else if (op == "add_step") out = py::int_(AddStep(d, str(0)));
         else if (op == "remove_step") ok = RemoveStep(d, id(0), err);
         else if (op == "duplicate_step") ret_id(DuplicateStep(d, id(0), new_id, err));

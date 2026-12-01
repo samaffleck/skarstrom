@@ -85,6 +85,26 @@ void RemoveComponentFromDeck(UserData& data, const std::string& name);
 // uses `name`.
 std::string ComponentInUseByReactions(const UserData& data, const std::string& name);
 
+// Move the component `name` to position `new_index` (0-based) of the
+// component list; the components between move up or down one place. Each
+// other per-component store of the deck is keyed by the component's name
+// (mole fractions, isotherm and rate-model parameters, heats of adsorption,
+// heat capacities, the liquid data of the fluid, user components, reaction
+// coefficients, condensation, KPI references), so it keeps its values; the
+// KPI configuration, which follows the component order, is reordered. On a
+// liquid deck the first component is the solvent, whose liquid data the run takes
+// (Fluid::SolventLiquidProperties, the association factor); the
+// fluid's liquid overrides (fluid.liquid_molar_volume and the others; 0 =
+// from the solvent) are kept as they are. Refused (false + err,
+// nothing changed) for an unknown component, `new_index` past the last
+// component, or a move that makes a user component the solvent. Moving a
+// component to its own position is a no-op that returns true.
+bool MoveComponent(UserData& data, const std::string& name, std::size_t new_index, std::string& err);
+
+// Make `name` the solvent of a liquid deck: MoveComponent(data, name, 0).
+// Refused on a gas deck (which has no solvent) and as MoveComponent.
+bool SetSolvent(UserData& data, const std::string& name, std::string& err);
+
 // ---- user components (liquid decks; Fluid::user_components_) -------------------
 
 // What defines a user component. molar_volume is V_A at the normal boiling

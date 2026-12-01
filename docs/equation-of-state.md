@@ -72,6 +72,11 @@ At the reference state the coefficients are $\beta_T$ and $\alpha_P$. A closed b
 
 **The solvent.** The first component of the deck is the solvent. It must have liquid data (see [Liquid properties and latent heat](#liquid-properties-and-latent-heat)). $v$ does not depend on composition: every component has the solvent's molar volume, and the mole fraction $x_i$ of a component in the liquid is the $y_i$ of the deck, so $c_i = x_i C$. This is accurate for a dilute solution.
 
+**Choosing the solvent.** `sim.edit.set_solvent(name)` makes another component of the deck the solvent: it moves that component to the first position. `sim.edit.move_component(name, index)` moves a component to any position (0-based) on a gas or a liquid deck. The two edits keep every setting of each component (mole fractions, isotherms, rate models, heats of adsorption, heat capacities, solute data, user components, reactions, KPIs), because the deck stores them by component name. Only the order changes. The fluid's liquid constants below keep their values: a value of 0 then takes the new solvent's data. A user component cannot become the solvent, and `set_solvent` is refused on a gas deck.
+
+!!! note "New in 0.19"
+    `sim.edit.set_solvent` and `sim.edit.move_component` (`SetSolvent` and `MoveComponent` in `deck_edit.h`).
+
 **The constants.** Each is a fluid parameter. A value of 0 (the default) takes it from the solvent's liquid data at $(T_0, P_0)$:
 
 | Parameter | Symbol | Unit | Default |
@@ -120,6 +125,9 @@ sim.add_component("Methanol")
 sim.fluid.phase = "liquid"
 sim.fluid.liquid_compressibility = 4.5e-10   # [1/Pa]; 0 takes the water data
 print(sim.fluid.phase, sim.get("fluid.liquid_compressibility"))
+sim.edit.set_solvent("Methanol")              # Methanol is now the first component and the solvent
+sim.edit.move_component("Methanol", 1)        # and back: Water is the solvent again
+print(sim.components)
 ```
 
 #### User components, trace solutes and mass units

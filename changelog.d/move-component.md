@@ -1,0 +1,2 @@
+### Added — reorder the components and choose the solvent
+- `sim.edit.move_component(name, index)` moves a component to another position of the component list, and `sim.edit.set_solvent(name)` makes a component the solvent (the first component) of a liquid deck (`MoveComponent` and `SetSolvent` in `deck_edit.h`). Every setting of each component is kept, because the deck stores them by name; the KPI configuration follows the new order. A user component cannot become the solvent, and `set_solvent` is refused on a gas deck.

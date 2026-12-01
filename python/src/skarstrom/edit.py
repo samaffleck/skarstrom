@@ -117,6 +117,23 @@ class Editor:
             fields["formula"] = str(formula)
         self._do("edit_user_component", name, fields)
 
+    # ---- components ----------------------------------------------------------------
+    def move_component(self, name: str, index: int) -> None:
+        """Move a component to position ``index`` (0-based) of the component list; the
+        components between move one place. Every setting of each component is kept (they are
+        stored by name); the KPI configuration follows the new order. On a liquid deck the
+        first component is the solvent; a move that makes a user component the solvent is
+        refused. *New in 0.19.*"""
+        index = int(index)
+        if index < 0:
+            raise ValueError(f"the component position must be 0 or more, not {index}")
+        self._do("move_component", name, index)
+
+    def set_solvent(self, name: str) -> None:
+        """Make a component the solvent of a liquid deck (move it to position 0; see
+        :meth:`move_component`). Refused on a gas deck. *New in 0.19.*"""
+        self._do("set_solvent", name)
+
     def add_layer(self, name: str = "") -> int:
         """Append a layer ("Layer N" when unnamed; a taken name is made unique) with a
         seeded composition; returns its layer ID."""
