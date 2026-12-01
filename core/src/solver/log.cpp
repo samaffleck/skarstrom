@@ -95,6 +95,8 @@ namespace adsim {
       sys_data.step_list_.emplace_back(step.step_name_);
     }
     sys_data.total_cycle_time = cycle.GetCycleTime();
+    sys_data.reference_mole_fraction = state.trace_reference_mole_fraction;
+    sys_data.reference_loading = state.trace_reference_loading;
   }
 
   MediumHeatFlow HeatingMediumHeatFlow(const Equations& state, double time_in_step, bool non_local) {

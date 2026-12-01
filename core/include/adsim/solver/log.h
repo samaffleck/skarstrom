@@ -236,6 +236,12 @@ namespace adsim {
     std::unordered_map<std::string, double> molar_mass;
     double adsorbent_mass;
     double total_cycle_time;
+    // Liquid decks: the reference mole fraction and loading of each trace
+    // component (Equations::trace_reference_mole_fraction / _loading). The
+    // CSS state test measures that component's change against them. Empty
+    // on a gas deck.
+    std::unordered_map<std::string, double> reference_mole_fraction;
+    std::unordered_map<std::string, double> reference_loading;
   };
 
   struct BoundaryLog {

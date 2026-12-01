@@ -194,6 +194,14 @@ namespace adsim {
     // the isotherms at probe states, so call it before the initial
     // conditions are set (UserData::Initialise).
     void ScaleTraceTolerances(UserData* udata);
+    // The references ScaleTraceTolerances scaled each component by: x_ref of
+    // each component whose mole-fraction tolerance it set, and q*(x_ref), the
+    // largest over the solids, of each whose loading tolerance it set. Empty
+    // on a gas deck and where it scaled nothing (s = 0, no override). The CSS
+    // state test and the Newton-Krylov weights measure a component's change
+    // against these (EquationLog SystemData, cyclic_steady_state.cpp).
+    std::unordered_map<std::string, double> trace_reference_mole_fraction;
+    std::unordered_map<std::string, double> trace_reference_loading;
     static constexpr double kTraceToleranceCap = 1e-8;
     static constexpr double kTraceToleranceFloor = 1e-30;
     // Isothermal runs (ReactorEquations::energy_balance_mode_ == ISOTHERMAL):

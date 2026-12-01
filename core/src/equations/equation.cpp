@@ -733,6 +733,8 @@ namespace adsim {
   }
 
   void Equations::ScaleTraceTolerances(UserData* udata) {
+    trace_reference_mole_fraction.clear();
+    trace_reference_loading.clear();
     if (!udata || !udata->fluid.IsLiquid()) return;
     const Fluid& fluid = udata->fluid;
     const std::string& solvent = fluid.Solvent();
@@ -772,6 +774,7 @@ namespace adsim {
       const double user = fluid.ComponentAbsoluteTolerance(c);
       if (user > 0.0) mf->second.abstol = user;
       else if (r.x > 0.0 && s > 0.0) mf->second.abstol = clamp(s * r.x);
+      if (r.x > 0.0 && (user > 0.0 || s > 0.0)) trace_reference_mole_fraction[c] = r.x;
       if (!(r.x > 0.0) || c == solvent || ads_concentration.empty()) continue;
       if (!(user > 0.0) && !(s > 0.0)) continue;
 
@@ -796,6 +799,8 @@ namespace adsim {
         if (!(q > 0.0)) continue;
         const double atol_q = user > 0.0 ? user * q / r.x : clamp(s * q);
         q_eq->second.abstol = atol_q;
+        double& q_ref = trace_reference_loading[c];
+        q_ref = std::max(q_ref, q);
         auto slow = ads_concentration_slow.find(ads_id);
         if (slow != ads_concentration_slow.end()) {
           auto it = slow->second.find(c);
