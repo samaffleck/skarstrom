@@ -447,7 +447,8 @@ namespace adsim {
       P[i] = Pg;
       const double F = GetTotalMolarFlow(state, time);
       P[i] = P_ghost_saved;
-      const double Cf = 0.5 * (Pg + P1) / (R * Tc);
+      const double Cf = state.IsLiquid() ? state.equation_of_state.Concentration(0.5 * (Pg + P1), Tc)
+                                         : 0.5 * (Pg + P1) / (R * Tc);
       return Cf * A_c * v - F;
     };
 
@@ -543,7 +544,7 @@ namespace adsim {
     double P_interior = P[interior_idx];
     double T_interior = T[interior_idx];
     
-    double Cf = P_face / (R * T_face);
+    double Cf = state.IsLiquid() ? state.equation_of_state.Concentration(P_face, T_face) : P_face / (R * T_face);
     double molar_flow_face = 0.0;
     bool face_imposed = false;
     const double beta_i = state.domain_vectors.inertial_coefficient[i];

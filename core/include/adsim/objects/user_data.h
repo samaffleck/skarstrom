@@ -70,6 +70,12 @@ namespace adsim {
     // Each Cubic-Langmuir isotherm's denominator stays positive for 0 <= C <=
     // C_sat(T) over the deck's temperatures (initial, wall, inlet streams).
     bool CubicLangmuirChecks(std::string& err_msg) const;
+    // A liquid fluid (fluid.phase = liquid): every isotherm kind reads a
+    // concentration (IsothermKindAllowedForLiquid), constant heats of
+    // adsorption, the mixing rule none, no Knudsen or isotherm capacity
+    // factor in the mass transfer, no reactions, and no valve, pump or
+    // compressor on a stream.
+    bool LiquidChecks(std::string& err_msg) const;
     void Initialise();
 
     // Single entry-point for refreshing every cached ExpressionParam value.

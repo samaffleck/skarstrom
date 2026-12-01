@@ -75,6 +75,13 @@ namespace adsim {
   // raises h above the plate value, so the model then under-predicts the heat
   // loss; the warning names the yang_vertical_cylinder kind, which holds at
   // any D/L. Not for an isothermal run.
+  // One warning when the fluid is a liquid and a heat transfer term uses a
+  // correlation (not a constant): the bed-to-wall heat transfer and the
+  // axial heat dispersion of each layer, and the particle heat transfer in
+  // LTNE. The correlations are fitted to gases; a liquid deck should give
+  // constants.
+  std::vector<std::string> LiquidCorrelationWarnings(const Bed& bed, const Fluid& fluid);
+
   inline constexpr double kNaturalConvectionCheckDeltaT = 10.0;  // [K]
   std::vector<std::string> NaturalConvectionWarnings(const Bed& bed);
 

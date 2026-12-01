@@ -453,10 +453,12 @@ namespace adsim {
     int end_index = state.end_index;
 
     const double q1 = params.q1;
-    for (int n = start_index; n <= end_index; ++n) {
-      double ci = EquationOfState::ConcentrationOf(P[n], T[n], yi[n]);
-      qi_sat[n] = LangmuirConcentrationQ(ExpOverRT(T[n], q1), ci, params);
-    }
+    WithEquationOfState(state.EquationOfStateOrGas(), [&](const auto& eos) {
+      for (int n = start_index; n <= end_index; ++n) {
+        double ci = eos.ConcentrationOf(P[n], T[n], yi[n]);
+        qi_sat[n] = LangmuirConcentrationQ(ExpOverRT(T[n], q1), ci, params);
+      }
+    });
 	}
 
   void DualSiteLangmuirIsotherm_Concentration::Update(IsothermUpdateParams& state) {
@@ -476,12 +478,14 @@ namespace adsim {
       return;
     }
     const double q1 = params.q1, q2 = params.q2;
-    for (int n = start_index; n <= end_index; ++n) {
-      double ci = EquationOfState::ConcentrationOf(P[n], T[n], yi[n]);
-      const double e1 = ExpOverRT(T[n], q1);
-      const double e2 = ExpOverRT(T[n], q2);
-      qi_sat[n] = DualSiteLangmuirConcentrationQ(e1, e2, ci, params);
-    }
+    WithEquationOfState(state.EquationOfStateOrGas(), [&](const auto& eos) {
+      for (int n = start_index; n <= end_index; ++n) {
+        double ci = eos.ConcentrationOf(P[n], T[n], yi[n]);
+        const double e1 = ExpOverRT(T[n], q1);
+        const double e2 = ExpOverRT(T[n], q2);
+        qi_sat[n] = DualSiteLangmuirConcentrationQ(e1, e2, ci, params);
+      }
+    });
 	}
 
   // --- Competitive isotherms --------------------------------------------------
@@ -646,21 +650,23 @@ namespace adsim {
       outputs.push_back({ p, &state.yi_map.at(comp).var, &state.qi_sat_map.at(comp).var, idx });
     }
 
-    for (int n = start_index; n <= end_index; ++n) {
-      // Denominator over all components (using concentration)
-      double denominator = 0.0;
-      for (auto& t : terms) {
-        double ci = EquationOfState::ConcentrationOf(P[n], T[n], (*t.yi)[n]);
-        t.e = ExpOverRT(T[n], t.q1);
-        denominator += t.p->b1 * t.e * ci;
-      }
+    WithEquationOfState(state.EquationOfStateOrGas(), [&](const auto& eos) {
+      for (int n = start_index; n <= end_index; ++n) {
+        // Denominator over all components (using concentration)
+        double denominator = 0.0;
+        for (auto& t : terms) {
+          double ci = eos.ConcentrationOf(P[n], T[n], (*t.yi)[n]);
+          t.e = ExpOverRT(T[n], t.q1);
+          denominator += t.p->b1 * t.e * ci;
+        }
 
-      for (const auto& out : outputs) {
-        const double e = terms[out.term_index].e;
-        double ci = EquationOfState::ConcentrationOf(P[n], T[n], (*out.yi)[n]);
-        (*out.qi_sat)[n] = out.p->m1 * out.p->b1 * e * ci / (1 + denominator);
+        for (const auto& out : outputs) {
+          const double e = terms[out.term_index].e;
+          double ci = eos.ConcentrationOf(P[n], T[n], (*out.yi)[n]);
+          (*out.qi_sat)[n] = out.p->m1 * out.p->b1 * e * ci / (1 + denominator);
+        }
       }
-    }
+    });
   }
 
   void ExtendedDualSiteLangmuirIsotherm_Concentration::Update(IsothermUpdateParams& state) {
@@ -698,50 +704,54 @@ namespace adsim {
     if (water) {
       const vec* q_w = WaterLoading(state);
       std::vector<DslWater> w(terms.size());
-      for (int n = start_index; n <= end_index; ++n) {
-        double denominator1 = 0.0;
-        double denominator2 = 0.0;
-        for (size_t j = 0; j < terms.size(); ++j) {
-          auto& t = terms[j];
-          w[j] = DslWaterAt(q_w ? (*q_w)[n] : 0.0, *t.p);
-          const double ci = EquationOfState::ConcentrationOf(P[n], T[n], (*t.yi)[n]);
-          t.e1 = ExpOverRT(T[n], t.q1) * w[j].aff;
-          t.e2 = ExpOverRT(T[n], t.q2) * w[j].aff;
-          denominator1 += t.p->b1 * t.e1 * ci;
-          denominator2 += t.p->b2 * t.e2 * ci;
+      WithEquationOfState(state.EquationOfStateOrGas(), [&](const auto& eos) {
+        for (int n = start_index; n <= end_index; ++n) {
+          double denominator1 = 0.0;
+          double denominator2 = 0.0;
+          for (size_t j = 0; j < terms.size(); ++j) {
+            auto& t = terms[j];
+            w[j] = DslWaterAt(q_w ? (*q_w)[n] : 0.0, *t.p);
+            const double ci = eos.ConcentrationOf(P[n], T[n], (*t.yi)[n]);
+            t.e1 = ExpOverRT(T[n], t.q1) * w[j].aff;
+            t.e2 = ExpOverRT(T[n], t.q2) * w[j].aff;
+            denominator1 += t.p->b1 * t.e1 * ci;
+            denominator2 += t.p->b2 * t.e2 * ci;
+          }
+          for (const auto& out : outputs) {
+            const auto& t = terms[out.term_index];
+            const DslWater& wo = w[out.term_index];
+            const double ci = eos.ConcentrationOf(P[n], T[n], (*out.yi)[n]);
+            (*out.qi_sat)[n] =
+              out.p->m1 * out.p->b1 * t.e1 * ci / (1 + denominator1) * wo.f1 +
+              out.p->m2 * out.p->b2 * t.e2 * ci / (1 + denominator2) * wo.f2;
+          }
         }
-        for (const auto& out : outputs) {
-          const auto& t = terms[out.term_index];
-          const DslWater& wo = w[out.term_index];
-          const double ci = EquationOfState::ConcentrationOf(P[n], T[n], (*out.yi)[n]);
-          (*out.qi_sat)[n] =
-            out.p->m1 * out.p->b1 * t.e1 * ci / (1 + denominator1) * wo.f1 +
-            out.p->m2 * out.p->b2 * t.e2 * ci / (1 + denominator2) * wo.f2;
-        }
-      }
+      });
       return;
     }
 
-    for (int n = start_index; n <= end_index; ++n) {
-      // Denominators over all components (using concentration)
-      double denominator1 = 0.0;
-      double denominator2 = 0.0;
-      for (auto& t : terms) {
-        double ci = EquationOfState::ConcentrationOf(P[n], T[n], (*t.yi)[n]);
-        t.e1 = ExpOverRT(T[n], t.q1);
-        t.e2 = ExpOverRT(T[n], t.q2);
-        denominator1 += t.p->b1 * t.e1 * ci;
-        denominator2 += t.p->b2 * t.e2 * ci;
-      }
+    WithEquationOfState(state.EquationOfStateOrGas(), [&](const auto& eos) {
+      for (int n = start_index; n <= end_index; ++n) {
+        // Denominators over all components (using concentration)
+        double denominator1 = 0.0;
+        double denominator2 = 0.0;
+        for (auto& t : terms) {
+          double ci = eos.ConcentrationOf(P[n], T[n], (*t.yi)[n]);
+          t.e1 = ExpOverRT(T[n], t.q1);
+          t.e2 = ExpOverRT(T[n], t.q2);
+          denominator1 += t.p->b1 * t.e1 * ci;
+          denominator2 += t.p->b2 * t.e2 * ci;
+        }
 
-      for (const auto& out : outputs) {
-        const auto& t = terms[out.term_index];
-        double ci = EquationOfState::ConcentrationOf(P[n], T[n], (*out.yi)[n]);
-        (*out.qi_sat)[n] =
-          out.p->m1 * out.p->b1 * t.e1 * ci / (1 + denominator1) +
-          out.p->m2 * out.p->b2 * t.e2 * ci / (1 + denominator2);
+        for (const auto& out : outputs) {
+          const auto& t = terms[out.term_index];
+          double ci = eos.ConcentrationOf(P[n], T[n], (*out.yi)[n]);
+          (*out.qi_sat)[n] =
+            out.p->m1 * out.p->b1 * t.e1 * ci / (1 + denominator1) +
+            out.p->m2 * out.p->b2 * t.e2 * ci / (1 + denominator2);
+        }
       }
-    }
+    });
   }
 
 	void ExtendedSips2Isotherm::Update(IsothermUpdateParams& state) {

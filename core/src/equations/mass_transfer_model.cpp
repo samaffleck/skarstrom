@@ -169,6 +169,7 @@ namespace adsim {
         IsothermUpdateParams params(state.mole_fraction, state.eq_ads_concentration.at(ads_id),
                                     state.solid_temperature.var, state.pressure.var, component, start, end, registry,
                                     q_it == state.ads_concentration.end() ? nullptr : &q_it->second);
+        params.eos = &state.equation_of_state;
         isotherm_->Update(params);
         std::swap(q_scratch_, qi_sat);   // q_scratch_ = q* at the floored state; qi_sat = the original, restored
       }
@@ -259,6 +260,7 @@ namespace adsim {
     IsothermUpdateParams params(state.mole_fraction, state.eq_ads_concentration.at(ads_id),
                                 state.solid_temperature.var, state.pressure.var, component, start, end, registry,
                                 q_it == state.ads_concentration.end() ? nullptr : &q_it->second);
+    params.eos = &state.equation_of_state;
     isotherm_->Update(params);
     std::swap(out, qi_sat);  // out = the new q*; qi_sat = the original, restored
   }
@@ -730,6 +732,7 @@ namespace adsim {
         IsothermUpdateParams params(state.mole_fraction, state.eq_ads_concentration.at(ads_id),
                                     state.solid_temperature.var, state.pressure.var, component, start, end, registry,
                                     q_it == state.ads_concentration.end() ? nullptr : &q_it->second);
+        params.eos = &state.equation_of_state;
         isotherm_->Update(params);
         std::swap(q_floor, qi_sat);   // q_floor = q* at the floored state; qi_sat = the original, restored
       }
@@ -777,6 +780,7 @@ namespace adsim {
     IsothermUpdateParams params(state.mole_fraction, state.eq_ads_concentration.at(ads_id),
                                 state.solid_temperature.var, state.pressure.var, component, start, end, registry,
                                 q_it == state.ads_concentration.end() ? nullptr : &q_it->second);
+    params.eos = &state.equation_of_state;
     isotherm_->Update(params);
     std::swap(out, qi_sat);  // out = the new q*; qi_sat = the original, restored
   }

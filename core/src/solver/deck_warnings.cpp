@@ -272,6 +272,32 @@ namespace adsim {
     return warnings;
   }
 
+  std::vector<std::string> LiquidCorrelationWarnings(const Bed& bed, const Fluid& fluid) {
+    std::vector<std::string> warnings;
+    if (!fluid.IsLiquid()) return warnings;
+    std::vector<std::string> named;
+    for (const auto& layer : bed.layers_.layers_) {
+      const LayerEquations& eq = layer.equations_;
+      if (eq.internal_heat_transfer_model_ &&
+          eq.internal_heat_transfer_model_->GetModelType() != InternalHeatTransferType::CONSTANT)
+        named.push_back("layer '" + layer.name_ + "' bed-to-wall heat transfer");
+      if (eq.heat_dispersion_model_ &&
+          eq.heat_dispersion_model_->GetModelType() != AxialHeatDispersionType::CONSTANT)
+        named.push_back("layer '" + layer.name_ + "' axial heat dispersion");
+    }
+    if (bed.equations_.thermal_equilibrium_mode_ == ThermalEquilibriumMode::NON_LOCAL &&
+        bed.equations_.particle_heat_transfer_model_ &&
+        bed.equations_.particle_heat_transfer_model_->GetModelType() != ParticleHeatTransferType::CONSTANT)
+      named.push_back("the particle heat transfer");
+    if (named.empty()) return warnings;
+    std::string list;
+    for (size_t i = 0; i < named.size(); ++i) list += (i ? ", " : "") + named[i];
+    warnings.push_back("Warning: the fluid is a liquid (fluid.phase = liquid), but these heat transfer terms use "
+                       "correlations fitted to gases: " + list + ". Their values for a liquid are not validated; "
+                       "give them constant coefficients.");
+    return warnings;
+  }
+
   std::vector<std::string> NaturalConvectionWarnings(const Bed& bed) {
     std::vector<std::string> warnings;
     if (bed.equations_.IsIsothermal()) return warnings;
@@ -475,6 +501,7 @@ namespace adsim {
   std::vector<std::string> SupersaturationWarnings(const Cycle& cycle, const Bed& bed, const Fluid& fluid,
                                                    const InitialConditions& ic) {
     std::vector<std::string> warnings;
+    if (fluid.IsLiquid()) return warnings;  // a liquid is not a vapour
     const auto& comps = fluid.components_;
     const bool isothermal = bed.equations_.IsIsothermal();
     const double T_iso = bed.equations_.GetIsothermalTemperature(ic.temperature.Get());

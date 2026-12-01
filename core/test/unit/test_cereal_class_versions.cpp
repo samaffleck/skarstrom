@@ -80,7 +80,7 @@ const std::vector<Pinned>& PinnedVersions() {
   static const std::vector<Pinned> table = {
       // objects
       ADSIM_PIN(adsim::UserData, 4),
-      ADSIM_PIN(adsim::Fluid, 6),
+      ADSIM_PIN(adsim::Fluid, 7),
       ADSIM_PIN(adsim::Bed, 4),
       ADSIM_PIN(adsim::BedWall, 4),
       ADSIM_PIN(adsim::VoidRegion, 2),

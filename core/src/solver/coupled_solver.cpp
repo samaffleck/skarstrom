@@ -593,6 +593,8 @@ namespace adsim {
     for (const auto& w : ViscousMacroporeWarnings(user_data_.adsorbent_directory, user_data_.bed, user_data_.fluid,
                                                       user_data_.ic, cycle))
       LogMessage(LogLevel::LOW, w);
+    for (const auto& w : LiquidCorrelationWarnings(user_data_.bed, user_data_.fluid))
+      LogMessage(LogLevel::LOW, w);
     if (warn.supersaturation)
       for (const auto& w : SupersaturationWarnings(cycle, user_data_.bed, user_data_.fluid, user_data_.ic))
         LogMessage(LogLevel::LOW, w);
@@ -898,6 +900,8 @@ namespace adsim {
         LogMessage(LogLevel::LOW, w);
       for (const auto& w : ViscousMacroporeWarnings(user_data_.adsorbent_directory, user_data_.bed, user_data_.fluid,
                                                         user_data_.ic, cycle))
+        LogMessage(LogLevel::LOW, w);
+      for (const auto& w : LiquidCorrelationWarnings(user_data_.bed, user_data_.fluid))
         LogMessage(LogLevel::LOW, w);
       if (warn.supersaturation)
         for (const auto& w : SupersaturationWarnings(cycle, user_data_.bed, user_data_.fluid, user_data_.ic))

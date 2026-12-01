@@ -951,6 +951,29 @@ namespace adsim {
       EmplaceEnum("fluid.viscosity_mode", "", "fluid", "fluid", "gas viscosity mode",
                   fluid.viscosity_mode_, "polynomial,constant");
       Emplace("fluid.viscosity", "", "fluid", "fluid", "constant gas viscosity", "Pa.s", fluid.viscosity_, 1e-6, 1e-4);
+      // 0 = gas (ideal-gas law), 1 = liquid (weakly compressible liquid EOS).
+      EmplaceEnum("fluid.phase", "", "fluid", "fluid", "fluid phase", fluid.phase_, "gas,liquid");
+      // The liquid EOS v = v0 [1 + aP (T - T0) - bT (P - P0)] and the
+      // Wilke-Chang inputs; 0 = auto (the solvent's liquid data) for v0, aP,
+      // bT, phi and each V_A.
+      Emplace("fluid.liquid_reference_temperature", "", "fluid", "liquid", "liquid reference temperature T0", "K",
+              fluid.liquid_reference_temperature_, 250.0, 450.0);
+      Emplace("fluid.liquid_reference_pressure", "", "fluid", "liquid", "liquid reference pressure P0", "Pa",
+              fluid.liquid_reference_pressure_, 1e4, 1e7);
+      Emplace("fluid.liquid_molar_volume", "", "fluid", "liquid", "liquid molar volume v0 (0 = auto)", "m3/mol",
+              fluid.liquid_molar_volume_, 0.0, 5e-4);
+      Emplace("fluid.liquid_expansivity", "", "fluid", "liquid", "liquid expansivity aP (0 = auto)", "1/K",
+              fluid.liquid_expansivity_, 0.0, 2e-3);
+      Emplace("fluid.liquid_compressibility", "", "fluid", "liquid", "liquid compressibility bT (0 = auto)", "1/Pa",
+              fluid.liquid_compressibility_, 0.0, 5e-9);
+      Emplace("fluid.liquid_association_factor", "", "fluid", "liquid",
+              "Wilke-Chang solvent association factor (0 = auto)", "-", fluid.liquid_association_factor_, 0.0, 3.0);
+      for (const auto& component : fluid.components_) {
+        auto it = fluid.solute_molar_volume_.find(component);
+        if (it == fluid.solute_molar_volume_.end()) continue;
+        Emplace("fluid.solute_molar_volume[" + component + "]", "", "fluid", "liquid",
+                component + " molar volume at the normal boiling point (0 = auto)", "m3/mol", it->second, 0.0, 5e-4);
+      }
       for (const auto& component : fluid.components_) {
         auto it = fluid.adsorbed_heat_capacity_.find(component);
         if (it == fluid.adsorbed_heat_capacity_.end()) continue;

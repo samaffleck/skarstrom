@@ -608,4 +608,33 @@ To check mixture loadings outside a simulation, call `skarstrom.evaluate_iast(ki
 
 ---
 
+## Isotherms of a liquid fluid
+
+!!! note "New in 0.19"
+    A deck can set the fluid phase to liquid (`fluid.phase = liquid`; see [Liquid fluid](equation-of-state.md#liquid-fluid)). This section lists the isotherm kinds that a liquid deck accepts.
+
+In a liquid, the loading depends on the concentration of the solute, not on a partial pressure. The pressure of a liquid bed is a hydraulic pressure, and an isotherm in $P y_i$ would change the loading with it. A liquid deck therefore accepts only the kinds that read a concentration:
+
+| Kind | On a liquid |
+|---|---|
+| `single_site_langmuir_c`, `dual_site_langmuir_c`, `extended_single_site_langmuir_c`, `extended_dual_site_langmuir_c` | Unchanged: $C_i = x_i C$ with $C$ from the liquid equation of state in place of $P y_i/(R T)$ |
+| `henry`, `sips`, `sips_2`, `toth`, `toth_2`, `redlich_peterson` | $C_i = x_i C$ in place of $P_i = P y_i$ in the formulas above |
+| `inert` | Unchanged |
+
+$x_i$ is the mole fraction of the component in the liquid (the $y_i$ of the deck). For the second group, each parameter that multiplies $P_i$ takes the unit of the concentration basis:
+
+| Kind | Parameter | Gas unit | Liquid unit |
+|---|---|---|---|
+| `henry` | $k$ | mol kg⁻¹ Pa⁻¹ | m³ kg⁻¹ (mol kg⁻¹ per mol m⁻³) |
+| `sips`, `toth`, `redlich_peterson` | $b$ | Pa⁻¹ | m³ mol⁻¹ |
+| `redlich_peterson` | $a$ | mol kg⁻¹ Pa⁻¹ | m³ kg⁻¹ |
+| `sips_2` | $B_1$ | Pa⁻¹ | m³ mol⁻¹ |
+| `toth_2` | $b_0$ | Pa⁻¹ | m³ mol⁻¹ |
+
+The temperature terms ($Q$, $B_2$, $\Delta H_0$ and the others) are unchanged. A gas deck is not affected.
+
+A liquid deck refuses every other kind, and the error names the kind: the partial-pressure Langmuir kinds, Freundlich, anti-Langmuir, the Sips variants in $P_i$ (dual-site, extended, Arrhenius, Extended Langmuir–Freundlich), the GAB kinds, `toth_wadst`, `toth_humid` and Cubic-Langmuir. It also refuses the IAST mixing rule, a heat of adsorption from the isotherm, and the `isosteric_rt` heat convention, which are ideal-gas relations.
+
+---
+
 Once you have chosen an isotherm, pair it with a [kinetic rate model](kinetic-models.md) to control how quickly the loading approaches $q_i^*$.

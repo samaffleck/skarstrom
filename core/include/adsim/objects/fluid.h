@@ -33,6 +33,7 @@
 #include "adsim/objects/ideal_gas_heat_capacity.h"
 #include "adsim/objects/thermal_conductivity_coefficients.h"
 #include "adsim/objects/component_properties.h"
+#include "adsim/equations/equation_of_state.h"
 #include <cereal/types/memory.hpp>
 #include <cereal/types/string.hpp>
 #include <cereal/types/base_class.hpp>
@@ -390,7 +391,22 @@ namespace adsim {
     "User defined"
   };
 
+  // The phase of the fluid in the bed. GAS uses the ideal-gas law; LIQUID a
+  // weakly compressible liquid (WeaklyCompressibleLiquidEOS) with liquid
+  // properties of the solvent (the deck's first component). Never renumber.
+  enum class FluidPhase {
+    GAS = 0,
+    LIQUID = 1
+  };
+
+  // Display names (front ends); the registry names are "gas,liquid".
+  static const char* FluidPhaseList[] = {
+    "Gas",
+    "Liquid"
+  };
+
   class InitialConditions;
+  struct LiquidProperties;
 
   // Condensation of a vapour on the inner column wall as a static liquid film
   // (equations/wall_film.h). Off for every component by default. The film
@@ -480,12 +496,22 @@ namespace adsim {
     // L_eps, L_max >= 0, and the same component as the wall film when both
     // are on.
     bool HoldupChecks(std::string& error_message) const;
+    // The liquid part of PerformChecks (phase_ == LIQUID): a solvent with
+    // liquid data, no condensation, no ISOSTERIC_RT, positive EOS constants.
+    bool LiquidChecks(std::string& error_message) const;
 
     // Refresh the cached value of every ExpressionParam owned by the fluid
     // (currently the per-component adsorbed heat capacities). Part of the
     // UserData::EvaluateAllExpressions cascade so the expression string stays
     // the source of truth. Defined inline (EvalContext is complete here).
     void EvaluateExpressions(const EvalContext& ctx) {
+      liquid_reference_temperature_.Evaluate(ctx);
+      liquid_reference_pressure_.Evaluate(ctx);
+      liquid_molar_volume_.Evaluate(ctx);
+      liquid_expansivity_.Evaluate(ctx);
+      liquid_compressibility_.Evaluate(ctx);
+      liquid_association_factor_.Evaluate(ctx);
+      for (auto& [c, p] : solute_molar_volume_) p.Evaluate(ctx);
       for (auto& [c, p] : adsorbed_heat_capacity_) p.Evaluate(ctx);
       for (auto& [c, p] : gas_heat_capacity_) p.Evaluate(ctx);
       viscosity_.Evaluate(ctx);
@@ -495,6 +521,32 @@ namespace adsim {
       holdup_.evaporation_holdup.Evaluate(ctx);
       holdup_.max_holdup.Evaluate(ctx);
     }
+
+    // ---- the liquid phase (phase_ == LIQUID) --------------------------------
+    bool IsLiquid() const { return phase_ == FluidPhase::LIQUID; }
+    // The solvent of a liquid deck: its first component, or "" without one.
+    const std::string& Solvent() const {
+      static const std::string none;
+      return components_.empty() ? none : components_.front();
+    }
+    // The saturated-liquid data of the solvent, or null.
+    const LiquidProperties* SolventLiquidProperties() const;
+    // The constants of the liquid EOS: the user's values, or (for a value of
+    // 0, "auto") the solvent's liquid data at (T0, P0) through the
+    // liquid_properties.h accessors. Requires a solvent with liquid data when
+    // a value is auto (PerformChecks).
+    WeaklyCompressibleLiquidEOS LiquidEquationOfState() const;
+    // The EOS of a run: the ideal gas, or the liquid of LiquidEquationOfState.
+    FluidEquationOfState EquationOfStateForRun() const;
+    // The Wilke-Chang association factor of the solvent [-]: the user's value,
+    // or (0, auto) 2.6 water, 1.9 methanol, 1.5 ethanol, else 1.0.
+    double AssociationFactor() const;
+    // The molar volume of `component` at its normal boiling point [m3/mol],
+    // the solute volume of the Wilke-Chang diffusivity: the user's value, or
+    // (0, auto) the saturated-liquid volume at the temperature where its
+    // saturation pressure is 1 atm (kDefaultSoluteMolarVolume without data).
+    double SoluteMolarVolume(const std::string& component) const;
+    static constexpr double kDefaultSoluteMolarVolume = 3.0e-5;  // [m3/mol]
 
     // Gas mixture viscosity [Pa-s] of the CONSTANT viscosity mode, or a
     // negative value when the viscosity comes from the polynomials.
@@ -665,6 +717,17 @@ namespace adsim {
     WallFilmCondensation wall_film_{};
     // Condensation on the solid, the liquid hold-up (version 6; off by default).
     LiquidHoldupCondensation holdup_{};
+    // The phase of the fluid (version 7; GAS by default) and the constants of
+    // the liquid EOS and the Wilke-Chang diffusivity. A value of 0 is "auto"
+    // (from the solvent's liquid data), except T0 and P0.
+    FluidPhase phase_ = FluidPhase::GAS;
+    ExpressionParam liquid_reference_temperature_{298.15};  // T0 [K]
+    ExpressionParam liquid_reference_pressure_{1.0e5};      // P0 [Pa]
+    ExpressionParam liquid_molar_volume_{0.0};              // v0 [m3/mol]; 0 = auto
+    ExpressionParam liquid_expansivity_{0.0};               // aP [1/K]; 0 = auto
+    ExpressionParam liquid_compressibility_{0.0};           // bT [1/Pa]; 0 = auto
+    ExpressionParam liquid_association_factor_{0.0};        // phi [-]; 0 = auto
+    std::unordered_map<std::string, ExpressionParam> solute_molar_volume_{};  // V_A [m3/mol]; 0 = auto
 
 
   private:
@@ -716,11 +779,23 @@ namespace adsim {
         if constexpr (Archive::is_loading::value)
           std::sort(holdup_.components.begin(), holdup_.components.end());
       }
+      // Version 7 added the fluid phase; older decks load as GAS.
+      if (version > 6) {
+        ar(cereal::make_nvp("Phase", phase_),
+           cereal::make_nvp("Liquid_Reference_Temperature", liquid_reference_temperature_),
+           cereal::make_nvp("Liquid_Reference_Pressure", liquid_reference_pressure_),
+           cereal::make_nvp("Liquid_Molar_Volume", liquid_molar_volume_),
+           cereal::make_nvp("Liquid_Expansivity", liquid_expansivity_),
+           cereal::make_nvp("Liquid_Compressibility", liquid_compressibility_),
+           cereal::make_nvp("Liquid_Association_Factor", liquid_association_factor_));
+        SerializeMap(ar, "Solute_Molar_Volume", solute_molar_volume_);
+      }
       // Legacy v1-v3 files: CoolProp heat capacities and polynomial viscosities.
       // On load, seed an editable constant heat capacity for every component
       // without one (as AddComponentToDeck does), so the map lists them all.
       if constexpr (Archive::is_loading::value) {
         for (const auto& c : components_) gas_heat_capacity_.try_emplace(c, DefaultGasHeatCapacity(c));
+        for (const auto& c : components_) solute_molar_volume_.try_emplace(c, 0.0);
       }
     }
   };
@@ -736,4 +811,4 @@ namespace adsim {
 
 // Here rather than in the .cpp, so that every archive that serialises this
 // class sees the version (a translation unit without it would use 0).
-CEREAL_CLASS_VERSION(adsim::Fluid, 6);
+CEREAL_CLASS_VERSION(adsim::Fluid, 7);

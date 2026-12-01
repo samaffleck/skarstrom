@@ -187,7 +187,8 @@ namespace adsim {
     }
   }
 
-  void UpdateConcentration(UserData* udata) {
+  template <class EOS>
+  static void UpdateConcentrationWith(UserData* udata, const EOS& eos) {
     auto& bed = udata->bed;
     auto& state = udata->state;
 
@@ -204,9 +205,14 @@ namespace adsim {
       // Floor T in the ideal-gas denominator so a transient non-positive
       // temperature cannot produce Inf/NaN (no-op for physical T).
       const double Tc = detail::DenomFloor(T[i], constants::kMinDenomTemperature);
-      const double conc = EquationOfState::Concentration(P[i], Tc);
+      const double conc = eos.Concentration(P[i], Tc);
       res_C[i] = C[i] - conc;
     }
+  }
+
+  void UpdateConcentration(UserData* udata) {
+    WithEquationOfState(udata->state.equation_of_state,
+                        [&](const auto& eos) { UpdateConcentrationWith(udata, eos); });
   }
 
   bool ErgunFaceCoefficients(const Equations& state, const Bed* bed, int face, double& A, double& B) {
@@ -386,7 +392,8 @@ namespace adsim {
     return &sink;
   }
 
-  void UpdatePressure(UserData* udata) {
+  template <class EOS>
+  static void UpdatePressureWith(UserData* udata, const EOS& eos) {
     auto& fluid = udata->fluid;
     auto& bed = udata->bed;
     auto& state = udata->state;
@@ -431,17 +438,17 @@ namespace adsim {
       double Tw = 0.5 * (T[n] + T[n - 1]);
       Te = detail::DenomFloor(Te, constants::kMinDenomTemperature);
       Tw = detail::DenomFloor(Tw, constants::kMinDenomTemperature);
-      double dT = EquationOfState::ApplyMinusDlnCdT(dx[n] * et[n] * ddt_T[n], Tc);
+      double dT = eos.ApplyMinusDlnCdT(dx[n] * et[n] * ddt_T[n], Tc, Pc);
 
       double Pe = 0.5 * (P[n] + P[n + 1]);
       double Pw = 0.5 * (P[n] + P[n - 1]);
-      double dP = EquationOfState::ApplyDlnCdP(dx[n] * et[n] * ddt_P[n], Pc);
+      double dP = eos.ApplyDlnCdP(dx[n] * et[n] * ddt_P[n], Pc, Tc);
 
       double u_e = u[n];
       double u_w = u[n - 1];
 
-      double F_e = EquationOfState::ConvectiveFlux(Pc, Tc, Pe, Te, u_e);
-      double F_w = EquationOfState::ConvectiveFlux(Pc, Tc, Pw, Tw, u_w);
+      double F_e = eos.ConvectiveFlux(Pc, Tc, Pe, Te, u_e);
+      double F_w = eos.ConvectiveFlux(Pc, Tc, Pw, Tw, u_w);
 
       // Total adsorption source: sum over every adsorbent present and every
       // component, each loading rate weighted by that adsorbent's bulk density.
@@ -452,28 +459,33 @@ namespace adsim {
         }
       }
 
-      double S = EquationOfState::SourceOverConcentration(T[n], Pc, dx[n], rho_b_ddt_q);
+      double S = eos.SourceOverConcentration(T[n], Pc, dx[n], rho_b_ddt_q);
 
       res_P[n] = 
         dP - dT 
         + (F_e - F_w) 
         + S;
 
-      // The residual is the balance times R T dx / P, as S above.
+      // The residual is the balance times dx / C (R T dx / P for a gas), as S above.
       if (mms_total)
-        res_P[n] -= EquationOfState::SourceOverConcentration(
+        res_P[n] -= eos.SourceOverConcentration(
           T[n], Pc, dx[n], mms_total(CellCentre(domain_vectors, n), udata->residual_time_));
 
       // Net moles made by the reactions, S_tot = sum_i S_i [mol/(m3 s)]: a
       // mole-changing reaction drives the velocity field as adsorption does.
       if (S_tot)
-        res_P[n] -= EquationOfState::SourceOverConcentration(T[n], Pc, dx[n], (*S_tot)[n]);
+        res_P[n] -= eos.SourceOverConcentration(T[n], Pc, dx[n], (*S_tot)[n]);
 
       // Moles the wall film and the liquid hold-up take from the gas,
       // S_w + S_L [mol/(m3 s)]: a sink of gas, as adsorption is.
       if (S_film)
-        res_P[n] += EquationOfState::SourceOverConcentration(T[n], Pc, dx[n], (*S_film)[n]);
+        res_P[n] += eos.SourceOverConcentration(T[n], Pc, dx[n], (*S_film)[n]);
     }
+  }
+
+  void UpdatePressure(UserData* udata) {
+    WithEquationOfState(udata->state.equation_of_state,
+                        [&](const auto& eos) { UpdatePressureWith(udata, eos); });
   }
 
   // The liquid hold-up's terms in the bed (LTE) or solid (LTNE) energy
@@ -507,7 +519,8 @@ namespace adsim {
     double HeatCapacity(int i, double T) const { return (*L)[i] * LiquidHeatCapacity(*liquid, T); }
   };
 
-  void UpdateTemperature(UserData* udata) {
+  template <class EOS>
+  static void UpdateTemperatureWith(UserData* udata, const EOS& eos) {
     if (udata->bed.equations_.thermal_equilibrium_mode_ == ThermalEquilibriumMode::NON_LOCAL) {
       UpdateFluidTemperature(udata);
       return;
@@ -599,7 +612,7 @@ namespace adsim {
       double F_e = rho[i] * Cpg[i] * u_avr * T_e;
       double F_w = rho[i] * Cpg[i] * u_avr * T_w;
 
-      double work = EquationOfState::ApplyPressureWork(dV[i] * ddt_P[i] * et[i], T[i]);
+      double work = eos.ApplyPressureWork(dV[i] * ddt_P[i] * et[i], T[i], P[i]);
 
       // Adsorption energy source: sum_k sum_comp heat_{k,comp} * rho_b,k * dq/dt.
       double Se = 0.0;
@@ -651,7 +664,13 @@ namespace adsim {
     }
   }
 
-  void UpdateFluidTemperature(UserData* udata) {
+  void UpdateTemperature(UserData* udata) {
+    WithEquationOfState(udata->state.equation_of_state,
+                        [&](const auto& eos) { UpdateTemperatureWith(udata, eos); });
+  }
+
+  template <class EOS>
+  static void UpdateFluidTemperatureWith(UserData* udata, const EOS& eos) {
     auto& state = udata->state;
     const auto& fluid = udata->fluid;
 
@@ -666,6 +685,7 @@ namespace adsim {
     const auto& Tw = wall_temperature.var;
 
     const auto& pressure = state.pressure;
+    const auto& P = pressure.var;
     const auto& ddt_P = pressure.ddt_var;
 
     const auto& velocity = state.velocity;
@@ -720,7 +740,7 @@ namespace adsim {
       double F_e = rho[i] * Cpg[i] * u_avr * T_e;
       double F_w = rho[i] * Cpg[i] * u_avr * T_w;
 
-      double work = EquationOfState::ApplyPressureWork(dV[i] * ddt_P[i] * et[i], T[i]);
+      double work = eos.ApplyPressureWork(dV[i] * ddt_P[i] * et[i], T[i], P[i]);
       double Acc = dV[i] * Cfluid * ddt_T[i];
 
       // Bed-to-wall exchange over the internal wall area pi*di*dx (= 4*dV/di).
@@ -755,6 +775,11 @@ namespace adsim {
       if (exchanger.ua > 0.0 && !(i < (int)is_void.size() && is_void[i]))
         res_T[i] -= eb[i] * exchanger.ua * dV[i] * (exchanger.T_m - T[i]);
     }
+  }
+
+  void UpdateFluidTemperature(UserData* udata) {
+    WithEquationOfState(udata->state.equation_of_state,
+                        [&](const auto& eos) { UpdateFluidTemperatureWith(udata, eos); });
   }
 
   void UpdateSolidTemperature(UserData* udata) {
@@ -1339,7 +1364,8 @@ namespace adsim {
     SetDispersionClosureForTesting(on ? DispersionClosure::kRamshaw : DispersionClosure::kFick);
   }
 
-  void UpdateMoleFraction(UserData* udata, Component component) {
+  template <class EOS>
+  static void UpdateMoleFractionWith(UserData* udata, Component component, const EOS& eos) {
     auto& state = udata->state;
     auto& bed = udata->bed;
     auto& fluid = udata->fluid;
@@ -1451,8 +1477,8 @@ namespace adsim {
       double yie = yi_face[n];
       double yiw = yi_face[n - 1];
 
-      double acc = dx[n] * et[n] * (-ddt_yi[n] - EquationOfState::ApplyDlnCdP(yi[n], Pc) * ddt_P[n]
-                                    + EquationOfState::ApplyMinusDlnCdT(yi[n], Tc) * ddt_T[n]);
+      double acc = dx[n] * et[n] * (-ddt_yi[n] - eos.ApplyDlnCdP(yi[n], Pc, Tc) * ddt_P[n]
+                                    + eos.ApplyMinusDlnCdT(yi[n], Tc, Pc) * ddt_T[n]);
 
       double fe = dx[n + 1] / (dx[n] + dx[n + 1]);
       double fw = dx[n] / (dx[n - 1] + dx[n]);
@@ -1479,10 +1505,10 @@ namespace adsim {
       double D_e, D_w;
       if (!per_component_dispersion) {
         D_e = (n == N - 2) ? 0.0
-          : EquationOfState::DispersiveFlux(Pc, Tc, Pe, Te, face_eb(n, n + 1, d_e), d_e,
+          : eos.DispersiveFlux(Pc, Tc, Pe, Te, face_eb(n, n + 1, d_e), d_e,
                                             FaceSpacing(dx[n], dx[n + 1]), yi[n + 1] - yi[n]);
         D_w = (n == 1) ? 0.0
-          : EquationOfState::DispersiveFlux(Pc, Tc, Pw, Tw, face_eb(n - 1, n, d_w), d_w,
+          : eos.DispersiveFlux(Pc, Tc, Pw, Tw, face_eb(n - 1, n, d_w), d_w,
                                             FaceSpacing(dx[n - 1], dx[n]), yi[n] - yi[n - 1]);
       } else {
         // Each component its own D_ax,i, with the drift correction that keeps
@@ -1505,13 +1531,13 @@ namespace adsim {
           return DispersionFaceCoefficient(Di, eb, dx, a, b) * (yi[b] - yi[a]) - correction;
         };
         D_e = (n == N - 2) ? 0.0
-          : EquationOfState::DispersiveFlux(Pc, Tc, Pe, Te, FaceSpacing(dx[n], dx[n + 1]), face_flux(n, n + 1));
+          : eos.DispersiveFlux(Pc, Tc, Pe, Te, FaceSpacing(dx[n], dx[n + 1]), face_flux(n, n + 1));
         D_w = (n == 1) ? 0.0
-          : EquationOfState::DispersiveFlux(Pc, Tc, Pw, Tw, FaceSpacing(dx[n - 1], dx[n]), face_flux(n - 1, n));
+          : eos.DispersiveFlux(Pc, Tc, Pw, Tw, FaceSpacing(dx[n - 1], dx[n]), face_flux(n - 1, n));
       }
 
-      double F_e = EquationOfState::ConvectiveFlux(Pc, Tc, Pe, Te, yie, u_e);
-      double F_w = EquationOfState::ConvectiveFlux(Pc, Tc, Pw, Tw, yiw, u_w);
+      double F_e = eos.ConvectiveFlux(Pc, Tc, Pe, Te, yie, u_e);
+      double F_w = eos.ConvectiveFlux(Pc, Tc, Pw, Tw, yiw, u_w);
 
       // Adsorption source for this component, summed over the adsorbents present
       // in this cell, each weighted by its own bulk density: sum_k rho_b,k * dq_k/dt.
@@ -1519,7 +1545,7 @@ namespace adsim {
       for (const auto& ca : cell_ads[n]) {
         rho_b_ddt_q += ca.bulk_density * ddt_q_of(ca.id)[n];
       }
-      double adsorption_source = EquationOfState::SourceOverConcentration(Tc, Pc, dx[n], rho_b_ddt_q);
+      double adsorption_source = eos.SourceOverConcentration(Tc, Pc, dx[n], rho_b_ddt_q);
 
       res_yi[n] =
         acc                   // Accumulation
@@ -1530,17 +1556,22 @@ namespace adsim {
       // The residual is minus the balance times R T dx / P, as the
       // adsorption source above.
       if (mms_species)
-        res_yi[n] += EquationOfState::SourceOverConcentration(
+        res_yi[n] += eos.SourceOverConcentration(
           Tc, Pc, dx[n], (*mms_species)(CellCentre(domain_vectors, n), udata->residual_time_));
 
       // Reaction source S_i [mol/(m3 s)] (UpdateReactions), the same scaling.
       if (S_rxn)
-        res_yi[n] += EquationOfState::SourceOverConcentration(Tc, Pc, dx[n], (*S_rxn)[n]);
+        res_yi[n] += eos.SourceOverConcentration(Tc, Pc, dx[n], (*S_rxn)[n]);
 
       // Condensation sink S_w + S_L [mol/(m3 s)], the same scaling.
       if (S_film)
-        res_yi[n] -= EquationOfState::SourceOverConcentration(Tc, Pc, dx[n], (*S_film)[n]);
+        res_yi[n] -= eos.SourceOverConcentration(Tc, Pc, dx[n], (*S_film)[n]);
     }
+  }
+
+  void UpdateMoleFraction(UserData* udata, Component component) {
+    WithEquationOfState(udata->state.equation_of_state,
+                        [&](const auto& eos) { UpdateMoleFractionWith(udata, component, eos); });
   }
 
   void UpdateMoleFractionFaceUpwind(UserData* udata, Component component) {
@@ -1976,6 +2007,21 @@ namespace adsim {
     if (component != fluid.components_.front())
       return;
 
+    // A liquid: the Wilke-Chang diffusivity of each component in the solvent
+    // (the first component), D_i = 7.4e-8 (phi M_B)^0.5 T / (mu_B V_A,i^0.6).
+    if (state.IsLiquid()) {
+      const LiquidProperties& solvent = *fluid.SolventLiquidProperties();
+      const double phi = fluid.AssociationFactor();
+      const double M_B = fluid.molar_mass_.at(fluid.Solvent());
+      for (const auto& comp : fluid.components_) {
+        const double V_A = fluid.SoluteMolarVolume(comp);
+        auto& Dmi = Dm.at(comp).var;
+        for (size_t n = 0; n < Dmi.size(); ++n)
+          Dmi[n] = WilkeChangDiffusivity(phi, M_B, T[n], LiquidViscosity(solvent, T[n]), V_A);
+      }
+      return;
+    }
+
     bed.equations_.binary_diffusion_model_.Update(T, P);
     auto& diffusion_coefficients = bed.equations_.binary_diffusion_model_.m_DiffusionCoefficients;
 
@@ -2067,6 +2113,14 @@ namespace adsim {
       return;
     }
 
+    // A liquid: the solvent's viscosity at the cell temperature (a dilute
+    // solution; LiquidViscosity, Vogel).
+    if (udata->state.IsLiquid()) {
+      const LiquidProperties& solvent = *udata->fluid.SolventLiquidProperties();
+      for (size_t n = 0; n < viscosity.size(); ++n) viscosity[n] = LiquidViscosity(solvent, temperature[n]);
+      return;
+    }
+
     // Mole-fraction weighted mixing rule mu = sum_i y_i * mu_i(T). Resolve each
     // component's mole-fraction vector and its hard-coded mu_i(T) coefficients
     // ONCE (out of the cell loop) so the per-cell inner loop is pure arithmetic —
@@ -2101,6 +2155,30 @@ namespace adsim {
     // out of the cell loop: resolve (mole-fraction vector, polynomial, held
     // M_i Cp_i, M_i) once per component (map iteration order preserved →
     // deterministic sums).
+    // A liquid: every component has the solvent's molar heat capacity
+    // C_p,L(T) (a dilute solution), unless the user's constants are on.
+    const LiquidProperties* liquid_cp =
+      state.IsLiquid() && fluid.gas_heat_capacity_mode_ != GasHeatCapacityMode::CONSTANT
+        ? fluid.SolventLiquidProperties() : nullptr;
+    if (liquid_cp) {
+      static thread_local std::vector<std::pair<const std::vector<double>*, double>> lterms;
+      lterms.clear();
+      for (auto& [component, mole_fraction] : mole_fraction_map)
+        lterms.emplace_back(&mole_fraction.var, fluid.molar_mass_.at(component));
+      for (size_t n = 1; n + 1 < Cp.size(); ++n) {
+        const double cp_L = LiquidHeatCapacity(*liquid_cp, T[n]);
+        double sum_cp = 0.0, sum_m = 0.0;
+        for (const auto& [yi, Mi] : lterms) {
+          sum_cp += (*yi)[n] * cp_L;
+          sum_m += (*yi)[n] * Mi;
+        }
+        Cp[n] = Fluid::MixtureHeatCapacityFromSums(sum_cp, sum_m);
+      }
+      Cp[0] = Cp[1];
+      Cp[Cp.size() - 1] = Cp[Cp.size() - 2];
+      return;
+    }
+
     struct CpTerm { const std::vector<double>* yi; const NasaPolynomial* poly; double molar_cp; double molar_mass; };
     static thread_local std::vector<CpTerm> terms;
     terms.clear();
@@ -2214,6 +2292,13 @@ namespace adsim {
     auto& kg = state.fluid_thermal_conductivity.var;
     auto& temperature = state.fluid_temperature.var;
     auto& mole_fraction_map = state.mole_fraction;
+
+    // A liquid: the solvent's conductivity at the cell temperature.
+    if (udata->state.IsLiquid()) {
+      const LiquidProperties& solvent = *udata->fluid.SolventLiquidProperties();
+      for (size_t n = 0; n < kg.size(); ++n) kg[n] = LiquidThermalConductivity(solvent, temperature[n]);
+      return;
+    }
 
     // Mole-fraction weighted mixing rule k = sum_i y_i * k_i(T), using the hard-
     // coded per-component conductivity polynomials. Coefficient pointers are
@@ -2475,7 +2560,8 @@ namespace adsim {
     }
   }
 
-  void UpdateMolarFlowRate(UserData* udata) {
+  template <class EOS>
+  static void UpdateMolarFlowRateWith(UserData* udata, const EOS& eos) {
     auto& state = udata->state;
     auto& domain_vectors = state.domain_vectors;
 
@@ -2489,9 +2575,14 @@ namespace adsim {
       // Pressure and temperature at face (average of adjacent cells)
       double Pf = 0.5 * (pressure[n] + pressure[n + 1]);
       double Tf = 0.5 * (temperature[n] + temperature[n + 1]);
-      double Cf = EquationOfState::Concentration(Pf, Tf); // Face concentration
+      double Cf = eos.Concentration(Pf, Tf); // Face concentration
       molar_flow_rate[n] = volumetric_flow_rate[n] * Cf;
     }
+  }
+
+  void UpdateMolarFlowRate(UserData* udata) {
+    WithEquationOfState(udata->state.equation_of_state,
+                        [&](const auto& eos) { UpdateMolarFlowRateWith(udata, eos); });
   }
 
   void UpdateMassSource(UserData* udata) {
