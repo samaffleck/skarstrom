@@ -104,7 +104,7 @@ The heat-transfer correlations (bed to wall, axial heat dispersion, particle hea
 - condensation on the wall or the solid;
 - a solvent without liquid data.
 
-The run-health check SUPERSATURATION does not apply to a liquid deck.
+The run-health check SUPERSATURATION and its deck warning do not apply to a liquid deck. They compare the partial pressure $P y_i$ of a vapour with its saturation pressure, and in a liquid that test is meaningless: the solvent at 1 bar is far above its own $p_\text{sat}$ (water: 3.2 kPa at 25 °C), so every liquid deck would warn.
 
 ```python
 import skarstrom as sk
