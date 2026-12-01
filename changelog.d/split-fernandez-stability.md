@@ -1,0 +1,2 @@
+### Changed — Fernandez 2015 stability map runs one test per point
+- The dry stability-map case of the Fernandez 2015 paper suite (`RFR_Stability_Dry`) is split into one test per map point (`Fernandez2015StabilityDryPoint`, 14 tests) and a cheap aggregate test (`Fernandez2015StabilityDry.Classification`) that reads the point results and keeps the same classification bound (at most 3 of 14 misclassified) and the same validation report. ctest runs the points in parallel, and each stays well under the per-test limit. Physics, deck, numerics and switching times are unchanged.

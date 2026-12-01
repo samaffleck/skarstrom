@@ -773,6 +773,10 @@ namespace adsim {
         EmplaceBool(ep.path + ".valve.check_valve", ep.alias + ".valve.check_valve", "cycle", ep.subcategory,
                     "check valve (no flow against the stream's direction; unconnected streams only)",
                     v->check_valve_);
+        // The flow law: linear (gas decks) or liquid_isa (liquid decks).
+        EmplaceEnum(ep.path + ".valve.law", ep.alias + ".valve.law", "cycle", ep.subcategory, "valve flow law",
+                    v->valve_.law_, "linear,liquid_isa");
+        out.back().info_.tunable = false;
       } else if (auto* p = dynamic_cast<PumpBoundaryStream*>(stream)) {
         AddPumpPower(p->power_.get(), ep);
         AddPump(p->pump_.get(), ep);
@@ -854,7 +858,9 @@ namespace adsim {
                    double lo, double hi) {
         Emplace(ep.path + ".pump." + leaf, ep.alias + ".pump." + leaf, "cycle", ep.subcategory, name, unit, v, lo, hi);
       };
-      E("polytropic_index", "pump polytropic index", "-", pump->poly_index_, 1.0, 1.7);
+      // The liquid pump has no polytropic work.
+      if (pump->GetType() != PumpType::LIQUID_PUMP)
+        E("polytropic_index", "pump polytropic index", "-", pump->poly_index_, 1.0, 1.7);
       if (IPumpEfficiencyModel* eff = pump->efficiency_model_.get())
         EmplaceKind(KindAt(ModelFamily::PumpEfficiency, static_cast<size_t>(eff->GetType())), ModelFields(eff),
                     ep.path + ".pump.", ep.alias + ".pump.", "cycle", ep.subcategory);
@@ -1539,6 +1545,12 @@ namespace adsim {
       }
       EmplaceEnum("kpi.reaction.basis", "", "kpi", "reaction", "space-time yield basis", rx->basis,
                   "catalyst_mass,bed_volume");
+      out.back().info_.tunable = false;
+
+      // The outlet c/c_feed at which the carbon use rate reads the bed
+      // volumes treated (liquid decks).
+      Emplace("kpi.breakthrough_fraction", "", "kpi", "kpi", "breakthrough fraction of the carbon use rate", "-",
+              kpi.breakthrough_fraction, 1e-3, 0.999);
       out.back().info_.tunable = false;
     }
 

@@ -42,7 +42,8 @@ Bundled example decks (written by the test):
 
 The suite is in `ADSIM_PAPER_TESTS` (ctest label `paper`). Measured with other
 runs sharing a 4-core machine, it took about 50 min: LightOff 3 s, profiles 6.5 min,
-Fig. 6b 4.6 min, the stability map 37 min. The Upwind decks of engine 0.18 took
+Fig. 6b 4.6 min, the stability map 37 min (the sum of its 14 points; they run as separate
+tests, in parallel under `ctest -j`, and an aggregate test checks the count). The Upwind decks of engine 0.18 took
 about 10 min. `weno_scaled` costs about 2× per cycle, and more of its runs go to
 the cycle limit without CSS.
 

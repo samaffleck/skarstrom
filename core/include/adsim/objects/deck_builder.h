@@ -47,7 +47,8 @@
 //   wall boundary        "zero_flux", "fixed"
 //   profile              "constant", "linear", "exponential", "log_linear", "double_exponential"
 //   flow                 "velocity", "volumetric_flow", "molar_flow", "mass_flow"
-//   pump                 "none", "compressor", "vacuum_pump"
+//   pump                 "none", "compressor", "vacuum_pump", "liquid_pump"
+//   valve law            "linear", "liquid_isa"
 //   pump energy          "isothermal", "adiabatic"
 //   pump efficiency      "constant", "vacuum_pump", "polynomial"
 //   location             "bottom" (feed end, z = 0), "top"
@@ -98,6 +99,8 @@ const std::vector<std::string>& PumpKinds();
 const std::vector<std::string>& PumpEnergyKinds();
 const std::vector<std::string>& PumpEfficiencyKinds();
 const std::vector<std::string>& PumpPowerKinds();
+// The flow laws of a valve (ValveLaw): "linear", "liquid_isa".
+const std::vector<std::string>& ValveLawKinds();
 // Unit categories of a user variable (UnitCategory, snake_case).
 const std::vector<std::string>& VariableCategoryKinds();
 std::string VariableCategoryKind(UnitCategory category);
@@ -226,6 +229,9 @@ size_t AddStream(UserData& data, size_t step, const std::string& location, const
 // A stream through a valve against a pressure following a `profile`.
 size_t AddValveStream(UserData& data, size_t step, const std::string& location, const std::string& name,
                       const std::string& profile);
+// The flow law of a valve stream (ValveLawKinds): "linear" (gas decks) or
+// "liquid_isa" (liquid decks).
+void SetValveLaw(UserData& data, size_t endpoint, const std::string& law);
 // The inlet temperature of a stream or pressure boundary: "constant" (no
 // ramp), "linear" or "exponential".
 void SetTemperatureProfile(UserData& data, size_t endpoint, const std::string& profile);

@@ -16,6 +16,7 @@
 // Adsim includes
 #include "adsim/math/general_functions.h"
 #include "adsim/math/expression_param.h"
+#include "adsim/equations/equation_of_state.h"
 
 
 namespace adsim {
@@ -34,12 +35,16 @@ namespace adsim {
 
   static const char* PumpList[] = {
 		"Compressor",	// 0 
-		"Vacuum Pump"	// 1
+		"Vacuum Pump",	// 1
+		"Liquid Pump"	// 2
 	};
 
+	// Append-only: the value is stored in decks. COMPRESSOR and VACUUM_PUMP
+	// are gas machines; LIQUID_PUMP is for a liquid deck (fluid.phase = liquid).
 	enum class PumpType {
 		COMPRESSOR = 0,
-		VACUUM_PUMP = 1
+		VACUUM_PUMP = 1,
+		LIQUID_PUMP = 2
 	};
 
   static const char* PumpPowerTypeList[] = {
@@ -314,6 +319,11 @@ namespace adsim {
     // pressure (the top of its suction range; the bed-side P1 varies during
     // the step and is only known at run time).
     virtual double EfficiencyReferencePressure() const = 0;
+    // Binds the run to the pump before a step: the EOS of the run, and whether
+    // the bed is the pump's discharge side (an inlet: the pump feeds the bed)
+    // or its suction side (an outlet). Only the liquid pump reads them; the
+    // gas machines take their side from their type.
+    virtual void BindRun(const FluidEquationOfState& /*eos*/, bool /*bed_is_discharge*/) {}
     virtual void EvaluateExpressions(const EvalContext& ctx) {
       poly_index_.Evaluate(ctx);
       if (efficiency_model_) efficiency_model_->EvaluateExpressions(ctx);
@@ -395,6 +405,68 @@ namespace adsim {
 		}
   };
 
+  // A pump for a liquid (PumpType::LIQUID_PUMP; liquid decks only). The
+  // shaft power is the hydraulic power over the efficiency,
+  //   W = Q dp / eta,   Q = |n| v(T_in, P_in),
+  // with v the molar volume of the run's liquid EOS at the suction state,
+  // dp = CheckValvePressureDrop(P_out - P_in) (the pressure rise, smoothed to
+  // >= 0 over the check-valve band: no power without a pressure rise) and
+  // eta the efficiency model at the suction pressure P_in. The bed is the
+  // discharge side on an inlet (P_in = suction_pressure_, P_out = the bed) and
+  // the suction side on an outlet (P_in = the bed, P_out = discharge_pressure_);
+  // BindRun sets the side and the EOS before each step.
+  //
+  // Version 1 has no viscous heating: the outlet temperature is the inlet
+  // temperature. The polytropic index and the energy model are not used.
+  // The power is logged for a set-flow stream or a pressure end; a stream
+  // whose flow follows from a set power (PumpBoundaryStream) is refused on a
+  // liquid deck (the inverse is singular as dp -> 0), so CalculateMolarFlow
+  // only keeps the interface (with dp floored at the band).
+  class LiquidPump : public IPump {
+  public:
+    double CalculatePower(double bed_pressure, double mol_flow, double inlet_temperature) const override;
+    double CalculateMolarFlow(double bed_pressure, double power, double inlet_temperature) const override;
+    double CalculateOutletTemperature(double /*pressure*/, double inlet_temperature) const override {
+      return inlet_temperature;
+    }
+    PumpType GetType() const override { return PumpType::LIQUID_PUMP; }
+    double EfficiencyReferencePressure() const override {
+      return bed_is_discharge_ ? suction_pressure_.Get() : discharge_pressure_.Get();
+    }
+    void BindRun(const FluidEquationOfState& eos, bool bed_is_discharge) override {
+      eos_ = eos.liquid_eos;
+      bed_is_discharge_ = bed_is_discharge;
+    }
+    void EvaluateExpressions(const EvalContext& ctx) override {
+      IPump::EvaluateExpressions(ctx);
+      suction_pressure_.Evaluate(ctx);
+      discharge_pressure_.Evaluate(ctx);
+    }
+
+    // The power with both pressures given [W] (0 when the pump is off).
+    double Power(double inlet_pressure, double outlet_pressure, double mol_flow, double inlet_temperature) const;
+
+    ExpressionParam suction_pressure_{1e5};    // [Pa] the source's pressure, when the pump feeds the bed
+    ExpressionParam discharge_pressure_{1e5};  // [Pa] the delivery pressure, when the pump draws from the bed
+
+    const WeaklyCompressibleLiquidEOS& BoundEquationOfState() const { return eos_; }
+    bool BedIsDischarge() const { return bed_is_discharge_; }
+
+	private:
+    WeaklyCompressibleLiquidEOS eos_{};  // run state (BindRun), not saved
+    bool bed_is_discharge_ = true;
+
+		friend class cereal::access;
+		template <class Archive>
+		void serialize(Archive& ar, std::uint32_t const version) {
+			ar(
+        cereal::virtual_base_class<IPump>(this),
+				cereal::make_nvp("Suction_Pressure", suction_pressure_),
+				cereal::make_nvp("Discharge_Pressure", discharge_pressure_)
+			);
+		}
+  };
+
   /* Factory function */
 	inline std::unique_ptr<ICompressorEnergyModel> CreateCompressorEnergyModel(CompressorEnergyType type) {
 		switch (type) {
@@ -408,6 +480,7 @@ namespace adsim {
 		switch (type) {
 		case PumpType::COMPRESSOR: return std::make_unique<Compressor>();
 		case PumpType::VACUUM_PUMP: return std::make_unique<VacuumPump>();
+		case PumpType::LIQUID_PUMP: return std::make_unique<LiquidPump>();
 		default: return nullptr;
 		}
 	}
@@ -443,3 +516,4 @@ CEREAL_CLASS_VERSION(adsim::PolyPumpEfficiencyModel, 3);
 CEREAL_CLASS_VERSION(adsim::IPump, 3);
 CEREAL_CLASS_VERSION(adsim::Compressor, 2);
 CEREAL_CLASS_VERSION(adsim::VacuumPump, 2);
+CEREAL_CLASS_VERSION(adsim::LiquidPump, 1);

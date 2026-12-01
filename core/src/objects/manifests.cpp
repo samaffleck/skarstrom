@@ -138,6 +138,22 @@ namespace adsim {
        "feed nor recycle endpoints of it (gross inflow, e.g. a vent that backflows).", false, false, true},
       {"uncounted_inflow_fraction", "Uncounted inflow fraction", "uncounted inflow fraction", "mol/mol", "balance",
        "Uncounted inflow over the counted feed of the component.", false, false, true},
+      // Breakthrough KPIs of a liquid deck (NaN on a gas deck). Listed with the
+      // diagnostics for now: they are not yet sensitivity or kpis.csv outputs.
+      {"bed_volumes_treated", "Bed volumes treated", "bed volumes treated", "-", "liquid",
+       "Liquid fed over the cycle in volumes of the packed bed (liquid decks; NaN on a gas deck).", false, false,
+       true},
+      {"trapezoid_bed_volumes_treated", "Bed volumes treated (trapezoid)", "bed volumes treated (trap.)", "-",
+       "liquid", "Bed volumes treated from the trapezoid over the logged samples.", false, false, true},
+      {"bv10", "Bed volumes to 10 % breakthrough", "BV10", "-", "liquid",
+       "Bed volumes fed from the start of the cycle when the outlet c/c_feed of the component first reaches 0.1, "
+       "interpolated between logged samples; NaN when not reached.", false, false, true},
+      {"bv50", "Bed volumes to 50 % breakthrough", "BV50", "-", "liquid",
+       "Bed volumes fed from the start of the cycle when the outlet c/c_feed of the component first reaches 0.5, "
+       "interpolated between logged samples; NaN when not reached.", false, false, true},
+      {"carbon_use_rate", "Carbon use rate", "carbon use rate", "kg/m3", "liquid",
+       "Adsorbent mass per volume of liquid treated to the breakthrough fraction (kpi.breakthrough_fraction); NaN "
+       "when it is not reached.", false, false, true},
     };
     return kpis;
   }

@@ -45,7 +45,7 @@ and a face flux $C_f u_f$ becomes $u_f\thinspace C_f / C_c$, with $C_c$ the conc
 
 Each function takes the factor that multiplies its quantity and returns the whole product. The order of the floating-point operations is the order of the expressions that the object replaced. Thus the object changes no result of the ideal-gas engine, to the last bit (`test_eos_gas_bitwise.cpp` examines the functions against the old expressions, and their derivatives against central differences of $C(T, P)$). The callers keep the floors of $P$ and $T$ in the denominators.
 
-On a liquid deck, the boundary conditions (`boundary_conditions.cpp`, `flow_boundary_value.cpp`), the initial state (`equation.cpp`), the reaction rates in concentration form (`reaction.cpp`, `reaction_kinds.cpp`), the concentration-basis terms of the mass-transfer models (`mass_transfer_model.cpp`), the column inventory and stored energy of the KPIs (`kpi_quadrature.cpp`) and the boundary flows rebuilt from the logged state (`kpis.h`) take the EOS of the deck. The compressor and the valve (`compressor.cpp`, `valve.cpp`) stay on the gas law, and a liquid deck refuses them (see [Liquid fluid](#liquid-fluid)). The saturation concentration $p_\text{sat}/(R T)$ of the condensation terms is a vapour property, so it stays on the gas law.
+On a liquid deck, the boundary conditions (`boundary_conditions.cpp`, `flow_boundary_value.cpp`), the initial state (`equation.cpp`), the reaction rates in concentration form (`reaction.cpp`, `reaction_kinds.cpp`), the concentration-basis terms of the mass-transfer models (`mass_transfer_model.cpp`), the column inventory and stored energy of the KPIs (`kpi_quadrature.cpp`) and the boundary flows rebuilt from the logged state (`kpis.h`) take the EOS of the deck. The compressor, the vacuum pump and the linear valve law (`compressor.cpp`, `valve.cpp`) stay on the gas law, and a liquid deck refuses them; a liquid deck takes the liquid valve law and the liquid pump instead (see [Liquid fluid](#liquid-fluid)). The saturation concentration $p_\text{sat}/(R T)$ of the condensation terms is a vapour property, so it stays on the gas law.
 
 ### Liquid fluid
 
@@ -102,13 +102,13 @@ The heat-transfer correlations (bed to wall, axial heat dispersion, particle hea
 - an isotherm kind that reads the partial pressure (see [Isotherms of a liquid fluid](isotherms.md#isotherms-of-a-liquid-fluid)), a heat of adsorption from the isotherm, the dual-site Langmuir water factors, or the `isosteric_rt` convention;
 - a mass-transfer coefficient with Knudsen diffusion;
 - a reaction on the partial-pressure basis, or with the dusty-gas effectiveness;
-- a valve, a pump-driven stream, or a pump or compressor on a stream or a pressure end (a later version adds the liquid valve law and pump power);
+- a valve on the `linear` law, a compressor or a vacuum pump on a stream or a pressure end, or a pump-driven stream (*changed in 0.19*: a valve on the [liquid ISA law](boundary-conditions.md#liquid-valve-law) and a [liquid pump](boundary-conditions.md#liquid-pump) on a set-flow stream or a pressure end are accepted);
 - condensation on the wall or the solid;
 - a solvent without liquid data.
 
 **A closed, heated liquid.** A closed liquid cannot expand, so heating it raises its pressure by $(\alpha_P/\beta_T)\thinspace dT$. The solver log warns for each step that closes both bed ends of a liquid deck and heats it (a heating medium above the initial temperature, an energy source, a wall held above it, or an exothermic heat of adsorption). The warning gives the rate in bar per kelvin, and the rise for the medium's or the wall's temperature.
 
-The KPIs of a liquid deck (inventory, boundary flows, stored energy) use the liquid $C$. The stored energy of the liquid is $\varepsilon (C u)$ with $u = h - P v$ and $h = \int C_{p,L}\thinspace dT + v (1 - \alpha_P T)(P - P_0)$.
+The KPIs of a liquid deck (inventory, boundary flows, stored energy) use the liquid $C$, and a liquid deck has the [breakthrough KPIs](performance-metrics.md#breakthrough-kpis-of-a-liquid-deck) (*New in 0.19*). The stored energy of the liquid is $\varepsilon (C u)$ with $u = h - P v$ and $h = \int C_{p,L}\thinspace dT + v (1 - \alpha_P T)(P - P_0)$.
 
 The run-health check SUPERSATURATION and its deck warning do not apply to a liquid deck. They compare the partial pressure $P y_i$ of a vapour with its saturation pressure, and in a liquid that test is meaningless: the solvent at 1 bar is far above its own $p_\text{sat}$ (water: 3.2 kPa at 25 °C), so every liquid deck would warn.
 

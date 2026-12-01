@@ -7,6 +7,9 @@
 #include "../pch.h"
 #include "adsim/objects/valve.h"
 #include "adsim/math/constants.h"
+#include "adsim/equations/equation_of_state.h"
+
+#include <cmath>
 
 
 namespace adsim {
@@ -34,6 +37,32 @@ namespace adsim {
   {
     double molar_flow = cv_ * (upstream_pressure - downstream_pressure) / 1e5;
     return molar_flow;
+  }
+
+  double Valve::IsaPressureFactor(double g) {
+    constexpr double d2 = kCheckValveBand * kCheckValveBand;
+    return g / std::sqrt(std::sqrt(g * g + d2));
+  }
+
+  double Valve::GetLiquidMolarFlowRate(double upstream_pressure, double downstream_pressure,
+    double upstream_temperature, double molar_mass, const FluidEquationOfState& eos, bool check_valve) const
+  {
+    const double dp = upstream_pressure - downstream_pressure;
+    const double g = check_valve ? CheckValvePressureDrop(dp) : dp;
+    // The upstream liquid: C from the EOS, rho = C M, SG against water.
+    const double C = eos.Concentration(upstream_pressure, upstream_temperature);
+    const double sg = C * molar_mass / kIsaReferenceDensity;
+    const double Q = kIsaFlowUnit * cv_ * IsaPressureFactor(g) / std::sqrt(sg * kIsaPressureUnit);
+    return Q * C;
+  }
+
+  double Valve::GetFlow(double upstream_pressure, double downstream_pressure, double molar_mass,
+    double upstream_temperature, double heat_capacity, const FluidEquationOfState& eos, bool check_valve) const
+  {
+    if (law_ == ValveLaw::LIQUID_ISA)
+      return GetLiquidMolarFlowRate(upstream_pressure, downstream_pressure, upstream_temperature, molar_mass, eos,
+                                    check_valve);
+    return GetMolarFlowRate(upstream_pressure, downstream_pressure, molar_mass, upstream_temperature, heat_capacity);
   }
 
   double Valve::OpeningFraction(double time) const {

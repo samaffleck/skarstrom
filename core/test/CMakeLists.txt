@@ -56,7 +56,7 @@ set(ADSIM_PAPER_TESTS
     "Arora2021Test.*" "Casas2012Test.*" "Ferre2026Test.*" "Haghpanah2013Test.*" "Nguyen2022Test.*"
     "Nguyen2023Test.*" "Perez2019Test.*" "Streb2021Test.*" "Vysyaraju2024Test.*"
     "Ward2022Test.*" "WardPini2022Test.*" "WardPini2024Test.*" "Halabi2011Test.*" "Nguyen2024Test.*"
-    "Fernandez2015Test.*" "StampiBombelli2020Test.*" "Dolat2025Test.*" "Ferru2026Test.*")
+    "Fernandez2015Test.*" "*Fernandez2015StabilityDry*" "StampiBombelli2020Test.*" "Dolat2025Test.*" "Ferru2026Test.*")
 set(ADSIM_SLOW_TESTS
     # The cycle energy balance of every shipped deck over two cycles against
     # its regression table (~5 min).
@@ -142,10 +142,22 @@ if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.22)  # TEST_FILTER
       TEST_FILTER "-${_adsim_paper_filter}:${_adsim_slow_filter}"
       PROPERTIES ${_adsim_test_props}
       DISCOVERY_TIMEOUT 120)
+  # The Fernandez 2015 stability map runs one test per point; the aggregate
+  # test reads their result files, so the points are a ctest fixture it needs.
   gtest_discover_tests(AdsorptionSimulatorTests
       WORKING_DIRECTORY ${ADSIM_SOURCE_DIR}/core
-      TEST_FILTER "${_adsim_paper_filter}"
+      TEST_FILTER "${_adsim_paper_filter}:-*Fernandez2015StabilityDry*"
       PROPERTIES ${_adsim_test_props} LABELS paper
+      DISCOVERY_TIMEOUT 120)
+  gtest_discover_tests(AdsorptionSimulatorTests
+      WORKING_DIRECTORY ${ADSIM_SOURCE_DIR}/core
+      TEST_FILTER "*Fernandez2015StabilityDryPoint*"
+      PROPERTIES ${_adsim_test_props} LABELS paper FIXTURES_SETUP Fernandez2015StabilityDry
+      DISCOVERY_TIMEOUT 120)
+  gtest_discover_tests(AdsorptionSimulatorTests
+      WORKING_DIRECTORY ${ADSIM_SOURCE_DIR}/core
+      TEST_FILTER "Fernandez2015StabilityDry.*"
+      PROPERTIES ${_adsim_test_props} LABELS paper FIXTURES_REQUIRED Fernandez2015StabilityDry
       DISCOVERY_TIMEOUT 120)
   gtest_discover_tests(AdsorptionSimulatorTests
       WORKING_DIRECTORY ${ADSIM_SOURCE_DIR}/core

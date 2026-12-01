@@ -286,7 +286,7 @@ def test_every_registry_parameter_is_reachable_as_an_attribute(example):
     seen = set()
     for group in (sim.cycle, sim.settings, sim.css, sim.energy_balance, sim.info, sim.bed, sim.wall,
                   sim.initial_conditions, sim.fluid, sim.condensation, sim.cost, sim.study_settings, sim.kpi_tracked,
-                  sim.reaction_kpi):
+                  sim.reaction_kpi, sim.kpi_settings):
         _walk(group, seen)
     for coll in (sim.steps, sim.layers, sim.adsorbents):
         for item in coll:

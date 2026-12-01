@@ -30,6 +30,13 @@ namespace adsim {
     PRODUCTION_RATE,
     THERMAL_ENERGY,
     COOLING_DUTY,
+    // Liquid decks (NaN on a gas deck): the bed volumes of feed treated over
+    // the cycle, the bed volumes treated to 10 % and 50 % breakthrough of the
+    // component, and the carbon use rate (CalculateBreakthroughKPIs).
+    BED_VOLUMES_TREATED,
+    BV10,
+    BV50,
+    CARBON_USE_RATE,
     // Aliases last: an enumerator after them would take the alias's value + 1.
     ELECTRICAL_ENERGY = ENERGY_CONSUMPTION
   };
@@ -42,7 +49,11 @@ namespace adsim {
     "Electrical Energy",
     "Production Rate",
     "Thermal Energy",
-    "Cooling Duty"
+    "Cooling Duty",
+    "Bed volumes treated",
+    "Bed volumes to 10 % breakthrough",
+    "Bed volumes to 50 % breakthrough",
+    "Carbon use rate"
   };
 
   static std::string GetKPIUnits(KPIVariableType variable) {
@@ -55,6 +66,10 @@ namespace adsim {
       case KPIVariableType::PRODUCTION_RATE: return "[mol/s]";
       case KPIVariableType::THERMAL_ENERGY: return "[J/kg]";
       case KPIVariableType::COOLING_DUTY: return "[J/kg]";
+      case KPIVariableType::BED_VOLUMES_TREATED: return "[-]";
+      case KPIVariableType::BV10: return "[-]";
+      case KPIVariableType::BV50: return "[-]";
+      case KPIVariableType::CARBON_USE_RATE: return "[kg/m3]";
       default: return "[-]";
     }
   }

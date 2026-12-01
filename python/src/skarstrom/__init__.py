@@ -936,6 +936,12 @@ class Simulation:
         return _model._reaction_kpi(self)
 
     @property
+    def kpi_settings(self) -> "_model.KPISettings":
+        """The KPI settings that are not per component: ``sim.kpi_settings.breakthrough_fraction = 0.05``
+        (``kpi.breakthrough_fraction``, the carbon use rate's breakthrough fraction; *New in 0.19*)."""
+        return _model._kpi_settings(self)
+
+    @property
     def info(self) -> Info:
         """Title, description and author of the deck."""
         return _model._group(self, Info, "info")

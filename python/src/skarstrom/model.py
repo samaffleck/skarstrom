@@ -956,6 +956,9 @@ class Valve(_Node):
     opening_ramp_time = Real()
     """Time from the start of the step to open fully [s]. 0 (the default): no ramp.
     *New in 0.9.*"""
+    law = Choice()
+    """Flow law: "linear" (the gas law, the default) or "liquid_isa" (the ISA law of an
+    incompressible liquid; liquid decks only). *New in 0.19.*"""
 
 
 class Endpoint(_Node):
@@ -1562,6 +1565,17 @@ class ReactionKPI(_Node):
 
     def _refetch(self) -> Optional["_Node"]:
         return _reaction_kpi(self._sim)
+
+
+class KPISettings(_Node):
+    """The KPI settings that are not per component (``kpi.breakthrough_fraction``)."""
+
+    breakthrough_fraction = Real()
+    """Outlet c/c_feed at which the carbon use rate reads the bed volumes treated (liquid decks) [-].
+    0.1 by default. *New in 0.19.*"""
+
+    def _refetch(self) -> Optional["_Node"]:
+        return _kpi_settings(self._sim)
 
 
 class StudySettings(_Node):
@@ -2429,6 +2443,11 @@ _TOP_LEVEL = (Info, Settings, CSS, EnergyBalance, Cycle, Bed, Wall, InitialCondi
 def _kpi_tracked(sim: "Simulation") -> ValueMap:
     trees = sim._index().root.keyed.get("kpi", {})
     return ValueMap(sim, {c: t.leaves["tracked"] for c, t in trees.items() if "tracked" in t.leaves}, "kpi_tracked")
+
+
+def _kpi_settings(sim: "Simulation") -> KPISettings:
+    tree = sim._index().root.groups.get("kpi", _Tree())
+    return KPISettings(sim, tree, "kpi_settings")
 
 
 def _reaction_kpi(sim: "Simulation") -> ReactionKPI:

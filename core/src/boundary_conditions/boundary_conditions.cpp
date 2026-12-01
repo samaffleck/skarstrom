@@ -127,6 +127,7 @@ namespace adsim {
     pressure_->InitialiseStepTime(step_time);
     step_time_cached_ = step_time;
     isothermal_temperature_ = state.IsothermalTemperature();
+    if (pump_) pump_->BindRun(state.equation_of_state, direction_ == BoundaryDirection::INLET);
   }
 
   void PressureBoundaryCondition::Apply(Equations& state, double time) {
@@ -238,6 +239,13 @@ namespace adsim {
 
     if (pump_ && !pump_->PerformChecks(error_msg)) {
       error_msg += "(pump of the pressure boundary) ";
+      return false;
+    }
+    // A liquid pump reads the liquid EOS (a liquid deck refuses the gas
+    // machines, UserData::LiquidChecks).
+    if (pump_ && pump_->use_pump_ && pump_->GetType() == PumpType::LIQUID_PUMP && !fluid.IsLiquid()) {
+      error_msg += "The pressure boundary has a liquid pump, which is for a liquid (fluid.phase = liquid). "
+                   "Use a compressor or a vacuum pump on a gas deck. ";
       return false;
     }
 

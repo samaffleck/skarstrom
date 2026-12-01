@@ -371,6 +371,13 @@ const std::vector<K>& Pumps() {
       {"vacuum_pump",
        "Vacuum Pump",
        {{"discharge_pressure", "Pa", 1e5, 1e3, 1e7, true, "vacuum pump discharge pressure"}}},
+      // Liquid decks only: W = Q dp / eta. The suction pressure is the
+      // source's when the pump feeds the bed (an inlet); the discharge
+      // pressure is the delivery's when it draws from the bed (an outlet).
+      {"liquid_pump",
+       "Liquid Pump",
+       {{"suction_pressure", "Pa", 1e5, 1e3, 1e7, true, "liquid pump suction pressure (an inlet's source)"},
+        {"discharge_pressure", "Pa", 1e5, 1e3, 1e7, true, "liquid pump discharge pressure (an outlet's delivery)"}}},
   };
   return k;
 }
@@ -946,6 +953,8 @@ ModelFieldList ModelFields(IPumpPowerModel* m) {
 ModelFieldList ModelFields(IPump* pump) {
   if (auto* c = dynamic_cast<Compressor*>(pump)) return {{"suction_pressure", &c->suction_pressure_}};
   if (auto* v = dynamic_cast<VacuumPump*>(pump)) return {{"discharge_pressure", &v->discharge_pressure_}};
+  if (auto* l = dynamic_cast<LiquidPump*>(pump))
+    return {{"suction_pressure", &l->suction_pressure_}, {"discharge_pressure", &l->discharge_pressure_}};
   return {};
 }
 
