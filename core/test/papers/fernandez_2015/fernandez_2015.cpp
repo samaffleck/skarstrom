@@ -24,7 +24,9 @@
 //                      (Fig. 6b), with the water-inhibited LHHW rate.
 //   RFR_Stability_Dry  the fourteen dry experiments of the stability map
 //                      (Fig. 7a): ignited (stable) or extinguished, as a count
-//                      of experiments classified correctly.
+//                      of experiments classified correctly. One test per map
+//                      point (Fernandez2015StabilityDryPoint) and one
+//                      aggregate test (Fernandez2015StabilityDry).
 //
 // The decks are built from kind names (deck_builder.h) and the registry.
 
@@ -695,35 +697,97 @@ TEST_F(Fernandez2015Test, RFR_Wet_Fig6b) {
 
 // ---- (d) -------------------------------------------------------------------
 
-TEST_F(Fernandez2015Test, RFR_Stability_Dry) {
-  validation::CaseReport report(kPaper, "RFR_Stability_Dry");
+// The map is split into one test per point (a run is up to ~1 h with
+// weno_scaled on 64 cells, the whole map ~35 min), so that ctest runs the
+// points in parallel and none comes near the per-test limit. Each point writes
+// its result to <validation dir>/fernandez_2015__map_<t_sw>s_<ppm>ppm.point;
+// the aggregate test reads the fourteen files and keeps the classification
+// check and the validation report of the earlier single test. CMake registers
+// the points as a fixture the aggregate requires (core/test/CMakeLists.txt).
+
+struct MapPoint {
+  double t_sw, ppm;
+};
+const std::vector<MapPoint> kMapPoints = {{50, 1800},  {100, 1800}, {100, 2700}, {100, 3600}, {100, 4500},
+                                          {200, 3600}, {200, 4500}, {300, 2700}, {300, 3800}, {300, 4500},
+                                          {300, 5400}, {600, 3600}, {600, 4500}, {600, 5400}};
+
+std::filesystem::path MapPointFile(const MapPoint& p) {
+  char name[96];
+  std::snprintf(name, sizeof name, "fernandez_2015__map_%.0fs_%.0fppm.point", p.t_sw, p.ppm);
+  return validation::OutputDirectory() / name;
+}
+
+// The experiment's classification of a map point (data file, 1 = stable).
+bool ExperimentStable(const MapPoint& p, bool* found) {
   std::ifstream in(validation::ResolveRepoPath(std::string(kData) + "fig7a_stability_dry.csv"));
-  ASSERT_TRUE(in.good());
   std::string line;
   std::getline(in, line);  // header
-  int correct = 0, total = 0;
-  std::map<double, double> lowest_stable;  // t_sw -> the model's lowest stable feed [ppm]
   while (std::getline(in, line)) {
     const auto f = validation::SplitCsvLine(line);
     if (f.size() < 3) continue;
-    const double t_sw = std::stod(f[0]), ppm = std::stod(f[1]);
-    const bool stable_exp = std::stoi(f[2]) == 1;
-    Rfr r;
-    RfrOptions o;
-    o.max_cycles = CyclesFor(t_sw);
-    BuildRfr(r, {"map", t_sw, ppm * 1e-6, 0.0}, o);
-    const RunResult res = RunSim(r.sim, r.o.max_cycles);
-    ASSERT_TRUE(res.Ok()) << res.message;
-    const double X = CycleConversion(r.sim);
-    const double peak = PeakSolidTemperature(r.sim) - kC2K;
-    const bool stable_sim = X > 0.5;
+    if (std::stod(f[0]) == p.t_sw && std::stod(f[1]) == p.ppm) {
+      *found = true;
+      return std::stoi(f[2]) == 1;
+    }
+  }
+  *found = false;
+  return false;
+}
+
+class Fernandez2015StabilityDryPoint : public ::testing::TestWithParam<MapPoint> {};
+
+TEST_P(Fernandez2015StabilityDryPoint, Run) {
+  const MapPoint p = GetParam();
+  bool found = false;
+  const bool stable_exp = ExperimentStable(p, &found);
+  ASSERT_TRUE(found) << "map point missing from fig7a_stability_dry.csv";
+  Rfr r;
+  RfrOptions o;
+  o.max_cycles = CyclesFor(p.t_sw);
+  BuildRfr(r, {"map", p.t_sw, p.ppm * 1e-6, 0.0}, o);
+  const RunResult res = RunSim(r.sim, r.o.max_cycles);
+  ASSERT_TRUE(res.Ok()) << res.message;
+  const double X = CycleConversion(r.sim);
+  const double peak = PeakSolidTemperature(r.sim) - kC2K;
+  const bool stable_sim = X > 0.5;
+  std::printf(
+      "[fernandez_2015] map t_sw %.0f s, %.0f ppm: exp %s, model %s (X %.3f, peak Ts %.1f C, cycles %d, CSS %d)\n",
+      p.t_sw, p.ppm, stable_exp ? "stable" : "extinction", stable_sim ? "stable" : "extinction", X, peak,
+      res.cycles_run, res.css_reached ? 1 : 0);
+  std::filesystem::create_directories(validation::OutputDirectory());
+  std::ofstream out(MapPointFile(p));
+  out << (stable_sim ? 1 : 0) << "\n";
+  ASSERT_TRUE(out.good()) << "cannot write " << MapPointFile(p);
+}
+
+INSTANTIATE_TEST_SUITE_P(Map, Fernandez2015StabilityDryPoint, ::testing::ValuesIn(kMapPoints),
+                         [](const ::testing::TestParamInfo<MapPoint>& i) {
+                           return "t" + std::to_string(static_cast<int>(i.param.t_sw)) + "_ppm" +
+                                  std::to_string(static_cast<int>(i.param.ppm));
+                         });
+
+// The classification of the whole map and the validation report. Cheap: it
+// reads the files of the fourteen point tests (ctest fixture
+// Fernandez2015StabilityDry runs them first).
+TEST(Fernandez2015StabilityDry, Classification) {
+  validation::CaseReport report(kPaper, "RFR_Stability_Dry");
+  int correct = 0, total = 0;
+  std::map<double, double> lowest_stable;  // t_sw -> the model's lowest stable feed [ppm]
+  for (const MapPoint& p : kMapPoints) {
+    bool found = false;
+    const bool stable_exp = ExperimentStable(p, &found);
+    ASSERT_TRUE(found) << "map point missing from fig7a_stability_dry.csv";
+    std::ifstream in(MapPointFile(p));
+    int s = -1;
+    in >> s;
+    ASSERT_TRUE(s == 0 || s == 1) << "no result for t_sw " << p.t_sw << " s, " << p.ppm
+                                  << " ppm (" << MapPointFile(p) << "): run the point tests first "
+                                     "(ctest -R Fernandez2015StabilityDry)";
+    const bool stable_sim = s == 1;
     ++total;
     if (stable_sim == stable_exp) ++correct;
-    if (stable_sim && (!lowest_stable.count(t_sw) || ppm < lowest_stable[t_sw])) lowest_stable[t_sw] = ppm;
-    std::printf(
-        "[fernandez_2015] map t_sw %.0f s, %.0f ppm: exp %s, model %s (X %.3f, peak Ts %.1f C, cycles %d, CSS %d)\n",
-        t_sw, ppm, stable_exp ? "stable" : "extinction", stable_sim ? "stable" : "extinction", X, peak, res.cycles_run,
-        res.css_reached ? 1 : 0);
+    if (stable_sim && (!lowest_stable.count(p.t_sw) || p.ppm < lowest_stable[p.t_sw])) lowest_stable[p.t_sw] = p.ppm;
   }
   // Sect. 3.3 states the lowest stable feed at 600 s and at 100 s; the model's
   // is the lowest map point it keeps ignited (recorded, not asserted).
