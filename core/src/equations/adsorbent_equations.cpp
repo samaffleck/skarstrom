@@ -2008,14 +2008,20 @@ namespace adsim {
       return;
 
     // A liquid: the Wilke-Chang diffusivity of each component in the solvent
-    // (the first component), D_i = 7.4e-8 (phi M_B)^0.5 T / (mu_B V_A,i^0.6).
+    // (the first component), D_i = 7.4e-8 (phi M_B)^0.5 T / (mu_B V_A,i^0.6),
+    // or the user's constant D_i (fluid.solute_diffusivity, > 0).
     if (state.IsLiquid()) {
       const LiquidProperties& solvent = *fluid.SolventLiquidProperties();
       const double phi = fluid.AssociationFactor();
       const double M_B = fluid.molar_mass_.at(fluid.Solvent());
       for (const auto& comp : fluid.components_) {
-        const double V_A = fluid.SoluteMolarVolume(comp);
         auto& Dmi = Dm.at(comp).var;
+        const double D_user = fluid.SoluteDiffusivity(comp);
+        if (D_user > 0.0) {
+          std::fill(Dmi.begin(), Dmi.end(), D_user);
+          continue;
+        }
+        const double V_A = fluid.SoluteMolarVolume(comp);
         for (size_t n = 0; n < Dmi.size(); ++n)
           Dmi[n] = WilkeChangDiffusivity(phi, M_B, T[n], LiquidViscosity(solvent, T[n]), V_A);
       }
@@ -2829,7 +2835,7 @@ namespace adsim {
       for (int i = 0; i < nc; ++i) {
         const auto& ci = fluid.components_[i];
         auto mm = fluid.molar_mass_.find(ci);
-        molar_masses[i] = mm != fluid.molar_mass_.end() ? mm->second : GetMolarMass(ci);
+        molar_masses[i] = mm != fluid.molar_mass_.end() ? mm->second : fluid.ComponentMolarMass(ci);
         for (int j = 0; j < nc; ++j) {
           if (j == i) continue;
           const auto it = pairs.find(ComponentPair{ci, fluid.components_[j]});

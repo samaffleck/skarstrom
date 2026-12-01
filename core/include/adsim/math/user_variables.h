@@ -50,6 +50,9 @@ enum class UnitCategory {
     Area                      = 26,
     Diffusivity               = 27,
     SpecificEnergy            = 28,
+    // kg/m3 like Density, for the mass concentration of a solute (g/L,
+    // mg/L, ug/L, ng/L). A unit's own category stays Density (CategoryOf).
+    MassConcentration         = 29,
 
     Custom              = 8,   // keep last for combo display
 };
@@ -57,6 +60,14 @@ enum class UnitCategory {
 // Human-readable name for a UnitCategory — used in error messages (front ends
 // may have their own richer labels).
 const char* UnitCategoryName(UnitCategory cat);
+
+// True for the same category, or Density and MassConcentration (one dimension).
+inline bool SameUnitDimension(UnitCategory a, UnitCategory b) {
+    auto mass_per_volume = [](UnitCategory c) {
+        return c == UnitCategory::Density || c == UnitCategory::MassConcentration;
+    };
+    return a == b || (mass_per_volume(a) && mass_per_volume(b));
+}
 
 struct UserVariable {
     std::string  name;

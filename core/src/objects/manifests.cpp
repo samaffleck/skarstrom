@@ -187,7 +187,7 @@ namespace adsim {
     const std::vector<std::pair<std::string, UnitCategory>>& Categories() {
       static const std::vector<std::pair<std::string, UnitCategory>> out = [] {
         std::map<std::string, UnitCategory> by_name;
-        for (int i = 0; i <= static_cast<int>(UnitCategory::SpecificEnergy); ++i) {
+        for (int i = 0; i <= static_cast<int>(UnitCategory::MassConcentration); ++i) {
           const auto c = static_cast<UnitCategory>(i);
           by_name.emplace(build::VariableCategoryKind(c), c);
         }
@@ -220,6 +220,7 @@ namespace adsim {
         {"mole_fraction", {"mol/mol", "%", "ppm"}},
         {"viscosity", {"Pa.s", "mPa.s", "cP"}},
         {"density", {"kg/m3", "g/cm3", "g/L"}},
+        {"mass_concentration", {"kg/m3", "g/L", "mg/L", "ug/L", "ng/L"}},
         {"molar_concentration", {"mol/m3", "mol/L", "mmol/L"}},
         {"heat_capacity", {"J/(kg-K)", "kJ/(kg-K)"}},
         {"molar_mass", {"kg/mol", "g/mol"}},
@@ -240,7 +241,8 @@ namespace adsim {
 
     bool Interchangeable(const std::string& a, const std::string& b) {
       auto dimensionless = [](const std::string& c) { return c == "dimensionless" || c == "mole_fraction"; };
-      return a == b || (dimensionless(a) && dimensionless(b));
+      auto mass_per_volume = [](const std::string& c) { return c == "density" || c == "mass_concentration"; };
+      return a == b || (dimensionless(a) && dimensionless(b)) || (mass_per_volume(a) && mass_per_volume(b));
     }
 
   }  // namespace
@@ -638,6 +640,16 @@ namespace adsim {
       info.ideal_gas_heat_capacity = true;
       info.cp_species = std::string(p->species);
       info.cp_source = std::string(p->source);
+    }
+    return info;
+  }
+
+  ComponentInfo DescribeComponent(const std::string& name, const Fluid& fluid) {
+    ComponentInfo info = DescribeComponent(name);
+    if (const UserComponent* u = fluid.FindUserComponent(name)) {
+      info.formula = u->formula;
+      info.molar_mass = fluid.ComponentMolarMass(name);
+      info.user_defined = true;
     }
     return info;
   }

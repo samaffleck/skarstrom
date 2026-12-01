@@ -214,12 +214,12 @@ namespace adsim {
     ASSERT_FALSE(doc.HasParseError());
     auto& fl = doc["fluid"];
     ASSERT_TRUE(fl.HasMember("cereal_class_version")) << json;
-    EXPECT_EQ(fl["cereal_class_version"].GetUint(), 7u);
+    EXPECT_EQ(fl["cereal_class_version"].GetUint(), 8u);
     fl["cereal_class_version"].SetUint(3);
     for (const char* key : {"Gas_Heat_Capacity_Mode", "Gas_Heat_Capacity", "Viscosity_Mode", "Viscosity",
                             "Wall_Film_Components", "Wall_Film_Rate_Multiplier", "Wall_Film_Evaporation_Holdup",
                             "Holdup_Components", "Holdup_Rate_Multiplier", "Holdup_Evaporation_Holdup",
-                            "Holdup_Max_Holdup",
+                            "Holdup_Max_Holdup", "User_Components", "Solute_Diffusivity", "Component_Abstol",
                             "Phase", "Liquid_Reference_Temperature",
                             "Liquid_Reference_Pressure", "Liquid_Molar_Volume", "Liquid_Expansivity",
                             "Liquid_Compressibility", "Liquid_Association_Factor", "Solute_Molar_Volume"})

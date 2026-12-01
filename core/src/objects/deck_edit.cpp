@@ -32,6 +32,10 @@ bool IsAvailableComponent(const std::string& name) {
   return false;
 }
 
+bool IsAvailableComponent(const Fluid& fluid, const std::string& name) {
+  return IsAvailableComponent(name) || fluid.IsUserComponent(name);
+}
+
 void ReconcileMoleFractions(UserData& data, const std::string& component, bool add) {
   auto touch = [&](ExpressionMap& mf) {
     if (add) {
@@ -59,7 +63,7 @@ bool AddComponentToDeck(UserData& data, const std::string& name, std::string& er
     err = "'" + name + "' is not a component name: a trailing '*' marks an adsorbed species";
     return false;
   }
-  if (!IsAvailableComponent(name)) {
+  if (!IsAvailableComponent(data.fluid, name)) {
     err = "Unknown component: " + name;
     return false;
   }
@@ -116,6 +120,95 @@ bool RemoveComponentFromDeck(UserData& data, const std::string& name, std::strin
   data.fluid.adsorbed_heat_capacity_.erase(name);
   data.fluid.gas_heat_capacity_.erase(name);
   data.kpi_config.reaction.RemoveComponent(name);
+  return true;
+}
+
+namespace {
+
+// The user-component checks of the deck after a definition or an edit.
+bool CheckUserComponent(const Fluid& fluid, std::string& err) {
+  std::string msg;
+  if (fluid.UserComponentChecks(msg) && fluid.LiquidChecks(msg)) return true;
+  while (!msg.empty() && msg.back() == ' ') msg.pop_back();
+  err = msg;
+  return false;
+}
+
+}  // namespace
+
+bool DefineUserComponent(UserData& data, const UserComponentDefinition& def, std::string& err) {
+  Fluid& fluid = data.fluid;
+  if (!fluid.IsLiquid()) {
+    err = "User components are for a liquid fluid only: set fluid.phase = liquid first";
+    return false;
+  }
+  if (fluid.components_.empty()) {
+    err = "Add the solvent (the first component of a liquid, e.g. Water) before a user component";
+    return false;
+  }
+  const std::string why = UserComponentNameError(def.name);
+  if (!why.empty()) {
+    err = "Invalid user component name: " + why;
+    return false;
+  }
+  const std::string table = TableComponentCollision(def.name);
+  if (!table.empty()) {
+    err = "The user component name " + def.name + " is the name, formula or an alias of the table component " +
+          table + "; add " + table + " instead or use another name";
+    return false;
+  }
+  for (const auto& c : fluid.components_) {
+    std::string a = c, b = def.name;
+    for (auto& ch : a) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    for (auto& ch : b) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    if (a == b) {
+      err = "The deck already has the component " + c;
+      return false;
+    }
+  }
+  if (!(def.molar_mass > 0.0) || !std::isfinite(def.molar_mass)) {
+    err = "The molar mass of the user component " + def.name + " must be positive [kg/mol]";
+    return false;
+  }
+  if (!(def.molar_volume >= 0.0) || !(def.diffusivity >= 0.0)) {
+    err = "The molar volume and diffusivity of the user component " + def.name + " must not be negative";
+    return false;
+  }
+  if (!(def.molar_volume > 0.0) && !(def.diffusivity > 0.0)) {
+    err = "The user component " + def.name + " needs its molar volume at the normal boiling point (for the "
+          "Wilke-Chang diffusivity) or a constant diffusivity";
+    return false;
+  }
+  UserComponent u;
+  u.name = def.name;
+  u.molar_mass = def.molar_mass;
+  u.formula = def.formula;
+  fluid.user_components_.push_back(std::move(u));
+  if (!AddComponentToDeck(data, def.name, err)) {
+    fluid.user_components_.pop_back();
+    return false;
+  }
+  fluid.solute_molar_volume_[def.name] = def.molar_volume;
+  fluid.solute_diffusivity_[def.name] = def.diffusivity;
+  return true;
+}
+
+bool EditUserComponent(UserData& data, const std::string& name, const UserComponentEdit& fields, std::string& err) {
+  Fluid& fluid = data.fluid;
+  UserComponent* u = fluid.FindUserComponent(name);
+  if (!u) {
+    err = "No user component " + name;
+    return false;
+  }
+  // Apply to a copy of the fluid first, so a refused edit changes nothing.
+  Fluid trial = fluid;
+  UserComponent* t = trial.FindUserComponent(name);
+  if (fields.molar_mass) t->molar_mass = *fields.molar_mass;
+  if (fields.formula) t->formula = *fields.formula;
+  if (fields.molar_volume) trial.solute_molar_volume_[name] = *fields.molar_volume;
+  if (fields.diffusivity) trial.solute_diffusivity_[name] = *fields.diffusivity;
+  if (!CheckUserComponent(trial, err)) return false;
+  fluid = std::move(trial);
   return true;
 }
 

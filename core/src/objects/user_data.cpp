@@ -42,7 +42,7 @@ namespace adsim {
             if (tmp.HasInlineUnit() &&
                 v.unit_category != UnitCategory::Custom &&
                 v.unit_category != UnitCategory::Dimensionless &&
-                tmp.InlineUnitCategory() != v.unit_category) {
+                !SameUnitDimension(tmp.InlineUnitCategory(), v.unit_category)) {
               // The variable has an explicit, non-default category that
               // contradicts its inline unit — a genuine mismatch, reject it.
               err_msg = "Variable '" + v.name + "': inline unit is "
@@ -432,6 +432,10 @@ namespace adsim {
 
     int N_CELLS = bed.GetNumberOfCells();
     state.Resize(N_CELLS);
+
+    // A liquid deck: per-component tolerances for trace solutes (a gas deck
+    // keeps the scalar ones).
+    state.ScaleTraceTolerances(this);
 
     // Set T, Tw, P and yi with user defined initial conditions
     state.SetInitialConditions(ic, bed.equations_.thermal_equilibrium_mode_);

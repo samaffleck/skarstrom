@@ -962,7 +962,7 @@ namespace adsim {
                  " (adsorbent[" + std::to_string(id) + "].pore_structure.tortuosity).");
           // Every gas component takes part in the dusty-gas fluxes.
           for (const auto& c : comps) {
-            if (!(GetMolarMass(c) > 0.0))
+            if (!(fluid.ComponentMolarMass(c) > 0.0))
               fail(who + ": the dusty-gas effectiveness needs the molar mass of " + c + ".");
             if (!Components::componentData.count(c))
               fail(who + ": the dusty-gas effectiveness needs the Lennard-Jones parameters of " + c +

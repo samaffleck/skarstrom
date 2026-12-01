@@ -49,6 +49,8 @@
 
 namespace adsim {
 
+  class Fluid;
+
   struct ManifestOptions {
     bool pretty = false;  // indented JSON
   };
@@ -139,12 +141,17 @@ namespace adsim {
     // empty when there is none.
     std::string cp_species;
     std::string cp_source;
+    // A user component of the deck (Fluid::user_components_): the formula
+    // and molar mass are the user's.
+    bool user_defined = false;
   };
 
   // Formula, CAS, aliases and molar mass come from the generated table
   // component_properties.h (CoolProp fluid files); empty / 0 for a name the
   // table does not have.
   ComponentInfo DescribeComponent(const std::string& name);
+  // As above, and for a user component of `fluid` its formula and molar mass.
+  ComponentInfo DescribeComponent(const std::string& name, const Fluid& fluid);
   // Every component a deck can add (Components::componentNames): an object
   // with `cp_reference` (the source table of the polynomials) and `components`.
   std::string ComponentManifest(const ManifestOptions& options = {});

@@ -76,6 +76,13 @@ namespace adsim {
     int max_conv_fails = 200;
     int max_err_test_fails = 40;
     ExpressionParam nonlin_conv_coef{0.1}; // 0 => default; otherwise (0,1]
+    // s [-] of the trace-concentration tolerances of a liquid deck (version 8;
+    // Equations::ScaleTraceTolerances): the absolute tolerance of component
+    // i's mole fraction is s x_ref,i and of its loading s q*(x_ref,i), with
+    // x_ref,i the largest inlet or initial mole fraction of i, between 1e-30
+    // and the scalar 1e-8 of a gas deck. A gas deck does not read it.
+    ExpressionParam trace_tolerance_factor{kDefaultTraceToleranceFactor};
+    static constexpr double kDefaultTraceToleranceFactor = 1e-4;
 
     // Convective face-reconstruction scheme for the species balance. WENO
     // reaches a grid-converged result on 4-10x fewer cells than Upwind
@@ -172,6 +179,7 @@ namespace adsim {
       max_step.Evaluate(ctx);
       reltol.Evaluate(ctx);
       nonlin_conv_coef.Evaluate(ctx);
+      trace_tolerance_factor.Evaluate(ctx);
       css.EvaluateExpressions(ctx);
     }
 
@@ -215,6 +223,9 @@ namespace adsim {
         ar(cereal::make_nvp("Valve_Bed_Pressure", valve_bed_pressure_));
       }
       // version < 7: valve_bed_pressure_ stays Face (the behaviour before v7).
+      if (version >= 8) {
+        ar(cereal::make_nvp("Trace_Tolerance_Factor", trace_tolerance_factor));
+      }
       // v5: the default max step changed from 2 s to no cap. Decks saved before
       // v5 that still carry the old default ("2") move to the new one; any value
       // or expression the user chose is kept.
@@ -274,4 +285,4 @@ namespace adsim {
 
 } // end adsim namespace
 
-CEREAL_CLASS_VERSION(adsim::IDASettings, 7);
+CEREAL_CLASS_VERSION(adsim::IDASettings, 8);

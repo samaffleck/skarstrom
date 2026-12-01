@@ -261,6 +261,9 @@ class Parameter:
     text: str
     unit_checked: bool = True  # False: a custom-unit user variable (units are not checked)
     choices: Sequence[str] = ()  # names of a model/mode switch's values (assign a name or its number)
+    # "kg/m3" when the leaf (a composition of a liquid deck) also takes and gives a mass concentration
+    # ("mg/L", "ng/L"), converted at the liquid reference state. *New in 0.19.*
+    mass_unit: str = ""
 
     @property
     def bounds(self) -> Optional[tuple]:
@@ -331,6 +334,14 @@ def _dimensional(unit: str) -> bool:
         return not units.parse(unit).dimensionless
     except ValueError:
         return True
+
+
+def _is_mass_concentration(value: Any) -> bool:
+    """True for a pint Quantity of mass per volume (``5 * u.mg / u.L``)."""
+    try:
+        return dict(value.to_base_units().dimensionality) == {"[mass]": 1, "[length]": -3}
+    except Exception:  # pragma: no cover - not a pint quantity
+        return False
 
 
 def _is_number(value: Any) -> bool:
@@ -964,6 +975,8 @@ class Simulation:
         info = self._index().find(path)
         if info is None or info.kind not in _NUMERIC_KINDS or not info.unit_checked:
             raise TypeError(f"{path} has no unit to convert from")
+        if info.mass_unit:  # a composition of a liquid deck: also a mass concentration
+            return self._sim.get_in_unit(path, unit)
         return units.convert(float(value), info.unit, unit)
 
     def get_text(self, path: str) -> str:
@@ -1005,6 +1018,11 @@ class Simulation:
                 raise KeyError(f"unknown parameter: {path}")
             if info.kind not in _NUMERIC_KINDS:
                 raise TypeError(f"{path} is {info.kind}, not a dimensional value")
+            if info.mass_unit and _is_mass_concentration(value):
+                # A mass concentration of a liquid deck's composition: the engine converts it.
+                number = units._quantity_to(value, info.mass_unit, path)
+                self._sim.set_text(path, f"{number!r} [{info.mass_unit}]")
+                return
             if info.unit_checked:
                 number = units._quantity_to(value, info.unit, path)
             else:
@@ -1317,8 +1335,34 @@ class Simulation:
         """
         self._build("add_component", name)
 
+    def add_user_component(self, name: str, molar_mass: Any, *, molar_volume: Any = None,
+                           diffusivity: Any = None, formula: str = "") -> None:
+        """Define and add a solute the component table does not have (a PFAS, phenol, a dye...).
+
+        Liquid decks only (``fluid.phase = "liquid"``, with the solvent already added).
+        ``molar_mass`` [kg/mol]; then ``molar_volume``, its molar volume at the normal boiling
+        point V_A [m3/mol] for the Wilke-Chang diffusivity, or a constant ``diffusivity`` in the
+        solvent [m2/s], or both (the diffusivity wins). Quantities are converted
+        (``414.07 * u.g / u.mol``). ``formula`` is for display only. The name has 1 to 40
+        letters, digits and ``_ . : + -`` and starts with a letter or a digit (``"6:2-FTS"``); it
+        must not be a table component, its formula or an alias. The component gets a zero mole
+        fraction everywhere and default physics on every adsorbent, as :meth:`add_component`.
+        Change it with ``sim.edit.edit_user_component``; remove it with :meth:`remove_component`.
+        *New in 0.19.*
+        """
+        def si(value: Any, unit: str, what: str) -> float:
+            if value is None:
+                return 0.0
+            return units._quantity_to(value, unit, what) if units.is_quantity(value) else float(value)
+
+        self._build("define_user_component", name, si(molar_mass, "kg/mol", "molar_mass"), formula,
+                    si(molar_volume, "m3/mol", "molar_volume"), si(diffusivity, "m2/s", "diffusivity"))
+
     def remove_component(self, name: str) -> None:
-        """Remove a component from the fluid, every adsorbent and every mole-fraction map."""
+        """Remove a component from the fluid, every adsorbent and every mole-fraction map.
+
+        A user component's definition goes with it. Raises ``ValueError`` while a reaction uses
+        the component."""
         self._sim.remove_component(name)
         self._invalidate()
 

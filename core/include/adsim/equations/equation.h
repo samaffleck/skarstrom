@@ -181,6 +181,21 @@ namespace adsim {
     void Resize(size_t n_cells);
     int GetSystemSize();
     void SetInitialConditions(InitialConditions& ic, ThermalEquilibriumMode mode);
+    // Liquid decks only (a gas deck keeps the scalar 1e-8 of every mole
+    // fraction and loading): the absolute tolerance of each component's mole
+    // fraction, s x_ref, and of its loadings, s q*(x_ref), between
+    // kTraceToleranceFloor and kTraceToleranceCap. x_ref is the largest
+    // inlet or initial mole fraction of the component in the deck, q* the
+    // isotherm of each solid with the component alone at x_ref in the solvent
+    // at the temperature where x_ref is fed, and s the setting
+    // settings.trace_tolerance_factor. A component with x_ref = 0 (fed
+    // nowhere) keeps the cap. fluid.component_abstol[c] > 0 replaces s x_ref
+    // (and the loading's, s q*, by component_abstol q* / x_ref). Evaluates
+    // the isotherms at probe states, so call it before the initial
+    // conditions are set (UserData::Initialise).
+    void ScaleTraceTolerances(UserData* udata);
+    static constexpr double kTraceToleranceCap = 1e-8;
+    static constexpr double kTraceToleranceFloor = 1e-30;
     // Isothermal runs (ReactorEquations::energy_balance_mode_ == ISOTHERMAL):
     // Initialise leaves the fluid / solid / wall temperature equations out of
     // the DAE, and this pins their values to T (time derivative 0) for the

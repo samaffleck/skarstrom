@@ -1766,7 +1766,7 @@
             }
         },
         "Fluid": {
-            "cereal_class_version": 7,
+            "cereal_class_version": 8,
             "Components": [
                 "Nitrogen",
                 "Oxygen",
@@ -1926,6 +1926,91 @@
                 "DisplayUnitIndex": 0
             },
             "Solute_Molar_Volume": [
+                {
+                    "key": "CarbonDioxide",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Methane",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Nitrogen",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Oxygen",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Water",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                }
+            ],
+            "User_Components": [],
+            "Solute_Diffusivity": [
+                {
+                    "key": "CarbonDioxide",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Methane",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Nitrogen",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Oxygen",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Water",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                }
+            ],
+            "Component_Abstol": [
                 {
                     "key": "CarbonDioxide",
                     "value": {
@@ -2478,7 +2563,7 @@
             }
         },
         "Solver_Settings": {
-            "cereal_class_version": 7,
+            "cereal_class_version": 8,
             "Maximum_Number_Of_Steps": 100000,
             "Initial_Step_Size": {
                 "Value": 1e-10,
@@ -2557,7 +2642,12 @@
                 "Liquid_Holdup": true,
                 "Energy_Balance": true
             },
-            "Valve_Bed_Pressure": 0
+            "Valve_Bed_Pressure": 0,
+            "Trace_Tolerance_Factor": {
+                "Value": 0.0001,
+                "Expression": "0.0001",
+                "DisplayUnitIndex": 0
+            }
         },
         "Experimental_Data": {
             "cereal_class_version": 1,

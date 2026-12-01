@@ -272,6 +272,7 @@ const std::vector<std::pair<std::string, UnitCategory>>& VariableCategories() {
       {"area", U::Area},
       {"diffusivity", U::Diffusivity},
       {"specific_energy", U::SpecificEnergy},
+      {"mass_concentration", U::MassConcentration},
       {"custom", U::Custom},
   };
   return k;
@@ -298,6 +299,14 @@ std::string VariableCategoryKind(UnitCategory category) {
 void AddComponent(UserData& data, const std::string& name) {
   std::string err;
   if (!AddComponentToDeck(data, name, err)) throw std::invalid_argument(err);
+  data.kpi_config.SyncToComponents(data.fluid.components_);
+}
+
+void DefineUserComponent(UserData& data, const std::string& name, double molar_mass, const std::string& formula,
+                         double molar_volume, double diffusivity) {
+  std::string err;
+  if (!adsim::DefineUserComponent(data, {name, molar_mass, formula, molar_volume, diffusivity}, err))
+    throw std::invalid_argument(err);
   data.kpi_config.SyncToComponents(data.fluid.components_);
 }
 

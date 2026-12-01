@@ -1206,6 +1206,7 @@ PYBIND11_MODULE(_core, m) {
           d["name"] = i.name;
           d["unit"] = i.unit;
           d["unit_checked"] = i.unit_checked;
+          d["mass_unit"] = i.mass_unit;
           d["choices"] = i.choices;
           d["kind"] = adsim::ParameterKindName(i.kind);
           d["tunable"] = i.tunable;
@@ -1226,6 +1227,15 @@ PYBIND11_MODULE(_core, m) {
         if (p.Info().kind == adsim::ParameterKind::Boolean) return py::bool_(p.GetValue() != 0.0);
         return py::float_(p.GetValue());
       }, py::arg("path"))
+      // A value in another unit; a composition leaf of a liquid deck also
+      // gives a mass concentration ("mg/L"), at the liquid EOS reference state.
+      .def("get_in_unit", [](adsim::Simulation& s, const std::string& path, const std::string& unit) {
+        try {
+          return s.Parameters().Get(path).GetValueIn(unit);
+        } catch (const std::invalid_argument& e) {
+          throw py::value_error(e.what());
+        }
+      }, py::arg("path"), py::arg("unit"))
       .def("get_text", &adsim::Simulation::GetParameterText, py::arg("path"))
       .def("set_value", &adsim::Simulation::SetParameter, py::arg("path"), py::arg("value"))
       .def("set_text", &adsim::Simulation::SetParameterText, py::arg("path"), py::arg("text"))
@@ -1405,7 +1415,8 @@ PYBIND11_MODULE(_core, m) {
         s.RefreshParameters();
       }, py::arg("name"))
       .def("remove_component", [](adsim::Simulation& s, const std::string& name) {
-        adsim::RemoveComponentFromDeck(s.Data(), name);
+        std::string err;
+        if (!adsim::RemoveComponentFromDeck(s.Data(), name, err)) throw py::value_error(err);
         s.RefreshParameters();
       }, py::arg("name"))
       .def("add_library_adsorbent", [](adsim::Simulation& s, const std::string& library_dir, const std::string& key) {
@@ -1424,6 +1435,9 @@ PYBIND11_MODULE(_core, m) {
         auto id = [&](size_t i) { return args[i].cast<size_t>(); };
         py::object out = py::none();
         if (op == "add_component") b::AddComponent(d, str(0));
+        else if (op == "define_user_component")  // name, molar_mass, formula, molar_volume, diffusivity
+          b::DefineUserComponent(d, str(0), args[1].cast<double>(), str(2), args[3].cast<double>(),
+                                 args[4].cast<double>());
         else if (op == "add_adsorbent") out = py::int_(b::AddAdsorbent(d, str(0)));
         else if (op == "set_isotherm") b::SetIsotherm(d, id(0), str(1), args[2].cast<std::vector<std::string>>());
         else if (op == "set_mixing_rule") b::SetMixingRule(d, id(0), str(1));
@@ -1530,6 +1544,20 @@ PYBIND11_MODULE(_core, m) {
         else if (op == "prune_buffer_tanks") out = py::int_(PruneBufferTanks(d));
         else if (op == "sync_kpi_config") { SyncKpiConfigToComponents(d); PruneKpiConfig(d); }
         else if (op == "fill_gaps") FillDeckGaps(d);
+        else if (op == "edit_user_component") {  // name, {molar_mass, formula, molar_volume, diffusivity}
+          UserComponentEdit e;
+          const py::dict f = args[1].cast<py::dict>();
+          for (const auto& [k, v] : f) {
+            const std::string key = k.cast<std::string>();
+            if (key == "molar_mass") e.molar_mass = v.cast<double>();
+            else if (key == "formula") e.formula = v.cast<std::string>();
+            else if (key == "molar_volume") e.molar_volume = v.cast<double>();
+            else if (key == "diffusivity") e.diffusivity = v.cast<double>();
+            else throw py::value_error("unknown user component field '" + key +
+                                       "'; one of: molar_mass, formula, molar_volume, diffusivity");
+          }
+          ok = EditUserComponent(d, str(0), e, err);
+        }
         else if (op == "add_experimental_data") {  // name, x, y, x_label, y_label, observable dict
           XYData xy;
           xy.name = str(0);

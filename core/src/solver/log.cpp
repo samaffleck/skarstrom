@@ -57,6 +57,9 @@ namespace adsim {
     eos_ = fluid.EquationOfStateForRun();
     non_local_ = bed.equations_.thermal_equilibrium_mode_ == ThermalEquilibriumMode::NON_LOCAL;
     per_adsorbent_ = HasMixedCell(domain);
+    mass_series_molar_mass_.clear();
+    if (fluid.IsLiquid())
+      for (const auto& c : fluid.components_) mass_series_molar_mass_[c] = fluid.ComponentMolarMass(c);
 
     // Adsorbent labels for the per-adsorbent series: the name, with " #<id>"
     // when another adsorbent has the same name.
@@ -399,6 +402,33 @@ namespace adsim {
           out[M - 1] = out[bed_cells.back()];
         }
         entry.values.push_back(std::move(out));
+      }
+    }
+
+    // Liquid decks: the mass concentration and the mass loading of each
+    // component (the molar series times M_i).
+    if (!mass_series_molar_mass_.empty()) {
+      auto log_mass = [&](ComponentVariableType type, const std::string& component, Var1D values) {
+        auto& entry = sim_log.component_variables[component][type];
+        if (entry.values.empty()) {
+          entry.variable_name = component + " " + ComponentVariableTypeList[static_cast<size_t>(type)];
+          entry.units = GetComponentVariableUnits(type);
+          entry.step_name = step_name;
+        }
+        entry.values.push_back(std::move(values));
+      };
+      for (const auto& [component, eq] : state.mole_fraction) {
+        auto mm = mass_series_molar_mass_.find(component);
+        const double M = mm == mass_series_molar_mass_.end() ? 0.0 : mm->second;
+        auto c = state.molar_concentration.find(component);
+        if (c != state.molar_concentration.end()) {
+          Var1D row = CopyRow(c->second.var);
+          for (auto& v : row) v *= M;
+          log_mass(ComponentVariableType::MASS_CONCENTRATION, component, std::move(row));
+        }
+        Var1D q = aggregate_per_component(state.ads_concentration, component);
+        for (auto& v : q) v *= M;
+        log_mass(ComponentVariableType::MASS_LOADING, component, std::move(q));
       }
     }
 
@@ -1235,6 +1265,8 @@ namespace adsim {
       case ComponentVariableType::MOLECULAR_DIFFUSION: return "[m^2/s]";
       case ComponentVariableType::SLOW_ADSORBED_CONCENTRATION: return "[mol/kg]";
       case ComponentVariableType::REACTION_SOURCE: return "[mol/(m^3.s)]";
+      case ComponentVariableType::MASS_CONCENTRATION: return "[kg/m^3]";
+      case ComponentVariableType::MASS_LOADING: return "[kg/kg]";
       default: return "[-]";
     }
   }

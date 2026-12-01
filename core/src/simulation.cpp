@@ -179,6 +179,8 @@ namespace adsim {
       {"molecular_diffusion", ComponentVariableType::MOLECULAR_DIFFUSION},
       {"slow_adsorbed_concentration", ComponentVariableType::SLOW_ADSORBED_CONCENTRATION},
       {"reaction_source", ComponentVariableType::REACTION_SOURCE},
+      {"mass_concentration", ComponentVariableType::MASS_CONCENTRATION},
+      {"mass_loading", ComponentVariableType::MASS_LOADING},
     };
     static_assert(std::size(kComponent) == std::size(ComponentVariableTypeList),
                   "kComponent must name every ComponentVariableType");

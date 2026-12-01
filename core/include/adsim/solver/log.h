@@ -127,7 +127,12 @@ namespace adsim {
     // Moles of the component made by the reactions per bed volume and time,
     // S_i (logged only when the deck has reactions). Not part of
     // COMPONENT_MASS_SOURCE, which stays the adsorption source.
-    REACTION_SOURCE
+    REACTION_SOURCE,
+    // Liquid decks only: the mass concentration c_m,i = x_i C(T, P) M_i
+    // [kg/m3] and the mass loading q_i M_i [kg/kg] (the aggregate of the
+    // solids, like ADSORBED_CONCENTRATION).
+    MASS_CONCENTRATION,
+    MASS_LOADING
   };
 
   // Variables that only have physical meaning in packed-bed cells; the plotter
@@ -141,7 +146,8 @@ namespace adsim {
     return t == ComponentVariableType::ADSORBED_CONCENTRATION
         || t == ComponentVariableType::EQUILIBRIUM_ADSORBED_CONCENTRATION
         || t == ComponentVariableType::SLOW_ADSORBED_CONCENTRATION
-        || t == ComponentVariableType::MASS_TRANSFER_COEFFICIENT;
+        || t == ComponentVariableType::MASS_TRANSFER_COEFFICIENT
+        || t == ComponentVariableType::MASS_LOADING;
   }
 
   // Order must match the above
@@ -190,13 +196,15 @@ namespace adsim {
     "Mass Transfer Coefficient",
     "Molecular Diffusion",
     "Slow Adsorbed Concentration",
-    "Reaction Source"
+    "Reaction Source",
+    "Mass Concentration",
+    "Mass Loading"
   };
 
   // Indexed by ComponentVariableType: a spare name would show up in the UI as
   // an option that maps to no enum value.
   static_assert(std::size(ComponentVariableTypeList) ==
-                    static_cast<size_t>(ComponentVariableType::REACTION_SOURCE) + 1,
+                    static_cast<size_t>(ComponentVariableType::MASS_LOADING) + 1,
                 "ComponentVariableTypeList must have one entry per ComponentVariableType");
 
   std::string GetVariableUnits(VariableType variable);
@@ -538,6 +546,9 @@ namespace adsim {
     bool non_local_ = false;  // LTNE run (set in Initialise)
     bool per_adsorbent_ = false;  // some cell holds more than one solid (set in Initialise / per step)
     std::map<AdsorbentID, std::string> adsorbent_labels_;
+    // Liquid decks: the molar mass of each component for the mass series
+    // (MASS_CONCENTRATION, MASS_LOADING); empty on a gas deck.
+    std::unordered_map<std::string, double> mass_series_molar_mass_;
     std::vector<LoggedReaction> reactions_;
 
   };
