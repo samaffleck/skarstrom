@@ -139,13 +139,13 @@ print(sim.fluid.phase, sim.get("fluid.liquid_compressibility"))
 
 **Diffusivity override.** `fluid.solute_diffusivity[<component>]` (m² s⁻¹) replaces the Wilke–Chang value of any component of a liquid deck, a table component too. 0 (the default) keeps Wilke–Chang.
 
-**Trace solutes.** A liquid deck gives each component its own absolute tolerances. The mole fraction of component $i$ has $s	hinspace x_{	ext{ref},i}$ and its loading $s	hinspace q^*(x_{	ext{ref},i})$, where:
+**Trace solutes.** A liquid deck gives each component its own absolute tolerances. The mole fraction of component $i$ has $s\thinspace x_{\text{ref},i}$ and its loading $s\thinspace q^*(x_{\text{ref},i})$, where:
 
-- $x_{	ext{ref},i}$ is the largest inlet or initial mole fraction of $i$ in the deck;
-- $q^*$ is the isotherm of each solid with $i$ alone at $x_{	ext{ref},i}$ in the solvent, at the temperature where it is fed;
+- $x_{\text{ref},i}$ is the largest inlet or initial mole fraction of $i$ in the deck;
+- $q^*$ is the isotherm of each solid with $i$ alone at $x_{\text{ref},i}$ in the solvent, at the temperature where it is fed;
 - $s$ is `settings.trace_tolerance_factor` (default 10⁻⁴).
 
-Each tolerance is between 10⁻³⁰ and 10⁻⁸, the scalar tolerance of a gas deck. A component that no inlet or initial state has keeps 10⁻⁸. `fluid.component_abstol[<component>]` > 0 replaces $s	hinspace x_{	ext{ref},i}$ (and the loading's tolerance by `component_abstol` $q^*/x_{	ext{ref}}$). Thus 1 ng/L of a solute ($x pprox 4	imes10^{-17}$ for PFOA in water) is resolved: with the gas tolerance of 10⁻⁸ the error test ignores it. A gas deck keeps the scalar tolerances.
+Each tolerance is between 10⁻³⁰ and 10⁻⁸, the scalar tolerance of a gas deck. A component that no inlet or initial state has keeps 10⁻⁸. `fluid.component_abstol[<component>]` > 0 replaces $s\thinspace x_{\text{ref},i}$ (and the loading's tolerance by `component_abstol` $q^*/x_{\text{ref}}$). Thus 1 ng/L of a solute ($x \approx 4\times10^{-17}$ for PFOA in water) is resolved: with the gas tolerance of 10⁻⁸ the error test ignores it. A gas deck keeps the scalar tolerances.
 
 **Mass units.** On a liquid deck the inlet, boundary and initial mole fractions (`endpoint[ID].y[<component>]`, `initial.y[<component>]`) also take and give a mass concentration (kg/m3, g/L, mg/L, ug/L, ng/L). The conversion is at the EOS reference state, $c_{m,i} = x_i M_i / v_0$, and is exact there because $v$ does not depend on composition. The deck stores $x_i$. The series `mass_concentration` ($x_i C(T, P) M_i$ with the cell's $C$, kg/m3) and `mass_loading` ($q_i M_i$, kg/kg; 10⁻³ kg/kg is 1 mg/g) are logged on liquid decks.
 

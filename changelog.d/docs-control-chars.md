@@ -1,0 +1,2 @@
+### Fixed — trace-solute equation on the equation-of-state page
+- `docs/equation-of-state.md` had TAB and BEL characters where `\thinspace`, `\text`, `\approx` and `\times` belong, so the math in the "Trace solutes" paragraph rendered wrong. The LaTeX is restored. A new docs check (`scripts/docs/check_control_chars.py`, part of the "Docs checks" action) fails on control characters in `docs/**/*.md` and `AGENTS.md`.
