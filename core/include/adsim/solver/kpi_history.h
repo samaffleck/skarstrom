@@ -80,6 +80,32 @@ namespace adsim {
     double trapezoid_energy_consumption = std::numeric_limits<double>::quiet_NaN();
     double trapezoid_production_rate = std::numeric_limits<double>::quiet_NaN();
 
+    // ---- Breakthrough KPIs (liquid decks; NaN on a gas deck) ----------------
+    // bed_volumes_treated: the liquid fed over the cycle in bed volumes,
+    // BV = V_feed / V_bed, with V_feed = int n_in v(T, P) dt over the KPI feed
+    // endpoints (the inflow, at each logged sample's temperature and
+    // pressure, from the liquid EOS) and V_bed the packed bed's volume
+    // (PackedBedVolume). The quadrature value scales each feed endpoint's
+    // trapezoid volume to its quadrature moles in (the flow-weighted mean
+    // molar volume of the samples times the quadrature moles); the trapezoid
+    // value is the trapezoid itself.
+    // bv10, bv50: the bed volumes fed, counted from the start of the cycle,
+    // when the component's outlet c_i / c_i,feed (= x_out / x_feed: the
+    // liquid's C does not depend on composition) first reaches 0.1 and 0.5 at
+    // a KPI product endpoint. A crossing, not an integral: linear
+    // interpolation between the logged samples, so its precision follows the
+    // log interval. x_feed is the component's share of the moles fed through
+    // the feed endpoints. NaN when not reached in the cycle.
+    // carbon_use_rate: m_solid / (BV_x V_bed) [kg/m3], the adsorbent spent
+    // per volume of liquid treated to the breakthrough fraction x
+    // (KPIConfig::breakthrough_fraction, default 0.1); m_solid the sum over
+    // the layers of rho_b V. NaN when BV_x is not reached.
+    double bed_volumes_treated = std::numeric_limits<double>::quiet_NaN();            // [-]
+    double trapezoid_bed_volumes_treated = std::numeric_limits<double>::quiet_NaN();  // [-]
+    double bv10 = std::numeric_limits<double>::quiet_NaN();                           // [-]
+    double bv50 = std::numeric_limits<double>::quiet_NaN();                           // [-]
+    double carbon_use_rate = std::numeric_limits<double>::quiet_NaN();                // [kg/m3]
+
     // Cycle mole balance of the component [-]: (moles that entered through
     // every endpoint of every step, net, minus the change of the column's gas
     // and adsorbed inventory over the cycle) over the moles that entered,
@@ -164,6 +190,20 @@ namespace adsim {
   PeakTemperature CyclePeakTemperature(const EquationLog& eq_log, int cycle);
 
   enum class KPIIntegration;
+  class KPIParams;
+
+  // The breakthrough KPIs of one component at one logged cycle (the KPIRecord
+  // fields of the same names; see there). All NaN on a gas deck or when the
+  // component's KPI configuration is incomplete.
+  struct BreakthroughKPIs {
+    double bed_volumes_treated = std::numeric_limits<double>::quiet_NaN();
+    double trapezoid_bed_volumes_treated = std::numeric_limits<double>::quiet_NaN();
+    double bv10 = std::numeric_limits<double>::quiet_NaN();
+    double bv50 = std::numeric_limits<double>::quiet_NaN();
+    double bv_breakthrough = std::numeric_limits<double>::quiet_NaN();  // at `breakthrough_fraction`
+    double carbon_use_rate = std::numeric_limits<double>::quiet_NaN();
+  };
+  BreakthroughKPIs ComputeBreakthroughKPIs(const KPIParams& params, double breakthrough_fraction);
   // Cycle mole balance of one component at one logged cycle [-]
   // (KPIRecord::mass_balance_error): the net moles that entered through every
   // endpoint of every step, plus the moles the reactions made in the bed

@@ -890,6 +890,11 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("trapezoid_productivity_volume", &adsim::KPIRecord::trapezoid_productivity_volume)
       .def_readonly("trapezoid_energy_consumption", &adsim::KPIRecord::trapezoid_energy_consumption)
       .def_readonly("trapezoid_production_rate", &adsim::KPIRecord::trapezoid_production_rate)
+      .def_readonly("bed_volumes_treated", &adsim::KPIRecord::bed_volumes_treated)
+      .def_readonly("trapezoid_bed_volumes_treated", &adsim::KPIRecord::trapezoid_bed_volumes_treated)
+      .def_readonly("bv10", &adsim::KPIRecord::bv10)
+      .def_readonly("bv50", &adsim::KPIRecord::bv50)
+      .def_readonly("carbon_use_rate", &adsim::KPIRecord::carbon_use_rate)
       .def_readonly("mass_balance_error", &adsim::KPIRecord::mass_balance_error)
       .def_readonly("trapezoid_mass_balance_error", &adsim::KPIRecord::trapezoid_mass_balance_error)
       .def_readonly("energy_balance_error", &adsim::KPIRecord::energy_balance_error)
@@ -933,6 +938,11 @@ PYBIND11_MODULE(_core, m) {
         d["trapezoid_productivity_volume"] = k.trapezoid_productivity_volume;
         d["trapezoid_energy_consumption"] = k.trapezoid_energy_consumption;
         d["trapezoid_production_rate"] = k.trapezoid_production_rate;
+        d["bed_volumes_treated"] = k.bed_volumes_treated;
+        d["trapezoid_bed_volumes_treated"] = k.trapezoid_bed_volumes_treated;
+        d["bv10"] = k.bv10;
+        d["bv50"] = k.bv50;
+        d["carbon_use_rate"] = k.carbon_use_rate;
         d["mass_balance_error"] = k.mass_balance_error;
         d["trapezoid_mass_balance_error"] = k.trapezoid_mass_balance_error;
         d["energy_balance_error"] = k.energy_balance_error;
@@ -1445,6 +1455,7 @@ PYBIND11_MODULE(_core, m) {
         else if (op == "set_buffer_tank") b::SetBufferTank(d, id(0), id(1));
         else if (op == "set_temperature_profile") b::SetTemperatureProfile(d, id(0), str(1));
         else if (op == "set_pump") b::SetPump(d, id(0), str(1), str(2), str(3));
+        else if (op == "set_valve_law") b::SetValveLaw(d, id(0), str(1));
         else if (op == "connect") b::Connect(d, id(0), id(1));
         else if (op == "set_energy_source") b::SetEnergySource(d, id(0), id(1), args[2].cast<bool>());
         else if (op == "set_kpi")
@@ -2016,6 +2027,7 @@ PYBIND11_MODULE(_core, m) {
     k["profile"] = b::ProfileKinds();
     k["flow"] = b::FlowKinds();
     k["pump"] = b::PumpKinds();
+    k["valve_law"] = b::ValveLawKinds();
     k["pump_energy"] = b::PumpEnergyKinds();
     k["pump_efficiency"] = b::PumpEfficiencyKinds();
     k["pump_power"] = b::PumpPowerKinds();

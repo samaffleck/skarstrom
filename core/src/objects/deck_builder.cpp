@@ -234,6 +234,10 @@ const std::vector<std::string>& PumpKinds() { return KindTags(ModelFamily::Pump)
 const std::vector<std::string>& PumpEnergyKinds() { return KindTags(ModelFamily::PumpEnergy); }
 const std::vector<std::string>& PumpEfficiencyKinds() { return KindTags(ModelFamily::PumpEfficiency); }
 const std::vector<std::string>& PumpPowerKinds() { return KindTags(ModelFamily::PumpPower); }
+const std::vector<std::string>& ValveLawKinds() {
+  static const std::vector<std::string> k{"linear", "liquid_isa"};  // ValveLaw order
+  return k;
+}
 
 namespace {
 // UnitCategory values are not contiguous (Custom = 8 sits in the middle).
@@ -669,6 +673,15 @@ size_t AddValveStream(UserData& data, size_t step, const std::string& location, 
   auto stream = std::make_unique<ValveBoundaryStream>();
   stream->boundary_value_ = MakeProfile(profile);
   return AddStreamTo(data, fbc, std::move(stream), name);
+}
+
+void SetValveLaw(UserData& data, size_t endpoint, const std::string& law) {
+  auto h = FindEndpoint(data, endpoint);
+  auto* valve = dynamic_cast<ValveBoundaryStream*>(h.stream);
+  if (!valve)
+    throw std::invalid_argument("endpoint " + std::to_string(endpoint) + " ('" + h.log_name +
+                                "') is not a valve stream");
+  valve->valve_.law_ = static_cast<ValveLaw>(KindIndex(ValveLawKinds(), law, "valve law"));
 }
 
 void SetTemperatureProfile(UserData& data, size_t endpoint, const std::string& profile) {

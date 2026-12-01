@@ -81,9 +81,11 @@ namespace adsim {
 	// the direction is left untouched so its user settings (use_pump_,
 	// efficiency model, polytropic index, energy model) survive. Returns true if
 	// the pump was replaced.
+	// A liquid pump serves both directions (it takes its side from the
+	// boundary at run time, IPump::BindRun), so it is kept.
 	inline bool EnsurePumpMatchesDirection(std::unique_ptr<IPump>& pump, BoundaryDirection direction) {
 		const PumpType required = PumpTypeForDirection(direction);
-		if (pump && pump->GetType() == required) return false;
+		if (pump && (pump->GetType() == required || pump->GetType() == PumpType::LIQUID_PUMP)) return false;
 		pump = CreatePump(required);
 		return true;
 	}
@@ -416,11 +418,8 @@ namespace adsim {
 	public:
 		BoundaryStream();
 		BoundaryStreamType GetType() override { return BoundaryStreamType::NONE; }
-		void Initialise(Equations& state, double step_time, BoundaryLocation location, BoundaryDirection dir) override {
-			direction_ = dir;
-			step_time_cached_ = step_time;
-			if (boundary_flow_) boundary_flow_->Initialise(step_time);
-		}
+		// Also binds the run's EOS and side to the pump (IPump::BindRun).
+		void Initialise(Equations& state, double step_time, BoundaryLocation location, BoundaryDirection dir) override;
 		bool PerformSpecificChecks(std::string& error_msg, const Fluid& fluid) override;
     double GetPower(double outlet_pressure, double molar_flow, double time) override;
 

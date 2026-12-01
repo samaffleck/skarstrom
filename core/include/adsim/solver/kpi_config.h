@@ -372,6 +372,11 @@ namespace adsim {
   struct KPIConfig {
     std::vector<ComponentKPIConfig> per_component;
     ReactionKPIConfig reaction{};
+    // The outlet c_i / c_i,feed at which the carbon use rate reads the bed
+    // volumes treated (KPIRecord::carbon_use_rate; liquid decks). Version 5;
+    // older decks load the default.
+    static constexpr double kDefaultBreakthroughFraction = 0.1;
+    double breakthrough_fraction = kDefaultBreakthroughFraction;  // [-] in (0, 1)
 
     // Ensure there is exactly one entry per component name (in the given order),
     // creating missing entries (tracked=false by default) and removing entries
@@ -453,6 +458,7 @@ namespace adsim {
     void save(Archive& ar, std::uint32_t const /*version*/) const {
       ar(cereal::make_nvp("Per_Component", per_component));
       ar(cereal::make_nvp("Reaction", reaction));
+      ar(cereal::make_nvp("Breakthrough_Fraction", breakthrough_fraction));
     }
 
     template<class Archive>
@@ -462,6 +468,9 @@ namespace adsim {
         // Version 4 added the reaction KPIs; older decks have none.
         if (version >= 4) ar(cereal::make_nvp("Reaction", reaction));
         else reaction = ReactionKPIConfig{};
+        // Version 5 added the breakthrough fraction of the carbon use rate.
+        if (version >= 5) ar(cereal::make_nvp("Breakthrough_Fraction", breakthrough_fraction));
+        else breakthrough_fraction = kDefaultBreakthroughFraction;
         return;
       }
 
@@ -504,4 +513,4 @@ namespace adsim {
 CEREAL_CLASS_VERSION(adsim::KPIEndpointRef, 1);
 CEREAL_CLASS_VERSION(adsim::ComponentKPIConfig, 2);
 CEREAL_CLASS_VERSION(adsim::ReactionKPIConfig, 0);
-CEREAL_CLASS_VERSION(adsim::KPIConfig, 4);
+CEREAL_CLASS_VERSION(adsim::KPIConfig, 5);

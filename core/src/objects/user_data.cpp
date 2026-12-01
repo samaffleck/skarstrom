@@ -319,13 +319,20 @@ namespace adsim {
         }
       }
     }
-    // Streams: the pump, compressor and valve laws are for a gas.
+    // Streams: a valve takes the liquid law (liquid_isa) and a pump is a
+    // liquid pump; the linear valve law and the compressor and vacuum pump
+    // are for a gas. A stream whose flow follows from a set pump power
+    // (PumpBoundaryStream) stays refused: its inverse is singular as the
+    // pressure rise goes to 0.
+    auto gas_pump = [](const std::unique_ptr<IPump>& pump) {
+      return pump && pump->use_pump_ && pump->GetType() != PumpType::LIQUID_PUMP;
+    };
     for (const auto& step : cycle.step_list_) {
       for (const auto* bc : {step.top_boundary_condition_.get(), step.bottom_boundary_condition_.get()}) {
         if (const auto* pbc = dynamic_cast<const PressureBoundaryCondition*>(bc)) {
-          if (pbc->pump_ && pbc->pump_->use_pump_) {
-            err_msg += head + "step \"" + step.step_name_ + "\" has a pump or compressor at a pressure end, whose "
-                       "power is a gas law. Turn the pump off.\n";
+          if (gas_pump(pbc->pump_)) {
+            err_msg += head + "step \"" + step.step_name_ + "\" has a compressor or vacuum pump at a pressure end, "
+                       "whose power is a gas law. Use a liquid pump (pump kind liquid_pump) or turn the pump off.\n";
             return false;
           }
         }
@@ -333,13 +340,25 @@ namespace adsim {
         if (!fbc) continue;
         for (const auto& stream : fbc->streams_) {
           if (!stream) continue;
+          if (dynamic_cast<const PumpBoundaryStream*>(stream.get())) {
+            err_msg += head + "step \"" + step.step_name_ + "\" has the stream \"" + stream->name_ + "\" driven by a "
+                       "pump power, which a liquid does not support (the flow of a set power is singular when the "
+                       "pressure rise goes to 0). Give the stream a flow (velocity, volumetric, molar or mass flow), "
+                       "with a liquid pump to log its power, or use a valve or a pressure end.\n";
+            return false;
+          }
+          if (const auto* valve = dynamic_cast<const ValveBoundaryStream*>(stream.get())) {
+            if (valve->valve_.law_ != ValveLaw::LIQUID_ISA) {
+              err_msg += head + "step \"" + step.step_name_ + "\" has the stream \"" + stream->name_ + "\" with a "
+                         "valve on the linear law, which is for a gas. Set the valve law to liquid_isa.\n";
+              return false;
+            }
+          }
           const auto* plain = dynamic_cast<const BoundaryStream*>(stream.get());
-          const bool pump = plain ? (plain->pump_ && plain->pump_->use_pump_) : false;
-          if (dynamic_cast<const ValveBoundaryStream*>(stream.get()) ||
-              dynamic_cast<const PumpBoundaryStream*>(stream.get()) || pump) {
-            err_msg += head + "step \"" + step.step_name_ + "\" has the stream \"" + stream->name_ + "\" with a valve "
-                       "or a pump, whose laws are for a gas. Give the stream a flow (velocity, volumetric, molar "
-                       "or mass flow) or use a pressure end.\n";
+          if (plain && gas_pump(plain->pump_)) {
+            err_msg += head + "step \"" + step.step_name_ + "\" has the stream \"" + stream->name_ + "\" with a "
+                       "compressor or vacuum pump, whose power is a gas law. Use a liquid pump (pump kind "
+                       "liquid_pump) or turn the pump off.\n";
             return false;
           }
         }
