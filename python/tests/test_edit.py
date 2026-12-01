@@ -212,7 +212,8 @@ def test_boundary_stream_flow_pump_and_profile_switches_round_trip(perez):
         _assert_sound(perez)
     for tag in _tags("pump"):
         perez.edit.set_pump_kind(top, tag)
-        _assert_sound(perez)
+        # A liquid pump on this gas deck is the user's modelling choice, which the check refuses.
+        _assert_sound(perez, model_mismatch="liquid pump" if tag == "liquid_pump" else None)
 
 
 def test_add_remove_connect_cascades_round_trip(perez):

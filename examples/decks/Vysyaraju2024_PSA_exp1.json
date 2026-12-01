@@ -940,7 +940,7 @@
                                                     "Endpoint_ID": 1
                                                 },
                                                 "Valve": {
-                                                    "cereal_class_version": 2,
+                                                    "cereal_class_version": 3,
                                                     "CV": {
                                                         "Value": 0.012,
                                                         "Expression": "0.012",
@@ -960,7 +960,8 @@
                                                         "Value": 0.0,
                                                         "Expression": "0",
                                                         "DisplayUnitIndex": 0
-                                                    }
+                                                    },
+                                                    "Law": 0
                                                 },
                                                 "Boundary_Value": {
                                                     "polymorphic_id": 2147483662,
@@ -1463,7 +1464,8 @@
                                                         "Value": 0.0,
                                                         "Expression": "0",
                                                         "DisplayUnitIndex": 0
-                                                    }
+                                                    },
+                                                    "Law": 0
                                                 },
                                                 "Boundary_Value": {
                                                     "polymorphic_id": 14,
@@ -2041,7 +2043,7 @@
             "Version": 3
         },
         "KPI_Config": {
-            "cereal_class_version": 4,
+            "cereal_class_version": 5,
             "Per_Component": [
                 {
                     "cereal_class_version": 2,
@@ -2064,7 +2066,8 @@
                 "Key_Reactant": "",
                 "Products": [],
                 "Space_Time_Yield_Basis": 0
-            }
+            },
+            "Breakthrough_Fraction": 0.1
         },
         "Variable_Registry": {
             "cereal_class_version": 1,
