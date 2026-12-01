@@ -297,6 +297,14 @@ void AddComponent(UserData& data, const std::string& name) {
   data.kpi_config.SyncToComponents(data.fluid.components_);
 }
 
+void DefineUserComponent(UserData& data, const std::string& name, double molar_mass, const std::string& formula,
+                         double molar_volume, double diffusivity) {
+  std::string err;
+  if (!adsim::DefineUserComponent(data, {name, molar_mass, formula, molar_volume, diffusivity}, err))
+    throw std::invalid_argument(err);
+  data.kpi_config.SyncToComponents(data.fluid.components_);
+}
+
 AdsorbentID AddAdsorbent(UserData& data, const std::string& name) {
   // No layer is seeded here: a layer gets its adsorbents from SetLayerComposition.
   const AdsorbentID id = data.adsorbent_directory.Add(name);

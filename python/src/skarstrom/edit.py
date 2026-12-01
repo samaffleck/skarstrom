@@ -101,6 +101,22 @@ class Editor:
         return eid
 
     # ---- layers ----------------------------------------------------------------------
+    def edit_user_component(self, name: str, *, molar_mass: Any = None, formula: Any = None,
+                            molar_volume: Any = None, diffusivity: Any = None) -> None:
+        """Change a user component's molar mass [kg/mol], formula, molar volume V_A [m3/mol]
+        or constant diffusivity [m2/s] (0 = Wilke-Chang from V_A); a field left as None keeps
+        its value. Quantities are converted. There is no rename. *New in 0.19.*"""
+        from . import units
+
+        fields: Dict[str, Any] = {}
+        for key, value, unit in (("molar_mass", molar_mass, "kg/mol"), ("molar_volume", molar_volume, "m3/mol"),
+                                 ("diffusivity", diffusivity, "m2/s")):
+            if value is not None:
+                fields[key] = units._quantity_to(value, unit, key) if units.is_quantity(value) else float(value)
+        if formula is not None:
+            fields["formula"] = str(formula)
+        self._do("edit_user_component", name, fields)
+
     def add_layer(self, name: str = "") -> int:
         """Append a layer ("Layer N" when unnamed; a taken name is made unique) with a
         seeded composition; returns its layer ID."""

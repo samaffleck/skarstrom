@@ -8,6 +8,7 @@
 
 // STL includes
 #include <string>
+#include <string_view>
 #include <vector>
 #include <algorithm>
 #include <array>
@@ -474,6 +475,40 @@ namespace adsim {
     }
   };
 
+  // A solute that the generated component table (component_properties.h)
+  // does not have, such as a PFAS, phenol or a dye, defined by the user on a
+  // liquid deck (Fluid version 8). It has a molar mass and an optional
+  // formula, which is for display only. Its liquid molar volume V_A is
+  // Fluid::solute_molar_volume_ and its constant diffusivity
+  // Fluid::solute_diffusivity_ (one of the two must be set; Fluid::
+  // UserComponentChecks). It has no saturation curve, no liquid data and no
+  // ideal-gas heat capacity, so it cannot be the solvent or condense.
+  struct UserComponent {
+    // At most this many characters, from kUserComponentNameCharacters, the
+    // first one a letter or a digit ("6:2-FTS", "PFOA", "Phenol").
+    static constexpr size_t kMaxNameLength = 40;
+    std::string name;
+    ExpressionParam molar_mass{0.0};  // [kg/mol]
+    std::string formula;              // optional, display only
+
+    template <class Archive>
+    void serialize(Archive& ar, std::uint32_t const /*version*/) {
+      ar(cereal::make_nvp("Name", name), cereal::make_nvp("Molar_Mass", molar_mass),
+         cereal::make_nvp("Formula", formula));
+    }
+  };
+
+  // The characters a user component name can have, besides letters and digits.
+  inline constexpr std::string_view kUserComponentNameCharacters = "_.:+-";
+
+  // "" when `name` is a valid user component name, else why it is not
+  // (characters, length). Does not look for collisions.
+  std::string UserComponentNameError(const std::string& name);
+  // The table component (component_properties.h) whose name, formula or one
+  // of whose CoolProp aliases equals `name` without regard to case, or the
+  // old name of a renamed or removed component; "" when there is none.
+  std::string TableComponentCollision(const std::string& name);
+
   class Fluid {
   public:
     // Fallback seed of a constant gas heat capacity [J/(mol-K)]: 7/2 R, the
@@ -499,6 +534,32 @@ namespace adsim {
     // The liquid part of PerformChecks (phase_ == LIQUID): a solvent with
     // liquid data, no condensation, no ISOSTERIC_RT, positive EOS constants.
     bool LiquidChecks(std::string& error_message) const;
+    // The user-component part of PerformChecks: every component is in the
+    // table or defined; definitions only on a liquid deck, never the solvent,
+    // a valid and unique name that is not a table name or alias, a positive
+    // molar mass, and a positive V_A or diffusivity.
+    bool UserComponentChecks(std::string& error_message) const;
+
+    // ---- user components (version 8) ---------------------------------------
+    // The definition of `name`, or null for a table component or an unknown name.
+    const UserComponent* FindUserComponent(const std::string& name) const;
+    UserComponent* FindUserComponent(const std::string& name);
+    bool IsUserComponent(const std::string& name) const { return FindUserComponent(name) != nullptr; }
+    // Molar mass [kg/mol] of `name`: the table's, else the user definition's,
+    // else 0. The one molar-mass lookup for code that can see a liquid deck.
+    double ComponentMolarMass(const std::string& name) const;
+    // The constant diffusivity of `component` in the solvent [m2/s], or 0
+    // when it takes the Wilke-Chang value (liquid decks only).
+    double SoluteDiffusivity(const std::string& component) const;
+    // The user's absolute tolerance of `component` (mole fraction), or 0
+    // when it is automatic (liquid decks only).
+    double ComponentAbsoluteTolerance(const std::string& component) const;
+    // Mass concentration per mole fraction of `component` at the liquid
+    // EOS reference state (T0, P0) [kg/m3]: M_i / v0. The conversion between
+    // a mole fraction and a mass concentration of the deck's inlet and
+    // initial compositions (c_m,i = x_i M_i / v0). 0 on a gas deck or when it
+    // is not defined.
+    double MassConcentrationPerMoleFraction(const std::string& component) const;
 
     // Refresh the cached value of every ExpressionParam owned by the fluid
     // (currently the per-component adsorbed heat capacities). Part of the
@@ -512,6 +573,9 @@ namespace adsim {
       liquid_compressibility_.Evaluate(ctx);
       liquid_association_factor_.Evaluate(ctx);
       for (auto& [c, p] : solute_molar_volume_) p.Evaluate(ctx);
+      for (auto& [c, p] : solute_diffusivity_) p.Evaluate(ctx);
+      for (auto& [c, p] : component_abstol_) p.Evaluate(ctx);
+      for (auto& u : user_components_) u.molar_mass.Evaluate(ctx);
       for (auto& [c, p] : adsorbed_heat_capacity_) p.Evaluate(ctx);
       for (auto& [c, p] : gas_heat_capacity_) p.Evaluate(ctx);
       viscosity_.Evaluate(ctx);
@@ -735,6 +799,13 @@ namespace adsim {
     ExpressionParam liquid_compressibility_{0.0};           // bT [1/Pa]; 0 = auto
     ExpressionParam liquid_association_factor_{0.0};        // phi [-]; 0 = auto
     std::unordered_map<std::string, ExpressionParam> solute_molar_volume_{};  // V_A [m3/mol]; 0 = auto
+    // Version 8: the user components, and per component a constant
+    // diffusivity in the solvent [m2/s] (0 = Wilke-Chang) and an absolute
+    // tolerance of the mole fraction [-] (0 = auto, the trace scaling).
+    // Read on liquid decks only.
+    std::vector<UserComponent> user_components_{};
+    std::unordered_map<std::string, ExpressionParam> solute_diffusivity_{};
+    std::unordered_map<std::string, ExpressionParam> component_abstol_{};
 
 
   private:
@@ -797,12 +868,21 @@ namespace adsim {
            cereal::make_nvp("Liquid_Association_Factor", liquid_association_factor_));
         SerializeMap(ar, "Solute_Molar_Volume", solute_molar_volume_);
       }
+      // Version 8 added the user components, the diffusivity override and
+      // the per-component tolerance; older decks load with none.
+      if (version > 7) {
+        ar(cereal::make_nvp("User_Components", user_components_));
+        SerializeMap(ar, "Solute_Diffusivity", solute_diffusivity_);
+        SerializeMap(ar, "Component_Abstol", component_abstol_);
+      }
       // Legacy v1-v3 files: CoolProp heat capacities and polynomial viscosities.
       // On load, seed an editable constant heat capacity for every component
       // without one (as AddComponentToDeck does), so the map lists them all.
       if constexpr (Archive::is_loading::value) {
         for (const auto& c : components_) gas_heat_capacity_.try_emplace(c, DefaultGasHeatCapacity(c));
         for (const auto& c : components_) solute_molar_volume_.try_emplace(c, 0.0);
+        for (const auto& c : components_) solute_diffusivity_.try_emplace(c, 0.0);
+        for (const auto& c : components_) component_abstol_.try_emplace(c, 0.0);
       }
     }
   };
@@ -818,4 +898,5 @@ namespace adsim {
 
 // Here rather than in the .cpp, so that every archive that serialises this
 // class sees the version (a translation unit without it would use 0).
-CEREAL_CLASS_VERSION(adsim::Fluid, 7);
+CEREAL_CLASS_VERSION(adsim::Fluid, 8);
+CEREAL_CLASS_VERSION(adsim::UserComponent, 1);

@@ -98,6 +98,12 @@ namespace adsim {
     // against `unit` and converted. False for user variables of a custom
     // unit category, whose unit the registry does not know.
     bool unit_checked = true;
+    // "kg/m3" when the leaf, a mole fraction, also takes and gives a mass
+    // concentration (Parameter::GetValueIn, SetText): the inlet and initial
+    // compositions of a liquid deck, converted at the liquid EOS reference
+    // state, c_m,i = x_i M_i / v0 (Fluid::MassConcentrationPerMoleFraction).
+    // The stored value stays the mole fraction. "" otherwise.
+    std::string mass_unit;
     // For an Integer that selects a model or mode (an enum): the name of each
     // value, in value order ("none", "molar_profile", ...). SetText accepts a
     // name as well as the number. Empty for a plain integer (a count).
@@ -184,6 +190,14 @@ namespace adsim {
     // number.
     void SetText(const std::string& text);
 
+    // The value in `unit`: a unit of the parameter's dimension, or for a
+    // leaf with a mass_unit a mass concentration ("mg/L", "ng/L", "kg/m3").
+    // Throws std::invalid_argument for a unit of another dimension.
+    double GetValueIn(const std::string& unit) const;
+    // [kg/m3] per unit of the value of a leaf with a mass_unit (M_i / v0),
+    // 0 for every other leaf or when it is not defined.
+    double MassConcentrationFactor() const { return mass_factor_ ? mass_factor_() : 0.0; }
+
     // Raw access for the optimiser adapter: the backing double (Real and
     // Expression parameters; nullptr otherwise) and the ExpressionParam
     // (Expression parameters only).
@@ -203,6 +217,7 @@ namespace adsim {
     std::function<void(const std::string&)> set_str_;
     std::function<bool()> get_bool_;
     std::function<void(bool)> set_bool_;
+    std::function<double()> mass_factor_;
   };
 
   class ParameterRegistry {

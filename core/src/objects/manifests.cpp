@@ -626,6 +626,16 @@ namespace adsim {
     return info;
   }
 
+  ComponentInfo DescribeComponent(const std::string& name, const Fluid& fluid) {
+    ComponentInfo info = DescribeComponent(name);
+    if (const UserComponent* u = fluid.FindUserComponent(name)) {
+      info.formula = u->formula;
+      info.molar_mass = fluid.ComponentMolarMass(name);
+      info.user_defined = true;
+    }
+    return info;
+  }
+
   std::string ComponentManifest(const ManifestOptions& options) {
     Document doc;
     auto& a = doc.GetAllocator();

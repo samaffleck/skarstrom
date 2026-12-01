@@ -414,6 +414,10 @@ namespace adsim {
     int N_CELLS = bed.GetNumberOfCells();
     state.Resize(N_CELLS);
 
+    // A liquid deck: per-component tolerances for trace solutes (a gas deck
+    // keeps the scalar ones).
+    state.ScaleTraceTolerances(this);
+
     // Set T, Tw, P and yi with user defined initial conditions
     state.SetInitialConditions(ic, bed.equations_.thermal_equilibrium_mode_);
     // Isothermal run: pin fluid, solid and wall temperature at T_iso.

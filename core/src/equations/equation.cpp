@@ -732,6 +732,79 @@ namespace adsim {
     return size;
   }
 
+  void Equations::ScaleTraceTolerances(UserData* udata) {
+    if (!udata || !udata->fluid.IsLiquid()) return;
+    const Fluid& fluid = udata->fluid;
+    const std::string& solvent = fluid.Solvent();
+    const double s = udata->settings.trace_tolerance_factor.Get();
+    auto clamp = [](double v) { return std::min(kTraceToleranceCap, std::max(kTraceToleranceFloor, v)); };
+
+    // x_ref of each component and the temperature it is fed at: the initial
+    // state, then every inlet of every step.
+    struct Ref { double x = 0.0; double T = 0.0; };
+    std::unordered_map<std::string, Ref> ref;
+    auto take = [&](const ExpressionMap& y, double T) {
+      for (const auto& [c, v] : y) {
+        const double x = v.Get();
+        Ref& r = ref[c];
+        if (std::isfinite(x) && x > r.x) r = {x, T};
+      }
+    };
+    InitialConditions& ic = udata->ic;
+    take(ic.mole_fraction, ic.temperature.Get());
+    for (const auto& step : udata->cycle.step_list_) {
+      for (const IBoundaryCondition* bc : {step.top_boundary_condition_.get(), step.bottom_boundary_condition_.get()}) {
+        if (const auto* p = dynamic_cast<const PressureBoundaryCondition*>(bc)) {
+          if (p->direction_ == BoundaryDirection::INLET) take(p->mole_fraction_, p->temperature_.Get());
+        } else if (const auto* f = dynamic_cast<const FlowBoundaryCondition*>(bc)) {
+          if (f->direction_ != BoundaryDirection::INLET) continue;
+          for (const auto& stream : f->streams_)
+            if (stream) take(stream->mole_fraction, stream->temperature_.Get());
+        }
+      }
+    }
+
+    const auto mode = udata->bed.equations_.thermal_equilibrium_mode_;
+    for (const auto& c : fluid.components_) {
+      auto mf = mole_fraction.find(c);
+      if (mf == mole_fraction.end()) continue;
+      const Ref r = ref.count(c) ? ref.at(c) : Ref{};
+      const double user = fluid.ComponentAbsoluteTolerance(c);
+      if (user > 0.0) mf->second.abstol = user;
+      else if (r.x > 0.0 && s > 0.0) mf->second.abstol = clamp(s * r.x);
+      if (!(r.x > 0.0) || c == solvent || ads_concentration.empty()) continue;
+      if (!(user > 0.0) && !(s > 0.0)) continue;
+
+      // q*(x_ref): the component alone at x_ref in the solvent.
+      InitialConditions probe = ic;
+      for (auto& [k, v] : probe.mole_fraction) v = 0.0;
+      probe.mole_fraction[c] = r.x;
+      probe.mole_fraction[solvent] = 1.0 - r.x;
+      probe.temperature = r.T;
+      SetInitialConditions(probe, mode);
+      HoldIsothermalTemperature(udata->bed.equations_.GetIsothermalTemperature(r.T));
+      UpdateIndependentEquations(udata);
+      UpdateDiagnosticEquations(udata);
+      for (auto& [ads_id, comp_map] : ads_concentration) {
+        auto q_eq = comp_map.find(c);
+        if (q_eq == comp_map.end() || IsInertLoading(ads_id, c)) continue;
+        const auto& q_star = eq_ads_concentration.at(ads_id).at(c).var;
+        const std::vector<bool>* mask = GetAdsorbentMask(ads_id);
+        double q = 0.0;
+        for (size_t i = 0; i < q_star.size(); ++i)
+          if ((!mask || (i < mask->size() && (*mask)[i])) && std::isfinite(q_star[i])) q = std::max(q, q_star[i]);
+        if (!(q > 0.0)) continue;
+        const double atol_q = user > 0.0 ? user * q / r.x : clamp(s * q);
+        q_eq->second.abstol = atol_q;
+        auto slow = ads_concentration_slow.find(ads_id);
+        if (slow != ads_concentration_slow.end()) {
+          auto it = slow->second.find(c);
+          if (it != slow->second.end()) it->second.abstol = atol_q;
+        }
+      }
+    }
+  }
+
   void Equations::SetInitialConditions(InitialConditions& ic, ThermalEquilibriumMode mode) {
     double C_0 = equation_of_state.liquid ? equation_of_state.Concentration(ic.pressure, ic.temperature)
                                           : ic.pressure / (R * ic.temperature);

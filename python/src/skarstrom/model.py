@@ -774,6 +774,10 @@ class Settings(_Node):
     """Relative tolerance [-]."""
     nonlin_conv_coef = Real()
     """Nonlinear convergence coefficient [-]."""
+    trace_tolerance_factor = Real()
+    """Factor s of the trace-concentration tolerances of a liquid deck [-]: each component's mole fraction has
+    the absolute tolerance s x_ref, its loading s q*(x_ref) (x_ref: its largest inlet or initial mole fraction),
+    between 1e-30 and the gas decks' 1e-8. *New in 0.19.*"""
     max_order = Integer()
     """Maximum BDF order."""
     max_nonlin_iters = Integer()
@@ -1655,6 +1659,21 @@ class Fluid(_Node):
         diffusivity of a liquid fluid [m3/mol]; 0 takes the component's liquid data. *New in 0.19.*"""
         return ValueMap(self._sim, self._tree_or_raise().maps.get("solute_molar_volume", {}),
                         f"{self._label}.solute_molar_volume")
+
+    @property
+    def solute_diffusivity(self) -> ValueMap:
+        """Constant diffusivity of each component in the solvent of a liquid fluid [m2/s]; 0 takes the
+        Wilke-Chang value. *New in 0.19.*"""
+        return ValueMap(self._sim, self._tree_or_raise().maps.get("solute_diffusivity", {}),
+                        f"{self._label}.solute_diffusivity")
+
+    @property
+    def component_abstol(self) -> ValueMap:
+        """Absolute tolerance of each component's mole fraction on a liquid fluid [-]; 0 takes the trace
+        scaling (``settings.trace_tolerance_factor`` times the largest inlet or initial mole fraction).
+        *New in 0.19.*"""
+        return ValueMap(self._sim, self._tree_or_raise().maps.get("component_abstol", {}),
+                        f"{self._label}.component_abstol")
 
     @property
     def gas_heat_capacity(self) -> ValueMap:

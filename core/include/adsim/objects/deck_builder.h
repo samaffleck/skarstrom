@@ -106,6 +106,12 @@ std::string VariableCategoryKind(UnitCategory category);
 // Add a fluid component (a CoolProp name) with zero mole fraction everywhere
 // and default physics on every adsorbent (AddComponentToDeck).
 void AddComponent(UserData& data, const std::string& name);
+// Define and add a user component on a liquid deck (DefineUserComponent,
+// deck_edit.h): a solute the component table does not have, with its molar
+// mass [kg/mol], an optional formula, and its molar volume V_A [m3/mol] or a
+// constant diffusivity [m2/s] (0 = not given; one must be positive).
+void DefineUserComponent(UserData& data, const std::string& name, double molar_mass, const std::string& formula,
+                         double molar_volume, double diffusivity);
 
 // A new adsorbent with default physics for every component: an inert isotherm,
 // an LDF rate model with a constant coefficient, zero heat of adsorption.

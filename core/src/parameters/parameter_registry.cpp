@@ -149,6 +149,9 @@ namespace adsim {
                 [](UserData& u) -> ExpressionParam& { return u.settings.reltol; }),
       ExprField("settings", "nonlin_conv_coef", "-", "nonlinear convergence coefficient",
                 [](UserData& u) -> ExpressionParam& { return u.settings.nonlin_conv_coef; }),
+      ExprField("settings", "trace_tolerance_factor", "-",
+                "trace-concentration tolerance factor (liquid decks)",
+                [](UserData& u) -> ExpressionParam& { return u.settings.trace_tolerance_factor; }),
       IntField("settings", "max_order", "maximum order",
                [](const UserData& u) { return (long long)u.settings.max_order; },
                [](UserData& u, long long x) { u.settings.max_order = (int)x; }),
@@ -334,6 +337,27 @@ namespace adsim {
     return {};
   }
 
+  double Parameter::GetValueIn(const std::string& unit) const {
+    UnitInfo target, given;
+    if (!ParseUnitExpression(info_.unit, target) || !ParseUnitExpression(unit, given))
+      throw std::invalid_argument("parameter " + info_.path + ": unknown unit '" + unit + "'");
+    if (given.dimension == target.dimension) return ConvertUnit(GetValue(), info_.unit, unit);
+    UnitInfo mass;
+    if (!info_.mass_unit.empty() && ParseUnitExpression(info_.mass_unit, mass) && given.dimension == mass.dimension) {
+      const double factor = MassConcentrationFactor();
+      if (!(factor > 0.0))
+        throw std::invalid_argument("parameter " + info_.path + " has no mass concentration (no molar mass or "
+                                    "liquid molar volume)");
+      return ConvertUnit(GetValue() * factor, info_.mass_unit, unit);
+    }
+    throw std::invalid_argument("parameter " + info_.path + " is " +
+                                (target.dimension.IsDimensionless() ? std::string("dimensionless")
+                                                                    : "a " + DimensionName(target.dimension)) +
+                                "; '" + unit + "' is " +
+                                (given.dimension.IsDimensionless() ? std::string("dimensionless")
+                                                                   : "a " + DimensionName(given.dimension)));
+  }
+
   namespace {
     // The unit text of a quantity ("2 min", "2 [min]") or of a formula with a
     // trailing "[unit]" ("2*t_feed [min]"); false when `text` has no unit.
@@ -360,6 +384,21 @@ namespace adsim {
     UnitInfo target, given;
     if (numeric && info_.unit_checked && UnitOfText(text, unit, is_quantity, number) &&
         ParseUnitExpression(info_.unit, target) && ParseUnitExpression(unit, given)) {
+      if (!(given.dimension == target.dimension) && !info_.mass_unit.empty()) {
+        // A mass concentration of a composition leaf (liquid decks).
+        UnitInfo mass;
+        if (ParseUnitExpression(info_.mass_unit, mass) && given.dimension == mass.dimension) {
+          const double factor = MassConcentrationFactor();
+          if (!(factor > 0.0))
+            throw std::invalid_argument("parameter " + info_.path + ": the mass concentration '" + text +
+                                        "' cannot be converted (no molar mass or liquid molar volume)");
+          if (!is_quantity)
+            throw std::invalid_argument("parameter " + info_.path + " takes a mass concentration as a single "
+                                        "quantity such as '1 [mg/L]', not a formula");
+          SetValue(ConvertUnit(number, unit, info_.mass_unit) / factor);
+          return;
+        }
+      }
       if (!(given.dimension == target.dimension)) {
         const std::string want = DimensionName(target.dimension);
         const std::string got = DimensionName(given.dimension);
@@ -604,6 +643,17 @@ namespace adsim {
 
     // ---- cycle -----------------------------------------------------------
     const Bed* bed_ = nullptr;  // layer names for energy-source aliases
+    const Fluid* fluid_ = nullptr;  // mass-concentration units of the compositions (liquid decks)
+
+    // A composition leaf just added for `component`: on a liquid deck it also
+    // takes and gives a mass concentration at the EOS reference state.
+    void AllowMassConcentration(const std::string& component) {
+      if (!fluid_ || !fluid_->IsLiquid()) return;
+      Parameter& p = out.back();
+      p.info_.mass_unit = "kg/m3";
+      const Fluid* fluid = fluid_;
+      p.mass_factor_ = [fluid, component] { return fluid->MassConcentrationPerMoleFraction(component); };
+    }
     UserData* data_ = nullptr;  // the deck, for the leaves that set through a deck-edit cascade
 
     void AddCycle(Cycle& cycle) {
@@ -752,6 +802,7 @@ namespace adsim {
       for (auto& [component, yi] : y) {
         Emplace(ep.path + ".y[" + component + "]", ep.alias + ".y[" + component + "]", "cycle", ep.subcategory,
                 component + (inlet ? " inlet mole fraction" : " backflow mole fraction"), "-", yi, 0.0, 1.0);
+        AllowMassConcentration(component);
       }
     }
 
@@ -930,8 +981,11 @@ namespace adsim {
       Emplace("initial.liquid_holdup", "", "initial", "initial", "initial liquid hold-up on the solid", "mol/m3",
               ic.liquid_holdup, 0.0, 1e4);
       for (auto& [component, yi] : ic.mole_fraction)
+      {
         Emplace("initial.y[" + component + "]", "", "initial", "initial", component + " initial mole fraction", "-",
                 yi, 0.0, 1.0);
+        AllowMassConcentration(component);
+      }
     }
 
     void AddFluid(Fluid& fluid) {
@@ -973,6 +1027,30 @@ namespace adsim {
         if (it == fluid.solute_molar_volume_.end()) continue;
         Emplace("fluid.solute_molar_volume[" + component + "]", "", "fluid", "liquid",
                 component + " molar volume at the normal boiling point (0 = auto)", "m3/mol", it->second, 0.0, 5e-4);
+      }
+      for (const auto& component : fluid.components_) {
+        auto it = fluid.solute_diffusivity_.find(component);
+        if (it == fluid.solute_diffusivity_.end()) continue;
+        Emplace("fluid.solute_diffusivity[" + component + "]", "", "fluid", "liquid",
+                component + " constant diffusivity in the solvent (0 = Wilke-Chang)", "m2/s", it->second, 0.0, 1e-8);
+      }
+      for (const auto& component : fluid.components_) {
+        auto it = fluid.component_abstol_.find(component);
+        if (it == fluid.component_abstol_.end()) continue;
+        Emplace("fluid.component_abstol[" + component + "]", "", "fluid", "liquid",
+                component + " absolute tolerance of the mole fraction (0 = auto)", "-", it->second, 0.0, 1e-8);
+        out.back().info_.tunable = false;
+      }
+      for (auto& u : fluid.user_components_) {
+        const std::string head = "fluid.user_component[" + u.name + "]";
+        Emplace(head + ".molar_mass", "", "fluid", "user component", u.name + " molar mass", "kg/mol", u.molar_mass,
+                0.01, 2.0);
+        auto& p = Add(Info(head + ".formula", "", "fluid", "user component", u.name + " formula (display only)", "",
+                           ParameterKind::String, std::numeric_limits<double>::quiet_NaN(),
+                           std::numeric_limits<double>::quiet_NaN()));
+        UserComponent* uc = &u;
+        p.get_str_ = [uc] { return uc->formula; };
+        p.set_str_ = [uc](const std::string& s) { uc->formula = s; };
       }
       for (const auto& component : fluid.components_) {
         auto it = fluid.adsorbed_heat_capacity_.find(component);
@@ -1579,6 +1657,7 @@ namespace adsim {
     ParameterBuilder b{parameters_};
     b.AddStatic(data_);
     b.bed_ = &data_.bed;
+    b.fluid_ = &data_.fluid;
     b.data_ = &data_;
     b.AddCycle(data_.cycle);
     b.AddBed(data_.bed, data_.adsorbent_directory);

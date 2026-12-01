@@ -672,7 +672,7 @@ namespace adsim {
       const Adsorbent& ads = adsorbents.Get(id);
       for (const auto& [component, model] : ads.adsorption_source_.mass_transfer_models_) {
         if (!model) continue;
-        const double M = GetMolarMass(component);
+        const double M = fluid.ComponentMolarMass(component);
         if (!(M > 0.0)) continue;
         const double v_bar = std::sqrt(8.0 * kR * T / (kPi * M));
         auto check = [&](const IMassTransferCoefficientModel* mtc, const std::string& site) {
@@ -713,7 +713,7 @@ namespace adsim {
       double worst = 0.0;
       std::string worst_component;
       for (const auto& c : fluid.components_) {
-        const double M = GetMolarMass(c);
+        const double M = fluid.ComponentMolarMass(c);
         if (!(M > 0.0)) continue;
         const double DK = f * (2.0 / 3.0) * r_pore * std::sqrt(8.0 * kR * T / (kPi * M));
         const double ratio = B0 * P_max / (mu * DK);

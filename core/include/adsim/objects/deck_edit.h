@@ -37,6 +37,8 @@
 #include "adsim/equations/heat_transfer_model.h"
 #include "adsim/equations/mass_transfer_model.h"
 #include "adsim/objects/compressor.h"
+#include <optional>
+
 #include "adsim/objects/model_kinds.h"
 #include "adsim/objects/porous_media.h"
 #include "adsim/objects/reaction.h"
@@ -48,6 +50,8 @@ namespace adsim {
 
 // True if `name` is a fluid component the engine knows (Components::componentNames).
 bool IsAvailableComponent(const std::string& name);
+// As above, or a user component that `fluid` defines (Fluid::user_components_).
+bool IsAvailableComponent(const Fluid& fluid, const std::string& name);
 
 // Add (add=true) or erase `component` in every mole-fraction map of the deck:
 // the initial conditions and each step's pressure boundaries and flow streams.
@@ -80,6 +84,45 @@ void RemoveComponentFromDeck(UserData& data, const std::string& name);
 // The refusal message of RemoveComponentFromDeck, or "" when no reaction
 // uses `name`.
 std::string ComponentInUseByReactions(const UserData& data, const std::string& name);
+
+// ---- user components (liquid decks; Fluid::user_components_) -------------------
+
+// What defines a user component. molar_volume is V_A at the normal boiling
+// point [m3/mol] (fluid.solute_molar_volume) and diffusivity a constant
+// diffusivity in the solvent [m2/s] (fluid.solute_diffusivity); at least one
+// of the two must be positive.
+struct UserComponentDefinition {
+  std::string name;
+  double molar_mass = 0.0;    // [kg/mol]
+  std::string formula;        // optional, display only
+  double molar_volume = 0.0;  // [m3/mol]; 0 = not given
+  double diffusivity = 0.0;   // [m2/s]; 0 = Wilke-Chang from molar_volume
+};
+
+// Define a user component on a liquid deck and add it (AddComponentToDeck: a
+// 0 mole fraction in every map, default physics on every adsorbent). Refused
+// (false + err, nothing changed) on a gas deck, on a deck without a solvent
+// (the first component), for an invalid name (UserComponentNameError), a
+// name that is a table component, a formula or an alias of one
+// (TableComponentCollision) or a component of the deck, a molar mass <= 0,
+// or neither V_A nor a diffusivity.
+bool DefineUserComponent(UserData& data, const UserComponentDefinition& definition, std::string& err);
+
+// The fields EditUserComponent changes; an empty field keeps its value.
+struct UserComponentEdit {
+  std::optional<double> molar_mass;     // [kg/mol]
+  std::optional<std::string> formula;
+  std::optional<double> molar_volume;   // [m3/mol]
+  std::optional<double> diffusivity;    // [m2/s]
+};
+
+// Change a user component's molar mass, formula, V_A or diffusivity. Refused
+// (false + err, nothing changed) for an unknown user component or when the
+// result fails the deck checks of a user component. There is no rename.
+bool EditUserComponent(UserData& data, const std::string& name, const UserComponentEdit& fields, std::string& err);
+
+// A user component is removed with RemoveComponentFromDeck, which deletes
+// its definition too (and is refused while a reaction uses it).
 
 // ---- layers and adsorbents -----------------------------------------------------
 

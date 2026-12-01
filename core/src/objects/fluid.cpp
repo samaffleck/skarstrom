@@ -45,6 +45,8 @@ namespace adsim {
 			return;
 		components_.emplace_back(component_name);
 		solute_molar_volume_.try_emplace(component_name, 0.0);
+		solute_diffusivity_.try_emplace(component_name, 0.0);
+		component_abstol_.try_emplace(component_name, 0.0);
 	}
 
 	void Fluid::RemoveComponent(const std::string& component_name) {
@@ -56,6 +58,12 @@ namespace adsim {
 		wall_film_.SetEnabled(component_name, false);
 		holdup_.SetEnabled(component_name, false);
 		solute_molar_volume_.erase(component_name);
+		solute_diffusivity_.erase(component_name);
+		component_abstol_.erase(component_name);
+		// A user component's definition goes with it.
+		user_components_.erase(std::remove_if(user_components_.begin(), user_components_.end(),
+		                                      [&](const UserComponent& u) { return u.name == component_name; }),
+		                       user_components_.end());
 	}
 
 	const LiquidProperties* Fluid::SolventLiquidProperties() const {
@@ -129,7 +137,7 @@ namespace adsim {
 		heat_capacity_.clear();
 		cp_polynomial_.clear();
 		for (const std::string& component : components_) {
-			molar_mass_[component] = GetMolarMass(component);
+			molar_mass_[component] = ComponentMolarMass(component);
 			auto cp_it = gas_heat_capacity_.try_emplace(component, DefaultGasHeatCapacity(component)).first;
 			if (gas_heat_capacity_mode_ == GasHeatCapacityMode::CONSTANT) {
 				heat_capacity_[component] = cp_it->second.Get() / molar_mass_[component];  // [J/(mol-K)] -> [J/(kg-K)]
@@ -172,6 +180,7 @@ namespace adsim {
 		if (!WallFilmChecks(error_message)) return false;
 		if (!HoldupChecks(error_message)) return false;
 		if (!LiquidChecks(error_message)) return false;
+		if (!UserComponentChecks(error_message)) return false;
 
 		return true;
 	}
@@ -218,6 +227,157 @@ namespace adsim {
 				                 "(0 = auto). ";
 				return false;
 			}
+		for (const auto& [c, v] : solute_diffusivity_)
+			if (!(v.Get() >= 0.0)) {
+				error_message += "The diffusivity of " + c + " (fluid.solute_diffusivity) must not be negative "
+				                 "(0 = Wilke-Chang). ";
+				return false;
+			}
+		for (const auto& [c, v] : component_abstol_)
+			if (!(v.Get() >= 0.0)) {
+				error_message += "The absolute tolerance of " + c + " (fluid.component_abstol) must not be negative "
+				                 "(0 = auto). ";
+				return false;
+			}
+		return true;
+	}
+
+	std::string UserComponentNameError(const std::string& name) {
+		if (name.empty() || name.size() > UserComponent::kMaxNameLength)
+			return "a user component name has 1 to " + std::to_string(UserComponent::kMaxNameLength) +
+			       " characters, not " + std::to_string(name.size());
+		if (!std::isalnum(static_cast<unsigned char>(name.front())))
+			return "a user component name starts with a letter or a digit ('" + name + "')";
+		for (char ch : name) {
+			const bool ok = std::isalnum(static_cast<unsigned char>(ch)) ||
+			                kUserComponentNameCharacters.find(ch) != std::string_view::npos;
+			if (!ok)
+				return std::string("a user component name has only letters, digits and the characters ") +
+				       std::string(kUserComponentNameCharacters) + " ('" + name + "' has '" + ch + "')";
+		}
+		return "";
+	}
+
+	namespace {
+		bool EqualsNoCase(std::string_view a, std::string_view b) {
+			if (a.size() != b.size()) return false;
+			for (size_t i = 0; i < a.size(); ++i)
+				if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i])))
+					return false;
+			return true;
+		}
+	}  // namespace
+
+	std::string TableComponentCollision(const std::string& name) {
+		for (const auto& c : kComponentProperties) {
+			if (EqualsNoCase(name, c.name) || EqualsNoCase(name, c.coolprop_name) || EqualsNoCase(name, c.formula))
+				return std::string(c.name);
+			std::string_view aliases = c.aliases;
+			while (!aliases.empty()) {
+				const size_t comma = aliases.find(',');
+				const std::string_view alias = aliases.substr(0, comma);
+				if (!alias.empty() && EqualsNoCase(name, alias)) return std::string(c.name);
+				if (comma == std::string_view::npos) break;
+				aliases.remove_prefix(comma + 1);
+			}
+		}
+		for (const auto& [old_name, new_name] : Components::renamedComponents)
+			if (EqualsNoCase(name, old_name)) return new_name;
+		for (const auto& [old_name, why] : Components::removedComponents)
+			if (EqualsNoCase(name, old_name)) return old_name;
+		return "";
+	}
+
+	const UserComponent* Fluid::FindUserComponent(const std::string& name) const {
+		for (const auto& u : user_components_)
+			if (u.name == name) return &u;
+		return nullptr;
+	}
+
+	UserComponent* Fluid::FindUserComponent(const std::string& name) {
+		for (auto& u : user_components_)
+			if (u.name == name) return &u;
+		return nullptr;
+	}
+
+	double Fluid::ComponentMolarMass(const std::string& name) const {
+		if (const ComponentProperties* c = FindComponentProperties(name)) return c->molar_mass;
+		if (const UserComponent* u = FindUserComponent(name)) return u->molar_mass.Get();
+		return 0.0;
+	}
+
+	double Fluid::SoluteDiffusivity(const std::string& component) const {
+		auto it = solute_diffusivity_.find(component);
+		return it == solute_diffusivity_.end() ? 0.0 : it->second.Get();
+	}
+
+	double Fluid::ComponentAbsoluteTolerance(const std::string& component) const {
+		auto it = component_abstol_.find(component);
+		return it == component_abstol_.end() ? 0.0 : it->second.Get();
+	}
+
+	double Fluid::MassConcentrationPerMoleFraction(const std::string& component) const {
+		if (!IsLiquid()) return 0.0;
+		const double M = ComponentMolarMass(component);
+		const double v0 = LiquidEquationOfState().v0;
+		if (!(M > 0.0) || !(v0 > 0.0) || !std::isfinite(v0)) return 0.0;
+		return M / v0;
+	}
+
+	bool Fluid::UserComponentChecks(std::string& error_message) const {
+		for (const auto& c : components_) {
+			if (FindComponentProperties(c) || IsUserComponent(c)) continue;
+			error_message += "The component " + c + " is not in the engine's component table and has no user "
+			                 "definition (fluid.user_component). ";
+			return false;
+		}
+		if (user_components_.empty()) return true;
+		if (!IsLiquid()) {
+			error_message += "User components (" + user_components_.front().name + ") are for a liquid fluid only "
+			                 "(fluid.phase = liquid); a gas takes its properties from the component table. ";
+			return false;
+		}
+		for (size_t i = 0; i < user_components_.size(); ++i) {
+			const UserComponent& u = user_components_[i];
+			const std::string why = UserComponentNameError(u.name);
+			if (!why.empty()) {
+				error_message += "Invalid user component name: " + why + ". ";
+				return false;
+			}
+			const std::string table = TableComponentCollision(u.name);
+			if (!table.empty()) {
+				error_message += "The user component name " + u.name + " is the name, formula or an alias of the "
+				                 "table component " + table + ". Use " + table + " or another name. ";
+				return false;
+			}
+			for (size_t j = 0; j < i; ++j)
+				if (EqualsNoCase(u.name, user_components_[j].name)) {
+					error_message += "Two user components have the name " + u.name + " (names are compared without "
+					                 "regard to case). ";
+					return false;
+				}
+			if (!(u.molar_mass.Get() > 0.0) || !std::isfinite(u.molar_mass.Get())) {
+				error_message += "The molar mass of the user component " + u.name +
+				                 " (fluid.user_component[" + u.name + "].molar_mass) must be positive. ";
+				return false;
+			}
+			if (!components_.empty() && components_.front() == u.name) {
+				error_message += "The user component " + u.name + " is the solvent (the first component) of the "
+				                 "liquid, but a user component has no liquid data. Put a solvent from the table "
+				                 "(e.g. Water) first. ";
+				return false;
+			}
+			auto va = solute_molar_volume_.find(u.name);
+			auto d = solute_diffusivity_.find(u.name);
+			const bool has_va = va != solute_molar_volume_.end() && va->second.Get() > 0.0;
+			const bool has_d = d != solute_diffusivity_.end() && d->second.Get() > 0.0;
+			if (!has_va && !has_d) {
+				error_message += "The user component " + u.name + " needs its molar volume at the normal boiling "
+				                 "point (fluid.solute_molar_volume[" + u.name + "], for the Wilke-Chang diffusivity) or "
+				                 "a constant diffusivity (fluid.solute_diffusivity[" + u.name + "]). ";
+				return false;
+			}
+		}
 		return true;
 	}
 
@@ -303,7 +463,7 @@ namespace adsim {
 				return true;
 		}
 
-		return false;
+		return IsUserComponent(component_name);
 	}
 
 	bool Fluid::IsComponentInList(const std::string& component_name) const {
