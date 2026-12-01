@@ -45,14 +45,14 @@ Requirements (not in a shared requirements file): CoolProp==6.7.0, numpy.
 
 Usage:
     python scripts/gen_liquid_properties.py                # write the header
-    python scripts/gen_liquid_properties.py --check        # fail if the committed header differs
+    python scripts/gen_liquid_properties.py --check        # fail if the committed header differs (numbers: rel. 1e-5)
     python scripts/gen_liquid_properties.py --fluids DIR   # local CoolProp dev/fluids directory
 """
 from __future__ import annotations
 
 import argparse
-import difflib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -75,6 +75,34 @@ SIG_VOGEL = 8  # of the Vogel A, B (C is 6)
 SIG_VOGEL_C = 6
 SIG_ERR = 3  # of the recorded fit errors
 ERR_FLOOR = 1e-9  # smaller errors are recorded as this value
+
+
+REL_TOL = 1e-5  # --check: numbers agree to this relative tolerance (the last printed digit flips between runners)
+ABS_TOL = 1e-12  # --check: floor for values near zero
+_NUMBER = re.compile(r"(?<![\w.])([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)(?![\w])")
+
+
+def compare_headers(old: str, new: str, rel_tol: float = REL_TOL, abs_tol: float = ABS_TOL) -> list[str]:
+    """Compare two generated headers; return one message per difference (empty: they agree).
+
+    Both texts are split into numeric and non-numeric tokens. The non-numeric text
+    must be identical (so any added or removed fluid, coefficient or comment word
+    is a difference). Each number must agree within rel_tol (relative to the larger
+    magnitude) or abs_tol (absolute)."""
+    a_lines, b_lines = old.splitlines(), new.splitlines()
+    problems: list[str] = []
+    if len(a_lines) != len(b_lines):
+        problems.append(f"line count: committed {len(a_lines)}, generated {len(b_lines)}")
+    for i, (a, b) in enumerate(zip(a_lines, b_lines), 1):
+        ta, tb = _NUMBER.split(a), _NUMBER.split(b)  # even index: text, odd index: number
+        if len(ta) != len(tb) or ta[0::2] != tb[0::2]:
+            problems.append(f"line {i}: structure differs\n  committed: {a}\n  generated: {b}")
+            continue
+        for x, y in zip(ta[1::2], tb[1::2]):
+            fx, fy = float(x), float(y)
+            if abs(fx - fy) > max(abs_tol, rel_tol * max(abs(fx), abs(fy))):
+                problems.append(f"line {i}: {x} vs {y} (outside rel {rel_tol:g}, abs {abs_tol:g})\n  committed: {a}")
+    return problems
 
 
 def sig(x: float, digits: int) -> float:
@@ -323,10 +351,10 @@ def main() -> int:
     text = generate(args.fluids)
     if args.check:
         old = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
-        if old != text:
-            sys.stdout.writelines(difflib.unified_diff(old.splitlines(True), text.splitlines(True),
-                                                       str(OUT.relative_to(ROOT)), "generated"))
-            print(f"\n{OUT.relative_to(ROOT)} is out of date: run python scripts/gen_liquid_properties.py",
+        problems = compare_headers(old, text)
+        if problems:
+            print("\n".join(problems))
+            print(f"\n{OUT.relative_to(ROOT)} is out of date ({len(problems)} difference(s)): run python scripts/gen_liquid_properties.py",
                   file=sys.stderr)
             return 1
         print(f"{OUT.relative_to(ROOT)} is up to date")
