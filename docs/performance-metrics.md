@@ -177,6 +177,9 @@ with $BV_x$ the bed volumes at the breakthrough fraction $x$ = `kpi.breakthrough
 
 For a single front, the 50 % breakthrough is near the stoichiometric bed volumes, $\varepsilon + \rho_b K$ for a Henry isotherm $q = K c$ (with $\varepsilon$ the total voidage and $\rho_b$ the bulk density of the engine's [conventions](model-conventions.md)); dispersion and the mass-transfer resistance spread the front about it.
 
+!!! note "New in 0.19"
+    `bed_volumes_treated`, `bv10`, `bv50` and `carbon_use_rate` are outputs like the other KPIs: columns of `kpis.csv` (appended after the existing ones; empty on a gas deck), `sensitivity` outputs (`Component.bv50`) and optimiser objectives and constraints (`opt.minimise("Phenol", "carbon_use_rate")`). `trapezoid_bed_volumes_treated` stays a diagnostic.
+
 | Symbol | Description | Unit |
 |---|---|---|
 | $BV$ | Bed volumes treated | - |

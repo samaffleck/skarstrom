@@ -797,3 +797,14 @@ def test_legacy_yagi_kunii_layer_is_named():
     assert {layer["heat_dispersion"] for layer in sim.describe()["layers"]} == {"yagi_kunii"}
     assert "yagi_kunii" not in sk.build_kinds()["heat_dispersion"]
     assert {"krupiczka", "zehner_schlunder"} <= set(sk.build_kinds()["heat_dispersion"])
+
+
+def test_valve_stream_law_and_liquid_kpi_outputs():
+    sim = sk.examples.Perez2019_A.load()
+    step = sim.steps[0]
+    step.top.set_streams("outlet", [sk.ValveStream("Vent", pressure=1e5, cv=1.0, law="liquid_isa")])
+    eid = step.top[0].id
+    assert sim.get_text(f"endpoint[{eid}].valve.law") == "1"
+    assert ", law='liquid_isa'" in sk.to_script(sim)
+    for name in ("bed_volumes_treated", "bv10", "bv50", "carbon_use_rate"):
+        assert name in sk.sensitivity.kpi_names()

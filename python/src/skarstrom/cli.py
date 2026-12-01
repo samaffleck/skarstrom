@@ -142,6 +142,7 @@ def _kpi_columns(display_only: bool, reaction: bool = False) -> List[Tuple[str, 
 
 KPI_FIELDS = _kpi_columns(display_only=True)
 KPI_CSV_FIELDS = _kpi_columns(display_only=False)
+KPI_LIQUID_KEYS = ("bed_volumes_treated", "bv10", "bv50", "carbon_use_rate")
 # The reaction KPIs (conversion, selectivity, yield, ...): appended to kpis.csv only when some
 # record carries them (a deck with reactions and a key reactant), so other decks keep their file.
 KPI_REACTION_CSV_FIELDS = _kpi_columns(display_only=False, reaction=True)
@@ -265,10 +266,13 @@ def cmd_run(args: argparse.Namespace) -> int:
         if final:
             print(f"\nKPIs at cycle {last + 1}:")
             rows = []
+            # The liquid breakthrough columns are shown only when some record has a value (liquid decks).
+            fields = [(f, h) for f, h in KPI_FIELDS
+                      if f not in KPI_LIQUID_KEYS or any(math.isfinite(getattr(k, f)) for k in final)]
             for k in final:
-                rows.append([k.component] + ([_fmt(getattr(k, f)) for f, _ in KPI_FIELDS] if k.valid
-                                             else ["(no feed/product endpoints)"] + [""] * (len(KPI_FIELDS) - 1)))
-            _print_table(rows, ["component"] + [h for _, h in KPI_FIELDS])
+                rows.append([k.component] + ([_fmt(getattr(k, f)) for f, _ in fields] if k.valid
+                                             else ["(no feed/product endpoints)"] + [""] * (len(fields) - 1)))
+            _print_table(rows, ["component"] + [h for _, h in fields])
             reaction = [k for k in final if k.reaction_kpis]
             if reaction:
                 columns = [c for c in _reaction_csv_fields(reaction)

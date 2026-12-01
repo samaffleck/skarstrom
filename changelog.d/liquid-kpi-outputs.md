@@ -1,0 +1,3 @@
+### Added — liquid breakthrough KPIs as outputs
+- `bed_volumes_treated`, `bv10`, `bv50` and `carbon_use_rate` are first-class KPIs: they are in `sensitivity::KPINames()` (so study outputs such as `Component.bv50`), in the optimiser (`KPIType::BED_VOLUMES_TREATED`, `BV10`, `BV50`, `CARBON_USE_RATE`, appended at the end; objectives and constraints by name in Python) and in `ComputeKPIRMSE` (`KPIVariableType`). `kpis.csv` gains four columns, appended after the existing KPI columns and before the reaction and diagnostic columns; they are empty on a gas deck. `trapezoid_bed_volumes_treated` stays a diagnostic.
+- `sk.ValveStream(..., law="liquid_isa")` sets the valve flow law in the Python builder; `sk.to_script` writes it.

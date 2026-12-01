@@ -279,6 +279,10 @@ adsim::KPIType KPITypeFromName(const std::string& name) {
   if (name == "production_rate") return adsim::KPIType::PRODUCTION_RATE;
   if (name == "thermal_energy") return adsim::KPIType::THERMAL_ENERGY;
   if (name == "cooling_duty") return adsim::KPIType::COOLING_DUTY;
+  if (name == "bed_volumes_treated") return adsim::KPIType::BED_VOLUMES_TREATED;
+  if (name == "bv10") return adsim::KPIType::BV10;
+  if (name == "bv50") return adsim::KPIType::BV50;
+  if (name == "carbon_use_rate") return adsim::KPIType::CARBON_USE_RATE;
   if (name == "end_pressure_bottom") return adsim::KPIType::END_PRESSURE_BOTTOM;
   if (name == "end_pressure_top") return adsim::KPIType::END_PRESSURE_TOP;
   if (name == "end_pressure_min") return adsim::KPIType::END_PRESSURE_MIN;
@@ -286,7 +290,7 @@ adsim::KPIType KPITypeFromName(const std::string& name) {
   if (name == "end_pressure_max") return adsim::KPIType::END_PRESSURE_MAX;
   throw std::invalid_argument("unknown KPI '" + name +
                               "' (purity, recovery, productivity_mass, productivity_volume, energy_consumption, "
-                              "production_rate, thermal_energy, cooling_duty; for a step[...]: end_pressure_bottom, "
+                              "production_rate, thermal_energy, cooling_duty, bed_volumes_treated, bv10, bv50, carbon_use_rate; for a step[...]: end_pressure_bottom, "
                               "end_pressure_top, end_pressure_min, end_pressure_mean, end_pressure_max)");
 }
 
@@ -300,6 +304,10 @@ const char* KPITypeKey(adsim::KPIType t) {
     case adsim::KPIType::PRODUCTION_RATE: return "production_rate";
     case adsim::KPIType::THERMAL_ENERGY: return "thermal_energy";
     case adsim::KPIType::COOLING_DUTY: return "cooling_duty";
+    case adsim::KPIType::BED_VOLUMES_TREATED: return "bed_volumes_treated";
+    case adsim::KPIType::BV10: return "bv10";
+    case adsim::KPIType::BV50: return "bv50";
+    case adsim::KPIType::CARBON_USE_RATE: return "carbon_use_rate";
     case adsim::KPIType::LCOC: return "lcoc";
     case adsim::KPIType::END_PRESSURE_BOTTOM: return "end_pressure_bottom";
     case adsim::KPIType::END_PRESSURE_TOP: return "end_pressure_top";

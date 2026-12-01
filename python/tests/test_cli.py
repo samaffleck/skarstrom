@@ -77,6 +77,7 @@ def test_run_prints_kpis_and_css(capsys, tmp_path):
     assert list(rows[0])[3:] == ["purity [mol/mol]", "recovery [mol/mol]", "productivity [kg/(kg s)]",
                                  "productivity [kg/(m3 s)]", "energy [J/kg]", "production [mol/s]",
                                  "electrical energy [J/kg]", "thermal energy [J/kg]", "cooling duty [J/kg]",
+                                 "bed volumes treated [-]", "BV10 [-]", "BV50 [-]", "carbon use rate [kg/m3]",
                                  "uncounted inflow fraction [mol/mol]"]
     assert float(rows[-1]["thermal energy [J/kg]"]) == 0  # no energy sources in this deck
     run = json.loads((tmp_path / "run.json").read_text())

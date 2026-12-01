@@ -24,6 +24,7 @@
 #include <string>
 
 #include "../src/pch.h"
+#include "adsim/solver/parameterisation.h"
 #include "adsim/solver/coupled_solver.h"
 #include "adsim/solver/kpi_history.h"
 #include "adsim/solver/kpis.h"
@@ -259,6 +260,35 @@ namespace adsim {
     // Purity and recovery stay defined on a liquid deck.
     EXPECT_TRUE(std::isfinite(r.purity));
     EXPECT_TRUE(std::isfinite(r.recovery));
+  }
+
+  // ComputeKPIRMSE reads the breakthrough KPIs (they used to fall through the
+  // switch as 0): the RMSE against the record's own value is zero, against a
+  // shifted value it is the shift, and at another breakthrough fraction the
+  // carbon use rate follows it.
+  TEST_F(LiquidBreakthroughKpiTest, ComputeKPIRMSEReadsTheBreakthroughKpis) {
+    Build(3.0 * kBvStoich / BedVolumesFed(1.0));
+    CoupledSolver solver{data};
+    const KPIRecord r = Run(solver, data.kpi_config);
+    ASSERT_TRUE(r.valid);
+    const auto* cfg = data.kpi_config.FirstTracked();
+    ASSERT_NE(cfg, nullptr);
+    const auto rmse = [&](KPIVariableType type, double value, double fraction) {
+      XYData exp;
+      exp.x = {0.0};
+      exp.y = {value};
+      return ComputeKPIRMSE(solver.GetLog(), solver.GetBoundaryLog(), exp, 0, type, cfg->product_component,
+                            cfg->feed_endpoints, cfg->product_endpoints, cfg->recycle_endpoints, fraction);
+    };
+    const double f = data.kpi_config.breakthrough_fraction;
+    EXPECT_NEAR(rmse(KPIVariableType::BED_VOLUMES_TREATED, r.bed_volumes_treated, f), 0.0, 1e-9);
+    EXPECT_NEAR(rmse(KPIVariableType::BV10, r.bv10, f), 0.0, 1e-9);
+    EXPECT_NEAR(rmse(KPIVariableType::BV50, r.bv50, f), 0.0, 1e-9);
+    EXPECT_NEAR(rmse(KPIVariableType::CARBON_USE_RATE, r.carbon_use_rate, f), 0.0, 1e-9 * r.carbon_use_rate);
+    EXPECT_NEAR(rmse(KPIVariableType::BV50, r.bv50 + 0.25, f), 0.25, 1e-9);
+    // The carbon use rate at fraction 0.5 is the BV50 one.
+    const double cur50 = r.carbon_use_rate * r.bv10 / r.bv50;
+    EXPECT_NEAR(rmse(KPIVariableType::CARBON_USE_RATE, cur50, 0.5), 0.0, 1e-9 * cur50);
   }
 
   // Too short to reach 50 %: BV50 and the rate at 0.5 are NaN, BV is not.

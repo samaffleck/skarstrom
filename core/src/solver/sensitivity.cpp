@@ -211,6 +211,10 @@ double KPIValue(const KPIRecord& k, const std::string& kpi) {
   if (kpi == "electrical_energy") return k.electrical_energy;
   if (kpi == "thermal_energy") return k.thermal_energy;
   if (kpi == "cooling_duty") return k.cooling_duty;
+  if (kpi == "bed_volumes_treated") return k.bed_volumes_treated;
+  if (kpi == "bv10") return k.bv10;
+  if (kpi == "bv50") return k.bv50;
+  if (kpi == "carbon_use_rate") return k.carbon_use_rate;
   if (kpi == "conversion") return k.conversion;
   if (kpi == "selectivity") return k.selectivity;
   if (kpi == "reaction_yield") return k.reaction_yield;
@@ -429,7 +433,9 @@ const std::vector<std::string>& KPINames() {
                                                  "productivity_mass", "productivity_volume",
                                                  "energy_consumption", "production_rate",
                                                  "electrical_energy", "thermal_energy",
-                                                 "cooling_duty",      "conversion",
+                                                 "cooling_duty",      "bed_volumes_treated",
+                                                 "bv10",              "bv50",
+                                                 "carbon_use_rate",   "conversion",
                                                  "selectivity",       "reaction_yield",
                                                  "space_time_yield",  "peak_temperature"};
   return names;

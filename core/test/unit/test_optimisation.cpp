@@ -137,10 +137,12 @@ TEST(OptimizationCostFunctionTest, KPIIndicesAreStable) {
                 static_cast<int>(KPIVariableType::COOLING_DUTY) == 7);
   static_assert(static_cast<int>(KPIType::END_PRESSURE_BOTTOM) == 9 &&
                 static_cast<int>(KPIType::END_PRESSURE_MAX) == 13);
+  static_assert(static_cast<int>(KPIType::BED_VOLUMES_TREATED) == 14 &&
+                static_cast<int>(KPIType::CARBON_USE_RATE) == 17);
   static_assert(static_cast<int>(KPIVariableType::BED_VOLUMES_TREATED) == 8 &&
                 static_cast<int>(KPIVariableType::CARBON_USE_RATE) == 11 &&
                 static_cast<int>(KPIVariableType::ELECTRICAL_ENERGY) == 4);
-  static_assert(std::size(kKPITypeList) == 14 && std::size(kKPIVariableTypeList) == 12);
+  static_assert(std::size(kKPITypeList) == 18 && std::size(kKPIVariableTypeList) == 12);
   EXPECT_EQ(kKPITypeList[static_cast<int>(KPIType::THERMAL_ENERGY)], "Thermal Energy");
   EXPECT_EQ(GetKPIUnits(KPIVariableType::COOLING_DUTY), "[J/kg]");
   EXPECT_EQ(GetKPIUnits(KPIVariableType::CARBON_USE_RATE), "[kg/m3]");
