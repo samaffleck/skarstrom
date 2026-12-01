@@ -29,6 +29,10 @@ namespace adsim {
         case KPIType::PRODUCTION_RATE: return k.production_rate;
         case KPIType::THERMAL_ENERGY: return k.thermal_energy;
         case KPIType::COOLING_DUTY: return k.cooling_duty;
+        case KPIType::BED_VOLUMES_TREATED: return k.bed_volumes_treated;
+        case KPIType::BV10: return k.bv10;
+        case KPIType::BV50: return k.bv50;
+        case KPIType::CARBON_USE_RATE: return k.carbon_use_rate;
         case KPIType::LCOC: return kNaN;
         default: return kNaN;  // the step KPI types: StepKPIValue
       }
@@ -54,7 +58,9 @@ namespace adsim {
     constexpr KPIType kRunKPIs[] = {KPIType::PURITY,           KPIType::RECOVERY,
                                     KPIType::PRODUCTIVITY_MASS, KPIType::PRODUCTIVITY_VOLUME,
                                     KPIType::ENERGY_CONSUMPTION, KPIType::PRODUCTION_RATE,
-                                    KPIType::THERMAL_ENERGY,    KPIType::COOLING_DUTY};
+                                    KPIType::THERMAL_ENERGY,    KPIType::COOLING_DUTY,
+                                    KPIType::BED_VOLUMES_TREATED, KPIType::BV10,
+                                    KPIType::BV50,              KPIType::CARBON_USE_RATE};
 
     void LoadDeck(Simulation& sim, const std::string& deck_json,
                   const std::vector<std::pair<std::string, std::string>>& settings) {

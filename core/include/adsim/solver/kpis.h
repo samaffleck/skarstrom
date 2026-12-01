@@ -32,7 +32,7 @@ namespace adsim {
     COOLING_DUTY,
     // Liquid decks (NaN on a gas deck): the bed volumes of feed treated over
     // the cycle, the bed volumes treated to 10 % and 50 % breakthrough of the
-    // component, and the carbon use rate (CalculateBreakthroughKPIs).
+    // component, and the carbon use rate (ComputeBreakthroughKPIs).
     BED_VOLUMES_TREATED,
     BV10,
     BV50,

@@ -273,6 +273,9 @@ class ValveStream:
     #: *New in 0.9.*
     opening_start: Any = None
     opening_ramp_time: Any = None
+    #: Flow law: ``"linear"`` (gas decks, the default) or ``"liquid_isa"`` (liquid decks).
+    #: ``None`` keeps the default. *New in 0.19.*
+    law: Optional[str] = None
 
 
 # ---------------------------------------------------------------------------
@@ -351,6 +354,8 @@ def _set_streams(sim: "Simulation", step_id: int, location: str, direction: str,
         if isinstance(st, ValveStream):
             prof = _profile(st.pressure)
             eid = sim._build("add_valve_stream", step_id, location, st.name, prof.kind)
+            if st.law is not None:
+                sim._build("set_valve_law", eid, st.law)
             _apply_profile(sim, eid, "pressure", prof)
             _set_endpoint(sim, eid, "valve.cv", st.cv)
             _set_endpoint(sim, eid, "valve.xt", st.xt)
@@ -380,6 +385,12 @@ def _set_streams(sim: "Simulation", step_id: int, location: str, direction: str,
         _apply_inlet(sim, eid, st.temperature, st.y)
         ids.append(eid)
     return [sim._endpoint(e) for e in ids]
+
+
+def _valve_law_src(sim: "Simulation", eid: int) -> str:
+    """The ``law=`` keyword of a valve stream, or nothing for the default (linear)."""
+    law = sim.get_text(f"endpoint[{eid}].valve.law")
+    return "" if law == "linear" else f", law={law!r}"
 
 
 def _valve_ramp_src(sim: "Simulation", eid: int) -> str:
@@ -803,6 +814,7 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
                                      f"xt={_literal(sim, f'endpoint[{eid}].valve.xt')}"
                                      f"{', check_valve=True' if sim.get(f'endpoint[{eid}].valve.check_valve') else ''}"
                                      f"{_valve_ramp_src(sim, eid)}"
+                                     f"{_valve_law_src(sim, eid)}"
                                      f"{_inlet_src(sim, eid, st['temperature_profile'])}),")
                     elif st["type"] == "stream":
                         flow = f"sk.{st['flow']}({_profile_src(sim, eid, st['flow'], st['profile'])})"

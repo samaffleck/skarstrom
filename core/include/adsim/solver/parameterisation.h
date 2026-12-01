@@ -168,7 +168,8 @@ namespace adsim {
     const std::string&     product_comp,
     const std::vector<KPIEndpointRef>& feed_endpoints,
     const std::vector<KPIEndpointRef>& product_endpoints,
-    const std::vector<KPIEndpointRef>& recycle_endpoints = {})
+    const std::vector<KPIEndpointRef>& recycle_endpoints = {},
+    double                 breakthrough_fraction = kDefaultBreakthroughFraction)  // BV/carbon use only
   {
     const auto& sim_log = eq_log.GetSimulationLog();
     double sse = 0.0;
@@ -195,6 +196,17 @@ namespace adsim {
         case KPIVariableType::PRODUCTION_RATE:     kpi_val = CalculateProductionRate(kpi_p);           break;
         case KPIVariableType::THERMAL_ENERGY:      kpi_val = CalculateSpecificThermalEnergy(kpi_p);    break;
         case KPIVariableType::COOLING_DUTY:        kpi_val = CalculateSpecificCoolingDuty(kpi_p);      break;
+        case KPIVariableType::BED_VOLUMES_TREATED:
+        case KPIVariableType::BV10:
+        case KPIVariableType::BV50:
+        case KPIVariableType::CARBON_USE_RATE: {
+          const BreakthroughKPIs bt = ComputeBreakthroughKPIs(kpi_p, breakthrough_fraction);
+          kpi_val = kpi_type == KPIVariableType::BED_VOLUMES_TREATED ? bt.bed_volumes_treated
+                  : kpi_type == KPIVariableType::BV10                ? bt.bv10
+                  : kpi_type == KPIVariableType::BV50                ? bt.bv50
+                                                                     : bt.carbon_use_rate;
+          break;
+        }
       }
 
       double res = kpi_val - exp_data.y[i];

@@ -54,6 +54,12 @@ namespace adsim {
     END_PRESSURE_MIN,
     END_PRESSURE_MEAN,
     END_PRESSURE_MAX,
+    // Liquid decks (NaN on a gas deck), appended after the step outputs so
+    // stored indices do not move.
+    BED_VOLUMES_TREATED,
+    BV10,
+    BV50,
+    CARBON_USE_RATE,
     // Aliases last: an enumerator after them would take the alias's value + 1.
     ELECTRICAL_ENERGY = ENERGY_CONSUMPTION
   };
@@ -72,7 +78,11 @@ namespace adsim {
     "End Pressure (top)",
     "End Pressure (bed min)",
     "End Pressure (bed mean)",
-    "End Pressure (bed max)"
+    "End Pressure (bed max)",
+    "Bed volumes treated",
+    "Bed volumes to 10 % breakthrough",
+    "Bed volumes to 50 % breakthrough",
+    "Carbon use rate"
   };
 
   // True for the KPI types a step reference carries (END_PRESSURE_*).
@@ -93,6 +103,7 @@ namespace adsim {
       case KPIType::LCOC: return "[£/kg]";
       case KPIType::THERMAL_ENERGY: return "[J/kg]";
       case KPIType::COOLING_DUTY: return "[J/kg]";
+      case KPIType::CARBON_USE_RATE: return "[kg/m3]";
       case KPIType::END_PRESSURE_BOTTOM:
       case KPIType::END_PRESSURE_TOP:
       case KPIType::END_PRESSURE_MIN:
