@@ -126,7 +126,8 @@ namespace adsim {
           if (!present) continue;
           kind_of[e][n] = std::max(kind_of[e][n], kind);
           if (m < 0.0 && n < static_cast<int>(T.size()) && n < static_cast<int>(P.size()))
-            floor_of[e][n] = std::max(floor_of[e][n], ActivityFloorMoleFraction(r->basis_, T[n], P[n]));
+            floor_of[e][n] = std::max(floor_of[e][n],
+                                      ActivityFloorMoleFraction(r->basis_, T[n], P[n], &state.equation_of_state));
         }
       }
     }

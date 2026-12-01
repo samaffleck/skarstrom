@@ -328,13 +328,18 @@ namespace adsim {
         h_gas += (*y[c])[n] * fluid.FluidMolarEnthalpyChange(components[c], Tref, T[n]);
       }
       if (state.IsLiquid()) {
-        // A liquid: u = h - P v with h = int C_p dT + v (1 - aP T)(P - P0),
-        // so C u = C int C_p dT + (v / v_c)(1 - aP T)(P - P0) - P, the
-        // energy whose rate the temperature-form balance (with the aP T
-        // pressure work) conserves to first order.
+        // A liquid: u = h - P v with the exact enthalpy of the weakly
+        // compressible EOS, v = v0 [1 + aP (T - T0) - bT (P - P0)]:
+        //   (dh/dP)_T = v - T (dv/dT)_P = v0 [1 - aP T0 - bT (P - P0)],
+        //   h = int C_p dT + v0 [(1 - aP T0)(P - P0) - bT (P - P0)^2 / 2],
+        // so dh - v dP = C_p dT - aP v0 T dP: the temperature-form balance
+        // with its aP T pressure work (ApplyPressureWork) conserves C u
+        // exactly, not only to first order in aP (T - T0) and bT (P - P0).
         const WeaklyCompressibleLiquidEOS& eos = state.equation_of_state.liquid_eos;
         const double C = eos.Concentration(P[n], T[n]);
-        e.gas += V * dv.et[n] * (C * h_gas + eos.v0 * C * (1.0 - eos.aP * T[n]) * (P[n] - eos.P0) - P[n]);
+        const double dP = P[n] - eos.P0;
+        const double h_pressure = eos.v0 * ((1.0 - eos.aP * eos.T0) * dP - 0.5 * eos.bT * dP * dP);
+        e.gas += V * dv.et[n] * (C * (h_gas + h_pressure) - P[n]);
       } else {
         e.gas += V * dv.et[n] * (P[n] / (R * T[n]) * h_gas - P[n]);
       }

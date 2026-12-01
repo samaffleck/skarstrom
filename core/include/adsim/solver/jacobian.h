@@ -57,7 +57,9 @@ namespace adsim {
   // zero (upwards) whenever IDA's increment would cross it, and, when the
   // smallest power is below 1, by the relative increment
   //   kReactionRelIncrement max(y, y_floor)   (y_floor: the activity floor's
-  //   mole fraction for a negative power, ActivityFloorMoleFraction, else 0)
+  //   mole fraction for a negative power, ActivityFloorMoleFraction at the
+  //   run's equation of state, else 0; on a liquid deck kMin v, the floor the
+  //   residual clips the liquid concentration at)
   // upwards, whenever that is smaller than IDA's. 1e-4 gives the tangent of
   // y^-n to (n + 1) 5e-5 and stays far above the round-off of the other
   // couplings in the column. The loading column of an adsorbed species
@@ -179,6 +181,11 @@ namespace adsim {
     // Mole-fraction columns with a reaction treatment (0 before the first
     // Jacobian evaluation).
     long NumReactionColumns() const { return num_reaction_columns_; }
+    // The floor mole fraction y_floor of reaction column j (0 for a column
+    // without one, and before the first Jacobian evaluation).
+    double ReactionFloorOf(sunindextype j) const {
+      return j >= 0 && j < static_cast<sunindextype>(reaction_floor_.size()) ? reaction_floor_[j] : 0.0;
+    }
 
     // Residual calls spent on Jacobians (not counting ColouredCheck's comparison).
     long NumResidualEvals() const { return num_res_evals_; }
