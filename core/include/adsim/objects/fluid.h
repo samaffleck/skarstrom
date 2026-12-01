@@ -657,6 +657,13 @@ namespace adsim {
       return heat_capacity_.at(component) * molar_mass_.at(component) * (T2 - T1);
     }
 
+    // integral of the molar heat capacity of `component` in the fluid phase
+    // from T1 to T2 [J/mol], consistent with the energy balance: on a liquid
+    // (polynomial mode) the solvent's C_p,L(T) (every component has it), by
+    // 5-point Gauss-Legendre (exact for the fit inside its window); on a gas
+    // MolarEnthalpyChange.
+    double FluidMolarEnthalpyChange(const std::string& component, double T1, double T2) const;
+
     // Molar heat capacity Cpa of `component` in the adsorbed phase at the
     // adsorbed-phase temperature T [J/(mol.K)]: the gas-phase molar value
     // (GAS_PHASE) or the user's constant (CONSTANT, independent of T).

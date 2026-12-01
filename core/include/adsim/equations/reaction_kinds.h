@@ -72,6 +72,7 @@
 #include <cereal/types/string.hpp>
 #include <cereal/types/vector.hpp>
 
+#include "adsim/equations/equation_of_state.h"
 #include "adsim/math/expression_param.h"
 #include "adsim/math/user_variables.h"
 
@@ -122,14 +123,19 @@ namespace adsim {
     const std::map<std::string, double>* q = nullptr;      // loadings [mol/kg]
     const std::map<std::string, double>* theta = nullptr;  // coverages [-]
     double theta_free = 1.0;                                // [-]
+    // The EOS of the run; null is the ideal gas. A liquid's concentration
+    // c_i = x_i C comes from it (the deck checks refuse the partial-pressure
+    // basis on a liquid).
+    const FluidEquationOfState* eos = nullptr;
   };
 
-  // Activity of a component with mole fraction y at (T, P) on a basis.
-  double Activity(RateBasis basis, double y, double T, double P);
+  // Activity of a component with mole fraction y at (T, P) on a basis: on the
+  // concentration basis y P / (R T), or x C from `eos` when it is a liquid.
+  double Activity(RateBasis basis, double y, double T, double P, const FluidEquationOfState* eos = nullptr);
   // The mole fraction whose activity at (T, P) is the basis' floor
   // (kMinActivityBar or kMinActivityConcentration): below it a negative
   // power of the activity no longer changes.
-  double ActivityFloorMoleFraction(RateBasis basis, double T, double P);
+  double ActivityFloorMoleFraction(RateBasis basis, double T, double P, const FluidEquationOfState* eos = nullptr);
 
   class IReactionRate {
   public:

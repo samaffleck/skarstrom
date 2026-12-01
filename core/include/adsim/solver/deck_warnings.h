@@ -82,6 +82,17 @@ namespace adsim {
   // constants.
   std::vector<std::string> LiquidCorrelationWarnings(const Bed& bed, const Fluid& fluid);
 
+  // One warning per step of a liquid deck that closes both bed ends and heats
+  // the bed: an active heating medium hotter than the initial temperature, an
+  // energy source of positive power, a fixed wall temperature above the
+  // initial temperature, or an exothermic heat of adsorption. A closed liquid
+  // keeps its molar volume, so its pressure rises by dP = (aP / bT) dT
+  // (about 5.7 bar/K for water at 25 degC); the warning gives the rate, and
+  // the rise for the medium or wall temperature when the step has one.
+  std::vector<std::string> LiquidClosedHeatingWarnings(const Cycle& cycle, const Bed& bed, const Fluid& fluid,
+                                                       const AdsorbentDirectory& adsorbents,
+                                                       const InitialConditions& ic);
+
   inline constexpr double kNaturalConvectionCheckDeltaT = 10.0;  // [K]
   std::vector<std::string> NaturalConvectionWarnings(const Bed& bed);
 

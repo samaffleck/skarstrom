@@ -231,7 +231,8 @@ namespace adsim {
     if (!(geometry.length > 0.0) || !(particle_density > 0.0) || !(effective_diffusivity > 0.0)) return 1.0;
     const double nu_A = nu_.at(key);
     const double T = std::max(surface.T, constants::kMinDenomTemperature);
-    const double C_total = surface.P / (constants::kIdealGasConstant * T);
+    const double C_total = surface.eos && surface.eos->liquid ? surface.eos->liquid_eos.Concentration(surface.P, T)
+                                                              : surface.P / (constants::kIdealGasConstant * T);
     if (!(C_total > 0.0) || !std::isfinite(C_total)) return 1.0;
 
     // The gas inside the particle: the surface composition, with the
@@ -696,7 +697,8 @@ namespace adsim {
   double Reaction::HeatOfReaction(double T, const Fluid& fluid) const {
     const double h_ref = heat_of_reaction_.Get();
     if (heat_mode_ == HeatOfReactionMode::Constant) return h_ref;
-    // Kirchhoff with the gas heat capacities of the energy balance:
+    // Kirchhoff with the fluid heat capacities of the energy balance (on a
+    // liquid, the solvent's for every component):
     // dH_r(T) = dH_ref + sum_i nu_i integral_{T_ref}^{T} Cp_i dT, exact for the
     // ideal-gas polynomials (Fluid::MolarEnthalpyChange) and dCp (T - T_ref)
     // for held values. An adsorbed species takes its adsorbed-phase heat
@@ -713,7 +715,7 @@ namespace adsim {
         }
         continue;
       }
-      if (fluid.heat_capacity_.count(c) && fluid.molar_mass_.count(c)) dh += v * fluid.MolarEnthalpyChange(c, T_ref, T);
+      if (fluid.heat_capacity_.count(c) && fluid.molar_mass_.count(c)) dh += v * fluid.FluidMolarEnthalpyChange(c, T_ref, T);
     }
     return dh;
   }

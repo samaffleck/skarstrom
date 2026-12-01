@@ -220,6 +220,12 @@ IsothermFields(IIsotherm* iso, const std::string& component) {
         add("dU1", p.dU1); add("q_sd", p.q_sd); add("d0", p.d0); add("dU2", p.dU2); } }
       break;
     }
+    case T::FREUNDLICH_C: {
+      auto* c = dynamic_cast<FreundlichIsotherm_Concentration*>(iso);
+      if (c) { auto it = c->params_.find(component); if (it != c->params_.end()) {
+        add("K_f", it->second.K_f); add("n", it->second.n); } }
+      break;
+    }
     // No `default`: -Wswitch flags a new IsothermType missing its param layout.
   }
   return out;
@@ -254,6 +260,7 @@ bool IsSupportedIsothermKind(IsothermType t) {
     case T::TOTH_WADST:
     case T::TOTH_HUMID:
     case T::CUBIC_LANGMUIR:
+    case T::FREUNDLICH_C:
       return true;
   }
   return false;  // out-of-range value; every enumerator is listed above (-Wswitch)
@@ -336,6 +343,7 @@ void EnsureIsothermComponent(IIsotherm* iso, const std::string& c) {
     case T::TOTH_WADST: if (auto* p = dynamic_cast<TothWadstIsotherm*>(iso)) (void)p->params_[c]; break;
     case T::TOTH_HUMID: if (auto* p = dynamic_cast<TothHumidIsotherm*>(iso)) (void)p->params_[c]; break;
     case T::CUBIC_LANGMUIR: if (auto* p = dynamic_cast<CubicLangmuirIsotherm*>(iso)) (void)p->params_[c]; break;
+    case T::FREUNDLICH_C: if (auto* p = dynamic_cast<FreundlichIsotherm_Concentration*>(iso)) (void)p->params_[c]; break;
   }
 }
 
@@ -371,6 +379,7 @@ double EvalIsotherm(IIsotherm* iso, const std::string& c, double T, double P, do
     case K::TOTH_WADST: if (auto* x = dynamic_cast<TothWadstIsotherm*>(iso)) IF::TothWadst(q, T, P, yi, q_water, x->params_[c]); break;
     case K::TOTH_HUMID: if (auto* x = dynamic_cast<TothHumidIsotherm*>(iso)) IF::TothHumid(q, T, P, yi, q_water, x->params_[c]); break;
     case K::CUBIC_LANGMUIR: if (auto* x = dynamic_cast<CubicLangmuirIsotherm*>(iso)) IF::CubicLangmuir(q, T, P, yi, x->params_[c]); break;
+    case K::FREUNDLICH_C: if (auto* x = dynamic_cast<FreundlichIsotherm_Concentration*>(iso)) IF::Freundlich_Concentration(q, T, P, yi, x->params_[c]); break;
   }
   return q;
 }
@@ -408,6 +417,7 @@ bool IsothermKindAllowedForLiquid(IsothermType type) {
     case IsothermType::TOTH:
     case IsothermType::TOTH_2:
     case IsothermType::REDLICH_PETERSON:
+    case IsothermType::FREUNDLICH_C:
       return true;
     default:
       return false;

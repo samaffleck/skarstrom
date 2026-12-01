@@ -5,6 +5,7 @@
  * Licensed under the terms in the LICENSE file at the repository root.
  */
 #include "adsim/solver/isotherm_fit.h"
+#include "adsim/equations/isotherm_kinds.h"
 
 #include <algorithm>
 #include <cmath>
@@ -37,6 +38,29 @@ bool IsTemperatureDependent(IsothermType t) {
   const auto i = static_cast<std::size_t>(t);
   return i < IsothermKindDescriptors().size() && IsothermKindDescriptors()[i].temperature_dependent;
 }
+std::vector<Point> ConcentrationBasisPoints(IsothermType type, const std::vector<double>& c,
+                                            const std::vector<double>& q, const std::vector<double>& T) {
+  if (c.size() != q.size() || (T.size() != 1 && T.size() != c.size()))
+    throw std::invalid_argument("ConcentrationBasisPoints: c, q and T must have the same length (or one T)");
+  const bool c_kind = type == IsothermType::SINGLE_SITE_LANGMUIR_C || type == IsothermType::DUAL_SITE_LANGMUIR_C ||
+                      type == IsothermType::EXTENDED_SINGLE_SITE_LANGMUIR_C ||
+                      type == IsothermType::EXTENDED_DUAL_SITE_LANGMUIR_C || type == IsothermType::FREUNDLICH_C;
+  if (!c_kind && !IsothermReadsConcentrationOnLiquid(type))
+    throw std::invalid_argument(std::string("ConcentrationBasisPoints: the isotherm kind ") + IsothermKindString(type) +
+                                " does not read a concentration on a liquid");
+  std::vector<Point> pts(c.size());
+  for (size_t i = 0; i < c.size(); ++i) {
+    const double Ti = T.size() == 1 ? T[0] : T[i];
+    pts[i].T = Ti;
+    pts[i].q = q[i];
+    pts[i].y = 1.0;
+    // The fitter evaluates the concentration kinds at c = P / (R T) and the
+    // kinds in P y_i at P; a liquid deck feeds them c itself.
+    pts[i].P = c_kind ? c[i] * constants::kIdealGasConstant * Ti : c[i];
+  }
+  return pts;
+}
+
 bool PointUsable(const Point& p) {
   return std::isfinite(p.P) && std::isfinite(p.q) && std::isfinite(p.T) && std::isfinite(p.y) &&
          std::isfinite(p.q_w) &&
@@ -296,6 +320,28 @@ bool DefaultSpecs(IsothermType type, const std::vector<Point>& pts,
       a.value = geo(lo, hi);
       out.push_back(a);
       exponent("v", 0.2, 5.0, 1.0);
+      break;
+    }
+    case T::FREUNDLICH_C: {
+      // q = K_f c^n with c = P y / (R T)  =>  K_f = q / c^n over the exponent range.
+      double lo = std::numeric_limits<double>::infinity(), hi = 0.0;
+      for (const auto& p : pts) {
+        if (!PointUsable(p) || p.P * p.y <= 0.0 || p.q <= 0.0) continue;
+        const double c = p.P * p.y / (constants::kIdealGasConstant * p.T);
+        for (double n : {0.1, 0.5, 2.0}) {
+          const double k = p.q / std::pow(c, n);
+          lo = std::min(lo, k);
+          hi = std::max(hi, k);
+        }
+      }
+      ParamSpec k;
+      k.name = "K_f";
+      k.scale = Scale::Log;
+      k.lower = lo * 1e-3;
+      k.upper = hi * 1e3;
+      k.value = geo(lo, hi);
+      out.push_back(k);
+      exponent("n", 0.05, 2.0, 0.5);
       break;
     }
     case T::SIPS:

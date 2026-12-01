@@ -191,6 +191,16 @@ struct DataSummary {
 
 bool PointUsable(const Point& p);
 
+// Points for the fit of a liquid's isotherm from concentration data, c
+// [mol/m3] (one T [K] for all, or one per point): the fitter's P of each
+// point is c R T for the concentration kinds (*_c, freundlich_c) and c for
+// the kinds that read c in place of P y on a liquid (henry, sips, sips_2,
+// toth, toth_2, redlich_peterson; IsothermReadsConcentrationOnLiquid), with
+// y = 1. The fitted parameters then are those of the liquid deck. Throws for
+// any other kind.
+std::vector<Point> ConcentrationBasisPoints(IsothermType type, const std::vector<double>& c,
+                                            const std::vector<double>& q, const std::vector<double>& T);
+
 DataSummary Summarise(const std::vector<Point>& pts);
 
 // Reference temperature: the mean data temperature, rounded to 0.01 K so it

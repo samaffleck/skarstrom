@@ -88,6 +88,11 @@ namespace adsim {
     Isotherm = 1
   };
 
+  // The pressure argument of an isotherm update: P, or on a liquid the total
+  // concentration C for the kinds written in P y_i, which then read
+  // c_i = x_i C (IsothermReadsConcentrationOnLiquid).
+  vec& IsothermPressureArgument(Equations& state, IIsotherm* isotherm);
+
   class AdsorptionSource {
   public:
     AdsorptionSource() = default;

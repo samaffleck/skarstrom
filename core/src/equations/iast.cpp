@@ -32,6 +32,7 @@ namespace adsim {
     //     extended or not)                     B = b exp(q/RT) [/ (RT) on the C basis]
     //   dual-site Langmuir family              q = sum of two Langmuir terms          c0 = m1, c1 = B1, c2 = m2, c3 = B2
     //   FREUNDLICH                             q = (a P)^n                            c0 = a, c1 = n = 1/v
+    //   FREUNDLICH_C                           q = K_f c^n = (K_f^(1/n) c)^n          c0 = K_f^(1/n) / (R T), c1 = n
     //   SIPS, SIPS_2, EXTENDED_SIPS_2,         q = qs z / (1 + z), z = (b P)^n        c0 = qs, c1 = b, c2 = n
     //     ARRHENIUS_SIPS,
     //     EXTENDED_LANGMUIR_FREUNDLICH
@@ -233,10 +234,13 @@ namespace adsim {
     return ref;
   }
 
-  PureIsotherm PreparePureIsotherm(const PureIsothermRef& ref, double T) {
+  PureIsotherm PreparePureIsotherm(const PureIsothermRef& ref, double T, bool liquid) {
     using K = IsothermType;
     const double R = constants::kIdealGasConstant;
     const double RT = R * T;
+    // The concentration per "pressure" unit of the solve: 1 / (R T) on a gas,
+    // 1 on a liquid (the solve's pressure is then C).
+    const double per_c = liquid ? 1.0 : RT;
     const double* p = ref.p;
     PureIsotherm iso;
     iso.kind = ref.kind;
@@ -255,7 +259,7 @@ namespace adsim {
       case K::SINGLE_SITE_LANGMUIR_C:
       case K::EXTENDED_SINGLE_SITE_LANGMUIR_C:  // m1, b1, q1 on c = P/(RT)
         c[0] = p[0];
-        c[1] = p[1] * std::exp(p[2] / RT) / RT;
+        c[1] = liquid ? p[1] * std::exp(p[2] / RT) : p[1] * std::exp(p[2] / RT) / RT;
         break;
       case K::DUAL_SITE_LANGMUIR_P:
       case K::EXTENDED_DUAL_SITE_LANGMUIR_P:  // m1, b1, q1, m2, b2, q2
@@ -267,13 +271,17 @@ namespace adsim {
       case K::DUAL_SITE_LANGMUIR_C:
       case K::EXTENDED_DUAL_SITE_LANGMUIR_C:
         c[0] = p[0];
-        c[1] = p[1] * std::exp(p[2] / RT) / RT;
+        c[1] = liquid ? p[1] * std::exp(p[2] / RT) : p[1] * std::exp(p[2] / RT) / RT;
         c[2] = p[3];
-        c[3] = p[4] * std::exp(p[5] / RT) / RT;
+        c[3] = liquid ? p[4] * std::exp(p[5] / RT) : p[4] * std::exp(p[5] / RT) / RT;
         break;
       case K::FREUNDLICH:  // a, v
         c[0] = p[0];
         c[1] = 1.0 / p[1];
+        break;
+      case K::FREUNDLICH_C:  // K_f, n: K_f c^n = (K_f^(1/n) c)^n with c = P / per_c
+        c[0] = std::pow(p[0], 1.0 / p[1]) / per_c;
+        c[1] = p[1];
         break;
       case K::SIPS:  // q_sat, b, v
       case K::TOTH:  // q_sat, b, v (c2 = v itself for Toth)

@@ -54,7 +54,10 @@ namespace adsim {
     IsothermType kind = IsothermType::INERT;
     double c[6] = {0, 0, 0, 0, 0, 0};  // meaning depends on kind (iast.cpp)
   };
-  PureIsotherm PreparePureIsotherm(const PureIsothermRef& ref, double T);
+  // With `liquid`, the "pressure" of the IAST solve is the total liquid
+  // concentration C [mol/m3]: the kinds in P y_i read c_i in its place, and
+  // the concentration kinds take their parameters as they are (no 1 / (R T)).
+  PureIsotherm PreparePureIsotherm(const PureIsothermRef& ref, double T, bool liquid = false);
   // Resolve and prepare in one call. Extended (competitive) kinds give their
   // pure-component limit.
   PureIsotherm PreparePureIsotherm(IIsotherm* iso, const std::string& component, double T);

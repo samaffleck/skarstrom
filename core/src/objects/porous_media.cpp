@@ -145,15 +145,13 @@ namespace adsim {
       auto it = state.ads_concentration.find(ads_id);
       return it == state.ads_concentration.end() ? nullptr : &it->second;
     }
-    // The pressure argument of an isotherm: P, or on a liquid the total
-    // concentration C for the kinds written in P y_i, which then read
-    // c_i = x_i C (IsothermReadsConcentrationOnLiquid).
-    vec& IsothermPressureArgument(Equations& state, IIsotherm* isotherm) {
-      if (state.IsLiquid() && isotherm && IsothermReadsConcentrationOnLiquid(isotherm->GetIsothermType()))
-        return state.concentration.var;
-      return state.pressure.var;
-    }
   }  // namespace
+
+  vec& IsothermPressureArgument(Equations& state, IIsotherm* isotherm) {
+    if (state.IsLiquid() && isotherm && IsothermReadsConcentrationOnLiquid(isotherm->GetIsothermType()))
+      return state.concentration.var;
+    return state.pressure.var;
+  }
 
   void AdsorptionSource::UpdateIsotherm(Equations& state, AdsorbentID ads_id, const std::string& component, int start_index, int end_index, const UserVariableRegistry* registry) {
     auto& isotherm = GetIsotherm(component);
@@ -198,7 +196,10 @@ namespace adsim {
   void AdsorptionSource::UpdateIsothermIast(Equations& state, AdsorbentID ads_id, const std::vector<std::string>& components, int start_index, int end_index) {
     const int n = static_cast<int>(components.size());
     auto& T = state.solid_temperature.var;
-    auto& P = state.pressure.var;
+    // On a liquid the solve's "pressure" is the total concentration C, so the
+    // partial pressures are the concentrations c_i = x_i C.
+    const bool liquid = state.IsLiquid();
+    auto& P = liquid ? state.concentration.var : state.pressure.var;
     auto& q_map = state.eq_ads_concentration.at(ads_id);
 
     // Resolve each component's pure isotherm once per update; the cell loop
@@ -219,7 +220,7 @@ namespace adsim {
 
     for (int c = start_index; c <= end_index; ++c) {
       for (int i = 0; i < n; ++i) {
-        iast_pure_[i] = PreparePureIsotherm(iast_refs_[i], T[c]);
+        iast_pure_[i] = PreparePureIsotherm(iast_refs_[i], T[c], liquid);
         iast_y_[i] = (*iast_y_of_[i])[c];
       }
       const IastResult r = SolveIast(iast_pure_.data(), n, P[c], iast_y_.data(), iast_q_.data(),
