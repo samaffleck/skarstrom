@@ -147,6 +147,15 @@ namespace adsim {
 		qi = safe_pow(ips.a * P * yi_pos, (1 / ips.v));
 	}
 
+	void IsothermFunction::Freundlich_Concentration(double& qi, double T, double P, double yi,
+	                                                const FreundlichConcentrationIsothermParameters& ips,
+	                                                const FluidEquationOfState* eos) {
+		const double yi_pos = softplus(yi, kSoftplusTau);
+		const double ci = eos && eos->liquid ? eos->liquid_eos.ConcentrationOf(P, T, yi_pos)
+		                                     : EquationOfState::ConcentrationOf(P, T, yi_pos);
+		qi = ips.K_f * safe_pow(ci, ips.n);
+	}
+
 	void IsothermFunction::Sips(double& qi, double T, double P, double yi, const SipsIsothermParameters& ips) {
 		double yi_pos = softplus(yi, kSoftplusTau);
 		double z = safe_pow(ips.b * P * yi_pos, (1 / ips.v));
@@ -246,6 +255,19 @@ namespace adsim {
     const double B1 = ips.b1 * ExpOverRT(T, ips.q1) * w.aff, B2 = ips.b2 * ExpOverRT(T, ips.q2) * w.aff;
     const double ci = EquationOfState::ConcentrationOf(P, T, yi);
     qi = ips.m1 * B1 * ci / (1 + B1 * ci) * w.f1 + ips.m2 * B2 * ci / (1 + B2 * ci) * w.f2;
+  }
+
+  void FreundlichIsotherm_Concentration::Update(IsothermUpdateParams& state) {
+    auto& qi_sat = state.qi_sat_map.at(state.component).var;
+    const auto& yi = state.yi_map.at(state.component).var;
+    const auto& params = params_[state.component];
+    const double K_f = params.K_f, n_exp = params.n;
+    auto& T = state.T;
+    auto& P = state.P;
+    WithEquationOfState(state.EquationOfStateOrGas(), [&](const auto& eos) {
+      for (int n = state.start_index; n <= state.end_index; ++n)
+        qi_sat[n] = K_f * safe_pow(eos.ConcentrationOf(P[n], T[n], softplus(yi[n], kSoftplusTau)), n_exp);
+    });
   }
 
   void InertIsotherm::Update(IsothermUpdateParams& state) {
@@ -1194,6 +1216,7 @@ CEREAL_REGISTER_TYPE(adsim::InertIsotherm)
 CEREAL_REGISTER_TYPE(adsim::LangmuirIsotherm)
 CEREAL_REGISTER_TYPE(adsim::AntiLangmuirIsotherm)
 CEREAL_REGISTER_TYPE(adsim::FreundlichIsotherm)
+CEREAL_REGISTER_TYPE(adsim::FreundlichIsotherm_Concentration)
 CEREAL_REGISTER_TYPE(adsim::SipsIsotherm)
 CEREAL_REGISTER_TYPE(adsim::Sips2Isotherm)
 CEREAL_REGISTER_TYPE(adsim::ExtendedSips2Isotherm)
@@ -1220,6 +1243,7 @@ CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::HenryIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::LangmuirIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::AntiLangmuirIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::FreundlichIsotherm)
+CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::FreundlichIsotherm_Concentration)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::SipsIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::Sips2Isotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::ExtendedSips2Isotherm)

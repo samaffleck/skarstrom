@@ -54,6 +54,7 @@ namespace adsim {
     Clear();
 
     domain = state.domain_vectors;
+    eos_ = fluid.EquationOfStateForRun();
     non_local_ = bed.equations_.thermal_equilibrium_mode_ == ThermalEquilibriumMode::NON_LOCAL;
     per_adsorbent_ = HasMixedCell(domain);
 

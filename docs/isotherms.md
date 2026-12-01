@@ -135,6 +135,30 @@ $$
 
 ---
 
+## Freundlich in concentration
+
+!!! note "New in 0.19"
+    The kind `freundlich_c`.
+
+The Freundlich form in the molar concentration, the common form for adsorption from a liquid:
+
+$$
+q_i^* = K_f\thinspace C_i^{\,n}, \qquad C_i = \frac{P\thinspace \tilde y_i}{R T}\ \text{(gas)},\quad C_i = \tilde x_i C\ \text{(liquid)}
+$$
+
+with the smoothed mole fraction $\tilde y_i$ of [Mole fractions near zero](#isotherm-models).
+
+| Symbol | Description | Unit |
+|--------|-------------|------|
+| $K_f$ (`K_f`) | Freundlich coefficient | mol kg⁻¹ (mol m⁻³)⁻ⁿ |
+| $n$ (`n`) | Exponent | - |
+
+The unit of $K_f$ depends on $n$, so the engine cannot convert it from a unit text. A $K_f$ given for $q$ in one unit and $c$ in another converts as $K_f = f_q K_\text{user} / f_c^{\,n}$, where $f_q$ and $f_c$ convert the user's loading and concentration to mol kg⁻¹ and mol m⁻³. For a solute of molar mass $M$ [kg mol⁻¹] with $q$ in ng mg⁻¹ and $c$ in ng L⁻¹: $f_q = 10^{-6}/M$ and $f_c = 10^{-9}/M$. In C++ this is `FreundlichCFromUserUnits`.
+
+Under IAST it is the Freundlich family with $a = K_f^{1/n}/(R T)$ on a gas ($K_f^{1/n}$ on a liquid) and exponent $n$.
+
+---
+
 ## Sips
 
 A Langmuir–Freundlich hybrid with a heterogeneity exponent.
@@ -618,6 +642,7 @@ In a liquid, the loading depends on the concentration of the solute, not on a pa
 | Kind | On a liquid |
 |---|---|
 | `single_site_langmuir_c`, `dual_site_langmuir_c`, `extended_single_site_langmuir_c`, `extended_dual_site_langmuir_c` | Unchanged: $C_i = x_i C$ with $C$ from the liquid equation of state in place of $P y_i/(R T)$ |
+| `freundlich_c` | $C_i = x_i C$ (see [Freundlich in concentration](#freundlich-in-concentration)) |
 | `henry`, `sips`, `sips_2`, `toth`, `toth_2`, `redlich_peterson` | $C_i = x_i C$ in place of $P_i = P y_i$ in the formulas above |
 | `inert` | Unchanged |
 
@@ -633,7 +658,14 @@ $x_i$ is the mole fraction of the component in the liquid (the $y_i$ of the deck
 
 The temperature terms ($Q$, $B_2$, $\Delta H_0$ and the others) are unchanged. A gas deck is not affected.
 
-A liquid deck refuses every other kind, and the error names the kind: the partial-pressure Langmuir kinds, Freundlich, anti-Langmuir, the Sips variants in $P_i$ (dual-site, extended, Arrhenius, Extended Langmuir–Freundlich), the GAB kinds, `toth_wadst`, `toth_humid` and Cubic-Langmuir. It also refuses the IAST mixing rule, a heat of adsorption from the isotherm, and the `isosteric_rt` heat convention, which are ideal-gas relations.
+A liquid deck refuses every other kind, and the error names the kind: the partial-pressure Langmuir kinds, Freundlich in $P_i$, anti-Langmuir, the Sips variants in $P_i$ (dual-site, extended, Arrhenius, Extended Langmuir–Freundlich), the GAB kinds, `toth_wadst`, `toth_humid` and Cubic-Langmuir. It also refuses a heat of adsorption from the isotherm, the `isosteric_rt` heat convention (both ideal-gas relations), and the dual-site Langmuir water factors.
+
+**IAST on a liquid.** The [IAST mixing rule](#mixture-loadings-the-mixing-rule-and-iast) works on the concentration basis: the solve's total "pressure" is $C$, so each component's "partial pressure" is $c_i = x_i C$, and the spreading pressure is $\psi = \int_0^{c_i^\circ} q_i^\circ(c)/c\,dc$. The kinds in $P y_i$ read $c$ as above, and the concentration kinds take their parameters as they are.
+
+!!! note "New in 0.19"
+    IAST on a liquid deck.
+
+**Fitting liquid data.** The isotherm fitter takes points in $(P, y, T)$. For concentration data on a liquid, give $P = c R T$ (with $y = 1$) for the concentration kinds (`*_c`, `freundlich_c`) and $P = c$ for the kinds that read $c$ on a liquid (`henry`, `sips`, `sips_2`, `toth`, `toth_2`, `redlich_peterson`); the fitted parameters are then those of the liquid deck. In C++, `isofit::ConcentrationBasisPoints` makes these points.
 
 ---
 

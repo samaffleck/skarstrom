@@ -18,6 +18,8 @@
 #include "adsim/equations/isotherm.h"
 #include "adsim/equations/isotherm_kinds.h"
 #include "adsim/solver/deck_warnings.h"
+#include "adsim/objects/reaction.h"
+#include "adsim/equations/reaction_kinds.h"
 
 #include "../fixtures/user_data_test.h"
 
@@ -106,17 +108,86 @@ namespace adsim {
     EXPECT_TRUE(data.fluid.PerformChecks(error)) << error;
   }
 
-  TEST_F(LiquidDeckChecksTest, IastAndIsothermHeatsAreRefused) {
+  TEST_F(LiquidDeckChecksTest, IsothermHeatsAreRefusedAndIastIsAccepted) {
     BuildLiquidDeck();
     Source().mixing_rule_ = MixingRule::IAST;
     std::string error;
-    EXPECT_FALSE(data.LiquidChecks(error));
-    EXPECT_NE(error.find("IAST"), std::string::npos) << error;
+    EXPECT_TRUE(data.LiquidChecks(error)) << error;  // IAST on the concentration basis
     Source().mixing_rule_ = MixingRule::None;
     Source().heat_of_adsorption_mode_[kSolute] = HeatOfAdsorptionMode::Isotherm;
     error.clear();
     EXPECT_FALSE(data.LiquidChecks(error));
     EXPECT_NE(error.find("heat of adsorption"), std::string::npos) << error;
+  }
+
+  TEST_F(LiquidDeckChecksTest, CapacityFactorMassTransferIsAccepted) {
+    BuildLiquidDeck();
+    AddLinearDrivingForceModel_MacroporeCapacity(ads_id_, kSolute, 3.0, 0.35);
+    std::string error;
+    EXPECT_TRUE(data.LiquidChecks(error)) << error;
+  }
+
+  TEST_F(LiquidDeckChecksTest, ReactionsNeedTheConcentrationBasis) {
+    BuildLiquidDeck();
+    Reaction r;
+    r.name_ = "Hydrolysis";
+    r.SetRateType(ReactionRateType::PowerLaw);
+    r.SetStoichiometry({{kSolute, -1.0}, {kWater, 1.0}});
+    r.basis_ = RateBasis::PartialPressure;
+    GetAdsorbent(ads_id_).reaction_source_.reactions_.push_back(std::move(r));
+    std::string error;
+    EXPECT_FALSE(data.LiquidChecks(error));
+    EXPECT_NE(error.find("partial-pressure basis"), std::string::npos) << error;
+    auto& rx = GetAdsorbent(ads_id_).reaction_source_.reactions_.back();
+    rx.basis_ = RateBasis::Concentration;
+    error.clear();
+    EXPECT_TRUE(data.LiquidChecks(error)) << error;
+    rx.effectiveness_.mode_ = EffectivenessMode::DustyGas;
+    error.clear();
+    EXPECT_FALSE(data.LiquidChecks(error));
+    EXPECT_NE(error.find("dusty-gas"), std::string::npos) << error;
+  }
+
+  // The concentration activity of a liquid is x C, from the run's EOS.
+  TEST(LiquidReactionActivity, ConcentrationBasisUsesTheLiquidEos) {
+    FluidEquationOfState eos;
+    eos.liquid = true;
+    const double T = 310.0, P = 2e5, x = 0.02;
+    EXPECT_DOUBLE_EQ(Activity(RateBasis::Concentration, x, T, P, &eos), eos.liquid_eos.ConcentrationOf(P, T, x));
+    EXPECT_DOUBLE_EQ(Activity(RateBasis::Concentration, x, T, P),
+                     x * P / (constants::kIdealGasConstant * T));
+    EXPECT_NEAR(ActivityFloorMoleFraction(RateBasis::Concentration, T, P, &eos),
+                kMinActivityConcentration * eos.liquid_eos.MolarVolume(P, T), 1e-18);
+  }
+
+  TEST_F(LiquidDeckChecksTest, ClosedHeatingWarningFiresOnlyForAClosedHeatedLiquidStep) {
+    BuildLiquidDeck();
+    data.fluid.liquid_expansivity_ = 2.57e-4;
+    data.fluid.liquid_compressibility_ = 4.52e-10;
+    AddStep("Hold", 60.0);
+    AddClosedBC(BoundaryLocation::TOP, "Hold");
+    AddClosedBC(BoundaryLocation::BOTTOM, "Hold");
+    // Closed but not heated: no warning.
+    EXPECT_TRUE(LiquidClosedHeatingWarnings(data.cycle, data.bed, data.fluid, data.adsorbent_directory, data.ic).empty());
+    // A heating medium 2 K above the start.
+    Step& hold = data.cycle.GetStep("Hold");
+    hold.heating_medium_.enabled_ = true;
+    hold.heating_medium_.temperature_ = 300.15;
+    const auto w = LiquidClosedHeatingWarnings(data.cycle, data.bed, data.fluid, data.adsorbent_directory, data.ic);
+    ASSERT_EQ(w.size(), 1u);
+    EXPECT_NE(w[0].find("'Hold'"), std::string::npos) << w[0];
+    EXPECT_NE(w[0].find("5.69 bar per kelvin"), std::string::npos) << w[0];  // 2.57e-4 / 4.52e-10 Pa/K
+    EXPECT_NE(w[0].find("11.4 bar"), std::string::npos) << w[0];
+    // The feed step (open ends) never warns, and a gas deck never does.
+    data.fluid.phase_ = FluidPhase::GAS;
+    EXPECT_TRUE(LiquidClosedHeatingWarnings(data.cycle, data.bed, data.fluid, data.adsorbent_directory, data.ic).empty());
+    data.fluid.phase_ = FluidPhase::LIQUID;
+    // An exothermic heat of adsorption heats a closed step too.
+    hold.heating_medium_.enabled_ = false;
+    SetHOA(ads_id_, kSolute, 2.0e4);
+    const auto w2 = LiquidClosedHeatingWarnings(data.cycle, data.bed, data.fluid, data.adsorbent_directory, data.ic);
+    ASSERT_EQ(w2.size(), 1u);
+    EXPECT_NE(w2[0].find("heat of adsorption of Methanol"), std::string::npos) << w2[0];
   }
 
   TEST_F(LiquidDeckChecksTest, KnudsenMassTransferIsRefused) {

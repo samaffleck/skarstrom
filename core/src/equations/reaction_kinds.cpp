@@ -42,17 +42,18 @@ namespace adsim {
     return b == RateBasis::Concentration ? "concentration" : "partial_pressure";
   }
 
-  double Activity(RateBasis basis, double y, double T, double P) {
+  double Activity(RateBasis basis, double y, double T, double P, const FluidEquationOfState* eos) {
     if (basis == RateBasis::Concentration) {
       const double Tc = std::max(T, constants::kMinDenomTemperature);
+      if (eos && eos->liquid) return eos->liquid_eos.ConcentrationOf(P, Tc, y);  // [mol/m3]
       return y * P / (constants::kIdealGasConstant * Tc);  // [mol/m3]
     }
     return y * P * 1e-5;  // [bar]
   }
 
-  double ActivityFloorMoleFraction(RateBasis basis, double T, double P) {
+  double ActivityFloorMoleFraction(RateBasis basis, double T, double P, const FluidEquationOfState* eos) {
     const double floor = basis == RateBasis::Concentration ? kMinActivityConcentration : kMinActivityBar;
-    const double per_unit = Activity(basis, 1.0, T, P);
+    const double per_unit = Activity(basis, 1.0, T, P, eos);
     return per_unit > 0.0 ? floor / per_unit : 0.0;
   }
 
@@ -90,7 +91,7 @@ namespace adsim {
     // coverage of an adsorbed species (floored at kMinCoverage).
     double SpeciesPower(const ReactionState& s, RateBasis basis, const std::string& key, double e) {
       if (IsAdsorbed(key)) return PowerFloor(Coverage(s, key), e, kMinCoverage);
-      return Power(Activity(basis, MoleFraction(s, key), s.T, s.P), e, basis);
+      return Power(Activity(basis, MoleFraction(s, key), s.T, s.P, s.eos), e, basis);
     }
 
     // prod_i a_i^e_i over the entries of `exponents` (cached values).
@@ -268,7 +269,8 @@ namespace adsim {
 
   double ExpressionRate::Rate(const ReactionState& s, RateBasis, const std::map<std::string, double>& nu) {
     const double Tc = std::max(s.T, constants::kMinDenomTemperature);
-    const double c_total = s.P / (constants::kIdealGasConstant * Tc);
+    const double c_total = s.eos && s.eos->liquid ? s.eos->liquid_eos.Concentration(s.P, Tc)
+                                                  : s.P / (constants::kIdealGasConstant * Tc);
     std::vector<ComponentStateValue> comps;
     auto find = [&](const std::string& name) -> ComponentStateValue* {
       for (auto& e : comps)

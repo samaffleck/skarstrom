@@ -53,7 +53,7 @@ namespace adsim {
     static constexpr double kSolidDensity = 1000.0;  // [kg/m3]
     static constexpr double kFeedX = 0.01;
 
-    void Build() {
+    void Build(bool iast_and_capacity = false) {
       AddComponents({ kWater, kSolute });
       data.fluid.phase_ = FluidPhase::LIQUID;
       // The EOS constants of water, set here (not the liquid-data fits).
@@ -81,7 +81,15 @@ namespace adsim {
       henry->params_[kSolute].Q = 0.0;
       AddIsotherm({ kSolute }, ads_id, std::move(henry));
       AddLinearDrivingForceModel(ads_id, kWater, 1.0);
-      AddLinearDrivingForceModel(ads_id, kSolute, 1.0);
+      if (iast_and_capacity) {
+        // IAST on the concentration basis, and the macropore coefficient
+        // with the secant capacity factor evaluated at the liquid c.
+        ads.adsorption_source_.mixing_rule_ = MixingRule::IAST;
+        ads.ep_ = 0.3;
+        AddLinearDrivingForceModel_MacroporeCapacity(ads_id, kSolute, 3.0, 0.3);
+      } else {
+        AddLinearDrivingForceModel(ads_id, kSolute, 1.0);
+      }
       SetHOA(ads_id, kWater, 0.0);
       SetHOA(ads_id, kSolute, 0.0);
       AddConstantInternalHeatTransferCoefficientModel(0.0, layer_id);
@@ -197,6 +205,37 @@ namespace adsim {
       const double c = eos.ConcentrationOf(P[i], T[i], x[i]);
       EXPECT_NEAR(q[i], kHenry * c, 1e-4 * kHenry * c) << "cell " << i;
     }
+    EXPECT_TRUE(IsMolesConserved(log));
+  }
+
+  // The same breakthrough with IAST (Henry and an inert solvent) and the
+  // secant capacity factor: on a liquid both read c = x C. IAST with one
+  // adsorbing component is its pure Henry isotherm, so the equilibrium
+  // loading is k x C in every cell.
+  TEST_F(LiquidBreakthroughTest, IastAndCapacityFactorReadTheLiquidConcentration) {
+    Build(true);
+    std::string error;
+    ASSERT_TRUE(data.PerformChecks(error)) << error;
+    CoupledSolver solver{data};
+    ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0) << "the liquid breakthrough did not complete";
+    const auto& log = solver.GetLog();
+    const auto P_log = log.GetVariable(0, 0, VariableType::PRESSURE);
+    const auto T_log = log.GetVariable(0, 0, VariableType::TEMPERATURE);
+    const auto x_log = log.GetComponentVariable(0, 0, ComponentVariableType::MOLE_FRACTION, kSolute);
+    // The equilibrium loading IAST gives (the slower macropore kinetics has
+    // not quite reached it at the outlet end).
+    const auto q_log = log.GetComponentVariable(0, 0, ComponentVariableType::EQUILIBRIUM_ADSORBED_CONCENTRATION, kSolute);
+    const auto eos = data.fluid.LiquidEquationOfState();
+    const auto& P = P_log.values.back();
+    const auto& T = T_log.values.back();
+    const auto& x = x_log.values.back();
+    const auto& q = q_log.values.back();
+    for (size_t i = 1; i + 1 < P.size(); ++i) {
+      EXPECT_NEAR(x[i], kFeedX, 1e-4) << "cell " << i;
+      const double c = eos.ConcentrationOf(P[i], T[i], x[i]);
+      EXPECT_NEAR(q[i], kHenry * c, 1e-6 * kHenry * c) << "cell " << i;
+    }
+    EXPECT_TRUE(IsMolesConserved(log));
   }
 
 } // namespace adsim

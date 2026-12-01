@@ -293,36 +293,30 @@ namespace adsim {
           return false;
         }
       }
-      if (source.mixing_rule_ == MixingRule::IAST) {
-        err_msg += head + "adsorbent \"" + ads.name_ + "\" uses the IAST mixing rule, which this version solves "
-                   "on the partial-pressure basis only. Use the mixing rule none.\n";
-        return false;
-      }
       for (const auto& [component, mtm] : source.mass_transfer_models_) {
         if (!mtm) continue;
         for (IMassTransferCoefficientModel* k : {mtm->mtc_model_.get(), mtm->SlowCoefficientModel()}) {
           if (!k) continue;
           const auto* series = dynamic_cast<const MassTransferCoefficientSeriesResistance*>(k);
-          bool gas_only = !series;
-          if (series) {
-            const CapacityFactorMode mode = series->CapacityMode();
-            gas_only = series->KnudsenDiffusion() ||
-                       (series->UsesCapacityFactor() &&
-                        (mode == CapacityFactorMode::SLOPE || mode == CapacityFactorMode::SECANT));
-          }
-          if (gas_only) {
+          const bool knudsen = series ? series->KnudsenDiffusion()
+                                      : k->GetModelType() == MassTransferCoefficientType::MACROPORE_KNUDSEN;
+          if (knudsen) {
             err_msg += head + "adsorbent \"" + ads.name_ + "\" gives " + component + " a mass-transfer coefficient "
-                       "with Knudsen diffusion or a capacity factor from the isotherm, which this version evaluates "
-                       "for a gas only. Use a constant, Arrhenius or molecular-diffusion coefficient, or a fixed "
-                       "capacity factor.\n";
+                       "with Knudsen diffusion, which is gas physics (there is no Knudsen regime in a liquid-filled "
+                       "pore). Turn the Knudsen term off.\n";
             return false;
           }
         }
       }
-      if (!ads.reaction_source_.reactions_.empty()) {
-        err_msg += head + "adsorbent \"" + ads.name_ + "\" has reactions, which this version evaluates for a gas "
-                   "only. Remove them.\n";
-        return false;
+      for (const auto& r : ads.reaction_source_.reactions_) {
+        const bool pressure_basis = r.basis_ == RateBasis::PartialPressure && r.rate_ &&
+                                    r.rate_->GetType() != ReactionRateType::Expression;
+        if (pressure_basis || r.effectiveness_.mode_ == EffectivenessMode::DustyGas) {
+          err_msg += head + "adsorbent \"" + ads.name_ + "\" has the reaction \"" + r.name_ + "\" on the " +
+                     (pressure_basis ? "partial-pressure basis" : "dusty-gas effectiveness") +
+                     ", which is for a gas. Use the concentration basis and a constant or Thiele effectiveness.\n";
+          return false;
+        }
       }
     }
     // Streams: the pump, compressor and valve laws are for a gas.

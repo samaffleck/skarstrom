@@ -568,7 +568,7 @@ std::vector<KindParameter> Sips2() {
 std::vector<IsothermKindDescriptor> BuildIsothermKinds() {
   using T = IsothermType;
   using F = IastFamily;
-  std::vector<IsothermKindDescriptor> k(static_cast<std::size_t>(T::CUBIC_LANGMUIR) + 1);
+  std::vector<IsothermKindDescriptor> k(static_cast<std::size_t>(T::FREUNDLICH_C) + 1);
   auto put = [&](IsothermKindDescriptor d) { k[static_cast<std::size_t>(d.type)] = std::move(d); };
 
   put(Iso(T::SINGLE_SITE_LANGMUIR_P, "single_site_langmuir_p", "Single Site Langmuir", F::Langmuir, LangmuirP(1e-11)));
@@ -680,6 +680,10 @@ std::vector<IsothermKindDescriptor> BuildIsothermKinds() {
            {"q_sd", "mol/kg", 5.781, 0.0, 50.0},
            {"d0", "m3/mol", 8.773e-12, 0.0, 1.0},
            {"dU2", "J/mol", -64720.0, -3e5, 0.0}}));
+  // q = K_f c^n: K_f is in mol/kg per (mol/m3)^n, a unit that depends on n
+  // (FreundlichCFromUserUnits converts other units).
+  put(Iso(T::FREUNDLICH_C, "freundlich_c", "Freundlich (Concentration)", F::Freundlich,
+          {{"K_f", "-", 1.0e-2, 1e-12, 1e3}, {"n", "-", 0.5, 0.05, 2.0}}));
 
   for (T t : {T::EXTENDED_SINGLE_SITE_LANGMUIR_P, T::EXTENDED_SINGLE_SITE_LANGMUIR_C, T::EXTENDED_DUAL_SITE_LANGMUIR_P,
               T::EXTENDED_DUAL_SITE_LANGMUIR_C, T::EXTENDED_SIPS_2, T::ARRHENIUS_SIPS, T::EXTENDED_LANGMUIR_FREUNDLICH})
@@ -691,7 +695,7 @@ std::vector<IsothermKindDescriptor> BuildIsothermKinds() {
   for (T t : {T::HENRY, T::SINGLE_SITE_LANGMUIR_P, T::DUAL_SITE_LANGMUIR_P, T::SINGLE_SITE_LANGMUIR_C,
               T::DUAL_SITE_LANGMUIR_C, T::EXTENDED_SINGLE_SITE_LANGMUIR_P, T::EXTENDED_DUAL_SITE_LANGMUIR_P,
               T::FREUNDLICH, T::SIPS, T::DUAL_SITE_SIPS, T::TOTH, T::SIPS_2, T::EXTENDED_SIPS_2, T::TOTH_2, T::GAB,
-              T::GAB_YOUNG, T::TOTH_WADST, T::TOTH_HUMID, T::CUBIC_LANGMUIR})
+              T::GAB_YOUNG, T::TOTH_WADST, T::TOTH_HUMID, T::CUBIC_LANGMUIR, T::FREUNDLICH_C})
   {
     auto& d = k[static_cast<std::size_t>(t)];
     d.fittable = true;
