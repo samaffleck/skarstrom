@@ -387,10 +387,13 @@ def _set_streams(sim: "Simulation", step_id: int, location: str, direction: str,
     return [sim._endpoint(e) for e in ids]
 
 
+_VALVE_LAWS = ("linear", "liquid_isa")
+
+
 def _valve_law_src(sim: "Simulation", eid: int) -> str:
     """The ``law=`` keyword of a valve stream, or nothing for the default (linear)."""
-    law = sim.get_text(f"endpoint[{eid}].valve.law")
-    return "" if law == "linear" else f", law={law!r}"
+    index = int(sim.get(f"endpoint[{eid}].valve.law"))  # the enum index: 0 linear, 1 liquid_isa
+    return "" if index == 0 else f", law={_VALVE_LAWS[index]!r}"
 
 
 def _valve_ramp_src(sim: "Simulation", eid: int) -> str:
