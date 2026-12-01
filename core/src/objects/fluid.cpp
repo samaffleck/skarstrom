@@ -82,6 +82,20 @@ namespace adsim {
 		return eos;
 	}
 
+	double Fluid::FluidMolarEnthalpyChange(const std::string& component, double T1, double T2) const {
+		const LiquidProperties* l =
+		  IsLiquid() && gas_heat_capacity_mode_ != GasHeatCapacityMode::CONSTANT ? SolventLiquidProperties() : nullptr;
+		if (!l) return MolarEnthalpyChange(component, T1, T2);
+		static constexpr double x[5] = {-0.9061798459386640, -0.5384693101056831, 0.0, 0.5384693101056831,
+		                                0.9061798459386640};
+		static constexpr double w[5] = {0.2369268850561891, 0.4786286704993665, 0.5688888888888889,
+		                                0.4786286704993665, 0.2369268850561891};
+		const double mid = 0.5 * (T1 + T2), half = 0.5 * (T2 - T1);
+		double sum = 0.0;
+		for (int i = 0; i < 5; ++i) sum += w[i] * LiquidHeatCapacity(*l, mid + half * x[i]);
+		return half * sum;
+	}
+
 	double Fluid::AssociationFactor() const {
 		const double phi = liquid_association_factor_.Get();
 		if (phi != 0.0) return phi;

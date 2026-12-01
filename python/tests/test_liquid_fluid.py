@@ -40,3 +40,17 @@ def test_phase_is_a_registry_choice():
     assert sim.fluid.phase == "liquid"
     with pytest.raises(Exception):
         sim["fluid.phase"] = "plasma"
+
+
+def test_freundlich_c_evaluates_and_fits():
+    import numpy as np
+
+    R = 8.31446261815324
+    T = 298.15
+    K, n = 1.2e-2, 0.55
+    p = np.array([1e3, 5e3, 2e4, 1e5])
+    q = sk.evaluate_isotherm("freundlich_c", {"K_f": K, "n": n}, pressure=p, temperature=T)
+    np.testing.assert_allclose(q, K * (p / (R * T)) ** n, rtol=1e-12)
+    fit = sk.fit_isotherm("freundlich_c", p, K * (p / (R * T)) ** n, temperature=T)
+    assert fit["params"]["K_f"] == pytest.approx(K, rel=1e-5)
+    assert fit["params"]["n"] == pytest.approx(n, rel=1e-5)

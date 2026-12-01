@@ -138,7 +138,7 @@ namespace adsim {
             const double rate = sm->second.var[i];
             if (rate != 0.0)
               transfer += rate * (AdsorbedEnthalpy(fluid, c, Ts[i])
-                                  - fluid.MolarEnthalpyChange(c, kEnergyReferenceTemperature, T[i]));
+                                  - fluid.FluidMolarEnthalpyChange(c, kEnergyReferenceTemperature, T[i]));
           }
         }
         add(KpiQuadratureLayout::kAdsorptionHeat, heat * V);
@@ -241,7 +241,7 @@ namespace adsim {
         if (it == s.component_molar_flow.end()) continue;
         const double e = sign * it->second;
         if (e == 0.0) continue;
-        const double h = user_data.fluid.MolarEnthalpyChange(components[c], kEnergyReferenceTemperature, s.temperature);
+        const double h = user_data.fluid.FluidMolarEnthalpyChange(components[c], kEnergyReferenceTemperature, s.temperature);
         b[layout.EnthalpyIn()] += std::max(e, 0.0) * h;
         b[layout.EnthalpyOut()] += std::max(-e, 0.0) * h;
         b[layout.EnthalpyAbs()] += std::abs(e * h);
@@ -268,7 +268,8 @@ namespace adsim {
                                               ? &state.liquid_holdup.var : nullptr;
       double total = 0.0;
       for (int n = 1; n < N - 1; ++n) {  // interior cells; 0 and N-1 are ghosts
-        double amount = dv.et[n] * y[n] * P[n] / (R * T[n]);
+        double amount = state.IsLiquid() ? dv.et[n] * state.equation_of_state.ConcentrationOf(P[n], T[n], y[n])
+                                         : dv.et[n] * y[n] * P[n] / (R * T[n]);
         if (n < static_cast<int>(dv.cell_adsorbents.size())) {
           for (const auto& ca : dv.cell_adsorbents[n]) {
             const auto ads = state.ads_concentration.find(ca.id);
@@ -324,9 +325,19 @@ namespace adsim {
       double h_gas = 0.0;
       for (size_t c = 0; c < components.size(); ++c) {
         if (!y[c]) continue;
-        h_gas += (*y[c])[n] * fluid.MolarEnthalpyChange(components[c], Tref, T[n]);
+        h_gas += (*y[c])[n] * fluid.FluidMolarEnthalpyChange(components[c], Tref, T[n]);
       }
-      e.gas += V * dv.et[n] * (P[n] / (R * T[n]) * h_gas - P[n]);
+      if (state.IsLiquid()) {
+        // A liquid: u = h - P v with h = int C_p dT + v (1 - aP T)(P - P0),
+        // so C u = C int C_p dT + (v / v_c)(1 - aP T)(P - P0) - P, the
+        // energy whose rate the temperature-form balance (with the aP T
+        // pressure work) conserves to first order.
+        const WeaklyCompressibleLiquidEOS& eos = state.equation_of_state.liquid_eos;
+        const double C = eos.Concentration(P[n], T[n]);
+        e.gas += V * dv.et[n] * (C * h_gas + eos.v0 * C * (1.0 - eos.aP * T[n]) * (P[n] - eos.P0) - P[n]);
+      } else {
+        e.gas += V * dv.et[n] * (P[n] / (R * T[n]) * h_gas - P[n]);
+      }
       if (!dv.IsVoidCell(n)) {
         e.solid += V * dv.bulk_density[n] * dv.Cps[n] * (Ts[n] - Tref);
         if (n < static_cast<int>(dv.cell_adsorbents.size())) {
@@ -434,7 +445,7 @@ namespace adsim {
         if (n.size() != t.size()) { ok = false; break; }
         auto rates = [&](size_t j, double& r_in, double& r_out, double& r_abs) {
           const double e = sign * n[j];
-          const double h = fluid.MolarEnthalpyChange(c, kEnergyReferenceTemperature, d.temperature_boundary_[j]);
+          const double h = fluid.FluidMolarEnthalpyChange(c, kEnergyReferenceTemperature, d.temperature_boundary_[j]);
           r_in = std::max(e, 0.0) * h;
           r_out = std::max(-e, 0.0) * h;
           r_abs = std::abs(e * h);

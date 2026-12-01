@@ -2930,6 +2930,7 @@ namespace adsim {
 
       ReactionState rs;
       rs.y = &y;
+      rs.eos = &state.equation_of_state;
       rs.registry = &udata->variable_registry;
       if (surface) {
         rs.q = &q_map;
@@ -2958,7 +2959,8 @@ namespace adsim {
         double eta = 1.0;
         if (thiele) {
           double d = Dm ? (*Dm)[n] : 0.0;
-          if (pore_radius > 0.0 && molar_mass > 0.0 && d > 0.0 && T_cat[n] > 0.0) {
+          // No Knudsen diffusion in a liquid-filled pore.
+          if (pore_radius > 0.0 && molar_mass > 0.0 && d > 0.0 && T_cat[n] > 0.0 && !state.IsLiquid()) {
             // Bosanquet mean of the Knudsen and molecular diffusivities.
             const double dk = (2.0 / 3.0) * pore_radius *
                 std::sqrt(8.0 * constants::kIdealGasConstant * T_cat[n] / (constants::kPI * molar_mass));

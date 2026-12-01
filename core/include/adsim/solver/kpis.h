@@ -147,6 +147,7 @@ namespace adsim {
     adsim::vec u(P_.size());
 
     const double R = adsim::constants::kIdealGasConstant;
+    const adsim::FluidEquationOfState& eos = logger.GetEquationOfState();
 
     double area = A[0];
     const int Na = A.size() - 1;
@@ -158,12 +159,13 @@ namespace adsim {
       const auto& uvec = velocity[i];
 
       if (location == adsim::BoundaryLocation::BOTTOM) {
-        ct[i] = Pvec[0] / (R * Tvec[0]); // Cant just average C[0] and C[1]
+        ct[i] = eos.liquid ? eos.Concentration(Pvec[0], Tvec[0])
+                           : Pvec[0] / (R * Tvec[0]); // Cant just average C[0] and C[1]
         u[i] = uvec[0];
       }
       else {
         int N = Pvec.size() - 1;
-        ct[i] = Pvec[N] / (R * Tvec[N]);
+        ct[i] = eos.liquid ? eos.Concentration(Pvec[N], Tvec[N]) : Pvec[N] / (R * Tvec[N]);
         u[i] = -uvec[uvec.size() - 1];
       }
     }
@@ -300,6 +302,7 @@ namespace adsim {
     adsim::vec flux_in(n_snapshots, 0.0);
 
     const double R = adsim::constants::kIdealGasConstant;
+    const adsim::FluidEquationOfState& eos = logger.GetEquationOfState();
 
     double area = A[0];
     const int Na = A.size() - 1;
@@ -316,7 +319,7 @@ namespace adsim {
         const double yi_face = (u_face > 0.0) ? yivec[0] : yivec[1];
         const double Pw = 0.5 * (Pvec[0] + Pvec[1]);
         const double Tw = 0.5 * (Tvec[0] + Tvec[1]);
-        flux_in[i] = u_face * Pw * yi_face / (R * Tw);
+        flux_in[i] = eos.liquid ? u_face * eos.ConcentrationOf(Pw, Tw, yi_face) : u_face * Pw * yi_face / (R * Tw);
       }
       else {
         const int Nf = static_cast<int>(uvec.size()) - 1;
@@ -326,7 +329,7 @@ namespace adsim {
         const double yi_face = (u_face > 0.0) ? yivec[n] : yivec[n + 1];
         const double Pe = 0.5 * (Pvec[n] + Pvec[n + 1]);
         const double Te = 0.5 * (Tvec[n] + Tvec[n + 1]);
-        flux_in[i] = -u_face * Pe * yi_face / (R * Te);
+        flux_in[i] = eos.liquid ? -u_face * eos.ConcentrationOf(Pe, Te, yi_face) : -u_face * Pe * yi_face / (R * Te);
       }
     }
 

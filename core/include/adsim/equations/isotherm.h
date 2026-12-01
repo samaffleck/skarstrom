@@ -67,6 +67,7 @@ namespace adsim {
     TOTH_WADST,
     TOTH_HUMID,
     CUBIC_LANGMUIR,
+    FREUNDLICH_C,  // appended: stored enum values never change
   };
 
   static const char* isothermModelNames[] = {
@@ -95,14 +96,15 @@ namespace adsim {
     "GAB (Young 2021 energies)",
     "Toth WADST (CO2 with water, Young 2021)",
     "Toth humid (CO2 with water, Stampi-Bombelli 2020)",
-    "Cubic-Langmuir (type V water, Nguyen 2024)"
+    "Cubic-Langmuir (type V water, Nguyen 2024)",
+    "Freundlich (Concentration)"
   };
 
   // The names are indexed by IsothermType, so inserting a value mid-enum
   // without adding the matching name would silently mislabel every isotherm
   // after it in the GUI and the web contract.
   static_assert(std::size(isothermModelNames) ==
-                    static_cast<size_t>(IsothermType::CUBIC_LANGMUIR) + 1,
+                    static_cast<size_t>(IsothermType::FREUNDLICH_C) + 1,
                 "isothermModelNames must have one entry per IsothermType");
 
   class InertIsothermParameters {
@@ -165,6 +167,34 @@ namespace adsim {
       ar(cereal::make_nvp("IP_a", a), cereal::make_nvp("IP_v", v));
     }
   };
+
+  // Freundlich in concentration, q = K_f c^n: K_f [mol/kg per (mol/m3)^n],
+  // n [-]. FreundlichCFromUserUnits converts a K_f given in other units.
+  class FreundlichConcentrationIsothermParameters {
+  public:
+    ExpressionParam K_f{1.0e-2};
+    ExpressionParam n{0.5};
+
+    void EvaluateExpressions(const EvalContext& ctx) {
+      K_f.Evaluate(ctx); n.Evaluate(ctx);
+    }
+
+  private:
+    friend class cereal::access;
+    template <class Archive>
+    void serialize(Archive& ar, std::uint32_t const version) {
+      ar(cereal::make_nvp("IP_K_f", K_f), cereal::make_nvp("IP_n", n));
+    }
+  };
+
+  // The SI K_f of q = K_f c^n from a K_f in user units: q_user = K_user
+  // c_user^n, with q_si = q_factor q_user [mol/kg] and c_si = c_factor c_user
+  // [mol/m3], gives K_f = q_factor K_user / c_factor^n. For a solute of molar
+  // mass M [kg/mol] in ng/mg and ng/L: q_factor = 1e-12 / M / 1e-6 and
+  // c_factor = 1e-12 / M / 1e-3 (1 L = 1e-3 m3).
+  inline double FreundlichCFromUserUnits(double K_user, double n, double q_factor, double c_factor) {
+    return q_factor * K_user / std::pow(c_factor, n);
+  }
 
   class SipsIsothermParameters {
   public:
@@ -750,6 +780,10 @@ namespace adsim {
     void DualSiteLangmuir_Concentration(double& qi, double T, double P, double yi, const DualSiteLangmuirIsothermParametersConcentration& ips);
     void AntiLangmuir(double& qi, double T, double P, double yi, const AntiLangmuirIsothermParameters& ips);
     void Freundlich(double& qi, double T, double P, double yi, const FreundlichIsothermParameters& ips);
+    // q = K_f c^n with c = P y / (R T) (the ideal gas) or c from `eos`.
+    void Freundlich_Concentration(double& qi, double T, double P, double yi,
+                                  const FreundlichConcentrationIsothermParameters& ips,
+                                  const FluidEquationOfState* eos = nullptr);
     void Sips(double& qi, double T, double P, double yi, const SipsIsothermParameters& ips);
     void Sips2(double& qi, double T, double P, double yi, const Sips2IsothermParameters& ips);
     // Single-component loading of the competitive Sips 2 kind (extended_sips_2):
@@ -980,6 +1014,13 @@ namespace adsim {
     void Update(IsothermUpdateParams& state) override;
   };
   
+  class FreundlichIsotherm_Concentration
+      : public ParamIsotherm<FreundlichConcentrationIsothermParameters, IsothermType::FREUNDLICH_C> {
+  public:
+    using ParamIsotherm::ParamIsotherm;
+    void Update(IsothermUpdateParams& state) override;
+  };
+
   class SipsIsotherm : public ParamIsotherm<SipsIsothermParameters, IsothermType::SIPS> {
   public:
     using ParamIsotherm::ParamIsotherm;
@@ -1160,6 +1201,7 @@ namespace adsim {
     case IsothermType::TOTH_WADST: return std::make_unique<TothWadstIsotherm>(component);
     case IsothermType::TOTH_HUMID: return std::make_unique<TothHumidIsotherm>(component);
     case IsothermType::CUBIC_LANGMUIR: return std::make_unique<CubicLangmuirIsotherm>(component);
+    case IsothermType::FREUNDLICH_C: return std::make_unique<FreundlichIsotherm_Concentration>(component);
     default: return nullptr;
     }
   }
@@ -1187,6 +1229,7 @@ CEREAL_CLASS_VERSION(adsim::GabYoungIsotherm, 1);
 CEREAL_CLASS_VERSION(adsim::TothWadstIsotherm, 1);
 CEREAL_CLASS_VERSION(adsim::TothHumidIsotherm, 1);
 CEREAL_CLASS_VERSION(adsim::CubicLangmuirIsotherm, 1);
+CEREAL_CLASS_VERSION(adsim::FreundlichIsotherm_Concentration, 1);
 CEREAL_CLASS_VERSION(adsim::ExtendedLangmuirIsotherm, 2);
 CEREAL_CLASS_VERSION(adsim::DualSiteLangmuirIsotherm, 2);
 CEREAL_CLASS_VERSION(adsim::ExtendedDualSiteLangmuirIsotherm, 2);

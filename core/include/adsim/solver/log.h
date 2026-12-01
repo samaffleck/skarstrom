@@ -2,6 +2,7 @@
 #pragma once
 
 // Adsim includes
+#include "adsim/equations/equation_of_state.h"
 #include "adsim/equations/equation.h"
 #include "adsim/boundary_conditions/boundary_stream.h"
 #include "adsim/solver/kpi_quadrature.h"
@@ -447,6 +448,9 @@ namespace adsim {
     const SimulationLog& GetSimulationLog() const { return var_log_; }
     const Log& GetLog(int cycle_index, int step_index) const;
     const DomainVectors& GetDomain() const { return domain; }
+    // The EOS of the logged run (the gas, or the deck's liquid), for the
+    // quantities rebuilt from the logged P and T (kpis.h).
+    const FluidEquationOfState& GetEquationOfState() const { return eos_; }
 
     VariableLogEntry GetVariable(int cycle_index, int step_index, VariableType type) const;
     VariableLogEntry GetComponentVariable(int cycle_index, int step_index,
@@ -522,6 +526,7 @@ namespace adsim {
   
     SimulationLog var_log_;
     DomainVectors domain;
+    FluidEquationOfState eos_{};
     int current_logged_cycle_ = -1;     // Track which cycle we're currently logging
     int current_logged_step_ = -1;      // Track which step we're currently logging
     // Previous logged point of the current step, for integrating the medium duty.

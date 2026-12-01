@@ -298,6 +298,76 @@ namespace adsim {
     return warnings;
   }
 
+  std::vector<std::string> LiquidClosedHeatingWarnings(const Cycle& cycle, const Bed& bed, const Fluid& fluid,
+                                                       const AdsorbentDirectory& adsorbents,
+                                                       const InitialConditions& ic) {
+    std::vector<std::string> warnings;
+    if (!fluid.IsLiquid() || bed.equations_.IsIsothermal()) return warnings;
+    const WeaklyCompressibleLiquidEOS eos = fluid.LiquidEquationOfState();
+    if (!(eos.bT > 0.0) || !std::isfinite(eos.aP)) return warnings;  // the deck checks report it
+    const double bar_per_K = eos.aP / eos.bT * 1e-5;
+    const double T0 = ic.temperature.Get();
+
+    // A wall held hotter than the bed's start.
+    double wall_rise = 0.0;
+    if (const auto* fixed =
+            dynamic_cast<const WallTemperatureBoundaryConditionFixed*>(bed.equations_.wall_temperature_boundary_condition_.get()))
+      wall_rise = fixed->temperature_.Get() - T0;
+    // An exothermic heat of adsorption on a solid a layer uses.
+    std::string exothermic;
+    for (const auto& layer : bed.layers_.layers_)
+      for (const auto& [id, frac] : layer.composition_) {
+        if (!exothermic.empty() || !adsorbents.Contains(id)) continue;
+        const AdsorptionSource& source = adsorbents.Get(id).adsorption_source_;
+        for (const auto& c : fluid.components_) {
+          IIsotherm* iso = source.FindIsotherm(c);
+          auto h = source.heat_of_adsorption_.find(c);
+          if (iso && iso->GetIsothermType() != IsothermType::INERT && h != source.heat_of_adsorption_.end() &&
+              h->second.Get() > 0.0) {
+            exothermic = c;
+            break;
+          }
+        }
+      }
+
+    for (const auto& step : cycle.step_list_) {
+      const bool closed =
+          dynamic_cast<const ClosedBoundaryCondition*>(step.top_boundary_condition_.get()) &&
+          dynamic_cast<const ClosedBoundaryCondition*>(step.bottom_boundary_condition_.get());
+      if (!closed) continue;
+      std::vector<std::string> causes;
+      double rise = 0.0;  // [K] an estimate of the temperature rise, 0 when unknown
+      if (const HeatingMedium* medium = step.ActiveHeatingMedium()) {
+        const double Tm = std::max(medium->Temperature(0.0), medium->Temperature(step.step_time_.Get()));
+        if (Tm > T0) {
+          causes.push_back("a heating medium");
+          rise = std::max(rise, Tm - T0);
+        }
+      }
+      for (const auto& [id, src] : step.energy_sources_)
+        if (src.enabled_ && src.power_.Get() > 0.0) {
+          causes.push_back("an energy source");
+          break;
+        }
+      if (wall_rise > 0.0) {
+        causes.push_back("a wall held above the initial temperature");
+        rise = std::max(rise, wall_rise);
+      }
+      if (!exothermic.empty()) causes.push_back("the heat of adsorption of " + exothermic);
+      if (causes.empty()) continue;
+      std::string list;
+      for (size_t i = 0; i < causes.size(); ++i) list += (i ? ", " : "") + causes[i];
+      std::ostringstream ss;
+      ss << std::setprecision(3) << "Warning: step '" << step.step_name_ << "' closes both ends of a bed full of "
+         << "liquid and heats it (" << list << "). A closed liquid cannot expand, so its pressure rises by "
+         << "dP = (aP / bT) dT, about " << bar_per_K << " bar per kelvin";
+      if (rise > 0.0) ss << " (about " << bar_per_K * rise << " bar for the " << rise << " K the step can reach)";
+      ss << ". Open an end to relieve it, or check the wall design pressure.";
+      warnings.push_back(ss.str());
+    }
+    return warnings;
+  }
+
   std::vector<std::string> NaturalConvectionWarnings(const Bed& bed) {
     std::vector<std::string> warnings;
     if (bed.equations_.IsIsothermal()) return warnings;
