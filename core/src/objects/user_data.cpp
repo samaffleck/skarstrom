@@ -42,7 +42,7 @@ namespace adsim {
             if (tmp.HasInlineUnit() &&
                 v.unit_category != UnitCategory::Custom &&
                 v.unit_category != UnitCategory::Dimensionless &&
-                tmp.InlineUnitCategory() != v.unit_category) {
+                !SameUnitDimension(tmp.InlineUnitCategory(), v.unit_category)) {
               // The variable has an explicit, non-default category that
               // contradicts its inline unit — a genuine mismatch, reject it.
               err_msg = "Variable '" + v.name + "': inline unit is "

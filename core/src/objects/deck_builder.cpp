@@ -268,6 +268,7 @@ const std::vector<std::pair<std::string, UnitCategory>>& VariableCategories() {
       {"area", U::Area},
       {"diffusivity", U::Diffusivity},
       {"specific_energy", U::SpecificEnergy},
+      {"mass_concentration", U::MassConcentration},
       {"custom", U::Custom},
   };
   return k;

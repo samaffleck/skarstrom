@@ -65,6 +65,7 @@ namespace adsim {
       case UnitCategory::Area:                    return "m2";
       case UnitCategory::Diffusivity:             return "m2/s";
       case UnitCategory::SpecificEnergy:          return "J/kg";
+      case UnitCategory::MassConcentration:       return "kg/m3";
       default:                                    return "-";
     }
   }

@@ -122,6 +122,42 @@ sim.fluid.liquid_compressibility = 4.5e-10   # [1/Pa]; 0 takes the water data
 print(sim.fluid.phase, sim.get("fluid.liquid_compressibility"))
 ```
 
+#### User components, trace solutes and mass units
+
+!!! note "New in 0.19"
+    User components (`sim.add_user_component`, `fluid.user_component[<name>].*`), `fluid.solute_diffusivity`, `fluid.component_abstol`, `settings.trace_tolerance_factor`, the mass-concentration units of the compositions and the `mass_concentration` and `mass_loading` series.
+
+**User components.** A liquid deck can use a solute that is not in the component table (PFAS, phenol, dyes). Define it with its molar mass, and its molar volume at the normal boiling point $V_A$ (for the Wilke–Chang diffusivity) or a constant diffusivity. The formula is for display only. A user component:
+
+- is for a liquid deck only, and cannot be the solvent (the first component);
+- has a name of 1 to 40 letters, digits and the characters `_ . : + -`, which starts with a letter or a digit (for example `6:2-FTS`);
+- must not have the name, formula or CoolProp alias of a table component (the comparison ignores case);
+- needs a molar mass > 0, and $V_A > 0$ or a diffusivity > 0;
+- has no saturation curve, no liquid data and no ideal-gas heat capacity. It cannot condense, and on a liquid deck it takes the solvent's heat capacity as every component does.
+
+`sim.edit.edit_user_component` changes the molar mass, formula, $V_A$ or diffusivity. `sim.remove_component` removes the component and its definition (refused while a reaction uses it). There is no rename.
+
+**Diffusivity override.** `fluid.solute_diffusivity[<component>]` (m² s⁻¹) replaces the Wilke–Chang value of any component of a liquid deck, a table component too. 0 (the default) keeps Wilke–Chang.
+
+**Trace solutes.** A liquid deck gives each component its own absolute tolerances. The mole fraction of component $i$ has $s	hinspace x_{	ext{ref},i}$ and its loading $s	hinspace q^*(x_{	ext{ref},i})$, where:
+
+- $x_{	ext{ref},i}$ is the largest inlet or initial mole fraction of $i$ in the deck;
+- $q^*$ is the isotherm of each solid with $i$ alone at $x_{	ext{ref},i}$ in the solvent, at the temperature where it is fed;
+- $s$ is `settings.trace_tolerance_factor` (default 10⁻⁴).
+
+Each tolerance is between 10⁻³⁰ and 10⁻⁸, the scalar tolerance of a gas deck. A component that no inlet or initial state has keeps 10⁻⁸. `fluid.component_abstol[<component>]` > 0 replaces $s	hinspace x_{	ext{ref},i}$ (and the loading's tolerance by `component_abstol` $q^*/x_{	ext{ref}}$). Thus 1 ng/L of a solute ($x pprox 4	imes10^{-17}$ for PFOA in water) is resolved: with the gas tolerance of 10⁻⁸ the error test ignores it. A gas deck keeps the scalar tolerances.
+
+**Mass units.** On a liquid deck the inlet, boundary and initial mole fractions (`endpoint[ID].y[<component>]`, `initial.y[<component>]`) also take and give a mass concentration (kg/m3, g/L, mg/L, ug/L, ng/L). The conversion is at the EOS reference state, $c_{m,i} = x_i M_i / v_0$, and is exact there because $v$ does not depend on composition. The deck stores $x_i$. The series `mass_concentration` ($x_i C(T, P) M_i$ with the cell's $C$, kg/m3) and `mass_loading` ($q_i M_i$, kg/kg; 10⁻³ kg/kg is 1 mg/g) are logged on liquid decks.
+
+```python
+from skarstrom import ureg as u
+sim.add_user_component("PFOA", 414.07 * u.g / u.mol, molar_volume=3.6e-4, formula="C8HF15O2")
+sim.set("initial.y[PFOA]", 1 * u.ng / u.L)            # stored as a mole fraction
+print(sim.get("initial.y[PFOA]"), sim.get("initial.y[PFOA]", unit="ng/L"))
+sim.fluid.solute_diffusivity["PFOA"] = 5e-10           # [m2/s]; 0 = Wilke-Chang
+sim.edit.edit_user_component("PFOA", formula="C7F15COOH")
+```
+
 ### Where the component constants come from
 
 Components are chosen by their [CoolProp](https://coolprop.org/) fluid names in the deck's fluid package. The engine does not call CoolProp. The fixed constants of each component are in a table, `core/include/adsim/objects/component_properties.h`. The script `scripts/gen_component_properties.py` writes this table from the CoolProp fluid files:
