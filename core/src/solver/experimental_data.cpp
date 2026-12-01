@@ -136,6 +136,11 @@ static bool parse_double(std::string_view sv, double& out) {
       {"electrical_energy", &KPIRecord::electrical_energy, "J/kg"},
       {"thermal_energy", &KPIRecord::thermal_energy, "J/kg"},
       {"cooling_duty", &KPIRecord::cooling_duty, "J/kg"},
+      // Liquid breakthrough KPIs (NaN on a gas deck, so a dataset has no points there).
+      {"bed_volumes_treated", &KPIRecord::bed_volumes_treated, "-"},
+      {"bv10", &KPIRecord::bv10, "-"},
+      {"bv50", &KPIRecord::bv50, "-"},
+      {"carbon_use_rate", &KPIRecord::carbon_use_rate, "kg/m3"},
     };
 
     const KpiField* FindKpi(const std::string& name) {

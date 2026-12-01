@@ -25,6 +25,7 @@
 
 #include "../src/pch.h"
 #include "adsim/solver/parameterisation.h"
+#include "adsim/solver/calibration.h"
 #include "adsim/solver/coupled_solver.h"
 #include "adsim/solver/kpi_history.h"
 #include "adsim/solver/kpis.h"
@@ -289,6 +290,68 @@ namespace adsim {
     // The carbon use rate at fraction 0.5 is the BV50 one.
     const double cur50 = r.carbon_use_rate * r.bv10 / r.bv50;
     EXPECT_NEAR(rmse(KPIVariableType::CARBON_USE_RATE, cur50, 0.5), 0.0, 1e-9 * cur50);
+  }
+
+  // A dataset bound to a liquid breakthrough KPI: the binding is accepted (the
+  // KPIs are in the binding table), the simulated counterpart is the record's
+  // value, and one calibration evaluation gives |model - data| as the RMSE.
+  TEST_F(LiquidBreakthroughKpiTest, BreakthroughKpiDatasetsBindAndCalibrate) {
+    Build(3.0 * kBvStoich / BedVolumesFed(1.0));
+    CoupledSolver solver{data};
+    const KPIRecord r = Run(solver, data.kpi_config);
+    ASSERT_TRUE(r.valid);
+    ASSERT_TRUE(std::isfinite(r.bv50));
+
+    const struct { const char* name; double value; const char* unit; } kpis[] = {
+      {"bed_volumes_treated", r.bed_volumes_treated, "-"},
+      {"bv10", r.bv10, "-"},
+      {"bv50", r.bv50, "-"},
+      {"carbon_use_rate", r.carbon_use_rate, "kg/m3"},
+    };
+    for (const auto& k : kpis) {
+      ObservableBinding b;
+      b.kind = ObservableKind::Kpi;
+      b.variable = k.name;
+      b.component = kSolute;
+      b.cycle_offset = -1;  // x is the 1-based cycle number
+      XYData xy;
+      xy.name = k.name;
+      xy.x = {1.0};
+      xy.y = {k.value + 0.25};
+      std::string err;
+      ASSERT_TRUE(NormaliseObservableBinding(b, xy, data.fluid.components_, err)) << k.name << ": " << err;
+      EXPECT_EQ(ObservableSIUnit(b), k.unit);
+      xy.observable = b;
+      const SimulatedCounterpart s = SimulatedSeries(xy, solver.GetLog(), {r}, BedBoundarySources{});
+      ASSERT_EQ(s.y.size(), 1u) << k.name;
+      EXPECT_NEAR(s.y[0], k.value, 1e-12 * std::abs(k.value)) << k.name;
+    }
+
+    // One calibration evaluation: the BV50 dataset is 0.25 above the model.
+    ObservableBinding b;
+    b.kind = ObservableKind::Kpi;
+    b.variable = "bv50";
+    b.component = kSolute;
+    b.cycle_offset = -1;
+    XYData xy;
+    xy.name = "BV50";
+    xy.x = {1.0};
+    xy.y = {r.bv50 + 0.25};
+    std::string err;
+    ASSERT_TRUE(NormaliseObservableBinding(b, xy, data.fluid.components_, err)) << err;
+    xy.observable = b;
+    data.exp_data_.GetAllData().push_back(xy);
+    namespace cal = calibration;
+    cal::Case c = cal::Case::FromData(data, {cal::Dataset("BV50")});
+    cal::Problem problem({c}, {cal::Shared("layer[1].bed_void_fraction", 0.3, 0.5)});
+    const cal::Evaluation e = cal::Evaluate(problem, {kVoid});
+    ASSERT_TRUE(e.ok) << e.message;
+    ASSERT_EQ(problem.Datasets().size(), 1u);
+    EXPECT_TRUE(std::isfinite(e.objective));
+    const SimulatedCounterpart s = SimulatedSeries(xy, solver.GetLog(), {r}, BedBoundarySources{});
+    const DatasetComparison cmp = CompareWithSimulation(xy, s);
+    EXPECT_EQ(cmp.points, 1u);
+    EXPECT_NEAR(cmp.rmse, 0.25, 1e-9);
   }
 
   // Too short to reach 50 %: BV50 and the rate at 0.5 are NaN, BV is not.
