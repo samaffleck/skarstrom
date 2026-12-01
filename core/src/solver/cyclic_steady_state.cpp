@@ -245,16 +245,29 @@ namespace adsim {
     // read as an O(1) change and kept the state test from ever passing.
     constexpr double kLoadingAbsTol = 1e-8;  // [mol/kg]
     const double loading_scale = std::max(rms(total_loading), kLoadingAbsTol);
+    // A liquid deck measures each trace component against its own scale:
+    // its reference mole fraction x_ref and loading q*(x_ref)
+    // (Equations::ScaleTraceTolerances). With weight 1 and the total loading,
+    // a 1 ng/L solute (x ~ 1e-17) would never move the norm. A gas deck has
+    // no references and keeps 1 and the total loading.
+    const auto& x_refs = logger.sys_data.reference_mole_fraction;
+    const auto& q_refs = logger.sys_data.reference_loading;
+    auto reference = [](const std::unordered_map<std::string, double>& refs, const std::string& name,
+                        double fallback) {
+      auto it = refs.find(name);
+      return it == refs.end() ? fallback : it->second;
+    };
     for (const auto& name : components) {
+      const double q_scale = reference(q_refs, name, loading_scale);
       add(last_row(component(curr, ComponentVariableType::ADSORBED_CONCENTRATION, name)),
-          last_row(component(prev, ComponentVariableType::ADSORBED_CONCENTRATION, name)), loading_scale);
+          last_row(component(prev, ComponentVariableType::ADSORBED_CONCENTRATION, name)), q_scale);
       add(last_row(component(curr, ComponentVariableType::MOLE_FRACTION, name)),
-          last_row(component(prev, ComponentVariableType::MOLE_FRACTION, name)), 1.0);
+          last_row(component(prev, ComponentVariableType::MOLE_FRACTION, name)), reference(x_refs, name, 1.0));
       // The slow-site loading of a dual-rate LDF component: a state of its
       // own, which can still drift while the total loading looks settled.
       // Not logged (no-op) for decks without one.
       add(last_row(component(curr, ComponentVariableType::SLOW_ADSORBED_CONCENTRATION, name)),
-          last_row(component(prev, ComponentVariableType::SLOW_ADSORBED_CONCENTRATION, name)), loading_scale);
+          last_row(component(prev, ComponentVariableType::SLOW_ADSORBED_CONCENTRATION, name)), q_scale);
     }
     return change;
   }
@@ -834,6 +847,21 @@ namespace adsim {
       for (const auto& [ads, comp_map] : state.ads_concentration_slow)
         for (const auto& [component, eq] : comp_map) loadings.insert(&eq);
 
+      // Liquid decks: a trace component's fields are scaled by its reference
+      // mole fraction and loading, as in the state test (EndOfCycleStateChange).
+      // Empty on a gas deck.
+      std::map<const Equation*, double> reference_scale;
+      for (const auto& [component, eq] : state.mole_fraction) {
+        auto it = state.trace_reference_mole_fraction.find(component);
+        if (it != state.trace_reference_mole_fraction.end()) reference_scale[&eq] = it->second;
+      }
+      for (const auto* fields : { &state.ads_concentration, &state.ads_concentration_slow })
+        for (const auto& [ads, comp_map] : *fields)
+          for (const auto& [component, eq] : comp_map) {
+            auto it = state.trace_reference_loading.find(component);
+            if (it != state.trace_reference_loading.end()) reference_scale[&eq] = it->second;
+          }
+
       // The loading scale of the state test: the RMS total loading over the
       // cells that carry a loading, floored at the loadings' absolute
       // tolerance (1e-8 mol/kg).
@@ -861,7 +889,9 @@ namespace adsim {
         }
         field.end = layout.unknowns.size();
         if (field.end == field.begin) continue;
-        if (field.mole_fraction) {
+        if (auto ref = reference_scale.find(eq); ref != reference_scale.end()) {
+          field.weight = 1.0 / ref->second;
+        } else if (field.mole_fraction) {
           field.weight = 1.0;
         } else if (loadings.count(eq)) {
           field.weight = 1.0 / loading_scale;
