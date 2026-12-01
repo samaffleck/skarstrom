@@ -169,7 +169,7 @@ namespace adsim {
     const std::vector<KPIEndpointRef>& feed_endpoints,
     const std::vector<KPIEndpointRef>& product_endpoints,
     const std::vector<KPIEndpointRef>& recycle_endpoints = {},
-    double                 breakthrough_fraction = kDefaultBreakthroughFraction)  // BV/carbon use only
+    double                 breakthrough_fraction = KPIConfig::kDefaultBreakthroughFraction)  // BV/carbon use only
   {
     const auto& sim_log = eq_log.GetSimulationLog();
     double sse = 0.0;
