@@ -313,6 +313,7 @@ namespace adsim {
       b.kind = ObservableKind::Kpi;
       b.variable = k.name;
       b.component = kSolute;
+      b.cycle_offset = -1;  // x is the 1-based cycle number
       XYData xy;
       xy.name = k.name;
       xy.x = {1.0};
@@ -331,6 +332,7 @@ namespace adsim {
     b.kind = ObservableKind::Kpi;
     b.variable = "bv50";
     b.component = kSolute;
+    b.cycle_offset = -1;
     XYData xy;
     xy.name = "BV50";
     xy.x = {1.0};
