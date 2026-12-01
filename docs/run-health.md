@@ -63,6 +63,15 @@ not slow convergence. The rule, at cycle $k$, with the window $W$ = 5 cycles:
 - the balance stopped falling: $(|e_k| / |e_{k-W+1}|)^{1/(W-1)} \ge 0.9$, it fell by less than 10 % per
   cycle over the window.
 
+A component whose supply over the cycle is round-off has no balance (NaN) and is not checked. The round-off
+floor is $10^{-12}$ of the column inventory (all components, fluid and adsorbed). On a liquid deck, a trace
+component with a reference mole fraction $x_\text{ref}$ (its largest inlet or initial mole fraction, see
+[Cyclic steady state](cyclic-steady-state.md)) uses its own scale instead, if that is smaller:
+$10^{-6}\,x_\text{ref}$ times the moles of all components that entered over the cycle. Thus a 1 ng/L solute
+(about $10^{-16}$ mol per cycle against an inventory of a few moles) is checked too. Gas decks, and liquid
+decks with trace scaling off (`settings.trace_tolerance_factor` 0 and no `fluid.component_abstol`), keep the
+inventory floor. *Changed in 0.19.*
+
 Needs the KPI quadratures (on by default, [Performance metrics](performance-metrics.md)): without them the column inventory is
 not recorded and the check is skipped.
 

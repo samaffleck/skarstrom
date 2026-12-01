@@ -257,6 +257,32 @@ namespace adsim {
     return peak;
   }
 
+  double CycleBalanceFloor(const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
+                           const std::string& component, double inventory) {
+    // The column inventory sets the round-off of every component's balance
+    // on a gas deck, and of a liquid deck's solvent.
+    const double inventory_floor = kCycleBalanceInventoryFloor * inventory;
+    const auto& refs = eq_log.sys_data.reference_mole_fraction;
+    const auto r = refs.find(component);
+    if (r == refs.end() || !(r->second > 0.0) || !std::isfinite(r->second)) return inventory_floor;
+    // A trace component of a liquid deck (one with a reference mole fraction
+    // x_ref) is measured against its own scale: the moles it would supply
+    // at x_ref in all that entered over the cycle. A 1 ng/L solute
+    // (x_ref ~ 4e-17) is far below the inventory floor, but its integrals
+    // are solved to its own scale (Equations::ScaleTraceTolerances).
+    double total_entered = 0.0;
+    const int n_steps = static_cast<int>(eq_log.sys_data.step_list_.size());
+    for (int s = 0; s < n_steps; ++s) {
+      const StepBalance* b = b_log.GetStepBalance(cycle, s);
+      if (!b) continue;
+      for (double v : b->endpoint_in)
+        if (std::isfinite(v)) total_entered += std::max(v, 0.0);
+    }
+    const double trace_floor = kCycleBalanceTraceFloor * r->second * total_entered;
+    // Never above the inventory floor: a component checked before stays checked.
+    return trace_floor > 0.0 ? std::min(inventory_floor, trace_floor) : inventory_floor;
+  }
+
   double CycleMassBalanceError(const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
                                const std::string& component, KPIIntegration integration) {
     constexpr double nan = std::numeric_limits<double>::quiet_NaN();
@@ -301,7 +327,8 @@ namespace adsim {
     const double supplied = entered + std::max(generated, 0.0);
     double inventory = 0.0;
     for (double v : first->inventory_start) inventory += std::abs(v);
-    if (!std::isfinite(net_in) || !std::isfinite(generated) || !(supplied > 1e-12 * inventory)) return nan;
+    const double round_off = CycleBalanceFloor(eq_log, b_log, cycle, component, inventory);
+    if (!std::isfinite(net_in) || !std::isfinite(generated) || !(supplied > round_off)) return nan;
     return (net_in + generated - accumulation) / supplied;
   }
 
