@@ -30,6 +30,15 @@
 namespace adsim {
 namespace {
 
+  // The whole file; the stream is closed on return (Windows cannot remove
+  // a directory with an open file in it).
+  std::string ReadText(const std::filesystem::path& path) {
+    std::ifstream in(path);
+    std::stringstream ss;
+    ss << in.rdbuf();
+    return ss.str();
+  }
+
   // Water-like constants, set explicitly (the tests do not depend on the
   // liquid-data fits).
   WeaklyCompressibleLiquidEOS Water() {
@@ -198,10 +207,7 @@ namespace {
     SaveToJson(data, v7.string());
 
     // Downgrade: version 6 and none of the version-7 fields.
-    std::ifstream in(v7);
-    std::stringstream ss;
-    ss << in.rdbuf();
-    std::string text = ss.str();
+    std::string text = ReadText(v7);
     const std::string key = "\"Fluid\": {";
     const size_t at = text.find(key);
     ASSERT_NE(at, std::string::npos);
@@ -219,7 +225,10 @@ namespace {
     const size_t close = text.find("]", sol);
     text.erase(start, close + 1 - start);
     const fs::path v6 = dir / "v6.json";
-    std::ofstream(v6) << text;
+    {
+      std::ofstream out(v6);
+      out << text;
+    }
 
     UserData loaded;
     LoadFromJson(loaded, v6.string());
@@ -227,15 +236,13 @@ namespace {
     EXPECT_EQ(loaded.fluid.components_, (std::vector<std::string>{"Nitrogen"}));
     const fs::path again = dir / "again.json";
     SaveToJson(loaded, again.string());
-    std::ifstream in2(again);
-    std::stringstream ss2;
-    ss2 << in2.rdbuf();
-    const std::string out = ss2.str();
+    const std::string out = ReadText(again);
     const size_t fl = out.find(key);
     ASSERT_NE(fl, std::string::npos);
     EXPECT_NE(out.find("\"cereal_class_version\": 7", fl), std::string::npos);
     EXPECT_NE(out.find("\"Phase\": 0", fl), std::string::npos);
-    fs::remove_all(dir);
+    std::error_code ec;
+    fs::remove_all(dir, ec);
   }
 
 } // namespace
