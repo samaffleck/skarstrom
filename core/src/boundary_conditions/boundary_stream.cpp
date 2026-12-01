@@ -278,18 +278,31 @@ namespace adsim {
     // valve has an opening ramp): the valve law's flow is scaled by it.
     const double opening = valve_.OpeningFraction(time);
 
+    // The liquid valve law (Valve::LIQUID_ISA) reads the upstream liquid
+    // from the EOS and applies the check valve inside its smoothed square
+    // root; the linear law keeps its form (the check valve raises the
+    // downstream pressure). The molar mass is the bed-end liquid's.
+    const bool liquid_law = valve_.law_ == ValveLaw::LIQUID_ISA;
+    auto flow = [&](double upstream, double downstream, double T_upstream, bool use_check) {
+      if (liquid_law)
+        return valve_.GetLiquidMolarFlowRate(upstream, downstream, T_upstream, Mr_boundary, state.equation_of_state,
+                                             use_check);
+      return valve_.GetMolarFlowRate(upstream, use_check ? downstream_seen(upstream, downstream) : downstream,
+                                     Mr_boundary, T_upstream, Cp_boundary);
+    };
+
     auto get_molar_flow = [&](){
       if (direction_ == BoundaryDirection::INLET) {
         // Upstream gas is the buffer tank's once it is ready (the tank's
         // pressure is still the user-specified upstream boundary value).
         const double P_up = boundary_value_->GetValue(time);
-        double mol_flow = valve_.GetMolarFlowRate(P_up, downstream_seen(P_up, P_boundary), Mr_boundary, InletTemperature(time), Cp_boundary) * opening;
+        double mol_flow = flow(P_up, P_boundary, InletTemperature(time), check) * opening;
         if (loc == BoundaryLocation::TOP)
           return -mol_flow;
         else
           return mol_flow;
       } else { // Outlet
-        double mol_flow = valve_.GetMolarFlowRate(P_boundary, downstream_seen(P_boundary, boundary_value_->GetValue(time)), Mr_boundary, T_boundary, Cp_boundary) * opening;
+        double mol_flow = flow(P_boundary, boundary_value_->GetValue(time), T_boundary, check) * opening;
         if (loc == BoundaryLocation::TOP)
           return mol_flow;
         else
@@ -310,13 +323,13 @@ namespace adsim {
       const double P_partner = at_end_cell ? connection_.stream_->GetEndCellPressure(time)
                                            : connection_.stream_->GetPressure(time);
       if (direction_ == BoundaryDirection::INLET) {
-        double mol_flow = valve_.GetMolarFlowRate(P_partner, P_boundary, Mr_boundary, AssumedInletTemperature(time), Cp_boundary) * opening;
+        double mol_flow = flow(P_partner, P_boundary, AssumedInletTemperature(time), false) * opening;
         if (loc == BoundaryLocation::TOP)
           return -mol_flow;
         else
           return mol_flow;
       } else { // Outlet
-        double mol_flow = valve_.GetMolarFlowRate(P_boundary, P_partner, Mr_boundary, T_boundary, Cp_boundary) * opening;
+        double mol_flow = flow(P_boundary, P_partner, T_boundary, false) * opening;
         if (loc == BoundaryLocation::TOP)
           return mol_flow;
         else
@@ -336,12 +349,26 @@ namespace adsim {
       error_msg += "Valve opening ramp time of stream '" + name_ + "' must not be negative. ";
       ok = false;
     }
+    // The liquid law reads the liquid EOS: a gas deck keeps the linear law
+    // (a liquid deck refuses the linear law, UserData::LiquidChecks).
+    if (valve_.law_ == ValveLaw::LIQUID_ISA && !fluid.IsLiquid()) {
+      error_msg += "Valve of stream '" + name_ + "' uses the liquid_isa law, which is for a liquid "
+                   "(fluid.phase = liquid). Use the linear law on a gas deck. ";
+      ok = false;
+    }
     return ok;
   }
 
   BoundaryStream::BoundaryStream() {
     boundary_flow_ = std::make_unique<VelocityBoundaryValue>();
     pump_ = CreatePump(PumpType::COMPRESSOR);
+  }
+
+  void BoundaryStream::Initialise(Equations& state, double step_time, BoundaryLocation location, BoundaryDirection dir) {
+    direction_ = dir;
+    step_time_cached_ = step_time;
+    if (boundary_flow_) boundary_flow_->Initialise(step_time);
+    if (pump_) pump_->BindRun(state.equation_of_state, dir == BoundaryDirection::INLET);
   }
 
   double BoundaryStream::GetMolarFlow(const Equations& state, double time, BoundaryLocation loc) {
@@ -408,6 +435,13 @@ namespace adsim {
     // polytropic index or efficiency would still make that power non-finite.
     if (pump_ && !pump_->PerformChecks(error_msg)) {
       error_msg += "(pump of stream '" + name_ + "') ";
+      return false;
+    }
+    // A liquid pump reads the liquid EOS (a liquid deck refuses the gas
+    // machines, UserData::LiquidChecks).
+    if (pump_ && pump_->use_pump_ && pump_->GetType() == PumpType::LIQUID_PUMP && !fluid.IsLiquid()) {
+      error_msg += "Stream '" + name_ + "' has a liquid pump, which is for a liquid (fluid.phase = liquid). "
+                   "Use a compressor or a vacuum pump on a gas deck. ";
       return false;
     }
     return true;

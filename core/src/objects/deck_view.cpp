@@ -172,6 +172,8 @@ namespace adsim {
         Set(root, "connections", Connections(), a_);
         Set(root, "kpis", Kpis(), a_);
         Set(root, "reaction_kpi", ReactionKpi(), a_);
+        // The KPI settings that are not per component (kpi.breakthrough_fraction).
+        Set(root, "kpi_settings", Node("kpi.breakthrough_fraction"), a_);
         Set(root, "variables", Variables(), a_);
         Set(root, "cost", Node("cost."), a_);
         Set(root, "sensitivity", Node("sensitivity."), a_);
@@ -775,6 +777,7 @@ namespace adsim {
     "connections": {"type": "array", "items": {"$ref": "#/definitions/Connection"}},
     "kpis": {"type": "array", "items": {"$ref": "#/definitions/KpiConfig"}},
     "reaction_kpi": {"$ref": "#/definitions/ReactionKpiConfig"},
+    "kpi_settings": {"$ref": "#/definitions/Node"},
     "variables": {"type": "array", "items": {"$ref": "#/definitions/Variable"}},
     "cost": {"$ref": "#/definitions/Node"},
     "sensitivity": {"$ref": "#/definitions/Node"},

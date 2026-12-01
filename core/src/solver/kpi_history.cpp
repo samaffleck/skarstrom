@@ -91,6 +91,136 @@ namespace adsim {
     }
   }  // namespace
 
+  namespace {
+    // Trapezoid of the samples (t, q) from t[0] to `t_end` (to the last
+    // sample when t_end is past it), with q linear between samples.
+    double PartialTrapezoid(const std::vector<double>& t, const std::vector<double>& q, double t_end) {
+      double sum = 0.0;
+      for (size_t j = 1; j < t.size() && j < q.size(); ++j) {
+        if (t[j] <= t_end) {
+          sum += 0.5 * (q[j] + q[j - 1]) * (t[j] - t[j - 1]);
+          continue;
+        }
+        if (t_end > t[j - 1]) {
+          const double dt = t[j] - t[j - 1];
+          const double q_end = dt > 0.0 ? q[j - 1] + (q[j] - q[j - 1]) * (t_end - t[j - 1]) / dt : q[j - 1];
+          sum += 0.5 * (q[j - 1] + q_end) * (t_end - t[j - 1]);
+        }
+        break;
+      }
+      return sum;
+    }
+  }  // namespace
+
+  BreakthroughKPIs ComputeBreakthroughKPIs(const KPIParams& params, double breakthrough_fraction) {
+    BreakthroughKPIs out;
+    const EquationLog& eq_log = params.eq_log_;
+    const BoundaryLog& b_log = params.b_log_;
+    const FluidEquationOfState& eos = eq_log.GetEquationOfState();
+    if (!eos.liquid || !params.Check()) return out;
+    const double V_bed = PackedBedVolume(eq_log.GetDomain());
+    if (!(V_bed > 0.0) || !std::isfinite(V_bed)) return out;
+    const int cycle = params.cycle_index_;
+    const std::string& component = params.product_comp_;
+
+    // The component's share of the moles fed (x_feed).
+    double fed = 0.0, fed_component = 0.0;
+    for (const auto& ep : params.feed_endpoints) {
+      fed += EndpointMolesIn(b_log, cycle, ep, params.integration_);
+      fed_component += EndpointComponentMolesIn(b_log, cycle, ep, component, params.integration_);
+    }
+    const double x_feed = fed > 0.0 ? fed_component / fed : kNaN;
+
+    // The crossings, for 0.1, 0.5 and the breakthrough fraction.
+    const double fractions[3] = {0.1, 0.5, breakthrough_fraction};
+    double crossing[3] = {kNaN, kNaN, kNaN};
+
+    double volume = 0.0, volume_trapezoid = 0.0;  // [m3] fed before the current step
+    const int n_steps = static_cast<int>(eq_log.sys_data.step_list_.size());
+    for (int s = 0; s < n_steps; ++s) {
+      // The volumetric inflow of each feed endpoint of the step at its
+      // samples, and the scale from its trapezoid to its quadrature.
+      struct Feed {
+        const StreamData* d;
+        std::vector<double> q;  // [m3/s]
+        double scale;
+      };
+      std::vector<Feed> feeds;
+      double step_volume = 0.0, step_volume_trapezoid = 0.0;
+      for (const auto& ep : params.feed_endpoints) {
+        if (ep.step_index != s) continue;
+        const StreamData* d = b_log.GetStreamData(cycle, s, ep.endpoint_name);
+        if (!d) continue;
+        const auto& t = d->time_series_;
+        if (d->molar_flow_.size() != t.size() || d->temperature_boundary_.size() != t.size() ||
+            d->pressure_boundary_.size() != t.size())
+          return out;
+        const double sign = ep.location == BoundaryLocation::BOTTOM ? 1.0 : -1.0;
+        Feed f{d, std::vector<double>(t.size()), 1.0};
+        std::vector<double> n_in(t.size());
+        for (size_t j = 0; j < t.size(); ++j) {
+          n_in[j] = std::max(sign * d->molar_flow_[j], 0.0);
+          f.q[j] = n_in[j] / eos.Concentration(d->pressure_boundary_[j], d->temperature_boundary_[j]);
+        }
+        const double v_trap = IntegrateVariableInTime(f.q, t);
+        if (params.integration_ == KPIIntegration::QUADRATURE && d->integrals_.valid) {
+          const double n_trap = IntegrateVariableInTime(n_in, t);
+          if (n_trap > 0.0) f.scale = d->integrals_.moles_in / n_trap;
+        }
+        step_volume += f.scale * v_trap;
+        step_volume_trapezoid += v_trap;
+        feeds.push_back(std::move(f));
+      }
+
+      // The first crossing of each fraction in this step, at the product
+      // endpoints (the earliest over them).
+      if (std::isfinite(x_feed) && x_feed > 0.0) {
+        double t_cross[3] = {kNaN, kNaN, kNaN};
+        for (const auto& ep : params.product_endpoints) {
+          if (ep.step_index != s) continue;
+          const StreamData* d = b_log.GetStreamData(cycle, s, ep.endpoint_name);
+          if (!d) continue;
+          const auto it = d->mole_fraction_boundary_.find(component);
+          if (it == d->mole_fraction_boundary_.end()) continue;
+          const auto& t = d->time_series_;
+          const auto& x = it->second;
+          for (int k = 0; k < 3; ++k) {
+            if (std::isfinite(crossing[k])) continue;
+            const double f = fractions[k];
+            for (size_t j = 0; j < t.size() && j < x.size(); ++j) {
+              const double r = x[j] / x_feed;
+              if (!(r >= f)) continue;
+              double tc = t[j];
+              if (j > 0) {
+                const double r0 = x[j - 1] / x_feed;
+                if (r0 < f && r > r0) tc = t[j - 1] + (f - r0) / (r - r0) * (t[j] - t[j - 1]);
+              }
+              if (!(tc >= t_cross[k])) t_cross[k] = tc;  // also takes the first (NaN)
+              break;
+            }
+          }
+        }
+        for (int k = 0; k < 3; ++k) {
+          if (std::isfinite(crossing[k]) || !std::isfinite(t_cross[k])) continue;
+          double v = volume;
+          for (const auto& f : feeds) v += f.scale * PartialTrapezoid(f.d->time_series_, f.q, t_cross[k]);
+          crossing[k] = v / V_bed;
+        }
+      }
+      volume += step_volume;
+      volume_trapezoid += step_volume_trapezoid;
+    }
+
+    out.bed_volumes_treated = volume / V_bed;
+    out.trapezoid_bed_volumes_treated = volume_trapezoid / V_bed;
+    out.bv10 = crossing[0];
+    out.bv50 = crossing[1];
+    out.bv_breakthrough = crossing[2];
+    const double m_solid = eq_log.sys_data.adsorbent_mass;
+    out.carbon_use_rate = RatioOrNaN(m_solid, out.bv_breakthrough * V_bed);
+    return out;
+  }
+
   PeakTemperature CyclePeakTemperature(const EquationLog& eq_log, int cycle) {
     PeakTemperature peak;
     const auto& sim_log = eq_log.GetSimulationLog();
@@ -329,6 +459,15 @@ namespace adsim {
         v = CalculateProductivityVolume(p, &ok);        r.trapezoid_productivity_volume = value(v);
         v = CalculateSpecificEnergyConsumption(p, &ok); r.trapezoid_energy_consumption = value(v);
         v = CalculateProductionRate(p, &ok);            r.trapezoid_production_rate = value(v);
+
+        // Breakthrough KPIs (liquid decks; NaN on a gas deck).
+        p.integration_ = KPIIntegration::QUADRATURE;
+        const BreakthroughKPIs bt = ComputeBreakthroughKPIs(p, config.breakthrough_fraction);
+        r.bed_volumes_treated = bt.bed_volumes_treated;
+        r.trapezoid_bed_volumes_treated = bt.trapezoid_bed_volumes_treated;
+        r.bv10 = bt.bv10;
+        r.bv50 = bt.bv50;
+        r.carbon_use_rate = bt.carbon_use_rate;
       }
       r.mass_balance_error =
           CycleMassBalanceError(eq_log, b_log, cycle, cfg.product_component, KPIIntegration::QUADRATURE);

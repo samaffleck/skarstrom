@@ -7,7 +7,9 @@
 
 // The deck checks of a liquid fluid (UserData::LiquidChecks): each isotherm
 // kind that reads the partial pressure or the vapour state is refused with
-// its name, and the same deck as a gas is not; valves and pumps are refused;
+// its name, and the same deck as a gas is not; a valve takes the liquid law
+// and a pump is a liquid pump (the gas laws are refused, and a stream driven
+// by a pump power stays refused);
 // the gas-correlation warning (LiquidCorrelationWarnings) fires only on a
 // liquid deck with a correlation.
 
@@ -198,16 +200,104 @@ namespace adsim {
     EXPECT_NE(error.find("Knudsen"), std::string::npos) << error;
   }
 
-  TEST_F(LiquidDeckChecksTest, ValveStreamsAreRefused) {
+  // A valve stream on a liquid deck takes the liquid law: the linear (gas)
+  // law is refused, liquid_isa accepted. On a gas deck the reverse.
+  TEST_F(LiquidDeckChecksTest, ValvesNeedTheLiquidLawOnALiquid) {
     BuildLiquidDeck();
     AddStep("Vent", 10.0);
     std::vector<std::unique_ptr<IBoundaryStream>> streams;
     streams.push_back(CreateValveOutletStream(CreateConstantBoundaryValue(1e5), 1.0));
+    auto* valve = static_cast<ValveBoundaryStream*>(streams.back().get());
     AddFlowBC(std::move(streams), BoundaryLocation::TOP, BoundaryDirection::OUTLET, "Vent");
     AddClosedBC(BoundaryLocation::BOTTOM, "Vent");
     std::string error;
     EXPECT_FALSE(data.LiquidChecks(error));
-    EXPECT_NE(error.find("valve"), std::string::npos) << error;
+    EXPECT_NE(error.find("liquid_isa"), std::string::npos) << error;
+
+    valve->valve_.law_ = ValveLaw::LIQUID_ISA;
+    error.clear();
+    EXPECT_TRUE(data.LiquidChecks(error)) << error;
+    EXPECT_TRUE(valve->PerformChecks(error, data.fluid)) << error;
+
+    // The liquid law on a gas deck is refused by the stream's checks.
+    data.fluid.phase_ = FluidPhase::GAS;
+    error.clear();
+    EXPECT_TRUE(data.LiquidChecks(error)) << error;
+    EXPECT_FALSE(valve->PerformChecks(error, data.fluid));
+    EXPECT_NE(error.find("liquid_isa"), std::string::npos) << error;
+    valve->valve_.law_ = ValveLaw::LINEAR;
+    error.clear();
+    EXPECT_TRUE(valve->PerformChecks(error, data.fluid)) << error;
+  }
+
+  // A set-flow stream may log a liquid pump's power; a compressor or a
+  // vacuum pump is refused. On a gas deck the liquid pump is refused.
+  TEST_F(LiquidDeckChecksTest, SetFlowStreamsTakeALiquidPump) {
+    BuildLiquidDeck();
+    auto* fbc = dynamic_cast<FlowBoundaryCondition*>(data.cycle.step_list_[0].bottom_boundary_condition_.get());
+    ASSERT_NE(fbc, nullptr);
+    auto* feed = dynamic_cast<BoundaryStream*>(fbc->streams_[0].get());
+    ASSERT_NE(feed, nullptr);
+    for (PumpType gas : {PumpType::COMPRESSOR, PumpType::VACUUM_PUMP}) {
+      feed->pump_ = CreatePump(gas);
+      feed->pump_->use_pump_ = true;
+      std::string error;
+      EXPECT_FALSE(data.LiquidChecks(error));
+      EXPECT_NE(error.find("liquid_pump"), std::string::npos) << error;
+      feed->pump_->use_pump_ = false;  // off: no check
+      error.clear();
+      EXPECT_TRUE(data.LiquidChecks(error)) << error;
+    }
+    feed->pump_ = CreatePump(PumpType::LIQUID_PUMP);
+    feed->pump_->use_pump_ = true;
+    std::string error;
+    EXPECT_TRUE(data.LiquidChecks(error)) << error;
+    EXPECT_TRUE(feed->PerformChecks(error, data.fluid)) << error;
+
+    data.fluid.phase_ = FluidPhase::GAS;
+    error.clear();
+    EXPECT_FALSE(feed->PerformChecks(error, data.fluid));
+    EXPECT_NE(error.find("liquid pump"), std::string::npos) << error;
+  }
+
+  // A pressure end may have a liquid pump; a compressor is refused. On a gas
+  // deck the liquid pump is refused.
+  TEST_F(LiquidDeckChecksTest, PressureEndsTakeALiquidPump) {
+    BuildLiquidDeck();
+    auto* pbc = dynamic_cast<PressureBoundaryCondition*>(data.cycle.step_list_[0].top_boundary_condition_.get());
+    ASSERT_NE(pbc, nullptr);
+    pbc->pump_ = CreatePump(PumpType::VACUUM_PUMP);
+    pbc->pump_->use_pump_ = true;
+    std::string error;
+    EXPECT_FALSE(data.LiquidChecks(error));
+    EXPECT_NE(error.find("pressure end"), std::string::npos) << error;
+
+    pbc->pump_ = CreatePump(PumpType::LIQUID_PUMP);
+    pbc->pump_->use_pump_ = true;
+    error.clear();
+    EXPECT_TRUE(data.LiquidChecks(error)) << error;
+    EXPECT_TRUE(pbc->PerformChecks(error, data.fluid)) << error;
+
+    data.fluid.phase_ = FluidPhase::GAS;
+    error.clear();
+    EXPECT_FALSE(pbc->PerformChecks(error, data.fluid));
+    EXPECT_NE(error.find("liquid pump"), std::string::npos) << error;
+  }
+
+  // A stream whose flow follows from a set pump power stays refused on a
+  // liquid deck, whatever its pump.
+  TEST_F(LiquidDeckChecksTest, PowerDrivenPumpStreamsAreRefused) {
+    BuildLiquidDeck();
+    AddStep("Draw", 10.0);
+    std::vector<std::unique_ptr<IBoundaryStream>> streams;
+    auto pump_stream = std::make_unique<PumpBoundaryStream>();
+    pump_stream->name_ = "Pump";
+    streams.push_back(std::move(pump_stream));
+    AddFlowBC(std::move(streams), BoundaryLocation::TOP, BoundaryDirection::OUTLET, "Draw");
+    AddClosedBC(BoundaryLocation::BOTTOM, "Draw");
+    std::string error;
+    EXPECT_FALSE(data.LiquidChecks(error));
+    EXPECT_NE(error.find("pump power"), std::string::npos) << error;
     data.fluid.phase_ = FluidPhase::GAS;
     error.clear();
     EXPECT_TRUE(data.LiquidChecks(error)) << error;

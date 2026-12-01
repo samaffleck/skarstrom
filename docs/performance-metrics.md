@@ -150,6 +150,54 @@ sim.kpi.track_reaction(None)                          # clear
 
 The reaction KPIs are in `sim.kpis()`, `kpi_table()` (as columns, only when some record has them), the CLI's `--json` output (only on the records that carry them) and `kpis.csv`, whose reaction columns are appended only for a deck that has them, so the file of a deck without reactions is unchanged. The rate of each reaction along the bed is a [series](python.md#results): `sim.series("reaction_rate", reaction="SMR")`.
 
+## Breakthrough KPIs of a liquid deck
+
+!!! note "New in 0.19"
+    The KPIs `bed_volumes_treated`, `bv10`, `bv50` and `carbon_use_rate` (with `trapezoid_bed_volumes_treated`), and the setting `kpi.breakthrough_fraction`.
+
+A [liquid deck](equation-of-state.md#liquid-fluid) also gets the measures of a liquid-phase adsorber (an activated-carbon column, for example). They are `nan` (`null`) on a gas deck, and when the component's feed or product endpoints are not set. Purity and recovery stay defined on a liquid deck.
+
+**Bed volumes treated** (`bed_volumes_treated`) — the liquid fed over the cycle, in volumes of the packed bed:
+
+$$
+BV = \frac{V_\text{feed}}{V_\text{bed}}, \qquad V_\text{feed} = \int_\text{cycle} \dot n_\text{in}\thinspace v(T, P)\thinspace dt
+$$
+
+summed over the KPI feed endpoints. $\dot n_\text{in}$ is the flow that enters through the endpoint, $v$ the molar volume of the liquid EOS at the temperature and pressure of the endpoint's logged sample, and $V_\text{bed}$ the volume of the packed bed (the same as for the productivity per volume). The reported value scales each feed endpoint's trapezoid over its samples to its [quadrature](#how-the-kpis-are-integrated-and-the-mole-balance) moles in (the flow-weighted mean molar volume times the quadrature moles); `trapezoid_bed_volumes_treated` is the trapezoid alone.
+
+**Bed volumes to 10 % and 50 % breakthrough** (`bv10`, `bv50`) — the bed volumes fed from the start of the cycle when the outlet concentration of the component first reaches 10 % and 50 % of the feed's, $c_i / c_{i,\text{feed}} = x_\text{out} / x_\text{feed}$ (the liquid's $C$ does not depend on composition). $x_\text{out}$ is the logged composition at the KPI product endpoints, and $x_\text{feed}$ the component's share of the moles that entered through the feed endpoints over the cycle. The value is a crossing, not an integral: it interpolates linearly between the logged samples, so its precision follows the log interval. It is `nan` when the outlet does not reach the fraction in the cycle. The engine does not locate the crossing with a root function of the integrator.
+
+**Carbon use rate** (`carbon_use_rate`) — the adsorbent used per volume of liquid treated to breakthrough:
+
+$$
+\text{CUR} = \frac{m_\text{solid}}{BV_x\thinspace V_\text{bed}} \quad \left[\frac{\text{kg}}{\text{m}^3}\right], \qquad m_\text{solid} = \sum_\text{layers} \rho_b V
+$$
+
+with $BV_x$ the bed volumes at the breakthrough fraction $x$ = `kpi.breakthrough_fraction` (default 0.1, so the rate uses `bv10`). It is `nan` when $BV_x$ is not reached.
+
+For a single front, the 50 % breakthrough is near the stoichiometric bed volumes, $\varepsilon + \rho_b K$ for a Henry isotherm $q = K c$ (with $\varepsilon$ the total voidage and $\rho_b$ the bulk density of the engine's [conventions](model-conventions.md)); dispersion and the mass-transfer resistance spread the front about it.
+
+| Symbol | Description | Unit |
+|---|---|---|
+| $BV$ | Bed volumes treated | - |
+| $V_\text{feed}$ | Liquid volume fed | m³ |
+| $V_\text{bed}$ | Packed bed volume | m³ |
+| $v$ | Molar volume of the liquid | m³ mol⁻¹ |
+| $\dot n_\text{in}$ | Molar flow into the bed | mol s⁻¹ |
+| $BV_x$ | Bed volumes to the breakthrough fraction $x$ | - |
+| $m_\text{solid}$ | Mass of adsorbent in the bed | kg |
+| CUR | Carbon use rate | kg m⁻³ |
+
+```python
+import skarstrom as sk
+sim = sk.Simulation.new(title="liquid KPIs")
+sim.add_component("Water")
+sim.add_component("Methanol")
+sim.fluid.phase = "liquid"
+sim["kpi.breakthrough_fraction"] = 0.05    # the carbon use rate at 5 % breakthrough
+print(sim.get("kpi.breakthrough_fraction"))
+```
+
 ## Reading the results
 
 After a run, `sim.kpis()` returns one record per tracked component per cycle of the run (every cycle, not only the logged ones: the solver records the KPIs when each cycle completes) with **purity**, **recovery**, **productivity_mass**, **productivity_volume**, **energy_consumption**, **production_rate**, **electrical_energy** (the same value as energy_consumption), **thermal_energy**, **cooling_duty**, **step_thermal_energy**, **step_cooling_duty** and the diagnostics **uncounted_inflow** and **uncounted_inflow_fraction**; `sim.kpis(cycle=-1)` keeps the last cycle and `sim.kpi_table()` returns a pandas DataFrame. `skarstrom run deck.json` prints the KPIs of the last cycle, and `--csv DIR` writes every cycle to `kpis.csv` (its `energy [J/kg]` column is the electrical energy; `electrical energy [J/kg]`, `thermal energy [J/kg]` and `cooling duty [J/kg]` columns are appended, and an `uncounted inflow fraction [mol/mol]` column last). Cycles are numbered from 0, so cycle 49 is the 50th, while the solver log counts from 1 (*CSS reached at cycle 50*). `uncounted_inflow` [mol per cycle] and `uncounted_inflow_fraction` [mol/mol] are diagnostics, not performance figures. They give the moles of the component that entered the bed in the cycle through external endpoints that are neither feed nor recycle endpoints of it (the gross inflow, for example a vent valve that backflows), and that amount over the counted feed. Connected endpoints (pressure equalisation, every connection) are excluded: their gas is internal and leaves again elsewhere. No other KPI changes. A nonzero value tells you that gas entered that purity and recovery do not count. The expected magnitude for a clean deck is 1e-7 to 1e-6 of the feed (the true gross inflow at a start-of-step reversal: Perez 2019 A, B and C1 give 6.5e-7, 9.1e-7 and 2.0e-6). Perez 2019 D1's vent valves backflow, but their gas is N2, so no CO2 enters there; with the vents' composition all zero the back-fed gas is the bed-end gas and D1 gives 0.42 % (see [Backflow through an outlet](boundary-conditions.md#backflow-through-an-outlet)). *New in 0.9.*

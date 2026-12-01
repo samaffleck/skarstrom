@@ -181,7 +181,7 @@ TEST(ModelKinds, DescriptorsMatchTheModelClasses) {
   EXPECT_EQ(KindDescriptors(F::Stream).size(), static_cast<size_t>(BoundaryStreamType::PUMP) + 1);
   EXPECT_EQ(KindDescriptors(F::Profile).size(), static_cast<size_t>(BoundaryValueType::DOUBLE_EXPONENTIAL) + 1);
   EXPECT_EQ(KindDescriptors(F::Flow).size(), static_cast<size_t>(FlowType::MASS) + 1);
-  EXPECT_EQ(KindDescriptors(F::Pump).size(), static_cast<size_t>(PumpType::VACUUM_PUMP) + 2);
+  EXPECT_EQ(KindDescriptors(F::Pump).size(), static_cast<size_t>(PumpType::LIQUID_PUMP) + 2);
   EXPECT_EQ(KindDescriptors(F::PumpEnergy).size(), static_cast<size_t>(CompressorEnergyType::ADIABATIC) + 1);
 }
 
