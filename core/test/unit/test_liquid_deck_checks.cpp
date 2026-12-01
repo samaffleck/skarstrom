@@ -1,0 +1,158 @@
+/*
+ * Skarstrom - pressure and temperature swing adsorption simulator
+ * Copyright (c) 2024-2026 Sam Affleck and contributors
+ *
+ * Licensed under the terms in the LICENSE file at the repository root.
+ */
+
+// The deck checks of a liquid fluid (UserData::LiquidChecks): each isotherm
+// kind that reads the partial pressure or the vapour state is refused with
+// its name, and the same deck as a gas is not; valves and pumps are refused;
+// the gas-correlation warning (LiquidCorrelationWarnings) fires only on a
+// liquid deck with a correlation.
+
+#include <gtest/gtest.h>
+
+#include "../src/pch.h"
+#include "adsim/equations/heat_transfer_model.h"
+#include "adsim/equations/isotherm.h"
+#include "adsim/equations/isotherm_kinds.h"
+#include "adsim/solver/deck_warnings.h"
+
+#include "../fixtures/user_data_test.h"
+
+namespace adsim {
+
+  class LiquidDeckChecksTest : public UserDataTest {
+  protected:
+    static constexpr const char* kWater = "Water";
+    static constexpr const char* kSolute = "Methanol";
+    AdsorbentID ads_id_ = 0;
+    LayerID layer_id_ = 0;
+
+    void BuildLiquidDeck() {
+      AddComponents({ kWater, kSolute });
+      data.fluid.phase_ = FluidPhase::LIQUID;
+      auto [layer_id, ads_id] = AddLayer("Bed");
+      layer_id_ = layer_id;
+      ads_id_ = ads_id;
+      AddIsotherm({ kWater }, ads_id, std::make_unique<InertIsotherm>(kWater));
+      AddIsotherm({ kSolute }, ads_id, std::make_unique<HenryIsotherm>(kSolute));
+      AddLinearDrivingForceModel(ads_id, kWater, 0.1);
+      AddLinearDrivingForceModel(ads_id, kSolute, 0.1);
+      SetHOA(ads_id, kWater, 0.0);
+      SetHOA(ads_id, kSolute, 0.0);
+      AddConstantInternalHeatTransferCoefficientModel(0.0, layer_id);
+      AddConstantExternalHeatTransferCoefficientModel(0.0, layer_id);
+      AddInitialConditions(1e5, 298.15, 298.15, { {kWater, 1.0}, {kSolute, 0.0} });
+      AddStep("Feed", 10.0);
+      std::vector<std::unique_ptr<IBoundaryStream>> streams;
+      streams.push_back(CreateNoValveInletStream(CreateVelocityBC(1e-3), { {kWater, 0.99}, {kSolute, 0.01} }, 298.15));
+      AddFlowBC(std::move(streams), BoundaryLocation::BOTTOM, BoundaryDirection::INLET, "Feed");
+      AddPressureOutletBC(CreateConstantBoundaryValue(1e5), BoundaryLocation::TOP, "Feed");
+    }
+
+    AdsorptionSource& Source() { return GetAdsorbent(ads_id_).adsorption_source_; }
+  };
+
+  TEST_F(LiquidDeckChecksTest, ALiquidBreakthroughDeckPassesTheChecks) {
+    BuildLiquidDeck();
+    std::string error;
+    EXPECT_TRUE(data.LiquidChecks(error)) << error;
+  }
+
+  TEST_F(LiquidDeckChecksTest, EachPartialPressureIsothermKindIsRefusedWithItsName) {
+    BuildLiquidDeck();
+    int refused = 0;
+    for (int k = 0; k <= static_cast<int>(IsothermType::CUBIC_LANGMUIR); ++k) {
+      const auto type = static_cast<IsothermType>(k);
+      Source().SetIsothermType(kSolute, type);
+      data.fluid.phase_ = FluidPhase::LIQUID;
+      std::string error;
+      const bool ok = data.LiquidChecks(error);
+      EXPECT_EQ(ok, IsothermKindAllowedForLiquid(type)) << IsothermKindString(type) << ": " << error;
+      if (!ok) {
+        ++refused;
+        EXPECT_NE(error.find(IsothermKindString(type)), std::string::npos) << error;
+      }
+      // The same deck as a gas: no liquid error.
+      data.fluid.phase_ = FluidPhase::GAS;
+      error.clear();
+      EXPECT_TRUE(data.LiquidChecks(error)) << IsothermKindString(type) << ": " << error;
+    }
+    // The P and vapour-state kinds of the design.
+    for (IsothermType type : {IsothermType::SINGLE_SITE_LANGMUIR_P, IsothermType::DUAL_SITE_LANGMUIR_P,
+                              IsothermType::EXTENDED_SINGLE_SITE_LANGMUIR_P, IsothermType::EXTENDED_DUAL_SITE_LANGMUIR_P,
+                              IsothermType::GAB, IsothermType::GAB_YOUNG, IsothermType::TOTH_WADST,
+                              IsothermType::TOTH_HUMID, IsothermType::CUBIC_LANGMUIR, IsothermType::FREUNDLICH,
+                              IsothermType::ANTI_LANGMUIR})
+      EXPECT_FALSE(IsothermKindAllowedForLiquid(type)) << IsothermKindString(type);
+    for (IsothermType type : {IsothermType::HENRY, IsothermType::SINGLE_SITE_LANGMUIR_C,
+                              IsothermType::DUAL_SITE_LANGMUIR_C, IsothermType::EXTENDED_SINGLE_SITE_LANGMUIR_C,
+                              IsothermType::EXTENDED_DUAL_SITE_LANGMUIR_C, IsothermType::SIPS, IsothermType::SIPS_2,
+                              IsothermType::TOTH, IsothermType::TOTH_2, IsothermType::REDLICH_PETERSON})
+      EXPECT_TRUE(IsothermKindAllowedForLiquid(type)) << IsothermKindString(type);
+    EXPECT_GE(refused, 14);
+  }
+
+  TEST_F(LiquidDeckChecksTest, IsostericRtIsRefusedOnALiquid) {
+    BuildLiquidDeck();
+    data.fluid.heat_of_adsorption_convention_ = HeatOfAdsorptionConvention::ISOSTERIC_RT;
+    std::string error;
+    EXPECT_FALSE(data.PerformChecks(error));
+    EXPECT_NE(error.find("isosteric_rt"), std::string::npos) << error;
+    data.fluid.phase_ = FluidPhase::GAS;
+    error.clear();
+    EXPECT_TRUE(data.fluid.PerformChecks(error)) << error;
+  }
+
+  TEST_F(LiquidDeckChecksTest, IastAndIsothermHeatsAreRefused) {
+    BuildLiquidDeck();
+    Source().mixing_rule_ = MixingRule::IAST;
+    std::string error;
+    EXPECT_FALSE(data.LiquidChecks(error));
+    EXPECT_NE(error.find("IAST"), std::string::npos) << error;
+    Source().mixing_rule_ = MixingRule::None;
+    Source().heat_of_adsorption_mode_[kSolute] = HeatOfAdsorptionMode::Isotherm;
+    error.clear();
+    EXPECT_FALSE(data.LiquidChecks(error));
+    EXPECT_NE(error.find("heat of adsorption"), std::string::npos) << error;
+  }
+
+  TEST_F(LiquidDeckChecksTest, KnudsenMassTransferIsRefused) {
+    BuildLiquidDeck();
+    AddLinearDrivingForceModel_MacroporeKnudsen(ads_id_, kSolute, 1e-9, 3.0, 0.35);
+    std::string error;
+    EXPECT_FALSE(data.LiquidChecks(error));
+    EXPECT_NE(error.find("Knudsen"), std::string::npos) << error;
+  }
+
+  TEST_F(LiquidDeckChecksTest, ValveStreamsAreRefused) {
+    BuildLiquidDeck();
+    AddStep("Vent", 10.0);
+    std::vector<std::unique_ptr<IBoundaryStream>> streams;
+    streams.push_back(CreateValveOutletStream(CreateConstantBoundaryValue(1e5), 1.0));
+    AddFlowBC(std::move(streams), BoundaryLocation::TOP, BoundaryDirection::OUTLET, "Vent");
+    AddClosedBC(BoundaryLocation::BOTTOM, "Vent");
+    std::string error;
+    EXPECT_FALSE(data.LiquidChecks(error));
+    EXPECT_NE(error.find("valve"), std::string::npos) << error;
+    data.fluid.phase_ = FluidPhase::GAS;
+    error.clear();
+    EXPECT_TRUE(data.LiquidChecks(error)) << error;
+  }
+
+  TEST_F(LiquidDeckChecksTest, GasCorrelationWarningOnlyOnALiquidWithACorrelation) {
+    BuildLiquidDeck();
+    auto& layer = GetLayer(layer_id_);
+    layer.equations_.heat_dispersion_model_ = CreateAxialHeatDispersionModel(AxialHeatDispersionType::CONSTANT);
+    EXPECT_TRUE(LiquidCorrelationWarnings(data.bed, data.fluid).empty());
+    layer.equations_.internal_heat_transfer_model_ = std::make_unique<InternalHeatTransferModel_Dixon>();
+    const auto w = LiquidCorrelationWarnings(data.bed, data.fluid);
+    ASSERT_EQ(w.size(), 1u);
+    EXPECT_NE(w[0].find("bed-to-wall"), std::string::npos) << w[0];
+    data.fluid.phase_ = FluidPhase::GAS;
+    EXPECT_TRUE(LiquidCorrelationWarnings(data.bed, data.fluid).empty());
+  }
+
+} // namespace adsim

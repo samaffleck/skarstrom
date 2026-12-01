@@ -395,4 +395,37 @@ double IsostericHeatAtState(IIsotherm* iso, const std::string& c, double T, doub
   return std::isfinite(q_st) ? q_st : fallback;
 }
 
+bool IsothermKindAllowedForLiquid(IsothermType type) {
+  switch (type) {
+    case IsothermType::INERT:
+    case IsothermType::HENRY:
+    case IsothermType::SINGLE_SITE_LANGMUIR_C:
+    case IsothermType::DUAL_SITE_LANGMUIR_C:
+    case IsothermType::EXTENDED_SINGLE_SITE_LANGMUIR_C:
+    case IsothermType::EXTENDED_DUAL_SITE_LANGMUIR_C:
+    case IsothermType::SIPS:
+    case IsothermType::SIPS_2:
+    case IsothermType::TOTH:
+    case IsothermType::TOTH_2:
+    case IsothermType::REDLICH_PETERSON:
+      return true;
+    default:
+      return false;
+  }
+}
+
+bool IsothermReadsConcentrationOnLiquid(IsothermType type) {
+  switch (type) {
+    case IsothermType::HENRY:
+    case IsothermType::SIPS:
+    case IsothermType::SIPS_2:
+    case IsothermType::TOTH:
+    case IsothermType::TOTH_2:
+    case IsothermType::REDLICH_PETERSON:
+      return true;
+    default:
+      return false;
+  }
+}
+
 }  // namespace adsim

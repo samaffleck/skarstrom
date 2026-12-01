@@ -9,6 +9,7 @@
 #include "adsim/math/expression_param.h"
 #include "adsim/objects/reaction.h"
 #include "adsim/equations/isotherm_kinds.h"
+#include "adsim/equations/mass_transfer_model.h"
 #include "adsim/math/constants.h"
 #include <algorithm>
 #include <sstream>
@@ -236,6 +237,11 @@ namespace adsim {
       return false;
     }
 
+    // A liquid fluid: the kinds and models that need the ideal-gas law.
+    if (!LiquidChecks(err_msg)) {
+      return false;
+    }
+
     // Reactions of the solids a layer uses (objects/reaction.h).
     if (!ReactionChecks(adsorbent_directory, bed, fluid, err_msg)) {
       return false;
@@ -254,6 +260,100 @@ namespace adsim {
     return true;
   }
   
+  bool UserData::LiquidChecks(std::string& err_msg) const {
+    if (!fluid.IsLiquid()) return true;
+    const std::string head = "Error: the fluid is a liquid (fluid.phase = liquid), and ";
+    // The solids the layers use, in ID order.
+    std::vector<AdsorbentID> ids;
+    for (const auto& layer : bed.layers_.layers_)
+      for (const auto& [id, frac] : layer.composition_)
+        if (adsorbent_directory.Contains(id) && std::find(ids.begin(), ids.end(), id) == ids.end()) ids.push_back(id);
+    std::sort(ids.begin(), ids.end());
+    for (AdsorbentID id : ids) {
+      const Adsorbent& ads = adsorbent_directory.Get(id);
+      const AdsorptionSource& source = ads.adsorption_source_;
+      std::vector<std::pair<std::string, IsothermType>> kinds(source.IsothermMap().begin(), source.IsothermMap().end());
+      std::sort(kinds.begin(), kinds.end());
+      for (const auto& [component, type] : kinds) {
+        if (!IsothermKindAllowedForLiquid(type)) {
+          err_msg += head + "adsorbent \"" + ads.name_ + "\" gives " + component + " the isotherm kind " +
+                     IsothermKindString(type) + ", which reads the partial pressure or the vapour state. Use a "
+                     "concentration kind (single_site_langmuir_c, dual_site_langmuir_c, their extended forms) or "
+                     "henry, sips, sips_2, toth, toth_2 or redlich_peterson, which read c_i on a liquid.\n";
+          return false;
+        }
+        if (IsothermUsesWaterLoading(source.FindIsotherm(component), component)) {
+          err_msg += head + "adsorbent \"" + ads.name_ + "\" gives " + component + " an isotherm with water factors "
+                     "(lambda1, lambda2, gamma2), which read a humid gas. Set them to 0.\n";
+          return false;
+        }
+        if (source.HeatOfAdsorptionModeOf(component) == HeatOfAdsorptionMode::Isotherm) {
+          err_msg += head + "adsorbent \"" + ads.name_ + "\" takes the heat of adsorption of " + component +
+                     " from its isotherm (an ideal-gas relation). Give a constant heat of adsorption.\n";
+          return false;
+        }
+      }
+      if (source.mixing_rule_ == MixingRule::IAST) {
+        err_msg += head + "adsorbent \"" + ads.name_ + "\" uses the IAST mixing rule, which this version solves "
+                   "on the partial-pressure basis only. Use the mixing rule none.\n";
+        return false;
+      }
+      for (const auto& [component, mtm] : source.mass_transfer_models_) {
+        if (!mtm) continue;
+        for (IMassTransferCoefficientModel* k : {mtm->mtc_model_.get(), mtm->SlowCoefficientModel()}) {
+          if (!k) continue;
+          const auto* series = dynamic_cast<const MassTransferCoefficientSeriesResistance*>(k);
+          bool gas_only = !series;
+          if (series) {
+            const CapacityFactorMode mode = series->CapacityMode();
+            gas_only = series->KnudsenDiffusion() ||
+                       (series->UsesCapacityFactor() &&
+                        (mode == CapacityFactorMode::SLOPE || mode == CapacityFactorMode::SECANT));
+          }
+          if (gas_only) {
+            err_msg += head + "adsorbent \"" + ads.name_ + "\" gives " + component + " a mass-transfer coefficient "
+                       "with Knudsen diffusion or a capacity factor from the isotherm, which this version evaluates "
+                       "for a gas only. Use a constant, Arrhenius or molecular-diffusion coefficient, or a fixed "
+                       "capacity factor.\n";
+            return false;
+          }
+        }
+      }
+      if (!ads.reaction_source_.reactions_.empty()) {
+        err_msg += head + "adsorbent \"" + ads.name_ + "\" has reactions, which this version evaluates for a gas "
+                   "only. Remove them.\n";
+        return false;
+      }
+    }
+    // Streams: the pump, compressor and valve laws are for a gas.
+    for (const auto& step : cycle.step_list_) {
+      for (const auto* bc : {step.top_boundary_condition_.get(), step.bottom_boundary_condition_.get()}) {
+        if (const auto* pbc = dynamic_cast<const PressureBoundaryCondition*>(bc)) {
+          if (pbc->pump_ && pbc->pump_->use_pump_) {
+            err_msg += head + "step \"" + step.step_name_ + "\" has a pump or compressor at a pressure end, whose "
+                       "power is a gas law. Turn the pump off.\n";
+            return false;
+          }
+        }
+        const auto* fbc = dynamic_cast<const FlowBoundaryCondition*>(bc);
+        if (!fbc) continue;
+        for (const auto& stream : fbc->streams_) {
+          if (!stream) continue;
+          const auto* plain = dynamic_cast<const BoundaryStream*>(stream.get());
+          const bool pump = plain ? (plain->pump_ && plain->pump_->use_pump_) : false;
+          if (dynamic_cast<const ValveBoundaryStream*>(stream.get()) ||
+              dynamic_cast<const PumpBoundaryStream*>(stream.get()) || pump) {
+            err_msg += head + "step \"" + step.step_name_ + "\" has the stream \"" + stream->name_ + "\" with a valve "
+                       "or a pump, whose laws are for a gas. Give the stream a flow (velocity, volumetric, molar "
+                       "or mass flow) or use a pressure end.\n";
+            return false;
+          }
+        }
+      }
+    }
+    return true;
+  }
+
   bool UserData::CubicLangmuirChecks(std::string& err_msg) const {
     // The deck's temperatures: initial gas and wall, and every inlet stream.
     double T_lo = ic.temperature.Get(), T_hi = T_lo;

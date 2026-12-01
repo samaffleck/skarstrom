@@ -20,6 +20,7 @@
 // AdSim includes
 #include "adsim/solver/initial_conditions.h"
 #include "adsim/math/constants.h"
+#include "adsim/equations/equation_of_state.h"
 #include "adsim/equations/adsorbent_equations.h"
 #include "adsim/objects/domain.h"
 #include "adsim/objects/reactor_equations.h"
@@ -146,6 +147,11 @@ namespace adsim {
 
   class Equations {
   public:    
+    // The EOS of the run (Fluid::EquationOfStateForRun), set by Initialise:
+    // the ideal gas, or the liquid of a deck with fluid.phase = liquid.
+    FluidEquationOfState equation_of_state{};
+    bool IsLiquid() const { return equation_of_state.liquid; }
+
     // Must be called before Initialise (UserData::Initialise does, from the
     // IDASettings flags of the same name). See IDASettings.
     void SetReducedUnknowns(bool alias_lte_solid_temperature, bool derived_concentration) {

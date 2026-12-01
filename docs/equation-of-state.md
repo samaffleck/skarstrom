@@ -45,7 +45,76 @@ and a face flux $C_f u_f$ becomes $u_f\thinspace C_f / C_c$, with $C_c$ the conc
 
 Each function takes the factor that multiplies its quantity and returns the whole product. The order of the floating-point operations is the order of the expressions that the object replaced. Thus the object changes no result of the ideal-gas engine, to the last bit (`test_eos_gas_bitwise.cpp` examines the functions against the old expressions, and their derivatives against central differences of $C(T, P)$). The callers keep the floors of $P$ and $T$ in the denominators.
 
-These sites still use the ideal-gas law directly. A second EOS must also change them: the reaction rates in concentration form (`reaction.cpp`, `reaction_kinds.cpp`), the mass-transfer models (`mass_transfer_model.cpp`), the boundary conditions (`boundary_conditions.cpp`, `flow_boundary_value.cpp`), the compressor (`compressor.cpp`), the column inventory of the KPIs (`kpi_quadrature.cpp`), the isotherm fit (`isotherm_fit.cpp`) and the initial state (`user_data.cpp`). The saturation concentration $p_\text{sat}/(R T)$ of the condensation terms is a vapour property, so it stays on the gas law.
+These sites still use the ideal-gas law directly, and a liquid deck refuses the models that reach them (see [Liquid fluid](#liquid-fluid)): the reaction rates in concentration form (`reaction.cpp`, `reaction_kinds.cpp`), the concentration-basis terms of the mass-transfer models (`mass_transfer_model.cpp`), the compressor (`compressor.cpp`), the column inventory of the KPIs (`kpi_quadrature.cpp`) and the isotherm fit (`isotherm_fit.cpp`). The boundary conditions (`boundary_conditions.cpp`, `flow_boundary_value.cpp`) and the initial state (`equation.cpp`) take the EOS of the deck. The saturation concentration $p_\text{sat}/(R T)$ of the condensation terms is a vapour property, so it stays on the gas law.
+
+### Liquid fluid
+
+!!! note "New in 0.19"
+    `fluid.phase` and the `fluid.liquid_*` and `fluid.solute_molar_volume` parameters.
+
+A deck can set the phase of the fluid in the bed to liquid (`fluid.phase = liquid`; the default is `gas`). The balances then use a **weakly compressible liquid**: the molar volume is linear in temperature and pressure about a reference state,
+
+$$
+v(T, P) = v_0\left[1 + \alpha_P (T - T_0) - \beta_T (P - P_0)\right], \qquad C = \frac{1}{v}
+$$
+
+with the derivatives of this $C(T, P)$, so a closed volume conserves its moles exactly:
+
+| Quantity | Liquid |
+|---|---|
+| $\partial \ln C / \partial P$ | $\beta_T v_0 / v$ |
+| $-\partial \ln C / \partial T$ | $\alpha_P v_0 / v$ |
+| Pressure-work coefficient $T (\partial \ln v / \partial T)_P$ | $\alpha_P T v_0 / v$ |
+| $C_f / C_c$ | $v_c / v_f$ |
+| Source scaling $1 / C_c$ | $v$ |
+
+At the reference state the coefficients are $\beta_T$ and $\alpha_P$. A closed bed that is heated keeps $v$ constant, so its pressure rises by $dP = (\alpha_P / \beta_T)\thinspace dT$: about 5.7 bar per kelvin for water at 25 °C. The fluid is close to incompressible, so the velocity of a liquid fed at a constant rate is the same along the bed, and the pressure drop is the momentum model's value at that velocity.
+
+**The solvent.** The first component of the deck is the solvent. It must have liquid data (see [Liquid properties and latent heat](#liquid-properties-and-latent-heat)). $v$ does not depend on composition: every component has the solvent's molar volume, and the mole fraction $x_i$ of a component in the liquid is the $y_i$ of the deck, so $c_i = x_i C$. This is accurate for a dilute solution.
+
+**The constants.** Each is a fluid parameter. A value of 0 (the default) takes it from the solvent's liquid data at $(T_0, P_0)$:
+
+| Parameter | Symbol | Unit | Default |
+|---|---|---|---|
+| `fluid.liquid_reference_temperature` | $T_0$ | K | 298.15 |
+| `fluid.liquid_reference_pressure` | $P_0$ | Pa | 10⁵ |
+| `fluid.liquid_molar_volume` | $v_0$ | m³ mol⁻¹ | 0: the solvent's molar volume at $(T_0, P_0)$ |
+| `fluid.liquid_expansivity` | $\alpha_P$ | K⁻¹ | 0: the solvent's expansivity at $T_0$ |
+| `fluid.liquid_compressibility` | $\beta_T$ | Pa⁻¹ | 0: the solvent's compressibility at $T_0$ |
+| `fluid.liquid_association_factor` | $\phi$ | - | 0: 2.6 water, 1.9 methanol, 1.5 ethanol, 1 otherwise |
+| `fluid.solute_molar_volume[<component>]` | $V_{A}$ | m³ mol⁻¹ | 0: the saturated-liquid volume at the normal boiling point, or 3 × 10⁻⁵ without liquid data |
+
+Set $\alpha_P$ and $\beta_T$ yourself when the pressure response matters: the fits of the liquid data have the errors given below.
+
+**Properties.** On a liquid deck, every cell takes the solvent's liquid properties at the cell temperature:
+
+- **Heat capacity:** the solvent's $C_{p,L}(T)$, as the molar heat capacity of every component, mixed as in [Mixture properties](#mixture-properties). The `constant` gas heat capacity mode still applies the user's constants.
+- **Viscosity and conductivity:** the solvent's $\mu_L(T)$ and $k_L(T)$. The `constant` viscosity mode still applies the user's value.
+- **Diffusivity:** the Wilke–Chang diffusivity of each component in the solvent, $D_i = 7.4\times10^{-8} (\phi M_B)^{1/2} T / (\mu_B V_{A,i}^{0.6})$ (in cm² s⁻¹ with $M_B$ in g mol⁻¹, $\mu_B$ in cP and $V_A$ in cm³ mol⁻¹), in place of the Chapman–Enskog mixture rule.
+- **Density:** $\rho = \sum_i c_i M_i$ with the liquid $C$.
+
+The heat-transfer correlations (bed to wall, axial heat dispersion, particle heat transfer) keep their gas forms. The solver log warns when a liquid deck uses one of them; give these terms constant coefficients.
+
+**What a liquid deck refuses.** The deck checks stop a liquid deck with:
+
+- an isotherm kind that reads the partial pressure (see [Isotherms of a liquid fluid](isotherms.md#isotherms-of-a-liquid-fluid)), the IAST mixing rule, a heat of adsorption from the isotherm, or the `isosteric_rt` convention;
+- a mass-transfer coefficient with Knudsen diffusion or a capacity factor from the isotherm (`slope`, `secant`);
+- reactions;
+- a valve, a pump-driven stream, or a pump or compressor on a stream or a pressure end;
+- condensation on the wall or the solid;
+- a solvent without liquid data.
+
+The run-health check SUPERSATURATION and its deck warning do not apply to a liquid deck. They compare the partial pressure $P y_i$ of a vapour with its saturation pressure, and in a liquid that test is meaningless: the solvent at 1 bar is far above its own $p_\text{sat}$ (water: 3.2 kPa at 25 °C), so every liquid deck would warn.
+
+```python
+import skarstrom as sk
+sim = sk.Simulation.new(title="liquid")
+sim.add_component("Water")
+sim.add_component("Methanol")
+sim.fluid.phase = "liquid"
+sim.fluid.liquid_compressibility = 4.5e-10   # [1/Pa]; 0 takes the water data
+print(sim.fluid.phase, sim.get("fluid.liquid_compressibility"))
+```
 
 ### Where the component constants come from
 

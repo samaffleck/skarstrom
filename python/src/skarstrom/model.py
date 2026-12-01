@@ -1625,12 +1625,36 @@ class Fluid(_Node):
     """"polynomial" (mole-fraction average of the pure-component fits) or "constant" (viscosity)."""
     viscosity = Real()
     """Gas mixture viscosity of the "constant" viscosity mode [Pa.s]."""
+    phase = Choice()
+    """"gas" (ideal-gas law, the default) or "liquid" (a weakly compressible liquid; the first component is the
+    solvent, whose liquid data give the heat capacity, viscosity, conductivity and the defaults below).
+    *New in 0.19.*"""
+    liquid_reference_temperature = Real()
+    """Reference temperature T0 of the liquid equation of state [K]. *New in 0.19.*"""
+    liquid_reference_pressure = Real()
+    """Reference pressure P0 of the liquid equation of state [Pa]. *New in 0.19.*"""
+    liquid_molar_volume = Real()
+    """Liquid molar volume v0 at (T0, P0) [m3/mol]; 0 takes the solvent's value. *New in 0.19.*"""
+    liquid_expansivity = Real()
+    """Isobaric expansivity aP of the liquid [1/K]; 0 takes the solvent's value at (T0, P0). *New in 0.19.*"""
+    liquid_compressibility = Real()
+    """Isothermal compressibility bT of the liquid [1/Pa]; 0 takes the solvent's value at T0. *New in 0.19.*"""
+    liquid_association_factor = Real()
+    """Wilke-Chang association factor of the solvent [-]; 0 takes 2.6 (water), 1.9 (methanol), 1.5 (ethanol) or 1.
+    *New in 0.19.*"""
 
     @property
     def adsorbed_heat_capacity(self) -> ValueMap:
         """Adsorbed-phase molar heat capacity by component [J/(mol-K)]."""
         return ValueMap(self._sim, self._tree_or_raise().maps.get("adsorbed_heat_capacity", {}),
                         f"{self._label}.adsorbed_heat_capacity")
+
+    @property
+    def solute_molar_volume(self) -> ValueMap:
+        """Molar volume of each component at its normal boiling point, the solute volume of the Wilke-Chang
+        diffusivity of a liquid fluid [m3/mol]; 0 takes the component's liquid data. *New in 0.19.*"""
+        return ValueMap(self._sim, self._tree_or_raise().maps.get("solute_molar_volume", {}),
+                        f"{self._label}.solute_molar_volume")
 
     @property
     def gas_heat_capacity(self) -> ValueMap:

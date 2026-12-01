@@ -9,6 +9,9 @@
 #include "adsim/objects/viscosity_coefficients.h"
 #include "adsim/solver/initial_conditions.h"
 #include "adsim/objects/liquid_properties.h"
+#include "adsim/equations/binary_diffusion_model.h"
+
+#include <limits>
 
 #include <stdexcept>
 
@@ -41,6 +44,7 @@ namespace adsim {
 		if (IsComponentInList(component_name)) 
 			return;
 		components_.emplace_back(component_name);
+		solute_molar_volume_.try_emplace(component_name, 0.0);
 	}
 
 	void Fluid::RemoveComponent(const std::string& component_name) {
@@ -51,6 +55,59 @@ namespace adsim {
 		components_.erase(std::find(components_.begin(), components_.end(), component_name));
 		wall_film_.SetEnabled(component_name, false);
 		holdup_.SetEnabled(component_name, false);
+		solute_molar_volume_.erase(component_name);
+	}
+
+	const LiquidProperties* Fluid::SolventLiquidProperties() const {
+		return components_.empty() ? nullptr : FindLiquidProperties(components_.front());
+	}
+
+	WeaklyCompressibleLiquidEOS Fluid::LiquidEquationOfState() const {
+		WeaklyCompressibleLiquidEOS eos;
+		eos.T0 = liquid_reference_temperature_.Get();
+		eos.P0 = liquid_reference_pressure_.Get();
+		const LiquidProperties* l = SolventLiquidProperties();
+		auto pick = [](double user, double fallback) { return user != 0.0 ? user : fallback; };
+		const double nan = std::numeric_limits<double>::quiet_NaN();
+		eos.v0 = pick(liquid_molar_volume_.Get(), l ? LiquidMolarVolume(*l, eos.P0, eos.T0) : nan);
+		eos.aP = pick(liquid_expansivity_.Get(), l ? LiquidExpansivity(*l, eos.P0, eos.T0) : nan);
+		eos.bT = pick(liquid_compressibility_.Get(), l ? LiquidCompressibility(*l, eos.T0) : nan);
+		return eos;
+	}
+
+	FluidEquationOfState Fluid::EquationOfStateForRun() const {
+		FluidEquationOfState eos;
+		eos.liquid = IsLiquid();
+		if (eos.liquid) eos.liquid_eos = LiquidEquationOfState();
+		return eos;
+	}
+
+	double Fluid::AssociationFactor() const {
+		const double phi = liquid_association_factor_.Get();
+		if (phi != 0.0) return phi;
+		const std::string& s = Solvent();
+		if (s == "Water") return kWilkeChangPhiWater;
+		if (s == "Methanol") return kWilkeChangPhiMethanol;
+		if (s == "Ethanol") return kWilkeChangPhiEthanol;
+		return kWilkeChangPhiUnassociated;
+	}
+
+	double Fluid::SoluteMolarVolume(const std::string& component) const {
+		auto it = solute_molar_volume_.find(component);
+		if (it != solute_molar_volume_.end() && it->second.Get() != 0.0) return it->second.Get();
+		const LiquidProperties* l = FindLiquidProperties(component);
+		const ComponentProperties* c = FindComponentProperties(component);
+		if (!l || !c || !c->p_sat.valid) return kDefaultSoluteMolarVolume;
+		// The normal boiling point: p_sat(T) = 1 atm, by bisection on the
+		// liquid window (p_sat rises with T).
+		constexpr double kAtm = 101325.0;
+		double lo = l->T_lo, hi = l->T_hi;
+		if (!(c->p_sat.Evaluate(lo) < kAtm && c->p_sat.Evaluate(hi) > kAtm)) return kDefaultSoluteMolarVolume;
+		for (int i = 0; i < 60; ++i) {
+			const double mid = 0.5 * (lo + hi);
+			(c->p_sat.Evaluate(mid) < kAtm ? lo : hi) = mid;
+		}
+		return 1.0 / LiquidMolarDensitySat(*l, 0.5 * (lo + hi));
 	}
 
 	void Fluid::Initialise(InitialConditions& ic) {
@@ -100,7 +157,53 @@ namespace adsim {
 		}
 		if (!WallFilmChecks(error_message)) return false;
 		if (!HoldupChecks(error_message)) return false;
+		if (!LiquidChecks(error_message)) return false;
 
+		return true;
+	}
+
+	bool Fluid::LiquidChecks(std::string& error_message) const {
+		if (!IsLiquid()) return true;
+		const std::string& solvent = Solvent();
+		if (!SolventLiquidProperties()) {
+			error_message += "A liquid fluid (fluid.phase = liquid) takes its properties from its solvent, the first "
+			                 "component (" + solvent + "), which has no liquid data. Put a solvent with liquid data "
+			                 "first. ";
+			return false;
+		}
+		if (wall_film_.Any() || holdup_.Any()) {
+			error_message += "A liquid fluid (fluid.phase = liquid) cannot condense on the wall or the solid: turn "
+			                 "off condensation.wall_film and condensation.holdup. ";
+			return false;
+		}
+		if (heat_of_adsorption_convention_ == HeatOfAdsorptionConvention::ISOSTERIC_RT) {
+			error_message += "The heat of adsorption convention isosteric_rt (q_st = -dU + R T) is an ideal-gas relation; "
+			                 "a liquid fluid (fluid.phase = liquid) takes isosteric or internal_energy. ";
+			return false;
+		}
+		if (!(liquid_reference_temperature_.Get() > 0.0) || !(liquid_reference_pressure_.Get() > 0.0)) {
+			error_message += "The liquid reference temperature and pressure (fluid.liquid_reference_temperature, "
+			                 "fluid.liquid_reference_pressure) must be positive. ";
+			return false;
+		}
+		const WeaklyCompressibleLiquidEOS eos = LiquidEquationOfState();
+		if (!(eos.v0 > 0.0) || !(eos.bT > 0.0) || !std::isfinite(eos.aP)) {
+			error_message += "The liquid molar volume and compressibility (fluid.liquid_molar_volume, "
+			                 "fluid.liquid_compressibility) must be positive (0 = from the solvent's data), and the "
+			                 "expansivity finite. ";
+			return false;
+		}
+		if (!(AssociationFactor() > 0.0)) {
+			error_message += "The Wilke-Chang association factor (fluid.liquid_association_factor) must be positive "
+			                 "(0 = auto). ";
+			return false;
+		}
+		for (const auto& [c, v] : solute_molar_volume_)
+			if (v.Get() < 0.0) {
+				error_message += "The solute molar volume of " + c + " (fluid.solute_molar_volume) must not be negative "
+				                 "(0 = auto). ";
+				return false;
+			}
 		return true;
 	}
 

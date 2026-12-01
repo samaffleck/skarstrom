@@ -42,7 +42,8 @@ namespace adsim {
 
     double T_boundary = 0.5 * (T[i] + T[i + d]);
     double P_boundary = 0.5 * (P[i] + P[i + d]);
-    double C_boundary = P_boundary / (constants::kIdealGasConstant * T_boundary);
+    double C_boundary = state.IsLiquid() ? state.equation_of_state.Concentration(P_boundary, T_boundary)
+                                         : P_boundary / (constants::kIdealGasConstant * T_boundary);
     return C_boundary;
   }
 

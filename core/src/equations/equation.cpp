@@ -199,6 +199,7 @@ namespace adsim {
   }
   
   void Equations::Initialise(const Fluid& fluid, const Bed& bed, const AdsorbentDirectory& dir) {
+    equation_of_state = fluid.EquationOfStateForRun();
     domain_vectors.Initialise(bed, dir, fluid);
     equations_.clear();
     independent_equations_.clear();
@@ -715,7 +716,8 @@ namespace adsim {
     // Keep the gas concentration consistent with the equation of state at the
     // isothermal temperature (it may differ from the IC temperature).
     for (size_t i = 0; i < concentration.var.size() && i < pressure.var.size(); ++i)
-      concentration.var[i] = pressure.var[i] / (R * T);
+      concentration.var[i] = equation_of_state.liquid ? equation_of_state.Concentration(pressure.var[i], T)
+                                                      : pressure.var[i] / (R * T);
   }
 
   int Equations::GetSystemSize() {
@@ -731,7 +733,8 @@ namespace adsim {
   }
 
   void Equations::SetInitialConditions(InitialConditions& ic, ThermalEquilibriumMode mode) {
-    double C_0 = ic.pressure / (R * ic.temperature);
+    double C_0 = equation_of_state.liquid ? equation_of_state.Concentration(ic.pressure, ic.temperature)
+                                          : ic.pressure / (R * ic.temperature);
 
     concentration.SetInitialConditions(C_0);
     pressure.SetInitialConditions(ic.pressure);
@@ -895,6 +898,15 @@ namespace adsim {
       auto& C = concentration.var;
       auto& dC = concentration.ddt_var;
       const size_t n = std::min(C.size(), std::min(P.size(), T.size()));
+      if (equation_of_state.liquid) {
+        // C = 1 / v(T, P); dC/dt = C (d ln C / dP dP/dt + d ln C / dT dT/dt).
+        const WeaklyCompressibleLiquidEOS& eos = equation_of_state.liquid_eos;
+        for (size_t i = 0; i < n; ++i) {
+          C[i] = eos.Concentration(P[i], T[i]);
+          dC[i] = C[i] * (eos.ApplyDlnCdP(dP[i], P[i], T[i]) - eos.ApplyMinusDlnCdT(dT[i], T[i], P[i]));
+        }
+        return;
+      }
       for (size_t i = 0; i < n; ++i) {
         const double Tc = detail::DenomFloor(T[i], constants::kMinDenomTemperature);
         const double inv_RT = 1.0 / (R * Tc);

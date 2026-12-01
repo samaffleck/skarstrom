@@ -67,10 +67,10 @@ namespace {
         for (double x : m) {
           // dP = dx et dP/dt / P and dT = dx et dT/dt / T (overall balance);
           // (y / P) dP/dt and (y / T) dT/dt (component balance).
-          EXPECT_EQ(Bits(IdealGasEOS::ApplyDlnCdP(x, Pc)), Bits(x / Pc));
-          EXPECT_EQ(Bits(IdealGasEOS::ApplyMinusDlnCdT(x, Tc)), Bits(x / Tc));
+          EXPECT_EQ(Bits(IdealGasEOS::ApplyDlnCdP(x, Pc, 300.0)), Bits(x / Pc));
+          EXPECT_EQ(Bits(IdealGasEOS::ApplyMinusDlnCdT(x, Tc, 1e5)), Bits(x / Tc));
           // The energy balance's work term dV dP/dt et.
-          EXPECT_EQ(Bits(IdealGasEOS::ApplyPressureWork(x, Tc)), Bits(x));
+          EXPECT_EQ(Bits(IdealGasEOS::ApplyPressureWork(x, Tc, 1e5)), Bits(x));
           for (double dx : {1e-3, 0.0125, 0.3}) {
             // The sources: R T dx S / P.
             EXPECT_EQ(Bits(IdealGasEOS::SourceOverConcentration(Tc, Pc, dx, x)), Bits(R * Tc * dx * x / Pc));
@@ -105,6 +105,33 @@ namespace {
             }
   }
 
+  // The run's EOS dispatch (WithEquationOfState, FluidEquationOfState) of a
+  // gas deck calls IdealGasEOS: the same bits as the old expressions.
+  TEST(EosGasBitwise, GasDispatchMatchesTheOldExpressions) {
+    const double R = adsim::constants::kIdealGasConstant;
+    const adsim::FluidEquationOfState gas{};
+    ASSERT_FALSE(gas.liquid);
+    for (double T : Temperatures())
+      for (double P : Pressures()) {
+        EXPECT_EQ(Bits(gas.Concentration(P, T)), Bits(P / (R * T)));
+        for (double y : Fractions()) {
+          EXPECT_EQ(Bits(gas.ConcentrationOf(P, T, y)), Bits(P * y / (R * T)));
+          const double c = adsim::WithEquationOfState(gas, [&](const auto& eos) { return eos.ConcentrationOf(P, T, y); });
+          EXPECT_EQ(Bits(c), Bits(P * y / (R * T)));
+        }
+        for (double x : Multiplicands()) {
+          const double flux = adsim::WithEquationOfState(gas, [&](const auto& eos) {
+            return eos.ConvectiveFlux(P, T, 1.01 * P, 0.99 * T, x);
+          });
+          EXPECT_EQ(Bits(flux), Bits((T / P) * (1.01 * P * x / (0.99 * T))));
+          const double src = adsim::WithEquationOfState(gas, [&](const auto& eos) {
+            return eos.SourceOverConcentration(T, P, 0.0125, x);
+          });
+          EXPECT_EQ(Bits(src), Bits(R * T * 0.0125 * x / P));
+        }
+      }
+  }
+
   // d ln C / dP, -d ln C / dT and the work coefficient T (d ln v / dT)_P
   // (v = 1 / C) against central differences of C(T, P).
   TEST(EosGasBitwise, DerivativesMatchCentralDifferences) {
@@ -114,9 +141,9 @@ namespace {
         const double hP = 1e-4 * P, hT = 1e-5 * T;
         const double dlnC_dP = (IdealGasEOS::Concentration(P + hP, T) - IdealGasEOS::Concentration(P - hP, T)) / (2 * hP) / C;
         const double dlnC_dT = (IdealGasEOS::Concentration(P, T + hT) - IdealGasEOS::Concentration(P, T - hT)) / (2 * hT) / C;
-        const double exact_dP = IdealGasEOS::ApplyDlnCdP(1.0, P);
-        const double exact_dT = IdealGasEOS::ApplyMinusDlnCdT(1.0, T);
-        const double work = IdealGasEOS::ApplyPressureWork(1.0, T);
+        const double exact_dP = IdealGasEOS::ApplyDlnCdP(1.0, P, T);
+        const double exact_dT = IdealGasEOS::ApplyMinusDlnCdT(1.0, T, P);
+        const double work = IdealGasEOS::ApplyPressureWork(1.0, T, P);
         EXPECT_NEAR(dlnC_dP, exact_dP, 1e-8 * std::abs(exact_dP)) << "T=" << T << " P=" << P;
         EXPECT_NEAR(-dlnC_dT, exact_dT, 1e-8 * std::abs(exact_dT)) << "T=" << T << " P=" << P;
         // T (d ln v / dT)_P = -T d ln C / dT.

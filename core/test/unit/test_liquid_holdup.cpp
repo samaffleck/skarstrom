@@ -208,7 +208,10 @@ namespace {
       json.erase(start, end - start);
     };
     for (const char* key : {"Holdup_Components", "Holdup_Rate_Multiplier", "Holdup_Evaporation_Holdup",
-                            "Holdup_Max_Holdup", "Initial_Liquid_Holdup", "Liquid_Holdup", "Energy_Balance"})
+                            "Holdup_Max_Holdup", "Initial_Liquid_Holdup", "Liquid_Holdup", "Energy_Balance",
+                            "Phase", "Liquid_Reference_Temperature",
+                            "Liquid_Reference_Pressure", "Liquid_Molar_Volume", "Liquid_Expansivity",
+                            "Liquid_Compressibility", "Liquid_Association_Factor", "Solute_Molar_Volume"})
       drop(key);
     auto set_version = [&](const std::string& section, int from, int to) {
       const size_t s = json.find("\"" + section + "\"");
@@ -218,7 +221,7 @@ namespace {
       ASSERT_NE(v, std::string::npos) << section;
       json.replace(v, key.size(), "\"cereal_class_version\": " + std::to_string(to));
     };
-    set_version("Fluid", 6, 5);
+    set_version("Fluid", 7, 5);
     set_version("Initial_Conditions", 5, 4);
     set_version("Warnings", 8, 6);
     UserData b;

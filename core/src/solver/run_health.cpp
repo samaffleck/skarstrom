@@ -121,6 +121,8 @@ namespace adsim {
 
     void Supersaturation(const UserData& data, const EquationLog& log, int cycle, SaturationPeak& gas,
                          SaturationPeak& wall) {
+      // A liquid fluid is not a vapour: no saturation test.
+      if (data.fluid.IsLiquid()) return;
       struct Condensable { std::string name; const ComponentProperties* curve; };
       std::vector<Condensable> comps;
       for (const auto& c : data.fluid.components_)

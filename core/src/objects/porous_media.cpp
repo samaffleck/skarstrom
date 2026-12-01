@@ -145,6 +145,14 @@ namespace adsim {
       auto it = state.ads_concentration.find(ads_id);
       return it == state.ads_concentration.end() ? nullptr : &it->second;
     }
+    // The pressure argument of an isotherm: P, or on a liquid the total
+    // concentration C for the kinds written in P y_i, which then read
+    // c_i = x_i C (IsothermReadsConcentrationOnLiquid).
+    vec& IsothermPressureArgument(Equations& state, IIsotherm* isotherm) {
+      if (state.IsLiquid() && isotherm && IsothermReadsConcentrationOnLiquid(isotherm->GetIsothermType()))
+        return state.concentration.var;
+      return state.pressure.var;
+    }
   }  // namespace
 
   void AdsorptionSource::UpdateIsotherm(Equations& state, AdsorbentID ads_id, const std::string& component, int start_index, int end_index, const UserVariableRegistry* registry) {
@@ -152,7 +160,8 @@ namespace adsim {
     auto& T_for_isotherm = state.solid_temperature.var;
     // Route the isotherm's qi_sat writes to this adsorbent's own equilibrium-loading
     // map (the inner per-component map), so each adsorbent keeps a separate isotherm.
-    IsothermUpdateParams params(state.mole_fraction, state.eq_ads_concentration.at(ads_id), T_for_isotherm, state.pressure.var, component, start_index, end_index, registry, AdsorbedLoadings(state, ads_id));
+    IsothermUpdateParams params(state.mole_fraction, state.eq_ads_concentration.at(ads_id), T_for_isotherm, IsothermPressureArgument(state, isotherm.get()), component, start_index, end_index, registry, AdsorbedLoadings(state, ads_id));
+    params.eos = &state.equation_of_state;
     isotherm->Update(params);
 	}
 
@@ -180,7 +189,8 @@ namespace adsim {
     auto& T_for_isotherm = state.solid_temperature.var;
     const ComponentEquation* q_map = AdsorbedLoadings(state, ads_id);
     for (auto& [isotherm, comps] : groups) {
-      IsothermUpdateParams params(state.mole_fraction, state.eq_ads_concentration.at(ads_id), T_for_isotherm, state.pressure.var, comps.front(), start_index, end_index, registry, q_map);
+      IsothermUpdateParams params(state.mole_fraction, state.eq_ads_concentration.at(ads_id), T_for_isotherm, IsothermPressureArgument(state, isotherm), comps.front(), start_index, end_index, registry, q_map);
+      params.eos = &state.equation_of_state;
       isotherm->UpdateAll(params, comps);
     }
   }

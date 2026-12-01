@@ -31,6 +31,15 @@ namespace adsim {
 // an out-of-range value.
 const char* IsothermKindString(IsothermType t);
 
+// The kinds a liquid fluid (fluid.phase = liquid) accepts: the concentration
+// kinds and the ones that read c_i on a liquid (IsothermReadsConcentrationOnLiquid).
+// The others read the partial pressure or the vapour state.
+bool IsothermKindAllowedForLiquid(IsothermType type);
+// The kinds written in P y_i (henry, sips, sips_2, toth, toth_2,
+// redlich_peterson) that read c_i = x_i C in place of P y_i on a liquid: their
+// affinity b (and Henry's k) is then per concentration [m3/mol].
+bool IsothermReadsConcentrationOnLiquid(IsothermType type);
+
 // Ordered IsothermType list so the registry enumerates all kinds deterministically.
 inline constexpr auto kAllIsothermTypes = std::to_array<IsothermType>({
     IsothermType::INERT, IsothermType::HENRY,

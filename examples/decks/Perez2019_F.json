@@ -667,7 +667,7 @@
             }
         },
         "Fluid": {
-            "cereal_class_version": 6,
+            "cereal_class_version": 7,
             "Components": [
                 "CarbonDioxide",
                 "Nitrogen"
@@ -743,7 +743,56 @@
                 "Value": 0.0,
                 "Expression": "0",
                 "DisplayUnitIndex": 0
-            }
+            },
+            "Phase": 0,
+            "Liquid_Reference_Temperature": {
+                "Value": 298.15,
+                "Expression": "298.15",
+                "DisplayUnitIndex": 0
+            },
+            "Liquid_Reference_Pressure": {
+                "Value": 100000.0,
+                "Expression": "1e+05",
+                "DisplayUnitIndex": 0
+            },
+            "Liquid_Molar_Volume": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Liquid_Expansivity": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Liquid_Compressibility": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Liquid_Association_Factor": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Solute_Molar_Volume": [
+                {
+                    "key": "CarbonDioxide",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Nitrogen",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                }
+            ]
         },
         "Initial_Conditions": {
             "cereal_class_version": 5,

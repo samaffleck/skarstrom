@@ -853,6 +853,14 @@ namespace adsim {
     // read it (toth_wadst, toth_humid: the water loading); null leaves them
     // at their dry limit.
     const ComponentEquation* q_map = nullptr;
+    // The EOS of the run (Equations::equation_of_state), which the
+    // concentration kinds use for c_i; null is the ideal gas.
+    const FluidEquationOfState* eos = nullptr;
+
+    const FluidEquationOfState& EquationOfStateOrGas() const {
+      static const FluidEquationOfState gas{};
+      return eos ? *eos : gas;
+    }
   };
 
   // Per-component isotherm parameters, keyed by component name.
@@ -891,6 +899,7 @@ namespace adsim {
       for (const auto& comp : components) {
         IsothermUpdateParams p(params.yi_map, params.qi_sat_map, params.T, params.P,
                                comp, params.start_index, params.end_index, params.registry, params.q_map);
+        p.eos = params.eos;
         Update(p);
       }
     }
