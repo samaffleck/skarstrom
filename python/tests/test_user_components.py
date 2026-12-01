@@ -87,3 +87,17 @@ def test_trace_tolerance_settings_and_series_names():
     assert sim.get("fluid.component_abstol[Water]") == pytest.approx(1e-9)
     names = sk.component_variables()
     assert "mass_concentration" in names and "mass_loading" in names
+
+
+def test_every_parameter_of_a_user_component_deck_is_reachable_as_an_attribute():
+    from test_model import _walk
+
+    sim = _liquid_sim()
+    sim.add_user_component("PFOA", M_PFOA, molar_volume=3.6e-4, formula="C8HF15O2")
+    seen = set()
+    for group in (sim.settings, sim.initial_conditions, sim.fluid):
+        _walk(group, seen)
+    paths = {p.path for p in sim.parameters()
+             if p.path.startswith(("fluid.", "initial.", "settings.trace"))}
+    assert paths - seen == set()
+    assert sim.fluid.user_component["PFOA"].molar_mass == pytest.approx(M_PFOA)
