@@ -212,11 +212,25 @@ namespace adsim {
   // that entered plus those the reactions made (a reactant's net generation
   // is negative and adds nothing). NaN when the cycle's step balances
   // (recorded with the KPI quadratures) or a stream log are missing, or when
-  // the moles supplied are round-off (below 1e-12 of the column inventory).
+  // the moles supplied are at or below CycleBalanceFloor (round-off).
   // `integration` picks the endpoint integrals (kpis.h: QUADRATURE, which
   // falls back to the trapezoid per endpoint, or TRAPEZOID).
   double CycleMassBalanceError(const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
                                const std::string& component, KPIIntegration integration);
+  // The moles supplied [mol] at or below which a component's cycle balance
+  // is round-off, and CycleMassBalanceError gives NaN:
+  //  * kCycleBalanceInventoryFloor of the column inventory at the start of
+  //    the cycle (all components, gas and adsorbed). This is the rule of a
+  //    gas deck, and of a liquid deck with trace scaling off.
+  //  * On a liquid deck, a component with a reference mole fraction x_ref
+  //    (SystemData::reference_mole_fraction, Equations::ScaleTraceTolerances)
+  //    uses kCycleBalanceTraceFloor * x_ref * the moles of all components
+  //    that entered over the cycle, if that is smaller: a trace solute is
+  //    checked against its own scale, not the solvent's.
+  inline constexpr double kCycleBalanceInventoryFloor = 1e-12;
+  inline constexpr double kCycleBalanceTraceFloor = 1e-6;
+  double CycleBalanceFloor(const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
+                           const std::string& component, double inventory);
   // With the default integration (the quadratures).
   double CycleMassBalanceError(const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
                                const std::string& component);
