@@ -377,6 +377,15 @@ TEST(AdsorbentLibrarySources, CALF20Humid_Nguyen2024) {
     EXPECT_NEAR(mean, 54.2e3, 0.5e3);
   }
 
+  // The desorption branch of the water hysteresis loop, preprint Table 2
+  // (the energies are those of the adsorption branch). A step uses it when its
+  // isotherm_branch is desorption.
+  {
+    auto& des = a.adsorption_source_.desorption_params_[WATER];
+    des["q_sb"] = 0.731; des["b0_1"] = -5.405e-17; des["b0_2"] = 1.825e-16;
+    des["b0_3"] = 7.311e-16; des["q_sd"] = 8.940; des["d0"] = 7.879e-12;
+  }
+
   Adsorbent b;
   SaveAndReload(a, "calf_20_nguyen2024_humid", b);
   ExpectSameScalars(a, b);
@@ -388,6 +397,8 @@ TEST(AdsorbentLibrarySources, CALF20Humid_Nguyen2024) {
   ASSERT_NE(wb, nullptr);
   EXPECT_DOUBLE_EQ(wb->params_.at(WATER).b0_1.Get(), -2.685e-17);
   EXPECT_DOUBLE_EQ(wb->params_.at(WATER).dU2.Get(), -64720.0);
+  ASSERT_EQ(b.adsorption_source_.desorption_params_.count(WATER), 1u);
+  EXPECT_DOUBLE_EQ(b.adsorption_source_.desorption_params_.at(WATER).at("q_sd").Get(), 8.940);
 }
 
 // ---------------------------------------------------------------------------

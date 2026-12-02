@@ -604,6 +604,16 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
                 w(f"{v}.set_isotherm({iso['kind']!r}, components={iso['components']!r})")
         if a.get("mixing_rule", "none") != "none":
             w(f"{v}.set_mixing_rule({a['mixing_rule']!r})")
+        # Isotherm hysteresis: the desorption-branch values, by component.
+        head = f"adsorbent[{a['id']}].desorption["
+        branch: Dict[str, List[str]] = {}
+        for path in sim._index().by_path:
+            if path.startswith(head):
+                comp, field = path[len(head):].split("].", 1)
+                branch.setdefault(comp, []).append(field)
+        for comp, fields in sorted(branch.items()):
+            vals = ", ".join(f"{f!r}: {_literal(sim, head + comp + '].' + f)}" for f in fields)
+            w(f"{v}.set_desorption({comp!r}, {{{vals}}})")
         for c, r in a["rate_models"].items():
             if c not in node.kinetics:  # a reaction-only loading: its rate model is ignored
                 continue
@@ -854,6 +864,9 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
             for f in ("heat_transfer_coefficient", "exchanger_area_per_volume", "exchanger_heat_transfer_coefficient"):
                 if f"{mp}.{f}" in paths:
                     w(f"{v}.medium.{f} = {_literal(sim, f'{mp}.{f}')}")
+        bp = f"step[{s['id']}].isotherm_branch"
+        if bp in paths and sim.get_text(bp) not in ("0", "adsorption"):
+            w(f"{v}.isotherm_branch = 'desorption'")
     for rv, names in scoped:
         w(f"{rv}.set_steps({names!r})")
     for a_id, b_id in d["connections"]:
