@@ -24,7 +24,8 @@ composition), the bed and its wall, steps (time mode, the bottom and top ends wi
 profiles, pumps and buffer tanks, energy sources, the heating medium), connections, the KPI
 configuration (each component's entry also lists its `kpi[C].tracked` value, and `kpi_settings`
 holds `kpi.breakthrough_fraction`, *New in 0.19*), user variables, the
-`cost` (cost estimate) and `sensitivity` (the stored study's settings) sections and the `info`,
+`cost` (cost estimate) and `sensitivity` (the stored study: its settings, inputs, outputs and
+per-run settings) sections and the `info`,
 `settings`, `css` and `energy_balance` sections.
 Every node has its stable id (step, endpoint, layer, adsorbent and reaction id). Model kinds are
 given by the builder's kind names (`skarstrom.build_kinds()`).
@@ -79,6 +80,25 @@ The datasets are not registry values. Change them with the edits `add_experiment
 `set_experimental_data_binding` and `remove_experimental_data` (`sim.edit` operations;
 `AddExperimentalData`, `SetExperimentalDataBinding`, `RemoveExperimentalData` in
 `adsim/objects/deck_edit.h`), or through `sim.experimental_data` in Python.
+
+### The sensitivity study
+
+!!! note "New in 0.19"
+    The fields `inputs`, `outputs` and `settings` of `sensitivity`.
+
+`sensitivity` holds the deck's stored [sensitivity study](sensitivity.md). Its `values` are the
+study's registry settings (`sensitivity.*`: seed, trajectories, runs and the others). The lists of
+the study are not registry values; the view gives them as they are stored:
+
+| Field | Meaning |
+|---|---|
+| `inputs` | Each input: `path` (registry path), `distribution` (`uniform`, `triangular` or `normal`) and its numbers `lower`, `upper`, `mode`, `mean`, `sd` (`null` when the distribution does not use one; a normal input's `lower` and `upper` are an optional truncation) |
+| `outputs` | `Component.kpi` names; empty means the deck's default outputs when the study runs |
+| `settings` | `{path, text}`: the registry text sets applied to every run before its sample values |
+
+Change the lists as a whole: in Python save a study into the deck with
+`sensitivity.Study.save_to(sim)`; in C++ assign `UserData::sensitivity_study`. Then take a new
+view.
 
 `view_version` changes when the view's shape changes incompatibly. Version 2 changed a stream's
 `type` to its tag in the `stream` kind list (`flow`, `valve`, `pump`), the tag that
