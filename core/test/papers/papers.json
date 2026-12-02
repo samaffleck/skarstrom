@@ -117,7 +117,11 @@
         "The decks are calibrated on A3 alone, against the outlet curves and thermocouples re-digitised from the measured symbols: CO2 LDF coefficient 0.0670 1/s (Table 4: 0.06; CH4 keeps Table 4's 0.2), wall-to-thermofluid coefficient 44.2 W/(m2 K) (paper 220) and a 0.0431 L plug-flow sampling line to the MS (an inert, nearly empty layer above the bed). Each other case is a prediction except its feed flow, which is fitted to the time of its own outlet CO2 front (as the paper fits the velocity per experiment), so the CO2 front times are not a check. CH4 fronts are within 3 % in A1, A4, A6, A7, late in A2, A3, A5, B2 (5-16 %) and 9.7 % early in B1; outlet NRMSE 1.3-4.5 % (CO2) and 4-50 % (CH4); thermocouple RMSE 7.6-16.6 K.",
         "Eight flow factors exceed 2 % of the set point (A1 +5.4, A2 -5.5, A3 +3.3, A4 -9.4, A5 -3.1, A6 -3.2, B1 +5.9, B2 -11.1 %; A7 +0.2). The paper's bound is 2 % of the MFC full scale, which is not printed; read with Part I Sect. 4.2.5, A2, A3, A6 and B2 are outside it and A4 needs a full scale of at least 102 NL/min. The paper's own extended-Sips velocities are within 1.5 points of these, except A3 (paper about -9 %) (README).",
         "The engine's void region is one well-mixed cell, which smears the CH4 front, so the line is a multi-cell inert layer. The decks keep extended Sips competition; the IAST comparison (recorded) still uses the extended-Sips flow factors."
-      ]
+      ],
+      "showcase": {
+        "basis": "calibrated",
+        "note": "Calibrated on the measured data: the CO2 LDF coefficient, the wall-to-thermofluid heat-transfer coefficient and the sampling-line volume are fitted on experiment A3, and each run's feed flow is fitted to its own outlet CO2 front time (so the CO2 fronts agree by construction). Every other value is the paper's."
+      }
     },
     {
       "id": "vysyarajua_2024",

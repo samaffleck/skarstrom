@@ -653,7 +653,7 @@ A. Streb, M. Mazzotti, Adsorption for efficient low carbon hydrogen production: 
     - RMSE over 108 digitised points; normalised by 0.05 -
     - RMSE pooled over 456 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/streb_2021/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/streb_2021/README.md).
+Input decks, assumptions and known discrepancies: [`core/test/papers/streb_2021/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/streb_2021/README.md). Plots: [Reproduced Figures](validation-figures.md#streb-2021).
 
 ## Vysyaraju et al. (2024) {#vysyarajua-2024}
 
