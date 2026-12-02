@@ -385,6 +385,10 @@ namespace adsim {
     // Same as above but with an explicit discharge pressure in place of
     // discharge_pressure_ (e.g. a connected downstream stream's pressure).
     double CalculateMolarFlow(double inlet_pressure, double power, double inlet_temperature, double discharge_pressure) const;
+    // The suction volumetric flow [m3/s] that `power` drives from
+    // inlet_pressure to discharge_pressure: the volumetric form of
+    // CalculateMolarFlow (no temperature needed). 0 when the pump is off.
+    double SuctionVolumetricFlow(double inlet_pressure, double power, double discharge_pressure) const;
     PumpType GetType() const override { return PumpType::VACUUM_PUMP; }
     double EfficiencyReferencePressure() const override { return discharge_pressure_; }
     void EvaluateExpressions(const EvalContext& ctx) override {
