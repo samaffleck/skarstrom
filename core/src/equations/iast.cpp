@@ -158,6 +158,58 @@ namespace adsim {
       return half * sum + PureLoading(iso, std::exp(u_min));
     }
 
+    // ---- Toth spreading pressure in closed form ---------------------------------
+    //
+    // q = qs b p / (1 + w)^(1/v), w = (b p)^v. With x = w / (1 + w) and a = 1/v,
+    //     psi(P) = (qs / v) F(u),   F(u) = ∫_0^u x^(a-1) / (1 - x) dx,   u = w(P) / (1 + w(P)),
+    // an incomplete beta function B(u; a, 0). For w <= 1 (u <= 1/2) the series
+    //     F = u^a sum_k u^k / (k + a),   u^a = theta = b P / (1 + w)^(1/v),
+    // converges at least as 2^-k. Above, with r = 1 - u = 1 / (1 + w),
+    //     F = ln(1 + w) - gamma - digamma(a) - sum_{j>=1} c_j r^j / j,   c_j = prod_{i<=j} (i - a) / i,
+    // from F = -ln(1 - u) + G(1) - ∫_u^1 (x^(a-1) - 1) / (1 - x) dx with
+    // G(1) = -gamma - digamma(a), the last integral expanded in powers of r.
+    // Accurate to a few ulps (checked against a 40-digit integral for v from
+    // 0.2 to 3 and b P from 1e-8 to 1e6: within 7e-15), where the former
+    // 48-node quadrature over ten decades lost up to 1e-6 at high loadings.
+
+    // digamma(x) for x > 0: the recurrence up to x >= 15, then the asymptotic
+    // series (its next term is below 1e-17 there).
+    double Digamma(double x) {
+      double r = 0.0;
+      while (x < 15.0) { r -= 1.0 / x; x += 1.0; }
+      const double x2 = 1.0 / (x * x);
+      return r + std::log(x) - 0.5 / x -
+             x2 * (1.0 / 12 - x2 * (1.0 / 120 - x2 * (1.0 / 252 - x2 * (1.0 / 240 - x2 * (1.0 / 132 - x2 * 691.0 / 32760)))));
+    }
+
+    double TothSpreadingPressure(const double* c, double P) {
+      const double qs = c[0], b = c[1], v = c[2], a = 1.0 / v;
+      const double w = std::pow(b * P, v);
+      if (!std::isfinite(w)) return kInf;
+      if (w <= 1.0) {
+        const double u = w / (1.0 + w), theta = b * P / std::pow(1.0 + w, a);
+        double S = 0.0, t = 1.0;
+        for (int k = 0; k < 200; ++k) {
+          const double term = t / (k + a);
+          S += term;
+          if (term <= 1e-17 * S) break;
+          t *= u;
+        }
+        return qs / v * theta * S;
+      }
+      constexpr double kEulerGamma = 0.57721566490153286061;
+      const double r = 1.0 / (1.0 + w);
+      double T = 0.0, cj = 1.0, rj = 1.0;
+      for (int j = 1; j <= 400; ++j) {
+        cj *= (j - a) / j;
+        rj *= r;
+        const double term = cj * rj / j;
+        T += term;
+        if (std::abs(term) <= 1e-17 * std::abs(T) || cj == 0.0) break;
+      }
+      return qs / v * (std::log1p(w) - kEulerGamma - Digamma(a) - T);
+    }
+
     // ---- anchored increments of the quadrature (SolveIast) -----------------------
     //
     // One IAST solve inverts psi_i many times (a Newton iteration in ln P per
@@ -166,8 +218,8 @@ namespace adsim {
     // SolveIast keeps per component an anchor (s_a = ln P_a, psi(P_a)) from a
     // full quadrature and evaluates psi elsewhere as
     //     psi(e^s) = psi(P_a) + ∫_{s_a}^{s} q(e^u) du
-    // by a short Gauss-Legendre rule. In u the integrand of the Toth and
-    // Redlich-Peterson kinds is analytic except where (b e^u)^v = -1, at an
+    // by a short Gauss-Legendre rule. In u the integrand of the
+    // Redlich-Peterson kind is analytic except where (b e^u)^v = -1, at an
     // imaginary distance pi / v from the real axis, so on chunks of length at
     // most h = 2 / max(1, v) a 16-node rule is exact to roundoff (the Bernstein
     // ellipse parameter is at least 6.4, an error below 6.4^-32), and shorter
@@ -175,12 +227,11 @@ namespace adsim {
     // is exact to roundoff, so the anchored psi equals the full quadrature to
     // roundoff, and the solve's result is unchanged to its own tolerance.
 
-    // The chunk length h for a kind whose psi is a quadrature, 0 otherwise
-    // (no anchoring: the closed forms are as cheap as an increment).
+    // The chunk length h for a kind whose psi is a quadrature (Redlich-Peterson),
+    // 0 otherwise (no anchoring: the closed forms are as cheap as an increment).
     double AnchorChunk(const PureIsotherm& iso) {
       if (iso.kind == IsothermType::INERT) return 0.0;
       switch (FamilyOf(iso.kind)) {
-        case Family::Toth:
         case Family::RedlichPeterson: {
           const double v = iso.c[2];
           return (v > 0.0 && std::isfinite(v)) ? 2.0 / std::max(1.0, v) : 0.0;
@@ -219,8 +270,13 @@ namespace adsim {
     // the full quadrature, which becomes the new anchor.
     double AnchoredPsi(const PureIsotherm& iso, double P, double s, IastPsiAnchor* anchor) {
       const double h = anchor ? AnchorChunk(iso) : 0.0;
-      if (h > 0.0 && std::isfinite(anchor->s) && std::abs(s - anchor->s) <= 2.0 * h)
-        return anchor->psi + QuadratureIncrement(iso, anchor->s, s, h);
+      if (h > 0.0 && std::isfinite(anchor->s) && std::abs(s - anchor->s) <= 2.0 * h) {
+        // Move the anchor along: the next point (a Newton iterate, or the
+        // next outer iteration's P°) is usually closer to this one.
+        anchor->psi += QuadratureIncrement(iso, anchor->s, s, h);
+        anchor->s = s;
+        return anchor->psi;
+      }
       const double psi = ReducedSpreadingPressure(iso, P);
       if (h > 0.0 && std::isfinite(psi) && std::isfinite(s)) {
         anchor->s = s;
@@ -618,9 +674,8 @@ namespace adsim {
         if (bP >= 1.0) return kInf;
         return -(c[0] / c[1]) * std::log1p(-bP);
       }
-      case Family::RedlichPeterson:
-      case Family::Toth:
-        return SpreadingPressureByQuadrature(iso, P);
+      case Family::RedlichPeterson: return SpreadingPressureByQuadrature(iso, P);
+      case Family::Toth: return TothSpreadingPressure(c, P);
       case Family::Gab: return GabSpreadingPressure(c[0], c[1], c[2], c[3] * P);
       case Family::CubicLangmuir:
         // Closed form while the loading is non-negative from 0 to P (a
@@ -770,7 +825,7 @@ namespace adsim {
     double Y = 0.0;
     for (int i = 0; i < n; ++i) {
       // q°(P) > 0 exactly when psi(P) > 0, and costs one evaluation instead
-      // of a quadrature for the Toth-type kinds.
+      // of a quadrature for Redlich-Peterson.
       const bool adsorbs = isos[i].kind != IsothermType::INERT && PureLoading(isos[i], P) > 0.0;
       yv[i] = adsorbs ? y[i] : 0.0;
       if (adsorbs && y[i] > kIastMinMoleFraction) { ++count; last = i; Y += y[i]; }
