@@ -291,9 +291,10 @@ TEST(AdsorbentLibraryTest, IsothermsEvaluateFinitelyOverStatedRange) {
 // A GAB water fit is exact (and bounded) up to saturation only while its K stays
 // at or below kGabMaxKx; nearer K = 1 the loading grows without bound as the
 // relative humidity goes to 1. Every library GAB with a stated fit range must
-// keep K there over that range. Above it, a fit can pass K = 1 (Lewatit VP OC 1065 of Low
-// et al. 2023 does at 334 K); its catalogue note states that temperature, which
-// is checked here so that the note follows the parameters.
+// keep K there over that range. Above it, a fit can pass K = 1 (the Low et al. 2023 fits do:
+// Lewatit VP OC 1065 at 334 K, Purolite A110 at 353 K); their catalogue notes
+// state that temperature, which is checked here so that the notes follow the
+// parameters.
 TEST(AdsorbentLibraryTest, GabWaterFitsStayBelowThePoleOverTheirFitRange) {
   const auto& cat = Cat();
   int checked = 0;
@@ -318,6 +319,10 @@ TEST(AdsorbentLibraryTest, GabWaterFitsStayBelowThePoleOverTheirFitRange) {
       if (e.key == "lewatit_vp_oc_1065_low2023" && c == "Water") {
         EXPECT_LT(K(333.15), 1.0);
         EXPECT_GT(K(335.15), 1.0);
+      }
+      if (e.key == "purolite_a110_low2023" && c == "Water") {
+        EXPECT_LT(K(352.15), 1.0);
+        EXPECT_GT(K(354.15), 1.0);
       }
     }
   }
