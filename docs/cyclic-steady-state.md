@@ -52,7 +52,7 @@ On a **liquid deck**, a component with a trace reference mole fraction $x_{\text
 !!! note "Changed in 0.19"
     Before, the CSS balance skipped a trace solute of a liquid deck, so the solvent's balance alone decided.
 
-Both balance tests integrate the logged flux through the two bed faces (the species balance's own face flux) with the trapezoid rule over the logged points. They do not use the KPI integrals. The reported KPIs and their `mass_balance_error` use the quadratures the solver integrates alongside the solution, with the trapezoid as fallback ([Performance Metrics](performance-metrics.md#how-the-kpis-are-integrated-and-the-mole-balance)). The quadratures restart from zero at every step of every cycle.
+Both balance tests integrate the flux through the two bed faces (the species balance's own face flux) with the trapezoid rule over every logged point (each accepted solver step and each fill-in point). The integral is accumulated as the log is written, so it does not depend on which rows the log keeps. They do not use the KPI integrals. The reported KPIs and their `mass_balance_error` use the quadratures the solver integrates alongside the solution, with the trapezoid as fallback ([Performance Metrics](performance-metrics.md#how-the-kpis-are-integrated-and-the-mole-balance)). The quadratures restart from zero at every step of every cycle.
 
 ### State test
 

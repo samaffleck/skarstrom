@@ -304,9 +304,11 @@ namespace adsim {
   // records a full snapshot at every accepted solver step; a step that takes
   // very many steps (a stalled or very stiff run) would otherwise grow without
   // bound (about 100 kB per solver step at 320 cells). When a step's rows reach
-  // the budget, its interior rows are thinned (see EquationLog::LogState). Set
-  // above the largest bundled deck (Streb2021_A1: 16,672 rows x ~65 kB, about
-  // 1.07 GB in one step), so no bundled deck is thinned.
+  // the budget, its interior rows are thinned (see EquationLog::LogState); the
+  // integrals over the step (Log::face_flux, heat_duty, reaction_generation)
+  // use every logged point, so thinning does not change them. Set above the
+  // largest bundled deck (Streb2021_A1: 16,672 rows x ~65 kB, about 1.07 GB in
+  // one step), so no bundled deck is thinned.
   inline constexpr std::size_t kMaxEquationLogBytesPerStep = std::size_t(2) << 30;  // 2 GiB
 
   // Step-level shared data (times stored once per step, not per variable)
@@ -412,6 +414,18 @@ namespace adsim {
   };
   MediumHeatFlow HeatingMediumHeatFlow(const Equations& state, double time_in_step, bool non_local);
 
+  // Net flux into the bed through its bottom (end 0) and top (end 1) face,
+  // integrated over one step [mol/m2]: times the face area it is the moles
+  // that entered (negative when they left). Integrated with the trapezoidal
+  // rule between consecutive logged points (each accepted solver step and any
+  // fill-in point), as the log is written, so thinning the stored rows does
+  // not change it. The flux at each point is the face reconstruction that
+  // EquationLog::FaceFlux documents.
+  struct FaceFluxIntegrals {
+    double total[2] = {0.0, 0.0};
+    std::map<std::string, double> component[2];
+  };
+
   // Rate of one reaction on one solid, keyed (adsorbent id, reaction id).
   using ReactionVariableKey = std::pair<AdsorbentID, std::size_t>;
   using ReactionVariableLog = std::map<ReactionVariableKey, VariableData>;
@@ -449,6 +463,11 @@ namespace adsim {
     // loading of its one solid.
     AdsorbentVariableLog adsorbent_variables;
     StepHeatDuty heat_duty;  // recorded with the step's first log; evicted with the cycle
+    // Net flux into the bed through its two faces, integrated over the step
+    // as the log is written (FaceFluxIntegrals). The mass-balance CSS tests
+    // read these (GetTotalMolesIn, kpis.h), so they do not depend on the rows
+    // the log keeps.
+    FaceFluxIntegrals face_flux;
   };
 
   // [cycle_index][step_index]
@@ -485,6 +504,32 @@ namespace adsim {
     // Moles of `component` made by the reactions over one step [mol]
     // (Log::reaction_generation); 0 when none or not logged.
     double ReactionGeneration(int cycle_index, int step_index, const std::string& component) const;
+    // Net moles entering the bed through one face over one step [mol]
+    // (Log::face_flux times the face area): in total, and of one component
+    // (0 for a component that was not logged).
+    double FaceMolesIn(int cycle_index, int step_index, BoundaryLocation location) const;
+    double FaceComponentMolesIn(int cycle_index, int step_index, BoundaryLocation location,
+                                const std::string& component) const;
+
+    // The face fluxes [mol/(m2 s), positive into the bed] of one logged
+    // point, the integrands of Log::face_flux, from the rows of P, T, the
+    // face velocity u and the mole fractions y as LogState records them:
+    //  * total: u C at the boundary face, with P and T interpolated to the
+    //    face (the mean of the ghost and the first interior cell) and
+    //    C = P / (R T) (the EOS's concentration for a liquid);
+    //  * component: the species equation's boundary flux, u C y with y
+    //    upwinded (the interior cell for outflow, the ghost for inflow) and
+    //    C at the face P and T; no axial dispersion crosses a bed face.
+    // At the top face u is negated (positive u flows bottom to top).
+    struct FaceFlux {
+      double total = 0.0;
+      std::map<std::string, double> component;
+    };
+    static FaceFlux FaceFluxAt(const std::vector<double>& P, const std::vector<double>& T,
+                               const std::vector<double>& u,
+                               const std::map<std::string, const std::vector<double>*>& y,
+                               const FluidEquationOfState& eos, BoundaryLocation location);
+
     // R_k,C of the adsorbed species `component` on `adsorbent` (Log::
     // reaction_loading_variables); empty when not logged.
     VariableLogEntry GetReactionLoadingSource(int cycle_index, int step_index, AdsorbentID adsorbent,
@@ -549,6 +594,9 @@ namespace adsim {
     // sum_n dV_n S_i,n at the previous logged point of the current step
     // (reaction_generation's trapezoid), per component.
     std::map<std::string, double> reaction_prev_rate_;
+    // The face fluxes at the previous logged point of the current step
+    // (face_flux's trapezoid), bottom then top.
+    FaceFlux face_prev_[2];
     bool non_local_ = false;  // LTNE run (set in Initialise)
     bool per_adsorbent_ = false;  // some cell holds more than one solid (set in Initialise / per step)
     std::map<AdsorbentID, std::string> adsorbent_labels_;

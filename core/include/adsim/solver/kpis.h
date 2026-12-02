@@ -137,11 +137,39 @@ namespace adsim {
     const BoundaryLog& b_log_;
   };
 
-  // Face-reconstruction of total boundary molar flux (positive = entering the
-  // bed). Used by cyclic-steady-state detection, the mass-balance plotter
-  // panels and the validation tests. NOT used by the endpoint-keyed feed/product
-  // KPIs, which sample per-stream logs.
+  // Net moles entering the bed through one face over one step (positive =
+  // entering): the face-flux integral the log accumulates as it is written
+  // (EquationLog::FaceMolesIn, Log::face_flux), so it uses every logged point
+  // whatever rows the log keeps. Used by cyclic-steady-state detection, the
+  // mass-balance plotter panels and the validation tests. NOT used by the
+  // endpoint-keyed feed/product KPIs, which sample per-stream logs.
   static double GetTotalMolesIn(
+    const adsim::EquationLog& logger,
+    int cycle_index,
+    int step_index,
+    adsim::BoundaryLocation location
+  ) {
+    return logger.FaceMolesIn(cycle_index, step_index, location);
+  }
+
+  // As GetTotalMolesIn, for one component: the species equation's boundary
+  // flux (upwind convection; no axial dispersion crosses a bed face), from
+  // the log's running integral (EquationLog::FaceComponentMolesIn).
+  static double GetTotalComponentMolesIn(
+    const adsim::EquationLog& logger,
+    int cycle_index,
+    int step_index,
+    adsim::BoundaryLocation location,
+    const std::string& component
+  ) {
+    return logger.FaceComponentMolesIn(cycle_index, step_index, location, component);
+  }
+
+  // The same integrals rebuilt from the rows the log keeps, by the trapezoidal
+  // rule over the logged P, T, u and y. Equal (to the last bit) to
+  // GetTotalMolesIn / GetTotalComponentMolesIn when the log kept every row it
+  // was given; a check on those, not used by the engine.
+  static double TrapezoidTotalMolesIn(
     const adsim::EquationLog& logger,
     int cycle_index,
     int step_index,
@@ -272,13 +300,7 @@ namespace adsim {
     return IntegrateVariableInTime(d.variable_timeseries, d.time);
   }
 
-  // Face-reconstruction of per-component boundary flux (positive = entering the
-  // bed), matching the discrete species-equation flux at the boundary face:
-  // upwind convection only, since no axial dispersion crosses a boundary face
-  // of the bed (Danckwerts; see UpdateMoleFraction). Used by cyclic-steady-state detection, the mass-balance plotter
-  // panels and the validation tests. NOT used by the endpoint-keyed feed/product
-  // KPIs, which sample per-stream logs instead.
-  static double GetTotalComponentMolesIn(
+  static double TrapezoidTotalComponentMolesIn(
     const adsim::EquationLog& logger,
     int cycle_index,
     int step_index,
