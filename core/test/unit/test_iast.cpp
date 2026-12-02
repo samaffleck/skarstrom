@@ -856,12 +856,13 @@ TEST(IastDeck, WarnsWhenIastIsCombinedWithACompetitiveKind) {
 TEST(IastDeck, CheckRejectsAFreundlichExponentBelowTheFloor) {
   for (const auto& [v, rejected] : std::vector<std::pair<double, bool>>{{6.0, true}, {2.0, false}}) {
     Breakthrough b;
-    BuildBreakthrough(b, "freundlich", "iast");
-    auto& source = b.sim.Data().adsorbent_directory.Get(b.ads).adsorption_source_;
-    for (const std::string comp : {"CarbonDioxide", "Nitrogen"})
-      for (auto& [name, p] : IsothermFields(source.FindIsotherm(comp), comp))
-        if (name == "a") p->Get() = 1e-5;
-        else if (name == "v") p->Get() = v;
+    BuildBreakthrough(b, "single_site_langmuir_p", "iast");
+    build::SetIsotherm(b.sim.Data(), b.ads, "freundlich", {"CarbonDioxide", "Nitrogen"});
+    b.sim.RefreshParameters();
+    for (const std::string comp : {"CarbonDioxide", "Nitrogen"}) {
+      b.sim.SetParameter("adsorbent[13X].isotherm[" + comp + "].a", 1e-5);
+      b.sim.SetParameter("adsorbent[13X].isotherm[" + comp + "].v", v);
+    }
     std::string error;
     const bool ok = b.sim.Check(error);
     EXPECT_EQ(ok, !rejected) << v << ": " << error;
