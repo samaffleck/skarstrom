@@ -103,7 +103,7 @@ def build(case: str = "FourStepPSA") -> sk.Simulation:
         void.resistance_coefficient = 0 * u.Pa * u.s / u.m
     sim.wall.set_material("ss316l", density=7800 * u.kg / u.m**3, heat_capacity=502 * u.J / (u.kg * u.K),
                           thermal_conductivity=16 * u.W / (u.m * u.K))
-    sim.wall.thickness = 17 * u.mm
+    sim.wall.thickness = (2 * 0.162 - 2 * 0.145) / 2 * u.m   # 17 mm, computed as the deck stores it
     sim.wall.set_boundary("zero_flux")
 
     layer = sim.add_layer("Adsorbent", composition={"Mg-MOF-74": 1.0}, momentum="kozeny_carman",
@@ -126,7 +126,8 @@ def build(case: str = "FourStepPSA") -> sk.Simulation:
     sim.cycle.step_time_mode = "time"
     feed = sim.add_step("Feed", time=57.6 * u.s)
     feed.bottom.set_streams("inlet", [
-        sk.Stream("Feed inlet", flow=sk.velocity(0.7956 * u.m / u.s), y=FEED, temperature=298.15 * u.K),
+        # superficial velocity: interstitial 1.53 m/s times the bed voidage 0.52, as the deck computes it
+        sk.Stream("Feed inlet", flow=sk.velocity(1.53 * 0.52 * u.m / u.s), y=FEED, temperature=298.15 * u.K),
     ])
     feed.top.set_pressure("outlet", 1 * u.bar, y=BACKFLOW, temperature=293 * u.K)
 
