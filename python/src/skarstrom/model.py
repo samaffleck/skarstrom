@@ -2032,7 +2032,9 @@ class Reaction(Group):
     Its values are the fields of ``adsorbent[A].reaction[R].*``: ``basis``,
     ``heat_of_reaction``, ``heat_mode``, ``heat_reference_temperature``,
     ``effectiveness`` (constant mode), ``tortuosity`` (Thiele mode) or ``viscous_flow``
-    (dusty-gas mode: ``False`` takes the isobaric limit; *New in 0.19*); the rate
+    (dusty-gas mode: ``False`` takes the isobaric limit; *New in 0.19*),
+    ``external_film`` (``"none"`` or ``"correlation"``: a gas-to-catalyst film
+    in series with the rate; *New in 0.19*); the rate
     law's parameters are under ``.rate`` (``r.rate.pre_exp_factor``,
     ``r.rate.order["Water"]``, ``r.rate.denominator[1].adsorption[1].energy``...) and the
     stoichiometric coefficients are ``r.nu["Hydrogen"]`` (read-only; change them

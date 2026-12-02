@@ -41,6 +41,14 @@ namespace adsim {
           if (dir.Contains(ads_id))
             for (const auto& r : dir.Get(ads_id).reaction_source_.reactions_)
               if (r.effectiveness_.mode_ == EffectivenessMode::Thiele) reads |= kMolecularDiffusion;
+      // The external film of a reaction reads the key reactant's Dm and the
+      // film Sherwood number.
+      for (const auto& layer : bed.layers_.layers_)
+        for (const auto& [ads_id, fraction] : layer.composition_)
+          if (dir.Contains(ads_id))
+            for (const auto& r : dir.Get(ads_id).reaction_source_.reactions_)
+              if (r.effectiveness_.external_film_ == ExternalFilm::Correlation)
+                reads |= kMolecularDiffusion | kSherwoodNumber;
       if (reads & kSherwoodNumber) reads |= kSchmidtNumber | kReynoldsNumber;
       if (reads & kSchmidtNumber) reads |= kMolecularDiffusion;
       return reads;
@@ -687,6 +695,7 @@ namespace adsim {
         f->rate.Resize(n_cells);
         f->extent_rate.Resize(n_cells);
         f->equilibrium_guess.assign(n_cells, std::numeric_limits<double>::quiet_NaN());
+        f->film_guess.assign(n_cells, std::numeric_limits<double>::quiet_NaN());
       }
       reaction_total_source.assign(n_cells, 0.0);
       for (auto& f : reaction_loading_fields) {

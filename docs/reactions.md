@@ -37,7 +37,7 @@ The reversible factor is evaluated as the difference of two monomials, $k\,[\pro
 
 **The `expression` rate** gives $r$ in mol kg⁻¹ s⁻¹ directly and ignores the rate basis. Its variables are `T` [K], `P` [Pa], `c` = $P/(RT)$ [mol/m³] and, for each component, `p_<C>` = $y_C P$ in **Pa** (not bar), `c_<C>` [mol/m³] and `y_<C>` [–]. A partial-pressure law fitted in bar needs `p_<C>/1e5`.
 
-**Temperature and composition.** Every rate is evaluated with the gas composition and pressure of the cell, at the catalyst temperature: the solid temperature under [local thermal non-equilibrium](energy-balance.md#local-thermal-non-equilibrium-ltne), the gas temperature otherwise.
+**Temperature and composition.** Every rate is evaluated with the gas composition and pressure of the cell, at the catalyst temperature: the solid temperature under [local thermal non-equilibrium](energy-balance.md#local-thermal-non-equilibrium-ltne), the gas temperature otherwise. With an [external film](#external-film) the composition is that of the catalyst surface instead.
 
 ### Effectiveness factor
 
@@ -211,6 +211,37 @@ Here the error comes from the coupling of the reactions, not from the transport 
 **RK4 steps.** For sets (i)–(iii) the step error of the path is below $10^{-4}$ at $M = 4$ (set ii: $6 \times 10^{-5}$ at $M = 4$, $2 \times 10^{-7}$ at $M = 16$, against $M = 32$), far below the interpolation error. So $M = 4$ already reaches the floor. The stiff LHHW rates of set (iv) need more steps: against $M = 32$ the step error is at most 19 % at $M = 4$, 4.8 % at $M = 8$ and 0.7 % at $M = 16$ (medians $10^{-6}$ or less). The default $M = 16$ is adequate.
 
 **Caveats.** The reference has the same physics as the `dusty_gas` mode. The pellet is isothermal, the pores have one mean radius, there is no surface diffusion, and there is no film resistance. The reference measures the error of the reductions inside that model, not the error of the model against a real catalyst. The slow test `PelletReferenceMap.FullGrid` writes the raw grid to `core/Results/pellet_reference/grid.csv` and these tables to `summary.md`.
+
+### External film
+
+!!! note "New in 0.19"
+    The reaction leaf `adsorbent[A].reaction[R].external_film` (`none`, `correlation`). Python: `rx.external_film`.
+
+By default a rate sees the bulk gas of the cell: there is no gas-to-catalyst film resistance. With `external_film` set to `correlation`, the rate is evaluated at the catalyst surface. In each cell the surface concentration $C_{A,s}$ of the key reactant A balances the film flux against the consumption of A:
+
+$$
+k_f\, a_{v,k}\, (C_{A,b} - C_{A,s}) = -\nu_A\, \rho_{b,k}\, \eta(s)\, r(s), \qquad
+k_f = \frac{\mathrm{Sh}\, D_{m,A}}{\ell}
+$$
+
+| Symbol | Description | Unit |
+|---|---|---|
+| $C_{A,b}$, $C_{A,s}$ | Concentration of A in the bulk gas and at the catalyst surface | mol m⁻³ |
+| $\mathrm{Sh}$ | The cell's film Sherwood number: the layer's `film_correlation` in a packed layer ([Packed-bed film correlations](transport-correlations.md#packed-bed-film-correlations)), the channel Sherwood number in a structured layer ([Film coefficients in structured layers](transport-correlations.md#film-coefficients-in-structured-layers)) | – |
+| $D_{m,A}$ | Molecular diffusivity of A in the cell's gas | m² s⁻¹ |
+| $\ell$ | The particle diameter (packed), or the channel hydraulic diameter (structured) | m |
+| $a_{v,k}$ | The gas–solid area per bed volume $a_v$ times the volume share of solid k in the cell's solids | m⁻¹ |
+| $\rho_{b,k}$ | Bulk density of the solid that carries the reaction | kg m⁻³ |
+
+A is the key reactant (`key_component` when it is a reactant, else the first reactant), as for the [effectiveness factor](#effectiveness-factor). The other gas components of the reaction follow A from the bulk along the stoichiometry, $C_{j,s} = C_{j,b} + (\nu_j/\nu_A)(C_{A,s} - C_{A,b})$, clipped at 0: every component has the same film coefficient. The surface has the bulk pressure and the catalyst temperature. $\eta$ is evaluated at the surface state in every mode, so the film and the pore diffusion act in series. The engine solves the balance in each cell by regula falsi between the bulk and the point where the rate vanishes on the line; a reaction that runs backwards is treated the same way with A as the product. For a first-order irreversible rate $r = k\,C_A$ the result is the series resistance
+
+$$
+\eta\, r_\text{obs} = \frac{C_{A,b}}{1/(\eta k) + \rho_{b,k}/(k_f a_{v,k})}.
+$$
+
+**When it matters.** The film limits the rate when $k_f a_{v,k}$ is not large compared with $\rho_{b,k}\,\eta\, k$: fast catalysts, large particles, low flows, and ignition. For the lean methane combustion of [Fernández et al. (2015)](#validation) at 500 °C, $k' \approx 0.06$ m³ kg⁻¹ s⁻¹ against $k_f a_v/\rho_b \approx 0.9$ m³ kg⁻¹ s⁻¹, so the film changes the result by less than 1 K.
+
+**Limitations.** Gas decks only: on a liquid deck `correlation` is a deck error. A reaction with an adsorbed species, or a rate that reads the loading, cannot have the film (deck error). The film is per reaction: two reactions of a solid that share a reactant each solve their own film balance. There is no film heat transfer term of the reaction here; the heat goes to the catalyst as before (under LTNE the solid–gas heat transfer is the [particle heat transfer](transport-correlations.md#particle-heat-transfer-ltne-only) model). The cost is one scalar root per reaction and cell, each step evaluating $\eta$; with `thiele` or `dusty_gas` that is several effectiveness evaluations per cell.
 
 ### Source terms and heat of reaction
 
@@ -396,6 +427,13 @@ support.exponent["Hydrogen"] = -1.0
 print(sim.describe()["adsorbents"][0]["reactions"][-1]["denominators"])   # [2, 1]
 ```
 
+A film between the gas and the catalyst ([External film](#external-film)) is one switch:
+
+```python
+wgs.external_film = "correlation"
+print(sim.get_text(wgs.path("external_film")))   # correlation
+```
+
 The SMR heat of reaction, 206 100 J mol⁻¹, is the standard value at 298.15 K: with the default `kirchhoff` mode the engine corrects it to the bed temperature (800 K here) through the gas heat capacities, so it is not entered at 800 K.
 
 The structure setters of a `Reaction` replace what was there. A new rate law keeps the parameters that it shares with the old one.
@@ -407,6 +445,7 @@ The structure setters of a `Reaction` replace what was there. A new rate law kee
 | `rx.set_stoichiometry({component: nu})` | Replace the stoichiometry. |
 | `rx.set_basis("partial_pressure" \| "concentration")` | The activity of the rate. |
 | `rx.set_effectiveness("constant" \| "thiele" \| "dusty_gas", key_component=None)` | The effectiveness model. The Thiele and dusty-gas models need a reactant of the reaction as `key_component`. `"dusty_gas"`: *New in 0.19.* |
+| `rx.external_film = "correlation"` | The gas-to-catalyst [external film](#external-film); `"none"` (the default) evaluates the rate at the bulk gas. *New in 0.19.* |
 | `rx.add_denominator()` / `rx.remove_denominator(k)` | The denominators of an `lhhw` rate (one per kind of site). They are numbered from 1. The last one cannot be removed. *New in 0.14.* |
 | `rx.add_adsorption_term(denominator=1)` / `rx.remove_adsorption_term(j, denominator=1)` | The terms of a denominator of an `lhhw` rate. They are numbered from 1. |
 | `rx.set_steps(["Adsorption", ...])` / `rx.set_steps(None)` | Run the reaction only in these steps (names, IDs or step objects), or in every step (`None`). An empty list runs it in none of them and gives a warning. *New in 0.19.* |
