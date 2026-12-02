@@ -431,7 +431,7 @@ A film between the gas and the catalyst ([External film](#external-film)) is one
 
 ```python
 wgs.external_film = "correlation"
-print(sim.get_text(wgs.path("external_film")))   # correlation
+print(sim.get(wgs.path("external_film")))   # 1 (correlation; 0 is none)
 ```
 
 The SMR heat of reaction, 206 100 J mol⁻¹, is the standard value at 298.15 K: with the default `kirchhoff` mode the engine corrects it to the bed temperature (800 K here) through the gas heat capacities, so it is not entered at 800 K.

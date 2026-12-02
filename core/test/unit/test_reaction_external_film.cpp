@@ -72,8 +72,13 @@ TEST(ReactionExternalFilm, FirstOrderIsTheSeriesResistance) {
     EXPECT_NEAR(r.FilmLimitedRate(bulk, kfa, rho_b, eta_of, &warm), want, 1e-11 * want);
   }
   // A very fast film is the bulk rate; a slow one is film control.
+  // The limits keep their precision: a very fast film is the bulk rate, a
+  // very slow one is film control (each to the series formula).
+  for (double kfa : {1e12, 1e-6}) {
+    const double want = C / (1.0 / (eta * k) + rho_b / kfa);
+    EXPECT_NEAR(r.FilmLimitedRate(bulk, kfa, rho_b, eta_of), want, 1e-11 * want) << kfa;
+  }
   EXPECT_NEAR(r.FilmLimitedRate(bulk, 1e12, rho_b, eta_of), eta * k * C, 1e-9 * eta * k * C);
-  EXPECT_NEAR(r.FilmLimitedRate(bulk, 1e-6, rho_b, eta_of), 1e-6 * C / rho_b, 1e-6 * 1e-6 * C / rho_b);
 }
 
 TEST(ReactionExternalFilm, NonlinearRateSatisfiesTheFilmBalance) {
@@ -157,8 +162,9 @@ TEST(ReactionExternalFilm, OffByDefaultRegistryLeafAndArchive) {
   Reaction& r = b.sim.Data().adsorbent_directory.Get(b.cat).reaction_source_.Get(b.rx);
   EXPECT_EQ(r.effectiveness_.external_film_, ExternalFilm::None);
   const std::string path = "adsorbent[Catalyst].reaction[R].external_film";
-  EXPECT_EQ(b.sim.GetParameterText(path), "none");
+  EXPECT_EQ(b.sim.GetParameterText(path), "0");  // none
   b.sim.SetParameterText(path, "correlation");
+  EXPECT_EQ(b.sim.GetParameterText(path), "1");
   EXPECT_EQ(r.effectiveness_.external_film_, ExternalFilm::Correlation);
   EXPECT_STREQ(ExternalFilmString(r.effectiveness_.external_film_), "correlation");
 

@@ -419,6 +419,11 @@ namespace adsim {
     }
     C_s = 0.5 * (a + b);
     if (warm_start && C_A_b > 0.0) *warm_start = C_s / C_A_b;
+    // The better-conditioned form of the same rate: the rate at the surface
+    // while the film draws A down by less than half (the film flux would
+    // lose digits to the difference C_A,b - C_A,s), the film flux beyond
+    // (the rate would lose them as C_A,s -> 0).
+    if (std::abs(C_A_b - C_s) < std::abs(C_s)) return rate_at(C_s);
     return film_rate(C_s);
   }
 
