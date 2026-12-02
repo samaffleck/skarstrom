@@ -740,7 +740,7 @@ namespace adsim {
       for (const auto& c : static_cast<const ExpressionRate*>(rate_.get())->GasNames())
         if (std::find(gas.begin(), gas.end(), c) == gas.end()) gas.push_back(c);
       const double n = gas.empty() ? 1.0 : static_cast<double>(gas.size());
-      const double c_total = ctx.P / (8.31446261815324 * std::max(ctx.T, 1e-6));
+      const double c_total = ctx.P / (constants::kIdealGasConstant * std::max(ctx.T, 1e-6));
       for (const auto& c : gas) comps.push_back({c, ctx.P / n, c_total / n, 1.0 / n});
       auto add_adsorbed = [&](const std::string& c) {
         for (auto& e : comps)
