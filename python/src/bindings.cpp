@@ -2115,6 +2115,7 @@ PYBIND11_MODULE(_core, m) {
     d["message"] = c.message;
     return d;
   }, py::arg("unit"), py::arg("category") = "");
+  m.def("unit_display", &adsim::UnitDisplay, py::arg("unit"));
 
   m.def("bulk_variables", &adsim::BulkVariableNames);
   m.def("component_variables", &adsim::ComponentVariableNames);

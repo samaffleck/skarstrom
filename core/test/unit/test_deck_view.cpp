@@ -346,16 +346,34 @@ TEST(Manifests, SuggestedUnitsParseIntoTheirCategory) {
   rapidjson::Document doc;
   Parse(doc, UnitManifest());
   ASSERT_TRUE(doc["categories"].IsArray());
-  EXPECT_EQ(doc["categories"].Size(), build::VariableCategoryKinds().size());
+  // The user-variable categories, in the builder's order, then the others.
+  std::vector<std::string> variable_categories;
+  std::set<std::string> keys;
+  for (const auto& c : doc["categories"].GetArray()) {
+    EXPECT_TRUE(keys.insert(c["key"].GetString()).second) << c["key"].GetString();
+    if (c["variable_category"].GetBool()) variable_categories.emplace_back(c["key"].GetString());
+    else EXPECT_EQ(variable_categories.size(), build::VariableCategoryKinds().size()) << c["key"].GetString();
+  }
+  EXPECT_EQ(variable_categories, build::VariableCategoryKinds());
+  for (const char* k : {"inverse_pressure", "henry_coefficient", "molar_volume", "ldf2_rate_constant",
+                        "molar_heat_capacity", "power", "productivity_mass", "productivity_volume"})
+    EXPECT_TRUE(keys.count(k)) << k;
   size_t units = 0;
   for (const auto& c : doc["categories"].GetArray()) {
     const std::string key = c["key"].GetString();
+    EXPECT_TRUE(c["si_display"].IsString()) << key;
     for (const auto& u : c["units"].GetArray()) {
       ++units;
       const std::string symbol = u["symbol"].GetString();
       const UnitCheck check = CheckUnit(symbol, key);
       EXPECT_TRUE(check.ok) << key << ": " << symbol << " " << check.message;
       EXPECT_TRUE(u["factor"].IsNumber()) << symbol;
+      // The display form parses to the same unit.
+      const std::string display = u["display"].GetString();
+      const UnitCheck shown = CheckUnit(display, key);
+      EXPECT_TRUE(shown.ok) << key << ": " << display << " " << shown.message;
+      EXPECT_DOUBLE_EQ(shown.factor, check.factor) << display;
+      EXPECT_DOUBLE_EQ(shown.offset, check.offset) << display;
     }
     // The SI unit of the category is a suggested unit too.
     const std::string si = c["si_unit"].GetString();
@@ -363,6 +381,54 @@ TEST(Manifests, SuggestedUnitsParseIntoTheirCategory) {
   }
   EXPECT_GT(units, 60u);
   for (const auto& o : doc["overrides"].GetArray()) EXPECT_TRUE(CheckUnit(o["symbol"].GetString()).ok);
+}
+
+TEST(Manifests, UnitDisplayForms) {
+  EXPECT_EQ(UnitDisplay("m3/s"), "m\xC2\xB3/s");
+  EXPECT_EQ(UnitDisplay("W/(m2-K)"), "W/(m\xC2\xB2\xC2\xB7K)");
+  EXPECT_EQ(UnitDisplay("W/m2-K"), "W/m\xC2\xB2\xC2\xB7K");
+  EXPECT_EQ(UnitDisplay("Pa.s"), "Pa\xC2\xB7s");
+  EXPECT_EQ(UnitDisplay("s^-1"), "s\xE2\x81\xBB\xC2\xB9");
+  EXPECT_EQ(UnitDisplay("degC"), "\xC2\xB0" "C");
+  EXPECT_EQ(UnitDisplay("um"), "\xC2\xB5m");
+  EXPECT_EQ(UnitDisplay("ug/L"), "\xC2\xB5g/L");
+  EXPECT_EQ(UnitDisplay("1/Pa"), "1/Pa");
+  EXPECT_EQ(UnitDisplay("kg/(mol-s)"), "kg/(mol\xC2\xB7s)");
+  EXPECT_EQ(UnitDisplay("-"), "-");
+  EXPECT_EQ(UnitDisplay(""), "");
+  EXPECT_EQ(UnitDisplay("mol/mol"), "mol/mol");
+  EXPECT_EQ(UnitDisplay("Nm3/h"), "Nm\xC2\xB3/h");
+}
+
+TEST(Manifests, EveryModelKindParameterUnitHasACategory) {
+  // The units of the model-kind parameters (isotherms, rate models, pumps...)
+  // and of the KPIs each parse into a named category of the unit manifest;
+  // only the pump polynomials' 1/Pa^n and W/Pa^n (n > 1) are custom. A
+  // profile parameter's "@" is the unit of the profiled quantity.
+  rapidjson::Document doc;
+  Parse(doc, UnitManifest());
+  std::set<std::string> keys;
+  for (const auto& c : doc["categories"].GetArray()) keys.insert(c["key"].GetString());
+  std::set<std::string> custom;
+  auto check = [&](const std::string& unit, const std::string& where) {
+    const UnitCheck c = CheckUnit(unit);
+    ASSERT_TRUE(c.ok) << where << ": " << unit << " " << c.message;
+    EXPECT_TRUE(keys.count(c.category)) << where << ": " << unit << " -> " << c.category;
+    if (c.category == "custom") custom.insert(unit);
+  };
+  for (ModelFamily family : AllModelFamilies())
+    for (const KindDescriptor& k : KindDescriptors(family))
+      for (const KindParameter& p : k.parameters)
+        if (p.unit != "@") check(p.unit, k.tag + "." + p.name);
+  for (const auto& k : KpiDefinitions()) check(k.unit, k.key);
+  EXPECT_EQ(custom, (std::set<std::string>{"1/Pa^2", "1/Pa^3", "1/Pa^4", "1/Pa^5", "W/Pa^2", "W/Pa^3", "W/Pa^4",
+                                            "W/Pa^5"}));
+  EXPECT_EQ(CheckUnit("1/bar").category, "inverse_pressure");
+  EXPECT_EQ(CheckUnit("m3/mol").category, "molar_volume");
+  EXPECT_EQ(CheckUnit("kW").category, "power");
+  EXPECT_TRUE(CheckUnit("kg/(kg-h)", "productivity_mass").ok);
+  EXPECT_FALSE(CheckUnit("kg/(m3-h)", "productivity_mass").ok);
+  EXPECT_TRUE(CheckUnit("mmol/(g-bar)", "henry_coefficient").ok);
 }
 
 TEST(Manifests, CheckUnitAcceptsWhatTheDecksUseAndRejectsNonsense) {
@@ -435,9 +501,9 @@ TEST(Manifests, ComponentsHaveFormulaAndMolarMass) {
   EXPECT_TRUE(co2.ideal_gas_heat_capacity);
 }
 
-// A structured layer's view lists the geometry its inputs give
-// (LayerGeometrySummary) as read-only {key, label, unit, value} entries; a
-// packed layer's list is empty. The particle diameter stays in a structured
+// A layer's view lists the geometry its inputs give (LayerGeometrySummary)
+// as read-only {key, label, unit, value} entries; a packed layer has the
+// void fraction, hydraulic diameter, a_v and dp / 2. The particle diameter stays in a structured
 // layer's values: the registry lists it (its path is kept for sweeps), and
 // the view lists every registry entry once.
 TEST_F(DeckViewTest, StructuredLayerViewCarriesDerivedGeometry) {
@@ -463,11 +529,21 @@ TEST_F(DeckViewTest, StructuredLayerViewCarriesDerivedGeometry) {
     bool has_dp = false;
     for (const auto& v : lv["values"].GetArray()) has_dp = has_dp || std::string(v["key"].GetString()) == "particle_diameter";
     EXPECT_TRUE(has_dp);
+    const LayerGeometry g = LayerGeometrySummary(layer, data.bed.GetArea());
     if (kind == "packed") {
-      EXPECT_TRUE(derived.empty());
+      const double eb = layer.eb_.Get(), dp = layer.particle_diameter_.Get();
+      const std::vector<std::pair<std::string, double>> packed = {
+          {"open_frontal_area", eb}, {"hydraulic_diameter", g.hydraulic_diameter},
+          {"specific_surface", 6.0 * (1.0 - eb) / dp}, {"diffusion_length", 0.5 * dp}};
+      EXPECT_EQ(derived.size(), packed.size());
+      for (const auto& [key, value] : packed) {
+        ASSERT_TRUE(derived.count(key)) << key;
+        EXPECT_NEAR((*derived[key])["value"].GetDouble(), value, 1e-12 * std::max(1.0, std::abs(value))) << key;
+      }
+      // 4 eb / a_v.
+      EXPECT_NEAR(g.hydraulic_diameter, 4.0 * eb / (6.0 * (1.0 - eb) / dp), 1e-15);
       continue;
     }
-    const LayerGeometry g = LayerGeometrySummary(layer, data.bed.GetArea());
     const std::vector<std::pair<std::string, double>> expected = {
         {"open_frontal_area", g.open_fraction},       {"hydraulic_diameter", g.hydraulic_diameter},
         {"specific_surface", g.specific_surface_area}, {"diffusion_length", g.diffusion_length},
@@ -490,7 +566,9 @@ TEST_F(DeckViewTest, StructuredLayerViewCarriesDerivedGeometry) {
 }
 
 // The model-kind manifest's layer_kinds: on every kind of the per-layer
-// closure families and on no other, each a LayerKinds tag.
+// closure families and of momentum (packed only: a structured layer does not
+// use it), and on no other, each a LayerKinds tag. The film correlations are
+// packed only too.
 TEST(Manifests, LayerClosureKindsListTheirLayerKinds) {
   rapidjson::Document m;
   Parse(m, ModelKindManifest());
@@ -499,13 +577,21 @@ TEST(Manifests, LayerClosureKindsListTheirLayerKinds) {
     const auto& kinds = m[ModelFamilyName(family)];
     for (const auto& k : kinds.GetArray()) {
       SCOPED_TRACE(std::string(ModelFamilyName(family)) + "." + k["tag"].GetString());
-      EXPECT_EQ(k.HasMember("layer_kinds"), LayerClosureFamily(family));
+      EXPECT_EQ(k.HasMember("layer_kinds"), LayerClosureFamily(family) || family == ModelFamily::Momentum);
       if (!k.HasMember("layer_kinds")) continue;
+      if (family == ModelFamily::Momentum) EXPECT_EQ(Write(k["layer_kinds"]), "[\"packed\"]");
       EXPECT_GT(k["layer_kinds"].Size(), 0u);
       for (const auto& lk : k["layer_kinds"].GetArray())
         EXPECT_NE(std::find(layer_kinds.begin(), layer_kinds.end(), lk.GetString()), layer_kinds.end())
             << lk.GetString();
     }
+  }
+  const auto& films = m["film_correlation"];
+  ASSERT_EQ(films.Size(), FilmCorrelationKinds().size());
+  for (rapidjson::SizeType i = 0; i < films.Size(); ++i) {
+    EXPECT_EQ(films[i]["tag"].GetString(), FilmCorrelationKinds()[i]);
+    EXPECT_NE(std::string(films[i]["label"].GetString()), FilmCorrelationKinds()[i]);
+    EXPECT_EQ(Write(films[i]["layer_kinds"]), "[\"packed\"]");
   }
 }
 
