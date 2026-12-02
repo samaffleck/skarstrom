@@ -46,7 +46,20 @@ namespace adsim {
     double p[8] = {0, 0, 0, 0, 0, 0, 0, 0};
     std::string component;  // the GAB kinds look up its saturation pressure
   };
+  // Throws std::invalid_argument for an isotherm IAST cannot mix (a
+  // water-coupled kind, or a Freundlich exponent below the floor below).
   PureIsothermRef ResolvePureIsotherm(IIsotherm* iso, const std::string& component);
+
+  // The smallest Freundlich exponent n (freundlich: 1/v; freundlich_c: n)
+  // the IAST mixing rule accepts. Below p0 = 1e-4 P a Freundlich term with
+  // n < 1 takes a continuation with a finite Henry slope (iast.cpp); that
+  // slope grows like e^(1/n), so a smaller n is refused rather than left to
+  // stall the integrator.
+  constexpr double kIastMinFreundlichExponent = 0.2;
+  // The deck-check message for a Freundlich isotherm of `component` with
+  // parameter values p (IsothermFields order) whose exponent is below
+  // kIastMinFreundlichExponent; empty when the kind or exponent is fine.
+  std::string IastFreundlichExponentError(IsothermType kind, const double* p, const std::string& component);
 
   // The same isotherm with its temperature-dependent factors resolved at T [K],
   // so loading, spreading pressure and its inverse need no exp calls.
@@ -80,7 +93,7 @@ namespace adsim {
   double InvertSpreadingPressure(const PureIsotherm& iso, double psi, double guess = 0.0);
 
   // lim_{P->0} q°/P [mol/(kg Pa)], the Henry constant; 0 for an inert and for
-  // an isotherm with an infinite initial slope (Freundlich, or a Sips term with
+  // an isotherm with an infinite initial slope (a Freundlich or Sips term with
   // n < 1 that SolveIast has not continued).
   double DiluteSlope(const PureIsotherm& iso);
 

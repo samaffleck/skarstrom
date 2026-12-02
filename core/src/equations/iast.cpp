@@ -15,6 +15,7 @@
 #include <cmath>
 #include <numbers>
 #include <limits>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -33,6 +34,7 @@ namespace adsim {
     //   dual-site Langmuir family              q = sum of two Langmuir terms          c0 = m1, c1 = B1, c2 = m2, c3 = B2
     //   FREUNDLICH                             q = (a P)^n                            c0 = a, c1 = n = 1/v
     //   FREUNDLICH_C                           q = K_f c^n = (K_f^(1/n) c)^n          c0 = K_f^(1/n) / (R T), c1 = n
+    //                                                                                 (trace in c2-c6)
     //   SIPS, SIPS_2, EXTENDED_SIPS_2,         q = qs z / (1 + z), z = (b P)^n        c0 = qs, c1 = b, c2 = n
     //     ARRHENIUS_SIPS,
     //     EXTENDED_LANGMUIR_FREUNDLICH                                                (trace in c3-c5)
@@ -213,6 +215,21 @@ namespace adsim {
 
   }  // namespace
 
+  std::string IastFreundlichExponentError(IsothermType kind, const double* p, const std::string& component) {
+    double n;
+    if (kind == IsothermType::FREUNDLICH) n = 1.0 / p[1];        // a, v
+    else if (kind == IsothermType::FREUNDLICH_C) n = p[1];       // K_f, n
+    else return {};
+    if (n >= kIastMinFreundlichExponent || !std::isfinite(n)) return {};
+    std::ostringstream ss;
+    ss << "the " << component << " isotherm (" << IsothermKindString(kind) << ") has the exponent n = " << n
+       << ", below " << kIastMinFreundlichExponent
+       << ", which the IAST mixing rule does not accept: its dilute continuation would need a Henry slope"
+          " too steep to integrate. Use a Sips isotherm (Freundlich is its low-loading limit) or the mixing"
+          " rule none";
+    return ss.str();
+  }
+
   PureIsothermRef ResolvePureIsotherm(IIsotherm* iso, const std::string& component) {
     PureIsothermRef ref;
     if (!iso) return ref;
@@ -232,6 +249,8 @@ namespace adsim {
     ref.kind = kind;
     ref.component = component;
     for (size_t i = 0; i < fields.size() && i < 8; ++i) ref.p[i] = fields[i].second->Get();
+    const std::string error = IastFreundlichExponentError(kind, ref.p, component);
+    if (!error.empty()) throw std::invalid_argument(error);
     return ref;
   }
 
@@ -504,6 +523,106 @@ namespace adsim {
       // n < 1, reported as 0 (no linear extension below y = 0).
       return c[2] == 1.0 ? c[0] * c[1] : 0.0;
     }
+    // ---- trace continuation of a Freundlich term with n < 1 (SolveIast) -------
+    //
+    // A power law q = q0 t^n (t = p / p0, q0 = (a p0)^n) has no continuation
+    // of the Sips form above: its spreading-pressure ratio psi(p0) / q0 = 1/n
+    // is the supremum of that family. Any bounded-slope continuation that keeps
+    // psi(p0) exact must rise above t^n somewhere, so below p0 = kIastTraceY0 P
+    // the term is a Langmuir term plus a Henry term,
+    //     q = q0 [A t / (1 + B t) + C t],
+    //     psi = q0 [A ln(1 + B t) / B + C t],
+    // with value, slope and spreading pressure matched at t = 1 (C1, and psi
+    // above p0 is the power law's own, so the solve is exact IAST for every
+    // y >= 1e-4 as for Sips). Value and slope give A = (1 - n)(1 + B)^2 / B and
+    // C = 1 - (1 - n)(1 + B) / B; the spreading pressure then fixes x = 1 + B by
+    //     h(x) = x [x ln x - (x - 1)] / (x - 1)^2 = 1 / n,
+    // h rising from 1/2 at x = 1 (through h(1/n) < 1/n, where C = 0) to
+    // infinity, so B exists for every 0 < n < 1 with A, C > 0: the loading is
+    // monotone with the finite Henry slope q0 (A + C) / p0 = q0 (1 + (1 - n) x) / p0
+    // (about 8 at n = 0.5, 48 at 0.3, 315 at 0.2: steep for small n, which
+    // is why IAST refuses n < kIastMinFreundlichExponent).
+    // Stored in c2 = p0, c3 = B, c4 = q0 A, c5 = q0 C, c6 = q0 (0 = none).
+    bool HasFreundlichTrace(const double* c) { return c[2] > 0.0; }
+
+    // h(e^u) - 1/n of the comment above, with xu - B by its series for small u.
+    double FreundlichTraceResidual(double u, double n) {
+      const double B = std::expm1(u), x = 1.0 + B;
+      const double d = u < 1e-3 ? u * u * (0.5 + u * (1.0 / 3 + u * (1.0 / 8 + u / 30))) : x * u - B;
+      return x * d / (B * B) - 1.0 / n;
+    }
+
+    // B of the continuation for exponent n in (0, 1), by the Illinois method in
+    // u = ln(1 + B) on [ln(1/n), 1/n + 3] (h(x) < ln x near its top). Returns
+    // false if it does not bracket or converge (the term is then left exact).
+    bool SolveFreundlichTrace(double n, double& B) {
+      if (!(n > 0.0 && n < 1.0)) return false;
+      double u_lo = std::log(1.0 / n), u_hi = 1.0 / n + 3.0;
+      double f_lo = FreundlichTraceResidual(u_lo, n), f_hi = FreundlichTraceResidual(u_hi, n);
+      if (!(f_lo < 0.0 && f_hi > 0.0)) return false;
+      int side = 0;
+      for (int it = 0; it < 200; ++it) {
+        const double u = (u_lo * f_hi - u_hi * f_lo) / (f_hi - f_lo);
+        const double fu = FreundlichTraceResidual(u, n);
+        if (std::abs(fu) <= 1e-15 / n || u_hi - u_lo <= 1e-15 * u) {
+          B = std::expm1(u);
+          return std::isfinite(B) && B > 0.0;
+        }
+        if (fu < 0.0) {
+          u_lo = u; f_lo = fu;
+          if (side == -1) f_hi *= 0.5;
+          side = -1;
+        } else {
+          u_hi = u; f_hi = fu;
+          if (side == 1) f_lo *= 0.5;
+          side = 1;
+        }
+      }
+      return false;
+    }
+
+    void ContinueFreundlichTerm(double* c, double p0) {
+      const double n = c[1], q0 = std::pow(c[0] * p0, n);
+      double B = 0.0;
+      if (!(q0 > 0.0 && std::isfinite(q0)) || !SolveFreundlichTrace(n, B)) return;
+      const double x = 1.0 + B;
+      c[2] = p0;
+      c[3] = B;
+      c[4] = q0 * (1.0 - n) * x * x / B;
+      c[5] = q0 * (1.0 - (1.0 - n) * x / B);
+      c[6] = q0;
+    }
+
+    double FreundlichLoading(const double* c, double P) {
+      if (HasFreundlichTrace(c) && P < c[2]) {
+        const double t = P / c[2];
+        return c[4] * t / (1.0 + c[3] * t) + c[5] * t;
+      }
+      return std::pow(c[0] * P, c[1]);
+    }
+    double FreundlichPsi(const double* c, double P) {
+      if (HasFreundlichTrace(c) && P < c[2]) {
+        const double t = P / c[2];
+        return c[4] * std::log1p(c[3] * t) / c[3] + c[5] * t;
+      }
+      return std::pow(c[0] * P, c[1]) / c[1];
+    }
+    double FreundlichInverse(const double* c, double psi) {
+      if (HasFreundlichTrace(c) && psi < c[6] / c[1]) {
+        // Newton in t on the increasing, concave psi(t) from t = 0: every
+        // iterate stays left of the root and rises to it.
+        double t = 0.0;
+        for (int it = 0; it < 100; ++it) {
+          const double f = c[4] * std::log1p(c[3] * t) / c[3] + c[5] * t - psi;
+          const double dt = -f / (c[4] / (1.0 + c[3] * t) + c[5]);
+          t += dt;
+          if (std::abs(dt) <= 1e-16 * t) break;
+        }
+        return std::min(t, 1.0) * c[2];
+      }
+      return std::pow(c[1] * psi, 1.0 / c[1]) / c[0];
+    }
+
     // Whether the term has an infinite Henry slope and no continuation yet,
     // and setting one below p0 (left exact if SolveSipsTrace fails).
     bool SipsTermNeedsTrace(const double* c, const double* tr) { return c[2] < 1.0 && !HasSipsTrace(tr); }
@@ -531,7 +650,7 @@ namespace adsim {
         const double B1P = c[1] * P, B2P = c[3] * P;
         return c[0] * B1P / (1.0 + B1P) + c[2] * B2P / (1.0 + B2P);
       }
-      case Family::Freundlich: return std::pow(c[0] * P, c[1]);
+      case Family::Freundlich: return FreundlichLoading(c, P);
       case Family::Sips: return SipsTermLoading(c, c + 3, P);
       case Family::DualSiteSips: return SipsTermLoading(c, c + 6, P) + SipsTermLoading(c + 3, c + 9, P);
       case Family::AntiLangmuir: return c[0] * P / (1.0 - c[1] * P);
@@ -560,7 +679,7 @@ namespace adsim {
       case Family::Henry: return c[0] * P;
       case Family::Langmuir: return c[0] * std::log1p(c[1] * P);
       case Family::DualSiteLangmuir: return c[0] * std::log1p(c[1] * P) + c[2] * std::log1p(c[3] * P);
-      case Family::Freundlich: return std::pow(c[0] * P, c[1]) / c[1];
+      case Family::Freundlich: return FreundlichPsi(c, P);
       case Family::Sips: return SipsTermPsi(c, c + 3, P);
       case Family::DualSiteSips: return SipsTermPsi(c, c + 6, P) + SipsTermPsi(c + 3, c + 9, P);
       case Family::AntiLangmuir: {
@@ -593,7 +712,7 @@ namespace adsim {
       case Family::Inert: return kInf;  // never reached at any pressure
       case Family::Henry: return psi / c[0];
       case Family::Langmuir: return std::expm1(psi / c[0]) / c[1];
-      case Family::Freundlich: return std::pow(c[1] * psi, 1.0 / c[1]) / c[0];
+      case Family::Freundlich: return FreundlichInverse(c, psi);
       case Family::Sips:
         if (HasSipsTrace(c + 3)) {
           const SipsTrace t = SipsTraceOf(c, c + 3);
@@ -633,7 +752,9 @@ namespace adsim {
       case Family::Henry: return c[0];
       case Family::Langmuir: return c[0] * c[1];
       case Family::DualSiteLangmuir: return c[0] * c[1] + c[2] * c[3];
-      case Family::Freundlich: return power_law(c[0], c[1]);
+      case Family::Freundlich:
+        if (HasFreundlichTrace(c)) return (c[4] + c[5]) / c[2];
+        return power_law(c[0], c[1]);
       case Family::Sips: return SipsTermDiluteSlope(c, c + 3);
       case Family::DualSiteSips: return SipsTermDiluteSlope(c, c + 6) + SipsTermDiluteSlope(c + 3, c + 9);
       case Family::AntiLangmuir: return c[0];
@@ -652,15 +773,17 @@ namespace adsim {
 
   IastResult SolveIast(const PureIsotherm* isos, int n, double P, const double* y, double* q,
                        IastScratch& scratch, double psi_guess) {
-    // A Sips term with n < 1 (Sips family, or either dual-site Sips site)
-    // takes the trace continuation below kIastTraceY0 * P (see
-    // SolveSipsTrace); every other isotherm is used as prepared.
+    // A Sips term with n < 1 (Sips family, or either dual-site Sips site) and
+    // a Freundlich term with n < 1 take their trace continuations below
+    // kIastTraceY0 * P (SolveSipsTrace, SolveFreundlichTrace); every other
+    // isotherm is used as prepared.
     auto steep = [](const PureIsotherm& iso) {
       if (iso.kind == IsothermType::INERT) return false;
       const double* c = iso.c;
       switch (FamilyOf(iso.kind)) {
         case Family::Sips: return SipsTermNeedsTrace(c, c + 3);
         case Family::DualSiteSips: return SipsTermNeedsTrace(c, c + 6) || SipsTermNeedsTrace(c + 3, c + 9);
+        case Family::Freundlich: return c[1] < 1.0 && !HasFreundlichTrace(c);
         default: return false;
       }
     };
@@ -676,6 +799,8 @@ namespace adsim {
       double* c = iso.c;
       if (FamilyOf(iso.kind) == Family::Sips) {
         ContinueSipsTerm(c, c + 3, p0);
+      } else if (FamilyOf(iso.kind) == Family::Freundlich) {
+        ContinueFreundlichTerm(c, p0);
       } else {
         if (SipsTermNeedsTrace(c, c + 6)) ContinueSipsTerm(c, c + 6, p0);
         if (SipsTermNeedsTrace(c + 3, c + 9)) ContinueSipsTerm(c + 3, c + 9, p0);
