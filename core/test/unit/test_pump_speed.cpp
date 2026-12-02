@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <filesystem>
 #include <string>
 #include <utility>
@@ -164,6 +165,8 @@ TEST(PumpSpeed, LimitsTheOpeningFlowOfAConstantPowerPump) {
   Build(limited, std::to_string(S));
   const PumpRun s = RunColumn(limited, S);
 
+  std::printf("[PUMPSPEED] peak flow free %.4g limited %.4g mol/s; peak ratio %.4f; max power %.4g W; moles %.4g / %.4g; end P %.4g / %.4g Pa\n",
+              f.peak_flow, s.peak_flow, s.peak_ratio, s.max_power, f.moles, s.moles, f.end_pressure, s.end_pressure);
   EXPECT_LE(s.peak_ratio, 1.0 + 1e-6);
   EXPECT_GT(s.peak_ratio, 0.9);  // the speed is reached
   EXPECT_GT(f.peak_flow, 10 * s.peak_flow) << "free " << f.peak_flow << " limited " << s.peak_flow;
