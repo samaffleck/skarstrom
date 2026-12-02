@@ -854,6 +854,11 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
             for f in ("heat_transfer_coefficient", "exchanger_area_per_volume", "exchanger_heat_transfer_coefficient"):
                 if f"{mp}.{f}" in paths:
                     w(f"{v}.medium.{f} = {_literal(sim, f'{mp}.{f}')}")
+        # A step that ends on a bed-end pressure.
+        ep = f"step[{s['id']}].end_condition"
+        if f"{ep}.enabled" in paths and sim.get(f"{ep}.enabled"):
+            w(f"{v}.end_on_pressure({_literal(sim, ep + '.pressure')}, "
+              f"location={_literal(sim, ep + '.location')}, direction={_literal(sim, ep + '.direction')})")
     for rv, names in scoped:
         w(f"{rv}.set_steps({names!r})")
     for a_id, b_id in d["connections"]:

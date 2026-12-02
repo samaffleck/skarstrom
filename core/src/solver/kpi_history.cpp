@@ -428,7 +428,7 @@ namespace adsim {
         f_key = AllEndpointInflow(eq_log, b_log, cycle, rx.key_reactant);
       }
       const double extent = rx.basis == SpaceTimeYieldBasis::BED_VOLUME ? PackedBedVolume(eq_log.GetDomain()) : CatalystMass(eq_log);
-      sty_denominator = eq_log.sys_data.total_cycle_time * extent;
+      sty_denominator = eq_log.sys_data.CycleTime(cycle) * extent;
       peak = CyclePeakTemperature(eq_log, cycle);
     }
 

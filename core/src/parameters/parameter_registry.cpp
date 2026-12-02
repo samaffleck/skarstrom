@@ -701,6 +701,25 @@ namespace adsim {
         Emplace(ep + ".power", ea + ".power", "cycle", sub, "energy source power", "W", source.power_, -1e4, 1e4);
       }
       AddHeatingMedium(step.heating_medium_, sp, sa, step.step_name_);
+      AddEndCondition(step.end_condition_, sp, sa, step.step_name_);
+    }
+
+    // The step's end on a bed-end pressure: step[ID].end_condition.enabled,
+    // .location (top, bottom), .direction (auto, rising, falling) and
+    // .pressure. While enabled, step[ID].time is the step's maximum time.
+    // Listed for every step, enabled or not, so a sweep or the CLI can switch
+    // it on.
+    void AddEndCondition(StepEndCondition& end, const std::string& sp, const std::string& sa,
+                         const std::string& step_name) {
+      const EndpointScope es{sp + ".end_condition", sa + ".end_condition", step_name + ", end condition"};
+      EmplaceBool(es.path + ".enabled", es.alias + ".enabled", "cycle", es.subcategory, "end on pressure enabled",
+                  end.enabled_);
+      EmplaceEnum(es.path + ".location", es.alias + ".location", "cycle", es.subcategory,
+                  "end pressure bed end", end.location_, "top,bottom");
+      EmplaceEnum(es.path + ".direction", es.alias + ".direction", "cycle", es.subcategory,
+                  "end pressure crossing direction", end.direction_, "auto,rising,falling");
+      Emplace(es.path + ".pressure", es.alias + ".pressure", "cycle", es.subcategory, "end pressure", "Pa",
+              end.pressure_, 1e3, 1e7);
     }
 
     // The heating medium (jacket) on the wall's outer face during a step:
