@@ -21,7 +21,7 @@ pip install skarstrom
 pip install "skarstrom[examples]"   # also pandas, matplotlib, scipy and Jupyter
 ```
 
-For the development version, build it from a checkout (Python 3.10+, CMake 3.15+, a C++20 compiler):
+For the development version, build it from a checkout (Python 3.11+, CMake 3.15+, a C++20 compiler):
 
 <!-- no-run: builds from source -->
 ```bash
