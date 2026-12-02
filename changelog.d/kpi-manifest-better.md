@@ -1,0 +1,2 @@
+### Added — KPI manifest: the better direction of each KPI
+- The KPI manifest (`KpiManifest()`, `sk.kpi_manifest()`) gives a `better` field for each KPI: `higher` (purity, recovery, productivity, yield), `lower` (energy per product, carbon use rate, peak temperature) or `none` (positions, times, balance terms). A `trapezoid_*` diagnostic has the direction of its KPI. Study plots and Pareto fronts can read the direction from the engine.
