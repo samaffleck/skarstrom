@@ -14,8 +14,9 @@
 //                        description, family, and the reaction KPIs
 //   UnitManifest()       the unit categories with their SI unit and suggested
 //                        display units, each resolved by the unit parser
-//                        (factor, offset), the parser's own symbol overrides
-//                        and syntax; CheckUnit() checks any unit text
+//                        (factor, offset) and with its display form, the
+//                        parser's own symbol overrides and syntax;
+//                        CheckUnit() checks any unit text
 //   WarningManifest()    the advisory warnings: run-start deck warnings and
 //                        end-of-run operating limits, their switch in the
 //                        deck's settings, default and message template
@@ -95,7 +96,18 @@ namespace adsim {
   // `expected_category` (a snake_case UnitCategory name such as "pressure"),
   // a unit of another category fails too. "" and "-" are dimensionless.
   UnitCheck CheckUnit(const std::string& text, const std::string& expected_category = "");
+  // The unit categories, then the parameter and KPI unit categories that are
+  // not user-variable categories (variable_category false: inverse_pressure,
+  // henry_coefficient, molar_volume, ldf2_rate_constant,
+  // molar_heat_capacity, power, productivity_mass, productivity_volume).
+  // CheckUnit places a unit of their dimension in them.
   std::string UnitManifest(const ManifestOptions& options = {});
+  // A unit's display form: exponents as superscripts (m3 -> m³, s^-1 ->
+  // s⁻¹), a product as a middle dot (W/(m2-K) -> W/(m²·K), Pa.s -> Pa·s),
+  // degC / degF -> °C / °F and the micro prefix u -> µ (um -> µm). UTF-8.
+  // For display only: the parser reads both forms, but a manifest's
+  // `symbol` is the canonical text.
+  std::string UnitDisplay(const std::string& text);
 
   // ---- warnings --------------------------------------------------------------
 

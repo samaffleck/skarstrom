@@ -83,6 +83,13 @@ def test_check_unit():
     for cat in units["categories"]:
         for u in cat["units"]:
             assert sk.check_unit(u["symbol"], cat["key"])["ok"], u["symbol"]
+            assert u["display"] == sk.unit_display(u["symbol"])
+    extra = {c["key"]: c for c in units["categories"] if not c["variable_category"]}
+    assert {"inverse_pressure", "henry_coefficient", "molar_volume", "ldf2_rate_constant",
+            "molar_heat_capacity", "power", "productivity_mass", "productivity_volume"} <= set(extra)
+    assert extra["molar_volume"]["si_display"] == "m\u00b3/mol"
+    assert sk.check_unit("1/bar")["category"] == "inverse_pressure"
+    assert sk.unit_display("W/(m2-K)") == "W/(m\u00b2\u00b7K)"
 
 
 def test_warning_and_component_manifests():

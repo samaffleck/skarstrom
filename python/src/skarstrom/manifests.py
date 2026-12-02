@@ -33,6 +33,7 @@ __all__ = [
     "example_manifest",
     "kpi_manifest",
     "series_manifest",
+    "unit_display",
     "unit_manifest",
     "warning_manifest",
 ]
@@ -60,10 +61,20 @@ def series_manifest() -> Dict[str, Any]:
 
 
 def unit_manifest() -> Dict[str, Any]:
-    """Unit categories (``key``, ``name``, ``si_unit``, suggested ``units`` with ``factor`` and
-    ``offset`` from the engine's unit parser), the parser's symbol ``overrides`` and ``syntax``
-    notes. Any unit the parser accepts can be used; check one with :func:`check_unit`."""
+    """Unit categories (``key``, ``name``, ``si_unit``, ``si_display``, ``variable_category``,
+    suggested ``units`` with ``symbol``, ``display``, ``factor`` and ``offset`` from the engine's
+    unit parser), the parser's symbol ``overrides`` and ``syntax`` notes. The categories with
+    ``variable_category`` false hold parameter and KPI units a user variable cannot take
+    (``inverse_pressure``, ``henry_coefficient``, ``molar_volume``, ``ldf2_rate_constant``,
+    ``molar_heat_capacity``, ``power``, ``productivity_mass``, ``productivity_volume``). Any unit
+    the parser accepts can be used; check one with :func:`check_unit`."""
     return json.loads(_core.unit_manifest())
+
+
+def unit_display(unit: str) -> str:
+    """The display form of unit text: superscript exponents, a middle dot for a product,
+    ``°C`` and ``µ`` (``unit_display("W/(m2-K)") == "W/(m²·K)"``)."""
+    return _core.unit_display(unit)
 
 
 def check_unit(unit: str, category: Optional[str] = None) -> Dict[str, Any]:

@@ -346,16 +346,34 @@ TEST(Manifests, SuggestedUnitsParseIntoTheirCategory) {
   rapidjson::Document doc;
   Parse(doc, UnitManifest());
   ASSERT_TRUE(doc["categories"].IsArray());
-  EXPECT_EQ(doc["categories"].Size(), build::VariableCategoryKinds().size());
+  // The user-variable categories, in the builder's order, then the others.
+  std::vector<std::string> variable_categories;
+  std::set<std::string> keys;
+  for (const auto& c : doc["categories"].GetArray()) {
+    EXPECT_TRUE(keys.insert(c["key"].GetString()).second) << c["key"].GetString();
+    if (c["variable_category"].GetBool()) variable_categories.emplace_back(c["key"].GetString());
+    else EXPECT_EQ(variable_categories.size(), build::VariableCategoryKinds().size()) << c["key"].GetString();
+  }
+  EXPECT_EQ(variable_categories, build::VariableCategoryKinds());
+  for (const char* k : {"inverse_pressure", "henry_coefficient", "molar_volume", "ldf2_rate_constant",
+                        "molar_heat_capacity", "power", "productivity_mass", "productivity_volume"})
+    EXPECT_TRUE(keys.count(k)) << k;
   size_t units = 0;
   for (const auto& c : doc["categories"].GetArray()) {
     const std::string key = c["key"].GetString();
+    EXPECT_TRUE(c["si_display"].IsString()) << key;
     for (const auto& u : c["units"].GetArray()) {
       ++units;
       const std::string symbol = u["symbol"].GetString();
       const UnitCheck check = CheckUnit(symbol, key);
       EXPECT_TRUE(check.ok) << key << ": " << symbol << " " << check.message;
       EXPECT_TRUE(u["factor"].IsNumber()) << symbol;
+      // The display form parses to the same unit.
+      const std::string display = u["display"].GetString();
+      const UnitCheck shown = CheckUnit(display, key);
+      EXPECT_TRUE(shown.ok) << key << ": " << display << " " << shown.message;
+      EXPECT_DOUBLE_EQ(shown.factor, check.factor) << display;
+      EXPECT_DOUBLE_EQ(shown.offset, check.offset) << display;
     }
     // The SI unit of the category is a suggested unit too.
     const std::string si = c["si_unit"].GetString();
@@ -363,6 +381,54 @@ TEST(Manifests, SuggestedUnitsParseIntoTheirCategory) {
   }
   EXPECT_GT(units, 60u);
   for (const auto& o : doc["overrides"].GetArray()) EXPECT_TRUE(CheckUnit(o["symbol"].GetString()).ok);
+}
+
+TEST(Manifests, UnitDisplayForms) {
+  EXPECT_EQ(UnitDisplay("m3/s"), "m\xC2\xB3/s");
+  EXPECT_EQ(UnitDisplay("W/(m2-K)"), "W/(m\xC2\xB2\xC2\xB7K)");
+  EXPECT_EQ(UnitDisplay("W/m2-K"), "W/m\xC2\xB2\xC2\xB7K");
+  EXPECT_EQ(UnitDisplay("Pa.s"), "Pa\xC2\xB7s");
+  EXPECT_EQ(UnitDisplay("s^-1"), "s\xE2\x81\xBB\xC2\xB9");
+  EXPECT_EQ(UnitDisplay("degC"), "\xC2\xB0" "C");
+  EXPECT_EQ(UnitDisplay("um"), "\xC2\xB5m");
+  EXPECT_EQ(UnitDisplay("ug/L"), "\xC2\xB5g/L");
+  EXPECT_EQ(UnitDisplay("1/Pa"), "1/Pa");
+  EXPECT_EQ(UnitDisplay("kg/(mol-s)"), "kg/(mol\xC2\xB7s)");
+  EXPECT_EQ(UnitDisplay("-"), "-");
+  EXPECT_EQ(UnitDisplay(""), "");
+  EXPECT_EQ(UnitDisplay("mol/mol"), "mol/mol");
+  EXPECT_EQ(UnitDisplay("Nm3/h"), "Nm\xC2\xB3/h");
+}
+
+TEST(Manifests, EveryModelKindParameterUnitHasACategory) {
+  // The units of the model-kind parameters (isotherms, rate models, pumps...)
+  // and of the KPIs each parse into a named category of the unit manifest;
+  // only the pump polynomials' 1/Pa^n and W/Pa^n (n > 1) are custom. A
+  // profile parameter's "@" is the unit of the profiled quantity.
+  rapidjson::Document doc;
+  Parse(doc, UnitManifest());
+  std::set<std::string> keys;
+  for (const auto& c : doc["categories"].GetArray()) keys.insert(c["key"].GetString());
+  std::set<std::string> custom;
+  auto check = [&](const std::string& unit, const std::string& where) {
+    const UnitCheck c = CheckUnit(unit);
+    ASSERT_TRUE(c.ok) << where << ": " << unit << " " << c.message;
+    EXPECT_TRUE(keys.count(c.category)) << where << ": " << unit << " -> " << c.category;
+    if (c.category == "custom") custom.insert(unit);
+  };
+  for (ModelFamily family : AllModelFamilies())
+    for (const KindDescriptor& k : KindDescriptors(family))
+      for (const KindParameter& p : k.parameters)
+        if (p.unit != "@") check(p.unit, k.tag + "." + p.name);
+  for (const auto& k : KpiDefinitions()) check(k.unit, k.key);
+  EXPECT_EQ(custom, (std::set<std::string>{"1/Pa^2", "1/Pa^3", "1/Pa^4", "1/Pa^5", "W/Pa^2", "W/Pa^3", "W/Pa^4",
+                                            "W/Pa^5"}));
+  EXPECT_EQ(CheckUnit("1/bar").category, "inverse_pressure");
+  EXPECT_EQ(CheckUnit("m3/mol").category, "molar_volume");
+  EXPECT_EQ(CheckUnit("kW").category, "power");
+  EXPECT_TRUE(CheckUnit("kg/(kg-h)", "productivity_mass").ok);
+  EXPECT_FALSE(CheckUnit("kg/(m3-h)", "productivity_mass").ok);
+  EXPECT_TRUE(CheckUnit("mmol/(g-bar)", "henry_coefficient").ok);
 }
 
 TEST(Manifests, CheckUnitAcceptsWhatTheDecksUseAndRejectsNonsense) {

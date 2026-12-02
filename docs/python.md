@@ -280,6 +280,7 @@ The manifests are read once per process:
 ```python
 sk.kpi_manifest()          # KPI key, label, unit, family, description (the KPIRecord fields)
 sk.unit_manifest()         # unit categories and suggested units; sk.check_unit("kPa", "pressure")
+sk.unit_display("W/(m2-K)") # "W/(m²·K)": a unit's display form (New in 0.19)
 sk.warning_manifest()      # advisory warnings; each one's switch is a settings.warn_* path
 sk.component_manifest()    # formula, molar mass, CAS, heat-capacity source, aliases
 sk.component_aliases()     # {"CO2": "CarbonDioxide", ...}: the names the typed objects accept
