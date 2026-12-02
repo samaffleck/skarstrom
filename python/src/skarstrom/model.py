@@ -1606,7 +1606,9 @@ class Fluid(_Node):
     """"constant" (adsorbed_heat_capacity per component) or "gas_phase" (equal to the gas phase)."""
     heat_of_adsorption_convention = Choice()
     """Heats of adsorption are "isosteric" heats, follow the "internal_energy" convention, or are -dU with the
-    isosteric heat -dU + R*T at the local temperature ("isosteric_rt")."""
+    isosteric heat -dU + R*T at the local temperature ("isosteric_rt"), or the same plus the sensible-heat
+    difference (Cpg_m - Cpa) T between the local gas mixture and the adsorbed component ("isosteric_rt_sensible",
+    Ward & Pini 2022, Eq. A4; new in 0.19)."""
     gas_heat_capacity_mode = Choice()
     """"ideal_gas" (ideal-gas Cp0(T) of each component at the local temperature; "coolprop" is accepted as its former name) or "constant" (gas_heat_capacity per component)."""
     viscosity_mode = Choice()

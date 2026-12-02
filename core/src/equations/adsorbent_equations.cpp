@@ -117,8 +117,11 @@ namespace adsim {
     // dH for the ISOSTERIC convention (dH is the isosteric heat q_st);
     // dH - Cpa*T for the INTERNAL_ENERGY convention (Haghpanah/Ward), which
     // adds the adsorbed-phase sensible-enthalpy transfer term; dH + R*T for
-    // the ISOSTERIC_RT convention (dH is -dU, q_st = -dU + R*T). T is the
-    // temperature of the adsorbed phase (fluid T in LTE, solid Ts in LTNE).
+    // the ISOSTERIC_RT convention (dH is -dU, q_st = -dU + R*T); and
+    // dH + R*T + (Cpg_m - Cpa)*T for ISOSTERIC_RT_SENSIBLE (Ward & Pini 2022,
+    // Eq. A4), with Cpg_m the molar heat capacity of the local gas mixture.
+    // T is the temperature of the adsorbed phase (fluid T in LTE, solid Ts in
+    // LTNE).
     // See HeatOfAdsorptionConvention in fluid.h. Shared by the energy
     // residuals and the logged component energy source so the two agree.
     // Axial position of the centre of cell n [m], from the bottom bed-end face
@@ -174,10 +177,13 @@ namespace adsim {
       return (it != map.end() && it->second) ? &it->second : nullptr;
     }
 
-    inline double AdsorptionHeat(double dH, double Cpa, double T, HeatOfAdsorptionConvention convention) {
+    inline double AdsorptionHeat(double dH, double Cpa, double T, HeatOfAdsorptionConvention convention,
+                                 double Cpg_molar = 0.0) {
       switch (convention) {
         case HeatOfAdsorptionConvention::INTERNAL_ENERGY: return dH - Cpa * T;
         case HeatOfAdsorptionConvention::ISOSTERIC_RT: return dH + constants::kIdealGasConstant * T;
+        case HeatOfAdsorptionConvention::ISOSTERIC_RT_SENSIBLE:
+          return dH + constants::kIdealGasConstant * T + (Cpg_molar - Cpa) * T;
         case HeatOfAdsorptionConvention::ISOSTERIC: break;
       }
       return dH;
@@ -495,6 +501,7 @@ namespace adsim {
 
     // heat = dH (ISOSTERIC) or dH - Cpa*T (INTERNAL_ENERGY); see AdsorptionHeat.
     const HeatOfAdsorptionConvention hoa_convention = fluid.heat_of_adsorption_convention_;
+    const auto& Mr = state.molar_mass.var;  // [kg/mol]; Cpg * Mr is the molar gas heat capacity
 
     // Manufactured energy source [W/m3] (verification hook).
     const auto& mms_energy = udata->manufactured_sources_.energy;
@@ -532,7 +539,8 @@ namespace adsim {
       double Se = 0.0;
       for (const auto& ca : cell_ads[i]) {
         for (const auto& t : state.GetEnergyTerms(ca.id)) {
-          const double heat = AdsorptionHeat((*t.heat_of_adsorption)[i], t.HeatCapacity(T[i]), T[i], hoa_convention);
+          const double heat = AdsorptionHeat((*t.heat_of_adsorption)[i], t.HeatCapacity(T[i]), T[i], hoa_convention,
+                                             Cpg[i] * Mr[i]);
           Se += heat * ca.bulk_density * (*t.loading_rate)[i];
         }
       }
@@ -767,7 +775,8 @@ namespace adsim {
         for (const auto& t : state.GetEnergyTerms(ca.id)) {
           const double Cpa = t.HeatCapacity(Ts[i]);
           ads_heat_cap += ca.bulk_density * Cpa * (*t.loading)[i];
-          const double heat = AdsorptionHeat((*t.heat_of_adsorption)[i], Cpa, Ts[i], hoa_convention);
+          const double heat = AdsorptionHeat((*t.heat_of_adsorption)[i], Cpa, Ts[i], hoa_convention,
+                                             state.heat_capacity.var[i] * state.molar_mass.var[i]);
           Se += heat * ca.bulk_density * (*t.loading_rate)[i];
         }
       }
@@ -2350,7 +2359,10 @@ namespace adsim {
     // solid temperature in LTNE (UpdateSolidTemperature).
     const auto& fluid = udata->fluid;
     const HeatOfAdsorptionConvention hoa_convention = fluid.heat_of_adsorption_convention_;
-    const bool internal_energy = hoa_convention == HeatOfAdsorptionConvention::INTERNAL_ENERGY;
+    const bool needs_cpa = hoa_convention == HeatOfAdsorptionConvention::INTERNAL_ENERGY ||
+                           hoa_convention == HeatOfAdsorptionConvention::ISOSTERIC_RT_SENSIBLE;
+    const auto& Cpg = state.heat_capacity.var;
+    const auto& Mr = state.molar_mass.var;
     const auto& T_ads =
       (udata->bed.equations_.thermal_equilibrium_mode_ == ThermalEquilibriumMode::NON_LOCAL)
         ? state.solid_temperature.var
@@ -2379,8 +2391,8 @@ namespace adsim {
       double s = 0.0;
       for (const auto& ca : cell_ads[n]) {
         const Term& t = term_of(ca.id);
-        const double Cpa = internal_energy ? fluid.AdsorbedPhaseHeatCapacity(component, T_ads[n]) : 0.0;
-        const double heat = AdsorptionHeat((*t.dH)[n], Cpa, T_ads[n], hoa_convention);
+        const double Cpa = needs_cpa ? fluid.AdsorbedPhaseHeatCapacity(component, T_ads[n]) : 0.0;
+        const double heat = AdsorptionHeat((*t.dH)[n], Cpa, T_ads[n], hoa_convention, Cpg[n] * Mr[n]);
         s += heat * ca.bulk_density * (*t.ddt_q)[n];
       }
       Sei[n] = s;

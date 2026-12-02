@@ -335,16 +335,25 @@ namespace adsim {
   //                     adsorbed phase; source is rho_b * (-dU + R*T) * dq/dt
   //                     (PEESEgroup / Yancy-Caballero 2020, whose energy balance
   //                     writes the source as -(dU - R*T)).
+  //   ISOSTERIC_RT_SENSIBLE - the supplied value is -dU, and the source also
+  //                     carries the sensible-heat difference between the local
+  //                     gas mixture and the adsorbed component:
+  //                     rho_b * (-dU + R*T + (Cpg_m - Cpa) * T) * dq/dt, with
+  //                     Cpg_m the molar heat capacity of the gas mixture in the
+  //                     cell (Ward & Pini 2022, Eq. A4, which writes the gas
+  //                     enthalpy as omega_g C_p,g T). New in 0.19.
   enum class HeatOfAdsorptionConvention {
     ISOSTERIC,
     INTERNAL_ENERGY,
-    ISOSTERIC_RT
+    ISOSTERIC_RT,
+    ISOSTERIC_RT_SENSIBLE
   };
 
   static const char* HeatOfAdsorptionConventionList[] = {
     "Isosteric",
     "Internal energy",
-    "Isosteric from -dU + RT"
+    "Isosteric from -dU + RT",
+    "-dU + RT with the gas and adsorbed sensible heats"
   };
 
   // Source of the pure-component gas heat capacities C_p,i.

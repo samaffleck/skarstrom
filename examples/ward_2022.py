@@ -45,11 +45,11 @@ SITE2_CAPACITY = 6.04           # q_s,2 [mol/kg], Table 2
 DISPERSION_FACTOR = 4.0         # multiplies Eq. 4, Sect. 3.2
 FLOW_RATES = {
     "50":  dict(feed_flow=50 * u.cm**3 / u.min,  internal_htc=77.5 * u.W / (u.m**2 * u.K),
-                ldf=4.930 / u.s, axial_conductivity=0.09363 * u.W / (u.m * u.K)),
+                ldf=44.94 / u.s, axial_conductivity=0.09363 * u.W / (u.m * u.K)),
     "100": dict(feed_flow=100 * u.cm**3 / u.min, internal_htc=57.9 * u.W / (u.m**2 * u.K),
-                ldf=5.257 / u.s, axial_conductivity=0.1038 * u.W / (u.m * u.K)),
+                ldf=47.04 / u.s, axial_conductivity=0.1038 * u.W / (u.m * u.K)),
     "200": dict(feed_flow=200 * u.cm**3 / u.min, internal_htc=45.2 * u.W / (u.m**2 * u.K),
-                ldf=5.635 / u.s, axial_conductivity=0.1240 * u.W / (u.m * u.K)),
+                ldf=49.76 / u.s, axial_conductivity=0.1240 * u.W / (u.m * u.K)),
 }
 DECKS = {q: f"Ward2022_Q{q}ccm" for q in FLOW_RATES}   # the shipped deck of each case
 Z_TC = 0.0715  # thermocouple position [m]
@@ -60,7 +60,7 @@ SPEED = {"50": "low", "100": "medium", "200": "high"}
 def paper_dispersion(feed_flow) -> float:
     """Ward & Pini's dispersion coefficient [m2/s] for one feed flow:
     DISPERSION_FACTOR x (0.7 D_m + v_F r_p) (Eq. 4 and Sect. 3.2)."""
-    Dm, rp, Di, eb = 0.605e-5, 1.5e-3, 0.0189, 0.456
+    Dm, rp, Di, eb = 6.05e-5, 1.5e-3, 0.0189, 0.456  # D_m: Table 1's 0.605e-5, corrected (see the C++ test)
     # Computed exactly as the paper test that writes the shipped decks does (PaperDispersion in
     # core/test/papers/ward_2022/ward_2022.cpp): the engine's pi (adsim::constants::kPI, 15 digits,
     # not math.pi) and the same operation order. A built case then has the deck's dispersion to the
@@ -90,8 +90,8 @@ def add_activated_carbon(sim: sk.Simulation, ldf) -> sk.Adsorbent:
     # Linear driving force; the paper's CO2 coefficient (Eqs. 6-7: film and macropore resistances).
     ads.set_rate_model("CarbonDioxide", "ldf", "constant", k=ldf)
     ads.set_rate_model("Helium", "ldf", "constant", k=0 / u.s)
-    # -dU_1 of Table 2; with the isosteric_rt convention the engine releases -dU + R T at the
-    # local temperature, as the paper's energy balance does (Eq. A4).
+    # -dU_1 of Table 2; with the isosteric_rt_sensible convention the engine releases
+    # -dU + R T + (Cp_gas - Cp_ads) T at the local state, as the paper's energy balance does (Eq. A4).
     ads.heat_of_adsorption["CarbonDioxide"] = 29980.0 * u.J / u.mol
     ads.heat_of_adsorption["Helium"] = 0 * u.J / u.mol
     return ads
@@ -111,7 +111,7 @@ def build(case: str) -> sk.Simulation:
     sim.add_component("CarbonDioxide")
     sim.add_component("Helium")                                # the CO2/He experiment (Sect. 2)
     sim.fluid.adsorbed_heat_capacity_mode = "constant"
-    sim.fluid.heat_of_adsorption_convention = "isosteric_rt"
+    sim.fluid.heat_of_adsorption_convention = "isosteric_rt_sensible"
     sim.fluid.adsorbed_heat_capacity["CarbonDioxide"] = 36.96 * u.J / (u.mol * u.K)
     sim.fluid.adsorbed_heat_capacity["Helium"] = 0 * u.J / (u.mol * u.K)
     # Table 1: one constant 840 J/(kg K) for the gas, given to each component per mole with its

@@ -64,15 +64,22 @@ namespace adsim {
     constexpr double kDispersionFactor = 4.0;   // multiplies Eq. 4, Sect. 3.2
     constexpr double kHin50 = 77.5, kHin100 = 57.9, kHin200 = 45.2;  // h_in [W/(m2 K)], Table 6
 
+    // D_m of CO2 in helium. Table 1 prints 0.605e-5 m2/s, about a tenth of the
+    // binary diffusivity at 293 K and 1 bar (Chapman-Enskog: 5.86e-5 m2/s); the
+    // decks use 0.605e-4 m2/s, the value Table 1 most likely meant (owner
+    // decision 2026-12-02; README "D_m").
+    constexpr double kDm = 6.05e-5;  // [m2/s]
+
     // The paper's LDF coefficient, Eqs. 6-7 with the constants of Table 1:
     // 1/k = r_p/(3 k_f) + tau_p r_p^2/(15 eps_p D_m), k_f = Sh D_m/(2 r_p),
     // Sh = 2 + 1.1 Sc^(1/3) Re^0.6, Re = 2 r_p u_s rho/mu, Sc = mu/(rho D_m),
-    // rho = the CO2 density at p_F, T_F. Gives 4.93 / 5.26 / 5.64 1/s.
+    // rho = the CO2 density at p_F, T_F. Gives 44.94 / 47.04 / 49.76 1/s with
+    // the corrected D_m (4.93 / 5.26 / 5.64 with Table 1's printed value).
     // The decks store both values to 4 significant figures (kPaperLdf,
     // kPaperAxialConductivity), so that examples/ward_2022.py can give the same
     // numbers to the last bit; PaperValuesMatchTheirFormulas checks them.
     double PaperLdfFormula(double flow_ccm) {
-      const double R = 8.314462618, rp = 1.5e-3, Di = 0.0189, Dm = 0.605e-5, mu = 1.72e-5;
+      const double R = 8.314462618, rp = 1.5e-3, Di = 0.0189, Dm = kDm, mu = 1.72e-5;
       const double tau_p = 3.0, eps_p = 0.59, rho = 1e5 * 0.044 / (R * 293.0);
       const double us = flow_ccm * 1.666666666666667e-8 / (constants::kPI / 4.0 * Di * Di);
       const double Re = 2.0 * rp * us * rho / mu, Sc = mu / (rho * Dm);
@@ -92,7 +99,7 @@ namespace adsim {
       const double n = 0.28 - 0.757 * std::log10(eps) - 0.057 * std::log10(ks / kg);
       return kg * std::pow(ks / kg, n) + 0.75 * kg * (Cpg * mu / kg) * Re;
     }
-    double PaperLdf(int flow_ccm) { return flow_ccm == 50 ? 4.930 : flow_ccm == 100 ? 5.257 : 5.635; }  // [1/s]
+    double PaperLdf(int flow_ccm) { return flow_ccm == 50 ? 44.94 : flow_ccm == 100 ? 47.04 : 49.76; }  // [1/s]
     double PaperAxialConductivity(int flow_ccm) {                                                       // [W/(m K)]
       return flow_ccm == 50 ? 0.09363 : flow_ccm == 100 ? 0.1038 : 0.1240;
     }
@@ -102,7 +109,7 @@ namespace adsim {
     constexpr double kParticleDensity = 435.0 / 0.544;  // [kg/m3], Table 1: rho_b = 435, eps = 0.456
 
     double PaperDispersion(double flow_ccm) {
-      const double Dm = 0.605e-5, rp = 1.5e-3, Di = 0.0189, eb = 0.456;
+      const double Dm = kDm, rp = 1.5e-3, Di = 0.0189, eb = 0.456;
       const double Q = flow_ccm * 1.666666666666667e-8;
       const double vF = Q / (constants::kPI / 4.0 * Di * Di) / eb;
       return kDispersionFactor * (0.7 * Dm + vF * rp);
@@ -121,8 +128,8 @@ namespace adsim {
     // Heat released per mole adsorbed in the paper's energy balance (Eq. A4):
     // -dU_1 + R T with the site-1 internal energy of Table 2, at T_F = 293 K.
     constexpr double kPaperHeat = 29980.0 + 8.314462618 * 293.0;  // the MTC_Invariance check only
-    // -dU_1 of Table 2: with the ISOSTERIC_RT convention the engine releases
-    // -dU + R T at the local temperature, as Eq. A4 does.
+    // -dU_1 of Table 2: with the ISOSTERIC_RT_SENSIBLE convention the engine
+    // releases -dU + R T + (Cp_gas - Cp_ads) T at the local state, as Eq. A4 does.
     constexpr double kPaperInternalEnergy = 29980.0;
 
     // What each digitised dataset measures (experimental_data.h), so the
@@ -280,7 +287,7 @@ namespace adsim {
     AddLinearDrivingForceModel(ads_id, "CarbonDioxide", PaperLdf(100)); // Eqs. 6-7
     AddLinearDrivingForceModel(ads_id, "Helium", 0.0);
 
-    data.fluid.heat_of_adsorption_convention_ = HeatOfAdsorptionConvention::ISOSTERIC_RT; // Eq. A4
+    data.fluid.heat_of_adsorption_convention_ = HeatOfAdsorptionConvention::ISOSTERIC_RT_SENSIBLE; // Eq. A4
     SetHOA(ads_id, "CarbonDioxide", kPaperInternalEnergy);
     SetHOA(ads_id, "Helium", 0.0);
 
@@ -418,7 +425,7 @@ namespace adsim {
     AddLinearDrivingForceModel(ads_id, "CarbonDioxide", PaperLdf(50)); // Eqs. 6-7
     AddLinearDrivingForceModel(ads_id, "Helium", 0.0);
 
-    data.fluid.heat_of_adsorption_convention_ = HeatOfAdsorptionConvention::ISOSTERIC_RT; // Eq. A4
+    data.fluid.heat_of_adsorption_convention_ = HeatOfAdsorptionConvention::ISOSTERIC_RT_SENSIBLE; // Eq. A4
     SetHOA(ads_id, "CarbonDioxide", kPaperInternalEnergy);
     SetHOA(ads_id, "Helium", 0.0);
 
@@ -557,7 +564,7 @@ namespace adsim {
     AddLinearDrivingForceModel(ads_id, "CarbonDioxide", PaperLdf(200)); // Eqs. 6-7
     AddLinearDrivingForceModel(ads_id, "Helium", 0.0);
 
-    data.fluid.heat_of_adsorption_convention_ = HeatOfAdsorptionConvention::ISOSTERIC_RT; // Eq. A4
+    data.fluid.heat_of_adsorption_convention_ = HeatOfAdsorptionConvention::ISOSTERIC_RT_SENSIBLE; // Eq. A4
     SetHOA(ads_id, "CarbonDioxide", kPaperInternalEnergy);
     SetHOA(ads_id, "Helium", 0.0);
 
