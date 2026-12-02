@@ -210,7 +210,8 @@ report.CheckCurve("outlet y_CO2", validation::FaceMoleFraction(solver, "CarbonDi
   energy, front times) are drawn from the metrics; they need no code.
 
   The page shows a paper only when its `papers.json` entry has a `showcase`
-  record: all seven protocol steps are done and nothing in its README is open.
+  record: all seven protocol steps are done and nothing in its README is open,
+  or the owner accepts the items that remain open (Ward & Pini 2022, 2026-12).
   A case fitted to the data it is shown against gets
   `"showcase": {"basis": "calibrated", "note": "<which values were fitted>"}`,
   and the page says so. Every other paper stays on the Validation page only.
