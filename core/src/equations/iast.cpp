@@ -35,8 +35,9 @@ namespace adsim {
     //   FREUNDLICH_C                           q = K_f c^n = (K_f^(1/n) c)^n          c0 = K_f^(1/n) / (R T), c1 = n
     //   SIPS, SIPS_2, EXTENDED_SIPS_2,         q = qs z / (1 + z), z = (b P)^n        c0 = qs, c1 = b, c2 = n
     //     ARRHENIUS_SIPS,
-    //     EXTENDED_LANGMUIR_FREUNDLICH
+    //     EXTENDED_LANGMUIR_FREUNDLICH                                                (trace in c3-c5)
     //   DUAL_SITE_SIPS                         q = sum of two Sips terms              c0 = qs1, c1 = b1, c2 = n1, c3 = qs2, c4 = b2, c5 = n2
+    //                                                                                 (trace of site 1 in c6-c8, site 2 in c9-c11)
     //   ANTI_LANGMUIR                          q = a P / (1 - b P)                    c0 = a, c1 = b
     //   REDLICH_PETERSON                       q = a P / (1 + (b P)^v)                c0 = a, c1 = b, c2 = v
     //   TOTH, TOTH_2                           q = qs b P / (1 + (b P)^v)^(1/v)       c0 = qs, c1 = b, c2 = v
@@ -389,6 +390,9 @@ namespace adsim {
     // fictitious pressures are at or above p0 (every component with y >= 1e-4)
     // is the exact IAST solution. The continuation's psi and inverse are closed
     // forms too. Stored in c3 = p0, c4 = B, c5 = k (0 = no continuation).
+    // Dual-site Sips continues each site with n < 1 the same way, with its own
+    // constants in c6-c8 (site 1) and c9-c11 (site 2); its psi stays the sum of
+    // the two site integrals, exact above p0.
     //
     // The threshold is 1e-4, not the competitive kinds' 1e-5: matching the
     // spreading pressure puts the continuation's weight near p = 0, so its
@@ -408,13 +412,14 @@ namespace adsim {
       double p0, A, B, k, psi0;
     };
 
-    bool HasSipsTrace(const double* c) { return c[3] > 0.0; }
+    // A Sips term is c = (qs, b, n); its continuation is tr = (p0, B, k).
+    bool HasSipsTrace(const double* tr) { return tr[0] > 0.0; }
 
-    SipsTrace SipsTraceOf(const double* c) {
+    SipsTrace SipsTraceOf(const double* c, const double* tr) {
       SipsTrace t;
-      t.p0 = c[3];
-      t.B = c[4];
-      t.k = c[5];
+      t.p0 = tr[0];
+      t.B = tr[1];
+      t.k = tr[2];
       const double z0 = std::pow(c[1] * t.p0, c[2]);
       t.A = c[0] * z0 / (1.0 + z0) * std::pow(1.0 + t.B, t.k);
       t.psi0 = c[0] / c[2] * std::log1p(z0);
@@ -474,6 +479,42 @@ namespace adsim {
       }
       return false;
     }
+
+    // Loading, spreading pressure and Henry slope of one Sips term c with its
+    // continuation tr (exact where tr is unset or P >= p0).
+    double SipsTermLoading(const double* c, const double* tr, double P) {
+      if (HasSipsTrace(tr) && P < tr[0]) {
+        const SipsTrace t = SipsTraceOf(c, tr);
+        const double tau = P / t.p0;
+        return t.A * tau / std::pow(1.0 + t.B * tau, t.k);
+      }
+      const double z = std::pow(c[1] * P, c[2]);
+      return c[0] * z / (1.0 + z);
+    }
+    double SipsTermPsi(const double* c, const double* tr, double P) {
+      if (HasSipsTrace(tr) && P < tr[0]) {
+        const SipsTrace t = SipsTraceOf(c, tr);
+        return t.A * TraceIntegral(t.B, t.k, P / t.p0);
+      }
+      return c[0] / c[2] * std::log1p(std::pow(c[1] * P, c[2]));
+    }
+    double SipsTermDiluteSlope(const double* c, const double* tr) {
+      if (HasSipsTrace(tr)) return SipsTraceOf(c, tr).A / tr[0];
+      // lim q/p of qs (b p)^n: qs b for n = 1, 0 for n > 1, and infinite for
+      // n < 1, reported as 0 (no linear extension below y = 0).
+      return c[2] == 1.0 ? c[0] * c[1] : 0.0;
+    }
+    // Whether the term has an infinite Henry slope and no continuation yet,
+    // and setting one below p0 (left exact if SolveSipsTrace fails).
+    bool SipsTermNeedsTrace(const double* c, const double* tr) { return c[2] < 1.0 && !HasSipsTrace(tr); }
+    void ContinueSipsTerm(const double* c, double* tr, double p0) {
+      double B = 0.0, k = 0.0;
+      if (SolveSipsTrace(c, p0, B, k)) {
+        tr[0] = p0;
+        tr[1] = B;
+        tr[2] = k;
+      }
+    }
   }  // namespace
 
   double PureLoading(const PureIsotherm& iso, double P) {
@@ -491,19 +532,8 @@ namespace adsim {
         return c[0] * B1P / (1.0 + B1P) + c[2] * B2P / (1.0 + B2P);
       }
       case Family::Freundlich: return std::pow(c[0] * P, c[1]);
-      case Family::Sips: {
-        if (HasSipsTrace(c) && P < c[3]) {
-          const SipsTrace t = SipsTraceOf(c);
-          const double tau = P / t.p0;
-          return t.A * tau / std::pow(1.0 + t.B * tau, t.k);
-        }
-        const double z = std::pow(c[1] * P, c[2]);
-        return c[0] * z / (1.0 + z);
-      }
-      case Family::DualSiteSips: {
-        const double z1 = std::pow(c[1] * P, c[2]), z2 = std::pow(c[4] * P, c[5]);
-        return c[0] * z1 / (1.0 + z1) + c[3] * z2 / (1.0 + z2);
-      }
+      case Family::Sips: return SipsTermLoading(c, c + 3, P);
+      case Family::DualSiteSips: return SipsTermLoading(c, c + 6, P) + SipsTermLoading(c + 3, c + 9, P);
       case Family::AntiLangmuir: return c[0] * P / (1.0 - c[1] * P);
       case Family::RedlichPeterson: return c[0] * P / (1.0 + std::pow(c[1] * P, c[2]));
       case Family::Toth: {
@@ -531,15 +561,8 @@ namespace adsim {
       case Family::Langmuir: return c[0] * std::log1p(c[1] * P);
       case Family::DualSiteLangmuir: return c[0] * std::log1p(c[1] * P) + c[2] * std::log1p(c[3] * P);
       case Family::Freundlich: return std::pow(c[0] * P, c[1]) / c[1];
-      case Family::Sips:
-        if (HasSipsTrace(c) && P < c[3]) {
-          const SipsTrace t = SipsTraceOf(c);
-          return t.A * TraceIntegral(t.B, t.k, P / t.p0);
-        }
-        return c[0] / c[2] * std::log1p(std::pow(c[1] * P, c[2]));
-      case Family::DualSiteSips:
-        return c[0] / c[2] * std::log1p(std::pow(c[1] * P, c[2])) +
-               c[3] / c[5] * std::log1p(std::pow(c[4] * P, c[5]));
+      case Family::Sips: return SipsTermPsi(c, c + 3, P);
+      case Family::DualSiteSips: return SipsTermPsi(c, c + 6, P) + SipsTermPsi(c + 3, c + 9, P);
       case Family::AntiLangmuir: {
         if (c[1] == 0.0) return c[0] * P;
         const double bP = c[1] * P;
@@ -572,8 +595,8 @@ namespace adsim {
       case Family::Langmuir: return std::expm1(psi / c[0]) / c[1];
       case Family::Freundlich: return std::pow(c[1] * psi, 1.0 / c[1]) / c[0];
       case Family::Sips:
-        if (HasSipsTrace(c)) {
-          const SipsTrace t = SipsTraceOf(c);
+        if (HasSipsTrace(c + 3)) {
+          const SipsTrace t = SipsTraceOf(c, c + 3);
           if (psi < t.psi0) {
             // Invert A TraceIntegral(B, k, tau) = psi.
             const double m = 1.0 - t.k, r = psi * t.B / t.A;
@@ -611,10 +634,8 @@ namespace adsim {
       case Family::Langmuir: return c[0] * c[1];
       case Family::DualSiteLangmuir: return c[0] * c[1] + c[2] * c[3];
       case Family::Freundlich: return power_law(c[0], c[1]);
-      case Family::Sips:
-        if (HasSipsTrace(c)) return SipsTraceOf(c).A / c[3];
-        return power_law(c[0] * c[1], c[2]);
-      case Family::DualSiteSips: return power_law(c[0] * c[1], c[2]) + power_law(c[3] * c[4], c[5]);
+      case Family::Sips: return SipsTermDiluteSlope(c, c + 3);
+      case Family::DualSiteSips: return SipsTermDiluteSlope(c, c + 6) + SipsTermDiluteSlope(c + 3, c + 9);
       case Family::AntiLangmuir: return c[0];
       case Family::RedlichPeterson: return c[0];
       case Family::Toth: return c[0] * c[1];
@@ -631,26 +652,33 @@ namespace adsim {
 
   IastResult SolveIast(const PureIsotherm* isos, int n, double P, const double* y, double* q,
                        IastScratch& scratch, double psi_guess) {
-    // A Sips-family term with n < 1 takes the trace continuation below
-    // kIastTraceY0 * P (see SolveSipsTrace); every other isotherm is used as
-    // prepared.
-    bool steep = false;
+    // A Sips term with n < 1 (Sips family, or either dual-site Sips site)
+    // takes the trace continuation below kIastTraceY0 * P (see
+    // SolveSipsTrace); every other isotherm is used as prepared.
+    auto steep = [](const PureIsotherm& iso) {
+      if (iso.kind == IsothermType::INERT) return false;
+      const double* c = iso.c;
+      switch (FamilyOf(iso.kind)) {
+        case Family::Sips: return SipsTermNeedsTrace(c, c + 3);
+        case Family::DualSiteSips: return SipsTermNeedsTrace(c, c + 6) || SipsTermNeedsTrace(c + 3, c + 9);
+        default: return false;
+      }
+    };
+    bool any_steep = false;
     if (P > 0.0 && std::isfinite(P))
-      for (int i = 0; i < n; ++i)
-        if (isos[i].kind != IsothermType::INERT && FamilyOf(isos[i].kind) == Family::Sips &&
-            isos[i].c[2] < 1.0 && !HasSipsTrace(isos[i].c))
-          steep = true;
-    if (!steep) return SolveIastCore(isos, n, P, y, q, scratch, psi_guess);
+      for (int i = 0; i < n; ++i) any_steep = any_steep || steep(isos[i]);
+    if (!any_steep) return SolveIastCore(isos, n, P, y, q, scratch, psi_guess);
     thread_local std::vector<PureIsotherm> traced;
     traced.assign(isos, isos + n);
+    const double p0 = kIastTraceY0 * P;
     for (auto& iso : traced) {
-      if (iso.kind == IsothermType::INERT || FamilyOf(iso.kind) != Family::Sips || !(iso.c[2] < 1.0)) continue;
-      const double p0 = kIastTraceY0 * P;
-      double B = 0.0, k = 0.0;
-      if (SolveSipsTrace(iso.c, p0, B, k)) {
-        iso.c[3] = p0;
-        iso.c[4] = B;
-        iso.c[5] = k;
+      if (!steep(iso)) continue;
+      double* c = iso.c;
+      if (FamilyOf(iso.kind) == Family::Sips) {
+        ContinueSipsTerm(c, c + 3, p0);
+      } else {
+        if (SipsTermNeedsTrace(c, c + 6)) ContinueSipsTerm(c, c + 6, p0);
+        if (SipsTermNeedsTrace(c + 3, c + 9)) ContinueSipsTerm(c + 3, c + 9, p0);
       }
     }
     return SolveIastCore(traced.data(), n, P, y, q, scratch, psi_guess);

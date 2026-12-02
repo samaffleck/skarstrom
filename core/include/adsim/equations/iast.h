@@ -52,7 +52,9 @@ namespace adsim {
   // so loading, spreading pressure and its inverse need no exp calls.
   struct PureIsotherm {
     IsothermType kind = IsothermType::INERT;
-    double c[6] = {0, 0, 0, 0, 0, 0};  // meaning depends on kind (iast.cpp)
+    // Meaning depends on kind (iast.cpp); slots 6-11 hold the trace
+    // continuations of the dual-site Sips sites.
+    double c[12] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
   };
   // With `liquid`, the "pressure" of the IAST solve is the total liquid
   // concentration C [mol/m3]: the kinds in P y_i read c_i in its place, and
@@ -78,7 +80,8 @@ namespace adsim {
   double InvertSpreadingPressure(const PureIsotherm& iso, double psi, double guess = 0.0);
 
   // lim_{P->0} q°/P [mol/(kg Pa)], the Henry constant; 0 for an inert and for
-  // an isotherm with an infinite initial slope (Freundlich or Sips with n < 1).
+  // an isotherm with an infinite initial slope (Freundlich, or a Sips term with
+  // n < 1 that SolveIast has not continued).
   double DiluteSlope(const PureIsotherm& iso);
 
   // Same as the three above, straight from an isotherm object (convenience for

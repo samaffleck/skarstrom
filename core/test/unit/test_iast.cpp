@@ -16,7 +16,8 @@
 //    IAST == extended Langmuir), a binary against a brute-force bisection,
 //    the Raoult / Gibbs relations in a ternary with an inert and an absent
 //    component, the warm start, the trace continuation of a steep Sips term
-//    and vanishing (subnormal) mole fractions;
+//    and of steep dual-site Sips sites, and vanishing (subnormal) mole
+//    fractions;
 //  * the deck: the mixing rule in the registry, in a save / load round trip,
 //    the old-deck default, the deck warning, and a breakthrough run under IAST
 //    that reproduces the extended-Langmuir run with equal capacities.
@@ -552,6 +553,60 @@ TEST(Iast, SteepSipsTermIsContinuedBelowATraceMoleFraction) {
     const double Pa = ya * P / xa, Pb = yb * P / xb;
     EXPECT_NEAR(ReducedSpreadingPressure(pa, Pa), ReducedSpreadingPressure(pb, Pb), 1e-10 * ReducedSpreadingPressure(pb, Pb)) << ya;
     EXPECT_NEAR(1.0 / qT, xa / PureLoading(pa, Pa) + xb / PureLoading(pb, Pb), 1e-10 / qT) << ya;
+  }
+}
+
+// Dual-site Sips with a site exponent below 1 (issue #281): each such site is
+// continued below y0 as the Sips term above, so the loading stays bounded and
+// C1 at trace mole fractions and the solve is exact IAST above y0.
+TEST(Iast, SteepDualSiteSipsSitesAreContinuedBelowATraceMoleFraction) {
+  constexpr double kY0 = 1e-4;  // kIastTraceY0 in iast.cpp
+  for (const auto& [v1, v2] : std::vector<std::pair<double, double>>{{2.35, 0.9}, {1.6, 2.5}}) {
+    SCOPED_TRACE(std::to_string(v1) + " " + std::to_string(v2));
+    // Site exponents n = 1 / v: one or both sites steep.
+    auto a = Make(IsothermType::DUAL_SITE_SIPS, {{"q_sat1", 3.0}, {"b1", 4e-5}, {"v1", v1},
+                                                 {"q_sat2", 1.5}, {"b2", 2e-6}, {"v2", v2}});
+    auto b = Make(IsothermType::SINGLE_SITE_LANGMUIR_P, {{"m1", 4.0}, {"b1", 5e-6}, {"q1", 0.0}});
+    auto inert = Make(IsothermType::INERT);
+    std::vector<IIsotherm*> isos{a.get(), b.get(), inert.get()};
+    std::vector<std::string> names(3, kComp);
+    const double T = 298.0, P = 1e6;
+    auto solve = [&](double ya, double yb) {
+      std::vector<double> q;
+      EXPECT_TRUE(EvalIastMixture(isos, names, T, P, {ya, yb, 1.0 - ya - yb}, q).converged) << ya << " " << yb;
+      return q;
+    };
+
+    // Bounded with b at a trace level, and smooth through y_a = 0.
+    EXPECT_LT(std::abs(solve(-1e-14, 1e-12)[0]), 1e-6);
+    const double h = 1e-12;
+    const auto minus = solve(-h, 0.5), zero = solve(0.0, 0.5), plus = solve(h, 0.5);
+    EXPECT_LT(minus[0], 0.0);
+    EXPECT_EQ(zero[0], 0.0);
+    const double slope_left = (zero[0] - minus[0]) / h, slope_right = (plus[0] - zero[0]) / h;
+    EXPECT_NEAR(slope_left, slope_right, 1e-4 * slope_right);
+
+    // Nothing else in the gas: a finite Henry slope.
+    EXPECT_NEAR(solve(2e-16, 0.0)[0] / solve(1e-16, 0.0)[0], 2.0, 1e-4);
+
+    // Alone in an inert: C1 at y0 and the engine isotherm above it.
+    const double e = 1e-7;
+    const double q_lo = solve(kY0 * (1 - e), 0.0)[0], q_0 = solve(kY0, 0.0)[0], q_hi = solve(kY0 * (1 + e), 0.0)[0];
+    EXPECT_NEAR(q_lo, q_0, 1e-6 * q_0);
+    EXPECT_NEAR((q_0 - q_lo) / (kY0 * e), (q_hi - q_0) / (kY0 * e), 1e-3 * (q_hi - q_0) / (kY0 * e));
+    EXPECT_DOUBLE_EQ(q_hi, EvalIsotherm(a.get(), kComp, T, P, kY0 * (1 + e)));
+
+    // Above y0, exact IAST over the uncontinued isotherms.
+    const PureIsotherm pa = PreparePureIsotherm(a.get(), kComp, T), pb = PreparePureIsotherm(b.get(), kComp, T);
+    for (double ya : {kY0 * 1.01, 1e-3, 0.1, 0.5}) {
+      const double yb = 0.4;
+      const auto q = solve(ya, yb);
+      const double qT = q[0] + q[1], xa = q[0] / qT, xb = q[1] / qT;
+      const double Pa = ya * P / xa, Pb = yb * P / xb;
+      EXPECT_NEAR(ReducedSpreadingPressure(pa, Pa), ReducedSpreadingPressure(pb, Pb),
+                  1e-10 * ReducedSpreadingPressure(pb, Pb)) << ya;
+      EXPECT_NEAR(1.0 / qT, xa / PureLoading(pa, Pa) + xb / PureLoading(pb, Pb), 1e-10 / qT) << ya;
+    }
   }
 }
 
