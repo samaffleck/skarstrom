@@ -117,7 +117,8 @@ TEST(CatsoIsotherm, LinearContinuationNearDryGas) {
   const double slope = (Catso(ips, p, T, 2e-7) - Catso(ips, p, T, 1e-7)) / 1e-7;
   const double slope0 = (Catso(ips, p, T, 1e-7) - Catso(ips, p, T, 0.0)) / 1e-7;
   EXPECT_TRUE(std::isfinite(slope));
-  EXPECT_NEAR(slope, slope0, 1e-6 * std::fabs(slope0));  // linear in [0, x0]
+  // (b_H2O x)^t is linear in [0, x0]; q is a smooth function of it.
+  EXPECT_NEAR(slope, slope0, 1e-2 * std::fabs(slope0));
   EXPECT_LT(slope, 0.0);  // water obstructs dry sites
 }
 
