@@ -97,7 +97,7 @@ namespace adsim {
         const double y_flow = leaving ? mix->y_face.at(component) : y_back.at(component);
         const double y_log = leaving ? mix->y_logged.at(component) : y_back.at(component);
         component_molar_flow[component] = molar_flow * y_flow;
-        logged_mole_fraction[component] = std::isfinite(y_log) && y_log > 0.0 ? y_log : 0.0;
+        logged_mole_fraction[component] = std::isfinite(y_log) ? y_log : 0.0;  // signed: see below
         continue;
       }
       const double n_i = (direction_ == BoundaryDirection::INLET && leaving)
@@ -120,9 +120,12 @@ namespace adsim {
         y = 0.5 * (yi.var[i] + yi.var[i + d]);
       }
 
+      // The logged composition keeps its sign. Near zero, a component's
+      // bed-end mole fraction is solver noise of either sign, and a connected
+      // partner replays this log as its inlet gas (the donor's component flow
+      // keeps the signed face value). Clipping it at 0 passed on only the
+      // positive half of the noise, so a trace crept up cycle after cycle.
       if (!std::isfinite(y)) y = 0.0;
-      if (y < 0.0 && std::abs(y) < 1e-12) y = 0.0;
-      if (y < 0.0) y = 0.0;
       logged_mole_fraction[component] = y;
     }
 
