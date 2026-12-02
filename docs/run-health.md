@@ -83,6 +83,8 @@ solver's own step recoveries) per accepted internal step, over a cycle of at lea
 rejections mean the integrator is fighting the deck: a tolerance it cannot meet, an abrupt boundary condition,
 a grid too coarse for a front.
 
+Under `weno` or `van_leer` the hint also suggests `settings.advection_scheme = weno_scaled` for a deck with a fast reaction: both schemes are unstable on its steep front, and the run then takes many short steps or stops with "too much work" ([numerics](numerics.md#advection-schemes)). *New in 0.19.*
+
 The integrator counters, including the recovered-step count (`recovered_steps`), are the same for a run in slices (the chunked solver, `CoupledSolverChuncked::GetStatistics()`) as for a blocking run. *New in 0.9.*
 
 ### `REACTION_STIFF`

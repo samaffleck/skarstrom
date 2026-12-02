@@ -485,6 +485,10 @@ namespace adsim {
                        "grid (" + std::to_string(TotalCells(data)) + " cells)" };
         w.hint = "Check the tolerances first (settings.reltol 1e-6 is the default), then smooth abrupt boundary "
                  "values with a ramp; run at log level high to see where the integrator fails.";
+        // WENO and van Leer are unstable on the steep front of a fast reaction (docs/numerics.md).
+        if (data.settings.advection_scheme_ == AdvectionScheme::WENO
+            || data.settings.advection_scheme_ == AdvectionScheme::VanLeer)
+          w.hint += " With a fast reaction, try settings.advection_scheme = weno_scaled.";
         w.message = "Warning: the integrator rejected " + std::to_string(m.rejected) + " attempts for "
                     + std::to_string(m.steps) + " accepted steps in cycle " + std::to_string(cycle + 1) + " ("
                     + Num(ratio) + " per step, more than " + Num(w.threshold) + "). " + w.hint;
