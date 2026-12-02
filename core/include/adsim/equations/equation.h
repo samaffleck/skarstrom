@@ -139,6 +139,9 @@ namespace adsim {
     // The ideal-gas polynomial of a GAS_PHASE Cpa (Fluid::
     // AdsorbedPhaseHeatCapacityPolynomial), or null for a fixed heat_capacity.
     const NasaPolynomial* heat_capacity_polynomial = nullptr;
+    // The component (a key of the loading map), for the fluid-phase heat
+    // capacity the INTERNAL_ENERGY heat of adsorption reads.
+    const std::string* component = nullptr;
     // Cpa at the adsorbed-phase temperature T [J/(mol.K)].
     double HeatCapacity(double T) const {
       return heat_capacity_polynomial ? Fluid::EvalIdealGasHeatCapacity(*heat_capacity_polynomial, T) : heat_capacity;
