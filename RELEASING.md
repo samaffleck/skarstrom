@@ -7,7 +7,7 @@ request to merge, no tag to push. The version comes from the fragments (see
 
 `.github/workflows/release.yml` does the build. It builds the wheels
 (cibuildwheel: manylinux x86_64/aarch64, macOS arm64/x86_64 at deployment
-target 13.3, Windows x64; CPython 3.10–3.15), an sdist that contains the
+target 13.3, Windows x64; CPython 3.11–3.15), an sdist that contains the
 submodule sources, and a full source tarball. It tags the commit
 `v<version>` and attaches them to a GitHub Release whose notes are the
 version's `CHANGELOG.md` section. It publishes to PyPI or TestPyPI when
@@ -179,7 +179,7 @@ version, or sets a development one, only builds.
 
 ## PyPI storage
 
-A release is about 145 MB (31 files: a wheel per platform and CPython version,
+A release is about 120 MB (26 files: a wheel per platform and CPython version,
 plus the sdist). PyPI's default project limit is 10 GB, which daily releasing
 fills in about 70 releases. Before that happens:
 
@@ -188,8 +188,11 @@ fills in about 70 releases. Before that happens:
   (`skarstrom`), the size per release and the release cadence.
 - Old releases can be deleted on PyPI (Manage project → Releases); their files
   stay on the GitHub Release.
-- Fewer files per release: stable-ABI (`abi3`) wheels would replace the six
-  per-Python wheels of each platform with one.
+- Fewer files per release: the wheel matrix covers CPython 3.11–3.15 only
+  (3.10 is past end of life). The bindings use pybind11, which cannot build
+  stable-ABI (`abi3`) wheels. Porting to nanobind would allow one `abi3` wheel
+  per platform for CPython 3.12 and newer. Drop the oldest CPython version from
+  `[tool.cibuildwheel] build` in `pyproject.toml` when it reaches end of life.
 
 ## One-time setup: trusted publishing (no API tokens)
 
