@@ -191,7 +191,7 @@ const std::vector<K>& Momentum() {
 // channels and are refused on a packed one.
 const std::vector<K>& Dispersion() {
   static const std::vector<K> k = WithLayerKinds({
-      {"constant", "Constant", {{"dispersion_coefficient", "m2/s", 0.0, 1e-8, 1e-2, true, "dispersion coefficient"}}},
+      {"constant", "Constant", {{"dispersion_coefficient", "m2/s", 0.0, 0.0, 1e-2, true, "dispersion coefficient"}}},
       // Built on each component's mixture-averaged D_m,i: no parameters.
       {"ruthven", "Ruthven (1984)", {}},
       {"taylor_aris", "Taylor-Aris (channels)", {}},
@@ -217,7 +217,7 @@ const std::vector<K>& HeatDispersion() {
   static const std::vector<K> k = WithLayerKinds({
       {"constant",
        "Constant",
-       {{"heat_dispersion_coefficient", "W/(m-K)", 0.0, 1e-3, 100.0, true, "axial thermal conductivity"}}},
+       {{"heat_dispersion_coefficient", "W/(m-K)", 0.0, 0.0, 100.0, true, "axial thermal conductivity"}}},
       {"ruthven", "Ruthven (1984)", {}},
       // Kept so old decks load; krupiczka with dynamic_coefficient 0.75 is
       // the same model (legacy: not offered).
@@ -238,7 +238,7 @@ const std::vector<K>& InternalHeatTransfer() {
   static const std::vector<K> k = WithLayerKinds({
       {"constant",
        "Constant",
-       {{"internal_htc", "W/m2-K", 0.0, 1.0, 1e4, true, "internal heat transfer coefficient"}}},
+       {{"internal_htc", "W/m2-K", 0.0, 0.0, 1e4, true, "internal heat transfer coefficient"}}},
       {"dixon", "Dixon (1996)", {}},
       {"leva",
        "Leva (1947)",
@@ -258,7 +258,7 @@ const std::vector<K>& ExternalHeatTransfer() {
   static const std::vector<K> k = WithLayerKinds({
       {"constant",
        "Constant",
-       {{"external_htc", "W/m2-K", 0.0, 1.0, 1e4, true, "external heat transfer coefficient"}}},
+       {{"external_htc", "W/m2-K", 0.0, 0.0, 1e4, true, "external heat transfer coefficient"}}},
       {"holman",
        "Holman (2008)",
        {{"holman_c", "-", 0.027, 0.001, 1.0, true, "Holman coefficient (c)"},
@@ -566,8 +566,9 @@ std::vector<KindParameter> DualC() {
        {"m2", "mol/kg", 3.0, 0.01, 50.0}, {"b2", "m3/mol", 1e-7, 1e-10, 1e-3}, {"q2", "J/mol", 4e4, 0.0, 1e5}});
 }
 std::vector<KindParameter> Sips2() {
-  // b_i = B1 exp(B2/RT) multiplies the partial pressure in Pa.
-  return {{"A1", "mol/kg", 4.0, 0.01, 50.0}, {"A2", "-", -0.6, -5.0, 5.0},  {"B1", "1/Pa", 3.6e-4, 1e-13, 1e-5},
+  // b_i = B1 exp(B2/RT) multiplies the partial pressure in Pa, so B1 is in 1/Pa
+  // (3.6e-9 1/Pa = 3.6e-4 1/bar).
+  return {{"A1", "mol/kg", 4.0, 0.01, 50.0}, {"A2", "-", -0.6, -5.0, 5.0},  {"B1", "1/Pa", 3.6e-9, 1e-13, 1e-5},
           {"B2", "J/mol", 15.0e3, 0.0, 1e5}, {"C1", "-", 1.0, 0.1, 5.0},    {"C2", "-", 0.0, -5.0, 5.0},
           {"T_ref", "K", 298.0, 273.0, 473.0}};
 }

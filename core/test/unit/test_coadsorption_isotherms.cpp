@@ -6,7 +6,7 @@
  */
 // The CO2 isotherm kinds whose loading depends on the adsorbed water loading:
 // toth_wadst (Young et al. 2021, Energy Environ. Sci. 14, 5377, Eq. 14) and
-// toth_humid (Stampi-Bombelli, Storione and Mazzotti 2020, Adsorption 26,
+// toth_humid (Stampi-Bombelli, van der Spek and Mazzotti 2020, Adsorption 26,
 // 1183, Eqs. 11-14, corrected 2022).
 
 #include <algorithm>

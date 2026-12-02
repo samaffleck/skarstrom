@@ -457,7 +457,7 @@ The affinity has no reference temperature, as in the paper, so $b_0$ is the affi
 | $\alpha$ | `alpha_dry`, `alpha_wet` | Exponent temperature coefficient | - | 0.523, 0.053 |
 | $A$ | `A` | Water loading scale of the wet-site weight | mol kg⁻¹ | 1.532 |
 
-**Kind `toth_humid`**: the humid Toth of Stampi-Bombelli, Storione and Mazzotti, *Adsorption* 26 (2020) 1183–1197 (corrected 2022), Eqs. 11–14. This is [Toth 2](#toth-2-temperature-dependent), with the same parameter names, plus two water terms:
+**Kind `toth_humid`**: the humid Toth of Stampi-Bombelli, van der Spek and Mazzotti, *Adsorption* 26 (2020) 1183–1197, [doi:10.1007/s10450-020-00249-w](https://doi.org/10.1007/s10450-020-00249-w) (corrected 2022, [doi:10.1007/s10450-021-00351-7](https://doi.org/10.1007/s10450-021-00351-7)), Eqs. 11–14. This is [Toth 2](#toth-2-temperature-dependent), with the same parameter names, plus two water terms:
 
 $$
 q_s = \frac{q_{sat}\exp\negthinspace\left[x\left(1 - \frac{T}{T_0}\right)\right]}{1 - \gamma\thinspace q_w}, \qquad
