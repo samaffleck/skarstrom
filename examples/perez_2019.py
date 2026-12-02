@@ -116,7 +116,7 @@ def build(case: str) -> sk.Simulation:
 
     # ---- column: 0.30 m x 3.2 cm stainless-steel tube (Table 1) ------------------------
     sim.bed.set_shape("cylinder", diameter=3.2 * u.cm)
-    sim.bed.ambient_temperature = 293 * u.K
+    sim.bed.ambient_temperature = 298 * u.K                    # not printed; the rig's thermocouples (Figs. 6b, 7b)
     sim.bed.set_thermal_equilibrium("lte")                     # gas and solid at one temperature
     sim.bed.set_particle_heat_transfer("constant", particle_htc=100 * u.W / (u.m**2 * u.K))
     for void in (sim.bed.bottom_void, sim.bed.top_void):       # no dead volume at the column ends
@@ -126,7 +126,7 @@ def build(case: str) -> sk.Simulation:
     sim.wall.set_material("ss316l", density=7800 * u.kg / u.m**3, heat_capacity=502 * u.J / (u.kg * u.K),
                           thermal_conductivity=16 * u.W / (u.m * u.K))
     sim.wall.thickness = 3.1 * u.mm
-    sim.wall.set_boundary("fixed", fixed_temperature=293 * u.K)     # SI Table S2: wall ends at T_a
+    sim.wall.set_boundary("fixed", fixed_temperature=298 * u.K)     # SI Table S2: wall ends at T_a
 
     layer = sim.add_layer("13X", composition={"13X": 1.0}, momentum="kozeny_carman",
                           length=0.3 * u.m, cells=80, bed_void_fraction=0.41, particle_diameter=1.5 * u.mm)

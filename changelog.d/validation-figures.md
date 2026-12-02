@@ -10,7 +10,8 @@
   `core/test/fixtures/validation_metrics.h`). `scripts/docs/gen_validation_page.py`
   merges them into `core/test/papers/validation_figures.json` and draws the
   plots, and CI checks that the page and the plots are up to date.
-  `--merge` now replaces only the papers that have files in the directory.
+  `--merge` now replaces only the cases that have files in the directory
+  (`--prune PAPER/CASE` removes a case no test writes any more).
 
 ### Fixed — Ward 2022 and Streb 2021 validation data were partly the papers' model lines
 - The digitised "experimental" curves of Ward & Pini 2022 traced the
@@ -52,3 +53,15 @@
   front times now match by construction. `streb_calibration.py` has the
   new `calibrate` stage and the outlet rule; `examples/streb_2021.py` builds
   the new decks.
+
+### Changed — Perez 2019 decks: ambient and wall ends at 298 K
+- The `Perez2019_*` decks hold the ambient and the column wall ends at
+  298 K instead of 293 K, which had no recorded source; the paper does not
+  print T_a, and the rig's thermocouples (Figs. 6b, 7b) start at 24.9 °C
+  and settle near 26 °C. The thermocouple RMSE falls from 9.3 / 5.4 K to
+  5.8 / 4.4 K (C1 / D1). Table 3 agreement improves for the LPP cycles
+  (D1, E, F) and is slightly worse for the 4-step ones (A recovery 1.6 pp,
+  C1 purity 0.8 pp against the experiment).
+- The C1 and D1 tests compare the measured cycle profiles of Figs. 6 and 7:
+  purity per cycle, the thermocouples, the pressure over one cycle, and the
+  outlet flow and composition of each step (`core/data/perez_2019/`).

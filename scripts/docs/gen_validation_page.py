@@ -9,9 +9,10 @@
    core/test/fixtures/validation_metrics.h (ctest points the paper tests at
    <build>/validation). The metrics go to core/test/papers/validation_summary.json
    and the figure panels (simulated and reference curves) to
-   core/test/papers/validation_figures.json. A paper that has files in DIR
-   replaces all its cases; the other papers keep their committed cases, so one
-   paper suite can be run on its own.
+   core/test/papers/validation_figures.json. A case that has a file in DIR
+   replaces the same case; every other committed case is kept, so one suite,
+   or one test of a suite, can be run on its own. A case that no test writes
+   any more stays until it is removed with --prune PAPER/CASE.
 2. Renders, from the two summaries and core/test/papers/papers.json (GENERATED -
    never edit them by hand):
    - docs/validation.md: the metric tables;
@@ -95,17 +96,18 @@ def compact_panel(panel: dict) -> dict:
     return out
 
 
-def merge_case_files(directory: Path, summary: dict, figures: dict):
-    """Merge the per-case files of DIR into the committed summaries (paper by paper)."""
+def merge_case_files(directory: Path, summary: dict, figures: dict, prune=()):
+    """Merge the per-case files of DIR into the committed summaries (case by case)."""
     if not directory.is_dir():
         sys.exit(f"metrics directory not found: {directory}")
     files = sorted(p for p in directory.iterdir() if p.suffix == ".json")
     if not files:
         sys.exit(f"no metric files in {directory}: run the paper tests first")
     new_cases = [json.loads(p.read_text(encoding="utf-8")) for p in files]
+    replaced = {(c["paper"], c["case"]) for c in new_cases} | {tuple(x.split("/", 1)) for x in prune}
     papers = {c["paper"] for c in new_cases}
-    cases = [c for c in summary.get("cases", []) if c["paper"] not in papers]
-    figs = [f for f in figures.get("cases", []) if f["paper"] not in papers]
+    cases = [c for c in summary.get("cases", []) if (c["paper"], c["case"]) not in replaced]
+    figs = [f for f in figures.get("cases", []) if (f["paper"], f["case"]) not in replaced]
     for c in new_cases:
         panels = c.pop("panels", None)
         cases.append(c)
@@ -529,6 +531,8 @@ def render_figures(summary: dict, figures: dict, manifest: list):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--merge", metavar="DIR", type=Path, help="merge per-case files from DIR into the summaries first")
+    ap.add_argument("--prune", metavar="PAPER/CASE", action="append", default=[],
+                    help="with --merge: drop this case from the summaries (a case no test writes any more)")
     ap.add_argument("--check", action="store_true", help="fail if a generated page or plot is out of date")
     args = ap.parse_args(argv)
     if args.merge and args.check:
@@ -536,7 +540,7 @@ def main(argv=None) -> int:
     summary = json.loads(SUMMARY.read_text(encoding="utf-8"))
     figures = json.loads(FIGURES.read_text(encoding="utf-8")) if FIGURES.is_file() else {"cases": []}
     if args.merge:
-        summary, figures, papers = merge_case_files(args.merge, summary, figures)
+        summary, figures, papers = merge_case_files(args.merge, summary, figures, args.prune)
         SUMMARY.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         FIGURES.write_text(dump_figures(figures), encoding="utf-8")
         print(f"merged {', '.join(papers)}: wrote {SUMMARY.relative_to(ROOT)} ({len(summary['cases'])} cases) "

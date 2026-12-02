@@ -71,10 +71,13 @@ namespace adsim {
       data.bed.wall_.density_ = 7800;
       data.bed.wall_.thermal_conductivity_ = 16;
       data.bed.wall_.thickness_ = 3.1e-3;
-      data.bed.ambient_temperature_ = 293;
+      // T_a = 298 K (owner decision 2026-11-30): the paper does not print T_a;
+      // the rig's thermocouples start at 24.9 C and settle near 26 C (Figs. 6b,
+      // 7b), and the feed and the DCB runs are at 298 K. Was 293 K, no source.
+      data.bed.ambient_temperature_ = 298;
       // SI Table S2: T_w = T_a at both ends of the wall in every step.
       auto wall_bc = std::make_unique<WallTemperatureBoundaryConditionFixed>();
-      wall_bc->temperature_ = 293.0;
+      wall_bc->temperature_ = 298.0;
       data.bed.equations_.wall_temperature_boundary_condition_ = std::move(wall_bc);
 
       data.fluid.adsorbed_heat_capacity_[CO2] = 30.7;

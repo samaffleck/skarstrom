@@ -222,9 +222,10 @@ ctest --preset linux-release -R "(Arora2021|Casas2012|Ferre2026|Haghpanah2013|Ng
 python scripts/docs/gen_validation_page.py --merge build/linux-release/validation
 ```
 
-`--merge` replaces the cases of every paper that has files in the directory
-and keeps the committed cases of the others, so one paper suite can be re-run
-on its own (`ctest -R Ward2022`). `python scripts/docs/gen_validation_page.py`
+`--merge` replaces every case that has a file in the directory and keeps all
+other committed cases, so one suite, or one test of it, can be re-run on its own
+(`ctest -R Ward2022`). A case that no test writes any more is removed with
+`--prune <paper>/<case>`. `python scripts/docs/gen_validation_page.py`
 (no arguments) re-renders the pages and the plots from the committed
 `validation_summary.json` and `validation_figures.json` without re-running the
 tests, and `--check` (run by CI) fails if a page or a plot is out of date.

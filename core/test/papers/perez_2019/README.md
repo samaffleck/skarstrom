@@ -399,14 +399,14 @@ cycle (a), the thermocouples at 8, 15 and 27 cm over the whole run (b), the
 pressure over one cycle at CSS (c), and the outlet flow and CO₂ mole fraction
 of the adsorption, blowdown and evacuation steps (d–f).
 
-| Comparison (C1 / D1) | Error |
-|---|---|
-| Pressure over one cycle (mid-column) | 4.1 / 6.1 kPa RMSE |
-| Outlet y_CO₂, adsorption | 0.075 / 0.092 NRMSE (by y_feed) |
-| Outlet y_CO₂, blowdown | 0.38 / 0.13 |
-| Outlet y_CO₂, evacuation | 0.071 / 0.19 |
-| Outlet flow, adsorption / blowdown / evacuation | 0.05 / 0.98 / 0.10 and 0.48 / 0.78 / 0.11 NRMSE (by the measured adsorption-outlet flow) |
-| Thermocouples T1–T3, pooled over the run | 9.3 / 5.4 K RMSE |
+| Comparison (C1 / D1), ambient 298 K (2026-12-02) | Error | With the earlier 293 K |
+|---|---|---|
+| Pressure over one cycle (mid-column) | 4.1 / 6.1 kPa RMSE | the same |
+| Outlet y_CO₂, adsorption | 0.072 / 0.091 NRMSE (by y_feed) | 0.075 / 0.092 |
+| Outlet y_CO₂, blowdown | 0.39 / 0.11 | 0.38 / 0.13 |
+| Outlet y_CO₂, evacuation | 0.097 / 0.16 | 0.071 / 0.19 |
+| Outlet flow, adsorption / blowdown / evacuation | 0.05 / 0.94 / 0.10 and 0.49 / 0.74 / 0.11 NRMSE (by the measured adsorption-outlet flow) | 0.05 / 0.98 / 0.10 and 0.48 / 0.78 / 0.11 |
+| Thermocouples T1–T3, pooled over the run | 5.8 / 4.4 K RMSE | 9.3 / 5.4 K |
 
 Findings:
 
@@ -414,10 +414,16 @@ Findings:
   except the LPP donor part of D1: the rig drops from 97 to 83 kPa in the
   first 25 s of the feed, the deck stays at 100 kPa. The adsorption plateau
   is 95.3 kPa (C1) and 98.6 kPa (D1) in the rig; the decks use 100 kPa.
-- **The thermocouples are 5–9 K too cold.** The decks hold the ambient and
-  the wall ends at 293 K (source not recorded; the paper text does not state
-  T_a), while the rig's thermocouples start at 24.9 °C and settle near
-  26 °C, and the feed and the DCB runs are at 298 K. Open item.
+- **Ambient 298 K (2026-12-02, owner decision).** The decks held the ambient
+  and the wall ends at 293 K, with no recorded source (the paper text does
+  not state T_a), which left the thermocouples 5–9 K too cold; the rig's
+  thermocouples start at 24.9 °C and settle near 26 °C, and the feed and the
+  DCB runs are at 298 K. At 298 K the thermocouple RMSE falls to 5.8 / 4.4 K.
+  Table 3 errors against the experiment: A purity / recovery 0.12 / 1.64 pp
+  (was 0.17 / 1.03), B 1.02 / 0.50 (0.84 / 0.05), C1 0.76 / 2.27
+  (0.26 / 2.61), D1 2.68 / 2.63 (3.03 / 2.74), E 0.51 / 1.25 (1.24 / 1.55),
+  F 0.54 / 0.58 (0.74 / 0.99): the LPP cycles agree better, the 4-step
+  cycles slightly worse.
 - **Outlet compositions:** C1's evacuation product follows the measurement
   closely; the blowdown CO₂ rises to 0.33 against 0.21 measured (the paper's
   own model under-predicts it); D1's evacuation product is 0.93–0.95

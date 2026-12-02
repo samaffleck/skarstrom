@@ -16,18 +16,18 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 
 ## Summary
 
-80 cases from 16 publications; 312 asserted comparisons (0 outside their recorded tolerance) and 147 informational ones. Summary generated on 2026-11-30.
+87 cases from 16 publications; 334 asserted comparisons (0 outside their recorded tolerance) and 148 informational ones. Summary generated on 2026-12-02.
 
 | Publication | Cases | Against | Comparisons | Median error | Worst error |
 |---|---|---|---|---|---|
 | [Arora & Hasan (2021)](#arora-hasan-2021) | 2 | paper model | 4 | 5.35 pp (abs. error) | 46.6 pp (abs. error) |
-| [Casas et al. (2012) / Schell et al. (2012)](#casas-2012) | 1 | isotherm fit | 2 | 0.595 % (max rel. error) | 6.99 % (max rel. error) |
+| [Casas et al. (2012) / Schell et al. (2012)](#casas-2012) | 4 | paper model, isotherm fit | 8 | 3.16 % (rel. error)<br/>0.595 % (max rel. error) | 17.1 % (rel. error)<br/>6.99 % (max rel. error) |
 | [Ferré et al. (2026)](#ferre-2026) | 4 | paper model | 20 | 0.805 pp (abs. error)<br/>6.74 % (rel. error) | 11.5 pp (abs. error)<br/>59.4 % (rel. error) |
 | [Haghpanah et al. (2013) / Glover et al. (2026)](#haghpanah-2013) | 7 | reference | 23 | 4.10e-4 (abs. error)<br/>0.61 pp (abs. error)<br/>2.77 % (rel. error) | 4.10e-4 (abs. error)<br/>1.59 pp (abs. error)<br/>4.11 % (rel. error) |
 | [Nguyen et al. (2022)](#nguyen-2022) | 6 | experiment, paper model | 33 | 9.71 % (NRMSE)<br/>4.1 % (rel. error)<br/>1.72 K (RMSE) | 21.2 % (NRMSE)<br/>9.62 % (rel. error)<br/>6.6 K (RMSE) |
 | [Nguyen et al. (2023)](#nguyen-2023) | 10 | experiment, paper model | 60 | 2.08 pp (abs. error)<br/>8.76 % (rel. error) | 8.04 pp (abs. error)<br/>15.6 % (rel. error) |
 | [Nguyen et al. (2025)](#nguyen-2024) | 2 | experiment | 2 | 0.947 pp (abs. error)<br/>1.42 % (rel. error) | 0.947 pp (abs. error)<br/>1.42 % (rel. error) |
-| [Estupiñan Perez et al. (2019)](#perez-2019) | 2 | experiment, paper model | 24 | 5.36 K (RMSE)<br/>11.1 % (NRMSE)<br/>2.61 pp (abs. error) | 9.25 K (RMSE)<br/>98.1 % (NRMSE)<br/>6.21 pp (abs. error) |
+| [Estupiñan Perez et al. (2019)](#perez-2019) | 6 | experiment, paper model | 40 | 1.64 pp (abs. error)<br/>4.44 K (RMSE)<br/>10.9 % (NRMSE) | 5.87 pp (abs. error)<br/>6.08 kPa (RMSE)<br/>93.8 % (NRMSE) |
 | [Streb & Mazzotti (2021)](#streb-2021) | 18 | experiment | 47 | 4.46 % (NRMSE)<br/>0.0481 % (rel. error)<br/>8.54 K (RMSE) | 50 % (NRMSE)<br/>15.6 % (rel. error)<br/>16.6 K (RMSE) |
 | [Vysyaraju et al. (2024)](#vysyarajua-2024) | 3 | experiment, isotherm (derived), paper model | 7 | 1.89 % (rel. error)<br/>0.223 K (abs. error)<br/>1.95 pp (abs. error) | 3.92 % (rel. error)<br/>0.223 K (abs. error)<br/>32.5 pp (abs. error) |
 | [Ward & Pini (2022)](#ward-2022) | 3 | experiment, paper model | 24 | 9.2 % (NRMSE)<br/>1.68 % (rel. error)<br/>1.28 K (RMSE) | 36.6 % (NRMSE)<br/>4.46 % (rel. error)<br/>3.02 K (RMSE) |
@@ -77,11 +77,21 @@ N. Casas, J. Schell, R. Pini, M. Mazzotti, Fixed bed adsorption of CO2/H2 mixtur
 
 | Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
 |---|---|---|---|---|---|---|---|
+| Fig4_Reference_50_50_15bar_25C | H2 breakthrough time (y &gt; 0.002) | paper model | 101.7 s | 105 s | 3.16 % rel. error | 4.1 % | Casas et al. 2012, Table 5 (50/50, 25 C, 15 bar) |
+| Fig4_Reference_50_50_15bar_25C | CO2 breakthrough time (y &gt; 0.002) | paper model | 449.7 s | 440 s | 2.2 % rel. error | 2.4 % | Casas et al. 2012, Table 5 (50/50, 25 C, 15 bar) |
+| Fig4_Reference_50_50_15bar_25C | H2 breakthrough time vs experiment (approx.) | experiment | 101.7 s | 110 s | 7.56 % rel. error | info | Casas et al. 2012, Sect. 4.1 text (Fig. 4) |
+| Fig6_25_75_15bar_25C | H2 breakthrough time (y &gt; 0.002) | paper model | 75.12 s | 80 s | 6.1 % rel. error | 7.6 % | Casas et al. 2012, Table 5 (25/75, 25 C, 15 bar) |
+| Fig6_25_75_15bar_25C | CO2 breakthrough time (y &gt; 0.002) | paper model | 628.1 s | 610 s | 2.96 % rel. error | 3.6 % | Casas et al. 2012, Table 5 (25/75, 25 C, 15 bar) |
+| Fig6_75_25_15bar_25C | H2 breakthrough time (y &gt; 0.002) | paper model | 152.3 s | 130 s | 17.1 % rel. error | 21 % | Casas et al. 2012, Table 5 (75/25, 25 C, 15 bar) |
+| Fig6_75_25_15bar_25C | CO2 breakthrough time (y &gt; 0.002) | paper model | 360.5 s | 320 s | 12.7 % rel. error | 15 % | Casas et al. 2012, Table 5 (75/25, 25 C, 15 bar) |
 | Isotherm_Table3 | CO2 loading vs Table 3 Sips (25-140 C, 0.5-40 bar), max deviation | isotherm fit | — | — | 6.99 % max rel. error | 8 % | Schell et al. 2012, Table 3 |
 | Isotherm_Table3 | H2 loading vs Table 3 Sips (25-65 C, 0.5-40 bar), max deviation | isotherm fit | — | — | 0.595 % max rel. error | 2 % | Schell et al. 2012, Table 3 |
 
 ??? note "Notes on these comparisons"
 
+    - paper's SIMULATED breakthrough time; Sect. 4.4 defines breakthrough as the time the outlet mole fraction first exceeds 0.002. The paper's model also simulates the piping between column and MS (Sect. 3.2); adsim does not
+    - paper's simulated breakthrough time (y &gt; 0.002), see note above
+    - approximate experimental value: 'the temperature peak at 110 cm is measured at about 110 s, which corresponds to the H2 breakthrough time observed in Fig. 4'; text value is approximate ('about 110 s')
     - ArrheniusSipsIsotherm with the casas_2012.h constants vs the paper's per-temperature Sips fits
 
 Input decks, assumptions and known discrepancies: [`core/test/papers/casas_2012/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/casas_2012/README.md).
@@ -423,38 +433,56 @@ L. Estupiñan Perez, P. Sarkar, A. Rajendran, Experimental validation of multi-o
 
 | Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
 |---|---|---|---|---|---|---|---|
-| ConfigC1 | thermocouples T1-T3 vs experiment (pooled) | experiment | curve | digitised data | 9.25 K RMSE | 10.2 K | Fig. 6 (measured symbols, digitised) |
+| ConfigA | CO2 purity vs experiment | experiment | 99.58 % | 99.7 % | 0.123 pp abs. error | 0.23 pp | Table 3, 4-step, Experiment A, Experimental Purity |
+| ConfigA | CO2 recovery vs experiment | experiment | 60.34 % | 58.7 % | 1.64 pp abs. error | 1.9 pp | Table 3, 4-step, Experiment A, Experimental Recovery |
+| ConfigA | CO2 purity vs paper model | paper model | 99.58 % | 99.3 % | 0.277 pp abs. error | 0.38 pp | Table 3, 4-step, Experiment A, Model Purity |
+| ConfigA | CO2 recovery vs paper model | paper model | 60.34 % | 60 % | 0.343 pp abs. error | 0.45 pp | Table 3, 4-step, Experiment A, Model Recovery |
+| ConfigB | CO2 purity vs experiment | experiment | 97.12 % | 96.1 % | 1.02 pp abs. error | 1.2 pp | Table 3, 4-step, Experiment B, Experimental Purity |
+| ConfigB | CO2 recovery vs experiment | experiment | 62.3 % | 61.8 % | 0.495 pp abs. error | 0.6 pp | Table 3, 4-step, Experiment B, Experimental Recovery |
+| ConfigB | CO2 purity vs paper model | paper model | 97.12 % | 95.2 % | 1.92 pp abs. error | 2.2 pp | Table 3, 4-step, Experiment B, Model Purity |
+| ConfigB | CO2 recovery vs paper model | paper model | 62.3 % | 64.1 % | 1.8 pp abs. error | 2 pp | Table 3, 4-step, Experiment B, Model Recovery |
+| ConfigC1 | thermocouples T1-T3 vs experiment (pooled) | experiment | curve | digitised data | 5.76 K RMSE | 6.4 K | Fig. 6 (measured symbols, digitised) |
 | ConfigC1 | pressure over one cycle vs experiment | experiment | curve | digitised data | 4.1 kPa RMSE | 4.6 kPa | Fig. 6 (measured symbols, digitised) |
-| ConfigC1 | outlet y_CO2, adsorption vs experiment | experiment | curve | digitised data | 7.48 % NRMSE | 42 % | Fig. 6 (measured symbols, digitised) |
-| ConfigC1 | outlet flow, adsorption vs experiment | experiment | curve | digitised data | 5.03 % NRMSE | 110 % | Fig. 6 (measured symbols, digitised) |
-| ConfigC1 | outlet y_CO2, blowdown vs experiment | experiment | curve | digitised data | 37.9 % NRMSE | 42 % | Fig. 6 (measured symbols, digitised) |
-| ConfigC1 | outlet flow, blowdown vs experiment | experiment | curve | digitised data | 98.1 % NRMSE | 110 % | Fig. 6 (measured symbols, digitised) |
-| ConfigC1 | outlet y_CO2, evacuation vs experiment | experiment | curve | digitised data | 7.07 % NRMSE | 7.8 % | Fig. 6 (measured symbols, digitised) |
-| ConfigC1 | outlet flow, evacuation vs experiment | experiment | curve | digitised data | 9.76 % NRMSE | 110 % | Fig. 6 (measured symbols, digitised) |
-| ConfigC1 | CO2 purity vs experiment | experiment | 88.36 % | 88.1 % | 0.261 pp abs. error | 0.4 pp | Table 3, 4-step, Experiment C1, Experimental Purity |
-| ConfigC1 | CO2 recovery vs experiment | experiment | 61.99 % | 64.6 % | 2.61 pp abs. error | 2.9 pp | Table 3, 4-step, Experiment C1, Experimental Recovery |
-| ConfigC1 | CO2 purity vs paper model | paper model | 88.36 % | 83.4 % | 4.96 pp abs. error | 5.1 pp | Table 3, 4-step, Experiment C1/C2, Model Purity |
-| ConfigC1 | CO2 recovery vs paper model | paper model | 61.99 % | 68.2 % | 6.21 pp abs. error | 9.7 pp | Table 3, 4-step, Experiment C1/C2, Model Recovery |
-| ConfigC1 | CO2 purity vs repeat experiment C2 | experiment | 88.36 % | 86.9 % | 1.46 pp abs. error | info | Table 3, 4-step, Experiment C2, Experimental Purity |
-| ConfigC1 | CO2 recovery vs repeat experiment C2 | experiment | 61.99 % | 71.9 % | 9.91 pp abs. error | info | Table 3, 4-step, Experiment C2, Experimental Recovery |
-| ConfigD1 | thermocouples T1-T3 vs experiment (pooled) | experiment | curve | digitised data | 5.36 K RMSE | 5.9 K | Fig. 7 (measured symbols, digitised) |
+| ConfigC1 | outlet y_CO2, adsorption vs experiment | experiment | curve | digitised data | 7.23 % NRMSE | 44 % | Fig. 6 (measured symbols, digitised) |
+| ConfigC1 | outlet flow, adsorption vs experiment | experiment | curve | digitised data | 4.86 % NRMSE | 110 % | Fig. 6 (measured symbols, digitised) |
+| ConfigC1 | outlet y_CO2, blowdown vs experiment | experiment | curve | digitised data | 39.1 % NRMSE | 44 % | Fig. 6 (measured symbols, digitised) |
+| ConfigC1 | outlet flow, blowdown vs experiment | experiment | curve | digitised data | 93.8 % NRMSE | 110 % | Fig. 6 (measured symbols, digitised) |
+| ConfigC1 | outlet y_CO2, evacuation vs experiment | experiment | curve | digitised data | 9.72 % NRMSE | 11 % | Fig. 6 (measured symbols, digitised) |
+| ConfigC1 | outlet flow, evacuation vs experiment | experiment | curve | digitised data | 9.62 % NRMSE | 110 % | Fig. 6 (measured symbols, digitised) |
+| ConfigC1 | CO2 purity vs experiment | experiment | 88.86 % | 88.1 % | 0.758 pp abs. error | 0.86 pp | Table 3, 4-step, Experiment C1, Experimental Purity |
+| ConfigC1 | CO2 recovery vs experiment | experiment | 62.33 % | 64.6 % | 2.27 pp abs. error | 2.6 pp | Table 3, 4-step, Experiment C1, Experimental Recovery |
+| ConfigC1 | CO2 purity vs paper model | paper model | 88.86 % | 83.4 % | 5.46 pp abs. error | 6.1 pp | Table 3, 4-step, Experiment C1/C2, Model Purity |
+| ConfigC1 | CO2 recovery vs paper model | paper model | 62.33 % | 68.2 % | 5.87 pp abs. error | 6.5 pp | Table 3, 4-step, Experiment C1/C2, Model Recovery |
+| ConfigC1 | CO2 purity vs repeat experiment C2 | experiment | 88.86 % | 86.9 % | 1.96 pp abs. error | info | Table 3, 4-step, Experiment C2, Experimental Purity |
+| ConfigC1 | CO2 recovery vs repeat experiment C2 | experiment | 62.33 % | 71.9 % | 9.57 pp abs. error | info | Table 3, 4-step, Experiment C2, Experimental Recovery |
+| ConfigD1 | thermocouples T1-T3 vs experiment (pooled) | experiment | curve | digitised data | 4.44 K RMSE | 5.9 K | Fig. 7 (measured symbols, digitised) |
 | ConfigD1 | pressure over one cycle vs experiment | experiment | curve | digitised data | 6.08 kPa RMSE | 6.7 kPa | Fig. 7 (measured symbols, digitised) |
-| ConfigD1 | outlet y_CO2, adsorption vs experiment | experiment | curve | digitised data | 9.2 % NRMSE | 15 % | Fig. 7 (measured symbols, digitised) |
-| ConfigD1 | outlet flow, adsorption vs experiment | experiment | curve | digitised data | 48.1 % NRMSE | 86 % | Fig. 7 (measured symbols, digitised) |
-| ConfigD1 | outlet y_CO2, blowdown vs experiment | experiment | curve | digitised data | 13 % NRMSE | 15 % | Fig. 7 (measured symbols, digitised) |
-| ConfigD1 | outlet flow, blowdown vs experiment | experiment | curve | digitised data | 78.2 % NRMSE | 86 % | Fig. 7 (measured symbols, digitised) |
-| ConfigD1 | outlet y_CO2, evacuation vs experiment | experiment | curve | digitised data | 18.5 % NRMSE | 21 % | Fig. 7 (measured symbols, digitised) |
-| ConfigD1 | outlet flow, evacuation vs experiment | experiment | curve | digitised data | 11.1 % NRMSE | 86 % | Fig. 7 (measured symbols, digitised) |
-| ConfigD1 | CO2 purity vs experiment | experiment | 94.07 % | 97.1 % | 3.03 pp abs. error | 3.9 pp | Table 3, LPP, Experiment D1, Experimental Purity |
-| ConfigD1 | CO2 recovery vs experiment | experiment | 88.84 % | 86.1 % | 2.74 pp abs. error | 4.5 pp | Table 3, LPP, Experiment D1, Experimental Recovery |
-| ConfigD1 | CO2 purity vs paper model | paper model | 94.07 % | 96.1 % | 2.03 pp abs. error | 2.7 pp | Table 3, LPP, Experiment D1/D2, Model Purity |
-| ConfigD1 | CO2 recovery vs paper model | paper model | 88.84 % | 86.8 % | 2.04 pp abs. error | 3.7 pp | Table 3, LPP, Experiment D1/D2, Model Recovery |
-| ConfigD1 | CO2 purity vs repeat experiment D2 | experiment | 94.07 % | 94.5 % | 0.43 pp abs. error | info | Table 3, LPP, Experiment D2, Experimental Purity |
-| ConfigD1 | CO2 recovery vs repeat experiment D2 | experiment | 88.84 % | 83.4 % | 5.44 pp abs. error | info | Table 3, LPP, Experiment D2, Experimental Recovery |
+| ConfigD1 | outlet y_CO2, adsorption vs experiment | experiment | curve | digitised data | 9.07 % NRMSE | 15 % | Fig. 7 (measured symbols, digitised) |
+| ConfigD1 | outlet flow, adsorption vs experiment | experiment | curve | digitised data | 49 % NRMSE | 86 % | Fig. 7 (measured symbols, digitised) |
+| ConfigD1 | outlet y_CO2, blowdown vs experiment | experiment | curve | digitised data | 11.2 % NRMSE | 15 % | Fig. 7 (measured symbols, digitised) |
+| ConfigD1 | outlet flow, blowdown vs experiment | experiment | curve | digitised data | 73.9 % NRMSE | 86 % | Fig. 7 (measured symbols, digitised) |
+| ConfigD1 | outlet y_CO2, evacuation vs experiment | experiment | curve | digitised data | 16.1 % NRMSE | 21 % | Fig. 7 (measured symbols, digitised) |
+| ConfigD1 | outlet flow, evacuation vs experiment | experiment | curve | digitised data | 10.9 % NRMSE | 86 % | Fig. 7 (measured symbols, digitised) |
+| ConfigD1 | CO2 purity vs experiment | experiment | 94.42 % | 97.1 % | 2.68 pp abs. error | 3 pp | Table 3, LPP, Experiment D1, Experimental Purity |
+| ConfigD1 | CO2 recovery vs experiment | experiment | 88.73 % | 86.1 % | 2.63 pp abs. error | 2.9 pp | Table 3, LPP, Experiment D1, Experimental Recovery |
+| ConfigD1 | CO2 purity vs paper model | paper model | 94.42 % | 96.1 % | 1.68 pp abs. error | 1.9 pp | Table 3, LPP, Experiment D1/D2, Model Purity |
+| ConfigD1 | CO2 recovery vs paper model | paper model | 88.73 % | 86.8 % | 1.93 pp abs. error | 2.2 pp | Table 3, LPP, Experiment D1/D2, Model Recovery |
+| ConfigD1 | CO2 purity vs repeat experiment D2 | experiment | 94.42 % | 94.5 % | 0.0837 pp abs. error | info | Table 3, LPP, Experiment D2, Experimental Purity |
+| ConfigD1 | CO2 recovery vs repeat experiment D2 | experiment | 88.73 % | 83.4 % | 5.33 pp abs. error | info | Table 3, LPP, Experiment D2, Experimental Recovery |
+| ConfigE | CO2 purity vs experiment | experiment | 87.99 % | 88.5 % | 0.509 pp abs. error | 0.61 pp | Table 3, LPP, Experiment E, Experimental Purity |
+| ConfigE | CO2 recovery vs experiment | experiment | 92.95 % | 91.7 % | 1.25 pp abs. error | 1.4 pp | Table 3, LPP, Experiment E, Experimental Recovery |
+| ConfigE | CO2 purity vs paper model | paper model | 87.99 % | 90.4 % | 2.41 pp abs. error | 2.7 pp | Table 3, LPP, Experiment E, Model Purity |
+| ConfigE | CO2 recovery vs paper model | paper model | 92.95 % | 91.1 % | 1.85 pp abs. error | 2.1 pp | Table 3, LPP, Experiment E, Model Recovery |
+| ConfigF | CO2 purity vs experiment | experiment | 78.24 % | 77.7 % | 0.542 pp abs. error | 0.65 pp | Table 3, LPP, Experiment F, Experimental Purity |
+| ConfigF | CO2 recovery vs experiment | experiment | 96.18 % | 95.6 % | 0.578 pp abs. error | 0.68 pp | Table 3, LPP, Experiment F, Experimental Recovery |
+| ConfigF | CO2 purity vs paper model | paper model | 78.24 % | 79.9 % | 1.66 pp abs. error | 1.9 pp | Table 3, LPP, Experiment F, Model Purity |
+| ConfigF | CO2 recovery vs paper model | paper model | 96.18 % | 94.6 % | 1.58 pp abs. error | 1.8 pp | Table 3, LPP, Experiment F, Model Recovery |
 
 ??? note "Notes on these comparisons"
 
-    - RMSE pooled over 615 points over the whole run; the deck starts from a feed-loaded bed, the experiment from N2
+    - measured at CSS
+    - paper's detailed model
+    - RMSE pooled over 672 points over the whole run; the deck starts from a feed-loaded bed, the experiment from N2
     - column pressure at mid-length; the transducer position is not printed; RMSE over 74 digitised points
     - RMSE over 38 digitised points; normalised by 0.15 -
     - flow at 1 bar and 25 C (the paper's reference state is not printed); normalised by the measured adsorption-outlet maximum; RMSE over 29 digitised points; normalised by 1.6745 L/min
@@ -463,9 +491,8 @@ L. Estupiñan Perez, P. Sarkar, A. Rajendran, Experimental validation of multi-o
     - RMSE over 29 digitised points; normalised by 0.15 -
     - repeat C2: 86.9 %
     - repeat C2: 71.9 %
-    - paper's detailed model
     - repeat of C1; repeat run
-    - RMSE pooled over 897 points over the whole run; the deck starts from a feed-loaded bed, the experiment from N2
+    - RMSE pooled over 903 points over the whole run; the deck starts from a feed-loaded bed, the experiment from N2
     - column pressure at mid-length; the transducer position is not printed; RMSE over 180 digitised points
     - RMSE over 25 digitised points; normalised by 0.15 -
     - flow at 1 bar and 25 C (the paper's reference state is not printed); normalised by the measured adsorption-outlet maximum; RMSE over 24 digitised points; normalised by 1.814 L/min

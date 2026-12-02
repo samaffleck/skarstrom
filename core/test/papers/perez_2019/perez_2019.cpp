@@ -48,12 +48,15 @@ namespace adsim {
       // feed-loaded bed, with WENO on 80 cells (grid-converged; README.md "Grid" has the upwind
       // 30-cell errors these bounds were set from before). Gas held in the bed
       // voids only, as in SI Eqs. S1, S2, S6 (README.md "Gas holdup").
-      { "ConfigA",  { 0.3, 1.5, 0.3, 0.43 } },  // measured 0.149, 1.443, 0.251, 0.143 pp
-      { "ConfigB",  { 0.9, 0.3, 1.8, 4.3 } },  // measured 0.861, 0.235, 1.761, 2.065 pp
-      { "ConfigC1", { 0.4, 2.9, 5.1, 9.7 } },  // measured 0.325, 2.209, 5.025, 5.809 pp
-      { "ConfigD1", { 3.9, 4.5, 2.7, 3.7 } },  // measured 3.016, 3.385, 2.016, 2.685 pp
-      { "ConfigE",  { 2.1, 3.2, 4.3, 4.0 } },  // measured 1.250, 2.216, 3.150, 2.816 pp
-      { "ConfigF",  { 2.6, 2.6, 4.4, 3.8 } },  // measured 0.916, 1.606, 3.116, 2.606 pp
+      // Re-measured 2026-12-02 with the ambient and wall ends at 298 K (was
+      // 293 K; README "Cycle profiles"); bounds = the larger of measured x 1.1
+      // and measured + 0.1 pp, rounded up (headroom for platform differences at CSS).
+      { "ConfigA", { 0.23, 1.9, 0.38, 0.45 } },  // measured 0.123, 1.643, 0.277, 0.343 pp
+      { "ConfigB", { 1.2, 0.6, 2.2, 2.0 } },  // measured 1.022, 0.495, 1.922, 1.805 pp
+      { "ConfigC1", { 0.86, 2.6, 6.1, 6.5 } },  // measured 0.758, 2.273, 5.458, 5.873 pp
+      { "ConfigD1", { 3.0, 2.9, 1.9, 2.2 } },  // measured 2.684, 2.632, 1.684, 1.932 pp
+      { "ConfigE", { 0.61, 1.4, 2.7, 2.1 } },  // measured 0.509, 1.250, 2.409, 1.850 pp
+      { "ConfigF", { 0.65, 0.68, 1.9, 1.8 } },  // measured 0.542, 0.578, 1.658, 1.578 pp
     };
 
     // Evacuation-profile split (weight of the slow term) used by the decks: 0.5.
@@ -238,12 +241,11 @@ namespace adsim {
     // Bounds = measured error x 1.1, rounded up (2026-11-30): pressure RMSE,
     // y_CO2 NRMSE adsorption/blowdown (the larger), evacuation, flow NRMSE (the
     // largest of the three steps), pooled thermocouple RMSE.
-    // C1 measured: 4.10 kPa; 0.075 / 0.380; 0.071; 0.050 / 0.981 / 0.098; 9.25 K.
-    // D1 measured: 6.08 kPa; 0.092 / 0.130; 0.185; 0.481 / 0.782 / 0.111; 5.36 K.
-    // The thermocouples are far off because the deck's ambient and wall ends
-    // are 293 K while the rig ran near 298 K (README "Cycle profiles").
+    // C1 measured (298 K ambient, 2026-12-02): 4.10 kPa; 0.072 / 0.391; 0.097;
+    //   0.049 / 0.938 / 0.096; 5.76 K.
+    // D1 measured: 6.08 kPa; 0.091 / 0.112; 0.161; 0.490 / 0.739 / 0.109; 4.44 K.
     const PerezProfileSpec kPerezC1Profiles{"Fig. 6", "data/perez_2019/C1/fig6", {3, 0, 1, 2}, {0}, 1, 2,
-                                            4.6, 0.42, 0.078, 1.1, 10.2};
+                                            4.6, 0.44, 0.11, 1.1, 6.4};
     const PerezProfileSpec kPerezD1Profiles{"Fig. 7", "data/perez_2019/D1/fig7", {0, 1, 2, 3, 4}, {0, 1}, 2, 3,
                                             6.7, 0.15, 0.21, 0.86, 5.9};
 
