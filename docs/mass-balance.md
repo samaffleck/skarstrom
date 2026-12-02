@@ -133,7 +133,7 @@ Limits of the model:
 - The film is **static**: it does not drain, flow along the wall or drip into the bed. There is no capillary effect.
 - The film has mass and heat capacity only: it does not reduce the gas void and it does not conduct heat along the wall.
 - One component condenses (a deck check refuses a second). It must have a saturation curve and liquid data ([liquid properties](equation-of-state.md#liquid-properties-and-latent-heat)). Other gases do not dissolve in the film (for example CO₂ in water).
-- Gas is still the only phase in the bed: the gas itself is not limited to saturation, and the [SUPERSATURATION](run-health.md) check still reports a gas above its saturation pressure.
+- Gas is still the only phase in the bed: the gas itself is not limited to saturation. The film removes the excess at a finite rate, so the [SUPERSATURATION](run-health.md#components-that-condense) check judges the condensing component only on the gas at the end of each step, against 1.05.
 
 ```python
 import skarstrom as sk
@@ -199,7 +199,7 @@ Limits of the model:
 - The hold-up is **immobile**: it does not drain or flow, does not reduce the gas void, does not block the uptake of CO₂ or any other component, and other gases do not dissolve in it.
 - The water-coupled CO₂ isotherm kinds read the adsorbed water loading $q_w$ only, never $L$.
 - One component condenses (a deck check refuses a second). It must have a saturation curve and liquid data.
-- The [SUPERSATURATION](run-health.md) check is unchanged: it still reports a gas above its saturation pressure, which a hold-up brings back towards saturation.
+- The hold-up brings the gas back towards saturation at a finite rate, so the [SUPERSATURATION](run-health.md#components-that-condense) check judges the condensing component only on the gas at the end of each step, against 1.05. The hold-up does not condense on a cold wall: turn on the wall film as well for that.
 
 ```python
 import skarstrom as sk
