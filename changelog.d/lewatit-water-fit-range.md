@@ -1,0 +1,3 @@
+### Fixed — Lewatit VP OC 1065 water isotherm above its fit range
+- The adsorbent library entry `lewatit_vp_oc_1065_low2023` now states that its water fit (`gab_young`, Low et al. 2023, Table 9; measured at 288–308 K) is not suitable for steam regeneration or other humid service above that range. Its GAB constant K reaches 1 at 334 K (61 °C), so the water loading has no upper bound as the relative humidity goes to 1 (for example 161 mol/kg at 70 °C and 99 % relative humidity). The range note, the entry notes and the generated library page give the limit and the loadings. The parameters do not change.
+- A new library test checks that every GAB water fit keeps K at or below the engine's continuation limit (0.95) over its own stated temperature range.
