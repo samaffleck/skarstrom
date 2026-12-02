@@ -180,19 +180,17 @@ about 0.6 s each. The suite takes about 65 s.
 
 ## Run health
 
-- **SUPERSATURATION (wall measure) fires in every reference-cycle run**, at
-  9.5. The deck's wall is decoupled from the bed (the paper's column is
-  adiabatic and has no wall), so it stays at 25 °C and the steam at 300 mbar
-  is above its saturation pressure there. This is an artefact of the
-  measure, not of the model. In the gas the largest relative saturation is
-  0.90 (RH 50 %).
-- **In the window case the gas measure passes 1 above the threshold**
-  (x_loss 2.0: 1.033). The hold-up can grow only while the gas is
-  supersaturated at the solid temperature, so a condensing run always passes
-  the check's threshold of 1. LIQUID_HOLDUP fires at x_loss 2.0 too: the
-  liquid fills 1.23 % of the void (the threshold is 1 %), which is the
-  paper's 6 % of the solid pore volume. The paper case is above the
-  threshold on purpose.
+- **SUPERSATURATION stays silent.** Water condenses (the hold-up is on), so
+  the check judges it only on the gas at the end of each step, against 1.05
+  (issue #386). The largest step-end value is 1.000 (RH 90 % and x_loss
+  2.0). The peak measures are still reported: at the wall 9.5 in every
+  reference-cycle run (the deck's wall is decoupled from the bed, as the
+  paper's column is adiabatic and has no wall, so it stays at 25 °C), in the
+  gas 0.90 at RH 50 % and 1.033 at x_loss 2.0 (the hold-up can grow only
+  while the gas is supersaturated at the solid temperature).
+- **LIQUID_HOLDUP fires at x_loss 2.0**: the liquid fills 1.23 % of the void
+  (the threshold is 1 %), which is the paper's 6 % of the solid pore volume.
+  The paper case is above the threshold on purpose.
 
 ## Step 6: attribution
 
@@ -290,4 +288,5 @@ Tolerances set from the final errors (above); `validation_summary.json` and
   pore uptake is not an engine form).
 - The CO₂ pulse at x_loss 0.5 and the T_D,max gap at low RH.
 - The wall measure of SUPERSATURATION on an adiabatic column with a decoupled
-  wall, and the gas measure in any condensing run (see Run health).
+  wall (reported, but no longer a warning for a condensing component; see
+  Run health).
