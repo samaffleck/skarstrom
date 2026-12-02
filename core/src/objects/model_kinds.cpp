@@ -575,7 +575,7 @@ std::vector<KindParameter> Sips2() {
 std::vector<IsothermKindDescriptor> BuildIsothermKinds() {
   using T = IsothermType;
   using F = IastFamily;
-  std::vector<IsothermKindDescriptor> k(static_cast<std::size_t>(T::FREUNDLICH_C) + 1);
+  std::vector<IsothermKindDescriptor> k(static_cast<std::size_t>(T::TOTH_CATSO) + 1);
   auto put = [&](IsothermKindDescriptor d) { k[static_cast<std::size_t>(d.type)] = std::move(d); };
 
   put(Iso(T::SINGLE_SITE_LANGMUIR_P, "single_site_langmuir_p", "Single Site Langmuir", F::Langmuir, LangmuirP(1e-11)));
@@ -692,17 +692,37 @@ std::vector<IsothermKindDescriptor> BuildIsothermKinds() {
   put(Iso(T::FREUNDLICH_C, "freundlich_c", "Freundlich (Concentration)", F::Freundlich,
           {{"K_f", "-", 1.0e-2, 1e-12, 1e3}, {"n", "-", 0.5, 0.05, 2.0}}));
 
+  put(Iso(T::TOTH_CATSO, "toth_catso", "Toth CATSO (CO2 with water, Grossmann 2025)", F::None,
+          {{"T_0_dry", "K", 308.0, 273.0, 473.0},
+           {"q_s0_dry", "mol/kg", 1.17, 0.0, 50.0},
+           {"chi_dry", "-", 0.49, -20.0, 20.0},
+           {"b0_dry", "1/Pa", 2.96, 1e-30, 1e6},
+           {"dH_dry", "J/mol", 77800.0, 0.0, 3e5},
+           {"t0_dry", "-", 0.25, 0.01, 5.0},
+           {"alpha_dry", "-", 0.19, -20.0, 20.0},
+           {"T_0_wet", "K", 298.15, 273.0, 473.0},
+           {"q_s0_wet", "mol/kg", 0.60, 0.0, 50.0},
+           {"chi_wet", "-", 0.2, -20.0, 20.0},
+           {"b0_wet", "1/Pa", 0.04, 1e-30, 1e6},
+           {"dH_wet", "J/mol", 0.0, 0.0, 3e5},
+           {"t0_wet", "-", 1.0, 0.01, 5.0},
+           {"alpha_wet", "-", 6.2, -20.0, 20.0},
+           {"b_H2O", "-", 0.064, 0.0, 1e3},
+           {"K", "-", 2.28, 0.0, 100.0},
+           {"x_m", "-", 0.43, 0.0, 1.0},
+           {"S", "-", 20.0, 0.0, 1e3}}));
+
   for (T t : {T::EXTENDED_SINGLE_SITE_LANGMUIR_P, T::EXTENDED_SINGLE_SITE_LANGMUIR_C, T::EXTENDED_DUAL_SITE_LANGMUIR_P,
               T::EXTENDED_DUAL_SITE_LANGMUIR_C, T::EXTENDED_SIPS_2, T::ARRHENIUS_SIPS, T::EXTENDED_LANGMUIR_FREUNDLICH})
     k[static_cast<std::size_t>(t)].competitive = true;
-  for (T t : {T::TOTH_WADST, T::TOTH_HUMID}) k[static_cast<std::size_t>(t)].water_coupled = true;
+  for (T t : {T::TOTH_WADST, T::TOTH_HUMID, T::TOTH_CATSO}) k[static_cast<std::size_t>(t)].water_coupled = true;
   // The isotherm fitter's kinds (in its list order), and those whose
   // temperature dependence it fits.
   int fit_n = 0;
   for (T t : {T::HENRY, T::SINGLE_SITE_LANGMUIR_P, T::DUAL_SITE_LANGMUIR_P, T::SINGLE_SITE_LANGMUIR_C,
               T::DUAL_SITE_LANGMUIR_C, T::EXTENDED_SINGLE_SITE_LANGMUIR_P, T::EXTENDED_DUAL_SITE_LANGMUIR_P,
               T::FREUNDLICH, T::SIPS, T::DUAL_SITE_SIPS, T::TOTH, T::SIPS_2, T::EXTENDED_SIPS_2, T::TOTH_2, T::GAB,
-              T::GAB_YOUNG, T::TOTH_WADST, T::TOTH_HUMID, T::CUBIC_LANGMUIR, T::FREUNDLICH_C})
+              T::GAB_YOUNG, T::TOTH_WADST, T::TOTH_HUMID, T::CUBIC_LANGMUIR, T::FREUNDLICH_C, T::TOTH_CATSO})
   {
     auto& d = k[static_cast<std::size_t>(t)];
     d.fittable = true;
@@ -711,7 +731,7 @@ std::vector<IsothermKindDescriptor> BuildIsothermKinds() {
   for (T t : {T::HENRY, T::SINGLE_SITE_LANGMUIR_P, T::DUAL_SITE_LANGMUIR_P, T::SINGLE_SITE_LANGMUIR_C,
               T::DUAL_SITE_LANGMUIR_C, T::EXTENDED_SINGLE_SITE_LANGMUIR_P, T::EXTENDED_DUAL_SITE_LANGMUIR_P,
               T::SIPS_2, T::EXTENDED_SIPS_2, T::TOTH_2, T::GAB, T::GAB_YOUNG, T::TOTH_WADST, T::TOTH_HUMID,
-              T::CUBIC_LANGMUIR})
+              T::CUBIC_LANGMUIR, T::TOTH_CATSO})
     k[static_cast<std::size_t>(t)].temperature_dependent = true;
   // A pure kind and its competitive form share their parameter layout.
   const std::pair<T, T> pairs[] = {

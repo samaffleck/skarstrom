@@ -68,6 +68,7 @@ namespace adsim {
     TOTH_HUMID,
     CUBIC_LANGMUIR,
     FREUNDLICH_C,  // appended: stored enum values never change
+    TOTH_CATSO,
   };
 
   static const char* isothermModelNames[] = {
@@ -97,14 +98,15 @@ namespace adsim {
     "Toth WADST (CO2 with water, Young 2021)",
     "Toth humid (CO2 with water, Stampi-Bombelli 2020)",
     "Cubic-Langmuir (type V water, Nguyen 2024)",
-    "Freundlich (Concentration)"
+    "Freundlich (Concentration)",
+    "Toth CATSO (CO2 with water, Grossmann 2025)"
   };
 
   // The names are indexed by IsothermType, so inserting a value mid-enum
   // without adding the matching name would silently mislabel every isotherm
   // after it in the GUI and the web contract.
   static_assert(std::size(isothermModelNames) ==
-                    static_cast<size_t>(IsothermType::FREUNDLICH_C) + 1,
+                    static_cast<size_t>(IsothermType::TOTH_CATSO) + 1,
                 "isothermModelNames must have one entry per IsothermType");
 
   class InertIsothermParameters {
@@ -586,6 +588,74 @@ namespace adsim {
     }
   };
 
+  // Collaborative Adsorption Toth with Site Obstruction (CATSO) of Grossmann,
+  // Saenz-Cavazos, Ferru, Williams and Mazzotti (2025), "Measuring and
+  // Modeling Water and Carbon Dioxide Adsorption on Amine Functionalized
+  // Alumina under Direct Air Capture Conditions", Ind. Eng. Chem. Res. 64,
+  // 7165-7175, doi:10.1021/acs.iecr.4c04581, Eqs. 8-11 and 14-18:
+  //   q = q_comp + q_wet,
+  //   q_comp = q_s(T) b(T) p / [1 + (b(T) p)^t(T) + (b_H2O x)^t(T)]^(1/t(T)),
+  //   q_wet  = Theta(x) q_s,wet(T) b_wet(T) p / [1 + (b_wet(T) p)^t_wet(T)]^(1/t_wet(T)),
+  //   Theta(x) = (1 - w(x)) K x + w(x),  w(x) = 1 / (1 + exp(-S (x - x_m))),
+  // each site a temperature-dependent Toth with its own reference temperature,
+  //   q_s = q_s0 exp(chi (1 - T / T_0)),  b = b0 exp(dH / (R T_0) (T_0 / T - 1)),
+  //   t = t0 + alpha (1 - T_0 / T),
+  // with p = P y the CO2 partial pressure [Pa], dH = -dH_paper > 0 for
+  // exothermic adsorption (toth_2's sign), and x = P y_w / p_sat,w(T) the
+  // relative humidity [-] of the gas component kCoadsorbedWaterComponent in
+  // the same cell (a fraction, not %; x < 0 is taken as 0, and (b_H2O x)^t is
+  // continued linearly below x = 1e-6, where its slope would be infinite).
+  // Unlike toth_wadst and toth_humid it reads the gas humidity, not the
+  // adsorbed water loading. Without a water
+  // component x = 0: the dry Toth plus w(0) times the wet site (w(0) = 1.8e-4
+  // with the defaults; the paper's form, not exactly the dry isotherm). The
+  // defaults are the paper's triamine-grafted alumina values (Tables 4 and 6).
+  class TothCatsoIsothermParameters {
+  public:
+    ExpressionParam T_0_dry{308.0};     // [K]
+    ExpressionParam q_s0_dry{1.17};     // [mol/kg]
+    ExpressionParam chi_dry{0.49};      // [-]
+    ExpressionParam b0_dry{2.96};       // [1/Pa] (2.96e3 1/kPa)
+    ExpressionParam dH_dry{77800.0};    // [J/mol]
+    ExpressionParam t0_dry{0.25};       // [-]
+    ExpressionParam alpha_dry{0.19};    // [-]
+    ExpressionParam T_0_wet{298.15};    // [K]
+    ExpressionParam q_s0_wet{0.60};     // [mol/kg]
+    ExpressionParam chi_wet{0.2};       // [-]
+    ExpressionParam b0_wet{0.04};       // [1/Pa] (40 1/kPa)
+    ExpressionParam dH_wet{0.0};        // [J/mol]
+    ExpressionParam t0_wet{1.0};        // [-]
+    ExpressionParam alpha_wet{6.2};     // [-]
+    ExpressionParam b_H2O{0.064};       // [-] (per unit relative humidity)
+    ExpressionParam K{2.28};            // [-]
+    ExpressionParam x_m{0.43};          // [-]
+    ExpressionParam S{20.0};            // [-]
+
+    void EvaluateExpressions(const EvalContext& ctx) {
+      T_0_dry.Evaluate(ctx); q_s0_dry.Evaluate(ctx); chi_dry.Evaluate(ctx); b0_dry.Evaluate(ctx);
+      dH_dry.Evaluate(ctx); t0_dry.Evaluate(ctx); alpha_dry.Evaluate(ctx);
+      T_0_wet.Evaluate(ctx); q_s0_wet.Evaluate(ctx); chi_wet.Evaluate(ctx); b0_wet.Evaluate(ctx);
+      dH_wet.Evaluate(ctx); t0_wet.Evaluate(ctx); alpha_wet.Evaluate(ctx);
+      b_H2O.Evaluate(ctx); K.Evaluate(ctx); x_m.Evaluate(ctx); S.Evaluate(ctx);
+    }
+
+  private:
+    friend class cereal::access;
+    template <class Archive>
+    void serialize(Archive& ar, std::uint32_t const version) {
+      ar(cereal::make_nvp("IP_T_0_dry", T_0_dry), cereal::make_nvp("IP_q_s0_dry", q_s0_dry),
+         cereal::make_nvp("IP_chi_dry", chi_dry), cereal::make_nvp("IP_b0_dry", b0_dry),
+         cereal::make_nvp("IP_dH_dry", dH_dry), cereal::make_nvp("IP_t0_dry", t0_dry),
+         cereal::make_nvp("IP_alpha_dry", alpha_dry),
+         cereal::make_nvp("IP_T_0_wet", T_0_wet), cereal::make_nvp("IP_q_s0_wet", q_s0_wet),
+         cereal::make_nvp("IP_chi_wet", chi_wet), cereal::make_nvp("IP_b0_wet", b0_wet),
+         cereal::make_nvp("IP_dH_wet", dH_wet), cereal::make_nvp("IP_t0_wet", t0_wet),
+         cereal::make_nvp("IP_alpha_wet", alpha_wet),
+         cereal::make_nvp("IP_b_H2O", b_H2O), cereal::make_nvp("IP_K", K),
+         cereal::make_nvp("IP_x_m", x_m), cereal::make_nvp("IP_S", S));
+    }
+  };
+
   // ---- Optional water factors on the dual-site Langmuir kinds -----------------
   //
   // Every dual-site Langmuir kind (dual_site_langmuir_p/_c and their extended
@@ -807,6 +877,9 @@ namespace adsim {
     // (negative values are taken as 0; 0 gives the dry isotherm).
     void TothWadst(double& qi, double T, double P, double yi, double q_w, const TothWadstIsothermParameters& ips);
     void TothHumid(double& qi, double T, double P, double yi, double q_w, const TothHumidIsothermParameters& ips);
+    // CATSO: x_w [-] is the gas relative humidity of water, P y_w / p_sat,w(T)
+    // (negative values are taken as 0).
+    void TothCatso(double& qi, double T, double P, double yi, double x_w, const TothCatsoIsothermParameters& ips);
     // Dual-site Langmuir with its water factors (DslWaterFactors) at the
     // adsorbed water loading q_w [mol/kg]; q_w = 0 or zero factors give the
     // dry functions above exactly.
@@ -1094,6 +1167,14 @@ namespace adsim {
     void Update(IsothermUpdateParams& state) override;
   };
 
+  // CO2 kind that reads the gas relative humidity of kCoadsorbedWaterComponent
+  // (yi_map and its saturation pressure); see TothCatsoIsothermParameters.
+  class TothCatsoIsotherm : public ParamIsotherm<TothCatsoIsothermParameters, IsothermType::TOTH_CATSO> {
+  public:
+    using ParamIsotherm::ParamIsotherm;
+    void Update(IsothermUpdateParams& state) override;
+  };
+
   // Cubic-Langmuir (type V) water isotherm; not competitive (its own
   // concentration only). See CubicLangmuirIsothermParameters.
   class CubicLangmuirIsotherm : public ParamIsotherm<CubicLangmuirIsothermParameters, IsothermType::CUBIC_LANGMUIR> {
@@ -1202,6 +1283,7 @@ namespace adsim {
     case IsothermType::TOTH_HUMID: return std::make_unique<TothHumidIsotherm>(component);
     case IsothermType::CUBIC_LANGMUIR: return std::make_unique<CubicLangmuirIsotherm>(component);
     case IsothermType::FREUNDLICH_C: return std::make_unique<FreundlichIsotherm_Concentration>(component);
+    case IsothermType::TOTH_CATSO: return std::make_unique<TothCatsoIsotherm>(component);
     default: return nullptr;
     }
   }
@@ -1230,6 +1312,7 @@ CEREAL_CLASS_VERSION(adsim::TothWadstIsotherm, 1);
 CEREAL_CLASS_VERSION(adsim::TothHumidIsotherm, 1);
 CEREAL_CLASS_VERSION(adsim::CubicLangmuirIsotherm, 1);
 CEREAL_CLASS_VERSION(adsim::FreundlichIsotherm_Concentration, 1);
+CEREAL_CLASS_VERSION(adsim::TothCatsoIsotherm, 1);
 CEREAL_CLASS_VERSION(adsim::ExtendedLangmuirIsotherm, 2);
 CEREAL_CLASS_VERSION(adsim::DualSiteLangmuirIsotherm, 2);
 CEREAL_CLASS_VERSION(adsim::ExtendedDualSiteLangmuirIsotherm, 2);
