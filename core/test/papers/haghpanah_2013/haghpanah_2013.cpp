@@ -96,20 +96,20 @@ namespace adsim {
     // relative.
     struct Table6Tol { double energy_H, purity_G, recovery_G, productivity_G, productivity_G_ref, energy_G; };
     const std::map<std::string, Table6Tol> kTable6Tol = {
-      // measured: energy_H 0.1242, purity 0.256, recovery 1.536, productivity 0.0276, ref 0.0744, energy_G 0.1662
-      { "PL002", { kInf, 0.35, 1.8, 0.033, kInf, kInf } },
-      // measured: 0.1182, 0.342, 1.532, 0.0335, 0.0411, 0.1584
-      { "PL003", { kInf, 0.45, 1.8, 0.04, 0.048, kInf } },
-      // measured: 0.0633, 0.611, 0.170, 0.0074, 0.0502, 0.0987
-      { "PL005", { kInf, 0.75, 0.25, 0.012, kInf, kInf } },
-      // measured: 0.0357, 0.432, 0.615, 0.0184, 0.0044, 0.0786
-      { "PL007", { 0.042, 0.55, 0.75, 0.023, 0.01, kInf } },
-      // measured: 0.0071, 1.149, 0.471, 0.0004, 0.0393, 0.0337
-      { "PL010", { 0.012, 1.35, 0.6, 0.005, 0.046, 0.04 } },
+      // measured (0.19): 0.1103, 0.559, 2.202, 0.0383, 0.0845, 0.1517
+      { "PL002", { kInf, 0.7, 2.8, 0.048, kInf, kInf } },
+      // measured (0.19): 0.1132, 0.631, 2.165, 0.0460, 0.0534, 0.1533
+      { "PL003", { kInf, 0.79, 2.8, 0.058, kInf, kInf } },
+      // measured (0.19): 0.0644, 0.153, 0.870, 0.0238, 0.0659, 0.0998
+      { "PL005", { kInf, 0.21, 1.1, 0.03, kInf, kInf } },
+      // measured (0.19): 0.0392, 0.017, 1.272, 0.0355, 0.0131, 0.0823
+      { "PL007", { 0.049, 0.067, 1.6, 0.045, 0.017, kInf } },
+      // measured (0.19): 0.0133, 0.434, 0.325, 0.0174, 0.0208, 0.0401
+      { "PL010", { 0.017, 0.55, 0.41, 0.022, 0.027, 0.051 } },
     };
-    constexpr double kTolSec61Purity = kInf;    // measured 9.06 pp: not matched (README "Sect. 6.1")
-    constexpr double kTolSec61Recovery = 1.9;   // measured 1.588 pp
-    constexpr double kTolProductivityH = kInf;  // measured 0.0645 relative (README)
+    constexpr double kTolSec61Purity = kInf;    // measured 9.31 pp: not matched (README "Sect. 6.1")
+    constexpr double kTolSec61Recovery = 0.8;   // measured 0.635 pp
+    constexpr double kTolProductivityH = kInf;  // measured 0.0748 relative (README)
     // Fitted multiplier: measured |0.95131 - 0.9509| = 0.00041. The engine's own
     // per-cycle rate estimate spans 0.95043-0.95166 (0.0012) over the same
     // window, so a difference below 0.0015 is within the diagnostic's scatter.

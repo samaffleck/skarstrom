@@ -105,26 +105,26 @@ namespace adsim {
     // and energy relative.
     struct Tol { double purity, recovery, productivity, energy; };
     const std::map<std::string, Tol> kTol = {
-      // measured: purity 0.374 pp, recovery 5.539 pp, productivity 0.0717, energy 0.0069
-      { "13X_PL002", { 0.45, kInf, kInf, 0.012 } },
-      // measured: 0.047, 2.258, 0.0336, 0.0726
-      { "13X_PL003", { 0.1, 2.6, 0.04, kInf } },
-      // measured: 0.263, 0.774, 0.0108, 0.1731
-      { "13X_PL005", { 0.35, 0.9, 0.015, kInf } },
-      // measured: 0.420, 1.776, 0.0203, 0.3669
-      { "13X_PL007", { 0.5, 2.0, 0.025, kInf } },
-      // measured: 0.401, 0.378, 0.0035, 0.2493
-      { "13X_PL010", { 0.5, 0.45, 0.008, kInf } },
-      // measured: 0.218, 0.344, 0.0041, 0.0694
-      { "ZIF_PL002", { 0.3, 0.45, 0.008, kInf } },
-      // measured: 0.164, 0.758, 0.0052, 0.1293
-      { "ZIF_PL003", { 0.25, 0.9, 0.009, kInf } },
-      // measured: 0.528, 0.108, 0.0025, 0.2488
-      { "ZIF_PL005", { 0.65, 0.2, 0.006, kInf } },
-      // measured: 0.380, 0.172, 0.0139, 0.2145
-      { "ZIF_PL007", { 0.45, 0.25, 0.018, kInf } },
-      // measured: 0.608, 1.237, 0.0196, 0.2565
-      { "ZIF_PL010", { 0.75, 1.45, 0.024, kInf } },
+      // measured (0.19): purity, recovery [pp], productivity, energy [rel] 0.759, 7.368, 0.0930, 0.0107
+      { "13X_PL002", { 0.95, kInf, kInf, 0.014 } },
+      // measured (0.19): 0.616, 3.579, 0.0516, 0.0717
+      { "13X_PL003", { 0.78, 4.5, kInf, kInf } },
+      // measured (0.19): 0.456, 2.177, 0.0308, 0.1659
+      { "13X_PL005", { 0.57, 2.8, 0.039, kInf } },
+      // measured (0.19): 0.262, 3.196, 0.0390, 0.3611
+      { "13X_PL007", { 0.33, 4, 0.049, kInf } },
+      // measured (0.19): 0.321, 1.398, 0.0124, 0.2437
+      { "13X_PL010", { 0.41, 1.8, 0.016, kInf } },
+      // measured (0.19): 0.259, 1.804, 0.0137, 0.0676
+      { "ZIF_PL002", { 0.33, 2.3, 0.018, kInf } },
+      // measured (0.19): 0.196, 1.913, 0.0196, 0.1290
+      { "ZIF_PL003", { 0.25, 2.4, 0.025, kInf } },
+      // measured (0.19): 0.028, 1.228, 0.0168, 0.2447
+      { "ZIF_PL005", { 0.079, 1.6, 0.021, kInf } },
+      // measured (0.19): 0.169, 0.873, 0.0007, 0.2090
+      { "ZIF_PL007", { 0.22, 1.1, 0.0037, kInf } },
+      // measured (0.19): 0.014, 0.937, 0.0082, 0.2405
+      { "ZIF_PL010", { 0.064, 1.2, 0.012, kInf } },
     };
 
     void Check(validation::CaseReport& report, const std::string& quantity, double sim,

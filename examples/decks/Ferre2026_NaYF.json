@@ -1016,19 +1016,19 @@
                                 "Cycle_Endpoint_Summary": {
                                     "cereal_class_version": 1,
                                     "Is_Valid": true,
-                                    "Total_Moles": 68.29799607671478,
-                                    "Average_Temperature": 313.42332241751708,
+                                    "Total_Moles": 70.69223930735272,
+                                    "Average_Temperature": 315.24066104440706,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.012483900369478159
+                                            "value": 0.021951410676651983
                                         },
                                         {
                                             "key": "Methane",
-                                            "value": 0.9875160996305219
+                                            "value": 0.978048589323348
                                         }
                                     ],
-                                    "Source_Cycle_Index": 153
+                                    "Source_Cycle_Index": 159
                                 },
                                 "Inlet_Temperature_Profile": {
                                     "polymorphic_id": 0
@@ -1100,19 +1100,19 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 91.67586229025885,
-                                                        "Average_Temperature": 298.15000000000046,
+                                                        "Total_Moles": 91.69034994195344,
+                                                        "Average_Temperature": 298.15000000000057,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "Methane",
-                                                                "value": 0.5999999999999997
+                                                                "value": 0.6000000000000001
                                                             },
                                                             {
                                                                 "key": "CarbonDioxide",
-                                                                "value": 0.4000000000000003
+                                                                "value": 0.39999999999999988
                                                             }
                                                         ],
-                                                        "Source_Cycle_Index": 153
+                                                        "Source_Cycle_Index": 159
                                                     },
                                                     "Temperature_Profile": {
                                                         "polymorphic_id": 0
@@ -1364,19 +1364,19 @@
                                 },
                                 "Cycle_Endpoint_Summary": {
                                     "Is_Valid": true,
-                                    "Total_Moles": 37.510802833782317,
-                                    "Average_Temperature": 312.06156256954616,
+                                    "Total_Moles": 33.554064427702588,
+                                    "Average_Temperature": 310.82299081893367,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.023440439455177998
+                                            "value": 0.03687883341002503
                                         },
                                         {
                                             "key": "Methane",
-                                            "value": 0.976559560544822
+                                            "value": 0.9631211665899749
                                         }
                                     ],
-                                    "Source_Cycle_Index": 153
+                                    "Source_Cycle_Index": 159
                                 },
                                 "Inlet_Temperature_Profile": {
                                     "polymorphic_id": 0
@@ -1577,19 +1577,19 @@
                                 },
                                 "Cycle_Endpoint_Summary": {
                                     "Is_Valid": true,
-                                    "Total_Moles": -74.12282301253554,
-                                    "Average_Temperature": 276.4266698893884,
+                                    "Total_Moles": -69.76724851524911,
+                                    "Average_Temperature": 271.24863617325078,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.9476435070822123
+                                            "value": 0.9577205546188706
                                         },
                                         {
                                             "key": "Methane",
-                                            "value": 0.05235649291778765
+                                            "value": 0.04227944538112943
                                         }
                                     ],
-                                    "Source_Cycle_Index": 153
+                                    "Source_Cycle_Index": 159
                                 },
                                 "Inlet_Temperature_Profile": {
                                     "polymorphic_id": 0
@@ -1772,19 +1772,19 @@
                                 },
                                 "Cycle_Endpoint_Summary": {
                                     "Is_Valid": true,
-                                    "Total_Moles": 88.25348946594429,
-                                    "Average_Temperature": 298.15,
+                                    "Total_Moles": 82.32066268651127,
+                                    "Average_Temperature": 298.1499999999998,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.399999487085702
+                                            "value": 0.3999993826119222
                                         },
                                         {
                                             "key": "Methane",
-                                            "value": 0.600000512914298
+                                            "value": 0.6000006173880779
                                         }
                                     ],
-                                    "Source_Cycle_Index": 153
+                                    "Source_Cycle_Index": 159
                                 },
                                 "Inlet_Temperature_Profile": {
                                     "polymorphic_id": 0

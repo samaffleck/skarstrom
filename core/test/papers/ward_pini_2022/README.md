@@ -95,7 +95,7 @@ Paths are the registry paths of the shipped decks (`skarstrom params <deck> --al
 | KPIs | P Eqs. 7–10 (S Eqs. 37–48, from column inventories and boundary integrals) | the engine's boundary-flux KPIs: purity and recovery of the evacuation product, CO₂ fed in pressurisation and adsorption, energy = time-integrated pump power per kg of CO₂ product (J/kg ÷ 3600 = kWh/t), productivity = CO₂ product per π r_in² L per cycle time |
 | CSS | relative change of purity, recovery, productivity and energy < 0.5 % over 10 cycles | Mass Balance (Per-Component), tighter |
 
-## Measured errors (2026-11-15)
+## Measured errors (2026-12-02)
 
 Purity and recovery in percentage points, productivity and energy relative.
 Bounds are regression bounds set from the measured error; a metric is asserted
@@ -104,21 +104,76 @@ otherwise.
 
 | Case | Purity paper / engine | Recovery paper / engine | Productivity [mol/(m³ s)] paper / engine | Energy [kWh/t] paper / engine |
 |---|---|---|---|---|
-| 13X_PL002 | 96.4 / 96.77 (0.37 pp, bound 0.45) | 90.2 / 84.66 (5.54 pp, –) | 1.64 / 1.522 (7.2 %, –) | 647 / 642.5 (0.7 %, bound 1.2 %) |
-| 13X_PL003 | 95.8 / 95.85 (0.05 pp, 0.1) | 89.3 / 87.04 (2.26 pp, 2.6) | 1.13 / 1.092 (3.4 %, 4 %) | 599 / 555.5 (7.3 %, –) |
-| 13X_PL005 | 96.5 / 96.24 (0.26 pp, 0.35) | 90.4 / 89.63 (0.77 pp, 0.9) | 1.27 / 1.256 (1.1 %, 1.5 %) | 693 / 573.0 (17.3 %, –) |
-| 13X_PL007 | 95.9 / 95.48 (0.42 pp, 0.5) | 92.0 / 90.22 (1.78 pp, 2.0) | 2.14 / 2.097 (2.0 %, 2.5 %) | 865 / 547.6 (36.7 %, –) |
-| 13X_PL010 | 94.9 / 94.50 (0.40 pp, 0.5) | 89.9 / 89.52 (0.38 pp, 0.45) | 0.994 / 0.9975 (0.4 %, 0.8 %) | 666 / 500.0 (24.9 %, –) |
-| ZIF_PL002 | 96.6 / 96.38 (0.22 pp, 0.3) | 89.5 / 89.16 (0.34 pp, 0.45) | 0.782 / 0.7852 (0.4 %, 0.8 %) | 641 / 596.5 (6.9 %, –) |
-| ZIF_PL003 | 95.8 / 95.64 (0.16 pp, 0.25) | 89.9 / 89.14 (0.76 pp, 0.9) | 0.586 / 0.5830 (0.5 %, 0.9 %) | 523 / 455.4 (12.9 %, –) |
-| ZIF_PL005 | 95.6 / 95.07 (0.53 pp, 0.65) | 90.5 / 90.39 (0.11 pp, 0.2) | 0.811 / 0.8090 (0.2 %, 0.6 %) | 562 / 422.2 (24.9 %, –) |
-| ZIF_PL007 | 94.2 / 93.82 (0.38 pp, 0.45) | 90.3 / 90.47 (0.17 pp, 0.25) | 0.750 / 0.7604 (1.4 %, 1.8 %) | 531 / 417.1 (21.4 %, –) |
-| ZIF_PL010 | 96.3 / 95.69 (0.61 pp, 0.75) | 89.3 / 90.54 (1.24 pp, 1.45) | 1.01 / 1.0298 (2.0 %, 2.4 %) | 692 / 514.5 (25.6 %, –) |
+| 13X_PL002 | 96.4 / 97.16 (0.76 pp, 0.95) | 90.2 / 82.83 (7.37 pp, –) | 1.64 / 1.488 (9.3 %, –) | 647 / 640.1 (1.1 %, 1.4 %) |
+| 13X_PL003 | 95.8 / 96.42 (0.62 pp, 0.78) | 89.3 / 85.72 (3.58 pp, 4.5) | 1.13 / 1.0717 (5.2 %, –) | 599 / 556.0 (7.2 %, –) |
+| 13X_PL005 | 96.5 / 96.96 (0.46 pp, 0.57) | 90.4 / 88.22 (2.18 pp, 2.8) | 1.27 / 1.231 (3.1 %, 3.9 %) | 693 / 578.0 (16.6 %, –) |
+| 13X_PL007 | 95.9 / 96.16 (0.26 pp, 0.33) | 92 / 88.80 (3.20 pp, 4) | 2.14 / 2.056 (3.9 %, 4.9 %) | 865 / 552.6 (36.1 %, –) |
+| 13X_PL010 | 94.9 / 95.22 (0.32 pp, 0.41) | 89.9 / 88.50 (1.40 pp, 1.8) | 0.994 / 0.9817 (1.2 %, 1.6 %) | 666 / 503.7 (24.4 %, –) |
+| ZIF_PL002 | 96.6 / 96.86 (0.26 pp, 0.33) | 89.5 / 87.70 (1.80 pp, 2.3) | 0.782 / 0.7713 (1.4 %, 1.8 %) | 641 / 597.7 (6.8 %, –) |
+| ZIF_PL003 | 95.8 / 96.00 (0.20 pp, 0.25) | 89.9 / 87.99 (1.91 pp, 2.4) | 0.586 / 0.5745 (2.0 %, 2.5 %) | 523 / 455.5 (12.9 %, –) |
+| ZIF_PL005 | 95.6 / 95.63 (0.03 pp, 0.079) | 90.5 / 89.27 (1.23 pp, 1.6) | 0.811 / 0.7974 (1.7 %, 2.1 %) | 562 / 424.5 (24.5 %, –) |
+| ZIF_PL007 | 94.2 / 94.37 (0.17 pp, 0.22) | 90.3 / 89.43 (0.87 pp, 1.1) | 0.75 / 0.7495 (0.1 %, 0.37 %) | 531 / 420.0 (20.9 %, –) |
+| ZIF_PL010 | 96.3 / 96.29 (0.01 pp, 0.064) | 89.3 / 88.36 (0.94 pp, 1.2) | 1.01 / 1.0017 (0.8 %, 1.2 %) | 692 / 525.6 (24.1 %, –) |
 
 The paper's conclusion holds in the deck: at the two P Table 7 designs, the
-ZIF-36-FRL process uses less energy than the 13X process (417 against 556
-kWh/t; paper 531 against 599) and has the lower productivity (0.76 against 1.09
+ZIF-36-FRL process uses less energy than the 13X process (420 against 556
+kWh/t; paper 531 against 599) and has the lower productivity (0.75 against 1.07
 mol/(m³ s); paper 0.750 against 1.13).
+
+### Heat-of-adsorption convention fixed (2026-12, 0.19)
+
+The deck uses the `internal_energy` heat-of-adsorption convention. Before 0.19 the engine released σ_i − C_p,a T per mole adsorbed under it, about 9.2 kJ/mol less than the paper's model at 298 K. P Table 2 carries the source Σ (σ_i − Ω₃ T̄) ∂x_i/∂τ, but the gas carries + C_p,g T ∂x_i/∂τ through ∂p̄/∂τ (as in Haghpanah's Eq. A.8). With C_p,a = C_p,g, the net heat is σ_i. The engine now releases σ_i + (C_p,g − C_p,a) T, which is σ_i here ([energy balance](../../../../docs/energy-balance.md)). The independent SwingPy code and Haghpanah's Sect. 5 breakthrough front confirm the fix (see [../haghpanah_2013/README.md](../haghpanah_2013/README.md)).
+
+Effect:
+- The bed is hotter during adsorption. CO2 recovery falls by 1.0-2.2 pp, productivity by 1.4-2.7 %, and CO2 purity rises by 0.4-0.7 pp. Energy moves by -0.4 to +2.2 %.
+- Recovery moves further from the paper's model values at every point except ZIF_PL010. Productivity moves further at every point except ZIF_PL007 and ZIF_PL010. Purity moves closer at five of the ten points.
+- 13X_PL003 productivity (5.2 %) is now outside the 5 % target and is recorded without a bound.
+- The tables "Energy by step" and the one-factor runs below are from before the fix.
+
+Every other bound is reset to the new measured error, rounded up (bold: changed bound).
+
+| Case | Quantity | Reference | Before | After | Error before → after | Bound before → after |
+|---|---|---|---|---|---|---|
+| 13X_PL002 | CO2 purity | 96.40 | 96.77 | 97.16 | 0.37 → 0.76 | **0.45 → 0.95** |
+| 13X_PL002 | CO2 recovery | 90.20 | 84.66 | 82.83 | 5.54 → 7.37 | – |
+| 13X_PL002 | Energy | 647.00 | 642.52 | 640.10 | 0.0069 → 0.0107 | **0.012 → 0.014** |
+| 13X_PL002 | Productivity | 1.640 | 1.522 | 1.488 | 0.0717 → 0.0930 | – |
+| 13X_PL003 | CO2 purity | 95.80 | 95.85 | 96.42 | 0.05 → 0.62 | **0.1 → 0.78** |
+| 13X_PL003 | CO2 recovery | 89.30 | 87.04 | 85.72 | 2.26 → 3.58 | **2.6 → 4.5** |
+| 13X_PL003 | Energy | 599.00 | 555.54 | 556.03 | 0.0726 → 0.0717 | – |
+| 13X_PL003 | Productivity | 1.130 | 1.092 | 1.072 | 0.0336 → 0.0516 | **0.04 → –** |
+| 13X_PL005 | CO2 purity | 96.50 | 96.24 | 96.96 | 0.26 → 0.46 | **0.35 → 0.57** |
+| 13X_PL005 | CO2 recovery | 90.40 | 89.63 | 88.22 | 0.77 → 2.18 | **0.9 → 2.8** |
+| 13X_PL005 | Energy | 693.00 | 573.04 | 578.02 | 0.1731 → 0.1659 | – |
+| 13X_PL005 | Productivity | 1.270 | 1.256 | 1.231 | 0.0108 → 0.0308 | **0.015 → 0.039** |
+| 13X_PL007 | CO2 purity | 95.90 | 95.48 | 96.16 | 0.42 → 0.26 | **0.5 → 0.33** |
+| 13X_PL007 | CO2 recovery | 92.00 | 90.22 | 88.80 | 1.78 → 3.20 | **2 → 4** |
+| 13X_PL007 | Energy | 865.00 | 547.59 | 552.64 | 0.3669 → 0.3611 | – |
+| 13X_PL007 | Productivity | 2.140 | 2.097 | 2.056 | 0.0203 → 0.0390 | **0.025 → 0.049** |
+| 13X_PL010 | CO2 purity | 94.90 | 94.50 | 95.22 | 0.40 → 0.32 | **0.5 → 0.41** |
+| 13X_PL010 | CO2 recovery | 89.90 | 89.52 | 88.50 | 0.38 → 1.40 | **0.45 → 1.8** |
+| 13X_PL010 | Energy | 666.00 | 499.98 | 503.67 | 0.2493 → 0.2437 | – |
+| 13X_PL010 | Productivity | 0.994 | 0.9975 | 0.9817 | 0.0035 → 0.0124 | **0.008 → 0.016** |
+| ZIF_PL002 | CO2 purity | 96.60 | 96.38 | 96.86 | 0.22 → 0.26 | **0.3 → 0.33** |
+| ZIF_PL002 | CO2 recovery | 89.50 | 89.16 | 87.70 | 0.34 → 1.80 | **0.45 → 2.3** |
+| ZIF_PL002 | Energy | 641.00 | 596.53 | 597.65 | 0.0694 → 0.0676 | – |
+| ZIF_PL002 | Productivity | 0.782 | 0.7852 | 0.7713 | 0.0041 → 0.0137 | **0.008 → 0.018** |
+| ZIF_PL003 | CO2 purity | 95.80 | 95.64 | 96.00 | 0.16 → 0.20 | 0.25 |
+| ZIF_PL003 | CO2 recovery | 89.90 | 89.14 | 87.99 | 0.76 → 1.91 | **0.9 → 2.4** |
+| ZIF_PL003 | Energy | 523.00 | 455.39 | 455.52 | 0.1293 → 0.1290 | – |
+| ZIF_PL003 | Productivity | 0.586 | 0.583 | 0.5745 | 0.0052 → 0.0196 | **0.009 → 0.025** |
+| ZIF_PL005 | CO2 purity | 95.60 | 95.07 | 95.63 | 0.53 → 0.03 | **0.65 → 0.079** |
+| ZIF_PL005 | CO2 recovery | 90.50 | 90.39 | 89.27 | 0.11 → 1.23 | **0.2 → 1.6** |
+| ZIF_PL005 | Energy | 562.00 | 422.17 | 424.49 | 0.2488 → 0.2447 | – |
+| ZIF_PL005 | Productivity | 0.811 | 0.809 | 0.7974 | 0.0025 → 0.0168 | **0.006 → 0.021** |
+| ZIF_PL007 | CO2 purity | 94.20 | 93.82 | 94.37 | 0.38 → 0.17 | **0.45 → 0.22** |
+| ZIF_PL007 | CO2 recovery | 90.30 | 90.47 | 89.43 | 0.17 → 0.87 | **0.25 → 1.1** |
+| ZIF_PL007 | Energy | 531.00 | 417.12 | 420.00 | 0.2145 → 0.2090 | – |
+| ZIF_PL007 | Productivity | 0.75 | 0.7604 | 0.7495 | 0.0139 → 0.0007 | **0.018 → 0.0037** |
+| ZIF_PL010 | CO2 purity | 96.30 | 95.69 | 96.29 | 0.61 → 0.01 | **0.75 → 0.064** |
+| ZIF_PL010 | CO2 recovery | 89.30 | 90.54 | 88.36 | 1.24 → 0.94 | **1.45 → 1.2** |
+| ZIF_PL010 | Energy | 692.00 | 514.50 | 525.57 | 0.2565 → 0.2405 | – |
+| ZIF_PL010 | Productivity | 1.010 | 1.030 | 1.002 | 0.0196 → 0.0082 | **0.024 → 0.012** |
 
 ### Energy by step (engine, kWh/t)
 

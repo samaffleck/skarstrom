@@ -32,11 +32,11 @@ namespace adsim {
 
   // Validation tolerances vs Table 4 (abs. percentage points; productivity
   // relative), set from the measured error with WENO on 100 cells (upwind on
-  // 30 cells: 2.286 pp, 1.973 pp, 0.00938; README.md "Grid").
+  // 30 cells before 0.19: 2.286 pp, 1.973 pp, 0.00938; README.md "Grid").
   namespace {
-    constexpr double kTolPurity = 2.7;  // measured 2.336840 pp
-    constexpr double kTolRecovery = 3.4;  // measured 2.826648 pp
-    constexpr double kTolProductivity = 0.027;  // measured 0.018567 (relative)
+    constexpr double kTolPurity = 1.5;  // measured 1.140427 pp (0.19)
+    constexpr double kTolRecovery = 0.88;  // measured 0.703563 pp (0.19)
+    constexpr double kTolProductivity = 0.048;  // measured 0.037883 (relative) (0.19)
   }
 
   TEST_F(WardPini2024Test, FourStepPSA) {

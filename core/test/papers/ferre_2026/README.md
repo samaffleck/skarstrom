@@ -61,9 +61,46 @@ value in a comment next to it. Results of the last run:
 [validation page](../../../../docs/validation.md#ferre-2026)
 (generated from `../validation_summary.json`).
 
-- Product purities agree with Table 5 within 0.1-1.8 percentage points and CO2 recovery within 0.6-3 pp; CH4 recovery is 5-7 pp low for the zeolites and 11 pp high for MIL-160(Al), whose CH4 productivity is 59 % high.
+- Since 0.19 (heat-of-adsorption fix, below):
+  - For the three zeolites: CO2 purity agrees with Table 5 within 0.1-0.7 percentage points, CO2 recovery within 1.8-3.2 pp, CH4 purity within 1.0-1.6 pp, and CH4 recovery within 0.2-1.5 pp.
+  - MIL-160(Al) is further off: CO2 recovery 8.6 pp low, CH4 recovery 14 pp high and CH4 productivity 61 % high.
 - The decks now use the extended (competitive) DSL isotherm the paper states (Sect. 3.1); they previously used the non-competitive form. adsim uses a constant LDF coefficient and a single heat of adsorption per component instead of the paper's loading-dependent forms.
 - Specific energy is not compared: the decks drive the pressure steps with pressure boundary conditions, not pump models.
+
+### Heat-of-adsorption convention fixed (2026-12, 0.19)
+
+The deck uses the `internal_energy` heat-of-adsorption convention. Before 0.19 the engine released ΔH − C_p,a T per mole adsorbed under it, about 9.2 kJ/mol less than the paper's energy balance at 298 K. In that balance (Haghpanah et al. 2013, Eq. A.8, which the Ward & Pini 2022 model of this paper builds on), the −C_p,a T Σ ∂q/∂t term is cancelled by the +C_p,g T ∂q/∂t that the gas carries through ∂p/∂t. With C_p,a = C_p,g, the net heat is therefore the stored ΔH. The engine now releases ΔH + (C_p,g − C_p,a) T, which is ΔH here ([energy balance](../../../../docs/energy-balance.md)). A thermally neutral adsorption now keeps an adiabatic bed at the feed temperature (`InternalEnergyConvention` tests). The independent SwingPy code and Haghpanah's Sect. 5 breakthrough front confirm the fix (see [../haghpanah_2013/README.md](../haghpanah_2013/README.md)).
+
+Effect on these cases:
+- The bed releases more heat during adsorption, so CO2 recovery falls by 1.6-6.3 pp and CH4 purity by 1.0-3.2 pp.
+- CH4 recovery rises by 2.8-4.0 pp, and CH4 productivity by 1.3-2.5 %.
+- Against Table 5, CH4 recovery moves closer: the gap of 3.5-5.5 pp for the zeolites closes to 0.2-1.5 pp. CO2 purity moves closer for three of the four materials. CO2 recovery and CH4 purity move further away.
+- MIL-160(Al) moves furthest: CO2 recovery 2.4 → 8.6 pp off.
+
+Every bound is reset to the new measured error, rounded up (bold: changed bound).
+
+| Case | Quantity | Reference | Before | After | Error before → after | Bound before → after |
+|---|---|---|---|---|---|---|
+| MIL160Al | CH4 productivity | 0.9 | 1.435 | 1.453 | 0.5940 → 0.6142 | **0.68 → 0.77** |
+| MIL160Al | CH4 purity (light product) | 97.60 | 96.79 | 93.71 | 0.81 → 3.89 | **1.4 → 4.9** |
+| MIL160Al | CH4 recovery | 35.80 | 47.33 | 50.15 | 11.53 → 14.35 | **13 → 18** |
+| MIL160Al | CO2 purity (heavy product) | 95.00 | 97.18 | 96.79 | 2.18 → 1.79 | **2.2 → 2.3** |
+| MIL160Al | CO2 recovery | 94.10 | 91.73 | 85.47 | 2.37 → 8.63 | **3.5 → 11** |
+| NaY_F | CH4 productivity | 3.200 | 3.103 | 3.181 | 0.0302 → 0.0058 | **0.046 → 0.0088** |
+| NaY_F | CH4 purity (light product) | 98.80 | 98.75 | 97.80 | 0.05 → 1.00 | **0.097 → 1.3** |
+| NaY_F | CH4 recovery | 66.00 | 62.47 | 66.22 | 3.53 → 0.22 | **5.6 → 0.28** |
+| NaY_F | CO2 purity (heavy product) | 95.10 | 94.76 | 95.77 | 0.34 → 0.67 | **1.1 → 0.84** |
+| NaY_F | CO2 recovery | 97.80 | 97.60 | 96.00 | 0.20 → 1.80 | **0.25 → 2.3** |
+| NaY_W | CH4 productivity | 3.100 | 2.891 | 2.944 | 0.0674 → 0.0502 | **0.085 → 0.063** |
+| NaY_W | CH4 purity (light product) | 97.60 | 98.14 | 95.96 | 0.54 → 1.64 | **0.65 → 2.1** |
+| NaY_W | CH4 recovery | 65.40 | 59.95 | 63.94 | 5.45 → 1.46 | **7.6 → 1.9** |
+| NaY_W | CO2 purity (heavy product) | 95.00 | 93.78 | 95.08 | 1.22 → 0.08 | **1.8 → 0.13** |
+| NaY_W | CO2 recovery | 95.90 | 96.46 | 92.69 | 0.56 → 3.21 | **0.89 → 4.1** |
+| Zeolite13X | CH4 productivity | 1.300 | 1.188 | 1.207 | 0.0860 → 0.0717 | **0.11 → 0.09** |
+| Zeolite13X | CH4 purity (light product) | 98.00 | 97.97 | 96.46 | 0.03 → 1.54 | **0.076 → 2** |
+| Zeolite13X | CH4 recovery | 48.60 | 43.63 | 47.07 | 4.97 → 1.53 | **5.7 → 2** |
+| Zeolite13X | CO2 purity (heavy product) | 95.00 | 93.66 | 94.67 | 1.34 → 0.33 | **1.5 → 0.41** |
+| Zeolite13X | CO2 recovery | 95.90 | 95.61 | 92.99 | 0.29 → 2.91 | **0.35 → 3.7** |
 
 ### Gas heat capacity as in the paper (2026-11)
 
