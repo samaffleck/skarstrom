@@ -43,6 +43,11 @@ PAGE = ROOT / "docs/validation.md"
 FIGURES = ROOT / "core/test/papers/validation_figures.json"
 FIG_PAGE = ROOT / "docs/validation-figures.md"
 FIG_DIR = ROOT / "docs/assets/validation"
+# The validation figure of the repository README (light and dark), drawn from
+# the same recorded panels as the docs, so it follows every validation run.
+README_FIGURE = ("streb_2021", "ExperimentA4")
+README_SVG = ROOT / "docs/assets/readme-validation.svg"
+README_SVG_DARK = ROOT / "docs/assets/readme-validation-dark.svg"
 REPO_URL = "https://github.com/samaffleck/skarstrom"
 
 # What a metric is compared against: a measurement, the paper's own model, or
@@ -548,6 +553,13 @@ def main(argv=None) -> int:
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))["papers"]
     fig_text, svgs, n_fig, sections = render_figures(summary, figures, manifest)
     expected = {PAGE: render(summary, manifest, sections), FIG_PAGE: fig_text}
+    readme_panels = next((f["panels"] for f in figures.get("cases", [])
+                          if (f["paper"], f["case"]) == README_FIGURE), None)
+    if readme_panels is None:
+        sys.exit(f"the README figure case {README_FIGURE} has no recorded panels")
+    for path, theme in ((README_SVG, "light"), (README_SVG_DARK, "dark")):
+        expected[path] = _svgplot.render_figure(readme_panels, theme, "Streb & Mazzotti (2021), experiment A4",
+                                                "readme-validation")
     for rel, text in svgs.items():
         expected[FIG_DIR / rel] = text
     stale = sorted(p for p in FIG_DIR.rglob("*.svg") if p not in expected) if FIG_DIR.is_dir() else []
