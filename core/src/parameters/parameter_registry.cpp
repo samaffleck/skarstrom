@@ -705,7 +705,7 @@ namespace adsim {
     }
 
     // The step's end on a bed-end pressure: step[ID].end_condition.enabled,
-    // .location (top, bottom), .direction (auto, rising, falling) and
+    // .bed_end (top, bottom), .direction (auto, rising, falling) and
     // .pressure. While enabled, step[ID].time is the step's maximum time.
     // Listed for every step, enabled or not, so a sweep or the CLI can switch
     // it on.
@@ -714,7 +714,7 @@ namespace adsim {
       const EndpointScope es{sp + ".end_condition", sa + ".end_condition", step_name + ", end condition"};
       EmplaceBool(es.path + ".enabled", es.alias + ".enabled", "cycle", es.subcategory, "end on pressure enabled",
                   end.enabled_);
-      EmplaceEnum(es.path + ".location", es.alias + ".location", "cycle", es.subcategory,
+      EmplaceEnum(es.path + ".bed_end", es.alias + ".bed_end", "cycle", es.subcategory,
                   "end pressure bed end", end.location_, "top,bottom");
       EmplaceEnum(es.path + ".direction", es.alias + ".direction", "cycle", es.subcategory,
                   "end pressure crossing direction", end.direction_, "auto,rising,falling");

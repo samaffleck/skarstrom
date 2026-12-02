@@ -1433,7 +1433,7 @@ class Step(_Node):
         on a pressure cannot have a connected stream.
         """
         base = f"step[{self._id}].end_condition"
-        self._sim.set(f"{base}.location", location)
+        self._sim.set(f"{base}.bed_end", location)
         self._sim.set(f"{base}.direction", direction)
         self._sim.set(f"{base}.pressure", pressure)
         if max_time is not None:

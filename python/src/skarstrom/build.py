@@ -858,7 +858,7 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
         ep = f"step[{s['id']}].end_condition"
         if f"{ep}.enabled" in paths and sim.get(f"{ep}.enabled"):
             w(f"{v}.end_on_pressure({_literal(sim, ep + '.pressure')}, "
-              f"location={_literal(sim, ep + '.location')}, direction={_literal(sim, ep + '.direction')})")
+              f"location={_literal(sim, ep + '.bed_end')}, direction={_literal(sim, ep + '.direction')})")
     for rv, names in scoped:
         w(f"{rv}.set_steps({names!r})")
     for a_id, b_id in d["connections"]:

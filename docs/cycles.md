@@ -56,15 +56,15 @@ Many lab and plant cycles end a blowdown, an evacuation or a pressurisation when
 
 ```python
 evac = sim.steps["Evacuation"]
-evac.end_on_pressure(0.2e5, location="bottom", max_time=300)   # falls to 0.2 bar, at most 300 s
-sim.steps["Pressurisation"].end_on_pressure(1.0e5, location="top", direction="rising", max_time=200)
+evac.end_on_pressure(5e3, location="bottom", max_time=300)   # falls to 5 kPa, at most 300 s
+sim.steps["Pressurisation"].end_on_pressure(0.95e5, location="top", direction="rising", max_time=60)
 ```
 
 - **Pressure** — the bed-end face pressure at `location` (`"bottom"` or `"top"`), the value that `sim.series("pressure", location=...)` gives.
 - **Direction** — `"falling"`, `"rising"` or `"auto"` (the default: rising when the step starts below the end pressure, else falling). With an explicit direction, a step that starts past the end pressure runs until the pressure crosses it in that direction, or to its maximum time.
 - **Exact end** — the solver finds the crossing with the integrator's root finder, so the step ends at the crossing to the integrator's tolerance, not at the next logged point.
 
-The parameters are `step[...].end_condition.enabled`, `.location`, `.direction` and `.pressure` (in Pa), so a sweep or the CLI can set them (`--set "step[Evacuation].end_condition.enabled=true"`). While the condition is enabled, `step[...].time` (or `step[...].fraction`) is the maximum time.
+The parameters are `step[...].end_condition.enabled`, `.bed_end` (`"bottom"` or `"top"`), `.direction` and `.pressure` (in Pa), so a sweep or the CLI can set them (`--set "step[Evacuation].end_condition.enabled=true"`). While the condition is enabled, `step[...].time` (or `step[...].fraction`) is the maximum time.
 
 The step lengths and the cycle time are then results. `sim.step_end_pressures(cycle)` gives, for each step, its `duration` [s], `triggered` (the end pressure stopped the step) and `time` (the step's end from the cycle start; the last step's value is the cycle time). The productivity and the production rate divide by this measured cycle time. Without an end condition, a deck runs and saves as before.
 

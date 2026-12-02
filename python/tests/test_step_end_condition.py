@@ -13,7 +13,7 @@ import skarstrom as sk
 from skarstrom import ureg as u
 
 COARSE = {"layer[1].cells": 10, "css.method": 0, "step[Evacuation].time": 300}
-TARGET = 2.0e4  # above the evacuation's end (~8 kPa) at a fixed 300 s
+TARGET = 5.0e3  # between the evacuation's start (~7.7 kPa) and its end at a fixed 300 s (~3.2 kPa)
 
 
 def _sim():
@@ -31,9 +31,9 @@ def test_end_condition_leaves_default_to_off():
     base = "step[Evacuation].end_condition"
     assert sim.get(f"{base}.enabled") is False
     assert sim.get(f"{base}.pressure") == pytest.approx(1e5)
-    sim.steps["Evacuation"].end_on_pressure(20 * u.kPa, max_time=400)
+    sim.steps["Evacuation"].end_on_pressure(5 * u.kPa, max_time=400)
     assert sim.get(f"{base}.enabled") is True
-    assert sim.get(f"{base}.pressure") == pytest.approx(2e4)
+    assert sim.get(f"{base}.pressure") == pytest.approx(5e3)
     assert sim.get("step[Evacuation].time") == pytest.approx(400)
     assert "end_on_pressure(" in sk.to_script(sim)
 
