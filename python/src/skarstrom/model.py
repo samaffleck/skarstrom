@@ -818,6 +818,9 @@ class Settings(_Node):
     warn_connection_pressure = Boolean()
     """Warn when, in the last cycle, gas flows through a connection from the lower to the higher
     pressure (more than 0.1 % of the cycle feed). *New in 0.9.*"""
+    warn_pump_stall = Boolean()
+    """Warn when, in the last cycle, a pump stream's power at the bed-end pressure is zero or negative
+    for more than 5 % of its step, so it moves no gas. *New in 0.19.*"""
     warn_mole_fraction_sum = Boolean()
     """Run health: warn when the gas mole fractions do not sum to 1 (MOLE_FRACTION_SUM)."""
     warn_mass_balance_stuck = Boolean()

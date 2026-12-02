@@ -13,6 +13,7 @@
 // settings.warn_<name>.
 
 #include <cstdint>
+#include <string>
 
 #include <cereal/access.hpp>
 #include <cereal/cereal.hpp>
@@ -31,6 +32,7 @@ namespace adsim {
     bool channel_reynolds = true;      // channel Re above 2000 in a structured layer (laminar closures)
     bool outlet_backflow = true;       // gas flows back into the bed through an unconnected outlet
     bool connection_pressure = true;   // gas through a connection from the lower to the higher pressure (diagnostic)
+    bool pump_stall = true;            // a pump stream's power is <= 0 for part of its step (it moves no gas)
     // Run health, after every cycle (run_health.h).
     bool mole_fraction_sum = true;     // MOLE_FRACTION_SUM: the gas mole fractions do not sum to 1
     bool mass_balance_stuck = true;    // MASS_BALANCE_STUCK: a cycle mole balance stays open as the run settles
@@ -94,6 +96,19 @@ namespace adsim {
       // v8: the cycle energy balance warning (on for older decks).
       if (version >= 8) ar(cereal::make_nvp("Energy_Balance", energy_balance));
       else energy_balance = true;
+      // The pump stall warning: in a text (JSON) archive it is written only
+      // when it is off, so decks that keep the default save unchanged and a
+      // deck without the field loads it on. It stays the last field (the
+      // load looks at the next node's name). Binary archives carry it always.
+      if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+        ar(cereal::make_nvp("Pump_Stall", pump_stall));
+      } else if constexpr (Archive::is_saving::value) {
+        if (!pump_stall) ar(cereal::make_nvp("Pump_Stall", pump_stall));
+      } else {
+        const char* next = ar.getNodeName();
+        pump_stall = true;
+        if (next && std::string(next) == "Pump_Stall") ar(cereal::make_nvp("Pump_Stall", pump_stall));
+      }
     }
   };
 
