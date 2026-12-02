@@ -18,6 +18,38 @@
 
 namespace adsim {
 
+  const std::vector<KPIField>& KPIFields() {
+    static const std::vector<KPIField> fields = {
+        {"purity", &KPIRecord::purity, "mol/mol"},
+        {"recovery", &KPIRecord::recovery, "mol/mol"},
+        {"productivity_mass", &KPIRecord::productivity_mass, "kg/(kg*s)"},
+        {"productivity_volume", &KPIRecord::productivity_volume, "kg/(m3*s)"},
+        {"energy_consumption", &KPIRecord::energy_consumption, "J/kg"},
+        {"production_rate", &KPIRecord::production_rate, "mol/s"},
+        {"electrical_energy", &KPIRecord::electrical_energy, "J/kg"},
+        {"thermal_energy", &KPIRecord::thermal_energy, "J/kg"},
+        {"cooling_duty", &KPIRecord::cooling_duty, "J/kg"},
+        // Liquid breakthrough KPIs (NaN on a gas deck).
+        {"bed_volumes_treated", &KPIRecord::bed_volumes_treated, "-"},
+        {"bv10", &KPIRecord::bv10, "-"},
+        {"bv50", &KPIRecord::bv50, "-"},
+        {"carbon_use_rate", &KPIRecord::carbon_use_rate, "kg/m3"},
+        // Reaction KPIs (NaN without a reaction KPI configuration).
+        {"conversion", &KPIRecord::conversion, "mol/mol"},
+        {"selectivity", &KPIRecord::selectivity, "mol/mol"},
+        {"reaction_yield", &KPIRecord::reaction_yield, "mol/mol"},
+        {"space_time_yield", &KPIRecord::space_time_yield, "kg/(kg*s)"},  // or kg/(m3*s): the basis
+        {"peak_temperature", &KPIRecord::peak_temperature, "K"},
+    };
+    return fields;
+  }
+
+  const KPIField* FindKPIField(std::string_view name) {
+    for (const auto& f : KPIFields())
+      if (name == f.name) return &f;
+    return nullptr;
+  }
+
   namespace {
     constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
