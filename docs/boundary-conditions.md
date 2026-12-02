@@ -419,7 +419,7 @@ evac.bottom.set_streams("outlet", [sk.PumpStream("Vacuum pump", power=100,
                                                  pump=sk.Pump("vacuum_pump", efficiency_model="vacuum_pump",
                                                               discharge_pressure=1e5, speed=2e-4))])
 sim.run(cycles=1)
-flow = sim.stream_series("Evacuation", "Vacuum pump", "molar_flow_rate")
+flow = sim.stream_series(2, "Vacuum pump", "molar_flow_rate")   # step 2: Evacuation
 print(abs(flow.values).max())   # mol/s, at most S P1 / (R T1)
 ```
 
