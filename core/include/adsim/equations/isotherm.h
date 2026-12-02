@@ -219,7 +219,7 @@ namespace adsim {
   public:
     ExpressionParam A1{4.0};        // [mol/kg]
     ExpressionParam A2{-0.6};       // [-]
-    ExpressionParam B1{3.6e-4};     // [1/bar]
+    ExpressionParam B1{3.6e-9};     // [1/Pa] (b_i = B1 exp(B2/RT) multiplies the partial pressure in Pa)
     ExpressionParam B2{15.0e3};     // [J/mol]
     ExpressionParam C1{1.0};        // [-]
     ExpressionParam C2{0.0};        // [-]
