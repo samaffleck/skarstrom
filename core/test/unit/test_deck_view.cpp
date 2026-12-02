@@ -435,9 +435,9 @@ TEST(Manifests, ComponentsHaveFormulaAndMolarMass) {
   EXPECT_TRUE(co2.ideal_gas_heat_capacity);
 }
 
-// A structured layer's view lists the geometry its inputs give
-// (LayerGeometrySummary) as read-only {key, label, unit, value} entries; a
-// packed layer's list is empty. The particle diameter stays in a structured
+// A layer's view lists the geometry its inputs give (LayerGeometrySummary)
+// as read-only {key, label, unit, value} entries; a packed layer has the
+// void fraction, hydraulic diameter, a_v and dp / 2. The particle diameter stays in a structured
 // layer's values: the registry lists it (its path is kept for sweeps), and
 // the view lists every registry entry once.
 TEST_F(DeckViewTest, StructuredLayerViewCarriesDerivedGeometry) {
@@ -463,11 +463,21 @@ TEST_F(DeckViewTest, StructuredLayerViewCarriesDerivedGeometry) {
     bool has_dp = false;
     for (const auto& v : lv["values"].GetArray()) has_dp = has_dp || std::string(v["key"].GetString()) == "particle_diameter";
     EXPECT_TRUE(has_dp);
+    const LayerGeometry g = LayerGeometrySummary(layer, data.bed.GetArea());
     if (kind == "packed") {
-      EXPECT_TRUE(derived.empty());
+      const double eb = layer.eb_.Get(), dp = layer.particle_diameter_.Get();
+      const std::vector<std::pair<std::string, double>> packed = {
+          {"open_frontal_area", eb}, {"hydraulic_diameter", g.hydraulic_diameter},
+          {"specific_surface", 6.0 * (1.0 - eb) / dp}, {"diffusion_length", 0.5 * dp}};
+      EXPECT_EQ(derived.size(), packed.size());
+      for (const auto& [key, value] : packed) {
+        ASSERT_TRUE(derived.count(key)) << key;
+        EXPECT_NEAR((*derived[key])["value"].GetDouble(), value, 1e-12 * std::max(1.0, std::abs(value))) << key;
+      }
+      // 4 eb / a_v.
+      EXPECT_NEAR(g.hydraulic_diameter, 4.0 * eb / (6.0 * (1.0 - eb) / dp), 1e-15);
       continue;
     }
-    const LayerGeometry g = LayerGeometrySummary(layer, data.bed.GetArea());
     const std::vector<std::pair<std::string, double>> expected = {
         {"open_frontal_area", g.open_fraction},       {"hydraulic_diameter", g.hydraulic_diameter},
         {"specific_surface", g.specific_surface_area}, {"diffusion_length", g.diffusion_length},
@@ -490,7 +500,9 @@ TEST_F(DeckViewTest, StructuredLayerViewCarriesDerivedGeometry) {
 }
 
 // The model-kind manifest's layer_kinds: on every kind of the per-layer
-// closure families and on no other, each a LayerKinds tag.
+// closure families and of momentum (packed only: a structured layer does not
+// use it), and on no other, each a LayerKinds tag. The film correlations are
+// packed only too.
 TEST(Manifests, LayerClosureKindsListTheirLayerKinds) {
   rapidjson::Document m;
   Parse(m, ModelKindManifest());
@@ -499,13 +511,21 @@ TEST(Manifests, LayerClosureKindsListTheirLayerKinds) {
     const auto& kinds = m[ModelFamilyName(family)];
     for (const auto& k : kinds.GetArray()) {
       SCOPED_TRACE(std::string(ModelFamilyName(family)) + "." + k["tag"].GetString());
-      EXPECT_EQ(k.HasMember("layer_kinds"), LayerClosureFamily(family));
+      EXPECT_EQ(k.HasMember("layer_kinds"), LayerClosureFamily(family) || family == ModelFamily::Momentum);
       if (!k.HasMember("layer_kinds")) continue;
+      if (family == ModelFamily::Momentum) EXPECT_EQ(Write(k["layer_kinds"]), "[\"packed\"]");
       EXPECT_GT(k["layer_kinds"].Size(), 0u);
       for (const auto& lk : k["layer_kinds"].GetArray())
         EXPECT_NE(std::find(layer_kinds.begin(), layer_kinds.end(), lk.GetString()), layer_kinds.end())
             << lk.GetString();
     }
+  }
+  const auto& films = m["film_correlation"];
+  ASSERT_EQ(films.Size(), FilmCorrelationKinds().size());
+  for (rapidjson::SizeType i = 0; i < films.Size(); ++i) {
+    EXPECT_EQ(films[i]["tag"].GetString(), FilmCorrelationKinds()[i]);
+    EXPECT_NE(std::string(films[i]["label"].GetString()), FilmCorrelationKinds()[i]);
+    EXPECT_EQ(Write(films[i]["layer_kinds"]), "[\"packed\"]");
   }
 }
 
