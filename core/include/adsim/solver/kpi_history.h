@@ -20,6 +20,7 @@
 #include <limits>
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "adsim/solver/kpi_config.h"
@@ -178,6 +179,25 @@ namespace adsim {
     double peak_temperature_position = std::numeric_limits<double>::quiet_NaN();  // [m]
     double peak_temperature_time = std::numeric_limits<double>::quiet_NaN();      // [s]
   };
+
+  // One per-cycle KPI of a KPIRecord that can be named from outside the
+  // engine: a sensitivity or optimiser output ("Component.kpi") and the
+  // observable of an experimental dataset. `unit` is its SI unit as the unit
+  // parser reads it. The space-time yield is in kg/(kg*s) on the catalyst
+  // mass basis (the default) and in kg/(m3*s) on the bed-volume basis; a
+  // record gives its basis in `space_time_yield_unit`.
+  struct KPIField {
+    const char* name;
+    double KPIRecord::*field;
+    const char* unit;
+  };
+
+  // Every named KPI, in a fixed order. sensitivity::KPINames() and the KPI
+  // observables of experimental data are derived from this one list.
+  const std::vector<KPIField>& KPIFields();
+
+  // The entry named `name`, or nullptr.
+  const KPIField* FindKPIField(std::string_view name);
 
   // Highest bed temperature of one logged cycle: the fluid temperature (the
   // solid temperature in an LTNE run) over the packed cells and every logged
