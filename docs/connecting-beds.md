@@ -21,6 +21,10 @@ A connected endpoint replays its partner's previous run: a flow stream replays t
 
 At the end of a run, the warning **Connection pressure** (`settings.warn_connection_pressure`) reports gas that enters a bed through a connection while that bed's end pressure is more than 1 kPa above the partner's logged pressure at the same instant, by more than 0.1 % of the cycle feed in one step, in the last cycle. Pump streams are not checked. A valve stream on a connection sets its flow from the pressure difference, so it passes gas from the higher to the lower pressure by its own law.
 
+### Composition through a connection
+
+The connected inlet takes in the gas that its partner logged: the bed-end composition of the partner's outlet at the same step-relative time. The logged mole fractions keep their sign. A component that is absent from the cycle can sit at solver noise of either sign at a bed end, and the partner's component flow keeps that signed value. Before 0.19 the log clipped negative values at zero, so the receiving bed took in only the positive half of the noise and an absent component crept up from cycle to cycle, at the level of the integrator tolerance. A logged mole fraction can therefore be slightly negative, at round-off or tolerance level.
+
 ## Making a connection
 
 Connections are stored in the deck with the cycle (each connected endpoint carries a pair id).
