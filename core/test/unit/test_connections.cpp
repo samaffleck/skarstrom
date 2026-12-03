@@ -806,6 +806,10 @@ namespace adsim {
   TEST(ConnectedStreamTest, LoggedTraceCompositionKeepsItsSign) {
     constexpr int kCells = 6;  // includes the two ghost cells
     constexpr double kTrace = -2e-9;
+    // The face value comes from 1 - (1 - kTrace) arithmetic, so it carries
+    // round-off of ~1e-16 (it differs with FMA, e.g. on Apple arm64); the
+    // clip this guards against gives 0, 2e-9 away.
+    constexpr double kTol = 1e-14;
     Equations state = MakeUniformBedState(1e5, 300.0, kCells);
     state.molar_flow_rate.var.assign(kCells + 1, 0.1);  // upwards: out of the top
     Equation n2{"Mole Fraction", CellType::CellCentre, EquationType::Algebraic, nullptr};
@@ -821,8 +825,8 @@ namespace adsim {
     donor.boundary_flow_ = std::make_unique<MolarFlowBoundaryValue>();  // 1 mol/s, no bed area needed
     donor.Log(state, 0.0, BoundaryLocation::TOP);
     donor.Log(state, 10.0, BoundaryLocation::TOP);
-    EXPECT_DOUBLE_EQ(donor.stream_data_.mole_fraction_boundary_.at("Water").back(), kTrace);
-    EXPECT_DOUBLE_EQ(donor.stream_data_.GetMoleFraction(5.0, "Water"), kTrace);
+    EXPECT_NEAR(donor.stream_data_.mole_fraction_boundary_.at("Water").back(), kTrace, kTol);
+    EXPECT_NEAR(donor.stream_data_.GetMoleFraction(5.0, "Water"), kTrace, kTol);
 
     // A connected pressure inlet replays it with its sign, and logs it so.
     PressureBoundaryCondition receiver;
@@ -830,9 +834,9 @@ namespace adsim {
     receiver.direction_ = BoundaryDirection::INLET;
     receiver.pressure_ = std::make_unique<ConstantBoundaryValue>(1.0e5);
     receiver.connection_.MakeConnection(1, donor);
-    EXPECT_DOUBLE_EQ(receiver.InletMoleFraction(5.0, "Water"), kTrace);
+    EXPECT_NEAR(receiver.InletMoleFraction(5.0, "Water"), kTrace, kTol);
     receiver.Log(state, 5.0);
-    EXPECT_DOUBLE_EQ(receiver.stream_data_.mole_fraction_boundary_.at("Water").back(), kTrace);
+    EXPECT_NEAR(receiver.stream_data_.mole_fraction_boundary_.at("Water").back(), kTrace, kTol);
     EXPECT_LT(receiver.stream_data_.component_molar_flow_.at("Water").back(), 0.0);
   }
 
