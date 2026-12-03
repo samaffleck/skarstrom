@@ -80,6 +80,15 @@ TEST(HumidDacTvsaWallFilm, FilmTakesTheVapourAboveSaturationAtTheWall) {
   std::printf("  largest film %.4e mol/m2\n", peak);
   EXPECT_GT(peak, 1e-3);
   for (const RunHealthWarning& w : with.RunHealth().warnings) EXPECT_NE(w.code, "MASS_BALANCE_STUCK") << w.message;
+  // With the film on, water is judged only on the gas at the end of each
+  // step (issue #386): no SUPERSATURATION. Without it, the cold wall fires.
+  std::printf("  gas relative saturation at the end of a step: %.4f with the film\n",
+              a.cycles.back().supersaturation_step_end);
+  for (const RunHealthWarning& w : a.warnings) EXPECT_NE(w.code, "SUPERSATURATION") << w.message;
+  EXPECT_TRUE(std::isnan(b.cycles.back().supersaturation_step_end));
+  bool fires_without = false;
+  for (const RunHealthWarning& w : b.warnings) fires_without = fires_without || w.code == "SUPERSATURATION";
+  EXPECT_TRUE(fires_without);
 }
 
 // Slow tier: to CSS (the deck's per-component balance).
