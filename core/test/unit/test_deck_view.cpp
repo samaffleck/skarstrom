@@ -212,6 +212,49 @@ TEST(Manifests, ChoiceLabels) {
   EXPECT_EQ(ChoiceLabel("energy_balance.energy_balance_mode", "non_isothermal"), "Non-isothermal");
 }
 
+// Every parameter symbol is the docs' own: it occurs in the doc file the
+// generator took it from (scripts/docs/gen_parameter_symbols.py), and the
+// manifest and the registry carry it.
+TEST(Manifests, ParameterSymbolsComeFromTheDocs) {
+  const auto sources = ParameterSymbolSources();
+  EXPECT_GT(sources.size(), 100u);
+  std::map<std::string, std::string> docs;
+  for (const auto& s : sources) {
+    SCOPED_TRACE(s.family + "." + s.kind + "." + s.parameter);
+    if (!docs.count(s.doc)) {
+      std::ifstream in(kExamplesRoot.parent_path() / "docs" / s.doc);
+      ASSERT_TRUE(in) << s.doc;
+      std::stringstream ss;
+      ss << in.rdbuf();
+      docs[s.doc] = ss.str();
+    }
+    EXPECT_FALSE(s.symbol.empty());
+    EXPECT_NE(docs[s.doc].find(s.symbol), std::string::npos) << s.symbol << " not in " << s.doc;
+    EXPECT_EQ(ParameterSymbol(s.family, s.kind, s.parameter), s.symbol);
+  }
+  EXPECT_EQ(ParameterSymbol("isotherm", "sips", "q_sat"), "q_{sat}");
+  EXPECT_EQ(ParameterSymbol("isotherm", "toth_2", "dH0"), "\\Delta H_0");
+  EXPECT_EQ(ParameterSymbol("isotherm", "sips", "no_such"), "");
+  EXPECT_EQ(KindParameterSymbol(IsothermKind(IsothermType::SIPS), "b"), "b");
+  EXPECT_EQ(KindParameterSymbol(*FindKind(ModelFamily::InternalHeatTransfer, "leva"), "leva_eta1"), "\\eta_1");
+  rapidjson::Document m;
+  Parse(m, ModelKindManifest());
+  bool seen = false;
+  for (const auto& k : m["isotherm"].GetArray())
+    if (std::string(k["tag"].GetString()) == "sips")
+      for (const auto& p : k["parameters"].GetArray())
+        if (std::string(p["name"].GetString()) == "q_sat") seen = std::string(p["symbol"].GetString()) == "q_{sat}";
+  EXPECT_TRUE(seen);
+  // The registry entry of a live isotherm parameter carries it too.
+  UserData data;
+  ASSERT_NO_THROW(LoadFromJson(data, (kDecks / "Perez2019_A.json").string()));
+  ParameterRegistry registry(data);
+  int with_symbol = 0;
+  for (const auto& p : registry.All())
+    if (!p.Info().symbol.empty()) ++with_symbol;
+  EXPECT_GT(with_symbol, 0);
+}
+
 TEST(Manifests, IsothermKindsCarryTheirFlags) {
   rapidjson::Document m;
   Parse(m, ModelKindManifest());

@@ -18,6 +18,7 @@
 #include "adsim/math/unit_parser.h"
 #include "adsim/equations/isotherm_kinds.h"
 #include "adsim/objects/deck_edit.h"
+#include "adsim/objects/manifests.h"
 #include "adsim/objects/model_kinds.h"
 #include "adsim/objects/reaction.h"
 #include "adsim/objects/user_data.h"
@@ -599,6 +600,7 @@ namespace adsim {
         const KindParameter p = adjust ? adjust(*d) : *d;
         Emplace(path_head + name, alias_head + name, category, sub, p.Label(), p.unit, *param, p.lower, p.upper);
         if (!p.tunable) out.back().info_.tunable = false;
+        out.back().info_.symbol = KindParameterSymbol(*kind, name);
       }
     }
 

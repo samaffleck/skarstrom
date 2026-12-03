@@ -266,6 +266,8 @@ class Parameter:
     # "kg/m3" when the leaf (a composition of a liquid deck) also takes and gives a mass concentration
     # ("mg/L", "ng/L"), converted at the liquid reference state. *New in 0.19.*
     mass_unit: str = ""
+    # LaTeX symbol (no $) of a model-kind parameter, from the docs ("q_{sat}"); "" when none. *New in 0.19.*
+    symbol: str = ""
 
     @property
     def bounds(self) -> Optional[tuple]:

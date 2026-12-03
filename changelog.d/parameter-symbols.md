@@ -1,0 +1,3 @@
+### Added — parameter symbols from the docs
+- Each model-kind parameter has a `symbol`: its LaTeX symbol (no `$`), as the symbol table of its kind in the docs gives it (`q_{sat}`, `\Delta H_0`, `\eta_1`), or `""` where the docs give none. The deck view's values, the model-kind manifest's parameters (`ModelKindManifest()`, `sk.model_kinds()`), the registry (`ParameterInfo::symbol`) and `sim.parameters()` carry it. `ParameterSymbol(family, kind, parameter)` looks one up.
+- `scripts/docs/gen_parameter_symbols.py` generates the table (`core/src/objects/parameter_symbols.inc`) from the docs; a test checks that every symbol occurs in its doc.

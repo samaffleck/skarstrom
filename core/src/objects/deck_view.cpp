@@ -87,6 +87,7 @@ namespace adsim {
       Set(v, "alias", info.alias.empty() ? info.path : info.alias, a);
       Set(v, "key", std::string_view(info.path).substr(std::min(prefix.size(), info.path.size())), a);
       Set(v, "label", info.name, a);
+      Set(v, "symbol", info.symbol, a);
       Set(v, "category", info.category, a);
       Set(v, "subcategory", info.subcategory, a);
       Set(v, "kind", ParameterKindName(info.kind), a);
@@ -842,7 +843,7 @@ namespace adsim {
     "Value": {
       "description": "One parameter-registry entry. Set it with its path (Parameter::SetValue / SetText).",
       "type": "object", "additionalProperties": false,
-      "required": ["path", "alias", "key", "label", "category", "subcategory", "kind", "value", "text", "formula",
+      "required": ["path", "alias", "key", "label", "symbol", "category", "subcategory", "kind", "value", "text", "formula",
                    "unit", "unit_category", "unit_display", "unit_checked", "tunable", "lower", "upper", "choices",
                    "choice"],
       "properties": {
@@ -850,6 +851,7 @@ namespace adsim {
         "alias": {"type": "string", "description": "the same address with display names"},
         "key": {"type": "string", "description": "the path relative to its node"},
         "label": {"type": "string"},
+        "symbol": {"type": "string", "description": "LaTeX symbol (no $) of a model-kind parameter, from the docs; '' when none"},
         "category": {"type": "string"},
         "subcategory": {"type": "string"},
         "kind": {"type": "string", "enum": ["real", "expression", "integer", "boolean", "string"]},
