@@ -76,12 +76,12 @@ the measured errors are on the [validation page](validation.md).
 ## Run health with condensation
 
 The hold-up grows only while the gas is supersaturated at the solid
-temperature. The [`SUPERSATURATION`](run-health.md#supersaturation) check
-fires above a relative saturation of 1, so a run that condenses raises it at
-the condensation front (issue #386). In the Ferru cases the largest value is
-at the instant the steam meets the cold bed. On a column
-whose wall is decoupled from the bed (an adiabatic paper column), the wall
-measure fires too: the wall stays cold.
+temperature. For a component whose condensation is modelled, the
+[`SUPERSATURATION`](run-health.md#components-that-condense) check therefore
+does not fire on the peak in the gas or at the wall. It judges the gas at the
+end of each step instead, against a relative saturation of 1.05: a gas still
+supersaturated then means that the condensation rate does not keep up. The
+Ferru cases stay below it.
 
 [`LIQUID_HOLDUP`](run-health.md) fires when the liquid fills more than 1 % of
 the bed's void. The Ferru x_loss 2.0 case, above the threshold on purpose,

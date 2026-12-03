@@ -121,7 +121,7 @@ def build(case: str) -> sk.Simulation:
     sim.bed.ambient_temperature = 298.15 * u.K
     sim.wall.set_material("ss316l", density=7800 * u.kg / u.m**3, heat_capacity=502 * u.J / (u.kg * u.K),
                           thermal_conductivity=16 * u.W / (u.m * u.K))
-    sim.wall.thickness = 0.0175 * u.m
+    sim.wall.thickness = (0.162 - 0.1445) * u.m   # outer minus inner radius, as the deck stores it
     sim.wall.set_boundary("fixed", fixed_temperature=298.15 * u.K)    # T_w = T_a at both ends (Eq. 12)
     layer = sim.add_layer("13X", composition={"13X": 1.0}, momentum="blake_kozeny", length=1 * u.m,
                           cells=d["cells"], bed_void_fraction=BED_VOID, particle_diameter=2 * PARTICLE_RADIUS)
@@ -139,7 +139,7 @@ def build(case: str) -> sk.Simulation:
     sim.initial_conditions.y["Nitrogen"] = 1.0
 
     # ---- cycle -------------------------------------------------------------------------
-    # Sect. 6.2 allows 500 cycles; since the 0.19 internal_energy fix Sect. 6.1 needs about 520.
+    # Sect. 6.2 allows 500 cycles; Since the 0.19.1 internal_energy fix Sect. 6.1 needs about 520.
     sim.cycle.number_of_cycles = 600
     press = sim.add_step("Pressurisation", time=d["t_press"] * u.s)
     press.bottom.set_pressure("inlet", ramp(p_h), y=FEED, temperature=298.15 * u.K, pump=pump("compressor"))

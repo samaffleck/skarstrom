@@ -71,7 +71,7 @@ Paths are the registry paths of the shipped decks (`skarstrom params <deck> --al
 | ZIF-36-FRL isotherm: CO₂ q_b 2.01, q_d 1.01 mol/kg, b₀ 5.00 × 10⁻⁸, d₀ 9.10 × 10⁻⁷ m³/mol, ΔU_b −38 100, ΔU_d −21 900 J/mol; N₂ q_b 3.02 mol/kg, b₀ 6.29 × 10⁻⁷ m³/mol, ΔU_b −16 230 J/mol | the same | P Table 1 | the deck's adsorbent is inline; ZIF-36-FRL is not in the adsorbent library |
 | LDF k_i = (c_i / q_i\*) 15 ε_p D_m / (τ_p r_p²) | `adsorbent[1].kinetics[C]` = `macropore_capacity` | P Eq. 6 | q\* per particle volume (ρ_s q\*), the dimensionally consistent reading, as the Haghpanah decks |
 | heat of adsorption −ΔU_b,i + R T_F: CO₂ 39 079 (13X), 40 579 (ZIF) J/mol; N₂ 18 279 (13X), 18 709 (ZIF) J/mol | `adsorbent[1].heat_of_adsorption[C]` | S Eq. 8 (σ_i carries −ΔU_b,i + R T₀ T̄) | site b only, as the paper; R T at T_F instead of the local T (≤ 0.1 kJ/mol over the run) |
-| heat-of-adsorption convention: internal energy | `fluid.heat_of_adsorption_convention` | P Table 2: the source is Σ (σ_i − Ω₃ T̄) ∂x_i/∂τ, Ω₃ ∝ C_p,a; the gas carries + C_p,g T ∂x_i/∂τ through ∂p̄/∂τ | the net source is σ_i + (C_p,g − C_p,a) T = σ_i here (C_p,a = C_p,g; changed in 0.19, before σ_i − C_p,a T) |
+| heat-of-adsorption convention: internal energy | `fluid.heat_of_adsorption_convention` | P Table 2: the source is Σ (σ_i − Ω₃ T̄) ∂x_i/∂τ, Ω₃ ∝ C_p,a; the gas carries + C_p,g T ∂x_i/∂τ through ∂p̄/∂τ | the net source is σ_i + (C_p,g − C_p,a) T = σ_i here (C_p,a = C_p,g; changed in 0.19.1, before σ_i − C_p,a T) |
 | pressure drop: Darcy, 150 (1 − ε)² / ε² | `layer[1].momentum_model` = blake_kozeny | P Table 2 | |
 | exponential pressure profiles, λ = 0.5 1/s | step boundary pressure: `double_exponential`, both rates 0.5 1/s, weight 1 | S Eqs. 24, 30, 36; P Table 3 | from the bed pressure at the start of the step |
 | **adsorption at p_H** | `step[2].top` pressure = p_H | P Sect. 2.3; S Eq. 13 | S Eq. 13 writes p̄ = 1 with p₀ = p_F (S Sect. S.1), but S Eqs. 24, 30, 36 normalise by p_H: the text (adsorption at p_H) is used |
@@ -120,9 +120,9 @@ ZIF-36-FRL process uses less energy than the 13X process (420 against 556
 kWh/t; paper 531 against 599) and has the lower productivity (0.75 against 1.07
 mol/(m³ s); paper 0.750 against 1.13).
 
-### Heat-of-adsorption convention fixed (2026-12, 0.19)
+### Heat-of-adsorption convention fixed (2026-12, 0.19.1)
 
-The deck uses the `internal_energy` heat-of-adsorption convention. Before 0.19 the engine released σ_i − C_p,a T per mole adsorbed under it, about 9.2 kJ/mol less than the paper's model at 298 K. P Table 2 carries the source Σ (σ_i − Ω₃ T̄) ∂x_i/∂τ, but the gas carries + C_p,g T ∂x_i/∂τ through ∂p̄/∂τ (as in Haghpanah's Eq. A.8). With C_p,a = C_p,g, the net heat is σ_i. The engine now releases σ_i + (C_p,g − C_p,a) T, which is σ_i here ([energy balance](../../../../docs/energy-balance.md)). The independent SwingPy code and Haghpanah's Sect. 5 breakthrough front confirm the fix (see [../haghpanah_2013/README.md](../haghpanah_2013/README.md)).
+The deck uses the `internal_energy` heat-of-adsorption convention. Before 0.19.1 the engine released σ_i − C_p,a T per mole adsorbed under it, about 9.2 kJ/mol less than the paper's model at 298 K. P Table 2 carries the source Σ (σ_i − Ω₃ T̄) ∂x_i/∂τ, but the gas carries + C_p,g T ∂x_i/∂τ through ∂p̄/∂τ (as in Haghpanah's Eq. A.8). With C_p,a = C_p,g, the net heat is σ_i. The engine now releases σ_i + (C_p,g − C_p,a) T, which is σ_i here ([energy balance](../../../../docs/energy-balance.md)). The independent SwingPy code and Haghpanah's Sect. 5 breakthrough front confirm the fix (see [../haghpanah_2013/README.md](../haghpanah_2013/README.md)).
 
 Effect:
 - The bed is hotter during adsorption. CO2 recovery falls by 1.0-2.2 pp, productivity by 1.4-2.7 %, and CO2 purity rises by 0.4-0.7 pp. Energy moves by -0.4 to +2.2 %.

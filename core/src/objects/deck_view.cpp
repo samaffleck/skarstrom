@@ -176,7 +176,7 @@ namespace adsim {
         Set(root, "kpi_settings", Node("kpi.breakthrough_fraction"), a_);
         Set(root, "variables", Variables(), a_);
         Set(root, "cost", Node("cost."), a_);
-        Set(root, "sensitivity", Node("sensitivity."), a_);
+        Set(root, "sensitivity", Sensitivity(), a_);
         Set(root, "experimental_data", ExperimentalDatasets(), a_);
 
         // Whatever no node claimed (a registry family the view does not know).
@@ -413,12 +413,13 @@ namespace adsim {
         return list;
       }
 
-      // The read-only geometry a structured layer's inputs give
-      // (LayerGeometrySummary, porous_media.h), as {key, label, unit, value};
-      // empty for a packed layer. Not registry entries: nothing sets them.
+      // The read-only geometry a layer's inputs give (LayerGeometrySummary,
+      // porous_media.h, the values the solver uses), as {key, label, unit,
+      // value}. A packed layer has the first four (its void fraction, 4 eb /
+      // a_v, the particle surface per bed volume and dp / 2). Not registry
+      // entries: nothing sets them.
       Value DerivedGeometry(const MixedAdsorbentLayer& layer) {
         Value list(rapidjson::kArrayType);
-        if (!layer.IsStructured()) return list;
         const LayerGeometry g = LayerGeometrySummary(layer, d_.bed.GetArea());
         auto add = [&](const char* key, const char* label, const char* unit, double value) {
           Value e(rapidjson::kObjectType);
@@ -428,6 +429,13 @@ namespace adsim {
           Set(e, "value", Num(value), a_);
           list.PushBack(e, a_);
         };
+        if (!layer.IsStructured()) {
+          add("open_frontal_area", "bed void fraction", "-", g.open_fraction);
+          add("hydraulic_diameter", "hydraulic diameter", "m", g.hydraulic_diameter);
+          add("specific_surface", "particle surface per bed volume", "1/m", g.specific_surface_area);
+          add("diffusion_length", "particle radius", "m", g.diffusion_length);
+          return list;
+        }
         add("open_frontal_area", "open frontal area", "-", g.open_fraction);
         add("hydraulic_diameter", "hydraulic diameter", "m", g.hydraulic_diameter);
         add("specific_surface", "wall area per bed volume", "1/m", g.specific_surface_area);
@@ -667,6 +675,39 @@ namespace adsim {
         }
         return list;
       }
+      // The stored sensitivity study (sensitivity_study.h): its registry
+      // settings, and the inputs, outputs and per-run settings, which are
+      // lists edited as a whole (Simulation's sensitivity study, the
+      // set_sensitivity_study binding) and not registry values.
+      Value Sensitivity() {
+        const sensitivity::Study& study = d_.sensitivity_study;
+        Value s(rapidjson::kObjectType);
+        Set(s, "values", Values("sensitivity."), a_);
+        Value inputs(rapidjson::kArrayType);
+        for (const auto& in : study.inputs) {
+          Value v(rapidjson::kObjectType);
+          Set(v, "path", in.path, a_);
+          Set(v, "distribution", sensitivity::DistributionName(in.distribution), a_);
+          Set(v, "lower", Num(in.lower), a_);
+          Set(v, "upper", Num(in.upper), a_);
+          Set(v, "mode", Num(in.mode), a_);
+          Set(v, "mean", Num(in.mean), a_);
+          Set(v, "sd", Num(in.sd), a_);
+          inputs.PushBack(v, a_);
+        }
+        Set(s, "inputs", std::move(inputs), a_);
+        Set(s, "outputs", StrList(study.outputs, a_), a_);
+        Value settings(rapidjson::kArrayType);
+        for (const auto& [path, text] : study.policy.settings) {
+          Value v(rapidjson::kObjectType);
+          Set(v, "path", path, a_);
+          Set(v, "text", text, a_);
+          settings.PushBack(v, a_);
+        }
+        Set(s, "settings", std::move(settings), a_);
+        return s;
+      }
+
       static Value Numbers(const std::vector<double>& xs, Allocator& a) {
         Value v(rapidjson::kArrayType);
         for (double x : xs) v.PushBack(Num(x), a);
@@ -780,7 +821,7 @@ namespace adsim {
     "kpi_settings": {"$ref": "#/definitions/Node"},
     "variables": {"type": "array", "items": {"$ref": "#/definitions/Variable"}},
     "cost": {"$ref": "#/definitions/Node"},
-    "sensitivity": {"$ref": "#/definitions/Node"},
+    "sensitivity": {"$ref": "#/definitions/SensitivityStudy"},
     "experimental_data": {"type": "array", "items": {"$ref": "#/definitions/ExperimentalDataset"}},
     "other": {"$ref": "#/definitions/Node"}
   },
@@ -938,7 +979,7 @@ namespace adsim {
         "composition": {"type": "array", "items": {"$ref": "#/definitions/CompositionEntry"}},
         "values": {"$ref": "#/definitions/ValueList"},
         "derived": {"type": "array", "items": {"$ref": "#/definitions/DerivedValue"},
-                    "description": "read-only geometry of a structured layer (empty for a packed one)"}
+                    "description": "read-only geometry the layer's inputs give (a packed layer: open_frontal_area, hydraulic_diameter, specific_surface, diffusion_length)"}
       }
     },
     "DerivedValue": {
@@ -1123,6 +1164,36 @@ namespace adsim {
                         "description": "per-point standard deviation in the y unit"},
         "weight": {"type": ["number", "null"]}
       }
+    },
+    "SensitivityStudy": {
+      "description": "The deck's stored sensitivity study: its registry settings (values) and the lists edited as a whole (set_sensitivity_study): inputs, outputs and the settings applied to every run.",
+      "type": "object", "additionalProperties": false, "required": ["values", "inputs", "outputs", "settings"],
+      "properties": {
+        "values": {"$ref": "#/definitions/ValueList"},
+        "inputs": {"type": "array", "items": {"$ref": "#/definitions/SensitivityInput"}},
+        "outputs": {"type": "array", "items": {"type": "string"},
+                    "description": "Component.kpi names; empty: the deck's default outputs when the study runs"},
+        "settings": {"type": "array", "items": {"$ref": "#/definitions/SensitivitySetting"}}
+      }
+    },
+    "SensitivityInput": {
+      "description": "One input of the study: a registry path and its distribution. uniform: lower, upper. triangular: lower, mode, upper. normal: mean, sd, optionally truncated to lower, upper. Unused numbers are null.",
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "distribution", "lower", "upper", "mode", "mean", "sd"],
+      "properties": {
+        "path": {"type": "string"},
+        "distribution": {"type": "string", "enum": ["uniform", "triangular", "normal"]},
+        "lower": {"type": ["number", "null"]},
+        "upper": {"type": ["number", "null"]},
+        "mode": {"type": ["number", "null"]},
+        "mean": {"type": ["number", "null"]},
+        "sd": {"type": ["number", "null"]}
+      }
+    },
+    "SensitivitySetting": {
+      "description": "A registry text set applied to every run of the study before its sample values.",
+      "type": "object", "additionalProperties": false, "required": ["path", "text"],
+      "properties": {"path": {"type": "string"}, "text": {"type": "string"}}
     },
     "Variable": {
       "type": "object", "additionalProperties": false, "required": ["name", "category", "formula", "description", "value"],

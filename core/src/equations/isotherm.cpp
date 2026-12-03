@@ -1109,8 +1109,15 @@ namespace adsim {
       const double qs = ips.q_sat * std::exp(ips.x * (1 - T / T_0)) / (1.0 - ips.gamma * qw);
       const double b = ips.b0 * std::exp(ips.dH0 / (R * T_0) * (T_0 / T - 1)) * (1.0 + ips.beta * qw);
       const double t = ips.w0 + ips.alpha * (1 - T_0 / T);
+      // The smoothed y~ = softplus(y) keeps the power (b P y~)^t real, but
+      // the linear factor b P y uses y itself: the loading is then exactly 0
+      // at y = 0 and follows the Henry line q_s b P y / (1 + (b P y~)^t)^(1/t)
+      // through it, as the Langmuir kinds do. With b P y~ in the numerator
+      // the isotherm held q > 0 at y = 0 (y~(0) = tau ln 2), so a regenerated
+      // bed drew the gas below y = 0 and the outlet carried a negative trace
+      // flow of the component. Identical for y > 40 tau, where y~ = y.
       const double bp = b * P * softplus(yi, kSoftplusTau);
-      return qs * bp / safe_pow(1 + safe_pow(bp, t), 1 / t);
+      return qs * (b * P * yi) / safe_pow(1 + safe_pow(bp, t), 1 / t);
     }
 
 
@@ -1138,6 +1145,71 @@ namespace adsim {
 
   void TothHumidIsotherm::Update(IsothermUpdateParams& state) {
     UpdateWithWater(state, params_[state.component], TothHumidQ);
+  }
+
+  // ---- CATSO: CO2 with the gas humidity (Grossmann et al. 2025) -----------------
+
+  namespace {
+    // One temperature-dependent Toth site of Grossmann et al. (2025), Eqs. 9-11.
+    struct CatsoSite { double q_s, b, t; };
+    inline CatsoSite CatsoSiteAt(double T, double T_0, double q_s0, double chi, double b0, double dH,
+                                 double t0, double alpha) {
+      const double R = constants::kIdealGasConstant;
+      return { q_s0 * std::exp(chi * (1.0 - T / T_0)),
+               b0 * std::exp(dH / (R * T_0) * (T_0 / T - 1.0)),
+               t0 + alpha * (1.0 - T_0 / T) };
+    }
+
+    // Below this relative humidity the competitive water term (b_H2O x)^t is
+    // continued linearly to 0 at x = 0: with t < 1 its slope is infinite at
+    // x = 0, and a floor on x would bias the dry limit. Exact above.
+    constexpr double kCatsoLinearX = 1e-6;
+
+    inline double CatsoWaterTerm(double b_H2O, double x, double t) {
+      if (!(x > 0.0)) return 0.0;  // x <= 0 (a Newton iterate) is dry
+      if (x >= kCatsoLinearX) return safe_pow(b_H2O * x, t);
+      return safe_pow(b_H2O * kCatsoLinearX, t) * (x / kCatsoLinearX);
+    }
+
+    // x_w is the water relative humidity (taken as 0 below 0); the CO2
+    // fraction is floored like toth_2's (softplus).
+    inline double TothCatsoQ(double T, double P, double yi, double x_w, const TothCatsoIsothermParameters& ips) {
+      const double p = P * softplus(yi, kSoftplusTau);
+      const double x = x_w > 0.0 ? x_w : 0.0;
+      const CatsoSite d = CatsoSiteAt(T, ips.T_0_dry, ips.q_s0_dry, ips.chi_dry, ips.b0_dry, ips.dH_dry,
+                                      ips.t0_dry, ips.alpha_dry);
+      const double bp = d.b * p;
+      // Eq. 15: water obstructs part of the dry sites (competitive term).
+      const double q_comp = d.q_s * bp /
+          safe_pow(1.0 + safe_pow(bp, d.t) + CatsoWaterTerm(ips.b_H2O, x, d.t), 1.0 / d.t);
+      // Eqs. 16-18: new sites in proportion to the monolayer coverage Theta.
+      const double S = ips.S, x_m = ips.x_m, K = ips.K;
+      const double w = 1.0 / (1.0 + std::exp(-S * (x - x_m)));
+      const double theta = (1.0 - w) * K * x + w;
+      const CatsoSite s = CatsoSiteAt(T, ips.T_0_wet, ips.q_s0_wet, ips.chi_wet, ips.b0_wet, ips.dH_wet,
+                                      ips.t0_wet, ips.alpha_wet);
+      const double bpw = s.b * p;
+      const double q_wet = theta * s.q_s * bpw / safe_pow(1.0 + safe_pow(bpw, s.t), 1.0 / s.t);
+      return q_comp + q_wet;
+    }
+  } // namespace
+
+  void IsothermFunction::TothCatso(double& qi, double T, double P, double yi, double x_w,
+                                   const TothCatsoIsothermParameters& ips) {
+    qi = TothCatsoQ(T, P, yi, x_w, ips);
+  }
+
+  void TothCatsoIsotherm::Update(IsothermUpdateParams& state) {
+    const auto& params = params_[state.component];
+    auto& qi_sat = state.qi_sat_map.at(state.component).var;
+    const auto& yi = state.yi_map.at(state.component).var;
+    auto w = state.yi_map.find(kCoadsorbedWaterComponent);
+    const vec* y_w = w == state.yi_map.end() ? nullptr : &w->second.var;
+    const ComponentProperties* curve = y_w ? SaturationCurveFor(kCoadsorbedWaterComponent) : nullptr;
+    for (int n = state.start_index; n <= state.end_index; ++n) {
+      const double x_w = curve ? state.P[n] * (*y_w)[n] / SaturationPressureOn(curve, state.T[n]) : 0.0;
+      qi_sat[n] = TothCatsoQ(state.T[n], state.P[n], yi[n], x_w, params);
+    }
   }
 
   // ---- Cubic-Langmuir (type V) water isotherm -----------------------------------
@@ -1231,6 +1303,7 @@ CEREAL_REGISTER_TYPE(adsim::GabYoungIsotherm)
 CEREAL_REGISTER_TYPE(adsim::TothWadstIsotherm)
 CEREAL_REGISTER_TYPE(adsim::TothHumidIsotherm)
 CEREAL_REGISTER_TYPE(adsim::CubicLangmuirIsotherm)
+CEREAL_REGISTER_TYPE(adsim::TothCatsoIsotherm)
 CEREAL_REGISTER_TYPE(adsim::ExtendedLangmuirIsotherm)
 CEREAL_REGISTER_TYPE(adsim::DualSiteLangmuirIsotherm)
 CEREAL_REGISTER_TYPE(adsim::ExtendedDualSiteLangmuirIsotherm)
@@ -1258,6 +1331,7 @@ CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::GabYoungIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::TothWadstIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::TothHumidIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::CubicLangmuirIsotherm)
+CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::TothCatsoIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::ExtendedLangmuirIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::DualSiteLangmuirIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::ExtendedDualSiteLangmuirIsotherm)

@@ -398,6 +398,8 @@ namespace adsim {
       IndependentEquation extent_rate;  // rho_b,k eta r [mol/(m3 s)]
       // Thiele warm start: the previous equilibrium concentration per cell.
       vec equilibrium_guess;
+      // External-film warm start: the previous C_A,s / C_A,b per cell.
+      vec film_guess;
     };
     std::vector<std::unique_ptr<ReactionField>> reaction_fields;
 

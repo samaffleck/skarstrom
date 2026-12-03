@@ -1111,12 +1111,12 @@
                                                         "Average_Temperature": 292.99999999999957,
                                                         "Average_Mole_Fraction": [
                                                             {
-                                                                "key": "Helium",
-                                                                "value": 0.0
-                                                            },
-                                                            {
                                                                 "key": "CarbonDioxide",
                                                                 "value": 1.0
+                                                            },
+                                                            {
+                                                                "key": "Helium",
+                                                                "value": 0.0
                                                             }
                                                         ],
                                                         "Source_Cycle_Index": 0

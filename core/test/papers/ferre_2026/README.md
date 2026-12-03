@@ -61,15 +61,15 @@ value in a comment next to it. Results of the last run:
 [validation page](../../../../docs/validation.md#ferre-2026)
 (generated from `../validation_summary.json`).
 
-- Since 0.19 (heat-of-adsorption fix, below):
+- Since 0.19.1 (heat-of-adsorption fix, below):
   - For the three zeolites: CO2 purity agrees with Table 5 within 0.1-0.7 percentage points, CO2 recovery within 1.8-3.2 pp, CH4 purity within 1.0-1.6 pp, and CH4 recovery within 0.2-1.5 pp.
   - MIL-160(Al) is further off: CO2 recovery 8.6 pp low, CH4 recovery 14 pp high and CH4 productivity 61 % high.
 - The decks now use the extended (competitive) DSL isotherm the paper states (Sect. 3.1); they previously used the non-competitive form. adsim uses a constant LDF coefficient and a single heat of adsorption per component instead of the paper's loading-dependent forms.
 - Specific energy is not compared: the decks drive the pressure steps with pressure boundary conditions, not pump models.
 
-### Heat-of-adsorption convention fixed (2026-12, 0.19)
+### Heat-of-adsorption convention fixed (2026-12, 0.19.1)
 
-The deck uses the `internal_energy` heat-of-adsorption convention. Before 0.19 the engine released ΔH − C_p,a T per mole adsorbed under it, about 9.2 kJ/mol less than the paper's energy balance at 298 K. In that balance (Haghpanah et al. 2013, Eq. A.8, which the Ward & Pini 2022 model of this paper builds on), the −C_p,a T Σ ∂q/∂t term is cancelled by the +C_p,g T ∂q/∂t that the gas carries through ∂p/∂t. With C_p,a = C_p,g, the net heat is therefore the stored ΔH. The engine now releases ΔH + (C_p,g − C_p,a) T, which is ΔH here ([energy balance](../../../../docs/energy-balance.md)). A thermally neutral adsorption now keeps an adiabatic bed at the feed temperature (`InternalEnergyConvention` tests). The independent SwingPy code and Haghpanah's Sect. 5 breakthrough front confirm the fix (see [../haghpanah_2013/README.md](../haghpanah_2013/README.md)).
+The deck uses the `internal_energy` heat-of-adsorption convention. Before 0.19.1 the engine released ΔH − C_p,a T per mole adsorbed under it, about 9.2 kJ/mol less than the paper's energy balance at 298 K. In that balance (Haghpanah et al. 2013, Eq. A.8, which the Ward & Pini 2022 model of this paper builds on), the −C_p,a T Σ ∂q/∂t term is cancelled by the +C_p,g T ∂q/∂t that the gas carries through ∂p/∂t. With C_p,a = C_p,g, the net heat is therefore the stored ΔH. The engine now releases ΔH + (C_p,g − C_p,a) T, which is ΔH here ([energy balance](../../../../docs/energy-balance.md)). A thermally neutral adsorption now keeps an adiabatic bed at the feed temperature (`InternalEnergyConvention` tests). The independent SwingPy code and Haghpanah's Sect. 5 breakthrough front confirm the fix (see [../haghpanah_2013/README.md](../haghpanah_2013/README.md)).
 
 Effect on these cases:
 - The bed releases more heat during adsorption, so CO2 recovery falls by 1.6-6.3 pp and CH4 purity by 1.0-3.2 pp.

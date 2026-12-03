@@ -15,6 +15,7 @@
 #include <cmath>
 #include <numbers>
 #include <limits>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -33,10 +34,12 @@ namespace adsim {
     //   dual-site Langmuir family              q = sum of two Langmuir terms          c0 = m1, c1 = B1, c2 = m2, c3 = B2
     //   FREUNDLICH                             q = (a P)^n                            c0 = a, c1 = n = 1/v
     //   FREUNDLICH_C                           q = K_f c^n = (K_f^(1/n) c)^n          c0 = K_f^(1/n) / (R T), c1 = n
+    //                                                                                 (trace in c2-c6)
     //   SIPS, SIPS_2, EXTENDED_SIPS_2,         q = qs z / (1 + z), z = (b P)^n        c0 = qs, c1 = b, c2 = n
     //     ARRHENIUS_SIPS,
-    //     EXTENDED_LANGMUIR_FREUNDLICH
+    //     EXTENDED_LANGMUIR_FREUNDLICH                                                (trace in c3-c5)
     //   DUAL_SITE_SIPS                         q = sum of two Sips terms              c0 = qs1, c1 = b1, c2 = n1, c3 = qs2, c4 = b2, c5 = n2
+    //                                                                                 (trace of site 1 in c6-c8, site 2 in c9-c11)
     //   ANTI_LANGMUIR                          q = a P / (1 - b P)                    c0 = a, c1 = b
     //   REDLICH_PETERSON                       q = a P / (1 + (b P)^v)                c0 = a, c1 = b, c2 = v
     //   TOTH, TOTH_2                           q = qs b P / (1 + (b P)^v)^(1/v)       c0 = qs, c1 = b, c2 = v
@@ -112,12 +115,13 @@ namespace adsim {
     constexpr int kGaussN = 48;
     constexpr double kLogWindow = 23.025850929940457;  // ln(1e10)
 
+    template <int N>
     struct GaussRule {
-      std::array<double, kGaussN> x{}, w{};
+      std::array<double, N> x{}, w{};
       GaussRule() {
         // Nodes by Newton on P_n(x) from the Chebyshev-like initial guesses
         // (Numerical Recipes gauleg), symmetric about 0.
-        const int n = kGaussN;
+        const int n = N;
         const int m = (n + 1) / 2;
         for (int i = 0; i < m; ++i) {
           double z = std::cos(std::numbers::pi * (i + 0.75) / (n + 0.5));
@@ -141,8 +145,8 @@ namespace adsim {
       }
     };
 
-    const GaussRule& Gauss() {
-      static const GaussRule rule;
+    const GaussRule<kGaussN>& Gauss() {
+      static const GaussRule<kGaussN> rule;
       return rule;
     }
 
@@ -155,6 +159,133 @@ namespace adsim {
       double sum = 0.0;
       for (int i = 0; i < kGaussN; ++i) sum += g.w[i] * PureLoading(iso, std::exp(mid + half * g.x[i]));
       return half * sum + PureLoading(iso, std::exp(u_min));
+    }
+
+    // ---- Toth spreading pressure in closed form ---------------------------------
+    //
+    // q = qs b p / (1 + w)^(1/v), w = (b p)^v. With x = w / (1 + w) and a = 1/v,
+    //     psi(P) = (qs / v) F(u),   F(u) = ∫_0^u x^(a-1) / (1 - x) dx,   u = w(P) / (1 + w(P)),
+    // an incomplete beta function B(u; a, 0). For w <= 1 (u <= 1/2) the series
+    //     F = u^a sum_k u^k / (k + a),   u^a = theta = b P / (1 + w)^(1/v),
+    // converges at least as 2^-k. Above, with r = 1 - u = 1 / (1 + w),
+    //     F = ln(1 + w) - gamma - digamma(a) - sum_{j>=1} c_j r^j / j,   c_j = prod_{i<=j} (i - a) / i,
+    // from F = -ln(1 - u) + G(1) - ∫_u^1 (x^(a-1) - 1) / (1 - x) dx with
+    // G(1) = -gamma - digamma(a), the last integral expanded in powers of r.
+    // Accurate to a few ulps (checked against a 40-digit integral for v from
+    // 0.2 to 3 and b P from 1e-8 to 1e6: within 7e-15), where the former
+    // 48-node quadrature over ten decades lost up to 1e-6 at high loadings.
+
+    // digamma(x) for x > 0: the recurrence up to x >= 15, then the asymptotic
+    // series (its next term is below 1e-17 there).
+    double Digamma(double x) {
+      double r = 0.0;
+      while (x < 15.0) { r -= 1.0 / x; x += 1.0; }
+      const double x2 = 1.0 / (x * x);
+      return r + std::log(x) - 0.5 / x -
+             x2 * (1.0 / 12 - x2 * (1.0 / 120 - x2 * (1.0 / 252 - x2 * (1.0 / 240 - x2 * (1.0 / 132 - x2 * 691.0 / 32760)))));
+    }
+
+    double TothSpreadingPressure(const double* c, double P) {
+      const double qs = c[0], b = c[1], v = c[2], a = 1.0 / v;
+      const double w = std::pow(b * P, v);
+      if (!std::isfinite(w)) return kInf;
+      if (w <= 1.0) {
+        const double u = w / (1.0 + w), theta = b * P / std::pow(1.0 + w, a);
+        double S = 0.0, t = 1.0;
+        for (int k = 0; k < 200; ++k) {
+          const double term = t / (k + a);
+          S += term;
+          if (term <= 1e-17 * S) break;
+          t *= u;
+        }
+        return qs / v * theta * S;
+      }
+      constexpr double kEulerGamma = 0.57721566490153286061;
+      const double r = 1.0 / (1.0 + w);
+      double T = 0.0, cj = 1.0, rj = 1.0;
+      for (int j = 1; j <= 400; ++j) {
+        cj *= (j - a) / j;
+        rj *= r;
+        const double term = cj * rj / j;
+        T += term;
+        if (std::abs(term) <= 1e-17 * std::abs(T) || cj == 0.0) break;
+      }
+      return qs / v * (std::log1p(w) - kEulerGamma - Digamma(a) - T);
+    }
+
+    // ---- anchored increments of the quadrature (SolveIast) -----------------------
+    //
+    // One IAST solve inverts psi_i many times (a Newton iteration in ln P per
+    // component per outer iteration, each step a full 48-node quadrature over
+    // ten decades). The pressures visited in one solve are close together, so
+    // SolveIast keeps per component an anchor (s_a = ln P_a, psi(P_a)) from a
+    // full quadrature and evaluates psi elsewhere as
+    //     psi(e^s) = psi(P_a) + ∫_{s_a}^{s} q(e^u) du
+    // by a short Gauss-Legendre rule. In u the integrand of the
+    // Redlich-Peterson kind is analytic except where (b e^u)^v = -1, at an
+    // imaginary distance pi / v from the real axis, so on chunks of length at
+    // most h = 2 / max(1, v) a 16-node rule is exact to roundoff (the Bernstein
+    // ellipse parameter is at least 6.4, an error below 6.4^-32), and shorter
+    // chunks need fewer nodes (8 up to h / 4, 4 up to h / 50). The increment
+    // is exact to roundoff, so the anchored psi equals the full quadrature to
+    // roundoff, and the solve's result is unchanged to its own tolerance.
+
+    // The chunk length h for a kind whose psi is a quadrature (Redlich-Peterson),
+    // 0 otherwise (no anchoring: the closed forms are as cheap as an increment).
+    double AnchorChunk(const PureIsotherm& iso) {
+      if (iso.kind == IsothermType::INERT) return 0.0;
+      switch (FamilyOf(iso.kind)) {
+        case Family::RedlichPeterson: {
+          const double v = iso.c[2];
+          return (v > 0.0 && std::isfinite(v)) ? 2.0 / std::max(1.0, v) : 0.0;
+        }
+        default: return 0.0;
+      }
+    }
+
+    template <int N>
+    double GaussChunk(const PureIsotherm& iso, double u0, double u1) {
+      static const GaussRule<N> g;
+      const double half = 0.5 * (u1 - u0), mid = 0.5 * (u1 + u0);
+      double sum = 0.0;
+      for (int i = 0; i < N; ++i) sum += g.w[i] * PureLoading(iso, std::exp(mid + half * g.x[i]));
+      return half * sum;
+    }
+
+    // ∫_{u0}^{u1} q(e^u) du in chunks of length at most h.
+    double QuadratureIncrement(const PureIsotherm& iso, double u0, double u1, double h) {
+      const double L = u1 - u0;
+      if (L == 0.0) return 0.0;
+      const int m = std::max(1, static_cast<int>(std::ceil(std::abs(L) / h)));
+      const double l = L / m, al = std::abs(l);
+      double sum = 0.0;
+      for (int j = 0; j < m; ++j) {
+        const double a = u0 + j * l, b = (j + 1 == m) ? u1 : a + l;
+        if (al <= 0.02 * h) sum += GaussChunk<4>(iso, a, b);
+        else if (al <= 0.25 * h) sum += GaussChunk<8>(iso, a, b);
+        else sum += GaussChunk<16>(iso, a, b);
+      }
+      return sum;
+    }
+
+    // psi(P), s = ln P, from the anchor when it is within two chunks (an
+    // increment costs at most 32 loadings, a full quadrature 49); otherwise
+    // the full quadrature, which becomes the new anchor.
+    double AnchoredPsi(const PureIsotherm& iso, double P, double s, IastPsiAnchor* anchor) {
+      const double h = anchor ? AnchorChunk(iso) : 0.0;
+      if (h > 0.0 && std::isfinite(anchor->s) && std::abs(s - anchor->s) <= 2.0 * h) {
+        // Move the anchor along: the next point (a Newton iterate, or the
+        // next outer iteration's P°) is usually closer to this one.
+        anchor->psi += QuadratureIncrement(iso, anchor->s, s, h);
+        anchor->s = s;
+        return anchor->psi;
+      }
+      const double psi = ReducedSpreadingPressure(iso, P);
+      if (h > 0.0 && std::isfinite(psi) && std::isfinite(s)) {
+        anchor->s = s;
+        anchor->psi = psi;
+      }
+      return psi;
     }
 
     // Henry's constant lim_{p->0} q/p where the kind has one (the start of the
@@ -180,7 +311,7 @@ namespace adsim {
     // start the first step lands at or right of the root and the iteration then
     // descends monotonically. Steps are capped so a start far to the left (the
     // Henry estimate is a lower bound) cannot overflow.
-    double InvertByNewton(const PureIsotherm& iso, double psi, double guess) {
+    double InvertByNewton(const PureIsotherm& iso, double psi, double guess, IastPsiAnchor* anchor = nullptr) {
       double s;
       if (guess > 0.0 && std::isfinite(guess)) {
         s = std::log(guess);
@@ -192,7 +323,7 @@ namespace adsim {
       double best_P = kNaN, best_err = kInf;
       for (int it = 0; it < 200; ++it) {
         const double P = std::exp(s);
-        const double f = ReducedSpreadingPressure(iso, P) - psi;
+        const double f = AnchoredPsi(iso, P, s, anchor) - psi;
         if (!std::isfinite(f)) break;
         const double err = std::abs(f) / psi;
         if (err < best_err) { best_err = err; best_P = P; }
@@ -211,6 +342,21 @@ namespace adsim {
     }
 
   }  // namespace
+
+  std::string IastFreundlichExponentError(IsothermType kind, const double* p, const std::string& component) {
+    double n;
+    if (kind == IsothermType::FREUNDLICH) n = 1.0 / p[1];        // a, v
+    else if (kind == IsothermType::FREUNDLICH_C) n = p[1];       // K_f, n
+    else return {};
+    if (n >= kIastMinFreundlichExponent || !std::isfinite(n)) return {};
+    std::ostringstream ss;
+    ss << "the " << component << " isotherm (" << IsothermKindString(kind) << ") has the exponent n = " << n
+       << ", below " << kIastMinFreundlichExponent
+       << ", which the IAST mixing rule does not accept: its dilute continuation would need a Henry slope"
+          " too steep to integrate. Use a Sips isotherm (Freundlich is its low-loading limit) or the mixing"
+          " rule none";
+    return ss.str();
+  }
 
   PureIsothermRef ResolvePureIsotherm(IIsotherm* iso, const std::string& component) {
     PureIsothermRef ref;
@@ -231,6 +377,8 @@ namespace adsim {
     ref.kind = kind;
     ref.component = component;
     for (size_t i = 0; i < fields.size() && i < 8; ++i) ref.p[i] = fields[i].second->Get();
+    const std::string error = IastFreundlichExponentError(kind, ref.p, component);
+    if (!error.empty()) throw std::invalid_argument(error);
     return ref;
   }
 
@@ -389,6 +537,9 @@ namespace adsim {
     // fictitious pressures are at or above p0 (every component with y >= 1e-4)
     // is the exact IAST solution. The continuation's psi and inverse are closed
     // forms too. Stored in c3 = p0, c4 = B, c5 = k (0 = no continuation).
+    // Dual-site Sips continues each site with n < 1 the same way, with its own
+    // constants in c6-c8 (site 1) and c9-c11 (site 2); its psi stays the sum of
+    // the two site integrals, exact above p0.
     //
     // The threshold is 1e-4, not the competitive kinds' 1e-5: matching the
     // spreading pressure puts the continuation's weight near p = 0, so its
@@ -408,13 +559,14 @@ namespace adsim {
       double p0, A, B, k, psi0;
     };
 
-    bool HasSipsTrace(const double* c) { return c[3] > 0.0; }
+    // A Sips term is c = (qs, b, n); its continuation is tr = (p0, B, k).
+    bool HasSipsTrace(const double* tr) { return tr[0] > 0.0; }
 
-    SipsTrace SipsTraceOf(const double* c) {
+    SipsTrace SipsTraceOf(const double* c, const double* tr) {
       SipsTrace t;
-      t.p0 = c[3];
-      t.B = c[4];
-      t.k = c[5];
+      t.p0 = tr[0];
+      t.B = tr[1];
+      t.k = tr[2];
       const double z0 = std::pow(c[1] * t.p0, c[2]);
       t.A = c[0] * z0 / (1.0 + z0) * std::pow(1.0 + t.B, t.k);
       t.psi0 = c[0] / c[2] * std::log1p(z0);
@@ -474,6 +626,142 @@ namespace adsim {
       }
       return false;
     }
+
+    // Loading, spreading pressure and Henry slope of one Sips term c with its
+    // continuation tr (exact where tr is unset or P >= p0).
+    double SipsTermLoading(const double* c, const double* tr, double P) {
+      if (HasSipsTrace(tr) && P < tr[0]) {
+        const SipsTrace t = SipsTraceOf(c, tr);
+        const double tau = P / t.p0;
+        return t.A * tau / std::pow(1.0 + t.B * tau, t.k);
+      }
+      const double z = std::pow(c[1] * P, c[2]);
+      return c[0] * z / (1.0 + z);
+    }
+    double SipsTermPsi(const double* c, const double* tr, double P) {
+      if (HasSipsTrace(tr) && P < tr[0]) {
+        const SipsTrace t = SipsTraceOf(c, tr);
+        return t.A * TraceIntegral(t.B, t.k, P / t.p0);
+      }
+      return c[0] / c[2] * std::log1p(std::pow(c[1] * P, c[2]));
+    }
+    double SipsTermDiluteSlope(const double* c, const double* tr) {
+      if (HasSipsTrace(tr)) return SipsTraceOf(c, tr).A / tr[0];
+      // lim q/p of qs (b p)^n: qs b for n = 1, 0 for n > 1, and infinite for
+      // n < 1, reported as 0 (no linear extension below y = 0).
+      return c[2] == 1.0 ? c[0] * c[1] : 0.0;
+    }
+    // ---- trace continuation of a Freundlich term with n < 1 (SolveIast) -------
+    //
+    // A power law q = q0 t^n (t = p / p0, q0 = (a p0)^n) has no continuation
+    // of the Sips form above: its spreading-pressure ratio psi(p0) / q0 = 1/n
+    // is the supremum of that family. Any bounded-slope continuation that keeps
+    // psi(p0) exact must rise above t^n somewhere, so below p0 = kIastTraceY0 P
+    // the term is a Langmuir term plus a Henry term,
+    //     q = q0 [A t / (1 + B t) + C t],
+    //     psi = q0 [A ln(1 + B t) / B + C t],
+    // with value, slope and spreading pressure matched at t = 1 (C1, and psi
+    // above p0 is the power law's own, so the solve is exact IAST for every
+    // y >= 1e-4 as for Sips). Value and slope give A = (1 - n)(1 + B)^2 / B and
+    // C = 1 - (1 - n)(1 + B) / B; the spreading pressure then fixes x = 1 + B by
+    //     h(x) = x [x ln x - (x - 1)] / (x - 1)^2 = 1 / n,
+    // h rising from 1/2 at x = 1 (through h(1/n) < 1/n, where C = 0) to
+    // infinity, so B exists for every 0 < n < 1 with A, C > 0: the loading is
+    // monotone with the finite Henry slope q0 (A + C) / p0 = q0 (1 + (1 - n) x) / p0
+    // (about 8 at n = 0.5, 48 at 0.3, 315 at 0.2: steep for small n, which
+    // is why IAST refuses n < kIastMinFreundlichExponent).
+    // Stored in c2 = p0, c3 = B, c4 = q0 A, c5 = q0 C, c6 = q0 (0 = none).
+    bool HasFreundlichTrace(const double* c) { return c[2] > 0.0; }
+
+    // h(e^u) - 1/n of the comment above, with xu - B by its series for small u.
+    double FreundlichTraceResidual(double u, double n) {
+      const double B = std::expm1(u), x = 1.0 + B;
+      const double d = u < 1e-3 ? u * u * (0.5 + u * (1.0 / 3 + u * (1.0 / 8 + u / 30))) : x * u - B;
+      return x * d / (B * B) - 1.0 / n;
+    }
+
+    // B of the continuation for exponent n in (0, 1), by the Illinois method in
+    // u = ln(1 + B) on [ln(1/n), 1/n + 3] (h(x) < ln x near its top). Returns
+    // false if it does not bracket or converge (the term is then left exact).
+    bool SolveFreundlichTrace(double n, double& B) {
+      if (!(n > 0.0 && n < 1.0)) return false;
+      double u_lo = std::log(1.0 / n), u_hi = 1.0 / n + 3.0;
+      double f_lo = FreundlichTraceResidual(u_lo, n), f_hi = FreundlichTraceResidual(u_hi, n);
+      if (!(f_lo < 0.0 && f_hi > 0.0)) return false;
+      int side = 0;
+      for (int it = 0; it < 200; ++it) {
+        const double u = (u_lo * f_hi - u_hi * f_lo) / (f_hi - f_lo);
+        const double fu = FreundlichTraceResidual(u, n);
+        if (std::abs(fu) <= 1e-15 / n || u_hi - u_lo <= 1e-15 * u) {
+          B = std::expm1(u);
+          return std::isfinite(B) && B > 0.0;
+        }
+        if (fu < 0.0) {
+          u_lo = u; f_lo = fu;
+          if (side == -1) f_hi *= 0.5;
+          side = -1;
+        } else {
+          u_hi = u; f_hi = fu;
+          if (side == 1) f_lo *= 0.5;
+          side = 1;
+        }
+      }
+      return false;
+    }
+
+    void ContinueFreundlichTerm(double* c, double p0) {
+      const double n = c[1], q0 = std::pow(c[0] * p0, n);
+      double B = 0.0;
+      if (!(q0 > 0.0 && std::isfinite(q0)) || !SolveFreundlichTrace(n, B)) return;
+      const double x = 1.0 + B;
+      c[2] = p0;
+      c[3] = B;
+      c[4] = q0 * (1.0 - n) * x * x / B;
+      c[5] = q0 * (1.0 - (1.0 - n) * x / B);
+      c[6] = q0;
+    }
+
+    double FreundlichLoading(const double* c, double P) {
+      if (HasFreundlichTrace(c) && P < c[2]) {
+        const double t = P / c[2];
+        return c[4] * t / (1.0 + c[3] * t) + c[5] * t;
+      }
+      return std::pow(c[0] * P, c[1]);
+    }
+    double FreundlichPsi(const double* c, double P) {
+      if (HasFreundlichTrace(c) && P < c[2]) {
+        const double t = P / c[2];
+        return c[4] * std::log1p(c[3] * t) / c[3] + c[5] * t;
+      }
+      return std::pow(c[0] * P, c[1]) / c[1];
+    }
+    double FreundlichInverse(const double* c, double psi) {
+      if (HasFreundlichTrace(c) && psi < c[6] / c[1]) {
+        // Newton in t on the increasing, concave psi(t) from t = 0: every
+        // iterate stays left of the root and rises to it.
+        double t = 0.0;
+        for (int it = 0; it < 100; ++it) {
+          const double f = c[4] * std::log1p(c[3] * t) / c[3] + c[5] * t - psi;
+          const double dt = -f / (c[4] / (1.0 + c[3] * t) + c[5]);
+          t += dt;
+          if (std::abs(dt) <= 1e-16 * t) break;
+        }
+        return std::min(t, 1.0) * c[2];
+      }
+      return std::pow(c[1] * psi, 1.0 / c[1]) / c[0];
+    }
+
+    // Whether the term has an infinite Henry slope and no continuation yet,
+    // and setting one below p0 (left exact if SolveSipsTrace fails).
+    bool SipsTermNeedsTrace(const double* c, const double* tr) { return c[2] < 1.0 && !HasSipsTrace(tr); }
+    void ContinueSipsTerm(const double* c, double* tr, double p0) {
+      double B = 0.0, k = 0.0;
+      if (SolveSipsTrace(c, p0, B, k)) {
+        tr[0] = p0;
+        tr[1] = B;
+        tr[2] = k;
+      }
+    }
   }  // namespace
 
   double PureLoading(const PureIsotherm& iso, double P) {
@@ -490,20 +778,9 @@ namespace adsim {
         const double B1P = c[1] * P, B2P = c[3] * P;
         return c[0] * B1P / (1.0 + B1P) + c[2] * B2P / (1.0 + B2P);
       }
-      case Family::Freundlich: return std::pow(c[0] * P, c[1]);
-      case Family::Sips: {
-        if (HasSipsTrace(c) && P < c[3]) {
-          const SipsTrace t = SipsTraceOf(c);
-          const double tau = P / t.p0;
-          return t.A * tau / std::pow(1.0 + t.B * tau, t.k);
-        }
-        const double z = std::pow(c[1] * P, c[2]);
-        return c[0] * z / (1.0 + z);
-      }
-      case Family::DualSiteSips: {
-        const double z1 = std::pow(c[1] * P, c[2]), z2 = std::pow(c[4] * P, c[5]);
-        return c[0] * z1 / (1.0 + z1) + c[3] * z2 / (1.0 + z2);
-      }
+      case Family::Freundlich: return FreundlichLoading(c, P);
+      case Family::Sips: return SipsTermLoading(c, c + 3, P);
+      case Family::DualSiteSips: return SipsTermLoading(c, c + 6, P) + SipsTermLoading(c + 3, c + 9, P);
       case Family::AntiLangmuir: return c[0] * P / (1.0 - c[1] * P);
       case Family::RedlichPeterson: return c[0] * P / (1.0 + std::pow(c[1] * P, c[2]));
       case Family::Toth: {
@@ -530,25 +807,17 @@ namespace adsim {
       case Family::Henry: return c[0] * P;
       case Family::Langmuir: return c[0] * std::log1p(c[1] * P);
       case Family::DualSiteLangmuir: return c[0] * std::log1p(c[1] * P) + c[2] * std::log1p(c[3] * P);
-      case Family::Freundlich: return std::pow(c[0] * P, c[1]) / c[1];
-      case Family::Sips:
-        if (HasSipsTrace(c) && P < c[3]) {
-          const SipsTrace t = SipsTraceOf(c);
-          return t.A * TraceIntegral(t.B, t.k, P / t.p0);
-        }
-        return c[0] / c[2] * std::log1p(std::pow(c[1] * P, c[2]));
-      case Family::DualSiteSips:
-        return c[0] / c[2] * std::log1p(std::pow(c[1] * P, c[2])) +
-               c[3] / c[5] * std::log1p(std::pow(c[4] * P, c[5]));
+      case Family::Freundlich: return FreundlichPsi(c, P);
+      case Family::Sips: return SipsTermPsi(c, c + 3, P);
+      case Family::DualSiteSips: return SipsTermPsi(c, c + 6, P) + SipsTermPsi(c + 3, c + 9, P);
       case Family::AntiLangmuir: {
         if (c[1] == 0.0) return c[0] * P;
         const double bP = c[1] * P;
         if (bP >= 1.0) return kInf;
         return -(c[0] / c[1]) * std::log1p(-bP);
       }
-      case Family::RedlichPeterson:
-      case Family::Toth:
-        return SpreadingPressureByQuadrature(iso, P);
+      case Family::RedlichPeterson: return SpreadingPressureByQuadrature(iso, P);
+      case Family::Toth: return TothSpreadingPressure(c, P);
       case Family::Gab: return GabSpreadingPressure(c[0], c[1], c[2], c[3] * P);
       case Family::CubicLangmuir:
         // Closed form while the loading is non-negative from 0 to P (a
@@ -570,10 +839,10 @@ namespace adsim {
       case Family::Inert: return kInf;  // never reached at any pressure
       case Family::Henry: return psi / c[0];
       case Family::Langmuir: return std::expm1(psi / c[0]) / c[1];
-      case Family::Freundlich: return std::pow(c[1] * psi, 1.0 / c[1]) / c[0];
+      case Family::Freundlich: return FreundlichInverse(c, psi);
       case Family::Sips:
-        if (HasSipsTrace(c)) {
-          const SipsTrace t = SipsTraceOf(c);
+        if (HasSipsTrace(c + 3)) {
+          const SipsTrace t = SipsTraceOf(c, c + 3);
           if (psi < t.psi0) {
             // Invert A TraceIntegral(B, k, tau) = psi.
             const double m = 1.0 - t.k, r = psi * t.B / t.A;
@@ -610,11 +879,11 @@ namespace adsim {
       case Family::Henry: return c[0];
       case Family::Langmuir: return c[0] * c[1];
       case Family::DualSiteLangmuir: return c[0] * c[1] + c[2] * c[3];
-      case Family::Freundlich: return power_law(c[0], c[1]);
-      case Family::Sips:
-        if (HasSipsTrace(c)) return SipsTraceOf(c).A / c[3];
-        return power_law(c[0] * c[1], c[2]);
-      case Family::DualSiteSips: return power_law(c[0] * c[1], c[2]) + power_law(c[3] * c[4], c[5]);
+      case Family::Freundlich:
+        if (HasFreundlichTrace(c)) return (c[4] + c[5]) / c[2];
+        return power_law(c[0], c[1]);
+      case Family::Sips: return SipsTermDiluteSlope(c, c + 3);
+      case Family::DualSiteSips: return SipsTermDiluteSlope(c, c + 6) + SipsTermDiluteSlope(c + 3, c + 9);
       case Family::AntiLangmuir: return c[0];
       case Family::RedlichPeterson: return c[0];
       case Family::Toth: return c[0] * c[1];
@@ -625,32 +894,49 @@ namespace adsim {
   }
 
   namespace {
+    // InvertSpreadingPressure with the solve's anchor for the quadrature kinds.
+    double AnchoredInverse(const PureIsotherm& iso, double psi, double guess, IastPsiAnchor& anchor) {
+      if (AnchorChunk(iso) > 0.0 && psi > 0.0 && std::isfinite(psi)) return InvertByNewton(iso, psi, guess, &anchor);
+      return InvertSpreadingPressure(iso, psi, guess);
+    }
+
     IastResult SolveIastCore(const PureIsotherm* isos, int n, double P, const double* y, double* q,
                              IastScratch& scratch, double psi_guess);
   }  // namespace
 
   IastResult SolveIast(const PureIsotherm* isos, int n, double P, const double* y, double* q,
                        IastScratch& scratch, double psi_guess) {
-    // A Sips-family term with n < 1 takes the trace continuation below
-    // kIastTraceY0 * P (see SolveSipsTrace); every other isotherm is used as
-    // prepared.
-    bool steep = false;
+    // A Sips term with n < 1 (Sips family, or either dual-site Sips site) and
+    // a Freundlich term with n < 1 take their trace continuations below
+    // kIastTraceY0 * P (SolveSipsTrace, SolveFreundlichTrace); every other
+    // isotherm is used as prepared.
+    auto steep = [](const PureIsotherm& iso) {
+      if (iso.kind == IsothermType::INERT) return false;
+      const double* c = iso.c;
+      switch (FamilyOf(iso.kind)) {
+        case Family::Sips: return SipsTermNeedsTrace(c, c + 3);
+        case Family::DualSiteSips: return SipsTermNeedsTrace(c, c + 6) || SipsTermNeedsTrace(c + 3, c + 9);
+        case Family::Freundlich: return c[1] < 1.0 && !HasFreundlichTrace(c);
+        default: return false;
+      }
+    };
+    bool any_steep = false;
     if (P > 0.0 && std::isfinite(P))
-      for (int i = 0; i < n; ++i)
-        if (isos[i].kind != IsothermType::INERT && FamilyOf(isos[i].kind) == Family::Sips &&
-            isos[i].c[2] < 1.0 && !HasSipsTrace(isos[i].c))
-          steep = true;
-    if (!steep) return SolveIastCore(isos, n, P, y, q, scratch, psi_guess);
+      for (int i = 0; i < n; ++i) any_steep = any_steep || steep(isos[i]);
+    if (!any_steep) return SolveIastCore(isos, n, P, y, q, scratch, psi_guess);
     thread_local std::vector<PureIsotherm> traced;
     traced.assign(isos, isos + n);
+    const double p0 = kIastTraceY0 * P;
     for (auto& iso : traced) {
-      if (iso.kind == IsothermType::INERT || FamilyOf(iso.kind) != Family::Sips || !(iso.c[2] < 1.0)) continue;
-      const double p0 = kIastTraceY0 * P;
-      double B = 0.0, k = 0.0;
-      if (SolveSipsTrace(iso.c, p0, B, k)) {
-        iso.c[3] = p0;
-        iso.c[4] = B;
-        iso.c[5] = k;
+      if (!steep(iso)) continue;
+      double* c = iso.c;
+      if (FamilyOf(iso.kind) == Family::Sips) {
+        ContinueSipsTerm(c, c + 3, p0);
+      } else if (FamilyOf(iso.kind) == Family::Freundlich) {
+        ContinueFreundlichTerm(c, p0);
+      } else {
+        if (SipsTermNeedsTrace(c, c + 6)) ContinueSipsTerm(c, c + 6, p0);
+        if (SipsTermNeedsTrace(c + 3, c + 9)) ContinueSipsTerm(c + 3, c + 9, p0);
       }
     }
     return SolveIastCore(traced.data(), n, P, y, q, scratch, psi_guess);
@@ -667,6 +953,8 @@ namespace adsim {
     double* p0 = scratch.p0.data();
     double* q0 = scratch.q0.data();
     double* yv = scratch.yv.data();
+    scratch.anchors.assign(static_cast<size_t>(n), IastPsiAnchor{});
+    IastPsiAnchor* anchor = scratch.anchors.data();
 
     bool bad = !std::isfinite(P);
     for (int i = 0; i < n; ++i) if (!std::isfinite(y[i])) bad = true;
@@ -690,7 +978,7 @@ namespace adsim {
     double Y = 0.0;
     for (int i = 0; i < n; ++i) {
       // q°(P) > 0 exactly when psi(P) > 0, and costs one evaluation instead
-      // of a quadrature for the Toth-type kinds.
+      // of a quadrature for Redlich-Peterson.
       const bool adsorbs = isos[i].kind != IsothermType::INERT && PureLoading(isos[i], P) > 0.0;
       yv[i] = adsorbs ? y[i] : 0.0;
       if (adsorbs && y[i] > kIastMinMoleFraction) { ++count; last = i; Y += y[i]; }
@@ -699,7 +987,7 @@ namespace adsim {
       for (int i = 0; i < n; ++i) {
         if (yv[i] > kIastMinMoleFraction || yv[i] == 0.0) continue;
         if (psi > 0.0) {
-          const double Pi = InvertSpreadingPressure(isos[i], psi, p0[i]);
+          const double Pi = AnchoredInverse(isos[i], psi, p0[i], anchor[i]);
           if (Pi > 0.0 && std::isfinite(Pi)) { p0[i] = Pi; q[i] = yv[i] * P * qT / Pi; }
         } else {
           q[i] = yv[i] * P * DiluteSlope(isos[i]);
@@ -727,8 +1015,9 @@ namespace adsim {
     double lo = 0.0, hi = 0.0;
     for (int i = 0; i < n; ++i) {
       if (!(yv[i] > kIastMinMoleFraction)) continue;
-      lo = std::max(lo, ReducedSpreadingPressure(isos[i], yv[i] * P));
-      hi = std::max(hi, ReducedSpreadingPressure(isos[i], Y * P));
+      const double Pl = yv[i] * P, Ph = Y * P;
+      lo = std::max(lo, AnchoredPsi(isos[i], Pl, std::log(Pl), &anchor[i]));
+      hi = std::max(hi, AnchoredPsi(isos[i], Ph, std::log(Ph), &anchor[i]));
     }
     if (!std::isfinite(lo) || std::isnan(hi)) {
       for (int i = 0; i < n; ++i) q[i] = kNaN;
@@ -745,7 +1034,7 @@ namespace adsim {
       dS = 0.0;
       for (int i = 0; i < n; ++i) {
         if (!(yv[i] > kIastMinMoleFraction)) continue;
-        const double Pi = InvertSpreadingPressure(isos[i], psi, p0[i]);
+        const double Pi = AnchoredInverse(isos[i], psi, p0[i], anchor[i]);
         const double qi = PureLoading(isos[i], Pi);
         if (!(Pi > 0.0) || !(qi > 0.0) || !std::isfinite(Pi)) { S = kNaN; return; }
         p0[i] = Pi;

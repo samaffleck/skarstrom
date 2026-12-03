@@ -233,7 +233,7 @@ namespace adsim {
                    { 3 }, { BoundaryLocation::BOTTOM });
 
       // ---- solver ----
-      // Sect. 6.2 allows up to 500 cycles. Since the 0.19 internal_energy fix,
+      // Sect. 6.2 allows up to 500 cycles. Since the 0.19.1 internal_energy fix,
       // Sect. 6.1 meets the engine's CSS test at about cycle 520, so the cap is 600.
       ConfigureCycle(600);
       data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;

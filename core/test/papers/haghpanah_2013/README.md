@@ -72,7 +72,7 @@ the registry paths of the shipped decks (`skarstrom params <deck> --all`).
 | isotherm: CO₂ q_sb 3.09, q_sd 2.54 mol/kg, b₀ 8.65 × 10⁻⁷, d₀ 2.63 × 10⁻⁸ m³/mol, ΔU_b −36 641.21, ΔU_d −35 690.66 J/mol; N₂ q_sb 5.84 mol/kg, b₀ 2.50 × 10⁻⁶ m³/mol, ΔU_b −15 800 J/mol, site d empty | `adsorbent[1].isotherm[C].m1/b1/q1/m2/b2/q2` | H Table 2 (Krishnamurthy et al. 2012) | competitive dual-site Langmuir in concentration form (H Eqs. 37–39), the engine's `extended_dual_site_langmuir_c` |
 | LDF k_i = (c_i/q_i\*) 15 ε_p D_m / (τ r_p²) | `adsorbent[1].kinetics[C]` = `macropore_capacity` | H Eqs. 40–41 | q\* per particle volume (ρ_s q\*), the dimensionally consistent reading; the paper does not state the basis (see "Attribution") |
 | **heat of adsorption, constant: CO₂ 35 983.8, N₂ 15 800 J/mol** | `adsorbent[1].heat_of_adsorption[C]` | **assumption** (not printed; checked: Tables 2–4, Sect. 2, App. A; G p. S-13 says the paper does not specify it) | CO₂: dual-site isosteric weighting (|ΔU_b| ∂q_b/∂c + |ΔU_d| ∂q_d/∂c)/(∂q_b/∂c + ∂q_d/∂c) at the feed partial pressure 0.15 bar, 298.15 K (as the Ferré 2026 decks); N₂: its single site. The engine has no dynamic Clausius–Clapeyron heat (G Eqs. 15–16) |
-| heat-of-adsorption convention: internal energy | `fluid.heat_of_adsorption_convention` | H Eq. A.8 carries −C_p,a T Σ ∂q/∂t, which the +C_p,g T ∂q/∂t of the gas (through ∂P/∂t) cancels when C_p,a = C_p,g | the net source is ΔH + (C_p,g − C_p,a) T = ΔH here (changed in 0.19; before, the engine applied ΔH − C_p,a T) |
+| heat-of-adsorption convention: internal energy | `fluid.heat_of_adsorption_convention` | H Eq. A.8 carries −C_p,a T Σ ∂q/∂t, which the +C_p,g T ∂q/∂t of the gas (through ∂P/∂t) cancels when C_p,a = C_p,g | the net source is ΔH + (C_p,g − C_p,a) T = ΔH here (changed in 0.19.1; before, the engine applied ΔH − C_p,a T) |
 | pressure drop: Darcy with the Blake–Kozeny constant 150 | `layer[1].momentum_model` = blake_kozeny | H Eq. 6 | |
 | exponential pressure profiles, λ = 0.5 1/s | step boundary pressure: `double_exponential`, both rates 0.5 1/s, weight 1 | H Eqs. 57–59, Table 4 | exactly P_end + (P_start − P_end) e^(−λt), from the bed pressure at the start of the step |
 | interstitial feed velocity v_feed | stream velocity (superficial) = ε v_feed | H Table 3 ("interstitial feed velocity") | |
@@ -166,9 +166,9 @@ productivity is per column volume (its Eq. 55) and Haghpanah's per adsorbent
 volume: 0.312 / (1 − ε) = 0.495 reproduces Haghpanah's 0.49, so the engine's
 column-volume value is divided by (1 − ε) for that comparison.
 
-### Heat-of-adsorption convention fixed (2026-12, 0.19)
+### Heat-of-adsorption convention fixed (2026-12, 0.19.1)
 
-The decks use the `internal_energy` heat-of-adsorption convention. Before 0.19, the engine released ΔH − C_p,a T per mole adsorbed under it: 9.2 kJ/mol (25 %) less than H Eq. A.8 at 298 K. In Eq. A.8, the −C_p,a T Σ ∂q/∂t term is cancelled by the +C_p,g T ∂q/∂t that the gas carries through ∂P/∂t. With C_p,a = C_p,g, the net heat is the stored ΔH. The engine now releases ΔH + (C_p,g − C_p,a) T, which is ΔH here ([energy balance](../../../../docs/energy-balance.md)).
+The decks use the `internal_energy` heat-of-adsorption convention. Before 0.19.1, the engine released ΔH − C_p,a T per mole adsorbed under it: 9.2 kJ/mol (25 %) less than H Eq. A.8 at 298 K. In Eq. A.8, the −C_p,a T Σ ∂q/∂t term is cancelled by the +C_p,g T ∂q/∂t that the gas carries through ∂P/∂t. With C_p,a = C_p,g, the net heat is the stored ΔH. The engine now releases ΔH + (C_p,g − C_p,a) T, which is ΔH here ([energy balance](../../../../docs/energy-balance.md)).
 
 Evidence:
 - With ΔH = 0 and C_p,a = C_p,g, an adiabatic breakthrough had cooled the bed from 298 K to 205 K. It now stays at the feed temperature (the `InternalEnergyConvention` tests).
@@ -281,7 +281,7 @@ Recovery matches (36.5 % against 35.83 %), purity does not (79.4 % against
 79.39 % and 36.64 % with the same inputs (December 2026). The two codes agree
 to 0.04 pp of purity, so the 9 pp gap is not specific to this engine.
 
-One-factor runs on Sec61, from before the 0.19 heat-of-adsorption fix. The
+One-factor runs on Sec61, from before the 0.19.1 heat-of-adsorption fix. The
 "isosteric convention" row is what the deck now gives.
 
 | Change | Purity | Recovery | Energy |

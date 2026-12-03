@@ -336,7 +336,7 @@ namespace adsim {
   //                     (Fluid::FluidMolarHeatCapacity); the source is
   //                     rho_b * (dH + (Cpf - Cpa)*T) * dq/dt. With Cpa = Cpf
   //                     (the usual choice of those papers) it equals ISOSTERIC.
-  //                     Before 0.19 the source was rho_b * (dH - Cpa*T) * dq/dt,
+  //                     Before 0.19.1 the source was rho_b * (dH - Cpa*T) * dq/dt,
   //                     which took the paper's -Cpa*T*dq/dt term without the
   //                     +Cpg*T*dq/dt that its gas balance carries through dP/dt.
   // The convention must match the value stored in the adsorbent heat_of_adsorption_.

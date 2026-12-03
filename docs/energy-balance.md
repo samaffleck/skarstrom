@@ -99,7 +99,7 @@ The other symbols are those of the LTE equation. How the terms are shared betwee
 
 - **Gas**: the whole gas hold-up $\epsilon_t \rho_g C_{p,g}$ (the gas in the particle pores included), the convection, the pressure work $\epsilon_t\thinspace\partial P/\partial t$ and the step energy source $Q_e$: an [energy source](#energy-source-heating-cooling) heats the gas only.
 - **Solid**: the solid and adsorbed-phase heat capacity, the heat of adsorption, evaluated at $T_s$ ([below](#heat-of-adsorption-convention)), and the [heat of reaction](#heat-of-reaction), released on the catalyst.
-- **Shared**: the bed-to-wall exchange, the gas taking the share $g$ and the solid $1 - g$; the internal heat exchanger, the gas taking the share $\epsilon_b$ and the solid $1 - \epsilon_b$. In a structured layer the exchanger's gas share is the open frontal area $\phi$, although the gas takes no part of the wall exchange there.
+- **Shared**: the bed-to-wall exchange, the gas taking the share $g$ and the solid $1 - g$; the internal heat exchanger, split in the same way ($g = \epsilon_b$ in a packed layer; in a structured layer $g = 0$, so the solid takes all of the wall exchange and all of the exchanger heat).
 
 The gas equation's $\lambda$ is the layer's axial thermal conductivity model. In a packed layer the solid has no conduction term, so the whole of $\lambda$ sits in the gas equation; with Yagi and Kunii that includes their stagnant term, which describes conduction through the packing. In a structured layer the channel conduction model splits the conduction between the gas and the solid (below).
 
@@ -127,7 +127,7 @@ The stored value is positive for exothermic adsorption; [Matching Another Model]
 
 $T$ is the temperature of the adsorbed phase: the bed temperature in LTE, the solid temperature in LTNE. $C_{p,i}$ is the component's molar heat capacity in the fluid phase (its gas value; on a liquid, the solvent's $C_{p,L}$) and $C_{pa,i}$ its adsorbed-phase molar heat capacity. Haghpanah et al. (2013, Eq. A.8) write a term $-C_{pa}\thinspace T\thinspace\sum \partial q/\partial t$; their gas balance carries the matching $+C_{p,g}\thinspace T\thinspace\sum \partial q/\partial t$ through $\partial P/\partial t$, so a mole adsorbed releases $\Delta H + (C_{p,g} - C_{pa})\thinspace T$. The gas balance here is in temperature form and takes no term for the moles that adsorb, so this is the whole source. With $C_{pa,i} = C_{p,i}$, the usual choice of those papers, `internal_energy` gives the same result as `isosteric`.
 
-!!! note "Changed in 0.19"
+!!! note "Changed in 0.19.1"
     `internal_energy` released $\Delta H_i - C_{pa,i}\thinspace T$ before 0.19. That counted the adsorbed-phase term without its gas-side partner, about 9 kJ/mol too little heat at 300 K with $C_{pa} = 30.7$ J/(mol K): with $\Delta H = 0$ and $C_{pa} = C_p$ an adiabatic breakthrough cooled the bed by about 90 K, and the CO₂ front of the Haghpanah et al. (2013) Sect. 5 breakthrough came about 70 s late (606 s against 533 s). The verification test `InternalEnergyConvention.*` checks the new form.
 
 With `isosteric_rt`, the isosteric heat follows the ideal-gas relation $q_{st} = -\Delta U + RT$ at the local temperature, where a constant `isosteric` value fixes it at one temperature. For CO₂ on 13X at 313–363 K the two differ by $R\thinspace\Delta T \approx 0.4$ kJ/mol, about 1 %.

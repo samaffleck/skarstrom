@@ -73,6 +73,14 @@ def test_kpi_manifest_matches_kpi_records():
     assert "energy_consumption" not in [f for f, _ in cli.KPI_FIELDS]
 
 
+def test_kpi_manifest_says_which_direction_is_better():
+    better = {k["key"]: k["better"] for k in sk.kpi_manifest()}
+    assert set(better.values()) <= {"higher", "lower", "none"}
+    assert better["purity"] == better["recovery"] == better["productivity_mass"] == "higher"
+    assert better["energy_consumption"] == better["electrical_energy"] == "lower"
+    assert all(better[name] != "none" for name in sk.sensitivity.kpi_names())
+
+
 def test_check_unit():
     ok = sk.check_unit("kPa", "pressure")
     assert ok["ok"] and ok["category"] == "pressure" and math.isclose(ok["factor"], 1000.0)
@@ -83,6 +91,13 @@ def test_check_unit():
     for cat in units["categories"]:
         for u in cat["units"]:
             assert sk.check_unit(u["symbol"], cat["key"])["ok"], u["symbol"]
+            assert u["display"] == sk.unit_display(u["symbol"])
+    extra = {c["key"]: c for c in units["categories"] if not c["variable_category"]}
+    assert {"inverse_pressure", "henry_coefficient", "molar_volume", "ldf2_rate_constant",
+            "molar_heat_capacity", "power", "productivity_mass", "productivity_volume"} <= set(extra)
+    assert extra["molar_volume"]["si_display"] == "m\u00b3/mol"
+    assert sk.check_unit("1/bar")["category"] == "inverse_pressure"
+    assert sk.unit_display("W/(m2-K)") == "W/(m\u00b2\u00b7K)"
 
 
 def test_warning_and_component_manifests():

@@ -818,6 +818,9 @@ class Settings(_Node):
     warn_connection_pressure = Boolean()
     """Warn when, in the last cycle, gas flows through a connection from the lower to the higher
     pressure (more than 0.1 % of the cycle feed). *New in 0.9.*"""
+    warn_pump_stall = Boolean()
+    """Warn when, in the last cycle, a pump stream's power at the bed-end pressure is zero or negative
+    for more than 5 % of its step, so it moves no gas. *New in 0.19.*"""
     warn_mole_fraction_sum = Boolean()
     """Run health: warn when the gas mole fractions do not sum to 1 (MOLE_FRACTION_SUM)."""
     warn_mass_balance_stuck = Boolean()
@@ -897,6 +900,8 @@ class Pump(_Node):
     """Vacuum-pump discharge pressure [Pa]."""
     ultimate_pressure = Real()
     """Ultimate (blank-off) pressure of a vacuum-pump stream [Pa]: no flow at or below it; 0 turns it off."""
+    speed = Real()
+    """Pumping speed of a vacuum-pump stream [m3/s]: the largest suction volume flow; 0 turns it off. *New in 0.19.*"""
     eta_max = Real()
     """Peak efficiency of the vacuum-pump efficiency curve [-]."""
     alpha = Real()
@@ -1416,6 +1421,50 @@ class Step(_Node):
         if power is not None:
             self._sim.set(f"step[{self._id}].energy[{layer_id}].power", power)
 
+    def set_heating_medium(self, temperature: Any = None, *, enabled: bool = True, **values: Value) -> None:
+        """Heat or cool the column during this step with a medium (a jacket on the wall's outer
+        face and, with ``exchanger_area_per_volume`` > 0, an internal heat exchanger).
+
+        ``temperature`` is a value [K] or a profile (``sk.linear(end, start=, time=)``,
+        ``sk.exponential``, ``sk.log_linear``, ``sk.double_exponential``); a ramp without
+        ``start``/``time`` starts at the medium's current temperature and lasts the step.
+        ``values``: ``heat_transfer_coefficient`` [W/(m2 K)], ``exchanger_area_per_volume``
+        [1/m] and ``exchanger_heat_transfer_coefficient`` [W/(m2 K)]. ``enabled=False`` switches
+        the medium off and keeps its values. The values are then ``step[ID].medium.*``.
+        """
+        from .build import _apply_heating_medium
+
+        if not enabled:
+            if temperature is not None or values:
+                raise ValueError("enabled=False takes no temperature or values")
+            self._sim._build("set_heating_medium", self._id, False, "constant")
+            return
+        _apply_heating_medium(self._sim, self._id, temperature, values)
+
+    def end_on_pressure(self, pressure: Value, location: str = "bottom", direction: str = "auto",
+                        max_time: Value = None) -> None:
+        """End this step when the pressure at a bed end reaches ``pressure`` [Pa],
+        not after a fixed time: a blowdown or evacuation to a vacuum level, a
+        pressurisation to the feed pressure.
+
+        ``location`` is the bed end watched (``"bottom"`` or ``"top"``; its
+        face pressure, as :meth:`Simulation.series` ``("pressure", location=...)``
+        gives it). ``direction`` is ``"rising"``, ``"falling"`` or ``"auto"``
+        (rising when the step starts below ``pressure``). The step time is the
+        step's maximum duration: a step that does not reach the pressure ends
+        there; ``max_time`` sets it. The solver finds the crossing with the
+        integrator's root finder. :meth:`Simulation.step_end_pressures` gives
+        each step's ``duration`` and whether it ``triggered``. A step that ends
+        on a pressure cannot have a connected stream.
+        """
+        base = f"step[{self._id}].end_condition"
+        self._sim.set(f"{base}.bed_end", location)
+        self._sim.set(f"{base}.direction", direction)
+        self._sim.set(f"{base}.pressure", pressure)
+        if max_time is not None:
+            self._sim.set(f"step[{self._id}].time", max_time)
+        self._sim.set(f"{base}.enabled", True)
+
     def _header(self) -> str:
         return f"<{self._label} (position {self._index}, id {self._id})>"
 
@@ -1636,7 +1685,7 @@ class Fluid(_Node):
     """"constant" (adsorbed_heat_capacity per component) or "gas_phase" (equal to the gas phase)."""
     heat_of_adsorption_convention = Choice()
     """Heats of adsorption are "isosteric" heats, follow the "internal_energy" convention of Haghpanah et al.
-    (2013) (the heat released is dH + (Cp - Cpa)*T, which is dH when Cpa = Cp; changed in 0.19), or are -dU with the
+    (2013) (the heat released is dH + (Cp - Cpa)*T, which is dH when Cpa = Cp; changed in 0.19.1), or are -dU with the
     isosteric heat -dU + R*T at the local temperature ("isosteric_rt")."""
     gas_heat_capacity_mode = Choice()
     """"ideal_gas" (ideal-gas Cp0(T) of each component at the local temperature; "coolprop" is accepted as its former name) or "constant" (gas_heat_capacity per component)."""
@@ -2033,7 +2082,9 @@ class Reaction(Group):
     Its values are the fields of ``adsorbent[A].reaction[R].*``: ``basis``,
     ``heat_of_reaction``, ``heat_mode``, ``heat_reference_temperature``,
     ``effectiveness`` (constant mode), ``tortuosity`` (Thiele mode) or ``viscous_flow``
-    (dusty-gas mode: ``False`` takes the isobaric limit; *New in 0.19*); the rate
+    (dusty-gas mode: ``False`` takes the isobaric limit; *New in 0.19*),
+    ``external_film`` (``"none"`` or ``"correlation"``: a gas-to-catalyst film
+    in series with the rate; *New in 0.19*); the rate
     law's parameters are under ``.rate`` (``r.rate.pre_exp_factor``,
     ``r.rate.order["Water"]``, ``r.rate.denominator[1].adsorption[1].energy``...) and the
     stoichiometric coefficients are ``r.nu["Hydrogen"]`` (read-only; change them

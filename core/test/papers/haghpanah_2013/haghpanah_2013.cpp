@@ -96,15 +96,15 @@ namespace adsim {
     // relative.
     struct Table6Tol { double energy_H, purity_G, recovery_G, productivity_G, productivity_G_ref, energy_G; };
     const std::map<std::string, Table6Tol> kTable6Tol = {
-      // measured (0.19): 0.1103, 0.559, 2.202, 0.0383, 0.0845, 0.1517
+      // measured (0.19.1): 0.1103, 0.559, 2.202, 0.0383, 0.0845, 0.1517
       { "PL002", { kInf, 0.7, 2.8, 0.048, kInf, kInf } },
-      // measured (0.19): 0.1132, 0.631, 2.165, 0.0460, 0.0534, 0.1533
+      // measured (0.19.1): 0.1132, 0.631, 2.165, 0.0460, 0.0534, 0.1533
       { "PL003", { kInf, 0.79, 2.8, 0.058, kInf, kInf } },
-      // measured (0.19): 0.0644, 0.153, 0.870, 0.0238, 0.0659, 0.0998
+      // measured (0.19.1): 0.0644, 0.153, 0.870, 0.0238, 0.0659, 0.0998
       { "PL005", { kInf, 0.21, 1.1, 0.03, kInf, kInf } },
-      // measured (0.19): 0.0392, 0.017, 1.272, 0.0355, 0.0131, 0.0823
+      // measured (0.19.1): 0.0392, 0.017, 1.272, 0.0355, 0.0131, 0.0823
       { "PL007", { 0.049, 0.067, 1.6, 0.045, 0.017, kInf } },
-      // measured (0.19): 0.0133, 0.434, 0.325, 0.0174, 0.0208, 0.0401
+      // measured (0.19.1): 0.0133, 0.434, 0.325, 0.0174, 0.0208, 0.0401
       { "PL010", { 0.017, 0.55, 0.41, 0.022, 0.027, 0.051 } },
     };
     constexpr double kTolSec61Purity = kInf;    // measured 9.31 pp: not matched (README "Sect. 6.1")

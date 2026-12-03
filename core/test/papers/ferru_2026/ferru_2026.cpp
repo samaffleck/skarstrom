@@ -356,9 +356,11 @@ namespace adsim {
       o.s_wall = h.supersaturation_wall;
       std::printf("  [%s RH %.0f %%] CO2 %.4f kg (+%.4f in cooling), water loss %.3f kg, steam %.3f kg, "
                   "T_D,max %.2f C, induction %.0f s, hold-up peak %.3g / end of desorption %.3g mol/m3, "
-                  "S gas %.3f wall %.3f\n",
+                  "S gas %.3f wall %.3f step end %.3f\n",
                   c.wadst ? "WADST" : "dry Toth", 100 * c.rh, o.co2_captured, o.co2_cooling, o.water_loss, o.steam,
-                  o.td_max - 273.15, o.induction, o.holdup_peak, o.holdup_end_des, o.s_gas, o.s_wall);
+                  o.td_max - 273.15, o.induction, o.holdup_peak, o.holdup_end_des, o.s_gas, o.s_wall,
+                  h.supersaturation_step_end);
+      for (const RunHealthWarning& w : sim.RunHealth().warnings) std::printf("    %s\n", w.message.c_str());
       return o;
     }
 
@@ -455,11 +457,12 @@ namespace adsim {
       o.holdup_ratio = h.liquid_holdup_ratio;
       o.liquid_fraction = h.liquid_volume_fraction;
       std::printf("  [x_loss %.1f] condensate peak %.2f %% of the pore volume at z = %.1f mm, end max %.2f %% mean "
-                  "%.2f %%, front at the outlet %.0f s, plateau %.2f C, CO2 peak %.1f mbar (y %.3f), S gas %.3f, "
-                  "L/L_max %.3g, liquid %.3g of the void\n",
+                  "%.2f %%, front at the outlet %.0f s, plateau %.2f C, CO2 peak %.1f mbar (y %.3f), S gas %.3f "
+                  "(step end %.3f), L/L_max %.3g, liquid %.3g of the void\n",
                   w.x_loss, 100 * o.phi_peak, 1e3 * o.phi_peak_z, 100 * o.phi_end_max, 100 * o.phi_end_mean,
-                  o.t_front, o.T_plateau - 273.15, o.p_co2_peak / 100, o.y_co2_peak, o.s_gas, o.holdup_ratio,
-                  o.liquid_fraction);
+                  o.t_front, o.T_plateau - 273.15, o.p_co2_peak / 100, o.y_co2_peak, o.s_gas,
+                  h.supersaturation_step_end, o.holdup_ratio, o.liquid_fraction);
+      for (const RunHealthWarning& rw : sim.RunHealth().warnings) std::printf("    %s\n", rw.message.c_str());
       return o;
     }
 

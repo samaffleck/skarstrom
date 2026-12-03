@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <functional>
 #include <fstream>
 #include <regex>
 #include <set>
@@ -285,6 +286,47 @@ TEST(AdsorbentLibraryTest, IsothermsEvaluateFinitelyOverStatedRange) {
       EXPECT_GT(Loading(ads, c, T0, P1), 0.0) << c;
     }
   }
+}
+
+// A GAB water fit is exact (and bounded) up to saturation only while its K stays
+// at or below kGabMaxKx; nearer K = 1 the loading grows without bound as the
+// relative humidity goes to 1. Every library GAB with a stated fit range must
+// keep K there over that range. Above it, a fit can pass K = 1 (the Low et al. 2023 fits do:
+// Lewatit VP OC 1065 at 334 K, Purolite A110 at 353 K); their catalogue notes
+// state that temperature, which is checked here so that the notes follow the
+// parameters.
+TEST(AdsorbentLibraryTest, GabWaterFitsStayBelowThePoleOverTheirFitRange) {
+  const auto& cat = Cat();
+  int checked = 0;
+  for (const auto& e : cat.lib.entries) {
+    SCOPED_TRACE(e.key);
+    Adsorbent ads;
+    LoadBlob(e, ads);
+    for (const auto& im : cat.RawEntry(e.key)["isotherms"].GetArray()) {
+      const std::string c = im["component"].GetString();
+      IIsotherm* iso = ads.adsorption_source_.GetIsotherm(c).get();
+      std::function<double(double)> K;
+      if (auto* g = dynamic_cast<GabIsotherm*>(iso)) K = [g, c](double T) { return GabConstantsAt(T, g->params_.at(c)).K; };
+      else if (auto* y = dynamic_cast<GabYoungIsotherm*>(iso)) K = [y, c](double T) { return GabConstantsAt(T, y->params_.at(c)).K; };
+      else continue;
+      if (!im["T_range_K"].IsArray()) continue;  // range "Not stated in source"
+      const double T0 = im["T_range_K"][0].GetDouble(), T1 = im["T_range_K"][1].GetDouble();
+      for (int i = 0; i <= 20; ++i) {
+        const double T = T0 + (T1 - T0) * i / 20.0;
+        EXPECT_LE(K(T), kGabMaxKx) << c << " T=" << T;
+      }
+      ++checked;
+      if (e.key == "lewatit_vp_oc_1065_low2023" && c == "Water") {
+        EXPECT_LT(K(333.15), 1.0);
+        EXPECT_GT(K(335.15), 1.0);
+      }
+      if (e.key == "purolite_a110_low2023" && c == "Water") {
+        EXPECT_LT(K(352.15), 1.0);
+        EXPECT_GT(K(354.15), 1.0);
+      }
+    }
+  }
+  EXPECT_GE(checked, 2);
 }
 
 TEST(AdsorbentLibraryTest, DeckDerivedEntriesMatchTheirDecks) {

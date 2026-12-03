@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -20,6 +22,7 @@
 #include "adsim/boundary_conditions/boundary_stream.h"
 #include "adsim/boundary_conditions/step.h"
 #include "adsim/solver/operating_limits.h"
+#include "adsim/simulation.h"
 
 #include <gtest/gtest.h>
 
@@ -228,5 +231,54 @@ namespace adsim {
     ASSERT_GT(MolesIn(donor), 1e-3 * given) << "the donor's valve drew no gas back";
     EXPECT_NEAR(taken, given, 1e-4 * given) << "given " << given << " mol, taken " << taken << " mol";
   }
+
+
+// ---- the light-product decks with checked vents (issue #241) ---------------
+//
+// Perez2019_D1: the "LPP Stream" on the Feed 1 top is a set-flow stream
+// connected to the Pressurisation top. It replays what the receiver took in,
+// whatever the two pressures. With the Feed 1 and Feed 2 vents' check valves
+// on, ambient gas can no longer back-feed the Feed 1 top, so the donor bed
+// supplies the draw itself and falls below the bed it pressurises: gas then
+// passes from the lower to the higher pressure, and connection_pressure
+// reports it (step Pressurisation). The replay is by design; the warning is
+// the diagnostic. Coarse grid, a few cycles, no CSS.
+namespace {
+
+  double PressurisationUphillFraction(bool checked_vents) {
+    const std::filesystem::path deck =
+        std::filesystem::current_path() / ".." / "examples" / "decks" / "Perez2019_D1.json";
+    Simulation sim;
+    sim.Load(deck.string());
+    sim.SetParameterText("layer[1].cells", "20");
+    sim.SetParameterText("css.method", "0");
+    if (checked_vents) {
+      sim.SetParameterText("endpoint[2].valve.check_valve", "1");
+      sim.SetParameterText("endpoint[5].valve.check_valve", "1");
+    }
+    std::string error;
+    EXPECT_TRUE(sim.Check(error)) << error;
+    RunOptions options;
+    options.cycles = 4;
+    const RunResult r = sim.Run(options);
+    EXPECT_TRUE(r.Ok()) << r.message;
+    double fraction = 0.0;
+    for (const auto& w : sim.OperatingLimits().warnings)
+      if (w.limit == OperatingLimit::ConnectionPressure &&
+          sim.Data().cycle.step_list_.at(static_cast<size_t>(w.step)).step_name_ == "Pressurisation")
+        fraction = std::max(fraction, w.value);
+    return fraction;
+  }
+
+}  // namespace
+
+TEST(ConnectionPressureDeck, CheckedVentsOnPerez2019D1AreReported) {
+  const double open_vents = PressurisationUphillFraction(false);
+  const double checked_vents = PressurisationUphillFraction(true);
+  std::printf("[LPP241] uphill gas into Pressurisation, fraction of the cycle feed: vents open %.3g, checked %.3g\n",
+              open_vents, checked_vents);
+  EXPECT_GT(checked_vents, kConnectionReverseFlowFraction);
+  EXPECT_GT(checked_vents, 10 * open_vents);
+}
 
 } // namespace adsim

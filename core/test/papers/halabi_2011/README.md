@@ -206,10 +206,10 @@ pressure**. The thesis's own data disagree with each other there:
 Capacity is the most sensitive input (below), but a uniform scaling does not
 reconcile the table. q × 1.5 moves the 4.5 and 6 bar rows up by 3.0–4.1 points at
 60 s and delays breakthrough to 4.3 min or later. But it also moves the 1.5 bar
-rows up by 0.6–4.9 points, to 4.1 points above the thesis at S/C 3. The open question and
-what would resolve it are in
-[skarstrom#245](https://github.com/samaffleck/skarstrom/issues/245). Until then
-the rows stay record-only. Breakthrough times and CO+CO₂ levels are not
+rows up by 0.6–4.9 points, to 4.1 points above the thesis at S/C 3. The
+diagnosis below separates capacity from uptake and states what data would
+resolve it ([skarstrom#245](https://github.com/samaffleck/skarstrom/issues/245)).
+Until then the rows stay record-only. Breakthrough times and CO+CO₂ levels are not
 compared row by row; the thesis prints neither per run in a form the model can
 reproduce.
 
@@ -251,10 +251,60 @@ The bed voidage moves the results mainly through the sorbent mass in the bed:
 at a fixed pellet density, ρ_b = (1 − ε_b) ρ_p. The thesis fixes the sorbent mass
 (2 g), and ε_b = 0.603 reproduces it with the assumed 2000 kg/m³.
 
+### Diagnosis: capacity, not uptake or the engine (2026-12-02)
+
+A second set of one-at-a-time runs on the final deck (all twelve Table 6 rows)
+asks whether the early breakthrough comes from the uptake rate, the isotherm's
+shape or its capacity. Breakthrough [min] as defined above; "none" means no
+breakthrough within the 900 s feed.
+
+| Sorbent change | Breakthrough 1.5 bar (S/C 3 → 6) | Breakthrough 4.5 / 6 bar | Max X, 1.5 bar, S/C 3 / 4 [%] | X at 60 s, 6 bar (S/C 3 → 6) [%] |
+|---|---|---|---|---|
+| Final deck (wet Freundlich, k = 1.11, n = 1.76) | 1.5 / 1.5 / 1.6 / 1.7 | 2.6–2.7 / 3.1–3.2 | 93.4 / 98.8 | 67.9 / 75.6 / 81.5 / 86.1 |
+| Uptake 100× faster (D × 100) | 1.6 / 1.6 / 1.8 / 2.0 | 2.6–2.7 / 3.1–3.2 | 99.1 / 99.8 | 69.8 / 77.7 / 83.8 / 88.5 |
+| Capacity × 2 (k = 2.22) | 3.0 / 3.0 / 3.3 / 3.5 | none / none | 94.2 / 99.2 | 74.0 / 81.8 / 87.3 / 91.3 |
+| The thesis's wet Henry fit, q = 3.516 p (p in bar) | 0.4 / 0.5 / 0.5 / 0.6 | 1.1–1.2 / none | 83.4 / 91.7 | 53.9 / 60.8 / 66.3 / 71.0 |
+| Raised at low p, q = 1.43 p^(1/3) (0.53 mol/kg at 0.05 bar) | 5.8 / 5.7 / 5.9 / 6.1 | none (8.2 at S/C 6, 4.5 bar) / none | 97.0 / 99.9 | 79.9 / 87.2 / 91.9 / 95.0 |
+| Thesis | 4–15 min (p. 203) | 4–15 min | 82.0 / 92.7 (Table 6) | 72.0 / 83.4 / 91.4 / 95.2 |
+
+What this shows:
+
+- **The breakthrough is set by the equilibrium capacity at low CO₂ partial
+  pressure.** A 100× faster uptake moves it by at most 0.3 min; doubling the
+  capacity doubles it. The amount taken up at breakthrough agrees with a mass
+  balance on the CO₂ produced (about 0.08 mol/kg at 1.5 min, against
+  q(0.024 bar) = 0.13 mol/kg at the front). The gas-phase case (asserted above)
+  shows the reaction model and its equilibria are reproduced, so no engine or
+  model-form defect is indicated.
+- **The isotherm forms the thesis offers disagree by more than the model
+  error.** The Henry fit breaks through in under a minute at 1.5 bar; an
+  isotherm through the Table 3 point region at 0.05 bar puts the 1.5 bar runs
+  inside the thesis's 4–15 min.
+- **Capacity alone cannot reconcile Table 6.** The measured conversions at
+  1.5 bar are *lower* than the model's maximum even with the final deck's
+  capacity, and every change that delays breakthrough raises them further
+  (to 97–100 % at S/C 3–4 with the raised isotherm, against 82.0 and 92.7 %).
+  Matching both would need more capacity and a slower uptake than Eq. 6 (or a
+  read time well after the start). That is two parameters against one table
+  that states neither the read time nor the breakthrough curves, so a fit
+  would not be identifiable.
+
+**Conclusion.** The disagreement is an uncertainty of the input data, not of
+the engine. The rows stay record-only. A real fix needs one of:
+
+- CO₂ isotherm points for this K₂CO₃-promoted hydrotalcite below 0.05 bar, wet,
+  at the operating temperature (450 °C; the thesis measured at 400 °C only), or
+  a fit with a stated temperature dependence;
+- the breakthrough curves of the Table 6 runs, with the time at which the
+  tabulated conversion and H₂ were read, so that the capacity and the uptake
+  rate can be fitted (`calibrate`) to the runs themselves.
+
 ## Open items
 
-- The sorbent's low-pressure capacity (skarstrom#245); then assert the Table 6
-  rows.
+- The sorbent's low-pressure capacity: documented as a data uncertainty
+  ([Diagnosis](#diagnosis-capacity-not-uptake-or-the-engine-2026-12-02);
+  skarstrom#245). With the data listed there, replace the isotherm and assert
+  the Table 6 rows.
 - The experiment's own start-up (product-free bed) fails the integrator
   (skarstrom#231).
 - Not done: the temperature runs (Figs. 5, 6), the cyclic runs (section 9.3.4)
