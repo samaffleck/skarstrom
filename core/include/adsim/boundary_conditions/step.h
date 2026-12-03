@@ -138,6 +138,65 @@ namespace adsim {
 		}
 	};
 
+	// The direction in which the watched pressure must cross a step's end
+	// pressure (StepEndCondition::direction_).
+	enum class EndPressureDirection {
+		AUTO,     // rising when the step starts below the target, else falling
+		RISING,   // ends when the pressure rises through the target
+		FALLING   // ends when the pressure falls through the target
+	};
+
+	// A step that ends when the pressure at a bed end reaches a set value (a
+	// blowdown or evacuation run to a vacuum level, a pressurisation run to
+	// the feed pressure), not after a fixed time. The pressure is the bed-end
+	// face value, the one Simulation::Series("pressure", ..., Bottom or Top)
+	// gives. The solver finds the crossing with the integrator's root finder,
+	// so the step ends at the crossing to the integrator's tolerance. While
+	// the condition is enabled, Step::step_time_ is the step's maximum
+	// duration: a step that does not reach the pressure ends there. Profile
+	// ramps that use the step time keep using that maximum.
+	//
+	// Disabled by default. The condition is written to a deck only when it is
+	// set (enabled or changed from the defaults), so a deck without one saves
+	// and loads unchanged.
+	class StepEndCondition {
+	public:
+		bool enabled_ = false;
+		BoundaryLocation location_ = BoundaryLocation::BOTTOM;  // the bed end watched
+		EndPressureDirection direction_ = EndPressureDirection::AUTO;
+		ExpressionParam pressure_{1e5};  // [Pa] the pressure that ends the step
+
+		// The condition is in use: enabled.
+		bool Active() const { return enabled_; }
+
+		// Any field differs from the defaults (the deck then carries it).
+		bool IsSet() const {
+			return enabled_ || location_ != BoundaryLocation::BOTTOM || direction_ != EndPressureDirection::AUTO
+			       || pressure_.Get() != 1e5 || pressure_.HasExpression() || pressure_.DisplayUnitIndex() != 0;
+		}
+
+		// An enabled condition needs a finite positive pressure. Appends to
+		// error_message on failure.
+		bool PerformChecks(const std::string& step_name, std::string& error_message) const;
+
+		void EvaluateExpressions(const EvalContext& ctx) { pressure_.Evaluate(ctx); }
+
+		template<class Archive>
+		void serialize(Archive& ar, std::uint32_t const version) {
+			(void)version;
+			int location = static_cast<int>(location_);
+			int direction = static_cast<int>(direction_);
+			ar(
+				cereal::make_nvp("Enabled", enabled_),
+				cereal::make_nvp("Location", location),
+				cereal::make_nvp("Direction", direction),
+				cereal::make_nvp("Pressure", pressure_)
+			);
+			location_ = static_cast<BoundaryLocation>(location);
+			direction_ = static_cast<EndPressureDirection>(direction);
+		}
+	};
+
 	class Step {
 	public:
 		Step();
@@ -227,6 +286,9 @@ namespace adsim {
 		ExpressionParam step_fraction_{0.0};    // [-] Step duration as fraction of total cycle time (0-1, used in FRACTION mode)
 		std::map<size_t, EnergySource> energy_sources_; // LayerID -> EnergySource
 		HeatingMedium heating_medium_{};  // jacket on the wall's outer face (off by default)
+		// Optional end on a bed-end pressure (off by default); while enabled,
+		// step_time_ is the step's maximum duration.
+		StepEndCondition end_condition_{};
 
 		// The step's medium when it is enabled, else nullptr (ambient exchange).
 		const HeatingMedium* ActiveHeatingMedium() const {
@@ -238,6 +300,7 @@ namespace adsim {
 			step_fraction_.Evaluate(ctx);
 			for (auto& [id, src] : energy_sources_) src.EvaluateExpressions(ctx);
 			heating_medium_.EvaluateExpressions(ctx);
+			end_condition_.EvaluateExpressions(ctx);
 		}
 
 	private:
@@ -264,6 +327,17 @@ namespace adsim {
 				ar(cereal::make_nvp("Heating_Medium", heating_medium_));
 			}
 			// version < 6: no medium (heating_medium_ disabled), as before.
+
+			// The end condition follows without a version bump: a text archive
+			// carries it only when it is set, so a deck without one is unchanged.
+			if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+				ar(cereal::make_nvp("End_Condition", end_condition_));
+			} else if constexpr (Archive::is_saving::value) {
+				if (end_condition_.IsSet()) ar(cereal::make_nvp("End_Condition", end_condition_));
+			} else {
+				const char* next = ar.getNodeName();
+				if (next && std::string(next) == "End_Condition") ar(cereal::make_nvp("End_Condition", end_condition_));
+			}
 		}
 	};
 
@@ -273,3 +347,4 @@ namespace adsim {
 // translation unit that saves or loads a deck must see the same numbers.
 CEREAL_CLASS_VERSION(adsim::HeatingMedium, 1);
 CEREAL_CLASS_VERSION(adsim::Step, 6);
+CEREAL_CLASS_VERSION(adsim::StepEndCondition, 0);

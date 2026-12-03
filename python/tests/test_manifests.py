@@ -73,6 +73,14 @@ def test_kpi_manifest_matches_kpi_records():
     assert "energy_consumption" not in [f for f, _ in cli.KPI_FIELDS]
 
 
+def test_kpi_manifest_says_which_direction_is_better():
+    better = {k["key"]: k["better"] for k in sk.kpi_manifest()}
+    assert set(better.values()) <= {"higher", "lower", "none"}
+    assert better["purity"] == better["recovery"] == better["productivity_mass"] == "higher"
+    assert better["energy_consumption"] == better["electrical_energy"] == "lower"
+    assert all(better[name] != "none" for name in sk.sensitivity.kpi_names())
+
+
 def test_check_unit():
     ok = sk.check_unit("kPa", "pressure")
     assert ok["ok"] and ok["category"] == "pressure" and math.isclose(ok["factor"], 1000.0)

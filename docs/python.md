@@ -21,7 +21,7 @@ pip install skarstrom
 pip install "skarstrom[examples]"   # also pandas, matplotlib, scipy and Jupyter
 ```
 
-For the development version, build it from a checkout (Python 3.10+, CMake 3.15+, a C++20 compiler):
+For the development version, build it from a checkout (Python 3.11+, CMake 3.15+, a C++20 compiler):
 
 <!-- no-run: builds from source -->
 ```bash
@@ -481,7 +481,7 @@ T.observable = None                              # unbind
 
 | Field | Meaning |
 |---|---|
-| `Observable(variable, component="", location="top", cycle=-1, cycle_offset=0)` | `variable` is a bulk series name (`sk.bulk_variables()`), a component series name (`sk.component_variables()`, with `component`) or a per-cycle KPI (`sk.sensitivity.kpi_names()`, with the tracked `component`). The kind (`bulk`, `component`, `kpi`) is inferred from the name |
+| `Observable(variable, component="", location="top", cycle=-1, cycle_offset=0)` | `variable` is a bulk series name (`sk.bulk_variables()`), a component series name (`sk.component_variables()`, with `component`) or a per-cycle KPI (`sk.sensitivity.kpi_names()`, with the tracked `component`). The kind (`bulk`, `component`, `kpi`) is inferred from the name. The [reaction KPIs](reactions.md) `conversion`, `selectivity`, `reaction_yield`, `space_time_yield` and `peak_temperature` are KPI observables too, with the key reactant or a product as `component`; `space_time_yield` is in kg/(kg s) or kg/(m3 s) by the deck's basis, and a `y_unit` of the other basis is a `ValueError` at `compare` (*New in 0.19.*) |
 | `location` | `"top"`, `"bottom"` or a position z [m] from the bottom of the column (a number or a length quantity) |
 | `cycle` | The 0-based cycle of a time series; -1 is the last logged cycle. x is the time from the start of that cycle |
 | `cycle_offset` | For a KPI, x is the cycle number and the solver's 0-based cycle is `x + cycle_offset` (-1 for 1-based data) |

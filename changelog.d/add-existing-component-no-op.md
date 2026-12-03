@@ -1,0 +1,2 @@
+### Fixed
+- `AddComponentToDeck` (Python `sim.add_component`) with a component the deck already has no longer changes the deck. It used to re-initialise every adsorbent and fill missing adsorbed-phase heat capacities and mass-transfer models, so a load → add → save round trip could change the saved deck. A new test checks that each documented no-op edit leaves the saved deck byte for byte the same on every bundled deck.

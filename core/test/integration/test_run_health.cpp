@@ -10,7 +10,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <iterator>
+#include <unordered_map>
 #include <string>
 #include <vector>
 
@@ -221,22 +223,35 @@ namespace adsim {
   class SupersaturationRunTest : public UserDataTest {
   protected:
     static constexpr double kAtm = 101325.0;
-    void Build(double y_water, double T_wall) {
-      AddComponents({ "Water", "Nitrogen" });
-      AddInitialConditions(kAtm, 293, T_wall, { {"Water", 0.0}, {"Nitrogen", 1.0} });
+    // y_methanol > 0 adds methanol, a second condensable (p_sat(293 K) is
+    // about 12.9 kPa), to the feed.
+    void Build(double y_water, double T_wall, double y_methanol = 0.0) {
+      const bool methanol = y_methanol > 0.0;
+      if (methanol) AddComponents({ "Water", "Nitrogen", "Methanol" });
+      else AddComponents({ "Water", "Nitrogen" });
+      std::unordered_map<std::string, double> y0{ {"Water", 0.0}, {"Nitrogen", 1.0} };
+      std::unordered_map<std::string, double> y_feed{ {"Water", y_water}, {"Nitrogen", 1.0 - y_water - y_methanol} };
+      if (methanol) {
+        y0["Methanol"] = 0.0;
+        y_feed["Methanol"] = y_methanol;
+      }
+      AddInitialConditions(kAtm, 293, T_wall, y0);
       auto [layer_id, ads_id] = AddLayer("Adsorbent");
       GetLayer(layer_id).domain_.n_cells = 10;
       AddIsotherm({ "Nitrogen" }, ads_id, std::make_unique<HenryIsotherm>("Nitrogen"));
       AddIsotherm({ "Water" }, ads_id, std::make_unique<HenryIsotherm>("Water"));
       AddLinearDrivingForceModel(ads_id, "Water", 0.5);
       AddLinearDrivingForceModel(ads_id, "Nitrogen", 0.5);
+      if (methanol) {
+        AddIsotherm({ "Methanol" }, ads_id, std::make_unique<HenryIsotherm>("Methanol"));
+        AddLinearDrivingForceModel(ads_id, "Methanol", 0.5);
+      }
       // No heat exchange with the wall: it stays at its initial temperature.
       AddConstantInternalHeatTransferCoefficientModel(0.0, layer_id);
       AddConstantExternalHeatTransferCoefficientModel(0.0, layer_id);
       AddStep("Humid feed", 30.0);
       std::vector<std::unique_ptr<IBoundaryStream>> streams;
-      streams.push_back(CreateNoValveInletStream(CreateVelocityBC(0.1),
-                                                 { {"Water", y_water}, {"Nitrogen", 1.0 - y_water} }, 293));
+      streams.push_back(CreateNoValveInletStream(CreateVelocityBC(0.1), y_feed, 293));
       AddFlowBC(std::move(streams), BoundaryLocation::BOTTOM, BoundaryDirection::INLET, "Humid feed");
       AddPressureOutletBC(CreateConstantBoundaryValue(kAtm), BoundaryLocation::TOP, "Humid feed");
       ConfigureCycle(2);
@@ -314,6 +329,84 @@ namespace adsim {
     const auto messages = Run(solver);
     EXPECT_EQ(Find(solver.GetRunHealth()), nullptr);
     for (const auto& m : messages) EXPECT_EQ(m.find("supersaturated"), std::string::npos) << m;
+  }
+
+  // Condensation modelled (issue #386): the hold-up or the wall film on for
+  // water removes the excess at a finite rate, so the peak measures are not
+  // judged for water; the gas at the end of the step is, against
+  // kSupersaturationCondensing. The reported measures still cover water.
+  class CondensingSupersaturationTest : public SupersaturationRunTest {
+  protected:
+    void Holdup(double rate_multiplier) {
+      data.fluid.holdup_.SetEnabled("Water", true);
+      data.fluid.holdup_.rate_multiplier = rate_multiplier;
+      // The Henry packing has no pore volume for the liquid (auto L_max = 0).
+      data.settings.warnings_.liquid_holdup = false;
+    }
+  };
+
+  TEST_F(CondensingSupersaturationTest, HoldupAbsorbsASupersaturatedFeed) {
+    Build(0.03, 293);  // 1.30 in the feed
+    Holdup(100.0);
+    CoupledSolver solver{ data };
+    const auto messages = Run(solver);
+    const auto& report = solver.GetRunHealth();
+    const RunHealthWarning* w = Find(report);
+    EXPECT_EQ(w, nullptr) << w->message;
+    std::printf("hold-up x100: S_gas %.4f S_wall %.4f S_step_end %.4f\n", report.cycles.back().supersaturation_gas,
+                report.cycles.back().supersaturation_wall, report.cycles.back().supersaturation_step_end);
+    EXPECT_GT(report.cycles.back().supersaturation_gas, 1.0);  // still reported
+    EXPECT_LT(report.cycles.back().supersaturation_step_end, RunHealthThresholds::kSupersaturationCondensing);
+    // No start-of-run warning for the feed either.
+    for (const auto& m : messages) EXPECT_EQ(m.find("supersaturated"), std::string::npos) << m;
+  }
+
+  TEST_F(CondensingSupersaturationTest, SlowCondensationFiresAtTheStepEnd) {
+    Build(0.03, 293);
+    Holdup(1e-3);
+    CoupledSolver solver{ data };
+    Run(solver);
+    const auto& report = solver.GetRunHealth();
+    const RunHealthWarning* w = Find(report);
+    std::printf("hold-up x0.001: S_gas %.4f S_step_end %.4f\n", report.cycles.back().supersaturation_gas,
+                report.cycles.back().supersaturation_step_end);
+    ASSERT_NE(w, nullptr);
+    EXPECT_EQ(w->component, "Water");
+    EXPECT_EQ(w->threshold, RunHealthThresholds::kSupersaturationCondensing);
+    EXPECT_GT(w->value, RunHealthThresholds::kSupersaturationCondensing);
+    EXPECT_NE(w->message.find("at the end of step \"Humid feed\""), std::string::npos) << w->message;
+    EXPECT_NE(w->hint.find("rate multiplier"), std::string::npos) << w->hint;
+  }
+
+  TEST_F(CondensingSupersaturationTest, WallFilmCoversTheColdWall) {
+    Build(0.02, 283);  // 0.87 in the gas, 1.65 at the cold wall
+    data.fluid.wall_film_.SetEnabled("Water", true);
+    CoupledSolver solver{ data };
+    Run(solver);
+    const auto& report = solver.GetRunHealth();
+    const RunHealthWarning* w = Find(report);
+    EXPECT_EQ(w, nullptr) << w->message;
+    EXPECT_GT(report.cycles.back().supersaturation_wall, 1.0);  // still reported
+  }
+
+  TEST_F(CondensingSupersaturationTest, AnUncondensedSecondVapourStillFires) {
+    Build(0.03, 293, 0.15);  // water 1.30, methanol about 1.18
+    Holdup(100.0);
+    CoupledSolver solver{ data };
+    const auto messages = Run(solver);
+    const RunHealthWarning* w = Find(solver.GetRunHealth());
+    ASSERT_NE(w, nullptr);
+    EXPECT_EQ(w->component, "Methanol");
+    EXPECT_EQ(w->threshold, RunHealthThresholds::kSupersaturation);
+    EXPECT_NE(w->message.find("supersaturated in the gas"), std::string::npos) << w->message;
+    // The start-of-run warning names methanol and not water.
+    bool methanol = false;
+    for (const auto& m : messages) {
+      if (m.find("is supersaturated") == std::string::npos) continue;
+      EXPECT_EQ(m.find("Water at"), std::string::npos) << m;
+      methanol = methanol || m.find("Methanol at") != std::string::npos;
+    }
+    EXPECT_TRUE(methanol);
   }
 
   // LIQUID_HOLDUP: a closed bed of saturated humid nitrogen on an inert

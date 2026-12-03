@@ -47,7 +47,8 @@ def deck_view_schema() -> Dict[str, Any]:
 def kpi_manifest() -> List[Dict[str, Any]]:
     """Every KPI the engine reports, in report order: ``key`` (the :class:`KPIRecord` field),
     ``label``, ``short_label``, ``unit`` (SI), ``family``, ``description``, ``display``
-    (shown in summary tables) and ``per_step`` (a list per step)."""
+    (shown in summary tables), ``per_step`` (a list per step), ``diagnostic``, ``reaction`` and
+    ``better`` (``"higher"``, ``"lower"`` or ``"none"``: the direction that is better)."""
     return json.loads(_core.kpi_manifest())
 
 

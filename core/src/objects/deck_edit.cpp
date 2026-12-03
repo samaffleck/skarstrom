@@ -67,7 +67,11 @@ bool AddComponentToDeck(UserData& data, const std::string& name, std::string& er
     err = "Unknown component: " + name;
     return false;
   }
-  data.fluid.AddComponent(name);  // dedupes internally
+  // An existing component: change nothing, so a load -> add -> save round
+  // trip writes the deck it read (no default fills on other components).
+  const auto& components = data.fluid.components_;
+  if (std::find(components.begin(), components.end(), name) != components.end()) return true;
+  data.fluid.AddComponent(name);
   ReconcileMoleFractions(data, name, true);
   // Seed the adsorbed and gas heat capacities with the component's ideal-gas
   // Cp0 at 25 degC (Fluid::DefaultGasHeatCapacity); the user can change them.
