@@ -119,14 +119,29 @@ namespace adsim {
       double partial_pressure = 0.0;  // [Pa]
     };
 
-    void Supersaturation(const UserData& data, const EquationLog& log, int cycle, SaturationPeak& gas,
-                         SaturationPeak& wall) {
+    // Condensation is modelled for a component when the liquid hold-up on the
+    // solid or the wall film is on for it (Fluid::holdup_, Fluid::wall_film_).
+    bool CondensationModelled(const Fluid& fluid, const std::string& component) {
+      return fluid.holdup_.Enabled(component) || fluid.wall_film_.Enabled(component);
+    }
+
+    // The SUPERSATURATION measures of one logged cycle. gas and wall take
+    // every condensable component (the reported measures); warn_gas and
+    // warn_wall only those whose condensation is not modelled (the ones the
+    // warning judges at kSupersaturation); step_end the gas measure of the
+    // components whose condensation is modelled, at the last logged time of
+    // each step (judged at kSupersaturationCondensing).
+    struct SaturationPeaks {
+      SaturationPeak gas, wall, warn_gas, warn_wall, step_end;
+    };
+
+    void Supersaturation(const UserData& data, const EquationLog& log, int cycle, SaturationPeaks& out) {
       // A liquid fluid is not a vapour: no saturation test.
       if (data.fluid.IsLiquid()) return;
-      struct Condensable { std::string name; const ComponentProperties* curve; };
+      struct Condensable { std::string name; const ComponentProperties* curve; bool modelled; };
       std::vector<Condensable> comps;
       for (const auto& c : data.fluid.components_)
-        if (const auto* curve = SaturationCurve(c)) comps.push_back({c, curve});
+        if (const auto* curve = SaturationCurve(c)) comps.push_back({c, curve, CondensationModelled(data.fluid, c)});
       if (comps.empty()) return;
       const auto& sim_log = log.GetSimulationLog();
       const auto it = sim_log.find(cycle);
@@ -166,9 +181,18 @@ namespace adsim {
                   || i >= static_cast<int>(T.size()))
                 continue;
               const double pi = std::max(y[i], 0.0) * p[i];
-              offer(gas, RelativeSaturationOn(*c.curve, pi, T[i]), c.name, step, i, t, T[i], pi);
-              if (T_wall && i < static_cast<int>(T_wall->size()))
-                offer(wall, RelativeSaturationOn(*c.curve, pi, (*T_wall)[i]), c.name, step, i, t, (*T_wall)[i], pi);
+              const double S_gas = RelativeSaturationOn(*c.curve, pi, T[i]);
+              offer(out.gas, S_gas, c.name, step, i, t, T[i], pi);
+              if (c.modelled) {
+                if (r + 1 == rows) offer(out.step_end, S_gas, c.name, step, i, t, T[i], pi);
+              } else {
+                offer(out.warn_gas, S_gas, c.name, step, i, t, T[i], pi);
+              }
+              if (T_wall && i < static_cast<int>(T_wall->size())) {
+                const double S_wall = RelativeSaturationOn(*c.curve, pi, (*T_wall)[i]);
+                offer(out.wall, S_wall, c.name, step, i, t, (*T_wall)[i], pi);
+                if (!c.modelled) offer(out.warn_wall, S_wall, c.name, step, i, t, (*T_wall)[i], pi);
+              }
             }
           }
         }
@@ -364,11 +388,12 @@ namespace adsim {
       // back to the trapezoid when it has none (KPIIntegration::QUADRATURE).
       m.mass_balance_error.push_back(CycleMassBalanceError(eq_log, b_log, cycle, c));
     }
-    SaturationPeak sat_gas, sat_wall;
+    SaturationPeaks sat;
     if (Enabled(data.settings.warnings_, RunHealthCheck::Supersaturation))
-      Supersaturation(data, eq_log, cycle, sat_gas, sat_wall);
-    m.supersaturation_gas = sat_gas.value;
-    m.supersaturation_wall = sat_wall.value;
+      Supersaturation(data, eq_log, cycle, sat);
+    m.supersaturation_gas = sat.gas.value;
+    m.supersaturation_wall = sat.wall.value;
+    m.supersaturation_step_end = sat.step_end.value;
     HoldupPeak holdup_ratio, holdup_volume;
     if (Enabled(data.settings.warnings_, RunHealthCheck::LiquidHoldup))
       LiquidHoldup(data, eq_log, cycle, holdup_ratio, holdup_volume);
@@ -492,7 +517,10 @@ namespace adsim {
       }
     }
 
-    // (d) A component above its saturation pressure, in the gas or at the wall.
+    // (d) A component whose condensation is not modelled above its saturation
+    // pressure, in the gas or at the wall.
+    const SaturationPeak& sat_gas = sat.warn_gas;
+    const SaturationPeak& sat_wall = sat.warn_wall;
     const bool gas_over = sat_gas.value > T::kSupersaturation;
     const bool wall_over = sat_wall.value > T::kSupersaturation;
     if (gas_over || wall_over) {
@@ -514,13 +542,15 @@ namespace adsim {
                      std::string(at_wall ? "the wall temperature (" + Num(peak.temperature) + " K at " + where
                                                + "): a cold wall, jacket or ambient"
                                          : "the gas temperature (" + Num(peak.temperature) + " K at " + where
-                                               + ") and pressure in step "" + w.step_name + """),
-                     "the model's range: condensation is not modelled" };
+                                               + ") and pressure in step \"" + w.step_name + "\""),
+                     "the model's range: condensation of " + w.component
+                         + " is not modelled (condensation.holdup and condensation.wall_film are off for it)" };
       w.hint = "The run continues past the model's range: no liquid forms, the gas keeps the supersaturated "
                "mole fraction, no heat of condensation is released and the isotherm is extrapolated, so results "
                "after this point are not physical. Lower the " + w.component + " content of the feed, raise the "
                "temperature" + std::string(at_wall ? " of the wall (jacket, ambient or insulation)" : "")
-               + " or lower the pressure; see docs/run-health.md.";
+               + ", lower the pressure, or turn on condensation of " + w.component
+               + " (condensation.holdup or condensation.wall_film); see docs/run-health.md.";
       std::ostringstream msg;
       msg << "Warning: " << w.component << " is supersaturated " << (at_wall ? "at the wall temperature" : "in the gas")
           << ": its partial pressure reaches " << Num(w.value) << " times its saturation pressure ("
@@ -529,6 +559,41 @@ namespace adsim {
       if (at_wall) msg << " (in the gas: " << Num(sat_gas.value) << ")";
       else if (std::isfinite(sat_wall.value)) msg << " (at the wall temperature: " << Num(sat_wall.value) << ")";
       msg << ". " << w.hint;
+      w.message = msg.str();
+      Offer(std::move(w));
+    }
+
+    // (d') A component whose condensation is modelled, still supersaturated in
+    // the gas at the end of a step: the condensation rate does not bring the
+    // gas back to saturation.
+    if (sat.step_end.value > T::kSupersaturationCondensing) {
+      const SaturationPeak& peak = sat.step_end;
+      RunHealthWarning w;
+      w.check = RunHealthCheck::Supersaturation;
+      w.value = peak.value;
+      w.threshold = T::kSupersaturationCondensing;
+      w.cycle = cycle;
+      w.step = peak.step;
+      w.step_name = StepName(data, w.step);
+      w.component = peak.component;
+      const double z = CellHeight(data, peak.cell);
+      const std::string where = "cell " + std::to_string(peak.cell)
+                                + (std::isfinite(z) ? " (z = " + Num(z) + " m)" : std::string{});
+      w.suspects = { "the condensation rate (condensation.holdup.rate_multiplier, "
+                     "condensation.wall_film.rate_multiplier)",
+                     "the " + w.component + " content of the feed against the condensation rate in step \""
+                         + w.step_name + "\"",
+                     "the grid: a front sharper than the cells" };
+      w.hint = "Condensation of " + w.component + " is modelled, but the gas is still supersaturated at the end "
+               "of the step: the condensation rate does not keep up, and the gas carries vapour that should be "
+               "liquid. Raise the rate multiplier of the condensation model, refine the grid, or check that the "
+               "feed is not far above saturation; see docs/run-health.md.";
+      std::ostringstream msg;
+      msg << "Warning: " << w.component << " is still supersaturated in the gas at the end of step \""
+          << w.step_name << "\" of cycle " << cycle + 1 << ": its partial pressure is " << Num(w.value)
+          << " times its saturation pressure (" << Num(peak.partial_pressure) << " Pa at "
+          << Num(peak.temperature, 5) << " K) in " << where << ", more than " << Num(w.threshold)
+          << " although its condensation is modelled. " << w.hint;
       w.message = msg.str();
       Offer(std::move(w));
     }

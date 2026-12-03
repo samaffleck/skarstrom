@@ -563,7 +563,7 @@ namespace adsim {
     }
 
     const char* kSupersaturationTail =
-        " Condensation is not modelled: the gas keeps the supersaturated mole fraction and no heat of condensation "
+        " Condensation of it is not modelled: the gas keeps the supersaturated mole fraction and no heat of condensation "
         "is released (see SUPERSATURATION in docs/run-health.md).";
 
   } // namespace
@@ -572,7 +572,12 @@ namespace adsim {
                                                    const InitialConditions& ic) {
     std::vector<std::string> warnings;
     if (fluid.IsLiquid()) return warnings;  // a liquid is not a vapour
-    const auto& comps = fluid.components_;
+    // A component whose condensation is modelled (the hold-up or the wall
+    // film on for it) condenses its excess: no warning for it here.
+    std::vector<std::string> comps;
+    for (const auto& c : fluid.components_)
+      if (!fluid.holdup_.Enabled(c) && !fluid.wall_film_.Enabled(c)) comps.push_back(c);
+    if (comps.empty()) return warnings;
     const bool isothermal = bed.equations_.IsIsothermal();
     const double T_iso = bed.equations_.GetIsothermalTemperature(ic.temperature.Get());
     const double P0 = ic.pressure.Get();

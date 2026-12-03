@@ -217,7 +217,21 @@ namespace adsim {
     ASSERT_EQ(w.size(), 1u);
     EXPECT_NE(w[0].find("inlet stream \"Humid feed\" (step \"Feed\", bottom)"), std::string::npos) << w[0];
     EXPECT_NE(w[0].find("Water at 1.3"), std::string::npos) << w[0];
-    EXPECT_NE(w[0].find("Condensation is not modelled"), std::string::npos) << w[0];
+    EXPECT_NE(w[0].find("Condensation of it is not modelled"), std::string::npos) << w[0];
+  }
+
+  // Condensation modelled for water (issue #386): the hold-up or the wall
+  // film condenses the excess, so neither the feed nor the initial gas warns.
+  TEST_F(SupersaturationDeckTest, ModelledCondensationIsSilent) {
+    Feed(0.03, 293);  // 1.30
+    data.ic.mole_fraction["Water"] = 0.03;
+    data.ic.mole_fraction["Nitrogen"] = 0.97;
+    ASSERT_EQ(Warnings().size(), 2u);
+    data.fluid.holdup_.SetEnabled("Water", true);
+    EXPECT_TRUE(Warnings().empty());
+    data.fluid.holdup_.SetEnabled("Water", false);
+    data.fluid.wall_film_.SetEnabled("Water", true);
+    EXPECT_TRUE(Warnings().empty());
   }
 
   TEST_F(SupersaturationDeckTest, FlowInletEntersAtTheOutletPressure) {
