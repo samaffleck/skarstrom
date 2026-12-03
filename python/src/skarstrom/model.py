@@ -1355,6 +1355,9 @@ class Step(_Node):
     """Duration of the step [s] (when steps are timed)."""
     fraction = Real()
     """Share of the total cycle time [-] (when steps are fractions of cycle.total_time)."""
+    isotherm_branch = Choice()
+    """Isotherm branch the step's cells use: ``"adsorption"`` (default) or ``"desorption"``
+    (the desorption parameters of ``Adsorbent.set_desorption``)."""
 
     def __init__(self, sim: "Simulation", tree: Optional[_Tree], label: str, id: int, name: str, index: int) -> None:
         super().__init__(sim, tree, label)
