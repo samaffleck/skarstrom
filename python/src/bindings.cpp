@@ -1499,6 +1499,9 @@ PYBIND11_MODULE(_core, m) {
         else if (op == "add_adsorbent") out = py::int_(b::AddAdsorbent(d, str(0)));
         else if (op == "set_isotherm") b::SetIsotherm(d, id(0), str(1), args[2].cast<std::vector<std::string>>());
         else if (op == "set_mixing_rule") b::SetMixingRule(d, id(0), str(1));
+        else if (op == "set_desorption_parameters")
+          b::SetDesorptionParameters(d, id(0), str(1), args[2].cast<std::vector<std::string>>());
+        else if (op == "set_isotherm_branch") b::SetIsothermBranch(d, id(0), str(1));
         else if (op == "set_rate_model") b::SetRateModel(d, id(0), str(1), str(2), str(3));
         else if (op == "set_bed_shape") b::SetBedShape(d, str(0));
         else if (op == "set_wall_material") b::SetWallMaterial(d, str(0));

@@ -606,7 +606,7 @@ The defaults are the paper's adsorption-branch values. The loadings are per kg o
 
 - **Limits.** The loading is defined only where the denominator is positive. The deck checks find the minimum of $1 + b_1 C + b_2 C^2 + b_3 C^3$ over $0 \le C \le C_{sat}(T)$ at every temperature from the lowest to the highest of the deck (initial gas and wall, inlet streams). A minimum at or below 0 is an error. $C_{sat}$ comes from the component's saturation pressure. Above saturation the form continues smoothly; condensation is not modelled.
 - **Positivity.** With $b_{0,1} < 0$ the first term is negative at small $C$. If the sum is negative there, the loading is held at 0. Below $C = 0$ (a transient solver iterate) the loading follows its Henry line $(q_{sb} b_1 + q_{sd} d)\,C$.
-- **Hysteresis.** The paper also fits the desorption branch of the hysteresis loop as its own parameter set. The engine has no branch switching, so a deck uses one set, normally the adsorption branch.
+- **Hysteresis.** The paper also fits the desorption branch of the hysteresis loop as its own parameter set. A deck can store it and select it per step: see [Isotherm hysteresis](#isotherm-hysteresis-a-desorption-branch-per-step).
 - **Mixtures.** The kind is not competitive: water follows its own concentration only. Under the [IAST mixing rule](#mixture-loadings-the-mixing-rule-and-iast) its spreading pressure is closed, $\psi = q_{sb} \ln(1 + b_1 C + b_2 C^2 + b_3 C^3) + q_{sd} \ln(1 + d\,C)$ (in the pure pressure, with $C = P/(RT)$). For a negative Henry slope $q_{sb} b_1 + q_{sd} d$ the engine integrates the floored loading numerically.
 - **When to use it.** Use it for a water isotherm with a type V (S-shaped) step, as on CALF-20 and other hydrophobic MOFs. The [GAB kinds](#gab-and-bet-water-and-other-vapours) are for type II and III isotherms; they cannot follow the low loading below the step.
 
@@ -648,6 +648,33 @@ print(f"water {water.round(2)} mol/kg; CO2 dry {dry:.2f}, at q_w = 2.08: {humid:
 ```
 
 ---
+
+## Isotherm hysteresis: a desorption branch per step
+
+!!! note "New in 0.19"
+    The step parameter `isotherm_branch`, the adsorbent parameters `adsorbent[<id>].desorption[<component>].<name>`, and `Adsorbent.set_desorption` in Python.
+
+Some isotherms have a hysteresis loop: the desorption branch lies away from the adsorption branch, and a paper fits each branch as its own parameter set (for example water on CALF-20, [above](#water-on-calf-20-cubic-langmuir-and-dual-site-langmuir-water-factors)). The engine stores the adsorption branch as the component's isotherm, and the parameters that differ on the desorption branch next to it. Each step selects the branch that all its cells use.
+
+- **The branch of a step.** `step[<id>].isotherm_branch` is `adsorption` (the default) or `desorption`. In Python: `sim.steps["Purge"].isotherm_branch = "desorption"`.
+- **The desorption parameters.** `ads.set_desorption("Water", {"q_sb": 0.731, ...})` lists the parameters of the component's isotherm that take another value on the desorption branch. The others (here the energies) are shared with the adsorption branch. Each listed value is the registry parameter `adsorbent[<id>].desorption[<component>].<name>`, with the unit of the isotherm parameter of the same name. A new mapping replaces the old one, and an empty mapping removes the branch. A change of the component's isotherm kind drops the names the new kind does not have.
+- **What a desorption step changes.** On a desorption step, every isotherm evaluation of the component uses the desorption values: the equilibrium loading, the rate model's isotherm slope and the heat of adsorption in the `isotherm` mode. A component without desorption parameters, and every adsorption step, use the stored isotherm. A competitive kind is copied as a whole, so components that share it keep their shared denominator.
+- **Limits.** The switch is per step, not per cell. The engine does not follow the sign of $dq/dt$, and it does not model scanning curves inside the loop: a cell that changes from uptake to release in the middle of a step stays on the step's branch. At a step change the equilibrium loading jumps to the other branch; the rate model then moves the loading towards it. The IAST mixing rule has no branch switch, so the deck checks reject desorption parameters under IAST.
+- **Decks.** A deck writes the branch of a step and the desorption parameters only when they are set. Decks without them save and load unchanged.
+
+The library entry [CALF-20 (structured, with water)](adsorbent-library.md) carries the desorption branch of its water isotherm (Nguyen et al., preprint Table 2):
+
+```python
+import skarstrom as sk
+
+sim = sk.Simulation.new(title="CALF-20 water hysteresis")
+sim.add_component("Water")
+ads = sim.add_adsorbent("CALF-20")
+ads.set_isotherm("cubic_langmuir", {"Water": {}})
+ads.set_desorption("Water", {"q_sb": 0.731, "b0_1": -5.405e-17, "b0_2": 1.825e-16,
+                             "b0_3": 7.311e-16, "q_sd": 8.940, "d0": 7.879e-12})
+print(sim["adsorbent[1].desorption[Water].q_sd"])  # 8.94
+```
 
 ## Mixture loadings: the mixing rule and IAST
 

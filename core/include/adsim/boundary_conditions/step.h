@@ -197,6 +197,13 @@ namespace adsim {
 		}
 	};
 
+	// Which isotherm branch a step evaluates (isotherm hysteresis). Adsorption
+	// is the stored isotherm parameters; Desorption replaces the parameters
+	// an adsorbent lists in AdsorptionSource::desorption_params_ for that
+	// component (the others are shared). Scanning curves inside the loop are
+	// not modelled: every cell of the step uses the selected branch.
+	enum class IsothermBranch { Adsorption = 0, Desorption = 1 };
+
 	class Step {
 	public:
 		Step();
@@ -286,6 +293,7 @@ namespace adsim {
 		ExpressionParam step_fraction_{0.0};    // [-] Step duration as fraction of total cycle time (0-1, used in FRACTION mode)
 		std::map<size_t, EnergySource> energy_sources_; // LayerID -> EnergySource
 		HeatingMedium heating_medium_{};  // jacket on the wall's outer face (off by default)
+		IsothermBranch isotherm_branch_ = IsothermBranch::Adsorption;
 		// Optional end on a bed-end pressure (off by default); while enabled,
 		// step_time_ is the step's maximum duration.
 		StepEndCondition end_condition_{};
@@ -337,6 +345,18 @@ namespace adsim {
 			} else {
 				const char* next = ar.getNodeName();
 				if (next && std::string(next) == "End_Condition") ar(cereal::make_nvp("End_Condition", end_condition_));
+			}
+			// The isotherm branch is written only when it is Desorption, and
+			// read only when present, so decks without it save and load
+			// unchanged (no class-version bump). Binary archives carry it always.
+			if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+				ar(cereal::make_nvp("Isotherm_Branch", isotherm_branch_));
+			} else if constexpr (Archive::is_saving::value) {
+				if (isotherm_branch_ != IsothermBranch::Adsorption)
+					ar(cereal::make_nvp("Isotherm_Branch", isotherm_branch_));
+			} else {
+				const char* next = ar.getNodeName();
+				if (next && std::string(next) == "Isotherm_Branch") ar(cereal::make_nvp("Isotherm_Branch", isotherm_branch_));
 			}
 		}
 	};

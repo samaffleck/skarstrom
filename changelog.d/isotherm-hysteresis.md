@@ -1,0 +1,3 @@
+### Added — isotherm hysteresis: a desorption branch per step
+- A step selects the isotherm branch its cells use: `step[ID].isotherm_branch` = `adsorption` (the default) or `desorption`. An adsorbent stores, per component, the isotherm parameters that differ on the desorption branch (`adsorbent[ID].desorption[C].<name>`; Python `Adsorbent.set_desorption`, C++ `build::SetDesorptionParameters`). Scanning curves are not modelled, and the IAST mixing rule rejects desorption parameters. Decks without them save and load unchanged.
+- The adsorbent library entry `calf_20_nguyen2024_humid` now stores the desorption branch of its water isotherm (Nguyen et al., preprint Table 2).

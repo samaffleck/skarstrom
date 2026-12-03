@@ -1360,6 +1360,9 @@ class Step(_Node):
     """Duration of the step [s] (when steps are timed)."""
     fraction = Real()
     """Share of the total cycle time [-] (when steps are fractions of cycle.total_time)."""
+    isotherm_branch = Choice()
+    """Isotherm branch the step's cells use: ``"adsorption"`` (default) or ``"desorption"``
+    (the desorption parameters of ``Adsorbent.set_desorption``)."""
 
     def __init__(self, sim: "Simulation", tree: Optional[_Tree], label: str, id: int, name: str, index: int) -> None:
         super().__init__(sim, tree, label)
@@ -2362,6 +2365,21 @@ class Adsorbent(_Node):
         kind: give every component its pure-component isotherm). The same
         switch is the ``mixing_rule`` field."""
         self._sim._build("set_mixing_rule", self._id, kind)
+        return self._fresh()
+
+    def set_desorption(self, component: str, params: Optional[Mapping[str, Value]] = None) -> "Adsorbent":
+        """Isotherm hysteresis: the isotherm parameters of ``component`` that
+        take another value on the desorption branch, ``{name: value}``. The
+        others are shared with the adsorption branch (the stored isotherm). A
+        step evaluates this branch when its ``isotherm_branch`` is
+        ``"desorption"``. The values are the registry parameters
+        ``adsorbent[ID].desorption[C].<name>``. The mapping replaces the
+        previous one; an empty one (the default) removes the branch."""
+        params = params or {}
+        name = self._sim._component(component)
+        self._sim._build("set_desorption_parameters", self._id, name, list(params))
+        for key, value in params.items():
+            self._sim[f"adsorbent[{self._id}].desorption[{name}].{key}"] = value
         return self._fresh()
 
     def set_rate_model(self, component: str, model: str = "ldf", coefficient: str = "constant",

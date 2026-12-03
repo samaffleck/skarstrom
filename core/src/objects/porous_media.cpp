@@ -10,6 +10,7 @@
 #include "adsim/objects/reactor.h"
 #include "adsim/equations/isotherm.h"
 #include "adsim/equations/isotherm_kinds.h"
+#include "adsim/boundary_conditions/step.h"
 #include <algorithm>
 #include <iomanip>
 #include "adsim/math/constants.h"
@@ -87,6 +88,7 @@ namespace adsim {
 		heat_of_adsorption_.erase(component);
 		heat_of_adsorption_mode_.erase(component);
 		mass_transfer_models_.erase(component);
+		desorption_params_.erase(component);
 		for (auto& [type, isotherm] : isotherms_) {
 			if (isotherm) isotherm->RemoveComponent(component);
 		}
@@ -121,6 +123,16 @@ namespace adsim {
 		for (const auto& c : components) {
 			EnsureIsothermComponent(iso.get(), c);
 			isotherm_map_[c] = type;
+			// Desorption parameters the new kind does not have are dropped.
+			auto d = desorption_params_.find(c);
+			if (d == desorption_params_.end()) continue;
+			const auto fields = IsothermFields(iso.get(), c);
+			for (auto p = d->second.begin(); p != d->second.end();) {
+				const bool known = std::any_of(fields.begin(), fields.end(),
+				                               [&](const auto& f) { return f.first == p->first; });
+				p = known ? std::next(p) : d->second.erase(p);
+			}
+			if (d->second.empty()) desorption_params_.erase(d);
 		}
 		for (auto it = isotherms_.begin(); it != isotherms_.end();) {
 			const IsothermType t = it->first;
@@ -147,6 +159,36 @@ namespace adsim {
     }
   }  // namespace
 
+  IIsotherm* AdsorptionSource::BranchIsotherm(const Equations& state, IIsotherm* iso) const {
+    if (!iso || desorption_params_.empty()) return iso;
+    const Step* step = state.CurrentStep();
+    if (!step || step->isotherm_branch_ != IsothermBranch::Desorption) return iso;
+    const std::vector<std::string> comps = iso->GetComponents();
+    const bool any = std::any_of(comps.begin(), comps.end(), [&](const std::string& c) {
+      auto d = desorption_params_.find(c);
+      return d != desorption_params_.end() && !d->second.empty();
+    });
+    if (!any) return iso;
+    // A copy of the whole isotherm object (a competitive kind shares it
+    // between components), refreshed from the stored parameters at every
+    // call so a value set between runs is always used.
+    const IsothermType type = iso->GetIsothermType();
+    auto& copy = desorption_isotherms_[type];
+    if (!copy) copy = CreateIsotherm(type, comps.front());
+    for (const auto& c : comps) {
+      EnsureIsothermComponent(copy.get(), c);
+      const auto from = IsothermFields(iso, c);
+      const auto to = IsothermFields(copy.get(), c);
+      for (size_t i = 0; i < from.size() && i < to.size(); ++i) to[i].second->Get() = from[i].second->Get();
+      auto d = desorption_params_.find(c);
+      if (d == desorption_params_.end()) continue;
+      for (const auto& [name, value] : d->second)
+        for (const auto& f : to)
+          if (f.first == name) f.second->Get() = value.Get();
+    }
+    return copy.get();
+  }
+
   vec& IsothermPressureArgument(Equations& state, IIsotherm* isotherm) {
     if (state.IsLiquid() && isotherm && IsothermReadsConcentrationOnLiquid(isotherm->GetIsothermType()))
       return state.concentration.var;
@@ -154,11 +196,11 @@ namespace adsim {
   }
 
   void AdsorptionSource::UpdateIsotherm(Equations& state, AdsorbentID ads_id, const std::string& component, int start_index, int end_index, const UserVariableRegistry* registry) {
-    auto& isotherm = GetIsotherm(component);
+    IIsotherm* isotherm = BranchIsotherm(state, GetIsotherm(component).get());
     auto& T_for_isotherm = state.solid_temperature.var;
     // Route the isotherm's qi_sat writes to this adsorbent's own equilibrium-loading
     // map (the inner per-component map), so each adsorbent keeps a separate isotherm.
-    IsothermUpdateParams params(state.mole_fraction, state.eq_ads_concentration.at(ads_id), T_for_isotherm, IsothermPressureArgument(state, isotherm.get()), component, start_index, end_index, registry, AdsorbedLoadings(state, ads_id));
+    IsothermUpdateParams params(state.mole_fraction, state.eq_ads_concentration.at(ads_id), T_for_isotherm, IsothermPressureArgument(state, isotherm), component, start_index, end_index, registry, AdsorbedLoadings(state, ads_id));
     params.eos = &state.equation_of_state;
     isotherm->Update(params);
 	}
@@ -173,7 +215,7 @@ namespace adsim {
     // competitive isotherms can share their per-cell denominators.
     std::vector<std::pair<IIsotherm*, std::vector<std::string>>> groups;
     for (const auto& component : components) {
-      IIsotherm* isotherm = GetIsotherm(component).get();
+      IIsotherm* isotherm = BranchIsotherm(state, GetIsotherm(component).get());
       auto it = std::find_if(groups.begin(), groups.end(),
                              [isotherm](const auto& g) { return g.first == isotherm; });
       if (it == groups.end()) {
@@ -244,7 +286,7 @@ namespace adsim {
     const std::vector<double>* y_water = yw_it == state.mole_fraction.end() ? nullptr : &yw_it->second.var;
     for (const auto& [component, mode] : heat_of_adsorption_mode_) {
       if (mode != HeatOfAdsorptionMode::Isotherm) continue;
-      IIsotherm* iso = FindIsotherm(component);
+      IIsotherm* iso = BranchIsotherm(state, FindIsotherm(component));
       auto out = dH.find(component);
       auto y_it = state.mole_fraction.find(component);
       if (!iso || iso->GetIsothermType() == IsothermType::INERT || out == dH.end() ||
@@ -267,7 +309,7 @@ namespace adsim {
 
   void AdsorptionSource::UpdateMassTransferCoefficient(Equations& state, AdsorbentID ads_id, const std::string& component, const Fluid& fluid, MixedAdsorbentLayer& layer, const UserVariableRegistry* registry, double solid_density) {
     auto& model = mass_transfer_models_.at(component)->mtc_model_;
-    model->SetEquilibriumContext(GetIsotherm(component).get(), solid_density, this);
+    model->SetEquilibriumContext(BranchIsotherm(state, GetIsotherm(component).get()), solid_density, this);
     model->UpdateMassTransferCoefficient(state, ads_id, fluid, component, layer, registry);
   }
 
@@ -280,7 +322,7 @@ namespace adsim {
     // swap the slow-site field in for the call (O(1), no copy) and back.
     auto& k_fast = state.mass_transfer_coefficient.at(ads_id).at(component).var;
     std::swap(k_fast, k_slow);
-    model->SetEquilibriumContext(GetIsotherm(component).get(), solid_density, this);
+    model->SetEquilibriumContext(BranchIsotherm(state, GetIsotherm(component).get()), solid_density, this);
     model->UpdateMassTransferCoefficient(state, ads_id, fluid, component, layer, registry);
     std::swap(k_fast, k_slow);
   }
@@ -392,6 +434,27 @@ namespace adsim {
 							" the isotherm " + kind + ", which depends on the component named " +
 							kCoadsorbedWaterComponent + ", but the deck has no such component: the isotherm is"
 							" its dry form. Add the component " + kCoadsorbedWaterComponent + " with its own isotherm."});
+				}
+			}
+			// Desorption-branch parameters: each must name a parameter of the
+			// component's isotherm, and IAST has no branch switch.
+			{
+				const auto& source = dir.Get(id).adsorption_source_;
+				for (const auto& [component, params] : source.desorption_params_) {
+					if (params.empty()) continue;
+					IIsotherm* iso = source.FindIsotherm(component);
+					const auto fields = iso ? IsothermFields(iso, component)
+					                        : std::vector<std::pair<std::string, ExpressionParam*>>{};
+					for (const auto& [name, value] : params)
+						if (std::none_of(fields.begin(), fields.end(), [&](const auto& f) { return f.first == name; }))
+							issues.push_back({Severity::Error, "Error: adsorbent " + an + " gives " + component +
+								" the desorption parameter '" + name + "', which its isotherm" +
+								(iso ? std::string(" (") + IsothermKindString(iso->GetIsothermType()) + ")" : std::string()) +
+								" does not have. Remove it or change the isotherm."});
+					if (source.mixing_rule_ == MixingRule::IAST)
+						issues.push_back({Severity::Error, "Error: adsorbent " + an + " uses the IAST mixing rule, but " +
+							component + " has desorption-branch isotherm parameters, which IAST does not use."
+							" Set the adsorbent's mixing rule to none, or remove the desorption parameters."});
 				}
 			}
 			// A Freundlich exponent below the IAST floor (iast.h).

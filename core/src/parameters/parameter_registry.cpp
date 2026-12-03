@@ -727,6 +727,8 @@ namespace adsim {
       }
       AddHeatingMedium(step.heating_medium_, sp, sa, step.step_name_);
       AddEndCondition(step.end_condition_, sp, sa, step.step_name_);
+      EmplaceEnum(sp + ".isotherm_branch", sa + ".isotherm_branch", "cycle", step.step_name_, "isotherm branch",
+                  step.isotherm_branch_, "adsorption,desorption");
     }
 
     // The step's end on a bed-end pressure: step[ID].end_condition.enabled,
@@ -1547,6 +1549,16 @@ namespace adsim {
         const std::string head = ".isotherm[" + component + "].";
         EmplaceKind(&IsothermKind(isotherm->GetIsothermType()), IsothermFields(isotherm.get(), component),
                     ap + head, aa + head, "isotherm", an + ", " + component);
+        // The desorption-branch values listed for the component (isotherm
+        // hysteresis): adsorbent[ID].desorption[C].<name>, with the unit and
+        // bounds of the isotherm parameter of the same name.
+        auto d = source.desorption_params_.find(component);
+        if (d == source.desorption_params_.end()) continue;
+        ModelFieldList fields;
+        for (auto& [name, value] : d->second) fields.emplace_back(name, &value);
+        const std::string dhead = ".desorption[" + component + "].";
+        EmplaceKind(&IsothermKind(isotherm->GetIsothermType()), fields, ap + dhead, aa + dhead, "isotherm",
+                    an + ", " + component + ", desorption");
       }
     }
 
