@@ -67,6 +67,18 @@ namespace adsim {
       std::vector<bool> used_;
     };
 
+    // The unit manifest's category key of a registry unit; "custom" when the
+    // parser places it in none or cannot read it.
+    std::string UnitCategoryKey(const std::string& unit) {
+      static std::map<std::string, std::string> cache;
+      auto it = cache.find(unit);
+      if (it == cache.end()) {
+        const UnitCheck c = CheckUnit(unit);
+        it = cache.emplace(unit, c.ok ? c.category : std::string("custom")).first;
+      }
+      return it->second;
+    }
+
     // One registry entry: path, display data and value.
     Value ParameterValue(const Parameter& p, std::string_view prefix, Allocator& a) {
       const ParameterInfo& info = p.Info();
@@ -94,6 +106,10 @@ namespace adsim {
                            p.ExpressionPointer()->HasExpression();
       Set(v, "formula", formula, a);
       Set(v, "unit", info.unit, a);
+      // The unit's category key in the unit manifest ("custom" when no
+      // category has it, "" for a value without a unit) and its display form.
+      Set(v, "unit_category", info.unit.empty() ? std::string() : UnitCategoryKey(info.unit), a);
+      Set(v, "unit_display", UnitDisplay(info.unit), a);
       Set(v, "unit_checked", info.unit_checked, a);
       Set(v, "tunable", info.tunable, a);
       Set(v, "lower", Num(info.lower), a);
@@ -103,6 +119,7 @@ namespace adsim {
         for (size_t i = 0; i < info.choices.size(); ++i) {
           Value c(rapidjson::kObjectType);
           Set(c, "name", info.choices[i], a);
+          Set(c, "label", ChoiceLabel(info.path, info.choices[i]), a);
           SetInt(c, "index", static_cast<long long>(i), a);
           choices.PushBack(c, a);
         }
@@ -401,12 +418,36 @@ namespace adsim {
                                                                     : std::to_string(ads_id), a_);
             const std::string path = lp + ".mass_fraction[" + std::to_string(ads_id) + "]";
             auto claimed = pool_.Claim(path);
-            if (!claimed.empty()) Set(e, "mass_fraction", ParameterValue(*claimed.front(), lp + ".", a_), a_);
+            if (!claimed.empty()) {
+              Value mf = ParameterValue(*claimed.front(), lp + ".", a_);
+              Set(mf, "group", "composition", a_);
+              Set(e, "mass_fraction", std::move(mf), a_);
+            }
             else SetNull(e, "mass_fraction", a_);
             comp.PushBack(e, a_);
           }
           Set(v, "composition", std::move(comp), a_);
-          Set(v, "values", Values(lp + "."), a_);
+          Value values = Values(lp + ".");
+          // Each value's panel group: the closure family whose current kind
+          // has the parameter, else momentum, film or geometry.
+          std::map<std::string, std::string> group;
+          auto family = [&](ModelFamily f, auto& ptr) {
+            if (!ptr) return;
+            if (const KindDescriptor* k = KindAt(f, static_cast<std::size_t>(ptr->GetModelType())))
+              for (const auto& p : k->parameters) group[p.name] = ModelFamilyName(f);
+          };
+          family(ModelFamily::Dispersion, le.dispersion_model_);
+          family(ModelFamily::HeatDispersion, le.heat_dispersion_model_);
+          family(ModelFamily::InternalHeatTransfer, le.internal_heat_transfer_model_);
+          family(ModelFamily::ExternalHeatTransfer, le.external_heat_transfer_model_);
+          group["momentum_model"] = "momentum";
+          group["film_correlation"] = "film";
+          group["entrance_effects"] = "film";
+          for (auto& e : values.GetArray()) {
+            const auto g = group.find(e["key"].GetString());
+            Set(e, "group", g != group.end() ? g->second : std::string("geometry"), a_);
+          }
+          Set(v, "values", std::move(values), a_);
           Set(v, "derived", DerivedGeometry(layer), a_);
           list.PushBack(v, a_);
         }
@@ -827,14 +868,16 @@ namespace adsim {
   },
   "definitions": {
     "Choice": {
-      "type": "object", "additionalProperties": false, "required": ["name", "index"],
-      "properties": {"name": {"type": "string"}, "index": {"type": "integer", "minimum": 0}}
+      "type": "object", "additionalProperties": false, "required": ["name", "label", "index"],
+      "properties": {"name": {"type": "string"}, "label": {"type": "string", "description": "display label"},
+                     "index": {"type": "integer", "minimum": 0}}
     },
     "Value": {
       "description": "One parameter-registry entry. Set it with its path (Parameter::SetValue / SetText).",
       "type": "object", "additionalProperties": false,
       "required": ["path", "alias", "key", "label", "category", "subcategory", "kind", "value", "text", "formula",
-                   "unit", "unit_checked", "tunable", "lower", "upper", "choices", "choice"],
+                   "unit", "unit_category", "unit_display", "unit_checked", "tunable", "lower", "upper", "choices",
+                   "choice"],
       "properties": {
         "path": {"type": "string", "description": "stable, id-based registry path"},
         "alias": {"type": "string", "description": "the same address with display names"},
@@ -848,6 +891,11 @@ namespace adsim {
         "text": {"type": "string", "description": "the expression or text form"},
         "formula": {"type": "boolean", "description": "an expression entry written as a formula of user variables"},
         "unit": {"type": "string", "description": "SI unit symbol; '-' dimensionless; '' not numeric"},
+        "unit_category": {"type": "string", "enum": @UNIT_CATEGORY@,
+                          "description": "the unit's category key in the unit manifest; '' without a unit"},
+        "unit_display": {"type": "string", "description": "the unit's display form (m\u00b3/s, W/(m\u00b2\u00b7K))"},
+        "group": {"type": "string", "enum": @LAYER_GROUP@,
+                  "description": "a layer value's panel group (layer values only)"},
         "unit_checked": {"type": "boolean"},
         "tunable": {"type": "boolean"},
         "lower": {"type": ["number", "null"]},
@@ -1255,6 +1303,9 @@ namespace adsim {
       {"@VARIABLE_CATEGORY@", JsonList(b::VariableCategoryKinds())},
       {"@OBSERVABLE_KIND@", JsonList(ObservableKindTags())},
       {"@OBSERVABLE_LOCATION@", JsonList(ObservableLocationTags())},
+      {"@UNIT_CATEGORY@", JsonList(UnitCategoryKeys())},
+      {"@LAYER_GROUP@", JsonList({"geometry", "composition", "momentum", "film", "dispersion", "heat_dispersion",
+                                  "internal_heat_transfer", "external_heat_transfer"})},
     };
     for (const auto& [placeholder, list] : lists) ReplaceAll(text, placeholder, list);
     view_json::Document doc;

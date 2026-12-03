@@ -18,6 +18,7 @@
 #include <sstream>
 #include <stdexcept>
 
+#include "adsim/equations/isotherm_kinds.h"
 #include "adsim/objects/component_properties.h"
 #include "adsim/math/unit_parser.h"
 #include "adsim/math/user_variables.h"
@@ -309,6 +310,13 @@ namespace adsim {
          {"kg/(kg-s)", "kg/(kg-h)", "kg/(kg-day)"}},
         {"productivity_volume", "Productivity (per bed volume)", "kg/(m3-s)", {-3, 1, -1, 0, 0},
          {"kg/(m3-s)", "kg/(m3-h)", "kg/(m3-day)", "kg/(L-h)"}},
+        // Units of registry values (the deck view's unit_category).
+        {"inverse_temperature", "Inverse temperature", "1/K", {0, 0, 0, -1, 0}, {"1/K"}},
+        {"inverse_length", "Inverse length", "1/m", {-1, 0, 0, 0, 0}, {"1/m", "1/cm", "1/mm"}},
+        {"inverse_area", "Inverse area", "1/m2", {-2, 0, 0, 0, 0}, {"1/m2", "1/cm2", "1/in2"}},
+        {"surface_concentration", "Surface concentration", "mol/m2", {-2, 0, 0, 0, 1}, {"mol/m2", "umol/m2"}},
+        {"adsorption_rate", "Adsorption rate", "mol/(kg-s)", {0, -1, -1, 0, 1},
+         {"mol/(kg-s)", "mmol/(g-s)", "mol/(kg-min)", "mol/(kg-h)"}},
       };
       return extra;
     }
@@ -408,6 +416,14 @@ namespace adsim {
       ++i;
     }
     return out;
+  }
+
+  std::vector<std::string> UnitCategoryKeys() {
+    std::vector<std::string> keys;
+    for (const auto& [name, category] : Categories()) keys.push_back(name);
+    for (const auto& e : ExtraCategories()) keys.push_back(e.key);
+    keys.emplace_back();
+    return keys;
   }
 
   UnitCheck CheckUnit(const std::string& text, const std::string& expected_category) {
@@ -621,6 +637,21 @@ namespace adsim {
     Document doc;
     auto& a = doc.GetAllocator();
     Value out(rapidjson::kObjectType);
+    auto parameters = [&](const KindDescriptor& k) {
+      Value ps(rapidjson::kArrayType);
+      for (const KindParameter& p : k.parameters) {
+        Value pv(rapidjson::kObjectType);
+        Set(pv, "name", p.name, a);
+        Set(pv, "unit", p.unit, a);
+        Set(pv, "default", Num(p.default_value), a);
+        Set(pv, "lower", Num(p.lower), a);
+        Set(pv, "upper", Num(p.upper), a);
+        Set(pv, "tunable", p.tunable, a);
+        Set(pv, "label", p.Label(), a);
+        ps.PushBack(pv, a);
+      }
+      return ps;
+    };
     auto fragments = [&](const ResistanceDescriptor::Latex& l) {
       Value f(rapidjson::kObjectType);
       Set(f, "term", l.term, a);
@@ -635,19 +666,7 @@ namespace adsim {
         Set(v, "tag", k.tag, a);
         Set(v, "label", k.label, a);
         Set(v, "legacy", k.legacy, a);
-        Value ps(rapidjson::kArrayType);
-        for (const KindParameter& p : k.parameters) {
-          Value pv(rapidjson::kObjectType);
-          Set(pv, "name", p.name, a);
-          Set(pv, "unit", p.unit, a);
-          Set(pv, "default", Num(p.default_value), a);
-          Set(pv, "lower", Num(p.lower), a);
-          Set(pv, "upper", Num(p.upper), a);
-          Set(pv, "tunable", p.tunable, a);
-          Set(pv, "label", p.Label(), a);
-          ps.PushBack(pv, a);
-        }
-        Set(v, "parameters", std::move(ps), a);
+        Set(v, "parameters", parameters(k), a);
         if (LayerClosureFamily(family)) Set(v, "layer_kinds", StrList(k.layer_kinds, a), a);
         // A structured layer does not use the momentum kind (laminar channel
         // flow); the deck checks accept any.
@@ -713,19 +732,112 @@ namespace adsim {
     // The packed film correlations (FilmCorrelation, layer[L].film_correlation)
     // in the same form. A structured layer uses its channel film coefficients
     // instead.
-    static const char* const kFilmLabels[] = {"Wakao-Funazkri", "Gunn", "Ranz-Marshall", "Wilson-Geankoplis"};
     Value films(rapidjson::kArrayType);
     for (std::size_t i = 0; i < FilmCorrelationKinds().size(); ++i) {
       Value v(rapidjson::kObjectType);
       Set(v, "tag", FilmCorrelationKinds()[i], a);
-      Set(v, "label", std::string(i < std::size(kFilmLabels) ? kFilmLabels[i] : FilmCorrelationKinds()[i].c_str()), a);
+      Set(v, "label", FilmCorrelationLabels()[i], a);
       Set(v, "legacy", false, a);
       Set(v, "parameters", Value(rapidjson::kArrayType), a);
       Set(v, "layer_kinds", StrList({"packed"}, a), a);
       films.PushBack(v, a);
     }
     Set(out, "film_correlation", std::move(films), a);
+    // The isotherm kinds (IsothermKindDescriptors, in enum order), with the
+    // flags a front end needs to offer them: competitive (a mixture form),
+    // water_coupled, fittable (the isotherm fitter offers it), iast (a pure
+    // isotherm IAST can mix) and paired (its competitive / pure pair).
+    Value isotherms(rapidjson::kArrayType);
+    for (const IsothermKindDescriptor& k : IsothermKindDescriptors()) {
+      Value v(rapidjson::kObjectType);
+      Set(v, "tag", k.tag, a);
+      Set(v, "label", k.label, a);
+      Set(v, "legacy", k.legacy, a);
+      Set(v, "parameters", parameters(k), a);
+      Set(v, "competitive", k.competitive, a);
+      Set(v, "water_coupled", k.water_coupled, a);
+      Set(v, "fittable", k.fittable, a);
+      Set(v, "iast", k.iast != IastFamily::None, a);
+      if (k.has_pair) Set(v, "paired", std::string(IsothermKindString(k.pair)), a);
+      else SetNull(v, "paired", a);
+      isotherms.PushBack(v, a);
+    }
+    Set(out, "isotherm", std::move(isotherms), a);
     return Write(out, options.pretty);
+  }
+
+  // ---- choice labels ---------------------------------------------------------------
+
+  const std::vector<std::string>& FilmCorrelationLabels() {
+    static const std::vector<std::string> labels = [] {
+      const std::map<std::string, std::string> by_tag = {{"wakao_funazkri", "Wakao-Funazkri"},
+                                                         {"gunn", "Gunn"},
+                                                         {"ranz_marshall", "Ranz-Marshall"},
+                                                         {"wilson_geankoplis", "Wilson-Geankoplis"}};
+      std::vector<std::string> out;
+      for (const auto& tag : FilmCorrelationKinds()) {
+        const auto it = by_tag.find(tag);
+        out.push_back(it != by_tag.end() ? it->second : tag);
+      }
+      return out;
+    }();
+    return labels;
+  }
+
+  std::string ChoiceLabel(const std::string& path, const std::string& choice) {
+    // The path's last key, without indices: "layer[3].momentum_model" ->
+    // "momentum_model", "adsorbent[1].kinetics[CO2].capacity_factor_mode" ->
+    // "capacity_factor_mode".
+    std::string key = path.substr(path.rfind('.') == std::string::npos ? 0 : path.rfind('.') + 1);
+    key = key.substr(0, key.find('['));
+    auto from = [&](const std::vector<std::string>& tags, auto label_of) -> std::string {
+      for (std::size_t i = 0; i < tags.size(); ++i)
+        if (tags[i] == choice) return label_of(i);
+      return {};
+    };
+    std::string label;
+    if (key == "momentum_model") {
+      const auto& kinds = KindDescriptors(ModelFamily::Momentum);
+      for (const auto& k : kinds)
+        if (k.tag == choice) label = k.label;
+    } else if (key == "film_correlation") {
+      label = from(FilmCorrelationKinds(), [](std::size_t i) { return FilmCorrelationLabels()[i]; });
+    } else if (key == "particle_shape") {
+      label = from(ParticleShapeKinds(), [](std::size_t i) { return std::string(ParticleShapeList[i]); });
+    } else if (key == "capacity_factor_mode" || key == "slow_capacity_factor_mode") {
+      if (const KindDescriptor* k = FindKind(ModelFamily::RateCoefficient, "series_resistance"))
+        for (const auto& m : k->capacity_modes)
+          if (m.tag == choice) label = m.label;
+    } else {
+      // Choices whose name does not read as a label.
+      static const std::map<std::string, std::map<std::string, std::string>> fixed = {
+        {"advection_scheme",
+         {{"upwind", "Upwind (first order)"}, {"weno", "WENO (third order)"}, {"van_leer", "Van Leer (limited)"},
+          {"weno_scaled", "WENO, scaled epsilon"}}},
+        {"valve_bed_pressure", {{"face", "Bed-end face"}, {"end_cell", "End cell"}}},
+        {"acceleration_method", {{"newton_krylov", "Newton-Krylov"}}},
+        {"method", {{"mass_balance_total", "Total mass balance"}, {"mass_balance_component", "Component mass balance"}}},
+        {"step_time_mode", {{"fraction", "Fraction of the cycle"}}},
+        {"mixing_rule", {{"iast", "IAST"}}},
+        {"heat_of_adsorption_mode", {{"isotherm", "From the isotherm"}}},
+        {"design_code", {{"asme_viii_1", "ASME VIII Div. 1"}, {"asme_b31_3", "ASME B31.3"}}},
+        {"thermal_equilibrium_mode",
+         {{"lte", "Local thermal equilibrium (LTE)"}, {"ltne", "Local thermal non-equilibrium (LTNE)"}}},
+        {"heat_of_adsorption_convention", {{"isosteric_rt", "Isosteric, -dU (+RT)"}}},
+        {"gas_heat_capacity_mode", {{"ideal_gas", "Ideal gas Cp(T)"}}},
+        {"law", {{"liquid_isa", "Liquid (ISA)"}}},
+        {"energy_balance_mode", {{"non_isothermal", "Non-isothermal"}}},
+      };
+      if (auto f = fixed.find(key); f != fixed.end())
+        if (auto c = f->second.find(choice); c != f->second.end()) label = c->second;
+    }
+    if (!label.empty()) return label;
+    // The name itself: underscores as spaces, a capital first letter
+    // ("non_isothermal" -> "Non isothermal"; a component name stays as it is).
+    label = choice;
+    std::replace(label.begin(), label.end(), '_', ' ');
+    if (!label.empty()) label[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(label[0])));
+    return label;
   }
 
   std::string WarningManifest(const ManifestOptions& options) {

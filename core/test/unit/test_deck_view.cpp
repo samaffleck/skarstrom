@@ -28,6 +28,7 @@
 #include <cereal/external/rapidjson/writer.h>
 #include <gtest/gtest.h>
 
+#include "adsim/equations/isotherm_kinds.h"
 #include "adsim/math/unit_parser.h"
 #include "adsim/objects/deck_builder.h"
 #include "adsim/objects/deck_view.h"
@@ -142,6 +143,90 @@ TEST_F(DeckViewTest, EmptyDeckViewValidates) {
   Parse(view, DeckView(data));
   EXPECT_EQ(Validate(view), "");
   EXPECT_EQ(view["view_version"].GetInt(), kDeckViewVersion);
+}
+
+// Every value of every example deck: its unit_category is a key of the unit
+// manifest (and the unit parses into it unless custom), its unit_display is
+// the manifest's display form, every choice has a label, and every layer
+// value has a group.
+TEST_F(DeckViewTest, ValuesCarryUnitCategoriesChoiceLabelsAndLayerGroups) {
+  rapidjson::Document units;
+  Parse(units, UnitManifest());
+  std::set<std::string> keys;
+  for (const auto& c : units["categories"].GetArray()) keys.insert(c["key"].GetString());
+  std::map<std::string, int> custom;
+  std::set<std::string> groups;
+  for (const auto& deck : ExampleDecks()) {
+    SCOPED_TRACE(deck.filename().string());
+    UserData data;
+    ASSERT_NO_THROW(LoadFromJson(data, deck.string()));
+    data.EvaluateAllExpressions();
+    rapidjson::Document view;
+    Parse(view, DeckView(data));
+    std::vector<const rapidjson::Value*> values;
+    CollectValues(view, values);
+    for (const auto* v : values) {
+      const std::string path = (*v)["path"].GetString(), unit = (*v)["unit"].GetString();
+      const std::string category = (*v)["unit_category"].GetString();
+      if (unit.empty()) {
+        EXPECT_EQ(category, "") << path;
+      } else {
+        EXPECT_TRUE(keys.count(category)) << path << ": " << unit << " -> " << category;
+        if (category == "custom") ++custom[unit];
+        else EXPECT_TRUE(CheckUnit(unit, category).ok) << path << ": " << unit;
+      }
+      EXPECT_EQ((*v)["unit_display"].GetString(), UnitDisplay(unit)) << path;
+      for (const auto& c : (*v)["choices"].GetArray())
+        EXPECT_FALSE(std::string(c["label"].GetString()).empty()) << path << " " << c["name"].GetString();
+    }
+    for (const auto& layer : view["layers"].GetArray()) {
+      for (const auto& v : layer["values"].GetArray()) {
+        ASSERT_TRUE(v.HasMember("group")) << v["path"].GetString();
+        groups.insert(v["group"].GetString());
+      }
+      for (const auto& c : layer["composition"].GetArray())
+        if (c["mass_fraction"].IsObject()) EXPECT_STREQ(c["mass_fraction"]["group"].GetString(), "composition");
+    }
+  }
+  // Only units no category describes stay custom: a polynomial's 1/Pa^n or
+  // W/Pa^n, a fitted rate law's own exponent, a currency, a void resistance.
+  for (const auto& [unit, n] : custom)
+    EXPECT_TRUE(unit.find("Pa^") != std::string::npos || unit.find("lambda") != std::string::npos ||
+                unit.find("bar^") != std::string::npos || unit == "GBP" || unit == "Pa.s/m" || unit == "W/Pa")
+        << unit << " (" << n << " values)";
+  for (const char* g : {"geometry", "momentum", "film", "dispersion", "heat_dispersion", "internal_heat_transfer",
+                        "external_heat_transfer"})
+    EXPECT_TRUE(groups.count(g)) << g;
+}
+
+TEST(Manifests, ChoiceLabels) {
+  EXPECT_EQ(ChoiceLabel("layer[3].momentum_model", "ergun"), FindKind(ModelFamily::Momentum, "ergun")->label);
+  EXPECT_EQ(ChoiceLabel("layer[1].film_correlation", "wakao_funazkri"), "Wakao-Funazkri");
+  EXPECT_EQ(ChoiceLabel("bed.thermal_equilibrium_mode", "ltne"), "Local thermal non-equilibrium (LTNE)");
+  EXPECT_EQ(ChoiceLabel("adsorbent[1].mixing_rule", "iast"), "IAST");
+  EXPECT_EQ(ChoiceLabel("adsorbent[1].mixing_rule", "none"), "None");
+  EXPECT_EQ(ChoiceLabel("adsorbent[2].kinetics[CarbonDioxide].capacity_factor_mode", "secant"),
+            FindKind(ModelFamily::RateCoefficient, "series_resistance")->capacity_modes[2].label);
+  EXPECT_EQ(ChoiceLabel("fluid.gas_heat_capacity_mode", "constant"), "Constant");
+  EXPECT_EQ(ChoiceLabel("kpi.reaction.key_reactant", "CarbonDioxide"), "CarbonDioxide");
+  EXPECT_EQ(ChoiceLabel("energy_balance.energy_balance_mode", "non_isothermal"), "Non-isothermal");
+}
+
+TEST(Manifests, IsothermKindsCarryTheirFlags) {
+  rapidjson::Document m;
+  Parse(m, ModelKindManifest());
+  const auto& iso = m["isotherm"];
+  ASSERT_EQ(iso.Size(), IsothermKindDescriptors().size());
+  for (rapidjson::SizeType i = 0; i < iso.Size(); ++i) {
+    const auto& d = IsothermKindDescriptors()[i];
+    EXPECT_EQ(iso[i]["tag"].GetString(), d.tag);
+    EXPECT_EQ(iso[i]["label"].GetString(), d.label);
+    EXPECT_EQ(iso[i]["competitive"].GetBool(), d.competitive);
+    EXPECT_EQ(iso[i]["iast"].GetBool(), d.iast != IastFamily::None);
+    EXPECT_EQ(iso[i]["parameters"].Size(), d.parameters.size());
+    if (d.has_pair) EXPECT_STREQ(iso[i]["paired"].GetString(), IsothermKindString(d.pair));
+    else EXPECT_TRUE(iso[i]["paired"].IsNull());
+  }
 }
 
 TEST_F(DeckViewTest, ShowsTheStoredSensitivityStudy) {
