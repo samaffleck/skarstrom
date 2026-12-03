@@ -176,6 +176,10 @@ namespace adsim {
     if (cycle.step_list_.empty()) return fail("the cycle has no steps");
     if (!GetConnectedEndpoints(cycle.step_list_).empty())
       return fail("connected streams are not supported by the prototype");
+    // A step that ends on a pressure has a length that depends on the state:
+    // the cycle map's derivative would miss the event's term.
+    if (cycle.HasEndConditions())
+      return fail("steps that end on a pressure are not supported by the prototype");
 
     const double saved_reltol = data.settings.reltol;
     if (options.reltol > 0.0) data.settings.reltol = options.reltol;

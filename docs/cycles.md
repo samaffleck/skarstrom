@@ -31,6 +31,7 @@ A few rules are enforced by the deck checks before a run:
 - A cycle must contain at least one step, and step names must be unique.
 - The two boundaries of a step cannot both be **inlets** — one must be an outlet (or a closed end).
 - The Top and Bottom boundaries must be at different ends of the column.
+- A step that [ends on a pressure](#ending-a-step-on-a-pressure) needs a positive end pressure and no connected stream.
 
 ## Number of cycles
 
@@ -46,6 +47,34 @@ The **step time mode** controls how step durations are given:
 - **Fraction** — a single **total cycle time** (`cycle.total_time`) and a fraction of it per step (`step[...].fraction`). The fractions must sum to 1. This makes it easy to rescale a whole cycle by changing one number.
 
 Step times are expressions, so two steps can share a [global variable](global-variables.md) (`sim["step[Rinse].time"] = "t_feed"`).
+
+## Ending a step on a pressure
+
+!!! note "New in 0.19"
+
+Many lab and plant cycles end a blowdown, an evacuation or a pressurisation when the column reaches a set pressure, not after a set time. A step can do the same: it ends when the pressure at a bed end reaches its **end pressure**. The step time is then the step's **maximum time**: a step that does not reach the pressure ends there.
+
+```python
+evac = sim.steps["Evacuation"]
+evac.end_on_pressure(5e3, location="bottom", max_time=300)   # falls to 5 kPa, at most 300 s
+sim.steps["Pressurisation"].end_on_pressure(0.95e5, location="top", direction="rising", max_time=60)
+```
+
+- **Pressure** — the bed-end face pressure at `location` (`"bottom"` or `"top"`), the value that `sim.series("pressure", location=...)` gives.
+- **Direction** — `"falling"`, `"rising"` or `"auto"` (the default: rising when the step starts below the end pressure, else falling). With an explicit direction, a step that starts past the end pressure runs until the pressure crosses it in that direction, or to its maximum time.
+- **Exact end** — the solver finds the crossing with the integrator's root finder, so the step ends at the crossing to the integrator's tolerance, not at the next logged point.
+
+The parameters are `step[...].end_condition.enabled`, `.bed_end` (`"bottom"` or `"top"`), `.direction` and `.pressure` (in Pa), so a sweep or the CLI can set them (`--set "step[Evacuation].end_condition.enabled=true"`). While the condition is enabled, `step[...].time` (or `step[...].fraction`) is the maximum time.
+
+The step lengths and the cycle time are then results. `sim.step_end_pressures(cycle)` gives, for each step, its `duration` [s], `triggered` (the end pressure stopped the step) and `time` (the step's end from the cycle start; the last step's value is the cycle time). The productivity and the production rate divide by this measured cycle time. Without an end condition, a deck runs and saves as before.
+
+```python
+sim.run(cycles=1)
+for r in sim.step_end_pressures():
+    print(r.step_name, round(r.duration, 1), r.triggered)
+```
+
+A step that ends on a pressure cannot have a [connected stream](connecting-beds.md): a connection replays its partner step over the same step time.
 
 ---
 

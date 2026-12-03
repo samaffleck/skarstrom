@@ -38,6 +38,10 @@ namespace adsim {
     std::size_t step_id = 0;   // the step's deck ID (Step::id_)
     std::string step_name;
     double time = std::numeric_limits<double>::quiet_NaN();      // [s] the step's end, from the cycle start
+    double duration = std::numeric_limits<double>::quiet_NaN();  // [s] the step's own length
+    // The step ended on its end pressure (StepEndCondition) before its
+    // maximum time. Always false for a step without an end condition.
+    bool triggered = false;
     double bottom = std::numeric_limits<double>::quiet_NaN();    // [Pa]
     double top = std::numeric_limits<double>::quiet_NaN();       // [Pa]
     double bed_min = std::numeric_limits<double>::quiet_NaN();   // [Pa]
