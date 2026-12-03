@@ -291,10 +291,30 @@ namespace adsim {
                                                "\xE2\x81\xB5", "\xE2\x81\xB6", "\xE2\x81\xB7", "\xE2\x81\xB8",
                                                "\xE2\x81\xB9"};
     static const std::string kMinusSup = "\xE2\x81\xBB", kDot = "\xC2\xB7", kMicro = "\xC2\xB5", kDeg = "\xC2\xB0";
-    const std::string t = text;
-    if (t.empty() || t == "-") return t;
+    if (text.empty() || text == "-") return text;
     auto letter = [](char ch) { return std::isalpha(static_cast<unsigned char>(ch)) != 0; };
     auto digit = [](char ch) { return std::isdigit(static_cast<unsigned char>(ch)) != 0; };
+    // The parser reads everything after a '/' up to the next '/' as the
+    // denominator (W/m2-K = W/(m2 K)); a denominator that is a product gets
+    // its parentheses, so the display reads the same way.
+    std::string t;
+    {
+      std::size_t start = 0;
+      for (bool first = true;; first = false) {
+        const std::size_t slash = text.find('/', start);
+        std::string segment = text.substr(start, slash == std::string::npos ? std::string::npos : slash - start);
+        bool product = false;
+        for (std::size_t j = 1; j + 1 < segment.size() && segment.front() != '('; ++j) {
+          const char ch = segment[j];
+          if ((ch == '-' || ch == '.' || ch == '*' || ch == ' ') && segment[j - 1] != '^' && segment[j - 1] != '*' &&
+              segment[j + 1] != '*' && (letter(segment[j + 1]) || segment[j + 1] == '('))
+            product = true;
+        }
+        t += first ? segment : "/" + (product ? "(" + segment + ")" : segment);
+        if (slash == std::string::npos) break;
+        start = slash + 1;
+      }
+    }
     std::string out;
     // Whether the last thing written ends an operand (a symbol, an exponent,
     // a closing parenthesis), so a following separator is a product.

@@ -386,7 +386,10 @@ TEST(Manifests, SuggestedUnitsParseIntoTheirCategory) {
 TEST(Manifests, UnitDisplayForms) {
   EXPECT_EQ(UnitDisplay("m3/s"), "m\xC2\xB3/s");
   EXPECT_EQ(UnitDisplay("W/(m2-K)"), "W/(m\xC2\xB2\xC2\xB7K)");
-  EXPECT_EQ(UnitDisplay("W/m2-K"), "W/m\xC2\xB2\xC2\xB7K");
+  EXPECT_EQ(UnitDisplay("W/m2-K"), "W/(m\xC2\xB2\xC2\xB7K)");  // the parser's denominator
+  EXPECT_EQ(UnitDisplay("J/kg-K"), "J/(kg\xC2\xB7K)");
+  EXPECT_EQ(UnitDisplay("Pa.s/m"), "Pa\xC2\xB7s/m");
+  EXPECT_EQ(UnitDisplay("mol/(kg-s-bar^1)"), "mol/(kg\xC2\xB7s\xC2\xB7" "bar\xC2\xB9)");
   EXPECT_EQ(UnitDisplay("Pa.s"), "Pa\xC2\xB7s");
   EXPECT_EQ(UnitDisplay("s^-1"), "s\xE2\x81\xBB\xC2\xB9");
   EXPECT_EQ(UnitDisplay("degC"), "\xC2\xB0" "C");
