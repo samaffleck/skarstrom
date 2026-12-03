@@ -873,7 +873,8 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
         mp = f"step[{s['id']}].medium"
         paths = sim._index().by_path
         if f"{mp}.enabled" in paths and sim.get(f"{mp}.enabled"):
-            kind = s["heating_medium"]["temperature_profile"]
+            kind = next((k for k in ("linear", "exponential", "log_linear", "double_exponential")
+                         if f"{mp}.temperature_{k}_end" in paths), "constant")
             values = "".join(f", {f}={_literal(sim, f'{mp}.{f}')}" for f in _MEDIUM_FIELDS if f"{mp}.{f}" in paths)
             w(f"{v}.set_heating_medium(temperature={_profile_src_at(sim, mp, 'temperature', kind)}{values})")
     for rv, names in scoped:

@@ -822,7 +822,7 @@ def test_heating_medium_builds_and_round_trips(temperature):
     evacuation = parts["evacuation"]
     evacuation.set_heating_medium(temperature, heat_transfer_coefficient=250, exchanger_area_per_volume=20,
                                   exchanger_heat_transfer_coefficient=50)
-    view = sim.describe()["steps"][evacuation._index]["heating_medium"]
+    view = sim.deck_view()["steps"][evacuation._index]["heating_medium"]
     assert view["enabled"]
     kind = temperature.kind if isinstance(temperature, sk.Profile) else "constant"
     assert view["temperature_profile"] == kind
@@ -845,7 +845,7 @@ def test_heating_medium_can_be_switched_off():
     feed = parts["feed"]
     feed.set_heating_medium(sk.linear(400, start=300, time=60), heat_transfer_coefficient=100)
     feed.set_heating_medium(enabled=False)
-    assert not sim.describe()["steps"][feed._index]["heating_medium"]["enabled"]
+    assert not sim.deck_view()["steps"][feed._index]["heating_medium"]["enabled"]
     assert "set_heating_medium(" not in sk.to_script(sim)
     with pytest.raises(TypeError, match="unknown heating medium field"):
         feed.set_heating_medium(400, htc=5)
