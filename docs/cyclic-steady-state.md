@@ -144,21 +144,26 @@ The state test and the consecutive-cycles rule were added after Skarstrom 0.3.0 
 
 ## Accelerating the approach to CSS
 
-The approach to CSS is often a slow geometric decay. Setting **CSS acceleration method** to *Aitken (Graves-Morris)* makes the solver extrapolate the end-of-cycle state of the slow fields (loadings, solid and wall temperatures, mole fractions) from three successive cycles towards the fixed point, check the jump in a throwaway integrator, and only then apply it. Pair it with a CSS method, otherwise the run still does every cycle. It never makes a run fail: a jump that does not integrate is skipped, and so is a window of three cycles that is not a geometric decay (the log says *CSS acceleration skipped* and why). In the [Perez 2019 tutorial](perez-2019-vpsa.md) it brought CSS from cycle 94 to 48. The algorithm is described on the [Numerics](numerics.md#cyclic-steady-state-detection-and-acceleration) page.
+The approach to CSS is often a slow geometric decay. Setting **CSS acceleration method** to *Aitken (Graves-Morris)* makes the solver extrapolate the end-of-cycle state of the slow fields (loadings, solid and wall temperatures, mole fractions) from three successive cycles towards the fixed point, check the jump in a throwaway integrator, and only then apply it. Pair it with a CSS method, otherwise the run still does every cycle. It never makes a run fail: a jump that does not integrate is skipped, and so is a window of three cycles that is not a geometric decay (the log says *CSS acceleration skipped* and why). In the [Perez 2019 tutorial](perez-2019-vpsa.md) it brought CSS from cycle 82 to 29. The algorithm is described on the [Numerics](numerics.md#cyclic-steady-state-detection-and-acceleration) page.
 
-*Anderson* moves the same slow fields along a combination of up to four earlier cycle-to-cycle steps instead of one, so it can remove several slowly decaying modes in one jump where Aitken removes one. It jumps at most every other cycle, goes through the same throwaway-integrator check, and skips a jump whose fit would remove less than half of the remaining cycle-to-cycle change. On the shipped decks, with their own CSS settings (cycle of the CSS stop; errors of CO2 purity and recovery at the stop against a long plain run with the CSS check off, cycle 499 for Perez 2019 A and 999 for Perez 2019 E):
+*Anderson* moves the same slow fields along a combination of up to four earlier cycle-to-cycle steps instead of one, so it can remove several slowly decaying modes in one jump where Aitken removes one. It jumps at most every other cycle, goes through the same throwaway-integrator check, and skips a jump whose fit would remove less than half of the remaining cycle-to-cycle change. On the shipped decks, with their own CSS settings (cycle of the CSS stop, 0-based; errors of CO2 purity and recovery at the stop against a long plain run with the CSS check off, cycle 499 for Perez 2019 A, 999 for Perez 2019 E and Haghpanah 2013 Fig. 5):
 
 | Deck | Method | CSS stop | Purity error | Recovery error |
 |---|---|---|---|---|
 | Perez 2019 A | none | 47 | 6.4×10⁻⁷ | 3.1×10⁻⁵ |
-| | Aitken | 32 | 1.5×10⁻⁷ | 1.1×10⁻⁵ |
-| | Anderson | 34 | 1.5×10⁻⁶ | 3.5×10⁻⁵ |
+| | Aitken | 32 | 4.8×10⁻⁸ | 2.0×10⁻⁵ |
+| | Anderson | 31 | 6.8×10⁻⁷ | 2.6×10⁻⁶ |
 | Perez 2019 E | none | 163 | 5.2×10⁻⁵ | 4.9×10⁻⁵ |
-| | Aitken | 53 | 4.2×10⁻⁵ | 4.2×10⁻⁵ |
-| | Anderson | 39 | 1.6×10⁻⁵ | 2.9×10⁻⁵ |
-| Nguyen 2023 X | none | over 800 | | |
-| | Aitken | 548 | | |
-| | Anderson | 190 | | |
+| | Aitken | 38 | 3.1×10⁻⁵ | 1.0×10⁻⁶ |
+| | Anderson | 32 | 3.0×10⁻⁵ | 5.4×10⁻⁵ |
+| Haghpanah 2013 Fig. 5 | none | 86 | 2.4×10⁻⁶ | 2.4×10⁻⁶ |
+| | Aitken | 44 | 2.7×10⁻⁶ | 3.3×10⁻⁶ |
+| | Anderson | 35 | 7.4×10⁻⁷ | 3.7×10⁻⁶ |
+| Nguyen 2023 X | none | 912 | | |
+| | Aitken | 182 | | |
+| | Anderson | 94 | | |
+
+Both methods fit their jump in the norm of the [state test](#state-test): the mole fractions absolute and the loadings scaled by the total loading. Before issue #466 each field was scaled by its own RMS. A component that is absent at the end of the cycle then holds only round-off (N₂ after the evacuation of Haghpanah 2013 Fig. 5: a mole fraction of about 10⁻¹¹), which weighed as much as the bed's real change. The jumps followed the round-off, and on that deck Aitken stopped at cycle 87 and Anderson at 249, against 86 plain. No method jumps after a cycle that passed the single-cycle test of the CSS method: the stopping rule then counts quiet cycles, and the cycle after a jump would fail its test and start the count again.
 
 The long reference runs themselves wander by about 10⁻⁷ (A and E) in purity and 2×10⁻⁶ (A) and 1.3×10⁻⁶ (E) in recovery over their last few hundred cycles. Anderson gains most where the approach to CSS is slow (Perez 2019 E, Nguyen 2023 X); on a deck that already converges in a few dozen cycles (Perez 2019 A) it does about as well as Aitken.
 
@@ -181,7 +186,7 @@ one plain cycle per Krylov vector. The eigenvalues of I − J cluster near 1, ex
 
 **The unknowns** are every differential field of the bed at its cells (loadings, mole fractions, total gas concentration, fluid, solid and wall temperatures), scaled as in the [state test](#state-test). The residual ‖F‖ is the state test's norm: the largest, over the fields, of the RMS scaled change. Unlike Aitken and Anderson, Newton–Krylov also moves the gas concentration and the fluid temperature. Holding them at the run's values made a solve converge in the scratch copy while the run did not: on Perez 2019 A, every following cycle moved by 2×10⁻³ again. The endpoint histories (connected streams, buffer tanks) are held during a solve and updated by the run's own cycles between solves.
 
-**A solve** starts after the fourth cycle, from the end state of that cycle. Each Newton step is damped by the rule of Glover, Papathanasiou and Pini: when some entries would go negative, α is the smallest x_i/(2(x_i − x_i,new)) over them (half the way to zero), otherwise 1. A step is accepted when it reduces ‖F‖; otherwise it is halved once, and if that does not help either, the solve ends. The run then jumps to G of the best iterate. A solve stops at ‖F‖ ≤ 10·reltol, ten times the noise floor of the state norm, or after eight Newton steps. After a converged solve the run continues with plain cycles, and the stopping rule ends it a few cycles later. After a solve that did not converge, Anderson runs for five cycles. The next solve then runs its cycles at reltol/100 and stops at 10 times that. Without a cycle map (a C++ `CoupledSolver` run not started through `Simulation`), the method behaves as Anderson.
+**A solve** starts after the fourth cycle, from the end state of that cycle. Each Newton step is damped by the rule of Glover, Papathanasiou and Pini: when some entries would go negative, α is the smallest x_i/(2(x_i − x_i,new)) over them (half the way to zero), otherwise 1. An entry already within the solve's tolerance of zero (in the scaled state) does not limit the step: it is clipped to zero, which moves the state by less than the tolerance. A component that is absent at the end of the cycle holds only round-off there (N₂ after the evacuation of a CO₂ VSA cycle: a mole fraction of about 10⁻¹¹), and before this rule its entries limited every step to α ≈ 10⁻⁷, so no solve could move (issue #466). A step is accepted when it reduces ‖F‖; otherwise it is halved once, and if that does not help either, the solve ends. The run then jumps to G of the best iterate. A solve stops at ‖F‖ ≤ 10·reltol, ten times the noise floor of the state norm, or after eight Newton steps. After a converged solve the run continues with plain cycles, and the stopping rule ends it a few cycles later. After a solve that did not converge, Anderson runs for five cycles. The next solve then runs its cycles at reltol/100 and stops at 10 times that. Without a cycle map (a C++ `CoupledSolver` run not started through `Simulation`), the method behaves as Anderson.
 
 On the shipped decks, with their own grid, start and CSS rule (cycle equivalents are the logged cycles plus the solve's extra cycles; c is the distance from a long plain reference in multiples of the state tolerance ε = 2×10⁻⁵, as in the [reference check](#verification-against-a-long-reference)):
 
@@ -360,60 +365,62 @@ Each distance is divided by the stop's state tolerance $\varepsilon$ (2×10⁻�
 
 | Deck | Run | CSS stop | $c$ state | $c$ histories | $c$ KPIs |
 |---|---|---|---|---|---|
-| `Illustrative_TSA_13X` | plain | 26 | 0.27 | 0.03 | 0.05 |
-| | Aitken | 20 | 0.03 | 0.003 | 0.002 |
-| | Anderson | 18 | 0.005 | 0.003 | 0.003 |
-| | warm | 18 | 0.26 | 0.03 | 0.05 |
+| `Illustrative_TSA_13X` | plain | 23 | 0.12 | 0.01 | 0.06 |
+| | Aitken | 17 | 0.20 | 0.02 | 0.10 |
+| | Anderson | 18 | 0.02 | 0.002 | 0.01 |
+| | warm | 15 | 0.19 | 0.02 | 0.11 |
 | `Perez2019_A` | plain | 47 | 4.3 | 1.4 | 1.5 |
-| | Aitken | 32 | 1.5 | 0.43 | 0.66 |
-| | Anderson | 34 | 4.1 | 1.1 | 1.6 |
+| | Aitken | 32 | 2.8 | 0.86 | 1.1 |
+| | Anderson | 31 | 0.19 | 0.12 | 0.01 |
 | | warm | 58 | 4.3 | 1.5 | 1.6 |
 | `Perez2019_E` | plain | 163 | 27 | 6.3 | 2.6 |
-| | Aitken | 53 | 21 | 4.7 | 2.3 |
-| | Anderson | 39 | 9.6 | 2.2 | 1.3 |
+| | Aitken | 38 | 19 | 4.0 | 1.5 |
+| | Anderson | 32 | 11 | 2.7 | 2.9 |
 | | warm | 214 | 26 | 6.3 | 2.6 |
-| `Nguyen2023_Exp_I` | plain | 36 | 2.1 | 0.38 | 0.25 |
-| | Aitken | 22 | 2.0 | 0.36 | 0.24 |
-| | Anderson | 18 | 1.1 | 0.13 | 0.43 |
-| | warm | 41 | 2.2 | 0.41 | 0.20 |
-| `Nguyen2023_Exp_VI` | plain | 79 | 7.4 | 2.5 | 0.14 |
-| | Aitken | 35 | 3.2 | 1.2 | 0.15 |
-| | Anderson | 33 | 3.3 | 1.1 | 0.08 |
-| | warm | 81 | 7.0 | 2.4 | 0.40 |
-| `Vysyaraju2024_PSA_exp1` (no KPI configured) | plain | 72 | 5.7 | 1.2 | — |
-| | Aitken | 72 | 7.2 | 1.2 | — |
-| | Anderson | 59 | 1.3 | 0.43 | — |
-| | warm | 72 | 5.8 | 1.0 | — |
-| `Ward2024` | plain | 153 | 21 | 1.4 | 0.42 |
-| | Aitken | 125 | 16 | 1.1 | 0.64 |
-| | Anderson | 102 | 14 | 0.77 | 0.56 |
-| | warm | 150 | 21 | 1.4 | 0.41 |
-| `FiveStepProductPurge` (no KPI configured; run with the per-component rule) | plain | 94 | 9.2 | 1.4 | — |
-| | Aitken | 65 | 4.6 | 0.66 | — |
-| | Anderson | 48 | 2.4 | 0.37 | — |
-| | warm | 87 | 9.3 | 1.4 | — |
+| `Nguyen2023_Exp_I` | plain | 35 | 2.5 | 0.47 | 0.30 |
+| | Aitken | 20 | 2.3 | 0.42 | 0.20 |
+| | Anderson | 20 | 0.45 | 0.08 | 0.07 |
+| | warm | 41 | 2.2 | 0.40 | 0.27 |
+| `Nguyen2023_Exp_VI` | plain | 74 | 7.2 | 2.4 | 0.53 |
+| | Aitken | 29 | 1.1 | 0.17 | 0.39 |
+| | Anderson | 23 | 7.2 | 1.4 | 2.4 |
+| | warm | 78 | 7.2 | 2.4 | 0.53 |
+| `Vysyaraju2024_PSA_exp1` (no KPI configured) | plain | 72 | 5.8 | 1.2 | — |
+| | Aitken | 61 | 6.1 | 1.5 | — |
+| | Anderson | 59 | 0.56 | 0.26 | — |
+| | warm | 70 | 7.3 | 1.6 | — |
+| `Ward2024` | plain | 150 | 20 | 1.4 | 0.38 |
+| | Aitken | 123 | 19 | 1.4 | 0.36 |
+| | Anderson | 104 | 20 | 1.4 | 0.37 |
+| | warm | 147 | 21 | 1.4 | 0.38 |
+| `FiveStepProductPurge` (no KPI configured; run with the per-component rule) | plain | 95 | 9.0 | 1.2 | — |
+| | Aitken | 44 | 2.9 | 0.55 | — |
+| | Anderson | 43 | 12 | 1.3 | — |
+| | warm | 88 | 8.9 | 1.4 | — |
+
+Measured 2026-12-03, after the fix to the acceleration norm (#466).
 
 Reference drifts, as multiples of $\varepsilon$ (state / histories / KPIs):
 
 | Deck | Drift |
 |---|---|
-| `Illustrative_TSA_13X` | 0.004 / 0.005 / 0.004 |
-| `Perez2019_A` | 0.002 / 0.024 / 0.027 |
-| `Perez2019_E` | 0.23 / 0.09 / 0.34 |
-| `Nguyen2023_Exp_I` | 0.02 / 0.006 / 0.001 |
-| `Nguyen2023_Exp_VI` | 0.04 / 0.05 / 0.02 |
-| `Vysyaraju2024_PSA_exp1` | 0.17 / 0.17 / — |
-| `Ward2024` | 0.05 / 0.005 / 0.005 |
-| `FiveStepProductPurge` | 0.009 / 0.18 / — |
+| `Illustrative_TSA_13X` | 0.008 / 0.004 / 0.01 |
+| `Perez2019_A` | 0.002 / 0.01 / 0.02 |
+| `Perez2019_E` | 0.12 / 0.24 / 0.04 |
+| `Nguyen2023_Exp_I` | 0.02 / 0.009 / 0.002 |
+| `Nguyen2023_Exp_VI` | 0.02 / 0.07 / 0.02 |
+| `Vysyaraju2024_PSA_exp1` | 0.57 / 0.36 / — |
+| `Ward2024` | 0.05 / 0.005 / 0.001 |
+| `FiveStepProductPurge` | 0.02 / 0.08 / — |
 
-A $c$ below the drift is at the reference's resolution. That applies to the smallest TSA figures and to Anderson's KPIs on `Perez2019_E`.
+A $c$ below the drift is at the reference's resolution. That applies to the smallest TSA figures.
 
 What the table shows:
 
-- **Every stop is at the reference's CSS, within the bound.** None is near $c = 100$. The furthest are the plain and warm stops of the slowly converging decks: `Perez2019_E` ($c$ 27) and `Ward2024` (21). With a geometric approach of rate $\rho$, the error left at a stop is about $\varepsilon\rho/(1-\rho)$ (see [What the defaults deliver](#what-the-defaults-deliver)), so a slow deck stops further away. Lower `css.state_tolerance` for such a deck when the state itself matters.
+- **Every stop is at the reference's CSS, within the bound.** None is near $c = 100$. The furthest are the plain and warm stops of the slowly converging decks: `Perez2019_E` ($c$ 27) and `Ward2024` (20). With a geometric approach of rate $\rho$, the error left at a stop is about $\varepsilon\rho/(1-\rho)$ (see [What the defaults deliver](#what-the-defaults-deliver)), so a slow deck stops further away. Lower `css.state_tolerance` for such a deck when the state itself matters.
 - **The bed state is the strictest measure.** The KPIs settle before the loadings do: on `Perez2019_E` the plain stop's loadings are 27 ε from the reference, its KPIs 2.6 ε.
-- **Anderson ends closest on the slow decks.** On `Perez2019_E` it stops at cycle 39 within 9.6 ε, where the plain run needs 163 cycles and ends 27 ε away. Aitken stops sooner than the plain run on most decks and ends as close or closer, except on `Vysyaraju2024_PSA_exp1` (same stop, slightly further).
-- **A warm start from a perturbed state reaches the same CSS as the plain run**, with practically the same $c$.
+- **Both acceleration methods stop sooner than the plain run on every deck, within the same bound.** On `Perez2019_E` Anderson stops at cycle 32 within 11 ε and Aitken at 38 within 19 ε, where the plain run needs 163 cycles and ends 27 ε away. Anderson ends much closer than the plain run on `Perez2019_A`, `Nguyen2023_Exp_I` and `Vysyaraju2024_PSA_exp1`; on `Nguyen2023_Exp_VI` and `FiveStepProductPurge` it ends about as far as the plain run, and Aitken ends closer.
+- **A warm start from a perturbed state reaches the same CSS as the plain run**, with about the same $c$.
 
 **Decks left out.** The test runs eight of the example decks. The others are left out:
 
@@ -497,7 +504,7 @@ Every start is compared with the shipped start's CSS, using the [same distances]
 What the table shows:
 
 - **Every start reaches the same steady state.** No deck has a second CSS.
-- **The starts fall into two groups, each about as far from the shipped start as the plain stop is from the [long reference](#verification-against-a-long-reference).** Stops that approach the CSS from the same side as the shipped start end close to it. Stops from the other side end about twice the reference distance away. On `Perez2019_E` the clean, hot, hot-deck and shipped starts are 53 ε apart; the plain stop is 27 ε from the reference. The cold, cold-deck and neighbour starts are within 0.5 ε. On `Ward2024` the feed, cold and cold-deck starts are 41–43 ε away; the plain stop is 21 ε from the reference.
+- **The starts fall into two groups, each about as far from the shipped start as the plain stop is from the [long reference](#verification-against-a-long-reference).** Stops that approach the CSS from the same side as the shipped start end close to it. Stops from the other side end about twice the reference distance away. On `Perez2019_E` the clean, hot, hot-deck and shipped starts are 53 ε apart; the plain stop is 27 ε from the reference. The cold, cold-deck and neighbour starts are within 0.5 ε. On `Ward2024` the feed, cold and cold-deck starts are 41–43 ε away; the plain stop is 20 ε from the reference.
 - **Editing the deck's initial temperature changes only the start.** Each deck's hot-deck and cold-deck starts end on the same side of the CSS as its hot and cold warm starts, at distances from the shipped start that agree with theirs to about 1 ε.
 - **In the KPIs the largest difference between starts is 5.2 ε** (`Perez2019_E`), about 1.0×10⁻⁴ in purity or recovery.
 - **The neighbour start helps most on the slow deck.** `Perez2019_E` from `Perez2019_D1`'s CSS stops at cycle 136 instead of 163, within 0.2 ε of the shipped start's CSS.

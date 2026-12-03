@@ -193,6 +193,20 @@ namespace adsim {
     EXPECT_DOUBLE_EQ(GloverDamping({0.0, 1.0}, {-1.0, 0.0}), 1.0);       // already at zero: ignored
   }
 
+  // An entry within the floor of zero in the scaled norm (a component absent
+  // at the end of the cycle: y ~ 1e-11) is left to the projection's clipping.
+  // Without the floor it limited every step to alpha ~ 1e-7 and the solves on
+  // Haghpanah2013_Fig5Benchmark could not move (issue #466).
+  TEST(NewtonKrylov, GloverDampingIgnoresEntriesWithinTheFloorOfZero) {
+    const std::vector<double> x{1e-11, 1.0}, d{-1e-4, -0.5};
+    EXPECT_NEAR(GloverDamping(x, d), 5e-8, 1e-20);                      // the round-off entry rules
+    const std::vector<double> w{1.0, 1.0};
+    EXPECT_DOUBLE_EQ(GloverDamping(x, d, &w, 1e-5), 1.0);               // ignored; nothing else goes negative
+    EXPECT_DOUBLE_EQ(GloverDamping(x, {-1e-4, -4.0}, &w, 1e-5), 0.125);  // the others still limit
+    const std::vector<double> heavy{1e7, 1.0};                          // scaled, x0 is 1e-4 > floor
+    EXPECT_NEAR(GloverDamping(x, d, &heavy, 1e-5), 5e-8, 1e-20);
+  }
+
   // ---- the fixed-point solver on a synthetic cycle map ---------------------
 
   // G(x) = x* + J (x - x*) + c (x - x*)^2 (elementwise), with J symmetric,

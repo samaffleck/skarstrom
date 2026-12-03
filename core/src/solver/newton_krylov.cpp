@@ -114,11 +114,15 @@ namespace adsim {
     return dominant;
   }
 
-  double GloverDamping(const std::vector<double>& x, const std::vector<double>& d) {
+  double GloverDamping(const std::vector<double>& x, const std::vector<double>& d,
+                       const std::vector<double>* weights, double floor) {
     double alpha = 1.0;
     const size_t n = std::min(x.size(), d.size());
+    const bool weighted = weights && weights->size() >= n;
     for (size_t i = 0; i < n; ++i) {
-      if (x[i] > 0.0 && x[i] + d[i] < 0.0) alpha = std::min(alpha, 0.5 * x[i] / (-d[i]));
+      if (!(x[i] > 0.0) || !(x[i] + d[i] < 0.0)) continue;
+      if (weighted && (*weights)[i] * x[i] <= floor) continue;  // clipped by the projection
+      alpha = std::min(alpha, 0.5 * x[i] / (-d[i]));
     }
     return alpha;
   }
@@ -211,7 +215,7 @@ namespace adsim {
 
       std::vector<double> d(n);
       for (size_t i = 0; i < n; ++i) d[i] = gm.x[static_cast<Eigen::Index>(i)] / weights[i];
-      double alpha = options.nonnegative ? GloverDamping(x, d) : 1.0;
+      double alpha = options.nonnegative ? GloverDamping(x, d, &weights, options.tolerance) : 1.0;
 
       bool accepted = false;
       std::vector<double> xn(n), gn;

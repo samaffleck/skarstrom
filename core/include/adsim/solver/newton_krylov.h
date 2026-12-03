@@ -34,7 +34,12 @@
 //    accurately than the stopping test needs).
 //  * Damping (Glover, Papathanasiou and Pini): when some entries would go
 //    negative, alpha = min over those entries of x_i / (2 (x_i - x_i^new)),
-//    i.e. half the step to zero; otherwise alpha = 1.
+//    i.e. half the step to zero; otherwise alpha = 1. An entry already
+//    within the tolerance of zero (scaled, w_i x_i <= tolerance) does not
+//    limit the step: the projection clips it, which moves the iterate by
+//    less than the tolerance. Without that, an entry at round-off (a
+//    component absent at the end of the cycle, y ~ 1e-11) limited every step
+//    to alpha ~ 1e-7, and the solve could not move (issue #466).
 //  * A step is accepted when it reduces the residual norm. Otherwise the step
 //    is halved once; if that does not reduce it either, the solve ends there
 //    (the caller falls back to another method).
@@ -78,8 +83,10 @@ namespace adsim {
   // The damping factor of a step d from x, for entries that must stay
   // non-negative: min over {i : x_i + d_i < 0} of x_i / (2 (-d_i)), else 1.
   // Entries with x_i <= 0 already are ignored (they cannot be halved towards
-  // zero; the caller clips them).
-  double GloverDamping(const std::vector<double>& x, const std::vector<double>& d);
+  // zero; the caller clips them). With weights, so are the entries with
+  // w_i x_i <= floor (already within floor of zero in the scaled norm).
+  double GloverDamping(const std::vector<double>& x, const std::vector<double>& d,
+                       const std::vector<double>* weights = nullptr, double floor = 0.0);
 
   struct FixedPointNewtonOptions {
     // Stop when norm(F) <= tolerance.
