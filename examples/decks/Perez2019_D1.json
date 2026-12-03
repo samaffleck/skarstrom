@@ -1058,7 +1058,7 @@
                                                     ],
                                                     "Boundary_Connection": {
                                                         "Connection_Type": 1,
-                                                        "Pair_ID": 2
+                                                        "Pair_ID": 3
                                                     },
                                                     "Buffer_Tank_Source": {
                                                         "Active": false,
@@ -2157,7 +2157,7 @@
                                 },
                                 "Boundary_Condition_Connection": {
                                     "Connection_Type": 1,
-                                    "Pair_ID": 2
+                                    "Pair_ID": 3
                                 },
                                 "Pump": {
                                     "polymorphic_id": 15,
