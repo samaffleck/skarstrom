@@ -38,6 +38,10 @@ Ten experiments from the paper. Experiments I–V are the basic four-step cycle
 ## Key parameters
 
 - Adsorbent: CALF-20; setup in `SetUpNguyen2023()` (see `nguyen_2023.h`).
+- Gas holdup: the decks hold gas in the total voidage, with particle voidage
+  ε_p = 0.35 (`adsorbent[1].particle_void_fraction`). This was not audited
+  against the paper's balances, because the paper was not accessible. The
+  Perez 2019 decks of the same group hold gas in the bed voids only (#166).
 - Competitive (extended) DSL with the SI Table S1 parameters (N₂ equal-energy
   scheme); the deck used the non-competitive form until the validation change.
 - Table 1 is internally inconsistent (36 g at ρ_p = 570 kg/m³ and ε = 0.4 does

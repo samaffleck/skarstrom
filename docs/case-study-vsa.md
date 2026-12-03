@@ -76,7 +76,7 @@ A plant valve does not open in an instant. Actuated valves have a stroke time, a
 | Deck | Valve | `valve_ramp_start` | `valve_ramp_time` | Effect at the base point |
 |---|---|---|---|---|
 | Four-step | Feed header | 0.1 | 20 s | Approach to fluidisation in pressurisation 3.62 → 0.95. Pressure drop 14.1 → 3.7 kPa m⁻¹. The bed still comes within 2 % of 1 bar after 31.7 s of its 99 s step |
-| LPP | Both ends of the LPP valve | 0.2 | 8 s | Pressure drop in the LPP step 16.2 → 5.7 kPa m⁻¹ (its approach to fluidisation was already 0.3: the LPP enters from the top). The bed ends the step at 99.84 kPa, 1.4 % below the validated deck |
+| LPP | Both ends of the LPP valve | 0.2 | 8 s | Pressure drop in the LPP step 16.2 → 5.7 kPa m⁻¹ (its approach to fluidisation was already 0.3: the LPP enters from the top). The bed ends the step at 99.86 kPa, 1.4 % below the validated deck |
 
 The start opening sets the peak: at the base C<sub>v</sub>, an opening of 0.1 gives 0.95 and 0.2 gives 1.39, whatever the ramp time from 20 to 30 s. The ramp time sets how soon the bed fills. Both are decision variables of the optimisation.
 
@@ -100,16 +100,16 @@ At cyclic steady state (this engine version, 80 cells; specific energy = vacuum-
 | Quantity | `Perez2019_A` | Base | `Perez2019_D1` | Base LPP |
 |---|---|---|---|---|
 | Cycle time | 205 s | 297 s | 360 s | 433.5 s |
-| Blowdown: time / end pressure | 19 s / 7.21 kPa | 20.3 s / 7.19 kPa (−0.2 %) | 21 s / 8.16 kPa | 33.7 s / 8.08 kPa (−1.0 %) |
-| Evacuation: time / end pressure | 57 s / 4.00 kPa | 78.7 s / 4.01 kPa (+0.4 %) | 167 s / 3.11 kPa | 110.8 s / 3.12 kPa (+0.0 %) |
-| Pressurisation: time / end pressure | 30 s / 99.98 kPa | 99 s / 100.00 kPa (within 2 % after 31.7 s) | 27.5 s / 101.30 kPa | 27.5 s / 99.84 kPa (−1.4 %, within 2 % after 19.6 s) |
-| CO₂ purity | 99.55 % | 99.57 % | 94.08 % | 94.36 % |
-| CO₂ recovery | 60.1 % | 59.5 % | 89.5 % | 89.3 % |
-| Productivity, 10⁻⁵ kg kg⁻¹ s⁻¹ | 3.68 | 2.53 | 1.56 | 1.29 |
-| Specific energy, MJ kg⁻¹ | 0.752 | 0.743 | 0.821 | 0.810 |
-| Cyclic steady state | cycle 48 | cycle 49, 43 s | cycle 92 | cycle 101, 59 s |
+| Blowdown: time / end pressure | 19 s / 7.21 kPa | 20.3 s / 7.19 kPa (−0.2 %) | 21 s / 8.16 kPa | 33.7 s / 7.94 kPa (−2.7 %) |
+| Evacuation: time / end pressure | 57 s / 4.00 kPa | 78.7 s / 3.99 kPa (−0.2 %) | 167 s / 3.11 kPa | 110.8 s / 3.14 kPa (+0.8 %) |
+| Pressurisation: time / end pressure | 30 s / 99.98 kPa | 99 s / 100.00 kPa (within 2 % after 31.8 s) | 27.5 s / 101.30 kPa | 27.5 s / 99.86 kPa (−1.4 %, within 2 % after 19.4 s) |
+| CO₂ purity | 99.55 % | 99.52 % | 94.08 % | 94.50 % |
+| CO₂ recovery | 60.1 % | 59.3 % | 89.5 % | 88.7 % |
+| Productivity, 10⁻⁵ kg kg⁻¹ s⁻¹ | 3.68 | 2.52 | 1.56 | 1.29 |
+| Specific energy, MJ kg⁻¹ | 0.752 | 0.746 | 0.821 | 0.817 |
+| Cyclic steady state | cycle 48 | cycle 49, 39 s | cycle 92 | cycle 94, 56 s |
 
-Purity, recovery and specific energy agree with the validated decks to within 0.6 points and 1.4 %. The productivity is lower because the n-bed schedule makes the cycle longer: the feed time is the paper's, but the evacuation and pressurisation get a full third of the cycle each. The LPP pressurisation ends just below the feed bed's pressure, at 99.8 kPa. The validated deck pressurises to 1 atm while its feed vents to 1 bar.
+Purity, recovery and specific energy agree with the validated decks to within 0.9 points and 0.8 %. On this engine version the LPP blowdown ends at 7.94 kPa, 2.7 % below the validated deck and outside the 2 % tolerance of the device settings below: the settings were solved on an earlier engine version and have not been solved again. The productivity is lower because the n-bed schedule makes the cycle longer: the feed time is the paper's, but the evacuation and pressurisation get a full third of the cycle each. The LPP pressurisation ends just below the feed bed's pressure, at 99.9 kPa. The validated deck pressurises to 1 atm while its feed vents to 1 bar.
 
 ## The constraint parameters
 
@@ -206,18 +206,18 @@ A candidate is feasible when every margin is zero or more. Each margin is normal
 | Converged | The run reached cyclic steady state and `result.healthy` is true | `RunResult` |
 | No outlet backflow (`--backflow-constraint`) | Gas in through an unconnected outlet ≤ 0.1 % of the cycle feed | `sim.operating_limits()` (`outlet_backflow` warning) |
 
-The operating-limit values are those at the logged times. A peak between two log points is not seen. The backflow is always recorded. It is not enforced by default: the LPP base deck itself draws 12.4 % of its cycle feed back in through the Feed 1 vent at cyclic steady state, so every LPP candidate would be infeasible. That is a known issue of the connected LPP valves ([#241](https://github.com/samaffleck/skarstrom/issues/241)), not of the deck; the backflow becomes a default constraint when it is fixed. The vacuum floor is a constraint on the result, not a limit of the pump model.
+The operating-limit values are those at the logged times. A peak between two log points is not seen. The backflow is always recorded. It is not enforced by default: the LPP base deck itself draws 12.3 % of its cycle feed back in through the Feed 1 vent at cyclic steady state, so every LPP candidate would be infeasible. With an unchecked vent, the vent back-feeds the light-product draw (see [Connecting Beds](connecting-beds.md#pressure-order-through-a-connection)); with a checked vent the draw must come from the producing bed. The vacuum floor is a constraint on the result, not a limit of the pump model.
 
 The base points are infeasible. The table gives their values (`--base-only`):
 
 | Constraint | `Perez2019_CaseStudy_Base` | `Perez2019_CaseStudy_Base_LPP` |
 |---|---|---|
-| Purity ≥ 95 % | 99.6 % | 94.4 % (fails) |
-| Recovery ≥ 90 % | 59.5 % (fails) | 89.3 % (fails) |
-| Approach to fluidisation ≤ 1 | 0.98, evacuation (0.95 in pressurisation; 3.62 without the ramp) | 0.30 |
-| Pressure drop ≤ 10 kPa m⁻¹ | 3.7 kPa m⁻¹, pressurisation (14.1 without the ramp) | 5.7 kPa m⁻¹, LPP from the top (16.2 without the ramp) |
+| Purity ≥ 95 % | 99.5 % | 94.5 % (fails) |
+| Recovery ≥ 90 % | 59.3 % (fails) | 88.7 % (fails) |
+| Approach to fluidisation ≤ 1 | 0.98, evacuation (0.95 in pressurisation; 3.62 without the ramp) | 0.33, evacuation |
+| Pressure drop ≤ 10 kPa m⁻¹ | 3.8 kPa m⁻¹, pressurisation (14.1 without the ramp) | 5.8 kPa m⁻¹, LPP from the top (16.2 without the ramp) |
 | Lowest vacuum pressure ≥ 10 kPa | 3.9 kPa (fails) | 3.1 kPa (fails) |
-| Outlet backflow (recorded) | 0 | 12.4 % of the feed |
+| Outlet backflow (recorded) | 0 | 12.3 % of the feed |
 
 In the feed step the pressure drop is about 0.6 kPa m⁻¹. The pressure-drop bound acts on the pressurisation transients, where a valve opens onto an evacuated bed. With the opening ramps, both base points meet the fluidisation and pressure-drop constraints. They fail the vacuum floor and the targets.
 
@@ -230,13 +230,13 @@ In the feed step the pressure drop is about 0.6 kPa m⁻¹. The pressure-drop bo
 
 ### The three fronts
 
-One run of the six studies on a 4-core machine (2026-11-09, seed 1, warm starts on), with the opening ramps as decision variables. The `purity` studies had a population of 24 and ran 25 generations, the `energy` studies 24 and 20, the `--unconstrained` studies 16 and 15. That is 2640 runs in total, three times the 844 runs of an earlier search without the ramps, in about 4.8 hours. 2573 runs reached cyclic steady state. Each front below takes every converged evaluation of the deck, whatever its study, that satisfies the constraints named (`--summary`). The searches are still shorter than the paper's 4800 evaluations per front, so the fronts are lower bounds on what is possible.
+The six studies ran on a 4-core machine (seed 1, warm starts on), with the opening ramps as decision variables. The `purity` studies had a population of 24 and ran 25 generations, the `energy` studies 24 and 20, the `--unconstrained` studies 16 and 15: 1320 runs per deck, three times the 844 runs of an earlier search without the ramps. The four-step studies ran on 2026-11-09. The LPP studies ran again on 2026-12-03 (`--deck Base_LPP`), after the LPP deck's vents gained N₂ as their backflow gas and its Feed 1 top node began to mix the back-fed gas into the LPP valve; 1270 of the 1320 LPP runs reached cyclic steady state; they took 9.1 hours of run time on 4 workers. Each front below takes every converged evaluation of the deck, whatever its study, that satisfies the constraints named (`--summary`). The searches are still shorter than the paper's 4800 evaluations per front, so the fronts are lower bounds on what is possible.
 
 | Front (purity / recovery, %) | Four-step | LPP |
 |---|---|---|
 | Paper (Table 3, the paper's model) | A 99.3 / 60.0, B 95.2 / 64.1, C1 83.4 / 68.2 | D1 96.1 / 86.8, E 90.4 / 91.1, F 79.9 / 94.6 |
-| Unconstrained (CSS and run health only) | 99.6 / 80.2, 98.0 / 88.4, 97.1 / 90.3, 93.0 / 93.4, 84.8 / 96.0 | 98.8 / 88.4, 95.3 / 88.7, 94.7 / 93.9, 85.2 / 95.0 |
-| Plant limits (fluidisation, pressure drop, 10 kPa floor) | 80.1 / 21.8, 72.9 / 26.0, 56.6 / 33.8, 45.1 / 39.2 | 89.2 / 13.9, 83.7 / 38.2, 60.2 / 59.8, 53.5 / 85.2 |
+| Unconstrained (CSS and run health only) | 99.6 / 80.2, 98.0 / 88.4, 97.1 / 90.3, 93.0 / 93.4, 84.8 / 96.0 | 99.8 / 85.6, 99.3 / 91.1, 98.8 / 92.5, 88.4 / 93.9, 80.8 / 96.0 |
+| Plant limits (fluidisation, pressure drop, 10 kPa floor) | 80.1 / 21.8, 72.9 / 26.0, 56.6 / 33.8, 45.1 / 39.2 | 90.0 / 19.0, 80.2 / 30.1, 57.3 / 68.7, 54.8 / 87.7 |
 | Earlier search without the ramps, plant limits | 83.1 / 8.5, 57.4 / 13.8, 47.2 / 14.5 | 84.1 / 11.5, 80.5 / 47.8, 53.1 / 57.4 |
 
 At the purity of each paper point, the best recovery on each front:
@@ -246,28 +246,28 @@ At the purity of each paper point, the best recovery on each front:
 | A (99.3 %) | 60.0 % | 83.7 % | not reached |
 | B (95.2 %) | 64.1 % | 91.3 % | not reached |
 | C1 (83.4 %) | 68.2 % | 96.0 % | not reached |
-| D1 (96.1 %) | 86.8 % | 88.4 % | not reached |
-| E (90.4 %) | 91.1 % | 94.4 % | not reached |
-| F (79.9 %) | 94.6 % | 96.4 % | 39.8 % |
+| D1 (96.1 %) | 86.8 % | 92.5 % | not reached |
+| E (90.4 %) | 91.1 % | 92.5 % | not reached |
+| F (79.9 %) | 94.6 % | 96.0 % | 30.1 % |
 
 The cost of each practical constraint, alone and together, over the same evaluations (`constraint_cost.csv`):
 
 | Constraints applied | Four-step: best recovery at 95 % purity | Four-step: best purity at 90 % recovery | LPP: best recovery at 95 % purity | LPP: best purity at 90 % recovery |
 |---|---|---|---|---|
-| None | 91.3 % | 97.1 % | 89.3 % | 94.7 % |
-| Approach to fluidisation ≤ 1 | 84.2 % | 83.9 % | 89.3 % | 94.7 % |
-| Pressure drop ≤ 10 kPa m⁻¹ | 89.7 % | 94.4 % | 89.3 % | 94.7 % |
-| Evacuation ≥ 10 kPa | none reaches 95 % | none reaches 90 % | none reaches 95 % | 45.8 % |
-| All three | none reaches 95 % | none reaches 90 % | none reaches 95 % | 45.8 % |
+| None | 91.3 % | 97.1 % | 92.5 % | 99.3 % |
+| Approach to fluidisation ≤ 1 | 84.2 % | 83.9 % | 90.0 % | 95.2 % |
+| Pressure drop ≤ 10 kPa m⁻¹ | 89.7 % | 94.4 % | 92.5 % | 99.3 % |
+| Evacuation ≥ 10 kPa | none reaches 95 % | none reaches 90 % | none reaches 95 % | 44.8 % |
+| All three | none reaches 95 % | none reaches 90 % | none reaches 95 % | 44.8 % |
 
-- **Unconstrained, the devices pass every paper point.** The three-bed schedule gives the evacuation a full third of the cycle. The four-step deck reaches 97.1 % purity at 90.3 % recovery, which meets both targets. It evacuates to about 1 kPa, and its pumps lift the bed (approach to fluidisation 4.3). The LPP deck comes within 0.3 points of the purity target (94.7 / 93.9) or 1.3 points of the recovery target (95.3 / 88.7), at 2–3 kPa.
-- **With the plant limits, no design meets 95 % purity and 90 % recovery.** None of the 606 evaluations that meet every practical constraint reaches both targets. The `energy` studies therefore have no feasible point. Their output is the candidate closest to the targets: four-step 79.5 / 22.5 at 155 kWh t⁻¹, LPP 50.9 / 88.9 at 109 kWh t⁻¹.
-- **The ramps open the fluidisation and pressure-drop constraints.** With the opening ramp, both constraints cost at most 7 points of recovery (the four-step deck's fluidisation, at 95 % purity), and nothing on the LPP deck. The plant-limit fronts moved up against the earlier search: four-step from 57.4 / 13.8 to 72.9 / 26.0 and 80.1 / 21.8, LPP to 53.5 / 85.2 from 53.1 / 57.4. The four-step designs on the plant-limit front open the feed-header valve from 2–7 % of its C<sub>v</sub>. The LPP designs mostly open their valve almost fully at once: the LPP enters from the top, where it does not lift the bed.
-- **The 10 kPa floor is the constraint that decides.** Every point of the plant-limit fronts ends its evacuation within 0.9 kPa of the floor. At 10 kPa, 13X still holds much of its CO₂, so the working capacity collapses and the N₂ co-adsorbed in the feed step is not cleared. The floor alone removes every design at 95 % purity on both decks.
+- **Unconstrained, the devices pass every paper point.** The three-bed schedule gives the evacuation a full third of the cycle. Both decks meet both targets. The four-step deck reaches 97.1 % purity at 90.3 % recovery; it evacuates to about 1 kPa, and its pumps lift the bed (approach to fluidisation 4.3). The LPP deck reaches 99.3 % purity at 91.1 % recovery and 98.8 / 92.5; it evacuates to about 1.5 kPa, at an approach to fluidisation of 1.2.
+- **With the plant limits, no design meets 95 % purity and 90 % recovery.** None of the 832 evaluations that meet every practical constraint (364 four-step, 468 LPP) reaches both targets. The `energy` studies therefore have no feasible point. Their output is the candidate closest to the targets: four-step 79.5 / 22.5 at 155 kWh t⁻¹, LPP 54.8 / 87.7 at 121 kWh t⁻¹.
+- **The ramps open the fluidisation and pressure-drop constraints.** With the opening ramp, both constraints cost at most 7 points of recovery (the four-step deck's fluidisation, at 95 % purity), and at most 2.5 points on the LPP deck (its fluidisation; its pressure drop costs nothing). The plant-limit fronts moved up against the earlier search: four-step from 57.4 / 13.8 to 72.9 / 26.0 and 80.1 / 21.8, LPP to 54.8 / 87.7 and 57.3 / 68.7 from 53.1 / 57.4. The four-step designs on the plant-limit front open the feed-header valve from 2–7 % of its C<sub>v</sub>. Most LPP designs on the plant-limit front also open the LPP valve slowly, from about 5 % of its C<sub>v</sub> over about 8 s.
+- **The 10 kPa floor is the constraint that decides.** Every point of the plant-limit fronts ends its evacuation within 1.8 kPa of the floor. At 10 kPa, 13X still holds much of its CO₂, so the working capacity collapses and the N₂ co-adsorbed in the feed step is not cleared. The floor alone removes every design at 95 % purity on both decks.
 
 ### What the laboratory column cannot reach
 
-Under the practical constraints, the laboratory column of this case study (0.3 m of 13X, one vacuum pump, three beds on a 3-bed schedule) does not reach 95 % purity and 90 % recovery together. The best constrained designs are about 89 % purity at 14 % recovery and 54 % purity at 85 % recovery. The fluidisation and pressure-drop limits are met by slow-opening valves at little cost. The vacuum floor is not: the purity–recovery targets need an evacuation to 1–3 kPa, which is what the paper and the unconstrained search use.
+Under the practical constraints, the laboratory column of this case study (0.3 m of 13X, one vacuum pump, three beds on a 3-bed schedule) does not reach 95 % purity and 90 % recovery together. The best constrained designs are about 90 % purity at 19 % recovery and 55 % purity at 88 % recovery. The fluidisation and pressure-drop limits are met by slow-opening valves at little cost. The vacuum floor is not: the purity–recovery targets need an evacuation to 1–3 kPa, which is what the paper and the unconstrained search use.
 
 These directions could change that. They are not results of this study:
 
@@ -275,7 +275,7 @@ These directions could change that. They are not results of this study:
 - **Pilot scale.** A longer column, a larger diameter and a real header change the ratio of the void and pipe volumes to the bed, the heat transfer through the wall and the pressure drop per metre. All three move the trade-off between the floor and the working capacity.
 - **More beds or more steps.** A heavy reflux, a pressure equalisation or a second stage concentrates the CO₂ without a deeper vacuum. The paper's LPP cycle is one such step. Two-stage processes are the common answer for 95/90 at a moderate vacuum.
 
-The summary tables are in [`examples/case_study_results/`](https://github.com/samaffleck/skarstrom/tree/main/examples/case_study_results): `fronts.csv` (the paper points and the two fronts, with the decision variables), `constraint_cost.csv`, `paper.csv`, `best.csv` and `counts.csv`. The full results file (2640 rows) is 1.4 MB, so it is not committed. The notebook [`examples/notebooks/case_study_vsa.ipynb`](https://github.com/samaffleck/skarstrom/blob/main/examples/notebooks/case_study_vsa.ipynb) plots the three fronts from `fronts.csv`.
+The summary tables are in [`examples/case_study_results/`](https://github.com/samaffleck/skarstrom/tree/main/examples/case_study_results): `fronts.csv` (the paper points and the two fronts, with the decision variables), `constraint_cost.csv`, `paper.csv`, `best.csv` and `counts.csv`. The full results files (1320 rows per deck, 1.4 MB together) are not committed. The LPP rows of the summary tables come from the 2026-12-03 re-run, written with `--summary` from its own results file; the four-step rows are those of 2026-11-09. The notebook [`examples/notebooks/case_study_vsa.ipynb`](https://github.com/samaffleck/skarstrom/blob/main/examples/notebooks/case_study_vsa.ipynb) plots the three fronts from `fronts.csv`.
 
 The warm starts reduced the work by about half. A warm-started candidate ran 38 cycles to CSS on average, against 68 for the cold starts (23 s against 50 s of wall time).
 
