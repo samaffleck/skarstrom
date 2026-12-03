@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <type_traits>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -38,6 +39,7 @@
 #include "adsim/solver/cyclic_steady_state.h"
 #include "adsim/solver/isotherm_fit.h"
 #include "adsim/solver/optimisation.h"
+#include "adsim/solver/outlet_condensation.h"
 #include "adsim/solver/parameterisation.h"
 #include "adsim/solver/sensitivity.h"
 #include "adsim/solver/state_cache.h"
@@ -1065,6 +1067,36 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("external_governs", &adsim::WallDesignResult::external_governs)
       .def_readonly("thick_shell", &adsim::WallDesignResult::thick_shell);
 
+  py::class_<adsim::OutletCondensationResult>(m, "OutletCondensation")
+      .def_readonly("component", &adsim::OutletCondensationResult::component)
+      .def_readonly("cycle", &adsim::OutletCondensationResult::cycle)
+      .def_readonly("step", &adsim::OutletCondensationResult::step)
+      .def_readonly("stream", &adsim::OutletCondensationResult::stream)
+      .def_readonly("pressure", &adsim::OutletCondensationResult::pressure)
+      .def_readonly("temperature", &adsim::OutletCondensationResult::temperature)
+      .def_readonly("pressure_source", &adsim::OutletCondensationResult::pressure_source)
+      .def_readonly("vapour_out", &adsim::OutletCondensationResult::vapour_out)
+      .def_readonly("condensed", &adsim::OutletCondensationResult::condensed)
+      .def_readonly("fraction_condensed", &adsim::OutletCondensationResult::fraction_condensed)
+      .def_readonly("gas_out", &adsim::OutletCondensationResult::gas_out)
+      .def_readonly("max_dew_point_line", &adsim::OutletCondensationResult::max_dew_point_line)
+      .def_readonly("max_dew_point_knockout", &adsim::OutletCondensationResult::max_dew_point_knockout)
+      .def_property_readonly("time", [](const adsim::OutletCondensationResult& r) { return ToArray(r.time); })
+      .def_property_readonly("dew_point_line",
+                             [](const adsim::OutletCondensationResult& r) { return ToArray(r.dew_point_line); })
+      .def_property_readonly("dew_point_knockout",
+                             [](const adsim::OutletCondensationResult& r) { return ToArray(r.dew_point_knockout); })
+      .def_property_readonly("condensation_rate",
+                             [](const adsim::OutletCondensationResult& r) { return ToArray(r.condensation_rate); })
+      .def("__repr__", [](const adsim::OutletCondensationResult& r) {
+        std::ostringstream ss;
+        ss << "<OutletCondensation " << r.component << " on '" << r.stream << "' (step " << r.step << "): "
+           << r.condensed << " of " << r.vapour_out << " mol condensed at " << r.pressure << " Pa, "
+           << r.temperature << " K>";
+        return ss.str();
+      });
+  m.def("dew_point", &adsim::DewPoint, py::arg("component"), py::arg("partial_pressure"));
+
   py::class_<adsim::TimeSeries>(m, "TimeSeries")
       .def_readonly("variable", &adsim::TimeSeries::variable)
       .def_readonly("component", &adsim::TimeSeries::component)
@@ -1359,6 +1391,14 @@ PYBIND11_MODULE(_core, m) {
            py::arg("variable"), py::arg("component") = "", py::arg("cycle") = -1)
       .def("endpoint_series", &adsim::Simulation::EndpointSeries, py::arg("endpoint_id"), py::arg("variable"),
            py::arg("component") = "", py::arg("cycle") = -1)
+      .def("outlet_condensation",
+           [](const adsim::Simulation& s, int step, const std::string& stream, const std::string& component,
+              double pressure, double temperature, int cycle) {
+             return adsim::OutletCondensation(s, step, stream, component, pressure, temperature, cycle);
+           },
+           py::arg("step"), py::arg("stream"), py::arg("component"),
+           py::arg("pressure") = std::numeric_limits<double>::quiet_NaN(),
+           py::arg("temperature") = adsim::kKnockoutDefaultTemperature, py::arg("cycle") = -1)
       .def("save_logs", &adsim::Simulation::SaveLogs, py::arg("directory"))
       // ---- experimental data stored in the deck (adsim/solver/experimental_data.h) ----
       .def("experimental_data", [](adsim::Simulation& s) {
