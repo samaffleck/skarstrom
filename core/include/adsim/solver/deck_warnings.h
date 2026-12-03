@@ -138,10 +138,11 @@ namespace adsim {
   std::vector<std::string> HeatOfAdsorptionWarnings(const AdsorbentDirectory& adsorbents, const Bed& bed,
                                                     const Fluid& fluid, double T_ref, double P_ref);
 
-  // Supersaturated gas at the start of a run (condensation is not modelled;
-  // see SUPERSATURATION in run_health.h): the relative saturation
-  // y_i P / p_sat,i(T) (RelativeSaturation) of every component that can
-  // condense at T, above 1, gives
+  // Supersaturated gas at the start of a run (see SUPERSATURATION in
+  // run_health.h): the relative saturation y_i P / p_sat,i(T)
+  // (RelativeSaturation) of every component that can condense at T and whose
+  // condensation is not modelled (condensation.holdup and
+  // condensation.wall_film off for it), above 1, gives
   // - one warning for the initial gas (initial.y at initial.pressure), at the
   //   initial temperature or, when the gas is not supersaturated there, at
   //   the initial wall temperature;

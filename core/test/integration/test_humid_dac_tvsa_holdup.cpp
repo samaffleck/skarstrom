@@ -11,7 +11,8 @@
 // sorbent near the feed end is loaded, the excess vapour condenses there
 // (about 35 mol/m3 of bed at CSS, at z = 1.75 cm, at the end of adsorption),
 // and the hold-up evaporates again in the heating step. LIQUID_HOLDUP stays
-// silent (L / L_max 1.1e-3, 0.06 % of the void).
+// silent (L / L_max 1.1e-3, 0.06 % of the void), and so does SUPERSATURATION:
+// water condenses, so it is judged only on the gas at the end of each step.
 //
 // The deck is built by examples/illustrative_humid_dac_tvsa.py, case
 // "Holdup" (python/tests/test_examples_build.py keeps the script and the
@@ -70,6 +71,12 @@ void ExpectHoldupFormsAndEvaporates(const Simulation& sim) {
   EXPECT_GT(adsorption, 10.0);
   EXPECT_LT(end_of_heating, 1e-3);
   for (const RunHealthWarning& w : sim.RunHealth().warnings) EXPECT_NE(w.code, "LIQUID_HOLDUP") << w.message;
+  // Water condenses, so SUPERSATURATION judges it only at the end of each
+  // step (issue #386): the hold-up keeps the gas at saturation there.
+  for (const RunHealthWarning& w : sim.RunHealth().warnings) EXPECT_NE(w.code, "SUPERSATURATION") << w.message;
+  std::printf("  gas relative saturation at the end of a step: %.4f\n",
+              sim.RunHealth().cycles.back().supersaturation_step_end);
+  EXPECT_LT(sim.RunHealth().cycles.back().supersaturation_step_end, RunHealthThresholds::kSupersaturationCondensing);
 }
 
 void ExpectWaterBalanceClosed(Simulation& sim) {
