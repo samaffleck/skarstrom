@@ -6,7 +6,7 @@
 //
 // ILLUSTRATIVE ONLY. The sorbent is the library entry "APDES-NFC"
 // (data/adsorbents/apdes_nfc_stampi2020.json, loaded unchanged): GAB water,
-// humid Toth CO2 (Stampi-Bombelli, Storione and Mazzotti, Adsorption 26 (2020)
+// humid Toth CO2 (Stampi-Bombelli, van der Spek and Mazzotti, Adsorption 26 (2020)
 // 1183, corrected 2022), LDF k_CO2 = 2e-4 and k_H2O = 2e-3 1/s, heats of
 // adsorption 57 and 49 kJ/mol. The feed is the paper's: 400 ppm CO2,
 // y_H2O = 0.0115 (49 % RH at 20 degC), balance N2, 20 degC, 1 bar, 50 cm3/s
