@@ -7,7 +7,7 @@ import skarstrom as sk
 
 def test_profile_samples_follow_the_engine_ramp():
     sim = sk.examples.Ferre2026_NaYF.load()
-    before = sim.to_json()
+    before = sim.deck_view()
     s = sim.profile_samples(3, "pressure", n=11, start_pressure=5e5)
     assert s["kind"] == "exponential" and s["unit"] == "Pa" and s["start_from_bed"]
     assert len(s["time"]) == len(s["value"]) == 11
@@ -16,7 +16,7 @@ def test_profile_samples_follow_the_engine_ramp():
     # Monotone towards the end value of the blowdown.
     diffs = [b - a for a, b in zip(s["value"], s["value"][1:])]
     assert all(d <= 0 for d in diffs) or all(d >= 0 for d in diffs)
-    assert sim.to_json() == before  # the deck is unchanged
+    assert sim.deck_view() == before  # the deck is unchanged (to_json bumps the info version)
 
 
 def test_profile_samples_refuse_a_missing_target():
