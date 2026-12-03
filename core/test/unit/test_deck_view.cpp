@@ -306,6 +306,28 @@ TEST(Manifests, KpisFollowTheEngineKpiList) {
   rapidjson::Document doc;
   Parse(doc, KpiManifest());
   EXPECT_EQ(doc.Size(), KpiDefinitions().size());
+  for (const auto& v : doc.GetArray()) EXPECT_TRUE(v["better"].IsString()) << v["key"].GetString();
+}
+
+TEST(Manifests, KpisSayWhichDirectionIsBetter) {
+  std::map<std::string, std::string> better;
+  for (const auto& k : KpiDefinitions()) {
+    EXPECT_TRUE(k.better == "higher" || k.better == "lower" || k.better == "none") << k.key << ": " << k.better;
+    better[k.key] = k.better;
+  }
+  EXPECT_EQ(better.at("purity"), "higher");
+  EXPECT_EQ(better.at("recovery"), "higher");
+  EXPECT_EQ(better.at("productivity_mass"), "higher");
+  EXPECT_EQ(better.at("energy_consumption"), "lower");
+  EXPECT_EQ(better.at("electrical_energy"), "lower");
+  EXPECT_EQ(better.at("carbon_use_rate"), "lower");
+  EXPECT_EQ(better.at("peak_temperature_position"), "none");
+  EXPECT_EQ(better.at("mass_balance_error"), "none");
+  // Every reported scalar a study can watch has a direction, and each
+  // trapezoid twin has the direction of its KPI.
+  for (const auto& name : sensitivity::KPINames()) EXPECT_NE(better.at(name), "none") << name;
+  for (const auto& [key, dir] : better)
+    if (key.rfind("trapezoid_", 0) == 0) EXPECT_EQ(dir, better.at(key.substr(10))) << key;
 }
 
 TEST(Manifests, WarningsMatchTheSettingsAndOperatingLimits) {
