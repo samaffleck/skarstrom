@@ -669,6 +669,8 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
             for f in rn.fields:
                 if f == "basis" or (f == "viscous_flow" and sim.get(rn.path(f))):  # on is the default
                     continue
+                if f == "external_film" and sim.get(rn.path(f)) in (0, "none"):  # the default
+                    continue
                 w(f"{rv}.{f} = {_literal(sim, rn.path(f))}")
             tree = rn._tree_or_raise()
             rate = tree.groups.get("rate")

@@ -1499,6 +1499,8 @@ namespace adsim {
                     "constant,kirchhoff");
         E("heat_reference_temperature", "heat of reaction reference temperature", "K",
           r.heat_reference_temperature_, 200.0, 1500.0, false);
+        EmplaceEnum(rp + "external_film", ra + "external_film", "reaction", sub, "external film",
+                    r.effectiveness_.external_film_, "none,correlation");
         if (r.effectiveness_.mode_ == EffectivenessMode::Constant) {
           E("effectiveness", "effectiveness factor", "-", r.effectiveness_.effectiveness_, 0.0, 1.0, true);
         } else if (r.effectiveness_.mode_ == EffectivenessMode::DustyGas) {
