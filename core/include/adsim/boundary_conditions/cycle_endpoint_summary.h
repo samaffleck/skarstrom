@@ -11,6 +11,8 @@
 
 #include <cereal/types/string.hpp>
 #include <cereal/types/unordered_map.hpp>
+
+#include "adsim/math/sorted_map_archive.h"
 #include <cereal/access.hpp>
 #include <cereal/cereal.hpp>
 
@@ -39,10 +41,10 @@ namespace adsim {
       ar(
         cereal::make_nvp("Is_Valid", is_valid),
         cereal::make_nvp("Total_Moles", total_moles),
-        cereal::make_nvp("Average_Temperature", avg_temperature),
-        cereal::make_nvp("Average_Mole_Fraction", avg_mole_fraction),
-        cereal::make_nvp("Source_Cycle_Index", source_cycle_index)
+        cereal::make_nvp("Average_Temperature", avg_temperature)
       );
+      SerializeMap(ar, "Average_Mole_Fraction", avg_mole_fraction);  // key order: a save is deterministic
+      ar(cereal::make_nvp("Source_Cycle_Index", source_cycle_index));
     }
   };
 
