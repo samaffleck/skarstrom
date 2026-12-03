@@ -16,14 +16,14 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 
 ## Summary
 
-96 cases from 18 publications; 338 asserted comparisons (0 outside their recorded tolerance) and 166 informational ones. Summary generated on 2026-11-30.
+96 cases from 18 publications; 336 asserted comparisons (0 outside their recorded tolerance) and 168 informational ones. Summary generated on 2026-12-02.
 
 | Publication | Cases | Against | Comparisons | Median error | Worst error |
 |---|---|---|---|---|---|
 | [Arora & Hasan (2021)](#arora-hasan-2021) | 2 | paper model | 4 | 5.35 pp (abs. error) | 46.6 pp (abs. error) |
 | [Casas et al. (2012) / Schell et al. (2012)](#casas-2012) | 4 | paper model, isotherm fit | 8 | 3.16 % (rel. error)<br/>0.595 % (max rel. error) | 17.1 % (rel. error)<br/>6.99 % (max rel. error) |
-| [Ferré et al. (2026)](#ferre-2026) | 4 | paper model | 20 | 0.805 pp (abs. error)<br/>6.74 % (rel. error) | 11.5 pp (abs. error)<br/>59.4 % (rel. error) |
-| [Haghpanah et al. (2013) / Glover et al. (2026)](#haghpanah-2013) | 7 | reference | 23 | 4.10e-4 (abs. error)<br/>0.61 pp (abs. error)<br/>2.77 % (rel. error) | 4.10e-4 (abs. error)<br/>1.59 pp (abs. error)<br/>4.11 % (rel. error) |
+| [Ferré et al. (2026)](#ferre-2026) | 4 | paper model | 20 | 1.54 pp (abs. error)<br/>5.02 % (rel. error) | 14.3 pp (abs. error)<br/>61.4 % (rel. error) |
+| [Haghpanah et al. (2013) / Glover et al. (2026)](#haghpanah-2013) | 7 | reference | 22 | 4.75e-4 (abs. error)<br/>0.631 pp (abs. error)<br/>2.38 % (rel. error) | 4.75e-4 (abs. error)<br/>2.2 pp (abs. error)<br/>4.6 % (rel. error) |
 | [Nguyen et al. (2022)](#nguyen-2022) | 6 | experiment, paper model | 33 | 9.71 % (NRMSE)<br/>4.1 % (rel. error)<br/>1.72 K (RMSE) | 21.2 % (NRMSE)<br/>9.62 % (rel. error)<br/>6.6 K (RMSE) |
 | [Nguyen et al. (2023)](#nguyen-2023) | 10 | experiment, paper model | 60 | 2.08 pp (abs. error)<br/>8.77 % (rel. error) | 8.04 pp (abs. error)<br/>15.6 % (rel. error) |
 | [Nguyen et al. (2025)](#nguyen-2024) | 2 | experiment | 2 | 0.947 pp (abs. error)<br/>1.42 % (rel. error) | 0.947 pp (abs. error)<br/>1.42 % (rel. error) |
@@ -31,8 +31,8 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 | [Streb & Mazzotti (2021)](#streb-2021) | 18 | experiment | 47 | 10.5 % (NRMSE)<br/>0.691 % (rel. error)<br/>7.37 K (RMSE) | 31.2 % (NRMSE)<br/>4.7 % (rel. error)<br/>11.4 K (RMSE) |
 | [Vysyaraju et al. (2024)](#vysyarajua-2024) | 3 | experiment, isotherm (derived), paper model | 7 | 1.89 % (rel. error)<br/>0.223 K (abs. error)<br/>1.95 pp (abs. error) | 3.92 % (rel. error)<br/>0.223 K (abs. error)<br/>32.5 pp (abs. error) |
 | [Ward & Pini (2022)](#ward-2022) | 3 | experiment | 9 | 2.76 % (NRMSE)<br/>0.0205 % (rel. error)<br/>0.675 K (RMSE) | 3.88 % (NRMSE)<br/>0.402 % (rel. error)<br/>1.4 K (RMSE) |
-| [Ward & Pini (2022), PVSA](#ward-pini-2022) | 10 | paper model | 29 | 0.38 pp (abs. error)<br/>0.693 % (rel. error) | 2.26 pp (abs. error)<br/>3.36 % (rel. error) |
-| [Ward & Pini (2024)](#ward-pini-2024) | 1 | paper model | 3 | 2.32 pp (abs. error)<br/>1.59 % (rel. error) | 2.64 pp (abs. error)<br/>1.59 % (rel. error) |
+| [Ward & Pini (2022), PVSA](#ward-pini-2022) | 10 | paper model | 28 | 0.759 pp (abs. error)<br/>1.37 % (rel. error) | 3.58 pp (abs. error)<br/>3.9 % (rel. error) |
+| [Ward & Pini (2024)](#ward-pini-2024) | 1 | paper model | 3 | 0.704 pp (abs. error)<br/>3.79 % (rel. error) | 1.14 pp (abs. error)<br/>3.79 % (rel. error) |
 | [Halabi (2011)](#halabi-2011) | 2 | paper model | 15 | 0.61 pp (abs. error) | 1.95 pp (abs. error) |
 | [Dolat et al. (2025)](#dolat-2025) | 5 | experiment, paper model, reference | 20 | 11 % (NRMSE)<br/>8.87 % (rel. error)<br/>1.79e-6 (abs. error) | 501 % (NRMSE)<br/>10.7 % (rel. error)<br/>0.0766 (abs. error) |
 | [Fernández et al. (2015)](#fernandez-2015) | 7 | experiment, reference | 14 | 0.574 % (NRMSE)<br/>64.1 K (RMSE)<br/>3 (count) | 15 % (NRMSE)<br/>148 K (RMSE)<br/>3 (count) |
@@ -112,26 +112,26 @@ A. Ferré, C. Wedler, A. Ward, J. Burger, R. Pini, C. Petit, Co-production of hi
 
 | Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
 |---|---|---|---|---|---|---|---|
-| MIL160Al | CO2 purity (heavy product) | paper model | 97.18 % | 95 % | 2.18 pp abs. error | 2.2 pp | Table 5, MIL-160(Al), recovery-recovery case, first row |
-| MIL160Al | CO2 recovery | paper model | 91.73 % | 94.1 % | 2.37 pp abs. error | 3.5 pp | Table 5, MIL-160(Al), recovery-recovery case, first row |
-| MIL160Al | CH4 purity (light product) | paper model | 96.79 % | 97.6 % | 0.805 pp abs. error | 1.4 pp | Table 5, MIL-160(Al), recovery-recovery case, first row |
-| MIL160Al | CH4 recovery | paper model | 47.33 % | 35.8 % | 11.5 pp abs. error | 13 pp | Table 5, MIL-160(Al), recovery-recovery case, first row |
-| MIL160Al | CH4 productivity | paper model | 1.435 mol/(m3 s) | 0.9 mol/(m3 s) | 59.4 % rel. error | 68 % | Table 5, MIL-160(Al), recovery-recovery case, first row |
-| NaY_F | CO2 purity (heavy product) | paper model | 94.76 % | 95.1 % | 0.336 pp abs. error | 1.1 pp | Table 5, NaY (F), recovery-recovery (Re_CO2-Re_CH4) case, first row |
-| NaY_F | CO2 recovery | paper model | 97.6 % | 97.8 % | 0.204 pp abs. error | 0.25 pp | Table 5, NaY (F), recovery-recovery case, first row |
-| NaY_F | CH4 purity (light product) | paper model | 98.75 % | 98.8 % | 0.0484 pp abs. error | 0.097 pp | Table 5, NaY (F), recovery-recovery case, first row |
-| NaY_F | CH4 recovery | paper model | 62.47 % | 66 % | 3.53 pp abs. error | 5.6 pp | Table 5, NaY (F), recovery-recovery case, first row |
-| NaY_F | CH4 productivity | paper model | 3.103 mol/(m3 s) | 3.2 mol/(m3 s) | 3.02 % rel. error | 4.6 % | Table 5, NaY (F), recovery-recovery case, first row |
-| NaY_W | CO2 purity (heavy product) | paper model | 93.78 % | 95 % | 1.22 pp abs. error | 1.8 pp | Table 5, NaY (W), recovery-recovery case, first row |
-| NaY_W | CO2 recovery | paper model | 96.46 % | 95.9 % | 0.562 pp abs. error | 0.89 pp | Table 5, NaY (W), recovery-recovery case, first row |
-| NaY_W | CH4 purity (light product) | paper model | 98.14 % | 97.6 % | 0.542 pp abs. error | 0.65 pp | Table 5, NaY (W), recovery-recovery case, first row |
-| NaY_W | CH4 recovery | paper model | 59.95 % | 65.4 % | 5.45 pp abs. error | 7.6 pp | Table 5, NaY (W), recovery-recovery case, first row |
-| NaY_W | CH4 productivity | paper model | 2.891 mol/(m3 s) | 3.1 mol/(m3 s) | 6.74 % rel. error | 8.5 % | Table 5, NaY (W), recovery-recovery case, first row |
-| Zeolite13X | CO2 purity (heavy product) | paper model | 93.66 % | 95 % | 1.34 pp abs. error | 1.5 pp | Table 5, 13X, recovery-recovery case, first row |
-| Zeolite13X | CO2 recovery | paper model | 95.61 % | 95.9 % | 0.288 pp abs. error | 0.35 pp | Table 5, 13X, recovery-recovery case, first row |
-| Zeolite13X | CH4 purity (light product) | paper model | 97.97 % | 98 % | 0.0261 pp abs. error | 0.076 pp | Table 5, 13X, recovery-recovery case, first row |
-| Zeolite13X | CH4 recovery | paper model | 43.63 % | 48.6 % | 4.97 pp abs. error | 5.7 pp | Table 5, 13X, recovery-recovery case, first row |
-| Zeolite13X | CH4 productivity | paper model | 1.188 mol/(m3 s) | 1.3 mol/(m3 s) | 8.6 % rel. error | 11 % | Table 5, 13X, recovery-recovery case, first row |
+| MIL160Al | CO2 purity (heavy product) | paper model | 96.79 % | 95 % | 1.79 pp abs. error | 2.3 pp | Table 5, MIL-160(Al), recovery-recovery case, first row |
+| MIL160Al | CO2 recovery | paper model | 85.47 % | 94.1 % | 8.63 pp abs. error | 11 pp | Table 5, MIL-160(Al), recovery-recovery case, first row |
+| MIL160Al | CH4 purity (light product) | paper model | 93.71 % | 97.6 % | 3.89 pp abs. error | 4.9 pp | Table 5, MIL-160(Al), recovery-recovery case, first row |
+| MIL160Al | CH4 recovery | paper model | 50.15 % | 35.8 % | 14.3 pp abs. error | 18 pp | Table 5, MIL-160(Al), recovery-recovery case, first row |
+| MIL160Al | CH4 productivity | paper model | 1.453 mol/(m3 s) | 0.9 mol/(m3 s) | 61.4 % rel. error | 77 % | Table 5, MIL-160(Al), recovery-recovery case, first row |
+| NaY_F | CO2 purity (heavy product) | paper model | 95.77 % | 95.1 % | 0.672 pp abs. error | 0.84 pp | Table 5, NaY (F), recovery-recovery (Re_CO2-Re_CH4) case, first row |
+| NaY_F | CO2 recovery | paper model | 96 % | 97.8 % | 1.8 pp abs. error | 2.3 pp | Table 5, NaY (F), recovery-recovery case, first row |
+| NaY_F | CH4 purity (light product) | paper model | 97.8 % | 98.8 % | 0.995 pp abs. error | 1.3 pp | Table 5, NaY (F), recovery-recovery case, first row |
+| NaY_F | CH4 recovery | paper model | 66.22 % | 66 % | 0.223 pp abs. error | 0.28 pp | Table 5, NaY (F), recovery-recovery case, first row |
+| NaY_F | CH4 productivity | paper model | 3.181 mol/(m3 s) | 3.2 mol/(m3 s) | 0.579 % rel. error | 0.88 % | Table 5, NaY (F), recovery-recovery case, first row |
+| NaY_W | CO2 purity (heavy product) | paper model | 95.08 % | 95 % | 0.0771 pp abs. error | 0.13 pp | Table 5, NaY (W), recovery-recovery case, first row |
+| NaY_W | CO2 recovery | paper model | 92.69 % | 95.9 % | 3.21 pp abs. error | 4.1 pp | Table 5, NaY (W), recovery-recovery case, first row |
+| NaY_W | CH4 purity (light product) | paper model | 95.96 % | 97.6 % | 1.64 pp abs. error | 2.1 pp | Table 5, NaY (W), recovery-recovery case, first row |
+| NaY_W | CH4 recovery | paper model | 63.94 % | 65.4 % | 1.46 pp abs. error | 1.9 pp | Table 5, NaY (W), recovery-recovery case, first row |
+| NaY_W | CH4 productivity | paper model | 2.944 mol/(m3 s) | 3.1 mol/(m3 s) | 5.02 % rel. error | 6.3 % | Table 5, NaY (W), recovery-recovery case, first row |
+| Zeolite13X | CO2 purity (heavy product) | paper model | 94.67 % | 95 % | 0.326 pp abs. error | 0.41 pp | Table 5, 13X, recovery-recovery case, first row |
+| Zeolite13X | CO2 recovery | paper model | 92.99 % | 95.9 % | 2.91 pp abs. error | 3.7 pp | Table 5, 13X, recovery-recovery case, first row |
+| Zeolite13X | CH4 purity (light product) | paper model | 96.46 % | 98 % | 1.54 pp abs. error | 2 pp | Table 5, 13X, recovery-recovery case, first row |
+| Zeolite13X | CH4 recovery | paper model | 47.07 % | 48.6 % | 1.53 pp abs. error | 2 pp | Table 5, 13X, recovery-recovery case, first row |
+| Zeolite13X | CH4 productivity | paper model | 1.207 mol/(m3 s) | 1.3 mol/(m3 s) | 7.17 % rel. error | 9 % | Table 5, 13X, recovery-recovery case, first row |
 
 ??? note "Notes on these comparisons"
 
@@ -156,48 +156,48 @@ R. Haghpanah, A. Majumder, R. Nilam, A. Rajendran, S. Farooq, I.A. Karimi, M. Am
 
 | Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
 |---|---|---|---|---|---|---|---|
-| Fig5Benchmark | Dominant CSS multiplier (fitted decay) | reference | 0.9513 | 0.9509 | 4.10e-4 abs. error | 0.0015 | Glover et al. 2026, p. 27 |
-| Fig5Benchmark | Dominant CSS multiplier (engine rate, median) | reference | 0.9513 | 0.9509 | 4.45e-4 abs. error | info | Glover et al. 2026, p. 27 |
-| Fig5Benchmark | Cycles to a 1e-5 state change, N2 start | reference | 99 cycles | 115 cycles | 13.9 % rel. error | info | Glover et al. 2026, pp. 23-24 |
-| Fig5Benchmark | Cycles to a 1e-5 state change, feed start | reference | 72 cycles | 82 cycles | 12.2 % rel. error | info | Glover et al. 2026, pp. 23-24 |
-| PL002 | Energy vs Haghpanah Table 6 | reference | 167.5 kWh/t | 149 kWh/t | 12.4 % rel. error | info | Haghpanah et al. 2013, Table 6, P_L = 0.02 bar |
-| PL002 | CO2 purity vs Glover | reference | 90.86 % | 90.6 % | 0.256 pp abs. error | 0.35 pp | Glover et al. 2026, Table 4, this work |
-| PL002 | CO2 recovery vs Glover | reference | 87.86 % | 89.4 % | 1.54 pp abs. error | 1.8 pp | Glover et al. 2026, Table 4, this work |
-| PL002 | Productivity vs Glover | reference | 0.2888 mol/(m3 s) | 0.297 mol/(m3 s) | 2.77 % rel. error | 3.3 % | Glover et al. 2026, Table 4, this work |
-| PL002 | Productivity vs Glover Ref. | reference | 0.2888 mol/(m3 s) | 0.312 mol/(m3 s) | 7.44 % rel. error | info | Glover et al. 2026, Table 4, Ref. |
-| PL002 | Energy vs Glover | reference | 167.5 kWh/t | 143.6 kWh/t | 16.6 % rel. error | info | Glover et al. 2026, Table 4, this work |
-| PL002 | Productivity vs Haghpanah | reference | 0.4584 mol/(m3 adsorbent s) | 0.49 mol/(m3 adsorbent s) | 6.45 % rel. error | info | Haghpanah et al. 2013, Conclusions, p. 4262 |
-| PL003 | Energy vs Haghpanah Table 6 | reference | 225.3 kWh/t | 201.5 kWh/t | 11.8 % rel. error | info | Haghpanah et al. 2013, Table 6, P_L = 0.03 bar |
-| PL003 | CO2 purity vs Glover | reference | 90.94 % | 90.6 % | 0.342 pp abs. error | 0.45 pp | Glover et al. 2026, Table 4, this work |
-| PL003 | CO2 recovery vs Glover | reference | 89.17 % | 90.7 % | 1.53 pp abs. error | 1.8 pp | Glover et al. 2026, Table 4, this work |
-| PL003 | Productivity vs Glover | reference | 0.491 mol/(m3 s) | 0.508 mol/(m3 s) | 3.36 % rel. error | 4 % | Glover et al. 2026, Table 4, this work |
-| PL003 | Productivity vs Glover Ref. | reference | 0.491 mol/(m3 s) | 0.512 mol/(m3 s) | 4.11 % rel. error | 4.8 % | Glover et al. 2026, Table 4, Ref. |
-| PL003 | Energy vs Glover | reference | 225.3 kWh/t | 194.5 kWh/t | 15.8 % rel. error | info | Glover et al. 2026, Table 4, this work |
-| PL005 | Energy vs Haghpanah Table 6 | reference | 317.8 kWh/t | 298.9 kWh/t | 6.33 % rel. error | info | Haghpanah et al. 2013, Table 6, P_L = 0.05 bar |
-| PL005 | CO2 purity vs Glover | reference | 89.69 % | 90.3 % | 0.61 pp abs. error | 0.75 pp | Glover et al. 2026, Table 4, this work |
-| PL005 | CO2 recovery vs Glover | reference | 90.73 % | 90.9 % | 0.171 pp abs. error | 0.25 pp | Glover et al. 2026, Table 4, this work |
-| PL005 | Productivity vs Glover | reference | 0.3305 mol/(m3 s) | 0.333 mol/(m3 s) | 0.746 % rel. error | 1.2 % | Glover et al. 2026, Table 4, this work |
-| PL005 | Productivity vs Glover Ref. | reference | 0.3305 mol/(m3 s) | 0.348 mol/(m3 s) | 5.02 % rel. error | info | Glover et al. 2026, Table 4, Ref. |
-| PL005 | Energy vs Glover | reference | 317.8 kWh/t | 289.3 kWh/t | 9.87 % rel. error | info | Glover et al. 2026, Table 4, this work |
-| PL007 | Energy vs Haghpanah Table 6 | reference | 402.6 kWh/t | 388.7 kWh/t | 3.57 % rel. error | 4.2 % | Haghpanah et al. 2013, Table 6, P_L = 0.07 bar |
-| PL007 | CO2 purity vs Glover | reference | 90.57 % | 91 % | 0.431 pp abs. error | 0.55 pp | Glover et al. 2026, Table 4, this work |
-| PL007 | CO2 recovery vs Glover | reference | 90.78 % | 91.4 % | 0.615 pp abs. error | 0.75 pp | Glover et al. 2026, Table 4, this work |
-| PL007 | Productivity vs Glover | reference | 0.691 mol/(m3 s) | 0.704 mol/(m3 s) | 1.84 % rel. error | 2.3 % | Glover et al. 2026, Table 4, this work |
-| PL007 | Productivity vs Glover Ref. | reference | 0.691 mol/(m3 s) | 0.688 mol/(m3 s) | 0.442 % rel. error | 1 % | Glover et al. 2026, Table 4, Ref. |
-| PL007 | Energy vs Glover | reference | 402.6 kWh/t | 373.2 kWh/t | 7.87 % rel. error | info | Glover et al. 2026, Table 4, this work |
-| PL010 | Energy vs Haghpanah Table 6 | reference | 503.2 kWh/t | 499.6 kWh/t | 0.716 % rel. error | 1.2 % | Haghpanah et al. 2013, Table 6, P_L = 0.1 bar |
-| PL010 | CO2 purity vs Glover | reference | 90.65 % | 91.8 % | 1.15 pp abs. error | 1.35 pp | Glover et al. 2026, Table 4, this work |
-| PL010 | CO2 recovery vs Glover | reference | 91.57 % | 91.1 % | 0.47 pp abs. error | 0.6 pp | Glover et al. 2026, Table 4, this work |
-| PL010 | Productivity vs Glover | reference | 0.7213 mol/(m3 s) | 0.721 mol/(m3 s) | 0.0354 % rel. error | 0.5 % | Glover et al. 2026, Table 4, this work |
-| PL010 | Productivity vs Glover Ref. | reference | 0.7213 mol/(m3 s) | 0.694 mol/(m3 s) | 3.93 % rel. error | 4.6 % | Glover et al. 2026, Table 4, Ref. |
-| PL010 | Energy vs Glover | reference | 503.2 kWh/t | 486.8 kWh/t | 3.37 % rel. error | 4 % | Glover et al. 2026, Table 4, this work |
-| Sec61 | CO2 purity | reference | 79.68 % | 88.74 % | 9.06 pp abs. error | info | Haghpanah et al. 2013, Sect. 6.1, p. 4257 |
-| Sec61 | CO2 recovery | reference | 37.42 % | 35.83 % | 1.59 pp abs. error | 1.9 pp | Haghpanah et al. 2013, Sect. 6.1, p. 4257 |
+| Fig5Benchmark | Dominant CSS multiplier (fitted decay) | reference | 0.9514 | 0.9509 | 4.75e-4 abs. error | 0.0015 | Glover et al. 2026, p. 27 |
+| Fig5Benchmark | Dominant CSS multiplier (engine rate, median) | reference | 0.9514 | 0.9509 | 4.88e-4 abs. error | info | Glover et al. 2026, p. 27 |
+| Fig5Benchmark | Cycles to a 1e-5 state change, N2 start | reference | 108 cycles | 115 cycles | 6.09 % rel. error | info | Glover et al. 2026, pp. 23-24 |
+| Fig5Benchmark | Cycles to a 1e-5 state change, feed start | reference | 66 cycles | 82 cycles | 19.5 % rel. error | info | Glover et al. 2026, pp. 23-24 |
+| PL002 | Energy vs Haghpanah Table 6 | reference | 165.4 kWh/t | 149 kWh/t | 11 % rel. error | info | Haghpanah et al. 2013, Table 6, P_L = 0.02 bar |
+| PL002 | CO2 purity vs Glover | reference | 91.16 % | 90.6 % | 0.559 pp abs. error | 0.7 pp | Glover et al. 2026, Table 4, this work |
+| PL002 | CO2 recovery vs Glover | reference | 87.2 % | 89.4 % | 2.2 pp abs. error | 2.8 pp | Glover et al. 2026, Table 4, this work |
+| PL002 | Productivity vs Glover | reference | 0.2856 mol/(m3 s) | 0.297 mol/(m3 s) | 3.83 % rel. error | 4.8 % | Glover et al. 2026, Table 4, this work |
+| PL002 | Productivity vs Glover Ref. | reference | 0.2856 mol/(m3 s) | 0.312 mol/(m3 s) | 8.45 % rel. error | info | Glover et al. 2026, Table 4, Ref. |
+| PL002 | Energy vs Glover | reference | 165.4 kWh/t | 143.6 kWh/t | 15.2 % rel. error | info | Glover et al. 2026, Table 4, this work |
+| PL002 | Productivity vs Haghpanah | reference | 0.4534 mol/(m3 adsorbent s) | 0.49 mol/(m3 adsorbent s) | 7.48 % rel. error | info | Haghpanah et al. 2013, Conclusions, p. 4262 |
+| PL003 | Energy vs Haghpanah Table 6 | reference | 224.3 kWh/t | 201.5 kWh/t | 11.3 % rel. error | info | Haghpanah et al. 2013, Table 6, P_L = 0.03 bar |
+| PL003 | CO2 purity vs Glover | reference | 91.23 % | 90.6 % | 0.631 pp abs. error | 0.79 pp | Glover et al. 2026, Table 4, this work |
+| PL003 | CO2 recovery vs Glover | reference | 88.53 % | 90.7 % | 2.17 pp abs. error | 2.8 pp | Glover et al. 2026, Table 4, this work |
+| PL003 | Productivity vs Glover | reference | 0.4846 mol/(m3 s) | 0.508 mol/(m3 s) | 4.6 % rel. error | 5.8 % | Glover et al. 2026, Table 4, this work |
+| PL003 | Productivity vs Glover Ref. | reference | 0.4846 mol/(m3 s) | 0.512 mol/(m3 s) | 5.34 % rel. error | info | Glover et al. 2026, Table 4, Ref. |
+| PL003 | Energy vs Glover | reference | 224.3 kWh/t | 194.5 kWh/t | 15.3 % rel. error | info | Glover et al. 2026, Table 4, this work |
+| PL005 | Energy vs Haghpanah Table 6 | reference | 318.2 kWh/t | 298.9 kWh/t | 6.44 % rel. error | info | Haghpanah et al. 2013, Table 6, P_L = 0.05 bar |
+| PL005 | CO2 purity vs Glover | reference | 90.15 % | 90.3 % | 0.153 pp abs. error | 0.21 pp | Glover et al. 2026, Table 4, this work |
+| PL005 | CO2 recovery vs Glover | reference | 90.03 % | 90.9 % | 0.87 pp abs. error | 1.1 pp | Glover et al. 2026, Table 4, this work |
+| PL005 | Productivity vs Glover | reference | 0.3251 mol/(m3 s) | 0.333 mol/(m3 s) | 2.38 % rel. error | 3 % | Glover et al. 2026, Table 4, this work |
+| PL005 | Productivity vs Glover Ref. | reference | 0.3251 mol/(m3 s) | 0.348 mol/(m3 s) | 6.59 % rel. error | info | Glover et al. 2026, Table 4, Ref. |
+| PL005 | Energy vs Glover | reference | 318.2 kWh/t | 289.3 kWh/t | 9.98 % rel. error | info | Glover et al. 2026, Table 4, this work |
+| PL007 | Energy vs Haghpanah Table 6 | reference | 403.9 kWh/t | 388.7 kWh/t | 3.92 % rel. error | 4.9 % | Haghpanah et al. 2013, Table 6, P_L = 0.07 bar |
+| PL007 | CO2 purity vs Glover | reference | 91.02 % | 91 % | 0.0167 pp abs. error | 0.067 pp | Glover et al. 2026, Table 4, this work |
+| PL007 | CO2 recovery vs Glover | reference | 90.13 % | 91.4 % | 1.27 pp abs. error | 1.6 pp | Glover et al. 2026, Table 4, this work |
+| PL007 | Productivity vs Glover | reference | 0.679 mol/(m3 s) | 0.704 mol/(m3 s) | 3.55 % rel. error | 4.5 % | Glover et al. 2026, Table 4, this work |
+| PL007 | Productivity vs Glover Ref. | reference | 0.679 mol/(m3 s) | 0.688 mol/(m3 s) | 1.31 % rel. error | 1.7 % | Glover et al. 2026, Table 4, Ref. |
+| PL007 | Energy vs Glover | reference | 403.9 kWh/t | 373.2 kWh/t | 8.23 % rel. error | info | Glover et al. 2026, Table 4, this work |
+| PL010 | Energy vs Haghpanah Table 6 | reference | 506.3 kWh/t | 499.6 kWh/t | 1.33 % rel. error | 1.7 % | Haghpanah et al. 2013, Table 6, P_L = 0.1 bar |
+| PL010 | CO2 purity vs Glover | reference | 91.37 % | 91.8 % | 0.434 pp abs. error | 0.55 pp | Glover et al. 2026, Table 4, this work |
+| PL010 | CO2 recovery vs Glover | reference | 90.78 % | 91.1 % | 0.325 pp abs. error | 0.41 pp | Glover et al. 2026, Table 4, this work |
+| PL010 | Productivity vs Glover | reference | 0.7085 mol/(m3 s) | 0.721 mol/(m3 s) | 1.74 % rel. error | 2.2 % | Glover et al. 2026, Table 4, this work |
+| PL010 | Productivity vs Glover Ref. | reference | 0.7085 mol/(m3 s) | 0.694 mol/(m3 s) | 2.08 % rel. error | 2.7 % | Glover et al. 2026, Table 4, Ref. |
+| PL010 | Energy vs Glover | reference | 506.3 kWh/t | 486.8 kWh/t | 4.01 % rel. error | 5.1 % | Glover et al. 2026, Table 4, this work |
+| Sec61 | CO2 purity | reference | 79.44 % | 88.74 % | 9.3 pp abs. error | info | Haghpanah et al. 2013, Sect. 6.1, p. 4257 |
+| Sec61 | CO2 recovery | reference | 36.46 % | 35.83 % | 0.632 pp abs. error | 0.8 pp | Haghpanah et al. 2013, Sect. 6.1, p. 4257 |
 
 ??? note "Notes on these comparisons"
 
     - dominant Floquet multiplier of the cycle map at the Figure 5 design, Glover's model on 10 cells; least-squares slope of ln(state change) over the geometric window, N2-saturated start
-    - dominant Floquet multiplier of the cycle map at the Figure 5 design, Glover's model on 10 cells; median of the CSS check's fitted convergence rate over the window; spread 0.001225
+    - dominant Floquet multiplier of the cycle map at the Figure 5 design, Glover's model on 10 cells; median of the CSS check's fitted convergence rate over the window; spread 0.001106
     - successive substitution to a 1e-5 relative state change, bed saturated with N2; engine state-change norm, not Glover's max norm
     - successive substitution to a 1e-5 relative state change, bed saturated with feed gas; engine state-change norm, not Glover's max norm
     - minimum-energy point of the fixed-P_L Pareto front; paper model on 30 cells
@@ -718,46 +718,46 @@ A. Ward, R. Pini, Efficient Bayesian optimization of industrial-scale pressure-v
 
 | Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
 |---|---|---|---|---|---|---|---|
-| 13X_PL002 | CO2 purity | paper model | 96.77 % | 96.4 % | 0.374 pp abs. error | 0.45 pp | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.02 bar |
-| 13X_PL002 | CO2 recovery | paper model | 84.66 % | 90.2 % | 5.54 pp abs. error | info | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.02 bar |
-| 13X_PL002 | Productivity | paper model | 1.522 mol/(m3 s) | 1.64 mol/(m3 s) | 7.17 % rel. error | info | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.02 bar |
-| 13X_PL002 | Energy | paper model | 642.5 kWh/tonne | 647 kWh/tonne | 0.693 % rel. error | 1.2 % | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.02 bar |
-| 13X_PL003 | CO2 purity | paper model | 95.85 % | 95.8 % | 0.0474 pp abs. error | 0.1 pp | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.03 bar (also main text Table 7) |
-| 13X_PL003 | CO2 recovery | paper model | 87.04 % | 89.3 % | 2.26 pp abs. error | 2.6 pp | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.03 bar (also main text Table 7) |
-| 13X_PL003 | Productivity | paper model | 1.092 mol/(m3 s) | 1.13 mol/(m3 s) | 3.36 % rel. error | 4 % | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.03 bar (also main text Table 7) |
-| 13X_PL003 | Energy | paper model | 555.5 kWh/tonne | 599 kWh/tonne | 7.26 % rel. error | info | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.03 bar (also main text Table 7) |
-| 13X_PL005 | CO2 purity | paper model | 96.24 % | 96.5 % | 0.263 pp abs. error | 0.35 pp | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.05 bar |
-| 13X_PL005 | CO2 recovery | paper model | 89.63 % | 90.4 % | 0.774 pp abs. error | 0.9 pp | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.05 bar |
-| 13X_PL005 | Productivity | paper model | 1.256 mol/(m3 s) | 1.27 mol/(m3 s) | 1.08 % rel. error | 1.5 % | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.05 bar |
-| 13X_PL005 | Energy | paper model | 573 kWh/tonne | 693 kWh/tonne | 17.3 % rel. error | info | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.05 bar |
-| 13X_PL007 | CO2 purity | paper model | 95.48 % | 95.9 % | 0.42 pp abs. error | 0.5 pp | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.07 bar |
-| 13X_PL007 | CO2 recovery | paper model | 90.22 % | 92 % | 1.78 pp abs. error | 2 pp | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.07 bar |
-| 13X_PL007 | Productivity | paper model | 2.097 mol/(m3 s) | 2.14 mol/(m3 s) | 2.03 % rel. error | 2.5 % | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.07 bar |
-| 13X_PL007 | Energy | paper model | 547.6 kWh/tonne | 865 kWh/tonne | 36.7 % rel. error | info | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.07 bar |
-| 13X_PL010 | CO2 purity | paper model | 94.5 % | 94.9 % | 0.401 pp abs. error | 0.5 pp | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.1 bar |
-| 13X_PL010 | CO2 recovery | paper model | 89.52 % | 89.9 % | 0.378 pp abs. error | 0.45 pp | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.1 bar |
-| 13X_PL010 | Productivity | paper model | 0.9975 mol/(m3 s) | 0.994 mol/(m3 s) | 0.353 % rel. error | 0.8 % | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.1 bar |
-| 13X_PL010 | Energy | paper model | 500 kWh/tonne | 666 kWh/tonne | 24.9 % rel. error | info | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.1 bar |
-| ZIF_PL002 | CO2 purity | paper model | 96.38 % | 96.6 % | 0.218 pp abs. error | 0.3 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.02 bar |
-| ZIF_PL002 | CO2 recovery | paper model | 89.16 % | 89.5 % | 0.344 pp abs. error | 0.45 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.02 bar |
-| ZIF_PL002 | Productivity | paper model | 0.7852 mol/(m3 s) | 0.782 mol/(m3 s) | 0.408 % rel. error | 0.8 % | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.02 bar |
-| ZIF_PL002 | Energy | paper model | 596.5 kWh/tonne | 641 kWh/tonne | 6.94 % rel. error | info | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.02 bar |
-| ZIF_PL003 | CO2 purity | paper model | 95.64 % | 95.8 % | 0.164 pp abs. error | 0.25 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.03 bar |
-| ZIF_PL003 | CO2 recovery | paper model | 89.14 % | 89.9 % | 0.758 pp abs. error | 0.9 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.03 bar |
-| ZIF_PL003 | Productivity | paper model | 0.583 mol/(m3 s) | 0.586 mol/(m3 s) | 0.518 % rel. error | 0.9 % | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.03 bar |
-| ZIF_PL003 | Energy | paper model | 455.4 kWh/tonne | 523 kWh/tonne | 12.9 % rel. error | info | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.03 bar |
-| ZIF_PL005 | CO2 purity | paper model | 95.07 % | 95.6 % | 0.528 pp abs. error | 0.65 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.05 bar |
-| ZIF_PL005 | CO2 recovery | paper model | 90.39 % | 90.5 % | 0.108 pp abs. error | 0.2 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.05 bar |
-| ZIF_PL005 | Productivity | paper model | 0.809 mol/(m3 s) | 0.811 mol/(m3 s) | 0.25 % rel. error | 0.6 % | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.05 bar |
-| ZIF_PL005 | Energy | paper model | 422.2 kWh/tonne | 562 kWh/tonne | 24.9 % rel. error | info | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.05 bar |
-| ZIF_PL007 | CO2 purity | paper model | 93.82 % | 94.2 % | 0.38 pp abs. error | 0.45 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.07 bar (also main text Table 7) |
-| ZIF_PL007 | CO2 recovery | paper model | 90.47 % | 90.3 % | 0.172 pp abs. error | 0.25 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.07 bar (also main text Table 7) |
-| ZIF_PL007 | Productivity | paper model | 0.7604 mol/(m3 s) | 0.75 mol/(m3 s) | 1.39 % rel. error | 1.8 % | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.07 bar (also main text Table 7) |
-| ZIF_PL007 | Energy | paper model | 417.1 kWh/tonne | 531 kWh/tonne | 21.4 % rel. error | info | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.07 bar (also main text Table 7) |
-| ZIF_PL010 | CO2 purity | paper model | 95.69 % | 96.3 % | 0.608 pp abs. error | 0.75 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.1 bar |
-| ZIF_PL010 | CO2 recovery | paper model | 90.54 % | 89.3 % | 1.24 pp abs. error | 1.45 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.1 bar |
-| ZIF_PL010 | Productivity | paper model | 1.03 mol/(m3 s) | 1.01 mol/(m3 s) | 1.96 % rel. error | 2.4 % | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.1 bar |
-| ZIF_PL010 | Energy | paper model | 514.5 kWh/tonne | 692 kWh/tonne | 25.6 % rel. error | info | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.1 bar |
+| 13X_PL002 | CO2 purity | paper model | 97.16 % | 96.4 % | 0.759 pp abs. error | 0.95 pp | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.02 bar |
+| 13X_PL002 | CO2 recovery | paper model | 82.83 % | 90.2 % | 7.37 pp abs. error | info | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.02 bar |
+| 13X_PL002 | Productivity | paper model | 1.488 mol/(m3 s) | 1.64 mol/(m3 s) | 9.3 % rel. error | info | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.02 bar |
+| 13X_PL002 | Energy | paper model | 640.1 kWh/tonne | 647 kWh/tonne | 1.07 % rel. error | 1.4 % | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.02 bar |
+| 13X_PL003 | CO2 purity | paper model | 96.42 % | 95.8 % | 0.616 pp abs. error | 0.78 pp | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.03 bar (also main text Table 7) |
+| 13X_PL003 | CO2 recovery | paper model | 85.72 % | 89.3 % | 3.58 pp abs. error | 4.5 pp | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.03 bar (also main text Table 7) |
+| 13X_PL003 | Productivity | paper model | 1.072 mol/(m3 s) | 1.13 mol/(m3 s) | 5.16 % rel. error | info | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.03 bar (also main text Table 7) |
+| 13X_PL003 | Energy | paper model | 556 kWh/tonne | 599 kWh/tonne | 7.17 % rel. error | info | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.03 bar (also main text Table 7) |
+| 13X_PL005 | CO2 purity | paper model | 96.96 % | 96.5 % | 0.456 pp abs. error | 0.57 pp | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.05 bar |
+| 13X_PL005 | CO2 recovery | paper model | 88.22 % | 90.4 % | 2.18 pp abs. error | 2.8 pp | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.05 bar |
+| 13X_PL005 | Productivity | paper model | 1.231 mol/(m3 s) | 1.27 mol/(m3 s) | 3.08 % rel. error | 3.9 % | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.05 bar |
+| 13X_PL005 | Energy | paper model | 578 kWh/tonne | 693 kWh/tonne | 16.6 % rel. error | info | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.05 bar |
+| 13X_PL007 | CO2 purity | paper model | 96.16 % | 95.9 % | 0.262 pp abs. error | 0.33 pp | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.07 bar |
+| 13X_PL007 | CO2 recovery | paper model | 88.8 % | 92 % | 3.2 pp abs. error | 4 pp | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.07 bar |
+| 13X_PL007 | Productivity | paper model | 2.056 mol/(m3 s) | 2.14 mol/(m3 s) | 3.9 % rel. error | 4.9 % | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.07 bar |
+| 13X_PL007 | Energy | paper model | 552.6 kWh/tonne | 865 kWh/tonne | 36.1 % rel. error | info | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.07 bar |
+| 13X_PL010 | CO2 purity | paper model | 95.22 % | 94.9 % | 0.321 pp abs. error | 0.41 pp | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.1 bar |
+| 13X_PL010 | CO2 recovery | paper model | 88.5 % | 89.9 % | 1.4 pp abs. error | 1.8 pp | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.1 bar |
+| 13X_PL010 | Productivity | paper model | 0.9817 mol/(m3 s) | 0.994 mol/(m3 s) | 1.24 % rel. error | 1.6 % | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.1 bar |
+| 13X_PL010 | Energy | paper model | 503.7 kWh/tonne | 666 kWh/tonne | 24.4 % rel. error | info | Ward & Pini 2022 SI, Table S2, zeolite 13X, p_L = 0.1 bar |
+| ZIF_PL002 | CO2 purity | paper model | 96.86 % | 96.6 % | 0.259 pp abs. error | 0.33 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.02 bar |
+| ZIF_PL002 | CO2 recovery | paper model | 87.7 % | 89.5 % | 1.8 pp abs. error | 2.3 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.02 bar |
+| ZIF_PL002 | Productivity | paper model | 0.7713 mol/(m3 s) | 0.782 mol/(m3 s) | 1.37 % rel. error | 1.8 % | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.02 bar |
+| ZIF_PL002 | Energy | paper model | 597.7 kWh/tonne | 641 kWh/tonne | 6.76 % rel. error | info | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.02 bar |
+| ZIF_PL003 | CO2 purity | paper model | 96 % | 95.8 % | 0.196 pp abs. error | 0.25 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.03 bar |
+| ZIF_PL003 | CO2 recovery | paper model | 87.99 % | 89.9 % | 1.91 pp abs. error | 2.4 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.03 bar |
+| ZIF_PL003 | Productivity | paper model | 0.5745 mol/(m3 s) | 0.586 mol/(m3 s) | 1.96 % rel. error | 2.5 % | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.03 bar |
+| ZIF_PL003 | Energy | paper model | 455.5 kWh/tonne | 523 kWh/tonne | 12.9 % rel. error | info | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.03 bar |
+| ZIF_PL005 | CO2 purity | paper model | 95.63 % | 95.6 % | 0.0283 pp abs. error | 0.079 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.05 bar |
+| ZIF_PL005 | CO2 recovery | paper model | 89.27 % | 90.5 % | 1.23 pp abs. error | 1.6 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.05 bar |
+| ZIF_PL005 | Productivity | paper model | 0.7974 mol/(m3 s) | 0.811 mol/(m3 s) | 1.68 % rel. error | 2.1 % | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.05 bar |
+| ZIF_PL005 | Energy | paper model | 424.5 kWh/tonne | 562 kWh/tonne | 24.5 % rel. error | info | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.05 bar |
+| ZIF_PL007 | CO2 purity | paper model | 94.37 % | 94.2 % | 0.169 pp abs. error | 0.22 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.07 bar (also main text Table 7) |
+| ZIF_PL007 | CO2 recovery | paper model | 89.43 % | 90.3 % | 0.873 pp abs. error | 1.1 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.07 bar (also main text Table 7) |
+| ZIF_PL007 | Productivity | paper model | 0.7495 mol/(m3 s) | 0.75 mol/(m3 s) | 0.0661 % rel. error | 0.37 % | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.07 bar (also main text Table 7) |
+| ZIF_PL007 | Energy | paper model | 420 kWh/tonne | 531 kWh/tonne | 20.9 % rel. error | info | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.07 bar (also main text Table 7) |
+| ZIF_PL010 | CO2 purity | paper model | 96.29 % | 96.3 % | 0.0137 pp abs. error | 0.064 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.1 bar |
+| ZIF_PL010 | CO2 recovery | paper model | 88.36 % | 89.3 % | 0.937 pp abs. error | 1.2 pp | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.1 bar |
+| ZIF_PL010 | Productivity | paper model | 1.002 mol/(m3 s) | 1.01 mol/(m3 s) | 0.819 % rel. error | 1.2 % | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.1 bar |
+| ZIF_PL010 | Energy | paper model | 525.6 kWh/tonne | 692 kWh/tonne | 24.1 % rel. error | info | Ward & Pini 2022 SI, Table S3, ZIF-36-FRL, p_L = 0.1 bar |
 
 ??? note "Notes on these comparisons"
 
@@ -781,9 +781,9 @@ A. Ward, R. Pini, Design and Performance Evaluation of Multisorbent Vacuum-Swing
 
 | Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
 |---|---|---|---|---|---|---|---|
-| FourStepPSA | CO2 purity | paper model | 96.18 % | 98.5 % | 2.32 pp abs. error | 2.7 pp | Table 4, Maximum separation effectiveness, Mg-MOF-74 (single-adsorbent) |
-| FourStepPSA | CO2 recovery | paper model | 91.64 % | 89 % | 2.64 pp abs. error | 3.4 pp | Table 4, Maximum separation effectiveness, Mg-MOF-74 (single-adsorbent) |
-| FourStepPSA | CO2 productivity | paper model | 0.8412 mol/(m3 s) | 0.828 mol/(m3 s) | 1.59 % rel. error | 2.7 % | Table 4, Maximum separation effectiveness, Mg-MOF-74 (single-adsorbent) |
+| FourStepPSA | CO2 purity | paper model | 97.36 % | 98.5 % | 1.14 pp abs. error | 1.5 pp | Table 4, Maximum separation effectiveness, Mg-MOF-74 (single-adsorbent) |
+| FourStepPSA | CO2 recovery | paper model | 88.3 % | 89 % | 0.704 pp abs. error | 0.88 pp | Table 4, Maximum separation effectiveness, Mg-MOF-74 (single-adsorbent) |
+| FourStepPSA | CO2 productivity | paper model | 0.7966 mol/(m3 s) | 0.828 mol/(m3 s) | 3.79 % rel. error | 4.8 % | Table 4, Maximum separation effectiveness, Mg-MOF-74 (single-adsorbent) |
 
 ??? note "Notes on these comparisons"
 

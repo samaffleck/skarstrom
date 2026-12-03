@@ -47,8 +47,20 @@ value in a comment next to it. Results of the last run:
 [validation page](../../../../docs/validation.md#ward-pini-2024)
 (generated from `../validation_summary.json`).
 
-- CO2 purity within 2.4 pp, recovery within 2.9 pp and productivity within 1.9 % of Table 4 (WENO, 100 cells, gas held in the bed voids only; see below).
+- CO2 purity within 1.2 pp, recovery within 0.8 pp and productivity within 3.8 % of Table 4 (WENO, 100 cells, gas held in the bed voids only; heat-of-adsorption fix of 0.19.1; see below).
 - The deck now uses the extended (competitive) DSL the paper states (Sect. 2.1). Energy is not compared (no pump model in the deck).
+
+### Heat-of-adsorption convention fixed (2026-12, 0.19.1)
+
+The deck uses the `internal_energy` heat-of-adsorption convention. Before 0.19.1 the engine released ΔH − C_p,a T per mole adsorbed under it, about 9.2 kJ/mol less than the paper's energy balance at 298 K. In that balance (Haghpanah et al. 2013, Eq. A.8, which the 2024 model builds on), the −C_p,a T Σ ∂q/∂t term is cancelled by the +C_p,g T ∂q/∂t that the gas carries through ∂p/∂t. With C_p,a = C_p,g, the net heat is therefore the stored ΔH. The engine now releases ΔH + (C_p,g − C_p,a) T, which is ΔH here ([energy balance](../../../../docs/energy-balance.md)). A thermally neutral adsorption now keeps an adiabatic bed at the feed temperature (`InternalEnergyConvention` tests). The independent SwingPy code and Haghpanah's Sect. 5 breakthrough front confirm the fix (see [../haghpanah_2013/README.md](../haghpanah_2013/README.md)).
+
+Effect: CO2 purity rises by 1.18 pp, recovery falls by 3.34 pp and productivity by 5.3 %. Purity and recovery move closer to Table 4 (error 2.32 → 1.14 pp and 2.64 → 0.70 pp). Productivity moves from 1.6 % above to 3.8 % below. The bounds are reset to the new measured errors, rounded up (bold: changed bound).
+
+| Case | Quantity | Reference | Before | After | Error before → after | Bound before → after |
+|---|---|---|---|---|---|---|
+| FourStepPSA | CO2 productivity | 0.828 | 0.8412 | 0.7966 | 0.0159 → 0.0379 | **0.027 → 0.048** |
+| FourStepPSA | CO2 purity | 98.50 | 96.18 | 97.36 | 2.32 → 1.14 | **2.7 → 1.5** |
+| FourStepPSA | CO2 recovery | 89.00 | 91.64 | 88.30 | 2.64 → 0.70 | **3.4 → 0.88** |
 
 ### Gas heat capacity as in the paper (2026-11)
 

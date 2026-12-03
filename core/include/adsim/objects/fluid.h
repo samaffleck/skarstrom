@@ -326,12 +326,20 @@ namespace adsim {
   // the supplied heat of adsorption:
   //   ISOSTERIC       - heat of adsorption is the isosteric heat q_st; source is
   //                     rho_b * dH * dq/dt (Casas/Mazzotti, Ruthven). Default.
-  //   INTERNAL_ENERGY - heat of adsorption is the internal-energy convention used
-  //                     by Haghpanah 2013 / Ward & Pini; source additionally carries
-  //                     the adsorbed-phase sensible-enthalpy transfer term, i.e.
-  //                     rho_b * (dH - Cpa*T) * dq/dt.
-  // The two are related by q_st = dH_internal_energy - Cpa*T, so the convention must
-  // match the value stored in the adsorbent heat_of_adsorption_.
+  //   INTERNAL_ENERGY - heat of adsorption is the value of the energy balance of
+  //                     Haghpanah 2013 (Eq. A.8) / Ward & Pini, which writes the
+  //                     adsorbed phase with the enthalpy Cpa*T - dH and the gas
+  //                     with Cpg*T (both from 0 K). A mole that moves from the
+  //                     fluid to the adsorbed phase at T then releases
+  //                     q_st = dH + (Cpf - Cpa)*T, with Cpf the component's
+  //                     fluid-phase molar heat capacity
+  //                     (Fluid::FluidMolarHeatCapacity); the source is
+  //                     rho_b * (dH + (Cpf - Cpa)*T) * dq/dt. With Cpa = Cpf
+  //                     (the usual choice of those papers) it equals ISOSTERIC.
+  //                     Before 0.19.1 the source was rho_b * (dH - Cpa*T) * dq/dt,
+  //                     which took the paper's -Cpa*T*dq/dt term without the
+  //                     +Cpg*T*dq/dt that its gas balance carries through dP/dt.
+  // The convention must match the value stored in the adsorbent heat_of_adsorption_.
   //   ISOSTERIC_RT    - the supplied value is -dU, the internal energy of
   //                     adsorption, and the isosteric heat follows the ideal-gas
   //                     relation q_st = -dU + R*T at the local temperature of the
@@ -727,6 +735,10 @@ namespace adsim {
     // 5-point Gauss-Legendre (exact for the fit inside its window); on a gas
     // MolarEnthalpyChange.
     double FluidMolarEnthalpyChange(const std::string& component, double T1, double T2) const;
+    // Molar heat capacity of `component` in the fluid phase at T [J/(mol.K)],
+    // the derivative of FluidMolarEnthalpyChange: on a liquid (polynomial
+    // mode) the solvent's C_p,L(T); on a gas MolarHeatCapacity.
+    double FluidMolarHeatCapacity(const std::string& component, double T) const;
 
     // Molar heat capacity Cpa of `component` in the adsorbed phase at the
     // adsorbed-phase temperature T [J/(mol.K)]: the gas-phase molar value

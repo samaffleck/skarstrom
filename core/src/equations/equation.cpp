@@ -654,7 +654,7 @@ namespace adsim {
         // a reaction changes takes J = dq/dt - R, so the reaction's own
         // heat (entered on the adsorbed basis) is not charged a second time.
         const ReactionLoadingField* rl = FindReactionLoading(ads_id, component);
-        terms.push_back({ Cpa, &qi.var, rl ? &rl->transfer_rate : &qi.ddt_var, &dH.at(component), poly });
+        terms.push_back({ Cpa, &qi.var, rl ? &rl->transfer_rate : &qi.ddt_var, &dH.at(component), poly, &component });
       }
     }
   }

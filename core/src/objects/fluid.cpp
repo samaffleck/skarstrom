@@ -104,6 +104,12 @@ namespace adsim {
 		return half * sum;
 	}
 
+	double Fluid::FluidMolarHeatCapacity(const std::string& component, double T) const {
+		const LiquidProperties* l =
+		  IsLiquid() && gas_heat_capacity_mode_ != GasHeatCapacityMode::CONSTANT ? SolventLiquidProperties() : nullptr;
+		return l ? LiquidHeatCapacity(*l, T) : MolarHeatCapacity(component, T);
+	}
+
 	double Fluid::AssociationFactor() const {
 		const double phi = liquid_association_factor_.Get();
 		if (phi != 0.0) return phi;

@@ -116,14 +116,6 @@ namespace adsim {
     void ConvectiveFaceTemperatures(const UserData* udata, const std::vector<double>& T,
                                     std::vector<double>& T_face);
 
-    // Heat released per mole adsorbed, as it enters the energy balances:
-    // dH for the ISOSTERIC convention (dH is the isosteric heat q_st);
-    // dH - Cpa*T for the INTERNAL_ENERGY convention (Haghpanah/Ward), which
-    // adds the adsorbed-phase sensible-enthalpy transfer term; dH + R*T for
-    // the ISOSTERIC_RT convention (dH is -dU, q_st = -dU + R*T). T is the
-    // temperature of the adsorbed phase (fluid T in LTE, solid Ts in LTNE).
-    // See HeatOfAdsorptionConvention in fluid.h. Shared by the energy
-    // residuals and the logged component energy source so the two agree.
     // Axial position of the centre of cell n [m], from the bottom bed-end face
     // (the coordinate of DomainVectors::positions): where the manufactured
     // sources of the cell balances are evaluated.
@@ -177,9 +169,22 @@ namespace adsim {
       return (it != map.end() && it->second) ? &it->second : nullptr;
     }
 
-    inline double AdsorptionHeat(double dH, double Cpa, double T, HeatOfAdsorptionConvention convention) {
+    // Heat released per mole adsorbed, as it enters the energy balances:
+    // dH for the ISOSTERIC convention (dH is the isosteric heat q_st);
+    // dH + (Cpf - Cpa)*T for the INTERNAL_ENERGY convention (Haghpanah/Ward:
+    // the gas and the adsorbed phase carry Cpf*T and Cpa*T - dH from 0 K, so
+    // the isosteric heat is their difference; with Cpa = Cpf it is dH); dH + R*T
+    // for the ISOSTERIC_RT convention (dH is -dU, q_st = -dU + R*T). T is the
+    // temperature of the adsorbed phase (fluid T in LTE, solid Ts in LTNE).
+    // The energy balances carry the gas in temperature form, so the moles that
+    // adsorb take no gas-side term and this heat is the whole source.
+    // See HeatOfAdsorptionConvention in fluid.h. Shared by the energy
+    // residuals and the logged component energy source so the two agree.
+    // Cpa and Cpf are the component's adsorbed-phase and fluid-phase molar
+    // heat capacities at T; only INTERNAL_ENERGY reads them.
+    inline double AdsorptionHeat(double dH, double Cpa, double Cpf, double T, HeatOfAdsorptionConvention convention) {
       switch (convention) {
-        case HeatOfAdsorptionConvention::INTERNAL_ENERGY: return dH - Cpa * T;
+        case HeatOfAdsorptionConvention::INTERNAL_ENERGY: return dH + (Cpf - Cpa) * T;
         case HeatOfAdsorptionConvention::ISOSTERIC_RT: return dH + constants::kIdealGasConstant * T;
         case HeatOfAdsorptionConvention::ISOSTERIC: break;
       }
@@ -574,8 +579,9 @@ namespace adsim {
     thread_local std::vector<double> T_face;
     ConvectiveFaceTemperatures(udata, T, T_face);
 
-    // heat = dH (ISOSTERIC) or dH - Cpa*T (INTERNAL_ENERGY); see AdsorptionHeat.
+    // heat = dH (ISOSTERIC) or dH + (Cpf - Cpa)*T (INTERNAL_ENERGY); see AdsorptionHeat.
     const HeatOfAdsorptionConvention hoa_convention = fluid.heat_of_adsorption_convention_;
+    const bool internal_energy = hoa_convention == HeatOfAdsorptionConvention::INTERNAL_ENERGY;
 
     // Manufactured energy source [W/m3] (verification hook).
     const auto& mms_energy = udata->manufactured_sources_.energy;
@@ -618,7 +624,8 @@ namespace adsim {
       double Se = 0.0;
       for (const auto& ca : cell_ads[i]) {
         for (const auto& t : state.GetEnergyTerms(ca.id)) {
-          const double heat = AdsorptionHeat((*t.heat_of_adsorption)[i], t.HeatCapacity(T[i]), T[i], hoa_convention);
+          const double Cpf = internal_energy ? fluid.FluidMolarHeatCapacity(*t.component, T[i]) : 0.0;
+          const double heat = AdsorptionHeat((*t.heat_of_adsorption)[i], t.HeatCapacity(T[i]), Cpf, T[i], hoa_convention);
           Se += heat * ca.bulk_density * (*t.loading_rate)[i];
         }
       }
@@ -826,10 +833,12 @@ namespace adsim {
     const auto& di = state.domain_vectors.di;
     const auto& cell_ads = state.domain_vectors.cell_adsorbents;
 
-    // Adsorption energy source: heat = dH (ISOSTERIC) or dH - Cpa*Ts
-    // (INTERNAL_ENERGY, Haghpanah/Ward). See HeatOfAdsorptionConvention in fluid.h.
-    // In LTNE the adsorbed phase is at the solid temperature Ts.
+    // Adsorption energy source: heat = dH (ISOSTERIC) or dH + (Cpf - Cpa)*Ts
+    // (INTERNAL_ENERGY, Haghpanah/Ward). See AdsorptionHeat and
+    // HeatOfAdsorptionConvention in fluid.h. In LTNE the adsorbed phase is at
+    // the solid temperature Ts.
     const HeatOfAdsorptionConvention hoa_convention = fluid.heat_of_adsorption_convention_;
+    const bool internal_energy = hoa_convention == HeatOfAdsorptionConvention::INTERNAL_ENERGY;
 
     // Solid share (1 - wall_gas_share: 1 - eb packed, 1 structured) of the
     // step's internal heat exchanger; the gas takes the rest in
@@ -872,7 +881,8 @@ namespace adsim {
         for (const auto& t : state.GetEnergyTerms(ca.id)) {
           const double Cpa = t.HeatCapacity(Ts[i]);
           ads_heat_cap += ca.bulk_density * Cpa * (*t.loading)[i];
-          const double heat = AdsorptionHeat((*t.heat_of_adsorption)[i], Cpa, Ts[i], hoa_convention);
+          const double Cpf = internal_energy ? fluid.FluidMolarHeatCapacity(*t.component, Ts[i]) : 0.0;
+          const double heat = AdsorptionHeat((*t.heat_of_adsorption)[i], Cpa, Cpf, Ts[i], hoa_convention);
           Se += heat * ca.bulk_density * (*t.loading_rate)[i];
         }
       }
@@ -2743,7 +2753,8 @@ namespace adsim {
       for (const auto& ca : cell_ads[n]) {
         const Term& t = term_of(ca.id);
         const double Cpa = internal_energy ? fluid.AdsorbedPhaseHeatCapacity(component, T_ads[n]) : 0.0;
-        const double heat = AdsorptionHeat((*t.dH)[n], Cpa, T_ads[n], hoa_convention);
+        const double Cpf = internal_energy ? fluid.FluidMolarHeatCapacity(component, T_ads[n]) : 0.0;
+        const double heat = AdsorptionHeat((*t.dH)[n], Cpa, Cpf, T_ads[n], hoa_convention);
         s += heat * ca.bulk_density * (*t.ddt_q)[n];
       }
       Sei[n] = s;

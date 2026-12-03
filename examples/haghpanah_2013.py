@@ -139,7 +139,8 @@ def build(case: str) -> sk.Simulation:
     sim.initial_conditions.y["Nitrogen"] = 1.0
 
     # ---- cycle -------------------------------------------------------------------------
-    sim.cycle.number_of_cycles = 500
+    # Sect. 6.2 allows 500 cycles; Since the 0.19.1 internal_energy fix Sect. 6.1 needs about 520.
+    sim.cycle.number_of_cycles = 600
     press = sim.add_step("Pressurisation", time=d["t_press"] * u.s)
     press.bottom.set_pressure("inlet", ramp(p_h), y=FEED, temperature=298.15 * u.K, pump=pump("compressor"))
     press.top.set_closed()
