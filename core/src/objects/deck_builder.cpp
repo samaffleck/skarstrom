@@ -354,7 +354,7 @@ void SetDesorptionParameters(UserData& data, AdsorbentID adsorbent, const std::s
     }
     auto o = old.find(name);
     if (o != old.end()) next.emplace(name, o->second);
-    else next[name].Get() = f->second->Get();
+    else next.emplace(name, *f->second);  // value and expression text
   }
   source.desorption_params_[component] = std::move(next);
 }
