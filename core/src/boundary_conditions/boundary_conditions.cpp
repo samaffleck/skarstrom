@@ -328,10 +328,10 @@ namespace adsim {
 
       for (const auto& [component, yi] : component_mole_fractions) {
         (void)yi;
+        // Signed, as IBoundaryStream::Sample logs it: a connected inlet
+        // replays its partner's log, whose trace noise has either sign.
         double y = InletMoleFraction(time, component);
         if (!std::isfinite(y)) y = 0.0;
-        if (y < 0.0 && std::abs(y) < 1e-12) y = 0.0;
-        if (y < 0.0) y = 0.0;
         mole_fraction[component] = y;
       }
     } else {
