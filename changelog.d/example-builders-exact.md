@@ -1,2 +1,0 @@
-### Fixed
-- The example scripts (`examples/<family>.py`) now build their decks to the last bit. Several gave a value one ulp from the shipped deck (wall thicknesses, feed flows, mole fractions, Streb 2021 isotherm `B1` values), because a unit conversion or a different order of arithmetic rounded differently. A one-ulp input difference can change the integrator's step sequence on another platform. The builder test now compares exactly.

@@ -1,2 +1,0 @@
-### Fixed — generated liquid-property header is platform independent
-- `scripts/gen_liquid_properties.py` no longer writes round-off. The recorded fit errors are rounded to 3 significant digits and floored at 1e-9, and the Vogel constant `C` is 0 when its search ends at the lower limit (it was about 1e-13 and changed with the BLAS path). `--check` gives the same result on every runner. The data are the same to the printed digits.
