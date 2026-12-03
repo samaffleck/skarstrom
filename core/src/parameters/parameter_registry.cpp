@@ -221,6 +221,10 @@ namespace adsim {
                 "warn when gas flows through a connection from the lower to the higher pressure",
                 [](const UserData& u) { return u.settings.warnings_.connection_pressure; },
                 [](UserData& u, bool b) { u.settings.warnings_.connection_pressure = b; }),
+      BoolField("settings", "warn_pump_stall",
+                "warn when a pump stream's power is zero or negative for part of its step (it moves no gas)",
+                [](const UserData& u) { return u.settings.warnings_.pump_stall; },
+                [](UserData& u, bool b) { u.settings.warnings_.pump_stall = b; }),
       // Run health, after every cycle (run_health.h).
       BoolField("settings", "warn_mole_fraction_sum", "warn when the gas mole fractions do not sum to 1 (MOLE_FRACTION_SUM)",
                 [](const UserData& u) { return u.settings.warnings_.mole_fraction_sum; },

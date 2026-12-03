@@ -420,6 +420,9 @@ namespace adsim {
          "in step {step} of cycle {cycle}, gas flows through the connection of {endpoint} from the lower to the "
          "higher pressure ({value} of the cycle feed, more than {limit}). A connected endpoint replays its "
          "partner's run and does not stop this on its own."},
+        {"pump_stall", "Pump stream stalled", "end", "settings.warn_pump_stall", defaults.pump_stall,
+         "the pump stream {endpoint} in step {step} of cycle {cycle} moves no gas for {value} of the step (more "
+         "than {limit}): its power at the bed-end pressure is zero or negative."},
         // Run health, checked after every cycle, reported at the end (run_health.h), switchable.
         {"mole_fraction_sum", "Mole fractions do not sum to 1", "end", "settings.warn_mole_fraction_sum",
          defaults.mole_fraction_sum,

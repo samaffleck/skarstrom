@@ -1,0 +1,3 @@
+### Added — pump stall warning
+- End-of-run operating-limit warning `pump_stall` (`settings.warn_pump_stall`, on by default): in the last cycle, a pump stream whose power at the bed-end pressure is zero or negative for more than 5 % of its step, so it moves no gas then. A power that unloads at the discharge pressure, W_max (1 − P/p_atm), does this while the bed end is above p_atm. The setting is written to a deck only when it is off, so existing decks save unchanged and a deck without it loads the warning on.
+- `docs/case-study-vsa.md` states that the case-study vacuum pump moves no gas while the bed end is above p_atm, when this happens and how to avoid it.
