@@ -1757,6 +1757,7 @@ def evaluate_isotherm(
     mole_fraction: Union[float, Sequence[float], np.ndarray] = 1.0,
     component: Optional[str] = None,
     water_loading: Union[float, Sequence[float], np.ndarray] = 0.0,
+    relative_humidity: Union[float, Sequence[float], np.ndarray] = 0.0,
 ) -> np.ndarray:
     """Equilibrium loading q [mol/kg] from the engine's isotherm code.
 
@@ -1768,11 +1769,14 @@ def evaluate_isotherm(
     the CO2-with-water kinds (``toth_wadst``, ``toth_humid``) and the
     dual-site Langmuir kinds with water factors (``lambda1``, ``lambda2``,
     ``lambda3``, ``gamma2``) read; 0 (the default) gives their dry isotherm.
-    Other kinds ignore it.
+    ``relative_humidity`` [-] (a fraction, not %) is the gas relative humidity
+    of water that ``toth_catso`` reads; 0 (the default) is dry gas. Other
+    kinds ignore both.
     """
     p = _as_list(pressure)
     return _core.evaluate_isotherm(kind, dict(params), p, _as_list(temperature, len(p)), _as_list(mole_fraction, len(p)),
-                                   component or "", _as_list(water_loading, len(p)))
+                                   component or "", _as_list(water_loading, len(p)),
+                                   _as_list(relative_humidity, len(p)))
 
 
 def evaluate_iast(
@@ -1812,6 +1816,7 @@ def fit_isotherm(
     max_global_evals: int = 0,
     component: Optional[str] = None,
     water_loading: Union[float, Sequence[float], np.ndarray] = 0.0,
+    relative_humidity: Union[float, Sequence[float], np.ndarray] = 0.0,
 ) -> Dict[str, Any]:
     """Fit an isotherm kind to (pressure [Pa], loading [mol/kg], temperature [K]) data.
 
@@ -1829,16 +1834,20 @@ def fit_isotherm(
     A block without data is held at the engine default, so with humid data
     only, pass the dry fit's values in ``fixed``. The dual-site Langmuir water
     factors are held at 0 without points above 0; with them, lambda1, lambda2
-    and lambda3 are fitted and gamma2 is held at 0.
+    and lambda3 are fitted and gamma2 is held at 0. ``relative_humidity`` [-]
+    (a fraction) is the gas relative humidity of water at each point, for
+    ``toth_catso``: points at 0 fit the dry Toth, points above 0 the wet Toth;
+    the water parameters (b_H2O, K, x_m, S) are held.
     """
     p = _as_list(pressure)
     q = _as_list(loading)
     t = _as_list(temperature, len(p))
     y = _as_list(mole_fraction, len(p))
     qw = _as_list(water_loading, len(p))
+    xw = _as_list(relative_humidity, len(p))
     specs = None
     if fixed or initial or bounds:
-        specs, _t_ref = _core.default_fit_specs(kind, p, q, t, qw)
+        specs, _t_ref = _core.default_fit_specs(kind, p, q, t, qw, xw)
         names = {s["name"] for s in specs}
         for group in (fixed or {}), (initial or {}), (bounds or {}):
             for k in group:
@@ -1853,4 +1862,4 @@ def fit_isotherm(
             if fixed and n in fixed:
                 s["value"] = float(fixed[n])  # held: bounds are not used
                 s["fixed"] = True
-    return _core.fit_isotherm(kind, p, q, t, y, specs, 0.0, max_global_evals, component or "", qw)
+    return _core.fit_isotherm(kind, p, q, t, y, specs, 0.0, max_global_evals, component or "", qw, xw)

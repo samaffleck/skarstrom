@@ -239,6 +239,9 @@ namespace adsim {
       auto w = q_map->find(kCoadsorbedWaterComponent);
       if (w != q_map->end()) q_water = &w->second.var;
     }
+    // toth_catso reads the gas relative humidity of water instead.
+    auto yw_it = state.mole_fraction.find(kCoadsorbedWaterComponent);
+    const std::vector<double>* y_water = yw_it == state.mole_fraction.end() ? nullptr : &yw_it->second.var;
     for (const auto& [component, mode] : heat_of_adsorption_mode_) {
       if (mode != HeatOfAdsorptionMode::Isotherm) continue;
       IIsotherm* iso = FindIsotherm(component);
@@ -252,8 +255,12 @@ namespace adsim {
       const auto& y = y_it->second.var;
       auto& out_v = out->second;
       const int last = std::min<int>(end_index, static_cast<int>(out_v.size()) - 1);
+      const bool humid = y_water && iso->GetIsothermType() == IsothermType::TOTH_CATSO;
       for (int c = std::max(start_index, 0); c <= last; ++c) {
-        out_v[c] = IsostericHeatAtState(iso, component, T[c], P[c], y[c], q_water ? (*q_water)[c] : 0.0, fallback);
+        const double x_water =
+            humid ? P[c] * (*y_water)[c] / SaturationPressure(kCoadsorbedWaterComponent, T[c]) : 0.0;
+        out_v[c] = IsostericHeatAtState(iso, component, T[c], P[c], y[c], q_water ? (*q_water)[c] : 0.0, fallback,
+                                        x_water);
       }
     }
   }
@@ -378,11 +385,11 @@ namespace adsim {
 						IsothermKindString(type) + ")";
 					if (source.mixing_rule_ == MixingRule::IAST)
 						issues.push_back({Severity::Error, "Error: adsorbent " + an + " uses the IAST mixing rule, but " +
-							component + " has the isotherm " + kind + ", whose loading depends on the adsorbed water loading"
+							component + " has the isotherm " + kind + ", whose loading depends on the water in the cell"
 							" and which IAST cannot mix. Set the adsorbent's mixing rule to none."});
 					if (source.IsothermMap().find(kCoadsorbedWaterComponent) == source.IsothermMap().end())
 						issues.push_back({Severity::Warning, "Warning: adsorbent " + an + " gives " + component +
-							" the isotherm " + kind + ", which depends on the loading of the component named " +
+							" the isotherm " + kind + ", which depends on the component named " +
 							kCoadsorbedWaterComponent + ", but the deck has no such component: the isotherm is"
 							" its dry form. Add the component " + kCoadsorbedWaterComponent + " with its own isotherm."});
 				}
