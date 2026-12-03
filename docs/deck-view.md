@@ -157,6 +157,35 @@ component's `values`.
     the preset the switches matched). `model_kinds()["rate_coefficient"]` gives the descriptor that
     a front end builds its resistance checkboxes, parameters and preset shortcuts from.
 
+## Boundary-profile samples
+
+!!! note "New in 0.19"
+    `sim.profile_samples(...)` and `SampleProfile` (`adsim/objects/profile_samples.h`).
+
+A front end that draws the time profile a user edits can take the samples from the engine instead
+of a copy of the profile shapes. `sim.profile_samples(endpoint, target, n)` evaluates the profile of
+one endpoint value over its step, with the engine's own profile code, on a copy of the profile (the
+deck is not changed):
+
+```python
+sim = sk.examples.Ferre2026_NaYF.load()
+s = sim.profile_samples(3, "pressure", n=5, start_pressure=5e5)
+print(s["kind"], s["unit"], s["step_time"], s["start_from_bed"])
+print(s["time"], s["value"])
+```
+
+`target` is `pressure` (a pressure boundary, or a valve stream's back pressure), `flow` (a set-flow
+stream, in the unit of its flow kind) or `temperature` (the inlet temperature). The result has
+`kind` (the profile kind tag), `unit` (SI), `step_time`, `start_value`, `start_from_bed`, and `n`
+equally spaced `time` and `value` samples from the step start to its end.
+
+A run starts a pressure ramp from the bed-end pressure at the start of the step, which only a run
+knows. Give it as `start_pressure` [Pa] (for example the end pressure of the step before); without
+it the samples start from the deck's initial pressure, and `start_from_bed` is true either way. A
+flow or inlet-temperature ramp starts from its own start value, as in a run. A constant gives `n`
+equal samples. An unknown endpoint, a target the endpoint does not have, or `n` outside 2 to 10000
+raises a `ValueError` (in C++, `ok` is false and `message` says why).
+
 ## Manifests
 
 | Python | C++ (`adsim/objects/manifests.h`) | Contents |
