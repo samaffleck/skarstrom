@@ -798,6 +798,8 @@ class Settings(_Node):
     """Cycles kept in the log."""
     max_log_points_per_step = Integer()
     """Maximum logged points per step."""
+    thin_log = Boolean()
+    """Keep about max_log_points_per_step rows per step in the result log (plus the step-start transient), not every solver step. Off by default."""
     warn_pressure_step_change = Boolean()
     """Warn at the start of a run about a constant pressure boundary far from the bed pressure."""
     warn_wall_thickness = Boolean()

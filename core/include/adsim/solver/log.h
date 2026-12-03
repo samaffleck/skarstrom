@@ -335,6 +335,11 @@ namespace adsim {
     std::size_t calls = 0;
     std::size_t stride = 1;
     bool last_provisional = false;
+    // Row-thinning bookkeeping (EquationLog::min_row_interval_): the time of
+    // the last row kept on the time grid, and whether the newest row is off
+    // that grid (kept only because it is the newest, replaced by the next).
+    double grid_last_kept = 0.0;
+    bool grid_provisional = false;
   };
 
   // Internal storage structure (optimized)
@@ -571,6 +576,19 @@ namespace adsim {
     // only; the in-memory log keeps every solver step, up to the budget
     // below). <= 0 writes every row.
     int max_log_points_per_step_ = 0;
+    // Row thinning (settings.thin_log_; off when <= 0, the default) [s]. The
+    // solver sets it at each step start to step_time / max_log_points_per_step_
+    // when the deck thins its log. A row is then kept once it is half this
+    // after the last kept row, or kRowGridGeometricRatio times the last kept
+    // row's time since the step start if that is shorter (so the transient
+    // at the step start keeps geometrically spaced rows), and the newest row
+    // is always kept. A step then keeps about one to two times
+    // max_log_points_per_step_ rows plus the step-start rows, however many
+    // solver steps it takes. The integrals over the step (Log::face_flux,
+    // heat_duty, reaction_generation) use every logged point, so they do not
+    // depend on it.
+    double min_row_interval_ = 0.0;
+    static constexpr double kRowGridGeometricRatio = 0.1;
     // Memory budget per (cycle, step) [bytes]; kMaxEquationLogBytesPerStep
     // (runtime only, not a deck field; tests lower it). 0 disables thinning.
     std::size_t max_bytes_per_step_ = kMaxEquationLogBytesPerStep;

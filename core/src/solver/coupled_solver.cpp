@@ -351,6 +351,7 @@ namespace adsim {
     };
 
     const double log_interval = LogInterval(step, user_data_.settings);
+    equation_log_.min_row_interval_ = user_data_.settings.thin_log_ ? log_interval : 0.0;
 
     while (true) {
       const double t_prev = t_curr;
@@ -1123,6 +1124,7 @@ namespace adsim {
     }
 
     const double log_interval = LogInterval(step, user_data_.settings);
+    equation_log_.min_row_interval_ = user_data_.settings.thin_log_ ? log_interval : 0.0;
 
     // Integrate step with time limit
     while (t_curr < t_final) {

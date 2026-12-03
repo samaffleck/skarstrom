@@ -7,7 +7,8 @@
 
 // The face-flux integrals of the equation log (Log::face_flux): the moles
 // through the two bed faces, integrated as the log is written, which the
-// mass-balance CSS tests read (GetTotalMolesIn, GetTotalComponentMolesIn).
+// mass-balance CSS tests read (GetTotalMolesIn, GetTotalComponentMolesIn),
+// and the optional thinning of the stored rows (settings.thin_log_).
 //
 //  * On a bundled deck they equal the trapezoid over the logged rows that the
 //    engine used before (TrapezoidTotalMolesIn, TrapezoidTotalComponentMolesIn),
@@ -19,6 +20,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -155,6 +157,156 @@ namespace adsim {
     EXPECT_NEAR(GetTotalComponentMolesIn(log_, 0, 0, BoundaryLocation::TOP, "Nitrogen"),
                 0.75 * top, 1e-12 * std::abs(top));
     EXPECT_EQ(GetTotalComponentMolesIn(log_, 0, 0, BoundaryLocation::TOP, "Argon"), 0.0);
+  }
+
+}  // namespace adsim
+
+namespace adsim {
+
+  // settings.thin_log_ thins only the stored rows: the CSS check and the KPIs
+  // are the same to the last bit, the step ends are kept, and each step keeps
+  // a few hundred rows instead of every solver step.
+  TEST(ThinnedLog, ChangesOnlyTheStoredRows) {
+    auto run = [](bool thin) {
+      Simulation sim = Simulation::FromFile((kDecks / "Illustrative_TSA_13X.json").string());
+      sim.Data().cycle.number_of_cycles_ = 6;
+      sim.Data().settings.css.min_cycles_ = 1;
+      sim.Data().settings.thin_log_ = thin;
+      const RunResult r = sim.Run();
+      EXPECT_TRUE(r.Ok()) << r.message;
+      return sim;
+    };
+    Simulation full = run(false);
+    Simulation thin = run(true);
+    ASSERT_EQ(full.Data().settings.css.method_, CSSMethod::MASS_BALANCE_COMPONENT);  // GUARD
+
+    auto same = [](double a, double b) { return a == b || (std::isnan(a) && std::isnan(b)); };
+    const auto css_full = full.CSSHistory();
+    const auto css_thin = thin.CSSHistory();
+    ASSERT_EQ(css_full.size(), css_thin.size());
+    for (size_t i = 0; i < css_full.size(); ++i) {
+      EXPECT_TRUE(same(css_full[i].error, css_thin[i].error)) << "cycle " << i;
+      EXPECT_TRUE(same(css_full[i].state_change, css_thin[i].state_change)) << "cycle " << i;
+      EXPECT_EQ(css_full[i].converged, css_thin[i].converged) << "cycle " << i;
+    }
+    const auto k_full = full.KPIs();
+    const auto k_thin = thin.KPIs();
+    ASSERT_EQ(k_full.size(), k_thin.size());
+    ASSERT_FALSE(k_full.empty());
+    for (size_t i = 0; i < k_full.size(); ++i) {
+      EXPECT_TRUE(same(k_full[i].purity, k_thin[i].purity)) << i;
+      EXPECT_TRUE(same(k_full[i].recovery, k_thin[i].recovery)) << i;
+      EXPECT_TRUE(same(k_full[i].productivity_mass, k_thin[i].productivity_mass)) << i;
+      EXPECT_TRUE(same(k_full[i].energy_consumption, k_thin[i].energy_consumption)) << i;
+    }
+
+    const int points = thin.Data().settings.max_log_points_per_step_;
+    size_t rows_full = 0, rows_thin = 0, bytes_full = 0, bytes_thin = 0;
+    const int cycle = full.Log().GetSimulationLog().rbegin()->first;
+    for (const auto& [step, lf] : full.Log().GetSimulationLog().at(cycle)) {
+      const Log& lt = thin.Log().GetLog(cycle, step);
+      const auto& tf = lf.step_data.times;
+      const auto& tt = lt.step_data.times;
+      rows_full += tf.size();
+      rows_thin += tt.size();
+      bytes_full += tf.size() * lf.step_data.row_bytes;
+      bytes_thin += tt.size() * lt.step_data.row_bytes;
+      EXPECT_LE(tt.size(), static_cast<size_t>(2 * points + 100)) << "step " << step;
+      EXPECT_GE(tt.size(), static_cast<size_t>(points)) << "step " << step;
+      EXPECT_EQ(tt.front(), tf.front()) << "step " << step;
+      EXPECT_EQ(tt.back(), tf.back()) << "step " << step;
+      // The step's end state is kept exactly.
+      const auto& pf = lf.variables.at(VariableType::PRESSURE).values;
+      const auto& pt = lt.variables.at(VariableType::PRESSURE).values;
+      EXPECT_EQ(pt.back(), pf.back()) << "step " << step;
+      EXPECT_EQ(pt.front(), pf.front()) << "step " << step;
+      // The face-flux integrals use every logged point either way.
+      for (BoundaryLocation end : {BoundaryLocation::BOTTOM, BoundaryLocation::TOP})
+        EXPECT_EQ(GetTotalMolesIn(thin.Log(), cycle, step, end), GetTotalMolesIn(full.Log(), cycle, step, end));
+    }
+    EXPECT_LT(rows_thin, rows_full);
+    EXPECT_LT(bytes_thin, bytes_full);
+    std::printf("thin_log on Illustrative_TSA_13X, last cycle: %zu rows (%.1f MB) -> %zu rows (%.1f MB)\n",
+                rows_full, bytes_full / 1e6, rows_thin, bytes_thin / 1e6);
+  }
+
+  // The time grid and the memory budget together, on a synthetic history:
+  // the grid keeps a row every half interval after the step-start rows, and
+  // the budget then counts only those rows.
+  TEST_F(FaceFluxThinning, TheTimeGridAndTheBudgetTogether) {
+    for (double& u : data.state.velocity.var) u = 0.1;
+    const double dt = 0.01;
+    const int n = 20001;  // t = 0 .. 200
+    log_.min_row_interval_ = 1.0;
+    for (int i = 0; i < n; ++i) log_.LogState(data.state, i * dt, 0, 0);
+    {
+      const Log& l = log_.GetLog(0, 0);
+      const auto& t = l.step_data.times;
+      EXPECT_EQ(l.step_data.thinnings, 0);
+      // 390 uniform rows after t = 5 plus about 50 geometric ones before.
+      EXPECT_GE(t.size(), 420u);
+      EXPECT_LE(t.size(), 470u);
+      EXPECT_DOUBLE_EQ(t.front(), 0.0);
+      EXPECT_DOUBLE_EQ(t.back(), (n - 1) * dt);
+      for (size_t i = 1; i + 1 < t.size(); ++i) {
+        const double due = std::min(0.5, EquationLog::kRowGridGeometricRatio * t[i - 1]);
+        EXPECT_GE(t[i] - t[i - 1], due - 1e-9) << "row " << i;
+        EXPECT_LE(t[i] - t[i - 1], due + dt + 1e-9) << "row " << i;
+      }
+      for (const auto& [type, d] : l.variables) EXPECT_EQ(d.values.size(), t.size());
+    }
+
+    // The next cycle's step with a budget of 100 rows on top of the grid.
+    log_.max_bytes_per_step_ = 100 * log_.GetLog(0, 0).step_data.row_bytes;
+    for (int i = 0; i < n; ++i) log_.LogState(data.state, i * dt, 0, 1);
+    const Log& l = log_.GetLog(1, 0);
+    const auto& t = l.step_data.times;
+    EXPECT_GT(l.step_data.thinnings, 0);
+    EXPECT_LE(t.size(), 100u);
+    EXPECT_GE(t.size(), 50u);
+    EXPECT_DOUBLE_EQ(t.front(), 0.0);
+    EXPECT_DOUBLE_EQ(t.back(), (n - 1) * dt);
+    EXPECT_TRUE(std::is_sorted(t.begin(), t.end()));
+    for (const auto& [type, d] : l.variables) EXPECT_EQ(d.values.size(), t.size());
+    for (const auto& [component, vars] : l.component_variables)
+      for (const auto& [type, d] : vars) EXPECT_EQ(d.values.size(), t.size()) << component;
+
+    const double C = data.state.pressure.var[0] / (constants::kIdealGasConstant * data.state.fluid_temperature.var[0]);
+    const double expected = 0.1 * C * (n - 1) * dt * log_.GetDomain().area.front();
+    EXPECT_NEAR(GetTotalMolesIn(log_, 1, 0, BoundaryLocation::BOTTOM), expected, 1e-10 * expected);
+  }
+
+  // Off (the default), every logged point is a row.
+  TEST_F(FaceFluxThinning, OffKeepsEveryRow) {
+    EXPECT_FALSE(data.settings.thin_log_);
+    for (int i = 0; i < 3000; ++i) log_.LogState(data.state, i * 1e-3, 0, 0);
+    EXPECT_EQ(log_.GetLog(0, 0).step_data.times.size(), 3000u);
+  }
+
+}  // namespace adsim
+
+namespace adsim {
+
+  // settings.thin_log_ is written to a deck only when it is on: a deck with
+  // it off saves exactly as before it existed, and it round-trips when on.
+  TEST(ThinnedLog, TheSettingIsSavedOnlyWhenOn) {
+    const std::string path = (kDecks / "Illustrative_TSA_13X.json").string();
+    UserData off;
+    LoadFromJson(off, path);
+    EXPECT_FALSE(off.settings.thin_log_);
+    std::string text;
+    SaveToString(off, text);
+    EXPECT_EQ(text.find("Thin_Log"), std::string::npos);
+
+    UserData on;
+    LoadFromJson(on, path);
+    on.settings.thin_log_ = true;
+    SaveToString(on, text);
+    EXPECT_NE(text.find("Thin_Log"), std::string::npos);
+    UserData back;
+    LoadFromJsonText(back, text);
+    EXPECT_TRUE(back.settings.thin_log_);
+    EXPECT_EQ(back.settings.max_log_points_per_step_, on.settings.max_log_points_per_step_);
   }
 
 }  // namespace adsim

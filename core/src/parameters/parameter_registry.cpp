@@ -188,6 +188,11 @@ namespace adsim {
       IntField("settings", "max_log_points_per_step", "maximum logged points per step",
                [](const UserData& u) { return (long long)u.settings.max_log_points_per_step_; },
                [](UserData& u, long long x) { u.settings.max_log_points_per_step_ = (int)x; }),
+      // Thin the in-memory result log to about max_log_points_per_step rows
+      // per step (ida_settings.h). Off by default.
+      BoolField("settings", "thin_log", "thin the stored result log",
+                [](const UserData& u) { return u.settings.thin_log_; },
+                [](UserData& u, bool b) { u.settings.thin_log_ = b; }),
       IntField("settings", "acceleration_method", "CSS acceleration method",
                [](const UserData& u) { return (long long)static_cast<int>(u.settings.acc_css.method_); },
                [](UserData& u, long long x) { u.settings.acc_css.method_ = static_cast<AccelerationMethod>((int)x); },
