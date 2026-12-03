@@ -67,9 +67,9 @@ BED_VOID_FRACTION = 1 - BED_DENSITY / PARTICLE_DENSITY
 LDF_CO2 = 0.0592 / u.s                          # (Table 4: 0.06 1/s)
 LDF_CH4 = 0.137 / u.s                           # (Table 4: 0.2 1/s)
 EXTERNAL_HTC = 49.7 * u.W / (u.m**2 * u.K)      # wall to thermofluid (Sect. 3.2.1: 220)
-LINE_VOLUME = 0.142 * u.L                       # gas volume of the sampling line
+LINE_VOLUME = 1.42e-4 * u.m**3                  # gas volume of the sampling line (0.142 L)
 LINE_VOID_FRACTION = 0.99
-COLUMN_AREA = math.pi * (2.5 * u.cm) ** 2 / 4
+COLUMN_AREA = 0.25 * math.pi * 0.025 * 0.025 * u.m**2   # [m2], computed as the deck computes it
 
 
 def build(case: str) -> sk.Simulation:
@@ -103,15 +103,16 @@ def build(case: str) -> sk.Simulation:
     zeolite = sim.add_adsorbent("13X", solid_density=PARTICLE_DENSITY * u.kg / u.m**3,
                                 heat_capacity=1100 * u.J / (u.kg * u.K), thermal_conductivity=0.15 * u.W / (u.m * u.K),
                                 particle_void_fraction=PARTICLE_VOID_FRACTION)
-    # Extended Sips with temperature-dependent capacity and exponent (Table 3).
+    # Extended Sips with temperature-dependent capacity and exponent (Table 3). B1 is in 1/Pa as the
+    # deck stores it (Table 3 gives 1e-4 1/bar; 1.129e-4 / u.bar converts to 1.1290000000000001e-09).
     sips = {
-        "CarbonDioxide": {"A1": 7.268 * u.mol / u.kg, "A2": -0.6168, "B1": 1.129e-4 / u.bar, "B2": 28.389 * u.kJ / u.mol,
+        "CarbonDioxide": {"A1": 7.268 * u.mol / u.kg, "A2": -0.6168, "B1": 1.129e-9 / u.Pa, "B2": 28.389 * u.kJ / u.mol,
                           "C1": 0.425, "C2": 0.7238, "T_ref": 298 * u.K},
-        "Methane":       {"A1": 4.473 * u.mol / u.kg, "A2": -0.6569, "B1": 3.605e-4 / u.bar, "B2": 15.561 * u.kJ / u.mol,
+        "Methane":       {"A1": 4.473 * u.mol / u.kg, "A2": -0.6569, "B1": 3.605e-9 / u.Pa, "B2": 15.561 * u.kJ / u.mol,
                           "C1": 1.073, "C2": 0.0, "T_ref": 298 * u.K},
     }
     if ternary:
-        sips["Hydrogen"] = {"A1": 5.013 * u.mol / u.kg, "A2": 0.0, "B1": 1.034e-4 / u.bar, "B2": 9.453 * u.kJ / u.mol,
+        sips["Hydrogen"] = {"A1": 5.013 * u.mol / u.kg, "A2": 0.0, "B1": 1.034e-9 / u.Pa, "B2": 9.453 * u.kJ / u.mol,
                             "C1": 1.006, "C2": 0.0, "T_ref": 298 * u.K}
     zeolite.set_isotherm("extended_sips_2", sips, components=adsorbing)
     zeolite.set_isotherm("inert", components=["Helium"])
@@ -144,7 +145,7 @@ def build(case: str) -> sk.Simulation:
     sim.wall.set_boundary("zero_flux")
 
     layer = sim.add_layer("13X", composition={"13X": 1.0}, momentum="kozeny_carman",
-                          length=1.2 * u.m, cells=160, bed_void_fraction=BED_VOID_FRACTION, particle_diameter=1.8 * u.mm)
+                          length=1.2 * u.m, cells=160, bed_void_fraction=BED_VOID_FRACTION, particle_diameter=0.0018 * u.m)
     layer.set_dispersion("constant", dispersion_coefficient=0 * u.m**2 / u.s)         # no axial dispersion
     layer.set_heat_dispersion("constant", heat_dispersion_coefficient=0 * u.W / (u.m * u.K))
     layer.set_internal_heat_transfer("dixon")                                  # Dixon (1996) correlation
@@ -184,7 +185,7 @@ def build(case: str) -> sk.Simulation:
     feed = sim.add_step("Feed", time=exp["time"] * u.s)
     feed.bottom.set_streams("inlet", [
         sk.Stream("Ternary Feed" if ternary else "Binary Feed",
-                  flow=sk.volumetric_flow(exp["flow"] * 1e-6 * exp["flow_factor"] * u.m**3 / u.s), y=feed_y, temperature=T),
+                  flow=sk.volumetric_flow(exp["flow"] / 1e6 * exp["flow_factor"] * u.m**3 / u.s), y=feed_y, temperature=T),
     ])
     feed.top.set_pressure("outlet", P, y={component: (1.0 if component == "Helium" else 0.0) for component in components},
                           temperature=293 * u.K)

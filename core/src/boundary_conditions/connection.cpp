@@ -10,6 +10,8 @@
 #include "adsim/boundary_conditions/step.h"
 #include "adsim/boundary_conditions/boundary_conditions.h"
 
+#include <atomic>
+
 
 namespace adsim {
 
@@ -56,9 +58,23 @@ namespace adsim {
   }
 
   // Functions
+  namespace {
+    std::atomic<size_t>& IdCounter() {
+      static std::atomic<size_t> counter{1};
+      return counter;
+    }
+
+    // GenerateID never gives out `id` (or a smaller id) after this.
+    void ReserveID(size_t id) {
+      auto& counter = IdCounter();
+      size_t next = counter.load(std::memory_order_relaxed);
+      while (next <= id && !counter.compare_exchange_weak(next, id + 1, std::memory_order_relaxed)) {
+      }
+    }
+  }  // namespace
+
   size_t GenerateID() {
-    static std::atomic<size_t> counter{1};
-    return counter.fetch_add(1, std::memory_order_relaxed);
+    return IdCounter().fetch_add(1, std::memory_order_relaxed);
   }
   
   ConnectionEndpoint MakeEndpoint(Step& step, IBoundaryStream& stream) {
@@ -86,13 +102,15 @@ namespace adsim {
     }
   }
 
-  bool MakeMutualConnection(ConnectionEndpoint& a, ConnectionEndpoint& b) {
+  bool MakeMutualConnection(ConnectionEndpoint& a, ConnectionEndpoint& b, size_t id) {
     assert(a.conn);
     assert(b.conn);
     if (!a.conn->CanConnect() || !b.conn->CanConnect()) // Can't connect to an endpoint that already has a connection 
       return false; 
-    
-    size_t id = GenerateID();
+    if (!a.stream && !b.stream) return false;  // pressure-pressure not supported
+
+    if (id == 0) id = GenerateID();
+    else ReserveID(id);
 
     if (a.stream && b.stream) {
       a.conn->MakeConnection(id, *b.stream);

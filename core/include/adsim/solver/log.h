@@ -236,6 +236,16 @@ namespace adsim {
     std::unordered_map<std::string, double> molar_mass;
     double adsorbent_mass;
     double total_cycle_time;
+    // The measured duration of each cycle [s], recorded by the solvers only
+    // when a step of the deck ends on a pressure (StepEndCondition), so the
+    // cycle time is a result. Empty otherwise.
+    std::map<int, double> measured_cycle_time;
+    // The duration of a cycle [s]: the measured one when recorded, else the
+    // sum of the step times (total_cycle_time).
+    double CycleTime(int cycle) const {
+      const auto it = measured_cycle_time.find(cycle);
+      return it != measured_cycle_time.end() ? it->second : total_cycle_time;
+    }
     // Liquid decks: the reference mole fraction and loading of each trace
     // component (Equations::trace_reference_mole_fraction / _loading). The
     // CSS state test measures that component's change against them. Empty

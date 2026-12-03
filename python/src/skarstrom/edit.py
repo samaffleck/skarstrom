@@ -41,7 +41,9 @@ def model_kinds() -> Dict[str, List[Dict[str, Any]]]:
     ``fragments`` per shape, source), ``capacity_modes`` and ``presets``.
     The kinds of the layer closure families (dispersion, heat_dispersion,
     internal_heat_transfer, external_heat_transfer) also have ``layer_kinds``:
-    the layer kinds (packed, monolith, laminate) they may be set on.
+    the layer kinds (packed, monolith, laminate) they may be set on; the
+    momentum kinds have ``["packed"]`` (a structured layer does not use them).
+    ``film_correlation`` lists the packed film correlations in the same form.
     Families: rate_model, rate_coefficient, momentum, dispersion,
     heat_dispersion, internal_heat_transfer, external_heat_transfer,
     particle_heat_transfer, boundary, stream, profile, flow, pump,

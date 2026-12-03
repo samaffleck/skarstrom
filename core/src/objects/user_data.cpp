@@ -127,6 +127,7 @@ namespace adsim {
         visit(s + " energy source", [&] { src.EvaluateExpressions(ctx); });
       }
       visit(s + " heating medium", [&] { step.heating_medium_.EvaluateExpressions(ctx); });
+      visit(s + " end pressure", [&] { step.end_condition_.EvaluateExpressions(ctx); });
       const std::pair<const char*, IBoundaryCondition*> sides[] = {
         {"top", step.top_boundary_condition_.get()},
         {"bottom", step.bottom_boundary_condition_.get()}};

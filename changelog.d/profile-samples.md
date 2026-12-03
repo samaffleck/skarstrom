@@ -1,0 +1,2 @@
+### Added — boundary-profile samples for front ends
+- `SampleProfile(data, endpoint, target, n, start_pressure)` (`adsim/objects/profile_samples.h`) and `sim.profile_samples(endpoint, target="pressure", n=101, start_pressure=None)` give `n` samples of an endpoint's pressure, flow or inlet-temperature profile over its step. The engine evaluates a copy of the profile as a run does (a pressure ramp starts from the given bed pressure, else from the initial pressure), so a front end can draw the profile a user edits without a copy of the profile shapes. The deck is not changed.

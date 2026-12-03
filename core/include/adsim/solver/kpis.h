@@ -626,7 +626,7 @@ namespace adsim {
 
     bool ok = true;
     double product_moles = CalculateNetComponentMolesInProduct(params);    
-    double cycle_time = eq_log.sys_data.total_cycle_time; // [s]
+    double cycle_time = eq_log.sys_data.CycleTime(params.cycle_index_); // [s]
     double product_mass = product_moles * mr.at(product_component); // [kg/s]
     double productivity = KPIRatio(product_mass, cycle_time, ok); // [kg product/(s)]
 
@@ -665,7 +665,7 @@ namespace adsim {
     // -- Start calculation --
     bool ok = true;
     const double moles_out = CalculateNetComponentMolesInProduct(params);
-    const double cycle_time = eq_log.sys_data.total_cycle_time; // [s]
+    const double cycle_time = eq_log.sys_data.CycleTime(params.cycle_index_); // [s]
     const double production_rate = KPIRatio(moles_out, cycle_time, ok); // [mol/s]
 
     return KPIResult(production_rate, ok, defined);
@@ -793,7 +793,7 @@ namespace adsim {
         const auto& t = entry.second.step_data.times;
         if (!t.empty()) { cycle_start = t.front(); break; }
       }
-      end = cycle_start + eq_log.sys_data.total_cycle_time;
+      end = cycle_start + eq_log.sys_data.CycleTime(cycle_index);
     }
     return std::max(0.0, end - start);
   }

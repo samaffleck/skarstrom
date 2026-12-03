@@ -7,10 +7,12 @@
 #include "adsim/objects/manifests.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <limits>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <set>
 #include <sstream>
@@ -36,124 +38,163 @@ namespace adsim {
 
   // ---- KPIs --------------------------------------------------------------------
 
+  namespace {
+
+    // The better direction of each KPI that has one (KpiDefinition::better);
+    // the others are "none". A trapezoid_ diagnostic takes its twin's.
+    const std::map<std::string, std::string>& KpiBetter() {
+      static const std::map<std::string, std::string> better = {
+        {"purity", "higher"},
+        {"recovery", "higher"},
+        {"productivity_mass", "higher"},
+        {"productivity_volume", "higher"},
+        {"production_rate", "higher"},
+        {"energy_consumption", "lower"},
+        {"electrical_energy", "lower"},
+        {"thermal_energy", "lower"},
+        {"cooling_duty", "lower"},
+        {"step_thermal_energy", "lower"},
+        {"step_cooling_duty", "lower"},
+        {"bed_volumes_treated", "higher"},
+        {"bv10", "higher"},
+        {"bv50", "higher"},
+        {"carbon_use_rate", "lower"},
+        {"conversion", "higher"},
+        {"selectivity", "higher"},
+        {"reaction_yield", "higher"},
+        {"space_time_yield", "higher"},
+        {"peak_temperature", "lower"},
+      };
+      return better;
+    }
+
+  }  // namespace
+
   const std::vector<KpiDefinition>& KpiDefinitions() {
-    static const std::vector<KpiDefinition> kpis = {
-      {"purity", "Purity", "purity", "mol/mol", "purity",
-       "Mole fraction of the component in the net product, averaged over the cycle."},
-      {"recovery", "Recovery", "recovery", "mol/mol", "recovery",
-       "Moles of the component leaving in the net product per mole fed, over the cycle."},
-      {"productivity_mass", "Productivity (per adsorbent mass)", "productivity", "kg/(kg s)", "productivity",
-       "Mass of the component in the net product per second per kilogram of adsorbent."},
-      {"productivity_volume", "Productivity (per bed volume)", "productivity", "kg/(m3 s)", "productivity",
-       "Mass of the component in the net product per second per cubic metre of packed bed (no ghost or void end "
-       "cells)."},
-      {"energy_consumption", "Specific energy", "energy", "J/kg", "energy",
-       "Compressor and vacuum-pump work per kilogram of net product (the original name of the electrical energy, "
-       "which holds the same value).",
-       false},
-      {"production_rate", "Production rate", "production", "mol/s", "productivity",
-       "Moles of the component in the net product per second of cycle."},
-      {"electrical_energy", "Electrical energy", "electrical energy", "J/kg", "energy",
-       "Compressor and vacuum-pump work per kilogram of net product."},
-      {"thermal_energy", "Thermal energy", "thermal energy", "J/kg", "thermal",
-       "Heat supplied to the bed over the cycle (energy sources, heating medium) per kilogram of net product."},
-      {"cooling_duty", "Cooling duty", "cooling duty", "J/kg", "thermal",
-       "Heat removed from the bed over the cycle per kilogram of net product, as a positive magnitude; for "
-       "information, not part of the thermal energy."},
-      {"step_thermal_energy", "Thermal energy by step", "step thermal energy", "J/kg", "thermal",
-       "Each step's share of the thermal energy, in the deck's step order.", true, true},
-      {"step_cooling_duty", "Cooling duty by step", "step cooling duty", "J/kg", "thermal",
-       "Each step's share of the cooling duty, in the deck's step order.", true, true},
-      // Breakthrough KPIs of a liquid deck (NaN on a gas deck).
-      {"bed_volumes_treated", "Bed volumes treated", "bed volumes treated", "-", "liquid",
-       "Liquid fed over the cycle in volumes of the packed bed (liquid decks; NaN on a gas deck)."},
-      {"bv10", "Bed volumes to 10 % breakthrough", "BV10", "-", "liquid",
-       "Bed volumes fed from the start of the cycle when the outlet c/c_feed of the component first reaches 0.1, "
-       "interpolated between logged samples; NaN when not reached."},
-      {"bv50", "Bed volumes to 50 % breakthrough", "BV50", "-", "liquid",
-       "Bed volumes fed from the start of the cycle when the outlet c/c_feed of the component first reaches 0.5, "
-       "interpolated between logged samples; NaN when not reached."},
-      {"carbon_use_rate", "Carbon use rate", "carbon use rate", "kg/m3", "liquid",
-       "Adsorbent mass per volume of liquid treated to the breakthrough fraction (kpi.breakthrough_fraction); NaN "
-       "when it is not reached."},
-      // Reaction KPIs (KPIConfig::reaction): only on the key reactant's and the products' records.
-      {"conversion", "Conversion", "conversion", "mol/mol", "reaction",
-       "Moles of the key reactant the reactions consumed per mole of it fed, over the cycle (key reactant's "
-       "record).", true, false, false, true},
-      {"selectivity", "Selectivity", "selectivity", "mol/mol", "reaction",
-       "Moles of the product the reactions made per mole of key reactant they consumed, over the cycle; no "
-       "stoichiometric normalisation.", true, false, false, true},
-      {"reaction_yield", "Yield", "yield", "mol/mol", "reaction",
-       "Moles of the product the reactions made per mole of key reactant fed, over the cycle; no stoichiometric "
-       "normalisation.", true, false, false, true},
-      {"space_time_yield", "Space-time yield", "space-time yield", "kg/(kg s)", "reaction",
-       "Mass of the product the reactions made per second of cycle per kilogram of catalyst (the solids that "
-       "carry the reactions), or per cubic metre of bed (kg/(m3 s), space_time_yield_unit) with the bed-volume "
-       "basis.", true, false, false, true},
-      {"peak_temperature", "Peak temperature", "peak T", "K", "reaction",
-       "Highest bed temperature over the cycle (the solid temperature in an LTNE run).", true, false, false, true},
-      {"peak_temperature_position", "Peak temperature position", "peak T position", "m", "reaction",
-       "Centre of the cell of the peak temperature, from the bottom of the column.", true, false, false, true},
-      {"peak_temperature_time", "Peak temperature time", "peak T time", "s", "reaction",
-       "Time of the peak temperature from the start of the cycle.", true, false, false, true},
-      {"reaction_generation", "Reaction generation", "generated", "mol", "reaction",
-       "Moles of the component the reactions made in the bed over the cycle (negative when consumed).", true,
-       false, false, true},
-      // Diagnostics: the same KPIs from the trapezoid over the logged samples, and the cycle mole balance.
-      {"trapezoid_purity", "Purity (trapezoid)", "purity (trap.)", "mol/mol", "purity",
-       "Purity from the trapezoid over the logged endpoint samples instead of the KPI quadratures (the reported "
-       "basis); equal to purity when the quadratures were off.", false, false, true},
-      {"trapezoid_recovery", "Recovery (trapezoid)", "recovery (trap.)", "mol/mol", "recovery",
-       "Recovery from the trapezoid over the logged endpoint samples.", false, false, true},
-      {"trapezoid_productivity_mass", "Productivity per adsorbent mass (trapezoid)", "productivity mass (trap.)",
-       "kg/(kg s)", "productivity", "Productivity per kilogram of adsorbent from the trapezoid over the logged "
-       "samples.", false, false, true},
-      {"trapezoid_productivity_volume", "Productivity per bed volume (trapezoid)", "productivity volume (trap.)",
-       "kg/(m3 s)", "productivity", "Productivity per cubic metre of packed bed from the trapezoid over the logged "
-       "samples.", false, false, true},
-      {"trapezoid_energy_consumption", "Specific energy (trapezoid)", "energy (trap.)", "J/kg", "energy",
-       "Compressor and vacuum-pump work per kilogram of net product from the trapezoid over the logged samples.",
-       false, false, true},
-      {"trapezoid_production_rate", "Production rate (trapezoid)", "production rate (trap.)", "mol/s",
-       "productivity", "Production rate from the trapezoid over the logged samples.", false, false, true},
-      {"mass_balance_error", "Mole balance error", "mass balance error", "mol/mol", "balance",
-       "Cycle mole balance of the component as a fraction of the moles that entered (zero for exact conservation), "
-       "with the endpoint flows from the KPI quadratures; NaN without the quadratures.", false, false, true},
-      {"trapezoid_mass_balance_error", "Mole balance error (trapezoid)", "mass balance error (trap.)", "mol/mol",
-       "balance", "Cycle mole balance error with the endpoint flows from the trapezoid over the logged samples.",
-       false, false, true},
-      {"energy_balance_error", "Energy balance error", "energy balance error", "J/J", "balance",
-       "Cycle energy balance of the column, bed plus wall: (enthalpy in - enthalpy out through the endpoints + "
-       "heat exchanged + heats of adsorption and condensation - change of stored energy) over the gross energy "
-       "moved, with the endpoint enthalpy from the KPI quadratures. The same on every record of the cycle; NaN "
-       "without the quadratures, in an isothermal run and with reactions.", false, false, true},
-      {"trapezoid_energy_balance_error", "Energy balance error (trapezoid)", "energy balance error (trap.)", "J/J",
-       "balance", "Cycle energy balance error with the endpoint enthalpy from the trapezoid over the logged "
-       "samples.", false, false, true},
-      {"energy_in", "Enthalpy in", "enthalpy in", "J", "balance",
-       "Enthalpy that entered the column through the endpoints over the cycle, relative to 298.15 K.", false,
-       false, true},
-      {"energy_out", "Enthalpy out", "enthalpy out", "J", "balance",
-       "Enthalpy that left the column through the endpoints over the cycle, relative to 298.15 K.", false, false,
-       true},
-      {"heat_exchanged", "Heat exchanged", "heat exchanged", "J", "balance",
-       "Heat into the column over the cycle: energy sources, heating medium, surroundings and wall ends "
-       "(negative when it lost heat).", false, false, true},
-      {"energy_conversion", "Energy conversion", "conversion", "J", "balance",
-       "Heats of adsorption and condensation released in the column over the cycle, with the sensible enthalpy "
-       "the moles carry between the phases.", false, false, true},
-      {"energy_stored_change", "Stored energy change", "stored energy change", "J", "balance",
-       "Change of the energy stored in the gas, solid, adsorbed phase, wall and liquid over the cycle.", false,
-       false, true},
-      {"uncounted_inflow", "Uncounted inflow", "uncounted inflow", "mol", "balance",
-       "Moles of the component that entered the bed in the cycle through unconnected endpoints that are neither "
-       "feed nor recycle endpoints of it (gross inflow, e.g. a vent that backflows).", false, false, true},
-      {"uncounted_inflow_fraction", "Uncounted inflow fraction", "uncounted inflow fraction", "mol/mol", "balance",
-       "Uncounted inflow over the counted feed of the component.", false, false, true},
-      // Diagnostic twin of bed_volumes_treated (liquid decks).
-      {"trapezoid_bed_volumes_treated", "Bed volumes treated (trapezoid)", "bed volumes treated (trap.)", "-",
-       "liquid", "Bed volumes treated from the trapezoid over the logged samples.", false, false, true},
-    };
+    static const std::vector<KpiDefinition> kpis = [] {
+      std::vector<KpiDefinition> kpis = {
+        {"purity", "Purity", "purity", "mol/mol", "purity",
+         "Mole fraction of the component in the net product, averaged over the cycle."},
+        {"recovery", "Recovery", "recovery", "mol/mol", "recovery",
+         "Moles of the component leaving in the net product per mole fed, over the cycle."},
+        {"productivity_mass", "Productivity (per adsorbent mass)", "productivity", "kg/(kg s)", "productivity",
+         "Mass of the component in the net product per second per kilogram of adsorbent."},
+        {"productivity_volume", "Productivity (per bed volume)", "productivity", "kg/(m3 s)", "productivity",
+         "Mass of the component in the net product per second per cubic metre of packed bed (no ghost or void end "
+         "cells)."},
+        {"energy_consumption", "Specific energy", "energy", "J/kg", "energy",
+         "Compressor and vacuum-pump work per kilogram of net product (the original name of the electrical energy, "
+         "which holds the same value).",
+         false},
+        {"production_rate", "Production rate", "production", "mol/s", "productivity",
+         "Moles of the component in the net product per second of cycle."},
+        {"electrical_energy", "Electrical energy", "electrical energy", "J/kg", "energy",
+         "Compressor and vacuum-pump work per kilogram of net product."},
+        {"thermal_energy", "Thermal energy", "thermal energy", "J/kg", "thermal",
+         "Heat supplied to the bed over the cycle (energy sources, heating medium) per kilogram of net product."},
+        {"cooling_duty", "Cooling duty", "cooling duty", "J/kg", "thermal",
+         "Heat removed from the bed over the cycle per kilogram of net product, as a positive magnitude; for "
+         "information, not part of the thermal energy."},
+        {"step_thermal_energy", "Thermal energy by step", "step thermal energy", "J/kg", "thermal",
+         "Each step's share of the thermal energy, in the deck's step order.", true, true},
+        {"step_cooling_duty", "Cooling duty by step", "step cooling duty", "J/kg", "thermal",
+         "Each step's share of the cooling duty, in the deck's step order.", true, true},
+        // Breakthrough KPIs of a liquid deck (NaN on a gas deck).
+        {"bed_volumes_treated", "Bed volumes treated", "bed volumes treated", "-", "liquid",
+         "Liquid fed over the cycle in volumes of the packed bed (liquid decks; NaN on a gas deck)."},
+        {"bv10", "Bed volumes to 10 % breakthrough", "BV10", "-", "liquid",
+         "Bed volumes fed from the start of the cycle when the outlet c/c_feed of the component first reaches 0.1, "
+         "interpolated between logged samples; NaN when not reached."},
+        {"bv50", "Bed volumes to 50 % breakthrough", "BV50", "-", "liquid",
+         "Bed volumes fed from the start of the cycle when the outlet c/c_feed of the component first reaches 0.5, "
+         "interpolated between logged samples; NaN when not reached."},
+        {"carbon_use_rate", "Carbon use rate", "carbon use rate", "kg/m3", "liquid",
+         "Adsorbent mass per volume of liquid treated to the breakthrough fraction (kpi.breakthrough_fraction); NaN "
+         "when it is not reached."},
+        // Reaction KPIs (KPIConfig::reaction): only on the key reactant's and the products' records.
+        {"conversion", "Conversion", "conversion", "mol/mol", "reaction",
+         "Moles of the key reactant the reactions consumed per mole of it fed, over the cycle (key reactant's "
+         "record).", true, false, false, true},
+        {"selectivity", "Selectivity", "selectivity", "mol/mol", "reaction",
+         "Moles of the product the reactions made per mole of key reactant they consumed, over the cycle; no "
+         "stoichiometric normalisation.", true, false, false, true},
+        {"reaction_yield", "Yield", "yield", "mol/mol", "reaction",
+         "Moles of the product the reactions made per mole of key reactant fed, over the cycle; no stoichiometric "
+         "normalisation.", true, false, false, true},
+        {"space_time_yield", "Space-time yield", "space-time yield", "kg/(kg s)", "reaction",
+         "Mass of the product the reactions made per second of cycle per kilogram of catalyst (the solids that "
+         "carry the reactions), or per cubic metre of bed (kg/(m3 s), space_time_yield_unit) with the bed-volume "
+         "basis.", true, false, false, true},
+        {"peak_temperature", "Peak temperature", "peak T", "K", "reaction",
+         "Highest bed temperature over the cycle (the solid temperature in an LTNE run).", true, false, false, true},
+        {"peak_temperature_position", "Peak temperature position", "peak T position", "m", "reaction",
+         "Centre of the cell of the peak temperature, from the bottom of the column.", true, false, false, true},
+        {"peak_temperature_time", "Peak temperature time", "peak T time", "s", "reaction",
+         "Time of the peak temperature from the start of the cycle.", true, false, false, true},
+        {"reaction_generation", "Reaction generation", "generated", "mol", "reaction",
+         "Moles of the component the reactions made in the bed over the cycle (negative when consumed).", true,
+         false, false, true},
+        // Diagnostics: the same KPIs from the trapezoid over the logged samples, and the cycle mole balance.
+        {"trapezoid_purity", "Purity (trapezoid)", "purity (trap.)", "mol/mol", "purity",
+         "Purity from the trapezoid over the logged endpoint samples instead of the KPI quadratures (the reported "
+         "basis); equal to purity when the quadratures were off.", false, false, true},
+        {"trapezoid_recovery", "Recovery (trapezoid)", "recovery (trap.)", "mol/mol", "recovery",
+         "Recovery from the trapezoid over the logged endpoint samples.", false, false, true},
+        {"trapezoid_productivity_mass", "Productivity per adsorbent mass (trapezoid)", "productivity mass (trap.)",
+         "kg/(kg s)", "productivity", "Productivity per kilogram of adsorbent from the trapezoid over the logged "
+         "samples.", false, false, true},
+        {"trapezoid_productivity_volume", "Productivity per bed volume (trapezoid)", "productivity volume (trap.)",
+         "kg/(m3 s)", "productivity", "Productivity per cubic metre of packed bed from the trapezoid over the logged "
+         "samples.", false, false, true},
+        {"trapezoid_energy_consumption", "Specific energy (trapezoid)", "energy (trap.)", "J/kg", "energy",
+         "Compressor and vacuum-pump work per kilogram of net product from the trapezoid over the logged samples.",
+         false, false, true},
+        {"trapezoid_production_rate", "Production rate (trapezoid)", "production rate (trap.)", "mol/s",
+         "productivity", "Production rate from the trapezoid over the logged samples.", false, false, true},
+        {"mass_balance_error", "Mole balance error", "mass balance error", "mol/mol", "balance",
+         "Cycle mole balance of the component as a fraction of the moles that entered (zero for exact conservation), "
+         "with the endpoint flows from the KPI quadratures; NaN without the quadratures.", false, false, true},
+        {"trapezoid_mass_balance_error", "Mole balance error (trapezoid)", "mass balance error (trap.)", "mol/mol",
+         "balance", "Cycle mole balance error with the endpoint flows from the trapezoid over the logged samples.",
+         false, false, true},
+        {"energy_balance_error", "Energy balance error", "energy balance error", "J/J", "balance",
+         "Cycle energy balance of the column, bed plus wall: (enthalpy in - enthalpy out through the endpoints + "
+         "heat exchanged + heats of adsorption and condensation - change of stored energy) over the gross energy "
+         "moved, with the endpoint enthalpy from the KPI quadratures. The same on every record of the cycle; NaN "
+         "without the quadratures, in an isothermal run and with reactions.", false, false, true},
+        {"trapezoid_energy_balance_error", "Energy balance error (trapezoid)", "energy balance error (trap.)", "J/J",
+         "balance", "Cycle energy balance error with the endpoint enthalpy from the trapezoid over the logged "
+         "samples.", false, false, true},
+        {"energy_in", "Enthalpy in", "enthalpy in", "J", "balance",
+         "Enthalpy that entered the column through the endpoints over the cycle, relative to 298.15 K.", false,
+         false, true},
+        {"energy_out", "Enthalpy out", "enthalpy out", "J", "balance",
+         "Enthalpy that left the column through the endpoints over the cycle, relative to 298.15 K.", false, false,
+         true},
+        {"heat_exchanged", "Heat exchanged", "heat exchanged", "J", "balance",
+         "Heat into the column over the cycle: energy sources, heating medium, surroundings and wall ends "
+         "(negative when it lost heat).", false, false, true},
+        {"energy_conversion", "Energy conversion", "conversion", "J", "balance",
+         "Heats of adsorption and condensation released in the column over the cycle, with the sensible enthalpy "
+         "the moles carry between the phases.", false, false, true},
+        {"energy_stored_change", "Stored energy change", "stored energy change", "J", "balance",
+         "Change of the energy stored in the gas, solid, adsorbed phase, wall and liquid over the cycle.", false,
+         false, true},
+        {"uncounted_inflow", "Uncounted inflow", "uncounted inflow", "mol", "balance",
+         "Moles of the component that entered the bed in the cycle through unconnected endpoints that are neither "
+         "feed nor recycle endpoints of it (gross inflow, e.g. a vent that backflows).", false, false, true},
+        {"uncounted_inflow_fraction", "Uncounted inflow fraction", "uncounted inflow fraction", "mol/mol", "balance",
+         "Uncounted inflow over the counted feed of the component.", false, false, true},
+        // Diagnostic twin of bed_volumes_treated (liquid decks).
+        {"trapezoid_bed_volumes_treated", "Bed volumes treated (trapezoid)", "bed volumes treated (trap.)", "-",
+         "liquid", "Bed volumes treated from the trapezoid over the logged samples.", false, false, true},
+      };
+      for (auto& k : kpis) {
+        const std::string twin = k.key.rfind("trapezoid_", 0) == 0 ? k.key.substr(10) : k.key;
+        if (auto it = KpiBetter().find(twin); it != KpiBetter().end()) k.better = it->second;
+      }
+      return kpis;
+    }();
     return kpis;
   }
 
@@ -173,6 +214,7 @@ namespace adsim {
       Set(v, "per_step", k.per_step, a);
       Set(v, "diagnostic", k.diagnostic, a);
       Set(v, "reaction", k.reaction, a);
+      Set(v, "better", k.better, a);
       list.PushBack(v, a);
     }
     return Write(list, options.pretty);
@@ -238,6 +280,45 @@ namespace adsim {
       return units;
     }
 
+    // Unit categories of the manifest that are not user-variable categories
+    // (UnitCategory): the units of isotherm and rate parameters, power and
+    // the productivity KPIs. Each is known by its dimension; a unit of that
+    // dimension the parser places in no UnitCategory (Custom) is in it.
+    // productivity_mass has the dimension of inverse_time: CheckUnit gives
+    // inverse_time for its units, and accepts them for either key.
+    struct ExtraCategory {
+      std::string key;
+      std::string name;
+      std::string si_unit;
+      Dimension dimension;
+      std::vector<std::string> units;  // suggested display units, the SI unit first
+    };
+
+    const std::vector<ExtraCategory>& ExtraCategories() {
+      static const std::vector<ExtraCategory> extra = {
+        {"inverse_pressure", "Inverse pressure", "1/Pa", {1, -1, 2, 0, 0}, {"1/Pa", "1/kPa", "1/bar", "1/atm"}},
+        {"henry_coefficient", "Henry coefficient", "mol/(kg-Pa)", {1, -2, 2, 0, 1},
+         {"mol/(kg-Pa)", "mol/(kg-kPa)", "mol/(kg-bar)", "mmol/(g-bar)"}},
+        {"molar_volume", "Molar volume", "m3/mol", {3, 0, 0, 0, -1}, {"m3/mol", "L/mol", "cm3/mol"}},
+        {"ldf2_rate_constant", "LDF2 rate constant", kLdf2RateConstantUnit, {0, 1, -1, 0, -1},
+         {kLdf2RateConstantUnit, "g/(mol-s)"}},
+        {"molar_heat_capacity", "Molar heat capacity", "J/(mol-K)", {2, 1, -2, -1, -1},
+         {"J/(mol-K)", "kJ/(mol-K)"}},
+        {"power", "Power", "W", {2, 1, -3, 0, 0}, {"W", "kW", "MW"}},
+        {"productivity_mass", "Productivity (per adsorbent mass)", "kg/(kg-s)", {0, 0, -1, 0, 0},
+         {"kg/(kg-s)", "kg/(kg-h)", "kg/(kg-day)"}},
+        {"productivity_volume", "Productivity (per bed volume)", "kg/(m3-s)", {-3, 1, -1, 0, 0},
+         {"kg/(m3-s)", "kg/(m3-h)", "kg/(m3-day)", "kg/(L-h)"}},
+      };
+      return extra;
+    }
+
+    const ExtraCategory* FindExtraCategory(const std::string& key) {
+      for (const auto& c : ExtraCategories())
+        if (c.key == key) return &c;
+      return nullptr;
+    }
+
     bool Interchangeable(const std::string& a, const std::string& b) {
       auto dimensionless = [](const std::string& c) { return c == "dimensionless" || c == "mole_fraction"; };
       auto mass_per_volume = [](const std::string& c) { return c == "density" || c == "mass_concentration"; };
@@ -245,6 +326,89 @@ namespace adsim {
     }
 
   }  // namespace
+
+  std::string UnitDisplay(const std::string& text) {
+    static const char* const kSuperscript[] = {"\xE2\x81\xB0", "\xC2\xB9", "\xC2\xB2", "\xC2\xB3", "\xE2\x81\xB4",
+                                               "\xE2\x81\xB5", "\xE2\x81\xB6", "\xE2\x81\xB7", "\xE2\x81\xB8",
+                                               "\xE2\x81\xB9"};
+    static const std::string kMinusSup = "\xE2\x81\xBB", kDot = "\xC2\xB7", kMicro = "\xC2\xB5", kDeg = "\xC2\xB0";
+    if (text.empty() || text == "-") return text;
+    auto letter = [](char ch) { return std::isalpha(static_cast<unsigned char>(ch)) != 0; };
+    auto digit = [](char ch) { return std::isdigit(static_cast<unsigned char>(ch)) != 0; };
+    // The parser reads everything after a '/' up to the next '/' as the
+    // denominator (W/m2-K = W/(m2 K)); a denominator that is a product gets
+    // its parentheses, so the display reads the same way.
+    std::string t;
+    {
+      std::size_t start = 0;
+      for (bool first = true;; first = false) {
+        const std::size_t slash = text.find('/', start);
+        std::string segment = text.substr(start, slash == std::string::npos ? std::string::npos : slash - start);
+        bool product = false;
+        for (std::size_t j = 1; j + 1 < segment.size() && segment.front() != '('; ++j) {
+          const char ch = segment[j];
+          if ((ch == '-' || ch == '.' || ch == '*' || ch == ' ') && segment[j - 1] != '^' && segment[j - 1] != '*' &&
+              segment[j + 1] != '*' && (letter(segment[j + 1]) || segment[j + 1] == '('))
+            product = true;
+        }
+        t += first ? segment : "/" + (product ? "(" + segment + ")" : segment);
+        if (slash == std::string::npos) break;
+        start = slash + 1;
+      }
+    }
+    std::string out;
+    // Whether the last thing written ends an operand (a symbol, an exponent,
+    // a closing parenthesis), so a following separator is a product.
+    bool after_operand = false;
+    for (std::size_t i = 0; i < t.size();) {
+      const char ch = t[i];
+      // degC / degF -> the degree sign.
+      if (t.compare(i, 3, "deg") == 0 && i + 3 < t.size() && (t[i + 3] == 'C' || t[i + 3] == 'F') &&
+          (i + 4 == t.size() || !letter(t[i + 4])) && (i == 0 || !letter(t[i - 1]))) {
+        out += kDeg;
+        out += t[i + 3];
+        i += 4;
+        after_operand = true;
+        continue;
+      }
+      // The micro prefix u (um, ug, uL, umol, us) at the start of a symbol.
+      if (ch == 'u' && (i == 0 || !letter(t[i - 1])) && i + 1 < t.size() && letter(t[i + 1])) {
+        out += kMicro;
+        ++i;
+        continue;
+      }
+      // An exponent: ^n, ^-n, **n, or digits right after a symbol.
+      std::size_t j = i;
+      bool exponent = false;
+      if (ch == '^') { j = i + 1; exponent = true; }
+      else if (t.compare(i, 2, "**") == 0) { j = i + 2; exponent = true; }
+      else if (digit(ch) && after_operand && i > 0 && letter(t[i - 1])) exponent = true;
+      if (exponent) {
+        std::string sup;
+        if (j < t.size() && t[j] == '-') { sup += kMinusSup; ++j; }
+        std::size_t k = j;
+        while (k < t.size() && digit(t[k])) sup += kSuperscript[t[k++] - '0'];
+        if (k > j) {
+          out += sup;
+          i = k;
+          after_operand = true;
+          continue;
+        }
+      }
+      // A product separator between two operands.
+      if ((ch == '-' || ch == '.' || ch == '*' || ch == ' ') && after_operand && i + 1 < t.size() &&
+          (letter(t[i + 1]) || t[i + 1] == '(')) {
+        out += kDot;
+        ++i;
+        after_operand = false;
+        continue;
+      }
+      out += ch;
+      after_operand = letter(ch) || ch == ')' || ch == '%';
+      ++i;
+    }
+    return out;
+  }
 
   UnitCheck CheckUnit(const std::string& text, const std::string& expected_category) {
     UnitCheck out;
@@ -257,9 +421,17 @@ namespace adsim {
     out.factor = info.factor;
     out.offset = info.offset;
     out.dimension = DimensionName(info.dimension);
-    out.category = build::VariableCategoryKind(UnitCategoryOf(text, info.dimension));
-    if (!expected_category.empty() && expected_category != "custom" &&
-        !Interchangeable(out.category, expected_category)) {
+    const UnitCategory category = UnitCategoryOf(text, info.dimension);
+    out.category = build::VariableCategoryKind(category);
+    if (category == UnitCategory::Custom)
+      for (const auto& c : ExtraCategories())
+        if (c.dimension == info.dimension) {
+          out.category = c.key;
+          break;
+        }
+    const ExtraCategory* extra = FindExtraCategory(expected_category);
+    const bool matches = extra ? extra->dimension == info.dimension : Interchangeable(out.category, expected_category);
+    if (!expected_category.empty() && expected_category != "custom" && !matches) {
       out.message = "'" + text + "' is a unit of " + out.dimension + " (" + out.category + "), not " + expected_category;
       return out;
     }
@@ -276,6 +448,7 @@ namespace adsim {
       const UnitCheck c = CheckUnit(symbol);
       Value u(rapidjson::kObjectType);
       Set(u, "symbol", symbol, a);
+      Set(u, "display", UnitDisplay(symbol), a);
       Set(u, "category", c.category, a);
       Set(u, "dimension", c.dimension, a);
       Set(u, "factor", Num(c.factor), a);
@@ -288,10 +461,27 @@ namespace adsim {
       Value c(rapidjson::kObjectType);
       Set(c, "key", name, a);
       Set(c, "name", UnitCategoryName(category), a);
-      Set(c, "si_unit", category == UnitCategory::Custom ? "" : UnitCategorySymbol(category), a);
+      const std::string si = category == UnitCategory::Custom ? "" : UnitCategorySymbol(category);
+      Set(c, "si_unit", si, a);
+      Set(c, "si_display", UnitDisplay(si), a);
+      Set(c, "variable_category", true, a);
       Value units(rapidjson::kArrayType);
       if (auto it = SuggestedUnits().find(name); it != SuggestedUnits().end())
         for (const auto& symbol : it->second) units.PushBack(unit_entry(symbol), a);
+      Set(c, "units", std::move(units), a);
+      categories.PushBack(c, a);
+    }
+    // The categories of parameter and KPI units that are not user-variable
+    // categories (variable_category false).
+    for (const auto& e : ExtraCategories()) {
+      Value c(rapidjson::kObjectType);
+      Set(c, "key", e.key, a);
+      Set(c, "name", e.name, a);
+      Set(c, "si_unit", e.si_unit, a);
+      Set(c, "si_display", UnitDisplay(e.si_unit), a);
+      Set(c, "variable_category", false, a);
+      Value units(rapidjson::kArrayType);
+      for (const auto& symbol : e.units) units.PushBack(unit_entry(symbol), a);
       Set(c, "units", std::move(units), a);
       categories.PushBack(c, a);
     }
@@ -379,6 +569,9 @@ namespace adsim {
          "in step {step} of cycle {cycle}, gas flows through the connection of {endpoint} from the lower to the "
          "higher pressure ({value} of the cycle feed, more than {limit}). A connected endpoint replays its "
          "partner's run and does not stop this on its own."},
+        {"pump_stall", "Pump stream stalled", "end", "settings.warn_pump_stall", defaults.pump_stall,
+         "the pump stream {endpoint} in step {step} of cycle {cycle} moves no gas for {value} of the step (more "
+         "than {limit}): its power at the bed-end pressure is zero or negative."},
         // Run health, checked after every cycle, reported at the end (run_health.h), switchable.
         {"mole_fraction_sum", "Mole fractions do not sum to 1", "end", "settings.warn_mole_fraction_sum",
          defaults.mole_fraction_sum,
@@ -456,6 +649,9 @@ namespace adsim {
         }
         Set(v, "parameters", std::move(ps), a);
         if (LayerClosureFamily(family)) Set(v, "layer_kinds", StrList(k.layer_kinds, a), a);
+        // A structured layer does not use the momentum kind (laminar channel
+        // flow); the deck checks accept any.
+        else if (family == ModelFamily::Momentum) Set(v, "layer_kinds", StrList({"packed"}, a), a);
         if (!k.resistances.empty()) {
           Value rs(rapidjson::kArrayType);
           for (const ResistanceDescriptor& r : k.resistances) {
@@ -514,6 +710,21 @@ namespace adsim {
       shapes.PushBack(v, a);
     }
     Set(out, "particle_shape", std::move(shapes), a);
+    // The packed film correlations (FilmCorrelation, layer[L].film_correlation)
+    // in the same form. A structured layer uses its channel film coefficients
+    // instead.
+    static const char* const kFilmLabels[] = {"Wakao-Funazkri", "Gunn", "Ranz-Marshall", "Wilson-Geankoplis"};
+    Value films(rapidjson::kArrayType);
+    for (std::size_t i = 0; i < FilmCorrelationKinds().size(); ++i) {
+      Value v(rapidjson::kObjectType);
+      Set(v, "tag", FilmCorrelationKinds()[i], a);
+      Set(v, "label", std::string(i < std::size(kFilmLabels) ? kFilmLabels[i] : FilmCorrelationKinds()[i].c_str()), a);
+      Set(v, "legacy", false, a);
+      Set(v, "parameters", Value(rapidjson::kArrayType), a);
+      Set(v, "layer_kinds", StrList({"packed"}, a), a);
+      films.PushBack(v, a);
+    }
+    Set(out, "film_correlation", std::move(films), a);
     return Write(out, options.pretty);
   }
 

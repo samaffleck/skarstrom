@@ -7,6 +7,7 @@
 #include "adsim/parameters/parameter_registry.h"
 
 #include <algorithm>
+#include <limits>
 #include <cctype>
 #include <cmath>
 #include <set>
@@ -226,6 +227,10 @@ namespace adsim {
                 "warn when gas flows through a connection from the lower to the higher pressure",
                 [](const UserData& u) { return u.settings.warnings_.connection_pressure; },
                 [](UserData& u, bool b) { u.settings.warnings_.connection_pressure = b; }),
+      BoolField("settings", "warn_pump_stall",
+                "warn when a pump stream's power is zero or negative for part of its step (it moves no gas)",
+                [](const UserData& u) { return u.settings.warnings_.pump_stall; },
+                [](UserData& u, bool b) { u.settings.warnings_.pump_stall = b; }),
       // Run health, after every cycle (run_health.h).
       BoolField("settings", "warn_mole_fraction_sum", "warn when the gas mole fractions do not sum to 1 (MOLE_FRACTION_SUM)",
                 [](const UserData& u) { return u.settings.warnings_.mole_fraction_sum; },
@@ -662,6 +667,26 @@ namespace adsim {
     }
     UserData* data_ = nullptr;  // the deck, for the leaves that set through a deck-edit cascade
 
+    // The entries of a component-keyed (unordered) map in the fluid's
+    // component order, then any other keys by name. The registry order (and
+    // thus the deck view and sim.parameters()) does not depend on hashing.
+    template <class Map>
+    std::vector<typename Map::value_type*> InComponentOrder(Map& map) const {
+      std::vector<typename Map::value_type*> entries;
+      entries.reserve(map.size());
+      for (auto& entry : map) entries.push_back(&entry);
+      auto rank = [this](const std::string& key) {
+        if (!fluid_) return std::numeric_limits<std::size_t>::max();
+        const auto& c = fluid_->components_;
+        return static_cast<std::size_t>(std::find(c.begin(), c.end(), key) - c.begin());
+      };
+      std::sort(entries.begin(), entries.end(), [&](const auto* a, const auto* b) {
+        const std::size_t ra = rank(a->first), rb = rank(b->first);
+        return ra != rb ? ra < rb : a->first < b->first;
+      });
+      return entries;
+    }
+
     void AddCycle(Cycle& cycle) {
       cycle.EnsureIds();
       EmplaceInt("cycle.number_of_cycles", "cycle", "cycle", "number of cycles", cycle.number_of_cycles_);
@@ -706,6 +731,25 @@ namespace adsim {
         Emplace(ep + ".power", ea + ".power", "cycle", sub, "energy source power", "W", source.power_, -1e4, 1e4);
       }
       AddHeatingMedium(step.heating_medium_, sp, sa, step.step_name_);
+      AddEndCondition(step.end_condition_, sp, sa, step.step_name_);
+    }
+
+    // The step's end on a bed-end pressure: step[ID].end_condition.enabled,
+    // .bed_end (top, bottom), .direction (auto, rising, falling) and
+    // .pressure. While enabled, step[ID].time is the step's maximum time.
+    // Listed for every step, enabled or not, so a sweep or the CLI can switch
+    // it on.
+    void AddEndCondition(StepEndCondition& end, const std::string& sp, const std::string& sa,
+                         const std::string& step_name) {
+      const EndpointScope es{sp + ".end_condition", sa + ".end_condition", step_name + ", end condition"};
+      EmplaceBool(es.path + ".enabled", es.alias + ".enabled", "cycle", es.subcategory, "end on pressure enabled",
+                  end.enabled_);
+      EmplaceEnum(es.path + ".bed_end", es.alias + ".bed_end", "cycle", es.subcategory,
+                  "end pressure bed end", end.location_, "top,bottom");
+      EmplaceEnum(es.path + ".direction", es.alias + ".direction", "cycle", es.subcategory,
+                  "end pressure crossing direction", end.direction_, "auto,rising,falling");
+      Emplace(es.path + ".pressure", es.alias + ".pressure", "cycle", es.subcategory, "end pressure", "Pa",
+              end.pressure_, 1e3, 1e7);
     }
 
     // The heating medium (jacket) on the wall's outer face during a step:
@@ -789,6 +833,10 @@ namespace adsim {
         if (!inlet)
           Emplace(ep.path + ".pump.ultimate_pressure", ep.alias + ".pump.ultimate_pressure", "cycle",
                   ep.subcategory, "vacuum pump ultimate pressure (0: none)", "Pa", p->ultimate_pressure_, 0.0, 5e4);
+        // A vacuum pump's pumping speed (largest suction volume flow); 0 turns it off.
+        if (!inlet)
+          Emplace(ep.path + ".pump.speed", ep.alias + ".pump.speed", "cycle", ep.subcategory,
+                  "vacuum pump speed: largest suction volume flow (0: none)", "m3/s", p->speed_, 0.0, 1.0);
       }
       AddBufferTank(stream->buffer_tank_, ep);
     }
@@ -809,7 +857,8 @@ namespace adsim {
     }
 
     void AddMoleFractions(ExpressionMap& y, const EndpointScope& ep, bool inlet) {
-      for (auto& [component, yi] : y) {
+      for (auto* entry : InComponentOrder(y)) {
+        auto& [component, yi] = *entry;
         Emplace(ep.path + ".y[" + component + "]", ep.alias + ".y[" + component + "]", "cycle", ep.subcategory,
                 component + (inlet ? " inlet mole fraction" : " backflow mole fraction"), "-", yi, 0.0, 1.0);
         AllowMassConcentration(component);
@@ -992,8 +1041,9 @@ namespace adsim {
               ic.wall_liquid_film, 0.0, 100.0);
       Emplace("initial.liquid_holdup", "", "initial", "initial", "initial liquid hold-up on the solid", "mol/m3",
               ic.liquid_holdup, 0.0, 1e4);
-      for (auto& [component, yi] : ic.mole_fraction)
+      for (auto* entry : InComponentOrder(ic.mole_fraction))
       {
+        auto& [component, yi] = *entry;
         Emplace("initial.y[" + component + "]", "", "initial", "initial", component + " initial mole fraction", "-",
                 yi, 0.0, 1.0);
         AllowMassConcentration(component);
@@ -1319,20 +1369,23 @@ namespace adsim {
       // 0 = none (each isotherm on its own), 1 = IAST over the pure isotherms.
       EmplaceEnum(ap + ".mixing_rule", aa + ".mixing_rule", "adsorbent", an, "mixing rule",
                   source.mixing_rule_, "none,iast");
-      for (auto& [component, dH] : source.heat_of_adsorption_) {
+      for (auto* entry : InComponentOrder(source.heat_of_adsorption_)) {
+        auto& [component, dH] = *entry;
         E("heat_of_adsorption[" + component + "]", "adsorbent", an, component + " heat of adsorption",
           "J/mol", dH, 0.0, 1e6);
       }
       // Where the energy balance takes each heat from: the value above
       // (constant) or the isosteric heat of the component's isotherm at the
       // local state (isotherm; HeatOfAdsorptionMode in porous_media.h).
-      for (auto& [component, mode] : source.heat_of_adsorption_mode_) {
+      for (auto* entry : InComponentOrder(source.heat_of_adsorption_mode_)) {
+        auto& [component, mode] = *entry;
         EmplaceEnum(ap + ".heat_of_adsorption_mode[" + component + "]",
                     aa + ".heat_of_adsorption_mode[" + component + "]", "adsorbent", an,
                     component + " heat of adsorption mode", mode, "constant,isotherm");
       }
 
-      for (auto& [component, mtm] : source.mass_transfer_models_) {
+      for (auto* entry : InComponentOrder(source.mass_transfer_models_)) {
+        auto& [component, mtm] = *entry;
         if (!mtm || !mtm->mtc_model_) continue;
         // A reaction-only loading (Inert isotherm, a reaction of the solid
         // names the adsorbed species) ignores its rate model: no entries, as
@@ -1477,6 +1530,8 @@ namespace adsim {
                     "constant,kirchhoff");
         E("heat_reference_temperature", "heat of reaction reference temperature", "K",
           r.heat_reference_temperature_, 200.0, 1500.0, false);
+        EmplaceEnum(rp + "external_film", ra + "external_film", "reaction", sub, "external film",
+                    r.effectiveness_.external_film_, "none,correlation");
         if (r.effectiveness_.mode_ == EffectivenessMode::Constant) {
           E("effectiveness", "effectiveness factor", "-", r.effectiveness_.effectiveness_, 0.0, 1.0, true);
         } else if (r.effectiveness_.mode_ == EffectivenessMode::DustyGas) {
@@ -1490,8 +1545,8 @@ namespace adsim {
     }
 
     void AddIsotherms(AdsorptionSource& source, const std::string& ap, const std::string& aa, const std::string& an) {
-      for (const auto& entry : source.mass_transfer_models_) {
-        const std::string& component = entry.first;
+      for (const auto* entry : InComponentOrder(source.mass_transfer_models_)) {
+        const std::string& component = entry->first;
         auto& isotherm = source.GetIsotherm(component);
         if (!isotherm) continue;
         const std::string head = ".isotherm[" + component + "].";

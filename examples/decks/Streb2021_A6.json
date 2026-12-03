@@ -1757,12 +1757,12 @@
                                             "value": 0.3374355123951946
                                         },
                                         {
-                                            "key": "Methane",
-                                            "value": 0.6242110295507312
-                                        },
-                                        {
                                             "key": "Helium",
                                             "value": 0.03835345805407422
+                                        },
+                                        {
+                                            "key": "Methane",
+                                            "value": 0.6242110295507312
                                         }
                                     ],
                                     "Source_Cycle_Index": 0
@@ -1849,15 +1849,15 @@
                                                         "Average_Temperature": 318.14999999999898,
                                                         "Average_Mole_Fraction": [
                                                             {
+                                                                "key": "CarbonDioxide",
+                                                                "value": 0.5
+                                                            },
+                                                            {
                                                                 "key": "Helium",
                                                                 "value": 0.0
                                                             },
                                                             {
                                                                 "key": "Methane",
-                                                                "value": 0.5
-                                                            },
-                                                            {
-                                                                "key": "CarbonDioxide",
                                                                 "value": 0.5
                                                             }
                                                         ],

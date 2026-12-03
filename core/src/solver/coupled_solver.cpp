@@ -123,6 +123,20 @@ namespace adsim {
                  ? step.step_time_ / settings.max_log_points_per_step_ : 0.0;
     }
 
+    // The step's end-condition line, e.g. "  Step "Blowdown" reached its end
+    // pressure (falling to 10000 Pa at the bottom) after 41.2 s." or "...
+    // did not reach its end pressure (...); it ended at its maximum time of 60 s."
+    std::string DescribeEndCondition(const Step& step, bool reached, double duration, int direction) {
+      const StepEndCondition& end = step.end_condition_;
+      std::ostringstream ss;
+      ss << "  Step \"" << step.step_name_ << "\" " << (reached ? "reached" : "did not reach")
+         << " its end pressure (" << (direction > 0 ? "rising" : "falling") << " to " << end.pressure_.Get()
+         << " Pa at the " << (end.location_ == BoundaryLocation::TOP ? "top" : "bottom") << ")";
+      if (reached) ss << " after " << duration << " s.";
+      else ss << "; it ended at its maximum time of " << step.step_time_.Get() << " s.";
+      return ss.str();
+    }
+
     // " Residual evaluation threw: <what>." when UpdateResiduals caught an
     // exception since the last call (it then returns an IDA error code), else
     // empty. Consumes the stored message.
@@ -279,6 +293,10 @@ namespace adsim {
     // SolverData::RestartForNewStep).
     solver_data_.RestartForNewStep();
     solver_data_.BeginQuadratureStep();
+    // A step that ends on a pressure: IDA's root finder watches it.
+    const int end_direction = solver_data_.ArmEndCondition(step, user_data_);
+    bool ended_on_pressure = false;
+    if (step_index == 0) cycle_start_time_ = t_start;
 
     double t_curr = t_start;
     
@@ -437,6 +455,18 @@ namespace adsim {
       }
       Log(step, t_curr, step_index, cycle_index);
 
+      // The end condition fired: the step ends at the crossing.
+      if (flag == IDA_ROOT_RETURN && end_direction != 0) {
+        if (!solver_data_.StopAtRoot(t_curr)) {
+          LogMessage(LogLevel::LOW, "  Step \"" + step.step_name_ + "\" could not stop at its end pressure at t="
+                     + std::to_string(t_curr) + ".");
+          flag = IDA_NO_RECOVERY;
+          break;
+        }
+        ended_on_pressure = true;
+        break;
+      }
+
       // Stream per-step convergence metrics (time step + local error norm) so a
       // GUI monitor can track solver progress and see where it slows down.
       if (metrics_callback_) {
@@ -474,6 +504,8 @@ namespace adsim {
     }
 
     close_boundary_window();
+    if (end_direction != 0 && flag >= 0 && flag != 99)
+      LogMessage(LogLevel::MEDIUM, DescribeEndCondition(step, ended_on_pressure, t_curr - t_start, end_direction));
 
     {
       ProfileTimer log_timer(profile.enabled, profile.log_ns);
@@ -668,6 +700,8 @@ namespace adsim {
       }
 
       // The cycle is complete: keep its KPIs before the log evicts it.
+      if (cycle.HasEndConditions())
+        equation_log_.sys_data.measured_cycle_time[cycle_index] = solver_data_.GetTime() - cycle_start_time_;
       kpi_history_.Record(user_data_.kpi_config, cycle.step_list_, equation_log_, boundary_log_, cycle_index);
       run_health_.OnCycle(user_data_, equation_log_, boundary_log_, cycle_index, cycle_stats_start,
                           solver_data_.GetStatistics());
@@ -938,6 +972,9 @@ namespace adsim {
       if (status_.GetStepIndex() >= total_steps) {
 
         // The cycle is complete: keep its KPIs before the log evicts it.
+        if (cycle.HasEndConditions())
+          equation_log_.sys_data.measured_cycle_time[status_.GetCycleIndex()] =
+              solver_data_.GetTime() - cycle_start_time_;
         kpi_history_.Record(user_data_.kpi_config, step_list, equation_log_, boundary_log_,
                             status_.GetCycleIndex());
         const IntegrationStats cycle_stats_end = solver_data_.GetStatistics();
@@ -1155,8 +1192,24 @@ namespace adsim {
       });
       Log(step, t_curr, status_.GetStepIndex(), cycle_index);
 
+      // The end condition fired: the step ends at the crossing.
+      if (flag == IDA_ROOT_RETURN && end_direction_ != 0) {
+        if (!solver_data_.StopAtRoot(t_curr)) {
+          LogMessage(LogLevel::LOW, "  Step \"" + step.step_name_ + "\" could not stop at its end pressure at t="
+                     + std::to_string(t_curr) + ".");
+          status_.Failed("IDAReInit failed at the step's end pressure", IDA_NO_RECOVERY);
+          LogRunSummary(false);
+          return;
+        }
+        LogMessage(LogLevel::MEDIUM, DescribeEndCondition(step, true, t_curr - t_start, end_direction_));
+        complete_step();
+        break;
+      }
+
       // Check if step completed
       if (flag == IDA_TSTOP_RETURN || t_curr >= t_final) {
+        if (end_direction_ != 0)
+          LogMessage(LogLevel::MEDIUM, DescribeEndCondition(step, false, t_curr - t_start, end_direction_));
         complete_step();
         break;
       }
@@ -1217,6 +1270,8 @@ namespace adsim {
     // SolverData::RestartForNewStep).
     solver_data_.RestartForNewStep();
     solver_data_.BeginQuadratureStep();
+    end_direction_ = solver_data_.ArmEndCondition(step, user_data_);
+    if (step_index == 0) cycle_start_time_ = t_start;
 
     // Clear logs for this step ??
     step.ClearOutletConditions();
@@ -1298,6 +1353,8 @@ namespace adsim {
   }
 
   void SolverData::Free() {
+    end_condition_armed_ = false;
+    restart_after_root_ = false;
     if (ida_mem_) {
       IDAFree(&ida_mem_);
       ida_mem_ = nullptr;
@@ -1679,7 +1736,8 @@ namespace adsim {
   }
 
   bool SolverData::RestartForNewStep() {
-    if (!ida_mem_ || GetNumSteps() == 0) return false;
+    if (!ida_mem_ || (GetNumSteps() == 0 && !restart_after_root_)) return false;
+    restart_after_root_ = false;
     void* ud = nullptr;
     if (IDAGetUserData(ida_mem_, &ud) != IDA_SUCCESS || !ud) return false;
     UserData& user_data = *static_cast<UserData*>(ud);
@@ -1708,6 +1766,64 @@ namespace adsim {
     }
     N_VDestroy(y_end);
     N_VDestroy(yp_end);
+    return true;
+  }
+
+  namespace {
+    // IDA root function of a step's end condition: g = p_end - p_target, with
+    // p_end the bed-end face pressure of the state at (t, y).
+    int EndPressureRootFn(sunrealtype /*t*/, N_Vector y, N_Vector yp, sunrealtype* g, void* ud) {
+      auto* user_data = static_cast<UserData*>(ud);
+      const Step* step = user_data ? user_data->state.CurrentStep() : nullptr;
+      if (!step) return -1;
+      Equations& state = user_data->state;
+      state.UnpackBanded(N_VGetArrayPointer(y), N_VGetArrayPointer(yp));
+      const StepEndCondition& end = step->end_condition_;
+      g[0] = SolverData::BedEndPressure(state, end.location_) - end.pressure_.Get();
+      return std::isfinite(g[0]) ? 0 : 1;
+    }
+  }  // namespace
+
+  double SolverData::BedEndPressure(const Equations& state, BoundaryLocation location) {
+    const auto& P = state.pressure.var;
+    const size_t n = P.size();
+    if (n < 2) return n == 1 ? P[0] : std::numeric_limits<double>::quiet_NaN();
+    return location == BoundaryLocation::TOP ? 0.5 * (P[n - 1] + P[n - 2]) : 0.5 * (P[0] + P[1]);
+  }
+
+  int SolverData::ArmEndCondition(const Step& step, UserData& user_data) {
+    if (!ida_mem_) return 0;
+    const StepEndCondition& end = step.end_condition_;
+    if (!end.Active()) {
+      if (end_condition_armed_) {
+        IDARootInit(ida_mem_, 0, nullptr);
+        end_condition_armed_ = false;
+      }
+      return 0;
+    }
+    int direction = 0;
+    switch (end.direction_) {
+      case EndPressureDirection::RISING: direction = 1; break;
+      case EndPressureDirection::FALLING: direction = -1; break;
+      case EndPressureDirection::AUTO:
+        direction = BedEndPressure(user_data.state, end.location_) < end.pressure_.Get() ? 1 : -1;
+        break;
+    }
+    if (IDARootInit(ida_mem_, 1, EndPressureRootFn) != IDA_SUCCESS) return 0;
+    IDASetRootDirection(ida_mem_, &direction);
+    IDASetNoInactiveRootWarn(ida_mem_);
+    end_condition_armed_ = true;
+    return direction;
+  }
+
+  bool SolverData::StopAtRoot(double t_root) {
+    if (!ida_mem_) return false;
+    if (end_condition_armed_) {
+      IDARootInit(ida_mem_, 0, nullptr);
+      end_condition_armed_ = false;
+    }
+    if (ReInit(t_root) != IDA_SUCCESS) return false;
+    restart_after_root_ = true;
     return true;
   }
 
@@ -1880,6 +1996,7 @@ namespace adsim {
       fail_next_reseed_commit_for_testing_ = false;
 
       if (flag == IDA_SUCCESS) {
+        restart_after_root_ = false;  // the re-seed is a consistent start already
         state.UnpackBanded(N_VGetArrayPointer(y_), N_VGetArrayPointer(yp_));
       } else {
         // The live integrator is half re-initialised. Restart it from the

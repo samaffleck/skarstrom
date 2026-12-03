@@ -960,12 +960,12 @@
                                                         "Average_Temperature": 294.150475875009,
                                                         "Average_Mole_Fraction": [
                                                             {
-                                                                "key": "Nitrogen",
-                                                                "value": 1.0
-                                                            },
-                                                            {
                                                                 "key": "CarbonDioxide",
                                                                 "value": 0.0
+                                                            },
+                                                            {
+                                                                "key": "Nitrogen",
+                                                                "value": 1.0
                                                             }
                                                         ],
                                                         "Source_Cycle_Index": 912
@@ -1073,12 +1073,12 @@
                                                         "Average_Temperature": 294.14939842404507,
                                                         "Average_Mole_Fraction": [
                                                             {
-                                                                "key": "Nitrogen",
-                                                                "value": 0.9998226326299836
-                                                            },
-                                                            {
                                                                 "key": "CarbonDioxide",
                                                                 "value": 0.00017736737001635767
+                                                            },
+                                                            {
+                                                                "key": "Nitrogen",
+                                                                "value": 0.9998226326299836
                                                             }
                                                         ],
                                                         "Source_Cycle_Index": 912
@@ -1237,12 +1237,12 @@
                                                         "Average_Temperature": 293.0000000000001,
                                                         "Average_Mole_Fraction": [
                                                             {
-                                                                "key": "Nitrogen",
-                                                                "value": 0.85
-                                                            },
-                                                            {
                                                                 "key": "CarbonDioxide",
                                                                 "value": 0.15
+                                                            },
+                                                            {
+                                                                "key": "Nitrogen",
+                                                                "value": 0.85
                                                             }
                                                         ],
                                                         "Source_Cycle_Index": 912
@@ -1430,12 +1430,12 @@
                                                         "Average_Temperature": 294.10030418181136,
                                                         "Average_Mole_Fraction": [
                                                             {
-                                                                "key": "Nitrogen",
-                                                                "value": 0.9995056987417444
-                                                            },
-                                                            {
                                                                 "key": "CarbonDioxide",
                                                                 "value": 0.0004943012582555402
+                                                            },
+                                                            {
+                                                                "key": "Nitrogen",
+                                                                "value": 0.9995056987417444
                                                             }
                                                         ],
                                                         "Source_Cycle_Index": 912
@@ -1552,12 +1552,12 @@
                                                         "Average_Temperature": 292.9999999999999,
                                                         "Average_Mole_Fraction": [
                                                             {
-                                                                "key": "Nitrogen",
-                                                                "value": 0.85
-                                                            },
-                                                            {
                                                                 "key": "CarbonDioxide",
                                                                 "value": 0.15
+                                                            },
+                                                            {
+                                                                "key": "Nitrogen",
+                                                                "value": 0.85
                                                             }
                                                         ],
                                                         "Source_Cycle_Index": 912

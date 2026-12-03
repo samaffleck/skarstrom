@@ -103,6 +103,9 @@ def build(case: str) -> sk.Simulation:
     sim.info.title = f"Perez 2019 case study - base case{' with LPP' if cfg['lpp'] else ''}"
     sim.info.description = description(case)
     sim.layers[0].set_momentum("ergun")   # the blower and pump see the full Ergun pressure drop
+    # The case-study decks store the wall as 3.1 * u.mm converts it (0.0031000000000000003);
+    # the validated decks store 0.0031. Keep each deck's exact value.
+    sim.wall.thickness = 3.1 * u.mm
 
     # ---- the settings the case study varies: one registry path each ---------------------
     sim.add_variable("n_beds", 3, description="beds in the schedule: feed 1/n, vacuum pump 1/n of the cycle")
