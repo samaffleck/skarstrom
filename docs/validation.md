@@ -1066,18 +1066,18 @@ N. Ferru, N. Antunes Morgado, A. Bardow, M. Mazzotti, Leveraging the phase chang
 | ReferenceCycle_DryToth | relative water loss (Eq. 15 / steam) | reference | 0.1445 kg/kg | 0.21 kg/kg | 31.2 % rel. error | 32 % | Table 2, RH = 50 % row |
 | ReferenceCycle_DryToth | largest desorption temperature | reference | 71.96 degC | 78 degC | 6.04 degC abs. error | 6.1 degC | Table 2, RH = 50 % row, T_D max. |
 | ReferenceCycle_DryToth | net water loss per cycle | reference | 3.286 kg | 4.9 kg | 32.9 % rel. error | 34 % | Sect. 2.3, p. 4: 'the net water loss amounts to 4.9 kg per cycle, equivalent to around 20 % of the mass of steam injected' |
-| ReferenceCycle_DryToth | induction period of desorption (CO2 outflow at 10 % of its peak) | reference | 5.665 min | 10 min | 4.34 min abs. error | info | Sect. 2.3, p. 4: 'Induction period: In the first 10 min of desorption, zero outflow is observed for both CO2 and H2O' |
+| ReferenceCycle_DryToth | induction period of desorption (CO2 outflow at 10 % of its peak) | reference | 5.667 min | 10 min | 4.33 min abs. error | info | Sect. 2.3, p. 4: 'Induction period: In the first 10 min of desorption, zero outflow is observed for both CO2 and H2O' |
 | ReferenceCycle_DryToth | water fed with the air | reference | 0.1279 mol/s | 0.15 mol/s | 14.7 % rel. error | info | Sect. 2.3, p. 4: 'more water flows out of the column in the first 10 min of adsorption (~0.4 mol s-1) than is being fed into the column (0.15 mol s-1)' |
 | ReferenceCycle_Wadst | CO2 captured per cycle (Eq. 11) | reference | 0.04769 kg | 0.85 kg | 94.4 % rel. error | 95 % | Table 2, RH = 50 % row (the reference cycle of Sect. 2.3; Table 1, T_A = 25 C row, prints the same values) |
 | ReferenceCycle_Wadst | specific water loss (Eq. 15 / Eq. 11) | reference | 63.47 kg/kg | 5.7 kg/kg | 1010 % rel. error | 1050 % | Table 2, RH = 50 % row |
 | ReferenceCycle_Wadst | relative water loss (Eq. 15 / steam) | reference | 0.1331 kg/kg | 0.21 kg/kg | 36.6 % rel. error | 37 % | Table 2, RH = 50 % row |
 | ReferenceCycle_Wadst | largest desorption temperature | reference | 72.09 degC | 78 degC | 5.91 degC abs. error | 6 degC | Table 2, RH = 50 % row, T_D max. |
 | ReferenceCycle_Wadst | net water loss per cycle | reference | 3.027 kg | 4.9 kg | 38.2 % rel. error | 39 % | Sect. 2.3, p. 4: 'the net water loss amounts to 4.9 kg per cycle, equivalent to around 20 % of the mass of steam injected' |
-| ReferenceCycle_Wadst | induction period of desorption (CO2 outflow at 10 % of its peak) | reference | 8.568 min | 10 min | 1.43 min abs. error | info | Sect. 2.3, p. 4: 'Induction period: In the first 10 min of desorption, zero outflow is observed for both CO2 and H2O' |
+| ReferenceCycle_Wadst | induction period of desorption (CO2 outflow at 10 % of its peak) | reference | 8.57 min | 10 min | 1.43 min abs. error | info | Sect. 2.3, p. 4: 'Induction period: In the first 10 min of desorption, zero outflow is observed for both CO2 and H2O' |
 | ReferenceCycle_Wadst | water fed with the air | reference | 0.1279 mol/s | 0.15 mol/s | 14.7 % rel. error | info | Sect. 2.3, p. 4: 'more water flows out of the column in the first 10 min of adsorption (~0.4 mol s-1) than is being fed into the column (0.15 mol s-1)' |
-| Table2_HumiditySweep | RH10: CO2 captured per cycle | reference | 1.108 kg | 1.03 kg | 7.52 % rel. error | info | Table 2, RH = 10 % row |
-| Table2_HumiditySweep | RH10: relative water loss | reference | 0.1962 kg/kg | 0.36 kg/kg | 45.5 % rel. error | info | Table 2, RH = 10 % row |
-| Table2_HumiditySweep | RH10: largest desorption temperature | reference | 74.4 degC | 91 degC | 16.6 degC abs. error | info | Table 2, RH = 10 % row |
+| Table2_HumiditySweep | RH10: CO2 captured per cycle | reference | 1.103 kg | 1.03 kg | 7.07 % rel. error | info | Table 2, RH = 10 % row |
+| Table2_HumiditySweep | RH10: relative water loss | reference | 0.1961 kg/kg | 0.36 kg/kg | 45.5 % rel. error | info | Table 2, RH = 10 % row |
+| Table2_HumiditySweep | RH10: largest desorption temperature | reference | 74.42 degC | 91 degC | 16.6 degC abs. error | info | Table 2, RH = 10 % row |
 | Table2_HumiditySweep | RH90: CO2 captured per cycle | reference | 0.1981 kg | 0.73 kg | 72.9 % rel. error | info | Table 2, RH = 90 % row |
 | Table2_HumiditySweep | RH90: relative water loss | reference | 0.08888 kg/kg | 0.14 kg/kg | 36.5 % rel. error | info | Table 2, RH = 90 % row |
 | Table2_HumiditySweep | RH90: largest desorption temperature | reference | 69.34 degC | 71 degC | 1.66 degC abs. error | info | Table 2, RH = 90 % row |
