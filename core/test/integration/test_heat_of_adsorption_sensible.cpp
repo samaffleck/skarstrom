@@ -5,6 +5,8 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <filesystem>
 
 #include "adsim/simulation.h"
@@ -26,16 +28,31 @@ Simulation ShortWard(int convention) {
 
 constexpr int kIsostericRt = 2;
 constexpr int kIsostericRtSensible = 3;
+// [K] Measured 2.8e-3 K: the integration error between two step sequences.
+// The term itself lowers the peak rise at z = L/4 by 2.3 K (13.8 to 11.5 K).
+constexpr double kEqualCpTolerance = 0.02;
 
-std::vector<double> Temperature(const Simulation& sim) {
-  return sim.Series("temperature", "", SeriesLocation::Top).values;
+TimeSeries Temperature(const Simulation& sim) { return sim.Series("temperature", "", SeriesLocation::Top); }
+
+// s at time t, linear between its samples.
+double At(const TimeSeries& s, double t) {
+  const auto it = std::lower_bound(s.time.begin(), s.time.end(), t);
+  if (it == s.time.begin()) return s.values.front();
+  if (it == s.time.end()) return s.values.back();
+  const size_t i = static_cast<size_t>(it - s.time.begin());
+  const double w = (t - s.time[i - 1]) / (s.time[i] - s.time[i - 1]);
+  return s.values[i - 1] + w * (s.values[i] - s.values[i - 1]);
 }
 
 }  // namespace
 
 // Gas and adsorbed phase with one molar heat capacity: the extra term is zero
 // (to rounding: the gas's molar heat capacity is rebuilt from its mass-specific
-// value), so the run is the isosteric_rt run to within 1e-8 K.
+// value), so the run is the isosteric_rt run. The rounding is enough for the
+// adaptive time stepper to take different steps (1119 and 1156 samples), so
+// the outlet temperatures are compared at the isosteric_rt sample times, with
+// the other run interpolated: they agree to the integration error, about 1 %
+// of the effect of the term with the deck's own heat capacities.
 TEST(HeatOfAdsorptionSensible, EqualHeatCapacitiesGiveIsostericRt) {
   auto equal_cp = [](Simulation& sim) {
     const double cpa = sim.GetParameter("fluid.adsorbed_heat_capacity[CarbonDioxide]");
@@ -48,10 +65,13 @@ TEST(HeatOfAdsorptionSensible, EqualHeatCapacitiesGiveIsostericRt) {
   equal_cp(sensible);
   ASSERT_TRUE(rt.Run().Ok());
   ASSERT_TRUE(sensible.Run().Ok());
-  const auto a = Temperature(rt), b = Temperature(sensible);
-  ASSERT_FALSE(a.empty());
-  ASSERT_EQ(a.size(), b.size());
-  for (size_t i = 0; i < a.size(); ++i) ASSERT_NEAR(a[i], b[i], 1e-8) << "sample " << i;
+  const TimeSeries a = Temperature(rt), b = Temperature(sensible);
+  ASSERT_GT(a.values.size(), 100u);
+  ASSERT_GT(b.values.size(), 100u);
+  double worst = 0.0;
+  for (size_t i = 0; i < a.time.size(); ++i) worst = std::max(worst, std::abs(a.values[i] - At(b, a.time[i])));
+  std::printf("  max |T_rt - T_sensible| = %.3e K\n", worst);
+  EXPECT_LT(worst, kEqualCpTolerance);
 }
 
 // CO2 adsorbing from helium: the gas's molar heat capacity is far below the
@@ -68,6 +88,7 @@ TEST(HeatOfAdsorptionSensible, LightCarrierLowersTheTemperatureRise) {
     return *std::max_element(v.begin(), v.end());
   };
   const double rise_rt = peak(rt) - 293.0, rise_sensible = peak(sensible) - 293.0;
+  std::printf("  peak rise at z = L/4: isosteric_rt %.3f K, isosteric_rt_sensible %.3f K\n", rise_rt, rise_sensible);
   EXPECT_GT(rise_rt, 1.0);
   EXPECT_LT(rise_sensible, rise_rt);
   EXPECT_GT(rise_sensible, 0.5 * rise_rt);

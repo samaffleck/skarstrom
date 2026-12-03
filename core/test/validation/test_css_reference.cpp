@@ -52,7 +52,8 @@ namespace adsim {
     // One value for all decks and methods. With a geometric approach of rate
     // rho the error left at a stop is about eps * rho / (1 - rho), so slow
     // decks end further away. Measured: c up to 37 (Perez 2019 E, plain and
-    // warm start); 100 covers it with margin.
+    // warm start, 293 K ambient; at 298 K, 2026-12-03, the plain stop gives
+    // 26.4); 100 covers it with margin.
     constexpr double kBound = 100.0;
     // The reference drift must be below this multiple of the state tolerance:
     // the reference then resolves the bound with a factor of 100 to spare. A
@@ -61,7 +62,7 @@ namespace adsim {
     // Measured drifts: 0.003-0.34 (state, histories and KPIs), except the KPI
     // drift of Perez 2019 E, 1.28 since its decks hold the gas in the bed
     // voids only (its recovery approaches CSS slowly; state 0.20, histories
-    // 0.27). This bound is a regression guard on the reference, not a paper
+    // 0.27; at 298 K ambient, 2026-12-03, its KPI drift is 0.10). This bound is a regression guard on the reference, not a paper
     // tolerance: 1.5 covers that deck and still resolves kBound 65-fold.
     constexpr double kMaxReferenceDrift = 1.5;
     constexpr int kMinSegment = 100;   // cycles per reference segment, at least

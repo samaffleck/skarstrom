@@ -2,10 +2,11 @@
 //
 // Perez2019_A (examples/decks) uses Mass Balance (Per-Component) with the
 // default state tolerance and consecutive cycles. Under the old balance-only,
-// single-cycle rule it stopped at cycle 43 (0-based) with the CO2 recovery
-// 1.3e-3 short of its converged value; with the robust rule it must stop close
-// to the 1000-cycle values below (a run with the CSS check off, measured for
-// this test). Loading pre-rule decks is covered in test_css_stopping_rule.cpp.
+// single-cycle rule it stops at cycle 42 (0-based) with the CO2 recovery
+// 1.4e-3 short of its converged value (2026-12-03, 298 K ambient; 43 and
+// 1.3e-3 at 293 K); with the robust rule it must stop close to the
+// 1000-cycle values below (a run with the CSS check off, measured for this
+// test; it stops at cycle 67, 1e-6 and 3.6e-5 from them). Loading pre-rule decks is covered in test_css_stopping_rule.cpp.
 
 #include <cmath>
 #include <string>
@@ -20,10 +21,11 @@ namespace adsim {
     // CO2, cycle 1000 (0-based 999), re-measured with the gas held in the bed
     // voids only (particle_void_fraction 0, as the paper's balances), and again
     // with each component's own dispersion coefficient (2026-11-17; 0.9953381
-    // and 0.5959616 with one D_m for every component). Cycle 699 agrees to
-    // 2e-8 in purity and 1.4e-7 in recovery.
-    constexpr double kConvergedPurity = 0.9951911;
-    constexpr double kConvergedRecovery = 0.5932204;
+    // and 0.5959616 with one D_m for every component), and again with the
+    // ambient and wall ends at 298 K (2026-12-03; 0.9951911 and 0.5932204 at
+    // 293 K). Cycle 699 agrees to 1e-9 in purity and 2.4e-7 in recovery.
+    constexpr double kConvergedPurity = 0.9956901;
+    constexpr double kConvergedRecovery = 0.5997262;
 
     // The converged values above, and the cycle counts the tests expect, are
     // those of the deck's earlier form: upwind on 30 cells from a clean N2 bed.
