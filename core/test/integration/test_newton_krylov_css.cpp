@@ -113,6 +113,14 @@ namespace adsim {
       sim.Data().settings.max_cycles_to_keep_ = 4;
       return sim;
     }
+
+    // The Perez decks' ambient and wall ends as they were before the paper
+    // replication moved them to the rig's 298 K (2026-12-02). A test of the
+    // accelerator, not of the paper, keeps the deck it was measured on.
+    void HoldAt293K(Simulation& sim) {
+      sim.SetParameter("bed.ambient_temperature", 293.0);
+      sim.SetParameter("wall.fixed_temperature", 293.0);
+    }
   }
 
   // ---- GMRES, damping and the Floquet estimate ------------------------------
@@ -500,6 +508,10 @@ namespace adsim {
   //                         4.93e-3, 5.59e-4, 3.83e-5, 1.04e-6, 6.35e-8,
   //                         1.43e-8, 1.28e-8, 1.19e-8, 1.06e-8, then the
   //                         iteration limit (8 steps), creeping along the floor
+  // Measured on the deck at 293 K: HoldAt293K. At the shipped 298 K (Linux,
+  // 2026-12-03) the solve runs 7.79e-3, 1.47e-3, 1.30e-4, 8.39e-6, 4.38e-7,
+  // 1.23e-7, 1.19e-7, 4.42e-8, 2.80e-8 and meets the iteration limit with the
+  // last step only on the floor (the owner chose to keep the 293 K deck here).
   // Where the floor lies differs with the platform's libm and FMA use: the
   // Newton tolerance of 1e-8 sits on it, so whether the solve reports
   // "converged" (Linux, macOS) or stops one step short with "the Newton step
@@ -522,6 +534,7 @@ namespace adsim {
   // superlinearly (a constant factor) or stalls.
   TEST(NewtonKrylovCSSReference, ConvergesBelowTheNoiseFloor) {
     Simulation sim = CoarsePerezA();
+    HoldAt293K(sim);
     sim.Data().settings.reltol = 1e-12;
     sim.Data().settings.acc_css.method_ = AccelerationMethod::NEWTON_KRYLOV;
     sim.Data().settings.acc_css.newton_tolerance_ = 1e-8;

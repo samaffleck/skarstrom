@@ -103,6 +103,10 @@ def build(case: str) -> sk.Simulation:
     sim.info.title = f"Perez 2019 case study - base case{' with LPP' if cfg['lpp'] else ''}"
     sim.info.description = description(case)
     sim.layers[0].set_momentum("ergun")   # the blower and pump see the full Ergun pressure drop
+    # The case study's site: ambient and wall ends at 293 K (the paper replication
+    # uses the rig's 298 K).
+    sim.bed.ambient_temperature = 293 * u.K
+    sim.wall.set_boundary("fixed", fixed_temperature=293 * u.K)
 
     # ---- the settings the case study varies: one registry path each ---------------------
     sim.add_variable("n_beds", 3, description="beds in the schedule: feed 1/n, vacuum pump 1/n of the cycle")
