@@ -194,6 +194,10 @@ the dew point is not modelled, but the wall measure does not fire for it. Turn o
 wall is the coldest surface. A second vapour whose condensation is not modelled (only one component can
 condense) is still judged by the measures above.
 
+The check covers the gas in the column only. Gas that is dry at vacuum can still condense after the vacuum pump
+compresses it: `sim.outlet_condensation(step, stream)` gives the dew point of a logged outlet stream and the
+vapour a knock-out removes from it (see [Condensation after the column](mass-balance.md#condensation-after-the-column-outlet-lines-and-knock-out); *New in 0.19.*).
+
 The reported measures `supersaturation_gas` and `supersaturation_wall` still cover every component, the
 condensing one included. `supersaturation_step_end` is the step-end measure of the condensing component (NaN
 when no component's condensation is modelled).

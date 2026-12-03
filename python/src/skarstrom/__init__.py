@@ -46,6 +46,7 @@ from .manifests import (
     example_manifest,
     kpi_manifest,
     series_manifest,
+    unit_display,
     unit_manifest,
     warning_manifest,
 )
@@ -60,6 +61,7 @@ from ._core import (
     RunHealthCycle,
     RunHealthReport,
     RunHealthWarning,
+    OutletCondensation,
     RunResult,
     StateCache,
     StepEndPressure,
@@ -167,6 +169,7 @@ __all__ = [
     "KPIConfig",
     "KPIRecord",
     "StepEndPressure",
+    "OutletCondensation",
     "Kinetics",
     "Layer",
     "NodeMap",
@@ -196,6 +199,7 @@ __all__ = [
     "build",
     "build_kinds",
     "bulk_variables",
+    "dew_point",
     "check_unit",
     "component_aliases",
     "component_manifest",
@@ -203,6 +207,7 @@ __all__ = [
     "example_manifest",
     "kpi_manifest",
     "series_manifest",
+    "unit_display",
     "unit_manifest",
     "warning_manifest",
     "component_variables",
@@ -1580,6 +1585,36 @@ class Simulation:
         """:meth:`stream_series` for the endpoint with this stable ID (see :meth:`streams`)."""
         return self._sim.endpoint_series(endpoint_id, variable, component or "", cycle)
 
+    def outlet_condensation(
+        self,
+        step: int,
+        stream: str,
+        component: str = "Water",
+        pressure: Any = None,
+        temperature: Any = 298.15,
+        cycle: int = -1,
+    ) -> OutletCondensation:
+        """Condensation in the line after the column: the gas that left the bed
+        through ``stream`` of ``step`` (a row of :meth:`streams`) in one cycle
+        (-1 = the last logged one), flashed in a knock-out at ``pressure`` [Pa]
+        and ``temperature`` [K] (numbers in SI units or pint quantities).
+
+        Without ``pressure`` the knock-out is at the discharge pressure of the
+        endpoint's vacuum pump when one is in use, else at 101325 Pa. Only
+        ``component`` condenses; the other gases do not dissolve. The result
+        gives ``vapour_out`` and ``condensed`` [mol over the step],
+        ``fraction_condensed``, ``gas_out`` (per component, after the
+        knock-out), ``max_dew_point_line`` and ``max_dew_point_knockout`` [K],
+        and the series ``time``, ``dew_point_line``, ``dew_point_knockout``
+        and ``condensation_rate`` [mol/s]. Post-processing only: the run is
+        not changed."""
+        def si(value: Any, unit: str, what: str) -> float:
+            return units._quantity_to(value, unit, what) if units.is_quantity(value) else float(value)
+
+        p = math.nan if pressure is None else si(pressure, "Pa", "pressure")
+        t = si(temperature, "K", "temperature")
+        return self._sim.outlet_condensation(step, stream, self._component(component), p, t, cycle)
+
     def save_logs(self, directory: PathLike) -> None:
         """Write the full equation log as CSV files."""
         self._sim.save_logs(os.fspath(directory))
@@ -1634,6 +1669,16 @@ def _adsorbent_arg(adsorbent: Any) -> str:
     if isinstance(ads_id, int):
         return str(ads_id)
     raise TypeError("adsorbent must be a name, a deck ID or an adsorbent object")
+
+
+def dew_point(component: str, partial_pressure: Any) -> float:
+    """Dew point [K] of ``component`` at its partial pressure [Pa] (a number or a
+    pint quantity): the temperature at which its saturation pressure equals it.
+    NaN without a saturation curve, for a partial pressure that is not
+    positive, and at or above the critical pressure."""
+    p = units._quantity_to(partial_pressure, "Pa", "partial_pressure") if units.is_quantity(partial_pressure) \
+        else float(partial_pressure)
+    return _core.dew_point(component, p)
 
 
 def stream_variables() -> List[str]:

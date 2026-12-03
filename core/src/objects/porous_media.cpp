@@ -450,6 +450,20 @@ namespace adsim {
 							" Set the adsorbent's mixing rule to none, or remove the desorption parameters."});
 				}
 			}
+			// A Freundlich exponent below the IAST floor (iast.h).
+			{
+				const auto& source = dir.Get(id).adsorption_source_;
+				if (source.mixing_rule_ == MixingRule::IAST)
+					for (const auto& [component, type] : source.IsothermMap()) {
+						if (type != IsothermType::FREUNDLICH && type != IsothermType::FREUNDLICH_C) continue;
+						double p[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+						const auto fields = IsothermFields(source.FindIsotherm(component), component);
+						for (size_t i = 0; i < fields.size() && i < 8; ++i) p[i] = fields[i].second->Get();
+						const std::string error = IastFreundlichExponentError(type, p, component);
+						if (!error.empty())
+							issues.push_back({Severity::Error, "Error: adsorbent " + an + " uses the IAST mixing rule, but " + error + "."});
+					}
+			}
 			// Dual-rate LDF: the fast-site fraction must lie in (0, 1].
 			for (const auto& [component, mtm] : dir.Get(id).adsorption_source_.mass_transfer_models_) {
 				if (!mtm || mtm->GetModelType() != MassTransferModelType::DUAL_RATE_LDF) continue;

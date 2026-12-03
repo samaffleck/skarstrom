@@ -24,7 +24,8 @@ composition), the bed and its wall, steps (time mode, the bottom and top ends wi
 profiles, pumps and buffer tanks, energy sources, the heating medium), connections, the KPI
 configuration (each component's entry also lists its `kpi[C].tracked` value, and `kpi_settings`
 holds `kpi.breakthrough_fraction`, *New in 0.19*), user variables, the
-`cost` (cost estimate) and `sensitivity` (the stored study's settings) sections and the `info`,
+`cost` (cost estimate) and `sensitivity` (the stored study: its settings, inputs, outputs and
+per-run settings) sections and the `info`,
 `settings`, `css` and `energy_balance` sections.
 Every node has its stable id (step, endpoint, layer, adsorbent and reaction id). Model kinds are
 given by the builder's kind names (`skarstrom.build_kinds()`).
@@ -80,6 +81,25 @@ The datasets are not registry values. Change them with the edits `add_experiment
 `AddExperimentalData`, `SetExperimentalDataBinding`, `RemoveExperimentalData` in
 `adsim/objects/deck_edit.h`), or through `sim.experimental_data` in Python.
 
+### The sensitivity study
+
+!!! note "New in 0.19"
+    The fields `inputs`, `outputs` and `settings` of `sensitivity`.
+
+`sensitivity` holds the deck's stored [sensitivity study](sensitivity.md). Its `values` are the
+study's registry settings (`sensitivity.*`: seed, trajectories, runs and the others). The lists of
+the study are not registry values; the view gives them as they are stored:
+
+| Field | Meaning |
+|---|---|
+| `inputs` | Each input: `path` (registry path), `distribution` (`uniform`, `triangular` or `normal`) and its numbers `lower`, `upper`, `mode`, `mean`, `sd` (`null` when the distribution does not use one; a normal input's `lower` and `upper` are an optional truncation) |
+| `outputs` | `Component.kpi` names; empty means the deck's default outputs when the study runs |
+| `settings` | `{path, text}`: the registry text sets applied to every run before its sample values |
+
+Change the lists as a whole: in Python save a study into the deck with
+`sensitivity.Study.save_to(sim)`; in C++ assign `UserData::sensitivity_study`. Then take a new
+view.
+
 `view_version` changes when the view's shape changes incompatibly. Version 2 changed a stream's
 `type` to its tag in the `stream` kind list (`flow`, `valve`, `pump`), the tag that
 `set_stream_kind` takes; version 1 said `stream` for a set-flow stream.
@@ -92,16 +112,17 @@ model kinds, `composition`, `values` and `derived`.
 !!! note "New in 0.9"
     The layer field `particle_shape` and its registry entry `layer[L].particle_shape`.
 
-`derived` lists the geometry that a structured layer's inputs give. These entries are read-only:
-they are not registry entries, and nothing sets them. Each entry has `key`, `label`, `unit` (SI)
-and `value` (`null` when the geometry gives no value). The list is empty for a packed layer.
+`derived` lists the geometry that a layer's inputs give, with the engine code the solver uses
+(`LayerGeometrySummary`). These entries are read-only: they are not registry entries, and nothing
+sets them. Each entry has `key`, `label`, `unit` (SI) and `value` (`null` when the geometry gives
+no value). A packed layer has the first four keys (*New in 0.19*; before, its list was empty).
 
 | Key | Meaning | Unit |
 |---|---|---|
-| `open_frontal_area` | Open (gas) fraction of the cross-section | - |
-| `hydraulic_diameter` | Hydraulic diameter of a channel | m |
-| `specific_surface` | Channel wall area per bed volume | 1/m |
-| `diffusion_length` | Washcoat thickness, else half the wall or sheet | m |
+| `open_frontal_area` | Open (gas) fraction of the cross-section; a packed layer's bed void fraction | - |
+| `hydraulic_diameter` | Hydraulic diameter of a channel; for a packed layer $4\epsilon_b/a_v$ | m |
+| `specific_surface` | Channel wall area per bed volume; for a packed layer the particle surface per bed volume $a_v$ | 1/m |
+| `diffusion_length` | Washcoat thickness, else half the wall or sheet; for a packed layer $d_p/2$ | m |
 | `channel_count` | Channels across the column (monolith only; absent for a laminate) | - |
 | `washcoat_fraction` | Washcoat share of the solid cross-section | - |
 
@@ -140,12 +161,12 @@ component's `values`.
 
 | Python | C++ (`adsim/objects/manifests.h`) | Contents |
 |---|---|---|
-| `sk.kpi_manifest()` | `KpiManifest()`, `KpiDefinitions()` | Each KPI the engine reports, in report order: `key` (the `KPIRecord` field), `label`, `short_label`, SI `unit`, `family` (purity, recovery, productivity, energy, thermal), `description`, `display`, `per_step`, `diagnostic`. The reported KPIs come first, then the diagnostics (`diagnostic: true`: the `trapezoid_*` values and the `mass_balance_error` fractions, [mol/mol]), which a front end can show in a separate section |
-| `sk.unit_manifest()` | `UnitManifest()` | Unit categories (`key`, `name`, `si_unit`) with suggested display units, the parser's symbol overrides and syntax notes |
+| `sk.kpi_manifest()` | `KpiManifest()`, `KpiDefinitions()` | Each KPI the engine reports, in report order: `key` (the `KPIRecord` field), `label`, `short_label`, SI `unit`, `family` (purity, recovery, productivity, energy, thermal), `description`, `display`, `per_step`, `diagnostic`. The reported KPIs come first, then the diagnostics (`diagnostic: true`: the `trapezoid_*` values and the `mass_balance_error` fractions, [mol/mol]), which a front end can show in a separate section. `better`: the direction that is better, `higher` (purity, recovery, productivity, yield), `lower` (energy per product, carbon use rate, peak temperature) or `none` (positions, times, balance terms); a `trapezoid_*` diagnostic has the direction of its KPI. *New in 0.19:* `better` |
+| `sk.unit_manifest()` | `UnitManifest()` | Unit categories (`key`, `name`, `si_unit`) with suggested display units, the parser's symbol overrides and syntax notes. Each unit has `symbol` (the text the parser reads), `display` (the same unit for display: `m³/s`, `W/(m²·K)`, `°C`, `µm`; `sk.unit_display(text)`, `UnitDisplay(text)`), `category`, `dimension`, `factor` and `offset`. Each category has `si_display` and `variable_category`: true for the user-variable categories, false for the categories of parameter and KPI units that a user variable cannot take (`inverse_pressure` 1/Pa, `henry_coefficient` mol/(kg·Pa), `molar_volume` m³/mol, `ldf2_rate_constant` kg/(mol·s), `molar_heat_capacity` J/(mol·K), `power` W, `productivity_mass` kg/(kg·s), `productivity_volume` kg/(m³·s)). `check_unit` places a unit of their dimension in them. *New in 0.19:* `display`, `si_display`, `variable_category` and the categories with `variable_category` false |
 | `sk.check_unit(text, category)` | `CheckUnit(text, category)` | `{ok, category, dimension, factor, offset, message}` from the engine's unit parser |
 | `sk.warning_manifest()` | `WarningManifest()`, `WarningDefinitions()` | Advisory warnings: `key`, `label`, `phase` (`start` of a run or `end`), `setting` (registry path of its switch, or null), `default_on`, `message` template |
 | `sk.example_manifest()` | `ExampleDeckManifest(manifest, decks_dir)` | Example decks: `file`, `name`, `title`, `family` (display label, "Perez (2019)"), `family_key` ("Perez2019"), `hidden`, `summary`, `description` |
-| `sk.model_kinds()` | `ModelKindManifest()` | Each model kind by family: `tag`, `label`, `legacy` (a kind kept for old decks and as a preset tag, not offered), `parameters` (`name`, `unit`, `default`, `lower`, `upper`, `tunable`, `label`). The rate-coefficient kind `series_resistance` also has `resistances` (`tag`, `label`, `parent`, `scaled_by_capacity`, `parameters`, LaTeX `fragments` per shape: `sphere`, `cylinder`, `slab`; `source`), `capacity_modes` (`tag`, `label`, `latex`) and `presets` (`tag`, `on`, `capacity_mode`, `values`). The entry `particle_shape` lists the packed particle shapes in the same form. *New in 0.9.* The kinds of the layer closure families (`dispersion`, `heat_dispersion`, `internal_heat_transfer`, `external_heat_transfer`) also have `layer_kinds`: the layer kinds (`packed`, `monolith`, `laminate`) that the deck checks accept the kind on. *New in 0.13:* `layer_kinds`. The Python list also has the isotherm kinds |
+| `sk.model_kinds()` | `ModelKindManifest()` | Each model kind by family: `tag`, `label`, `legacy` (a kind kept for old decks and as a preset tag, not offered), `parameters` (`name`, `unit`, `default`, `lower`, `upper`, `tunable`, `label`). The rate-coefficient kind `series_resistance` also has `resistances` (`tag`, `label`, `parent`, `scaled_by_capacity`, `parameters`, LaTeX `fragments` per shape: `sphere`, `cylinder`, `slab`; `source`), `capacity_modes` (`tag`, `label`, `latex`) and `presets` (`tag`, `on`, `capacity_mode`, `values`). The entry `particle_shape` lists the packed particle shapes in the same form. *New in 0.9.* The kinds of the layer closure families (`dispersion`, `heat_dispersion`, `internal_heat_transfer`, `external_heat_transfer`) also have `layer_kinds`: the layer kinds (`packed`, `monolith`, `laminate`) that the deck checks accept the kind on. *New in 0.13:* `layer_kinds`. The `momentum` kinds have `layer_kinds` `["packed"]`: a structured layer does not use its momentum kind (laminar channel flow), and the deck checks accept any. The entry `film_correlation` lists the packed film correlations (`layer[L].film_correlation`) in the same form, with labels and `layer_kinds` `["packed"]`: a structured layer uses its channel film coefficients. *New in 0.19:* `layer_kinds` on `momentum`, and `film_correlation`. The Python list also has the isotherm kinds |
 | `sk.component_manifest()` | `ComponentManifest()`, `DescribeComponent(name)` | Components: `name` (CoolProp), `formula`, `molar_mass` [kg/mol], `cas`, `properties_source`, `aliases`, `ideal_gas_heat_capacity`, `heat_capacity_held` (always false; kept for one release), `cp_species`, `cp_source` (provenance of the Cp polynomial). The manifest is `{cp_reference, components}`: `cp_reference` names the table the polynomials come from |
 
 Units: the parser accepts any LLNL-units symbol with an SI prefix, combined as described in

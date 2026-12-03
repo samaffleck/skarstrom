@@ -78,11 +78,17 @@ namespace adsim {
     PressureBoundaryCondition* p_boundary = nullptr;
   };
 
+  // A new pair id: one more than any id this process has given out or
+  // kept (MakeMutualConnection with an id).
   size_t GenerateID();
   ConnectionEndpoint MakeEndpoint(Step& step, IBoundaryStream& stream);
   ConnectionEndpoint MakeEndpoint(Step& step, PressureBoundaryCondition& pressure);
   void MutualDisconnect(ConnectionEndpoint& a, ConnectionEndpoint& b);
-  bool MakeMutualConnection(ConnectionEndpoint& a, ConnectionEndpoint& b);
+  // Connect a and b under pair id `id`, or under a new id (GenerateID) when
+  // `id` is 0. A loaded deck keeps its stored ids this way, so loading the
+  // same deck twice gives the same ids. A kept id is never given out again
+  // by GenerateID.
+  bool MakeMutualConnection(ConnectionEndpoint& a, ConnectionEndpoint& b, size_t id = 0);
 
 } // end adsim namespace
 

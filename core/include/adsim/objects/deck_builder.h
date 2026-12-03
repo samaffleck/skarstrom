@@ -268,6 +268,11 @@ void SetPump(UserData& data, size_t endpoint, const std::string& kind, const std
 void Connect(UserData& data, size_t endpoint_a, size_t endpoint_b);
 // An energy source (heater or cooler) acting on a layer during a step.
 void SetEnergySource(UserData& data, size_t step, size_t layer, bool enabled);
+// Switch a step's heating medium (jacket and internal exchanger on the wall's
+// outer face) on or off. When on, its temperature takes the profile kind
+// `profile` (ProfileKinds: "constant" or a ramp; SetHeatingMediumProfileKind).
+// The values are set through the registry: step[ID].medium.*.
+void SetHeatingMedium(UserData& data, size_t step, bool enabled, const std::string& profile);
 // Track a component's KPIs with these feed and product endpoints. Recycle
 // endpoints carry product back into the bed (a purge or pressurisation fed
 // from the product): recovery and productivity count product minus recycle.

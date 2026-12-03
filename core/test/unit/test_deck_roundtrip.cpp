@@ -40,6 +40,7 @@
 #include <cereal/external/rapidjson/writer.h>
 #include <gtest/gtest.h>
 
+#include "adsim/objects/deck_io.h"
 #include "adsim/objects/user_data.h"
 #include "adsim/simulation.h"
 
@@ -262,6 +263,43 @@ TEST(DeckRoundTrip, ExampleDecksSurviveSaveAndReloadBitForBit) {
   }
 }
 
+// "" when the two texts are equal; else the first line that differs.
+std::string FirstDifference(const std::string& expected, const std::string& actual) {
+  if (expected == actual) return "";
+  std::istringstream a(expected), b(actual);
+  std::string la, lb;
+  for (int line = 1;; ++line) {
+    const bool more_a = static_cast<bool>(std::getline(a, la));
+    const bool more_b = static_cast<bool>(std::getline(b, lb));
+    if (!more_a && !more_b) return "the texts differ";
+    if (la != lb || more_a != more_b)
+      return "line " + std::to_string(line) + ": '" + (more_a ? la : "<end>") + "' became '" +
+             (more_b ? lb : "<end>") + "'";
+  }
+}
+
+// A load followed by a save is byte-stable: a second load of the same text in
+// the same process, and a reload of the save, save the same bytes (apart from
+// the save counter, which Snapshot does not advance). Connection
+// pair ids used to come from a process-wide counter on every load, so the
+// second load of a deck in one process saved different Pair_IDs.
+TEST(DeckRoundTrip, LoadThenSaveIsByteStable) {
+  const auto decks = ExampleDecks();
+  ASSERT_GE(decks.size(), 30u);
+  for (const auto& deck : decks) {
+    SCOPED_TRACE(deck.filename().string());
+    const std::string file_text = ReadFile(deck);
+    UserData first, second;
+    ASSERT_NO_THROW(LoadDeckFlexible(first, file_text));
+    ASSERT_NO_THROW(LoadDeckFlexible(second, file_text));
+    const std::string saved = Snapshot(first);
+    EXPECT_EQ(FirstDifference(saved, Snapshot(second)), "") << "the second load of the deck saves differently";
+    UserData reloaded;
+    ASSERT_NO_THROW(LoadDeckFlexible(reloaded, saved));
+    EXPECT_EQ(FirstDifference(saved, Snapshot(reloaded)), "") << "save -> load -> save changes the deck";
+  }
+}
+
 // --- Reordering a deck's maps --------------------------------------------
 
 // cereal writes a class's cereal_class_version only at its first occurrence.
@@ -394,6 +432,18 @@ std::string WithMapsReversed(const std::string& json) {
   return buf.GetString();
 }
 
+// The keys of a deck's component-keyed unordered maps, in iteration order.
+std::string IterationOrder(const UserData& data) {
+  std::string out;
+  for (const auto& [c, y] : data.ic.mole_fraction) out += c + ",";
+  for (const auto& [id, ads] : data.adsorbent_directory.GetAll()) {
+    out += ";";
+    for (const auto& [c, mt] : ads.adsorption_source_.mass_transfer_models_) out += c + ",";
+    for (const auto& [c, dh] : ads.adsorption_source_.heat_of_adsorption_) out += c + ",";
+  }
+  return out;
+}
+
 TEST(DeckRoundTrip, RunDoesNotDependOnMapOrderInTheDeck) {
   // Two- and three-component decks with competitive isotherms. One cycle is
   // enough: before the fix Perez2019_A differed at ~2e-6 after one cycle in a
@@ -406,11 +456,13 @@ TEST(DeckRoundTrip, RunDoesNotDependOnMapOrderInTheDeck) {
     const std::string deck = (kExamples / name).string();
     const std::string reversed_json = WithMapsReversed(ReadFile(deck));
 
-    // The reversal must reach the loaded deck (it changes what is saved back).
+    // The reversal must reach the loaded deck: it changes the iteration order
+    // of the unordered maps. (Saves write every map in key order, so the
+    // saved text is the same.)
     UserData a, b;
     LoadFromJson(a, deck);
     ASSERT_NO_THROW(LoadFromJsonText(b, reversed_json));
-    ASSERT_NE(Snapshot(a), Snapshot(b)) << "reversing the deck's maps changed nothing";
+    ASSERT_NE(IterationOrder(a), IterationOrder(b)) << "reversing the deck's maps changed nothing";
 
     Simulation file = Simulation::FromFile(deck);
     Simulation reversed = Simulation::FromJson(reversed_json);

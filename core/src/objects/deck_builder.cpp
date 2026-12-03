@@ -813,6 +813,15 @@ void SetEnergySource(UserData& data, size_t step, size_t layer, bool enabled) {
   GetStep(data, step).energy_sources_[layer].enabled_ = enabled;
 }
 
+void SetHeatingMedium(UserData& data, size_t step, bool enabled, const std::string& profile) {
+  const auto kind = static_cast<BoundaryValueType>(KindIndex(ProfileKinds(), profile, "profile"));
+  Step& s = GetStep(data, step);
+  s.heating_medium_.enabled_ = enabled;
+  if (!enabled) return;
+  std::string err;
+  if (!SetHeatingMediumProfileKind(data, s.id_, kind, err)) throw std::invalid_argument(err);
+}
+
 void SetKPI(UserData& data, const std::string& component, const std::vector<size_t>& feed_endpoints,
             const std::vector<size_t>& product_endpoints, const std::vector<size_t>& recycle_endpoints) {
   CheckComponent(data, component);

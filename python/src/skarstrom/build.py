@@ -186,7 +186,9 @@ class Pump:
     (eta_max, alpha) or ``"polynomial"`` (poly_a ... poly_f). Other keyword
     values: polytropic_index, suction_pressure (compressor),
     discharge_pressure (vacuum pump), and on a :class:`PumpStream` outlet
-    ultimate_pressure (the vacuum pump's blank-off pressure, Pa; 0: none).
+    ultimate_pressure (the vacuum pump's blank-off pressure, Pa; 0: none) and
+    speed (the vacuum pump's pumping speed, the largest suction volume flow,
+    m3/s; 0: none).
     """
 
     def __init__(self, kind: str = "compressor", energy: str = "isothermal", efficiency_model: str = "constant",
@@ -289,16 +291,26 @@ def _set_endpoint(sim: "Simulation", eid: int, leaf: str, value: Any) -> None:
 
 
 def _apply_profile(sim: "Simulation", eid: int, head: str, prof: Profile) -> None:
+    _apply_profile_at(sim, f"endpoint[{eid}]", head, prof)
+
+
+def _apply_profile_at(sim: "Simulation", base: str, head: str, prof: Profile) -> None:
+    """Set ``prof``'s values on the leaves ``<base>.<head>...`` (an endpoint or a step's medium)."""
+
+    def put(leaf: str, value: Any) -> None:
+        if value is not None:
+            sim.set(f"{base}.{leaf}", value)
+
     if prof.kind == "constant":
-        _set_endpoint(sim, eid, head, prof.value)
+        put(head, prof.value)
         return
-    _set_endpoint(sim, eid, f"{head}_{prof.kind}_end", prof.value)
+    put(f"{head}_{prof.kind}_end", prof.value)
     if prof.kind == "double_exponential":
-        _set_endpoint(sim, eid, f"{head}_double_exponential_rate_1", prof.rate_1)
-        _set_endpoint(sim, eid, f"{head}_double_exponential_rate_2", prof.rate_2)
-        _set_endpoint(sim, eid, f"{head}_double_exponential_weight", prof.weight)
+        put(f"{head}_double_exponential_rate_1", prof.rate_1)
+        put(f"{head}_double_exponential_rate_2", prof.rate_2)
+        put(f"{head}_double_exponential_weight", prof.weight)
     if prof.kind == "exponential":
-        _set_endpoint(sim, eid, f"{head}_exponential_factor", prof.factor)
+        put(f"{head}_exponential_factor", prof.factor)
     elif prof.factor is not None:
         raise ValueError("factor= is for an exponential profile only")
     if head == "pressure":
@@ -309,12 +321,29 @@ def _apply_profile(sim: "Simulation", eid: int, head: str, prof: Profile) -> Non
                 raise ValueError("a double-exponential profile takes rates, not a time")
             return
         # A ramp lasts the whole step unless it has its own time (<= the step time).
-        _set_endpoint(sim, eid, f"{head}_{prof.kind}_use_step_time", prof.time is None)
-        _set_endpoint(sim, eid, f"{head}_{prof.kind}_time", prof.time)
+        put(f"{head}_{prof.kind}_use_step_time", prof.time is None)
+        put(f"{head}_{prof.kind}_time", prof.time)
         return
-    _set_endpoint(sim, eid, f"{head}_{prof.kind}_start", prof.start)
+    put(f"{head}_{prof.kind}_start", prof.start)
     if prof.kind != "double_exponential":
-        _set_endpoint(sim, eid, f"{head}_{prof.kind}_time", prof.time)
+        put(f"{head}_{prof.kind}_time", prof.time)
+
+
+_MEDIUM_FIELDS = ("heat_transfer_coefficient", "exchanger_area_per_volume", "exchanger_heat_transfer_coefficient")
+
+
+def _apply_heating_medium(sim: "Simulation", step_id: int, temperature: Any, values: Dict[str, Any]) -> None:
+    unknown = set(values) - set(_MEDIUM_FIELDS)
+    if unknown:
+        raise TypeError(f"unknown heating medium field(s) {sorted(unknown)}; expected {list(_MEDIUM_FIELDS)}")
+    prof = _profile(temperature) if temperature is not None else None
+    sim._build("set_heating_medium", step_id, True, prof.kind if prof is not None else "constant")
+    base = f"step[{step_id}].medium"
+    if prof is not None:
+        _apply_profile_at(sim, base, "temperature", prof)
+    for field, value in values.items():
+        if value is not None:
+            sim.set(f"{base}.{field}", value)
 
 
 def _apply_inlet(sim: "Simulation", eid: int, temperature: Any, y: Optional[Dict[str, Any]]) -> None:
@@ -677,6 +706,8 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
             for f in rn.fields:
                 if f == "basis" or (f == "viscous_flow" and sim.get(rn.path(f))):  # on is the default
                     continue
+                if f == "external_film" and sim.get(rn.path(f)) in (0, "none"):  # the default
+                    continue
                 w(f"{rv}.{f} = {_literal(sim, rn.path(f))}")
             tree = rn._tree_or_raise()
             rate = tree.groups.get("rate")
@@ -856,14 +887,10 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
         mp = f"step[{s['id']}].medium"
         paths = sim._index().by_path
         if f"{mp}.enabled" in paths and sim.get(f"{mp}.enabled"):
-            w(f"{v}.medium.enabled = True")
-            if f"{mp}.temperature" in paths:
-                w(f"{v}.medium.temperature = {_literal(sim, mp + '.temperature')}")
-            else:
-                w(f"# {v}.medium.temperature: a ramp, which the builder does not create")
-            for f in ("heat_transfer_coefficient", "exchanger_area_per_volume", "exchanger_heat_transfer_coefficient"):
-                if f"{mp}.{f}" in paths:
-                    w(f"{v}.medium.{f} = {_literal(sim, f'{mp}.{f}')}")
+            kind = next((k for k in ("linear", "exponential", "log_linear", "double_exponential")
+                         if f"{mp}.temperature_{k}_end" in paths), "constant")
+            values = "".join(f", {f}={_literal(sim, f'{mp}.{f}')}" for f in _MEDIUM_FIELDS if f"{mp}.{f}" in paths)
+            w(f"{v}.set_heating_medium(temperature={_profile_src_at(sim, mp, 'temperature', kind)}{values})")
         # A step that ends on a bed-end pressure.
         ep = f"step[{s['id']}].end_condition"
         if f"{ep}.enabled" in paths and sim.get(f"{ep}.enabled"):
@@ -904,7 +931,11 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
 
 
 def _profile_src(sim: "Simulation", eid: int, head: str, kind: str) -> str:
-    p = f"endpoint[{eid}].{head}"
+    return _profile_src_at(sim, f"endpoint[{eid}]", head, kind)
+
+
+def _profile_src_at(sim: "Simulation", base: str, head: str, kind: str) -> str:
+    p = f"{base}.{head}"
     if kind == "constant":
         return _literal(sim, p)
     end = _literal(sim, f"{p}_{kind}_end")
