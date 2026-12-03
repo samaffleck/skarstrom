@@ -1248,6 +1248,18 @@ class Simulation:
         :meth:`set` by path and structure with the builder, then take a new view."""
         return json.loads(self._sim.deck_view())
 
+    def profile_samples(self, endpoint: int, target: str = "pressure", n: int = 101,
+                        start_pressure: Optional[float] = None) -> Dict[str, Any]:
+        """``n`` samples of one endpoint's time profile over its step, evaluated by the engine
+        (``adsim/objects/profile_samples.h``): ``{kind, unit, step_time, start_value,
+        start_from_bed, time, value}`` (SI units). ``endpoint`` is the endpoint ID,
+        ``target`` ``"pressure"`` (a pressure boundary or a valve stream's back pressure),
+        ``"flow"`` (a set-flow stream) or ``"temperature"`` (the inlet temperature). A run
+        starts a pressure ramp from the bed pressure at the step start: give it as
+        ``start_pressure`` [Pa], else the samples start from the initial pressure and
+        ``start_from_bed`` is True. The deck is not changed. *New in 0.19.*"""
+        return dict(self._sim.profile_samples(endpoint, target, n, start_pressure))
+
     def add_adsorbent(self, name: str, pore_radius: Any = None, **values: Any) -> Adsorbent:
         """A new adsorbent (default physics for every component: inert isotherm, LDF with a
         constant coefficient); ``values`` set its fields (solid_density, heat_capacity,

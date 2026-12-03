@@ -32,6 +32,7 @@
 #include "adsim/objects/deck_builder.h"
 #include "adsim/objects/deck_edit.h"
 #include "adsim/objects/deck_view.h"
+#include "adsim/objects/profile_samples.h"
 #include "adsim/objects/manifests.h"
 #include "adsim/objects/model_kinds.h"
 #include "adsim/solver/calibration.h"
@@ -1702,6 +1703,28 @@ PYBIND11_MODULE(_core, m) {
         o.pretty = pretty;
         return adsim::DeckView(s.Data(), o);
       }, py::arg("pretty") = false)
+      // One endpoint profile sampled over its step (objects/profile_samples.h).
+      .def("profile_samples", [](adsim::Simulation& s, size_t endpoint, const std::string& target, int n,
+                                 std::optional<double> start_pressure) {
+        adsim::ProfileTarget t;
+        if (target == "pressure") t = adsim::ProfileTarget::Pressure;
+        else if (target == "flow") t = adsim::ProfileTarget::Flow;
+        else if (target == "temperature") t = adsim::ProfileTarget::Temperature;
+        else throw py::value_error("profile target must be pressure, flow or temperature, not '" + target + "'");
+        s.Data().EvaluateAllExpressions();
+        const adsim::ProfileSamples p = adsim::SampleProfile(s.Data(), endpoint, t, n, start_pressure);
+        if (!p.ok) throw py::value_error(p.message);
+        py::dict d;
+        d["kind"] = p.kind;
+        d["unit"] = p.unit;
+        d["step_time"] = p.step_time;
+        d["start_value"] = p.start_value;
+        d["start_from_bed"] = p.start_from_bed;
+        d["time"] = p.time;
+        d["value"] = p.value;
+        return d;
+      }, py::arg("endpoint"), py::arg("target") = "pressure", py::arg("n") = 101,
+         py::arg("start_pressure") = py::none())
       .def("describe", [](adsim::Simulation& s) {
         namespace b = adsim::build;
         using namespace adsim;
