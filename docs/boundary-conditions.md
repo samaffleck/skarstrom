@@ -388,6 +388,41 @@ print(end.bottom)   # >= 1e4 Pa
 
 To bound the pressure an evacuation ends at in a study or an optimisation, use the [step-end pressure](performance-metrics.md#step-end-pressures) outputs.
 
+### Pumping speed of a vacuum pump
+
+!!! note "New in 0.19"
+    `endpoint[N].pump.speed`.
+
+A fixed shaft power drives a flow $\propto W / (P_1\thinspace x)$ that has no limit as the pressure ratio goes to 1. A vacuum pump opened on a bed at about its discharge pressure (the start of a blowdown from 1 bar) therefore draws the capped flow of the regularised head factor $g(x)$ for the first instants: on a 0.3 m column this is several hundred times the step's typical flow, and the approach to fluidisation can exceed 30. A real positive-displacement vacuum pump cannot do this: its **pumping speed** $S$ (the volume it displaces per second at the suction state, the value on a vendor datasheet) limits the flow.
+
+A *Pump* stream on an outlet (a vacuum pump stream) takes the speed as `endpoint[N].pump.speed` [m³/s] (alias `step[<step>].<end>[<stream>].pump.speed`). The suction volumetric flow is then the smaller of the power-driven flow $Q_W$ (the work equation above) and the speed,
+
+$$
+Q_1 = \min(Q_W,\ S), \qquad \dot n = \frac{Q_1\thinspace P_1}{R\thinspace T_1}\thinspace f,
+$$
+
+with $f$ the [ultimate-pressure](#ultimate-pressure-of-a-vacuum-pump) factor. Where $Q_W$ and $S$ are within $d = 0.02\thinspace S$ of each other, the minimum is rounded to $(Q_W + S)/2 - (Q_W - S)^2/(4d) - d/4$, so the residual stays smooth for the integrator. The logged shaft power is the power for the delivered flow: $W\thinspace Q_1 / Q_W$. It is $W$ while the power limits the flow, and less while the speed limits it (near zero while the bed end is at or above the discharge pressure, where the pump moves gas without compressing it). The energy KPIs count this power.
+
+Two uses:
+
+- **A power-limited pump with a speed limit.** Give the motor power and the pump's speed. The pump runs at its speed near the atmosphere, and at its power at low suction pressure.
+- **A speed-driven pump.** Give the speed and a power far above what the pump uses (for example 10 times). The flow is then $S\thinspace P_1 / (R T_1)$ at every pressure, and the power follows from the flow. Unlike a power that unloads at the discharge pressure, $W_{max}(1 - P/p_{atm})$, this pump also starts when the bed end is above the discharge pressure.
+
+The default, 0, turns the speed off (the flow follows the power alone), and a deck saved before 0.19 loads with it off. An inlet (compressor) stream has no speed.
+
+```python
+import skarstrom as sk
+
+sim = sk.examples.Perez2019_A.load()
+evac = sim.steps["Evacuation"]
+evac.bottom.set_streams("outlet", [sk.PumpStream("Vacuum pump", power=100,
+                                                 pump=sk.Pump("vacuum_pump", efficiency_model="vacuum_pump",
+                                                              discharge_pressure=1e5, speed=2e-4))])
+sim.run(cycles=1)
+flow = sim.stream_series(2, "Vacuum pump", "molar_flow_rate")   # step 2: Evacuation
+print(abs(flow.values).max())   # mol/s, at most S P1 / (R T1)
+```
+
 ---
 
 ## Drawing gas from another step (buffer tank)

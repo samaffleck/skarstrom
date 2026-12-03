@@ -2072,16 +2072,16 @@
                                             "value": 0.040435931893667269
                                         },
                                         {
-                                            "key": "Methane",
-                                            "value": 0.056127825563979858
+                                            "key": "Helium",
+                                            "value": 0.02348876366088853
                                         },
                                         {
                                             "key": "Hydrogen",
                                             "value": 0.8799474788814644
                                         },
                                         {
-                                            "key": "Helium",
-                                            "value": 0.02348876366088853
+                                            "key": "Methane",
+                                            "value": 0.056127825563979858
                                         }
                                     ],
                                     "Source_Cycle_Index": 0
@@ -2176,6 +2176,10 @@
                                                         "Average_Temperature": 298.0000000000013,
                                                         "Average_Mole_Fraction": [
                                                             {
+                                                                "key": "CarbonDioxide",
+                                                                "value": 0.19999999999999863
+                                                            },
+                                                            {
                                                                 "key": "Helium",
                                                                 "value": 0.0
                                                             },
@@ -2186,10 +2190,6 @@
                                                             {
                                                                 "key": "Methane",
                                                                 "value": 0.049999999999999659
-                                                            },
-                                                            {
-                                                                "key": "CarbonDioxide",
-                                                                "value": 0.19999999999999863
                                                             }
                                                         ],
                                                         "Source_Cycle_Index": 0

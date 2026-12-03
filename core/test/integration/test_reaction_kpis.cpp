@@ -36,6 +36,8 @@
 #include "adsim/objects/deck_edit.h"
 #include "adsim/objects/manifests.h"
 #include "adsim/simulation.h"
+#include "adsim/solver/experimental_data.h"
+#include "adsim/solver/parameterisation.h"
 #include "adsim/solver/kpis.h"
 
 namespace adsim {
@@ -316,6 +318,76 @@ TEST(ReactionKPIs, SelectivityYieldAndSpaceTimeYield) {
   ASSERT_NE(br, nullptr);
   EXPECT_DOUBLE_EQ(br->selectivity, b->selectivity);
   EXPECT_DOUBLE_EQ(br->space_time_yield, b->space_time_yield);
+}
+
+// A dataset bound to a reaction KPI is compared with the run's records: the
+// observable table is derived from the same KPI list as the sensitivity
+// outputs. The space-time yield takes the unit of the deck's basis.
+TEST(ReactionKPIs, ExperimentalDataBindsTheReactionKPIs) {
+  for (const char* basis : {"catalyst_mass", "bed_volume"}) {
+    SCOPED_TRACE(basis);
+    Reactor r;
+    SideReactionReactor(r, basis);
+    const auto rows = r.sim.KPIs();
+    const std::vector<std::string>& comps = r.sim.Data().fluid.components_;
+    const BedBoundarySources sources{&r.sim.Boundaries(), &r.sim.Data().cycle.step_list_};
+    const bool bed = std::string(basis) == "bed_volume";
+
+    struct Case { const char* kpi; std::string component; double KPIRecord::*field; const char* y_unit; double scale; };
+    const std::vector<Case> cases = {
+        {"conversion", BUT, &KPIRecord::conversion, "%", 100.0},
+        {"peak_temperature", BUT, &KPIRecord::peak_temperature, "", 1.0},
+        {"selectivity", C2H4, &KPIRecord::selectivity, "", 1.0},
+        {"reaction_yield", IBUT, &KPIRecord::reaction_yield, "", 1.0},
+        {"space_time_yield", C2H4, &KPIRecord::space_time_yield, bed ? "kg/(m3*h)" : "g/(kg*s)",
+         bed ? 3600.0 : 1000.0},
+    };
+    for (const auto& c : cases) {
+      SCOPED_TRACE(c.kpi);
+      XYData xy;
+      xy.name = c.kpi;
+      xy.x = {1.0, 2.0};
+      xy.y = {0.0, 0.0};
+      xy.observable.kind = ObservableKind::Kpi;
+      xy.observable.variable = c.kpi;
+      xy.observable.component = c.component;
+      xy.observable.cycle_offset = -1;
+      xy.observable.y_unit = c.y_unit;
+      std::string err;
+      ASSERT_TRUE(NormaliseObservableBinding(xy.observable, xy, comps, err)) << err;
+      const SimulatedCounterpart s = SimulatedSeries(xy, r.sim.Log(), rows, sources);
+      // The finite values of the records (a KPI of a cycle that is not
+      // logged, such as the peak temperature, is NaN and has no point).
+      std::vector<double> x, y;
+      for (const auto& row : rows)
+        if (row.component == c.component && std::isfinite(row.*c.field)) {
+          x.push_back(static_cast<double>(row.cycle + 1));
+          y.push_back(c.scale * (row.*c.field));
+        }
+      ASSERT_FALSE(y.empty());
+      ASSERT_EQ(s.y.size(), y.size());
+      EXPECT_EQ(s.x, x);
+      for (size_t i = 0; i < y.size(); ++i) EXPECT_NEAR(s.y[i], y[i], 1e-12 * std::abs(y[i]));
+      if (std::string(c.kpi) == "space_time_yield")
+        EXPECT_EQ(s.si_unit, bed ? "kg/(m3*s)" : "kg/(kg*s)");
+    }
+
+    // A space-time yield in the other basis's unit passes the deck-free
+    // check but not the comparison with this deck's records.
+    XYData wrong;
+    wrong.name = "sty";
+    wrong.x = {1.0};
+    wrong.y = {0.0};
+    wrong.observable.kind = ObservableKind::Kpi;
+    wrong.observable.variable = "space_time_yield";
+    wrong.observable.component = C2H4;
+    wrong.observable.y_unit = bed ? "kg/(kg*s)" : "kg/(m3*s)";
+    std::string err;
+    ASSERT_TRUE(NormaliseObservableBinding(wrong.observable, wrong, comps, err)) << err;
+    EXPECT_THROW(SimulatedSeries(wrong, r.sim.Log(), rows, sources), std::invalid_argument);
+    wrong.observable.y_unit = "K";
+    EXPECT_FALSE(NormaliseObservableBinding(wrong.observable, wrong, comps, err));
+  }
 }
 
 // ---- (c) -----------------------------------------------------------------------

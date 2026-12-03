@@ -24,7 +24,8 @@ composition), the bed and its wall, steps (time mode, the bottom and top ends wi
 profiles, pumps and buffer tanks, energy sources, the heating medium), connections, the KPI
 configuration (each component's entry also lists its `kpi[C].tracked` value, and `kpi_settings`
 holds `kpi.breakthrough_fraction`, *New in 0.19*), user variables, the
-`cost` (cost estimate) and `sensitivity` (the stored study's settings) sections and the `info`,
+`cost` (cost estimate) and `sensitivity` (the stored study: its settings, inputs, outputs and
+per-run settings) sections and the `info`,
 `settings`, `css` and `energy_balance` sections.
 Every node has its stable id (step, endpoint, layer, adsorbent and reaction id). Model kinds are
 given by the builder's kind names (`skarstrom.build_kinds()`).
@@ -83,6 +84,25 @@ The datasets are not registry values. Change them with the edits `add_experiment
 `set_experimental_data_binding` and `remove_experimental_data` (`sim.edit` operations;
 `AddExperimentalData`, `SetExperimentalDataBinding`, `RemoveExperimentalData` in
 `adsim/objects/deck_edit.h`), or through `sim.experimental_data` in Python.
+
+### The sensitivity study
+
+!!! note "New in 0.19"
+    The fields `inputs`, `outputs` and `settings` of `sensitivity`.
+
+`sensitivity` holds the deck's stored [sensitivity study](sensitivity.md). Its `values` are the
+study's registry settings (`sensitivity.*`: seed, trajectories, runs and the others). The lists of
+the study are not registry values; the view gives them as they are stored:
+
+| Field | Meaning |
+|---|---|
+| `inputs` | Each input: `path` (registry path), `distribution` (`uniform`, `triangular` or `normal`) and its numbers `lower`, `upper`, `mode`, `mean`, `sd` (`null` when the distribution does not use one; a normal input's `lower` and `upper` are an optional truncation) |
+| `outputs` | `Component.kpi` names; empty means the deck's default outputs when the study runs |
+| `settings` | `{path, text}`: the registry text sets applied to every run before its sample values |
+
+Change the lists as a whole: in Python save a study into the deck with
+`sensitivity.Study.save_to(sim)`; in C++ assign `UserData::sensitivity_study`. Then take a new
+view.
 
 `view_version` changes when the view's shape changes incompatibly. Version 2 changed a stream's
 `type` to its tag in the `stream` kind list (`flow`, `valve`, `pump`), the tag that
@@ -155,11 +175,40 @@ component's `values`.
     the preset the switches matched). `model_kinds()["rate_coefficient"]` gives the descriptor that
     a front end builds its resistance checkboxes, parameters and preset shortcuts from.
 
+## Boundary-profile samples
+
+!!! note "New in 0.19"
+    `sim.profile_samples(...)` and `SampleProfile` (`adsim/objects/profile_samples.h`).
+
+A front end that draws the time profile a user edits can take the samples from the engine instead
+of a copy of the profile shapes. `sim.profile_samples(endpoint, target, n)` evaluates the profile of
+one endpoint value over its step, with the engine's own profile code, on a copy of the profile (the
+deck is not changed):
+
+```python
+sim = sk.examples.Ferre2026_NaYF.load()
+s = sim.profile_samples(3, "pressure", n=5, start_pressure=5e5)
+print(s["kind"], s["unit"], s["step_time"], s["start_from_bed"])
+print(s["time"], s["value"])
+```
+
+`target` is `pressure` (a pressure boundary, or a valve stream's back pressure), `flow` (a set-flow
+stream, in the unit of its flow kind) or `temperature` (the inlet temperature). The result has
+`kind` (the profile kind tag), `unit` (SI), `step_time`, `start_value`, `start_from_bed`, and `n`
+equally spaced `time` and `value` samples from the step start to its end.
+
+A run starts a pressure ramp from the bed-end pressure at the start of the step, which only a run
+knows. Give it as `start_pressure` [Pa] (for example the end pressure of the step before); without
+it the samples start from the deck's initial pressure, and `start_from_bed` is true either way. A
+flow or inlet-temperature ramp starts from its own start value, as in a run. A constant gives `n`
+equal samples. An unknown endpoint, a target the endpoint does not have, or `n` outside 2 to 10000
+raises a `ValueError` (in C++, `ok` is false and `message` says why).
+
 ## Manifests
 
 | Python | C++ (`adsim/objects/manifests.h`) | Contents |
 |---|---|---|
-| `sk.kpi_manifest()` | `KpiManifest()`, `KpiDefinitions()` | Each KPI the engine reports, in report order: `key` (the `KPIRecord` field), `label`, `short_label`, SI `unit`, `family` (purity, recovery, productivity, energy, thermal), `description`, `display`, `per_step`, `diagnostic`. The reported KPIs come first, then the diagnostics (`diagnostic: true`: the `trapezoid_*` values and the `mass_balance_error` fractions, [mol/mol]), which a front end can show in a separate section |
+| `sk.kpi_manifest()` | `KpiManifest()`, `KpiDefinitions()` | Each KPI the engine reports, in report order: `key` (the `KPIRecord` field), `label`, `short_label`, SI `unit`, `family` (purity, recovery, productivity, energy, thermal), `description`, `display`, `per_step`, `diagnostic`. The reported KPIs come first, then the diagnostics (`diagnostic: true`: the `trapezoid_*` values and the `mass_balance_error` fractions, [mol/mol]), which a front end can show in a separate section. `better`: the direction that is better, `higher` (purity, recovery, productivity, yield), `lower` (energy per product, carbon use rate, peak temperature) or `none` (positions, times, balance terms); a `trapezoid_*` diagnostic has the direction of its KPI. *New in 0.19:* `better` |
 | `sk.unit_manifest()` | `UnitManifest()`, `UnitCategoryKeys()` | Unit categories (`key`, `name`, `si_unit`) with suggested display units, the parser's symbol overrides and syntax notes. Each unit has `symbol` (the text the parser reads), `display` (the same unit for display: `m³/s`, `W/(m²·K)`, `°C`, `µm`; `sk.unit_display(text)`, `UnitDisplay(text)`), `category`, `dimension`, `factor` and `offset`. Each category has `si_display` and `variable_category`: true for the user-variable categories, false for the categories of parameter and KPI units that a user variable cannot take (`inverse_pressure` 1/Pa, `henry_coefficient` mol/(kg·Pa), `molar_volume` m³/mol, `ldf2_rate_constant` kg/(mol·s), `molar_heat_capacity` J/(mol·K), `power` W, `productivity_mass` kg/(kg·s), `productivity_volume` kg/(m³·s); and for registry values `inverse_temperature` 1/K, `inverse_length` 1/m, `inverse_area` 1/m², `surface_concentration` mol/m², `adsorption_rate` mol/(kg·s)). `check_unit` places a unit of their dimension in them. *New in 0.19:* `display`, `si_display`, `variable_category` and the categories with `variable_category` false |
 | `sk.check_unit(text, category)` | `CheckUnit(text, category)` | `{ok, category, dimension, factor, offset, message}` from the engine's unit parser |
 | `sk.warning_manifest()` | `WarningManifest()`, `WarningDefinitions()` | Advisory warnings: `key`, `label`, `phase` (`start` of a run or `end`), `setting` (registry path of its switch, or null), `default_on`, `message` template |

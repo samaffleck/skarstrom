@@ -71,7 +71,7 @@ def test_step_fields_read_and_write_the_deck(perez):
     feed.time = 120
     assert feed.time == 120.0 == perez["step[Feed].time"] == perez.get(feed.path("time"))
     assert feed.path("time") == "step[1].time"
-    assert feed.fields == ["time"]
+    assert feed.fields == ["time", "isotherm_branch"]
     assert "time" in dir(feed) and "fraction" not in dir(feed)
 
 

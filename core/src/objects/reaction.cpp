@@ -8,6 +8,7 @@
 #include "adsim/objects/reaction.h"
 
 #include <algorithm>
+#include <functional>
 #include <cmath>
 #include <set>
 #include <sstream>
@@ -35,6 +36,10 @@ namespace adsim {
       case EffectivenessMode::DustyGas: return "dusty_gas";
       default: return "constant";
     }
+  }
+
+  const char* ExternalFilmString(ExternalFilm f) {
+    return f == ExternalFilm::Correlation ? "correlation" : "none";
   }
 
   // ---- Reaction ----------------------------------------------------------------
@@ -314,6 +319,112 @@ namespace adsim {
     if (!(integral > 0.0) || !std::isfinite(integral)) return 1.0;
     const double phi = geometry.length * scale * std::abs(r_s) / std::sqrt(2.0 * effective_diffusivity * integral);
     return ShapeEffectiveness(geometry.shape, phi);
+  }
+
+  double Reaction::FilmLimitedRate(const ReactionState& bulk, double film_conductance, double bulk_density,
+                                   const std::function<double(const ReactionState&)>& eta, double* warm_start) {
+    const std::string key = KeyReactant();
+    auto no_film = [&]() { return eta(bulk) * IntrinsicRate(bulk); };
+    if (key.empty() || !rate_ || !bulk.y) return no_film();
+    if (!(film_conductance > 0.0) || !std::isfinite(film_conductance) || !(bulk_density > 0.0)) return no_film();
+    const double nu_A = nu_.at(key);
+    const double T = std::max(bulk.T, constants::kMinDenomTemperature);
+    const double C_total = bulk.P / (constants::kIdealGasConstant * T);
+    if (!(C_total > 0.0) || !std::isfinite(C_total)) return no_film();
+
+    // The surface gas: the bulk composition, with the stoichiometry's gas
+    // components moving with A.
+    std::map<std::string, double> y_line = *bulk.y;
+    struct Line { double* y; double C_b; double ratio; };
+    std::vector<Line> line;
+    line.reserve(nu_.size());
+    double C_A_b = 0.0;
+    for (const auto& [c, v] : nu_) {
+      if (IsAdsorbedKey(c)) continue;
+      auto it = y_line.find(c);
+      const double y_b = it == y_line.end() ? 0.0 : it->second;
+      const double C_b = std::max(y_b, 0.0) * C_total;
+      line.push_back({&y_line[c], C_b, v / nu_A});
+      if (c == key) C_A_b = C_b;
+    }
+    ReactionState state = bulk;
+    state.y = &y_line;
+    // The observed rate per kg at surface concentration C_A of A.
+    auto rate_at = [&](double C_A) {
+      for (const auto& l : line) *l.y = std::max(l.C_b + l.ratio * (C_A - C_A_b), 0.0) / C_total;
+      const double e = eta(state);
+      return e * rate_->Rate(state, basis_, nu_);
+    };
+    // Film supply minus consumption of A per bed volume: 0 at the surface.
+    const double sink = nu_A * bulk_density;  // < 0
+    auto f = [&](double C_A, double R) { return film_conductance * (C_A_b - C_A) + sink * R; };
+    // The rate that the film carries at surface concentration C_A.
+    auto film_rate = [&](double C_A) { return film_conductance * (C_A_b - C_A) / -sink; };
+
+    const double R_b = rate_at(C_A_b);
+    if (!(R_b != 0.0) || !std::isfinite(R_b)) return R_b;
+    const double f_b = f(C_A_b, R_b);
+
+    // Where every concentration on the line is >= 0.
+    double lo = 0.0, hi = std::numeric_limits<double>::infinity();
+    for (const auto& l : line) {
+      if (l.ratio > 0.0) lo = std::max(lo, C_A_b - l.C_b / l.ratio);
+      else if (l.ratio < 0.0) hi = std::min(hi, C_A_b - l.C_b / l.ratio);
+    }
+    // The far end of the bracket: the surface concentration if the rate kept
+    // its bulk value (f there is sink (R(C*) - R_b), of the other sign for a
+    // rate that falls towards equilibrium), else the end of the line.
+    double a = C_A_b, fa = f_b;
+    double b = std::clamp(C_A_b - sink * R_b / film_conductance, lo, hi);
+    double Rb_far = rate_at(b);
+    double fb = f(b, Rb_far);
+    if (fb * fa > 0.0) {
+      const double end = R_b > 0.0 ? lo : hi;
+      if (!std::isfinite(end)) return R_b;
+      b = end;
+      Rb_far = rate_at(b);
+      fb = f(b, Rb_far);
+      // The film cannot carry the rate even with A used up at the surface.
+      if (fb * fa > 0.0) return film_rate(b);
+    }
+    if (fb == 0.0) return Rb_far;
+
+    // Warm start: the last C_A,s / C_A,b of this cell, when inside.
+    if (warm_start && std::isfinite(*warm_start) && C_A_b > 0.0) {
+      const double w = *warm_start * C_A_b;
+      if ((w - a) * (w - b) < 0.0) {
+        const double fw = f(w, rate_at(w));
+        if (fw == 0.0) { *warm_start = w / C_A_b; return film_rate(w); }
+        if (fw * fa > 0.0) { a = w; fa = fw; } else { b = w; fb = fw; }
+      }
+    }
+    // Illinois regula falsi.
+    int side = 0;
+    const double tol = 1e-13 * std::max(std::abs(C_A_b), std::abs(b)) + 1e-300;
+    double C_s = 0.5 * (a + b);
+    for (int it = 0; it < 100 && std::abs(a - b) > tol; ++it) {
+      const double c = (a * fb - b * fa) / (fb - fa);
+      if (!std::isfinite(c)) break;
+      const double fc = f(c, rate_at(c));
+      if (fc == 0.0) { a = b = c; break; }
+      if (fc * fa > 0.0) {
+        a = c; fa = fc;
+        if (side == 1) fb *= 0.5;
+        side = 1;
+      } else {
+        b = c; fb = fc;
+        if (side == -1) fa *= 0.5;
+        side = -1;
+      }
+    }
+    C_s = 0.5 * (a + b);
+    if (warm_start && C_A_b > 0.0) *warm_start = C_s / C_A_b;
+    // The better-conditioned form of the same rate: the rate at the surface
+    // while the film draws A down by less than half (the film flux would
+    // lose digits to the difference C_A,b - C_A,s), the film flux beyond
+    // (the rate would lose them as C_A,s -> 0).
+    if (std::abs(C_A_b - C_s) < std::abs(C_s)) return rate_at(C_s);
+    return film_rate(C_s);
   }
 
   namespace {
@@ -950,6 +1061,14 @@ namespace adsim {
           if (key.empty() || it == r.nu_.end() || !(it->second < 0.0))
             fail(who + ": the " + mode_name +
                  " effectiveness model needs a key reactant (a component with a negative coefficient).");
+        }
+        if (r.effectiveness_.external_film_ == ExternalFilm::Correlation) {
+          if (fluid.IsLiquid())
+            fail(who + ": the external film is for a gas; a liquid deck has no reaction film model (set"
+                       " external_film to none).");
+          if (!adsorbed.empty() || r.RateReadsLoading())
+            fail(who + ": the external film needs a rate of the gas only (no adsorbed species, no q_<C>,"
+                       " theta_<C> or theta_free).");
         }
         if (mode == EffectivenessMode::DustyGas) {
           const double r_pore = ads.pore_structure_.pore_radius_.Get();

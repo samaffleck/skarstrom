@@ -207,4 +207,70 @@ TEST(DeckEdit, CascadesLeaveNothingForInitialise) {
   ExpectInitialiseChangesNothing(built, "built from scratch");
 }
 
+namespace {
+
+// The deck as cereal writes it, without SaveToString's save-counter bump.
+std::string Snapshot(UserData& data) {
+  std::ostringstream out;
+  {
+    cereal::JSONOutputArchive archive(out);
+    archive(data);
+  }
+  return out.str();
+}
+
+// "" when the two saves are equal; else the first line that differs.
+std::string FirstDifference(const std::string& before, const std::string& after) {
+  if (before == after) return "";
+  std::istringstream a(before), b(after);
+  std::string la, lb;
+  for (int line = 1;; ++line) {
+    const bool more_a = static_cast<bool>(std::getline(a, la));
+    const bool more_b = static_cast<bool>(std::getline(b, lb));
+    if (!more_a && !more_b) return "the saves differ";
+    if (la != lb || more_a != more_b)
+      return "line " + std::to_string(line) + ": '" + (more_a ? la : "<end>") + "' became '" + (more_b ? lb : "<end>") + "'";
+  }
+}
+
+}  // namespace
+
+// Every edit that deck_edit.h documents as a no-op leaves the saved deck byte
+// for byte the same, on every bundled deck. Adding a component the deck
+// already has used to re-initialise every adsorbent and fill missing
+// heat-capacity and mass-transfer entries.
+TEST(DeckEdit, DocumentedNoOpsLeaveTheSavedDeckUnchanged) {
+  int decks = 0;
+  for (const auto& entry : std::filesystem::directory_iterator(kExamples)) {
+    if (entry.path().extension() != ".json") continue;
+    const std::string label = entry.path().filename().string();
+    UserData data;
+    LoadDeckFlexible(data, ReadText(entry.path()));
+    const std::string before = Snapshot(data);
+    std::string err;
+
+    for (const std::string component : data.fluid.components_) {
+      ASSERT_TRUE(AddComponentToDeck(data, component, err)) << label << ": " << err;
+      EXPECT_EQ(FirstDifference(before, Snapshot(data)), "") << label << ": AddComponentToDeck(" << component << ")";
+    }
+    for (std::size_t i = 0; i < data.fluid.components_.size(); ++i) {
+      const std::string component = data.fluid.components_[i];
+      ASSERT_TRUE(MoveComponent(data, component, i, err)) << label << ": " << err;
+      EXPECT_EQ(FirstDifference(before, Snapshot(data)), "") << label << ": MoveComponent(" << component << ", " << i << ")";
+    }
+    for (auto& layer : data.bed.layers_.layers_) {
+      if (layer.composition_.empty()) continue;
+      SeedLayerComposition(data, layer);
+      EXPECT_EQ(FirstDifference(before, Snapshot(data)), "") << label << ": SeedLayerComposition(" << layer.name_ << ")";
+    }
+    ForEachEndpoint(data, [&](ConnectionEndpoint ep) {
+      if (ep.conn->IsConnected()) return;
+      DisconnectPair(data, *ep.conn);
+    });
+    EXPECT_EQ(FirstDifference(before, Snapshot(data)), "") << label << ": DisconnectPair on unconnected endpoints";
+    ++decks;
+  }
+  EXPECT_GT(decks, 50);
+}
+
 }  // namespace adsim

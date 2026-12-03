@@ -382,6 +382,36 @@ TEST(DeckBuilder, ClosedBedHeatDutyIsPowerTimesTime) {
 
 // A pressure ramp lists its step-time switch; turning it off lists its own ramp
 // time (which the checks hold to the step time). Exponentials list their factor.
+// A step's heating medium: switched on with a temperature profile kind, its
+// ramp leaves then in the registry; switched off it keeps its values.
+TEST(DeckBuilder, HeatingMediumTakesAProfileKind) {
+  Built b;
+  Build(b);
+  UserData& d = b.sim.Data();
+  build::SetHeatingMedium(d, b.evacuation, true, "linear");
+  b.sim.RefreshParameters();
+  const std::string m = "step[Evacuation].medium";
+  EXPECT_EQ(b.sim.GetParameter(m + ".enabled"), 1.0);
+  ASSERT_NE(b.sim.Parameters().Find(m + ".temperature_linear_end"), nullptr);
+  EXPECT_EQ(b.sim.Parameters().Find(m + ".temperature"), nullptr);
+  b.sim.SetParameterText(m + ".temperature_linear_start", "300");
+  b.sim.SetParameterText(m + ".temperature_linear_end", "400");
+  b.sim.SetParameterText(m + ".heat_transfer_coefficient", "250");
+  std::string error;
+  EXPECT_TRUE(b.sim.Check(error)) << error;
+
+  build::SetHeatingMedium(d, b.evacuation, true, "constant");
+  b.sim.RefreshParameters();
+  ASSERT_NE(b.sim.Parameters().Find(m + ".temperature"), nullptr);
+  EXPECT_EQ(b.sim.Parameters().Find(m + ".temperature_linear_end"), nullptr);
+
+  build::SetHeatingMedium(d, b.evacuation, false, "constant");
+  b.sim.RefreshParameters();
+  EXPECT_EQ(b.sim.GetParameter(m + ".enabled"), 0.0);
+  EXPECT_EQ(b.sim.GetParameter(m + ".heat_transfer_coefficient"), 250.0);
+  EXPECT_THROW(build::SetHeatingMedium(d, b.evacuation, true, "cubic"), std::invalid_argument);
+}
+
 TEST(DeckBuilder, PressureRampTimeAndExponentialFactorAreParameters) {
   Built b;
   Build(b);

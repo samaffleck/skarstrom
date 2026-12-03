@@ -37,11 +37,13 @@ from skarstrom import ureg as u  # pint units: 3.2 * u.cm, 40.98 * u.kJ / u.mol
 CYCLES = {
     #               product    high      depress. / purge   step times [s]               air feed     purge
     #               O2 spec    pressure  pressure           prod, depr, purge, press     [mol/s]      factor
-    "LiLSX_PSA":  dict(o2_spec=0.85, p_high=3.5e5, p_low=1.0e5, times=(3.0, 1.0, 1.4, 1.0), feed=0.23, gamma=1.97,
+    "LiLSX_PSA":  dict(o2_spec=0.85, n2_spec=1.0 - 0.85, p_high=3.5e5, p_low=1.0e5, times=(3.0, 1.0, 1.4, 1.0), feed=0.23, gamma=1.97,
                        title="Arora 2021 - LiLSX PSA", cycle="PSA", cells=160),
-    "LiLSX_PVSA": dict(o2_spec=0.9, p_high=3.5e5, p_low=0.5e5, times=(3.2, 1.0, 1.3, 1.0), feed=0.25, gamma=2.32,
+    "LiLSX_PVSA": dict(o2_spec=0.9, n2_spec=0.1, p_high=3.5e5, p_low=0.5e5, times=(3.2, 1.0, 1.3, 1.0), feed=0.25, gamma=2.32,
                        title="Arora 2021 - LiLSX PVSA", cycle="PVSA", cells=100),
 }
+
+# n2_spec is the N2 fraction of the recycled product exactly as the deck stores it.
 
 AIR = {"Oxygen": 0.21, "Nitrogen": 0.79}   # feed and initial gas, mole fractions
 
@@ -159,7 +161,7 @@ def add_cycle(sim: sk.Simulation, cfg: dict) -> None:
     """The four steps of the Skarstrom cycle; the purge and pressurisation gas is O2 product."""
     p_high, p_low = cfg["p_high"], cfg["p_low"]
     t_prod, t_depr, t_purge, t_press = cfg["times"]
-    product = {"Oxygen": cfg["o2_spec"], "Nitrogen": 1.0 - cfg["o2_spec"]}   # recycled O2 at the product spec
+    product = {"Oxygen": cfg["o2_spec"], "Nitrogen": cfg["n2_spec"]}   # recycled O2 at the product spec
     n_purge = cfg["gamma"] * cfg["feed"] * (p_low / p_high)                  # [mol/s]
 
     # 1. Production: air in at the bottom, O2 product out at the top at the high pressure.

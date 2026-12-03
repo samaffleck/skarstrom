@@ -79,7 +79,7 @@ def build(case: str = "TSA") -> sk.Simulation:
         void.resistance_coefficient = 0 * u.Pa * u.s / u.m
     sim.wall.set_material("ss316l", density=7990 * u.kg / u.m**3, heat_capacity=500 * u.J / (u.kg * u.K),
                           thermal_conductivity=16.3 * u.W / (u.m * u.K))
-    sim.wall.thickness = 3.1 * u.mm
+    sim.wall.thickness = 0.0031 * u.m   # 3.1 mm (3.1 * u.mm converts to 0.0031000000000000003)
     sim.wall.set_boundary("zero_flux")
 
     # Ergun pressure drop (the default for a new layer).

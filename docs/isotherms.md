@@ -12,7 +12,7 @@ The sections below give the exact formula implemented for each model together wi
 
 > **Which temperature.** In a simulation every isotherm, and the concentration $C_i = P y_i/(R T)$ of the concentration forms, is evaluated at the **solid temperature** $T_s$ of the cell. Under local thermal equilibrium that is the single bed temperature; under [local thermal non-equilibrium](energy-balance.md#local-thermal-non-equilibrium-ltne) it is the solid's own temperature, not the gas temperature.
 
-> **Mole fractions near zero.** Freundlich, Sips, Sips 2, Dual Site Sips, Redlich–Peterson, Toth, Toth 2, `toth_wadst` and `toth_humid` compute their partial pressure from a smoothed mole fraction, $P_i = P\,\tilde y_i$, a smooth $\max(y_i, 0)$: $\tilde y_i = \tau \ln(1 + e^{y_i/\tau})$ with $\tau = 10^{-6}$. $\tilde y_i = y_i$ exactly for $y_i > 4\times10^{-5}$, and $\tilde y_i = 0$ for $y_i < -4\times10^{-5}$. Between the two, the difference from $y_i$ matters only at trace levels: at $y_i = 0$, $\tilde y_i = \tau \ln 2 \approx 6.9\times10^{-7}$, so the loading is not zero; at $y_i = 10^{-6}$, $\tilde y_i$ is 31 % above $y_i$; at $y_i = 10^{-5}$ the relative difference is $5\times10^{-6}$. Redlich–Peterson also uses $\tilde y_i$ in its numerator. Henry, every Langmuir kind, anti-Langmuir, the GAB kinds and Cubic-Langmuir use $y_i$ itself. The competitive Sips kinds and Extended Langmuir–Freundlich use the continuation of [Competitive Sips kinds near zero mole fraction](#competitive-sips-kinds-near-zero-mole-fraction) instead. Under the [IAST mixing rule](#mixture-loadings-the-mixing-rule-and-iast) the pure isotherms are evaluated at the partial pressure, without this smoothing. A single-component evaluation at mole fraction 1 (the default of `skarstrom.evaluate_isotherm`) is not affected.
+> **Mole fractions near zero.** Freundlich, Sips, Sips 2, Dual Site Sips, Redlich–Peterson, Toth, Toth 2, `toth_wadst`, `toth_humid` and `toth_catso` compute their partial pressure from a smoothed mole fraction, $P_i = P\,\tilde y_i$, a smooth $\max(y_i, 0)$: $\tilde y_i = \tau \ln(1 + e^{y_i/\tau})$ with $\tau = 10^{-6}$. $\tilde y_i = y_i$ exactly for $y_i > 4\times10^{-5}$, and $\tilde y_i = 0$ for $y_i < -4\times10^{-5}$. Between the two, the difference from $y_i$ matters only at trace levels: at $y_i = 0$, $\tilde y_i = \tau \ln 2 \approx 6.9\times10^{-7}$, so the loading is not zero; at $y_i = 10^{-6}$, $\tilde y_i$ is 31 % above $y_i$; at $y_i = 10^{-5}$ the relative difference is $5\times10^{-6}$. Redlich–Peterson also uses $\tilde y_i$ in its numerator. `toth_humid` uses $\tilde y_i$ only inside the power $(b P \tilde y_i)^w$ and $y_i$ itself in its numerator, so its loading is exactly 0 at $y_i = 0$ (see the kind below). Henry, every Langmuir kind, anti-Langmuir, the GAB kinds and Cubic-Langmuir use $y_i$ itself. The competitive Sips kinds and Extended Langmuir–Freundlich use the continuation of [Competitive Sips kinds near zero mole fraction](#competitive-sips-kinds-near-zero-mole-fraction) instead. Under the [IAST mixing rule](#mixture-loadings-the-mixing-rule-and-iast) the pure isotherms are evaluated at the partial pressure, without this smoothing. A single-component evaluation at mole fraction 1 (the default of `skarstrom.evaluate_isotherm`) is not affected.
 
 ---
 
@@ -469,7 +469,7 @@ $$
 q_i^* = \frac{q_s\thinspace b\thinspace P_i}{\left[1 + (b P_i)^{w}\right]^{1/w}}
 $$
 
-At $q_w = 0$ this is Toth 2 exactly. $\Delta H_0 > 0$ makes the affinity fall with temperature. The defaults are the paper's corrected APDES-NFC values: $q_{sat} = 2.38$ mol kg⁻¹, $x = 0$, $T_0 = 296$ K, $b_0 = 70.7$ kPa⁻¹ (0.0707 Pa⁻¹), $\Delta H_0 = 57\,047$ J mol⁻¹, $w_0 = 0.4148$, $\alpha = -1.606$, $\gamma = 0.0016$ kg mol⁻¹ and $\beta = 59.1$ kg mol⁻¹. Young et al. (2021) refit this form to Lewatit VP OC 1065 with $\gamma = -0.137$ and $\beta = 5.612$ kg mol⁻¹ on their dry Toth.
+At $q_w = 0$ this is Toth 2 exactly for $y_i > 4\times10^{-5}$. Near zero the numerator uses $P_i = P\thinspace y_i$ and only the power uses the smoothed $P\thinspace\tilde y_i$ of [Mole fractions near zero](#isotherm-models): the loading is exactly 0 at $y_i = 0$ and follows the Henry line through it, as the Langmuir kinds do. (Before 0.19 the numerator also used $\tilde y_i$, so the loading at $y_i = 0$ was not zero and a regenerated bed pulled the outlet CO₂ slightly below zero; a long adsorption step could then report a recovery above 1.) $\Delta H_0 > 0$ makes the affinity fall with temperature. The defaults are the paper's corrected APDES-NFC values: $q_{sat} = 2.38$ mol kg⁻¹, $x = 0$, $T_0 = 296$ K, $b_0 = 70.7$ kPa⁻¹ (0.0707 Pa⁻¹), $\Delta H_0 = 57\,047$ J mol⁻¹, $w_0 = 0.4148$, $\alpha = -1.606$, $\gamma = 0.0016$ kg mol⁻¹ and $\beta = 59.1$ kg mol⁻¹. Young et al. (2021) refit this form to Lewatit VP OC 1065 with $\gamma = -0.137$ and $\beta = 5.612$ kg mol⁻¹ on their dry Toth.
 
 | Symbol | Name | Description | Unit |
 |--------|------|-------------|------|
@@ -511,6 +511,66 @@ print(f"water {q_w:.2f}, CO2 dry {dry:.2f}, CO2 humid {humid:.2f} mol/kg")
 In a bed, the CO₂ isotherm reads the water actually adsorbed in each cell, so the humid capacity appears only behind the water front. The illustrative deck `Illustrative_Humid_DAC_Breakthrough` runs this feed through a column of APDES-NFC: the water front leaves the bed first, then the CO₂ front, with the humid loading behind it. See [Humid feeds](tsa-regeneration.md#6-humid-feeds) in the TSA tutorial.
 
 
+## CO2 with the gas humidity (Toth CATSO)
+
+!!! note "New in 0.19"
+    The kind `toth_catso`, and the `relative_humidity` argument of `skarstrom.evaluate_isotherm` and `skarstrom.fit_isotherm`.
+
+**Kind `toth_catso`**: the Collaborative Adsorption Toth with Site Obstruction (CATSO) model of Grossmann, Saenz-Cavazos, Ferru, Williams and Mazzotti, *Ind. Eng. Chem. Res.* 64 (2025) 7165–7175, doi:[10.1021/acs.iecr.4c04581](https://doi.org/10.1021/acs.iecr.4c04581), Eqs. 8–11 and 14–18. Water acts on CO₂ in two ways: it obstructs part of the dry sites (a competitive term), and it creates new sites in proportion to its coverage of the first monolayer (a collaborative term). The model reproduces the small dip in CO₂ uptake at low humidity and the saturation of the uptake above about 40 % relative humidity, which [`toth_wadst`](#co2-with-adsorbed-water-toth-wadst-and-humid-toth) cannot (the paper's Sect. 3.4).
+
+$$
+q_i^* = \frac{q_s\,b\,P_i}{\left[1 + (b P_i)^{t} + (b_{H_2O}\,x)^{t}\right]^{1/t}}
+      + \Theta(x)\,\frac{q_{s,wet}\,b_{wet}\,P_i}{\left[1 + (b_{wet} P_i)^{t_{wet}}\right]^{1/t_{wet}}}
+$$
+
+$$
+\Theta(x) = \left(1 - w(x)\right) K x + w(x), \qquad w(x) = \frac{1}{1 + e^{-S (x - x_m)}}
+$$
+
+Each site is a temperature-dependent Toth with its own reference temperature (the paper's Eqs. 9–11, the form of [Toth 2](#toth-2-temperature-dependent)):
+
+$$
+q_s = q_{s,0} \exp\negthinspace\left[\chi\left(1 - \frac{T}{T_0}\right)\right], \qquad
+b = b_0 \exp\negthinspace\left[\frac{\Delta H}{R T_0}\left(\frac{T_0}{T} - 1\right)\right], \qquad
+t = t_0 + \alpha\left(1 - \frac{T_0}{T}\right)
+$$
+
+- **The humidity.** $x = P\,y_{H_2O} / p_{sat,H_2O}(T)$ is the relative humidity of the gas component named `Water` in the same cell, a fraction (not %). $p_{sat}$ is the saturation pressure of water at the solid temperature, as for the [GAB kinds](#gab-and-bet-water-and-other-vapours). This kind reads the **gas** humidity, not the adsorbed water loading: that is the paper's model, and the paper's water parameters ($b_{H_2O}$, $K$) are fitted in relative humidity. So the CO₂ capacity follows the gas humidity at once, even when the water uptake is slow.
+- **The sign of $\Delta H$.** $\Delta H$ is positive for exothermic adsorption, as in [Toth 2](#toth-2-temperature-dependent). The paper prints it negative: enter $-\Delta H_{paper}$.
+- **Units.** $b_0$ is in Pa⁻¹. The paper gives kPa⁻¹: divide by 1000. $b_{H_2O}$ multiplies the relative humidity, so it has no unit.
+- **The dry limit.** At $x = 0$ the competitive term is the dry Toth, and the wet site keeps the weight $\Theta(0) = w(0) = 1/(1 + e^{S x_m})$, 1.8×10⁻⁴ with the defaults. This is the paper's form, so the dry loading is not exactly the dry Toth. A deck without a `Water` component has $x = 0$ everywhere, and the deck checks warn.
+- **Near dry gas.** With $t < 1$ the slope of $(b_{H_2O} x)^t$ is infinite at $x = 0$. Below $x = 10^{-6}$ the engine continues it linearly to 0, so the slope stays finite and the dry limit stays exact. A negative $x$ (a transient solver iterate) is taken as 0. The CO₂ partial pressure is smoothed as for Toth 2 (see *Mole fractions near zero* at the top of the page).
+- **Heat of adsorption.** With the heat-of-adsorption mode `isotherm`, the isosteric heat is taken at the cell's water partial pressure, held fixed: the relative humidity follows $p_{sat}(T)$ in the temperature derivative.
+- **Mixtures.** The loading depends on another component (water), so the IAST mixing rule rejects the kind with a deck-check error. Use the mixing rule `none`. Water's own isotherm (for example `gab`) does not depend on CO₂. The kind is refused on a liquid fluid.
+
+| Symbol | Name | Description | Unit | Default (triamine-grafted alumina) |
+|--------|------|-------------|------|------|
+| $T_0$ | `T_0_dry`, `T_0_wet` | Reference temperature of each site | K | 308, 298.15 |
+| $q_{s,0}$ | `q_s0_dry`, `q_s0_wet` | Site capacity at $T_0$ | mol kg⁻¹ | 1.17, 0.60 |
+| $\chi$ | `chi_dry`, `chi_wet` | Capacity temperature coefficient | - | 0.49, 0.2 |
+| $b_0$ | `b0_dry`, `b0_wet` | Affinity at $T_0$ | Pa⁻¹ | 2.96, 0.04 |
+| $\Delta H$ | `dH_dry`, `dH_wet` | Affinity energy ($-\Delta H_{paper}$, positive) | J mol⁻¹ | 77 800, 0 |
+| $t_0$ | `t0_dry`, `t0_wet` | Toth exponent at $T_0$ | - | 0.25, 1.0 |
+| $\alpha$ | `alpha_dry`, `alpha_wet` | Exponent temperature coefficient | - | 0.19, 6.2 |
+| $b_{H_2O}$ | `b_H2O` | Water affinity in the competitive term | - | 0.064 |
+| $K$ | `K` | Slope of the monolayer coverage, $\Theta \approx K x$ below $x_m$ | - | 2.28 |
+| $x_m$ | `x_m` | Relative humidity of monolayer saturation | - | 0.43 |
+| $S$ | `S` | Sharpness of the transition to $\Theta = 1$ | - | 20 |
+
+The defaults are the paper's values for its triamine-grafted alumina (dry site: Table 4; wet site and water terms: Table 6, CATSO column). The paper fits $b_{H_2O}$, $K$ and $x_m$ to its single-component water data and chooses $S = 20$. It gives no unit for $b_{H_2O}$; with $K x_m = 0.98 \approx 1$ and $S = 20$, the humidity in the paper's Eqs. 15–18 is a fraction. With these values the kind reproduces the measured 400 ppm CO₂ uptakes at 25 °C of the paper's SI (Table S1) within 0.06 mol kg⁻¹ from dry gas to 90 % relative humidity, including the dip at 10 %:
+
+```python
+import skarstrom as sk
+
+p_co2 = 400e-6 * 101325.0  # 400 ppm at 1 atm [Pa]
+for rh in (0.0, 0.1, 0.5, 0.9):
+    q = sk.evaluate_isotherm("toth_catso", {}, pressure=p_co2, temperature=298.15, relative_humidity=rh)[0]
+    print(f"RH {rh:.0%}: CO2 {q:.3f} mol/kg")
+# RH 0%: 0.486, RH 10%: 0.471, RH 50%: 0.729, RH 90%: 0.702 mol/kg
+```
+
+**Fitting.** `skarstrom.fit_isotherm("toth_catso", ..., relative_humidity=...)` fits as the paper does: points at relative humidity 0 fit the dry site, points above 0 fit the wet site. A site without points is held at the values given (the defaults, or `fixed=`): with humid data only, pass the dry fit's values. The water parameters ($b_{H_2O}$, $K$, $x_m$, $S$) are always held at the values given: the paper fits them to the single-component water isotherm.
+
 ## Water on CALF-20 (Cubic-Langmuir and dual-site Langmuir water factors)
 
 !!! note "New in 0.12"
@@ -546,7 +606,7 @@ The defaults are the paper's adsorption-branch values. The loadings are per kg o
 
 - **Limits.** The loading is defined only where the denominator is positive. The deck checks find the minimum of $1 + b_1 C + b_2 C^2 + b_3 C^3$ over $0 \le C \le C_{sat}(T)$ at every temperature from the lowest to the highest of the deck (initial gas and wall, inlet streams). A minimum at or below 0 is an error. $C_{sat}$ comes from the component's saturation pressure. Above saturation the form continues smoothly; condensation is not modelled.
 - **Positivity.** With $b_{0,1} < 0$ the first term is negative at small $C$. If the sum is negative there, the loading is held at 0. Below $C = 0$ (a transient solver iterate) the loading follows its Henry line $(q_{sb} b_1 + q_{sd} d)\,C$.
-- **Hysteresis.** The paper also fits the desorption branch of the hysteresis loop as its own parameter set. The engine has no branch switching, so a deck uses one set, normally the adsorption branch.
+- **Hysteresis.** The paper also fits the desorption branch of the hysteresis loop as its own parameter set. A deck can store it and select it per step: see [Isotherm hysteresis](#isotherm-hysteresis-a-desorption-branch-per-step).
 - **Mixtures.** The kind is not competitive: water follows its own concentration only. Under the [IAST mixing rule](#mixture-loadings-the-mixing-rule-and-iast) its spreading pressure is closed, $\psi = q_{sb} \ln(1 + b_1 C + b_2 C^2 + b_3 C^3) + q_{sd} \ln(1 + d\,C)$ (in the pure pressure, with $C = P/(RT)$). For a negative Henry slope $q_{sb} b_1 + q_{sd} d$ the engine integrates the floored loading numerically.
 - **When to use it.** Use it for a water isotherm with a type V (S-shaped) step, as on CALF-20 and other hydrophobic MOFs. The [GAB kinds](#gab-and-bet-water-and-other-vapours) are for type II and III isotherms; they cannot follow the low loading below the step.
 
@@ -589,6 +649,33 @@ print(f"water {water.round(2)} mol/kg; CO2 dry {dry:.2f}, at q_w = 2.08: {humid:
 
 ---
 
+## Isotherm hysteresis: a desorption branch per step
+
+!!! note "New in 0.19"
+    The step parameter `isotherm_branch`, the adsorbent parameters `adsorbent[<id>].desorption[<component>].<name>`, and `Adsorbent.set_desorption` in Python.
+
+Some isotherms have a hysteresis loop: the desorption branch lies away from the adsorption branch, and a paper fits each branch as its own parameter set (for example water on CALF-20, [above](#water-on-calf-20-cubic-langmuir-and-dual-site-langmuir-water-factors)). The engine stores the adsorption branch as the component's isotherm, and the parameters that differ on the desorption branch next to it. Each step selects the branch that all its cells use.
+
+- **The branch of a step.** `step[<id>].isotherm_branch` is `adsorption` (the default) or `desorption`. In Python: `sim.steps["Purge"].isotherm_branch = "desorption"`.
+- **The desorption parameters.** `ads.set_desorption("Water", {"q_sb": 0.731, ...})` lists the parameters of the component's isotherm that take another value on the desorption branch. The others (here the energies) are shared with the adsorption branch. Each listed value is the registry parameter `adsorbent[<id>].desorption[<component>].<name>`, with the unit of the isotherm parameter of the same name. A new mapping replaces the old one, and an empty mapping removes the branch. A change of the component's isotherm kind drops the names the new kind does not have.
+- **What a desorption step changes.** On a desorption step, every isotherm evaluation of the component uses the desorption values: the equilibrium loading, the rate model's isotherm slope and the heat of adsorption in the `isotherm` mode. A component without desorption parameters, and every adsorption step, use the stored isotherm. A competitive kind is copied as a whole, so components that share it keep their shared denominator.
+- **Limits.** The switch is per step, not per cell. The engine does not follow the sign of $dq/dt$, and it does not model scanning curves inside the loop: a cell that changes from uptake to release in the middle of a step stays on the step's branch. At a step change the equilibrium loading jumps to the other branch; the rate model then moves the loading towards it. The IAST mixing rule has no branch switch, so the deck checks reject desorption parameters under IAST.
+- **Decks.** A deck writes the branch of a step and the desorption parameters only when they are set. Decks without them save and load unchanged.
+
+The library entry [CALF-20 (structured, with water)](adsorbent-library.md) carries the desorption branch of its water isotherm (Nguyen et al., preprint Table 2):
+
+```python
+import skarstrom as sk
+
+sim = sk.Simulation.new(title="CALF-20 water hysteresis")
+sim.add_component("Water")
+ads = sim.add_adsorbent("CALF-20")
+ads.set_isotherm("cubic_langmuir", {"Water": {}})
+ads.set_desorption("Water", {"q_sb": 0.731, "b0_1": -5.405e-17, "b0_2": 1.825e-16,
+                             "b0_3": 7.311e-16, "q_sd": 8.940, "d0": 7.879e-12})
+print(sim["adsorbent[1].desorption[Water].q_sd"])  # 8.94
+```
+
 ## Mixture loadings: the mixing rule and IAST
 
 Every adsorbent has a **mixing rule**, which says how its components' isotherms combine into mixture loadings. It is one switch per adsorbent: the registry parameter `adsorbent[<id>].mixing_rule`, `ads.mixing_rule` or `ads.set_mixing_rule(kind)` in Python.
@@ -616,17 +703,25 @@ $$
 | $x_i$ | Mole fraction of $i$ in the adsorbed phase | - |
 | $q_T$ | Total mixture loading | mol kg⁻¹ |
 
-**How it is solved.** In every cell and at every residual evaluation, the engine finds $\psi$ by a bracketed Newton iteration on $\ln \sum_i x_i$, warm-started from the cell's previous value. The spreading-pressure integral has a closed form for Henry, the Langmuir and dual-site Langmuir kinds (both bases), Freundlich, Sips, dual-site Sips, Sips 2, Arrhenius Sips, Extended Langmuir–Freundlich, anti-Langmuir, the GAB kinds and Cubic-Langmuir. Toth, Toth 2 and Redlich–Peterson have no elementary integral, so they use a 48-point Gauss–Legendre rule in $\ln p$ over $[\ln P - \ln 10^{10},\ \ln P]$; below that window the isotherm is taken as linear, which adds $q(10^{-10} P)$. The inverse $\psi_i \mapsto P_i^\circ$ is analytic for Henry, the single-site Langmuir kinds, Freundlich, the Sips family (Sips, Sips 2, Arrhenius Sips, Extended Langmuir–Freundlich) and anti-Langmuir, and a Newton iteration otherwise. If the iteration on $\psi$ does not converge, the cell's loadings are NaN. A kind without an IAST form is an error, never treated as inert; the CO₂-with-water kinds (`toth_wadst`, `toth_humid`) and a dual-site Langmuir with its [water factors](#water-on-calf-20-cubic-langmuir-and-dual-site-langmuir-water-factors) set are rejected by the deck checks.
+**How it is solved.** In every cell and at every residual evaluation, the engine finds $\psi$ by a bracketed Newton iteration on $\ln \sum_i x_i$, warm-started from the cell's previous value. The spreading-pressure integral has a closed form for Henry, the Langmuir and dual-site Langmuir kinds (both bases), Freundlich, Sips, dual-site Sips, Sips 2, Arrhenius Sips, Extended Langmuir–Freundlich, anti-Langmuir, the GAB kinds and Cubic-Langmuir. Toth and Toth 2 have no elementary integral, but with $w = (b p)^v$ and $u = w/(1+w)$ it is an incomplete beta function, $\psi = (q_s/v) \int_0^u x^{1/v - 1}/(1 - x)\,dx$, which the engine sums as a series (in $u$ for $w \le 1$, in $1/(1+w)$ with the digamma function above), accurate to a few units in the last place. Redlich–Peterson uses a 48-point Gauss–Legendre rule in $\ln p$ over $[\ln P - \ln 10^{10},\ \ln P]$; below that window the isotherm is taken as linear, which adds $q(10^{-10} P)$. Inside one solve each Redlich–Peterson component keeps the last point it evaluated, and $\psi$ at a nearby pressure is that point's value plus a short Gauss–Legendre integral (4 to 16 nodes per chunk, sized from the distance $\pi/v$ of the integrand's singularities in $\ln p$), which matches the full rule to round-off. The inverse $\psi_i \mapsto P_i^\circ$ is analytic for Henry, the single-site Langmuir kinds, Freundlich, the Sips family (Sips, Sips 2, Arrhenius Sips, Extended Langmuir–Freundlich) and anti-Langmuir, and a Newton iteration otherwise. If the iteration on $\psi$ does not converge, the cell's loadings are NaN. A kind without an IAST form is an error, never treated as inert; the CO₂-with-water kinds (`toth_wadst`, `toth_humid`, `toth_catso`) and a dual-site Langmuir with its [water factors](#water-on-calf-20-cubic-langmuir-and-dual-site-langmuir-water-factors) set are rejected by the deck checks.
 
 **Limits that hold exactly.** A single adsorbing component gives its pure isotherm at its partial pressure. Langmuir isotherms with **equal saturation capacities** give the extended Langmuir model. With unequal capacities, extended Langmuir is thermodynamically inconsistent and IAST is not.
 
 **Absent components.** A component with zero or negative gas mole fraction, which the integrator produces ahead of a front, gets the infinite-dilution limit of IAST, $q_i^* = y_i P q_T / P_i^\circ(\psi)$. That is linear in $y_i$, so the loading is smooth through $y_i = 0$, as the extended kinds are. Inert components never adsorb.
 
-**Trace levels.** Two cases near zero mole fraction are handled inside the IAST solve. A positive mole fraction at or below $10^{-150}$ (the decaying toe of a front reaches subnormal values, where the spreading pressure underflows) takes the infinite-dilution limit above. A Sips-family term (Sips, Sips 2, Arrhenius Sips, Extended Langmuir–Freundlich, and the extended Sips kinds in their pure limit) with exponent $n < 1$ has an infinite Henry slope, so the infinite-dilution loading $y_i P q_T / P_i^\circ(\psi)$ of an absent component would diverge as $\psi \to 0$, at the edge of a bed that starts in an inert gas. Below $p_0 = 10^{-4} P$ ($P$ the total pressure) such a term is replaced by $q = A t / (1 + B t)^k$, $t = p / p_0$, $0 < k \le 1$, whose three constants match the Sips value and slope at $p_0$ and the Sips spreading pressure $\psi(p_0) = (q_s / n) \ln(1 + z_0)$. The loading is monotone with a finite Henry slope, and $\psi$ above $p_0$ is the Sips closed form, so the IAST loadings are exact for every component with $y_i \ge 10^{-4}$. Only the IAST solve (and so `skarstrom.evaluate_iast`) uses this; `skarstrom.evaluate_isotherm` and the fitter show the published isotherm.
+**Trace levels.** Two cases near zero mole fraction are handled inside the IAST solve. A positive mole fraction at or below $10^{-150}$ (the decaying toe of a front reaches subnormal values, where the spreading pressure underflows) takes the infinite-dilution limit above. A Sips-family term (Sips, Sips 2, Arrhenius Sips, Extended Langmuir–Freundlich, and the extended Sips kinds in their pure limit) with exponent $n < 1$ has an infinite Henry slope, so the infinite-dilution loading $y_i P q_T / P_i^\circ(\psi)$ of an absent component would diverge as $\psi \to 0$, at the edge of a bed that starts in an inert gas. Below $p_0 = 10^{-4} P$ ($P$ the total pressure) such a term is replaced by $q = A t / (1 + B t)^k$, $t = p / p_0$, $0 < k \le 1$, whose three constants match the Sips value and slope at $p_0$ and the Sips spreading pressure $\psi(p_0) = (q_s / n) \ln(1 + z_0)$. The loading is monotone with a finite Henry slope, and $\psi$ above $p_0$ is the Sips closed form, so the IAST loadings are exact for every component with $y_i \ge 10^{-4}$. Dual Site Sips continues each site with exponent $n < 1$ the same way; its $\psi$ stays the sum of the two site integrals.
+
+A Freundlich term ($q = (a p)^n$; also `freundlich_c`, whose IAST form is the same power law) with $n < 1$ has the same divergence, but the form above cannot keep its spreading pressure: for a pure power law $\psi(p_0)/q(p_0) = 1/n$ is the upper limit of that family. Below $p_0$ the Freundlich term is replaced by a Langmuir term plus a Henry term,
+
+$$q = q_0 \left[\frac{A t}{1 + B t} + C t\right], \qquad \psi = q_0 \left[\frac{A}{B}\ln(1 + B t) + C t\right], \qquad t = p/p_0,\ q_0 = (a p_0)^n,$$
+
+with $A = (1-n)(1+B)^2/B$ and $C = 1 - (1-n)(1+B)/B$ (the value and slope at $p_0$), and $B$ the root of $x\,[x \ln x - (x - 1)]/(x-1)^2 = 1/n$, $x = 1 + B$ (the spreading pressure $\psi(p_0) = q_0/n$). $A$ and $C$ are positive for every $0 < n < 1$, so the loading is monotone, and the IAST loadings are again exact for every component with $y_i \ge 10^{-4}$. The Henry slope is $q_0 [1 + (1-n)(1+B)] / p_0$: about 8 $q_0/p_0$ at $n = 0.5$, 48 at $n = 0.3$ and 315 at $n = 0.2$. It grows like $e^{1/n}$, so **IAST refuses a Freundlich exponent below 0.2** ($v > 5$ for `freundlich`, $n < 0.2$ for `freundlich_c`) with a deck-check error; use a Sips isotherm, whose low-loading limit is Freundlich, or the mixing rule `none`.
+
+Only the IAST solve (and so `skarstrom.evaluate_iast`) uses these continuations; `skarstrom.evaluate_isotherm` and the fitter show the published isotherm.
 
 **Which kinds to use.** Give each component its pure-component kind. An extended kind under IAST is taken in its pure-component limit, so its own competition term is not applied. The solver log warns about such a combination at the start of a run.
 
-**Limitations.** IAST assumes an ideal adsorbed phase. Strongly non-ideal mixtures need activity coefficients (Real Adsorbed Solution Theory, RAST), which the engine does not offer. Each component's isotherm also has to describe its pure loading well down to low pressure, because the spreading-pressure integral starts at zero. IAST costs more per residual evaluation than an extended kind: a few Newton iterations per cell, each inverting every component's spreading pressure. On the example decks with dual-site Langmuir isotherms, a residual evaluation takes about three times as long, while the number of integrator steps barely changes.
+**Limitations.** IAST assumes an ideal adsorbed phase. Strongly non-ideal mixtures need activity coefficients (Real Adsorbed Solution Theory, RAST), which the engine does not offer. Each component's isotherm also has to describe its pure loading well down to low pressure, because the spreading-pressure integral starts at zero. IAST costs more per residual evaluation than an extended kind: a few Newton iterations per cell, each inverting every component's spreading pressure. On the example decks with dual-site Langmuir isotherms, a residual evaluation takes about three times as long, while the number of integrator steps barely changes. With Toth isotherms it takes about 3.5 times as long as with dual-site Langmuir (Perez 2019 A, one cycle: 0.70 ms against 0.15 ms per residual evaluation).
 
 To check mixture loadings outside a simulation, call `skarstrom.evaluate_iast(kinds, params, pressure, temperature, mole_fraction)` with one pure kind and parameter set per component.
 
@@ -658,7 +753,7 @@ $x_i$ is the mole fraction of the component in the liquid (the $y_i$ of the deck
 
 The temperature terms ($Q$, $B_2$, $\Delta H_0$ and the others) are unchanged. A gas deck is not affected.
 
-A liquid deck refuses every other kind, and the error names the kind: the partial-pressure Langmuir kinds, Freundlich in $P_i$, anti-Langmuir, the Sips variants in $P_i$ (dual-site, extended, Arrhenius, Extended Langmuir–Freundlich), the GAB kinds, `toth_wadst`, `toth_humid` and Cubic-Langmuir. It also refuses a heat of adsorption from the isotherm, the `isosteric_rt` heat convention (both ideal-gas relations), and the dual-site Langmuir water factors.
+A liquid deck refuses every other kind, and the error names the kind: the partial-pressure Langmuir kinds, Freundlich in $P_i$, anti-Langmuir, the Sips variants in $P_i$ (dual-site, extended, Arrhenius, Extended Langmuir–Freundlich), the GAB kinds, `toth_wadst`, `toth_humid`, `toth_catso` and Cubic-Langmuir. It also refuses a heat of adsorption from the isotherm, the `isosteric_rt` heat convention (both ideal-gas relations), and the dual-site Langmuir water factors.
 
 **IAST on a liquid.** The [IAST mixing rule](#mixture-loadings-the-mixing-rule-and-iast) works on the concentration basis: the solve's total "pressure" is $C$, so each component's "partial pressure" is $c_i = x_i C$, and the spreading pressure is $\psi = \int_0^{c_i^\circ} q_i^\circ(c)/c\,dc$. The kinds in $P y_i$ read $c$ as above, and the concentration kinds take their parameters as they are.
 

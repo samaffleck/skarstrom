@@ -332,6 +332,40 @@ void SetMixingRule(UserData& data, AdsorbentID adsorbent, const std::string& kin
       KindEnum<MixingRule>(MixingRuleKinds(), kind, "mixing rule");
 }
 
+void SetDesorptionParameters(UserData& data, AdsorbentID adsorbent, const std::string& component,
+                             const std::vector<std::string>& names) {
+  AdsorptionSource& source = GetAdsorbent(data, adsorbent).adsorption_source_;
+  if (names.empty()) {
+    source.desorption_params_.erase(component);
+    return;
+  }
+  IIsotherm* iso = source.FindIsotherm(component);
+  if (!iso) throw std::invalid_argument("adsorbent " + std::to_string(adsorbent) + " has no isotherm for " + component);
+  const auto fields = IsothermFields(iso, component);
+  std::map<std::string, ExpressionParam> next;
+  const auto& old = source.desorption_params_[component];
+  for (const auto& name : names) {
+    auto f = std::find_if(fields.begin(), fields.end(), [&](const auto& x) { return x.first == name; });
+    if (f == fields.end()) {
+      std::string valid;
+      for (const auto& x : fields) valid += (valid.empty() ? "" : ", ") + x.first;
+      throw std::invalid_argument("the " + std::string(IsothermKindString(iso->GetIsothermType())) +
+                                  " isotherm has no parameter '" + name + "'; one of: " + valid);
+    }
+    auto o = old.find(name);
+    if (o != old.end()) next.emplace(name, o->second);
+    else next.emplace(name, *f->second);  // value and expression text
+  }
+  source.desorption_params_[component] = std::move(next);
+}
+
+void SetIsothermBranch(UserData& data, size_t step, const std::string& branch) {
+  Step& s = GetStep(data, step);
+  if (branch == "adsorption") s.isotherm_branch_ = IsothermBranch::Adsorption;
+  else if (branch == "desorption") s.isotherm_branch_ = IsothermBranch::Desorption;
+  else throw std::invalid_argument("unknown isotherm branch '" + branch + "'; one of: adsorption, desorption");
+}
+
 namespace {
 // A coefficient kind tag (series_resistance) or a preset tag (a former kind).
 MassTransferCoefficientType CoefficientKindOrPreset(const std::string& tag) {
@@ -777,6 +811,15 @@ void Connect(UserData& data, size_t endpoint_a, size_t endpoint_b) {
 void SetEnergySource(UserData& data, size_t step, size_t layer, bool enabled) {
   GetLayer(data, layer);
   GetStep(data, step).energy_sources_[layer].enabled_ = enabled;
+}
+
+void SetHeatingMedium(UserData& data, size_t step, bool enabled, const std::string& profile) {
+  const auto kind = static_cast<BoundaryValueType>(KindIndex(ProfileKinds(), profile, "profile"));
+  Step& s = GetStep(data, step);
+  s.heating_medium_.enabled_ = enabled;
+  if (!enabled) return;
+  std::string err;
+  if (!SetHeatingMediumProfileKind(data, s.id_, kind, err)) throw std::invalid_argument(err);
 }
 
 void SetKPI(UserData& data, const std::string& component, const std::vector<size_t>& feed_endpoints,

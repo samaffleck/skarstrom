@@ -132,6 +132,18 @@ void SetIsotherm(UserData& data, AdsorbentID adsorbent, const std::string& kind,
 // isotherms, iast.h).
 void SetMixingRule(UserData& data, AdsorbentID adsorbent, const std::string& kind);
 
+// Isotherm hysteresis: the parameters of `component`'s isotherm that have
+// their own value on the desorption branch (AdsorptionSource::
+// desorption_params_). The list replaces the previous one: a name already
+// listed keeps its value, a new one starts at the adsorption-branch value
+// (set it through the registry, adsorbent[ID].desorption[C].<name>), and an
+// empty list removes the branch. Throws for a name the isotherm does not have.
+void SetDesorptionParameters(UserData& data, AdsorbentID adsorbent, const std::string& component,
+                             const std::vector<std::string>& names);
+// Which isotherm branch a step evaluates: "adsorption" (the default) or
+// "desorption" (Step::isotherm_branch_).
+void SetIsothermBranch(UserData& data, size_t step, const std::string& branch);
+
 // The rate model of one component: `model` with a `coefficient` model, the
 // kind "series_resistance" (the resistance model at its defaults: the lumped
 // term only) or a preset tag (RateCoefficientPresets), which sets the switches.
@@ -256,6 +268,11 @@ void SetPump(UserData& data, size_t endpoint, const std::string& kind, const std
 void Connect(UserData& data, size_t endpoint_a, size_t endpoint_b);
 // An energy source (heater or cooler) acting on a layer during a step.
 void SetEnergySource(UserData& data, size_t step, size_t layer, bool enabled);
+// Switch a step's heating medium (jacket and internal exchanger on the wall's
+// outer face) on or off. When on, its temperature takes the profile kind
+// `profile` (ProfileKinds: "constant" or a ramp; SetHeatingMediumProfileKind).
+// The values are set through the registry: step[ID].medium.*.
+void SetHeatingMedium(UserData& data, size_t step, bool enabled, const std::string& profile);
 // Track a component's KPIs with these feed and product endpoints. Recycle
 // endpoints carry product back into the bed (a purge or pressurisation fed
 // from the product): recovery and productivity count product minus recycle.

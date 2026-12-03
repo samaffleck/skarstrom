@@ -166,10 +166,27 @@ namespace adsim {
     void UpdateHeatOfAdsorption(const Equations& state, AdsorbentID ads_id, int start_index, int end_index,
                                 std::unordered_map<std::string, std::vector<double>>& dH) const;
 
+    // Isotherm hysteresis: per component, the isotherm parameters of the
+    // desorption branch, by parameter name (the names of IsothermFields).
+    // Only the parameters that differ from the stored (adsorption-branch)
+    // ones are listed; the rest are shared. A step whose isotherm_branch_ is
+    // Desorption evaluates the isotherm with these values (BranchIsotherm).
+    // Empty for decks without hysteresis, and then not written.
+    std::map<std::string, std::map<std::string, ExpressionParam>> desorption_params_{};
+    bool HasDesorptionParameters() const {
+      for (const auto& [c, m] : desorption_params_) if (!m.empty()) return true;
+      return false;
+    }
+    // The isotherm object to evaluate in `state`'s current step: `iso` itself,
+    // or, on a Desorption step when one of its components has desorption
+    // parameters, a copy of it with those parameters in place. Null for null.
+    IIsotherm* BranchIsotherm(const Equations& state, IIsotherm* iso) const;
+
     void EvaluateExpressions(const EvalContext& ctx) {
       for (auto& [c, mtm] : mass_transfer_models_) if (mtm) mtm->EvaluateExpressions(ctx);
       for (auto& [t, iso] : isotherms_) if (iso) iso->EvaluateExpressions(ctx);
       for (auto& [c, h] : heat_of_adsorption_) h.Evaluate(ctx);
+      for (auto& [c, m] : desorption_params_) for (auto& [n, v] : m) v.Evaluate(ctx);
     }
     void CompileForRun(const UserVariableRegistry* registry) {
       for (auto& [c, mtm] : mass_transfer_models_) if (mtm) mtm->CompileForRun(registry);
@@ -185,6 +202,9 @@ namespace adsim {
 
     std::unordered_map<IsothermType, std::unique_ptr<IIsotherm>> isotherms_{};
     std::unordered_map<std::string, IsothermType> isotherm_map_{};
+    // Working copies of the isotherms on the desorption branch (not
+    // serialised); BranchIsotherm refreshes their parameters at every call.
+    mutable std::unordered_map<IsothermType, std::unique_ptr<IIsotherm>> desorption_isotherms_{};
 
     // IAST working storage (not serialised): the resolved pure isotherms, the
     // per-cell mixture state and the reduced spreading pressure of each cell's
@@ -222,6 +242,18 @@ namespace adsim {
       }
       if constexpr (!Archive::is_saving::value) {
         for (const auto& [c, h] : heat_of_adsorption_) heat_of_adsorption_mode_.try_emplace(c, HeatOfAdsorptionMode::Constant);
+      }
+      // The desorption parameters are written only when there are some, and
+      // read only when present, so decks without hysteresis save and load
+      // unchanged (no class-version bump). Binary archives carry them always.
+      if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+        ar(cereal::make_nvp("Desorption_Parameters", desorption_params_));
+      } else if constexpr (Archive::is_saving::value) {
+        if (HasDesorptionParameters()) ar(cereal::make_nvp("Desorption_Parameters", desorption_params_));
+      } else {
+        const char* next = ar.getNodeName();
+        if (next && std::string(next) == "Desorption_Parameters")
+          ar(cereal::make_nvp("Desorption_Parameters", desorption_params_));
       }
     }
   };

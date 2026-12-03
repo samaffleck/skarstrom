@@ -93,7 +93,7 @@ def build(case: str = "PSA_Exp1") -> sk.Simulation:
         void.resistance_coefficient = 0 * u.Pa * u.s / u.m
     sim.wall.set_material("ss316l", density=7800 * u.kg / u.m**3, heat_capacity=502 * u.J / (u.kg * u.K),
                           thermal_conductivity=16 * u.W / (u.m * u.K))
-    sim.wall.thickness = 2 * u.mm
+    sim.wall.thickness = (0.019 - 0.017) * u.m   # 2 mm: outer minus inner radius, as the deck stores it
     sim.wall.set_boundary("zero_flux")
 
     layer = sim.add_layer("Zeolite5A", composition={"Zeolite5A": 1.0}, momentum="kozeny_carman",

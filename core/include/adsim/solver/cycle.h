@@ -86,7 +86,12 @@ namespace adsim {
 		size_t DuplicateStep(size_t index);
 		bool PerformChecks(const Fluid& fluid, std::string& error_message);
 		double GetTotalSimulationTime() const;
+		// The sum of the step times [s]. A step that ends on a pressure
+		// (StepEndCondition) counts its maximum time: the cycle time is then a
+		// result (EquationLog sys_data.CycleTime).
 		double GetCycleTime() const;
+		// True when a step ends on a pressure (an active StepEndCondition).
+		bool HasEndConditions() const;
 		Step& GetStep(const std::string& step_name);
 		Step* FindStep(const std::string& step_name);
 		void ResolveStepTimes();
@@ -208,8 +213,10 @@ namespace adsim {
         clear_bc(step.top_boundary_condition_.get());
       }
 
+      // Keep the stored pair ids: a load followed by a save gives the same
+      // deck, however many decks this process has loaded.
       for (auto& [e1, e2] : connected_endpoints) {
-        MakeMutualConnection(e1, e2);
+        MakeMutualConnection(e1, e2, e1.conn->GetID());
       }
     }
 
