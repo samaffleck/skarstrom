@@ -1416,6 +1416,26 @@ class Step(_Node):
         if power is not None:
             self._sim.set(f"step[{self._id}].energy[{layer_id}].power", power)
 
+    def set_heating_medium(self, temperature: Any = None, *, enabled: bool = True, **values: Value) -> None:
+        """Heat or cool the column during this step with a medium (a jacket on the wall's outer
+        face and, with ``exchanger_area_per_volume`` > 0, an internal heat exchanger).
+
+        ``temperature`` is a value [K] or a profile (``sk.linear(end, start=, time=)``,
+        ``sk.exponential``, ``sk.log_linear``, ``sk.double_exponential``); a ramp without
+        ``start``/``time`` starts at the medium's current temperature and lasts the step.
+        ``values``: ``heat_transfer_coefficient`` [W/(m2 K)], ``exchanger_area_per_volume``
+        [1/m] and ``exchanger_heat_transfer_coefficient`` [W/(m2 K)]. ``enabled=False`` switches
+        the medium off and keeps its values. The values are then ``step[ID].medium.*``.
+        """
+        from .build import _apply_heating_medium
+
+        if not enabled:
+            if temperature is not None or values:
+                raise ValueError("enabled=False takes no temperature or values")
+            self._sim._build("set_heating_medium", self._id, False, "constant")
+            return
+        _apply_heating_medium(self._sim, self._id, temperature, values)
+
     def _header(self) -> str:
         return f"<{self._label} (position {self._index}, id {self._id})>"
 

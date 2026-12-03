@@ -1481,6 +1481,7 @@ PYBIND11_MODULE(_core, m) {
         else if (op == "set_valve_law") b::SetValveLaw(d, id(0), str(1));
         else if (op == "connect") b::Connect(d, id(0), id(1));
         else if (op == "set_energy_source") b::SetEnergySource(d, id(0), id(1), args[2].cast<bool>());
+        else if (op == "set_heating_medium") b::SetHeatingMedium(d, id(0), args[1].cast<bool>(), str(2));
         else if (op == "set_kpi")
           b::SetKPI(d, str(0), args[1].cast<std::vector<size_t>>(), args[2].cast<std::vector<size_t>>(),
                     args.size() > 3 ? args[3].cast<std::vector<size_t>>() : std::vector<size_t>{});
