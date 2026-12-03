@@ -46,6 +46,7 @@ from .manifests import (
     example_manifest,
     kpi_manifest,
     series_manifest,
+    unit_display,
     unit_manifest,
     warning_manifest,
 )
@@ -206,6 +207,7 @@ __all__ = [
     "example_manifest",
     "kpi_manifest",
     "series_manifest",
+    "unit_display",
     "unit_manifest",
     "warning_manifest",
     "component_variables",
