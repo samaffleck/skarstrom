@@ -18179,20 +18179,20 @@
       "sources": [
         {
           "id": "grossmann2025",
-          "refs": "Table 4 (dry temperature-dependent Toth, eqs 8-11), Table 2 (sorbent properties), Section 2.1.1 (pellet size), Section 3.2.1 and SI Fig. S4 (dry isotherms up to 100 kPa), Table 5 + Eq. 12 (GAB water), Eq. 13 + Tables 4, 6 (WADST), Eqs. 14-18 + Table 6 (CATSO, note only), Section 3.2.2 (water heat, text p. 7170), SI Table S1 (400 ppm CO2 uptakes at several RH, used as a check)"
+          "refs": "Table 4 (dry temperature-dependent Toth, eqs 8-11), Table 2 (sorbent properties), Section 2.1.1 (pellet size), Section 3.2.1 and SI Fig. S4 (dry isotherms up to 100 kPa), Table 5 + Eq. 12 (GAB water), Eqs. 14-18 + Tables 4, 6 (CATSO), Eq. 13 + Table 6 (WADST, note only), Section 3.2.2 (water heat, text p. 7170), SI Table S1 (400 ppm CO2 uptakes at several RH, used as a check)"
         }
       ],
       "isotherms": [
         {
           "component": "CarbonDioxide",
-          "ref": "Table 4 (dry Toth, Eqs. 8-11) + Table 6 WADST column (Eq. 13)",
+          "ref": "Table 4 (dry Toth, Eqs. 8-11) + Table 6 CATSO column (Eqs. 14-18)",
           "data_quality": "measured_fit",
           "T_range_K": [
             288.15,
             373.15
           ],
           "P_range_Pa": null,
-          "range_note": "Dry volumetric CO2 isotherms at 15, 25, 35 and 100 C up to 100 kPa (Section 3.2.1). The humid (wet-site and A) parameters are fitted to gravimetric and breakthrough coadsorption data at 25 C for 10, 20, 40 and 50 % RH and at 50 % RH for 15, 25 and 35 C (Figures 6, 7); 70 and 90 % RH are extrapolations. The authors find WADST overestimates the CO2 uptake above about 50 % RH and cannot reproduce the 10 % RH decrease; CATSO fits better (Section 3.4).",
+          "range_note": "Dry volumetric CO2 isotherms at 15, 25, 35 and 100 C up to 100 kPa (Section 3.2.1). The humid (wet-site and A) parameters are fitted to gravimetric and breakthrough coadsorption data at 25 C for 10, 20, 40 and 50 % RH and at 50 % RH for 15, 25 and 35 C (Figures 6, 7); 70 and 90 % RH are extrapolations. The authors find CATSO fits better than WADST, which overestimates the CO2 uptake above about 50 % RH and cannot reproduce the 10 % RH decrease (Section 3.4).",
           "P_range_not_stated": "Not stated in source (checked: Sections 2.3.4 and 3.4, Table 6; the CO2 partial-pressure range of the humid data is described only as 'the low partial pressure range')"
         },
         {
@@ -18212,7 +18212,7 @@
         "CarbonDioxide": {
           "value": 77800.0,
           "provenance": "source",
-          "ref": "Table 4, dH = -77.8 kJ/mol of the dry Toth fit (the dry site of the WADST isotherm)"
+          "ref": "Table 4, dH = -77.8 kJ/mol of the dry Toth fit (the dry site of the CATSO isotherm)"
         },
         "Water": {
           "value": 45000.0,
@@ -18251,9 +18251,9 @@
       "example_deck_note": "No bundled example deck uses this entry.",
       "notes": [
         "Water uses the engine kind 'gab' (Eq. 12, Table 5: q_m = 3.51 mmol/g, c = 2.73, k_G = 0.867) in relative humidity with temperature-independent constants (dH_m = dH_C = dH_K = 0), as the authors do (water isotherms at 15, 25 and 35 C collapse in relative humidity). The paper does not state its saturation-pressure correlation (Not stated in source (checked: Sections 2.3.3 and 3.2.2, Eq. 12, Table 5, SI; the paper states only that the vapor pressure sets the temperature dependence)); the engine uses CoolProp. The GAB gives 3.463 mol/kg = 0.986 q_m at x = 0.43, the monolayer point of p. 7170.",
-        "CO2 uses the engine kind 'toth_wadst' (Eq. 13): dry site = Table 4, wet site and A = Table 6 (WADST column). The engine has one T_0 for both sites; the paper references the dry site to 308 K (printed as 308, not 308.15) and the wet site to 298.15 K, so T_0 = 308 K and the wet site is re-referenced by the exact relations chi' = chi T0'/T0, q' = q exp(chi - chi'), alpha' = alpha T0/T0', t0' = t0 + alpha - alpha' (T0 = 298.15 K, T0' = 308 K; derived values are marked in the table). The paper's b0 is the affinity at T0 in kPa^-1, the engine's has no reference temperature, so b0_dry = b0 exp(-dH/(R T0)) = 2.96 exp(-77800/(8.314462618 x 308)) 1/Pa = 1.8933e-13 1/Pa; b0_wet = 31 kPa^-1 = 0.031 1/Pa (dH_wet = 0). Stored values: T_0 = 308 K; dry q_inf = 1.17, chi = 0.49, b0 = 1.8933e-13 1/Pa, dH = 77800 J/mol, tau0 = 0.25, alpha = 0.19; wet q_inf = 1.5015 (1.62 exp(2.3 - 2.3760)), chi = 2.3760 (2.3 x 308/298.15), b0 = 0.031 1/Pa, dH = 0, tau0 = 1.1567 (1.0 + 4.9 - 4.7433), alpha = 4.7433 (4.9 x 298.15/308); A = 2.8 mol/kg. Table 6 gives no CI for t0,wet and dH_wet (physical bounds). At zero water loading it is exactly the dry Table 4 isotherm (the dry Toth-2 form, b0 now at infinite temperature instead of at T0). The water weighting uses the actual adsorbed water loading; the paper's fits use the equilibrium loading at the measured RH, which is the same at equilibrium.",
-        "WADST overestimates CO2 uptake above about 50 % RH and cannot show the decrease at 10 % RH (Section 3.4); the authors recommend CATSO for this sorbent. The engine has no CATSO kind. CATSO parameters, for reference (Eqs. 14-18, Table 6): dry Toth = Table 4; wet Toth q_s,0,wet 0.60 mol/kg, b0,wet 40 kPa^-1, t0,wet 1.0, dH_wet 0, alpha_wet 6.2, chi_wet 0.2 (T0 = 298.15 K); S = 20 (chosen), K = 2.28, b_H2O = 0.064 (kPa^-1 by dimensional consistency; Not stated in source (checked: Table 6, Eq. 15); the paper gives no unit), x_H2O,m = 0.43; the competitive and collaborative terms use the relative humidity directly.",
-        "SI Table S1 prints measured CO2 uptakes at 400 ppm: at 298 K dry 0.48, 10 % RH 0.47, 20 % 0.6, 40 % 0.74, 50 % 0.74, 70 % 0.76, 90 % 0.76 mmol/g; at 308 K dry 0.47, 20 % 0.61, 40 % 0.67, 50 % 0.66. The dry Toth reproduces 0.48 at 298 K (0.4855 mol/kg at 40.5 Pa) but gives 0.406 against 0.47 at 308 K (the b0 CI is about +/-80 %); with the GAB water loading the WADST isotherm gives 0.554 mol/kg at 298.15 K and 20 % RH, and the WADST and CATSO fits are within about 0.05-0.08 mol/kg of the 298 K values.",
+        "CO2 uses the engine kind 'toth_catso' (Eqs. 14-18): dry site = Table 4, wet site and water terms = Table 6 (CATSO column). The kind keeps the paper's two reference temperatures and its b0 (the affinity at T0), so the values are stored as printed (kPa^-1 -> 1/Pa): dry T_0 = 308 K (printed as 308, not 308.15), q_s0 = 1.17 mol/kg, chi = 0.49, b0 = 2960 kPa^-1 = 2.96 1/Pa, dH = 77800 J/mol, t0 = 0.25, alpha = 0.19; wet T_0 = 298.15 K (Section 2.3.4), q_s0 = 0.60 mol/kg, chi = 0.2, b0 = 40 kPa^-1 = 0.04 1/Pa, dH = 0, t0 = 1.0, alpha = 6.2; b_H2O = 0.064, K = 2.28, x_m = 0.43, S = 20 (chosen by the authors). The water terms use the relative humidity of the gas, as the paper does; b_H2O is stored per unit relative humidity (the paper gives no unit: Not stated in source (checked: Table 6, Eq. 15)). Table 6 gives no CI for t0,wet and dH_wet.",
+        "WADST (Eq. 13), for reference (Tables 4 and 6, WADST column): dry site = Table 4; wet q_s,0 1.62 mol/kg, chi 2.3, b0 31 kPa^-1, t0 1.0, alpha 4.9, dH 0 (T0 = 298.15 K); A = 2.8 mol/kg. The authors find it overestimates the CO2 uptake above about 50 % RH and cannot show the decrease at 10 % RH (Section 3.4); the engine kind toth_wadst takes it with its single T_0 after an exact re-referencing of the wet site.",
+        "SI Table S1 prints measured CO2 uptakes at 400 ppm: at 298 K dry 0.48, 10 % RH 0.47, 20 % 0.6, 40 % 0.74, 50 % 0.74, 70 % 0.76, 90 % 0.76 mmol/g; at 308 K dry 0.47, 20 % 0.61, 40 % 0.67, 50 % 0.66. The dry Toth reproduces 0.48 at 298 K (0.4855 mol/kg at 40.5 Pa) but gives 0.406 against 0.47 at 308 K (the b0 CI is about +/-80 %); the stored CATSO isotherm gives 0.4713 mol/kg at 10 % RH (the measured dip to 0.47) and 0.7290 at 50 % RH (0.74) at 298.15 K and 40.5 Pa.",
         "The water heat is the average isosteric heat of the isotherms (Clausius-Clapeyron, ca. 45 kJ/mol; ca. 59 kJ/mol at zero coverage), not a calorimetric value; the paper gives no uncertainty or data table for it.",
         "The material is an amine-functionalised alumina; no plain activated-alumina source with an engine-supported model was found."
       ],
@@ -18353,10 +18353,10 @@
                 }
               },
               {
-                "key": 23,
+                "key": 27,
                 "value": {
                   "polymorphic_id": 2147483650,
-                  "polymorphic_name": "adsim::TothWadstIsotherm",
+                  "polymorphic_name": "adsim::TothCatsoIsotherm",
                   "ptr_wrapper": {
                     "valid": 1,
                     "data": {
@@ -18367,12 +18367,12 @@
                           "key": "CarbonDioxide",
                           "value": {
                             "cereal_class_version": 0,
-                            "IP_T_0": {
+                            "IP_T_0_dry": {
                               "Value": 308.0,
                               "Expression": "308",
                               "DisplayUnitIndex": 0
                             },
-                            "IP_q_inf_dry": {
+                            "IP_q_s0_dry": {
                               "Value": 1.17,
                               "Expression": "1.17",
                               "DisplayUnitIndex": 0
@@ -18383,8 +18383,8 @@
                               "DisplayUnitIndex": 0
                             },
                             "IP_b0_dry": {
-                              "Value": 1.8932804061828836e-13,
-                              "Expression": "1.8932804061828836e-13",
+                              "Value": 2.96,
+                              "Expression": "2.96",
                               "DisplayUnitIndex": 0
                             },
                             "IP_dH_dry": {
@@ -18392,7 +18392,7 @@
                               "Expression": "7.78e+04",
                               "DisplayUnitIndex": 0
                             },
-                            "IP_tau0_dry": {
+                            "IP_t0_dry": {
                               "Value": 0.25,
                               "Expression": "0.25",
                               "DisplayUnitIndex": 0
@@ -18402,19 +18402,24 @@
                               "Expression": "0.19",
                               "DisplayUnitIndex": 0
                             },
-                            "IP_q_inf_wet": {
-                              "Value": 1.5014644125824883,
-                              "Expression": "1.5014644125824883",
+                            "IP_T_0_wet": {
+                              "Value": 298.15,
+                              "Expression": "298.15",
+                              "DisplayUnitIndex": 0
+                            },
+                            "IP_q_s0_wet": {
+                              "Value": 0.6,
+                              "Expression": "0.6",
                               "DisplayUnitIndex": 0
                             },
                             "IP_chi_wet": {
-                              "Value": 2.3759852423276877,
-                              "Expression": "2.3759852423276877",
+                              "Value": 0.2,
+                              "Expression": "0.2",
                               "DisplayUnitIndex": 0
                             },
                             "IP_b0_wet": {
-                              "Value": 0.031,
-                              "Expression": "0.031",
+                              "Value": 0.04,
+                              "Expression": "0.04",
                               "DisplayUnitIndex": 0
                             },
                             "IP_dH_wet": {
@@ -18422,19 +18427,34 @@
                               "Expression": "0",
                               "DisplayUnitIndex": 0
                             },
-                            "IP_tau0_wet": {
-                              "Value": 1.156704545454546,
-                              "Expression": "1.156704545454546",
+                            "IP_t0_wet": {
+                              "Value": 1.0,
+                              "Expression": "1",
                               "DisplayUnitIndex": 0
                             },
                             "IP_alpha_wet": {
-                              "Value": 4.743295454545454,
-                              "Expression": "4.743295454545454",
+                              "Value": 6.2,
+                              "Expression": "6.2",
                               "DisplayUnitIndex": 0
                             },
-                            "IP_A": {
-                              "Value": 2.8,
-                              "Expression": "2.8",
+                            "IP_b_H2O": {
+                              "Value": 0.064,
+                              "Expression": "0.064",
+                              "DisplayUnitIndex": 0
+                            },
+                            "IP_K": {
+                              "Value": 2.28,
+                              "Expression": "2.28",
+                              "DisplayUnitIndex": 0
+                            },
+                            "IP_x_m": {
+                              "Value": 0.43,
+                              "Expression": "0.43",
+                              "DisplayUnitIndex": 0
+                            },
+                            "IP_S": {
+                              "Value": 20.0,
+                              "Expression": "2e+01",
                               "DisplayUnitIndex": 0
                             }
                           }
@@ -18448,7 +18468,7 @@
             "Isotherm_Map": [
               {
                 "key": "CarbonDioxide",
-                "value": 23
+                "value": 27
               },
               {
                 "key": "Water",

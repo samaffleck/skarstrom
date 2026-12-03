@@ -1,0 +1,2 @@
+### Changed — triamine-grafted alumina library entry uses CATSO
+- The adsorbent library entry `triamine_alumina_grossmann2025` (Grossmann et al., *Ind. Eng. Chem. Res.* 64 (2025) 7165) now gives CO₂ the `toth_catso` isotherm with the paper's Table 4 and Table 6 (CATSO column) values, the model the authors recommend for this sorbent. It used the WADST fit before. The WADST values stay in the entry's notes. No bundled example deck uses the entry.
