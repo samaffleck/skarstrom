@@ -11,6 +11,7 @@
 #include <limits>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <set>
 #include <sstream>
@@ -496,6 +497,9 @@ namespace adsim {
         }
         Set(v, "parameters", std::move(ps), a);
         if (LayerClosureFamily(family)) Set(v, "layer_kinds", StrList(k.layer_kinds, a), a);
+        // A structured layer does not use the momentum kind (laminar channel
+        // flow); the deck checks accept any.
+        else if (family == ModelFamily::Momentum) Set(v, "layer_kinds", StrList({"packed"}, a), a);
         if (!k.resistances.empty()) {
           Value rs(rapidjson::kArrayType);
           for (const ResistanceDescriptor& r : k.resistances) {
@@ -554,6 +558,21 @@ namespace adsim {
       shapes.PushBack(v, a);
     }
     Set(out, "particle_shape", std::move(shapes), a);
+    // The packed film correlations (FilmCorrelation, layer[L].film_correlation)
+    // in the same form. A structured layer uses its channel film coefficients
+    // instead.
+    static const char* const kFilmLabels[] = {"Wakao-Funazkri", "Gunn", "Ranz-Marshall", "Wilson-Geankoplis"};
+    Value films(rapidjson::kArrayType);
+    for (std::size_t i = 0; i < FilmCorrelationKinds().size(); ++i) {
+      Value v(rapidjson::kObjectType);
+      Set(v, "tag", FilmCorrelationKinds()[i], a);
+      Set(v, "label", std::string(i < std::size(kFilmLabels) ? kFilmLabels[i] : FilmCorrelationKinds()[i].c_str()), a);
+      Set(v, "legacy", false, a);
+      Set(v, "parameters", Value(rapidjson::kArrayType), a);
+      Set(v, "layer_kinds", StrList({"packed"}, a), a);
+      films.PushBack(v, a);
+    }
+    Set(out, "film_correlation", std::move(films), a);
     return Write(out, options.pretty);
   }
 

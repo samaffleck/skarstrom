@@ -413,12 +413,13 @@ namespace adsim {
         return list;
       }
 
-      // The read-only geometry a structured layer's inputs give
-      // (LayerGeometrySummary, porous_media.h), as {key, label, unit, value};
-      // empty for a packed layer. Not registry entries: nothing sets them.
+      // The read-only geometry a layer's inputs give (LayerGeometrySummary,
+      // porous_media.h, the values the solver uses), as {key, label, unit,
+      // value}. A packed layer has the first four (its void fraction, 4 eb /
+      // a_v, the particle surface per bed volume and dp / 2). Not registry
+      // entries: nothing sets them.
       Value DerivedGeometry(const MixedAdsorbentLayer& layer) {
         Value list(rapidjson::kArrayType);
-        if (!layer.IsStructured()) return list;
         const LayerGeometry g = LayerGeometrySummary(layer, d_.bed.GetArea());
         auto add = [&](const char* key, const char* label, const char* unit, double value) {
           Value e(rapidjson::kObjectType);
@@ -428,6 +429,13 @@ namespace adsim {
           Set(e, "value", Num(value), a_);
           list.PushBack(e, a_);
         };
+        if (!layer.IsStructured()) {
+          add("open_frontal_area", "bed void fraction", "-", g.open_fraction);
+          add("hydraulic_diameter", "hydraulic diameter", "m", g.hydraulic_diameter);
+          add("specific_surface", "particle surface per bed volume", "1/m", g.specific_surface_area);
+          add("diffusion_length", "particle radius", "m", g.diffusion_length);
+          return list;
+        }
         add("open_frontal_area", "open frontal area", "-", g.open_fraction);
         add("hydraulic_diameter", "hydraulic diameter", "m", g.hydraulic_diameter);
         add("specific_surface", "wall area per bed volume", "1/m", g.specific_surface_area);
@@ -971,7 +979,7 @@ namespace adsim {
         "composition": {"type": "array", "items": {"$ref": "#/definitions/CompositionEntry"}},
         "values": {"$ref": "#/definitions/ValueList"},
         "derived": {"type": "array", "items": {"$ref": "#/definitions/DerivedValue"},
-                    "description": "read-only geometry of a structured layer (empty for a packed one)"}
+                    "description": "read-only geometry the layer's inputs give (a packed layer: open_frontal_area, hydraulic_diameter, specific_surface, diffusion_length)"}
       }
     },
     "DerivedValue": {
