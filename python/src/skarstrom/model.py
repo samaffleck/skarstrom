@@ -1416,6 +1416,30 @@ class Step(_Node):
         if power is not None:
             self._sim.set(f"step[{self._id}].energy[{layer_id}].power", power)
 
+    def end_on_pressure(self, pressure: Value, location: str = "bottom", direction: str = "auto",
+                        max_time: Value = None) -> None:
+        """End this step when the pressure at a bed end reaches ``pressure`` [Pa],
+        not after a fixed time: a blowdown or evacuation to a vacuum level, a
+        pressurisation to the feed pressure.
+
+        ``location`` is the bed end watched (``"bottom"`` or ``"top"``; its
+        face pressure, as :meth:`Simulation.series` ``("pressure", location=...)``
+        gives it). ``direction`` is ``"rising"``, ``"falling"`` or ``"auto"``
+        (rising when the step starts below ``pressure``). The step time is the
+        step's maximum duration: a step that does not reach the pressure ends
+        there; ``max_time`` sets it. The solver finds the crossing with the
+        integrator's root finder. :meth:`Simulation.step_end_pressures` gives
+        each step's ``duration`` and whether it ``triggered``. A step that ends
+        on a pressure cannot have a connected stream.
+        """
+        base = f"step[{self._id}].end_condition"
+        self._sim.set(f"{base}.bed_end", location)
+        self._sim.set(f"{base}.direction", direction)
+        self._sim.set(f"{base}.pressure", pressure)
+        if max_time is not None:
+            self._sim.set(f"step[{self._id}].time", max_time)
+        self._sim.set(f"{base}.enabled", True)
+
     def _header(self) -> str:
         return f"<{self._label} (position {self._index}, id {self._id})>"
 

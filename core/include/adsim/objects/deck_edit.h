@@ -63,7 +63,8 @@ void ReconcileMoleFractions(UserData& data, const std::string& component, bool a
 // isotherm, LDF rate model with a constant coefficient, 0 heat of adsorption;
 // existing components are untouched).
 // False + err for an unknown component name. Adding an existing component is a
-// no-op that returns true.
+// no-op that returns true: the deck is not changed (a saved deck stays byte
+// for byte the same).
 bool AddComponentToDeck(UserData& data, const std::string& name, std::string& err);
 
 // Remove a component from the fluid, from every adsorbent, from every

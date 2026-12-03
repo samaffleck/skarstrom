@@ -36,10 +36,19 @@
 //  6. Packed beds take no solid conduction: an LTNE packed bed with a
 //     temperature gradient gives the same answer whatever the solid
 //     conductivity.
+//  7. Internal heat exchanger to solid (LTNE): in a structured layer the whole
+//     exchanger heat a_x h_x (T_m - Ts) goes into the solid (the exchanger
+//     surface is part of the channel walls). With no gas-solid exchange and
+//     no wall contact, the gas stays put exactly and the solid relaxes to the
+//     medium as Ts = T_m - (T_m - T0) exp(-a_x h_x t / c_s), c_s = rho_b Cp_s.
+//     The logged medium duty and the cycle energy balance close on it.
+//  8. A packed bed keeps the eb / (1 - eb) split of the exchanger heat: the
+//     medium's heat flow at one LTNE state against both closed forms.
 
 #include "validation_helpers.h"
 #include "adsim/equations/dispersion_model.h"
 #include "adsim/equations/heat_transfer_model.h"
+#include "adsim/solver/kpi_history.h"
 
 #include <algorithm>
 #include <cmath>
@@ -106,6 +115,16 @@ namespace adsim {
     }
 
     double Cv() const { return MixtureMolarCv(data.fluid, {{"Nitrogen", 1.0}}); }
+
+    // The step's medium as an internal exchanger only (no jacket: h_m = 0).
+    void Exchanger(const std::string& step, double T_m, double a_x, double h_x) {
+      auto& m = data.cycle.GetStep(step).heating_medium_;
+      m.enabled_ = true;
+      m.temperature_ = T_m;
+      m.heat_transfer_coefficient_ = 0.0;
+      m.exchanger_area_per_volume_ = a_x;
+      m.exchanger_heat_transfer_coefficient_ = h_x;
+    }
   };
 
   // 1. The whole column-wall flux goes into the solid of a structured layer.
@@ -403,6 +422,120 @@ namespace adsim {
         ASSERT_EQ(Ts.size(), reference.size());
         for (size_t i = 0; i < Ts.size(); ++i) EXPECT_EQ(Ts[i], reference[i]) << "cell " << i;
       }
+    }
+  }
+
+  // 7. The internal exchanger heats only the solid of a structured layer.
+  TEST_F(StructuredHeat, ExchangerHeatsOnlyTheSolidOfAStructuredLayer) {
+    data.info.title = "Validation: structured layer, internal exchanger to solid";
+    AddComponents({"Nitrogen"});
+    std::get<CylinderBed>(data.bed.shape_).diameter = kDiameter;
+    const double rho_s = 2000.0, cp_s = 900.0, a_x = 50.0, h_x = 40.0, T_m = 360.0;
+    AddLaminate("Sheets", 0.1, 10, 2e-4, 2e-4, rho_s, cp_s, 1.0);  // h_i = 0: no wall contact
+    Ltne(ConstantHp(0.0));  // gas and solid exchange nothing directly
+    AddInitialConditions(1e5, kT0, kT0, {{"Nitrogen", 1.0}});
+    Sealed("Heat", 600.0);
+    Exchanger("Heat", T_m, a_x, h_x);
+    ConfigureCycle(1);
+    data.settings.reltol = 1e-10;
+    data.settings.max_step = 1.0;
+
+    CoupledSolver solver{data};
+    Run(solver);
+    const auto& log = solver.GetLog();
+    const auto& dom = log.GetDomain();
+    const auto Tf = log.GetVariable(0, 0, VariableType::TEMPERATURE);
+    const auto Ts = log.GetVariable(0, 0, VariableType::SOLID_TEMPERATURE);
+    const auto Tw = log.GetVariable(0, 0, VariableType::WALL_TEMPERATURE);
+
+    const double ofa = data.bed.layers_.layers_.front().GetOpenFraction();
+    ASSERT_GT(ofa, 0.3) << "the gas must have a real eb share to lose";
+    const double c_s = (1.0 - ofa) * rho_s * cp_s;
+    const double lambda = a_x * h_x / c_s;
+    double worst_gas = 0.0, worst_wall = 0.0, worst_solid = 0.0;
+    for (size_t n = 0; n < Ts.values.size(); ++n) {
+      const double t = Ts.times[n] - Ts.times.front();
+      const double expected = T_m - (T_m - kT0) * std::exp(-lambda * t);
+      for (size_t i = 1; i + 1 < Ts.values[n].size(); ++i) {
+        worst_gas = std::max(worst_gas, std::abs(Tf.values[n][i] - kT0));
+        worst_wall = std::max(worst_wall, std::abs(Tw.values[n][i] - kT0));
+        worst_solid = std::max(worst_solid, std::abs(Ts.values[n][i] - expected) / (T_m - kT0));
+      }
+    }
+    const double t_end = Ts.times.back() - Ts.times.front();
+    std::cout << "[exchanger to solid] lambda " << lambda << " 1/s over " << lambda * t_end << " time constants; "
+              << "worst gas drift " << worst_gas << " K, worst solid error " << worst_solid << " of T_m - T0\n";
+    ASSERT_GT(lambda * t_end, 1.0) << "the solid must move a real way towards the medium";
+    EXPECT_LT(worst_gas, 1e-8) << "the gas must take no share of the exchanger heat in a structured layer";
+    EXPECT_LT(worst_wall, 1e-8) << "nothing reaches the wall";
+    EXPECT_LT(worst_solid, 1e-5);  // measured: 1e-8
+
+    // The logged duty is the solid's energy gain (the gas and wall are unchanged).
+    double dU_solid = 0.0;
+    for (size_t i = 1; i + 1 < Ts.values.front().size(); ++i)
+      dU_solid += dom.volume[i] * dom.bulk_density[i] * dom.Cps[i] * (Ts.values.back()[i] - Ts.values.front()[i]);
+    const StepHeatDuty& duty = log.GetLog(0, 0).heat_duty;
+    ASSERT_GT(dU_solid, 1000.0);
+    EXPECT_EQ(duty.medium_heat_out, 0.0);
+    EXPECT_DOUBLE_EQ(duty.exchanger_heat_in, duty.medium_heat_in);
+    EXPECT_NEAR(duty.medium_heat_in, dU_solid, 1e-4 * dU_solid)  // measured: 2e-7
+        << "medium in " << duty.medium_heat_in << " J, solid gain " << dU_solid << " J";
+
+    // The cycle energy balance (its quadrature of the exchanger term) closes.
+    const CycleEnergyBalance e = ComputeCycleEnergyBalance(log, solver.GetBoundaryLog(), 0, KPIIntegration::QUADRATURE);
+    ASSERT_TRUE(std::isfinite(e.error));
+    EXPECT_LT(std::abs(e.error), 1e-6) << "residual " << e.error * e.scale << " J of " << e.scale << " J";
+    EXPECT_NEAR(e.medium, dU_solid, 1e-4 * dU_solid);
+  }
+
+  // 8. The medium's exchanger flow at one LTNE state: eb / (1 - eb) split in a
+  //    packed bed (unchanged), all to the solid in a structured layer.
+  TEST_F(StructuredHeat, ExchangerSplitIsVoidagePackedAndSolidStructured) {
+    for (bool structured : {false, true}) {
+      SCOPED_TRACE(structured ? "structured" : "packed");
+      UserData& d = data;
+      d = UserData{};
+      SetUp();
+      AddComponents({"Nitrogen"});
+      std::get<CylinderBed>(d.bed.shape_).diameter = kDiameter;
+      const LayerID lid = AddLaminate("Layer", 0.1, 10, 2e-4, 3e-4, 2000.0, 900.0, 1.0);
+      if (!structured) {
+        GetLayer(lid).kind_ = LayerKind::Packed;
+        GetLayer(lid).eb_ = 0.4;
+        GetLayer(lid).equations_.heat_dispersion_model_ = std::make_unique<HeatDispersionModelConstant>();
+      }
+      Ltne(ConstantHp(0.0));
+      AddInitialConditions(1e5, kT0, kT0, {{"Nitrogen", 1.0}});
+      Sealed("Heat", 10.0);
+      ConfigureCycle(1);
+      std::string error;
+      ASSERT_TRUE(d.EvaluateAllExpressions(error)) << error;
+      d.Initialise();
+      auto& step = d.cycle.GetStep("Heat");
+      step.Initialise(d.state);
+      Exchanger("Heat", 330.0, 50.0, 40.0);
+      // Gas and solid apart, both straddling the medium temperature.
+      auto& T = d.state.fluid_temperature.var;
+      auto& Ts = d.state.solid_temperature.var;
+      ASSERT_EQ(Ts.size(), T.size());
+      for (size_t i = 0; i < T.size(); ++i) {
+        T[i] = 300.0 + 6.0 * static_cast<double>(i);
+        Ts[i] = 340.0 - 2.0 * static_cast<double>(i);
+      }
+      const MediumHeatFlow flow = HeatingMediumHeatFlow(d.state, 0.0, true);
+      const auto& dom = d.state.domain_vectors;
+      double in = 0.0, out = 0.0;
+      for (size_t i = 1; i + 1 < T.size(); ++i) {
+        const double eb = dom.eb[i];
+        EXPECT_DOUBLE_EQ(dom.wall_gas_share[i], structured ? 0.0 : eb);
+        const double dT = structured ? 330.0 - Ts[i] : eb * (330.0 - T[i]) + (1.0 - eb) * (330.0 - Ts[i]);
+        const double q = 50.0 * 40.0 * dom.volume[i] * dT;
+        (q > 0.0 ? in : out) += std::abs(q);
+      }
+      ASSERT_GT(in, 0.0);
+      ASSERT_GT(out, 0.0);
+      EXPECT_NEAR(flow.exchanger_in, in, 1e-12 * in);
+      EXPECT_NEAR(flow.exchanger_out, out, 1e-12 * out);
     }
   }
 

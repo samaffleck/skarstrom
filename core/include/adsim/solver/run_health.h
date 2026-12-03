@@ -70,6 +70,15 @@
 //    passes kSupersaturation; its value is the gas measure when the gas itself
 //    is supersaturated, else the wall measure, and its message names the measure, the component, the cell (and its height), the step
 //    and the time.
+//    A component whose condensation is modelled (condensation.holdup or
+//    condensation.wall_film on for it) is not judged on these two measures:
+//    the condensation model removes the excess at a finite rate, so its gas
+//    is above saturation wherever liquid forms. It is judged instead on the
+//    gas measure at the end of each step (the last logged time), against
+//    kSupersaturationCondensing: the gas still above saturation then means
+//    the condensation rate does not keep up. The reported per-cycle measures
+//    supersaturation_gas and supersaturation_wall still cover every
+//    component.
 //  * LIQUID_HOLDUP: the liquid hold-up on the solid (condensation.holdup)
 //    grew past what the model can carry: it does not drain, does not reduce
 //    the gas void and does not block adsorption. Two measures over the
@@ -158,6 +167,11 @@ namespace adsim {
     static constexpr double kReactionStiffStep = 1e-4;    // accepted step size [s]
     static constexpr long kReactionStiffMinSteps = 100;   // such steps in one cycle step
     static constexpr double kSupersaturation = 1.0;       // relative saturation y P / p_sat [-]
+    // Relative saturation in the gas at the end of a step [-], for a component
+    // whose condensation is modelled (hold-up or wall film on): the model
+    // brings the gas back to saturation, so more than this at the end of a
+    // step means the condensation rate does not keep up.
+    static constexpr double kSupersaturationCondensing = 1.05;
     static constexpr double kLiquidHoldupRatio = 1.0;     // L / L_max [-]
     // Liquid volume fraction of the bed's void, L / rho_L / et [-]. A stated
     // threshold, to be tuned against measured in-bed condensation.
@@ -202,6 +216,11 @@ namespace adsim {
     // and at the wall temperature; NaN when no component can condense.
     double supersaturation_gas = std::numeric_limits<double>::quiet_NaN();
     double supersaturation_wall = std::numeric_limits<double>::quiet_NaN();
+    // SUPERSATURATION for the components whose condensation is modelled
+    // (condensation.holdup or condensation.wall_film on): the largest relative
+    // saturation at the gas temperature at the last logged time of a step;
+    // NaN when no such component can condense.
+    double supersaturation_step_end = std::numeric_limits<double>::quiet_NaN();
     // LIQUID_HOLDUP: the largest L / L_max and the largest liquid volume
     // fraction L / rho_L,sat / et over the packed cells; NaN without a hold-up.
     double liquid_holdup_ratio = std::numeric_limits<double>::quiet_NaN();

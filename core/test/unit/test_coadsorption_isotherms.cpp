@@ -6,11 +6,12 @@
  */
 // The CO2 isotherm kinds whose loading depends on the adsorbed water loading:
 // toth_wadst (Young et al. 2021, Energy Environ. Sci. 14, 5377, Eq. 14) and
-// toth_humid (Stampi-Bombelli, Storione and Mazzotti 2020, Adsorption 26,
+// toth_humid (Stampi-Bombelli, van der Spek and Mazzotti 2020, Adsorption 26,
 // 1183, Eqs. 11-14, corrected 2022).
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -157,6 +158,42 @@ TEST(CoadsorptionIsotherms, HumidDryLimitIsToth2) {
       EXPECT_EQ(Humid(ips, p, T, 0.0), q2) << T << " " << p;
       EXPECT_EQ(Humid(ips, p, T, -1.0), q2);
     }
+}
+
+// Near y = 0 the humid Toth uses y itself in its numerator (the smoothed y~
+// only inside the power): the loading is exactly 0 at y = 0, so a bed in
+// equilibrium with CO2-free gas holds no CO2 and cannot pull the gas below
+// zero (a trace sink that let a long DAC adsorption step report a recovery
+// above 1). It keeps the sign of y below 0, is smooth and increasing through
+// 0, and is unchanged where y~ = y (y > 40 tau = 4e-5).
+TEST(CoadsorptionIsotherms, HumidTothIsZeroAtZeroMoleFraction) {
+  const TothHumidIsothermParameters ips;
+  const double P = 1e5, T = 293.15;
+  for (double q_w : {0.0, 1.0}) {
+    double q0 = 1.0;
+    IsothermFunction::TothHumid(q0, T, P, 0.0, q_w, ips);
+    EXPECT_EQ(q0, 0.0) << "q_w " << q_w;
+
+    double prev = -std::numeric_limits<double>::infinity();
+    for (double y : {-1e-5, -1e-6, -1e-8, 1e-8, 1e-6, 1e-5, 4e-5, 1e-4}) {
+      double q = 0.0;
+      IsothermFunction::TothHumid(q, T, P, y, q_w, ips);
+      EXPECT_TRUE(std::isfinite(q)) << y;
+      EXPECT_EQ(q > 0.0, y > 0.0) << y;
+      EXPECT_GT(q, prev) << "not increasing at y = " << y;
+      prev = q;
+    }
+  }
+  // Toth 2 (q_w = 0) where y~ = y, bit for bit.
+  Toth2IsothermParameters t2;
+  t2.q_sat = ips.q_sat.Get(); t2.x = ips.x.Get(); t2.T_0 = ips.T_0.Get(); t2.b0 = ips.b0.Get();
+  t2.dH0 = ips.dH0.Get(); t2.w0 = ips.w0.Get(); t2.alpha = ips.alpha.Get();
+  for (double y : {5e-5, 4e-4, 0.1}) {
+    double qh = 0.0, q2 = 0.0;
+    IsothermFunction::TothHumid(qh, T, P, y, 0.0, ips);
+    IsothermFunction::Toth2(q2, T, P, y, t2);
+    EXPECT_EQ(qh, q2) << y;
+  }
 }
 
 // Both kinds increase with the CO2 pressure at fixed (T, q_w).

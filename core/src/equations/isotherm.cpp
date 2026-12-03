@@ -1109,8 +1109,15 @@ namespace adsim {
       const double qs = ips.q_sat * std::exp(ips.x * (1 - T / T_0)) / (1.0 - ips.gamma * qw);
       const double b = ips.b0 * std::exp(ips.dH0 / (R * T_0) * (T_0 / T - 1)) * (1.0 + ips.beta * qw);
       const double t = ips.w0 + ips.alpha * (1 - T_0 / T);
+      // The smoothed y~ = softplus(y) keeps the power (b P y~)^t real, but
+      // the linear factor b P y uses y itself: the loading is then exactly 0
+      // at y = 0 and follows the Henry line q_s b P y / (1 + (b P y~)^t)^(1/t)
+      // through it, as the Langmuir kinds do. With b P y~ in the numerator
+      // the isotherm held q > 0 at y = 0 (y~(0) = tau ln 2), so a regenerated
+      // bed drew the gas below y = 0 and the outlet carried a negative trace
+      // flow of the component. Identical for y > 40 tau, where y~ = y.
       const double bp = b * P * softplus(yi, kSoftplusTau);
-      return qs * bp / safe_pow(1 + safe_pow(bp, t), 1 / t);
+      return qs * (b * P * yi) / safe_pow(1 + safe_pow(bp, t), 1 / t);
     }
 
 

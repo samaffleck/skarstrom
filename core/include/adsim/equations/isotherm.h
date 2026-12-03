@@ -221,7 +221,7 @@ namespace adsim {
   public:
     ExpressionParam A1{4.0};        // [mol/kg]
     ExpressionParam A2{-0.6};       // [-]
-    ExpressionParam B1{3.6e-4};     // [1/bar]
+    ExpressionParam B1{3.6e-9};     // [1/Pa] (b_i = B1 exp(B2/RT) multiplies the partial pressure in Pa)
     ExpressionParam B2{15.0e3};     // [J/mol]
     ExpressionParam C1{1.0};        // [-]
     ExpressionParam C2{0.0};        // [-]
@@ -548,10 +548,12 @@ namespace adsim {
     }
   };
 
-  // Humid Toth of Stampi-Bombelli, Storione and Mazzotti (2020), "On
-  // comparing packed beds and monoliths for CO2 capture from air through
-  // experiments, theory, and modeling", Adsorption 26, 1183-1197 (corrected
-  // 2022), Eqs. 11-14: the temperature-dependent Toth of toth_2 (same names)
+  // Humid Toth of Stampi-Bombelli, van der Spek and Mazzotti (2020),
+  // "Analysis of direct capture of CO2 from ambient air via steam-assisted
+  // temperature-vacuum swing adsorption", Adsorption 26, 1183-1197,
+  // doi:10.1007/s10450-020-00249-w (correction: Adsorption 28 (2022) 105,
+  // doi:10.1007/s10450-021-00351-7), Eqs. 11-14: the temperature-dependent
+  // Toth of toth_2 (same names)
   //   q = n_s b p / (1 + (b p)^t)^(1 / t),
   //   n_s = q_sat exp(x (1 - T / T_0)) / (1 - gamma q_w),
   //   b   = b0 exp(dH0 / (R T_0) (T_0 / T - 1)) (1 + beta q_w),
