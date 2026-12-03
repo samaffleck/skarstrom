@@ -102,8 +102,9 @@ namespace adsim {
     // (EquationLog::SaveToFile): the written rows are decimated to about this
     // many, the first and last row of every step always included. It does not
     // limit the in-memory log, which records every accepted solver step (the
-    // mass-balance check and the profiles use that resolution) up to the memory
-    // budget kMaxEquationLogBytesPerStep (log.h). The solver also logs at least
+    // profiles use that resolution; the mass-balance check's face-flux
+    // integrals are accumulated over every point as it is logged) up to the
+    // memory budget kMaxEquationLogBytesPerStep (log.h). The solver also logs at least
     // this many points per step: when one solver step is longer than
     // step_time / max_log_points_per_step_, fill-in points are interpolated
     // inside it. <= 0 writes every row and adds no fill-in points.
