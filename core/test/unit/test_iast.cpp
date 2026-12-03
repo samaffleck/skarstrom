@@ -16,8 +16,10 @@
 //  * the solve: the pure limit, the classic identity (equal-capacity Langmuir
 //    IAST == extended Langmuir), a binary against a brute-force bisection,
 //    the Raoult / Gibbs relations in a ternary with an inert and an absent
-//    component, the warm start, the anchored Redlich-Peterson integral, the trace continuation of a steep Sips term
-//    and vanishing (subnormal) mole fractions;
+//    component, the warm start, the anchored Redlich-Peterson integral, the
+//    trace continuation of a steep Sips term and of steep dual-site Sips sites
+//    and Freundlich terms, the Freundlich exponent floor, and vanishing
+//    (subnormal) mole fractions;
 //  * the deck: the mixing rule in the registry, in a save / load round trip,
 //    the old-deck default, the deck warning, and a breakthrough run under IAST
 //    that reproduces the extended-Langmuir run with equal capacities.
@@ -582,6 +584,99 @@ TEST(Iast, SteepSipsTermIsContinuedBelowATraceMoleFraction) {
   }
 }
 
+namespace {
+
+// The checks of a trace continuation below y0 = kIastTraceY0 (iast.cpp) for
+// a steep pure isotherm `a` mixed with a Langmuir component and an inert: the
+// loading stays bounded and C1 at trace mole fractions, and the solve is exact
+// IAST above y0.
+void CheckTraceContinuation(IIsotherm* a) {
+  constexpr double kY0 = 1e-4;  // kIastTraceY0 in iast.cpp
+  auto b = Make(IsothermType::SINGLE_SITE_LANGMUIR_P, {{"m1", 4.0}, {"b1", 5e-6}, {"q1", 0.0}});
+  auto inert = Make(IsothermType::INERT);
+  std::vector<IIsotherm*> isos{a, b.get(), inert.get()};
+  std::vector<std::string> names(3, kComp);
+  const double T = 298.0, P = 1e6;
+  auto solve = [&](double ya, double yb) {
+    std::vector<double> q;
+    EXPECT_TRUE(EvalIastMixture(isos, names, T, P, {ya, yb, 1.0 - ya - yb}, q).converged) << ya << " " << yb;
+    return q;
+  };
+
+  // Bounded with b at a trace level, and smooth through y_a = 0.
+  EXPECT_LT(std::abs(solve(-1e-14, 1e-12)[0]), 1e-6);
+  const double h = 1e-12;
+  const auto minus = solve(-h, 0.5), zero = solve(0.0, 0.5), plus = solve(h, 0.5);
+  EXPECT_LT(minus[0], 0.0);
+  EXPECT_EQ(zero[0], 0.0);
+  const double slope_left = (zero[0] - minus[0]) / h, slope_right = (plus[0] - zero[0]) / h;
+  EXPECT_NEAR(slope_left, slope_right, 1e-4 * slope_right);
+
+  // Nothing else in the gas: a finite Henry slope.
+  EXPECT_NEAR(solve(2e-16, 0.0)[0] / solve(1e-16, 0.0)[0], 2.0, 1e-4);
+
+  // Alone in an inert: C1 at y0 and the engine isotherm above it.
+  const double e = 1e-7;
+  const double q_lo = solve(kY0 * (1 - e), 0.0)[0], q_0 = solve(kY0, 0.0)[0], q_hi = solve(kY0 * (1 + e), 0.0)[0];
+  EXPECT_NEAR(q_lo, q_0, 1e-6 * q_0);
+  EXPECT_NEAR((q_0 - q_lo) / (kY0 * e), (q_hi - q_0) / (kY0 * e), 1e-3 * (q_hi - q_0) / (kY0 * e));
+  EXPECT_DOUBLE_EQ(q_hi, EvalIsotherm(a, kComp, T, P, kY0 * (1 + e)));
+
+  // Above y0, exact IAST over the uncontinued isotherms.
+  const PureIsotherm pa = PreparePureIsotherm(a, kComp, T), pb = PreparePureIsotherm(b.get(), kComp, T);
+  for (double ya : {kY0 * 1.01, 1e-3, 0.1, 0.5}) {
+    const double yb = 0.4;
+    const auto q = solve(ya, yb);
+    const double qT = q[0] + q[1], xa = q[0] / qT, xb = q[1] / qT;
+    const double Pa = ya * P / xa, Pb = yb * P / xb;
+    EXPECT_NEAR(ReducedSpreadingPressure(pa, Pa), ReducedSpreadingPressure(pb, Pb),
+                1e-10 * ReducedSpreadingPressure(pb, Pb)) << ya;
+    EXPECT_NEAR(1.0 / qT, xa / PureLoading(pa, Pa) + xb / PureLoading(pb, Pb), 1e-10 / qT) << ya;
+  }
+}
+
+}  // namespace
+
+// Dual-site Sips with a site exponent below 1: each such site is continued
+// below y0 as the Sips term above.
+TEST(Iast, SteepDualSiteSipsSitesAreContinuedBelowATraceMoleFraction) {
+  for (const auto& [v1, v2] : std::vector<std::pair<double, double>>{{2.35, 0.9}, {1.6, 2.5}}) {
+    SCOPED_TRACE(std::to_string(v1) + " " + std::to_string(v2));
+    // Site exponents n = 1 / v: one or both sites steep.
+    auto a = Make(IsothermType::DUAL_SITE_SIPS, {{"q_sat1", 3.0}, {"b1", 4e-5}, {"v1", v1},
+                                                 {"q_sat2", 1.5}, {"b2", 2e-6}, {"v2", v2}});
+    CheckTraceContinuation(a.get());
+  }
+}
+
+// Freundlich with n < 1 (v > 1): a Langmuir-plus-Henry continuation below y0
+// that keeps the spreading pressure at y0 exact.
+TEST(Iast, SteepFreundlichTermIsContinuedBelowATraceMoleFraction) {
+  for (double v : {1.05, 2.0, 3.0, 4.9}) {
+    SCOPED_TRACE(v);
+    auto a = Make(IsothermType::FREUNDLICH, {{"a", 1e-5}, {"v", v}});
+    CheckTraceContinuation(a.get());
+  }
+}
+
+// Below the floor (n < 0.2) IAST refuses a Freundlich isotherm: a throw where
+// the solve resolves it, and a deck-check error.
+TEST(Iast, FreundlichExponentBelowTheFloorIsRefused) {
+  auto steep = Make(IsothermType::FREUNDLICH, {{"a", 1e-5}, {"v", 6.0}});
+  auto ok = Make(IsothermType::FREUNDLICH, {{"a", 1e-5}, {"v", 4.0}});
+  EXPECT_THROW(ResolvePureIsotherm(steep.get(), kComp), std::invalid_argument);
+  EXPECT_NO_THROW(ResolvePureIsotherm(ok.get(), kComp));
+  auto steep_c = Make(IsothermType::FREUNDLICH_C, {{"K_f", 1e-2}, {"n", 0.1}});
+  auto ok_c = Make(IsothermType::FREUNDLICH_C, {{"K_f", 1e-2}, {"n", 0.25}});
+  EXPECT_THROW(ResolvePureIsotherm(steep_c.get(), kComp), std::invalid_argument);
+  EXPECT_NO_THROW(ResolvePureIsotherm(ok_c.get(), kComp));
+  try {
+    ResolvePureIsotherm(steep.get(), kComp);
+  } catch (const std::invalid_argument& e) {
+    EXPECT_NE(std::string(e.what()).find("Sips"), std::string::npos) << e.what();
+  }
+}
+
 // The solve integrates the Redlich-Peterson spreading pressure from a per-
 // component anchor (iast.cpp); its result must satisfy IAST with the full
 // quadrature to roundoff, along a sweep that warm-starts like a cell does.
@@ -810,6 +905,24 @@ TEST(IastDeck, WarnsWhenIastIsCombinedWithACompetitiveKind) {
   Breakthrough none;
   BuildBreakthrough(none, "extended_single_site_langmuir_p", "none");
   EXPECT_TRUE(MixingRuleWarnings(none.sim.Data().adsorbent_directory, none.sim.Data().fluid).empty());
+}
+
+TEST(IastDeck, CheckRejectsAFreundlichExponentBelowTheFloor) {
+  for (const auto& [v, rejected] : std::vector<std::pair<double, bool>>{{6.0, true}, {2.0, false}}) {
+    Breakthrough b;
+    BuildBreakthrough(b, "single_site_langmuir_p", "iast");
+    build::SetIsotherm(b.sim.Data(), b.ads, "freundlich", {"CarbonDioxide", "Nitrogen"});
+    b.sim.RefreshParameters();
+    for (const std::string comp : {"CarbonDioxide", "Nitrogen"}) {
+      b.sim.SetParameter("adsorbent[13X].isotherm[" + comp + "].a", 1e-5);
+      b.sim.SetParameter("adsorbent[13X].isotherm[" + comp + "].v", v);
+    }
+    std::string error;
+    const bool ok = b.sim.Check(error);
+    EXPECT_EQ(ok, !rejected) << v << ": " << error;
+    EXPECT_EQ(error.find("below 0.2") != std::string::npos, rejected) << error;
+    if (rejected) EXPECT_NE(error.find("IAST mixing rule"), std::string::npos) << error;
+  }
 }
 
 // The end-to-end check: with equal saturation capacities IAST over Langmuir is
