@@ -1,2 +1,0 @@
-### Added — deck view: the stored sensitivity study's inputs and outputs
-- The deck view's `sensitivity` node gives the stored study's `inputs` (registry path, distribution and its numbers), `outputs` (`Component.kpi` names) and `settings` (the registry text sets applied to every run), next to its registry `values`. The schema (`DeckViewSchema()`) describes them (`SensitivityStudy`, `SensitivityInput`, `SensitivitySetting`). A front end can show the study from the view alone.

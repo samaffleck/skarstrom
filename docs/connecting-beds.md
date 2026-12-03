@@ -25,6 +25,10 @@ At the end of a run, the warning **Connection pressure** (`settings.warn_connect
 
 When the **Connection pressure** warning reports such flow, the results of that connection are not physical. Model the transfer with a pressure-driven connection instead: a [valve stream on each side](pressure-equalization.md), as in `Perez2019_CaseStudy_Base_LPP`. Each valve then passes gas from the higher to the lower pressure by its own law, and the flow stops when the pressures meet.
 
+### Composition through a connection
+
+The connected inlet takes in the gas that its partner logged: the bed-end composition of the partner's outlet at the same step-relative time. The logged mole fractions keep their sign. A component that is absent from the cycle can sit at solver noise of either sign at a bed end, and the partner's component flow keeps that signed value. Before 0.19 the log clipped negative values at zero, so the receiving bed took in only the positive half of the noise and an absent component crept up from cycle to cycle, at the level of the integrator tolerance. A logged mole fraction can therefore be slightly negative, at round-off or tolerance level.
+
 ## Making a connection
 
 Connections are stored in the deck with the cycle (each connected endpoint carries a pair id).

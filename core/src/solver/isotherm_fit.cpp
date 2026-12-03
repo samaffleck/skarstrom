@@ -63,7 +63,7 @@ std::vector<Point> ConcentrationBasisPoints(IsothermType type, const std::vector
 
 bool PointUsable(const Point& p) {
   return std::isfinite(p.P) && std::isfinite(p.q) && std::isfinite(p.T) && std::isfinite(p.y) &&
-         std::isfinite(p.q_w) &&
+         std::isfinite(p.q_w) && std::isfinite(p.x_w) &&
          p.P >= 0.0 && p.T > 0.0 && p.y > 0.0;
 }
 DataSummary Summarise(const std::vector<Point>& pts) {
@@ -560,6 +560,57 @@ bool DefaultSpecs(IsothermType type, const std::vector<Point>& pts,
       }
       break;
     }
+    case T::TOTH_CATSO: {
+      // Fitted as the paper does (Grossmann et al. 2025, Sect. 2.3): the dry
+      // Toth from data at x_w = 0, the wet Toth from data at x_w > 0. The
+      // water parameters come from the single-component water isotherm and
+      // are held. A block without data is held at the values the caller gives.
+      bool has_dry = false, has_wet = false;
+      for (const auto& p : pts) {
+        if (!PointUsable(p)) continue;
+        if (p.x_w > 0.0) has_wet = true;
+        else has_dry = true;
+      }
+      const Model defaults(type);
+      auto hold = [&](size_t from, size_t to, const std::string& note) {
+        for (size_t i = from; i < to; ++i) {
+          ParamSpec& p = out[i];
+          p.value = defaults.Get(p.name);
+          p.fixed = true;
+          p.note = note;
+          p.pair_energy.clear();
+          p.lower = std::min(p.lower, p.value);
+          p.upper = std::max(p.upper, p.value);
+        }
+      };
+      auto site = [&](const char* sfx) {
+        const std::string n = sfx;
+        reference_t(("T_0_" + n).c_str());
+        const std::string names[] = {"q_s0_" + n, "chi_" + n, "b0_" + n, "dH_" + n, "t0_" + n, "alpha_" + n};
+        capacity(names[0].c_str(), 0.01);
+        tdep(names[1].c_str(), -20.0, 20.0);
+        affinity(names[2].c_str(), nullptr, false);
+        out.back().note = "affinity at T_0";
+        energy(names[3].c_str());
+        out.back().upper = 3.0e5;  // chemisorption on amines: up to ~2e5 J/mol
+        if (multi_t) out.back().value = 6.0e4;
+        exponent(names[4].c_str(), 0.01, 2.0, 0.5);
+        tdep(names[5].c_str(), -20.0, 20.0);
+      };
+      site("dry");
+      const size_t wet_from = out.size();
+      if (!has_dry) hold(0, wet_from, "no dry data (x_w = 0): held; set it to the dry fit's value");
+      site("wet");
+      const size_t water_from = out.size();
+      if (!has_wet) hold(wet_from, water_from, "no humid data (x_w > 0): held; fit it from data at a known relative humidity");
+      for (const char* name : {"b_H2O", "K", "x_m", "S"}) {
+        ParamSpec p;
+        p.name = name;
+        out.push_back(p);
+      }
+      hold(water_from, out.size(), "from the single-component water isotherm (Grossmann et al. 2025): held");
+      break;
+    }
     default:
       err = std::string("no default fit set-up for isotherm kind '") + IsothermKindString(type) +
             "'; supply every parameter with bounds";
@@ -740,7 +791,7 @@ FitResult Fit(IsothermType type, const std::vector<Point>& points_in,
     double sse = 0.0;
     for (int i = 0; i < n; ++i) {
       const Point& pt = pts[static_cast<size_t>(i)];
-      r(i) = model.Eval(pt.T, pt.P, pt.y, pt.q_w) - pt.q;
+      r(i) = model.Eval(pt.T, pt.P, pt.y, pt.q_w, pt.x_w) - pt.q;
       sse += r(i) * r(i);
     }
     sse = std::isfinite(sse) ? std::min(sse, bad) : bad;
@@ -840,7 +891,7 @@ FitResult Fit(IsothermType type, const std::vector<Point>& points_in,
   res.q_fit.resize(pts.size());
   double sse = 0.0;
   for (size_t i = 0; i < pts.size(); ++i) {
-    res.q_fit[i] = model.Eval(pts[i].T, pts[i].P, pts[i].y, pts[i].q_w);
+    res.q_fit[i] = model.Eval(pts[i].T, pts[i].P, pts[i].y, pts[i].q_w, pts[i].x_w);
     const double r = res.q_fit[i] - pts[i].q;
     sse += r * r;
   }
@@ -863,10 +914,10 @@ FitResult Fit(IsothermType type, const std::vector<Point>& points_in,
       const double h = std::max(std::abs(t0) * 1e-6, 1e-12);
       model.Set(nm, t0 + h);
       std::vector<double> up(pts.size());
-      for (size_t i = 0; i < pts.size(); ++i) up[i] = model.Eval(pts[i].T, pts[i].P, pts[i].y, pts[i].q_w);
+      for (size_t i = 0; i < pts.size(); ++i) up[i] = model.Eval(pts[i].T, pts[i].P, pts[i].y, pts[i].q_w, pts[i].x_w);
       model.Set(nm, t0 - h);
       for (size_t i = 0; i < pts.size(); ++i) {
-        const double d = (up[i] - model.Eval(pts[i].T, pts[i].P, pts[i].y, pts[i].q_w)) / (2.0 * h);
+        const double d = (up[i] - model.Eval(pts[i].T, pts[i].P, pts[i].y, pts[i].q_w, pts[i].x_w)) / (2.0 * h);
         J(static_cast<long>(i), k) = d;
         if (!std::isfinite(d)) finite = false;
       }
@@ -930,7 +981,7 @@ bool Evaluate(IsothermType type, const std::vector<std::pair<std::string, double
     if (!m.Set(nm, v)) { err = "unknown parameter '" + nm + "' for this isotherm kind"; return false; }
   }
   q.resize(pts.size());
-  for (size_t i = 0; i < pts.size(); ++i) q[i] = m.Eval(pts[i].T, pts[i].P, pts[i].y, pts[i].q_w);
+  for (size_t i = 0; i < pts.size(); ++i) q[i] = m.Eval(pts[i].T, pts[i].P, pts[i].y, pts[i].q_w, pts[i].x_w);
   return true;
 }
 

@@ -16,6 +16,7 @@
 // Slow tier (ADSIM_SLOW_TESTS): 20 cycles of the shipped deck.
 
 #include <algorithm>
+#include <cstdio>
 #include <string>
 
 #include "adsim/simulation.h"
@@ -33,6 +34,7 @@ namespace adsim {
     sim.Data().settings.css.method_ = CSSMethod::NONE;
 
     double y_max = 0.0;  // water at the top of the bed, as the LPP stream logs it
+    double y_min = 0.0;
     RunOptions run;
     run.cycles = 20;
     run.on_message = [](LogLevel, const std::string&) {};
@@ -42,12 +44,13 @@ namespace adsim {
         if (!e.stream || !e.stream->connection_.IsConnected()) continue;
         const auto it = e.data->mole_fraction_boundary_.find("Water");
         if (it != e.data->mole_fraction_boundary_.end())
-          for (double y : it->second) y_max = std::max(y_max, y);
+          for (double y : it->second) { y_max = std::max(y_max, y); y_min = std::min(y_min, y); }
       }
       return true;
     };
     const RunResult result = sim.Run(run);
     ASSERT_TRUE(result.Ok()) << result.message;
+    std::printf("[lpp trace] %d cycles: logged water at the LPP stream, max %.3e, min %.3e\n", run.cycles, y_max, y_min);
     // Below the integrator's relative tolerance: the trace is solver noise.
     const double reltol = sim.Data().settings.reltol.Get();
     EXPECT_LE(y_max, reltol) << "the water trace grew to " << y_max;

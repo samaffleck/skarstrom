@@ -33,6 +33,7 @@
 #include "adsim/objects/deck_builder.h"
 #include "adsim/objects/deck_edit.h"
 #include "adsim/objects/deck_view.h"
+#include "adsim/objects/profile_samples.h"
 #include "adsim/objects/manifests.h"
 #include "adsim/objects/model_kinds.h"
 #include "adsim/solver/calibration.h"
@@ -92,7 +93,8 @@ adsim::IsothermType ParseIsothermKind(const std::string& kind) {
 
 std::vector<adsim::isofit::Point> MakePoints(const std::vector<double>& P, const std::vector<double>& q,
                                                   const std::vector<double>& T, const std::vector<double>& y,
-                                                  const std::vector<double>& q_w = {}) {
+                                                  const std::vector<double>& q_w = {},
+                                                  const std::vector<double>& x_w = {}) {
   const size_t n = P.size();
   if (!q.empty() && q.size() != n) throw py::value_error("pressure and loading must have the same length");
   if (T.size() != n && T.size() != 1) throw py::value_error("temperature must be a scalar or match pressure");
@@ -100,6 +102,8 @@ std::vector<adsim::isofit::Point> MakePoints(const std::vector<double>& P, const
     throw py::value_error("mole_fraction must be a scalar or match pressure");
   if (!q_w.empty() && q_w.size() != n && q_w.size() != 1)
     throw py::value_error("water_loading must be a scalar or match pressure");
+  if (!x_w.empty() && x_w.size() != n && x_w.size() != 1)
+    throw py::value_error("relative_humidity must be a scalar or match pressure");
   std::vector<adsim::isofit::Point> pts(n);
   for (size_t i = 0; i < n; ++i) {
     pts[i].P = P[i];
@@ -107,6 +111,7 @@ std::vector<adsim::isofit::Point> MakePoints(const std::vector<double>& P, const
     pts[i].T = T.size() == 1 ? T[0] : T[i];
     pts[i].y = y.empty() ? 1.0 : (y.size() == 1 ? y[0] : y[i]);
     pts[i].q_w = q_w.empty() ? 0.0 : (q_w.size() == 1 ? q_w[0] : q_w[i]);
+    pts[i].x_w = x_w.empty() ? 0.0 : (x_w.size() == 1 ? x_w[0] : x_w[i]);
   }
   return pts;
 }
@@ -1525,6 +1530,7 @@ PYBIND11_MODULE(_core, m) {
         else if (op == "set_valve_law") b::SetValveLaw(d, id(0), str(1));
         else if (op == "connect") b::Connect(d, id(0), id(1));
         else if (op == "set_energy_source") b::SetEnergySource(d, id(0), id(1), args[2].cast<bool>());
+        else if (op == "set_heating_medium") b::SetHeatingMedium(d, id(0), args[1].cast<bool>(), str(2));
         else if (op == "set_kpi")
           b::SetKPI(d, str(0), args[1].cast<std::vector<size_t>>(), args[2].cast<std::vector<size_t>>(),
                     args.size() > 3 ? args[3].cast<std::vector<size_t>>() : std::vector<size_t>{});
@@ -1746,6 +1752,28 @@ PYBIND11_MODULE(_core, m) {
         o.pretty = pretty;
         return adsim::DeckView(s.Data(), o);
       }, py::arg("pretty") = false)
+      // One endpoint profile sampled over its step (objects/profile_samples.h).
+      .def("profile_samples", [](adsim::Simulation& s, size_t endpoint, const std::string& target, int n,
+                                 std::optional<double> start_pressure) {
+        adsim::ProfileTarget t;
+        if (target == "pressure") t = adsim::ProfileTarget::Pressure;
+        else if (target == "flow") t = adsim::ProfileTarget::Flow;
+        else if (target == "temperature") t = adsim::ProfileTarget::Temperature;
+        else throw py::value_error("profile target must be pressure, flow or temperature, not '" + target + "'");
+        s.Data().EvaluateAllExpressions();
+        const adsim::ProfileSamples p = adsim::SampleProfile(s.Data(), endpoint, t, n, start_pressure);
+        if (!p.ok) throw py::value_error(p.message);
+        py::dict d;
+        d["kind"] = p.kind;
+        d["unit"] = p.unit;
+        d["step_time"] = p.step_time;
+        d["start_value"] = p.start_value;
+        d["start_from_bed"] = p.start_from_bed;
+        d["time"] = p.time;
+        d["value"] = p.value;
+        return d;
+      }, py::arg("endpoint"), py::arg("target") = "pressure", py::arg("n") = 101,
+         py::arg("start_pressure") = py::none())
       .def("describe", [](adsim::Simulation& s) {
         namespace b = adsim::build;
         using namespace adsim;
@@ -1841,6 +1869,8 @@ PYBIND11_MODULE(_core, m) {
             rx["key_component"] = r.effectiveness_.key_component_;
             if (r.effectiveness_.mode_ == EffectivenessMode::DustyGas)
               rx["viscous_flow"] = r.effectiveness_.viscous_flow_;
+            if (r.effectiveness_.external_film_ != ExternalFilm::None)
+              rx["external_film"] = std::string(ExternalFilmString(r.effectiveness_.external_film_));
             rx["step_scope"] = std::string(r.step_scope_ == StepScope::Listed ? "listed" : "all");
             rx["steps"] = r.steps_;
             const auto* lhhw = r.rate_ ? dynamic_cast<const LhhwRate*>(r.rate_.get()) : nullptr;
@@ -2160,6 +2190,7 @@ PYBIND11_MODULE(_core, m) {
     d["message"] = c.message;
     return d;
   }, py::arg("unit"), py::arg("category") = "");
+  m.def("unit_display", &adsim::UnitDisplay, py::arg("unit"));
 
   m.def("bulk_variables", &adsim::BulkVariableNames);
   m.def("component_variables", &adsim::ComponentVariableNames);
@@ -2208,12 +2239,14 @@ PYBIND11_MODULE(_core, m) {
   // `component`: the fluid (CoolProp name) whose saturation pressure the GAB
   // kinds use; empty means water. Other kinds ignore it. `water_loading`
   // [mol/kg]: the adsorbed water loading the water-coupled kinds read
-  // (empty: 0, dry).
+  // (empty: 0, dry). `relative_humidity` [-]: the gas relative humidity of
+  // water toth_catso reads (empty: 0, dry).
   m.def("evaluate_isotherm", [](const std::string& kind, const std::map<std::string, double>& params,
                                 const std::vector<double>& pressure, const std::vector<double>& temperature,
                                 const std::vector<double>& mole_fraction, const std::string& component,
-                                const std::vector<double>& water_loading) {
-    const auto pts = MakePoints(pressure, {}, temperature, mole_fraction, water_loading);
+                                const std::vector<double>& water_loading,
+                                const std::vector<double>& relative_humidity) {
+    const auto pts = MakePoints(pressure, {}, temperature, mole_fraction, water_loading, relative_humidity);
     std::vector<std::pair<std::string, double>> values(params.begin(), params.end());
     std::vector<double> q;
     std::string err;
@@ -2221,7 +2254,7 @@ PYBIND11_MODULE(_core, m) {
     return ToArray(q);
   }, py::arg("kind"), py::arg("params"), py::arg("pressure"), py::arg("temperature"),
      py::arg("mole_fraction") = std::vector<double>{}, py::arg("component") = std::string(),
-     py::arg("water_loading") = std::vector<double>{});
+     py::arg("water_loading") = std::vector<double>{}, py::arg("relative_humidity") = std::vector<double>{});
   // IAST mixture loadings from several pure (kind, params) isotherms at one
   // (T, P, y): the engine's adsim/equations/iast.h.
   m.def("evaluate_iast", [](const std::vector<std::string>& kinds,
@@ -2262,8 +2295,9 @@ PYBIND11_MODULE(_core, m) {
      py::arg("components") = std::vector<std::string>{});
   m.def("default_fit_specs", [](const std::string& kind, const std::vector<double>& pressure,
                                 const std::vector<double>& loading, const std::vector<double>& temperature,
-                                const std::vector<double>& water_loading) {
-    const auto pts = MakePoints(pressure, loading, temperature, {}, water_loading);
+                                const std::vector<double>& water_loading,
+                                const std::vector<double>& relative_humidity) {
+    const auto pts = MakePoints(pressure, loading, temperature, {}, water_loading, relative_humidity);
     std::vector<adsim::isofit::ParamSpec> specs;
     double t_ref = 0.0;
     std::string err;
@@ -2273,14 +2307,15 @@ PYBIND11_MODULE(_core, m) {
     for (const auto& s : specs) out.append(SpecToDict(s));
     return py::make_tuple(out, t_ref);
   }, py::arg("kind"), py::arg("pressure"), py::arg("loading"), py::arg("temperature"),
-     py::arg("water_loading") = std::vector<double>{});
+     py::arg("water_loading") = std::vector<double>{}, py::arg("relative_humidity") = std::vector<double>{});
   m.def("fit_isotherm", [](const std::string& kind, const std::vector<double>& pressure,
                            const std::vector<double>& loading, const std::vector<double>& temperature,
                            const std::vector<double>& mole_fraction, py::object specs_in, double t_ref,
                            int max_global_evals, const std::string& component,
-                           const std::vector<double>& water_loading) {
+                           const std::vector<double>& water_loading,
+                           const std::vector<double>& relative_humidity) {
     const auto type = ParseIsothermKind(kind);
-    const auto pts = MakePoints(pressure, loading, temperature, mole_fraction, water_loading);
+    const auto pts = MakePoints(pressure, loading, temperature, mole_fraction, water_loading, relative_humidity);
     std::vector<adsim::isofit::ParamSpec> specs;
     if (specs_in.is_none()) {
       std::string err;
@@ -2325,7 +2360,7 @@ PYBIND11_MODULE(_core, m) {
   }, py::arg("kind"), py::arg("pressure"), py::arg("loading"), py::arg("temperature"),
      py::arg("mole_fraction") = std::vector<double>{}, py::arg("specs") = py::none(), py::arg("t_ref") = 0.0,
      py::arg("max_global_evals") = 0, py::arg("component") = std::string(),
-     py::arg("water_loading") = std::vector<double>{});
+     py::arg("water_loading") = std::vector<double>{}, py::arg("relative_humidity") = std::vector<double>{});
 
   m.def("sensitivity_morris_plan", [](const py::list& inputs, int trajectories, int levels, std::uint64_t seed) {
     return PlanToDict(sa::MorrisPlan(InputsFromList(inputs), trajectories, levels, seed));

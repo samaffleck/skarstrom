@@ -1210,12 +1210,12 @@
                                             "value": 0.018696892239784415
                                         },
                                         {
-                                            "key": "Nitrogen",
-                                            "value": 0.9802731828231946
-                                        },
-                                        {
                                             "key": "Helium",
                                             "value": 0.0010299249370209706
+                                        },
+                                        {
+                                            "key": "Nitrogen",
+                                            "value": 0.9802731828231946
                                         }
                                     ],
                                     "Source_Cycle_Index": 0
@@ -1302,16 +1302,16 @@
                                                         "Average_Temperature": 296.55,
                                                         "Average_Mole_Fraction": [
                                                             {
+                                                                "key": "CarbonDioxide",
+                                                                "value": 0.05
+                                                            },
+                                                            {
                                                                 "key": "Helium",
                                                                 "value": 0.0
                                                             },
                                                             {
                                                                 "key": "Nitrogen",
                                                                 "value": 0.95
-                                                            },
-                                                            {
-                                                                "key": "CarbonDioxide",
-                                                                "value": 0.05
                                                             }
                                                         ],
                                                         "Source_Cycle_Index": 0

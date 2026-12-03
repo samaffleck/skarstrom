@@ -1,4 +1,0 @@
-### Changed — IAST with Toth and Redlich–Peterson isotherms is about 10× faster
-- The Toth and Toth 2 spreading pressure is now an incomplete-beta series instead of a 48-node quadrature. It is accurate to a few units in the last place. The former quadrature lost up to 1e-6 at high loadings, where it took the isotherm as linear below 1e-10 P.
-- Inside one IAST solve, a Redlich–Peterson spreading pressure is integrated from the last point it evaluated. The full quadrature is no longer redone at every Newton step. The result is the same to round-off.
-- Perez 2019 A with Toth isotherms under IAST: 0.70 ms per residual evaluation instead of about 8.6 ms. One IAST solve with two Toth components: 5 µs instead of 47 µs. The loadings agree with the former code to 1e-13 relative in the usual range. (#162)

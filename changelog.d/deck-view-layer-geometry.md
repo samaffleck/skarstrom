@@ -1,3 +1,0 @@
-### Added — deck view and model kinds: packed-layer geometry, packed-only closures
-- A packed layer's `derived` list in the deck view gives its bed void fraction (`open_frontal_area`), hydraulic diameter (4 eb / a_v), particle surface per bed volume (`specific_surface`) and particle radius (`diffusion_length`), from the code the solver uses. Before, the list was empty for a packed layer.
-- The model-kind manifest (`ModelKindManifest()`, `sk.model_kinds()`) gives `layer_kinds: ["packed"]` on the momentum kinds, which a structured layer does not use, and a `film_correlation` entry: the packed film correlations with their labels and `layer_kinds`. A front end can filter all its layer pickers from the engine.

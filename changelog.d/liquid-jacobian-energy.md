@@ -1,3 +1,0 @@
-### Fixed — liquid decks: Jacobian activity floor and stored energy
-- On a liquid deck, the banded Jacobian's floor for a reaction column with a negative power now uses the liquid equation of state: kMin v, the floor the residual clips the liquid concentration at. It used the gas law, kMin R T / P, which is about 1400 times larger at 1 bar and 298 K. Gas decks are unchanged.
-- The stored energy of a liquid in the cycle energy balance (ENERGY_BALANCE) uses the exact enthalpy of the weakly compressible liquid, h = ∫Cp dT + v0 [(1 − aP T0)(P − P0) − bT (P − P0)² / 2]. The earlier form, v (1 − aP T)(P − P0), was first order only: a closed water bed heated by 20 K (115 bar) closed to 1.4e-4, and now closes to 1e-9. Gas decks are unchanged.

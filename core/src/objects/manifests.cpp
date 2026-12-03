@@ -7,6 +7,7 @@
 #include "adsim/objects/manifests.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <limits>
 #include <filesystem>
@@ -279,6 +280,45 @@ namespace adsim {
       return units;
     }
 
+    // Unit categories of the manifest that are not user-variable categories
+    // (UnitCategory): the units of isotherm and rate parameters, power and
+    // the productivity KPIs. Each is known by its dimension; a unit of that
+    // dimension the parser places in no UnitCategory (Custom) is in it.
+    // productivity_mass has the dimension of inverse_time: CheckUnit gives
+    // inverse_time for its units, and accepts them for either key.
+    struct ExtraCategory {
+      std::string key;
+      std::string name;
+      std::string si_unit;
+      Dimension dimension;
+      std::vector<std::string> units;  // suggested display units, the SI unit first
+    };
+
+    const std::vector<ExtraCategory>& ExtraCategories() {
+      static const std::vector<ExtraCategory> extra = {
+        {"inverse_pressure", "Inverse pressure", "1/Pa", {1, -1, 2, 0, 0}, {"1/Pa", "1/kPa", "1/bar", "1/atm"}},
+        {"henry_coefficient", "Henry coefficient", "mol/(kg-Pa)", {1, -2, 2, 0, 1},
+         {"mol/(kg-Pa)", "mol/(kg-kPa)", "mol/(kg-bar)", "mmol/(g-bar)"}},
+        {"molar_volume", "Molar volume", "m3/mol", {3, 0, 0, 0, -1}, {"m3/mol", "L/mol", "cm3/mol"}},
+        {"ldf2_rate_constant", "LDF2 rate constant", kLdf2RateConstantUnit, {0, 1, -1, 0, -1},
+         {kLdf2RateConstantUnit, "g/(mol-s)"}},
+        {"molar_heat_capacity", "Molar heat capacity", "J/(mol-K)", {2, 1, -2, -1, -1},
+         {"J/(mol-K)", "kJ/(mol-K)"}},
+        {"power", "Power", "W", {2, 1, -3, 0, 0}, {"W", "kW", "MW"}},
+        {"productivity_mass", "Productivity (per adsorbent mass)", "kg/(kg-s)", {0, 0, -1, 0, 0},
+         {"kg/(kg-s)", "kg/(kg-h)", "kg/(kg-day)"}},
+        {"productivity_volume", "Productivity (per bed volume)", "kg/(m3-s)", {-3, 1, -1, 0, 0},
+         {"kg/(m3-s)", "kg/(m3-h)", "kg/(m3-day)", "kg/(L-h)"}},
+      };
+      return extra;
+    }
+
+    const ExtraCategory* FindExtraCategory(const std::string& key) {
+      for (const auto& c : ExtraCategories())
+        if (c.key == key) return &c;
+      return nullptr;
+    }
+
     bool Interchangeable(const std::string& a, const std::string& b) {
       auto dimensionless = [](const std::string& c) { return c == "dimensionless" || c == "mole_fraction"; };
       auto mass_per_volume = [](const std::string& c) { return c == "density" || c == "mass_concentration"; };
@@ -286,6 +326,89 @@ namespace adsim {
     }
 
   }  // namespace
+
+  std::string UnitDisplay(const std::string& text) {
+    static const char* const kSuperscript[] = {"\xE2\x81\xB0", "\xC2\xB9", "\xC2\xB2", "\xC2\xB3", "\xE2\x81\xB4",
+                                               "\xE2\x81\xB5", "\xE2\x81\xB6", "\xE2\x81\xB7", "\xE2\x81\xB8",
+                                               "\xE2\x81\xB9"};
+    static const std::string kMinusSup = "\xE2\x81\xBB", kDot = "\xC2\xB7", kMicro = "\xC2\xB5", kDeg = "\xC2\xB0";
+    if (text.empty() || text == "-") return text;
+    auto letter = [](char ch) { return std::isalpha(static_cast<unsigned char>(ch)) != 0; };
+    auto digit = [](char ch) { return std::isdigit(static_cast<unsigned char>(ch)) != 0; };
+    // The parser reads everything after a '/' up to the next '/' as the
+    // denominator (W/m2-K = W/(m2 K)); a denominator that is a product gets
+    // its parentheses, so the display reads the same way.
+    std::string t;
+    {
+      std::size_t start = 0;
+      for (bool first = true;; first = false) {
+        const std::size_t slash = text.find('/', start);
+        std::string segment = text.substr(start, slash == std::string::npos ? std::string::npos : slash - start);
+        bool product = false;
+        for (std::size_t j = 1; j + 1 < segment.size() && segment.front() != '('; ++j) {
+          const char ch = segment[j];
+          if ((ch == '-' || ch == '.' || ch == '*' || ch == ' ') && segment[j - 1] != '^' && segment[j - 1] != '*' &&
+              segment[j + 1] != '*' && (letter(segment[j + 1]) || segment[j + 1] == '('))
+            product = true;
+        }
+        t += first ? segment : "/" + (product ? "(" + segment + ")" : segment);
+        if (slash == std::string::npos) break;
+        start = slash + 1;
+      }
+    }
+    std::string out;
+    // Whether the last thing written ends an operand (a symbol, an exponent,
+    // a closing parenthesis), so a following separator is a product.
+    bool after_operand = false;
+    for (std::size_t i = 0; i < t.size();) {
+      const char ch = t[i];
+      // degC / degF -> the degree sign.
+      if (t.compare(i, 3, "deg") == 0 && i + 3 < t.size() && (t[i + 3] == 'C' || t[i + 3] == 'F') &&
+          (i + 4 == t.size() || !letter(t[i + 4])) && (i == 0 || !letter(t[i - 1]))) {
+        out += kDeg;
+        out += t[i + 3];
+        i += 4;
+        after_operand = true;
+        continue;
+      }
+      // The micro prefix u (um, ug, uL, umol, us) at the start of a symbol.
+      if (ch == 'u' && (i == 0 || !letter(t[i - 1])) && i + 1 < t.size() && letter(t[i + 1])) {
+        out += kMicro;
+        ++i;
+        continue;
+      }
+      // An exponent: ^n, ^-n, **n, or digits right after a symbol.
+      std::size_t j = i;
+      bool exponent = false;
+      if (ch == '^') { j = i + 1; exponent = true; }
+      else if (t.compare(i, 2, "**") == 0) { j = i + 2; exponent = true; }
+      else if (digit(ch) && after_operand && i > 0 && letter(t[i - 1])) exponent = true;
+      if (exponent) {
+        std::string sup;
+        if (j < t.size() && t[j] == '-') { sup += kMinusSup; ++j; }
+        std::size_t k = j;
+        while (k < t.size() && digit(t[k])) sup += kSuperscript[t[k++] - '0'];
+        if (k > j) {
+          out += sup;
+          i = k;
+          after_operand = true;
+          continue;
+        }
+      }
+      // A product separator between two operands.
+      if ((ch == '-' || ch == '.' || ch == '*' || ch == ' ') && after_operand && i + 1 < t.size() &&
+          (letter(t[i + 1]) || t[i + 1] == '(')) {
+        out += kDot;
+        ++i;
+        after_operand = false;
+        continue;
+      }
+      out += ch;
+      after_operand = letter(ch) || ch == ')' || ch == '%';
+      ++i;
+    }
+    return out;
+  }
 
   UnitCheck CheckUnit(const std::string& text, const std::string& expected_category) {
     UnitCheck out;
@@ -298,9 +421,17 @@ namespace adsim {
     out.factor = info.factor;
     out.offset = info.offset;
     out.dimension = DimensionName(info.dimension);
-    out.category = build::VariableCategoryKind(UnitCategoryOf(text, info.dimension));
-    if (!expected_category.empty() && expected_category != "custom" &&
-        !Interchangeable(out.category, expected_category)) {
+    const UnitCategory category = UnitCategoryOf(text, info.dimension);
+    out.category = build::VariableCategoryKind(category);
+    if (category == UnitCategory::Custom)
+      for (const auto& c : ExtraCategories())
+        if (c.dimension == info.dimension) {
+          out.category = c.key;
+          break;
+        }
+    const ExtraCategory* extra = FindExtraCategory(expected_category);
+    const bool matches = extra ? extra->dimension == info.dimension : Interchangeable(out.category, expected_category);
+    if (!expected_category.empty() && expected_category != "custom" && !matches) {
       out.message = "'" + text + "' is a unit of " + out.dimension + " (" + out.category + "), not " + expected_category;
       return out;
     }
@@ -317,6 +448,7 @@ namespace adsim {
       const UnitCheck c = CheckUnit(symbol);
       Value u(rapidjson::kObjectType);
       Set(u, "symbol", symbol, a);
+      Set(u, "display", UnitDisplay(symbol), a);
       Set(u, "category", c.category, a);
       Set(u, "dimension", c.dimension, a);
       Set(u, "factor", Num(c.factor), a);
@@ -329,10 +461,27 @@ namespace adsim {
       Value c(rapidjson::kObjectType);
       Set(c, "key", name, a);
       Set(c, "name", UnitCategoryName(category), a);
-      Set(c, "si_unit", category == UnitCategory::Custom ? "" : UnitCategorySymbol(category), a);
+      const std::string si = category == UnitCategory::Custom ? "" : UnitCategorySymbol(category);
+      Set(c, "si_unit", si, a);
+      Set(c, "si_display", UnitDisplay(si), a);
+      Set(c, "variable_category", true, a);
       Value units(rapidjson::kArrayType);
       if (auto it = SuggestedUnits().find(name); it != SuggestedUnits().end())
         for (const auto& symbol : it->second) units.PushBack(unit_entry(symbol), a);
+      Set(c, "units", std::move(units), a);
+      categories.PushBack(c, a);
+    }
+    // The categories of parameter and KPI units that are not user-variable
+    // categories (variable_category false).
+    for (const auto& e : ExtraCategories()) {
+      Value c(rapidjson::kObjectType);
+      Set(c, "key", e.key, a);
+      Set(c, "name", e.name, a);
+      Set(c, "si_unit", e.si_unit, a);
+      Set(c, "si_display", UnitDisplay(e.si_unit), a);
+      Set(c, "variable_category", false, a);
+      Value units(rapidjson::kArrayType);
+      for (const auto& symbol : e.units) units.PushBack(unit_entry(symbol), a);
       Set(c, "units", std::move(units), a);
       categories.PushBack(c, a);
     }

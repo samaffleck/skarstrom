@@ -10,6 +10,7 @@
 #include "adsim/boundary_conditions/step.h"
 #include "adsim/boundary_conditions/boundary_conditions.h"
 #include "adsim/boundary_conditions/boundary_stream.h"
+#include "adsim/boundary_conditions/flow_boundary_value.h"
 #include "adsim/equations/equation.h"
 #include "adsim/objects/compressor.h"
 #include "adsim/solver/cycle.h"
@@ -791,6 +792,52 @@ namespace adsim {
       EXPECT_DOUBLE_EQ(receiver.GetMolarFlow(state, 5.0, BoundaryLocation::BOTTOM), out);
       EXPECT_DOUBLE_EQ(receiver.GetMolarFlow(state, 5.0, BoundaryLocation::TOP), -out);
     }
+  }
+
+
+  // --------------------------------------------------------------------------
+  // The logged composition keeps its sign. Near zero, a component's bed-end
+  // mole fraction is solver noise of either sign, and a connected partner
+  // replays the log as its inlet gas while the donor's component flow keeps
+  // the signed face value. The log used to clip at 0, so the receiver got
+  // only the positive half of the noise and a trace crept up cycle after
+  // cycle (Nguyen2023_Exp_VII with an inert trace added).
+  // --------------------------------------------------------------------------
+  TEST(ConnectedStreamTest, LoggedTraceCompositionKeepsItsSign) {
+    constexpr int kCells = 6;  // includes the two ghost cells
+    constexpr double kTrace = -2e-9;
+    // The face value comes from 1 - (1 - kTrace) arithmetic, so it carries
+    // round-off of ~1e-16 (it differs with FMA, e.g. on Apple arm64); the
+    // clip this guards against gives 0, 2e-9 away.
+    constexpr double kTol = 1e-14;
+    Equations state = MakeUniformBedState(1e5, 300.0, kCells);
+    state.molar_flow_rate.var.assign(kCells + 1, 0.1);  // upwards: out of the top
+    Equation n2{"Mole Fraction", CellType::CellCentre, EquationType::Algebraic, nullptr};
+    n2.var.assign(kCells, 1.0 - kTrace);
+    state.mole_fraction.emplace("Nitrogen", std::move(n2));
+    Equation water{"Mole Fraction", CellType::CellCentre, EquationType::Algebraic, nullptr};
+    water.var.assign(kCells, kTrace);
+    state.mole_fraction.emplace("Water", std::move(water));
+
+    // A stream donor (the outlet of a flow boundary) logs the bed-end gas.
+    BoundaryStream donor;
+    donor.SetDirection(BoundaryDirection::OUTLET);
+    donor.boundary_flow_ = std::make_unique<MolarFlowBoundaryValue>();  // 1 mol/s, no bed area needed
+    donor.Log(state, 0.0, BoundaryLocation::TOP);
+    donor.Log(state, 10.0, BoundaryLocation::TOP);
+    EXPECT_NEAR(donor.stream_data_.mole_fraction_boundary_.at("Water").back(), kTrace, kTol);
+    EXPECT_NEAR(donor.stream_data_.GetMoleFraction(5.0, "Water"), kTrace, kTol);
+
+    // A connected pressure inlet replays it with its sign, and logs it so.
+    PressureBoundaryCondition receiver;
+    receiver.location_ = BoundaryLocation::BOTTOM;
+    receiver.direction_ = BoundaryDirection::INLET;
+    receiver.pressure_ = std::make_unique<ConstantBoundaryValue>(1.0e5);
+    receiver.connection_.MakeConnection(1, donor);
+    EXPECT_NEAR(receiver.InletMoleFraction(5.0, "Water"), kTrace, kTol);
+    receiver.Log(state, 5.0);
+    EXPECT_NEAR(receiver.stream_data_.mole_fraction_boundary_.at("Water").back(), kTrace, kTol);
+    EXPECT_LT(receiver.stream_data_.component_molar_flow_.at("Water").back(), 0.0);
   }
 
 } // end adsim namespace
