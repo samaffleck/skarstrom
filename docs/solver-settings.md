@@ -26,14 +26,14 @@ The solver parameters are stored in the deck and are parameters of the registry 
 | **Maximum Error Test Failures** | `settings.max_err_test_fails` | 40 | Local error-test failures tolerated before giving up. |
 | **Maximum Number of Steps** | `settings.max_num_steps` | 100000 | Cap on total integrator steps. |
 | **Advection Scheme** | `settings.advection_scheme` | `weno` | Face reconstruction of the mole fractions and of the energy balance's convective face temperature: `weno` (third order), `van_leer` (limited second order) or `upwind` (first order, the default up to engine 0.4). WENO reaches a grid-converged result on 4-10 times fewer cells than upwind; see [Numerics](numerics.md#advection-schemes). |
-| **Thin the Result Log** | `settings.thin_log` | off | Keep about 200 to 400 rows per step of the profile data (one to two times `settings.max_log_points_per_step`), plus the transient at each step start, instead of every solver step. See [Thinning the result log](#thinning-the-result-log). *New in 0.19.* |
+| **Thin the Result Log** | `settings.thin_log` | off | Keep about 200 to 400 rows per step of the profile data (one to two times `settings.max_log_points_per_step`), plus the transient at each step start, instead of every solver step. See [Thinning the result log](#thinning-the-result-log). *New in 0.20.* |
 | **Maximum Number of Cycles to Log** | `settings.max_cycles_to_keep` | 1 | How many recent cycles of full profile data are retained for plotting. Every solver step of each kept cycle is stored, so this sets most of a run's memory (on a fine grid, hundreds of MB per cycle). KPIs and the CSS history are kept for every cycle whatever this is (well under 1 MB for 2000 cycles). With a [CSS method](cyclic-steady-state.md#consecutive-cycles) on, at least the cycles the CSS check reads are kept (4 with the default three consecutive cycles). |
 
 > **Absolute tolerances** are set internally on a per-variable basis (10⁻⁸ for concentrations, mole fractions and loadings, 10⁻⁶ for pressure and velocity, 10⁻⁴ K for temperatures), so only the single relative tolerance is a setting. See [Numerics](numerics.md#time-integration-sundials-ida).
 
 ## Thinning the result log
 
-!!! note "New in 0.19"
+!!! note "New in 0.20"
     The setting `settings.thin_log`.
 
 The result log keeps the full bed state (every variable in every cell) at every accepted solver step, plus fill-in points so that a step has at least `settings.max_log_points_per_step` (200) of them. A long or stiff step can take thousands of solver steps: the bundled decks keep 444 to 4,278 rows in their longest step, up to 272 MB for one step of `Casas2012_Fig4_50_50_15bar_25C`.
