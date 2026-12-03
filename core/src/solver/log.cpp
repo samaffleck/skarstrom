@@ -95,6 +95,7 @@ namespace adsim {
       sys_data.step_list_.emplace_back(step.step_name_);
     }
     sys_data.total_cycle_time = cycle.GetCycleTime();
+    sys_data.measured_cycle_time.clear();
     sys_data.reference_mole_fraction = state.trace_reference_mole_fraction;
     sys_data.reference_loading = state.trace_reference_loading;
   }
@@ -127,18 +128,19 @@ namespace adsim {
     }
 
     // The internal exchanger: the same term as the bed balances
-    // (UpdateTemperature, and under LTNE UpdateFluidTemperature with the eb
-    // share and UpdateSolidTemperature with the 1 - eb share), bed cells only.
+    // (UpdateTemperature, and under LTNE UpdateFluidTemperature with the
+    // wall_gas_share and UpdateSolidTemperature with the rest: eb / 1 - eb in
+    // a packed bed, all to the solid in a structured layer), bed cells only.
     const double ua = medium->ExchangerConductance();
     if (ua > 0.0) {
       const auto& T = state.fluid_temperature.var;
       const auto& Ts = state.solid_temperature.var;
       const auto& dV = state.domain_vectors.volume;
-      const auto& eb = state.domain_vectors.eb;
-      const size_t m = std::min({T.size(), dV.size(), eb.size(), non_local ? Ts.size() : T.size()});
+      const auto& g = state.domain_vectors.wall_gas_share;
+      const size_t m = std::min({T.size(), dV.size(), g.size(), non_local ? Ts.size() : T.size()});
       for (size_t i = 1; i + 1 < m; ++i) {
         if (i < is_void.size() && is_void[i]) continue;
-        const double dT = non_local ? eb[i] * (T_m - T[i]) + (1.0 - eb[i]) * (T_m - Ts[i]) : T_m - T[i];
+        const double dT = non_local ? g[i] * (T_m - T[i]) + (1.0 - g[i]) * (T_m - Ts[i]) : T_m - T[i];
         const double q = ua * dV[i] * dT;
         if (q > 0.0) { flow.in += q; flow.exchanger_in += q; }
         else { flow.out -= q; flow.exchanger_out -= q; }

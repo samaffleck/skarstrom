@@ -133,7 +133,7 @@ Limits of the model:
 - The film is **static**: it does not drain, flow along the wall or drip into the bed. There is no capillary effect.
 - The film has mass and heat capacity only: it does not reduce the gas void and it does not conduct heat along the wall.
 - One component condenses (a deck check refuses a second). It must have a saturation curve and liquid data ([liquid properties](equation-of-state.md#liquid-properties-and-latent-heat)). Other gases do not dissolve in the film (for example CO₂ in water).
-- Gas is still the only phase in the bed: the gas itself is not limited to saturation, and the [SUPERSATURATION](run-health.md) check still reports a gas above its saturation pressure.
+- Gas is still the only phase in the bed: the gas itself is not limited to saturation. The film removes the excess at a finite rate, so the [SUPERSATURATION](run-health.md#components-that-condense) check judges the condensing component only on the gas at the end of each step, against 1.05.
 
 ```python
 import skarstrom as sk
@@ -199,7 +199,7 @@ Limits of the model:
 - The hold-up is **immobile**: it does not drain or flow, does not reduce the gas void, does not block the uptake of CO₂ or any other component, and other gases do not dissolve in it.
 - The water-coupled CO₂ isotherm kinds read the adsorbed water loading $q_w$ only, never $L$.
 - One component condenses (a deck check refuses a second). It must have a saturation curve and liquid data.
-- The [SUPERSATURATION](run-health.md) check is unchanged: it still reports a gas above its saturation pressure, which a hold-up brings back towards saturation.
+- The hold-up brings the gas back towards saturation at a finite rate, so the [SUPERSATURATION](run-health.md#components-that-condense) check judges the condensing component only on the gas at the end of each step, against 1.05. The hold-up does not condense on a cold wall: turn on the wall film as well for that.
 
 ```python
 import skarstrom as sk
@@ -209,6 +209,54 @@ holdup = sim.condensation.holdup
 print(holdup.enabled["Water"], holdup.rate_multiplier, holdup.evaporation_holdup, holdup.max_holdup)
 print(sim["initial.liquid_holdup"])
 ```
+
+### Condensation after the column (outlet lines and knock-out)
+
+!!! note "New in 0.19"
+    `sim.outlet_condensation(...)`, `skarstrom.dew_point(...)` and their C++ counterparts `adsim::OutletCondensation` and `adsim::DewPoint` (`adsim/solver/outlet_condensation.h`).
+
+In a humid VSA or TVSA cycle the water often condenses **downstream** of the column, not in it. The water-rich gas that the vacuum pump draws from the bed is far below its dew point at vacuum. The pump compresses it to atmospheric pressure and the line cools it, so it is far above its dew point there. The wall film and the hold-up above model condensation in the column only. `sim.outlet_condensation(step, stream)` gives what happens to the gas of one logged endpoint after it leaves the bed.
+
+It is a calculation on the logged stream of one step of one cycle, after the run. It does not change the run: the bed sees the same gas. At each logged point, the gas that leaves the bed through the endpoint (the per-component molar flows $\dot n_i$ out of the bed; a point where the total flow goes into the bed, a backflow, counts as zero) goes to a **knock-out** at pressure $P_{ko}$ and temperature $T_{ko}$. Only the condensing component $c$ forms a liquid, and the other gases do not dissolve in it. With
+
+$$
+y_{sat} = \frac{p_{sat,c}(T_{ko})}{P_{ko}}, \qquad
+\dot n_{c,gas} = \frac{y_{sat}}{1 - y_{sat}} \sum_{i \ne c} \dot n_i, \qquad
+\dot n_{c,liquid} = \max\left(0,\ \dot n_c - \dot n_{c,gas}\right)
+$$
+
+the knock-out removes $\dot n_{c,liquid}$, and the gas that leaves it is saturated (or drier). When $p_{sat,c}(T_{ko}) \ge P_{ko}$, or $T_{ko}$ is at or above the critical temperature, nothing condenses. The rates are integrated over the step with the trapezoidal rule. The **dew point** of the gas is the temperature at which $p_{sat,c}$ equals its partial pressure $y_c P$: once at the line pressure (the logged endpoint pressure, before any pump) and once at $P_{ko}$. $p_{sat}$ is the vapour-pressure curve of the [SUPERSATURATION](run-health.md#supersaturation) check and the GAB isotherm.
+
+| Argument | Default | Meaning |
+|----------|---------|---------|
+| `step`, `stream` | – | the step index and the stream name, as in `sim.streams()` and `sim.stream_series` |
+| `component` | `"Water"` | the condensing component (it must have a saturation curve) |
+| `pressure` | the discharge pressure of the endpoint's vacuum pump when one is in use, else 101325 Pa | $P_{ko}$ [Pa] |
+| `temperature` | 298.15 K | $T_{ko}$ [K] |
+| `cycle` | -1 (the last logged cycle) | the cycle |
+
+The result gives `vapour_out` and `condensed` [mol over the step], `fraction_condensed`, `gas_out` (the moles of each component that leave the knock-out: a dry-basis composition follows from it), `max_dew_point_line` and `max_dew_point_knockout` [K], `pressure_source` (`"given"`, `"vacuum pump discharge"` or `"default"`), and the series `time`, `dew_point_line`, `dew_point_knockout` and `condensation_rate` [mol/s]. `skarstrom.dew_point(component, partial_pressure)` gives the dew point alone.
+
+```python
+import skarstrom as sk
+
+sim = sk.examples.Illustrative_Humid_DAC_TVSA.load()
+sim.run(cycles=1)
+for s in sim.streams():
+    r = sim.outlet_condensation(s["step"], s["name"], "Water")
+    if r.vapour_out > 1e-9:   # skip the streams that carry only a trace
+        print(f'{s["step_name"]:>16} {s["name"]:>28}: {r.condensed:.3g} of {r.vapour_out:.3g} mol water '
+              f'condensed at {r.pressure:.0f} Pa and {r.temperature} K; dew point {r.max_dew_point_line:.1f} K '
+              f'in the line, {r.max_dew_point_knockout:.1f} K at the knock-out')
+print(sk.dew_point("Water", 3169.9))   # about 298.15 K
+```
+
+Limits:
+
+- The knock-out is not part of the cycle. A product that is recycled to the bed (a purge or a buffer tank fed by the stream) keeps its vapour in the run. A knock-out inside the boundary, which removes the liquid before the gas reaches another step, is out of scope.
+- The result is per step and per stream, on demand. It is not a KPI: the per-cycle KPIs, the sensitivity studies and the optimiser do not read it. A deck-level knock-out with its condensed moles and dew point in the KPIs, for sweeps and optimisers, is a possible extension.
+- The calculation is a single equilibrium flash: no pressure drop, no carry-over of droplets, no heat balance of the knock-out (the gas is at $T_{ko}$ when it leaves).
+- Only the logged cycles have stream data (`settings.max_cycles_to_keep`).
 
 ### Inlet and outlet conditions
 

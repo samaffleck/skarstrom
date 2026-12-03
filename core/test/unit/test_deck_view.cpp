@@ -229,6 +229,44 @@ TEST(Manifests, IsothermKindsCarryTheirFlags) {
   }
 }
 
+TEST_F(DeckViewTest, ShowsTheStoredSensitivityStudy) {
+  UserData data;
+  rapidjson::Document empty;
+  Parse(empty, DeckView(data));
+  EXPECT_EQ(empty["sensitivity"]["inputs"].Size(), 0u);
+  EXPECT_EQ(empty["sensitivity"]["outputs"].Size(), 0u);
+  EXPECT_EQ(empty["sensitivity"]["settings"].Size(), 0u);
+
+  data.sensitivity_study.inputs = {sensitivity::Uniform("step[1].time", 50.0, 70.0),
+                                   sensitivity::Triangular("layer[1].bed_void_fraction", 0.38, 0.4, 0.43),
+                                   sensitivity::Normal("wall.thickness", 0.004, 0.0005, 0.0)};
+  data.sensitivity_study.outputs = {"CarbonDioxide.purity", "CarbonDioxide.recovery"};
+  data.sensitivity_study.policy.settings = {{"css.state_tolerance", "5e-6"}};
+  rapidjson::Document view;
+  Parse(view, DeckView(data));
+  EXPECT_EQ(Validate(view), "");
+  const auto& s = view["sensitivity"];
+  EXPECT_GT(s["values"].Size(), 0u);
+  ASSERT_EQ(s["inputs"].Size(), 3u);
+  EXPECT_STREQ(s["inputs"][0]["path"].GetString(), "step[1].time");
+  EXPECT_STREQ(s["inputs"][0]["distribution"].GetString(), "uniform");
+  EXPECT_DOUBLE_EQ(s["inputs"][0]["lower"].GetDouble(), 50.0);
+  EXPECT_DOUBLE_EQ(s["inputs"][0]["upper"].GetDouble(), 70.0);
+  EXPECT_TRUE(s["inputs"][0]["mode"].IsNull());
+  EXPECT_STREQ(s["inputs"][1]["distribution"].GetString(), "triangular");
+  EXPECT_DOUBLE_EQ(s["inputs"][1]["mode"].GetDouble(), 0.4);
+  EXPECT_STREQ(s["inputs"][2]["distribution"].GetString(), "normal");
+  EXPECT_DOUBLE_EQ(s["inputs"][2]["mean"].GetDouble(), 0.004);
+  EXPECT_DOUBLE_EQ(s["inputs"][2]["sd"].GetDouble(), 0.0005);
+  EXPECT_DOUBLE_EQ(s["inputs"][2]["lower"].GetDouble(), 0.0);
+  EXPECT_TRUE(s["inputs"][2]["upper"].IsNull());
+  ASSERT_EQ(s["outputs"].Size(), 2u);
+  EXPECT_STREQ(s["outputs"][1].GetString(), "CarbonDioxide.recovery");
+  ASSERT_EQ(s["settings"].Size(), 1u);
+  EXPECT_STREQ(s["settings"][0]["path"].GetString(), "css.state_tolerance");
+  EXPECT_STREQ(s["settings"][0]["text"].GetString(), "5e-6");
+}
+
 TEST_F(DeckViewTest, SchemaEnumeratesTheBuilderKinds) {
   rapidjson::Document schema;
   Parse(schema, DeckViewSchema());
@@ -391,6 +429,28 @@ TEST(Manifests, KpisFollowTheEngineKpiList) {
   rapidjson::Document doc;
   Parse(doc, KpiManifest());
   EXPECT_EQ(doc.Size(), KpiDefinitions().size());
+  for (const auto& v : doc.GetArray()) EXPECT_TRUE(v["better"].IsString()) << v["key"].GetString();
+}
+
+TEST(Manifests, KpisSayWhichDirectionIsBetter) {
+  std::map<std::string, std::string> better;
+  for (const auto& k : KpiDefinitions()) {
+    EXPECT_TRUE(k.better == "higher" || k.better == "lower" || k.better == "none") << k.key << ": " << k.better;
+    better[k.key] = k.better;
+  }
+  EXPECT_EQ(better.at("purity"), "higher");
+  EXPECT_EQ(better.at("recovery"), "higher");
+  EXPECT_EQ(better.at("productivity_mass"), "higher");
+  EXPECT_EQ(better.at("energy_consumption"), "lower");
+  EXPECT_EQ(better.at("electrical_energy"), "lower");
+  EXPECT_EQ(better.at("carbon_use_rate"), "lower");
+  EXPECT_EQ(better.at("peak_temperature_position"), "none");
+  EXPECT_EQ(better.at("mass_balance_error"), "none");
+  // Every reported scalar a study can watch has a direction, and each
+  // trapezoid twin has the direction of its KPI.
+  for (const auto& name : sensitivity::KPINames()) EXPECT_NE(better.at(name), "none") << name;
+  for (const auto& [key, dir] : better)
+    if (key.rfind("trapezoid_", 0) == 0) EXPECT_EQ(dir, better.at(key.substr(10))) << key;
 }
 
 TEST(Manifests, WarningsMatchTheSettingsAndOperatingLimits) {

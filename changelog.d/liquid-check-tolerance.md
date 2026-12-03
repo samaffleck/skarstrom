@@ -1,2 +1,0 @@
-### Fixed — liquid-property header check no longer depends on the runner
-- `scripts/gen_liquid_properties.py` writes the fitted polynomial coefficients with 6 significant digits (it was 10). The change of the values is about 5e-7 (relative), far below the recorded fit errors (at least 9e-5). The 10th digit changed with the numpy and BLAS build, so `--check` failed on some runners. The CI step also sets `OPENBLAS_NUM_THREADS=1` and `OMP_NUM_THREADS=1`.

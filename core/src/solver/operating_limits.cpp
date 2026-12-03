@@ -259,6 +259,7 @@ namespace adsim {
         case OperatingLimit::ChannelReynolds:   return on.channel_reynolds;
         case OperatingLimit::OutletBackflow:    return on.outlet_backflow;
         case OperatingLimit::ConnectionPressure: return on.connection_pressure;
+        case OperatingLimit::PumpStall:         return on.pump_stall;
       }
       return true;
     };
@@ -399,6 +400,50 @@ namespace adsim {
                 + " % of the cycle feed of " + Num(feed) + " mol, while this bed is above the other."
                   " A connected endpoint replays its partner's run and does not stop this on its own;"
                   " check the step pressures and the connection's endpoint kinds." });
+          }
+        }
+      }
+    }
+    // Pump streams whose power is zero or negative for part of their step.
+    // Read from the endpoints' own logs, so only for the last logged cycle.
+    if (cycle_it == std::prev(sim_log.end()) && enabled(OperatingLimit::PumpStall)) {
+      const auto& steps = data.cycle.step_list_;
+      for (int k = 0; k < static_cast<int>(steps.size()); ++k) {
+        auto summary = std::find_if(report.steps.begin(), report.steps.end(),
+                                    [&](const StepOperatingSummary& s) { return s.step == k; });
+        if (summary == report.steps.end()) continue;
+        for (const auto* bc : {steps[k].bottom_boundary_condition_.get(), steps[k].top_boundary_condition_.get()}) {
+          const auto* f = dynamic_cast<const FlowBoundaryCondition*>(bc);
+          if (!f) continue;
+          const char* end = bc->location_ == BoundaryLocation::TOP ? "top" : "bottom";
+          for (const auto& st : f->streams_) {
+            if (!dynamic_cast<const PumpBoundaryStream*>(st.get())) continue;
+            const StreamData& d = st->stream_data_;
+            const auto& t = d.time_series_;
+            const auto& W = d.electrical_power_;
+            if (t.size() < 2 || W.size() != t.size()) continue;
+            const double duration = t.back() - t.front();
+            if (!(duration > 0.0)) continue;
+            // An interval counts as stalled when the power is <= 0 at both of
+            // its logged ends.
+            double stalled = 0.0, first = -1.0, last = -1.0;
+            for (size_t i = 1; i < t.size(); ++i) {
+              if (W[i - 1] > 0.0 || W[i] > 0.0) continue;
+              stalled += t[i] - t[i - 1];
+              if (first < 0.0) first = t[i - 1] - t.front();
+              last = t[i] - t.front();
+            }
+            const double fraction = stalled / duration;
+            if (!(fraction > kPumpStallFraction)) continue;
+            report.warnings.push_back({ OperatingLimit::PumpStall, k, fraction, kPumpStallFraction,
+                "Warning: the pump stream \"" + st->name_ + "\" (" + end + ", endpoint["
+                + std::to_string(st->endpoint_id_) + "]) " + InStep(*summary, report.cycle)
+                + " moves no gas for " + Num(stalled) + " s of the " + Num(duration) + " s step ("
+                + Num(100.0 * fraction) + " %, between " + Num(first) + " and " + Num(last)
+                + " s into the step): its power at the bed-end pressure is zero or negative there."
+                  " A power that unloads at the discharge pressure, W_max (1 - P/p_atm), is zero while the bed"
+                  " end is above p_atm; raise its reference pressure, or give the pump a speed"
+                  " (endpoint[N].pump.speed) and a constant power." });
           }
         }
       }

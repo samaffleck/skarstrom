@@ -1,2 +1,0 @@
-### Fixed — liquid-property header check compares numbers, not text
-- `scripts/gen_liquid_properties.py --check` now compares the committed header with the regenerated one token by token. Text must be identical. Numbers must agree to a relative tolerance of 1e-5 (absolute floor 1e-12). A last-digit rounding flip of a fitted coefficient between runners no longer fails the check. A missing or extra fluid, a changed list length or a changed comment still fails, and the differences are printed. The generated header is unchanged.

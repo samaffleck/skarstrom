@@ -221,6 +221,10 @@ namespace adsim {
                 "warn when gas flows through a connection from the lower to the higher pressure",
                 [](const UserData& u) { return u.settings.warnings_.connection_pressure; },
                 [](UserData& u, bool b) { u.settings.warnings_.connection_pressure = b; }),
+      BoolField("settings", "warn_pump_stall",
+                "warn when a pump stream's power is zero or negative for part of its step (it moves no gas)",
+                [](const UserData& u) { return u.settings.warnings_.pump_stall; },
+                [](UserData& u, bool b) { u.settings.warnings_.pump_stall = b; }),
       // Run health, after every cycle (run_health.h).
       BoolField("settings", "warn_mole_fraction_sum", "warn when the gas mole fractions do not sum to 1 (MOLE_FRACTION_SUM)",
                 [](const UserData& u) { return u.settings.warnings_.mole_fraction_sum; },
@@ -701,6 +705,25 @@ namespace adsim {
         Emplace(ep + ".power", ea + ".power", "cycle", sub, "energy source power", "W", source.power_, -1e4, 1e4);
       }
       AddHeatingMedium(step.heating_medium_, sp, sa, step.step_name_);
+      AddEndCondition(step.end_condition_, sp, sa, step.step_name_);
+    }
+
+    // The step's end on a bed-end pressure: step[ID].end_condition.enabled,
+    // .bed_end (top, bottom), .direction (auto, rising, falling) and
+    // .pressure. While enabled, step[ID].time is the step's maximum time.
+    // Listed for every step, enabled or not, so a sweep or the CLI can switch
+    // it on.
+    void AddEndCondition(StepEndCondition& end, const std::string& sp, const std::string& sa,
+                         const std::string& step_name) {
+      const EndpointScope es{sp + ".end_condition", sa + ".end_condition", step_name + ", end condition"};
+      EmplaceBool(es.path + ".enabled", es.alias + ".enabled", "cycle", es.subcategory, "end on pressure enabled",
+                  end.enabled_);
+      EmplaceEnum(es.path + ".bed_end", es.alias + ".bed_end", "cycle", es.subcategory,
+                  "end pressure bed end", end.location_, "top,bottom");
+      EmplaceEnum(es.path + ".direction", es.alias + ".direction", "cycle", es.subcategory,
+                  "end pressure crossing direction", end.direction_, "auto,rising,falling");
+      Emplace(es.path + ".pressure", es.alias + ".pressure", "cycle", es.subcategory, "end pressure", "Pa",
+              end.pressure_, 1e3, 1e7);
     }
 
     // The heating medium (jacket) on the wall's outer face during a step:
@@ -784,6 +807,10 @@ namespace adsim {
         if (!inlet)
           Emplace(ep.path + ".pump.ultimate_pressure", ep.alias + ".pump.ultimate_pressure", "cycle",
                   ep.subcategory, "vacuum pump ultimate pressure (0: none)", "Pa", p->ultimate_pressure_, 0.0, 5e4);
+        // A vacuum pump's pumping speed (largest suction volume flow); 0 turns it off.
+        if (!inlet)
+          Emplace(ep.path + ".pump.speed", ep.alias + ".pump.speed", "cycle", ep.subcategory,
+                  "vacuum pump speed: largest suction volume flow (0: none)", "m3/s", p->speed_, 0.0, 1.0);
       }
       AddBufferTank(stream->buffer_tank_, ep);
     }
@@ -1472,6 +1499,8 @@ namespace adsim {
                     "constant,kirchhoff");
         E("heat_reference_temperature", "heat of reaction reference temperature", "K",
           r.heat_reference_temperature_, 200.0, 1500.0, false);
+        EmplaceEnum(rp + "external_film", ra + "external_film", "reaction", sub, "external film",
+                    r.effectiveness_.external_film_, "none,correlation");
         if (r.effectiveness_.mode_ == EffectivenessMode::Constant) {
           E("effectiveness", "effectiveness factor", "-", r.effectiveness_.effectiveness_, 0.0, 1.0, true);
         } else if (r.effectiveness_.mode_ == EffectivenessMode::DustyGas) {
