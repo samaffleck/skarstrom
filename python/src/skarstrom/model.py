@@ -897,6 +897,8 @@ class Pump(_Node):
     """Vacuum-pump discharge pressure [Pa]."""
     ultimate_pressure = Real()
     """Ultimate (blank-off) pressure of a vacuum-pump stream [Pa]: no flow at or below it; 0 turns it off."""
+    speed = Real()
+    """Pumping speed of a vacuum-pump stream [m3/s]: the largest suction volume flow; 0 turns it off. *New in 0.19.*"""
     eta_max = Real()
     """Peak efficiency of the vacuum-pump efficiency curve [-]."""
     alpha = Real()

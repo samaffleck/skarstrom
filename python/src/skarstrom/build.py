@@ -186,7 +186,9 @@ class Pump:
     (eta_max, alpha) or ``"polynomial"`` (poly_a ... poly_f). Other keyword
     values: polytropic_index, suction_pressure (compressor),
     discharge_pressure (vacuum pump), and on a :class:`PumpStream` outlet
-    ultimate_pressure (the vacuum pump's blank-off pressure, Pa; 0: none).
+    ultimate_pressure (the vacuum pump's blank-off pressure, Pa; 0: none) and
+    speed (the vacuum pump's pumping speed, the largest suction volume flow,
+    m3/s; 0: none).
     """
 
     def __init__(self, kind: str = "compressor", energy: str = "isothermal", efficiency_model: str = "constant",

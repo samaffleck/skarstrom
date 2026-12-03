@@ -803,6 +803,10 @@ namespace adsim {
         if (!inlet)
           Emplace(ep.path + ".pump.ultimate_pressure", ep.alias + ".pump.ultimate_pressure", "cycle",
                   ep.subcategory, "vacuum pump ultimate pressure (0: none)", "Pa", p->ultimate_pressure_, 0.0, 5e4);
+        // A vacuum pump's pumping speed (largest suction volume flow); 0 turns it off.
+        if (!inlet)
+          Emplace(ep.path + ".pump.speed", ep.alias + ".pump.speed", "cycle", ep.subcategory,
+                  "vacuum pump speed: largest suction volume flow (0: none)", "m3/s", p->speed_, 0.0, 1.0);
       }
       AddBufferTank(stream->buffer_tank_, ep);
     }

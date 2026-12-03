@@ -484,8 +484,15 @@ namespace adsim {
         else
           return mol_flow;
       } else { // Outlet -> Vacuum pump
-        double mol_flow = pump_->CalculateMolarFlow(P_boundary, power_->CalculatePower(PumpPowerModelParams{P_boundary}), T_boundary)
-                          * UltimatePressureFactor(P_boundary, ultimate_pressure_);
+        double mol_flow = 0.0;
+        const auto* vp = dynamic_cast<const VacuumPump*>(pump_.get());
+        if (speed_ > 0.0 && vp) {
+          // Speed-limited: the suction volume flow, converted at the bed end.
+          mol_flow = VacuumSuctionFlow(*vp, P_boundary, vp->discharge_pressure_) * P_boundary / (R * T_boundary);
+        } else {
+          mol_flow = pump_->CalculateMolarFlow(P_boundary, power_->CalculatePower(PumpPowerModelParams{P_boundary}), T_boundary);
+        }
+        mol_flow *= UltimatePressureFactor(P_boundary, ultimate_pressure_);
         if (loc == BoundaryLocation::TOP)
           return mol_flow;
         else
@@ -523,8 +530,11 @@ namespace adsim {
         if (auto* vp = dynamic_cast<VacuumPump*>(pump_.get())){
           // Suction side of the vacuum pump is the bed, so use the bed-side
           // temperature as the unconnected branch does.
-          double mol_flow = vp->CalculateMolarFlow(P_boundary, power_->CalculatePower(PumpPowerModelParams{P_boundary}), T_boundary, P_connected)
-                            * UltimatePressureFactor(P_boundary, ultimate_pressure_);
+          double mol_flow = (speed_ > 0.0)
+                                ? VacuumSuctionFlow(*vp, P_boundary, P_connected) * P_boundary / (R * T_boundary)
+                                : vp->CalculateMolarFlow(P_boundary, power_->CalculatePower(PumpPowerModelParams{P_boundary}),
+                                                         T_boundary, P_connected);
+          mol_flow *= UltimatePressureFactor(P_boundary, ultimate_pressure_);
           if (loc == BoundaryLocation::TOP)
             return mol_flow;
           else
@@ -572,6 +582,13 @@ namespace adsim {
       return false;
     }
 
+    const double speed = speed_;
+    if (!std::isfinite(speed) || speed < 0.0) {
+      error_msg += "Pump speed must be >= 0 m3/s (0 turns it off; got " + std::to_string(speed) +
+                   ") (stream '" + name_ + "'). ";
+      return false;
+    }
+
     const double p_ult = ultimate_pressure_;
     if (!std::isfinite(p_ult) || p_ult < 0.0) {
       error_msg += "Pump ultimate pressure must be >= 0 Pa (0 turns it off; got " + std::to_string(p_ult) +
@@ -597,8 +614,30 @@ namespace adsim {
     return pump_->CalculateOutletTemperature(outlet_pressure, inlet_temperature);
   }
 
-  double PumpBoundaryStream::GetPower(double pressure, double molar_flow, double /*time*/) {
-    return power_->CalculatePower(PumpPowerModelParams{pressure});
+  double PumpBoundaryStream::VacuumSuctionFlow(const VacuumPump& vp, double P1, double P2) const {
+    const double q_power = vp.SuctionVolumetricFlow(P1, power_->CalculatePower(PumpPowerModelParams{P1}), P2);
+    return std::max(SpeedLimitedFlow(q_power, speed_), 0.0);
+  }
+
+  double PumpBoundaryStream::VacuumDischargePressure(const VacuumPump& vp, double time) const {
+    if (connection_.IsConnected() && connection_.stream_ != nullptr && connection_.stream_->molar_flow_.size() > 0)
+      return connection_.stream_->GetPressure(time);
+    return vp.discharge_pressure_;
+  }
+
+  double PumpBoundaryStream::GetPower(double pressure, double /*molar_flow*/, double time) {
+    const double power = power_->CalculatePower(PumpPowerModelParams{pressure});
+    // A speed-limited vacuum pump moves less gas than its power would drive;
+    // the shaft power scales with the suction volume flow at the same
+    // pressures and efficiency, so it is the power times the delivered share
+    // of the power-driven flow (W itself while the power limits the flow).
+    // The ultimate-pressure factor leaves the power unchanged, as without a
+    // speed.
+    const auto* vp = dynamic_cast<const VacuumPump*>(pump_.get());
+    if (!(speed_ > 0.0) || direction_ != BoundaryDirection::OUTLET || !vp) return power;
+    const double q_power = vp->SuctionVolumetricFlow(pressure, power, VacuumDischargePressure(*vp, time));
+    if (!(q_power > 0.0)) return power;
+    return power * std::max(SpeedLimitedFlow(q_power, speed_), 0.0) / q_power;
   }
 
   void StreamData::Clear() {
