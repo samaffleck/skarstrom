@@ -21,6 +21,10 @@ A connected endpoint replays its partner's previous run: a flow stream replays t
 
 At the end of a run, the warning **Connection pressure** (`settings.warn_connection_pressure`) reports gas that enters a bed through a connection while that bed's end pressure is more than 1 kPa above the partner's logged pressure at the same instant, by more than 0.1 % of the cycle feed in one step, in the last cycle. Pump streams are not checked. A valve stream on a connection sets its flow from the pressure difference, so it passes gas from the higher to the lower pressure by its own law.
 
+**A set-flow connection is a replayed flow, not a pressure-driven one.** A *None* stream connected to a Pressure inlet (the usual [light-product pressurisation](light-product-pressurization.md)) draws from its bed what the receiving step took in during its last run, at the same time in the step. Nothing in the donor bed depends on its own pressure, so the draw goes on when the donor has fallen below the receiver. This is hidden while ambient gas can back-feed the donor's end, for example through an unchecked vent valve on the same end (the [`outlet_backflow`](solver-settings.md) warning reports that gas). With the vent's [check valve](boundary-conditions.md#check-valve) on, the donor must supply the draw from its own gas, and its pressure can fall far below the receiver's. On `Perez2019_D1` with both vents checked (`endpoint[2]` and `endpoint[5]`), the Feed 1 top falls from 1.013 to 0.53 bar at cyclic steady state, and about 30 % of the LPP gas passes from the lower to the higher pressure.
+
+When the **Connection pressure** warning reports such flow, the results of that connection are not physical. Model the transfer with a pressure-driven connection instead: a [valve stream on each side](pressure-equalization.md), as in `Perez2019_CaseStudy_Base_LPP`. Each valve then passes gas from the higher to the lower pressure by its own law, and the flow stops when the pressures meet.
+
 ## Making a connection
 
 Connections are stored in the deck with the cycle (each connected endpoint carries a pair id).
