@@ -1796,7 +1796,8 @@ PYBIND11_MODULE(_core, m) {
             rx["key_component"] = r.effectiveness_.key_component_;
             if (r.effectiveness_.mode_ == EffectivenessMode::DustyGas)
               rx["viscous_flow"] = r.effectiveness_.viscous_flow_;
-            rx["external_film"] = std::string(ExternalFilmString(r.effectiveness_.external_film_));
+            if (r.effectiveness_.external_film_ != ExternalFilm::None)
+              rx["external_film"] = std::string(ExternalFilmString(r.effectiveness_.external_film_));
             rx["step_scope"] = std::string(r.step_scope_ == StepScope::Listed ? "listed" : "all");
             rx["steps"] = r.steps_;
             const auto* lhhw = r.rate_ ? dynamic_cast<const LhhwRate*>(r.rate_.get()) : nullptr;
