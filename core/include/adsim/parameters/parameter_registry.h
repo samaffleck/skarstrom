@@ -120,6 +120,9 @@ namespace adsim {
     // Suggested search bounds for tunable entries (NaN when there are none).
     double lower = std::numeric_limits<double>::quiet_NaN();
     double upper = std::numeric_limits<double>::quiet_NaN();
+    // The symbol (LaTeX, no $) of a model-kind parameter, from the docs'
+    // symbol table of its kind (KindParameterSymbol); "" otherwise.
+    std::string symbol = {};
   };
 
   // A fixed-position deck field, accessed through a UserData. `section` and

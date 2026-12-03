@@ -648,6 +648,7 @@ namespace adsim {
         Set(pv, "upper", Num(p.upper), a);
         Set(pv, "tunable", p.tunable, a);
         Set(pv, "label", p.Label(), a);
+        Set(pv, "symbol", KindParameterSymbol(k, p.name), a);
         ps.PushBack(pv, a);
       }
       return ps;

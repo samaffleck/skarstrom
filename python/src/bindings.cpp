@@ -1258,6 +1258,7 @@ PYBIND11_MODULE(_core, m) {
           d["unit_checked"] = i.unit_checked;
           d["mass_unit"] = i.mass_unit;
           d["choices"] = i.choices;
+          d["symbol"] = i.symbol;
           d["kind"] = adsim::ParameterKindName(i.kind);
           d["tunable"] = i.tunable;
           d["lower"] = i.lower;

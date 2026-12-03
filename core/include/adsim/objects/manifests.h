@@ -228,6 +228,22 @@ namespace adsim {
   // `film_correlation` list those layer choices.
   std::string ModelKindManifest(const ManifestOptions& options = {});
 
+  // ---- parameter symbols -----------------------------------------------------
+
+  // The symbol (LaTeX, without $ delimiters) of a model-kind parameter, as
+  // the docs' symbol table for that kind gives it ("q_{sat}", "\Delta H_0");
+  // "" when the docs give none. `family` is a ModelFamilyName or "isotherm".
+  // Generated from the docs by scripts/docs/gen_parameter_symbols.py.
+  std::string ParameterSymbol(const std::string& family, const std::string& kind, const std::string& parameter);
+  // The same for a descriptor of KindDescriptors() or IsothermKindDescriptors().
+  struct KindDescriptor;
+  std::string KindParameterSymbol(const KindDescriptor& kind, const std::string& parameter);
+  // Every symbol with the doc file it comes from (for the tests).
+  struct ParameterSymbolSource {
+    std::string family, kind, parameter, symbol, doc;
+  };
+  std::vector<ParameterSymbolSource> ParameterSymbolSources();
+
   // ---- choice labels ---------------------------------------------------------
 
   // The display label of one choice of an enumerated registry value: `path`
