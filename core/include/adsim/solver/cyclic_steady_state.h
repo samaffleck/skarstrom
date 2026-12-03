@@ -492,7 +492,17 @@ namespace adsim {
     // true when it has moved the extrapolable fields of state (the caller then
     // validates and commits the re-seed). note, when given, says why a full
     // window was skipped and what was fitted.
-    bool Accelerate(Equations& state, int cycle_index, AccelerationNote* note = nullptr);
+    //
+    // allow_jump = false records the cycle (the histories stay those of the
+    // natural trajectory) but makes no jump and no Newton-Krylov solve. The
+    // solver passes false when the cycle passed the CSS method's single-cycle
+    // test (CSSResult::passing_cycles > 0): the stopping rule is then counting
+    // consecutive quiet cycles, and the cycle after a jump compares its end
+    // state with the state before the jump, so it fails the test and the count
+    // starts again. A jump there cannot stop the run sooner than the natural
+    // cycles would (issue #466).
+    bool Accelerate(Equations& state, int cycle_index, AccelerationNote* note = nullptr,
+                    bool allow_jump = true);
 
     // Newton-Krylov: the cycle map for the next run (nullptr: none, then the
     // method behaves as Anderson). Not serialised.
@@ -504,12 +514,12 @@ namespace adsim {
     const std::map<int, NewtonKrylovRecord>& NewtonRecords() const { return newton_records_; }
 
   private:
-    bool AccelerateAitken(Equations& state, int cycle_index, AccelerationNote* note);
-    bool AccelerateAnderson(Equations& state, int cycle_index, AccelerationNote* note);
+    bool AccelerateAitken(Equations& state, int cycle_index, AccelerationNote* note, bool allow_jump);
+    bool AccelerateAnderson(Equations& state, int cycle_index, AccelerationNote* note, bool allow_jump);
     // Anderson's bookkeeping and jump without the new-run check;
     // allow_jump = false only records the pair.
     bool AndersonStep(Equations& state, int cycle_index, AccelerationNote* note, bool allow_jump);
-    bool AccelerateNewtonKrylov(Equations& state, int cycle_index, AccelerationNote* note);
+    bool AccelerateNewtonKrylov(Equations& state, int cycle_index, AccelerationNote* note, bool allow_jump);
     void ResetHistories();
 
     // Rolling history of natural end-of-cycle snapshots. Each snapshot holds one

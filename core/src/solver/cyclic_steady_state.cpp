@@ -466,6 +466,71 @@ namespace adsim {
       return 1e-30;
     }
 
+    // The scales of the state test's norm (CyclicSteadyState::EndOfCycleStateChange)
+    // for the composition fields: the mole fractions are absolute (scale 1)
+    // and the loadings share one scale, the RMS total loading over the cells
+    // that carry a loading, floored at the loadings' absolute tolerance
+    // (1e-8 mol/kg). On a liquid deck a trace component's mole fraction and
+    // loading are scaled by its reference values instead.
+    //
+    // Scaling each of these fields by its own RMS instead is wrong for a
+    // component that is absent at the end of the cycle (N2 after the
+    // evacuation of a CO2 VSA cycle: y ~ 1e-11, q ~ 1e-14 mol/kg, of either
+    // sign). Its round-off then weighs as much as the bed's real change, and
+    // a fit in that norm fits the round-off (issue #466).
+    struct StateNormScales {
+      std::set<const Equation*> mole_fractions, loadings;
+      std::map<const Equation*, double> reference;  // trace components (liquid decks)
+      double loading = 1e-8;
+      // The scale of eq in the state test's norm, or a negative value when
+      // the field is not a mole fraction or a loading.
+      double Of(const Equation* eq) const {
+        if (auto ref = reference.find(eq); ref != reference.end()) return ref->second;
+        if (mole_fractions.count(eq)) return 1.0;
+        if (loadings.count(eq)) return loading;
+        return -1.0;
+      }
+    };
+
+    StateNormScales ComputeStateNormScales(const Equations& state) {
+      StateNormScales scales;
+      const std::vector<bool>* void_mask = &state.domain_vectors.is_void_cell;
+
+      std::set<const Equation*> total_loading_fields;
+      for (const auto& [component, eq] : state.mole_fraction) scales.mole_fractions.insert(&eq);
+      for (const auto& [ads, comp_map] : state.ads_concentration)
+        for (const auto& [component, eq] : comp_map) { scales.loadings.insert(&eq); total_loading_fields.insert(&eq); }
+      for (const auto& [ads, comp_map] : state.ads_concentration_slow)
+        for (const auto& [component, eq] : comp_map) scales.loadings.insert(&eq);
+
+      // Liquid decks: a trace component's fields are scaled by its reference
+      // mole fraction and loading, as in the state test (EndOfCycleStateChange).
+      // Empty on a gas deck.
+      for (const auto& [component, eq] : state.mole_fraction) {
+        auto it = state.trace_reference_mole_fraction.find(component);
+        if (it != state.trace_reference_mole_fraction.end()) scales.reference[&eq] = it->second;
+      }
+      for (const auto* fields : { &state.ads_concentration, &state.ads_concentration_slow })
+        for (const auto& [ads, comp_map] : *fields)
+          for (const auto& [component, eq] : comp_map) {
+            auto it = state.trace_reference_loading.find(component);
+            if (it != state.trace_reference_loading.end()) scales.reference[&eq] = it->second;
+          }
+
+      // The loading scale of the state test: the RMS total loading over the
+      // cells that carry a loading, floored at the loadings' absolute
+      // tolerance (1e-8 mol/kg).
+      std::map<size_t, double> total_loading;
+      for (const Equation* eq : total_loading_fields)
+        for (size_t c = 0; c < eq->var.size(); ++c)
+          if (eq->IsActiveAt(c, void_mask) && eq->GetIDValue(c) != 0.0) total_loading[c] += eq->var[c];
+      double loading_sq = 0.0;
+      for (const auto& [c, q] : total_loading) loading_sq += q * q;
+      scales.loading = std::max(
+          total_loading.empty() ? 0.0 : std::sqrt(loading_sq / static_cast<double>(total_loading.size())), 1e-8);
+      return scales;
+    }
+
     // Mole fractions must remain a valid composition after a jump: renormalise
     // them to sum to one in every cell, or the species balance seeds an
     // impossible gas mixture. (Negative values are clipped where the jump is
@@ -482,6 +547,9 @@ namespace adsim {
       }
     }
 
+    // AccelerationNote::skipped when the stopping rule is counting quiet cycles.
+    const char* const kStoppingRuleCounting = "the CSS test passed on this cycle: no jump while the stopping rule counts";
+
     std::string FormatNumber(double x, int digits = 3) {
       std::ostringstream ss;
       ss << std::setprecision(digits) << x;
@@ -489,17 +557,19 @@ namespace adsim {
     }
   }
 
-  bool AccelerateCyclicSteadyState::Accelerate(Equations& state, int cycle_index, AccelerationNote* note) {
+  bool AccelerateCyclicSteadyState::Accelerate(Equations& state, int cycle_index, AccelerationNote* note,
+                                               bool allow_jump) {
     switch (method_) {
-      case AccelerationMethod::AITKEN: return AccelerateAitken(state, cycle_index, note);
-      case AccelerationMethod::ANDERSON: return AccelerateAnderson(state, cycle_index, note);
-      case AccelerationMethod::NEWTON_KRYLOV: return AccelerateNewtonKrylov(state, cycle_index, note);
+      case AccelerationMethod::AITKEN: return AccelerateAitken(state, cycle_index, note, allow_jump);
+      case AccelerationMethod::ANDERSON: return AccelerateAnderson(state, cycle_index, note, allow_jump);
+      case AccelerationMethod::NEWTON_KRYLOV: return AccelerateNewtonKrylov(state, cycle_index, note, allow_jump);
       case AccelerationMethod::NONE: break;
     }
     return false;
   }
 
-  bool AccelerateCyclicSteadyState::AccelerateAitken(Equations& state, int cycle_index, AccelerationNote* note) {
+  bool AccelerateCyclicSteadyState::AccelerateAitken(Equations& state, int cycle_index, AccelerationNote* note,
+                                                     bool allow_jump) {
     // A cycle index that does not advance means a new run has started; drop the
     // history collected for the previous one.
     if (cycle_index <= last_cycle_index_) history_.clear();
@@ -532,6 +602,15 @@ namespace adsim {
     // Need three successive natural end-of-cycle states before extrapolating.
     if (history_.size() < 3) return false;
 
+    // The stopping rule is counting quiet cycles: a jump now would only make
+    // the next cycle's change fail it. Slide the window instead, so the next
+    // full window is again three successive natural states.
+    if (!allow_jump) {
+      history_.erase(history_.begin());
+      if (note) note->skipped = kStoppingRuleCounting;
+      return false;
+    }
+
     const auto& s0 = history_[0];
     const auto& s1 = history_[1];
     const auto& s2 = history_[2];
@@ -553,8 +632,11 @@ namespace adsim {
     // mu is computed from magnitude-scaled inner products so that no single field
     // (temperature ~ 300 vs a mole fraction ~ 0.2) dominates the fit:
     //     mu = sum_f w_f (r2_f . d_f) / sum_f w_f (d_f . d_f),   w_f = 1 / scale_f^2
-    // with scale_f the RMS magnitude of field f. Applied per field as
+    // with scale_f the field's scale in the state test's norm (StateNormScales:
+    // 1 for a mole fraction, the RMS total loading for a loading) or, for the
+    // temperatures, the RMS magnitude of field f. Applied per field as
     // x*_f = x2_f - mu r2_f, this is exact for a single coupled geometric mode.
+    const StateNormScales norm_scales = ComputeStateNormScales(state);
     double num = 0.0, den = 0.0;
     double scaled_r1_sq = 0.0, scaled_r2_sq = 0.0, scaled_r1r2 = 0.0;
     for (size_t i = 0; i < equations.size(); ++i) {
@@ -574,7 +656,10 @@ namespace adsim {
         r2d    += r2 * d;
         dd     += d * d;
       }
-      const double scale_sq = std::max(mag_sq / static_cast<double>(x2.size()), FieldScaleFloorSq(state, equations[i]));
+      const double norm_scale = norm_scales.Of(equations[i]);
+      const double scale_sq = norm_scale > 0.0
+          ? norm_scale * norm_scale
+          : std::max(mag_sq / static_cast<double>(x2.size()), FieldScaleFloorSq(state, equations[i]));
       const double w = 1.0 / scale_sq;
       num += w * r2d;
       den += w * dd;
@@ -695,7 +780,8 @@ namespace adsim {
     last_cycle_index_ = -1;
   }
 
-  bool AccelerateCyclicSteadyState::AccelerateAnderson(Equations& state, int cycle_index, AccelerationNote* note) {
+  bool AccelerateCyclicSteadyState::AccelerateAnderson(Equations& state, int cycle_index, AccelerationNote* note,
+                                                       bool allow_jump) {
     // A cycle index that does not advance means a new run has started.
     if (cycle_index <= last_cycle_index_) {
       pairs_.clear();
@@ -703,7 +789,7 @@ namespace adsim {
       previous_jumped_ = false;
     }
     last_cycle_index_ = cycle_index;
-    return AndersonStep(state, cycle_index, note, true);
+    return AndersonStep(state, cycle_index, note, allow_jump);
   }
 
   bool AccelerateCyclicSteadyState::AndersonStep(Equations& state, int cycle_index, AccelerationNote* note,
@@ -735,26 +821,34 @@ namespace adsim {
     }
     previous_end_ = end_state;
     previous_jumped_ = false;
-    if (!allow_jump) return false;
 
     // A jump starts from the newest pair's end state, which must be the state
     // the solver holds now, and needs at least one earlier pair.
     if (!new_pair || pairs_.size() < 2) return false;
+    if (!allow_jump) {
+      if (note) note->skipped = kStoppingRuleCounting;
+      return false;
+    }
 
     auto skip = [&](const std::string& reason) {
       if (note) note->skipped = reason;
       return false;
     };
 
-    // Field-scaled norm, as in Aitken: each field weighted by 1 / RMS magnitude,
-    // so a temperature (~300) does not outweigh a mole fraction (~0.2).
+    // Field-scaled norm, as in Aitken: the mole fractions and loadings as in
+    // the state test (StateNormScales), the other fields weighted by 1 / RMS
+    // magnitude, so a temperature (~300) does not outweigh a mole fraction.
+    const StateNormScales norm_scales = ComputeStateNormScales(state);
     std::vector<double> weight(end_state.size());
     for (const Range& r : ranges) {
       double mag_sq = 0.0;
       for (size_t k = r.begin; k < r.end; ++k) mag_sq += end_state[k] * end_state[k];
       const size_t n = r.end - r.begin;
-      const double scale = std::sqrt(std::max(n > 0 ? mag_sq / static_cast<double>(n) : 0.0,
-                                              FieldScaleFloorSq(state, equations[r.eq])));
+      const double norm_scale = norm_scales.Of(equations[r.eq]);
+      const double scale = norm_scale > 0.0
+          ? norm_scale
+          : std::sqrt(std::max(n > 0 ? mag_sq / static_cast<double>(n) : 0.0,
+                               FieldScaleFloorSq(state, equations[r.eq])));
       for (size_t k = r.begin; k < r.end; ++k) weight[k] = 1.0 / scale;
     }
 
@@ -858,47 +952,14 @@ namespace adsim {
       NewtonLayout layout;
       const std::vector<Equation*>& equations = state.GetEquations();
       const std::vector<bool>* void_mask = &state.domain_vectors.is_void_cell;
-
-      std::set<const Equation*> mole_fractions, loadings, total_loading_fields;
-      for (const auto& [component, eq] : state.mole_fraction) mole_fractions.insert(&eq);
-      for (const auto& [ads, comp_map] : state.ads_concentration)
-        for (const auto& [component, eq] : comp_map) { loadings.insert(&eq); total_loading_fields.insert(&eq); }
-      for (const auto& [ads, comp_map] : state.ads_concentration_slow)
-        for (const auto& [component, eq] : comp_map) loadings.insert(&eq);
-
-      // Liquid decks: a trace component's fields are scaled by its reference
-      // mole fraction and loading, as in the state test (EndOfCycleStateChange).
-      // Empty on a gas deck.
-      std::map<const Equation*, double> reference_scale;
-      for (const auto& [component, eq] : state.mole_fraction) {
-        auto it = state.trace_reference_mole_fraction.find(component);
-        if (it != state.trace_reference_mole_fraction.end()) reference_scale[&eq] = it->second;
-      }
-      for (const auto* fields : { &state.ads_concentration, &state.ads_concentration_slow })
-        for (const auto& [ads, comp_map] : *fields)
-          for (const auto& [component, eq] : comp_map) {
-            auto it = state.trace_reference_loading.find(component);
-            if (it != state.trace_reference_loading.end()) reference_scale[&eq] = it->second;
-          }
-
-      // The loading scale of the state test: the RMS total loading over the
-      // cells that carry a loading, floored at the loadings' absolute
-      // tolerance (1e-8 mol/kg).
-      std::map<size_t, double> total_loading;
-      for (const Equation* eq : total_loading_fields)
-        for (size_t c = 0; c < eq->var.size(); ++c)
-          if (eq->IsActiveAt(c, void_mask) && eq->GetIDValue(c) != 0.0) total_loading[c] += eq->var[c];
-      double loading_sq = 0.0;
-      for (const auto& [c, q] : total_loading) loading_sq += q * q;
-      const double loading_scale = std::max(
-          total_loading.empty() ? 0.0 : std::sqrt(loading_sq / static_cast<double>(total_loading.size())), 1e-8);
+      const StateNormScales scales = ComputeStateNormScales(state);
 
       for (size_t k = 0; k < equations.size(); ++k) {
         const Equation* eq = equations[k];
         if (eq->GetEquationType() != EquationType::Differential) continue;
         NewtonLayout::Field field;
         field.begin = layout.unknowns.size();
-        field.mole_fraction = mole_fractions.count(eq) > 0;
+        field.mole_fraction = scales.mole_fractions.count(eq) > 0;
         double sq = 0.0;
         for (size_t c = 0; c < eq->var.size(); ++c) {
           if (!eq->IsActiveAt(c, void_mask) || eq->GetIDValue(c) == 0.0) continue;
@@ -908,12 +969,8 @@ namespace adsim {
         }
         field.end = layout.unknowns.size();
         if (field.end == field.begin) continue;
-        if (auto ref = reference_scale.find(eq); ref != reference_scale.end()) {
-          field.weight = 1.0 / ref->second;
-        } else if (field.mole_fraction) {
-          field.weight = 1.0;
-        } else if (loadings.count(eq)) {
-          field.weight = 1.0 / loading_scale;
+        if (const double scale = scales.Of(eq); scale > 0.0) {
+          field.weight = 1.0 / scale;
         } else {
           const double rms = std::sqrt(sq / static_cast<double>(field.end - field.begin));
           const bool condensate = eq == &state.wall_liquid_film || eq == &state.liquid_holdup;
@@ -962,13 +1019,14 @@ namespace adsim {
     }
   }
 
-  bool AccelerateCyclicSteadyState::AccelerateNewtonKrylov(Equations& state, int cycle_index, AccelerationNote* note) {
+  bool AccelerateCyclicSteadyState::AccelerateNewtonKrylov(Equations& state, int cycle_index, AccelerationNote* note,
+                                                           bool allow_jump) {
     // A cycle index that does not advance means a new run has started.
     if (cycle_index <= last_cycle_index_) ResetHistories();
     last_cycle_index_ = cycle_index;
 
     // Without a cycle map (a run not started through Simulation): Anderson.
-    if (!cycle_map_) return AndersonStep(state, cycle_index, note, true);
+    if (!cycle_map_) return AndersonStep(state, cycle_index, note, allow_jump);
 
     const NewtonLayout layout = BuildNewtonLayout(state);
     const size_t n = layout.unknowns.size();
@@ -996,7 +1054,8 @@ namespace adsim {
     const double tolerance =
         newton_tolerance_ > 0.0 ? newton_tolerance_ : kNewtonDefaultToleranceFactor * eval_reltol;
 
-    bool attempt = n > 0 && cycle_index >= kNewtonFirstCycle && newton_cooldown_ == 0;
+    // No solve while the stopping rule is counting quiet cycles (see Accelerate).
+    bool attempt = allow_jump && n > 0 && cycle_index >= kNewtonFirstCycle && newton_cooldown_ == 0;
     if (attempt && newton_settled_residual_ >= 0.0) {
       // After a converged solve: plain cycles, unless the natural change
       // shows the state moving again (measured against the live cycles'
@@ -1008,7 +1067,7 @@ namespace adsim {
       if (newton_cooldown_ > 0) {
         // The fallback after a solve that did not converge: Anderson cycles.
         --newton_cooldown_;
-        const bool jumped = AndersonStep(state, cycle_index, note, true);
+        const bool jumped = AndersonStep(state, cycle_index, note, allow_jump);
         if (jumped) newton_previous_jumped_ = true;
         return jumped;
       }

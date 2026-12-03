@@ -729,7 +729,8 @@ namespace adsim {
       auto& state = user_data_.state;
       auto& acc_css = user_data_.settings.acc_css;
       AccelerationNote acc_note;
-      bool accelerated = acc_css.Accelerate(state, cycle_index, &acc_note);
+      // No jump while the stopping rule counts quiet cycles (see Accelerate).
+      bool accelerated = acc_css.Accelerate(state, cycle_index, &acc_note, css_result.passing_cycles == 0);
       LogAccelerationNote(acc_note, [this](LogLevel level, const std::string& msg) { LogMessage(level, msg); });
       if (accelerated) {
         // Set up the first step's boundary conditions so the re-seed is validated
@@ -1008,7 +1009,8 @@ namespace adsim {
 
         auto& acc_css = user_data_.settings.acc_css;
         AccelerationNote acc_note;
-        bool accelerated = acc_css.Accelerate(user_data_.state, status_.GetCycleIndex(), &acc_note);
+        bool accelerated = acc_css.Accelerate(user_data_.state, status_.GetCycleIndex(), &acc_note,
+                                              css_result.passing_cycles == 0);
         LogAccelerationNote(acc_note, [this](LogLevel level, const std::string& msg) { LogMessage(level, msg); });
         if (accelerated) {
           // Set up the first step's BC context, then validate the extrapolated

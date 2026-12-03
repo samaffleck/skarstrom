@@ -68,6 +68,10 @@ set(ADSIM_SLOW_TESTS
     "CSSAcceleration.SlowGeometricModeReachesCssSooner"
     # Anderson acceleration on Perez 2019 A and E as shipped (~50 s).
     "CSSAndersonDecks.*"
+    # Every acceleration method against the plain run on
+    # Haghpanah2013_Fig5Benchmark as shipped: none may cost cycles (four runs
+    # to CSS, ~30 s).
+    "CSSAccelerationDecks.*"
     # The CSS remaining-distance estimate at the plain stop of Perez 2019 E
     # (206 cycles, ~70 s).
     "CSSDistanceDecks.Perez2019EReportsTheRemainingDistance"
