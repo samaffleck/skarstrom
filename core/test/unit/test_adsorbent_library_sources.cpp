@@ -9,9 +9,7 @@
 // conversions only: kPa^-1 -> Pa^-1 is x1e-3, bar^-1 -> Pa^-1 is x1e-5,
 // MPa^-1 -> Pa^-1 is x1e-6, mmol/g == mol/kg, kJ/mol -> J/mol is x1e3). The only
 // computed values are (a) the Toth b0 re-referencing for Low 2023 (exact algebra,
-// see ReferenceB0), (b) the re-referencing of the Grossmann 2025 wet site and
-// the dry b0 to the engine's single T_0 (exact algebra, see the test) and (c)
-// heat capacities evaluated from the authors' fitted
+// see ReferenceB0) and (b) heat capacities evaluated from the authors' fitted
 // cp(T) correlations at 298.15 K. Quantities a source does not state keep the
 // engine default and are marked "not stated in source" in library.json.
 
@@ -194,12 +192,11 @@ TEST(AdsorbentLibrarySources, PuroliteA110_Low2023) {
 // Grossmann, Saenz-Cavazos, Ferru, Williams, Mazzotti (2025) Ind. Eng. Chem.
 // Res. 64, 7165. https://doi.org/10.1021/acs.iecr.4c04581  (CC BY 4.0)
 // Water: GAB in relative humidity, Table 5 + Eq. 12 (temperature independent).
-// CO2: WADST, Eq. 13 with the dry block of Table 4 (Toth, T0 = 308 K) and the
-// wet block and A of Table 6 (WADST column, T0 = 298.15 K). The engine has one
-// T_0, set to 308 K (as printed in Table 4); the wet block is re-referenced
-// exactly: chi' = chi T0'/T0, q' = q exp(chi - chi'), alpha' = alpha T0/T0',
-// t0' = t0 + alpha - alpha'. The paper's b0 is the affinity at T0 in kPa^-1;
-// the engine's has no reference temperature, so b0_dry = b0 exp(-dH/(R T0)).
+// CO2: CATSO (Collaborative Adsorption Toth with Site Obstruction), Eqs. 14-18:
+// the dry site of Table 4 (Toth, T0 = 308 K) and the wet site and water terms
+// of Table 6 (CATSO column, T0 = 298.15 K). The kind toth_catso keeps both
+// reference temperatures and the paper's b0 (the affinity at T0), so every
+// value is stored as printed, with kPa^-1 -> 1/Pa.
 // ---------------------------------------------------------------------------
 TEST(AdsorbentLibrarySources, TriamineGraftedAlumina_Grossmann2025) {
   Adsorbent a;
@@ -207,28 +204,31 @@ TEST(AdsorbentLibrarySources, TriamineGraftedAlumina_Grossmann2025) {
   // density, cp, conductivity, particle voidage: not stated in the source
   // (characterised in its ref 34) -> engine defaults.
 
-  auto wadst = std::make_unique<TothWadstIsotherm>(CO2);
-  auto& t = wadst->params_[CO2];
-  const double R = constants::kIdealGasConstant;
-  const double T0 = 308.0, T0_wet = 298.15;  // Table 4 and Section 2.3.4
-  t.T_0 = T0;
+  auto catso = std::make_unique<TothCatsoIsotherm>(CO2);
+  auto& t = catso->params_[CO2];
   // Dry site, Table 4.
-  t.q_inf_dry = 1.17;                                   // q_s,0 [mmol/g]
+  t.T_0_dry = 308.0;                                    // T0 [K]
+  t.q_s0_dry = 1.17;                                    // q_s,0 [mmol/g]
   t.chi_dry = 0.49;                                     // chi
-  t.b0_dry = 2.96e3 * 1e-3 * std::exp(-77.8e3 / R / T0);  // b0 = 2.96e3 kPa^-1 at T0 -> 1/Pa, dH = -77.8 kJ/mol
+  t.b0_dry = 2.96e3 * 1e-3;                             // b0 = 2.96e3 kPa^-1 at T0 -> 1/Pa
   t.dH_dry = 77.8e3;                                    // -dH [J/mol]
-  t.tau0_dry = 0.25;                                    // t0
+  t.t0_dry = 0.25;                                      // t0
   t.alpha_dry = 0.19;                                   // alpha
-  // Wet site, Table 6 (WADST column), referenced to T0_wet in the paper.
-  const double chi_w = 2.3, alpha_w = 4.9;
-  t.chi_wet = chi_w * T0 / T0_wet;
-  t.q_inf_wet = 1.62 * std::exp(chi_w - t.chi_wet.Get());
-  t.b0_wet = 31.0 * 1e-3;                               // 31 kPa^-1 -> 1/Pa (dH_wet = 0)
+  // Wet site, Table 6 (CATSO column), T0 = 298.15 K (Section 2.3.4).
+  t.T_0_wet = 298.15;
+  t.q_s0_wet = 0.60;                                    // q_s,0,wet [mmol/g]
+  t.chi_wet = 0.2;
+  t.b0_wet = 40.0 * 1e-3;                               // 40 kPa^-1 -> 1/Pa
   t.dH_wet = 0.0;
-  t.alpha_wet = alpha_w * T0_wet / T0;
-  t.tau0_wet = 1.0 + alpha_w - t.alpha_wet.Get();
-  t.A = 2.8;                                            // [mol/kg]
-  a.adsorption_source_.AddIsotherm({CO2}, std::move(wadst));
+  t.t0_wet = 1.0;
+  t.alpha_wet = 6.2;
+  // Water terms, Table 6 (Eqs. 15-18): b_H2O and K multiply the relative
+  // humidity; S = 20 is chosen by the authors.
+  t.b_H2O = 0.064;
+  t.K = 2.28;
+  t.x_m = 0.43;
+  t.S = 20.0;
+  a.adsorption_source_.AddIsotherm({CO2}, std::move(catso));
 
   // Water: GAB, Table 5 (q_m = 3.51 mmol/g, c = 2.73, k_G = 0.867), Eq. 12.
   auto gab = std::make_unique<GabIsotherm>(WATER);
@@ -269,9 +269,9 @@ TEST(AdsorbentLibrarySources, StaleWaterIsothermLeavesNoEmptyIsothermObject) {
 }
 
 // The humid library entries reproduce the numbers worked independently from the
-// printed equations (Python, R = 8.314462618): the dry Toth of Grossmann
-// Table 4, the WADST fit at 20 % relative humidity, the GAB at the monolayer
-// point, and the Young-type GAB of Low Table 9 at 50 % relative humidity.
+// printed equations (Python, R = 8.314462618): the CATSO isotherm of Grossmann
+// (Tables 4 and 6) dry and at 10 and 50 % relative humidity, the GAB at the
+// monolayer point, and the Young-type GAB of Low Table 9 at 50 % relative humidity.
 TEST(AdsorbentLibrarySources, HumidEntriesReproduceTheirPaperNumbers) {
   const auto load = [](const char* key) {
     Adsorbent a;
@@ -286,24 +286,28 @@ TEST(AdsorbentLibrarySources, HumidEntriesReproduceTheirPaperNumbers) {
     else IsothermFunction::GabYoung(q, T, x, 1.0, 1.0, dynamic_cast<GabYoungIsotherm*>(iso)->params_.at(WATER));
     return q;
   };
-  const auto wadst = [](Adsorbent& a, double T, double p, double q_w) {
+  const auto catso = [](Adsorbent& a, double T, double p, double x_w) {
     double q = 0.0;
-    auto* w = dynamic_cast<TothWadstIsotherm*>(a.adsorption_source_.GetIsotherm(CO2).get());
-    IsothermFunction::TothWadst(q, T, p, 1.0, q_w, w->params_.at(CO2));
+    auto* c = dynamic_cast<TothCatsoIsotherm*>(a.adsorption_source_.GetIsotherm(CO2).get());
+    IsothermFunction::TothCatso(q, T, p, 1.0, x_w, c->params_.at(CO2));
     return q;
   };
 
+  // CATSO hand values (Eqs. 14-18 at 40.5 Pa, 298.15 K; test_catso_isotherm.cpp)
+  // and SI Table S1 (measured at 400 ppm, 298 K: dry 0.48, 10 % RH 0.47, 50 % RH 0.74).
   Adsorbent g = load("triamine_alumina_grossmann2025");
-  const double q_dry = wadst(g, 298.15, 40.5, 0.0);
+  const double q_dry = catso(g, 298.15, 40.5, 0.0);
+  const double q_10 = catso(g, 298.15, 40.5, 0.1);
+  const double q_50 = catso(g, 298.15, 40.5, 0.5);
   const double q_m = 3.51, x_mono = 0.43;
   const double q_gab43 = gab_x(g, 298.15, x_mono);
-  const double q_w02 = gab_x(g, 298.15, 0.2);
-  const double q_humid = wadst(g, 298.15, 40.5, q_w02);
-  std::printf("[humid library] Grossmann dry Toth 298.15 K, 40.5 Pa: %.4f mol/kg (reference 0.4855)\n", q_dry);
-  std::printf("[humid library] Grossmann WADST RH 0.2, 298.15 K, 40.5 Pa (q_w = %.4f): %.4f mol/kg (reference 0.554)\n", q_w02, q_humid);
+  std::printf("[humid library] Grossmann CATSO 298.15 K, 40.5 Pa: dry %.4f, RH 0.1 %.4f, RH 0.5 %.4f mol/kg "
+              "(Table S1: 0.48, 0.47, 0.74)\n", q_dry, q_10, q_50);
   std::printf("[humid library] Grossmann GAB x = 0.43: %.4f mol/kg = %.4f q_m (reference 0.986)\n", q_gab43, q_gab43 / q_m);
-  EXPECT_NEAR(q_dry, 0.4855, 5e-5);
-  EXPECT_NEAR(q_humid, 0.554, 5e-4);
+  EXPECT_NEAR(q_dry, 0.485530165716744, 1e-9);
+  EXPECT_NEAR(q_10, 0.471321528822458, 1e-9);
+  EXPECT_NEAR(q_50, 0.72898942067752, 1e-9);
+  EXPECT_LT(q_10, q_dry);  // the dip at 10 % RH that WADST cannot show (Section 3.4)
   EXPECT_NEAR(q_gab43 / q_m, 0.986, 5e-4);
 
   Adsorbent lew = load("lewatit_vp_oc_1065_low2023");
