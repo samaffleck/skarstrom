@@ -14,6 +14,63 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 - **Parity plots** show the published scalar values (purity, recovery, productivity, energy, breakthrough times) against the simulated ones. Points on the dashed diagonal agree exactly. Colour shows what the value is compared against.
 - Times are measured from the start of the experiment or step, as in the paper.
 
+## Estupiñan Perez et al. (2019) {#perez-2019}
+
+*System:* CO2/N2 VSA on zeolite 13X (4-step and LPP). [doi:10.1016/j.seppur.2019.05.039](https://doi.org/10.1016/j.seppur.2019.05.039). Metrics and findings: [Validation](validation.md#perez-2019). Decks and data provenance: [`README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/perez_2019/README.md).
+
+!!! info "Calibrated on these data"
+
+    One value is fitted: the split between the two terms of the evacuation pressure profile, chosen on experiment A. Every other value is the paper's.
+
+### ConfigC1
+
+![Estupiñan Perez et al. (2019), ConfigC1](assets/validation/perez_2019/ConfigC1.svg#only-light)
+![Estupiñan Perez et al. (2019), ConfigC1](assets/validation/perez_2019/ConfigC1-dark.svg#only-dark)
+
+| Comparison | Against | Error | Tolerance |
+|---|---|---|---|
+| thermocouples T1-T3 vs experiment (pooled) | experiment | 5.76 K RMSE | 6.4 K |
+| pressure over one cycle vs experiment | experiment | 4.1 kPa RMSE | 4.6 kPa |
+| outlet y_CO2, adsorption vs experiment | experiment | 7.23 % NRMSE | 44 % |
+| outlet flow, adsorption vs experiment | experiment | 4.86 % NRMSE | 110 % |
+| outlet y_CO2, blowdown vs experiment | experiment | 39.1 % NRMSE | 44 % |
+| outlet flow, blowdown vs experiment | experiment | 93.8 % NRMSE | 110 % |
+| outlet y_CO2, evacuation vs experiment | experiment | 9.72 % NRMSE | 11 % |
+| outlet flow, evacuation vs experiment | experiment | 9.62 % NRMSE | 110 % |
+| CO2 purity vs experiment | experiment | 0.758 pp abs. error | 0.86 pp |
+| CO2 recovery vs experiment | experiment | 2.27 pp abs. error | 2.6 pp |
+| CO2 purity vs paper model | paper model | 5.46 pp abs. error | 6.1 pp |
+| CO2 recovery vs paper model | paper model | 5.87 pp abs. error | 6.5 pp |
+| CO2 purity vs repeat experiment C2 | experiment | 1.96 pp abs. error | info |
+| CO2 recovery vs repeat experiment C2 | experiment | 9.57 pp abs. error | info |
+
+### ConfigD1
+
+![Estupiñan Perez et al. (2019), ConfigD1](assets/validation/perez_2019/ConfigD1.svg#only-light)
+![Estupiñan Perez et al. (2019), ConfigD1](assets/validation/perez_2019/ConfigD1-dark.svg#only-dark)
+
+| Comparison | Against | Error | Tolerance |
+|---|---|---|---|
+| thermocouples T1-T3 vs experiment (pooled) | experiment | 4.44 K RMSE | 5.9 K |
+| pressure over one cycle vs experiment | experiment | 6.08 kPa RMSE | 6.7 kPa |
+| outlet y_CO2, adsorption vs experiment | experiment | 9.07 % NRMSE | 15 % |
+| outlet flow, adsorption vs experiment | experiment | 49 % NRMSE | 86 % |
+| outlet y_CO2, blowdown vs experiment | experiment | 11.2 % NRMSE | 15 % |
+| outlet flow, blowdown vs experiment | experiment | 73.9 % NRMSE | 86 % |
+| outlet y_CO2, evacuation vs experiment | experiment | 16.1 % NRMSE | 21 % |
+| outlet flow, evacuation vs experiment | experiment | 10.9 % NRMSE | 86 % |
+| CO2 purity vs experiment | experiment | 2.68 pp abs. error | 3 pp |
+| CO2 recovery vs experiment | experiment | 2.63 pp abs. error | 2.9 pp |
+| CO2 purity vs paper model | paper model | 1.68 pp abs. error | 1.9 pp |
+| CO2 recovery vs paper model | paper model | 1.93 pp abs. error | 2.2 pp |
+| CO2 purity vs repeat experiment D2 | experiment | 0.0837 pp abs. error | info |
+| CO2 recovery vs repeat experiment D2 | experiment | 5.33 pp abs. error | info |
+
+### Published against simulated values
+
+![Estupiñan Perez et al. (2019): published against simulated values](assets/validation/perez_2019/parity.svg#only-light)
+![Estupiñan Perez et al. (2019): published against simulated values](assets/validation/perez_2019/parity-dark.svg#only-dark)
+
 ## Streb & Mazzotti (2021) {#streb-2021}
 
 *System:* CO2/CH4 and H2/CO2/CH4 breakthrough on zeolite 13X. [doi:10.1007/s10450-021-00306-y](https://doi.org/10.1007/s10450-021-00306-y). Metrics and findings: [Validation](validation.md#streb-2021). Decks and data provenance: [`README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/streb_2021/README.md).
@@ -343,7 +400,6 @@ These papers are compared on the [Validation](validation.md) page, but their val
 - [Nguyen et al. (2022)](validation.md#nguyen-2022): CO2/He and CO2/N2 breakthrough on CALF-20 (six runs of Figs. 4 and 5)
 - [Nguyen et al. (2023)](validation.md#nguyen-2023): CO2/N2 VSA on CALF-20 (4-step and LPP)
 - [Nguyen et al. (2025)](validation.md#nguyen-2024): CO2/N2 VSA with light-product pressurisation on CALF-20 (dry cases of a humid-feed study)
-- [Estupiñan Perez et al. (2019)](validation.md#perez-2019): CO2/N2 VSA on zeolite 13X (4-step and LPP)
 - [Vysyaraju et al. (2024)](validation.md#vysyarajua-2024): He/N2 on zeolite 5A: breakthrough and 5-step PSA
 - [Ward & Pini (2022), PVSA](validation.md#ward-pini-2022): CO2/N2 4-step PVSA with feed pressurisation on zeolite 13X and ZIF-36-FRL, ten cost-optimal designs
 - [Ward & Pini (2024)](validation.md#ward-pini-2024): CO2/N2 4-step VSA on Mg-MOF-74
