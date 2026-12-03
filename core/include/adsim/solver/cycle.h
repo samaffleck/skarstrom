@@ -86,7 +86,12 @@ namespace adsim {
 		size_t DuplicateStep(size_t index);
 		bool PerformChecks(const Fluid& fluid, std::string& error_message);
 		double GetTotalSimulationTime() const;
+		// The sum of the step times [s]. A step that ends on a pressure
+		// (StepEndCondition) counts its maximum time: the cycle time is then a
+		// result (EquationLog sys_data.CycleTime).
 		double GetCycleTime() const;
+		// True when a step ends on a pressure (an active StepEndCondition).
+		bool HasEndConditions() const;
 		Step& GetStep(const std::string& step_name);
 		Step* FindStep(const std::string& step_name);
 		void ResolveStepTimes();

@@ -83,6 +83,8 @@ solver's own step recoveries) per accepted internal step, over a cycle of at lea
 rejections mean the integrator is fighting the deck: a tolerance it cannot meet, an abrupt boundary condition,
 a grid too coarse for a front.
 
+Under `weno` or `van_leer` the hint also suggests `settings.advection_scheme = weno_scaled` for a deck with a fast reaction: both schemes are unstable on its steep front, and the run then takes many short steps or stops with "too much work" ([numerics](numerics.md#advection-schemes)). *New in 0.19.*
+
 The integrator counters, including the recovered-step count (`recovered_steps`), are the same for a run in slices (the chunked solver, `CoupledSolverChuncked::GetStatistics()`) as for a blocking run. *New in 0.9.*
 
 ### `REACTION_STIFF`
@@ -113,10 +115,12 @@ units of the rate constants. See [Reactions: start-up of fast reactions](reactio
     supersaturated inlets and initial gas, and the `supersaturation_gas` and `supersaturation_wall` measures of
     `sim.run_health().cycles` are not in 0.15.
 
-A component's partial pressure passed its saturation pressure. The engine does not model condensation: no
-liquid forms, the gas keeps the supersaturated mole fraction, no heat of condensation is released, and the
-GAB, GAB–Young and cubic-Langmuir kinds continue smoothly past saturation (see [Isotherms](isotherms.md)). A run
-that crosses saturation is outside the model's range, and its results after that point are not physical.
+A component's partial pressure passed its saturation pressure, and the deck does not model the condensation of
+that component. Without a condensation model no liquid forms, the gas keeps the supersaturated mole fraction,
+no heat of condensation is released, and the GAB, GAB–Young and cubic-Langmuir kinds continue smoothly past
+saturation (see [Isotherms](isotherms.md)). A run that crosses saturation is outside the model's range, and its
+results after that point are not physical. A component whose condensation is modelled is judged differently:
+see [Components that condense](#components-that-condense) below.
 
 The measure is the relative saturation
 
@@ -157,6 +161,43 @@ or ambient temperature for the wall measure; the pressure of the step. What to d
   keeps the wall above the dew point;
 - if it fires only briefly ahead of a front, a finer grid tells whether the overshoot is numerical.
 
+#### Components that condense
+
+!!! note "New in 0.19"
+    The step-end rule for condensing components, its threshold 1.05 and the `supersaturation_step_end`
+    measure of `sim.run_health().cycles` are not in 0.18.
+
+When the [liquid hold-up on the solid](mass-balance.md#condensation-on-the-solid-liquid-hold-up)
+(`condensation.holdup.enabled[Component]`) or the [wall film](mass-balance.md#condensation-on-the-wall)
+(`condensation.wall_film.enabled[Component]`) is on for a component, the engine models its condensation. The
+condensation rate is finite: the liquid grows only while the gas is above saturation, so the gas passes $S = 1$
+wherever liquid forms, and at a sharp front (steam onto a cold bed) it can briefly pass 2. That is the model
+working, not a gas outside the model's range. For such a component:
+
+- the two measures above (in the gas and at the wall) do not fire the warning, and the start-of-run check does
+  not warn about its inlets or its initial gas;
+- the check takes instead $S$ in the gas, at the gas temperature, at the **end of each step** (the last logged
+  time), over every cell. The condensation model brings the gas back to saturation on its own time scale, so a
+  gas still above saturation when the step ends means that the condensation rate does not keep up with the
+  vapour that the step brings in. The warning fires when this measure passes **1.05**. Its message says "still
+  supersaturated in the gas at the end of step", and its threshold is 1.05.
+
+The 5 % margin covers the small excess that a finite rate leaves at steady state where a feed close to
+saturation enters a condensing zone. The shipped decks with condensation stay below it: about 1.0 for
+`Illustrative_Humid_DAC_TVSA_Holdup` and `Illustrative_Humid_DAC_TVSA_Wall_Film`. A feed that is far above
+saturation, a rate multiplier well below 1 or a grid too coarse for the front passes it. What to do: raise
+`condensation.holdup.rate_multiplier` (or `condensation.wall_film.rate_multiplier`), refine the grid, or check
+that the feed is not far above saturation.
+
+The hold-up does not cover a cold wall: with only the hold-up on, water that would condense on a wall below
+the dew point is not modelled, but the wall measure does not fire for it. Turn on the wall film as well when the
+wall is the coldest surface. A second vapour whose condensation is not modelled (only one component can
+condense) is still judged by the measures above.
+
+The reported measures `supersaturation_gas` and `supersaturation_wall` still cover every component, the
+condensing one included. `supersaturation_step_end` is the step-end measure of the condensing component (NaN
+when no component's condensation is modelled).
+
 ### `LIQUID_HOLDUP`
 
 !!! note "New in 0.19"
@@ -180,7 +221,8 @@ measure, the component, the cell and its height, the step and the time in the st
 are `liquid_holdup_ratio` and `liquid_volume_fraction` in `sim.run_health().cycles` (NaN without a hold-up).
 A cell holding less than $10^{-6}$ mol m⁻³ (the unknown's absolute tolerance) counts as dry.
 
-`SUPERSATURATION` is unchanged when the hold-up is on: it still reports a gas above its saturation pressure.
+With the hold-up on, `SUPERSATURATION` judges the condensing component only on the gas at the end of each step
+(see [Components that condense](#components-that-condense)); `LIQUID_HOLDUP` covers the liquid itself.
 
 Suspects: the water (or other vapour) content and temperature of the feed and of `initial.y`; a cold bed,
 jacket or ambient; `condensation.holdup.max_holdup`. What to do: lower the vapour content of the feed, or raise

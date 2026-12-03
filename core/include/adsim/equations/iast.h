@@ -29,6 +29,7 @@
 // (porous_media.h). The free functions below are also the public evaluation
 // entry points (Python's skarstrom.evaluate_iast, front ends).
 
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -83,8 +84,8 @@ namespace adsim {
   // Reduced spreading pressure psi(P) = ∫_0^P q°(p)/p dp [mol/kg]. Closed form
   // for Henry, Langmuir and dual-site Langmuir (both bases), Freundlich, Sips,
   // dual-site Sips, Sips 2, Arrhenius Sips, anti-Langmuir, GAB and Cubic-Langmuir
-  // (for a positive Henry slope); Gauss-Legendre
-  // quadrature in ln p for Toth, Toth 2 and Redlich-Peterson. 0 for inert.
+  // (for a positive Henry slope); an incomplete-beta series for Toth and
+  // Toth 2; Gauss-Legendre quadrature in ln p for Redlich-Peterson. 0 for inert.
   double ReducedSpreadingPressure(const PureIsotherm& iso, double P);
 
   // The pressure P° [Pa] at which the pure isotherm reaches reduced spreading
@@ -107,11 +108,20 @@ namespace adsim {
     double psi = 0.0;     // reduced spreading pressure of the mixture [mol/kg]
   };
 
+  // A point (s = ln P, psi(P)) of a pure isotherm's spreading pressure from
+  // which SolveIast integrates psi to nearby pressures (iast.cpp); s is NaN
+  // when unset.
+  struct IastPsiAnchor {
+    double s = std::numeric_limits<double>::quiet_NaN();
+    double psi = 0.0;
+  };
+
   // Scratch space reused across cells (no allocation inside the solve).
   struct IastScratch {
     std::vector<double> p0;    // fictitious pure pressures P_i°
     std::vector<double> q0;    // q_i°(P_i°)
     std::vector<double> yv;    // clamped mole fractions
+    std::vector<IastPsiAnchor> anchors;  // per component, reset every solve
   };
 
   // Solve IAST for `n` components at total pressure P [Pa] with gas mole

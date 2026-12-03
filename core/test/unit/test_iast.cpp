@@ -8,16 +8,18 @@
 // mixing rule that selects it (AdsorptionSource::mixing_rule_).
 //
 //  * the reduced spreading pressures: closed forms against a brute-force
-//    integral, the quadrature kinds against their closed-form special cases,
+//    integral, the Toth series against a fine integral over a wide range, the
+//    quadrature kinds against their closed-form special cases,
 //    and the inversion psi -> P° round trip for every kind;
 //  * the pure loading of the prepared isotherm matches the engine's own
 //    EvalIsotherm for every kind at its default parameters;
 //  * the solve: the pure limit, the classic identity (equal-capacity Langmuir
 //    IAST == extended Langmuir), a binary against a brute-force bisection,
 //    the Raoult / Gibbs relations in a ternary with an inert and an absent
-//    component, the warm start, the trace continuation of a steep Sips term
-//    and of steep dual-site Sips sites and Freundlich terms, the Freundlich
-//    exponent floor, and vanishing (subnormal) mole fractions;
+//    component, the warm start, the anchored Redlich-Peterson integral, the
+//    trace continuation of a steep Sips term and of steep dual-site Sips sites
+//    and Freundlich terms, the Freundlich exponent floor, and vanishing
+//    (subnormal) mole fractions;
 //  * the deck: the mixing rule in the registry, in a save / load round trip,
 //    the old-deck default, the deck warning, and a breakthrough run under IAST
 //    that reproduces the extended-Langmuir run with equal capacities.
@@ -155,6 +157,32 @@ TEST(Iast, QuadratureKindsReduceToTheirClosedFormSpecialCases) {
   for (double P : {1e2, 1e4, 1e5, 1e6, 1e7}) {
     EXPECT_NEAR(ReducedSpreadingPressure(toth, P), 4.0 * std::log1p(2e-5 * P), 1e-11 * 4.0 * std::log1p(2e-5 * P)) << P;
     EXPECT_NEAR(ReducedSpreadingPressure(rp, P), 5.0 * std::log1p(2e-5 * P), 1e-11 * 5.0 * std::log1p(2e-5 * P)) << P;
+  }
+}
+
+// The Toth spreading pressure is an incomplete-beta series (iast.cpp). Check
+// it against a fine composite Gauss-Legendre integral in ln p over 80 log
+// units (the Henry tail below is negligible) across exponents and loadings,
+// including the high loadings where the former ten-decade quadrature lost up to
+// 1e-6.
+TEST(Iast, TothSpreadingPressureMatchesAFineIntegral) {
+  // 8-point Gauss-Legendre nodes and weights on [-1, 1].
+  static const double x8[4] = {0.1834346424956498, 0.5255324099163290, 0.7966664774136267, 0.9602898564975363};
+  static const double w8[4] = {0.3626837833783620, 0.3137066458778873, 0.2223810344533745, 0.1012285362903763};
+  for (double v : {0.2, 0.35, 0.6, 1.0, 1.4, 2.0, 3.0}) {
+    const PureIsotherm toth = PreparePureIsotherm(Make(IsothermType::TOTH, {{"q_sat", 4.0}, {"b", 2e-5}, {"v", v}}).get(), kComp, kT);
+    for (double bP : {1e-6, 1e-2, 0.5, 1.0, 2.0, 30.0, 1e4}) {
+      const double P = bP / 2e-5, u1 = std::log(P), u0 = u1 - 80.0;
+      const int chunks = 2000;
+      const double h = (u1 - u0) / chunks;
+      double ref = 0.0;
+      for (int j = 0; j < chunks; ++j) {
+        const double mid = u0 + (j + 0.5) * h;
+        for (int k = 0; k < 4; ++k)
+          for (double sgn : {-1.0, 1.0}) ref += 0.5 * h * w8[k] * PureLoading(toth, std::exp(mid + sgn * 0.5 * h * x8[k]));
+      }
+      EXPECT_NEAR(ReducedSpreadingPressure(toth, P), ref, 1e-13 * ref) << "v " << v << " bP " << bP;
+    }
   }
 }
 
@@ -646,6 +674,32 @@ TEST(Iast, FreundlichExponentBelowTheFloorIsRefused) {
     ResolvePureIsotherm(steep.get(), kComp);
   } catch (const std::invalid_argument& e) {
     EXPECT_NE(std::string(e.what()).find("Sips"), std::string::npos) << e.what();
+  }
+}
+
+// The solve integrates the Redlich-Peterson spreading pressure from a per-
+// component anchor (iast.cpp); its result must satisfy IAST with the full
+// quadrature to roundoff, along a sweep that warm-starts like a cell does.
+TEST(Iast, AnchoredRedlichPetersonSolveMatchesTheFullSpreadingPressure) {
+  auto a = Make(IsothermType::REDLICH_PETERSON, {{"a", 1e-4}, {"b", 2e-5}, {"v", 0.9}});
+  auto b = Make(IsothermType::TOTH, {{"q_sat", 4.0}, {"b", 1e-6}, {"v", 0.7}});
+  auto inert = Make(IsothermType::INERT);
+  const PureIsotherm isos[3] = {PreparePureIsotherm(a.get(), kComp, kT), PreparePureIsotherm(b.get(), kComp, kT),
+                                PreparePureIsotherm(inert.get(), kComp, kT)};
+  IastScratch scratch;
+  double psi = 0.0;
+  const double P = 3e5;
+  for (double ya : {1e-6, 1e-4, 1e-3, 0.01, 0.05, 0.2, 0.5, 0.8, 0.5, 0.2, 1e-3}) {
+    const double y[3] = {ya, 0.6 * (1.0 - ya), 0.4 * (1.0 - ya)};
+    double q[3];
+    const IastResult r = SolveIast(isos, 3, P, y, q, scratch, psi);
+    ASSERT_TRUE(r.converged) << ya;
+    psi = r.psi;
+    const double qT = q[0] + q[1], xa = q[0] / qT, xb = q[1] / qT;
+    const double Pa = y[0] * P / xa, Pb = y[1] * P / xb;
+    EXPECT_NEAR(ReducedSpreadingPressure(isos[0], Pa), r.psi, 1e-13 * r.psi) << ya;
+    EXPECT_NEAR(ReducedSpreadingPressure(isos[1], Pb), r.psi, 1e-13 * r.psi) << ya;
+    EXPECT_NEAR(1.0 / qT, xa / PureLoading(isos[0], Pa) + xb / PureLoading(isos[1], Pb), 1e-13 / qT) << ya;
   }
 }
 

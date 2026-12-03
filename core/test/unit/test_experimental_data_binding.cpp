@@ -23,6 +23,7 @@
 #include "adsim/objects/deck_view.h"
 #include "adsim/simulation.h"
 #include "adsim/solver/parameterisation.h"
+#include "adsim/solver/sensitivity.h"
 
 namespace adsim {
 namespace {
@@ -351,6 +352,23 @@ TEST_F(WardBinding, UnboundOrUnloggedIsAnError) {
 
 // Perez 2019 A (CO2 VSA, CO2 tracked): three cycles on 20 cells. KPIs come
 // from every completed cycle, also the ones evicted from the log.
+// Every KPI a sensitivity output can name is a KPI observable with a unit, so
+// the two lists cannot drift apart again.
+TEST(ExperimentalDataBinding, EverySensitivityKpiIsAnObservable) {
+  const std::vector<std::string> comps = {"CarbonDioxide", "Nitrogen"};
+  const XYData xy = Points({0, 1, 2}, {0.1, 0.2, 0.3});
+  for (const auto& name : sensitivity::KPINames()) {
+    SCOPED_TRACE(name);
+    ObservableBinding b = Bind(ObservableKind::Kpi, name, "CarbonDioxide");
+    std::string err;
+    EXPECT_TRUE(NormaliseObservableBinding(b, xy, comps, err)) << err;
+    EXPECT_FALSE(ObservableSIUnit(b).empty());
+    b.y_unit = ObservableSIUnit(b);  // its own SI unit is always accepted
+    EXPECT_TRUE(NormaliseObservableBinding(b, xy, comps, err)) << err;
+  }
+  EXPECT_EQ(sensitivity::KPINames().size(), KPIFields().size());
+}
+
 TEST(ExperimentalDataBinding, PerCycleKpisMatchedByCycleNumber) {
   Simulation sim = Simulation::FromFile(Deck("Perez2019_A.json"));
   sim.SetParameter("cycle.number_of_cycles", 3);

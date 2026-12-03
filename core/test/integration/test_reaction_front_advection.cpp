@@ -15,25 +15,26 @@
 // reverse-flow catalytic combustor (Fernandez2015_RFR_Dry) stalled with "too
 // much work" under WENO and van Leer for the same reason.
 //
-// What happens: upwind of the front's shoulder the reactant decays
-// exponentially and the product levels off. The limited reconstructions
-// (WENO's nonlinear weights, the van Leer limiter) are built component by
-// component, so the two get different weights at the same face, and the face
-// values no longer keep the reaction invariant y_A + y_B. The product carries
-// a train of ripples (1e-5 and more, a thousand times its absolute tolerance)
-// that travels with the flow and overshoots y_A,in + y_B,in by up to 2.5e-4
-// (about 5 % of the feed); with little numerical dissipation and no axial
-// dispersion nothing damps it, and IDA resolves it with steps of about
-// dz / (4 u). The reactant, which has the sink, stays smooth. Physical
-// dispersion (1e-4 m2/s) removes the ripples, and so does WENOScaled, whose
-// epsilon relative to the profile's scale keeps the dissipative linear
-// weights where a profile is nearly flat.
+// What happens: behind the front's steepest part the reactant decays
+// exponentially and the product levels off. Linearised about that steady
+// profile, the limited reconstructions (WENO's nonlinear weights, which give
+// the central stencil nearly all the weight there, and the van Leer limiter)
+// weight the downwind cell so much that the advection of a perturbation is
+// anti-dissipative (LinearisedFaceIsAntiDissipativeOnTheSteadyFront below).
+// The reactant is damped by its own sink; the product is not, so it carries a
+// self-sustained train of ripples (1e-5 and more, a thousand times its
+// absolute tolerance) that travels with the flow and overshoots y_A,in +
+// y_B,in by up to 2.5e-4 (about 5 % of the feed), and IDA resolves it with
+// steps of about dz / (4 u). Physical dispersion (1e-4 m2/s) removes the
+// ripples, and so does WENOScaled, whose epsilon relative to the profile's
+// scale keeps the dissipative linear weights where a profile is nearly flat.
 //
 // Upwind and WENOScaled are asserted. WENO and van Leer are measured, not
 // asserted: they are the reason WENOScaled exists, and their numbers are
 // printed for comparison. The whole file runs in about 3 s.
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <utility>
@@ -41,6 +42,7 @@
 
 #include <gtest/gtest.h>
 
+#include "adsim/equations/adsorbent_equations.h"
 #include "adsim/objects/deck_builder.h"
 #include "adsim/simulation.h"
 
@@ -71,8 +73,7 @@ struct FrontRun {
   double max_sum_late = 0.0;        // the same over the second half of the step (start-up front gone)
 };
 
-FrontRun RunFront(const FrontOptions& f) {
-  Simulation sim;
+void BuildFront(Simulation& sim, const FrontOptions& f) {
   UserData& d = sim.Data();
   for (const char* c : {"Nitrogen", "Butane", "Isobutane"}) build::AddComponent(d, c);
   const AdsorbentID cat = build::AddAdsorbent(d, "Catalyst");
@@ -127,7 +128,11 @@ FrontRun RunFront(const FrontOptions& f) {
   d.settings.css.method_ = CSSMethod::NONE;
   d.cycle.number_of_cycles_ = 1;
   d.bed.equations_.energy_balance_mode_ = EnergyBalanceMode::ISOTHERMAL;
+}
 
+FrontRun RunFront(const FrontOptions& f) {
+  Simulation sim;
+  BuildFront(sim, f);
   RunOptions options;
   options.cycles = 1;
   options.on_message = [](LogLevel, const std::string&) {};
@@ -208,6 +213,84 @@ TEST(ReactionFrontAdvection, SteepFirstOrderFrontRunsUnderEveryScheme) {
         EXPECT_LT(r.max_sum_late - invariant, 0.01 * feed_a);
       }
     }
+  }
+}
+
+// The mechanism of the ripples: a linear instability of the steady front.
+// Behind the steepest part of the front the steady reactant profile is
+// exponential, y_A ~ q^k with q = 1/3 per cell here, so r = 3 at every face,
+// and the product is y_B = c - y_A. Both reconstructions are functions of the
+// cell differences only, so y_A and y_B get the same weights at every face:
+// the ripples do not come from different weights per component. What matters
+// is how a small perturbation of y_B is advected. Linearised about the steady
+// profile, a face value is w_u y_cu + w_c y_c + w_d y_cd, and with the same
+// weights at every face a Fourier mode exp(i k theta) of the semi-discrete
+// advection grows at the rate
+//   (u / dz) (1 - cos theta) (2 w_d - 1 - 2 w_u cos theta),
+// which is positive for some theta exactly when w_d + |w_u| > 1/2. Upwind has
+// 0; the linear third-order scheme (WENO's linear weights, -1/6, 5/6, 1/3)
+// has exactly 1/2 and damps every mode but the longest. The reactant is damped
+// by its own sink (k much larger than u / dz here); the product has no sink,
+// so its perturbations grow into a limit cycle with a period of a few dz / u,
+// which the integrator must resolve (#348, #356).
+// Measured on faces 4 to 7: van Leer 0.62 to 0.67, WENO 0.52 to 0.53 (the
+// central stencil gets nearly all the weight), WENOScaled 0.494 to 0.498 (near
+// the linear weights). An eigenvalue analysis of the whole linearised product
+// operator on this front (30 cells, inlet to outlet) gives a largest real part
+// of +0.11 u / dz for van Leer, +0.02 for WENO, -0.30 for WENOScaled and -1 for
+// Upwind. A TVD limiter with phi(r) > 1 for some r > 1 has w_d > 1/2 for large
+// r (with phi bounded, (phi - 1) / r cannot stay non-decreasing), so a
+// different limiter alone cannot cure it: van Leer with phi capped at 1 sits
+// at the margin (w_d = 1/2) and still took 13 times Upwind's steps on the
+// 4500 ppm front.
+TEST(ReactionFrontAdvection, LinearisedFaceIsAntiDissipativeOnTheSteadyFront) {
+  for (auto scheme : kAllSchemes) {
+    Simulation sim;
+    BuildFront(sim, {.scheme = scheme});
+    UserData& d = sim.Data();
+    d.Initialise();
+    auto& state = d.state;
+    auto& ya = state.mole_fraction.at("Butane").var;
+    auto& yb = state.mole_fraction.at("Isobutane").var;
+    auto& yn = state.mole_fraction.at("Nitrogen").var;
+    const double feed = 4.5e-3, q = 1.0 / 3.0;
+    const int n_cells = static_cast<int>(ya.size());  // with the two ghosts
+    for (int k = 0; k < n_cells; ++k) {
+      ya[k] = feed * std::pow(q, k);  // the ghost (k = 0) holds the feed
+      yb[k] = feed + kTraceB - ya[k];
+      yn[k] = 1.0 - ya[k] - yb[k];
+    }
+    for (auto& v : state.velocity.var) v = 0.25;  // flow up the bed
+    // The faces of the front's shoulder, 4 to 7 (stencils of bed cells
+    // only); the face values are recomputed for every perturbation.
+    auto face_b = [&](int n) {
+      for (const auto& comp : d.fluid.components_) UpdateMoleFractionFace(&d, comp);
+      return state.mole_fraction_face.at("Isobutane").var[n];
+    };
+    auto weight = [&](int n, int cell) {
+      const double h = 1e-10, y0 = yb[cell];
+      yb[cell] = y0 + h;
+      const double fp = face_b(n);
+      yb[cell] = y0 - h;
+      const double fm = face_b(n);
+      yb[cell] = y0;
+      return (fp - fm) / (2.0 * h);
+    };
+    SCOPED_TRACE(Name(scheme));
+    double lowest = 1.0, highest = 0.0;
+    for (int n = 4; n <= 7; ++n) {
+      const double w_u = weight(n, n - 1), w_c = weight(n, n), w_d = weight(n, n + 1);
+      const double index = w_d + std::abs(w_u);
+      std::printf("[linearised face] %-10s face %d: w_u %+.3f w_c %+.3f w_d %+.3f, w_d + |w_u| = %.3f\n",
+                  Name(scheme), n, w_u, w_c, w_d, index);
+      EXPECT_NEAR(w_u + w_c + w_d, 1.0, 1e-3);  // consistency
+      lowest = std::min(lowest, index);
+      highest = std::max(highest, index);
+    }
+    if (scheme == AdvectionScheme::Upwind || scheme == AdvectionScheme::WENOScaled)
+      EXPECT_LT(highest, 0.5);  // no growing mode: perturbations of the product decay
+    else
+      EXPECT_GT(lowest, 0.51);  // anti-dissipative over the whole shoulder: the ripples of #356
   }
 }
 
