@@ -1191,12 +1191,12 @@
                                     "Average_Temperature": 299.03638943442476,
                                     "Average_Mole_Fraction": [
                                         {
-                                            "key": "Nitrogen",
-                                            "value": 0.0004646413608135955
-                                        },
-                                        {
                                             "key": "Helium",
                                             "value": 0.9995353586391864
+                                        },
+                                        {
+                                            "key": "Nitrogen",
+                                            "value": 0.0004646413608135955
                                         }
                                     ],
                                     "Source_Cycle_Index": 59
@@ -1722,12 +1722,12 @@
                                     "Average_Temperature": 286.52615147988777,
                                     "Average_Mole_Fraction": [
                                         {
-                                            "key": "Nitrogen",
-                                            "value": 0.9606563677665699
-                                        },
-                                        {
                                             "key": "Helium",
                                             "value": 0.03934363223343008
+                                        },
+                                        {
+                                            "key": "Nitrogen",
+                                            "value": 0.9606563677665699
                                         }
                                     ],
                                     "Source_Cycle_Index": 59

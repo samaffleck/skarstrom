@@ -46,6 +46,7 @@ from .manifests import (
     example_manifest,
     kpi_manifest,
     series_manifest,
+    unit_display,
     unit_manifest,
     warning_manifest,
 )
@@ -60,6 +61,7 @@ from ._core import (
     RunHealthCycle,
     RunHealthReport,
     RunHealthWarning,
+    OutletCondensation,
     RunResult,
     StateCache,
     StepEndPressure,
@@ -167,6 +169,7 @@ __all__ = [
     "KPIConfig",
     "KPIRecord",
     "StepEndPressure",
+    "OutletCondensation",
     "Kinetics",
     "Layer",
     "NodeMap",
@@ -196,6 +199,7 @@ __all__ = [
     "build",
     "build_kinds",
     "bulk_variables",
+    "dew_point",
     "check_unit",
     "component_aliases",
     "component_manifest",
@@ -203,6 +207,7 @@ __all__ = [
     "example_manifest",
     "kpi_manifest",
     "series_manifest",
+    "unit_display",
     "unit_manifest",
     "warning_manifest",
     "component_variables",
@@ -1248,6 +1253,18 @@ class Simulation:
         :meth:`set` by path and structure with the builder, then take a new view."""
         return json.loads(self._sim.deck_view())
 
+    def profile_samples(self, endpoint: int, target: str = "pressure", n: int = 101,
+                        start_pressure: Optional[float] = None) -> Dict[str, Any]:
+        """``n`` samples of one endpoint's time profile over its step, evaluated by the engine
+        (``adsim/objects/profile_samples.h``): ``{kind, unit, step_time, start_value,
+        start_from_bed, time, value}`` (SI units). ``endpoint`` is the endpoint ID,
+        ``target`` ``"pressure"`` (a pressure boundary or a valve stream's back pressure),
+        ``"flow"`` (a set-flow stream) or ``"temperature"`` (the inlet temperature). A run
+        starts a pressure ramp from the bed pressure at the step start: give it as
+        ``start_pressure`` [Pa], else the samples start from the initial pressure and
+        ``start_from_bed`` is True. The deck is not changed. *New in 0.19.*"""
+        return dict(self._sim.profile_samples(endpoint, target, n, start_pressure))
+
     def add_adsorbent(self, name: str, pore_radius: Any = None, **values: Any) -> Adsorbent:
         """A new adsorbent (default physics for every component: inert isotherm, LDF with a
         constant coefficient); ``values`` set its fields (solid_density, heat_capacity,
@@ -1580,6 +1597,36 @@ class Simulation:
         """:meth:`stream_series` for the endpoint with this stable ID (see :meth:`streams`)."""
         return self._sim.endpoint_series(endpoint_id, variable, component or "", cycle)
 
+    def outlet_condensation(
+        self,
+        step: int,
+        stream: str,
+        component: str = "Water",
+        pressure: Any = None,
+        temperature: Any = 298.15,
+        cycle: int = -1,
+    ) -> OutletCondensation:
+        """Condensation in the line after the column: the gas that left the bed
+        through ``stream`` of ``step`` (a row of :meth:`streams`) in one cycle
+        (-1 = the last logged one), flashed in a knock-out at ``pressure`` [Pa]
+        and ``temperature`` [K] (numbers in SI units or pint quantities).
+
+        Without ``pressure`` the knock-out is at the discharge pressure of the
+        endpoint's vacuum pump when one is in use, else at 101325 Pa. Only
+        ``component`` condenses; the other gases do not dissolve. The result
+        gives ``vapour_out`` and ``condensed`` [mol over the step],
+        ``fraction_condensed``, ``gas_out`` (per component, after the
+        knock-out), ``max_dew_point_line`` and ``max_dew_point_knockout`` [K],
+        and the series ``time``, ``dew_point_line``, ``dew_point_knockout``
+        and ``condensation_rate`` [mol/s]. Post-processing only: the run is
+        not changed."""
+        def si(value: Any, unit: str, what: str) -> float:
+            return units._quantity_to(value, unit, what) if units.is_quantity(value) else float(value)
+
+        p = math.nan if pressure is None else si(pressure, "Pa", "pressure")
+        t = si(temperature, "K", "temperature")
+        return self._sim.outlet_condensation(step, stream, self._component(component), p, t, cycle)
+
     def save_logs(self, directory: PathLike) -> None:
         """Write the full equation log as CSV files."""
         self._sim.save_logs(os.fspath(directory))
@@ -1634,6 +1681,16 @@ def _adsorbent_arg(adsorbent: Any) -> str:
     if isinstance(ads_id, int):
         return str(ads_id)
     raise TypeError("adsorbent must be a name, a deck ID or an adsorbent object")
+
+
+def dew_point(component: str, partial_pressure: Any) -> float:
+    """Dew point [K] of ``component`` at its partial pressure [Pa] (a number or a
+    pint quantity): the temperature at which its saturation pressure equals it.
+    NaN without a saturation curve, for a partial pressure that is not
+    positive, and at or above the critical pressure."""
+    p = units._quantity_to(partial_pressure, "Pa", "partial_pressure") if units.is_quantity(partial_pressure) \
+        else float(partial_pressure)
+    return _core.dew_point(component, p)
 
 
 def stream_variables() -> List[str]:
@@ -1700,6 +1757,7 @@ def evaluate_isotherm(
     mole_fraction: Union[float, Sequence[float], np.ndarray] = 1.0,
     component: Optional[str] = None,
     water_loading: Union[float, Sequence[float], np.ndarray] = 0.0,
+    relative_humidity: Union[float, Sequence[float], np.ndarray] = 0.0,
 ) -> np.ndarray:
     """Equilibrium loading q [mol/kg] from the engine's isotherm code.
 
@@ -1711,11 +1769,14 @@ def evaluate_isotherm(
     the CO2-with-water kinds (``toth_wadst``, ``toth_humid``) and the
     dual-site Langmuir kinds with water factors (``lambda1``, ``lambda2``,
     ``lambda3``, ``gamma2``) read; 0 (the default) gives their dry isotherm.
-    Other kinds ignore it.
+    ``relative_humidity`` [-] (a fraction, not %) is the gas relative humidity
+    of water that ``toth_catso`` reads; 0 (the default) is dry gas. Other
+    kinds ignore both.
     """
     p = _as_list(pressure)
     return _core.evaluate_isotherm(kind, dict(params), p, _as_list(temperature, len(p)), _as_list(mole_fraction, len(p)),
-                                   component or "", _as_list(water_loading, len(p)))
+                                   component or "", _as_list(water_loading, len(p)),
+                                   _as_list(relative_humidity, len(p)))
 
 
 def evaluate_iast(
@@ -1755,6 +1816,7 @@ def fit_isotherm(
     max_global_evals: int = 0,
     component: Optional[str] = None,
     water_loading: Union[float, Sequence[float], np.ndarray] = 0.0,
+    relative_humidity: Union[float, Sequence[float], np.ndarray] = 0.0,
 ) -> Dict[str, Any]:
     """Fit an isotherm kind to (pressure [Pa], loading [mol/kg], temperature [K]) data.
 
@@ -1772,16 +1834,20 @@ def fit_isotherm(
     A block without data is held at the engine default, so with humid data
     only, pass the dry fit's values in ``fixed``. The dual-site Langmuir water
     factors are held at 0 without points above 0; with them, lambda1, lambda2
-    and lambda3 are fitted and gamma2 is held at 0.
+    and lambda3 are fitted and gamma2 is held at 0. ``relative_humidity`` [-]
+    (a fraction) is the gas relative humidity of water at each point, for
+    ``toth_catso``: points at 0 fit the dry Toth, points above 0 the wet Toth;
+    the water parameters (b_H2O, K, x_m, S) are held.
     """
     p = _as_list(pressure)
     q = _as_list(loading)
     t = _as_list(temperature, len(p))
     y = _as_list(mole_fraction, len(p))
     qw = _as_list(water_loading, len(p))
+    xw = _as_list(relative_humidity, len(p))
     specs = None
     if fixed or initial or bounds:
-        specs, _t_ref = _core.default_fit_specs(kind, p, q, t, qw)
+        specs, _t_ref = _core.default_fit_specs(kind, p, q, t, qw, xw)
         names = {s["name"] for s in specs}
         for group in (fixed or {}), (initial or {}), (bounds or {}):
             for k in group:
@@ -1796,4 +1862,4 @@ def fit_isotherm(
             if fixed and n in fixed:
                 s["value"] = float(fixed[n])  # held: bounds are not used
                 s["fixed"] = True
-    return _core.fit_isotherm(kind, p, q, t, y, specs, 0.0, max_global_evals, component or "", qw)
+    return _core.fit_isotherm(kind, p, q, t, y, specs, 0.0, max_global_evals, component or "", qw, xw)

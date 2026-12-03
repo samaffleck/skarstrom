@@ -2935,6 +2935,15 @@ namespace adsim {
         }
       }
       const double particle_density = ads.solid_density_.Get();
+      // External film: the key reactant's molecular diffusivity and the
+      // film Sherwood number of the cell (gas decks only; ReactionChecks).
+      const bool film = r->effectiveness_.external_film_ == ExternalFilm::Correlation && !state.IsLiquid();
+      const std::vector<double>* film_D = nullptr;
+      if (film) {
+        auto it = state.molecular_diffusion.find(r->KeyReactant());
+        if (it != state.molecular_diffusion.end()) film_D = &it->second.var;
+      }
+      const auto& Sh = state.sherwood_number.var;
 
       ReactionState rs;
       rs.y = &y;
@@ -2964,7 +2973,9 @@ namespace adsim {
         }
         rs.T = T_cat[n];
         rs.P = P[n];
-        double eta = 1.0;
+        // eta at a particle surface state `s` (the cell's gas, or the
+        // catalyst surface under an external film).
+        double d_eff = 0.0;
         if (thiele) {
           double d = Dm ? (*Dm)[n] : 0.0;
           // No Knudsen diffusion in a liquid-filled pore.
@@ -2974,21 +2985,47 @@ namespace adsim {
                 std::sqrt(8.0 * constants::kIdealGasConstant * T_cat[n] / (constants::kPI * molar_mass));
             d = 1.0 / (1.0 / dk + 1.0 / d);
           }
-          const double d_eff = diffusivity_factor * d;
-          eta = r->Effectiveness(rs, cell_geometry[n], particle_density, d_eff, nullptr, &field->equilibrium_guess[n]);
-        } else if (dusty_gas) {
-          if (pairs_complete) {
-            for (int i = 0; i < nc; ++i)
-              for (int j = 0; j < nc; ++j)
-                if (i != j) dij_cell[i * nc + j] = (*dij_of[i * nc + j])[n];
-            pores.pressure = P[n];
-            pores.viscosity = viscosity[n];
-            eta = r->Effectiveness(rs, cell_geometry[n], particle_density, 0.0, &pores, &field->equilibrium_guess[n]);
-          }
-        } else {
-          eta = r->effectiveness_.effectiveness_.Get();
+          d_eff = diffusivity_factor * d;
+        } else if (dusty_gas && pairs_complete) {
+          for (int i = 0; i < nc; ++i)
+            for (int j = 0; j < nc; ++j)
+              if (i != j) dij_cell[i * nc + j] = (*dij_of[i * nc + j])[n];
+          pores.pressure = P[n];
+          pores.viscosity = viscosity[n];
         }
-        const double rate_n = eta * r->IntrinsicRate(rs);  // [mol/(kg s)]
+        auto eta_at = [&](const ReactionState& s) {
+          if (thiele) return r->Effectiveness(s, cell_geometry[n], particle_density, d_eff, nullptr,
+                                              &field->equilibrium_guess[n]);
+          if (dusty_gas) {
+            if (!pairs_complete) return 1.0;
+            return r->Effectiveness(s, cell_geometry[n], particle_density, 0.0, &pores, &field->equilibrium_guess[n]);
+          }
+          return r->effectiveness_.effectiveness_.Get();
+        };
+        double rate_n;  // [mol/(kg s)]
+        if (film) {
+          // k_f a_v [1/s]: the film coefficient Sh D_A / l of the layer (l =
+          // d_p packed, the hydraulic diameter structured, as the film term
+          // of the mass-transfer models) over this solid's share of the
+          // gas-solid area per bed volume (its volume share of the cell's
+          // solids).
+          const double l = (n < static_cast<int>(dv.hydraulic_diameter.size()) && dv.hydraulic_diameter[n] > 0.0)
+                               ? dv.hydraulic_diameter[n] : dv.dp[n];
+          double share = 1.0, total = 0.0, own = 0.0;
+          for (const auto& ca : dv.cell_adsorbents[n]) {
+            const double rho_p = udata->adsorbent_directory.Get(ca.id).solid_density_.Get();
+            if (!(rho_p > 0.0)) { total = 0.0; break; }
+            total += ca.bulk_density / rho_p;
+            if (ca.id == field->adsorbent) own = ca.bulk_density / rho_p;
+          }
+          if (total > 0.0) share = own / total;
+          const double d_A = film_D ? std::max((*film_D)[n], 1e-9) : 0.0;
+          const double kfa = l > 0.0 ? Sh[n] * d_A / l * dv.av[n] * share : 0.0;
+          rate_n = r->FilmLimitedRate(rs, kfa, rho_b, eta_at, &field->film_guess[n]);
+        } else {
+          const double eta = eta_at(rs);
+          rate_n = eta * r->IntrinsicRate(rs);
+        }
         const double ext = rho_b * rate_n;                 // [mol/(m3 s)]
         rate[n] = rate_n;
         extent[n] = ext;

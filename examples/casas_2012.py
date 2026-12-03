@@ -140,7 +140,8 @@ def build(case: str) -> sk.Simulation:
     sim.cycle.step_time_mode = "time"
     feed = sim.add_step("Feed", time=1800 * u.s)
     feed.bottom.set_streams("inlet", [
-        sk.Stream("CO2/H2 Feed", flow=sk.volumetric_flow(10 * u.cm**3 / u.s),
+        # 10 cm3/s; in m3/s as the deck stores it (10 * u.cm**3 / u.s converts to 1.0000000000000003e-05)
+        sk.Stream("CO2/H2 Feed", flow=sk.volumetric_flow(1e-5 * u.m**3 / u.s),
                   y={"Helium": 0.0, "Hydrogen": 1.0 - y_co2, "CarbonDioxide": y_co2}, temperature=TEMPERATURE),
     ])
     feed.top.set_pressure("outlet", PRESSURE, y={"CarbonDioxide": 0.0, "Hydrogen": 0.0, "Helium": 1.0},

@@ -2295,20 +2295,20 @@
                                     "Average_Temperature": 723.1499999999994,
                                     "Average_Mole_Fraction": [
                                         {
-                                            "key": "Nitrogen",
-                                            "value": 0.789219229155231
-                                        },
-                                        {
-                                            "key": "Oxygen",
-                                            "value": 0.20894989104314425
+                                            "key": "CarbonDioxide",
+                                            "value": 0.00042228469451408175
                                         },
                                         {
                                             "key": "Methane",
                                             "value": 0.000566032922583786
                                         },
                                         {
-                                            "key": "CarbonDioxide",
-                                            "value": 0.00042228469451408175
+                                            "key": "Nitrogen",
+                                            "value": 0.789219229155231
+                                        },
+                                        {
+                                            "key": "Oxygen",
+                                            "value": 0.20894989104314425
                                         },
                                         {
                                             "key": "Water",
@@ -2415,10 +2415,6 @@
                                                         "Average_Temperature": 723.1499999999998,
                                                         "Average_Mole_Fraction": [
                                                             {
-                                                                "key": "Water",
-                                                                "value": 0.0
-                                                            },
-                                                            {
                                                                 "key": "CarbonDioxide",
                                                                 "value": 9.99999999999999e-7
                                                             },
@@ -2427,12 +2423,16 @@
                                                                 "value": 0.0009999999999999964
                                                             },
                                                             {
+                                                                "key": "Nitrogen",
+                                                                "value": 0.7892092100000007
+                                                            },
+                                                            {
                                                                 "key": "Oxygen",
                                                                 "value": 0.20978978999999926
                                                             },
                                                             {
-                                                                "key": "Nitrogen",
-                                                                "value": 0.7892092100000007
+                                                                "key": "Water",
+                                                                "value": 0.0
                                                             }
                                                         ],
                                                         "Source_Cycle_Index": 0

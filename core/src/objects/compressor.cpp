@@ -261,6 +261,12 @@ namespace adsim {
     return std::max(mol_flow, 0.0);
   }
 
+  double VacuumPump::SuctionVolumetricFlow(double P1, double power, double P2) const {
+    if (!use_pump_) return 0.0;
+    const double eff = efficiency_model_->CalculateEfficiency(P1);
+    return std::max(CompressorVolumetricFlowrate(eff, poly_index_, P1, P2, power), 0.0);
+  }
+
   double VacuumPump::CalculateOutletTemperature(double inlet_pressure, double inlet_temperature) const {
     assert(energy_eq_);
     EnergyModelParams params;

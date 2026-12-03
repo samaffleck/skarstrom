@@ -213,8 +213,10 @@ namespace adsim {
         clear_bc(step.top_boundary_condition_.get());
       }
 
+      // Keep the stored pair ids: a load followed by a save gives the same
+      // deck, however many decks this process has loaded.
       for (auto& [e1, e2] : connected_endpoints) {
-        MakeMutualConnection(e1, e2);
+        MakeMutualConnection(e1, e2, e1.conn->GetID());
       }
     }
 

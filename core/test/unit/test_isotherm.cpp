@@ -216,11 +216,14 @@ namespace adsim {
     toth2.q_sat = 3.715; toth2.x = 0.0; toth2.T_0 = 324.0; toth2.b0 = 0.027;
     toth2.dH0 = 108836.0; toth2.w0 = 0.28; toth2.alpha = 0.446;
     const TothWadstIsothermParameters wadst;
+    const TothCatsoIsothermParameters catso;
     const auto kinds = {
       std::function<double(double)>([&](double y) { double q = 1.0; IsothermFunction::Toth(q, T, P, y, toth); return q; }),
       std::function<double(double)>([&](double y) { double q = 1.0; IsothermFunction::Toth2(q, T, P, y, toth2); return q; }),
       std::function<double(double)>([&](double y) { double q = 1.0; IsothermFunction::TothWadst(q, T, P, y, 0.0, wadst); return q; }),
       std::function<double(double)>([&](double y) { double q = 1.0; IsothermFunction::TothWadst(q, T, P, y, 2.0, wadst); return q; }),
+      std::function<double(double)>([&](double y) { double q = 1.0; IsothermFunction::TothCatso(q, T, P, y, 0.0, catso); return q; }),
+      std::function<double(double)>([&](double y) { double q = 1.0; IsothermFunction::TothCatso(q, T, P, y, 0.5, catso); return q; }),
     };
     int k = 0;
     for (const auto& q_of : kinds) {

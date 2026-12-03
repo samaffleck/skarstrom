@@ -46,6 +46,8 @@ fit = skarstrom.fit_isotherm("dual_site_langmuir_p", p_all, q_all, temperature=T
 
 **CO₂ with adsorbed water.** `toth_wadst` and `toth_humid` take the adsorbed water loading of each point, `water_loading=` [mol/kg], in `evaluate_isotherm` and `fit_isotherm`. Points at 0 fit the dry Toth block. Points above 0 fit the water terms: $A$ and the wet site, or $\gamma$ and $\beta$. A block the data cannot identify is held at its default. With humid data only, pass the dry fit's values in `fixed=`. See [CO2 with adsorbed water](isotherms.md#co2-with-adsorbed-water-toth-wadst-and-humid-toth). The dual-site Langmuir kinds hold their water factors (`lambda1`, `lambda2`, `lambda3`, `gamma2`) at 0 for dry data; with points above 0 they fit $\lambda_1$, $\lambda_2$ and $\lambda_3$ (*New in 0.12.*). See [Water on CALF-20](isotherms.md#water-on-calf-20-cubic-langmuir-and-dual-site-langmuir-water-factors).
 
+**CO₂ with the gas humidity.** `toth_catso` takes the relative humidity of each point, `relative_humidity=` (a fraction), in `evaluate_isotherm` and `fit_isotherm` (*New in 0.19.*). Points at 0 fit the dry site, points above 0 the wet site; the water parameters (`b_H2O`, `K`, `x_m`, `S`) are held. See [CO2 with the gas humidity](isotherms.md#co2-with-the-gas-humidity-toth-catso).
+
 ```python
 x = np.array([0.1, 0.2, 0.4, 0.6, 0.8])                 # relative humidity
 fit = skarstrom.fit_isotherm("gab", x * 3169.9, q_water, temperature=298.15)            # water at 25 degC

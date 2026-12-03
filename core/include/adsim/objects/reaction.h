@@ -38,6 +38,7 @@
 // species adsorbed on one solid is not seen by another.
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -88,6 +89,20 @@ namespace adsim {
     DustyGas = 2
   };
 
+  // Gas-to-catalyst film resistance of a reaction (stored in the deck; never
+  // renumber).
+  //   None:        the rate is evaluated at the bulk gas of the cell (the
+  //                default; the behaviour before the switch existed).
+  //   Correlation: the rate is evaluated at the catalyst surface, whose key
+  //                reactant concentration balances the film flux
+  //                k_f a_v (C_A,b - C_A,s) against the consumption of A
+  //                (Reaction::FilmLimitedRate); k_f from the layer's
+  //                Sherwood number. Gas only.
+  enum class ExternalFilm {
+    None = 0,
+    Correlation = 1
+  };
+
   // Phase of a stoichiometry entry (stored in the deck; never renumber).
   //   Gas:      the component in the gas phase.
   //   Adsorbed: the component adsorbed on the reaction's own solid (the
@@ -129,6 +144,7 @@ namespace adsim {
 
   const char* HeatOfReactionModeString(HeatOfReactionMode m);   // "constant", "kirchhoff"
   const char* EffectivenessModeString(EffectivenessMode m);     // "constant", "thiele", "dusty_gas"
+  const char* ExternalFilmString(ExternalFilm f);               // "none", "correlation"
 
   class EffectivenessModel {
   public:
@@ -140,6 +156,8 @@ namespace adsim {
     // permeability of the solid's pore structure; false is the isobaric limit
     // (B0 -> infinity, grad P = 0).
     bool viscous_flow_ = true;
+    // Gas-to-catalyst film resistance, in series with eta (every mode).
+    ExternalFilm external_film_ = ExternalFilm::None;
 
     void EvaluateExpressions(const EvalContext& ctx) {
       effectiveness_.Evaluate(ctx);
@@ -149,6 +167,7 @@ namespace adsim {
   private:
     friend class cereal::access;
     // Version 2 adds the viscous-flow switch (absent in version 1: true).
+    // Version 3 adds the external film (absent: None).
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("Mode", mode_),
@@ -157,6 +176,8 @@ namespace adsim {
          cereal::make_nvp("Tortuosity", tortuosity_));
       if (version >= 2) ar(cereal::make_nvp("Viscous_Flow", viscous_flow_));
       else if constexpr (Archive::is_loading::value) viscous_flow_ = true;
+      if (version >= 3) ar(cereal::make_nvp("External_Film", external_film_));
+      else if constexpr (Archive::is_loading::value) external_film_ = ExternalFilm::None;
     }
   };
 
@@ -346,6 +367,25 @@ namespace adsim {
     DustyGasPath DustyGasModulus(const ReactionState& surface, const ParticleGeometry& geometry,
                                  double particle_density, const PoreTransport& pores, int steps = 16,
                                  double* warm_start = nullptr);
+    // The observed rate per kg of solid [mol/(kg s)] under a gas-to-catalyst
+    // film (ExternalFilm::Correlation): eta(s) r(s) at the surface state s
+    // whose key reactant concentration C_A,s solves the film balance
+    //   k_f a_v (C_A,b - C_A,s) = -nu_A rho_b eta(s) r(s),
+    // with `film_conductance` = k_f a_v [1/s] per bed volume, rho_b =
+    // `bulk_density` [kg/m3 of bed] and A the key reactant (KeyReactant()).
+    // The other components follow A on the stoichiometric line from the bulk,
+    // C_j,s = C_j,b + (nu_j / nu_A) (C_A,s - C_A,b), clipped at 0 (equal film
+    // coefficients), at the bulk T and P. `eta` gives the effectiveness at a
+    // surface state. The root lies between the bulk and where the rate
+    // vanishes on the line (Illinois regula falsi, warm-started from
+    // *warm_start, the last C_A,s / C_A,b of the cell, stored back). A rate
+    // that runs backwards is treated the same way with A as the product.
+    // Without a key reactant or a positive finite conductance and bulk
+    // density, the rate at the bulk state. For a first-order irreversible
+    // rate r = k C_A at constant eta this is
+    //   r_obs = C_A,b / (1 / (eta k) + rho_b / (k_f a_v)).
+    double FilmLimitedRate(const ReactionState& bulk, double film_conductance, double bulk_density,
+                           const std::function<double(const ReactionState&)>& eta, double* warm_start = nullptr);
     // The key reactant of the Thiele and DustyGas modes: key_component_ when
     // it is a reactant, else the first reactant ("" without one).
     std::string KeyReactant() const;
@@ -513,7 +553,7 @@ namespace adsim {
 
 }  // namespace adsim
 
-CEREAL_CLASS_VERSION(adsim::EffectivenessModel, 2);
+CEREAL_CLASS_VERSION(adsim::EffectivenessModel, 3);
 CEREAL_CLASS_VERSION(adsim::StoichiometryEntry, 1);
 CEREAL_CLASS_VERSION(adsim::Reaction, 2);
 CEREAL_CLASS_VERSION(adsim::ReactionSource, 2);
