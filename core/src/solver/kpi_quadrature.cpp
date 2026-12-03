@@ -113,9 +113,9 @@ namespace adsim {
         const bool is_void = dv.IsVoidCell(i);
         // Energy sources (UpdateTemperature / UpdateFluidTemperature: Qe dV).
         add(KpiQuadratureLayout::kHeater, dv.energy_source_power[i] * V);
-        // Internal exchanger, bed cells (the eb / 1 - eb split under LTNE).
+        // Internal exchanger, bed cells (the wall_gas_share split under LTNE).
         if (ua > 0.0 && !is_void) {
-          const double dT = ltne ? dv.eb[i] * (T_m - T[i]) + (1.0 - dv.eb[i]) * (T_m - Ts[i]) : T_m - T[i];
+          const double dT = ltne ? dv.wall_gas_share[i] * (T_m - T[i]) + (1.0 - dv.wall_gas_share[i]) * (T_m - Ts[i]) : T_m - T[i];
           add(KpiQuadratureLayout::kExchanger, ua * V * dT);
         }
         // Outer face of the wall (UpdateWallTemperature's flux_o times V_w).

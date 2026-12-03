@@ -186,7 +186,9 @@ class Pump:
     (eta_max, alpha) or ``"polynomial"`` (poly_a ... poly_f). Other keyword
     values: polytropic_index, suction_pressure (compressor),
     discharge_pressure (vacuum pump), and on a :class:`PumpStream` outlet
-    ultimate_pressure (the vacuum pump's blank-off pressure, Pa; 0: none).
+    ultimate_pressure (the vacuum pump's blank-off pressure, Pa; 0: none) and
+    speed (the vacuum pump's pumping speed, the largest suction volume flow,
+    m3/s; 0: none).
     """
 
     def __init__(self, kind: str = "compressor", energy: str = "isothermal", efficiency_model: str = "constant",
@@ -854,6 +856,11 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
             for f in ("heat_transfer_coefficient", "exchanger_area_per_volume", "exchanger_heat_transfer_coefficient"):
                 if f"{mp}.{f}" in paths:
                     w(f"{v}.medium.{f} = {_literal(sim, f'{mp}.{f}')}")
+        # A step that ends on a bed-end pressure.
+        ep = f"step[{s['id']}].end_condition"
+        if f"{ep}.enabled" in paths and sim.get(f"{ep}.enabled"):
+            w(f"{v}.end_on_pressure({_literal(sim, ep + '.pressure')}, "
+              f"location={_literal(sim, ep + '.bed_end')}, direction={_literal(sim, ep + '.direction')})")
     for rv, names in scoped:
         w(f"{rv}.set_steps({names!r})")
     for a_id, b_id in d["connections"]:

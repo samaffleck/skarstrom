@@ -144,6 +144,44 @@ TEST_F(DeckViewTest, EmptyDeckViewValidates) {
   EXPECT_EQ(view["view_version"].GetInt(), kDeckViewVersion);
 }
 
+TEST_F(DeckViewTest, ShowsTheStoredSensitivityStudy) {
+  UserData data;
+  rapidjson::Document empty;
+  Parse(empty, DeckView(data));
+  EXPECT_EQ(empty["sensitivity"]["inputs"].Size(), 0u);
+  EXPECT_EQ(empty["sensitivity"]["outputs"].Size(), 0u);
+  EXPECT_EQ(empty["sensitivity"]["settings"].Size(), 0u);
+
+  data.sensitivity_study.inputs = {sensitivity::Uniform("step[1].time", 50.0, 70.0),
+                                   sensitivity::Triangular("layer[1].bed_void_fraction", 0.38, 0.4, 0.43),
+                                   sensitivity::Normal("wall.thickness", 0.004, 0.0005, 0.0)};
+  data.sensitivity_study.outputs = {"CarbonDioxide.purity", "CarbonDioxide.recovery"};
+  data.sensitivity_study.policy.settings = {{"css.state_tolerance", "5e-6"}};
+  rapidjson::Document view;
+  Parse(view, DeckView(data));
+  EXPECT_EQ(Validate(view), "");
+  const auto& s = view["sensitivity"];
+  EXPECT_GT(s["values"].Size(), 0u);
+  ASSERT_EQ(s["inputs"].Size(), 3u);
+  EXPECT_STREQ(s["inputs"][0]["path"].GetString(), "step[1].time");
+  EXPECT_STREQ(s["inputs"][0]["distribution"].GetString(), "uniform");
+  EXPECT_DOUBLE_EQ(s["inputs"][0]["lower"].GetDouble(), 50.0);
+  EXPECT_DOUBLE_EQ(s["inputs"][0]["upper"].GetDouble(), 70.0);
+  EXPECT_TRUE(s["inputs"][0]["mode"].IsNull());
+  EXPECT_STREQ(s["inputs"][1]["distribution"].GetString(), "triangular");
+  EXPECT_DOUBLE_EQ(s["inputs"][1]["mode"].GetDouble(), 0.4);
+  EXPECT_STREQ(s["inputs"][2]["distribution"].GetString(), "normal");
+  EXPECT_DOUBLE_EQ(s["inputs"][2]["mean"].GetDouble(), 0.004);
+  EXPECT_DOUBLE_EQ(s["inputs"][2]["sd"].GetDouble(), 0.0005);
+  EXPECT_DOUBLE_EQ(s["inputs"][2]["lower"].GetDouble(), 0.0);
+  EXPECT_TRUE(s["inputs"][2]["upper"].IsNull());
+  ASSERT_EQ(s["outputs"].Size(), 2u);
+  EXPECT_STREQ(s["outputs"][1].GetString(), "CarbonDioxide.recovery");
+  ASSERT_EQ(s["settings"].Size(), 1u);
+  EXPECT_STREQ(s["settings"][0]["path"].GetString(), "css.state_tolerance");
+  EXPECT_STREQ(s["settings"][0]["text"].GetString(), "5e-6");
+}
+
 TEST_F(DeckViewTest, SchemaEnumeratesTheBuilderKinds) {
   rapidjson::Document schema;
   Parse(schema, DeckViewSchema());
@@ -306,6 +344,28 @@ TEST(Manifests, KpisFollowTheEngineKpiList) {
   rapidjson::Document doc;
   Parse(doc, KpiManifest());
   EXPECT_EQ(doc.Size(), KpiDefinitions().size());
+  for (const auto& v : doc.GetArray()) EXPECT_TRUE(v["better"].IsString()) << v["key"].GetString();
+}
+
+TEST(Manifests, KpisSayWhichDirectionIsBetter) {
+  std::map<std::string, std::string> better;
+  for (const auto& k : KpiDefinitions()) {
+    EXPECT_TRUE(k.better == "higher" || k.better == "lower" || k.better == "none") << k.key << ": " << k.better;
+    better[k.key] = k.better;
+  }
+  EXPECT_EQ(better.at("purity"), "higher");
+  EXPECT_EQ(better.at("recovery"), "higher");
+  EXPECT_EQ(better.at("productivity_mass"), "higher");
+  EXPECT_EQ(better.at("energy_consumption"), "lower");
+  EXPECT_EQ(better.at("electrical_energy"), "lower");
+  EXPECT_EQ(better.at("carbon_use_rate"), "lower");
+  EXPECT_EQ(better.at("peak_temperature_position"), "none");
+  EXPECT_EQ(better.at("mass_balance_error"), "none");
+  // Every reported scalar a study can watch has a direction, and each
+  // trapezoid twin has the direction of its KPI.
+  for (const auto& name : sensitivity::KPINames()) EXPECT_NE(better.at(name), "none") << name;
+  for (const auto& [key, dir] : better)
+    if (key.rfind("trapezoid_", 0) == 0) EXPECT_EQ(dir, better.at(key.substr(10))) << key;
 }
 
 TEST(Manifests, WarningsMatchTheSettingsAndOperatingLimits) {
@@ -435,9 +495,9 @@ TEST(Manifests, ComponentsHaveFormulaAndMolarMass) {
   EXPECT_TRUE(co2.ideal_gas_heat_capacity);
 }
 
-// A structured layer's view lists the geometry its inputs give
-// (LayerGeometrySummary) as read-only {key, label, unit, value} entries; a
-// packed layer's list is empty. The particle diameter stays in a structured
+// A layer's view lists the geometry its inputs give (LayerGeometrySummary)
+// as read-only {key, label, unit, value} entries; a packed layer has the
+// void fraction, hydraulic diameter, a_v and dp / 2. The particle diameter stays in a structured
 // layer's values: the registry lists it (its path is kept for sweeps), and
 // the view lists every registry entry once.
 TEST_F(DeckViewTest, StructuredLayerViewCarriesDerivedGeometry) {
@@ -463,11 +523,21 @@ TEST_F(DeckViewTest, StructuredLayerViewCarriesDerivedGeometry) {
     bool has_dp = false;
     for (const auto& v : lv["values"].GetArray()) has_dp = has_dp || std::string(v["key"].GetString()) == "particle_diameter";
     EXPECT_TRUE(has_dp);
+    const LayerGeometry g = LayerGeometrySummary(layer, data.bed.GetArea());
     if (kind == "packed") {
-      EXPECT_TRUE(derived.empty());
+      const double eb = layer.eb_.Get(), dp = layer.particle_diameter_.Get();
+      const std::vector<std::pair<std::string, double>> packed = {
+          {"open_frontal_area", eb}, {"hydraulic_diameter", g.hydraulic_diameter},
+          {"specific_surface", 6.0 * (1.0 - eb) / dp}, {"diffusion_length", 0.5 * dp}};
+      EXPECT_EQ(derived.size(), packed.size());
+      for (const auto& [key, value] : packed) {
+        ASSERT_TRUE(derived.count(key)) << key;
+        EXPECT_NEAR((*derived[key])["value"].GetDouble(), value, 1e-12 * std::max(1.0, std::abs(value))) << key;
+      }
+      // 4 eb / a_v.
+      EXPECT_NEAR(g.hydraulic_diameter, 4.0 * eb / (6.0 * (1.0 - eb) / dp), 1e-15);
       continue;
     }
-    const LayerGeometry g = LayerGeometrySummary(layer, data.bed.GetArea());
     const std::vector<std::pair<std::string, double>> expected = {
         {"open_frontal_area", g.open_fraction},       {"hydraulic_diameter", g.hydraulic_diameter},
         {"specific_surface", g.specific_surface_area}, {"diffusion_length", g.diffusion_length},
@@ -490,7 +560,9 @@ TEST_F(DeckViewTest, StructuredLayerViewCarriesDerivedGeometry) {
 }
 
 // The model-kind manifest's layer_kinds: on every kind of the per-layer
-// closure families and on no other, each a LayerKinds tag.
+// closure families and of momentum (packed only: a structured layer does not
+// use it), and on no other, each a LayerKinds tag. The film correlations are
+// packed only too.
 TEST(Manifests, LayerClosureKindsListTheirLayerKinds) {
   rapidjson::Document m;
   Parse(m, ModelKindManifest());
@@ -499,13 +571,21 @@ TEST(Manifests, LayerClosureKindsListTheirLayerKinds) {
     const auto& kinds = m[ModelFamilyName(family)];
     for (const auto& k : kinds.GetArray()) {
       SCOPED_TRACE(std::string(ModelFamilyName(family)) + "." + k["tag"].GetString());
-      EXPECT_EQ(k.HasMember("layer_kinds"), LayerClosureFamily(family));
+      EXPECT_EQ(k.HasMember("layer_kinds"), LayerClosureFamily(family) || family == ModelFamily::Momentum);
       if (!k.HasMember("layer_kinds")) continue;
+      if (family == ModelFamily::Momentum) EXPECT_EQ(Write(k["layer_kinds"]), "[\"packed\"]");
       EXPECT_GT(k["layer_kinds"].Size(), 0u);
       for (const auto& lk : k["layer_kinds"].GetArray())
         EXPECT_NE(std::find(layer_kinds.begin(), layer_kinds.end(), lk.GetString()), layer_kinds.end())
             << lk.GetString();
     }
+  }
+  const auto& films = m["film_correlation"];
+  ASSERT_EQ(films.Size(), FilmCorrelationKinds().size());
+  for (rapidjson::SizeType i = 0; i < films.Size(); ++i) {
+    EXPECT_EQ(films[i]["tag"].GetString(), FilmCorrelationKinds()[i]);
+    EXPECT_NE(std::string(films[i]["label"].GetString()), FilmCorrelationKinds()[i]);
+    EXPECT_EQ(Write(films[i]["layer_kinds"]), "[\"packed\"]");
   }
 }
 

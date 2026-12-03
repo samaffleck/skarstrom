@@ -11,7 +11,8 @@
 //
 //   KpiManifest()        the KPIs the engine reports (KPIRecord fields, in the
 //                        order of sensitivity::KPINames()): key, label, unit,
-//                        description, family, and the reaction KPIs
+//                        description, family, the direction that is
+//                        better (higher, lower, none), and the reaction KPIs
 //   UnitManifest()       the unit categories with their SI unit and suggested
 //                        display units, each resolved by the unit parser
 //                        (factor, offset), the parser's own symbol overrides
@@ -71,6 +72,12 @@ namespace adsim {
     // KPIRecord::reaction_kpis only, absent from the others' as_dict and from
     // a kpis.csv without reactions.
     bool reaction = false;
+    // Which way is better: "higher" (purity, recovery, productivity, yield),
+    // "lower" (energy per product, adsorbent use) or "none" (no preferred
+    // direction: positions, times, balance terms). A diagnostic twin has the
+    // direction of the KPI it cross-checks. Study plots and Pareto fronts
+    // read it.
+    std::string better = "none";
   };
 
   // Every KPI, the per-cycle scalars first, in sensitivity::KPINames() order,
