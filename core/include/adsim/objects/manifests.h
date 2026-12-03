@@ -108,6 +108,9 @@ namespace adsim {
   // For display only: the parser reads both forms, but a manifest's
   // `symbol` is the canonical text.
   std::string UnitDisplay(const std::string& text);
+  // The category keys of UnitManifest(), in its order, then "" (no unit):
+  // the values a deck view Value's unit_category takes.
+  std::vector<std::string> UnitCategoryKeys();
 
   // ---- warnings --------------------------------------------------------------
 
@@ -211,6 +214,25 @@ namespace adsim {
   //   presets: [{tag, on (tags), capacity_mode (tag), values: {name: number}}]
   // The front ends build the resistance checkboxes, their parameters and the
   // preset shortcuts from it.
+  //
+  // The entry `isotherm` lists the isotherm kinds in the same form, each also
+  // with competitive, water_coupled, fittable, iast (bool) and paired (the
+  // kind's competitive / pure pair tag, or null). `particle_shape` and
+  // `film_correlation` list those layer choices.
   std::string ModelKindManifest(const ManifestOptions& options = {});
+
+  // ---- choice labels ---------------------------------------------------------
+
+  // The display label of one choice of an enumerated registry value: `path`
+  // is the registry path (indices may be any: "layer[3].momentum_model"),
+  // `choice` the choice name. Model-kind choices take their descriptor's
+  // label (momentum, capacity-factor mode), the layer choices theirs
+  // (particle shape, film correlation), a few others a fixed label ("lte" ->
+  // "Local thermal equilibrium (LTE)"); any other is the name with
+  // underscores as spaces and a capital first letter. Never empty for a
+  // non-empty choice.
+  std::string ChoiceLabel(const std::string& path, const std::string& choice);
+  // The labels of the film correlations, in FilmCorrelationKinds() order.
+  const std::vector<std::string>& FilmCorrelationLabels();
 
 }  // namespace adsim

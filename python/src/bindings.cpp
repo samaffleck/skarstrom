@@ -2001,39 +2001,10 @@ PYBIND11_MODULE(_core, m) {
   // [{tag, label, parameters: [{name, unit, default, lower, upper, tunable,
   // label}]}], isotherms under "isotherm" with their extra flags.
   m.def("model_kinds", []() {
-    auto params = [](const adsim::KindDescriptor& k) {
-      py::list ps;
-      for (const auto& p : k.parameters) {
-        py::dict d;
-        d["name"] = p.name;
-        d["unit"] = p.unit;
-        d["default"] = p.default_value;
-        d["lower"] = p.lower;
-        d["upper"] = p.upper;
-        d["tunable"] = p.tunable;
-        d["label"] = p.Label();
-        ps.append(d);
-      }
-      return ps;
-    };
     // The families from the engine's manifest (one definition: legacy flags,
-    // the generic coefficient's resistances, capacity modes and presets).
-    py::dict out = py::module_::import("json").attr("loads")(adsim::ModelKindManifest());
-    py::list isotherms;
-    for (const auto& k : adsim::IsothermKindDescriptors()) {
-      py::dict d;
-      d["tag"] = k.tag;
-      d["label"] = k.label;
-      d["parameters"] = params(k);
-      d["competitive"] = k.competitive;
-      d["water_coupled"] = k.water_coupled;
-      d["fittable"] = k.fittable;
-      d["iast"] = k.iast != adsim::IastFamily::None;
-      d["paired"] = k.has_pair ? py::object(py::str(adsim::IsothermKindString(k.pair))) : py::object(py::none());
-      isotherms.append(d);
-    }
-    out["isotherm"] = isotherms;
-    return out;
+    // the generic coefficient's resistances, capacity modes and presets, the
+    // isotherm kinds with their flags).
+    return py::dict(py::module_::import("json").attr("loads")(adsim::ModelKindManifest()));
   });
 
   m.def("build_kinds", []() {
