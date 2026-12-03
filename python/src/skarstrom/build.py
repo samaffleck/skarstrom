@@ -864,6 +864,11 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
             for f in ("heat_transfer_coefficient", "exchanger_area_per_volume", "exchanger_heat_transfer_coefficient"):
                 if f"{mp}.{f}" in paths:
                     w(f"{v}.medium.{f} = {_literal(sim, f'{mp}.{f}')}")
+        # A step that ends on a bed-end pressure.
+        ep = f"step[{s['id']}].end_condition"
+        if f"{ep}.enabled" in paths and sim.get(f"{ep}.enabled"):
+            w(f"{v}.end_on_pressure({_literal(sim, ep + '.pressure')}, "
+              f"location={_literal(sim, ep + '.bed_end')}, direction={_literal(sim, ep + '.direction')})")
         bp = f"step[{s['id']}].isotherm_branch"
         if bp in paths and sim.get_text(bp) not in ("0", "adsorption"):
             w(f"{v}.isotherm_branch = 'desorption'")
