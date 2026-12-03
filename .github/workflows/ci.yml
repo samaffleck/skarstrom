@@ -371,7 +371,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # A cold-ccache instrumented build takes about 42 minutes; the test step
+    # takes 2-4 minutes.
+    timeout-minutes: 75
     env:
       TSAN_OPTIONS: halt_on_error=1 second_deadlock_stack=1
     steps:
