@@ -99,7 +99,7 @@ The other symbols are those of the LTE equation. How the terms are shared betwee
 
 - **Gas**: the whole gas hold-up $\epsilon_t \rho_g C_{p,g}$ (the gas in the particle pores included), the convection, the pressure work $\epsilon_t\thinspace\partial P/\partial t$ and the step energy source $Q_e$: an [energy source](#energy-source-heating-cooling) heats the gas only.
 - **Solid**: the solid and adsorbed-phase heat capacity, the heat of adsorption, evaluated at $T_s$ ([below](#heat-of-adsorption-convention)), and the [heat of reaction](#heat-of-reaction), released on the catalyst.
-- **Shared**: the bed-to-wall exchange, the gas taking the share $g$ and the solid $1 - g$; the internal heat exchanger, the gas taking the share $\epsilon_b$ and the solid $1 - \epsilon_b$. In a structured layer the exchanger's gas share is the open frontal area $\phi$, although the gas takes no part of the wall exchange there.
+- **Shared**: the bed-to-wall exchange, the gas taking the share $g$ and the solid $1 - g$; the internal heat exchanger, split in the same way ($g = \epsilon_b$ in a packed layer; in a structured layer $g = 0$, so the solid takes all of the wall exchange and all of the exchanger heat).
 
 The gas equation's $\lambda$ is the layer's axial thermal conductivity model. In a packed layer the solid has no conduction term, so the whole of $\lambda$ sits in the gas equation; with Yagi and Kunii that includes their stagnant term, which describes conduction through the packing. In a structured layer the channel conduction model splits the conduction between the gas and the solid (below).
 

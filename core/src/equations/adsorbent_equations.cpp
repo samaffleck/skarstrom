@@ -721,9 +721,10 @@ namespace adsim {
     thread_local std::vector<double> T_face;
     ConvectiveFaceTemperatures(udata, T, T_face);
 
-    // The step's internal heat exchanger: the gas takes the eb share of its
-    // heat, the solid the (1 - eb) share (UpdateSolidTemperature), as for the
-    // wall. Bed cells only.
+    // The step's internal heat exchanger: the gas takes the wall_gas_share of
+    // its heat, the solid the rest (UpdateSolidTemperature), as for the wall:
+    // eb in a packed bed, 0 in a structured layer, whose exchanger surface is
+    // part of the channel walls. Bed cells only.
     const InternalExchanger exchanger = ActiveInternalExchanger(udata);
     const auto& is_void = state.domain_vectors.is_void_cell;
 
@@ -773,7 +774,7 @@ namespace adsim {
         - Qe[i] * dV[i];
 
       if (exchanger.ua > 0.0 && !(i < (int)is_void.size() && is_void[i]))
-        res_T[i] -= eb[i] * exchanger.ua * dV[i] * (exchanger.T_m - T[i]);
+        res_T[i] -= wall_gas_share[i] * exchanger.ua * dV[i] * (exchanger.T_m - T[i]);
     }
   }
 
@@ -830,8 +831,9 @@ namespace adsim {
     // In LTNE the adsorbed phase is at the solid temperature Ts.
     const HeatOfAdsorptionConvention hoa_convention = fluid.heat_of_adsorption_convention_;
 
-    // Solid share (1 - eb) of the step's internal heat exchanger; the gas
-    // takes the eb share in UpdateFluidTemperature.
+    // Solid share (1 - wall_gas_share: 1 - eb packed, 1 structured) of the
+    // step's internal heat exchanger; the gas takes the rest in
+    // UpdateFluidTemperature.
     const InternalExchanger exchanger = ActiveInternalExchanger(udata);
     const std::vector<double>* Q_rxn = state.HasReactions() ? &state.reaction_heat.var : nullptr;
 
@@ -909,7 +911,7 @@ namespace adsim {
       }
 
       if (exchanger.ua > 0.0)
-        res_Ts[i] -= (1.0 - eb[i]) * exchanger.ua * dV[i] * (exchanger.T_m - Ts[i]);
+        res_Ts[i] -= (1.0 - wall_gas_share[i]) * exchanger.ua * dV[i] * (exchanger.T_m - Ts[i]);
 
       // The heat of reaction is released on the catalyst [W/m3].
       if (Q_rxn)
