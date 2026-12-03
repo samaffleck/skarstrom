@@ -118,6 +118,8 @@ namespace adsim {
     }
     // eX = exp(x (1 - T / T_0)), eH = exp(dH0 / (R T_0) (T_0 / T - 1)).
     inline double Toth2Q(double eX, double eH, double T, double P, double yi, const Toth2IsothermParameters& ips) {
+      // y~ = softplus(y) only inside the power; the linear factor uses y
+      // itself, so q = 0 at y = 0 (see Toth below).
       double yi_pos = softplus(yi, kSoftplusTau);
       double qs = ips.q_sat * eX;
       double b = ips.b0 * eH;
@@ -125,7 +127,7 @@ namespace adsim {
       double bp = b * P * yi_pos;
       double bpv = safe_pow(bp, w);
       double denom = safe_pow(1 + bpv, (1 / w));
-      return qs * bp / denom;
+      return qs * (b * P * yi) / denom;
     }
   } // namespace
 
@@ -208,11 +210,19 @@ namespace adsim {
 	}
 	
 	void IsothermFunction::Toth(double& qi, double T, double P, double yi, const TothIsothermParameters& ips) {
+    // The smoothed y~ = softplus(y) keeps the power (b P y~)^v real, but the
+    // linear factor b P y uses y itself: the loading is exactly 0 at y = 0 and
+    // follows the Henry line through it, as the Langmuir kinds do. With
+    // b P y~ in the numerator the isotherm held q > 0 at y = 0
+    // (y~(0) = tau ln 2), so a component absent from the cycle took up and
+    // released loading as the pressure and temperature swung, and its gas
+    // mole fraction left zero by far more than the tolerance. Identical for
+    // y > 40 tau, where y~ = y.
     double yi_pos = softplus(yi, kSoftplusTau);
     double bp = ips.b * P * yi_pos;
 		double bpv = safe_pow(bp, ips.v);
 		double denom = safe_pow(1 + bpv, (1 / ips.v));
-		qi = ips.q_sat * bp / denom;
+		qi = ips.q_sat * (ips.b * P * yi) / denom;
 	}
 
 	void IsothermFunction::Toth2(double& qi, double T, double P, double yi, const Toth2IsothermParameters& ips) {
@@ -1076,28 +1086,29 @@ namespace adsim {
 
   namespace {
     // One temperature-dependent Toth site of Young et al. (2021), Eqs. 1-4:
-    // b = b0 exp(dH / (R T)) with no reference temperature. The partial
-    // pressure is floored like toth_2's (softplus of y).
-    inline double WadstSite(double T, double p, double T_0, double q_inf0, double chi, double b0,
-                            double dH, double tau0, double alpha) {
+    // b = b0 exp(dH / (R T)) with no reference temperature. As in toth_2, the
+    // power takes the floored partial pressure p~ = P softplus(y) and the
+    // linear factor the partial pressure p = P y itself (zero loading at y = 0).
+    inline double WadstSite(double T, double p, double p_pos, double T_0, double q_inf0, double chi,
+                            double b0, double dH, double tau0, double alpha) {
       const double q_inf = q_inf0 * std::exp(chi * (1.0 - T / T_0));
       const double b = b0 * std::exp(dH / (constants::kIdealGasConstant * T));
       const double tau = tau0 + alpha * (1.0 - T_0 / T);
-      const double bp = b * p;
-      return q_inf * bp / safe_pow(1.0 + safe_pow(bp, tau), 1.0 / tau);
+      return q_inf * (b * p) / safe_pow(1.0 + safe_pow(b * p_pos, tau), 1.0 / tau);
     }
 
     inline double TothWadstQ(double T, double P, double yi, double q_w, const TothWadstIsothermParameters& ips) {
-      const double p = P * softplus(yi, kSoftplusTau);
+      const double p = P * yi;
+      const double p_pos = P * softplus(yi, kSoftplusTau);
       const double T_0 = ips.T_0;
-      const double q_dry = WadstSite(T, p, T_0, ips.q_inf_dry, ips.chi_dry, ips.b0_dry, ips.dH_dry,
+      const double q_dry = WadstSite(T, p, p_pos, T_0, ips.q_inf_dry, ips.chi_dry, ips.b0_dry, ips.dH_dry,
                                      ips.tau0_dry, ips.alpha_dry);
       // exp(-A / q_w) -> 0 as q_w -> 0+ with every derivative, so the weight
       // is smooth at q_w = 0 and exactly 0 below.
       if (!(q_w > 0.0)) return q_dry;
       const double w_wet = std::exp(-ips.A / q_w);
       if (w_wet == 0.0) return q_dry;
-      const double q_wet = WadstSite(T, p, T_0, ips.q_inf_wet, ips.chi_wet, ips.b0_wet, ips.dH_wet,
+      const double q_wet = WadstSite(T, p, p_pos, T_0, ips.q_inf_wet, ips.chi_wet, ips.b0_wet, ips.dH_wet,
                                      ips.tau0_wet, ips.alpha_wet);
       return (1.0 - w_wet) * q_dry + w_wet * q_wet;
     }
@@ -1171,16 +1182,18 @@ namespace adsim {
       return safe_pow(b_H2O * kCatsoLinearX, t) * (x / kCatsoLinearX);
     }
 
-    // x_w is the water relative humidity (taken as 0 below 0); the CO2
-    // fraction is floored like toth_2's (softplus).
+    // x_w is the water relative humidity (taken as 0 below 0). As in toth_2,
+    // the Toth powers take the floored partial pressure p~ = P softplus(y) and
+    // the linear factors the partial pressure P y itself (zero loading at y = 0).
     inline double TothCatsoQ(double T, double P, double yi, double x_w, const TothCatsoIsothermParameters& ips) {
       const double p = P * softplus(yi, kSoftplusTau);
+      const double p_lin = P * yi;
       const double x = x_w > 0.0 ? x_w : 0.0;
       const CatsoSite d = CatsoSiteAt(T, ips.T_0_dry, ips.q_s0_dry, ips.chi_dry, ips.b0_dry, ips.dH_dry,
                                       ips.t0_dry, ips.alpha_dry);
       const double bp = d.b * p;
       // Eq. 15: water obstructs part of the dry sites (competitive term).
-      const double q_comp = d.q_s * bp /
+      const double q_comp = d.q_s * (d.b * p_lin) /
           safe_pow(1.0 + safe_pow(bp, d.t) + CatsoWaterTerm(ips.b_H2O, x, d.t), 1.0 / d.t);
       // Eqs. 16-18: new sites in proportion to the monolayer coverage Theta.
       const double S = ips.S, x_m = ips.x_m, K = ips.K;
@@ -1189,7 +1202,7 @@ namespace adsim {
       const CatsoSite s = CatsoSiteAt(T, ips.T_0_wet, ips.q_s0_wet, ips.chi_wet, ips.b0_wet, ips.dH_wet,
                                       ips.t0_wet, ips.alpha_wet);
       const double bpw = s.b * p;
-      const double q_wet = theta * s.q_s * bpw / safe_pow(1.0 + safe_pow(bpw, s.t), 1.0 / s.t);
+      const double q_wet = theta * s.q_s * (s.b * p_lin) / safe_pow(1.0 + safe_pow(bpw, s.t), 1.0 / s.t);
       return q_comp + q_wet;
     }
   } // namespace
