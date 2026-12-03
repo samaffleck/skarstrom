@@ -1434,7 +1434,10 @@ class Simulation:
         ended at, one :class:`StepEndPressure` per step in cycle order:
         ``bottom`` and ``top`` (the bed-end values of :meth:`series`
         ``("pressure", location=...)`` at the step's last instant), and
-        ``bed_min``, ``bed_mean``, ``bed_max`` over the packed cells. Recorded
+        ``bed_min``, ``bed_mean``, ``bed_max`` over the packed cells; ``time``
+        (the step's end from the cycle start: the last step's is the cycle
+        time), ``duration`` [s] and ``triggered`` (the step ended on its end
+        pressure, :meth:`Step.end_on_pressure`). Recorded
         when each cycle completes, so every cycle of the run is available. A
         study or the optimiser reads them as ``step[<ID or name>].end_pressure_bottom``
         (``_top``, ``_min``, ``_mean``, ``_max``)."""

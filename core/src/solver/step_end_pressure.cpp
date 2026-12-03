@@ -51,6 +51,7 @@ namespace adsim {
       (void)step_log;
       const VariableLogEntry vle = GetBedVariable(eq_log, cycle, step_idx, pressure);
       if (vle.times.empty()) continue;
+      const size_t first = row;
       row += vle.times.size();
       if (step_idx < 0 || static_cast<size_t>(step_idx) >= out.size()) continue;
       StepEndPressure& r = out[static_cast<size_t>(step_idx)];
@@ -58,6 +59,11 @@ namespace adsim {
       if (last < t_bottom.size()) {
         r.time = t_bottom[last];
         r.bottom = p_bottom[last];
+        r.duration = t_bottom[last] - t_bottom[first];
+        // Ended before the maximum time: the end pressure stopped it.
+        const Step& step = steps[static_cast<size_t>(step_idx)];
+        const double cap = step.step_time_.Get();
+        r.triggered = step.end_condition_.Active() && r.duration < cap - 1e-9 * std::max(1.0, cap);
       }
       if (last < p_top.size()) r.top = p_top[last];
 

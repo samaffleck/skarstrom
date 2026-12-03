@@ -55,6 +55,26 @@ namespace adsim {
     return true;
   }
 
+  bool StepEndCondition::PerformChecks(const std::string& step_name, std::string& error_message) const {
+    if (!enabled_) return true;
+    const double p = pressure_.Get();
+    if (!std::isfinite(p) || p <= 0.0) {
+      error_message += "The end pressure of step '" + step_name + "' is " + std::to_string(p)
+                       + " Pa; it must be above zero. ";
+      return false;
+    }
+    if (location_ != BoundaryLocation::BOTTOM && location_ != BoundaryLocation::TOP) {
+      error_message += "The end pressure of step '" + step_name + "' watches an unknown bed end. ";
+      return false;
+    }
+    if (direction_ != EndPressureDirection::AUTO && direction_ != EndPressureDirection::RISING
+        && direction_ != EndPressureDirection::FALLING) {
+      error_message += "The end pressure of step '" + step_name + "' has an unknown direction. ";
+      return false;
+    }
+    return true;
+  }
+
   Step::Step() {
     auto top_boundary = std::make_shared<PressureBoundaryCondition>();
     top_boundary->location_ = BoundaryLocation::TOP;

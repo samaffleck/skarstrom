@@ -226,6 +226,7 @@ namespace adsim {
       if (!validate_boundary(step.top_boundary_condition_.get(), "top", step))    return false;
       if (!validate_boundary(step.bottom_boundary_condition_.get(), "bottom", step)) return false;
       if (!step.heating_medium_.PerformChecks(step.step_name_, error_message)) return false;
+      if (!step.end_condition_.PerformChecks(step.step_name_, error_message)) return false;
     }
 
     if (!CheckConnectionPartners(step_list_, error_message)) return false;
@@ -234,6 +235,15 @@ namespace adsim {
     for (const auto& ep : pairs) {
       auto& ep1 = ep.first;
       auto& ep2 = ep.second;
+      // A connected stream replays its partner's log over the same step
+      // time, so neither step may end early on a pressure.
+      for (const Step* s : {ep1.step, ep2.step}) {
+        if (s && s->end_condition_.Active()) {
+          error_message += "Step '" + s->step_name_ + "' ends on a pressure and has a connected endpoint. "
+                           "A step with an end pressure cannot be connected to another step. ";
+          return false;
+        }
+      }
       if (std::abs(ep1.step->step_time_.Get() - ep2.step->step_time_.Get()) > 0.01) {
         error_message += "Interacting steps don't have an equal step time. ";
         error_message += " Time of " + ep1.step->step_name_ + " = " + std::to_string(ep1.step->step_time_.Get()) + ". ";
@@ -611,6 +621,12 @@ namespace adsim {
         step.step_time_ = step.step_fraction_.Get() * total_cycle_time_.Get();
       }
     }
+  }
+
+  bool Cycle::HasEndConditions() const {
+    for (const auto& step : step_list_)
+      if (step.end_condition_.Active()) return true;
+    return false;
   }
 
   double Cycle::GetCycleTime() const {

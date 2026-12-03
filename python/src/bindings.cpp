@@ -854,6 +854,8 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("step_id", &adsim::StepEndPressure::step_id)
       .def_readonly("step_name", &adsim::StepEndPressure::step_name)
       .def_readonly("time", &adsim::StepEndPressure::time)
+      .def_readonly("duration", &adsim::StepEndPressure::duration)
+      .def_readonly("triggered", &adsim::StepEndPressure::triggered)
       .def_readonly("bottom", &adsim::StepEndPressure::bottom)
       .def_readonly("top", &adsim::StepEndPressure::top)
       .def_readonly("bed_min", &adsim::StepEndPressure::bed_min)
@@ -866,6 +868,8 @@ PYBIND11_MODULE(_core, m) {
         d["step_id"] = r.step_id;
         d["step_name"] = r.step_name;
         d["time"] = r.time;
+        d["duration"] = r.duration;
+        d["triggered"] = r.triggered;
         d["bottom"] = r.bottom;
         d["top"] = r.top;
         d["bed_min"] = r.bed_min;

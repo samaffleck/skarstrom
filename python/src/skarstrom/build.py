@@ -877,6 +877,11 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
                          if f"{mp}.temperature_{k}_end" in paths), "constant")
             values = "".join(f", {f}={_literal(sim, f'{mp}.{f}')}" for f in _MEDIUM_FIELDS if f"{mp}.{f}" in paths)
             w(f"{v}.set_heating_medium(temperature={_profile_src_at(sim, mp, 'temperature', kind)}{values})")
+        # A step that ends on a bed-end pressure.
+        ep = f"step[{s['id']}].end_condition"
+        if f"{ep}.enabled" in paths and sim.get(f"{ep}.enabled"):
+            w(f"{v}.end_on_pressure({_literal(sim, ep + '.pressure')}, "
+              f"location={_literal(sim, ep + '.bed_end')}, direction={_literal(sim, ep + '.direction')})")
     for rv, names in scoped:
         w(f"{rv}.set_steps({names!r})")
     for a_id, b_id in d["connections"]:
