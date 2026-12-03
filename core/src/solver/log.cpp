@@ -526,9 +526,6 @@ namespace adsim {
   // the per-stream logs that feed the KPIs are not affected.
   void EquationLog::ThinIfOverBudget(Log& log) {
     auto& sd = log.step_data;
-    const std::size_t call = sd.calls++;  // index of the row LogState just appended
-    if (max_bytes_per_step_ == 0) return;
-
     auto for_each_series = [&](auto&& f) {
       for (auto& [type, data] : log.variables) f(data.values);
       for (auto& [component, vars] : log.component_variables)
@@ -545,7 +542,6 @@ namespace adsim {
       sd.row_bytes = doubles * sizeof(double);
     }
 
-    // Drop the previous provisional row (second to last): the new row replaces it.
     auto erase_at = [&](std::size_t i) {
       sd.times.erase(sd.times.begin() + static_cast<std::ptrdiff_t>(i));
       for_each_series([&](auto& values) {
@@ -554,8 +550,40 @@ namespace adsim {
         values.erase(values.begin() + static_cast<std::ptrdiff_t>(i));
       });
     };
-    if (sd.last_provisional && sd.times.size() >= 2) erase_at(sd.times.size() - 2);
-    sd.last_provisional = sd.stride > 1 && call % sd.stride != 0;
+
+    // The time grid (thinning on only; min_row_interval_ > 0): the rows
+    // between two due rows are kept only while they are the newest
+    // (provisional), each replaced by the next. The first row of a step is
+    // always kept, and so is the newest, so the step's start and end states
+    // are exact.
+    const double t = sd.times.back();
+    bool replaced = false;
+    if (sd.grid_provisional && sd.times.size() >= 2) {
+      erase_at(sd.times.size() - 2);
+      replaced = true;
+    }
+    // A row is due once it is half the row interval after the last kept row,
+    // or, when that is shorter, kRowGridGeometricRatio times the last kept
+    // row's time since the step start: early in the step that spacing is the
+    // finer one, so the step-start transient keeps geometrically spaced rows.
+    const double since_start = sd.grid_last_kept - sd.times.front();
+    const double gap = std::min(0.5 * min_row_interval_, kRowGridGeometricRatio * since_start);
+    sd.grid_provisional = min_row_interval_ > 0.0 && sd.times.size() > 1 && t - sd.grid_last_kept < gap;
+    if (!sd.grid_provisional) sd.grid_last_kept = t;
+
+    // The budget counts the rows the grid keeps: a row that replaced a
+    // provisional grid row takes that row's place (and its call index), so
+    // the budget's own provisional row, if any, was the one just replaced.
+    std::size_t call = 0;
+    if (replaced) {
+      call = sd.calls - 1;
+    } else {
+      call = sd.calls++;  // index of the row LogState just appended
+      // Drop the previous provisional row (second to last): the new row replaces it.
+      if (sd.last_provisional && sd.times.size() >= 2) erase_at(sd.times.size() - 2);
+      sd.last_provisional = sd.stride > 1 && call % sd.stride != 0;
+    }
+    if (max_bytes_per_step_ == 0) return;
 
     const std::size_t n = sd.times.size();
     if (n < 3 || n * sd.row_bytes <= max_bytes_per_step_) return;

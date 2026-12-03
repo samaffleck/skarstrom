@@ -113,13 +113,18 @@ namespace adsim {
       return 0.25 * M_PI * kDiameter * kDiameter * kLength;
     }
     static double BulkDensity() { return (1.0 - kVoidFraction) * kSolidDensity; }
+
+    // The heat-then-relax run and its checks; thin_log runs it with the
+    // result log thinned (settings.thin_log_), which must keep enough of the
+    // transient at the start of the relaxation step to fit its rate.
+    void RunRelaxation(bool thin_log);
   };
 
   // ===========================================================================
   // Gas-solid two-temperature relaxation
   // ===========================================================================
 
-  TEST_F(LtneRelaxationTest, GasAndSolidRelaxToCommonTemperatureAtKnownRate) {
+  void LtneRelaxationTest::RunRelaxation(bool thin_log) {
     data.info.title = "Validation: LTNE gas-solid relaxation";
 
     BuildBed();
@@ -149,6 +154,7 @@ namespace adsim {
     ConfigureCycle(1);
     data.settings.reltol = 1e-10;
     data.settings.max_step = 2.0;
+    data.settings.thin_log_ = thin_log;
 
     CoupledSolver solver{data};
     std::string error;
@@ -275,6 +281,18 @@ namespace adsim {
     EXPECT_NEAR(dU, Q_in, 0.02 * Q_in)
       << "Sealed adiabatic LTNE bed does not conserve energy: heater in = " << Q_in
       << " J, sensible rise (gas + solid) = " << dU << " J";
+  }
+
+  TEST_F(LtneRelaxationTest, GasAndSolidRelaxToCommonTemperatureAtKnownRate) {
+    RunRelaxation(false);
+  }
+
+  // The same run with the result log thinned: the relaxation decays in the
+  // first few percent of the 1200 s step, between rows of the uniform grid
+  // (6 s apart), so this checks that the geometric rows at the step start
+  // keep the transient.
+  TEST_F(LtneRelaxationTest, AThinnedLogKeepsTheStepStartTransient) {
+    RunRelaxation(true);
   }
 
   // ===========================================================================

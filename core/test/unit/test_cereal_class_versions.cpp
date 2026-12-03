@@ -216,7 +216,7 @@ const std::vector<Pinned>& PinnedVersions() {
       ADSIM_PIN(adsim::ObservableBinding, 0),
       ADSIM_PIN(adsim::CyclicSteadyState, 2),
       ADSIM_PIN(adsim::AccelerateCyclicSteadyState, 0),
-      ADSIM_PIN(adsim::IDASettings, 8),
+      ADSIM_PIN(adsim::IDASettings, 9),
       ADSIM_PIN(adsim::InitialConditions, 5),
       ADSIM_PIN(adsim::WarningSettings, 8),
       ADSIM_PIN(adsim::KPIEndpointRef, 1),

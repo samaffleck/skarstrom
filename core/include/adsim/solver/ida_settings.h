@@ -110,6 +110,18 @@ namespace adsim {
     // inside it. <= 0 writes every row and adds no fill-in points.
     int max_log_points_per_step_ = 200;
 
+    // Thin the in-memory result log (EquationLog::min_row_interval_): keep
+    // about one to two times max_log_points_per_step_ rows per step, plus
+    // geometrically spaced rows over the transient at each step start and the
+    // step's first and last row, instead of every logged point. It cuts the
+    // log's memory by up to an order of magnitude on long steps. The CSS
+    // check, the KPIs and the integrals over a step use every point whether
+    // or not the log is thinned; the profiles, series and the peaks read from
+    // the rows (operating limits, run-health peaks) are sampled more coarsely,
+    // and the bed-end series is no longer row-aligned with the stream logs.
+    // Off by default. Has no effect when max_log_points_per_step_ <= 0.
+    bool thin_log_ = false;
+
     // Jacobian construction (transient, not serialised): benchmarking and
     // verification switches only.
     JacobianMode jacobian_mode_ = JacobianMode::Coloured;
@@ -227,6 +239,10 @@ namespace adsim {
       if (version >= 8) {
         ar(cereal::make_nvp("Trace_Tolerance_Factor", trace_tolerance_factor));
       }
+      // v9: thin_log_ (decks saved before it keep every row: off).
+      if (version >= 9) {
+        ar(cereal::make_nvp("Thin_Log", thin_log_));
+      }
       // v5: the default max step changed from 2 s to no cap. Decks saved before
       // v5 that still carry the old default ("2") move to the new one; any value
       // or expression the user chose is kept.
@@ -286,4 +302,4 @@ namespace adsim {
 
 } // end adsim namespace
 
-CEREAL_CLASS_VERSION(adsim::IDASettings, 8);
+CEREAL_CLASS_VERSION(adsim::IDASettings, 9);
