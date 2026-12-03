@@ -65,3 +65,16 @@
 - The C1 and D1 tests compare the measured cycle profiles of Figs. 6 and 7:
   purity per cycle, the thermocouples, the pressure over one cycle, and the
   outlet flow and composition of each step (`core/data/perez_2019/`).
+
+### Added — heat-of-adsorption convention `isosteric_rt_sensible`
+- `fluid.heat_of_adsorption_convention = isosteric_rt_sensible`: the heat
+  released per mole adsorbed is -dU + R T + (Cp_gas - Cp_ads) T, with
+  Cp_gas the molar heat capacity of the local gas mixture and Cp_ads that of
+  the adsorbed component. It is the term Ward & Pini (2022, Eq. A4) carry by
+  writing the gas enthalpy as omega_g C_p,g T; in a light carrier gas such
+  as helium it lowers the heat released at the front.
+- The `Ward2022_*` decks use it. They now reproduce the paper's own model
+  lines to 0.35-0.5 K at the thermocouple (was up to 3 K); against the
+  measurements the front is 4.7-5.9 % late and the thermocouple RMSE
+  0.65-1.0 K. They keep Table 1's printed D_m (0.605e-5 m2/s), which the
+  paper's simulations used.

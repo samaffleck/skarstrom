@@ -680,7 +680,7 @@
                 }
             ],
             "Adsorbed_Heat_Capacity_Mode": 0,
-            "Heat_Of_Adsorption_Convention": 2,
+            "Heat_Of_Adsorption_Convention": 3,
             "Gas_Heat_Capacity_Mode": 1,
             "Gas_Heat_Capacity": [
                 {
@@ -887,16 +887,16 @@
                                 "Cycle_Endpoint_Summary": {
                                     "cereal_class_version": 1,
                                     "Is_Valid": true,
-                                    "Total_Moles": 0.31905437320240206,
-                                    "Average_Temperature": 293.9965274780154,
+                                    "Total_Moles": 0.3190543273258495,
+                                    "Average_Temperature": 293.93180805536647,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.9952668374375931
+                                            "value": 0.9952668133065806
                                         },
                                         {
                                             "key": "Helium",
-                                            "value": 0.00473316256240677
+                                            "value": 0.004733186693419309
                                         }
                                     ],
                                     "Source_Cycle_Index": 0
@@ -971,8 +971,8 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 0.410495427807432,
-                                                        "Average_Temperature": 292.99999999999985,
+                                                        "Total_Moles": 0.4104954178328762,
+                                                        "Average_Temperature": 292.9999999999997,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "Helium",

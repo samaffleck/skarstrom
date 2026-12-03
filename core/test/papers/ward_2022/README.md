@@ -67,12 +67,30 @@ decks are the last row: the paper's values and model forms, nothing fitted.
 | Calibrated on the model lines (until 2026-11-30) | 2.8 / 3.5 / 5.6 % | 0.89 / 1.38 / 1.48 K | 0.22 / 0.18 / 0.10 |
 | Paper values, engine forms, ambient 291.4 K (Table 1) | 7.4 / 7.3 / 7.1 % | 1.47 / 2.11 / 2.24 K | 0.31 / 0.20 / 0.11 |
 | Paper values, engine forms, ambient 293 K | 4.5 / 4.3 / 4.2 % | 0.87 / 1.41 / 1.27 K | 0.26 / 0.19 / 0.08 |
-| **Paper values and forms, ambient 293 K (shipped)** | **4.5 / 4.2 / 4.1 %** | **0.88 / 1.41 / 1.28 K** | **0.26 / 0.19 / 0.07** |
+| Paper values and forms, ambient 293 K (2026-11-30) | 4.5 / 4.2 / 4.1 % | 0.88 / 1.41 / 1.28 K | 0.26 / 0.19 / 0.07 |
+| **+ Eq. A4's sensible-heat term (`isosteric_rt_sensible`), Table 1's D_m (shipped, 2026-12-03)** | **4.7 / 5.0 / 5.9 %** | **0.65 / 0.99 / 1.00 K** | **0.26 / 0.19 / 0.10** |
 
-Against the paper's own model lines the shipped decks differ by 1.7 / 0.7 /
-1.1 % in front time and 0.64 / 1.50 / 3.02 K in thermocouple RMSE. With the
-forms now matching, the composition term of Eq. A4 (audit item 11) is the
-main remaining difference between the two models.
+With the sensible-heat term of Eq. A4 (audit item 11; engine convention
+`isosteric_rt_sensible`, new in 0.19) the decks reproduce the paper's own
+model lines: front time within 1.9 / 1.4 / 0.7 % and thermocouple RMSE
+0.48 / 0.35 / 0.41 K (without the term: 1.7 / 0.7 / 1.1 % and 0.64 / 1.50 /
+3.02 K).
+
+**D_m.** Table 1 prints D_m = 0.605 × 10⁻⁵ m²/s, about a tenth of the CO₂–He
+binary diffusivity at 293 K and 1 bar (Chapman–Enskog 5.86 × 10⁻⁵ m²/s), so
+it looks like a misprint of 0.605 × 10⁻⁴. With the term above, the two values
+compare as follows (50 / 100 / 200 ccm):
+
+| D_m | vs measurements: front, thermocouple | vs the paper's model: front, thermocouple |
+|---|---|---|
+| 0.605 × 10⁻⁵ (Table 1, shipped) | 4.7 / 5.0 / 5.9 %, 0.65 / 0.99 / 1.00 K | 1.9 / 1.4 / 0.7 %, 0.48 / 0.35 / 0.41 K |
+| 6.05 × 10⁻⁵ (expected) | 0.7 / 2.2 / 4.6 %, 2.00 / 1.98 / 1.12 K | 3.3 / 1.3 / 0.6 %, 1.38 / 2.11 / 1.99 K |
+
+The printed value reproduces the paper's model lines, so the paper's
+simulations used it; the decks keep it (owner decision 2026-12-03). With the
+expected value the LDF coefficient of Eq. 6 is about 9 times larger and the
+dispersion of Eq. 4 2–4 times larger: the fronts move closer to the
+measurements and the thermocouples further away.
 
 The simulated fronts are late in every case. The measured fronts are pinned
 to about ±20 s (50 ccm) and ±40 s (100, 200 ccm) only, because no circle lies
@@ -110,7 +128,7 @@ the decks use the paper's values and forms; nothing is fitted (owner decision).
 | q_s,2 6.04 mol/kg | `adsorbent[1].isotherm[CarbonDioxide].m2` | Table 2 | |
 | b₀,₂ 3.32 × 10⁻⁶ m³/mol; −ΔU₂ 20 367 J/mol | `adsorbent[1].isotherm[CarbonDioxide].b2`, `.q2` | Table 2 | |
 | He inert | the helium isotherm (inert), `adsorbent[1].kinetics[Helium].k` = 0 | Sect. 3.2, p. 165: "an inert non-adsorbing gas" | |
-| 29 980 J/mol, `isosteric_rt` | `adsorbent[1].heat_of_adsorption[CarbonDioxide]`, `fluid.heat_of_adsorption_convention` = isosteric_rt | Eq. A4: heat (−ΔU₁ + RT) per mole adsorbed; Table 2, ΔU₁ | the engine releases −ΔU + RT at the local temperature, as Eq. A4. **A4 also carries a composition term the engine has no option for** ([Model-form audit](#model-form-audit-2026-11-29), item 11) |
+| 29 980 J/mol, `isosteric_rt_sensible` | `adsorbent[1].heat_of_adsorption[CarbonDioxide]`, `fluid.heat_of_adsorption_convention` = isosteric_rt_sensible | Eq. A4: heat (−ΔU₁ + RT) per mole adsorbed; Table 2, ΔU₁ | the engine releases −ΔU + RT + (c̃_p,g − C_p,a) T at the local state, as Eq. A4 (item 11) |
 | k₁ = 4.930 / 5.257 / 5.635 1/s, constant | `adsorbent[1].kinetics[CarbonDioxide]` (constant), `.k` | Eqs. 6–7, p. 166; Table 1: τ_p, ε_p, D_m, μ, r_p; ρ = p_F ω₁/(R T_F) | the paper's formula with Table 1's constants, to 4 significant figures (`PaperLdfFormula` in `ward_2022.cpp`; a test checks the stored values against it) |
 | D_L = 4 × (0.7 D_m + v_F r_p): 5.60 × 10⁻⁵ / 9.51 × 10⁻⁵ / 1.73 × 10⁻⁴ m²/s | `layer[1].dispersion` = constant, `layer[1].dispersion_coefficient` | Eq. 4 and the sentence after it, p. 165 (factor 4, fitted by the authors); Table 1: D_m, r_p, ε | v_F = Q / (π r_in² ε), the interstitial feed velocity |
 | K_z = 0.09363 / 0.1038 / 0.1240 W/(m K), constant | `layer[1].heat_dispersion` = constant, `layer[1].heat_dispersion_coefficient` | Eqs. 8–10, p. 166, with Table 1's constant k_g, μ, C_p,g, k_s and ε | to 4 significant figures (`PaperAxialConductivityFormula`; checked by a test) |
@@ -143,11 +161,11 @@ Eqs. 4–10, Appendix A) with the engine docs (`docs/mass-balance.md`,
 | 4 | Solid balance | Table 3 and Eq. A9: ∂q/∂t = k₁ (q* − q) | LDF | matches |
 | 5 | Isotherm | Eqs. 1–3, DSL in concentration, b_i = b₀,ᵢ exp(−ΔU_i/RT) | `DualSiteLangmuirIsotherm_Concentration` | matches |
 | 6 | LDF coefficient | Eq. 6: 1/k₁ = r_p/(3 k_f) + τ_p r_p²/(15 ε_p D_m), **no capacity factor**. Eq. 7: Sh = 2 + 1.1 Sc^1/3 Re_p^0.6 with Sh = 2 k_f r_p/D_m, Sc = μ/(D_m ρ), Re_p = 2 r_p ε v_F ρ/μ. D_m and μ are Table 1's constants | the `haynes` preset is the same formula (capacity factor `none`) with Wakao–Funazkri and Re on the superficial velocity (= ε v_F). The engine takes D_m from Chapman–Enskog per cell (CO₂–He: about 5.9 × 10⁻⁵ m²/s at 293 K and 1 bar) and μ, ρ from the local mixture | **differs in the inputs**. Engine k ≈ 45 1/s; Table 1's values give k₁ = 4.93 / 5.26 / 5.64 1/s (film 0.077 / 0.064 / 0.051 s, macropore 0.126 s; ρ = p_F ω₁/(R T_F) = 1.806 kg/m³). The engine's constant `molecular_diffusion_coefficient` replaces D_m in the macropore term only (the film term stays local, k ≈ 7.4 1/s). The `constant` preset with k₁ from Eqs. 6–7 per flow reproduces the paper exactly. This closes the 2026-11 note that Eq. 6 "could not be checked for the capacity factor" |
-| 7 | D_m value | Table 1: 0.605 × 10⁻⁵ m²/s, used in Eqs. 4 and 6 | — | Table 1's value is close to one tenth of the CO₂–He binary diffusivity (0.6 cm²/s = 6 × 10⁻⁵ m²/s). The text does not show which value the paper's code used. The same authors' PVSA paper needed D_m × 10 in Eq. 6 to match at deep vacuum (`ward_pini_2022` in `papers.json`). Open |
+| 7 | D_m value | Table 1: 0.605 × 10⁻⁵ m²/s, used in Eqs. 4 and 6 | — | Table 1's value is close to one tenth of the CO₂–He binary diffusivity (0.6 cm²/s = 6 × 10⁻⁵ m²/s). The text does not show which value the paper's code used. The same authors' PVSA paper needed D_m × 10 in Eq. 6 to match at deep vacuum (`ward_pini_2022` in `papers.json`). **Closed 2026-12-03**: the printed value reproduces the paper's model lines ([D_m](#against-the-measurements-2026-11-30)); the decks keep it |
 | 8 | Pressure drop | Eq. A3: −∂p/∂z = 150 μ (1−ε)² v / (4 r_p² ε²), i.e. Blake–Kozeny on the superficial velocity | deck: Ergun; engine option `BlakeKozeny` is exact | differs, negligible; the option exists |
 | 9 | Column energy balance | Eq. A4. Inserting Eq. A1 into its gas terms gives the engine's form: (ε ρ C_p,g + ρ_b C_p,s + ρ_b ω_a C_p,a q) ∂T/∂t + u ρ C_p,g ∂T/∂z − K_z ∂²T/∂z² + (2 h_in/r_in)(T − T_w) − ρ_b [−ΔU₁ + RT + (ω_g C_p,g − ω_a C_p,a) T] ∂q/∂t = 0 | the engine's LTE balance: the same accumulation, convection, conduction (λ = K_z) and wall coupling (4 h_i/d_i = 2 h_in/r_in) terms; a pressure-work term −ε_t ∂P/∂t; heat ΔH_eff ∂q/∂t | accumulation, convection, conduction and wall coupling **match**. Pressure work: the paper has none; negligible at a constant 1 bar. Heat: **differs**, see items 10 and 11 |
-| 10 | Heat of adsorption, RT term | −ΔU₁ + RT at the local T, site-1 value at every loading | constant 32 416 J/mol (RT at 293 K), isosteric convention | differs by R (T − 293) ≤ 0.2 kJ/mol (under 1 %). The `isosteric_rt` convention with 29 980 J/mol is exact. The site-1 choice matches |
-| 11 | Heat of adsorption, composition term | (ω_g C_p,g − ω_a C_p,a) T per mole adsorbed, from Eq. A4, which puts ω_g (Eq. A6) outside the derivatives. With Table 1's values this is −33.6 (1 − y) T J/mol: zero in pure CO₂, −9.8 kJ/mol in helium at 293 K. In a constant-pattern front, where the uptake is spread evenly over y, the mean is about −4.9 kJ/mol, about 15 % of the heat | no such option. The `internal_energy` convention subtracts C_p,a T at every composition (−10.8 kJ/mol) | **differs; open**. This follows from the printed equations; whether the paper's code had the term is not known. A lower heat at the front is one candidate for the higher calibrated h_in |
+| 10 | Heat of adsorption, RT term | −ΔU₁ + RT at the local T, site-1 value at every loading | 29 980 J/mol with −ΔU + RT at the local temperature (`isosteric_rt_sensible`) | matches. The site-1 choice matches |
+| 11 | Heat of adsorption, composition term | (ω_g C_p,g − ω_a C_p,a) T per mole adsorbed, from Eq. A4, which puts ω_g (Eq. A6) outside the derivatives. With Table 1's values this is −33.6 (1 − y) T J/mol: zero in pure CO₂, −9.8 kJ/mol in helium at 293 K. In a constant-pattern front, where the uptake is spread evenly over y, the mean is about −4.9 kJ/mol, about 15 % of the heat | no such option. The `internal_energy` convention subtracts C_p,a T at every composition (−10.8 kJ/mol) | **matches** since 2026-12-03 with the `isosteric_rt_sensible` convention; with it the decks reproduce the paper's model lines to 0.35–0.5 K, so the paper's code had the term |
 | 12 | Inlet energy condition | Table 4: ∂T̄/∂Z = −v̄ Pe (T̄_F − T̄) at Z = 0, with the mass Péclet number Pe = v₀ L/D_L (Eq. A8) | the inlet face carries the feed enthalpy exactly, with no conduction across it | differs: the paper uses D_L where an energy Danckwerts condition has the thermal diffusivity. Minor: the feed (293 K) and the initial bed (291.4 K) differ by 1.6 K. No engine option |
 | 13 | Outlet energy condition | Table 4: zero gradient | the same | matches |
 | 14 | Axial thermal conductivity | Eqs. 8–10 with Table 1's constant k_g, μ and C_p,g | `yagi_kunii` (the engine's Krupiczka stagnant term, Eqs. 9–10, plus 0.75 k_g Pr Re_p) with the local mixture k_g and μ | the form **matches**; the input k_g **differs**. Ahead of the front (helium) the engine's K_z is about 3 times the paper's. Table 1's values give K_z = 0.0936 / 0.1038 / 0.1240 W/(m K), which the `constant` model reproduces |
@@ -215,23 +233,22 @@ Eqs. 4–10, Appendix A) with the engine docs (`docs/mass-balance.md`,
 
 ## Open items
 
-1. **Composition term of the heat of adsorption** (audit item 11). The
-   engine has no option for it. It is the main remaining model-form
-   difference: the paper's model and the decks differ by up to 3 K at the
-   thermocouple (200 ccm). A bracketing run (the heat lowered by its
-   front-mean, about 4.9 kJ/mol) would size it; an engine option would close
-   it.
-2. **D_m of Table 1** (audit item 7). Possibly a factor-10 misprint; not
-   resolvable from the paper. The decks use it as printed.
-3. **Ambient 293 K and initial 291.4 K** are assumptions inferred from
+1. **Ambient 293 K and initial 291.4 K** are assumptions inferred from
    Fig. 2 ([Ambient and wall-end temperature](#ambient-and-wall-end-temperature)).
-4. **Inlet energy condition** (audit item 12). No engine option; expected
+2. **Inlet energy condition** (audit item 12). No engine option; expected
    to be minor.
-5. **Desorption runs** (Fig. 2 right; 100 / 150 / 250 ccm) not reproduced.
-6. **Viscosity and gas conductivity** are the engine's mixture values where
+3. **Desorption runs** (Fig. 2 right; 100 / 150 / 250 ccm) not reproduced.
+4. **Viscosity and gas conductivity** are the engine's mixture values where
    the paper's are constants (provenance rows). The conductivity enters
    only K_z, which is now the paper's constant; the viscosity enters only
    the pressure drop, which is negligible.
+
+Accepted by the owner (2026-12): these items; the paper is on the Reproduced
+Figures page.
+
+Closed 2026-12-03: the composition (sensible-heat) term of Eq. A4 is an
+engine convention, `isosteric_rt_sensible`, and the decks use it; D_m is
+Table 1's printed value, which the paper's simulations used (above).
 
 Closed 2026-11-30: the measured circles are digitised and compared, with the
 outlet flow; the decks use the paper's values and model forms (LDF from

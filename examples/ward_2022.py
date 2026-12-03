@@ -45,11 +45,11 @@ SITE2_CAPACITY = 6.04           # q_s,2 [mol/kg], Table 2
 DISPERSION_FACTOR = 4.0         # multiplies Eq. 4, Sect. 3.2
 FLOW_RATES = {
     "50":  dict(feed_flow=50 * u.cm**3 / u.min,  internal_htc=77.5 * u.W / (u.m**2 * u.K),
-                ldf=44.94 / u.s, axial_conductivity=0.09363 * u.W / (u.m * u.K)),
+                ldf=4.930 / u.s, axial_conductivity=0.09363 * u.W / (u.m * u.K)),
     "100": dict(feed_flow=100 * u.cm**3 / u.min, internal_htc=57.9 * u.W / (u.m**2 * u.K),
-                ldf=47.04 / u.s, axial_conductivity=0.1038 * u.W / (u.m * u.K)),
+                ldf=5.257 / u.s, axial_conductivity=0.1038 * u.W / (u.m * u.K)),
     "200": dict(feed_flow=200 * u.cm**3 / u.min, internal_htc=45.2 * u.W / (u.m**2 * u.K),
-                ldf=49.76 / u.s, axial_conductivity=0.1240 * u.W / (u.m * u.K)),
+                ldf=5.635 / u.s, axial_conductivity=0.1240 * u.W / (u.m * u.K)),
 }
 DECKS = {q: f"Ward2022_Q{q}ccm" for q in FLOW_RATES}   # the shipped deck of each case
 Z_TC = 0.0715  # thermocouple position [m]
@@ -60,7 +60,7 @@ SPEED = {"50": "low", "100": "medium", "200": "high"}
 def paper_dispersion(feed_flow) -> float:
     """Ward & Pini's dispersion coefficient [m2/s] for one feed flow:
     DISPERSION_FACTOR x (0.7 D_m + v_F r_p) (Eq. 4 and Sect. 3.2)."""
-    Dm, rp, Di, eb = 6.05e-5, 1.5e-3, 0.0189, 0.456  # D_m: Table 1's 0.605e-5, corrected (see the C++ test)
+    Dm, rp, Di, eb = 0.605e-5, 1.5e-3, 0.0189, 0.456  # D_m as Table 1 prints it (see the C++ test)
     # Computed exactly as the paper test that writes the shipped decks does (PaperDispersion in
     # core/test/papers/ward_2022/ward_2022.cpp): the engine's pi (adsim::constants::kPI, 15 digits,
     # not math.pi) and the same operation order. A built case then has the deck's dispersion to the

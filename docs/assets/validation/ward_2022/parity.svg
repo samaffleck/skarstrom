@@ -39,11 +39,11 @@
 <clipPath id="ward_2022-parity-light-0"><rect x="58" y="53" width="203" height="203"/></clipPath>
 <g clip-path="url(#ward_2022-parity-light-0)">
 <line x1="58" y1="256" x2="261" y2="53" stroke="#b0b0b0" stroke-width="1" stroke-dasharray="4 3"/>
-<circle cx="140.3" cy="170.2" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="96" cy="216.4" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="227.5" cy="78.9" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="143.2" cy="170.2" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="98" cy="216.4" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="232.1" cy="78.9" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="140.3" cy="169.6" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="96" cy="215.7" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="227.5" cy="78.5" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="143.2" cy="169.6" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="98" cy="215.7" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="232.1" cy="78.5" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
 </g>
 </svg>

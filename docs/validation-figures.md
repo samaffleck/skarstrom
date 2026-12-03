@@ -280,16 +280,16 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 
 | Comparison | Against | Error | Tolerance |
 |---|---|---|---|
-| outlet y_CO2 vs experiment | experiment | 29.7 % NRMSE | 33 % |
-| CO2 front time (y_CO2 = 0.5) vs experiment | experiment | 4.25 % rel. error | 4.7 % |
-| thermocouple T at z = 0.0715 m vs experiment | experiment | 1.41 K RMSE | 1.6 K |
-| outlet volumetric flow vs experiment | experiment | 18.9 % NRMSE | 21 % |
-| outlet y_CO2 vs paper model | paper model | 5.33 % NRMSE | 5.9 % |
-| CO2 front time (y_CO2 = 0.5) vs paper model | paper model | 0.729 % rel. error | 0.81 % |
-| thermocouple T at z = 0.0715 m vs paper model | paper model | 1.5 K RMSE | 1.7 K |
-| outlet volumetric flow vs paper model | paper model | 7.93 % NRMSE | 8.8 % |
-| breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 18.6 s abs. error | info |
-| temperature rise at z = 0.0715 m | paper model (95% CI) | 0.418 K abs. error | info |
+| outlet y_CO2 vs experiment | experiment | 34.9 % NRMSE | 39 % |
+| CO2 front time (y_CO2 = 0.5) vs experiment | experiment | 4.97 % rel. error | 5.5 % |
+| thermocouple T at z = 0.0715 m vs experiment | experiment | 0.988 K RMSE | 1.1 K |
+| outlet volumetric flow vs experiment | experiment | 19.1 % NRMSE | 21 % |
+| outlet y_CO2 vs paper model | paper model | 11.3 % NRMSE | 13 % |
+| CO2 front time (y_CO2 = 0.5) vs paper model | paper model | 1.43 % rel. error | 1.6 % |
+| thermocouple T at z = 0.0715 m vs paper model | paper model | 0.346 K RMSE | 0.39 K |
+| outlet volumetric flow vs paper model | paper model | 11.3 % NRMSE | 13 % |
+| breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 27.4 s abs. error | info |
+| temperature rise at z = 0.0715 m | paper model (95% CI) | 2.06 K abs. error | info |
 
 ### Q200ccm
 
@@ -298,16 +298,16 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 
 | Comparison | Against | Error | Tolerance |
 |---|---|---|---|
-| outlet y_CO2 vs experiment | experiment | 3.68 % NRMSE | 4.1 % |
-| CO2 front time (y_CO2 = 0.5) vs experiment | experiment | 4.1 % rel. error | 4.6 % |
-| thermocouple T at z = 0.0715 m vs experiment | experiment | 1.28 K RMSE | 1.5 K |
-| outlet volumetric flow vs experiment | experiment | 7.41 % NRMSE | 8.2 % |
-| outlet y_CO2 vs paper model | paper model | 9.2 % NRMSE | 11 % |
-| CO2 front time (y_CO2 = 0.5) vs paper model | paper model | 1.05 % rel. error | 1.2 % |
-| thermocouple T at z = 0.0715 m vs paper model | paper model | 3.02 K RMSE | 3.4 K |
-| outlet volumetric flow vs paper model | paper model | 2.89 % NRMSE | 3.2 % |
-| breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 9.84 s abs. error | info |
-| temperature rise at z = 0.0715 m | paper model (95% CI) | 0.978 K abs. error | info |
+| outlet y_CO2 vs experiment | experiment | 24 % NRMSE | 27 % |
+| CO2 front time (y_CO2 = 0.5) vs experiment | experiment | 5.93 % rel. error | 6.6 % |
+| thermocouple T at z = 0.0715 m vs experiment | experiment | 1 K RMSE | 1.2 K |
+| outlet volumetric flow vs experiment | experiment | 10.1 % NRMSE | 12 % |
+| outlet y_CO2 vs paper model | paper model | 5.84 % NRMSE | 6.5 % |
+| CO2 front time (y_CO2 = 0.5) vs paper model | paper model | 0.687 % rel. error | 0.76 % |
+| thermocouple T at z = 0.0715 m vs paper model | paper model | 0.414 K RMSE | 0.46 K |
+| outlet volumetric flow vs paper model | paper model | 8.73 % NRMSE | 9.7 % |
+| breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 20.1 s abs. error | info |
+| temperature rise at z = 0.0715 m | paper model (95% CI) | 2.76 K abs. error | info |
 
 ### Q50ccm
 
@@ -316,16 +316,16 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 
 | Comparison | Against | Error | Tolerance |
 |---|---|---|---|
-| outlet y_CO2 vs experiment | experiment | 36.6 % NRMSE | 41 % |
-| CO2 front time (y_CO2 = 0.5) vs experiment | experiment | 4.46 % rel. error | 5 % |
-| thermocouple T at z = 0.0715 m vs experiment | experiment | 0.882 K RMSE | 0.97 K |
+| outlet y_CO2 vs experiment | experiment | 38.4 % NRMSE | 43 % |
+| CO2 front time (y_CO2 = 0.5) vs experiment | experiment | 4.72 % rel. error | 5.2 % |
+| thermocouple T at z = 0.0715 m vs experiment | experiment | 0.653 K RMSE | 0.72 K |
 | outlet volumetric flow vs experiment | experiment | 26 % NRMSE | 29 % |
-| outlet y_CO2 vs paper model | paper model | 16.7 % NRMSE | 19 % |
-| CO2 front time (y_CO2 = 0.5) vs paper model | paper model | 1.68 % rel. error | 1.9 % |
-| thermocouple T at z = 0.0715 m vs paper model | paper model | 0.635 K RMSE | 0.7 K |
-| outlet volumetric flow vs paper model | paper model | 18.2 % NRMSE | 21 % |
-| breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 76.4 s abs. error | info |
-| temperature rise at z = 0.0715 m | paper model (95% CI) | 0.743 K abs. error | info |
+| outlet y_CO2 vs paper model | paper model | 19.1 % NRMSE | 22 % |
+| CO2 front time (y_CO2 = 0.5) vs paper model | paper model | 1.93 % rel. error | 2.2 % |
+| thermocouple T at z = 0.0715 m vs paper model | paper model | 0.478 K RMSE | 0.53 K |
+| outlet volumetric flow vs paper model | paper model | 18.8 % NRMSE | 21 % |
+| breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 82.9 s abs. error | info |
+| temperature rise at z = 0.0715 m | paper model (95% CI) | 2.17 K abs. error | info |
 
 ### Published against simulated values
 

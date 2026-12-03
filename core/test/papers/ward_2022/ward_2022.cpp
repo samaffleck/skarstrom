@@ -30,19 +30,20 @@ namespace adsim {
 
   namespace {
     // Validation tolerances = measured error x 1.1, rounded up (front times at
-    // least 0.2 %). Measured 2026-11-30 with the paper's values and model forms
+    // least 0.2 %). Measured 2026-12-03 with the paper's values and model forms, Eq. A4's
+    // sensible-heat term (isosteric_rt_sensible) and Table 1's printed D_m
     // (nothing fitted). Two references (README "Two references"): the measured
     // circles of Fig. 2 ("_exp") and the paper's model lines.
     struct WardTol {
       double y, T, t50, flow;                  // vs the paper's model lines
       double y_exp, T_exp, t50_exp, flow_exp;  // vs the measured circles
     };
-    // Q50ccm measured: model y 0.1665, T 0.635 K, front 0.01682, flow 0.1823 | experiment y 0.3664, T 0.882 K, front 0.04463, flow 0.2597
-    constexpr WardTol kTol50{0.19, 0.7, 0.019, 0.21, 0.41, 0.97, 0.05, 0.29};
-    // Q100ccm measured: model y 0.05326, T 1.5 K, front 0.007293, flow 0.07927 | experiment y 0.2968, T 1.41 K, front 0.04246, flow 0.1889
-    constexpr WardTol kTol100{0.059, 1.7, 0.0081, 0.088, 0.33, 1.6, 0.047, 0.21};
-    // Q200ccm measured: model y 0.09205, T 3.02 K, front 0.01055, flow 0.0289 | experiment y 0.03681, T 1.28 K, front 0.04099, flow 0.0741
-    constexpr WardTol kTol200{0.11, 3.4, 0.012, 0.032, 0.041, 1.5, 0.046, 0.082};
+    // Q50ccm measured: model y 0.1911, T 0.478 K, front 0.01934, flow 0.1876 | experiment y 0.384, T 0.653 K, front 0.04722, flow 0.2604
+    constexpr WardTol kTol50{0.22, 0.53, 0.022, 0.21, 0.43, 0.72, 0.052, 0.29};
+    // Q100ccm measured: model y 0.1126, T 0.346 K, front 0.01428, flow 0.1135 | experiment y 0.3489, T 0.988 K, front 0.04969, flow 0.1909
+    constexpr WardTol kTol100{0.13, 0.39, 0.016, 0.13, 0.39, 1.1, 0.055, 0.21};
+    // Q200ccm measured: model y 0.05844, T 0.414 K, front 0.006865, flow 0.08729 | experiment y 0.2396, T 1 K, front 0.05931, flow 0.1005
+    constexpr WardTol kTol200{0.065, 0.46, 0.0076, 0.097, 0.27, 1.2, 0.066, 0.12};
     // The measured fronts are pinned to about +-20 s (50 ccm) and +-40 s
     // (100, 200 ccm) by the circles on either side of them (data README).
 
@@ -64,17 +65,17 @@ namespace adsim {
     constexpr double kDispersionFactor = 4.0;   // multiplies Eq. 4, Sect. 3.2
     constexpr double kHin50 = 77.5, kHin100 = 57.9, kHin200 = 45.2;  // h_in [W/(m2 K)], Table 6
 
-    // D_m of CO2 in helium. Table 1 prints 0.605e-5 m2/s, about a tenth of the
-    // binary diffusivity at 293 K and 1 bar (Chapman-Enskog: 5.86e-5 m2/s); the
-    // decks use 0.605e-4 m2/s, the value Table 1 most likely meant (owner
-    // decision 2026-12-02; README "D_m").
-    constexpr double kDm = 6.05e-5;  // [m2/s]
+    // D_m of CO2 in helium as Table 1 prints it, 0.605e-5 m2/s. This is about a
+    // tenth of the binary diffusivity at 293 K and 1 bar (Chapman-Enskog:
+    // 5.86e-5 m2/s), but it is the value the paper's simulations used: with it
+    // the decks reproduce the paper's model lines to 0.35-0.5 K, with
+    // 6.05e-5 only to 1.4-2.1 K (README "D_m"; owner decision 2026-12-03).
+    constexpr double kDm = 0.605e-5;  // [m2/s]
 
     // The paper's LDF coefficient, Eqs. 6-7 with the constants of Table 1:
     // 1/k = r_p/(3 k_f) + tau_p r_p^2/(15 eps_p D_m), k_f = Sh D_m/(2 r_p),
     // Sh = 2 + 1.1 Sc^(1/3) Re^0.6, Re = 2 r_p u_s rho/mu, Sc = mu/(rho D_m),
-    // rho = the CO2 density at p_F, T_F. Gives 44.94 / 47.04 / 49.76 1/s with
-    // the corrected D_m (4.93 / 5.26 / 5.64 with Table 1's printed value).
+    // rho = the CO2 density at p_F, T_F. Gives 4.93 / 5.26 / 5.64 1/s.
     // The decks store both values to 4 significant figures (kPaperLdf,
     // kPaperAxialConductivity), so that examples/ward_2022.py can give the same
     // numbers to the last bit; PaperValuesMatchTheirFormulas checks them.
@@ -99,7 +100,7 @@ namespace adsim {
       const double n = 0.28 - 0.757 * std::log10(eps) - 0.057 * std::log10(ks / kg);
       return kg * std::pow(ks / kg, n) + 0.75 * kg * (Cpg * mu / kg) * Re;
     }
-    double PaperLdf(int flow_ccm) { return flow_ccm == 50 ? 44.94 : flow_ccm == 100 ? 47.04 : 49.76; }  // [1/s]
+    double PaperLdf(int flow_ccm) { return flow_ccm == 50 ? 4.930 : flow_ccm == 100 ? 5.257 : 5.635; }  // [1/s]
     double PaperAxialConductivity(int flow_ccm) {                                                       // [W/(m K)]
       return flow_ccm == 50 ? 0.09363 : flow_ccm == 100 ? 0.1038 : 0.1240;
     }
