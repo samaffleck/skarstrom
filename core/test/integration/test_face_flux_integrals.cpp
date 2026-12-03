@@ -9,13 +9,15 @@
 // through the two bed faces, integrated as the log is written, which the
 // mass-balance CSS tests read (GetTotalMolesIn, GetTotalComponentMolesIn).
 //
-//  * On a bundled deck they equal, to the last bit, the trapezoid over the
-//    logged rows that the engine used before (TrapezoidTotalMolesIn,
-//    TrapezoidTotalComponentMolesIn), for every step, face and component.
+//  * On a bundled deck they equal the trapezoid over the logged rows that the
+//    engine used before (TrapezoidTotalMolesIn, TrapezoidTotalComponentMolesIn),
+//    for every step, face and component: to the last bit with GCC and MSVC,
+//    to round-off where the compiler fuses multiply-adds (Apple clang).
 //  * Thinning the stored rows to the memory budget does not change them: on a
 //    synthetic history with a known flux they keep the trapezoid over every
 //    logged point, while the rows are halved many times.
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <string>
@@ -45,18 +47,29 @@ namespace adsim {
     const EquationLog& log = sim.Log();
     const auto& components = log.sys_data.components_;
     ASSERT_FALSE(components.empty());
+    // The two sum the same terms in the same order; GCC (Linux) and MSVC
+    // give equal bits. Apple clang on arm64 contracts some of the products
+    // into fused multiply-adds differently in the two, so they can differ by
+    // an ulp. The bound is round-off on the cycle's throughput.
+    double throughput = 0.0;
+    for (const auto& [cycle, steps] : log.GetSimulationLog())
+      for (const auto& [step, step_log] : steps)
+        for (BoundaryLocation end : {BoundaryLocation::BOTTOM, BoundaryLocation::TOP})
+          throughput = std::max(throughput, std::abs(GetTotalMolesIn(log, cycle, step, end)));
+    ASSERT_GT(throughput, 0.0) << "GUARD: no face carried any flow";
+    const double tol = 1e-13 * throughput;
     int checked = 0;
     for (const auto& [cycle, steps] : log.GetSimulationLog()) {
       for (const auto& [step, step_log] : steps) {
         ASSERT_EQ(step_log.step_data.thinnings, 0);  // GUARD: every row kept
         for (BoundaryLocation end : {BoundaryLocation::BOTTOM, BoundaryLocation::TOP}) {
           const double running = GetTotalMolesIn(log, cycle, step, end);
-          EXPECT_EQ(running, TrapezoidTotalMolesIn(log, cycle, step, end))
+          EXPECT_NEAR(running, TrapezoidTotalMolesIn(log, cycle, step, end), tol)
               << "cycle " << cycle << " step " << step;
           double sum = 0.0;
           for (const auto& c : components) {
             const double n = GetTotalComponentMolesIn(log, cycle, step, end, c);
-            EXPECT_EQ(n, TrapezoidTotalComponentMolesIn(log, cycle, step, end, c))
+            EXPECT_NEAR(n, TrapezoidTotalComponentMolesIn(log, cycle, step, end, c), tol)
                 << "cycle " << cycle << " step " << step << " " << c;
             sum += n;
           }
