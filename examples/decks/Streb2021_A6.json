@@ -1989,7 +1989,7 @@
             }
         },
         "Solver_Settings": {
-            "cereal_class_version": 9,
+            "cereal_class_version": 8,
             "Maximum_Number_Of_Steps": 100000,
             "Initial_Step_Size": {
                 "Value": 1e-10,
@@ -2073,8 +2073,7 @@
                 "Value": 0.0001,
                 "Expression": "0.0001",
                 "DisplayUnitIndex": 0
-            },
-            "Thin_Log": false
+            }
         },
         "Experimental_Data": {
             "cereal_class_version": 1,

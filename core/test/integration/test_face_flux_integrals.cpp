@@ -272,3 +272,29 @@ namespace adsim {
   }
 
 }  // namespace adsim
+
+namespace adsim {
+
+  // settings.thin_log_ is written to a deck only when it is on: a deck with
+  // it off saves exactly as before it existed, and it round-trips when on.
+  TEST(ThinnedLog, TheSettingIsSavedOnlyWhenOn) {
+    const std::string path = (kDecks / "Illustrative_TSA_13X.json").string();
+    UserData off;
+    LoadFromJson(off, path);
+    EXPECT_FALSE(off.settings.thin_log_);
+    std::string text;
+    SaveToString(off, text);
+    EXPECT_EQ(text.find("Thin_Log"), std::string::npos);
+
+    UserData on;
+    LoadFromJson(on, path);
+    on.settings.thin_log_ = true;
+    SaveToString(on, text);
+    EXPECT_NE(text.find("Thin_Log"), std::string::npos);
+    UserData back;
+    LoadFromJsonText(back, text);
+    EXPECT_TRUE(back.settings.thin_log_);
+    EXPECT_EQ(back.settings.max_log_points_per_step_, on.settings.max_log_points_per_step_);
+  }
+
+}  // namespace adsim

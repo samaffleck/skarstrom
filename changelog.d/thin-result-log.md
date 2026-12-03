@@ -8,5 +8,5 @@
   The CSS check, the KPIs and the step integrals are unchanged to the last
   bit; series, profiles and the peaks read from the rows are sampled more
   coarsely (see "Thinning the result log" in the Solver Settings page).
-  Saved with the deck (`IDASettings` class version 9); older decks load
-  with it off.
+  Saved with the deck only when it is on, so decks with it off are
+  unchanged; older decks load with it off.

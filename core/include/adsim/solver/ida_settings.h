@@ -9,6 +9,7 @@
 // STL includes
 #include <vector>
 #include <cstdio>
+#include <string>
 
 // SUNDIALS includes
 #include <ida/ida.h>                  // IDA core
@@ -239,9 +240,16 @@ namespace adsim {
       if (version >= 8) {
         ar(cereal::make_nvp("Trace_Tolerance_Factor", trace_tolerance_factor));
       }
-      // v9: thin_log_ (decks saved before it keep every row: off).
-      if (version >= 9) {
+      // thin_log_ is written only when it is on, so a deck with it off saves
+      // as before (no class-version bump); a deck without it loads with it
+      // off. Binary archives always carry it. It must stay the last field.
+      if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
         ar(cereal::make_nvp("Thin_Log", thin_log_));
+      } else if constexpr (Archive::is_saving::value) {
+        if (thin_log_) ar(cereal::make_nvp("Thin_Log", thin_log_));
+      } else {
+        const char* next = ar.getNodeName();
+        if (next && std::string(next) == "Thin_Log") ar(cereal::make_nvp("Thin_Log", thin_log_));
       }
       // v5: the default max step changed from 2 s to no cap. Decks saved before
       // v5 that still carry the old default ("2") move to the new one; any value
@@ -302,4 +310,4 @@ namespace adsim {
 
 } // end adsim namespace
 
-CEREAL_CLASS_VERSION(adsim::IDASettings, 9);
+CEREAL_CLASS_VERSION(adsim::IDASettings, 8);
