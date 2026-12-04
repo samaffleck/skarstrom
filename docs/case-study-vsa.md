@@ -154,7 +154,7 @@ skarstrom examples run Perez2019_CaseStudy_Base --json -q > base.json
 !!! note "New in 0.9"
     The script `examples/perez_2019_case_study_optimise.py`.
 
-`examples/perez_2019_case_study_optimise.py` searches the device settings and the schedule of the two base decks with NSGA-II ([pymoo](https://pymoo.org), `pip install pymoo`), in the way of `examples/optimise_nsga2.py` ([Optimisation](parameterisation.md#multi-objective-optimisation-nsga-ii)). Each candidate is one run to cyclic steady state. The candidates of a generation run in parallel processes.
+`examples/perez_2019_case_study_optimise.py` searches the device settings and the schedule of the two base decks with NSGA-II ([pymoo](https://pymoo.org), `pip install pymoo`), in the way of `examples/optimise_nsga2.py` ([Optimisation](parameterisation.md#multi-objective-optimisation-with-nsga-ii)). Each candidate is one run to cyclic steady state. The candidates of a generation run in parallel processes.
 
 <!-- no-run: needs a repository checkout and pymoo; each generation takes minutes -->
 ```bash

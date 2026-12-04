@@ -359,8 +359,97 @@ py::dict EvaluationToDict(const adsim::OptimizationEvaluation& e) {
   d["css_reached"] = e.css_reached;
   d["cycles_run"] = e.cycles_run;
   d["wall_time_s"] = e.wall_time_s;
+  d["objectives"] = e.objectives;
+  d["violation"] = e.violation;
   return d;
 }
+
+// The arguments of _core.optimise / optimise_front: variables (path, lower,
+// upper[, log]), cost terms and options, with Ctrl-C and the Python callback
+// wired to the settings. `pending` holds a Python error raised meanwhile.
+struct OptimisationCall {
+  std::vector<adsim::OptimizationVariable> vars;
+  adsim::OptimizationCostFunction cost;
+  adsim::SimulationOptimizerSettings st;
+  std::optional<py::error_already_set> pending;
+  std::chrono::steady_clock::time_point last_check = std::chrono::steady_clock::now();
+  py::object callback;
+
+  OptimisationCall(const py::list& variables, const py::list& objectives, const py::list& constraints,
+                   const py::dict& options, py::object on_evaluation)
+      : callback(std::move(on_evaluation)) {
+    for (auto item : variables) {
+      auto t = item.cast<py::tuple>();
+      vars.push_back({t[0].cast<std::string>(), t[1].cast<double>(), t[2].cast<double>(),
+                      t.size() > 3 && t[3].cast<bool>()});
+    }
+    for (auto item : objectives) {
+      auto d = item.cast<py::dict>();
+      const std::string dir = d["direction"].cast<std::string>();
+      if (dir != "min" && dir != "max") throw std::invalid_argument("an objective's direction is 'min' or 'max'");
+      cost.AddObjective(d["component"].cast<std::string>(), KPITypeFromName(d["kpi"].cast<std::string>()),
+                        d["weight"].cast<double>(),
+                        dir == "min" ? adsim::ObjectiveDirection::MINIMIZE : adsim::ObjectiveDirection::MAXIMIZE);
+    }
+    for (auto item : constraints) {
+      auto d = item.cast<py::dict>();
+      const std::string sense = d["sense"].cast<std::string>();
+      if (sense != ">=" && sense != "<=") throw std::invalid_argument("a constraint's sense is '>=' or '<='");
+      cost.AddConstraint(d["component"].cast<std::string>(), KPITypeFromName(d["kpi"].cast<std::string>()),
+                         d["target"].cast<double>(), d["penalty"].cast<double>(),
+                         sense == ">=" ? adsim::ConstraintSense::GREATER_OR_EQUAL
+                                       : adsim::ConstraintSense::LESS_OR_EQUAL);
+    }
+    if (options.contains("evaluations")) {
+      const int total = options["evaluations"].cast<int>();
+      st.n_init_samples = options.contains("init_samples") ? options["init_samples"].cast<int>() : 5;
+      st.n_init_samples = std::max(1, std::min(st.n_init_samples, total));
+      st.n_iterations = std::max(0, total - st.n_init_samples);
+    }
+    if (options.contains("warm_start")) st.warm_start = options["warm_start"].cast<bool>();
+    if (options.contains("rerun_cold")) st.rerun_cold = st.rerun_front_cold = options["rerun_cold"].cast<bool>();
+    if (options.contains("require_css")) st.require_css = options["require_css"].cast<bool>();
+    if (options.contains("cycles") && !options["cycles"].is_none()) st.cycles = options["cycles"].cast<int>();
+    if (options.contains("cache_capacity")) st.cache_capacity = options["cache_capacity"].cast<size_t>();
+    if (options.contains("settings")) {
+      for (auto item : options["settings"].cast<py::dict>())
+        st.settings.emplace_back(item.first.cast<std::string>(), py::str(item.second).cast<std::string>());
+    }
+    if (options.contains("assign")) {
+      for (auto item : options["assign"].cast<py::dict>())
+        st.assign.emplace_back(item.first.cast<std::string>(), py::str(item.second).cast<std::string>());
+    }
+    if (options.contains("seeds") && !options["seeds"].is_none())
+      st.seed_points = options["seeds"].cast<std::vector<std::vector<double>>>();
+    if (options.contains("random_seed") && !options["random_seed"].is_none())
+      st.random_seed = options["random_seed"].cast<std::uint64_t>();
+    st.cancel = [this]() {
+      if (pending) return true;
+      const auto now = std::chrono::steady_clock::now();
+      if (now - last_check < std::chrono::milliseconds(100)) return false;
+      last_check = now;
+      py::gil_scoped_acquire gil;
+      if (PyErr_CheckSignals() != 0) {
+        pending.emplace();
+        return true;
+      }
+      return false;
+    };
+    if (!callback.is_none()) {
+      st.on_evaluation = [this](const adsim::OptimizationEvaluation& e) {
+        py::gil_scoped_acquire gil;
+        if (pending) return;
+        try {
+          callback(EvaluationToDict(e));
+        } catch (py::error_already_set& err) {
+          pending.emplace(std::move(err));
+        }
+      };
+    }
+  }
+  OptimisationCall(const OptimisationCall&) = delete;
+  OptimisationCall& operator=(const OptimisationCall&) = delete;
+};
 
 }  // namespace
 
@@ -2432,82 +2521,14 @@ PYBIND11_MODULE(_core, m) {
 
   m.def("optimise", [](const std::string& deck_json, const py::list& variables, const py::list& objectives,
                        const py::list& constraints, const py::dict& options, py::object on_evaluation) {
-    std::vector<adsim::OptimizationVariable> vars;
-    for (auto item : variables) {
-      auto t = item.cast<py::tuple>();
-      vars.push_back({t[0].cast<std::string>(), t[1].cast<double>(), t[2].cast<double>(),
-                      t.size() > 3 && t[3].cast<bool>()});
-    }
-    adsim::OptimizationCostFunction cost;
-    for (auto item : objectives) {
-      auto d = item.cast<py::dict>();
-      const std::string dir = d["direction"].cast<std::string>();
-      if (dir != "min" && dir != "max") throw std::invalid_argument("an objective's direction is 'min' or 'max'");
-      cost.AddObjective(d["component"].cast<std::string>(), KPITypeFromName(d["kpi"].cast<std::string>()),
-                        d["weight"].cast<double>(),
-                        dir == "min" ? adsim::ObjectiveDirection::MINIMIZE : adsim::ObjectiveDirection::MAXIMIZE);
-    }
-    for (auto item : constraints) {
-      auto d = item.cast<py::dict>();
-      const std::string sense = d["sense"].cast<std::string>();
-      if (sense != ">=" && sense != "<=") throw std::invalid_argument("a constraint's sense is '>=' or '<='");
-      cost.AddConstraint(d["component"].cast<std::string>(), KPITypeFromName(d["kpi"].cast<std::string>()),
-                         d["target"].cast<double>(), d["penalty"].cast<double>(),
-                         sense == ">=" ? adsim::ConstraintSense::GREATER_OR_EQUAL
-                                       : adsim::ConstraintSense::LESS_OR_EQUAL);
-    }
-    adsim::SimulationOptimizerSettings st;
-    if (options.contains("evaluations")) {
-      const int total = options["evaluations"].cast<int>();
-      st.n_init_samples = options.contains("init_samples") ? options["init_samples"].cast<int>() : 5;
-      st.n_init_samples = std::max(1, std::min(st.n_init_samples, total));
-      st.n_iterations = std::max(0, total - st.n_init_samples);
-    }
-    if (options.contains("warm_start")) st.warm_start = options["warm_start"].cast<bool>();
-    if (options.contains("rerun_cold")) st.rerun_cold = options["rerun_cold"].cast<bool>();
-    if (options.contains("require_css")) st.require_css = options["require_css"].cast<bool>();
-    if (options.contains("cycles") && !options["cycles"].is_none()) st.cycles = options["cycles"].cast<int>();
-    if (options.contains("cache_capacity")) st.cache_capacity = options["cache_capacity"].cast<size_t>();
-    if (options.contains("settings")) {
-      for (auto item : options["settings"].cast<py::dict>())
-        st.settings.emplace_back(item.first.cast<std::string>(), py::str(item.second).cast<std::string>());
-    }
-    if (options.contains("assign")) {
-      for (auto item : options["assign"].cast<py::dict>())
-        st.assign.emplace_back(item.first.cast<std::string>(), py::str(item.second).cast<std::string>());
-    }
-    std::optional<py::error_already_set> pending;
-    auto last_check = std::chrono::steady_clock::now();
-    st.cancel = [&]() {
-      if (pending) return true;
-      const auto now = std::chrono::steady_clock::now();
-      if (now - last_check < std::chrono::milliseconds(100)) return false;
-      last_check = now;
-      py::gil_scoped_acquire gil;
-      if (PyErr_CheckSignals() != 0) {
-        pending.emplace();
-        return true;
-      }
-      return false;
-    };
-    if (!on_evaluation.is_none()) {
-      st.on_evaluation = [&](const adsim::OptimizationEvaluation& e) {
-        py::gil_scoped_acquire gil;
-        if (pending) return;
-        try {
-          on_evaluation(EvaluationToDict(e));
-        } catch (py::error_already_set& err) {
-          pending.emplace(std::move(err));
-        }
-      };
-    }
-    adsim::CheckOptimization(deck_json, vars, cost, st);
+    OptimisationCall call(variables, objectives, constraints, options, on_evaluation);
+    adsim::CheckOptimization(deck_json, call.vars, call.cost, call.st);
     adsim::SimulationOptimizationResult r;
     {
       py::gil_scoped_release release;
-      r = adsim::OptimizeSimulation(deck_json, vars, cost, st);
+      r = adsim::OptimizeSimulation(deck_json, call.vars, call.cost, call.st);
     }
-    if (pending) throw std::move(*pending);
+    if (call.pending) throw std::move(*call.pending);
     py::dict d;
     d["x"] = r.x;
     d["cost"] = r.cost;
@@ -2515,6 +2536,30 @@ PYBIND11_MODULE(_core, m) {
     d["best_index"] = r.best_index;
     d["rerun_cold"] = r.rerun_cold;
     d["cold"] = r.rerun_cold ? py::object(EvaluationToDict(r.cold)) : py::object(py::none());
+    py::list evs;
+    for (const auto& e : r.evaluations) evs.append(EvaluationToDict(e));
+    d["evaluations"] = evs;
+    d["cancelled"] = r.cancelled;
+    return d;
+  }, py::arg("deck_json"), py::arg("variables"), py::arg("objectives"), py::arg("constraints"),
+     py::arg("options"), py::arg("on_evaluation") = py::none());
+
+  m.def("optimise_front", [](const std::string& deck_json, const py::list& variables, const py::list& objectives,
+                             const py::list& constraints, const py::dict& options, py::object on_evaluation) {
+    OptimisationCall call(variables, objectives, constraints, options, on_evaluation);
+    adsim::CheckOptimization(deck_json, call.vars, call.cost, call.st);
+    adsim::SimulationParetoResult r;
+    {
+      py::gil_scoped_release release;
+      r = adsim::OptimizeSimulationFront(deck_json, call.vars, call.cost, call.st);
+    }
+    if (call.pending) throw std::move(*call.pending);
+    py::dict d;
+    d["front"] = r.front;
+    d["rerun_cold"] = r.rerun_cold;
+    py::list cold;
+    for (const auto& e : r.cold) cold.append(EvaluationToDict(e));
+    d["cold"] = cold;
     py::list evs;
     for (const auto& e : r.evaluations) evs.append(EvaluationToDict(e));
     d["evaluations"] = evs;
