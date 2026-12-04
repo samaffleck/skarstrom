@@ -1,4 +1,4 @@
-"""Single-objective optimisation of a deck, with warm-started candidates.
+"""Optimisation of a deck, single- or multi-objective, with warm-started candidates.
 
 Searches registry paths within bounds for the lowest cost, where the cost is
 built from the KPIs of each candidate's last cycle::
@@ -16,6 +16,15 @@ built from the KPIs of each candidate's last cycle::
     )
     result.x, result.cost, result.kpis      # the optimum, its cold cost and KPIs
     result.table()                         # every evaluation (pandas DataFrame)
+
+:func:`pareto` returns the trade-off between two or more objectives instead
+(the non-dominated set), e.g. purity against recovery::
+
+    front = opt.pareto(sim, {"step[Feed].time": (60, 150)},
+                       objectives=[opt.maximise("CarbonDioxide", "purity"),
+                                   opt.maximise("CarbonDioxide", "recovery")],
+                       evaluations=30, seeds=[{"step[Feed].time": 99}])
+    front.front, front.front_table(), front.table()
 
 The search is the engine's ``GlobalOptimizer`` (dlib's MaxLIPO with a trust
 region; ``adsim/solver/optimisation.h``). Each candidate is run on a fresh copy
@@ -58,6 +67,7 @@ __all__ = [
     "Constraint",
     "Objective",
     "OptimisationResult",
+    "ParetoResult",
     "StateCache",
     "at_least",
     "at_most",
@@ -65,6 +75,7 @@ __all__ = [
     "maximise",
     "minimise",
     "optimise",
+    "pareto",
     "run_warm",
 ]
 
@@ -288,6 +299,50 @@ def _bound(sim: "Simulation", path: str, value: Any) -> float:
     return float(value)
 
 
+def _prepare(sim: "Simulation", variables: Mapping[str, Any], objectives: Sequence[Objective],
+             constraints: Sequence[Constraint], settings: Optional[Mapping[str, Any]],
+             assign: Optional[Mapping[str, Any]], seeds: Optional[Sequence[Any]], options: Dict[str, Any]):
+    """The arguments of _core.optimise / optimise_front."""
+    if not variables:
+        raise ValueError("an optimisation needs at least one variable")
+    if not objectives:
+        raise ValueError("an optimisation needs at least one objective")
+    for term in list(objectives) + list(constraints):
+        if term.component.startswith("step[") and term.component.endswith("]"):
+            if term.kpi not in STEP_KPIS:
+                raise ValueError(f"unknown step KPI {term.kpi!r} for {term.component} ({', '.join(STEP_KPIS)})")
+        elif term.kpi not in KPIS:
+            raise ValueError(f"unknown KPI {term.kpi!r} ({', '.join(KPIS)})")
+    paths = list(variables)
+    var_list = []
+    for path in paths:
+        b = _as_bounds(path, variables[path])
+        var_list.append((path, _bound(sim, path, b.lower), _bound(sim, path, b.upper), b.scale == "log"))
+    seed_list = []
+    for k, point in enumerate(seeds or ()):
+        if isinstance(point, Mapping):
+            missing = [p for p in paths if p not in point]
+            extra = [p for p in point if p not in variables]
+            if missing or extra:
+                raise ValueError(f"seed point {k + 1}: " + (f"no value for {', '.join(missing)}" if missing else
+                                                            f"{', '.join(extra)} is not a variable"))
+            values = [point[p] for p in paths]
+        else:
+            values = list(point)
+            if len(values) != len(paths):
+                raise ValueError(f"seed point {k + 1} has {len(values)} values; there are {len(paths)} variables")
+        seed_list.append([_bound(sim, p, v) for p, v in zip(paths, values)])
+    assign_text = {path: _setting_text(value) for path, value in (assign or {}).items()}
+    options = dict(options)
+    options["settings"] = {path: _setting_text(value) for path, value in (settings or {}).items()}
+    options["assign"] = assign_text
+    options["seeds"] = seed_list
+    objs = [{"component": o.component, "kpi": o.kpi, "direction": o.direction, "weight": o.weight} for o in objectives]
+    cons = [{"component": c.component, "kpi": c.kpi, "sense": c.sense, "target": c.target, "penalty": c.penalty}
+            for c in constraints]
+    return paths, var_list, objs, cons, options, assign_text
+
+
 def optimise(
     sim: "Simulation",
     variables: Mapping[str, Any],
@@ -303,6 +358,7 @@ def optimise(
     cache_capacity: int = 64,
     progress: Optional[Callable[[Dict[str, Any]], Any]] = None,
     assign: Optional[Mapping[str, Any]] = None,
+    seeds: Optional[Sequence[Any]] = None,
 ) -> OptimisationResult:
     """Minimise the cost of ``objectives`` and ``constraints`` over ``variables``.
 
@@ -324,41 +380,156 @@ def optimise(
     penalises candidates that stop at the cycle limit; ``cycles`` overrides
     the deck's cycle limit; ``settings`` (path -> value) are applied to the
     deck before any run. ``progress(evaluation)`` is called after every run
-    with the evaluation's dict. ``sim`` is not changed (see
-    :meth:`OptimisationResult.apply`). Ctrl-C stops the search.
+    with the evaluation's dict. ``seeds`` are points evaluated first, in
+    order, each a mapping {variable: value} or a sequence in the order of
+    ``variables`` (a published operating point, an earlier optimum); the
+    search builds on them and they count towards ``evaluations``. ``sim`` is
+    not changed (see :meth:`OptimisationResult.apply`). Ctrl-C stops the
+    search.
     """
-    if not variables:
-        raise ValueError("an optimisation needs at least one variable")
-    if not objectives:
-        raise ValueError("an optimisation needs at least one objective")
-    for term in list(objectives) + list(constraints):
-        if term.component.startswith("step[") and term.component.endswith("]"):
-            if term.kpi not in STEP_KPIS:
-                raise ValueError(f"unknown step KPI {term.kpi!r} for {term.component} ({', '.join(STEP_KPIS)})")
-        elif term.kpi not in KPIS:
-            raise ValueError(f"unknown KPI {term.kpi!r} ({', '.join(KPIS)})")
-    paths = list(variables)
-    var_list = []
-    for path in paths:
-        b = _as_bounds(path, variables[path])
-        var_list.append((path, _bound(sim, path, b.lower), _bound(sim, path, b.upper), b.scale == "log"))
-    setting_text = {path: _setting_text(value) for path, value in (settings or {}).items()}
-    assign_text = {path: _setting_text(value) for path, value in (assign or {}).items()}
-    options = {
-        "evaluations": int(evaluations),
-        "init_samples": int(init_samples),
-        "warm_start": bool(warm_start),
-        "rerun_cold": bool(rerun_cold),
-        "require_css": bool(require_css),
-        "cycles": cycles,
-        "cache_capacity": int(cache_capacity),
-        "settings": setting_text,
-        "assign": assign_text,
-    }
-    raw = _core.optimise(
-        sim.to_json(), var_list,
-        [{"component": o.component, "kpi": o.kpi, "direction": o.direction, "weight": o.weight} for o in objectives],
-        [{"component": c.component, "kpi": c.kpi, "sense": c.sense, "target": c.target, "penalty": c.penalty}
-         for c in constraints],
-        options, progress)
+    paths, var_list, objs, cons, options, assign_text = _prepare(
+        sim, variables, objectives, constraints, settings, assign, seeds,
+        {"evaluations": int(evaluations), "init_samples": int(init_samples), "warm_start": bool(warm_start),
+         "rerun_cold": bool(rerun_cold), "require_css": bool(require_css), "cycles": cycles,
+         "cache_capacity": int(cache_capacity)})
+    raw = _core.optimise(sim.to_json(), var_list, objs, cons, options, progress)
     return OptimisationResult(paths, raw, assign_text)
+
+
+def _objective_label(o: Objective) -> str:
+    return f"{o.direction} {o.component}.{o.kpi}"
+
+
+class ParetoResult:
+    """The outcome of :func:`pareto`: the non-dominated set of a multi-objective search."""
+
+    def __init__(self, paths: List[str], objectives: Sequence[Objective], raw: Dict[str, Any],
+                 assign: Optional[Dict[str, str]] = None) -> None:
+        self.paths = paths
+        self.raw = raw
+        self.assign: Dict[str, str] = dict(assign or {})
+        #: The objective terms, in the order of each point's ``objectives``.
+        self.objectives: List[Objective] = list(objectives)
+        #: Labels of the objectives ("max CarbonDioxide.purity"), the keys of a front point's ``objectives``.
+        self.labels: List[str] = [_objective_label(o) for o in objectives]
+        #: Every evaluation, in order (dicts as for :class:`OptimisationResult`, with ``objectives``
+        #: (the KPI values) and ``violation`` (the relative constraint violation; 0: feasible)).
+        self.evaluations: List[Dict[str, Any]] = raw["evaluations"]
+        #: Indices of the non-dominated feasible evaluations, ordered by the first objective.
+        self.front_indices: List[int] = list(raw["front"])
+        #: The cold re-runs of the front points (same order), when ``rerun_cold``.
+        self.cold: List[Dict[str, Any]] = raw["cold"]
+        self.cancelled: bool = raw["cancelled"]
+
+    @property
+    def front(self) -> List[Dict[str, Any]]:
+        """The front: one dict per point with ``index``, ``x`` {variable: value}, ``assigned``
+        {path: value}, ``objectives`` {label: KPI value}, ``kpis`` and ``cold`` (its cold re-run, or
+        None). With ``rerun_cold`` the objectives and KPIs are the cold re-run's."""
+        out = []
+        for k, i in enumerate(self.front_indices):
+            e = self.evaluations[i]
+            cold = self.cold[k] if k < len(self.cold) else None
+            src = cold if cold is not None else e
+            out.append({"index": i, "x": dict(zip(self.paths, e["x"])),
+                        "assigned": {p: _nan(v) for p, v in zip(self.assign, e["assigned"])},
+                        "objectives": {lab: _nan(v) for lab, v in zip(self.labels, src["objectives"])},
+                        "kpis": src["kpis"], "cold": cold})
+        return out
+
+    def apply(self, sim: "Simulation", point: int = 0) -> None:
+        """Set front point ``point`` (0: the first, by the first objective) in ``sim``: the registry
+        variables and the assigned values."""
+        p = self.front[point]
+        for path, value in p["x"].items():
+            if not _is_name(path):
+                sim.set(path, value)
+        for path, value in p["assigned"].items():
+            sim.set(path, value)
+
+    def table(self):
+        """Every evaluation: values, objective KPIs, violation, ``on_front``, KPIs, warm start, cycles
+        (pandas DataFrame)."""
+        import pandas as pd
+
+        on_front = set(self.front_indices)
+        rows = []
+        for e in self.evaluations:
+            row: Dict[str, Any] = {"index": e["index"]}
+            row.update(dict(zip(self.paths, e["x"])))
+            row.update({p: _nan(v) for p, v in zip(self.assign, e["assigned"])})
+            row.update({lab: _nan(v) for lab, v in zip(self.labels, e["objectives"] or [math.nan] * len(self.labels))})
+            row["violation"] = _nan(e["violation"])
+            row["on_front"] = e["index"] in on_front
+            for comp, values in e["kpis"].items():
+                for k, v in values.items():
+                    row[f"{comp}.{k}"] = _nan(v)
+            row.update(status=e["status"], accepted=e["accepted"], warm=e["warm"], distance=_nan(e["distance"]),
+                       cycles_run=e["cycles_run"], css_reached=e["css_reached"], wall_time_s=e["wall_time_s"],
+                       note=e["note"], message=e["message"])
+            rows.append(row)
+        return pd.DataFrame(rows)
+
+    def front_table(self):
+        """The front points only (pandas DataFrame): values, assigned values and objective KPIs."""
+        import pandas as pd
+
+        rows = []
+        for p in self.front:
+            row: Dict[str, Any] = {"index": p["index"]}
+            row.update(p["x"])
+            row.update(p["assigned"])
+            row.update(p["objectives"])
+            rows.append(row)
+        return pd.DataFrame(rows)
+
+    def __repr__(self) -> str:
+        return (f"<ParetoResult {len(self.front_indices)} front points of {len(self.evaluations)} evaluations, "
+                f"objectives {self.labels}>")
+
+
+def pareto(
+    sim: "Simulation",
+    variables: Mapping[str, Any],
+    objectives: Sequence[Objective],
+    constraints: Sequence[Constraint] = (),
+    evaluations: int = 35,
+    init_samples: int = 5,
+    seeds: Optional[Sequence[Any]] = None,
+    warm_start: bool = True,
+    rerun_cold: bool = False,
+    require_css: bool = False,
+    cycles: Optional[int] = None,
+    settings: Optional[Mapping[str, Any]] = None,
+    cache_capacity: int = 64,
+    progress: Optional[Callable[[Dict[str, Any]], Any]] = None,
+    assign: Optional[Mapping[str, Any]] = None,
+    random_seed: int = 1,
+) -> ParetoResult:
+    """Search ``variables`` for the trade-off between two or more ``objectives``.
+
+    Returns the non-dominated set of the feasible evaluations (the Pareto
+    front) and every evaluation. The search suits expensive runs: each
+    iteration scores the points so far with a random weighting of the
+    normalised objectives (augmented Chebyshev, ParEGO) and lets the
+    engine's MaxLIPO / trust-region search propose the next point
+    (``adsim/solver/pareto.h``). An objective's weight is not used.
+
+    ``constraints`` are a feasibility rule here, not a penalty: a candidate
+    that violates one is worse than every feasible one and is never on the
+    front (``penalty`` is not used). ``seeds`` are evaluated first (as for
+    :func:`optimise`), then ``init_samples`` points of a Latin hypercube, then
+    the search, ``evaluations`` runs in all. ``rerun_cold`` re-runs every front
+    point from the deck's initial conditions (one run each) and reports those
+    values. ``random_seed`` fixes the weights and the start design. The other
+    arguments are those of :func:`optimise`.
+    """
+    if len(objectives) < 2:
+        raise ValueError("a multi-objective search needs two or more objectives (use optimise for one)")
+    paths, var_list, objs, cons, options, assign_text = _prepare(
+        sim, variables, objectives, constraints, settings, assign, seeds,
+        {"evaluations": int(evaluations), "init_samples": int(init_samples), "warm_start": bool(warm_start),
+         "rerun_cold": bool(rerun_cold), "require_css": bool(require_css), "cycles": cycles,
+         "cache_capacity": int(cache_capacity), "random_seed": int(random_seed)})
+    raw = _core.optimise_front(sim.to_json(), var_list, objs, cons, options, progress)
+    return ParetoResult(paths, objectives, raw, assign_text)

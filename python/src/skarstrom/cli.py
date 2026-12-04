@@ -652,6 +652,69 @@ def _optimisation_json(result: "opt.OptimisationResult") -> dict:
             "evaluations": [ev(e) for e in result.evaluations]}
 
 
+def _parse_seed_point(text: str, paths: List[str]) -> Dict[str, str]:
+    """VAR=VALUE[,VAR=VALUE...]: one value per --var."""
+    point: Dict[str, str] = {}
+    for item in text.split(","):
+        name, sep, value = item.rpartition("=")
+        if not sep or not name.strip():
+            raise SystemExit(f"skarstrom: --seed-point expects VAR=VALUE[,VAR=VALUE...], got {text!r}")
+        point[name.strip()] = value.strip()
+    return point
+
+
+def _front_json(result: "opt.ParetoResult") -> dict:
+    def ev(e):
+        return {"index": e["index"], "x": dict(zip(result.paths, e["x"])),
+                "assigned": {p: _num(v) for p, v in zip(result.assign, e["assigned"])},
+                "objectives": {lab: _num(v) for lab, v in zip(result.labels, e["objectives"])},
+                "violation": _num(e["violation"]),
+                "kpis": {c: {k: _num(v) for k, v in vals.items()} for c, vals in e["kpis"].items()},
+                "status": e["status"], "message": e["message"], "accepted": e["accepted"], "warm": e["warm"],
+                "distance": _num(e["distance"]), "note": e["note"], "css_reached": e["css_reached"],
+                "cycles_run": e["cycles_run"], "wall_time_s": e["wall_time_s"]}
+
+    return {"objectives": result.labels, "assign": result.assign, "cancelled": result.cancelled,
+            "front": [{"index": p["index"], "x": p["x"], "assigned": {k: _num(v) for k, v in p["assigned"].items()},
+                       "objectives": {k: _num(v) for k, v in p["objectives"].items()},
+                       "kpis": {c: {k: _num(v) for k, v in vals.items()} for c, vals in p["kpis"].items()},
+                       "cold": ev(p["cold"]) if p["cold"] is not None else None} for p in result.front],
+            "evaluations": [ev(e) for e in result.evaluations]}
+
+
+def _report_front(args: argparse.Namespace, sim: Simulation, front: "opt.ParetoResult") -> int:
+    if not args.quiet:
+        print("", file=sys.stderr)
+    payload = _front_json(front)
+    if args.save:
+        with open(args.save, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=1)
+    if args.out and front.front_indices:
+        stem, ext = os.path.splitext(args.out)
+        for k in range(len(front.front_indices)):
+            point = sim.copy()
+            front.apply(point, k)
+            point.save(f"{stem}_{k + 1}{ext or '.json'}")
+    if args.json:
+        print(json.dumps(payload, indent=1))
+    else:
+        names = front.paths + list(front.assign)
+        rows = []
+        for p in front.front:
+            rows.append([str(p["index"])] + [_fmt(v) for v in list(p["x"].values()) + list(p["assigned"].values())] +
+                        [_fmt(v if v is not None else math.nan) for v in p["objectives"].values()])
+        print(f"Front: {len(front.front_indices)} non-dominated points of {len(front.evaluations)} evaluations"
+              + (" (cold re-runs)" if front.cold else ""))
+        _print_table(rows, ["#"] + names + front.labels)
+        if args.save:
+            print(f"Wrote {args.save}")
+        if args.out and front.front_indices:
+            print(f"Wrote {len(front.front_indices)} decks {os.path.splitext(args.out)[0]}_<n>.json")
+    if front.cancelled:
+        return 130
+    return 0 if front.front_indices else 1
+
+
 def cmd_optimise(args: argparse.Namespace) -> int:
     sim = Simulation.from_file(_resolve_deck(args.deck))
     _apply_sets(sim, args.set or [])
@@ -669,11 +732,18 @@ def cmd_optimise(args: argparse.Namespace) -> int:
         label = "cold re-run" if e["index"] < 0 else f"evaluation {e['index'] + 1}/{args.evaluations}"
         print(f"\r  {label}: cost {_fmt(e['cost'])}", end="", file=sys.stderr, flush=True)
 
+    seeds = [_parse_seed_point(t, list(variables)) for t in args.seed_point or []] or None
     try:
+        if args.front:
+            front = opt.pareto(sim, variables, objectives, constraints, evaluations=args.evaluations,
+                               init_samples=args.init_samples, seeds=seeds, warm_start=not args.no_warm_start,
+                               rerun_cold=args.rerun_cold, require_css=args.require_css, cycles=args.cycles,
+                               settings=settings, assign=assign, progress=progress, random_seed=args.random_seed)
+            return _report_front(args, sim, front)
         result = opt.optimise(sim, variables, objectives, constraints, evaluations=args.evaluations,
                               init_samples=args.init_samples, warm_start=not args.no_warm_start,
                               rerun_cold=not args.no_rerun_cold, require_css=args.require_css, cycles=args.cycles,
-                              settings=settings, assign=assign, progress=progress)
+                              settings=settings, assign=assign, progress=progress, seeds=seeds)
     except KeyboardInterrupt:
         print("\nskarstrom: interrupted", file=sys.stderr)
         return 130
@@ -870,8 +940,18 @@ def build_parser() -> argparse.ArgumentParser:
                    help="start every run from the deck's initial conditions")
     o.add_argument("--no-rerun-cold", action="store_true",
                    help="report the optimum's search value (default: re-run it cold and report that)")
+    o.add_argument("--front", action="store_true",
+                   help="multi-objective: return the non-dominated set of two or more objectives (ParEGO "
+                        "scalarisations on the same search); constraints are a feasibility rule")
+    o.add_argument("--seed-point", action="append", metavar="VAR=VALUE[,VAR=VALUE...]",
+                   help="a point evaluated first (repeatable), one value per --var, e.g. a published operating "
+                        "point; it counts towards --evaluations")
+    o.add_argument("--random-seed", type=int, default=1, help="with --front: seed of the weights (default 1)")
+    o.add_argument("--rerun-cold", action="store_true",
+                   help="with --front: re-run every front point from the deck's initial conditions")
     o.add_argument("--save", metavar="FILE", help="write the result and every evaluation as JSON")
-    o.add_argument("--out", metavar="FILE", help="write the deck with the optimum applied")
+    o.add_argument("--out", metavar="FILE",
+                   help="write the deck with the optimum applied (with --front: FILE_<n>.json per front point)")
     o.add_argument("--json", action="store_true", help="print the result as JSON")
     o.add_argument("-q", "--quiet", action="store_true", help="no progress line")
     o.set_defaults(func=cmd_optimise)

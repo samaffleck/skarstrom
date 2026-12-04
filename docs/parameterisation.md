@@ -129,9 +129,45 @@ skarstrom optimise Perez2019_CaseStudy_Base \
 
 `--maximise` and `--minimise` take `COMPONENT.KPI[:WEIGHT]`, `--at-least` and `--at-most` take `COMPONENT.KPI=TARGET[:PENALTY]`, and `--json` prints the result and every evaluation. A `--var` without bounds uses the registry's suggested bounds.
 
-### Multi-objective optimisation (NSGA-II)
+### Multi-objective optimisation
 
-Purity and recovery pull against each other, so a design study usually wants the whole trade-off (the Pareto front) rather than one optimum. `examples/optimise_nsga2.py` does this with [pymoo](https://pymoo.org)'s NSGA-II (`pip install pymoo`): two decision variables (feed time and evacuation pressure of `Perez2019_A`), two objectives (CO₂ purity and recovery at cyclic steady state), and every generation's candidates run in parallel processes. The core of it:
+!!! note "New in 0.20"
+    `skarstrom.optimisation.pareto`, seed points (`seeds=` in `optimise` and `pareto`), and `skarstrom optimise --front`, `--seed-point`.
+
+Purity and recovery pull against each other, so a design study usually wants the whole trade-off (the Pareto front) rather than one optimum. `opt.pareto` returns it directly, with the same variables, warm starts and assignments as `opt.optimise`:
+
+<!-- long: 30 cycle simulations to cyclic steady state -->
+```python
+from skarstrom import optimisation as opt
+
+front = opt.pareto(
+    base,
+    {"step[Feed].time": (60, 150), "step[Evacuation].time": (100, 200)},
+    objectives=[opt.maximise("CarbonDioxide", "purity"), opt.maximise("CarbonDioxide", "recovery")],
+    constraints=[opt.at_least("CarbonDioxide", "recovery", 0.5)],   # a feasibility rule
+    seeds=[{"step[Feed].time": 99, "step[Evacuation].time": 132}],    # e.g. the published point
+    evaluations=30,
+)
+front.front          # [{index, x, assigned, objectives, kpis, cold}, ...], by the first objective
+front.front_table()  # the same as a DataFrame
+front.table()        # every evaluation, with on_front and violation
+design = base.copy()
+front.apply(design, 0)   # set one front point in a deck
+```
+
+Each run to cyclic steady state is expensive, so the search is built for tens of evaluations, not the thousands an evolutionary method needs. It is ParEGO (Knowles, 2006) on the engine's own search:
+
+1. The seed points run first, then a Latin hypercube of `init_samples` points.
+2. Each iteration draws random weights for the objectives. It normalises each objective by the range found so far and scores every point by the augmented Chebyshev function max<sub>k</sub> w<sub>k</sub> f<sub>k</sub> + 0.05 Σ w<sub>k</sub> f<sub>k</sub>. This function reaches the non-convex parts of a front, which a weighted sum of the objectives cannot reach.
+3. The MaxLIPO / trust-region search of `opt.optimise` takes every point with its score and proposes the next point.
+
+An objective's `weight` is not used. A constraint is a feasibility rule, not a penalty: a candidate that violates it scores worse than every feasible one and is never on the front. A failed run scores worst of all. `rerun_cold=True` re-runs each front point from the deck's initial conditions (one run per point) and reports those values. `random_seed` fixes the weights and the start design. The front is the non-dominated set of the feasible evaluations, so it is only as dense as the budget allows. The engine tests check it on functions with known fronts (`core/test/unit/test_pareto.cpp`).
+
+**Seed points.** `seeds=` in `opt.optimise` and `opt.pareto` gives points to evaluate first: a published operating point or an earlier optimum. Each point is a mapping `{variable: value}` or a sequence in the order of `variables`. The search builds on these points, and they count towards `evaluations`. From the command line, use `--seed-point "VAR=VALUE,VAR=VALUE"`; with `--front`, `skarstrom optimise` returns the front (`--out FILE` then writes `FILE_<n>.json` for each front point).
+
+### Multi-objective optimisation with NSGA-II
+
+An evolutionary method needs many more runs, but it parallelises well and gives a dense front. `examples/optimise_nsga2.py` does this with [pymoo](https://pymoo.org)'s NSGA-II (`pip install pymoo`): two decision variables (feed time and evacuation pressure of `Perez2019_A`), two objectives (CO₂ purity and recovery at cyclic steady state), and every generation's candidates run in parallel processes. The core of it:
 
 <!-- long: needs pymoo; runs 20 generations of 24 cycle simulations -->
 ```python

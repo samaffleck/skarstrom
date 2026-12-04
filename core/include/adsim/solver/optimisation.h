@@ -9,6 +9,7 @@
 // STL includes
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <functional>
 #include <iostream>
 #include <limits>
@@ -219,6 +220,41 @@ namespace adsim {
       return std::isfinite(cost) ? cost : kOptimisationPenaltyCost;
     }
 
+    // The objective terms' KPI values in the order the terms were added (NaN
+    // for one the KPIs do not have); not signed or weighted.
+    std::vector<double> ObjectiveValues(const PerComponentKPIValues& kpi_by_component) const {
+      std::vector<double> out;
+      for (ObjectiveId id : SortedIds(objectives_)) {
+        const ObjectiveTerm& term = objectives_.at(id);
+        out.push_back(Lookup(kpi_by_component, term.product_component, term.type));
+      }
+      return out;
+    }
+
+    // The objective terms in the order they were added.
+    std::vector<ObjectiveTerm> OrderedObjectives() const {
+      std::vector<ObjectiveTerm> out;
+      for (ObjectiveId id : SortedIds(objectives_)) out.push_back(objectives_.at(id));
+      return out;
+    }
+
+    // The summed constraint violation, each relative to its target (to 1
+    // for a zero target), for a feasibility rule: 0 when every constraint
+    // holds, +Inf when a constraint's KPI is undefined. Penalty scales are
+    // not used.
+    double Violation(const PerComponentKPIValues& kpi_by_component) const {
+      double total = 0.0;
+      for (ConstraintId id : SortedIds(constraints_)) {
+        const ConstraintTerm& term = constraints_.at(id);
+        const double v = Lookup(kpi_by_component, term.product_component, term.type);
+        if (!std::isfinite(v)) return std::numeric_limits<double>::infinity();
+        const double violation = (term.sense == ConstraintSense::GREATER_OR_EQUAL) ? std::max(0.0, term.target - v)
+                                                                                   : std::max(0.0, v - term.target);
+        total += violation / (term.target != 0.0 ? std::abs(term.target) : 1.0);
+      }
+      return total;
+    }
+
     // Returns the set of distinct components referenced by any enabled term.
     std::vector<std::string> GetReferencedComponents() const {
       std::vector<std::string> out;
@@ -248,6 +284,24 @@ namespace adsim {
     }
 
   private:
+    template <class Map>
+    static std::vector<size_t> SortedIds(const Map& map) {
+      std::vector<size_t> ids;
+      for (const auto& [id, term] : map) {
+        (void)term;
+        ids.push_back(id);
+      }
+      std::sort(ids.begin(), ids.end());
+      return ids;
+    }
+
+    static double Lookup(const PerComponentKPIValues& kpis, const std::string& component, KPIType type) {
+      auto cit = kpis.find(component);
+      if (cit == kpis.end()) return std::numeric_limits<double>::quiet_NaN();
+      auto kit = cit->second.find(type);
+      return kit == cit->second.end() ? std::numeric_limits<double>::quiet_NaN() : kit->second;
+    }
+
     std::unordered_map<ObjectiveId, ObjectiveTerm> objectives_{};
     std::unordered_map<ConstraintId, ConstraintTerm> constraints_{};
     ObjectiveId next_objective_id_{1};
@@ -455,14 +509,28 @@ namespace adsim {
       const int max_calls =
         std::max(1, settings_.n_init_samples + settings_.n_iterations);
 
-      auto result = dlib::find_min_global(
-        [this](const dlib::matrix<double, 0, 1>& x) {
-          return EvaluateSample(x);
-        },
-        lower_bound,
-        upper_bound,
-        dlib::max_function_calls(static_cast<size_t>(max_calls))
-      );
+      auto f = [this](const dlib::matrix<double, 0, 1>& x) { return EvaluateSample(x); };
+      dlib::function_evaluation result;
+      if (initial_x_.empty()) {
+        result = dlib::find_min_global(f, lower_bound, upper_bound,
+                                       dlib::max_function_calls(static_cast<size_t>(max_calls)));
+      } else {
+        // dlib searches a variable whose bounds span 1000x or more (lower > 0)
+        // in its logarithm; the points given to it must be in that scale too.
+        std::vector<dlib::function_evaluation> initial;
+        for (size_t k = 0; k < initial_x_.size(); ++k) {
+          dlib::matrix<double, 0, 1> x(n);
+          for (long i = 0; i < n; ++i) {
+            const double v = initial_x_[k][static_cast<size_t>(i)];
+            const bool log = lower_bound(i) > 0 && upper_bound(i) / lower_bound(i) >= 1000;
+            x(i) = log ? std::log(v) : v;
+          }
+          initial.emplace_back(x, std::isfinite(initial_y_[k]) ? initial_y_[k] : kOptimisationPenaltyCost);
+        }
+        result = dlib::find_min_global(f, lower_bound, upper_bound,
+                                       dlib::max_function_calls(static_cast<size_t>(max_calls)), dlib::FOREVER, 0.0,
+                                       initial);
+      }
 
       std::vector<double> optimal_values(static_cast<size_t>(n));
       for (long i = 0; i < n; ++i) {
@@ -470,6 +538,16 @@ namespace adsim {
       }
       best_value_ = result.y;
       return optimal_values;
+    }
+
+    // Points evaluated before the search (x in the box, the objective's
+    // value): the search builds on them and may return one of them. The
+    // budget (n_init_samples + n_iterations) counts only new evaluations.
+    void SetInitialEvaluations(std::vector<std::vector<double>> x, std::vector<double> y) {
+      if (x.size() != y.size())
+        throw std::invalid_argument("GlobalOptimizer: initial points and values differ in number");
+      initial_x_ = std::move(x);
+      initial_y_ = std::move(y);
     }
 
     int GetIterationCount() const { return iteration_count_; }
@@ -508,6 +586,8 @@ namespace adsim {
     std::vector<double> lower_;
     std::vector<double> upper_;
     std::vector<double> current_;
+    std::vector<std::vector<double>> initial_x_;
+    std::vector<double> initial_y_;
     double best_value_ = std::numeric_limits<double>::quiet_NaN();
     int iteration_count_ = 0;
   };
@@ -551,6 +631,11 @@ namespace adsim {
     // The values the assignments wrote (SimulationOptimizerSettings::assign,
     // in that order; NaN when the candidate could not be set up).
     std::vector<double> assigned;
+    // The objective terms' KPI values (OptimizationCostFunction::ObjectiveValues)
+    // and the relative constraint violation (::Violation; 0: feasible); NaN
+    // when the run was not accepted.
+    std::vector<double> objectives;
+    double violation = std::numeric_limits<double>::quiet_NaN();
     RunStatus status = RunStatus::NotRun;
     std::string message;
     bool accepted = false;        // the run finished (and reached CSS when required)
@@ -586,6 +671,16 @@ namespace adsim {
     // expressions may use the call-level variables and the deck's user
     // variables. A path must not also be a decision variable.
     std::vector<std::pair<std::string, std::string>> assign;
+    // Points evaluated first, in order (each one value per variable, in the
+    // variables' units, within their bounds): a published operating point or
+    // an earlier optimum. The search builds on them. They count towards the
+    // budget n_init_samples + n_iterations.
+    std::vector<std::vector<double>> seed_points;
+    // OptimizeSimulationFront: the seed of its random weights and start design.
+    std::uint64_t random_seed = 1;
+    // OptimizeSimulationFront: re-run every point of the front from the deck's
+    // initial conditions (one run each).
+    bool rerun_front_cold = false;
     CancelPoll cancel;
     // Called after every evaluation, and after the cold re-run (index -1).
     std::function<void(const OptimizationEvaluation&)> on_evaluation;
@@ -603,6 +698,20 @@ namespace adsim {
     bool cancelled = false;         // stopped early by settings.cancel
   };
 
+  // The outcome of OptimizeSimulationFront.
+  struct SimulationParetoResult {
+    // The non-dominated feasible evaluations: indices into `evaluations`,
+    // ordered by the first objective.
+    std::vector<int> front;
+    // The cold re-runs of the front points, in the order of `front`, when
+    // rerun_front_cold (index -1 each).
+    std::vector<OptimizationEvaluation> cold;
+    bool rerun_cold = false;
+    std::vector<OptimizationEvaluation> evaluations;
+    std::vector<ObjectiveTerm> objectives;  // the objective terms, in the order of `objectives` values
+    bool cancelled = false;
+  };
+
   // Checks the set-up without running: the deck loads, every variable is a
   // tunable parameter or a call-level variable with finite bounds lower <
   // upper (> 0 with log_scale; no path twice), a call-level variable's name is
@@ -615,6 +724,19 @@ namespace adsim {
   // std::invalid_argument with the reason.
   void CheckOptimization(const std::string& deck_json, const std::vector<OptimizationVariable>& variables,
                          const OptimizationCostFunction& cost, const SimulationOptimizerSettings& settings = {});
+
+  // Multi-objective search (ParetoSearch, adsim/solver/pareto.h: ParEGO-style
+  // random Chebyshev scalarisations on the MaxLIPO / trust-region search):
+  // every objective term is one objective (its weight is not used), the
+  // constraints are a feasibility rule (a violated candidate is worse than
+  // every feasible one; penalty scales are not used), and the result is the
+  // non-dominated set of the feasible evaluations. Needs two or more
+  // objectives. Warm starts, the seed points, cancellation and on_evaluation
+  // work as for OptimizeSimulation; rerun_front_cold re-runs the front.
+  SimulationParetoResult OptimizeSimulationFront(const std::string& deck_json,
+                                                 const std::vector<OptimizationVariable>& variables,
+                                                 const OptimizationCostFunction& cost,
+                                                 const SimulationOptimizerSettings& settings = {});
 
   // Runs the optimisation (after CheckOptimization). Never throws for a failed
   // run: the candidate gets kOptimisationPenaltyCost. The deck text is not

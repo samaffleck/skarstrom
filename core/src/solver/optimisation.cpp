@@ -5,7 +5,9 @@
  * Licensed under the terms in the LICENSE file at the repository root.
  */
 #include "adsim/solver/optimisation.h"
+#include "adsim/solver/pareto.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <limits>
@@ -221,6 +223,8 @@ namespace adsim {
         }
       }
       ev.cost = cost.ComputeCost(ev.kpis);
+      ev.objectives = cost.ObjectiveValues(ev.kpis);
+      ev.violation = cost.Violation(ev.kpis);
       return ev;
     }
 
@@ -303,6 +307,17 @@ namespace adsim {
       Simulation probe;
       SetUpCandidate(probe, deck_json, variables, mid, settings);
     }
+    for (size_t k = 0; k < settings.seed_points.size(); ++k) {
+      const auto& p = settings.seed_points[k];
+      const std::string which = "seed point " + std::to_string(k + 1);
+      if (p.size() != variables.size())
+        throw std::invalid_argument(which + " has " + std::to_string(p.size()) + " values; there are " +
+                                    std::to_string(variables.size()) + " variables");
+      for (size_t i = 0; i < p.size(); ++i)
+        if (!(p[i] >= variables[i].lower && p[i] <= variables[i].upper))
+          throw std::invalid_argument(which + ": " + variables[i].path + " = " + std::to_string(p[i]) +
+                                      " is outside its bounds");
+    }
     auto CheckTerm = [&](const std::string& component, KPIType type) {
       if (type == KPIType::LCOC) {
         throw std::invalid_argument("the levelised cost (LCOC) is not available to OptimizeSimulation");
@@ -378,15 +393,48 @@ namespace adsim {
       result.evaluations.push_back(ev);
       return ev.cost;
     };
-    GlobalOptimizer optimizer(lower, upper, objective, search);
-    const std::vector<double> u_best = optimizer.OptimizeParameters();
-    result.x = Values(variables, u_best);
-    result.search_cost = optimizer.GetBestValue();
-    for (const auto& ev : result.evaluations) {
-      if (ev.x == result.x) {
-        result.best_index = ev.index;
-        break;
+    std::vector<double> u_best;
+    if (settings.seed_points.empty()) {
+      GlobalOptimizer optimizer(lower, upper, objective, search);
+      u_best = optimizer.OptimizeParameters();
+      result.x = Values(variables, u_best);
+      result.search_cost = optimizer.GetBestValue();
+      for (const auto& ev : result.evaluations) {
+        if (ev.x == result.x) {
+          result.best_index = ev.index;
+          break;
+        }
       }
+    } else {
+      // The seed points first, then the search from them; they count
+      // towards the budget.
+      std::vector<std::vector<double>> seed_u;
+      std::vector<double> seed_cost;
+      for (const auto& p : settings.seed_points) {
+        std::vector<double> u(p.size());
+        for (size_t i = 0; i < p.size(); ++i) u[i] = ToSearch(variables[i], p[i]);
+        seed_cost.push_back(objective(u));
+        seed_u.push_back(std::move(u));
+      }
+      const int budget = std::max(1, settings.n_init_samples + settings.n_iterations);
+      const int left = budget - static_cast<int>(seed_u.size());
+      if (left > 0 && !result.cancelled) {
+        search.n_init_samples = left;
+        search.n_iterations = 0;
+        GlobalOptimizer optimizer(lower, upper, objective, search);
+        optimizer.SetInitialEvaluations(seed_u, seed_cost);
+        optimizer.OptimizeParameters();
+      }
+      // The best evaluation (the first of equal ones): dlib may return a
+      // seed point through a log transform, so it is matched by cost.
+      for (const auto& ev : result.evaluations)
+        if (result.best_index < 0 || ev.cost < result.evaluations[static_cast<size_t>(result.best_index)].cost)
+          result.best_index = ev.index;
+      const OptimizationEvaluation& best = result.evaluations[static_cast<size_t>(result.best_index)];
+      result.x = best.x;
+      result.search_cost = best.cost;
+      u_best.resize(variables.size());
+      for (size_t i = 0; i < variables.size(); ++i) u_best[i] = ToSearch(variables[i], result.x[i]);
     }
     result.cost = result.search_cost;
 
@@ -396,6 +444,77 @@ namespace adsim {
       result.cost = result.cold.cost;
       if (result.cold.status == RunStatus::Cancelled) result.cancelled = true;
       if (settings.on_evaluation) settings.on_evaluation(result.cold);
+    }
+    return result;
+  }
+
+  SimulationParetoResult OptimizeSimulationFront(const std::string& deck_json,
+                                                 const std::vector<OptimizationVariable>& variables,
+                                                 const OptimizationCostFunction& cost,
+                                                 const SimulationOptimizerSettings& settings) {
+    CheckOptimization(deck_json, variables, cost, settings);
+    if (cost.GetObjectives().size() < 2)
+      throw std::invalid_argument("a multi-objective search needs two or more objectives");
+    SimulationParetoResult result;
+    result.objectives = cost.OrderedObjectives();
+
+    std::vector<double> lower, upper;
+    for (const auto& v : variables) {
+      lower.push_back(ToSearch(v, v.lower));
+      upper.push_back(ToSearch(v, v.upper));
+    }
+    std::unique_ptr<CycleStateCache> cache;
+    if (settings.warm_start) cache = std::make_unique<CycleStateCache>(lower, upper, settings.cache_capacity);
+
+    auto evaluate = [&](const std::vector<double>& u) -> ParetoPoint {
+      const std::vector<double> x = Values(variables, u);
+      OptimizationEvaluation ev = Evaluate(deck_json, variables, x, u, cost, settings, cache.get(),
+                                           static_cast<int>(result.evaluations.size()));
+      if (ev.status == RunStatus::Cancelled) result.cancelled = true;
+      if (settings.on_evaluation) settings.on_evaluation(ev);
+      ParetoPoint p;
+      p.ok = ev.accepted && !ev.objectives.empty();
+      for (size_t k = 0; k < result.objectives.size() && p.ok; ++k) {
+        const double v = k < ev.objectives.size() ? ev.objectives[k] : kNaN;
+        if (!std::isfinite(v)) p.ok = false;
+        p.f.push_back(result.objectives[k].direction == ObjectiveDirection::MAXIMIZE ? -v : v);
+      }
+      p.violation = std::isfinite(ev.violation) ? ev.violation : 0.0;
+      if (p.ok && !std::isfinite(ev.violation)) p.ok = false;
+      result.evaluations.push_back(std::move(ev));
+      return p;
+    };
+
+    ParetoSearchSettings search;
+    search.n_init_samples = settings.n_init_samples;
+    search.evaluations = std::max(1, settings.n_init_samples + settings.n_iterations);
+    search.random_seed = settings.random_seed;
+    ParetoSearch pareto(lower, upper, evaluate, search);
+    for (const auto& p : settings.seed_points) {
+      std::vector<double> u(p.size());
+      for (size_t i = 0; i < p.size(); ++i) u[i] = std::clamp(ToSearch(variables[i], p[i]), lower[i], upper[i]);
+      pareto.AddSeedPoint(std::move(u));
+    }
+    const std::vector<ParetoPoint> points = pareto.Run([&] { return result.cancelled; });
+    std::vector<size_t> front = NonDominated(points);
+    std::stable_sort(front.begin(), front.end(), [&](size_t a, size_t b) { return points[a].f[0] < points[b].f[0]; });
+    for (size_t i : front) result.front.push_back(static_cast<int>(i));
+
+    if (settings.rerun_front_cold && !result.cancelled) {
+      result.rerun_cold = true;
+      for (int i : result.front) {
+        const auto& ev = result.evaluations[static_cast<size_t>(i)];
+        std::vector<double> u(ev.x.size());
+        for (size_t k = 0; k < u.size(); ++k) u[k] = ToSearch(variables[k], ev.x[k]);
+        OptimizationEvaluation cold = Evaluate(deck_json, variables, ev.x, u, cost, settings, nullptr, -1);
+        if (settings.on_evaluation) settings.on_evaluation(cold);
+        const bool stop = cold.status == RunStatus::Cancelled;
+        result.cold.push_back(std::move(cold));
+        if (stop) {
+          result.cancelled = true;
+          break;
+        }
+      }
     }
     return result;
   }
