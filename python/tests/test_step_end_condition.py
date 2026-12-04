@@ -147,3 +147,59 @@ def test_fraction_mode_refuses_an_end_condition():
     result = sim.run(cycles=1)
     assert not result.ok
     assert "fraction" in result.message.lower() or "FRACTION" in result.message
+
+
+# Warm starts, optimisation and calibration on a deck with an end condition.
+# The TSA example (coarse) pressurises from ~1 kPa to 1 bar through its top;
+# its pressurisation ends at 0.9 bar there instead of after 30 s.
+
+def _tsa():
+    sim = sk.examples.Illustrative_TSA_13X.load()
+    sim.set("layer[1].cells", 6)
+    sim.steps["Pressurisation"].end_on_pressure(0.9e5, location="top", direction="rising")
+    return sim
+
+
+def test_warm_start_from_a_cached_state():
+    from skarstrom import optimisation as opt
+
+    t = _tsa().get("step[Adsorption].time")
+    cache = sk.StateCache([0.8 * t], [1.2 * t])
+    a = _tsa()
+    run, info = opt.run_warm(a, cache, [t])
+    assert run.css_reached and not info["warm"] and info["cached"]
+    press = next(r for r in a.step_end_pressures() if r.step_name == "Pressurisation")
+    assert press.triggered and press.duration < 30
+    b = _tsa()
+    b.set("step[Adsorption].time", 1.1 * t)
+    run2, info2 = opt.run_warm(b, cache, [1.1 * t])
+    assert info2["warm"] and run2.css_reached and run2.cycles_run < run.cycles_run
+    press2 = next(r for r in b.step_end_pressures() if r.step_name == "Pressurisation")
+    assert press2.triggered
+    assert press2.top == pytest.approx(0.9e5, rel=1e-5)
+
+
+def test_optimise_a_deck_with_an_end_condition():
+    from skarstrom import optimisation as opt
+
+    sim = _tsa()
+    r = opt.optimise(sim, {"step[Pressurisation].end_condition.pressure": (0.8e5, 0.95e5)},
+                     objectives=[opt.maximise("CarbonDioxide", "productivity_mass")],
+                     evaluations=2, init_samples=2)
+    assert all(e["css_reached"] for e in r.evaluations)
+    assert r.evaluations[1]["warm"]
+    assert 0.8e5 <= r.x["step[Pressurisation].end_condition.pressure"] <= 0.95e5
+    assert r.kpis["CarbonDioxide"]["productivity_mass"] > 0
+
+
+def test_calibrate_a_deck_with_an_end_condition():
+    from skarstrom import calibration as cal
+
+    sim = sk.examples.Illustrative_Diluted_Bed.load()
+    sim["layer[1].cells"] = 12
+    # The feed never reaches 2 bar: the step runs to its 3000 s and the fit
+    # sees the same series as without the condition.
+    sim.steps["Feed"].end_on_pressure(2e5, location="bottom", direction="rising")
+    result = sim.calibrate([cal.Parameter("adsorbent[1].isotherm[CarbonDioxide].m2", 4, 8)], max_simulations=4)
+    assert result.ok, result.stop_reason
+    assert 4 <= result.values["adsorbent[1].isotherm[CarbonDioxide].m2"] <= 8
