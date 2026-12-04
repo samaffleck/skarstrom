@@ -78,6 +78,11 @@ namespace adsim {
     // mass-balance methods. state_tolerance is 0 when the state test is off.
     double state_change = 0.0;
     double state_tolerance = 0.0;
+    // On a deck with a step that ends on a pressure: the relative change of
+    // the step durations since the previous cycle (StepDurationChange), part
+    // of state_change (and, for Molar Profile, tested against the state
+    // tolerance). NaN on other decks.
+    double duration_change = std::numeric_limits<double>::quiet_NaN();
     // Consecutive cycles, ending at this one, on which the single-cycle test
     // passed (capped at required_cycles), and how many the rule needs.
     int passing_cycles = 0;
@@ -144,6 +149,12 @@ namespace adsim {
   //    still moving by a point or more. The state change is a norm, so it does
   //    not cross zero, and it measures the drift directly. state_tolerance_ = 0
   //    switches the state test off (the balance-only test of class version < 2).
+  //  * Steps that end on a pressure (StepEndCondition): their durations are
+  //    results of the state, so the cycle is at CSS only when they settle too.
+  //    The state change includes their relative change (StepDurationChange),
+  //    and Molar Profile tests it against state_tolerance_ (or its relative
+  //    tolerance when the state test is off). Decks without an end condition
+  //    are unaffected.
   //
   // The check is a pure function of the equation log, so it needs the last
   // CyclesToLog() cycles to be logged; the solver's logs keep at least that many.
@@ -274,9 +285,21 @@ namespace adsim {
     // round-off cannot dominate, floored at the solver's absolute tolerance on
     // loadings, 1e-8 mol/kg, so an inert bed's round-off loadings do not either),
     // the gas mole fractions (absolute) and the
-    // fluid, solid and wall temperatures (scaled by their RMS). Returns a
-    // negative value when either cycle is not in the log.
+    // fluid, solid and wall temperatures (scaled by their RMS). On a deck with
+    // a step that ends on a pressure (StepEndCondition), the step durations are
+    // results of the state, so the change also includes StepDurationChange: a
+    // cycle whose bed state settled but whose step lengths still move is not
+    // at CSS. Returns a negative value when either cycle is not in the log.
     static double EndOfCycleStateChange(const EquationLog& logger, int cycle_index);
+
+    // Relative cycle-to-cycle change of the step durations, on a deck with a
+    // step that ends on a pressure: max over the steps of
+    // |d_c - d_{c-1}| / d_{c-1}, each step's duration from its logged times
+    // (the first to the last row). Steps without an end condition keep their
+    // duration and add 0. Returns a negative value on a deck without end
+    // conditions (EquationLog::SystemData::measured_cycle_time is empty for
+    // the two cycles), or when either cycle is not in the log.
+    static double StepDurationChange(const EquationLog& logger, int cycle_index);
 
   private:
     CSSResult CheckProfileResult(const EquationLog& logger, int cycle_index);

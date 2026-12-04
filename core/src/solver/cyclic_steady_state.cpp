@@ -279,6 +279,37 @@ namespace adsim {
       add(last_row(component(curr, ComponentVariableType::SLOW_ADSORBED_CONCENTRATION, name)),
           last_row(component(prev, ComponentVariableType::SLOW_ADSORBED_CONCENTRATION, name)), q_scale);
     }
+    // A deck with a step that ends on a pressure: the step lengths too.
+    const double durations = StepDurationChange(logger, cycle_index);
+    if (durations > 0.0) change = std::max(change, durations);
+    return change;
+  }
+
+  double CyclicSteadyState::StepDurationChange(const EquationLog& logger, int cycle_index) {
+    if (cycle_index < 1) return -1.0;
+    // Recorded by the solvers only on a deck with an end condition.
+    const auto& measured = logger.sys_data.measured_cycle_time;
+    if (measured.find(cycle_index) == measured.end() || measured.find(cycle_index - 1) == measured.end())
+      return -1.0;
+    const int steps = static_cast<int>(logger.sys_data.step_list_.size());
+    const auto& sim_log = logger.GetSimulationLog();
+    const auto curr_cycle = sim_log.find(cycle_index);
+    const auto prev_cycle = sim_log.find(cycle_index - 1);
+    if (curr_cycle == sim_log.end() || prev_cycle == sim_log.end()) return -1.0;
+    auto duration = [](const std::map<int, Log>& cycle_log, int step) {
+      const auto it = cycle_log.find(step);
+      if (it == cycle_log.end() || it->second.step_data.times.empty()) return -1.0;
+      const auto& t = it->second.step_data.times;
+      return t.back() - t.front();
+    };
+    double change = 0.0;
+    for (int s = 0; s < steps; ++s) {
+      const double d = duration(curr_cycle->second, s);
+      const double d_prev = duration(prev_cycle->second, s);
+      if (d < 0.0 || d_prev < 0.0) return -1.0;
+      if (!(d_prev > 0.0)) continue;
+      change = std::max(change, std::abs(d - d_prev) / d_prev);
+    }
     return change;
   }
 
@@ -287,6 +318,8 @@ namespace adsim {
       result.state_tolerance = state_tolerance_;
       result.state_change = EndOfCycleStateChange(logger, cycle_index);
     }
+    const double durations = StepDurationChange(logger, cycle_index);
+    if (durations >= 0.0) result.duration_change = durations;
     result.converged = MassBalanceCyclePasses(result.error, result.tolerance,
                                               result.state_change, result.state_tolerance);
     if (result.state_change < 0.0)  // no previous cycle to compare with
@@ -324,6 +357,16 @@ namespace adsim {
     result.error = (curr_profile - prev_profile).norm();
     result.tolerance = molar_absolute_tolerance + molar_relative_tolerance * curr_profile.norm();
     result.converged = (result.error <= result.tolerance);
+    // A deck with a step that ends on a pressure: the step lengths must
+    // settle too, to the state tolerance (or the molar relative tolerance
+    // when the state test is off).
+    const double durations = StepDurationChange(logger, cycle_index);
+    if (durations >= 0.0) {
+      result.duration_change = durations;
+      const double tol = state_tolerance_ > 0.0 ? static_cast<double>(state_tolerance_)
+                                                : static_cast<double>(molar_relative_tolerance);
+      result.converged = result.converged && durations <= tol;
+    }
 
     return result;
   }
