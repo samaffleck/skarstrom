@@ -672,7 +672,7 @@ namespace adsim {
                    "the step's boundary conditions at the " + where };
     w.hint = "Raise the step's maximum time, or set an end pressure the step can reach: its length, the cycle "
              "time and the KPIs now follow from the cap, not from the end pressure.";
-    w.message = "Warning: step "" + w.step_name + "" did not reach its end pressure (" +
+    w.message = "Warning: step \"" + w.step_name + "\" did not reach its end pressure (" +
                 (direction > 0 ? "rising" : "falling") + " to " + Num(w.threshold) + " Pa at the " + where +
                 ") in cycle " + std::to_string(cycle + 1) + ": it ended at its maximum time of " +
                 Num(s.step_time_.Get()) + " s at " + Num(pressure) + " Pa (" + std::to_string(end_pressure_misses_) +
