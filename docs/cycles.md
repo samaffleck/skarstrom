@@ -60,11 +60,17 @@ evac.end_on_pressure(5e3, location="bottom", max_time=300)   # falls to 5 kPa, a
 sim.steps["Pressurisation"].end_on_pressure(0.95e5, location="top", direction="rising", max_time=60)
 ```
 
-- **Pressure** — the bed-end face pressure at `location` (`"bottom"` or `"top"`), the value that `sim.series("pressure", location=...)` gives.
+- **Pressure** — the bed-end face pressure at `location` (`"bottom"` or `"top"`), the value that `sim.series("pressure", location=...)` gives. With `point="end_cell"` the step watches the pressure of the packed cell at that end instead (no void cell), the first cell of the `bed_min`, `bed_mean` and `bed_max` [step-end pressures](performance-metrics.md#step-end-pressures). *New in 0.20.*
 - **Direction** — `"falling"`, `"rising"` or `"auto"` (the default: rising when the step starts below the end pressure, else falling). With an explicit direction, a step that starts past the end pressure runs until the pressure crosses it in that direction, or to its maximum time.
 - **Exact end** — the solver finds the crossing with the integrator's root finder, so the step ends at the crossing to the integrator's tolerance, not at the next logged point.
 
-The parameters are `step[...].end_condition.enabled`, `.bed_end` (`"bottom"` or `"top"`), `.direction` and `.pressure` (in Pa), so a sweep or the CLI can set them (`--set "step[Evacuation].end_condition.enabled=true"`). While the condition is enabled, `step[...].time` (or `step[...].fraction`) is the maximum time.
+The parameters are `step[...].end_condition.enabled`, `.bed_end` (`"bottom"` or `"top"`), `.direction`, `.pressure` (in Pa) and `.point` (`"face"` or `"end_cell"`; *New in 0.20*), so a sweep or the CLI can set them (`--set "step[Evacuation].end_condition.enabled=true"`). While the condition is enabled, `step[...].time` is the maximum time.
+
+```python
+sim.steps["Evacuation"].end_on_pressure(5e3, location="bottom", point="end_cell", max_time=300)
+```
+
+Where to measure: the face pressure is what a pressure gauge at the column end reads and what the boundary condition sets; the end cell is the first packed cell, which lags the face when the end changes fast (a blowdown on a set boundary pressure reaches the target at the face first). Pick the one your reference measures. An optimiser or a study that bounds the same step's `end_pressure_bottom` reads the face value.
 
 The step lengths and the cycle time are then results. `sim.step_end_pressures(cycle)` gives, for each step, its `duration` [s], `triggered` (the end pressure stopped the step) and `time` (the step's end from the cycle start; the last step's value is the cycle time). The productivity and the production rate divide by this measured cycle time. Without an end condition, a deck runs and saves as before.
 
@@ -74,7 +80,18 @@ for r in sim.step_end_pressures():
     print(r.step_name, round(r.duration, 1), r.triggered)
 ```
 
-A step that ends on a pressure cannot have a [connected stream](connecting-beds.md): a connection replays its partner step over the same step time.
+A step that ends on a pressure cannot have a [connected stream](connecting-beds.md): a connection replays its partner step over the same step time. Nor can it be in a cycle whose step times are fractions of the cycle time (`cycle.step_time_mode` `fraction`): the run stops at its checks with a message. Use `time` mode.
+
+**A target the step does not reach.** The step then runs to its maximum time, and its length, the cycle time and the KPIs follow from that cap, not from the end pressure. The run still completes, with the [run-health warning](run-health.md) `END_PRESSURE_NOT_REACHED`: it names the step, the cycle (the last one that missed) and the pressure the step ended at. *New in 0.20.*
+
+```python
+result = sim.run(cycles=1)
+for w in result.warnings:
+    if w.code == "END_PRESSURE_NOT_REACHED":
+        print(w.step_name, w.cycle, w.value, w.threshold)   # pressure at the end, end pressure [Pa]
+```
+
+**Warm starts, studies, optimisation and calibration** run on a deck with an end condition as on any other deck. A warm start begins from the bed state of a cached cyclic steady state; the step lengths follow from that state. The forward cycle-sensitivity prototype does not accept such a deck.
 
 ---
 

@@ -257,6 +257,10 @@ namespace adsim {
                 "warn when the cycle energy balance stays open as the run settles (ENERGY_BALANCE)",
                 [](const UserData& u) { return u.settings.warnings_.energy_balance; },
                 [](UserData& u, bool b) { u.settings.warnings_.energy_balance = b; }),
+      BoolField("settings", "warn_end_pressure_not_reached",
+                "warn when a step that ends on a pressure runs to its maximum time (END_PRESSURE_NOT_REACHED)",
+                [](const UserData& u) { return u.settings.warnings_.end_pressure_not_reached; },
+                [](UserData& u, bool b) { u.settings.warnings_.end_pressure_not_reached = b; }),
 
       // css (cyclic steady state)
       IntField("css", "method", "CSS method",
@@ -739,8 +743,9 @@ namespace adsim {
     }
 
     // The step's end on a bed-end pressure: step[ID].end_condition.enabled,
-    // .bed_end (top, bottom), .direction (auto, rising, falling) and
-    // .pressure. While enabled, step[ID].time is the step's maximum time.
+    // .bed_end (top, bottom), .direction (auto, rising, falling), .pressure
+    // and .point (face, end_cell: where at the bed end the pressure is
+    // measured). While enabled, step[ID].time is the step's maximum time.
     // Listed for every step, enabled or not, so a sweep or the CLI can switch
     // it on.
     void AddEndCondition(StepEndCondition& end, const std::string& sp, const std::string& sa,
@@ -754,6 +759,8 @@ namespace adsim {
                   "end pressure crossing direction", end.direction_, "auto,rising,falling");
       Emplace(es.path + ".pressure", es.alias + ".pressure", "cycle", es.subcategory, "end pressure", "Pa",
               end.pressure_, 1e3, 1e7);
+      EmplaceEnum(es.path + ".point", es.alias + ".point", "cycle", es.subcategory, "end pressure measuring point",
+                  end.point_, "face,end_cell");
     }
 
     // The heating medium (jacket) on the wall's outer face during a step:

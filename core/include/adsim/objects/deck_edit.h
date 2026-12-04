@@ -258,9 +258,10 @@ void DisconnectBoundary(UserData& data, IBoundaryCondition* bc);
 
 // Connect two endpoints (one supplies the other: a light-product
 // pressurisation, a purge from another step's product) under a pair id no
-// other connection of the deck uses. Refused when either is already connected
-// or has a buffer tank, when both are pressure boundaries, or when they are
-// the same endpoint.
+// other connection of the deck uses. Refused when either is already connected,
+// has a buffer tank or belongs to a step that ends on a pressure
+// (StepEndCondition), when both are pressure boundaries, or when they are the
+// same endpoint.
 bool ConnectEndpoints(UserData& data, size_t endpoint_a, size_t endpoint_b, std::string& err);
 
 // ---- identity and repair ------------------------------------------------------------

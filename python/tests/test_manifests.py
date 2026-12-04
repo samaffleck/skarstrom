@@ -105,6 +105,8 @@ def test_warning_and_component_manifests():
     assert warnings["channel_reynolds"]["setting"] == "settings.warn_channel_reynolds"
     assert warnings["energy_balance"]["setting"] == "settings.warn_energy_balance"
     assert warnings["energy_balance"]["code"] == "ENERGY_BALANCE"
+    assert warnings["end_pressure_not_reached"]["setting"] == "settings.warn_end_pressure_not_reached"
+    assert warnings["end_pressure_not_reached"]["code"] == "END_PRESSURE_NOT_REACHED"
     sim = sk.Simulation.new(title="t")
     for w in warnings.values():
         if w["setting"]:

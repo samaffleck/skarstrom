@@ -895,7 +895,9 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
         ep = f"step[{s['id']}].end_condition"
         if f"{ep}.enabled" in paths and sim.get(f"{ep}.enabled"):
             w(f"{v}.end_on_pressure({_literal(sim, ep + '.pressure')}, "
-              f"location={_literal(sim, ep + '.bed_end')}, direction={_literal(sim, ep + '.direction')})")
+              f"location={_literal(sim, ep + '.bed_end')}, direction={_literal(sim, ep + '.direction')}"
+              + (f", point={_literal(sim, ep + '.point')}" if sim.get_text(ep + ".point") not in ("0", "face") else "")
+              + ")")
         bp = f"step[{s['id']}].isotherm_branch"
         if bp in paths and sim.get_text(bp) not in ("0", "adsorption"):
             w(f"{v}.isotherm_branch = 'desorption'")

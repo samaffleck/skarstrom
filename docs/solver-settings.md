@@ -73,7 +73,7 @@ A run reports advisory warnings in the solver log; none of them stops it. Each c
 | **Connection pressure** | `settings.warn_connection_pressure` | End of a run: in the last cycle, gas enters a bed through a [connection](connecting-beds.md#pressure-order-through-a-connection) while that bed is more than 1 kPa the higher (more than 0.1 % of the cycle feed in one step). A diagnostic: the connection does not prevent it. *New in 0.9.* |
 | **Pump stall** | `settings.warn_pump_stall` | End of a run: in the last cycle, a [pump stream](boundary-conditions.md#pumps-compressors-and-vacuum-pumps)'s power at the bed-end pressure is zero or negative for more than 5 % of its step, so it moves no gas then. *New in 0.19.* |
 
-All are on by default. The end-of-run checks are described on [Wall Design and Operating Limits](wall-design.md#operating-limit-warnings).
+All are on by default. The end-of-run checks are described on [Wall Design and Operating Limits](wall-design.md#operating-limit-warnings). The [run-health checks](run-health.md) have their own switches, `settings.warn_<code in lower case>`; among them `settings.warn_end_pressure_not_reached` (*New in 0.20*) warns when a step that [ends on a pressure](cycles.md#ending-a-step-on-a-pressure) runs to its maximum time.
 
 ## Troubleshooting convergence
 

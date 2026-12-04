@@ -343,6 +343,13 @@ namespace adsim {
     // The bed-end face pressure [Pa] of a state: the mean of the ghost and
     // the end cell, as the endpoint logs record it.
     static double BedEndPressure(const Equations& state, BoundaryLocation location);
+    // The pressure [Pa] of the packed cell at a bed end (the end cell of
+    // DomainVectors::bed_cell_indices: no ghost, no void cell), as the
+    // step-end pressures (step_end_pressure.h) measure the bed.
+    static double EndCellPressure(const Equations& state, BoundaryLocation location);
+    // The pressure a step's end condition watches: BedEndPressure at its
+    // FACE point, EndCellPressure at its END_CELL point.
+    static double WatchedPressure(const Equations& state, const StepEndCondition& end);
     void Unpack(UserData& user_data);
     // Loads IDA's interpolated state at time t (which must lie within the last
     // accepted step) into user_data.state, with all derived fields updated.

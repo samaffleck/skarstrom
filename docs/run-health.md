@@ -256,6 +256,25 @@ Suspects: the grid (`layer[ID].cells`) and the temperature fronts; energy source
 transfer models. What to do: re-run with twice the cells; a closure that halves is numerical, one that does
 not is in the model.
 
+### `END_PRESSURE_NOT_REACHED`
+
+!!! note "New in 0.20"
+    The `END_PRESSURE_NOT_REACHED` check and its switch `settings.warn_end_pressure_not_reached` are not in
+    0.19.
+
+A step that [ends on a pressure](cycles.md#ending-a-step-on-a-pressure) ran to its maximum time (the step
+time) without its watched pressure reaching the end pressure. The step's length is then the cap, not the
+result the deck asks for, and the cycle time, the KPIs and the cyclic steady state follow from that cap.
+
+It is not a measure against a fixed threshold: `value` is the watched pressure at the step's end and
+`threshold` the end pressure, both in Pa. The solver reports it as the step ends, so unlike the other codes it
+keeps the *last* cycle that missed (not the largest value), and its message counts the step ends of the run
+that missed. A target missed only in the first cycles, while the bed starts up, names an early cycle.
+
+Suspects: the step's maximum time (`step[ID].time`), the end pressure and its direction
+(`step[ID].end_condition.pressure`, `.direction`), the step's boundary conditions at the watched end. What to
+do: raise the maximum time, or set an end pressure the step can reach.
+
 ## Thresholds
 
 The thresholds come from the engine's own decks: every one of the 40 bundled example decks (which include
@@ -274,6 +293,7 @@ was measured on all 60 bundled example decks, and the table gives its margin all
 | `SUPERSATURATION` | relative saturation $y_i P / p_{sat,i}(T)$, gas or wall | 0.49 (Illustrative_Humid_DAC_Breakthrough, water) | 1 | 2.0 |
 | `LIQUID_HOLDUP` | $L / L_{max}$; liquid volume fraction of the void | $1.1 \times 10^{-3}$; $6.4 \times 10^{-4}$ (Illustrative_Humid_DAC_TVSA_Holdup, the only deck with a hold-up) | 1; 0.01 | 900; 16 |
 | `ENERGY_BALANCE` | $\lvert e\rvert$ of the cycle energy balance once the state change is $\le 10^{-3}$ | $1.3 \times 10^{-3}$ (Vysyaraju2024_PSA_exp1) | $10^{-2}$ | 7.7 |
+| `END_PRESSURE_NOT_REACHED` | a step that ends on a pressure reaches its maximum time | none (no example deck has an end condition) | the end pressure | |
 
 Distribution over the decks (the largest value of each deck):
 

@@ -104,6 +104,16 @@
 //    energy source the closure does not see (a model error) keeps it open.
 //    Needs the KPI quadratures; skipped in an isothermal run and for a deck
 //    with reactions (NaN).
+//  * END_PRESSURE_NOT_REACHED: a step that ends on a pressure
+//    (StepEndCondition) ran to its maximum time (the step time) without its
+//    watched pressure reaching the end pressure. The step's length is then
+//    the maximum time, not the result the deck asks for, and the cycle time,
+//    the KPIs and the CSS follow from that cap. The solver reports it as the
+//    step ends (OnEndPressureMissed); unlike the checks above it is not a
+//    measure against a threshold: its value is the watched pressure at the
+//    step's end and its threshold the end pressure [Pa]. The warning keeps
+//    the last cycle that missed (and counts the cycles), so a target missed
+//    only while the run starts up names an early cycle.
 //
 // No check depends on how many cycles of series and profiles the log keeps
 // (settings.max_cycles_to_keep).
@@ -133,7 +143,8 @@ namespace adsim {
     ReactionStiff,
     Supersaturation,
     LiquidHoldup,
-    EnergyBalance
+    EnergyBalance,
+    EndPressureNotReached
   };
 
   // The codes, in RunHealthCheck order.
@@ -144,7 +155,8 @@ namespace adsim {
     "REACTION_STIFF",
     "SUPERSATURATION",
     "LIQUID_HOLDUP",
-    "ENERGY_BALANCE"
+    "ENERGY_BALANCE",
+    "END_PRESSURE_NOT_REACHED"
   };
   const char* RunHealthCode(RunHealthCheck check);
 
@@ -258,6 +270,11 @@ namespace adsim {
     // the step size h [s] and the time t [s] within the cycle step.
     void OnShortStep(const UserData& data, int cycle, int step, double t, double h, int cell,
                      const std::string& component, bool failed);
+    // After a step that ends on a pressure (StepEndCondition) reached its
+    // maximum time without crossing its end pressure: `pressure` is the
+    // watched pressure at the step's end [Pa], `direction` the crossing the
+    // step waited for (+1 rising, -1 falling). END_PRESSURE_NOT_REACHED.
+    void OnEndPressureMissed(const UserData& data, int cycle, int step, double pressure, int direction);
     const RunHealthReport& Report() const { return report_; }
 
   private:
@@ -265,6 +282,7 @@ namespace adsim {
     RunHealthReport report_;
     long short_steps_ = 0;          // REACTION_STIFF count in the current cycle step
     bool reaction_named_ = false;   // REACTION_STIFF offered in the current cycle step
+    int end_pressure_misses_ = 0;   // END_PRESSURE_NOT_REACHED: step ends that missed, over the run
   };
 
 } // namespace adsim

@@ -842,6 +842,9 @@ class Settings(_Node):
     warn_energy_balance = Boolean()
     """Run health: warn when the cycle energy balance of the column stays open as the run settles
     (ENERGY_BALANCE). *New in 0.19.*"""
+    warn_end_pressure_not_reached = Boolean()
+    """Run health: warn when a step that ends on a pressure runs to its maximum time without reaching it
+    (END_PRESSURE_NOT_REACHED). *New in 0.20.*"""
     acceleration_method = Choice()
     """Cyclic-steady-state acceleration: "none", "aitken" (Graves-Morris extrapolation), "anderson" or
     "newton_krylov" (Newton-Krylov with finite-difference Jacobian-vector products)."""
@@ -1447,7 +1450,7 @@ class Step(_Node):
         _apply_heating_medium(self._sim, self._id, temperature, values)
 
     def end_on_pressure(self, pressure: Value, location: str = "bottom", direction: str = "auto",
-                        max_time: Value = None) -> None:
+                        max_time: Value = None, point: str = "face") -> None:
         """End this step when the pressure at a bed end reaches ``pressure`` [Pa],
         not after a fixed time: a blowdown or evacuation to a vacuum level, a
         pressurisation to the feed pressure.
@@ -1455,7 +1458,11 @@ class Step(_Node):
         ``location`` is the bed end watched (``"bottom"`` or ``"top"``; its
         face pressure, as :meth:`Simulation.series` ``("pressure", location=...)``
         gives it). ``direction`` is ``"rising"``, ``"falling"`` or ``"auto"``
-        (rising when the step starts below ``pressure``). The step time is the
+        (rising when the step starts below ``pressure``). ``point`` is where at
+        that end the pressure is measured: ``"face"`` (the default, the face
+        pressure above) or ``"end_cell"``, the pressure of the packed cell at
+        that end (no void cell), the cell the step-end ``bed_min`` /
+        ``bed_mean`` / ``bed_max`` pressures start from. *New in 0.20.* The step time is the
         step's maximum duration: a step that does not reach the pressure ends
         there; ``max_time`` sets it. The solver finds the crossing with the
         integrator's root finder. :meth:`Simulation.step_end_pressures` gives
@@ -1466,6 +1473,7 @@ class Step(_Node):
         self._sim.set(f"{base}.bed_end", location)
         self._sim.set(f"{base}.direction", direction)
         self._sim.set(f"{base}.pressure", pressure)
+        self._sim.set(f"{base}.point", point)
         if max_time is not None:
             self._sim.set(f"step[{self._id}].time", max_time)
         self._sim.set(f"{base}.enabled", True)

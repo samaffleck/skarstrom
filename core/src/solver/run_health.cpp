@@ -63,6 +63,7 @@ namespace adsim {
         case RunHealthCheck::Supersaturation:  return on.supersaturation;
         case RunHealthCheck::LiquidHoldup:     return on.liquid_holdup;
         case RunHealthCheck::EnergyBalance:    return on.energy_balance;
+        case RunHealthCheck::EndPressureNotReached: return on.end_pressure_not_reached;
       }
       return true;
     }
@@ -360,6 +361,7 @@ namespace adsim {
 
   void RunHealthMonitor::Begin(const UserData& data) {
     report_ = {};
+    end_pressure_misses_ = 0;
     report_.components = data.fluid.components_;
   }
 
@@ -642,6 +644,46 @@ namespace adsim {
       w.message = msg.str();
       Offer(std::move(w));
     }
+  }
+
+  void RunHealthMonitor::OnEndPressureMissed(const UserData& data, int cycle, int step, double pressure,
+                                             int direction) {
+    if (!Enabled(data.settings.warnings_, RunHealthCheck::EndPressureNotReached)) return;
+    const auto& steps = data.cycle.step_list_;
+    if (step < 0 || step >= static_cast<int>(steps.size())) return;
+    const Step& s = steps[static_cast<size_t>(step)];
+    const StepEndCondition& end = s.end_condition_;
+    ++end_pressure_misses_;
+
+    RunHealthWarning w;
+    w.check = RunHealthCheck::EndPressureNotReached;
+    w.code = RunHealthCode(w.check);
+    w.value = pressure;
+    w.threshold = end.pressure_.Get();
+    w.cycle = cycle;
+    w.step = step;
+    w.step_name = s.step_name_;
+    const std::string where = std::string(end.location_ == BoundaryLocation::TOP ? "top" : "bottom")
+                            + (end.point_ == EndPressurePoint::END_CELL ? " end cell" : " face");
+    const std::string path = "step[" + std::to_string(s.id_) + "]";
+    w.suspects = { "the step's maximum time (" + path + ".time = " + Num(s.step_time_.Get()) + " s)",
+                   "the end pressure (" + path + ".end_condition.pressure = " + Num(w.threshold) + " Pa) and its "
+                       "direction (" + std::string(direction > 0 ? "rising" : "falling") + ")",
+                   "the step's boundary conditions at the " + where };
+    w.hint = "Raise the step's maximum time, or set an end pressure the step can reach: its length, the cycle "
+             "time and the KPIs now follow from the cap, not from the end pressure.";
+    w.message = "Warning: step \"" + w.step_name + "\" did not reach its end pressure (" +
+                (direction > 0 ? "rising" : "falling") + " to " + Num(w.threshold) + " Pa at the " + where +
+                ") in cycle " + std::to_string(cycle + 1) + ": it ended at its maximum time of " +
+                Num(s.step_time_.Get()) + " s at " + Num(pressure) + " Pa (" + std::to_string(end_pressure_misses_) +
+                " step end" + (end_pressure_misses_ == 1 ? "" : "s") + " in the run missed). " + w.hint;
+    // One warning per run: the last miss, with the count so far.
+    for (auto& existing : report_.warnings) {
+      if (existing.check != w.check) continue;
+      existing = std::move(w);
+      return;
+    }
+    report_.warnings.push_back(std::move(w));
   }
 
   void RunHealthMonitor::OnStepStart() {
