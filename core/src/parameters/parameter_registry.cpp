@@ -257,6 +257,10 @@ namespace adsim {
                 "warn when the cycle energy balance stays open as the run settles (ENERGY_BALANCE)",
                 [](const UserData& u) { return u.settings.warnings_.energy_balance; },
                 [](UserData& u, bool b) { u.settings.warnings_.energy_balance = b; }),
+      BoolField("settings", "warn_end_pressure_not_reached",
+                "warn when a step that ends on a pressure runs to its maximum time (END_PRESSURE_NOT_REACHED)",
+                [](const UserData& u) { return u.settings.warnings_.end_pressure_not_reached; },
+                [](UserData& u, bool b) { u.settings.warnings_.end_pressure_not_reached = b; }),
 
       // css (cyclic steady state)
       IntField("css", "method", "CSS method",

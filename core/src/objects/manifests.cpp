@@ -627,6 +627,12 @@ namespace adsim {
          "falling) while the end-of-cycle state has settled: energy is gained or lost. A coarse grid opens it "
          "(the energy balances are in temperature form); one that does not fall with more cells is a model error.",
          "ENERGY_BALANCE"},
+        {"end_pressure_not_reached", "Step did not reach its end pressure", "end",
+         "settings.warn_end_pressure_not_reached", defaults.end_pressure_not_reached,
+         "step {step} ran to its maximum time in cycle {cycle} without its watched pressure reaching the end "
+         "pressure {limit} Pa (it ended at {value} Pa): its length, the cycle time and the KPIs follow from the "
+         "cap, not from the end pressure.",
+         "END_PRESSURE_NOT_REACHED"},
       };
       return w;
     }();

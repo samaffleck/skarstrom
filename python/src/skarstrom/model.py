@@ -842,6 +842,9 @@ class Settings(_Node):
     warn_energy_balance = Boolean()
     """Run health: warn when the cycle energy balance of the column stays open as the run settles
     (ENERGY_BALANCE). *New in 0.19.*"""
+    warn_end_pressure_not_reached = Boolean()
+    """Run health: warn when a step that ends on a pressure runs to its maximum time without reaching it
+    (END_PRESSURE_NOT_REACHED). *New in 0.20.*"""
     acceleration_method = Choice()
     """Cyclic-steady-state acceleration: "none", "aitken" (Graves-Morris extrapolation), "anderson" or
     "newton_krylov" (Newton-Krylov with finite-difference Jacobian-vector products)."""

@@ -63,7 +63,7 @@ namespace adsim {
         case RunHealthCheck::Supersaturation:  return on.supersaturation;
         case RunHealthCheck::LiquidHoldup:     return on.liquid_holdup;
         case RunHealthCheck::EnergyBalance:    return on.energy_balance;
-        case RunHealthCheck::EndPressureNotReached: return true;  // SWITCH-PENDING
+        case RunHealthCheck::EndPressureNotReached: return on.end_pressure_not_reached;
       }
       return true;
     }

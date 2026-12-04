@@ -48,6 +48,9 @@ namespace adsim {
     // ENERGY_BALANCE: the cycle energy balance stays open as the run settles
     // (run_health.h).
     bool energy_balance = true;
+    // END_PRESSURE_NOT_REACHED: a step that ends on a pressure ran to its
+    // maximum time (run_health.h).
+    bool end_pressure_not_reached = true;
 
   private:
     friend class ::cereal::access;
@@ -108,6 +111,20 @@ namespace adsim {
         const char* next = ar.getNodeName();
         pump_stall = true;
         if (next && std::string(next) == "Pump_Stall") ar(cereal::make_nvp("Pump_Stall", pump_stall));
+      }
+      // The END_PRESSURE_NOT_REACHED switch, the same way: written to a text
+      // archive only when it is off, after Pump_Stall, so a deck that keeps the
+      // default saves unchanged.
+      if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+        ar(cereal::make_nvp("End_Pressure_Not_Reached", end_pressure_not_reached));
+      } else if constexpr (Archive::is_saving::value) {
+        if (!end_pressure_not_reached)
+          ar(cereal::make_nvp("End_Pressure_Not_Reached", end_pressure_not_reached));
+      } else {
+        const char* next = ar.getNodeName();
+        end_pressure_not_reached = true;
+        if (next && std::string(next) == "End_Pressure_Not_Reached")
+          ar(cereal::make_nvp("End_Pressure_Not_Reached", end_pressure_not_reached));
       }
     }
   };
