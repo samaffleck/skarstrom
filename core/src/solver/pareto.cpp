@@ -142,18 +142,36 @@ namespace adsim {
     }
     for (auto& v : w) v = total > 0.0 ? v / total : 1.0 / static_cast<double>(m);
 
-    // The range of each objective over the successful points.
+    // Each objective is normalised from the ideal point to the nadir of the
+    // current front (the non-dominated feasible points; Knowles normalises by
+    // the range of all points), so the scores
+    // resolve the front even when dominated points span a much larger
+    // range; points beyond the nadir score above 1. Where the front does not
+    // span an objective (one point), the range over every successful point
+    // is used.
     std::vector<double> lo(m, std::numeric_limits<double>::infinity());
     std::vector<double> hi(m, -std::numeric_limits<double>::infinity());
+    std::vector<double> all_hi(m, -std::numeric_limits<double>::infinity());
     double max_violation = 0.0;
     for (const auto& p : done) {
       if (!p.ok) continue;
       for (size_t k = 0; k < m; ++k) {
         lo[k] = std::min(lo[k], p.f[k]);
-        hi[k] = std::max(hi[k], p.f[k]);
+        all_hi[k] = std::max(all_hi[k], p.f[k]);
       }
       max_violation = std::max(max_violation, p.violation);
     }
+    const std::vector<size_t> front = NonDominated(done);
+    if (!front.empty()) {  // the ideal point of the feasible points
+      std::fill(lo.begin(), lo.end(), std::numeric_limits<double>::infinity());
+      for (const auto& p : done)
+        if (p.Feasible())
+          for (size_t k = 0; k < m; ++k) lo[k] = std::min(lo[k], p.f[k]);
+    }
+    for (size_t i : front)
+      for (size_t k = 0; k < m; ++k) hi[k] = std::max(hi[k], done[i].f[k]);
+    for (size_t k = 0; k < m; ++k)
+      if (!(hi[k] > lo[k])) hi[k] = all_hi[k];
 
     const double rho = settings_.rho;
     std::vector<dlib::function_evaluation> evals;

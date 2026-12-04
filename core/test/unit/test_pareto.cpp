@@ -109,7 +109,7 @@ TEST(Pareto, ReachesTheInteriorOfANonConvexFront) {
     const double f1 = points[i].f[0], f2 = points[i].f[1];
     if (f1 > 0.15 && f1 < 0.85 && f2 < 1.0 - f1 * f1 + 0.1) ++interior;
   }
-  EXPECT_GE(interior, 3) << front.size() << " non-dominated points";
+  EXPECT_GE(interior, 6) << front.size() << " non-dominated points";  // 10 when written
 }
 
 TEST(Pareto, ConstraintsAndSeedPoints) {
@@ -134,11 +134,15 @@ TEST(Pareto, ConstraintsAndSeedPoints) {
   EXPECT_EQ(points[0].x, std::vector<double>{1.5});
   EXPECT_EQ(points[1].x, std::vector<double>{-2.0});
   const std::vector<size_t> front = NonDominated(points);
-  ASSERT_GE(front.size(), 3u);
+  // Only feasible points are on the front; most lie on the true front x in
+  // [1, 2] (a point just above 2 is non-dominated until one just below it is
+  // evaluated).
+  int on_true_front = 0;
   for (size_t i : front) {
     EXPECT_GE(points[i].x[0], 1.0);
-    EXPECT_LE(points[i].x[0], 2.0 + 1e-9);
+    if (points[i].x[0] <= 2.0) ++on_true_front;
   }
+  EXPECT_GE(on_true_front, 3) << front.size() << " non-dominated points";
 
   // A failed evaluation is never on the front; stop() ends the search.
   int calls = 0;

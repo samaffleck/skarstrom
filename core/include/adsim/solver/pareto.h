@@ -16,7 +16,9 @@
 //
 //   1. the seed points are evaluated, then a Latin hypercube over the box;
 //   2. each iteration draws a weight vector w uniformly from the simplex,
-//      normalises every objective to [0, 1] by the range evaluated so far, and
+//      normalises every objective from the ideal point to the nadir of the
+//      current front (so the scores resolve the front even where dominated
+//      points span a much wider range), and
 //      scores each evaluated point by the augmented Chebyshev function
 //          g = max_k w_k f_k + rho * sum_k w_k f_k        (rho = 0.05),
 //      which reaches non-convex parts of a front that a weighted sum cannot;
