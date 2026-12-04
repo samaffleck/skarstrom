@@ -1055,7 +1055,12 @@ namespace adsim {
         newton_tolerance_ > 0.0 ? newton_tolerance_ : kNewtonDefaultToleranceFactor * eval_reltol;
 
     // No solve while the stopping rule is counting quiet cycles (see Accelerate).
-    bool attempt = allow_jump && n > 0 && cycle_index >= kNewtonFirstCycle && newton_cooldown_ == 0;
+    bool attempt = allow_jump && n > 0 && cycle_index >= newton_first_cycle_ && newton_cooldown_ == 0;
+    // The first solve waits for the natural change to fall to
+    // newton_start_change_: further out the map is too nonlinear for the
+    // Newton steps to pay for their Krylov cycles.
+    if (attempt && newton_records_.empty() && newton_start_change_ > 0.0)
+      attempt = natural_change >= 0.0 && natural_change <= newton_start_change_;
     if (attempt && newton_settled_residual_ >= 0.0) {
       // After a converged solve: plain cycles, unless the natural change
       // shows the state moving again (measured against the live cycles'
@@ -1093,6 +1098,7 @@ namespace adsim {
     options.fd_relative_step = std::sqrt(std::max(eval_reltol, 1e-16));
     options.max_newton_iterations = kNewtonMaxIterations;
     options.max_krylov = kNewtonMaxKrylov;
+    options.max_map_evaluations = newton_max_cycles_;
     options.nonnegative = true;
 
     const FixedPointNewtonResult result = SolveFixedPointNewtonKrylov(
@@ -1113,6 +1119,9 @@ namespace adsim {
     if (result.converged) {
       newton_settled_residual_ = result.residual;
     } else {
+      // Also after a solve the cycle cap ended: on Nguyen 2023 X the next
+      // solve at the deck's reltol stopped at |F| = 6e-6 and its end state
+      // moved by 10 eps in 50 plain cycles; tightened, by 0.5 eps.
       newton_cooldown_ = kNewtonCooldownCycles;
       newton_tight_ = true;
     }

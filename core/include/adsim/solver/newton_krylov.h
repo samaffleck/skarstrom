@@ -43,6 +43,10 @@
 //  * A step is accepted when it reduces the residual norm. Otherwise the step
 //    is halved once; if that does not reduce it either, the solve ends there
 //    (the caller falls back to another method).
+//  * An optional cap on the evaluations of G in one solve: GMRES is cut
+//    short to leave one evaluation for the step, the halving is skipped when
+//    nothing is left for it, and the solve ends when fewer than two
+//    evaluations are left. The best iterate found so far is returned.
 //
 // The residual norm used for the stopping test and the reported history is
 // the caller's (`norm`, on the scaled residual); GMRES and the forcing term
@@ -95,6 +99,11 @@ namespace adsim {
     double fd_relative_step = 1e-3;
     int max_newton_iterations = 8;
     int max_krylov = 30;
+    // The most evaluations of G in one solve (G(x0), the Krylov vectors and
+    // the line search together); 0: no limit. GMRES is cut short so that one
+    // evaluation is left for the step; the step it gives is taken as usual.
+    // The solve ends ("cycle limit") when fewer than two evaluations are left.
+    int max_map_evaluations = 0;
     double eta_initial = 0.1;
     double eta_max = 0.5;
     double eta_min = 1e-3;
