@@ -1439,7 +1439,10 @@ class Simulation:
     def kpis(self, cycle: Optional[int] = None) -> List[KPIRecord]:
         """KPIs of every tracked component: every cycle of the run (whatever
         ``settings.max_cycles_to_keep`` is), or one (-1 = the last logged cycle). Cycles the log no longer holds come from the record
-        the solver made when each cycle completed."""
+        the solver made when each cycle completed. The unit of each field is in its
+        :class:`KPIRecord` docstring and in :func:`kpi_manifest` (``unit``): purity and
+        recovery [mol/mol], productivity [kg/(kg s)] or [kg/(m3 s)], energies [J/kg],
+        production rate [mol/s]."""
         return self._sim.kpis(cycle)
 
     def kpi_table(self, cycle: Optional[int] = None):
