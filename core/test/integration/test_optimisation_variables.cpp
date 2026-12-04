@@ -164,6 +164,7 @@ TEST(OptimisationVariables, LogScaleVariableStaysInItsBounds) {
   SimulationOptimizerSettings s = Tiny();
   s.n_init_samples = 3;
   s.warm_start = true;  // the cache is keyed by the log10 coordinates
+  s.cycles = 0;         // and keeps only states that reached CSS
   const std::vector<OptimizationVariable> vars = {{"step[1].time", 0.5 * f.t, 2.0 * f.t, true}};
   const SimulationOptimizationResult r = OptimizeSimulation(f.deck, vars, f.cost, s);
   ASSERT_EQ(r.evaluations.size(), 3u);
