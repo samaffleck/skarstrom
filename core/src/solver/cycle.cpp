@@ -227,6 +227,14 @@ namespace adsim {
       if (!validate_boundary(step.bottom_boundary_condition_.get(), "bottom", step)) return false;
       if (!step.heating_medium_.PerformChecks(step.step_name_, error_message)) return false;
       if (!step.end_condition_.PerformChecks(step.step_name_, error_message)) return false;
+      // In FRACTION mode the step times are shares of a set cycle time; a
+      // step that ends on a pressure would make the cycle time a result.
+      if (step.end_condition_.Active() && step_time_mode_ == StepTimeMode::FRACTION) {
+        error_message += "Step '" + step.step_name_ + "' ends on a pressure, which a cycle in FRACTION mode "
+                         "(step times as fractions of the cycle time) does not allow. Set cycle.step_time_mode to "
+                         "time, or disable the step's end condition. ";
+        return false;
+      }
     }
 
     if (!CheckConnectionPartners(step_list_, error_message)) return false;

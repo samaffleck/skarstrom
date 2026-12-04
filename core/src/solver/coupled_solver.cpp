@@ -131,7 +131,8 @@ namespace adsim {
       std::ostringstream ss;
       ss << "  Step \"" << step.step_name_ << "\" " << (reached ? "reached" : "did not reach")
          << " its end pressure (" << (direction > 0 ? "rising" : "falling") << " to " << end.pressure_.Get()
-         << " Pa at the " << (end.location_ == BoundaryLocation::TOP ? "top" : "bottom") << ")";
+         << " Pa at the " << (end.location_ == BoundaryLocation::TOP ? "top" : "bottom")
+         << (end.point_ == EndPressurePoint::END_CELL ? " end cell" : "") << ")";
       if (reached) ss << " after " << duration << " s.";
       else ss << "; it ended at its maximum time of " << step.step_time_.Get() << " s.";
       return ss.str();
@@ -504,8 +505,14 @@ namespace adsim {
     }
 
     close_boundary_window();
-    if (end_direction != 0 && flag >= 0 && flag != 99)
+    if (end_direction != 0 && flag >= 0 && flag != 99) {
       LogMessage(LogLevel::MEDIUM, DescribeEndCondition(step, ended_on_pressure, t_curr - t_start, end_direction));
+      // The step ran to its maximum time (user_data_.state holds its end, Log).
+      if (!ended_on_pressure)
+        run_health_.OnEndPressureMissed(user_data_, cycle_index, step_index,
+                                        SolverData::WatchedPressure(user_data_.state, step.end_condition_),
+                                        end_direction);
+    }
 
     {
       ProfileTimer log_timer(profile.enabled, profile.log_ns);
@@ -1210,8 +1217,12 @@ namespace adsim {
 
       // Check if step completed
       if (flag == IDA_TSTOP_RETURN || t_curr >= t_final) {
-        if (end_direction_ != 0)
+        if (end_direction_ != 0) {
           LogMessage(LogLevel::MEDIUM, DescribeEndCondition(step, false, t_curr - t_start, end_direction_));
+          run_health_.OnEndPressureMissed(user_data_, cycle_index, status_.GetStepIndex(),
+                                          SolverData::WatchedPressure(user_data_.state, step.end_condition_),
+                                          end_direction_);
+        }
         complete_step();
         break;
       }
@@ -1781,7 +1792,7 @@ namespace adsim {
       Equations& state = user_data->state;
       state.UnpackBanded(N_VGetArrayPointer(y), N_VGetArrayPointer(yp));
       const StepEndCondition& end = step->end_condition_;
-      g[0] = SolverData::BedEndPressure(state, end.location_) - end.pressure_.Get();
+      g[0] = SolverData::WatchedPressure(state, end) - end.pressure_.Get();
       return std::isfinite(g[0]) ? 0 : 1;
     }
   }  // namespace
@@ -1791,6 +1802,24 @@ namespace adsim {
     const size_t n = P.size();
     if (n < 2) return n == 1 ? P[0] : std::numeric_limits<double>::quiet_NaN();
     return location == BoundaryLocation::TOP ? 0.5 * (P[n - 1] + P[n - 2]) : 0.5 * (P[0] + P[1]);
+  }
+
+  double SolverData::EndCellPressure(const Equations& state, BoundaryLocation location) {
+    const auto& P = state.pressure.var;
+    const size_t n = P.size();
+    if (n < 3) return n == 0 ? std::numeric_limits<double>::quiet_NaN() : P[n / 2];
+    // The packed end cell, as the step-end pressures take it (no ghost, no
+    // void cell); without the index list, the cell next to the ghost.
+    const auto& packed = state.domain_vectors.bed_cell_indices;
+    int idx = location == BoundaryLocation::TOP ? static_cast<int>(n) - 2 : 1;
+    if (!packed.empty()) idx = location == BoundaryLocation::TOP ? packed.back() : packed.front();
+    if (idx < 0 || static_cast<size_t>(idx) >= n) return std::numeric_limits<double>::quiet_NaN();
+    return P[static_cast<size_t>(idx)];
+  }
+
+  double SolverData::WatchedPressure(const Equations& state, const StepEndCondition& end) {
+    return end.point_ == EndPressurePoint::END_CELL ? EndCellPressure(state, end.location_)
+                                                    : BedEndPressure(state, end.location_);
   }
 
   int SolverData::ArmEndCondition(const Step& step, UserData& user_data) {
@@ -1808,7 +1837,7 @@ namespace adsim {
       case EndPressureDirection::RISING: direction = 1; break;
       case EndPressureDirection::FALLING: direction = -1; break;
       case EndPressureDirection::AUTO:
-        direction = BedEndPressure(user_data.state, end.location_) < end.pressure_.Get() ? 1 : -1;
+        direction = WatchedPressure(user_data.state, end) < end.pressure_.Get() ? 1 : -1;
         break;
     }
     if (IDARootInit(ida_mem_, 1, EndPressureRootFn) != IDA_SUCCESS) return 0;

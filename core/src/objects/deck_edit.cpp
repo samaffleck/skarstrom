@@ -630,6 +630,13 @@ bool ConnectEndpoints(UserData& data, size_t endpoint_a, size_t endpoint_b, std:
       err = "endpoint " + std::to_string(h->id) + " ('" + h->log_name + "') draws from a buffer tank";
       return false;
     }
+    // A connection replays its partner over the same step time; a step that
+    // ends on a pressure has no fixed time (Cycle::PerformChecks refuses it).
+    if (h->step && h->step->end_condition_.Active()) {
+      err = "endpoint " + std::to_string(h->id) + " ('" + h->log_name + "') belongs to step '" +
+            h->step->step_name_ + "', which ends on a pressure; such a step cannot be connected";
+      return false;
+    }
   }
   size_t id = 0;
   for (const auto& h : data.cycle.Endpoints()) id = std::max(id, ConnectionOf(h).GetID());

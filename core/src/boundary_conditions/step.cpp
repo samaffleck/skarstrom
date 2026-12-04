@@ -72,6 +72,10 @@ namespace adsim {
       error_message += "The end pressure of step '" + step_name + "' has an unknown direction. ";
       return false;
     }
+    if (point_ != EndPressurePoint::FACE && point_ != EndPressurePoint::END_CELL) {
+      error_message += "The end pressure of step '" + step_name + "' has an unknown measuring point. ";
+      return false;
+    }
     return true;
   }
 

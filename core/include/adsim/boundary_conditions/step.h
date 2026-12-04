@@ -146,11 +146,20 @@ namespace adsim {
 		FALLING   // ends when the pressure falls through the target
 	};
 
+	// Where at the watched bed end a step's end pressure is measured
+	// (StepEndCondition::point_).
+	enum class EndPressurePoint {
+		FACE,      // the bed-end face: the mean of the ghost and the end cell
+		END_CELL   // the packed cell at that end (no ghost, no void cell)
+	};
+
 	// A step that ends when the pressure at a bed end reaches a set value (a
 	// blowdown or evacuation run to a vacuum level, a pressurisation run to
 	// the feed pressure), not after a fixed time. The pressure is the bed-end
 	// face value, the one Simulation::Series("pressure", ..., Bottom or Top)
-	// gives. The solver finds the crossing with the integrator's root finder,
+	// gives, or (point_ END_CELL) the pressure of the packed cell at that end,
+	// the end cell of DomainVectors::bed_cell_indices that the step-end
+	// pressures (step_end_pressure.h) take their bed values over. The solver finds the crossing with the integrator's root finder,
 	// so the step ends at the crossing to the integrator's tolerance. While
 	// the condition is enabled, Step::step_time_ is the step's maximum
 	// duration: a step that does not reach the pressure ends there. Profile
@@ -165,6 +174,7 @@ namespace adsim {
 		BoundaryLocation location_ = BoundaryLocation::BOTTOM;  // the bed end watched
 		EndPressureDirection direction_ = EndPressureDirection::AUTO;
 		ExpressionParam pressure_{1e5};  // [Pa] the pressure that ends the step
+		EndPressurePoint point_ = EndPressurePoint::FACE;  // where at the bed end it is measured
 
 		// The condition is in use: enabled.
 		bool Active() const { return enabled_; }
@@ -172,7 +182,8 @@ namespace adsim {
 		// Any field differs from the defaults (the deck then carries it).
 		bool IsSet() const {
 			return enabled_ || location_ != BoundaryLocation::BOTTOM || direction_ != EndPressureDirection::AUTO
-			       || pressure_.Get() != 1e5 || pressure_.HasExpression() || pressure_.DisplayUnitIndex() != 0;
+			       || pressure_.Get() != 1e5 || pressure_.HasExpression() || pressure_.DisplayUnitIndex() != 0
+			       || point_ != EndPressurePoint::FACE;
 		}
 
 		// An enabled condition needs a finite positive pressure. Appends to
@@ -194,6 +205,21 @@ namespace adsim {
 			);
 			location_ = static_cast<BoundaryLocation>(location);
 			direction_ = static_cast<EndPressureDirection>(direction);
+			// The measuring point follows without a version bump: a text
+			// archive carries it only when it is not the face, so a deck saved
+			// before it existed loads and saves unchanged. It stays the last
+			// field (the load looks at the next node's name).
+			int point = static_cast<int>(point_);
+			if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+				ar(cereal::make_nvp("Point", point));
+			} else if constexpr (Archive::is_saving::value) {
+				if (point_ != EndPressurePoint::FACE) ar(cereal::make_nvp("Point", point));
+			} else {
+				const char* next = ar.getNodeName();
+				point = static_cast<int>(EndPressurePoint::FACE);
+				if (next && std::string(next) == "Point") ar(cereal::make_nvp("Point", point));
+			}
+			point_ = static_cast<EndPressurePoint>(point);
 		}
 	};
 
