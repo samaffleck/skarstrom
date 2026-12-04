@@ -523,18 +523,34 @@ namespace adsim {
   // conditions and that cold value is the reported one. The implementation is
   // in core/src/solver/optimisation.cpp.
 
-  // One decision variable: a tunable registry path and its bounds (SI units).
+  // One decision variable and its bounds (SI units).
+  //
+  // `path` is either a tunable registry path ("step[Feed].time",
+  // "variable[t_feed]") or a bare name ("feed_per_cycle": a letter or '_',
+  // then letters, digits and '_'; IsCallLevelVariable). A bare name is a
+  // call-level variable: each candidate deck gets it as a user variable that
+  // holds the candidate's value, and SimulationOptimizerSettings::assign writes
+  // the dependent registry values as expressions of it. The deck itself is
+  // not changed. log_scale searches log10 of the value (bounds > 0), for a
+  // quantity that spans orders of magnitude.
   struct OptimizationVariable {
     std::string path;
     double lower = 0.0;
     double upper = 0.0;
+    bool log_scale = false;
   };
+
+  // True when `path` is a bare name (a call-level variable), not a registry path.
+  bool IsCallLevelVariable(std::string_view path);
 
   struct OptimizationEvaluation {
     int index = 0;                // 0-based evaluation number (-1: the cold re-run)
     std::vector<double> x;        // the candidate
     double cost = kOptimisationPenaltyCost;
     PerComponentKPIValues kpis;   // the referenced components' KPIs (NaN: undefined)
+    // The values the assignments wrote (SimulationOptimizerSettings::assign,
+    // in that order; NaN when the candidate could not be set up).
+    std::vector<double> assigned;
     RunStatus status = RunStatus::NotRun;
     std::string message;
     bool accepted = false;        // the run finished (and reached CSS when required)
@@ -563,6 +579,13 @@ namespace adsim {
     int cycles = 0;
     // Registry text sets applied to the deck before any run (path, text).
     std::vector<std::pair<std::string, std::string>> settings;
+    // Dependent values of every candidate (path, expression): written as
+    // expressions after the call-level variables are added, so they follow
+    // the candidate's values. E.g. {"step[Feed].time", "feed_per_cycle /
+    // velocity"} with call-level variables feed_per_cycle and velocity. The
+    // expressions may use the call-level variables and the deck's user
+    // variables. A path must not also be a decision variable.
+    std::vector<std::pair<std::string, std::string>> assign;
     CancelPoll cancel;
     // Called after every evaluation, and after the cold re-run (index -1).
     std::function<void(const OptimizationEvaluation&)> on_evaluation;
@@ -581,10 +604,14 @@ namespace adsim {
   };
 
   // Checks the set-up without running: the deck loads, every variable is a
-  // tunable parameter with finite bounds lower < upper (no path twice), every
-  // cost term names a component the deck's KPI configuration tracks and a KPI
-  // a run reports (not LCOC), or a step of the cycle ("step[<ID or name>]")
-  // and a step KPI type (END_PRESSURE_*), and there is at least one objective. Throws
+  // tunable parameter or a call-level variable with finite bounds lower <
+  // upper (> 0 with log_scale; no path twice), a call-level variable's name is
+  // free in the deck and an assignment or setting uses it, every assignment
+  // names a numeric parameter (not a decision variable, not twice) and
+  // evaluates at the middle of the bounds, every cost term names a component
+  // the deck's KPI configuration tracks and a KPI a run reports (not LCOC), or
+  // a step of the cycle ("step[<ID or name>]") and a step KPI type
+  // (END_PRESSURE_*), and there is at least one objective. Throws
   // std::invalid_argument with the reason.
   void CheckOptimization(const std::string& deck_json, const std::vector<OptimizationVariable>& variables,
                          const OptimizationCostFunction& cost, const SimulationOptimizerSettings& settings = {});

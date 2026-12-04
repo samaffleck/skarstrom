@@ -349,6 +349,7 @@ py::dict EvaluationToDict(const adsim::OptimizationEvaluation& e) {
     kpis[py::str(component)] = v;
   }
   d["kpis"] = kpis;
+  d["assigned"] = e.assigned;
   d["status"] = adsim::RunStatusName(e.status);
   d["message"] = e.message;
   d["accepted"] = e.accepted;
@@ -2434,7 +2435,8 @@ PYBIND11_MODULE(_core, m) {
     std::vector<adsim::OptimizationVariable> vars;
     for (auto item : variables) {
       auto t = item.cast<py::tuple>();
-      vars.push_back({t[0].cast<std::string>(), t[1].cast<double>(), t[2].cast<double>()});
+      vars.push_back({t[0].cast<std::string>(), t[1].cast<double>(), t[2].cast<double>(),
+                      t.size() > 3 && t[3].cast<bool>()});
     }
     adsim::OptimizationCostFunction cost;
     for (auto item : objectives) {
@@ -2469,6 +2471,10 @@ PYBIND11_MODULE(_core, m) {
     if (options.contains("settings")) {
       for (auto item : options["settings"].cast<py::dict>())
         st.settings.emplace_back(item.first.cast<std::string>(), py::str(item.second).cast<std::string>());
+    }
+    if (options.contains("assign")) {
+      for (auto item : options["assign"].cast<py::dict>())
+        st.assign.emplace_back(item.first.cast<std::string>(), py::str(item.second).cast<std::string>());
     }
     std::optional<py::error_already_set> pending;
     auto last_check = std::chrono::steady_clock::now();
