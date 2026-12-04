@@ -91,6 +91,8 @@ for w in result.warnings:
         print(w.step_name, w.cycle, w.value, w.threshold)   # pressure at the end, end pressure [Pa]
 ```
 
+**Cyclic steady state.** The step lengths are part of the [CSS test](cyclic-steady-state.md#steps-that-end-on-a-pressure): a run stops only when they have settled as well. *New in 0.20.*
+
 **Warm starts, studies, optimisation and calibration** run on a deck with an end condition as on any other deck. A warm start begins from the bed state of a cached cyclic steady state; the step lengths follow from that state. The forward cycle-sensitivity prototype does not accept such a deck.
 
 ---

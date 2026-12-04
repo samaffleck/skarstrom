@@ -68,6 +68,21 @@ over the adsorbed loading of each component (scaled by the RMS total loading $s_
 
 On a **liquid deck** each component with a [trace-solute tolerance](equation-of-state.md) is measured against its own scale instead: its mole fraction against $x_{\text{ref},i}$, its largest inlet or initial mole fraction, and its loadings against $q^*(x_{\text{ref},i})$, the loading in equilibrium with it (the largest over the solids). Thus a 1 ng/L solute ($x \approx 4\times10^{-17}$) must settle to $\varepsilon_{\text{state}}$ of its own size, as a 1 mg/L one does, and the two stop at about the same cycle. With the gas scales it would pass at once, because its change is far below 1 and below the total loading. The Newton–Krylov acceleration weights its unknowns by the same scales. A component that the deck does not scale (`settings.trace_tolerance_factor` 0 and no `fluid.component_abstol`) and every gas deck keep the scales above. You set the **State change tolerance** $\varepsilon_{\text{state}}$ (`css.state_tolerance`, default 2×10⁻⁵). Set it to 0 to switch the state test off. The state test does not depend on the balance closing exactly, so a constant offset in the balance does not delay it.
 
+### Steps that end on a pressure
+
+!!! note "New in 0.20"
+    The step durations are part of the CSS test on a deck with a step that ends on a pressure.
+
+A step that [ends on a pressure](cycles.md#ending-a-step-on-a-pressure) has a length that is a result of the bed state, so the cycle is at CSS only when the step lengths have settled too. On such a deck the state change also includes the largest relative change of a step's duration since the previous cycle,
+
+$$
+\Delta_{\text{state}} \leftarrow \max\left(\Delta_{\text{state}},\; \max_k \frac{\lvert d_k^{\,c} - d_k^{\,c-1}\rvert}{d_k^{\,c-1}}\right),
+$$
+
+with $d_k$ the duration of step $k$ (a step without an end condition keeps its length and adds 0). The mass-balance methods test it against $\varepsilon_{\text{state}}$ with the rest of the state change. **Molar Profile** tests it against $\varepsilon_{\text{state}}$ too, or against its relative tolerance when the state test is off. The CSS record of each cycle (`CSSResult::duration_change` in C++) holds the value; it is NaN on a deck without an end condition, whose test is unchanged.
+
+The acceleration methods work on the bed state, from which the step lengths follow. Aitken, Anderson and Newton–Krylov reach the same CSS on such a deck as the plain run (the crossing time is a non-smooth function of the state where a step switches between its end pressure and its maximum time; near the CSS it is smooth).
+
 ### Consecutive cycles
 
 Whatever the method, its test must pass on **Consecutive cycles** cycles in a row (`css.consecutive_cycles`, default 3) before CSS is declared, so that one quiet cycle cannot stop the run. The solver keeps at least as many cycles in its log as the check reads (one more than this number, or this number for the balance-only test), even when **Maximum Number of Cycles to Log** is smaller.
