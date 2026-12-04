@@ -607,10 +607,11 @@ namespace adsim {
   // tunable parameter or a call-level variable with finite bounds lower <
   // upper (> 0 with log_scale; no path twice), a call-level variable's name is
   // free in the deck and an assignment or setting uses it, every assignment
-  // names a numeric parameter (not a decision variable, not twice) and evaluates at the middle of the bounds, every
-  // cost term names a component the deck's KPI configuration tracks and a KPI
-  // a run reports (not LCOC), or a step of the cycle ("step[<ID or name>]")
-  // and a step KPI type (END_PRESSURE_*), and there is at least one objective. Throws
+  // names a numeric parameter (not a decision variable, not twice) and
+  // evaluates at the middle of the bounds, every cost term names a component
+  // the deck's KPI configuration tracks and a KPI a run reports (not LCOC), or
+  // a step of the cycle ("step[<ID or name>]") and a step KPI type
+  // (END_PRESSURE_*), and there is at least one objective. Throws
   // std::invalid_argument with the reason.
   void CheckOptimization(const std::string& deck_json, const std::vector<OptimizationVariable>& variables,
                          const OptimizationCostFunction& cost, const SimulationOptimizerSettings& settings = {});
