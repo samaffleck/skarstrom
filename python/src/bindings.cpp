@@ -894,49 +894,91 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("cycle", &adsim::KPIRecord::cycle)
       .def_readonly("component", &adsim::KPIRecord::component)
       .def_readonly("valid", &adsim::KPIRecord::valid)
-      .def_readonly("purity", &adsim::KPIRecord::purity)
-      .def_readonly("recovery", &adsim::KPIRecord::recovery)
-      .def_readonly("productivity_mass", &adsim::KPIRecord::productivity_mass)
-      .def_readonly("productivity_volume", &adsim::KPIRecord::productivity_volume)
-      .def_readonly("energy_consumption", &adsim::KPIRecord::energy_consumption)
-      .def_readonly("production_rate", &adsim::KPIRecord::production_rate)
-      .def_readonly("electrical_energy", &adsim::KPIRecord::electrical_energy)
-      .def_readonly("thermal_energy", &adsim::KPIRecord::thermal_energy)
-      .def_readonly("cooling_duty", &adsim::KPIRecord::cooling_duty)
-      .def_readonly("step_thermal_energy", &adsim::KPIRecord::step_thermal_energy)
-      .def_readonly("step_cooling_duty", &adsim::KPIRecord::step_cooling_duty)
-      .def_readonly("trapezoid_purity", &adsim::KPIRecord::trapezoid_purity)
-      .def_readonly("trapezoid_recovery", &adsim::KPIRecord::trapezoid_recovery)
-      .def_readonly("trapezoid_productivity_mass", &adsim::KPIRecord::trapezoid_productivity_mass)
-      .def_readonly("trapezoid_productivity_volume", &adsim::KPIRecord::trapezoid_productivity_volume)
-      .def_readonly("trapezoid_energy_consumption", &adsim::KPIRecord::trapezoid_energy_consumption)
-      .def_readonly("trapezoid_production_rate", &adsim::KPIRecord::trapezoid_production_rate)
-      .def_readonly("bed_volumes_treated", &adsim::KPIRecord::bed_volumes_treated)
-      .def_readonly("trapezoid_bed_volumes_treated", &adsim::KPIRecord::trapezoid_bed_volumes_treated)
-      .def_readonly("bv10", &adsim::KPIRecord::bv10)
-      .def_readonly("bv50", &adsim::KPIRecord::bv50)
-      .def_readonly("carbon_use_rate", &adsim::KPIRecord::carbon_use_rate)
-      .def_readonly("mass_balance_error", &adsim::KPIRecord::mass_balance_error)
-      .def_readonly("trapezoid_mass_balance_error", &adsim::KPIRecord::trapezoid_mass_balance_error)
-      .def_readonly("energy_balance_error", &adsim::KPIRecord::energy_balance_error)
-      .def_readonly("trapezoid_energy_balance_error", &adsim::KPIRecord::trapezoid_energy_balance_error)
-      .def_readonly("energy_in", &adsim::KPIRecord::energy_in)
-      .def_readonly("energy_out", &adsim::KPIRecord::energy_out)
-      .def_readonly("heat_exchanged", &adsim::KPIRecord::heat_exchanged)
-      .def_readonly("energy_conversion", &adsim::KPIRecord::energy_conversion)
-      .def_readonly("energy_stored_change", &adsim::KPIRecord::energy_stored_change)
-      .def_readonly("uncounted_inflow", &adsim::KPIRecord::uncounted_inflow)
-      .def_readonly("uncounted_inflow_fraction", &adsim::KPIRecord::uncounted_inflow_fraction)
+      .def_readonly("purity", &adsim::KPIRecord::purity,
+               "Purity [mol/mol]; NaN when undefined.")
+      .def_readonly("recovery", &adsim::KPIRecord::recovery,
+               "Recovery [mol/mol]; NaN when undefined.")
+      .def_readonly("productivity_mass", &adsim::KPIRecord::productivity_mass,
+               "Productivity (per adsorbent mass) [kg/(kg s)]; NaN when undefined.")
+      .def_readonly("productivity_volume", &adsim::KPIRecord::productivity_volume,
+               "Productivity (per bed volume) [kg/(m3 s)]; NaN when undefined.")
+      .def_readonly("energy_consumption", &adsim::KPIRecord::energy_consumption,
+               "Specific energy [J/kg]; NaN when undefined.")
+      .def_readonly("production_rate", &adsim::KPIRecord::production_rate,
+               "Production rate [mol/s]; NaN when undefined.")
+      .def_readonly("electrical_energy", &adsim::KPIRecord::electrical_energy,
+               "Electrical energy [J/kg]; NaN when undefined.")
+      .def_readonly("thermal_energy", &adsim::KPIRecord::thermal_energy,
+               "Thermal energy [J/kg]; NaN when undefined.")
+      .def_readonly("cooling_duty", &adsim::KPIRecord::cooling_duty,
+               "Cooling duty [J/kg]; NaN when undefined.")
+      .def_readonly("step_thermal_energy", &adsim::KPIRecord::step_thermal_energy,
+               "Thermal energy by step [J/kg]: a list with one value per step, in the deck's step order.")
+      .def_readonly("step_cooling_duty", &adsim::KPIRecord::step_cooling_duty,
+               "Cooling duty by step [J/kg]: a list with one value per step, in the deck's step order.")
+      .def_readonly("trapezoid_purity", &adsim::KPIRecord::trapezoid_purity,
+               "Purity (trapezoid) [mol/mol]; NaN when undefined.")
+      .def_readonly("trapezoid_recovery", &adsim::KPIRecord::trapezoid_recovery,
+               "Recovery (trapezoid) [mol/mol]; NaN when undefined.")
+      .def_readonly("trapezoid_productivity_mass", &adsim::KPIRecord::trapezoid_productivity_mass,
+               "Productivity per adsorbent mass (trapezoid) [kg/(kg s)]; NaN when undefined.")
+      .def_readonly("trapezoid_productivity_volume", &adsim::KPIRecord::trapezoid_productivity_volume,
+               "Productivity per bed volume (trapezoid) [kg/(m3 s)]; NaN when undefined.")
+      .def_readonly("trapezoid_energy_consumption", &adsim::KPIRecord::trapezoid_energy_consumption,
+               "Specific energy (trapezoid) [J/kg]; NaN when undefined.")
+      .def_readonly("trapezoid_production_rate", &adsim::KPIRecord::trapezoid_production_rate,
+               "Production rate (trapezoid) [mol/s]; NaN when undefined.")
+      .def_readonly("bed_volumes_treated", &adsim::KPIRecord::bed_volumes_treated,
+               "Bed volumes treated [-]; NaN when undefined.")
+      .def_readonly("trapezoid_bed_volumes_treated", &adsim::KPIRecord::trapezoid_bed_volumes_treated,
+               "Bed volumes treated (trapezoid) [-]; NaN when undefined.")
+      .def_readonly("bv10", &adsim::KPIRecord::bv10,
+               "Bed volumes to 10 % breakthrough [-]; NaN when undefined.")
+      .def_readonly("bv50", &adsim::KPIRecord::bv50,
+               "Bed volumes to 50 % breakthrough [-]; NaN when undefined.")
+      .def_readonly("carbon_use_rate", &adsim::KPIRecord::carbon_use_rate,
+               "Carbon use rate [kg/m3]; NaN when undefined.")
+      .def_readonly("mass_balance_error", &adsim::KPIRecord::mass_balance_error,
+               "Mole balance error [mol/mol]; NaN when undefined.")
+      .def_readonly("trapezoid_mass_balance_error", &adsim::KPIRecord::trapezoid_mass_balance_error,
+               "Mole balance error (trapezoid) [mol/mol]; NaN when undefined.")
+      .def_readonly("energy_balance_error", &adsim::KPIRecord::energy_balance_error,
+               "Energy balance error [J/J]; NaN when undefined.")
+      .def_readonly("trapezoid_energy_balance_error", &adsim::KPIRecord::trapezoid_energy_balance_error,
+               "Energy balance error (trapezoid) [J/J]; NaN when undefined.")
+      .def_readonly("energy_in", &adsim::KPIRecord::energy_in,
+               "Enthalpy in [J]; NaN when undefined.")
+      .def_readonly("energy_out", &adsim::KPIRecord::energy_out,
+               "Enthalpy out [J]; NaN when undefined.")
+      .def_readonly("heat_exchanged", &adsim::KPIRecord::heat_exchanged,
+               "Heat exchanged [J]; NaN when undefined.")
+      .def_readonly("energy_conversion", &adsim::KPIRecord::energy_conversion,
+               "Energy conversion [J]; NaN when undefined.")
+      .def_readonly("energy_stored_change", &adsim::KPIRecord::energy_stored_change,
+               "Stored energy change [J]; NaN when undefined.")
+      .def_readonly("uncounted_inflow", &adsim::KPIRecord::uncounted_inflow,
+               "Uncounted inflow [mol]; NaN when undefined.")
+      .def_readonly("uncounted_inflow_fraction", &adsim::KPIRecord::uncounted_inflow_fraction,
+               "Uncounted inflow fraction [mol/mol]; NaN when undefined.")
       .def_readonly("reaction_kpis", &adsim::KPIRecord::reaction_kpis)
-      .def_readonly("reaction_generation", &adsim::KPIRecord::reaction_generation)
-      .def_readonly("conversion", &adsim::KPIRecord::conversion)
-      .def_readonly("selectivity", &adsim::KPIRecord::selectivity)
-      .def_readonly("reaction_yield", &adsim::KPIRecord::reaction_yield)
-      .def_readonly("space_time_yield", &adsim::KPIRecord::space_time_yield)
-      .def_readonly("space_time_yield_unit", &adsim::KPIRecord::space_time_yield_unit)
-      .def_readonly("peak_temperature", &adsim::KPIRecord::peak_temperature)
-      .def_readonly("peak_temperature_position", &adsim::KPIRecord::peak_temperature_position)
-      .def_readonly("peak_temperature_time", &adsim::KPIRecord::peak_temperature_time)
+      .def_readonly("reaction_generation", &adsim::KPIRecord::reaction_generation,
+               "Reaction generation [mol]; NaN when undefined.")
+      .def_readonly("conversion", &adsim::KPIRecord::conversion,
+               "Conversion [mol/mol]; NaN when undefined.")
+      .def_readonly("selectivity", &adsim::KPIRecord::selectivity,
+               "Selectivity [mol/mol]; NaN when undefined.")
+      .def_readonly("reaction_yield", &adsim::KPIRecord::reaction_yield,
+               "Yield [mol/mol]; NaN when undefined.")
+      .def_readonly("space_time_yield", &adsim::KPIRecord::space_time_yield,
+               "Space-time yield [kg/(kg s), or kg/(m3 s) on the bed-volume basis: see space_time_yield_unit]; NaN when undefined.")
+      .def_readonly("space_time_yield_unit", &adsim::KPIRecord::space_time_yield_unit,
+               "Unit of space_time_yield: \"kg/(kg s)\" or \"kg/(m3 s)\".")
+      .def_readonly("peak_temperature", &adsim::KPIRecord::peak_temperature,
+               "Peak temperature [K]; NaN when undefined.")
+      .def_readonly("peak_temperature_position", &adsim::KPIRecord::peak_temperature_position,
+               "Peak temperature position [m]; NaN when undefined.")
+      .def_readonly("peak_temperature_time", &adsim::KPIRecord::peak_temperature_time,
+               "Peak temperature time [s]; NaN when undefined.")
       .def("as_dict", [](const adsim::KPIRecord& k) {
         py::dict d;
         d["cycle"] = k.cycle;
