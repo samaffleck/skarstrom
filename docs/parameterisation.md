@@ -151,7 +151,8 @@ front = opt.pareto(
 front.front          # [{index, x, assigned, objectives, kpis, cold}, ...], by the first objective
 front.front_table()  # the same as a DataFrame
 front.table()        # every evaluation, with on_front and violation
-front.apply(sim, 0)  # set one front point in a deck
+design = base.copy()
+front.apply(design, 0)   # set one front point in a deck
 ```
 
 Each run to cyclic steady state is expensive, so the search is built for tens of evaluations, not the thousands an evolutionary method needs. It is ParEGO (Knowles, 2006) on the engine's own search:
