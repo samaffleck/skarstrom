@@ -72,6 +72,11 @@ set(ADSIM_SLOW_TESTS
     # Haghpanah2013_Fig5Benchmark as shipped: none may cost cycles (four runs
     # to CSS, ~30 s).
     "CSSAccelerationDecks.*"
+    # The step durations in the CSS test on Haghpanah2013_Fig5Benchmark with
+    # its evacuation ending on a pressure: one run to CSS (~9 s), and every
+    # acceleration method against the plain run (four runs, ~20 s).
+    "CSSStepDurations.DurationChangeIsPartOfTheStateTest"
+    "CSSStepDurations.AccelerationMethodsReachTheCSS"
     # The CSS remaining-distance estimate at the plain stop of Perez 2019 E
     # (206 cycles, ~70 s).
     "CSSDistanceDecks.Perez2019EReportsTheRemainingDistance"
