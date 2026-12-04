@@ -15,7 +15,10 @@
 // (at its fixed 100 s it ends near 6.1 kPa; the bottom follows a set
 // boundary pressure, so watching it would end the step at the same instant
 // every cycle). The evacuation's length then changes from cycle to cycle
-// while the bed loads up.
+// while the bed loads up. Measured (Linux, GCC): the plain run stops at
+// cycle 97 with an 81.158 s evacuation; Aitken at 50, Anderson at 37 and
+// Newton-Krylov at 15, all within 1e-4 of that length. The two runs to CSS
+// are in the slow tier (ADSIM_SLOW_TESTS).
 
 #include <algorithm>
 #include <cmath>
