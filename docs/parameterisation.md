@@ -61,6 +61,74 @@ def objective(x):
 res = minimize(objective, x0=[60.0, 120.0], method="Nelder-Mead", options={"maxfev": 30})
 ```
 
+The engine's own optimiser, `skarstrom.optimisation.optimise`, does the same search without the loop: it runs dlib's MaxLIPO with a trust region over registry paths, warm-starts each candidate from the cyclic steady state of the nearest earlier one, and re-runs the optimum cold. See [Python: Optimisation](python.md#optimisation) for its options. `skarstrom optimise` is the same search from the command line.
+
+### Derived decision variables
+
+!!! note "New in 0.20"
+    Call-level variables and `assign=` in `skarstrom.optimisation.optimise`, log-scale variables (`(lower, upper, "log")` or `opt.bounds(..., scale="log")`), `result.assigned`, and the `skarstrom optimise` command.
+
+Sometimes the quantity that sets the answer is not a deck value but a combination of them. In a PSA cycle, the feed that enters the bed in one cycle is the feed velocity times the adsorption time, and it is often the dominant variable. A search over the velocity and the time as two separate variables then spends its evaluations along a ridge on which only their product matters. A search over the product and one of the two is better conditioned.
+
+There are two ways to search a derived quantity.
+
+**In the deck.** Write the dependent value as an expression of [global variables](global-variables.md), then optimise over the variables by their paths `variable[<name>]`. The case-study deck `Perez2019_CaseStudy_Base` already sets the feed time from `variable[t_feed]` and the feed velocity from `variable[feed_velocity]`. Add a variable for the feed per cycle and write `t_feed` as a formula of it:
+
+<!-- long: 20 cycle simulations to cyclic steady state -->
+```python
+from skarstrom import optimisation as opt
+
+sim = skarstrom.examples.Perez2019_CaseStudy_Base.load()
+sim.add_variable("feed_per_cycle", 0.08487 * 99, category="length")   # m of feed per cycle (v x t)
+sim.add_variable("t_feed", category="time", formula="feed_per_cycle / feed_velocity")
+result = opt.optimise(
+    sim,
+    {"variable[feed_per_cycle]": (4, 12), "variable[feed_velocity]": (0.04, 0.12)},
+    objectives=[opt.maximise("CarbonDioxide", "recovery")],
+    constraints=[opt.at_least("CarbonDioxide", "purity", 0.9, penalty=10)],
+    evaluations=20,
+)
+```
+
+A variable written as a formula (`t_feed` above) is not a decision variable; the variables it uses are.
+
+**At the call.** Leave the deck as it is. A key of `variables` that is a bare name (`"feed_per_cycle"`, letters, digits and `_`) is a *call-level variable*: it is not in the deck. `assign` maps a registry path to an expression, and each candidate's copy of the deck gets that value written from the candidate's values. The expressions can use the call-level variables and the deck's global variables:
+
+<!-- long: 20 cycle simulations to cyclic steady state -->
+```python
+sim = skarstrom.examples.Perez2019_CaseStudy_Base.load()
+result = opt.optimise(
+    sim,
+    {"feed_per_cycle": (4, 12), "variable[feed_velocity]": (0.04, 0.12)},
+    assign={"variable[t_feed]": "feed_per_cycle / feed_velocity"},
+    objectives=[opt.maximise("CarbonDioxide", "recovery")],
+    constraints=[opt.at_least("CarbonDioxide", "purity", 0.9, penalty=10)],
+    evaluations=20,
+)
+result.x          # {"feed_per_cycle": ..., "variable[feed_velocity]": ...}: the bounds are on these
+result.assigned   # {"variable[t_feed]": ...}: the value written at the optimum
+result.table()    # one column per decision variable and per assigned path
+result.apply(sim) # writes the registry variables and the assigned values (as numbers)
+```
+
+The bounds are on the derived variable, and `result.x` and the table report it. `sim` does not change: each candidate adds the call-level variables to its own copy. An assignment can write any numeric parameter (a step time, a flow, a pressure, a global variable, which then holds the expression as its formula), but not a decision variable. A call-level name must not be the name of a global variable of the deck (use `variable[<name>]` for those), and at least one assignment must use it, so a misspelt path is an error and not a silent extra variable. `optimise` checks every assignment at the middle of the box before the first run.
+
+**Log scale.** A quantity that spans orders of magnitude (a valve coefficient, a pump power, a rate constant) is searched better in its logarithm. Give `(lower, upper, "log")` or `opt.bounds(lower, upper, scale="log")`; both bounds must be positive. The search and the warm-start distances then use log10 of the value; `result.x` and the table stay in the value's units.
+
+The same search from the command line, with the bounds after the path or name and `:log` for a log-scale variable:
+
+<!-- no-run: 35 cycle simulations to cyclic steady state -->
+```bash
+skarstrom optimise Perez2019_CaseStudy_Base \
+    --var feed_per_cycle:4:12 --var "variable[feed_velocity]:0.04:0.12" \
+    --var "variable[vacuum_pump_power]:1:30:log" \
+    --assign "variable[t_feed]=feed_per_cycle / feed_velocity" \
+    --maximise CarbonDioxide.recovery --at-least CarbonDioxide.purity=0.9:10 \
+    --evaluations 20 --save optimum.json --out optimum_deck.json
+```
+
+`--maximise` and `--minimise` take `COMPONENT.KPI[:WEIGHT]`, `--at-least` and `--at-most` take `COMPONENT.KPI=TARGET[:PENALTY]`, and `--json` prints the result and every evaluation. A `--var` without bounds uses the registry's suggested bounds.
+
 ### Multi-objective optimisation (NSGA-II)
 
 Purity and recovery pull against each other, so a design study usually wants the whole trade-off (the Pareto front) rather than one optimum. `examples/optimise_nsga2.py` does this with [pymoo](https://pymoo.org)'s NSGA-II (`pip install pymoo`): two decision variables (feed time and evacuation pressure of `Perez2019_A`), two objectives (CO₂ purity and recovery at cyclic steady state), and every generation's candidates run in parallel processes. The core of it:
@@ -94,7 +162,7 @@ res.X, -res.F                                      # Pareto-optimal designs and 
 
 Each run is single-threaded, so a population evaluates on as many cores as you give it. Constraints (a purity floor, a power limit) go in pymoo's `G` output; other optimisers (SciPy, Optuna, BoTorch) wrap the same `evaluate` function. Use the per-component CSS check for the KPIs a search compares ([Cyclic steady state](cyclic-steady-state.md)).
 
-The C++ engine also has a derivative-free global optimiser (`adsim/solver/optimisation.h`: dlib's MaxLIPO with a trust region), which front ends use; from Python, use any Python optimiser as above.
+The engine's single-objective optimiser is `adsim/solver/optimisation.h` (dlib's MaxLIPO with a trust region); from Python it is `skarstrom.optimisation.optimise` (above), and any Python optimiser works as shown.
 
 ## Fitting parameters to measured data
 

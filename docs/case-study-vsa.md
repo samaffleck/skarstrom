@@ -184,6 +184,33 @@ The variables are registry paths of the decks' [global variables](global-variabl
 
 The base decks have no pressure set points: the pump power and the blowdown share set the blowdown and evacuation pressures, and the valves set the feed and pressurisation pressures. The pump power, the valve coefficients and the valve's start opening are searched in log10 (`LOG_SCALE`). Each spans one to two decades, and the plant constraints hold only near the small end, which a uniform search of a few generations seldom samples.
 
+#### Feed per cycle as a decision variable
+
+!!! note "New in 0.20"
+    Call-level variables and `assign=` in `skarstrom.optimisation.optimise`, and `skarstrom optimise`.
+
+The feed that enters a bed in one cycle is `feed_velocity × t_feed` (m of superficial feed per cycle). It sets how far the CO₂ front moves, so it dominates purity and recovery, and a search over `t_feed` and `feed_velocity` as independent variables follows a ridge on which only the product matters. To search the product directly, keep `feed_velocity` and replace `t_feed` with the feed per cycle. The deck is not edited: `feed_per_cycle` is a call-level variable, and `t_feed` is written from it for each candidate:
+
+<!-- long: 20 cycle simulations to cyclic steady state -->
+```python
+import skarstrom
+from skarstrom import optimisation as opt
+
+sim = skarstrom.examples.Perez2019_CaseStudy_Base.load()      # feed per cycle 0.0849 m/s x 99 s = 8.4 m
+result = opt.optimise(
+    sim,
+    {"feed_per_cycle": (3, 15), "variable[feed_velocity]": (0.02, 0.15),
+     "variable[vacuum_pump_power]": (1, 30, "log")},
+    assign={"variable[t_feed]": "feed_per_cycle / feed_velocity"},
+    objectives=[opt.maximise("CarbonDioxide", "recovery")],
+    constraints=[opt.at_least("CarbonDioxide", "purity", 0.95, penalty=10)],
+    evaluations=20,
+)
+result.x, result.assigned["variable[t_feed]"]
+```
+
+The same in a deck: add `feed_per_cycle` as a global variable and give `t_feed` the formula `feed_per_cycle / feed_velocity`; then optimise over `variable[feed_per_cycle]`. See [Derived decision variables](parameterisation.md#derived-decision-variables). The NSGA-II script below searches `t_feed` itself.
+
 ### Objectives
 
 The script has two objective sets (`--objectives`). Each set is a separate run, because they answer different questions. With all four objectives in one run, the front is a four-dimensional surface that a small population cannot cover, and the purity and recovery targets would be objectives and constraints at the same time.

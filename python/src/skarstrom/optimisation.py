@@ -43,6 +43,7 @@ For a loop of your own (SciPy, Optuna, an ask/tell front end), use
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
@@ -53,12 +54,14 @@ if TYPE_CHECKING:  # pragma: no cover
     from . import Simulation
 
 __all__ = [
+    "Bounds",
     "Constraint",
     "Objective",
     "OptimisationResult",
     "StateCache",
     "at_least",
     "at_most",
+    "bounds",
     "maximise",
     "minimise",
     "optimise",
@@ -104,6 +107,35 @@ class Constraint:
     penalty: float = 1.0
 
 
+@dataclass(frozen=True)
+class Bounds:
+    """The search range of one decision variable. ``scale="log"`` searches the
+    logarithm of the value (bounds > 0), for a quantity that spans orders of
+    magnitude. A plain ``(lower, upper)`` tuple is ``Bounds(lower, upper)``;
+    ``(lower, upper, "log")`` is the log-scale form."""
+
+    lower: Any
+    upper: Any
+    scale: str = "linear"  # "linear" or "log"
+
+    def __post_init__(self) -> None:
+        if self.scale not in ("linear", "log"):
+            raise ValueError(f"a variable's scale is 'linear' or 'log', not {self.scale!r}")
+
+
+def bounds(lower: Any, upper: Any, scale: str = "linear") -> Bounds:
+    """``Bounds(lower, upper, scale)``: the range of a decision variable."""
+    return Bounds(lower, upper, scale)
+
+
+def _as_bounds(path: str, value: Any) -> Bounds:
+    if isinstance(value, Bounds):
+        return value
+    if isinstance(value, (tuple, list)) and len(value) in (2, 3):
+        return Bounds(*value)
+    raise ValueError(f"variable {path!r}: give (lower, upper), (lower, upper, 'log') or opt.bounds(...)")
+
+
 def minimise(component: str, kpi: str, weight: float = 1.0) -> Objective:
     return Objective(component, kpi, "min", float(weight))
 
@@ -140,10 +172,12 @@ def _nan(x: Any) -> Any:
 class OptimisationResult:
     """The outcome of :func:`optimise`."""
 
-    def __init__(self, paths: List[str], raw: Dict[str, Any]) -> None:
+    def __init__(self, paths: List[str], raw: Dict[str, Any], assign: Optional[Dict[str, str]] = None) -> None:
         self.paths = paths
         self.raw = raw
-        #: The optimum: path -> value (SI units).
+        #: The dependent values written for every candidate: path -> expression.
+        self.assign: Dict[str, str] = dict(assign or {})
+        #: The optimum: decision variable (path or call-level name) -> value (SI units).
         self.x: Dict[str, float] = dict(zip(paths, raw["x"]))
         #: The optimum's cost: the cold re-run's, or the search's without it.
         self.cost: float = raw["cost"]
@@ -164,9 +198,27 @@ class OptimisationResult:
             return self.evaluations[self.best_index]["kpis"]
         return {}
 
+    def _optimum(self) -> Optional[Dict[str, Any]]:
+        if self.cold is not None:
+            return self.cold
+        if 0 <= self.best_index < len(self.evaluations):
+            return self.evaluations[self.best_index]
+        return None
+
+    @property
+    def assigned(self) -> Dict[str, float]:
+        """The values the assignments wrote at the optimum: path -> value (SI units)."""
+        best = self._optimum()
+        return dict(zip(self.assign, best["assigned"])) if best is not None else {}
+
     def apply(self, sim: "Simulation") -> None:
-        """Set the optimum's values in ``sim``."""
+        """Set the optimum's values in ``sim``: the registry variables, and the
+        values the assignments wrote at the optimum (as numbers; a call-level
+        variable is not added to the deck)."""
         for path, value in self.x.items():
+            if not _is_name(path):
+                sim.set(path, value)
+        for path, value in self.assigned.items():
             sim.set(path, value)
 
     def table(self):
@@ -178,6 +230,7 @@ class OptimisationResult:
         for e in self.evaluations + ([self.cold] if self.cold is not None else []):
             row: Dict[str, Any] = {"index": e["index"]}
             row.update(dict(zip(self.paths, e["x"])))
+            row.update({p: _nan(v) for p, v in zip(self.assign, e["assigned"])})
             row["cost"] = e["cost"]
             for comp, values in e["kpis"].items():
                 for k, v in values.items():
@@ -193,18 +246,51 @@ class OptimisationResult:
                 f"{len(self.evaluations)} evaluations, x={self.x}>")
 
 
-def _bound(sim: "Simulation", path: str, value: Any) -> float:
+_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
+
+
+def _is_name(path: str) -> bool:
+    """A bare name (a call-level variable), not a registry path."""
+    return bool(_NAME.match(path))
+
+
+def _setting_text(value: Any) -> str:
     if units.is_quantity(value):
-        info = sim._index().find(path)
-        if info is not None and info.unit_checked:
-            return units._quantity_to(value, info.unit, path)
+        return f"{float(value.magnitude)!r} [{value.units:~}]"
+    if isinstance(value, bool):
+        return "1" if value else "0"
+    if isinstance(value, float):
+        return repr(value)
+    return str(value)
+
+
+def _bound(sim: "Simulation", path: str, value: Any) -> float:
+    """A bound in the variable's SI unit: a number, a pint Quantity or a text "2 min" / "2 [min]"."""
+    info = None if _is_name(path) else sim._index().find(path)
+    si = info.unit if info is not None and info.unit_checked else None
+    if isinstance(value, str):
+        split = _core.split_quantity(value.strip())
+        if split is None:
+            try:
+                return float(value)
+            except ValueError:
+                raise ValueError(f"{path}: the bound {value!r} is not a number or a quantity such as '2 min'") from None
+        number, text_unit = split
+        if not text_unit:
+            return float(number)
+        if si is None:
+            return float(units.ureg.Quantity(float(number), text_unit).to_base_units().magnitude)
+        return units.convert(float(number), text_unit, si)
+    if units.is_quantity(value):
+        if si is not None:
+            return units._quantity_to(value, si, path)
         return float(value.to_base_units().magnitude)
     return float(value)
 
 
 def optimise(
     sim: "Simulation",
-    variables: Mapping[str, Tuple[Any, Any]],
+    variables: Mapping[str, Any],
     objectives: Sequence[Objective],
     constraints: Sequence[Constraint] = (),
     evaluations: int = 35,
@@ -216,11 +302,21 @@ def optimise(
     settings: Optional[Mapping[str, Any]] = None,
     cache_capacity: int = 64,
     progress: Optional[Callable[[Dict[str, Any]], Any]] = None,
+    assign: Optional[Mapping[str, Any]] = None,
 ) -> OptimisationResult:
     """Minimise the cost of ``objectives`` and ``constraints`` over ``variables``.
 
     ``variables`` maps registry paths to ``(lower, upper)`` bounds (SI numbers
-    or pint Quantities). ``evaluations`` is the total number of runs of the
+    or pint Quantities), ``(lower, upper, "log")`` or :func:`bounds` (a
+    log-scale variable searches the logarithm of its value). A deck user
+    variable is ``"variable[<name>]"``. A key that is a bare name
+    (``"feed_per_cycle"``) is a call-level variable: it is not in the deck,
+    and ``assign`` (path -> expression) writes the dependent registry values
+    from it for each candidate, e.g. ``assign={"step[Feed].time":
+    "feed_per_cycle / velocity"}``. The expressions may use the call-level
+    variables and the deck's user variables. ``sim`` is not changed; the
+    result reports the call-level values in ``x`` and the written values in
+    ``assigned`` and the table. ``evaluations`` is the total number of runs of the
     search (``init_samples`` of them spread over the box first), plus one
     cold re-run of the optimum. ``warm_start`` starts each candidate from the
     nearest cached cyclic steady state; ``rerun_cold`` re-runs the optimum
@@ -244,18 +340,10 @@ def optimise(
     paths = list(variables)
     var_list = []
     for path in paths:
-        lo, hi = variables[path]
-        var_list.append((path, _bound(sim, path, lo), _bound(sim, path, hi)))
-    setting_text = {}
-    for path, value in (settings or {}).items():
-        if units.is_quantity(value):
-            setting_text[path] = f"{float(value.magnitude)!r} [{value.units:~}]"
-        elif isinstance(value, bool):
-            setting_text[path] = "1" if value else "0"
-        elif isinstance(value, float):
-            setting_text[path] = repr(value)
-        else:
-            setting_text[path] = str(value)
+        b = _as_bounds(path, variables[path])
+        var_list.append((path, _bound(sim, path, b.lower), _bound(sim, path, b.upper), b.scale == "log"))
+    setting_text = {path: _setting_text(value) for path, value in (settings or {}).items()}
+    assign_text = {path: _setting_text(value) for path, value in (assign or {}).items()}
     options = {
         "evaluations": int(evaluations),
         "init_samples": int(init_samples),
@@ -265,6 +353,7 @@ def optimise(
         "cycles": cycles,
         "cache_capacity": int(cache_capacity),
         "settings": setting_text,
+        "assign": assign_text,
     }
     raw = _core.optimise(
         sim.to_json(), var_list,
@@ -272,4 +361,4 @@ def optimise(
         [{"component": c.component, "kpi": c.kpi, "sense": c.sense, "target": c.target, "penalty": c.penalty}
          for c in constraints],
         options, progress)
-    return OptimisationResult(paths, raw)
+    return OptimisationResult(paths, raw, assign_text)

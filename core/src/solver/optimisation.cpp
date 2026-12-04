@@ -6,6 +6,7 @@
  */
 #include "adsim/solver/optimisation.h"
 
+#include <cctype>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -62,14 +63,34 @@ namespace adsim {
                                     KPIType::BED_VOLUMES_TREATED, KPIType::BV10,
                                     KPIType::BV50,              KPIType::CARBON_USE_RATE};
 
-    void LoadDeck(Simulation& sim, const std::string& deck_json,
-                  const std::vector<std::pair<std::string, std::string>>& settings) {
+    // A candidate's deck: the call-level variables are added as user variables
+    // holding their values (first, so the settings and assignments may use
+    // them), then the settings are written, the registry variables are set
+    // and the assignments are written. Throws std::invalid_argument with the reason.
+    // PrepareDeck does the first two steps (the deck as CheckOptimization sees it).
+    void PrepareDeck(Simulation& sim, const std::string& deck_json,
+                     const std::vector<OptimizationVariable>& variables, const std::vector<double>& x,
+                     const SimulationOptimizerSettings& settings) {
       try {
         sim.LoadJson(deck_json);
       } catch (const std::exception& e) {
         throw std::invalid_argument(std::string("the deck does not load: ") + e.what());
       }
-      for (const auto& [path, text] : settings) {
+      bool added = false;
+      for (size_t i = 0; i < variables.size(); ++i) {
+        if (!IsCallLevelVariable(variables[i].path)) continue;
+        if (sim.Data().variable_registry.Contains(variables[i].path))
+          throw std::invalid_argument("variable '" + variables[i].path + "' is a user variable of the deck: use variable[" +
+                                      variables[i].path + "]");
+        UserVariable v;
+        v.name = variables[i].path;
+        v.value = x[i];
+        v.description = "optimiser variable";
+        sim.Data().variable_registry.Add(std::move(v));
+        added = true;
+      }
+      if (added) sim.RefreshParameters();
+      for (const auto& [path, text] : settings.settings) {
         try {
           sim.SetParameterText(path, text);
         } catch (const std::exception& e) {
@@ -78,16 +99,83 @@ namespace adsim {
       }
     }
 
+    void SetUpCandidate(Simulation& sim, const std::string& deck_json,
+                        const std::vector<OptimizationVariable>& variables, const std::vector<double>& x,
+                        const SimulationOptimizerSettings& settings) {
+      PrepareDeck(sim, deck_json, variables, x, settings);
+      for (size_t i = 0; i < variables.size(); ++i) {
+        if (IsCallLevelVariable(variables[i].path)) continue;
+        sim.SetParameter(variables[i].path, x[i]);
+      }
+      // Last, so an assignment sees every candidate value even where the
+      // parameter keeps the number its text evaluates to.
+      for (const auto& [path, text] : settings.assign) {
+        try {
+          // A deck user variable takes the expression as its formula (the
+          // registry writes a user variable as a number only).
+          Parameter* p = sim.Parameters().Find(path);
+          const std::string resolved = p ? p->Info().path : std::string();
+          const std::string prefix = "variable[";
+          if (resolved.rfind(prefix, 0) == 0 && resolved.back() == ']') {
+            UserVariable* v =
+                sim.Data().variable_registry.Find(resolved.substr(prefix.size(), resolved.size() - prefix.size() - 1));
+            if (!v) throw std::invalid_argument("no such user variable");
+            v->value_expr = text;
+            std::string err;
+            if (!sim.Data().EvaluateAllExpressions(err)) throw std::invalid_argument(err);
+            sim.RefreshParameters();
+          } else {
+            sim.SetParameterText(path, text);
+          }
+        } catch (const std::exception& e) {
+          throw std::invalid_argument("assignment '" + path + "': " + e.what());
+        }
+      }
+    }
+
+    // True when `text` uses the identifier `name` (a whole token, not a part
+    // of a longer name or of a registry path in brackets).
+    bool UsesName(const std::string& text, const std::string& name) {
+      auto ident = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; };
+      size_t i = 0;
+      while (i < text.size()) {
+        if (!ident(text[i])) {
+          ++i;
+          continue;
+        }
+        size_t j = i;
+        while (j < text.size() && ident(text[j])) ++j;
+        if (text.compare(i, j - i, name) == 0 && j - i == name.size() &&
+            !std::isdigit(static_cast<unsigned char>(text[i])))
+          return true;
+        i = j;
+      }
+      return false;
+    }
+
+    // The search coordinate of a value (log10 with log_scale) and back.
+    double ToSearch(const OptimizationVariable& v, double x) { return v.log_scale ? std::log10(x) : x; }
+    double FromSearch(const OptimizationVariable& v, double u) { return v.log_scale ? std::pow(10.0, u) : u; }
+
+    std::vector<double> Values(const std::vector<OptimizationVariable>& variables, const std::vector<double>& u) {
+      std::vector<double> x(u.size());
+      for (size_t i = 0; i < u.size(); ++i) x[i] = FromSearch(variables[i], u[i]);
+      return x;
+    }
+
+    // x: the candidate's values; u: its search coordinates (the cache key).
     OptimizationEvaluation Evaluate(const std::string& deck_json, const std::vector<OptimizationVariable>& variables,
-                                    const std::vector<double>& x, const OptimizationCostFunction& cost,
-                                    const SimulationOptimizerSettings& settings, CycleStateCache* cache, int index) {
+                                    const std::vector<double>& x, const std::vector<double>& u,
+                                    const OptimizationCostFunction& cost, const SimulationOptimizerSettings& settings,
+                                    CycleStateCache* cache, int index) {
       OptimizationEvaluation ev;
       ev.index = index;
       ev.x = x;
+      ev.assigned.assign(settings.assign.size(), kNaN);
       Simulation sim;
       try {
-        LoadDeck(sim, deck_json, settings.settings);
-        for (size_t i = 0; i < variables.size(); ++i) sim.SetParameter(variables[i].path, x[i]);
+        SetUpCandidate(sim, deck_json, variables, x, settings);
+        for (size_t i = 0; i < settings.assign.size(); ++i) ev.assigned[i] = sim.GetParameter(settings.assign[i].first);
       } catch (const std::exception& e) {
         ev.status = RunStatus::Failed;
         ev.message = e.what();
@@ -98,7 +186,7 @@ namespace adsim {
       if (settings.cycles > 0) options.cycles = settings.cycles;
       options.cancel = settings.cancel;
       CachedRunInfo info;
-      const RunResult r = RunWithStateCache(sim, cache, x, options, &info);
+      const RunResult r = RunWithStateCache(sim, cache, u, options, &info);
       ev.status = r.status;
       ev.message = r.message;
       ev.warm = info.warm;
@@ -138,27 +226,82 @@ namespace adsim {
 
   }  // namespace
 
+  bool IsCallLevelVariable(std::string_view path) {
+    if (path.empty()) return false;
+    const unsigned char first = static_cast<unsigned char>(path[0]);
+    if (!(std::isalpha(first) || first == '_')) return false;
+    for (char c : path)
+      if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_')) return false;
+    return true;
+  }
+
   void CheckOptimization(const std::string& deck_json, const std::vector<OptimizationVariable>& variables,
                          const OptimizationCostFunction& cost, const SimulationOptimizerSettings& settings) {
     if (variables.empty()) throw std::invalid_argument("an optimisation needs at least one variable");
     if (cost.GetObjectives().empty()) throw std::invalid_argument("an optimisation needs at least one objective");
     if (settings.n_init_samples + settings.n_iterations < 1)
       throw std::invalid_argument("an optimisation needs at least one evaluation");
-    Simulation sim;
-    LoadDeck(sim, deck_json, settings.settings);
-    ParameterRegistry& registry = sim.Parameters();
-    std::vector<std::string> seen;
     for (const auto& v : variables) {
-      Parameter* p = registry.Find(v.path);
-      if (!p) throw std::invalid_argument("variable '" + v.path + "': no such parameter in the deck");
-      if (!p->Info().tunable) throw std::invalid_argument("variable '" + v.path + "' is not a tunable parameter");
-      const std::string& path = p->Info().path;
-      for (const auto& s : seen)
-        if (s == path) throw std::invalid_argument("variable '" + v.path + "' is listed twice");
-      seen.push_back(path);
       if (!std::isfinite(v.lower) || !std::isfinite(v.upper) || !(v.lower < v.upper)) {
         throw std::invalid_argument("variable '" + v.path + "' needs finite bounds with lower < upper");
       }
+      if (v.log_scale && !(v.lower > 0.0))
+        throw std::invalid_argument("variable '" + v.path + "' is searched on a log scale: its bounds must be > 0");
+      if (IsCallLevelVariable(v.path) && UserVariableRegistry::IsReservedName(v.path))
+        throw std::invalid_argument("variable '" + v.path + "': the name is reserved in expressions");
+      if (IsCallLevelVariable(v.path)) {
+        int n = 0;
+        for (const auto& w : variables)
+          if (w.path == v.path || w.path == "variable[" + v.path + "]") ++n;
+        if (n > 1) throw std::invalid_argument("variable '" + v.path + "' is listed twice");
+      }
+    }
+    // The middle of the box (geometric for a log-scale variable).
+    std::vector<double> mid;
+    for (const auto& v : variables)
+      mid.push_back(v.log_scale ? std::sqrt(v.lower * v.upper) : 0.5 * (v.lower + v.upper));
+    Simulation sim;
+    PrepareDeck(sim, deck_json, variables, mid, settings);
+    ParameterRegistry& registry = sim.Parameters();
+    std::vector<std::string> seen;
+    for (const auto& v : variables) {
+      if (IsCallLevelVariable(v.path)) {
+        bool used = false;
+        for (const auto& [path, text] : settings.assign) used = used || UsesName(text, v.path);
+        for (const auto& [path, text] : settings.settings) used = used || UsesName(text, v.path);
+        if (!used)
+          throw std::invalid_argument("variable '" + v.path +
+                                      "' is not a parameter of the deck, and no assignment uses it");
+        seen.push_back("variable[" + v.path + "]");
+      } else {
+        Parameter* p = registry.Find(v.path);
+        if (!p) throw std::invalid_argument("variable '" + v.path + "': no such parameter in the deck");
+        if (!p->Info().tunable) throw std::invalid_argument("variable '" + v.path + "' is not a tunable parameter");
+        const std::string& path = p->Info().path;
+        for (const auto& s : seen)
+          if (s == path) throw std::invalid_argument("variable '" + v.path + "' is listed twice");
+        seen.push_back(path);
+      }
+    }
+    std::vector<std::string> targets;
+    for (const auto& [path, text] : settings.assign) {
+      (void)text;
+      Parameter* p = registry.Find(path);
+      if (!p) throw std::invalid_argument("assignment '" + path + "': no such parameter in the deck");
+      if (p->Info().kind == ParameterKind::String)
+        throw std::invalid_argument("assignment '" + path + "': the parameter is not a number");
+      const std::string& resolved = p->Info().path;
+      for (const auto& s : seen)
+        if (s == resolved)
+          throw std::invalid_argument("'" + path + "' is both a decision variable and an assignment");
+      for (const auto& t : targets)
+        if (t == resolved) throw std::invalid_argument("assignment '" + path + "' is listed twice");
+      targets.push_back(resolved);
+    }
+    if (!settings.assign.empty()) {
+      // The assignments must evaluate: set the deck up at the middle of the box.
+      Simulation probe;
+      SetUpCandidate(probe, deck_json, variables, mid, settings);
     }
     auto CheckTerm = [&](const std::string& component, KPIType type) {
       if (type == KPIType::LCOC) {
@@ -203,10 +346,12 @@ namespace adsim {
     CheckOptimization(deck_json, variables, cost, settings);
     SimulationOptimizationResult result;
 
+    // The search runs in the variables' search coordinates (log10 for a
+    // log_scale variable); the cache is keyed by them too.
     std::vector<double> lower, upper;
     for (const auto& v : variables) {
-      lower.push_back(v.lower);
-      upper.push_back(v.upper);
+      lower.push_back(ToSearch(v, v.lower));
+      upper.push_back(ToSearch(v, v.upper));
     }
     std::unique_ptr<CycleStateCache> cache;
     if (settings.warm_start) cache = std::make_unique<CycleStateCache>(lower, upper, settings.cache_capacity);
@@ -214,16 +359,18 @@ namespace adsim {
     OptimizerSettings search;
     search.n_init_samples = settings.n_init_samples;
     search.n_iterations = settings.n_iterations;
-    auto objective = [&](const std::vector<double>& x) -> double {
+    auto objective = [&](const std::vector<double>& u) -> double {
       OptimizationEvaluation ev;
+      const std::vector<double> x = Values(variables, u);
       if (result.cancelled) {
         // dlib asks for its whole budget: answer the rest without running.
         ev.index = static_cast<int>(result.evaluations.size());
         ev.x = x;
+        ev.assigned.assign(settings.assign.size(), kNaN);
         ev.status = RunStatus::Cancelled;
         ev.message = "optimisation cancelled";
       } else {
-        ev = Evaluate(deck_json, variables, x, cost, settings, cache.get(),
+        ev = Evaluate(deck_json, variables, x, u, cost, settings, cache.get(),
                       static_cast<int>(result.evaluations.size()));
         if (ev.status == RunStatus::Cancelled) result.cancelled = true;
         if (settings.on_evaluation) settings.on_evaluation(ev);
@@ -232,7 +379,8 @@ namespace adsim {
       return ev.cost;
     };
     GlobalOptimizer optimizer(lower, upper, objective, search);
-    result.x = optimizer.OptimizeParameters();
+    const std::vector<double> u_best = optimizer.OptimizeParameters();
+    result.x = Values(variables, u_best);
     result.search_cost = optimizer.GetBestValue();
     for (const auto& ev : result.evaluations) {
       if (ev.x == result.x) {
@@ -243,7 +391,7 @@ namespace adsim {
     result.cost = result.search_cost;
 
     if (settings.rerun_cold && !result.cancelled) {
-      result.cold = Evaluate(deck_json, variables, result.x, cost, settings, nullptr, -1);
+      result.cold = Evaluate(deck_json, variables, result.x, u_best, cost, settings, nullptr, -1);
       result.rerun_cold = true;
       result.cost = result.cold.cost;
       if (result.cold.status == RunStatus::Cancelled) result.cancelled = true;

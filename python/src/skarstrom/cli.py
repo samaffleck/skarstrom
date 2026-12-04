@@ -24,6 +24,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 from . import Simulation, __version__, examples, manifests
 from . import calibration as cal
+from . import optimisation as opt
 from . import sensitivity as sa
 from ._core import CSS_DISTANCE_WARNING_RATIO
 
@@ -581,6 +582,137 @@ def cmd_calibrate(args: argparse.Namespace) -> int:
     return 0 if result.ok and not result.cancelled else 1
 
 
+def _parse_var(sim: Simulation, text: str) -> Tuple[str, "opt.Bounds"]:
+    """PATH[:LO:HI][:log], or NAME:LO:HI[:log] for a call-level variable; bounds in SI units or as
+    quantities ('2 min'). Without bounds, the registry's suggested bounds."""
+    parts = text.split(":")
+    log = False
+    while len(parts) > 1 and parts[-1].strip().lower() in ("log", "linear"):
+        log = log or parts.pop().strip().lower() == "log"
+    lower = upper = None
+    if len(parts) >= 3:
+        lower, upper = parts[-2].strip(), parts[-1].strip()
+        parts = parts[:-2]
+    path = ":".join(parts).strip()
+    if not path:
+        raise SystemExit(f"skarstrom: --var expects PATH[:LO:HI[:log]], got {text!r}")
+    if lower is None:
+        if opt._is_name(path):
+            raise SystemExit(f"skarstrom: --var {path}: a call-level variable needs bounds (NAME:LO:HI)")
+        info = sim._index().find(path)
+        bounds = info.bounds if info is not None else None
+        if not bounds:
+            raise SystemExit(f"skarstrom: --var {path}: no suggested bounds; give PATH:LO:HI")
+        lower, upper = bounds
+    return path, opt.Bounds(lower, upper, "log" if log else "linear")
+
+
+def _parse_objective(text: str, flag: str) -> Tuple[str, str, float]:
+    """COMPONENT.KPI[:WEIGHT] (the component may be step[<ID or name>])."""
+    spec, sep, weight = text.rpartition(":")
+    if not sep:
+        spec, weight = text, "1"
+    component, dot, kpi = spec.rpartition(".")
+    if not dot or not component:
+        raise SystemExit(f"skarstrom: {flag} expects COMPONENT.KPI[:WEIGHT], got {text!r}")
+    try:
+        return component, kpi, float(weight)
+    except ValueError:
+        raise SystemExit(f"skarstrom: {flag} expects COMPONENT.KPI[:WEIGHT], got {text!r}") from None
+
+
+def _parse_constraint(text: str, flag: str) -> Tuple[str, str, float, float]:
+    """COMPONENT.KPI=TARGET[:PENALTY]."""
+    spec, sep, value = text.rpartition("=")
+    component, dot, kpi = spec.rpartition(".")
+    target, _, penalty = value.partition(":")
+    try:
+        if not sep or not dot or not component:
+            raise ValueError
+        return component, kpi, float(target), float(penalty) if penalty else 1.0
+    except ValueError:
+        raise SystemExit(f"skarstrom: {flag} expects COMPONENT.KPI=TARGET[:PENALTY], got {text!r}") from None
+
+
+def _optimisation_json(result: "opt.OptimisationResult") -> dict:
+    def ev(e):
+        return {"index": e["index"], "x": dict(zip(result.paths, e["x"])),
+                "assigned": {p: _num(v) for p, v in zip(result.assign, e["assigned"])},
+                "cost": _num(e["cost"]),
+                "kpis": {c: {k: _num(v) for k, v in vals.items()} for c, vals in e["kpis"].items()},
+                "status": e["status"], "message": e["message"], "accepted": e["accepted"], "warm": e["warm"],
+                "distance": _num(e["distance"]), "note": e["note"], "css_reached": e["css_reached"],
+                "cycles_run": e["cycles_run"], "wall_time_s": e["wall_time_s"]}
+
+    return {"x": result.x, "assigned": {p: _num(v) for p, v in result.assigned.items()},
+            "cost": _num(result.cost), "search_cost": _num(result.search_cost), "best_index": result.best_index,
+            "kpis": {c: {k: _num(v) for k, v in vals.items()} for c, vals in result.kpis.items()},
+            "assign": result.assign, "cancelled": result.cancelled,
+            "cold": ev(result.cold) if result.cold is not None else None,
+            "evaluations": [ev(e) for e in result.evaluations]}
+
+
+def cmd_optimise(args: argparse.Namespace) -> int:
+    sim = Simulation.from_file(_resolve_deck(args.deck))
+    _apply_sets(sim, args.set or [])
+    variables = dict(_parse_var(sim, t) for t in args.var)
+    objectives = [opt.maximise(*_parse_objective(t, "--maximise")) for t in args.maximise or []]
+    objectives += [opt.minimise(*_parse_objective(t, "--minimise")) for t in args.minimise or []]
+    constraints = [opt.at_least(*_parse_constraint(t, "--at-least")) for t in args.at_least or []]
+    constraints += [opt.at_most(*_parse_constraint(t, "--at-most")) for t in args.at_most or []]
+    settings = dict(_split_assignment(sim, t) for t in args.setting or [])
+    assign = dict(_split_assignment(sim, t) for t in args.assign or [])
+
+    def progress(e: dict) -> None:
+        if args.quiet:
+            return
+        label = "cold re-run" if e["index"] < 0 else f"evaluation {e['index'] + 1}/{args.evaluations}"
+        print(f"\r  {label}: cost {_fmt(e['cost'])}", end="", file=sys.stderr, flush=True)
+
+    try:
+        result = opt.optimise(sim, variables, objectives, constraints, evaluations=args.evaluations,
+                              init_samples=args.init_samples, warm_start=not args.no_warm_start,
+                              rerun_cold=not args.no_rerun_cold, require_css=args.require_css, cycles=args.cycles,
+                              settings=settings, assign=assign, progress=progress)
+    except KeyboardInterrupt:
+        print("\nskarstrom: interrupted", file=sys.stderr)
+        return 130
+    except KeyError as e:
+        raise SystemExit(f"skarstrom: {e.args[0]}") from None
+    if not args.quiet:
+        print("", file=sys.stderr)
+    payload = _optimisation_json(result)
+    if args.save:
+        with open(args.save, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=1)
+    if args.out:
+        optimum = sim.copy()
+        result.apply(optimum)
+        optimum.save(args.out)
+    if args.json:
+        print(json.dumps(payload, indent=1))
+    else:
+        names = result.paths + list(result.assign)
+        rows = []
+        for e in result.evaluations + ([result.cold] if result.cold is not None else []):
+            values = list(e["x"]) + list(e["assigned"])
+            rows.append([str(e["index"])] + [_fmt(v) for v in values] +
+                        [_fmt(e["cost"]), "yes" if e["warm"] else "no", str(e["cycles_run"]), e["status"]])
+        _print_table(rows, ["#"] + names + ["cost", "warm", "cycles", "status"])
+        print(f"\nOptimum (evaluation {result.best_index}): cost {_fmt(result.cost)} "
+              f"(search {_fmt(result.search_cost)})")
+        for name, value in list(result.x.items()) + list(result.assigned.items()):
+            print(f"  {name} = {_fmt(value)}")
+        for component, values in result.kpis.items():
+            print(f"  {component}: " + ", ".join(f"{k} {_fmt(v)}" for k, v in values.items() if math.isfinite(v)))
+        for path in (args.save, args.out):
+            if path:
+                print(f"Wrote {path}")
+    if result.cancelled:
+        return 130
+    return 0 if math.isfinite(result.cost) and result.cost < 1e10 else 1
+
+
 def cmd_examples(args: argparse.Namespace) -> int:
     action = getattr(args, "action", None) or "list"
     if action == "list":
@@ -705,6 +837,44 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--json", metavar="FILE", help="write the full result as JSON")
     c.add_argument("-q", "--quiet", action="store_true", help="no progress line")
     c.set_defaults(func=cmd_calibrate)
+
+    o = sub.add_parser("optimise", aliases=["optimize"],
+                       help="search decision variables for the best KPIs (MaxLIPO with a trust region, "
+                            "warm-started runs)")
+    o.add_argument("deck")
+    o.add_argument("--var", action="append", required=True, metavar="PATH[:LO:HI[:log]]",
+                   help="a decision variable (repeatable): a registry path (variable[NAME] for a deck user "
+                        "variable) with bounds in SI units or as quantities ('2 min'); without bounds, the "
+                        "registry's suggested bounds. A bare NAME:LO:HI is a call-level variable that --assign "
+                        "expressions use. Add ':log' to search its logarithm")
+    o.add_argument("--assign", action="append", metavar="PATH=EXPRESSION",
+                   help="write a dependent value for every candidate (repeatable), e.g. "
+                        "'step[Feed].time=feed_per_cycle / velocity'")
+    o.add_argument("--maximise", "--maximize", action="append", metavar="COMPONENT.KPI[:WEIGHT]",
+                   help="an objective to maximise (repeatable), e.g. CarbonDioxide.recovery")
+    o.add_argument("--minimise", "--minimize", action="append", metavar="COMPONENT.KPI[:WEIGHT]",
+                   help="an objective to minimise (repeatable), e.g. CarbonDioxide.energy_consumption")
+    o.add_argument("--at-least", action="append", metavar="COMPONENT.KPI=TARGET[:PENALTY]",
+                   help="a soft constraint KPI >= TARGET (repeatable); PENALTY x violation is added to the cost")
+    o.add_argument("--at-most", action="append", metavar="COMPONENT.KPI=TARGET[:PENALTY]",
+                   help="a soft constraint KPI <= TARGET (repeatable)")
+    o.add_argument("--evaluations", type=int, default=35, help="runs of the search (default 35)")
+    o.add_argument("--init-samples", type=int, default=5, help="of which spread over the box first (default 5)")
+    o.add_argument("--setting", action="append", metavar="PATH=VALUE",
+                   help="applied to every run (repeatable), e.g. a tighter css.state_tolerance")
+    o.add_argument("--set", action="append", metavar="PATH=VALUE", help="change the deck before the search")
+    o.add_argument("--cycles", type=int, help="override the deck's cycle limit")
+    o.add_argument("--require-css", action="store_true",
+                   help="penalise candidates that stop at the cycle limit without reaching CSS")
+    o.add_argument("--no-warm-start", action="store_true",
+                   help="start every run from the deck's initial conditions")
+    o.add_argument("--no-rerun-cold", action="store_true",
+                   help="report the optimum's search value (default: re-run it cold and report that)")
+    o.add_argument("--save", metavar="FILE", help="write the result and every evaluation as JSON")
+    o.add_argument("--out", metavar="FILE", help="write the deck with the optimum applied")
+    o.add_argument("--json", action="store_true", help="print the result as JSON")
+    o.add_argument("-q", "--quiet", action="store_true", help="no progress line")
+    o.set_defaults(func=cmd_optimise)
 
     e = sub.add_parser("examples", help="list, run or copy the example decks shipped with the package")
     e.add_argument("--json", action="store_true", help="list as JSON (name, family, path)")
