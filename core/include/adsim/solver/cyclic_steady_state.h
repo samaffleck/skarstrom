@@ -394,7 +394,17 @@ namespace adsim {
   //    fails to reduce |F|. The jump is then G of the best iterate (one free
   //    plain cycle beyond it), through the same projection (clipping, mole
   //    fractions renormalised) and re-seed probe as the other methods.
-  //  * Solves start at cycle kNewtonFirstCycle. After a solve that did not
+  //  * A solve runs at most newton_max_cycles_ scratch cycles (default
+  //    kNewtonMaxCyclesPerSolve = 40): GMRES is cut short to leave one cycle
+  //    for the step, and the solve ends ("cycle limit") when fewer than two
+  //    are left. It counts as not converged.
+  //  * The first solve runs after cycle newton_first_cycle_ (default
+  //    kNewtonFirstCycle) at the earliest, and only once the natural
+  //    cycle-to-cycle change has fallen to newton_start_change_ (default
+  //    kNewtonStartChange = 0.05). Further out, Newton steps do not pay:
+  //    on Haghpanah 2013 Fig. 5 (change 0.26 after cycle 3) a solve took
+  //    39 cycles to bring |F| from 0.15 to 0.009 and forced the next solve
+  //    to the tighter reltol. After a solve that did not
   //    converge, Anderson runs for kNewtonCooldownCycles cycles before the
   //    next attempt. After one that did, the run continues with plain cycles
   //    and solves again only when the natural cycle-to-cycle change exceeds
@@ -466,6 +476,17 @@ namespace adsim {
     // of later solves run at settings.reltol times this (1: never tighter).
     // Not serialised.
     double newton_reltol_factor_ = kNewtonTightReltolFactor;
+    // Newton-Krylov: the first cycle (0-based) after which a solve may run.
+    // Not serialised.
+    int newton_first_cycle_ = kNewtonFirstCycle;
+    // Newton-Krylov: the first solve also waits until the natural
+    // cycle-to-cycle change (state-test norm) is at most this (0: no such
+    // rule). Not serialised.
+    double newton_start_change_ = kNewtonStartChange;
+    // Newton-Krylov: the most scratch cycles one solve may run, G(x0), the
+    // Krylov vectors and the line search together (0: no limit). Not
+    // serialised.
+    int newton_max_cycles_ = kNewtonMaxCyclesPerSolve;
 
     // Largest jump, in multiples of the last natural cycle-to-cycle step.
     static constexpr double kMaxStepMultiple = 20.0;
@@ -483,6 +504,8 @@ namespace adsim {
     static constexpr int kNewtonFirstCycle = 3;
     static constexpr int kNewtonMaxIterations = 8;
     static constexpr int kNewtonMaxKrylov = 30;
+    static constexpr int kNewtonMaxCyclesPerSolve = 40;
+    static constexpr double kNewtonStartChange = 0.05;
     static constexpr int kNewtonCooldownCycles = 5;
     static constexpr double kNewtonRetryFactor = 10.0;
     static constexpr double kNewtonTightReltolFactor = 0.01;

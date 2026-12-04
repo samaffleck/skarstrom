@@ -184,6 +184,14 @@ The depth (four earlier steps), the jump spacing and the skip threshold (one hal
 
 Earlier versions skipped every window with $\lvert\mu\rvert > 5$ (a decay rate above 0.83) instead of limiting the jump, and accepted a $\mu$ of either sign. Once a run settled on a slow mode no window passed again (with WENO or van Leer, acceleration stopped after two jumps on the test cycle), and in a drifting-front phase the accepted positive $\mu$ moved the state backwards: Perez 2019 D1 with WENO reached CSS at cycle 250 accelerated against 237 plain.
 
+**Newton–Krylov.** With the method set to *Newton-Krylov*, the solver solves G(x) − x = 0 for the cyclic steady state by Newton's method, with GMRES on finite-difference products J·v, one extra cycle per Krylov vector, run in a scratch copy of the simulation (`AccelerateCyclicSteadyState::AccelerateNewtonKrylov`, `SolveFixedPointNewtonKrylov` in `adsim/solver/newton_krylov.h`). The [Cyclic Steady State](cyclic-steady-state.md#newtonkrylov) page describes it. Two rules keep its extra cycles in check:
+
+1. The first solve runs after the fourth cycle at the earliest, and only when the natural cycle-to-cycle change $\Delta_{\text{state}}$ is at most 0.05 (`kNewtonStartChange`). Further out, the map is too nonlinear for Newton's steps to pay.
+2. One solve runs at most 40 extra cycles (`kNewtonMaxCyclesPerSolve`). GMRES is cut short to leave one cycle for the step, and the solve ends when fewer than two cycles are left. The run jumps to G of the best iterate. A solve that the cap ended counts as not converged, so Anderson runs for five cycles and the next solve runs its cycles at reltol/100.
+
+!!! note "Changed in 0.20"
+    The start rule and the cap. On the decks of the acceleration tests, Newton–Krylov now needs fewer cycles in total (logged plus extra) than no acceleration: Haghpanah 2013 Fig. 5 40 against 96 (97 before), Nguyen 2023 X 94 against 913 (129 before). Perez 2019 A and E are unchanged (34 and 47, against 48 and 164).
+
 ### Convergence of the results
 
 A KPI reported at cyclic steady state carries three numerical errors: the grid, the integrator tolerance and the distance from CSS. The [verification tests](verification.md#convergence-of-cycle-results) measure each one on a synthetic cycle; this section summarises them and gives the grid study of three example decks.
