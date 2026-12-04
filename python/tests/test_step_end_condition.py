@@ -103,14 +103,14 @@ def test_cli_sets_the_condition(tmp_path):
 def test_the_end_cell_point_round_trips_and_watches_the_end_cell(tmp_path):
     sim = _sim()
     base = "step[Evacuation].end_condition"
-    assert sim.get(f"{base}.point") == "face"
+    assert sim.get(f"{base}.point") == 0  # face
     sim.steps["Evacuation"].end_on_pressure(TARGET, location="bottom", point="end_cell")
-    assert sim.get(f"{base}.point") == "end_cell"
+    assert sim.get(f"{base}.point") == 1  # end_cell
     assert "point=" in sk.to_script(sim) and "end_cell" in sk.to_script(sim)
     path = tmp_path / "cell.json"
     sim.save(str(path))
     assert '"Point"' in path.read_text()
-    assert sk.Simulation(str(path)).get(f"{base}.point") == "end_cell"
+    assert sk.Simulation(str(path)).get(f"{base}.point") == 1
 
     result = sim.run(cycles=1)
     assert result.ok, result.message

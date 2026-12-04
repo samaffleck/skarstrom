@@ -228,6 +228,8 @@ namespace adsim {
       EXPECT_NEAR(EndPressure(log, cycle, 1, BoundaryLocation::BOTTOM, EndPressurePoint::FACE), kTarget,
                   1e-6 * kTarget)
           << "cycle " << cycle << ": the evacuation did not stop at its end pressure";
+      // The optimiser's and the studies' output end_pressure_bottom agrees.
+      EXPECT_NEAR(records[1].bottom, kTarget, 1e-6 * kTarget) << "cycle " << cycle;
 
       const double cycle_time = log.sys_data.CycleTime(cycle);
       EXPECT_NEAR(cycle_time, kPressTime + records[1].duration, 1e-9 * cycle_time);
@@ -249,13 +251,13 @@ namespace adsim {
   // END_PRESSURE_NOT_REACHED run-health warning (the status stays complete);
   // one that reaches it gives none.
   TEST_F(StepEndPressureGapsTest, UnreachedEndPressureGivesARunHealthWarning) {
-    constexpr double kP0 = 3.0e5, kPEnd = 1.0e5, kRamp = 60.0, kMaxTime = 5.0;
+    constexpr double kP0 = 3.0e5, kPEnd = 1.0e5, kRamp = 60.0, kMaxTime = 100.0;
     BuildInertBed(10, kP0);
     AddExponentialBlowdown("Blowdown", kMaxTime, kPEnd, kRamp);
     StepEndCondition& end = data.cycle.GetStep("Blowdown").end_condition_;
     end.enabled_ = true;
     end.location_ = BoundaryLocation::TOP;
-    end.pressure_ = 1.5e5;  // reached after ~18 s, and ~14 s from the second cycle's start
+    end.pressure_ = 0.9e5;  // below the boundary's end pressure: never reached
     Configure(2);
     data.settings.css.method_ = CSSMethod::NONE;
 
@@ -272,14 +274,15 @@ namespace adsim {
       EXPECT_EQ(w->step, 0);
       EXPECT_EQ(w->step_name, "Blowdown");
       EXPECT_EQ(w->cycle, 1) << "the warning keeps the last cycle that missed";
-      EXPECT_DOUBLE_EQ(w->threshold, 1.5e5);
-      EXPECT_GT(w->value, 1.5e5) << "the watched pressure at the end is still above the target";
+      EXPECT_DOUBLE_EQ(w->threshold, 0.9e5);
+      EXPECT_GT(w->value, 0.9e5) << "the watched pressure at the end is still above the target";
       EXPECT_NE(w->message.find("2 step ends"), std::string::npos) << w->message;
       EXPECT_FALSE(w->hint.empty());
       EXPECT_FALSE(w->suspects.empty());
     }
 
-    data.cycle.GetStep("Blowdown").step_time_ = 100.0;
+    data.cycle.GetStep("Blowdown").end_condition_.pressure_ = 1.5e5;  // reached after ~18 s
+    data.cycle.number_of_cycles_ = 1;  // the next cycle would start below 1.5e5
     CoupledSolver solver{data};
     ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0);
     for (const auto& x : solver.GetRunHealth().warnings)
