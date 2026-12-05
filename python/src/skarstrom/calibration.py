@@ -51,9 +51,13 @@ __all__ = [
     "CancelToken",
     "Case",
     "DatasetFit",
+    "DegradationFitResult",
+    "DegradationSeries",
     "Estimate",
     "Parameter",
     "calibrate",
+    "evaluate_degradation",
+    "fit_degradation",
 ]
 
 #: A flag that stops a running calibration from any thread (or from a
@@ -774,3 +778,285 @@ def calibrate(
     raw["case_names"] = [names.get(i, f"case {i + 1}") for i in range(len(case_list))]
     raw["case_settings"] = [{"settings": c["settings"], "cycles": c["cycles"]} for c in engine_cases]
     return CalibrationResult(raw, case_list)
+
+
+# ---- degradation (fitting) ---------------------------------------------------
+#
+# Fit a sorbent-degradation mechanism (objects/degradation.h) to ageing data
+# measured at constant conditions, without a bed run: the engine's
+# adsim/solver/degradation_fit.h.
+
+
+@dataclass
+class DegradationSeries:
+    """One ageing series: the remaining capacity fraction a(t) at a constant state.
+
+    Bare numbers are SI (K, Pa, s, mol/kg); pint quantities are converted
+    (``u.Quantity(90, "degC")``, ``np.array(hours) * u.hour``). ``activity`` is
+    a fraction (1 = fresh), not a percentage. ``pressure`` is the total
+    pressure; ``None`` means 1e5 Pa, or the sum of the partial pressures when
+    that is larger. ``loading`` gives q_<C> [mol/kg] for a rate that reads it.
+    ``weight`` is one non-negative weight per point (default 1).
+    """
+
+    temperature: Any
+    time: Any
+    activity: Any
+    partial_pressure: Optional[Dict[str, Any]] = None
+    pressure: Any = None
+    loading: Optional[Dict[str, Any]] = None
+    weight: Any = None
+    initial_activity: float = 1.0
+    name: str = ""
+
+
+def _si_scalar(value: Any, unit: str, what: str) -> Optional[float]:
+    if value is None:
+        return None
+    if units.is_quantity(value):
+        return units._quantity_to(value, unit, what)
+    return float(value)
+
+
+def _si_array(value: Any, unit: str, what: str) -> List[float]:
+    if value is None:
+        return []
+    if units.is_quantity(value):
+        magnitude = np.atleast_1d(np.asarray(value.magnitude, dtype=float))
+        factor = units._quantity_to(1.0 * value.units, unit, what)
+        return [float(v) * factor for v in magnitude]
+    return [float(v) for v in np.atleast_1d(np.asarray(value, dtype=float))]
+
+
+def _activity_array(value: Any, what: str) -> List[float]:
+    if units.is_quantity(value):
+        value = value.to("dimensionless").magnitude
+    return [float(v) for v in np.atleast_1d(np.asarray(value, dtype=float))]
+
+
+def _series_to_engine(item: Any, index: int) -> Dict[str, Any]:
+    if isinstance(item, DegradationSeries):
+        d = {f.name: getattr(item, f.name) for f in fields(item)}
+    elif isinstance(item, dict):
+        known = {f.name for f in fields(DegradationSeries)}
+        unknown = sorted(set(item) - known)
+        if unknown:
+            raise ValueError(f"unknown series field(s) {unknown}; expected some of {sorted(known)}")
+        d = dict(item)
+    else:
+        raise TypeError(f"a degradation series is a DegradationSeries or a dict, got {type(item).__name__}")
+    who = f"series {d.get('name') or index + 1}"
+    for key in ("temperature", "time", "activity"):
+        if d.get(key) is None:
+            raise ValueError(f"{who}: {key} is required")
+    return {
+        "name": str(d.get("name") or ""),
+        "temperature": _si_scalar(d["temperature"], "K", f"{who} temperature"),
+        "pressure": _si_scalar(d.get("pressure"), "Pa", f"{who} pressure"),
+        "partial_pressure": {c: _si_scalar(v, "Pa", f"{who} partial pressure of {c}")
+                             for c, v in (d.get("partial_pressure") or {}).items()},
+        "loading": {c: _si_scalar(v, "mol/kg", f"{who} loading of {c}") for c, v in (d.get("loading") or {}).items()},
+        "time": _si_array(d["time"], "s", f"{who} time"),
+        "activity": _activity_array(d["activity"], f"{who} activity"),
+        "weight": None if d.get("weight") is None else _activity_array(d["weight"], f"{who} weight"),
+        "initial_activity": float(d.get("initial_activity", 1.0)),
+    }
+
+
+def _leaf(name: str) -> str:
+    """The engine's leaf name: ``rate.`` in front of a rate parameter."""
+    return name if name == "activity_order" or name.startswith("rate.") else "rate." + name
+
+
+class DegradationFitResult:
+    """The result of :func:`fit_degradation`.
+
+    ``parameters`` holds every leaf of the fitted mechanism (``activity_order``,
+    ``rate.pre_exp_factor``, ``rate.activation_energy``, ``rate.order[C]``, ...)
+    in the deck's units; ``std_errors`` the one-sigma standard errors of the
+    free ones (NaN when the data do not fix them); ``covariance`` and
+    ``correlation`` are over ``free`` in that order. ``ln_k_ref`` is the
+    well-conditioned form of each fitted pre-exponential factor, ln of the
+    rate constant at ``t_ref``, with ``ln_k_ref_std_error``.
+    """
+
+    def __init__(self, raw: Dict[str, Any], mechanism: Dict[str, Any], series: List[Dict[str, Any]]):
+        self.ok: bool = bool(raw["ok"])
+        self.converged: bool = bool(raw["converged"])
+        self.error: str = raw["error"]
+        self.warning: str = raw["warning"]
+        self.stop_reason: str = raw["stop_reason"]
+        self.parameters: Dict[str, float] = {p["name"]: p["value"] for p in raw["params"]}
+        self.std_errors: Dict[str, float] = {p["name"]: p["std_error"] for p in raw["params"] if not p["fixed"]}
+        self.at_bound: List[str] = [p["name"] for p in raw["params"] if p["at_bound"]]
+        self.free: List[str] = list(raw["free"])
+        self.covariance = np.array(raw["covariance"], dtype=float).reshape(len(self.free), len(self.free))
+        self.correlation = np.array(raw["correlation"], dtype=float).reshape(len(self.free), len(self.free))
+        self.t_ref: float = raw["t_ref"]
+        self.ln_k_ref: Dict[str, float] = dict(raw["ln_k_ref"])
+        self.ln_k_ref_std_error: Dict[str, float] = dict(raw["ln_k_ref_std_error"])
+        self.sse: float = raw["sse"]
+        self.rmse: float = raw["rmse"]
+        self.r2: float = raw["r2"]
+        self.n: int = raw["n"]
+        self.dof: int = raw["dof"]
+        self.evaluations: int = raw["evaluations"]
+        self.kind: str = mechanism["kind"]
+        self.basis: str = mechanism["basis"]
+        self.target: str = mechanism["target"]
+        self.expression: Optional[str] = mechanism.get("expression")
+        #: One dict per series: name, time [s], activity (measured), fit, residual (fit - measured), rmse.
+        self.series: List[Dict[str, Any]] = []
+        for s, f in zip(series, raw["series"]):
+            self.series.append({"name": s["name"], "time": np.asarray(s["time"]), "activity": np.asarray(s["activity"]),
+                                "fit": np.asarray(f["fit"]), "residual": np.asarray(f["residual"]), "rmse": f["rmse"]})
+
+    def mechanism(self) -> Dict[str, Any]:
+        """The fitted mechanism as a spec: kind, basis, target, expression and every value."""
+        return {"kind": self.kind, "basis": self.basis, "target": self.target,
+                "expression": self.expression, "values": dict(self.parameters)}
+
+    def predict(self, data: Sequence[Any]) -> List[np.ndarray]:
+        """The fitted model's activity at each point of each series of ``data``."""
+        return evaluate_degradation(data, **{k: v for k, v in self.mechanism().items()})
+
+    def table(self) -> str:
+        """The parameters, their standard errors and the fit, as text."""
+        from .cli import _fmt
+
+        rows = []
+        for name, value in self.parameters.items():
+            free = name in self.std_errors
+            se = self.std_errors.get(name, math.nan)
+            rel = f"{100 * se / abs(value):.3g} %" if free and math.isfinite(se) and value != 0 else ""
+            flag = "at bound" if name in self.at_bound else ""
+            rows.append([name, _fmt(value), _fmt(se) if free else "held", rel, flag])
+        header = ["parameter", "value", "std error", "rel.", ""]
+        widths = [max(len(h), *(len(r[i]) for r in rows)) for i, h in enumerate(header)]
+        lines = ["  ".join(h.ljust(w) for h, w in zip(header, widths)).rstrip(),
+                 "  ".join("-" * w for w in widths).rstrip()]
+        lines += ["  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip() for r in rows]
+        for name, v in self.ln_k_ref.items():
+            lines.append(f"ln k_ref of {name} at {self.t_ref:g} K: {_fmt(v)} +/- "
+                         f"{_fmt(self.ln_k_ref_std_error.get(name, math.nan))}")
+        lines.append(f"n = {self.n}, dof = {self.dof}, RMSE = {_fmt(self.rmse)}, R2 = {self.r2:.6f}, "
+                     f"evaluations = {self.evaluations}")
+        lines.append(self.stop_reason)
+        if self.warning:
+            lines.append("warning: " + self.warning)
+        return "\n".join(lines)
+
+    def __repr__(self) -> str:
+        if not self.ok:
+            return f"DegradationFitResult(ok=False, error={self.error!r})"
+        values = ", ".join(f"{k}={self.parameters[k]:.6g}" for k in self.free)
+        return f"DegradationFitResult({values}, rmse={self.rmse:.3g}, r2={self.r2:.6f})"
+
+
+def _mechanism_spec(kind: str, basis: str, target: str, expression: Optional[str], values: Optional[Dict[str, float]],
+                    orders: Optional[Dict[str, float]], activity_order: Optional[float]) -> Dict[str, Any]:
+    if basis not in ("partial_pressure", "concentration"):
+        raise ValueError(f"unknown rate basis {basis!r}; expected 'partial_pressure' or 'concentration'")
+    held: Dict[str, float] = {}
+    for c, n in (orders or {}).items():
+        held[_leaf(f"order[{c}]")] = float(n)
+    if activity_order is not None:
+        held["activity_order"] = float(activity_order)
+    for k, v in (values or {}).items():
+        held[_leaf(k)] = float(v)
+    return {"kind": kind, "basis": basis, "target": target or "*", "expression": expression, "values": held}
+
+
+def evaluate_degradation(
+    data: Sequence[Any],
+    kind: str = "power_law",
+    *,
+    values: Optional[Dict[str, float]] = None,
+    orders: Optional[Dict[str, float]] = None,
+    activity_order: Optional[float] = None,
+    basis: str = "partial_pressure",
+    target: str = "*",
+    expression: Optional[str] = None,
+) -> List[np.ndarray]:
+    """The activity a(t) of a degradation mechanism at each point of each series.
+
+    ``data`` and the mechanism arguments are as in :func:`fit_degradation`
+    (``activity`` may be left out of a series). Uses the engine's
+    ``ActivityAtConstantState``.
+    """
+    series = []
+    for i, item in enumerate(data):
+        d = dict(item) if isinstance(item, dict) else {f.name: getattr(item, f.name) for f in fields(item)}
+        if d.get("activity") is None:
+            d["activity"] = np.ones(len(_si_array(d.get("time"), "s", "time")))
+        series.append(_series_to_engine(d, i))
+    spec = _mechanism_spec(kind, basis, target, expression, values, orders, activity_order)
+    return list(_core.evaluate_degradation(series, spec))
+
+
+def fit_degradation(
+    data: Sequence[Any],
+    kind: str = "power_law",
+    *,
+    free: Sequence[str] = ("pre_exp_factor", "activation_energy"),
+    orders: Optional[Dict[str, float]] = None,
+    activity_order: Optional[float] = None,
+    values: Optional[Dict[str, float]] = None,
+    initial: Optional[Dict[str, float]] = None,
+    bounds: Optional[Dict[str, Tuple[float, float]]] = None,
+    log_scale: Sequence[str] = (),
+    basis: str = "partial_pressure",
+    target: str = "*",
+    expression: Optional[str] = None,
+    t_ref: Optional[float] = None,
+    max_global_evals: int = 0,
+    max_local_evals: int = 4000,
+    activity_tolerance: float = 0.05,
+) -> DegradationFitResult:
+    """Fit a degradation mechanism to ageing data measured at constant conditions.
+
+    ``data`` is a list of series (:class:`DegradationSeries` or dicts with the
+    same fields): the remaining capacity fraction ``activity`` against
+    ``time`` at a stated ``temperature`` and ``partial_pressure`` (several
+    series at different temperatures and partial pressures identify the
+    activation energy and the orders). No bed is run: each point is the
+    engine's ``ActivityAtConstantState`` for one mechanism.
+
+    The mechanism: ``kind`` (``power_law``, ``lhhw`` irreversible, or
+    ``expression`` with ``expression``), ``basis``, ``target`` (``"*"`` or a
+    component), the reaction ``orders`` ({component: n}), the
+    ``activity_order`` n_a and any other held ``values`` (leaf: value). The
+    parameters in ``free`` are fitted; the leaf names are ``pre_exp_factor``,
+    ``activation_energy``, ``order[C]``, ``activity_order`` and the LHHW
+    ``denominator[k]...`` leaves. ``initial``, ``bounds`` and ``log_scale``
+    override the defaults per free parameter. A pre-exponential factor is
+    searched as ln k_ref, its rate constant at the reference temperature
+    ``t_ref`` (default: the mean series temperature), so its ``bounds``
+    bound k_ref, not A. Activation energies default to 0..300 kJ/mol,
+    orders to 0..3 and the activity order to 0..4.
+
+    All values are in the deck's units: on the partial-pressure basis a
+    power-law A is in 1/(s bar^n). Returns a :class:`DegradationFitResult`;
+    check ``result.ok``, ``result.error`` and ``result.warning``.
+    """
+    if isinstance(free, str):
+        free = [free]
+    series = [_series_to_engine(item, i) for i, item in enumerate(data)]
+    spec = _mechanism_spec(kind, basis, target, expression, values, orders, activity_order)
+    free_leaves = [_leaf(n) for n in free]
+    for group, label in ((initial or {}, "initial"), (bounds or {}, "bounds"), ({n: 0 for n in log_scale}, "log_scale")):
+        for k in group:
+            if _leaf(k) not in free_leaves:
+                raise ValueError(f"{label} names {k!r}, which is not in free {list(free)}")
+    initial_l = {_leaf(k): float(v) for k, v in (initial or {}).items()}
+    bounds_l = {_leaf(k): (float(v[0]), float(v[1])) for k, v in (bounds or {}).items()}
+    log_l = {_leaf(k) for k in log_scale}
+    free_specs = []
+    for leaf in free_leaves:
+        lo, hi = bounds_l.get(leaf, (None, None))
+        free_specs.append({"name": leaf, "initial": initial_l.get(leaf), "lower": lo, "upper": hi,
+                           "log_scale": leaf in log_l})
+    options = {"max_global_evals": max_global_evals, "max_local_evals": max_local_evals,
+               "t_ref": t_ref, "activity_tolerance": activity_tolerance}
+    raw = _core.fit_degradation(series, spec, free_specs, options)
+    return DegradationFitResult(raw, spec, series)

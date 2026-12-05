@@ -102,3 +102,44 @@ sim.save("my_deck_fitted.json")
 ```
 
 Only the isotherm is fitted. The **heat of adsorption** used by the [energy balance](energy-balance.md) is a separate adsorbent property (`adsorbent[<id>].heat_of_adsorption[<component>]`); set it from the fitted energy or from a calorimetric value.
+
+## Fitting degradation parameters
+
+!!! note "New in 0.20"
+    `skarstrom.calibration.fit_degradation`, `evaluate_degradation` and `DegradationSeries`; in C++, `adsim::degfit::Fit` (`adsim/solver/degradation_fit.h`).
+
+A sorbent degradation mechanism (`adsim/objects/degradation.h`) lowers the activity $a$ (the remaining capacity fraction, 1 when fresh) as $\mathrm{d}a/\mathrm{d}t = -r(T, p, q)\,a^{n_a}$. Ageing experiments (TGA cycling, oven ageing) measure $a(t)$ of a sample held at a constant temperature and gas composition, often for several temperatures and oxygen partial pressures. `fit_degradation` fits the mechanism's parameters to such data without a bed run: each point is the engine's `ActivityAtConstantState` for one mechanism, the closed form $a = a_0 \exp(-K t)$ for $n_a = 1$ (and its analogue for other $n_a$), with $K = r(T, p, q)$.
+
+Each **series** gives a `temperature`, the `partial_pressure` of each component (and the total `pressure`, default 1 bar), the `time` of each point and the measured `activity` (a fraction, not a percentage). Bare numbers are SI; pint quantities are converted. A rate that reads loadings takes `loading={"C": q}` [mol/kg]. `weight=` gives a weight per point, and `initial_activity=` the activity at $t = 0$.
+
+The example makes synthetic data for an oxidative power law, $r = A \exp(-E/(RT))\,p_{\mathrm{O_2}}^{1}$ with $A$ in 1/(s bar), at four temperatures and two oxygen levels, and fits $A$, $E$ and the oxygen order:
+
+```python
+from skarstrom import calibration as cal
+from skarstrom import ureg as u
+
+hours = np.arange(0, 73, 6)
+data = []
+for t_c in (50, 70, 90, 110):
+    for y_o2 in (0.12, 0.21):
+        data.append(cal.DegradationSeries(name=f"{t_c} C, {y_o2:.0%} O2",
+                                          temperature=u.Quantity(t_c, "degC"),
+                                          partial_pressure={"Oxygen": y_o2 * 1e5},
+                                          time=hours * u.hour, activity=None))
+truth = cal.evaluate_degradation(data, "power_law", orders={"Oxygen": 1},
+                                 values={"pre_exp_factor": 6414.86, "activation_energy": 61500})
+rng = np.random.default_rng(1)
+for series, a in zip(data, truth):
+    series.activity = np.clip(a + rng.normal(0, 0.005, a.size), 0, 1)
+
+fit = cal.fit_degradation(data, "power_law", orders={"Oxygen": 1},
+                          free=["pre_exp_factor", "activation_energy", "order[Oxygen]"])
+print(fit.table())
+fit.parameters["rate.activation_energy"], fit.std_errors["rate.activation_energy"]
+```
+
+- **Parameters.** The names are the mechanism's leaves: `pre_exp_factor`, `activation_energy`, `order[C]`, `activity_order`, and for `kind="lhhw"` the `denominator[k]...` leaves. The parameters not in `free` are held at `orders=`, `activity_order=` and `values=` (else at the engine defaults: $A = 1$, $E = 0$, $n_a = 1$). `kind="expression"` takes the formula in `expression=`; its free parameter can only be `activity_order`.
+- **Conditioning.** $A$ and $E$ are almost fully correlated over a narrow temperature range. The fit therefore searches $\ln k_{\mathrm{ref}}$, with $k_{\mathrm{ref}} = A \exp(-E/(R T_{\mathrm{ref}}))$ at the mean series temperature `t_ref`, and reports the deck's $A$ and $E$ plus `ln_k_ref` with its standard error. The `bounds=` of a pre-exponential factor bound $k_{\mathrm{ref}}$, not $A$. The defaults are 0 to 300 kJ/mol for $E$, 0 to 3 for an order and 0 to 4 for $n_a$.
+- **Identifiability.** A free activation energy needs series at two or more temperatures, and a free order of component C series at two or more partial pressures of C; the fit refuses otherwise.
+- **Solver and result.** The same two stages as the isotherm fitter (global MaxLIPO, then bounded Levenberg–Marquardt) on $\sum_k w_k (a_{\mathrm{model}} - a_k)^2$. The result has `ok`, `error`, `warning`, `converged` and `stop_reason`; `parameters` (every leaf), `std_errors`, `covariance` and `correlation` (over `free`, in the deck's units); `rmse` and `r2` of the unweighted residuals; and per series the model `fit` and `residual`. `fit.predict(data)` evaluates the fitted mechanism at other conditions.
+- **Data checks.** An activity outside $[0, 1]$ is refused (above 1 by more than `activity_tolerance=`, default 0.05, which allows a little scatter of the first points), as are an empty series, mismatched lengths and a negative time.
