@@ -376,10 +376,58 @@ namespace adsim {
             reactions.PushBack(rv, a_);
           }
           Set(v, "reactions", std::move(reactions), a_);
+          // Sorbent degradation: only for an adsorbent that has a block, so
+          // the view of a deck without one is unchanged.
+          if (!ads.degradation_.Empty()) Set(v, "degradation", DegradationBlock(ads, ap), a_);
           Set(v, "values", Values(ap + "."), a_);
           list.PushBack(v, a_);
         }
         return list;
+      }
+
+      // An adsorbent's degradation block: its mechanisms (id, name, target,
+      // rate kind, basis, LHHW denominators, values under
+      // adsorbent[A].degradation[M].) and its initial activities (values
+      // under adsorbent[A].degradation., leaves initial_activity[T]).
+      Value DegradationBlock(Adsorbent& ads, const std::string& ap) {
+        namespace b = build;
+        Value dv(rapidjson::kObjectType);
+        Value mechanisms(rapidjson::kArrayType);
+        for (auto& m : ads.degradation_.mechanisms_) {
+          Value mv(rapidjson::kObjectType);
+          SetInt(mv, "id", static_cast<long long>(m.id_), a_);
+          Set(mv, "name", m.name_, a_);
+          Set(mv, "target", m.target_, a_);
+          Set(mv, "kind", m.rate_ ? std::string(ReactionRateKindString(m.rate_->GetType())) : std::string("none"), a_);
+          Set(mv, "basis", KindName(b::ReactionBasisKinds(), static_cast<int>(m.basis_)), a_);
+          const std::string mp = ap + ".degradation[" + std::to_string(m.id_) + "].";
+          Value dens(rapidjson::kArrayType);
+          if (const auto* l = m.rate_ ? dynamic_cast<const LhhwRate*>(m.rate_.get()) : nullptr) {
+            for (size_t k = 0; k < l->denominators_.size(); ++k) {
+              const std::string dp = mp + "rate.denominator[" + std::to_string(k + 1) + "].";
+              Value den(rapidjson::kObjectType);
+              SetInt(den, "index", static_cast<long long>(k + 1), a_);
+              Value terms(rapidjson::kArrayType);
+              for (size_t j = 0; j < l->denominators_[k].adsorption_.size(); ++j) {
+                Value tv(rapidjson::kObjectType);
+                SetInt(tv, "index", static_cast<long long>(j + 1), a_);
+                Set(tv, "values", Values(dp + "adsorption[" + std::to_string(j + 1) + "]."), a_);
+                terms.PushBack(tv, a_);
+              }
+              Value dvals(rapidjson::kArrayType);
+              for (const auto* p : pool_.Claim(dp + "exponent")) dvals.PushBack(ParameterValue(*p, dp, a_), a_);
+              Set(den, "values", std::move(dvals), a_);
+              Set(den, "terms", std::move(terms), a_);
+              dens.PushBack(den, a_);
+            }
+          }
+          Set(mv, "denominators", std::move(dens), a_);
+          Set(mv, "values", Values(mp), a_);
+          mechanisms.PushBack(mv, a_);
+        }
+        Set(dv, "mechanisms", std::move(mechanisms), a_);
+        Set(dv, "initial_activity", Values(ap + ".degradation.initial_activity["), a_);
+        return dv;
       }
 
       Value Layers() {
@@ -998,6 +1046,28 @@ namespace adsim {
         "mixing_rule": {"type": "string", "enum": @MIXING_RULE@},
         "components": {"type": "array", "items": {"$ref": "#/definitions/AdsorbentComponent"}},
         "reactions": {"type": "array", "items": {"$ref": "#/definitions/Reaction"}},
+        "degradation": {"$ref": "#/definitions/Degradation"},
+        "values": {"$ref": "#/definitions/ValueList"}
+      }
+    },
+    "Degradation": {
+      "type": "object", "additionalProperties": false, "required": ["mechanisms", "initial_activity"],
+      "description": "present only for an adsorbent with a degradation block",
+      "properties": {
+        "mechanisms": {"type": "array", "items": {"$ref": "#/definitions/DegradationMechanism"}},
+        "initial_activity": {"$ref": "#/definitions/ValueList"}
+      }
+    },
+    "DegradationMechanism": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "name", "target", "kind", "basis", "denominators", "values"],
+      "properties": {
+        "id": {"type": "integer"},
+        "name": {"type": "string"},
+        "target": {"type": "string", "description": "\"*\" (the whole adsorbent) or a component"},
+        "kind": {"type": "string", "enum": @DEGRADATION_RATE@},
+        "basis": {"type": "string", "enum": @REACTION_BASIS@},
+        "denominators": {"type": "array", "items": {"$ref": "#/definitions/LhhwDenominator"}},
         "values": {"$ref": "#/definitions/ValueList"}
       }
     },
@@ -1276,6 +1346,7 @@ namespace adsim {
       {"@CAPACITY_FACTOR_MODE@", JsonList(std::vector<std::string>(std::begin(CapacityFactorModeList), std::end(CapacityFactorModeList)), true)},
       {"@RATE_PRESET@", JsonList([] { auto t = b::RateCoefficientPresets(); t.push_back("custom"); return t; }(), true)},
       {"@REACTION_RATE@", JsonList(b::ReactionRateKinds())},
+      {"@DEGRADATION_RATE@", JsonList(b::DegradationRateKinds())},
       {"@REACTION_BASIS@", JsonList(b::ReactionBasisKinds())},
       {"@EFFECTIVENESS@", JsonList(b::EffectivenessKinds())},
       {"@MIXING_RULE@", JsonList(b::MixingRuleKinds())},

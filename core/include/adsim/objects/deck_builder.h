@@ -28,6 +28,8 @@
 //                        (ReactionRateKindString, equations/reaction_kinds.h)
 //   reaction basis       "partial_pressure", "concentration"
 //   effectiveness        "constant", "thiele"
+//   degradation rate     "power_law", "lhhw", "expression" (the reaction rate
+//                        kinds that can describe degradation)
 //   momentum             "kozeny_carman", "ergun", "blake_kozeny"
 //   film correlation     "wakao_funazkri", "gunn", "ranz_marshall"
 //   dispersion           "constant", "ruthven"
@@ -184,6 +186,26 @@ void RemoveReaction(UserData& data, AdsorbentID solid, ReactionID reaction);
 std::vector<std::string> ReactionRateKinds();
 const std::vector<std::string>& ReactionBasisKinds();
 const std::vector<std::string>& EffectivenessKinds();
+
+// ---- sorbent degradation (objects/degradation.h) ------------------------------------
+// A degradation mechanism on adsorbent `adsorbent` that lowers the activity of
+// `target` ("*", the whole adsorbent, or a component) with a rate law of
+// `kind` (DegradationRateKinds) at its defaults. Returns its ID. Target, kind,
+// orders and the LHHW structure are structure (these functions and the
+// deck_edit.h cascades); every value goes through the registry
+// (adsorbent[ID].degradation[ID].*, adsorbent[ID].degradation.initial_activity[T]).
+std::size_t AddDegradationMechanism(UserData& data, AdsorbentID adsorbent, const std::string& name,
+                                    const std::string& target = "*", const std::string& kind = "power_law");
+// A new rate law of `kind`; parameters the new layout shares keep their values.
+void SetDegradationKind(UserData& data, AdsorbentID adsorbent, std::size_t mechanism, const std::string& kind);
+void SetDegradationTarget(UserData& data, AdsorbentID adsorbent, std::size_t mechanism, const std::string& target);
+// The orders of the rate law (component -> order); replaces the ones it had.
+void SetDegradationOrders(UserData& data, AdsorbentID adsorbent, std::size_t mechanism,
+                          const std::map<std::string, double>& orders);
+// The activity of `target` at the start of a run, in (0, 1].
+void SetInitialActivity(UserData& data, AdsorbentID adsorbent, const std::string& target, double activity);
+void RemoveDegradationMechanism(UserData& data, AdsorbentID adsorbent, std::size_t mechanism);
+const std::vector<std::string>& DegradationRateKinds();
 
 // ---- column ---------------------------------------------------------------------
 void SetBedShape(UserData& data, const std::string& kind);

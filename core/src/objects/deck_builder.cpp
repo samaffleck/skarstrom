@@ -548,6 +548,79 @@ void RemoveReaction(UserData& data, AdsorbentID solid, ReactionID reaction) {
   source.SyncReferenceCapacities();
 }
 
+// ---- sorbent degradation -------------------------------------------------------------
+
+namespace {
+ReactionRateType DegradationKind(const std::string& kind) {
+  KindIndex(DegradationRateKinds(), kind, "degradation rate");  // throws for another kind
+  ReactionRateType t{};
+  ReactionRateKindFromString(kind, t);
+  return t;
+}
+
+void Check(bool ok, const std::string& err) {
+  if (!ok) throw std::invalid_argument(err);
+}
+}  // namespace
+
+const std::vector<std::string>& DegradationRateKinds() {
+  static const std::vector<std::string> k{"power_law", "lhhw", "expression"};
+  return k;
+}
+
+std::size_t AddDegradationMechanism(UserData& data, AdsorbentID adsorbent, const std::string& name,
+                                    const std::string& target, const std::string& kind) {
+  const ReactionRateType t = DegradationKind(kind);
+  std::size_t id = 0;
+  std::string err;
+  Check(adsim::AddDegradationMechanism(data, adsorbent, name, target, t, id, err), err);
+  return id;
+}
+
+void SetDegradationKind(UserData& data, AdsorbentID adsorbent, std::size_t mechanism, const std::string& kind) {
+  const ReactionRateType t = DegradationKind(kind);
+  std::string err;
+  Check(adsim::SetDegradationRateKind(data, adsorbent, mechanism, t, err), err);
+}
+
+void SetDegradationTarget(UserData& data, AdsorbentID adsorbent, std::size_t mechanism, const std::string& target) {
+  std::string err;
+  Check(adsim::SetDegradationTarget(data, adsorbent, mechanism, target, err), err);
+}
+
+void SetDegradationOrders(UserData& data, AdsorbentID adsorbent, std::size_t mechanism,
+                          const std::map<std::string, double>& orders) {
+  std::string err;
+  // Check every entry before changing anything.
+  for (const auto& [c, n] : orders) {
+    CheckComponent(data, c);
+    if (!std::isfinite(n)) throw std::invalid_argument("the order of " + c + " is not finite");
+  }
+  Adsorbent& ads = GetAdsorbent(data, adsorbent);
+  DegradationMechanism* m = ads.degradation_.Find(mechanism);
+  if (!m)
+    throw std::invalid_argument("no degradation mechanism with ID " + std::to_string(mechanism) + " on adsorbent '" +
+                                ads.name_ + "'");
+  if (m->rate_ && m->rate_->GetType() == ReactionRateType::Expression && !orders.empty())
+    throw std::invalid_argument("degradation mechanism '" + m->name_ +
+                                "' uses an expression rate, which has no orders");
+  std::vector<std::string> old;
+  for (auto& [leaf, param] : ReactionRateFields(m->rate_.get()))
+    if (leaf.rfind("order[", 0) == 0) old.push_back(leaf.substr(6, leaf.size() - 7));
+  for (const auto& c : old) Check(adsim::RemoveDegradationOrder(data, adsorbent, mechanism, c, err), err);
+  for (const auto& [c, n] : orders) Check(adsim::SetDegradationOrder(data, adsorbent, mechanism, c, n, err), err);
+}
+
+void SetInitialActivity(UserData& data, AdsorbentID adsorbent, const std::string& target, double activity) {
+  std::string err;
+  Check(adsim::SetDegradationInitialActivity(data, adsorbent, target, activity, err), err);
+}
+
+void RemoveDegradationMechanism(UserData& data, AdsorbentID adsorbent, std::size_t mechanism) {
+  std::string err;
+  Check(adsim::RemoveDegradationMechanism(data, adsorbent, mechanism, err), err);
+}
+
 // ---- column -------------------------------------------------------------------------------
 
 void SetBedShape(UserData& data, const std::string& kind) {

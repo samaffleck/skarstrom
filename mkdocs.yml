@@ -85,6 +85,7 @@ nav:
       - Isotherms: isotherms.md
       - Kinetic Models: kinetic-models.md
       - Reactions: reactions.md
+      - Sorbent Degradation: degradation.md
       - Mixed Adsorbent Layers: mixed-layers.md
       - Transport Correlations: transport-correlations.md
       - Equation of State: equation-of-state.md
