@@ -132,7 +132,7 @@ def build(case: str) -> sk.Simulation:
         void.resistance_coefficient = 0 * u.Pa * u.s / u.m
     sim.wall.set_material("ss316l", density=7800 * u.kg / u.m**3, heat_capacity=502 * u.J / (u.kg * u.K),
                           thermal_conductivity=16 * u.W / (u.m * u.K))
-    sim.wall.thickness = 3.1 * u.mm
+    sim.wall.thickness = 0.0031 * u.m   # 3.1 mm (3.1 * u.mm converts to 0.0031000000000000003)
     sim.wall.set_boundary("fixed", fixed_temperature=298 * u.K)     # SI Table S2: wall ends at T_a
 
     layer = sim.add_layer("13X", composition={"13X": 1.0}, momentum="kozeny_carman",

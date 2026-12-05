@@ -20,6 +20,7 @@
 #include <limits>
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "adsim/solver/kpi_config.h"
@@ -80,6 +81,32 @@ namespace adsim {
     double trapezoid_energy_consumption = std::numeric_limits<double>::quiet_NaN();
     double trapezoid_production_rate = std::numeric_limits<double>::quiet_NaN();
 
+    // ---- Breakthrough KPIs (liquid decks; NaN on a gas deck) ----------------
+    // bed_volumes_treated: the liquid fed over the cycle in bed volumes,
+    // BV = V_feed / V_bed, with V_feed = int n_in v(T, P) dt over the KPI feed
+    // endpoints (the inflow, at each logged sample's temperature and
+    // pressure, from the liquid EOS) and V_bed the packed bed's volume
+    // (PackedBedVolume). The quadrature value scales each feed endpoint's
+    // trapezoid volume to its quadrature moles in (the flow-weighted mean
+    // molar volume of the samples times the quadrature moles); the trapezoid
+    // value is the trapezoid itself.
+    // bv10, bv50: the bed volumes fed, counted from the start of the cycle,
+    // when the component's outlet c_i / c_i,feed (= x_out / x_feed: the
+    // liquid's C does not depend on composition) first reaches 0.1 and 0.5 at
+    // a KPI product endpoint. A crossing, not an integral: linear
+    // interpolation between the logged samples, so its precision follows the
+    // log interval. x_feed is the component's share of the moles fed through
+    // the feed endpoints. NaN when not reached in the cycle.
+    // carbon_use_rate: m_solid / (BV_x V_bed) [kg/m3], the adsorbent spent
+    // per volume of liquid treated to the breakthrough fraction x
+    // (KPIConfig::breakthrough_fraction, default 0.1); m_solid the sum over
+    // the layers of rho_b V. NaN when BV_x is not reached.
+    double bed_volumes_treated = std::numeric_limits<double>::quiet_NaN();            // [-]
+    double trapezoid_bed_volumes_treated = std::numeric_limits<double>::quiet_NaN();  // [-]
+    double bv10 = std::numeric_limits<double>::quiet_NaN();                           // [-]
+    double bv50 = std::numeric_limits<double>::quiet_NaN();                           // [-]
+    double carbon_use_rate = std::numeric_limits<double>::quiet_NaN();                // [kg/m3]
+
     // Cycle mole balance of the component [-]: (moles that entered through
     // every endpoint of every step, net, minus the change of the column's gas
     // and adsorbed inventory over the cycle) over the moles that entered,
@@ -88,6 +115,28 @@ namespace adsim {
     // (the inventory is recorded with them).
     double mass_balance_error = std::numeric_limits<double>::quiet_NaN();
     double trapezoid_mass_balance_error = std::numeric_limits<double>::quiet_NaN();
+
+    // Cycle energy balance of the column, bed plus wall (CycleEnergyBalance):
+    // (net enthalpy in through the endpoints + heat exchanged + conversions
+    // inside the column - change of stored energy) over the energy scale [-],
+    // with the endpoint enthalpy from the quadratures (energy_balance_error)
+    // or from the trapezoid over the logged samples. Not per component: the
+    // same on every record of the cycle. Zero for an exactly conservative
+    // integration; NaN without the quadratures, in an isothermal run and for a
+    // deck with reactions. The terms [J], from the quadratures: enthalpy that
+    // entered and left through the endpoints (relative to
+    // kEnergyReferenceTemperature, kpi_quadrature.h), the heat into the column
+    // (energy sources, heating medium, surroundings, wall ends), the
+    // conversion terms (heats of adsorption and condensation released, with
+    // the sensible enthalpy the moles carry between the phases) and the change
+    // of the stored energy over the cycle.
+    double energy_balance_error = std::numeric_limits<double>::quiet_NaN();
+    double trapezoid_energy_balance_error = std::numeric_limits<double>::quiet_NaN();
+    double energy_in = std::numeric_limits<double>::quiet_NaN();             // [J]
+    double energy_out = std::numeric_limits<double>::quiet_NaN();            // [J]
+    double heat_exchanged = std::numeric_limits<double>::quiet_NaN();        // [J]
+    double energy_conversion = std::numeric_limits<double>::quiet_NaN();     // [J]
+    double energy_stored_change = std::numeric_limits<double>::quiet_NaN();  // [J]
 
     // Uncounted inflow diagnostic: moles of the component that entered the
     // bed over the cycle (gross inflow) through external endpoints that are
@@ -131,6 +180,25 @@ namespace adsim {
     double peak_temperature_time = std::numeric_limits<double>::quiet_NaN();      // [s]
   };
 
+  // One per-cycle KPI of a KPIRecord that can be named from outside the
+  // engine: a sensitivity or optimiser output ("Component.kpi") and the
+  // observable of an experimental dataset. `unit` is its SI unit as the unit
+  // parser reads it. The space-time yield is in kg/(kg*s) on the catalyst
+  // mass basis (the default) and in kg/(m3*s) on the bed-volume basis; a
+  // record gives its basis in `space_time_yield_unit`.
+  struct KPIField {
+    const char* name;
+    double KPIRecord::*field;
+    const char* unit;
+  };
+
+  // Every named KPI, in a fixed order. sensitivity::KPINames() and the KPI
+  // observables of experimental data are derived from this one list.
+  const std::vector<KPIField>& KPIFields();
+
+  // The entry named `name`, or nullptr.
+  const KPIField* FindKPIField(std::string_view name);
+
   // Highest bed temperature of one logged cycle: the fluid temperature (the
   // solid temperature in an LTNE run) over the packed cells and every logged
   // point of every step. NaN fields when the cycle is not logged.
@@ -142,20 +210,98 @@ namespace adsim {
   PeakTemperature CyclePeakTemperature(const EquationLog& eq_log, int cycle);
 
   enum class KPIIntegration;
+  class KPIParams;
+
+  // The breakthrough KPIs of one component at one logged cycle (the KPIRecord
+  // fields of the same names; see there). All NaN on a gas deck or when the
+  // component's KPI configuration is incomplete.
+  struct BreakthroughKPIs {
+    double bed_volumes_treated = std::numeric_limits<double>::quiet_NaN();
+    double trapezoid_bed_volumes_treated = std::numeric_limits<double>::quiet_NaN();
+    double bv10 = std::numeric_limits<double>::quiet_NaN();
+    double bv50 = std::numeric_limits<double>::quiet_NaN();
+    double bv_breakthrough = std::numeric_limits<double>::quiet_NaN();  // at `breakthrough_fraction`
+    double carbon_use_rate = std::numeric_limits<double>::quiet_NaN();
+  };
+  BreakthroughKPIs ComputeBreakthroughKPIs(const KPIParams& params, double breakthrough_fraction);
   // Cycle mole balance of one component at one logged cycle [-]
   // (KPIRecord::mass_balance_error): the net moles that entered through every
   // endpoint of every step, plus the moles the reactions made in the bed
   // (EquationLog::ReactionGeneration; 0 without reactions), minus the change
-  // of the column inventory over the cycle, over the moles that entered. NaN when the cycle's step balances
+  // of the column inventory over the cycle, over the moles supplied: those
+  // that entered plus those the reactions made (a reactant's net generation
+  // is negative and adds nothing). NaN when the cycle's step balances
   // (recorded with the KPI quadratures) or a stream log are missing, or when
-  // the component's inflow is round-off (below 1e-12 of the column inventory).
+  // the moles supplied are at or below CycleBalanceFloor (round-off).
   // `integration` picks the endpoint integrals (kpis.h: QUADRATURE, which
   // falls back to the trapezoid per endpoint, or TRAPEZOID).
   double CycleMassBalanceError(const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
                                const std::string& component, KPIIntegration integration);
+  // The moles supplied [mol] at or below which a component's cycle balance
+  // is round-off, and CycleMassBalanceError gives NaN:
+  //  * kCycleBalanceInventoryFloor of the column inventory at the start of
+  //    the cycle (all components, gas and adsorbed). This is the rule of a
+  //    gas deck, and of a liquid deck with trace scaling off.
+  //  * On a liquid deck, a component with a reference mole fraction x_ref
+  //    (SystemData::reference_mole_fraction, Equations::ScaleTraceTolerances)
+  //    uses kCycleBalanceTraceFloor * x_ref * the moles of all components
+  //    that entered over the cycle, if that is smaller: a trace solute is
+  //    checked against its own scale, not the solvent's.
+  inline constexpr double kCycleBalanceInventoryFloor = 1e-12;
+  inline constexpr double kCycleBalanceTraceFloor = 1e-6;
+  double CycleBalanceFloor(const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
+                           const std::string& component, double inventory);
+  // The trace part of that floor on plain numbers: kCycleBalanceTraceFloor *
+  // x_ref * total_entered [mol], where total_entered is the moles of all
+  // components that entered over the cycle. NaN when x_ref is not a positive
+  // finite number (no trace reference). The per-component CSS balance
+  // (CyclicSteadyState::NegligibleThroughput) uses the same rule.
+  double TraceBalanceFloor(double reference_mole_fraction, double total_entered);
   // With the default integration (the quadratures).
   double CycleMassBalanceError(const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
                                const std::string& component);
+
+  // Cycle energy balance of one logged cycle (KPIRecord::energy_balance_error).
+  // The control volume is the bed plus the wall. Over the cycle's steps, from
+  // the step balances (StepBalance, kpi_quadrature.h):
+  //   in, out     endpoint enthalpy, sum_c n_c (h_c(T) - h_c(T_ref)) entering
+  //               and leaving, at the stream-side temperature
+  //   heat        energy sources + heating medium (jacket and internal
+  //               exchanger) + surroundings + conduction through the wall ends
+  //   conversion  heat of adsorption and of condensation released (the
+  //               energy balances' own source terms) plus the sensible
+  //               enthalpy the transferred moles carry from the gas to the
+  //               adsorbed phase or the liquid
+  //   stored      ColumnEnergy at the end of the last step minus that at the
+  //               start of the first
+  //   error = (in - out + heat + conversion - stored) / scale,
+  //   scale = gross endpoint enthalpy + gross heat (each heat and conversion
+  //           term's cell magnitudes) + |stored|
+  // NaN when a step balance or its energy terms are missing (no
+  // quadratures, a failed step), in an isothermal run, for a deck with
+  // reactions, and when the scale is round-off (below 1e-12 of the stored
+  // energy's magnitude). `integration` picks the endpoint enthalpy (the
+  // quadratures, or the trapezoid over the logged samples); the heat and
+  // conversion terms are quadratures in both.
+  struct CycleEnergyBalance {
+    double error = std::numeric_limits<double>::quiet_NaN();
+    double energy_in = std::numeric_limits<double>::quiet_NaN();             // [J]
+    double energy_out = std::numeric_limits<double>::quiet_NaN();            // [J]
+    double heat_exchanged = std::numeric_limits<double>::quiet_NaN();        // [J]
+    double conversion = std::numeric_limits<double>::quiet_NaN();            // [J]
+    double stored_change = std::numeric_limits<double>::quiet_NaN();         // [J]
+    double scale = std::numeric_limits<double>::quiet_NaN();                 // [J]
+    // The parts of heat_exchanged and conversion [J].
+    double heater = std::numeric_limits<double>::quiet_NaN();
+    double medium = std::numeric_limits<double>::quiet_NaN();     // jacket + internal exchanger
+    double ambient = std::numeric_limits<double>::quiet_NaN();
+    double wall_ends = std::numeric_limits<double>::quiet_NaN();
+    double adsorption = std::numeric_limits<double>::quiet_NaN();  // heat of adsorption + its transfer term
+    double latent = std::numeric_limits<double>::quiet_NaN();      // heat of condensation + its transfer term
+    double latent_heat = std::numeric_limits<double>::quiet_NaN(); // the heat of condensation alone
+  };
+  CycleEnergyBalance ComputeCycleEnergyBalance(const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
+                                               KPIIntegration integration);
 
   // KPIs of every tracked component of `config` at one logged cycle, computed
   // from the logs, plus the records of the reaction KPIs' key reactant and

@@ -71,7 +71,7 @@ were changed. Deviations from this paper's SI are in bold.
 | Column length | `layer[1].length` = 0.3039 m | **SI Table A.1: 0.267 m (measured; the text p. 2 says 26.5 cm)** | derived in the VII deck from m_ads, ρ_p and ε = 0.4: L = 0.036 / (570 · 0.6 · π/4 · 0.021²) = 0.3039 m, so the 36.0 g inventory is kept; 36.0 g in 0.267 m needs ε = 1 − 0.036 / (570 · 9.248e-5 m³) = 0.317; attribution run (2) |
 | Bed voidage 0.4 | `layer[1].bed_void_fraction` | VII deck (Nguyen 2023) | not in SI Table A.1 |
 | Adsorbent mass 36.0 g, particle density 570 kg/m³ | `adsorbent[1].solid_density` = 570 | SI Table A.1 (measured) | adsorbent volume m/ρ_p = 63.2 cm³ (productivity basis) |
-| Particle voidage 0.35, tortuosity 3, pellet diameter 1 mm | `adsorbent[1].particle_void_fraction`, `kinetics[C].*`, `layer[1].particle_diameter` | VII deck (Nguyen 2023) | not in SI Table A.1 |
+| Particle voidage 0.35, tortuosity 3, pellet diameter 1 mm | `adsorbent[1].particle_void_fraction`, `kinetics[C].*`, `layer[1].particle_diameter` | VII deck (Nguyen 2023) | not in SI Table A.1. ε_p = 0.35 also holds gas (total voidage), as in the VII deck; not audited against the paper's balances, because the paper was not accessible (#166) |
 | Isotherm: competitive DSL (CO₂ and N₂) | `adsorbent[1].isotherm[C].*` | VII deck (Nguyen 2023, SI Table S1) | this paper prints no isotherm for CO₂ or N₂ |
 | Heats of adsorption 38.0 / 15.0 kJ/mol | `adsorbent[1].heat_of_adsorption[C]` | VII deck | |
 | LDF: macropore, D_m from the state | `adsorbent[1].kinetics[C].*` | VII deck | |

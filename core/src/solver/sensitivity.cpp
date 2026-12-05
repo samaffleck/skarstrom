@@ -5,6 +5,7 @@
  * Licensed under the terms in the LICENSE file at the repository root.
  */
 #include "adsim/solver/sensitivity.h"
+#include "adsim/solver/kpi_history.h"
 
 #include <algorithm>
 #include <cmath>
@@ -202,20 +203,7 @@ void CheckShape(const std::vector<std::vector<double>>& m, size_t rows, size_t c
 }
 
 double KPIValue(const KPIRecord& k, const std::string& kpi) {
-  if (kpi == "purity") return k.purity;
-  if (kpi == "recovery") return k.recovery;
-  if (kpi == "productivity_mass") return k.productivity_mass;
-  if (kpi == "productivity_volume") return k.productivity_volume;
-  if (kpi == "energy_consumption") return k.energy_consumption;
-  if (kpi == "production_rate") return k.production_rate;
-  if (kpi == "electrical_energy") return k.electrical_energy;
-  if (kpi == "thermal_energy") return k.thermal_energy;
-  if (kpi == "cooling_duty") return k.cooling_duty;
-  if (kpi == "conversion") return k.conversion;
-  if (kpi == "selectivity") return k.selectivity;
-  if (kpi == "reaction_yield") return k.reaction_yield;
-  if (kpi == "space_time_yield") return k.space_time_yield;
-  if (kpi == "peak_temperature") return k.peak_temperature;
+  if (const KPIField* f = FindKPIField(kpi)) return k.*(f->field);
   throw std::invalid_argument("unknown KPI '" + kpi + "'");
 }
 
@@ -425,13 +413,11 @@ Plan MonteCarloPlan(const std::vector<Input>& inputs, int runs, std::uint64_t se
 // ---- running one sample ----------------------------------------------------------------
 
 const std::vector<std::string>& KPINames() {
-  static const std::vector<std::string> names = {"purity",           "recovery",
-                                                 "productivity_mass", "productivity_volume",
-                                                 "energy_consumption", "production_rate",
-                                                 "electrical_energy", "thermal_energy",
-                                                 "cooling_duty",      "conversion",
-                                                 "selectivity",       "reaction_yield",
-                                                 "space_time_yield",  "peak_temperature"};
+  static const std::vector<std::string> names = [] {
+    std::vector<std::string> out;
+    for (const auto& f : KPIFields()) out.emplace_back(f.name);
+    return out;
+  }();
   return names;
 }
 

@@ -88,6 +88,11 @@ namespace adsim {
     Isotherm = 1
   };
 
+  // The pressure argument of an isotherm update: P, or on a liquid the total
+  // concentration C for the kinds written in P y_i, which then read
+  // c_i = x_i C (IsothermReadsConcentrationOnLiquid).
+  vec& IsothermPressureArgument(Equations& state, IIsotherm* isotherm);
+
   class AdsorptionSource {
   public:
     AdsorptionSource() = default;
@@ -161,10 +166,27 @@ namespace adsim {
     void UpdateHeatOfAdsorption(const Equations& state, AdsorbentID ads_id, int start_index, int end_index,
                                 std::unordered_map<std::string, std::vector<double>>& dH) const;
 
+    // Isotherm hysteresis: per component, the isotherm parameters of the
+    // desorption branch, by parameter name (the names of IsothermFields).
+    // Only the parameters that differ from the stored (adsorption-branch)
+    // ones are listed; the rest are shared. A step whose isotherm_branch_ is
+    // Desorption evaluates the isotherm with these values (BranchIsotherm).
+    // Empty for decks without hysteresis, and then not written.
+    std::map<std::string, std::map<std::string, ExpressionParam>> desorption_params_{};
+    bool HasDesorptionParameters() const {
+      for (const auto& [c, m] : desorption_params_) if (!m.empty()) return true;
+      return false;
+    }
+    // The isotherm object to evaluate in `state`'s current step: `iso` itself,
+    // or, on a Desorption step when one of its components has desorption
+    // parameters, a copy of it with those parameters in place. Null for null.
+    IIsotherm* BranchIsotherm(const Equations& state, IIsotherm* iso) const;
+
     void EvaluateExpressions(const EvalContext& ctx) {
       for (auto& [c, mtm] : mass_transfer_models_) if (mtm) mtm->EvaluateExpressions(ctx);
       for (auto& [t, iso] : isotherms_) if (iso) iso->EvaluateExpressions(ctx);
       for (auto& [c, h] : heat_of_adsorption_) h.Evaluate(ctx);
+      for (auto& [c, m] : desorption_params_) for (auto& [n, v] : m) v.Evaluate(ctx);
     }
     void CompileForRun(const UserVariableRegistry* registry) {
       for (auto& [c, mtm] : mass_transfer_models_) if (mtm) mtm->CompileForRun(registry);
@@ -180,6 +202,9 @@ namespace adsim {
 
     std::unordered_map<IsothermType, std::unique_ptr<IIsotherm>> isotherms_{};
     std::unordered_map<std::string, IsothermType> isotherm_map_{};
+    // Working copies of the isotherms on the desorption branch (not
+    // serialised); BranchIsotherm refreshes their parameters at every call.
+    mutable std::unordered_map<IsothermType, std::unique_ptr<IIsotherm>> desorption_isotherms_{};
 
     // IAST working storage (not serialised): the resolved pure isotherms, the
     // per-cell mixture state and the reduced spreading pressure of each cell's
@@ -218,6 +243,18 @@ namespace adsim {
       if constexpr (!Archive::is_saving::value) {
         for (const auto& [c, h] : heat_of_adsorption_) heat_of_adsorption_mode_.try_emplace(c, HeatOfAdsorptionMode::Constant);
       }
+      // The desorption parameters are written only when there are some, and
+      // read only when present, so decks without hysteresis save and load
+      // unchanged (no class-version bump). Binary archives carry them always.
+      if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+        ar(cereal::make_nvp("Desorption_Parameters", desorption_params_));
+      } else if constexpr (Archive::is_saving::value) {
+        if (HasDesorptionParameters()) ar(cereal::make_nvp("Desorption_Parameters", desorption_params_));
+      } else {
+        const char* next = ar.getNodeName();
+        if (next && std::string(next) == "Desorption_Parameters")
+          ar(cereal::make_nvp("Desorption_Parameters", desorption_params_));
+      }
     }
   };
 
@@ -250,6 +287,43 @@ namespace adsim {
     "Darcy (Blake-Kozeny)"    // 2
   };
 
+  // Pore structure of the solid, shared by all reactions it catalyses.
+  class PoreStructure {
+  public:
+    // Mean pore radius [m]. 0 = not set: the Thiele diffusivity is the molecular
+    // one. When set, it is the Bosanquet mean of the Knudsen and molecular values.
+    // The dusty-gas effectiveness needs it (> 0).
+    ExpressionParam pore_radius_{0.0};
+    // Particle tortuosity tau [-] of the dusty-gas effectiveness (the Thiele
+    // mode keeps each reaction's own tortuosity).
+    ExpressionParam tortuosity_{3.0};
+    // Effective pellet permeability B0 [m2] of the dusty-gas viscous flux.
+    // 0 = derived, (eps_p / tau) r^2 / 8.
+    ExpressionParam permeability_{0.0};
+
+    void EvaluateExpressions(const EvalContext& ctx) {
+      pore_radius_.Evaluate(ctx);
+      tortuosity_.Evaluate(ctx);
+      permeability_.Evaluate(ctx);
+    }
+
+  private:
+    friend class cereal::access;
+    // Version 2 adds the tortuosity and the permeability (absent in version
+    // 1: the defaults).
+    template<class Archive>
+    void serialize(Archive& ar, std::uint32_t const version) {
+      ar(cereal::make_nvp("Pore_Radius", pore_radius_));
+      if (version >= 2) {
+        ar(cereal::make_nvp("Tortuosity", tortuosity_),
+           cereal::make_nvp("Permeability", permeability_));
+      } else if constexpr (Archive::is_loading::value) {
+        tortuosity_ = ExpressionParam{3.0};
+        permeability_ = ExpressionParam{0.0};
+      }
+    }
+  };
+
   class Adsorbent {
   public:
     Adsorbent() = default;
@@ -269,6 +343,7 @@ namespace adsim {
     // Heterogeneous reactions this solid catalyses (objects/reaction.h); empty
     // for a plain sorbent. Rates are per kg of this solid.
     ReactionSource reaction_source_{};
+    PoreStructure pore_structure_{};
 
     // Defined out-of-line in porous_media.cpp so it can cascade into
     // adsorption_source_ (isotherms + MTC models) once those are migrated.
@@ -291,6 +366,12 @@ namespace adsim {
         ar(cereal::make_nvp("Reaction_Source", reaction_source_));
       } else if constexpr (Archive::is_loading::value) {
         reaction_source_ = ReactionSource{};
+      }
+      // Version 6 adds the pore structure; older archives leave the radius unset.
+      if (version >= 6) {
+        ar(cereal::make_nvp("Pore_Structure", pore_structure_));
+      } else if constexpr (Archive::is_loading::value) {
+        pore_structure_ = PoreStructure{};
       }
     }
   };
@@ -852,8 +933,9 @@ namespace adsim {
 } // end adsim namespace
 
 // In the header (not porous_media.cpp) because Adsorbent::serialize branches
-// on it: every translation unit that saves or loads a deck must see version 5.
-CEREAL_CLASS_VERSION(adsim::Adsorbent, 5);
+// on it: every translation unit that saves or loads a deck must see version 6.
+CEREAL_CLASS_VERSION(adsim::Adsorbent, 6);
+CEREAL_CLASS_VERSION(adsim::PoreStructure, 2);
 
 // Class versions live next to the inline serialize templates: every
 // translation unit that saves or loads a deck must see the same numbers.

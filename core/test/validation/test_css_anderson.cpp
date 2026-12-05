@@ -19,6 +19,7 @@
 // pairs Anderson keeps, and that the mole fractions still sum to one.
 
 #include <cmath>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -142,6 +143,7 @@ namespace adsim {
           if (run.first_exact < 0 && run.error.back() < 1e-10) run.first_exact = k;
           const double e1 = rho1 * a1, e2 = rho2 * a2;  // natural end of cycle k
           Set(e1, e2);
+          if (after_set) after_set(k);
           AccelerationNote note;
           const bool moved = acc.Accelerate(data.state, k, &note);
           if (moved && !reject(k)) {
@@ -160,6 +162,8 @@ namespace adsim {
 
       UserData data;
       std::vector<Field> fields;
+      // Called after the natural end state of cycle k is set (none: nothing).
+      std::function<void(int)> after_set;
     };
   }  // namespace
 
@@ -205,6 +209,46 @@ namespace adsim {
     EXPECT_EQ(rejected, anderson.jumps + 2);
     EXPECT_GE(anderson.first_exact, 0);
     EXPECT_LT(anderson.error.back(), 1e-10);
+  }
+
+  // A component absent at the end of the cycle (N2 after the evacuation of a
+  // CO2 VSA cycle) holds round-off only: loadings of 1e-14 mol/kg of either
+  // sign that change at random from cycle to cycle. In the fit's norm it must
+  // weigh as in the state test (scaled by the total loading), not by its own
+  // RMS: scaled by its own RMS, its round-off outweighed the real change and
+  // the jumps fitted the noise (issue #466, Haghpanah2013_Fig5Benchmark:
+  // Anderson stopped at cycle 249 against 86 plain). Here the map is the
+  // two-mode one above, or one mode for Aitken, with one loading field
+  // replaced by round-off at every cycle: both methods must still land on x*.
+  TEST_F(AndersonSynthetic, RoundOffOfAnAbsentComponentDoesNotSteerTheFit) {
+    // The loading field of the last component of the first adsorbent holds
+    // the round-off; the other fields follow the map.
+    ASSERT_FALSE(data.state.ads_concentration.empty());
+    const auto& loadings = data.state.ads_concentration.begin()->second;
+    ASSERT_GE(loadings.size(), 2u);  // GUARD: another loading carries the scale
+    Equation* noise = nullptr;
+    for (auto& f : fields)
+      for (const auto& [component, eq] : loadings)
+        if (f.eq == &eq) noise = f.eq;  // the last one in field order
+    ASSERT_NE(noise, nullptr);
+    ASSERT_NE(fields.front().eq, noise);  // GUARD: Read uses the first field
+    std::erase_if(fields, [noise](const Field& f) { return f.eq == noise; });
+    after_set = [noise](int k) {
+      for (size_t c = 0; c < noise->var.size(); ++c)
+        noise->var[c] = ((c * 7 + static_cast<size_t>(k) * 3) % 5 - 2.0) * 1e-14;
+    };
+
+    const auto never = [](int) { return false; };
+    const Run anderson = Cycle(AccelerationMethod::ANDERSON, 0.9, 0.6, 12, never);
+    EXPECT_GE(anderson.jumps, 1);
+    EXPECT_GE(anderson.first_exact, 0) << "Anderson never reached x*: error " << anderson.error.back();
+    EXPECT_LT(anderson.error.back(), 1e-10);
+
+    // One mode (both rates 0.9): Aitken's window at cycles 2, 3 and 4 lands
+    // on x*.
+    const Run aitken = Cycle(AccelerationMethod::AITKEN, 0.9, 0.9, 12, never);
+    EXPECT_GE(aitken.jumps, 1);
+    EXPECT_EQ(aitken.first_exact, 5) << "Aitken error " << aitken.error[5];
   }
 
   // Decks, Python and the CLI select the method by name through the registry.

@@ -114,11 +114,15 @@ namespace adsim {
     return dominant;
   }
 
-  double GloverDamping(const std::vector<double>& x, const std::vector<double>& d) {
+  double GloverDamping(const std::vector<double>& x, const std::vector<double>& d,
+                       const std::vector<double>* weights, double floor) {
     double alpha = 1.0;
     const size_t n = std::min(x.size(), d.size());
+    const bool weighted = weights && weights->size() >= n;
     for (size_t i = 0; i < n; ++i) {
-      if (x[i] > 0.0 && x[i] + d[i] < 0.0) alpha = std::min(alpha, 0.5 * x[i] / (-d[i]));
+      if (!(x[i] > 0.0) || !(x[i] + d[i] < 0.0)) continue;
+      if (weighted && (*weights)[i] * x[i] <= floor) continue;  // clipped by the projection
+      alpha = std::min(alpha, 0.5 * x[i] / (-d[i]));
     }
     return alpha;
   }
@@ -167,8 +171,20 @@ namespace adsim {
     const double sqrt_n = std::sqrt(static_cast<double>(n));
     bool stopped = false;
 
+    // Evaluations of G still allowed (a large number without a cap).
+    auto budget = [&]() {
+      return options.max_map_evaluations > 0 ? options.max_map_evaluations - result.map_evaluations
+                                             : std::numeric_limits<int>::max();
+    };
+
     for (int k = 0; k < options.max_newton_iterations; ++k) {
       if (r <= options.tolerance) break;
+      // At least one Krylov vector and the step itself.
+      if (budget() < 2) {
+        result.outcome = "cycle limit";
+        stopped = true;
+        break;
+      }
       const double f_euclid = f.norm();
 
       // Forcing term (Eisenstat-Walker, choice 2, with its safeguard).
@@ -200,7 +216,7 @@ namespace adsim {
         }
         return true;
       };
-      const GmresResult gm = Gmres(apply, f, eta * f_euclid, options.max_krylov);
+      const GmresResult gm = Gmres(apply, f, eta * f_euclid, std::min(options.max_krylov, budget() - 1));
       result.krylov_vectors.push_back(gm.iterations);
       if (gm.hessenberg.size() > 0) result.dominant_multiplier = DominantMultiplierFromHessenberg(gm.hessenberg);
       if (gm.iterations == 0) {
@@ -211,13 +227,13 @@ namespace adsim {
 
       std::vector<double> d(n);
       for (size_t i = 0; i < n; ++i) d[i] = gm.x[static_cast<Eigen::Index>(i)] / weights[i];
-      double alpha = options.nonnegative ? GloverDamping(x, d) : 1.0;
+      double alpha = options.nonnegative ? GloverDamping(x, d, &weights, options.tolerance) : 1.0;
 
       bool accepted = false;
       std::vector<double> xn(n), gn;
       Eigen::VectorXd fn;
       double rn = 0.0;
-      for (int trial = 0; trial < 2 && !accepted; ++trial, alpha *= 0.5) {
+      for (int trial = 0; trial < 2 && !accepted && budget() > 0; ++trial, alpha *= 0.5) {
         for (size_t i = 0; i < n; ++i) xn[i] = x[i] + alpha * d[i];
         if (project) project(xn);
         ++result.map_evaluations;
@@ -230,7 +246,7 @@ namespace adsim {
         }
       }
       if (!accepted) {
-        result.outcome = "the Newton step did not reduce the residual";
+        result.outcome = budget() > 0 ? "the Newton step did not reduce the residual" : "cycle limit";
         stopped = true;
         break;
       }

@@ -110,4 +110,5 @@ nav:
   - Validation:
       - Validation: validation.md
       - Reproduced Figures: validation-figures.md
+      - Steam Regeneration: steam-regeneration-validation.md
       - Verification: verification.md

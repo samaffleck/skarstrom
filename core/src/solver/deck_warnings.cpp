@@ -272,6 +272,102 @@ namespace adsim {
     return warnings;
   }
 
+  std::vector<std::string> LiquidCorrelationWarnings(const Bed& bed, const Fluid& fluid) {
+    std::vector<std::string> warnings;
+    if (!fluid.IsLiquid()) return warnings;
+    std::vector<std::string> named;
+    for (const auto& layer : bed.layers_.layers_) {
+      const LayerEquations& eq = layer.equations_;
+      if (eq.internal_heat_transfer_model_ &&
+          eq.internal_heat_transfer_model_->GetModelType() != InternalHeatTransferType::CONSTANT)
+        named.push_back("layer '" + layer.name_ + "' bed-to-wall heat transfer");
+      if (eq.heat_dispersion_model_ &&
+          eq.heat_dispersion_model_->GetModelType() != AxialHeatDispersionType::CONSTANT)
+        named.push_back("layer '" + layer.name_ + "' axial heat dispersion");
+    }
+    if (bed.equations_.thermal_equilibrium_mode_ == ThermalEquilibriumMode::NON_LOCAL &&
+        bed.equations_.particle_heat_transfer_model_ &&
+        bed.equations_.particle_heat_transfer_model_->GetModelType() != ParticleHeatTransferType::CONSTANT)
+      named.push_back("the particle heat transfer");
+    if (named.empty()) return warnings;
+    std::string list;
+    for (size_t i = 0; i < named.size(); ++i) list += (i ? ", " : "") + named[i];
+    warnings.push_back("Warning: the fluid is a liquid (fluid.phase = liquid), but these heat transfer terms use "
+                       "correlations fitted to gases: " + list + ". Their values for a liquid are not validated; "
+                       "give them constant coefficients.");
+    return warnings;
+  }
+
+  std::vector<std::string> LiquidClosedHeatingWarnings(const Cycle& cycle, const Bed& bed, const Fluid& fluid,
+                                                       const AdsorbentDirectory& adsorbents,
+                                                       const InitialConditions& ic) {
+    std::vector<std::string> warnings;
+    if (!fluid.IsLiquid() || bed.equations_.IsIsothermal()) return warnings;
+    const WeaklyCompressibleLiquidEOS eos = fluid.LiquidEquationOfState();
+    if (!(eos.bT > 0.0) || !std::isfinite(eos.aP)) return warnings;  // the deck checks report it
+    const double bar_per_K = eos.aP / eos.bT * 1e-5;
+    const double T0 = ic.temperature.Get();
+
+    // A wall held hotter than the bed's start.
+    double wall_rise = 0.0;
+    if (const auto* fixed =
+            dynamic_cast<const WallTemperatureBoundaryConditionFixed*>(bed.equations_.wall_temperature_boundary_condition_.get()))
+      wall_rise = fixed->temperature_.Get() - T0;
+    // An exothermic heat of adsorption on a solid a layer uses.
+    std::string exothermic;
+    for (const auto& layer : bed.layers_.layers_)
+      for (const auto& [id, frac] : layer.composition_) {
+        if (!exothermic.empty() || !adsorbents.Contains(id)) continue;
+        const AdsorptionSource& source = adsorbents.Get(id).adsorption_source_;
+        for (const auto& c : fluid.components_) {
+          IIsotherm* iso = source.FindIsotherm(c);
+          auto h = source.heat_of_adsorption_.find(c);
+          if (iso && iso->GetIsothermType() != IsothermType::INERT && h != source.heat_of_adsorption_.end() &&
+              h->second.Get() > 0.0) {
+            exothermic = c;
+            break;
+          }
+        }
+      }
+
+    for (const auto& step : cycle.step_list_) {
+      const bool closed =
+          dynamic_cast<const ClosedBoundaryCondition*>(step.top_boundary_condition_.get()) &&
+          dynamic_cast<const ClosedBoundaryCondition*>(step.bottom_boundary_condition_.get());
+      if (!closed) continue;
+      std::vector<std::string> causes;
+      double rise = 0.0;  // [K] an estimate of the temperature rise, 0 when unknown
+      if (const HeatingMedium* medium = step.ActiveHeatingMedium()) {
+        const double Tm = std::max(medium->Temperature(0.0), medium->Temperature(step.step_time_.Get()));
+        if (Tm > T0) {
+          causes.push_back("a heating medium");
+          rise = std::max(rise, Tm - T0);
+        }
+      }
+      for (const auto& [id, src] : step.energy_sources_)
+        if (src.enabled_ && src.power_.Get() > 0.0) {
+          causes.push_back("an energy source");
+          break;
+        }
+      if (wall_rise > 0.0) {
+        causes.push_back("a wall held above the initial temperature");
+        rise = std::max(rise, wall_rise);
+      }
+      if (!exothermic.empty()) causes.push_back("the heat of adsorption of " + exothermic);
+      if (causes.empty()) continue;
+      std::string list;
+      for (size_t i = 0; i < causes.size(); ++i) list += (i ? ", " : "") + causes[i];
+      std::ostringstream ss;
+      ss << std::setprecision(3) << "Warning: step '" << step.step_name_ << "' closes both ends of a bed full of "
+         << "liquid and heats it (" << list << "). A closed liquid cannot expand, so its pressure rises by "
+         << "dP = (aP / bT) dT, about " << bar_per_K << " bar per kelvin";
+      if (rise > 0.0) ss << " (about " << bar_per_K * rise << " bar for the " << rise << " K the step can reach)";
+      ss << ". Open an end to relieve it, or check the wall design pressure.";
+      warnings.push_back(ss.str());
+    }
+    return warnings;
+  }
+
   std::vector<std::string> NaturalConvectionWarnings(const Bed& bed) {
     std::vector<std::string> warnings;
     if (bed.equations_.IsIsothermal()) return warnings;
@@ -365,6 +461,29 @@ namespace adsim {
                            " but no layer uses it, so they take no part in the run.");
         continue;
       }
+      // The dusty-gas effectiveness takes each reaction alone (its own flux
+      // ratios): a note for every pair that shares a gas component, and one
+      // for mixed viscous-flow switches on the solid.
+      {
+        auto dusty = [](const Reaction& r) { return r.effectiveness_.mode_ == EffectivenessMode::DustyGas; };
+        bool viscous = false, isobaric = false;
+        for (size_t a = 0; a < reactions.size(); ++a) {
+          if (dusty(reactions[a])) (reactions[a].effectiveness_.viscous_flow_ ? viscous : isobaric) = true;
+          for (size_t b = a + 1; b < reactions.size(); ++b) {
+            if (!dusty(reactions[a]) && !dusty(reactions[b])) continue;
+            const bool shared = std::any_of(reactions[a].nu_.begin(), reactions[a].nu_.end(), [&](const auto& e) {
+              return !IsAdsorbedKey(e.first) && reactions[b].nu_.count(e.first);
+            });
+            if (shared)
+              warnings.push_back("Warning: reactions '" + reactions[a].name_ + "' and '" + reactions[b].name_ +
+                                 "' on solid '" + ads.name_ + "' share components; the dusty-gas effectiveness"
+                                 " treats each one alone.");
+          }
+        }
+        if (viscous && isobaric)
+          warnings.push_back("Warning: the dusty-gas reactions on solid '" + ads.name_ + "' mix viscous_flow on and"
+                             " off; the pores of one solid have one transport, so set them all the same.");
+      }
       for (const auto& r : reactions) {
         const std::string who = "reaction '" + r.name_ + "' (on " + ads.name_ + ")";
         if (isothermal && r.heat_of_reaction_.Get() != 0.0)
@@ -444,7 +563,7 @@ namespace adsim {
     }
 
     const char* kSupersaturationTail =
-        " Condensation is not modelled: the gas keeps the supersaturated mole fraction and no heat of condensation "
+        " Condensation of it is not modelled: the gas keeps the supersaturated mole fraction and no heat of condensation "
         "is released (see SUPERSATURATION in docs/run-health.md).";
 
   } // namespace
@@ -452,7 +571,13 @@ namespace adsim {
   std::vector<std::string> SupersaturationWarnings(const Cycle& cycle, const Bed& bed, const Fluid& fluid,
                                                    const InitialConditions& ic) {
     std::vector<std::string> warnings;
-    const auto& comps = fluid.components_;
+    if (fluid.IsLiquid()) return warnings;  // a liquid is not a vapour
+    // A component whose condensation is modelled (the hold-up or the wall
+    // film on for it) condenses its excess: no warning for it here.
+    std::vector<std::string> comps;
+    for (const auto& c : fluid.components_)
+      if (!fluid.holdup_.Enabled(c) && !fluid.wall_film_.Enabled(c)) comps.push_back(c);
+    if (comps.empty()) return warnings;
     const bool isothermal = bed.equations_.IsIsothermal();
     const double T_iso = bed.equations_.GetIsothermalTemperature(ic.temperature.Get());
     const double P0 = ic.pressure.Get();
@@ -552,7 +677,7 @@ namespace adsim {
       const Adsorbent& ads = adsorbents.Get(id);
       for (const auto& [component, model] : ads.adsorption_source_.mass_transfer_models_) {
         if (!model) continue;
-        const double M = GetMolarMass(component);
+        const double M = fluid.ComponentMolarMass(component);
         if (!(M > 0.0)) continue;
         const double v_bar = std::sqrt(8.0 * kR * T / (kPi * M));
         auto check = [&](const IMassTransferCoefficientModel* mtc, const std::string& site) {
@@ -578,6 +703,37 @@ namespace adsim {
         check(model->mtc_model_.get(), "");
         if (const auto* dual = dynamic_cast<const DualRateLinearDrivingForce*>(model.get()))
           if (dual->HasSlowSite()) check(dual->slow_mtc_model_.get(), " (slow site)");
+      }
+
+      // A dusty-gas effectiveness with viscous_flow off (the isobaric limit)
+      // where the viscous flux is not small: B0 P / (mu D_K) > 1 for some
+      // component, with the effective B0 (the permeability, or
+      // (eps_p / tau) r^2 / 8) and D_K = (eps_p / tau) (2/3) r v.
+      const double r_pore = ads.pore_structure_.pore_radius_.Get();
+      const double tau = ads.pore_structure_.tortuosity_.Get();
+      const double f = tau > 0.0 ? ads.ep_.Get() / tau : 0.0;
+      if (!(r_pore > 0.0) || !(f > 0.0)) continue;
+      const double B0 = ads.pore_structure_.permeability_.Get() > 0.0 ? ads.pore_structure_.permeability_.Get()
+                                                                      : f * r_pore * r_pore / 8.0;
+      double worst = 0.0;
+      std::string worst_component;
+      for (const auto& c : fluid.components_) {
+        const double M = fluid.ComponentMolarMass(c);
+        if (!(M > 0.0)) continue;
+        const double DK = f * (2.0 / 3.0) * r_pore * std::sqrt(8.0 * kR * T / (kPi * M));
+        const double ratio = B0 * P_max / (mu * DK);
+        if (ratio > worst) { worst = ratio; worst_component = c; }
+      }
+      if (!(worst > 1.0)) continue;
+      for (const auto& r : ads.reaction_source_.reactions_) {
+        if (r.effectiveness_.mode_ != EffectivenessMode::DustyGas || r.effectiveness_.viscous_flow_) continue;
+        std::ostringstream os;
+        os << std::setprecision(3) << "Warning: reaction '" << r.name_ << "' (on " << ads.name_
+           << ") takes the isobaric dusty-gas effectiveness (viscous_flow off), but the viscous flux in the pores is"
+              " not small: B0 P / (mu D_K) is "
+           << worst << " for " << worst_component << " (permeability " << B0 << " m2, highest pressure "
+           << P_max / 1.0e5 << " bar, viscosity " << mu << " Pa s), above 1. Turn viscous_flow on.";
+        warnings.push_back(os.str());
       }
     }
     return warnings;

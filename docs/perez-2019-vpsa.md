@@ -4,8 +4,8 @@ Reference: [Estupiñan Perez, L., Sarkar, P., Rajendran, A. Experimental validat
 
 **Goal.** Run a five-step vacuum swing adsorption (VPSA) cycle that captures CO₂ from a 15 % CO₂ / 85 % N₂ flue gas on zeolite 13X, see how **light-product pressurisation** (LPP) is wired with a step connection, run it to **cyclic steady state**, and compare purity and recovery with the experiment. The deck is experiment D1 of Table 3 in the paper.
 
-<!-- Figures in this tutorial: Perez2019_D1 run to CSS on main at a98f1ef (purity/recovery match validation_summary.json ConfigD1). -->
-**What you will get.** CSS after 92 cycles, a CO₂ purity of 94.1 % and a recovery of 89.5 %, against 97.1 % and 86.1 % measured. See [Validation](validation.md#perez-2019) for all six Perez experiments.
+<!-- Figures in this tutorial: the shipped Perez2019_D1 deck run to CSS on main at 89f1cf5 (plain and Aitken runs, 2026-12-03). The generated validation page can lag until the paper tests are re-merged. -->
+**What you will get.** CSS after 83 cycles, a CO₂ purity of 94.1 % and a recovery of 88.8 %, against 97.1 % and 86.1 % measured. See [Validation](validation.md#perez-2019) for all six Perez experiments.
 
 ---
 

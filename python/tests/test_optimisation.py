@@ -112,3 +112,133 @@ def test_study_warm_starts_its_runs(sim):
             assert math.isfinite(x) and abs(x - y) <= tol
     if HAVE_PANDAS:
         assert {"warm", "cycles_run", "note"} <= set(ws.samples_table().columns)
+
+
+TINY = dict(evaluations=2, init_samples=2, warm_start=False, rerun_cold=False, cycles=3, settings=COARSE)
+
+
+def test_deck_user_variable_is_a_decision_variable(sim):
+    t = sim.get("step[1].time")
+    deck = sim.copy()
+    deck.add_variable("t_ads", t, category="time")
+    deck.set("step[1].time", "t_ads")
+    obj = [opt.maximise("CarbonDioxide", "recovery")]
+    by_variable = opt.optimise(deck, {"variable[t_ads]": (0.8 * t, 1.2 * t)}, obj, **TINY)
+    direct = opt.optimise(sim, {"step[1].time": (0.8 * t, 1.2 * t)}, obj, **TINY)
+    for a, b in zip(by_variable.evaluations, direct.evaluations):
+        assert a["x"] == b["x"] and a["cost"] == b["cost"]  # the step time followed the variable
+
+
+def test_call_level_variable_and_assign(sim):
+    t = sim.get("step[1].time")
+    obj = [opt.maximise("CarbonDioxide", "recovery")]
+    r = opt.optimise(sim, {"stretch": (0.8, 1.2)}, obj, assign={"step[1].time": f"{t!r} * stretch"}, **TINY)
+    assert set(r.x) == {"stretch"} and 0.8 <= r.x["stretch"] <= 1.2
+    for e in r.evaluations:
+        assert e["accepted"] and e["assigned"][0] == pytest.approx(e["x"][0] * t)
+    assert r.assigned["step[1].time"] == pytest.approx(r.x["stretch"] * t)
+    if HAVE_PANDAS:
+        assert {"stretch", "step[1].time", "cost"} <= set(r.table().columns)
+    copy = sim.copy()
+    r.apply(copy)
+    assert copy.get("step[1].time") == pytest.approx(r.x["stretch"] * t)
+    assert "stretch" not in sim.to_json()  # the deck is unchanged
+    with pytest.raises(ValueError, match="no assignment uses it"):
+        opt.optimise(sim, {"strech": (0.8, 1.2)}, obj, assign={"step[1].time": f"{t!r} * stretch"}, **TINY)
+    with pytest.raises(ValueError, match="both a decision variable and an assignment"):
+        opt.optimise(sim, {"stretch": (0.8, 1.2), "step[1].time": (1, 2)}, obj,
+                     assign={"step[1].time": f"{t!r} * stretch"}, **TINY)
+
+
+def test_log_scale_variable(sim):
+    t = sim.get("step[1].time")
+    obj = [opt.maximise("CarbonDioxide", "recovery")]
+    r = opt.optimise(sim, {"step[1].time": (0.5 * t, 2 * t, "log")}, obj, **TINY)
+    assert all(0.5 * t * (1 - 1e-12) <= e["x"][0] <= 2 * t * (1 + 1e-12) for e in r.evaluations)
+    same = opt.optimise(sim, {"step[1].time": opt.bounds(0.5 * t, 2 * t, scale="log")}, obj, **TINY)
+    assert [e["x"] for e in same.evaluations] == [e["x"] for e in r.evaluations]
+    with pytest.raises(ValueError, match="must be > 0"):
+        opt.optimise(sim, {"step[1].time": (0, t, "log")}, obj, **TINY)
+    with pytest.raises(ValueError, match="scale"):
+        opt.bounds(1, 2, scale="cubic")
+
+
+def test_cli_optimise(tmp_path):
+    from skarstrom import cli
+    import json as _json
+
+    sim = skarstrom.examples.get(DECK).load()
+    t = sim.get("step[1].time")
+    save = tmp_path / "result.json"
+    out = tmp_path / "optimum.json"
+    code = cli.main([
+        "optimise", DECK, "--var", "stretch:0.8:1.2", "--assign", f"step[1].time={t!r} * stretch",
+        "--maximise", "CarbonDioxide.recovery", "--at-least", "CarbonDioxide.purity=0.5:10",
+        "--evaluations", "2", "--init-samples", "2", "--no-warm-start", "--cycles", "3",
+        "--setting", "layer[1].cells=6", "--save", str(save), "--out", str(out), "-q"])
+    assert code == 0
+    payload = _json.loads(save.read_text())
+    assert len(payload["evaluations"]) == 2 and payload["cold"]["index"] == -1
+    assert payload["assigned"]["step[1].time"] == pytest.approx(payload["x"]["stretch"] * t)
+    assert skarstrom.Simulation.from_file(str(out)).get("step[1].time") == pytest.approx(
+        payload["assigned"]["step[1].time"])
+
+
+def test_seed_points_are_evaluated_first(sim):
+    t = sim.get("step[1].time")
+    obj = [opt.maximise("CarbonDioxide", "recovery")]
+    r = opt.optimise(sim, {"step[1].time": (0.8 * t, 1.2 * t)}, obj, seeds=[{"step[1].time": 0.9 * t}, [1.1 * t]],
+                     **dict(TINY, evaluations=3))
+    assert [e["x"][0] for e in r.evaluations[:2]] == pytest.approx([0.9 * t, 1.1 * t])
+    assert len(r.evaluations) == 3 and r.search_cost == min(e["cost"] for e in r.evaluations)
+    with pytest.raises(ValueError, match="outside its bounds"):
+        opt.optimise(sim, {"step[1].time": (0.8 * t, 1.2 * t)}, obj, seeds=[[2 * t]], **TINY)
+    with pytest.raises(ValueError, match="no value for"):
+        opt.optimise(sim, {"step[1].time": (0.8 * t, 1.2 * t)}, obj, seeds=[{}], **TINY)
+
+
+def test_pareto_front_of_opposite_objectives(sim):
+    # Maximise and minimise the same KPI: no point dominates another, so every
+    # accepted evaluation is on the front, ordered by the first objective.
+    t = sim.get("step[1].time")
+    objs = [opt.maximise("CarbonDioxide", "recovery"), opt.minimise("CarbonDioxide", "recovery")]
+    seen = []
+    r = opt.pareto(sim, {"step[1].time": (0.7 * t, 1.3 * t)}, objs, seeds=[{"step[1].time": t}],
+                   **dict(TINY, evaluations=4), progress=seen.append)
+    assert len(r.evaluations) == 4 and len(seen) == 4
+    assert r.evaluations[0]["x"] == pytest.approx([t])
+    assert sorted(r.front_indices) == [e["index"] for e in r.evaluations if e["accepted"]]
+    rec = [p["objectives"]["max CarbonDioxide.recovery"] for p in r.front]
+    assert rec == sorted(rec, reverse=True)
+    assert r.labels == ["max CarbonDioxide.recovery", "min CarbonDioxide.recovery"]
+    if HAVE_PANDAS:
+        assert r.table()["on_front"].sum() == len(r.front) == len(r.front_table())
+    copy = sim.copy()
+    r.apply(copy, 0)
+    assert copy.get("step[1].time") == pytest.approx(r.front[0]["x"]["step[1].time"])
+    with pytest.raises(ValueError, match="two or more objectives"):
+        opt.pareto(sim, {"step[1].time": (0.7 * t, 1.3 * t)}, objs[:1], **TINY)
+
+    # A constraint nothing meets: an empty front.
+    none = opt.pareto(sim, {"step[1].time": (0.7 * t, 1.3 * t)}, objs,
+                      constraints=[opt.at_least("CarbonDioxide", "recovery", 2.0)], **TINY)
+    assert none.front == [] and all(e["violation"] > 0 for e in none.evaluations)
+
+
+def test_cli_optimise_front(tmp_path):
+    from skarstrom import cli
+    import json as _json
+
+    t = skarstrom.examples.get(DECK).load().get("step[1].time")
+    save = tmp_path / "front.json"
+    code = cli.main([
+        "optimise", DECK, "--front", "--var", f"step[1].time:{0.7 * t!r}:{1.3 * t!r}",
+        "--maximise", "CarbonDioxide.recovery", "--minimise", "CarbonDioxide.recovery",
+        "--seed-point", f"step[1].time={t!r}", "--evaluations", "3", "--init-samples", "2",
+        "--no-warm-start", "--cycles", "3", "--setting", "layer[1].cells=6", "--save", str(save),
+        "--out", str(tmp_path / "point.json"), "-q"])
+    assert code == 0
+    payload = _json.loads(save.read_text())
+    assert payload["evaluations"][0]["x"]["step[1].time"] == pytest.approx(t)
+    assert len(payload["front"]) >= 1
+    assert (tmp_path / "point_1.json").exists()

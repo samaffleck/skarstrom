@@ -59,6 +59,9 @@ struct Point {
   // water-coupled kinds (toth_wadst, toth_humid) and the dual-site Langmuir
   // water factors (lambda1, lambda2, lambda3, gamma2) read it. 0: dry.
   double q_w = 0.0;
+  // Gas relative humidity of water [-] (a fraction) at which q was measured;
+  // only toth_catso reads it. 0: dry.
+  double x_w = 0.0;
 };
 
 enum class Scale { Linear, Log };
@@ -153,8 +156,8 @@ class Model {
     return p ? p->Get() : std::numeric_limits<double>::quiet_NaN();
   }
 
-  double Eval(double T, double P, double y, double q_w = 0.0) const {
-    return EvalIsotherm(iso_.get(), comp_, T, P, y, q_w);
+  double Eval(double T, double P, double y, double q_w = 0.0, double x_w = 0.0) const {
+    return EvalIsotherm(iso_.get(), comp_, T, P, y, q_w, x_w);
   }
 
  private:
@@ -191,6 +194,16 @@ struct DataSummary {
 
 bool PointUsable(const Point& p);
 
+// Points for the fit of a liquid's isotherm from concentration data, c
+// [mol/m3] (one T [K] for all, or one per point): the fitter's P of each
+// point is c R T for the concentration kinds (*_c, freundlich_c) and c for
+// the kinds that read c in place of P y on a liquid (henry, sips, sips_2,
+// toth, toth_2, redlich_peterson; IsothermReadsConcentrationOnLiquid), with
+// y = 1. The fitted parameters then are those of the liquid deck. Throws for
+// any other kind.
+std::vector<Point> ConcentrationBasisPoints(IsothermType type, const std::vector<double>& c,
+                                            const std::vector<double>& q, const std::vector<double>& T);
+
 DataSummary Summarise(const std::vector<Point>& pts);
 
 // Reference temperature: the mean data temperature, rounded to 0.01 K so it
@@ -207,7 +220,10 @@ double ReferenceTemperature(const DataSummary& s);
 // engine default, which the caller replaces with known values (with humid
 // data only: the dry fit's). The dual-site Langmuir water factors are held at
 // 0 without points at q_w > 0; with them, lambda1, lambda2 and lambda3 are
-// fitted (gamma2 stays at 0 unless the caller frees it).
+// fitted (gamma2 stays at 0 unless the caller frees it). For toth_catso points
+// at x_w = 0 identify the dry Toth and points at x_w > 0 the wet Toth; its
+// water parameters (b_H2O, K, x_m, S) come from the pure water isotherm and
+// are held at the values the caller gives.
 // ---------------------------------------------------------------------------
 
 bool DefaultSpecs(IsothermType type, const std::vector<Point>& pts,

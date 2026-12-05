@@ -234,6 +234,10 @@ const std::vector<std::string>& PumpKinds() { return KindTags(ModelFamily::Pump)
 const std::vector<std::string>& PumpEnergyKinds() { return KindTags(ModelFamily::PumpEnergy); }
 const std::vector<std::string>& PumpEfficiencyKinds() { return KindTags(ModelFamily::PumpEfficiency); }
 const std::vector<std::string>& PumpPowerKinds() { return KindTags(ModelFamily::PumpPower); }
+const std::vector<std::string>& ValveLawKinds() {
+  static const std::vector<std::string> k{"linear", "liquid_isa"};  // ValveLaw order
+  return k;
+}
 
 namespace {
 // UnitCategory values are not contiguous (Custom = 8 sits in the middle).
@@ -268,6 +272,7 @@ const std::vector<std::pair<std::string, UnitCategory>>& VariableCategories() {
       {"area", U::Area},
       {"diffusivity", U::Diffusivity},
       {"specific_energy", U::SpecificEnergy},
+      {"mass_concentration", U::MassConcentration},
       {"custom", U::Custom},
   };
   return k;
@@ -297,6 +302,14 @@ void AddComponent(UserData& data, const std::string& name) {
   data.kpi_config.SyncToComponents(data.fluid.components_);
 }
 
+void DefineUserComponent(UserData& data, const std::string& name, double molar_mass, const std::string& formula,
+                         double molar_volume, double diffusivity) {
+  std::string err;
+  if (!adsim::DefineUserComponent(data, {name, molar_mass, formula, molar_volume, diffusivity}, err))
+    throw std::invalid_argument(err);
+  data.kpi_config.SyncToComponents(data.fluid.components_);
+}
+
 AdsorbentID AddAdsorbent(UserData& data, const std::string& name) {
   // No layer is seeded here: a layer gets its adsorbents from SetLayerComposition.
   const AdsorbentID id = data.adsorbent_directory.Add(name);
@@ -317,6 +330,40 @@ void SetIsotherm(UserData& data, AdsorbentID adsorbent, const std::string& kind,
 void SetMixingRule(UserData& data, AdsorbentID adsorbent, const std::string& kind) {
   GetAdsorbent(data, adsorbent).adsorption_source_.mixing_rule_ =
       KindEnum<MixingRule>(MixingRuleKinds(), kind, "mixing rule");
+}
+
+void SetDesorptionParameters(UserData& data, AdsorbentID adsorbent, const std::string& component,
+                             const std::vector<std::string>& names) {
+  AdsorptionSource& source = GetAdsorbent(data, adsorbent).adsorption_source_;
+  if (names.empty()) {
+    source.desorption_params_.erase(component);
+    return;
+  }
+  IIsotherm* iso = source.FindIsotherm(component);
+  if (!iso) throw std::invalid_argument("adsorbent " + std::to_string(adsorbent) + " has no isotherm for " + component);
+  const auto fields = IsothermFields(iso, component);
+  std::map<std::string, ExpressionParam> next;
+  const auto& old = source.desorption_params_[component];
+  for (const auto& name : names) {
+    auto f = std::find_if(fields.begin(), fields.end(), [&](const auto& x) { return x.first == name; });
+    if (f == fields.end()) {
+      std::string valid;
+      for (const auto& x : fields) valid += (valid.empty() ? "" : ", ") + x.first;
+      throw std::invalid_argument("the " + std::string(IsothermKindString(iso->GetIsothermType())) +
+                                  " isotherm has no parameter '" + name + "'; one of: " + valid);
+    }
+    auto o = old.find(name);
+    if (o != old.end()) next.emplace(name, o->second);
+    else next.emplace(name, *f->second);  // value and expression text
+  }
+  source.desorption_params_[component] = std::move(next);
+}
+
+void SetIsothermBranch(UserData& data, size_t step, const std::string& branch) {
+  Step& s = GetStep(data, step);
+  if (branch == "adsorption") s.isotherm_branch_ = IsothermBranch::Adsorption;
+  else if (branch == "desorption") s.isotherm_branch_ = IsothermBranch::Desorption;
+  else throw std::invalid_argument("unknown isotherm branch '" + branch + "'; one of: adsorption, desorption");
 }
 
 namespace {
@@ -397,7 +444,7 @@ const std::vector<std::string>& ReactionBasisKinds() {
   return k;
 }
 const std::vector<std::string>& EffectivenessKinds() {
-  static const std::vector<std::string> k{"constant", "thiele"};
+  static const std::vector<std::string> k{"constant", "thiele", "dusty_gas"};
   return k;
 }
 
@@ -421,11 +468,13 @@ void SetReactionStoichiometry(UserData& data, AdsorbentID solid, ReactionID reac
                               const std::map<std::string, double>& nu) {
   Reaction& r = GetReaction(data, solid, reaction);
   CheckStoichiometry(data, nu);
-  if (r.effectiveness_.mode_ == EffectivenessMode::Thiele)
+  if (r.effectiveness_.mode_ != EffectivenessMode::Constant)
     for (const auto& [key, v] : nu)
       if (IsAdsorbedKey(key) && v != 0.0)
-        throw std::invalid_argument("reaction '" + r.name_ + "' uses the Thiele effectiveness, which has no meaning"
-                                    " for an adsorbed species; set its effectiveness to constant first");
+        throw std::invalid_argument(
+            "reaction '" + r.name_ + "' uses the " +
+            (r.effectiveness_.mode_ == EffectivenessMode::DustyGas ? "dusty-gas" : "Thiele") +
+            " effectiveness, which has no meaning for an adsorbed species; set its effectiveness to constant first");
   r.SetStoichiometry(nu);
   GetAdsorbent(data, solid).reaction_source_.SyncReferenceCapacities();
 }
@@ -438,17 +487,21 @@ void SetEffectiveness(UserData& data, AdsorbentID solid, ReactionID reaction, co
                       const std::string& key_component) {
   Reaction& r = GetReaction(data, solid, reaction);
   const auto m = KindEnum<EffectivenessMode>(EffectivenessKinds(), mode, "effectiveness");
-  if (m == EffectivenessMode::Thiele && r.HasAdsorbedSpecies())
-    throw std::invalid_argument("reaction '" + r.name_ + "' has an adsorbed species, so it takes a constant"
-                                " effectiveness only (the Thiele modulus has no meaning for an adsorbed reactant)");
-  if (m == EffectivenessMode::Thiele) {
+  std::string err;
+  if (m != EffectivenessMode::Constant && (r.HasAdsorbedSpecies() || r.RateReadsLoading())) {
+    SetReactionEffectiveness(data, solid, reaction, m, key_component, err);  // refused, with the reason
+    throw std::invalid_argument(err);
+  }
+  if (m != EffectivenessMode::Constant) {
     auto it = r.nu_.find(key_component);
     if (it == r.nu_.end() || !(it->second < 0.0))
-      throw std::invalid_argument("the Thiele effectiveness needs a key reactant of reaction '" + r.name_ +
-                                  "'; '" + key_component + "' is not one");
+      throw std::invalid_argument("the " + std::string(m == EffectivenessMode::DustyGas ? "dusty-gas" : "Thiele") +
+                                  " effectiveness needs a key reactant of reaction '" + r.name_ + "'; '" +
+                                  key_component + "' is not one");
   }
-  r.effectiveness_.mode_ = m;
-  r.effectiveness_.key_component_ = m == EffectivenessMode::Thiele ? key_component : std::string{};
+  // The adsorbed-species and loading refusals and the pore-radius seed are
+  // the edit cascade's (SetReactionEffectiveness).
+  if (!SetReactionEffectiveness(data, solid, reaction, m, key_component, err)) throw std::invalid_argument(err);
 }
 
 size_t AddDenominator(UserData& data, AdsorbentID solid, ReactionID reaction) {
@@ -665,6 +718,15 @@ size_t AddValveStream(UserData& data, size_t step, const std::string& location, 
   return AddStreamTo(data, fbc, std::move(stream), name);
 }
 
+void SetValveLaw(UserData& data, size_t endpoint, const std::string& law) {
+  auto h = FindEndpoint(data, endpoint);
+  auto* valve = dynamic_cast<ValveBoundaryStream*>(h.stream);
+  if (!valve)
+    throw std::invalid_argument("endpoint " + std::to_string(endpoint) + " ('" + h.log_name +
+                                "') is not a valve stream");
+  valve->valve_.law_ = static_cast<ValveLaw>(KindIndex(ValveLawKinds(), law, "valve law"));
+}
+
 void SetTemperatureProfile(UserData& data, size_t endpoint, const std::string& profile) {
   auto h = FindEndpoint(data, endpoint);
   std::unique_ptr<IBoundaryValue> value;
@@ -749,6 +811,15 @@ void Connect(UserData& data, size_t endpoint_a, size_t endpoint_b) {
 void SetEnergySource(UserData& data, size_t step, size_t layer, bool enabled) {
   GetLayer(data, layer);
   GetStep(data, step).energy_sources_[layer].enabled_ = enabled;
+}
+
+void SetHeatingMedium(UserData& data, size_t step, bool enabled, const std::string& profile) {
+  const auto kind = static_cast<BoundaryValueType>(KindIndex(ProfileKinds(), profile, "profile"));
+  Step& s = GetStep(data, step);
+  s.heating_medium_.enabled_ = enabled;
+  if (!enabled) return;
+  std::string err;
+  if (!SetHeatingMediumProfileKind(data, s.id_, kind, err)) throw std::invalid_argument(err);
 }
 
 void SetKPI(UserData& data, const std::string& component, const std::vector<size_t>& feed_endpoints,

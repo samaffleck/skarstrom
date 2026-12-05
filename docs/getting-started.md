@@ -12,7 +12,7 @@ Skarstrom has two layers: the C++ engine (`adsim`), and the `skarstrom` Python p
 
 ## 1. Install the Python package
 
-Install a pre-built wheel from PyPI (Linux x86_64/aarch64, macOS 13.3+ arm64/x86_64, Windows x64; Python 3.10–3.15):
+Install a pre-built wheel from PyPI (Linux x86_64/aarch64, macOS 13.3+ arm64/x86_64, Windows x64; Python 3.11–3.15):
 
 <!-- no-run: installs the package -->
 ```bash
@@ -22,7 +22,7 @@ pip install "skarstrom[examples]"     # also pandas, matplotlib, scipy and Jupyt
 
 ### From source
 
-To use the development version, or on a platform without a wheel, build it from a checkout. You need Python 3.10 or newer, CMake 3.15 or newer, a C++20 compiler (GCC 11+, Clang 14+, Apple clang from Xcode 15+, or MSVC 2022) and, recommended, Ninja:
+To use the development version, or on a platform without a wheel, build it from a checkout. You need Python 3.11 or newer, CMake 3.15 or newer, a C++20 compiler (GCC 11+, Clang 14+, Apple clang from Xcode 15+, or MSVC 2022) and, recommended, Ninja:
 
 <!-- no-run: builds from source -->
 ```bash

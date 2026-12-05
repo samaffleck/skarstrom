@@ -55,3 +55,29 @@ def test_uncounted_inflow_diagnostic(name, vent_gas, expect_inflow):
         assert k.uncounted_inflow_fraction > 1e-3  # 0.42 % at CSS on the full grid; larger in two cycles on 20 cells
     else:
         assert 0 <= k.uncounted_inflow_fraction < 1e-5
+
+
+def test_cycle_energy_balance_fields():
+    """The cycle energy balance: the same on every record of a cycle, the
+    error is small, and the warning switch is a registry leaf."""
+    sim = sk.examples.Perez2019_A.load()
+    for layer in sim.layers:
+        layer.cells = 20
+    assert sim.settings.warn_energy_balance is True
+    result = sim.run(cycles=2)
+    assert result.ok, result.message
+    records = sim.kpis()
+    assert records
+    first = {}
+    for k in records:
+        d = k.as_dict()
+        ref = first.setdefault(k.cycle, k)
+        for name in ("energy_balance_error", "trapezoid_energy_balance_error", "energy_in", "energy_out",
+                     "heat_exchanged", "energy_conversion", "energy_stored_change"):
+            assert math.isfinite(d[name]), name
+            assert d[name] == getattr(ref, name)
+        assert abs(k.energy_balance_error) < 1e-2
+    assert sim.run_health().cycles[-1].energy_balance_error == pytest.approx(records[-1].energy_balance_error)
+    sim.set("settings.warn_energy_balance", False)
+    assert sim.settings.warn_energy_balance is False
+

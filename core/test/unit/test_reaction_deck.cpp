@@ -22,6 +22,9 @@
 #include <gtest/gtest.h>
 
 #include <cereal/archives/json.hpp>
+#include <cereal/external/rapidjson/document.h>
+#include <cereal/external/rapidjson/stringbuffer.h>
+#include <cereal/external/rapidjson/writer.h>
 
 #include "adsim/objects/deck_builder.h"
 #include "adsim/objects/deck_edit.h"
@@ -316,6 +319,78 @@ TEST(ReactionDeck, SerialisationRoundTrip) {
   }
 }
 
+// The solid's pore radius (Adsorbent version 6): a registry leaf, 0 = not set,
+// saved with the adsorbent, and an older (version 5) archive loads with it unset.
+TEST(ReactionDeck, PoreRadiusLeafBoundsRoundTripAndOldArchives) {
+  Reformer b;
+  Build(b);
+  UserData& d = b.sim.Data();
+  const std::string path = "adsorbent[" + std::to_string(b.ni) + "].pore_structure.pore_radius";
+  auto& p = b.sim.Parameters().Get(path);
+  EXPECT_EQ(p.Info().unit, "m");
+  EXPECT_TRUE(p.Info().tunable);
+  EXPECT_EQ(p.GetValue(), 0.0);
+  EXPECT_EQ(d.adsorbent_directory.Get(b.ni).pore_structure_.pore_radius_.Get(), 0.0);
+  // Search bounds: 0 (not set) up to 10 micrometres.
+  EXPECT_EQ(p.Info().lower, 0.0);
+  EXPECT_EQ(p.Info().upper, 1e-5);
+  p.SetValue(5e-9);
+  EXPECT_EQ(p.GetValue(), 5e-9);
+  std::string err;
+  ASSERT_TRUE(d.EvaluateAllExpressions(err)) << err;
+  EXPECT_EQ(d.adsorbent_directory.Get(b.ni).pore_structure_.pore_radius_.Get(), 5e-9);
+
+  const std::string json = b.sim.ToJson();
+  EXPECT_NE(json.find("\"Pore_Structure\""), std::string::npos);
+  UserData back;
+  ASSERT_NO_THROW(LoadFromJsonText(back, json));
+  EXPECT_EQ(back.adsorbent_directory.Get(b.ni).pore_structure_.pore_radius_.Get(), 5e-9);
+
+  // Drop the new member and set the class version back to 5.
+  rapidjson::Document doc;
+  doc.Parse<rapidjson::kParseFullPrecisionFlag | rapidjson::kParseNanAndInfFlag>(json.c_str());
+  ASSERT_FALSE(doc.HasParseError());
+  rapidjson::Value* root = &doc;
+  for (const char* wrapper : {"simulation", "value0"})
+    if (root->IsObject() && root->HasMember(wrapper)) root = &(*root)[wrapper];
+  ASSERT_TRUE(root->IsObject() && root->HasMember("Adsorbent_Directory"));
+  auto& adsorbents = (*root)["Adsorbent_Directory"]["Adsorbents"];
+  ASSERT_TRUE(adsorbents.IsArray());
+  int stripped = 0;
+  for (auto& entry : adsorbents.GetArray()) {
+    auto& ads = entry["value"];
+    ASSERT_TRUE(ads.HasMember("Pore_Structure"));
+    ads.RemoveMember("Pore_Structure");
+    // Cereal writes a class's version once per archive, with its first object.
+    if (ads.HasMember("cereal_class_version")) ads["cereal_class_version"].SetUint(5);
+    ++stripped;
+  }
+  EXPECT_GT(stripped, 0);
+  rapidjson::StringBuffer buf;
+  rapidjson::Writer<rapidjson::StringBuffer, rapidjson::UTF8<>, rapidjson::UTF8<>, rapidjson::CrtAllocator,
+                    rapidjson::kWriteNanAndInfFlag>
+      writer(buf);
+  doc.Accept(writer);
+  UserData old;
+  ASSERT_NO_THROW(LoadFromJsonText(old, buf.GetString()));
+  EXPECT_EQ(old.adsorbent_directory.Get(b.ni).pore_structure_.pore_radius_.Get(), 0.0);
+  EXPECT_EQ(old.adsorbent_directory.Get(b.ni).reaction_source_.reactions_.size(), 2u);
+}
+
+// A negative pore radius is a deck error; 0 (not set) is fine.
+TEST(ReactionDeck, NegativePoreRadiusIsADeckError) {
+  Reformer b;
+  Build(b);
+  UserData& d = b.sim.Data();
+  d.adsorbent_directory.Get(b.ni).pore_structure_.pore_radius_ = -1e-9;
+  std::string err;
+  EXPECT_FALSE(ReactionChecks(d.adsorbent_directory, d.bed, d.fluid, err));
+  EXPECT_NE(err.find("pore radius"), std::string::npos) << err;
+  d.adsorbent_directory.Get(b.ni).pore_structure_.pore_radius_ = 0.0;
+  err.clear();
+  EXPECT_TRUE(ReactionChecks(d.adsorbent_directory, d.bed, d.fluid, err)) << err;
+}
+
 // An LHHW rate saved before it could have several denominators (LhhwRate
 // version 1: Denominator_Exponent and Adsorption_Terms) loads as one
 // denominator with the same values; it saves as version 2 (Denominators).
@@ -353,7 +428,7 @@ TEST(ReactionDeck, VersionOneLhhwRateLoadsAsOneDenominator) {
     }
 }
 
-TEST(ReactionDeck, AdsorbentArchiveIsVersionFive) {
+TEST(ReactionDeck, AdsorbentArchiveIsVersionSix) {
   Adsorbent a("x");
   std::ostringstream os;
   {
@@ -361,8 +436,10 @@ TEST(ReactionDeck, AdsorbentArchiveIsVersionFive) {
     ar(a);
   }
   const std::string json = os.str();
-  EXPECT_NE(json.find("\"cereal_class_version\": 5"), std::string::npos) << json.substr(0, 200);
+  EXPECT_NE(json.find("\"cereal_class_version\": 6"), std::string::npos) << json.substr(0, 200);
   EXPECT_NE(json.find("\"Reaction_Source\""), std::string::npos);
+  EXPECT_NE(json.find("\"Pore_Structure\""), std::string::npos);
+  EXPECT_NE(json.find("\"Pore_Radius\""), std::string::npos);
 }
 
 TEST(ReactionDeck, VersionFourAdsorbentsAndDecksLoadWithoutReactions) {

@@ -70,6 +70,50 @@
 //    passes kSupersaturation; its value is the gas measure when the gas itself
 //    is supersaturated, else the wall measure, and its message names the measure, the component, the cell (and its height), the step
 //    and the time.
+//    A component whose condensation is modelled (condensation.holdup or
+//    condensation.wall_film on for it) is not judged on these two measures:
+//    the condensation model removes the excess at a finite rate, so its gas
+//    is above saturation wherever liquid forms. It is judged instead on the
+//    gas measure at the end of each step (the last logged time), against
+//    kSupersaturationCondensing: the gas still above saturation then means
+//    the condensation rate does not keep up. The reported per-cycle measures
+//    supersaturation_gas and supersaturation_wall still cover every
+//    component.
+//  * LIQUID_HOLDUP: the liquid hold-up on the solid (condensation.holdup)
+//    grew past what the model can carry: it does not drain, does not reduce
+//    the gas void and does not block adsorption. Two measures over the
+//    cycle's logged times and the packed cells: (a) L / L_max, with L_max
+//    the condensation.holdup.max_holdup leaf or, at 0 (auto), the pore
+//    volume the adsorbed phase does not fill, (1 - eb) ep rho_L,sat(T) -
+//    rho_b q of the condensing component, floored at 0; and (b) the liquid
+//    volume fraction of the bed's void, L / rho_L,sat(T) / et. T is the solid
+//    temperature. The warning fires when (a) passes kLiquidHoldupRatio or
+//    (b) passes kLiquidVolumeFraction; its value is the measure that passed,
+//    (a) first, and its message names the measure, the component, the cell,
+//    the step and the time. Only for a deck with the hold-up on.
+//  * ENERGY_BALANCE: the cycle energy balance of the column, bed plus wall
+//    (CycleEnergyBalance, kpi_history.h: the enthalpy through the endpoints,
+//    the heat exchanged and the heats of adsorption and condensation against
+//    the change of the energy stored in the gas, solid, adsorbed phase, wall
+//    and liquid), is large and has stopped falling while the end-of-cycle
+//    state change is already small: the stuck rule of MASS_BALANCE_STUCK with
+//    kEnergyBalance in place of kStuckBalance. The energy balances are solved
+//    in temperature form (rho Cp u dT/dz), not as a conservative enthalpy
+//    balance, so the closure measures how far the discretised balances are
+//    from conserving energy: a coarse grid or a steep front opens it, and an
+//    energy source the closure does not see (a model error) keeps it open.
+//    Needs the KPI quadratures; skipped in an isothermal run and for a deck
+//    with reactions (NaN).
+//  * END_PRESSURE_NOT_REACHED: a step that ends on a pressure
+//    (StepEndCondition) ran to its maximum time (the step time) without its
+//    watched pressure reaching the end pressure. The step's length is then
+//    the maximum time, not the result the deck asks for, and the cycle time,
+//    the KPIs and the CSS follow from that cap. The solver reports it as the
+//    step ends (OnEndPressureMissed); unlike the checks above it is not a
+//    measure against a threshold: its value is the watched pressure at the
+//    step's end and its threshold the end pressure [Pa]. The warning keeps
+//    the last cycle that missed (and counts the cycles), so a target missed
+//    only while the run starts up names an early cycle.
 //
 // No check depends on how many cycles of series and profiles the log keeps
 // (settings.max_cycles_to_keep).
@@ -97,7 +141,10 @@ namespace adsim {
     MassBalanceStuck,
     StepRetries,
     ReactionStiff,
-    Supersaturation
+    Supersaturation,
+    LiquidHoldup,
+    EnergyBalance,
+    EndPressureNotReached
   };
 
   // The codes, in RunHealthCheck order.
@@ -106,7 +153,10 @@ namespace adsim {
     "MASS_BALANCE_STUCK",
     "STEP_RETRIES",
     "REACTION_STIFF",
-    "SUPERSATURATION"
+    "SUPERSATURATION",
+    "LIQUID_HOLDUP",
+    "ENERGY_BALANCE",
+    "END_PRESSURE_NOT_REACHED"
   };
   const char* RunHealthCode(RunHealthCheck check);
 
@@ -129,6 +179,21 @@ namespace adsim {
     static constexpr double kReactionStiffStep = 1e-4;    // accepted step size [s]
     static constexpr long kReactionStiffMinSteps = 100;   // such steps in one cycle step
     static constexpr double kSupersaturation = 1.0;       // relative saturation y P / p_sat [-]
+    // Relative saturation in the gas at the end of a step [-], for a component
+    // whose condensation is modelled (hold-up or wall film on): the model
+    // brings the gas back to saturation, so more than this at the end of a
+    // step means the condensation rate does not keep up.
+    static constexpr double kSupersaturationCondensing = 1.05;
+    static constexpr double kLiquidHoldupRatio = 1.0;     // L / L_max [-]
+    // Liquid volume fraction of the bed's void, L / rho_L / et [-]. A stated
+    // threshold, to be tuned against measured in-bed condensation.
+    static constexpr double kLiquidVolumeFraction = 0.01;
+    // |cycle energy balance| [-] (CycleEnergyBalance, kpi_history.h), with the
+    // stuck rule of MASS_BALANCE_STUCK (kStuckWindow, kStuckStateChange,
+    // kStuckRate). The shipped decks give at most 1.3e-3 once their state has
+    // settled (Vysyaraju 2024; docs/run-health.md); an inert bed with a 50 K
+    // inlet step gives 1e-2 on 40 cells.
+    static constexpr double kEnergyBalance = 1e-2;
   };
 
   struct RunHealthWarning {
@@ -140,7 +205,8 @@ namespace adsim {
     int step = -1;                    // 0-based step index; -1 when not one step
     std::string step_name;
     std::string component;            // MASS_BALANCE_STUCK: the component; REACTION_STIFF: the near-zero one;
-                                      // SUPERSATURATION: the supersaturated one
+                                      // SUPERSATURATION: the supersaturated one;
+                                      // LIQUID_HOLDUP: the condensing one
     std::string reaction;             // REACTION_STIFF: the reaction's name
     std::vector<std::string> suspects;  // what to look at first
     std::string hint;                 // what to try
@@ -162,6 +228,19 @@ namespace adsim {
     // and at the wall temperature; NaN when no component can condense.
     double supersaturation_gas = std::numeric_limits<double>::quiet_NaN();
     double supersaturation_wall = std::numeric_limits<double>::quiet_NaN();
+    // SUPERSATURATION for the components whose condensation is modelled
+    // (condensation.holdup or condensation.wall_film on): the largest relative
+    // saturation at the gas temperature at the last logged time of a step;
+    // NaN when no such component can condense.
+    double supersaturation_step_end = std::numeric_limits<double>::quiet_NaN();
+    // LIQUID_HOLDUP: the largest L / L_max and the largest liquid volume
+    // fraction L / rho_L,sat / et over the packed cells; NaN without a hold-up.
+    double liquid_holdup_ratio = std::numeric_limits<double>::quiet_NaN();
+    double liquid_volume_fraction = std::numeric_limits<double>::quiet_NaN();
+    // ENERGY_BALANCE: the cycle energy balance of the column (quadrature
+    // endpoint enthalpy); NaN when not available (no quadratures, an
+    // isothermal run, a deck with reactions).
+    double energy_balance_error = std::numeric_limits<double>::quiet_NaN();
   };
 
   struct RunHealthReport {
@@ -191,6 +270,11 @@ namespace adsim {
     // the step size h [s] and the time t [s] within the cycle step.
     void OnShortStep(const UserData& data, int cycle, int step, double t, double h, int cell,
                      const std::string& component, bool failed);
+    // After a step that ends on a pressure (StepEndCondition) reached its
+    // maximum time without crossing its end pressure: `pressure` is the
+    // watched pressure at the step's end [Pa], `direction` the crossing the
+    // step waited for (+1 rising, -1 falling). END_PRESSURE_NOT_REACHED.
+    void OnEndPressureMissed(const UserData& data, int cycle, int step, double pressure, int direction);
     const RunHealthReport& Report() const { return report_; }
 
   private:
@@ -198,6 +282,7 @@ namespace adsim {
     RunHealthReport report_;
     long short_steps_ = 0;          // REACTION_STIFF count in the current cycle step
     bool reaction_named_ = false;   // REACTION_STIFF offered in the current cycle step
+    int end_pressure_misses_ = 0;   // END_PRESSURE_NOT_REACHED: step ends that missed, over the run
   };
 
 } // namespace adsim

@@ -20,6 +20,7 @@
 // AdSim includes
 #include "adsim/solver/initial_conditions.h"
 #include "adsim/math/constants.h"
+#include "adsim/equations/equation_of_state.h"
 #include "adsim/equations/adsorbent_equations.h"
 #include "adsim/objects/domain.h"
 #include "adsim/objects/reactor_equations.h"
@@ -138,6 +139,9 @@ namespace adsim {
     // The ideal-gas polynomial of a GAS_PHASE Cpa (Fluid::
     // AdsorbedPhaseHeatCapacityPolynomial), or null for a fixed heat_capacity.
     const NasaPolynomial* heat_capacity_polynomial = nullptr;
+    // The component (a key of the loading map), for the fluid-phase heat
+    // capacity the INTERNAL_ENERGY heat of adsorption reads.
+    const std::string* component = nullptr;
     // Cpa at the adsorbed-phase temperature T [J/(mol.K)].
     double HeatCapacity(double T) const {
       return heat_capacity_polynomial ? Fluid::EvalIdealGasHeatCapacity(*heat_capacity_polynomial, T) : heat_capacity;
@@ -146,6 +150,11 @@ namespace adsim {
 
   class Equations {
   public:    
+    // The EOS of the run (Fluid::EquationOfStateForRun), set by Initialise:
+    // the ideal gas, or the liquid of a deck with fluid.phase = liquid.
+    FluidEquationOfState equation_of_state{};
+    bool IsLiquid() const { return equation_of_state.liquid; }
+
     // Must be called before Initialise (UserData::Initialise does, from the
     // IDASettings flags of the same name). See IDASettings.
     void SetReducedUnknowns(bool alias_lte_solid_temperature, bool derived_concentration) {
@@ -175,6 +184,29 @@ namespace adsim {
     void Resize(size_t n_cells);
     int GetSystemSize();
     void SetInitialConditions(InitialConditions& ic, ThermalEquilibriumMode mode);
+    // Liquid decks only (a gas deck keeps the scalar 1e-8 of every mole
+    // fraction and loading): the absolute tolerance of each component's mole
+    // fraction, s x_ref, and of its loadings, s q*(x_ref), between
+    // kTraceToleranceFloor and kTraceToleranceCap. x_ref is the largest
+    // inlet or initial mole fraction of the component in the deck, q* the
+    // isotherm of each solid with the component alone at x_ref in the solvent
+    // at the temperature where x_ref is fed, and s the setting
+    // settings.trace_tolerance_factor. A component with x_ref = 0 (fed
+    // nowhere) keeps the cap. fluid.component_abstol[c] > 0 replaces s x_ref
+    // (and the loading's, s q*, by component_abstol q* / x_ref). Evaluates
+    // the isotherms at probe states, so call it before the initial
+    // conditions are set (UserData::Initialise).
+    void ScaleTraceTolerances(UserData* udata);
+    // The references ScaleTraceTolerances scaled each component by: x_ref of
+    // each component whose mole-fraction tolerance it set, and q*(x_ref), the
+    // largest over the solids, of each whose loading tolerance it set. Empty
+    // on a gas deck and where it scaled nothing (s = 0, no override). The CSS
+    // state test and the Newton-Krylov weights measure a component's change
+    // against these (EquationLog SystemData, cyclic_steady_state.cpp).
+    std::unordered_map<std::string, double> trace_reference_mole_fraction;
+    std::unordered_map<std::string, double> trace_reference_loading;
+    static constexpr double kTraceToleranceCap = 1e-8;
+    static constexpr double kTraceToleranceFloor = 1e-30;
     // Isothermal runs (ReactorEquations::energy_balance_mode_ == ISOTHERMAL):
     // Initialise leaves the fluid / solid / wall temperature equations out of
     // the DAE, and this pins their values to T (time derivative 0) for the
@@ -224,6 +256,19 @@ namespace adsim {
     // takes the drift-corrected dispersive flux. False for every other deck,
     // whose balances keep the one-coefficient flux (nothing is registered).
     bool PerComponentDispersion() const { return per_component_dispersion_; }
+    // True when a component condenses on the wall (Fluid::wall_film_):
+    // wall_liquid_film is then a DAE unknown and the wall, pressure and
+    // component balances take the film's terms. False for every other deck.
+    bool HasWallFilm() const { return !wall_film_component_.empty(); }
+    // The condensing component (empty without a film).
+    const std::string& WallFilmComponent() const { return wall_film_component_; }
+    // True when a component condenses on the solid as an immobile liquid
+    // hold-up (Fluid::holdup_): liquid_holdup is then a DAE unknown and the
+    // energy, pressure and component balances take its terms. False for
+    // every other deck.
+    bool HasLiquidHoldup() const { return !liquid_holdup_component_.empty(); }
+    // The condensing component (empty without a hold-up).
+    const std::string& LiquidHoldupComponent() const { return liquid_holdup_component_; }
     // True when the loading of `component` on adsorbent `id` is not a DAE
     // unknown: its isotherm is Inert and no reaction of the solid names the
     // adsorbed species, so q = 0 and dq/dt = 0 for the whole run (the field
@@ -265,6 +310,15 @@ namespace adsim {
     Equation fluid_temperature{ "Fluid Temperature", CellType::CellCentre, EquationType::Differential, UpdateTemperature, 1e-4 };
     Equation solid_temperature{ "Solid Temperature", CellType::CellCentre, EquationType::Differential, UpdateSolidTemperature, 1e-4 };
     Equation wall_temperature{ "Wall Temperature", CellType::CellCentre, EquationType::Differential, UpdateWallTemperature, 1e-4 };
+    // Liquid film on the inner wall L_w [mol/m2 of wall] (equations/wall_film.h).
+    // Registered only when a component condenses on the wall (HasWallFilm),
+    // after every other field, so a deck without it keeps its layout exactly.
+    Equation wall_liquid_film{ "Wall Liquid Film", CellType::CellCentre, EquationType::Differential, UpdateWallLiquidFilm, 1e-6 };
+    // Liquid hold-up on the solid L [mol/m3 of bed] (equations/wall_film.h,
+    // UpdateLiquidHoldup). Registered only when a component condenses on the
+    // solid (HasLiquidHoldup), after the wall film, so a deck without it
+    // keeps its layout exactly. Packed (porous) cells only: 0 in void cells.
+    Equation liquid_holdup{ "Liquid Holdup", CellType::CellCentre, EquationType::Differential, UpdateLiquidHoldup, 1e-6 };
     Equation velocity{ "Velocity", CellType::CellFace, EquationType::Algebraic, UpdateVelocity, 1e-6 };
     ComponentEquation mole_fraction;
     AdsorbentComponentEquation ads_concentration; // Actual adsorbed conc (rate equation), per adsorbent
@@ -344,6 +398,8 @@ namespace adsim {
       IndependentEquation extent_rate;  // rho_b,k eta r [mol/(m3 s)]
       // Thiele warm start: the previous equilibrium concentration per cell.
       vec equilibrium_guess;
+      // External-film warm start: the previous C_A,s / C_A,b per cell.
+      vec film_guess;
     };
     std::vector<std::unique_ptr<ReactionField>> reaction_fields;
 
@@ -370,6 +426,8 @@ namespace adsim {
     Step* current_step_ = nullptr;
     bool has_reactions_ = false;
     bool per_component_dispersion_ = false;
+    std::string wall_film_component_;
+    std::string liquid_holdup_component_;
     // Loading equations of the inert (adsorbent, component) pairs: kept out
     // of equations_, held at zero (see IsInertLoading).
     std::vector<Equation*> inert_loadings_;

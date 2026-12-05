@@ -1,6 +1,6 @@
 {
     "value0": {
-        "cereal_class_version": 5,
+        "cereal_class_version": 6,
         "Name": "CALF-20 (structured, with water)",
         "Density": {
             "cereal_class_version": 2,
@@ -233,7 +233,62 @@
                 }
             ],
             "Mixing_Rule": 0,
-            "Heat_Of_Adsorption_Mode": []
+            "Heat_Of_Adsorption_Mode": [],
+            "Desorption_Parameters": [
+                {
+                    "key": "Water",
+                    "value": [
+                        {
+                            "key": "b0_1",
+                            "value": {
+                                "Value": -5.405e-17,
+                                "Expression": "-5.405e-17",
+                                "DisplayUnitIndex": 0
+                            }
+                        },
+                        {
+                            "key": "b0_2",
+                            "value": {
+                                "Value": 1.825e-16,
+                                "Expression": "1.825e-16",
+                                "DisplayUnitIndex": 0
+                            }
+                        },
+                        {
+                            "key": "b0_3",
+                            "value": {
+                                "Value": 7.311e-16,
+                                "Expression": "7.311e-16",
+                                "DisplayUnitIndex": 0
+                            }
+                        },
+                        {
+                            "key": "d0",
+                            "value": {
+                                "Value": 7.879e-12,
+                                "Expression": "7.879e-12",
+                                "DisplayUnitIndex": 0
+                            }
+                        },
+                        {
+                            "key": "q_sb",
+                            "value": {
+                                "Value": 0.731,
+                                "Expression": "0.731",
+                                "DisplayUnitIndex": 0
+                            }
+                        },
+                        {
+                            "key": "q_sd",
+                            "value": {
+                                "Value": 8.94,
+                                "Expression": "8.94",
+                                "DisplayUnitIndex": 0
+                            }
+                        }
+                    ]
+                }
+            ]
         },
         "Particle_Void_Fraction": {
             "Value": 0.35,
@@ -245,6 +300,24 @@
             "Reactions": [],
             "Next_Reaction_ID": 0,
             "Reference_Capacities": []
+        },
+        "Pore_Structure": {
+            "cereal_class_version": 2,
+            "Pore_Radius": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Tortuosity": {
+                "Value": 3.0,
+                "Expression": "3",
+                "DisplayUnitIndex": 0
+            },
+            "Permeability": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            }
         }
     }
 }

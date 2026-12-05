@@ -127,6 +127,7 @@ namespace adsim {
     pressure_->InitialiseStepTime(step_time);
     step_time_cached_ = step_time;
     isothermal_temperature_ = state.IsothermalTemperature();
+    if (pump_) pump_->BindRun(state.equation_of_state, direction_ == BoundaryDirection::INLET);
   }
 
   void PressureBoundaryCondition::Apply(Equations& state, double time) {
@@ -240,6 +241,13 @@ namespace adsim {
       error_msg += "(pump of the pressure boundary) ";
       return false;
     }
+    // A liquid pump reads the liquid EOS (a liquid deck refuses the gas
+    // machines, UserData::LiquidChecks).
+    if (pump_ && pump_->use_pump_ && pump_->GetType() == PumpType::LIQUID_PUMP && !fluid.IsLiquid()) {
+      error_msg += "The pressure boundary has a liquid pump, which is for a liquid (fluid.phase = liquid). "
+                   "Use a compressor or a vacuum pump on a gas deck. ";
+      return false;
+    }
 
     // Key the inlet composition exactly by the fluid's components (back-fill
     // missing ones with 0, drop removed ones). Without this a map that sums to
@@ -320,10 +328,10 @@ namespace adsim {
 
       for (const auto& [component, yi] : component_mole_fractions) {
         (void)yi;
+        // Signed, as IBoundaryStream::Sample logs it: a connected inlet
+        // replays its partner's log, whose trace noise has either sign.
         double y = InletMoleFraction(time, component);
         if (!std::isfinite(y)) y = 0.0;
-        if (y < 0.0 && std::abs(y) < 1e-12) y = 0.0;
-        if (y < 0.0) y = 0.0;
         mole_fraction[component] = y;
       }
     } else {
@@ -447,7 +455,8 @@ namespace adsim {
       P[i] = Pg;
       const double F = GetTotalMolarFlow(state, time);
       P[i] = P_ghost_saved;
-      const double Cf = 0.5 * (Pg + P1) / (R * Tc);
+      const double Cf = state.IsLiquid() ? state.equation_of_state.Concentration(0.5 * (Pg + P1), Tc)
+                                         : 0.5 * (Pg + P1) / (R * Tc);
       return Cf * A_c * v - F;
     };
 
@@ -543,7 +552,7 @@ namespace adsim {
     double P_interior = P[interior_idx];
     double T_interior = T[interior_idx];
     
-    double Cf = P_face / (R * T_face);
+    double Cf = state.IsLiquid() ? state.equation_of_state.Concentration(P_face, T_face) : P_face / (R * T_face);
     double molar_flow_face = 0.0;
     bool face_imposed = false;
     const double beta_i = state.domain_vectors.inertial_coefficient[i];

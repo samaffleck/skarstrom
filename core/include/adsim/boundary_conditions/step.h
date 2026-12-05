@@ -138,6 +138,98 @@ namespace adsim {
 		}
 	};
 
+	// The direction in which the watched pressure must cross a step's end
+	// pressure (StepEndCondition::direction_).
+	enum class EndPressureDirection {
+		AUTO,     // rising when the step starts below the target, else falling
+		RISING,   // ends when the pressure rises through the target
+		FALLING   // ends when the pressure falls through the target
+	};
+
+	// Where at the watched bed end a step's end pressure is measured
+	// (StepEndCondition::point_).
+	enum class EndPressurePoint {
+		FACE,      // the bed-end face: the mean of the ghost and the end cell
+		END_CELL   // the packed cell at that end (no ghost, no void cell)
+	};
+
+	// A step that ends when the pressure at a bed end reaches a set value (a
+	// blowdown or evacuation run to a vacuum level, a pressurisation run to
+	// the feed pressure), not after a fixed time. The pressure is the bed-end
+	// face value, the one Simulation::Series("pressure", ..., Bottom or Top)
+	// gives, or (point_ END_CELL) the pressure of the packed cell at that end,
+	// the end cell of DomainVectors::bed_cell_indices that the step-end
+	// pressures (step_end_pressure.h) take their bed values over. The solver finds the crossing with the integrator's root finder,
+	// so the step ends at the crossing to the integrator's tolerance. While
+	// the condition is enabled, Step::step_time_ is the step's maximum
+	// duration: a step that does not reach the pressure ends there. Profile
+	// ramps that use the step time keep using that maximum.
+	//
+	// Disabled by default. The condition is written to a deck only when it is
+	// set (enabled or changed from the defaults), so a deck without one saves
+	// and loads unchanged.
+	class StepEndCondition {
+	public:
+		bool enabled_ = false;
+		BoundaryLocation location_ = BoundaryLocation::BOTTOM;  // the bed end watched
+		EndPressureDirection direction_ = EndPressureDirection::AUTO;
+		ExpressionParam pressure_{1e5};  // [Pa] the pressure that ends the step
+		EndPressurePoint point_ = EndPressurePoint::FACE;  // where at the bed end it is measured
+
+		// The condition is in use: enabled.
+		bool Active() const { return enabled_; }
+
+		// Any field differs from the defaults (the deck then carries it).
+		bool IsSet() const {
+			return enabled_ || location_ != BoundaryLocation::BOTTOM || direction_ != EndPressureDirection::AUTO
+			       || pressure_.Get() != 1e5 || pressure_.HasExpression() || pressure_.DisplayUnitIndex() != 0
+			       || point_ != EndPressurePoint::FACE;
+		}
+
+		// An enabled condition needs a finite positive pressure. Appends to
+		// error_message on failure.
+		bool PerformChecks(const std::string& step_name, std::string& error_message) const;
+
+		void EvaluateExpressions(const EvalContext& ctx) { pressure_.Evaluate(ctx); }
+
+		template<class Archive>
+		void serialize(Archive& ar, std::uint32_t const version) {
+			(void)version;
+			int location = static_cast<int>(location_);
+			int direction = static_cast<int>(direction_);
+			ar(
+				cereal::make_nvp("Enabled", enabled_),
+				cereal::make_nvp("Location", location),
+				cereal::make_nvp("Direction", direction),
+				cereal::make_nvp("Pressure", pressure_)
+			);
+			location_ = static_cast<BoundaryLocation>(location);
+			direction_ = static_cast<EndPressureDirection>(direction);
+			// The measuring point follows without a version bump: a text
+			// archive carries it only when it is not the face, so a deck saved
+			// before it existed loads and saves unchanged. It stays the last
+			// field (the load looks at the next node's name).
+			int point = static_cast<int>(point_);
+			if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+				ar(cereal::make_nvp("Point", point));
+			} else if constexpr (Archive::is_saving::value) {
+				if (point_ != EndPressurePoint::FACE) ar(cereal::make_nvp("Point", point));
+			} else {
+				const char* next = ar.getNodeName();
+				point = static_cast<int>(EndPressurePoint::FACE);
+				if (next && std::string(next) == "Point") ar(cereal::make_nvp("Point", point));
+			}
+			point_ = static_cast<EndPressurePoint>(point);
+		}
+	};
+
+	// Which isotherm branch a step evaluates (isotherm hysteresis). Adsorption
+	// is the stored isotherm parameters; Desorption replaces the parameters
+	// an adsorbent lists in AdsorptionSource::desorption_params_ for that
+	// component (the others are shared). Scanning curves inside the loop are
+	// not modelled: every cell of the step uses the selected branch.
+	enum class IsothermBranch { Adsorption = 0, Desorption = 1 };
+
 	class Step {
 	public:
 		Step();
@@ -227,6 +319,10 @@ namespace adsim {
 		ExpressionParam step_fraction_{0.0};    // [-] Step duration as fraction of total cycle time (0-1, used in FRACTION mode)
 		std::map<size_t, EnergySource> energy_sources_; // LayerID -> EnergySource
 		HeatingMedium heating_medium_{};  // jacket on the wall's outer face (off by default)
+		IsothermBranch isotherm_branch_ = IsothermBranch::Adsorption;
+		// Optional end on a bed-end pressure (off by default); while enabled,
+		// step_time_ is the step's maximum duration.
+		StepEndCondition end_condition_{};
 
 		// The step's medium when it is enabled, else nullptr (ambient exchange).
 		const HeatingMedium* ActiveHeatingMedium() const {
@@ -238,6 +334,7 @@ namespace adsim {
 			step_fraction_.Evaluate(ctx);
 			for (auto& [id, src] : energy_sources_) src.EvaluateExpressions(ctx);
 			heating_medium_.EvaluateExpressions(ctx);
+			end_condition_.EvaluateExpressions(ctx);
 		}
 
 	private:
@@ -264,6 +361,29 @@ namespace adsim {
 				ar(cereal::make_nvp("Heating_Medium", heating_medium_));
 			}
 			// version < 6: no medium (heating_medium_ disabled), as before.
+
+			// The end condition follows without a version bump: a text archive
+			// carries it only when it is set, so a deck without one is unchanged.
+			if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+				ar(cereal::make_nvp("End_Condition", end_condition_));
+			} else if constexpr (Archive::is_saving::value) {
+				if (end_condition_.IsSet()) ar(cereal::make_nvp("End_Condition", end_condition_));
+			} else {
+				const char* next = ar.getNodeName();
+				if (next && std::string(next) == "End_Condition") ar(cereal::make_nvp("End_Condition", end_condition_));
+			}
+			// The isotherm branch is written only when it is Desorption, and
+			// read only when present, so decks without it save and load
+			// unchanged (no class-version bump). Binary archives carry it always.
+			if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+				ar(cereal::make_nvp("Isotherm_Branch", isotherm_branch_));
+			} else if constexpr (Archive::is_saving::value) {
+				if (isotherm_branch_ != IsothermBranch::Adsorption)
+					ar(cereal::make_nvp("Isotherm_Branch", isotherm_branch_));
+			} else {
+				const char* next = ar.getNodeName();
+				if (next && std::string(next) == "Isotherm_Branch") ar(cereal::make_nvp("Isotherm_Branch", isotherm_branch_));
+			}
 		}
 	};
 
@@ -273,3 +393,4 @@ namespace adsim {
 // translation unit that saves or loads a deck must see the same numbers.
 CEREAL_CLASS_VERSION(adsim::HeatingMedium, 1);
 CEREAL_CLASS_VERSION(adsim::Step, 6);
+CEREAL_CLASS_VERSION(adsim::StepEndCondition, 0);

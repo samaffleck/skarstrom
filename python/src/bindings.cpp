@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <type_traits>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -32,12 +33,14 @@
 #include "adsim/objects/deck_builder.h"
 #include "adsim/objects/deck_edit.h"
 #include "adsim/objects/deck_view.h"
+#include "adsim/objects/profile_samples.h"
 #include "adsim/objects/manifests.h"
 #include "adsim/objects/model_kinds.h"
 #include "adsim/solver/calibration.h"
 #include "adsim/solver/cyclic_steady_state.h"
 #include "adsim/solver/isotherm_fit.h"
 #include "adsim/solver/optimisation.h"
+#include "adsim/solver/outlet_condensation.h"
 #include "adsim/solver/parameterisation.h"
 #include "adsim/solver/sensitivity.h"
 #include "adsim/solver/state_cache.h"
@@ -90,7 +93,8 @@ adsim::IsothermType ParseIsothermKind(const std::string& kind) {
 
 std::vector<adsim::isofit::Point> MakePoints(const std::vector<double>& P, const std::vector<double>& q,
                                                   const std::vector<double>& T, const std::vector<double>& y,
-                                                  const std::vector<double>& q_w = {}) {
+                                                  const std::vector<double>& q_w = {},
+                                                  const std::vector<double>& x_w = {}) {
   const size_t n = P.size();
   if (!q.empty() && q.size() != n) throw py::value_error("pressure and loading must have the same length");
   if (T.size() != n && T.size() != 1) throw py::value_error("temperature must be a scalar or match pressure");
@@ -98,6 +102,8 @@ std::vector<adsim::isofit::Point> MakePoints(const std::vector<double>& P, const
     throw py::value_error("mole_fraction must be a scalar or match pressure");
   if (!q_w.empty() && q_w.size() != n && q_w.size() != 1)
     throw py::value_error("water_loading must be a scalar or match pressure");
+  if (!x_w.empty() && x_w.size() != n && x_w.size() != 1)
+    throw py::value_error("relative_humidity must be a scalar or match pressure");
   std::vector<adsim::isofit::Point> pts(n);
   for (size_t i = 0; i < n; ++i) {
     pts[i].P = P[i];
@@ -105,6 +111,7 @@ std::vector<adsim::isofit::Point> MakePoints(const std::vector<double>& P, const
     pts[i].T = T.size() == 1 ? T[0] : T[i];
     pts[i].y = y.empty() ? 1.0 : (y.size() == 1 ? y[0] : y[i]);
     pts[i].q_w = q_w.empty() ? 0.0 : (q_w.size() == 1 ? q_w[0] : q_w[i]);
+    pts[i].x_w = x_w.empty() ? 0.0 : (x_w.size() == 1 ? x_w[0] : x_w[i]);
   }
   return pts;
 }
@@ -279,6 +286,10 @@ adsim::KPIType KPITypeFromName(const std::string& name) {
   if (name == "production_rate") return adsim::KPIType::PRODUCTION_RATE;
   if (name == "thermal_energy") return adsim::KPIType::THERMAL_ENERGY;
   if (name == "cooling_duty") return adsim::KPIType::COOLING_DUTY;
+  if (name == "bed_volumes_treated") return adsim::KPIType::BED_VOLUMES_TREATED;
+  if (name == "bv10") return adsim::KPIType::BV10;
+  if (name == "bv50") return adsim::KPIType::BV50;
+  if (name == "carbon_use_rate") return adsim::KPIType::CARBON_USE_RATE;
   if (name == "end_pressure_bottom") return adsim::KPIType::END_PRESSURE_BOTTOM;
   if (name == "end_pressure_top") return adsim::KPIType::END_PRESSURE_TOP;
   if (name == "end_pressure_min") return adsim::KPIType::END_PRESSURE_MIN;
@@ -286,7 +297,7 @@ adsim::KPIType KPITypeFromName(const std::string& name) {
   if (name == "end_pressure_max") return adsim::KPIType::END_PRESSURE_MAX;
   throw std::invalid_argument("unknown KPI '" + name +
                               "' (purity, recovery, productivity_mass, productivity_volume, energy_consumption, "
-                              "production_rate, thermal_energy, cooling_duty; for a step[...]: end_pressure_bottom, "
+                              "production_rate, thermal_energy, cooling_duty, bed_volumes_treated, bv10, bv50, carbon_use_rate; for a step[...]: end_pressure_bottom, "
                               "end_pressure_top, end_pressure_min, end_pressure_mean, end_pressure_max)");
 }
 
@@ -300,6 +311,10 @@ const char* KPITypeKey(adsim::KPIType t) {
     case adsim::KPIType::PRODUCTION_RATE: return "production_rate";
     case adsim::KPIType::THERMAL_ENERGY: return "thermal_energy";
     case adsim::KPIType::COOLING_DUTY: return "cooling_duty";
+    case adsim::KPIType::BED_VOLUMES_TREATED: return "bed_volumes_treated";
+    case adsim::KPIType::BV10: return "bv10";
+    case adsim::KPIType::BV50: return "bv50";
+    case adsim::KPIType::CARBON_USE_RATE: return "carbon_use_rate";
     case adsim::KPIType::LCOC: return "lcoc";
     case adsim::KPIType::END_PRESSURE_BOTTOM: return "end_pressure_bottom";
     case adsim::KPIType::END_PRESSURE_TOP: return "end_pressure_top";
@@ -334,6 +349,7 @@ py::dict EvaluationToDict(const adsim::OptimizationEvaluation& e) {
     kpis[py::str(component)] = v;
   }
   d["kpis"] = kpis;
+  d["assigned"] = e.assigned;
   d["status"] = adsim::RunStatusName(e.status);
   d["message"] = e.message;
   d["accepted"] = e.accepted;
@@ -343,8 +359,97 @@ py::dict EvaluationToDict(const adsim::OptimizationEvaluation& e) {
   d["css_reached"] = e.css_reached;
   d["cycles_run"] = e.cycles_run;
   d["wall_time_s"] = e.wall_time_s;
+  d["objectives"] = e.objectives;
+  d["violation"] = e.violation;
   return d;
 }
+
+// The arguments of _core.optimise / optimise_front: variables (path, lower,
+// upper[, log]), cost terms and options, with Ctrl-C and the Python callback
+// wired to the settings. `pending` holds a Python error raised meanwhile.
+struct OptimisationCall {
+  std::vector<adsim::OptimizationVariable> vars;
+  adsim::OptimizationCostFunction cost;
+  adsim::SimulationOptimizerSettings st;
+  std::optional<py::error_already_set> pending;
+  std::chrono::steady_clock::time_point last_check = std::chrono::steady_clock::now();
+  py::object callback;
+
+  OptimisationCall(const py::list& variables, const py::list& objectives, const py::list& constraints,
+                   const py::dict& options, py::object on_evaluation)
+      : callback(std::move(on_evaluation)) {
+    for (auto item : variables) {
+      auto t = item.cast<py::tuple>();
+      vars.push_back({t[0].cast<std::string>(), t[1].cast<double>(), t[2].cast<double>(),
+                      t.size() > 3 && t[3].cast<bool>()});
+    }
+    for (auto item : objectives) {
+      auto d = item.cast<py::dict>();
+      const std::string dir = d["direction"].cast<std::string>();
+      if (dir != "min" && dir != "max") throw std::invalid_argument("an objective's direction is 'min' or 'max'");
+      cost.AddObjective(d["component"].cast<std::string>(), KPITypeFromName(d["kpi"].cast<std::string>()),
+                        d["weight"].cast<double>(),
+                        dir == "min" ? adsim::ObjectiveDirection::MINIMIZE : adsim::ObjectiveDirection::MAXIMIZE);
+    }
+    for (auto item : constraints) {
+      auto d = item.cast<py::dict>();
+      const std::string sense = d["sense"].cast<std::string>();
+      if (sense != ">=" && sense != "<=") throw std::invalid_argument("a constraint's sense is '>=' or '<='");
+      cost.AddConstraint(d["component"].cast<std::string>(), KPITypeFromName(d["kpi"].cast<std::string>()),
+                         d["target"].cast<double>(), d["penalty"].cast<double>(),
+                         sense == ">=" ? adsim::ConstraintSense::GREATER_OR_EQUAL
+                                       : adsim::ConstraintSense::LESS_OR_EQUAL);
+    }
+    if (options.contains("evaluations")) {
+      const int total = options["evaluations"].cast<int>();
+      st.n_init_samples = options.contains("init_samples") ? options["init_samples"].cast<int>() : 5;
+      st.n_init_samples = std::max(1, std::min(st.n_init_samples, total));
+      st.n_iterations = std::max(0, total - st.n_init_samples);
+    }
+    if (options.contains("warm_start")) st.warm_start = options["warm_start"].cast<bool>();
+    if (options.contains("rerun_cold")) st.rerun_cold = st.rerun_front_cold = options["rerun_cold"].cast<bool>();
+    if (options.contains("require_css")) st.require_css = options["require_css"].cast<bool>();
+    if (options.contains("cycles") && !options["cycles"].is_none()) st.cycles = options["cycles"].cast<int>();
+    if (options.contains("cache_capacity")) st.cache_capacity = options["cache_capacity"].cast<size_t>();
+    if (options.contains("settings")) {
+      for (auto item : options["settings"].cast<py::dict>())
+        st.settings.emplace_back(item.first.cast<std::string>(), py::str(item.second).cast<std::string>());
+    }
+    if (options.contains("assign")) {
+      for (auto item : options["assign"].cast<py::dict>())
+        st.assign.emplace_back(item.first.cast<std::string>(), py::str(item.second).cast<std::string>());
+    }
+    if (options.contains("seeds") && !options["seeds"].is_none())
+      st.seed_points = options["seeds"].cast<std::vector<std::vector<double>>>();
+    if (options.contains("random_seed") && !options["random_seed"].is_none())
+      st.random_seed = options["random_seed"].cast<std::uint64_t>();
+    st.cancel = [this]() {
+      if (pending) return true;
+      const auto now = std::chrono::steady_clock::now();
+      if (now - last_check < std::chrono::milliseconds(100)) return false;
+      last_check = now;
+      py::gil_scoped_acquire gil;
+      if (PyErr_CheckSignals() != 0) {
+        pending.emplace();
+        return true;
+      }
+      return false;
+    };
+    if (!callback.is_none()) {
+      st.on_evaluation = [this](const adsim::OptimizationEvaluation& e) {
+        py::gil_scoped_acquire gil;
+        if (pending) return;
+        try {
+          callback(EvaluationToDict(e));
+        } catch (py::error_already_set& err) {
+          pending.emplace(std::move(err));
+        }
+      };
+    }
+  }
+  OptimisationCall(const OptimisationCall&) = delete;
+  OptimisationCall& operator=(const OptimisationCall&) = delete;
+};
 
 }  // namespace
 
@@ -792,7 +897,11 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("steps", &adsim::RunHealthCycle::steps)
       .def_readonly("rejected", &adsim::RunHealthCycle::rejected)
       .def_readonly("supersaturation_gas", &adsim::RunHealthCycle::supersaturation_gas)
-      .def_readonly("supersaturation_wall", &adsim::RunHealthCycle::supersaturation_wall);
+      .def_readonly("supersaturation_wall", &adsim::RunHealthCycle::supersaturation_wall)
+      .def_readonly("supersaturation_step_end", &adsim::RunHealthCycle::supersaturation_step_end)
+      .def_readonly("liquid_holdup_ratio", &adsim::RunHealthCycle::liquid_holdup_ratio)
+      .def_readonly("liquid_volume_fraction", &adsim::RunHealthCycle::liquid_volume_fraction)
+      .def_readonly("energy_balance_error", &adsim::RunHealthCycle::energy_balance_error);
 
   py::class_<adsim::RunHealthReport>(m, "RunHealthReport")
       .def_readonly("components", &adsim::RunHealthReport::components)
@@ -842,6 +951,8 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("step_id", &adsim::StepEndPressure::step_id)
       .def_readonly("step_name", &adsim::StepEndPressure::step_name)
       .def_readonly("time", &adsim::StepEndPressure::time)
+      .def_readonly("duration", &adsim::StepEndPressure::duration)
+      .def_readonly("triggered", &adsim::StepEndPressure::triggered)
       .def_readonly("bottom", &adsim::StepEndPressure::bottom)
       .def_readonly("top", &adsim::StepEndPressure::top)
       .def_readonly("bed_min", &adsim::StepEndPressure::bed_min)
@@ -854,6 +965,8 @@ PYBIND11_MODULE(_core, m) {
         d["step_id"] = r.step_id;
         d["step_name"] = r.step_name;
         d["time"] = r.time;
+        d["duration"] = r.duration;
+        d["triggered"] = r.triggered;
         d["bottom"] = r.bottom;
         d["top"] = r.top;
         d["bed_min"] = r.bed_min;
@@ -870,37 +983,91 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("cycle", &adsim::KPIRecord::cycle)
       .def_readonly("component", &adsim::KPIRecord::component)
       .def_readonly("valid", &adsim::KPIRecord::valid)
-      .def_readonly("purity", &adsim::KPIRecord::purity)
-      .def_readonly("recovery", &adsim::KPIRecord::recovery)
-      .def_readonly("productivity_mass", &adsim::KPIRecord::productivity_mass)
-      .def_readonly("productivity_volume", &adsim::KPIRecord::productivity_volume)
-      .def_readonly("energy_consumption", &adsim::KPIRecord::energy_consumption)
-      .def_readonly("production_rate", &adsim::KPIRecord::production_rate)
-      .def_readonly("electrical_energy", &adsim::KPIRecord::electrical_energy)
-      .def_readonly("thermal_energy", &adsim::KPIRecord::thermal_energy)
-      .def_readonly("cooling_duty", &adsim::KPIRecord::cooling_duty)
-      .def_readonly("step_thermal_energy", &adsim::KPIRecord::step_thermal_energy)
-      .def_readonly("step_cooling_duty", &adsim::KPIRecord::step_cooling_duty)
-      .def_readonly("trapezoid_purity", &adsim::KPIRecord::trapezoid_purity)
-      .def_readonly("trapezoid_recovery", &adsim::KPIRecord::trapezoid_recovery)
-      .def_readonly("trapezoid_productivity_mass", &adsim::KPIRecord::trapezoid_productivity_mass)
-      .def_readonly("trapezoid_productivity_volume", &adsim::KPIRecord::trapezoid_productivity_volume)
-      .def_readonly("trapezoid_energy_consumption", &adsim::KPIRecord::trapezoid_energy_consumption)
-      .def_readonly("trapezoid_production_rate", &adsim::KPIRecord::trapezoid_production_rate)
-      .def_readonly("mass_balance_error", &adsim::KPIRecord::mass_balance_error)
-      .def_readonly("trapezoid_mass_balance_error", &adsim::KPIRecord::trapezoid_mass_balance_error)
-      .def_readonly("uncounted_inflow", &adsim::KPIRecord::uncounted_inflow)
-      .def_readonly("uncounted_inflow_fraction", &adsim::KPIRecord::uncounted_inflow_fraction)
+      .def_readonly("purity", &adsim::KPIRecord::purity,
+               "Purity [mol/mol]; NaN when undefined.")
+      .def_readonly("recovery", &adsim::KPIRecord::recovery,
+               "Recovery [mol/mol]; NaN when undefined.")
+      .def_readonly("productivity_mass", &adsim::KPIRecord::productivity_mass,
+               "Productivity (per adsorbent mass) [kg/(kg s)]; NaN when undefined.")
+      .def_readonly("productivity_volume", &adsim::KPIRecord::productivity_volume,
+               "Productivity (per bed volume) [kg/(m3 s)]; NaN when undefined.")
+      .def_readonly("energy_consumption", &adsim::KPIRecord::energy_consumption,
+               "Specific energy [J/kg]; NaN when undefined.")
+      .def_readonly("production_rate", &adsim::KPIRecord::production_rate,
+               "Production rate [mol/s]; NaN when undefined.")
+      .def_readonly("electrical_energy", &adsim::KPIRecord::electrical_energy,
+               "Electrical energy [J/kg]; NaN when undefined.")
+      .def_readonly("thermal_energy", &adsim::KPIRecord::thermal_energy,
+               "Thermal energy [J/kg]; NaN when undefined.")
+      .def_readonly("cooling_duty", &adsim::KPIRecord::cooling_duty,
+               "Cooling duty [J/kg]; NaN when undefined.")
+      .def_readonly("step_thermal_energy", &adsim::KPIRecord::step_thermal_energy,
+               "Thermal energy by step [J/kg]: a list with one value per step, in the deck's step order.")
+      .def_readonly("step_cooling_duty", &adsim::KPIRecord::step_cooling_duty,
+               "Cooling duty by step [J/kg]: a list with one value per step, in the deck's step order.")
+      .def_readonly("trapezoid_purity", &adsim::KPIRecord::trapezoid_purity,
+               "Purity (trapezoid) [mol/mol]; NaN when undefined.")
+      .def_readonly("trapezoid_recovery", &adsim::KPIRecord::trapezoid_recovery,
+               "Recovery (trapezoid) [mol/mol]; NaN when undefined.")
+      .def_readonly("trapezoid_productivity_mass", &adsim::KPIRecord::trapezoid_productivity_mass,
+               "Productivity per adsorbent mass (trapezoid) [kg/(kg s)]; NaN when undefined.")
+      .def_readonly("trapezoid_productivity_volume", &adsim::KPIRecord::trapezoid_productivity_volume,
+               "Productivity per bed volume (trapezoid) [kg/(m3 s)]; NaN when undefined.")
+      .def_readonly("trapezoid_energy_consumption", &adsim::KPIRecord::trapezoid_energy_consumption,
+               "Specific energy (trapezoid) [J/kg]; NaN when undefined.")
+      .def_readonly("trapezoid_production_rate", &adsim::KPIRecord::trapezoid_production_rate,
+               "Production rate (trapezoid) [mol/s]; NaN when undefined.")
+      .def_readonly("bed_volumes_treated", &adsim::KPIRecord::bed_volumes_treated,
+               "Bed volumes treated [-]; NaN when undefined.")
+      .def_readonly("trapezoid_bed_volumes_treated", &adsim::KPIRecord::trapezoid_bed_volumes_treated,
+               "Bed volumes treated (trapezoid) [-]; NaN when undefined.")
+      .def_readonly("bv10", &adsim::KPIRecord::bv10,
+               "Bed volumes to 10 % breakthrough [-]; NaN when undefined.")
+      .def_readonly("bv50", &adsim::KPIRecord::bv50,
+               "Bed volumes to 50 % breakthrough [-]; NaN when undefined.")
+      .def_readonly("carbon_use_rate", &adsim::KPIRecord::carbon_use_rate,
+               "Carbon use rate [kg/m3]; NaN when undefined.")
+      .def_readonly("mass_balance_error", &adsim::KPIRecord::mass_balance_error,
+               "Mole balance error [mol/mol]; NaN when undefined.")
+      .def_readonly("trapezoid_mass_balance_error", &adsim::KPIRecord::trapezoid_mass_balance_error,
+               "Mole balance error (trapezoid) [mol/mol]; NaN when undefined.")
+      .def_readonly("energy_balance_error", &adsim::KPIRecord::energy_balance_error,
+               "Energy balance error [J/J]; NaN when undefined.")
+      .def_readonly("trapezoid_energy_balance_error", &adsim::KPIRecord::trapezoid_energy_balance_error,
+               "Energy balance error (trapezoid) [J/J]; NaN when undefined.")
+      .def_readonly("energy_in", &adsim::KPIRecord::energy_in,
+               "Enthalpy in [J]; NaN when undefined.")
+      .def_readonly("energy_out", &adsim::KPIRecord::energy_out,
+               "Enthalpy out [J]; NaN when undefined.")
+      .def_readonly("heat_exchanged", &adsim::KPIRecord::heat_exchanged,
+               "Heat exchanged [J]; NaN when undefined.")
+      .def_readonly("energy_conversion", &adsim::KPIRecord::energy_conversion,
+               "Energy conversion [J]; NaN when undefined.")
+      .def_readonly("energy_stored_change", &adsim::KPIRecord::energy_stored_change,
+               "Stored energy change [J]; NaN when undefined.")
+      .def_readonly("uncounted_inflow", &adsim::KPIRecord::uncounted_inflow,
+               "Uncounted inflow [mol]; NaN when undefined.")
+      .def_readonly("uncounted_inflow_fraction", &adsim::KPIRecord::uncounted_inflow_fraction,
+               "Uncounted inflow fraction [mol/mol]; NaN when undefined.")
       .def_readonly("reaction_kpis", &adsim::KPIRecord::reaction_kpis)
-      .def_readonly("reaction_generation", &adsim::KPIRecord::reaction_generation)
-      .def_readonly("conversion", &adsim::KPIRecord::conversion)
-      .def_readonly("selectivity", &adsim::KPIRecord::selectivity)
-      .def_readonly("reaction_yield", &adsim::KPIRecord::reaction_yield)
-      .def_readonly("space_time_yield", &adsim::KPIRecord::space_time_yield)
-      .def_readonly("space_time_yield_unit", &adsim::KPIRecord::space_time_yield_unit)
-      .def_readonly("peak_temperature", &adsim::KPIRecord::peak_temperature)
-      .def_readonly("peak_temperature_position", &adsim::KPIRecord::peak_temperature_position)
-      .def_readonly("peak_temperature_time", &adsim::KPIRecord::peak_temperature_time)
+      .def_readonly("reaction_generation", &adsim::KPIRecord::reaction_generation,
+               "Reaction generation [mol]; NaN when undefined.")
+      .def_readonly("conversion", &adsim::KPIRecord::conversion,
+               "Conversion [mol/mol]; NaN when undefined.")
+      .def_readonly("selectivity", &adsim::KPIRecord::selectivity,
+               "Selectivity [mol/mol]; NaN when undefined.")
+      .def_readonly("reaction_yield", &adsim::KPIRecord::reaction_yield,
+               "Yield [mol/mol]; NaN when undefined.")
+      .def_readonly("space_time_yield", &adsim::KPIRecord::space_time_yield,
+               "Space-time yield [kg/(kg s), or kg/(m3 s) on the bed-volume basis: see space_time_yield_unit]; NaN when undefined.")
+      .def_readonly("space_time_yield_unit", &adsim::KPIRecord::space_time_yield_unit,
+               "Unit of space_time_yield: \"kg/(kg s)\" or \"kg/(m3 s)\".")
+      .def_readonly("peak_temperature", &adsim::KPIRecord::peak_temperature,
+               "Peak temperature [K]; NaN when undefined.")
+      .def_readonly("peak_temperature_position", &adsim::KPIRecord::peak_temperature_position,
+               "Peak temperature position [m]; NaN when undefined.")
+      .def_readonly("peak_temperature_time", &adsim::KPIRecord::peak_temperature_time,
+               "Peak temperature time [s]; NaN when undefined.")
       .def("as_dict", [](const adsim::KPIRecord& k) {
         py::dict d;
         d["cycle"] = k.cycle;
@@ -923,8 +1090,20 @@ PYBIND11_MODULE(_core, m) {
         d["trapezoid_productivity_volume"] = k.trapezoid_productivity_volume;
         d["trapezoid_energy_consumption"] = k.trapezoid_energy_consumption;
         d["trapezoid_production_rate"] = k.trapezoid_production_rate;
+        d["bed_volumes_treated"] = k.bed_volumes_treated;
+        d["trapezoid_bed_volumes_treated"] = k.trapezoid_bed_volumes_treated;
+        d["bv10"] = k.bv10;
+        d["bv50"] = k.bv50;
+        d["carbon_use_rate"] = k.carbon_use_rate;
         d["mass_balance_error"] = k.mass_balance_error;
         d["trapezoid_mass_balance_error"] = k.trapezoid_mass_balance_error;
+        d["energy_balance_error"] = k.energy_balance_error;
+        d["trapezoid_energy_balance_error"] = k.trapezoid_energy_balance_error;
+        d["energy_in"] = k.energy_in;
+        d["energy_out"] = k.energy_out;
+        d["heat_exchanged"] = k.heat_exchanged;
+        d["energy_conversion"] = k.energy_conversion;
+        d["energy_stored_change"] = k.energy_stored_change;
         d["uncounted_inflow"] = k.uncounted_inflow;
         d["uncounted_inflow_fraction"] = k.uncounted_inflow_fraction;
         // The reaction KPIs only on the records that carry them, so a deck
@@ -1028,6 +1207,36 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("required_thickness", &adsim::WallDesignResult::required_thickness)
       .def_readonly("external_governs", &adsim::WallDesignResult::external_governs)
       .def_readonly("thick_shell", &adsim::WallDesignResult::thick_shell);
+
+  py::class_<adsim::OutletCondensationResult>(m, "OutletCondensation")
+      .def_readonly("component", &adsim::OutletCondensationResult::component)
+      .def_readonly("cycle", &adsim::OutletCondensationResult::cycle)
+      .def_readonly("step", &adsim::OutletCondensationResult::step)
+      .def_readonly("stream", &adsim::OutletCondensationResult::stream)
+      .def_readonly("pressure", &adsim::OutletCondensationResult::pressure)
+      .def_readonly("temperature", &adsim::OutletCondensationResult::temperature)
+      .def_readonly("pressure_source", &adsim::OutletCondensationResult::pressure_source)
+      .def_readonly("vapour_out", &adsim::OutletCondensationResult::vapour_out)
+      .def_readonly("condensed", &adsim::OutletCondensationResult::condensed)
+      .def_readonly("fraction_condensed", &adsim::OutletCondensationResult::fraction_condensed)
+      .def_readonly("gas_out", &adsim::OutletCondensationResult::gas_out)
+      .def_readonly("max_dew_point_line", &adsim::OutletCondensationResult::max_dew_point_line)
+      .def_readonly("max_dew_point_knockout", &adsim::OutletCondensationResult::max_dew_point_knockout)
+      .def_property_readonly("time", [](const adsim::OutletCondensationResult& r) { return ToArray(r.time); })
+      .def_property_readonly("dew_point_line",
+                             [](const adsim::OutletCondensationResult& r) { return ToArray(r.dew_point_line); })
+      .def_property_readonly("dew_point_knockout",
+                             [](const adsim::OutletCondensationResult& r) { return ToArray(r.dew_point_knockout); })
+      .def_property_readonly("condensation_rate",
+                             [](const adsim::OutletCondensationResult& r) { return ToArray(r.condensation_rate); })
+      .def("__repr__", [](const adsim::OutletCondensationResult& r) {
+        std::ostringstream ss;
+        ss << "<OutletCondensation " << r.component << " on '" << r.stream << "' (step " << r.step << "): "
+           << r.condensed << " of " << r.vapour_out << " mol condensed at " << r.pressure << " Pa, "
+           << r.temperature << " K>";
+        return ss.str();
+      });
+  m.def("dew_point", &adsim::DewPoint, py::arg("component"), py::arg("partial_pressure"));
 
   py::class_<adsim::TimeSeries>(m, "TimeSeries")
       .def_readonly("variable", &adsim::TimeSeries::variable)
@@ -1179,7 +1388,9 @@ PYBIND11_MODULE(_core, m) {
           d["name"] = i.name;
           d["unit"] = i.unit;
           d["unit_checked"] = i.unit_checked;
+          d["mass_unit"] = i.mass_unit;
           d["choices"] = i.choices;
+          d["symbol"] = i.symbol;
           d["kind"] = adsim::ParameterKindName(i.kind);
           d["tunable"] = i.tunable;
           d["lower"] = i.lower;
@@ -1199,6 +1410,15 @@ PYBIND11_MODULE(_core, m) {
         if (p.Info().kind == adsim::ParameterKind::Boolean) return py::bool_(p.GetValue() != 0.0);
         return py::float_(p.GetValue());
       }, py::arg("path"))
+      // A value in another unit; a composition leaf of a liquid deck also
+      // gives a mass concentration ("mg/L"), at the liquid EOS reference state.
+      .def("get_in_unit", [](adsim::Simulation& s, const std::string& path, const std::string& unit) {
+        try {
+          return s.Parameters().Get(path).GetValueIn(unit);
+        } catch (const std::invalid_argument& e) {
+          throw py::value_error(e.what());
+        }
+      }, py::arg("path"), py::arg("unit"))
       .def("get_text", &adsim::Simulation::GetParameterText, py::arg("path"))
       .def("set_value", &adsim::Simulation::SetParameter, py::arg("path"), py::arg("value"))
       .def("set_text", &adsim::Simulation::SetParameterText, py::arg("path"), py::arg("text"))
@@ -1313,6 +1533,14 @@ PYBIND11_MODULE(_core, m) {
            py::arg("variable"), py::arg("component") = "", py::arg("cycle") = -1)
       .def("endpoint_series", &adsim::Simulation::EndpointSeries, py::arg("endpoint_id"), py::arg("variable"),
            py::arg("component") = "", py::arg("cycle") = -1)
+      .def("outlet_condensation",
+           [](const adsim::Simulation& s, int step, const std::string& stream, const std::string& component,
+              double pressure, double temperature, int cycle) {
+             return adsim::OutletCondensation(s, step, stream, component, pressure, temperature, cycle);
+           },
+           py::arg("step"), py::arg("stream"), py::arg("component"),
+           py::arg("pressure") = std::numeric_limits<double>::quiet_NaN(),
+           py::arg("temperature") = adsim::kKnockoutDefaultTemperature, py::arg("cycle") = -1)
       .def("save_logs", &adsim::Simulation::SaveLogs, py::arg("directory"))
       // ---- experimental data stored in the deck (adsim/solver/experimental_data.h) ----
       .def("experimental_data", [](adsim::Simulation& s) {
@@ -1378,7 +1606,8 @@ PYBIND11_MODULE(_core, m) {
         s.RefreshParameters();
       }, py::arg("name"))
       .def("remove_component", [](adsim::Simulation& s, const std::string& name) {
-        adsim::RemoveComponentFromDeck(s.Data(), name);
+        std::string err;
+        if (!adsim::RemoveComponentFromDeck(s.Data(), name, err)) throw py::value_error(err);
         s.RefreshParameters();
       }, py::arg("name"))
       .def("add_library_adsorbent", [](adsim::Simulation& s, const std::string& library_dir, const std::string& key) {
@@ -1397,9 +1626,15 @@ PYBIND11_MODULE(_core, m) {
         auto id = [&](size_t i) { return args[i].cast<size_t>(); };
         py::object out = py::none();
         if (op == "add_component") b::AddComponent(d, str(0));
+        else if (op == "define_user_component")  // name, molar_mass, formula, molar_volume, diffusivity
+          b::DefineUserComponent(d, str(0), args[1].cast<double>(), str(2), args[3].cast<double>(),
+                                 args[4].cast<double>());
         else if (op == "add_adsorbent") out = py::int_(b::AddAdsorbent(d, str(0)));
         else if (op == "set_isotherm") b::SetIsotherm(d, id(0), str(1), args[2].cast<std::vector<std::string>>());
         else if (op == "set_mixing_rule") b::SetMixingRule(d, id(0), str(1));
+        else if (op == "set_desorption_parameters")
+          b::SetDesorptionParameters(d, id(0), str(1), args[2].cast<std::vector<std::string>>());
+        else if (op == "set_isotherm_branch") b::SetIsothermBranch(d, id(0), str(1));
         else if (op == "set_rate_model") b::SetRateModel(d, id(0), str(1), str(2), str(3));
         else if (op == "set_bed_shape") b::SetBedShape(d, str(0));
         else if (op == "set_wall_material") b::SetWallMaterial(d, str(0));
@@ -1428,8 +1663,10 @@ PYBIND11_MODULE(_core, m) {
         else if (op == "set_buffer_tank") b::SetBufferTank(d, id(0), id(1));
         else if (op == "set_temperature_profile") b::SetTemperatureProfile(d, id(0), str(1));
         else if (op == "set_pump") b::SetPump(d, id(0), str(1), str(2), str(3));
+        else if (op == "set_valve_law") b::SetValveLaw(d, id(0), str(1));
         else if (op == "connect") b::Connect(d, id(0), id(1));
         else if (op == "set_energy_source") b::SetEnergySource(d, id(0), id(1), args[2].cast<bool>());
+        else if (op == "set_heating_medium") b::SetHeatingMedium(d, id(0), args[1].cast<bool>(), str(2));
         else if (op == "set_kpi")
           b::SetKPI(d, str(0), args[1].cast<std::vector<size_t>>(), args[2].cast<std::vector<size_t>>(),
                     args.size() > 3 ? args[3].cast<std::vector<size_t>>() : std::vector<size_t>{});
@@ -1489,6 +1726,8 @@ PYBIND11_MODULE(_core, m) {
         if (op == "add_layer") out = py::int_(AddLayer(d, str(0)));
         else if (op == "remove_layer") ok = RemoveLayer(d, id(0), err);
         else if (op == "move_layer") ok = MoveLayer(d, id(0), args[1].cast<int>(), err);
+        else if (op == "move_component") ok = MoveComponent(d, str(0), id(1), err);
+        else if (op == "set_solvent") ok = SetSolvent(d, str(0), err);
         else if (op == "add_step") out = py::int_(AddStep(d, str(0)));
         else if (op == "remove_step") ok = RemoveStep(d, id(0), err);
         else if (op == "duplicate_step") ret_id(DuplicateStep(d, id(0), new_id, err));
@@ -1502,6 +1741,20 @@ PYBIND11_MODULE(_core, m) {
         else if (op == "prune_buffer_tanks") out = py::int_(PruneBufferTanks(d));
         else if (op == "sync_kpi_config") { SyncKpiConfigToComponents(d); PruneKpiConfig(d); }
         else if (op == "fill_gaps") FillDeckGaps(d);
+        else if (op == "edit_user_component") {  // name, {molar_mass, formula, molar_volume, diffusivity}
+          UserComponentEdit e;
+          const py::dict f = args[1].cast<py::dict>();
+          for (const auto& [k, v] : f) {
+            const std::string key = k.cast<std::string>();
+            if (key == "molar_mass") e.molar_mass = v.cast<double>();
+            else if (key == "formula") e.formula = v.cast<std::string>();
+            else if (key == "molar_volume") e.molar_volume = v.cast<double>();
+            else if (key == "diffusivity") e.diffusivity = v.cast<double>();
+            else throw py::value_error("unknown user component field '" + key +
+                                       "'; one of: molar_mass, formula, molar_volume, diffusivity");
+          }
+          ok = EditUserComponent(d, str(0), e, err);
+        }
         else if (op == "add_experimental_data") {  // name, x, y, x_label, y_label, observable dict
           XYData xy;
           xy.name = str(0);
@@ -1635,6 +1888,28 @@ PYBIND11_MODULE(_core, m) {
         o.pretty = pretty;
         return adsim::DeckView(s.Data(), o);
       }, py::arg("pretty") = false)
+      // One endpoint profile sampled over its step (objects/profile_samples.h).
+      .def("profile_samples", [](adsim::Simulation& s, size_t endpoint, const std::string& target, int n,
+                                 std::optional<double> start_pressure) {
+        adsim::ProfileTarget t;
+        if (target == "pressure") t = adsim::ProfileTarget::Pressure;
+        else if (target == "flow") t = adsim::ProfileTarget::Flow;
+        else if (target == "temperature") t = adsim::ProfileTarget::Temperature;
+        else throw py::value_error("profile target must be pressure, flow or temperature, not '" + target + "'");
+        s.Data().EvaluateAllExpressions();
+        const adsim::ProfileSamples p = adsim::SampleProfile(s.Data(), endpoint, t, n, start_pressure);
+        if (!p.ok) throw py::value_error(p.message);
+        py::dict d;
+        d["kind"] = p.kind;
+        d["unit"] = p.unit;
+        d["step_time"] = p.step_time;
+        d["start_value"] = p.start_value;
+        d["start_from_bed"] = p.start_from_bed;
+        d["time"] = p.time;
+        d["value"] = p.value;
+        return d;
+      }, py::arg("endpoint"), py::arg("target") = "pressure", py::arg("n") = 101,
+         py::arg("start_pressure") = py::none())
       .def("describe", [](adsim::Simulation& s) {
         namespace b = adsim::build;
         using namespace adsim;
@@ -1728,6 +2003,10 @@ PYBIND11_MODULE(_core, m) {
             rx["basis"] = kind(b::ReactionBasisKinds(), static_cast<int>(r.basis_));
             rx["effectiveness"] = std::string(EffectivenessModeString(r.effectiveness_.mode_));
             rx["key_component"] = r.effectiveness_.key_component_;
+            if (r.effectiveness_.mode_ == EffectivenessMode::DustyGas)
+              rx["viscous_flow"] = r.effectiveness_.viscous_flow_;
+            if (r.effectiveness_.external_film_ != ExternalFilm::None)
+              rx["external_film"] = std::string(ExternalFilmString(r.effectiveness_.external_film_));
             rx["step_scope"] = std::string(r.step_scope_ == StepScope::Listed ? "listed" : "all");
             rx["steps"] = r.steps_;
             const auto* lhhw = r.rate_ ? dynamic_cast<const LhhwRate*>(r.rate_.get()) : nullptr;
@@ -1741,6 +2020,14 @@ PYBIND11_MODULE(_core, m) {
             reactions.append(rx);
           }
           a["reactions"] = reactions;
+          {
+            // The pore structure the Thiele (radius) and dusty-gas (all three) modes read.
+            py::dict pores;
+            pores["pore_radius"] = ads.pore_structure_.pore_radius_.Get();
+            pores["tortuosity"] = ads.pore_structure_.tortuosity_.Get();
+            pores["permeability"] = ads.pore_structure_.permeability_.Get();
+            a["pore_structure"] = pores;
+          }
           // The adsorbed species of the reactions (a reference capacity each).
           std::vector<std::string> adsorbed;
           for (const auto& [c, q_ref] : ads.reaction_source_.reference_capacity_) adsorbed.push_back(c);
@@ -1925,39 +2212,10 @@ PYBIND11_MODULE(_core, m) {
   // [{tag, label, parameters: [{name, unit, default, lower, upper, tunable,
   // label}]}], isotherms under "isotherm" with their extra flags.
   m.def("model_kinds", []() {
-    auto params = [](const adsim::KindDescriptor& k) {
-      py::list ps;
-      for (const auto& p : k.parameters) {
-        py::dict d;
-        d["name"] = p.name;
-        d["unit"] = p.unit;
-        d["default"] = p.default_value;
-        d["lower"] = p.lower;
-        d["upper"] = p.upper;
-        d["tunable"] = p.tunable;
-        d["label"] = p.Label();
-        ps.append(d);
-      }
-      return ps;
-    };
     // The families from the engine's manifest (one definition: legacy flags,
-    // the generic coefficient's resistances, capacity modes and presets).
-    py::dict out = py::module_::import("json").attr("loads")(adsim::ModelKindManifest());
-    py::list isotherms;
-    for (const auto& k : adsim::IsothermKindDescriptors()) {
-      py::dict d;
-      d["tag"] = k.tag;
-      d["label"] = k.label;
-      d["parameters"] = params(k);
-      d["competitive"] = k.competitive;
-      d["water_coupled"] = k.water_coupled;
-      d["fittable"] = k.fittable;
-      d["iast"] = k.iast != adsim::IastFamily::None;
-      d["paired"] = k.has_pair ? py::object(py::str(adsim::IsothermKindString(k.pair))) : py::object(py::none());
-      isotherms.append(d);
-    }
-    out["isotherm"] = isotherms;
-    return out;
+    // the generic coefficient's resistances, capacity modes and presets, the
+    // isotherm kinds with their flags).
+    return py::dict(py::module_::import("json").attr("loads")(adsim::ModelKindManifest()));
   });
 
   m.def("build_kinds", []() {
@@ -1989,6 +2247,7 @@ PYBIND11_MODULE(_core, m) {
     k["profile"] = b::ProfileKinds();
     k["flow"] = b::FlowKinds();
     k["pump"] = b::PumpKinds();
+    k["valve_law"] = b::ValveLawKinds();
     k["pump_energy"] = b::PumpEnergyKinds();
     k["pump_efficiency"] = b::PumpEfficiencyKinds();
     k["pump_power"] = b::PumpPowerKinds();
@@ -2038,6 +2297,7 @@ PYBIND11_MODULE(_core, m) {
     d["message"] = c.message;
     return d;
   }, py::arg("unit"), py::arg("category") = "");
+  m.def("unit_display", &adsim::UnitDisplay, py::arg("unit"));
 
   m.def("bulk_variables", &adsim::BulkVariableNames);
   m.def("component_variables", &adsim::ComponentVariableNames);
@@ -2086,12 +2346,14 @@ PYBIND11_MODULE(_core, m) {
   // `component`: the fluid (CoolProp name) whose saturation pressure the GAB
   // kinds use; empty means water. Other kinds ignore it. `water_loading`
   // [mol/kg]: the adsorbed water loading the water-coupled kinds read
-  // (empty: 0, dry).
+  // (empty: 0, dry). `relative_humidity` [-]: the gas relative humidity of
+  // water toth_catso reads (empty: 0, dry).
   m.def("evaluate_isotherm", [](const std::string& kind, const std::map<std::string, double>& params,
                                 const std::vector<double>& pressure, const std::vector<double>& temperature,
                                 const std::vector<double>& mole_fraction, const std::string& component,
-                                const std::vector<double>& water_loading) {
-    const auto pts = MakePoints(pressure, {}, temperature, mole_fraction, water_loading);
+                                const std::vector<double>& water_loading,
+                                const std::vector<double>& relative_humidity) {
+    const auto pts = MakePoints(pressure, {}, temperature, mole_fraction, water_loading, relative_humidity);
     std::vector<std::pair<std::string, double>> values(params.begin(), params.end());
     std::vector<double> q;
     std::string err;
@@ -2099,7 +2361,7 @@ PYBIND11_MODULE(_core, m) {
     return ToArray(q);
   }, py::arg("kind"), py::arg("params"), py::arg("pressure"), py::arg("temperature"),
      py::arg("mole_fraction") = std::vector<double>{}, py::arg("component") = std::string(),
-     py::arg("water_loading") = std::vector<double>{});
+     py::arg("water_loading") = std::vector<double>{}, py::arg("relative_humidity") = std::vector<double>{});
   // IAST mixture loadings from several pure (kind, params) isotherms at one
   // (T, P, y): the engine's adsim/equations/iast.h.
   m.def("evaluate_iast", [](const std::vector<std::string>& kinds,
@@ -2140,8 +2402,9 @@ PYBIND11_MODULE(_core, m) {
      py::arg("components") = std::vector<std::string>{});
   m.def("default_fit_specs", [](const std::string& kind, const std::vector<double>& pressure,
                                 const std::vector<double>& loading, const std::vector<double>& temperature,
-                                const std::vector<double>& water_loading) {
-    const auto pts = MakePoints(pressure, loading, temperature, {}, water_loading);
+                                const std::vector<double>& water_loading,
+                                const std::vector<double>& relative_humidity) {
+    const auto pts = MakePoints(pressure, loading, temperature, {}, water_loading, relative_humidity);
     std::vector<adsim::isofit::ParamSpec> specs;
     double t_ref = 0.0;
     std::string err;
@@ -2151,14 +2414,15 @@ PYBIND11_MODULE(_core, m) {
     for (const auto& s : specs) out.append(SpecToDict(s));
     return py::make_tuple(out, t_ref);
   }, py::arg("kind"), py::arg("pressure"), py::arg("loading"), py::arg("temperature"),
-     py::arg("water_loading") = std::vector<double>{});
+     py::arg("water_loading") = std::vector<double>{}, py::arg("relative_humidity") = std::vector<double>{});
   m.def("fit_isotherm", [](const std::string& kind, const std::vector<double>& pressure,
                            const std::vector<double>& loading, const std::vector<double>& temperature,
                            const std::vector<double>& mole_fraction, py::object specs_in, double t_ref,
                            int max_global_evals, const std::string& component,
-                           const std::vector<double>& water_loading) {
+                           const std::vector<double>& water_loading,
+                           const std::vector<double>& relative_humidity) {
     const auto type = ParseIsothermKind(kind);
-    const auto pts = MakePoints(pressure, loading, temperature, mole_fraction, water_loading);
+    const auto pts = MakePoints(pressure, loading, temperature, mole_fraction, water_loading, relative_humidity);
     std::vector<adsim::isofit::ParamSpec> specs;
     if (specs_in.is_none()) {
       std::string err;
@@ -2203,7 +2467,7 @@ PYBIND11_MODULE(_core, m) {
   }, py::arg("kind"), py::arg("pressure"), py::arg("loading"), py::arg("temperature"),
      py::arg("mole_fraction") = std::vector<double>{}, py::arg("specs") = py::none(), py::arg("t_ref") = 0.0,
      py::arg("max_global_evals") = 0, py::arg("component") = std::string(),
-     py::arg("water_loading") = std::vector<double>{});
+     py::arg("water_loading") = std::vector<double>{}, py::arg("relative_humidity") = std::vector<double>{});
 
   m.def("sensitivity_morris_plan", [](const py::list& inputs, int trajectories, int levels, std::uint64_t seed) {
     return PlanToDict(sa::MorrisPlan(InputsFromList(inputs), trajectories, levels, seed));
@@ -2257,77 +2521,14 @@ PYBIND11_MODULE(_core, m) {
 
   m.def("optimise", [](const std::string& deck_json, const py::list& variables, const py::list& objectives,
                        const py::list& constraints, const py::dict& options, py::object on_evaluation) {
-    std::vector<adsim::OptimizationVariable> vars;
-    for (auto item : variables) {
-      auto t = item.cast<py::tuple>();
-      vars.push_back({t[0].cast<std::string>(), t[1].cast<double>(), t[2].cast<double>()});
-    }
-    adsim::OptimizationCostFunction cost;
-    for (auto item : objectives) {
-      auto d = item.cast<py::dict>();
-      const std::string dir = d["direction"].cast<std::string>();
-      if (dir != "min" && dir != "max") throw std::invalid_argument("an objective's direction is 'min' or 'max'");
-      cost.AddObjective(d["component"].cast<std::string>(), KPITypeFromName(d["kpi"].cast<std::string>()),
-                        d["weight"].cast<double>(),
-                        dir == "min" ? adsim::ObjectiveDirection::MINIMIZE : adsim::ObjectiveDirection::MAXIMIZE);
-    }
-    for (auto item : constraints) {
-      auto d = item.cast<py::dict>();
-      const std::string sense = d["sense"].cast<std::string>();
-      if (sense != ">=" && sense != "<=") throw std::invalid_argument("a constraint's sense is '>=' or '<='");
-      cost.AddConstraint(d["component"].cast<std::string>(), KPITypeFromName(d["kpi"].cast<std::string>()),
-                         d["target"].cast<double>(), d["penalty"].cast<double>(),
-                         sense == ">=" ? adsim::ConstraintSense::GREATER_OR_EQUAL
-                                       : adsim::ConstraintSense::LESS_OR_EQUAL);
-    }
-    adsim::SimulationOptimizerSettings st;
-    if (options.contains("evaluations")) {
-      const int total = options["evaluations"].cast<int>();
-      st.n_init_samples = options.contains("init_samples") ? options["init_samples"].cast<int>() : 5;
-      st.n_init_samples = std::max(1, std::min(st.n_init_samples, total));
-      st.n_iterations = std::max(0, total - st.n_init_samples);
-    }
-    if (options.contains("warm_start")) st.warm_start = options["warm_start"].cast<bool>();
-    if (options.contains("rerun_cold")) st.rerun_cold = options["rerun_cold"].cast<bool>();
-    if (options.contains("require_css")) st.require_css = options["require_css"].cast<bool>();
-    if (options.contains("cycles") && !options["cycles"].is_none()) st.cycles = options["cycles"].cast<int>();
-    if (options.contains("cache_capacity")) st.cache_capacity = options["cache_capacity"].cast<size_t>();
-    if (options.contains("settings")) {
-      for (auto item : options["settings"].cast<py::dict>())
-        st.settings.emplace_back(item.first.cast<std::string>(), py::str(item.second).cast<std::string>());
-    }
-    std::optional<py::error_already_set> pending;
-    auto last_check = std::chrono::steady_clock::now();
-    st.cancel = [&]() {
-      if (pending) return true;
-      const auto now = std::chrono::steady_clock::now();
-      if (now - last_check < std::chrono::milliseconds(100)) return false;
-      last_check = now;
-      py::gil_scoped_acquire gil;
-      if (PyErr_CheckSignals() != 0) {
-        pending.emplace();
-        return true;
-      }
-      return false;
-    };
-    if (!on_evaluation.is_none()) {
-      st.on_evaluation = [&](const adsim::OptimizationEvaluation& e) {
-        py::gil_scoped_acquire gil;
-        if (pending) return;
-        try {
-          on_evaluation(EvaluationToDict(e));
-        } catch (py::error_already_set& err) {
-          pending.emplace(std::move(err));
-        }
-      };
-    }
-    adsim::CheckOptimization(deck_json, vars, cost, st);
+    OptimisationCall call(variables, objectives, constraints, options, on_evaluation);
+    adsim::CheckOptimization(deck_json, call.vars, call.cost, call.st);
     adsim::SimulationOptimizationResult r;
     {
       py::gil_scoped_release release;
-      r = adsim::OptimizeSimulation(deck_json, vars, cost, st);
+      r = adsim::OptimizeSimulation(deck_json, call.vars, call.cost, call.st);
     }
-    if (pending) throw std::move(*pending);
+    if (call.pending) throw std::move(*call.pending);
     py::dict d;
     d["x"] = r.x;
     d["cost"] = r.cost;
@@ -2335,6 +2536,30 @@ PYBIND11_MODULE(_core, m) {
     d["best_index"] = r.best_index;
     d["rerun_cold"] = r.rerun_cold;
     d["cold"] = r.rerun_cold ? py::object(EvaluationToDict(r.cold)) : py::object(py::none());
+    py::list evs;
+    for (const auto& e : r.evaluations) evs.append(EvaluationToDict(e));
+    d["evaluations"] = evs;
+    d["cancelled"] = r.cancelled;
+    return d;
+  }, py::arg("deck_json"), py::arg("variables"), py::arg("objectives"), py::arg("constraints"),
+     py::arg("options"), py::arg("on_evaluation") = py::none());
+
+  m.def("optimise_front", [](const std::string& deck_json, const py::list& variables, const py::list& objectives,
+                             const py::list& constraints, const py::dict& options, py::object on_evaluation) {
+    OptimisationCall call(variables, objectives, constraints, options, on_evaluation);
+    adsim::CheckOptimization(deck_json, call.vars, call.cost, call.st);
+    adsim::SimulationParetoResult r;
+    {
+      py::gil_scoped_release release;
+      r = adsim::OptimizeSimulationFront(deck_json, call.vars, call.cost, call.st);
+    }
+    if (call.pending) throw std::move(*call.pending);
+    py::dict d;
+    d["front"] = r.front;
+    d["rerun_cold"] = r.rerun_cold;
+    py::list cold;
+    for (const auto& e : r.cold) cold.append(EvaluationToDict(e));
+    d["cold"] = cold;
     py::list evs;
     for (const auto& e : r.evaluations) evs.append(EvaluationToDict(e));
     d["evaluations"] = evs;

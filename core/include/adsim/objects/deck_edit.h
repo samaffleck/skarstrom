@@ -37,6 +37,8 @@
 #include "adsim/equations/heat_transfer_model.h"
 #include "adsim/equations/mass_transfer_model.h"
 #include "adsim/objects/compressor.h"
+#include <optional>
+
 #include "adsim/objects/model_kinds.h"
 #include "adsim/objects/porous_media.h"
 #include "adsim/objects/reaction.h"
@@ -48,6 +50,8 @@ namespace adsim {
 
 // True if `name` is a fluid component the engine knows (Components::componentNames).
 bool IsAvailableComponent(const std::string& name);
+// As above, or a user component that `fluid` defines (Fluid::user_components_).
+bool IsAvailableComponent(const Fluid& fluid, const std::string& name);
 
 // Add (add=true) or erase `component` in every mole-fraction map of the deck:
 // the initial conditions and each step's pressure boundaries and flow streams.
@@ -59,7 +63,8 @@ void ReconcileMoleFractions(UserData& data, const std::string& component, bool a
 // isotherm, LDF rate model with a constant coefficient, 0 heat of adsorption;
 // existing components are untouched).
 // False + err for an unknown component name. Adding an existing component is a
-// no-op that returns true.
+// no-op that returns true: the deck is not changed (a saved deck stays byte
+// for byte the same).
 bool AddComponentToDeck(UserData& data, const std::string& name, std::string& err);
 
 // Remove a component from the fluid, from every adsorbent, from every
@@ -80,6 +85,65 @@ void RemoveComponentFromDeck(UserData& data, const std::string& name);
 // The refusal message of RemoveComponentFromDeck, or "" when no reaction
 // uses `name`.
 std::string ComponentInUseByReactions(const UserData& data, const std::string& name);
+
+// Move the component `name` to position `new_index` (0-based) of the
+// component list; the components between move up or down one place. Each
+// other per-component store of the deck is keyed by the component's name
+// (mole fractions, isotherm and rate-model parameters, heats of adsorption,
+// heat capacities, the liquid data of the fluid, user components, reaction
+// coefficients, condensation, KPI references), so it keeps its values; the
+// KPI configuration, which follows the component order, is reordered. On a
+// liquid deck the first component is the solvent, whose liquid data the run takes
+// (Fluid::SolventLiquidProperties, the association factor); the
+// fluid's liquid overrides (fluid.liquid_molar_volume and the others; 0 =
+// from the solvent) are kept as they are. Refused (false + err,
+// nothing changed) for an unknown component, `new_index` past the last
+// component, or a move that makes a user component the solvent. Moving a
+// component to its own position is a no-op that returns true.
+bool MoveComponent(UserData& data, const std::string& name, std::size_t new_index, std::string& err);
+
+// Make `name` the solvent of a liquid deck: MoveComponent(data, name, 0).
+// Refused on a gas deck (which has no solvent) and as MoveComponent.
+bool SetSolvent(UserData& data, const std::string& name, std::string& err);
+
+// ---- user components (liquid decks; Fluid::user_components_) -------------------
+
+// What defines a user component. molar_volume is V_A at the normal boiling
+// point [m3/mol] (fluid.solute_molar_volume) and diffusivity a constant
+// diffusivity in the solvent [m2/s] (fluid.solute_diffusivity); at least one
+// of the two must be positive.
+struct UserComponentDefinition {
+  std::string name;
+  double molar_mass = 0.0;    // [kg/mol]
+  std::string formula;        // optional, display only
+  double molar_volume = 0.0;  // [m3/mol]; 0 = not given
+  double diffusivity = 0.0;   // [m2/s]; 0 = Wilke-Chang from molar_volume
+};
+
+// Define a user component on a liquid deck and add it (AddComponentToDeck: a
+// 0 mole fraction in every map, default physics on every adsorbent). Refused
+// (false + err, nothing changed) on a gas deck, on a deck without a solvent
+// (the first component), for an invalid name (UserComponentNameError), a
+// name that is a table component, a formula or an alias of one
+// (TableComponentCollision) or a component of the deck, a molar mass <= 0,
+// or neither V_A nor a diffusivity.
+bool DefineUserComponent(UserData& data, const UserComponentDefinition& definition, std::string& err);
+
+// The fields EditUserComponent changes; an empty field keeps its value.
+struct UserComponentEdit {
+  std::optional<double> molar_mass;     // [kg/mol]
+  std::optional<std::string> formula;
+  std::optional<double> molar_volume;   // [m3/mol]
+  std::optional<double> diffusivity;    // [m2/s]
+};
+
+// Change a user component's molar mass, formula, V_A or diffusivity. Refused
+// (false + err, nothing changed) for an unknown user component or when the
+// result fails the deck checks of a user component. There is no rename.
+bool EditUserComponent(UserData& data, const std::string& name, const UserComponentEdit& fields, std::string& err);
+
+// A user component is removed with RemoveComponentFromDeck, which deletes
+// its definition too (and is refused while a reaction uses it).
 
 // ---- layers and adsorbents -----------------------------------------------------
 
@@ -194,9 +258,10 @@ void DisconnectBoundary(UserData& data, IBoundaryCondition* bc);
 
 // Connect two endpoints (one supplies the other: a light-product
 // pressurisation, a purge from another step's product) under a pair id no
-// other connection of the deck uses. Refused when either is already connected
-// or has a buffer tank, when both are pressure boundaries, or when they are
-// the same endpoint.
+// other connection of the deck uses. Refused when either is already connected,
+// has a buffer tank or belongs to a step that ends on a pressure
+// (StepEndCondition), when both are pressure boundaries, or when they are the
+// same endpoint.
 bool ConnectEndpoints(UserData& data, size_t endpoint_a, size_t endpoint_b, std::string& err);
 
 // ---- identity and repair ------------------------------------------------------------
@@ -498,7 +563,7 @@ bool SetReactionKind(UserData& data, AdsorbentID solid, ReactionID reaction, Rea
 // first reaction of the solid that names it seeds the solid's reference
 // capacity (ReactionSource::reference_capacity_, 1 mol/kg), and the capacity
 // is removed when no reaction names it any more. Refused for an adsorbed
-// entry on a reaction with the Thiele effectiveness.
+// entry on a reaction with the Thiele or dusty-gas effectiveness.
 bool SetStoichiometricCoefficient(UserData& data, AdsorbentID solid, ReactionID reaction,
                                   const std::string& component, double coefficient, std::string& err,
                                   Phase phase = Phase::Gas);
@@ -507,10 +572,13 @@ bool SetStoichiometricCoefficient(UserData& data, AdsorbentID solid, ReactionID 
 bool SetReactionBasis(UserData& data, AdsorbentID solid, ReactionID reaction, RateBasis basis, std::string& err);
 
 // The effectiveness model: constant (eta through the registry; the key is
-// cleared) or Thiele with its key reactant. An empty key uses the first
-// reactant (Reaction::KeyReactant). Refused for an unknown mode or, for
-// Thiele, a key component that is not a reactant of the reaction or a
-// reaction with an adsorbed species (Reaction::HasAdsorbedSpecies).
+// cleared), or Thiele or dusty-gas with its key reactant. An empty key uses
+// the first reactant (Reaction::KeyReactant). Refused for an unknown mode or,
+// for Thiele and dusty-gas, a key component that is not a reactant of the
+// reaction, a reaction with an adsorbed species (Reaction::HasAdsorbedSpecies)
+// or a rate that reads the loading (Reaction::RateReadsLoading). Dusty-gas
+// gives the solid a pore radius of kDefaultDustyGasPoreRadius (10 nm) when it
+// has none (0); its other values go through the registry.
 bool SetReactionEffectiveness(UserData& data, AdsorbentID solid, ReactionID reaction, EffectivenessMode mode,
                               const std::string& key_component, std::string& err);
 

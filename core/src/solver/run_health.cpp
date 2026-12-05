@@ -8,6 +8,7 @@
 #include "adsim/solver/run_health.h"
 #include "adsim/equations/reaction_kinds.h"
 #include "adsim/objects/component_properties.h"
+#include "adsim/objects/liquid_properties.h"
 #include "adsim/objects/reaction.h"
 #include "adsim/objects/user_data.h"
 #include "adsim/solver/coupled_solver.h"
@@ -37,6 +38,7 @@ namespace adsim {
         case AdvectionScheme::Upwind: return "upwind";
         case AdvectionScheme::WENO:   return "weno";
         case AdvectionScheme::VanLeer: return "van_leer";
+        case AdvectionScheme::WENOScaled: return "weno_scaled";
       }
       return "?";
     }
@@ -59,6 +61,9 @@ namespace adsim {
         case RunHealthCheck::StepRetries:      return on.step_retries;
         case RunHealthCheck::ReactionStiff:    return on.reaction_stiff;
         case RunHealthCheck::Supersaturation:  return on.supersaturation;
+        case RunHealthCheck::LiquidHoldup:     return on.liquid_holdup;
+        case RunHealthCheck::EnergyBalance:    return on.energy_balance;
+        case RunHealthCheck::EndPressureNotReached: return on.end_pressure_not_reached;
       }
       return true;
     }
@@ -115,12 +120,29 @@ namespace adsim {
       double partial_pressure = 0.0;  // [Pa]
     };
 
-    void Supersaturation(const UserData& data, const EquationLog& log, int cycle, SaturationPeak& gas,
-                         SaturationPeak& wall) {
-      struct Condensable { std::string name; const ComponentProperties* curve; };
+    // Condensation is modelled for a component when the liquid hold-up on the
+    // solid or the wall film is on for it (Fluid::holdup_, Fluid::wall_film_).
+    bool CondensationModelled(const Fluid& fluid, const std::string& component) {
+      return fluid.holdup_.Enabled(component) || fluid.wall_film_.Enabled(component);
+    }
+
+    // The SUPERSATURATION measures of one logged cycle. gas and wall take
+    // every condensable component (the reported measures); warn_gas and
+    // warn_wall only those whose condensation is not modelled (the ones the
+    // warning judges at kSupersaturation); step_end the gas measure of the
+    // components whose condensation is modelled, at the last logged time of
+    // each step (judged at kSupersaturationCondensing).
+    struct SaturationPeaks {
+      SaturationPeak gas, wall, warn_gas, warn_wall, step_end;
+    };
+
+    void Supersaturation(const UserData& data, const EquationLog& log, int cycle, SaturationPeaks& out) {
+      // A liquid fluid is not a vapour: no saturation test.
+      if (data.fluid.IsLiquid()) return;
+      struct Condensable { std::string name; const ComponentProperties* curve; bool modelled; };
       std::vector<Condensable> comps;
       for (const auto& c : data.fluid.components_)
-        if (const auto* curve = SaturationCurve(c)) comps.push_back({c, curve});
+        if (const auto* curve = SaturationCurve(c)) comps.push_back({c, curve, CondensationModelled(data.fluid, c)});
       if (comps.empty()) return;
       const auto& sim_log = log.GetSimulationLog();
       const auto it = sim_log.find(cycle);
@@ -160,10 +182,85 @@ namespace adsim {
                   || i >= static_cast<int>(T.size()))
                 continue;
               const double pi = std::max(y[i], 0.0) * p[i];
-              offer(gas, RelativeSaturationOn(*c.curve, pi, T[i]), c.name, step, i, t, T[i], pi);
-              if (T_wall && i < static_cast<int>(T_wall->size()))
-                offer(wall, RelativeSaturationOn(*c.curve, pi, (*T_wall)[i]), c.name, step, i, t, (*T_wall)[i], pi);
+              const double S_gas = RelativeSaturationOn(*c.curve, pi, T[i]);
+              offer(out.gas, S_gas, c.name, step, i, t, T[i], pi);
+              if (c.modelled) {
+                if (r + 1 == rows) offer(out.step_end, S_gas, c.name, step, i, t, T[i], pi);
+              } else {
+                offer(out.warn_gas, S_gas, c.name, step, i, t, T[i], pi);
+              }
+              if (T_wall && i < static_cast<int>(T_wall->size())) {
+                const double S_wall = RelativeSaturationOn(*c.curve, pi, (*T_wall)[i]);
+                offer(out.wall, S_wall, c.name, step, i, t, (*T_wall)[i], pi);
+                if (!c.modelled) offer(out.warn_wall, S_wall, c.name, step, i, t, (*T_wall)[i], pi);
+              }
             }
+          }
+        }
+      }
+    }
+
+    // LIQUID_HOLDUP: the largest value of one measure over one cycle, and where.
+    struct HoldupPeak {
+      double value = std::numeric_limits<double>::quiet_NaN();
+      int step = -1;
+      int cell = -1;
+      double time = 0.0;     // [s] since the step start
+      double holdup = 0.0;   // L [mol/m3]
+      double limit = 0.0;    // L_max [mol/m3] for (a); rho_L,sat et [mol/m3] for (b)
+    };
+
+    // The two LIQUID_HOLDUP measures of one logged cycle (see the header
+    // comment), over the packed cells. Nothing without a hold-up.
+    void LiquidHoldup(const UserData& data, const EquationLog& log, int cycle, HoldupPeak& ratio,
+                      HoldupPeak& volume) {
+      const auto& holdup = data.fluid.holdup_;
+      if (!holdup.Any()) return;
+      const std::string& c = holdup.components.front();
+      const LiquidProperties* liquid = FindLiquidProperties(c);
+      if (!liquid) return;
+      const auto& sim_log = log.GetSimulationLog();
+      const auto it = sim_log.find(cycle);
+      if (it == sim_log.end()) return;
+      const auto& dv = data.state.domain_vectors;
+      const std::vector<int>& cells = log.GetDomain().bed_cell_indices;
+      const double max_holdup = holdup.max_holdup.Get();
+      // Below the hold-up's absolute tolerance the bed is dry (round-off only).
+      constexpr double kDry = 1e-6;  // [mol/m3]
+      auto offer = [](HoldupPeak& peak, double v, int step, int cell, double t, double L, double limit) {
+        if (!std::isfinite(v) || (!std::isnan(peak.value) && v <= peak.value)) return;
+        peak = {v, step, cell, t, L, limit};
+      };
+      for (const auto& [step, entry] : it->second) {
+        const auto Lv = entry.variables.find(VariableType::LIQUID_HOLDUP);
+        if (Lv == entry.variables.end()) continue;
+        auto Tv = entry.variables.find(VariableType::SOLID_TEMPERATURE);
+        if (Tv == entry.variables.end()) Tv = entry.variables.find(VariableType::TEMPERATURE);
+        if (Tv == entry.variables.end()) continue;
+        const std::vector<Var1D>* Q = nullptr;
+        if (const auto ci = entry.component_variables.find(c); ci != entry.component_variables.end())
+          if (const auto qi = ci->second.find(ComponentVariableType::ADSORBED_CONCENTRATION); qi != ci->second.end())
+            Q = &qi->second.values;
+        const auto& times = entry.step_data.times;
+        const size_t rows = std::min(Lv->second.values.size(), Tv->second.values.size());
+        for (size_t r = 0; r < rows; ++r) {
+          const auto& L = Lv->second.values[r];
+          const auto& T = Tv->second.values[r];
+          const Var1D* q = Q && r < Q->size() ? &(*Q)[r] : nullptr;
+          const double t = r < times.size() ? times[r] - times.front() : 0.0;
+          for (int i : cells) {
+            if (i < 0 || i >= static_cast<int>(L.size()) || i >= static_cast<int>(T.size())) continue;
+            if (!(L[i] > kDry)) continue;
+            const double rho_L = LiquidMolarDensitySat(*liquid, T[i]);
+            double limit = max_holdup;
+            if (!(limit > 0.0)) {
+              // Auto: the pore volume the adsorbed phase does not fill.
+              const double qi = q && i < static_cast<int>(q->size()) ? std::max((*q)[i], 0.0) : 0.0;
+              limit = std::max((1.0 - dv.eb[i]) * dv.ep[i] * rho_L - dv.bulk_density[i] * qi, 0.0);
+            }
+            offer(ratio, L[i] / std::max(limit, kDry), step, i, t, L[i], limit);
+            if (rho_L > 0.0 && dv.et[i] > 0.0)
+              offer(volume, L[i] / rho_L / dv.et[i], step, i, t, L[i], rho_L * dv.et[i]);
           }
         }
       }
@@ -264,6 +361,7 @@ namespace adsim {
 
   void RunHealthMonitor::Begin(const UserData& data) {
     report_ = {};
+    end_pressure_misses_ = 0;
     report_.components = data.fluid.components_;
   }
 
@@ -271,7 +369,10 @@ namespace adsim {
     w.code = RunHealthCode(w.check);
     for (auto& existing : report_.warnings) {
       if (existing.check != w.check) continue;
-      if (w.value > existing.value) existing = std::move(w);
+      // Ranked by value / threshold: the same order as the value for every
+      // check with one threshold, and one scale for LIQUID_HOLDUP's two.
+      const auto rank = [](const RunHealthWarning& x) { return x.threshold > 0.0 ? x.value / x.threshold : x.value; };
+      if (rank(w) > rank(existing)) existing = std::move(w);
       return;
     }
     report_.warnings.push_back(std::move(w));
@@ -289,11 +390,18 @@ namespace adsim {
       // back to the trapezoid when it has none (KPIIntegration::QUADRATURE).
       m.mass_balance_error.push_back(CycleMassBalanceError(eq_log, b_log, cycle, c));
     }
-    SaturationPeak sat_gas, sat_wall;
+    SaturationPeaks sat;
     if (Enabled(data.settings.warnings_, RunHealthCheck::Supersaturation))
-      Supersaturation(data, eq_log, cycle, sat_gas, sat_wall);
-    m.supersaturation_gas = sat_gas.value;
-    m.supersaturation_wall = sat_wall.value;
+      Supersaturation(data, eq_log, cycle, sat);
+    m.supersaturation_gas = sat.gas.value;
+    m.supersaturation_wall = sat.wall.value;
+    m.supersaturation_step_end = sat.step_end.value;
+    HoldupPeak holdup_ratio, holdup_volume;
+    if (Enabled(data.settings.warnings_, RunHealthCheck::LiquidHoldup))
+      LiquidHoldup(data, eq_log, cycle, holdup_ratio, holdup_volume);
+    m.liquid_holdup_ratio = holdup_ratio.value;
+    m.liquid_volume_fraction = holdup_volume.value;
+    m.energy_balance_error = ComputeCycleEnergyBalance(eq_log, b_log, cycle, KPIIntegration::QUADRATURE).error;
     m.steps = at_end.num_steps - at_start.num_steps;
     m.rejected = (at_end.num_err_test_fails - at_start.num_err_test_fails)
                + (at_end.num_conv_fails - at_start.num_conv_fails)
@@ -361,6 +469,35 @@ namespace adsim {
       }
     }
 
+    // (b2) A cycle energy balance that stays open while the state has settled.
+    if (Enabled(on, RunHealthCheck::EnergyBalance) && n >= W && m.state_change <= T::kStuckStateChange) {
+      bool stuck = true;
+      for (int k = n - W; k < n && stuck; ++k)
+        stuck = std::abs(report_.cycles[k].energy_balance_error) > T::kEnergyBalance;
+      const double first = std::abs(report_.cycles[n - W].energy_balance_error);
+      const double last = std::abs(m.energy_balance_error);
+      const double rate = stuck ? std::pow(last / first, 1.0 / (W - 1)) : 0.0;
+      if (stuck && rate >= T::kStuckRate) {
+        RunHealthWarning w;
+        w.check = RunHealthCheck::EnergyBalance;
+        w.value = last;
+        w.threshold = T::kEnergyBalance;
+        w.cycle = cycle;
+        w.suspects = { "grid (" + std::to_string(TotalCells(data)) + " cells) and steep temperature fronts",
+                       "heat sources outside the closure (energy sources, media, walls, condensation)",
+                       "advection scheme (settings.advection_scheme = "
+                           + SchemeName(data.settings.advection_scheme_) + ")" };
+        w.hint = "The energy balances are solved in temperature form, so a coarse grid opens the cycle energy "
+                 "balance: re-run with more cells; a balance that does not fall with the grid is a model error.";
+        w.message = "Warning: the cycle energy balance stays at " + Num(m.energy_balance_error) + " in cycle "
+                    + std::to_string(cycle + 1) + " (above " + Num(w.threshold) + " for " + std::to_string(W)
+                    + " cycles, falling by less than " + Num(100.0 * (1.0 - T::kStuckRate), 2)
+                    + " % per cycle) while the end-of-cycle state changes by " + Num(m.state_change)
+                    + ": energy is gained or lost. " + w.hint;
+        Offer(std::move(w));
+      }
+    }
+
     // (c) Rejected integrator attempts.
     if (Enabled(on, RunHealthCheck::StepRetries) && m.steps >= T::kStepRetryMinSteps) {
       const double ratio = static_cast<double>(m.rejected) / static_cast<double>(m.steps);
@@ -375,6 +512,10 @@ namespace adsim {
                        "grid (" + std::to_string(TotalCells(data)) + " cells)" };
         w.hint = "Check the tolerances first (settings.reltol 1e-6 is the default), then smooth abrupt boundary "
                  "values with a ramp; run at log level high to see where the integrator fails.";
+        // WENO and van Leer are unstable on the steep front of a fast reaction (docs/numerics.md).
+        if (data.settings.advection_scheme_ == AdvectionScheme::WENO
+            || data.settings.advection_scheme_ == AdvectionScheme::VanLeer)
+          w.hint += " With a fast reaction, try settings.advection_scheme = weno_scaled.";
         w.message = "Warning: the integrator rejected " + std::to_string(m.rejected) + " attempts for "
                     + std::to_string(m.steps) + " accepted steps in cycle " + std::to_string(cycle + 1) + " ("
                     + Num(ratio) + " per step, more than " + Num(w.threshold) + "). " + w.hint;
@@ -382,7 +523,10 @@ namespace adsim {
       }
     }
 
-    // (d) A component above its saturation pressure, in the gas or at the wall.
+    // (d) A component whose condensation is not modelled above its saturation
+    // pressure, in the gas or at the wall.
+    const SaturationPeak& sat_gas = sat.warn_gas;
+    const SaturationPeak& sat_wall = sat.warn_wall;
     const bool gas_over = sat_gas.value > T::kSupersaturation;
     const bool wall_over = sat_wall.value > T::kSupersaturation;
     if (gas_over || wall_over) {
@@ -404,13 +548,15 @@ namespace adsim {
                      std::string(at_wall ? "the wall temperature (" + Num(peak.temperature) + " K at " + where
                                                + "): a cold wall, jacket or ambient"
                                          : "the gas temperature (" + Num(peak.temperature) + " K at " + where
-                                               + ") and pressure in step "" + w.step_name + """),
-                     "the model's range: condensation is not modelled" };
+                                               + ") and pressure in step \"" + w.step_name + "\""),
+                     "the model's range: condensation of " + w.component
+                         + " is not modelled (condensation.holdup and condensation.wall_film are off for it)" };
       w.hint = "The run continues past the model's range: no liquid forms, the gas keeps the supersaturated "
                "mole fraction, no heat of condensation is released and the isotherm is extrapolated, so results "
                "after this point are not physical. Lower the " + w.component + " content of the feed, raise the "
                "temperature" + std::string(at_wall ? " of the wall (jacket, ambient or insulation)" : "")
-               + " or lower the pressure; see docs/run-health.md.";
+               + ", lower the pressure, or turn on condensation of " + w.component
+               + " (condensation.holdup or condensation.wall_film); see docs/run-health.md.";
       std::ostringstream msg;
       msg << "Warning: " << w.component << " is supersaturated " << (at_wall ? "at the wall temperature" : "in the gas")
           << ": its partial pressure reaches " << Num(w.value) << " times its saturation pressure ("
@@ -422,6 +568,122 @@ namespace adsim {
       w.message = msg.str();
       Offer(std::move(w));
     }
+
+    // (d') A component whose condensation is modelled, still supersaturated in
+    // the gas at the end of a step: the condensation rate does not bring the
+    // gas back to saturation.
+    if (sat.step_end.value > T::kSupersaturationCondensing) {
+      const SaturationPeak& peak = sat.step_end;
+      RunHealthWarning w;
+      w.check = RunHealthCheck::Supersaturation;
+      w.value = peak.value;
+      w.threshold = T::kSupersaturationCondensing;
+      w.cycle = cycle;
+      w.step = peak.step;
+      w.step_name = StepName(data, w.step);
+      w.component = peak.component;
+      const double z = CellHeight(data, peak.cell);
+      const std::string where = "cell " + std::to_string(peak.cell)
+                                + (std::isfinite(z) ? " (z = " + Num(z) + " m)" : std::string{});
+      w.suspects = { "the condensation rate (condensation.holdup.rate_multiplier, "
+                     "condensation.wall_film.rate_multiplier)",
+                     "the " + w.component + " content of the feed against the condensation rate in step \""
+                         + w.step_name + "\"",
+                     "the grid: a front sharper than the cells" };
+      w.hint = "Condensation of " + w.component + " is modelled, but the gas is still supersaturated at the end "
+               "of the step: the condensation rate does not keep up, and the gas carries vapour that should be "
+               "liquid. Raise the rate multiplier of the condensation model, refine the grid, or check that the "
+               "feed is not far above saturation; see docs/run-health.md.";
+      std::ostringstream msg;
+      msg << "Warning: " << w.component << " is still supersaturated in the gas at the end of step \""
+          << w.step_name << "\" of cycle " << cycle + 1 << ": its partial pressure is " << Num(w.value)
+          << " times its saturation pressure (" << Num(peak.partial_pressure) << " Pa at "
+          << Num(peak.temperature, 5) << " K) in " << where << ", more than " << Num(w.threshold)
+          << " although its condensation is modelled. " << w.hint;
+      w.message = msg.str();
+      Offer(std::move(w));
+    }
+
+    // (e) The liquid hold-up on the solid past what the model can carry.
+    const bool ratio_over = holdup_ratio.value > T::kLiquidHoldupRatio;
+    const bool volume_over = holdup_volume.value > T::kLiquidVolumeFraction;
+    if (ratio_over || volume_over) {
+      // (a) first: the ratio to L_max when it passed, else the volume fraction.
+      const HoldupPeak& peak = ratio_over ? holdup_ratio : holdup_volume;
+      RunHealthWarning w;
+      w.check = RunHealthCheck::LiquidHoldup;
+      w.value = peak.value;
+      w.threshold = ratio_over ? T::kLiquidHoldupRatio : T::kLiquidVolumeFraction;
+      w.cycle = cycle;
+      w.step = peak.step;
+      w.step_name = StepName(data, w.step);
+      w.component = data.fluid.holdup_.components.front();
+      const double z = CellHeight(data, peak.cell);
+      const std::string where = "cell " + std::to_string(peak.cell)
+                                + (std::isfinite(z) ? " (z = " + Num(z) + " m)" : std::string{});
+      const bool auto_max = !(data.fluid.holdup_.max_holdup.Get() > 0.0);
+      w.suspects = { "the " + w.component + " content and temperature of the feed and of initial.y",
+                     "a cold bed, jacket or ambient in step \"" + w.step_name + "\" (" + where + ")",
+                     std::string(ratio_over ? (auto_max ? "condensation.holdup.max_holdup (0 = auto: the free pore volume)"
+                                                        : "condensation.holdup.max_holdup")
+                                            : "the model's range: the liquid takes no gas volume"),
+                     "the model's range: the liquid hold-up does not drain or block adsorption" };
+      w.hint = "The liquid hold-up is larger than the model can carry: it does not drain, does not take gas "
+               "volume and does not block adsorption, so results after this point are not physical. Lower the "
+               + w.component + " content of the feed or raise the bed temperature; see docs/run-health.md.";
+      std::ostringstream msg;
+      msg << "Warning: the liquid " << w.component << " hold-up on the solid ";
+      if (ratio_over)
+        msg << "reaches " << Num(w.value) << " times its maximum (L = " << Num(peak.holdup) << " mol/m3, L_max = "
+            << Num(peak.limit) << " mol/m3" << (auto_max ? ", auto" : "") << ")";
+      else
+        msg << "fills " << Num(100.0 * w.value) << " % of the bed's void (L = " << Num(peak.holdup)
+            << " mol/m3, more than " << Num(100.0 * w.threshold) << " %)";
+      msg << " in " << where << ", step \"" << w.step_name << "\" of cycle " << cycle + 1 << ", t = "
+          << Num(peak.time, 4) << " s. " << w.hint;
+      w.message = msg.str();
+      Offer(std::move(w));
+    }
+  }
+
+  void RunHealthMonitor::OnEndPressureMissed(const UserData& data, int cycle, int step, double pressure,
+                                             int direction) {
+    if (!Enabled(data.settings.warnings_, RunHealthCheck::EndPressureNotReached)) return;
+    const auto& steps = data.cycle.step_list_;
+    if (step < 0 || step >= static_cast<int>(steps.size())) return;
+    const Step& s = steps[static_cast<size_t>(step)];
+    const StepEndCondition& end = s.end_condition_;
+    ++end_pressure_misses_;
+
+    RunHealthWarning w;
+    w.check = RunHealthCheck::EndPressureNotReached;
+    w.code = RunHealthCode(w.check);
+    w.value = pressure;
+    w.threshold = end.pressure_.Get();
+    w.cycle = cycle;
+    w.step = step;
+    w.step_name = s.step_name_;
+    const std::string where = std::string(end.location_ == BoundaryLocation::TOP ? "top" : "bottom")
+                            + (end.point_ == EndPressurePoint::END_CELL ? " end cell" : " face");
+    const std::string path = "step[" + std::to_string(s.id_) + "]";
+    w.suspects = { "the step's maximum time (" + path + ".time = " + Num(s.step_time_.Get()) + " s)",
+                   "the end pressure (" + path + ".end_condition.pressure = " + Num(w.threshold) + " Pa) and its "
+                       "direction (" + std::string(direction > 0 ? "rising" : "falling") + ")",
+                   "the step's boundary conditions at the " + where };
+    w.hint = "Raise the step's maximum time, or set an end pressure the step can reach: its length, the cycle "
+             "time and the KPIs now follow from the cap, not from the end pressure.";
+    w.message = "Warning: step \"" + w.step_name + "\" did not reach its end pressure (" +
+                (direction > 0 ? "rising" : "falling") + " to " + Num(w.threshold) + " Pa at the " + where +
+                ") in cycle " + std::to_string(cycle + 1) + ": it ended at its maximum time of " +
+                Num(s.step_time_.Get()) + " s at " + Num(pressure) + " Pa (" + std::to_string(end_pressure_misses_) +
+                " step end" + (end_pressure_misses_ == 1 ? "" : "s") + " in the run missed). " + w.hint;
+    // One warning per run: the last miss, with the count so far.
+    for (auto& existing : report_.warnings) {
+      if (existing.check != w.check) continue;
+      existing = std::move(w);
+      return;
+    }
+    report_.warnings.push_back(std::move(w));
   }
 
   void RunHealthMonitor::OnStepStart() {

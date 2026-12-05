@@ -21,6 +21,151 @@ This is one of the residuals the solver satisfies at every time step (the *Conce
 | $T$     | Gas temperature                  | K           |
 | $R$     | Gas constant, 8.314462618 J mol⁻¹ K⁻¹ | J mol⁻¹ K⁻¹ |
 
+### The EOS object and what a second EOS must give
+
+The balances and the concentration isotherms do not write the ideal-gas law themselves. They get every concentration and every derivative of $\ln C$ from one equation-of-state (EOS) object, `IdealGasEOS` in `core/include/adsim/equations/equation_of_state.h`. The object is a plain struct of inline functions, chosen at compile time (`EquationOfState`). There is no virtual call, because the functions run in the per-cell loops of the residual.
+
+The overall balance is solved in the form "balance divided by $C$". With $C = C(T, P)$, the accumulation $\partial (\varepsilon C)/\partial t$ divided by $C$ becomes
+
+$$
+\varepsilon\left(\frac{\partial \ln C}{\partial P}\frac{\partial P}{\partial t} + \frac{\partial \ln C}{\partial T}\frac{\partial T}{\partial t}\right)
+$$
+
+and a face flux $C_f u_f$ becomes $u_f\thinspace C_f / C_c$, with $C_c$ the concentration of the cell. The component balance has the same form with $y_i$. Thus an EOS must give these quantities per cell:
+
+| Quantity | Ideal gas (the engine) | Weakly compressible liquid (example) |
+|---|---|---|
+| Total concentration $C(T, P)$ | $P/(R T)$ | $1/v(T, P)$, $v = v_0[1 + \alpha_P (T - T_0) - \beta_T (P - P_0)]$ |
+| $\partial \ln C / \partial P$ | $1/P$ | $\beta_T$ |
+| $-\partial \ln C / \partial T$ | $1/T$ | $\alpha_P$ |
+| Pressure-work coefficient $T (\partial \ln v / \partial T)_P$ (energy balance, $\varepsilon\thinspace\partial P/\partial t$ term) | $1$ | $\alpha_P T$ |
+| Concentration of component $i$ | $P y_i/(R T)$ | $x_i C$ |
+| Face-to-cell ratio $C_f / C_c$ (convective and dispersive fluxes) | $(T_c/P_c)(P_f/T_f)$, $R$ cancels | $v_c / v_f$ |
+| Source scaling $1/C_c$ | $R T / P$ | $v$ |
+
+Each function takes the factor that multiplies its quantity and returns the whole product. The order of the floating-point operations is the order of the expressions that the object replaced. Thus the object changes no result of the ideal-gas engine, to the last bit (`test_eos_gas_bitwise.cpp` examines the functions against the old expressions, and their derivatives against central differences of $C(T, P)$). The callers keep the floors of $P$ and $T$ in the denominators.
+
+On a liquid deck, the boundary conditions (`boundary_conditions.cpp`, `flow_boundary_value.cpp`), the initial state (`equation.cpp`), the reaction rates in concentration form (`reaction.cpp`, `reaction_kinds.cpp`), the concentration-basis terms of the mass-transfer models (`mass_transfer_model.cpp`), the column inventory and stored energy of the KPIs (`kpi_quadrature.cpp`) and the boundary flows rebuilt from the logged state (`kpis.h`) take the EOS of the deck. The compressor, the vacuum pump and the linear valve law (`compressor.cpp`, `valve.cpp`) stay on the gas law, and a liquid deck refuses them; a liquid deck takes the liquid valve law and the liquid pump instead (see [Liquid fluid](#liquid-fluid)). The saturation concentration $p_\text{sat}/(R T)$ of the condensation terms is a vapour property, so it stays on the gas law.
+
+### Liquid fluid
+
+!!! note "New in 0.19"
+    `fluid.phase` and the `fluid.liquid_*` and `fluid.solute_molar_volume` parameters.
+
+A deck can set the phase of the fluid in the bed to liquid (`fluid.phase = liquid`; the default is `gas`). The balances then use a **weakly compressible liquid**: the molar volume is linear in temperature and pressure about a reference state,
+
+$$
+v(T, P) = v_0\left[1 + \alpha_P (T - T_0) - \beta_T (P - P_0)\right], \qquad C = \frac{1}{v}
+$$
+
+with the derivatives of this $C(T, P)$, so a closed volume conserves its moles exactly:
+
+| Quantity | Liquid |
+|---|---|
+| $\partial \ln C / \partial P$ | $\beta_T v_0 / v$ |
+| $-\partial \ln C / \partial T$ | $\alpha_P v_0 / v$ |
+| Pressure-work coefficient $T (\partial \ln v / \partial T)_P$ | $\alpha_P T v_0 / v$ |
+| $C_f / C_c$ | $v_c / v_f$ |
+| Source scaling $1 / C_c$ | $v$ |
+
+At the reference state the coefficients are $\beta_T$ and $\alpha_P$. A closed bed that is heated keeps $v$ constant, so its pressure rises by $dP = (\alpha_P / \beta_T)\thinspace dT$: about 5.7 bar per kelvin for water at 25 °C. The fluid is close to incompressible, so the velocity of a liquid fed at a constant rate is the same along the bed, and the pressure drop is the momentum model's value at that velocity.
+
+**The solvent.** The first component of the deck is the solvent. It must have liquid data (see [Liquid properties and latent heat](#liquid-properties-and-latent-heat)). $v$ does not depend on composition: every component has the solvent's molar volume, and the mole fraction $x_i$ of a component in the liquid is the $y_i$ of the deck, so $c_i = x_i C$. This is accurate for a dilute solution.
+
+**Choosing the solvent.** `sim.edit.set_solvent(name)` makes another component of the deck the solvent: it moves that component to the first position. `sim.edit.move_component(name, index)` moves a component to any position (0-based) on a gas or a liquid deck. The two edits keep every setting of each component (mole fractions, isotherms, rate models, heats of adsorption, heat capacities, solute data, user components, reactions, KPIs), because the deck stores them by component name. Only the order changes. The fluid's liquid constants below keep their values: a value of 0 then takes the new solvent's data. A user component cannot become the solvent, and `set_solvent` is refused on a gas deck.
+
+!!! note "New in 0.19"
+    `sim.edit.set_solvent` and `sim.edit.move_component` (`SetSolvent` and `MoveComponent` in `deck_edit.h`).
+
+**The constants.** Each is a fluid parameter. A value of 0 (the default) takes it from the solvent's liquid data at $(T_0, P_0)$:
+
+| Parameter | Symbol | Unit | Default |
+|---|---|---|---|
+| `fluid.liquid_reference_temperature` | $T_0$ | K | 298.15 |
+| `fluid.liquid_reference_pressure` | $P_0$ | Pa | 10⁵ |
+| `fluid.liquid_molar_volume` | $v_0$ | m³ mol⁻¹ | 0: the solvent's molar volume at $(T_0, P_0)$ |
+| `fluid.liquid_expansivity` | $\alpha_P$ | K⁻¹ | 0: the solvent's expansivity at $T_0$ |
+| `fluid.liquid_compressibility` | $\beta_T$ | Pa⁻¹ | 0: the solvent's compressibility at $T_0$ |
+| `fluid.liquid_association_factor` | $\phi$ | - | 0: 2.6 water, 1.9 methanol, 1.5 ethanol, 1 otherwise |
+| `fluid.solute_molar_volume[<component>]` | $V_{A}$ | m³ mol⁻¹ | 0: the saturated-liquid volume at the normal boiling point, or 3 × 10⁻⁵ without liquid data |
+
+Set $\alpha_P$ and $\beta_T$ yourself when the pressure response matters: the fits of the liquid data have the errors given below.
+
+**Properties.** On a liquid deck, every cell takes the solvent's liquid properties at the cell temperature:
+
+- **Heat capacity:** the solvent's $C_{p,L}(T)$, as the molar heat capacity of every component, mixed as in [Mixture properties](#mixture-properties). The `constant` gas heat capacity mode still applies the user's constants.
+- **Viscosity and conductivity:** the solvent's $\mu_L(T)$ and $k_L(T)$. The `constant` viscosity mode still applies the user's value.
+- **Diffusivity:** the Wilke–Chang diffusivity of each component in the solvent, $D_i = 7.4\times10^{-8} (\phi M_B)^{1/2} T / (\mu_B V_{A,i}^{0.6})$ (in cm² s⁻¹ with $M_B$ in g mol⁻¹, $\mu_B$ in cP and $V_A$ in cm³ mol⁻¹), in place of the Chapman–Enskog mixture rule.
+- **Density:** $\rho = \sum_i c_i M_i$ with the liquid $C$.
+
+The heat-transfer correlations (bed to wall, axial heat dispersion, particle heat transfer) keep their gas forms. The solver log warns when a liquid deck uses one of them; give these terms constant coefficients.
+
+**Reactions and mass transfer.** Reaction rates on the concentration basis use $c_i = x_i C$, and so does an expression rate's $c$. A Thiele effectiveness uses the liquid $C$ and leaves out the Knudsen term (there is no Knudsen regime in a liquid-filled pore). The Kirchhoff heat of reaction integrates the solvent's $C_{p,L}$, as the energy balance does. The capacity factor of the mass-transfer resistances (`slope`, `secant`) evaluates the isotherm at the liquid $c$.
+
+**What a liquid deck refuses.** The deck checks stop a liquid deck with:
+
+- an isotherm kind that reads the partial pressure (see [Isotherms of a liquid fluid](isotherms.md#isotherms-of-a-liquid-fluid)), a heat of adsorption from the isotherm, the dual-site Langmuir water factors, or the `isosteric_rt` convention;
+- a mass-transfer coefficient with Knudsen diffusion;
+- a reaction on the partial-pressure basis, or with the dusty-gas effectiveness;
+- a valve on the `linear` law, a compressor or a vacuum pump on a stream or a pressure end, or a pump-driven stream (*changed in 0.19*: a valve on the [liquid ISA law](boundary-conditions.md#liquid-valve-law) and a [liquid pump](boundary-conditions.md#liquid-pump) on a set-flow stream or a pressure end are accepted);
+- condensation on the wall or the solid;
+- a solvent without liquid data.
+
+**A closed, heated liquid.** A closed liquid cannot expand, so heating it raises its pressure by $(\alpha_P/\beta_T)\thinspace dT$. The solver log warns for each step that closes both bed ends of a liquid deck and heats it (a heating medium above the initial temperature, an energy source, a wall held above it, or an exothermic heat of adsorption). The warning gives the rate in bar per kelvin, and the rise for the medium's or the wall's temperature.
+
+The KPIs of a liquid deck (inventory, boundary flows, stored energy) use the liquid $C$, and a liquid deck has the [breakthrough KPIs](performance-metrics.md#breakthrough-kpis-of-a-liquid-deck) (*New in 0.19*). The stored energy of the liquid is $\varepsilon (C u)$ with $u = h - P v$ and the exact enthalpy of the equation of state, $h = \int C_{p,L}\thinspace dT + v_0 \left[(1 - \alpha_P T_0)(P - P_0) - \tfrac{1}{2}\beta_T (P - P_0)^2\right]$. Its differential $dh - v\thinspace dP = C_{p,L}\thinspace dT - \alpha_P v_0 T\thinspace dP$ is the temperature-form energy balance with its pressure work, so the [cycle energy balance](run-health.md) of a closed, heated liquid bed closes to the solver's tolerance.
+
+The run-health check SUPERSATURATION and its deck warning do not apply to a liquid deck. They compare the partial pressure $P y_i$ of a vapour with its saturation pressure, and in a liquid that test is meaningless: the solvent at 1 bar is far above its own $p_\text{sat}$ (water: 3.2 kPa at 25 °C), so every liquid deck would warn.
+
+```python
+import skarstrom as sk
+sim = sk.Simulation.new(title="liquid")
+sim.add_component("Water")
+sim.add_component("Methanol")
+sim.fluid.phase = "liquid"
+sim.fluid.liquid_compressibility = 4.5e-10   # [1/Pa]; 0 takes the water data
+print(sim.fluid.phase, sim.get("fluid.liquid_compressibility"))
+sim.edit.set_solvent("Methanol")              # Methanol is now the first component and the solvent
+sim.edit.move_component("Methanol", 1)        # and back: Water is the solvent again
+print(sim.components)
+```
+
+#### User components, trace solutes and mass units
+
+!!! note "New in 0.19"
+    User components (`sim.add_user_component`, `fluid.user_component[<name>].*`), `fluid.solute_diffusivity`, `fluid.component_abstol`, `settings.trace_tolerance_factor`, the mass-concentration units of the compositions and the `mass_concentration` and `mass_loading` series.
+
+**User components.** A liquid deck can use a solute that is not in the component table (PFAS, phenol, dyes). Define it with its molar mass, and its molar volume at the normal boiling point $V_A$ (for the Wilke–Chang diffusivity) or a constant diffusivity. The formula is for display only. A user component:
+
+- is for a liquid deck only, and cannot be the solvent (the first component);
+- has a name of 1 to 40 letters, digits and the characters `_ . : + -`, which starts with a letter or a digit (for example `6:2-FTS`);
+- must not have the name, formula or CoolProp alias of a table component (the comparison ignores case);
+- needs a molar mass > 0, and $V_A > 0$ or a diffusivity > 0;
+- has no saturation curve, no liquid data and no ideal-gas heat capacity. It cannot condense, and on a liquid deck it takes the solvent's heat capacity as every component does.
+
+`sim.edit.edit_user_component` changes the molar mass, formula, $V_A$ or diffusivity. `sim.remove_component` removes the component and its definition (refused while a reaction uses it). There is no rename.
+
+**Diffusivity override.** `fluid.solute_diffusivity[<component>]` (m² s⁻¹) replaces the Wilke–Chang value of any component of a liquid deck, a table component too. 0 (the default) keeps Wilke–Chang.
+
+**Trace solutes.** A liquid deck gives each component its own absolute tolerances. The mole fraction of component $i$ has $s\thinspace x_{\text{ref},i}$ and its loading $s\thinspace q^*(x_{\text{ref},i})$, where:
+
+- $x_{\text{ref},i}$ is the largest inlet or initial mole fraction of $i$ in the deck;
+- $q^*$ is the isotherm of each solid with $i$ alone at $x_{\text{ref},i}$ in the solvent, at the temperature where it is fed;
+- $s$ is `settings.trace_tolerance_factor` (default 10⁻⁴).
+
+Each tolerance is between 10⁻³⁰ and 10⁻⁸, the scalar tolerance of a gas deck. A component that no inlet or initial state has keeps 10⁻⁸. `fluid.component_abstol[<component>]` > 0 replaces $s\thinspace x_{\text{ref},i}$ (and the loading's tolerance by `component_abstol` $q^*/x_{\text{ref}}$). Thus 1 ng/L of a solute ($x \approx 4\times10^{-17}$ for PFOA in water) is resolved: with the gas tolerance of 10⁻⁸ the error test ignores it. A gas deck keeps the scalar tolerances.
+
+**Mass units.** On a liquid deck the inlet, boundary and initial mole fractions (`endpoint[ID].y[<component>]`, `initial.y[<component>]`) also take and give a mass concentration (kg/m3, g/L, mg/L, ug/L, ng/L). The conversion is at the EOS reference state, $c_{m,i} = x_i M_i / v_0$, and is exact there because $v$ does not depend on composition. The deck stores $x_i$. The series `mass_concentration` ($x_i C(T, P) M_i$ with the cell's $C$, kg/m3) and `mass_loading` ($q_i M_i$, kg/kg; 10⁻³ kg/kg is 1 mg/g) are logged on liquid decks.
+
+```python
+from skarstrom import ureg as u
+sim.add_user_component("PFOA", 414.07 * u.g / u.mol, molar_volume=3.6e-4, formula="C8HF15O2")
+sim.set("initial.y[PFOA]", 1 * u.ng / u.L)            # stored as a mole fraction
+print(sim.get("initial.y[PFOA]"), sim.get("initial.y[PFOA]", unit="ng/L"))
+sim.fluid.solute_diffusivity["PFOA"] = 5e-10           # [m2/s]; 0 = Wilke-Chang
+sim.edit.edit_user_component("PFOA", formula="C7F15COOH")
+```
+
 ### Where the component constants come from
 
 Components are chosen by their [CoolProp](https://coolprop.org/) fluid names in the deck's fluid package. The engine does not call CoolProp. The fixed constants of each component are in a table, `core/include/adsim/objects/component_properties.h`. The script `scripts/gen_component_properties.py` writes this table from the CoolProp fluid files:
@@ -259,8 +404,8 @@ See [Kinetic Models](kinetic-models.md) for the mass-transfer coefficients.
 
 ### Liquid properties and latent heat
 
-!!! note "Not used by the solver yet"
-    The engine has the data and the functions below (`adsim/objects/liquid_properties.h`), and the tests cover them. No solver path calls them yet. They are for condensation of a vapour in the bed and for a liquid mobile phase.
+!!! note "Used by the wall liquid film and the liquid hold-up"
+    The engine has the data and the functions below (`adsim/objects/liquid_properties.h`), and the tests cover them. The [wall liquid film](mass-balance.md#condensation-on-the-wall) uses the latent heat and the liquid heat capacity (*New in 0.19*). The [liquid hold-up on the solid](mass-balance.md#condensation-on-the-solid-liquid-hold-up) uses those two and the saturated-liquid density, for the auto maximum hold-up and the liquid volume fraction of the [LIQUID_HOLDUP](run-health.md#liquid_holdup) warning (*New in 0.19*). The other functions are for a liquid mobile phase.
 
 **Latent heat of vaporisation.** The latent heat of a component with a saturation curve is the ideal-gas Clausius–Clapeyron relation on the vapour-pressure ancillary that the equilibrium uses (see [Where the component constants come from](#where-the-component-constants-come-from)):
 
@@ -276,10 +421,13 @@ The derivative is analytic. With $\theta = 1 - T/T_r$ and $S = \sum_i n_i \theta
 |---|---|
 | Molar density | The CoolProp `rhoL` ancillary, $\rho = \rho_{red}(1 + \sum_i n_i \theta^{t_i})$ |
 | Isobaric heat capacity $C_{p,L}$ [J/(mol K)] | Degree-4 polynomial in $T$ |
-| Isothermal compressibility $\beta_T$ [1/Pa] | Degree-3 polynomial in $T$ |
+| Isothermal compressibility $\beta_T$ [1/Pa] | $\exp$ of a degree-6 polynomial in $T$ (fit of $\ln\beta_T$) *(changed in 0.19)* |
+| Isobaric expansivity $\alpha_P$ [1/K] | $\exp$ of a degree-12 polynomial in $T$ (fit of $\ln\alpha_P$ to CoolProp's value) *(changed in 0.19)* |
 | Viscosity $\mu$ [Pa s] | Vogel, $\ln\mu = A + B/(T - C)$ |
 | Thermal conductivity $k$ [W/(m K)] | Degree-2 polynomial in $T$ |
 
-The polynomials are in $x = 2(T - T_{lo})/(T_{hi} - T_{lo}) - 1$ and have near-minimax relative error. The molar volume at pressure $p$ is $v = \exp(-\beta_T (p - p_{sat}))/\rho$. The expansivity is $-d\ln\rho/dT$ from the density ancillary. The accessors clamp $T$ to the window and do not extrapolate (as the gas viscosity does).
+The polynomials are in $x = 2(T - T_{lo})/(T_{hi} - T_{lo}) - 1$ and have near-minimax relative error. The molar volume at pressure $p$ is $v = \exp(-\beta_T (p - p_{sat}))/\rho$. The accessors clamp $T$ to the window and do not extrapolate (as the gas viscosity does).
 
-The data come from CoolProp 6.7.0 at development time, from the fluid files that the component table pins (by commit and SHA-256) and from CoolProp's own functions at saturation. The engine does not link CoolProp. `scripts/gen_liquid_properties.py` writes `liquid_properties.gen.h`, and CI runs it with `--check`. The header records the maximum relative error of each fit for each component. For water they are 0.1 % (density), 0.7 % ($C_{p,L}$), 16 % ($\beta_T$), 4 % ($\mu$) and 1.5 % ($k$). The $\beta_T$ error is large because a degree-3 polynomial cannot follow the minimum of $\beta_T$ and its rise towards $0.9\,T_c$ (11 % at 298 K for water). The expansivity, as a derivative of the ancillary, is less accurate than the density: for water at 298 K it is 2.04 × 10⁻⁴ 1/K against 2.57 × 10⁻⁴ 1/K from CoolProp.
+The data come from CoolProp 6.7.0 at development time, from the fluid files that the component table pins (by commit and SHA-256) and from CoolProp's own functions at saturation. The engine does not link CoolProp. `scripts/gen_liquid_properties.py` writes `liquid_properties.gen.h`, and CI runs it with `--check`. The header records the maximum relative error of each fit for each component. For water they are 0.1 % (density), 0.7 % ($C_{p,L}$), 0.07 % ($\beta_T$), 4 % ($\mu$), 1.5 % ($k$) and 0.9 % ($\alpha_P$). The largest over all components are 0.5 % for $\beta_T$ (ethanol) and 0.9 % for $\alpha_P$ (water).
+
+**$\beta_T$ and $\alpha_P$.** Both are fits to CoolProp's saturated liquid, as the other properties are. Below the normal boiling point this is the 1 bar isobar (for water the two differ by less than 0.05 % at 298 K and 343 K), and above it the saturated liquid follows the pressure of a closed heated bed. The accessors ignore the pressure. Both fits are of the logarithm, so the value is always positive, and a polynomial of $\ln\beta_T$ follows the minimum of water at about 319 K and the rise towards $0.9\,T_c$. The expansivity is not the derivative of the density ancillary, which is 20 % low for water at 298 K (2.04 × 10⁻⁴ 1/K against 2.57 × 10⁻⁴ 1/K). Water has its density maximum at 277 K, where $\alpha_P$ is zero and a relative error has no meaning. Thus $\alpha_P$ is fitted and scored only where it is at least 2 % of its maximum (water: $T \ge 283.5$ K), and it stays positive below that. For water, the error is below 1 % over 284–582 K, and $\beta_T$ has less than 0.1 %. The pressure rise of a closed heated liquid, $dP/dT = \alpha_P/\beta_T$, is 5.7 bar/K for water at 298 K, within 0.5 % of CoolProp.

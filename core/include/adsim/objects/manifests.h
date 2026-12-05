@@ -11,11 +11,13 @@
 //
 //   KpiManifest()        the KPIs the engine reports (KPIRecord fields, in the
 //                        order of sensitivity::KPINames()): key, label, unit,
-//                        description, family, and the reaction KPIs
+//                        description, family, the direction that is
+//                        better (higher, lower, none), and the reaction KPIs
 //   UnitManifest()       the unit categories with their SI unit and suggested
 //                        display units, each resolved by the unit parser
-//                        (factor, offset), the parser's own symbol overrides
-//                        and syntax; CheckUnit() checks any unit text
+//                        (factor, offset) and with its display form, the
+//                        parser's own symbol overrides and syntax;
+//                        CheckUnit() checks any unit text
 //   WarningManifest()    the advisory warnings: run-start deck warnings and
 //                        end-of-run operating limits, their switch in the
 //                        deck's settings, default and message template
@@ -49,6 +51,8 @@
 
 namespace adsim {
 
+  class Fluid;
+
   struct ManifestOptions {
     bool pretty = false;  // indented JSON
   };
@@ -69,6 +73,12 @@ namespace adsim {
     // KPIRecord::reaction_kpis only, absent from the others' as_dict and from
     // a kpis.csv without reactions.
     bool reaction = false;
+    // Which way is better: "higher" (purity, recovery, productivity, yield),
+    // "lower" (energy per product, adsorbent use) or "none" (no preferred
+    // direction: positions, times, balance terms). A diagnostic twin has the
+    // direction of the KPI it cross-checks. Study plots and Pareto fronts
+    // read it.
+    std::string better = "none";
   };
 
   // Every KPI, the per-cycle scalars first, in sensitivity::KPINames() order,
@@ -93,7 +103,21 @@ namespace adsim {
   // `expected_category` (a snake_case UnitCategory name such as "pressure"),
   // a unit of another category fails too. "" and "-" are dimensionless.
   UnitCheck CheckUnit(const std::string& text, const std::string& expected_category = "");
+  // The unit categories, then the parameter and KPI unit categories that are
+  // not user-variable categories (variable_category false: inverse_pressure,
+  // henry_coefficient, molar_volume, ldf2_rate_constant,
+  // molar_heat_capacity, power, productivity_mass, productivity_volume).
+  // CheckUnit places a unit of their dimension in them.
   std::string UnitManifest(const ManifestOptions& options = {});
+  // A unit's display form: exponents as superscripts (m3 -> m³, s^-1 ->
+  // s⁻¹), a product as a middle dot (W/(m2-K) -> W/(m²·K), Pa.s -> Pa·s),
+  // degC / degF -> °C / °F and the micro prefix u -> µ (um -> µm). UTF-8.
+  // For display only: the parser reads both forms, but a manifest's
+  // `symbol` is the canonical text.
+  std::string UnitDisplay(const std::string& text);
+  // The category keys of UnitManifest(), in its order, then "" (no unit):
+  // the values a deck view Value's unit_category takes.
+  std::vector<std::string> UnitCategoryKeys();
 
   // ---- warnings --------------------------------------------------------------
 
@@ -139,12 +163,17 @@ namespace adsim {
     // empty when there is none.
     std::string cp_species;
     std::string cp_source;
+    // A user component of the deck (Fluid::user_components_): the formula
+    // and molar mass are the user's.
+    bool user_defined = false;
   };
 
   // Formula, CAS, aliases and molar mass come from the generated table
   // component_properties.h (CoolProp fluid files); empty / 0 for a name the
   // table does not have.
   ComponentInfo DescribeComponent(const std::string& name);
+  // As above, and for a user component of `fluid` its formula and molar mass.
+  ComponentInfo DescribeComponent(const std::string& name, const Fluid& fluid);
   // Every component a deck can add (Components::componentNames): an object
   // with `cp_reference` (the source table of the polynomials) and `components`.
   std::string ComponentManifest(const ManifestOptions& options = {});
@@ -192,6 +221,41 @@ namespace adsim {
   //   presets: [{tag, on (tags), capacity_mode (tag), values: {name: number}}]
   // The front ends build the resistance checkboxes, their parameters and the
   // preset shortcuts from it.
+  //
+  // The entry `isotherm` lists the isotherm kinds in the same form, each also
+  // with competitive, water_coupled, fittable, iast (bool) and paired (the
+  // kind's competitive / pure pair tag, or null). `particle_shape` and
+  // `film_correlation` list those layer choices.
   std::string ModelKindManifest(const ManifestOptions& options = {});
+
+  // ---- parameter symbols -----------------------------------------------------
+
+  // The symbol (LaTeX, without $ delimiters) of a model-kind parameter, as
+  // the docs' symbol table for that kind gives it ("q_{sat}", "\Delta H_0");
+  // "" when the docs give none. `family` is a ModelFamilyName or "isotherm".
+  // Generated from the docs by scripts/docs/gen_parameter_symbols.py.
+  std::string ParameterSymbol(const std::string& family, const std::string& kind, const std::string& parameter);
+  // The same for a descriptor of KindDescriptors() or IsothermKindDescriptors().
+  struct KindDescriptor;
+  std::string KindParameterSymbol(const KindDescriptor& kind, const std::string& parameter);
+  // Every symbol with the doc file it comes from (for the tests).
+  struct ParameterSymbolSource {
+    std::string family, kind, parameter, symbol, doc;
+  };
+  std::vector<ParameterSymbolSource> ParameterSymbolSources();
+
+  // ---- choice labels ---------------------------------------------------------
+
+  // The display label of one choice of an enumerated registry value: `path`
+  // is the registry path (indices may be any: "layer[3].momentum_model"),
+  // `choice` the choice name. Model-kind choices take their descriptor's
+  // label (momentum, capacity-factor mode), the layer choices theirs
+  // (particle shape, film correlation), a few others a fixed label ("lte" ->
+  // "Local thermal equilibrium (LTE)"); any other is the name with
+  // underscores as spaces and a capital first letter. Never empty for a
+  // non-empty choice.
+  std::string ChoiceLabel(const std::string& path, const std::string& choice);
+  // The labels of the film correlations, in FilmCorrelationKinds() order.
+  const std::vector<std::string>& FilmCorrelationLabels();
 
 }  // namespace adsim

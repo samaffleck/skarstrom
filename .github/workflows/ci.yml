@@ -55,12 +55,12 @@ permissions:
   contents: read
 
 # One run per pull request (a new push cancels the old run) and per other branch.
-# Every run on main has its own group: GitHub keeps one pending run per group and
-# cancels the older pending ones, so a shared group lost the full-tier runs of
-# most main pushes and the Daily release found no completed CI run. Main runs
-# never cancel each other (public repository: parallel runs cost nothing).
+# All pushes to main share one group and never cancel a running run. GitHub keeps
+# at most one pending run in a group and replaces it with the newer one, so a
+# burst of main pushes no longer piles up queued runs: the run in progress
+# finishes, then only the latest push runs.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || (github.ref == 'refs/heads/main' && format('ci-main-{0}', github.run_id) || format('ci-{0}', github.ref)) }}
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || (github.ref == 'refs/heads/main' && 'ci-main' || format('ci-{0}', github.ref)) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
@@ -371,7 +371,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # A cold-ccache instrumented build takes about 42 minutes; the test step
+    # takes 2-4 minutes.
+    timeout-minutes: 75
     env:
       TSAN_OPTIONS: halt_on_error=1 second_deadlock_stack=1
     steps:
@@ -435,7 +437,7 @@ jobs:
       - name: Liquid property table is up to date
         run: |
           python -m pip install CoolProp==6.7.0 numpy
-          python scripts/gen_liquid_properties.py --check
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python scripts/gen_liquid_properties.py --check
       # The generator downloads the NASA CEA transport data file it is pinned to
       # (by commit and SHA-256); CEA is not part of the build.
       - name: Transport property tables are up to date

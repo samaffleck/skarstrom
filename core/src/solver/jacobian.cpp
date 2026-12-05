@@ -22,6 +22,11 @@ namespace adsim {
     // matched by identity and the per-component block starts after it).
     std::string VariableName(const Equations& eqs, size_t e) {
       const auto& equations = eqs.GetEquations();
+      // The wall liquid film is registered after every other field
+      // (Equations::HasWallFilm): named by identity, outside the blocks below.
+      if (e < equations.size() && equations[e] == &eqs.wall_liquid_film) return "Lw";
+      // The liquid hold-up on the solid, after the wall film (HasLiquidHoldup).
+      if (e < equations.size() && equations[e] == &eqs.liquid_holdup) return "L";
       const std::pair<const Equation*, const char*> fixed[] = {
         { &eqs.concentration, "C" }, { &eqs.pressure, "P" },
         { &eqs.fluid_temperature, "Tf" }, { &eqs.solid_temperature, "Ts" },
@@ -121,7 +126,8 @@ namespace adsim {
           if (!present) continue;
           kind_of[e][n] = std::max(kind_of[e][n], kind);
           if (m < 0.0 && n < static_cast<int>(T.size()) && n < static_cast<int>(P.size()))
-            floor_of[e][n] = std::max(floor_of[e][n], ActivityFloorMoleFraction(r->basis_, T[n], P[n]));
+            floor_of[e][n] = std::max(floor_of[e][n],
+                                      ActivityFloorMoleFraction(r->basis_, T[n], P[n], &state.equation_of_state));
         }
       }
     }

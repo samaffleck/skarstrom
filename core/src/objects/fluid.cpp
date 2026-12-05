@@ -8,6 +8,10 @@
 #include "adsim/objects/fluid.h"
 #include "adsim/objects/viscosity_coefficients.h"
 #include "adsim/solver/initial_conditions.h"
+#include "adsim/objects/liquid_properties.h"
+#include "adsim/equations/binary_diffusion_model.h"
+
+#include <limits>
 
 #include <stdexcept>
 
@@ -40,6 +44,9 @@ namespace adsim {
 		if (IsComponentInList(component_name)) 
 			return;
 		components_.emplace_back(component_name);
+		solute_molar_volume_.try_emplace(component_name, 0.0);
+		solute_diffusivity_.try_emplace(component_name, 0.0);
+		component_abstol_.try_emplace(component_name, 0.0);
 	}
 
 	void Fluid::RemoveComponent(const std::string& component_name) {
@@ -48,6 +55,87 @@ namespace adsim {
     if (!IsComponentInList(component_name)) 
 			return;
 		components_.erase(std::find(components_.begin(), components_.end(), component_name));
+		wall_film_.SetEnabled(component_name, false);
+		holdup_.SetEnabled(component_name, false);
+		solute_molar_volume_.erase(component_name);
+		solute_diffusivity_.erase(component_name);
+		component_abstol_.erase(component_name);
+		// A user component's definition goes with it.
+		user_components_.erase(std::remove_if(user_components_.begin(), user_components_.end(),
+		                                      [&](const UserComponent& u) { return u.name == component_name; }),
+		                       user_components_.end());
+	}
+
+	const LiquidProperties* Fluid::SolventLiquidProperties() const {
+		return components_.empty() ? nullptr : FindLiquidProperties(components_.front());
+	}
+
+	WeaklyCompressibleLiquidEOS Fluid::LiquidEquationOfState() const {
+		WeaklyCompressibleLiquidEOS eos;
+		eos.T0 = liquid_reference_temperature_.Get();
+		eos.P0 = liquid_reference_pressure_.Get();
+		const LiquidProperties* l = SolventLiquidProperties();
+		auto pick = [](double user, double fallback) { return user != 0.0 ? user : fallback; };
+		const double nan = std::numeric_limits<double>::quiet_NaN();
+		eos.v0 = pick(liquid_molar_volume_.Get(), l ? LiquidMolarVolume(*l, eos.P0, eos.T0) : nan);
+		eos.aP = pick(liquid_expansivity_.Get(), l ? LiquidExpansivity(*l, eos.P0, eos.T0) : nan);
+		eos.bT = pick(liquid_compressibility_.Get(), l ? LiquidCompressibility(*l, eos.T0) : nan);
+		return eos;
+	}
+
+	FluidEquationOfState Fluid::EquationOfStateForRun() const {
+		FluidEquationOfState eos;
+		eos.liquid = IsLiquid();
+		if (eos.liquid) eos.liquid_eos = LiquidEquationOfState();
+		return eos;
+	}
+
+	double Fluid::FluidMolarEnthalpyChange(const std::string& component, double T1, double T2) const {
+		const LiquidProperties* l =
+		  IsLiquid() && gas_heat_capacity_mode_ != GasHeatCapacityMode::CONSTANT ? SolventLiquidProperties() : nullptr;
+		if (!l) return MolarEnthalpyChange(component, T1, T2);
+		static constexpr double x[5] = {-0.9061798459386640, -0.5384693101056831, 0.0, 0.5384693101056831,
+		                                0.9061798459386640};
+		static constexpr double w[5] = {0.2369268850561891, 0.4786286704993665, 0.5688888888888889,
+		                                0.4786286704993665, 0.2369268850561891};
+		const double mid = 0.5 * (T1 + T2), half = 0.5 * (T2 - T1);
+		double sum = 0.0;
+		for (int i = 0; i < 5; ++i) sum += w[i] * LiquidHeatCapacity(*l, mid + half * x[i]);
+		return half * sum;
+	}
+
+	double Fluid::FluidMolarHeatCapacity(const std::string& component, double T) const {
+		const LiquidProperties* l =
+		  IsLiquid() && gas_heat_capacity_mode_ != GasHeatCapacityMode::CONSTANT ? SolventLiquidProperties() : nullptr;
+		return l ? LiquidHeatCapacity(*l, T) : MolarHeatCapacity(component, T);
+	}
+
+	double Fluid::AssociationFactor() const {
+		const double phi = liquid_association_factor_.Get();
+		if (phi != 0.0) return phi;
+		const std::string& s = Solvent();
+		if (s == "Water") return kWilkeChangPhiWater;
+		if (s == "Methanol") return kWilkeChangPhiMethanol;
+		if (s == "Ethanol") return kWilkeChangPhiEthanol;
+		return kWilkeChangPhiUnassociated;
+	}
+
+	double Fluid::SoluteMolarVolume(const std::string& component) const {
+		auto it = solute_molar_volume_.find(component);
+		if (it != solute_molar_volume_.end() && it->second.Get() != 0.0) return it->second.Get();
+		const LiquidProperties* l = FindLiquidProperties(component);
+		const ComponentProperties* c = FindComponentProperties(component);
+		if (!l || !c || !c->p_sat.valid) return kDefaultSoluteMolarVolume;
+		// The normal boiling point: p_sat(T) = 1 atm, by bisection on the
+		// liquid window (p_sat rises with T).
+		constexpr double kAtm = 101325.0;
+		double lo = l->T_lo, hi = l->T_hi;
+		if (!(c->p_sat.Evaluate(lo) < kAtm && c->p_sat.Evaluate(hi) > kAtm)) return kDefaultSoluteMolarVolume;
+		for (int i = 0; i < 60; ++i) {
+			const double mid = 0.5 * (lo + hi);
+			(c->p_sat.Evaluate(mid) < kAtm ? lo : hi) = mid;
+		}
+		return 1.0 / LiquidMolarDensitySat(*l, 0.5 * (lo + hi));
 	}
 
 	void Fluid::Initialise(InitialConditions& ic) {
@@ -55,7 +143,7 @@ namespace adsim {
 		heat_capacity_.clear();
 		cp_polynomial_.clear();
 		for (const std::string& component : components_) {
-			molar_mass_[component] = GetMolarMass(component);
+			molar_mass_[component] = ComponentMolarMass(component);
 			auto cp_it = gas_heat_capacity_.try_emplace(component, DefaultGasHeatCapacity(component)).first;
 			if (gas_heat_capacity_mode_ == GasHeatCapacityMode::CONSTANT) {
 				heat_capacity_[component] = cp_it->second.Get() / molar_mass_[component];  // [J/(mol-K)] -> [J/(kg-K)]
@@ -95,7 +183,283 @@ namespace adsim {
 			error_message += "The constant gas viscosity must be positive. ";
 			return false;
 		}
+		if (!WallFilmChecks(error_message)) return false;
+		if (!HoldupChecks(error_message)) return false;
+		if (!LiquidChecks(error_message)) return false;
+		if (!UserComponentChecks(error_message)) return false;
 
+		return true;
+	}
+
+	bool Fluid::LiquidChecks(std::string& error_message) const {
+		if (!IsLiquid()) return true;
+		const std::string& solvent = Solvent();
+		if (!SolventLiquidProperties()) {
+			error_message += "A liquid fluid (fluid.phase = liquid) takes its properties from its solvent, the first "
+			                 "component (" + solvent + "), which has no liquid data. Put a solvent with liquid data "
+			                 "first. ";
+			return false;
+		}
+		if (wall_film_.Any() || holdup_.Any()) {
+			error_message += "A liquid fluid (fluid.phase = liquid) cannot condense on the wall or the solid: turn "
+			                 "off condensation.wall_film and condensation.holdup. ";
+			return false;
+		}
+		if (heat_of_adsorption_convention_ == HeatOfAdsorptionConvention::ISOSTERIC_RT) {
+			error_message += "The heat of adsorption convention isosteric_rt (q_st = -dU + R T) is an ideal-gas relation; "
+			                 "a liquid fluid (fluid.phase = liquid) takes isosteric or internal_energy. ";
+			return false;
+		}
+		if (!(liquid_reference_temperature_.Get() > 0.0) || !(liquid_reference_pressure_.Get() > 0.0)) {
+			error_message += "The liquid reference temperature and pressure (fluid.liquid_reference_temperature, "
+			                 "fluid.liquid_reference_pressure) must be positive. ";
+			return false;
+		}
+		const WeaklyCompressibleLiquidEOS eos = LiquidEquationOfState();
+		if (!(eos.v0 > 0.0) || !(eos.bT > 0.0) || !std::isfinite(eos.aP)) {
+			error_message += "The liquid molar volume and compressibility (fluid.liquid_molar_volume, "
+			                 "fluid.liquid_compressibility) must be positive (0 = from the solvent's data), and the "
+			                 "expansivity finite. ";
+			return false;
+		}
+		if (!(AssociationFactor() > 0.0)) {
+			error_message += "The Wilke-Chang association factor (fluid.liquid_association_factor) must be positive "
+			                 "(0 = auto). ";
+			return false;
+		}
+		for (const auto& [c, v] : solute_molar_volume_)
+			if (v.Get() < 0.0) {
+				error_message += "The solute molar volume of " + c + " (fluid.solute_molar_volume) must not be negative "
+				                 "(0 = auto). ";
+				return false;
+			}
+		for (const auto& [c, v] : solute_diffusivity_)
+			if (!(v.Get() >= 0.0)) {
+				error_message += "The diffusivity of " + c + " (fluid.solute_diffusivity) must not be negative "
+				                 "(0 = Wilke-Chang). ";
+				return false;
+			}
+		for (const auto& [c, v] : component_abstol_)
+			if (!(v.Get() >= 0.0)) {
+				error_message += "The absolute tolerance of " + c + " (fluid.component_abstol) must not be negative "
+				                 "(0 = auto). ";
+				return false;
+			}
+		return true;
+	}
+
+	std::string UserComponentNameError(const std::string& name) {
+		if (name.empty() || name.size() > UserComponent::kMaxNameLength)
+			return "a user component name has 1 to " + std::to_string(UserComponent::kMaxNameLength) +
+			       " characters, not " + std::to_string(name.size());
+		if (!std::isalnum(static_cast<unsigned char>(name.front())))
+			return "a user component name starts with a letter or a digit ('" + name + "')";
+		for (char ch : name) {
+			const bool ok = std::isalnum(static_cast<unsigned char>(ch)) ||
+			                kUserComponentNameCharacters.find(ch) != std::string_view::npos;
+			if (!ok)
+				return std::string("a user component name has only letters, digits and the characters ") +
+				       std::string(kUserComponentNameCharacters) + " ('" + name + "' has '" + ch + "')";
+		}
+		return "";
+	}
+
+	namespace {
+		bool EqualsNoCase(std::string_view a, std::string_view b) {
+			if (a.size() != b.size()) return false;
+			for (size_t i = 0; i < a.size(); ++i)
+				if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i])))
+					return false;
+			return true;
+		}
+	}  // namespace
+
+	std::string TableComponentCollision(const std::string& name) {
+		for (const auto& c : kComponentProperties) {
+			if (EqualsNoCase(name, c.name) || EqualsNoCase(name, c.coolprop_name) || EqualsNoCase(name, c.formula))
+				return std::string(c.name);
+			std::string_view aliases = c.aliases;
+			while (!aliases.empty()) {
+				const size_t comma = aliases.find(',');
+				const std::string_view alias = aliases.substr(0, comma);
+				if (!alias.empty() && EqualsNoCase(name, alias)) return std::string(c.name);
+				if (comma == std::string_view::npos) break;
+				aliases.remove_prefix(comma + 1);
+			}
+		}
+		for (const auto& [old_name, new_name] : Components::renamedComponents)
+			if (EqualsNoCase(name, old_name)) return new_name;
+		for (const auto& [old_name, why] : Components::removedComponents)
+			if (EqualsNoCase(name, old_name)) return old_name;
+		return "";
+	}
+
+	const UserComponent* Fluid::FindUserComponent(const std::string& name) const {
+		for (const auto& u : user_components_)
+			if (u.name == name) return &u;
+		return nullptr;
+	}
+
+	UserComponent* Fluid::FindUserComponent(const std::string& name) {
+		for (auto& u : user_components_)
+			if (u.name == name) return &u;
+		return nullptr;
+	}
+
+	double Fluid::ComponentMolarMass(const std::string& name) const {
+		if (const ComponentProperties* c = FindComponentProperties(name)) return c->molar_mass;
+		if (const UserComponent* u = FindUserComponent(name)) return u->molar_mass.Get();
+		return 0.0;
+	}
+
+	double Fluid::SoluteDiffusivity(const std::string& component) const {
+		auto it = solute_diffusivity_.find(component);
+		return it == solute_diffusivity_.end() ? 0.0 : it->second.Get();
+	}
+
+	double Fluid::ComponentAbsoluteTolerance(const std::string& component) const {
+		auto it = component_abstol_.find(component);
+		return it == component_abstol_.end() ? 0.0 : it->second.Get();
+	}
+
+	double Fluid::MassConcentrationPerMoleFraction(const std::string& component) const {
+		if (!IsLiquid()) return 0.0;
+		const double M = ComponentMolarMass(component);
+		const double v0 = LiquidEquationOfState().v0;
+		if (!(M > 0.0) || !(v0 > 0.0) || !std::isfinite(v0)) return 0.0;
+		return M / v0;
+	}
+
+	bool Fluid::UserComponentChecks(std::string& error_message) const {
+		for (const auto& c : components_) {
+			if (FindComponentProperties(c) || IsUserComponent(c)) continue;
+			error_message += "The component " + c + " is not in the engine's component table and has no user "
+			                 "definition (fluid.user_component). ";
+			return false;
+		}
+		if (user_components_.empty()) return true;
+		if (!IsLiquid()) {
+			error_message += "User components (" + user_components_.front().name + ") are for a liquid fluid only "
+			                 "(fluid.phase = liquid); a gas takes its properties from the component table. ";
+			return false;
+		}
+		for (size_t i = 0; i < user_components_.size(); ++i) {
+			const UserComponent& u = user_components_[i];
+			const std::string why = UserComponentNameError(u.name);
+			if (!why.empty()) {
+				error_message += "Invalid user component name: " + why + ". ";
+				return false;
+			}
+			const std::string table = TableComponentCollision(u.name);
+			if (!table.empty()) {
+				error_message += "The user component name " + u.name + " is the name, formula or an alias of the "
+				                 "table component " + table + ". Use " + table + " or another name. ";
+				return false;
+			}
+			for (size_t j = 0; j < i; ++j)
+				if (EqualsNoCase(u.name, user_components_[j].name)) {
+					error_message += "Two user components have the name " + u.name + " (names are compared without "
+					                 "regard to case). ";
+					return false;
+				}
+			if (!(u.molar_mass.Get() > 0.0) || !std::isfinite(u.molar_mass.Get())) {
+				error_message += "The molar mass of the user component " + u.name +
+				                 " (fluid.user_component[" + u.name + "].molar_mass) must be positive. ";
+				return false;
+			}
+			if (!components_.empty() && components_.front() == u.name) {
+				error_message += "The user component " + u.name + " is the solvent (the first component) of the "
+				                 "liquid, but a user component has no liquid data. Put a solvent from the table "
+				                 "(e.g. Water) first. ";
+				return false;
+			}
+			auto va = solute_molar_volume_.find(u.name);
+			auto d = solute_diffusivity_.find(u.name);
+			const bool has_va = va != solute_molar_volume_.end() && va->second.Get() > 0.0;
+			const bool has_d = d != solute_diffusivity_.end() && d->second.Get() > 0.0;
+			if (!has_va && !has_d) {
+				error_message += "The user component " + u.name + " needs its molar volume at the normal boiling "
+				                 "point (fluid.solute_molar_volume[" + u.name + "], for the Wilke-Chang diffusivity) or "
+				                 "a constant diffusivity (fluid.solute_diffusivity[" + u.name + "]). ";
+				return false;
+			}
+		}
+		return true;
+	}
+
+	bool Fluid::WallFilmChecks(std::string& error_message) const {
+		if (!wall_film_.Any()) return true;
+		if (wall_film_.components.size() > 1) {
+			error_message += "Only one component can condense on the wall (condensation.wall_film.enabled), not " +
+			                 std::to_string(wall_film_.components.size()) + ". ";
+			return false;
+		}
+		const std::string& c = wall_film_.components.front();
+		if (!IsComponentInList(c)) {
+			error_message += "The wall film component " + c + " is not a component of the deck. ";
+			return false;
+		}
+		const ComponentProperties* props = FindComponentProperties(c);
+		if (!props || !props->p_sat.valid) {
+			error_message += c + " has no saturation curve, so it cannot condense on the wall. ";
+			return false;
+		}
+		if (!FindLiquidProperties(c)) {
+			error_message += c + " has no liquid data (heat capacity), so it cannot condense on the wall. ";
+			return false;
+		}
+		if (!(wall_film_.rate_multiplier.Get() > 0.0)) {
+			error_message += "The wall film rate multiplier (condensation.wall_film.rate_multiplier) must be positive. ";
+			return false;
+		}
+		if (!(wall_film_.evaporation_holdup.Get() > 0.0)) {
+			error_message += "The wall film evaporation hold-up (condensation.wall_film.evaporation_holdup) must be "
+			                 "positive. ";
+			return false;
+		}
+		return true;
+	}
+
+	bool Fluid::HoldupChecks(std::string& error_message) const {
+		if (!holdup_.Any()) return true;
+		if (holdup_.components.size() > 1) {
+			error_message += "Only one component can condense on the solid (condensation.holdup.enabled), not " +
+			                 std::to_string(holdup_.components.size()) + ". ";
+			return false;
+		}
+		const std::string& c = holdup_.components.front();
+		if (!IsComponentInList(c)) {
+			error_message += "The liquid hold-up component " + c + " is not a component of the deck. ";
+			return false;
+		}
+		if (wall_film_.Any() && !wall_film_.Enabled(c)) {
+			error_message += "The wall film (" + wall_film_.components.front() + ") and the liquid hold-up (" + c +
+			                 ") must condense the same component. ";
+			return false;
+		}
+		const ComponentProperties* props = FindComponentProperties(c);
+		if (!props || !props->p_sat.valid) {
+			error_message += c + " has no saturation curve, so it cannot condense on the solid. ";
+			return false;
+		}
+		if (!FindLiquidProperties(c)) {
+			error_message += c + " has no liquid data (heat capacity, density), so it cannot condense on the solid. ";
+			return false;
+		}
+		if (!(holdup_.rate_multiplier.Get() > 0.0)) {
+			error_message += "The liquid hold-up rate multiplier (condensation.holdup.rate_multiplier) must be positive. ";
+			return false;
+		}
+		if (!(holdup_.evaporation_holdup.Get() > 0.0)) {
+			error_message += "The liquid hold-up evaporation hold-up (condensation.holdup.evaporation_holdup) must be "
+			                 "positive. ";
+			return false;
+		}
+		if (!(holdup_.max_holdup.Get() >= 0.0)) {
+			error_message += "The maximum liquid hold-up (condensation.holdup.max_holdup) must not be negative "
+			                 "(0 = auto). ";
+			return false;
+		}
 		return true;
 	}
 
@@ -105,7 +469,7 @@ namespace adsim {
 				return true;
 		}
 
-		return false;
+		return IsUserComponent(component_name);
 	}
 
 	bool Fluid::IsComponentInList(const std::string& component_name) const {

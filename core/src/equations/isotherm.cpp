@@ -9,6 +9,7 @@
 #include "adsim/equations/equation.h"
 #include "adsim/objects/porous_media.h"
 #include "adsim/math/constants.h"
+#include "adsim/equations/equation_of_state.h"
 
 #include <cmath>
 #include <numbers>
@@ -117,6 +118,8 @@ namespace adsim {
     }
     // eX = exp(x (1 - T / T_0)), eH = exp(dH0 / (R T_0) (T_0 / T - 1)).
     inline double Toth2Q(double eX, double eH, double T, double P, double yi, const Toth2IsothermParameters& ips) {
+      // y~ = softplus(y) only inside the power; the linear factor uses y
+      // itself, so q = 0 at y = 0 (see Toth below).
       double yi_pos = softplus(yi, kSoftplusTau);
       double qs = ips.q_sat * eX;
       double b = ips.b0 * eH;
@@ -124,7 +127,7 @@ namespace adsim {
       double bp = b * P * yi_pos;
       double bpv = safe_pow(bp, w);
       double denom = safe_pow(1 + bpv, (1 / w));
-      return qs * bp / denom;
+      return qs * (b * P * yi) / denom;
     }
   } // namespace
 
@@ -144,6 +147,15 @@ namespace adsim {
 	void IsothermFunction::Freundlich(double& qi, double T, double P, double yi, const FreundlichIsothermParameters& ips) {
 		double yi_pos = softplus(yi, kSoftplusTau);
 		qi = safe_pow(ips.a * P * yi_pos, (1 / ips.v));
+	}
+
+	void IsothermFunction::Freundlich_Concentration(double& qi, double T, double P, double yi,
+	                                                const FreundlichConcentrationIsothermParameters& ips,
+	                                                const FluidEquationOfState* eos) {
+		const double yi_pos = softplus(yi, kSoftplusTau);
+		const double ci = eos && eos->liquid ? eos->liquid_eos.ConcentrationOf(P, T, yi_pos)
+		                                     : EquationOfState::ConcentrationOf(P, T, yi_pos);
+		qi = ips.K_f * safe_pow(ci, ips.n);
 	}
 
 	void IsothermFunction::Sips(double& qi, double T, double P, double yi, const SipsIsothermParameters& ips) {
@@ -198,11 +210,19 @@ namespace adsim {
 	}
 	
 	void IsothermFunction::Toth(double& qi, double T, double P, double yi, const TothIsothermParameters& ips) {
+    // The smoothed y~ = softplus(y) keeps the power (b P y~)^v real, but the
+    // linear factor b P y uses y itself: the loading is exactly 0 at y = 0 and
+    // follows the Henry line through it, as the Langmuir kinds do. With
+    // b P y~ in the numerator the isotherm held q > 0 at y = 0
+    // (y~(0) = tau ln 2), so a component absent from the cycle took up and
+    // released loading as the pressure and temperature swung, and its gas
+    // mole fraction left zero by far more than the tolerance. Identical for
+    // y > 40 tau, where y~ = y.
     double yi_pos = softplus(yi, kSoftplusTau);
     double bp = ips.b * P * yi_pos;
 		double bpv = safe_pow(bp, ips.v);
 		double denom = safe_pow(1 + bpv, (1 / ips.v));
-		qi = ips.q_sat * bp / denom;
+		qi = ips.q_sat * (ips.b * P * yi) / denom;
 	}
 
 	void IsothermFunction::Toth2(double& qi, double T, double P, double yi, const Toth2IsothermParameters& ips) {
@@ -219,13 +239,13 @@ namespace adsim {
 	}
 
 	void IsothermFunction::Langmuir_Concentration(double& qi, double T, double P, double yi, const LangmuirIsothermParametersConcentration& ips) {
-		double ci = P * yi / (constants::kIdealGasConstant * T);
+		double ci = EquationOfState::ConcentrationOf(P, T, yi);
 		const double e1 = std::exp(ips.q1 / (constants::kIdealGasConstant * T));
 		qi = LangmuirConcentrationQ(e1, ci, ips);
 	}
 
 	void IsothermFunction::DualSiteLangmuir_Concentration(double& qi, double T, double P, double yi, const DualSiteLangmuirIsothermParametersConcentration& ips) {
-		double ci = P * yi / (constants::kIdealGasConstant * T);
+		double ci = EquationOfState::ConcentrationOf(P, T, yi);
 		const double e1 = std::exp(ips.q1 / (constants::kIdealGasConstant * T));
 		const double e2 = std::exp(ips.q2 / (constants::kIdealGasConstant * T));
 		qi = DualSiteLangmuirConcentrationQ(e1, e2, ci, ips);
@@ -243,8 +263,21 @@ namespace adsim {
     if (!DslWaterFactors::Active(ips)) { DualSiteLangmuir_Concentration(qi, T, P, yi, ips); return; }
     const DslWater w = DslWaterAt(q_w, ips);
     const double B1 = ips.b1 * ExpOverRT(T, ips.q1) * w.aff, B2 = ips.b2 * ExpOverRT(T, ips.q2) * w.aff;
-    const double ci = P * yi / (constants::kIdealGasConstant * T);
+    const double ci = EquationOfState::ConcentrationOf(P, T, yi);
     qi = ips.m1 * B1 * ci / (1 + B1 * ci) * w.f1 + ips.m2 * B2 * ci / (1 + B2 * ci) * w.f2;
+  }
+
+  void FreundlichIsotherm_Concentration::Update(IsothermUpdateParams& state) {
+    auto& qi_sat = state.qi_sat_map.at(state.component).var;
+    const auto& yi = state.yi_map.at(state.component).var;
+    const auto& params = params_[state.component];
+    const double K_f = params.K_f, n_exp = params.n;
+    auto& T = state.T;
+    auto& P = state.P;
+    WithEquationOfState(state.EquationOfStateOrGas(), [&](const auto& eos) {
+      for (int n = state.start_index; n <= state.end_index; ++n)
+        qi_sat[n] = K_f * safe_pow(eos.ConcentrationOf(P[n], T[n], softplus(yi[n], kSoftplusTau)), n_exp);
+    });
   }
 
   void InertIsotherm::Update(IsothermUpdateParams& state) {
@@ -452,10 +485,12 @@ namespace adsim {
     int end_index = state.end_index;
 
     const double q1 = params.q1;
-    for (int n = start_index; n <= end_index; ++n) {
-      double ci = P[n] * yi[n] / (constants::kIdealGasConstant * T[n]);
-      qi_sat[n] = LangmuirConcentrationQ(ExpOverRT(T[n], q1), ci, params);
-    }
+    WithEquationOfState(state.EquationOfStateOrGas(), [&](const auto& eos) {
+      for (int n = start_index; n <= end_index; ++n) {
+        double ci = eos.ConcentrationOf(P[n], T[n], yi[n]);
+        qi_sat[n] = LangmuirConcentrationQ(ExpOverRT(T[n], q1), ci, params);
+      }
+    });
 	}
 
   void DualSiteLangmuirIsotherm_Concentration::Update(IsothermUpdateParams& state) {
@@ -475,12 +510,14 @@ namespace adsim {
       return;
     }
     const double q1 = params.q1, q2 = params.q2;
-    for (int n = start_index; n <= end_index; ++n) {
-      double ci = P[n] * yi[n] / (constants::kIdealGasConstant * T[n]);
-      const double e1 = ExpOverRT(T[n], q1);
-      const double e2 = ExpOverRT(T[n], q2);
-      qi_sat[n] = DualSiteLangmuirConcentrationQ(e1, e2, ci, params);
-    }
+    WithEquationOfState(state.EquationOfStateOrGas(), [&](const auto& eos) {
+      for (int n = start_index; n <= end_index; ++n) {
+        double ci = eos.ConcentrationOf(P[n], T[n], yi[n]);
+        const double e1 = ExpOverRT(T[n], q1);
+        const double e2 = ExpOverRT(T[n], q2);
+        qi_sat[n] = DualSiteLangmuirConcentrationQ(e1, e2, ci, params);
+      }
+    });
 	}
 
   // --- Competitive isotherms --------------------------------------------------
@@ -625,7 +662,6 @@ namespace adsim {
     auto& P = state.P;
     int start_index = state.start_index;
     int end_index = state.end_index;
-    const double R = constants::kIdealGasConstant;
 
     for (const auto& comp : components) params_[comp];
 
@@ -646,21 +682,23 @@ namespace adsim {
       outputs.push_back({ p, &state.yi_map.at(comp).var, &state.qi_sat_map.at(comp).var, idx });
     }
 
-    for (int n = start_index; n <= end_index; ++n) {
-      // Denominator over all components (using concentration)
-      double denominator = 0.0;
-      for (auto& t : terms) {
-        double ci = P[n] * (*t.yi)[n] / (R * T[n]);
-        t.e = ExpOverRT(T[n], t.q1);
-        denominator += t.p->b1 * t.e * ci;
-      }
+    WithEquationOfState(state.EquationOfStateOrGas(), [&](const auto& eos) {
+      for (int n = start_index; n <= end_index; ++n) {
+        // Denominator over all components (using concentration)
+        double denominator = 0.0;
+        for (auto& t : terms) {
+          double ci = eos.ConcentrationOf(P[n], T[n], (*t.yi)[n]);
+          t.e = ExpOverRT(T[n], t.q1);
+          denominator += t.p->b1 * t.e * ci;
+        }
 
-      for (const auto& out : outputs) {
-        const double e = terms[out.term_index].e;
-        double ci = P[n] * (*out.yi)[n] / (R * T[n]);
-        (*out.qi_sat)[n] = out.p->m1 * out.p->b1 * e * ci / (1 + denominator);
+        for (const auto& out : outputs) {
+          const double e = terms[out.term_index].e;
+          double ci = eos.ConcentrationOf(P[n], T[n], (*out.yi)[n]);
+          (*out.qi_sat)[n] = out.p->m1 * out.p->b1 * e * ci / (1 + denominator);
+        }
       }
-    }
+    });
   }
 
   void ExtendedDualSiteLangmuirIsotherm_Concentration::Update(IsothermUpdateParams& state) {
@@ -672,7 +710,6 @@ namespace adsim {
     auto& P = state.P;
     int start_index = state.start_index;
     int end_index = state.end_index;
-    const double R = constants::kIdealGasConstant;
 
     for (const auto& comp : components) params_[comp];
 
@@ -699,50 +736,54 @@ namespace adsim {
     if (water) {
       const vec* q_w = WaterLoading(state);
       std::vector<DslWater> w(terms.size());
-      for (int n = start_index; n <= end_index; ++n) {
-        double denominator1 = 0.0;
-        double denominator2 = 0.0;
-        for (size_t j = 0; j < terms.size(); ++j) {
-          auto& t = terms[j];
-          w[j] = DslWaterAt(q_w ? (*q_w)[n] : 0.0, *t.p);
-          const double ci = P[n] * (*t.yi)[n] / (R * T[n]);
-          t.e1 = ExpOverRT(T[n], t.q1) * w[j].aff;
-          t.e2 = ExpOverRT(T[n], t.q2) * w[j].aff;
-          denominator1 += t.p->b1 * t.e1 * ci;
-          denominator2 += t.p->b2 * t.e2 * ci;
+      WithEquationOfState(state.EquationOfStateOrGas(), [&](const auto& eos) {
+        for (int n = start_index; n <= end_index; ++n) {
+          double denominator1 = 0.0;
+          double denominator2 = 0.0;
+          for (size_t j = 0; j < terms.size(); ++j) {
+            auto& t = terms[j];
+            w[j] = DslWaterAt(q_w ? (*q_w)[n] : 0.0, *t.p);
+            const double ci = eos.ConcentrationOf(P[n], T[n], (*t.yi)[n]);
+            t.e1 = ExpOverRT(T[n], t.q1) * w[j].aff;
+            t.e2 = ExpOverRT(T[n], t.q2) * w[j].aff;
+            denominator1 += t.p->b1 * t.e1 * ci;
+            denominator2 += t.p->b2 * t.e2 * ci;
+          }
+          for (const auto& out : outputs) {
+            const auto& t = terms[out.term_index];
+            const DslWater& wo = w[out.term_index];
+            const double ci = eos.ConcentrationOf(P[n], T[n], (*out.yi)[n]);
+            (*out.qi_sat)[n] =
+              out.p->m1 * out.p->b1 * t.e1 * ci / (1 + denominator1) * wo.f1 +
+              out.p->m2 * out.p->b2 * t.e2 * ci / (1 + denominator2) * wo.f2;
+          }
         }
-        for (const auto& out : outputs) {
-          const auto& t = terms[out.term_index];
-          const DslWater& wo = w[out.term_index];
-          const double ci = P[n] * (*out.yi)[n] / (R * T[n]);
-          (*out.qi_sat)[n] =
-            out.p->m1 * out.p->b1 * t.e1 * ci / (1 + denominator1) * wo.f1 +
-            out.p->m2 * out.p->b2 * t.e2 * ci / (1 + denominator2) * wo.f2;
-        }
-      }
+      });
       return;
     }
 
-    for (int n = start_index; n <= end_index; ++n) {
-      // Denominators over all components (using concentration)
-      double denominator1 = 0.0;
-      double denominator2 = 0.0;
-      for (auto& t : terms) {
-        double ci = P[n] * (*t.yi)[n] / (R * T[n]);
-        t.e1 = ExpOverRT(T[n], t.q1);
-        t.e2 = ExpOverRT(T[n], t.q2);
-        denominator1 += t.p->b1 * t.e1 * ci;
-        denominator2 += t.p->b2 * t.e2 * ci;
-      }
+    WithEquationOfState(state.EquationOfStateOrGas(), [&](const auto& eos) {
+      for (int n = start_index; n <= end_index; ++n) {
+        // Denominators over all components (using concentration)
+        double denominator1 = 0.0;
+        double denominator2 = 0.0;
+        for (auto& t : terms) {
+          double ci = eos.ConcentrationOf(P[n], T[n], (*t.yi)[n]);
+          t.e1 = ExpOverRT(T[n], t.q1);
+          t.e2 = ExpOverRT(T[n], t.q2);
+          denominator1 += t.p->b1 * t.e1 * ci;
+          denominator2 += t.p->b2 * t.e2 * ci;
+        }
 
-      for (const auto& out : outputs) {
-        const auto& t = terms[out.term_index];
-        double ci = P[n] * (*out.yi)[n] / (R * T[n]);
-        (*out.qi_sat)[n] =
-          out.p->m1 * out.p->b1 * t.e1 * ci / (1 + denominator1) +
-          out.p->m2 * out.p->b2 * t.e2 * ci / (1 + denominator2);
+        for (const auto& out : outputs) {
+          const auto& t = terms[out.term_index];
+          double ci = eos.ConcentrationOf(P[n], T[n], (*out.yi)[n]);
+          (*out.qi_sat)[n] =
+            out.p->m1 * out.p->b1 * t.e1 * ci / (1 + denominator1) +
+            out.p->m2 * out.p->b2 * t.e2 * ci / (1 + denominator2);
+        }
       }
-    }
+    });
   }
 
 	void ExtendedSips2Isotherm::Update(IsothermUpdateParams& state) {
@@ -1045,28 +1086,29 @@ namespace adsim {
 
   namespace {
     // One temperature-dependent Toth site of Young et al. (2021), Eqs. 1-4:
-    // b = b0 exp(dH / (R T)) with no reference temperature. The partial
-    // pressure is floored like toth_2's (softplus of y).
-    inline double WadstSite(double T, double p, double T_0, double q_inf0, double chi, double b0,
-                            double dH, double tau0, double alpha) {
+    // b = b0 exp(dH / (R T)) with no reference temperature. As in toth_2, the
+    // power takes the floored partial pressure p~ = P softplus(y) and the
+    // linear factor the partial pressure p = P y itself (zero loading at y = 0).
+    inline double WadstSite(double T, double p, double p_pos, double T_0, double q_inf0, double chi,
+                            double b0, double dH, double tau0, double alpha) {
       const double q_inf = q_inf0 * std::exp(chi * (1.0 - T / T_0));
       const double b = b0 * std::exp(dH / (constants::kIdealGasConstant * T));
       const double tau = tau0 + alpha * (1.0 - T_0 / T);
-      const double bp = b * p;
-      return q_inf * bp / safe_pow(1.0 + safe_pow(bp, tau), 1.0 / tau);
+      return q_inf * (b * p) / safe_pow(1.0 + safe_pow(b * p_pos, tau), 1.0 / tau);
     }
 
     inline double TothWadstQ(double T, double P, double yi, double q_w, const TothWadstIsothermParameters& ips) {
-      const double p = P * softplus(yi, kSoftplusTau);
+      const double p = P * yi;
+      const double p_pos = P * softplus(yi, kSoftplusTau);
       const double T_0 = ips.T_0;
-      const double q_dry = WadstSite(T, p, T_0, ips.q_inf_dry, ips.chi_dry, ips.b0_dry, ips.dH_dry,
+      const double q_dry = WadstSite(T, p, p_pos, T_0, ips.q_inf_dry, ips.chi_dry, ips.b0_dry, ips.dH_dry,
                                      ips.tau0_dry, ips.alpha_dry);
       // exp(-A / q_w) -> 0 as q_w -> 0+ with every derivative, so the weight
       // is smooth at q_w = 0 and exactly 0 below.
       if (!(q_w > 0.0)) return q_dry;
       const double w_wet = std::exp(-ips.A / q_w);
       if (w_wet == 0.0) return q_dry;
-      const double q_wet = WadstSite(T, p, T_0, ips.q_inf_wet, ips.chi_wet, ips.b0_wet, ips.dH_wet,
+      const double q_wet = WadstSite(T, p, p_pos, T_0, ips.q_inf_wet, ips.chi_wet, ips.b0_wet, ips.dH_wet,
                                      ips.tau0_wet, ips.alpha_wet);
       return (1.0 - w_wet) * q_dry + w_wet * q_wet;
     }
@@ -1078,8 +1120,15 @@ namespace adsim {
       const double qs = ips.q_sat * std::exp(ips.x * (1 - T / T_0)) / (1.0 - ips.gamma * qw);
       const double b = ips.b0 * std::exp(ips.dH0 / (R * T_0) * (T_0 / T - 1)) * (1.0 + ips.beta * qw);
       const double t = ips.w0 + ips.alpha * (1 - T_0 / T);
+      // The smoothed y~ = softplus(y) keeps the power (b P y~)^t real, but
+      // the linear factor b P y uses y itself: the loading is then exactly 0
+      // at y = 0 and follows the Henry line q_s b P y / (1 + (b P y~)^t)^(1/t)
+      // through it, as the Langmuir kinds do. With b P y~ in the numerator
+      // the isotherm held q > 0 at y = 0 (y~(0) = tau ln 2), so a regenerated
+      // bed drew the gas below y = 0 and the outlet carried a negative trace
+      // flow of the component. Identical for y > 40 tau, where y~ = y.
       const double bp = b * P * softplus(yi, kSoftplusTau);
-      return qs * bp / safe_pow(1 + safe_pow(bp, t), 1 / t);
+      return qs * (b * P * yi) / safe_pow(1 + safe_pow(bp, t), 1 / t);
     }
 
 
@@ -1107,6 +1156,73 @@ namespace adsim {
 
   void TothHumidIsotherm::Update(IsothermUpdateParams& state) {
     UpdateWithWater(state, params_[state.component], TothHumidQ);
+  }
+
+  // ---- CATSO: CO2 with the gas humidity (Grossmann et al. 2025) -----------------
+
+  namespace {
+    // One temperature-dependent Toth site of Grossmann et al. (2025), Eqs. 9-11.
+    struct CatsoSite { double q_s, b, t; };
+    inline CatsoSite CatsoSiteAt(double T, double T_0, double q_s0, double chi, double b0, double dH,
+                                 double t0, double alpha) {
+      const double R = constants::kIdealGasConstant;
+      return { q_s0 * std::exp(chi * (1.0 - T / T_0)),
+               b0 * std::exp(dH / (R * T_0) * (T_0 / T - 1.0)),
+               t0 + alpha * (1.0 - T_0 / T) };
+    }
+
+    // Below this relative humidity the competitive water term (b_H2O x)^t is
+    // continued linearly to 0 at x = 0: with t < 1 its slope is infinite at
+    // x = 0, and a floor on x would bias the dry limit. Exact above.
+    constexpr double kCatsoLinearX = 1e-6;
+
+    inline double CatsoWaterTerm(double b_H2O, double x, double t) {
+      if (!(x > 0.0)) return 0.0;  // x <= 0 (a Newton iterate) is dry
+      if (x >= kCatsoLinearX) return safe_pow(b_H2O * x, t);
+      return safe_pow(b_H2O * kCatsoLinearX, t) * (x / kCatsoLinearX);
+    }
+
+    // x_w is the water relative humidity (taken as 0 below 0). As in toth_2,
+    // the Toth powers take the floored partial pressure p~ = P softplus(y) and
+    // the linear factors the partial pressure P y itself (zero loading at y = 0).
+    inline double TothCatsoQ(double T, double P, double yi, double x_w, const TothCatsoIsothermParameters& ips) {
+      const double p = P * softplus(yi, kSoftplusTau);
+      const double p_lin = P * yi;
+      const double x = x_w > 0.0 ? x_w : 0.0;
+      const CatsoSite d = CatsoSiteAt(T, ips.T_0_dry, ips.q_s0_dry, ips.chi_dry, ips.b0_dry, ips.dH_dry,
+                                      ips.t0_dry, ips.alpha_dry);
+      const double bp = d.b * p;
+      // Eq. 15: water obstructs part of the dry sites (competitive term).
+      const double q_comp = d.q_s * (d.b * p_lin) /
+          safe_pow(1.0 + safe_pow(bp, d.t) + CatsoWaterTerm(ips.b_H2O, x, d.t), 1.0 / d.t);
+      // Eqs. 16-18: new sites in proportion to the monolayer coverage Theta.
+      const double S = ips.S, x_m = ips.x_m, K = ips.K;
+      const double w = 1.0 / (1.0 + std::exp(-S * (x - x_m)));
+      const double theta = (1.0 - w) * K * x + w;
+      const CatsoSite s = CatsoSiteAt(T, ips.T_0_wet, ips.q_s0_wet, ips.chi_wet, ips.b0_wet, ips.dH_wet,
+                                      ips.t0_wet, ips.alpha_wet);
+      const double bpw = s.b * p;
+      const double q_wet = theta * s.q_s * (s.b * p_lin) / safe_pow(1.0 + safe_pow(bpw, s.t), 1.0 / s.t);
+      return q_comp + q_wet;
+    }
+  } // namespace
+
+  void IsothermFunction::TothCatso(double& qi, double T, double P, double yi, double x_w,
+                                   const TothCatsoIsothermParameters& ips) {
+    qi = TothCatsoQ(T, P, yi, x_w, ips);
+  }
+
+  void TothCatsoIsotherm::Update(IsothermUpdateParams& state) {
+    const auto& params = params_[state.component];
+    auto& qi_sat = state.qi_sat_map.at(state.component).var;
+    const auto& yi = state.yi_map.at(state.component).var;
+    auto w = state.yi_map.find(kCoadsorbedWaterComponent);
+    const vec* y_w = w == state.yi_map.end() ? nullptr : &w->second.var;
+    const ComponentProperties* curve = y_w ? SaturationCurveFor(kCoadsorbedWaterComponent) : nullptr;
+    for (int n = state.start_index; n <= state.end_index; ++n) {
+      const double x_w = curve ? state.P[n] * (*y_w)[n] / SaturationPressureOn(curve, state.T[n]) : 0.0;
+      qi_sat[n] = TothCatsoQ(state.T[n], state.P[n], yi[n], x_w, params);
+    }
   }
 
   // ---- Cubic-Langmuir (type V) water isotherm -----------------------------------
@@ -1162,7 +1278,7 @@ namespace adsim {
   }
 
   void IsothermFunction::CubicLangmuir(double& qi, double T, double P, double yi, const CubicLangmuirIsothermParameters& ips) {
-    const double C = P * yi / (constants::kIdealGasConstant * T);
+    const double C = EquationOfState::ConcentrationOf(P, T, yi);
     qi = CubicLangmuirQ(C, ips.q_sb, ips.q_sd, CubicLangmuirConstantsAt(T, ips));
   }
 
@@ -1170,9 +1286,8 @@ namespace adsim {
     auto& qi_sat = state.qi_sat_map.at(state.component).var;
     const auto& yi = state.yi_map.at(state.component).var;
     const auto& params = params_[state.component];
-    const double R = constants::kIdealGasConstant;
     for (int n = state.start_index; n <= state.end_index; ++n) {
-      const double C = state.P[n] * yi[n] / (R * state.T[n]);
+      const double C = EquationOfState::ConcentrationOf(state.P[n], state.T[n], yi[n]);
       qi_sat[n] = CubicLangmuirQ(C, params.q_sb, params.q_sd, CubicLangmuirConstantsAt(state.T[n], params));
     }
   }
@@ -1186,6 +1301,7 @@ CEREAL_REGISTER_TYPE(adsim::InertIsotherm)
 CEREAL_REGISTER_TYPE(adsim::LangmuirIsotherm)
 CEREAL_REGISTER_TYPE(adsim::AntiLangmuirIsotherm)
 CEREAL_REGISTER_TYPE(adsim::FreundlichIsotherm)
+CEREAL_REGISTER_TYPE(adsim::FreundlichIsotherm_Concentration)
 CEREAL_REGISTER_TYPE(adsim::SipsIsotherm)
 CEREAL_REGISTER_TYPE(adsim::Sips2Isotherm)
 CEREAL_REGISTER_TYPE(adsim::ExtendedSips2Isotherm)
@@ -1200,6 +1316,7 @@ CEREAL_REGISTER_TYPE(adsim::GabYoungIsotherm)
 CEREAL_REGISTER_TYPE(adsim::TothWadstIsotherm)
 CEREAL_REGISTER_TYPE(adsim::TothHumidIsotherm)
 CEREAL_REGISTER_TYPE(adsim::CubicLangmuirIsotherm)
+CEREAL_REGISTER_TYPE(adsim::TothCatsoIsotherm)
 CEREAL_REGISTER_TYPE(adsim::ExtendedLangmuirIsotherm)
 CEREAL_REGISTER_TYPE(adsim::DualSiteLangmuirIsotherm)
 CEREAL_REGISTER_TYPE(adsim::ExtendedDualSiteLangmuirIsotherm)
@@ -1212,6 +1329,7 @@ CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::HenryIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::LangmuirIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::AntiLangmuirIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::FreundlichIsotherm)
+CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::FreundlichIsotherm_Concentration)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::SipsIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::Sips2Isotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::ExtendedSips2Isotherm)
@@ -1226,6 +1344,7 @@ CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::GabYoungIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::TothWadstIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::TothHumidIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::CubicLangmuirIsotherm)
+CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::TothCatsoIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::ExtendedLangmuirIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::DualSiteLangmuirIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::ExtendedDualSiteLangmuirIsotherm)

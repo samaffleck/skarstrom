@@ -45,6 +45,29 @@ Notes:
 - Axial conduction is discretised with central differences on the same cells as the bed, one flux per face: the two half cells in series over the distance between the cell centres ([Numerics](numerics.md#spatial-discretisation-cell-centred-finite-volumes)), so heat is conserved along the wall also where the cell width changes (a layer interface, a void region).
 - In an [isothermal run](energy-balance.md#isothermal-mode) the wall is held at the isothermal temperature and this equation is not solved.
 
+### Liquid film on the inner wall
+
+!!! note "New in 0.19"
+    The heat of the wall liquid film.
+
+When a component condenses on the wall ([Condensation on the wall](mass-balance.md#condensation-on-the-wall)), the film releases its heat of condensation on the wall's inner face and adds its heat capacity to the wall. Per unit volume of wall, with the same area factor as the inner exchange:
+
+$$
+\left(\rho_w C_{p,w} + \frac{4\thinspace d_i}{d_o^2 - d_i^2}\,L_w C_{p,L}\right)\frac{\partial T_w}{\partial t}
+= \dots + \frac{4\thinspace d_i}{d_o^2 - d_i^2}\left[\Delta h_v(T_w) + \int_{T_w}^{T} C_{p,v}\,dT\right]\frac{\partial L_w}{\partial t}
+$$
+
+The dots are the terms of the governing equation above. $\Delta h_v(T_w) = R T_w^2\,\mathrm{d}\ln p_{sat}/\mathrm{d}T$ is the latent heat on the same vapour-pressure curve that sets the saturation (Clausius–Clapeyron, `LatentHeatOfVaporisation` in `adsim/objects/liquid_properties.h`), so the condensation equilibrium and its heat agree. The integral is the vapour's sensible heat between the gas temperature $T$, at which it leaves the gas, and the wall temperature, at which it condenses (the ideal-gas $C_{p,v}$ of the [energy balance](energy-balance.md)). The gas side needs no extra term: the gas energy balance is written in temperature form, and a sink at the gas temperature leaves it unchanged. So the energy of the gas, the solid, the wall and the film (a liquid of enthalpy $h_v(T_w) - \Delta h_v(T_w)$) is conserved; the verification test `test_wall_liquid_film.cpp` checks this to $2\times10^{-3}$ of the latent heat. Evaporation is the same term with $\partial L_w/\partial t < 0$: it cools the wall.
+
+| Symbol | Description | Unit |
+|--------|-------------|------|
+| $L_w$ | Liquid film on the inner wall, per m² of wall | mol m⁻² |
+| $C_{p,L}$ | Heat capacity of the saturated liquid at $T_w$ ([liquid properties](equation-of-state.md#liquid-properties-and-latent-heat)) | J mol⁻¹ K⁻¹ |
+| $\Delta h_v$ | Latent heat of vaporisation at $T_w$ | J mol⁻¹ |
+| $C_{p,v}$ | Ideal-gas heat capacity of the vapour | J mol⁻¹ K⁻¹ |
+
+Above the critical temperature no latent heat is released. In an [isothermal run](energy-balance.md#isothermal-mode) the film still takes and gives back moles, at the isothermal temperature, but there is no wall energy balance.
+
 ### Boundary conditions at the column ends
 
 The wall has two ends, at $z = 0$ and $z = L$. **Column Properties → Wall → Wall temperature boundary condition** selects what happens there (`wall_temperature_boundary_condition.cpp`):
@@ -90,7 +113,7 @@ $$
 q_x = a_x\thinspace h_x\left(T_m(t) - T\right) \quad \left[\text{W m}^{-3}\right]
 $$
 
-$a_x$ is the exchanger's heat-transfer area per unit bed volume and $h_x$ its heat transfer coefficient. $T_m$ is the medium temperature, the same as the jacket's. Under local thermal non-equilibrium the gas takes the $\varepsilon_b$ share, $\varepsilon_b\thinspace a_x h_x (T_m - T)$, and the solid the $(1 - \varepsilon_b)$ share, $(1-\varepsilon_b)\thinspace a_x h_x (T_m - T_s)$. In a packed layer this is the same split as the wall exchange. In a structured layer $\varepsilon_b$ is the open frontal area $\phi$, so the gas takes the share $\phi$ of the exchanger heat, although it takes no part of the wall exchange there ($g = 0$). There is no exchanger in a void region.
+$a_x$ is the exchanger's heat-transfer area per unit bed volume and $h_x$ its heat transfer coefficient. $T_m$ is the medium temperature, the same as the jacket's. Under local thermal non-equilibrium the exchanger heat is split as the wall exchange is: the gas takes the share $g$, $g\thinspace a_x h_x (T_m - T)$, and the solid the rest, $(1-g)\thinspace a_x h_x (T_m - T_s)$. In a packed layer $g = \varepsilon_b$. In a structured layer (monolith, laminate) $g = 0$: the exchanger's tubes or plates are part of, or bonded to, the channel walls, so all of its heat goes into the solid, as all of the column-wall flux does. The gas then gains that heat only through the channel walls. There is no exchanger in a void region.
 
 | Symbol  | Description | Unit | Parameter path |
 |---------|-------------|------|----------------|
@@ -112,7 +135,7 @@ Q_{m,\text{out}} = \int_{\text{step}} \sum_i \max\left(0,\thinspace -q_i\right) 
 q_i = \pi\thinspace d_o\thinspace \Delta z_i\thinspace h_m\left(T_m(t) - T_{w,i}\right)
 $$
 
-$q_i$ is the outer-face flow of cell $i$, the same term the wall balance uses. An internal exchanger adds its flow per bed cell, $a_x h_x \Delta V_i (T_m - T_i)$ (under LTNE the $\varepsilon_b$ / $1-\varepsilon_b$ mix of gas and solid temperatures), to the same two totals, split by sign in the same way. The integral uses the trapezoidal rule over every logged point of the step, which means every accepted solver step plus any fill-in points. It is accumulated as the log is written, so thinning the stored rows does not change it. Both figures are zero for a step without a medium and in an isothermal run.
+$q_i$ is the outer-face flow of cell $i$, the same term the wall balance uses. An internal exchanger adds its flow per bed cell, $a_x h_x \Delta V_i (T_m - T_i)$ (under LTNE the $g$ / $1-g$ mix of gas and solid temperatures: $\varepsilon_b$ / $1-\varepsilon_b$ in a packed layer, the solid temperature alone in a structured layer), to the same two totals, split by sign in the same way. The integral uses the trapezoidal rule over every logged point of the step, which means every accepted solver step plus any fill-in points. It is accumulated as the log is written, so thinning the stored rows does not change it. Both figures are zero for a step without a medium and in an isothermal run.
 
 - In C++ they are `StepHeatDuty::medium_heat_in` and `medium_heat_out` [J], on each step's log (`EquationLog::GetLog(cycle, step).heat_duty`). They sit next to the energy sources' `heating_power` and `cooling_power`, so the two contributions can be read separately. `exchanger_heat_in` and `exchanger_heat_out` hold the internal exchanger's share.
 - The thermal-energy and cooling-duty KPIs (total and per step) add $Q_{m,\text{in}}$ to the heat supplied and $Q_{m,\text{out}}$ to the heat removed. `CalculateStepThermalDuty` also returns the medium's share on its own (`medium_heating`, `medium_cooling`).

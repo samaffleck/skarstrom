@@ -38,6 +38,13 @@
       "summary": "CO2/H2 breakthrough on activated carbon, 75/25 feed at 15 bar and 25 C"
     },
     {
+      "file": "Dolat2025_DFM_Cycle.json",
+      "family": "Dolat (2025)",
+      "family_key": "Dolat2025",
+      "hidden": false,
+      "summary": "Cyclic CO2 capture and methanation on a NiRu-Ca/Al dual-function material at 380 C: adsorption, purge, hydrogenation"
+    },
+    {
       "file": "Fernandez2015_LightOff.json",
       "family": "Fernandez (2015)",
       "family_key": "Fernandez2015",
@@ -141,6 +148,20 @@
       "family_key": "Illustrative",
       "hidden": false,
       "summary": "Illustrative humid DAC temperature-vacuum swing cycle on APDES-NFC whose cooling step crosses water saturation at the wall, so the SUPERSATURATION warning fires (not a validated reproduction)"
+    },
+    {
+      "file": "Illustrative_Humid_DAC_TVSA_Wall_Film.json",
+      "family": "Illustrative",
+      "family_key": "Illustrative",
+      "hidden": false,
+      "summary": "Illustrative humid DAC temperature-vacuum swing cycle on APDES-NFC with water condensing on the cold wall as a static liquid film (not a validated reproduction)"
+    },
+    {
+      "file": "Illustrative_Humid_DAC_TVSA_Holdup.json",
+      "family": "Illustrative",
+      "family_key": "Illustrative",
+      "hidden": false,
+      "summary": "Illustrative humid DAC temperature-vacuum swing cycle on APDES-NFC with a chilled-water adsorption step, so that water condenses on the solid near the feed end as an immobile liquid hold-up and evaporates on heating (not a validated reproduction)"
     },
     {
       "file": "Illustrative_TSA_13X.json",

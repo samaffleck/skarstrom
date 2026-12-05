@@ -1,6 +1,6 @@
 {
     "value0": {
-        "cereal_class_version": 5,
+        "cereal_class_version": 6,
         "Name": "Triamine-Grafted Alumina (Grossmann 2025)",
         "Density": {
             "cereal_class_version": 2,
@@ -93,10 +93,10 @@
                     }
                 },
                 {
-                    "key": 23,
+                    "key": 27,
                     "value": {
                         "polymorphic_id": 2147483650,
-                        "polymorphic_name": "adsim::TothWadstIsotherm",
+                        "polymorphic_name": "adsim::TothCatsoIsotherm",
                         "ptr_wrapper": {
                             "valid": 1,
                             "data": {
@@ -107,12 +107,12 @@
                                         "key": "CarbonDioxide",
                                         "value": {
                                             "cereal_class_version": 0,
-                                            "IP_T_0": {
+                                            "IP_T_0_dry": {
                                                 "Value": 308.0,
                                                 "Expression": "308",
                                                 "DisplayUnitIndex": 0
                                             },
-                                            "IP_q_inf_dry": {
+                                            "IP_q_s0_dry": {
                                                 "Value": 1.17,
                                                 "Expression": "1.17",
                                                 "DisplayUnitIndex": 0
@@ -123,8 +123,8 @@
                                                 "DisplayUnitIndex": 0
                                             },
                                             "IP_b0_dry": {
-                                                "Value": 1.8932804061828837e-13,
-                                                "Expression": "1.8932804061828836e-13",
+                                                "Value": 2.96,
+                                                "Expression": "2.96",
                                                 "DisplayUnitIndex": 0
                                             },
                                             "IP_dH_dry": {
@@ -132,7 +132,7 @@
                                                 "Expression": "7.78e+04",
                                                 "DisplayUnitIndex": 0
                                             },
-                                            "IP_tau0_dry": {
+                                            "IP_t0_dry": {
                                                 "Value": 0.25,
                                                 "Expression": "0.25",
                                                 "DisplayUnitIndex": 0
@@ -142,19 +142,24 @@
                                                 "Expression": "0.19",
                                                 "DisplayUnitIndex": 0
                                             },
-                                            "IP_q_inf_wet": {
-                                                "Value": 1.5014644125824884,
-                                                "Expression": "1.5014644125824883",
+                                            "IP_T_0_wet": {
+                                                "Value": 298.15,
+                                                "Expression": "298.15",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_q_s0_wet": {
+                                                "Value": 0.6,
+                                                "Expression": "0.6",
                                                 "DisplayUnitIndex": 0
                                             },
                                             "IP_chi_wet": {
-                                                "Value": 2.3759852423276879,
-                                                "Expression": "2.3759852423276877",
+                                                "Value": 0.2,
+                                                "Expression": "0.2",
                                                 "DisplayUnitIndex": 0
                                             },
                                             "IP_b0_wet": {
-                                                "Value": 0.031,
-                                                "Expression": "0.031",
+                                                "Value": 0.04,
+                                                "Expression": "0.04",
                                                 "DisplayUnitIndex": 0
                                             },
                                             "IP_dH_wet": {
@@ -162,19 +167,34 @@
                                                 "Expression": "0",
                                                 "DisplayUnitIndex": 0
                                             },
-                                            "IP_tau0_wet": {
-                                                "Value": 1.156704545454546,
-                                                "Expression": "1.156704545454546",
+                                            "IP_t0_wet": {
+                                                "Value": 1.0,
+                                                "Expression": "1",
                                                 "DisplayUnitIndex": 0
                                             },
                                             "IP_alpha_wet": {
-                                                "Value": 4.743295454545454,
-                                                "Expression": "4.743295454545454",
+                                                "Value": 6.2,
+                                                "Expression": "6.2",
                                                 "DisplayUnitIndex": 0
                                             },
-                                            "IP_A": {
-                                                "Value": 2.8,
-                                                "Expression": "2.8",
+                                            "IP_b_H2O": {
+                                                "Value": 0.064,
+                                                "Expression": "0.064",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_K": {
+                                                "Value": 2.28,
+                                                "Expression": "2.28",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_x_m": {
+                                                "Value": 0.43,
+                                                "Expression": "0.43",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_S": {
+                                                "Value": 20.0,
+                                                "Expression": "2e+01",
                                                 "DisplayUnitIndex": 0
                                             }
                                         }
@@ -188,7 +208,7 @@
             "Isotherm_Map": [
                 {
                     "key": "CarbonDioxide",
-                    "value": 23
+                    "value": 27
                 },
                 {
                     "key": "Water",
@@ -208,6 +228,24 @@
             "Reactions": [],
             "Next_Reaction_ID": 0,
             "Reference_Capacities": []
+        },
+        "Pore_Structure": {
+            "cereal_class_version": 2,
+            "Pore_Radius": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Tortuosity": {
+                "Value": 3.0,
+                "Expression": "3",
+                "DisplayUnitIndex": 0
+            },
+            "Permeability": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            }
         }
     }
 }

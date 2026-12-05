@@ -95,11 +95,11 @@ with $A$ the bed cross-section, $L$ the layer length, $\varepsilon_b$ its void f
 
 ### Energy: the three figures and their units
 
-| KPI | What it counts | Field |
-|---|---|---|
-| Electrical energy | compressor and vacuum-pump work | `electrical_energy` (also `energy_consumption`) |
-| Thermal energy | heat supplied by the heating energy sources and the heating medium | `thermal_energy` |
-| Cooling duty | heat removed by the cooling energy sources and the heating medium, positive | `cooling_duty` |
+| KPI | What it counts | Field | Unit |
+|---|---|---|---|
+| Electrical energy | compressor and vacuum-pump work | `electrical_energy` (also `energy_consumption`) | J/kg |
+| Thermal energy | heat supplied by the heating energy sources and the heating medium | `thermal_energy` | J/kg |
+| Cooling duty | heat removed by the cooling energy sources and the heating medium, positive | `cooling_duty` | J/kg |
 
 All three are in **J per kg of net product**. They are separate: add them only if your comparison means to (electricity and heat are not worth the same, so a plant study usually weighs them, for example by converting heat to primary energy or cost). To convert:
 
@@ -150,9 +150,108 @@ sim.kpi.track_reaction(None)                          # clear
 
 The reaction KPIs are in `sim.kpis()`, `kpi_table()` (as columns, only when some record has them), the CLI's `--json` output (only on the records that carry them) and `kpis.csv`, whose reaction columns are appended only for a deck that has them, so the file of a deck without reactions is unchanged. The rate of each reaction along the bed is a [series](python.md#results): `sim.series("reaction_rate", reaction="SMR")`.
 
+## Breakthrough KPIs of a liquid deck
+
+!!! note "New in 0.19"
+    The KPIs `bed_volumes_treated`, `bv10`, `bv50` and `carbon_use_rate` (with `trapezoid_bed_volumes_treated`), and the setting `kpi.breakthrough_fraction`.
+
+A [liquid deck](equation-of-state.md#liquid-fluid) also gets the measures of a liquid-phase adsorber (an activated-carbon column, for example). They are `nan` (`null`) on a gas deck, and when the component's feed or product endpoints are not set. Purity and recovery stay defined on a liquid deck.
+
+**Bed volumes treated** (`bed_volumes_treated`) — the liquid fed over the cycle, in volumes of the packed bed:
+
+$$
+BV = \frac{V_\text{feed}}{V_\text{bed}}, \qquad V_\text{feed} = \int_\text{cycle} \dot n_\text{in}\thinspace v(T, P)\thinspace dt
+$$
+
+summed over the KPI feed endpoints. $\dot n_\text{in}$ is the flow that enters through the endpoint, $v$ the molar volume of the liquid EOS at the temperature and pressure of the endpoint's logged sample, and $V_\text{bed}$ the volume of the packed bed (the same as for the productivity per volume). The reported value scales each feed endpoint's trapezoid over its samples to its [quadrature](#how-the-kpis-are-integrated-and-the-mole-balance) moles in (the flow-weighted mean molar volume times the quadrature moles); `trapezoid_bed_volumes_treated` is the trapezoid alone.
+
+**Bed volumes to 10 % and 50 % breakthrough** (`bv10`, `bv50`) — the bed volumes fed from the start of the cycle when the outlet concentration of the component first reaches 10 % and 50 % of the feed's, $c_i / c_{i,\text{feed}} = x_\text{out} / x_\text{feed}$ (the liquid's $C$ does not depend on composition). $x_\text{out}$ is the logged composition at the KPI product endpoints, and $x_\text{feed}$ the component's share of the moles that entered through the feed endpoints over the cycle. The value is a crossing, not an integral: it interpolates linearly between the logged samples, so its precision follows the log interval. It is `nan` when the outlet does not reach the fraction in the cycle. The engine does not locate the crossing with a root function of the integrator.
+
+**Carbon use rate** (`carbon_use_rate`) — the adsorbent used per volume of liquid treated to breakthrough:
+
+$$
+\text{CUR} = \frac{m_\text{solid}}{BV_x\thinspace V_\text{bed}} \quad \left[\frac{\text{kg}}{\text{m}^3}\right], \qquad m_\text{solid} = \sum_\text{layers} \rho_b V
+$$
+
+with $BV_x$ the bed volumes at the breakthrough fraction $x$ = `kpi.breakthrough_fraction` (default 0.1, so the rate uses `bv10`). It is `nan` when $BV_x$ is not reached.
+
+For a single front, the 50 % breakthrough is near the stoichiometric bed volumes, $\varepsilon + \rho_b K$ for a Henry isotherm $q = K c$ (with $\varepsilon$ the total voidage and $\rho_b$ the bulk density of the engine's [conventions](model-conventions.md)); dispersion and the mass-transfer resistance spread the front about it.
+
+!!! note "New in 0.19"
+    `bed_volumes_treated`, `bv10`, `bv50` and `carbon_use_rate` are outputs like the other KPIs: columns of `kpis.csv` (appended after the existing ones; empty on a gas deck), `sensitivity` outputs (`Component.bv50`) and optimiser objectives and constraints (`opt.minimise("Phenol", "carbon_use_rate")`). `trapezoid_bed_volumes_treated` stays a diagnostic.
+
+| Symbol | Description | Unit |
+|---|---|---|
+| $BV$ | Bed volumes treated | - |
+| $V_\text{feed}$ | Liquid volume fed | m³ |
+| $V_\text{bed}$ | Packed bed volume | m³ |
+| $v$ | Molar volume of the liquid | m³ mol⁻¹ |
+| $\dot n_\text{in}$ | Molar flow into the bed | mol s⁻¹ |
+| $BV_x$ | Bed volumes to the breakthrough fraction $x$ | - |
+| $m_\text{solid}$ | Mass of adsorbent in the bed | kg |
+| CUR | Carbon use rate | kg m⁻³ |
+
+```python
+import skarstrom as sk
+sim = sk.Simulation.new(title="liquid KPIs")
+sim.add_component("Water")
+sim.add_component("Methanol")
+sim.fluid.phase = "liquid"
+sim["kpi.breakthrough_fraction"] = 0.05    # the carbon use rate at 5 % breakthrough
+print(sim.get("kpi.breakthrough_fraction"))
+```
+
 ## Reading the results
 
 After a run, `sim.kpis()` returns one record per tracked component per cycle of the run (every cycle, not only the logged ones: the solver records the KPIs when each cycle completes) with **purity**, **recovery**, **productivity_mass**, **productivity_volume**, **energy_consumption**, **production_rate**, **electrical_energy** (the same value as energy_consumption), **thermal_energy**, **cooling_duty**, **step_thermal_energy**, **step_cooling_duty** and the diagnostics **uncounted_inflow** and **uncounted_inflow_fraction**; `sim.kpis(cycle=-1)` keeps the last cycle and `sim.kpi_table()` returns a pandas DataFrame. `skarstrom run deck.json` prints the KPIs of the last cycle, and `--csv DIR` writes every cycle to `kpis.csv` (its `energy [J/kg]` column is the electrical energy; `electrical energy [J/kg]`, `thermal energy [J/kg]` and `cooling duty [J/kg]` columns are appended, and an `uncounted inflow fraction [mol/mol]` column last). Cycles are numbered from 0, so cycle 49 is the 50th, while the solver log counts from 1 (*CSS reached at cycle 50*). `uncounted_inflow` [mol per cycle] and `uncounted_inflow_fraction` [mol/mol] are diagnostics, not performance figures. They give the moles of the component that entered the bed in the cycle through external endpoints that are neither feed nor recycle endpoints of it (the gross inflow, for example a vent valve that backflows), and that amount over the counted feed. Connected endpoints (pressure equalisation, every connection) are excluded: their gas is internal and leaves again elsewhere. No other KPI changes. A nonzero value tells you that gas entered that purity and recovery do not count. The expected magnitude for a clean deck is 1e-7 to 1e-6 of the feed (the true gross inflow at a start-of-step reversal: Perez 2019 A, B and C1 give 6.5e-7, 9.1e-7 and 2.0e-6). Perez 2019 D1's vent valves backflow, but their gas is N2, so no CO2 enters there; with the vents' composition all zero the back-fed gas is the bed-end gas and D1 gives 0.42 % (see [Backflow through an outlet](boundary-conditions.md#backflow-through-an-outlet)). *New in 0.9.*
+
+### Every KPI field and its unit
+
+The units are those of the KPI manifest (`skarstrom.kpi_manifest()`, field `unit`), in SI. A fraction is a plain ratio, not a percentage. A test (`python/tests/test_kpi_units.py`) checks this table against the manifest.
+
+| Field | KPI | Unit |
+|---|---|---|
+| `purity` | Purity | mol/mol |
+| `recovery` | Recovery | mol/mol |
+| `productivity_mass` | Productivity (per adsorbent mass) | kg/(kg s) |
+| `productivity_volume` | Productivity (per bed volume) | kg/(m3 s) |
+| `energy_consumption` | Specific energy | J/kg |
+| `production_rate` | Production rate | mol/s |
+| `electrical_energy` | Electrical energy | J/kg |
+| `thermal_energy` | Thermal energy | J/kg |
+| `cooling_duty` | Cooling duty | J/kg |
+| `step_thermal_energy` | Thermal energy by step | J/kg |
+| `step_cooling_duty` | Cooling duty by step | J/kg |
+| `bed_volumes_treated` | Bed volumes treated | – (dimensionless) |
+| `bv10` | Bed volumes to 10 % breakthrough | – (dimensionless) |
+| `bv50` | Bed volumes to 50 % breakthrough | – (dimensionless) |
+| `carbon_use_rate` | Carbon use rate | kg/m3 |
+| `conversion` | Conversion | mol/mol |
+| `selectivity` | Selectivity | mol/mol |
+| `reaction_yield` | Yield | mol/mol |
+| `space_time_yield` | Space-time yield | kg/(kg s) |
+| `peak_temperature` | Peak temperature | K |
+| `peak_temperature_position` | Peak temperature position | m |
+| `peak_temperature_time` | Peak temperature time | s |
+| `reaction_generation` | Reaction generation | mol |
+| `trapezoid_purity` | Purity (trapezoid) | mol/mol |
+| `trapezoid_recovery` | Recovery (trapezoid) | mol/mol |
+| `trapezoid_productivity_mass` | Productivity per adsorbent mass (trapezoid) | kg/(kg s) |
+| `trapezoid_productivity_volume` | Productivity per bed volume (trapezoid) | kg/(m3 s) |
+| `trapezoid_energy_consumption` | Specific energy (trapezoid) | J/kg |
+| `trapezoid_production_rate` | Production rate (trapezoid) | mol/s |
+| `mass_balance_error` | Mole balance error | mol/mol |
+| `trapezoid_mass_balance_error` | Mole balance error (trapezoid) | mol/mol |
+| `energy_balance_error` | Energy balance error | J/J |
+| `trapezoid_energy_balance_error` | Energy balance error (trapezoid) | J/J |
+| `energy_in` | Enthalpy in | J |
+| `energy_out` | Enthalpy out | J |
+| `heat_exchanged` | Heat exchanged | J |
+| `energy_conversion` | Energy conversion | J |
+| `energy_stored_change` | Stored energy change | J |
+| `uncounted_inflow` | Uncounted inflow | mol |
+| `uncounted_inflow_fraction` | Uncounted inflow fraction | mol/mol |
+| `trapezoid_bed_volumes_treated` | Bed volumes treated (trapezoid) | – (dimensionless) |
 
 A KPI that is undefined for the run, for example a purity with no product drawn, is `nan` (`null` in JSON output).
 
@@ -209,18 +308,20 @@ The time integrals behind the KPIs (each endpoint's molar flow in and out per co
 
 **The trapezoid fallback.** The same KPIs integrated with the trapezoid rule over each endpoint's logged samples (at least `settings.max_log_points_per_step`, 200 by default, per step, plus every solver step) are kept beside them:
 
-| Field | Same KPI as |
-|---|---|
-| `trapezoid_purity` | `purity` |
-| `trapezoid_recovery` | `recovery` |
-| `trapezoid_productivity_mass` | `productivity_mass` |
-| `trapezoid_productivity_volume` | `productivity_volume` |
-| `trapezoid_energy_consumption` | `energy_consumption` (electrical energy) |
-| `trapezoid_production_rate` | `production_rate` |
+| Field | Same KPI as | Unit |
+|---|---|---|
+| `trapezoid_purity` | `purity` | mol/mol |
+| `trapezoid_recovery` | `recovery` | mol/mol |
+| `trapezoid_productivity_mass` | `productivity_mass` | kg/(kg s) |
+| `trapezoid_productivity_volume` | `productivity_volume` | kg/(m3 s) |
+| `trapezoid_energy_consumption` | `energy_consumption` (electrical energy) | J/kg |
+| `trapezoid_production_rate` | `production_rate` | mol/s |
 
 *New in 0.9.* The two sets agree to the trapezoid's error, the fourth significant figure or below. When the quadratures are turned off, or a step failed and its integrals were not kept, each endpoint falls back to the trapezoid, so the reported KPIs are always defined where the trapezoid ones are. Without the quadratures the reported KPIs equal the `trapezoid_*` ones.
 
-Two more fields give the **cycle mole balance** of the component: `mass_balance_error` (quadrature flows) and `trapezoid_mass_balance_error` (trapezoid flows, *New in 0.9*). Each is the net moles that entered through every endpoint of every step, plus the moles the reactions made, minus the change of the column's gas and adsorbed inventory over the cycle, over the moles that entered. Zero is exact conservation; the per-step balance of Glover, Papathanasiou & Pini (2026) is the benchmark for this kind of check. Since the outlet component flows use the face composition, `mass_balance_error` closes to the integrator's accuracy (1e-7 to 3e-7 on Perez 2019 A–C at cyclic steady state, against 1e-5 to 2e-5 with the bed-end composition, the same as the balance of the face fluxes). The [run-health check](run-health.md) `MASS_BALANCE_STUCK` reads it. All eight fields are in `sim.kpis()`, `kpi_table()` and the CLI's `--json` output (not in `kpis.csv`). The balances are `nan` (`null`) when the quadratures were not integrated, because the inventory is recorded with them.
+Two more fields give the **cycle mole balance** of the component: `mass_balance_error` (quadrature flows) and `trapezoid_mass_balance_error` (trapezoid flows, *New in 0.9*). Each is the net moles that entered through every endpoint of every step, plus the moles the reactions made, minus the change of the column's gas and adsorbed inventory over the cycle, over the moles supplied: those that entered plus those the reactions made (*changed in 0.19*: before, the moles that entered alone, which made the balance of a product fed only as a trace read about a thousand times too large). Zero is exact conservation; the per-step balance of Glover, Papathanasiou & Pini (2026) is the benchmark for this kind of check. Since the outlet component flows use the face composition, `mass_balance_error` closes to the integrator's accuracy (1e-7 to 3e-7 on Perez 2019 A–C at cyclic steady state, against 1e-5 to 2e-5 with the bed-end composition, the same as the balance of the face fluxes). The [run-health check](run-health.md) `MASS_BALANCE_STUCK` reads it. All eight fields are in `sim.kpis()`, `kpi_table()` and the CLI's `--json` output (not in `kpis.csv`). The balances are `nan` (`null`) when the quadratures were not integrated, because the inventory is recorded with them.
+
+**Cycle energy balance.** *New in 0.19.* Seven more fields give the [cycle energy balance](energy-balance.md#cycle-energy-balance) of the column (bed plus wall): `energy_balance_error` (quadrature endpoint enthalpy) and `trapezoid_energy_balance_error` (trapezoid) [-], and its terms over the cycle [J]: `energy_in` and `energy_out` (the enthalpy that the endpoints carried in and out, relative to 298.15 K), `heat_exchanged` (energy sources, heating medium, surroundings and wall ends), `energy_conversion` (heats of adsorption and condensation released, with the sensible enthalpy the moles carry between the phases) and `energy_stored_change`. The error is (`energy_in` − `energy_out` + `heat_exchanged` + `energy_conversion` − `energy_stored_change`) over the gross energy moved. The balance is one per cycle, not per component: every record of the cycle carries the same values. They are NaN (`null`) without the quadratures, in an isothermal run and for a deck with reactions. The [run-health check](run-health.md) `ENERGY_BALANCE` reads the error. Like the mole balance, they are in `sim.kpis()`, `kpi_table()` and the CLI's `--json` output (not in `kpis.csv`).
 
 **Bed volume.** `productivity_volume` and the space-time yield on the bed-volume basis divide by the volume of the packed cells: no ghost cells and no void end cells.
 

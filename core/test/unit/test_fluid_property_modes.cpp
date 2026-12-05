@@ -206,16 +206,23 @@ namespace adsim {
     EXPECT_DOUBLE_EQ(g.viscosity_.Get(), 1.72e-5);
     EXPECT_EQ(g.heat_of_adsorption_convention_, HeatOfAdsorptionConvention::ISOSTERIC_RT);
 
-    // A version-3 deck: the same JSON with the version set to 3 and the four
-    // new fields removed.
+    // A version-3 deck: the same JSON with the version set to 3, the four
+    // fields of version 4, the wall film fields of version 5 and the liquid
+    // hold-up fields of version 6 and the phase fields of version 7 removed.
     rapidjson::Document doc;
     doc.Parse(json.c_str());
     ASSERT_FALSE(doc.HasParseError());
     auto& fl = doc["fluid"];
     ASSERT_TRUE(fl.HasMember("cereal_class_version")) << json;
-    EXPECT_EQ(fl["cereal_class_version"].GetUint(), 4u);
+    EXPECT_EQ(fl["cereal_class_version"].GetUint(), 8u);
     fl["cereal_class_version"].SetUint(3);
-    for (const char* key : {"Gas_Heat_Capacity_Mode", "Gas_Heat_Capacity", "Viscosity_Mode", "Viscosity"})
+    for (const char* key : {"Gas_Heat_Capacity_Mode", "Gas_Heat_Capacity", "Viscosity_Mode", "Viscosity",
+                            "Wall_Film_Components", "Wall_Film_Rate_Multiplier", "Wall_Film_Evaporation_Holdup",
+                            "Holdup_Components", "Holdup_Rate_Multiplier", "Holdup_Evaporation_Holdup",
+                            "Holdup_Max_Holdup", "User_Components", "Solute_Diffusivity", "Component_Abstol",
+                            "Phase", "Liquid_Reference_Temperature",
+                            "Liquid_Reference_Pressure", "Liquid_Molar_Volume", "Liquid_Expansivity",
+                            "Liquid_Compressibility", "Liquid_Association_Factor", "Solute_Molar_Volume"})
       ASSERT_TRUE(fl.RemoveMember(key)) << key;
     rapidjson::StringBuffer buf;
     rapidjson::Writer<rapidjson::StringBuffer> writer(buf);

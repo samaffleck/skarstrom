@@ -34,6 +34,7 @@ const char* UnitCategoryName(UnitCategory cat) {
         case UnitCategory::Area:                    return "Area";
         case UnitCategory::Diffusivity:             return "Diffusivity";
         case UnitCategory::SpecificEnergy:          return "Specific Energy";
+        case UnitCategory::MassConcentration:       return "Mass Concentration";
         case UnitCategory::Custom:                  return "Custom";
     }
     return "Unknown";

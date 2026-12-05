@@ -21,7 +21,7 @@ pip install skarstrom
 pip install "skarstrom[examples]"   # also pandas, matplotlib, scipy and Jupyter
 ```
 
-For the development version, build it from a checkout (Python 3.10+, CMake 3.15+, a C++20 compiler):
+For the development version, build it from a checkout (Python 3.11+, CMake 3.15+, a C++20 compiler):
 
 <!-- no-run: builds from source -->
 ```bash
@@ -247,6 +247,7 @@ sim.edit.set_isotherm_kind("13X", "CarbonDioxide", "extended_dual_site_langmuir_
 sim.edit.set_mass_transfer_kind("13X", "CarbonDioxide", "ldf", "macropore_knudsen")  # keeps the tortuosity, ...
 sim.edit.set_dispersion_kind(layer, "ruthven"); sim.edit.set_pump_kind(4, "none")      # a pressure boundary's pump (endpoint 4 of Perez2019_A)
 sim.edit.connect(valve, 3); sim.edit.ensure_ids(); sim.edit.repair_connections(); sim.edit.fill_gaps()
+sim.edit.move_component("Nitrogen", 0)         # reorder the components; their settings are kept (New in 0.19)
 ```
 
 `ensure_ids()` numbers steps, endpoints and layers by first appearance and renumbers the connection pair ids 1..N, so two decks of the same structure save the same IDs. `fill_gaps()` fills every entry the run would otherwise fill in (a mole fraction per component everywhere, heat capacities, default physics on every adsorbent, empty layer compositions, KPI entries); a deck edited only through these methods already has them.
@@ -279,6 +280,7 @@ The manifests are read once per process:
 ```python
 sk.kpi_manifest()          # KPI key, label, unit, family, description (the KPIRecord fields)
 sk.unit_manifest()         # unit categories and suggested units; sk.check_unit("kPa", "pressure")
+sk.unit_display("W/(m2-K)") # "W/(m²·K)": a unit's display form (New in 0.19)
 sk.warning_manifest()      # advisory warnings; each one's switch is a settings.warn_* path
 sk.component_manifest()    # formula, molar mass, CAS, heat-capacity source, aliases
 sk.component_aliases()     # {"CO2": "CarbonDioxide", ...}: the names the typed objects accept
@@ -365,6 +367,7 @@ What each part takes:
 | `end.set_pressure(direction, pressure, temperature=, y=, pump=)` | a value or a profile |
 | `end.set_closed()` | no flow |
 | `step.add_energy_source(layer, power=)` | heats (positive) or cools a layer during the step [W] |
+| `step.set_heating_medium(temperature, heat_transfer_coefficient=, exchanger_area_per_volume=, exchanger_heat_transfer_coefficient=, enabled=True)` | a [heating medium](wall-energy-balance.md#heating-medium-jacket) for the step: a jacket on the wall and, with an exchanger area, an internal exchanger. `temperature` is a value or a profile, e.g. `sk.linear(400, start=300, time=600)`; its values are then `step[ID].medium.*`. `enabled=False` switches it off. *New in 0.19.* |
 | `sim.connect(a, b)` | two endpoints (an outlet stream feeding an inlet stream or pressure boundary of another step) |
 | `inlet.set_buffer_tank(source, percentage=)` | an inlet fed, time-averaged, with `percentage` % of what endpoint `source` produced in its last run; `None` removes it |
 | `sim.kpi.track(component, feed=, product=, recycle=)` | endpoints or step ends (all their streams); `recycle` is optional |
@@ -479,7 +482,7 @@ T.observable = None                              # unbind
 
 | Field | Meaning |
 |---|---|
-| `Observable(variable, component="", location="top", cycle=-1, cycle_offset=0)` | `variable` is a bulk series name (`sk.bulk_variables()`), a component series name (`sk.component_variables()`, with `component`) or a per-cycle KPI (`sk.sensitivity.kpi_names()`, with the tracked `component`). The kind (`bulk`, `component`, `kpi`) is inferred from the name |
+| `Observable(variable, component="", location="top", cycle=-1, cycle_offset=0)` | `variable` is a bulk series name (`sk.bulk_variables()`), a component series name (`sk.component_variables()`, with `component`) or a per-cycle KPI (`sk.sensitivity.kpi_names()`, with the tracked `component`). The kind (`bulk`, `component`, `kpi`) is inferred from the name. The [reaction KPIs](reactions.md) `conversion`, `selectivity`, `reaction_yield`, `space_time_yield` and `peak_temperature` are KPI observables too, with the key reactant or a product as `component`; `space_time_yield` is in kg/(kg s) or kg/(m3 s) by the deck's basis, and a `y_unit` of the other basis is a `ValueError` at `compare` (*New in 0.19.*) |
 | `location` | `"top"`, `"bottom"` or a position z [m] from the bottom of the column (a number or a length quantity) |
 | `cycle` | The 0-based cycle of a time series; -1 is the last logged cycle. x is the time from the start of that cycle |
 | `cycle_offset` | For a KPI, x is the cycle number and the solver's 0-based cycle is `x + cycle_offset` (-1 for 1-based data) |
@@ -535,6 +538,9 @@ for s in sim.streams():                                              # every end
 - **Variable names**: `skarstrom.bulk_variables()` (pressure, temperature, velocity, ...) and `skarstrom.component_variables()` (mole_fraction, adsorbed_concentration, ...) list what `series` and `profile` accept. `stream_series` accepts `temperature`, `molar_flow_rate`, `compressor_power` and `pressure` (the bed-end face pressure; a pressure boundary's set value), or `mole_fraction` and `molar_flow` with a component.
 - **Mixed layers.** In a layer of several solids, `adsorbed_concentration` (and the other `skarstrom.per_adsorbent_variables()`) is the mass-weighted sum over the solids, per kg of solid. `adsorbent="13X"` (a name, deck ID or `sim.adsorbents[...]`) gives one solid's own loading per kg of it, 0 where it is absent; `sim.series_adsorbents()` lists the names. When the bed has a mixed layer, the log and `save_logs` also hold these series, as `"<component> Adsorbed Concentration (<adsorbent>)"`.
 - **Reactions.** *New in 0.9.* `sim.series("reaction_rate", reaction="SMR")` and `sim.profile("reaction_rate", reaction="SMR", step=0)` give the rate of one reaction on its solid, eta r in mol/(kg of that solid s), 0 where the solid is absent (`reaction=` takes the reaction's name or ID; add `adsorbent=` when the reaction is on more than one solid). `sim.series_reactions()` lists them and `skarstrom.reaction_variables()` the names. The rate has no boundary value: `"top"` and `"bottom"` are the last and first packed cell. The reactions' totals are `reaction_heat` (bulk, W/m³) and `reaction_source` (per component, mol/(m³ s)). `save_logs` and the CLI's `--csv` logs write one CSV per reaction and solid, `"<reaction> Rate (<solid>)"`. A reaction with an adsorbed species also logs `"<C> Reaction Loading Source (<solid>)"`, and `sim.coverage(adsorbent, component, location="top", z=None, cycle=-1)` gives the coverage theta = q / q_ref of the solid's adsorbed species (`time`, `values`, `reference_capacity`; *New in 0.19*).
+- **Wall liquid film.** *New in 0.19.* With a component condensing on the wall (`sim.condensation.wall_film.enabled["Water"] = True`, see [Condensation on the wall](mass-balance.md#condensation-on-the-wall)), the bulk series `wall_liquid_film` is the film on the inner wall in mol per m² of wall. A deck without the film does not log it.
+- **Liquid hold-up on the solid.** *New in 0.19.* With a component condensing on the solid (`sim.condensation.holdup.enabled["Water"] = True`, with `rate_multiplier`, `evaporation_holdup` and `max_holdup`; the initial value is `sim.initial_conditions.liquid_holdup`; see [Condensation on the solid](mass-balance.md#condensation-on-the-solid-liquid-hold-up)), the bulk series `liquid_holdup` is the hold-up in mol per m³ of bed (0 in void cells). A deck without the hold-up does not log it. `sim.run_health().cycles` has `liquid_holdup_ratio` and `liquid_volume_fraction`, the measures of the [LIQUID_HOLDUP](run-health.md#liquid_holdup) warning.
+- **Condensation after the column.** *New in 0.19.* `sim.outlet_condensation(step, stream, component="Water", pressure=None, temperature=298.15, cycle=-1)` flashes the gas that left the bed through one logged endpoint in a knock-out (by default at the discharge pressure of its vacuum pump, else 1 atm, and 25 °C). It gives the moles condensed and the gas that leaves the knock-out, and the dew point in the line and at the knock-out. `skarstrom.dew_point(component, partial_pressure)` gives a dew point. See [Condensation after the column](mass-balance.md#condensation-after-the-column-outlet-lines-and-knock-out).
 - `sim.save_logs("out")` writes the full solver log as CSV files.
 
 The solver keeps the last `settings.max_cycles_to_keep` cycles (1 by default; the log always keeps the cycles the CSS check reads) in memory: the series, profiles and stream series cover those. KPIs and the CSS check are recorded at the end of every cycle, so `sim.kpis()`, `sim.kpi_table()` and `sim.css_history()` cover the whole run (a few hundred bytes per cycle: a 2000-cycle run adds well under 1 MB).
@@ -564,6 +570,10 @@ result.apply(sim)                # set the optimum in sim (optimise never change
 The cost is minimised: `+weight × KPI` for each `minimise` term, `-weight × KPI` for each `maximise` term, plus `penalty × violation` for each constraint. A term can also name a step, `opt.at_least("step[Evacuation]", "end_pressure_bottom", 1e4, penalty=1e-3)`, with a [step-end pressure](performance-metrics.md#step-end-pressures) (*New in 0.9*; the violation is in Pa). A candidate whose run fails or whose KPI is undefined (no product) costs 10¹⁰. `require_css=True` gives the same to a candidate that stops at the cycle limit. Ctrl-C stops the search.
 
 **Warm starts.** Each candidate starts from the cyclic steady state of the nearest candidate evaluated so far (Euclidean distance in the variables scaled to [0, 1] by their bounds), not from the deck's initial conditions. The nearest, not the previous: early on the search jumps across the whole box. The start goes through the ordinary warm-start path, so step-time and cell-count variables are fine; a cached state that does not fit at all (another structure) is skipped and the candidate runs cold, with the reason in the evaluation's `note`. The optimum is then re-run cold (`rerun_cold=True`), and that cold value is the one reported. `warm_start=False` runs every candidate cold. The savings and the agreement with cold runs are measured in [Cyclic Steady State](cyclic-steady-state.md#warm-started-optimisation-and-studies).
+
+**Derived and log-scale variables.** *New in 0.20.* A deck global variable is a decision variable by its path, `variable[<name>]`. A key that is a bare name (`"feed_per_cycle"`) is a call-level variable: it is not in the deck, and `assign={path: expression}` writes the dependent values from it for each candidate, for example `assign={"variable[t_feed]": "feed_per_cycle / feed_velocity"}`. The bounds are on the call-level variable; `result.x` reports it, `result.assigned` gives the written values at the optimum, and `result.table()` has a column for each. `(lower, upper, "log")` or `opt.bounds(lower, upper, scale="log")` searches the logarithm of a value. The recipe is in [Derived decision variables](parameterisation.md#derived-decision-variables). `skarstrom optimise deck.json --var PATH:LO:HI[:log] --assign PATH=EXPR --maximise C.kpi --at-least C.kpi=TARGET[:PENALTY]` runs the same search from the command line.
+
+**Seed points and the front.** *New in 0.20.* `seeds=[{path: value, ...}, ...]` gives points that run first, such as a published operating point or an earlier optimum; the search builds on them. `opt.pareto(sim, variables, objectives=[...two or more...], constraints=..., evaluations=30)` returns the trade-off instead of one optimum: `.front` (the non-dominated feasible points with their values, objective KPIs and KPIs), `.front_table()`, `.table()` and `.apply(sim, i)`. It takes the same variables, assignments and warm starts. Constraints are a feasibility rule there, and `rerun_cold` is off by default (one run per front point). See [Multi-objective optimisation](parameterisation.md#multi-objective-optimisation). From the command line, use `skarstrom optimise ... --front` and `--seed-point VAR=VALUE[,VAR=VALUE]`.
 
 For a loop of your own (SciPy, Optuna, a front end that proposes one candidate at a time), keep a `StateCache` and run each candidate through `run_warm`:
 
@@ -639,7 +649,7 @@ q_mix = skarstrom.evaluate_iast(["toth", "dual_site_langmuir_p"],
                                 pressure=2e5, temperature=298.15, mole_fraction=[0.3, 0.7])
 ```
 
-The GAB water kinds (`gab`, `gab_young`) take `component="Ethanol"` (a CoolProp name; default water) in `evaluate_isotherm` and `fit_isotherm`, and `components=[...]` in `evaluate_iast`, for the vapour's saturation pressure. The CO₂-with-water kinds (`toth_wadst`, `toth_humid`) take `water_loading=` [mol/kg], the adsorbed water loading, in `evaluate_isotherm` and `fit_isotherm`. The default is 0, which gives their dry isotherm. The dual-site Langmuir kinds with their water factors (`lambda1`, `lambda2`, `lambda3`, `gamma2`; *New in 0.12.*) take it too. `fit_isotherm` accepts `fixed={...}` to hold parameters, and `initial={...}` and `bounds={...}` to override the starting guesses and search bounds derived from the data.
+The GAB water kinds (`gab`, `gab_young`) take `component="Ethanol"` (a CoolProp name; default water) in `evaluate_isotherm` and `fit_isotherm`, and `components=[...]` in `evaluate_iast`, for the vapour's saturation pressure. The CO₂-with-water kinds (`toth_wadst`, `toth_humid`) take `water_loading=` [mol/kg], the adsorbed water loading, in `evaluate_isotherm` and `fit_isotherm`. The default is 0, which gives their dry isotherm. The dual-site Langmuir kinds with their water factors (`lambda1`, `lambda2`, `lambda3`, `gamma2`; *New in 0.12.*) take it too. The CO₂-with-humidity kind `toth_catso` takes `relative_humidity=` [-], the gas relative humidity of water as a fraction (*New in 0.19.*); the default 0 is dry gas. `fit_isotherm` accepts `fixed={...}` to hold parameters, and `initial={...}` and `bounds={...}` to override the starting guesses and search bounds derived from the data.
 
 ## Command line
 

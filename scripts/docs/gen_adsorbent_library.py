@@ -74,7 +74,7 @@ ISOTHERM_KINDS = [
     "anti_langmuir", "freundlich", "sips", "sips_2", "extended_sips_2",
     "dual_site_sips", "redlich_peterson", "toth", "toth_2", "arrhenius_sips",
     "extended_langmuir_freundlich", "gab", "gab_young", "toth_wadst", "toth_humid",
-    "cubic_langmuir",
+    "cubic_langmuir", "freundlich_c", "toth_catso",
 ]
 # Display labels (mirror isothermModelNames in isotherm.h).
 ISOTHERM_LABELS = {
@@ -104,6 +104,8 @@ ISOTHERM_LABELS = {
     "toth_wadst": "Toth WADST (CO2 with water, Young 2021)",
     "toth_humid": "Toth humid (CO2 with water, Stampi-Bombelli 2020)",
     "cubic_langmuir": "Cubic-Langmuir (type V water, Nguyen 2024)",
+    "freundlich_c": "Freundlich (Concentration)",
+    "toth_catso": "Toth CATSO (CO2 with water, Grossmann 2025)",
 }
 
 FAMILIES = ["zeolite", "carbon", "MOF", "silica", "alumina", "amine", "other", "support"]

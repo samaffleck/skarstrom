@@ -81,9 +81,11 @@ namespace adsim {
 	// the direction is left untouched so its user settings (use_pump_,
 	// efficiency model, polytropic index, energy model) survive. Returns true if
 	// the pump was replaced.
+	// A liquid pump serves both directions (it takes its side from the
+	// boundary at run time, IPump::BindRun), so it is kept.
 	inline bool EnsurePumpMatchesDirection(std::unique_ptr<IPump>& pump, BoundaryDirection direction) {
 		const PumpType required = PumpTypeForDirection(direction);
-		if (pump && pump->GetType() == required) return false;
+		if (pump && (pump->GetType() == required || pump->GetType() == PumpType::LIQUID_PUMP)) return false;
 		pump = CreatePump(required);
 		return true;
 	}
@@ -416,11 +418,8 @@ namespace adsim {
 	public:
 		BoundaryStream();
 		BoundaryStreamType GetType() override { return BoundaryStreamType::NONE; }
-		void Initialise(Equations& state, double step_time, BoundaryLocation location, BoundaryDirection dir) override {
-			direction_ = dir;
-			step_time_cached_ = step_time;
-			if (boundary_flow_) boundary_flow_->Initialise(step_time);
-		}
+		// Also binds the run's EOS and side to the pump (IPump::BindRun).
+		void Initialise(Equations& state, double step_time, BoundaryLocation location, BoundaryDirection dir) override;
 		bool PerformSpecificChecks(std::string& error_msg, const Fluid& fluid) override;
     double GetPower(double outlet_pressure, double molar_flow, double time) override;
 
@@ -463,6 +462,7 @@ namespace adsim {
 			if (power_) power_->EvaluateExpressions(ctx);
 			if (pump_) pump_->EvaluateExpressions(ctx);
 			ultimate_pressure_.Evaluate(ctx);
+			speed_.Evaluate(ctx);
 		}
 
     std::unique_ptr<IPumpPowerModel> power_{};
@@ -472,11 +472,27 @@ namespace adsim {
     // flow follows the power alone). Used on an OUTLET (vacuum pump) only;
     // the flow is scaled by UltimatePressureFactor.
     ExpressionParam ultimate_pressure_{0.0};
+    // Pumping speed of a vacuum pump [m3/s]: the largest suction volumetric
+    // flow it can displace. The flow is the smaller of the flow the power
+    // drives and this speed (SpeedLimitedFlow), so a pump opened at a
+    // pressure ratio of about 1 is held to its speed instead of the
+    // near-unbounded flow a fixed power gives there. 0 turns it off (the
+    // flow follows the power alone). Used on an OUTLET (vacuum pump) only.
+    ExpressionParam speed_{0.0};
 
 	protected:
 		double BedInletTemperature(const Equations& state, double time, BoundaryLocation loc) override;
 
 	private:
+		// The suction volumetric flow [m3/s] of the vacuum pump on an outlet at
+		// the bed-end pressure P1, discharging at P2: the power-driven flow,
+		// limited by speed_ when it is set. The ultimate-pressure factor is
+		// not applied here.
+		double VacuumSuctionFlow(const VacuumPump& vp, double P1, double P2) const;
+		// The discharge pressure of the vacuum pump at `time`: the connected
+		// stream's logged pressure once it has one, else the pump's own.
+		double VacuumDischargePressure(const VacuumPump& vp, double time) const;
+
 		friend class cereal::access;
 		template <class Archive>
 		void serialize(Archive& ar, std::uint32_t const version) {
@@ -487,8 +503,27 @@ namespace adsim {
 			);
 			// Version 2 added the ultimate pressure; older decks have none (off).
 			if (version >= 2) ar(cereal::make_nvp("Ultimate_Pressure", ultimate_pressure_));
+			// Version 3 added the pumping speed; older decks have none (off).
+			if (version >= 3) ar(cereal::make_nvp("Speed", speed_));
 		}
 	};
+
+	// Smooth minimum of a vacuum pump's power-driven suction flow q_power and
+	// its pumping speed S (both m3/s): exactly min(q_power, S) when they
+	// differ by at least d = kPumpSpeedBlend * S, and the C1 blend
+	//   (q + S)/2 - (q - S)^2 / (4 d) - d/4
+	// in between (IDA's Newton iteration needs a smooth residual). It never
+	// exceeds either argument by more than round-off and is non-decreasing
+	// in q_power. q_power itself when S <= 0 (no speed limit).
+	inline constexpr double kPumpSpeedBlend = 0.02;
+	inline double SpeedLimitedFlow(double q_power, double speed) {
+		if (!(speed > 0.0)) return q_power;
+		const double d = kPumpSpeedBlend * speed;
+		const double diff = q_power - speed;
+		if (diff >= d) return speed;
+		if (diff <= -d) return q_power;
+		return 0.5 * (q_power + speed) - diff * diff / (4.0 * d) - 0.25 * d;
+	}
 
 	// Factor on a vacuum pump's flow for its ultimate pressure p_ult at the
 	// suction pressure P1: the rotary-pump speed law u = 1 - p_ult / P1
@@ -527,4 +562,4 @@ namespace adsim {
 CEREAL_CLASS_VERSION(adsim::IBoundaryStream, 5);
 CEREAL_CLASS_VERSION(adsim::BoundaryStream, 1);
 CEREAL_CLASS_VERSION(adsim::ValveBoundaryStream, 2);
-CEREAL_CLASS_VERSION(adsim::PumpBoundaryStream, 2);
+CEREAL_CLASS_VERSION(adsim::PumpBoundaryStream, 3);

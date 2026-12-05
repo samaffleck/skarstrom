@@ -181,8 +181,25 @@ TEST(ModelKinds, DescriptorsMatchTheModelClasses) {
   EXPECT_EQ(KindDescriptors(F::Stream).size(), static_cast<size_t>(BoundaryStreamType::PUMP) + 1);
   EXPECT_EQ(KindDescriptors(F::Profile).size(), static_cast<size_t>(BoundaryValueType::DOUBLE_EXPONENTIAL) + 1);
   EXPECT_EQ(KindDescriptors(F::Flow).size(), static_cast<size_t>(FlowType::MASS) + 1);
-  EXPECT_EQ(KindDescriptors(F::Pump).size(), static_cast<size_t>(PumpType::VACUUM_PUMP) + 2);
+  EXPECT_EQ(KindDescriptors(F::Pump).size(), static_cast<size_t>(PumpType::LIQUID_PUMP) + 2);
   EXPECT_EQ(KindDescriptors(F::PumpEnergy).size(), static_cast<size_t>(CompressorEnergyType::ADIABATIC) + 1);
+}
+
+// A freshly selected kind must start inside the bounds the registry offers for
+// its parameters: a default outside them starts the deck invalid, or shows a
+// value the optimiser can never reach. Bounds that are both 0 mean "none".
+void ExpectDefaultsInBounds(const KindDescriptor& k, const std::string& what) {
+  for (const auto& p : k.parameters) {
+    if (p.lower == 0.0 && p.upper == 0.0) continue;
+    EXPECT_GE(p.default_value, p.lower) << what << "." << k.tag << "." << p.name << " default below its lower bound";
+    EXPECT_LE(p.default_value, p.upper) << what << "." << k.tag << "." << p.name << " default above its upper bound";
+  }
+}
+
+TEST(ModelKinds, EveryDefaultLiesWithinItsOwnBounds) {
+  for (ModelFamily f : AllModelFamilies())
+    for (const auto& k : KindDescriptors(f)) ExpectDefaultsInBounds(k, ModelFamilyName(f));
+  for (const auto& k : IsothermKindDescriptors()) ExpectDefaultsInBounds(k, "isotherm");
 }
 
 TEST(ModelKinds, IsothermDescriptorsMatchTheIsothermClasses) {
@@ -216,7 +233,7 @@ TEST(ModelKinds, IsothermDescriptorsMatchTheIsothermClasses) {
                               T::DUAL_SITE_LANGMUIR_C, T::EXTENDED_SINGLE_SITE_LANGMUIR_P,
                               T::EXTENDED_DUAL_SITE_LANGMUIR_P, T::FREUNDLICH, T::SIPS, T::DUAL_SITE_SIPS, T::TOTH,
                               T::SIPS_2, T::EXTENDED_SIPS_2, T::TOTH_2, T::GAB, T::GAB_YOUNG, T::TOTH_WADST,
-                              T::TOTH_HUMID, T::CUBIC_LANGMUIR};
+                              T::TOTH_HUMID, T::CUBIC_LANGMUIR, T::FREUNDLICH_C, T::TOTH_CATSO};
   EXPECT_EQ(isofit::FittableKinds(), fit);
 }
 

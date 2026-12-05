@@ -1,5 +1,8 @@
 // STL includes
+#include <cmath>
 #include <filesystem>
+#include <functional>
+#include <limits>
 
 // ads includes
 #include "adsim/equations/isotherm.h"
@@ -199,6 +202,48 @@ namespace adsim {
 
     IsothermFunction::Toth2(qi, 298.15, 672.366, 1.0, params);
     EXPECT_NEAR(qi, 1.667238, 1e-3);
+  }
+
+  // Issue #157: the Toth kinds smooth y only inside the power, so the loading
+  // is exactly 0 at y = 0, has the sign of y and increases through it. Before,
+  // q(0) = q_s b P tau ln 2 / ... > 0, and a component absent from the cycle
+  // took up and released loading as the pressure swung. Above y = 40 tau the
+  // smoothing is the identity, so the old closed form holds there.
+  TEST(IsothermFunctionTests, TothKindsAreZeroAtZeroMoleFraction) {
+    const double T = 310.0, P = 3e5;
+    TothIsothermParameters toth{ 4.0, 2e-5, 0.6 };  // q_sat, b [1/Pa], v
+    Toth2IsothermParameters toth2;
+    toth2.q_sat = 3.715; toth2.x = 0.0; toth2.T_0 = 324.0; toth2.b0 = 0.027;
+    toth2.dH0 = 108836.0; toth2.w0 = 0.28; toth2.alpha = 0.446;
+    const TothWadstIsothermParameters wadst;
+    const TothCatsoIsothermParameters catso;
+    const auto kinds = {
+      std::function<double(double)>([&](double y) { double q = 1.0; IsothermFunction::Toth(q, T, P, y, toth); return q; }),
+      std::function<double(double)>([&](double y) { double q = 1.0; IsothermFunction::Toth2(q, T, P, y, toth2); return q; }),
+      std::function<double(double)>([&](double y) { double q = 1.0; IsothermFunction::TothWadst(q, T, P, y, 0.0, wadst); return q; }),
+      std::function<double(double)>([&](double y) { double q = 1.0; IsothermFunction::TothWadst(q, T, P, y, 2.0, wadst); return q; }),
+      std::function<double(double)>([&](double y) { double q = 1.0; IsothermFunction::TothCatso(q, T, P, y, 0.0, catso); return q; }),
+      std::function<double(double)>([&](double y) { double q = 1.0; IsothermFunction::TothCatso(q, T, P, y, 0.5, catso); return q; }),
+    };
+    int k = 0;
+    for (const auto& q_of : kinds) {
+      EXPECT_EQ(q_of(0.0), 0.0) << "kind " << k;
+      double prev = -std::numeric_limits<double>::infinity();
+      for (double y : {-1e-5, -1e-6, -1e-8, 1e-8, 1e-6, 1e-5, 4e-5, 1e-4}) {
+        const double q = q_of(y);
+        EXPECT_TRUE(std::isfinite(q)) << "kind " << k << ", y " << y;
+        EXPECT_EQ(q > 0.0, y > 0.0) << "kind " << k << ", y " << y;
+        EXPECT_GT(q, prev) << "kind " << k << ", not increasing at y " << y;
+        prev = q;
+      }
+      ++k;
+    }
+    for (double y : {5e-5, 0.1, 0.9}) {
+      double q = 0.0;
+      IsothermFunction::Toth(q, T, P, y, toth);
+      const double bp = toth.b * P * y;
+      EXPECT_DOUBLE_EQ(q, toth.q_sat * bp / std::pow(1 + std::pow(bp, toth.v), 1.0 / toth.v)) << y;
+    }
   }
 
   // DualSiteLangmuir_Concentration

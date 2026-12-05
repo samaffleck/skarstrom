@@ -46,6 +46,7 @@ from .manifests import (
     example_manifest,
     kpi_manifest,
     series_manifest,
+    unit_display,
     unit_manifest,
     warning_manifest,
 )
@@ -60,6 +61,7 @@ from ._core import (
     RunHealthCycle,
     RunHealthReport,
     RunHealthWarning,
+    OutletCondensation,
     RunResult,
     StateCache,
     StepEndPressure,
@@ -96,9 +98,11 @@ from .model import (
     Bed,
     BufferTank,
     Collection,
+    Condensation,
     Cycle,
     EnergyBalance,
     EnergySource,
+    Holdup,
     Endpoint,
     Reaction,
     Fluid,
@@ -115,6 +119,7 @@ from .model import (
     ValueMap,
     VoidRegion,
     Wall,
+    WallFilm,
 )
 from . import build
 from . import model as _model
@@ -156,12 +161,15 @@ __all__ = [
     "Example",
     "Flow",
     "Fluid",
+    "Condensation",
+    "Holdup",
     "Info",
     "InitialConditions",
     "Isotherm",
     "KPIConfig",
     "KPIRecord",
     "StepEndPressure",
+    "OutletCondensation",
     "Kinetics",
     "Layer",
     "NodeMap",
@@ -183,6 +191,7 @@ __all__ = [
     "ValveStream",
     "VoidRegion",
     "Wall",
+    "WallFilm",
     "__version__",
     "adsorbent_library",
     "adsorbent_library_dir",
@@ -190,6 +199,7 @@ __all__ = [
     "build",
     "build_kinds",
     "bulk_variables",
+    "dew_point",
     "check_unit",
     "component_aliases",
     "component_manifest",
@@ -197,6 +207,7 @@ __all__ = [
     "example_manifest",
     "kpi_manifest",
     "series_manifest",
+    "unit_display",
     "unit_manifest",
     "warning_manifest",
     "component_variables",
@@ -255,6 +266,11 @@ class Parameter:
     text: str
     unit_checked: bool = True  # False: a custom-unit user variable (units are not checked)
     choices: Sequence[str] = ()  # names of a model/mode switch's values (assign a name or its number)
+    # "kg/m3" when the leaf (a composition of a liquid deck) also takes and gives a mass concentration
+    # ("mg/L", "ng/L"), converted at the liquid reference state. *New in 0.19.*
+    mass_unit: str = ""
+    # LaTeX symbol (no $) of a model-kind parameter, from the docs ("q_{sat}"); "" when none. *New in 0.19.*
+    symbol: str = ""
 
     @property
     def bounds(self) -> Optional[tuple]:
@@ -325,6 +341,14 @@ def _dimensional(unit: str) -> bool:
         return not units.parse(unit).dimensionless
     except ValueError:
         return True
+
+
+def _is_mass_concentration(value: Any) -> bool:
+    """True for a pint Quantity of mass per volume (``5 * u.mg / u.L``)."""
+    try:
+        return dict(value.to_base_units().dimensionality) == {"[mass]": 1, "[length]": -3}
+    except Exception:  # pragma: no cover - not a pint quantity
+        return False
 
 
 def _is_number(value: Any) -> bool:
@@ -882,6 +906,12 @@ class Simulation:
         return _model._group(self, Fluid, "fluid")
 
     @property
+    def condensation(self) -> Condensation:
+        """Condensation models: ``condensation.wall_film`` (a static liquid film on the inner wall) and
+        ``condensation.holdup`` (an immobile liquid hold-up on the solid)."""
+        return _model._group(self, Condensation, "condensation")
+
+    @property
     def experimental_data(self) -> ExperimentalData:
         """Measured data stored in the deck (see :class:`ExperimentalData`)."""
         return ExperimentalData(self)
@@ -911,6 +941,12 @@ class Simulation:
         """The reaction KPIs' configuration: ``sim.reaction_kpi.key_reactant = "Methane"``,
         ``sim.reaction_kpi.product["Hydrogen"] = True``, ``sim.reaction_kpi.basis`` (``kpi.reaction.*``)."""
         return _model._reaction_kpi(self)
+
+    @property
+    def kpi_settings(self) -> "_model.KPISettings":
+        """The KPI settings that are not per component: ``sim.kpi_settings.breakthrough_fraction = 0.05``
+        (``kpi.breakthrough_fraction``, the carbon use rate's breakthrough fraction; *New in 0.19*)."""
+        return _model._kpi_settings(self)
 
     @property
     def info(self) -> Info:
@@ -946,6 +982,8 @@ class Simulation:
         info = self._index().find(path)
         if info is None or info.kind not in _NUMERIC_KINDS or not info.unit_checked:
             raise TypeError(f"{path} has no unit to convert from")
+        if info.mass_unit:  # a composition of a liquid deck: also a mass concentration
+            return self._sim.get_in_unit(path, unit)
         return units.convert(float(value), info.unit, unit)
 
     def get_text(self, path: str) -> str:
@@ -987,6 +1025,11 @@ class Simulation:
                 raise KeyError(f"unknown parameter: {path}")
             if info.kind not in _NUMERIC_KINDS:
                 raise TypeError(f"{path} is {info.kind}, not a dimensional value")
+            if info.mass_unit and _is_mass_concentration(value):
+                # A mass concentration of a liquid deck's composition: the engine converts it.
+                number = units._quantity_to(value, info.mass_unit, path)
+                self._sim.set_text(path, f"{number!r} [{info.mass_unit}]")
+                return
             if info.unit_checked:
                 number = units._quantity_to(value, info.unit, path)
             else:
@@ -1212,13 +1255,31 @@ class Simulation:
         :meth:`set` by path and structure with the builder, then take a new view."""
         return json.loads(self._sim.deck_view())
 
-    def add_adsorbent(self, name: str, **values: Any) -> Adsorbent:
+    def profile_samples(self, endpoint: int, target: str = "pressure", n: int = 101,
+                        start_pressure: Optional[float] = None) -> Dict[str, Any]:
+        """``n`` samples of one endpoint's time profile over its step, evaluated by the engine
+        (``adsim/objects/profile_samples.h``): ``{kind, unit, step_time, start_value,
+        start_from_bed, time, value}`` (SI units). ``endpoint`` is the endpoint ID,
+        ``target`` ``"pressure"`` (a pressure boundary or a valve stream's back pressure),
+        ``"flow"`` (a set-flow stream) or ``"temperature"`` (the inlet temperature). A run
+        starts a pressure ramp from the bed pressure at the step start: give it as
+        ``start_pressure`` [Pa], else the samples start from the initial pressure and
+        ``start_from_bed`` is True. The deck is not changed. *New in 0.19.*"""
+        return dict(self._sim.profile_samples(endpoint, target, n, start_pressure))
+
+    def add_adsorbent(self, name: str, pore_radius: Any = None, **values: Any) -> Adsorbent:
         """A new adsorbent (default physics for every component: inert isotherm, LDF with a
         constant coefficient); ``values`` set its fields (solid_density, heat_capacity,
-        thermal_conductivity, particle_void_fraction)."""
+        thermal_conductivity, particle_void_fraction). ``pore_radius`` [m] sets
+        ``adsorbent.pore_structure.pore_radius``: when it is above 0, a Thiele reaction's
+        diffusivity is the Bosanquet mean of the Knudsen and molecular values (0, the
+        default, keeps the molecular value); a ``"dusty_gas"`` reaction needs it.
+        *New in 0.19.*"""
         adsorbent_id = self._build("add_adsorbent", name)
         ads = self.adsorbents.by_id(adsorbent_id)
         _model._apply(ads, values)
+        if pore_radius is not None:
+            ads.pore_structure.pore_radius = pore_radius
         return ads
 
     def add_layer(self, name: str, composition: Optional[Mapping[Any, Any]] = None, momentum: str = "ergun",
@@ -1293,8 +1354,34 @@ class Simulation:
         """
         self._build("add_component", name)
 
+    def add_user_component(self, name: str, molar_mass: Any, *, molar_volume: Any = None,
+                           diffusivity: Any = None, formula: str = "") -> None:
+        """Define and add a solute the component table does not have (a PFAS, phenol, a dye...).
+
+        Liquid decks only (``fluid.phase = "liquid"``, with the solvent already added).
+        ``molar_mass`` [kg/mol]; then ``molar_volume``, its molar volume at the normal boiling
+        point V_A [m3/mol] for the Wilke-Chang diffusivity, or a constant ``diffusivity`` in the
+        solvent [m2/s], or both (the diffusivity wins). Quantities are converted
+        (``414.07 * u.g / u.mol``). ``formula`` is for display only. The name has 1 to 40
+        letters, digits and ``_ . : + -`` and starts with a letter or a digit (``"6:2-FTS"``); it
+        must not be a table component, its formula or an alias. The component gets a zero mole
+        fraction everywhere and default physics on every adsorbent, as :meth:`add_component`.
+        Change it with ``sim.edit.edit_user_component``; remove it with :meth:`remove_component`.
+        *New in 0.19.*
+        """
+        def si(value: Any, unit: str, what: str) -> float:
+            if value is None:
+                return 0.0
+            return units._quantity_to(value, unit, what) if units.is_quantity(value) else float(value)
+
+        self._build("define_user_component", name, si(molar_mass, "kg/mol", "molar_mass"), formula,
+                    si(molar_volume, "m3/mol", "molar_volume"), si(diffusivity, "m2/s", "diffusivity"))
+
     def remove_component(self, name: str) -> None:
-        """Remove a component from the fluid, every adsorbent and every mole-fraction map."""
+        """Remove a component from the fluid, every adsorbent and every mole-fraction map.
+
+        A user component's definition goes with it. Raises ``ValueError`` while a reaction uses
+        the component."""
         self._sim.remove_component(name)
         self._invalidate()
 
@@ -1352,7 +1439,10 @@ class Simulation:
     def kpis(self, cycle: Optional[int] = None) -> List[KPIRecord]:
         """KPIs of every tracked component: every cycle of the run (whatever
         ``settings.max_cycles_to_keep`` is), or one (-1 = the last logged cycle). Cycles the log no longer holds come from the record
-        the solver made when each cycle completed."""
+        the solver made when each cycle completed. The unit of each field is in its
+        :class:`KPIRecord` docstring and in :func:`kpi_manifest` (``unit``): purity and
+        recovery [mol/mol], productivity [kg/(kg s)] or [kg/(m3 s)], energies [J/kg],
+        production rate [mol/s]."""
         return self._sim.kpis(cycle)
 
     def kpi_table(self, cycle: Optional[int] = None):
@@ -1366,7 +1456,10 @@ class Simulation:
         ended at, one :class:`StepEndPressure` per step in cycle order:
         ``bottom`` and ``top`` (the bed-end values of :meth:`series`
         ``("pressure", location=...)`` at the step's last instant), and
-        ``bed_min``, ``bed_mean``, ``bed_max`` over the packed cells. Recorded
+        ``bed_min``, ``bed_mean``, ``bed_max`` over the packed cells; ``time``
+        (the step's end from the cycle start: the last step's is the cycle
+        time), ``duration`` [s] and ``triggered`` (the step ended on its end
+        pressure, :meth:`Step.end_on_pressure`). Recorded
         when each cycle completes, so every cycle of the run is available. A
         study or the optimiser reads them as ``step[<ID or name>].end_pressure_bottom``
         (``_top``, ``_min``, ``_mean``, ``_max``)."""
@@ -1390,8 +1483,9 @@ class Simulation:
     def run_health(self) -> RunHealthReport:
         """The run-health checks of the last run: ``cycles`` (per completed cycle:
         ``mole_fraction_sum_error``, ``state_change``, ``mass_balance_error`` per
-        component in ``components`` order, integrator ``steps`` and ``rejected``
-        attempts), ``warnings`` (the same as ``RunResult.warnings``) and
+        component in ``components`` order, ``energy_balance_error`` (the
+        cycle energy balance of the column), integrator ``steps`` and
+        ``rejected`` attempts), ``warnings`` (the same as ``RunResult.warnings``) and
         ``healthy``. See docs/run-health.md."""
         return self._sim.run_health()
 
@@ -1508,6 +1602,36 @@ class Simulation:
         """:meth:`stream_series` for the endpoint with this stable ID (see :meth:`streams`)."""
         return self._sim.endpoint_series(endpoint_id, variable, component or "", cycle)
 
+    def outlet_condensation(
+        self,
+        step: int,
+        stream: str,
+        component: str = "Water",
+        pressure: Any = None,
+        temperature: Any = 298.15,
+        cycle: int = -1,
+    ) -> OutletCondensation:
+        """Condensation in the line after the column: the gas that left the bed
+        through ``stream`` of ``step`` (a row of :meth:`streams`) in one cycle
+        (-1 = the last logged one), flashed in a knock-out at ``pressure`` [Pa]
+        and ``temperature`` [K] (numbers in SI units or pint quantities).
+
+        Without ``pressure`` the knock-out is at the discharge pressure of the
+        endpoint's vacuum pump when one is in use, else at 101325 Pa. Only
+        ``component`` condenses; the other gases do not dissolve. The result
+        gives ``vapour_out`` and ``condensed`` [mol over the step],
+        ``fraction_condensed``, ``gas_out`` (per component, after the
+        knock-out), ``max_dew_point_line`` and ``max_dew_point_knockout`` [K],
+        and the series ``time``, ``dew_point_line``, ``dew_point_knockout``
+        and ``condensation_rate`` [mol/s]. Post-processing only: the run is
+        not changed."""
+        def si(value: Any, unit: str, what: str) -> float:
+            return units._quantity_to(value, unit, what) if units.is_quantity(value) else float(value)
+
+        p = math.nan if pressure is None else si(pressure, "Pa", "pressure")
+        t = si(temperature, "K", "temperature")
+        return self._sim.outlet_condensation(step, stream, self._component(component), p, t, cycle)
+
     def save_logs(self, directory: PathLike) -> None:
         """Write the full equation log as CSV files."""
         self._sim.save_logs(os.fspath(directory))
@@ -1562,6 +1686,16 @@ def _adsorbent_arg(adsorbent: Any) -> str:
     if isinstance(ads_id, int):
         return str(ads_id)
     raise TypeError("adsorbent must be a name, a deck ID or an adsorbent object")
+
+
+def dew_point(component: str, partial_pressure: Any) -> float:
+    """Dew point [K] of ``component`` at its partial pressure [Pa] (a number or a
+    pint quantity): the temperature at which its saturation pressure equals it.
+    NaN without a saturation curve, for a partial pressure that is not
+    positive, and at or above the critical pressure."""
+    p = units._quantity_to(partial_pressure, "Pa", "partial_pressure") if units.is_quantity(partial_pressure) \
+        else float(partial_pressure)
+    return _core.dew_point(component, p)
 
 
 def stream_variables() -> List[str]:
@@ -1628,6 +1762,7 @@ def evaluate_isotherm(
     mole_fraction: Union[float, Sequence[float], np.ndarray] = 1.0,
     component: Optional[str] = None,
     water_loading: Union[float, Sequence[float], np.ndarray] = 0.0,
+    relative_humidity: Union[float, Sequence[float], np.ndarray] = 0.0,
 ) -> np.ndarray:
     """Equilibrium loading q [mol/kg] from the engine's isotherm code.
 
@@ -1639,11 +1774,14 @@ def evaluate_isotherm(
     the CO2-with-water kinds (``toth_wadst``, ``toth_humid``) and the
     dual-site Langmuir kinds with water factors (``lambda1``, ``lambda2``,
     ``lambda3``, ``gamma2``) read; 0 (the default) gives their dry isotherm.
-    Other kinds ignore it.
+    ``relative_humidity`` [-] (a fraction, not %) is the gas relative humidity
+    of water that ``toth_catso`` reads; 0 (the default) is dry gas. Other
+    kinds ignore both.
     """
     p = _as_list(pressure)
     return _core.evaluate_isotherm(kind, dict(params), p, _as_list(temperature, len(p)), _as_list(mole_fraction, len(p)),
-                                   component or "", _as_list(water_loading, len(p)))
+                                   component or "", _as_list(water_loading, len(p)),
+                                   _as_list(relative_humidity, len(p)))
 
 
 def evaluate_iast(
@@ -1683,6 +1821,7 @@ def fit_isotherm(
     max_global_evals: int = 0,
     component: Optional[str] = None,
     water_loading: Union[float, Sequence[float], np.ndarray] = 0.0,
+    relative_humidity: Union[float, Sequence[float], np.ndarray] = 0.0,
 ) -> Dict[str, Any]:
     """Fit an isotherm kind to (pressure [Pa], loading [mol/kg], temperature [K]) data.
 
@@ -1700,16 +1839,20 @@ def fit_isotherm(
     A block without data is held at the engine default, so with humid data
     only, pass the dry fit's values in ``fixed``. The dual-site Langmuir water
     factors are held at 0 without points above 0; with them, lambda1, lambda2
-    and lambda3 are fitted and gamma2 is held at 0.
+    and lambda3 are fitted and gamma2 is held at 0. ``relative_humidity`` [-]
+    (a fraction) is the gas relative humidity of water at each point, for
+    ``toth_catso``: points at 0 fit the dry Toth, points above 0 the wet Toth;
+    the water parameters (b_H2O, K, x_m, S) are held.
     """
     p = _as_list(pressure)
     q = _as_list(loading)
     t = _as_list(temperature, len(p))
     y = _as_list(mole_fraction, len(p))
     qw = _as_list(water_loading, len(p))
+    xw = _as_list(relative_humidity, len(p))
     specs = None
     if fixed or initial or bounds:
-        specs, _t_ref = _core.default_fit_specs(kind, p, q, t, qw)
+        specs, _t_ref = _core.default_fit_specs(kind, p, q, t, qw, xw)
         names = {s["name"] for s in specs}
         for group in (fixed or {}), (initial or {}), (bounds or {}):
             for k in group:
@@ -1724,4 +1867,4 @@ def fit_isotherm(
             if fixed and n in fixed:
                 s["value"] = float(fixed[n])  # held: bounds are not used
                 s["fixed"] = True
-    return _core.fit_isotherm(kind, p, q, t, y, specs, 0.0, max_global_evals, component or "", qw)
+    return _core.fit_isotherm(kind, p, q, t, y, specs, 0.0, max_global_evals, component or "", qw, xw)

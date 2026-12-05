@@ -220,6 +220,25 @@ IsothermFields(IIsotherm* iso, const std::string& component) {
         add("dU1", p.dU1); add("q_sd", p.q_sd); add("d0", p.d0); add("dU2", p.dU2); } }
       break;
     }
+    case T::FREUNDLICH_C: {
+      auto* c = dynamic_cast<FreundlichIsotherm_Concentration*>(iso);
+      if (c) { auto it = c->params_.find(component); if (it != c->params_.end()) {
+        add("K_f", it->second.K_f); add("n", it->second.n); } }
+      break;
+    }
+    case T::TOTH_CATSO: {
+      auto* c = dynamic_cast<TothCatsoIsotherm*>(iso);
+      if (c) { auto it = c->params_.find(component); if (it != c->params_.end()) {
+        auto& p = it->second;
+        add("T_0_dry", p.T_0_dry); add("q_s0_dry", p.q_s0_dry); add("chi_dry", p.chi_dry);
+        add("b0_dry", p.b0_dry); add("dH_dry", p.dH_dry); add("t0_dry", p.t0_dry);
+        add("alpha_dry", p.alpha_dry);
+        add("T_0_wet", p.T_0_wet); add("q_s0_wet", p.q_s0_wet); add("chi_wet", p.chi_wet);
+        add("b0_wet", p.b0_wet); add("dH_wet", p.dH_wet); add("t0_wet", p.t0_wet);
+        add("alpha_wet", p.alpha_wet);
+        add("b_H2O", p.b_H2O); add("K", p.K); add("x_m", p.x_m); add("S", p.S); } }
+      break;
+    }
     // No `default`: -Wswitch flags a new IsothermType missing its param layout.
   }
   return out;
@@ -254,6 +273,8 @@ bool IsSupportedIsothermKind(IsothermType t) {
     case T::TOTH_WADST:
     case T::TOTH_HUMID:
     case T::CUBIC_LANGMUIR:
+    case T::FREUNDLICH_C:
+    case T::TOTH_CATSO:
       return true;
   }
   return false;  // out-of-range value; every enumerator is listed above (-Wswitch)
@@ -336,10 +357,13 @@ void EnsureIsothermComponent(IIsotherm* iso, const std::string& c) {
     case T::TOTH_WADST: if (auto* p = dynamic_cast<TothWadstIsotherm*>(iso)) (void)p->params_[c]; break;
     case T::TOTH_HUMID: if (auto* p = dynamic_cast<TothHumidIsotherm*>(iso)) (void)p->params_[c]; break;
     case T::CUBIC_LANGMUIR: if (auto* p = dynamic_cast<CubicLangmuirIsotherm*>(iso)) (void)p->params_[c]; break;
+    case T::FREUNDLICH_C: if (auto* p = dynamic_cast<FreundlichIsotherm_Concentration*>(iso)) (void)p->params_[c]; break;
+    case T::TOTH_CATSO: if (auto* p = dynamic_cast<TothCatsoIsotherm*>(iso)) (void)p->params_[c]; break;
   }
 }
 
-double EvalIsotherm(IIsotherm* iso, const std::string& c, double T, double P, double yi, double q_water) {
+double EvalIsotherm(IIsotherm* iso, const std::string& c, double T, double P, double yi, double q_water,
+                    double x_water) {
   using K = IsothermType;
   double q = 0.0;
   if (!iso) return 0.0;
@@ -371,28 +395,77 @@ double EvalIsotherm(IIsotherm* iso, const std::string& c, double T, double P, do
     case K::TOTH_WADST: if (auto* x = dynamic_cast<TothWadstIsotherm*>(iso)) IF::TothWadst(q, T, P, yi, q_water, x->params_[c]); break;
     case K::TOTH_HUMID: if (auto* x = dynamic_cast<TothHumidIsotherm*>(iso)) IF::TothHumid(q, T, P, yi, q_water, x->params_[c]); break;
     case K::CUBIC_LANGMUIR: if (auto* x = dynamic_cast<CubicLangmuirIsotherm*>(iso)) IF::CubicLangmuir(q, T, P, yi, x->params_[c]); break;
+    case K::FREUNDLICH_C: if (auto* x = dynamic_cast<FreundlichIsotherm_Concentration*>(iso)) IF::Freundlich_Concentration(q, T, P, yi, x->params_[c]); break;
+    case K::TOTH_CATSO: if (auto* x = dynamic_cast<TothCatsoIsotherm*>(iso)) IF::TothCatso(q, T, P, yi, x_water, x->params_[c]); break;
   }
   return q;
 }
 
-double IsostericHeat(IIsotherm* iso, const std::string& c, double T, double P, double yi, double q_water) {
+double IsostericHeat(IIsotherm* iso, const std::string& c, double T, double P, double yi, double q_water,
+                     double x_water) {
   // q_st = R T^2 (d ln p / dT)_q = -R T^2 (dq/dT)_p / (dq/d ln p)_T, both
   // partials by central differences of EvalIsotherm (relative steps 1e-4).
   const double p = P * yi;
   if (!iso || !(p > 0.0) || !(T > 0.0)) return std::numeric_limits<double>::quiet_NaN();
   const double hT = 1e-4 * T, hl = 1e-4;
   const double qw = q_water;
-  const double dq_dT = (EvalIsotherm(iso, c, T + hT, p, 1.0, qw) - EvalIsotherm(iso, c, T - hT, p, 1.0, qw)) / (2.0 * hT);
-  const double dq_dlnp = (EvalIsotherm(iso, c, T, p * std::exp(hl), 1.0, qw) -
-                          EvalIsotherm(iso, c, T, p * std::exp(-hl), 1.0, qw)) / (2.0 * hl);
+  // The water partial pressure is held: the humidity at T +- hT follows p_sat.
+  double xw = x_water, xw_hi = x_water, xw_lo = x_water;
+  if (x_water != 0.0) {
+    const double ps = SaturationPressure(kCoadsorbedWaterComponent, T);
+    const double ps_hi = SaturationPressure(kCoadsorbedWaterComponent, T + hT);
+    const double ps_lo = SaturationPressure(kCoadsorbedWaterComponent, T - hT);
+    if (std::isfinite(ps) && std::isfinite(ps_hi) && std::isfinite(ps_lo)) {
+      xw_hi = x_water * ps / ps_hi;
+      xw_lo = x_water * ps / ps_lo;
+    }
+  }
+  const double dq_dT = (EvalIsotherm(iso, c, T + hT, p, 1.0, qw, xw_hi) -
+                        EvalIsotherm(iso, c, T - hT, p, 1.0, qw, xw_lo)) / (2.0 * hT);
+  const double dq_dlnp = (EvalIsotherm(iso, c, T, p * std::exp(hl), 1.0, qw, xw) -
+                          EvalIsotherm(iso, c, T, p * std::exp(-hl), 1.0, qw, xw)) / (2.0 * hl);
   return -constants::kIdealGasConstant * T * T * dq_dT / dq_dlnp;
 }
 
 double IsostericHeatAtState(IIsotherm* iso, const std::string& c, double T, double P, double yi,
-                            double q_water, double fallback) {
+                            double q_water, double fallback, double x_water) {
   const double p = std::max(P * yi, kIsostericHeatPressureFloor);
-  const double q_st = IsostericHeat(iso, c, T, p, 1.0, q_water);
+  const double q_st = IsostericHeat(iso, c, T, p, 1.0, q_water, x_water);
   return std::isfinite(q_st) ? q_st : fallback;
+}
+
+bool IsothermKindAllowedForLiquid(IsothermType type) {
+  switch (type) {
+    case IsothermType::INERT:
+    case IsothermType::HENRY:
+    case IsothermType::SINGLE_SITE_LANGMUIR_C:
+    case IsothermType::DUAL_SITE_LANGMUIR_C:
+    case IsothermType::EXTENDED_SINGLE_SITE_LANGMUIR_C:
+    case IsothermType::EXTENDED_DUAL_SITE_LANGMUIR_C:
+    case IsothermType::SIPS:
+    case IsothermType::SIPS_2:
+    case IsothermType::TOTH:
+    case IsothermType::TOTH_2:
+    case IsothermType::REDLICH_PETERSON:
+    case IsothermType::FREUNDLICH_C:
+      return true;
+    default:
+      return false;
+  }
+}
+
+bool IsothermReadsConcentrationOnLiquid(IsothermType type) {
+  switch (type) {
+    case IsothermType::HENRY:
+    case IsothermType::SIPS:
+    case IsothermType::SIPS_2:
+    case IsothermType::TOTH:
+    case IsothermType::TOTH_2:
+    case IsothermType::REDLICH_PETERSON:
+      return true;
+    default:
+      return false;
+  }
 }
 
 }  // namespace adsim

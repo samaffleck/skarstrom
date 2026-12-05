@@ -29,6 +29,7 @@ __all__ = [
     "Casas2012_Fig4_50_50_15bar_25C",
     "Casas2012_Fig6_25_75_15bar_25C",
     "Casas2012_Fig6_75_25_15bar_25C",
+    "Dolat2025_DFM_Cycle",
     "Fernandez2015_LightOff",
     "Fernandez2015_RFR_Dry",
     "Ferre2026_NaYF",
@@ -44,6 +45,8 @@ __all__ = [
     "Illustrative_Diluted_Bed",
     "Illustrative_Humid_DAC_Breakthrough",
     "Illustrative_Humid_DAC_TVSA",
+    "Illustrative_Humid_DAC_TVSA_Holdup",
+    "Illustrative_Humid_DAC_TVSA_Wall_Film",
     "Illustrative_TSA_13X",
     "Nguyen2022_Fig4",
     "Nguyen2022_Fig4_100pct",
@@ -122,6 +125,16 @@ Casas2012_Fig6_75_25_15bar_25C = Example('Casas2012_Fig6_75_25_15bar_25C', 'Casa
 Binary CO2/H2 breakthrough on AP3-60 activated carbon (Casas et al. 2012). CO2-rich
 75/25 CO2/H2 feed at 15 bar and 25 C, predicted with the same isotherm and transport
 parameters fitted to the 50/50 reference case."""
+
+Dolat2025_DFM_Cycle = Example('Dolat2025_DFM_Cycle', 'Dolat 2025 - CO2 capture and methanation on a NiRu-Ca/Al dual function material', "Cyclic CO2 capture and methanation on 2.0 g of 15Ni-1Ru-10CaO/Al2O3 DFM at 380 C, 1 atm, isothermal (Dolat et al., Comput. Chem. Eng. 2025, doi:10.1016/j.compchemeng.2025.109537): adsorption of 12.2 % CO2/N2 for 1200 s, N2 purge for 900 s, hydrogenation in 10 % H2/N2 for 1800 s. The paper's coverage kinetics as reactions with adsorbed species on a solid with inert isotherms, switched by step (the per-step reaction scope); Omega(T) from Table 3 through the variable T_bed.")
+"""Dolat 2025 - CO2 capture and methanation on a NiRu-Ca/Al dual function material
+
+Cyclic CO2 capture and methanation on 2.0 g of 15Ni-1Ru-10CaO/Al2O3 DFM at 380 C, 1 atm,
+isothermal (Dolat et al., Comput. Chem. Eng. 2025,
+doi:10.1016/j.compchemeng.2025.109537): adsorption of 12.2 % CO2/N2 for 1200 s, N2 purge
+for 900 s, hydrogenation in 10 % H2/N2 for 1800 s. The paper's coverage kinetics as
+reactions with adsorbed species on a solid with inert isotherms, switched by step (the
+per-step reaction scope); Omega(T) from Table 3 through the variable T_bed."""
 
 Fernandez2015_LightOff = Example('Fernandez2015_LightOff', 'Fernandez 2015 - methane light-off on a Pd monolith catalyst', 'Isothermal fixed bed of ground Pd/cordierite monolith diluted in glass: 1000 ppm CH4 in air at 450 C, WHSV 0.98 m3(n.t.p.)/(kg min), the LHHW rate of Fernandez et al., Fuel Process. Technol. 133 (2015) 202 (Eq. 1). A steady catalytic bed.')
 """Fernandez 2015 - methane light-off on a Pd monolith catalyst
@@ -236,6 +249,29 @@ water, feed pressurisation. Step times, vacuum and medium are round numbers for 
 example. On cooling, the water-rich gas left by the heating step passes its saturation
 pressure at the cold wall: condensation is not modelled, and the SUPERSATURATION
 run-health warning says so."""
+
+Illustrative_Humid_DAC_TVSA_Holdup = Example('Illustrative_Humid_DAC_TVSA_Holdup', 'Illustrative humid DAC TVSA with a liquid hold-up - APDES-NFC, condensation on the solid', 'ILLUSTRATIVE, not a validated reproduction, and the hold-up model is not validated against measured in-bed condensation. The Illustrative_Humid_DAC_TVSA cycle (humid air adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with 20 C water, feed pressurisation) with water condensing on the solid as an immobile liquid hold-up, and chilled water (8 C) in the jacket and the internal exchanger during adsorption: the 20 C humid air is supersaturated against the cold bed, so once the sorbent near the feed end is loaded the excess vapour condenses there (about 35 mol/m3 at CSS), releasing its latent heat in the bed, and the hold-up evaporates again in the heating step. The wall film is off.')
+"""Illustrative humid DAC TVSA with a liquid hold-up - APDES-NFC, condensation on the solid
+
+ILLUSTRATIVE, not a validated reproduction, and the hold-up model is not validated
+against measured in-bed condensation. The Illustrative_Humid_DAC_TVSA cycle (humid air
+adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with 20
+C water, feed pressurisation) with water condensing on the solid as an immobile liquid
+hold-up, and chilled water (8 C) in the jacket and the internal exchanger during
+adsorption: the 20 C humid air is supersaturated against the cold bed, so once the
+sorbent near the feed end is loaded the excess vapour condenses there (about 35 mol/m3
+at CSS), releasing its latent heat in the bed, and the hold-up evaporates again in the
+heating step. The wall film is off."""
+
+Illustrative_Humid_DAC_TVSA_Wall_Film = Example('Illustrative_Humid_DAC_TVSA_Wall_Film', 'Illustrative humid DAC TVSA with a wall film - APDES-NFC, condensation on the wall', 'ILLUSTRATIVE, not a validated reproduction. The Illustrative_Humid_DAC_TVSA cycle (humid air adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with 20 C water, feed pressurisation) with water condensing on the inner wall as a static liquid film: the film takes the vapour that passes its saturation pressure at the cold wall in the cooling step, releases its latent heat into the wall, and evaporates again as the wall warms.')
+"""Illustrative humid DAC TVSA with a wall film - APDES-NFC, condensation on the wall
+
+ILLUSTRATIVE, not a validated reproduction. The Illustrative_Humid_DAC_TVSA cycle (humid
+air adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with
+20 C water, feed pressurisation) with water condensing on the inner wall as a static
+liquid film: the film takes the vapour that passes its saturation pressure at the cold
+wall in the cooling step, releases its latent heat into the wall, and evaporates again
+as the wall warms."""
 
 Illustrative_TSA_13X = Example('Illustrative_TSA_13X', 'Illustrative TSA - CO2/N2 on 13X', "ILLUSTRATIVE, not a validated reproduction. Four-step indirectly heated TSA (adsorption, heating with a 150 C medium in a jacket and an internal exchanger with CO2 product at the feed end, cooling with 25 C water, feed pressurisation) for a 15 % CO2 / 85 % N2 flue gas. Adsorbent: library entry Zeolite 13X (Perez 2019); column, wall and heat transfer from the Perez2019 decks. Operating conditions are round numbers for the docs tutorial; heating goes above the isotherm's 298-348 K fit range.")
 """Illustrative TSA - CO2/N2 on 13X
@@ -631,6 +667,7 @@ ALL: Tuple[Example, ...] = (
     Casas2012_Fig4_50_50_15bar_25C,
     Casas2012_Fig6_25_75_15bar_25C,
     Casas2012_Fig6_75_25_15bar_25C,
+    Dolat2025_DFM_Cycle,
     Fernandez2015_LightOff,
     Fernandez2015_RFR_Dry,
     Ferre2026_NaYF,
@@ -646,6 +683,8 @@ ALL: Tuple[Example, ...] = (
     Illustrative_Diluted_Bed,
     Illustrative_Humid_DAC_Breakthrough,
     Illustrative_Humid_DAC_TVSA,
+    Illustrative_Humid_DAC_TVSA_Holdup,
+    Illustrative_Humid_DAC_TVSA_Wall_Film,
     Illustrative_TSA_13X,
     Nguyen2022_Fig4,
     Nguyen2022_Fig4_100pct,

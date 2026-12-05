@@ -31,6 +31,15 @@ namespace adsim {
 // an out-of-range value.
 const char* IsothermKindString(IsothermType t);
 
+// The kinds a liquid fluid (fluid.phase = liquid) accepts: the concentration
+// kinds and the ones that read c_i on a liquid (IsothermReadsConcentrationOnLiquid).
+// The others read the partial pressure or the vapour state.
+bool IsothermKindAllowedForLiquid(IsothermType type);
+// The kinds written in P y_i (henry, sips, sips_2, toth, toth_2,
+// redlich_peterson) that read c_i = x_i C in place of P y_i on a liquid: their
+// affinity b (and Henry's k) is then per concentration [m3/mol].
+bool IsothermReadsConcentrationOnLiquid(IsothermType type);
+
 // Ordered IsothermType list so the registry enumerates all kinds deterministically.
 inline constexpr auto kAllIsothermTypes = std::to_array<IsothermType>({
     IsothermType::INERT, IsothermType::HENRY,
@@ -48,12 +57,13 @@ inline constexpr auto kAllIsothermTypes = std::to_array<IsothermType>({
     IsothermType::EXTENDED_LANGMUIR_FREUNDLICH,
     IsothermType::GAB, IsothermType::GAB_YOUNG,
     IsothermType::TOTH_WADST, IsothermType::TOTH_HUMID,
-    IsothermType::CUBIC_LANGMUIR});
+    IsothermType::CUBIC_LANGMUIR, IsothermType::FREUNDLICH_C,
+    IsothermType::TOTH_CATSO});
 
 // A kind missing from this list is rejected by KindFromString. Keep the list a permutation of the
 // enum: one entry per IsothermType, each exactly once.
 static_assert(kAllIsothermTypes.size() ==
-                  static_cast<std::size_t>(IsothermType::CUBIC_LANGMUIR) + 1,
+                  static_cast<std::size_t>(IsothermType::TOTH_CATSO) + 1,
               "kAllIsothermTypes must list every IsothermType");
 static_assert(
     [] {
@@ -86,10 +96,10 @@ bool IsSupportedIsothermKind(IsothermType t);
 // end offers the non-competitive kinds there instead.
 bool IsCompetitiveIsothermKind(IsothermType t);
 
-// True for the kinds whose loading depends on the adsorbed loading of water on
-// the same adsorbent (component kCoadsorbedWaterComponent): toth_wadst and
-// toth_humid. They have no IAST form (water changes the CO2 sites, not a
-// competitive denominator), so the IAST mixing rule rejects them.
+// True for the kinds whose loading depends on the water (component
+// kCoadsorbedWaterComponent) in the same cell: toth_wadst and toth_humid read
+// its adsorbed loading, toth_catso its gas relative humidity. They have no
+// IAST form (water changes the CO2 sites), so the IAST mixing rule rejects them.
 bool IsWaterCoupledIsothermKind(IsothermType t);
 
 // True when this component's isotherm reads the adsorbed water loading: a
@@ -122,9 +132,11 @@ void EnsureIsothermComponent(IIsotherm* iso, const std::string& component);
 // P. Extended/competitive variants reuse the base function (pure-component limit).
 // The GAB kinds take the component's saturation pressure (SaturationPressure). The
 // water-coupled kinds (IsWaterCoupledIsothermKind) take the adsorbed water
-// loading q_water [mol/kg]; 0 gives their dry isotherm. Other kinds ignore it.
+// loading q_water [mol/kg] (toth_wadst, toth_humid, the dual-site Langmuir
+// water factors) or the gas relative humidity of water x_water [-] (toth_catso,
+// a fraction); 0 gives their dry isotherm. Other kinds ignore both.
 double EvalIsotherm(IIsotherm* iso, const std::string& component, double T, double P, double yi,
-                    double q_water = 0.0);
+                    double q_water = 0.0, double x_water = 0.0);
 
 // Isosteric heat of adsorption q_st [J/mol, positive for exothermic
 // adsorption] implied by the isotherm's temperature dependence, at the loading
@@ -137,9 +149,10 @@ double EvalIsotherm(IIsotherm* iso, const std::string& component, double T, doub
 // heat-of-adsorption mode is Isotherm; for the default Constant mode it takes
 // the adsorbent's heat_of_adsorption[component], and this gives the value to
 // put there (or checks one). NaN when P yi <= 0. q_water as for EvalIsotherm
-// (held fixed).
+// (held fixed); x_water is the relative humidity at T, and the water partial
+// pressure x_water p_sat,w(T) is held fixed (the humidity follows p_sat).
 double IsostericHeat(IIsotherm* iso, const std::string& component, double T, double P, double yi,
-                     double q_water = 0.0);
+                     double q_water = 0.0, double x_water = 0.0);
 
 // The partial pressure [Pa] below which IsostericHeatAtState evaluates the
 // isosteric heat at this value instead: the dilute (Henry-limit) heat, so a
@@ -153,7 +166,8 @@ inline constexpr double kIsostericHeatPressureFloor = 1e-3;
 // with the adsorbed water loading q_water held fixed. Returns `fallback` (the
 // stored constant) where the derivative is not finite, for example where the
 // isotherm's slope in ln p is 0.
+// x_water (toth_catso) as for IsostericHeat.
 double IsostericHeatAtState(IIsotherm* iso, const std::string& component, double T, double P, double yi,
-                            double q_water, double fallback);
+                            double q_water, double fallback, double x_water = 0.0);
 
 }  // namespace adsim

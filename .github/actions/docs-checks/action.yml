@@ -20,6 +20,7 @@ runs:
       run: |
         python scripts/docs/gen_validation_page.py --check
         python scripts/docs/gen_adsorbent_library.py --check
+        python scripts/docs/check_control_chars.py
     - name: mkdocs build --strict
       shell: bash
       env:

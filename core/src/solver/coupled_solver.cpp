@@ -123,6 +123,21 @@ namespace adsim {
                  ? step.step_time_ / settings.max_log_points_per_step_ : 0.0;
     }
 
+    // The step's end-condition line, e.g. "  Step "Blowdown" reached its end
+    // pressure (falling to 10000 Pa at the bottom) after 41.2 s." or "...
+    // did not reach its end pressure (...); it ended at its maximum time of 60 s."
+    std::string DescribeEndCondition(const Step& step, bool reached, double duration, int direction) {
+      const StepEndCondition& end = step.end_condition_;
+      std::ostringstream ss;
+      ss << "  Step \"" << step.step_name_ << "\" " << (reached ? "reached" : "did not reach")
+         << " its end pressure (" << (direction > 0 ? "rising" : "falling") << " to " << end.pressure_.Get()
+         << " Pa at the " << (end.location_ == BoundaryLocation::TOP ? "top" : "bottom")
+         << (end.point_ == EndPressurePoint::END_CELL ? " end cell" : "") << ")";
+      if (reached) ss << " after " << duration << " s.";
+      else ss << "; it ended at its maximum time of " << step.step_time_.Get() << " s.";
+      return ss.str();
+    }
+
     // " Residual evaluation threw: <what>." when UpdateResiduals caught an
     // exception since the last call (it then returns an IDA error code), else
     // empty. Consumes the stored message.
@@ -168,9 +183,8 @@ namespace adsim {
         state.UnpackBanded(N_VGetArrayPointer(y), N_VGetArrayPointer(yp));
         state.UpdateIndependentEquations(udata);
         state.UpdateDiagnosticEquations(udata);
-        KpiQuadratureLayout layout;
-        layout.n_components = static_cast<int>(udata->fluid.components_.size());
-        layout.max_endpoints = static_cast<int>((n - 2 * layout.n_components) / layout.BlockSize());
+        const KpiQuadratureLayout layout =
+            KpiQuadratureLayout::ForSize(static_cast<int>(udata->fluid.components_.size()), static_cast<int>(n));
         if (layout.Size() != n) throw std::runtime_error("KPI quadrature layout mismatch");
         EvaluateKpiQuadratureIntegrands(*udata, t - udata->step_start_time_, layout, q);
       } catch (...) {
@@ -183,7 +197,8 @@ namespace adsim {
     // (before BoundaryLog::LogEndOfStep copies them) and returns the step's
     // mole balance. The state must hold the step's end (its last Log).
     StepBalance FinishStepQuadratures(SolverData& solver_data, UserData& user_data, Step& step,
-                                      std::vector<double> inventory_start, bool step_ok) {
+                                      std::vector<double> inventory_start, ColumnEnergy energy_start,
+                                      bool step_ok) {
       StepBalance balance;
       if (!solver_data.QuadraturesActive()) return balance;
       std::vector<double> q;
@@ -191,6 +206,7 @@ namespace adsim {
       balance.inventory_start = std::move(inventory_start);
       balance.inventory_end = ColumnInventory(user_data);
       DistributeKpiQuadratures(step, solver_data.QuadratureLayout(), user_data.fluid.components_, q, ok, balance);
+      RecordStepEnergy(user_data, step, std::move(energy_start), balance);
       return balance;
     }
 
@@ -278,6 +294,10 @@ namespace adsim {
     // SolverData::RestartForNewStep).
     solver_data_.RestartForNewStep();
     solver_data_.BeginQuadratureStep();
+    // A step that ends on a pressure: IDA's root finder watches it.
+    const int end_direction = solver_data_.ArmEndCondition(step, user_data_);
+    bool ended_on_pressure = false;
+    if (step_index == 0) cycle_start_time_ = t_start;
 
     double t_curr = t_start;
     
@@ -295,7 +315,11 @@ namespace adsim {
     }
     // Column inventory at the step start, for the step's mole balance.
     std::vector<double> inventory_start;
-    if (solver_data_.QuadraturesActive()) inventory_start = ColumnInventory(user_data_);
+    ColumnEnergy energy_start;
+    if (solver_data_.QuadraturesActive()) {
+      inventory_start = ColumnInventory(user_data_);
+      energy_start = ColumnStoredEnergy(user_data_);
+    }
   
     if (verbose) {
       std::cout << "Solving Step: " << step.step_name_ << " (from t=" << t_start << " to t=" << t_final << ", step time: 0 to " << step.step_time_ << ")" << std::endl;
@@ -328,6 +352,7 @@ namespace adsim {
     };
 
     const double log_interval = LogInterval(step, user_data_.settings);
+    equation_log_.min_row_interval_ = user_data_.settings.thin_log_ ? log_interval : 0.0;
 
     while (true) {
       const double t_prev = t_curr;
@@ -431,6 +456,18 @@ namespace adsim {
       }
       Log(step, t_curr, step_index, cycle_index);
 
+      // The end condition fired: the step ends at the crossing.
+      if (flag == IDA_ROOT_RETURN && end_direction != 0) {
+        if (!solver_data_.StopAtRoot(t_curr)) {
+          LogMessage(LogLevel::LOW, "  Step \"" + step.step_name_ + "\" could not stop at its end pressure at t="
+                     + std::to_string(t_curr) + ".");
+          flag = IDA_NO_RECOVERY;
+          break;
+        }
+        ended_on_pressure = true;
+        break;
+      }
+
       // Stream per-step convergence metrics (time step + local error norm) so a
       // GUI monitor can track solver progress and see where it slows down.
       if (metrics_callback_) {
@@ -468,11 +505,20 @@ namespace adsim {
     }
 
     close_boundary_window();
+    if (end_direction != 0 && flag >= 0 && flag != 99) {
+      LogMessage(LogLevel::MEDIUM, DescribeEndCondition(step, ended_on_pressure, t_curr - t_start, end_direction));
+      // The step ran to its maximum time (user_data_.state holds its end, Log).
+      if (!ended_on_pressure)
+        run_health_.OnEndPressureMissed(user_data_, cycle_index, step_index,
+                                        SolverData::WatchedPressure(user_data_.state, step.end_condition_),
+                                        end_direction);
+    }
 
     {
       ProfileTimer log_timer(profile.enabled, profile.log_ns);
       const bool step_ok = flag >= 0 && flag != 99;
-      StepBalance balance = FinishStepQuadratures(solver_data_, user_data_, step, std::move(inventory_start), step_ok);
+      StepBalance balance = FinishStepQuadratures(solver_data_, user_data_, step, std::move(inventory_start),
+                                                   std::move(energy_start), step_ok);
       boundary_log_.LogEndOfStep(step, cycle_index, step_index);
       if (balance.valid) {
         LogMessage(LogLevel::HIGH, DescribeStepBalance(step, balance));
@@ -587,6 +633,11 @@ namespace adsim {
     for (const auto& w : ViscousMacroporeWarnings(user_data_.adsorbent_directory, user_data_.bed, user_data_.fluid,
                                                       user_data_.ic, cycle))
       LogMessage(LogLevel::LOW, w);
+    for (const auto& w : LiquidCorrelationWarnings(user_data_.bed, user_data_.fluid))
+      LogMessage(LogLevel::LOW, w);
+    for (const auto& w : LiquidClosedHeatingWarnings(cycle, user_data_.bed, user_data_.fluid,
+                                                     user_data_.adsorbent_directory, user_data_.ic))
+      LogMessage(LogLevel::LOW, w);
     if (warn.supersaturation)
       for (const auto& w : SupersaturationWarnings(cycle, user_data_.bed, user_data_.fluid, user_data_.ic))
         LogMessage(LogLevel::LOW, w);
@@ -656,6 +707,8 @@ namespace adsim {
       }
 
       // The cycle is complete: keep its KPIs before the log evicts it.
+      if (cycle.HasEndConditions())
+        equation_log_.sys_data.measured_cycle_time[cycle_index] = solver_data_.GetTime() - cycle_start_time_;
       kpi_history_.Record(user_data_.kpi_config, cycle.step_list_, equation_log_, boundary_log_, cycle_index);
       run_health_.OnCycle(user_data_, equation_log_, boundary_log_, cycle_index, cycle_stats_start,
                           solver_data_.GetStatistics());
@@ -683,7 +736,8 @@ namespace adsim {
       auto& state = user_data_.state;
       auto& acc_css = user_data_.settings.acc_css;
       AccelerationNote acc_note;
-      bool accelerated = acc_css.Accelerate(state, cycle_index, &acc_note);
+      // No jump while the stopping rule counts quiet cycles (see Accelerate).
+      bool accelerated = acc_css.Accelerate(state, cycle_index, &acc_note, css_result.passing_cycles == 0);
       LogAccelerationNote(acc_note, [this](LogLevel level, const std::string& msg) { LogMessage(level, msg); });
       if (accelerated) {
         // Set up the first step's boundary conditions so the re-seed is validated
@@ -893,6 +947,11 @@ namespace adsim {
       for (const auto& w : ViscousMacroporeWarnings(user_data_.adsorbent_directory, user_data_.bed, user_data_.fluid,
                                                         user_data_.ic, cycle))
         LogMessage(LogLevel::LOW, w);
+      for (const auto& w : LiquidCorrelationWarnings(user_data_.bed, user_data_.fluid))
+        LogMessage(LogLevel::LOW, w);
+      for (const auto& w : LiquidClosedHeatingWarnings(cycle, user_data_.bed, user_data_.fluid,
+                                                       user_data_.adsorbent_directory, user_data_.ic))
+        LogMessage(LogLevel::LOW, w);
       if (warn.supersaturation)
         for (const auto& w : SupersaturationWarnings(cycle, user_data_.bed, user_data_.fluid, user_data_.ic))
           LogMessage(LogLevel::LOW, w);
@@ -921,6 +980,9 @@ namespace adsim {
       if (status_.GetStepIndex() >= total_steps) {
 
         // The cycle is complete: keep its KPIs before the log evicts it.
+        if (cycle.HasEndConditions())
+          equation_log_.sys_data.measured_cycle_time[status_.GetCycleIndex()] =
+              solver_data_.GetTime() - cycle_start_time_;
         kpi_history_.Record(user_data_.kpi_config, step_list, equation_log_, boundary_log_,
                             status_.GetCycleIndex());
         const IntegrationStats cycle_stats_end = solver_data_.GetStatistics();
@@ -954,7 +1016,8 @@ namespace adsim {
 
         auto& acc_css = user_data_.settings.acc_css;
         AccelerationNote acc_note;
-        bool accelerated = acc_css.Accelerate(user_data_.state, status_.GetCycleIndex(), &acc_note);
+        bool accelerated = acc_css.Accelerate(user_data_.state, status_.GetCycleIndex(), &acc_note,
+                                              css_result.passing_cycles == 0);
         LogAccelerationNote(acc_note, [this](LogLevel level, const std::string& msg) { LogMessage(level, msg); });
         if (accelerated) {
           // Set up the first step's BC context, then validate the extrapolated
@@ -1044,8 +1107,10 @@ namespace adsim {
 
       status_.StepComplete();
       StepBalance balance = FinishStepQuadratures(solver_data_, user_data_, step,
-                                                  std::move(step_inventory_start_), true);
+                                                  std::move(step_inventory_start_),
+                                                  std::move(step_energy_start_), true);
       step_inventory_start_.clear();
+      step_energy_start_ = ColumnEnergy{};
       boundary_log_.LogEndOfStep(step, cycle_index, step_index);
       if (balance.valid) {
         LogMessage(LogLevel::HIGH, DescribeStepBalance(step, balance));
@@ -1068,6 +1133,7 @@ namespace adsim {
     }
 
     const double log_interval = LogInterval(step, user_data_.settings);
+    equation_log_.min_row_interval_ = user_data_.settings.thin_log_ ? log_interval : 0.0;
 
     // Integrate step with time limit
     while (t_curr < t_final) {
@@ -1135,8 +1201,28 @@ namespace adsim {
       });
       Log(step, t_curr, status_.GetStepIndex(), cycle_index);
 
+      // The end condition fired: the step ends at the crossing.
+      if (flag == IDA_ROOT_RETURN && end_direction_ != 0) {
+        if (!solver_data_.StopAtRoot(t_curr)) {
+          LogMessage(LogLevel::LOW, "  Step \"" + step.step_name_ + "\" could not stop at its end pressure at t="
+                     + std::to_string(t_curr) + ".");
+          status_.Failed("IDAReInit failed at the step's end pressure", IDA_NO_RECOVERY);
+          LogRunSummary(false);
+          return;
+        }
+        LogMessage(LogLevel::MEDIUM, DescribeEndCondition(step, true, t_curr - t_start, end_direction_));
+        complete_step();
+        break;
+      }
+
       // Check if step completed
       if (flag == IDA_TSTOP_RETURN || t_curr >= t_final) {
+        if (end_direction_ != 0) {
+          LogMessage(LogLevel::MEDIUM, DescribeEndCondition(step, false, t_curr - t_start, end_direction_));
+          run_health_.OnEndPressureMissed(user_data_, cycle_index, status_.GetStepIndex(),
+                                          SolverData::WatchedPressure(user_data_.state, step.end_condition_),
+                                          end_direction_);
+        }
         complete_step();
         break;
       }
@@ -1197,6 +1283,8 @@ namespace adsim {
     // SolverData::RestartForNewStep).
     solver_data_.RestartForNewStep();
     solver_data_.BeginQuadratureStep();
+    end_direction_ = solver_data_.ArmEndCondition(step, user_data_);
+    if (step_index == 0) cycle_start_time_ = t_start;
 
     // Clear logs for this step ??
     step.ClearOutletConditions();
@@ -1204,7 +1292,11 @@ namespace adsim {
     // Log initial state
     Log(step, t_start, step_index, cycle_index);
     step_inventory_start_.clear();
-    if (solver_data_.QuadraturesActive()) step_inventory_start_ = ColumnInventory(user_data_);
+    step_energy_start_ = ColumnEnergy{};
+    if (solver_data_.QuadraturesActive()) {
+      step_inventory_start_ = ColumnInventory(user_data_);
+      step_energy_start_ = ColumnStoredEnergy(user_data_);
+    }
     
     status_.StepInitialised(t_start, t_final);
     return true;
@@ -1274,6 +1366,8 @@ namespace adsim {
   }
 
   void SolverData::Free() {
+    end_condition_armed_ = false;
+    restart_after_root_ = false;
     if (ida_mem_) {
       IDAFree(&ida_mem_);
       ida_mem_ = nullptr;
@@ -1655,7 +1749,8 @@ namespace adsim {
   }
 
   bool SolverData::RestartForNewStep() {
-    if (!ida_mem_ || GetNumSteps() == 0) return false;
+    if (!ida_mem_ || (GetNumSteps() == 0 && !restart_after_root_)) return false;
+    restart_after_root_ = false;
     void* ud = nullptr;
     if (IDAGetUserData(ida_mem_, &ud) != IDA_SUCCESS || !ud) return false;
     UserData& user_data = *static_cast<UserData*>(ud);
@@ -1684,6 +1779,82 @@ namespace adsim {
     }
     N_VDestroy(y_end);
     N_VDestroy(yp_end);
+    return true;
+  }
+
+  namespace {
+    // IDA root function of a step's end condition: g = p_end - p_target, with
+    // p_end the bed-end face pressure of the state at (t, y).
+    int EndPressureRootFn(sunrealtype /*t*/, N_Vector y, N_Vector yp, sunrealtype* g, void* ud) {
+      auto* user_data = static_cast<UserData*>(ud);
+      const Step* step = user_data ? user_data->state.CurrentStep() : nullptr;
+      if (!step) return -1;
+      Equations& state = user_data->state;
+      state.UnpackBanded(N_VGetArrayPointer(y), N_VGetArrayPointer(yp));
+      const StepEndCondition& end = step->end_condition_;
+      g[0] = SolverData::WatchedPressure(state, end) - end.pressure_.Get();
+      return std::isfinite(g[0]) ? 0 : 1;
+    }
+  }  // namespace
+
+  double SolverData::BedEndPressure(const Equations& state, BoundaryLocation location) {
+    const auto& P = state.pressure.var;
+    const size_t n = P.size();
+    if (n < 2) return n == 1 ? P[0] : std::numeric_limits<double>::quiet_NaN();
+    return location == BoundaryLocation::TOP ? 0.5 * (P[n - 1] + P[n - 2]) : 0.5 * (P[0] + P[1]);
+  }
+
+  double SolverData::EndCellPressure(const Equations& state, BoundaryLocation location) {
+    const auto& P = state.pressure.var;
+    const size_t n = P.size();
+    if (n < 3) return n == 0 ? std::numeric_limits<double>::quiet_NaN() : P[n / 2];
+    // The packed end cell, as the step-end pressures take it (no ghost, no
+    // void cell); without the index list, the cell next to the ghost.
+    const auto& packed = state.domain_vectors.bed_cell_indices;
+    int idx = location == BoundaryLocation::TOP ? static_cast<int>(n) - 2 : 1;
+    if (!packed.empty()) idx = location == BoundaryLocation::TOP ? packed.back() : packed.front();
+    if (idx < 0 || static_cast<size_t>(idx) >= n) return std::numeric_limits<double>::quiet_NaN();
+    return P[static_cast<size_t>(idx)];
+  }
+
+  double SolverData::WatchedPressure(const Equations& state, const StepEndCondition& end) {
+    return end.point_ == EndPressurePoint::END_CELL ? EndCellPressure(state, end.location_)
+                                                    : BedEndPressure(state, end.location_);
+  }
+
+  int SolverData::ArmEndCondition(const Step& step, UserData& user_data) {
+    if (!ida_mem_) return 0;
+    const StepEndCondition& end = step.end_condition_;
+    if (!end.Active()) {
+      if (end_condition_armed_) {
+        IDARootInit(ida_mem_, 0, nullptr);
+        end_condition_armed_ = false;
+      }
+      return 0;
+    }
+    int direction = 0;
+    switch (end.direction_) {
+      case EndPressureDirection::RISING: direction = 1; break;
+      case EndPressureDirection::FALLING: direction = -1; break;
+      case EndPressureDirection::AUTO:
+        direction = WatchedPressure(user_data.state, end) < end.pressure_.Get() ? 1 : -1;
+        break;
+    }
+    if (IDARootInit(ida_mem_, 1, EndPressureRootFn) != IDA_SUCCESS) return 0;
+    IDASetRootDirection(ida_mem_, &direction);
+    IDASetNoInactiveRootWarn(ida_mem_);
+    end_condition_armed_ = true;
+    return direction;
+  }
+
+  bool SolverData::StopAtRoot(double t_root) {
+    if (!ida_mem_) return false;
+    if (end_condition_armed_) {
+      IDARootInit(ida_mem_, 0, nullptr);
+      end_condition_armed_ = false;
+    }
+    if (ReInit(t_root) != IDA_SUCCESS) return false;
+    restart_after_root_ = true;
     return true;
   }
 
@@ -1856,6 +2027,7 @@ namespace adsim {
       fail_next_reseed_commit_for_testing_ = false;
 
       if (flag == IDA_SUCCESS) {
+        restart_after_root_ = false;  // the re-seed is a consistent start already
         state.UnpackBanded(N_VGetArrayPointer(y_), N_VGetArrayPointer(yp_));
       } else {
         // The live integrator is half re-initialised. Restart it from the

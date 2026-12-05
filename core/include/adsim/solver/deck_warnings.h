@@ -75,6 +75,24 @@ namespace adsim {
   // raises h above the plate value, so the model then under-predicts the heat
   // loss; the warning names the yang_vertical_cylinder kind, which holds at
   // any D/L. Not for an isothermal run.
+  // One warning when the fluid is a liquid and a heat transfer term uses a
+  // correlation (not a constant): the bed-to-wall heat transfer and the
+  // axial heat dispersion of each layer, and the particle heat transfer in
+  // LTNE. The correlations are fitted to gases; a liquid deck should give
+  // constants.
+  std::vector<std::string> LiquidCorrelationWarnings(const Bed& bed, const Fluid& fluid);
+
+  // One warning per step of a liquid deck that closes both bed ends and heats
+  // the bed: an active heating medium hotter than the initial temperature, an
+  // energy source of positive power, a fixed wall temperature above the
+  // initial temperature, or an exothermic heat of adsorption. A closed liquid
+  // keeps its molar volume, so its pressure rises by dP = (aP / bT) dT
+  // (about 5.7 bar/K for water at 25 degC); the warning gives the rate, and
+  // the rise for the medium or wall temperature when the step has one.
+  std::vector<std::string> LiquidClosedHeatingWarnings(const Cycle& cycle, const Bed& bed, const Fluid& fluid,
+                                                       const AdsorbentDirectory& adsorbents,
+                                                       const InitialConditions& ic);
+
   inline constexpr double kNaturalConvectionCheckDeltaT = 10.0;  // [K]
   std::vector<std::string> NaturalConvectionWarnings(const Bed& bed);
 
@@ -120,10 +138,11 @@ namespace adsim {
   std::vector<std::string> HeatOfAdsorptionWarnings(const AdsorbentDirectory& adsorbents, const Bed& bed,
                                                     const Fluid& fluid, double T_ref, double P_ref);
 
-  // Supersaturated gas at the start of a run (condensation is not modelled;
-  // see SUPERSATURATION in run_health.h): the relative saturation
-  // y_i P / p_sat,i(T) (RelativeSaturation) of every component that can
-  // condense at T, above 1, gives
+  // Supersaturated gas at the start of a run (see SUPERSATURATION in
+  // run_health.h): the relative saturation y_i P / p_sat,i(T)
+  // (RelativeSaturation) of every component that can condense at T and whose
+  // condensation is not modelled (condensation.holdup and
+  // condensation.wall_film off for it), above 1, gives
   // - one warning for the initial gas (initial.y at initial.pressure), at the
   //   initial temperature or, when the gas is not supersaturated there, at
   //   the initial wall temperature;

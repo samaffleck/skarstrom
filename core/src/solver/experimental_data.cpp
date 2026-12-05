@@ -8,6 +8,7 @@
 #include "adsim/solver/experimental_data.h"
 #include "adsim/solver/parameterisation.h"
 #include "adsim/math/unit_parser.h"
+#include "adsim/solver/kpi_history.h"
 #include "adsim/simulation.h"  // BulkVariableNames, ComponentVariableNames (in enum order)
 
 #include <charconv>
@@ -124,25 +125,10 @@ static bool parse_double(std::string_view sv, double& out) {
 
   namespace {
 
-    struct KpiField { const char* name; double KPIRecord::*field; const char* unit; };
-    // sensitivity::KPINames() with the SI unit of each.
-    constexpr KpiField kKpiFields[] = {
-      {"purity", &KPIRecord::purity, "mol/mol"},
-      {"recovery", &KPIRecord::recovery, "mol/mol"},
-      {"productivity_mass", &KPIRecord::productivity_mass, "kg/(kg*s)"},
-      {"productivity_volume", &KPIRecord::productivity_volume, "kg/(m3*s)"},
-      {"energy_consumption", &KPIRecord::energy_consumption, "J/kg"},
-      {"production_rate", &KPIRecord::production_rate, "mol/s"},
-      {"electrical_energy", &KPIRecord::electrical_energy, "J/kg"},
-      {"thermal_energy", &KPIRecord::thermal_energy, "J/kg"},
-      {"cooling_duty", &KPIRecord::cooling_duty, "J/kg"},
-    };
-
-    const KpiField* FindKpi(const std::string& name) {
-      for (const auto& k : kKpiFields)
-        if (name == k.name) return &k;
-      return nullptr;
-    }
+    // The SI unit of the space-time yield on each basis (KPIField, kpi_history.h).
+    constexpr const char* kSpaceTimeYield = "space_time_yield";
+    constexpr const char* kStyCatalystMass = "kg/(kg*s)";
+    constexpr const char* kStyBedVolume = "kg/(m3*s)";
 
     std::optional<size_t> IndexOf(const std::vector<std::string>& names, const std::string& name) {
       for (size_t i = 0; i < names.size(); ++i)
@@ -158,8 +144,24 @@ static bool parse_double(std::string_view sv, double& out) {
 
     std::vector<std::string> KpiNameList() {
       std::vector<std::string> out;
-      for (const auto& k : kKpiFields) out.emplace_back(k.name);
+      for (const auto& k : KPIFields()) out.emplace_back(k.name);
       return out;
+    }
+
+    // A y unit of `si_text`'s dimension (or `si_text` itself when it does not
+    // parse, as "-"). False + a message naming `variable` otherwise.
+    bool YUnitMatches(const std::string& y_unit, const UnitInfo& yu, const std::string& variable,
+                      const std::string& si_text, std::string& error) {
+      UnitInfo si;
+      if (ParseUnitExpression(si_text, si)) {
+        if (yu.dimension == si.dimension) return true;
+        error = "y unit '" + y_unit + "' is a " + DimensionName(yu.dimension) + "; '" + variable + "' is in " +
+                si_text + " (" + DimensionName(si.dimension) + ")";
+        return false;
+      }
+      if (y_unit == si_text) return true;
+      error = "'" + variable + "' is in " + si_text + "; give the y unit as that or leave it empty";
+      return false;
     }
 
     // "[Pa]" -> "Pa"
@@ -191,7 +193,7 @@ static bool parse_double(std::string_view sv, double& out) {
           return StripBrackets(GetComponentVariableUnits(static_cast<ComponentVariableType>(*i)));
         return {};
       case ObservableKind::Kpi:
-        if (const KpiField* k = FindKpi(b.variable)) return k->unit;
+        if (const KPIField* k = FindKPIField(b.variable)) return k->unit;
         return {};
       case ObservableKind::None:
         break;
@@ -230,7 +232,7 @@ static bool parse_double(std::string_view sv, double& out) {
         if (!has_component) return fail("the deck has no component '" + b.component + "'");
         break;
       case ObservableKind::Kpi:
-        if (!FindKpi(b.variable)) return fail("unknown KPI '" + b.variable + "'; one of: " + Join(KpiNameList()));
+        if (!FindKPIField(b.variable)) return fail("unknown KPI '" + b.variable + "'; one of: " + Join(KpiNameList()));
         if (!has_component) return fail("the deck has no component '" + b.component + "'");
         break;
       case ObservableKind::None:
@@ -257,16 +259,19 @@ static bool parse_double(std::string_view sv, double& out) {
     }
 
     if (!b.y_unit.empty()) {
-      UnitInfo yu, si;
+      UnitInfo yu;
       std::string err;
       if (!ParseUnitExpression(b.y_unit, yu, &err)) return fail("y unit '" + b.y_unit + "' does not parse: " + err);
-      const std::string si_text = ObservableSIUnit(b);
-      if (ParseUnitExpression(si_text, si)) {
-        if (!(yu.dimension == si.dimension))
-          return fail("y unit '" + b.y_unit + "' is a " + DimensionName(yu.dimension) + "; '" + b.variable +
-                      "' is in " + si_text + " (" + DimensionName(si.dimension) + ")");
-      } else if (b.y_unit != si_text) {
-        return fail("'" + b.variable + "' is in " + si_text + "; give the y unit as that or leave it empty");
+      if (b.kind == ObservableKind::Kpi && b.variable == kSpaceTimeYield) {
+        // The basis is the deck's (KPIConfig::reaction), not the binding's:
+        // either unit is accepted here, and SimulatedSeries checks it against
+        // the basis of the run's records.
+        std::string other;
+        if (!YUnitMatches(b.y_unit, yu, b.variable, kStyCatalystMass, err) &&
+            !YUnitMatches(b.y_unit, yu, b.variable, kStyBedVolume, other))
+          return fail(err + ", or in " + kStyBedVolume + " on the bed-volume basis");
+      } else if (!YUnitMatches(b.y_unit, yu, b.variable, ObservableSIUnit(b), err)) {
+        return fail(err);
       }
     }
     return true;
@@ -284,11 +289,21 @@ static bool parse_double(std::string_view sv, double& out) {
     auto to_data = [&](double si) { return (si - yu.offset) / yu.factor; };
 
     if (b.kind == ObservableKind::Kpi) {
-      const KpiField* k = FindKpi(b.variable);
+      const KPIField* k = FindKPIField(b.variable);
+      const bool sty = b.variable == kSpaceTimeYield;
       bool component_seen = false;
+      bool unit_checked = false;
       for (const auto& r : kpis) {
         if (r.component != b.component) continue;
         component_seen = true;
+        if (sty && !unit_checked && !r.space_time_yield_unit.empty()) {
+          // The basis of the run (kpi_history.h: "kg/(kg s)" or "kg/(m3 s)").
+          out.si_unit = r.space_time_yield_unit.find("m3") != std::string::npos ? kStyBedVolume : kStyCatalystMass;
+          std::string err;
+          if (!b.y_unit.empty() && !YUnitMatches(b.y_unit, yu, b.variable, out.si_unit, err))
+            throw std::invalid_argument("dataset '" + data.name + "': " + err);
+          unit_checked = true;
+        }
         const double v = r.*(k->field);
         if (!std::isfinite(v)) continue;
         out.x.push_back(static_cast<double>(r.cycle - b.cycle_offset));

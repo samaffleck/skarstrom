@@ -142,7 +142,8 @@ namespace adsim {
       q_scratch_.assign(qi_sat.begin(), qi_sat.end());
       for (int n = start; n <= end; ++n) {
         if (!(T[n] > 0.0) || !(P[n] > 0.0)) continue;
-        const double y_floor = c_floor * R * T[n] / P[n];
+        const double y_floor = state.IsLiquid() ? c_floor / state.equation_of_state.Concentration(P[n], T[n])
+                                                : c_floor * R * T[n] / P[n];
         if (yi[n] < y_floor) yi[n] = y_floor;
       }
       if (source_ && source_->mixing_rule_ == MixingRule::IAST) {
@@ -167,8 +168,9 @@ namespace adsim {
         // component's loading (null when the state has none: their dry form).
         const auto q_it = state.ads_concentration.find(ads_id);
         IsothermUpdateParams params(state.mole_fraction, state.eq_ads_concentration.at(ads_id),
-                                    state.solid_temperature.var, state.pressure.var, component, start, end, registry,
+                                    state.solid_temperature.var, IsothermPressureArgument(state, isotherm_), component, start, end, registry,
                                     q_it == state.ads_concentration.end() ? nullptr : &q_it->second);
+        params.eos = &state.equation_of_state;
         isotherm_->Update(params);
         std::swap(q_scratch_, qi_sat);   // q_scratch_ = q* at the floored state; qi_sat = the original, restored
       }
@@ -183,7 +185,9 @@ namespace adsim {
       if (evaluate && T[n] > 0.0 && P[n] > 0.0) {
         // Gas-phase concentration from the state itself (y P / R T), floored
         // like the isotherm evaluation above.
-        const double c = std::max(y_scratch_[n], 0.0) * P[n] / (R * T[n]);
+        const double c = state.IsLiquid()
+          ? state.equation_of_state.ConcentrationOf(P[n], T[n], std::max(y_scratch_[n], 0.0))
+          : std::max(y_scratch_[n], 0.0) * P[n] / (R * T[n]);
         const double c_eff = std::max(c, c_floor);
         const double denom = rho_p * q_scratch_[n];
         ratio = denom > 0.0 ? std::min(c_eff / denom, 1.0) : 1.0;
@@ -257,8 +261,9 @@ namespace adsim {
     }
     const auto q_it = state.ads_concentration.find(ads_id);
     IsothermUpdateParams params(state.mole_fraction, state.eq_ads_concentration.at(ads_id),
-                                state.solid_temperature.var, state.pressure.var, component, start, end, registry,
+                                state.solid_temperature.var, IsothermPressureArgument(state, isotherm_), component, start, end, registry,
                                 q_it == state.ads_concentration.end() ? nullptr : &q_it->second);
+    params.eos = &state.equation_of_state;
     isotherm_->Update(params);
     std::swap(out, qi_sat);  // out = the new q*; qi_sat = the original, restored
   }
@@ -285,7 +290,8 @@ namespace adsim {
     const double c_floor = std::max(concentration_floor_.Get(), 0.0);
     auto valid = [&](int n) { return T[n] > 0.0 && P[n] > 0.0; };
     auto floored = [&](int n) {
-      const double y_floor = c_floor * R * T[n] / P[n];
+      const double y_floor = state.IsLiquid() ? c_floor / state.equation_of_state.Concentration(P[n], T[n])
+                                                : c_floor * R * T[n] / P[n];
       return yi[n] < y_floor ? y_floor : yi[n];
     };
     y_scratch_.assign(yi.begin(), yi.end());
@@ -301,7 +307,7 @@ namespace adsim {
       if (!valid(n)) continue;
       const double y_eff = floored(n);
       const double y_pert = y_eff * (1.0 + h);
-      const double to_c = P[n] / (R * T[n]);
+      const double to_c = state.IsLiquid() ? state.equation_of_state.Concentration(P[n], T[n]) : P[n] / (R * T[n]);
       const double c_eff = y_eff * to_c;
       const double dc = (y_pert - y_eff) * to_c;
       double K = dc > 0.0 ? rho_p * (q_pert_[n] - q_base_[n]) / dc : 0.0;    // slope
@@ -707,7 +713,8 @@ namespace adsim {
       q_floor.assign(qi_sat.begin(), qi_sat.end());
       for (int n = start; n <= end; ++n) {
         if (!(T[n] > 0.0) || !(P[n] > 0.0)) continue;
-        const double y_floor = c_floor * R * T[n] / P[n];
+        const double y_floor = state.IsLiquid() ? c_floor / state.equation_of_state.Concentration(P[n], T[n])
+                                                : c_floor * R * T[n] / P[n];
         if (yi[n] < y_floor) yi[n] = y_floor;
       }
       if (source_ && source_->mixing_rule_ == MixingRule::IAST) {
@@ -728,8 +735,9 @@ namespace adsim {
       } else {
         const auto q_it = state.ads_concentration.find(ads_id);
         IsothermUpdateParams params(state.mole_fraction, state.eq_ads_concentration.at(ads_id),
-                                    state.solid_temperature.var, state.pressure.var, component, start, end, registry,
+                                    state.solid_temperature.var, IsothermPressureArgument(state, isotherm_), component, start, end, registry,
                                     q_it == state.ads_concentration.end() ? nullptr : &q_it->second);
+        params.eos = &state.equation_of_state;
         isotherm_->Update(params);
         std::swap(q_floor, qi_sat);   // q_floor = q* at the floored state; qi_sat = the original, restored
       }
@@ -742,7 +750,9 @@ namespace adsim {
       const double k_macro = c_ldf * Dmi_eff / (dp * dp);
       double ratio = 1.0;
       if (evaluate && T[n] > 0.0 && P[n] > 0.0) {
-        const double c = std::max(y_scratch_[n], 0.0) * P[n] / (R * T[n]);
+        const double c = state.IsLiquid()
+          ? state.equation_of_state.ConcentrationOf(P[n], T[n], std::max(y_scratch_[n], 0.0))
+          : std::max(y_scratch_[n], 0.0) * P[n] / (R * T[n]);
         const double c_eff = std::max(c, c_floor);
         const double denom = rho_p * q_floor[n];
         ratio = denom > 0.0 ? std::min(c_eff / denom, 1.0) : 1.0;
@@ -775,8 +785,9 @@ namespace adsim {
     }
     const auto q_it = state.ads_concentration.find(ads_id);
     IsothermUpdateParams params(state.mole_fraction, state.eq_ads_concentration.at(ads_id),
-                                state.solid_temperature.var, state.pressure.var, component, start, end, registry,
+                                state.solid_temperature.var, IsothermPressureArgument(state, isotherm_), component, start, end, registry,
                                 q_it == state.ads_concentration.end() ? nullptr : &q_it->second);
+    params.eos = &state.equation_of_state;
     isotherm_->Update(params);
     std::swap(out, qi_sat);  // out = the new q*; qi_sat = the original, restored
   }
@@ -805,7 +816,8 @@ namespace adsim {
     const double c_floor = std::max(concentration_floor_.Get(), 0.0);
     auto valid = [&](int n) { return T[n] > 0.0 && P[n] > 0.0; };
     auto floored = [&](int n) {
-      const double y_floor = c_floor * R * T[n] / P[n];
+      const double y_floor = state.IsLiquid() ? c_floor / state.equation_of_state.Concentration(P[n], T[n])
+                                                : c_floor * R * T[n] / P[n];
       return yi[n] < y_floor ? y_floor : yi[n];
     };
     y_scratch_.assign(yi.begin(), yi.end());
@@ -822,7 +834,7 @@ namespace adsim {
     for (int n = start; n <= end; ++n) {
       if (!valid(n)) continue;
       const double y_eff = floored(n);
-      const double to_c = P[n] / (R * T[n]);
+      const double to_c = state.IsLiquid() ? state.equation_of_state.Concentration(P[n], T[n]) : P[n] / (R * T[n]);
       const double c_eff = y_eff * to_c;
       double K = 0.0;
       if (slope) {

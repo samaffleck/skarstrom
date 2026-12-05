@@ -243,8 +243,8 @@ namespace adsim {
       /*hoa: DSL isosteric heat at feed loading, per iso_heat calc*/ 27028.0, 12896.0,
       /*p_h,p_i*/ 4.6, 0.7, /*t*/ 40.6, 87.5, 183.2, /*v_f*/ 0.5,
       /*targets*/ 95.1, 98.8, 97.8, 66.0,
-      /*tol pu_co2, pu_ch4, re_co2, re_ch4 [pp], pr_ch4 [rel]*/ 1.1, 0.097, 0.25, 5.6, 0.046
-      // measured (WENO, 120 cells): 0.445764, 0.046386, 0.198533, 3.794318 pp; 0.030865
+      /*tol pu_co2, pu_ch4, re_co2, re_ch4 [pp], pr_ch4 [rel]*/ 0.84, 1.3, 2.3, 0.28, 0.0088
+      // measured (0.19.1, WENO, 120 cells): 0.671998, 0.995141, 1.804270, 0.222584 pp; 0.005792
     };
     const FerreCase kNaY_W {
       "NaY(W)",
@@ -254,8 +254,8 @@ namespace adsim {
       31726.0, 16754.0,
       4.2, 0.7, 36.3, 64.2, 189.2, 0.5,
       95.0, 97.6, 95.9, 65.4,
-      /*tol pu_co2, pu_ch4, re_co2, re_ch4 [pp], pr_ch4 [rel]*/ 1.8, 0.65, 0.89, 7.6, 0.085
-      // measured (WENO, 120 cells): 1.304414, 0.539229, 0.561797, 5.627054 pp; 0.068116
+      /*tol pu_co2, pu_ch4, re_co2, re_ch4 [pp], pr_ch4 [rel]*/ 0.13, 2.1, 4.1, 1.9, 0.063
+      // measured (0.19.1, WENO, 120 cells): 0.077125, 1.635694, 3.214999, 1.455061 pp; 0.050197
     };
     const FerreCase k13X {
       "13X",
@@ -265,8 +265,8 @@ namespace adsim {
       20012.0, 10255.0,
       3.0, 0.4, 38.9, 91.9, 178.6, 0.3,
       95.0, 98.0, 95.9, 48.6,
-      /*tol pu_co2, pu_ch4, re_co2, re_ch4 [pp], pr_ch4 [rel]*/ 1.5, 0.076, 0.35, 5.7, 0.11
-      // measured (WENO, 120 cells): 1.331863, 0.025215, 0.283835, 4.985782 pp; 0.085822
+      /*tol pu_co2, pu_ch4, re_co2, re_ch4 [pp], pr_ch4 [rel]*/ 0.41, 2, 3.7, 2, 0.09
+      // measured (0.19.1, WENO, 120 cells): 0.326193, 1.540101, 2.911525, 1.525431 pp; 0.071675
     };
     const FerreCase kMIL160 {
       "MIL-160(Al)",
@@ -276,8 +276,8 @@ namespace adsim {
       22851.0, 8862.0,
       2.3, 0.3, 44.6, 109.3, 147.0, 0.4,
       95.0, 97.6, 94.1, 35.8,
-      /*tol pu_co2, pu_ch4, re_co2, re_ch4 [pp], pr_ch4 [rel]*/ 2.2, 1.4, 3.5, 13, 0.68
-      // measured (WENO, 120 cells): 2.119762, 0.772589, 2.2798, 11.426883 pp; 0.593224
+      /*tol pu_co2, pu_ch4, re_co2, re_ch4 [pp], pr_ch4 [rel]*/ 2.3, 4.9, 11, 18, 0.77
+      // measured (0.19.1, WENO, 120 cells): 1.790292, 3.894250, 8.626721, 14.346185 pp; 0.614168
     };
   } // namespace
 

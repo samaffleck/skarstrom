@@ -7,6 +7,7 @@
 #include "../pch.h"
 #include "adsim/objects/compressor.h"
 #include "adsim/math/constants.h"
+#include "adsim/objects/valve.h"
 
 // STL includes
 #include <iomanip>
@@ -104,7 +105,8 @@ namespace adsim {
     if (!use_pump_) return true;
 
     const double n = poly_index_;
-    if (!(n > 1.0) || !std::isfinite(n)) {
+    // The liquid pump has no polytropic work (its index is not used).
+    if (GetType() != PumpType::LIQUID_PUMP && (!(n > 1.0) || !std::isfinite(n))) {
       error_msg += "Pump polytropic index must be greater than 1 (got " + std::to_string(n) +
         "); the polytropic work n/(n-1) is undefined at n = 1. Use a value slightly above 1 "
         "(e.g. 1.001) for near-isothermal compression. ";
@@ -259,6 +261,12 @@ namespace adsim {
     return std::max(mol_flow, 0.0);
   }
 
+  double VacuumPump::SuctionVolumetricFlow(double P1, double power, double P2) const {
+    if (!use_pump_) return 0.0;
+    const double eff = efficiency_model_->CalculateEfficiency(P1);
+    return std::max(CompressorVolumetricFlowrate(eff, poly_index_, P1, P2, power), 0.0);
+  }
+
   double VacuumPump::CalculateOutletTemperature(double inlet_pressure, double inlet_temperature) const {
     assert(energy_eq_);
     EnergyModelParams params;
@@ -267,6 +275,28 @@ namespace adsim {
     params.P2 = discharge_pressure_;
     params.T1 = inlet_temperature;
     return energy_eq_->CalculateOutletTemperature(params);  
+  }
+
+  double LiquidPump::Power(double P_in, double P_out, double mol_flow, double T_in) const {
+    if (!use_pump_) return 0.0;
+    const double eff = SafeEfficiency(efficiency_model_->CalculateEfficiency(P_in));
+    const double Q = std::abs(mol_flow) * eos_.MolarVolume(P_in, T_in);   // [m3/s] at the suction state
+    const double dp = Valve::CheckValvePressureDrop(P_out - P_in);         // [Pa] >= 0, C1 at 0
+    return Q * dp / eff;
+  }
+
+  double LiquidPump::CalculatePower(double bed_pressure, double mol_flow, double T_in) const {
+    return bed_is_discharge_ ? Power(suction_pressure_, bed_pressure, mol_flow, T_in)
+                             : Power(bed_pressure, discharge_pressure_, mol_flow, T_in);
+  }
+
+  double LiquidPump::CalculateMolarFlow(double bed_pressure, double power, double T_in) const {
+    if (!use_pump_) return 0.0;
+    const double P_in = bed_is_discharge_ ? suction_pressure_.Get() : bed_pressure;
+    const double P_out = bed_is_discharge_ ? bed_pressure : discharge_pressure_.Get();
+    const double eff = SafeEfficiency(efficiency_model_->CalculateEfficiency(P_in));
+    const double dp = std::max(Valve::CheckValvePressureDrop(P_out - P_in), Valve::kCheckValveBand);
+    return std::max(power, 0.0) * eff / (dp * eos_.MolarVolume(P_in, T_in));
   }
 
 } // end adsim namespace
@@ -292,3 +322,5 @@ CEREAL_REGISTER_TYPE(adsim::Compressor)
 CEREAL_REGISTER_TYPE(adsim::VacuumPump)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IPump, adsim::Compressor)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IPump, adsim::VacuumPump)
+CEREAL_REGISTER_TYPE(adsim::LiquidPump)
+CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IPump, adsim::LiquidPump)

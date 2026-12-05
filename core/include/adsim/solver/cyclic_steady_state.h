@@ -78,6 +78,11 @@ namespace adsim {
     // mass-balance methods. state_tolerance is 0 when the state test is off.
     double state_change = 0.0;
     double state_tolerance = 0.0;
+    // On a deck with a step that ends on a pressure: the relative change of
+    // the step durations since the previous cycle (StepDurationChange), part
+    // of state_change (and, for Molar Profile, tested against the state
+    // tolerance). NaN on other decks.
+    double duration_change = std::numeric_limits<double>::quiet_NaN();
     // Consecutive cycles, ending at this one, on which the single-cycle test
     // passed (capped at required_cycles), and how many the rule needs.
     int passing_cycles = 0;
@@ -144,6 +149,12 @@ namespace adsim {
   //    still moving by a point or more. The state change is a norm, so it does
   //    not cross zero, and it measures the drift directly. state_tolerance_ = 0
   //    switches the state test off (the balance-only test of class version < 2).
+  //  * Steps that end on a pressure (StepEndCondition): their durations are
+  //    results of the state, so the cycle is at CSS only when they settle too.
+  //    The state change includes their relative change (StepDurationChange),
+  //    and Molar Profile tests it against state_tolerance_ (or its relative
+  //    tolerance when the state test is off). Decks without an end condition
+  //    are unaffected.
   //
   // The check is a pure function of the equation log, so it needs the last
   // CyclesToLog() cycles to be logged; the solver's logs keep at least that many.
@@ -208,7 +219,10 @@ namespace adsim {
     // (a negative state_change, meaning "not available", fails).
     static bool MassBalanceCyclePasses(double balance_error, double balance_tolerance,
                                        double state_change, double state_tolerance);
-    // The per-component balance skips a component whose inflow over the cycle
+    // The per-component balance divides each component's error by what the
+    // cycle supplied of it: its inflow plus what the reactions made (a product
+    // that enters only as a trace is measured against its production). It
+    // skips a component whose supply over the cycle
     // is negligible: below kNegligibleThroughputFraction times the moles of all
     // components fed in the cycle, or below kNegligibleThroughputAbsolute. Such
     // a component is not fed; its flows are round-off (an absent component takes
@@ -219,6 +233,15 @@ namespace adsim {
     static constexpr double kNegligibleThroughputFraction = 1e-12;
     static constexpr double kNegligibleThroughputAbsolute = 1e-30;  // mol
     static bool NegligibleThroughput(double component_moles_in, double total_moles_in);
+    // The same test for a trace component of a liquid deck, one with a
+    // reference mole fraction x_ref (SystemData::reference_mole_fraction):
+    // the threshold is the smaller of the rule above and trace_floor, the
+    // run-health cycle balance's trace floor (TraceBalanceFloor, kpi_history.h:
+    // 1e-6 x_ref times the moles of all components fed). A 1 ng/L solute
+    // (x_ref ~ 4e-17) is far below 1e-12 of the feed, but it is solved to its
+    // own scale, so its balance is tested. A trace_floor that is not a
+    // positive number gives the two-argument rule.
+    static bool NegligibleThroughput(double component_moles_in, double total_moles_in, double trace_floor);
     // Number of consecutive cycles ending at cycle_index (counting back to cycle
     // 0 at most) for which passes(c) is true, capped at `required`.
     static int TrailingPasses(int cycle_index, int required, const std::function<bool(int)>& passes);
@@ -262,9 +285,21 @@ namespace adsim {
     // round-off cannot dominate, floored at the solver's absolute tolerance on
     // loadings, 1e-8 mol/kg, so an inert bed's round-off loadings do not either),
     // the gas mole fractions (absolute) and the
-    // fluid, solid and wall temperatures (scaled by their RMS). Returns a
-    // negative value when either cycle is not in the log.
+    // fluid, solid and wall temperatures (scaled by their RMS). On a deck with
+    // a step that ends on a pressure (StepEndCondition), the step durations are
+    // results of the state, so the change also includes StepDurationChange: a
+    // cycle whose bed state settled but whose step lengths still move is not
+    // at CSS. Returns a negative value when either cycle is not in the log.
     static double EndOfCycleStateChange(const EquationLog& logger, int cycle_index);
+
+    // Relative cycle-to-cycle change of the step durations, on a deck with a
+    // step that ends on a pressure: max over the steps of
+    // |d_c - d_{c-1}| / d_{c-1}, each step's duration from its logged times
+    // (the first to the last row). Steps without an end condition keep their
+    // duration and add 0. Returns a negative value on a deck without end
+    // conditions (EquationLog::SystemData::measured_cycle_time is empty for
+    // the two cycles), or when either cycle is not in the log.
+    static double StepDurationChange(const EquationLog& logger, int cycle_index);
 
   private:
     CSSResult CheckProfileResult(const EquationLog& logger, int cycle_index);
@@ -382,7 +417,17 @@ namespace adsim {
   //    fails to reduce |F|. The jump is then G of the best iterate (one free
   //    plain cycle beyond it), through the same projection (clipping, mole
   //    fractions renormalised) and re-seed probe as the other methods.
-  //  * Solves start at cycle kNewtonFirstCycle. After a solve that did not
+  //  * A solve runs at most newton_max_cycles_ scratch cycles (default
+  //    kNewtonMaxCyclesPerSolve = 40): GMRES is cut short to leave one cycle
+  //    for the step, and the solve ends ("cycle limit") when fewer than two
+  //    are left. It counts as not converged.
+  //  * The first solve runs after cycle newton_first_cycle_ (default
+  //    kNewtonFirstCycle) at the earliest, and only once the natural
+  //    cycle-to-cycle change has fallen to newton_start_change_ (default
+  //    kNewtonStartChange = 0.05). Further out, Newton steps do not pay:
+  //    on Haghpanah 2013 Fig. 5 (change 0.26 after cycle 3) a solve took
+  //    39 cycles to bring |F| from 0.15 to 0.009 and forced the next solve
+  //    to the tighter reltol. After a solve that did not
   //    converge, Anderson runs for kNewtonCooldownCycles cycles before the
   //    next attempt. After one that did, the run continues with plain cycles
   //    and solves again only when the natural cycle-to-cycle change exceeds
@@ -454,6 +499,17 @@ namespace adsim {
     // of later solves run at settings.reltol times this (1: never tighter).
     // Not serialised.
     double newton_reltol_factor_ = kNewtonTightReltolFactor;
+    // Newton-Krylov: the first cycle (0-based) after which a solve may run.
+    // Not serialised.
+    int newton_first_cycle_ = kNewtonFirstCycle;
+    // Newton-Krylov: the first solve also waits until the natural
+    // cycle-to-cycle change (state-test norm) is at most this (0: no such
+    // rule). Not serialised.
+    double newton_start_change_ = kNewtonStartChange;
+    // Newton-Krylov: the most scratch cycles one solve may run, G(x0), the
+    // Krylov vectors and the line search together (0: no limit). Not
+    // serialised.
+    int newton_max_cycles_ = kNewtonMaxCyclesPerSolve;
 
     // Largest jump, in multiples of the last natural cycle-to-cycle step.
     static constexpr double kMaxStepMultiple = 20.0;
@@ -471,6 +527,8 @@ namespace adsim {
     static constexpr int kNewtonFirstCycle = 3;
     static constexpr int kNewtonMaxIterations = 8;
     static constexpr int kNewtonMaxKrylov = 30;
+    static constexpr int kNewtonMaxCyclesPerSolve = 40;
+    static constexpr double kNewtonStartChange = 0.05;
     static constexpr int kNewtonCooldownCycles = 5;
     static constexpr double kNewtonRetryFactor = 10.0;
     static constexpr double kNewtonTightReltolFactor = 0.01;
@@ -480,7 +538,17 @@ namespace adsim {
     // true when it has moved the extrapolable fields of state (the caller then
     // validates and commits the re-seed). note, when given, says why a full
     // window was skipped and what was fitted.
-    bool Accelerate(Equations& state, int cycle_index, AccelerationNote* note = nullptr);
+    //
+    // allow_jump = false records the cycle (the histories stay those of the
+    // natural trajectory) but makes no jump and no Newton-Krylov solve. The
+    // solver passes false when the cycle passed the CSS method's single-cycle
+    // test (CSSResult::passing_cycles > 0): the stopping rule is then counting
+    // consecutive quiet cycles, and the cycle after a jump compares its end
+    // state with the state before the jump, so it fails the test and the count
+    // starts again. A jump there cannot stop the run sooner than the natural
+    // cycles would (issue #466).
+    bool Accelerate(Equations& state, int cycle_index, AccelerationNote* note = nullptr,
+                    bool allow_jump = true);
 
     // Newton-Krylov: the cycle map for the next run (nullptr: none, then the
     // method behaves as Anderson). Not serialised.
@@ -492,12 +560,12 @@ namespace adsim {
     const std::map<int, NewtonKrylovRecord>& NewtonRecords() const { return newton_records_; }
 
   private:
-    bool AccelerateAitken(Equations& state, int cycle_index, AccelerationNote* note);
-    bool AccelerateAnderson(Equations& state, int cycle_index, AccelerationNote* note);
+    bool AccelerateAitken(Equations& state, int cycle_index, AccelerationNote* note, bool allow_jump);
+    bool AccelerateAnderson(Equations& state, int cycle_index, AccelerationNote* note, bool allow_jump);
     // Anderson's bookkeeping and jump without the new-run check;
     // allow_jump = false only records the pair.
     bool AndersonStep(Equations& state, int cycle_index, AccelerationNote* note, bool allow_jump);
-    bool AccelerateNewtonKrylov(Equations& state, int cycle_index, AccelerationNote* note);
+    bool AccelerateNewtonKrylov(Equations& state, int cycle_index, AccelerationNote* note, bool allow_jump);
     void ResetHistories();
 
     // Rolling history of natural end-of-cycle snapshots. Each snapshot holds one

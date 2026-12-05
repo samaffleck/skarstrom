@@ -213,6 +213,20 @@ namespace adsim {
     EXPECT_DOUBLE_EQ(GloverDamping({0.0, 1.0}, {-1.0, 0.0}), 1.0);       // already at zero: ignored
   }
 
+  // An entry within the floor of zero in the scaled norm (a component absent
+  // at the end of the cycle: y ~ 1e-11) is left to the projection's clipping.
+  // Without the floor it limited every step to alpha ~ 1e-7 and the solves on
+  // Haghpanah2013_Fig5Benchmark could not move (issue #466).
+  TEST(NewtonKrylov, GloverDampingIgnoresEntriesWithinTheFloorOfZero) {
+    const std::vector<double> x{1e-11, 1.0}, d{-1e-4, -0.5};
+    EXPECT_NEAR(GloverDamping(x, d), 5e-8, 1e-20);                      // the round-off entry rules
+    const std::vector<double> w{1.0, 1.0};
+    EXPECT_DOUBLE_EQ(GloverDamping(x, d, &w, 1e-5), 1.0);               // ignored; nothing else goes negative
+    EXPECT_DOUBLE_EQ(GloverDamping(x, {-1e-4, -4.0}, &w, 1e-5), 0.125);  // the others still limit
+    const std::vector<double> heavy{1e7, 1.0};                          // scaled, x0 is 1e-4 > floor
+    EXPECT_NEAR(GloverDamping(x, d, &heavy, 1e-5), 5e-8, 1e-20);
+  }
+
   // ---- the fixed-point solver on a synthetic cycle map ---------------------
 
   // G(x) = x* + J (x - x*) + c (x - x*)^2 (elementwise), with J symmetric,
@@ -277,6 +291,57 @@ namespace adsim {
     std::printf("\n");
   }
 
+  // The cap on the evaluations of G: GMRES is cut short to leave one
+  // evaluation for the step, the step is still taken, and the solve ends with
+  // "cycle limit" and its best iterate.
+  TEST(NewtonKrylov, CycleCapEndsTheSolveWithItsBestIterate) {
+    const int n = 20;
+    std::vector<double> xs(n), x0(n), mu(n);
+    for (int i = 0; i < n; ++i) {
+      xs[i] = 1.0 + 0.1 * i;
+      x0[i] = xs[i] + 0.05 * std::cos(1.7 * i);
+      mu[i] = 0.98 * i / (n - 1);  // 20 distinct multipliers: GMRES needs many vectors
+    }
+    int evaluations = 0;
+    auto map = [&](const std::vector<double>& x, std::vector<double>& gx) {
+      ++evaluations;
+      gx.resize(n);
+      for (int i = 0; i < n; ++i) gx[i] = xs[i] + mu[i] * (x[i] - xs[i]);
+      return true;
+    };
+    auto rms = [](const std::vector<double>& f) {
+      double s = 0.0;
+      for (double v : f) s += v * v;
+      return std::sqrt(s / static_cast<double>(f.size()));
+    };
+    FixedPointNewtonOptions options;
+    options.tolerance = 1e-12;
+    options.fd_relative_step = 1e-7;
+
+    const FixedPointNewtonResult free = SolveFixedPointNewtonKrylov(map, x0, std::vector<double>(n, 1.0), rms, {}, options);
+    ASSERT_GT(free.map_evaluations, 10);  // GUARD: the uncapped solve needs more than the cap
+
+    options.max_map_evaluations = 7;
+    evaluations = 0;
+    const FixedPointNewtonResult r = SolveFixedPointNewtonKrylov(map, x0, std::vector<double>(n, 1.0), rms, {}, options);
+    EXPECT_EQ(r.map_evaluations, evaluations);
+    EXPECT_LE(r.map_evaluations, 7);
+    EXPECT_FALSE(r.converged);
+    EXPECT_EQ(r.outcome, "cycle limit");
+    // G(x0), then steps of at most five Krylov vectors (one evaluation left
+    // for the trial step), each accepted without halving on this linear map.
+    ASSERT_FALSE(r.krylov_vectors.empty());
+    int krylov = 0;
+    for (int k : r.krylov_vectors) {
+      EXPECT_LE(k, 5);
+      krylov += k;
+    }
+    EXPECT_EQ(r.newton_iterations, static_cast<int>(r.krylov_vectors.size()));
+    EXPECT_EQ(r.map_evaluations, 1 + krylov + r.newton_iterations);
+    EXPECT_LT(r.residual, 0.5 * r.initial_residual);
+    EXPECT_DOUBLE_EQ(r.residual, r.residual_history.back());
+  }
+
   TEST(NewtonKrylov, FailedStepStopsTheSolve) {
     // A map whose iterates fail away from the start: the first Newton step
     // cannot be evaluated, so the solve stops with the start as its best.
@@ -334,6 +399,9 @@ namespace adsim {
     const int cost = r.cycles_run + ExtraCycles(sim);
     std::printf("  plain stop %d; Newton-Krylov stop %d, %d cycle equivalents\n", pr.css_cycle, r.css_cycle, cost);
     EXPECT_LT(r.css_cycle, pr.css_cycle);
+    // Live and scratch cycles together: no more than the plain run (measured
+    // 31 against 49 on Linux).
+    EXPECT_LE(cost, pr.cycles_run);
 
     // The run's CSS history carries the solve.
     bool found = false;
@@ -476,6 +544,7 @@ namespace adsim {
       plain.Data().cycle.number_of_cycles_ = 2000;
       const RunResult pr = plain.Run();
       ASSERT_TRUE(pr.css_reached) << deck << ": " << pr.message;
+      EXPECT_LE(cost, pr.cycles_run) << deck << ": Newton-Krylov (live and scratch cycles) costs more than plain cycles";
       const EndPoint plain_stop = Capture(plain);
       const int segment = std::max(100, pr.css_cycle + 1);
       const EndPoint mid = Continue(deck, plain_stop.state, segment);
@@ -497,12 +566,16 @@ namespace adsim {
   // Measured (cycle equivalents; plain cycles' move from the end, c state and
   // c KPIs against the reference, in eps): Perez 2019 A 35, 0.43, 0.43, 0.38
   // (plain stop 4.4, 1.2); Perez 2019 E 48, 3.5, 3.7, 3.4 (plain stop 36,
-  // 3.4); Nguyen 2023 X 218, 0.47. A solve stops at a residual r and leaves
-  // about r / (1 - mu) along the slowest mode, hence E's larger move. The bounds on cost and move are regression bounds from
-  // these measurements; c <= 100 and the drift <= 1.5 eps are CSSReference's.
-  TEST(NewtonKrylovCSSReference, Perez2019A) { CheckNewtonKrylov("Perez2019_A", true, 60, 50, 1.0); }
-  TEST(NewtonKrylovCSSReference, Perez2019E) { CheckNewtonKrylov("Perez2019_E", true, 80, 50, 10.0); }
-  TEST(NewtonKrylovCSSReference, Nguyen2023ExpX) { CheckNewtonKrylov("Nguyen2023_Exp_X", false, 300, 50, 2.0); }
+  // 3.4); Nguyen 2023 X 94 (129 before the start rule and the cycle cap),
+  // 0.52. A solve stops at a residual r and leaves about r / (1 - mu) along
+  // the slowest mode, hence E's larger move. The bounds on cost and move are
+  // regression bounds from these measurements; c <= 100 and the drift
+  // <= 1.5 eps are CSSReference's. With a reference, the cost must also be
+  // at most the plain run's cycles (48 and 164 cycles); Nguyen 2023 X's plain
+  // run takes 913 cycles (measured, not run here).
+  TEST(NewtonKrylovCSSReference, Perez2019A) { CheckNewtonKrylov("Perez2019_A", true, 45, 50, 1.0); }
+  TEST(NewtonKrylovCSSReference, Perez2019E) { CheckNewtonKrylov("Perez2019_E", true, 60, 50, 10.0); }
+  TEST(NewtonKrylovCSSReference, Nguyen2023ExpX) { CheckNewtonKrylov("Nguyen2023_Exp_X", false, 120, 50, 2.0); }
 
   // Below the integrator's noise floor at the deck's tolerance: with reltol
   // 1e-12, one solve takes the residual from 5e-3 to the floor the absolute
@@ -550,6 +623,7 @@ namespace adsim {
     sim.Data().settings.reltol = 1e-12;
     sim.Data().settings.acc_css.method_ = AccelerationMethod::NEWTON_KRYLOV;
     sim.Data().settings.acc_css.newton_tolerance_ = 1e-8;
+    sim.Data().settings.acc_css.newton_max_cycles_ = 0;  // the solve's convergence, not its cost: no cap
     sim.Data().cycle.number_of_cycles_ = 60;
     const RunResult r = sim.Run();
     ASSERT_TRUE(r.css_reached) << r.message;
@@ -588,6 +662,9 @@ namespace adsim {
   // ---- measurement helper (not run by default) ------------------------------
   // ADSIM_NK_DECK=<deck> [ADSIM_NK_RELTOL=r] [ADSIM_NK_METHOD=0..3] [ADSIM_NK_CELLS=n]
   // [ADSIM_NK_TOL=newton tolerance] [ADSIM_NK_FACTOR=tightened reltol factor] [ADSIM_NK_VERBOSE=1]
+  // [ADSIM_NK_FIRST=first cycle] [ADSIM_NK_START=start change] [ADSIM_NK_CAP=cycles per solve]
+  // [ADSIM_NK_HISTORY=1 (the state change of every cycle)] [ADSIM_NK_CYCLES=n (default 1000)]
+  // [ADSIM_NK_CSS_OFF=1 (no CSS check: a long reference run)]
   //   ./AdsorptionSimulatorTests --gtest_also_run_disabled_tests
   //   --gtest_filter=NewtonKrylovCSS.DISABLED_Measure
   TEST(NewtonKrylovCSS, DISABLED_Measure) {
@@ -599,19 +676,27 @@ namespace adsim {
     if (const char* rt = std::getenv("ADSIM_NK_RELTOL")) sim.Data().settings.reltol = std::atof(rt);
     if (const char* f = std::getenv("ADSIM_NK_FACTOR")) sim.Data().settings.acc_css.newton_reltol_factor_ = std::atof(f);
     if (const char* tol = std::getenv("ADSIM_NK_TOL")) sim.Data().settings.acc_css.newton_tolerance_ = std::atof(tol);
+    if (const char* fc = std::getenv("ADSIM_NK_FIRST")) sim.Data().settings.acc_css.newton_first_cycle_ = std::atoi(fc);
+    if (const char* sc = std::getenv("ADSIM_NK_START")) sim.Data().settings.acc_css.newton_start_change_ = std::atof(sc);
+    if (const char* cap = std::getenv("ADSIM_NK_CAP")) sim.Data().settings.acc_css.newton_max_cycles_ = std::atoi(cap);
+    if (std::getenv("ADSIM_NK_CSS_OFF")) sim.Data().settings.css.method_ = CSSMethod::NONE;
     if (const char* cells = std::getenv("ADSIM_NK_CELLS"))
       for (auto& layer : sim.Data().bed.layers_.layers_) layer.domain_.n_cells = std::atoi(cells);
-    sim.Data().cycle.number_of_cycles_ = 1000;
+    const char* cycles = std::getenv("ADSIM_NK_CYCLES");
+    sim.Data().cycle.number_of_cycles_ = cycles ? std::atoi(cycles) : 1000;
     RunOptions options;
     options.log_level = LogLevel::MEDIUM;
     if (std::getenv("ADSIM_NK_VERBOSE"))
       options.on_message = [](LogLevel, const std::string& m) { std::printf("%s\n", m.c_str()); };
     const RunResult r = sim.Run(options);
+    if (std::getenv("ADSIM_NK_HISTORY"))
+      for (const auto& c : sim.CSSHistory())
+        std::printf("  cycle %d state change %.3e rate %.4f\n", c.cycle, c.state_change, c.convergence_rate);
     PrintSolves(deck, sim);
     std::printf("  %s: %s, stop %d, cycles run %d, extra %d, wall %.1f s\n", deck, r.message.c_str(), r.css_cycle,
                 r.cycles_run, ExtraCycles(sim), r.wall_time_s);
     for (const auto& k : sim.KPIs(-1))
-      std::printf("  %s purity %.8f recovery %.8f\n", k.component.c_str(), k.purity, k.recovery);
+      std::printf("  %s purity %.9f recovery %.9f\n", k.component.c_str(), k.purity, k.recovery);
   }
 
 }  // namespace adsim

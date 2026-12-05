@@ -99,7 +99,7 @@ The other symbols are those of the LTE equation. How the terms are shared betwee
 
 - **Gas**: the whole gas hold-up $\epsilon_t \rho_g C_{p,g}$ (the gas in the particle pores included), the convection, the pressure work $\epsilon_t\thinspace\partial P/\partial t$ and the step energy source $Q_e$: an [energy source](#energy-source-heating-cooling) heats the gas only.
 - **Solid**: the solid and adsorbed-phase heat capacity, the heat of adsorption, evaluated at $T_s$ ([below](#heat-of-adsorption-convention)), and the [heat of reaction](#heat-of-reaction), released on the catalyst.
-- **Shared**: the bed-to-wall exchange, the gas taking the share $g$ and the solid $1 - g$; the internal heat exchanger, the gas taking the share $\epsilon_b$ and the solid $1 - \epsilon_b$. In a structured layer the exchanger's gas share is the open frontal area $\phi$, although the gas takes no part of the wall exchange there.
+- **Shared**: the bed-to-wall exchange, the gas taking the share $g$ and the solid $1 - g$; the internal heat exchanger, split in the same way ($g = \epsilon_b$ in a packed layer; in a structured layer $g = 0$, so the solid takes all of the wall exchange and all of the exchanger heat).
 
 The gas equation's $\lambda$ is the layer's axial thermal conductivity model. In a packed layer the solid has no conduction term, so the whole of $\lambda$ sits in the gas equation; with Yagi and Kunii that includes their stagnant term, which describes conduction through the packing. In a structured layer the channel conduction model splits the conduction between the gas and the solid (below).
 
@@ -122,14 +122,21 @@ The stored value is positive for exothermic adsorption; [Matching Another Model]
 | Convention | Stored value | $\Delta H_i^{\mathrm{eff}}$ | Used by |
 |---|---|---|---|
 | `isosteric` (default) | isosteric heat $q_{st} = -\Delta H_{ads}$ (positive) | $\Delta H_i$ | Casas & Mazzotti, Ruthven |
-| `internal_energy` | internal-energy form | $\Delta H_i - C_{pa,i}\thinspace T$ | Haghpanah 2013, Ward & Pini |
+| `internal_energy` | the heat of an energy balance that gives the gas $C_{p,i} T$ and the adsorbed phase $C_{pa,i} T - \Delta H_i$ | $\Delta H_i + (C_{p,i} - C_{pa,i})\thinspace T$ | Haghpanah 2013, Ward & Pini |
 | `isosteric_rt` | $-\Delta U_i$, the internal energy of adsorption | $\Delta H_i + R\thinspace T$ | Yancy-Caballero 2020 (PEESEgroup PSA) |
 | `isosteric_rt_sensible` | $-\Delta U_i$ | $\Delta H_i + R\thinspace T + (\tilde{C}_{p,g} - C_{pa,i})\thinspace T$ | Ward & Pini 2022 (Eq. A4) |
 
-$T$ is the temperature of the adsorbed phase: the bed temperature in LTE, the solid temperature in LTNE. $\tilde{C}_{p,g} = \sum_j y_j M_j C_{p,j}$ is the molar heat capacity of the gas mixture in the cell, so the `isosteric_rt_sensible` term depends on the local composition: it is zero where the gas's molar heat capacity equals the adsorbed component's (e.g. pure CO₂ with $C_{pa} = C_{p,g}$) and negative in a light carrier gas such as helium. It is the term that Ward & Pini's energy balance (Eq. A4) carries by writing the gas enthalpy as $\omega_g C_{p,g} T$; for CO₂ in helium with their constant 840 J/(kg K) it is $-33.6\thinspace(1 - y_{\mathrm{CO_2}})\thinspace T$ J/mol, up to about 10 kJ/mol in helium.
+$T$ is the temperature of the adsorbed phase: the bed temperature in LTE, the solid temperature in LTNE. $C_{p,i}$ is the component's molar heat capacity in the fluid phase (its gas value; on a liquid, the solvent's $C_{p,L}$) and $C_{pa,i}$ its adsorbed-phase molar heat capacity. Haghpanah et al. (2013, Eq. A.8) write a term $-C_{pa}\thinspace T\thinspace\sum \partial q/\partial t$; their gas balance carries the matching $+C_{p,g}\thinspace T\thinspace\sum \partial q/\partial t$ through $\partial P/\partial t$, so a mole adsorbed releases $\Delta H + (C_{p,g} - C_{pa})\thinspace T$. The gas balance here is in temperature form and takes no term for the moles that adsorb, so this is the whole source. With $C_{pa,i} = C_{p,i}$, the usual choice of those papers, `internal_energy` gives the same result as `isosteric`.
 
-!!! note "New in 0.19"
-    The convention `isosteric_rt_sensible`. With `isosteric_rt`, the isosteric heat follows the ideal-gas relation $q_{st} = -\Delta U + RT$ at the local temperature, where a constant `isosteric` value fixes it at one temperature. For CO₂ on 13X at 313–363 K the two differ by $R\thinspace\Delta T \approx 0.4$ kJ/mol, about 1 %.
+$\tilde{C}_{p,g} = \sum_j y_j M_j C_{p,j}$ is the molar heat capacity of the gas mixture in the cell, so the `isosteric_rt_sensible` term depends on the local composition: it is zero where the gas's molar heat capacity equals the adsorbed component's (e.g. pure CO₂ with $C_{pa} = C_{p,g}$) and negative in a light carrier gas such as helium. It is the term that Ward & Pini's energy balance (Eq. A4) carries by writing the gas enthalpy as $\omega_g C_{p,g} T$; for CO₂ in helium with their constant 840 J/(kg K) it is $-33.6\thinspace(1 - y_{\mathrm{CO_2}})\thinspace T$ J/mol, up to about 10 kJ/mol in helium.
+
+!!! note "Changed in 0.19.1"
+    `internal_energy` released $\Delta H_i - C_{pa,i}\thinspace T$ before 0.19. That counted the adsorbed-phase term without its gas-side partner, about 9 kJ/mol too little heat at 300 K with $C_{pa} = 30.7$ J/(mol K): with $\Delta H = 0$ and $C_{pa} = C_p$ an adiabatic breakthrough cooled the bed by about 90 K, and the CO₂ front of the Haghpanah et al. (2013) Sect. 5 breakthrough came about 70 s late (606 s against 533 s). The verification test `InternalEnergyConvention.*` checks the new form.
+
+!!! note "New in 0.19.1"
+    The convention `isosteric_rt_sensible`.
+
+With `isosteric_rt`, the isosteric heat follows the ideal-gas relation $q_{st} = -\Delta U + RT$ at the local temperature, where a constant `isosteric` value fixes it at one temperature. For CO₂ on 13X at 313–363 K the two differ by $R\thinspace\Delta T \approx 0.4$ kJ/mol, about 1 %.
 
 ## Heat of adsorption from the isotherm
 
@@ -209,6 +216,80 @@ The sign convention is the opposite of the heat of adsorption's: an exothermic r
 - **Constant**: $\Delta H_r = \Delta H_{ref}$.
 
 Under LTE $Q_r$ enters the single energy equation; under LTNE it is released on the catalyst, in the solid equation. $Q_r$ is 0 in a void region and in an isothermal run.
+
+## Condensation on the solid (liquid hold-up)
+
+!!! note "New in 0.19"
+    The heat of the liquid hold-up on the solid. Not validated against measured in-bed condensation.
+
+When a component condenses on the solid ([Condensation on the solid](mass-balance.md#condensation-on-the-solid-liquid-hold-up)), the hold-up $L$ [mol per m³ of bed] adds its heat capacity to the bed and releases its latent heat there. The liquid has the [wall film](wall-energy-balance.md#liquid-film-on-the-inner-wall)'s enthalpy, $h_v(T_s) - \Delta h_v(T_s)$, at the solid temperature $T_s$.
+
+**LTE** (one temperature $T = T_s$). The bed heat capacity of the [LTE balance](#local-thermal-equilibrium-lte) and its source become
+
+$$
+C_{bed} \to C_{bed} + L\,C_{p,L}(T), \qquad S_e \to S_e + \Delta h_v(T)\,\frac{\partial L}{\partial t}
+$$
+
+**LTNE.** The hold-up sits on the solid: the [solid balance](#local-thermal-non-equilibrium-ltne) takes
+
+$$
+C_{solid} \to C_{solid} + L\,C_{p,L}(T_s), \qquad S_e \to S_e + \left[\Delta h_v(T_s) + \int_{T_s}^{T_g} C_{p,v}\,dT\right]\frac{\partial L}{\partial t}
+$$
+
+The integral is the vapour's sensible heat between the gas temperature, at which it leaves the gas, and the solid temperature, at which it condenses. The gas balance takes no term: it is in temperature form, and a sink at the gas temperature leaves it unchanged (as for the wall film, [Liquid film on the inner wall](wall-energy-balance.md#liquid-film-on-the-inner-wall)).
+
+$\Delta h_v(T) = R T^2\,\mathrm{d}\ln p_{sat}/\mathrm{d}T$ is the latent heat on the vapour-pressure curve that sets the saturation (Clausius–Clapeyron, `LatentHeatOfVaporisation`), so the condensation equilibrium and its heat agree; it is 0 at and above the critical temperature. $C_{p,L}$ is the heat capacity of the saturated liquid (`LiquidHeatCapacity`, [liquid properties](equation-of-state.md#liquid-properties-and-latent-heat)). Evaporation is the same term with $\partial L/\partial t < 0$: it cools the bed. The energy of the gas, the solid and the hold-up is conserved; the verification test `test_liquid_holdup.cpp` checks it to $2\times10^{-3}$ of the latent heat, and that a rigid closed cell warms by $(C_{bed} + L C_{p,L})\,\mathrm{d}T = (\Delta h_v - R T)\,\mathrm{d}n$ to first order.
+
+| Symbol | Description | Unit |
+|--------|-------------|------|
+| $L$ | Liquid hold-up on the solid, per m³ of bed | mol m⁻³ |
+| $C_{p,L}$ | Heat capacity of the saturated liquid at $T_s$ | J mol⁻¹ K⁻¹ |
+| $\Delta h_v$ | Latent heat of vaporisation at $T_s$ | J mol⁻¹ |
+| $C_{p,v}$ | Ideal-gas heat capacity of the vapour | J mol⁻¹ K⁻¹ |
+
+In an [isothermal run](#isothermal-mode) the hold-up still takes and gives back moles, at the isothermal temperature, with no energy terms.
+
+## Cycle energy balance
+
+!!! note "New in 0.19"
+    The cycle energy balance: the KPI fields `energy_balance_error`, `trapezoid_energy_balance_error`, `energy_in`, `energy_out`, `heat_exchanged`, `energy_conversion` and `energy_stored_change`, and the run-health check `ENERGY_BALANCE`.
+
+After every cycle the engine closes the energy balance of the column, beside the [cycle mole balance](performance-metrics.md#how-the-kpis-are-integrated-and-the-mole-balance). The control volume is the bed plus the wall. The closure is
+
+$$
+e = \frac{H_{in} - H_{out} + Q + C - \Delta E}{S}
+$$
+
+| Term | What it is |
+|---|---|
+| $H_{in}$, $H_{out}$ | Enthalpy that the endpoints carry into and out of the bed over the cycle, $\int \sum_c \dot n_c\,[h_c(T) - h_c(T_{ref})]\,dt$, at the stream-side temperature of each endpoint (the inlet temperature after any compressor; the bed-end temperature at an outlet), with the component flows that the mole balance uses and the gas heat capacity of the energy balance ([Equation of State](equation-of-state.md#gas-heat-capacity)) |
+| $Q$ | Heat into the column: the step [energy sources](#energy-source-heating-cooling), the heating medium's [jacket](wall-energy-balance.md#heating-medium-jacket) and [internal exchanger](wall-energy-balance.md#internal-heat-exchanger), the surroundings through the wall's outer face, and conduction through the wall's two end faces (zero for the zero-flux end condition) |
+| $C$ | Conversions inside the column: the heat of adsorption released, $\sum_k \rho_{b,k} \sum_i \Delta H^{\mathrm{eff}}_{k,i}\,\partial q_{k,i}/\partial t$, and the heat of condensation released on the solid and on the wall (the model's own source terms, so the [convention](#heat-of-adsorption-convention) and the [heat mode](#heat-of-adsorption-from-the-isotherm) match), plus the sensible enthalpy that the moles carry when they leave the gas at its temperature and join the adsorbed phase or the liquid at theirs |
+| $\Delta E$ | Change over the cycle of the energy stored in the gas, $\epsilon_t (\sum_c c_c [h_c(T) - h_c(T_{ref})] - P)$; the solid, $\rho_b C_{p,s}(T_s - T_{ref})$; the adsorbed phase, $\sum_k \rho_{b,k} \sum_i q_{k,i} \int_{T_{ref}}^{T_s} C_{pa,i}\,dT$; the wall, $\rho_w C_{p,w}(T_w - T_{ref})$; and the liquid hold-up and wall film, $L \int_{T_{ref}}^{T} C_{p,L}\,dT$ |
+| $S$ | The scale: the gross endpoint enthalpy $\int \sum_c \lvert \dot n_c \rvert\,\lvert h_c - h_{c,ref}\rvert\,dt$, plus the gross heat (the magnitudes, cell by cell, of every heat and conversion term), plus $\lvert \Delta E \rvert$ |
+
+$T_{ref}$ is 298.15 K. Any fixed value gives the same closure once the moles close, because every term that depends on it is a multiple of a change of moles; the gross enthalpy in the scale does depend on it. The error is NaN when the scale is round-off (below $10^{-12}$ of the stored energy).
+
+The integrals are KPI quadratures, integrated by the solver alongside the solution ([Performance Metrics](performance-metrics.md#how-the-kpis-are-integrated-and-the-mole-balance)). `trapezoid_energy_balance_error` takes the endpoint enthalpy from the trapezoid over the logged endpoint samples instead; the heat and conversion terms are quadratures in both.
+
+**What it measures.** The energy balances above are solved in temperature form: the convection is $u \rho_g C_{p,g}\,\partial T/\partial z$, discretised as $\rho_g C_{p,g} \bar u\,(T_{e} - T_{w})$ with the cell's own $\rho_g C_{p,g}$, not as the difference of conservative enthalpy fluxes. For the continuous equations the closure is exact; for the discretised ones it is not. The closure therefore measures how far the discretised balances are from conserving energy. A closed bed closes to the integrator's accuracy (below $10^{-8}$ in the verification tests, with adsorption, LTNE, a wall, a jacket, the surroundings and condensation on the solid or the wall). A temperature front that moves through the bed opens it in proportion to the cell width: nitrogen fed 50 K above the bed temperature gives $-3.0 \times 10^{-2}$ on 10 cells, $-9.9 \times 10^{-3}$ on 40 and $-2.8 \times 10^{-3}$ on 160. A heat source that the closure does not see keeps it open whatever the grid; the [run-health check](run-health.md#energy_balance) `ENERGY_BALANCE` looks for that.
+
+**Not covered.**
+
+- An [isothermal run](#isothermal-mode) has no energy balance: the error is NaN.
+- A deck with [reactions](reactions.md) is NaN: the heat of reaction needs the formation enthalpies of the components, which the closure does not have.
+- The species dispersive fluxes carry no enthalpy in the energy balances; the closure sees that approximation as part of its error.
+
+The fields are on every KPI record of the cycle (the same value for each tracked component) in `sim.kpis()`, `kpi_table()` and the CLI's `--json` output, and the error is in `sim.run_health().cycles` (`energy_balance_error`) for every deck, tracked components or not. In C++, `ComputeCycleEnergyBalance` (adsim/solver/kpi_history.h) gives the terms in more detail (energy sources, medium, surroundings, wall ends, adsorption, condensation), and `BoundaryLog::GetStepBalance` the terms of each step (`StepBalance`, adsim/solver/kpi_quadrature.h).
+
+```python
+import skarstrom
+sim = skarstrom.examples.Perez2019_A.load()
+sim.run(cycles=2)
+k = sim.kpis()[0]
+print(k.energy_balance_error, k.energy_in, k.energy_out, k.heat_exchanged, k.energy_conversion, k.energy_stored_change)
+print([c.energy_balance_error for c in sim.run_health().cycles])
+```
 
 ## Isothermal mode
 

@@ -12,6 +12,7 @@
 #include "adsim/solver/cycle.h"
 #include "adsim/objects/reactor.h"
 #include "adsim/objects/user_data.h"
+#include "adsim/math/constants.h"
 
 #include <filesystem>
 #include <fstream>
@@ -54,8 +55,12 @@ namespace adsim {
     Clear();
 
     domain = state.domain_vectors;
+    eos_ = fluid.EquationOfStateForRun();
     non_local_ = bed.equations_.thermal_equilibrium_mode_ == ThermalEquilibriumMode::NON_LOCAL;
     per_adsorbent_ = HasMixedCell(domain);
+    mass_series_molar_mass_.clear();
+    if (fluid.IsLiquid())
+      for (const auto& c : fluid.components_) mass_series_molar_mass_[c] = fluid.ComponentMolarMass(c);
 
     // Adsorbent labels for the per-adsorbent series: the name, with " #<id>"
     // when another adsorbent has the same name.
@@ -91,6 +96,9 @@ namespace adsim {
       sys_data.step_list_.emplace_back(step.step_name_);
     }
     sys_data.total_cycle_time = cycle.GetCycleTime();
+    sys_data.measured_cycle_time.clear();
+    sys_data.reference_mole_fraction = state.trace_reference_mole_fraction;
+    sys_data.reference_loading = state.trace_reference_loading;
   }
 
   MediumHeatFlow HeatingMediumHeatFlow(const Equations& state, double time_in_step, bool non_local) {
@@ -121,18 +129,19 @@ namespace adsim {
     }
 
     // The internal exchanger: the same term as the bed balances
-    // (UpdateTemperature, and under LTNE UpdateFluidTemperature with the eb
-    // share and UpdateSolidTemperature with the 1 - eb share), bed cells only.
+    // (UpdateTemperature, and under LTNE UpdateFluidTemperature with the
+    // wall_gas_share and UpdateSolidTemperature with the rest: eb / 1 - eb in
+    // a packed bed, all to the solid in a structured layer), bed cells only.
     const double ua = medium->ExchangerConductance();
     if (ua > 0.0) {
       const auto& T = state.fluid_temperature.var;
       const auto& Ts = state.solid_temperature.var;
       const auto& dV = state.domain_vectors.volume;
-      const auto& eb = state.domain_vectors.eb;
-      const size_t m = std::min({T.size(), dV.size(), eb.size(), non_local ? Ts.size() : T.size()});
+      const auto& g = state.domain_vectors.wall_gas_share;
+      const size_t m = std::min({T.size(), dV.size(), g.size(), non_local ? Ts.size() : T.size()});
       for (size_t i = 1; i + 1 < m; ++i) {
         if (i < is_void.size() && is_void[i]) continue;
-        const double dT = non_local ? eb[i] * (T_m - T[i]) + (1.0 - eb[i]) * (T_m - Ts[i]) : T_m - T[i];
+        const double dT = non_local ? g[i] * (T_m - T[i]) + (1.0 - g[i]) * (T_m - Ts[i]) : T_m - T[i];
         const double q = ua * dV[i] * dT;
         if (q > 0.0) { flow.in += q; flow.exchanger_in += q; }
         else { flow.out -= q; flow.exchanger_out -= q; }
@@ -215,6 +224,32 @@ namespace adsim {
           reaction_prev_rate_[component] = rate;
         }
       }
+      // The flux through the two bed faces, integrated the same way (the
+      // mass-balance CSS tests read it; see FaceFluxIntegrals).
+      {
+        std::map<std::string, const std::vector<double>*> y;
+        for (const auto& [component, eq] : state.mole_fraction) y.emplace(component, &eq.var);
+        const BoundaryLocation ends[2] = {BoundaryLocation::BOTTOM, BoundaryLocation::TOP};
+        for (int end = 0; end < 2; ++end) {
+          FaceFlux flux = FaceFluxAt(state.pressure.var, state.fluid_temperature.var, state.velocity.var, y, eos_,
+                                     ends[end]);
+          FaceFluxIntegrals& integral = sim_log.face_flux;
+          if (!is_new_step) {
+            const double dt = t - medium_prev_t_;
+            const FaceFlux& prev = face_prev_[end];
+            integral.total[end] += 0.5 * (flux.total + prev.total) * dt;
+            for (const auto& [component, f] : flux.component) {
+              const auto p = prev.component.find(component);
+              integral.component[end][component] += 0.5 * (f + (p == prev.component.end() ? 0.0 : p->second)) * dt;
+            }
+          } else {
+            integral.total[end] = 0.0;
+            integral.component[end].clear();
+            for (const auto& [component, f] : flux.component) integral.component[end][component] = 0.0;
+          }
+          face_prev_[end] = std::move(flux);
+        }
+      }
       medium_prev_t_ = t;
       medium_prev_flow_ = flow;
     }
@@ -287,6 +322,11 @@ namespace adsim {
     log_comp_var(ComponentVariableType::MOLECULAR_DIFFUSION, state.molecular_diffusion);
     log_comp_var(ComponentVariableType::COMPONENT_MASS_SOURCE, state.component_mass_source);
     log_comp_var(ComponentVariableType::COMPONENT_ENERGY_SOURCE, state.component_energy_source);
+
+    // The wall liquid film (only when a component condenses on the wall).
+    if (state.HasWallFilm()) log_var(VariableType::WALL_LIQUID_FILM, state.wall_liquid_film.var);
+    // The liquid hold-up on the solid (only when a component condenses on it).
+    if (state.HasLiquidHoldup()) log_var(VariableType::LIQUID_HOLDUP, state.liquid_holdup.var);
 
     // Reactions: the heat, each component's source and each reaction's rate
     // on each solid (only for a deck with reactions).
@@ -396,6 +436,33 @@ namespace adsim {
       }
     }
 
+    // Liquid decks: the mass concentration and the mass loading of each
+    // component (the molar series times M_i).
+    if (!mass_series_molar_mass_.empty()) {
+      auto log_mass = [&](ComponentVariableType type, const std::string& component, Var1D values) {
+        auto& entry = sim_log.component_variables[component][type];
+        if (entry.values.empty()) {
+          entry.variable_name = component + " " + ComponentVariableTypeList[static_cast<size_t>(type)];
+          entry.units = GetComponentVariableUnits(type);
+          entry.step_name = step_name;
+        }
+        entry.values.push_back(std::move(values));
+      };
+      for (const auto& [component, eq] : state.mole_fraction) {
+        auto mm = mass_series_molar_mass_.find(component);
+        const double M = mm == mass_series_molar_mass_.end() ? 0.0 : mm->second;
+        auto c = state.molar_concentration.find(component);
+        if (c != state.molar_concentration.end()) {
+          Var1D row = CopyRow(c->second.var);
+          for (auto& v : row) v *= M;
+          log_mass(ComponentVariableType::MASS_CONCENTRATION, component, std::move(row));
+        }
+        Var1D q = aggregate_per_component(state.ads_concentration, component);
+        for (auto& v : q) v *= M;
+        log_mass(ComponentVariableType::MASS_LOADING, component, std::move(q));
+      }
+    }
+
     // Per-adsorbent series: in a bed where some cell holds more than one solid,
     // each solid's own loading [per kg of that solid] beside the aggregate, 0
     // in the cells without it and the ghost cells mirroring the first and last
@@ -461,9 +528,6 @@ namespace adsim {
   // the per-stream logs that feed the KPIs are not affected.
   void EquationLog::ThinIfOverBudget(Log& log) {
     auto& sd = log.step_data;
-    const std::size_t call = sd.calls++;  // index of the row LogState just appended
-    if (max_bytes_per_step_ == 0) return;
-
     auto for_each_series = [&](auto&& f) {
       for (auto& [type, data] : log.variables) f(data.values);
       for (auto& [component, vars] : log.component_variables)
@@ -480,7 +544,6 @@ namespace adsim {
       sd.row_bytes = doubles * sizeof(double);
     }
 
-    // Drop the previous provisional row (second to last): the new row replaces it.
     auto erase_at = [&](std::size_t i) {
       sd.times.erase(sd.times.begin() + static_cast<std::ptrdiff_t>(i));
       for_each_series([&](auto& values) {
@@ -489,8 +552,40 @@ namespace adsim {
         values.erase(values.begin() + static_cast<std::ptrdiff_t>(i));
       });
     };
-    if (sd.last_provisional && sd.times.size() >= 2) erase_at(sd.times.size() - 2);
-    sd.last_provisional = sd.stride > 1 && call % sd.stride != 0;
+
+    // The time grid (thinning on only; min_row_interval_ > 0): the rows
+    // between two due rows are kept only while they are the newest
+    // (provisional), each replaced by the next. The first row of a step is
+    // always kept, and so is the newest, so the step's start and end states
+    // are exact.
+    const double t = sd.times.back();
+    bool replaced = false;
+    if (sd.grid_provisional && sd.times.size() >= 2) {
+      erase_at(sd.times.size() - 2);
+      replaced = true;
+    }
+    // A row is due once it is half the row interval after the last kept row,
+    // or, when that is shorter, kRowGridGeometricRatio times the last kept
+    // row's time since the step start: early in the step that spacing is the
+    // finer one, so the step-start transient keeps geometrically spaced rows.
+    const double since_start = sd.grid_last_kept - sd.times.front();
+    const double gap = std::min(0.5 * min_row_interval_, kRowGridGeometricRatio * since_start);
+    sd.grid_provisional = min_row_interval_ > 0.0 && sd.times.size() > 1 && t - sd.grid_last_kept < gap;
+    if (!sd.grid_provisional) sd.grid_last_kept = t;
+
+    // The budget counts the rows the grid keeps: a row that replaced a
+    // provisional grid row takes that row's place (and its call index), so
+    // the budget's own provisional row, if any, was the one just replaced.
+    std::size_t call = 0;
+    if (replaced) {
+      call = sd.calls - 1;
+    } else {
+      call = sd.calls++;  // index of the row LogState just appended
+      // Drop the previous provisional row (second to last): the new row replaces it.
+      if (sd.last_provisional && sd.times.size() >= 2) erase_at(sd.times.size() - 2);
+      sd.last_provisional = sd.stride > 1 && call % sd.stride != 0;
+    }
+    if (max_bytes_per_step_ == 0) return;
 
     const std::size_t n = sd.times.size();
     if (n < 3 || n * sd.row_bytes <= max_bytes_per_step_) return;
@@ -526,7 +621,7 @@ namespace adsim {
       std::ostringstream ss;
       ss << "  Step \"" << name << "\" (cycle " << sd.cycle_index + 1 << "): the result log reached its memory budget ("
          << (max_bytes_per_step_ >> 20) << " MB, " << n << " solver steps logged); keeping every other logged point"
-         << " from here, so this step's profiles and mass-balance integrals use coarser time points.";
+         << " from here, so this step's profiles use coarser time points (its integrals use every point).";
       message_sink_(ss.str());
     }
   }
@@ -911,6 +1006,55 @@ namespace adsim {
     return MakeEntry(log.step_data, it->second);
   }
 
+  double EquationLog::FaceMolesIn(int cycle_index, int step_index, BoundaryLocation location) const {
+    const Log& log = GetLog(cycle_index, step_index);
+    const auto& A = domain.area;
+    if (A.empty()) return 0.0;
+    const bool top = location == BoundaryLocation::TOP;
+    return log.face_flux.total[top ? 1 : 0] * (top ? A.back() : A.front());
+  }
+
+  double EquationLog::FaceComponentMolesIn(int cycle_index, int step_index, BoundaryLocation location,
+                                           const std::string& component) const {
+    const Log& log = GetLog(cycle_index, step_index);
+    const auto& A = domain.area;
+    if (A.empty()) return 0.0;
+    const bool top = location == BoundaryLocation::TOP;
+    const auto& integrals = log.face_flux.component[top ? 1 : 0];
+    const auto it = integrals.find(component);
+    if (it == integrals.end()) return 0.0;
+    return it->second * (top ? A.back() : A.front());
+  }
+
+  EquationLog::FaceFlux EquationLog::FaceFluxAt(const std::vector<double>& P, const std::vector<double>& T,
+                                                const std::vector<double>& u,
+                                                const std::map<std::string, const std::vector<double>*>& y,
+                                                const FluidEquationOfState& eos, BoundaryLocation location) {
+    FaceFlux flux;
+    const size_t n = P.size();  // cells, ghosts included
+    if (n < 2 || T.size() != n || u.empty()) return flux;
+    const double R = constants::kIdealGasConstant;
+    const bool bottom = location == BoundaryLocation::BOTTOM;
+    // Cells either side of the face: the ghost and the first interior cell.
+    const size_t a = bottom ? 0 : n - 2;
+    const size_t b = a + 1;
+    const double u_face = bottom ? u.front() : u.back();
+    const double sign_u = bottom ? u_face : -u_face;  // positive into the bed
+    // P and T at the face: the mean of the two cells (as the face
+    // interpolation of the log's face series does at a boundary face).
+    const double Pf = 0.5 * (P[a] + P[b]);
+    const double Tf = 0.5 * (T[a] + T[b]);
+    flux.total = sign_u * (eos.liquid ? eos.Concentration(Pf, Tf) : Pf / (R * Tf));
+    for (const auto& [component, row] : y) {
+      if (row == nullptr || row->size() != n) continue;
+      // Upwind: the cell the flow comes from (positive u flows bottom to top).
+      const double yi = (u_face > 0.0) ? (*row)[a] : (*row)[b];
+      flux.component[component] = eos.liquid ? sign_u * eos.ConcentrationOf(Pf, Tf, yi)
+                                             : sign_u * Pf * yi / (R * Tf);
+    }
+    return flux;
+  }
+
   double EquationLog::ReactionGeneration(int cycle_index, int step_index, const std::string& component) const {
     const Log& log = GetLog(cycle_index, step_index);
     auto it = log.reaction_generation.find(component);
@@ -1211,6 +1355,8 @@ namespace adsim {
       case VariableType::SOLID_TEMPERATURE: return "[K]";
       case VariableType::PARTICLE_HEAT_TRANSFER_COEFFICIENT: return "[W/(m^3.K)]";
       case VariableType::REACTION_HEAT: return "[J/(m^3.s)]";
+      case VariableType::WALL_LIQUID_FILM: return "[mol/m^2]";
+      case VariableType::LIQUID_HOLDUP: return "[mol/m^3]";
       default: return "[-]";
     }
   }
@@ -1227,6 +1373,8 @@ namespace adsim {
       case ComponentVariableType::MOLECULAR_DIFFUSION: return "[m^2/s]";
       case ComponentVariableType::SLOW_ADSORBED_CONCENTRATION: return "[mol/kg]";
       case ComponentVariableType::REACTION_SOURCE: return "[mol/(m^3.s)]";
+      case ComponentVariableType::MASS_CONCENTRATION: return "[kg/m^3]";
+      case ComponentVariableType::MASS_LOADING: return "[kg/kg]";
       default: return "[-]";
     }
   }

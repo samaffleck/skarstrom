@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -21,6 +22,7 @@
 #include <cereal/archives/json.hpp>
 
 #include "adsim/solver/cyclic_steady_state.h"
+#include "adsim/solver/kpi_history.h"
 
 namespace adsim {
 
@@ -171,6 +173,33 @@ namespace adsim {
     EXPECT_TRUE(CyclicSteadyState::NegligibleThroughput(0.0, 0.0));
     EXPECT_TRUE(CyclicSteadyState::NegligibleThroughput(1e-31, 0.0));
     EXPECT_FALSE(CyclicSteadyState::NegligibleThroughput(1e-29, 1e-29));
+  }
+
+  // A trace solute of a liquid deck (one with a reference mole fraction) is
+  // tested against its own scale: the trace floor of the run-health cycle
+  // balance (TraceBalanceFloor). A synthetic cycle of a lab column: 11 mol of
+  // water fed, a 1 ng/L solute (x_ref 4.4e-17) supplying 1.2e-16 mol.
+  TEST(CSSStoppingRule, NegligibleThroughputTraceFloor) {
+    using CSS = CyclicSteadyState;
+    const double total_in = 11.0, x_ref = 4.4e-17, supplied = 1.2e-16;
+    const double floor = TraceBalanceFloor(x_ref, total_in);
+    EXPECT_DOUBLE_EQ(floor, kCycleBalanceTraceFloor * x_ref * total_in);
+    EXPECT_TRUE(CSS::NegligibleThroughput(supplied, total_in));          // the feed rule skips it
+    EXPECT_FALSE(CSS::NegligibleThroughput(supplied, total_in, floor));  // its own scale tests it
+    EXPECT_TRUE(CSS::NegligibleThroughput(1e-25, total_in, floor));      // its round-off is still skipped
+    // A floor above the feed rule changes nothing: a tested component stays tested.
+    EXPECT_FALSE(CSS::NegligibleThroughput(1e-9, 1e-2, 1.0));
+    EXPECT_TRUE(CSS::NegligibleThroughput(1e-15, 1e-2, 1.0));
+    // The absolute floor stays.
+    EXPECT_TRUE(CSS::NegligibleThroughput(1e-31, 1.0, 1e-40));
+    // No reference: NaN, and the two-argument rule.
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    for (double bad_x : {0.0, -1e-17, nan, inf}) EXPECT_TRUE(std::isnan(TraceBalanceFloor(bad_x, total_in)));
+    for (double bad_floor : {0.0, -1.0, nan, inf})
+      for (double in : {0.0, 1e-31, 1e-16, 1e-11, 1.0})
+        EXPECT_EQ(CSS::NegligibleThroughput(in, total_in, bad_floor), CSS::NegligibleThroughput(in, total_in))
+            << in << " " << bad_floor;
   }
 
   TEST(CSSStoppingRule, CyclesToLog) {

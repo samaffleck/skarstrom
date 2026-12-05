@@ -29,6 +29,7 @@
 // (porous_media.h). The free functions below are also the public evaluation
 // entry points (Python's skarstrom.evaluate_iast, front ends).
 
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -46,15 +47,33 @@ namespace adsim {
     double p[8] = {0, 0, 0, 0, 0, 0, 0, 0};
     std::string component;  // the GAB kinds look up its saturation pressure
   };
+  // Throws std::invalid_argument for an isotherm IAST cannot mix (a
+  // water-coupled kind, or a Freundlich exponent below the floor below).
   PureIsothermRef ResolvePureIsotherm(IIsotherm* iso, const std::string& component);
+
+  // The smallest Freundlich exponent n (freundlich: 1/v; freundlich_c: n)
+  // the IAST mixing rule accepts. Below p0 = 1e-4 P a Freundlich term with
+  // n < 1 takes a continuation with a finite Henry slope (iast.cpp); that
+  // slope grows like e^(1/n), so a smaller n is refused rather than left to
+  // stall the integrator.
+  constexpr double kIastMinFreundlichExponent = 0.2;
+  // The deck-check message for a Freundlich isotherm of `component` with
+  // parameter values p (IsothermFields order) whose exponent is below
+  // kIastMinFreundlichExponent; empty when the kind or exponent is fine.
+  std::string IastFreundlichExponentError(IsothermType kind, const double* p, const std::string& component);
 
   // The same isotherm with its temperature-dependent factors resolved at T [K],
   // so loading, spreading pressure and its inverse need no exp calls.
   struct PureIsotherm {
     IsothermType kind = IsothermType::INERT;
-    double c[6] = {0, 0, 0, 0, 0, 0};  // meaning depends on kind (iast.cpp)
+    // Meaning depends on kind (iast.cpp); slots 6-11 hold the trace
+    // continuations of the dual-site Sips sites.
+    double c[12] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
   };
-  PureIsotherm PreparePureIsotherm(const PureIsothermRef& ref, double T);
+  // With `liquid`, the "pressure" of the IAST solve is the total liquid
+  // concentration C [mol/m3]: the kinds in P y_i read c_i in its place, and
+  // the concentration kinds take their parameters as they are (no 1 / (R T)).
+  PureIsotherm PreparePureIsotherm(const PureIsothermRef& ref, double T, bool liquid = false);
   // Resolve and prepare in one call. Extended (competitive) kinds give their
   // pure-component limit.
   PureIsotherm PreparePureIsotherm(IIsotherm* iso, const std::string& component, double T);
@@ -65,8 +84,8 @@ namespace adsim {
   // Reduced spreading pressure psi(P) = ∫_0^P q°(p)/p dp [mol/kg]. Closed form
   // for Henry, Langmuir and dual-site Langmuir (both bases), Freundlich, Sips,
   // dual-site Sips, Sips 2, Arrhenius Sips, anti-Langmuir, GAB and Cubic-Langmuir
-  // (for a positive Henry slope); Gauss-Legendre
-  // quadrature in ln p for Toth, Toth 2 and Redlich-Peterson. 0 for inert.
+  // (for a positive Henry slope); an incomplete-beta series for Toth and
+  // Toth 2; Gauss-Legendre quadrature in ln p for Redlich-Peterson. 0 for inert.
   double ReducedSpreadingPressure(const PureIsotherm& iso, double P);
 
   // The pressure P° [Pa] at which the pure isotherm reaches reduced spreading
@@ -75,7 +94,8 @@ namespace adsim {
   double InvertSpreadingPressure(const PureIsotherm& iso, double psi, double guess = 0.0);
 
   // lim_{P->0} q°/P [mol/(kg Pa)], the Henry constant; 0 for an inert and for
-  // an isotherm with an infinite initial slope (Freundlich or Sips with n < 1).
+  // an isotherm with an infinite initial slope (a Freundlich or Sips term with
+  // n < 1 that SolveIast has not continued).
   double DiluteSlope(const PureIsotherm& iso);
 
   // Same as the three above, straight from an isotherm object (convenience for
@@ -88,11 +108,20 @@ namespace adsim {
     double psi = 0.0;     // reduced spreading pressure of the mixture [mol/kg]
   };
 
+  // A point (s = ln P, psi(P)) of a pure isotherm's spreading pressure from
+  // which SolveIast integrates psi to nearby pressures (iast.cpp); s is NaN
+  // when unset.
+  struct IastPsiAnchor {
+    double s = std::numeric_limits<double>::quiet_NaN();
+    double psi = 0.0;
+  };
+
   // Scratch space reused across cells (no allocation inside the solve).
   struct IastScratch {
     std::vector<double> p0;    // fictitious pure pressures P_i°
     std::vector<double> q0;    // q_i°(P_i°)
     std::vector<double> yv;    // clamped mole fractions
+    std::vector<IastPsiAnchor> anchors;  // per component, reset every solve
   };
 
   // Solve IAST for `n` components at total pressure P [Pa] with gas mole

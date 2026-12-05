@@ -187,6 +187,35 @@ The bed side of the law is the pressure at the bed end (the boundary face, the m
 
 Valves are the mechanism behind [pressure equalisation](pressure-equalization.md): put a valve on each bed and connect them, and gas flows from the high-pressure bed to the low-pressure one at a rate set by Cv.
 
+### Liquid valve law
+
+!!! note "New in 0.19"
+    The valve law `endpoint[ID].valve.law` (`linear`, `liquid_isa`) and the build op `set_valve_law`.
+
+On a [liquid deck](equation-of-state.md#liquid-fluid) a valve takes the ISA (IEC 60534) law for an incompressible liquid. Set `endpoint[ID].valve.law` to `liquid_isa` (the default, `linear`, is the gas law above). The flow is
+
+$$
+Q = N\thinspace C_v\thinspace \frac{f(\Delta P)}{\sqrt{SG\thinspace p_u}}, \qquad \dot n = Q\thinspace C(T_\text{up}, P_\text{up}), \qquad SG = \frac{C(T_\text{up}, P_\text{up})\thinspace M}{\rho_\text{ref}}
+$$
+
+with $C_v$ in US gal min⁻¹ psi⁻⁰·⁵, $N = 6.309 \times 10^{-5}$ m³ s⁻¹ (1 US gal/min), $p_u = 6894.757$ Pa (1 psi), $\rho_\text{ref} = 999$ kg m⁻³ (water at 60 °F), $C$ the liquid EOS at the upstream state and $M$ the molar mass of the bed-end liquid. $\Delta P = P_\text{up} - P_\text{down}$ and the flow reverses with it. The square root is smoothed near zero, because a bare $\sqrt{\lvert\Delta P\rvert}$ has an infinite slope there and the solver's Newton iteration fails when the flow passes through zero:
+
+$$
+f(g) = \frac{g}{(g^2 + \delta^2)^{1/4}}, \qquad \delta = 10\ \text{Pa}
+$$
+
+$f$ is odd, with the slope $\delta^{-1/2}$ at zero, and it is $\operatorname{sign}(g)\sqrt{\lvert g\rvert}$ to better than $3 \times 10^{-5}$ for $\lvert g\rvert \ge 1$ kPa. Without a check valve $g = \Delta P$. With a [check valve](#check-valve), $g$ is the smoothed drop of the check valve below, so the flow is zero for $\Delta P \le 0$ and its slope is continuous at zero. The opening ramp multiplies the flow as for the gas law. $x_T$ is not used.
+
+| Symbol | Description | Unit |
+|---|---|---|
+| $Q$ | Volumetric flow | m³ s⁻¹ |
+| $C_v$ | Valve flow coefficient | US gal min⁻¹ psi⁻⁰·⁵ |
+| $SG$ | Specific gravity of the upstream liquid | - |
+| $C$ | Molar concentration of the liquid (EOS) | mol m⁻³ |
+| $\Delta P$ | Upstream minus downstream pressure | Pa |
+
+A liquid deck refuses a valve on the `linear` law, and a gas deck refuses `liquid_isa`.
+
 ### Check valve
 
 !!! note "New in 0.9"
@@ -307,6 +336,29 @@ There are two distinct uses:
     where the head factor is floored smoothly so that a fixed power never gives an infinite flow: with $x_0 = 1.001^{(n-1)/n} - 1$ (a pressure ratio of 1.001), $g(x) = x$ for $x \ge x_0$, $g(x) = x_0/2 + x^2/(2x_0)$ for $0 < x < x_0$ and $g(x) = x_0/2$ for $x \le 0$. This affects the simulation.
 2. **Power for post-processing** — ticking **Calculate pump power** on a Pressure boundary or a *None* stream computes the compression power for reporting, without changing the flow the boundary imposes. The power is $W$ above with the boundary's molar flow. At an inlet, the energy model's $T_2$ still sets the temperature of the gas that enters. The recorded power feeds the [energy-consumption KPI](performance-metrics.md).
 
+### Liquid pump
+
+!!! note "New in 0.19"
+    The pump kind `liquid_pump` (`PumpType::LIQUID_PUMP`) and its `suction_pressure` and `discharge_pressure`.
+
+On a [liquid deck](equation-of-state.md#liquid-fluid) a pump is a **liquid pump** (pump kind `liquid_pump`). Its shaft power is the hydraulic power over the efficiency:
+
+$$
+W = \frac{Q\thinspace \Delta p}{\eta}, \qquad Q = \lvert\dot n\rvert\thinspace v(T_\text{in}, P_\text{in}), \qquad \Delta p = s(P_\text{out} - P_\text{in})
+$$
+
+with $v$ the molar volume of the liquid EOS at the suction state, $\eta$ the efficiency model at the suction pressure, and $s$ the smoothed closure of the [check valve](#check-valve): $s = 0$ for no pressure rise, so the pump uses no power then, and the power has a continuous slope where the rise starts. On an inlet the pump feeds the bed: $P_\text{in}$ is the **Suction Pressure** (`endpoint[ID].pump.suction_pressure`) and $P_\text{out}$ the bed-end face pressure. On an outlet it draws from the bed: $P_\text{in}$ is the bed-end face pressure and $P_\text{out}$ the **Discharge Pressure** (`endpoint[ID].pump.discharge_pressure`). The suction temperature is that of the power of a gas pump: the stream's temperature.
+
+The liquid pump logs the power of a set-flow stream or a pressure end, as **Calculate pump power** does for a gas, and the power enters the [energy-consumption KPI](performance-metrics.md). It does not heat the liquid: the outlet temperature is the inlet temperature (version 1 has no viscous heating). The polytropic constant and the energy model are not used.
+
+A liquid deck refuses a compressor or a vacuum pump, and a gas deck refuses a liquid pump. A *Pump* stream, whose flow follows from a set power, stays refused on a liquid deck: the flow of a fixed power is $\eta W / \Delta p$, which has no limit as the pressure rise goes to zero.
+
+```python
+import skarstrom as sk
+kinds = sk.build_kinds()
+print(kinds["pump"], kinds["valve_law"])
+```
+
 ### Ultimate pressure of a vacuum pump
 
 !!! note "New in 0.9"
@@ -335,6 +387,41 @@ print(end.bottom)   # >= 1e4 Pa
 ```
 
 To bound the pressure an evacuation ends at in a study or an optimisation, use the [step-end pressure](performance-metrics.md#step-end-pressures) outputs.
+
+### Pumping speed of a vacuum pump
+
+!!! note "New in 0.19"
+    `endpoint[N].pump.speed`.
+
+A fixed shaft power drives a flow $\propto W / (P_1\thinspace x)$ that has no limit as the pressure ratio goes to 1. A vacuum pump opened on a bed at about its discharge pressure (the start of a blowdown from 1 bar) therefore draws the capped flow of the regularised head factor $g(x)$ for the first instants: on a 0.3 m column this is several hundred times the step's typical flow, and the approach to fluidisation can exceed 30. A real positive-displacement vacuum pump cannot do this: its **pumping speed** $S$ (the volume it displaces per second at the suction state, the value on a vendor datasheet) limits the flow.
+
+A *Pump* stream on an outlet (a vacuum pump stream) takes the speed as `endpoint[N].pump.speed` [m³/s] (alias `step[<step>].<end>[<stream>].pump.speed`). The suction volumetric flow is then the smaller of the power-driven flow $Q_W$ (the work equation above) and the speed,
+
+$$
+Q_1 = \min(Q_W,\ S), \qquad \dot n = \frac{Q_1\thinspace P_1}{R\thinspace T_1}\thinspace f,
+$$
+
+with $f$ the [ultimate-pressure](#ultimate-pressure-of-a-vacuum-pump) factor. Where $Q_W$ and $S$ are within $d = 0.02\thinspace S$ of each other, the minimum is rounded to $(Q_W + S)/2 - (Q_W - S)^2/(4d) - d/4$, so the residual stays smooth for the integrator. The logged shaft power is the power for the delivered flow: $W\thinspace Q_1 / Q_W$. It is $W$ while the power limits the flow, and less while the speed limits it (near zero while the bed end is at or above the discharge pressure, where the pump moves gas without compressing it). The energy KPIs count this power.
+
+Two uses:
+
+- **A power-limited pump with a speed limit.** Give the motor power and the pump's speed. The pump runs at its speed near the atmosphere, and at its power at low suction pressure.
+- **A speed-driven pump.** Give the speed and a power far above what the pump uses (for example 10 times). The flow is then $S\thinspace P_1 / (R T_1)$ at every pressure, and the power follows from the flow. Unlike a power that unloads at the discharge pressure, $W_{max}(1 - P/p_{atm})$, this pump also starts when the bed end is above the discharge pressure.
+
+The default, 0, turns the speed off (the flow follows the power alone), and a deck saved before 0.19 loads with it off. An inlet (compressor) stream has no speed.
+
+```python
+import skarstrom as sk
+
+sim = sk.examples.Perez2019_A.load()
+evac = sim.steps["Evacuation"]
+evac.bottom.set_streams("outlet", [sk.PumpStream("Vacuum pump", power=100,
+                                                 pump=sk.Pump("vacuum_pump", efficiency_model="vacuum_pump",
+                                                              discharge_pressure=1e5, speed=2e-4))])
+sim.run(cycles=1)
+flow = sim.stream_series(2, "Vacuum pump", "molar_flow_rate")   # step 2: Evacuation
+print(abs(flow.values).max())   # mol/s, at most S P1 / (R T1)
+```
 
 ---
 

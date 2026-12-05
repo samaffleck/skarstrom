@@ -30,6 +30,13 @@ namespace adsim {
     PRODUCTION_RATE,
     THERMAL_ENERGY,
     COOLING_DUTY,
+    // Liquid decks (NaN on a gas deck): the bed volumes of feed treated over
+    // the cycle, the bed volumes treated to 10 % and 50 % breakthrough of the
+    // component, and the carbon use rate (ComputeBreakthroughKPIs).
+    BED_VOLUMES_TREATED,
+    BV10,
+    BV50,
+    CARBON_USE_RATE,
     // Aliases last: an enumerator after them would take the alias's value + 1.
     ELECTRICAL_ENERGY = ENERGY_CONSUMPTION
   };
@@ -42,7 +49,11 @@ namespace adsim {
     "Electrical Energy",
     "Production Rate",
     "Thermal Energy",
-    "Cooling Duty"
+    "Cooling Duty",
+    "Bed volumes treated",
+    "Bed volumes to 10 % breakthrough",
+    "Bed volumes to 50 % breakthrough",
+    "Carbon use rate"
   };
 
   static std::string GetKPIUnits(KPIVariableType variable) {
@@ -55,6 +66,10 @@ namespace adsim {
       case KPIVariableType::PRODUCTION_RATE: return "[mol/s]";
       case KPIVariableType::THERMAL_ENERGY: return "[J/kg]";
       case KPIVariableType::COOLING_DUTY: return "[J/kg]";
+      case KPIVariableType::BED_VOLUMES_TREATED: return "[-]";
+      case KPIVariableType::BV10: return "[-]";
+      case KPIVariableType::BV50: return "[-]";
+      case KPIVariableType::CARBON_USE_RATE: return "[kg/m3]";
       default: return "[-]";
     }
   }
@@ -122,11 +137,39 @@ namespace adsim {
     const BoundaryLog& b_log_;
   };
 
-  // Face-reconstruction of total boundary molar flux (positive = entering the
-  // bed). Used by cyclic-steady-state detection, the mass-balance plotter
-  // panels and the validation tests. NOT used by the endpoint-keyed feed/product
-  // KPIs, which sample per-stream logs.
+  // Net moles entering the bed through one face over one step (positive =
+  // entering): the face-flux integral the log accumulates as it is written
+  // (EquationLog::FaceMolesIn, Log::face_flux), so it uses every logged point
+  // whatever rows the log keeps. Used by cyclic-steady-state detection, the
+  // mass-balance plotter panels and the validation tests. NOT used by the
+  // endpoint-keyed feed/product KPIs, which sample per-stream logs.
   static double GetTotalMolesIn(
+    const adsim::EquationLog& logger,
+    int cycle_index,
+    int step_index,
+    adsim::BoundaryLocation location
+  ) {
+    return logger.FaceMolesIn(cycle_index, step_index, location);
+  }
+
+  // As GetTotalMolesIn, for one component: the species equation's boundary
+  // flux (upwind convection; no axial dispersion crosses a bed face), from
+  // the log's running integral (EquationLog::FaceComponentMolesIn).
+  static double GetTotalComponentMolesIn(
+    const adsim::EquationLog& logger,
+    int cycle_index,
+    int step_index,
+    adsim::BoundaryLocation location,
+    const std::string& component
+  ) {
+    return logger.FaceComponentMolesIn(cycle_index, step_index, location, component);
+  }
+
+  // The same integrals rebuilt from the rows the log keeps, by the trapezoidal
+  // rule over the logged P, T, u and y. Equal (to the last bit) to
+  // GetTotalMolesIn / GetTotalComponentMolesIn when the log kept every row it
+  // was given; a check on those, not used by the engine.
+  static double TrapezoidTotalMolesIn(
     const adsim::EquationLog& logger,
     int cycle_index,
     int step_index,
@@ -147,6 +190,7 @@ namespace adsim {
     adsim::vec u(P_.size());
 
     const double R = adsim::constants::kIdealGasConstant;
+    const adsim::FluidEquationOfState& eos = logger.GetEquationOfState();
 
     double area = A[0];
     const int Na = A.size() - 1;
@@ -158,12 +202,13 @@ namespace adsim {
       const auto& uvec = velocity[i];
 
       if (location == adsim::BoundaryLocation::BOTTOM) {
-        ct[i] = Pvec[0] / (R * Tvec[0]); // Cant just average C[0] and C[1]
+        ct[i] = eos.liquid ? eos.Concentration(Pvec[0], Tvec[0])
+                           : Pvec[0] / (R * Tvec[0]); // Cant just average C[0] and C[1]
         u[i] = uvec[0];
       }
       else {
         int N = Pvec.size() - 1;
-        ct[i] = Pvec[N] / (R * Tvec[N]);
+        ct[i] = eos.liquid ? eos.Concentration(Pvec[N], Tvec[N]) : Pvec[N] / (R * Tvec[N]);
         u[i] = -uvec[uvec.size() - 1];
       }
     }
@@ -255,13 +300,7 @@ namespace adsim {
     return IntegrateVariableInTime(d.variable_timeseries, d.time);
   }
 
-  // Face-reconstruction of per-component boundary flux (positive = entering the
-  // bed), matching the discrete species-equation flux at the boundary face:
-  // upwind convection only, since no axial dispersion crosses a boundary face
-  // of the bed (Danckwerts; see UpdateMoleFraction). Used by cyclic-steady-state detection, the mass-balance plotter
-  // panels and the validation tests. NOT used by the endpoint-keyed feed/product
-  // KPIs, which sample per-stream logs instead.
-  static double GetTotalComponentMolesIn(
+  static double TrapezoidTotalComponentMolesIn(
     const adsim::EquationLog& logger,
     int cycle_index,
     int step_index,
@@ -300,6 +339,7 @@ namespace adsim {
     adsim::vec flux_in(n_snapshots, 0.0);
 
     const double R = adsim::constants::kIdealGasConstant;
+    const adsim::FluidEquationOfState& eos = logger.GetEquationOfState();
 
     double area = A[0];
     const int Na = A.size() - 1;
@@ -316,7 +356,7 @@ namespace adsim {
         const double yi_face = (u_face > 0.0) ? yivec[0] : yivec[1];
         const double Pw = 0.5 * (Pvec[0] + Pvec[1]);
         const double Tw = 0.5 * (Tvec[0] + Tvec[1]);
-        flux_in[i] = u_face * Pw * yi_face / (R * Tw);
+        flux_in[i] = eos.liquid ? u_face * eos.ConcentrationOf(Pw, Tw, yi_face) : u_face * Pw * yi_face / (R * Tw);
       }
       else {
         const int Nf = static_cast<int>(uvec.size()) - 1;
@@ -326,7 +366,7 @@ namespace adsim {
         const double yi_face = (u_face > 0.0) ? yivec[n] : yivec[n + 1];
         const double Pe = 0.5 * (Pvec[n] + Pvec[n + 1]);
         const double Te = 0.5 * (Tvec[n] + Tvec[n + 1]);
-        flux_in[i] = -u_face * Pe * yi_face / (R * Te);
+        flux_in[i] = eos.liquid ? -u_face * eos.ConcentrationOf(Pe, Te, yi_face) : -u_face * Pe * yi_face / (R * Te);
       }
     }
 
@@ -586,7 +626,7 @@ namespace adsim {
 
     bool ok = true;
     double product_moles = CalculateNetComponentMolesInProduct(params);    
-    double cycle_time = eq_log.sys_data.total_cycle_time; // [s]
+    double cycle_time = eq_log.sys_data.CycleTime(params.cycle_index_); // [s]
     double product_mass = product_moles * mr.at(product_component); // [kg/s]
     double productivity = KPIRatio(product_mass, cycle_time, ok); // [kg product/(s)]
 
@@ -625,7 +665,7 @@ namespace adsim {
     // -- Start calculation --
     bool ok = true;
     const double moles_out = CalculateNetComponentMolesInProduct(params);
-    const double cycle_time = eq_log.sys_data.total_cycle_time; // [s]
+    const double cycle_time = eq_log.sys_data.CycleTime(params.cycle_index_); // [s]
     const double production_rate = KPIRatio(moles_out, cycle_time, ok); // [mol/s]
 
     return KPIResult(production_rate, ok, defined);
@@ -753,7 +793,7 @@ namespace adsim {
         const auto& t = entry.second.step_data.times;
         if (!t.empty()) { cycle_start = t.front(); break; }
       }
-      end = cycle_start + eq_log.sys_data.total_cycle_time;
+      end = cycle_start + eq_log.sys_data.CycleTime(cycle_index);
     }
     return std::max(0.0, end - start);
   }

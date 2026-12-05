@@ -41,6 +41,14 @@ namespace adsim {
           if (dir.Contains(ads_id))
             for (const auto& r : dir.Get(ads_id).reaction_source_.reactions_)
               if (r.effectiveness_.mode_ == EffectivenessMode::Thiele) reads |= kMolecularDiffusion;
+      // The external film of a reaction reads the key reactant's Dm and the
+      // film Sherwood number.
+      for (const auto& layer : bed.layers_.layers_)
+        for (const auto& [ads_id, fraction] : layer.composition_)
+          if (dir.Contains(ads_id))
+            for (const auto& r : dir.Get(ads_id).reaction_source_.reactions_)
+              if (r.effectiveness_.external_film_ == ExternalFilm::Correlation)
+                reads |= kMolecularDiffusion | kSherwoodNumber;
       if (reads & kSherwoodNumber) reads |= kSchmidtNumber | kReynoldsNumber;
       if (reads & kSchmidtNumber) reads |= kMolecularDiffusion;
       return reads;
@@ -199,6 +207,7 @@ namespace adsim {
   }
   
   void Equations::Initialise(const Fluid& fluid, const Bed& bed, const AdsorbentDirectory& dir) {
+    equation_of_state = fluid.EquationOfStateForRun();
     domain_vectors.Initialise(bed, dir, fluid);
     equations_.clear();
     independent_equations_.clear();
@@ -346,6 +355,31 @@ namespace adsim {
         fast_site_fraction_[ads_id][component] = m->second->FastSiteFraction();
       }
     }
+
+    // The wall liquid film, after every other DAE field (a deck without it
+    // keeps its layout exactly). Only the first condensing component: a deck
+    // check allows one (Fluid::WallFilmChecks).
+    wall_film_component_.clear();
+    for (const auto& component : fluid.wall_film_.components) {
+      if (std::find(fluid.components_.begin(), fluid.components_.end(), component) == fluid.components_.end())
+        continue;
+      wall_film_component_ = component;
+      break;
+    }
+    if (HasWallFilm()) equations_.emplace_back(&wall_liquid_film);
+
+    // The liquid hold-up on the solid, after the wall film (a deck without it
+    // keeps its layout exactly). Only the first condensing component: a deck
+    // check allows one (Fluid::HoldupChecks). Packed cells only.
+    liquid_holdup_component_.clear();
+    for (const auto& component : fluid.holdup_.components) {
+      if (std::find(fluid.components_.begin(), fluid.components_.end(), component) == fluid.components_.end())
+        continue;
+      liquid_holdup_component_ = component;
+      break;
+    }
+    liquid_holdup.SetDomain(EquationDomain::PorousMediaOnly);
+    if (HasLiquidHoldup()) equations_.emplace_back(&liquid_holdup);
 
     molar_concentration.clear();
     for (const auto& component : fluid.components_) {
@@ -559,7 +593,14 @@ namespace adsim {
     // before approach to fluidisation, component sources before their totals).
     // Transport properties no selected model reads are only needed for the
     // log. Dm before Sc before Sh: each reads the one before.
-    const unsigned transport_reads = TransportPropertiesRead(bed, dir);
+    unsigned transport_reads = TransportPropertiesRead(bed, dir);
+    // The film's k_w reads the gas conductivity and the condensing
+    // component's diffusivity (the Lewis number).
+    if (HasWallFilm()) transport_reads |= kMolecularDiffusion | kGasThermalConductivity;
+    // The hold-up's k_c = f_c Sh D / l reads the film Sherwood number (and so
+    // Sc and Re) and the condensing component's diffusivity.
+    if (HasLiquidHoldup())
+      transport_reads |= kSherwoodNumber | kSchmidtNumber | kReynoldsNumber | kMolecularDiffusion;
     diagnostic_equations_.clear();
     if (!(transport_reads & kMolecularDiffusion))
       for (const auto& component : fluid.components_)
@@ -613,7 +654,7 @@ namespace adsim {
         // a reaction changes takes J = dq/dt - R, so the reaction's own
         // heat (entered on the adsorbed basis) is not charged a second time.
         const ReactionLoadingField* rl = FindReactionLoading(ads_id, component);
-        terms.push_back({ Cpa, &qi.var, rl ? &rl->transfer_rate : &qi.ddt_var, &dH.at(component), poly });
+        terms.push_back({ Cpa, &qi.var, rl ? &rl->transfer_rate : &qi.ddt_var, &dH.at(component), poly, &component });
       }
     }
   }
@@ -644,6 +685,9 @@ namespace adsim {
       solid_temperature.Resize(n_cells);
       wall_temperature.Resize(n_cells);
     }
+    // Not registered without a film, but read by the logs and the inventory.
+    if (!HasWallFilm()) wall_liquid_film.Resize(n_cells);
+    if (!HasLiquidHoldup()) liquid_holdup.Resize(n_cells);
     for (auto* eq : inert_loadings_) eq->Resize(n_cells);
     if (has_reactions_) {
       for (auto& [component, eq] : component_reaction_source) eq.Resize(n_cells);
@@ -651,6 +695,7 @@ namespace adsim {
         f->rate.Resize(n_cells);
         f->extent_rate.Resize(n_cells);
         f->equilibrium_guess.assign(n_cells, std::numeric_limits<double>::quiet_NaN());
+        f->film_guess.assign(n_cells, std::numeric_limits<double>::quiet_NaN());
       }
       reaction_total_source.assign(n_cells, 0.0);
       for (auto& f : reaction_loading_fields) {
@@ -680,7 +725,8 @@ namespace adsim {
     // Keep the gas concentration consistent with the equation of state at the
     // isothermal temperature (it may differ from the IC temperature).
     for (size_t i = 0; i < concentration.var.size() && i < pressure.var.size(); ++i)
-      concentration.var[i] = pressure.var[i] / (R * T);
+      concentration.var[i] = equation_of_state.liquid ? equation_of_state.Concentration(pressure.var[i], T)
+                                                      : pressure.var[i] / (R * T);
   }
 
   int Equations::GetSystemSize() {
@@ -695,8 +741,87 @@ namespace adsim {
     return size;
   }
 
+  void Equations::ScaleTraceTolerances(UserData* udata) {
+    trace_reference_mole_fraction.clear();
+    trace_reference_loading.clear();
+    if (!udata || !udata->fluid.IsLiquid()) return;
+    const Fluid& fluid = udata->fluid;
+    const std::string& solvent = fluid.Solvent();
+    const double s = udata->settings.trace_tolerance_factor.Get();
+    auto clamp = [](double v) { return std::min(kTraceToleranceCap, std::max(kTraceToleranceFloor, v)); };
+
+    // x_ref of each component and the temperature it is fed at: the initial
+    // state, then every inlet of every step.
+    struct Ref { double x = 0.0; double T = 0.0; };
+    std::unordered_map<std::string, Ref> ref;
+    auto take = [&](const ExpressionMap& y, double T) {
+      for (const auto& [c, v] : y) {
+        const double x = v.Get();
+        Ref& r = ref[c];
+        if (std::isfinite(x) && x > r.x) r = {x, T};
+      }
+    };
+    InitialConditions& ic = udata->ic;
+    take(ic.mole_fraction, ic.temperature.Get());
+    for (const auto& step : udata->cycle.step_list_) {
+      for (const IBoundaryCondition* bc : {step.top_boundary_condition_.get(), step.bottom_boundary_condition_.get()}) {
+        if (const auto* p = dynamic_cast<const PressureBoundaryCondition*>(bc)) {
+          if (p->direction_ == BoundaryDirection::INLET) take(p->mole_fraction_, p->temperature_.Get());
+        } else if (const auto* f = dynamic_cast<const FlowBoundaryCondition*>(bc)) {
+          if (f->direction_ != BoundaryDirection::INLET) continue;
+          for (const auto& stream : f->streams_)
+            if (stream) take(stream->mole_fraction, stream->temperature_.Get());
+        }
+      }
+    }
+
+    const auto mode = udata->bed.equations_.thermal_equilibrium_mode_;
+    for (const auto& c : fluid.components_) {
+      auto mf = mole_fraction.find(c);
+      if (mf == mole_fraction.end()) continue;
+      const Ref r = ref.count(c) ? ref.at(c) : Ref{};
+      const double user = fluid.ComponentAbsoluteTolerance(c);
+      if (user > 0.0) mf->second.abstol = user;
+      else if (r.x > 0.0 && s > 0.0) mf->second.abstol = clamp(s * r.x);
+      if (r.x > 0.0 && (user > 0.0 || s > 0.0)) trace_reference_mole_fraction[c] = r.x;
+      if (!(r.x > 0.0) || c == solvent || ads_concentration.empty()) continue;
+      if (!(user > 0.0) && !(s > 0.0)) continue;
+
+      // q*(x_ref): the component alone at x_ref in the solvent.
+      InitialConditions probe = ic;
+      for (auto& [k, v] : probe.mole_fraction) v = 0.0;
+      probe.mole_fraction[c] = r.x;
+      probe.mole_fraction[solvent] = 1.0 - r.x;
+      probe.temperature = r.T;
+      SetInitialConditions(probe, mode);
+      HoldIsothermalTemperature(udata->bed.equations_.GetIsothermalTemperature(r.T));
+      UpdateIndependentEquations(udata);
+      UpdateDiagnosticEquations(udata);
+      for (auto& [ads_id, comp_map] : ads_concentration) {
+        auto q_eq = comp_map.find(c);
+        if (q_eq == comp_map.end() || IsInertLoading(ads_id, c)) continue;
+        const auto& q_star = eq_ads_concentration.at(ads_id).at(c).var;
+        const std::vector<bool>* mask = GetAdsorbentMask(ads_id);
+        double q = 0.0;
+        for (size_t i = 0; i < q_star.size(); ++i)
+          if ((!mask || (i < mask->size() && (*mask)[i])) && std::isfinite(q_star[i])) q = std::max(q, q_star[i]);
+        if (!(q > 0.0)) continue;
+        const double atol_q = user > 0.0 ? user * q / r.x : clamp(s * q);
+        q_eq->second.abstol = atol_q;
+        double& q_ref = trace_reference_loading[c];
+        q_ref = std::max(q_ref, q);
+        auto slow = ads_concentration_slow.find(ads_id);
+        if (slow != ads_concentration_slow.end()) {
+          auto it = slow->second.find(c);
+          if (it != slow->second.end()) it->second.abstol = atol_q;
+        }
+      }
+    }
+  }
+
   void Equations::SetInitialConditions(InitialConditions& ic, ThermalEquilibriumMode mode) {
-    double C_0 = ic.pressure / (R * ic.temperature);
+    double C_0 = equation_of_state.liquid ? equation_of_state.Concentration(ic.pressure, ic.temperature)
+                                          : ic.pressure / (R * ic.temperature);
 
     concentration.SetInitialConditions(C_0);
     pressure.SetInitialConditions(ic.pressure);
@@ -704,6 +829,24 @@ namespace adsim {
     solid_temperature.SetInitialConditions(ic.temperature);
     wall_temperature.SetInitialConditions(ic.wall_temperature);
     velocity.SetInitialConditions(ic.velocity);
+    wall_liquid_film.SetInitialConditions(HasWallFilm() ? ic.wall_liquid_film.Get() : 0.0);
+    // The hold-up starts at initial.liquid_holdup in packed cells, 0 in void
+    // cells (it is not an unknown there) and mirrored in the ghost cells.
+    liquid_holdup.SetInitialConditions(HasLiquidHoldup() ? ic.liquid_holdup.Get() : 0.0);
+    {
+      auto& L = liquid_holdup.var;
+      const auto& is_void = domain_vectors.is_void_cell;
+      for (size_t i = 0; i < L.size() && i < is_void.size(); ++i)
+        if (is_void[i]) L[i] = 0.0;
+      const size_t N = L.size();
+      if (N >= 3) {
+        size_t first = 1, last = N - 2;
+        while (first < N - 1 && first < is_void.size() && is_void[first]) ++first;
+        while (last > 0 && last < is_void.size() && is_void[last]) --last;
+        if (first < N) L[0] = L[first];
+        if (last < N) L[N - 1] = L[last];
+      }
+    }
     
     for (auto& [component, eq] : mole_fraction){
       double yi_0 = 0.0;
@@ -842,6 +985,15 @@ namespace adsim {
       auto& C = concentration.var;
       auto& dC = concentration.ddt_var;
       const size_t n = std::min(C.size(), std::min(P.size(), T.size()));
+      if (equation_of_state.liquid) {
+        // C = 1 / v(T, P); dC/dt = C (d ln C / dP dP/dt + d ln C / dT dT/dt).
+        const WeaklyCompressibleLiquidEOS& eos = equation_of_state.liquid_eos;
+        for (size_t i = 0; i < n; ++i) {
+          C[i] = eos.Concentration(P[i], T[i]);
+          dC[i] = C[i] * (eos.ApplyDlnCdP(dP[i], P[i], T[i]) - eos.ApplyMinusDlnCdT(dT[i], T[i], P[i]));
+        }
+        return;
+      }
       for (size_t i = 0; i < n; ++i) {
         const double Tc = detail::DenomFloor(T[i], constants::kMinDenomTemperature);
         const double inv_RT = 1.0 / (R * Tc);

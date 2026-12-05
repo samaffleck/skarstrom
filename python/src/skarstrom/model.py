@@ -774,6 +774,10 @@ class Settings(_Node):
     """Relative tolerance [-]."""
     nonlin_conv_coef = Real()
     """Nonlinear convergence coefficient [-]."""
+    trace_tolerance_factor = Real()
+    """Factor s of the trace-concentration tolerances of a liquid deck [-]: each component's mole fraction has
+    the absolute tolerance s x_ref, its loading s q*(x_ref) (x_ref: its largest inlet or initial mole fraction),
+    between 1e-30 and the gas decks' 1e-8. *New in 0.19.*"""
     max_order = Integer()
     """Maximum BDF order."""
     max_nonlin_iters = Integer()
@@ -787,13 +791,15 @@ class Settings(_Node):
     max_iters_per_step = Integer()
     """Maximum iterations per step."""
     advection_scheme = Choice()
-    """Advection discretisation: "weno" (the default), "van_leer" or "upwind"."""
+    """Advection discretisation: "weno" (the default), "van_leer", "upwind" or "weno_scaled" (steep reaction fronts)."""
     valve_bed_pressure = Choice()
     """Bed-side pressure of the valve law: "face" (the bed end) or "end_cell" (the last cell, as toPSAil)."""
     max_cycles_to_keep = Integer()
     """Cycles kept in the log."""
     max_log_points_per_step = Integer()
     """Maximum logged points per step."""
+    thin_log = Boolean()
+    """Keep about max_log_points_per_step rows per step in the result log (plus the step-start transient), not every solver step. Off by default."""
     warn_pressure_step_change = Boolean()
     """Warn at the start of a run about a constant pressure boundary far from the bed pressure."""
     warn_wall_thickness = Boolean()
@@ -814,6 +820,9 @@ class Settings(_Node):
     warn_connection_pressure = Boolean()
     """Warn when, in the last cycle, gas flows through a connection from the lower to the higher
     pressure (more than 0.1 % of the cycle feed). *New in 0.9.*"""
+    warn_pump_stall = Boolean()
+    """Warn when, in the last cycle, a pump stream's power at the bed-end pressure is zero or negative
+    for more than 5 % of its step, so it moves no gas. *New in 0.19.*"""
     warn_mole_fraction_sum = Boolean()
     """Run health: warn when the gas mole fractions do not sum to 1 (MOLE_FRACTION_SUM)."""
     warn_mass_balance_stuck = Boolean()
@@ -827,6 +836,15 @@ class Settings(_Node):
     """Run health: warn when a component's partial pressure passes its saturation pressure, in the gas or at
     the wall temperature (SUPERSATURATION); also checks the inlets and the initial gas at the start of a run.
     *New in 0.16.*"""
+    warn_liquid_holdup = Boolean()
+    """Run health: warn when the liquid hold-up on the solid passes L_max or fills more than 1 % of the bed's
+    void (LIQUID_HOLDUP). *New in 0.19.*"""
+    warn_energy_balance = Boolean()
+    """Run health: warn when the cycle energy balance of the column stays open as the run settles
+    (ENERGY_BALANCE). *New in 0.19.*"""
+    warn_end_pressure_not_reached = Boolean()
+    """Run health: warn when a step that ends on a pressure runs to its maximum time without reaching it
+    (END_PRESSURE_NOT_REACHED). *New in 0.20.*"""
     acceleration_method = Choice()
     """Cyclic-steady-state acceleration: "none", "aitken" (Graves-Morris extrapolation), "anderson" or
     "newton_krylov" (Newton-Krylov with finite-difference Jacobian-vector products)."""
@@ -887,6 +905,8 @@ class Pump(_Node):
     """Vacuum-pump discharge pressure [Pa]."""
     ultimate_pressure = Real()
     """Ultimate (blank-off) pressure of a vacuum-pump stream [Pa]: no flow at or below it; 0 turns it off."""
+    speed = Real()
+    """Pumping speed of a vacuum-pump stream [m3/s]: the largest suction volume flow; 0 turns it off. *New in 0.19.*"""
     eta_max = Real()
     """Peak efficiency of the vacuum-pump efficiency curve [-]."""
     alpha = Real()
@@ -946,6 +966,9 @@ class Valve(_Node):
     opening_ramp_time = Real()
     """Time from the start of the step to open fully [s]. 0 (the default): no ramp.
     *New in 0.9.*"""
+    law = Choice()
+    """Flow law: "linear" (the gas law, the default) or "liquid_isa" (the ISA law of an
+    incompressible liquid; liquid decks only). *New in 0.19.*"""
 
 
 class Endpoint(_Node):
@@ -1342,6 +1365,9 @@ class Step(_Node):
     """Duration of the step [s] (when steps are timed)."""
     fraction = Real()
     """Share of the total cycle time [-] (when steps are fractions of cycle.total_time)."""
+    isotherm_branch = Choice()
+    """Isotherm branch the step's cells use: ``"adsorption"`` (default) or ``"desorption"``
+    (the desorption parameters of ``Adsorbent.set_desorption``)."""
 
     def __init__(self, sim: "Simulation", tree: Optional[_Tree], label: str, id: int, name: str, index: int) -> None:
         super().__init__(sim, tree, label)
@@ -1402,6 +1428,55 @@ class Step(_Node):
         self._sim._build("set_energy_source", self._id, layer_id, bool(enabled))
         if power is not None:
             self._sim.set(f"step[{self._id}].energy[{layer_id}].power", power)
+
+    def set_heating_medium(self, temperature: Any = None, *, enabled: bool = True, **values: Value) -> None:
+        """Heat or cool the column during this step with a medium (a jacket on the wall's outer
+        face and, with ``exchanger_area_per_volume`` > 0, an internal heat exchanger).
+
+        ``temperature`` is a value [K] or a profile (``sk.linear(end, start=, time=)``,
+        ``sk.exponential``, ``sk.log_linear``, ``sk.double_exponential``); a ramp without
+        ``start``/``time`` starts at the medium's current temperature and lasts the step.
+        ``values``: ``heat_transfer_coefficient`` [W/(m2 K)], ``exchanger_area_per_volume``
+        [1/m] and ``exchanger_heat_transfer_coefficient`` [W/(m2 K)]. ``enabled=False`` switches
+        the medium off and keeps its values. The values are then ``step[ID].medium.*``.
+        """
+        from .build import _apply_heating_medium
+
+        if not enabled:
+            if temperature is not None or values:
+                raise ValueError("enabled=False takes no temperature or values")
+            self._sim._build("set_heating_medium", self._id, False, "constant")
+            return
+        _apply_heating_medium(self._sim, self._id, temperature, values)
+
+    def end_on_pressure(self, pressure: Value, location: str = "bottom", direction: str = "auto",
+                        max_time: Value = None, point: str = "face") -> None:
+        """End this step when the pressure at a bed end reaches ``pressure`` [Pa],
+        not after a fixed time: a blowdown or evacuation to a vacuum level, a
+        pressurisation to the feed pressure.
+
+        ``location`` is the bed end watched (``"bottom"`` or ``"top"``; its
+        face pressure, as :meth:`Simulation.series` ``("pressure", location=...)``
+        gives it). ``direction`` is ``"rising"``, ``"falling"`` or ``"auto"``
+        (rising when the step starts below ``pressure``). ``point`` is where at
+        that end the pressure is measured: ``"face"`` (the default, the face
+        pressure above) or ``"end_cell"``, the pressure of the packed cell at
+        that end (no void cell), the cell the step-end ``bed_min`` /
+        ``bed_mean`` / ``bed_max`` pressures start from. *New in 0.20.* The step time is the
+        step's maximum duration: a step that does not reach the pressure ends
+        there; ``max_time`` sets it. The solver finds the crossing with the
+        integrator's root finder. :meth:`Simulation.step_end_pressures` gives
+        each step's ``duration`` and whether it ``triggered``. A step that ends
+        on a pressure cannot have a connected stream.
+        """
+        base = f"step[{self._id}].end_condition"
+        self._sim.set(f"{base}.bed_end", location)
+        self._sim.set(f"{base}.direction", direction)
+        self._sim.set(f"{base}.pressure", pressure)
+        self._sim.set(f"{base}.point", point)
+        if max_time is not None:
+            self._sim.set(f"step[{self._id}].time", max_time)
+        self._sim.set(f"{base}.enabled", True)
 
     def _header(self) -> str:
         return f"<{self._label} (position {self._index}, id {self._id})>"
@@ -1554,6 +1629,17 @@ class ReactionKPI(_Node):
         return _reaction_kpi(self._sim)
 
 
+class KPISettings(_Node):
+    """The KPI settings that are not per component (``kpi.breakthrough_fraction``)."""
+
+    breakthrough_fraction = Real()
+    """Outlet c/c_feed at which the carbon use rate reads the bed volumes treated (liquid decks) [-].
+    0.1 by default. *New in 0.19.*"""
+
+    def _refetch(self) -> Optional["_Node"]:
+        return _kpi_settings(self._sim)
+
+
 class StudySettings(_Node):
     """Settings of the deck's sensitivity study (its inputs and outputs: :mod:`skarstrom.sensitivity`)."""
 
@@ -1592,6 +1678,12 @@ class InitialConditions(_Node):
     """Initial wall temperature [K]."""
     velocity = Real()
     """Initial superficial velocity [m/s]."""
+    wall_liquid_film = Real()
+    """Initial liquid film on the inner wall, per m2 of wall [mol/m2]; used only when a component condenses on the
+    wall (``sim.condensation.wall_film``)."""
+    liquid_holdup = Real()
+    """Initial liquid hold-up on the solid, per m3 of bed, in every packed cell [mol/m3]; used only when a component
+    condenses on the solid (``sim.condensation.holdup``). *New in 0.19.*"""
 
     @property
     def y(self) -> ValueMap:
@@ -1605,16 +1697,34 @@ class Fluid(_Node):
     adsorbed_heat_capacity_mode = Choice()
     """"constant" (adsorbed_heat_capacity per component) or "gas_phase" (equal to the gas phase)."""
     heat_of_adsorption_convention = Choice()
-    """Heats of adsorption are "isosteric" heats, follow the "internal_energy" convention, or are -dU with the
+    """Heats of adsorption are "isosteric" heats, follow the "internal_energy" convention of Haghpanah et al.
+    (2013) (the heat released is dH + (Cp - Cpa)*T, which is dH when Cpa = Cp; changed in 0.19.1), are -dU with the
     isosteric heat -dU + R*T at the local temperature ("isosteric_rt"), or the same plus the sensible-heat
     difference (Cpg_m - Cpa) T between the local gas mixture and the adsorbed component ("isosteric_rt_sensible",
-    Ward & Pini 2022, Eq. A4; new in 0.19)."""
+    Ward & Pini 2022, Eq. A4; new in 0.19.1)."""
     gas_heat_capacity_mode = Choice()
     """"ideal_gas" (ideal-gas Cp0(T) of each component at the local temperature; "coolprop" is accepted as its former name) or "constant" (gas_heat_capacity per component)."""
     viscosity_mode = Choice()
     """"polynomial" (mole-fraction average of the pure-component fits) or "constant" (viscosity)."""
     viscosity = Real()
     """Gas mixture viscosity of the "constant" viscosity mode [Pa.s]."""
+    phase = Choice()
+    """"gas" (ideal-gas law, the default) or "liquid" (a weakly compressible liquid; the first component is the
+    solvent, whose liquid data give the heat capacity, viscosity, conductivity and the defaults below).
+    *New in 0.19.*"""
+    liquid_reference_temperature = Real()
+    """Reference temperature T0 of the liquid equation of state [K]. *New in 0.19.*"""
+    liquid_reference_pressure = Real()
+    """Reference pressure P0 of the liquid equation of state [Pa]. *New in 0.19.*"""
+    liquid_molar_volume = Real()
+    """Liquid molar volume v0 at (T0, P0) [m3/mol]; 0 takes the solvent's value. *New in 0.19.*"""
+    liquid_expansivity = Real()
+    """Isobaric expansivity aP of the liquid [1/K]; 0 takes the solvent's value at (T0, P0). *New in 0.19.*"""
+    liquid_compressibility = Real()
+    """Isothermal compressibility bT of the liquid [1/Pa]; 0 takes the solvent's value at T0. *New in 0.19.*"""
+    liquid_association_factor = Real()
+    """Wilke-Chang association factor of the solvent [-]; 0 takes 2.6 (water), 1.9 (methanol), 1.5 (ethanol) or 1.
+    *New in 0.19.*"""
 
     @property
     def adsorbed_heat_capacity(self) -> ValueMap:
@@ -1623,10 +1733,78 @@ class Fluid(_Node):
                         f"{self._label}.adsorbed_heat_capacity")
 
     @property
+    def solute_molar_volume(self) -> ValueMap:
+        """Molar volume of each component at its normal boiling point, the solute volume of the Wilke-Chang
+        diffusivity of a liquid fluid [m3/mol]; 0 takes the component's liquid data. *New in 0.19.*"""
+        return ValueMap(self._sim, self._tree_or_raise().maps.get("solute_molar_volume", {}),
+                        f"{self._label}.solute_molar_volume")
+
+    @property
+    def solute_diffusivity(self) -> ValueMap:
+        """Constant diffusivity of each component in the solvent of a liquid fluid [m2/s]; 0 takes the
+        Wilke-Chang value. *New in 0.19.*"""
+        return ValueMap(self._sim, self._tree_or_raise().maps.get("solute_diffusivity", {}),
+                        f"{self._label}.solute_diffusivity")
+
+    @property
+    def component_abstol(self) -> ValueMap:
+        """Absolute tolerance of each component's mole fraction on a liquid fluid [-]; 0 takes the trace
+        scaling (``settings.trace_tolerance_factor`` times the largest inlet or initial mole fraction).
+        *New in 0.19.*"""
+        return ValueMap(self._sim, self._tree_or_raise().maps.get("component_abstol", {}),
+                        f"{self._label}.component_abstol")
+
+    @property
     def gas_heat_capacity(self) -> ValueMap:
         """Gas-phase molar heat capacity by component of the "constant" gas heat capacity mode [J/(mol-K)]."""
         return ValueMap(self._sim, self._tree_or_raise().maps.get("gas_heat_capacity", {}),
                         f"{self._label}.gas_heat_capacity")
+
+
+class WallFilm(_Node):
+    """Condensation of one vapour on the inner wall as a static liquid film (off by default)."""
+
+    rate_multiplier = Real()
+    """Multiplier f_c of the Chilton-Colburn wall mass-transfer coefficient [-]."""
+    evaporation_holdup = Real()
+    """Film hold-up L_eps below which evaporation slows down smoothly [mol/m2]."""
+
+    @property
+    def enabled(self) -> ValueMap:
+        """Whether each component condenses on the wall (at most one may)."""
+        return ValueMap(self._sim, self._tree_or_raise().maps.get("enabled", {}), f"{self._label}.enabled")
+
+
+class Holdup(_Node):
+    """Condensation of one vapour on the solid as an immobile liquid hold-up per m3 of bed (off by default).
+    *New in 0.19.*"""
+
+    rate_multiplier = Real()
+    """Multiplier f_c of the film mass-transfer coefficient k_c = Sh D / l [-]."""
+    evaporation_holdup = Real()
+    """Hold-up L_eps below which evaporation slows down smoothly [mol/m3]."""
+    max_holdup = Real()
+    """Hold-up L_max above which the LIQUID_HOLDUP warning fires [mol/m3]; 0 = auto, the pore volume the
+    adsorbed phase does not fill. It does not limit the hold-up."""
+
+    @property
+    def enabled(self) -> ValueMap:
+        """Whether each component condenses on the solid (at most one may)."""
+        return ValueMap(self._sim, self._tree_or_raise().maps.get("enabled", {}), f"{self._label}.enabled")
+
+
+class Condensation(_Node):
+    """Condensation models (the wall liquid film and the liquid hold-up on the solid)."""
+
+    @property
+    def wall_film(self) -> WallFilm:
+        """The liquid film on the inner wall."""
+        return WallFilm(self._sim, self._tree_or_raise().groups.get("wall_film", _Tree()), f"{self._label}.wall_film")
+
+    @property
+    def holdup(self) -> Holdup:
+        """The liquid hold-up on the solid. *New in 0.19.*"""
+        return Holdup(self._sim, self._tree_or_raise().groups.get("holdup", _Tree()), f"{self._label}.holdup")
 
 
 def _set_layer_composition(sim: Any, layer_id: int, composition: Mapping[Any, Any]) -> None:
@@ -1918,7 +2096,10 @@ class Reaction(Group):
 
     Its values are the fields of ``adsorbent[A].reaction[R].*``: ``basis``,
     ``heat_of_reaction``, ``heat_mode``, ``heat_reference_temperature``,
-    ``effectiveness`` (constant mode) or ``tortuosity`` (Thiele mode); the rate
+    ``effectiveness`` (constant mode), ``tortuosity`` (Thiele mode) or ``viscous_flow``
+    (dusty-gas mode: ``False`` takes the isobaric limit; *New in 0.19*),
+    ``external_film`` (``"none"`` or ``"correlation"``: a gas-to-catalyst film
+    in series with the rate; *New in 0.19*); the rate
     law's parameters are under ``.rate`` (``r.rate.pre_exp_factor``,
     ``r.rate.order["Water"]``, ``r.rate.denominator[1].adsorption[1].energy``...) and the
     stoichiometric coefficients are ``r.nu["Hydrogen"]`` (read-only; change them
@@ -1978,8 +2159,15 @@ class Reaction(Group):
         return self._fresh()
 
     def set_effectiveness(self, mode: str = "constant", key_component: Optional[str] = None) -> "Reaction":
-        """The effectiveness model: ``"constant"`` (the ``effectiveness`` field) or ``"thiele"``
-        (from the Thiele modulus of ``key_component``, a reactant of this reaction)."""
+        """The effectiveness model: ``"constant"`` (the ``effectiveness`` field), ``"thiele"``
+        (from the generalised Thiele modulus of ``key_component``, a reactant of this reaction,
+        with one effective diffusivity and the reaction's ``tortuosity``) or ``"dusty_gas"``
+        (the same modulus with the key reactant's diffusivity from the dusty-gas model along
+        the composition path in the particle, from the solid's ``pore_structure``:
+        ``pore_radius``, ``tortuosity`` and ``permeability``; *New in 0.19*). Both diffusion
+        modes take the shape of the layer: sphere, cylinder or washcoat slab. The first switch
+        to ``"dusty_gas"`` sets a pore radius of 10 nm on a solid that has none. A reaction
+        with an adsorbed species, or a rate that reads the loading, keeps ``"constant"``."""
         args = [mode] + ([self._sim._component(key_component)] if key_component else [])
         self._sim._build("set_effectiveness", *self._args(*args))
         return self._fresh()
@@ -2092,7 +2280,14 @@ def _nu(sim: "Simulation", nu: Mapping[str, float]) -> Dict[str, float]:
 
 
 class Adsorbent(_Node):
-    """An adsorbent used by the bed's layers."""
+    """An adsorbent used by the bed's layers.
+
+    ``pore_structure.pore_radius`` [m] (0 = not set) switches a Thiele reaction's diffusivity
+    from the molecular value to the Bosanquet mean of the Knudsen and molecular values.
+    A ``"dusty_gas"`` reaction needs it (> 0) and also reads ``pore_structure.tortuosity``
+    [-] (default 3) and ``pore_structure.permeability`` [m2] (the effective pellet
+    permeability B0; 0, the default, is (eps_p / tau) r^2 / 8); those two leaves exist
+    while a reaction of the solid uses the dusty-gas mode. *New in 0.19.*"""
 
     __slots__ = ("_id", "_name")
 
@@ -2185,6 +2380,21 @@ class Adsorbent(_Node):
         self._sim._build("set_mixing_rule", self._id, kind)
         return self._fresh()
 
+    def set_desorption(self, component: str, params: Optional[Mapping[str, Value]] = None) -> "Adsorbent":
+        """Isotherm hysteresis: the isotherm parameters of ``component`` that
+        take another value on the desorption branch, ``{name: value}``. The
+        others are shared with the adsorption branch (the stored isotherm). A
+        step evaluates this branch when its ``isotherm_branch`` is
+        ``"desorption"``. The values are the registry parameters
+        ``adsorbent[ID].desorption[C].<name>``. The mapping replaces the
+        previous one; an empty one (the default) removes the branch."""
+        params = params or {}
+        name = self._sim._component(component)
+        self._sim._build("set_desorption_parameters", self._id, name, list(params))
+        for key, value in params.items():
+            self._sim[f"adsorbent[{self._id}].desorption[{name}].{key}"] = value
+        return self._fresh()
+
     def set_rate_model(self, component: str, model: str = "ldf", coefficient: str = "constant",
                        resistances: Optional[Iterable[str]] = None, capacity_factor_mode: Optional[str] = None,
                        **values: Value) -> "Adsorbent":
@@ -2261,7 +2471,8 @@ class Adsorbent(_Node):
         (*new in 0.19*; its activity in a rate is the coverage, see :attr:`reference_capacity`);
         ``kind`` is the rate law (``skarstrom.build_kinds()["reaction_rate"]``); ``basis`` is
         ``"partial_pressure"`` (the default) or ``"concentration"``; ``effectiveness`` is
-        ``"constant"`` or ``"thiele"`` (with its ``key_component``); ``adsorption_terms`` adds
+        ``"constant"``, ``"thiele"`` or ``"dusty_gas"`` (*new in 0.19*; both with their
+        ``key_component``, see :meth:`Reaction.set_effectiveness`); ``adsorption_terms`` adds
         that many terms to the denominator of an ``"lhhw"`` rate; ``denominators`` (*new in
         0.14*) gives an ``"lhhw"`` rate one denominator per entry, with that many terms each
         (``[4, 2]``: a two-site rate; not with ``adsorption_terms``). ``values`` set the reaction's fields
@@ -2308,12 +2519,17 @@ class Adsorbent(_Node):
 
 # The deck-wide groups (sim.bed, sim.cycle...), read again by name when stale.
 _TOP_LEVEL = (Info, Settings, CSS, EnergyBalance, Cycle, Bed, Wall, InitialConditions, Fluid, CostData,
-              StudySettings)
+              StudySettings, Condensation)
 
 
 def _kpi_tracked(sim: "Simulation") -> ValueMap:
     trees = sim._index().root.keyed.get("kpi", {})
     return ValueMap(sim, {c: t.leaves["tracked"] for c, t in trees.items() if "tracked" in t.leaves}, "kpi_tracked")
+
+
+def _kpi_settings(sim: "Simulation") -> KPISettings:
+    tree = sim._index().root.groups.get("kpi", _Tree())
+    return KPISettings(sim, tree, "kpi_settings")
 
 
 def _reaction_kpi(sim: "Simulation") -> ReactionKPI:

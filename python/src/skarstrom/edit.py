@@ -41,7 +41,9 @@ def model_kinds() -> Dict[str, List[Dict[str, Any]]]:
     ``fragments`` per shape, source), ``capacity_modes`` and ``presets``.
     The kinds of the layer closure families (dispersion, heat_dispersion,
     internal_heat_transfer, external_heat_transfer) also have ``layer_kinds``:
-    the layer kinds (packed, monolith, laminate) they may be set on.
+    the layer kinds (packed, monolith, laminate) they may be set on; the
+    momentum kinds have ``["packed"]`` (a structured layer does not use them).
+    ``film_correlation`` lists the packed film correlations in the same form.
     Families: rate_model, rate_coefficient, momentum, dispersion,
     heat_dispersion, internal_heat_transfer, external_heat_transfer,
     particle_heat_transfer, boundary, stream, profile, flow, pump,
@@ -101,6 +103,39 @@ class Editor:
         return eid
 
     # ---- layers ----------------------------------------------------------------------
+    def edit_user_component(self, name: str, *, molar_mass: Any = None, formula: Any = None,
+                            molar_volume: Any = None, diffusivity: Any = None) -> None:
+        """Change a user component's molar mass [kg/mol], formula, molar volume V_A [m3/mol]
+        or constant diffusivity [m2/s] (0 = Wilke-Chang from V_A); a field left as None keeps
+        its value. Quantities are converted. There is no rename. *New in 0.19.*"""
+        from . import units
+
+        fields: Dict[str, Any] = {}
+        for key, value, unit in (("molar_mass", molar_mass, "kg/mol"), ("molar_volume", molar_volume, "m3/mol"),
+                                 ("diffusivity", diffusivity, "m2/s")):
+            if value is not None:
+                fields[key] = units._quantity_to(value, unit, key) if units.is_quantity(value) else float(value)
+        if formula is not None:
+            fields["formula"] = str(formula)
+        self._do("edit_user_component", name, fields)
+
+    # ---- components ----------------------------------------------------------------
+    def move_component(self, name: str, index: int) -> None:
+        """Move a component to position ``index`` (0-based) of the component list; the
+        components between move one place. Every setting of each component is kept (they are
+        stored by name); the KPI configuration follows the new order. On a liquid deck the
+        first component is the solvent; a move that makes a user component the solvent is
+        refused. *New in 0.19.*"""
+        index = int(index)
+        if index < 0:
+            raise ValueError(f"the component position must be 0 or more, not {index}")
+        self._do("move_component", name, index)
+
+    def set_solvent(self, name: str) -> None:
+        """Make a component the solvent of a liquid deck (move it to position 0; see
+        :meth:`move_component`). Refused on a gas deck. *New in 0.19.*"""
+        self._do("set_solvent", name)
+
     def add_layer(self, name: str = "") -> int:
         """Append a layer ("Layer N" when unnamed; a taken name is made unique) with a
         seeded composition; returns its layer ID."""

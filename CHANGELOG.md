@@ -8,6 +8,322 @@ root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+## [0.19.0] — 2026-12-03
+
+### Fixed
+- A deck loaded twice in one process now saves the same connection `Pair_ID`s. The load used to give each connection a new id from a process-wide counter; it now keeps the stored id (and new connections never reuse a kept id). A load followed by a save is now byte-stable apart from `System_Information.Version`, the save counter (`deck_io.h` documents this).
+- The average mole fractions of the stored cycle-endpoint summaries are saved in key order, as the other maps are. Their order used to change from one save to the next.
+
+### Added — pump stall warning
+- End-of-run operating-limit warning `pump_stall` (`settings.warn_pump_stall`, on by default): in the last cycle, a pump stream whose power at the bed-end pressure is zero or negative for more than 5 % of its step, so it moves no gas then. A power that unloads at the discharge pressure, W_max (1 − P/p_atm), does this while the bed end is above p_atm. The setting is written to a deck only when it is off, so existing decks save unchanged and a deck without it loads the warning on.
+- `docs/case-study-vsa.md` states that the case-study vacuum pump moves no gas while the bed end is above p_atm, when this happens and how to avoid it.
+
+### Fixed — Lewatit VP OC 1065 and Purolite A110 water isotherms above their fit range
+- The adsorbent library entry `lewatit_vp_oc_1065_low2023` now states that its water fit (`gab_young`, Low et al. 2023, Table 9; measured at 288–308 K) is not suitable for steam regeneration or other humid service above that range. Its GAB constant K reaches 1 at 334 K (61 °C), so the water loading has no upper bound as the relative humidity goes to 1 (for example 161 mol/kg at 70 °C and 99 % relative humidity). The range note, the entry notes and the generated library page give the limit and the loadings. The parameters do not change.
+- `purolite_a110_low2023` (the same Low et al. 2023 `gab_young` form) gets the same note: its K reaches 1 at 353 K (80 °C), with 264 mol/kg at 80 °C and 99 % relative humidity.
+- A new library test checks that every GAB water fit keeps K at or below the engine's continuation limit (0.95) over its own stated temperature range.
+
+### Added — deck view and model kinds: packed-layer geometry, packed-only closures
+- A packed layer's `derived` list in the deck view gives its bed void fraction (`open_frontal_area`), hydraulic diameter (4 eb / a_v), particle surface per bed volume (`specific_surface`) and particle radius (`diffusion_length`), from the code the solver uses. Before, the list was empty for a packed layer.
+- The model-kind manifest (`ModelKindManifest()`, `sk.model_kinds()`) gives `layer_kinds: ["packed"]` on the momentum kinds, which a structured layer does not use, and a `film_correlation` entry: the packed film correlations with their labels and `layer_kinds`. A front end can filter all its layer pickers from the engine.
+
+### Added — condensation after the column
+- `sim.outlet_condensation(step, stream, component="Water", pressure=None, temperature=298.15, cycle=-1)` (C++ `adsim::OutletCondensation`, `adsim/solver/outlet_condensation.h`): the dew point of the gas that leaves the bed through one logged endpoint, at the line pressure and at a knock-out pressure, and the vapour that a knock-out at that pressure and temperature removes from it (an equilibrium flash; only the condensing component forms a liquid). Without a pressure the knock-out is at the discharge pressure of the endpoint's vacuum pump when one is in use, else at 101325 Pa. It reports the moles condensed and the gas leaving the knock-out per component over the step, with the per-point series. This covers humid VSA and TVSA, where water-rich gas that is dry at vacuum condenses after the pump. It is post-processing only: runs and decks are unchanged.
+- `skarstrom.dew_point(component, partial_pressure)` (C++ `adsim::DewPoint`): the dew point of a component at its partial pressure.
+
+### Added — pumping speed of a vacuum pump stream
+- A vacuum pump stream (a *Pump* stream on an outlet) takes a pumping speed, `endpoint[N].pump.speed` [m3/s]: the largest suction volume flow the pump displaces. The suction flow is the smooth minimum of the power-driven flow and the speed (rounded over 2 % of the speed), so a constant-power pump opened on a bed at about its discharge pressure is held to its speed instead of the near-unbounded flow of the regularised head factor. The logged power is the power for the delivered flow. With a large power the stream is a speed-driven pump, which also starts when the bed end is above the discharge pressure. The default, 0, turns it off; results without a speed are unchanged. `PumpBoundaryStream` is at cereal version 3 (older decks load with no speed). Python: `sk.Pump("vacuum_pump", speed=...)`.
+
+### Fixed
+- The example scripts (`examples/<family>.py`) now build their decks to the last bit. Several gave a value one ulp from the shipped deck (wall thicknesses, feed flows, mole fractions, Streb 2021 isotherm `B1` values), because a unit conversion or a different order of arithmetic rounded differently. A one-ulp input difference can change the integrator's step sequence on another platform. The builder test now compares exactly.
+
+### Added — deck view: the stored sensitivity study's inputs and outputs
+- The deck view's `sensitivity` node gives the stored study's `inputs` (registry path, distribution and its numbers), `outputs` (`Component.kpi` names) and `settings` (the registry text sets applied to every run), next to its registry `values`. The schema (`DeckViewSchema()`) describes them (`SensitivityStudy`, `SensitivityInput`, `SensitivitySetting`). A front end can show the study from the view alone.
+
+### Fixed — Perez 2019 figures in the docs
+- `docs/cyclic-steady-state.md` and `docs/perez-2019-vpsa.md` quote the stops, distances and KPI errors that a current build gives for the Perez 2019 A, D1 and E decks.
+
+### Added — KPI manifest: the better direction of each KPI
+- The KPI manifest (`KpiManifest()`, `sk.kpi_manifest()`) gives a `better` field for each KPI: `higher` (purity, recovery, productivity, yield), `lower` (energy per product, carbon use rate, peak temperature) or `none` (positions, times, balance terms). A `trapezoid_*` diagnostic has the direction of its KPI. Study plots and Pareto fronts can read the direction from the engine.
+
+### Fixed — `toth_humid` holds CO2 at zero mole fraction
+- The `toth_humid` isotherm now uses the mole fraction itself in its numerator and the smoothed mole fraction only inside the Toth power. Its loading is exactly 0 at y = 0, where before it was the loading at y = τ ln 2 ≈ 6.9e-7 (about 0.009 mol/kg for APDES-NFC at 1 bar). The regenerated bed no longer pulls the outlet CO2 below zero, and a long adsorption step no longer reports a CO2 recovery above 1 (Illustrative_Humid_DAC_TVSA with a 2 h step: 1.0009 before, 0.9981 now). Results above y = 4e-5 are unchanged; other isotherm kinds are unchanged.
+
+### Changed — IAST with Toth and Redlich–Peterson isotherms is about 10× faster
+- The Toth and Toth 2 spreading pressure is now an incomplete-beta series instead of a 48-node quadrature. It is accurate to a few units in the last place. The former quadrature lost up to 1e-6 at high loadings, where it took the isotherm as linear below 1e-10 P.
+- Inside one IAST solve, a Redlich–Peterson spreading pressure is integrated from the last point it evaluated. The full quadrature is no longer redone at every Newton step. The result is the same to round-off.
+- Perez 2019 A with Toth isotherms under IAST: 0.70 ms per residual evaluation instead of about 8.6 ms. One IAST solve with two Toth components: 5 µs instead of 47 µs. The loadings agree with the former code to 1e-13 relative in the usual range. (#162)
+
+### Fixed
+- `AddComponentToDeck` (Python `sim.add_component`) with a component the deck already has no longer changes the deck. It used to re-initialise every adsorbent and fill missing adsorbed-phase heat capacities and mass-transfer models, so a load → add → save round trip could change the saved deck. A new test checks that each documented no-op edit leaves the saved deck byte for byte the same on every bundled deck.
+
+### Added — steps that end on a pressure
+- A step can end when the pressure at a bed end reaches a set value (a blowdown or evacuation to a vacuum level, a pressurisation to the feed pressure), not after a fixed time. The new `StepEndCondition` on `Step` (`end_condition_`) has the bed end (`bottom` or `top`, its face pressure), the end pressure and the crossing direction (`auto`, `rising` or `falling`). The step time is then the step's maximum time. The solver finds the crossing with IDA's root finder, so the step ends at the crossing to the integrator's tolerance. Registry: `step[ID].end_condition.enabled|bed_end|direction|pressure`. Python: `sim.steps[...].end_on_pressure(pressure, location=, direction=, max_time=)`; `skarstrom.to_script` writes it.
+- The step lengths and the cycle time are results: `StepEndPressure` (`sim.step_end_pressures()`, the CLI's `step_end_pressures`) has `duration` and `triggered`, and on a deck with an end condition the productivity, the production rate and the space-time yield divide by the measured cycle time.
+- A deck carries the condition only when it is set, so decks without one save and load unchanged. The deck checks refuse an end pressure that is not positive and a step with an end pressure that has a connected stream. The forward cycle-sensitivity prototype refuses decks with an end pressure.
+
+### Fixed — experimental data refused the reaction KPIs
+- A dataset can now be bound to `conversion`, `selectivity`, `reaction_yield`, `space_time_yield` and `peak_temperature`, so measured conversion can be fitted with `calibrate`. Before, `sk.Observable("conversion", ...)` was accepted but the binding failed with "unknown KPI". The space-time yield takes the unit of the deck's basis (kg/(kg s) or kg/(m3 s)).
+- The KPI names of the sensitivity outputs and of the experimental-data observables now come from one list (`KPIFields()`, `adsim/solver/kpi_history.h`), so they cannot differ again.
+
+### Fixed — Halabi (2011) validation: early CO2 breakthrough documented
+- The Halabi (2011) SE-SMR suite README now records why the sorption-enhanced runs break through early: the sorbent's low-pressure CO2 capacity (an input-data uncertainty), not the uptake rate or the engine. It lists the data that would allow the rows to be asserted. No engine change.
+
+### Fixed — the cause of the WENO and van Leer stalls on steep reaction fronts
+- The advection-schemes section of `numerics.md` explained the product ripples behind a fast reaction front, under WENO and van Leer, as different weights per component. That was wrong: the two schemes depend on cell differences only, so the reactant and the product get the same weights. The cause is a linear instability of the steady front. Linearised about the exponential reactant profile, the face value weights the downwind cell so much (w_d + |w_u| = 0.62 for van Leer and 0.52 for WENO, more than 1/2) that the advection of a perturbation is anti-dissipative. The reactant is damped by its sink, but the product has no sink, so its perturbations grow into a limit cycle that the integrator must resolve. `weno_scaled` stays near the linear weights there (0.495) and is still the scheme to use for a fast reaction. A new test, `ReactionFrontAdvection.LinearisedFaceIsAntiDissipativeOnTheSteadyFront`, checks this mechanism. No result changes.
+- Under `weno` or `van_leer`, the hint of the `STEP_RETRIES` run-health warning now also suggests `settings.advection_scheme = weno_scaled` for a deck with a fast reaction.
+
+### Changed — internal heat exchanger in structured layers
+- Under local thermal non-equilibrium, a step's internal heat exchanger now puts all of its heat into the solid of a structured layer (monolith, laminate), as the column-wall flux already does: the exchanger surface is part of, or bonded to, the channel walls. Before, the gas took the open-frontal-area share. The bed balances, the logged medium duty (`StepHeatDuty::exchanger_heat_in`/`_out`) and the cycle energy balance's exchanger term change together. Packed beds keep the ε_b / (1 − ε_b) split, bit for bit, and runs under local thermal equilibrium do not change. No bundled deck has a structured layer with an exchanger, so no example result changes.
+
+### Fixed — SUPERSATURATION fires in every run that condenses
+- The `SUPERSATURATION` run-health check no longer fires for a component whose condensation is modelled (`condensation.holdup.enabled[...]` or `condensation.wall_film.enabled[...]` on for it). The hold-up and the wall film condense at a finite rate, so the gas passes saturation wherever liquid forms; the warning said "no liquid forms" in every condensing run, `Illustrative_Humid_DAC_TVSA_Holdup` included. Such a component is now judged on the relative saturation in the gas at the end of each step instead, against 1.05: a gas still supersaturated then means that the condensation rate does not keep up. Components whose condensation is not modelled, and decks with condensation off, are judged as before. The start-of-run warning skips the inlets and the initial gas of a condensing component in the same way.
+- `sim.run_health().cycles` has the new measure `supersaturation_step_end`; `supersaturation_gas` and `supersaturation_wall` still cover every component.
+
+### Fixed — registry defaults outside their own bounds
+- The default of the `sips_2` isotherm parameter `B1` is now `3.6e-9` 1/Pa. The old value `3.6e-4` was a 1/bar number in a 1/Pa field, outside the bounds `1e-13`..`1e-5`.
+- The constant axial dispersion, constant axial heat dispersion and constant internal and external heat transfer coefficients keep the default 0 (no dispersion, adiabatic wall). Their lower bound is now 0, so a new kind starts inside its bounds.
+- A test checks that every kind parameter default lies within its own bounds.
+
+### Fixed — humid Toth citation
+- The docs and code comments for the `toth_humid` isotherm now credit the correct authors (Stampi-Bombelli, van der Spek and Mazzotti, *Adsorption* 26 (2020) 1183, doi:10.1007/s10450-020-00249-w) and the correct paper title.
+
+### Fixed
+- The reaction placeholder state (a rate expression evaluated outside a run) now takes the gas constant from `kIdealGasConstant` instead of a typed literal. The value is the same double, so results do not change.
+
+### Changed — Python 3.10 is no longer supported
+- The package now requires Python 3.11 or newer (`requires-python = ">=3.11"`). The release builds wheels for CPython 3.11–3.15 only, which cuts the files of each release from 31 to 26. CPython 3.10 is past end of life.
+
+### Fixed — liquid decks: Jacobian activity floor and stored energy
+- On a liquid deck, the banded Jacobian's floor for a reaction column with a negative power now uses the liquid equation of state: kMin v, the floor the residual clips the liquid concentration at. It used the gas law, kMin R T / P, which is about 1400 times larger at 1 bar and 298 K. Gas decks are unchanged.
+- The stored energy of a liquid in the cycle energy balance (ENERGY_BALANCE) uses the exact enthalpy of the weakly compressible liquid, h = ∫Cp dT + v0 [(1 − aP T0)(P − P0) − bT (P − P0)² / 2]. The earlier form, v (1 − aP T)(P − P0), was first order only: a closed water bed heated by 20 K (115 bar) closed to 1.4e-4, and now closes to 1e-9. Gas decks are unchanged.
+
+### Fixed — the CSS mass balance of trace solutes on liquid decks
+- On a liquid deck, the per-component CSS mass balance (Mass Balance (Per-Component)) now tests a trace solute against its own scale. It skipped a component whose supply over the cycle was below 1e-12 of the moles fed, so a 1 ng/L solute was never tested and the solvent's balance alone declared CSS. Now a component with a trace reference mole fraction x_ref is skipped only below 1e-6 · x_ref · (the moles of all components fed), if that is smaller: the same floor as the run-health cycle balance. Gas decks, and liquid decks with trace scaling off, are unchanged, bit for bit.
+
+### Added — experimental data can be bound to the liquid breakthrough KPIs
+- A dataset can now be bound to `bed_volumes_treated`, `bv10`, `bv50` and `carbon_use_rate`, so a calibration can fit them. Before, binding one was refused with "unknown KPI".
+
+### Fixed — the cycle mole balance of trace solutes on liquid decks
+- On a liquid deck, the per-component cycle mole balance (the `mass_balance_error` KPI diagnostic and `MASS_BALANCE_STUCK`) now checks a trace solute against its own scale. A component's balance is skipped as round-off when its supply is below 1e-12 of the column inventory. A 1 ng/L solute is far below that, so its balance was never computed. Now a component with a trace reference mole fraction x_ref is skipped only below 1e-6 · x_ref · (the moles of all components that entered over the cycle), if that is smaller. Gas decks, and liquid decks with trace scaling off, are unchanged, bit for bit.
+
+### Added — reorder the components and choose the solvent
+- `sim.edit.move_component(name, index)` moves a component to another position of the component list, and `sim.edit.set_solvent(name)` makes a component the solvent (the first component) of a liquid deck (`MoveComponent` and `SetSolvent` in `deck_edit.h`). Every setting of each component is kept, because the deck stores them by name; the KPI configuration follows the new order. A user component cannot become the solvent, and `set_solvent` is refused on a gas deck.
+
+### Added — liquid breakthrough KPIs as outputs
+- `bed_volumes_treated`, `bv10`, `bv50` and `carbon_use_rate` are first-class KPIs: they are in `sensitivity::KPINames()` (so study outputs such as `Component.bv50`), in the optimiser (`KPIType::BED_VOLUMES_TREATED`, `BV10`, `BV50`, `CARBON_USE_RATE`, appended at the end; objectives and constraints by name in Python) and in `ComputeKPIRMSE` (`KPIVariableType`). `kpis.csv` gains four columns, appended after the existing KPI columns and before the reaction and diagnostic columns; they are empty on a gas deck. `trapezoid_bed_volumes_treated` stays a diagnostic.
+- `sk.ValveStream(..., law="liquid_isa")` sets the valve flow law in the Python builder; `sk.to_script` writes it.
+
+### Fixed — trace-solute equation on the equation-of-state page
+- `docs/equation-of-state.md` had TAB and BEL characters where `\thinspace`, `\text`, `\approx` and `\times` belong, so the math in the "Trace solutes" paragraph rendered wrong. The LaTeX is restored. A new docs check (`scripts/docs/check_control_chars.py`, part of the "Docs checks" action) fails on control characters in `docs/**/*.md` and `AGENTS.md`.
+
+### Fixed — cyclic steady state of trace solutes on liquid decks
+- On a liquid deck, the CSS state test (`css.state_tolerance`) now measures each trace component's end-of-cycle change against its own scale: its mole fraction against its largest inlet or initial mole fraction, and its loadings against the loading in equilibrium with that. Before, mole fractions had weight 1 and loadings the total loading, so a 1 ng/L solute looked converged at the first cycle. Now a 1 ng/L and a 1 mg/L feed reach CSS at the same cycle. The Newton–Krylov acceleration uses the same weights. Gas decks are unchanged, bit for bit.
+
+### Added — liquid decks: user components, trace solutes and mass units
+- User components on liquid decks: solutes that the component table does not have (PFAS, phenol, dyes), with a molar mass, an optional formula, and a molar volume or a constant diffusivity (`sim.add_user_component`, `sim.edit.edit_user_component`, `fluid.user_component[<name>].*`; `DefineUserComponent` and `EditUserComponent` in `deck_edit.h`). The fluid is cereal version 8; older decks load with none.
+- `fluid.solute_diffusivity[<component>]`: a constant diffusivity in the solvent that replaces Wilke–Chang for any component of a liquid deck.
+- Trace solutes: a liquid deck scales the absolute tolerances of each component's mole fraction and loadings to its largest inlet or initial mole fraction (`settings.trace_tolerance_factor`, default 1e-4; `fluid.component_abstol[<component>]` overrides). Gas decks keep the scalar tolerances, bit for bit.
+- Mass-concentration units (g/L, mg/L, ug/L, ng/L) for the inlet and initial compositions of a liquid deck, converted at the EOS reference state; the unit category `mass_concentration`; the series `mass_concentration` and `mass_loading` on liquid decks.
+
+### Added — liquid valves, pumps and breakthrough KPIs
+- A valve law, `endpoint[ID].valve.law` (`linear`, the default, or `liquid_isa`). The `liquid_isa` law is the ISA (IEC 60534) flow of an incompressible liquid, Q = N Cv f(dp) / sqrt(SG p_u), with the specific gravity from the liquid EOS at the upstream state and the square root smoothed over 10 Pa (with a check valve, no reverse flow and a continuous slope at zero). Build op `set_valve_law`, kinds `build_kinds()["valve_law"]`.
+- A liquid pump, pump kind `liquid_pump` (`PumpType::LIQUID_PUMP`): the power W = Q dp / eta with Q from the liquid EOS at the suction state and the pressure rise smoothed to zero, so there is no power without a rise. It logs the power of a set-flow stream or a pressure end; it does not heat the liquid.
+- Breakthrough KPIs of a liquid deck: `bed_volumes_treated` (with `trapezoid_bed_volumes_treated`), `bv10`, `bv50` and `carbon_use_rate`, and the KPI setting `kpi.breakthrough_fraction` (default 0.1). They are NaN on a gas deck.
+
+### Changed — liquid deck checks
+- A liquid deck accepts a valve on the `liquid_isa` law and a liquid pump on a set-flow stream or a pressure end. It refuses the `linear` valve law, the compressor and the vacuum pump; a gas deck refuses `liquid_isa` and the liquid pump. A stream driven by a pump power stays refused on a liquid deck.
+- The Valve class is at cereal version 3 (older decks load the `linear` law) and the KPI configuration at version 5 (older decks load the default breakthrough fraction).
+
+### Changed — Fernandez 2015 stability map runs one test per point
+- The dry stability-map case of the Fernandez 2015 paper suite (`RFR_Stability_Dry`) is split into one test per map point (`Fernandez2015StabilityDryPoint`, 14 tests) and a cheap aggregate test (`Fernandez2015StabilityDry.Classification`) that reads the point results and keeps the same classification bound (at most 3 of 14 misclassified) and the same validation report. ctest runs the points in parallel, and each stays well under the per-test limit. Physics, deck, numerics and switching times are unchanged.
+
+### Fixed — liquid-property header check compares numbers, not text
+- `scripts/gen_liquid_properties.py --check` now compares the committed header with the regenerated one token by token. Text must be identical. Numbers must agree to a relative tolerance of 1e-5 (absolute floor 1e-12). A last-digit rounding flip of a fitted coefficient between runners no longer fails the check. A missing or extra fluid, a changed list length or a changed comment still fails, and the differences are printed. The generated header is unchanged.
+
+### Added — liquid decks: reactions, IAST, capacity factors and Freundlich in concentration
+- The isotherm kind `freundlich_c`, q = K_f c^n (with c = P y / (R T) on a gas and x C on a liquid), with IAST over it. `isofit::ConcentrationBasisPoints` turns concentration data into fitter points for the kinds a liquid accepts.
+- On a liquid deck (`fluid.phase = liquid`): reactions on the concentration basis, with a Thiele effectiveness that leaves out the Knudsen term and a Kirchhoff heat of reaction on the solvent's liquid heat capacity; the IAST mixing rule on the concentration basis; and the slope and secant capacity factors of the mass-transfer resistances. The deck checks still refuse the partial-pressure rate basis, the dusty-gas effectiveness and Knudsen diffusion on a liquid.
+- A solver-log warning for each step of a liquid deck that closes both bed ends and heats the bed. It gives the pressure rise, dP = (aP / bT) dT.
+
+### Changed — KPIs of a liquid deck
+- The column inventory, the stored energy and the boundary flows rebuilt from the logged state use the liquid equation of state on a liquid deck.
+
+### Added — liquid fluid phase
+- `fluid.phase` (`gas`, the default, or `liquid`). A liquid deck uses a weakly compressible liquid equation of state, v = v0 [1 + aP (T - T0) - bT (P - P0)], in the balances, the boundary conditions and the initial state, in place of the ideal-gas law. Its constants are fluid parameters (`fluid.liquid_reference_temperature`, `fluid.liquid_reference_pressure`, `fluid.liquid_molar_volume`, `fluid.liquid_expansivity`, `fluid.liquid_compressibility`); 0 takes them from the liquid data of the solvent, the first component.
+- On a liquid deck the heat capacity, viscosity and thermal conductivity are the solvent's liquid values, and the diffusivity is Wilke–Chang (`fluid.liquid_association_factor`, `fluid.solute_molar_volume[<component>]`).
+- On a liquid deck the `henry`, `sips`, `sips_2`, `toth`, `toth_2` and `redlich_peterson` isotherms read the concentration x_i C in place of the partial pressure, so their affinity is per concentration. The deck checks refuse the kinds that read a partial pressure or a vapour state, IAST, isotherm heats, `isosteric_rt`, Knudsen and isotherm capacity factors in the mass transfer, reactions, valves, pumps and compressors, and condensation. The solver log warns when a liquid deck uses a gas heat-transfer correlation.
+
+### Changed — equation of state
+- The Fluid class is at cereal version 7. Older decks load as a gas.
+
+### Changed — liquid compressibility and expansivity fits
+- The generated saturated-liquid isothermal compressibility β_T and isobaric expansivity α_P (`adsim/objects/liquid_properties.gen.h`, `LiquidCompressibility`, `LiquidExpansivity`) are now fits of ln β_T (degree 6) and ln α_P (degree 12) to CoolProp's saturated-liquid values, with the same accessor signatures. For water the maximum relative error of β_T falls from 16 % to 0.07 % (11 % to 0.03 % at 298 K), and α_P is no longer 20 % low at 298 K (the derivative of the density ancillary): it is within 0.9 % of CoolProp where α_P is at least 2 % of its maximum (water: T ≥ 283.5 K). The pressure rise α_P/β_T of a closed heated water bed at 298 K is 5.7 bar/K, within 0.5 % of CoolProp. `max_rel_error` has a sixth entry for α_P. Nothing in the solver reads these values yet, so no results change.
+
+### Added — test reference for the effectiveness factor
+- A test-support reference solver for the steady, isothermal catalyst pellet with the full dusty-gas model (`core/test/fixtures/pellet_reference.h`): finite volumes on a graded grid, Newton with continuation, Richardson extrapolation, every reaction of the solid at once, with the full, isobaric and B0 = 0 transport variants. It is not part of the library. Tests check it against the closed-form first-order effectiveness of each shape, its mass closure and the `thiele` mode for linear kinetics.
+- docs/reactions.md, "Accuracy of the effectiveness models": the error of `thiele`, `thiele` with the Bosanquet diffusivity and `dusty_gas` against the reference over four reaction sets, five pore radii, three pressures, four compositions, five moduli and three shapes. The slow test `PelletReferenceMap.FullGrid` writes the raw grid.
+
+### Added — cycle energy balance
+- The engine now closes the cycle energy balance of the column (bed plus wall), beside the cycle mole balance. It compares the enthalpy that the endpoints carry in and out (relative to 298.15 K, with the energy balance's gas heat capacity), the heat that the column exchanges (energy sources, the heating medium's jacket and internal exchanger, the surroundings, conduction through the wall ends) and the heats of adsorption and condensation released in the column, against the change of the energy stored in the gas, the solid, the adsorbed phase, the wall and the liquid (wall film and hold-up). The time integrals are new KPI quadratures; the trapezoid over the logged endpoint samples is kept beside them. The energy balances are solved in temperature form, so the closure measures how far the discretised balances are from conserving energy: it falls with the grid, and a heat source that the closure does not see keeps it open.
+- New KPI fields, the same on every record of a cycle: `energy_balance_error` and `trapezoid_energy_balance_error` [-], and the terms `energy_in`, `energy_out`, `heat_exchanged`, `energy_conversion` and `energy_stored_change` [J]. They are NaN without the KPI quadratures, in an isothermal run and for a deck with reactions (the heat of reaction needs formation enthalpies). In C++, `ComputeCycleEnergyBalance` (kpi_history.h) gives the terms in detail, and `StepBalance` (kpi_quadrature.h) the terms of each step.
+- New run-health warning `ENERGY_BALANCE` (`settings.warn_energy_balance`): the cycle energy balance stays above 1 % for five cycles and no longer falls while the end-of-cycle state has settled (the rule of `MASS_BALANCE_STUCK`). `sim.run_health().cycles` has `energy_balance_error`.
+- Python: the new KPI fields and `sim.settings.warn_energy_balance`.
+
+### Changed — deck format
+- `WarningSettings` is now cereal version 8 (the energy-balance warning switch). Older decks load with the warning on. Every saved deck carries the new field; no result of an existing deck changes.
+
+### Changed — one equation-of-state object for the balances
+- The ideal-gas law of the overall and component balances, the energy
+  balance's pressure-work term and the concentration isotherms now comes from
+  one equation-of-state object, `IdealGasEOS`
+  (`core/include/adsim/equations/equation_of_state.h`): the concentration
+  C(T, P), d ln C / dP, -d ln C / dT, the pressure-work coefficient and the
+  face-to-cell concentration ratio of the fluxes. This prepares for a second
+  EOS. No result changes: every expression keeps its order of operations, so
+  the results are the same to the last bit. The docs list what a second EOS
+  must give ("The EOS object and what a second EOS must give").
+
+### Added — dusty-gas effectiveness factor
+- New effectiveness mode `dusty_gas` (`EffectivenessMode::DustyGas = 2`; Python `rx.set_effectiveness("dusty_gas", key_component=...)`). The effective diffusivity of the key reactant comes from the dusty-gas model (molecular, Knudsen and viscous flux) along the real composition path inside the particle: with the flux ratios N_j = (nu_j / nu_A) N_A of one reaction, the path dp_i/dp_A = H_i / H_A is integrated with fixed-step RK4 from the surface state, together with the generalised modulus phi = L R_A,s / sqrt(2 integral D_eff,A R_A dC_A). It removes the equal-diffusivity, equimolar assumption of `thiele`. Limitations: isothermal particle, one mean pore radius, no surface diffusion, no binary friction model, each reaction treated alone (a deck warning names reactions of one solid that share components).
+- New solid leaves `adsorbent[ID].pore_structure.tortuosity` (default 3) and `adsorbent[ID].pore_structure.permeability` (effective B0 in m2; default 0 = (eps_p / tau) r^2 / 8), shown while a reaction of the solid uses `dusty_gas`. New reaction leaf `adsorbent[ID].reaction[ID].viscous_flow` (default on; off is the isobaric limit). The first switch to `dusty_gas` sets a pore radius of 10 nm on a solid without one. New deck errors: a `dusty_gas` reaction without a key reactant or a pore radius, a negative or non-finite permeability, a component without a molar mass or Lennard-Jones parameters. New deck warnings: shared components, mixed `viscous_flow` on one solid, and an isobaric reaction where B0 P / (mu D_K) > 1.
+- PoreStructure cereal version 2 and EffectivenessModel cereal version 2; older decks load with the defaults and run bit-identically. An older engine reads the mode `dusty_gas` as unknown and runs the constant effectiveness factor (default 1) without an error.
+
+### Changed — Thiele effectiveness takes the shape of the layer
+- The `thiele` effectiveness factor now uses the particle shape of the cell's layer, on the Aris length L = V_p / S_x: a sphere (L = R/3, as before), a cylinder (L = R/2, eta = I1(2 phi) / (phi I0(2 phi))) or, in a monolith or laminate, a slab of the layer's diffusion length (eta = tanh(phi) / phi). Results in layers of packed spheres are unchanged bit for bit; layers of packed cylinders and structured layers change.
+- A rate that reads the loading (`q_<C>`, `theta_<C>`, `theta_free`) can no longer take the `thiele` effectiveness (an edit refusal, and a deck error); it keeps `constant`, as a reaction with an adsorbed species already did.
+
+### Added — validation: steam regeneration and condensation on the solid
+- New paper validation `core/test/papers/ferru_2026/` (Ferru, Antunes Morgado, Bardow, Mazzotti, *Chem. Eng. J.* 535 (2026) 175574, doi:10.1016/j.cej.2026.175574). It is a model-to-model comparison: every reference value is the paper's own simulation. The condensation model (the immobile liquid hold-up on the solid) is not validated against measured in-bed condensation, because no open dataset with measured in-bed condensate is known.
+- What the comparison shows: steam onto a cold amine-alumina monolith above the paper's condensation threshold leaves a persistent condensate film of 5.8 % of the solid pore volume (paper: about 6 %), with the bed behind the front at the saturation temperature (57.80 °C, paper 57.8 °C) and a CO₂ pulse of 163 mbar (paper: about 160). Below the threshold no condensate is left, as in the paper.
+- What it does not show: the paper's transient condensate pulse below the threshold, and the full steam-heated cycle's CO₂. The engine has no CATSO isotherm (#164): with WADST the CO₂ stays on the sorbent under steam, and with the dry Toth site the CO₂ is 31 % low while the water loss agrees.
+- New page *Steam regeneration* (`docs/steam-regeneration-validation.md`).
+
+### Fixed — merged adsorbent library out of date
+- Regenerated `data/adsorbents/library.merged.json` so it carries the `Pore_Structure` block of the serialised adsorbent (cereal class version 6). The "Docs and generated pages" check passes again.
+
+### Changed — validation: the Fernández 2015 reverse-flow cases are grid-converged
+- The reverse-flow cases of `core/test/papers/fernandez_2015/` and the example deck `Fernandez2015_RFR_Dry` now use the `weno_scaled` advection scheme on 64 cells (they used Upwind). The result is grid-converged within about 7 K of peak; Upwind on 64 cells was 40–130 K low.
+- With the numerical dispersion removed, the agreement with the measured profiles is better for Fig. 4a (45.8 → 31.6 K RMSE) and worse for the other cases (Fig. 3a 20.2 → 33.8 K, Fig. 3b 53.8 → 108.9 K, Fig. 4b 44.7 → 64.1 K, wet Fig. 6b 92.7 → 148.4 K). The stability map classifies 11 of 14 experiments correctly (was 12). The bounds are reset to these values. The README states that the earlier agreement was partly numerical, and it attributes the remaining gap to the model-form gaps already listed (the tube estimate, the transport closures, the film mass transfer).
+- The wet case no longer needs its `MASS_BALANCE_STUCK` exception. It switches off `SUPERSATURATION` instead: the paper's feed (37000 ppm H₂O at 20 °C) is above saturation as printed.
+
+### Fixed — liquid-property header check no longer depends on the runner
+- `scripts/gen_liquid_properties.py` writes the fitted polynomial coefficients with 6 significant digits (it was 10). The change of the values is about 5e-7 (relative), far below the recorded fit errors (at least 9e-5). The 10th digit changed with the numpy and BLAS build, so `--check` failed on some runners. The CI step also sets `OPENBLAS_NUM_THREADS=1` and `OMP_NUM_THREADS=1`.
+
+### Added — Knudsen diffusion in the Thiele effectiveness factor
+- New adsorbent leaf `adsorbent[ID].pore_structure.pore_radius` (m, default 0 = not set; Python `adsorbent.pore_structure.pore_radius`, or `pore_radius=` in `add_adsorbent`). When it is above 0, the diffusivity of the key reactant in the Thiele modulus is the Bosanquet mean of the Knudsen and molecular values, 1/D = 1/D_K + 1/D_m with D_K = (2/3) r sqrt(8 R T / (pi M)), in each cell. Pores of 5–50 nm are partly Knudsen, so the molecular value alone gives an effectiveness factor that is too high. Unset, results are identical to before. A negative pore radius is a deck error.
+- Adsorbent cereal version 6 (new `Pore_Structure` entry); an older engine ignores the new key.
+
+### Fixed — the cycle mole balance of a reaction product fed only as a trace
+- The per-component cycle mole balance now divides by what the cycle supplied of the component: the moles that entered plus the moles the reactions made. Before, it divided by the moles that entered alone. A product fed only as a trace (for example the 1 ppm CO₂ seed of the reverse-flow combustion decks) was measured against the trace, so the small quadrature error of its generation read about a thousand times too large. It raised a false `MASS_BALANCE_STUCK` warning, and the **Mass Balance (Per-Component)** CSS test could not pass. This applies to the `mass_balance_error` KPI diagnostics, to `MASS_BALANCE_STUCK` and to the CSS test. A reactant's scale stays its inflow. A product that is never fed now gets a balance (it was skipped).
+
+### Added — validation of reactions of the adsorbed phase: CO2 capture and methanation on a dual-function material
+- Paper validation of Dolat et al. (2025), cyclic CO2 capture and methanation on a NiRu-Ca/Al dual-function material. The paper's coverage kinetics are reactions with adsorbed species on a solid with inert isotherms, and the per-step reaction scope switches them by step. The suite compares the model with the authors' measured data: the CO2 breakthrough at 380 C, and the CH4, H2O and CO2 outlet of the hydrogenation step at 220, 300 and 380 C. It also compares the coverage at the start of hydrogenation with the paper's purge model (`core/test/papers/dolat_2025/`, the validation page).
+- Example deck `Dolat2025_DFM_Cycle`: the chained adsorption, purge and hydrogenation cycle at 380 C, with the kinetic constants and a temperature-dependent capacity as user variables.
+
+### Added — dusty-gas model kernel
+- `adsim/equations/dusty_gas.h`: a header-only kernel for the dusty-gas model of a multicomponent ideal gas in a porous solid (Knudsen, molecular and viscous transport). It gives partial-pressure gradients from fluxes, fluxes from gradients, the flux-ratio coefficients for a reacting particle, and the Knudsen diffusivity. It has an isobaric limit. Nothing in the solver calls it yet.
+
+### Fixed — rate-model entries of a reaction-only loading
+- The parameter registry no longer lists `adsorbent[ID].kinetics[C].*` for a reaction-only loading (an `inert` isotherm whose adsorbed species a reaction of the solid names). The engine ignores that rate model, and the deck view already hid these entries. The registry and the deck view now agree, and the entries no longer appear in `skarstrom params`, sweeps or `--set` (#370).
+
+### Fixed — generated liquid-property header is platform independent
+- `scripts/gen_liquid_properties.py` no longer writes round-off. The recorded fit errors are rounded to 3 significant digits and floored at 1e-9, and the Vogel constant `C` is 0 when its search ends at the lower limit (it was about 1e-13 and changed with the BLAS path). `--check` gives the same result on every runner. The data are the same to the printed digits.
+
+### Added — condensation on the solid (liquid hold-up)
+- One component can condense on the solid as an immobile liquid hold-up per m³ of bed (`condensation.holdup.enabled[Component]`, off by default). The hold-up of each packed cell is a new differential unknown, logged as the bulk series `liquid_holdup`, with the initial value `initial.liquid_holdup`. It uses the wall film's rate law and smooth switch, with the film coefficient `k_c = f_c Sh D / l` (l = d_p packed, the hydraulic diameter structured) over the gas–solid area `a_v`, and the supersaturation at the solid temperature (`condensation.holdup.rate_multiplier`, `condensation.holdup.evaporation_holdup`). The hold-up takes its moles from the gas of its cell (component and overall balances; with the wall film on as well the two sinks add), releases the latent heat in the bed (LTE) or on the solid (LTNE), and adds the liquid heat capacity there. The KPI and cycle mole balances count it, and CSS acceleration moves it with the other slow fields. It does not drain, reduce the gas void, block adsorption or dissolve gases; the isotherms read the adsorbed loading only. Not validated against measured in-bed condensation.
+- New run-health warning `LIQUID_HOLDUP` (`settings.warn_liquid_holdup`): the hold-up passes `condensation.holdup.max_holdup` (0 = auto, the pore volume the adsorbed phase does not fill), or the liquid fills more than 1 % of the bed's void. `sim.run_health().cycles` has `liquid_holdup_ratio` and `liquid_volume_fraction`.
+- Python: `sim.condensation.holdup` (`enabled[...]`, `rate_multiplier`, `evaporation_holdup`, `max_holdup`), `sim.initial_conditions.liquid_holdup` and `sim.settings.warn_liquid_holdup`.
+- New example deck `Illustrative_Humid_DAC_TVSA_Holdup`: the humid DAC TVSA cycle with a chilled-water (8 °C) adsorption step and water condensing on the solid (the wall film off): the hold-up builds to about 35 mol/m³ near the feed end during adsorption and evaporates on heating.
+- Deck checks refuse a second condensing component, a component without a saturation curve or liquid data, a wall film and a hold-up on different components, a non-positive rate multiplier or evaporation hold-up, and a negative maximum or initial hold-up.
+
+### Changed — deck format
+- `Fluid` is now cereal version 6, `InitialConditions` version 5 and `WarningSettings` version 7 (the hold-up settings and its warning switch). Older decks load with the hold-up off and the warning on. Every saved deck carries the new fields; no result of an existing deck changes.
+
+### Fixed — expression rates that read a component outside the stoichiometry
+- An `expression` reaction rate can name `p_<C>`, `c_<C>` or `y_<C>` of a deck component that is not in the reaction's stoichiometry, for example a rate proportional to `c_Hydrogen` for `CarbonDioxide* -> CarbonDioxide`. Setting or loading such a formula used to fail with "Unexpected token", although a run binds every component of the gas. The parse check outside a run now binds the gas names the formula uses. A name that is not a component of the deck is a deck error, and the component cannot be removed while a formula reads it (#366).
+
+### Added — advection scheme for steep reaction fronts
+- New advection scheme `weno_scaled` (`AdvectionScheme::WENOScaled`,
+  deck value 3): WENO whose ε is relative to the scale of the profile, so the
+  weights stay near the dissipative linear weights where a profile is nearly
+  flat. On a steep reaction front, WENO and van Leer leave undamped ripples on
+  the products and can stall with "too much work" (#356). WENOScaled runs such a
+  front in about 2 times the steps of Upwind (WENO: 66 times) and runs
+  `Fernandez2015_RFR_Dry` on 32, 64 and 128 cells. It overshoots a moderate
+  step front by about 5 % of the jump. The default stays WENO, and no existing
+  deck changes. Select it with `settings.advection_scheme = "weno_scaled"`.
+
+### Added — condensation on the wall (static liquid film)
+- One component can condense on the inner column wall as a static liquid film (`condensation.wall_film.enabled[Component]`, off by default). The film hold-up per m² of wall is a new differential unknown, logged as the bulk series `wall_liquid_film`, with the initial value `initial.wall_liquid_film`. The rate is the Chilton–Colburn analogy on the bed-to-wall heat-transfer coefficient times the supersaturation at the wall temperature, with a smooth switch that allows evaporation only while a film is present (`condensation.wall_film.rate_multiplier`, `condensation.wall_film.evaporation_holdup`). The film takes its moles from the gas of the adjacent cell (component and overall balances), releases the latent heat of the vapour-pressure curve into the wall, and adds its liquid heat capacity to the wall. The KPI and cycle mole balances count the film, and CSS acceleration moves it with the other slow fields. The film does not drain, does not reduce the gas void and does not conduct heat; other gases do not dissolve in it.
+- Python: `sim.condensation.wall_film` (`enabled[...]`, `rate_multiplier`, `evaporation_holdup`) and `sim.initial_conditions.wall_liquid_film`.
+- New example deck `Illustrative_Humid_DAC_TVSA_Wall_Film`: the humid DAC TVSA cycle with water condensing on the cold wall in the cooling step.
+- Deck checks refuse a second condensing component, a component without a saturation curve or liquid data, and a non-positive rate multiplier or evaporation hold-up.
+
+### Changed — deck format
+- `Fluid` is now cereal version 5 and `InitialConditions` version 4 (the wall film settings). Older decks load with the film off. Every saved deck carries the new fields; no result of an existing deck changes.
+
+### Added — per-step scope of reactions
+- A reaction can run in some steps of the cycle only. `StepScope::All` (the default) keeps it active in every step; `StepScope::Listed` activates it in the steps whose IDs are in `Reaction::steps_`. Outside its scope a reaction has rate 0 for every rate kind, so it adds no generation, heat or loading source there; the logged rate is 0. A cycle can now switch rate expressions by step, for example CO2 uptake in adsorption only and a hydrogen-assisted release in the hydrogenation step only.
+- Edit cascades `SetReactionStepScope` and `SetReactionStepActive`. `RemoveStep` drops the step's ID from every scope, `DuplicateStep` adds the copy wherever the original is listed, and `MoveStep` or a rename change nothing because scopes hold step IDs.
+- A new deck warning for a reaction that is listed in no step. The deck view gives each reaction `step_scope` (`"all"` or `"listed"`) and `steps` (step IDs).
+- Python: `reaction.set_steps(["Adsorption", ...])` (names, IDs or step objects; `None` for every step), `reaction.steps`, `sim.edit.set_reaction_step_scope` and `set_reaction_step_active`; `to_script` and `describe()` include the scope.
+
+### Changed — deck format
+- `Reaction` archive version 2 adds `Step_Scope` and `Steps`. Older decks load with every step. An older engine drops the scope and runs the reaction in every step.
+
+### Added — reactions on the adsorbed phase
+- A reaction can consume and produce the adsorbed phase of its own solid: a species key `"<Component>*"` (for example `"CarbonDioxide*"`) in the stoichiometry is a source `R` in the solid's loading balance, `dq/dt = J + R`. The gas source of a component is now its net generation over both phases, so the reaction KPIs, the reaction generation and the mass-balance CSS tests count what the reactions put on the solid.
+- A pair with an inert isotherm that a reaction names is a reaction-only loading: an unknown with no transfer flux. With another isotherm the transfer flux and the reaction add.
+- The rate kinds read the coverage `theta = q / q_ref` as the activity of an adsorbed species. The `expression` kind binds `q_<C>`, `theta_<C>` and `theta_free` for the solid's adsorbed species.
+- Reference capacities `adsorbent[ID].reference_capacity[C]` (mol/kg, tunable), seeded when the first reaction of the solid names the species and removed with the last one.
+- The heat of adsorption multiplies the transfer flux only, so a reaction on the adsorbed phase is not charged it twice. Under `kirchhoff` an adsorbed species takes the adsorbed-phase heat capacity.
+- A reaction with an adsorbed species takes a constant effectiveness only. New deck checks (adsorbed species of an absent component, Thiele, non-positive reference capacity, an expression naming an absent adsorbed species) and a warning for parallel adsorption paths.
+- `SetStoichiometricCoefficient(..., Phase)`; the deck view writes each entry's `phase`. The run logs `"<C> Reaction Loading Source (<solid>)"`.
+- Python: `"<C>*"` keys in `add_reaction` and `set_stoichiometry`, `sim.edit.set_stoichiometric_coefficient(..., phase="adsorbed")`, `adsorbent.reference_capacity[...]`, `sim.coverage(adsorbent, component)`; `to_script` and `describe()` include them.
+
+### Changed — deck format
+- `ReactionSource` archive version 2 stores the reference capacities; a stoichiometry entry may have `Phase` 1 (adsorbed). Older decks load unchanged. An older engine refuses a deck with an adsorbed entry.
+
+### Fixed — van Leer: Newton failures on fast reaction fronts
+- The van Leer limiter is now smooth for differences below 10⁻⁶, a hundred
+  times the absolute tolerance of a mole fraction (the ratio's δ is 10⁻¹²,
+  was 10⁻²⁴). Before, trace components (a 1 ppm product, the reactant slip
+  behind a fast reaction front) toggled the limiter's kink between Newton
+  iterations: a reverse-flow catalytic combustor (`Fernandez2015_RFR_Dry`
+  under van Leer) took 730 Newton convergence failures in 6 cycles, and now
+  takes 6 (Upwind: 3). No bundled deck uses van Leer, so no example result
+  changes. This does not cure the stall of #348: on a steep reaction front
+  WENO and van Leer still take 20 to 60 times the steps of Upwind, from
+  ripples on the product behind the front (#356).
+
+### Added — liquid film and dispersion correlations
+- Packed-bed film correlation `wilson_geankoplis` (Wilson and Geankoplis 1966) and axial dispersion kind `chung_wen` (Chung and Wen 1968), the standard liquid-phase correlations. Valid choices on any deck; no default changes.
+- `WilkeChangDiffusivity` (Wilke and Chang 1955), a pure function for the diffusivity of a solute in a liquid. The solver does not call it yet.
+
+### Added — validation: steam-assisted TVSA for direct air capture
+- New paper validation `core/test/papers/stampi_bombelli_2020/` (Stampi-Bombelli, van der Spek, Mazzotti, *Adsorption* 26 (2020) 1183–1197, doi:10.1007/s10450-020-00249-w, with its correction doi:10.1007/s10450-021-00351-7). It is the first validation of a steam purge and of the humid Toth and GAB isotherms in a cycle: a four-step temperature–vacuum swing cycle on APDES-NFC with (cycle A) and without (cycle B) a steam purge at 50 mbar. The cases compare the CO₂ capacity reached at the column exit, the heating-step criteria and the paper's comparison of the peak production and specific thermal energy of the two cycles. The steam step stays below water saturation, so the `SUPERSATURATION` check is silent there.
+
+### Added — liquid properties and latent heat of vaporisation
+- `adsim/objects/liquid_properties.h` has the latent heat of vaporisation (`LatentHeatOfVaporisation`, `DLogSaturationPressureDT`: Clausius–Clapeyron on the existing vapour-pressure ancillary, analytic) and saturated-liquid properties of the table components that have a saturation curve (molar volume, expansivity, compressibility, heat capacity, viscosity, thermal conductivity). The data are generated by `scripts/gen_liquid_properties.py` from CoolProp. No solver path uses them yet, and no result changes.
+
+### Added — reaction KPIs as sensitivity outputs
+- `sensitivity::KPINames()` and `skarstrom.sensitivity.kpi_names()` list `conversion`, `selectivity`, `reaction_yield`, `space_time_yield` and `peak_temperature`. A study can watch them as `Component.kpi` outputs (`--output Butane.conversion`). The value is the `KPIRecord` field of that component: conversion and peak temperature on the key reactant, selectivity, yield and space-time yield on each product of the deck's reaction KPI configuration. Any other component gives NaN, as does a deck without reactions. The default outputs do not change.
+
+### Added — Python: monolith and laminate layers
+- `Layer.set_kind("packed" | "monolith" | "laminate", channel_shape=, **geometry)`, `Layer.set_channel_shape("square" | "circular")` and the `kind=` and `channel_shape=` arguments of `Simulation.add_layer` set what a layer is packed with. They wrap the engine's `SetLayerKind` and `SetChannelShape`.
+- `Layer` declares the structured-geometry fields with their units: `channel_shape`, `cell_density`, `wall_thickness`, `sheet_thickness`, `gap`, `washcoat_thickness` and `entrance_effects`.
+- `build_kinds()` lists the `layer` and `channel_shape` kinds, and `describe()` gives each layer's `kind` and `channel_shape`.
+- `to_script` writes a structured layer: a packed `add_layer(...)` with the packed-bed values that the layer keeps, then `set_kind(...)` with the geometry. Structured decks round-trip.
+- Example deck `Fernandez2015_RFR_Dry`: the bench reverse-flow reactor of Fernández et al. (2015) at Fig. 4b, with three monolith layers.
+
+### Added — validation: reverse-flow catalytic oxidation of lean methane
+- New paper validation `core/test/papers/fernandez_2015/` (Fernández, Marín, Díez, Ordóñez, *Fuel Processing Technology* 133 (2015) 202–209, doi:10.1016/j.fuproc.2015.02.005). It is the first validation of the reaction models against measurements. The cases are the isothermal light-off of the Pd/Al₂O₃ monolith catalyst (Fig. 2), the mid-cycle temperature profiles of the bench reverse-flow reactor (Figs. 3, 4, 6b) and the ignition/extinction map (Fig. 7a). The digitised curves are in `core/data/fernandez_2015/`.
+- Example deck `Fernandez2015_LightOff` (a steady isothermal catalytic bed).
+
+### Changed — heat of reaction is tunable
+- `adsorbent[ID].reaction[ID].heat_of_reaction` is now a tunable parameter, so parametric studies, sensitivity analysis and optimisation can vary it.
+
 ## [0.18.0] — 2026-11-27
 
 ### Added — edit cascades for reactions

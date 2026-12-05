@@ -9,6 +9,7 @@
 // STL includes
 #include <vector>
 #include <cstdio>
+#include <string>
 
 // SUNDIALS includes
 #include <ida/ida.h>                  // IDA core
@@ -29,8 +30,23 @@ namespace adsim {
   // face value; Upwind is first order (the default up to engine 0.4, and what a
   // deck saved before the setting existed runs with). Selecting a scheme changes only
   // how the face mole fraction is interpolated, not the conserved cell-centred
-  // state, so total species mass is unaffected.
-  enum class AdvectionScheme { Upwind, WENO, VanLeer };
+  // state, so total species mass is unaffected. WENOScaled is WENO with an
+  // epsilon relative to the profile's scale (kWenoScaledRelativeEpsilon): it
+  // keeps the dissipative linear weights on nearly flat profiles, for steep
+  // reaction fronts where WENO and van Leer leave undamped ripples on the
+  // products (docs/numerics.md). Values are serialised as integers: append
+  // new schemes, never renumber.
+  enum class AdvectionScheme { Upwind, WENO, VanLeer, WENOScaled };
+
+  // Relative epsilon of AdvectionScheme::WENOScaled: epsilon = 1e-12 +
+  // kWenoScaledRelativeEpsilon s^2, s = min(max y, 1 - min y) over the stencil,
+  // so the weights stay near linear where the profile changes by less than
+  // about sqrt(0.03) s = 0.17 s per cell. Chosen on the steep reaction-front
+  // reproducer (test_reaction_front_advection.cpp): 0.01 still took 7.6 times
+  // Upwind's steps on 60 cells, 0.03 to 0.1 took about 2 times on every
+  // variant, and the step-front overshoot grows with it (1.0e-2, 1.6e-2 and
+  // 2.2e-2 on a 0.2 -> 0.5 step for 0.01, 0.03 and 0.1).
+  inline constexpr double kWenoScaledRelativeEpsilon = 0.03;
 
   // Where a valve stream reads the bed-side pressure of its linear valve law.
   // Face (the default) is the bed end: the mean of the ghost and the end cell,
@@ -61,6 +77,13 @@ namespace adsim {
     int max_conv_fails = 200;
     int max_err_test_fails = 40;
     ExpressionParam nonlin_conv_coef{0.1}; // 0 => default; otherwise (0,1]
+    // s [-] of the trace-concentration tolerances of a liquid deck (version 8;
+    // Equations::ScaleTraceTolerances): the absolute tolerance of component
+    // i's mole fraction is s x_ref,i and of its loading s q*(x_ref,i), with
+    // x_ref,i the largest inlet or initial mole fraction of i, between 1e-30
+    // and the scalar 1e-8 of a gas deck. A gas deck does not read it.
+    ExpressionParam trace_tolerance_factor{kDefaultTraceToleranceFactor};
+    static constexpr double kDefaultTraceToleranceFactor = 1e-4;
 
     // Convective face-reconstruction scheme for the species balance. WENO
     // reaches a grid-converged result on 4-10x fewer cells than Upwind
@@ -80,12 +103,25 @@ namespace adsim {
     // (EquationLog::SaveToFile): the written rows are decimated to about this
     // many, the first and last row of every step always included. It does not
     // limit the in-memory log, which records every accepted solver step (the
-    // mass-balance check and the profiles use that resolution) up to the memory
-    // budget kMaxEquationLogBytesPerStep (log.h). The solver also logs at least
+    // profiles use that resolution; the mass-balance check's face-flux
+    // integrals are accumulated over every point as it is logged) up to the
+    // memory budget kMaxEquationLogBytesPerStep (log.h). The solver also logs at least
     // this many points per step: when one solver step is longer than
     // step_time / max_log_points_per_step_, fill-in points are interpolated
     // inside it. <= 0 writes every row and adds no fill-in points.
     int max_log_points_per_step_ = 200;
+
+    // Thin the in-memory result log (EquationLog::min_row_interval_): keep
+    // about one to two times max_log_points_per_step_ rows per step, plus
+    // geometrically spaced rows over the transient at each step start and the
+    // step's first and last row, instead of every logged point. It cuts the
+    // log's memory by up to an order of magnitude on long steps. The CSS
+    // check, the KPIs and the integrals over a step use every point whether
+    // or not the log is thinned; the profiles, series and the peaks read from
+    // the rows (operating limits, run-health peaks) are sampled more coarsely,
+    // and the bed-end series is no longer row-aligned with the stream logs.
+    // Off by default. Has no effect when max_log_points_per_step_ <= 0.
+    bool thin_log_ = false;
 
     // Jacobian construction (transient, not serialised): benchmarking and
     // verification switches only.
@@ -157,6 +193,7 @@ namespace adsim {
       max_step.Evaluate(ctx);
       reltol.Evaluate(ctx);
       nonlin_conv_coef.Evaluate(ctx);
+      trace_tolerance_factor.Evaluate(ctx);
       css.EvaluateExpressions(ctx);
     }
 
@@ -200,6 +237,20 @@ namespace adsim {
         ar(cereal::make_nvp("Valve_Bed_Pressure", valve_bed_pressure_));
       }
       // version < 7: valve_bed_pressure_ stays Face (the behaviour before v7).
+      if (version >= 8) {
+        ar(cereal::make_nvp("Trace_Tolerance_Factor", trace_tolerance_factor));
+      }
+      // thin_log_ is written only when it is on, so a deck with it off saves
+      // as before (no class-version bump); a deck without it loads with it
+      // off. Binary archives always carry it. It must stay the last field.
+      if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+        ar(cereal::make_nvp("Thin_Log", thin_log_));
+      } else if constexpr (Archive::is_saving::value) {
+        if (thin_log_) ar(cereal::make_nvp("Thin_Log", thin_log_));
+      } else {
+        const char* next = ar.getNodeName();
+        if (next && std::string(next) == "Thin_Log") ar(cereal::make_nvp("Thin_Log", thin_log_));
+      }
       // v5: the default max step changed from 2 s to no cap. Decks saved before
       // v5 that still carry the old default ("2") move to the new one; any value
       // or expression the user chose is kept.
@@ -259,4 +310,4 @@ namespace adsim {
 
 } // end adsim namespace
 
-CEREAL_CLASS_VERSION(adsim::IDASettings, 7);
+CEREAL_CLASS_VERSION(adsim::IDASettings, 8);

@@ -7,7 +7,7 @@
                 {
                     "key": 1,
                     "value": {
-                        "cereal_class_version": 5,
+                        "cereal_class_version": 6,
                         "Name": "AP3-60",
                         "Density": {
                             "cereal_class_version": 2,
@@ -504,6 +504,24 @@
                             "Reactions": [],
                             "Next_Reaction_ID": 0,
                             "Reference_Capacities": []
+                        },
+                        "Pore_Structure": {
+                            "cereal_class_version": 2,
+                            "Pore_Radius": {
+                                "Value": 0.0,
+                                "Expression": "0",
+                                "DisplayUnitIndex": 0
+                            },
+                            "Tortuosity": {
+                                "Value": 3.0,
+                                "Expression": "3",
+                                "DisplayUnitIndex": 0
+                            },
+                            "Permeability": {
+                                "Value": 0.0,
+                                "Expression": "0",
+                                "DisplayUnitIndex": 0
+                            }
                         }
                     }
                 }
@@ -803,7 +821,7 @@
             }
         },
         "Fluid": {
-            "cereal_class_version": 4,
+            "cereal_class_version": 8,
             "Components": [
                 "CarbonDioxide",
                 "Hydrogen",
@@ -869,10 +887,147 @@
                 "Value": 0.000018,
                 "Expression": "1.8e-05",
                 "DisplayUnitIndex": 0
-            }
+            },
+            "Wall_Film_Components": [],
+            "Wall_Film_Rate_Multiplier": {
+                "Value": 1.0,
+                "Expression": "1",
+                "DisplayUnitIndex": 0
+            },
+            "Wall_Film_Evaporation_Holdup": {
+                "Value": 0.001,
+                "Expression": "0.001",
+                "DisplayUnitIndex": 0
+            },
+            "Holdup_Components": [],
+            "Holdup_Rate_Multiplier": {
+                "Value": 1.0,
+                "Expression": "1",
+                "DisplayUnitIndex": 0
+            },
+            "Holdup_Evaporation_Holdup": {
+                "Value": 0.001,
+                "Expression": "0.001",
+                "DisplayUnitIndex": 0
+            },
+            "Holdup_Max_Holdup": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Phase": 0,
+            "Liquid_Reference_Temperature": {
+                "Value": 298.15,
+                "Expression": "298.15",
+                "DisplayUnitIndex": 0
+            },
+            "Liquid_Reference_Pressure": {
+                "Value": 100000.0,
+                "Expression": "1e+05",
+                "DisplayUnitIndex": 0
+            },
+            "Liquid_Molar_Volume": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Liquid_Expansivity": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Liquid_Compressibility": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Liquid_Association_Factor": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Solute_Molar_Volume": [
+                {
+                    "key": "CarbonDioxide",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Helium",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Hydrogen",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                }
+            ],
+            "User_Components": [],
+            "Solute_Diffusivity": [
+                {
+                    "key": "CarbonDioxide",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Helium",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Hydrogen",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                }
+            ],
+            "Component_Abstol": [
+                {
+                    "key": "CarbonDioxide",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Helium",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Hydrogen",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                }
+            ]
         },
         "Initial_Conditions": {
-            "cereal_class_version": 3,
+            "cereal_class_version": 5,
             "Initial_Temperature": {
                 "Value": 298.15,
                 "Expression": "298.15",
@@ -919,7 +1074,17 @@
                     }
                 }
             ],
-            "Adsorbed_Concentration": []
+            "Adsorbed_Concentration": [],
+            "Initial_Wall_Liquid_Film": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Initial_Liquid_Holdup": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            }
         },
         "Cycle": {
             "cereal_class_version": 2,
@@ -1075,12 +1240,12 @@
                                             "value": 0.41632068559820437
                                         },
                                         {
-                                            "key": "Hydrogen",
-                                            "value": 0.5558176122766645
-                                        },
-                                        {
                                             "key": "Helium",
                                             "value": 0.02786170212513112
+                                        },
+                                        {
+                                            "key": "Hydrogen",
+                                            "value": 0.5558176122766645
                                         }
                                     ],
                                     "Source_Cycle_Index": 0
@@ -1167,15 +1332,15 @@
                                                         "Average_Temperature": 298.1500000000001,
                                                         "Average_Mole_Fraction": [
                                                             {
+                                                                "key": "CarbonDioxide",
+                                                                "value": 0.5
+                                                            },
+                                                            {
                                                                 "key": "Helium",
                                                                 "value": 0.0
                                                             },
                                                             {
                                                                 "key": "Hydrogen",
-                                                                "value": 0.5
-                                                            },
-                                                            {
-                                                                "key": "CarbonDioxide",
                                                                 "value": 0.5
                                                             }
                                                         ],
@@ -1307,7 +1472,7 @@
             }
         },
         "Solver_Settings": {
-            "cereal_class_version": 7,
+            "cereal_class_version": 8,
             "Maximum_Number_Of_Steps": 100000,
             "Initial_Step_Size": {
                 "Value": 1e-10,
@@ -1368,7 +1533,7 @@
             },
             "Maximum_Log_Points_Per_Step": 200,
             "Warnings": {
-                "cereal_class_version": 6,
+                "cereal_class_version": 8,
                 "Pressure_Step_Change": true,
                 "Wall_Thickness": true,
                 "Design_Pressure": true,
@@ -1382,9 +1547,16 @@
                 "Outlet_Backflow": true,
                 "Reaction_Stiff": true,
                 "Connection_Pressure": true,
-                "Supersaturation": true
+                "Supersaturation": true,
+                "Liquid_Holdup": true,
+                "Energy_Balance": true
             },
-            "Valve_Bed_Pressure": 0
+            "Valve_Bed_Pressure": 0,
+            "Trace_Tolerance_Factor": {
+                "Value": 0.0001,
+                "Expression": "0.0001",
+                "DisplayUnitIndex": 0
+            }
         },
         "Experimental_Data": {
             "cereal_class_version": 1,
@@ -1398,7 +1570,7 @@
             "Version": 3
         },
         "KPI_Config": {
-            "cereal_class_version": 4,
+            "cereal_class_version": 5,
             "Per_Component": [
                 {
                     "cereal_class_version": 2,
@@ -1428,7 +1600,8 @@
                 "Key_Reactant": "",
                 "Products": [],
                 "Space_Time_Yield_Basis": 0
-            }
+            },
+            "Breakthrough_Fraction": 0.1
         },
         "Variable_Registry": {
             "cereal_class_version": 1,

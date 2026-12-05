@@ -20,7 +20,8 @@
 //      integral(Q dV) = F cp dT at steady state;
 //  (e) element and component closure of a reactive step from the logs, with
 //      the generation the log integrates;
-//  (f) both mass-balance CSS methods converge on a short reactive cycle;
+//  (f) both mass-balance CSS methods converge on a short reactive cycle, and
+//      a product fed only as a trace is balanced against its production;
 //  (g) the Thiele effectiveness factor against the closed form of a
 //      first-order rate, irreversible and reversible, and in a run;
 //  (h) inert loadings are not unknowns: the same run with Henry (k = 0)
@@ -28,6 +29,7 @@
 //
 // Fast tier: 40-100 cells, one or a few short steps.
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <iostream>
@@ -490,6 +492,48 @@ TEST(ReactionBalances, MassBalanceCssMethodsCountGeneration) {
   }
 }
 
+// A product fed only as a trace (a 1 ppm seed, as the reverse-flow decks use
+// to start a fast reaction) is measured against what the cycle supplied of it,
+// its inflow plus its production, not against the trace. Over the trace alone
+// the generation quadrature's small error reads a thousand times too large and
+// the per-component CSS test cannot pass. A product that is never fed (here
+// hydrogen) gets a balance too: it is made, so it is not round-off.
+TEST(ReactionBalances, TraceFedProductIsBalancedAgainstItsProduction) {
+  Reactor r;
+  BuildCycle(r);
+  const double seed = 1e-6;
+  r.sim.SetParameterText("step[Feed].bottom[Feed inlet].y[Ethylene]", Num(seed));
+  r.sim.SetParameterText("step[Feed].bottom[Feed inlet].y[Nitrogen]", Num(0.8 - seed));
+  UserData& d = r.sim.Data();
+  d.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+  d.settings.css.mass_balance_tolerance_ = 1e-3;
+  const RunResult run = RunReactor(r, 15);
+  ASSERT_TRUE(run.Ok()) << run.message;
+  EXPECT_TRUE(run.css_reached) << run.message;
+  EXPECT_LT(run.cycles_run, 15);
+  for (const auto& w : run.health_warnings) ADD_FAILURE() << "run-health warning " << w.code << ": " << w.message;
+
+  const int c = run.cycles_run - 1;
+  const auto& rh = r.sim.RunHealth();
+  ASSERT_EQ(static_cast<int>(rh.cycles.size()), run.cycles_run);
+  for (const std::string comp : {C2H4, H2}) {
+    SCOPED_TRACE(comp);
+    double entered = 0.0, G = 0.0;
+    for (int s = 0; s < 2; ++s) {
+      G += r.sim.Log().ReactionGeneration(c, s, comp);
+      for (auto loc : {BoundaryLocation::BOTTOM, BoundaryLocation::TOP})
+        entered += std::max(GetTotalComponentMolesIn(r.sim.Log(), c, s, loc, comp), 0.0);
+    }
+    ASSERT_GT(G, 0.0);
+    EXPECT_LT(entered, 1e-4 * G);  // the trace regime: inflow far below production
+    const auto it = std::find(rh.components.begin(), rh.components.end(), comp);
+    ASSERT_NE(it, rh.components.end());
+    const double e = rh.cycles.back().mass_balance_error[static_cast<size_t>(it - rh.components.begin())];
+    ASSERT_TRUE(std::isfinite(e));
+    EXPECT_LT(std::abs(e), 2e-3) << e;
+  }
+}
+
 // ---- (g) -----------------------------------------------------------------------
 
 double ClosedFormEta(double phi1) { return 3.0 / (phi1 * phi1) * (phi1 / std::tanh(phi1) - 1.0); }
@@ -573,6 +617,73 @@ TEST(ReactionBalances, ThieleEffectivenessInARun) {
   }
   const double X = 1.0 - Outlet(y) / 0.1;
   EXPECT_NEAR(X, 1.0 - ratio, 2e-4);
+}
+
+// Thiele with a pore radius on the solid: D = Bosanquet mean of D_K and D_m.
+struct KnudsenRun {
+  std::vector<double> rate, C, y, Dm;
+  double k = 0.0, tau = 4.0, ep = 0.4, T = 0.0, M = 0.0, rho = 0.0, dp = 0.0;
+};
+
+KnudsenRun RunThieleWithPoreRadius(const std::string& radius) {
+  Options o;
+  o.nu = {{BUT, -1}, {IBUT, 1}};
+  o.k = 4.0 * 0.1 / ((1.0 - o.eb) * o.solid_density * o.length);
+  o.cells = 40;
+  o.step_time = 5.0;
+  Reactor r;
+  Build(r, o);
+  build::SetEffectiveness(r.sim.Data(), r.cat, r.rxn, "thiele", BUT);
+  r.sim.RefreshParameters();
+  r.sim.SetParameterText("adsorbent[Catalyst].reaction[R1].tortuosity", "4");
+  if (!radius.empty()) r.sim.SetParameterText("adsorbent[Catalyst].pore_structure.pore_radius", radius);
+  EXPECT_TRUE(RunReactor(r).Ok());
+  KnudsenRun out;
+  out.rate = r.sim.Log().GetReactionRate(0, 0, r.cat, r.rxn).values.back();
+  out.C = LastRow(r.sim, VariableType::MOLAR_CONCENTRATION);
+  out.y = LastRow(r.sim, ComponentVariableType::MOLE_FRACTION, BUT);
+  out.Dm = LastRow(r.sim, ComponentVariableType::MOLECULAR_DIFFUSION, BUT);
+  out.k = o.k;
+  out.T = o.temperature;
+  out.M = r.sim.Data().fluid.molar_mass_.at(BUT);
+  out.rho = o.solid_density;
+  out.dp = o.particle_diameter;
+  return out;
+}
+
+// eta * k C y with D_eff = (eps/tau) D.
+double ExpectedRate(const KnudsenRun& r, size_t n, double D) {
+  const double phi1 = 0.5 * r.dp * std::sqrt(r.rho * r.k / (r.ep / r.tau * D));
+  return ClosedFormEta(phi1) * r.k * r.C.at(n) * r.y.at(n);
+}
+
+double Bosanquet(const KnudsenRun& r, double radius, double Dm) {
+  const double Dk = (2.0 / 3.0) * radius * std::sqrt(8.0 * constants::kIdealGasConstant * r.T / (constants::kPI * r.M));
+  return 1.0 / (1.0 / Dk + 1.0 / Dm);
+}
+
+TEST(ReactionBalances, ThielePoreRadiusUsesTheBosanquetDiffusivity) {
+  const auto unset = RunThieleWithPoreRadius("");
+  const auto zero = RunThieleWithPoreRadius("0");
+  ASSERT_FALSE(unset.rate.empty());
+  // 0 means not set: the same doubles as a deck that never named the leaf.
+  EXPECT_EQ(unset.rate, zero.rate);
+
+  const size_t n = 10;
+  const double radius = 2e-8;
+  const auto knud = RunThieleWithPoreRadius("2e-8");
+  EXPECT_NEAR(knud.rate.at(n), ExpectedRate(knud, n, Bosanquet(knud, radius, knud.Dm.at(n))),
+              1e-9 * knud.rate.at(n));
+  // Knudsen pores slow the diffusion down: lower eta, lower rate.
+  EXPECT_LT(knud.rate.at(n), 0.98 * unset.rate.at(n));
+
+  // Wide pores approach the molecular result; very narrow pores the Knudsen value.
+  const auto wide = RunThieleWithPoreRadius("1e-5");
+  EXPECT_NEAR(wide.rate.at(n), unset.rate.at(n), 1e-2 * unset.rate.at(n));
+  const auto narrow = RunThieleWithPoreRadius("1e-10");
+  const double Dk = (2.0 / 3.0) * 1e-10 *
+      std::sqrt(8.0 * constants::kIdealGasConstant * narrow.T / (constants::kPI * narrow.M));
+  EXPECT_NEAR(narrow.rate.at(n), ExpectedRate(narrow, n, Dk), 1e-2 * narrow.rate.at(n));
 }
 
 // ---- (h) -----------------------------------------------------------------------

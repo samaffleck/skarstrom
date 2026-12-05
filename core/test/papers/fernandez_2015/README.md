@@ -40,8 +40,12 @@ Bundled example decks (written by the test):
 | `RFR_Wet_Fig6b` | 5400 ppm CH₄, 37000 ppm H₂O, t_sw = 300 s: the profiles at the beginning, middle and end of a half-cycle (Fig. 6b) with the water-inhibited rate. | Thermocouple RMSE over the 14 readable points |
 | `RFR_Stability_Dry` | The 14 dry experiments of the stability map (Fig. 7a): ignited or extinguished after up to 8 h of operation. | Number of experiments misclassified; the lowest stable feed at 100 s and 600 s against Sect. 3.3 (recorded) |
 
-The suite is in `ADSIM_PAPER_TESTS` (ctest label `paper`). It takes about 10 min:
-LightOff 3 s, profiles 95 s, Fig. 6b 30 s, the stability map 7.5 min.
+The suite is in `ADSIM_PAPER_TESTS` (ctest label `paper`). Measured with other
+runs sharing a 4-core machine, it took about 50 min: LightOff 3 s, profiles 6.5 min,
+Fig. 6b 4.6 min, the stability map 37 min (the sum of its 14 points; they run as separate
+tests, in parallel under `ctest -j`, and an aggregate test checks the count). The Upwind decks of engine 0.18 took
+about 10 min. `weno_scaled` costs about 2× per cycle, and more of its runs go to
+the cycle limit without CSS.
 
 ## Protocol status
 
@@ -49,11 +53,11 @@ LightOff 3 s, profiles 95 s, Fig. 6b 30 s, the stability map 7.5 min.
 |---|---|
 | 1. Source | Done. The accepted manuscript (text, Tables 1–2, Figs. 1–7) was read in full. The paper has no SI. The published version was not compared with the manuscript. |
 | 2. Provenance audit | Done ([below](#provenance)). Open: the transport correlations of the group's earlier paper (ref. [22]: Thompson et al., Chem. Eng. J. 221 (2013) 44–54, paywalled) were not available, so the engine's own closures are used and marked as deviations. |
-| 3. Model-form audit | Done ([below](#model-form-audit)). Two forms differ: no gas-to-solid film mass transfer (engine issue [#347](https://github.com/samaffleck/skarstrom/issues/347); measured effect ≤ 1 K here), and the steel tube is modelled. The paper's model has no tube. |
+| 3. Model-form audit | Done ([below](#model-form-audit)). Two forms differ: no gas-to-solid film mass transfer (engine issue [#347](https://github.com/samaffleck/skarstrom/issues/347); measured effect ≤ 1 K on the Upwind deck, likely larger on the grid-converged decks), and the steel tube is modelled. The paper's model has no tube. |
 | 4. Data | Done ([`core/data/fernandez_2015/README.md`](../../../data/fernandez_2015/README.md)). All curves are digitised; the paper prints no data tables. |
 | 5. Metrics | Done ([below](#validation)). |
 | 6. Attribution | Done ([below](#attribution-runs)). |
-| 7. Report | Done: bounds set from the measured errors; validation page regenerated. Open: the grid ([Numerics](#numerics)). |
+| 7. Report | Done: bounds set from the measured errors on the grid-converged decks (`weno_scaled`, [Numerics](#numerics)); validation page regenerated. |
 
 ## Provenance
 
@@ -105,7 +109,7 @@ Registry paths use the deck's names. `rx = adsorbent[Pd monolith].reaction[Combu
 | LTNE, gas–solid film heat transfer | `ltne`, particle heat transfer `film` (channel Nu) | Table 1 (separate gas and solid energy balances) | engine closure (the correlations of ref. [22] were not available) |
 | Taylor–Aris dispersion, channel conduction | `layer[*]` dispersion `taylor_aris`, heat dispersion `channel` | Table 1 (D_ax, k_G,ax, k_S) | **deviation**: engine closures, not ref. [22]'s |
 | **steel tube 2 mm, h_i = 30 W/(m² K), h_o = 0** | `wall.thickness` = 0.002, `wall` material `ss316l`, `layer[*].internal_htc` = 30, `layer[*].external_htc` = 0 | Sect. 2.3: 316 stainless steel tube, glass wool around the beds, an oven that compensates the heat transfer through the tube ("close to adiabatic") | **deviation and assumption**. The paper's model (Table 1) has no tube. Without it the bed runs away to 1250 °C and more ([attribution](#attribution-runs)). The tube's thickness and the glass-wool coefficient are not printed: 2 mm and 30 W/(m² K) (glass wool of ~2–3 mm at k ≈ 0.06–0.1 W/(m K)) are estimates |
-| 64 cells (dz = 6.25 mm), Upwind, reltol 10⁻⁷ | `layer[*].cells` = 20/24/20, `settings.advection_scheme` = Upwind, `settings.reltol` | | see [Numerics](#numerics) |
+| 64 cells (dz = 6.25 mm), `weno_scaled`, reltol 10⁻⁷ | `layer[*].cells` = 20/24/20, `settings.advection_scheme` = `weno_scaled`, `settings.reltol` | | grid-converged within ≈ 7 K of peak: see [Numerics](#numerics) |
 | CSS: per-component balance with the state test, up to 8 h | `css.method` = Mass Balance (Component), `cycle.number_of_cycles` = max(60, 8 h / 2 t_sw) | Sect. 2.3 ("operated until pseudo-steady state or extinction") | |
 
 ## Model-form audit
@@ -119,11 +123,14 @@ Registry paths use the deck's names. `rx = adsorbent[Pd monolith].reaction[Combu
   film term a K_G (y_G − y_S). The engine has no such form: issue
   [#347](https://github.com/samaffleck/skarstrom/issues/347). An attribution run
   puts the film in series with Eq. 1 as an `expression` rate
-  (`RfrOptions::film`). It moves the RMSE by ≤ 0.2 K and the peak by ≤ 1 K: at
-  500–550 °C the kinetic constant k' ≈ 0.06 m³/(kg s) is far below the film
-  conductance k_G a_v/ρ_b ≈ 0.9 m³/(kg s). This gap does not limit the
-  agreement here. It would matter for the peak temperature and the extinction
-  boundary of a hotter or more active catalyst.
+  (`RfrOptions::film`). On the Upwind deck (up to engine 0.18, peak 530 °C) it
+  moved the RMSE by ≤ 0.2 K and the peak by ≤ 1 K: at 500–550 °C the kinetic
+  constant k' ≈ 0.06 m³/(kg s) is far below the film conductance
+  k_G a_v/ρ_b ≈ 0.9 m³/(kg s). The grid-converged decks peak at 600–715 °C, where
+  k' ≈ 0.2–0.6 m³/(kg s) is of the same order as the film. So this gap can now
+  limit the peak temperature, and it is a candidate for part of the remaining
+  disagreement. The run was not repeated on the converged decks (the `expression`
+  rate takes 28× the run time).
 - **Effectiveness.** The paper uses η (Table 1) but prints no value. η = 1 in the decks.
   The engine's Thiele model (a sphere of R/3 = t_wc) gives η ≈ 1 with the
   molecular diffusivity. If the 12 nm pores are taken as Knudsen-limited
@@ -183,102 +190,161 @@ gas differs by ≤ 1.5 K RMSE.
 
 | Case | Cycles (CSS) | Peak T_s | Model at z = 0.050 / 0.116 / 0.200 / 0.284 / 0.350 m | Measured | RMSE | Bound |
 |---|---|---|---|---|---|---|
-| Fig. 3a, 600 s, 5400 ppm | 23 (yes) | 545 °C | 148 / 350 / 519 / 439 / 258 | 184 / 334 / 524 / 454 / 273 | 20.2 K | 22 |
-| Fig. 3b, 100 s, 3600 ppm | 137 (yes) | 529 °C | 274 / 449 / 494 / 468 / 278 | 311 / 402 / 468 / 456 / 377 | 53.8 K | 58 |
-| Fig. 4a, 300 s, 3600 ppm | 60 (no) | 469 °C | 177 / 325 / 462 / 358 / 208 | 249 / 374 / 447 / 388 / 251 | 45.8 K | 50 |
-| Fig. 4b, 300 s, 4500 ppm | 28 (yes) | 530 °C | 220 / 402 / 499 / 460 / 258 | 254 / 353 / 532 / 447 / 330 | 44.7 K | 49 |
-| Fig. 6b, 300 s, 5400 ppm, 37000 ppm H₂O (begin / middle / end, 14 pts) | 60 (no) | 618 °C | middle: 257 / 470 / 565 / 540 / 304 | middle: 232 / 335 / 465 / 433 / 318 | 92.7 K | 100 |
+| Fig. 3a, 600 s, 5400 ppm | 26 (yes) | 590 °C | 144 / 387 / 545 / 483 / 273 | 184 / 334 / 524 / 454 / 273 | 33.8 K | 37 |
+| Fig. 3b, 100 s, 3600 ppm | 144 (no) | 658 °C | 343 / 564 / 573 / 597 / 348 | 311 / 402 / 468 / 456 / 377 | 108.9 K | 118 |
+| Fig. 4a, 300 s, 3600 ppm | 58 (yes) | 510 °C | 204 / 380 / 471 / 435 / 237 | 249 / 374 / 447 / 388 / 251 | 31.6 K | 35 |
+| Fig. 4b, 300 s, 4500 ppm | 60 (no) | 598 °C | 251 / 462 / 533 / 531 / 291 | 254 / 353 / 532 / 447 / 330 | 64.1 K | 70 |
+| Fig. 6b, 300 s, 5400 ppm, 37000 ppm H₂O (begin / middle / end, 14 pts) | 60 (no) | 715 °C | middle: 295 / 542 / 621 / 618 / 344 | middle: 232 / 335 / 465 / 433 / 318 | 148.4 K | 160 |
 
-- **Dry.** The centre temperature (z = 0.2 m) is within 15–33 K in every case,
-  and the hot zone is where it is measured. The ends are too cold by 30–100 K.
-  The measured profiles are broader than the model's (see the tube and the grid,
-  below).
-- **Wet (Fig. 6b).** The model is 100 K too hot in the centre. The paper's own
-  model shows the same: its Fig. 6b lines peak at about 545 °C against 465 °C
-  measured. The paper puts this on the poorer temperature control in the hot
-  middle of the reactor (Sect. 3.4, l. 241–244). **The 100 K is not the water
-  term.** The wet-case attribution ([below](#wet-case-fig-6b)) found that:
+These are the grid-converged results (`weno_scaled` on 64 cells; [Numerics](#numerics)).
+Up to engine 0.18 the decks ran Upwind on 64 cells, with RMSEs of 20.2, 53.8, 45.8,
+44.7 and 92.7 K in the order of the table. **That closer agreement was partly
+numerical:** Upwind's numerical dispersion (about u·dz/2) spread the heat along the
+reactor, as a larger axial heat dispersion would, and held the peak 40–130 K below
+the converged model. With the dispersion removed, the agreement is better only for
+Fig. 4a (45.8 → 31.6 K) and worse for every other case.
+
+- **Dry.** The centre temperature (z = 0.2 m) is within 1–24 K of the measured
+  value for Figs. 3a, 4a and 4b (Fig. 3b: 105 K). The model's hot zone is a
+  plateau that is too wide: the thermocouples at z = 0.116 and 0.284 m are too hot
+  by up to 110 K (Fig. 3b: 140–160 K), and the ends at z = 0.05 and 0.35 m are
+  mostly too cold, by up to 45 K. The measured profiles are cooler in the hot zone
+  and warmer at the ends.
+  Fig. 3b, the shortest switching time (100 s), is the worst case.
+- **Wet (Fig. 6b).** The model is 155 K too hot in the centre (Upwind: 100 K). The
+  paper's own model shows the same tendency: its Fig. 6b lines peak at about 545 °C
+  against 465 °C measured. The paper puts this on the poorer temperature control in
+  the hot middle of the reactor (Sect. 3.4, l. 241–244). **The gap is not the water
+  term.** The wet-case attribution ([below](#wet-case-fig-6b), made on the Upwind
+  deck) found that:
   - the ignited model converts the methane completely (X = 0.999), so its
     profile is set by the heat released and the axial heat transport, not by
     the kinetics;
-  - with the feed water removed, the profile moves by 3 K (RMSE 92.7 → 93.0 K);
+  - with the feed water removed, the profile moves by 3 K;
   - with Eq. 1's inhibition 3× stronger, or its rate constant halved, the
     reactor goes out. No ignited state lies in between.
 
   So within Eq. 1 the model cannot show the 30–140 K drop that the measured wet
   profiles of Figs. 3–4 show against the dry ones. That drop needs incomplete
   conversion in the experiment, which the paper does not report, or a heat loss
-  that grows with temperature. The likely causes lie outside the kinetic model:
-  the rig's heat loss at the hot centre, which is the paper's explanation, and
-  the tube coupling and the grid (h_i 100: 86 K; 128 cells: 115 K). The
-  thermocouple positions are those of Sect. 3.4. The 100 K bound is therefore a
+  that grows with temperature. The 160 K bound is therefore a
   **regression bound, not a claim of agreement**: it holds the current
   disagreement so that a change is seen.
-- Fig. 4a and Fig. 6b stop at 60 cycles without CSS. The peak still moves by
-  < 1 K per cycle there.
+- **Where the remaining gap points.** Numerical dispersion is no longer part of
+  the comparison. The remaining gap is in the direction of the model-form gaps
+  already listed: too little effective axial heat transport and too little heat
+  loss at the hot centre. The candidates are the tube estimate (its thickness and
+  the glass-wool coefficient are not printed, and they dominate the
+  [attribution](#attribution-runs)), the transport closures of ref. [22] that could
+  not be checked, and the missing gas-to-solid film mass transfer (#347). The film
+  was measured at ≤ 1 K on the Upwind deck, where the peak was 530 °C and the
+  kinetic constant k' ≈ 0.06 m³/(kg s) was far below the film conductance
+  ≈ 0.9 m³/(kg s) ([model-form audit](#model-form-audit)). At the converged
+  600–715 °C, k' is ≈ 0.2–0.6 m³/(kg s), the same order as the film, so the film
+  would now limit the rate in the hot zone. That measurement is not valid for the
+  converged decks; it is open.
+- Figs. 3b, 4b and 6b stop at their cycle limit without CSS (state change
+  ≈ 4·10⁻⁵ against 2·10⁻⁵). The peak moves by < 1 K per cycle there.
 
 ### Stability map (`RFR_Stability_Dry`)
 
-**12 of 14 experiments are classified correctly** (bound: 2 misclassified).
-"Stable" means a cycle CH₄ conversion above 0.5 at the end of the run, up to 8 h
-of operation. Every ignited run ends above 0.9, every extinguished one at 0.00.
+**11 of 14 experiments are classified correctly** (bound: 3 misclassified; 12 of
+14 on the Upwind deck of engine 0.18). "Stable" means a cycle CH₄ conversion above
+0.5 at the end of the run, up to 8 h of operation (at least 60 cycles). Every
+ignited run ends above 0.95. Every extinguished one ends at 0.00, except 50 s /
+1800 ppm, which smoulders at X = 0.07 (peak 281 °C).
 
 | t_sw | Feed | Experiment | Model (X, peak T_s) |
 |---|---|---|---|
-| 50 s | 1800 ppm | extinction | extinction (0.00) |
+| 50 s | 1800 ppm | extinction | extinction (0.07, 281 °C) |
 | 100 s | 1800 | extinction | extinction (0.00) |
-| 100 s | 2700 | extinction | **stable** (0.92, 435 °C) |
+| 100 s | 2700 | extinction | **stable** (0.997, 501 °C) |
 | 100 s | 3600 / 4500 | stable | stable |
 | 200 s | 3600 / 4500 | stable | stable |
-| 300 s | 2700 | extinction | extinction |
+| 300 s | 2700 | extinction | extinction (0.00) |
 | 300 s | 3800 / 4500 / 5400 | stable | stable |
-| 600 s | 3600 | extinction | extinction |
-| 600 s | 4500 | extinction | **stable** (0.99, 496 °C) |
+| 600 s | 3600 | extinction | **stable** (0.95, 480 °C) |
+| 600 s | 4500 | extinction | **stable** (0.999, 532 °C) |
 | 600 s | 5400 | stable | stable |
 
-Both misses lie on the stability boundary, and in both the model is too stable.
-The paper's own model draws its boundary through the same two points (the dashed
+All three misses lie on the stability boundary, and in all three the model is too
+stable. The paper's own model draws its boundary through two of them (the dashed
 line of Fig. 7a, ≈ 2700 ppm at 100 s and ≈ 4500 ppm at 600 s). Sect. 3.3 states
 the lowest stable feeds as 5400 ppm at 600 s and 3600 ppm at 100 s. The model's
-lowest stable map points are 4500 and 2700 ppm (recorded, not asserted). An
-extra heat loss of the real rig would move the model's boundary up: the oven
-compensates the loss, but only "close to adiabatic" (Sect. 2.3). So would a
-slower catalyst, such as the dry light-off of Fig. 2a.
+lowest stable map points are 3600 and 2700 ppm (recorded, not asserted). The
+grid-converged model holds more heat in the bed than the Upwind deck did, so its
+boundary moves down: at 600 s, 3600 ppm is now ignited (Upwind: extinguished). An
+extra heat loss of the real rig would move the boundary up: the oven compensates
+the loss, but only "close to adiabatic" (Sect. 2.3). So would a slower catalyst,
+such as the dry light-off of Fig. 2a.
 
 ### Run health
 
-Every run is free of run-health warnings. At the default `settings.reltol` of
-10⁻⁶, the wet case trips `MASS_BALANCE_STUCK`: the CO₂ balance stays at 0.24 %,
-threshold 0.2 %. The value is integration error on the product's cycle balance.
-At reltol 10⁻⁷ it changes sign (−0.18 %) and the temperatures do not move.
-The decks run at 10⁻⁷.
+Every run is free of run-health warnings, with one exception that the test
+switches off: `SUPERSATURATION` for the wet case (Fig. 6b).
+
+- **The wet feed is above saturation (open item).** The paper's feed is
+  37000 ppm H₂O at 20 °C and 1 atm: p_H₂O = 3.75 kPa against p_sat(20 °C) =
+  2.34 kPa, a relative saturation of 1.6 at the feed temperature. The deck uses
+  the printed values (Sect. 2.3, Fig. 6 caption). The gas heats up within the
+  first cells, so in the bed the largest relative saturation is 1.05, at the cold
+  inlet end. The paper does not say how the humid feed was made or whether it was
+  heated before the reactor. The deck input is not changed. The check is off for
+  this case only. The check does not change the result: condensation (wall film
+  and hold-up) is off in the decks, the default, so the vapour stays in the gas.
+- **No `MASS_BALANCE_STUCK` exception is needed any more.** Up to engine 0.18 the
+  cycle balance of a component was divided by the moles that entered. For the
+  product CO₂ that is only the 1 ppm seed in the feed, so the generation
+  quadrature's small error read about a thousand times too large. It tripped the
+  warning for the wet case under Upwind, and for Figs. 3a, 3b and 4b under
+  `weno_scaled`, and it kept the per-component CSS test from passing (engine issue
+  [#376](https://github.com/samaffleck/skarstrom/issues/376)). The balance is now
+  divided by the moles that entered plus those made. The CO₂ and CH₄ residuals are
+  then both ≈ 2·10⁻⁶ of the throughput.
+- The decks run at `reltol` 10⁻⁷, the value at which they were validated.
 
 ### Numerics
 
-The reverse-flow decks use **Upwind** advection on 64 cells. WENO (the default)
+The reverse-flow decks use the **`weno_scaled`** advection scheme on 64 cells
+([numerics](../../../../docs/numerics.md)). WENO (the default)
 and van Leer stall with "too much work" on the steep reaction front once the bed
-has ignited (engine issue
-[#348](https://github.com/samaffleck/skarstrom/issues/348)). Upwind's numerical
-dispersion (about u·dz/2) broadens the fronts, and the result is **not grid-converged**:
+has ignited (engine issue [#348](https://github.com/samaffleck/skarstrom/issues/348)):
+WENO at 32 and 64 cells, van Leer at 64 cells and, for Fig. 3b and the wet case,
+also at 128. `weno_scaled` runs every case on every grid. Up to engine 0.18 the
+decks used Upwind, whose numerical dispersion (about u·dz/2) broadens the fronts
+and is not grid-converged.
 
-| Fig. 4b, cells per 25 mm | Peak T_s | RMSE |
-|---|---|---|
-| 2 (32 cells), Upwind | 493 °C | 55.3 K |
-| 4 (64 cells), Upwind — the decks | 530 °C | 44.7 K |
-| 8 (128 cells), Upwind | 562 °C | 49.3 K |
-| 16 (256 cells), Upwind (60 cycles, no CSS) | 582 °C | 55.5 K |
-| 8 (128 cells), van Leer (60 cycles, no CSS) | 606 °C | 65.0 K |
+Peak solid temperature and thermocouple RMSE (Fig. 6b: 14 points) against the
+grid. Cells per 25 mm 2 / 4 / 8 = 32 / 64 / 128 cells; full runs to CSS or the
+cycle limit.
 
-The grid-converged model is therefore about 70–80 K hotter in the centre than the
-decks, and its RMSE is about 60–65 K at Fig. 4b. The 64-cell decks are kept
-because the finer grids take 4–12× longer per run. This is open. A robust
-higher-order scheme (#348) would let the decks run grid-converged.
+| Case | Upwind 32 | Upwind 64 | Upwind 128 | `weno_scaled` 32 | **`weno_scaled` 64 (the decks)** | `weno_scaled` 128 |
+|---|---|---|---|---|---|---|
+| Fig. 3a | 512 °C, 31.7 K | 545 °C, 20.2 K | 568 °C, 23.4 K | 578 °C, 29.9 K | **590 °C, 33.8 K** | 597 °C, 35.2 K |
+| Fig. 3b | 471 °C, 76.0 K | 529 °C, 53.8 K | 584 °C, 67.9 K | 626 °C, 93.3 K | **658 °C, 108.9 K** | 663 °C, 112.0 K |
+| Fig. 4a | extinguished | 469 °C, 45.8 K | 489 °C, 32.9 K | 496 °C, 31.7 K | **510 °C, 31.6 K** | 514 °C, 31.1 K |
+| Fig. 4b | 493 °C, 55.3 K | 530 °C, 44.7 K | 562 °C, 49.3 K | 588 °C, 59.9 K | **598 °C, 64.1 K** | 603 °C, 64.7 K |
+| Fig. 6b (wet) | 560 °C, 63.3 K | 618 °C, 92.7 K | 659 °C, 114.7 K | 701 °C, 144.9 K | **715 °C, 148.4 K** | 712 °C, 146.9 K |
+
+- **`weno_scaled` is grid-converged within about 7 K of peak at 64 cells.** From
+  64 to 128 cells the peak moves by 2–7 K and the RMSE by ≤ 3 K. It agrees with
+  van Leer at 128 cells where van Leer runs (Fig. 4b 606 °C, Fig. 3a 600 °C,
+  Fig. 4a 514 °C).
+- **Upwind converges slowly from below.** Each doubling of the grid adds 20–60 K
+  to the peak. Fig. 4b on 256 cells (60 cycles, no CSS) gave 582 °C, still 20 K
+  below the converged model. At 32 cells, Fig. 4a goes out.
+- **Upwind's RMSE was not a convergence trend.** It was smallest at 64 cells
+  in three of the five cases (Figs. 3a, 3b, 4b), where the numerical dispersion
+  happened to broaden the profile towards the measured one.
+- Cost: `weno_scaled` takes about twice Upwind's time per cycle on the same grid.
 
 ### Attribution runs
 
-One factor at a time on the final deck. Fig. 4b (300 s, 4500 ppm, dry) unless
-stated. These were made with a temporary harness over `RfrOptions`. Every switch
-named here is a field of `RfrOptions` in `fernandez_2015.cpp`.
+One factor at a time. Fig. 4b (300 s, 4500 ppm, dry) unless stated. These were
+made with a temporary harness over `RfrOptions`. Every switch named here is a
+field of `RfrOptions` in `fernandez_2015.cpp`. **The tables below were made on the
+Upwind deck of engine 0.18** ("final deck" = Upwind, 64 cells). The tube factors
+are repeated on the grid-converged deck in [the next table](#tube-on-the-grid-converged-deck).
 
 | Change | Peak T_s | RMSE | Note |
 |---|---|---|---|
@@ -314,15 +380,33 @@ Fig. 3a (600 s, 5400 ppm): final 545 °C / 20.2 K; h_i 10: 618 °C / 47.7 K;
 h_i 100: 565 °C / 36.4 K; film: 546 °C / 20.2 K; Thiele τ = 90: 564 °C / 26.2 K;
 LTE: 555 °C / 20.4 K.
 
-**Why the model differs from the experiment.** The largest single factor is the
-tube: its existence, its thickness and its coupling. Without the tube the
-engine's adiabatic monolith cannot reproduce a bounded reactor at all. Within
-the plausible range (h_i 10–100 W/(m² K), 1–3 mm), the RMSE moves between 44 and
-94 K. The next is the grid (≈ 20 K of RMSE, 75 K of peak). The kinetic details
-are small: the film, the effectiveness, the water term and LTE each move it by
-≤ 5 K. The remaining profile errors are consistent with a reactor whose
-effective axial heat transport is larger than the deck's. The measured profiles
-are broader, and the measured ends are hotter.
+#### Tube on the grid-converged deck
+
+Fig. 4b, `weno_scaled` on 64 cells (the decks).
+
+| Change | Peak T_s | RMSE | Note |
+|---|---|---|---|
+| final deck | 598 °C | 64.1 K | 60 cycles, no CSS |
+| h_i 10 W/(m² K) | 797 °C | 191 K | 60 cycles, no CSS; `STEP_RETRIES` (0.28) |
+| h_i 100 W/(m² K) | 566 °C | 50.8 K | 60 cycles, no CSS |
+| tube 1 mm | 798 °C | 185 K | 60 cycles, no CSS; `STEP_RETRIES` (0.29) |
+| tube 3 mm | 531 °C | 46.3 K | CSS at cycle 56 |
+
+**Why the model differs from the experiment.** Numerical dispersion is no longer
+part of the comparison (Upwind's held the peak 40–130 K low and flattered the
+agreement: [Numerics](#numerics)). The largest single factor is the tube: its
+existence, its thickness and its coupling. Without the tube the engine's
+adiabatic monolith cannot reproduce a bounded reactor at all. Within the
+plausible range (h_i 10–100 W/(m² K), 1–3 mm), the RMSE of Fig. 4b moves between
+46 and 191 K on the converged deck, and every change that carries more heat along
+the tube brings the model closer to the data. The kinetic details were small on
+the Upwind deck: the effectiveness, the water term and LTE each moved it by
+≤ 5 K. The film mass transfer (#347) can matter more at the converged decks'
+600–715 °C (model-form audit). The remaining profile errors are consistent with a
+reactor whose effective axial heat transport is larger than the deck's, and whose
+hot centre loses more heat: the measured profiles are cooler in the hot zone and
+warmer at the ends. The two estimates that set this in the deck, the tube thickness and the
+glass-wool coefficient, are not printed in the paper.
 
 ## Open items
 
@@ -330,8 +414,13 @@ are broader, and the measured ends are hotter.
   Marín et al. (AIChE J. 56 (2010) 3162), which the paper uses, were not available.
 - The tube thickness and the glass-wool coefficient are estimates (they dominate
   the attribution).
-- The decks are not grid-converged (Upwind, #348).
-- No gas-to-solid film mass transfer in the engine (#347). It does not matter here.
+- No gas-to-solid film mass transfer in the engine (#347). It moved the Upwind
+  deck by ≤ 1 K, but the grid-converged decks run hot enough for it to matter. It
+  is a candidate for part of the remaining disagreement.
+- The wet feed (37000 ppm H₂O at 20 °C) is above saturation as printed
+  ([Run health](#run-health)). How the paper's humid feed was made is not stated.
+- The kinetic and transport attribution runs (film, Thiele, LTE, water term) were
+  made on the Upwind deck and not repeated on the grid-converged one.
 - The paper-model curves of Fig. 6 (lines) are not digitised. A code-to-code
   comparison is open.
 - Possible extension: the adsorption-enhanced reverse-flow reactor of the same

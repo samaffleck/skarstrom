@@ -42,6 +42,12 @@
 //   the same instant (by more than kConnectionPressureMargin) pass
 //   kConnectionReverseFlowFraction of the cycle feed. Pump streams, which
 //   raise the pressure by design, are not checked.
+// - Pump stall: a pump stream (a stream driven by a set power) whose power at
+//   the bed-end pressure is zero or negative for more than
+//   kPumpStallFraction of its step, from its own log: the flow is the
+//   inverse of the power, so the pump moves no gas then and the step does
+//   nothing at that end. Last logged cycle only. A pump held at its
+//   ultimate pressure keeps its power and is not reported.
 // - Approach to fluidisation is the upward pressure gradient over the weight
 //   of the packing less the gas, (-dP/dz) / ((rho_b - rho) g); above 1 an
 //   unrestrained bed in upward flow lifts. It is checked whatever the design.
@@ -87,7 +93,8 @@ namespace adsim {
     Fluidisation,       // approach to fluidisation above 1
     ChannelReynolds,    // channel Reynolds number above 2000 in a structured layer
     OutletBackflow,     // gas flows back into the bed through an unconnected outlet
-    ConnectionPressure  // gas through a connection from the lower to the higher pressure
+    ConnectionPressure, // gas through a connection from the lower to the higher pressure
+    PumpStall           // a pump stream's power is zero or negative for part of its step: it moves no gas
   };
 
   inline constexpr const char* kOperatingLimitList[] = {
@@ -97,7 +104,8 @@ namespace adsim {
     "fluidisation",
     "channel_reynolds",
     "outlet_backflow",
-    "connection_pressure"
+    "connection_pressure",
+    "pump_stall"
   };
 
   // Above this channel Reynolds number the laminar closures of a structured
@@ -124,11 +132,19 @@ namespace adsim {
   // count as reverse flow.
   inline constexpr double kConnectionPressureMargin = 1000.0;  // [Pa]
 
+  // A pump stream (a stream driven by a set power) is reported as stalled
+  // when its power, at the bed-end pressure, is zero or negative for more
+  // than this fraction of its step: the pump then moves no gas. A power
+  // polynomial that unloads at the discharge pressure, W_max (1 - P/p_atm),
+  // does this while the bed end is above p_atm.
+  inline constexpr double kPumpStallFraction = 0.05;
+
   struct OperatingWarning {
     OperatingLimit limit = OperatingLimit::Fluidisation;
     int step = 0;                     // step index in the cycle
     double value = 0.0;               // the extreme reached (SI; gauge Pa for DesignPressure, absolute Pa for Vacuum;
-                                      // a fraction of the cycle feed for OutletBackflow and ConnectionPressure)
+                                      // a fraction of the cycle feed for OutletBackflow and ConnectionPressure;
+                                      // a fraction of the step time for PumpStall)
     double limit_value = 0.0;         // the limit it passed (same units)
     std::string message;
   };

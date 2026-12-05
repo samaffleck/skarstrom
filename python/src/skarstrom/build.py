@@ -186,7 +186,9 @@ class Pump:
     (eta_max, alpha) or ``"polynomial"`` (poly_a ... poly_f). Other keyword
     values: polytropic_index, suction_pressure (compressor),
     discharge_pressure (vacuum pump), and on a :class:`PumpStream` outlet
-    ultimate_pressure (the vacuum pump's blank-off pressure, Pa; 0: none).
+    ultimate_pressure (the vacuum pump's blank-off pressure, Pa; 0: none) and
+    speed (the vacuum pump's pumping speed, the largest suction volume flow,
+    m3/s; 0: none).
     """
 
     def __init__(self, kind: str = "compressor", energy: str = "isothermal", efficiency_model: str = "constant",
@@ -273,6 +275,9 @@ class ValveStream:
     #: *New in 0.9.*
     opening_start: Any = None
     opening_ramp_time: Any = None
+    #: Flow law: ``"linear"`` (gas decks, the default) or ``"liquid_isa"`` (liquid decks).
+    #: ``None`` keeps the default. *New in 0.19.*
+    law: Optional[str] = None
 
 
 # ---------------------------------------------------------------------------
@@ -286,16 +291,26 @@ def _set_endpoint(sim: "Simulation", eid: int, leaf: str, value: Any) -> None:
 
 
 def _apply_profile(sim: "Simulation", eid: int, head: str, prof: Profile) -> None:
+    _apply_profile_at(sim, f"endpoint[{eid}]", head, prof)
+
+
+def _apply_profile_at(sim: "Simulation", base: str, head: str, prof: Profile) -> None:
+    """Set ``prof``'s values on the leaves ``<base>.<head>...`` (an endpoint or a step's medium)."""
+
+    def put(leaf: str, value: Any) -> None:
+        if value is not None:
+            sim.set(f"{base}.{leaf}", value)
+
     if prof.kind == "constant":
-        _set_endpoint(sim, eid, head, prof.value)
+        put(head, prof.value)
         return
-    _set_endpoint(sim, eid, f"{head}_{prof.kind}_end", prof.value)
+    put(f"{head}_{prof.kind}_end", prof.value)
     if prof.kind == "double_exponential":
-        _set_endpoint(sim, eid, f"{head}_double_exponential_rate_1", prof.rate_1)
-        _set_endpoint(sim, eid, f"{head}_double_exponential_rate_2", prof.rate_2)
-        _set_endpoint(sim, eid, f"{head}_double_exponential_weight", prof.weight)
+        put(f"{head}_double_exponential_rate_1", prof.rate_1)
+        put(f"{head}_double_exponential_rate_2", prof.rate_2)
+        put(f"{head}_double_exponential_weight", prof.weight)
     if prof.kind == "exponential":
-        _set_endpoint(sim, eid, f"{head}_exponential_factor", prof.factor)
+        put(f"{head}_exponential_factor", prof.factor)
     elif prof.factor is not None:
         raise ValueError("factor= is for an exponential profile only")
     if head == "pressure":
@@ -306,12 +321,29 @@ def _apply_profile(sim: "Simulation", eid: int, head: str, prof: Profile) -> Non
                 raise ValueError("a double-exponential profile takes rates, not a time")
             return
         # A ramp lasts the whole step unless it has its own time (<= the step time).
-        _set_endpoint(sim, eid, f"{head}_{prof.kind}_use_step_time", prof.time is None)
-        _set_endpoint(sim, eid, f"{head}_{prof.kind}_time", prof.time)
+        put(f"{head}_{prof.kind}_use_step_time", prof.time is None)
+        put(f"{head}_{prof.kind}_time", prof.time)
         return
-    _set_endpoint(sim, eid, f"{head}_{prof.kind}_start", prof.start)
+    put(f"{head}_{prof.kind}_start", prof.start)
     if prof.kind != "double_exponential":
-        _set_endpoint(sim, eid, f"{head}_{prof.kind}_time", prof.time)
+        put(f"{head}_{prof.kind}_time", prof.time)
+
+
+_MEDIUM_FIELDS = ("heat_transfer_coefficient", "exchanger_area_per_volume", "exchanger_heat_transfer_coefficient")
+
+
+def _apply_heating_medium(sim: "Simulation", step_id: int, temperature: Any, values: Dict[str, Any]) -> None:
+    unknown = set(values) - set(_MEDIUM_FIELDS)
+    if unknown:
+        raise TypeError(f"unknown heating medium field(s) {sorted(unknown)}; expected {list(_MEDIUM_FIELDS)}")
+    prof = _profile(temperature) if temperature is not None else None
+    sim._build("set_heating_medium", step_id, True, prof.kind if prof is not None else "constant")
+    base = f"step[{step_id}].medium"
+    if prof is not None:
+        _apply_profile_at(sim, base, "temperature", prof)
+    for field, value in values.items():
+        if value is not None:
+            sim.set(f"{base}.{field}", value)
 
 
 def _apply_inlet(sim: "Simulation", eid: int, temperature: Any, y: Optional[Dict[str, Any]]) -> None:
@@ -351,6 +383,8 @@ def _set_streams(sim: "Simulation", step_id: int, location: str, direction: str,
         if isinstance(st, ValveStream):
             prof = _profile(st.pressure)
             eid = sim._build("add_valve_stream", step_id, location, st.name, prof.kind)
+            if st.law is not None:
+                sim._build("set_valve_law", eid, st.law)
             _apply_profile(sim, eid, "pressure", prof)
             _set_endpoint(sim, eid, "valve.cv", st.cv)
             _set_endpoint(sim, eid, "valve.xt", st.xt)
@@ -380,6 +414,15 @@ def _set_streams(sim: "Simulation", step_id: int, location: str, direction: str,
         _apply_inlet(sim, eid, st.temperature, st.y)
         ids.append(eid)
     return [sim._endpoint(e) for e in ids]
+
+
+_VALVE_LAWS = ("linear", "liquid_isa")
+
+
+def _valve_law_src(sim: "Simulation", eid: int) -> str:
+    """The ``law=`` keyword of a valve stream, or nothing for the default (linear)."""
+    index = int(sim.get(f"endpoint[{eid}].valve.law"))  # the enum index: 0 linear, 1 liquid_isa
+    return "" if index == 0 else f", law={_VALVE_LAWS[index]!r}"
 
 
 def _valve_ramp_src(sim: "Simulation", eid: int) -> str:
@@ -546,6 +589,18 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
             w(f"{name}.fluid.adsorbed_heat_capacity[{c!r}] = 0  # no value in the deck: 0")
     for c, path in fluid.gas_heat_capacity._paths.items():
         w(f"{name}.fluid.gas_heat_capacity[{c!r}] = {_literal(sim, path)}")
+    for c, path in fluid.solute_molar_volume._paths.items():
+        w(f"{name}.fluid.solute_molar_volume[{c!r}] = {_literal(sim, path)}")
+    film = sim.condensation.wall_film
+    for c, path in film.enabled._paths.items():
+        w(f"{name}.condensation.wall_film.enabled[{c!r}] = {_literal(sim, path)}")
+    for f in film.fields:
+        w(f"{name}.condensation.wall_film.{f} = {_literal(sim, film.path(f))}")
+    holdup = sim.condensation.holdup
+    for c, path in holdup.enabled._paths.items():
+        w(f"{name}.condensation.holdup.enabled[{c!r}] = {_literal(sim, path)}")
+    for f in holdup.fields:
+        w(f"{name}.condensation.holdup.{f} = {_literal(sim, holdup.path(f))}")
 
     w("")
     w("# ---- adsorbents -----------------------------------------------------------------")
@@ -556,7 +611,11 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
         node = sim.adsorbents.by_id(a["id"])
         v = _var("ads_" + a["name"], taken)
         ads_var[a["id"]] = v
-        w(f"{v} = {name}.add_adsorbent({a['name']!r}, {_kwargs(sim, node)})")
+        kwargs = _kwargs(sim, node)
+        radius_path = node.pore_structure.path("pore_radius")
+        if sim.get(radius_path) > 0.0:  # 0 = not set: left out
+            kwargs += f", pore_radius={_literal(sim, radius_path)}"
+        w(f"{v} = {name}.add_adsorbent({a['name']!r}, {kwargs})")
         for iso in a["isotherms"]:
             params = []
             for c in iso["components"]:
@@ -574,7 +633,19 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
                 w(f"{v}.set_isotherm({iso['kind']!r}, components={iso['components']!r})")
         if a.get("mixing_rule", "none") != "none":
             w(f"{v}.set_mixing_rule({a['mixing_rule']!r})")
+        # Isotherm hysteresis: the desorption-branch values, by component.
+        head = f"adsorbent[{a['id']}].desorption["
+        branch: Dict[str, List[str]] = {}
+        for path in sim._index().by_path:
+            if path.startswith(head):
+                comp, field = path[len(head):].split("].", 1)
+                branch.setdefault(comp, []).append(field)
+        for comp, fields in sorted(branch.items()):
+            vals = ", ".join(f"{f!r}: {_literal(sim, head + comp + '].' + f)}" for f in fields)
+            w(f"{v}.set_desorption({comp!r}, {{{vals}}})")
         for c, r in a["rate_models"].items():
+            if c not in node.kinetics:  # a reaction-only loading: its rate model is ignored
+                continue
             kn = node.kinetics[c]
             # The coefficient: a preset tag (which sets the switches and the
             # mode), or series_resistance with its switches; the mode when it
@@ -633,8 +704,11 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
             if rx.get("step_scope") == "listed":
                 scoped.append((rv, rn.steps))  # written after the steps exist
             for f in rn.fields:
-                if f != "basis":
-                    w(f"{rv}.{f} = {_literal(sim, rn.path(f))}")
+                if f == "basis" or (f == "viscous_flow" and sim.get(rn.path(f))):  # on is the default
+                    continue
+                if f == "external_film" and sim.get(rn.path(f)) in (0, "none"):  # the default
+                    continue
+                w(f"{rv}.{f} = {_literal(sim, rn.path(f))}")
             tree = rn._tree_or_raise()
             rate = tree.groups.get("rate")
             if rate is not None:
@@ -653,6 +727,11 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
                         for m, entries in jt.maps.items():
                             for c, path in entries.items():
                                 w(f"{dv}.adsorption[{j}].{m}[{c!r}] = {_literal(sim, path)}")
+        # The dusty-gas pore values (their leaves exist once a reaction uses the mode).
+        pores = node.pore_structure
+        for f, default in (("tortuosity", 3.0), ("permeability", 0.0)):
+            if f in pores.fields and sim.get(pores.path(f)) != default:
+                w(f"{v}.pore_structure.{f} = {_literal(sim, pores.path(f))}")
         # Reference capacities of the adsorbed species (seeded by add_reaction).
         for c, path in node._tree_or_raise().maps.get("reference_capacity", {}).items():
             w(f"{v}.reference_capacity[{c!r}] = {_literal(sim, path)}")
@@ -779,6 +858,7 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
                                      f"xt={_literal(sim, f'endpoint[{eid}].valve.xt')}"
                                      f"{', check_valve=True' if sim.get(f'endpoint[{eid}].valve.check_valve') else ''}"
                                      f"{_valve_ramp_src(sim, eid)}"
+                                     f"{_valve_law_src(sim, eid)}"
                                      f"{_inlet_src(sim, eid, st['temperature_profile'])}),")
                     elif st["type"] == "stream":
                         flow = f"sk.{st['flow']}({_profile_src(sim, eid, st['flow'], st['profile'])})"
@@ -807,14 +887,20 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
         mp = f"step[{s['id']}].medium"
         paths = sim._index().by_path
         if f"{mp}.enabled" in paths and sim.get(f"{mp}.enabled"):
-            w(f"{v}.medium.enabled = True")
-            if f"{mp}.temperature" in paths:
-                w(f"{v}.medium.temperature = {_literal(sim, mp + '.temperature')}")
-            else:
-                w(f"# {v}.medium.temperature: a ramp, which the builder does not create")
-            for f in ("heat_transfer_coefficient", "exchanger_area_per_volume", "exchanger_heat_transfer_coefficient"):
-                if f"{mp}.{f}" in paths:
-                    w(f"{v}.medium.{f} = {_literal(sim, f'{mp}.{f}')}")
+            kind = next((k for k in ("linear", "exponential", "log_linear", "double_exponential")
+                         if f"{mp}.temperature_{k}_end" in paths), "constant")
+            values = "".join(f", {f}={_literal(sim, f'{mp}.{f}')}" for f in _MEDIUM_FIELDS if f"{mp}.{f}" in paths)
+            w(f"{v}.set_heating_medium(temperature={_profile_src_at(sim, mp, 'temperature', kind)}{values})")
+        # A step that ends on a bed-end pressure.
+        ep = f"step[{s['id']}].end_condition"
+        if f"{ep}.enabled" in paths and sim.get(f"{ep}.enabled"):
+            w(f"{v}.end_on_pressure({_literal(sim, ep + '.pressure')}, "
+              f"location={_literal(sim, ep + '.bed_end')}, direction={_literal(sim, ep + '.direction')}"
+              + (f", point={_literal(sim, ep + '.point')}" if sim.get_text(ep + ".point") not in ("0", "face") else "")
+              + ")")
+        bp = f"step[{s['id']}].isotherm_branch"
+        if bp in paths and sim.get_text(bp) not in ("0", "adsorption"):
+            w(f"{v}.isotherm_branch = 'desorption'")
     for rv, names in scoped:
         w(f"{rv}.set_steps({names!r})")
     for a_id, b_id in d["connections"]:
@@ -847,7 +933,11 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
 
 
 def _profile_src(sim: "Simulation", eid: int, head: str, kind: str) -> str:
-    p = f"endpoint[{eid}].{head}"
+    return _profile_src_at(sim, f"endpoint[{eid}]", head, kind)
+
+
+def _profile_src_at(sim: "Simulation", base: str, head: str, kind: str) -> str:
+    p = f"{base}.{head}"
     if kind == "constant":
         return _literal(sim, p)
     end = _literal(sim, f"{p}_{kind}_end")

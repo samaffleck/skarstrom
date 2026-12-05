@@ -7,7 +7,7 @@
                 {
                     "key": 1,
                     "value": {
-                        "cereal_class_version": 5,
+                        "cereal_class_version": 6,
                         "Name": "Pd monolith",
                         "Density": {
                             "cereal_class_version": 2,
@@ -800,7 +800,7 @@
                                         "DisplayUnitIndex": 0
                                     },
                                     "Effectiveness": {
-                                        "cereal_class_version": 1,
+                                        "cereal_class_version": 2,
                                         "Mode": 0,
                                         "Effectiveness": {
                                             "Value": 1.0,
@@ -812,7 +812,8 @@
                                             "Value": 3.0,
                                             "Expression": "3",
                                             "DisplayUnitIndex": 0
-                                        }
+                                        },
+                                        "Viscous_Flow": true
                                     },
                                     "Step_Scope": 0,
                                     "Steps": []
@@ -820,6 +821,24 @@
                             ],
                             "Next_Reaction_ID": 1,
                             "Reference_Capacities": []
+                        },
+                        "Pore_Structure": {
+                            "cereal_class_version": 2,
+                            "Pore_Radius": {
+                                "Value": 0.0,
+                                "Expression": "0",
+                                "DisplayUnitIndex": 0
+                            },
+                            "Tortuosity": {
+                                "Value": 3.0,
+                                "Expression": "3",
+                                "DisplayUnitIndex": 0
+                            },
+                            "Permeability": {
+                                "Value": 0.0,
+                                "Expression": "0",
+                                "DisplayUnitIndex": 0
+                            }
                         }
                     }
                 },
@@ -1433,6 +1452,23 @@
                             "Reactions": [],
                             "Next_Reaction_ID": 0,
                             "Reference_Capacities": []
+                        },
+                        "Pore_Structure": {
+                            "Pore_Radius": {
+                                "Value": 0.0,
+                                "Expression": "0",
+                                "DisplayUnitIndex": 0
+                            },
+                            "Tortuosity": {
+                                "Value": 3.0,
+                                "Expression": "3",
+                                "DisplayUnitIndex": 0
+                            },
+                            "Permeability": {
+                                "Value": 0.0,
+                                "Expression": "0",
+                                "DisplayUnitIndex": 0
+                            }
                         }
                     }
                 }
@@ -1946,7 +1982,7 @@
             }
         },
         "Fluid": {
-            "cereal_class_version": 4,
+            "cereal_class_version": 8,
             "Components": [
                 "Nitrogen",
                 "Oxygen",
@@ -2046,10 +2082,195 @@
                 "Value": 0.000018,
                 "Expression": "1.8e-05",
                 "DisplayUnitIndex": 0
-            }
+            },
+            "Wall_Film_Components": [],
+            "Wall_Film_Rate_Multiplier": {
+                "Value": 1.0,
+                "Expression": "1",
+                "DisplayUnitIndex": 0
+            },
+            "Wall_Film_Evaporation_Holdup": {
+                "Value": 0.001,
+                "Expression": "0.001",
+                "DisplayUnitIndex": 0
+            },
+            "Holdup_Components": [],
+            "Holdup_Rate_Multiplier": {
+                "Value": 1.0,
+                "Expression": "1",
+                "DisplayUnitIndex": 0
+            },
+            "Holdup_Evaporation_Holdup": {
+                "Value": 0.001,
+                "Expression": "0.001",
+                "DisplayUnitIndex": 0
+            },
+            "Holdup_Max_Holdup": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Phase": 0,
+            "Liquid_Reference_Temperature": {
+                "Value": 298.15,
+                "Expression": "298.15",
+                "DisplayUnitIndex": 0
+            },
+            "Liquid_Reference_Pressure": {
+                "Value": 100000.0,
+                "Expression": "1e+05",
+                "DisplayUnitIndex": 0
+            },
+            "Liquid_Molar_Volume": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Liquid_Expansivity": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Liquid_Compressibility": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Liquid_Association_Factor": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Solute_Molar_Volume": [
+                {
+                    "key": "CarbonDioxide",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Methane",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Nitrogen",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Oxygen",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Water",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                }
+            ],
+            "User_Components": [],
+            "Solute_Diffusivity": [
+                {
+                    "key": "CarbonDioxide",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Methane",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Nitrogen",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Oxygen",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Water",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                }
+            ],
+            "Component_Abstol": [
+                {
+                    "key": "CarbonDioxide",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Methane",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Nitrogen",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Oxygen",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Water",
+                    "value": {
+                        "Value": 0.0,
+                        "Expression": "0",
+                        "DisplayUnitIndex": 0
+                    }
+                }
+            ]
         },
         "Initial_Conditions": {
-            "cereal_class_version": 3,
+            "cereal_class_version": 5,
             "Initial_Temperature": {
                 "Value": 673.15,
                 "Expression": "673.15",
@@ -2112,7 +2333,17 @@
                     }
                 }
             ],
-            "Adsorbed_Concentration": []
+            "Adsorbed_Concentration": [],
+            "Initial_Wall_Liquid_Film": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Initial_Liquid_Holdup": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            }
         },
         "Cycle": {
             "cereal_class_version": 2,
@@ -2276,31 +2507,31 @@
                                 "Cycle_Endpoint_Summary": {
                                     "cereal_class_version": 1,
                                     "Is_Valid": true,
-                                    "Total_Moles": 3.942063701944832,
-                                    "Average_Temperature": 416.32605008031808,
+                                    "Total_Moles": 3.9420638176464828,
+                                    "Average_Temperature": 417.5425622571719,
                                     "Average_Mole_Fraction": [
                                         {
-                                            "key": "Nitrogen",
-                                            "value": 0.786444210001182
-                                        },
-                                        {
-                                            "key": "Oxygen",
-                                            "value": 0.20006653936363676
+                                            "key": "CarbonDioxide",
+                                            "value": 0.004495551141482742
                                         },
                                         {
                                             "key": "Methane",
-                                            "value": 0.000005874675566391215
+                                            "value": 0.000005448800068467987
                                         },
                                         {
-                                            "key": "CarbonDioxide",
-                                            "value": 0.0044951252982711928
+                                            "key": "Nitrogen",
+                                            "value": 0.7864442100084548
+                                        },
+                                        {
+                                            "key": "Oxygen",
+                                            "value": 0.2000656876829262
                                         },
                                         {
                                             "key": "Water",
-                                            "value": 0.008988250661343789
+                                            "value": 0.008989102367067858
                                         }
                                     ],
-                                    "Source_Cycle_Index": 27
+                                    "Source_Cycle_Index": 59
                                 },
                                 "Inlet_Temperature_Profile": {
                                     "polymorphic_id": 0
@@ -2396,31 +2627,31 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 3.942063596999989,
-                                                        "Average_Temperature": 293.15000000000097,
+                                                        "Total_Moles": 3.9420635969999888,
+                                                        "Average_Temperature": 293.1500000000007,
                                                         "Average_Mole_Fraction": [
                                                             {
-                                                                "key": "Water",
-                                                                "value": 0.0
-                                                            },
-                                                            {
                                                                 "key": "CarbonDioxide",
-                                                                "value": 0.000001000000000000004
+                                                                "value": 0.0000010000000000000004
                                                             },
                                                             {
                                                                 "key": "Methane",
-                                                                "value": 0.004500000000000004
-                                                            },
-                                                            {
-                                                                "key": "Oxygen",
-                                                                "value": 0.209054789999999
+                                                                "value": 0.004499999999999998
                                                             },
                                                             {
                                                                 "key": "Nitrogen",
-                                                                "value": 0.7864442100000009
+                                                                "value": 0.7864442099999999
+                                                            },
+                                                            {
+                                                                "key": "Oxygen",
+                                                                "value": 0.2090547900000001
+                                                            },
+                                                            {
+                                                                "key": "Water",
+                                                                "value": 0.0
                                                             }
                                                         ],
-                                                        "Source_Cycle_Index": 27
+                                                        "Source_Cycle_Index": 59
                                                     },
                                                     "Temperature_Profile": {
                                                         "polymorphic_id": 0
@@ -2627,31 +2858,31 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": -3.9420635969999915,
-                                                        "Average_Temperature": 293.15000000000068,
+                                                        "Total_Moles": -3.9420635970000057,
+                                                        "Average_Temperature": 293.14999999999858,
                                                         "Average_Mole_Fraction": [
                                                             {
-                                                                "key": "Water",
-                                                                "value": -0.0
-                                                            },
-                                                            {
                                                                 "key": "CarbonDioxide",
-                                                                "value": 0.0000010000000000000017
+                                                                "value": 0.0000010000000000000053
                                                             },
                                                             {
                                                                 "key": "Methane",
-                                                                "value": 0.0045000000000000009
-                                                            },
-                                                            {
-                                                                "key": "Oxygen",
-                                                                "value": 0.20905479000000025
+                                                                "value": 0.0045000000000000269
                                                             },
                                                             {
                                                                 "key": "Nitrogen",
-                                                                "value": 0.7864442099999996
+                                                                "value": 0.7864442100000004
+                                                            },
+                                                            {
+                                                                "key": "Oxygen",
+                                                                "value": 0.20905478999999944
+                                                            },
+                                                            {
+                                                                "key": "Water",
+                                                                "value": -0.0
                                                             }
                                                         ],
-                                                        "Source_Cycle_Index": 27
+                                                        "Source_Cycle_Index": 59
                                                     },
                                                     "Temperature_Profile": {
                                                         "polymorphic_id": 0
@@ -2864,31 +3095,31 @@
                                 },
                                 "Cycle_Endpoint_Summary": {
                                     "Is_Valid": true,
-                                    "Total_Moles": -3.942063759082051,
-                                    "Average_Temperature": 416.32265186912306,
+                                    "Total_Moles": -3.9420638211069094,
+                                    "Average_Temperature": 417.5472791140847,
                                     "Average_Mole_Fraction": [
                                         {
-                                            "key": "Nitrogen",
-                                            "value": 0.7864442099978112
-                                        },
-                                        {
-                                            "key": "Oxygen",
-                                            "value": 0.20006653939136508
+                                            "key": "CarbonDioxide",
+                                            "value": 0.0044955480996516929
                                         },
                                         {
                                             "key": "Methane",
-                                            "value": 0.000005874701229655004
+                                            "value": 0.000005451934787419082
                                         },
                                         {
-                                            "key": "CarbonDioxide",
-                                            "value": 0.004495125322303774
+                                            "key": "Nitrogen",
+                                            "value": 0.7864442100452852
+                                        },
+                                        {
+                                            "key": "Oxygen",
+                                            "value": 0.2000656938019787
                                         },
                                         {
                                             "key": "Water",
-                                            "value": 0.00898825058729031
+                                            "value": 0.008989096118297022
                                         }
                                     ],
-                                    "Source_Cycle_Index": 27
+                                    "Source_Cycle_Index": 59
                                 },
                                 "Inlet_Temperature_Profile": {
                                     "polymorphic_id": 0
@@ -2941,7 +3172,7 @@
             }
         },
         "Solver_Settings": {
-            "cereal_class_version": 7,
+            "cereal_class_version": 8,
             "Maximum_Number_Of_Steps": 100000,
             "Initial_Step_Size": {
                 "Value": 1e-10,
@@ -2995,14 +3226,14 @@
             },
             "max_cycles_to_keep": 1,
             "Maximum_Iterations_Per_Step": 50000,
-            "Advection_Scheme": 0,
+            "Advection_Scheme": 3,
             "Accelerate_Cyclic_Steady_State": {
                 "cereal_class_version": 0,
                 "Method": 0
             },
             "Maximum_Log_Points_Per_Step": 200,
             "Warnings": {
-                "cereal_class_version": 6,
+                "cereal_class_version": 8,
                 "Pressure_Step_Change": true,
                 "Wall_Thickness": true,
                 "Design_Pressure": true,
@@ -3016,9 +3247,16 @@
                 "Outlet_Backflow": true,
                 "Reaction_Stiff": true,
                 "Connection_Pressure": true,
-                "Supersaturation": true
+                "Supersaturation": true,
+                "Liquid_Holdup": true,
+                "Energy_Balance": true
             },
-            "Valve_Bed_Pressure": 0
+            "Valve_Bed_Pressure": 0,
+            "Trace_Tolerance_Factor": {
+                "Value": 0.0001,
+                "Expression": "0.0001",
+                "DisplayUnitIndex": 0
+            }
         },
         "Experimental_Data": {
             "cereal_class_version": 1,
@@ -3032,7 +3270,7 @@
             "Version": 3
         },
         "KPI_Config": {
-            "cereal_class_version": 4,
+            "cereal_class_version": 5,
             "Per_Component": [
                 {
                     "cereal_class_version": 2,
@@ -3109,7 +3347,8 @@
                     "CarbonDioxide"
                 ],
                 "Space_Time_Yield_Basis": 0
-            }
+            },
+            "Breakthrough_Fraction": 0.1
         },
         "Variable_Registry": {
             "cereal_class_version": 1,

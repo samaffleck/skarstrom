@@ -97,7 +97,7 @@ namespace adsim {
         const double y_flow = leaving ? mix->y_face.at(component) : y_back.at(component);
         const double y_log = leaving ? mix->y_logged.at(component) : y_back.at(component);
         component_molar_flow[component] = molar_flow * y_flow;
-        logged_mole_fraction[component] = std::isfinite(y_log) && y_log > 0.0 ? y_log : 0.0;
+        logged_mole_fraction[component] = std::isfinite(y_log) ? y_log : 0.0;  // signed: see below
         continue;
       }
       const double n_i = (direction_ == BoundaryDirection::INLET && leaving)
@@ -120,9 +120,12 @@ namespace adsim {
         y = 0.5 * (yi.var[i] + yi.var[i + d]);
       }
 
+      // The logged composition keeps its sign. Near zero, a component's
+      // bed-end mole fraction is solver noise of either sign, and a connected
+      // partner replays this log as its inlet gas (the donor's component flow
+      // keeps the signed face value). Clipping it at 0 passed on only the
+      // positive half of the noise, so a trace crept up cycle after cycle.
       if (!std::isfinite(y)) y = 0.0;
-      if (y < 0.0 && std::abs(y) < 1e-12) y = 0.0;
-      if (y < 0.0) y = 0.0;
       logged_mole_fraction[component] = y;
     }
 
@@ -278,18 +281,31 @@ namespace adsim {
     // valve has an opening ramp): the valve law's flow is scaled by it.
     const double opening = valve_.OpeningFraction(time);
 
+    // The liquid valve law (Valve::LIQUID_ISA) reads the upstream liquid
+    // from the EOS and applies the check valve inside its smoothed square
+    // root; the linear law keeps its form (the check valve raises the
+    // downstream pressure). The molar mass is the bed-end liquid's.
+    const bool liquid_law = valve_.law_ == ValveLaw::LIQUID_ISA;
+    auto flow = [&](double upstream, double downstream, double T_upstream, bool use_check) {
+      if (liquid_law)
+        return valve_.GetLiquidMolarFlowRate(upstream, downstream, T_upstream, Mr_boundary, state.equation_of_state,
+                                             use_check);
+      return valve_.GetMolarFlowRate(upstream, use_check ? downstream_seen(upstream, downstream) : downstream,
+                                     Mr_boundary, T_upstream, Cp_boundary);
+    };
+
     auto get_molar_flow = [&](){
       if (direction_ == BoundaryDirection::INLET) {
         // Upstream gas is the buffer tank's once it is ready (the tank's
         // pressure is still the user-specified upstream boundary value).
         const double P_up = boundary_value_->GetValue(time);
-        double mol_flow = valve_.GetMolarFlowRate(P_up, downstream_seen(P_up, P_boundary), Mr_boundary, InletTemperature(time), Cp_boundary) * opening;
+        double mol_flow = flow(P_up, P_boundary, InletTemperature(time), check) * opening;
         if (loc == BoundaryLocation::TOP)
           return -mol_flow;
         else
           return mol_flow;
       } else { // Outlet
-        double mol_flow = valve_.GetMolarFlowRate(P_boundary, downstream_seen(P_boundary, boundary_value_->GetValue(time)), Mr_boundary, T_boundary, Cp_boundary) * opening;
+        double mol_flow = flow(P_boundary, boundary_value_->GetValue(time), T_boundary, check) * opening;
         if (loc == BoundaryLocation::TOP)
           return mol_flow;
         else
@@ -310,13 +326,13 @@ namespace adsim {
       const double P_partner = at_end_cell ? connection_.stream_->GetEndCellPressure(time)
                                            : connection_.stream_->GetPressure(time);
       if (direction_ == BoundaryDirection::INLET) {
-        double mol_flow = valve_.GetMolarFlowRate(P_partner, P_boundary, Mr_boundary, AssumedInletTemperature(time), Cp_boundary) * opening;
+        double mol_flow = flow(P_partner, P_boundary, AssumedInletTemperature(time), false) * opening;
         if (loc == BoundaryLocation::TOP)
           return -mol_flow;
         else
           return mol_flow;
       } else { // Outlet
-        double mol_flow = valve_.GetMolarFlowRate(P_boundary, P_partner, Mr_boundary, T_boundary, Cp_boundary) * opening;
+        double mol_flow = flow(P_boundary, P_partner, T_boundary, false) * opening;
         if (loc == BoundaryLocation::TOP)
           return mol_flow;
         else
@@ -336,12 +352,26 @@ namespace adsim {
       error_msg += "Valve opening ramp time of stream '" + name_ + "' must not be negative. ";
       ok = false;
     }
+    // The liquid law reads the liquid EOS: a gas deck keeps the linear law
+    // (a liquid deck refuses the linear law, UserData::LiquidChecks).
+    if (valve_.law_ == ValveLaw::LIQUID_ISA && !fluid.IsLiquid()) {
+      error_msg += "Valve of stream '" + name_ + "' uses the liquid_isa law, which is for a liquid "
+                   "(fluid.phase = liquid). Use the linear law on a gas deck. ";
+      ok = false;
+    }
     return ok;
   }
 
   BoundaryStream::BoundaryStream() {
     boundary_flow_ = std::make_unique<VelocityBoundaryValue>();
     pump_ = CreatePump(PumpType::COMPRESSOR);
+  }
+
+  void BoundaryStream::Initialise(Equations& state, double step_time, BoundaryLocation location, BoundaryDirection dir) {
+    direction_ = dir;
+    step_time_cached_ = step_time;
+    if (boundary_flow_) boundary_flow_->Initialise(step_time);
+    if (pump_) pump_->BindRun(state.equation_of_state, dir == BoundaryDirection::INLET);
   }
 
   double BoundaryStream::GetMolarFlow(const Equations& state, double time, BoundaryLocation loc) {
@@ -410,6 +440,13 @@ namespace adsim {
       error_msg += "(pump of stream '" + name_ + "') ";
       return false;
     }
+    // A liquid pump reads the liquid EOS (a liquid deck refuses the gas
+    // machines, UserData::LiquidChecks).
+    if (pump_ && pump_->use_pump_ && pump_->GetType() == PumpType::LIQUID_PUMP && !fluid.IsLiquid()) {
+      error_msg += "Stream '" + name_ + "' has a liquid pump, which is for a liquid (fluid.phase = liquid). "
+                   "Use a compressor or a vacuum pump on a gas deck. ";
+      return false;
+    }
     return true;
   }
 
@@ -450,8 +487,15 @@ namespace adsim {
         else
           return mol_flow;
       } else { // Outlet -> Vacuum pump
-        double mol_flow = pump_->CalculateMolarFlow(P_boundary, power_->CalculatePower(PumpPowerModelParams{P_boundary}), T_boundary)
-                          * UltimatePressureFactor(P_boundary, ultimate_pressure_);
+        double mol_flow = 0.0;
+        const auto* vp = dynamic_cast<const VacuumPump*>(pump_.get());
+        if (speed_ > 0.0 && vp) {
+          // Speed-limited: the suction volume flow, converted at the bed end.
+          mol_flow = VacuumSuctionFlow(*vp, P_boundary, vp->discharge_pressure_) * P_boundary / (R * T_boundary);
+        } else {
+          mol_flow = pump_->CalculateMolarFlow(P_boundary, power_->CalculatePower(PumpPowerModelParams{P_boundary}), T_boundary);
+        }
+        mol_flow *= UltimatePressureFactor(P_boundary, ultimate_pressure_);
         if (loc == BoundaryLocation::TOP)
           return mol_flow;
         else
@@ -489,8 +533,11 @@ namespace adsim {
         if (auto* vp = dynamic_cast<VacuumPump*>(pump_.get())){
           // Suction side of the vacuum pump is the bed, so use the bed-side
           // temperature as the unconnected branch does.
-          double mol_flow = vp->CalculateMolarFlow(P_boundary, power_->CalculatePower(PumpPowerModelParams{P_boundary}), T_boundary, P_connected)
-                            * UltimatePressureFactor(P_boundary, ultimate_pressure_);
+          double mol_flow = (speed_ > 0.0)
+                                ? VacuumSuctionFlow(*vp, P_boundary, P_connected) * P_boundary / (R * T_boundary)
+                                : vp->CalculateMolarFlow(P_boundary, power_->CalculatePower(PumpPowerModelParams{P_boundary}),
+                                                         T_boundary, P_connected);
+          mol_flow *= UltimatePressureFactor(P_boundary, ultimate_pressure_);
           if (loc == BoundaryLocation::TOP)
             return mol_flow;
           else
@@ -538,6 +585,13 @@ namespace adsim {
       return false;
     }
 
+    const double speed = speed_;
+    if (!std::isfinite(speed) || speed < 0.0) {
+      error_msg += "Pump speed must be >= 0 m3/s (0 turns it off; got " + std::to_string(speed) +
+                   ") (stream '" + name_ + "'). ";
+      return false;
+    }
+
     const double p_ult = ultimate_pressure_;
     if (!std::isfinite(p_ult) || p_ult < 0.0) {
       error_msg += "Pump ultimate pressure must be >= 0 Pa (0 turns it off; got " + std::to_string(p_ult) +
@@ -563,8 +617,30 @@ namespace adsim {
     return pump_->CalculateOutletTemperature(outlet_pressure, inlet_temperature);
   }
 
-  double PumpBoundaryStream::GetPower(double pressure, double molar_flow, double /*time*/) {
-    return power_->CalculatePower(PumpPowerModelParams{pressure});
+  double PumpBoundaryStream::VacuumSuctionFlow(const VacuumPump& vp, double P1, double P2) const {
+    const double q_power = vp.SuctionVolumetricFlow(P1, power_->CalculatePower(PumpPowerModelParams{P1}), P2);
+    return std::max(SpeedLimitedFlow(q_power, speed_), 0.0);
+  }
+
+  double PumpBoundaryStream::VacuumDischargePressure(const VacuumPump& vp, double time) const {
+    if (connection_.IsConnected() && connection_.stream_ != nullptr && connection_.stream_->molar_flow_.size() > 0)
+      return connection_.stream_->GetPressure(time);
+    return vp.discharge_pressure_;
+  }
+
+  double PumpBoundaryStream::GetPower(double pressure, double /*molar_flow*/, double time) {
+    const double power = power_->CalculatePower(PumpPowerModelParams{pressure});
+    // A speed-limited vacuum pump moves less gas than its power would drive;
+    // the shaft power scales with the suction volume flow at the same
+    // pressures and efficiency, so it is the power times the delivered share
+    // of the power-driven flow (W itself while the power limits the flow).
+    // The ultimate-pressure factor leaves the power unchanged, as without a
+    // speed.
+    const auto* vp = dynamic_cast<const VacuumPump*>(pump_.get());
+    if (!(speed_ > 0.0) || direction_ != BoundaryDirection::OUTLET || !vp) return power;
+    const double q_power = vp->SuctionVolumetricFlow(pressure, power, VacuumDischargePressure(*vp, time));
+    if (!(q_power > 0.0)) return power;
+    return power * std::max(SpeedLimitedFlow(q_power, speed_), 0.0) / q_power;
   }
 
   void StreamData::Clear() {

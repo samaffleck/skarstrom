@@ -72,7 +72,7 @@ the registry paths of the shipped decks (`skarstrom params <deck> --all`).
 | isotherm: CO₂ q_sb 3.09, q_sd 2.54 mol/kg, b₀ 8.65 × 10⁻⁷, d₀ 2.63 × 10⁻⁸ m³/mol, ΔU_b −36 641.21, ΔU_d −35 690.66 J/mol; N₂ q_sb 5.84 mol/kg, b₀ 2.50 × 10⁻⁶ m³/mol, ΔU_b −15 800 J/mol, site d empty | `adsorbent[1].isotherm[C].m1/b1/q1/m2/b2/q2` | H Table 2 (Krishnamurthy et al. 2012) | competitive dual-site Langmuir in concentration form (H Eqs. 37–39), the engine's `extended_dual_site_langmuir_c` |
 | LDF k_i = (c_i/q_i\*) 15 ε_p D_m / (τ r_p²) | `adsorbent[1].kinetics[C]` = `macropore_capacity` | H Eqs. 40–41 | q\* per particle volume (ρ_s q\*), the dimensionally consistent reading; the paper does not state the basis (see "Attribution") |
 | **heat of adsorption, constant: CO₂ 35 983.8, N₂ 15 800 J/mol** | `adsorbent[1].heat_of_adsorption[C]` | **assumption** (not printed; checked: Tables 2–4, Sect. 2, App. A; G p. S-13 says the paper does not specify it) | CO₂: dual-site isosteric weighting (|ΔU_b| ∂q_b/∂c + |ΔU_d| ∂q_d/∂c)/(∂q_b/∂c + ∂q_d/∂c) at the feed partial pressure 0.15 bar, 298.15 K (as the Ferré 2026 decks); N₂: its single site. The engine has no dynamic Clausius–Clapeyron heat (G Eqs. 15–16) |
-| heat-of-adsorption convention: internal energy | `fluid.heat_of_adsorption_convention` | H Eq. A.8 carries −C_p,a T Σ ∂q/∂t | |
+| heat-of-adsorption convention: internal energy | `fluid.heat_of_adsorption_convention` | H Eq. A.8 carries −C_p,a T Σ ∂q/∂t, which the +C_p,g T ∂q/∂t of the gas (through ∂P/∂t) cancels when C_p,a = C_p,g | the net source is ΔH + (C_p,g − C_p,a) T = ΔH here (changed in 0.19.1; before, the engine applied ΔH − C_p,a T) |
 | pressure drop: Darcy with the Blake–Kozeny constant 150 | `layer[1].momentum_model` = blake_kozeny | H Eq. 6 | |
 | exponential pressure profiles, λ = 0.5 1/s | step boundary pressure: `double_exponential`, both rates 0.5 1/s, weight 1 | H Eqs. 57–59, Table 4 | exactly P_end + (P_start − P_end) e^(−λt), from the bed pressure at the start of the step |
 | interstitial feed velocity v_feed | stream velocity (superficial) = ε v_feed | H Table 3 ("interstitial feed velocity") | |
@@ -113,7 +113,7 @@ the registry paths of the shipped decks (`skarstrom params <deck> --all`).
 every KPI by ≤ 0.07 pp or 0.25 %: 30 cells, Haghpanah's optimisation grid, is
 converged for these comparisons.
 
-## Measured errors (2026-11-07)
+## Measured errors (2026-12-02)
 
 Purity and recovery in percentage points (Glover prints fractions: 0.906 is
 stored as 90.6 %), the others relative. Bounds are regression bounds set from the
@@ -122,39 +122,39 @@ recorded without a bound (–) otherwise.
 
 | Case | Metric | Paper | Engine | Error | Bound |
 |---|---|---|---|---|---|
-| Sec61 | CO₂ purity vs H | 88.74 % | 79.68 % | 9.06 pp | – |
-| Sec61 | CO₂ recovery vs H | 35.83 % | 37.42 % | 1.59 pp | 1.9 |
-| PL002 | energy vs H Table 6 | 148.96 kWh/t | 167.46 | 12.4 % | – |
-| PL002 | CO₂ purity vs G | 90.6 % | 90.86 % | 0.26 pp | 0.35 |
-| PL002 | CO₂ recovery vs G | 89.4 % | 87.86 % | 1.54 pp | 1.8 |
-| PL002 | productivity vs G | 0.297 mol/(m³ s) | 0.2888 | 2.8 % | 3.3 % |
-| PL002 | productivity vs G Ref. | 0.312 | 0.2888 | 7.4 % | – |
-| PL002 | energy vs G | 143.6 kWh/t | 167.46 | 16.6 % | – |
-| PL002 | productivity vs H (per adsorbent volume) | 0.49 mol/(m³ ads s) | 0.4584 | 6.5 % | – |
-| PL003 | energy vs H Table 6 | 201.50 | 225.31 | 11.8 % | – |
-| PL003 | CO₂ purity vs G | 90.6 % | 90.94 % | 0.34 pp | 0.45 |
-| PL003 | CO₂ recovery vs G | 90.7 % | 89.17 % | 1.53 pp | 1.8 |
-| PL003 | productivity vs G | 0.508 | 0.4910 | 3.4 % | 4 % |
-| PL003 | productivity vs G Ref. | 0.512 | 0.4910 | 4.1 % | 4.8 % |
-| PL003 | energy vs G | 194.5 | 225.31 | 15.8 % | – |
-| PL005 | energy vs H Table 6 | 298.92 | 317.85 | 6.3 % | – |
-| PL005 | CO₂ purity vs G | 90.3 % | 89.69 % | 0.61 pp | 0.75 |
-| PL005 | CO₂ recovery vs G | 90.9 % | 90.73 % | 0.17 pp | 0.25 |
-| PL005 | productivity vs G | 0.333 | 0.3305 | 0.7 % | 1.2 % |
-| PL005 | productivity vs G Ref. | 0.348 | 0.3305 | 5.0 % | – |
-| PL005 | energy vs G | 289.3 | 317.85 | 9.9 % | – |
-| PL007 | energy vs H Table 6 | 388.68 | 402.55 | 3.6 % | 4.2 % |
-| PL007 | CO₂ purity vs G | 91.0 % | 90.57 % | 0.43 pp | 0.55 |
-| PL007 | CO₂ recovery vs G | 91.4 % | 90.78 % | 0.61 pp | 0.75 |
-| PL007 | productivity vs G | 0.704 | 0.6910 | 1.8 % | 2.3 % |
-| PL007 | productivity vs G Ref. | 0.688 | 0.6910 | 0.4 % | 1 % |
-| PL007 | energy vs G | 373.2 | 402.55 | 7.9 % | – |
-| PL010 | energy vs H Table 6 | 499.65 | 503.23 | 0.7 % | 1.2 % |
-| PL010 | CO₂ purity vs G | 91.8 % | 90.65 % | 1.15 pp | 1.35 |
-| PL010 | CO₂ recovery vs G | 91.1 % | 91.57 % | 0.47 pp | 0.6 |
-| PL010 | productivity vs G | 0.721 | 0.7213 | 0.04 % | 0.5 % |
-| PL010 | productivity vs G Ref. | 0.694 | 0.7213 | 3.9 % | 4.6 % |
-| PL010 | energy vs G | 486.8 | 503.23 | 3.4 % | 4 % |
+| Sec61 | CO₂ purity vs H | 88.74 % | 79.44 % | 9.30 pp | – |
+| Sec61 | CO₂ recovery vs H | 35.83 % | 36.46 % | 0.63 pp | 0.8 |
+| PL002 | energy vs H Table 6 | 148.96 kWh/t | 165.39 | 11.0 % | – |
+| PL002 | CO₂ purity vs G | 90.6 % | 91.16 % | 0.56 pp | 0.7 |
+| PL002 | CO₂ recovery vs G | 89.4 % | 87.20 % | 2.20 pp | 2.8 |
+| PL002 | productivity vs G | 0.297 | 0.2856 | 3.8 % | 4.8 % |
+| PL002 | productivity vs G Ref. | 0.312 | 0.2856 | 8.5 % | – |
+| PL002 | energy vs G | 143.6 | 165.39 | 15.2 % | – |
+| PL002 | productivity vs H (per adsorbent volume) | 0.49 | 0.4534 | 7.5 % | – |
+| PL003 | energy vs H Table 6 | 201.5 | 224.32 | 11.3 % | – |
+| PL003 | CO₂ purity vs G | 90.6 % | 91.23 % | 0.63 pp | 0.79 |
+| PL003 | CO₂ recovery vs G | 90.7 % | 88.53 % | 2.17 pp | 2.8 |
+| PL003 | productivity vs G | 0.508 | 0.4846 | 4.6 % | 5.8 % |
+| PL003 | productivity vs G Ref. | 0.512 | 0.4846 | 5.3 % | – |
+| PL003 | energy vs G | 194.5 | 224.32 | 15.3 % | – |
+| PL005 | energy vs H Table 6 | 298.92 | 318.18 | 6.4 % | – |
+| PL005 | CO₂ purity vs G | 90.3 % | 90.15 % | 0.15 pp | 0.21 |
+| PL005 | CO₂ recovery vs G | 90.9 % | 90.03 % | 0.87 pp | 1.1 |
+| PL005 | productivity vs G | 0.333 | 0.3251 | 2.4 % | 3 % |
+| PL005 | productivity vs G Ref. | 0.348 | 0.3251 | 6.6 % | – |
+| PL005 | energy vs G | 289.3 | 318.18 | 10.0 % | – |
+| PL007 | energy vs H Table 6 | 388.68 | 403.91 | 3.9 % | 4.9 % |
+| PL007 | CO₂ purity vs G | 91 % | 91.02 % | 0.02 pp | 0.067 |
+| PL007 | CO₂ recovery vs G | 91.4 % | 90.13 % | 1.27 pp | 1.6 |
+| PL007 | productivity vs G | 0.704 | 0.6790 | 3.5 % | 4.5 % |
+| PL007 | productivity vs G Ref. | 0.688 | 0.6790 | 1.3 % | 1.7 % |
+| PL007 | energy vs G | 373.2 | 403.91 | 8.2 % | – |
+| PL010 | energy vs H Table 6 | 499.65 | 506.31 | 1.3 % | 1.7 % |
+| PL010 | CO₂ purity vs G | 91.8 % | 91.37 % | 0.43 pp | 0.55 |
+| PL010 | CO₂ recovery vs G | 91.1 % | 90.78 % | 0.32 pp | 0.41 |
+| PL010 | productivity vs G | 0.721 | 0.7085 | 1.7 % | 2.2 % |
+| PL010 | productivity vs G Ref. | 0.694 | 0.7085 | 2.1 % | 2.7 % |
+| PL010 | energy vs G | 486.8 | 506.31 | 4.0 % | 5.1 % |
 | Fig5Benchmark | dominant multiplier (fitted decay) | 0.9509 | 0.95131 | 0.00041 | 0.0015 |
 | Fig5Benchmark | engine CSS rate, median over the window | 0.9509 | 0.95134 | 0.00044 | – |
 | Fig5Benchmark | cycles to a 10⁻⁵ state change, N₂ start | 115 | 99 | 14 % | order of magnitude |
@@ -165,6 +165,60 @@ Glover's "Ref." productivities are not printed in Haghpanah et al. (2013)
 productivity is per column volume (its Eq. 55) and Haghpanah's per adsorbent
 volume: 0.312 / (1 − ε) = 0.495 reproduces Haghpanah's 0.49, so the engine's
 column-volume value is divided by (1 − ε) for that comparison.
+
+### Heat-of-adsorption convention fixed (2026-12, 0.19.1)
+
+The decks use the `internal_energy` heat-of-adsorption convention. Before 0.19.1, the engine released ΔH − C_p,a T per mole adsorbed under it: 9.2 kJ/mol (25 %) less than H Eq. A.8 at 298 K. In Eq. A.8, the −C_p,a T Σ ∂q/∂t term is cancelled by the +C_p,g T ∂q/∂t that the gas carries through ∂P/∂t. With C_p,a = C_p,g, the net heat is the stored ΔH. The engine now releases ΔH + (C_p,g − C_p,a) T, which is ΔH here ([energy balance](../../../../docs/energy-balance.md)).
+
+Evidence:
+- With ΔH = 0 and C_p,a = C_p,g, an adiabatic breakthrough had cooled the bed from 298 K to 205 K. It now stays at the feed temperature (the `InternalEnergyConvention` tests).
+- In the Sect. 5 adiabatic breakthrough (100 cells, ΔH_CO₂ = 36 641 J/mol), the CO₂ front at y = 0.075 moves from 606 s to 533 s. Haghpanah reports about 520 s.
+- SwingPy 1.0.0, an independent implementation of H, agrees with the fixed engine:
+  - breakthrough front within 0.3 s;
+  - at CSS on Sect. 6.1 and PL002–PL010, within 0.09 pp of purity, 0.2 pp of recovery, 0.2 % of energy and 0.7 % of productivity.
+
+Effect on the cycles:
+- Purity rises by 0.3–0.7 pp (Sect. 6.1: −0.25 pp) and recovery falls by 0.6–1.0 pp. Productivity falls by 1.1–1.8 %, and energy moves by −1.2 to +0.6 %.
+- Against Glover, purity moves closer at PL005–PL010 and further at PL002–PL003. Recovery and productivity vs G move further at every design except PL010 recovery. Sect. 6.1 recovery moves closer (1.59 → 0.64 pp).
+- PL003 "productivity vs G Ref." (5.3 %) is now outside the 5 % target and is recorded without a bound.
+
+The Sect. 6.1 deck now meets the CSS test at about cycle 520, so the cycle cap is 600 (it was Sect. 6.2's 500). Every other bound is reset to the new measured error, rounded up (bold: changed bound). The one-factor tables under "Attribution" are from before the fix.
+
+| Case | Quantity | Reference | Before | After | Error before → after | Bound before → after |
+|---|---|---|---|---|---|---|
+| PL002 | CO2 purity vs Glover | 90.60 | 90.86 | 91.16 | 0.26 → 0.56 | **0.35 → 0.7** |
+| PL002 | CO2 recovery vs Glover | 89.40 | 87.86 | 87.20 | 1.54 → 2.20 | **1.8 → 2.8** |
+| PL002 | Energy vs Glover | 143.60 | 167.46 | 165.39 | 0.1662 → 0.1517 | – |
+| PL002 | Energy vs Haghpanah Table 6 | 148.96 | 167.46 | 165.39 | 0.1242 → 0.1103 | – |
+| PL002 | Productivity vs Glover | 0.297 | 0.2888 | 0.2856 | 0.0277 → 0.0383 | **0.033 → 0.048** |
+| PL002 | Productivity vs Glover Ref. | 0.312 | 0.2888 | 0.2856 | 0.0744 → 0.0845 | – |
+| PL002 | Productivity vs Haghpanah | 0.49 | 0.4584 | 0.4534 | 0.0645 → 0.0748 | – |
+| PL003 | CO2 purity vs Glover | 90.60 | 90.94 | 91.23 | 0.34 → 0.63 | **0.45 → 0.79** |
+| PL003 | CO2 recovery vs Glover | 90.70 | 89.17 | 88.53 | 1.53 → 2.17 | **1.8 → 2.8** |
+| PL003 | Energy vs Glover | 194.50 | 225.31 | 224.32 | 0.1584 → 0.1533 | – |
+| PL003 | Energy vs Haghpanah Table 6 | 201.50 | 225.31 | 224.32 | 0.1182 → 0.1132 | – |
+| PL003 | Productivity vs Glover | 0.508 | 0.491 | 0.4846 | 0.0336 → 0.0460 | **0.04 → 0.058** |
+| PL003 | Productivity vs Glover Ref. | 0.512 | 0.491 | 0.4846 | 0.0411 → 0.0534 | **0.048 → –** |
+| PL005 | CO2 purity vs Glover | 90.30 | 89.69 | 90.15 | 0.61 → 0.15 | **0.75 → 0.21** |
+| PL005 | CO2 recovery vs Glover | 90.90 | 90.73 | 90.03 | 0.17 → 0.87 | **0.25 → 1.1** |
+| PL005 | Energy vs Glover | 289.30 | 317.85 | 318.18 | 0.0987 → 0.0998 | – |
+| PL005 | Energy vs Haghpanah Table 6 | 298.92 | 317.85 | 318.18 | 0.0633 → 0.0644 | – |
+| PL005 | Productivity vs Glover | 0.333 | 0.3305 | 0.3251 | 0.0075 → 0.0238 | **0.012 → 0.03** |
+| PL005 | Productivity vs Glover Ref. | 0.348 | 0.3305 | 0.3251 | 0.0502 → 0.0659 | – |
+| PL007 | CO2 purity vs Glover | 91.00 | 90.57 | 91.02 | 0.43 → 0.02 | **0.55 → 0.067** |
+| PL007 | CO2 recovery vs Glover | 91.40 | 90.78 | 90.13 | 0.62 → 1.27 | **0.75 → 1.6** |
+| PL007 | Energy vs Glover | 373.20 | 402.55 | 403.91 | 0.0787 → 0.0823 | – |
+| PL007 | Energy vs Haghpanah Table 6 | 388.68 | 402.55 | 403.91 | 0.0357 → 0.0392 | **0.042 → 0.049** |
+| PL007 | Productivity vs Glover | 0.704 | 0.691 | 0.679 | 0.0184 → 0.0355 | **0.023 → 0.045** |
+| PL007 | Productivity vs Glover Ref. | 0.688 | 0.691 | 0.679 | 0.0044 → 0.0131 | **0.01 → 0.017** |
+| PL010 | CO2 purity vs Glover | 91.80 | 90.65 | 91.37 | 1.15 → 0.43 | **1.35 → 0.55** |
+| PL010 | CO2 recovery vs Glover | 91.10 | 91.57 | 90.78 | 0.47 → 0.32 | **0.6 → 0.41** |
+| PL010 | Energy vs Glover | 486.80 | 503.23 | 506.31 | 0.0337 → 0.0401 | **0.04 → 0.051** |
+| PL010 | Energy vs Haghpanah Table 6 | 499.65 | 503.23 | 506.31 | 0.0072 → 0.0133 | **0.012 → 0.017** |
+| PL010 | Productivity vs Glover | 0.721 | 0.7213 | 0.7085 | 0.0004 → 0.0174 | **0.005 → 0.022** |
+| PL010 | Productivity vs Glover Ref. | 0.694 | 0.7213 | 0.7085 | 0.0393 → 0.0208 | **0.046 → 0.027** |
+| Sec61 | CO2 purity | 88.74 | 79.68 | 79.44 | 9.06 → 9.30 | – |
+| Sec61 | CO2 recovery | 35.83 | 37.42 | 36.46 | 1.59 → 0.63 | **1.9 → 0.8** |
 
 ### CSS multiplier (Fig5Benchmark)
 
@@ -222,8 +276,13 @@ is recorded, not asserted.
 
 ### Sect. 6.1 purity
 
-Recovery matches (37.4 % against 35.83 %), purity does not (79.7 % against
-88.74 %). One-factor runs on Sec61:
+Recovery matches (36.5 % against 35.83 %), purity does not (79.4 % against
+88.74 %). SwingPy 1.0.0, an independent implementation of the same model, gives
+79.39 % and 36.64 % with the same inputs (December 2026). The two codes agree
+to 0.04 pp of purity, so the 9 pp gap is not specific to this engine.
+
+One-factor runs on Sec61, from before the 0.19.1 heat-of-adsorption fix. The
+"isosteric convention" row is what the deck now gives.
 
 | Change | Purity | Recovery | Energy |
 |---|---|---|---|

@@ -798,3 +798,57 @@ def test_legacy_yagi_kunii_layer_is_named():
     assert {layer["heat_dispersion"] for layer in sim.describe()["layers"]} == {"yagi_kunii"}
     assert "yagi_kunii" not in sk.build_kinds()["heat_dispersion"]
     assert {"krupiczka", "zehner_schlunder"} <= set(sk.build_kinds()["heat_dispersion"])
+
+
+def test_valve_stream_law_and_liquid_kpi_outputs():
+    sim = sk.examples.Perez2019_A.load()
+    step = sim.steps[0]
+    step.top.set_streams("outlet", [sk.ValveStream("Vent", pressure=1e5, cv=1.0, law="liquid_isa")])
+    eid = step.top[0].id
+    assert sim.get_text(f"endpoint[{eid}].valve.law") == "1"
+    assert ", law='liquid_isa'" in sk.to_script(sim)
+    for name in ("bed_volumes_treated", "bv10", "bv50", "carbon_use_rate"):
+        assert name in sk.sensitivity.kpi_names()
+
+
+@pytest.mark.parametrize("temperature", [
+    400.0,
+    sk.linear(400, start=300, time=60),
+    sk.exponential(420, start=300, time=60, factor=50),
+    sk.log_linear(400, start=300, time=60),
+    sk.double_exponential(400, 0.1, 0.01, 0.4, start=300),
+])
+def test_heating_medium_builds_and_round_trips(temperature):
+    sim, parts = build_vsa()
+    evacuation = parts["evacuation"]
+    evacuation.set_heating_medium(temperature, heat_transfer_coefficient=250, exchanger_area_per_volume=20,
+                                  exchanger_heat_transfer_coefficient=50)
+    view = sim.deck_view()["steps"][evacuation._index]["heating_medium"]
+    assert view["enabled"]
+    kind = temperature.kind if isinstance(temperature, sk.Profile) else "constant"
+    assert view["temperature_profile"] == kind
+    base = f"step[{evacuation._id}].medium"
+    assert sim.get(f"{base}.heat_transfer_coefficient") == 250
+    if kind == "constant":
+        assert sim.get(f"{base}.temperature") == 400
+    else:
+        assert sim.get(f"{base}.temperature_{kind}_end") == temperature.value
+        assert sim.get(f"{base}.temperature_{kind}_start") == 300
+    script = sk.to_script(sim)
+    assert "set_heating_medium(" in script
+    ns = {}
+    exec(compile(script, "<medium>", "exec"), ns)
+    assert_same_deck(sim, ns["sim"])
+
+
+def test_heating_medium_can_be_switched_off():
+    sim, parts = build_vsa()
+    feed = parts["feed"]
+    feed.set_heating_medium(sk.linear(400, start=300, time=60), heat_transfer_coefficient=100)
+    feed.set_heating_medium(enabled=False)
+    assert not sim.deck_view()["steps"][feed._index]["heating_medium"]["enabled"]
+    assert "set_heating_medium(" not in sk.to_script(sim)
+    with pytest.raises(TypeError, match="unknown heating medium field"):
+        feed.set_heating_medium(400, htc=5)
+    with pytest.raises(ValueError, match="profile"):
+        feed.set_heating_medium(sk.Profile("cubic", 400))

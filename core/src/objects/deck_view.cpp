@@ -67,6 +67,18 @@ namespace adsim {
       std::vector<bool> used_;
     };
 
+    // The unit manifest's category key of a registry unit; "custom" when the
+    // parser places it in none or cannot read it.
+    std::string UnitCategoryKey(const std::string& unit) {
+      static std::map<std::string, std::string> cache;
+      auto it = cache.find(unit);
+      if (it == cache.end()) {
+        const UnitCheck c = CheckUnit(unit);
+        it = cache.emplace(unit, c.ok ? c.category : std::string("custom")).first;
+      }
+      return it->second;
+    }
+
     // One registry entry: path, display data and value.
     Value ParameterValue(const Parameter& p, std::string_view prefix, Allocator& a) {
       const ParameterInfo& info = p.Info();
@@ -75,6 +87,7 @@ namespace adsim {
       Set(v, "alias", info.alias.empty() ? info.path : info.alias, a);
       Set(v, "key", std::string_view(info.path).substr(std::min(prefix.size(), info.path.size())), a);
       Set(v, "label", info.name, a);
+      Set(v, "symbol", info.symbol, a);
       Set(v, "category", info.category, a);
       Set(v, "subcategory", info.subcategory, a);
       Set(v, "kind", ParameterKindName(info.kind), a);
@@ -94,6 +107,10 @@ namespace adsim {
                            p.ExpressionPointer()->HasExpression();
       Set(v, "formula", formula, a);
       Set(v, "unit", info.unit, a);
+      // The unit's category key in the unit manifest ("custom" when no
+      // category has it, "" for a value without a unit) and its display form.
+      Set(v, "unit_category", info.unit.empty() ? std::string() : UnitCategoryKey(info.unit), a);
+      Set(v, "unit_display", UnitDisplay(info.unit), a);
       Set(v, "unit_checked", info.unit_checked, a);
       Set(v, "tunable", info.tunable, a);
       Set(v, "lower", Num(info.lower), a);
@@ -103,6 +120,7 @@ namespace adsim {
         for (size_t i = 0; i < info.choices.size(); ++i) {
           Value c(rapidjson::kObjectType);
           Set(c, "name", info.choices[i], a);
+          Set(c, "label", ChoiceLabel(info.path, info.choices[i]), a);
           SetInt(c, "index", static_cast<long long>(i), a);
           choices.PushBack(c, a);
         }
@@ -159,6 +177,7 @@ namespace adsim {
         Set(root, "components", Components(), a_);
         Set(root, "fluid", Node("fluid."), a_);
         Set(root, "initial_conditions", Node("initial."), a_);
+        Set(root, "condensation", Node("condensation."), a_);
         Set(root, "adsorbents", Adsorbents(), a_);
         Set(root, "layers", Layers(), a_);
         Set(root, "bed", Bed(), a_);
@@ -171,9 +190,11 @@ namespace adsim {
         Set(root, "connections", Connections(), a_);
         Set(root, "kpis", Kpis(), a_);
         Set(root, "reaction_kpi", ReactionKpi(), a_);
+        // The KPI settings that are not per component (kpi.breakthrough_fraction).
+        Set(root, "kpi_settings", Node("kpi.breakthrough_fraction"), a_);
         Set(root, "variables", Variables(), a_);
         Set(root, "cost", Node("cost."), a_);
-        Set(root, "sensitivity", Node("sensitivity."), a_);
+        Set(root, "sensitivity", Sensitivity(), a_);
         Set(root, "experimental_data", ExperimentalDatasets(), a_);
 
         // Whatever no node claimed (a registry family the view does not know).
@@ -398,24 +419,49 @@ namespace adsim {
                                                                     : std::to_string(ads_id), a_);
             const std::string path = lp + ".mass_fraction[" + std::to_string(ads_id) + "]";
             auto claimed = pool_.Claim(path);
-            if (!claimed.empty()) Set(e, "mass_fraction", ParameterValue(*claimed.front(), lp + ".", a_), a_);
+            if (!claimed.empty()) {
+              Value mf = ParameterValue(*claimed.front(), lp + ".", a_);
+              Set(mf, "group", "composition", a_);
+              Set(e, "mass_fraction", std::move(mf), a_);
+            }
             else SetNull(e, "mass_fraction", a_);
             comp.PushBack(e, a_);
           }
           Set(v, "composition", std::move(comp), a_);
-          Set(v, "values", Values(lp + "."), a_);
+          Value values = Values(lp + ".");
+          // Each value's panel group: the closure family whose current kind
+          // has the parameter, else momentum, film or geometry.
+          std::map<std::string, std::string> group;
+          auto family = [&](ModelFamily f, auto& ptr) {
+            if (!ptr) return;
+            if (const KindDescriptor* k = KindAt(f, static_cast<std::size_t>(ptr->GetModelType())))
+              for (const auto& p : k->parameters) group[p.name] = ModelFamilyName(f);
+          };
+          family(ModelFamily::Dispersion, le.dispersion_model_);
+          family(ModelFamily::HeatDispersion, le.heat_dispersion_model_);
+          family(ModelFamily::InternalHeatTransfer, le.internal_heat_transfer_model_);
+          family(ModelFamily::ExternalHeatTransfer, le.external_heat_transfer_model_);
+          group["momentum_model"] = "momentum";
+          group["film_correlation"] = "film";
+          group["entrance_effects"] = "film";
+          for (auto& e : values.GetArray()) {
+            const auto g = group.find(e["key"].GetString());
+            Set(e, "group", g != group.end() ? g->second : std::string("geometry"), a_);
+          }
+          Set(v, "values", std::move(values), a_);
           Set(v, "derived", DerivedGeometry(layer), a_);
           list.PushBack(v, a_);
         }
         return list;
       }
 
-      // The read-only geometry a structured layer's inputs give
-      // (LayerGeometrySummary, porous_media.h), as {key, label, unit, value};
-      // empty for a packed layer. Not registry entries: nothing sets them.
+      // The read-only geometry a layer's inputs give (LayerGeometrySummary,
+      // porous_media.h, the values the solver uses), as {key, label, unit,
+      // value}. A packed layer has the first four (its void fraction, 4 eb /
+      // a_v, the particle surface per bed volume and dp / 2). Not registry
+      // entries: nothing sets them.
       Value DerivedGeometry(const MixedAdsorbentLayer& layer) {
         Value list(rapidjson::kArrayType);
-        if (!layer.IsStructured()) return list;
         const LayerGeometry g = LayerGeometrySummary(layer, d_.bed.GetArea());
         auto add = [&](const char* key, const char* label, const char* unit, double value) {
           Value e(rapidjson::kObjectType);
@@ -425,6 +471,13 @@ namespace adsim {
           Set(e, "value", Num(value), a_);
           list.PushBack(e, a_);
         };
+        if (!layer.IsStructured()) {
+          add("open_frontal_area", "bed void fraction", "-", g.open_fraction);
+          add("hydraulic_diameter", "hydraulic diameter", "m", g.hydraulic_diameter);
+          add("specific_surface", "particle surface per bed volume", "1/m", g.specific_surface_area);
+          add("diffusion_length", "particle radius", "m", g.diffusion_length);
+          return list;
+        }
         add("open_frontal_area", "open frontal area", "-", g.open_fraction);
         add("hydraulic_diameter", "hydraulic diameter", "m", g.hydraulic_diameter);
         add("specific_surface", "wall area per bed volume", "1/m", g.specific_surface_area);
@@ -664,6 +717,39 @@ namespace adsim {
         }
         return list;
       }
+      // The stored sensitivity study (sensitivity_study.h): its registry
+      // settings, and the inputs, outputs and per-run settings, which are
+      // lists edited as a whole (Simulation's sensitivity study, the
+      // set_sensitivity_study binding) and not registry values.
+      Value Sensitivity() {
+        const sensitivity::Study& study = d_.sensitivity_study;
+        Value s(rapidjson::kObjectType);
+        Set(s, "values", Values("sensitivity."), a_);
+        Value inputs(rapidjson::kArrayType);
+        for (const auto& in : study.inputs) {
+          Value v(rapidjson::kObjectType);
+          Set(v, "path", in.path, a_);
+          Set(v, "distribution", sensitivity::DistributionName(in.distribution), a_);
+          Set(v, "lower", Num(in.lower), a_);
+          Set(v, "upper", Num(in.upper), a_);
+          Set(v, "mode", Num(in.mode), a_);
+          Set(v, "mean", Num(in.mean), a_);
+          Set(v, "sd", Num(in.sd), a_);
+          inputs.PushBack(v, a_);
+        }
+        Set(s, "inputs", std::move(inputs), a_);
+        Set(s, "outputs", StrList(study.outputs, a_), a_);
+        Value settings(rapidjson::kArrayType);
+        for (const auto& [path, text] : study.policy.settings) {
+          Value v(rapidjson::kObjectType);
+          Set(v, "path", path, a_);
+          Set(v, "text", text, a_);
+          settings.PushBack(v, a_);
+        }
+        Set(s, "settings", std::move(settings), a_);
+        return s;
+      }
+
       static Value Numbers(const std::vector<double>& xs, Allocator& a) {
         Value v(rapidjson::kArrayType);
         for (double x : xs) v.PushBack(Num(x), a);
@@ -765,6 +851,7 @@ namespace adsim {
     "components": {"type": "array", "items": {"$ref": "#/definitions/Component"}},
     "fluid": {"$ref": "#/definitions/Node"},
     "initial_conditions": {"$ref": "#/definitions/Node"},
+    "condensation": {"$ref": "#/definitions/Node"},
     "adsorbents": {"type": "array", "items": {"$ref": "#/definitions/Adsorbent"}},
     "layers": {"type": "array", "items": {"$ref": "#/definitions/Layer"}},
     "bed": {"$ref": "#/definitions/Bed"},
@@ -773,27 +860,31 @@ namespace adsim {
     "connections": {"type": "array", "items": {"$ref": "#/definitions/Connection"}},
     "kpis": {"type": "array", "items": {"$ref": "#/definitions/KpiConfig"}},
     "reaction_kpi": {"$ref": "#/definitions/ReactionKpiConfig"},
+    "kpi_settings": {"$ref": "#/definitions/Node"},
     "variables": {"type": "array", "items": {"$ref": "#/definitions/Variable"}},
     "cost": {"$ref": "#/definitions/Node"},
-    "sensitivity": {"$ref": "#/definitions/Node"},
+    "sensitivity": {"$ref": "#/definitions/SensitivityStudy"},
     "experimental_data": {"type": "array", "items": {"$ref": "#/definitions/ExperimentalDataset"}},
     "other": {"$ref": "#/definitions/Node"}
   },
   "definitions": {
     "Choice": {
-      "type": "object", "additionalProperties": false, "required": ["name", "index"],
-      "properties": {"name": {"type": "string"}, "index": {"type": "integer", "minimum": 0}}
+      "type": "object", "additionalProperties": false, "required": ["name", "label", "index"],
+      "properties": {"name": {"type": "string"}, "label": {"type": "string", "description": "display label"},
+                     "index": {"type": "integer", "minimum": 0}}
     },
     "Value": {
       "description": "One parameter-registry entry. Set it with its path (Parameter::SetValue / SetText).",
       "type": "object", "additionalProperties": false,
-      "required": ["path", "alias", "key", "label", "category", "subcategory", "kind", "value", "text", "formula",
-                   "unit", "unit_checked", "tunable", "lower", "upper", "choices", "choice"],
+      "required": ["path", "alias", "key", "label", "symbol", "category", "subcategory", "kind", "value", "text", "formula",
+                   "unit", "unit_category", "unit_display", "unit_checked", "tunable", "lower", "upper", "choices",
+                   "choice"],
       "properties": {
         "path": {"type": "string", "description": "stable, id-based registry path"},
         "alias": {"type": "string", "description": "the same address with display names"},
         "key": {"type": "string", "description": "the path relative to its node"},
         "label": {"type": "string"},
+        "symbol": {"type": "string", "description": "LaTeX symbol (no $) of a model-kind parameter, from the docs; '' when none"},
         "category": {"type": "string"},
         "subcategory": {"type": "string"},
         "kind": {"type": "string", "enum": ["real", "expression", "integer", "boolean", "string"]},
@@ -802,6 +893,11 @@ namespace adsim {
         "text": {"type": "string", "description": "the expression or text form"},
         "formula": {"type": "boolean", "description": "an expression entry written as a formula of user variables"},
         "unit": {"type": "string", "description": "SI unit symbol; '-' dimensionless; '' not numeric"},
+        "unit_category": {"type": "string", "enum": @UNIT_CATEGORY@,
+                          "description": "the unit's category key in the unit manifest; '' without a unit"},
+        "unit_display": {"type": "string", "description": "the unit's display form (m\u00b3/s, W/(m\u00b2\u00b7K))"},
+        "group": {"type": "string", "enum": @LAYER_GROUP@,
+                  "description": "a layer value's panel group (layer values only)"},
         "unit_checked": {"type": "boolean"},
         "tunable": {"type": "boolean"},
         "lower": {"type": ["number", "null"]},
@@ -933,7 +1029,7 @@ namespace adsim {
         "composition": {"type": "array", "items": {"$ref": "#/definitions/CompositionEntry"}},
         "values": {"$ref": "#/definitions/ValueList"},
         "derived": {"type": "array", "items": {"$ref": "#/definitions/DerivedValue"},
-                    "description": "read-only geometry of a structured layer (empty for a packed one)"}
+                    "description": "read-only geometry the layer's inputs give (a packed layer: open_frontal_area, hydraulic_diameter, specific_surface, diffusion_length)"}
       }
     },
     "DerivedValue": {
@@ -1119,6 +1215,36 @@ namespace adsim {
         "weight": {"type": ["number", "null"]}
       }
     },
+    "SensitivityStudy": {
+      "description": "The deck's stored sensitivity study: its registry settings (values) and the lists edited as a whole (set_sensitivity_study): inputs, outputs and the settings applied to every run.",
+      "type": "object", "additionalProperties": false, "required": ["values", "inputs", "outputs", "settings"],
+      "properties": {
+        "values": {"$ref": "#/definitions/ValueList"},
+        "inputs": {"type": "array", "items": {"$ref": "#/definitions/SensitivityInput"}},
+        "outputs": {"type": "array", "items": {"type": "string"},
+                    "description": "Component.kpi names; empty: the deck's default outputs when the study runs"},
+        "settings": {"type": "array", "items": {"$ref": "#/definitions/SensitivitySetting"}}
+      }
+    },
+    "SensitivityInput": {
+      "description": "One input of the study: a registry path and its distribution. uniform: lower, upper. triangular: lower, mode, upper. normal: mean, sd, optionally truncated to lower, upper. Unused numbers are null.",
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "distribution", "lower", "upper", "mode", "mean", "sd"],
+      "properties": {
+        "path": {"type": "string"},
+        "distribution": {"type": "string", "enum": ["uniform", "triangular", "normal"]},
+        "lower": {"type": ["number", "null"]},
+        "upper": {"type": ["number", "null"]},
+        "mode": {"type": ["number", "null"]},
+        "mean": {"type": ["number", "null"]},
+        "sd": {"type": ["number", "null"]}
+      }
+    },
+    "SensitivitySetting": {
+      "description": "A registry text set applied to every run of the study before its sample values.",
+      "type": "object", "additionalProperties": false, "required": ["path", "text"],
+      "properties": {"path": {"type": "string"}, "text": {"type": "string"}}
+    },
     "Variable": {
       "type": "object", "additionalProperties": false, "required": ["name", "category", "formula", "description", "value"],
       "properties": {
@@ -1179,6 +1305,9 @@ namespace adsim {
       {"@VARIABLE_CATEGORY@", JsonList(b::VariableCategoryKinds())},
       {"@OBSERVABLE_KIND@", JsonList(ObservableKindTags())},
       {"@OBSERVABLE_LOCATION@", JsonList(ObservableLocationTags())},
+      {"@UNIT_CATEGORY@", JsonList(UnitCategoryKeys())},
+      {"@LAYER_GROUP@", JsonList({"geometry", "composition", "momentum", "film", "dispersion", "heat_dispersion",
+                                  "internal_heat_transfer", "external_heat_transfer"})},
     };
     for (const auto& [placeholder, list] : lists) ReplaceAll(text, placeholder, list);
     view_json::Document doc;

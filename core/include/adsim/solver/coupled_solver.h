@@ -326,6 +326,30 @@ namespace adsim {
     // first accepted step since the last (re)initialisation. Returns true if
     // the integrator was restarted.
     bool RestartForNewStep();
+
+    // ---- A step that ends on a pressure (StepEndCondition) ----
+    // Arms IDA's root finder for the step's end condition (the bed-end face
+    // pressure minus the target, crossing in the condition's direction), or
+    // disarms it when the step has no active condition. A deck without end
+    // conditions never calls the root finder. Call after RestartForNewStep:
+    // user_data.state then holds the step's start, from which AUTO picks the
+    // direction. Returns +1 (rising), -1 (falling) or 0 (no condition).
+    int ArmEndCondition(const Step& step, UserData& user_data);
+    // After OneStep returned IDA_ROOT_RETURN at t_root (y_ / yp_ hold the
+    // interpolated state there): re-initialises IDA at t_root, so GetTime(),
+    // the quadratures and the next step all start from the crossing, and
+    // disarms the root finder. Returns false if the re-initialisation fails.
+    bool StopAtRoot(double t_root);
+    // The bed-end face pressure [Pa] of a state: the mean of the ghost and
+    // the end cell, as the endpoint logs record it.
+    static double BedEndPressure(const Equations& state, BoundaryLocation location);
+    // The pressure [Pa] of the packed cell at a bed end (the end cell of
+    // DomainVectors::bed_cell_indices: no ghost, no void cell), as the
+    // step-end pressures (step_end_pressure.h) measure the bed.
+    static double EndCellPressure(const Equations& state, BoundaryLocation location);
+    // The pressure a step's end condition watches: BedEndPressure at its
+    // FACE point, EndCellPressure at its END_CELL point.
+    static double WatchedPressure(const Equations& state, const StepEndCondition& end);
     void Unpack(UserData& user_data);
     // Loads IDA's interpolated state at time t (which must lie within the last
     // accepted step) into user_data.state, with all derived fields updated.
@@ -391,6 +415,12 @@ namespace adsim {
     N_Vector AbsTolVector() const { return abstol_vec_; }
 
   private:
+    // The root finder is armed for a step's end condition.
+    bool end_condition_armed_ = false;
+    // StopAtRoot re-initialised IDA (nst = 0) at a step's end: the next
+    // RestartForNewStep must still restart from a consistent IC.
+    bool restart_after_root_ = false;
+
     // Releases the IDA memory, N_Vectors, band matrix and linear solver and
     // nulls every handle. Idempotent. Does not touch the SUNContext.
     void Free();
@@ -537,6 +567,7 @@ namespace adsim {
     std::atomic<bool> stop_requested_{false};
     int css_cycle_index_ = -1;
     const CycleState* initial_state_ = nullptr;
+    double cycle_start_time_ = 0.0;  // solver time at the start of the running cycle [s]
 
   };
 
@@ -617,7 +648,10 @@ namespace adsim {
     long int ida_steps_before_step_ = 0;
     // Column inventory at the start of the current step (step mole balance).
     std::vector<double> step_inventory_start_;
+    ColumnEnergy step_energy_start_;  // ... and its stored energy (step energy balance)
     const CycleState* initial_state_ = nullptr;
+    double cycle_start_time_ = 0.0;  // solver time at the start of the running cycle [s]
+    int end_direction_ = 0;          // the running step's end condition (ArmEndCondition)
     // CycleState::cycles of the state the active run started from (0: cold).
     int start_cycles_ = 0;
     bool warm_ = false;

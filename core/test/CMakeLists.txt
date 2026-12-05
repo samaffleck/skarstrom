@@ -56,8 +56,11 @@ set(ADSIM_PAPER_TESTS
     "Arora2021Test.*" "Casas2012Test.*" "Ferre2026Test.*" "Haghpanah2013Test.*" "Nguyen2022Test.*"
     "Nguyen2023Test.*" "Perez2019Test.*" "Streb2021Test.*" "Vysyaraju2024Test.*"
     "Ward2022Test.*" "WardPini2022Test.*" "WardPini2024Test.*" "Halabi2011Test.*" "Nguyen2024Test.*"
-    "Fernandez2015Test.*" "StampiBombelli2020Test.*")
+    "Fernandez2015Test.*" "*Fernandez2015StabilityDry*" "StampiBombelli2020Test.*" "Dolat2025Test.*" "Ferru2026Test.*")
 set(ADSIM_SLOW_TESTS
+    # The cycle energy balance of every shipped deck over two cycles against
+    # its regression table (~5 min).
+    "CycleEnergyBalanceDecks.ShortRunMatchesTheRegressionTable"
     # Cycles to CSS with and without Aitken acceleration on a slow cycle, and
     # on the thermal four-step LPP deck (87 vs 39 cycles, ~10 s).
     "CSSAcceleration.ReducesCyclesToCSS*"
@@ -65,6 +68,15 @@ set(ADSIM_SLOW_TESTS
     "CSSAcceleration.SlowGeometricModeReachesCssSooner"
     # Anderson acceleration on Perez 2019 A and E as shipped (~50 s).
     "CSSAndersonDecks.*"
+    # Every acceleration method against the plain run on
+    # Haghpanah2013_Fig5Benchmark as shipped: none may cost cycles (four runs
+    # to CSS, ~30 s).
+    "CSSAccelerationDecks.*"
+    # The step durations in the CSS test on Haghpanah2013_Fig5Benchmark with
+    # its evacuation ending on a pressure: one run to CSS (~9 s), and every
+    # acceleration method against the plain run (four runs, ~20 s).
+    "CSSStepDurations.DurationChangeIsPartOfTheStateTest"
+    "CSSStepDurations.AccelerationMethodsReachTheCSS"
     # The CSS remaining-distance estimate at the plain stop of Perez 2019 E
     # (206 cycles, ~70 s).
     "CSSDistanceDecks.Perez2019EReportsTheRemainingDistance"
@@ -88,6 +100,14 @@ set(ADSIM_SLOW_TESTS
     # A humid CALF-20 VSA cycle to CSS on the per-component balance: the water
     # profile settles over 161 cycles (~11 s).
     "HumidCalf20.SmallHumidCycleReachesCss"
+    # The humid DAC TVSA deck with a wall film to CSS on the per-component
+    # balance, checking the water balance (~15 s).
+    "HumidDacTvsaWallFilm.ReachesCssWithTheWaterBalanceClosed"
+    # The humid DAC TVSA deck with a liquid hold-up on the solid to CSS on the
+    # per-component balance, checking the water balance; and the deck with the
+    # wall film and the hold-up both on.
+    "HumidDacTvsaHoldup.ReachesCssWithTheWaterBalanceClosed"
+    "HumidDacTvsaHoldup.FilmAndHoldupTogetherCloseTheWaterBalance"
     # CSS behaviour on a slow (rate 0.97) cycle: needs 100+ cycles.
     "CSSConvergence.SlowCycleFollowsTheGeometricModel"
     "CSSConvergence.AitkenAccelerationReachesTheSameKpis"
@@ -117,6 +137,10 @@ set(ADSIM_SLOW_TESTS
     # Knaebel-Hill Skarstrom cycle refined to 400 cells (the gap halves per
     # level and extrapolates to the theory): ~16 s.
     "SkarstromCycleEquilibriumTheory.GapVanishesUnderRefinement"
+    # The effectiveness models against the steady dusty-gas pellet reference
+    # on the full grid of docs/reactions.md (6300 points, two grids each,
+    # ~40 s on two cores).
+    "PelletReferenceMap.*"
 )
 set(_adsim_test_props ENVIRONMENT "ADSIM_VALIDATION_DIR=${ADSIM_BINARY_DIR}/validation")
 if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.22)  # TEST_FILTER
@@ -127,10 +151,22 @@ if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.22)  # TEST_FILTER
       TEST_FILTER "-${_adsim_paper_filter}:${_adsim_slow_filter}"
       PROPERTIES ${_adsim_test_props}
       DISCOVERY_TIMEOUT 120)
+  # The Fernandez 2015 stability map runs one test per point; the aggregate
+  # test reads their result files, so the points are a ctest fixture it needs.
   gtest_discover_tests(AdsorptionSimulatorTests
       WORKING_DIRECTORY ${ADSIM_SOURCE_DIR}/core
-      TEST_FILTER "${_adsim_paper_filter}"
+      TEST_FILTER "${_adsim_paper_filter}:-*Fernandez2015StabilityDry*"
       PROPERTIES ${_adsim_test_props} LABELS paper
+      DISCOVERY_TIMEOUT 120)
+  gtest_discover_tests(AdsorptionSimulatorTests
+      WORKING_DIRECTORY ${ADSIM_SOURCE_DIR}/core
+      TEST_FILTER "*Fernandez2015StabilityDryPoint*"
+      PROPERTIES ${_adsim_test_props} LABELS paper FIXTURES_SETUP Fernandez2015StabilityDry
+      DISCOVERY_TIMEOUT 120)
+  gtest_discover_tests(AdsorptionSimulatorTests
+      WORKING_DIRECTORY ${ADSIM_SOURCE_DIR}/core
+      TEST_FILTER "Fernandez2015StabilityDry.*"
+      PROPERTIES ${_adsim_test_props} LABELS paper FIXTURES_REQUIRED Fernandez2015StabilityDry
       DISCOVERY_TIMEOUT 120)
   gtest_discover_tests(AdsorptionSimulatorTests
       WORKING_DIRECTORY ${ADSIM_SOURCE_DIR}/core

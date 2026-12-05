@@ -32,6 +32,10 @@ bool IsAvailableComponent(const std::string& name) {
   return false;
 }
 
+bool IsAvailableComponent(const Fluid& fluid, const std::string& name) {
+  return IsAvailableComponent(name) || fluid.IsUserComponent(name);
+}
+
 void ReconcileMoleFractions(UserData& data, const std::string& component, bool add) {
   auto touch = [&](ExpressionMap& mf) {
     if (add) {
@@ -59,11 +63,15 @@ bool AddComponentToDeck(UserData& data, const std::string& name, std::string& er
     err = "'" + name + "' is not a component name: a trailing '*' marks an adsorbed species";
     return false;
   }
-  if (!IsAvailableComponent(name)) {
+  if (!IsAvailableComponent(data.fluid, name)) {
     err = "Unknown component: " + name;
     return false;
   }
-  data.fluid.AddComponent(name);  // dedupes internally
+  // An existing component: change nothing, so a load -> add -> save round
+  // trip writes the deck it read (no default fills on other components).
+  const auto& components = data.fluid.components_;
+  if (std::find(components.begin(), components.end(), name) != components.end()) return true;
+  data.fluid.AddComponent(name);
   ReconcileMoleFractions(data, name, true);
   // Seed the adsorbed and gas heat capacities with the component's ideal-gas
   // Cp0 at 25 degC (Fluid::DefaultGasHeatCapacity); the user can change them.
@@ -116,6 +124,136 @@ bool RemoveComponentFromDeck(UserData& data, const std::string& name, std::strin
   data.fluid.adsorbed_heat_capacity_.erase(name);
   data.fluid.gas_heat_capacity_.erase(name);
   data.kpi_config.reaction.RemoveComponent(name);
+  return true;
+}
+
+bool MoveComponent(UserData& data, const std::string& name, std::size_t new_index, std::string& err) {
+  auto& components = data.fluid.components_;
+  const auto it = std::find(components.begin(), components.end(), name);
+  if (it == components.end()) {
+    err = "No component " + name + " in the deck";
+    return false;
+  }
+  if (new_index >= components.size()) {
+    err = "Cannot move " + name + " to position " + std::to_string(new_index) + ": the deck has " +
+          std::to_string(components.size()) + (components.size() == 1 ? " component" : " components") +
+          " (positions 0 to " + std::to_string(components.size() - 1) + ")";
+    return false;
+  }
+  const std::size_t old_index = static_cast<std::size_t>(it - components.begin());
+  if (old_index == new_index) return true;
+  std::vector<std::string> order = components;
+  if (old_index < new_index)
+    std::rotate(order.begin() + old_index, order.begin() + old_index + 1, order.begin() + new_index + 1);
+  else
+    std::rotate(order.begin() + new_index, order.begin() + old_index, order.begin() + old_index + 1);
+  if (data.fluid.IsLiquid() && data.fluid.IsUserComponent(order.front())) {
+    err = "The user component " + order.front() + " cannot be the solvent (the first component) of the liquid: "
+          "a user component has no liquid data";
+    return false;
+  }
+  components = std::move(order);
+  // The other stores are keyed by name; only the KPI configuration follows
+  // the component order (one entry per component, in the list's order).
+  data.kpi_config.SyncToComponents(components);
+  return true;
+}
+
+bool SetSolvent(UserData& data, const std::string& name, std::string& err) {
+  if (!data.fluid.IsLiquid()) {
+    err = "A gas deck has no solvent: set fluid.phase = liquid first (to reorder the components of a gas, "
+          "move a component)";
+    return false;
+  }
+  return MoveComponent(data, name, 0, err);
+}
+
+namespace {
+
+// The user-component checks of the deck after a definition or an edit.
+bool CheckUserComponent(const Fluid& fluid, std::string& err) {
+  std::string msg;
+  if (fluid.UserComponentChecks(msg) && fluid.LiquidChecks(msg)) return true;
+  while (!msg.empty() && msg.back() == ' ') msg.pop_back();
+  err = msg;
+  return false;
+}
+
+}  // namespace
+
+bool DefineUserComponent(UserData& data, const UserComponentDefinition& def, std::string& err) {
+  Fluid& fluid = data.fluid;
+  if (!fluid.IsLiquid()) {
+    err = "User components are for a liquid fluid only: set fluid.phase = liquid first";
+    return false;
+  }
+  if (fluid.components_.empty()) {
+    err = "Add the solvent (the first component of a liquid, e.g. Water) before a user component";
+    return false;
+  }
+  const std::string why = UserComponentNameError(def.name);
+  if (!why.empty()) {
+    err = "Invalid user component name: " + why;
+    return false;
+  }
+  const std::string table = TableComponentCollision(def.name);
+  if (!table.empty()) {
+    err = "The user component name " + def.name + " is the name, formula or an alias of the table component " +
+          table + "; add " + table + " instead or use another name";
+    return false;
+  }
+  for (const auto& c : fluid.components_) {
+    std::string a = c, b = def.name;
+    for (auto& ch : a) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    for (auto& ch : b) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    if (a == b) {
+      err = "The deck already has the component " + c;
+      return false;
+    }
+  }
+  if (!(def.molar_mass > 0.0) || !std::isfinite(def.molar_mass)) {
+    err = "The molar mass of the user component " + def.name + " must be positive [kg/mol]";
+    return false;
+  }
+  if (!(def.molar_volume >= 0.0) || !(def.diffusivity >= 0.0)) {
+    err = "The molar volume and diffusivity of the user component " + def.name + " must not be negative";
+    return false;
+  }
+  if (!(def.molar_volume > 0.0) && !(def.diffusivity > 0.0)) {
+    err = "The user component " + def.name + " needs its molar volume at the normal boiling point (for the "
+          "Wilke-Chang diffusivity) or a constant diffusivity";
+    return false;
+  }
+  UserComponent u;
+  u.name = def.name;
+  u.molar_mass = def.molar_mass;
+  u.formula = def.formula;
+  fluid.user_components_.push_back(std::move(u));
+  if (!AddComponentToDeck(data, def.name, err)) {
+    fluid.user_components_.pop_back();
+    return false;
+  }
+  fluid.solute_molar_volume_[def.name] = def.molar_volume;
+  fluid.solute_diffusivity_[def.name] = def.diffusivity;
+  return true;
+}
+
+bool EditUserComponent(UserData& data, const std::string& name, const UserComponentEdit& fields, std::string& err) {
+  Fluid& fluid = data.fluid;
+  UserComponent* u = fluid.FindUserComponent(name);
+  if (!u) {
+    err = "No user component " + name;
+    return false;
+  }
+  // Apply to a copy of the fluid first, so a refused edit changes nothing.
+  Fluid trial = fluid;
+  UserComponent* t = trial.FindUserComponent(name);
+  if (fields.molar_mass) t->molar_mass = *fields.molar_mass;
+  if (fields.formula) t->formula = *fields.formula;
+  if (fields.molar_volume) trial.solute_molar_volume_[name] = *fields.molar_volume;
+  if (fields.diffusivity) trial.solute_diffusivity_[name] = *fields.diffusivity;
+  if (!CheckUserComponent(trial, err)) return false;
+  fluid = std::move(trial);
   return true;
 }
 
@@ -490,6 +628,13 @@ bool ConnectEndpoints(UserData& data, size_t endpoint_a, size_t endpoint_b, std:
     }
     if (TankOf(*h).IsActive()) {
       err = "endpoint " + std::to_string(h->id) + " ('" + h->log_name + "') draws from a buffer tank";
+      return false;
+    }
+    // A connection replays its partner over the same step time; a step that
+    // ends on a pressure has no fixed time (Cycle::PerformChecks refuses it).
+    if (h->step && h->step->end_condition_.Active()) {
+      err = "endpoint " + std::to_string(h->id) + " ('" + h->log_name + "') belongs to step '" +
+            h->step->step_name_ + "', which ends on a pressure; such a step cannot be connected";
       return false;
     }
   }
@@ -1487,9 +1632,10 @@ bool SetStoichiometricCoefficient(UserData& data, AdsorbentID solid, ReactionID 
     err = "the coefficient of " + key + " is not finite";
     return false;
   }
-  if (phase == Phase::Adsorbed && coefficient != 0.0 && r->effectiveness_.mode_ == EffectivenessMode::Thiele) {
-    err = "reaction '" + r->name_ + "' uses the Thiele effectiveness, which has no meaning for an adsorbed species;"
-          " set its effectiveness to constant first";
+  if (phase == Phase::Adsorbed && coefficient != 0.0 && r->effectiveness_.mode_ != EffectivenessMode::Constant) {
+    err = "reaction '" + r->name_ + "' uses the " +
+          (r->effectiveness_.mode_ == EffectivenessMode::DustyGas ? "dusty-gas" : "Thiele") +
+          " effectiveness, which has no meaning for an adsorbed species; set its effectiveness to constant first";
     return false;
   }
   std::map<std::string, double> nu = r->nu_;
@@ -1529,22 +1675,34 @@ bool SetReactionEffectiveness(UserData& data, AdsorbentID solid, ReactionID reac
   if (!r) return false;
   if (static_cast<std::size_t>(mode) >= build::EffectivenessKinds().size())
     return BadKind(err, "effectiveness", static_cast<int>(mode));
-  const bool thiele = mode == EffectivenessMode::Thiele;
-  if (thiele && r->HasAdsorbedSpecies()) {
+  const bool diffusion = mode == EffectivenessMode::Thiele || mode == EffectivenessMode::DustyGas;
+  const std::string modulus = mode == EffectivenessMode::DustyGas ? "dusty-gas" : "Thiele";
+  if (diffusion && r->HasAdsorbedSpecies()) {
     err = "reaction '" + r->name_ + "' has an adsorbed species, so it takes a constant effectiveness only"
-          " (the Thiele modulus has no meaning for an adsorbed reactant)";
+          " (the " + modulus + " modulus has no meaning for an adsorbed reactant)";
     return false;
   }
-  if (thiele && !key_component.empty()) {
+  if (diffusion && r->RateReadsLoading()) {
+    err = "the rate of reaction '" + r->name_ + "' reads the loading (q_<C>, theta_<C> or theta_free), so it takes"
+          " a constant effectiveness only (the " + modulus + " modulus has no meaning for an adsorbed reactant)";
+    return false;
+  }
+  if (diffusion && !key_component.empty()) {
     auto it = r->nu_.find(key_component);
     if (it == r->nu_.end() || !(it->second < 0.0)) {
-      err = "the Thiele effectiveness needs a key reactant of reaction '" + r->name_ + "'; '" + key_component +
-            "' is not one";
+      err = "the " + modulus + " effectiveness needs a key reactant of reaction '" + r->name_ + "'; '" +
+            key_component + "' is not one";
       return false;
     }
   }
+  // The first switch to dusty-gas seeds a mean pore radius of 10 nm on a
+  // solid that has none (the mode needs one).
+  if (mode == EffectivenessMode::DustyGas) {
+    auto& radius = data.adsorbent_directory.Get(solid).pore_structure_.pore_radius_;
+    if (!radius.HasExpression() && radius.Get() == 0.0) radius = ExpressionParam{kDefaultDustyGasPoreRadius};
+  }
   r->effectiveness_.mode_ = mode;
-  r->effectiveness_.key_component_ = thiele ? key_component : std::string{};
+  r->effectiveness_.key_component_ = diffusion ? key_component : std::string{};
   return true;
 }
 

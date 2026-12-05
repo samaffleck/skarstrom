@@ -33,7 +33,7 @@ T_K = 298.15
 - **Run a few cycles before you run hundreds.** Start with `cycles=3`. After each run, examine `result.status`, `result.message`, `result.healthy` and `result.warnings`.
 - **A run-health warning is a wrong answer until you can explain it.**
   - The status stays `completed` intentionally. Thus, you must examine the warnings yourself.
-  - The codes are `MOLE_FRACTION_SUM`, `MASS_BALANCE_STUCK`, `STEP_RETRIES`, `REACTION_STIFF` and `SUPERSATURATION`.
+  - The codes are `MOLE_FRACTION_SUM`, `MASS_BALANCE_STUCK`, `STEP_RETRIES`, `REACTION_STIFF`, `SUPERSATURATION`, `LIQUID_HOLDUP`, `ENERGY_BALANCE` and `END_PRESSURE_NOT_REACHED`.
   - Each warning has its value, threshold, suspects and a hint. Refer to the docs page `run-health.md`. The names and hints are in `core/include/adsim/solver/run_health.h`.
 - **Do you compare with a different model or a paper?** First, read "Matching Another Model" (`docs/model-conventions.md`). It describes these items: bulk density and solid density, total voidage, the sign of the heat of adsorption, the composition that the rate uses, and the boundary profiles.
 - **Do you fit parameters to measured data?** Call `skarstrom.calibrate` or `sim.calibrate`. Do not write an optimiser loop. Refer to "Calibrating a model against measurements" below.
@@ -55,14 +55,14 @@ for w in result.warnings:
 
 <!-- no-run: installs the package -->
 ```bash
-pip install skarstrom                    # wheels for CPython 3.10–3.15
+pip install skarstrom                    # wheels for CPython 3.11–3.15
 # or, from a checkout (needs CMake >= 3.15 and a C++20 compiler; several minutes):
 git clone --recursive https://github.com/samaffleck/skarstrom.git && cd skarstrom && pip install .
 ```
 
 ### Run a deck
 
-A **deck** is a JSON simulation file. The package contains 63 example decks (`examples/decks/` in the repository).
+A **deck** is a JSON simulation file. The package contains 66 example decks (`examples/decks/` in the repository).
 
 The CLI can give machine-readable output. The exit codes are:
 
@@ -91,7 +91,7 @@ The `--json` summary has these fields:
 - `css`: the CSS check for each cycle.
 - `warnings`: the operating limits of the last cycle (wall design pressure and temperature, vacuum, approach to fluidisation; refer to `sim.operating_limits()`). The run-health messages are added at the end.
 - `healthy`.
-- `run_health`: the structured run-health warnings `{code, value, threshold, cycle, step, suspects, hint}`. The codes are MOLE_FRACTION_SUM, MASS_BALANCE_STUCK, STEP_RETRIES, REACTION_STIFF and SUPERSATURATION (refer to docs/run-health.md).
+- `run_health`: the structured run-health warnings `{code, value, threshold, cycle, step, suspects, hint}`. The codes are MOLE_FRACTION_SUM, MASS_BALANCE_STUCK, STEP_RETRIES, REACTION_STIFF, SUPERSATURATION, LIQUID_HOLDUP, ENERGY_BALANCE and END_PRESSURE_NOT_REACHED (refer to docs/run-health.md).
 
 The warnings do not change the status or the exit code. The progress output goes to stderr. Use `-q` to stop the progress output. The run-health warnings continue to go to stderr.
 
