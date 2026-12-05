@@ -88,7 +88,7 @@ def test_edit_operations_and_refusals():
     with pytest.raises(ValueError, match="already has a degradation mechanism named 'Thermal'"):
         sim.edit.rename_degradation(ads, a, "Thermal")
     sim.edit.set_degradation_target(ads, "Thermal", N2)
-    with pytest.raises(ValueError, match="not a component of this deck"):
+    with pytest.raises(KeyError, match="no 'Water'"):
         sim.edit.set_degradation_target(ads, "Thermal", "Water")
     with pytest.raises(ValueError, match="cannot describe degradation"):
         sim.edit.set_degradation_kind(ads, "Thermal", "reversible_power_law")
@@ -108,10 +108,10 @@ def test_edit_operations_and_refusals():
     head = f"adsorbent[{ads.id}].degradation[{b}]."
     sim[head + "rate.denominator[2].adsorption[1].exponent[Oxygen]"] = 1
     sim[head + "rate.activation_energy"] = 50e3
-    with pytest.raises(ValueError, match="keeps at least one denominator"):
-        sim.edit.remove_degradation_denominator(ads, "Thermal", 1)
     sim.edit.remove_degradation_adsorption_term(ads, "Thermal", 2, 1)
     sim.edit.remove_degradation_denominator(ads, "Thermal", 2)
+    with pytest.raises(ValueError, match="keeps at least one denominator"):
+        sim.edit.remove_degradation_denominator(ads, "Thermal", 1)
     sim.edit.set_degradation_kind(ads, "Thermal", "power_law")
     assert sim.get(head + "rate.activation_energy") == 50e3
     assert sim.get(head + "rate.order[Oxygen]") == 1
@@ -207,3 +207,31 @@ def test_initial_activity_lowers_the_capacity():
     assert aged < 0.75 * fresh
     # A mechanism alone does not change a run: the activity is constant within it.
     assert peak_loading(1.0) == pytest.approx(fresh, rel=1e-9)
+
+
+def test_adsorbent_methods():
+    sim = _deck()
+    ads = sim.adsorbents["13X"]
+    m = ads.add_degradation("Oxidative", target=CO2, kind="power_law", pre_exp_factor=A_TEXT,
+                            activation_energy=61.5 * sk.ureg.kJ / sk.ureg.mol, orders={"O2": 1})
+    head = f"adsorbent[{ads.id}].degradation[{m}]."
+    assert sim.get_text(head + "rate.pre_exp_factor") == A_TEXT
+    assert sim.get(head + "rate.activation_energy") == pytest.approx(61.5e3)
+    assert sim.get(head + "rate.order[Oxygen]") == 1
+    ads.set_initial_activity(CO2, 0.9)
+    ads.set_initial_activity("*", "0.5 + 0.45")
+    assert sim.get(f"adsorbent[{ads.id}].degradation.initial_activity[*]") == pytest.approx(0.95)
+    assert [d["name"] for d in ads.degradation] == ["Oxidative"]
+    ads.rename_degradation("Oxidative", "Ox")
+    ads.set_degradation_order("Ox", O2, None)
+    with pytest.raises(KeyError):
+        sim.get(head + "rate.order[Oxygen]")
+    ads.set_degradation_kind("Ox", "expression")
+    e = ads.add_degradation("Formula", kind="expression", expression="1e-6 * y_Oxygen * a", activity_order=0)
+    assert sim.get_text(f"adsorbent[{ads.id}].degradation[{e}].rate.expression") == "1e-6 * y_Oxygen * a"
+    ads.remove_degradation("Ox")
+    ads.remove_degradation(e)
+    ads.remove_initial_activity(CO2)
+    ads.remove_initial_activity("*")
+    assert ads.degradation == []
+    assert "degradation" not in sim.deck_view()["adsorbents"][0]

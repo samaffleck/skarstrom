@@ -66,6 +66,28 @@ At 85 °C in air at 1 atm ($p_{\mathrm{O_2}} = 0.2128$ bar) and $a = 1$ the rate
 
 ## Editing a degradation block
 
+The adsorbent object gives the short form. `add_degradation` makes the mechanism and sets its values (numbers in SI units, pint quantities or expression text) in one call:
+
+```python
+from skarstrom import ureg as u
+ads = sim.adsorbents["13X"]
+ads.add_degradation("Oxidative", target="CarbonDioxide", kind="power_law",
+                    pre_exp_factor="1364.97 / (0.21 * 1.01325)",  # 1/(s bar)
+                    activation_energy=61.5 * u.kJ / u.mol, orders={"Oxygen": 1})
+ads.set_initial_activity("CarbonDioxide", 0.9)
+print(ads.degradation)
+ads.remove_initial_activity("CarbonDioxide")
+ads.remove_degradation("Oxidative")
+```
+
+| `Adsorbent` method | Effect |
+|---|---|
+| `add_degradation(name, target="*", kind="power_law", *, pre_exp_factor, activation_energy, orders, activity_order, basis, expression)` | A new mechanism with these values; returns its ID. |
+| `remove_degradation(m)`, `rename_degradation(m, name)`, `set_degradation_kind(m, kind)`, `set_degradation_target(m, target)` | As the `sim.edit` operations below. |
+| `set_degradation_order(m, component, order)` | Add or set an order; `None` erases it. |
+| `set_initial_activity(target, a)`, `remove_initial_activity(target)` | The initial activity: a number, a quantity or an expression. |
+| `degradation` | The mechanisms (`id`, `name`, `target`, `kind`, `basis`). |
+
 The structure of a block (which mechanisms exist, their names, targets, rate kinds, the components their orders name, the LHHW denominators and terms, and which targets have an initial activity) is changed with the edit operations of `sim.edit`. Each one is a cascade of the engine (`adsim/objects/deck_edit.h`): a refused edit raises `ValueError` with the reason and changes nothing. The values are then set through the [parameter registry](python.md#parameter-paths), as for every other value.
 
 ```python
