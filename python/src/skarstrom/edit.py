@@ -319,6 +319,102 @@ class Editor:
         """Remove adsorption term j of LHHW denominator k (both from 1)."""
         self._do("remove_reaction_adsorption_term", *self._rx(adsorbent, reaction), int(k), int(j))
 
+    # ---- sorbent degradation ---------------------------------------------------------------
+    # The structure of an adsorbent's degradation block (``adsim/objects/degradation.h``).
+    # A mechanism is given by its ID, its name on the adsorbent or a dict of
+    # :meth:`degradation_mechanisms`. A target is ``"*"`` (the whole adsorbent) or a
+    # component. Values go through the registry (``adsorbent[A].degradation[M].*``,
+    # ``adsorbent[A].degradation.initial_activity[T]``). *New in 0.20.*
+    def _deg(self, op: str, *args: Any) -> Any:
+        try:
+            return self._sim._sim.edit_degradation(op, list(args))
+        finally:
+            self._sim._invalidate()
+
+    def _target(self, target: str) -> str:
+        return target if target == "*" else self._sim._component(target)
+
+    def degradation_mechanisms(self, adsorbent: Any) -> List[Dict[str, Any]]:
+        """The adsorbent's degradation mechanisms in deck order: ``{"id", "name", "target",
+        "kind", "basis"}`` each (empty without a degradation block)."""
+        aid = self._adsorbent(adsorbent)
+        for a in self._sim.deck_view()["adsorbents"]:
+            if a["id"] == aid:
+                block = a.get("degradation") or {"mechanisms": []}
+                return [{k: m[k] for k in ("id", "name", "target", "kind", "basis")} for m in block["mechanisms"]]
+        return []
+
+    def _mech(self, adsorbent: Any, mechanism: Any) -> tuple:
+        aid = self._adsorbent(adsorbent)
+        if isinstance(mechanism, dict):
+            mechanism = mechanism["id"]
+        if isinstance(mechanism, int):
+            return aid, mechanism
+        if hasattr(mechanism, "id") and not isinstance(mechanism, str):
+            return aid, int(mechanism.id)
+        names = []
+        for m in self.degradation_mechanisms(aid):
+            if m["name"] == mechanism:
+                return aid, int(m["id"])
+            names.append(m["name"])
+        raise KeyError(f"no degradation mechanism {mechanism!r} on adsorbent {aid}; it has {names}")
+
+    def add_degradation(self, adsorbent: Any, name: str = "", target: str = "*", kind: str = "power_law") -> int:
+        """A mechanism with a ``kind`` rate (``"power_law"``, ``"lhhw"`` (irreversible) or
+        ``"expression"``) at its defaults: A = 1, E = 0, no orders, activity order 1, partial-pressure
+        basis ("Mechanism N" when unnamed; a name the adsorbent has is made unique). Returns its ID."""
+        return int(self._deg("add", self._adsorbent(adsorbent), name, self._target(target), kind))
+
+    def remove_degradation(self, adsorbent: Any, mechanism: Any) -> None:
+        """Remove a mechanism (the initial activities stay)."""
+        self._deg("remove", *self._mech(adsorbent, mechanism))
+
+    def rename_degradation(self, adsorbent: Any, mechanism: Any, name: str) -> None:
+        """Rename a mechanism; refused for an empty name or one another mechanism of the adsorbent has."""
+        self._deg("rename", *self._mech(adsorbent, mechanism), name)
+
+    def set_degradation_kind(self, adsorbent: Any, mechanism: Any, kind: str) -> None:
+        """A new rate law (``"power_law"``, ``"lhhw"``, ``"expression"``); shared parameters keep
+        their values."""
+        self._deg("set_kind", *self._mech(adsorbent, mechanism), kind)
+
+    def set_degradation_target(self, adsorbent: Any, mechanism: Any, target: str) -> None:
+        """``"*"`` or a component the adsorbent has an isotherm for."""
+        self._deg("set_target", *self._mech(adsorbent, mechanism), self._target(target))
+
+    def set_degradation_order(self, adsorbent: Any, mechanism: Any, component: str, order: float) -> None:
+        """Give the rate law an order for a gas component (or set the one it has)."""
+        self._deg("set_order", *self._mech(adsorbent, mechanism), self._sim._component(component), float(order))
+
+    def remove_degradation_order(self, adsorbent: Any, mechanism: Any, component: str) -> None:
+        """Erase the rate law's order entry for a component."""
+        self._deg("remove_order", *self._mech(adsorbent, mechanism), self._sim._component(component))
+
+    def add_degradation_denominator(self, adsorbent: Any, mechanism: Any) -> int:
+        """A new LHHW denominator (exponent 1, no terms); returns its index k (from 1)."""
+        return int(self._deg("add_denominator", *self._mech(adsorbent, mechanism)))
+
+    def remove_degradation_denominator(self, adsorbent: Any, mechanism: Any, k: int) -> None:
+        """Remove LHHW denominator k (from 1); refused for the last one."""
+        self._deg("remove_denominator", *self._mech(adsorbent, mechanism), int(k))
+
+    def add_degradation_adsorption_term(self, adsorbent: Any, mechanism: Any, k: int = 1) -> int:
+        """A new adsorption term of LHHW denominator k; returns its index j (from 1)."""
+        return int(self._deg("add_adsorption_term", *self._mech(adsorbent, mechanism), int(k)))
+
+    def remove_degradation_adsorption_term(self, adsorbent: Any, mechanism: Any, k: int, j: int) -> None:
+        """Remove adsorption term j of LHHW denominator k (both from 1)."""
+        self._deg("remove_adsorption_term", *self._mech(adsorbent, mechanism), int(k), int(j))
+
+    def set_initial_activity(self, adsorbent: Any, target: str, activity: float) -> None:
+        """The activity of ``target`` at the start of a run, in (0, 1] (adds the entry or sets it).
+        For an expression, set ``adsorbent[A].degradation.initial_activity[T]`` afterwards."""
+        self._deg("set_initial_activity", self._adsorbent(adsorbent), self._target(target), float(activity))
+
+    def remove_initial_activity(self, adsorbent: Any, target: str) -> None:
+        """Erase the initial activity of ``target`` (it is then fresh, a = 1)."""
+        self._deg("remove_initial_activity", self._adsorbent(adsorbent), self._target(target))
+
     # ---- identity and repair -----------------------------------------------------------------
     def ensure_ids(self) -> None:
         """Stable IDs by first appearance, connection pair ids renumbered 1..N."""

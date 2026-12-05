@@ -116,8 +116,19 @@ bool RemoveComponentFromDeck(UserData& data, const std::string& name, std::strin
     err = in_use;
     return false;
   }
-  for (auto& [id, ads_const] : data.adsorbent_directory.GetAll())
-    const_cast<Adsorbent&>(ads_const).reaction_source_.RemoveComponent(name);
+  for (auto& [id, ads_const] : data.adsorbent_directory.GetAll()) {
+    auto& ads = const_cast<Adsorbent&>(ads_const);
+    ads.reaction_source_.RemoveComponent(name);
+    // Degradation: a mechanism that targets the component goes; its orders,
+    // LHHW exponents and initial activity are erased.
+    auto& deg = ads.degradation_;
+    deg.mechanisms_.erase(std::remove_if(deg.mechanisms_.begin(), deg.mechanisms_.end(),
+                                         [&](const DegradationMechanism& m) { return m.target_ == name; }),
+                          deg.mechanisms_.end());
+    for (auto& m : deg.mechanisms_)
+      if (m.rate_) m.rate_->RemoveComponent(name);
+    deg.initial_activity_.erase(name);
+  }
   data.fluid.RemoveComponent(name);
   data.bed.RemoveComponent(name, data.adsorbent_directory);  // strips it from every adsorbent
   ReconcileMoleFractions(data, name, false);
@@ -1746,6 +1757,243 @@ bool RemoveReactionAdsorptionTerm(UserData& data, AdsorbentID solid, ReactionID 
     return false;
   }
   return RunBuilder(err, [&] { build::RemoveAdsorptionTerm(data, solid, reaction, j, k); });
+}
+
+// ---- sorbent degradation ----------------------------------------------------------
+
+namespace {
+
+DegradationMechanism* MechanismOrError(UserData& data, AdsorbentID solid, std::size_t mechanism, std::string& err) {
+  Adsorbent* ads = AdsorbentOrError(data, solid, err);
+  if (!ads) return nullptr;
+  DegradationMechanism* m = ads->degradation_.Find(mechanism);
+  if (!m)
+    err = "no degradation mechanism with ID " + std::to_string(mechanism) + " on adsorbent '" + ads->name_ + "'";
+  return m;
+}
+
+// "*" or a component of the deck the adsorbent has an isotherm entry for.
+bool ValidDegradationTarget(const UserData& data, const Adsorbent& ads, const std::string& target, std::string& err) {
+  if (target == kDegradationAllComponents) return true;
+  if (!HasComponent(data, target, err)) {
+    err += " (a degradation target is \"*\" for the whole adsorbent or a component)";
+    return false;
+  }
+  if (!ads.adsorption_source_.IsothermMap().count(target)) {
+    err = "adsorbent '" + ads.name_ + "' has no isotherm for " + target + ", so it cannot be a degradation target";
+    return false;
+  }
+  return true;
+}
+
+bool DegradationKindOk(ReactionRateType kind, std::string& err) {
+  if (kind == ReactionRateType::PowerLaw || kind == ReactionRateType::Lhhw || kind == ReactionRateType::Expression)
+    return true;
+  if (static_cast<std::size_t>(kind) < kAllReactionRateKinds.size())
+    err = std::string("the rate kind ") + ReactionRateKindString(kind) +
+          " cannot describe degradation; one of: power_law, lhhw, expression";
+  else
+    BadKind(err, "degradation rate", static_cast<int>(kind));
+  return false;
+}
+
+// A rate of `kind` for a mechanism: an lhhw rate is irreversible.
+std::unique_ptr<IReactionRate> DegradationRate(ReactionRateType kind) {
+  auto rate = CreateReactionRate(kind);
+  if (auto* l = dynamic_cast<LhhwRate*>(rate.get())) l->reversible_ = false;
+  return rate;
+}
+
+std::vector<std::string> MechanismNames(const Adsorbent& ads, std::size_t except = 0) {
+  std::vector<std::string> out;
+  for (const auto& m : ads.degradation_.mechanisms_)
+    if (m.id_ != except) out.push_back(m.name_);  // IDs start at 1: 0 excepts none
+  return out;
+}
+
+LhhwRate* MechanismLhhwOrError(DegradationMechanism& m, std::string& err) {
+  auto* l = dynamic_cast<LhhwRate*>(m.rate_.get());
+  if (!l) err = "degradation mechanism '" + m.name_ + "' does not use the lhhw rate kind";
+  return l;
+}
+
+bool MechanismHasDenominator(const DegradationMechanism& m, const LhhwRate& l, size_t k, std::string& err) {
+  if (k >= 1 && k <= l.denominators_.size()) return true;
+  err = "degradation mechanism '" + m.name_ + "' has no denominator " + std::to_string(k) + " (it has " +
+        std::to_string(l.denominators_.size()) + ")";
+  return false;
+}
+
+}  // namespace
+
+bool AddDegradationMechanism(UserData& data, AdsorbentID solid, const std::string& name, const std::string& target,
+                             ReactionRateType kind, std::size_t& mechanism_id, std::string& err) {
+  Adsorbent* ads = AdsorbentOrError(data, solid, err);
+  if (!ads || !ValidDegradationTarget(data, *ads, target, err) || !DegradationKindOk(kind, err)) return false;
+  const std::string base =
+      name.empty() ? "Mechanism " + std::to_string(ads->degradation_.mechanisms_.size() + 1) : name;
+  // Degradation::Add makes an lhhw rate irreversible.
+  mechanism_id = ads->degradation_.Add(UniqueName(MechanismNames(*ads), base), target, kind).id_;
+  return true;
+}
+
+bool RemoveDegradationMechanism(UserData& data, AdsorbentID solid, std::size_t mechanism, std::string& err) {
+  if (!MechanismOrError(data, solid, mechanism, err)) return false;
+  data.adsorbent_directory.Get(solid).degradation_.Remove(mechanism);
+  return true;
+}
+
+bool RenameDegradationMechanism(UserData& data, AdsorbentID solid, std::size_t mechanism, const std::string& name,
+                                std::string& err) {
+  DegradationMechanism* m = MechanismOrError(data, solid, mechanism, err);
+  if (!m) return false;
+  if (name.empty()) {
+    err = "a degradation mechanism needs a name";
+    return false;
+  }
+  if (name == m->name_) return true;
+  const Adsorbent& ads = data.adsorbent_directory.Get(solid);
+  const auto taken = MechanismNames(ads, mechanism);
+  if (std::find(taken.begin(), taken.end(), name) != taken.end()) {
+    err = "adsorbent '" + ads.name_ + "' already has a degradation mechanism named '" + name + "'";
+    return false;
+  }
+  m->name_ = name;
+  return true;
+}
+
+bool SetDegradationRateKind(UserData& data, AdsorbentID solid, std::size_t mechanism, ReactionRateType kind,
+                            std::string& err) {
+  DegradationMechanism* m = MechanismOrError(data, solid, mechanism, err);
+  if (!m || !DegradationKindOk(kind, err)) return false;
+  if (m->rate_ && m->rate_->GetType() == kind) return true;
+  auto next = DegradationRate(kind);
+  if (m->rate_) {
+    // As Reaction::SetRateType: the LHHW structure and the order keys first,
+    // so the shared leaves exist in the new layout, then the values.
+    auto* old_lhhw = dynamic_cast<LhhwRate*>(m->rate_.get());
+    auto* new_lhhw = dynamic_cast<LhhwRate*>(next.get());
+    if (old_lhhw && new_lhhw) new_lhhw->denominators_ = std::move(old_lhhw->denominators_);
+    auto* old_orders = RateOrders(m->rate_.get());
+    auto* new_orders = RateOrders(next.get());
+    if (old_orders && new_orders)
+      for (const auto& [c, n] : *old_orders) new_orders->try_emplace(c, 0.0);
+    auto old_fields = ReactionRateFields(m->rate_.get());
+    for (auto& [leaf, param] : ReactionRateFields(next.get()))
+      for (auto& [old_leaf, old_param] : old_fields)
+        if (old_leaf == leaf) {
+          *param = old_param->Get();
+          param->SetExpr(old_param->GetExpr());
+          break;
+        }
+  }
+  m->rate_ = std::move(next);
+  return true;
+}
+
+bool SetDegradationTarget(UserData& data, AdsorbentID solid, std::size_t mechanism, const std::string& target,
+                          std::string& err) {
+  DegradationMechanism* m = MechanismOrError(data, solid, mechanism, err);
+  if (!m || !ValidDegradationTarget(data, data.adsorbent_directory.Get(solid), target, err)) return false;
+  m->target_ = target;
+  return true;
+}
+
+bool SetDegradationOrder(UserData& data, AdsorbentID solid, std::size_t mechanism, const std::string& component,
+                         double order, std::string& err) {
+  DegradationMechanism* m = MechanismOrError(data, solid, mechanism, err);
+  if (!m || !HasComponent(data, component, err)) return false;
+  auto* orders = RateOrders(m->rate_.get());
+  if (!orders) {
+    err = "degradation mechanism '" + m->name_ + "' uses an expression rate, which has no orders";
+    return false;
+  }
+  if (!std::isfinite(order)) {
+    err = "the order of " + component + " is not finite";
+    return false;
+  }
+  (*orders)[component] = ExpressionParam{order};
+  return true;
+}
+
+bool RemoveDegradationOrder(UserData& data, AdsorbentID solid, std::size_t mechanism, const std::string& component,
+                            std::string& err) {
+  DegradationMechanism* m = MechanismOrError(data, solid, mechanism, err);
+  if (!m) return false;
+  if (auto* orders = RateOrders(m->rate_.get())) orders->erase(component);
+  return true;
+}
+
+bool AddDegradationDenominator(UserData& data, AdsorbentID solid, std::size_t mechanism, size_t& k,
+                               std::string& err) {
+  DegradationMechanism* m = MechanismOrError(data, solid, mechanism, err);
+  LhhwRate* l = m ? MechanismLhhwOrError(*m, err) : nullptr;
+  if (!l) return false;
+  l->denominators_.emplace_back();
+  k = l->denominators_.size();
+  return true;
+}
+
+bool RemoveDegradationDenominator(UserData& data, AdsorbentID solid, std::size_t mechanism, size_t k,
+                                  std::string& err) {
+  DegradationMechanism* m = MechanismOrError(data, solid, mechanism, err);
+  LhhwRate* l = m ? MechanismLhhwOrError(*m, err) : nullptr;
+  if (!l || !MechanismHasDenominator(*m, *l, k, err)) return false;
+  if (l->denominators_.size() == 1) {
+    err = "degradation mechanism '" + m->name_ +
+          "' keeps at least one denominator (set its exponent to 0 or remove its terms)";
+    return false;
+  }
+  l->denominators_.erase(l->denominators_.begin() + static_cast<std::ptrdiff_t>(k - 1));
+  return true;
+}
+
+bool AddDegradationAdsorptionTerm(UserData& data, AdsorbentID solid, std::size_t mechanism, size_t k, size_t& j,
+                                  std::string& err) {
+  DegradationMechanism* m = MechanismOrError(data, solid, mechanism, err);
+  LhhwRate* l = m ? MechanismLhhwOrError(*m, err) : nullptr;
+  if (!l || !MechanismHasDenominator(*m, *l, k, err)) return false;
+  LhhwAdsorptionTerm term;
+  for (const auto& c : data.fluid.components_) term.exponent_.emplace(c, 0.0);
+  auto& terms = l->denominators_[k - 1].adsorption_;
+  terms.push_back(std::move(term));
+  j = terms.size();
+  return true;
+}
+
+bool RemoveDegradationAdsorptionTerm(UserData& data, AdsorbentID solid, std::size_t mechanism, size_t k, size_t j,
+                                     std::string& err) {
+  DegradationMechanism* m = MechanismOrError(data, solid, mechanism, err);
+  LhhwRate* l = m ? MechanismLhhwOrError(*m, err) : nullptr;
+  if (!l || !MechanismHasDenominator(*m, *l, k, err)) return false;
+  auto& terms = l->denominators_[k - 1].adsorption_;
+  if (j < 1 || j > terms.size()) {
+    err = "denominator " + std::to_string(k) + " of degradation mechanism '" + m->name_ +
+          "' has no adsorption term " + std::to_string(j) + " (it has " + std::to_string(terms.size()) + ")";
+    return false;
+  }
+  terms.erase(terms.begin() + static_cast<std::ptrdiff_t>(j - 1));
+  return true;
+}
+
+bool SetDegradationInitialActivity(UserData& data, AdsorbentID solid, const std::string& target, double activity,
+                                   std::string& err) {
+  Adsorbent* ads = AdsorbentOrError(data, solid, err);
+  if (!ads || !ValidDegradationTarget(data, *ads, target, err)) return false;
+  if (!(activity > 0.0 && activity <= 1.0)) {
+    err = "an initial activity must be in (0, 1]";
+    return false;
+  }
+  ads->degradation_.initial_activity_[target] = ExpressionParam{activity};
+  return true;
+}
+
+bool RemoveDegradationInitialActivity(UserData& data, AdsorbentID solid, const std::string& target,
+                                      std::string& err) {
+  Adsorbent* ads = AdsorbentOrError(data, solid, err);
+  if (!ads) return false;
+  ads->degradation_.initial_activity_.erase(target);
+  return true;
 }
 
 // ---- experimental datasets ------------------------------------------------------

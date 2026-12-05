@@ -75,7 +75,9 @@ bool AddComponentToDeck(UserData& data, const std::string& name, std::string& er
 // Reaction::UsesComponent), e.g. "Water is used by reactions SMR, WGS (on Ni
 // catalyst); remove them first". Exact-zero entries of the component are
 // dropped from the reactions. The reaction KPIs drop it too: a removed key
-// reactant clears them, a removed product leaves their product list.
+// reactant clears them, a removed product leaves their product list. The
+// degradation blocks drop it too: a mechanism that targets it is removed, its
+// orders, LHHW exponents and initial activity are erased.
 bool RemoveComponentFromDeck(UserData& data, const std::string& name, std::string& err);
 
 // As above for a deck whose reactions do not use the component (asserted;
@@ -599,6 +601,92 @@ bool AddReactionAdsorptionTerm(UserData& data, AdsorbentID solid, ReactionID rea
 // Remove term j of denominator k; the later terms move down.
 bool RemoveReactionAdsorptionTerm(UserData& data, AdsorbentID solid, ReactionID reaction, size_t k, size_t j,
                                   std::string& err);
+
+// ---- sorbent degradation (objects/degradation.h) ---------------------------------
+//
+// The structure of an adsorbent's degradation block: which mechanisms exist,
+// their names, targets, rate kinds, the components their rate law has an order
+// for, the LHHW denominators and adsorption terms, and which targets have an
+// initial activity. Every value (pre-exponential factor, activation energy,
+// orders, activity order, basis, initial activities) is set through the
+// parameter registry (adsorbent[A].degradation[M].*,
+// adsorbent[A].degradation.initial_activity[T]). A mechanism is addressed by
+// its adsorbent and its stable ID (DegradationMechanism::id_). All of them
+// are refused (false + err, deck unchanged) for an unknown adsorbent or
+// mechanism.
+//
+// A target is "*" (kDegradationAllComponents, the whole adsorbent) or a
+// component of the deck that the adsorbent has an isotherm entry for. The
+// rate kinds are power_law, lhhw (irreversible) and expression: the
+// reversible power law cannot describe degradation and is refused.
+//
+// RemoveComponentFromDeck removes a component from every degradation block: a
+// mechanism that targets it is removed, its orders and LHHW exponents and its
+// initial activity are erased. An expression rate that names it is kept (the
+// deck checks report it).
+
+// Add a mechanism to adsorbent `solid` with a rate of `kind` at its defaults
+// (A = 1, E = 0, no orders; an lhhw rate is irreversible with one empty
+// denominator; an expression rate is 0), the partial-pressure basis and an
+// activity order of 1. An empty `name` gives "Mechanism N" (N = the new
+// mechanism count); a name another mechanism of the adsorbent has is made
+// unique (UniqueName). `mechanism_id` is the new mechanism's ID. Refused for
+// a bad target or kind.
+bool AddDegradationMechanism(UserData& data, AdsorbentID solid, const std::string& name, const std::string& target,
+                             ReactionRateType kind, std::size_t& mechanism_id, std::string& err);
+
+// Remove a mechanism (the other mechanisms keep their IDs). The initial
+// activities stay.
+bool RemoveDegradationMechanism(UserData& data, AdsorbentID solid, std::size_t mechanism, std::string& err);
+
+// Rename a mechanism. Refused for an empty name or one another mechanism of
+// the same adsorbent has (the registry alias adsorbent[A].degradation[name]
+// must name one mechanism). Renaming to the current name changes nothing.
+bool RenameDegradationMechanism(UserData& data, AdsorbentID solid, std::size_t mechanism, const std::string& name,
+                                std::string& err);
+
+// A new rate law of `kind` (power_law, lhhw or expression); the parameters
+// the two layouts share (the Arrhenius constants, the orders, the LHHW
+// denominators and terms between two lhhw rates) keep their values. Switching
+// to the kind in place changes nothing.
+bool SetDegradationRateKind(UserData& data, AdsorbentID solid, std::size_t mechanism, ReactionRateType kind,
+                            std::string& err);
+
+// The target of a mechanism: "*" or a component the adsorbent has an
+// isotherm entry for.
+bool SetDegradationTarget(UserData& data, AdsorbentID solid, std::size_t mechanism, const std::string& target,
+                          std::string& err);
+
+// Give the mechanism's rate law an order for `component` (a gas component of
+// the deck), or set the order it has. Refused for an expression rate (it has
+// no orders) and for an order that is not finite. RemoveDegradationOrder
+// erases the entry (removing an absent entry changes nothing).
+bool SetDegradationOrder(UserData& data, AdsorbentID solid, std::size_t mechanism, const std::string& component,
+                         double order, std::string& err);
+bool RemoveDegradationOrder(UserData& data, AdsorbentID solid, std::size_t mechanism, const std::string& component,
+                            std::string& err);
+
+// LHHW structure of a mechanism (refused when its rate is not lhhw), numbered
+// from 1 as in the registry paths (rate.denominator[k].adsorption[j].*), as
+// for reactions (AddReactionDenominator ...). A new term has an exponent
+// entry (0) for every component of the deck.
+bool AddDegradationDenominator(UserData& data, AdsorbentID solid, std::size_t mechanism, size_t& k,
+                               std::string& err);
+bool RemoveDegradationDenominator(UserData& data, AdsorbentID solid, std::size_t mechanism, size_t k,
+                                  std::string& err);
+bool AddDegradationAdsorptionTerm(UserData& data, AdsorbentID solid, std::size_t mechanism, size_t k, size_t& j,
+                                  std::string& err);
+bool RemoveDegradationAdsorptionTerm(UserData& data, AdsorbentID solid, std::size_t mechanism, size_t k, size_t j,
+                                     std::string& err);
+
+// The initial activity of `target` ("*" or a component the adsorbent has an
+// isotherm entry for): adds the entry or sets the one there. Refused for an
+// activity outside (0, 1]. RemoveDegradationInitialActivity erases the entry
+// (the target is then fresh, a = 1; removing an absent entry changes nothing).
+bool SetDegradationInitialActivity(UserData& data, AdsorbentID solid, const std::string& target, double activity,
+                                   std::string& err);
+bool RemoveDegradationInitialActivity(UserData& data, AdsorbentID solid, const std::string& target,
+                                      std::string& err);
 
 // ---- experimental datasets ------------------------------------------------------
 

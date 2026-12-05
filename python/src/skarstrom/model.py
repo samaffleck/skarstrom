@@ -2509,6 +2509,83 @@ class Adsorbent(_Node):
         self._sim._build("remove_reaction", self._id, rx.id)
         return self._fresh()
 
+    # ---- degradation (editing) ----
+    # Thin wrappers over the sim.edit degradation operations (edit.py) and the
+    # registry paths adsorbent[A].degradation[M].*. *New in 0.20.*
+    @property
+    def degradation(self) -> List[Dict[str, Any]]:
+        """The degradation mechanisms of this adsorbent: ``{"id", "name", "target", "kind",
+        "basis"}`` each, in deck order (empty without a degradation block). *New in 0.20.*"""
+        return self._sim.edit.degradation_mechanisms(self._id)
+
+    def _degradation_path(self, mechanism: int, leaf: str) -> str:
+        return f"adsorbent[{self._id}].degradation[{mechanism}].{leaf}"
+
+    def add_degradation(self, name: str = "", target: str = "*", kind: str = "power_law", *,
+                        pre_exp_factor: Value = None, activation_energy: Value = None,
+                        orders: Optional[Mapping[str, float]] = None, activity_order: Value = None,
+                        basis: Optional[str] = None, expression: Optional[str] = None) -> int:
+        """A degradation mechanism that lowers the activity of ``target`` (``"*"``, the whole
+        adsorbent, or a component) with a ``kind`` rate law (``"power_law"``, ``"lhhw"``
+        (irreversible) or ``"expression"``). ``orders`` maps gas components to their orders; the
+        values (numbers in SI units, quantities or expression text) are set through the registry.
+        Returns the mechanism's ID. *New in 0.20.*"""
+        m = self._sim.edit.add_degradation(self._id, name, target, kind)
+        for c, n in (orders or {}).items():
+            self._sim.edit.set_degradation_order(self._id, m, c, n)
+        for leaf, value in (("rate.pre_exp_factor", pre_exp_factor), ("rate.activation_energy", activation_energy),
+                            ("activity_order", activity_order), ("basis", basis), ("rate.expression", expression)):
+            if value is not None:
+                self._sim[self._degradation_path(m, leaf)] = value
+        return m
+
+    def remove_degradation(self, mechanism: Any) -> "Adsorbent":
+        """Remove a mechanism (name or ID). IDs are not reused. *New in 0.20.*"""
+        self._sim.edit.remove_degradation(self._id, mechanism)
+        return self._fresh()
+
+    def rename_degradation(self, mechanism: Any, name: str) -> "Adsorbent":
+        """Rename a mechanism (name or ID). *New in 0.20.*"""
+        self._sim.edit.rename_degradation(self._id, mechanism, name)
+        return self._fresh()
+
+    def set_degradation_kind(self, mechanism: Any, kind: str) -> "Adsorbent":
+        """A new rate law; the shared values are kept. *New in 0.20.*"""
+        self._sim.edit.set_degradation_kind(self._id, mechanism, kind)
+        return self._fresh()
+
+    def set_degradation_target(self, mechanism: Any, target: str) -> "Adsorbent":
+        """``"*"`` or a component this adsorbent has an isotherm for. *New in 0.20.*"""
+        self._sim.edit.set_degradation_target(self._id, mechanism, target)
+        return self._fresh()
+
+    def set_degradation_order(self, mechanism: Any, component: str, order: Optional[float]) -> "Adsorbent":
+        """Add or set the order of a gas component; ``None`` erases it. *New in 0.20.*"""
+        if order is None:
+            self._sim.edit.remove_degradation_order(self._id, mechanism, component)
+        else:
+            self._sim.edit.set_degradation_order(self._id, mechanism, component, order)
+        return self._fresh()
+
+    def set_initial_activity(self, target: str, activity: Value) -> "Adsorbent":
+        """The activity of ``target`` (``"*"`` or a component) at the start of a run, in (0, 1]: a
+        number, a quantity or an expression. *New in 0.20.*"""
+        key = target if target == "*" else self._sim._component(target)
+        path = f"adsorbent[{self._id}].degradation.initial_activity[{key}]"
+        if isinstance(activity, (int, float)) and not isinstance(activity, bool):
+            self._sim.edit.set_initial_activity(self._id, key, float(activity))
+        else:
+            if path not in self._sim._index().by_path:
+                self._sim.edit.set_initial_activity(self._id, key, 1.0)
+            self._sim[path] = activity
+        return self._fresh()
+
+    def remove_initial_activity(self, target: str) -> "Adsorbent":
+        """Erase the initial activity of ``target`` (it is then fresh). *New in 0.20.*"""
+        self._sim.edit.remove_initial_activity(self._id, target)
+        return self._fresh()
+    # ---- end degradation (editing) ----
+
     def _header(self) -> str:
         return f"<{self._label} (id {self._id})>"
 
