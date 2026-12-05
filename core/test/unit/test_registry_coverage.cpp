@@ -171,6 +171,9 @@ const std::vector<Exception>& Exceptions() {
       {R"(.*/Reactions\[\]/Effectiveness/(Mode|Key_Component)$)", "effectiveness model and key reactant (build::SetEffectiveness)"},
       {R"(.*/Reactions\[\]/Stoichiometry\[\]/Component$)", "which components react (build::SetReactionStoichiometry)"},
       {R"(.*/Reactions\[\]/(Step_Scope|Steps\[\])$)", "the steps a reaction runs in (SetReactionStepScope, SetReactionStepActive)"},
+      {R"(.*/Degradation/Mechanisms\[\]/Target$)", "what a degradation mechanism lowers (SetDegradationTarget)"},
+      {R"(.*/Degradation/Mechanisms\[\]/Rate/ptr_wrapper/data/(Reversible|Equilibrium_Pre_Exponential_Factor|Equilibrium_Energy)$)",
+       "a degradation lhhw rate is irreversible: no equilibrium constant (DegradationChecks)"},
       {R"(.*/Reactions\[\]/Stoichiometry\[\]/Phase$)", "phase of a stoichiometry entry: only the gas phase exists"},
       {R"(^/simulation/Experimental_Data/.*)", "measured data series (sim.experimental_data: add, load_csv)"},
       {R"(^/simulation/Variable_Registry/Variables\[\]/(Description|UnitCategory)$)",
@@ -306,6 +309,35 @@ TEST(RegistryCoverage, EveryReactionValueHasAPath) {
   std::string report;
   for (const auto& p : missing) report += "  " + p + "\n";
   EXPECT_TRUE(missing.empty()) << missing.size() << " reaction leaves have no registry path:\n" << report;
+}
+
+// No example deck has a degradation block: one with a mechanism of every
+// degradation rate kind (a power law with an expression A and an order, an
+// LHHW one with two denominators and adsorption terms, a rate expression),
+// both bases and initial activities of the whole adsorbent and a component.
+TEST(RegistryCoverage, EveryDegradationValueHasAPath) {
+  UserData d;
+  for (const char* c : {"CarbonDioxide", "Nitrogen", "Oxygen"}) build::AddComponent(d, c);
+  const AdsorbentID ads = build::AddAdsorbent(d, "Amine");
+  const std::size_t power = build::AddDegradationMechanism(d, ads, "Oxidative", "CarbonDioxide", "power_law");
+  build::SetDegradationOrders(d, ads, power, {{"Oxygen", 1.0}});
+  auto& deg = d.adsorbent_directory.Get(ads).degradation_;
+  dynamic_cast<PowerLawRate&>(*deg.Find(power)->rate_).pre_exp_factor_.SetExpr("1364.97 / (0.21 * 1.01325)");
+  const std::size_t lhhw = build::AddDegradationMechanism(d, ads, "Site", "*", "lhhw");
+  build::SetDegradationOrders(d, ads, lhhw, {{"Oxygen", 0.5}});
+  std::string err;
+  size_t k = 0, j = 0;
+  ASSERT_TRUE(AddDegradationAdsorptionTerm(d, ads, lhhw, 1, j, err)) << err;
+  ASSERT_TRUE(AddDegradationDenominator(d, ads, lhhw, k, err)) << err;
+  ASSERT_TRUE(AddDegradationAdsorptionTerm(d, ads, lhhw, k, j, err)) << err;
+  const std::size_t expr = build::AddDegradationMechanism(d, ads, "Formula", "Nitrogen", "expression");
+  deg.Find(expr)->basis_ = RateBasis::Concentration;
+  build::SetInitialActivity(d, ads, "*", 0.95);
+  build::SetInitialActivity(d, ads, "CarbonDioxide", 0.9);
+  const std::set<std::string> missing = Uncovered(d);
+  std::string report;
+  for (const auto& p : missing) report += "  " + p + "\n";
+  EXPECT_TRUE(missing.empty()) << missing.size() << " degradation leaves have no registry path:\n" << report;
 }
 
 TEST(RegistryCoverage, EveryEditableValueOfEveryExampleDeckHasAPath) {
