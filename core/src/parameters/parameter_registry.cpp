@@ -1809,6 +1809,21 @@ namespace adsim {
       EmplaceInt("sensitivity.cycles", c, c, "cycles per run (0: the deck's)", study.policy.cycles);
     }
 
+    // Lifetime runs (solver/lifetime.h): lifetime.*. The horizon, the
+    // operating days and the replacement interval are cost.* paths.
+    void AddLifetime(LifetimeSettings& life) {
+      const std::string c = "lifetime";
+      EmplaceEnum("lifetime.replacement_rule", "", c, c, "sorbent replacement rule", life.replacement_rule,
+                  "interval,threshold,none");
+      Emplace("lifetime.capacity_threshold", "", c, c, "replacement threshold (bed-mean activity)", "-",
+              life.capacity_threshold, 0.3, 0.95);
+      EmplaceSetting("lifetime.max_activity_change", c, c, "largest activity change per epoch", "-",
+                     life.max_activity_change, 1e-3, 0.2);
+      EmplaceSetting("lifetime.max_epoch_years", c, c, "longest epoch (years of operation)", "-",
+                     life.max_epoch_years, 0.01, 5.0);
+      EmplaceEnum("lifetime.integrator", "", c, c, "epoch integrator", life.integrator, "explicit,heun");
+    }
+
     // ---- user variables --------------------------------------------------
     void AddUserVariables(UserVariableRegistry& registry) {
       for (auto& var : registry.GetAll()) {
@@ -1849,6 +1864,7 @@ namespace adsim {
     b.AddKpi(data_.kpi_config);
     b.AddCost(data_.cost_estimator, data_.adsorbent_directory);
     b.AddSensitivity(data_.sensitivity_study);
+    b.AddLifetime(data_.lifetime);
 
     // Paths are unique by construction once every owner has an ID; this guard
     // keeps Find well defined regardless (a repeat gets a " #n" suffix).

@@ -2838,3 +2838,215 @@ def _degradation(sim: Any, cycle: int = -1) -> DegradationResult:
     """``Simulation.degradation``: the engine result wrapped as a DegradationResult."""
     core = sim._sim
     return DegradationResult(core.degradation(cycle), core.positions, core.steps)
+
+
+# ---------------------------------------------------------------------------
+# Lifetime runs
+# ---------------------------------------------------------------------------
+
+_LIFETIME_KPI_FIELDS = ("purity", "recovery", "productivity_mass", "productivity_volume", "energy_consumption",
+                        "production_rate", "thermal_energy", "cooling_duty")
+
+
+def _clean(v: Any) -> Any:
+    """A JSON-ready value: NaN and infinities as None, NumPy values as Python ones."""
+    if isinstance(v, Mapping):
+        return {str(k): _clean(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_clean(x) for x in v]
+    if hasattr(v, "tolist"):
+        return _clean(v.tolist())
+    if isinstance(v, bool) or v is None or isinstance(v, str):
+        return v
+    if isinstance(v, int):
+        return v
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return v
+    return None if f != f or f in (float("inf"), float("-inf")) else f
+
+
+class LifetimeResult:
+    """A lifetime run (``Simulation.run_lifetime()``): the activity of each
+    degradation target advanced over the plant life between warm CSS solves,
+    with the degrading adsorbents replaced on the deck's rule.
+
+    Time is operating time in years (``cost.operating_days_per_year`` days a
+    year). Targets are named ``"<adsorbent>/<target>"``; the cells are the
+    absolute cell indices that hold the adsorbent (the first bed cell is 1).
+
+    * ``status``, ``message``, ``ok``, ``settings``, ``notes``, ``stats``
+      (lives simulated and copied, CSS solves and their cycles, rejected
+      epochs, wall time).
+    * ``epochs``: one dict per epoch (``t`` (start, end) [years], ``cycles``,
+      ``cycle_time``, ``life``, ``replacement_before``, ``copied``,
+      ``activity`` and ``activity_end`` per target, ``mean_activity``,
+      ``kpis`` (the CSS KPIs at the epoch start, KPIRecord objects),
+      ``loss_per_cycle``, ``start`` / ``end`` per-cycle totals and the
+      integrator's diagnostics).
+    * ``replacements``: one dict per replacement (``t``, ``life``,
+      ``mean_activity``, ``min_mean_activity``).
+    * ``kpis``: the lifetime totals (``productivity_life`` [kg/(kg s)],
+      ``energy_per_kg_life`` and ``thermal_per_kg_life`` [J/kg],
+      ``product_kg``, ``sorbent_used_kg``, ``replacements``,
+      ``mean_capacity_at_replacement``; ``"<component>.<name>"`` per tracked
+      component).
+
+    DataFrames (need pandas): ``activity`` (rows: the epoch boundaries in
+    years, columns: (target, cell); with ``target=`` one target's cells),
+    ``yearly`` (one row per year: product, energy and replacements, mean
+    activity per target) and ``epoch_table``. :meth:`as_dict` and
+    :meth:`to_json` give the results file of ``skarstrom lifetime --out``.
+    """
+
+    def __init__(self, raw: Mapping[str, Any], positions: Sequence[float] = ()):
+        self._raw = dict(raw)
+        self.status: str = str(raw["status"])
+        self.message: str = str(raw["message"])
+        self.settings: Dict[str, Any] = dict(raw["settings"])
+        self.targets: List[str] = list(raw["targets"])
+        self.components: List[str] = list(raw["components"])
+        self.cells: Dict[str, List[int]] = {k: [int(c) for c in v] for k, v in raw["cells"].items()}
+        self.epochs: List[Dict[str, Any]] = [dict(e) for e in raw["epochs"]]
+        self.replacements: List[Dict[str, Any]] = [dict(r) for r in raw["replacements"]]
+        self.kpis: Dict[str, float] = {k: float(v) for k, v in raw["kpis"].items()}
+        self.stats: Dict[str, Any] = dict(raw["stats"])
+        self.notes: List[str] = list(raw["notes"])
+        self._yearly = dict(raw["yearly"])
+        self._z = [float(v) for v in positions]
+
+    @property
+    def ok(self) -> bool:
+        return self.status == "completed"
+
+    def __repr__(self) -> str:
+        return (f"LifetimeResult(status={self.status!r}, epochs={len(self.epochs)}, "
+                f"replacements={len(self.replacements)}, css_solves={self.stats.get('css_solves')})")
+
+    def _target(self, target: Optional[str]) -> str:
+        if target is None:
+            if len(self.targets) != 1:
+                raise ValueError(f"name a target: one of {self.targets}")
+            return self.targets[0]
+        if target in self.targets:
+            return target
+        hits = [t for t in self.targets if t.split("/", 1)[-1] == target or t.split("/", 1)[0] == target]
+        if len(hits) == 1:
+            return hits[0]
+        raise ValueError(f"unknown or ambiguous target {target!r}: one of {self.targets}")
+
+    def activity(self, target: Optional[str] = None):
+        """The activity per cell at each epoch boundary: a DataFrame indexed by
+        the time in operating years (each epoch's start, then the last end;
+        a replacement shows the fresh fill at its time). With ``target`` (or a
+        deck with one target) the columns are the cells; otherwise a
+        (target, cell) MultiIndex."""
+        import pandas as pd
+
+        names = [self._target(target)] if (target is not None or len(self.targets) == 1) else list(self.targets)
+        rows, index = [], []
+        for e in self.epochs:
+            index.append(float(e["t"][0]))
+            rows.append({(n, c): float(v) for n in names for c, v in zip(self.cells.get(n, []), e["activity"].get(n, []))})
+        if self.epochs:
+            e = self.epochs[-1]
+            index.append(float(e["t"][1]))
+            rows.append({(n, c): float(v) for n in names for c, v in zip(self.cells.get(n, []), e["activity_end"].get(n, []))})
+        df = pd.DataFrame(rows, index=pd.Index(index, name="years"))
+        if len(names) == 1 and not df.empty:
+            df.columns = [c for (_, c) in df.columns]
+            df.columns.name = "cell"
+        return df
+
+    @property
+    def yearly(self):
+        """One row per year of operation: ``operating_years``, per tracked
+        component ``product_kg``, ``electrical_J`` and ``thermal_J`` (columns
+        ``"<name>"`` for the first component and ``"<component>.<name>"``),
+        ``replacements`` and the time-weighted bed-mean activity per target
+        (``"activity:<target>"``)."""
+        import pandas as pd
+
+        y = self._yearly
+        data: Dict[str, Any] = {"operating_years": list(y["operating_years"])}
+        for i, c in enumerate(self.components):
+            for name in ("product_kg", "electrical_J", "thermal_J"):
+                values = list(y[name].get(c, []))
+                data[f"{c}.{name}"] = values
+                if i == 0:
+                    data[name] = values
+        data["replacements"] = list(y["replacements"])
+        for t in self.targets:
+            data[f"activity:{t}"] = list(y["mean_activity"].get(t, []))
+        return pd.DataFrame(data, index=pd.Index(list(y["years"]), name="year"))
+
+    @property
+    def epoch_table(self):
+        """One row per epoch: ``t_start``, ``t_end``, ``cycles``, ``cycle_time``,
+        ``life``, ``replacement_before``, ``copied``, the bed-mean activity per
+        target at the start, and the integrator's diagnostics."""
+        import pandas as pd
+
+        rows = []
+        for e in self.epochs:
+            row = {"t_start": e["t"][0], "t_end": e["t"][1], "cycles": e["cycles"], "cycle_time": e["cycle_time"],
+                   "life": e["life"], "replacement_before": e["replacement_before"], "copied": e["copied"]}
+            for t, v in e["mean_activity"].items():
+                row[f"activity:{t}"] = v
+            for k in ("error_estimate", "rejections", "css_solves", "css_cycles", "css_reached", "wall_time_s"):
+                row[k] = e[k]
+            rows.append(row)
+        return pd.DataFrame(rows)
+
+    def as_dict(self) -> Dict[str, Any]:
+        """The JSON-ready results: ``{"lifetime": {settings, targets, cells,
+        epochs, replacements, yearly, kpis, stats, notes}}`` (NaN as None)."""
+
+        def kpi_dict(records: Sequence[Any]) -> Dict[str, Any]:
+            out: Dict[str, Any] = {}
+            for r in records:
+                out[r.component] = {"valid": bool(r.valid), **{f: _clean(getattr(r, f)) for f in _LIFETIME_KPI_FIELDS}}
+            return out
+
+        epochs = []
+        for e in self.epochs:
+            epochs.append({
+                "t": [e["t"][0], e["t"][1]], "life": e["life"], "cycles": e["cycles"], "cycle_time": e["cycle_time"],
+                "replacement_before": e["replacement_before"], "copied": e["copied"],
+                "activity": e["activity"], "activity_end": e["activity_end"], "mean_activity": e["mean_activity"],
+                "mean_activity_end": e["mean_activity_end"], "kpis": kpi_dict(e["kpis"]),
+                "loss_per_cycle": e["loss_per_cycle"], "per_cycle": {"start": e["start"], "end": e["end"]},
+                "error_estimate": e["error_estimate"], "rejections": e["rejections"], "css_solves": e["css_solves"],
+                "css_cycles": e["css_cycles"], "css_reached": e["css_reached"], "wall_time_s": e["wall_time_s"],
+            })
+        return _clean({"lifetime": {
+            "status": self.status, "message": self.message, "settings": self.settings, "targets": self.targets,
+            "components": self.components, "cells": self.cells, "epochs": epochs,
+            "replacements": self.replacements, "yearly": self._yearly, "kpis": self.kpis, "stats": self.stats,
+            "notes": self.notes,
+        }})
+
+    def to_json(self, path: Optional[str] = None, indent: int = 1) -> str:
+        """The results as JSON text (:meth:`as_dict`); written to ``path`` when given."""
+        import json
+
+        text = json.dumps(self.as_dict(), indent=indent)
+        if path is not None:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+        return text
+
+
+def _run_lifetime(sim: Any, replacement: Optional[str] = None, integrator: Optional[str] = None,
+                  progress: Optional[Callable[[Dict[str, Any]], Any]] = None, log_level: str = "low",
+                  on_message: Optional[Callable[[str, str], Any]] = None, **options: Any) -> LifetimeResult:
+    """``Simulation.run_lifetime``: the engine run wrapped as a LifetimeResult."""
+    core = sim._sim
+    opts: Dict[str, Any] = dict(options)
+    if replacement is not None:
+        opts["replacement"] = replacement
+    if integrator is not None:
+        opts["integrator"] = integrator
+    raw = core.run_lifetime(opts, progress, log_level, on_message)
+    return LifetimeResult(raw, core.positions)

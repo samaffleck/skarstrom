@@ -4,6 +4,7 @@
     skarstrom params deck.json [--all] [--search TEXT] [--json]
     skarstrom sensitivity deck.json [--input PATH=SPEC ...] [--output COMPONENT.KPI ...] [--method both]
     skarstrom calibrate deck.json --param PATH[:LO:HI[:log]] ... [--dataset NAME[:WEIGHT] ...] [--case OTHER.json ...]
+    skarstrom lifetime deck.json [--replacement RULE] [--set PATH=VALUE ...] [--out life.json] [--json]
     skarstrom examples [list] [--json]
     skarstrom examples run NAME [run options]
     skarstrom examples path NAME
@@ -849,6 +850,57 @@ def cmd_optimise(args: argparse.Namespace) -> int:
     return 0 if math.isfinite(result.cost) and result.cost < 1e10 else 1
 
 
+def cmd_lifetime(args: argparse.Namespace) -> int:
+    sim = Simulation.from_file(_resolve_deck(args.deck))
+    _apply_sets(sim, args.set or [])
+
+    def progress(p):
+        if not args.quiet:
+            print(f"\r  {p['t_years']:.3g} / {p['horizon_years']:.3g} years  epochs {p['epochs']}  "
+                  f"CSS solves {p['css_solves']}", end="", file=sys.stderr, flush=True)
+        return True
+
+    def on_message(level: str, text: str) -> None:
+        print(f"[{level}] {text}", file=sys.stderr)
+
+    try:
+        life = sim.run_lifetime(args.replacement, integrator=args.integrator, progress=progress,
+                                log_level=args.log or "low", on_message=on_message if args.log else None)
+    except KeyboardInterrupt:
+        if not args.quiet:
+            print("", file=sys.stderr)
+        print("skarstrom: interrupted", file=sys.stderr)
+        return 130
+    if not args.quiet:
+        print("", file=sys.stderr)
+    for note in life.notes:
+        print(f"skarstrom: lifetime: {note}", file=sys.stderr)
+    if args.out:
+        life.to_json(args.out)
+    if args.json:
+        d = life.as_dict()["lifetime"]
+        summary = {k: d[k] for k in ("status", "message", "settings", "targets", "components", "kpis", "stats",
+                                     "notes", "yearly")}
+        summary["replacements"] = d["replacements"]
+        summary["deck"] = args.deck
+        print(json.dumps(summary, indent=1))
+    else:
+        st = life.settings
+        print(f"{args.deck}: {life.status} ({life.message})")
+        print(f"  rule {st['rule']}, horizon {st['plant_life_years']:g} years, integrator {st['integrator']}")
+        for k in ("productivity_life", "energy_per_kg_life", "thermal_per_kg_life", "product_kg",
+                  "sorbent_used_kg", "replacements", "mean_capacity_at_replacement"):
+            if k in life.kpis:
+                print(f"  {k:30s} {life.kpis[k]:.6g}")
+        stats = life.stats
+        print(f"  {len(life.epochs)} epochs, {stats['css_solves']} CSS solves ({stats['css_cycles']} cycles), "
+              f"{stats['lives_simulated']} lives simulated, {stats['lives_copied']} copied, "
+              f"{stats['wall_time_s']:.1f} s")
+    if life.status == "cancelled":
+        return 130
+    return 0 if life.ok else 1
+
+
 def cmd_examples(args: argparse.Namespace) -> int:
     action = getattr(args, "action", None) or "list"
     if action == "list":
@@ -1024,6 +1076,20 @@ def build_parser() -> argparse.ArgumentParser:
     o.add_argument("--json", action="store_true", help="print the result as JSON")
     o.add_argument("-q", "--quiet", action="store_true", help="no progress line")
     o.set_defaults(func=cmd_optimise)
+
+    lt = sub.add_parser("lifetime", help="advance the sorbent's activity over the plant life (degradation "
+                                         "mechanisms), with sorbent replacement")
+    lt.add_argument("deck", help="deck file (or the name of a shipped example)")
+    lt.add_argument("--replacement", choices=["interval", "threshold", "none"],
+                    help="override the deck's replacement rule (lifetime.replacement_rule)")
+    lt.add_argument("--integrator", choices=["heun", "explicit"], help="override lifetime.integrator")
+    lt.add_argument("--set", action="append", metavar="PATH=VALUE",
+                    help="set a parameter before the run (repeatable), e.g. cost.plant_life_years=10")
+    lt.add_argument("--out", metavar="FILE", help="write the full lifetime result as JSON")
+    lt.add_argument("--json", action="store_true", help="print the summary (KPIs, yearly table) as JSON")
+    lt.add_argument("--log", choices=["low", "medium", "high"], help="print solver messages to stderr")
+    lt.add_argument("-q", "--quiet", action="store_true", help="no progress line")
+    lt.set_defaults(func=cmd_lifetime)
 
     e = sub.add_parser("examples", help="list, run or copy the example decks shipped with the package")
     e.add_argument("--json", action="store_true", help="list as JSON (name, family, path)")

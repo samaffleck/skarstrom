@@ -40,6 +40,7 @@
 #include "adsim/solver/cyclic_steady_state.h"
 #include "adsim/solver/degradation_fit.h"
 #include "adsim/solver/isotherm_fit.h"
+#include "adsim/solver/lifetime.h"
 #include "adsim/solver/optimisation.h"
 #include "adsim/solver/outlet_condensation.h"
 #include "adsim/solver/parameterisation.h"
@@ -3034,4 +3035,228 @@ PYBIND11_MODULE(_core, m) {
     m.def("degradation_variables", &adsim::DegradationVariableNames);
   }
   // ---- end degradation (per-cycle results) ----
+  // ---- lifetime ----
+  // Simulation.run_lifetime(options): the lifetime driver (adsim/solver/lifetime.h)
+  // in chunks with the GIL released; Ctrl-C (or a progress callback that
+  // returns False) cancels. Returns the result as plain dicts and arrays.
+  {
+    auto sim_cls = py::reinterpret_borrow<py::class_<adsim::Simulation>>(m.attr("Simulation"));
+    sim_cls.def("run_lifetime", [](adsim::Simulation& s, py::dict options, py::object progress,
+                                   const std::string& log_level, py::object on_message) {
+      adsim::LifetimeOptions opt;
+      auto has = [&](const char* k) { return options.contains(k) && !options[k].is_none(); };
+      if (has("replacement")) {
+        const std::string r = options["replacement"].cast<std::string>();
+        if (r == "interval") opt.replacement_rule = adsim::LifetimeReplacementRule::Interval;
+        else if (r == "threshold") opt.replacement_rule = adsim::LifetimeReplacementRule::Threshold;
+        else if (r == "none") opt.replacement_rule = adsim::LifetimeReplacementRule::None;
+        else throw py::value_error("unknown replacement rule '" + r + "'; one of: interval, threshold, none");
+      }
+      if (has("integrator")) {
+        const std::string r = options["integrator"].cast<std::string>();
+        if (r == "explicit") opt.integrator = adsim::LifetimeIntegrator::Explicit;
+        else if (r == "heun") opt.integrator = adsim::LifetimeIntegrator::Heun;
+        else throw py::value_error("unknown integrator '" + r + "'; one of: explicit, heun");
+      }
+      if (has("fixed_cycles")) opt.fixed_cycles = options["fixed_cycles"].cast<long>();
+      if (has("reuse_lives")) opt.reuse_lives = options["reuse_lives"].cast<bool>();
+      if (has("max_epochs")) opt.max_epochs = options["max_epochs"].cast<int>();
+      opt.log_level = ParseLogLevel(log_level);
+      std::optional<py::error_already_set> pending;
+      if (!on_message.is_none()) {
+        opt.on_message = [&](adsim::LogLevel level, const std::string& msg) {
+          py::gil_scoped_acquire gil;
+          if (pending) return;
+          try {
+            on_message(LogLevelName(level), msg);
+          } catch (py::error_already_set& e) {
+            pending.emplace(std::move(e));
+          }
+        };
+      }
+      adsim::Lifetime life(s, opt);
+      bool cancelled = false;
+      bool started;
+      {
+        py::gil_scoped_release release;
+        started = life.Start();
+      }
+      while (started) {
+        adsim::RunStatus st;
+        {
+          py::gil_scoped_release release;
+          st = life.Advance(200);
+        }
+        if (pending || PyErr_CheckSignals() != 0) {
+          if (!pending) pending.emplace();
+          cancelled = true;
+        } else if (!progress.is_none()) {
+          try {
+            py::dict p;
+            p["t_years"] = life.Result().epochs.empty() ? 0.0 : life.Result().epochs.back().t_end_years;
+            p["horizon_years"] = life.Result().horizon_years;
+            p["epochs"] = life.Result().epochs.size();
+            p["css_solves"] = life.Result().css_solves;
+            p["fraction"] = life.ProgressPercent() / 100.0;
+            py::object r = progress(p);
+            if (!r.is_none() && !r.cast<bool>()) cancelled = true;
+          } catch (py::error_already_set& e) {
+            pending.emplace(std::move(e));
+            cancelled = true;
+          }
+        }
+        if (cancelled) {
+          py::gil_scoped_release release;
+          life.Stop();
+          break;
+        }
+        if (st != adsim::RunStatus::Running) break;
+      }
+      if (pending) throw std::move(*pending);
+
+      const adsim::LifetimeResult& r = life.Result();
+      const std::vector<std::string> steps = s.StepNames();
+      // Per target label: the packed cells (solid mass > 0).
+      std::map<std::string, std::vector<std::size_t>> cells;
+      auto packed = [&](const std::string& label, const std::vector<double>& v) {
+        std::vector<double> out;
+        for (std::size_t j : cells[label])
+          if (j < v.size()) out.push_back(v[j]);
+        return ToArray(out);
+      };
+      for (const auto& e : r.epochs) {
+        for (const auto& t : e.loss.targets) {
+          const std::string label = (t.adsorbent_label.empty() ? std::to_string(t.adsorbent) : t.adsorbent_label) +
+                                    "/" + t.target;
+          if (cells.count(label)) continue;
+          for (std::size_t j = 0; j < t.solid_mass.size(); ++j)
+            if (t.solid_mass[j] > 0.0) cells[label].push_back(j);
+        }
+      }
+      auto activity_dict = [&](const adsim::ActivityProfile& a) {
+        py::dict d;
+        for (const auto& [label, key] : r.target_keys) {
+          const auto it = a.find(key.first);
+          if (it == a.end()) continue;
+          const auto t2 = it->second.find(key.second);
+          if (t2 == it->second.end()) continue;
+          d[py::str(label)] = packed(label, t2->second);
+        }
+        return d;
+      };
+      auto string_map = [](const std::map<std::string, double>& m2) {
+        py::dict d;
+        for (const auto& [k, v] : m2) d[py::str(k)] = v;
+        return d;
+      };
+      auto totals = [&](const adsim::LifetimeCycleTotals& t) {
+        py::dict d;
+        d["cycle_time"] = t.cycle_time;
+        d["product_kg"] = string_map(t.product_kg);
+        d["electrical_J"] = string_map(t.electrical_J);
+        d["thermal_J"] = string_map(t.thermal_J);
+        return d;
+      };
+      py::list epochs;
+      for (const auto& e : r.epochs) {
+        py::dict d;
+        d["life"] = e.life;
+        d["t"] = py::make_tuple(e.t_start_years, e.t_end_years);
+        d["cycle_start"] = e.cycle_start;
+        d["cycles"] = e.cycles;
+        d["cycle_time"] = e.cycle_time;
+        d["replacement_before"] = e.replacement_before;
+        d["copied"] = e.copied;
+        d["activity"] = activity_dict(e.activity);
+        d["activity_end"] = activity_dict(e.activity_end);
+        d["mean_activity"] = string_map(e.mean_activity);
+        d["mean_activity_end"] = string_map(e.mean_activity_end);
+        d["kpis"] = py::cast(e.kpis);
+        py::dict loss;
+        for (const auto& t : e.loss.targets) {
+          const std::string label = (t.adsorbent_label.empty() ? std::to_string(t.adsorbent) : t.adsorbent_label) +
+                                    "/" + t.target;
+          py::dict l;
+          l["mean"] = t.mean_loss;
+          py::dict by_step;
+          for (std::size_t k = 0; k < t.mean_loss_by_step.size(); ++k)
+            by_step[py::str(k < steps.size() ? steps[k] : std::to_string(k))] = t.mean_loss_by_step[k];
+          l["by_step"] = by_step;
+          l["by_mechanism"] = string_map(t.loss_by_mechanism);
+          l["per_cell"] = packed(label, t.loss_per_cell);
+          loss[py::str(label)] = l;
+        }
+        d["loss_per_cycle"] = loss;
+        d["start"] = totals(e.start);
+        d["end"] = totals(e.end);
+        d["error_estimate"] = e.error_estimate;
+        d["rejections"] = e.rejections;
+        d["css_solves"] = e.css_solves;
+        d["css_cycles"] = e.css_cycles;
+        d["css_reached"] = e.css_reached;
+        d["wall_time_s"] = e.wall_time_s;
+        epochs.append(d);
+      }
+      py::list replacements;
+      for (const auto& x : r.replacements) {
+        py::dict d;
+        d["t"] = x.t_years;
+        d["life"] = x.life;
+        d["mean_activity"] = string_map(x.mean_activity);
+        d["min_mean_activity"] = x.min_mean_activity;
+        d["copied"] = x.copied;
+        replacements.append(d);
+      }
+      auto series = [](const std::map<std::string, std::vector<double>>& m2) {
+        py::dict d;
+        for (const auto& [k, v] : m2) d[py::str(k)] = ToArray(v);
+        return d;
+      };
+      py::dict yearly;
+      yearly["years"] = r.yearly.years;
+      yearly["operating_years"] = ToArray(r.yearly.operating_years);
+      yearly["product_kg"] = series(r.yearly.product_kg);
+      yearly["electrical_J"] = series(r.yearly.electrical_J);
+      yearly["thermal_J"] = series(r.yearly.thermal_J);
+      yearly["replacements"] = r.yearly.replacements;
+      yearly["mean_activity"] = series(r.yearly.mean_activity);
+      py::dict settings;
+      settings["rule"] = adsim::LifetimeReplacementRuleName(r.settings.replacement_rule);
+      settings["interval_years"] = r.interval_years;
+      settings["capacity_threshold"] = r.settings.capacity_threshold;
+      settings["max_activity_change"] = r.settings.max_activity_change;
+      settings["max_epoch_years"] = r.settings.max_epoch_years;
+      settings["integrator"] = adsim::LifetimeIntegratorName(r.settings.integrator);
+      settings["plant_life_years"] = r.horizon_years;
+      settings["operating_seconds_per_year"] = r.operating_seconds_per_year;
+      py::dict cell_dict;
+      for (const auto& [label, v] : cells) cell_dict[py::str(label)] = v;
+      py::dict stats;
+      stats["lives_simulated"] = r.lives_simulated;
+      stats["lives_copied"] = r.lives_copied;
+      stats["css_solves"] = r.css_solves;
+      stats["css_cycles"] = r.css_cycles;
+      stats["rejected_epochs"] = r.rejected_epochs;
+      stats["wall_time_s"] = r.wall_time_s;
+      py::dict out;
+      out["status"] = adsim::RunStatusName(r.status);
+      out["message"] = r.message;
+      out["settings"] = settings;
+      out["targets"] = r.targets;
+      out["components"] = r.components;
+      out["cells"] = cell_dict;
+      out["epochs"] = epochs;
+      out["replacements"] = replacements;
+      out["yearly"] = yearly;
+      out["kpis"] = string_map(r.kpis);
+      out["stats"] = stats;
+      out["notes"] = r.notes;
+      return out;
+    }, py::arg("options") = py::dict(), py::arg("progress") = py::none(), py::arg("log_level") = "low",
+       py::arg("on_message") = py::none(),
+       "The lifetime run (adsim/solver/lifetime.h) with the deck's lifetime settings; options: replacement, "
+       "integrator, fixed_cycles, reuse_lives, max_epochs. Returns plain dicts; skarstrom.model.LifetimeResult "
+       "wraps them.");
+  }
+  // ---- end lifetime ----
 }
