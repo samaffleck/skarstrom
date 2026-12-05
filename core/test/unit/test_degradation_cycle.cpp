@@ -279,6 +279,7 @@ TEST(DegradationCycle, ConstantStateLossIsRateTimesTime) {
     sim.SetParameterText(s + "y[CarbonDioxide]", "0");
     sim.SetParameterText(s + "y[Oxygen]", "0.21");
     sim.SetParameterText(s + "y[Nitrogen]", "0.79");
+    sim.SetParameterText(s + "velocity", "1e-6");  // no pressure drop: the bed stays at 1.01325 bar
   }
   sim.SetParameterText("initial.y[Oxygen]", "0.21");
   sim.SetParameterText("initial.y[Nitrogen]", "0.79");
@@ -312,6 +313,7 @@ TEST(DegradationCycle, WorkedCaseRateAt85C) {
     sim.SetParameterText(s + "y[CarbonDioxide]", "0");
     sim.SetParameterText(s + "y[Oxygen]", "0.21");
     sim.SetParameterText(s + "y[Nitrogen]", "0.79");
+    sim.SetParameterText(s + "velocity", "1e-6");  // no pressure drop: the bed stays at 1.01325 bar
   }
   sim.SetParameterText("initial.y[Oxygen]", "0.21");
   sim.SetParameterText("initial.y[Nitrogen]", "0.79");
