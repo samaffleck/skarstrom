@@ -5,7 +5,7 @@
 
 # Validation
 
-Skarstrom is checked against published adsorption studies by automated tests. Every comparison on this page is produced by a test in [`core/test/papers/`](https://github.com/samaffleck/skarstrom/tree/main/core/test/papers) that runs the bundled input deck, computes an explicit error metric against numbers transcribed from the paper (`reference_values.csv` in each paper folder) or digitised from its figures (`core/data/`), and writes the result to a machine-readable summary. This page is generated from that summary — it is never edited by hand.
+Skarstrom is checked against published adsorption studies by automated tests. Every comparison on this page is produced by a test in [`core/test/papers/`](https://github.com/samaffleck/skarstrom/tree/main/core/test/papers) that runs the bundled input deck, computes an explicit error metric against numbers transcribed from the paper (`reference_values.csv` in each paper folder) or digitised from its figures (`core/data/`), and writes the result to a machine-readable summary. This page is generated from that summary — it is never edited by hand. The simulated curves next to the published figures are on [Reproduced Figures](validation-figures.md).
 
 **How to read the tables.**
 
@@ -16,7 +16,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 
 ## Summary
 
-96 cases from 18 publications; 336 asserted comparisons (0 outside their recorded tolerance) and 168 informational ones. Summary generated on 2026-12-02.
+96 cases from 18 publications; 367 asserted comparisons (0 outside their recorded tolerance) and 168 informational ones. Summary generated on 2026-12-05.
 
 | Publication | Cases | Against | Comparisons | Median error | Worst error |
 |---|---|---|---|---|---|
@@ -27,10 +27,10 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 | [Nguyen et al. (2022)](#nguyen-2022) | 6 | experiment, paper model | 33 | 9.71 % (NRMSE)<br/>4.1 % (rel. error)<br/>1.72 K (RMSE) | 21.2 % (NRMSE)<br/>9.62 % (rel. error)<br/>6.6 K (RMSE) |
 | [Nguyen et al. (2023)](#nguyen-2023) | 10 | experiment, paper model | 60 | 2.08 pp (abs. error)<br/>8.77 % (rel. error) | 8.04 pp (abs. error)<br/>15.6 % (rel. error) |
 | [Nguyen et al. (2025)](#nguyen-2024) | 2 | experiment | 2 | 0.947 pp (abs. error)<br/>1.42 % (rel. error) | 0.947 pp (abs. error)<br/>1.42 % (rel. error) |
-| [Estupiñan Perez et al. (2019)](#perez-2019) | 6 | experiment, paper model | 24 | 1.74 pp (abs. error) | 6.21 pp (abs. error) |
-| [Streb & Mazzotti (2021)](#streb-2021) | 18 | experiment | 47 | 10.5 % (NRMSE)<br/>0.691 % (rel. error)<br/>7.37 K (RMSE) | 31.2 % (NRMSE)<br/>4.7 % (rel. error)<br/>11.4 K (RMSE) |
+| [Estupiñan Perez et al. (2019)](#perez-2019) | 6 | experiment, paper model | 40 | 1.55 pp (abs. error)<br/>5.06 K (RMSE)<br/>10.7 % (NRMSE) | 6.82 pp (abs. error)<br/>7.08 K (RMSE)<br/>90.4 % (NRMSE) |
+| [Streb & Mazzotti (2021)](#streb-2021) | 18 | experiment | 47 | 4.46 % (NRMSE)<br/>0.0481 % (rel. error)<br/>8.54 K (RMSE) | 50 % (NRMSE)<br/>15.6 % (rel. error)<br/>16.6 K (RMSE) |
 | [Vysyaraju et al. (2024)](#vysyarajua-2024) | 3 | experiment, isotherm (derived), paper model | 7 | 1.89 % (rel. error)<br/>0.223 K (abs. error)<br/>1.95 pp (abs. error) | 3.92 % (rel. error)<br/>0.223 K (abs. error)<br/>32.5 pp (abs. error) |
-| [Ward & Pini (2022)](#ward-2022) | 3 | experiment | 9 | 2.76 % (NRMSE)<br/>0.0205 % (rel. error)<br/>0.675 K (RMSE) | 3.88 % (NRMSE)<br/>0.402 % (rel. error)<br/>1.4 K (RMSE) |
+| [Ward & Pini (2022)](#ward-2022) | 3 | experiment, paper model | 24 | 18.8 % (NRMSE)<br/>1.93 % (rel. error)<br/>0.478 K (RMSE) | 38.4 % (NRMSE)<br/>5.93 % (rel. error)<br/>1 K (RMSE) |
 | [Ward & Pini (2022), PVSA](#ward-pini-2022) | 10 | paper model | 28 | 0.759 pp (abs. error)<br/>1.37 % (rel. error) | 3.58 pp (abs. error)<br/>3.9 % (rel. error) |
 | [Ward & Pini (2024)](#ward-pini-2024) | 1 | paper model | 3 | 0.704 pp (abs. error)<br/>3.79 % (rel. error) | 1.14 pp (abs. error)<br/>3.79 % (rel. error) |
 | [Halabi (2011)](#halabi-2011) | 2 | paper model | 15 | 0.61 pp (abs. error) | 1.95 pp (abs. error) |
@@ -435,47 +435,78 @@ L. Estupiñan Perez, P. Sarkar, A. Rajendran, Experimental validation of multi-o
 
 | Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
 |---|---|---|---|---|---|---|---|
-| ConfigA | CO2 purity vs experiment | experiment | 99.53 % | 99.7 % | 0.17 pp abs. error | 0.3 pp | Table 3, 4-step, Experiment A, Experimental Purity |
-| ConfigA | CO2 recovery vs experiment | experiment | 59.73 % | 58.7 % | 1.03 pp abs. error | 1.5 pp | Table 3, 4-step, Experiment A, Experimental Recovery |
-| ConfigA | CO2 purity vs paper model | paper model | 99.53 % | 99.3 % | 0.23 pp abs. error | 0.3 pp | Table 3, 4-step, Experiment A, Model Purity |
-| ConfigA | CO2 recovery vs paper model | paper model | 59.73 % | 60 % | 0.27 pp abs. error | 0.43 pp | Table 3, 4-step, Experiment A, Model Recovery |
-| ConfigB | CO2 purity vs experiment | experiment | 96.94 % | 96.1 % | 0.841 pp abs. error | 0.9 pp | Table 3, 4-step, Experiment B, Experimental Purity |
-| ConfigB | CO2 recovery vs experiment | experiment | 61.75 % | 61.8 % | 0.0479 pp abs. error | 0.3 pp | Table 3, 4-step, Experiment B, Experimental Recovery |
-| ConfigB | CO2 purity vs paper model | paper model | 96.94 % | 95.2 % | 1.74 pp abs. error | 1.8 pp | Table 3, 4-step, Experiment B, Model Purity |
-| ConfigB | CO2 recovery vs paper model | paper model | 61.75 % | 64.1 % | 2.35 pp abs. error | 4.3 pp | Table 3, 4-step, Experiment B, Model Recovery |
-| ConfigC1 | CO2 purity vs experiment | experiment | 88.36 % | 88.1 % | 0.261 pp abs. error | 0.4 pp | Table 3, 4-step, Experiment C1, Experimental Purity |
-| ConfigC1 | CO2 recovery vs experiment | experiment | 61.99 % | 64.6 % | 2.61 pp abs. error | 2.9 pp | Table 3, 4-step, Experiment C1, Experimental Recovery |
-| ConfigC1 | CO2 purity vs paper model | paper model | 88.36 % | 83.4 % | 4.96 pp abs. error | 5.1 pp | Table 3, 4-step, Experiment C1/C2, Model Purity |
-| ConfigC1 | CO2 recovery vs paper model | paper model | 61.99 % | 68.2 % | 6.21 pp abs. error | 9.7 pp | Table 3, 4-step, Experiment C1/C2, Model Recovery |
-| ConfigC1 | CO2 purity vs repeat experiment C2 | experiment | 88.36 % | 86.9 % | 1.46 pp abs. error | info | Table 3, 4-step, Experiment C2, Experimental Purity |
-| ConfigC1 | CO2 recovery vs repeat experiment C2 | experiment | 61.99 % | 71.9 % | 9.91 pp abs. error | info | Table 3, 4-step, Experiment C2, Experimental Recovery |
-| ConfigD1 | CO2 purity vs experiment | experiment | 94.07 % | 97.1 % | 3.03 pp abs. error | 3.9 pp | Table 3, LPP, Experiment D1, Experimental Purity |
-| ConfigD1 | CO2 recovery vs experiment | experiment | 88.84 % | 86.1 % | 2.74 pp abs. error | 4.5 pp | Table 3, LPP, Experiment D1, Experimental Recovery |
-| ConfigD1 | CO2 purity vs paper model | paper model | 94.07 % | 96.1 % | 2.03 pp abs. error | 2.7 pp | Table 3, LPP, Experiment D1/D2, Model Purity |
-| ConfigD1 | CO2 recovery vs paper model | paper model | 88.84 % | 86.8 % | 2.04 pp abs. error | 3.7 pp | Table 3, LPP, Experiment D1/D2, Model Recovery |
-| ConfigD1 | CO2 purity vs repeat experiment D2 | experiment | 94.07 % | 94.5 % | 0.43 pp abs. error | info | Table 3, LPP, Experiment D2, Experimental Purity |
-| ConfigD1 | CO2 recovery vs repeat experiment D2 | experiment | 88.84 % | 83.4 % | 5.44 pp abs. error | info | Table 3, LPP, Experiment D2, Experimental Recovery |
-| ConfigE | CO2 purity vs experiment | experiment | 87.26 % | 88.5 % | 1.24 pp abs. error | 2.1 pp | Table 3, LPP, Experiment E, Experimental Purity |
-| ConfigE | CO2 recovery vs experiment | experiment | 93.25 % | 91.7 % | 1.55 pp abs. error | 3.2 pp | Table 3, LPP, Experiment E, Experimental Recovery |
-| ConfigE | CO2 purity vs paper model | paper model | 87.26 % | 90.4 % | 3.14 pp abs. error | 4.3 pp | Table 3, LPP, Experiment E, Model Purity |
-| ConfigE | CO2 recovery vs paper model | paper model | 93.25 % | 91.1 % | 2.15 pp abs. error | 4 pp | Table 3, LPP, Experiment E, Model Recovery |
-| ConfigF | CO2 purity vs experiment | experiment | 76.96 % | 77.7 % | 0.741 pp abs. error | 2.6 pp | Table 3, LPP, Experiment F, Experimental Purity |
-| ConfigF | CO2 recovery vs experiment | experiment | 96.59 % | 95.6 % | 0.986 pp abs. error | 2.6 pp | Table 3, LPP, Experiment F, Experimental Recovery |
-| ConfigF | CO2 purity vs paper model | paper model | 76.96 % | 79.9 % | 2.94 pp abs. error | 4.4 pp | Table 3, LPP, Experiment F, Model Purity |
-| ConfigF | CO2 recovery vs paper model | paper model | 96.59 % | 94.6 % | 1.99 pp abs. error | 3.8 pp | Table 3, LPP, Experiment F, Model Recovery |
+| ConfigA | CO2 purity vs experiment | experiment | 99.38 % | 99.7 % | 0.32 pp abs. error | 0.42 pp | Table 3, 4-step, Experiment A, Experimental Purity |
+| ConfigA | CO2 recovery vs experiment | experiment | 59.63 % | 58.7 % | 0.935 pp abs. error | 1.1 pp | Table 3, 4-step, Experiment A, Experimental Recovery |
+| ConfigA | CO2 purity vs paper model | paper model | 99.38 % | 99.3 % | 0.0802 pp abs. error | 0.19 pp | Table 3, 4-step, Experiment A, Model Purity |
+| ConfigA | CO2 recovery vs paper model | paper model | 59.63 % | 60 % | 0.365 pp abs. error | 0.47 pp | Table 3, 4-step, Experiment A, Model Recovery |
+| ConfigB | CO2 purity vs experiment | experiment | 96.75 % | 96.1 % | 0.647 pp abs. error | 0.75 pp | Table 3, 4-step, Experiment B, Experimental Purity |
+| ConfigB | CO2 recovery vs experiment | experiment | 61.33 % | 61.8 % | 0.473 pp abs. error | 0.58 pp | Table 3, 4-step, Experiment B, Experimental Recovery |
+| ConfigB | CO2 purity vs paper model | paper model | 96.75 % | 95.2 % | 1.55 pp abs. error | 1.8 pp | Table 3, 4-step, Experiment B, Model Purity |
+| ConfigB | CO2 recovery vs paper model | paper model | 61.33 % | 64.1 % | 2.77 pp abs. error | 3.1 pp | Table 3, 4-step, Experiment B, Model Recovery |
+| ConfigC1 | thermocouples T1-T3 vs experiment (pooled) | experiment | curve | digitised data | 7.08 K RMSE | 7.8 K | Fig. 6 (measured symbols, digitised) |
+| ConfigC1 | pressure over one cycle vs experiment | experiment | curve | digitised data | 2.45 kPa RMSE | 2.7 kPa | Fig. 6 (measured symbols, digitised) |
+| ConfigC1 | outlet y_CO2, adsorption vs experiment | experiment | curve | digitised data | 8.1 % NRMSE | 44 % | Fig. 6 (measured symbols, digitised) |
+| ConfigC1 | outlet flow, adsorption vs experiment | experiment | curve | digitised data | 3.83 % NRMSE | 100 % | Fig. 6 (measured symbols, digitised) |
+| ConfigC1 | outlet y_CO2, blowdown vs experiment | experiment | curve | digitised data | 39.6 % NRMSE | 44 % | Fig. 6 (measured symbols, digitised) |
+| ConfigC1 | outlet flow, blowdown vs experiment | experiment | curve | digitised data | 90.4 % NRMSE | 100 % | Fig. 6 (measured symbols, digitised) |
+| ConfigC1 | outlet y_CO2, evacuation vs experiment | experiment | curve | digitised data | 6.16 % NRMSE | 6.8 % | Fig. 6 (measured symbols, digitised) |
+| ConfigC1 | outlet flow, evacuation vs experiment | experiment | curve | digitised data | 9.12 % NRMSE | 100 % | Fig. 6 (measured symbols, digitised) |
+| ConfigC1 | CO2 purity vs experiment | experiment | 88.05 % | 88.1 % | 0.0545 pp abs. error | 0.16 pp | Table 3, 4-step, Experiment C1, Experimental Purity |
+| ConfigC1 | CO2 recovery vs experiment | experiment | 61.38 % | 64.6 % | 3.22 pp abs. error | 3.6 pp | Table 3, 4-step, Experiment C1, Experimental Recovery |
+| ConfigC1 | CO2 purity vs paper model | paper model | 88.05 % | 83.4 % | 4.65 pp abs. error | 5.2 pp | Table 3, 4-step, Experiment C1/C2, Model Purity |
+| ConfigC1 | CO2 recovery vs paper model | paper model | 61.38 % | 68.2 % | 6.82 pp abs. error | 7.6 pp | Table 3, 4-step, Experiment C1/C2, Model Recovery |
+| ConfigC1 | CO2 purity vs repeat experiment C2 | experiment | 88.05 % | 86.9 % | 1.15 pp abs. error | info | Table 3, 4-step, Experiment C2, Experimental Purity |
+| ConfigC1 | CO2 recovery vs repeat experiment C2 | experiment | 61.38 % | 71.9 % | 10.5 pp abs. error | info | Table 3, 4-step, Experiment C2, Experimental Recovery |
+| ConfigD1 | thermocouples T1-T3 vs experiment (pooled) | experiment | curve | digitised data | 5.06 K RMSE | 5.6 K | Fig. 7 (measured symbols, digitised) |
+| ConfigD1 | pressure over one cycle vs experiment | experiment | curve | digitised data | 5.96 kPa RMSE | 6.6 kPa | Fig. 7 (measured symbols, digitised) |
+| ConfigD1 | outlet y_CO2, adsorption vs experiment | experiment | curve | digitised data | 9.04 % NRMSE | 13 % | Fig. 7 (measured symbols, digitised) |
+| ConfigD1 | outlet flow, adsorption vs experiment | experiment | curve | digitised data | 24.4 % NRMSE | 81 % | Fig. 7 (measured symbols, digitised) |
+| ConfigD1 | outlet y_CO2, blowdown vs experiment | experiment | curve | digitised data | 11.1 % NRMSE | 13 % | Fig. 7 (measured symbols, digitised) |
+| ConfigD1 | outlet flow, blowdown vs experiment | experiment | curve | digitised data | 73 % NRMSE | 81 % | Fig. 7 (measured symbols, digitised) |
+| ConfigD1 | outlet y_CO2, evacuation vs experiment | experiment | curve | digitised data | 16.7 % NRMSE | 19 % | Fig. 7 (measured symbols, digitised) |
+| ConfigD1 | outlet flow, evacuation vs experiment | experiment | curve | digitised data | 10.7 % NRMSE | 81 % | Fig. 7 (measured symbols, digitised) |
+| ConfigD1 | CO2 purity vs experiment | experiment | 94.31 % | 97.1 % | 2.79 pp abs. error | 3.1 pp | Table 3, LPP, Experiment D1, Experimental Purity |
+| ConfigD1 | CO2 recovery vs experiment | experiment | 88.62 % | 86.1 % | 2.52 pp abs. error | 2.8 pp | Table 3, LPP, Experiment D1, Experimental Recovery |
+| ConfigD1 | CO2 purity vs paper model | paper model | 94.31 % | 96.1 % | 1.79 pp abs. error | 2 pp | Table 3, LPP, Experiment D1/D2, Model Purity |
+| ConfigD1 | CO2 recovery vs paper model | paper model | 88.62 % | 86.8 % | 1.82 pp abs. error | 2.1 pp | Table 3, LPP, Experiment D1/D2, Model Recovery |
+| ConfigD1 | CO2 purity vs repeat experiment D2 | experiment | 94.31 % | 94.5 % | 0.193 pp abs. error | info | Table 3, LPP, Experiment D2, Experimental Purity |
+| ConfigD1 | CO2 recovery vs repeat experiment D2 | experiment | 88.62 % | 83.4 % | 5.22 pp abs. error | info | Table 3, LPP, Experiment D2, Experimental Recovery |
+| ConfigE | CO2 purity vs experiment | experiment | 87.81 % | 88.5 % | 0.695 pp abs. error | 0.8 pp | Table 3, LPP, Experiment E, Experimental Purity |
+| ConfigE | CO2 recovery vs experiment | experiment | 92.88 % | 91.7 % | 1.18 pp abs. error | 1.3 pp | Table 3, LPP, Experiment E, Experimental Recovery |
+| ConfigE | CO2 purity vs paper model | paper model | 87.81 % | 90.4 % | 2.59 pp abs. error | 2.9 pp | Table 3, LPP, Experiment E, Model Purity |
+| ConfigE | CO2 recovery vs paper model | paper model | 92.88 % | 91.1 % | 1.78 pp abs. error | 2 pp | Table 3, LPP, Experiment E, Model Recovery |
+| ConfigF | CO2 purity vs experiment | experiment | 77.94 % | 77.7 % | 0.242 pp abs. error | 0.35 pp | Table 3, LPP, Experiment F, Experimental Purity |
+| ConfigF | CO2 recovery vs experiment | experiment | 96.15 % | 95.6 % | 0.554 pp abs. error | 0.66 pp | Table 3, LPP, Experiment F, Experimental Recovery |
+| ConfigF | CO2 purity vs paper model | paper model | 77.94 % | 79.9 % | 1.96 pp abs. error | 2.2 pp | Table 3, LPP, Experiment F, Model Purity |
+| ConfigF | CO2 recovery vs paper model | paper model | 96.15 % | 94.6 % | 1.55 pp abs. error | 1.8 pp | Table 3, LPP, Experiment F, Model Recovery |
 
 ??? note "Notes on these comparisons"
 
     - measured at CSS
     - paper's detailed model
+    - RMSE pooled over 741 points over the whole run, both from a bed full of N2
+    - column pressure at mid-length; the transducer position is not printed; RMSE over 74 digitised points
+    - RMSE over 38 digitised points; normalised by 0.15 -
+    - flow at 1 bar and 25 C (the paper's reference state is not printed); normalised by the measured adsorption-outlet maximum; RMSE over 29 digitised points; normalised by 1.6745 L/min
+    - RMSE over 17 digitised points; normalised by 0.15 -
+    - flow at 1 bar and 25 C (the paper's reference state is not printed); normalised by the measured adsorption-outlet maximum; RMSE over 16 digitised points; normalised by 1.6745 L/min
+    - RMSE over 29 digitised points; normalised by 0.15 -
     - repeat C2: 86.9 %
     - repeat C2: 71.9 %
     - repeat of C1; repeat run
+    - RMSE pooled over 903 points over the whole run, both from a bed full of N2
+    - column pressure at mid-length; the transducer position is not printed; RMSE over 180 digitised points
+    - RMSE over 25 digitised points; normalised by 0.15 -
+    - flow at 1 bar and 25 C (the paper's reference state is not printed); normalised by the measured adsorption-outlet maximum; RMSE over 24 digitised points; normalised by 1.814 L/min
+    - RMSE over 21 digitised points; normalised by 0.15 -
+    - flow at 1 bar and 25 C (the paper's reference state is not printed); normalised by the measured adsorption-outlet maximum; RMSE over 21 digitised points; normalised by 1.814 L/min
+    - RMSE over 33 digitised points; normalised by 0.15 -
+    - flow at 1 bar and 25 C (the paper's reference state is not printed); normalised by the measured adsorption-outlet maximum; RMSE over 33 digitised points; normalised by 1.814 L/min
     - repeat D2: 94.5 %
     - repeat D2: 83.4 %
     - repeat of D1; repeat run
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/perez_2019/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/perez_2019/README.md).
+Input decks, assumptions and known discrepancies: [`core/test/papers/perez_2019/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/perez_2019/README.md). Plots: [Reproduced Figures](validation-figures.md#perez-2019).
 
 ## Streb & Mazzotti (2021) {#streb-2021}
 
@@ -485,143 +516,146 @@ A. Streb, M. Mazzotti, Adsorption for efficient low carbon hydrogen production: 
 
 **Findings.**
 
-- The decks are calibrated on A3 alone: CO2 and CH4 LDF coefficients 0.0592 and 0.137 1/s (Table 4: 0.06, 0.2), wall-to-thermofluid coefficient 49.7 W/(m2 K) (paper 220) and a 0.142 L plug-flow sampling line to the MS (an inert, nearly empty layer above the bed). Each other case is a prediction except its feed flow, which is fitted to the speed of its own CO2 temperature front (as the paper fits the velocity per experiment). CO2 fronts are within 1.4 % of the experiments and CH4 fronts within 2.4 % (B1 4.7 % early); outlet NRMSE 1.3-16 % (CO2) and 4.7-31 % (CH4); thermocouple RMSE 5.5-11.4 K. Before: 0.3-11 %, 0.2-18 %, 2.4-45 %, 13-84 % and 8.7-28.5 K.
-- Six flow factors exceed 2 % of the set point (A1 +5.1, A2 -6.1, A4 -9.4, A6 -3.5, B1 +5.7, B2 -11.3 %). The paper's bound is 2 % of the MFC full scale, which is not printed: with a full scale of at least 31 NL/min every case but A4 is inside it. Held to 2 % of the set point, A1, A2, A4, B1 and B2 keep front errors of 3-10 % (README).
-- The engine's void region is one well-mixed cell, which smears the CH4 front, so the line is a multi-cell inert layer. The decks keep extended Sips competition; IAST, recorded on the same calibrated decks, puts the CO2 fronts 0.3-11 % late.
+- The decks are calibrated on A3 alone, against the outlet curves and thermocouples re-digitised from the measured symbols: CO2 LDF coefficient 0.0670 1/s (Table 4: 0.06; CH4 keeps Table 4's 0.2), wall-to-thermofluid coefficient 44.2 W/(m2 K) (paper 220) and a 0.0431 L plug-flow sampling line to the MS (an inert, nearly empty layer above the bed). Each other case is a prediction except its feed flow, which is fitted to the time of its own outlet CO2 front (as the paper fits the velocity per experiment), so the CO2 front times are not a check. CH4 fronts are within 3 % in A1, A4, A6, A7, late in A2, A3, A5, B2 (5-16 %) and 9.7 % early in B1; outlet NRMSE 1.3-4.5 % (CO2) and 4-50 % (CH4); thermocouple RMSE 7.6-16.6 K.
+- Eight flow factors exceed 2 % of the set point (A1 +5.4, A2 -5.5, A3 +3.3, A4 -9.4, A5 -3.1, A6 -3.2, B1 +5.9, B2 -11.1 %; A7 +0.2). The paper's bound is 2 % of the MFC full scale, which is not printed; read with Part I Sect. 4.2.5, A2, A3, A6 and B2 are outside it and A4 needs a full scale of at least 102 NL/min. The paper's own extended-Sips velocities are within 1.5 points of these, except A3 (paper about -9 %) (README).
+- The engine's void region is one well-mixed cell, which smears the CH4 front, so the line is a multi-cell inert layer. The decks keep extended Sips competition; the IAST comparison (recorded) still uses the extended-Sips flow factors.
 
 | Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
 |---|---|---|---|---|---|---|---|
-| ExperimentA1 | outlet y_CO2 | experiment | curve | digitised data | 16.5 % NRMSE | 19 % | Fig. 7 (digitised) |
-| ExperimentA1 | outlet y_CH4 | experiment | curve | digitised data | 20.3 % NRMSE | 23 % | Fig. 7 (digitised) |
-| ExperimentA1 | CO2 front time (y_CO2 = y_feed/2) | experiment | 3686 s | 3663 s | 0.639 % rel. error | 1 % | Fig. 7 (digitised) |
-| ExperimentA1 | CH4 front time (y_CH4 = y_feed/2) | experiment | 464.5 s | 458.6 s | 1.3 % rel. error | 1.5 % | Fig. 7 (digitised) |
-| ExperimentA1 | thermocouple T (5 positions, pooled) | experiment | curve | digitised data | 6.91 K RMSE | 8 K | Fig. 7 (digitised) |
-| ExperimentA1_IAST | outlet y_CO2 vs experiment (IAST) | experiment | curve | digitised data | 32 % NRMSE | info | Fig. 7 (digitised) |
-| ExperimentA1_IAST | outlet y_CH4 vs experiment (IAST) | experiment | curve | digitised data | 34.3 % NRMSE | info | Fig. 7 (digitised) |
-| ExperimentA1_IAST | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 3773 s | 3663 s | 3.01 % rel. error | info | Fig. 7 (digitised) |
-| ExperimentA1_IAST | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 457.3 s | 458.6 s | 0.277 % rel. error | info | Fig. 7 (digitised) |
-| ExperimentA1_IAST | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | curve | digitised data | 13.6 K RMSE | info | Fig. 7 (digitised) |
-| ExperimentA2 | outlet y_CO2 | experiment | curve | digitised data | 10.5 % NRMSE | 12 % | Fig. 7 (digitised) |
-| ExperimentA2 | outlet y_CH4 | experiment | curve | digitised data | 26.4 % NRMSE | 30 % | Fig. 7 (digitised) |
-| ExperimentA2 | CO2 front time (y_CO2 = y_feed/2) | experiment | 973.2 s | 965.7 s | 0.783 % rel. error | 1 % | Fig. 7 (digitised) |
-| ExperimentA2 | CH4 front time (y_CH4 = y_feed/2) | experiment | 371.4 s | 365 s | 1.76 % rel. error | 2 % | Fig. 7 (digitised) |
-| ExperimentA2 | thermocouple T (5 positions, pooled) | experiment | curve | digitised data | 8.51 K RMSE | 9.5 K | Fig. 7 (digitised) |
-| ExperimentA2_IAST | outlet y_CO2 vs experiment (IAST) | experiment | curve | digitised data | 44.7 % NRMSE | info | Fig. 7 (digitised) |
-| ExperimentA2_IAST | outlet y_CH4 vs experiment (IAST) | experiment | curve | digitised data | 44.8 % NRMSE | info | Fig. 7 (digitised) |
-| ExperimentA2_IAST | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 1072 s | 965.7 s | 11 % rel. error | info | Fig. 7 (digitised) |
-| ExperimentA2_IAST | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 364 s | 365 s | 0.277 % rel. error | info | Fig. 7 (digitised) |
-| ExperimentA2_IAST | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | curve | digitised data | 22 K RMSE | info | Fig. 7 (digitised) |
-| ExperimentA3 | outlet y_CO2 | experiment | curve | digitised data | 8.26 % NRMSE | 10 % | Fig. 6 (digitised) |
-| ExperimentA3 | outlet y_CH4 | experiment | curve | digitised data | 17.7 % NRMSE | 20 % | Fig. 6 (digitised) |
-| ExperimentA3 | CO2 front time (y_CO2 = y_feed/2) | experiment | 420.8 s | 414.9 s | 1.43 % rel. error | 2 % | Fig. 6 (digitised) |
-| ExperimentA3 | CH4 front time (y_CH4 = y_feed/2) | experiment | 160.3 s | 156.5 s | 2.39 % rel. error | 3 % | Fig. 6 (digitised) |
-| ExperimentA3 | thermocouple T (5 positions, pooled) | experiment | curve | digitised data | 5.45 K RMSE | 6 K | Fig. 6 (digitised) |
-| ExperimentA3 | CH4 breakthrough time (y &gt; 0.01) | experiment (text, approx.) | 158.9 s | 140 s | 18.9 s abs. error | info | Sect. 4.2.1 text (Fig. 6, reference experiment A3) |
-| ExperimentA3 | CO2 breakthrough time (y &gt; 0.01) | experiment (text, approx.) | 407.8 s | 400 s | 7.79 s abs. error | info | Sect. 4.2.1 text (Fig. 6, reference experiment A3) |
-| ExperimentA3_IAST | outlet y_CO2 vs experiment (IAST) | experiment | curve | digitised data | 27.8 % NRMSE | info | Fig. 6 (digitised) |
-| ExperimentA3_IAST | outlet y_CH4 vs experiment (IAST) | experiment | curve | digitised data | 31.3 % NRMSE | info | Fig. 6 (digitised) |
-| ExperimentA3_IAST | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 456.5 s | 414.9 s | 10 % rel. error | info | Fig. 6 (digitised) |
-| ExperimentA3_IAST | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 156.8 s | 156.5 s | 0.194 % rel. error | info | Fig. 6 (digitised) |
-| ExperimentA3_IAST | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | curve | digitised data | 13.9 K RMSE | info | Fig. 6 (digitised) |
-| ExperimentA3_IAST | CH4 breakthrough time (y &gt; 0.01) | experiment (text, approx.) | 155.5 s | 140 s | 15.5 s abs. error | info | Sect. 4.2.1 text (Fig. 6, reference experiment A3) |
-| ExperimentA3_IAST | CO2 breakthrough time (y &gt; 0.01) | experiment (text, approx.) | 446.2 s | 400 s | 46.2 s abs. error | info | Sect. 4.2.1 text (Fig. 6, reference experiment A3) |
-| ExperimentA4 | outlet y_CO2 | experiment | curve | digitised data | 2.34 % NRMSE | 3 % | Fig. 7 (digitised) |
-| ExperimentA4 | outlet y_CH4 | experiment | curve | digitised data | 28.9 % NRMSE | 32 % | Fig. 7 (digitised) |
-| ExperimentA4 | CO2 front time (y_CO2 = y_feed/2) | experiment | 225.4 s | 226.2 s | 0.339 % rel. error | 0.5 % | Fig. 7 (digitised) |
-| ExperimentA4 | CH4 front time (y_CH4 = y_feed/2) | experiment | 86.25 s | 85.66 s | 0.691 % rel. error | 1 % | Fig. 7 (digitised) |
-| ExperimentA4 | thermocouple T (5 positions, pooled) | experiment | curve | digitised data | 7.07 K RMSE | 8 K | Fig. 7 (digitised) |
-| ExperimentA4_IAST | outlet y_CO2 vs experiment (IAST) | experiment | curve | digitised data | 23.6 % NRMSE | info | Fig. 7 (digitised) |
-| ExperimentA4_IAST | outlet y_CH4 vs experiment (IAST) | experiment | curve | digitised data | 51.5 % NRMSE | info | Fig. 7 (digitised) |
-| ExperimentA4_IAST | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 242.7 s | 226.2 s | 7.3 % rel. error | info | Fig. 7 (digitised) |
-| ExperimentA4_IAST | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 84.13 s | 85.66 s | 1.79 % rel. error | info | Fig. 7 (digitised) |
-| ExperimentA4_IAST | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | curve | digitised data | 9 K RMSE | info | Fig. 7 (digitised) |
-| ExperimentA5 | outlet y_CO2 | experiment | curve | digitised data | 4.99 % NRMSE | 6 % | Fig. 7 (digitised) |
-| ExperimentA5 | outlet y_CH4 | experiment | curve | digitised data | 31.2 % NRMSE | 35 % | Fig. 7 (digitised) |
-| ExperimentA5 | CO2 front time (y_CO2 = y_feed/2) | experiment | 186.8 s | 189.5 s | 1.4 % rel. error | 2 % | Fig. 7 (digitised) |
-| ExperimentA5 | CH4 front time (y_CH4 = y_feed/2) | experiment | 94.02 s | 94.98 s | 1.01 % rel. error | 1.5 % | Fig. 7 (digitised) |
-| ExperimentA5 | thermocouple T (5 positions, pooled) | experiment | curve | digitised data | 11.4 K RMSE | 13 K | Fig. 7 (digitised) |
-| ExperimentA5_IAST | outlet y_CO2 vs experiment (IAST) | experiment | curve | digitised data | 27.3 % NRMSE | info | Fig. 7 (digitised) |
-| ExperimentA5_IAST | outlet y_CH4 vs experiment (IAST) | experiment | curve | digitised data | 49.6 % NRMSE | info | Fig. 7 (digitised) |
-| ExperimentA5_IAST | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 210.1 s | 189.5 s | 10.9 % rel. error | info | Fig. 7 (digitised) |
-| ExperimentA5_IAST | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 92.26 s | 94.98 s | 2.87 % rel. error | info | Fig. 7 (digitised) |
-| ExperimentA5_IAST | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | curve | digitised data | 14.3 K RMSE | info | Fig. 7 (digitised) |
-| ExperimentA6 | outlet y_CO2 | experiment | curve | digitised data | 1.32 % NRMSE | 2 % | Fig. 7 (digitised) |
-| ExperimentA6 | outlet y_CH4 | experiment | curve | digitised data | 11.8 % NRMSE | 13 % | Fig. 7 (digitised) |
-| ExperimentA6 | CO2 front time (y_CO2 = y_feed/2) | experiment | 447 s | 447.9 s | 0.186 % rel. error | 0.5 % | Fig. 7 (digitised) |
-| ExperimentA6 | CH4 front time (y_CH4 = y_feed/2) | experiment | 160.8 s | 160.6 s | 0.172 % rel. error | 0.5 % | Fig. 7 (digitised) |
-| ExperimentA6 | thermocouple T (5 positions, pooled) | experiment | curve | digitised data | 7.46 K RMSE | 8.5 K | Fig. 7 (digitised) |
-| ExperimentA6_IAST | outlet y_CO2 vs experiment (IAST) | experiment | curve | digitised data | 30 % NRMSE | info | Fig. 7 (digitised) |
-| ExperimentA6_IAST | outlet y_CH4 vs experiment (IAST) | experiment | curve | digitised data | 45.9 % NRMSE | info | Fig. 7 (digitised) |
-| ExperimentA6_IAST | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 477.8 s | 447.9 s | 6.69 % rel. error | info | Fig. 7 (digitised) |
-| ExperimentA6_IAST | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 157.3 s | 160.6 s | 2.01 % rel. error | info | Fig. 7 (digitised) |
-| ExperimentA6_IAST | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | curve | digitised data | 13 K RMSE | info | Fig. 7 (digitised) |
-| ExperimentA7 | outlet y_CO2 | experiment | curve | digitised data | 1.38 % NRMSE | 2 % | Fig. 7 (digitised) |
-| ExperimentA7 | outlet y_CH4 | experiment | curve | digitised data | 25.9 % NRMSE | 29 % | Fig. 7 (digitised) |
-| ExperimentA7 | CO2 front time (y_CO2 = y_feed/2) | experiment | 424.7 s | 426.5 s | 0.406 % rel. error | 0.5 % | Fig. 7 (digitised) |
-| ExperimentA7 | CH4 front time (y_CH4 = y_feed/2) | experiment | 145.8 s | 146.2 s | 0.286 % rel. error | 0.5 % | Fig. 7 (digitised) |
-| ExperimentA7 | thermocouple T (5 positions, pooled) | experiment | curve | digitised data | 7.16 K RMSE | 8 K | Fig. 7 (digitised) |
-| ExperimentA7_IAST | outlet y_CO2 vs experiment (IAST) | experiment | curve | digitised data | 20.6 % NRMSE | info | Fig. 7 (digitised) |
-| ExperimentA7_IAST | outlet y_CH4 vs experiment (IAST) | experiment | curve | digitised data | 51 % NRMSE | info | Fig. 7 (digitised) |
-| ExperimentA7_IAST | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 448.5 s | 426.5 s | 5.18 % rel. error | info | Fig. 7 (digitised) |
-| ExperimentA7_IAST | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 142.6 s | 146.2 s | 2.48 % rel. error | info | Fig. 7 (digitised) |
-| ExperimentA7_IAST | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | curve | digitised data | 9.86 K RMSE | info | Fig. 7 (digitised) |
-| ExperimentB1 | outlet y_CO2 | experiment | curve | digitised data | 4.51 % NRMSE | 5 % | Fig. 11 (digitised) |
-| ExperimentB1 | outlet y_CH4 | experiment | curve | digitised data | 6.51 % NRMSE | 8 % | Fig. 11 (digitised) |
-| ExperimentB1 | CO2 front time (y_CO2 = y_feed/2) | experiment | 8466 s | 8474 s | 0.0969 % rel. error | 0.5 % | Fig. 11 (digitised) |
-| ExperimentB1 | CH4 front time (y_CH4 = y_feed/2) | experiment | 321.8 s | 337.7 s | 4.7 % rel. error | 5.5 % | Fig. 11 (digitised) |
-| ExperimentB1 | outlet y_H2 | experiment | curve | digitised data | 24.9 % NRMSE | 28 % | Fig. 11 (digitised) |
-| ExperimentB1 | thermocouple T (5 positions, pooled) | experiment | curve | digitised data | 7.37 K RMSE | 8.5 K | Fig. 11 (digitised) |
-| ExperimentB1_IAST | outlet y_CO2 vs experiment (IAST) | experiment | curve | digitised data | 8.93 % NRMSE | info | Fig. 11 (digitised) |
-| ExperimentB1_IAST | outlet y_CH4 vs experiment (IAST) | experiment | curve | digitised data | 6.9 % NRMSE | info | Fig. 11 (digitised) |
-| ExperimentB1_IAST | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 8499 s | 8474 s | 0.291 % rel. error | info | Fig. 11 (digitised) |
-| ExperimentB1_IAST | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 321.8 s | 337.7 s | 4.7 % rel. error | info | Fig. 11 (digitised) |
-| ExperimentB1_IAST | outlet y_H2 vs experiment (IAST) | experiment | curve | digitised data | 25 % NRMSE | info | Fig. 11 (digitised) |
-| ExperimentB1_IAST | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | curve | digitised data | 6.59 K RMSE | info | Fig. 11 (digitised) |
-| ExperimentB2 | outlet y_CO2 | experiment | curve | digitised data | 4.96 % NRMSE | 6 % | Fig. 11 (digitised) |
-| ExperimentB2 | outlet y_CH4 | experiment | curve | digitised data | 4.68 % NRMSE | 6 % | Fig. 11 (digitised) |
-| ExperimentB2 | CO2 front time (y_CO2 = y_feed/2) | experiment | 2693 s | 2694 s | 0.0639 % rel. error | 0.5 % | Fig. 11 (digitised) |
-| ExperimentB2 | CH4 front time (y_CH4 = y_feed/2) | experiment | 725.2 s | 713.3 s | 1.67 % rel. error | 2 % | Fig. 11 (digitised) |
-| ExperimentB2 | outlet y_H2 | experiment | curve | digitised data | 21.7 % NRMSE | 24 % | Fig. 11 (digitised) |
-| ExperimentB2 | thermocouple T (5 positions, pooled) | experiment | curve | digitised data | 9.13 K RMSE | 10.5 K | Fig. 11 (digitised) |
-| ExperimentB2_IAST | outlet y_CO2 vs experiment (IAST) | experiment | curve | digitised data | 20.9 % NRMSE | info | Fig. 11 (digitised) |
-| ExperimentB2_IAST | outlet y_CH4 vs experiment (IAST) | experiment | curve | digitised data | 9.43 % NRMSE | info | Fig. 11 (digitised) |
-| ExperimentB2_IAST | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 2755 s | 2694 s | 2.26 % rel. error | info | Fig. 11 (digitised) |
-| ExperimentB2_IAST | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 715.6 s | 713.3 s | 0.33 % rel. error | info | Fig. 11 (digitised) |
-| ExperimentB2_IAST | outlet y_H2 vs experiment (IAST) | experiment | curve | digitised data | 22.2 % NRMSE | info | Fig. 11 (digitised) |
-| ExperimentB2_IAST | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | curve | digitised data | 16.2 K RMSE | info | Fig. 11 (digitised) |
+| ExperimentA1 | outlet y_CO2 | experiment | curve | digitised data | 4.2 % NRMSE | 4.7 % | Fig. 7 (digitised) |
+| ExperimentA1 | outlet y_CH4 | experiment | curve | digitised data | 20.9 % NRMSE | 24 % | Fig. 7 (digitised) |
+| ExperimentA1 | CO2 front time (y_CO2 = y_feed/2) | experiment | 3662 s | 3662 s | 0.0153 % rel. error | 0.2 % | Fig. 7 (digitised) |
+| ExperimentA1 | CH4 front time (y_CH4 = y_feed/2) | experiment | 453.6 s | 440.4 s | 3 % rel. error | 3.4 % | Fig. 7 (digitised) |
+| ExperimentA1 | thermocouple T (5 positions, pooled) | experiment | curve | digitised data | 8.47 K RMSE | 9.4 K | Fig. 7 (digitised) |
+| ExperimentA1_IAST | outlet y_CO2 vs experiment (IAST) | experiment | curve | digitised data | 15.4 % NRMSE | info | Fig. 7 (digitised) |
+| ExperimentA1_IAST | outlet y_CH4 vs experiment (IAST) | experiment | curve | digitised data | 17.4 % NRMSE | info | Fig. 7 (digitised) |
+| ExperimentA1_IAST | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 3748 s | 3662 s | 2.33 % rel. error | info | Fig. 7 (digitised) |
+| ExperimentA1_IAST | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 446.6 s | 440.4 s | 1.41 % rel. error | info | Fig. 7 (digitised) |
+| ExperimentA1_IAST | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | curve | digitised data | 12.6 K RMSE | info | Fig. 7 (digitised) |
+| ExperimentA2 | outlet y_CO2 | experiment | curve | digitised data | 3.22 % NRMSE | 3.6 % | Fig. 7 (digitised) |
+| ExperimentA2 | outlet y_CH4 | experiment | curve | digitised data | 50 % NRMSE | 56 % | Fig. 7 (digitised) |
+| ExperimentA2 | CO2 front time (y_CO2 = y_feed/2) | experiment | 954 s | 953.7 s | 0.023 % rel. error | 0.2 % | Fig. 7 (digitised) |
+| ExperimentA2 | CH4 front time (y_CH4 = y_feed/2) | experiment | 353.2 s | 322.8 s | 9.42 % rel. error | 11 % | Fig. 7 (digitised) |
+| ExperimentA2 | thermocouple T (5 positions, pooled) | experiment | curve | digitised data | 7.81 K RMSE | 8.6 K | Fig. 7 (digitised) |
+| ExperimentA2_IAST | outlet y_CO2 vs experiment (IAST) | experiment | curve | digitised data | 24.7 % NRMSE | info | Fig. 7 (digitised) |
+| ExperimentA2_IAST | outlet y_CH4 vs experiment (IAST) | experiment | curve | digitised data | 54.4 % NRMSE | info | Fig. 7 (digitised) |
+| ExperimentA2_IAST | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 1051 s | 953.7 s | 10.2 % rel. error | info | Fig. 7 (digitised) |
+| ExperimentA2_IAST | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 346.2 s | 322.8 s | 7.25 % rel. error | info | Fig. 7 (digitised) |
+| ExperimentA2_IAST | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | curve | digitised data | 17.7 K RMSE | info | Fig. 7 (digitised) |
+| ExperimentA3 | outlet y_CO2 | experiment | curve | digitised data | 4.27 % NRMSE | 4.8 % | Fig. 6 (digitised) |
+| ExperimentA3 | outlet y_CH4 | experiment | curve | digitised data | 14.2 % NRMSE | 16 % | Fig. 6 (digitised) |
+| ExperimentA3 | CO2 front time (y_CO2 = y_feed/2) | experiment | 409.7 s | 409.9 s | 0.0414 % rel. error | 0.2 % | Fig. 6 (digitised) |
+| ExperimentA3 | CH4 front time (y_CH4 = y_feed/2) | experiment | 151.2 s | 143.9 s | 5.09 % rel. error | 5.6 % | Fig. 6 (digitised) |
+| ExperimentA3 | thermocouple T (5 positions, pooled) | experiment | curve | digitised data | 7.62 K RMSE | 8.4 K | Fig. 6 (digitised) |
+| ExperimentA3 | CH4 breakthrough time (y &gt; 0.01) | experiment (text, approx.) | 150.7 s | 140 s | 10.7 s abs. error | info | Sect. 4.2.1 text (Fig. 6, reference experiment A3) |
+| ExperimentA3 | CO2 breakthrough time (y &gt; 0.01) | experiment (text, approx.) | 397.9 s | 400 s | 2.14 s abs. error | info | Sect. 4.2.1 text (Fig. 6, reference experiment A3) |
+| ExperimentA3_IAST | outlet y_CO2 vs experiment (IAST) | experiment | curve | digitised data | 11.4 % NRMSE | info | Fig. 6 (digitised) |
+| ExperimentA3_IAST | outlet y_CH4 vs experiment (IAST) | experiment | curve | digitised data | 14.5 % NRMSE | info | Fig. 6 (digitised) |
+| ExperimentA3_IAST | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 444.2 s | 409.9 s | 8.38 % rel. error | info | Fig. 6 (digitised) |
+| ExperimentA3_IAST | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 148 s | 143.9 s | 2.85 % rel. error | info | Fig. 6 (digitised) |
+| ExperimentA3_IAST | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | curve | digitised data | 9.22 K RMSE | info | Fig. 6 (digitised) |
+| ExperimentA3_IAST | CH4 breakthrough time (y &gt; 0.01) | experiment (text, approx.) | 147.5 s | 140 s | 7.47 s abs. error | info | Sect. 4.2.1 text (Fig. 6, reference experiment A3) |
+| ExperimentA3_IAST | CO2 breakthrough time (y &gt; 0.01) | experiment (text, approx.) | 434.9 s | 400 s | 34.9 s abs. error | info | Sect. 4.2.1 text (Fig. 6, reference experiment A3) |
+| ExperimentA4 | outlet y_CO2 | experiment | curve | digitised data | 2.17 % NRMSE | 2.4 % | Fig. 7 (digitised) |
+| ExperimentA4 | outlet y_CH4 | experiment | curve | digitised data | 3.96 % NRMSE | 4.4 % | Fig. 7 (digitised) |
+| ExperimentA4 | CO2 front time (y_CO2 = y_feed/2) | experiment | 222.9 s | 222.8 s | 0.032 % rel. error | 0.2 % | Fig. 7 (digitised) |
+| ExperimentA4 | CH4 front time (y_CH4 = y_feed/2) | experiment | 82.33 s | 84.05 s | 2.04 % rel. error | 2.3 % | Fig. 7 (digitised) |
+| ExperimentA4 | thermocouple T (5 positions, pooled) | experiment | curve | digitised data | 10.5 K RMSE | 12 K | Fig. 7 (digitised) |
+| ExperimentA4_IAST | outlet y_CO2 vs experiment (IAST) | experiment | curve | digitised data | 14.2 % NRMSE | info | Fig. 7 (digitised) |
+| ExperimentA4_IAST | outlet y_CH4 vs experiment (IAST) | experiment | curve | digitised data | 18.8 % NRMSE | info | Fig. 7 (digitised) |
+| ExperimentA4_IAST | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 239.9 s | 222.8 s | 7.67 % rel. error | info | Fig. 7 (digitised) |
+| ExperimentA4_IAST | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 80.34 s | 84.05 s | 4.41 % rel. error | info | Fig. 7 (digitised) |
+| ExperimentA4_IAST | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | curve | digitised data | 10.6 K RMSE | info | Fig. 7 (digitised) |
+| ExperimentA5 | outlet y_CO2 | experiment | curve | digitised data | 4.46 % NRMSE | 5 % | Fig. 7 (digitised) |
+| ExperimentA5 | outlet y_CH4 | experiment | curve | digitised data | 20.3 % NRMSE | 23 % | Fig. 7 (digitised) |
+| ExperimentA5 | CO2 front time (y_CO2 = y_feed/2) | experiment | 184.1 s | 184.1 s | 0.028 % rel. error | 0.2 % | Fig. 7 (digitised) |
+| ExperimentA5 | CH4 front time (y_CH4 = y_feed/2) | experiment | 88.61 s | 83.22 s | 6.47 % rel. error | 7.2 % | Fig. 7 (digitised) |
+| ExperimentA5 | thermocouple T (5 positions, pooled) | experiment | curve | digitised data | 10.7 K RMSE | 12 K | Fig. 7 (digitised) |
+| ExperimentA5_IAST | outlet y_CO2 vs experiment (IAST) | experiment | curve | digitised data | 18.2 % NRMSE | info | Fig. 7 (digitised) |
+| ExperimentA5_IAST | outlet y_CH4 vs experiment (IAST) | experiment | curve | digitised data | 28.5 % NRMSE | info | Fig. 7 (digitised) |
+| ExperimentA5_IAST | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 207.3 s | 184.1 s | 12.6 % rel. error | info | Fig. 7 (digitised) |
+| ExperimentA5_IAST | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 86.97 s | 83.22 s | 4.5 % rel. error | info | Fig. 7 (digitised) |
+| ExperimentA5_IAST | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | curve | digitised data | 12.4 K RMSE | info | Fig. 7 (digitised) |
+| ExperimentA6 | outlet y_CO2 | experiment | curve | digitised data | 2.54 % NRMSE | 2.8 % | Fig. 7 (digitised) |
+| ExperimentA6 | outlet y_CH4 | experiment | curve | digitised data | 12.8 % NRMSE | 15 % | Fig. 7 (digitised) |
+| ExperimentA6 | CO2 front time (y_CO2 = y_feed/2) | experiment | 439.5 s | 439.6 s | 0.0243 % rel. error | 0.2 % | Fig. 7 (digitised) |
+| ExperimentA6 | CH4 front time (y_CH4 = y_feed/2) | experiment | 152.7 s | 152.1 s | 0.444 % rel. error | 0.49 % | Fig. 7 (digitised) |
+| ExperimentA6 | thermocouple T (5 positions, pooled) | experiment | curve | digitised data | 8.54 K RMSE | 9.4 K | Fig. 7 (digitised) |
+| ExperimentA6_IAST | outlet y_CO2 vs experiment (IAST) | experiment | curve | digitised data | 17.1 % NRMSE | info | Fig. 7 (digitised) |
+| ExperimentA6_IAST | outlet y_CH4 vs experiment (IAST) | experiment | curve | digitised data | 20.8 % NRMSE | info | Fig. 7 (digitised) |
+| ExperimentA6_IAST | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 469.6 s | 439.6 s | 6.83 % rel. error | info | Fig. 7 (digitised) |
+| ExperimentA6_IAST | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 149.5 s | 152.1 s | 1.72 % rel. error | info | Fig. 7 (digitised) |
+| ExperimentA6_IAST | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | curve | digitised data | 10.7 K RMSE | info | Fig. 7 (digitised) |
+| ExperimentA7 | outlet y_CO2 | experiment | curve | digitised data | 1.82 % NRMSE | 2 % | Fig. 7 (digitised) |
+| ExperimentA7 | outlet y_CH4 | experiment | curve | digitised data | 18.7 % NRMSE | 21 % | Fig. 7 (digitised) |
+| ExperimentA7 | CO2 front time (y_CO2 = y_feed/2) | experiment | 415.5 s | 415.6 s | 0.0279 % rel. error | 0.2 % | Fig. 7 (digitised) |
+| ExperimentA7 | CH4 front time (y_CH4 = y_feed/2) | experiment | 137.2 s | 140.3 s | 2.2 % rel. error | 2.5 % | Fig. 7 (digitised) |
+| ExperimentA7 | thermocouple T (5 positions, pooled) | experiment | curve | digitised data | 8.42 K RMSE | 9.3 K | Fig. 7 (digitised) |
+| ExperimentA7_IAST | outlet y_CO2 vs experiment (IAST) | experiment | curve | digitised data | 15.5 % NRMSE | info | Fig. 7 (digitised) |
+| ExperimentA7_IAST | outlet y_CH4 vs experiment (IAST) | experiment | curve | digitised data | 24.5 % NRMSE | info | Fig. 7 (digitised) |
+| ExperimentA7_IAST | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 438.7 s | 415.6 s | 5.56 % rel. error | info | Fig. 7 (digitised) |
+| ExperimentA7_IAST | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 134.2 s | 140.3 s | 4.32 % rel. error | info | Fig. 7 (digitised) |
+| ExperimentA7_IAST | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | curve | digitised data | 9.39 K RMSE | info | Fig. 7 (digitised) |
+| ExperimentB1 | outlet y_CO2 | experiment | curve | digitised data | 3.35 % NRMSE | 3.7 % | Fig. 11 (digitised) |
+| ExperimentB1 | outlet y_CH4 | experiment | curve | digitised data | 15.6 % NRMSE | 18 % | Fig. 11 (digitised) |
+| ExperimentB1 | CO2 front time (y_CO2 = y_feed/2) | experiment | 8434 s | 8438 s | 0.0481 % rel. error | 0.2 % | Fig. 11 (digitised) |
+| ExperimentB1 | CH4 front time (y_CH4 = y_feed/2) | experiment | 319.9 s | 354.4 s | 9.72 % rel. error | 11 % | Fig. 11 (digitised) |
+| ExperimentB1 | outlet y_H2 | experiment | curve | digitised data | 10.4 % NRMSE | 12 % | Fig. 11 (digitised) |
+| ExperimentB1 | thermocouple T (5 positions, pooled) | experiment | curve | digitised data | 8.67 K RMSE | 9.6 K | Fig. 11 (digitised) |
+| ExperimentB1_IAST | outlet y_CO2 vs experiment (IAST) | experiment | curve | digitised data | 4.08 % NRMSE | info | Fig. 11 (digitised) |
+| ExperimentB1_IAST | outlet y_CH4 vs experiment (IAST) | experiment | curve | digitised data | 16.6 % NRMSE | info | Fig. 11 (digitised) |
+| ExperimentB1_IAST | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 8467 s | 8438 s | 0.34 % rel. error | info | Fig. 11 (digitised) |
+| ExperimentB1_IAST | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 319.9 s | 354.4 s | 9.73 % rel. error | info | Fig. 11 (digitised) |
+| ExperimentB1_IAST | outlet y_H2 vs experiment (IAST) | experiment | curve | digitised data | 10.4 % NRMSE | info | Fig. 11 (digitised) |
+| ExperimentB1_IAST | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | curve | digitised data | 8.86 K RMSE | info | Fig. 11 (digitised) |
+| ExperimentB2 | outlet y_CO2 | experiment | curve | digitised data | 1.25 % NRMSE | 1.4 % | Fig. 11 (digitised) |
+| ExperimentB2 | outlet y_CH4 | experiment | curve | digitised data | 28.5 % NRMSE | 32 % | Fig. 11 (digitised) |
+| ExperimentB2 | CO2 front time (y_CO2 = y_feed/2) | experiment | 2671 s | 2670 s | 0.0275 % rel. error | 0.2 % | Fig. 11 (digitised) |
+| ExperimentB2 | CH4 front time (y_CH4 = y_feed/2) | experiment | 714.4 s | 618.1 s | 15.6 % rel. error | 18 % | Fig. 11 (digitised) |
+| ExperimentB2 | outlet y_H2 | experiment | curve | digitised data | 11.1 % NRMSE | 13 % | Fig. 11 (digitised) |
+| ExperimentB2 | thermocouple T (5 positions, pooled) | experiment | curve | digitised data | 16.6 K RMSE | 19 K | Fig. 11 (digitised) |
+| ExperimentB2_IAST | outlet y_CO2 vs experiment (IAST) | experiment | curve | digitised data | 10.1 % NRMSE | info | Fig. 11 (digitised) |
+| ExperimentB2_IAST | outlet y_CH4 vs experiment (IAST) | experiment | curve | digitised data | 30.8 % NRMSE | info | Fig. 11 (digitised) |
+| ExperimentB2_IAST | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 2733 s | 2670 s | 2.35 % rel. error | info | Fig. 11 (digitised) |
+| ExperimentB2_IAST | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 705.3 s | 618.1 s | 14.1 % rel. error | info | Fig. 11 (digitised) |
+| ExperimentB2_IAST | outlet y_H2 vs experiment (IAST) | experiment | curve | digitised data | 11.3 % NRMSE | info | Fig. 11 (digitised) |
+| ExperimentB2_IAST | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | curve | digitised data | 16.8 K RMSE | info | Fig. 11 (digitised) |
 
 ??? note "Notes on these comparisons"
 
-    - RMSE over 13 digitised points; normalised by 0.5 -
-    - RMSE over 17 digitised points; normalised by 0.5 -
+    - RMSE over 137 digitised points; normalised by 0.5 -
+    - RMSE over 136 digitised points; normalised by 0.5 -
     - first time the curve reaches 0.25 (reference time interpolated from the digitised points)
-    - RMSE pooled over 179 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
-    - RMSE over 21 digitised points; normalised by 0.5 -
-    - RMSE over 27 digitised points; normalised by 0.5 -
-    - RMSE pooled over 192 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
-    - RMSE over 26 digitised points; normalised by 0.5 -
-    - RMSE over 33 digitised points; normalised by 0.5 -
-    - RMSE pooled over 196 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
+    - RMSE pooled over 445 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
+    - RMSE over 145 digitised points; normalised by 0.5 -
+    - RMSE over 119 digitised points; normalised by 0.5 -
+    - RMSE pooled over 733 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
+    - RMSE over 956 digitised points; normalised by 0.5 -
+    - RMSE pooled over 1184 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
     - approximate experimental value: 'After 140 s ... CH4 breaks through'; simulated: first time outlet y_CH4 &gt; 0.01
     - approximate experimental value: 'After 400 s ... CO2 breakthrough occurs'; simulated: first time outlet y_CO2 &gt; 0.01
-    - RMSE over 19 digitised points; normalised by 0.5 -
-    - RMSE over 31 digitised points; normalised by 0.5 -
-    - RMSE over 34 digitised points; normalised by 0.5 -
-    - RMSE pooled over 168 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
-    - RMSE pooled over 166 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
-    - RMSE over 28 digitised points; normalised by 0.5 -
-    - RMSE pooled over 154 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
-    - RMSE over 14 digitised points; normalised by 0.2 -
-    - RMSE over 13 digitised points; normalised by 0.05 -
+    - RMSE over 140 digitised points; normalised by 0.5 -
+    - RMSE over 91 digitised points; normalised by 0.5 -
+    - RMSE pooled over 694 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
+    - RMSE over 152 digitised points; normalised by 0.5 -
+    - RMSE over 120 digitised points; normalised by 0.5 -
+    - RMSE pooled over 639 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
+    - RMSE over 144 digitised points; normalised by 0.5 -
+    - RMSE pooled over 715 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
+    - RMSE over 143 digitised points; normalised by 0.5 -
+    - RMSE over 112 digitised points; normalised by 0.5 -
+    - RMSE pooled over 724 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
+    - RMSE over 132 digitised points; normalised by 0.2 -
+    - RMSE over 125 digitised points; normalised by 0.05 -
     - first time the curve reaches 0.1 (reference time interpolated from the digitised points)
     - first time the curve reaches 0.025 (reference time interpolated from the digitised points)
-    - RMSE over 24 digitised points; normalised by 0.75 -
-    - RMSE pooled over 92 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
-    - RMSE over 10 digitised points; normalised by 0.2 -
-    - RMSE over 17 digitised points; normalised by 0.05 -
-    - RMSE pooled over 160 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
+    - RMSE over 144 digitised points; normalised by 0.75 -
+    - RMSE pooled over 271 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
+    - RMSE over 114 digitised points; normalised by 0.2 -
+    - RMSE over 108 digitised points; normalised by 0.05 -
+    - RMSE pooled over 456 digitised points of the centre-line thermocouples at z = 10, 35, 60, 85, 110 cm
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/streb_2021/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/streb_2021/README.md).
+Input decks, assumptions and known discrepancies: [`core/test/papers/streb_2021/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/streb_2021/README.md). Plots: [Reproduced Figures](validation-figures.md#streb-2021).
 
 ## Vysyaraju et al. (2024) {#vysyarajua-2024}
 
@@ -660,49 +694,76 @@ Input decks, assumptions and known discrepancies: [`core/test/papers/vysyarajua_
 
 A. Ward, R. Pini, Integrated uncertainty quantification and sensitivity analysis of single-component dynamic column breakthrough experiments, Adsorption 28 (2022) 161-183. [doi:10.1007/s10450-022-00361-z](https://doi.org/10.1007/s10450-022-00361-z)
 
-*System:* CO2 breakthrough on activated carbon at 50/100/200 ccm. *Compared against:* digitised experimental outlet composition and thermocouple.
+*System:* CO2 breakthrough on activated carbon at 50/100/200 ccm. *Compared against:* measured outlet composition, thermocouple and outlet flow (Fig. 2 open circles, digitised); the paper's model lines (code to code).
 
 **Findings.**
 
-- The decks use the paper's model forms (WP10 audit, 2026-10-31: helium carrier, the paper's dispersion correlation Eq. 4 with D_m = 0.605e-5 m2/s, -dU_1 + RT as the heat of adsorption, the wall ends held at ambient (Table 4), the Ergun pressure drop) with four values calibrated against the digitised curves of all three flows (2026-11): the ambient and wall-end temperature 293 K (Table 1: 291.4 K; the thermocouple settles at 293 K after the front), q_s,2 5.89 mol/kg (Table 2: 6.04, inside the paper's 95 % interval), the factor 3.75 on Eq. 4 (the paper fits 4) and h_in 97.3 / 81.5 / 69.0 W/(m2 K) (Table 6: 77.5 / 57.9 / 45.2). The CO2 front is within 0.4 % of the measurement, the outlet NRMSE 2.7-3.9 % and the thermocouple RMSE 0.18-1.40 K (before the calibration: 1.7-4.5 % late, 14-35 % and 1.15-2.56 K).
-- Attribution (one change at a time, README): the 293 K ambient alone brings the front to within 0.7-1.6 %, q_s,2 closes the rest, the larger h_in takes out the extra heat and the dispersion factor sets the front width. The calibration is fitted to the same digitised curves it is compared with, so it is not an independent validation. Of the audit's changes, the fitted dispersion factor halves the temperature rise and the wall end condition moves the front from early to late; the carrier gas, the RT term and the pressure-drop constant are each worth under 1 % in the front time.
-- Every deck value is traced to the paper in the README's provenance table. The deck keeps the particle voidage at 0 in the gas holdup (the paper's balances count the bed voidage only) and uses 60 cells to the paper's 30.
+- Prediction with the paper's values and model forms; nothing is fitted: q_s,2 6.04 mol/kg (Table 2), the factor 4 on the dispersion of Eq. 4 and the inside heat-transfer coefficients of Table 6 (the authors' own fits), the LDF coefficient of Eqs. 6-7 and the axial conductivity of Eqs. 8-10 with Table 1's constants, Blake-Kozeny (Eq. A3), and the heat released per mole adsorbed of Eq. A4, -dU + RT + (Cp_gas - Cp_ads) T (convention isosteric_rt_sensible). The ambient and wall-end temperature is 293 K (Table 1 prints 291.4 K; the paper's model lines need 293 K).
+- Against the measurements the CO2 front is 4.7-5.9 % late and the thermocouple RMSE 0.65-1.0 K. The measured fronts are pinned only to about +-20-40 s by the circles of Fig. 2. Against the paper's own model lines the decks agree to 0.7-1.9 % in front time and 0.35-0.5 K at the thermocouple.
+- Table 1's D_m (0.605e-5 m2/s) is about a tenth of the CO2-He diffusivity, but it is the value the paper's simulations used (it reproduces their model lines; 6.05e-5 does not), so the decks keep it. Until 2026-11-30 the digitised curves were the paper's model lines, not the measurements, and the decks were calibrated on them; that calibration is dropped.
 
 | Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
 |---|---|---|---|---|---|---|---|
-| Q100ccm | outlet y_CO2 | experiment | curve | digitised data | 2.73 % NRMSE | 3.2 % | Fig. 3 / data of ref. [5] (digitised) |
-| Q100ccm | CO2 front time (y_CO2 = 0.5) | experiment | 1259 s | 1259 s | 0.0203 % rel. error | 0.2 % | Fig. 3 / data of ref. [5] (digitised) |
-| Q100ccm | thermocouple T at z = 0.0715 m | experiment | curve | digitised data | 0.675 K RMSE | 0.78 K | Fig. 3 / data of ref. [5] (digitised) |
-| Q100ccm | breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 1259 s | 1250 s | 9.2 s abs. error | info | Table 10, adsorption, f_in = 100 ccm, t_br 95% CI |
-| Q100ccm | temperature rise at z = 0.0715 m | paper model (95% CI) | 13.09 K | 15.05 K | 1.96 K abs. error | info | Table 10, adsorption, f_in = 100 ccm, Delta T_ads 95% CI |
-| Q200ccm | outlet y_CO2 | experiment | curve | digitised data | 3.88 % NRMSE | 4.5 % | Fig. 3 / data of ref. [5] (digitised) |
-| Q200ccm | CO2 front time (y_CO2 = 0.5) | experiment | 593.5 s | 591.1 s | 0.402 % rel. error | 0.47 % | Fig. 3 / data of ref. [5] (digitised) |
-| Q200ccm | thermocouple T at z = 0.0715 m | experiment | curve | digitised data | 1.4 K RMSE | 1.6 K | Fig. 3 / data of ref. [5] (digitised) |
-| Q200ccm | breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 593.5 s | 575 s | 18.5 s abs. error | info | Table 10, adsorption, f_in = 200 ccm, t_br 95% CI |
-| Q200ccm | temperature rise at z = 0.0715 m | paper model (95% CI) | 20.87 K | 23.6 K | 2.73 K abs. error | info | Table 10, adsorption, f_in = 200 ccm, Delta T_ads 95% CI |
-| Q50ccm | outlet y_CO2 | experiment | curve | digitised data | 2.76 % NRMSE | 3.3 % | Fig. 3 / data of ref. [5] (digitised) |
-| Q50ccm | CO2 front time (y_CO2 = 0.5) | experiment | 2574 s | 2574 s | 0.0205 % rel. error | 0.2 % | Fig. 3 / data of ref. [5] (digitised) |
-| Q50ccm | thermocouple T at z = 0.0715 m | experiment | curve | digitised data | 0.181 K RMSE | 0.22 K | Fig. 3 / data of ref. [5] (digitised) |
-| Q50ccm | breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 2574 s | 2540 s | 33.7 s abs. error | info | Table 10, adsorption, f_in = 50 ccm, t_br 95% CI |
-| Q50ccm | temperature rise at z = 0.0715 m | paper model (95% CI) | 6.666 K | 8.445 K | 1.78 K abs. error | info | Table 10, adsorption, f_in = 50 ccm, Delta T_ads 95% CI |
+| Q100ccm | outlet y_CO2 vs experiment | experiment | curve | digitised data | 34.9 % NRMSE | 39 % | Fig. 2, measurements (open circles), digitised |
+| Q100ccm | CO2 front time (y_CO2 = 0.5) vs experiment | experiment | 1277 s | 1216 s | 4.97 % rel. error | 5.5 % | Fig. 2, measurements (open circles), digitised |
+| Q100ccm | thermocouple T at z = 0.0715 m vs experiment | experiment | curve | digitised data | 0.988 K RMSE | 1.1 K | Fig. 2, measurements (open circles), digitised |
+| Q100ccm | outlet volumetric flow vs experiment | experiment | curve | digitised data | 19.1 % NRMSE | 21 % | Fig. 2, measurements (open circles), digitised |
+| Q100ccm | outlet y_CO2 vs paper model | paper model | curve | digitised data | 11.3 % NRMSE | 13 % | Fig. 2, paper's model (solid lines), digitised |
+| Q100ccm | CO2 front time (y_CO2 = 0.5) vs paper model | paper model | 1277 s | 1259 s | 1.43 % rel. error | 1.6 % | Fig. 2, paper's model (solid lines), digitised |
+| Q100ccm | thermocouple T at z = 0.0715 m vs paper model | paper model | curve | digitised data | 0.346 K RMSE | 0.39 K | Fig. 2, paper's model (solid lines), digitised |
+| Q100ccm | outlet volumetric flow vs paper model | paper model | curve | digitised data | 11.3 % NRMSE | 13 % | Fig. 2, paper's model (solid lines), digitised |
+| Q100ccm | breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 1277 s | 1250 s | 27.4 s abs. error | info | Table 10, adsorption, f_in = 100 ccm, t_br 95% CI |
+| Q100ccm | temperature rise at z = 0.0715 m | paper model (95% CI) | 12.99 K | 15.05 K | 2.06 K abs. error | info | Table 10, adsorption, f_in = 100 ccm, Delta T_ads 95% CI |
+| Q200ccm | outlet y_CO2 vs experiment | experiment | curve | digitised data | 24 % NRMSE | 27 % | Fig. 2, measurements (open circles), digitised |
+| Q200ccm | CO2 front time (y_CO2 = 0.5) vs experiment | experiment | 595.1 s | 561.8 s | 5.93 % rel. error | 6.6 % | Fig. 2, measurements (open circles), digitised |
+| Q200ccm | thermocouple T at z = 0.0715 m vs experiment | experiment | curve | digitised data | 1 K RMSE | 1.2 K | Fig. 2, measurements (open circles), digitised |
+| Q200ccm | outlet volumetric flow vs experiment | experiment | curve | digitised data | 10.1 % NRMSE | 12 % | Fig. 2, measurements (open circles), digitised |
+| Q200ccm | outlet y_CO2 vs paper model | paper model | curve | digitised data | 5.84 % NRMSE | 6.5 % | Fig. 2, paper's model (solid lines), digitised |
+| Q200ccm | CO2 front time (y_CO2 = 0.5) vs paper model | paper model | 595.1 s | 591.1 s | 0.687 % rel. error | 0.76 % | Fig. 2, paper's model (solid lines), digitised |
+| Q200ccm | thermocouple T at z = 0.0715 m vs paper model | paper model | curve | digitised data | 0.414 K RMSE | 0.46 K | Fig. 2, paper's model (solid lines), digitised |
+| Q200ccm | outlet volumetric flow vs paper model | paper model | curve | digitised data | 8.73 % NRMSE | 9.7 % | Fig. 2, paper's model (solid lines), digitised |
+| Q200ccm | breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 595.1 s | 575 s | 20.1 s abs. error | info | Table 10, adsorption, f_in = 200 ccm, t_br 95% CI |
+| Q200ccm | temperature rise at z = 0.0715 m | paper model (95% CI) | 20.84 K | 23.6 K | 2.76 K abs. error | info | Table 10, adsorption, f_in = 200 ccm, Delta T_ads 95% CI |
+| Q50ccm | outlet y_CO2 vs experiment | experiment | curve | digitised data | 38.4 % NRMSE | 43 % | Fig. 2, measurements (open circles), digitised |
+| Q50ccm | CO2 front time (y_CO2 = 0.5) vs experiment | experiment | 2623 s | 2505 s | 4.72 % rel. error | 5.2 % | Fig. 2, measurements (open circles), digitised |
+| Q50ccm | thermocouple T at z = 0.0715 m vs experiment | experiment | curve | digitised data | 0.653 K RMSE | 0.72 K | Fig. 2, measurements (open circles), digitised |
+| Q50ccm | outlet volumetric flow vs experiment | experiment | curve | digitised data | 26 % NRMSE | 29 % | Fig. 2, measurements (open circles), digitised |
+| Q50ccm | outlet y_CO2 vs paper model | paper model | curve | digitised data | 19.1 % NRMSE | 22 % | Fig. 2, paper's model (solid lines), digitised |
+| Q50ccm | CO2 front time (y_CO2 = 0.5) vs paper model | paper model | 2623 s | 2574 s | 1.93 % rel. error | 2.2 % | Fig. 2, paper's model (solid lines), digitised |
+| Q50ccm | thermocouple T at z = 0.0715 m vs paper model | paper model | curve | digitised data | 0.478 K RMSE | 0.53 K | Fig. 2, paper's model (solid lines), digitised |
+| Q50ccm | outlet volumetric flow vs paper model | paper model | curve | digitised data | 18.8 % NRMSE | 21 % | Fig. 2, paper's model (solid lines), digitised |
+| Q50ccm | breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 2623 s | 2540 s | 82.9 s abs. error | info | Table 10, adsorption, f_in = 50 ccm, t_br 95% CI |
+| Q50ccm | temperature rise at z = 0.0715 m | paper model (95% CI) | 6.272 K | 8.445 K | 2.17 K abs. error | info | Table 10, adsorption, f_in = 50 ccm, Delta T_ads 95% CI |
 
 ??? note "Notes on these comparisons"
 
-    - RMSE over 29 digitised points; normalised by 1 -
+    - RMSE over 5 digitised points; normalised by 1 -
     - first time the curve reaches 0.5 (reference time interpolated from the digitised points)
+    - RMSE over 26 digitised points
+    - RMSE over 33 digitised points; normalised by 1.666666667e-06 m3/s
+    - RMSE over 29 digitised points; normalised by 1 -
     - RMSE over 37 digitised points
+    - RMSE over 25 digitised points; normalised by 1.666666667e-06 m3/s
     - 95% credibility interval of the paper's model prediction; reference = CI midpoint; simulated value inside the paper's 95% CI [1048, 1451]; t_br = the time y_CO2,out reaches 0.5 (Table 9)
     - 95% credibility interval of the paper's model prediction; reference = CI midpoint; simulated value inside the paper's 95% CI [12.9, 17.2]; simulated = max T at the thermocouple minus T_F (Table 9)
+    - RMSE over 3 digitised points; normalised by 1 -
+    - RMSE over 47 digitised points
+    - RMSE over 40 digitised points; normalised by 3.333333333e-06 m3/s
     - RMSE over 28 digitised points; normalised by 1 -
     - RMSE over 39 digitised points
+    - RMSE over 30 digitised points; normalised by 3.333333333e-06 m3/s
     - 95% credibility interval of the paper's model prediction; reference = CI midpoint; simulated value inside the paper's 95% CI [482, 668]; t_br = the time y_CO2,out reaches 0.5 (Table 9)
     - 95% credibility interval of the paper's model prediction; reference = CI midpoint; simulated value inside the paper's 95% CI [20, 27.2]; simulated = max T at the thermocouple minus T_F (Table 9)
+    - RMSE over 6 digitised points; normalised by 1 -
+    - RMSE over 17 digitised points
+    - RMSE over 25 digitised points; normalised by 8.333333333e-07 m3/s
     - RMSE over 27 digitised points; normalised by 1 -
     - RMSE over 31 digitised points
+    - RMSE over 23 digitised points; normalised by 8.333333333e-07 m3/s
     - 95% credibility interval of the paper's MODEL prediction (not a measurement); t_br = time y_out reaches 0.5 (Table 9); reference = CI midpoint; simulated value inside the paper's 95% CI [2132, 2949]; t_br = the time y_CO2,out reaches 0.5 (Table 9)
     - 95% credibility interval of the paper's model prediction; reference = CI midpoint; simulated value outside the paper's 95% CI [7.36, 9.53]; simulated = max T at the thermocouple minus T_F (Table 9)
 
-Input decks, assumptions and known discrepancies: [`core/test/papers/ward_2022/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ward_2022/README.md).
+Input decks, assumptions and known discrepancies: [`core/test/papers/ward_2022/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ward_2022/README.md). Plots: [Reproduced Figures](validation-figures.md#ward-2022).
 
 ## Ward & Pini (2022), PVSA {#ward-pini-2022}
 
