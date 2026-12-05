@@ -32,6 +32,7 @@
 
 #include <functional>
 #include <limits>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -222,6 +223,51 @@ namespace adsim {
   // reactions' total effect is "reaction_heat" (bulk) and "reaction_source"
   // (per component), which take no reaction.
   std::vector<std::string> ReactionVariableNames();
+
+  // The variables Series / Profile give per degraded adsorbent and target
+  // (objects/degradation.h): "degradation_rate", the rate at which the
+  // activity of one target falls, sum_m r_m(T, p, q) a^n_m [1/s] at the
+  // activity the run held, evaluated at the logged rows from the logged solid
+  // temperature, pressure, gas composition and the adsorbent's loadings; 0 in
+  // the cells without the adsorbent. Its `component` argument is the target
+  // ("*" for the whole adsorbent, or a component; empty when the adsorbent
+  // has one target) and `adsorbent` the solid (empty when one solid degrades).
+  std::vector<std::string> DegradationVariableNames();
+
+  // What one cycle consumed of the activity of each degradation target
+  // (Simulation::Degradation). The loss of a cell is the integral over the
+  // cycle of its target's rate with the activity frozen at the value the run
+  // held (the KPI quadratures, integrated by IDAS at the integrator's
+  // accuracy): da_j = integral of sum_m r_m(T_j, p_j, q_j) a_j^n_m dt. Each
+  // step's quadratures start at zero, so the split by step is exact. Cell
+  // vectors are indexed by absolute cell index (as CycleState::activity),
+  // ghost and void cells and cells without the adsorbent hold 0.
+  struct DegradationCycleResult {
+    int cycle = -1;  // 0-based
+    struct Target {
+      std::size_t adsorbent = 0;            // AdsorbentID
+      std::string adsorbent_label;          // its series label (SeriesAdsorbent::label)
+      std::string target;                   // "*" or a component
+      bool valid = false;                   // every step of the cycle has its integrals
+      std::vector<double> activity;         // [-] per cell: the activity the run held
+      std::vector<double> solid_mass;       // [kg] per cell: the adsorbent's solid mass
+      std::vector<double> loss_per_cell;    // [-] per cell: activity lost over the cycle
+      std::vector<std::vector<double>> loss_by_step;  // [step][cell]
+      std::vector<double> mean_loss_by_step;          // [step]: solid-mass-weighted bed mean
+      // Solid-mass-weighted bed mean of each mechanism's loss, by mechanism
+      // name (" #<id>" added when two mechanisms of the adsorbent share one).
+      std::map<std::string, double> loss_by_mechanism;
+      double mean_loss = 0.0;               // [-] solid-mass-weighted bed mean over the cycle
+      // The largest logged rate (degradation_rate) of the cycle [1/s], its
+      // cell (absolute index), step and time from the cycle start [s]; -1
+      // and NaN when nothing was logged.
+      double peak_rate = std::numeric_limits<double>::quiet_NaN();
+      int peak_cell = -1;
+      int peak_step = -1;
+      double peak_time = std::numeric_limits<double>::quiet_NaN();
+    };
+    std::vector<Target> targets;  // by adsorbent ID, then target name
+  };
 
   // One reaction on one solid whose rate the last run logged.
   struct SeriesReaction {
@@ -448,6 +494,16 @@ namespace adsim {
     AxialProfile Profile(const std::string& variable, const std::string& component = {},
                          int cycle = -1, int step = 0, const std::string& adsorbent = {},
                          const std::string& reaction = {}) const;
+    // Sorbent degradation per cycle (DegradationCycleResult) of one logged
+    // cycle (-1 = the last). Empty targets for a deck without degradation
+    // mechanisms (or a run without the KPI quadratures). Read from the step
+    // integrals the solver keeps for the logged cycles, so it is cheap; the
+    // peak comes from the logged rows. Throws like Series for a cycle that
+    // is not logged.
+    DegradationCycleResult Degradation(int cycle = -1) const;
+    // The same for every logged cycle (ascending).
+    std::vector<DegradationCycleResult> DegradationCycles() const;
+
     // The reactions whose rates the last run logged (empty without results
     // or without reactions).
     std::vector<SeriesReaction> SeriesReactions() const;
@@ -476,6 +532,13 @@ namespace adsim {
     // The logged reaction named by `reaction` (name or ID) on `adsorbent`
     // (optional when only one solid carries it); throws std::invalid_argument.
     SeriesReaction ResolveReaction(const std::string& reaction, const std::string& adsorbent) const;
+    // The degraded adsorbent and target named by `adsorbent` and `target`
+    // (either may be empty when it is unambiguous); throws std::invalid_argument.
+    std::pair<std::size_t, std::string> ResolveDegradationTarget(const std::string& adsorbent,
+                                                                 const std::string& target) const;
+    // degradation_rate of (adsorbent, target) at the logged rows of one step:
+    // one value per cell of each row [1/s]; empty when the step is not logged.
+    VariableLogEntry DegradationRateEntry(int cycle, int step, std::size_t adsorbent, const std::string& target) const;
 
     std::unique_ptr<UserData> data_;
     std::unique_ptr<ParameterRegistry> registry_;

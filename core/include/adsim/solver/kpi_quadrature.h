@@ -23,9 +23,12 @@
 // for every step: the face block first, then the column block (the energy
 // closure's heat and conversion terms), then one endpoint block per logged
 // endpoint of the current step (Step::LoggedEndpoints order; unused blocks
-// stay zero). The layout is a plain vector of integrals so that quadrature
-// sensitivities (IDAQuadSensInit) could be added over the same states later.
+// stay zero), then the degradation block (only for a deck whose adsorbents
+// carry degradation mechanisms; DegradationQuadratureLayout). The layout is a
+// plain vector of integrals so that quadrature sensitivities (IDAQuadSensInit)
+// could be added over the same states later.
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -38,6 +41,49 @@ namespace adsim {
   // energies [K]. Any fixed value gives the same cycle closure once the moles
   // close (every term that depends on it is a multiple of a mole change).
   inline constexpr double kEnergyReferenceTemperature = 298.15;
+
+  // Sorbent degradation (objects/degradation.h): the activity each cell loses
+  // over a step, with the activity frozen at the value the run holds,
+  //
+  //   da_j = integral of sum_m r_m(T_j, p_j, q_j) a_j^n_m dt,
+  //
+  // T_j the cell's solid temperature, p_j and y_j the bulk gas pressure and
+  // composition, q_j the cell's loadings on the adsorbent. One integral per
+  // (adsorbent with mechanisms, target, absolute cell index; ghost and void
+  // cells and cells without the adsorbent stay 0), then one per mechanism:
+  // its loss averaged over the bed weighted by the adsorbent's solid mass in
+  // each cell. Offsets are relative to the start of the block. A deck without
+  // mechanisms has an empty block.
+  struct DegradationQuadratureLayout {
+    struct Target {
+      std::size_t adsorbent = 0;  // AdsorbentID
+      std::string target;         // "*" or a component
+      int offset = 0;             // n_cells entries
+    };
+    struct Mechanism {
+      std::size_t adsorbent = 0;
+      std::size_t mechanism_id = 0;
+      std::size_t mechanism_index = 0;  // in Degradation::mechanisms_
+      std::string name;
+      std::string target;
+      int offset = 0;
+    };
+    int n_cells = 0;  // cells of the column, ghosts included
+    std::vector<Target> targets;
+    std::vector<Mechanism> mechanisms;
+    int Size() const { return static_cast<int>(targets.size()) * n_cells + static_cast<int>(mechanisms.size()); }
+    bool Empty() const { return targets.empty(); }
+
+    // The block for the deck's adsorbents (those packed in a cell of the bed,
+    // with at least one mechanism; adsorbents by ID, targets sorted,
+    // mechanisms in stored order). The state must be initialised (cell count).
+    static DegradationQuadratureLayout For(const UserData& user_data);
+  };
+
+  // Solid mass of adsorbent `adsorbent` in each cell of the column [kg]
+  // (V rho_b,k of the cell's entry; 0 in ghost and void cells and where the
+  // adsorbent is absent), from the state's domain vectors.
+  std::vector<double> DegradationCellMasses(const UserData& user_data, std::size_t adsorbent);
 
   struct KpiQuadratureLayout {
     int n_components = 0;
@@ -86,14 +132,20 @@ namespace adsim {
     int EnthalpyIn() const { return 5 + 2 * n_components; }
     int EnthalpyOut() const { return 6 + 2 * n_components; }
     int EnthalpyAbs() const { return 7 + 2 * n_components; }
-    int Size() const { return 2 * n_components + kColumnTerms + max_endpoints * BlockSize(); }
+    // Degradation block (after the endpoint blocks; empty without mechanisms).
+    DegradationQuadratureLayout degradation;
+    int DegradationStart() const { return 2 * n_components + kColumnTerms + max_endpoints * BlockSize(); }
+    int Size() const { return DegradationStart() + degradation.Size(); }
 
     // The layout for the deck's components and cycle.
     static KpiQuadratureLayout For(const UserData& user_data);
     // The layout of a quadrature vector of `size` entries for `n_components`
     // (max_endpoints from the size; Size() differs from `size` when no layout
-    // fits).
+    // fits). No degradation block.
     static KpiQuadratureLayout ForSize(int n_components, int size);
+    // The same for the deck's components and degradation block
+    // (max_endpoints from what remains of `size`).
+    static KpiQuadratureLayout ForSize(const UserData& user_data, int size);
   };
 
   // Writes the integrands at the current state into out[0 .. layout.Size()).
@@ -174,6 +226,9 @@ namespace adsim {
     double trapezoid_enthalpy_in = 0.0;
     double trapezoid_enthalpy_out = 0.0;
     double trapezoid_enthalpy_abs = 0.0;
+    // The step's degradation block (KpiQuadratureLayout::degradation order;
+    // empty without mechanisms or without the quadratures).
+    std::vector<double> degradation;
     bool EnergyValid() const {
       return valid && energy_start.valid && energy_end.valid
              && column.size() == static_cast<size_t>(KpiQuadratureLayout::kColumnTerms);

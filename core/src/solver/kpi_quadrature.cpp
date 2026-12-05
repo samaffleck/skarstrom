@@ -12,11 +12,62 @@
 
 #include "adsim/math/constants.h"
 #include "adsim/objects/component_properties.h"
+#include "adsim/objects/degradation.h"
 #include "adsim/objects/liquid_properties.h"
 #include "adsim/objects/user_data.h"
 #include "adsim/boundary_conditions/step.h"
 
 namespace adsim {
+
+  DegradationQuadratureLayout DegradationQuadratureLayout::For(const UserData& user_data) {
+    DegradationQuadratureLayout layout;
+    const auto& all = user_data.adsorbent_directory.GetAll();
+    // Adsorbents with mechanisms, by ID (GetAll is unordered).
+    std::vector<std::size_t> ids;
+    for (const auto& [id, ads] : all)
+      if (!ads.degradation_.mechanisms_.empty()) ids.push_back(id);
+    if (ids.empty()) return layout;
+    std::sort(ids.begin(), ids.end());
+    const auto& cells = user_data.state.domain_vectors.cell_adsorbents;
+    layout.n_cells = static_cast<int>(user_data.state.pressure.var.size());
+    int offset = 0;
+    std::vector<std::size_t> packed;
+    for (std::size_t id : ids) {
+      bool present = false;
+      for (const auto& cell : cells)
+        for (const auto& ca : cell)
+          if (ca.id == id) present = true;
+      if (!present) continue;
+      packed.push_back(id);
+      std::vector<std::string> targets;
+      for (const auto& m : all.at(id).degradation_.mechanisms_) targets.push_back(m.target_);
+      std::sort(targets.begin(), targets.end());
+      targets.erase(std::unique(targets.begin(), targets.end()), targets.end());
+      for (const auto& t : targets) {
+        layout.targets.push_back({id, t, offset});
+        offset += layout.n_cells;
+      }
+    }
+    for (std::size_t id : packed) {
+      const auto& mechanisms = all.at(id).degradation_.mechanisms_;
+      for (std::size_t k = 0; k < mechanisms.size(); ++k)
+        layout.mechanisms.push_back({id, mechanisms[k].id_, k, mechanisms[k].name_, mechanisms[k].target_, offset++});
+    }
+    if (layout.targets.empty()) layout = DegradationQuadratureLayout{};
+    return layout;
+  }
+
+  std::vector<double> DegradationCellMasses(const UserData& user_data, std::size_t adsorbent) {
+    const auto& dv = user_data.state.domain_vectors;
+    const int N = static_cast<int>(user_data.state.pressure.var.size());
+    std::vector<double> mass(std::max(N, 0), 0.0);
+    for (int n = 1; n < N - 1; ++n) {
+      if (n >= static_cast<int>(dv.cell_adsorbents.size()) || dv.IsVoidCell(n)) continue;
+      for (const auto& ca : dv.cell_adsorbents[n])
+        if (ca.id == adsorbent) mass[n] += dv.volume[n] * ca.bulk_density;
+    }
+    return mass;
+  }
 
   KpiQuadratureLayout KpiQuadratureLayout::For(const UserData& user_data) {
     KpiQuadratureLayout layout;
@@ -27,6 +78,7 @@ namespace adsim {
       const int n = static_cast<int>(const_cast<Step&>(step).LoggedEndpoints().size());
       layout.max_endpoints = std::max(layout.max_endpoints, n);
     }
+    layout.degradation = DegradationQuadratureLayout::For(user_data);
     return layout;
   }
 
@@ -34,6 +86,20 @@ namespace adsim {
     KpiQuadratureLayout layout;
     layout.n_components = n_components;
     layout.max_endpoints = std::max(0, (size - 2 * n_components - kColumnTerms) / layout.BlockSize());
+    return layout;
+  }
+
+  KpiQuadratureLayout KpiQuadratureLayout::ForSize(const UserData& user_data, int size) {
+    KpiQuadratureLayout layout;
+    layout.n_components = static_cast<int>(user_data.fluid.components_.size());
+    // Without a mechanism (every deck that does not age) the block is empty
+    // and nothing is allocated.
+    bool any = false;
+    for (const auto& [id, ads] : user_data.adsorbent_directory.GetAll())
+      if (!ads.degradation_.mechanisms_.empty()) any = true;
+    if (any) layout.degradation = DegradationQuadratureLayout::For(user_data);
+    layout.max_endpoints = std::max(
+        0, (size - 2 * layout.n_components - kColumnTerms - layout.degradation.Size()) / layout.BlockSize());
     return layout;
   }
 
@@ -181,6 +247,85 @@ namespace adsim {
     }
   }
 
+  namespace {
+    // The degradation block's integrands at the current state
+    // (DegradationQuadratureLayout): per (adsorbent, target) and cell the sum
+    // of the target's mechanism rates at the activity the run holds, per
+    // mechanism the solid-mass-weighted bed mean of its rate.
+    void EvaluateDegradationIntegrands(const UserData& user_data, const DegradationQuadratureLayout& layout,
+                                       double* out) {
+      if (layout.Empty()) return;
+      const auto& state = user_data.state;
+      const auto& dv = state.domain_vectors;
+      const auto& fluid = user_data.fluid;
+      const bool ltne = user_data.bed.equations_.thermal_equilibrium_mode_ == ThermalEquilibriumMode::NON_LOCAL;
+      const auto& Ts = ltne && !state.solid_temperature.var.empty() ? state.solid_temperature.var
+                                                                    : state.fluid_temperature.var;
+      const auto& P = state.pressure.var;
+      const int N = std::min<int>(layout.n_cells, static_cast<int>(P.size()));
+
+      static thread_local std::map<std::string, double> y, q;
+      static thread_local std::vector<std::pair<double*, const std::vector<double>*>> y_slots, q_slots;
+      y_slots.clear();
+      y.clear();
+      for (const auto& c : fluid.components_) {
+        const auto it = state.mole_fraction.find(c);
+        if (it == state.mole_fraction.end()) continue;
+        y_slots.emplace_back(&y[c], &it->second.var);
+      }
+
+      std::size_t prev_ads = static_cast<std::size_t>(-1);
+      const Adsorbent* ads = nullptr;
+      std::vector<double> mass;
+      double total_mass = 0.0;
+      // One pass per adsorbent: the mechanism blocks of that adsorbent follow
+      // its targets' blocks in the same loop over cells.
+      for (std::size_t ti = 0; ti < layout.targets.size(); ++ti) {
+        const auto& tb = layout.targets[ti];
+        if (tb.adsorbent == prev_ads) continue;  // done with this adsorbent's targets below
+        prev_ads = tb.adsorbent;
+        ads = &user_data.adsorbent_directory.Get(tb.adsorbent);
+        const AdsorptionSource& src = ads->adsorption_source_;
+        const Degradation& deg = ads->degradation_;
+        mass = DegradationCellMasses(user_data, tb.adsorbent);
+        total_mass = 0.0;
+        for (double m : mass) total_mass += m;
+
+        q_slots.clear();
+        q.clear();
+        const auto loads = state.ads_concentration.find(tb.adsorbent);
+        if (loads != state.ads_concentration.end())
+          for (const auto& [c, eq] : loads->second) q_slots.emplace_back(&q[c], &eq.var);
+
+        ReactionState rs;
+        rs.y = &y;
+        rs.q = &q;
+        rs.eos = &state.equation_of_state;
+        rs.registry = &user_data.variable_registry;
+        for (int n = 1; n < N - 1; ++n) {
+          if (!(mass[n] > 0.0)) continue;
+          rs.T = Ts[n];
+          rs.P = P[n];
+          for (auto& [slot, v] : y_slots) *slot = (*v)[n];
+          for (auto& [slot, v] : q_slots) *slot = n < static_cast<int>(v->size()) ? (*v)[n] : 0.0;
+          // Each target of this adsorbent, then each mechanism.
+          for (std::size_t tj = ti; tj < layout.targets.size() && layout.targets[tj].adsorbent == tb.adsorbent; ++tj) {
+            const auto& t = layout.targets[tj];
+            out[t.offset + n] = 0.0;
+          }
+          for (const auto& mb : layout.mechanisms) {
+            if (mb.adsorbent != tb.adsorbent) continue;
+            const DegradationMechanism& m = deg.mechanisms_[mb.mechanism_index];
+            const double r = m.Rate(rs, src.Activity(m.target_, n));
+            for (std::size_t tj = ti; tj < layout.targets.size() && layout.targets[tj].adsorbent == tb.adsorbent; ++tj)
+              if (layout.targets[tj].target == m.target_) out[layout.targets[tj].offset + n] += r;
+            if (total_mass > 0.0) out[mb.offset] += mass[n] / total_mass * r;
+          }
+        }
+      }
+    }
+  }
+
   void EvaluateKpiQuadratureIntegrands(UserData& user_data, double t_relative,
                                        const KpiQuadratureLayout& layout, double* out) {
     const int size = layout.Size();
@@ -206,6 +351,9 @@ namespace adsim {
 
     // The energy closure's heat and conversion terms.
     EvaluateColumnIntegrands(user_data, t_relative, layout, out);
+    // Sorbent degradation (an empty block without mechanisms).
+    if (!layout.degradation.Empty())
+      EvaluateDegradationIntegrands(user_data, layout.degradation, out + layout.DegradationStart());
 
     // Endpoints of the current step, as the stream log samples them.
     // CurrentStep is the step the residual applies (Equations only hands out
@@ -425,6 +573,7 @@ namespace adsim {
         balance.face_in_top[c] = q[layout.Face(1, c)];
       }
       balance.column.assign(q.begin() + layout.Column(0), q.begin() + layout.Column(KpiQuadratureLayout::kColumnTerms));
+      balance.degradation.assign(q.begin() + layout.DegradationStart(), q.begin() + layout.Size());
     }
     balance.valid = valid && balance.inventory_start.size() == static_cast<size_t>(nc)
                     && balance.inventory_end.size() == static_cast<size_t>(nc);
