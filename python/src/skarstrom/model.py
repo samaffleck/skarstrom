@@ -2308,6 +2308,13 @@ class DegradationBlock(_Node):
     def describe(self) -> List[Dict[str, Any]]:
         """The mechanisms in deck order: ``{"id", "name", "target", "kind", "basis"}`` each."""
         return self._sim.edit.degradation_mechanisms(self._aid)
+
+    def __iter__(self) -> Iterator[Dict[str, Any]]:
+        """Iterating gives :meth:`describe`'s entries (one dict per mechanism)."""
+        return iter(self.describe())
+
+    def __len__(self) -> int:
+        return len(self.describe())
 # ---- end degradation (editing) ----
 
 

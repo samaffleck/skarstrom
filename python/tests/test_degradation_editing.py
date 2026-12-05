@@ -221,7 +221,7 @@ def test_adsorbent_methods():
     ads.set_initial_activity(CO2, 0.9)
     ads.set_initial_activity("*", "0.5 + 0.45")
     assert sim.get(f"adsorbent[{ads.id}].degradation.initial_activity[*]") == pytest.approx(0.95)
-    assert [d["name"] for d in ads.degradation.describe()] == ["Oxidative"]
+    assert [d["name"] for d in ads.degradation.describe()] == ["Oxidative"] == [d["name"] for d in ads.degradation]
     # The node: mechanisms by name, initial activities by target.
     node = ads.degradation
     assert node.mechanisms.keys() == ["Oxidative"]
@@ -244,7 +244,7 @@ def test_adsorbent_methods():
     ads.remove_initial_activity(CO2)
     ads.remove_initial_activity("*")
     assert ads.degradation.describe() == []
-    assert len(ads.degradation.mechanisms) == 0
+    assert len(ads.degradation.mechanisms) == 0 and len(ads.degradation) == 0 and list(ads.degradation) == []
     assert "degradation" not in sim.deck_view()["adsorbents"][0]
 
 
