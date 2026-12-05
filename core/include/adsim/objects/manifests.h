@@ -198,7 +198,11 @@ namespace adsim {
   // label, name pattern "{reaction} Rate ({adsorbent})", unit, kind
   // "reaction", porous_only, description; read with
   // EquationLog::GetReactionRate, not yet with Series / Profile), and
-  // `reactions_logged_when`. reaction_heat and reaction_source (in
+  // `reactions_logged_when`; `degradation_variables`, the series per degraded
+  // solid and target (key degradation_rate, name pattern "{target}
+  // Degradation Rate ({adsorbent})", unit 1/s, kind "degradation", argument
+  // "target"; Simulation::Series / Profile with the target as the
+  // component), and `degradation_logged_when`. reaction_heat and reaction_source (in
   // `variables`) and the reaction_variables are logged only for a deck with
   // reactions.
   std::string SeriesManifest(const ManifestOptions& options = {});

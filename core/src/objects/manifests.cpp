@@ -1074,8 +1074,30 @@ namespace adsim {
     Value out(rapidjson::kObjectType);
     out.AddMember("variables", list, a);
     out.AddMember("reaction_variables", reactions, a);
+    // The rate of each degradation target of each degraded solid (evaluated
+    // at the logged rows; Simulation::Series / Profile with the target as the
+    // component).
+    Value degradation(rapidjson::kArrayType);
+    {
+      Value v(rapidjson::kObjectType);
+      Set(v, "key", "degradation_rate", a);
+      Set(v, "label", "Degradation Rate", a);
+      Set(v, "name", "{target} Degradation Rate ({adsorbent})", a);
+      Set(v, "unit", "1/s", a);
+      Set(v, "kind", "degradation", a);
+      Set(v, "argument", "target", a);  // the component argument: "*" or a component
+      Set(v, "porous_only", true, a);
+      Set(v, "description",
+          "rate at which the activity of one degradation target falls, sum over its mechanisms of r(T, p, q) a^n "
+          "at the activity the run held; 0 in the cells without that solid",
+          a);
+      degradation.PushBack(v, a);
+    }
+    out.AddMember("degradation_variables", degradation, a);
     Set(out, "reactions_logged_when", "some solid of some layer has a reaction (reaction_heat, reaction_source and "
         "the reaction_variables)", a);
+    Set(out, "degradation_logged_when", "some solid of the bed has degradation mechanisms (the "
+        "degradation_variables, evaluated at the logged rows)", a);
     Set(out, "per_adsorbent_logged_when",
         "some layer of the bed holds more than one solid; otherwise each cell's series is that of its one "
         "solid and the per-adsorbent series are read off it",
