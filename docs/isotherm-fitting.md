@@ -108,7 +108,7 @@ Only the isotherm is fitted. The **heat of adsorption** used by the [energy bala
 !!! note "New in 0.20"
     `skarstrom.calibration.fit_degradation`, `evaluate_degradation` and `DegradationSeries`; in C++, `adsim::degfit::Fit` (`adsim/solver/degradation_fit.h`).
 
-A sorbent degradation mechanism (`adsim/objects/degradation.h`) lowers the activity $a$ (the remaining capacity fraction, 1 when fresh) as $\mathrm{d}a/\mathrm{d}t = -r(T, p, q)\,a^{n_a}$. Ageing experiments (TGA cycling, oven ageing) measure $a(t)$ of a sample held at a constant temperature and gas composition, often for several temperatures and oxygen partial pressures. `fit_degradation` fits the mechanism's parameters to such data without a bed run: each point is the engine's `ActivityAtConstantState` for one mechanism, the closed form $a = a_0 \exp(-K t)$ for $n_a = 1$ (and its analogue for other $n_a$), with $K = r(T, p, q)$.
+A [sorbent degradation](degradation.md) mechanism lowers the activity $a$ (the remaining capacity fraction, 1 when fresh) as $\mathrm{d}a/\mathrm{d}t = -r(T, p, q)\,a^{n_a}$. Ageing experiments (TGA cycling, oven ageing) measure $a(t)$ of a sample held at a constant temperature and gas composition, often for several temperatures and oxygen partial pressures. `fit_degradation` fits the mechanism's parameters to such data without a bed run: each point is the engine's `ActivityAtConstantState` for one mechanism, the closed form $a = a_0 \exp(-K t)$ for $n_a = 1$ (and its analogue for other $n_a$), with $K = r(T, p, q)$.
 
 Each **series** gives a `temperature`, the `partial_pressure` of each component (and the total `pressure`, default 1 bar), the `time` of each point and the measured `activity` (a fraction, not a percentage). Bare numbers are SI; pint quantities are converted. A rate that reads loadings takes `loading={"C": q}` [mol/kg]. `weight=` gives a weight per point, and `initial_activity=` the activity at $t = 0$.
 
@@ -142,4 +142,12 @@ fit.parameters["rate.activation_energy"], fit.std_errors["rate.activation_energy
 - **Conditioning.** $A$ and $E$ are almost fully correlated over a narrow temperature range. The fit therefore searches $\ln k_{\mathrm{ref}}$, with $k_{\mathrm{ref}} = A \exp(-E/(R T_{\mathrm{ref}}))$ at the mean series temperature `t_ref`, and reports the deck's $A$ and $E$ plus `ln_k_ref` with its standard error. The `bounds=` of a pre-exponential factor bound $k_{\mathrm{ref}}$, not $A$. The defaults are 0 to 300 kJ/mol for $E$, 0 to 3 for an order and 0 to 4 for $n_a$.
 - **Identifiability.** A free activation energy needs series at two or more temperatures, and a free order of component C series at two or more partial pressures of C; the fit refuses otherwise.
 - **Solver and result.** The same two stages as the isotherm fitter (global MaxLIPO, then bounded Levenberg–Marquardt) on $\sum_k w_k (a_{\mathrm{model}} - a_k)^2$. The result has `ok`, `error`, `warning`, `converged` and `stop_reason`; `parameters` (every leaf), `std_errors`, `covariance` and `correlation` (over `free`, in the deck's units); `rmse` and `r2` of the unweighted residuals; and per series the model `fit` and `residual`. `fit.predict(data)` evaluates the fitted mechanism at other conditions.
+- **Into a deck.** `fit.apply(sim, adsorbent)` adds the fitted mechanism to an adsorbent (named `"Fitted"`, or `name=`), with its kind, target, basis and every value; `mechanism=` changes an existing mechanism in place instead. The gases of the orders must be in the deck's fluid, and a component target must have an isotherm on the adsorbent.
 - **Data checks.** An activity outside $[0, 1]$ is refused (above 1 by more than `activity_tolerance=`, default 0.05, which allows a little scatter of the first points), as are an empty series, mismatched lengths and a negative time.
+
+```python
+sim.add_component("Oxygen")           # the order's gas must be in the fluid
+m = fit.apply(sim, "13X")
+print(sim.edit.degradation_mechanisms("13X"))
+print(sim.get("adsorbent[13X].degradation[Fitted].rate.activation_energy"))
+```

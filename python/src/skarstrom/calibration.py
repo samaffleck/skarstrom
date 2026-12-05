@@ -920,6 +920,57 @@ class DegradationFitResult:
         """The fitted model's activity at each point of each series of ``data``."""
         return evaluate_degradation(data, **{k: v for k, v in self.mechanism().items()})
 
+    def apply(self, sim: "Simulation", adsorbent: Any, name: str = "Fitted", mechanism: Any = None) -> int:
+        """Write the fitted mechanism into ``sim`` on ``adsorbent`` (name, ID or object).
+
+        Without ``mechanism`` a new mechanism ``name`` is added; with one (its name or ID)
+        that mechanism is changed to the fitted kind, target and values. The target must be
+        ``"*"`` or a component the adsorbent has an isotherm for. Returns the mechanism's ID.
+        """
+        if not self.ok:
+            raise ValueError(f"the fit failed, nothing to apply: {self.error}")
+        edit = sim.edit
+        aid = adsorbent.id if hasattr(adsorbent, "id") and not isinstance(adsorbent, (str, int)) \
+            else sim.adsorbents[adsorbent].id
+        if mechanism is None:
+            m = edit.add_degradation(aid, name, self.target, self.kind)
+        else:
+            m = edit._mech(aid, mechanism)[1]
+            current = {d["id"]: d for d in edit.degradation_mechanisms(aid)}[m]
+            if current["kind"] != self.kind:
+                edit.set_degradation_kind(aid, m, self.kind)
+            if current["target"] != self.target:
+                edit.set_degradation_target(aid, m, self.target)
+        path = f"adsorbent[{aid}].degradation[{m}]."
+        sim[path + "basis"] = self.basis
+        if self.kind == "expression" and self.expression:
+            sim[path + "rate.expression"] = self.expression
+        # LHHW structure: as many denominators and adsorption terms as the fit has.
+        if self.kind == "lhhw":
+            import re
+            need: Dict[int, int] = {}
+            for leaf in self.parameters:
+                hit = re.match(r"rate\.denominator\[(\d+)\](?:\.adsorption\[(\d+)\])?", leaf)
+                if hit:
+                    k = int(hit.group(1))
+                    need[k] = max(need.get(k, 0), int(hit.group(2) or 0))
+            view = next(a for a in sim.deck_view()["adsorbents"] if a["id"] == aid)
+            mech = next(x for x in view["degradation"]["mechanisms"] if x["id"] == m)
+            have = {d["index"]: len(d["terms"]) for d in mech.get("denominators", [])}
+            for k in sorted(need):
+                while k not in have:
+                    have[edit.add_degradation_denominator(aid, m)] = 0
+                while have[k] < need[k]:
+                    edit.add_degradation_adsorption_term(aid, m, k)
+                    have[k] += 1
+        for leaf, value in self.parameters.items():
+            hit = leaf.startswith("rate.order[") and leaf.endswith("]")
+            if hit:
+                edit.set_degradation_order(aid, m, leaf[len("rate.order["):-1], value)
+            else:
+                sim[path + leaf] = value
+        return m
+
     def table(self) -> str:
         """The parameters, their standard errors and the fit, as text."""
         from .cli import _fmt

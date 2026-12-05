@@ -80,3 +80,21 @@ def test_bad_input_is_refused():
         cal.fit_degradation([{"temperature": 300, "time": [0, 1], "activity": [1, 0.9], "oxygen": 0.2}])
     with pytest.raises(ValueError, match="expects"):
         cal.fit_degradation([{"temperature": 300 * u.s, "time": [0, 1], "activity": [1, 0.9]}])
+
+
+def test_apply_writes_the_fit_into_a_deck():
+    import skarstrom
+
+    fit = cal.fit_degradation(_data(), orders={"Oxygen": 1})
+    sim = skarstrom.examples.Perez2019_A.load()
+    sim.add_component("Oxygen")  # the rate law's order needs the gas in the fluid
+    ads = sim.adsorbents[0]
+    m = fit.apply(sim, ads)
+    path = f"adsorbent[{ads.id}].degradation[{m}]."
+    assert sim.get(path + "rate.pre_exp_factor") == pytest.approx(A_TRUE, rel=1e-6)
+    assert sim.get(path + "rate.activation_energy") == pytest.approx(E_TRUE, rel=1e-6)
+    assert sim.get(path + "rate.order[Oxygen]") == 1.0
+    assert [d["name"] for d in ads.degradation] == ["Fitted"]
+    # Applying again onto the same mechanism changes it in place.
+    assert fit.apply(sim, ads, mechanism="Fitted") == m
+    assert len(ads.degradation) == 1
