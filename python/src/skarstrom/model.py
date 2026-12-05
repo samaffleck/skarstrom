@@ -80,6 +80,7 @@ __all__ = [
     "Bed",
     "CSS",
     "Collection",
+    "DegradationResult",
     "Cycle",
     "EnergyBalance",
     "EnergySource",
@@ -2584,3 +2585,179 @@ def _endpoint(sim: "Simulation", endpoint_id: int) -> Endpoint:
 
 def _variables(sim: "Simulation") -> ValueMap:
     return ValueMap(sim, sim._index().root.maps.get("variable", {}), "variables")
+
+
+# ---------------------------------------------------------------------------
+# Sorbent degradation per cycle
+# ---------------------------------------------------------------------------
+
+
+class DegradationResult:
+    """What one cycle consumed of the activity of each degradation target
+    (``Simulation.degradation()``).
+
+    The loss of a cell is the integral over the cycle of its target's rate
+    with the activity frozen at the value the run held,
+    ``da_j = integral of sum_m r_m(T_j, p_j, q_j) a_j^n_m dt``, integrated by the
+    solver beside the solution. Losses are activity fractions [-] (fresh = 1);
+    rates are in [1/s]; ``mean`` values are bed means weighted by the
+    adsorbent's solid mass in each cell. Cells are absolute cell indices (as
+    ``CycleState.activity``: the first bed cell is 1); ``z`` [m] is the cell
+    centre. Only the cells that hold the adsorbent are listed.
+
+    DataFrames (need pandas), one row per target and:
+
+    * ``summary``: ``mean_loss``, ``peak_rate``, ``peak_cell``, ``peak_z``,
+      ``peak_step``, ``peak_step_name``, ``peak_time`` (from the cycle start
+      [s]) and ``valid``.
+    * ``loss_per_cell``: ``cell``, ``z``, ``activity``, ``solid_mass`` [kg],
+      ``loss``.
+    * ``loss_by_step``: ``step``, ``step_name``, ``cell``, ``z``, ``loss``.
+    * ``by_step``: ``step``, ``step_name``, ``mean_loss``, ``share`` (of the
+      cycle's mean loss).
+    * ``by_mechanism``: ``mechanism``, ``mean_loss``, ``share``.
+    * ``peak_rate``: the logged sample with the largest rate (``rate``,
+      ``cell``, ``z``, ``step``, ``step_name``, ``time``).
+
+    ``targets`` holds the raw results (NumPy arrays per absolute cell) and
+    :meth:`as_dict` a JSON-ready form.
+    """
+
+    def __init__(self, raw: Mapping[str, Any], positions: Sequence[float], step_names: Sequence[str]):
+        self.cycle: int = int(raw["cycle"])
+        self.targets: List[Dict[str, Any]] = [dict(t) for t in raw["targets"]]
+        self._z = [float(v) for v in positions]
+        self._steps = list(step_names)
+
+    def __len__(self) -> int:
+        return len(self.targets)
+
+    def __bool__(self) -> bool:
+        return bool(self.targets)
+
+    def __repr__(self) -> str:
+        parts = ", ".join(f"{t['adsorbent_label']}:{t['target']} {t['mean_loss']:.3g}" for t in self.targets)
+        return f"DegradationResult(cycle={self.cycle}, mean_loss={{{parts}}})"
+
+    # helpers
+    def _cell_z(self, cell: int) -> float:
+        i = int(cell) - 1  # positions have no ghost cells
+        return self._z[i] if 0 <= i < len(self._z) else float("nan")
+
+    def _step_name(self, step: int) -> str:
+        return self._steps[step] if 0 <= step < len(self._steps) else ""
+
+    @staticmethod
+    def _cells(t: Mapping[str, Any]) -> List[int]:
+        return [n for n, m in enumerate(t["solid_mass"]) if m > 0.0]
+
+    @staticmethod
+    def _key(t: Mapping[str, Any]) -> Dict[str, Any]:
+        return {"adsorbent": t["adsorbent_label"], "adsorbent_id": int(t["adsorbent"]), "target": t["target"]}
+
+    def _rows_summary(self) -> List[Dict[str, Any]]:
+        rows = []
+        for t in self.targets:
+            rows.append({**self._key(t), "mean_loss": t["mean_loss"], "peak_rate": t["peak_rate"],
+                         "peak_cell": t["peak_cell"], "peak_z": self._cell_z(t["peak_cell"]),
+                         "peak_step": t["peak_step"], "peak_step_name": self._step_name(t["peak_step"]),
+                         "peak_time": t["peak_time"], "valid": t["valid"]})
+        return rows
+
+    def _rows_by_step(self) -> List[Dict[str, Any]]:
+        rows = []
+        for t in self.targets:
+            total = t["mean_loss"]
+            for s, v in enumerate(t["mean_loss_by_step"]):
+                rows.append({**self._key(t), "step": s, "step_name": self._step_name(s), "mean_loss": float(v),
+                             "share": float(v) / total if total else float("nan")})
+        return rows
+
+    def _rows_by_mechanism(self) -> List[Dict[str, Any]]:
+        rows = []
+        for t in self.targets:
+            total = t["mean_loss"]
+            for name, v in t["loss_by_mechanism"].items():
+                rows.append({**self._key(t), "mechanism": name, "mean_loss": float(v),
+                             "share": float(v) / total if total else float("nan")})
+        return rows
+
+    @staticmethod
+    def _frame(rows: List[Dict[str, Any]]):
+        import pandas as pd
+
+        return pd.DataFrame(rows)
+
+    @property
+    def summary(self):
+        return self._frame(self._rows_summary())
+
+    @property
+    def loss_per_cell(self):
+        rows = []
+        for t in self.targets:
+            for n in self._cells(t):
+                rows.append({**self._key(t), "cell": n, "z": self._cell_z(n), "activity": float(t["activity"][n]),
+                             "solid_mass": float(t["solid_mass"][n]), "loss": float(t["loss_per_cell"][n])})
+        return self._frame(rows)
+
+    @property
+    def loss_by_step(self):
+        rows = []
+        for t in self.targets:
+            cells = self._cells(t)
+            for s, row in enumerate(t["loss_by_step"]):
+                for n in cells:
+                    rows.append({**self._key(t), "step": s, "step_name": self._step_name(s), "cell": n,
+                                 "z": self._cell_z(n), "loss": float(row[n])})
+        return self._frame(rows)
+
+    @property
+    def by_step(self):
+        return self._frame(self._rows_by_step())
+
+    @property
+    def by_mechanism(self):
+        return self._frame(self._rows_by_mechanism())
+
+    @property
+    def peak_rate(self):
+        rows = []
+        for t in self.targets:
+            rows.append({**self._key(t), "rate": t["peak_rate"], "cell": t["peak_cell"],
+                         "z": self._cell_z(t["peak_cell"]), "step": t["peak_step"],
+                         "step_name": self._step_name(t["peak_step"]), "time": t["peak_time"]})
+        return self._frame(rows)
+
+    def as_dict(self) -> Dict[str, Any]:
+        """A JSON-ready form: per target the summary, the split by step and by
+        mechanism, and the loss per cell (absolute cell index, NaN as None)."""
+
+        def clean(v: Any) -> Any:
+            v = float(v)
+            return None if v != v or v in (float("inf"), float("-inf")) else v
+
+        out = []
+        for t in self.targets:
+            cells = self._cells(t)
+            out.append({
+                **self._key(t),
+                "valid": bool(t["valid"]),
+                "mean_loss": clean(t["mean_loss"]),
+                "peak": {"rate": clean(t["peak_rate"]), "cell": int(t["peak_cell"]),
+                         "step": int(t["peak_step"]), "step_name": self._step_name(t["peak_step"]),
+                         "time": clean(t["peak_time"])},
+                "by_step": [{"step": s, "step_name": self._step_name(s), "mean_loss": clean(v)}
+                            for s, v in enumerate(t["mean_loss_by_step"])],
+                "by_mechanism": {k: clean(v) for k, v in t["loss_by_mechanism"].items()},
+                "cells": cells,
+                "loss_per_cell": [clean(t["loss_per_cell"][n]) for n in cells],
+                "activity": [clean(t["activity"][n]) for n in cells],
+            })
+        return {"cycle": self.cycle, "targets": out}
+
+
+def _degradation(sim: Any, cycle: int = -1) -> DegradationResult:
+    """``Simulation.degradation``: the engine result wrapped as a DegradationResult."""
+    core = sim._sim
+    return DegradationResult(core.degradation(cycle), core.positions, core.steps)

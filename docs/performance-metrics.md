@@ -328,3 +328,55 @@ Two more fields give the **cycle mole balance** of the component: `mass_balance_
 The quadratures do not change the solution: their error control is off, so they take no part in the integrator's error test or step-size choice. Per step, the solver also compares the moles that crossed the endpoints with the change of the column inventory (the per-step accumulation form). For a step with one open end that is a cross-check of that end's flow. The discrepancy is in the solver log at the `High` level and, in C++, in `BoundaryLog::GetStepBalance` (adsim/solver/kpi_quadrature.h).
 
 The C++ switches are transient solver settings (not saved with the deck): `IDASettings::kpi_quadratures_` (on) and `IDASettings::quadrature_error_control_` (off; on, the quadratures join the error test with `reltol` and `quadrature_abstol_`). Every KPI function of adsim/solver/kpis.h takes its integrals from `KPIParams::integration_`: `KPIIntegration::QUADRATURE` (the default, with the per-endpoint trapezoid fallback) or `KPIIntegration::TRAPEZOID`.
+
+## Sorbent degradation per cycle
+
+!!! note "New in 0.20"
+    The degradation integrals, `Simulation.degradation()`, the `degradation_rate` series and `skarstrom run --degradation`.
+
+When an adsorbent carries degradation mechanisms, the solver also integrates how much **activity** each cycle consumes. A run holds the activity constant (it is not a DAE unknown), so the loss of cell *j* over a step is the integral of its target's rate with the activity frozen at the value the run held:
+
+$$
+\Delta a_j = \int \sum_m r_m(T_j, p_j, q_j)\, a_j^{n_m}\, \mathrm{d}t
+$$
+
+with $T_j$ the cell's solid temperature (the gas temperature under local thermal equilibrium), $p_j$ and $y_j$ the bulk gas pressure and composition, and $q_j$ the cell's loadings on the adsorbent. These are more **quadrature states** of the KPI quadratures (one per cell and target, and one per mechanism for the bed mean), so they carry the integrator's accuracy and do not change the solution. The quadratures restart at zero in every step, so the split by step is exact. The frozen activity makes an error of order $\Delta a^2$ per cycle: about 1e-8 for a loss of 1e-4 per cycle. A deck without mechanisms has no such states, and its results do not change.
+
+<!-- no-run: needs a deck with degradation mechanisms -->
+```python
+d = sim.degradation()          # the last logged cycle; sim.degradation(cycle=3) for another
+d.summary                      # per target: mean_loss, peak_rate, peak_cell, peak_z, peak_step_name, peak_time
+d.by_step                      # per target and step: mean_loss and its share of the cycle
+d.by_mechanism                 # per target and mechanism: mean_loss and share
+d.loss_per_cell                # per target and cell: cell, z, activity, solid_mass, loss
+d.loss_by_step                 # per target, step and cell
+d.peak_rate                    # the largest logged rate: rate, cell, z, step, time
+d.as_dict()                    # JSON-ready
+```
+
+| Result | Meaning | Unit |
+|---|---|---|
+| `mean_loss` | Activity lost over the cycle, averaged over the bed weighted by the adsorbent's solid mass in each cell | - |
+| `loss_per_cell`, `loss_by_step` | The loss of each cell (absolute cell index, as `CycleState.activity`: the first bed cell is 1) over the cycle and over each step | - |
+| `by_step`, `by_mechanism` | The bed mean split by step and by mechanism (mechanisms with the same name get ` #<id>`); each sums to `mean_loss` | - |
+| `peak_rate`, `peak_cell`, `peak_step`, `peak_time` | The largest `degradation_rate` of the logged rows, its cell, step and time from the cycle start | 1/s, -, -, s |
+| `activity`, `solid_mass` | The activity the run held and the adsorbent's solid mass, per cell | -, kg |
+
+The loss is an activity fraction (fresh = 1). The results come from the step integrals that the solver keeps for the logged cycles (`settings.max_cycles_to_keep`), so they are cheap to read after each run. To advance the activity over many cycles, read the loss per cell after each cyclic steady state and set the new activity per cell in the `CycleState` of the next run.
+
+The rate itself is the series `degradation_rate` [1/s], evaluated at the logged rows. Its `component` is the target (`"*"` for the whole adsorbent, or a component; leave it empty when there is only one target), and `adsorbent` selects the solid when more than one degrades:
+
+<!-- no-run: needs a deck with degradation mechanisms -->
+```python
+s = sim.series("degradation_rate", "*", location="top")   # at the top bed cell
+p = sim.profile("degradation_rate", "*", step=1)          # every cell, every logged row of step 1
+```
+
+On the command line, `--degradation` prints the per-cycle result of the last cycle (the loss per step with its share, and the peak rate), adds `degradation` (every logged cycle, as `as_dict()`) to the `--json` output and to `run.json`, and with `--csv` writes `degradation.csv` (per cycle, target and step, and a `cycle` total row with the peak) and `degradation_cells.csv` (per cycle, target, step and cell):
+
+<!-- no-run: needs a deck with degradation mechanisms -->
+```bash
+skarstrom run deck.json --degradation --json -q
+```
+
+In C++: `Simulation::Degradation(cycle)` returns a `DegradationCycleResult`, `Simulation::DegradationCycles()` one for every logged cycle, and the integrals are the degradation block of `KpiQuadratureLayout` (`solver/kpi_quadrature.h`).

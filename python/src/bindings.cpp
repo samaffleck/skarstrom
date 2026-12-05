@@ -2789,4 +2789,53 @@ PYBIND11_MODULE(_core, m) {
     d["message"] = e.message;
     return d;
   }, py::arg("cases"), py::arg("parameters"), py::arg("values"), py::arg("options"));
+  // ---- degradation (per-cycle results) ----
+  // Simulation.degradation(cycle=-1) / degradation_cycles(): the activity each
+  // cycle consumed (adsim::Simulation::Degradation), one dict per target.
+  {
+    auto target_dict = [](const adsim::DegradationCycleResult::Target& t) {
+      py::dict d;
+      d["adsorbent"] = t.adsorbent;
+      d["adsorbent_label"] = t.adsorbent_label;
+      d["target"] = t.target;
+      d["valid"] = t.valid;
+      d["activity"] = ToArray(t.activity);
+      d["solid_mass"] = ToArray(t.solid_mass);
+      d["loss_per_cell"] = ToArray(t.loss_per_cell);
+      py::list by_step;
+      for (const auto& row : t.loss_by_step) by_step.append(ToArray(row));
+      d["loss_by_step"] = by_step;
+      d["mean_loss_by_step"] = ToArray(t.mean_loss_by_step);
+      py::dict by_mechanism;
+      for (const auto& [name, v] : t.loss_by_mechanism) by_mechanism[py::str(name)] = v;
+      d["loss_by_mechanism"] = by_mechanism;
+      d["mean_loss"] = t.mean_loss;
+      d["peak_rate"] = t.peak_rate;
+      d["peak_cell"] = t.peak_cell;
+      d["peak_step"] = t.peak_step;
+      d["peak_time"] = t.peak_time;
+      return d;
+    };
+    auto cycle_dict = [target_dict](const adsim::DegradationCycleResult& r) {
+      py::dict d;
+      d["cycle"] = r.cycle;
+      py::list targets;
+      for (const auto& t : r.targets) targets.append(target_dict(t));
+      d["targets"] = targets;
+      return d;
+    };
+    auto sim_cls = py::reinterpret_borrow<py::class_<adsim::Simulation>>(m.attr("Simulation"));
+    sim_cls.def("degradation", [cycle_dict](const adsim::Simulation& s, int cycle) { return cycle_dict(s.Degradation(cycle)); },
+                py::arg("cycle") = -1,
+                "Sorbent degradation of one logged cycle (-1 = the last): {cycle, targets: [{adsorbent, "
+                "adsorbent_label, target, valid, activity, solid_mass, loss_per_cell, loss_by_step, "
+                "mean_loss_by_step, loss_by_mechanism, mean_loss, peak_rate, peak_cell, peak_step, peak_time}]}.");
+    sim_cls.def("degradation_cycles", [cycle_dict](const adsim::Simulation& s) {
+      py::list out;
+      for (const auto& r : s.DegradationCycles()) out.append(cycle_dict(r));
+      return out;
+    }, "Simulation.degradation for every logged cycle.");
+    m.def("degradation_variables", &adsim::DegradationVariableNames);
+  }
+  // ---- end degradation (per-cycle results) ----
 }
