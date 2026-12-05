@@ -342,9 +342,15 @@ $$
 
 with $T_j$ the cell's solid temperature (the gas temperature under local thermal equilibrium), $p_j$ and $y_j$ the bulk gas pressure and composition, and $q_j$ the cell's loadings on the adsorbent. These are more **quadrature states** of the KPI quadratures (one per cell and target, and one per mechanism for the bed mean), so they carry the integrator's accuracy and do not change the solution. The quadratures restart at zero in every step, so the split by step is exact. The frozen activity makes an error of order $\Delta a^2$ per cycle: about 1e-8 for a loss of 1e-4 per cycle. A deck without mechanisms has no such states, and its results do not change.
 
-<!-- no-run: needs a deck with degradation mechanisms -->
+Here a temperature-only mechanism ([Sorbent degradation](degradation.md)) ages the adsorbent of the Perez 2019 deck:
+
 ```python
-d = sim.degradation()          # the last logged cycle; sim.degradation(cycle=3) for another
+import skarstrom
+sim = skarstrom.examples.Perez2019_A.load()
+ads = sim.adsorbents[0]
+ads.add_degradation("Thermal", target="*", kind="power_law", pre_exp_factor="1e-3", activation_energy=40e3)
+sim.run(cycles=2)
+d = sim.degradation()          # the last logged cycle; sim.degradation(cycle=0) for another
 d.summary                      # per target: mean_loss, peak_rate, peak_cell, peak_z, peak_step_name, peak_time
 d.by_step                      # per target and step: mean_loss and its share of the cycle
 d.by_mechanism                 # per target and mechanism: mean_loss and share
@@ -366,15 +372,14 @@ The loss is an activity fraction (fresh = 1). The results come from the step int
 
 The rate itself is the series `degradation_rate` [1/s], evaluated at the logged rows. Its `component` is the target (`"*"` for the whole adsorbent, or a component; leave it empty when there is only one target), and `adsorbent` selects the solid when more than one degrades:
 
-<!-- no-run: needs a deck with degradation mechanisms -->
 ```python
 s = sim.series("degradation_rate", "*", location="top")   # at the top bed cell
 p = sim.profile("degradation_rate", "*", step=1)          # every cell, every logged row of step 1
+sim.save("deck.json")
 ```
 
 On the command line, `--degradation` prints the per-cycle result of the last cycle (the loss per step with its share, and the peak rate), adds `degradation` (every logged cycle, as `as_dict()`) to the `--json` output and to `run.json`, and with `--csv` writes `degradation.csv` (per cycle, target and step, and a `cycle` total row with the peak) and `degradation_cells.csv` (per cycle, target, step and cell):
 
-<!-- no-run: needs a deck with degradation mechanisms -->
 ```bash
 skarstrom run deck.json --degradation --json -q
 ```
