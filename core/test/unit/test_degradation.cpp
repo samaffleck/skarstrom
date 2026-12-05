@@ -466,7 +466,10 @@ TEST(DegradationChecks, RejectsBadMechanisms) {
   r->activation_energy_.SetExpr("1/0");
   EXPECT_FALSE(check(err));
   r->activation_energy_ = kE;
-  r->order_["Argon"] = 1.0;  // not in the fluid
+  r->order_["Argon"] = 1.0;  // not in the fluid: a warning, the mechanism is inactive
+  EXPECT_TRUE(check(err)) << err;
+  EXPECT_NE(err.find("Argon"), std::string::npos) << err;
+  r->order_["Argon"] = -1.0;  // a negative order on an absent gas is an error
   EXPECT_FALSE(check(err));
   EXPECT_NE(err.find("Argon"), std::string::npos) << err;
   r->order_.erase("Argon");

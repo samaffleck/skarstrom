@@ -250,7 +250,20 @@
                 }
             ],
             "Mixing_Rule": 0,
-            "Heat_Of_Adsorption_Mode": []
+            "Heat_Of_Adsorption_Mode": [
+                {
+                    "key": "CarbonDioxide",
+                    "value": 0
+                },
+                {
+                    "key": "Nitrogen",
+                    "value": 0
+                },
+                {
+                    "key": "Water",
+                    "value": 0
+                }
+            ]
         },
         "Particle_Void_Fraction": {
             "Value": 0.338,
@@ -280,6 +293,57 @@
                 "Expression": "0",
                 "DisplayUnitIndex": 0
             }
+        },
+        "Degradation": {
+            "cereal_class_version": 0,
+            "Initial_Activity": [],
+            "Mechanisms": [
+                {
+                    "cereal_class_version": 0,
+                    "ID": 1,
+                    "Name": "Oxidative",
+                    "Target": "CarbonDioxide",
+                    "Basis": 0,
+                    "Activity_Order": {
+                        "Value": 1.0,
+                        "Expression": "1",
+                        "DisplayUnitIndex": 0
+                    },
+                    "Rate": {
+                        "polymorphic_id": 2147483652,
+                        "polymorphic_name": "adsim::PowerLawRate",
+                        "ptr_wrapper": {
+                            "valid": 1,
+                            "data": {
+                                "cereal_class_version": 1,
+                                "value0": {
+                                    "cereal_class_version": 1
+                                },
+                                "Pre_Exponential_Factor": {
+                                    "Value": 6414.860244615982,
+                                    "Expression": "1364.97 / (0.21 * 1.01325)",
+                                    "DisplayUnitIndex": 0
+                                },
+                                "Activation_Energy": {
+                                    "Value": 61500.0,
+                                    "Expression": "6.15e+04",
+                                    "DisplayUnitIndex": 0
+                                },
+                                "Orders": [
+                                    {
+                                        "key": "Oxygen",
+                                        "value": {
+                                            "Value": 1.0,
+                                            "Expression": "1",
+                                            "DisplayUnitIndex": 0
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            ]
         }
     }
 }
