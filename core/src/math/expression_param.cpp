@@ -149,11 +149,13 @@ bool ExpressionParam::Evaluate(const EvalContext& ctx) {
                 p.DefineVar("y_" + n, &comp_vals[5 * i + 2]);
                 if (cs.has_loading) {
                     p.DefineVar("q_" + n, &comp_vals[5 * i + 3]);
-                    p.DefineVar("theta_" + n, &comp_vals[5 * i + 4]);
+                    if (ctx.bind_coverage) p.DefineVar("theta_" + n, &comp_vals[5 * i + 4]);
                 }
             }
-            p.DefineVar("theta_free", &theta_free);
+            if (ctx.bind_coverage) p.DefineVar("theta_free", &theta_free);
         }
+        double activity = ctx.activity ? *ctx.activity : 1.0;
+        if (ctx.activity) p.DefineVar("a", &activity);
 
         // User-defined variables
         std::unordered_map<std::string, double> user_vars;

@@ -27,6 +27,11 @@ namespace adsim {
     constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
     constexpr double kInf = std::numeric_limits<double>::infinity();
 
+    // The pure isotherm without its capacity scale (PureIsotherm::scale);
+    // the public PureLoading and ReducedSpreadingPressure apply it.
+    double RawLoading(const PureIsotherm& iso, double P);
+    double RawPsi(const PureIsotherm& iso, double P);
+
     // PureIsotherm::c layout by kind (every pressure is the pure partial pressure P [Pa]):
     //   HENRY                                  q = K P                                c0 = K
     //   Langmuir family (P or C basis,         q = m B P / (1 + B P)                  c0 = m, c1 = B
@@ -157,8 +162,8 @@ namespace adsim {
       const double half = 0.5 * (u_max - u_min);
       const double mid = 0.5 * (u_max + u_min);
       double sum = 0.0;
-      for (int i = 0; i < kGaussN; ++i) sum += g.w[i] * PureLoading(iso, std::exp(mid + half * g.x[i]));
-      return half * sum + PureLoading(iso, std::exp(u_min));
+      for (int i = 0; i < kGaussN; ++i) sum += g.w[i] * RawLoading(iso, std::exp(mid + half * g.x[i]));
+      return half * sum + RawLoading(iso, std::exp(u_min));
     }
 
     // ---- Toth spreading pressure in closed form ---------------------------------
@@ -248,7 +253,7 @@ namespace adsim {
       static const GaussRule<N> g;
       const double half = 0.5 * (u1 - u0), mid = 0.5 * (u1 + u0);
       double sum = 0.0;
-      for (int i = 0; i < N; ++i) sum += g.w[i] * PureLoading(iso, std::exp(mid + half * g.x[i]));
+      for (int i = 0; i < N; ++i) sum += g.w[i] * RawLoading(iso, std::exp(mid + half * g.x[i]));
       return half * sum;
     }
 
@@ -280,7 +285,7 @@ namespace adsim {
         anchor->s = s;
         return anchor->psi;
       }
-      const double psi = ReducedSpreadingPressure(iso, P);
+      const double psi = RawPsi(iso, P);
       if (h > 0.0 && std::isfinite(psi) && std::isfinite(s)) {
         anchor->s = s;
         anchor->psi = psi;
@@ -301,7 +306,7 @@ namespace adsim {
           [[fallthrough]];
         default: {
           const double p = 1e-3;
-          return PureLoading(iso, p) / p;
+          return RawLoading(iso, p) / p;
         }
       }
     }
@@ -328,7 +333,7 @@ namespace adsim {
         const double err = std::abs(f) / psi;
         if (err < best_err) { best_err = err; best_P = P; }
         if (err <= 1e-14) return P;
-        const double q = PureLoading(iso, P);
+        const double q = RawLoading(iso, P);
         if (!(q > 0.0)) break;
         double ds = -f / q;
         if (ds > 10.0) ds = 10.0;
@@ -764,7 +769,8 @@ namespace adsim {
     }
   }  // namespace
 
-  double PureLoading(const PureIsotherm& iso, double P) {
+  namespace {
+  double RawLoading(const PureIsotherm& iso, double P) {
     const double* c = iso.c;
     switch (FamilyOf(iso.kind)) {
       case Family::None:  // FamilyOf never returns it
@@ -797,7 +803,7 @@ namespace adsim {
     return 0.0;
   }
 
-  double ReducedSpreadingPressure(const PureIsotherm& iso, double P) {
+  double RawPsi(const PureIsotherm& iso, double P) {
     if (std::isnan(P)) return kNaN;
     if (!(P > 0.0)) return 0.0;
     const double* c = iso.c;
@@ -830,7 +836,7 @@ namespace adsim {
     return 0.0;
   }
 
-  double InvertSpreadingPressure(const PureIsotherm& iso, double psi, double guess) {
+  double RawInvert(const PureIsotherm& iso, double psi, double guess) {
     if (std::isnan(psi)) return kNaN;
     if (!(psi > 0.0)) return 0.0;
     const double* c = iso.c;
@@ -864,11 +870,24 @@ namespace adsim {
     return kNaN;
   }
 
+  double RawDiluteSlope(const PureIsotherm& iso);
+  }  // namespace
+
+  // The public forms apply the capacity scale of PureIsotherm (1 is exact:
+  // x * 1.0 and x / 1.0 give x bit for bit).
+  double PureLoading(const PureIsotherm& iso, double P) { return iso.scale * RawLoading(iso, P); }
+  double ReducedSpreadingPressure(const PureIsotherm& iso, double P) { return iso.scale * RawPsi(iso, P); }
+  double InvertSpreadingPressure(const PureIsotherm& iso, double psi, double guess) {
+    return RawInvert(iso, psi / iso.scale, guess);
+  }
+  double DiluteSlope(const PureIsotherm& iso) { return iso.scale * RawDiluteSlope(iso); }
+
   double ReducedSpreadingPressure(IIsotherm* iso, const std::string& component, double T, double P) {
     return ReducedSpreadingPressure(PreparePureIsotherm(iso, component, T), P);
   }
 
-  double DiluteSlope(const PureIsotherm& iso) {
+  namespace {
+  double RawDiluteSlope(const PureIsotherm& iso) {
     const double* c = iso.c;
     // lim q/p of scale * p^n as p -> 0: the scale for n = 1, 0 for n > 1, and
     // infinite for n < 1, reported as 0 (no linear extension below y = 0).
@@ -892,12 +911,13 @@ namespace adsim {
     }
     return 0.0;
   }
+  }  // namespace
 
   namespace {
     // InvertSpreadingPressure with the solve's anchor for the quadrature kinds.
     double AnchoredInverse(const PureIsotherm& iso, double psi, double guess, IastPsiAnchor& anchor) {
       if (AnchorChunk(iso) > 0.0 && psi > 0.0 && std::isfinite(psi)) return InvertByNewton(iso, psi, guess, &anchor);
-      return InvertSpreadingPressure(iso, psi, guess);
+      return RawInvert(iso, psi, guess);
     }
 
     IastResult SolveIastCore(const PureIsotherm* isos, int n, double P, const double* y, double* q,
@@ -987,7 +1007,7 @@ namespace adsim {
       for (int i = 0; i < n; ++i) {
         if (yv[i] > kIastMinMoleFraction || yv[i] == 0.0) continue;
         if (psi > 0.0) {
-          const double Pi = AnchoredInverse(isos[i], psi, p0[i], anchor[i]);
+          const double Pi = AnchoredInverse(isos[i], psi / isos[i].scale, p0[i], anchor[i]);
           if (Pi > 0.0 && std::isfinite(Pi)) { p0[i] = Pi; q[i] = yv[i] * P * qT / Pi; }
         } else {
           q[i] = yv[i] * P * DiluteSlope(isos[i]);
@@ -1016,8 +1036,8 @@ namespace adsim {
     for (int i = 0; i < n; ++i) {
       if (!(yv[i] > kIastMinMoleFraction)) continue;
       const double Pl = yv[i] * P, Ph = Y * P;
-      lo = std::max(lo, AnchoredPsi(isos[i], Pl, std::log(Pl), &anchor[i]));
-      hi = std::max(hi, AnchoredPsi(isos[i], Ph, std::log(Ph), &anchor[i]));
+      lo = std::max(lo, isos[i].scale * AnchoredPsi(isos[i], Pl, std::log(Pl), &anchor[i]));
+      hi = std::max(hi, isos[i].scale * AnchoredPsi(isos[i], Ph, std::log(Ph), &anchor[i]));
     }
     if (!std::isfinite(lo) || std::isnan(hi)) {
       for (int i = 0; i < n; ++i) q[i] = kNaN;
@@ -1034,7 +1054,7 @@ namespace adsim {
       dS = 0.0;
       for (int i = 0; i < n; ++i) {
         if (!(yv[i] > kIastMinMoleFraction)) continue;
-        const double Pi = AnchoredInverse(isos[i], psi, p0[i], anchor[i]);
+        const double Pi = AnchoredInverse(isos[i], psi / isos[i].scale, p0[i], anchor[i]);
         const double qi = PureLoading(isos[i], Pi);
         if (!(Pi > 0.0) || !(qi > 0.0) || !std::isfinite(Pi)) { S = kNaN; return; }
         p0[i] = Pi;

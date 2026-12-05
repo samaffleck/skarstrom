@@ -28,6 +28,57 @@ namespace adsim {
 		adsorption_source_.EvaluateExpressions(ctx);
 		reaction_source_.EvaluateExpressions(ctx);
 		pore_structure_.EvaluateExpressions(ctx);
+		degradation_.EvaluateExpressions(ctx);
+		// The activity a run starts from without a per-cell state.
+		if (!ctx.audit) {
+			std::map<std::string, double> a;
+			for (const auto& [target, value] : degradation_.initial_activity_) a[target] = value.Get();
+			adsorption_source_.SetUniformActivity(std::move(a));
+		}
+	}
+
+	// ---- degradation activities ------------------------------------------------
+
+	void AdsorptionSource::RefreshHasActivity() {
+		has_activity_ = false;
+		for (const auto& [t, a] : activity_)
+			if (a != 1.0) has_activity_ = true;
+		for (const auto& [t, v] : activity_cells_)
+			if (!v.empty()) has_activity_ = true;
+	}
+
+	void AdsorptionSource::SetUniformActivity(std::map<std::string, double> activity) {
+		activity_ = std::move(activity);
+		RefreshHasActivity();
+	}
+
+	void AdsorptionSource::SetCellActivity(const std::string& target, std::vector<double> values) {
+		activity_cells_[target] = std::move(values);
+		RefreshHasActivity();
+	}
+
+	void AdsorptionSource::ClearCellActivity() {
+		activity_cells_.clear();
+		RefreshHasActivity();
+	}
+
+	double AdsorptionSource::Activity(const std::string& target, int cell) const {
+		if (auto it = activity_cells_.find(target); it != activity_cells_.end() && !it->second.empty()) {
+			if (cell >= 0 && static_cast<size_t>(cell) < it->second.size()) return it->second[cell];
+		}
+		auto it = activity_.find(target);
+		return it == activity_.end() ? 1.0 : it->second;
+	}
+
+	double AdsorptionSource::CapacityFactor(const std::string& component, int cell) const {
+		return Activity(kDegradationAllComponents, cell) * Activity(component, cell);
+	}
+
+	void AdsorptionSource::ScaleByActivity(const std::string& component, int start_index, int end_index,
+	                                       std::vector<double>& q) const {
+		if (!has_activity_) return;
+		const int last = std::min<int>(end_index, static_cast<int>(q.size()) - 1);
+		for (int c = std::max(start_index, 0); c <= last; ++c) q[c] *= CapacityFactor(component, c);
 	}
 
 	void AdsorptionSource::Initialise(const Fluid& fluid) {
@@ -203,6 +254,7 @@ namespace adsim {
     IsothermUpdateParams params(state.mole_fraction, state.eq_ads_concentration.at(ads_id), T_for_isotherm, IsothermPressureArgument(state, isotherm), component, start_index, end_index, registry, AdsorbedLoadings(state, ads_id));
     params.eos = &state.equation_of_state;
     isotherm->Update(params);
+    ScaleByActivity(component, start_index, end_index, state.eq_ads_concentration.at(ads_id).at(component).var);
 	}
 
   void AdsorptionSource::UpdateIsothermAll(Equations& state, AdsorbentID ads_id, const std::vector<std::string>& components, int start_index, int end_index, const UserVariableRegistry* registry) {
@@ -232,6 +284,12 @@ namespace adsim {
       IsothermUpdateParams params(state.mole_fraction, state.eq_ads_concentration.at(ads_id), T_for_isotherm, IsothermPressureArgument(state, isotherm), comps.front(), start_index, end_index, registry, q_map);
       params.eos = &state.equation_of_state;
       isotherm->UpdateAll(params, comps);
+    }
+    // Degradation: the capacity factor of each component, after the
+    // isotherm (and after the hysteresis branch choice above).
+    if (has_activity_) {
+      auto& q_eq = state.eq_ads_concentration.at(ads_id);
+      for (const auto& component : components) ScaleByActivity(component, start_index, end_index, q_eq.at(component).var);
     }
   }
 
@@ -263,6 +321,9 @@ namespace adsim {
     for (int c = start_index; c <= end_index; ++c) {
       for (int i = 0; i < n; ++i) {
         iast_pure_[i] = PreparePureIsotherm(iast_refs_[i], T[c], liquid);
+        // Degradation scales each pure isotherm (loading and spreading
+        // pressure) before the solve.
+        if (has_activity_) iast_pure_[i].scale = CapacityFactor(components[i], c);
         iast_y_[i] = (*iast_y_of_[i])[c];
       }
       const IastResult r = SolveIast(iast_pure_.data(), n, P[c], iast_y_.data(), iast_q_.data(),

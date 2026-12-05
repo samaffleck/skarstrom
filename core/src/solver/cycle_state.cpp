@@ -176,6 +176,24 @@ namespace adsim {
     s.yp.resize(static_cast<size_t>(n));
     data.state.PackBanded(s.y.data(), s.yp.data());
 
+    // The degradation activities the run held: an adsorbent with one keeps
+    // each target's values per cell (empty for decks without degradation).
+    const size_t n_cells = data.state.pressure.var.size();
+    for (const auto& [id, ads] : data.adsorbent_directory.GetAll()) {
+      const AdsorptionSource& src = ads.adsorption_source_;
+      if (!src.HasActivity()) continue;
+      std::set<std::string> targets;
+      for (const auto& [t, a] : src.UniformActivity()) targets.insert(t);
+      for (const auto& [t, v] : src.CellActivity()) targets.insert(t);
+      for (const auto& t : ads.degradation_.Targets()) targets.insert(t);
+      auto& out = s.activity[id];
+      for (const auto& t : targets) {
+        std::vector<double> v(n_cells);
+        for (size_t c = 0; c < n_cells; ++c) v[c] = src.Activity(t, static_cast<int>(c));
+        out[t] = std::move(v);
+      }
+    }
+
     for (const auto& h : data.cycle.Endpoints()) {
       CycleStateEndpoint e;
       e.endpoint_id = h.id;
@@ -243,6 +261,19 @@ namespace adsim {
     if (static_cast<int>(state.y.size()) != data.state.GetSystemSize() || state.yp.size() != state.y.size())
       throw std::invalid_argument("ApplyCycleStateDAE: state size does not match the system");
     data.state.UnpackBanded(state.y.data(), state.yp.data());
+    ApplyCycleStateActivity(state, data);
+  }
+
+  void ApplyCycleStateActivity(const CycleState& state, UserData& data) {
+    const size_t n_cells = data.state.pressure.var.size();
+    for (const auto& [id, ads] : data.adsorbent_directory.GetAll()) {
+      AdsorptionSource& src = data.adsorbent_directory.Get(id).adsorption_source_;
+      src.ClearCellActivity();
+      auto it = state.activity.find(id);
+      if (it == state.activity.end()) continue;
+      for (const auto& [target, values] : it->second)
+        if (values.size() == n_cells) src.SetCellActivity(target, values);
+    }
   }
 
   void ApplyCycleStateHistories(const CycleState& state, UserData& data) {
@@ -434,6 +465,13 @@ namespace adsim {
         Write(t, RemapCells(CellArray(*f, state.yp, from_n), from, to), out.yp);
       }
     }
+
+    // The degradation activities, cell by cell like any cell field (the
+    // remap keeps each layer's average activity). A vector whose length is
+    // not the state's cell count is dropped.
+    for (const auto& [id, targets] : state.activity)
+      for (const auto& [target, values] : targets)
+        if (values.size() == from_n) out.activity[id][target] = RemapCells(values, from, to);
 
     // A slow-site loading the state does not have (a dual-rate component whose
     // split was 1, or that was single-site, when the state was taken): the

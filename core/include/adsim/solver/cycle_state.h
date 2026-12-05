@@ -37,6 +37,7 @@
 // file (it is not part of UserData's serialisation).
 
 #include <cstddef>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -106,6 +107,15 @@ namespace adsim {
 
     // ---- histories ----------------------------------------------------------
     std::vector<CycleStateEndpoint> endpoints;
+
+    // ---- sorbent degradation (objects/degradation.h) ---------------------------
+    // The activity of each degradation target of each adsorbent (by
+    // adsorbent ID, then target: "*" or a component), one value per cell of
+    // the column (the cell index of CycleStateField::cell, ghost and void
+    // cells included). Not a DAE unknown: a run that starts from the state
+    // holds these values constant. Empty = fresh (every activity 1, or the
+    // adsorbents' initial activities); a state without it is accepted.
+    std::map<std::size_t, std::map<std::string, std::vector<double>>> activity;
 
     bool Empty() const { return y.empty(); }
     size_t Size() const { return y.size(); }
@@ -200,8 +210,14 @@ namespace adsim {
   // initialised, as in the solver after UserData::Initialise), or empty.
   std::string CycleStateLayoutMismatch(const CycleState& state, const UserData& data);
 
-  // Writes the DAE vector into data.state (layout must match).
+  // Writes the DAE vector into data.state (layout must match), and the
+  // state's degradation activities into the adsorbents (ApplyCycleStateActivity).
   void ApplyCycleStateDAE(const CycleState& state, UserData& data);
+  // Sets each adsorbent's per-cell degradation activities from
+  // state.activity (an adsorbent or target the state does not list keeps
+  // its initial activity; values whose count is not the deck's cell count
+  // are ignored, RemapCycleState moves them onto the deck's grid first).
+  void ApplyCycleStateActivity(const CycleState& state, UserData& data);
   // Writes the endpoint histories and summaries into the deck's endpoints
   // (matched by endpoint ID; an endpoint the state does not know is cleared).
   void ApplyCycleStateHistories(const CycleState& state, UserData& data);
