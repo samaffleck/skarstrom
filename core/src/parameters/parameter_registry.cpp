@@ -1426,6 +1426,92 @@ namespace adsim {
 
       AddIsotherms(source, ap, aa, an);
       AddReactions(ads.reaction_source_, ap, aa, an);
+      AddDegradation(ads.degradation_, ap, aa, an);
+    }
+
+    // Sorbent degradation (objects/degradation.h): adsorbent[A].degradation[M].*
+    // and adsorbent[A].degradation.initial_activity[T], category
+    // "degradation", subcategory "<layer>, <solid>, <mechanism>". As for the
+    // reactions, the pre-exponential factor carries its literature unit text
+    // unchecked (its unit depends on the orders and the basis). The
+    // pre-exponential factors and activation energies are tunable. Target and
+    // rate kind are structure (deck_edit.h). Nothing is listed for an
+    // adsorbent without a degradation block.
+    void AddDegradation(Degradation& deg, const std::string& ap, const std::string& aa, const std::string& an) {
+      const double nan = std::numeric_limits<double>::quiet_NaN();
+      for (auto& [target, a] : deg.initial_activity_) {
+        const std::string leaf = ".degradation.initial_activity[" + target + "]";
+        const std::string label = target == kDegradationAllComponents ? std::string("adsorbent") : target;
+        Emplace(ap + leaf, aa + leaf, "degradation", an, label + " initial activity", "-", a, 0.0, 1.0);
+        out.back().info_.tunable = false;
+      }
+      for (auto& m : deg.mechanisms_) {
+        const std::string mp = ap + ".degradation[" + std::to_string(m.id_) + "].";
+        const std::string ma = aa + ".degradation[" + m.name_ + "].";
+        const std::string sub = an + ", " + m.name_;
+        auto E = [&](const std::string& leaf, const std::string& name, const std::string& unit,
+                     ExpressionParam& value, double lo, double hi, bool tunable, bool checked = true) {
+          Emplace(mp + leaf, ma + leaf, "degradation", sub, name, unit, value, lo, hi);
+          out.back().info_.tunable = tunable && !value.HasExpression();
+          out.back().info_.unit_checked = checked;
+        };
+        EmplaceEnum(mp + "basis", ma + "basis", "degradation", sub, "rate basis", m.basis_,
+                    "partial_pressure,concentration");
+        E("activity_order", "activity order", "-", m.activity_order_, 0.0, 3.0, false);
+        if (!m.rate_) continue;
+        IReactionRate* rate = m.rate_.get();
+        const std::string act = m.basis_ == RateBasis::PartialPressure ? "bar" : "(mol/m3)";
+        auto power = [&](double n) { return act + "^" + ExpressionParam::FormatScalar(n); };
+        double order_sum = 0.0;
+        for (auto& [leaf, param] : ReactionRateFields(rate))
+          if (leaf.rfind("order[", 0) == 0) order_sum += param->Get();
+        const std::string k_unit = order_sum == 0.0 ? "1/s" : "1/(s-" + power(order_sum) + ")";
+        for (auto& [leaf, param] : ReactionRateFields(rate)) {
+          const std::string path_leaf = "rate." + leaf;
+          if (leaf == "pre_exp_factor") {
+            E(path_leaf, "pre-exponential factor", k_unit, *param, 0.0, 1e16, true, false);
+          } else if (leaf == "activation_energy") {
+            E(path_leaf, "activation energy", "J/mol", *param, 0.0, 3e5, true);
+          } else if (leaf.rfind("order[", 0) == 0) {
+            E(path_leaf, leaf.substr(6, leaf.size() - 7) + " order", "-", *param, -3.0, 3.0, false);
+          } else if (leaf == "equilibrium_pre_exp_factor" || leaf == "equilibrium_energy") {
+            continue;  // a degradation lhhw rate is irreversible: no equilibrium constant
+          } else if (leaf == "expression") {
+            E(path_leaf, "rate expression", "1/s", *param, nan, nan, false, false);
+          } else if (leaf.rfind("denominator[", 0) == 0) {
+            // denominator[k].exponent or denominator[k].adsorption[j].<field>
+            const size_t close = leaf.find("].");
+            const std::string den = leaf.substr(0, close + 1);
+            const size_t k = std::stoul(leaf.substr(12, close - 12));
+            const std::string rest = leaf.substr(close + 2);
+            if (rest == "exponent") {
+              E(path_leaf, den + " exponent", "-", *param, 0.0, 4.0, false);
+              continue;
+            }
+            const size_t dot = rest.find("].") + 2;
+            const std::string term = rest.substr(0, dot - 1);  // adsorption[j]
+            const std::string field = rest.substr(dot);
+            const std::string label = k == 1 ? term : den + " " + term;
+            if (field == "pre_exp_factor") {
+              double e_sum = 0.0;
+              const size_t j = std::stoul(term.substr(11, term.size() - 12));
+              if (auto* l = dynamic_cast<LhhwRate*>(rate);
+                  l && k >= 1 && k <= l->denominators_.size() && j >= 1 &&
+                  j <= l->denominators_[k - 1].adsorption_.size())
+                for (const auto& [c, e] : l->denominators_[k - 1].adsorption_[j - 1].exponent_) e_sum += e.Get();
+              E(path_leaf, label + " pre-exponential factor", e_sum == 0.0 ? "-" : "1/" + power(e_sum), *param, 0.0,
+                1e10, false, false);
+            } else if (field == "energy") {
+              E(path_leaf, label + " energy", "J/mol", *param, -3e5, 3e5, false);
+            } else {
+              const std::string c = field.substr(9, field.size() - 10);  // exponent[C]
+              E(path_leaf, label + " " + c + " exponent", "-", *param, -3.0, 3.0, false);
+            }
+          } else {
+            E(path_leaf, leaf, "-", *param, nan, nan, false, false);
+          }
+        }
+      }
     }
 
     // Reactions on a solid: adsorbent[A].reaction[R].*, category "reaction",

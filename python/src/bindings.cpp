@@ -1879,6 +1879,56 @@ PYBIND11_MODULE(_core, m) {
         if (!ok) throw py::value_error(err);
         return out;
       }, py::arg("op"), py::arg("args"))
+      // ---- degradation (editing) ----------------------------------------------
+      // The sorbent degradation cascades (adsim/objects/deck_edit.h): the
+      // structure of an adsorbent's degradation block. Arguments start with
+      // the adsorbent ID; a mechanism is given by its ID. Values go through
+      // the registry (adsorbent[A].degradation[M].*,
+      // adsorbent[A].degradation.initial_activity[T]). Refused edits raise
+      // ValueError with the engine's message and leave the deck unchanged.
+      .def("edit_degradation", [](adsim::Simulation& s, const std::string& op, const py::list& args) -> py::object {
+        using namespace adsim;
+        auto& d = s.Data();
+        auto str = [&](size_t i) { return args[i].cast<std::string>(); };
+        auto id = [&](size_t i) { return args[i].cast<size_t>(); };
+        auto rate_kind = [&](size_t i) {
+          const std::string tag = str(i);
+          ReactionRateType t{};
+          if (!ReactionRateKindFromString(tag, t)) {
+            std::string valid;
+            for (const auto& k : build::DegradationRateKinds()) valid += (valid.empty() ? "" : ", ") + k;
+            throw py::value_error("unknown degradation rate kind '" + tag + "'; one of: " + valid);
+          }
+          return t;
+        };
+        std::string err;
+        bool ok = true;
+        py::object out = py::none();
+        size_t new_id = 0;
+        auto ret_id = [&](bool good) { ok = good; if (good) out = py::int_(new_id); };
+        if (op == "add") ret_id(AddDegradationMechanism(d, id(0), str(1), str(2), rate_kind(3), new_id, err));
+        else if (op == "remove") ok = RemoveDegradationMechanism(d, id(0), id(1), err);
+        else if (op == "rename") ok = RenameDegradationMechanism(d, id(0), id(1), str(2), err);
+        else if (op == "set_kind") ok = SetDegradationRateKind(d, id(0), id(1), rate_kind(2), err);
+        else if (op == "set_target") ok = SetDegradationTarget(d, id(0), id(1), str(2), err);
+        else if (op == "set_order") ok = SetDegradationOrder(d, id(0), id(1), str(2), args[3].cast<double>(), err);
+        else if (op == "remove_order") ok = RemoveDegradationOrder(d, id(0), id(1), str(2), err);
+        else if (op == "add_denominator") ret_id(AddDegradationDenominator(d, id(0), id(1), new_id, err));
+        else if (op == "remove_denominator") ok = RemoveDegradationDenominator(d, id(0), id(1), id(2), err);
+        else if (op == "add_adsorption_term") ret_id(AddDegradationAdsorptionTerm(d, id(0), id(1), id(2), new_id, err));
+        else if (op == "remove_adsorption_term")
+          ok = RemoveDegradationAdsorptionTerm(d, id(0), id(1), id(2), id(3), err);
+        else if (op == "set_initial_activity")
+          ok = SetDegradationInitialActivity(d, id(0), str(1), args[2].cast<double>(), err);
+        else if (op == "remove_initial_activity") ok = RemoveDegradationInitialActivity(d, id(0), str(1), err);
+        else throw py::value_error("unknown degradation edit operation '" + op + "'");
+        s.RefreshParameters();
+        if (!ok) throw py::value_error(err);
+        return out;
+      }, py::arg("op"), py::arg("args"))
+      // The rate kinds a degradation mechanism takes (deck_builder.h).
+      .def_static("degradation_rate_kinds", [] { return adsim::build::DegradationRateKinds(); })
+      // ---- end degradation (editing) ------------------------------------------
       // The deck's structure in builder vocabulary: which model kind each
       // object uses, how the steps' ends are set up, the connections and the
       // KPI configuration. Values are read from the parameter registry.
