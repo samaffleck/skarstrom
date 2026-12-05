@@ -183,8 +183,9 @@ namespace adsim {
         state.UnpackBanded(N_VGetArrayPointer(y), N_VGetArrayPointer(yp));
         state.UpdateIndependentEquations(udata);
         state.UpdateDiagnosticEquations(udata);
-        const KpiQuadratureLayout layout =
-            KpiQuadratureLayout::ForSize(static_cast<int>(udata->fluid.components_.size()), static_cast<int>(n));
+        // The layout from the deck (the degradation block, when the deck has
+        // mechanisms, follows the endpoint blocks).
+        const KpiQuadratureLayout layout = KpiQuadratureLayout::ForSize(*udata, static_cast<int>(n));
         if (layout.Size() != n) throw std::runtime_error("KPI quadrature layout mismatch");
         EvaluateKpiQuadratureIntegrands(*udata, t - udata->step_start_time_, layout, q);
       } catch (...) {

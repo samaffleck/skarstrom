@@ -240,6 +240,8 @@ namespace adsim {
 
   std::vector<std::string> ReactionVariableNames() { return {"reaction_rate"}; }
 
+  std::vector<std::string> DegradationVariableNames() { return {"degradation_rate"}; }
+
   // -------------------------------------------------------------------------
   // Loading
   // -------------------------------------------------------------------------
@@ -1041,46 +1043,227 @@ namespace adsim {
     }
   }  // namespace
 
-  TimeSeries Simulation::Series(const std::string& variable, const std::string& component,
-                                SeriesLocation where, double z, int cycle, const std::string& adsorbent,
-                                const std::string& reaction) const {
+  // ---- sorbent degradation ------------------------------------------------------
+
+  namespace {
+    bool IsDegradationVariable(const std::string& variable) {
+      const auto names = DegradationVariableNames();
+      return std::find(names.begin(), names.end(), variable) != names.end();
+    }
+    constexpr const char* kDegradationRateUnit = "1/s";
+
+    std::string AdsorbentLabel(const EquationLog& log, std::size_t id) {
+      const auto it = log.AdsorbentLabels().find(id);
+      return it == log.AdsorbentLabels().end() ? std::to_string(id) : it->second;
+    }
+  }  // namespace
+
+  std::pair<std::size_t, std::string> Simulation::ResolveDegradationTarget(const std::string& adsorbent,
+                                                                          const std::string& target) const {
+    const DegradationQuadratureLayout layout = DegradationQuadratureLayout::For(*data_);
+    if (layout.Empty())
+      throw std::invalid_argument("degradation_rate: no adsorbent in the bed has degradation mechanisms");
+    const bool by_id = !adsorbent.empty();
+    const std::size_t id = by_id ? ResolveAdsorbent(adsorbent) : 0;
+    std::vector<const DegradationQuadratureLayout::Target*> hits;
+    for (const auto& t : layout.targets)
+      if ((!by_id || t.adsorbent == id) && (target.empty() || t.target == target)) hits.push_back(&t);
+    if (hits.size() == 1) return {hits.front()->adsorbent, hits.front()->target};
+    std::vector<std::string> names;
+    for (const auto& t : layout.targets) names.push_back(AdsorbentLabel(Log(), t.adsorbent) + ": " + t.target);
+    if (hits.empty())
+      throw std::invalid_argument("no degradation target '" + target + "'" +
+                                  (by_id ? " on adsorbent '" + adsorbent + "'" : std::string()) +
+                                  ". The bed has: " + Join(names));
+    throw std::invalid_argument("more than one degradation target fits (" + Join(names) +
+                                "); pass the target as the component (\"*\" for the whole adsorbent) and the adsorbent");
+  }
+
+  VariableLogEntry Simulation::DegradationRateEntry(int cycle, int step, std::size_t adsorbent,
+                                                    const std::string& target) const {
+    const EquationLog& log = Log();
+    const auto& cycle_log = log.GetSimulationLog();
+    const auto cit = cycle_log.find(cycle);
+    if (cit == cycle_log.end() || cit->second.find(step) == cit->second.end()) return VariableLogEntry{};
+    // The rate's state as the quadrature takes it: the solid temperature
+    // (the gas temperature under LTE), the bulk gas and the loadings.
+    VariableLogEntry T = log.GetVariable(cycle, step, log.NonLocal() ? VariableType::SOLID_TEMPERATURE
+                                                                     : VariableType::TEMPERATURE);
+    if (T.times.empty()) return VariableLogEntry{};
+    const VariableLogEntry P = log.GetVariable(cycle, step, VariableType::PRESSURE);
+    const auto& components = data_->fluid.components_;
+    std::vector<VariableLogEntry> Y, Q;
+    for (const auto& comp : components) {
+      Y.push_back(log.GetComponentVariable(cycle, step, ComponentVariableType::MOLE_FRACTION, comp));
+      Q.push_back(log.GetAdsorbentComponentVariable(cycle, step, ComponentVariableType::ADSORBED_CONCENTRATION, comp,
+                                                    adsorbent));
+    }
+    const Adsorbent& ads = data_->adsorbent_directory.Get(adsorbent);
+    const AdsorptionSource& src = ads.adsorption_source_;
+    const std::vector<double> mass = DegradationCellMasses(*data_, adsorbent);
+
+    VariableLogEntry out;
+    out.cycle_index = cycle;
+    out.step_index = step;
+    out.times = T.times;
+    out.units = "[1/s]";
+    out.step_name = T.step_name;
+    out.variable_name = (target == kDegradationAllComponents ? std::string() : target + " ") + "Degradation Rate (" +
+                        AdsorbentLabel(log, adsorbent) + ")";
+    std::map<std::string, double> y, q;
+    ReactionState rs;
+    rs.y = &y;
+    rs.q = &q;
+    rs.eos = &log.GetEquationOfState();
+    rs.registry = &data_->variable_registry;
+    out.values.reserve(T.values.size());
+    for (std::size_t t = 0; t < T.values.size(); ++t) {
+      const auto& Tr = T.values[t];
+      const std::size_t N = std::min(Tr.size(), mass.size());
+      std::vector<double> row(Tr.size(), 0.0);
+      for (std::size_t n = 1; n + 1 < N; ++n) {
+        if (!(mass[n] > 0.0)) continue;
+        rs.T = Tr[n];
+        rs.P = t < P.values.size() && n < P.values[t].size() ? P.values[t][n] : 0.0;
+        for (std::size_t k = 0; k < components.size(); ++k) {
+          if (t < Y[k].values.size() && n < Y[k].values[t].size()) y[components[k]] = Y[k].values[t][n];
+          if (t < Q[k].values.size() && n < Q[k].values[t].size()) q[components[k]] = Q[k].values[t][n];
+        }
+        row[n] = ads.degradation_.Rate(target, rs, src.Activity(target, static_cast<int>(n)));
+      }
+      out.values.push_back(std::move(row));
+    }
+    return out;
+  }
+
+  DegradationCycleResult Simulation::Degradation(int cycle) const {
+    DegradationCycleResult result;
     const int c = ResolveCycle(cycle);
-    if (!reaction.empty() && !IsReactionVariable(variable))
-      throw std::invalid_argument("'" + variable + "' is not a reaction variable; pass a reaction only with " +
-                                  Join(ReactionVariableNames()));
-    if (IsReactionVariable(variable)) {
-      if (reaction.empty())
-        throw std::invalid_argument("'" + variable + "' is a reaction variable; pass a reaction");
-      if (!component.empty())
-        throw std::invalid_argument("'" + variable + "' is a reaction variable; do not pass a component");
-      const SeriesReaction r = ResolveReaction(reaction, adsorbent);
-      TimeSeries ts;
-      ts.variable = variable;
-      ts.reaction = r.name;
-      ts.adsorbent = r.adsorbent;
-      ts.unit = StripBrackets(kReactionRateUnits);
+    result.cycle = c;
+    const DegradationQuadratureLayout layout = DegradationQuadratureLayout::For(*data_);
+    if (layout.Empty()) return result;
+    const int n_steps = static_cast<int>(data_->cycle.step_list_.size());
+    const int N = layout.n_cells;
+
+    // Each step's degradation block (the step's own integrals: the
+    // quadratures restart at zero in every step).
+    std::vector<const std::vector<double>*> blocks(n_steps, nullptr);
+    for (int s = 0; s < n_steps; ++s) {
+      const StepBalance* b = Boundaries().GetStepBalance(c, s);
+      if (b && static_cast<int>(b->degradation.size()) == layout.Size()) blocks[s] = &b->degradation;
+    }
+    const auto& cycle_log = Log().GetSimulationLog().at(c);
+    double cycle_start = 0.0;
+    for (const auto& [step, step_log] : cycle_log) {
+      (void)step;
+      if (!step_log.step_data.times.empty()) {
+        cycle_start = step_log.step_data.times.front();
+        break;
+      }
+    }
+
+    for (const auto& tb : layout.targets) {
+      DegradationCycleResult::Target t;
+      t.adsorbent = tb.adsorbent;
+      t.adsorbent_label = AdsorbentLabel(Log(), tb.adsorbent);
+      t.target = tb.target;
+      const Adsorbent& ads = data_->adsorbent_directory.Get(tb.adsorbent);
+      t.activity.assign(N, 0.0);
+      for (int n = 0; n < N; ++n) t.activity[n] = ads.adsorption_source_.Activity(tb.target, n);
+      t.solid_mass = DegradationCellMasses(*data_, tb.adsorbent);
+      t.solid_mass.resize(N, 0.0);
+      double total_mass = 0.0;
+      for (double m : t.solid_mass) total_mass += m;
+      t.loss_per_cell.assign(N, 0.0);
+      t.loss_by_step.assign(n_steps, std::vector<double>(N, 0.0));
+      t.mean_loss_by_step.assign(n_steps, 0.0);
+      t.valid = total_mass > 0.0;
+      for (int s = 0; s < n_steps; ++s) {
+        if (!blocks[s]) {
+          t.valid = false;
+          continue;
+        }
+        double mean = 0.0;
+        for (int n = 0; n < N; ++n) {
+          const double v = (*blocks[s])[tb.offset + n];
+          t.loss_by_step[s][n] = v;
+          t.loss_per_cell[n] += v;
+          if (total_mass > 0.0) mean += t.solid_mass[n] / total_mass * v;
+        }
+        t.mean_loss_by_step[s] = mean;
+      }
+      for (int n = 0; n < N; ++n)
+        if (total_mass > 0.0) t.mean_loss += t.solid_mass[n] / total_mass * t.loss_per_cell[n];
+
+      // The mechanisms of this target, by name (made unique within the adsorbent).
+      for (const auto& mb : layout.mechanisms) {
+        if (mb.adsorbent != tb.adsorbent || mb.target != tb.target) continue;
+        int same_name = 0;
+        for (const auto& other : layout.mechanisms)
+          if (other.adsorbent == mb.adsorbent && other.name == mb.name) ++same_name;
+        const std::string key = same_name > 1 ? mb.name + " #" + std::to_string(mb.mechanism_id) : mb.name;
+        double loss = 0.0;
+        for (int s = 0; s < n_steps; ++s)
+          if (blocks[s]) loss += (*blocks[s])[mb.offset];
+        t.loss_by_mechanism[key] = loss;
+      }
+
+      // The peak of the logged rate.
+      for (const auto& [step, step_log] : cycle_log) {
+        (void)step_log;
+        const VariableLogEntry e = DegradationRateEntry(c, step, tb.adsorbent, tb.target);
+        for (std::size_t r = 0; r < e.values.size() && r < e.times.size(); ++r) {
+          const auto& row = e.values[r];
+          for (std::size_t n = 0; n < row.size() && n < t.solid_mass.size(); ++n) {
+            if (!(t.solid_mass[n] > 0.0) || !std::isfinite(row[n])) continue;
+            if (t.peak_cell < 0 || row[n] > t.peak_rate) {
+              t.peak_rate = row[n];
+              t.peak_cell = static_cast<int>(n);
+              t.peak_step = step;
+              t.peak_time = e.times[r] - cycle_start;
+            }
+          }
+        }
+      }
+      result.targets.push_back(std::move(t));
+    }
+    return result;
+  }
+
+  std::vector<DegradationCycleResult> Simulation::DegradationCycles() const {
+    std::vector<DegradationCycleResult> out;
+    for (int c : Cycles()) out.push_back(Degradation(c));
+    return out;
+  }
+
+  namespace {
+    // A cell variable's series over one cycle from its per-step log entries
+    // (ghost cells hold 0): the packed end cells at the bed ends, linear
+    // between cell centres inside, clamped to the end cells. Appends to ts.
+    void CellVariableSeries(const EquationLog& log, int c, SeriesLocation where, double z,
+                            const std::function<VariableLogEntry(int)>& entry, TimeSeries& ts) {
       // A cell variable (ghost cells hold 0): the packed end cells at the bed
       // ends, linear between cell centres inside, clamped to the end cells.
-      const DomainVectors& domain = Log().GetDomain();
+      const DomainVectors& domain = log.GetDomain();
       const std::vector<double> centres = CellCentrePositions(domain);
       size_t first = 1, last = centres.size();
       if (!domain.bed_cell_indices.empty()) {
         first = static_cast<size_t>(std::max(1, domain.bed_cell_indices.front()));
         last = static_cast<size_t>(std::max(1, domain.bed_cell_indices.back()));
       }
-      const auto& cycle_log = Log().GetSimulationLog().at(c);
+      const auto& cycle_log = log.GetSimulationLog().at(c);
       // Logged times are absolute: re-base them on the cycle's first log.
       double cycle_start = 0.0;
-      for (const auto& [step, log] : cycle_log) {
+      for (const auto& [step, step_log] : cycle_log) {
         (void)step;
-        if (!log.step_data.times.empty()) {
-          cycle_start = log.step_data.times.front();
+        if (!step_log.step_data.times.empty()) {
+          cycle_start = step_log.step_data.times.front();
           break;
         }
       }
-      for (const auto& [step, log] : cycle_log) {
-        (void)log;
-        const VariableLogEntry e = Log().GetReactionRate(c, step, r.adsorbent_id, r.id);
+      for (const auto& [step, step_log] : cycle_log) {
+        (void)step_log;
+        const VariableLogEntry e = entry(step);
         if (e.times.empty()) continue;
         for (size_t t = 0; t < e.times.size() && t < e.values.size(); ++t) {
           const auto& row = e.values[t];
@@ -1105,6 +1288,41 @@ namespace adsim {
           ts.values.push_back(v);
         }
       }
+    }
+  }  // namespace
+
+  TimeSeries Simulation::Series(const std::string& variable, const std::string& component,
+                                SeriesLocation where, double z, int cycle, const std::string& adsorbent,
+                                const std::string& reaction) const {
+    const int c = ResolveCycle(cycle);
+    if (!reaction.empty() && !IsReactionVariable(variable))
+      throw std::invalid_argument("'" + variable + "' is not a reaction variable; pass a reaction only with " +
+                                  Join(ReactionVariableNames()));
+    if (IsReactionVariable(variable)) {
+      if (reaction.empty())
+        throw std::invalid_argument("'" + variable + "' is a reaction variable; pass a reaction");
+      if (!component.empty())
+        throw std::invalid_argument("'" + variable + "' is a reaction variable; do not pass a component");
+      const SeriesReaction r = ResolveReaction(reaction, adsorbent);
+      TimeSeries ts;
+      ts.variable = variable;
+      ts.reaction = r.name;
+      ts.adsorbent = r.adsorbent;
+      ts.unit = StripBrackets(kReactionRateUnits);
+      CellVariableSeries(Log(), c, where, z, [&](int step) { return Log().GetReactionRate(c, step, r.adsorbent_id, r.id); },
+                         ts);
+      return ts;
+    }
+    if (IsDegradationVariable(variable)) {
+      const auto resolved = ResolveDegradationTarget(adsorbent, component);
+      const std::size_t id = resolved.first;
+      const std::string target = resolved.second;
+      TimeSeries ts;
+      ts.variable = variable;
+      ts.component = target;
+      ts.adsorbent = AdsorbentLabel(Log(), id);
+      ts.unit = kDegradationRateUnit;
+      CellVariableSeries(Log(), c, where, z, [&](int step) { return DegradationRateEntry(c, step, id, target); }, ts);
       return ts;
     }
     const ParamSpatialLoc loc = where == SeriesLocation::Top      ? ParamSpatialLoc::Top
@@ -1139,7 +1357,8 @@ namespace adsim {
     } else {
       throw std::invalid_argument("unknown variable '" + variable + "'. Bulk: " + Join(BulkVariableNames()) +
                                   ". Component: " + Join(ComponentVariableNames()) +
-                                  ". Per reaction: " + Join(ReactionVariableNames()));
+                                  ". Per reaction: " + Join(ReactionVariableNames()) +
+                                  ". Per degraded adsorbent: " + Join(DegradationVariableNames()));
     }
     return ts;
   }
@@ -1163,6 +1382,14 @@ namespace adsim {
       p.unit = StripBrackets(kReactionRateUnits);
       p.reaction = r.name;
       p.adsorbent = r.adsorbent;
+    } else if (IsDegradationVariable(variable)) {
+      const auto resolved = ResolveDegradationTarget(adsorbent, component);
+      const std::size_t id = resolved.first;
+      const std::string target = resolved.second;
+      e = DegradationRateEntry(c, step, id, target);
+      p.unit = kDegradationRateUnit;
+      p.component = target;
+      p.adsorbent = AdsorbentLabel(Log(), id);
     } else if (auto bulk = Lookup(kBulk, variable)) {
       if (!component.empty())
         throw std::invalid_argument("'" + variable + "' is a bulk variable; do not pass a component");
@@ -1185,13 +1412,14 @@ namespace adsim {
     } else {
       throw std::invalid_argument("unknown variable '" + variable + "'. Bulk: " + Join(BulkVariableNames()) +
                                   ". Component: " + Join(ComponentVariableNames()) +
-                                  ". Per reaction: " + Join(ReactionVariableNames()));
+                                  ". Per reaction: " + Join(ReactionVariableNames()) +
+                                  ". Per degraded adsorbent: " + Join(DegradationVariableNames()));
     }
     if (e.times.empty())
       throw std::out_of_range("no log data for '" + variable + "' at cycle " + std::to_string(c) + ", step " +
                               std::to_string(step));
     p.variable = variable;
-    p.component = component;
+    if (p.component.empty()) p.component = component;
     p.cycle = c;
     p.step = step;
     // Face variables (velocity, flow rates) at the faces; cell variables at

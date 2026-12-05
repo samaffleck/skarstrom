@@ -1,6 +1,6 @@
 """The ``skarstrom`` command-line tool.
 
-    skarstrom run deck.json [--cycles N] [--set PATH=VALUE ...] [--csv DIR] [--json]
+    skarstrom run deck.json [--cycles N] [--set PATH=VALUE ...] [--csv DIR] [--json] [--degradation]
     skarstrom params deck.json [--all] [--search TEXT] [--json]
     skarstrom sensitivity deck.json [--input PATH=SPEC ...] [--output COMPONENT.KPI ...] [--method both]
     skarstrom calibrate deck.json --param PATH[:LO:HI[:log]] ... [--dataset NAME[:WEIGHT] ...] [--case OTHER.json ...]
@@ -26,6 +26,7 @@ from . import Simulation, __version__, examples, manifests
 from . import calibration as cal
 from . import optimisation as opt
 from . import sensitivity as sa
+from .model import DegradationResult, _degradation
 from ._core import CSS_DISTANCE_WARNING_RATIO
 
 
@@ -214,6 +215,10 @@ def cmd_run(args: argparse.Namespace) -> int:
         for w in health:
             print(f"skarstrom: run health: {w.message}", file=sys.stderr)
     last = sim.last_cycle
+    # Sorbent degradation per logged cycle (--degradation; empty for a deck without mechanisms).
+    degradation: List[DegradationResult] = []
+    if getattr(args, "degradation", False) and sim.has_results:
+        degradation = [_degradation(sim, c) for c in sim._sim.cycles]
 
     if args.json:
         payload = {
@@ -234,6 +239,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             "healthy": result.healthy,
             "run_health": [_health_entry(w) for w in health],
         }
+        if getattr(args, "degradation", False):
+            payload["degradation"] = [d.as_dict() for d in degradation]
         print(json.dumps(payload, indent=2))
     else:
         print(f"Deck:    {args.deck}")
@@ -283,6 +290,8 @@ def cmd_run(args: argparse.Namespace) -> int:
                              ["component"] + [h for _, h in columns])
         elif sim.has_results:
             print("\nKPIs:    none (no component is tracked in the deck's KPI configuration)")
+        if getattr(args, "degradation", False):
+            _print_degradation(degradation[-1] if degradation else None)
         for w in warnings:
             print(f"\n{w}")
 
@@ -304,13 +313,70 @@ def cmd_run(args: argparse.Namespace) -> int:
         with open(os.path.join(args.csv, "run.json"), "w") as f:
             json.dump({"status": result.status, "message": result.message, "css_reached": result.css_reached,
                        "css_cycle": result.css_cycle, "cycles_run": result.cycles_run,
-                       "wall_time_s": result.wall_time_s, "stats": result.stats}, f, indent=2)
+                       "wall_time_s": result.wall_time_s, "stats": result.stats,
+                       **({"degradation": [d.as_dict() for d in degradation]}
+                          if getattr(args, "degradation", False) else {})}, f, indent=2)
         if sim.has_results:
             sim.save_logs(os.path.join(args.csv, "logs"))
+        if degradation:
+            _write_degradation_csv(args.csv, degradation)
         if not args.json:
-            print(f"\nWrote kpis.csv, css.csv, run.json and logs/ to {args.csv}")
+            extra = " degradation.csv, degradation_cells.csv," if degradation else ""
+            print(f"\nWrote kpis.csv, css.csv, run.json,{extra} and logs/ to {args.csv}")
 
     return 0 if result.ok else 1
+
+
+def _print_degradation(d: Optional[DegradationResult]) -> None:
+    """The text summary of --degradation: per target the cycle's bed-mean activity loss, its split by
+    step and by mechanism, and the peak logged rate."""
+    if d is None or not d:
+        print("\nDegradation: none (no adsorbent in the bed has degradation mechanisms)")
+        return
+
+    def fmt(v):
+        return "n/a" if v is None else _fmt(v)
+
+    print(f"\nDegradation at cycle {d.cycle + 1} (activity lost, solid-mass-weighted bed mean):")
+    for t in d.as_dict()["targets"]:
+        peak = t["peak"]
+        print(f"  {t['adsorbent']} / {t['target']}: {fmt(t['mean_loss'])} per cycle"
+              + ("" if t["valid"] else " (incomplete: a step has no integrals)"))
+        if peak["rate"] is not None:
+            print(f"    peak rate {fmt(peak['rate'])} 1/s in cell {peak['cell']}, step "
+                  f"'{peak['step_name']}', t = {fmt(peak['time'])} s from the cycle start")
+        mean = t["mean_loss"] or 0.0
+        rows = [[s["step_name"], fmt(s["mean_loss"]),
+                 fmt(100.0 * s["mean_loss"] / mean) if mean and s["mean_loss"] is not None else "-"]
+                for s in t["by_step"]]
+        _print_table(rows, ["step", "loss", "share %"])
+        if len(t["by_mechanism"]) > 1:
+            _print_table([[k, fmt(v)] for k, v in t["by_mechanism"].items()], ["mechanism", "loss"])
+
+
+def _write_degradation_csv(directory: str, results: List[DegradationResult]) -> None:
+    """degradation.csv (per cycle, target and step, plus a 'cycle' total row) and degradation_cells.csv
+    (per cycle, target, step and cell)."""
+    with open(os.path.join(directory, "degradation.csv"), "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["cycle", "adsorbent", "target", "step", "mean_loss", "peak_rate", "peak_cell",
+                    "peak_step", "peak_time"])
+        for d in results:
+            for t in d.targets:
+                for s, v in enumerate(t["mean_loss_by_step"]):
+                    w.writerow([d.cycle + 1, t["adsorbent_label"], t["target"], d._step_name(s), v, "", "", "", ""])
+                w.writerow([d.cycle + 1, t["adsorbent_label"], t["target"], "cycle", t["mean_loss"], t["peak_rate"],
+                            t["peak_cell"], d._step_name(t["peak_step"]), t["peak_time"]])
+    with open(os.path.join(directory, "degradation_cells.csv"), "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["cycle", "adsorbent", "target", "step", "cell", "z", "activity", "loss"])
+        for d in results:
+            for t in d.targets:
+                cells = [n for n, m in enumerate(t["solid_mass"]) if m > 0.0]
+                for s, row in enumerate(t["loss_by_step"]):
+                    for n in cells:
+                        w.writerow([d.cycle + 1, t["adsorbent_label"], t["target"], d._step_name(s), n,
+                                    d._cell_z(n), t["activity"][n], row[n]])
 
 
 def cmd_params(args: argparse.Namespace) -> int:
@@ -818,6 +884,9 @@ def _add_run_arguments(r: argparse.ArgumentParser) -> None:
     r.add_argument("--json", action="store_true", help="print the run summary as JSON")
     r.add_argument("--log", choices=["low", "medium", "high"], help="print solver messages to stderr")
     r.add_argument("-q", "--quiet", action="store_true", help="no progress line")
+    r.add_argument("--degradation", action="store_true",
+                   help="report the sorbent activity each cycle consumed (decks with degradation mechanisms); "
+                        "adds 'degradation' to --json and run.json, and degradation*.csv to --csv")
 
 
 def build_parser() -> argparse.ArgumentParser:
