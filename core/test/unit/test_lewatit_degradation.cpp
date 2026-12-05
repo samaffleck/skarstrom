@@ -7,7 +7,6 @@
 // The oxidative degradation mechanism of the library entry Lewatit VP OC 1065
 // (Snackers et al., RSC Sustainability 2026, doi:10.1039/d6su00583g, Table 1):
 // the entry file carries the mechanism, and its rate reproduces the paper's.
-#include "../pch.h"
 
 #include <map>
 #include <string>
