@@ -172,6 +172,7 @@ namespace adsim {
                                     q_it == state.ads_concentration.end() ? nullptr : &q_it->second);
         params.eos = &state.equation_of_state;
         isotherm_->Update(params);
+        if (source_) source_->ScaleByActivity(component, start, end, qi_sat);  // degradation capacity factor
         std::swap(q_scratch_, qi_sat);   // q_scratch_ = q* at the floored state; qi_sat = the original, restored
       }
       std::copy(y_scratch_.begin(), y_scratch_.end(), yi.begin());
@@ -265,6 +266,7 @@ namespace adsim {
                                 q_it == state.ads_concentration.end() ? nullptr : &q_it->second);
     params.eos = &state.equation_of_state;
     isotherm_->Update(params);
+    if (source_) source_->ScaleByActivity(component, start, end, qi_sat);  // degradation capacity factor
     std::swap(out, qi_sat);  // out = the new q*; qi_sat = the original, restored
   }
 
@@ -739,6 +741,7 @@ namespace adsim {
                                     q_it == state.ads_concentration.end() ? nullptr : &q_it->second);
         params.eos = &state.equation_of_state;
         isotherm_->Update(params);
+        if (source_) source_->ScaleByActivity(component, start, end, qi_sat);  // degradation capacity factor
         std::swap(q_floor, qi_sat);   // q_floor = q* at the floored state; qi_sat = the original, restored
       }
       std::copy(y_scratch_.begin(), y_scratch_.end(), yi.begin());
@@ -789,6 +792,7 @@ namespace adsim {
                                 q_it == state.ads_concentration.end() ? nullptr : &q_it->second);
     params.eos = &state.equation_of_state;
     isotherm_->Update(params);
+    if (source_) source_->ScaleByActivity(component, start, end, qi_sat);  // degradation capacity factor
     std::swap(out, qi_sat);  // out = the new q*; qi_sat = the original, restored
   }
 

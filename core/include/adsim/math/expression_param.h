@@ -77,6 +77,12 @@ struct EvalContext {
     // entries with has_loading.
     const std::vector<ComponentStateValue>* components = nullptr;
     double theta_free = 1.0;  // free coverage of the reaction's solid [-]
+    // With components set: false leaves theta_<name> and theta_free unbound
+    // (a degradation rate reads loadings, not coverages).
+    bool bind_coverage = true;
+    // When set, Evaluate() also defines `a`, the activity of a degradation
+    // target [-] (objects/degradation.h).
+    const double* activity = nullptr;
 };
 
 // Wraps a double value plus its expression text. The expression text is the

@@ -69,6 +69,11 @@ namespace adsim {
     // Meaning depends on kind (iast.cpp); slots 6-11 hold the trace
     // continuations of the dual-site Sips sites.
     double c[12] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    // Capacity scale s [-]: the isotherm is s q°(P), so its spreading
+    // pressure is s psi(P). Sorbent degradation sets it to the component's
+    // capacity factor (objects/degradation.h); 1 leaves every result as it
+    // was, bit for bit.
+    double scale = 1.0;
   };
   // With `liquid`, the "pressure" of the IAST solve is the total liquid
   // concentration C [mol/m3]: the kinds in P y_i read c_i in its place, and
@@ -78,7 +83,8 @@ namespace adsim {
   // pure-component limit.
   PureIsotherm PreparePureIsotherm(IIsotherm* iso, const std::string& component, double T);
 
-  // Pure loading q°(P) [mol/kg] at partial pressure P [Pa] (yi = 1).
+  // Pure loading q°(P) [mol/kg] at partial pressure P [Pa] (yi = 1). This
+  // and the three below include the scale.
   double PureLoading(const PureIsotherm& iso, double P);
 
   // Reduced spreading pressure psi(P) = ∫_0^P q°(p)/p dp [mol/kg]. Closed form

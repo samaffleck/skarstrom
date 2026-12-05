@@ -48,6 +48,7 @@
 #include "adsim/equations/mass_transfer_model.h"
 #include "adsim/objects/reactor_equations.h"
 #include "adsim/objects/reaction.h"
+#include "adsim/objects/degradation.h"
 #include "adsim/objects/domain.h"
 #include "adsim/equations/equation.h"
 #include "adsim/math/expression_param.h"
@@ -188,7 +189,32 @@ namespace adsim {
       for (auto& [c, h] : heat_of_adsorption_) h.Evaluate(ctx);
       for (auto& [c, m] : desorption_params_) for (auto& [n, v] : m) v.Evaluate(ctx);
     }
+    // Sorbent degradation (objects/degradation.h): the activity of each
+    // target during a run (not serialised). The equilibrium loading of
+    // component i is scaled by f_i = a_* a_i (CapacityFactor). A target's
+    // activity is its per-cell values (absolute cell index) when set, else its
+    // uniform value, else 1. The adsorbent sets the uniform values from its
+    // initial activities (Adsorbent::EvaluateExpressions); a run clears the
+    // per-cell values (CompileForRun) and a warm start sets them from the
+    // CycleState (ApplyCycleStateDAE).
+    void SetUniformActivity(std::map<std::string, double> activity);
+    void SetCellActivity(const std::string& target, std::vector<double> values);
+    void ClearCellActivity();
+    const std::map<std::string, double>& UniformActivity() const { return activity_; }
+    const std::map<std::string, std::vector<double>>& CellActivity() const { return activity_cells_; }
+    // True when some activity differs from fresh: without one the loadings
+    // are not touched (bit for bit as without degradation).
+    bool HasActivity() const { return has_activity_; }
+    // The activity of `target` in `cell` (1 when it has none).
+    double Activity(const std::string& target, int cell) const;
+    // f_i = a_* a_i in `cell`.
+    double CapacityFactor(const std::string& component, int cell) const;
+    // q[c] *= f_component(c) for c in [start_index, end_index]; a no-op
+    // without an activity. For callers that evaluate an isotherm directly.
+    void ScaleByActivity(const std::string& component, int start_index, int end_index, std::vector<double>& q) const;
+
     void CompileForRun(const UserVariableRegistry* registry) {
+      ClearCellActivity();
       for (auto& [c, mtm] : mass_transfer_models_) if (mtm) mtm->CompileForRun(registry);
       // Every run starts the IAST iterations cold, so a rerun of the same deck
       // reproduces the first run bit for bit.
@@ -215,6 +241,12 @@ namespace adsim {
     std::vector<const std::vector<double>*> iast_y_of_{};
     std::vector<std::vector<double>*> iast_q_of_{};
     IastScratch iast_scratch_{};
+
+    // Degradation activities (not serialised); see SetUniformActivity.
+    std::map<std::string, double> activity_{};
+    std::map<std::string, std::vector<double>> activity_cells_{};
+    bool has_activity_ = false;
+    void RefreshHasActivity();
 
     friend class cereal::access;
     template<class Archive>
@@ -344,6 +376,9 @@ namespace adsim {
     // for a plain sorbent. Rates are per kg of this solid.
     ReactionSource reaction_source_{};
     PoreStructure pore_structure_{};
+    // Sorbent degradation (objects/degradation.h); empty for a sorbent that
+    // does not age.
+    Degradation degradation_{};
 
     // Defined out-of-line in porous_media.cpp so it can cascade into
     // adsorption_source_ (isotherms + MTC models) once those are migrated.
@@ -372,6 +407,19 @@ namespace adsim {
         ar(cereal::make_nvp("Pore_Structure", pore_structure_));
       } else if constexpr (Archive::is_loading::value) {
         pore_structure_ = PoreStructure{};
+      }
+      // The degradation block is written only when it has data, and read only
+      // when present, so decks and library files without it save and load
+      // unchanged (no class-version bump; an older engine cannot read a deck
+      // that has one). Binary archives carry it always.
+      if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+        ar(cereal::make_nvp("Degradation", degradation_));
+      } else if constexpr (Archive::is_saving::value) {
+        if (!degradation_.Empty()) ar(cereal::make_nvp("Degradation", degradation_));
+      } else {
+        const char* next = ar.getNodeName();
+        if (next && std::string(next) == "Degradation") ar(cereal::make_nvp("Degradation", degradation_));
+        else degradation_ = Degradation{};
       }
     }
   };
