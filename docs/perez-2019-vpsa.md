@@ -59,10 +59,10 @@ The two steps represent two beds working at the same time, which is why they hav
 ```python
 result = sim.run()
 print(result.status, result.css_cycle + 1, f"{result.wall_time_s:.0f} s")
-# reached_css 197 93 s
+# reached_css 197 86 s
 ```
 
-The run stops at cyclic steady state, at cycle 197. It took about 93 s natively on one core of a busy shared 4-core Linux machine (on 80 cells; the 30 upwind cells the deck used before were cheaper per cycle but left the recovery 1.3 points below its grid-converged value). `skarstrom run Perez2019_D1.json` does the same from the command line.
+The run stops at cyclic steady state, at cycle 197. It took about 86 s natively on one core of a busy shared 4-core Linux machine (on 80 cells; the 30 upwind cells the deck used before were cheaper per cycle but left the recovery 1.3 points below its grid-converged value). `skarstrom run Perez2019_D1.json` does the same from the command line.
 
 ## 4. Interpret the results
 
@@ -105,7 +105,7 @@ In our run the bed sat at 98.6–98.7 kPa during the feed steps (the rig's measu
 
 ## 5. What to try next
 
-- **Accelerate CSS.** Switch on the Aitken (Graves-Morris) extrapolation: `sim["settings.acceleration_method"] = 1`. In our run CSS came at cycle 159 instead of 197, with purity within 1.1×10⁻⁵ and recovery within 4.4×10⁻⁵ of the plain run's. See [Numerics](numerics.md#cyclic-steady-state-detection-and-acceleration).
+- **Accelerate CSS.** Switch on the Aitken (Graves-Morris) extrapolation: `sim["settings.acceleration_method"] = 1`. In our run CSS came at cycle 150 instead of 197, with purity within 3.6×10⁻⁶ and recovery within 1.1×10⁻⁵ of the plain run's. See [Numerics](numerics.md#cyclic-steady-state-detection-and-acceleration).
 - **Add the vacuum pump energy.** Pump power is calculated on boundaries that have a pump model. The Python registry exposes the pump settings of boundaries that already have one (`endpoint[N].pump.*`); switching power calculation on for the Evacuation and Blowdown boundaries is a deck edit (in C++, or in the deck JSON). With a discharge pressure of 1 bar, the default constant efficiency of 0.7 and a polytropic constant of 1.4, the specific energy came out at about **0.51 MJ per kg of CO₂** on an earlier version of this deck (ambient 293 K, feed-loaded start, 1 bar feed); purity and recovery do not change, because power calculation is post-processing only.
 - **Switch off LPP** by disconnecting the pair (`adsim::DisconnectPair` in `adsim/objects/deck_edit.h`), and compare with the four-step decks *Perez2019_A* to *C1*.
 - **Map the trade-off.** Sweep the Feed 2 time (`step[Feed 2].time`) or the evacuation end pressure (`step[Evacuation].bottom.pressure_double_exponential_end`) in a [parametric study](parameterisation.md), or [optimise](parameterisation.md#optimisation) recovery subject to purity ≥ 0.95, as the paper does with its multi-objective optimiser.
