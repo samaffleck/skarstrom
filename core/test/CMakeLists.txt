@@ -58,6 +58,10 @@ set(ADSIM_PAPER_TESTS
     "Ward2022Test.*" "WardPini2022Test.*" "WardPini2024Test.*" "Halabi2011Test.*" "Nguyen2024Test.*"
     "Fernandez2015Test.*" "*Fernandez2015StabilityDry*" "StampiBombelli2020Test.*" "Dolat2025Test.*" "Ferru2026Test.*")
 set(ADSIM_SLOW_TESTS
+    # Lifetime runs at the size of the design: the adaptive driver against
+    # 200 one-cycle epochs, the epoch-refinement orders and four interval
+    # lives against their copies (~15-20 s each; Lifetime.* has quick versions).
+    "LifetimeSlow.*"
     # The cycle energy balance of every shipped deck over two cycles against
     # its regression table (~5 min).
     "CycleEnergyBalanceDecks.ShortRunMatchesTheRegressionTable"
