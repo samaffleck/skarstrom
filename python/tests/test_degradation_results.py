@@ -6,6 +6,8 @@ import json
 import subprocess
 import sys
 
+import pytest
+
 import skarstrom
 
 
@@ -16,7 +18,6 @@ def test_no_mechanisms_gives_an_empty_result():
     assert d.cycle == sim.last_cycle
     assert not d and len(d) == 0
     assert d.as_dict() == {"cycle": d.cycle, "targets": []}
-    assert d.summary.empty and d.by_step.empty and d.loss_per_cell.empty
     assert "degradation_rate" in skarstrom._core.degradation_variables()
     assert [v["key"] for v in skarstrom.series_manifest()["degradation_variables"]] == ["degradation_rate"]
 
@@ -29,3 +30,11 @@ def test_cli_degradation_flag(tmp_path):
     text = subprocess.run([sys.executable, "-m", "skarstrom", "run", deck, "--cycles", "1", "--degradation", "-q"],
                           capture_output=True, text=True, check=True).stdout
     assert "Degradation: none" in text
+
+
+def test_tables_need_pandas():
+    pytest.importorskip("pandas")
+    sim = skarstrom.examples.Perez2019_A.load()
+    sim.run(cycles=1)
+    d = sim.degradation()
+    assert d.summary.empty and d.by_step.empty and d.loss_per_cell.empty
