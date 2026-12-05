@@ -77,8 +77,11 @@ __all__ = [
 
 
 def build_kinds() -> Dict[str, List[str]]:
-    """The model kinds the builder accepts, by family (isotherm, rate_model, dispersion...)."""
-    return dict(_core.build_kinds())
+    """The model kinds the builder accepts, by family (isotherm, rate_model, dispersion...).
+    ``degradation_rate`` (*new in 0.20*) lists the rate kinds of a degradation mechanism."""
+    kinds = dict(_core.build_kinds())
+    kinds.setdefault("degradation_rate", list(_core.Simulation.degradation_rate_kinds()))
+    return kinds
 
 
 # ---------------------------------------------------------------------------
@@ -727,6 +730,7 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
                         for m, entries in jt.maps.items():
                             for c, path in entries.items():
                                 w(f"{dv}.adsorption[{j}].{m}[{c!r}] = {_literal(sim, path)}")
+        _degradation_src(sim, w, name, v, a["id"])
         # The dusty-gas pore values (their leaves exist once a reaction uses the mode).
         pores = node.pore_structure
         for f, default in (("tortuosity", 3.0), ("permeability", 0.0)):
@@ -930,6 +934,38 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
         for f in node.fields:
             w(f"{name}.{group}.{f} = {_literal(sim, node.path(f))}")
     return "\n".join(out) + "\n"
+
+
+def _degradation_src(sim: "Simulation", w: Any, name: str, v: str, aid: int) -> None:
+    """The degradation block of adsorbent ``aid`` (variable ``v``): the structure through
+    ``sim.edit``, then every value by registry path."""
+    view = next((a for a in sim.deck_view()["adsorbents"] if a["id"] == aid), {})
+    block = view.get("degradation")
+    if not block:
+        return
+    paths = list(sim._index().by_path)
+    for m in block["mechanisms"]:
+        head = f"adsorbent[{aid}].degradation[{m['id']}]."
+        mv = "_mech"
+        w(f"{mv} = {name}.edit.add_degradation({v}, {m['name']!r}, target={m['target']!r}, kind={m['kind']!r})")
+        for p in paths:
+            if p.startswith(head + "rate.order["):
+                w(f"{name}.edit.set_degradation_order({v}, {mv}, {p[len(head) + 11:-1]!r}, 0)")
+        for k, den in enumerate(m["denominators"], start=1):
+            if k > 1:
+                w(f"{name}.edit.add_degradation_denominator({v}, {mv})")
+            for _ in den["terms"]:
+                w(f"{name}.edit.add_degradation_adsorption_term({v}, {mv}, {k})")
+        for p in paths:
+            if p.startswith(head):
+                rel = p[len(head):]
+                w(f'{name}[f"adsorbent[{{{v}.id}}].degradation[{{{mv}}}].{rel}"] = {_literal(sim, p)}')
+    head = f"adsorbent[{aid}].degradation.initial_activity["
+    for p in paths:
+        if p.startswith(head):
+            target = p[len(head):-1]
+            w(f"{name}.edit.set_initial_activity({v}, {target!r}, 1)")
+            w(f'{name}[f"adsorbent[{{{v}.id}}].degradation.initial_activity[{target}]"] = {_literal(sim, p)}')
 
 
 def _profile_src(sim: "Simulation", eid: int, head: str, kind: str) -> str:
