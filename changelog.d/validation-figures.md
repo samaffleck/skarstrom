@@ -4,8 +4,9 @@
   thermocouple temperatures and outlet flows next to the digitised
   measurements and the papers' own model curves, with a parity plot of the
   published scalar values. It shows only papers whose validation is complete
-  (a `showcase` record in `core/test/papers/papers.json`); none is complete
-  yet, and the page says so.
+  (a `showcase` record in `core/test/papers/papers.json`): Ward & Pini
+  2022, Streb & Mazzotti 2021 (calibrated, labelled) and Estupiñan Perez et
+  al. 2019.
 - The paper tests record the plotted curves (`CaseReport::AddPanel` in
   `core/test/fixtures/validation_metrics.h`). `scripts/docs/gen_validation_page.py`
   merges them into `core/test/papers/validation_figures.json` and draws the
