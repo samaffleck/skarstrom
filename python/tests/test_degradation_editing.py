@@ -221,7 +221,17 @@ def test_adsorbent_methods():
     ads.set_initial_activity(CO2, 0.9)
     ads.set_initial_activity("*", "0.5 + 0.45")
     assert sim.get(f"adsorbent[{ads.id}].degradation.initial_activity[*]") == pytest.approx(0.95)
-    assert [d["name"] for d in ads.degradation] == ["Oxidative"]
+    assert [d["name"] for d in ads.degradation.describe()] == ["Oxidative"]
+    # The node: mechanisms by name, initial activities by target.
+    node = ads.degradation
+    assert node.mechanisms.keys() == ["Oxidative"]
+    assert node.mechanisms["Oxidative"].rate.activation_energy == pytest.approx(61.5e3)
+    assert node.mechanisms["Oxidative"].rate.order["Oxygen"] == 1
+    assert node.initial_activity["CarbonDioxide"] == 0.9
+    node.initial_activity["CarbonDioxide"] = 0.8
+    node.mechanisms["Oxidative"].activity_order = 2
+    assert sim.get(head + "activity_order") == 2
+    assert sim.get(f"adsorbent[{ads.id}].degradation.initial_activity[CarbonDioxide]") == 0.8
     ads.rename_degradation("Oxidative", "Ox")
     ads.set_degradation_order("Ox", O2, None)
     with pytest.raises(KeyError):
@@ -233,5 +243,71 @@ def test_adsorbent_methods():
     ads.remove_degradation(e)
     ads.remove_initial_activity(CO2)
     ads.remove_initial_activity("*")
-    assert ads.degradation == []
+    assert ads.degradation.describe() == []
+    assert len(ads.degradation.mechanisms) == 0
     assert "degradation" not in sim.deck_view()["adsorbents"][0]
+
+
+def _without_o2():
+    """A library-style mechanism on a deck without its gas: an Oxygen order, no Oxygen in the deck."""
+    sim = sk.examples.Perez2019_A.load()
+    ads = sim.adsorbents["13X"]
+    ads.add_degradation("Oxidative", target=CO2, pre_exp_factor=A_TEXT, activation_energy=61.5e3,
+                        orders={O2: 1})
+    lhhw = ads.add_degradation("Site", kind="lhhw", orders={O2: 0.5})
+    sim.edit.add_degradation_adsorption_term(ads, lhhw, 1)
+    ads.set_initial_activity(CO2, 0.9)
+    return sim
+
+
+def test_order_on_a_gas_the_deck_does_not_have():
+    sim = _without_o2()
+    assert O2 not in sim.components
+    ads = sim.adsorbents["13X"]
+    assert ads.degradation.mechanisms["Oxidative"].rate.order[O2] == 1
+    ads.set_degradation_order("Oxidative", O2, 2)
+    assert ads.degradation.mechanisms["Oxidative"].rate.order[O2] == 2
+    ads.set_degradation_order("Oxidative", O2, None)
+    assert not any(p.path.endswith(".rate.order[Oxygen]") and ".degradation[1]." in p.path
+                   for p in sim.parameters())
+    with pytest.raises(ValueError, match="names a gas component"):
+        ads.set_degradation_order("Oxidative", "CarbonDioxide*", 1)
+
+
+def test_to_script_round_trips_a_deck_without_the_ordered_gas():
+    sim = _without_o2()
+    ns = {}
+    exec(compile(sk.to_script(sim), "<script>", "exec"), ns)
+
+    def by_alias(s):
+        return {p.alias: s.get_text(p.path) for p in s.parameters() if p.category == "degradation"}
+
+    assert by_alias(ns["sim"]) == by_alias(sim)
+
+
+def _walk(node, seen):
+    """Every registry path reachable from a node through attributes (as test_model does)."""
+    from skarstrom import model
+    if isinstance(node, model.ValueMap):
+        for k in node.keys():
+            seen.add(node.path(k))
+        return
+    if isinstance(node, model.NodeMap):
+        for k in node.keys():
+            _walk(node[k], seen)
+        return
+    for name in node.fields:
+        seen.add(node.path(name))
+        getattr(node, name)
+    tree = node._tree
+    for name in [*tree.maps, *tree.groups, *tree.keyed]:
+        _walk(getattr(node, name), seen)
+
+
+def test_every_degradation_value_is_reachable_as_an_attribute():
+    sim = _without_o2()
+    seen = set()
+    for ads in sim.adsorbents:
+        _walk(ads, seen)
+    paths = {p.path for p in sim.parameters() if p.category == "degradation"}
+    assert paths and paths <= seen

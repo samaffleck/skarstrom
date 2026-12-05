@@ -1902,7 +1902,14 @@ bool SetDegradationTarget(UserData& data, AdsorbentID solid, std::size_t mechani
 bool SetDegradationOrder(UserData& data, AdsorbentID solid, std::size_t mechanism, const std::string& component,
                          double order, std::string& err) {
   DegradationMechanism* m = MechanismOrError(data, solid, mechanism, err);
-  if (!m || !HasComponent(data, component, err)) return false;
+  if (!m) return false;
+  // A gas the deck does not have is accepted (a library mechanism may name
+  // one; the deck checks report it and the rate is then 0). An adsorbed
+  // species is not: a degradation rate reads the gas only.
+  if (component.empty() || component.back() == '*') {
+    err = "a degradation order names a gas component, not '" + component + "'";
+    return false;
+  }
   auto* orders = RateOrders(m->rate_.get());
   if (!orders) {
     err = "degradation mechanism '" + m->name_ + "' uses an expression rate, which has no orders";

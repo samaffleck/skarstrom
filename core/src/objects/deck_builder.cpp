@@ -593,7 +593,8 @@ void SetDegradationOrders(UserData& data, AdsorbentID adsorbent, std::size_t mec
   std::string err;
   // Check every entry before changing anything.
   for (const auto& [c, n] : orders) {
-    CheckComponent(data, c);
+    if (c.empty() || c.back() == '*')
+      throw std::invalid_argument("a degradation order names a gas component, not '" + c + "'");
     if (!std::isfinite(n)) throw std::invalid_argument("the order of " + c + " is not finite");
   }
   Adsorbent& ads = GetAdsorbent(data, adsorbent);

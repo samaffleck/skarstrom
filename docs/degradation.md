@@ -75,7 +75,8 @@ ads.add_degradation("Oxidative", target="CarbonDioxide", kind="power_law",
                     pre_exp_factor="1364.97 / (0.21 * 1.01325)",  # 1/(s bar)
                     activation_energy=61.5 * u.kJ / u.mol, orders={"Oxygen": 1})
 ads.set_initial_activity("CarbonDioxide", 0.9)
-print(ads.degradation)
+print(ads.degradation.describe())
+print(ads.degradation.mechanisms["Oxidative"].rate.pre_exp_factor, ads.degradation.initial_activity["CarbonDioxide"])
 ads.remove_initial_activity("CarbonDioxide")
 ads.remove_degradation("Oxidative")
 ```
@@ -86,7 +87,7 @@ ads.remove_degradation("Oxidative")
 | `remove_degradation(m)`, `rename_degradation(m, name)`, `set_degradation_kind(m, kind)`, `set_degradation_target(m, target)` | As the `sim.edit` operations below. |
 | `set_degradation_order(m, component, order)` | Add or set an order; `None` erases it. |
 | `set_initial_activity(target, a)`, `remove_initial_activity(target)` | The initial activity: a number, a quantity or an expression. |
-| `degradation` | The mechanisms (`id`, `name`, `target`, `kind`, `basis`). |
+| `degradation` | The block's values: `degradation.mechanisms[name]` (`basis`, `activity_order`, `rate.pre_exp_factor`, `rate.order[C]`, ...) and `degradation.initial_activity[target]`, readable and assignable. `degradation.describe()` lists the mechanisms (`id`, `name`, `target`, `kind`, `basis`). |
 
 The structure of a block (which mechanisms exist, their names, targets, rate kinds, the components their orders name, the LHHW denominators and terms, and which targets have an initial activity) is changed with the edit operations of `sim.edit`. Each one is a cascade of the engine (`adsim/objects/deck_edit.h`): a refused edit raises `ValueError` with the reason and changes nothing. The values are then set through the [parameter registry](python.md#parameter-paths), as for every other value.
 
@@ -107,7 +108,7 @@ print(sim.get("adsorbent[13X].degradation[Oxidative].rate.pre_exp_factor"))
 | `remove_degradation(ads, m)`, `rename_degradation(ads, m, name)` | Remove or rename a mechanism (`m` is its ID or name). The other mechanisms keep their IDs. |
 | `set_degradation_kind(ads, m, kind)` | A new rate law (`power_law`, `lhhw`, `expression`). The values the two kinds share (the Arrhenius constants, the orders) are kept. |
 | `set_degradation_target(ads, m, target)` | `"*"` or a component that the adsorbent has an isotherm for. |
-| `set_degradation_order(ads, m, component, order)`, `remove_degradation_order(ads, m, component)` | Add, set or erase the order of a gas component. An expression rate has no orders. |
+| `set_degradation_order(ads, m, component, order)`, `remove_degradation_order(ads, m, component)` | Add, set or erase the order of a gas component. A gas the deck does not have is accepted as named (a library mechanism may name one), and the deck checks report it. An expression rate has no orders. |
 | `add_degradation_denominator`, `remove_degradation_denominator`, `add_degradation_adsorption_term`, `remove_degradation_adsorption_term` | The LHHW structure, numbered from 1 as in the paths (as for [reactions](reactions.md)). |
 | `set_initial_activity(ads, target, a)`, `remove_initial_activity(ads, target)` | The activity of a target at the start of a run, in (0, 1]. A target without an entry is fresh. |
 | `degradation_mechanisms(ads)` | The mechanisms: `id`, `name`, `target`, `kind`, `basis`. |

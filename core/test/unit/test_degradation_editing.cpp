@@ -200,17 +200,24 @@ TEST(DegradationEditing, RegistryLeavesOfTheOtherKinds) {
   EXPECT_EQ(reg.Find(k.head(expr) + "rate.pre_exp_factor"), nullptr);
 }
 
-TEST(DegradationEditing, ExampleDecksListNoDegradationEntry) {
+// An example deck lists degradation entries (registry category, paths, the
+// deck-view node) if and only if one of its adsorbents has a block.
+TEST(DegradationEditing, ExampleDecksListDegradationEntriesOnlyWithABlock) {
   for (const auto& entry : std::filesystem::directory_iterator(kDecks)) {
     if (entry.path().extension() != ".json") continue;
     Simulation sim;
     sim.Load(entry.path().string());
+    bool block = false;
+    for (const auto& [id, ads] : sim.Data().adsorbent_directory.GetAll()) block = block || !ads.degradation_.Empty();
+    bool category = false, paths = false;
     for (const auto& p : sim.Parameters().All()) {
-      EXPECT_NE(p.Info().category, "degradation") << entry.path() << ": " << p.Path();
-      EXPECT_EQ(p.Path().find(".degradation"), std::string::npos) << p.Path();
+      category = category || p.Info().category == "degradation";
+      paths = paths || p.Path().find(".degradation") != std::string::npos;
     }
-    const std::string view = DeckView(sim.Data());
-    EXPECT_EQ(view.find("\"degradation\""), std::string::npos) << entry.path();
+    const bool node = DeckView(sim.Data()).find("\"degradation\"") != std::string::npos;
+    EXPECT_EQ(category, block) << entry.path();
+    EXPECT_EQ(paths, block) << entry.path();
+    EXPECT_EQ(node, block) << entry.path();
   }
 }
 
@@ -325,7 +332,12 @@ TEST(DegradationEditing, Orders) {
   ASSERT_TRUE(SetDegradationOrder(k.d(), k.ads, m, kO2, 1.0, err)) << err;
   ASSERT_TRUE(SetDegradationOrder(k.d(), k.ads, m, kO2, 2.0, err)) << err;
   EXPECT_DOUBLE_EQ(orders.at(kO2).Get(), 2.0);
-  EXPECT_FALSE(SetDegradationOrder(k.d(), k.ads, m, "Methane", 1.0, err));
+  // A gas the deck does not have is accepted (the checks report it); an
+  // adsorbed species is not.
+  ASSERT_TRUE(SetDegradationOrder(k.d(), k.ads, m, "Methane", 1.0, err)) << err;
+  EXPECT_DOUBLE_EQ(orders.at("Methane").Get(), 1.0);
+  ASSERT_TRUE(RemoveDegradationOrder(k.d(), k.ads, m, "Methane", err));
+  EXPECT_FALSE(SetDegradationOrder(k.d(), k.ads, m, "CarbonDioxide*", 1.0, err));
   EXPECT_FALSE(SetDegradationOrder(k.d(), k.ads, m, kO2, std::nan(""), err));
   ASSERT_TRUE(RemoveDegradationOrder(k.d(), k.ads, m, kO2, err));
   EXPECT_TRUE(orders.empty());
@@ -415,7 +427,7 @@ TEST(DegradationEditing, BuilderKindNames) {
   EXPECT_NE(bad.find("power_law"), std::string::npos) << bad;
   EXPECT_NE(bad.find("expression"), std::string::npos) << bad;
   EXPECT_NE(message([&] { build::SetInitialActivity(k.d(), k.ads, kCO2, 2.0); }).find("(0, 1]"), std::string::npos);
-  EXPECT_NE(message([&] { build::SetDegradationOrders(k.d(), k.ads, m, {{"Methane", 1.0}}); }), "");
+  EXPECT_NE(message([&] { build::SetDegradationOrders(k.d(), k.ads, m, {{"CarbonDioxide*", 1.0}}); }), "");
   build::RemoveDegradationMechanism(k.d(), k.ads, m);
   EXPECT_TRUE(k.deg().mechanisms_.empty());
   EXPECT_NE(message([&] { build::RemoveDegradationMechanism(k.d(), k.ads, m); }), "");
@@ -483,6 +495,45 @@ TEST(DegradationEditing, DeckViewShowsTheBlock) {
   ASSERT_TRUE(RemoveDegradationInitialActivity(k.d(), k.ads, kCO2, err));
   EXPECT_EQ(View(k.d()), plain_view);
   EXPECT_EQ(Saved(k.d()), plain_save);
+}
+
+// A library-style mechanism on a deck without its gas: an Oxygen order on a
+// deck with no Oxygen (target CarbonDioxide, an initial activity). It is
+// accepted, listed, shown and saved; the deck checks report it.
+TEST(DegradationEditing, OrderOnAGasTheDeckDoesNotHave) {
+  Simulation sim;
+  sim.Load((kDecks / "Perez2019_A.json").string());
+  UserData& d = sim.Data();
+  AdsorbentID ads = 0;
+  for (const auto& [id, a] : d.adsorbent_directory.GetAll()) ads = id;
+  std::string err;
+  std::size_t m = 0;
+  ASSERT_TRUE(AddDegradationMechanism(d, ads, "Oxidative", kCO2, ReactionRateType::PowerLaw, m, err)) << err;
+  ASSERT_TRUE(SetDegradationOrder(d, ads, m, kO2, 1.0, err)) << err;
+  ASSERT_TRUE(SetDegradationInitialActivity(d, ads, kCO2, 0.9, err)) << err;
+  sim.RefreshParameters();
+  const std::string head = "adsorbent[" + std::to_string(ads) + "].degradation[" + std::to_string(m) + "].";
+  sim.SetParameterText(head + "rate.pre_exp_factor", "1364.97 / (0.21 * 1.01325)");
+  ASSERT_NE(sim.Parameters().Find(head + "rate.order[Oxygen]"), nullptr);
+
+  std::map<std::string, std::string> before;
+  for (const auto& p : sim.Parameters().All())
+    if (p.Info().category == "degradation") before[p.Path()] = p.GetText();
+  Simulation again;
+  again.LoadJson(Saved(d));
+  std::map<std::string, std::string> after;
+  for (const auto& p : again.Parameters().All())
+    if (p.Info().category == "degradation") after[p.Path()] = p.GetText();
+  EXPECT_EQ(after, before);
+
+  rj::Document v;
+  v.Parse(View(d).c_str());
+  ASSERT_FALSE(v.HasParseError());
+  const auto& mech = v["adsorbents"][0]["degradation"]["mechanisms"][0];
+  EXPECT_STREQ(mech["target"].GetString(), "CarbonDioxide");
+  bool order = false;
+  for (const auto& p : mech["values"].GetArray()) order = order || std::string(p["path"].GetString()) == head + "rate.order[Oxygen]";
+  EXPECT_TRUE(order);
 }
 
 }  // namespace
