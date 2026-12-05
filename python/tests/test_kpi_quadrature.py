@@ -36,6 +36,10 @@ def test_uncounted_inflow_diagnostic(name, vent_gas, expect_inflow):
     With the vents' composition all zero (`vent_gas` False) the back-fed gas is the bed-end gas,
     and about 0.4 % of the CO2 feed enters through them."""
     sim = getattr(sk.examples, name).load()
+    # Start from a feed-loaded bed (the decks start from N2, as the rig did): in two cycles
+    # from N2 the top of the bed holds no CO2, so the vents could back-feed none.
+    sim["initial.y[CarbonDioxide]"] = 0.15
+    sim["initial.y[Nitrogen]"] = 0.85
     if not vent_gas:
         for endpoint in (2, 5):  # the Feed 1 and Feed 2 vents
             sim[f"endpoint[{endpoint}].y[Nitrogen]"] = 0.0

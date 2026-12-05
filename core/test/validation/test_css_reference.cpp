@@ -74,7 +74,12 @@ namespace adsim {
       int css_cycle = -1;  // -1: no CSS (or CSS off)
     };
 
-    std::string DeckPath(const std::string& deck) { return "../examples/decks/" + deck + ".json"; }
+    // Perez decks: test/fixtures/legacy (the decks before 2026-12-05; the test
+    // checks the solver, not the paper, so it keeps the decks it was measured on).
+    std::string DeckPath(const std::string& deck) {
+      if (deck.rfind("Perez2019_", 0) == 0) return "test/fixtures/legacy/" + deck + "_feed_loaded.json";
+      return "../examples/decks/" + deck + ".json";
+    }
 
     // One run of `deck`: to CSS with `method` (css true) or for `cycles`
     // cycles with the CSS check off (css false), from `from` when given.

@@ -35,29 +35,29 @@
 <clipPath id="perez_2019-parity-light-0"><rect x="58" y="53" width="203" height="203"/></clipPath>
 <g clip-path="url(#perez_2019-parity-light-0)">
 <line x1="58" y1="256" x2="261" y2="53" stroke="#b0b0b0" stroke-width="1" stroke-dasharray="4 3"/>
-<circle cx="259.8" cy="54.7" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="93.3" cy="214" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="245.2" cy="64.7" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="105.9" cy="206.1" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="212.7" cy="98.2" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="117.3" cy="206" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="249.2" cy="75.7" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="204.6" cy="98.7" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="214.3" cy="101.8" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="227.3" cy="81.6" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="170.5" cy="141.3" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="243.1" cy="68.5" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="258.2" cy="54.7" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="98.6" cy="214" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="241.5" cy="64.7" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="115.2" cy="206.1" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="193.6" cy="98.2" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="131.9" cy="206" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="245.2" cy="75.7" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="207.4" cy="98.7" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="222" cy="101.8" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="224.9" cy="81.6" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="179.4" cy="141.3" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="239.1" cy="68.5" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="259.8" cy="55.5" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="93.3" cy="216.9" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="245.2" cy="66.2" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="105.9" cy="210" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="212.7" cy="101.5" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="117.3" cy="209.8" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="249.2" cy="76.1" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="204.6" cy="99.2" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="214.3" cy="102.5" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="227.3" cy="81.9" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="170.5" cy="142.6" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="243.1" cy="68.6" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="258.2" cy="55.5" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="98.6" cy="216.9" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="241.5" cy="66.2" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="115.2" cy="210" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="193.6" cy="101.5" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="131.9" cy="209.8" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="245.2" cy="76.1" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="207.4" cy="99.2" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="222" cy="102.5" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="224.9" cy="81.9" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="179.4" cy="142.6" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="239.1" cy="68.6" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
 </g>
 </svg>

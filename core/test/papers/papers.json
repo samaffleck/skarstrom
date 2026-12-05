@@ -107,7 +107,7 @@
       ],
       "showcase": {
         "basis": "calibrated",
-        "note": "One value is fitted: the split between the two terms of the evacuation pressure profile, chosen on experiment A. Every other value is the paper's."
+        "note": "One value is fitted: the split between the two terms of the evacuation pressure profile, chosen on experiment A. The adsorption pressure is the rig's measured plateau (95.3 kPa in Fig. 6c for the four-step cycles, 98.6 kPa in Fig. 7c for the LPP cycles), and the bed starts saturated with N2, as the rig did. Every other value is the paper's."
       }
     },
     {

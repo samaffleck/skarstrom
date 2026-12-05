@@ -210,7 +210,8 @@ Sampling as plotted: (a) every cycle; (b) every 69.4–74.5 s (C1) and
   compare Fig. 6a for its shape and use Table 3 for the CSS value.
 - **Pressure.** The plotted transducer is not named (PT-1 to PT-4 at the inlet
   and outlet of each column). The adsorption pressure is 95.3 kPa (C1) and
-  98.6 kPa (D1), not the 100 kPa of the decks. The pressurisation of C1 ends
+  98.6 kPa (D1); since 2026-12-05 the decks use these values (4-step and LPP
+  cycles respectively; before, 100 kPa). The pressurisation of C1 ends
   at 98.2 kPa (the 100 kPa trigger of Sect. 6.1 less the trigger lag) and the
   pressure falls to 95.3 kPa when the outlet opens.
 - **Flow units.** "LPM" is printed; the meters are mass flow meters (MFM-1 to

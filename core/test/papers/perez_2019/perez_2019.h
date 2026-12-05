@@ -32,7 +32,14 @@ namespace adsim {
                      double blowdown_time, double evac_time, double press_time,
                      double target_purity, double target_recovery);
 
-    void SetUpPerez2019() {
+    // The adsorption-step pressure: the rig's measured plateau, 95.3 kPa in C1
+    // (Fig. 6c) for the 4-step cycles and 98.6 kPa in D1 (Fig. 7c) for the LPP
+    // cycles (owner decision 2026-12-05). The paper calls it atmospheric and
+    // prints no value (the lab is at about 670 m; its DCB runs were at 95 kPa).
+    static constexpr double kAdsorptionPressure4Step = 95.3e3;  // [Pa]
+    static constexpr double kAdsorptionPressureLpp = 98.6e3;    // [Pa]
+
+    void SetUpPerez2019(double initial_pressure = 1.0e5) {
       const std::string CO2 = "CarbonDioxide";
       const std::string N2 = "Nitrogen";
       const std::string z13X = "13X";
@@ -127,16 +134,17 @@ namespace adsim {
       eff_thermal_conductivity->dispersion_coefficient_ = 0.0903; // [W/(m-K)]
       layer.equations_.heat_dispersion_model_ = std::move(eff_thermal_conductivity);
 
-      // Start from a feed-loaded bed: the feed gas (15 % CO2) with the loadings
-      // in equilibrium with it (the solver seeds them from the gas). The cyclic
-      // steady state is the same as from a clean N2 bed (checked on the slowest
-      // cases), but it is reached in far fewer cycles (README.md "Grid and
-      // advection scheme").
+      // Start from a bed saturated with pure N2, as the rig did (Sect. 4: "All
+      // experiments started by saturating the column with pure N2"; the paper's
+      // model too, Sect. 2.2), so the first cycles of Figs. 6a/7a and 6b/7b are
+      // comparable (owner decision 2026-12-05). Until then the decks started
+      // from a feed-loaded bed, which reaches the same cyclic steady state in
+      // fewer cycles.
       AddInitialConditions(
-        1.0e5, 298, 298,
+        initial_pressure, 298, 298,
         {
-          {"CarbonDioxide", 0.15 },
-          {"Nitrogen", 0.85 }
+          {"CarbonDioxide", 0.0 },
+          {"Nitrogen", 1.0 }
         }
       );
     }

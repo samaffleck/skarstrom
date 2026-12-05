@@ -33,6 +33,13 @@ import _common as c
 import skarstrom as sk
 from skarstrom import ureg as u  # pint units: 3.2 * u.cm, 40.98 * u.kJ / u.mol
 
+# The adsorption-step pressure is the rig's measured plateau: 95.3 kPa in C1 (Fig. 6c),
+# used for the 4-step cycles, and 98.6 kPa in D1 (Fig. 7c), used for the LPP cycles.
+# The paper calls it atmospheric and prints no value (the lab is at about 670 m; its
+# breakthrough runs were at 95 kPa).
+P_ADS_4STEP = 95.3 * u.kPa
+P_ADS_LPP = 98.6 * u.kPa
+
 # Operating conditions of the six configurations. Pressures are the end
 # values of the blowdown and evacuation ramps; velocities are superficial at
 # the feed end.
@@ -40,22 +47,22 @@ CONFIGURATIONS = {
     #       cycle   feed step(s)        feed velocity                    blowdown          evacuation         pressurisation
     "A":  dict(lpp=False, feed_time=99 * u.s, feed_velocity=0.08486999999999999 * u.m / u.s,
                blowdown_time=19 * u.s, blowdown_pressure=6000 * u.Pa, evacuation_time=57 * u.s,
-               evacuation_pressure=3200 * u.Pa, pressurisation_time=30 * u.s, high_pressure=1 * u.bar),
+               evacuation_pressure=3200 * u.Pa, pressurisation_time=30 * u.s, high_pressure=P_ADS_4STEP),
     "B":  dict(lpp=False, feed_time=99 * u.s, feed_velocity=0.05985999999999999 * u.m / u.s,
                blowdown_time=19 * u.s, blowdown_pressure=7200 * u.Pa, evacuation_time=57 * u.s,
-               evacuation_pressure=3200 * u.Pa, pressurisation_time=30 * u.s, high_pressure=1 * u.bar),
+               evacuation_pressure=3200 * u.Pa, pressurisation_time=30 * u.s, high_pressure=P_ADS_4STEP),
     "C1": dict(lpp=False, feed_time=114 * u.s, feed_velocity=0.03198 * u.m / u.s,
                blowdown_time=19 * u.s, blowdown_pressure=10700 * u.Pa, evacuation_time=57 * u.s,
-               evacuation_pressure=3200 * u.Pa, pressurisation_time=30 * u.s, high_pressure=1 * u.bar),
+               evacuation_pressure=3200 * u.Pa, pressurisation_time=30 * u.s, high_pressure=P_ADS_4STEP),
     "D1": dict(lpp=True, feed_times=(27.5 * u.s, 117 * u.s), feed_velocity=0.032799999999999996 * u.m / u.s,
                blowdown_time=21 * u.s, blowdown_pressure=7200 * u.Pa, evacuation_time=167 * u.s,
-               evacuation_pressure=3000 * u.Pa, pressurisation_time=27.5 * u.s, high_pressure=1 * u.atm),
+               evacuation_pressure=3000 * u.Pa, pressurisation_time=27.5 * u.s, high_pressure=P_ADS_LPP),
     "E":  dict(lpp=True, feed_times=(27.5 * u.s, 112.5 * u.s), feed_velocity=0.024189999999999996 * u.m / u.s,
                blowdown_time=21 * u.s, blowdown_pressure=9100 * u.Pa, evacuation_time=167 * u.s,
-               evacuation_pressure=3100 * u.Pa, pressurisation_time=27.5 * u.s, high_pressure=1 * u.bar),
+               evacuation_pressure=3100 * u.Pa, pressurisation_time=27.5 * u.s, high_pressure=P_ADS_LPP),
     "F":  dict(lpp=True, feed_times=(27.5 * u.s, 89.5 * u.s), feed_velocity=0.025009999999999998 * u.m / u.s,
                blowdown_time=21 * u.s, blowdown_pressure=13400 * u.Pa, evacuation_time=167 * u.s,
-               evacuation_pressure=3200 * u.Pa, pressurisation_time=27.5 * u.s, high_pressure=1 * u.bar),
+               evacuation_pressure=3200 * u.Pa, pressurisation_time=27.5 * u.s, high_pressure=P_ADS_LPP),
 }
 
 FEED = {"CarbonDioxide": 0.15, "Nitrogen": 0.85}       # flue gas, mole fractions
@@ -135,18 +142,19 @@ def build(case: str) -> sk.Simulation:
     layer.set_internal_heat_transfer("constant", internal_htc=8.6 * u.W / (u.m**2 * u.K))
     layer.set_external_heat_transfer("constant", external_htc=10 * u.W / (u.m**2 * u.K))
 
-    # ---- initial state: the bed full of N2 at 1 bar and 298 K --------------------------
-    sim.initial_conditions.pressure = 1 * u.bar
+    # ---- initial state: the bed full of N2 at the adsorption pressure and 298 K -------
+    sim.initial_conditions.pressure = cfg["high_pressure"]
     sim.initial_conditions.temperature = 298 * u.K
     sim.initial_conditions.wall_temperature = 298 * u.K
     sim.initial_conditions.velocity = 0 * u.m / u.s
-    sim.initial_conditions.y["Nitrogen"] = 0.85              # feed-loaded start: the feed gas,
-    sim.initial_conditions.y["CarbonDioxide"] = 0.15         # loadings in equilibrium with it
+    sim.initial_conditions.y["Nitrogen"] = 1.0               # Sect. 4: "All experiments started by
+    sim.initial_conditions.y["CarbonDioxide"] = 0.0          # saturating the column with pure N2"
 
     # ---- cycle -------------------------------------------------------------------------
-    # From the feed-loaded start, E and F reach CSS (below) after about 210 and 520 cycles:
-    # the CO2 balance of the LPP cycles closes slowly. The caps are about 30 % above that.
-    sim.cycle.number_of_cycles = {"E": 270, "F": 680}.get(case, 250)
+    # From the N2-saturated start, D1, E and F reach CSS (below) after about 200, 460 and
+    # 1015 cycles: the CO2 balance of the LPP cycles closes slowly. The caps are about 30 %
+    # above that (the 4-step cycles need under 100).
+    sim.cycle.number_of_cycles = {"D1": 260, "E": 600, "F": 1320}.get(case, 250)
     sim.cycle.step_time_mode = "time"
     if cfg["lpp"]:
         add_lpp_cycle(sim, cfg)
@@ -214,7 +222,7 @@ def add_lpp_cycle(sim: sk.Simulation, cfg: dict) -> None:
     # Light product leaves through a valve (flow coefficient Cv, pressure-drop ratio factor xT) to 1 bar.
     # The vents back-feed N2, the feed's inert: in feed 1 the LPP draw takes more gas than the bed
     # supplies at the top, and the vent makes up the rest.
-    ambient = dict(pressure=1 * u.bar, cv=10.0, xt=0.53, y=BACKFLOW, temperature=293 * u.K)
+    ambient = dict(pressure=cfg["high_pressure"], cv=10.0, xt=0.53, y=BACKFLOW, temperature=293 * u.K)
 
     feed_1 = sim.add_step("Feed 1", time=feed_times[0])
     feed_1.bottom.set_streams("inlet", [

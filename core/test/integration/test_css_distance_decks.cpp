@@ -111,7 +111,9 @@ namespace adsim {
   }
 
   TEST(CSSDistanceDecks, Perez2019EReportsTheRemainingDistance) {
-    Simulation sim = Simulation::FromFile("../examples/decks/Perez2019_E.json");
+    // The deck before 2026-12-05 (N2 start, measured adsorption pressures): the
+    // test checks the distance estimate, not the paper.
+    Simulation sim = Simulation::FromFile("test/fixtures/legacy/Perez2019_E_feed_loaded.json");
     ASSERT_EQ(sim.Data().settings.acc_css.method_, AccelerationMethod::NONE);  // GUARD: plain run
     const Observed o = RunObserved(sim);
     ASSERT_TRUE(o.run.Ok()) << o.run.message;

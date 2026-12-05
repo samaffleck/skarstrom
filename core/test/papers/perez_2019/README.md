@@ -31,7 +31,8 @@ CO₂/N₂ separation reported by Perez et al. (2019).
 - Adsorbent: Zeolite 13X, competitive (extended) dual-site Langmuir
   (concentration form; non-competitive until the validation change)
 - Column: L = 0.3 m, Dᵢ = 0.032 m, ε_b = 0.41, 80 cells (WENO advection, the engine default; see "Grid and advection scheme")
-- Initial bed: the feed gas (15 % CO₂ / 85 % N₂) at 1 bar and 298 K, loadings in equilibrium with it
+- Initial bed: pure N₂ at the adsorption pressure and 298 K, as the rig started ("All experiments started by saturating the column with pure N₂", Sect. 4); feed-loaded until 2026-12-05
+- Adsorption-step pressure: the rig's measured plateau, 95.3 kPa (C1, Fig. 6c) for the 4-step cycles A–C1 and 98.6 kPa (D1, Fig. 7c) for the LPP cycles D1–F; 100 kPa (D1: 101.325 kPa) until 2026-12-05
 - Adsorbent mass ≈ 0.162 kg; ρ_solid derived from bulk density
 - Heat of adsorption: CO₂ 30.85 kJ/mol, N₂ 15.93 kJ/mol
 - Effective axial thermal conductivity K_z = 0.0903 W/(m·K) (Table 1; was left
@@ -137,7 +138,7 @@ value in a comment next to it. Results of the last run:
 [validation page](../../../../docs/validation.md#perez-2019)
 (generated from `../validation_summary.json`).
 
-- Four-step cycles (A, B, C1): CO2 purity within 0.15-0.86 pp of the experiments and recovery within 0.24-2.2 pp. LPP cycles (D1, E, F): purity 0.9-3.0 pp low and recovery 1.6-3.4 pp high (gas held in the bed voids only since 2026-11-07, see below), at cyclic steady state (per-component balance plus the end-of-cycle state test; from the feed-loaded start A to F stop after 49, 57, 65, 94, 207 and 517 cycles).
+- Four-step cycles (A, B, C1): CO2 purity within 0.15-0.86 pp of the experiments and recovery within 0.24-2.2 pp. LPP cycles (D1, E, F): purity 0.9-3.0 pp low and recovery 1.6-3.4 pp high (gas held in the bed voids only since 2026-11-07, see below), at cyclic steady state (per-component balance plus the end-of-cycle state test; from the N₂-saturated start A to F stop after 67, 80, 98, 196, 461 and 1015 cycles; see "Cycle profiles" for the current errors).
 - 2026-11-04, grid and advection scheme: see the subsection below; the decks now run WENO on 80 cells, and every recovery rose by 0.6-2.6 pp.
 - 2026-11-02, CSS rule: the balance-only test used before stopped 26 to 166 cycles short of CSS (A to F after 44, 55, 71, 155, 352 and 674 cycles), while purity and recovery were still moving by up to 0.17 pp (F). Every number on the validation page moved by that much; the only bound crossed was A's recovery against the experiment (0.294 → 0.417 pp, bound 0.4 → 0.5). The bound follows the measured error at CSS; nothing in the model changed.
 - adsim's macropore LDF coefficient omits the c/q* capacity factor used in the paper (much faster kinetics), and its Carman-Kozeny constant is 180 against the paper's 150. The decks now use the competitive DSL (Sect. 4.1) and the paper's K_z = 0.0903 W/(m K).
@@ -217,7 +218,7 @@ asserts the tolerances nor re-saves a deck; no deck and no default changed).
 `core/`, `--binary` the `AdsorptionSimulatorTests` executable). Differences are
 model minus reference in percentage points, against the experiment and the paper
 model of Table 3, at the CSS of the state-test rule (WENO, 80 cells, feed-loaded
-start). The 0.5 rows reproduce the bold errors of the bounds above. Wall time is
+start; measured before the 2026-12-05 start and pressure change). The 0.5 rows reproduce the bold errors of the bounds above. Wall time is
 one 4-core machine running four cases at once, so read it as relative.
 Productivity is the model's CO₂ mass productivity [kg/(kg adsorbent h)]; Table 3
 values for it are not in `reference_values.csv`, so it has no difference column.
@@ -299,7 +300,9 @@ the feed gas (15 % CO2) with the loadings in equilibrium with it, instead of a
 clean N2 bed. The cyclic steady state is the same (F from a clean bed after
 2276 cycles: 75.58 % / 97.69 %; from the feed-loaded bed after 517: 75.65 % /
 97.69 %, the difference being the CSS tolerance), but it is reached in far
-fewer cycles.
+fewer cycles. The owner reversed this on 2026-12-05 ("Cycle profiles"): the
+decks start from the rig's N₂-saturated bed, so the start-up of Figs. 6a/7a
+and 6b/7b is compared too.
 
 Every comparison moved (before: upwind, 30 cells, clean start; after: WENO,
 80 cells, feed-loaded start; at CSS in both). The recoveries rose by 0.6-2.6 pp, which brings the four-step
@@ -353,7 +356,7 @@ The paper stops its runs once each species' balance closes to 1 % over 5
 consecutive cycles (Sect. 3), with no test of the bed state. The LPP tests
 (D1, E, F) therefore re-run each deck under that rule after the CSS run (Mass
 Balance (Per-Component), tolerance 0.01, 5 consecutive cycles, `state_tolerance`
-0, same feed-loaded start) and print the stop cycle and KPIs next to the CSS
+0, same start as the deck) and print the stop cycle and KPIs next to the CSS
 result; nothing is asserted and the validation page keeps the CSS values.
 
 | Case | Paper rule: stop / CO2 purity / recovery | CSS: stop / purity / recovery | Paper model | Experiment |
@@ -390,7 +393,7 @@ the 8–10 pp recovery excess is not a kinetics effect; the paper's own
 capacity-factor form (now the `macropore_capacity` coefficient, which the decks
 use) moves it by 0.5 pp. See "Attribution runs" below for the cause.
 
-## Cycle profiles (2026-11-30)
+## Cycle profiles (2026-11-30; start and pressures 2026-12-05)
 
 The measured symbols of Fig. 6 (experiment C1) and Fig. 7 (D1) are digitised
 from the vector figures (`core/data/perez_2019/`, with its README). The C1 and
@@ -399,38 +402,60 @@ cycle (a), the thermocouples at 8, 15 and 27 cm over the whole run (b), the
 pressure over one cycle at CSS (c), and the outlet flow and CO₂ mole fraction
 of the adsorption, blowdown and evacuation steps (d–f).
 
-| Comparison (C1 / D1), ambient 298 K (2026-12-02) | Error | With the earlier 293 K |
-|---|---|---|
-| Pressure over one cycle (mid-column) | 4.1 / 6.1 kPa RMSE | the same |
-| Outlet y_CO₂, adsorption | 0.072 / 0.091 NRMSE (by y_feed) | 0.075 / 0.092 |
-| Outlet y_CO₂, blowdown | 0.39 / 0.11 | 0.38 / 0.13 |
-| Outlet y_CO₂, evacuation | 0.097 / 0.16 | 0.071 / 0.19 |
-| Outlet flow, adsorption / blowdown / evacuation | 0.05 / 0.94 / 0.10 and 0.49 / 0.74 / 0.11 NRMSE (by the measured adsorption-outlet flow) | 0.05 / 0.98 / 0.10 and 0.48 / 0.78 / 0.11 |
-| Thermocouples T1–T3, pooled over the run | 5.8 / 4.4 K RMSE | 9.3 / 5.4 K |
+| Comparison (C1 / D1) | Error (2026-12-05: N₂ start, measured adsorption pressure) | 2026-12-02 (feed-loaded, 100 kPa, 298 K) | With the earlier 293 K |
+|---|---|---|---|
+| Pressure over one cycle (mid-column) | 2.5 / 6.0 kPa RMSE | 4.1 / 6.1 | the same |
+| Outlet y_CO₂, adsorption | 0.081 / 0.090 NRMSE (by y_feed) | 0.072 / 0.091 | 0.075 / 0.092 |
+| Outlet y_CO₂, blowdown | 0.40 / 0.11 | 0.39 / 0.11 | 0.38 / 0.13 |
+| Outlet y_CO₂, evacuation | 0.062 / 0.17 | 0.097 / 0.16 | 0.071 / 0.19 |
+| Outlet flow, adsorption / blowdown / evacuation | 0.04 / 0.90 / 0.09 and 0.24 / 0.73 / 0.11 NRMSE (by the measured adsorption-outlet flow) | 0.05 / 0.94 / 0.10 and 0.49 / 0.74 / 0.11 | 0.05 / 0.98 / 0.10 and 0.48 / 0.78 / 0.11 |
+| Thermocouples T1–T3, pooled over the run | 7.1 / 5.1 K RMSE | 5.8 / 4.4 K | 9.3 / 5.4 K |
+| CO₂ purity by cycle (a), first cycle | 48 / 64 % (measured 34 / 42 %) | 99 / 100 % | |
 
 Findings:
 
+- **N₂-saturated start (2026-12-05, owner decision).** The rig and the
+  paper's model start from a column saturated with pure N₂ (Sects. 2.2 and 4);
+  the decks started from a feed-loaded bed (2026-11-04, for fewer cycles to
+  CSS), so their purity history began near 100 % against 34 % (C1) and 42 %
+  (D1) measured. From N₂ the first cycle gives 48 % and 64 %, and the purity
+  history is followed from the first cycle. The CSS is the same (KPIs within
+  0.01 pp in the prototype); the cycles to CSS rise from 49, 57, 65, 94, 207,
+  517 to 67, 80, 98, 196, 461, 1015 (A–F), and the caps to 250, 250, 250, 260,
+  600, 1320.
+- **Adsorption pressure (2026-12-05, owner decision).** The rig's feed-step
+  plateau is 95.3 kPa in C1 and 98.6 kPa in D1 (the lab is at about 670 m;
+  the DCB runs were at 95 kPa); the decks used 100 kPa (D1 101.325 kPa). The
+  4-step decks (A, B, C1) now use 95.3 kPa and the LPP decks (D1, E, F)
+  98.6 kPa, for both the feed outlet and the end of pressurisation. C1's
+  pressure RMSE falls from 4.1 to 2.5 kPa.
+- **Start-up thermal wave (open).** From N₂ the simulated CO₂ front reaches
+  the thermocouples later than the rig's: the peaks at T1, T2 and T3 come at
+  1540, 4053 and 9152 s in C1 (rig 1332, 2662, 5043 s) and at 5566, 15985 and
+  41545 s in D1 (rig 2708, 9803, 21206 s), and C1's peaks are 56–62 °C against
+  32–38 °C (D1's agree: 48 °C at T1 in both). At CSS the thermocouples agree
+  to about 2.5 K (C1, after 6000 s). So the model accumulates CO₂ in the bed
+  more slowly than the rig during start-up, and in C1 releases its heat more
+  sharply; the feed-loaded start hid this. The pooled thermocouple RMSE rose to
+  7.1 / 5.1 K.
 - **The pressure cycle matches** (blowdown, evacuation and pressurisation),
   except the LPP donor part of D1: the rig drops from 97 to 83 kPa in the
-  first 25 s of the feed, the deck stays at 100 kPa. The adsorption plateau
-  is 95.3 kPa (C1) and 98.6 kPa (D1) in the rig; the decks use 100 kPa.
-- **Ambient 298 K (2026-12-02, owner decision).** The decks held the ambient
-  and the wall ends at 293 K, with no recorded source (the paper text does
-  not state T_a), which left the thermocouples 5–9 K too cold; the rig's
-  thermocouples start at 24.9 °C and settle near 26 °C, and the feed and the
-  DCB runs are at 298 K. At 298 K the thermocouple RMSE falls to 5.8 / 4.4 K.
-  Table 3 errors against the experiment: A purity / recovery 0.12 / 1.64 pp
-  (was 0.17 / 1.03), B 1.02 / 0.50 (0.84 / 0.05), C1 0.76 / 2.27
-  (0.26 / 2.61), D1 2.68 / 2.63 (3.03 / 2.74), E 0.51 / 1.25 (1.24 / 1.55),
-  F 0.54 / 0.58 (0.74 / 0.99): the LPP cycles agree better, the 4-step
-  cycles slightly worse.
+  first 12 s of the feed and recovers by 26 s; the deck stays at 98.6 kPa,
+  because its Feed 1 vent back-feeds N₂ (in the rig the vent is closed and the
+  LPP gas passes a metering valve). A valve pair between the two steps gives
+  the rig's mechanism but collapses in the one-bed lagged coupling; removing
+  the vent alone gives a dip that is too deep (to 63 kPa). Engine work is
+  tracked as a task.
+- **Table 3 errors against the experiment (2026-12-05):** A purity / recovery
+  0.32 / 0.93 pp (2026-12-02: 0.12 / 1.64), B 0.65 / 0.47 (1.02 / 0.50), C1
+  0.05 / 3.22 (0.76 / 2.27), D1 2.79 / 2.52 (2.68 / 2.63), E 0.70 / 1.18
+  (0.51 / 1.25), F 0.24 / 0.55 (0.54 / 0.58).
 - **Outlet compositions:** C1's evacuation product follows the measurement
   closely; the blowdown CO₂ rises to 0.33 against 0.21 measured (the paper's
   own model under-predicts it); D1's evacuation product is 0.93–0.95
   against 0.96–0.98, consistent with its 3 pp low purity.
 - **Outlet flows:** the reference state of the printed "LPM" is not stated;
   the tests convert at 1 bar and 25 °C (an assumption). The blowdown-flow
-  NRMSE is dominated by the first seconds of the step.
-- The decks start from a feed-loaded bed, the experiments from N₂, so the
-  first cycles of (a) and (b) are not comparable. Fig. 6a ends near 82.5 %,
-  the paper's model value, not Table 3's measured 88.1 % (data README).
+  NRMSE is dominated by the first seconds of the step. Fig. 6a ends near
+  82.5 %, the paper's model value, not Table 3's measured 88.1 % (data
+  README).

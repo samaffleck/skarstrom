@@ -20,7 +20,7 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 
 !!! info "Calibrated on these data"
 
-    One value is fitted: the split between the two terms of the evacuation pressure profile, chosen on experiment A. Every other value is the paper's.
+    One value is fitted: the split between the two terms of the evacuation pressure profile, chosen on experiment A. The adsorption pressure is the rig's measured plateau (95.3 kPa in Fig. 6c for the four-step cycles, 98.6 kPa in Fig. 7c for the LPP cycles), and the bed starts saturated with N2, as the rig did. Every other value is the paper's.
 
 ### ConfigC1
 
@@ -29,20 +29,20 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 
 | Comparison | Against | Error | Tolerance |
 |---|---|---|---|
-| thermocouples T1-T3 vs experiment (pooled) | experiment | 5.76 K RMSE | 6.4 K |
-| pressure over one cycle vs experiment | experiment | 4.1 kPa RMSE | 4.6 kPa |
-| outlet y_CO2, adsorption vs experiment | experiment | 7.23 % NRMSE | 44 % |
-| outlet flow, adsorption vs experiment | experiment | 4.86 % NRMSE | 110 % |
-| outlet y_CO2, blowdown vs experiment | experiment | 39.1 % NRMSE | 44 % |
-| outlet flow, blowdown vs experiment | experiment | 93.8 % NRMSE | 110 % |
-| outlet y_CO2, evacuation vs experiment | experiment | 9.72 % NRMSE | 11 % |
-| outlet flow, evacuation vs experiment | experiment | 9.62 % NRMSE | 110 % |
-| CO2 purity vs experiment | experiment | 0.758 pp abs. error | 0.86 pp |
-| CO2 recovery vs experiment | experiment | 2.27 pp abs. error | 2.6 pp |
-| CO2 purity vs paper model | paper model | 5.46 pp abs. error | 6.1 pp |
-| CO2 recovery vs paper model | paper model | 5.87 pp abs. error | 6.5 pp |
-| CO2 purity vs repeat experiment C2 | experiment | 1.96 pp abs. error | info |
-| CO2 recovery vs repeat experiment C2 | experiment | 9.57 pp abs. error | info |
+| thermocouples T1-T3 vs experiment (pooled) | experiment | 7.08 K RMSE | 7.8 K |
+| pressure over one cycle vs experiment | experiment | 2.45 kPa RMSE | 2.7 kPa |
+| outlet y_CO2, adsorption vs experiment | experiment | 8.1 % NRMSE | 44 % |
+| outlet flow, adsorption vs experiment | experiment | 3.83 % NRMSE | 100 % |
+| outlet y_CO2, blowdown vs experiment | experiment | 39.6 % NRMSE | 44 % |
+| outlet flow, blowdown vs experiment | experiment | 90.4 % NRMSE | 100 % |
+| outlet y_CO2, evacuation vs experiment | experiment | 6.16 % NRMSE | 6.8 % |
+| outlet flow, evacuation vs experiment | experiment | 9.12 % NRMSE | 100 % |
+| CO2 purity vs experiment | experiment | 0.0545 pp abs. error | 0.16 pp |
+| CO2 recovery vs experiment | experiment | 3.22 pp abs. error | 3.6 pp |
+| CO2 purity vs paper model | paper model | 4.65 pp abs. error | 5.2 pp |
+| CO2 recovery vs paper model | paper model | 6.82 pp abs. error | 7.6 pp |
+| CO2 purity vs repeat experiment C2 | experiment | 1.15 pp abs. error | info |
+| CO2 recovery vs repeat experiment C2 | experiment | 10.5 pp abs. error | info |
 
 ### ConfigD1
 
@@ -51,20 +51,20 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 
 | Comparison | Against | Error | Tolerance |
 |---|---|---|---|
-| thermocouples T1-T3 vs experiment (pooled) | experiment | 4.44 K RMSE | 5.9 K |
-| pressure over one cycle vs experiment | experiment | 6.08 kPa RMSE | 6.7 kPa |
-| outlet y_CO2, adsorption vs experiment | experiment | 9.07 % NRMSE | 15 % |
-| outlet flow, adsorption vs experiment | experiment | 49 % NRMSE | 86 % |
-| outlet y_CO2, blowdown vs experiment | experiment | 11.2 % NRMSE | 15 % |
-| outlet flow, blowdown vs experiment | experiment | 73.9 % NRMSE | 86 % |
-| outlet y_CO2, evacuation vs experiment | experiment | 16.1 % NRMSE | 21 % |
-| outlet flow, evacuation vs experiment | experiment | 10.9 % NRMSE | 86 % |
-| CO2 purity vs experiment | experiment | 2.68 pp abs. error | 3 pp |
-| CO2 recovery vs experiment | experiment | 2.63 pp abs. error | 2.9 pp |
-| CO2 purity vs paper model | paper model | 1.68 pp abs. error | 1.9 pp |
-| CO2 recovery vs paper model | paper model | 1.93 pp abs. error | 2.2 pp |
-| CO2 purity vs repeat experiment D2 | experiment | 0.0837 pp abs. error | info |
-| CO2 recovery vs repeat experiment D2 | experiment | 5.33 pp abs. error | info |
+| thermocouples T1-T3 vs experiment (pooled) | experiment | 5.06 K RMSE | 5.6 K |
+| pressure over one cycle vs experiment | experiment | 5.96 kPa RMSE | 6.6 kPa |
+| outlet y_CO2, adsorption vs experiment | experiment | 9.04 % NRMSE | 13 % |
+| outlet flow, adsorption vs experiment | experiment | 24.4 % NRMSE | 81 % |
+| outlet y_CO2, blowdown vs experiment | experiment | 11.1 % NRMSE | 13 % |
+| outlet flow, blowdown vs experiment | experiment | 73 % NRMSE | 81 % |
+| outlet y_CO2, evacuation vs experiment | experiment | 16.7 % NRMSE | 19 % |
+| outlet flow, evacuation vs experiment | experiment | 10.7 % NRMSE | 81 % |
+| CO2 purity vs experiment | experiment | 2.79 pp abs. error | 3.1 pp |
+| CO2 recovery vs experiment | experiment | 2.52 pp abs. error | 2.8 pp |
+| CO2 purity vs paper model | paper model | 1.79 pp abs. error | 2 pp |
+| CO2 recovery vs paper model | paper model | 1.82 pp abs. error | 2.1 pp |
+| CO2 purity vs repeat experiment D2 | experiment | 0.193 pp abs. error | info |
+| CO2 recovery vs repeat experiment D2 | experiment | 5.22 pp abs. error | info |
 
 ### Published against simulated values
 

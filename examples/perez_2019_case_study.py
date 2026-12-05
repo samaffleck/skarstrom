@@ -107,6 +107,12 @@ def build(case: str) -> sk.Simulation:
     # uses the rig's 298 K).
     sim.bed.ambient_temperature = 293 * u.K
     sim.wall.set_boundary("fixed", fixed_temperature=293 * u.K)
+    # It starts from a feed-loaded bed at 1 bar (the paper replication starts from the
+    # rig's N2-saturated bed at the measured adsorption pressure).
+    sim.initial_conditions.pressure = 1 * u.bar
+    sim.initial_conditions.y["Nitrogen"] = 0.85
+    sim.initial_conditions.y["CarbonDioxide"] = 0.15
+    sim.cycle.number_of_cycles = 250
 
     # ---- the settings the case study varies: one registry path each ---------------------
     sim.add_variable("n_beds", 3, description="beds in the schedule: feed 1/n, vacuum pump 1/n of the cycle")

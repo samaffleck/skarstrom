@@ -33,7 +33,9 @@ namespace adsim {
     // keeps that form (the shipped deck now runs WENO on 80 cells from a
     // feed-loaded bed and reaches CSS sooner).
     Simulation LoadPerez2019A() {
-      Simulation sim = Simulation::FromFile("../examples/decks/Perez2019_A.json");
+      // The deck before 2026-12-05 (N2 start, measured adsorption pressures): the
+      // test checks the CSS rule, not the paper.
+      Simulation sim = Simulation::FromFile("test/fixtures/legacy/Perez2019_A_feed_loaded.json");
       sim.Data().settings.advection_scheme_ = AdvectionScheme::Upwind;
       for (auto& layer : sim.Data().bed.layers_.layers_) layer.domain_.n_cells = 30;
       sim.Data().ic.mole_fraction["CarbonDioxide"] = ExpressionParam{0.0};

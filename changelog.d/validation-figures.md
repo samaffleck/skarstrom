@@ -66,6 +66,16 @@
   purity per cycle, the thermocouples, the pressure over one cycle, and the
   outlet flow and composition of each step (`core/data/perez_2019/`).
 
+### Changed — Perez 2019 decks: N2-saturated start, measured adsorption pressure
+- The `Perez2019_*` decks start from a bed saturated with pure N2, as the
+  experiments did, instead of a feed-loaded bed. The CO2 purity of the first
+  cycle is 48 % (C1) and 64 % (D1) against 34 % and 42 % measured (was near
+  100 %); the cyclic steady state is the same, reached after 67 to 1015
+  cycles (A to F) instead of 49 to 517.
+- The adsorption-step pressure is the rig's measured plateau: 95.3 kPa for
+  the 4-step decks (A, B, C1) and 98.6 kPa for the LPP decks (D1, E, F),
+  instead of 100 kPa. C1's pressure RMSE falls from 4.1 to 2.5 kPa.
+
 ### Added — heat-of-adsorption convention `isosteric_rt_sensible`
 - `fluid.heat_of_adsorption_convention = isosteric_rt_sensible`: the heat
   released per mole adsorbed is -dU + R T + (Cp_gas - Cp_ads) T, with

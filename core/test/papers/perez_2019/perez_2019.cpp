@@ -44,19 +44,20 @@ namespace adsim {
     const std::map<std::string, PerezTol> kPerezTol = {
       // Decks on the paper's model forms (WP10 audit, 2026-10-31): two-term
       // evacuation exponential, wall ends at T_a, Blake-Kozeny / Ergun,
-      // capacity-factor LDF. Measured at the CSS of the state-test rule, from a
-      // feed-loaded bed, with WENO on 80 cells (grid-converged; README.md "Grid" has the upwind
+      // capacity-factor LDF. Measured at the CSS of the state-test rule, with WENO on 80 cells (grid-converged; README.md "Grid" has the upwind
       // 30-cell errors these bounds were set from before). Gas held in the bed
       // voids only, as in SI Eqs. S1, S2, S6 (README.md "Gas holdup").
-      // Re-measured 2026-12-02 with the ambient and wall ends at 298 K (was
-      // 293 K; README "Cycle profiles"); bounds = the larger of measured x 1.1
-      // and measured + 0.1 pp, rounded up (headroom for platform differences at CSS).
-      { "ConfigA", { 0.23, 1.9, 0.38, 0.45 } },  // measured 0.123, 1.643, 0.277, 0.343 pp
-      { "ConfigB", { 1.2, 0.6, 2.2, 2.0 } },  // measured 1.022, 0.495, 1.922, 1.805 pp
-      { "ConfigC1", { 0.86, 2.6, 6.1, 6.5 } },  // measured 0.758, 2.273, 5.458, 5.873 pp
-      { "ConfigD1", { 3.0, 2.9, 1.9, 2.2 } },  // measured 2.684, 2.632, 1.684, 1.932 pp
-      { "ConfigE", { 0.61, 1.4, 2.7, 2.1 } },  // measured 0.509, 1.250, 2.409, 1.850 pp
-      { "ConfigF", { 0.65, 0.68, 1.9, 1.8 } },  // measured 0.542, 0.578, 1.658, 1.578 pp
+      // Re-measured 2026-12-05 from the rig's N2-saturated start with the
+      // measured adsorption pressures (95.3 kPa 4-step, 98.6 kPa LPP; README
+      // "Cycle profiles"; before: feed-loaded at 100 kPa, 2026-12-02 at 298 K);
+      // bounds = the larger of measured x 1.1 and measured + 0.1 pp, rounded up
+      // (headroom for platform differences at CSS).
+      { "ConfigA", { 0.42, 1.1, 0.19, 0.47 } },  // measured 0.320, 0.935, 0.080, 0.365 pp
+      { "ConfigB", { 0.75, 0.58, 1.8, 3.1 } },  // measured 0.647, 0.473, 1.547, 2.773 pp
+      { "ConfigC1", { 0.16, 3.6, 5.2, 7.6 } },  // measured 0.054, 3.222, 4.646, 6.822 pp
+      { "ConfigD1", { 3.1, 2.8, 2.0, 2.1 } },  // measured 2.793, 2.520, 1.793, 1.820 pp
+      { "ConfigE", { 0.8, 1.3, 2.9, 2.0 } },  // measured 0.695, 1.177, 2.595, 1.777 pp
+      { "ConfigF", { 0.35, 0.66, 2.2, 1.8 } },  // measured 0.242, 0.554, 1.958, 1.554 pp
     };
 
     // Evacuation-profile split (weight of the slow term) used by the decks: 0.5.
@@ -89,9 +90,9 @@ namespace adsim {
     }
 
     // ---- Cycle profiles against the measured symbols of Figs. 6 (C1) and 7 (D1)
-    // (core/data/perez_2019/README.md). The decks start from a feed-loaded bed;
-    // the experiments started from a bed full of N2, so the first cycles of the
-    // purity and thermocouple histories are not comparable.
+    // (core/data/perez_2019/README.md). The decks start, as the experiments did,
+    // from a bed full of N2, so the whole purity and thermocouple histories are
+    // compared.
     struct PerezProfileSpec {
       std::string fig;               // "Fig. 6" or "Fig. 7"
       std::string dir;               // e.g. "data/perez_2019/C1/fig6"
@@ -175,7 +176,7 @@ namespace adsim {
       report.CheckError("thermocouples T1-T3 vs experiment (pooled)", npts ? std::sqrt(ss / npts) : std::nan(""),
                         "rmse", spec.tol_T, "K", src,
                         "RMSE pooled over " + std::to_string(npts) +
-                            " points over the whole run; the deck starts from a feed-loaded bed, the experiment from N2");
+                            " points over the whole run, both from a bed full of N2");
       Panel& tc = report.AddPanel(tc_panel.title, tc_panel.x_label, tc_panel.y_label);
       tc.series = tc_panel.series;
 
@@ -241,13 +242,18 @@ namespace adsim {
     // Bounds = measured error x 1.1, rounded up (2026-11-30): pressure RMSE,
     // y_CO2 NRMSE adsorption/blowdown (the larger), evacuation, flow NRMSE (the
     // largest of the three steps), pooled thermocouple RMSE.
-    // C1 measured (298 K ambient, 2026-12-02): 4.10 kPa; 0.072 / 0.391; 0.097;
-    //   0.049 / 0.938 / 0.096; 5.76 K.
-    // D1 measured: 6.08 kPa; 0.091 / 0.112; 0.161; 0.490 / 0.739 / 0.109; 4.44 K.
+    // C1 measured (2026-12-05: N2-saturated start, 95.3 kPa adsorption, 298 K
+    //   ambient): 2.45 kPa; 0.081 / 0.396; 0.062; 0.038 / 0.904 / 0.091; 7.08 K.
+    // D1 measured (98.6 kPa): 5.96 kPa; 0.090 / 0.111; 0.167; 0.244 / 0.731 /
+    //   0.107; 5.06 K.
+    // The thermocouple RMSE now covers the start-up from N2 (README "Cycle
+    // profiles"): the simulated CO2 front reaches the thermocouples later than
+    // the rig's (C1 T1 peak at 1540 s against 1332 s, D1 at 5566 s against
+    // 2708 s), with a C1 peak of 62 C against 38 C.
     const PerezProfileSpec kPerezC1Profiles{"Fig. 6", "data/perez_2019/C1/fig6", {3, 0, 1, 2}, {0}, 1, 2,
-                                            4.6, 0.44, 0.11, 1.1, 6.4};
+                                            2.7, 0.44, 0.068, 1.0, 7.8};
     const PerezProfileSpec kPerezD1Profiles{"Fig. 7", "data/perez_2019/D1/fig7", {0, 1, 2, 3, 4}, {0, 1}, 2, 3,
-                                            6.7, 0.15, 0.21, 0.86, 5.9};
+                                            6.6, 0.13, 0.19, 0.81, 5.6};
 
     void ValidatePerez(const std::string& id, double purity, double recovery,
                        const CoupledSolver* solver = nullptr, const UserData* data = nullptr,
@@ -272,7 +278,7 @@ namespace adsim {
 
     // The paper's stopping protocol (Sect. 3): each species' balance within 1 %
     // over 5 consecutive cycles, with no test of the bed state, from the same
-    // feed-loaded start. Report only: it re-runs the LPP deck under that rule and
+    // N2-saturated start. Report only: it re-runs the LPP deck under that rule and
     // prints the stop cycle and the KPIs next to the CSS result and Table 3 (no
     // assertion; see README.md "Paper protocol"). Run after the deck is saved:
     // it changes the deck's CSS settings.
@@ -333,7 +339,7 @@ namespace adsim {
 
     const std::string CO2 = "CarbonDioxide";
     const std::string N2 = "Nitrogen";
-    SetUpPerez2019();
+    SetUpPerez2019(kAdsorptionPressure4Step);
 
     const std::string feed = "Feed";
     const std::string blowdown = "Blowdown";
@@ -346,7 +352,7 @@ namespace adsim {
 
     const double feed_vel = interstitial_feed_vel * 0.41;
     const double feed_temp = 298;
-    const double ambient_pressure = 1.0e5;
+    const double ambient_pressure = kAdsorptionPressure4Step;
     const std::unordered_map<std::string, double> inlet_mf = { {CO2, 0.15}, {N2, 0.85} };
 
     // FEED
@@ -455,7 +461,7 @@ namespace adsim {
 
     const std::string CO2 = "CarbonDioxide";
     const std::string N2 = "Nitrogen";
-    SetUpPerez2019();
+    SetUpPerez2019(kAdsorptionPressureLpp);
 
     const double feed1_time = press_time;                 // ADS during the other column's LPP
     const double feed2_time = feed_time - press_time;     // remainder of the adsorption step
@@ -472,7 +478,7 @@ namespace adsim {
 
     const double feed_vel = interstitial_feed_vel * 0.41;
     const double feed_temp = 298;
-    const double ambient_pressure = 1.0e5;
+    const double ambient_pressure = kAdsorptionPressureLpp;
     const double ambient_valve_cv = 10.0;
     const std::unordered_map<std::string, double> inlet_mf = { {CO2, 0.15}, {N2, 0.85} };
 
@@ -563,10 +569,11 @@ namespace adsim {
     step_press.bottom_boundary_condition_ = std::move(press_closed);
 
     // Run to CSS, min 5 cycles. The CO2 inventory of these light-product
-    // pressurisation cycles settles slowly: from the feed-loaded start the CSS
-    // rule stops after 207 (E) and 517 (F) cycles with WENO on 80 cells (from a
-    // clean bed: 690 and 2276, at the same CSS); the cap is about 30 % above.
-    ConfigureCycle(save_name == "Perez2019_F" ? 680 : 270);
+    // pressurisation cycles settles slowly: from the N2-saturated start the CSS
+    // rule stops after 461 (E) and 1015 (F) cycles with WENO on 80 cells (from a
+    // feed-loaded bed, the decks' start until 2026-12-05: 207 and 517, at the
+    // same CSS); the cap is about 30 % above.
+    ConfigureCycle(save_name == "Perez2019_F" ? 1320 : 600);
     data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
     data.settings.css.min_cycles_ = 5;
     // KPI: CO2 fed in Feed1(0), Feed2(1) @ bottom; product = Evacuation(3) @ bottom. The
@@ -864,7 +871,7 @@ namespace adsim {
     const std::string N2 = "Nitrogen";
     const std::string z13X = "13X";
     
-    SetUpPerez2019();
+    SetUpPerez2019(kAdsorptionPressureLpp);
 
     // Cycle
     const double press_time = 27.5; // [s]
@@ -889,7 +896,7 @@ namespace adsim {
     const double interstitial_feed_vel = 0.08;
     const double feed_vel = interstitial_feed_vel * 0.41;
     const double feed_temp = 298;
-    const double ambient_pressure = 1.0e5;
+    const double ambient_pressure = kAdsorptionPressureLpp;
     const double ambient_valve_cv = 10.0;
     const std::unordered_map<std::string, double> inlet_mf = {
       {CO2, 0.15 },
@@ -958,7 +965,7 @@ namespace adsim {
 
     // ==== PRESSURISATION ====
     auto rep_stream = CreatePressureInletBoundary(
-      CreateLinearBoundaryValue(0.03e5, 101325, press_time),
+      CreateLinearBoundaryValue(0.03e5, ambient_pressure, press_time),
       { 
         { CO2, 0.0 },
         { N2, 1.0 } 
@@ -1018,9 +1025,10 @@ namespace adsim {
     step_press.bottom_boundary_condition_ = std::move(press_closed);
 
     // CONFIGURE CYCLE — run to cyclic steady state (Perez 2019: <1% component mass-balance
-    // error for 5 consecutive cycles). Minimum 5 cycles, cap 250: from the feed-loaded
-    // start with WENO on 80 cells the CSS rule stops after 94 cycles.
-    ConfigureCycle(250);
+    // error for 5 consecutive cycles). Minimum 5 cycles, cap 260: from the N2-saturated
+    // start with WENO on 80 cells the CSS rule stops after 196 cycles (94 from a
+    // feed-loaded bed).
+    ConfigureCycle(260);
     data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
     data.settings.css.min_cycles_ = 5;
 
@@ -1105,7 +1113,7 @@ namespace adsim {
     const std::string N2 = "Nitrogen";
     const std::string z13X = "13X";
     
-    SetUpPerez2019();
+    SetUpPerez2019(kAdsorptionPressure4Step);
 
     // Cycle
     const double feed_time = 114; // [s]
@@ -1126,7 +1134,7 @@ namespace adsim {
     const double interstitial_feed_vel = 0.078;
     const double feed_vel = interstitial_feed_vel * 0.41;
     const double feed_temp = 298;
-    const double ambient_pressure = 1.0e5;
+    const double ambient_pressure = kAdsorptionPressure4Step;
     const double bd_pressure = 0.107e5;
     const double evac_pressure = 0.032e5;
     const std::unordered_map<std::string, double> inlet_mf = {

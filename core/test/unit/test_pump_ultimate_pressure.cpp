@@ -35,6 +35,10 @@ const std::filesystem::path kDecks = std::filesystem::current_path() / ".." / "e
 // opens after the blowdown, below the 1 bar discharge pressure: a constant-
 // power pump opened at a pressure ratio of about 1 draws a near-unbounded
 // flow (issue #250).
+// The Perez 2019 decks as they were before the paper replication moved them
+// to the rig's N2-saturated start and measured adsorption pressures
+// (2026-12-05): test/fixtures/legacy/Perez2019_*_feed_loaded.json. This test
+// checks the solver, not the paper, so it keeps the decks it was measured on.
 struct Column {
   Simulation sim;
   size_t evacuation = 0;  // step ID
@@ -43,7 +47,7 @@ struct Column {
 };
 
 void Build(Column& c) {
-  c.sim.Load((kDecks / "Perez2019_A.json").string());
+  c.sim.Load("test/fixtures/legacy/Perez2019_A_feed_loaded.json");  // header note
   UserData& d = c.sim.Data();
   const auto& steps = d.cycle.step_list_;
   for (size_t s = 0; s < steps.size(); ++s)

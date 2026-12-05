@@ -29,6 +29,12 @@ namespace adsim {
 
   namespace {
     std::string Deck(const std::string& name) { return "../examples/decks/" + name + ".json"; }
+    // The Perez 2019 decks as they were before the paper replication moved them
+    // to the rig's N2-saturated start and measured adsorption pressures
+    // (2026-12-05). These tests check the accelerator, not the paper.
+    std::string LegacyPerez(const std::string& config) {
+      return "test/fixtures/legacy/Perez2019_" + config + "_feed_loaded.json";
+    }
 
     // The Newton-Krylov solves of a run, oldest first.
     std::vector<NewtonKrylovRecord> Solves(Simulation& sim) {
@@ -108,7 +114,7 @@ namespace adsim {
     // Perez 2019 A on a coarse grid with short logs: a fast-tier deck that
     // still has the four-step cycle and its slow approach to CSS.
     Simulation CoarsePerezA(int cells = 20) {
-      Simulation sim = Simulation::FromFile(Deck("Perez2019_A"));
+      Simulation sim = Simulation::FromFile(LegacyPerez("A"));
       for (auto& layer : sim.Data().bed.layers_.layers_) layer.domain_.n_cells = cells;
       sim.Data().settings.max_cycles_to_keep_ = 4;
       return sim;
@@ -288,7 +294,7 @@ namespace adsim {
   // ---- the accelerator on a deck (fast tier) -------------------------------
 
   TEST(NewtonKrylovCSS, SelectableByName) {
-    Simulation sim = Simulation::FromFile(Deck("Perez2019_A"));
+    Simulation sim = Simulation::FromFile(LegacyPerez("A"));
     sim.SetParameterText("settings.acceleration_method", "newton_krylov");
     EXPECT_EQ(sim.Data().settings.acc_css.method_, AccelerationMethod::NEWTON_KRYLOV);
     // Stored by number: appended after Anderson, never renumbered.

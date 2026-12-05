@@ -89,7 +89,9 @@ namespace adsim {
     constexpr double kKpiAllowance = 5e-5;
 
     void CheckAnderson(const DeckCase& c) {
-      Simulation sim = Simulation::FromFile(std::string("../examples/decks/") + c.deck + ".json");
+      // The decks before 2026-12-05 (N2 start, measured adsorption pressures):
+      // test/fixtures/legacy. The test checks the accelerator, not the paper.
+      Simulation sim = Simulation::FromFile(std::string("test/fixtures/legacy/") + c.deck + "_feed_loaded.json");
       sim.SetParameter("bed.ambient_temperature", 293.0);  // HoldAt293K (header)
       sim.SetParameter("wall.fixed_temperature", 293.0);
       ASSERT_NE(sim.Data().settings.css.method_, CSSMethod::NONE);  // GUARD: the deck stops at CSS
