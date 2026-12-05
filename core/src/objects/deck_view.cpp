@@ -1050,7 +1050,9 @@ namespace adsim {
         "values": {"$ref": "#/definitions/ValueList"}
       }
     },
-    "Degradation": {
+)JSON"
+        // Split again: MSVC limits one string literal to 16 KB.
+        R"JSON(    "Degradation": {
       "type": "object", "additionalProperties": false, "required": ["mechanisms", "initial_activity"],
       "description": "present only for an adsorbent with a degradation block",
       "properties": {
