@@ -8,6 +8,7 @@
 #include "adsim/objects/user_data.h"
 #include "adsim/math/expression_param.h"
 #include "adsim/objects/reaction.h"
+#include "adsim/objects/degradation.h"
 #include "adsim/equations/isotherm_kinds.h"
 #include "adsim/equations/mass_transfer_model.h"
 #include "adsim/math/constants.h"
@@ -245,6 +246,10 @@ namespace adsim {
 
     // Reactions of the solids a layer uses (objects/reaction.h).
     if (!ReactionChecks(adsorbent_directory, bed, fluid, err_msg)) {
+      return false;
+    }
+    // Degradation blocks of the solids a layer uses (objects/degradation.h).
+    if (!DegradationChecks(adsorbent_directory, bed, fluid, err_msg)) {
       return false;
     }
 

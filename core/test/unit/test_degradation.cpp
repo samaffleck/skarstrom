@@ -390,6 +390,40 @@ TEST(DegradationCapacity, HysteresisBranchScales) {
   d.state.SetCurrentStep(nullptr);
 }
 
+// The macropore coefficient with the capacity factor evaluates the isotherm
+// itself (not through UpdateIsothermAll): it sees the scaled q* too, so the
+// secant capacity K = rho_p q* / c falls by f and the coefficient k / K rises
+// by 1 / f.
+TEST(DegradationCapacity, MacroporeCapacityCoefficientSeesTheScaledLoading) {
+  Simulation sim;
+  const AdsorbentID ads = BuildDeck(sim);
+  UserData& d = sim.Data();
+  build::SetRateModel(d, ads, kCO2, "ldf", "macropore_capacity");
+  sim.RefreshParameters();
+  sim.SetParameterText("adsorbent[Amine].isotherm[CarbonDioxide].m1", "5.0");
+  d.EvaluateAllExpressions();
+  d.Initialise();
+  SetVariedState(d, ads);
+  auto& adsorbent = d.adsorbent_directory.Get(ads);
+  auto& src = adsorbent.adsorption_source_;
+  auto& layer = d.bed.layers_.layers_.front();
+  auto coefficient = [&] {
+    src.UpdateMassTransferCoefficient(d.state, ads, kCO2, d.fluid, layer, &d.variable_registry,
+                                      adsorbent.solid_density_.Get());
+    return d.state.mass_transfer_coefficient.at(ads).at(kCO2).var;
+  };
+  const auto fresh = coefficient();
+  const double f = 0.5;
+  src.SetUniformActivity({{kCO2, f}});
+  const auto aged = coefficient();
+  for (int c = layer.domain_.start_index; c <= layer.domain_.end_index; ++c) {
+    ASSERT_GT(fresh[c], 0.0);
+    EXPECT_NEAR(aged[c], fresh[c] / f, 1e-9 * fresh[c] / f) << c;
+  }
+  src.SetUniformActivity({});
+  EXPECT_EQ(coefficient(), fresh);  // fresh again: bit for bit
+}
+
 // The IAST pure isotherm's scale: loading and spreading pressure scale, the
 // inverse reads psi / s, and 1 changes nothing bit for bit.
 TEST(DegradationCapacity, PureIsothermScale) {
