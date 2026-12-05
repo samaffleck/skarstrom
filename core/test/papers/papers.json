@@ -104,7 +104,11 @@
         "The decks use the paper's model forms (WP10 audit of the paper and SI, 2026-10-31): the two-term exponential evacuation pressure of Sect. 4.3 (0.019 and 0.101 1/s; the split of the terms is not printed and an equal split is used, chosen on A), wall ends at ambient (SI Table S2), the Blake-Kozeny pressure drop (Ergun) and the capacity-factor LDF of SI Eq. S4. Four-step cycles: CO2 purity within 0.2-0.6 pp and recovery within 0.7-1.1 pp of experiments A and B (recovery was 8-10 pp high); C1 is 4.5 pp below its experiment and 12 pp below the repeat C2, which differ from each other by 7 pp. LPP cycles: purity 1.5-3.3 pp low and recovery 1.9-3.3 pp high.",
         "Attribution (README): the four-step recovery excess was the evacuation pressure history. The paper's profile keeps the column above P_low for most of the 57 s step where the deck's single exponential reached it; the capacity-factor kinetics, the wall ends and the pressure-drop constant are each worth under 0.5 pp. The LPP cycles' 167 s evacuation reaches P_low whatever the profile; their remaining recovery excess is the composition-coupled LPP connection.",
         "Open: the split of the two evacuation terms (Fig. 6c would pin it); the experiment ended steps on pressure triggers whose durations are not printed; the one-second hold between steps and about 5 % dead volume are not modelled."
-      ]
+      ],
+      "showcase": {
+        "basis": "calibrated",
+        "note": "One value is fitted: the split between the two terms of the evacuation pressure profile, chosen on experiment A. The adsorption pressure is the rig's measured plateau (95.3 kPa in Fig. 6c for the four-step cycles, 98.6 kPa in Fig. 7c for the LPP cycles), and the bed starts saturated with N2, as the rig did. Every other value is the paper's."
+      }
     },
     {
       "id": "streb_2021",
@@ -114,10 +118,14 @@
       "system": "CO2/CH4 and H2/CO2/CH4 breakthrough on zeolite 13X",
       "reference_kind": "digitised experimental outlet compositions and thermocouples (Figs. 6, 7, 11); decks calibrated on A3",
       "findings": [
-        "The decks are calibrated on A3 alone: CO2 and CH4 LDF coefficients 0.0592 and 0.137 1/s (Table 4: 0.06, 0.2), wall-to-thermofluid coefficient 49.7 W/(m2 K) (paper 220) and a 0.142 L plug-flow sampling line to the MS (an inert, nearly empty layer above the bed). Each other case is a prediction except its feed flow, which is fitted to the speed of its own CO2 temperature front (as the paper fits the velocity per experiment). CO2 fronts are within 1.4 % of the experiments and CH4 fronts within 2.4 % (B1 4.7 % early); outlet NRMSE 1.3-16 % (CO2) and 4.7-31 % (CH4); thermocouple RMSE 5.5-11.4 K. Before: 0.3-11 %, 0.2-18 %, 2.4-45 %, 13-84 % and 8.7-28.5 K.",
-        "Six flow factors exceed 2 % of the set point (A1 +5.1, A2 -6.1, A4 -9.4, A6 -3.5, B1 +5.7, B2 -11.3 %). The paper's bound is 2 % of the MFC full scale, which is not printed: with a full scale of at least 31 NL/min every case but A4 is inside it. Held to 2 % of the set point, A1, A2, A4, B1 and B2 keep front errors of 3-10 % (README).",
-        "The engine's void region is one well-mixed cell, which smears the CH4 front, so the line is a multi-cell inert layer. The decks keep extended Sips competition; IAST, recorded on the same calibrated decks, puts the CO2 fronts 0.3-11 % late."
-      ]
+        "The decks are calibrated on A3 alone, against the outlet curves and thermocouples re-digitised from the measured symbols: CO2 LDF coefficient 0.0670 1/s (Table 4: 0.06; CH4 keeps Table 4's 0.2), wall-to-thermofluid coefficient 44.2 W/(m2 K) (paper 220) and a 0.0431 L plug-flow sampling line to the MS (an inert, nearly empty layer above the bed). Each other case is a prediction except its feed flow, which is fitted to the time of its own outlet CO2 front (as the paper fits the velocity per experiment), so the CO2 front times are not a check. CH4 fronts are within 3 % in A1, A4, A6, A7, late in A2, A3, A5, B2 (5-16 %) and 9.7 % early in B1; outlet NRMSE 1.3-4.5 % (CO2) and 4-50 % (CH4); thermocouple RMSE 7.6-16.6 K.",
+        "Eight flow factors exceed 2 % of the set point (A1 +5.4, A2 -5.5, A3 +3.3, A4 -9.4, A5 -3.1, A6 -3.2, B1 +5.9, B2 -11.1 %; A7 +0.2). The paper's bound is 2 % of the MFC full scale, which is not printed; read with Part I Sect. 4.2.5, A2, A3, A6 and B2 are outside it and A4 needs a full scale of at least 102 NL/min. The paper's own extended-Sips velocities are within 1.5 points of these, except A3 (paper about -9 %) (README).",
+        "The engine's void region is one well-mixed cell, which smears the CH4 front, so the line is a multi-cell inert layer. The decks keep extended Sips competition; the IAST comparison (recorded) still uses the extended-Sips flow factors."
+      ],
+      "showcase": {
+        "basis": "calibrated",
+        "note": "Calibrated on the measured data: the CO2 LDF coefficient, the wall-to-thermofluid heat-transfer coefficient and the sampling-line volume are fitted on experiment A3, and each run's feed flow is fitted to its own outlet CO2 front time (so the CO2 fronts agree by construction). Every other value is the paper's."
+      }
     },
     {
       "id": "vysyarajua_2024",
@@ -137,12 +145,15 @@
       "citation": "A. Ward, R. Pini, Integrated uncertainty quantification and sensitivity analysis of single-component dynamic column breakthrough experiments, Adsorption 28 (2022) 161-183.",
       "doi": "10.1007/s10450-022-00361-z",
       "system": "CO2 breakthrough on activated carbon at 50/100/200 ccm",
-      "reference_kind": "digitised experimental outlet composition and thermocouple",
+      "reference_kind": "measured outlet composition, thermocouple and outlet flow (Fig. 2 open circles, digitised); the paper's model lines (code to code)",
       "findings": [
-        "The decks use the paper's model forms (WP10 audit, 2026-10-31: helium carrier, the paper's dispersion correlation Eq. 4 with D_m = 0.605e-5 m2/s, -dU_1 + RT as the heat of adsorption, the wall ends held at ambient (Table 4), the Ergun pressure drop) with four values calibrated against the digitised curves of all three flows (2026-11): the ambient and wall-end temperature 293 K (Table 1: 291.4 K; the thermocouple settles at 293 K after the front), q_s,2 5.89 mol/kg (Table 2: 6.04, inside the paper's 95 % interval), the factor 3.75 on Eq. 4 (the paper fits 4) and h_in 97.3 / 81.5 / 69.0 W/(m2 K) (Table 6: 77.5 / 57.9 / 45.2). The CO2 front is within 0.4 % of the measurement, the outlet NRMSE 2.7-3.9 % and the thermocouple RMSE 0.18-1.40 K (before the calibration: 1.7-4.5 % late, 14-35 % and 1.15-2.56 K).",
-        "Attribution (one change at a time, README): the 293 K ambient alone brings the front to within 0.7-1.6 %, q_s,2 closes the rest, the larger h_in takes out the extra heat and the dispersion factor sets the front width. The calibration is fitted to the same digitised curves it is compared with, so it is not an independent validation. Of the audit's changes, the fitted dispersion factor halves the temperature rise and the wall end condition moves the front from early to late; the carrier gas, the RT term and the pressure-drop constant are each worth under 1 % in the front time.",
-        "Every deck value is traced to the paper in the README's provenance table. The deck keeps the particle voidage at 0 in the gas holdup (the paper's balances count the bed voidage only) and uses 60 cells to the paper's 30."
-      ]
+        "Prediction with the paper's values and model forms; nothing is fitted: q_s,2 6.04 mol/kg (Table 2), the factor 4 on the dispersion of Eq. 4 and the inside heat-transfer coefficients of Table 6 (the authors' own fits), the LDF coefficient of Eqs. 6-7 and the axial conductivity of Eqs. 8-10 with Table 1's constants, Blake-Kozeny (Eq. A3), and the heat released per mole adsorbed of Eq. A4, -dU + RT + (Cp_gas - Cp_ads) T (convention isosteric_rt_sensible). The ambient and wall-end temperature is 293 K (Table 1 prints 291.4 K; the paper's model lines need 293 K).",
+        "Against the measurements the CO2 front is 4.7-5.9 % late and the thermocouple RMSE 0.65-1.0 K. The measured fronts are pinned only to about +-20-40 s by the circles of Fig. 2. Against the paper's own model lines the decks agree to 0.7-1.9 % in front time and 0.35-0.5 K at the thermocouple.",
+        "Table 1's D_m (0.605e-5 m2/s) is about a tenth of the CO2-He diffusivity, but it is the value the paper's simulations used (it reproduces their model lines; 6.05e-5 does not), so the decks keep it. Until 2026-11-30 the digitised curves were the paper's model lines, not the measurements, and the decks were calibrated on them; that calibration is dropped."
+      ],
+      "showcase": {
+        "basis": "prediction"
+      }
     },
     {
       "id": "ward_pini_2022",

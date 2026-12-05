@@ -27,7 +27,12 @@
 namespace adsim {
 namespace {
 
-const std::filesystem::path kDecks = std::filesystem::current_path() / ".." / "examples" / "decks";
+// The Perez 2019 deck as it was before the paper replication moved it to the
+// rig's 298 K, N2-saturated start and measured adsorption pressure
+// (2026-12-05): test/fixtures/legacy/Perez2019_A_feed_loaded.json, held at
+// 293 K as this test was measured. It checks the pump, not the paper.
+const std::filesystem::path kLegacyDeck =
+  std::filesystem::current_path() / "test" / "fixtures" / "legacy" / "Perez2019_A_feed_loaded.json";
 const std::string kPump = "step[Blowdown].top[Vacuum pump]";
 
 // The Perez 2019 VSA column, coarse (20 cells), with the blowdown drawn
@@ -41,7 +46,9 @@ struct Column {
 };
 
 void Build(Column& c, const std::string& speed) {
-  c.sim.Load((kDecks / "Perez2019_A.json").string());
+  c.sim.Load(kLegacyDeck.string());
+  c.sim.SetParameter("bed.ambient_temperature", 293.0);
+  c.sim.SetParameter("wall.fixed_temperature", 293.0);
   UserData& d = c.sim.Data();
   const auto& steps = d.cycle.step_list_;
   size_t blowdown_id = 0;

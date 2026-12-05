@@ -374,7 +374,10 @@ namespace {
 // Ward 2022 (CO2/He breakthrough on activated carbon, haynes LDF for every
 // component) on 15 cells over a shortened feed step.
 Simulation ShortWard() {
-  Simulation sim = Simulation::FromFile((kExamples / "Ward2022_Q100ccm.json").string());
+  // The Ward 2022 100 ccm deck as saved before it took the paper's model forms
+  // (2026-11-30), which still uses the Haynes coefficient.
+  Simulation sim = Simulation::FromFile(
+      (std::filesystem::current_path() / "test" / "fixtures" / "legacy" / "Ward2022_Q100ccm_haynes_ergun_yagi.json").string());
   sim.SetParameter("cycle.number_of_cycles", 1);
   sim.SetParameter("css.method", 0);
   sim.SetParameter("step[1].time", std::min(sim.GetParameter("step[1].time"), 600.0));

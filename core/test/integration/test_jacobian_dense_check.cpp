@@ -321,12 +321,12 @@ namespace adsim {
         ExpectMatchesDense({ "Nguyen2022_Fig5.json", scheme, cells, true }, { .thermal = false });
   }
 
-  // Ergun momentum (the pressure couples through the nonlinear Ergun root),
-  // fixed wall temperature boundary.
-  TEST(JacobianDenseCheck, Ward2022Q100ccm_Ergun) {
+  // Blake-Kozeny momentum, fixed wall temperature boundary, constant axial
+  // thermal conductivity (Ergun is covered by the TSA deck below).
+  TEST(JacobianDenseCheck, Ward2022Q100ccm_BlakeKozeny) {
     for (auto scheme : kSchemes)
       for (int cells : { 0, 10 })
-        ExpectMatchesDense({ "Ward2022_Q100ccm.json", scheme, cells }, { .ergun = true });
+        ExpectMatchesDense({ "Ward2022_Q100ccm.json", scheme, cells }, {});
   }
 
   // Four-step PSA cycle; states in the second cycle (pressurisation, feed,

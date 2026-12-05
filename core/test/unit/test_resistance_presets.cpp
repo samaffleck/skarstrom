@@ -60,6 +60,10 @@ constexpr AdsorbentID kAds = 1;
 constexpr int kCells = 9;  // ghost cells 0 and 8, the layer 1..7
 const double kR = constants::kIdealGasConstant;
 const std::filesystem::path kExamples = std::filesystem::current_path() / ".." / "examples" / "decks";
+// The Ward 2022 50 ccm deck as saved before it took the paper's model forms
+// (2026-11-30): the fixture of a whole deck that stores the Haynes class.
+const std::filesystem::path kLegacyWard =
+    std::filesystem::current_path() / "test" / "fixtures" / "legacy" / "Ward2022_Q50ccm_haynes_ergun_yagi.json";
 
 enum class Geometry { Packed, Monolith, MonolithWashcoat, Laminate };
 
@@ -422,9 +426,10 @@ TEST(ResistancePresets, RoundTrip) {
 
   // A whole deck that stores old classes (haynes, constant) and the
   // version-1 series class with a dual-rate slow site.
-  for (const char* deck : {"Ward2022_Q50ccm.json", "Illustrative_DAC_Breakthrough.json", "Perez2019_A.json"}) {
-    SCOPED_TRACE(deck);
-    Simulation sim = Simulation::FromFile((kExamples / deck).string());
+  for (const std::filesystem::path deck :
+       {kLegacyWard, kExamples / "Illustrative_DAC_Breakthrough.json", kExamples / "Perez2019_A.json"}) {
+    SCOPED_TRACE(deck.string());
+    Simulation sim = Simulation::FromFile(deck.string());
     const std::string a = sim.ToJson();
     Simulation back;
     back.LoadJson(a);
@@ -717,7 +722,7 @@ TEST(ResistanceChecks, EachErrorAndWarning) {
   EXPECT_EQ(check([](Generic&) {}, MassTransferModelType::LDF2).second, "") << "lumped only: no warning";
 
   // In a deck: an error stops the checks; a warning is a run-start deck warning.
-  Simulation sim = Simulation::FromFile((kExamples / "Ward2022_Q50ccm.json").string());
+  Simulation sim = Simulation::FromFile(kLegacyWard.string());
   std::string error;
   ASSERT_TRUE(sim.Data().PerformChecks(error)) << error;
   Generic* haynes = nullptr;

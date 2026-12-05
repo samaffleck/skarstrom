@@ -163,6 +163,16 @@ namespace adsim {
                         e.tol.model_nrmse, "-", model_src, y);
       report.CheckCrossingTime("CO2 front time (y_CO2 = y_feed/2) vs paper model", co2,
                                LoadSeriesCsv(model_dir + "Y_CO2_" + Pct(c.percent) + ".csv"), 0.5 * y, e.tol.model_t50, model_src);
+
+      Panel& y_panel = report.AddPanel("Outlet mole fraction", "Time [s]", "Mole fraction [-]");
+      y_panel.Simulated("CO₂", co2)
+        .Measured("CO₂", LoadSeriesCsv(dir + "Y_CO2_" + Pct(c.percent) + ".csv"))
+        .PaperModel("CO₂", LoadSeriesCsv(model_dir + "Y_CO2_" + Pct(c.percent) + ".csv"));
+      if (c.fig == "Fig5")
+        y_panel.Simulated("N₂", FaceMoleFraction(solver, "Nitrogen", 0, 0))
+          .Measured("N₂", LoadSeriesCsv(dir + "Y_N2_" + Pct(c.percent) + ".csv"));
+      report.AddPanel("Thermocouple 1.82 cm from the outlet", "Time [s]", "Temperature [K]")
+        .Simulated("T", T).Measured("T", LoadSeriesCsv(dir + "T_CO2_" + Pct(c.percent) + ".csv"));
     }
   };
 

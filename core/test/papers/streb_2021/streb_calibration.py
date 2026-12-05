@@ -2,24 +2,33 @@
 """Calibration of the Streb & Mazzotti (2021) decks on experiment A3 (README, "Calibration on A3").
 
 Builds every Table 2 case like streb_2021.cpp, with the calibrated values as
-parameters, and runs the three stages of the calibration:
+parameters, scores it with the test's metrics (core/test/fixtures/
+validation_metrics.h) against the digitised data, and runs the stages of the
+calibration:
 
-    flows      flow factor of each case from the speed of its CO2 temperature
-               front between the thermocouples at 35 and 110 cm
-    fit        weighted least squares on A3 alone: LDF coefficients of CO2 and
-               CH4, wall-to-thermofluid coefficient and sampling-line volume,
-               with A3's flow factor held at 1.02 (its thermocouples give 1.033;
-               +2 % of the set point is the bound)
+    flows      flow factor of each case: the simulated outlet CO2 front (half the
+               feed fraction) arrives at the measured time (--method outlet, the
+               decks' rule); --method thermal instead matches the speed of the
+               CO2 thermal front between the thermocouples at 35 and 110 cm
+    fit        weighted least squares on A3 alone (outlet y_CO2, y_CH4 and the
+               five thermocouples) of the CO2 LDF coefficient, the wall-to-
+               thermofluid coefficient and the sampling-line volume (--free),
+               with A3's flow factor and the CH4 LDF coefficient held
+    calibrate  alternates the A3 flow factor (outlet rule) and the fit until
+               the flow factor settles
     predict    every case with the calibrated values and its flow factor;
                --clip 0.02 holds the flow factors to +-2 % of the set point
 
+    python core/test/papers/streb_2021/streb_calibration.py calibrate
     python core/test/papers/streb_2021/streb_calibration.py flows
-    python core/test/papers/streb_2021/streb_calibration.py fit
     python core/test/papers/streb_2021/streb_calibration.py predict [--clip 0.02]
 
-Needs the skarstrom package (pip install .) and scipy. The values printed by
-`fit` and `flows` are the ones written into streb_2021.cpp and
-examples/streb_2021.py. A fit takes about 30 A3 runs (10 s each, --jobs 4).
+--set NAME=VALUE and --flow CASE=FACTOR override the decks' values for any
+stage. Needs the skarstrom package (pip install .) and scipy. The values
+printed by `calibrate` and `flows` are the ones written into streb_2021.cpp and
+examples/streb_2021.py. The flow and fit stages stop each run 60 s after the
+last digitised point (same metrics); predict runs the decks' feed times. One
+A3 fit takes about 10-40 A3 runs (--jobs 4: 2-8 min).
 """
 from __future__ import annotations
 
@@ -53,9 +62,9 @@ CASES = {
     "B1": (1e5, 298.0, 20e-6, True, 10400.0),
     "B2": (10e5, 298.0, 10e-6, True, 3350.0),
 }
-# The decks' flow factors (streb_2021.cpp), from `flows` with the calibrated values.
-FLOW_FACTORS = {"A3": 1.020, "A1": 1.051, "A2": 0.939, "A4": 0.906, "A5": 0.978,
-                "A6": 0.965, "A7": 0.995, "B1": 1.057, "B2": 0.887}
+# The decks' flow factors (streb_2021.cpp), from `flows` (outlet CO2 front) with the calibrated values.
+FLOW_FACTORS = {"A3": 1.033, "A1": 1.054, "A2": 0.945, "A4": 0.906, "A5": 0.969,
+                "A6": 0.968, "A7": 1.002, "B1": 1.059, "B2": 0.889}
 
 SKELETAL, PARTICLE, BED = 2359.0, 1085.0, 595.0
 EP = 1 - PARTICLE / SKELETAL
@@ -65,16 +74,17 @@ SIGMA_Y, SIGMA_T = 0.03, 3.0          # residual weights: mole fraction, thermoc
 
 @dataclass
 class Params:
-    k_co2: float = 0.0592              # [1/s] (paper 0.06)
-    k_ch4: float = 0.137               # [1/s] (paper 0.2)
-    h_out: float = 49.7                # [W/(m2 K)] (paper 220)
-    line_volume: float = 1.42e-4       # [m3] sampling line, gas volume at column pressure
+    k_co2: float = 0.0670              # [1/s] (paper 0.06)
+    k_ch4: float = 0.2                 # [1/s] (paper 0.2; held, not identifiable on A3)
+    h_out: float = 44.2                # [W/(m2 K)] (paper 220)
+    line_volume: float = 4.31e-5       # [m3] sampling line, gas volume at column pressure
     flow_factor: float = 1.0
     line_cells: int = 40
 
 
-def build(case: str, p: Params) -> sk.Simulation:
-    P, T, Q, ternary, duration = CASES[case]
+def build(case: str, p: Params, duration: float | None = None) -> sk.Simulation:
+    P, T, Q, ternary, deck_duration = CASES[case]
+    duration = deck_duration if duration is None else duration
     comps = ["CarbonDioxide", "Methane"] + (["Hydrogen"] if ternary else []) + ["Helium"]
     sim = sk.Simulation.new(title=f"Streb 2021 {case}", description="calibration", author="streb_calibration.py")
     for c in comps:
@@ -175,16 +185,21 @@ def build(case: str, p: Params) -> sk.Simulation:
 
 # ---- metrics: the definitions of core/test/fixtures/validation_metrics.h -----------------
 
-def load_csv(f: Path):
-    rows = sorted(tuple(float(v) for v in line.split(",")[:2])
-                  for line in f.read_text(encoding="utf-8-sig").splitlines()[1:] if line.strip())
-    return np.array([r[0] for r in rows]), np.array([r[1] for r in rows])
-
-
 def increasing(t, y):
-    t, y = np.asarray(t), np.asarray(y)
-    keep = np.concatenate([[True], np.diff(t) > 0])
-    return t[keep], y[keep]
+    """MakeStrictlyIncreasing: stable sort by time; at a repeated time keep the last sample."""
+    t, y = np.asarray(t, dtype=float), np.asarray(y, dtype=float)
+    order = np.argsort(t, kind="stable")
+    t, y = t[order], y[order]
+    ok = np.isfinite(t) & np.isfinite(y)
+    t, y = t[ok], y[ok]
+    last = np.concatenate([np.diff(t) > 0, [True]])
+    return t[last], y[last]
+
+
+def load_csv(f: Path):
+    rows = [tuple(float(v) for v in line.split(",")[:2])
+            for line in f.read_text(encoding="utf-8-sig").splitlines()[1:] if line.strip()]
+    return increasing([r[0] for r in rows], [r[1] for r in rows])
 
 
 def crossing(t, y, level):
@@ -225,12 +240,26 @@ def score(sim, case):
     return metrics, np.concatenate(residuals)
 
 
-def run(case, p):
-    sim = build(case, p)
+def calibration_duration(case):
+    """Feed time of the calibration runs: the end of the digitised record + 60 s (at most the deck's)."""
+    end = max(load_csv(f)[0].max() for f in (DATA / case).glob("*.csv"))
+    return min(CASES[case][4], math.ceil(end) + 60.0)
+
+
+def run(case, p, full=True):
+    """Build, run and score one case. full=False stops 60 s after the last digitised point
+    (same metrics, shorter A3 run); full=True runs the deck's feed time, as the test does."""
+    sim = build(case, p, None if full else calibration_duration(case))
     r = sim.run()
     if not r.ok:
         raise RuntimeError(f"{case}: {r.message}")
     return sim, *score(sim, case)
+
+
+def run_metrics(args):
+    """Pool worker: the metrics only (a Simulation does not pickle)."""
+    case, p, full = args
+    return run(case, p, full)[1]
 
 
 def fmt(m):
@@ -243,6 +272,9 @@ ZS = [35, 60, 85, 110]
 
 
 def front_arrival(t, y, t0):
+    """Time at which a thermocouple first reaches half its rise from t0 (the run's thermostat
+    temperature) to its peak. The raster files of TI2-TI4 start at their fronts (the baseline
+    symbols are hidden), so t0 is the thermostat temperature, not the first data point."""
     return crossing(t, y, t0 + 0.5 * (y.max() - t0))
 
 
@@ -250,78 +282,145 @@ def front_slope(times):
     return np.polyfit(ZS, times, 1)[0]
 
 
+def exp_arrivals(case):
+    T0 = CASES[case][1]
+    return [front_arrival(*load_csv(DATA / case / f"{case}_temperature_z={zc}[cm].csv"), T0) for zc in ZS]
+
+
+def sim_arrivals(sim, case):
+    T0 = CASES[case][1]
+    return [front_arrival(*increasing(*(lambda s: (s.time, s.values))(sim.series("temperature", z=zc / 100, cycle=0))), T0)
+            for zc in ZS]
+
+
+def exp_co2_front(case):
+    yf = 0.2 if CASES[case][3] else 0.5
+    return crossing(*load_csv(DATA / case / f"{case}_mole_fraction_CO2.csv"), yf / 2)
+
+
+def sim_co2_front(sim, case):
+    yf = 0.2 if CASES[case][3] else 0.5
+    return crossing(*increasing(*(lambda s: (s.time, s.values))(sim.series("mole_fraction", "CarbonDioxide",
+                                                                          location="top", cycle=0))), yf / 2)
+
+
 def flow_factor(args):
-    case, p = args
-    exp = []
-    for zc in ZS:
-        te, ye = load_csv(DATA / case / f"{case}_temperature_z={zc}[cm].csv")
-        exp.append(front_arrival(te, ye, ye[0]))
-    f = 1.0
-    for _ in range(4):
-        sim, m, _ = run(case, replace(p, flow_factor=f))
-        T0 = CASES[case][1]
-        sim_t = [front_arrival(*increasing(*(lambda s: (s.time, s.values))(sim.series("temperature", z=zc / 100, cycle=0))), T0)
-                 for zc in ZS]
-        ratio = front_slope(sim_t) / front_slope(exp)
-        if abs(ratio - 1) < 2e-3:
+    """The flow factor of one case. method "outlet": the simulated outlet CO2 front (half the feed
+    fraction) arrives at the measured time; "thermal": the simulated CO2 thermal front crosses
+    35-110 cm at the measured speed (slope of arrival time against position). Fixed-point
+    iteration: both times scale as 1/flow."""
+    case, p, f, method = args
+    exp_t, exp_out = exp_arrivals(case), exp_co2_front(case)
+    for _ in range(8):
+        sim, m, _ = run(case, replace(p, flow_factor=f), full=False)
+        sim_t, sim_out = sim_arrivals(sim, case), sim_co2_front(sim, case)
+        ratio = front_slope(sim_t) / front_slope(exp_t) if method == "thermal" else sim_out / exp_out
+        if abs(ratio - 1) < 5e-4:
             break
         f *= ratio
-    return case, f, m
+    return case, f, m, sim_t, exp_t
 
 
 # ---- stage 2: least squares on A3 -----------------------------------------------------------
 
-NAMES = ["k_co2", "k_ch4", "h_out", "line_volume"]
+# Fitted values and their scaling: log for the rate and heat-transfer coefficients, litres for the line.
+SCALE = {"k_co2": "log", "k_ch4": "log", "h_out": "log", "line_volume": "L"}
+BOUNDS = {"k_co2": (0.01, 1.0), "k_ch4": (0.02, 5.0), "h_out": (10.0, 2000.0), "line_volume": (0.0, 0.6)}
+STEP = {"log": 0.05, "L": 0.01}
+FREE = ["k_co2", "h_out", "line_volume"]      # k_ch4 is held (README: not identifiable on A3)
 
 
-def to_params(x):
-    return Params(k_co2=math.exp(x[0]), k_ch4=math.exp(x[1]), h_out=math.exp(x[2]),
-                  line_volume=x[3] * 1e-3, flow_factor=FLOW_FACTORS["A3"])
+def to_x(name, v):
+    return math.log(v) if SCALE[name] == "log" else v * 1e3
 
 
-def residual(x):
-    return run("A3", to_params(x))[2]
+def from_x(name, x):
+    return math.exp(x) if SCALE[name] == "log" else x * 1e-3
 
 
-def fit(jobs):
+def to_params(x, base, free):
+    return replace(base, **{n: from_x(n, xi) for n, xi in zip(free, x)})
+
+
+def residual(args):
+    x, base, free = args
+    return run("A3", to_params(x, base, free), full=False)[2]
+
+
+def fit(jobs, base, free):
+    """Weighted least squares on A3 (outlet y_CO2, y_CH4, five thermocouples) over the `free` values,
+    with A3's flow factor and every other value held at `base`. Returns the fitted Params."""
     from scipy.optimize import least_squares
-    x0 = np.array([math.log(0.084), math.log(0.39), math.log(108.0), 0.18])   # the first fit's values
-    lo = [math.log(0.01), math.log(0.02), math.log(10.0), 0.0]
-    hi = [math.log(1.0), math.log(5.0), math.log(2000.0), 0.6]
-    steps = np.array([0.05, 0.05, 0.05, 0.01])
+    x0 = np.array([to_x(n, getattr(base, n)) for n in free])
+    lo = [to_x(n, BOUNDS[n][0]) if BOUNDS[n][0] > 0 else 0.0 for n in free]
+    hi = [to_x(n, BOUNDS[n][1]) for n in free]
+    steps = np.array([STEP[SCALE[n]] for n in free])
     with ProcessPoolExecutor(jobs) as pool:
+        def fun(x):
+            return residual((x, base, free))
+
         def jac(x):
-            xs = [x] + [x + np.eye(len(x))[i] * steps[i] for i in range(len(x))]
+            xs = [(x, base, free)] + [(x + np.eye(len(x))[i] * steps[i], base, free) for i in range(len(x))]
             r = list(pool.map(residual, xs))
             return np.column_stack([(r[i + 1] - r[0]) / steps[i] for i in range(len(x))])
-        sol = least_squares(residual, x0, jac=jac, bounds=(lo, hi), max_nfev=30, xtol=1e-3, ftol=1e-4)
+        sol = least_squares(fun, x0, jac=jac, bounds=(lo, hi), max_nfev=30, xtol=1e-3, ftol=1e-4)
     cov = np.linalg.pinv(sol.jac.T @ sol.jac) * (2 * sol.cost / max(1, len(sol.fun) - len(sol.x)))
     sd = np.sqrt(np.diag(cov))
-    p = to_params(sol.x)
-    print(json.dumps({"params": {n: getattr(p, n) for n in NAMES}, "sd (log for k, h; L for the line)": dict(zip(NAMES, sd.tolist())),
-                      "cost": sol.cost}, indent=1))
+    p = to_params(sol.x, base, free)
+    print(json.dumps({"A3 flow factor (held)": base.flow_factor, "held": {n: getattr(p, n) for n in SCALE if n not in free},
+                      "fitted": {n: getattr(p, n) for n in free},
+                      "1 sd (relative for k and h; litres for the line)": dict(zip(free, sd.tolist())),
+                      "correlation": np.round(cov / np.outer(sd, sd), 3).tolist(),
+                      "cost": sol.cost, "nfev": sol.nfev, "n_residuals": len(sol.fun)}, indent=1), flush=True)
+    return p
+
+
+def calibrate(jobs, base, free):
+    """Alternate the two A3 stages until A3's flow factor settles: the flow factor from A3's outlet
+    CO2 front (the rule of every case) with the transport values held, then the least squares with
+    the flow factor held."""
+    p = base
+    for it in range(8):
+        _, f, m, _, _ = flow_factor(("A3", p, p.flow_factor, "outlet"))
+        print(f"[calibrate {it}] A3 flow factor {p.flow_factor:.4f} -> {f:.4f}  {fmt(m)}", flush=True)
+        if it > 0 and abs(f - p.flow_factor) < 3e-4:
+            break
+        p = fit(jobs, replace(p, flow_factor=f), free)
+    print(json.dumps({"A3 flow factor": p.flow_factor, **{n: getattr(p, n) for n in SCALE}}), flush=True)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("stage", choices=["flows", "fit", "predict"])
+    ap.add_argument("stage", choices=["flows", "fit", "calibrate", "predict"])
     ap.add_argument("--jobs", type=int, default=4)
-    ap.add_argument("--clip", type=float, default=0.0, help="hold flow factors to +-clip of the set point")
+    ap.add_argument("--cases", nargs="*", default=list(CASES), help="flows, predict: the cases to run")
+    ap.add_argument("--method", choices=["outlet", "thermal"], default="outlet", help="flows: the flow measure")
+    ap.add_argument("--free", nargs="*", default=FREE, choices=list(SCALE), help="fit, calibrate: the fitted values")
+    ap.add_argument("--set", nargs="*", default=[], metavar="NAME=VALUE",
+                    help="override a value of Params (k_co2, k_ch4, h_out, line_volume) for any stage")
+    ap.add_argument("--flow", nargs="*", default=[], metavar="CASE=FACTOR", help="override flow factors")
+    ap.add_argument("--clip", type=float, default=0.0, help="predict: hold flow factors to +-clip of the set point")
     args = ap.parse_args()
-    p = Params()
+    p = replace(Params(), **{k: float(v) for k, v in (a.split("=") for a in args.set)})
+    flows = dict(FLOW_FACTORS, **{k: float(v) for k, v in (a.split("=") for a in args.flow)})
     if args.stage == "flows":
         with ProcessPoolExecutor(args.jobs) as pool:
-            for case, f, m in pool.map(flow_factor, [(c, p) for c in CASES]):
+            for case, f, m, sim_t, exp_t in pool.map(flow_factor, [(c, p, flows[c], args.method) for c in args.cases]):
                 print(f"{case} flow factor {f:.4f}  {fmt(m)}", flush=True)
+                print(f"   thermal-front arrival at 35/60/85/110 cm [s]: sim {np.round(sim_t, 1).tolist()}"
+                      f"  exp {np.round(exp_t, 1).tolist()}", flush=True)
     elif args.stage == "fit":
-        fit(args.jobs)
+        fit(args.jobs, replace(p, flow_factor=flows["A3"]), args.free)
+    elif args.stage == "calibrate":
+        calibrate(args.jobs, replace(p, flow_factor=flows["A3"]), args.free)
     else:
         def clipped(f):
             return min(max(f, 1 - args.clip), 1 + args.clip) if args.clip > 0 else f
         with ProcessPoolExecutor(args.jobs) as pool:
-            futures = {c: pool.submit(run, c, replace(p, flow_factor=clipped(FLOW_FACTORS[c]))) for c in CASES}
+            futures = {c: pool.submit(run_metrics, (c, replace(p, flow_factor=clipped(flows[c])), True))
+                       for c in args.cases}
             for c, fut in futures.items():
-                print(f"{c} flow factor {clipped(FLOW_FACTORS[c]):.3f}  {fmt(fut.result()[1])}", flush=True)
+                print(f"{c} flow factor {clipped(flows[c]):.4f}  {fmt(fut.result())}", flush=True)
 
 
 if __name__ == "__main__":

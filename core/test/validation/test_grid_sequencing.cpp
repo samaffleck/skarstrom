@@ -68,7 +68,12 @@ namespace adsim {
       }
     };
 
-    std::string DeckPath(const std::string& deck) { return "../examples/decks/" + deck + ".json"; }
+    // Perez decks: test/fixtures/legacy (the decks before 2026-12-05; the test
+    // checks the solver, not the paper, so it keeps the decks it was measured on).
+    std::string DeckPath(const std::string& deck) {
+      if (deck.rfind("Perez2019_", 0) == 0) return "test/fixtures/legacy/" + deck + "_feed_loaded.json";
+      return "../examples/decks/" + deck + ".json";
+    }
 
     // One level: `deck` with every layer's cell count scaled by `fraction`
     // (rounded), run to CSS from `from` when given.

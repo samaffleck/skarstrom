@@ -32,8 +32,12 @@ const std::filesystem::path kExamples = std::filesystem::current_path() / ".." /
 // Perez 2019 A (four-step CO2 VSA with a vacuum pump, CO2 tracked) on 20
 // cells for three cycles: a fast-tier run (< 1 s) that exercises feed,
 // blowdown and evacuation endpoints, one-open-end steps and pump energy.
+// The Perez 2019 decks as they were before the paper replication moved them
+// to the rig's N2-saturated start and measured adsorption pressures
+// (2026-12-05): test/fixtures/legacy/Perez2019_*_feed_loaded.json. This test
+// checks the solver, not the paper, so it keeps the decks it was measured on.
 Simulation ShortPerez(int cycles = 3) {
-  Simulation sim = Simulation::FromFile((kExamples / "Perez2019_A.json").string());
+  Simulation sim = Simulation::FromFile("test/fixtures/legacy/Perez2019_A_feed_loaded.json");
   sim.SetParameter("cycle.number_of_cycles", cycles);
   sim.SetParameter("css.method", 0);
   for (auto& layer : sim.Data().bed.layers_.layers_) layer.domain_.n_cells = 20;

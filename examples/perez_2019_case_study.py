@@ -103,6 +103,16 @@ def build(case: str) -> sk.Simulation:
     sim.info.title = f"Perez 2019 case study - base case{' with LPP' if cfg['lpp'] else ''}"
     sim.info.description = description(case)
     sim.layers[0].set_momentum("ergun")   # the blower and pump see the full Ergun pressure drop
+    # The case study's site: ambient and wall ends at 293 K (the paper replication
+    # uses the rig's 298 K).
+    sim.bed.ambient_temperature = 293 * u.K
+    sim.wall.set_boundary("fixed", fixed_temperature=293 * u.K)
+    # It starts from a feed-loaded bed at 1 bar (the paper replication starts from the
+    # rig's N2-saturated bed at the measured adsorption pressure).
+    sim.initial_conditions.pressure = 1 * u.bar
+    sim.initial_conditions.y["Nitrogen"] = 0.85
+    sim.initial_conditions.y["CarbonDioxide"] = 0.15
+    sim.cycle.number_of_cycles = 250
     # The case-study decks store the wall as 3.1 * u.mm converts it (0.0031000000000000003);
     # the validated decks store 0.0031. Keep each deck's exact value.
     sim.wall.thickness = 3.1 * u.mm

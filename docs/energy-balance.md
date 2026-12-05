@@ -124,11 +124,17 @@ The stored value is positive for exothermic adsorption; [Matching Another Model]
 | `isosteric` (default) | isosteric heat $q_{st} = -\Delta H_{ads}$ (positive) | $\Delta H_i$ | Casas & Mazzotti, Ruthven |
 | `internal_energy` | the heat of an energy balance that gives the gas $C_{p,i} T$ and the adsorbed phase $C_{pa,i} T - \Delta H_i$ | $\Delta H_i + (C_{p,i} - C_{pa,i})\thinspace T$ | Haghpanah 2013, Ward & Pini |
 | `isosteric_rt` | $-\Delta U_i$, the internal energy of adsorption | $\Delta H_i + R\thinspace T$ | Yancy-Caballero 2020 (PEESEgroup PSA) |
+| `isosteric_rt_sensible` | $-\Delta U_i$ | $\Delta H_i + R\thinspace T + (\tilde{C}_{p,g} - C_{pa,i})\thinspace T$ | Ward & Pini 2022 (Eq. A4) |
 
 $T$ is the temperature of the adsorbed phase: the bed temperature in LTE, the solid temperature in LTNE. $C_{p,i}$ is the component's molar heat capacity in the fluid phase (its gas value; on a liquid, the solvent's $C_{p,L}$) and $C_{pa,i}$ its adsorbed-phase molar heat capacity. Haghpanah et al. (2013, Eq. A.8) write a term $-C_{pa}\thinspace T\thinspace\sum \partial q/\partial t$; their gas balance carries the matching $+C_{p,g}\thinspace T\thinspace\sum \partial q/\partial t$ through $\partial P/\partial t$, so a mole adsorbed releases $\Delta H + (C_{p,g} - C_{pa})\thinspace T$. The gas balance here is in temperature form and takes no term for the moles that adsorb, so this is the whole source. With $C_{pa,i} = C_{p,i}$, the usual choice of those papers, `internal_energy` gives the same result as `isosteric`.
 
+$\tilde{C}_{p,g} = \sum_j y_j M_j C_{p,j}$ is the molar heat capacity of the gas mixture in the cell, so the `isosteric_rt_sensible` term depends on the local composition: it is zero where the gas's molar heat capacity equals the adsorbed component's (e.g. pure CO₂ with $C_{pa} = C_{p,g}$) and negative in a light carrier gas such as helium. It is the term that Ward & Pini's energy balance (Eq. A4) carries by writing the gas enthalpy as $\omega_g C_{p,g} T$; for CO₂ in helium with their constant 840 J/(kg K) it is $-33.6\thinspace(1 - y_{\mathrm{CO_2}})\thinspace T$ J/mol, up to about 10 kJ/mol in helium.
+
 !!! note "Changed in 0.19.1"
     `internal_energy` released $\Delta H_i - C_{pa,i}\thinspace T$ before 0.19. That counted the adsorbed-phase term without its gas-side partner, about 9 kJ/mol too little heat at 300 K with $C_{pa} = 30.7$ J/(mol K): with $\Delta H = 0$ and $C_{pa} = C_p$ an adiabatic breakthrough cooled the bed by about 90 K, and the CO₂ front of the Haghpanah et al. (2013) Sect. 5 breakthrough came about 70 s late (606 s against 533 s). The verification test `InternalEnergyConvention.*` checks the new form.
+
+!!! note "New in 0.19.1"
+    The convention `isosteric_rt_sensible`.
 
 With `isosteric_rt`, the isosteric heat follows the ideal-gas relation $q_{st} = -\Delta U + RT$ at the local temperature, where a constant `isosteric` value fixes it at one temperature. For CO₂ on 13X at 313–363 K the two differ by $R\thinspace\Delta T \approx 0.4$ kJ/mol, about 1 %.
 

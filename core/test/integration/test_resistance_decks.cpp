@@ -31,6 +31,9 @@ using Generic = MassTransferCoefficientSeriesResistance;
 using T = MassTransferCoefficientType;
 
 const std::filesystem::path kExamples = std::filesystem::current_path() / ".." / "examples" / "decks";
+// Decks saved in an older form, kept as fixtures (the Ward 2022 deck before it
+// took the paper's model forms, 2026-11-30, is the one that stores Haynes).
+const std::filesystem::path kLegacy = std::filesystem::current_path() / "test" / "fixtures" / "legacy";
 
 // The old class equivalent to a generic model's preset (the reverse of
 // ToResistances). A model that matches no old class fails the test.
@@ -182,7 +185,9 @@ void ExpectSameRun(Simulation& generic, Simulation& legacy) {
 }
 
 Simulation ShortDeck(const std::string& name) {
-  Simulation sim = Simulation::FromFile((kExamples / (name + ".json")).string());
+  const std::filesystem::path file = std::filesystem::exists(kExamples / (name + ".json")) ? kExamples / (name + ".json")
+                                                                                          : kLegacy / (name + ".json");
+  Simulation sim = Simulation::FromFile(file.string());
   sim.SetParameter("css.method", 0);
   sim.SetParameter("cycle.number_of_cycles", std::min(2.0, sim.GetParameter("cycle.number_of_cycles")));
   for (auto& layer : sim.Data().bed.layers_.layers_) layer.domain_.n_cells = 10;
@@ -196,7 +201,7 @@ TEST(ResistancePresets, DeckResultsUnchanged) {
       {"FiveStepProductPurge", T::CONSTANT},
       {"Nguyen2023_Exp_I", T::MACROPORE},
       {"Perez2019_A", T::MACROPORE_CAPACITY},
-      {"Ward2022_Q50ccm", T::HAYNES_1973},
+      {"Ward2022_Q50ccm_haynes_ergun_yagi", T::HAYNES_1973},
       {"Illustrative_DAC_Breakthrough", T::SERIES_RESISTANCE},
   };
   for (const auto& [name, kind] : decks) {

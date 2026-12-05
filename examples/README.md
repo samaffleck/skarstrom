@@ -27,8 +27,8 @@ figure per case through one helper, `_common.breakthrough_figure`: outlet compos
 on the left, thermocouple temperature(s) on the right, measured points as markers,
 Skarstrom as lines and, for Nguyen 2022, the paper's own model as dashed lines. The
 header gives the conditions, the front-time, curve (NRMSE) and thermocouple (RMSE)
-metrics of the table, and says which results are calibrated (Ward: fitted to the same
-curves; Streb: calibrated on A3; Nguyen: nothing fitted). The series palette is
+metrics of the table, and says which results are calibrated (Ward: nothing fitted, the
+paper's values; Streb: calibrated on A3; Nguyen: nothing fitted). The series palette is
 defined once in `_common.py`.
 
 Options common to every script (`optimise_nsga2.py` and `perez_2019_case_study_optimise.py` have `--pop`, `--gen` and
@@ -48,7 +48,7 @@ configuration).
 | [`ferre_2026.py`](ferre_2026.py) | `Ferre2026_NaYF` | Biogas CO₂/CH₄ PVSA on NaY, to CSS | paper-model purity and recovery of both products (Table 5) | 4 min |
 | [`nguyen_2023.py`](nguyen_2023.py) | `Nguyen2023_Exp_I` … `_X` (10) | CO₂/N₂ VPSA on CALF-20, with and without LPP, to CSS | measured and paper-model CO₂ purity/recovery (Table 2) | 22 min |
 | [`haghpanah_2013.py`](haghpanah_2013.py) | `Haghpanah2013_Sec61`, `_PL002` … `_PL010`, `_Fig5Benchmark` | CO₂/N₂ 4-step PVSA on 13X with compression and vacuum energy, to CSS | paper-model CO₂ purity/recovery (Haghpanah 2013 Sect. 6.1; Glover 2026 Table 4) | 4 min |
-| [`perez_2019.py`](perez_2019.py) | `Perez2019_A`, `_B`, `_C1`, `_D1`, `_E`, `_F` | CO₂/N₂ VSA on 13X, with and without LPP, to CSS | measured and paper-model CO₂ purity/recovery (Table 3) | 6 min |
+| [`perez_2019.py`](perez_2019.py) | `Perez2019_A`, `_B`, `_C1`, `_D1`, `_E`, `_F` | CO₂/N₂ VSA on 13X, with and without LPP, to CSS | measured and paper-model CO₂ purity/recovery (Table 3) | 13 min |
 | [`perez_2019_case_study.py`](perez_2019_case_study.py) | `Perez2019_CaseStudy_Base`, `_Base_LPP` | Perez 2019 A and D1 run by devices (blower, valves with a ramped opening for pressurisation, vacuum pump) on a 3-bed schedule, to CSS | the validated decks' step-end pressures, purity, recovery and specific energy | 2 min |
 | [`perez_2019_case_study_optimise.py`](perez_2019_case_study_optimise.py) | `Perez2019_CaseStudy_Base`, `_Base_LPP` | NSGA-II (pymoo) of the case-study device settings under plant constraints (purity/recovery targets, fluidisation, pressure drop, evacuation floor), warm-started, resumable from `results.csv`; `--summary DIR` writes the tables in `case_study_results/` | — (energy–productivity and purity–recovery fronts; the paper's Table 3 points) | about 15 min per deck and objective set (48 runs of about 45 s, 4 cores) |
 | [`vysyaraju_2024.py`](vysyaraju_2024.py) | `Vysyaraju2024_PSA_exp1` | He/N₂ 5-step PSA on binderless 5A, to CSS | measured and paper-model He purity/recovery (Table 3) | 30 s |
@@ -58,7 +58,7 @@ configuration).
 | [`illustrative_humid_dac_tvsa.py`](illustrative_humid_dac_tvsa.py) | `Illustrative_Humid_DAC_TVSA`, `Illustrative_Humid_DAC_TVSA_Wall_Film`, `Illustrative_Humid_DAC_TVSA_Holdup` | Illustrative humid DAC TVSA on APDES-NFC whose cooling step crosses water saturation at the wall, to CSS; the same cycle with water condensing on the wall, or on the solid as a liquid hold-up (with a chilled adsorption step) | — (KPIs, CSS status, the SUPERSATURATION warning and the gas and wall relative saturation) | 10 s |
 | [`five_step_product_purge.py`](five_step_product_purge.py) | `FiveStepProductPurge` | CO₂/N₂ VSA template with product purge | — (CSS status, integrator statistics) | 4 s |
 | [`optimise_nsga2.py`](optimise_nsga2.py) | `Perez2019_A` | NSGA-II search (pymoo) of feed time and evacuation pressure, each candidate run to CSS in a process pool | — (the CO₂ purity / recovery Pareto front) | about 10 min (estimated: 60 runs of about 30 s, 4 cores) |
-| [`calibrate_ward_2022.py`](calibrate_ward_2022.py) | `Ward2022_Q50ccm`, `_Q100ccm`, `_Q200ccm` | `skarstrom.calibrate`: the three breakthrough runs fitted together (shared q_s,2 and dispersion factor, one h_in per flow), the reproducible method of the decks' calibration | the hand calibration (`core/test/papers/ward_2022/README.md`) | 40 s (`--quick`: 3 s) |
+| [`calibrate_ward_2022.py`](calibrate_ward_2022.py) | `Ward2022_Q50ccm`, `_Q100ccm`, `_Q200ccm` | `skarstrom.calibrate`: the three breakthrough runs fitted together to the measured curves (shared q_s,2 and dispersion factor, one h_in per flow) | the paper's values and the earlier hand calibration (`core/test/papers/ward_2022/README.md`) | 40 s (`--quick`: 3 s) |
 | [`calibrate_cycle_kpis.py`](calibrate_cycle_kpis.py) | `Perez2019_A` | `skarstrom.calibrate` against per-cycle purity and recovery (KPI observables): a twin experiment that fits the CO₂ affinity and the bed voidage back | the values that made the data | 30 s (`--quick`: 13 s) |
 
 Runtimes: wall-clock time of a full run of each script (all cases, to cyclic

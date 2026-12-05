@@ -6,10 +6,10 @@ line to the mass spectrometer, the single feed step and the solver settings.
 Every value is set explicitly, with its unit.
 
 The decks are calibrated on A3 (core/test/papers/streb_2021/README.md,
-"Calibration on A3"): the LDF coefficients of CO2 and CH4, the wall-to-
-thermofluid coefficient and the gas volume of the sampling line. Each case's
-feed flow is its Table 2 set point times a flow factor fitted to the speed of
-its own CO2 temperature front between the thermocouples at 35 and 110 cm.
+"Calibration on A3"): the CO2 LDF coefficient, the wall-to-thermofluid
+coefficient and the gas volume of the sampling line; the CH4 LDF coefficient is
+the paper's. Each case's feed flow is its Table 2 set point times a flow factor
+fitted to the time of its own outlet CO2 front (half the feed fraction).
 
 The nine experiments of Table 2 with digitised data feed a 50:50 CO2/CH4 mixture
 (A1-A7: 1-25 bar, 25-65 C, 10-40 cm3/s) or a 75:20:5 H2/CO2/CH4 mixture (B1, B2)
@@ -42,18 +42,17 @@ from skarstrom import ureg as u  # pint units: 3.2 * u.cm, 40.98 * u.kJ / u.mol
 # (feed = initial = thermostat), flow set point (at column conditions), feed time
 # (covers the digitised record) and feed (binary CO2:CH4 = 50:50, ternary
 # H2:CO2:CH4 = 75:20:5). The flow factor is the actual flow over the set point, from
-# the speed of the CO2 temperature front (A3 calibrated within 2 % of the set point;
-# README "Calibration on A3").
+# the time of the outlet CO2 front (README "Calibration on A3").
 EXPERIMENTS = {
-    "A1": dict(pressure=1, temperature=298.0, flow=20, flow_factor=1.051, time=4100.0, ternary=False),
-    "A2": dict(pressure=10, temperature=298.0, flow=10, flow_factor=0.939, time=1500.0, ternary=False),
-    "A3": dict(pressure=10, temperature=298.0, flow=20, flow_factor=1.020, time=4100.0, ternary=False),
+    "A1": dict(pressure=1, temperature=298.0, flow=20, flow_factor=1.054, time=4100.0, ternary=False),
+    "A2": dict(pressure=10, temperature=298.0, flow=10, flow_factor=0.945, time=1500.0, ternary=False),
+    "A3": dict(pressure=10, temperature=298.0, flow=20, flow_factor=1.033, time=4100.0, ternary=False),
     "A4": dict(pressure=10, temperature=298.0, flow=40, flow_factor=0.906, time=1000.0, ternary=False),
-    "A5": dict(pressure=25, temperature=298.0, flow=20, flow_factor=0.978, time=750.0, ternary=False),
-    "A6": dict(pressure=10, temperature=318.15, flow=20, flow_factor=0.965, time=1050.0, ternary=False),
-    "A7": dict(pressure=10, temperature=338.15, flow=20, flow_factor=0.995, time=1100.0, ternary=False),
-    "B1": dict(pressure=1, temperature=298.0, flow=20, flow_factor=1.057, time=10400.0, ternary=True),
-    "B2": dict(pressure=10, temperature=298.0, flow=10, flow_factor=0.887, time=3350.0, ternary=True),
+    "A5": dict(pressure=25, temperature=298.0, flow=20, flow_factor=0.969, time=750.0, ternary=False),
+    "A6": dict(pressure=10, temperature=318.15, flow=20, flow_factor=0.968, time=1050.0, ternary=False),
+    "A7": dict(pressure=10, temperature=338.15, flow=20, flow_factor=1.002, time=1100.0, ternary=False),
+    "B1": dict(pressure=1, temperature=298.0, flow=20, flow_factor=1.059, time=10400.0, ternary=True),
+    "B2": dict(pressure=10, temperature=298.0, flow=10, flow_factor=0.889, time=3350.0, ternary=True),
 }
 
 # Densities of the 13X beads and the packed bed (Table 1) give both voidages.
@@ -64,10 +63,10 @@ PARTICLE_VOID_FRACTION = 1 - PARTICLE_DENSITY / SKELETAL_DENSITY
 BED_VOID_FRACTION = 1 - BED_DENSITY / PARTICLE_DENSITY
 
 # Calibrated on A3 (README "Calibration on A3"; the paper's values in brackets).
-LDF_CO2 = 0.0592 / u.s                          # (Table 4: 0.06 1/s)
-LDF_CH4 = 0.137 / u.s                           # (Table 4: 0.2 1/s)
-EXTERNAL_HTC = 49.7 * u.W / (u.m**2 * u.K)      # wall to thermofluid (Sect. 3.2.1: 220)
-LINE_VOLUME = 1.42e-4 * u.m**3                  # gas volume of the sampling line (0.142 L)
+LDF_CO2 = 0.0670 / u.s                          # (Table 4: 0.06 1/s)
+LDF_CH4 = 0.2 / u.s                             # Table 4, held (A3 cannot determine it)
+EXTERNAL_HTC = 44.2 * u.W / (u.m**2 * u.K)      # wall to thermofluid (Sect. 3.2.1: 220)
+LINE_VOLUME = 4.31e-5 * u.m**3                  # gas volume of the sampling line (0.0431 L)
 LINE_VOID_FRACTION = 0.99
 COLUMN_AREA = 0.25 * math.pi * 0.025 * 0.025 * u.m**2   # [m2], computed as the deck computes it
 
@@ -116,7 +115,7 @@ def build(case: str) -> sk.Simulation:
                             "C1": 1.006, "C2": 0.0, "T_ref": 298 * u.K}
     zeolite.set_isotherm("extended_sips_2", sips, components=adsorbing)
     zeolite.set_isotherm("inert", components=["Helium"])
-    # LDF coefficients calibrated on A3 (Table 4: 0.06 and 0.2 1/s).
+    # LDF coefficients: CO2 calibrated on A3 (Table 4: 0.06 1/s), CH4 from Table 4.
     zeolite.set_rate_model("CarbonDioxide", "ldf", "constant", k=LDF_CO2)
     zeolite.set_rate_model("Methane", "ldf", "constant", k=LDF_CH4)
     if ternary:
@@ -272,10 +271,11 @@ def main(argv=None) -> int:
         rmse = c.fmt(math.sqrt(sq / n)) if n else "-"
         row.append(rmse)
         rows.append(row)
-        calibration = ("Calibrated case: the LDF coefficients, wall coefficient and sampling-line volume are fitted on A3."
+        calibration = ("Calibrated case: the CO2 LDF coefficient, wall coefficient and sampling-line volume are fitted on A3; "
+                       "the feed flow comes from its outlet CO2 front time."
                        if name == "A3" else
                        "Not fitted on this case: parameters are calibrated on A3; this case's feed flow "
-                       "comes from its own thermocouples.")
+                       "comes from its own outlet CO2 front time.")
         c.breakthrough_figure(
             plt, f"streb_2021_{name}.png",
             f"Streb & Mazzotti 2021: breakthrough on zeolite 13X, experiment {name}",

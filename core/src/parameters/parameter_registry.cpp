@@ -1066,9 +1066,10 @@ namespace adsim {
       EmplaceEnum("fluid.adsorbed_heat_capacity_mode", "", "fluid", "fluid", "adsorbed-phase heat capacity mode",
                   fluid.adsorbed_heat_capacity_mode_, "constant,gas_phase");
       // 0 = isosteric heat of adsorption, 1 = internal-energy convention,
-      // 2 = isosteric heat from -dU + R*T at the local temperature.
+      // 2 = isosteric heat from -dU + R*T at the local temperature,
+      // 3 = 2 plus (Cpg_m - Cpa) * T (Ward & Pini 2022, Eq. A4).
       EmplaceEnum("fluid.heat_of_adsorption_convention", "", "fluid", "fluid", "heat of adsorption convention",
-                  fluid.heat_of_adsorption_convention_, "isosteric,internal_energy,isosteric_rt");
+                  fluid.heat_of_adsorption_convention_, "isosteric,internal_energy,isosteric_rt,isosteric_rt_sensible");
       // 0 = ideal-gas Cp(T) polynomials, 1 = constant (fluid.gas_heat_capacity).
       // "coolprop" is the old name of 0.
       EmplaceEnum("fluid.gas_heat_capacity_mode", "", "fluid", "fluid", "gas heat capacity mode",

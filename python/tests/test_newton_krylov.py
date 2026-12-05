@@ -10,6 +10,12 @@ def coarse_perez(cells=10):
     sim = skarstrom.examples.Perez2019_A.load()
     for i in range(len(sim.layers)):
         sim.layers[i].cells = cells
+    # Start from the feed at 1 bar (the deck starts from the rig's N2-saturated
+    # bed), so the cycle-to-cycle change is below the Newton-Krylov start
+    # threshold by the fourth cycle, as on the deck before 2026-12-05.
+    sim.initial_conditions.pressure = 1e5
+    sim["initial.y[CarbonDioxide]"] = 0.15
+    sim["initial.y[Nitrogen]"] = 0.85
     return sim
 
 

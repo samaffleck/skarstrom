@@ -333,13 +333,12 @@ name=, cycles=, require_css=, settings=)`, a `(sim, [dataset names], weight)` tu
 Simulation (every bound dataset). A per-case parameter can have bounds and a start per case
 (`case_bounds=`, `case_start=`). `result.apply(i)` writes case `i`'s values into its own deck, and
 `result.calibrated()` returns one calibrated Simulation per case. The deck is not changed by the
-fit, and the shipped Ward decks are already calibrated against these curves (see
+fit, and the shipped Ward decks use the paper's own values, with nothing fitted (see
 [Validation](validation.md#ward-2022)): the example is a demonstration, not a recommendation.
-The full fit that calibrated those decks (shared q_s,2 and dispersion factor, one inside heat
-transfer coefficient per flow, the digitising errors as uncertainties) is
-[`examples/calibrate_ward_2022.py`](https://github.com/samaffleck/skarstrom/blob/main/examples/calibrate_ward_2022.py),
-which reproduces the published values and standard errors (with a notebook,
-`examples/notebooks/calibrate_ward_2022.ipynb`). *New in 0.12.*
+A fuller fit of the three runs to the measured curves (shared q_s,2 and dispersion factor, one
+inside heat transfer coefficient per flow, the digitising errors as uncertainties) is
+[`examples/calibrate_ward_2022.py`](https://github.com/samaffleck/skarstrom/blob/main/examples/calibrate_ward_2022.py)
+(with a notebook, `examples/notebooks/calibrate_ward_2022.ipynb`). *New in 0.12.*
 
 ### Reading the standard errors and correlations
 

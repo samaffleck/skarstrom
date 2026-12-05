@@ -14,12 +14,14 @@
 //    line carries the estimate, and css_history() agrees with the solver.
 //  * Perez2019_E as shipped (slow tier, ~70 s): the slowest deck of the
 //    long-reference verification (test_css_reference.cpp), whose plain stop
-//    was measured 35 tolerances from the reference CSS in the state norm. The
+//    was measured 26 tolerances from the reference CSS in the state norm
+//    (2 x 167 cycles after the stop; 35 with the ambient at 293 K). The
 //    estimate at the stop must be of that size. The 3-cycle window ends at
-//    cycle 163 with each component's own dispersion coefficient (d/eps 27.6;
-//    measured 2026-11-17). With one D_m for every component it ended at 194:
-//    the state change fell through the tolerance at cycle 192 (cycle 191 was
-//    2.4 % above it). The check accepts 163 +/- 1; a stop further away means
+//    cycle 166 with the ambient and wall ends at 298 K (d/eps 27.2, rate
+//    0.967; measured 2026-12-03): the state change fell through the
+//    tolerance at cycle 164 (cycle 163 was 1.5 % above it). At 293 K it
+//    ended at 163 (d/eps 27.6; 2026-11-17), and with one D_m for every
+//    component at 194. The check accepts 166 +/- 1; a stop further away means
 //    the deck or the rule changed.
 
 #include <cmath>
@@ -109,26 +111,28 @@ namespace adsim {
   }
 
   TEST(CSSDistanceDecks, Perez2019EReportsTheRemainingDistance) {
-    Simulation sim = Simulation::FromFile("../examples/decks/Perez2019_E.json");
+    // The deck before 2026-12-05 (N2 start, measured adsorption pressures): the
+    // test checks the distance estimate, not the paper.
+    Simulation sim = Simulation::FromFile("test/fixtures/legacy/Perez2019_E_feed_loaded.json");
     ASSERT_EQ(sim.Data().settings.acc_css.method_, AccelerationMethod::NONE);  // GUARD: plain run
     const Observed o = RunObserved(sim);
     ASSERT_TRUE(o.run.Ok()) << o.run.message;
     ASSERT_TRUE(o.run.css_reached);
     // The diagnostic does not move the stop (the plain stop of the reference
-    // verification, measured at 163; +/- 1 for the boundary, see the top).
-    EXPECT_GE(o.run.css_cycle, 162);
-    EXPECT_LE(o.run.css_cycle, 164);
+    // verification, measured at 166; +/- 1 for the boundary, see the top).
+    EXPECT_GE(o.run.css_cycle, 165);
+    EXPECT_LE(o.run.css_cycle, 167);
 
     const CSSRecord stop = sim.CSSHistory().back();
     ASSERT_EQ(stop.cycle, o.run.css_cycle);
     ASSERT_TRUE(stop.distance_estimated) << stop.distance_note;
     std::printf("  Perez2019_E: stop at cycle %d, rate %.4f, distance %.3e, d/eps %.1f "
-                "(measured against the long reference: 35)\n",
+                "(measured against the long reference: 26)\n",
                 stop.cycle, stop.convergence_rate, stop.distance, stop.distance_ratio);
     EXPECT_NE(o.stop_line.find("x tolerance"), std::string::npos) << o.stop_line;
-    // Same size as the measured 35: within a factor of about 3 either way.
-    EXPECT_GT(stop.distance_ratio, 12.0);
-    EXPECT_LT(stop.distance_ratio, 100.0);
+    // Same size as the measured 26: within a factor of about 3 either way.
+    EXPECT_GT(stop.distance_ratio, 9.0);
+    EXPECT_LT(stop.distance_ratio, 80.0);
     EXPECT_GT(stop.convergence_rate, 0.8);
     EXPECT_TRUE(o.warnings.empty());
   }

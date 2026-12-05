@@ -29,44 +29,88 @@
 namespace adsim {
 
   namespace {
-    // Validation tolerances = measured error rounded up. History: the paper's
-    // model forms (WP10 audit 2026-10-31; before it NRMSE 0.34-0.38, T RMSE
-    // 2.6-4.2 K, front 4-6 % early), the Danckwerts inlet fix (2026-11; front
-    // 2-4 % late) and WENO (2026-11-04; NRMSE 0.14-0.35, T RMSE 1.15-2.57 K,
-    // front 1.7-4.5 % late). Re-measured after the calibration (2026-11,
-    // README.md "Calibration"); the front-time bounds have a floor of 0.2 %.
-    // Q50ccm: measured NRMSE 0.0276, T RMSE 0.181 K, front-time error 0.00021
-    //   (before the calibration: 0.3521, 1.243 K, 0.0449)
-    constexpr double kTolY_50 = 0.033, kTolT_50 = 0.22, kTolT50_50 = 0.002;
-    // Q100ccm: measured NRMSE 0.0272, T RMSE 0.675 K, front-time error 0.00020
-    //   (before the calibration: 0.2645, 1.147 K, 0.0356)
-    constexpr double kTolY_100 = 0.032, kTolT_100 = 0.78, kTolT50_100 = 0.002;
-    // Q200ccm: measured NRMSE 0.0389, T RMSE 1.403 K, front-time error 0.00404
-    //   (before the calibration: 0.1410, 2.555 K, 0.0173)
-    constexpr double kTolY_200 = 0.045, kTolT_200 = 1.6, kTolT50_200 = 0.0047;
+    // Validation tolerances = measured error x 1.1, rounded up (front times at
+    // least 0.2 %). Measured 2026-12-03 with the paper's values and model forms, Eq. A4's
+    // sensible-heat term (isosteric_rt_sensible) and Table 1's printed D_m
+    // (nothing fitted). Two references (README "Two references"): the measured
+    // circles of Fig. 2 ("_exp") and the paper's model lines.
+    struct WardTol {
+      double y, T, t50, flow;                  // vs the paper's model lines
+      double y_exp, T_exp, t50_exp, flow_exp;  // vs the measured circles
+    };
+    // Q50ccm measured: model y 0.1911, T 0.478 K, front 0.01934, flow 0.1876 | experiment y 0.384, T 0.653 K, front 0.04722, flow 0.2604
+    constexpr WardTol kTol50{0.22, 0.53, 0.022, 0.21, 0.43, 0.72, 0.052, 0.29};
+    // Q100ccm measured: model y 0.1126, T 0.346 K, front 0.01428, flow 0.1135 | experiment y 0.3489, T 0.988 K, front 0.04969, flow 0.1909
+    constexpr WardTol kTol100{0.13, 0.39, 0.016, 0.13, 0.39, 1.1, 0.055, 0.21};
+    // Q200ccm measured: model y 0.05844, T 0.414 K, front 0.006865, flow 0.08729 | experiment y 0.2396, T 1 K, front 0.05931, flow 0.1005
+    constexpr WardTol kTol200{0.065, 0.46, 0.0076, 0.097, 0.27, 1.2, 0.066, 0.12};
+    // The measured fronts are pinned to about +-20 s (50 ccm) and +-40 s
+    // (100, 200 ccm) by the circles on either side of them (data README).
 
     // The paper's model forms (WP10 audit, see README.md "Provenance"): its
     // dispersion coefficient is Eq. 4, D_L = 0.7 D_m + v_F r_p with the
     // constant D_m of Table 1 and the interstitial feed velocity, multiplied
     // by 4 (Sect. 3.2, "an optimal match to the experimental outlet
     // composition profiles"). Given as a constant per flow rate. The factor 4
-    // is itself a fit to the outlet curves; the decks use the calibrated
-    // factor kDispersionFactor (below).
+    // was fitted by the authors to their outlet curves (their fit, not ours).
 
-    // Calibrated values (README.md "Calibration"). Each one replaces the
-    // paper value named in its comment; the shipped decks use them.
-    constexpr double kAmbient = 293.0;          // T_a and the wall-end temperature [K]; Table 1: 291.4.
-                                                // The thermocouple settles at 293 K after the front.
-    constexpr double kSite2Capacity = 5.89;     // q_s,2 [mol/kg]; Table 2: 6.04, Table 7 95 % CI [5.64, 6.42]
-    constexpr double kDispersionFactor = 3.75;  // multiplies Eq. 4; Sect. 3.2: 4
-    constexpr double kHin50 = 97.3, kHin100 = 81.5, kHin200 = 69.0;  // h_in [W/(m2 K)]; Table 6: 77.5, 57.9, 45.2
+    // The paper's values (owner decision 2026-11-30: the paper's published
+    // values, nothing fitted; the 2026-11 calibration had been fitted to the
+    // paper's model lines, README.md "Calibration"). One assumption remains:
+    constexpr double kAmbient = 293.0;          // **assumption**: T_a and the wall-end temperature [K].
+                                                // Table 1 prints T_a = 291.4 K, but the paper's model lines
+                                                // of Fig. 2 end at 292.9-293.0 K, which needs T_a = T_F
+                                                // (README "293 K"); with 291.4 K the fronts are ~7 % late.
+    constexpr double kSite2Capacity = 6.04;     // q_s,2 [mol/kg], Table 2
+    constexpr double kDispersionFactor = 4.0;   // multiplies Eq. 4, Sect. 3.2
+    constexpr double kHin50 = 77.5, kHin100 = 57.9, kHin200 = 45.2;  // h_in [W/(m2 K)], Table 6
+
+    // D_m of CO2 in helium as Table 1 prints it, 0.605e-5 m2/s. This is about a
+    // tenth of the binary diffusivity at 293 K and 1 bar (Chapman-Enskog:
+    // 5.86e-5 m2/s), but it is the value the paper's simulations used: with it
+    // the decks reproduce the paper's model lines to 0.35-0.5 K, with
+    // 6.05e-5 only to 1.4-2.1 K (README "D_m"; owner decision 2026-12-03).
+    constexpr double kDm = 0.605e-5;  // [m2/s]
+
+    // The paper's LDF coefficient, Eqs. 6-7 with the constants of Table 1:
+    // 1/k = r_p/(3 k_f) + tau_p r_p^2/(15 eps_p D_m), k_f = Sh D_m/(2 r_p),
+    // Sh = 2 + 1.1 Sc^(1/3) Re^0.6, Re = 2 r_p u_s rho/mu, Sc = mu/(rho D_m),
+    // rho = the CO2 density at p_F, T_F. Gives 4.93 / 5.26 / 5.64 1/s.
+    // The decks store both values to 4 significant figures (kPaperLdf,
+    // kPaperAxialConductivity), so that examples/ward_2022.py can give the same
+    // numbers to the last bit; PaperValuesMatchTheirFormulas checks them.
+    double PaperLdfFormula(double flow_ccm) {
+      const double R = 8.314462618, rp = 1.5e-3, Di = 0.0189, Dm = kDm, mu = 1.72e-5;
+      const double tau_p = 3.0, eps_p = 0.59, rho = 1e5 * 0.044 / (R * 293.0);
+      const double us = flow_ccm * 1.666666666666667e-8 / (constants::kPI / 4.0 * Di * Di);
+      const double Re = 2.0 * rp * us * rho / mu, Sc = mu / (rho * Dm);
+      const double kf = (2.0 + 1.1 * std::cbrt(Sc) * std::pow(Re, 0.6)) * Dm / (2.0 * rp);
+      return 1.0 / (rp / (3.0 * kf) + tau_p * rp * rp / (15.0 * eps_p * Dm));
+    }
+
+    // The paper's axial thermal conductivity, Eqs. 8-10 (Krupiczka plus
+    // 0.75 k_g Pr Re) with its constant gas conductivity k_g = 9.38e-3 x 1.7307
+    // W/(m K) (Table 1), eps = 0.456, k_s = 0.63, C_p,g = 840, mu = 1.72e-5.
+    // Gives 0.0936 / 0.1038 / 0.1240 W/(m K).
+    double PaperAxialConductivityFormula(double flow_ccm) {
+      const double R = 8.314462618, rp = 1.5e-3, Di = 0.0189, eps = 0.456, mu = 1.72e-5;
+      const double kg = 9.38e-3 * 1.730735, ks = 0.63, Cpg = 840.0, rho = 1e5 * 0.044 / (R * 293.0);
+      const double us = flow_ccm * 1.666666666666667e-8 / (constants::kPI / 4.0 * Di * Di);
+      const double Re = 2.0 * rp * us * rho / mu;
+      const double n = 0.28 - 0.757 * std::log10(eps) - 0.057 * std::log10(ks / kg);
+      return kg * std::pow(ks / kg, n) + 0.75 * kg * (Cpg * mu / kg) * Re;
+    }
+    double PaperLdf(int flow_ccm) { return flow_ccm == 50 ? 4.930 : flow_ccm == 100 ? 5.257 : 5.635; }  // [1/s]
+    double PaperAxialConductivity(int flow_ccm) {                                                       // [W/(m K)]
+      return flow_ccm == 50 ? 0.09363 : flow_ccm == 100 ? 0.1038 : 0.1240;
+    }
 
     // The particle density rho_b / (1 - eps) of Table 1 (the decks used 799
     // before the calibration).
     constexpr double kParticleDensity = 435.0 / 0.544;  // [kg/m3], Table 1: rho_b = 435, eps = 0.456
 
     double PaperDispersion(double flow_ccm) {
-      const double Dm = 0.605e-5, rp = 1.5e-3, Di = 0.0189, eb = 0.456;
+      const double Dm = kDm, rp = 1.5e-3, Di = 0.0189, eb = 0.456;
       const double Q = flow_ccm * 1.666666666666667e-8;
       const double vF = Q / (constants::kPI / 4.0 * Di * Di) / eb;
       return kDispersionFactor * (0.7 * Dm + vF * rp);
@@ -84,7 +128,10 @@ namespace adsim {
     }
     // Heat released per mole adsorbed in the paper's energy balance (Eq. A4):
     // -dU_1 + R T with the site-1 internal energy of Table 2, at T_F = 293 K.
-    constexpr double kPaperHeat = 29980.0 + 8.314462618 * 293.0;
+    constexpr double kPaperHeat = 29980.0 + 8.314462618 * 293.0;  // the MTC_Invariance check only
+    // -dU_1 of Table 2: with the ISOSTERIC_RT_SENSIBLE convention the engine
+    // releases -dU + R T + (Cp_gas - Cp_ads) T at the local state, as Eq. A4 does.
+    constexpr double kPaperInternalEnergy = 29980.0;
 
     // What each digitised dataset measures (experimental_data.h), so the
     // saved decks can be compared with a run without further description.
@@ -114,32 +161,52 @@ namespace adsim {
 
   class Ward2022Test : public UserDataTest {
   public:
-    // Quantitative comparison with the digitised experiments of Ward & Pini
-    // (2022), Adsorption 28:161-183, doi:10.1007/s10450-022-00361-z (data of
-    // their ref. [5]): outlet CO2 mole fraction (feed is pure CO2, so the
-    // RMSE is already normalised) and the thermocouple at z = 0.0715 m. The
-    // paper's 95 % credibility intervals for the model-predicted breakthrough
-    // time and temperature rise (Table 10) are recorded for context only. The
+    // Quantitative comparison with Ward & Pini (2022), Adsorption 28:161-183,
+    // doi:10.1007/s10450-022-00361-z, Fig. 2 (adsorption column, data of their
+    // ref. [5]). Fig. 2 shows the measurements as open circles and the paper's
+    // fitted 1D model as solid lines; both are digitised (core/data/ward_2022).
+    // Outlet CO2 mole fraction (feed is pure CO2, so the RMSE is already
+    // normalised), the thermocouple at z = 0.0715 m and the outlet volumetric
+    // flow (at outlet conditions; normalised by the feed flow). The paper's
+    // 95 % credibility intervals (Table 10) are recorded for context only. The
     // indicators follow Table 9: t_br is the time y_out reaches 0.5 and dT_ads
     // is the thermocouple maximum less the feed temperature.
-    void ValidateWard(const CoupledSolver& solver, const std::string& case_name, int flow_ccm,
-                      double tol_y_rmse, double tol_T_rmse,
-                      double tol_t50) {
+    void ValidateWard(const CoupledSolver& solver, const std::string& case_name, int flow_ccm, const WardTol& tol) {
       using namespace validation;
       CaseReport report("ward_2022", case_name);
       const std::string q = std::to_string(flow_ccm);
-      const std::string dir = "data/ward_2022/Qin=" + q + "/";
+      const std::string dir = "data/ward_2022/Qin=" + q + "/";               // measurements
+      const std::string model_dir = "data/ward_2022/paper_model/Qin=" + q + "/";  // the paper's model lines
+      const std::string model_src = "Fig. 2, paper's model (solid lines), digitised";
+      const std::string exp_src = "Fig. 2, measurements (open circles), digitised";
+      const double q_feed = flow_ccm * 1e-6 / 60.0;  // [m3/s]
       const Series y_sim = FaceMoleFraction(solver, "CarbonDioxide", 0, 0);
-      report.CheckCurve("outlet y_CO2", y_sim,
-                        LoadSeriesCsv(dir + "outlet_CO2_mole_fraction[-]_Qin=" + q + "[ccm].csv"),
-                        tol_y_rmse, "-", "Fig. 3 / data of ref. [5] (digitised)", 1.0);
-      report.CheckCrossingTime("CO2 front time (y_CO2 = 0.5)", y_sim,
-                               LoadSeriesCsv(dir + "outlet_CO2_mole_fraction[-]_Qin=" + q + "[ccm].csv"),
-                               0.5, tol_t50, "Fig. 3 / data of ref. [5] (digitised)");
       const Series T_sim = CellVariableAt(solver, VariableType::TEMPERATURE, 0.0715, 0.286, 60);
-      report.CheckCurve("thermocouple T at z = 0.0715 m", T_sim,
-                        LoadSeriesCsv(dir + "temperature[K]_z=0.0715[m]_Qin=" + q + "[ccm].csv"),
-                        tol_T_rmse, "K", "Fig. 3 / data of ref. [5] (digitised)");
+      const Series f_sim = FaceVariable(solver, VariableType::VOLUMETRIC_FLOW_RATE, 0, 0, true);
+      const Series y_mod = LoadSeriesCsv(model_dir + "outlet_CO2_mole_fraction[-]_Qin=" + q + "[ccm].csv");
+      const Series T_mod = LoadSeriesCsv(model_dir + "temperature[K]_z=0.0715[m]_Qin=" + q + "[ccm].csv");
+      const Series f_mod = LoadSeriesCsv(model_dir + "outlet_volumetric_flowrate_Qin=" + q + "[ccm].csv");
+      const Series y_exp = LoadSeriesCsv(dir + "outlet_CO2_mole_fraction[-]_Qin=" + q + "[ccm].csv");
+      const Series T_exp = LoadSeriesCsv(dir + "temperature[K]_z=0.0715[m]_Qin=" + q + "[ccm].csv");
+      const Series f_exp = LoadSeriesCsv(dir + "outlet_volumetric_flowrate_Qin=" + q + "[ccm].csv");
+
+      report.CheckCurve("outlet y_CO2 vs experiment", y_sim, y_exp, tol.y_exp, "-", exp_src, 1.0);
+      report.CheckCrossingTime("CO2 front time (y_CO2 = 0.5) vs experiment", y_sim, y_exp, 0.5, tol.t50_exp, exp_src);
+      report.CheckCurve("thermocouple T at z = 0.0715 m vs experiment", T_sim, T_exp, tol.T_exp, "K", exp_src);
+      report.CheckCurve("outlet volumetric flow vs experiment", f_sim, f_exp, tol.flow_exp, "m3/s", exp_src, q_feed);
+
+      report.CheckCurve("outlet y_CO2 vs paper model", y_sim, y_mod, tol.y, "-", model_src, 1.0);
+      report.CheckCrossingTime("CO2 front time (y_CO2 = 0.5) vs paper model", y_sim, y_mod, 0.5, tol.t50, model_src);
+      report.CheckCurve("thermocouple T at z = 0.0715 m vs paper model", T_sim, T_mod, tol.T, "K", model_src);
+      report.CheckCurve("outlet volumetric flow vs paper model", f_sim, f_mod, tol.flow, "m3/s", model_src, q_feed);
+
+      auto ccm = [](Series s) { for (double& v : s.y) v *= 60.0e6; return s; };  // m3/s -> cm3/min
+      report.AddPanel("Outlet CO₂ mole fraction", "Time [s]", "Mole fraction [-]")
+        .Simulated("CO₂", y_sim).PaperModel("CO₂", y_mod).Measured("CO₂", y_exp);
+      report.AddPanel("Thermocouple at z = 7.15 cm", "Time [s]", "Temperature [K]")
+        .Simulated("T", T_sim).PaperModel("T", T_mod).Measured("T", T_exp);
+      report.AddPanel("Outlet flow", "Time [s]", "Flow at outlet conditions [cm³/min]")
+        .Simulated("Flow", ccm(f_sim)).PaperModel("Flow", ccm(f_mod)).Measured("Flow", ccm(f_exp));
 
       auto ci_note = [](double v, double lo, double hi) {
         return std::string(v >= lo && v <= hi ? "inside" : "outside") + " the paper's 95% CI [" +
@@ -169,10 +236,10 @@ namespace adsim {
     data.info.title = "Ward 2022 - 100 ccm Flow Rate";
     data.info.description = "CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a lab-scale test rig. "
                             "This is a binary CO2/He breakthrough simulation where the bed is initially saturated with helium and then fed with pure CO2. "
-                            "The adsorbent uses a dual-site Langmuir isotherm model and Haynes linear driving force model for mass transfer. "
+                            "The adsorbent uses the paper's dual-site Langmuir isotherm and its linear driving force coefficient (Eqs. 6-7). "
                             "The simulation includes coupled heat and mass transfer effects with wall heat transfer. "
-                            "Experimental breakthrough data is included and can be plotted to validate the solver performance. "
-                            "The ambient temperature, the site-2 capacity, the dispersion factor and the inside heat transfer coefficient are calibrated against that data (see the validation page). "
+                            "The measured outlet composition, thermocouple and outlet flow of Fig. 2 are included as experimental data. "
+                            "Every value is the paper's own (nothing is fitted to the data); the ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K). "
                             "This configuration tests the medium flow rate condition (100 ccm/min) of three flow rates studied.";
     data.info.author = "Sam Affleck";
     
@@ -187,7 +254,7 @@ namespace adsim {
     AC.particle_diameter_ = 0.003;
     AC.eb_ = 0.456;
     AC.domain_.n_cells = 60;
-    AC.momentum_model_ = MomentumModel::Ergun; // Eq. A3 is the Blake-Kozeny law (constant 150), the viscous term of Ergun
+    AC.momentum_model_ = MomentumModel::BlakeKozeny; // Eq. A3
 
     auto& AC_ads = GetAdsorbent(ads_id);
     AC_ads.solid_density_ = kParticleDensity;
@@ -201,7 +268,7 @@ namespace adsim {
     data.bed.wall_.density_ = 2700;
     data.bed.wall_.thermal_conductivity_ = 205;
     data.bed.wall_.thickness_ = 3.25e-3;
-    data.bed.ambient_temperature_ = kAmbient; // calibrated; Table 1: T_a = 291.4 K
+    data.bed.ambient_temperature_ = kAmbient; // assumption (see kAmbient); Table 1: T_a = 291.4 K
     // Table 4, "tight thermal contact": the wall ends are held at T_a.
     auto wall_bc = std::make_unique<WallTemperatureBoundaryConditionFixed>();
     wall_bc->temperature_ = kAmbient;
@@ -218,17 +285,20 @@ namespace adsim {
     dsl_co2->params_["CarbonDioxide"].q2 = 20367;
     AddIsotherm({ "CarbonDioxide" }, ads_id, std::move(dsl_co2));
 
-    AddLinearDrivingForceModel_Haynes(ads_id, "CarbonDioxide", 3, 0.59);
+    AddLinearDrivingForceModel(ads_id, "CarbonDioxide", PaperLdf(100)); // Eqs. 6-7
     AddLinearDrivingForceModel(ads_id, "Helium", 0.0);
 
-    SetHOA(ads_id, "CarbonDioxide", kPaperHeat);
+    data.fluid.heat_of_adsorption_convention_ = HeatOfAdsorptionConvention::ISOSTERIC_RT_SENSIBLE; // Eq. A4
+    SetHOA(ads_id, "CarbonDioxide", kPaperInternalEnergy);
     SetHOA(ads_id, "Helium", 0.0);
 
     auto& layer = GetLayer(layer_id);
     auto disp = std::make_unique<DispersionModelConstant>();
     disp->dispersion_coefficient_ = PaperDispersion(100);
     layer.equations_.dispersion_model_ = std::move(disp);
-    layer.equations_.heat_dispersion_model_ = CreateAxialHeatDispersionModel(AxialHeatDispersionType::YAGI_AND_KUNII);
+    auto heat_disp = std::make_unique<HeatDispersionModelConstant>();
+    heat_disp->dispersion_coefficient_ = PaperAxialConductivity(100); // Eqs. 8-10
+    layer.equations_.heat_dispersion_model_ = std::move(heat_disp);
 
     AddConstantInternalHeatTransferCoefficientModel(kHin100, layer_id);
     auto ihtc = std::make_unique<ExternalHeatTransferModel_Holman>();
@@ -297,17 +367,17 @@ namespace adsim {
 
     SaveResultsAsExample("Ward2022_Q100ccm", solver);
 
-    ValidateWard(solver, "Q100ccm", 100, kTolY_100, kTolT_100, kTolT50_100);
+    ValidateWard(solver, "Q100ccm", 100, kTol100);
   }
 
   TEST_F(Ward2022Test, Q50ccm) {
     data.info.title = "Ward 2022 - 50 ccm Flow Rate";
     data.info.description = "CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a lab-scale test rig. "
                             "This is a binary CO2/He breakthrough simulation where the bed is initially saturated with helium and then fed with pure CO2. "
-                            "The adsorbent uses a dual-site Langmuir isotherm model and Haynes linear driving force model for mass transfer. "
+                            "The adsorbent uses the paper's dual-site Langmuir isotherm and its linear driving force coefficient (Eqs. 6-7). "
                             "The simulation includes coupled heat and mass transfer effects with wall heat transfer. "
-                            "Experimental breakthrough data is included and can be plotted to validate the solver performance. "
-                            "The ambient temperature, the site-2 capacity, the dispersion factor and the inside heat transfer coefficient are calibrated against that data (see the validation page). "
+                            "The measured outlet composition, thermocouple and outlet flow of Fig. 2 are included as experimental data. "
+                            "Every value is the paper's own (nothing is fitted to the data); the ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K). "
                             "This configuration tests the low flow rate condition (50 ccm/min) of three flow rates studied.";
     data.info.author = "Sam Affleck";
     
@@ -322,7 +392,7 @@ namespace adsim {
     AC.particle_diameter_ = 0.003;
     AC.eb_ = 0.456;
     AC.domain_.n_cells = 60;
-    AC.momentum_model_ = MomentumModel::Ergun; // Eq. A3 is the Blake-Kozeny law (constant 150), the viscous term of Ergun
+    AC.momentum_model_ = MomentumModel::BlakeKozeny; // Eq. A3
 
     auto& AC_ads = GetAdsorbent(ads_id);
     AC_ads.solid_density_ = kParticleDensity;
@@ -336,7 +406,7 @@ namespace adsim {
     data.bed.wall_.density_ = 2700;
     data.bed.wall_.thermal_conductivity_ = 205;
     data.bed.wall_.thickness_ = 3.25e-3;
-    data.bed.ambient_temperature_ = kAmbient; // calibrated; Table 1: T_a = 291.4 K
+    data.bed.ambient_temperature_ = kAmbient; // assumption (see kAmbient); Table 1: T_a = 291.4 K
     // Table 4, "tight thermal contact": the wall ends are held at T_a.
     auto wall_bc = std::make_unique<WallTemperatureBoundaryConditionFixed>();
     wall_bc->temperature_ = kAmbient;
@@ -353,17 +423,20 @@ namespace adsim {
     dsl_co2->params_["CarbonDioxide"].q2 = 20367;
     AddIsotherm({ "CarbonDioxide" }, ads_id, std::move(dsl_co2));
 
-    AddLinearDrivingForceModel_Haynes(ads_id, "CarbonDioxide", 3, 0.59);
+    AddLinearDrivingForceModel(ads_id, "CarbonDioxide", PaperLdf(50)); // Eqs. 6-7
     AddLinearDrivingForceModel(ads_id, "Helium", 0.0);
 
-    SetHOA(ads_id, "CarbonDioxide", kPaperHeat);
+    data.fluid.heat_of_adsorption_convention_ = HeatOfAdsorptionConvention::ISOSTERIC_RT_SENSIBLE; // Eq. A4
+    SetHOA(ads_id, "CarbonDioxide", kPaperInternalEnergy);
     SetHOA(ads_id, "Helium", 0.0);
 
     auto& layer = GetLayer(layer_id);
     auto disp = std::make_unique<DispersionModelConstant>();
     disp->dispersion_coefficient_ = PaperDispersion(50);
     layer.equations_.dispersion_model_ = std::move(disp);
-    layer.equations_.heat_dispersion_model_ = CreateAxialHeatDispersionModel(AxialHeatDispersionType::YAGI_AND_KUNII);
+    auto heat_disp = std::make_unique<HeatDispersionModelConstant>();
+    heat_disp->dispersion_coefficient_ = PaperAxialConductivity(50); // Eqs. 8-10
+    layer.equations_.heat_dispersion_model_ = std::move(heat_disp);
 
     AddConstantInternalHeatTransferCoefficientModel(kHin50, layer_id);
     auto ihtc = std::make_unique<ExternalHeatTransferModel_Holman>();
@@ -432,17 +505,17 @@ namespace adsim {
     // solver.PrintStatistics();
     SaveResultsAsExample("Ward2022_Q50ccm", solver);
 
-    ValidateWard(solver, "Q50ccm", 50, kTolY_50, kTolT_50, kTolT50_50);
+    ValidateWard(solver, "Q50ccm", 50, kTol50);
   }
 
   TEST_F(Ward2022Test, Q200ccm) {
     data.info.title = "Ward 2022 - 200 ccm Flow Rate";
     data.info.description = "CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a lab-scale test rig. "
                             "This is a binary CO2/He breakthrough simulation where the bed is initially saturated with helium and then fed with pure CO2. "
-                            "The adsorbent uses a dual-site Langmuir isotherm model and Haynes linear driving force model for mass transfer. "
+                            "The adsorbent uses the paper's dual-site Langmuir isotherm and its linear driving force coefficient (Eqs. 6-7). "
                             "The simulation includes coupled heat and mass transfer effects with wall heat transfer. "
-                            "Experimental breakthrough data is included and can be plotted to validate the solver performance. "
-                            "The ambient temperature, the site-2 capacity, the dispersion factor and the inside heat transfer coefficient are calibrated against that data (see the validation page). "
+                            "The measured outlet composition, thermocouple and outlet flow of Fig. 2 are included as experimental data. "
+                            "Every value is the paper's own (nothing is fitted to the data); the ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K). "
                             "This configuration tests the high flow rate condition (200 ccm/min) of three flow rates studied.";
     data.info.author = "Sam Affleck";
     
@@ -458,7 +531,7 @@ namespace adsim {
     AC.particle_diameter_ = 0.003;
     AC.eb_ = 0.456;
     AC.domain_.n_cells = 60;
-    AC.momentum_model_ = MomentumModel::Ergun; // Eq. A3 is the Blake-Kozeny law (constant 150), the viscous term of Ergun
+    AC.momentum_model_ = MomentumModel::BlakeKozeny; // Eq. A3
 
     auto& AC_ads = GetAdsorbent(ads_id);
     AC_ads.solid_density_ = kParticleDensity;
@@ -472,7 +545,7 @@ namespace adsim {
     data.bed.wall_.density_ = 2700;
     data.bed.wall_.thermal_conductivity_ = 205;
     data.bed.wall_.thickness_ = 3.25e-3;
-    data.bed.ambient_temperature_ = kAmbient; // calibrated; Table 1: T_a = 291.4 K
+    data.bed.ambient_temperature_ = kAmbient; // assumption (see kAmbient); Table 1: T_a = 291.4 K
     // Table 4, "tight thermal contact": the wall ends are held at T_a.
     auto wall_bc = std::make_unique<WallTemperatureBoundaryConditionFixed>();
     wall_bc->temperature_ = kAmbient;
@@ -489,17 +562,20 @@ namespace adsim {
     dsl_co2->params_["CarbonDioxide"].q2 = 20367;
     AddIsotherm({ "CarbonDioxide" }, ads_id, std::move(dsl_co2));
 
-    AddLinearDrivingForceModel_Haynes(ads_id, "CarbonDioxide", 3, 0.59);
+    AddLinearDrivingForceModel(ads_id, "CarbonDioxide", PaperLdf(200)); // Eqs. 6-7
     AddLinearDrivingForceModel(ads_id, "Helium", 0.0);
 
-    SetHOA(ads_id, "CarbonDioxide", kPaperHeat);
+    data.fluid.heat_of_adsorption_convention_ = HeatOfAdsorptionConvention::ISOSTERIC_RT_SENSIBLE; // Eq. A4
+    SetHOA(ads_id, "CarbonDioxide", kPaperInternalEnergy);
     SetHOA(ads_id, "Helium", 0.0);
 
     auto& layer = GetLayer(layer_id);
     auto disp = std::make_unique<DispersionModelConstant>();
     disp->dispersion_coefficient_ = PaperDispersion(200);
     layer.equations_.dispersion_model_ = std::move(disp);
-    layer.equations_.heat_dispersion_model_ = CreateAxialHeatDispersionModel(AxialHeatDispersionType::YAGI_AND_KUNII);
+    auto heat_disp = std::make_unique<HeatDispersionModelConstant>();
+    heat_disp->dispersion_coefficient_ = PaperAxialConductivity(200); // Eqs. 8-10
+    layer.equations_.heat_dispersion_model_ = std::move(heat_disp);
 
     AddConstantInternalHeatTransferCoefficientModel(kHin200, layer_id);
     auto ihtc = std::make_unique<ExternalHeatTransferModel_Holman>();
@@ -568,7 +644,7 @@ namespace adsim {
     // solver.PrintStatistics();
     SaveResultsAsExample("Ward2022_Q200ccm", solver);
 
-    ValidateWard(solver, "Q200ccm", 200, kTolY_200, kTolT_200, kTolT50_200);
+    ValidateWard(solver, "Q200ccm", 200, kTol200);
   }
 
   // Reproduces a suspected bug: the total CO2 accumulated in the bed should be
@@ -576,6 +652,14 @@ namespace adsim {
   // for both cases to reach equilibrium).  A left-shift in the breakthrough curve
   // when MTC is reduced suggests the equilibrium loading is being affected by the
   // MTC, which is physically incorrect.
+  TEST(Ward2022PaperValues, PaperValuesMatchTheirFormulas) {
+    for (int q : {50, 100, 200}) {
+      EXPECT_NEAR(PaperLdf(q), PaperLdfFormula(q), 5e-4 * PaperLdfFormula(q)) << q << " ccm";
+      EXPECT_NEAR(PaperAxialConductivity(q), PaperAxialConductivityFormula(q), 5e-4 * PaperAxialConductivityFormula(q))
+          << q << " ccm";
+    }
+  }
+
   TEST_F(Ward2022Test, MTC_Invariance) {
     // Helper that configures the Ward 2022 Q=80 ccm setup on 'data' with a
     // given CO2 mass transfer coefficient, runs the solver, and returns the

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 300" width="360" height="300" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" role="img">
+<title>Ward &amp; Pini (2022): published against simulated values</title>
+<text x="58" y="18" fill="#efefef" font-size="13" font-weight="600">Breakthrough and front times (6)</text>
+<circle cx="69" cy="37" r="4" fill="#338ced"/>
+<text x="86" y="41" fill="#9c9c9c" font-size="12">vs experiment</text>
+<circle cx="198.2" cy="37" r="4" fill="#e76624"/>
+<text x="215.2" y="41" fill="#9c9c9c" font-size="12">vs paper model</text>
+<line x1="58" y1="256" x2="261" y2="256" stroke="#33363d" stroke-width="1"/>
+<text x="52" y="260" fill="#9c9c9c" font-size="11" text-anchor="end">0</text>
+<line x1="58" y1="222.2" x2="261" y2="222.2" stroke="#33363d" stroke-width="1"/>
+<text x="52" y="226.2" fill="#9c9c9c" font-size="11" text-anchor="end">500</text>
+<line x1="58" y1="188.3" x2="261" y2="188.3" stroke="#33363d" stroke-width="1"/>
+<text x="52" y="192.3" fill="#9c9c9c" font-size="11" text-anchor="end">1000</text>
+<line x1="58" y1="154.5" x2="261" y2="154.5" stroke="#33363d" stroke-width="1"/>
+<text x="52" y="158.5" fill="#9c9c9c" font-size="11" text-anchor="end">1500</text>
+<line x1="58" y1="120.7" x2="261" y2="120.7" stroke="#33363d" stroke-width="1"/>
+<text x="52" y="124.7" fill="#9c9c9c" font-size="11" text-anchor="end">2000</text>
+<line x1="58" y1="86.8" x2="261" y2="86.8" stroke="#33363d" stroke-width="1"/>
+<text x="52" y="90.8" fill="#9c9c9c" font-size="11" text-anchor="end">2500</text>
+<line x1="58" y1="53" x2="261" y2="53" stroke="#33363d" stroke-width="1"/>
+<text x="52" y="57" fill="#9c9c9c" font-size="11" text-anchor="end">3000</text>
+<line x1="58" y1="256" x2="58" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="58" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">0</text>
+<line x1="91.8" y1="256" x2="91.8" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="91.8" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">500</text>
+<line x1="125.7" y1="256" x2="125.7" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="125.7" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">1000</text>
+<line x1="159.5" y1="256" x2="159.5" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="159.5" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">1500</text>
+<line x1="193.3" y1="256" x2="193.3" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="193.3" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">2000</text>
+<line x1="227.2" y1="256" x2="227.2" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="227.2" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">2500</text>
+<line x1="261" y1="256" x2="261" y2="260" stroke="#6b6f78" stroke-width="1"/>
+<text x="261" y="273" fill="#9c9c9c" font-size="11" text-anchor="middle">3000</text>
+<line x1="58" y1="256" x2="261" y2="256" stroke="#6b6f78" stroke-width="1"/>
+<text x="159.5" y="292" fill="#9c9c9c" font-size="12" text-anchor="middle">Published [s]</text>
+<text x="14" y="154.5" fill="#9c9c9c" font-size="12" text-anchor="middle" transform="rotate(-90 14 154.5)">Skarstrom [s]</text>
+<clipPath id="ward_2022-parity-dark-0"><rect x="58" y="53" width="203" height="203"/></clipPath>
+<g clip-path="url(#ward_2022-parity-dark-0)">
+<line x1="58" y1="256" x2="261" y2="53" stroke="#5c6068" stroke-width="1" stroke-dasharray="4 3"/>
+<circle cx="140.3" cy="169.6" r="3.5" fill="#338ced" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="96" cy="215.7" r="3.5" fill="#338ced" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="227.5" cy="78.5" r="3.5" fill="#338ced" stroke="#338ced" stroke-width="1.5"/>
+<circle cx="143.2" cy="169.6" r="3.5" fill="#e76624" stroke="#e76624" stroke-width="1.5"/>
+<circle cx="98" cy="215.7" r="3.5" fill="#e76624" stroke="#e76624" stroke-width="1.5"/>
+<circle cx="232.1" cy="78.5" r="3.5" fill="#e76624" stroke="#e76624" stroke-width="1.5"/>
+</g>
+</svg>

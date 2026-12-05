@@ -658,6 +658,9 @@ TEST_F(Dolat2025Test, Adsorption_380C) {
   report.CheckCurve("outlet CO2 vs experiment (filtered, Eq. 16)", r.filtered, exp, kAdsNrmseTol, "-",
                     "Zenodo 10.5281/zenodo.15678772, Adsorption_Data_delagged.xlsx", kFeedCO2,
                     "NRMSE over the feed mole fraction 0.122");
+  report.AddPanel("Outlet CO₂ in adsorption, 380 °C", "Time [s]", "CO₂ mole fraction [-]")
+    .Simulated("Simulated (filtered, Eq. 16)", r.filtered)
+    .Measured("Measured", exp);
   report.CheckCrossingTime("CO2 front time y = y_feed/2 vs experiment (filtered)", r.filtered, exp, 0.5 * kFeedCO2,
                            kAdsFrontTol, "Zenodo 10.5281/zenodo.15678772, Adsorption_Data_delagged.xlsx");
   report.Info("outlet CO2 NRMSE vs experiment without the analyser filter", nrmse_raw,
@@ -701,6 +704,9 @@ TEST_F(Dolat2025Test, Hydrogenation) {
                       "code-to-code: the purge coverage is uniform and follows a local ODE", r.theta_start, ode);
     const std::map<std::string, double> bounds = {{CH4, tol.ch4}, {H2O, tol.h2o}, {CO2, tol.co2}};
     const std::map<std::string, std::string> tag = {{CH4, "CH4"}, {H2O, "H2O"}, {CO2, "CO2"}};
+    const std::map<std::string, std::string> pretty = {{CH4, "CH₄"}, {H2O, "H₂O"}, {CO2, "CO₂"}};
+    validation::Panel& panel = report.AddPanel("Outlet gas in hydrogenation, " + label.substr(0, 3) + " °C", "Time [s]",
+                                               "Mole fraction [-]");
     for (const auto& c : {CH4, H2O, CO2}) {
       const std::string file = "hydrogenation_" + label + "_mole_fraction_" + tag.at(c) + ".csv";
       const auto exp = Clip(validation::LoadSeriesCsv(std::string(kData) + file), kTimeHydrogenation);
@@ -710,6 +716,8 @@ TEST_F(Dolat2025Test, Hydrogenation) {
       std::printf("[dolat_2025] %s %s: NRMSE %.4f (peak exp %.5f, sim %.5f; unfiltered NRMSE %.4f)\n", label.c_str(),
                   tag.at(c).c_str(), e, peak, validation::MaxValue(r.filtered.at(c)),
                   validation::CurveRMSE(r.raw.at(c), exp) / peak);
+      panel.Simulated("Simulated " + pretty.at(c), Clip(r.filtered.at(c), kTimeHydrogenation))
+        .Measured("Measured " + pretty.at(c), exp);
       report.CheckCurve("outlet " + tag.at(c) + " vs experiment (filtered, Eq. 16)", r.filtered.at(c), exp,
                         bounds.at(c), "-", "Zenodo 10.5281/zenodo.15678772, " + tag.at(c) + "-" + label.substr(0, 3) +
                                                ".xlsx",

@@ -444,6 +444,10 @@ namespace adsim {
   // checked where the suites save the decks (user_data_test.h). Runs every
   // deck (several minutes): in the slow tier. Bound = max(2 |measured|, 1e-5).
   // ADSIM_ENERGY_BALANCE_SURVEY=1 prints the measured values instead.
+  // Perez 2019, Streb 2021 and Ward 2022 re-measured 2026-12-05 with their
+  // re-built decks. The Perez decks now start from the rig's N2-saturated bed,
+  // so their first two cycles are a large transient (cycle-2 errors 4e-5 to
+  // 1.4e-3, against 4e-5 to 8e-5 from the feed-loaded start).
   namespace {
     struct DeckBound {
       const char* deck;
@@ -495,27 +499,27 @@ namespace adsim {
       {"Nguyen2023_Exp_X", -1.289e-04, 2.6e-04},
       {"Nguyen2024_A0", 1.283e-05, 2.6e-05},
       {"Nguyen2024_B0", -9.108e-05, 1.8e-04},
-      {"Perez2019_A", -4.027e-05, 8.1e-05},
-      {"Perez2019_B", -4.538e-05, 9.1e-05},
-      {"Perez2019_C1", -5.005e-05, 1.0e-04},
+      {"Perez2019_A", 4.268e-05, 8.6e-05},
+      {"Perez2019_B", -1.648e-04, 3.3e-04},
+      {"Perez2019_C1", -5.628e-04, 1.2e-03},
       {"Perez2019_CaseStudy_Base", -4.208e-05, 8.4e-05},
       {"Perez2019_CaseStudy_Base_LPP", -2.154e-05, 4.3e-05},
-      {"Perez2019_D1", -6.276e-05, 1.3e-04},
-      {"Perez2019_E", -7.755e-05, 1.6e-04},
-      {"Perez2019_F", -7.816e-05, 1.6e-04},
-      {"Streb2021_A1", -7.475e-07, 1.0e-05},
-      {"Streb2021_A2", 1.080e-05, 2.2e-05},
-      {"Streb2021_A3", 8.561e-11, 1.0e-05},
-      {"Streb2021_A4", 1.193e-05, 2.4e-05},
-      {"Streb2021_A5", 2.337e-05, 4.7e-05},
-      {"Streb2021_A6", 9.209e-06, 1.8e-05},
-      {"Streb2021_A7", 5.913e-06, 1.2e-05},
-      {"Streb2021_B1", 9.306e-06, 1.9e-05},
-      {"Streb2021_B2", 2.040e-05, 4.1e-05},
+      {"Perez2019_D1", -8.939e-04, 1.8e-03},
+      {"Perez2019_E", -1.310e-03, 2.7e-03},
+      {"Perez2019_F", -1.438e-03, 2.9e-03},
+      {"Streb2021_A1", -1.405e-06, 1.0e-05},
+      {"Streb2021_A2", 4.319e-06, 1.0e-05},
+      {"Streb2021_A3", -2.829e-10, 1.0e-05},
+      {"Streb2021_A4", -2.893e-06, 1.0e-05},
+      {"Streb2021_A5", 7.623e-07, 1.0e-05},
+      {"Streb2021_A6", 2.619e-06, 1.0e-05},
+      {"Streb2021_A7", 7.439e-07, 1.0e-05},
+      {"Streb2021_B1", 1.462e-06, 1.0e-05},
+      {"Streb2021_B2", -1.296e-05, 2.6e-05},
       {"Vysyaraju2024_PSA_exp1", 2.500e-03, 5.0e-03},
-      {"Ward2022_Q100ccm", 7.091e-07, 1.0e-05},
-      {"Ward2022_Q200ccm", 1.496e-08, 1.0e-05},
-      {"Ward2022_Q50ccm", 3.699e-04, 7.4e-04},
+      {"Ward2022_Q100ccm", 1.168e-07, 1.0e-05},
+      {"Ward2022_Q200ccm", 2.464e-07, 1.0e-05},
+      {"Ward2022_Q50ccm", 9.636e-05, 2.0e-04},
       {"Ward2024", -1.589e-04, 3.2e-04},
       {"WardPini2022_13X_PL003", -1.396e-02, 2.8e-02},
       {"WardPini2022_ZIF36FRL_PL007", -2.427e-03, 4.9e-03},

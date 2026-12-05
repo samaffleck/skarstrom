@@ -5,7 +5,10 @@ publication** and compares the result with the paper **quantitatively**: every
 case computes an explicit error metric against numbers transcribed from the
 paper or digitised from its figures, asserts it against a tolerance, and writes
 it to a machine-readable summary from which the docs page
-[`docs/validation.md`](../../../docs/validation.md) is generated.
+[`docs/validation.md`](../../../docs/validation.md) is generated. A case that
+compares curves also records them as figure panels, from which
+[`docs/validation-figures.md`](../../../docs/validation-figures.md) (the
+simulated curves next to the paper's figures) is generated.
 
 Every paper goes through the seven-step [validation protocol](#validation-protocol)
 below; a paper counts as validated only when all seven steps are done and
@@ -17,6 +20,7 @@ written down.
 papers/
 ├── papers.json               # citation / DOI / system for every folder (Crossref-checked)
 ├── validation_summary.json   # GENERATED: merged metrics of the last validation run
+├── validation_figures.json   # GENERATED: merged figure panels (simulated + reference curves)
 └── <author_year>/
     ├── <author_year>.cpp     # GoogleTest cases — one TEST_F per reproduced case
     ├── <author_year>.h       # (optional) paper fixture + shared setup helper
@@ -188,6 +192,29 @@ report.CheckCurve("outlet y_CO2", validation::FaceMoleFraction(solver, "CarbonDi
 - **Summary.** Each case writes `<paper>__<case>.json` into
   `$ADSIM_VALIDATION_DIR` (CMake points ctest at `<build>/validation`; without
   the variable, `./Results/validation`).
+- **Figures.** A case records the curves behind its metrics as figure panels,
+  drawn on the generated [Reproduced Figures](../../../docs/validation-figures.md)
+  page. Series with the same label share a colour; the kind sets the style
+  (Skarstrom solid line, experiment open circles, paper model dashed, other
+  reference dotted). A case with an RMSE or NRMSE metric must record a panel:
+  the generator fails otherwise.
+
+  ```cpp
+  report.AddPanel("Outlet CO₂ mole fraction", "Time [s]", "Mole fraction [-]")
+      .Simulated("CO₂", y_sim)
+      .Measured("CO₂", y_exp)
+      .PaperModel("CO₂", y_paper_model);
+  ```
+
+  The parity plots of the scalar comparisons (purity, recovery, productivity,
+  energy, front times) are drawn from the metrics; they need no code.
+
+  The page shows a paper only when its `papers.json` entry has a `showcase`
+  record: all seven protocol steps are done and nothing in its README is open,
+  or the owner accepts the items that remain open (Ward & Pini 2022, 2026-12).
+  A case fitted to the data it is shown against gets
+  `"showcase": {"basis": "calibrated", "note": "<which values were fitted>"}`,
+  and the page says so. Every other paper stays on the Validation page only.
 
 Regenerate the summary and the docs page after a run:
 
@@ -196,9 +223,13 @@ ctest --preset linux-release -R "(Arora2021|Casas2012|Ferre2026|Haghpanah2013|Ng
 python scripts/docs/gen_validation_page.py --merge build/linux-release/validation
 ```
 
-`python scripts/docs/gen_validation_page.py` (no arguments) re-renders the page
-from the committed `validation_summary.json` without re-running the tests, and
-`--check` (run by CI) fails if the page is out of date.
+`--merge` replaces every case that has a file in the directory and keeps all
+other committed cases, so one suite, or one test of it, can be re-run on its own
+(`ctest -R Ward2022`). A case that no test writes any more is removed with
+`--prune <paper>/<case>`. `python scripts/docs/gen_validation_page.py`
+(no arguments) re-renders the pages and the plots from the committed
+`validation_summary.json` and `validation_figures.json` without re-running the
+tests, and `--check` (run by CI) fails if a page or a plot is out of date.
 
 ## Copyrighted paper material is not kept in the repo
 

@@ -17,7 +17,7 @@
 
 Use the [web interface](https://www.skarstrom.co.uk/) to run the engine in your browser, with no install.
 
-[![The Skarstrom web interface: the simulation tree, plotter options and a simulated CO₂ breakthrough curve on CALF-20 against digitised points from Nguyen et al. (2022)](docs/assets/skarstrom-web.png)](https://www.skarstrom.co.uk/)
+[![The Skarstrom web interface: the simulation tree, the plotter options and the simulated outlet CO₂ and CH₄ mole fractions of a breakthrough experiment on zeolite 13X (Streb & Mazzotti 2021, experiment A3)](docs/assets/skarstrom-web.png)](https://www.skarstrom.co.uk/)
 
 Or point your agent (e.g. Claude or Codex) at this repository. An example prompt:
 
@@ -52,6 +52,19 @@ Cycle optimisation and parameter fitting are important design tasks that require
 | [4-step VSA, 15 % CO₂ / N₂ on Mg-MOF-74 (`Ward2024`), finer grid](https://github.com/samaffleck/skarstrom/blob/main/examples/decks/Ward2024.json) | 90 | 52 | 14.6 s |
 
 *CSS is reached when every component's mass balance over a cycle closes within 0.5 %. Median of 3 runs on one core of an Apple M4, Release build; reproduce with `python scripts/benchmark_css.py`.*
+
+## Validation
+
+Skarstrom is checked against published experiments by automated tests: each test runs a bundled deck, compares it with the paper's measured data and fails if the agreement gets worse. The figure below is drawn from those tests, so it always shows the current engine.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-validation-dark.svg">
+  <img src="docs/assets/readme-validation.svg" alt="Streb and Mazzotti (2021), experiment A4: simulated outlet CO2 and CH4 mole fractions and five centre-line thermocouple temperatures against the measured points" width="720">
+</picture>
+
+*Streb & Mazzotti (2021), experiment A4: an equimolar CO₂/CH₄ feed at 10 bar and 40 cm³/s through a 1.2 m column of zeolite 13X, initially full of helium. Lines: Skarstrom; circles: the measured outlet composition and the five centre-line thermocouples, digitised from the paper's Fig. 7. The kinetics, the wall heat transfer and the sampling-line volume are fitted on a different experiment (A3) and the feed flow on A4's own CO₂ front; nothing else is fitted. The CH₄ front, with its roll-up above the feed composition, arrives 2.0 % after the measured one (outlet NRMSE 2.2 % for CO₂ and 4.0 % for CH₄); the thermocouples are within 10.5 K RMSE, since a 1D model cannot capture the slower cooling on the column's centre line ([details](core/test/papers/streb_2021/README.md)).*
+
+The [validation pages](https://samaffleck.github.io/skarstrom/validation/) list every paper case, its metrics and its open questions.
 
 ## Documentation
 

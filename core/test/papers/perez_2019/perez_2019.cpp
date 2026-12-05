@@ -1,5 +1,6 @@
 // STL includes
 #define _USE_MATH_DEFINES
+#include <cctype>
 #include <cmath>
 #include <filesystem>
 #include <cstdlib>
@@ -43,16 +44,20 @@ namespace adsim {
     const std::map<std::string, PerezTol> kPerezTol = {
       // Decks on the paper's model forms (WP10 audit, 2026-10-31): two-term
       // evacuation exponential, wall ends at T_a, Blake-Kozeny / Ergun,
-      // capacity-factor LDF. Measured at the CSS of the state-test rule, from a
-      // feed-loaded bed, with WENO on 80 cells (grid-converged; README.md "Grid" has the upwind
+      // capacity-factor LDF. Measured at the CSS of the state-test rule, with WENO on 80 cells (grid-converged; README.md "Grid" has the upwind
       // 30-cell errors these bounds were set from before). Gas held in the bed
       // voids only, as in SI Eqs. S1, S2, S6 (README.md "Gas holdup").
-      { "ConfigA",  { 0.3, 1.5, 0.3, 0.43 } },  // measured 0.149, 1.443, 0.251, 0.143 pp
-      { "ConfigB",  { 0.9, 0.3, 1.8, 4.3 } },  // measured 0.861, 0.235, 1.761, 2.065 pp
-      { "ConfigC1", { 0.4, 2.9, 5.1, 9.7 } },  // measured 0.325, 2.209, 5.025, 5.809 pp
-      { "ConfigD1", { 3.9, 4.5, 2.7, 3.7 } },  // measured 3.016, 3.385, 2.016, 2.685 pp
-      { "ConfigE",  { 2.1, 3.2, 4.3, 4.0 } },  // measured 1.250, 2.216, 3.150, 2.816 pp
-      { "ConfigF",  { 2.6, 2.6, 4.4, 3.8 } },  // measured 0.916, 1.606, 3.116, 2.606 pp
+      // Re-measured 2026-12-05 from the rig's N2-saturated start with the
+      // measured adsorption pressures (95.3 kPa 4-step, 98.6 kPa LPP; README
+      // "Cycle profiles"; before: feed-loaded at 100 kPa, 2026-12-02 at 298 K);
+      // bounds = the larger of measured x 1.1 and measured + 0.1 pp, rounded up
+      // (headroom for platform differences at CSS).
+      { "ConfigA", { 0.42, 1.1, 0.19, 0.47 } },  // measured 0.320, 0.935, 0.080, 0.365 pp
+      { "ConfigB", { 0.75, 0.58, 1.8, 3.1 } },  // measured 0.647, 0.473, 1.547, 2.773 pp
+      { "ConfigC1", { 0.16, 3.6, 5.2, 7.6 } },  // measured 0.054, 3.222, 4.646, 6.822 pp
+      { "ConfigD1", { 3.1, 2.8, 2.0, 2.1 } },  // measured 2.793, 2.520, 1.793, 1.820 pp
+      { "ConfigE", { 0.8, 1.3, 2.9, 2.0 } },  // measured 0.695, 1.177, 2.595, 1.777 pp
+      { "ConfigF", { 0.35, 0.66, 2.2, 1.8 } },  // measured 0.242, 0.554, 1.958, 1.554 pp
     };
 
     // Evacuation-profile split (weight of the slow term) used by the decks: 0.5.
@@ -84,11 +89,180 @@ namespace adsim {
                 << std::endl;
     }
 
-    void ValidatePerez(const std::string& id, double purity, double recovery) {
+    // ---- Cycle profiles against the measured symbols of Figs. 6 (C1) and 7 (D1)
+    // (core/data/perez_2019/README.md). The decks start, as the experiments did,
+    // from a bed full of N2, so the whole purity and thermocouple histories are
+    // compared.
+    struct PerezProfileSpec {
+      std::string fig;               // "Fig. 6" or "Fig. 7"
+      std::string dir;               // e.g. "data/perez_2019/C1/fig6"
+      std::vector<int> cycle_order;  // the deck's steps in the order of Fig. 6c / 7c
+      std::vector<int> feed_steps;   // adsorption (product end), in order
+      int blowdown_step;             // product end
+      int evacuation_step;           // feed end
+      // Regression bounds (measured error rounded up): pressure RMSE [kPa],
+      // outlet y_CO2 NRMSE of adsorption + blowdown and of evacuation (by the
+      // feed y), outlet-flow NRMSE (by the feed flow), thermocouple RMSE [K].
+      double tol_p, tol_y_ab, tol_y_ev, tol_flow, tol_T;
+    };
+
+    validation::Series Shifted(validation::Series s, double offset) {
+      if (s.t.empty()) return s;
+      const double t0 = s.t.front();
+      for (double& t : s.t) t = t - t0 + offset;
+      return s;
+    }
+
+    void Append(validation::Series& a, const validation::Series& b) {
+      for (size_t i = 0; i < b.t.size(); ++i) {
+        if (!a.t.empty() && b.t[i] <= a.t.back()) continue;
+        a.t.push_back(b.t[i]);
+        a.y.push_back(b.y[i]);
+      }
+    }
+
+    // Outlet molar flow [mol/s] of one face as L/min at 1 bar and 25 C (the
+    // paper prints "LPM" without a reference state; an assumption).
+    validation::Series OutletFlowLpm(const CoupledSolver& solver, int cycle, int step, bool top) {
+      validation::Series s = validation::FaceVariable(solver, VariableType::MOLAR_FLOW_RATE, cycle, step, top);
+      const double lpm_per_mol_s = 8.314462618 * 298.15 / 1e5 * 1000.0 * 60.0;
+      for (double& v : s.y) v = std::abs(v) * lpm_per_mol_s;
+      return s;
+    }
+
+    void RecordPerezProfiles(const CoupledSolver& solver, const UserData& data, validation::CaseReport& report,
+                             const PerezProfileSpec& spec) {
+      using namespace validation;
+      const EquationLog& log = solver.GetLog();
+      const auto& cycles = log.sys_data.cycle_index_set_;
+      if (cycles.empty()) return;
+      const int last = *cycles.rbegin();
+      const auto& layer = data.bed.layers_.layers_.front();
+      const double L = layer.domain_.length;
+      const int n = layer.domain_.n_cells;
+      const double y_feed = 0.15;
+      const std::string src = spec.fig + " (measured symbols, digitised)";
+
+      // (a) CO2 purity of the evacuation product per cycle (KPI history).
+      Series purity;
+      for (const auto& [c, recs] : solver.GetKPIHistory().Records())
+        for (const auto& r : recs)
+          if (r.component == "CarbonDioxide" && std::isfinite(r.purity)) {
+            purity.t.push_back(c + 1.0);
+            purity.y.push_back(100.0 * r.purity);
+          }
+      report.AddPanel(spec.fig + "a: CO₂ purity by cycle", "Cycle", "Purity [%]")
+          .Simulated("Purity", purity)
+          .Measured("Purity", LoadSeriesCsv(spec.dir + "a_CO2_purity_vs_cycle.csv"));
+
+      // (b) The thermocouples over the whole run (every cycle is logged).
+      Panel tc_panel{spec.fig + "b: thermocouples", "Time [s]", "Temperature [°C]", {}, {}};
+      double ss = 0.0;
+      size_t npts = 0;
+      const std::vector<std::pair<std::string, double>> tcs = {{"T1", 0.08}, {"T2", 0.15}, {"T3", 0.27}};
+      for (const auto& [name, z] : tcs) {
+        Series T;
+        for (int c : cycles)
+          for (int st = 0; st < static_cast<int>(data.cycle.step_list_.size()); ++st)
+            Append(T, CellVariableAt(solver, VariableType::TEMPERATURE, z, L, n, c, st));
+        for (double& v : T.y) v -= 273.15;
+        const Series exp = LoadSeriesCsv(spec.dir + "b_temperature_" + name + ".csv");
+        size_t k = 0;
+        const double rmse = CurveRMSE(T, exp, &k);
+        if (k > 0 && std::isfinite(rmse)) { ss += rmse * rmse * k; npts += k; }
+        const std::string label = name + ", z = " + std::to_string(static_cast<int>(std::lround(z * 100))) + " cm";
+        tc_panel.Simulated(label, T).Measured(label, exp);
+      }
+      report.CheckError("thermocouples T1-T3 vs experiment (pooled)", npts ? std::sqrt(ss / npts) : std::nan(""),
+                        "rmse", spec.tol_T, "K", src,
+                        "RMSE pooled over " + std::to_string(npts) +
+                            " points over the whole run, both from a bed full of N2");
+      Panel& tc = report.AddPanel(tc_panel.title, tc_panel.x_label, tc_panel.y_label);
+      tc.series = tc_panel.series;
+
+      // (c) Pressure over one cycle at CSS, mid-column, in the figure's step order.
+      Series p;
+      double offset = 0.0;
+      for (int st : spec.cycle_order) {
+        const Series part = Shifted(CellVariableAt(solver, VariableType::PRESSURE, 0.5 * L, L, n, last, st), offset);
+        if (part.t.empty()) continue;
+        Append(p, part);
+        offset = part.t.back();
+      }
+      for (double& v : p.y) v *= 1e-3;
+      const Series p_exp = LoadSeriesCsv(spec.dir + "c_pressure.csv");
+      report.CheckCurve("pressure over one cycle vs experiment", p, p_exp, spec.tol_p, "kPa", src, 0.0,
+                        "column pressure at mid-length; the transducer position is not printed");
+      report.AddPanel(spec.fig + "c: pressure over one cycle (CSS)", "Time in cycle [s]", "Pressure [kPa]")
+          .Simulated("Pressure", p).Measured("Pressure", p_exp);
+
+      // (d)-(f) Outlet flow and CO2 mole fraction of the adsorption, blowdown
+      // and evacuation steps, time from the start of each step.
+      Series y_ads, f_ads;
+      double off = 0.0;
+      for (int st : spec.feed_steps) {
+        const Series ys = Shifted(FaceMoleFraction(solver, "CarbonDioxide", last, st, true), off);
+        const Series fs = Shifted(OutletFlowLpm(solver, last, st, true), off);
+        Append(y_ads, ys);
+        Append(f_ads, fs);
+        if (!ys.t.empty()) off = ys.t.back();
+      }
+      const Series y_bd = Shifted(FaceMoleFraction(solver, "CarbonDioxide", last, spec.blowdown_step, true), 0.0);
+      const Series f_bd = Shifted(OutletFlowLpm(solver, last, spec.blowdown_step, true), 0.0);
+      const Series y_ev = Shifted(FaceMoleFraction(solver, "CarbonDioxide", last, spec.evacuation_step, false), 0.0);
+      const Series f_ev = Shifted(OutletFlowLpm(solver, last, spec.evacuation_step, false), 0.0);
+      const char* tags[] = {"d_adsorption", "e_blowdown", "f_evacuation"};
+      const Series* ys[] = {&y_ads, &y_bd, &y_ev};
+      const Series* fs[] = {&f_ads, &f_bd, &f_ev};
+      const char* names[] = {"Adsorption", "Blowdown", "Evacuation"};
+      Panel flow_panel{spec.fig + "d-f: outlet flow", "Time from step start [s]", "Flow [L/min, 1 bar, 25 °C]", {}, {}};
+      Panel y_ab{spec.fig + "d-e: outlet CO₂, adsorption and blowdown", "Time from step start [s]", "Mole fraction [-]", {}, {}};
+      Panel y_e{spec.fig + "f: outlet CO₂, evacuation", "Time from step start [s]", "Mole fraction [-]", {}, {}};
+      const double feed_lpm = f_ads.empty() ? 1.0 : MaxValue(LoadSeriesCsv(spec.dir + "d_adsorption_outlet_flow.csv"));
+      for (int i = 0; i < 3; ++i) {
+        const Series y_exp = LoadSeriesCsv(spec.dir + tags[i] + "_outlet_y_CO2.csv");
+        const Series f_exp = LoadSeriesCsv(spec.dir + tags[i] + "_outlet_flow.csv");
+        const std::string q = std::string(names[i]);
+        std::string lower = q;
+        lower[0] = static_cast<char>(std::tolower(lower[0]));
+        report.CheckCurve("outlet y_CO2, " + lower + " vs experiment", *ys[i], y_exp, i == 2 ? spec.tol_y_ev : spec.tol_y_ab,
+                          "-", src, y_feed);
+        report.CheckCurve("outlet flow, " + lower + " vs experiment", *fs[i], f_exp, spec.tol_flow, "L/min", src, feed_lpm,
+                          "flow at 1 bar and 25 C (the paper's reference state is not printed); normalised by the measured "
+                          "adsorption-outlet maximum");
+        flow_panel.Simulated(q, *fs[i]).Measured(q, f_exp);
+        (i == 2 ? y_e : y_ab).Simulated(q, *ys[i]).Measured(q, y_exp);
+      }
+      for (const Panel* pp : {&flow_panel, &y_ab, &y_e}) {
+        Panel& out = report.AddPanel(pp->title, pp->x_label, pp->y_label);
+        out.series = pp->series;
+      }
+    }
+
+    // Bounds = measured error x 1.1, rounded up (2026-11-30): pressure RMSE,
+    // y_CO2 NRMSE adsorption/blowdown (the larger), evacuation, flow NRMSE (the
+    // largest of the three steps), pooled thermocouple RMSE.
+    // C1 measured (2026-12-05: N2-saturated start, 95.3 kPa adsorption, 298 K
+    //   ambient): 2.45 kPa; 0.081 / 0.396; 0.062; 0.038 / 0.904 / 0.091; 7.08 K.
+    // D1 measured (98.6 kPa): 5.96 kPa; 0.090 / 0.111; 0.167; 0.244 / 0.731 /
+    //   0.107; 5.06 K.
+    // The thermocouple RMSE now covers the start-up from N2 (README "Cycle
+    // profiles"): the simulated CO2 front reaches the thermocouples later than
+    // the rig's (C1 T1 peak at 1540 s against 1332 s, D1 at 5566 s against
+    // 2708 s), with a C1 peak of 62 C against 38 C.
+    const PerezProfileSpec kPerezC1Profiles{"Fig. 6", "data/perez_2019/C1/fig6", {3, 0, 1, 2}, {0}, 1, 2,
+                                            2.7, 0.44, 0.068, 1.0, 7.8};
+    const PerezProfileSpec kPerezD1Profiles{"Fig. 7", "data/perez_2019/D1/fig7", {0, 1, 2, 3, 4}, {0, 1}, 2, 3,
+                                            6.6, 0.13, 0.19, 0.81, 5.6};
+
+    void ValidatePerez(const std::string& id, double purity, double recovery,
+                       const CoupledSolver* solver = nullptr, const UserData* data = nullptr,
+                       const PerezProfileSpec* profiles = nullptr) {
       if (EvacuationWeightOverridden()) return;
       using namespace validation;
       const auto& tol = kPerezTol.at(id);
       CaseReport report("perez_2019", id);
+      if (solver && data && profiles) RecordPerezProfiles(*solver, *data, report, *profiles);
       report.CheckAbs("CO2 purity vs experiment", purity, Reference("perez_2019", id, "CO2_purity_exp"), tol.pu_exp);
       report.CheckAbs("CO2 recovery vs experiment", recovery, Reference("perez_2019", id, "CO2_recovery_exp"), tol.re_exp);
       report.CheckAbs("CO2 purity vs paper model", purity, Reference("perez_2019", id, "CO2_purity_model"), tol.pu_model);
@@ -104,7 +278,7 @@ namespace adsim {
 
     // The paper's stopping protocol (Sect. 3): each species' balance within 1 %
     // over 5 consecutive cycles, with no test of the bed state, from the same
-    // feed-loaded start. Report only: it re-runs the LPP deck under that rule and
+    // N2-saturated start. Report only: it re-runs the LPP deck under that rule and
     // prints the stop cycle and the KPIs next to the CSS result and Table 3 (no
     // assertion; see README.md "Paper protocol"). Run after the deck is saved:
     // it changes the deck's CSS settings.
@@ -165,7 +339,7 @@ namespace adsim {
 
     const std::string CO2 = "CarbonDioxide";
     const std::string N2 = "Nitrogen";
-    SetUpPerez2019();
+    SetUpPerez2019(kAdsorptionPressure4Step);
 
     const std::string feed = "Feed";
     const std::string blowdown = "Blowdown";
@@ -178,7 +352,7 @@ namespace adsim {
 
     const double feed_vel = interstitial_feed_vel * 0.41;
     const double feed_temp = 298;
-    const double ambient_pressure = 1.0e5;
+    const double ambient_pressure = kAdsorptionPressure4Step;
     const std::unordered_map<std::string, double> inlet_mf = { {CO2, 0.15}, {N2, 0.85} };
 
     // FEED
@@ -287,7 +461,7 @@ namespace adsim {
 
     const std::string CO2 = "CarbonDioxide";
     const std::string N2 = "Nitrogen";
-    SetUpPerez2019();
+    SetUpPerez2019(kAdsorptionPressureLpp);
 
     const double feed1_time = press_time;                 // ADS during the other column's LPP
     const double feed2_time = feed_time - press_time;     // remainder of the adsorption step
@@ -304,7 +478,7 @@ namespace adsim {
 
     const double feed_vel = interstitial_feed_vel * 0.41;
     const double feed_temp = 298;
-    const double ambient_pressure = 1.0e5;
+    const double ambient_pressure = kAdsorptionPressureLpp;
     const double ambient_valve_cv = 10.0;
     const std::unordered_map<std::string, double> inlet_mf = { {CO2, 0.15}, {N2, 0.85} };
 
@@ -395,10 +569,11 @@ namespace adsim {
     step_press.bottom_boundary_condition_ = std::move(press_closed);
 
     // Run to CSS, min 5 cycles. The CO2 inventory of these light-product
-    // pressurisation cycles settles slowly: from the feed-loaded start the CSS
-    // rule stops after 207 (E) and 517 (F) cycles with WENO on 80 cells (from a
-    // clean bed: 690 and 2276, at the same CSS); the cap is about 30 % above.
-    ConfigureCycle(save_name == "Perez2019_F" ? 680 : 270);
+    // pressurisation cycles settles slowly: from the N2-saturated start the CSS
+    // rule stops after 461 (E) and 1015 (F) cycles with WENO on 80 cells (from a
+    // feed-loaded bed, the decks' start until 2026-12-05: 207 and 517, at the
+    // same CSS); the cap is about 30 % above.
+    ConfigureCycle(save_name == "Perez2019_F" ? 1320 : 600);
     data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
     data.settings.css.min_cycles_ = 5;
     // KPI: CO2 fed in Feed1(0), Feed2(1) @ bottom; product = Evacuation(3) @ bottom. The
@@ -696,7 +871,7 @@ namespace adsim {
     const std::string N2 = "Nitrogen";
     const std::string z13X = "13X";
     
-    SetUpPerez2019();
+    SetUpPerez2019(kAdsorptionPressureLpp);
 
     // Cycle
     const double press_time = 27.5; // [s]
@@ -721,7 +896,7 @@ namespace adsim {
     const double interstitial_feed_vel = 0.08;
     const double feed_vel = interstitial_feed_vel * 0.41;
     const double feed_temp = 298;
-    const double ambient_pressure = 1.0e5;
+    const double ambient_pressure = kAdsorptionPressureLpp;
     const double ambient_valve_cv = 10.0;
     const std::unordered_map<std::string, double> inlet_mf = {
       {CO2, 0.15 },
@@ -790,7 +965,7 @@ namespace adsim {
 
     // ==== PRESSURISATION ====
     auto rep_stream = CreatePressureInletBoundary(
-      CreateLinearBoundaryValue(0.03e5, 101325, press_time),
+      CreateLinearBoundaryValue(0.03e5, ambient_pressure, press_time),
       { 
         { CO2, 0.0 },
         { N2, 1.0 } 
@@ -850,9 +1025,10 @@ namespace adsim {
     step_press.bottom_boundary_condition_ = std::move(press_closed);
 
     // CONFIGURE CYCLE — run to cyclic steady state (Perez 2019: <1% component mass-balance
-    // error for 5 consecutive cycles). Minimum 5 cycles, cap 250: from the feed-loaded
-    // start with WENO on 80 cells the CSS rule stops after 94 cycles.
-    ConfigureCycle(250);
+    // error for 5 consecutive cycles). Minimum 5 cycles, cap 260: from the N2-saturated
+    // start with WENO on 80 cells the CSS rule stops after 196 cycles (94 from a
+    // feed-loaded bed).
+    ConfigureCycle(260);
     data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
     data.settings.css.min_cycles_ = 5;
 
@@ -861,6 +1037,10 @@ namespace adsim {
 
     data.settings.max_step = 2.0;
 
+    // Keep every cycle in the log for the thermocouple histories of the
+    // figure (restored before the deck is saved).
+    const int kept_cycles = data.settings.max_cycles_to_keep_;
+    data.settings.max_cycles_to_keep_ = 1000;
     CoupledSolver solver{data};
 
     std::string error{};
@@ -904,12 +1084,14 @@ namespace adsim {
       std::cout << "\n[KPI] Perez 2019 ConfigD1 | cycles run = " << (last_cycle + 1)
                 << " | CO2 purity = " << purity << " % (paper 96.1) | CO2 recovery = "
                 << recovery << " % (paper 86.8)\n" << std::endl;
-      ValidatePerez("ConfigD1", purity, recovery);
+      // Fig. 7c starts at the LPP donor part of the feed: Feed1(0), Feed2(1), Blowdown(2), Evacuation(3), Pressurisation(4).
+      ValidatePerez("ConfigD1", purity, recovery, &solver, &data, &kPerezD1Profiles);
       PrintAttribution("ConfigD1", kpi, last_cycle + 1, purity, recovery);
       css_purity = purity; css_recovery = recovery; css_cycles = last_cycle + 1;
     }
 
     if (!EvacuationWeightOverridden()) {
+      data.settings.max_cycles_to_keep_ = kept_cycles;
       SaveResultsAsExample("Perez2019_D1", solver);
     }
     if (!EvacuationWeightOverridden()) {
@@ -931,7 +1113,7 @@ namespace adsim {
     const std::string N2 = "Nitrogen";
     const std::string z13X = "13X";
     
-    SetUpPerez2019();
+    SetUpPerez2019(kAdsorptionPressure4Step);
 
     // Cycle
     const double feed_time = 114; // [s]
@@ -952,7 +1134,7 @@ namespace adsim {
     const double interstitial_feed_vel = 0.078;
     const double feed_vel = interstitial_feed_vel * 0.41;
     const double feed_temp = 298;
-    const double ambient_pressure = 1.0e5;
+    const double ambient_pressure = kAdsorptionPressure4Step;
     const double bd_pressure = 0.107e5;
     const double evac_pressure = 0.032e5;
     const std::unordered_map<std::string, double> inlet_mf = {
@@ -1039,6 +1221,10 @@ namespace adsim {
 
     data.settings.max_step = 2.0;
 
+    // Keep every cycle in the log for the thermocouple histories of the
+    // figure (restored before the deck is saved).
+    const int kept_cycles = data.settings.max_cycles_to_keep_;
+    data.settings.max_cycles_to_keep_ = 1000;
     CoupledSolver solver{data};
 
     std::string error{};
@@ -1075,11 +1261,13 @@ namespace adsim {
       std::cout << "\n[KPI] Perez 2019 ConfigC1 | cycles run = " << (last_cycle + 1)
                 << " | CO2 purity = " << purity << " % (paper 83.4) | CO2 recovery = "
                 << recovery << " % (paper 68.2)\n" << std::endl;
-      ValidatePerez("ConfigC1", purity, recovery);
+      // Fig. 6c starts at the pressurisation: Pressurisation(3), Feed(0), Blowdown(1), Evacuation(2).
+      ValidatePerez("ConfigC1", purity, recovery, &solver, &data, &kPerezC1Profiles);
       PrintAttribution("ConfigC1", kpi, last_cycle + 1, purity, recovery);
     }
 
     if (!EvacuationWeightOverridden()) {
+      data.settings.max_cycles_to_keep_ = kept_cycles;
       SaveResultsAsExample("Perez2019_C1", solver);
     }
   }

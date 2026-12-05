@@ -180,12 +180,19 @@ namespace adsim {
     // adsorb take no gas-side term and this heat is the whole source.
     // See HeatOfAdsorptionConvention in fluid.h. Shared by the energy
     // residuals and the logged component energy source so the two agree.
+    // ISOSTERIC_RT_SENSIBLE gives dH + R*T + (Cpg_m - Cpa)*T (Ward & Pini
+    // 2022, Eq. A4), with Cpg_m the molar heat capacity of the local gas
+    // mixture.
     // Cpa and Cpf are the component's adsorbed-phase and fluid-phase molar
-    // heat capacities at T; only INTERNAL_ENERGY reads them.
-    inline double AdsorptionHeat(double dH, double Cpa, double Cpf, double T, HeatOfAdsorptionConvention convention) {
+    // heat capacities at T; INTERNAL_ENERGY reads Cpa and Cpf,
+    // ISOSTERIC_RT_SENSIBLE reads Cpa and Cpg_molar.
+    inline double AdsorptionHeat(double dH, double Cpa, double Cpf, double T, HeatOfAdsorptionConvention convention,
+                                 double Cpg_molar = 0.0) {
       switch (convention) {
         case HeatOfAdsorptionConvention::INTERNAL_ENERGY: return dH + (Cpf - Cpa) * T;
         case HeatOfAdsorptionConvention::ISOSTERIC_RT: return dH + constants::kIdealGasConstant * T;
+        case HeatOfAdsorptionConvention::ISOSTERIC_RT_SENSIBLE:
+          return dH + constants::kIdealGasConstant * T + (Cpg_molar - Cpa) * T;
         case HeatOfAdsorptionConvention::ISOSTERIC: break;
       }
       return dH;
@@ -581,6 +588,7 @@ namespace adsim {
 
     // heat = dH (ISOSTERIC) or dH + (Cpf - Cpa)*T (INTERNAL_ENERGY); see AdsorptionHeat.
     const HeatOfAdsorptionConvention hoa_convention = fluid.heat_of_adsorption_convention_;
+    const auto& Mr = state.molar_mass.var;  // [kg/mol]; Cpg * Mr is the molar gas heat capacity
     const bool internal_energy = hoa_convention == HeatOfAdsorptionConvention::INTERNAL_ENERGY;
 
     // Manufactured energy source [W/m3] (verification hook).
@@ -625,7 +633,8 @@ namespace adsim {
       for (const auto& ca : cell_ads[i]) {
         for (const auto& t : state.GetEnergyTerms(ca.id)) {
           const double Cpf = internal_energy ? fluid.FluidMolarHeatCapacity(*t.component, T[i]) : 0.0;
-          const double heat = AdsorptionHeat((*t.heat_of_adsorption)[i], t.HeatCapacity(T[i]), Cpf, T[i], hoa_convention);
+          const double heat = AdsorptionHeat((*t.heat_of_adsorption)[i], t.HeatCapacity(T[i]), Cpf, T[i], hoa_convention,
+                                             Cpg[i] * Mr[i]);
           Se += heat * ca.bulk_density * (*t.loading_rate)[i];
         }
       }
@@ -882,7 +891,8 @@ namespace adsim {
           const double Cpa = t.HeatCapacity(Ts[i]);
           ads_heat_cap += ca.bulk_density * Cpa * (*t.loading)[i];
           const double Cpf = internal_energy ? fluid.FluidMolarHeatCapacity(*t.component, Ts[i]) : 0.0;
-          const double heat = AdsorptionHeat((*t.heat_of_adsorption)[i], Cpa, Cpf, Ts[i], hoa_convention);
+          const double heat = AdsorptionHeat((*t.heat_of_adsorption)[i], Cpa, Cpf, Ts[i], hoa_convention,
+                                             state.heat_capacity.var[i] * state.molar_mass.var[i]);
           Se += heat * ca.bulk_density * (*t.loading_rate)[i];
         }
       }
@@ -2724,6 +2734,9 @@ namespace adsim {
     const auto& fluid = udata->fluid;
     const HeatOfAdsorptionConvention hoa_convention = fluid.heat_of_adsorption_convention_;
     const bool internal_energy = hoa_convention == HeatOfAdsorptionConvention::INTERNAL_ENERGY;
+    const bool needs_cpa = internal_energy || hoa_convention == HeatOfAdsorptionConvention::ISOSTERIC_RT_SENSIBLE;
+    const auto& Cpg = state.heat_capacity.var;
+    const auto& Mr = state.molar_mass.var;
     const auto& T_ads =
       (udata->bed.equations_.thermal_equilibrium_mode_ == ThermalEquilibriumMode::NON_LOCAL)
         ? state.solid_temperature.var
@@ -2752,9 +2765,9 @@ namespace adsim {
       double s = 0.0;
       for (const auto& ca : cell_ads[n]) {
         const Term& t = term_of(ca.id);
-        const double Cpa = internal_energy ? fluid.AdsorbedPhaseHeatCapacity(component, T_ads[n]) : 0.0;
+        const double Cpa = needs_cpa ? fluid.AdsorbedPhaseHeatCapacity(component, T_ads[n]) : 0.0;
         const double Cpf = internal_energy ? fluid.FluidMolarHeatCapacity(component, T_ads[n]) : 0.0;
-        const double heat = AdsorptionHeat((*t.dH)[n], Cpa, Cpf, T_ads[n], hoa_convention);
+        const double heat = AdsorptionHeat((*t.dH)[n], Cpa, Cpf, T_ads[n], hoa_convention, Cpg[n] * Mr[n]);
         s += heat * ca.bulk_density * (*t.ddt_q)[n];
       }
       Sei[n] = s;
