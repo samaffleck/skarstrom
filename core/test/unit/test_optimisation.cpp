@@ -142,7 +142,9 @@ TEST(OptimizationCostFunctionTest, KPIIndicesAreStable) {
   static_assert(static_cast<int>(KPIVariableType::BED_VOLUMES_TREATED) == 8 &&
                 static_cast<int>(KPIVariableType::CARBON_USE_RATE) == 11 &&
                 static_cast<int>(KPIVariableType::ELECTRICAL_ENERGY) == 4);
-  static_assert(std::size(kKPITypeList) == 18 && std::size(kKPIVariableTypeList) == 12);
+  static_assert(static_cast<int>(KPIType::COST_PER_KG_LIFE) == 18 &&
+                static_cast<int>(KPIType::COST_PER_KG_LIFE_UNDISCOUNTED) == 19);
+  static_assert(std::size(kKPITypeList) == 20 && std::size(kKPIVariableTypeList) == 12);
   EXPECT_EQ(kKPITypeList[static_cast<int>(KPIType::THERMAL_ENERGY)], "Thermal Energy");
   EXPECT_EQ(GetKPIUnits(KPIVariableType::COOLING_DUTY), "[J/kg]");
   EXPECT_EQ(GetKPIUnits(KPIVariableType::CARBON_USE_RATE), "[kg/m3]");

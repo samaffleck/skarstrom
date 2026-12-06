@@ -1606,13 +1606,13 @@ class CostData(_Node):
     discount_rate = Real()
     """Discount rate [-]."""
     electricity_cost_per_kWh = Real()
-    """Electricity cost per kWh [GBP]."""
+    """Electricity cost per kWh [currency]."""
     maintenance_fraction = Real()
     """Maintenance cost per year as a fraction of the CAPEX [-]."""
     overhead_fraction = Real()
     """Overhead cost per year as a fraction of the CAPEX [-]."""
     labour_cost_per_year = Real()
-    """Labour cost per year [GBP]."""
+    """Labour cost per year [currency]."""
     adsorbent_replacement_years = Real()
     """Years between full adsorbent replacements [-]."""
 
@@ -2945,13 +2945,14 @@ class LifetimeResult:
     * ``kpis``: the lifetime totals (``productivity_life`` [kg/(kg s)],
       ``energy_per_kg_life`` and ``thermal_per_kg_life`` [J/kg],
       ``product_kg``, ``sorbent_used_kg``, ``replacements``,
-      ``mean_capacity_at_replacement``; ``"<component>.<name>"`` per tracked
-      component).
+      ``mean_capacity_at_replacement``, the lifetime cost ``cost_per_kg_life``
+      (discounted levelised) and ``cost_per_kg_life_undiscounted`` [currency/kg];
+      ``"<component>.<name>"`` per tracked component; NaN when undefined).
 
     DataFrames (need pandas): ``activity`` (rows: the epoch boundaries in
     years, columns: (target, cell); with ``target=`` one target's cells),
-    ``yearly`` (one row per year: product, energy and replacements, mean
-    activity per target) and ``epoch_table``. :meth:`as_dict` and
+    ``yearly`` (one row per year: product, energy, cost and replacements, the
+    cumulative cost per kg, mean activity per target) and ``epoch_table``. :meth:`as_dict` and
     :meth:`to_json` give the results file of ``skarstrom lifetime --out``.
     """
 
@@ -3017,8 +3018,11 @@ class LifetimeResult:
     @property
     def yearly(self):
         """One row per year of operation: ``operating_years``, per tracked
-        component ``product_kg``, ``electrical_J`` and ``thermal_J`` (columns
-        ``"<name>"`` for the first component and ``"<component>.<name>"``),
+        component ``product_kg``, ``electrical_J``, ``thermal_J``, the plant
+        ``cost`` of the year [currency] and the cumulative cost per kg over years
+        1..y, ``cost_per_kg_cumulative`` (discounted) and
+        ``cost_per_kg_cumulative_undiscounted`` [currency/kg] (columns ``"<name>"``
+        for the first component and ``"<component>.<name>"``),
         ``replacements`` and the time-weighted bed-mean activity per target
         (``"activity:<target>"``)."""
         import pandas as pd
@@ -3026,8 +3030,9 @@ class LifetimeResult:
         y = self._yearly
         data: Dict[str, Any] = {"operating_years": list(y["operating_years"])}
         for i, c in enumerate(self.components):
-            for name in ("product_kg", "electrical_J", "thermal_J"):
-                values = list(y[name].get(c, []))
+            for name in ("product_kg", "electrical_J", "thermal_J", "cost", "cost_per_kg_cumulative",
+                         "cost_per_kg_cumulative_undiscounted"):
+                values = list(y.get(name, {}).get(c, []))
                 data[f"{c}.{name}"] = values
                 if i == 0:
                     data[name] = values

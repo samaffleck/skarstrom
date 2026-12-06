@@ -139,7 +139,8 @@ def _print_table(rows: List[List[str]], header: List[str], out=None) -> None:
 # (scripts read them) and new KPIs are appended.
 def _kpi_columns(display_only: bool, reaction: bool = False) -> List[Tuple[str, str]]:
     return [(k["key"], f"{k['short_label']} [{k['unit']}]") for k in manifests.kpi_manifest()
-            if not k["per_step"] and not k["diagnostic"] and k.get("reaction", False) == reaction
+            if not k["per_step"] and not k["diagnostic"] and not k.get("lifetime", False)
+            and k.get("reaction", False) == reaction
             and (k["display"] or not display_only)]
 
 
@@ -889,7 +890,8 @@ def cmd_lifetime(args: argparse.Namespace) -> int:
         print(f"{args.deck}: {life.status} ({life.message})")
         print(f"  rule {st['rule']}, horizon {st['plant_life_years']:g} years, integrator {st['integrator']}")
         for k in ("productivity_life", "energy_per_kg_life", "thermal_per_kg_life", "product_kg",
-                  "sorbent_used_kg", "replacements", "mean_capacity_at_replacement"):
+                  "sorbent_used_kg", "replacements", "mean_capacity_at_replacement", "cost_per_kg_life",
+                  "cost_per_kg_life_undiscounted"):
             if k in life.kpis:
                 print(f"  {k:30s} {life.kpis[k]:.6g}")
         stats = life.stats
