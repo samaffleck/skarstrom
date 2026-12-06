@@ -40,6 +40,18 @@ The cost is minimised: ``+weight * KPI`` for :func:`minimise` terms,
 constraint. A candidate whose run fails, or whose KPI is undefined, costs
 1e10.
 
+A lifetime KPI as an objective or constraint (``cost_per_kg_life``,
+``ncrc_life``, ...; :data:`LIFETIME_KPIS`) makes every candidate a lifetime
+run (``Simulation.run_lifetime``), cold at its start; per-cycle KPI terms of
+the same problem read the first epoch (the fresh sorbent), and the optimum's
+:class:`~skarstrom.model.LifetimeResult` is ``result.lifetime``::
+
+    result = opt.optimise(sim, {"variable[T_cool_end]": (313.15, 363.15)},
+                          objectives=[opt.minimise("CarbonDioxide", "cost_per_kg_life")],
+                          lifetime={"replacement": "interval", "max_activity_change": 0.05},
+                          evaluations=12)
+    result.lifetime.yearly
+
 For a loop of your own (SciPy, Optuna, an ask/tell front end), use
 :class:`StateCache` and :func:`run_warm` directly::
 
@@ -63,6 +75,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from . import Simulation
 
 __all__ = [
+    "LIFETIME_KPIS",
     "Bounds",
     "Constraint",
     "Objective",
@@ -79,8 +92,15 @@ __all__ = [
     "run_warm",
 ]
 
+# The lifetime KPIs (LifetimeResult.kpis): a term on one makes every candidate a lifetime run.
+LIFETIME_KPIS = ("cost_per_kg_life", "cost_per_kg_life_undiscounted", "net_removed_kg_life",
+                 "net_removal_efficiency_life", "ncrc_life", "ncrc_life_undiscounted")
 KPIS = ("purity", "recovery", "productivity_mass", "productivity_volume", "energy_consumption",
-        "electrical_energy", "production_rate", "thermal_energy", "cooling_duty")
+        "electrical_energy", "production_rate", "thermal_energy", "cooling_duty", "net_removal_efficiency",
+        "net_removal_rate", "ncrc") + LIFETIME_KPIS
+# The lifetime options: run options (as Simulation.run_lifetime) and deck settings (lifetime.<key>).
+_LIFETIME_RUN_OPTIONS = ("replacement", "integrator", "fixed_cycles", "reuse_lives", "max_epochs")
+_LIFETIME_SETTINGS = ("max_activity_change", "capacity_threshold", "max_epoch_years")
 # The KPIs of a step reference "step[<ID or name>]": the pressure the step ends at [Pa].
 STEP_KPIS = ("end_pressure_bottom", "end_pressure_top", "end_pressure_min", "end_pressure_mean",
              "end_pressure_max")
@@ -183,9 +203,11 @@ def _nan(x: Any) -> Any:
 class OptimisationResult:
     """The outcome of :func:`optimise`."""
 
-    def __init__(self, paths: List[str], raw: Dict[str, Any], assign: Optional[Dict[str, str]] = None) -> None:
+    def __init__(self, paths: List[str], raw: Dict[str, Any], assign: Optional[Dict[str, str]] = None,
+                 positions: Sequence[float] = ()) -> None:
         self.paths = paths
         self.raw = raw
+        self._positions = list(positions)
         #: The dependent values written for every candidate: path -> expression.
         self.assign: Dict[str, str] = dict(assign or {})
         #: The optimum: decision variable (path or call-level name) -> value (SI units).
@@ -215,6 +237,14 @@ class OptimisationResult:
         if 0 <= self.best_index < len(self.evaluations):
             return self.evaluations[self.best_index]
         return None
+
+    @property
+    def lifetime(self):
+        """With lifetime objectives: the optimum's lifetime run (a
+        :class:`~skarstrom.model.LifetimeResult`); None otherwise."""
+        best = self._optimum()
+        raw = best.get("lifetime") if best is not None else None
+        return _lifetime_result(raw, self._positions)
 
     @property
     def assigned(self) -> Dict[str, float]:
@@ -265,6 +295,14 @@ def _is_name(path: str) -> bool:
     return bool(_NAME.match(path))
 
 
+def _lifetime_result(raw: Optional[Mapping[str, Any]], positions: Sequence[float]):
+    if raw is None:
+        return None
+    from .model import LifetimeResult
+
+    return LifetimeResult(raw, positions)
+
+
 def _setting_text(value: Any) -> str:
     if units.is_quantity(value):
         return f"{float(value.magnitude)!r} [{value.units:~}]"
@@ -301,7 +339,8 @@ def _bound(sim: "Simulation", path: str, value: Any) -> float:
 
 def _prepare(sim: "Simulation", variables: Mapping[str, Any], objectives: Sequence[Objective],
              constraints: Sequence[Constraint], settings: Optional[Mapping[str, Any]],
-             assign: Optional[Mapping[str, Any]], seeds: Optional[Sequence[Any]], options: Dict[str, Any]):
+             assign: Optional[Mapping[str, Any]], seeds: Optional[Sequence[Any]], options: Dict[str, Any],
+             lifetime: Optional[Mapping[str, Any]] = None):
     """The arguments of _core.optimise / optimise_front."""
     if not variables:
         raise ValueError("an optimisation needs at least one variable")
@@ -334,7 +373,17 @@ def _prepare(sim: "Simulation", variables: Mapping[str, Any], objectives: Sequen
         seed_list.append([_bound(sim, p, v) for p, v in zip(paths, values)])
     assign_text = {path: _setting_text(value) for path, value in (assign or {}).items()}
     options = dict(options)
-    options["settings"] = {path: _setting_text(value) for path, value in (settings or {}).items()}
+    settings = dict(settings or {})
+    if lifetime:
+        unknown = [k for k in lifetime if k not in _LIFETIME_RUN_OPTIONS + _LIFETIME_SETTINGS]
+        if unknown:
+            raise ValueError(f"unknown lifetime option {', '.join(map(repr, unknown))} "
+                             f"({', '.join(_LIFETIME_RUN_OPTIONS + _LIFETIME_SETTINGS)})")
+        options["lifetime"] = {k: v for k, v in lifetime.items() if k in _LIFETIME_RUN_OPTIONS}
+        for k in _LIFETIME_SETTINGS:
+            if k in lifetime and lifetime[k] is not None:
+                settings[f"lifetime.{k}"] = lifetime[k]
+    options["settings"] = {path: _setting_text(value) for path, value in settings.items()}
     options["assign"] = assign_text
     options["seeds"] = seed_list
     objs = [{"component": o.component, "kpi": o.kpi, "direction": o.direction, "weight": o.weight} for o in objectives]
@@ -359,6 +408,7 @@ def optimise(
     progress: Optional[Callable[[Dict[str, Any]], Any]] = None,
     assign: Optional[Mapping[str, Any]] = None,
     seeds: Optional[Sequence[Any]] = None,
+    lifetime: Optional[Mapping[str, Any]] = None,
 ) -> OptimisationResult:
     """Minimise the cost of ``objectives`` and ``constraints`` over ``variables``.
 
@@ -386,14 +436,28 @@ def optimise(
     search builds on them and they count towards ``evaluations``. ``sim`` is
     not changed (see :meth:`OptimisationResult.apply`). Ctrl-C stops the
     search.
+
+    A lifetime KPI (:data:`LIFETIME_KPIS`) in an objective or constraint makes
+    every candidate a lifetime run, cold at its start (no warm-start cache
+    across candidates and no cold re-run); per-cycle KPI terms then read the
+    first epoch's CSS (the fresh sorbent), and :attr:`OptimisationResult.lifetime`
+    is the optimum's run. ``lifetime`` gives its options: ``replacement``
+    (``"interval"``, ``"threshold"`` or ``"none"``), ``integrator``,
+    ``fixed_cycles``, ``reuse_lives``, ``max_epochs`` (as
+    ``Simulation.run_lifetime``) and the deck settings ``max_activity_change``,
+    ``capacity_threshold`` and ``max_epoch_years`` (``lifetime.<name>``); the
+    deck's ``Lifetime`` block by default. ``cost.adsorbent_replacement_years``
+    (interval rule) and ``lifetime.capacity_threshold`` (threshold rule) can
+    then be decision variables. A lifetime run is tens of CSS solves: keep
+    ``evaluations`` small.
     """
     paths, var_list, objs, cons, options, assign_text = _prepare(
         sim, variables, objectives, constraints, settings, assign, seeds,
         {"evaluations": int(evaluations), "init_samples": int(init_samples), "warm_start": bool(warm_start),
          "rerun_cold": bool(rerun_cold), "require_css": bool(require_css), "cycles": cycles,
-         "cache_capacity": int(cache_capacity)})
+         "cache_capacity": int(cache_capacity)}, lifetime)
     raw = _core.optimise(sim.to_json(), var_list, objs, cons, options, progress)
-    return OptimisationResult(paths, raw, assign_text)
+    return OptimisationResult(paths, raw, assign_text, sim._sim.positions)
 
 
 def _objective_label(o: Objective) -> str:
@@ -404,9 +468,10 @@ class ParetoResult:
     """The outcome of :func:`pareto`: the non-dominated set of a multi-objective search."""
 
     def __init__(self, paths: List[str], objectives: Sequence[Objective], raw: Dict[str, Any],
-                 assign: Optional[Dict[str, str]] = None) -> None:
+                 assign: Optional[Dict[str, str]] = None, positions: Sequence[float] = ()) -> None:
         self.paths = paths
         self.raw = raw
+        self._positions = list(positions)
         self.assign: Dict[str, str] = dict(assign or {})
         #: The objective terms, in the order of each point's ``objectives``.
         self.objectives: List[Objective] = list(objectives)
@@ -424,8 +489,10 @@ class ParetoResult:
     @property
     def front(self) -> List[Dict[str, Any]]:
         """The front: one dict per point with ``index``, ``x`` {variable: value}, ``assigned``
-        {path: value}, ``objectives`` {label: KPI value}, ``kpis`` and ``cold`` (its cold re-run, or
-        None). With ``rerun_cold`` the objectives and KPIs are the cold re-run's."""
+        {path: value}, ``objectives`` {label: KPI value}, ``kpis``, ``cold`` (its cold re-run, or
+        None) and ``lifetime`` (with lifetime objectives, its
+        :class:`~skarstrom.model.LifetimeResult`; else None). With ``rerun_cold`` the objectives
+        and KPIs are the cold re-run's."""
         out = []
         for k, i in enumerate(self.front_indices):
             e = self.evaluations[i]
@@ -434,7 +501,8 @@ class ParetoResult:
             out.append({"index": i, "x": dict(zip(self.paths, e["x"])),
                         "assigned": {p: _nan(v) for p, v in zip(self.assign, e["assigned"])},
                         "objectives": {lab: _nan(v) for lab, v in zip(self.labels, src["objectives"])},
-                        "kpis": src["kpis"], "cold": cold})
+                        "kpis": src["kpis"], "cold": cold,
+                        "lifetime": _lifetime_result(e.get("lifetime"), self._positions)})
         return out
 
     def apply(self, sim: "Simulation", point: int = 0) -> None:
@@ -505,6 +573,7 @@ def pareto(
     progress: Optional[Callable[[Dict[str, Any]], Any]] = None,
     assign: Optional[Mapping[str, Any]] = None,
     random_seed: int = 1,
+    lifetime: Optional[Mapping[str, Any]] = None,
 ) -> ParetoResult:
     """Search ``variables`` for the trade-off between two or more ``objectives``.
 
@@ -522,7 +591,8 @@ def pareto(
     the search, ``evaluations`` runs in all. ``rerun_cold`` re-runs every front
     point from the deck's initial conditions (one run each) and reports those
     values. ``random_seed`` fixes the weights and the start design. The other
-    arguments are those of :func:`optimise`.
+    arguments are those of :func:`optimise`, ``lifetime`` included (lifetime
+    objectives: no cold re-runs; each front point keeps its lifetime run).
     """
     if len(objectives) < 2:
         raise ValueError("a multi-objective search needs two or more objectives (use optimise for one)")
@@ -530,6 +600,6 @@ def pareto(
         sim, variables, objectives, constraints, settings, assign, seeds,
         {"evaluations": int(evaluations), "init_samples": int(init_samples), "warm_start": bool(warm_start),
          "rerun_cold": bool(rerun_cold), "require_css": bool(require_css), "cycles": cycles,
-         "cache_capacity": int(cache_capacity), "random_seed": int(random_seed)})
+         "cache_capacity": int(cache_capacity), "random_seed": int(random_seed)}, lifetime)
     raw = _core.optimise_front(sim.to_json(), var_list, objs, cons, options, progress)
-    return ParetoResult(paths, objectives, raw, assign_text)
+    return ParetoResult(paths, objectives, raw, assign_text, sim._sim.positions)

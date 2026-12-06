@@ -70,6 +70,15 @@ namespace adsim {
                                     KPIType::NET_REMOVAL_EFFICIENCY, KPIType::NET_REMOVAL_RATE,
                                     KPIType::NCRC};
 
+    constexpr KPIType kLifetimeKPIs[] = {KPIType::COST_PER_KG_LIFE,      KPIType::COST_PER_KG_LIFE_UNDISCOUNTED,
+                                         KPIType::NET_REMOVED_KG_LIFE,   KPIType::NET_REMOVAL_EFFICIENCY_LIFE,
+                                         KPIType::NCRC_LIFE,             KPIType::NCRC_LIFE_UNDISCOUNTED};
+
+    // The decision variables a lifetime run uses (not model values; see
+    // CheckOptimization).
+    constexpr const char* kReplacementIntervalPath = "cost.adsorbent_replacement_years";
+    constexpr const char* kCapacityThresholdPath = "lifetime.capacity_threshold";
+
     // A candidate's deck: the call-level variables are added as user variables
     // holding their values (first, so the settings and assignments may use
     // them), then the settings are written, the registry variables are set
@@ -170,11 +179,65 @@ namespace adsim {
       return x;
     }
 
+    // A candidate set up in `sim`, evaluated by a lifetime run (lifetime
+    // objectives): the lifetime KPIs from LifetimeResult::kpis, the per-cycle
+    // KPIs from the first epoch's CSS (the fresh sorbent).
+    OptimizationEvaluation EvaluateLifetime(Simulation& sim, OptimizationEvaluation ev,
+                                            const OptimizationCostFunction& cost,
+                                            const SimulationOptimizerSettings& settings) {
+      if (settings.cycles > 0) sim.Data().cycle.number_of_cycles_ = settings.cycles;
+      auto result = std::make_shared<LifetimeResult>();
+      {
+        Lifetime life(sim, settings.lifetime);
+        if (life.Start()) {
+          while (life.Advance(200) == RunStatus::Running) {
+            if (settings.cancel && settings.cancel()) {
+              life.Stop();
+              break;
+            }
+          }
+        }
+        *result = life.Result();
+      }
+      const LifetimeResult& r = *result;
+      ev.status = r.status;
+      ev.message = r.message;
+      ev.css_reached = !r.epochs.empty();
+      for (const auto& e : r.epochs) ev.css_reached = ev.css_reached && e.css_reached;
+      ev.cycles_run = r.css_cycles;
+      ev.wall_time_s = r.wall_time_s;
+      ev.lifetime = result;
+      ev.accepted = r.Ok() && (!settings.require_css || ev.css_reached);
+      if (r.Ok() && settings.require_css && !ev.css_reached)
+        ev.message = "a CSS solve of the lifetime run did not reach cyclic steady state";
+      if (!ev.accepted) return ev;
+
+      const std::vector<KPIRecord> no_records;
+      const std::vector<KPIRecord>& records = r.epochs.empty() ? no_records : r.epochs.front().kpis;
+      for (const std::string& component : cost.GetReferencedComponents()) {
+        auto& values = ev.kpis[component];
+        for (KPIType t : kRunKPIs) values[t] = kNaN;
+        for (const auto& k : records) {
+          if (k.component != component) continue;
+          for (KPIType t : kRunKPIs) values[t] = KPIValue(k, t);
+          break;
+        }
+        for (KPIType t : kLifetimeKPIs) {
+          const auto it = r.kpis.find(component + "." + std::string(LifetimeKPIKey(t)));
+          values[t] = it == r.kpis.end() ? kNaN : it->second;
+        }
+      }
+      ev.cost = cost.ComputeCost(ev.kpis);
+      ev.objectives = cost.ObjectiveValues(ev.kpis);
+      ev.violation = cost.Violation(ev.kpis);
+      return ev;
+    }
+
     // x: the candidate's values; u: its search coordinates (the cache key).
     OptimizationEvaluation Evaluate(const std::string& deck_json, const std::vector<OptimizationVariable>& variables,
                                     const std::vector<double>& x, const std::vector<double>& u,
                                     const OptimizationCostFunction& cost, const SimulationOptimizerSettings& settings,
-                                    CycleStateCache* cache, int index) {
+                                    CycleStateCache* cache, int index, bool lifetime) {
       OptimizationEvaluation ev;
       ev.index = index;
       ev.x = x;
@@ -188,6 +251,8 @@ namespace adsim {
         ev.message = e.what();
         return ev;
       }
+
+      if (lifetime) return EvaluateLifetime(sim, std::move(ev), cost, settings);
 
       RunOptions options;
       if (settings.cycles > 0) options.cycles = settings.cycles;
@@ -244,8 +309,21 @@ namespace adsim {
     return true;
   }
 
+  bool IsLifetimeOptimization(const OptimizationCostFunction& cost) {
+    for (const auto& [id, term] : cost.GetObjectives()) {
+      (void)id;
+      if (IsLifetimeKPIType(term.type)) return true;
+    }
+    for (const auto& [id, term] : cost.GetConstraints()) {
+      (void)id;
+      if (IsLifetimeKPIType(term.type)) return true;
+    }
+    return false;
+  }
+
   void CheckOptimization(const std::string& deck_json, const std::vector<OptimizationVariable>& variables,
                          const OptimizationCostFunction& cost, const SimulationOptimizerSettings& settings) {
+    const bool lifetime = IsLifetimeOptimization(cost);
     if (variables.empty()) throw std::invalid_argument("an optimisation needs at least one variable");
     if (cost.GetObjectives().empty()) throw std::invalid_argument("an optimisation needs at least one objective");
     if (settings.n_init_samples + settings.n_iterations < 1)
@@ -285,8 +363,35 @@ namespace adsim {
       } else {
         Parameter* p = registry.Find(v.path);
         if (!p) throw std::invalid_argument("variable '" + v.path + "': no such parameter in the deck");
-        if (!p->Info().tunable) throw std::invalid_argument("variable '" + v.path + "' is not a tunable parameter");
         const std::string& path = p->Info().path;
+        // The replacement interval is a cost setting, a decision variable of
+        // a lifetime run only.
+        const bool interval = path == kReplacementIntervalPath;
+        const bool threshold = path == kCapacityThresholdPath;
+        if (!p->Info().tunable && !(lifetime && interval))
+          throw std::invalid_argument("variable '" + v.path + "' is not a tunable parameter" +
+                                      (interval ? ": the replacement interval is a decision variable only with a "
+                                                  "lifetime objective or constraint"
+                                                : ""));
+        if (threshold && !lifetime)
+          throw std::invalid_argument("variable '" + v.path +
+                                      "' only affects a lifetime run: add a lifetime objective or constraint");
+        if (lifetime && (interval || threshold)) {
+          const LifetimeReplacementRule rule =
+              settings.lifetime.replacement_rule.value_or(sim.Data().lifetime.replacement_rule);
+          const LifetimeReplacementRule needs =
+              interval ? LifetimeReplacementRule::Interval : LifetimeReplacementRule::Threshold;
+          if (rule != needs)
+            throw std::invalid_argument(std::string("variable '") + v.path + "' applies to the '" +
+                                        LifetimeReplacementRuleName(needs) +
+                                        "' replacement rule, but the lifetime runs use the '" +
+                                        LifetimeReplacementRuleName(rule) +
+                                        "' rule (lifetime.replacement_rule or the lifetime replacement option)");
+          if (threshold && !(v.lower > 0.0 && v.upper < 1.0))
+            throw std::invalid_argument("variable '" + v.path + "' needs bounds in (0, 1)");
+          if (interval && !(v.lower > 0.0))
+            throw std::invalid_argument("variable '" + v.path + "' needs a lower bound > 0");
+        }
         for (const auto& s : seen)
           if (s == path) throw std::invalid_argument("variable '" + v.path + "' is listed twice");
         seen.push_back(path);
@@ -327,10 +432,10 @@ namespace adsim {
       if (type == KPIType::LCOC) {
         throw std::invalid_argument("the levelised cost (LCOC) is not available to OptimizeSimulation");
       }
-      if (IsLifetimeKPIType(type)) {
-        throw std::invalid_argument(std::string("the lifetime KPI '") +
-                                    std::string(kKPITypeList[static_cast<int>(type)]) +
-                                    "' needs a lifetime run and is not available to OptimizeSimulation");
+      if (lifetime && IsStepReference(component)) {
+        throw std::invalid_argument("'" + component +
+                                    "': step-end pressure terms are not available with lifetime objectives or "
+                                    "constraints");
       }
       if (IsStepReference(component) != IsStepKPIType(type)) {
         throw std::invalid_argument(IsStepReference(component)
@@ -370,6 +475,10 @@ namespace adsim {
                                                   const SimulationOptimizerSettings& settings) {
     CheckOptimization(deck_json, variables, cost, settings);
     SimulationOptimizationResult result;
+    // Lifetime objectives: every candidate is a cold lifetime run, and only
+    // the best one's LifetimeResult is kept (keep: its evaluation index).
+    const bool lifetime = IsLifetimeOptimization(cost);
+    int keep = -1;
 
     // The search runs in the variables' search coordinates (log10 for a
     // log_scale variable); the cache is keyed by them too.
@@ -379,7 +488,8 @@ namespace adsim {
       upper.push_back(ToSearch(v, v.upper));
     }
     std::unique_ptr<CycleStateCache> cache;
-    if (settings.warm_start) cache = std::make_unique<CycleStateCache>(lower, upper, settings.cache_capacity);
+    if (settings.warm_start && !lifetime)
+      cache = std::make_unique<CycleStateCache>(lower, upper, settings.cache_capacity);
 
     OptimizerSettings search;
     search.n_init_samples = settings.n_init_samples;
@@ -396,9 +506,17 @@ namespace adsim {
         ev.message = "optimisation cancelled";
       } else {
         ev = Evaluate(deck_json, variables, x, u, cost, settings, cache.get(),
-                      static_cast<int>(result.evaluations.size()));
+                      static_cast<int>(result.evaluations.size()), lifetime);
         if (ev.status == RunStatus::Cancelled) result.cancelled = true;
         if (settings.on_evaluation) settings.on_evaluation(ev);
+      }
+      if (ev.lifetime) {
+        if (keep < 0 || ev.cost < result.evaluations[static_cast<size_t>(keep)].cost) {
+          if (keep >= 0) result.evaluations[static_cast<size_t>(keep)].lifetime.reset();
+          keep = ev.index;
+        } else {
+          ev.lifetime.reset();
+        }
       }
       result.evaluations.push_back(ev);
       return ev.cost;
@@ -448,8 +566,25 @@ namespace adsim {
     }
     result.cost = result.search_cost;
 
+    if (lifetime) {
+      // No cold re-run: every candidate's lifetime run started cold. The
+      // optimum's LifetimeResult is the kept one; should the search report
+      // another evaluation of equal cost, its run is repeated.
+      if (result.best_index >= 0) {
+        OptimizationEvaluation& best = result.evaluations[static_cast<size_t>(result.best_index)];
+        if (!best.lifetime && best.accepted && !result.cancelled) {
+          const OptimizationEvaluation again =
+              Evaluate(deck_json, variables, best.x, u_best, cost, settings, nullptr, best.index, true);
+          if (again.status == RunStatus::Cancelled) result.cancelled = true;
+          else best.lifetime = again.lifetime;
+        }
+        result.lifetime = best.lifetime;
+      }
+      return result;
+    }
+
     if (settings.rerun_cold && !result.cancelled) {
-      result.cold = Evaluate(deck_json, variables, result.x, u_best, cost, settings, nullptr, -1);
+      result.cold = Evaluate(deck_json, variables, result.x, u_best, cost, settings, nullptr, -1, false);
       result.rerun_cold = true;
       result.cost = result.cold.cost;
       if (result.cold.status == RunStatus::Cancelled) result.cancelled = true;
@@ -467,6 +602,7 @@ namespace adsim {
       throw std::invalid_argument("a multi-objective search needs two or more objectives");
     SimulationParetoResult result;
     result.objectives = cost.OrderedObjectives();
+    const bool lifetime = IsLifetimeOptimization(cost);
 
     std::vector<double> lower, upper;
     for (const auto& v : variables) {
@@ -474,12 +610,13 @@ namespace adsim {
       upper.push_back(ToSearch(v, v.upper));
     }
     std::unique_ptr<CycleStateCache> cache;
-    if (settings.warm_start) cache = std::make_unique<CycleStateCache>(lower, upper, settings.cache_capacity);
+    if (settings.warm_start && !lifetime)
+      cache = std::make_unique<CycleStateCache>(lower, upper, settings.cache_capacity);
 
     auto evaluate = [&](const std::vector<double>& u) -> ParetoPoint {
       const std::vector<double> x = Values(variables, u);
       OptimizationEvaluation ev = Evaluate(deck_json, variables, x, u, cost, settings, cache.get(),
-                                           static_cast<int>(result.evaluations.size()));
+                                           static_cast<int>(result.evaluations.size()), lifetime);
       if (ev.status == RunStatus::Cancelled) result.cancelled = true;
       if (settings.on_evaluation) settings.on_evaluation(ev);
       ParetoPoint p;
@@ -510,13 +647,23 @@ namespace adsim {
     std::stable_sort(front.begin(), front.end(), [&](size_t a, size_t b) { return points[a].f[0] < points[b].f[0]; });
     for (size_t i : front) result.front.push_back(static_cast<int>(i));
 
+    if (lifetime) {
+      // Keep the front points' lifetime runs only; no cold re-runs (every
+      // lifetime run started cold).
+      std::vector<bool> on_front(result.evaluations.size(), false);
+      for (int i : result.front) on_front[static_cast<size_t>(i)] = true;
+      for (size_t i = 0; i < result.evaluations.size(); ++i)
+        if (!on_front[i]) result.evaluations[i].lifetime.reset();
+      return result;
+    }
+
     if (settings.rerun_front_cold && !result.cancelled) {
       result.rerun_cold = true;
       for (int i : result.front) {
         const auto& ev = result.evaluations[static_cast<size_t>(i)];
         std::vector<double> u(ev.x.size());
         for (size_t k = 0; k < u.size(); ++k) u[k] = ToSearch(variables[k], ev.x[k]);
-        OptimizationEvaluation cold = Evaluate(deck_json, variables, ev.x, u, cost, settings, nullptr, -1);
+        OptimizationEvaluation cold = Evaluate(deck_json, variables, ev.x, u, cost, settings, nullptr, -1, false);
         if (settings.on_evaluation) settings.on_evaluation(cold);
         const bool stop = cold.status == RunStatus::Cancelled;
         result.cold.push_back(std::move(cold));

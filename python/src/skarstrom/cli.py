@@ -744,6 +744,8 @@ def _optimisation_json(result: "opt.OptimisationResult") -> dict:
             "cost": _num(result.cost), "search_cost": _num(result.search_cost), "best_index": result.best_index,
             "kpis": {c: {k: _num(v) for k, v in vals.items()} for c, vals in result.kpis.items()},
             "assign": result.assign, "cancelled": result.cancelled,
+            "lifetime_kpis": ({k: _num(v) for k, v in result.lifetime.kpis.items()}
+                              if result.lifetime is not None else None),
             "cold": ev(result.cold) if result.cold is not None else None,
             "evaluations": [ev(e) for e in result.evaluations]}
 
@@ -829,17 +831,19 @@ def cmd_optimise(args: argparse.Namespace) -> int:
         print(f"\r  {label}: cost {_fmt(e['cost'])}", end="", file=sys.stderr, flush=True)
 
     seeds = [_parse_seed_point(t, list(variables)) for t in args.seed_point or []] or None
+    lifetime = {"replacement": args.replacement} if args.replacement else None
     try:
         if args.front:
             front = opt.pareto(sim, variables, objectives, constraints, evaluations=args.evaluations,
                                init_samples=args.init_samples, seeds=seeds, warm_start=not args.no_warm_start,
                                rerun_cold=args.rerun_cold, require_css=args.require_css, cycles=args.cycles,
-                               settings=settings, assign=assign, progress=progress, random_seed=args.random_seed)
+                               settings=settings, assign=assign, progress=progress, random_seed=args.random_seed,
+                               lifetime=lifetime)
             return _report_front(args, sim, front)
         result = opt.optimise(sim, variables, objectives, constraints, evaluations=args.evaluations,
                               init_samples=args.init_samples, warm_start=not args.no_warm_start,
                               rerun_cold=not args.no_rerun_cold, require_css=args.require_css, cycles=args.cycles,
-                              settings=settings, assign=assign, progress=progress, seeds=seeds)
+                              settings=settings, assign=assign, progress=progress, seeds=seeds, lifetime=lifetime)
     except KeyboardInterrupt:
         print("\nskarstrom: interrupted", file=sys.stderr)
         return 130
@@ -871,6 +875,11 @@ def cmd_optimise(args: argparse.Namespace) -> int:
             print(f"  {name} = {_fmt(value)}")
         for component, values in result.kpis.items():
             print(f"  {component}: " + ", ".join(f"{k} {_fmt(v)}" for k, v in values.items() if math.isfinite(v)))
+        if result.lifetime is not None:
+            life = result.lifetime.kpis
+            print("  lifetime: " + ", ".join(f"{k} {_fmt(life[k])}" for k in (
+                "cost_per_kg_life", "ncrc_life", "productivity_life", "replacements",
+                "mean_capacity_at_replacement") if k in life and math.isfinite(life[k])))
         for path in (args.save, args.out):
             if path:
                 print(f"Wrote {path}")
@@ -1105,6 +1114,9 @@ def build_parser() -> argparse.ArgumentParser:
                    help="a point evaluated first (repeatable), one value per --var, e.g. a published operating "
                         "point; it counts towards --evaluations")
     o.add_argument("--random-seed", type=int, default=1, help="with --front: seed of the weights (default 1)")
+    o.add_argument("--replacement", choices=["interval", "threshold", "none"],
+                   help="with a lifetime KPI (e.g. --minimise CarbonDioxide.cost_per_kg_life): override the "
+                        "deck's replacement rule of every candidate's lifetime run")
     o.add_argument("--rerun-cold", action="store_true",
                    help="with --front: re-run every front point from the deck's initial conditions")
     o.add_argument("--save", metavar="FILE", help="write the result and every evaluation as JSON")

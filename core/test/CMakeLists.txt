@@ -149,6 +149,11 @@ set(ADSIM_SLOW_TESTS
     # years at the cooling end temperatures 85 and 47 C (~25 s; the per-cycle
     # comparison, DacTvsaDegradation.*, stays in the fast tier).
     "DacTvsaDegradationSlow.*"
+    # The cooling end temperature of the same deck that minimises the lifetime
+    # cost, with and without ageing: two 1-D optimiser searches of eight
+    # lifetime runs each (~95 s; the fast tier has LifetimeOptimisation.* on a
+    # small deck).
+    "DacTvsaLifetimeOptimisationSlow.*"
 )
 set(_adsim_test_props ENVIRONMENT "ADSIM_VALIDATION_DIR=${ADSIM_BINARY_DIR}/validation")
 if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.22)  # TEST_FILTER

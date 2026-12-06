@@ -165,6 +165,56 @@ An objective's `weight` is not used. A constraint is a feasibility rule, not a p
 
 **Seed points.** `seeds=` in `opt.optimise` and `opt.pareto` gives points to evaluate first: a published operating point or an earlier optimum. Each point is a mapping `{variable: value}` or a sequence in the order of `variables`. The search builds on these points, and they count towards `evaluations`. From the command line, use `--seed-point "VAR=VALUE,VAR=VALUE"`; with `--front`, `skarstrom optimise` returns the front (`--out FILE` then writes `FILE_<n>.json` for each front point).
 
+### Lifetime objectives
+
+!!! note "New in 0.20"
+    Lifetime KPIs as objectives and constraints of `opt.optimise` and `opt.pareto` (and of `OptimizeSimulation` in C++), the `lifetime=` options, `result.lifetime`, the replacement interval and threshold as decision variables, and `skarstrom optimise --replacement`.
+
+A sorbent that ages changes the best cycle. A hotter regeneration or a hotter first air contact can make each cycle cheaper and still cost more over the plant life, because the sorbent loses capacity faster. To optimise for the life, give a lifetime KPI ([Lifetime runs](degradation.md#lifetime-runs)) as an objective or a constraint: `cost_per_kg_life`, `cost_per_kg_life_undiscounted`, `net_removed_kg_life`, `net_removal_efficiency_life`, `ncrc_life` or `ncrc_life_undiscounted` (`opt.LIFETIME_KPIS`).
+
+<!-- long: eight lifetime runs of the DAC TVSA deck (tens of CSS solves each) -->
+```python
+import skarstrom
+from skarstrom import optimisation as opt
+
+sim = skarstrom.examples.Illustrative_DAC_TVSA_Degradation.load()
+sim["cost.plant_life_years"] = 2.5
+result = opt.optimise(
+    sim,
+    {"variable[T_cool_end]": (313.15, 363.15), "cost.adsorbent_replacement_years": (0.5, 2.5)},   # K, years
+    objectives=[opt.minimise("CarbonDioxide", "cost_per_kg_life")],
+    constraints=[opt.at_least("CarbonDioxide", "purity", 0.9, penalty=10)],   # read at the first epoch
+    lifetime={"replacement": "interval", "max_activity_change": 0.05},
+    evaluations=8,
+)
+result.x                      # the optimum
+result.lifetime               # its LifetimeResult: .kpis, .yearly, .activity(), .epoch_table
+result.lifetime.yearly[["product_kg", "cost_per_kg_cumulative"]]
+```
+
+How a lifetime problem is evaluated:
+
+- **Each candidate is a lifetime run** (`Simulation.run_lifetime` on the candidate's deck). The run starts cold, and the lifetime driver warm-starts its own CSS solves from one epoch to the next. There is no warm-start cache across candidates and no cold re-run of the optimum: the search's value is the reported value (`result.cost == result.search_cost`).
+- **Per-cycle terms read the first epoch.** A per-cycle KPI in the same problem (purity, recovery, energy) is the value at the first epoch's CSS, that is, for the fresh sorbent. Step-end pressure terms are not available with a lifetime term.
+- **The optimum's run is kept.** `result.lifetime` is the optimum's `LifetimeResult` (and `evaluations[best_index]["lifetime"]`); the other evaluations release theirs. With `opt.pareto`, every front point keeps its run (`front[i]["lifetime"]`). The `progress` callback sees each evaluation with its run.
+- **Undefined KPIs** score as any undefined KPI: the candidate costs 10¹⁰ (with `pareto`, it is never on the front). For example, `ncrc_life` is undefined when an emission factor the process uses is not set, and the NCRC is undefined when the net removal is not positive.
+- **Options.** `lifetime=` takes the run options of `run_lifetime` (`replacement`, `integrator`, `fixed_cycles`, `reuse_lives`, `max_epochs`) and the deck settings `max_activity_change`, `capacity_threshold` and `max_epoch_years` (written as `lifetime.<name>` for each candidate). The deck's `Lifetime` block applies to what you do not give. `cycles=` limits each CSS solve of the run, and `require_css=True` rejects a candidate when a solve of its run stops before the CSS.
+- **Replacement variables.** `cost.adsorbent_replacement_years` (the interval rule) and `lifetime.capacity_threshold` (the threshold rule, bounds in (0, 1)) can be decision variables in a lifetime problem. A variable that does not match the rule of the runs is an error that names the rule; neither is a decision variable without a lifetime term.
+- **Without a lifetime term nothing changes.** Seeds, call-level variables, assignments, log-scale variables and `opt.pareto` work the same with lifetime terms.
+
+**Cost.** A lifetime run is tens of CSS solves (the [Lifetime runs](degradation.md#lifetime-runs) integrator takes an epoch per `max_activity_change` of activity, two solves per epoch with Heun, and copies later lives with the interval rule), so each evaluation costs tens of ordinary runs. Keep `evaluations` small, start with a coarse `max_activity_change` (0.05 to 0.1) and a short horizon, and use Ctrl-C (or a `progress` callback that raises) to stop. Candidates run one at a time.
+
+From the command line, a lifetime KPI is an ordinary `COMPONENT.KPI`, and `--replacement` overrides the rule of the runs:
+
+<!-- long: lifetime runs of the DAC TVSA deck -->
+```bash
+skarstrom optimise Illustrative_DAC_TVSA_Degradation --set cost.plant_life_years=2.5 \
+    --var "variable[T_cool_end]:313.15:363.15" --minimise CarbonDioxide.cost_per_kg_life \
+    --replacement interval --setting lifetime.max_activity_change=0.05 --evaluations 8 --json -q
+```
+
+In C++, `OptimizeSimulation` and `OptimizeSimulationFront` switch to lifetime runs when `IsLifetimeOptimization(cost)` is true; `SimulationOptimizerSettings::lifetime` holds the run options, and `SimulationOptimizationResult::lifetime` (and `OptimizationEvaluation::lifetime`) the kept `LifetimeResult`.
+
 ### Multi-objective optimisation with NSGA-II
 
 An evolutionary method needs many more runs, but it parallelises well and gives a dense front. `examples/optimise_nsga2.py` does this with [pymoo](https://pymoo.org)'s NSGA-II (`pip install pymoo`): two decision variables (feed time and evacuation pressure of `Perez2019_A`), two objectives (CO₂ purity and recovery at cyclic steady state), and every generation's candidates run in parallel processes. The core of it:
