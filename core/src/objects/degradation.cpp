@@ -255,6 +255,8 @@ namespace adsim {
     const auto& comps = fluid.components_;
     auto in_fluid = [&](const std::string& c) { return std::find(comps.begin(), comps.end(), c) != comps.end(); };
     auto valid_target = [&](const std::string& t) { return t == kDegradationAllComponents || in_fluid(t); };
+    // A warning does not fail the check: it is appended to `err` for the caller to report.
+    auto warn = [&](const std::string& msg) { err += "Warning: " + msg + "\n"; };
     auto number = [](double v) {
       std::ostringstream ss;
       ss << v;
@@ -302,9 +304,17 @@ namespace adsim {
             if (!c.empty() && c.back() == '*')
               fail(who + " has an order for the adsorbed species " + c +
                    "; a degradation rate reads the gas only (use an expression with q_<C> for a loading).");
-            else if (n.Get() != 0.0 && !in_fluid(c))
-              fail(who + " has an order for " + c + ", which is not a component of the deck. Add the component or"
-                         " remove the order.");
+            else if (n.Get() != 0.0 && !in_fluid(c)) {
+              if (n.Get() < 0.0)
+                fail(who + " has a negative order for " + c + ", which is not a component of the deck. Add the"
+                           " component or remove the order.");
+              else
+                // Not an error: a gas that is not in the deck has a partial pressure of 0, so the rate is 0 and
+                // the activity stays 1 (a library adsorbent can carry an oxygen order into a deck without oxygen).
+                warn(who + " has an order for " + c + ", which is not a component of the deck. The mechanism is"
+                           " inactive in this deck (the rate is 0 and the activity stays 1). Add the component to"
+                           " activate it.");
+            }
           }
         };
         switch (m.rate_->GetType()) {

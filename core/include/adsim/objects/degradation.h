@@ -174,11 +174,15 @@ namespace adsim {
   // blocks of the solids a layer uses: a mechanism without a rate law, a
   // rate kind other than power_law, irreversible lhhw or expression, a
   // non-finite or negative pre-exponential factor, a non-finite activation
-  // energy, a target or an order component that is not in the fluid (or an
-  // adsorbed species key), a negative or non-finite activity order, an
+  // energy, a target that is not in the fluid, an order component that is an
+  // adsorbed species key, a negative or non-finite activity order, an
   // initial activity outside (0, 1] or of an unknown target, an expression
   // that does not evaluate, and an expression that names `a` with a nonzero
   // activity order. Expressions must already be evaluated. False on an error.
+  // An order (power_law, lhhw) on a gas that is not in the fluid is a warning,
+  // not an error: the gas has a partial pressure of 0, so the mechanism is
+  // inactive in the deck (rate 0, activity stays 1). The warning is appended to
+  // `err` ("Warning: ...") and the check passes.
   bool DegradationChecks(const AdsorbentDirectory& dir, const Bed& bed, const Fluid& fluid, std::string& err);
 
 }  // namespace adsim

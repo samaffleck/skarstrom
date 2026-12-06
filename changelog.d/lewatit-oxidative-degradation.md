@@ -1,0 +1,5 @@
+### Added — oxidative degradation of Lewatit VP OC 1065 in the adsorbent library
+- The library entry `lewatit_vp_oc_1065_low2023` now carries an oxidative degradation mechanism (target CO2, power law in the oxygen partial pressure, `E_A` = 61.5 kJ/mol, `A` = 1364.97 1/s at 0.21 × 1.01325 bar O2) from Snackers et al. (RSC Sustainability 2026, doi:10.1039/d6su00583g, Table 1). The activity stays 1 unless a deck sets it, so existing runs are unchanged. Importing the entry into a deck re-saves the deck with the block (`Illustrative_DAC_Breakthrough`).
+
+### Changed — a degradation order on a gas that is not in the deck is a warning
+- A degradation mechanism with a positive power-law or LHHW order on a gas that is not a component of the deck (for example oxygen in a deck without O2) no longer fails the deck check. The check passes with a warning that names the adsorbent, the mechanism and the gas. The mechanism is inactive in that deck (partial pressure 0, rate 0, activity stays 1). A negative order on an absent gas, and every other degradation check, stay errors.

@@ -230,6 +230,10 @@
       "citation": "Young, J., Mcilwaine, F., Smit, B., Garcia, S., van der Spek, M. (2021). The impact of binary water-CO2 isotherm models on the optimal performance of sorbent-based direct air capture processes. Energy & Environmental Science 14, 5377-5394.",
       "doi": "10.1039/D1EE01272J"
     },
+    "snackers2026": {
+      "citation": "Snackers, N., Scheurenberg, J., Rezo, D., Engelpracht, M., Postweiler, P., Wedler, C., von der Assen, N. (2026). Degradation-aware process optimisation reduces the cost penalty of sorbent degradation in direct air carbon capture and storage. RSC Sustainability (CC-BY 4.0).",
+      "doi": "10.1039/d6su00583g"
+    },
     "grossmann2025": {
       "citation": "Grossmann, Q., Saenz-Cavazos, P.A., Ferru, N., Williams, D.R., Mazzotti, M. (2025). Measuring and Modeling Water and Carbon Dioxide Adsorption on Amine Functionalized Alumina under Direct Air Capture Conditions. Industrial & Engineering Chemistry Research 64, 7165-7175 (incl. Supporting Information).",
       "doi": "10.1021/acs.iecr.4c04581"
@@ -14684,6 +14688,10 @@
         {
           "id": "young2021",
           "refs": "Table 2 (dry Toth CO2 site, Eqs. 1-4), Table 4 (WADST wet site and A, Eq. 14), p. 5378 (no reference temperature in the affinity), Figs. S6-S9 (fit range), Note added after first publication p. 5392 (q_inf,0 of Table 2); Table 3 and Eqs. 25-26 (water GAB, not used here)"
+        },
+        {
+          "id": "snackers2026",
+          "refs": "Table 1 (oxidative degradation: E_A, A, p_O2,0) and the rate law d c_amine/dt = -k_ox(T) c_amine p_O2/p_O2,0 with k_ox = A exp(-E_A/(R T)), fitted to the data of Yu et al. (50-120 C, 12 and 21 % O2, 72 h, dry; RMSE 0.0508); the text states that the CO2 maximum capacity scales with c_amine/c_amine,0 and that the water uptake is left unchanged"
         }
       ],
       "isotherms": [
@@ -15418,6 +15426,7 @@
         "These water parameters are NOT the engine's gab_young defaults (the Young et al. 2021 values reprinted in Low SI Table S5); Low states that those fit their 308 K data but deviate at 288 and 298 K. At 298.15 K and a relative humidity of 0.5 the Table 9 fit gives 3.124 mol/kg against 3.62 mol/kg for the defaults.",
         "Water saturation pressure: Not stated in source (checked: Eqs. 16-22, Section 3.2.3, SI Figures S14, S15; only a NIST saturation table is cited for the heat of condensation); the engine uses CoolProp's p_sat(T).",
         "The paper gives no water mass-transfer coefficient (Not stated in source (checked: Introduction and Section 3; Section 2.5 states \"kinetic sorption properties are outside the scope of this study and are not reported\", p. 3502)); the engine's default is used.",
+        "Oxidative degradation (engine block Degradation, mechanism 'Oxidative', target CarbonDioxide, partial-pressure basis in bar, power law with activity order 1) uses the rate law of Snackers et al. (RSC Sustainability 2026, doi:10.1039/d6su00583g): da/dt = -k_ox(T) a p_O2/p_O2,0, k_ox = A exp(-E_A/(R T)), fitted by the authors to the data of Yu et al. (50-120 C, 12 and 21 % O2, 72 h, dry; RMSE 0.0508). Parameters, all from Table 1: E_A = 61.5 kJ/mol (61500 J/mol); A = 1364.97 1/s; p_O2,0 = 0.21 x 1.01325 bar. The engine rate is r = A' exp(-E_A/(R T)) p_O2 with A' = A/p_O2,0 = 1364.97 / (0.21 * 1.01325) = 6414.86 1/(s bar) (stored as that expression). At 85 C, 21 % O2 and 1.01325 bar the rate is 1.465e-6 1/s (the paper quotes 1.45e-6 1/s). The activity scales the CO2 capacity, as the paper scales the CO2 maximum capacity by c_amine/c_amine,0; the water uptake is unchanged (the mechanism targets CarbonDioxide only, so the other components keep an activity of 1). The paper's fit covers 50-120 C, 12-21 % O2 and dry gas; below 50 C (for example at ambient temperature) the rate is an extrapolation of the fit. The rate needs oxygen in the deck's fluid: in a deck without Oxygen the check gives a warning and the mechanism is inactive (partial pressure 0, activity stays 1). The activity is not a DAE unknown: a run holds it at the initial activity (1 unless set). No digitised data are used.",
         "The water heat is the limiting heat of Table 10 (49 +/- 29 kJ/mol, 95 % CI), not a calorimetric value; the loading-dependent isosteric heat of the paper falls from about 60 kJ/mol to a plateau near 40 kJ/mol."
       ],
       "recommended": true,
@@ -15703,6 +15712,57 @@
               "Expression": "0",
               "DisplayUnitIndex": 0
             }
+          },
+          "Degradation": {
+            "cereal_class_version": 0,
+            "Initial_Activity": [],
+            "Mechanisms": [
+              {
+                "cereal_class_version": 0,
+                "ID": 1,
+                "Name": "Oxidative",
+                "Target": "CarbonDioxide",
+                "Basis": 0,
+                "Activity_Order": {
+                  "Value": 1.0,
+                  "Expression": "1",
+                  "DisplayUnitIndex": 0
+                },
+                "Rate": {
+                  "polymorphic_id": 2147483652,
+                  "polymorphic_name": "adsim::PowerLawRate",
+                  "ptr_wrapper": {
+                    "valid": 1,
+                    "data": {
+                      "cereal_class_version": 1,
+                      "value0": {
+                        "cereal_class_version": 1
+                      },
+                      "Pre_Exponential_Factor": {
+                        "Value": 6414.860244615982,
+                        "Expression": "1364.97 / (0.21 * 1.01325)",
+                        "DisplayUnitIndex": 0
+                      },
+                      "Activation_Energy": {
+                        "Value": 61500.0,
+                        "Expression": "6.15e+04",
+                        "DisplayUnitIndex": 0
+                      },
+                      "Orders": [
+                        {
+                          "key": "Oxygen",
+                          "value": {
+                            "Value": 1.0,
+                            "Expression": "1",
+                            "DisplayUnitIndex": 0
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
           }
         }
       }
