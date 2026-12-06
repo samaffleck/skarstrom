@@ -129,6 +129,13 @@
       "summary": "Illustrative 400 ppm CO2 breakthrough on an amine sorbent with dual-rate LDF and series-resistance kinetics (not a validated reproduction)"
     },
     {
+      "file": "Illustrative_DAC_TVSA_Degradation.json",
+      "family": "Illustrative",
+      "family_key": "Illustrative",
+      "hidden": false,
+      "summary": "Illustrative DAC temperature-vacuum swing cycle on Lewatit VP OC 1065 with oxygen in the feed air and the oxidative degradation mechanism; the cooling end temperature before air contact sets the loss per cycle (not a validated reproduction)"
+    },
+    {
       "file": "Illustrative_Diluted_Bed.json",
       "family": "Illustrative",
       "family_key": "Illustrative",
