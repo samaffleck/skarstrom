@@ -1617,6 +1617,29 @@ class CostData(_Node):
     """Years between full adsorbent replacements [-]."""
 
 
+class Emissions(_Node):
+    """The deck's emission factors (``emissions.*``; net CO2 removal, NCRC). Every factor is
+    unset (NaN) until given, and unset is not 0: a net KPI is defined only when every factor the
+    process uses is set. ``construction`` and ``transport_storage`` count 0 when unset (excluded
+    from the boundary). ``.adsorbent[ID]`` holds the sorbent factors. *New in 0.20.*"""
+
+    electricity = Real()
+    """Emission factor of the electrical energy (compressors, vacuum pumps) [kg CO2e/kWh]."""
+    heat = Real()
+    """Emission factor of the heat delivered to the process [kg CO2e/kWh]."""
+    cooling = Real()
+    """Emission factor of the cooling duty [kg CO2e/kWh]."""
+    construction = Real()
+    """Embodied emissions of the plant, once at year 0 [kg CO2e] (boundary term)."""
+    transport_storage = Real()
+    """Transport, compression and storage per kg of CO2 captured [kg CO2e/kg] (boundary term)."""
+
+    @property
+    def adsorbent(self) -> ValueMap:
+        """Embodied emissions per kg of each adsorbent bought, by adsorbent ID [kg CO2e/kg]."""
+        return ValueMap(self._sim, self._tree_or_raise().maps.get("adsorbent", {}), f"{self._label}.adsorbent")
+
+
 class ReactionKPI(_Node):
     """The reaction KPIs' configuration (``kpi.reaction.*``): ``.product["Hydrogen"] = True``
     marks a product. ``sim.kpi.track_reaction(...)`` sets all three at once."""
@@ -2900,7 +2923,7 @@ def _degradation(sim: Any, cycle: int = -1) -> DegradationResult:
 # ---------------------------------------------------------------------------
 
 _LIFETIME_KPI_FIELDS = ("purity", "recovery", "productivity_mass", "productivity_volume", "energy_consumption",
-                        "production_rate", "thermal_energy", "cooling_duty")
+                        "production_rate", "thermal_energy", "cooling_duty", "net_removal_efficiency", "ncrc")
 
 
 def _clean(v: Any) -> Any:
@@ -2946,8 +2969,13 @@ class LifetimeResult:
       ``energy_per_kg_life`` and ``thermal_per_kg_life`` [J/kg],
       ``product_kg``, ``sorbent_used_kg``, ``replacements``,
       ``mean_capacity_at_replacement``, the lifetime cost ``cost_per_kg_life``
-      (discounted levelised) and ``cost_per_kg_life_undiscounted`` [currency/kg];
+      (discounted levelised) and ``cost_per_kg_life_undiscounted`` [currency/kg],
+      the net CO2 removal ``net_removed_kg_life`` [kg], ``net_removal_efficiency_life``
+      [-], ``ncrc_life`` (discounted) and ``ncrc_life_undiscounted`` [currency/kg];
       ``"<component>.<name>"`` per tracked component; NaN when undefined).
+    * ``emissions``: the net removal's ``missing`` emission factors and ``reason``
+      per component (empty when defined), the ``excluded`` boundary terms and
+      ``year0_kg`` (the first sorbent fill and the construction term) [kg CO2e].
 
     DataFrames (need pandas): ``activity`` (rows: the epoch boundaries in
     years, columns: (target, cell); with ``target=`` one target's cells),
@@ -2969,6 +2997,7 @@ class LifetimeResult:
         self.kpis: Dict[str, float] = {k: float(v) for k, v in raw["kpis"].items()}
         self.stats: Dict[str, Any] = dict(raw["stats"])
         self.notes: List[str] = list(raw["notes"])
+        self.emissions: Dict[str, Any] = dict(raw.get("emissions", {}))
         self._yearly = dict(raw["yearly"])
         self._z = [float(v) for v in positions]
 
@@ -3021,8 +3050,11 @@ class LifetimeResult:
         component ``product_kg``, ``electrical_J``, ``thermal_J``, the plant
         ``cost`` of the year [currency] and the cumulative cost per kg over years
         1..y, ``cost_per_kg_cumulative`` (discounted) and
-        ``cost_per_kg_cumulative_undiscounted`` [currency/kg] (columns ``"<name>"``
-        for the first component and ``"<component>.<name>"``),
+        ``cost_per_kg_cumulative_undiscounted`` [currency/kg], ``cooling_J``, the
+        net CO2 removal of the year ``net_removal_kg`` [kg] and the cumulative net
+        removal cost ``ncrc_cumulative`` and ``ncrc_cumulative_undiscounted``
+        [currency/kg] (the year-0 emission included; NaN when undefined)
+        (columns ``"<name>"`` for the first component and ``"<component>.<name>"``),
         ``replacements`` and the time-weighted bed-mean activity per target
         (``"activity:<target>"``)."""
         import pandas as pd
@@ -3031,7 +3063,8 @@ class LifetimeResult:
         data: Dict[str, Any] = {"operating_years": list(y["operating_years"])}
         for i, c in enumerate(self.components):
             for name in ("product_kg", "electrical_J", "thermal_J", "cost", "cost_per_kg_cumulative",
-                         "cost_per_kg_cumulative_undiscounted"):
+                         "cost_per_kg_cumulative_undiscounted", "cooling_J", "net_removal_kg", "ncrc_cumulative",
+                         "ncrc_cumulative_undiscounted"):
                 values = list(y.get(name, {}).get(c, []))
                 data[f"{c}.{name}"] = values
                 if i == 0:
@@ -3061,7 +3094,7 @@ class LifetimeResult:
 
     def as_dict(self) -> Dict[str, Any]:
         """The JSON-ready results: ``{"lifetime": {settings, targets, cells,
-        epochs, replacements, yearly, kpis, stats, notes}}`` (NaN as None)."""
+        epochs, replacements, yearly, kpis, emissions, stats, notes}}`` (NaN as None)."""
 
         def kpi_dict(records: Sequence[Any]) -> Dict[str, Any]:
             out: Dict[str, Any] = {}
@@ -3083,8 +3116,8 @@ class LifetimeResult:
         return _clean({"lifetime": {
             "status": self.status, "message": self.message, "settings": self.settings, "targets": self.targets,
             "components": self.components, "cells": self.cells, "epochs": epochs,
-            "replacements": self.replacements, "yearly": self._yearly, "kpis": self.kpis, "stats": self.stats,
-            "notes": self.notes,
+            "replacements": self.replacements, "yearly": self._yearly, "kpis": self.kpis,
+            "emissions": self.emissions, "stats": self.stats, "notes": self.notes,
         }})
 
     def to_json(self, path: Optional[str] = None, indent: int = 1) -> str:

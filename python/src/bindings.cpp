@@ -292,6 +292,9 @@ adsim::KPIType KPITypeFromName(const std::string& name) {
   if (name == "bv10") return adsim::KPIType::BV10;
   if (name == "bv50") return adsim::KPIType::BV50;
   if (name == "carbon_use_rate") return adsim::KPIType::CARBON_USE_RATE;
+  if (name == "net_removal_efficiency") return adsim::KPIType::NET_REMOVAL_EFFICIENCY;
+  if (name == "net_removal_rate") return adsim::KPIType::NET_REMOVAL_RATE;
+  if (name == "ncrc") return adsim::KPIType::NCRC;
   if (name == "end_pressure_bottom") return adsim::KPIType::END_PRESSURE_BOTTOM;
   if (name == "end_pressure_top") return adsim::KPIType::END_PRESSURE_TOP;
   if (name == "end_pressure_min") return adsim::KPIType::END_PRESSURE_MIN;
@@ -299,7 +302,8 @@ adsim::KPIType KPITypeFromName(const std::string& name) {
   if (name == "end_pressure_max") return adsim::KPIType::END_PRESSURE_MAX;
   throw std::invalid_argument("unknown KPI '" + name +
                               "' (purity, recovery, productivity_mass, productivity_volume, energy_consumption, "
-                              "production_rate, thermal_energy, cooling_duty, bed_volumes_treated, bv10, bv50, carbon_use_rate; for a step[...]: end_pressure_bottom, "
+                              "production_rate, thermal_energy, cooling_duty, bed_volumes_treated, bv10, bv50, carbon_use_rate, "
+                              "net_removal_efficiency, net_removal_rate, ncrc; for a step[...]: end_pressure_bottom, "
                               "end_pressure_top, end_pressure_min, end_pressure_mean, end_pressure_max)");
 }
 
@@ -320,6 +324,13 @@ const char* KPITypeKey(adsim::KPIType t) {
     case adsim::KPIType::LCOC: return "lcoc";
     case adsim::KPIType::COST_PER_KG_LIFE: return "cost_per_kg_life";
     case adsim::KPIType::COST_PER_KG_LIFE_UNDISCOUNTED: return "cost_per_kg_life_undiscounted";
+    case adsim::KPIType::NET_REMOVAL_EFFICIENCY: return "net_removal_efficiency";
+    case adsim::KPIType::NET_REMOVAL_RATE: return "net_removal_rate";
+    case adsim::KPIType::NCRC: return "ncrc";
+    case adsim::KPIType::NET_REMOVED_KG_LIFE: return "net_removed_kg_life";
+    case adsim::KPIType::NET_REMOVAL_EFFICIENCY_LIFE: return "net_removal_efficiency_life";
+    case adsim::KPIType::NCRC_LIFE: return "ncrc_life";
+    case adsim::KPIType::NCRC_LIFE_UNDISCOUNTED: return "ncrc_life_undiscounted";
     case adsim::KPIType::END_PRESSURE_BOTTOM: return "end_pressure_bottom";
     case adsim::KPIType::END_PRESSURE_TOP: return "end_pressure_top";
     case adsim::KPIType::END_PRESSURE_MIN: return "end_pressure_min";
@@ -1031,6 +1042,16 @@ PYBIND11_MODULE(_core, m) {
                "Bed volumes to 50 % breakthrough [-]; NaN when undefined.")
       .def_readonly("carbon_use_rate", &adsim::KPIRecord::carbon_use_rate,
                "Carbon use rate [kg/m3]; NaN when undefined.")
+      .def_readonly("net_removal_efficiency", &adsim::KPIRecord::net_removal_efficiency,
+               "Net removal efficiency m_net/m [-] (CarbonDioxide; emissions.*); NaN when undefined.")
+      .def_readonly("net_removal_rate", &adsim::KPIRecord::net_removal_rate,
+               "Net removal rate [kg/s], one column; NaN when undefined.")
+      .def_readonly("ncrc", &adsim::KPIRecord::ncrc,
+               "Net CO2 removal cost [1/kg] (currency per kg): the LCOC per kg of net removal; NaN when undefined.")
+      .def_readonly("emissions_missing", &adsim::KPIRecord::emissions_missing,
+               "The emission factors the net removal needs and the deck lacks (emissions.* leaves).")
+      .def_readonly("emissions_excluded", &adsim::KPIRecord::emissions_excluded,
+               "The boundary terms that are unset and counted as 0 (construction, transport_storage).")
       .def_readonly("mass_balance_error", &adsim::KPIRecord::mass_balance_error,
                "Mole balance error [mol/mol]; NaN when undefined.")
       .def_readonly("trapezoid_mass_balance_error", &adsim::KPIRecord::trapezoid_mass_balance_error,
@@ -1099,6 +1120,11 @@ PYBIND11_MODULE(_core, m) {
         d["bv10"] = k.bv10;
         d["bv50"] = k.bv50;
         d["carbon_use_rate"] = k.carbon_use_rate;
+        d["net_removal_efficiency"] = k.net_removal_efficiency;
+        d["net_removal_rate"] = k.net_removal_rate;
+        d["ncrc"] = k.ncrc;
+        d["emissions_missing"] = k.emissions_missing;
+        d["emissions_excluded"] = k.emissions_excluded;
         d["mass_balance_error"] = k.mass_balance_error;
         d["trapezoid_mass_balance_error"] = k.trapezoid_mass_balance_error;
         d["energy_balance_error"] = k.energy_balance_error;
@@ -3157,6 +3183,7 @@ PYBIND11_MODULE(_core, m) {
         d["product_kg"] = string_map(t.product_kg);
         d["electrical_J"] = string_map(t.electrical_J);
         d["thermal_J"] = string_map(t.thermal_J);
+        d["cooling_J"] = string_map(t.cooling_J);
         return d;
       };
       py::list epochs;
@@ -3225,6 +3252,20 @@ PYBIND11_MODULE(_core, m) {
       yearly["cost"] = series(r.yearly.cost);
       yearly["cost_per_kg_cumulative"] = series(r.yearly.cost_per_kg_cumulative);
       yearly["cost_per_kg_cumulative_undiscounted"] = series(r.yearly.cost_per_kg_cumulative_undiscounted);
+      yearly["cooling_J"] = series(r.yearly.cooling_J);
+      yearly["net_removal_kg"] = series(r.yearly.net_removal_kg);
+      yearly["ncrc_cumulative"] = series(r.yearly.ncrc_cumulative);
+      yearly["ncrc_cumulative_undiscounted"] = series(r.yearly.ncrc_cumulative_undiscounted);
+      py::dict emissions;
+      {
+        py::dict missing, reason;
+        for (const auto& [c, v] : r.emissions.missing) missing[py::str(c)] = v;
+        for (const auto& [c, v] : r.emissions.reason) reason[py::str(c)] = v;
+        emissions["missing"] = missing;
+        emissions["reason"] = reason;
+        emissions["excluded"] = r.emissions.excluded;
+        emissions["year0_kg"] = r.emissions.year0_kg;
+      }
       py::dict settings;
       settings["rule"] = adsim::LifetimeReplacementRuleName(r.settings.replacement_rule);
       settings["interval_years"] = r.interval_years;
@@ -3254,6 +3295,7 @@ PYBIND11_MODULE(_core, m) {
       out["replacements"] = replacements;
       out["yearly"] = yearly;
       out["kpis"] = string_map(r.kpis);
+      out["emissions"] = emissions;
       out["stats"] = stats;
       out["notes"] = r.notes;
       return out;

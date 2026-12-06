@@ -34,6 +34,10 @@ namespace adsim {
         {"bv10", &KPIRecord::bv10, "-"},
         {"bv50", &KPIRecord::bv50, "-"},
         {"carbon_use_rate", &KPIRecord::carbon_use_rate, "kg/m3"},
+        // Net CO2 removal (NaN without the emission factors the process uses).
+        {"net_removal_efficiency", &KPIRecord::net_removal_efficiency, "-"},
+        {"net_removal_rate", &KPIRecord::net_removal_rate, "kg/s"},
+        {"ncrc", &KPIRecord::ncrc, "1/kg"},
         // Reaction KPIs (NaN without a reaction KPI configuration).
         {"conversion", &KPIRecord::conversion, "mol/mol"},
         {"selectivity", &KPIRecord::selectivity, "mol/mol"},

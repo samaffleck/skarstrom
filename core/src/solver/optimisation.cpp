@@ -36,6 +36,9 @@ namespace adsim {
         case KPIType::BV10: return k.bv10;
         case KPIType::BV50: return k.bv50;
         case KPIType::CARBON_USE_RATE: return k.carbon_use_rate;
+        case KPIType::NET_REMOVAL_EFFICIENCY: return k.net_removal_efficiency;
+        case KPIType::NET_REMOVAL_RATE: return k.net_removal_rate;
+        case KPIType::NCRC: return k.ncrc;
         case KPIType::LCOC: return kNaN;
         default: return kNaN;  // the step KPI types: StepKPIValue
       }
@@ -63,7 +66,9 @@ namespace adsim {
                                     KPIType::ENERGY_CONSUMPTION, KPIType::PRODUCTION_RATE,
                                     KPIType::THERMAL_ENERGY,    KPIType::COOLING_DUTY,
                                     KPIType::BED_VOLUMES_TREATED, KPIType::BV10,
-                                    KPIType::BV50,              KPIType::CARBON_USE_RATE};
+                                    KPIType::BV50,              KPIType::CARBON_USE_RATE,
+                                    KPIType::NET_REMOVAL_EFFICIENCY, KPIType::NET_REMOVAL_RATE,
+                                    KPIType::NCRC};
 
     // A candidate's deck: the call-level variables are added as user variables
     // holding their values (first, so the settings and assignments may use

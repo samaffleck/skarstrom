@@ -391,10 +391,11 @@ TEST(LifetimeCost, UndefinedWithoutALifetimeRun) {
   for (const auto& k : KpiDefinitions())
     if (k.lifetime) {
       ++lifetime;
-      EXPECT_EQ(k.better, "lower");
+      if (k.key.rfind("cost_per_kg", 0) == 0) EXPECT_EQ(k.better, "lower");
       EXPECT_FALSE(k.diagnostic || k.reaction || k.per_step) << k.key;
     }
-  EXPECT_EQ(lifetime, 2);
+  // The two cost KPIs and the four net-removal KPIs (test_emissions.cpp).
+  EXPECT_EQ(lifetime, 6);
 }
 
 // No product: the CO2 KPI has no feed endpoint, so its record is not valid

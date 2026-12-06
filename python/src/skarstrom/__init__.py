@@ -927,6 +927,11 @@ class Simulation:
         return _model._group(self, _model.CostData, "cost")
 
     @property
+    def emissions(self) -> "_model.Emissions":
+        """The emission factors of the net CO2 removal (``emissions.*``). *New in 0.20.*"""
+        return _model._group(self, _model.Emissions, "emissions")
+
+    @property
     def study_settings(self) -> "_model.StudySettings":
         """Settings of the deck's sensitivity study (``sensitivity.*``)."""
         return _model._group(self, _model.StudySettings, "sensitivity")

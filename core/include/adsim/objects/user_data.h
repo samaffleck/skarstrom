@@ -16,6 +16,7 @@
 #include "adsim/solver/experimental_data.h"
 #include "adsim/solver/kpi_config.h"
 #include "adsim/solver/cost_estimator.h"
+#include "adsim/solver/emissions.h"
 #include "adsim/solver/solver_profile.h"
 #include "adsim/solver/sensitivity_study.h"
 #include "adsim/math/user_variables.h"
@@ -199,6 +200,9 @@ namespace adsim {
     UserVariableRegistry  variable_registry;
     // Lifetime runs (solver/lifetime.h); the deck's optional "Lifetime" block.
     LifetimeSettings      lifetime;
+    // Emission factors (solver/emissions.h); the deck's optional "Emissions"
+    // block, written only when a factor is set.
+    EmissionFactors       emissions;
     
     // Time offset for boundary conditions (time relative to step start)
     double step_start_time_ = 0.0;
@@ -265,6 +269,17 @@ namespace adsim {
         const char* next = ar.getNodeName();
         if (next && std::string(next) == "Lifetime") ar(cereal::make_nvp("Lifetime", lifetime));
         else lifetime = LifetimeSettings{};
+      }
+      // The optional "Emissions" block, the same way: written only when a
+      // factor is set.
+      if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+        ar(cereal::make_nvp("Emissions", emissions));
+      } else if constexpr (Archive::is_saving::value) {
+        if (emissions.AnySet()) ar(cereal::make_nvp("Emissions", emissions));
+      } else {
+        const char* next = ar.getNodeName();
+        if (next && std::string(next) == "Emissions") ar(cereal::make_nvp("Emissions", emissions));
+        else emissions = EmissionFactors{};
       }
     }
   };

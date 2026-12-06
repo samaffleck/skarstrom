@@ -147,6 +147,8 @@ def _kpi_columns(display_only: bool, reaction: bool = False) -> List[Tuple[str, 
 KPI_FIELDS = _kpi_columns(display_only=True)
 KPI_CSV_FIELDS = _kpi_columns(display_only=False)
 KPI_LIQUID_KEYS = ("bed_volumes_treated", "bv10", "bv50", "carbon_use_rate")
+# The net CO2 removal columns: shown only when some record has a value (emissions.* factors set).
+KPI_NET_KEYS = ("net_removal_efficiency", "net_removal_rate", "ncrc")
 # The reaction KPIs (conversion, selectivity, yield, ...): appended to kpis.csv only when some
 # record carries them (a deck with reactions and a key reactant), so other decks keep their file.
 KPI_REACTION_CSV_FIELDS = _kpi_columns(display_only=False, reaction=True)
@@ -170,6 +172,26 @@ def _reaction_csv_fields(kpis) -> List[Tuple[str, str]]:
 # Appended last to kpis.csv (after the manifest and reaction columns, so no existing column moves):
 # the uncounted-inflow diagnostic, as a fraction of the counted feed.
 KPI_CSV_DIAGNOSTIC_FIELDS = [("uncounted_inflow_fraction", "uncounted inflow fraction [mol/mol]")]
+
+
+def _emission_factors_set(sim) -> bool:
+    """True when the deck sets any emission factor (emissions.*)."""
+    return any(p.path.startswith("emissions.") and math.isfinite(p.value)
+               for p in sim.parameters(search="emissions."))
+
+
+def _print_net_removal_note(sim, final) -> None:
+    """With emission factors in the deck: why the net removal of the CO2 record is undefined, and
+    the boundary terms left out."""
+    if not _emission_factors_set(sim):
+        return
+    for k in final:
+        if k.component != "CarbonDioxide" or not k.valid:
+            continue
+        if k.emissions_missing:
+            print("Net removal: undefined (unset emission factor(s): " + ", ".join(k.emissions_missing) + ")")
+        if k.emissions_excluded:
+            print("Net removal: excluded boundary term(s): " + ", ".join(k.emissions_excluded))
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -278,7 +300,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             rows = []
             # The liquid breakthrough columns are shown only when some record has a value (liquid decks).
             fields = [(f, h) for f, h in KPI_FIELDS
-                      if f not in KPI_LIQUID_KEYS or any(math.isfinite(getattr(k, f)) for k in final)]
+                      if f not in KPI_LIQUID_KEYS + KPI_NET_KEYS
+                      or any(math.isfinite(getattr(k, f)) for k in final)]
             for k in final:
                 rows.append([k.component] + ([_fmt(getattr(k, f)) for f, _ in fields] if k.valid
                                              else ["(no feed/product endpoints)"] + [""] * (len(fields) - 1)))
@@ -290,6 +313,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                 print(f"\nReaction KPIs at cycle {last + 1}:")
                 _print_table([[k.component] + [_fmt(getattr(k, f)) for f, _ in columns] for k in reaction],
                              ["component"] + [h for _, h in columns])
+            _print_net_removal_note(sim, final)
         elif sim.has_results:
             print("\nKPIs:    none (no component is tracked in the deck's KPI configuration)")
         if getattr(args, "degradation", False):
@@ -881,7 +905,7 @@ def cmd_lifetime(args: argparse.Namespace) -> int:
     if args.json:
         d = life.as_dict()["lifetime"]
         summary = {k: d[k] for k in ("status", "message", "settings", "targets", "components", "kpis", "stats",
-                                     "notes", "yearly")}
+                                     "notes", "yearly", "emissions")}
         summary["replacements"] = d["replacements"]
         summary["deck"] = args.deck
         print(json.dumps(summary, indent=1))
@@ -891,9 +915,16 @@ def cmd_lifetime(args: argparse.Namespace) -> int:
         print(f"  rule {st['rule']}, horizon {st['plant_life_years']:g} years, integrator {st['integrator']}")
         for k in ("productivity_life", "energy_per_kg_life", "thermal_per_kg_life", "product_kg",
                   "sorbent_used_kg", "replacements", "mean_capacity_at_replacement", "cost_per_kg_life",
-                  "cost_per_kg_life_undiscounted"):
+                  "cost_per_kg_life_undiscounted", "net_removed_kg_life", "net_removal_efficiency_life",
+                  "ncrc_life", "ncrc_life_undiscounted"):
             if k in life.kpis:
                 print(f"  {k:30s} {life.kpis[k]:.6g}")
+        em = life.emissions
+        for c, why in em.get("reason", {}).items():
+            if why:
+                print(f"  net removal ({c}): undefined, {why}")
+        if em.get("excluded"):
+            print("  net removal: excluded boundary term(s): " + ", ".join(em["excluded"]))
         stats = life.stats
         print(f"  {len(life.epochs)} epochs, {stats['css_solves']} CSS solves ({stats['css_cycles']} cycles), "
               f"{stats['lives_simulated']} lives simulated, {stats['lives_copied']} copied, "

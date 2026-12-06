@@ -494,6 +494,20 @@ namespace adsim {
     // KPIParams) LCOC is undefined -> returns 0 and sets *defined = false.
     double CalculateCost(const Bed& bed, const AdsorbentDirectory& dir, const KPIParams& params,
                          bool* defined = nullptr) {
+      bool ok = true;
+      const double productivity_kg_s = CalculateProductivity(params, &ok);  // [kg/s] single vessel
+      if (!ok) return KPIResult(0.0, false, defined);
+      const double specific_energy_J_per_kg = CalculateSpecificEnergyConsumption(params);  // [J/kg]
+      return CalculateCostFromRates(bed, dir, productivity_kg_s, specific_energy_J_per_kg, defined);
+    }
+
+    // The LCOC of CalculateCost from one column's net product rate [kg/s]
+    // and its specific electrical energy [J/kg] (KPIRecord::productivity_mass
+    // x the adsorbent mass, KPIRecord::energy_consumption). The net CO2
+    // removal cost (solver/emissions.h) is this with the net removal in
+    // place of the product.
+    double CalculateCostFromRates(const Bed& bed, const AdsorbentDirectory& dir, double productivity_kg_s,
+                                  double specific_energy_J_per_kg, bool* defined = nullptr) const {
 
       const int n_units = vessel_count * train_count;
 
@@ -503,17 +517,15 @@ namespace adsim {
 
       // ---- Annual production [kg/year] ----
       bool ok = true;
-      const double productivity_kg_s    = CalculateProductivity(params, &ok); // [kg/s] single vessel
       const double annual_production_kg = productivity_kg_s
                                         * 3600.0 * 24.0 * operating_days_per_year
                                         * n_units;
 
-      if (!ok || !(annual_production_kg > 0.0)) return KPIResult(0.0, false, defined);
+      if (!(annual_production_kg > 0.0)) return KPIResult(0.0, false, defined);
 
       // ---- Annual OPEX [£/year] ----
       const double annual_adsorbent_replacement = CalculateAnnualAdsorbentReplacement(bed, dir) * n_units;
 
-      const double specific_energy_J_per_kg = CalculateSpecificEnergyConsumption(params); // [J/kg]
       const double specific_energy_kWh      = specific_energy_J_per_kg / 3.6e6;           // [kWh/kg]
       const double annual_electricity        = specific_energy_kWh * electricity_cost_per_kWh
                                              * annual_production_kg;                       // [£/year]

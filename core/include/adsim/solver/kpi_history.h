@@ -107,6 +107,21 @@ namespace adsim {
     double bv50 = std::numeric_limits<double>::quiet_NaN();                           // [-]
     double carbon_use_rate = std::numeric_limits<double>::quiet_NaN();                // [kg/m3]
 
+    // ---- Net CO2 removal (solver/emissions.h, the deck's emission factors) --
+    // Defined only for the CarbonDioxide product when every emission factor
+    // the process uses is set; NaN otherwise, with the unset factors in
+    // emissions_missing. The unset boundary terms (counted as 0) are in
+    // emissions_excluded.
+    //   net_removal_efficiency  m_net / m over the cycle                 [-]
+    //   net_removal_rate        m_net per second of cycle, one column    [kg/s]
+    //   ncrc                    net CO2 removal cost: the LCOC with m_net
+    //                           in place of m (NaN when m_net <= 0)      [currency/kg]
+    double net_removal_efficiency = std::numeric_limits<double>::quiet_NaN();  // [-]
+    double net_removal_rate = std::numeric_limits<double>::quiet_NaN();        // [kg/s]
+    double ncrc = std::numeric_limits<double>::quiet_NaN();                    // [currency/kg]
+    std::vector<std::string> emissions_missing;
+    std::vector<std::string> emissions_excluded;
+
     // Cycle mole balance of the component [-]: (moles that entered through
     // every endpoint of every step, net, minus the change of the column's gas
     // and adsorbed inventory over the cycle) over the moles that entered,

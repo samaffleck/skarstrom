@@ -480,6 +480,7 @@ namespace adsim {
     adsorbent_directory.Remove(id);
     for (auto& layer : bed.layers_.layers_) layer.RemoveAdsorbent(id);
     cost_estimator.adsorbent_cost_per_kg.erase(id);
+    emissions.adsorbent.erase(id);
   }
 
   size_t UserData::DuplicateStep(size_t index) {

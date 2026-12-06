@@ -65,6 +65,16 @@ namespace adsim {
     // after a lifetime run; a single run does not report them (NaN).
     COST_PER_KG_LIFE,
     COST_PER_KG_LIFE_UNDISCOUNTED,
+    // Net CO2 removal (solver/emissions.h): per-cycle KPIs of the
+    // CarbonDioxide record (NaN without the emission factors the process uses).
+    NET_REMOVAL_EFFICIENCY,
+    NET_REMOVAL_RATE,
+    NCRC,
+    // Lifetime net removal (LifetimeResult::kpis): a lifetime run only.
+    NET_REMOVED_KG_LIFE,
+    NET_REMOVAL_EFFICIENCY_LIFE,
+    NCRC_LIFE,
+    NCRC_LIFE_UNDISCOUNTED,
     // Aliases last: an enumerator after them would take the alias's value + 1.
     ELECTRICAL_ENERGY = ENERGY_CONSUMPTION
   };
@@ -89,12 +99,21 @@ namespace adsim {
     "Bed volumes to 50 % breakthrough",
     "Carbon use rate",
     "Lifetime cost",
-    "Lifetime cost (undiscounted)"
+    "Lifetime cost (undiscounted)",
+    "Net removal efficiency",
+    "Net removal rate",
+    "Net CO2 removal cost",
+    "Lifetime net removal",
+    "Lifetime net removal efficiency",
+    "Lifetime net removal cost",
+    "Lifetime net removal cost (undiscounted)"
   };
 
   // True for the lifetime KPI types (defined only after a lifetime run).
   inline constexpr bool IsLifetimeKPIType(KPIType type) {
-    return type == KPIType::COST_PER_KG_LIFE || type == KPIType::COST_PER_KG_LIFE_UNDISCOUNTED;
+    return type == KPIType::COST_PER_KG_LIFE || type == KPIType::COST_PER_KG_LIFE_UNDISCOUNTED ||
+           type == KPIType::NET_REMOVED_KG_LIFE || type == KPIType::NET_REMOVAL_EFFICIENCY_LIFE ||
+           type == KPIType::NCRC_LIFE || type == KPIType::NCRC_LIFE_UNDISCOUNTED;
   }
 
   // True for the KPI types a step reference carries (END_PRESSURE_*).
@@ -115,6 +134,11 @@ namespace adsim {
       case KPIType::LCOC: return "[£/kg]";
       case KPIType::COST_PER_KG_LIFE: return "[£/kg]";
       case KPIType::COST_PER_KG_LIFE_UNDISCOUNTED: return "[£/kg]";
+      case KPIType::NET_REMOVAL_RATE: return "[kg/s]";
+      case KPIType::NCRC: return "[£/kg]";
+      case KPIType::NET_REMOVED_KG_LIFE: return "[kg]";
+      case KPIType::NCRC_LIFE: return "[£/kg]";
+      case KPIType::NCRC_LIFE_UNDISCOUNTED: return "[£/kg]";
       case KPIType::THERMAL_ENERGY: return "[J/kg]";
       case KPIType::COOLING_DUTY: return "[J/kg]";
       case KPIType::CARBON_USE_RATE: return "[kg/m3]";
