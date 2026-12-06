@@ -1809,6 +1809,30 @@ namespace adsim {
       EmplaceInt("sensitivity.cycles", c, c, "cycles per run (0: the deck's)", study.policy.cycles);
     }
 
+    // Emission factors (solver/emissions.h): emissions.*. Unset (NaN) by
+    // default; an explicit 0 is data. The energy factors are per kWh.
+    void AddEmissions(EmissionFactors& f, AdsorbentDirectory& dir) {
+      const std::string c = "emissions";
+      Emplace("emissions.electricity", "", c, "process", "emission factor of electricity", "kg/kWh", f.electricity,
+              0.0, 1.5);
+      Emplace("emissions.heat", "", c, "process", "emission factor of heat delivered", "kg/kWh", f.heat, 0.0, 1.0);
+      Emplace("emissions.cooling", "", c, "process", "emission factor of cooling duty", "kg/kWh", f.cooling, 0.0,
+              1.0);
+      std::vector<AdsorbentID> ids;
+      for (const auto& [id, ads] : dir.GetAll()) ids.push_back(id);
+      std::sort(ids.begin(), ids.end());
+      for (AdsorbentID id : ids) {
+        // A slot for every adsorbent (unset until given).
+        auto it = f.adsorbent.try_emplace(id, EmissionFactors::kUnset).first;
+        Emplace("emissions.adsorbent[" + std::to_string(id) + "]", "emissions.adsorbent[" + dir.Get(id).name_ + "]",
+                c, "adsorbent", dir.Get(id).name_ + " embodied emissions per kg", "kg/kg", it->second, 0.0, 50.0);
+      }
+      Emplace("emissions.construction", "", c, "boundary", "embodied emissions of the plant", "kg",
+              f.construction, 0.0, 1e9);
+      Emplace("emissions.transport_storage", "", c, "boundary", "transport and storage emissions per kg CO2",
+              "kg/kg", f.transport_storage, 0.0, 1.0);
+    }
+
     // Lifetime runs (solver/lifetime.h): lifetime.*. The horizon, the
     // operating days and the replacement interval are cost.* paths.
     void AddLifetime(LifetimeSettings& life) {
@@ -1865,6 +1889,7 @@ namespace adsim {
     b.AddCost(data_.cost_estimator, data_.adsorbent_directory);
     b.AddSensitivity(data_.sensitivity_study);
     b.AddLifetime(data_.lifetime);
+    b.AddEmissions(data_.emissions, data_.adsorbent_directory);
 
     // Paths are unique by construction once every owner has an ID; this guard
     // keeps Find well defined regardless (a repeat gets a " #n" suffix).

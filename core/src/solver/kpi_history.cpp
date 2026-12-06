@@ -11,7 +11,9 @@
 #include <cmath>
 #include <set>
 
+#include "adsim/objects/user_data.h"
 #include "adsim/solver/bed_series.h"
+#include "adsim/solver/emissions.h"
 #include "adsim/solver/kpi_quadrature.h"
 #include "adsim/solver/kpis.h"
 #include "adsim/solver/log.h"
@@ -34,6 +36,10 @@ namespace adsim {
         {"bv10", &KPIRecord::bv10, "-"},
         {"bv50", &KPIRecord::bv50, "-"},
         {"carbon_use_rate", &KPIRecord::carbon_use_rate, "kg/m3"},
+        // Net CO2 removal (NaN without the emission factors the process uses).
+        {"net_removal_efficiency", &KPIRecord::net_removal_efficiency, "-"},
+        {"net_removal_rate", &KPIRecord::net_removal_rate, "kg/s"},
+        {"ncrc", &KPIRecord::ncrc, "1/kg"},
         // Reaction KPIs (NaN without a reaction KPI configuration).
         {"conversion", &KPIRecord::conversion, "mol/mol"},
         {"selectivity", &KPIRecord::selectivity, "mol/mol"},
@@ -570,8 +576,11 @@ namespace adsim {
   }
 
   void KPIHistory::Record(const KPIConfig& config, const std::vector<Step>& steps,
-                          const EquationLog& eq_log, const BoundaryLog& b_log, int cycle) {
+                          const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
+                          const UserData* data) {
     records_[cycle] = ComputeCycleKPIs(config, steps, eq_log, b_log, cycle);
+    if (data)
+      ApplyNetRemovalKPIs(records_[cycle], *data, eq_log.sys_data.adsorbent_mass, eq_log.sys_data.CycleTime(cycle));
     step_pressures_[cycle] = ComputeStepEndPressures(steps, eq_log, b_log, cycle);
   }
 

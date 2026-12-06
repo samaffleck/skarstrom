@@ -29,6 +29,7 @@
 namespace adsim {
 
   class EquationLog;
+  class UserData;
   struct BoundaryLog;
 
   // KPIs of one tracked component at one cycle. A KPI that is not defined for
@@ -106,6 +107,21 @@ namespace adsim {
     double bv10 = std::numeric_limits<double>::quiet_NaN();                           // [-]
     double bv50 = std::numeric_limits<double>::quiet_NaN();                           // [-]
     double carbon_use_rate = std::numeric_limits<double>::quiet_NaN();                // [kg/m3]
+
+    // ---- Net CO2 removal (solver/emissions.h, the deck's emission factors) --
+    // Defined only for the CarbonDioxide product when every emission factor
+    // the process uses is set; NaN otherwise, with the unset factors in
+    // emissions_missing. The unset boundary terms (counted as 0) are in
+    // emissions_excluded.
+    //   net_removal_efficiency  m_net / m over the cycle                 [-]
+    //   net_removal_rate        m_net per second of cycle, one column    [kg/s]
+    //   ncrc                    net CO2 removal cost: the LCOC with m_net
+    //                           in place of m (NaN when m_net <= 0)      [currency/kg]
+    double net_removal_efficiency = std::numeric_limits<double>::quiet_NaN();  // [-]
+    double net_removal_rate = std::numeric_limits<double>::quiet_NaN();        // [kg/s]
+    double ncrc = std::numeric_limits<double>::quiet_NaN();                    // [currency/kg]
+    std::vector<std::string> emissions_missing;
+    std::vector<std::string> emissions_excluded;
 
     // Cycle mole balance of the component [-]: (moles that entered through
     // every endpoint of every step, net, minus the change of the column's gas
@@ -322,8 +338,11 @@ namespace adsim {
     }
     // Compute and keep the KPIs and step-end pressures of `cycle` (replaces
     // an earlier record of it).
+    // With `data`, the records also carry the net CO2 removal KPIs of its
+    // emission factors (solver/emissions.h, ApplyNetRemovalKPIs).
     void Record(const KPIConfig& config, const std::vector<Step>& steps,
-                const EquationLog& eq_log, const BoundaryLog& b_log, int cycle);
+                const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
+                const UserData* data = nullptr);
 
     bool HasStepPressures(int cycle) const { return step_pressures_.find(cycle) != step_pressures_.end(); }
     // The step-end pressures of one cycle (empty when it was not recorded).

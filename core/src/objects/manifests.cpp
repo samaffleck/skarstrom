@@ -67,6 +67,13 @@ namespace adsim {
         {"peak_temperature", "lower"},
         {"cost_per_kg_life", "lower"},
         {"cost_per_kg_life_undiscounted", "lower"},
+        {"net_removal_efficiency", "higher"},
+        {"net_removal_rate", "higher"},
+        {"ncrc", "lower"},
+        {"net_removed_kg_life", "higher"},
+        {"net_removal_efficiency_life", "higher"},
+        {"ncrc_life", "lower"},
+        {"ncrc_life_undiscounted", "lower"},
       };
       return better;
     }
@@ -114,6 +121,17 @@ namespace adsim {
         {"carbon_use_rate", "Carbon use rate", "carbon use rate", "kg/m3", "liquid",
          "Adsorbent mass per volume of liquid treated to the breakthrough fraction (kpi.breakthrough_fraction); NaN "
          "when it is not reached."},
+        // Net CO2 removal (solver/emissions.h): the CarbonDioxide record only.
+        {"net_removal_efficiency", "Net removal efficiency", "net removal eff.", "-", "emissions",
+         "CO2 captured over the cycle less the emissions it causes (electricity, heat, cooling, transport and "
+         "storage, sorbent replacement and construction pro rata, from the deck's emissions.* factors), per kg "
+         "captured. NaN for another component or when a factor the process uses is unset."},
+        {"net_removal_rate", "Net removal rate", "net removal rate", "kg/s", "emissions",
+         "Net CO2 removed per second of cycle by one column (the captured CO2 less the emissions it causes). NaN "
+         "when the net removal efficiency is."},
+        {"ncrc", "Net CO2 removal cost", "NCRC", "1/kg", "emissions",
+         "The levelised cost of the cost estimate (annualised CAPEX and annual OPEX) per kg of net CO2 removed, "
+         "in the deck's currency per kg. NaN when the net removal is undefined or not positive."},
         // Reaction KPIs (KPIConfig::reaction): only on the key reactant's and the products' records.
         {"conversion", "Conversion", "conversion", "mol/mol", "reaction",
          "Moles of the key reactant the reactions consumed per mole of it fed, over the cycle (key reactant's "
@@ -148,6 +166,20 @@ namespace adsim {
          "Total plant cost over total product of the lifetime run, not discounted (the cumulative-average cost "
          "at the end of the plant life), in the deck's currency per kg. NaN without a lifetime run or product.",
          true, false, false, false, true},
+        {"net_removed_kg_life", "Lifetime net removal", "net removed", "kg", "emissions",
+         "CO2 captured over the lifetime run less the emissions it causes, year by year, with the first sorbent "
+         "fill and the construction term at year 0, for the whole plant. NaN without a lifetime run or when a "
+         "factor the process uses is unset; negative when the plant emits more than it captures.",
+         true, false, false, false, true},
+        {"net_removal_efficiency_life", "Lifetime net removal efficiency", "net removal eff. (life)", "-",
+         "emissions", "Lifetime net removal over the CO2 captured over the lifetime run.", true, false, false,
+         false, true},
+        {"ncrc_life", "Lifetime net CO2 removal cost", "NCRC (life)", "1/kg", "emissions",
+         "Discounted lifetime cost over the discounted net removal (year 0 undiscounted), in the deck's currency "
+         "per kg. NaN when the net removal is undefined or not positive.", true, false, false, false, true},
+        {"ncrc_life_undiscounted", "Lifetime net CO2 removal cost (undiscounted)", "NCRC (life, undisc.)", "1/kg",
+         "emissions", "Total plant cost over the total net removal of the lifetime run, not discounted. NaN when "
+         "the net removal is undefined or not positive.", true, false, false, false, true},
         // Diagnostics: the same KPIs from the trapezoid over the logged samples, and the cycle mole balance.
         {"trapezoid_purity", "Purity (trapezoid)", "purity (trap.)", "mol/mol", "purity",
          "Purity from the trapezoid over the logged endpoint samples instead of the KPI quadratures (the reported "
@@ -331,6 +363,9 @@ namespace adsim {
         // Cost per mass (the lifetime cost KPIs): money is a scale, not a
         // dimension, so the unit is 1/kg in the deck's currency.
         {"specific_cost", "Cost per mass", "1/kg", {0, -1, 0, 0, 0}, {"1/kg"}},
+        // Emissions per energy (the emission factors emissions.electricity,
+        // heat and cooling, stored in kg/kWh).
+        {"emission_factor", "Emissions per energy", "kg/J", {-2, 0, 2, 0, 0}, {"kg/J", "kg/kWh", "kg/MWh", "g/kWh"}},
         {"surface_concentration", "Surface concentration", "mol/m2", {-2, 0, 0, 0, 1}, {"mol/m2", "umol/m2"}},
         {"adsorption_rate", "Adsorption rate", "mol/(kg-s)", {0, -1, -1, 0, 1},
          {"mol/(kg-s)", "mmol/(g-s)", "mol/(kg-min)", "mol/(kg-h)"}},

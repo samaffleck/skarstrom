@@ -135,7 +135,8 @@ def test_kpi_manifest_covers_every_emitted_kpi_field():
     sim.run(cycles=1)
     record = sim.kpis(cycle=-1)
     record = record[0] if isinstance(record, (list, tuple)) else record
-    emitted = set(record.as_dict()) - {"cycle", "component", "valid"}
+    # The record's metadata (the net removal's unset factors and excluded terms are lists, not KPIs).
+    emitted = set(record.as_dict()) - {"cycle", "component", "valid", "emissions_missing", "emissions_excluded"}
     assert emitted <= {k["key"] for k in sk.kpi_manifest()}
 
 

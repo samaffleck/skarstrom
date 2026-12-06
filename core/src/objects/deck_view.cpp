@@ -195,6 +195,7 @@ namespace adsim {
         Set(root, "variables", Variables(), a_);
         Set(root, "cost", Node("cost."), a_);
         Set(root, "lifetime", Node("lifetime."), a_);
+        Set(root, "emissions", Node("emissions."), a_);
         Set(root, "sensitivity", Sensitivity(), a_);
         Set(root, "experimental_data", ExperimentalDatasets(), a_);
 
@@ -913,6 +914,7 @@ namespace adsim {
     "variables": {"type": "array", "items": {"$ref": "#/definitions/Variable"}},
     "cost": {"$ref": "#/definitions/Node"},
     "lifetime": {"$ref": "#/definitions/Node"},
+    "emissions": {"$ref": "#/definitions/Node"},
     "sensitivity": {"$ref": "#/definitions/SensitivityStudy"},
     "experimental_data": {"type": "array", "items": {"$ref": "#/definitions/ExperimentalDataset"}},
     "other": {"$ref": "#/definitions/Node"}

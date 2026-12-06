@@ -76,6 +76,7 @@
 #include "adsim/objects/user_data.h"  // LifetimeSettings
 #include "adsim/simulation.h"
 #include "adsim/solver/cycle_state.h"
+#include "adsim/solver/emissions.h"
 #include "adsim/solver/kpi_history.h"  // KPIRecord
 
 namespace adsim {
@@ -93,6 +94,7 @@ namespace adsim {
     std::map<std::string, double> product_kg;     // per tracked component: net product per cycle [kg]
     std::map<std::string, double> electrical_J;   // per tracked component: compressor and pump work per cycle [J]
     std::map<std::string, double> thermal_J;      // per tracked component: heat supplied per cycle [J]
+    std::map<std::string, double> cooling_J;      // per tracked component: heat removed per cycle [J]
   };
 
   struct LifetimeEpoch {
@@ -142,6 +144,7 @@ namespace adsim {
     std::map<std::string, std::vector<double>> product_kg;      // per tracked component
     std::map<std::string, std::vector<double>> electrical_J;    // per tracked component
     std::map<std::string, std::vector<double>> thermal_J;       // per tracked component
+    std::map<std::string, std::vector<double>> cooling_J;       // per tracked component: heat removed
     std::vector<int> replacements;
     // Time-weighted bed-mean activity per "<adsorbent label>/<target>".
     std::map<std::string, std::vector<double>> mean_activity;
@@ -158,7 +161,20 @@ namespace adsim {
     std::map<std::string, std::vector<double>> cost;                                  // C_y [£]
     std::map<std::string, std::vector<double>> cost_per_kg_cumulative;                // [£/kg]
     std::map<std::string, std::vector<double>> cost_per_kg_cumulative_undiscounted;   // [£/kg]
-    // (Emission columns are added after the cost columns.)
+
+    // ---- Net CO2 removal (solver/emissions.h, ComputeLifetimeEmissions), per
+    // tracked component (defined for CarbonDioxide only), for the whole plant.
+    // m_net,y = m_y (1 - f_ts) - f_el E_el,y - f_th E_th,y - f_c E_c,y
+    //           - sum_A f_A M_A,y                                         [kg]
+    // The first fill and the construction term are a year-0 emission
+    // (LifetimeResult::emissions.year0_kg), not in net_removal_kg.
+    // ncrc_cumulative[y]              = sum_{k<=y} C_k d_k / (sum_{k<=y} m_net,k d_k - year0)
+    // ncrc_cumulative_undiscounted[y] = sum_{k<=y} C_k / (sum_{k<=y} m_net,k - year0)
+    // NaN while the cumulative net removal is not positive, and every column
+    // NaN when the net removal is undefined (LifetimeResult::emissions).
+    std::map<std::string, std::vector<double>> net_removal_kg;                // m_net,y [kg]
+    std::map<std::string, std::vector<double>> ncrc_cumulative;               // [£/kg]
+    std::map<std::string, std::vector<double>> ncrc_cumulative_undiscounted;  // [£/kg]
   };
 
   struct LifetimeResult {
@@ -192,7 +208,16 @@ namespace adsim {
     //   "<component>.<name>", NaN when the plant makes no product). With no
     //   degradation and constant production both equal the static LCOC
     //   (CostEstimator::CalculateCost).
+    //   net_removed_kg_life            [kg]    sum over the years (year 0 included) of m_net,y
+    //   net_removal_efficiency_life    [-]     net_removed_kg_life / product over the horizon
+    //   ncrc_life                      [£/kg]  sum_y C_y d_y / sum_y m_net,y d_y (year 0 undiscounted)
+    //   ncrc_life_undiscounted         [£/kg]  sum_y C_y / sum_y m_net,y
+    //   (solver/emissions.h; NaN when the net removal is undefined, and the
+    //   NCRC values NaN when the net removal is not positive).
     std::map<std::string, double> kpis;
+    // The emission factors the net removal lacks, why it is undefined, the
+    // excluded boundary terms and the year-0 emission.
+    LifetimeEmissions emissions;
     // Cost of the run.
     int lives_simulated = 0;
     int lives_copied = 0;

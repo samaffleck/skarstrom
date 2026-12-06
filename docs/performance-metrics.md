@@ -226,6 +226,9 @@ The units are those of the KPI manifest (`skarstrom.kpi_manifest()`, field `unit
 | `bv10` | Bed volumes to 10 % breakthrough | – (dimensionless) |
 | `bv50` | Bed volumes to 50 % breakthrough | – (dimensionless) |
 | `carbon_use_rate` | Carbon use rate | kg/m3 |
+| `net_removal_efficiency` | Net removal efficiency (*New in 0.20.*) | – (dimensionless) |
+| `net_removal_rate` | Net removal rate (*New in 0.20.*) | kg/s |
+| `ncrc` | Net CO2 removal cost (*New in 0.20.*) | 1/kg (currency per kg) |
 | `conversion` | Conversion | mol/mol |
 | `selectivity` | Selectivity | mol/mol |
 | `reaction_yield` | Yield | mol/mol |
@@ -236,6 +239,10 @@ The units are those of the KPI manifest (`skarstrom.kpi_manifest()`, field `unit
 | `reaction_generation` | Reaction generation | mol |
 | `cost_per_kg_life` | Lifetime cost per kg (a lifetime run only; *New in 0.20.*) | 1/kg (currency per kg) |
 | `cost_per_kg_life_undiscounted` | Lifetime cost per kg, undiscounted (a lifetime run only; *New in 0.20.*) | 1/kg (currency per kg) |
+| `net_removed_kg_life` | Lifetime net removal (a lifetime run only; *New in 0.20.*) | kg |
+| `net_removal_efficiency_life` | Lifetime net removal efficiency (a lifetime run only; *New in 0.20.*) | – (dimensionless) |
+| `ncrc_life` | Lifetime net CO2 removal cost (a lifetime run only; *New in 0.20.*) | 1/kg (currency per kg) |
+| `ncrc_life_undiscounted` | Lifetime net CO2 removal cost, undiscounted (a lifetime run only; *New in 0.20.*) | 1/kg (currency per kg) |
 | `trapezoid_purity` | Purity (trapezoid) | mol/mol |
 | `trapezoid_recovery` | Recovery (trapezoid) | mol/mol |
 | `trapezoid_productivity_mass` | Productivity per adsorbent mass (trapezoid) | kg/(kg s) |
@@ -257,7 +264,7 @@ The units are those of the KPI manifest (`skarstrom.kpi_manifest()`, field `unit
 
 A KPI that is undefined for the run, for example a purity with no product drawn, is `nan` (`null` in JSON output).
 
-`cost_per_kg_life` and `cost_per_kg_life_undiscounted` are **lifetime KPIs**: they are not fields of a cycle's record, and only a lifetime run gives them (`life.kpis`, see [Lifetime cost](degradation.md#lifetime-cost)). The manifest marks them `"lifetime": true`. Without a lifetime run, or with no product, they are undefined.
+`cost_per_kg_life`, `cost_per_kg_life_undiscounted`, `net_removed_kg_life`, `net_removal_efficiency_life`, `ncrc_life` and `ncrc_life_undiscounted` are **lifetime KPIs**: they are not fields of a cycle's record, and only a lifetime run gives them (`life.kpis`, see [Lifetime cost](degradation.md#lifetime-cost) and [Emissions and net CO2 removal](#emissions-and-net-co2-removal)). The manifest marks them `"lifetime": true`. Without a lifetime run, or with no product, they are undefined.
 
 To see how a KPI evolves as the process approaches cyclic steady state, plot it against the cycle number:
 
@@ -268,6 +275,113 @@ plt.plot([k.cycle + 1 for k in rows], [k.purity for k in rows])
 ```
 
 In C++ the same numbers come from `adsim::Simulation::KPIs` (adsim/simulation.h) or the lower-level `KPIParams` (adsim/solver/kpis.h).
+
+## Emissions and net CO2 removal
+
+!!! note "New in 0.20"
+    The deck's `emissions.*` factors, the per-cycle KPIs `net_removal_efficiency`, `net_removal_rate` and `ncrc`, the lifetime KPIs `net_removed_kg_life`, `net_removal_efficiency_life`, `ncrc_life` and `ncrc_life_undiscounted`, and the yearly columns `net_removal_kg`, `ncrc_cumulative`, `ncrc_cumulative_undiscounted` and `cooling_J`.
+
+A capture plant removes CO2 only net of the emissions that it causes. The electricity of the compressors and vacuum pumps, the heat, the cooling, the sorbent that it buys and the plant itself all emit CO2. The **net removal** subtracts these emissions from the CO2 captured. The **net CO2 removal cost** (NCRC) is the levelised cost per kg of net removal, not per kg captured.
+
+### The emission factors
+
+The deck holds one emission factor for each source. The factors are registry paths in the category `emissions`, and you can tune them as other values:
+
+| Path | Unit | Meaning |
+|---|---|---|
+| `emissions.electricity` | kg CO2e/kWh | Electrical energy (compressors, vacuum pumps; the `electrical_energy` KPI) |
+| `emissions.heat` | kg CO2e/kWh | Heat delivered to the process (the `thermal_energy` KPI). For a fuel or a heat pump, fold the route into the factor, for example the electricity factor / the heat-pump COP |
+| `emissions.cooling` | kg CO2e/kWh | Cooling duty (the `cooling_duty` KPI), for example the electricity factor / the chiller COP |
+| `emissions.adsorbent[A]` | kg CO2e/kg | Embodied emissions of adsorbent A (its production; add its end of life if you want it), for each kg bought: the first fill and each replacement |
+| `emissions.construction` | kg CO2e | Embodied emissions of the plant, once at year 0 (a boundary term) |
+| `emissions.transport_storage` | kg CO2e/kg | Transport, compression and storage of each kg of CO2 captured (a boundary term) |
+
+The energy factors are stored in kg/kWh, and a value with a unit is converted (`"200 [kg/MWh]"` gives 0.2). In the unit manifest, their category is `emission_factor` (SI unit kg/J). In Python, `sim.emissions` gives the same values (`sim.emissions.electricity`, `sim.emissions.adsorbent`).
+
+**Data rules.**
+
+- Each factor is optional, and it is **unset** (`nan`) by default. Unset is not 0. An explicit 0 is data, for example a dedicated renewable supply. To unset a factor, set it to `nan`.
+- The engine ships no default values. Give a factor only with a citation.
+- A net KPI is defined only when **every factor that the process uses is set**: a nonzero electrical energy needs `electricity`, a nonzero heat supplied needs `heat`, a nonzero cooling duty needs `cooling`, and each priced adsorbent (a positive `cost.adsorbent[A].cost_per_kg` and mass in the bed) needs `adsorbent[A]`. If not, the net KPIs are `nan`, and the result names the missing factors.
+- The **boundary terms** `construction` and `transport_storage` count 0 when they are unset. The result lists them as excluded, so that a reader sees the system boundary.
+- The net removal counts only when the KPI product component is `CarbonDioxide` (1 kg captured = 1 kg CO2e removed). For each other component the net KPIs are `nan`.
+- The deck writes an `Emissions` block only when a factor is set.
+
+### Per cycle
+
+Over one cycle, with $m$ the CO2 captured and $E_\text{el}$, $E_\text{th}$, $E_\text{c}$ the electrical energy, the heat supplied and the cooling duty:
+
+$$
+e_\text{proc} = f_\text{el} E_\text{el} + f_\text{th} E_\text{th} + f_\text{c} E_\text{c} + f_\text{ts}\, m
+$$
+
+$$
+m_\text{net} = m - e_\text{proc} - e_\text{sorb} - e_\text{cons}
+$$
+
+$e_\text{sorb}$ is the sorbent bought each year under the static rule (one fill each `cost.adsorbent_replacement_years`) times its factor, pro rata for each cycle. $e_\text{cons}$ is `construction` spread over `cost.plant_life_years`, pro rata. A year has `cost.operating_days_per_year` days of operation, and the plant has `cost.vessel_count` × `cost.train_count` columns. The KPIs of the CO2 record are:
+
+| Field | Definition | Unit |
+|---|---|---|
+| `net_removal_efficiency` | $m_\text{net} / m$ | - |
+| `net_removal_rate` | $m_\text{net}$ per second of cycle, one column | kg/s |
+| `ncrc` | (annualised CAPEX + annual OPEX) / annual $m_\text{net}$: the static LCOC of the cost estimate (`cost.*`) with $m_\text{net}$ in place of $m$ | 1/kg (currency per kg) |
+
+A deck without degradation gives the net removal too. The NCRC is `nan` when $m_\text{net} \le 0$; the efficiency is then negative. The record also gives `emissions_missing` (the unset factors that make the KPIs undefined) and `emissions_excluded` (the unset boundary terms). The three KPIs are outputs like the other per-cycle KPIs: columns of `kpis.csv` (appended), `sensitivity` outputs (`CarbonDioxide.ncrc`) and optimiser objectives and constraints (`opt.minimise("CarbonDioxide", "ncrc")`). `skarstrom run` shows their columns when a value is defined, and names the missing factors when the deck sets some factors.
+
+### Over the life
+
+A [lifetime run](degradation.md#lifetime-runs) gives the net removal year by year. For each plant year $y$:
+
+$$
+m_{\text{net},y} = m_y (1 - f_\text{ts}) - f_\text{el} E_{\text{el},y} - f_\text{th} E_{\text{th},y} - f_\text{c} E_{\text{c},y} - \sum_A f_{s,A} M_{A,y}
+$$
+
+$M_{A,y}$ is the mass of adsorbent A bought in year $y$: each replacement in the year that it occurs, and the static rule (one fill each `cost.adsorbent_replacement_years`, pro rata to the operating time) for the adsorbents that the run does not replace. The first fill and the construction term are a year-0 emission, $m_{\text{net},0} = -(\sum_A f_{s,A} M_A + \text{construction})$. The lifetime cost holds the first fill in the CAPEX, and the present value of that annuity is the fill at year 0, so year 0 is not discounted. With $C_y$ the yearly cost of the [lifetime cost](degradation.md#lifetime-cost) and $d_y = (1 + i)^{-y}$:
+
+$$
+\text{ncrc\_life} = \frac{\sum_y C_y d_y}{\sum_y m_{\text{net},y} d_y}, \qquad
+\text{ncrc\_life\_undiscounted} = \frac{\sum_y C_y}{\sum_y m_{\text{net},y}}
+$$
+
+The sums of $m_{\text{net}}$ include year 0. `net_removed_kg_life` is $\sum_y m_{\text{net},y}$, and `net_removal_efficiency_life` is that over the CO2 captured. The yearly table gives `net_removal_kg` ($m_{\text{net},y}$, year 0 not included) and the two NCRC forms over the years $1..y$, `ncrc_cumulative` and `ncrc_cumulative_undiscounted`. If the cumulative net removal is not positive, the NCRC values are `nan`, and `net_removed_kg_life` is negative. With every factor 0, `ncrc_life` equals `cost_per_kg_life`. `life.emissions` gives the missing factors and the reason for each component, the excluded terms and `year0_kg`.
+
+### A worked set of factors
+
+Snackers et al. (RSC Sustainability, 2026, [doi:10.1039/d6su00583g](https://doi.org/10.1039/d6su00583g), CC-BY 4.0) give the net CO2 removal cost of a direct-air-capture TVSA plant with a degrading amine sorbent (Lewatit VP OC 1065). Their system boundary is the plant, its cooling (a dry cooler), the compression of the CO2 on site, permanent storage (no transport, no leakage) and the energy supply. These values are an example, not defaults of the engine:
+
+| Factor | Value | Source in the paper |
+|---|---|---|
+| `electricity` | 0.2 kg CO2e/kWh (range 0.087–0.288) | Grid electricity, Germany, projection for 2030–2040 (200 kg CO2e/MWh) |
+| `heat` | 0.2 / COP kg CO2e/kWh | A high-temperature heat pump, fully electric. The main text does not give the COP: it is your input |
+| `adsorbent[A]` | 4.86 kg CO2e/kg | Production 3.48 (ecoinvent 3.5, RoW "anion exchange resin production") + end of life 1.38 (municipal incineration) |
+| `construction` | 480 000 kg CO2e | 6 kg CO2e per t CO2 captured for a 4 kt/year plant over 20 years (6 × 4000 × 20) |
+| `transport_storage` | excluded | The paper counts the compression power as electricity. Skarstrom does not model the compression, so this example leaves the term out (it is listed as excluded). To include it, give the compression work per kg times the electricity factor |
+
+The paper spreads the emissions of each sorbent batch over its life; Skarstrom charges them in the year of the purchase. The undiscounted lifetime total is the same. The paper's net mass is $m_\text{net} = m_\text{cap} - CC$ (its eq. 9), its NCRC is $C / m_\text{net}$ (eq. 8), and its cumulative-average NCRC is $\sum C_i / \sum m_{\text{net},i}$ (eq. 14), the form of `ncrc_life_undiscounted`. Its economics are a CapEx of 7 M€, 7 % interest, a plant life of 20 years, electricity at 75 €/MWh and the sorbent at 7.42 €/kg.
+
+On the Haghpanah 2013 VSA deck (a laboratory column with a vacuum pump, so the construction term of a 4 kt/year plant does not apply to it and stays unset):
+
+```python
+import skarstrom
+sim = skarstrom.examples.Haghpanah2013_Fig5Benchmark.load()
+sim.run(cycles=3)
+k = sim.kpis(cycle=-1)[0]
+print(k.component, k.net_removal_efficiency, k.emissions_missing)   # nan ['electricity']: the pump needs a factor
+
+cop = 2.5                                   # heat-pump COP: your input (not given in the paper's main text)
+f = 0.2                                     # kg CO2e/kWh
+sim.emissions.electricity = f
+sim.emissions.heat = f / cop
+sim.emissions.cooling = 0.0                 # the paper's dry-cooler fans: give your own factor
+for a in sim.adsorbents:                    # every adsorbent of the bed is bought
+    sim[f"emissions.adsorbent[{a.id}]"] = 4.86
+k = sim.kpis(cycle=-1)[0]                   # recomputed from the deck's current factors
+print(k.net_removal_efficiency, k.net_removal_rate, k.ncrc)
+print("missing:", k.emissions_missing, "excluded:", k.emissions_excluded)
+```
+
+In C++: `adsim::EmissionFactors` (the deck block `UserData::emissions`), `ComputeCycleNetRemoval`, `CalculateLifetimeEmissionBasis` and `ComputeLifetimeEmissions` (adsim/solver/emissions.h), and `CostEstimator::CalculateCostFromRates`.
 
 ## Step-end pressures
 

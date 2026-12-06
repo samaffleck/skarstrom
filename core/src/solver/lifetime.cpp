@@ -384,6 +384,7 @@ namespace adsim {
         out.product_kg[k.component] = product;
         out.electrical_J[k.component] = k.valid ? finite(k.energy_consumption) * product : 0.0;
         out.thermal_J[k.component] = k.valid ? finite(k.thermal_energy) * product : 0.0;
+        out.cooling_J[k.component] = k.valid ? finite(k.cooling_duty) * product : 0.0;
       }
       return out;
     }
@@ -826,6 +827,7 @@ namespace adsim {
         y.product_kg[c].assign(years, 0.0);
         y.electrical_J[c].assign(years, 0.0);
         y.thermal_J[c].assign(years, 0.0);
+        y.cooling_J[c].assign(years, 0.0);
       }
       for (const auto& label : res.targets) y.mean_activity[label].assign(years, 0.0);
       y.replacements.assign(years, 0);
@@ -848,6 +850,7 @@ namespace adsim {
             y.product_kg[c][k] += n * avg(e.start.product_kg, e.end.product_kg);
             y.electrical_J[c][k] += n * avg(e.start.electrical_J, e.end.electrical_J);
             y.thermal_J[c][k] += n * avg(e.start.thermal_J, e.end.thermal_J);
+            y.cooling_J[c][k] += n * avg(e.start.cooling_J, e.end.cooling_J);
           }
           for (const auto& label : res.targets) {
             const double m0 = e.mean_activity.count(label) ? e.mean_activity.at(label) : 1.0;
@@ -884,6 +887,9 @@ namespace adsim {
           rule == LifetimeReplacementRule::None ? std::vector<std::size_t>{} : degrading_ids;
       const CostEstimator::LifetimeCostBasis basis = ce.CalculateLifetimeCostBasis(d.bed, d.adsorbent_directory, replaced);
       ComputeLifetimeCost(y, res.components, basis, ce.discount_rate);
+      // The net removal (solver/emissions.h) on the same schedule.
+      const LifetimeEmissionBasis eb = CalculateLifetimeEmissionBasis(d, replaced);
+      res.emissions = ComputeLifetimeEmissions(y, res.components, eb, ce.discount_rate);
     }
 
     void BuildKpis() {
@@ -897,6 +903,8 @@ namespace adsim {
         if (span > 0.0 && b > e.t_start_years) cycles += (b - e.t_start_years) / span * static_cast<double>(e.cycles);
       }
       const double seconds = H * S;
+      const CostEstimator& ce = sim.Data().cost_estimator;
+      const int units = std::max(1, ce.vessel_count * ce.train_count);
       bool first = true;
       for (const auto& c : res.components) {
         double product = 0.0, el = 0.0, th = 0.0;
@@ -916,6 +924,23 @@ namespace adsim {
         const double cost_kg_u = cum_u.empty() ? nan : cum_u.back();
         k[c + ".cost_per_kg_life"] = cost_kg;
         k[c + ".cost_per_kg_life_undiscounted"] = cost_kg_u;
+        // Net removal: year 0 (first fill, construction) plus every year.
+        double net = nan, net_eff = nan, ncrc = nan, ncrc_u = nan;
+        const auto& net_y = res.yearly.net_removal_kg[c];
+        if (!net_y.empty() && std::isfinite(net_y.front())) {
+          net = -res.emissions.year0_kg;
+          for (double v : net_y) net += v;
+          const double plant_product = product * static_cast<double>(units);
+          net_eff = plant_product > 0.0 ? net / plant_product : nan;
+          const auto& nc = res.yearly.ncrc_cumulative[c];
+          const auto& nc_u = res.yearly.ncrc_cumulative_undiscounted[c];
+          ncrc = nc.empty() ? nan : nc.back();
+          ncrc_u = nc_u.empty() ? nan : nc_u.back();
+        }
+        k[c + ".net_removed_kg_life"] = net;
+        k[c + ".net_removal_efficiency_life"] = net_eff;
+        k[c + ".ncrc_life"] = ncrc;
+        k[c + ".ncrc_life_undiscounted"] = ncrc_u;
         if (first) {
           k["productivity_life"] = prod_life;
           k["energy_per_kg_life"] = e_kg;
@@ -923,6 +948,10 @@ namespace adsim {
           k["product_kg"] = product;
           k["cost_per_kg_life"] = cost_kg;
           k["cost_per_kg_life_undiscounted"] = cost_kg_u;
+          k["net_removed_kg_life"] = net;
+          k["net_removal_efficiency_life"] = net_eff;
+          k["ncrc_life"] = ncrc;
+          k["ncrc_life_undiscounted"] = ncrc_u;
           first = false;
         }
       }
@@ -933,6 +962,10 @@ namespace adsim {
         k["product_kg"] = nan;
         k["cost_per_kg_life"] = nan;
         k["cost_per_kg_life_undiscounted"] = nan;
+        k["net_removed_kg_life"] = nan;
+        k["net_removal_efficiency_life"] = nan;
+        k["ncrc_life"] = nan;
+        k["ncrc_life_undiscounted"] = nan;
       }
       const double n_rep = static_cast<double>(res.replacements.size());
       k["replacements"] = n_rep;
