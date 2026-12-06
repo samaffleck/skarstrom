@@ -29,7 +29,14 @@ The flow, the bed length, the exchanger and the CO2 rate constant are round numb
 for the example, not values from the paper; the grid is coarse (10 cells, as in the paper).
 The feed is dry: the CO2 isotherm of the entry then reduces to its dry site.
 
-    python examples/illustrative_dac_tvsa_degradation.py
+The deck carries no sorbent price and no emission factors (the engine ships no factor
+values). ``with_economics(sim)`` returns a copy with the economics and emission factors of
+the worked example in docs/degradation.md: the values of Snackers et al. (2026) where the
+paper gives them, and stated assumptions (the heat-pump and cooling COPs, the plant scale)
+where it does not. ``--lifetime`` then runs both cases over the plant life and prints the
+lifetime cost and the net CO2 removal cost (about 15 s for each case).
+
+    python examples/illustrative_dac_tvsa_degradation.py [--lifetime]
 
 ``build()`` returns the configured simulation without running it
 (python/tests/test_examples_build.py checks it against examples/decks/).
@@ -37,6 +44,7 @@ The feed is dry: the CO2 isotherm of the entry then reduces to its dry site.
 
 from __future__ import annotations
 
+import json
 import sys
 
 import _common as c
@@ -149,23 +157,71 @@ def build(case: str = "TVSA") -> sk.Simulation:
 
 DECKS = {"TVSA": "Illustrative_DAC_TVSA_Degradation"}       # the shipped deck
 
+# ---- economics and emission factors of the worked example (not in the shipped deck) --------
+# Snackers et al., RSC Sustainability 2026, doi:10.1039/d6su00583g (CC-BY 4.0):
+SORBENT_PRICE = 7.42                  # EUR per kg of sorbent
+DISCOUNT_RATE = 0.07                  # interest rate
+PLANT_LIFE = 20                       # years
+ELECTRICITY_PRICE = 0.075             # EUR/kWh (75 EUR/MWh)
+F_ELECTRICITY = 0.2                   # kg CO2e/kWh, grid electricity (Germany, 2030-2040)
+F_SORBENT = 3.48 + 1.38               # kg CO2e/kg: production + end of life (incineration)
+F_PLANT = 6e-3                        # kg CO2e per kg captured (6 kg per t), for the plant
+# Assumptions of the example (not values of the paper):
+COP_HEAT = 2.5                        # high-temperature heat pump: heat = electricity / COP
+COP_COOLING = 10.0                    # dry cooler (fans): cooling = electricity / COP
+PLANT_CAPACITY = 4e6                  # kg CO2/year: the paper's 4 kt/year plant ...
+COLUMNS = 1_300_000                   # ... as copies of this column (about 3.1 kg/year each at 85 C)
+REPLACEMENT_YEARS = 1                 # a new fill every year (interval rule)
+
+
+def with_economics(sim: sk.Simulation) -> sk.Simulation:
+    """A copy of ``sim`` with the worked example's cost and emission settings."""
+    deck = json.loads(sim.to_json())
+    # The registry has a sorbent price path only when the deck has a price entry: add one.
+    deck["simulation"]["Cost_Estimator"]["adsorbent_cost_per_kg"] = [
+        {"key": a.id, "value": SORBENT_PRICE} for a in sim.adsorbents]
+    out = sk.Simulation(json.dumps(deck))
+    out.update({"cost.plant_life_years": PLANT_LIFE, "cost.discount_rate": DISCOUNT_RATE,
+                "cost.electricity_cost_per_kWh": ELECTRICITY_PRICE,
+                "cost.adsorbent_replacement_years": REPLACEMENT_YEARS, "cost.vessel_count": COLUMNS,
+                "lifetime.max_activity_change": 0.05})
+    out.emissions.electricity = F_ELECTRICITY
+    out.emissions.heat = F_ELECTRICITY / COP_HEAT
+    out.emissions.cooling = F_ELECTRICITY / COP_COOLING
+    out.emissions.construction = F_PLANT * PLANT_CAPACITY * PLANT_LIFE   # 480 t, once at year 0
+    for a in out.adsorbents:
+        out[f"emissions.adsorbent[{a.id}]"] = F_SORBENT
+    return out
+
 
 def main(argv=None) -> int:
-    args = c.parser(__doc__.splitlines()[0], list(DECKS)).parse_args(argv)
+    ap = c.parser(__doc__.splitlines()[0], list(DECKS))
+    ap.add_argument("--lifetime", action="store_true",
+                    help="also run each case over the plant life and print the lifetime cost and NCRC")
+    args = ap.parse_args(argv)
     for t_end in (85.0, 47.0):
-        sim = build()
+        sim = with_economics(build())
         sim["variable[T_cool_end]"] = u.Quantity(t_end, "degC")
         if args.cycles is not None:
             sim.cycle.number_of_cycles = int(args.cycles)
         c.run(sim, f"Illustrative DAC TVSA, cooling to {t_end:.0f} C", args.quiet)
         print(f"  {c.css_status(sim)}")
         c.print_kpis(sim)
+        k = sim.kpis()[-1]
+        print(f"  fresh sorbent: net removal efficiency {k.net_removal_efficiency:.3f}, NCRC {k.ncrc:.2f} EUR/kg")
         t = sim.degradation().as_dict()["targets"][0]   # as_dict: no pandas needed
         peak = t["peak"]
         print(f"  CO2 capacity lost per cycle {t['mean_loss']:.3e}; peak rate {peak['rate']:.3e} 1/s "
               f"in {peak['step_name']} at {peak['time']:.0f} s from the cycle start")
         for row in t["by_step"]:
             print(f"    {row['step_name']:15s} {row['mean_loss']:.3e} ({row['mean_loss'] / t['mean_loss']:6.1%})")
+        if args.lifetime:
+            life = sim.run_lifetime("interval")
+            kl = life.kpis
+            print(f"  lifetime ({PLANT_LIFE} years): {life.status}; cost {kl['cost_per_kg_life']:.3f} EUR/kg "
+                  f"(undiscounted {kl['cost_per_kg_life_undiscounted']:.3f}), net removal efficiency "
+                  f"{kl['net_removal_efficiency_life']:.3f}, NCRC {kl['ncrc_life']:.3f} EUR/kg "
+                  f"(undiscounted {kl['ncrc_life_undiscounted']:.3f})")
     return 0
 
 

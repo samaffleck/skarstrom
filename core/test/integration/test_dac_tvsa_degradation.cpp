@@ -51,6 +51,8 @@
 #include <cstdio>
 #include <filesystem>
 #include <numeric>
+#include <string>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -209,6 +211,111 @@ TEST(DacTvsaDegradationSlow, CoolerCycleKeepsMoreCapacityOverTheLife) {
 
   EXPECT_GT(cool.kpis.at("productivity_life"), hot.kpis.at("productivity_life"));
   EXPECT_LT(cool.kpis.at("thermal_per_kg_life"), hot.kpis.at("thermal_per_kg_life"));
+}
+
+// Slow tier: the cost and net-removal part of the worked example
+// (docs/degradation.md; examples/illustrative_dac_tvsa_degradation.py,
+// with_economics). Two lifetime runs of 20 years with a new fill every year
+// (~25 s in all: the interval rule copies the later lives). The deck prices
+// no sorbent and has no emission factors; the test sets the worked example's:
+// Snackers et al. (2026) for the sorbent price (7.42 per kg), the interest
+// (7 %), the plant life (20 years), the electricity price (0.075 per kWh) and
+// the emission factors of electricity (0.2 kg/kWh), of the sorbent (3.48 +
+// 1.38 kg/kg) and of the plant (6 kg per t captured, for 4 kt/year over 20
+// years); assumed: heat from a heat pump with COP 2.5, cooling with COP 10,
+// and the plant as 1.3 million copies of the column (about 4 kt/year).
+// Measured (Linux, release):
+//
+//                                   85 C        47 C
+//   fresh sorbent (CSS of the deck)
+//     net_removal_efficiency        0.567       0.547
+//     ncrc [per kg]                 2.81        3.01
+//   over the life (20 years)
+//     cost_per_kg_life              1.964       1.898
+//     cost_per_kg_life_undiscounted 1.981       1.908
+//     net_removal_efficiency_life   0.477       0.474
+//     ncrc_life                     4.182       4.088
+//     ncrc_life_undiscounted        4.154       4.022
+//
+// With a fresh sorbent the hot cycle removes CO2 more cheaply (a shorter
+// cycle, less cooling); over the life the cooler cycle is cheaper per kg
+// captured and per kg removed, because it keeps more capacity. The net
+// removal efficiency barely changes: the cooler cycle's extra cooling
+// emissions offset its slower sorbent use per kg. (The 47 C run counts 20
+// fills against 19 at 85 C: its whole-cycle lives are slightly shorter than
+// a year and the last one starts 2 days before the end. The extra fill counts
+// against the cooler cycle.)
+TEST(DacTvsaDegradationSlow, CoolerCycleRemovesCo2MoreCheaplyOverTheLife) {
+  struct Case {
+    KPIRecord fresh;
+    LifetimeResult life;
+  };
+  auto run = [](double t_cool_end_C) {
+    Simulation sim = Load(t_cool_end_C);
+    UserData& d = sim.Data();
+    std::vector<AdsorbentID> ids;
+    for (const auto& [id, ads] : d.adsorbent_directory.GetAll()) ids.push_back(id);
+    for (AdsorbentID id : ids) d.cost_estimator.adsorbent_cost_per_kg[id] = 7.42;
+    sim.RefreshParameters();
+    sim.SetParameter("cost.plant_life_years", 20.0);
+    sim.SetParameter("cost.discount_rate", 0.07);
+    sim.SetParameter("cost.electricity_cost_per_kWh", 0.075);
+    sim.SetParameter("cost.adsorbent_replacement_years", 1.0);
+    sim.SetParameter("cost.vessel_count", 1300000.0);
+    sim.SetParameter("lifetime.max_activity_change", 0.05);
+    sim.SetParameter("emissions.electricity", 0.2);
+    sim.SetParameter("emissions.heat", 0.2 / 2.5);
+    sim.SetParameter("emissions.cooling", 0.2 / 10.0);
+    sim.SetParameter("emissions.construction", 6e-3 * 4e6 * 20.0);
+    for (AdsorbentID id : ids) sim.SetParameter("emissions.adsorbent[" + std::to_string(id) + "]", 3.48 + 1.38);
+
+    Case c;
+    const RunResult r = sim.Run();
+    EXPECT_TRUE(r.Ok()) << r.message;
+    const auto kpis = sim.KPIs(sim.LastCycle());
+    EXPECT_EQ(kpis.size(), 1u);
+    if (!kpis.empty()) c.fresh = kpis.front();
+    EXPECT_TRUE(c.fresh.emissions_missing.empty());
+
+    LifetimeOptions opt;
+    opt.replacement_rule = LifetimeReplacementRule::Interval;
+    c.life = RunLifetime(sim, opt);
+    EXPECT_TRUE(c.life.Ok()) << c.life.message;
+    const auto& k = c.life.kpis;
+    std::printf("  T_cool_end %.0f C: fresh net_removal_efficiency %.3f, ncrc %.3f; life: cost %.4f (undisc. "
+                "%.4f), net_removal_efficiency %.3f, ncrc %.4f (undisc. %.4f), %g replacements\n",
+                t_cool_end_C, c.fresh.net_removal_efficiency, c.fresh.ncrc, k.at("cost_per_kg_life"),
+                k.at("cost_per_kg_life_undiscounted"), k.at("net_removal_efficiency_life"), k.at("ncrc_life"),
+                k.at("ncrc_life_undiscounted"), k.at("replacements"));
+    return c;
+  };
+  const Case hot = run(85.0);
+  const Case cool = run(47.0);
+
+  // Every factor the process uses is set: the net KPIs are defined, and the
+  // emissions take a real but not overwhelming part of the CO2 captured.
+  for (const Case* c : {&hot, &cool}) {
+    EXPECT_GT(c->fresh.net_removal_efficiency, 0.3);
+    EXPECT_LT(c->fresh.net_removal_efficiency, 0.9);
+    const double eff_life = c->life.kpis.at("net_removal_efficiency_life");
+    EXPECT_GT(eff_life, 0.3);
+    EXPECT_LT(eff_life, c->fresh.net_removal_efficiency);  // the aged sorbent captures less for the same fills
+    // Per kg removed costs more than per kg captured (roughly by 1 / efficiency).
+    EXPECT_GT(c->life.kpis.at("ncrc_life"), 1.5 * c->life.kpis.at("cost_per_kg_life"));
+    EXPECT_GT(c->life.kpis.at("ncrc_life_undiscounted"), 1.5 * c->life.kpis.at("cost_per_kg_life_undiscounted"));
+  }
+
+  // (a) With a fresh sorbent (the static estimate) the hot cycle is cheaper.
+  EXPECT_LT(hot.fresh.ncrc, cool.fresh.ncrc);
+
+  // (b) Over the life the cooler cycle is cheaper, in both forms of the cost
+  // per kg captured and of the NCRC, by a few per cent.
+  for (const char* name : {"cost_per_kg_life", "cost_per_kg_life_undiscounted", "ncrc_life", "ncrc_life_undiscounted"}) {
+    EXPECT_LT(cool.life.kpis.at(name), hot.life.kpis.at(name)) << name;
+    EXPECT_GT(cool.life.kpis.at(name), 0.9 * hot.life.kpis.at(name)) << name;
+  }
+  // (c) The net removal efficiency barely changes over the life.
+  EXPECT_NEAR(cool.life.kpis.at("net_removal_efficiency_life"), hot.life.kpis.at("net_removal_efficiency_life"), 0.03);
 }
 
 }  // namespace adsim
