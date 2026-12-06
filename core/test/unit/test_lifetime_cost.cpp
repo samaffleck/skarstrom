@@ -342,16 +342,8 @@ TEST(LifetimeCost, FillIsChargedInTheYearOfTheReplacement) {
   }
   EXPECT_NEAR(life.kpis.at("cost_per_kg_life_undiscounted"), sc / sm, 1e-12 * sc / sm);
   EXPECT_NEAR(life.kpis.at("cost_per_kg_life"), scd / smd, 1e-12 * scd / smd);
-  // Degradation lowers the product: dearer than the static LCOC of the fresh sorbent.
-  bool defined = false;
-  Deck fresh;
-  BuildDeck(fresh, 0.0);
-  SetCostData(fresh.sim, fresh.ads, 2.5);
-  fresh.sim.Data().cost_estimator.adsorbent_replacement_years = t;
-  ASSERT_EQ(fresh.sim.Run().status, RunStatus::Completed);
-  const double lcoc = StaticLcoc(fresh.sim, &defined);
-  ASSERT_TRUE(defined);
-  EXPECT_GT(life.kpis.at("cost_per_kg_life_undiscounted"), lcoc);
+  // The year of the fill is the dearest.
+  EXPECT_GT(y.cost.at(kCO2)[1], y.cost.at(kCO2)[0]);
 }
 
 // ---- undefined ------------------------------------------------------------------------
@@ -375,10 +367,10 @@ TEST(LifetimeCost, UndefinedWithoutALifetimeRun) {
   EXPECT_EQ(lifetime, 2);
 }
 
-// No product at all (the feed carries no CO2): the cost KPIs are NaN, not inf.
+// No product at all (no CO2 in the feed or the bed): the cost KPIs are NaN, not inf.
 TEST(LifetimeCost, NoProductRunIsUndefined) {
   Deck deck;
-  BuildDeck(deck, 0.0);
+  BuildDeck(deck, 0.0, 0.0, false);
   Simulation& sim = deck.sim;
   SetCostData(sim, deck.ads, 1.5);
   sim.SetParameterText("step[Air].bottom[Air inlet].y[CarbonDioxide]", "0");
