@@ -14,6 +14,7 @@
 // with A = 1364.97 1/s at 21 % O2 and 1.01325 bar (folded into A per bar of
 // O2) and E = 61500 J/mol, first order in O2 and in the activity.
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <regex>
@@ -171,14 +172,16 @@ TEST(Degradation, ExpressionRateBindsLoadingAndActivity) {
 // A CO2 / N2 / O2 / water breakthrough on one adsorbent with the isotherm kind
 // `kind` on `component` (Langmuir on CO2 and N2 otherwise).
 AdsorbentID BuildDeck(Simulation& sim, const std::string& kind = "single_site_langmuir_p",
-                      const std::string& component = kCO2) {
+                      const std::string& component = kCO2, bool with_o2 = true) {
   UserData& d = sim.Data();
-  for (const auto& c : {kCO2, kN2, kO2, kWater}) build::AddComponent(d, c);
+  std::vector<std::string> comps = {kCO2, kN2, kO2, kWater};
+  if (!with_o2) comps.erase(comps.begin() + 2);
+  for (const auto& c : comps) build::AddComponent(d, c);
   const AdsorbentID ads = build::AddAdsorbent(d, "Amine");
   build::SetIsotherm(d, ads, "single_site_langmuir_p", {kCO2});
   build::SetIsotherm(d, ads, "single_site_langmuir_p", {kN2});
   if (kind != "single_site_langmuir_p" || component != kCO2) build::SetIsotherm(d, ads, kind, {component});
-  for (const auto& c : {kCO2, kN2, kO2, kWater}) build::SetRateModel(d, ads, c, "ldf", "constant");
+  for (const auto& c : comps) build::SetRateModel(d, ads, c, "ldf", "constant");
   build::SetBedShape(d, "cylinder");
   build::SetWallMaterial(d, "ss316l");
   build::SetWallBoundary(d, "zero_flux");
@@ -220,8 +223,7 @@ AdsorbentID BuildDeck(Simulation& sim, const std::string& kind = "single_site_la
       {"step[Feed].bottom[Feed inlet].velocity", "0.1"},
       {"step[Feed].bottom[Feed inlet].temperature", "320"},
       {"step[Feed].bottom[Feed inlet].y[CarbonDioxide]", "0.15"},
-      {"step[Feed].bottom[Feed inlet].y[Oxygen]", "0.05"},
-      {"step[Feed].bottom[Feed inlet].y[Nitrogen]", "0.8"},
+      {"step[Feed].bottom[Feed inlet].y[Nitrogen]", with_o2 ? "0.8" : "0.85"},
       {"step[Feed].top.pressure", "1e5"},
       {"step[Purge].time", "20"},
       {"step[Purge].bottom[Purge inlet].velocity", "0.1"},
@@ -230,6 +232,7 @@ AdsorbentID BuildDeck(Simulation& sim, const std::string& kind = "single_site_la
       {"step[Purge].top.pressure", "1e5"},
   };
   for (const auto& [path, v] : values) sim.SetParameterText(path, v);
+  if (with_o2) sim.SetParameterText("step[Feed].bottom[Feed inlet].y[Oxygen]", "0.05");
   d.settings.css.method_ = CSSMethod::NONE;
   d.cycle.number_of_cycles_ = 1;
   return ads;
@@ -463,7 +466,10 @@ TEST(DegradationChecks, RejectsBadMechanisms) {
   r->activation_energy_.SetExpr("1/0");
   EXPECT_FALSE(check(err));
   r->activation_energy_ = kE;
-  r->order_["Argon"] = 1.0;  // not in the fluid
+  r->order_["Argon"] = 1.0;  // not in the fluid: a warning, the mechanism is inactive
+  EXPECT_TRUE(check(err)) << err;
+  EXPECT_NE(err.find("Argon"), std::string::npos) << err;
+  r->order_["Argon"] = -1.0;  // a negative order on an absent gas is an error
   EXPECT_FALSE(check(err));
   EXPECT_NE(err.find("Argon"), std::string::npos) << err;
   r->order_.erase("Argon");
@@ -501,19 +507,45 @@ TEST(DegradationChecks, RejectsBadMechanisms) {
   EXPECT_FALSE(check(err));
 }
 
-// A missing O2 is a check error.
-TEST(DegradationChecks, OrderComponentMustBeInTheFluid) {
+// An order on a gas that is not in the deck is a warning, not an error: the check passes, names the
+// adsorbent, the mechanism and the component, and says the mechanism is inactive.
+TEST(DegradationChecks, OrderComponentNotInTheFluidIsAWarning) {
   Simulation sim;
   UserData& d = sim.Data();
   for (const auto& c : {kCO2, kN2}) build::AddComponent(d, c);
   const AdsorbentID ads = build::AddAdsorbent(d, "Amine");
   const size_t layer = build::AddLayer(d, "Bed");
   build::SetLayerComposition(d, layer, {{ads, 1.0}});
-  AddOxidative(d.adsorbent_directory.Get(ads).degradation_);
+  DegradationMechanism& m = AddOxidative(d.adsorbent_directory.Get(ads).degradation_);
   d.EvaluateAllExpressions();
   std::string err;
-  EXPECT_FALSE(DegradationChecks(d.adsorbent_directory, d.bed, d.fluid, err));
+  EXPECT_TRUE(DegradationChecks(d.adsorbent_directory, d.bed, d.fluid, err)) << err;
+  EXPECT_NE(err.find("Warning"), std::string::npos) << err;
+  EXPECT_NE(err.find("Oxidative"), std::string::npos) << err;
+  EXPECT_NE(err.find("Amine"), std::string::npos) << err;
   EXPECT_NE(err.find("Oxygen"), std::string::npos) << err;
+  EXPECT_NE(err.find("inactive"), std::string::npos) << err;
+
+  // A negative order on an absent gas would be a pole, not an idle mechanism: still an error.
+  dynamic_cast<PowerLawRate*>(m.rate_.get())->order_[kO2] = -1.0;
+  d.EvaluateAllExpressions();
+  err.clear();
+  EXPECT_FALSE(DegradationChecks(d.adsorbent_directory, d.bed, d.fluid, err));
+}
+
+// Without O2 the mechanism has rate 0 (the activity stays 1) for every rate kind that reads orders.
+TEST(DegradationChecks, AbsentGasGivesRateZero) {
+  const std::map<std::string, double> y{{kCO2, 4e-4}, {kN2, 1.0 - 4e-4}};
+  Degradation deg;
+  AddOxidative(deg);
+  EXPECT_EQ(deg.Rate(kCO2, GasState(y, 358.15, 1.01325e5), 1.0), 0.0);
+  EXPECT_EQ(deg.Rate(kCO2, GasState(y, 358.15, 1.01325e5), 0.4), 0.0);
+  Degradation lhhw;
+  DegradationMechanism& l = lhhw.Add("Lhhw", kCO2, ReactionRateType::Lhhw);
+  static_cast<LhhwRate*>(l.rate_.get())->pre_exp_factor_ = 1.0;
+  static_cast<LhhwRate*>(l.rate_.get())->order_[kO2] = 1.0;
+  lhhw.EvaluateExpressions(EvalContext{});
+  EXPECT_EQ(lhhw.Rate(kCO2, GasState(y, 358.15, 1.01325e5), 1.0), 0.0);
 }
 
 // ---- deck file -----------------------------------------------------------------------------
@@ -590,6 +622,27 @@ TEST(DegradationRun, FreshActivityIsBitForBit) {
   ASSERT_TRUE(zero.Run().Ok());
   EXPECT_EQ(FinalLoadings(zero, ads), base);
   EXPECT_TRUE(zero.FinalState().activity.empty());
+}
+
+// A deck without O2 that carries the oxidative mechanism (ordered in oxygen) passes the check with a
+// warning and runs exactly as the same deck without the block.
+TEST(DegradationRun, MechanismOrderedInAbsentGasIsInactive) {
+  Simulation plain;
+  const AdsorbentID ads = BuildDeck(plain, "single_site_langmuir_p", kCO2, false);
+  ASSERT_TRUE(plain.Run().Ok());
+  const auto base = FinalLoadings(plain, ads);
+
+  Simulation with;
+  BuildDeck(with, "single_site_langmuir_p", kCO2, false);
+  ASSERT_EQ(with.Data().fluid.components_.end(),
+            std::find(with.Data().fluid.components_.begin(), with.Data().fluid.components_.end(), kO2));
+  AddOxidative(with.Data().adsorbent_directory.Get(ads).degradation_);
+  std::string err;
+  EXPECT_TRUE(with.Check(err)) << err;
+  EXPECT_NE(err.find("Warning"), std::string::npos) << err;
+  ASSERT_TRUE(with.Run().Ok());
+  EXPECT_EQ(FinalLoadings(with, ads), base);
+  EXPECT_TRUE(with.FinalState().activity.empty());
 }
 
 // An initial activity lowers the uptake; the state carries it, a warm start

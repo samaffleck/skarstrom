@@ -500,6 +500,57 @@
                                 "Expression": "0",
                                 "DisplayUnitIndex": 0
                             }
+                        },
+                        "Degradation": {
+                            "cereal_class_version": 0,
+                            "Initial_Activity": [],
+                            "Mechanisms": [
+                                {
+                                    "cereal_class_version": 0,
+                                    "ID": 1,
+                                    "Name": "Oxidative",
+                                    "Target": "CarbonDioxide",
+                                    "Basis": 0,
+                                    "Activity_Order": {
+                                        "Value": 1.0,
+                                        "Expression": "1",
+                                        "DisplayUnitIndex": 0
+                                    },
+                                    "Rate": {
+                                        "polymorphic_id": 2147483654,
+                                        "polymorphic_name": "adsim::PowerLawRate",
+                                        "ptr_wrapper": {
+                                            "valid": 1,
+                                            "data": {
+                                                "cereal_class_version": 1,
+                                                "value0": {
+                                                    "cereal_class_version": 1
+                                                },
+                                                "Pre_Exponential_Factor": {
+                                                    "Value": 6414.860244615982,
+                                                    "Expression": "1364.97 / (0.21 * 1.01325)",
+                                                    "DisplayUnitIndex": 0
+                                                },
+                                                "Activation_Energy": {
+                                                    "Value": 61500.0,
+                                                    "Expression": "6.15e+04",
+                                                    "DisplayUnitIndex": 0
+                                                },
+                                                "Orders": [
+                                                    {
+                                                        "key": "Oxygen",
+                                                        "value": {
+                                                            "Value": 1.0,
+                                                            "Expression": "1",
+                                                            "DisplayUnitIndex": 0
+                                                        }
+                                                    }
+                                                ]
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -594,7 +645,7 @@
                         "Layer_Equations": {
                             "cereal_class_version": 1,
                             "Dispersion_Model": {
-                                "polymorphic_id": 2147483654,
+                                "polymorphic_id": 2147483655,
                                 "polymorphic_name": "adsim::DispersionModelConstant",
                                 "ptr_wrapper": {
                                     "valid": 1,
@@ -612,7 +663,7 @@
                                 }
                             },
                             "Heat_Dispersion_Model": {
-                                "polymorphic_id": 2147483655,
+                                "polymorphic_id": 2147483656,
                                 "polymorphic_name": "adsim::HeatDispersionModelConstant",
                                 "ptr_wrapper": {
                                     "valid": 1,
@@ -630,7 +681,7 @@
                                 }
                             },
                             "Internal_Heat_Transfer_Model": {
-                                "polymorphic_id": 2147483656,
+                                "polymorphic_id": 2147483657,
                                 "polymorphic_name": "adsim::ConstantInternalHeatTransferModel",
                                 "ptr_wrapper": {
                                     "valid": 1,
@@ -648,7 +699,7 @@
                                 }
                             },
                             "External_Heat_Transfer_Model": {
-                                "polymorphic_id": 2147483657,
+                                "polymorphic_id": 2147483658,
                                 "polymorphic_name": "adsim::ConstantExternalHeatTransferModel",
                                 "ptr_wrapper": {
                                     "valid": 1,
@@ -721,7 +772,7 @@
             "Equations": {
                 "cereal_class_version": 2,
                 "Wall_Temperature_Boundary_Condition": {
-                    "polymorphic_id": 2147483658,
+                    "polymorphic_id": 2147483659,
                     "polymorphic_name": "adsim::WallTemperatureBoundaryConditionZeroFlux",
                     "ptr_wrapper": {
                         "valid": 1,
@@ -735,7 +786,7 @@
                 },
                 "Thermal_Equilibrium_Mode": 0,
                 "Particle_Heat_Transfer_Model": {
-                    "polymorphic_id": 2147483659,
+                    "polymorphic_id": 2147483660,
                     "polymorphic_name": "adsim::ConstantParticleHeatTransferModel",
                     "ptr_wrapper": {
                         "valid": 1,
@@ -1005,7 +1056,7 @@
                         "DisplayUnitIndex": 0
                     },
                     "Top_Boundary_Condition": {
-                        "polymorphic_id": 2147483660,
+                        "polymorphic_id": 2147483661,
                         "polymorphic_name": "adsim::PressureBoundaryCondition",
                         "ptr_wrapper": {
                             "id": 2147483649,
@@ -1040,7 +1091,7 @@
                                     }
                                 ],
                                 "Boundary_Pressure": {
-                                    "polymorphic_id": 2147483661,
+                                    "polymorphic_id": 2147483662,
                                     "polymorphic_name": "adsim::ConstantBoundaryValue",
                                     "ptr_wrapper": {
                                         "valid": 1,
@@ -1061,7 +1112,7 @@
                                     "Pair_ID": 0
                                 },
                                 "Pump": {
-                                    "polymorphic_id": 2147483662,
+                                    "polymorphic_id": 2147483663,
                                     "polymorphic_name": "adsim::Compressor",
                                     "ptr_wrapper": {
                                         "valid": 1,
@@ -1076,7 +1127,7 @@
                                                     "DisplayUnitIndex": 0
                                                 },
                                                 "Energy_Equation": {
-                                                    "polymorphic_id": 2147483663,
+                                                    "polymorphic_id": 2147483664,
                                                     "polymorphic_name": "adsim::IsothermalCompressorEnergyModel",
                                                     "ptr_wrapper": {
                                                         "valid": 1,
@@ -1089,7 +1140,7 @@
                                                     }
                                                 },
                                                 "Efficiency_Model": {
-                                                    "polymorphic_id": 2147483664,
+                                                    "polymorphic_id": 2147483665,
                                                     "polymorphic_name": "adsim::ConstantPumpEfficiencyModel",
                                                     "ptr_wrapper": {
                                                         "valid": 1,
@@ -1144,7 +1195,7 @@
                         }
                     },
                     "Bottom_Boundary_Condition": {
-                        "polymorphic_id": 2147483665,
+                        "polymorphic_id": 2147483666,
                         "polymorphic_name": "adsim::FlowBoundaryCondition",
                         "ptr_wrapper": {
                             "id": 2147483650,
@@ -1156,7 +1207,7 @@
                                 },
                                 "Boundary_Stream_List": [
                                     {
-                                        "polymorphic_id": 2147483666,
+                                        "polymorphic_id": 2147483667,
                                         "polymorphic_name": "adsim::BoundaryStream",
                                         "ptr_wrapper": {
                                             "valid": 1,
@@ -1217,7 +1268,7 @@
                                                     "Endpoint_ID": 1
                                                 },
                                                 "Boundary_Flow": {
-                                                    "polymorphic_id": 2147483667,
+                                                    "polymorphic_id": 2147483668,
                                                     "polymorphic_name": "adsim::VelocityBoundaryValue",
                                                     "ptr_wrapper": {
                                                         "valid": 1,
@@ -1225,7 +1276,7 @@
                                                             "cereal_class_version": 2,
                                                             "value0": {},
                                                             "Profile": {
-                                                                "polymorphic_id": 13,
+                                                                "polymorphic_id": 14,
                                                                 "ptr_wrapper": {
                                                                     "valid": 1,
                                                                     "data": {
@@ -1242,7 +1293,7 @@
                                                     }
                                                 },
                                                 "Pump": {
-                                                    "polymorphic_id": 14,
+                                                    "polymorphic_id": 15,
                                                     "ptr_wrapper": {
                                                         "valid": 1,
                                                         "data": {
@@ -1254,7 +1305,7 @@
                                                                     "DisplayUnitIndex": 0
                                                                 },
                                                                 "Energy_Equation": {
-                                                                    "polymorphic_id": 15,
+                                                                    "polymorphic_id": 16,
                                                                     "ptr_wrapper": {
                                                                         "valid": 1,
                                                                         "data": {
@@ -1263,7 +1314,7 @@
                                                                     }
                                                                 },
                                                                 "Efficiency_Model": {
-                                                                    "polymorphic_id": 16,
+                                                                    "polymorphic_id": 17,
                                                                     "ptr_wrapper": {
                                                                         "valid": 1,
                                                                         "data": {

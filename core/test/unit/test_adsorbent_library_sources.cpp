@@ -134,9 +134,27 @@ TEST(AdsorbentLibrarySources, LewatitVPOC1065_Low2023) {
   a.adsorption_source_.heat_of_adsorption_[N2] = 20.30e3;   // Table 8 (SSL -dH)
   a.adsorption_source_.heat_of_adsorption_[WATER] = 49.0e3; // Table 10, -dH0,H2O
 
+  // Oxidative degradation: Snackers et al., RSC Sustainability (2026), doi:10.1039/d6su00583g, Table 1
+  // (fitted to the data of Yu et al., 50-120 C, 12 and 21 % O2, dry): dc_amine/dt = -k_ox(T) c_amine
+  // p_O2/p_O2,0 with k_ox = A exp(-E_A/(R T)), E_A = 61.5 kJ/mol, A = 1364.97 1/s, p_O2,0 = 0.21 x 1.01325 bar.
+  // The engine rate is A' exp(-E_A/(R T)) p_O2[bar] with A' = A / p_O2,0. The activity scales the CO2 capacity
+  // (the paper scales the CO2 maximum capacity by c_amine/c_amine,0; water is unchanged).
+  {
+    DegradationMechanism& m = a.degradation_.Add("Oxidative", CO2);
+    m.basis_ = RateBasis::PartialPressure;
+    auto* r = dynamic_cast<PowerLawRate*>(m.rate_.get());
+    r->pre_exp_factor_.SetExpr("1364.97 / (0.21 * 1.01325)");
+    r->activation_energy_ = 61500.0;
+    r->order_[O2] = 1.0;
+    m.activity_order_ = 1.0;
+    a.degradation_.EvaluateExpressions(EvalContext{});
+  }
+
   Adsorbent b;
   SaveAndReload(a, "lewatit_vp_oc_1065_low2023", b);
   ExpectSameScalars(a, b);
+  ASSERT_EQ(b.degradation_.mechanisms_.size(), 1u);
+  EXPECT_EQ(b.degradation_.mechanisms_[0].target_, CO2);
   // CO2 is the Young et al. WADST fit, water the Table 9 GAB: both survive the round trip.
   auto* iso = dynamic_cast<TothWadstIsotherm*>(b.adsorption_source_.GetIsotherm(CO2).get());
   ASSERT_NE(iso, nullptr);
