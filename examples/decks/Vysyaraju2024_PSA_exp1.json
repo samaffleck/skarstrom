@@ -1446,7 +1446,7 @@
                                                     ],
                                                     "Boundary_Connection": {
                                                         "Connection_Type": 1,
-                                                        "Pair_ID": 2
+                                                        "Pair_ID": 1
                                                     },
                                                     "Buffer_Tank_Source": {
                                                         "Active": false,
@@ -1822,7 +1822,7 @@
                                                     ],
                                                     "Boundary_Connection": {
                                                         "Connection_Type": 1,
-                                                        "Pair_ID": 2
+                                                        "Pair_ID": 1
                                                     },
                                                     "Buffer_Tank_Source": {
                                                         "Active": false,

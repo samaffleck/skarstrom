@@ -800,7 +800,7 @@
                                         "DisplayUnitIndex": 0
                                     },
                                     "Effectiveness": {
-                                        "cereal_class_version": 2,
+                                        "cereal_class_version": 3,
                                         "Mode": 0,
                                         "Effectiveness": {
                                             "Value": 1.0,
@@ -813,7 +813,8 @@
                                             "Expression": "3",
                                             "DisplayUnitIndex": 0
                                         },
-                                        "Viscous_Flow": true
+                                        "Viscous_Flow": true,
+                                        "External_Film": 0
                                     },
                                     "Step_Scope": 0,
                                     "Steps": []
