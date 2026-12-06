@@ -221,7 +221,7 @@ A replacement resets the replaced adsorbents' activities to the fresh fill (the 
 | `epochs` | per epoch: `t` (start, end) [years], `cycles`, `cycle_time` [s], `life`, `replacement_before`, `copied`, `activity` and `activity_end` per target (the cells of `cells`), `mean_activity`, `kpis` (the CSS KPIs at the start), `loss_per_cycle` (mean, by step, by mechanism, per cell), `start` / `end` per-cycle product and energy, and the diagnostics `error_estimate`, `rejections`, `css_solves`, `css_cycles`, `css_reached`, `wall_time_s` |
 | `replacements` | per replacement: `t`, `life`, `mean_activity`, `min_mean_activity` |
 | `kpis` | lifetime totals over the horizon (below) |
-| `yearly` | DataFrame, one row per year of operation: `product_kg`, `electrical_J`, `thermal_J` (first tracked component; `"<component>.<name>"` for each), `replacements`, `activity:<target>` (time-weighted bed mean). An epoch that crosses a year boundary is split pro rata. |
+| `yearly` | DataFrame, one row per year of operation: `product_kg`, `electrical_J`, `thermal_J`, `cost`, `cost_per_kg_cumulative`, `cost_per_kg_cumulative_undiscounted` (first tracked component; `"<component>.<name>"` for each; see [Lifetime cost](#lifetime-cost)), `replacements`, `activity:<target>` (time-weighted bed mean). An epoch that crosses a year boundary is split pro rata. |
 | `activity(target=None)` | DataFrame: activity per cell at each epoch boundary (index: years) |
 | `epoch_table` | DataFrame, one row per epoch |
 | `stats` | `lives_simulated`, `lives_copied`, `css_solves`, `css_cycles`, `rejected_epochs`, `wall_time_s` |
@@ -238,14 +238,49 @@ The lifetime KPIs are ratios of totals; the per-cycle product and energy of an e
 | `sorbent_used_kg` | kg | the first fill plus the degrading adsorbents of every replacement |
 | `replacements` | – | replacements within the horizon |
 | `mean_capacity_at_replacement` | – | mean over the replacements of the lowest bed-mean activity of the fill taken out (`NaN` without one) |
+| `cost_per_kg_life` | GBP/kg | discounted levelised cost over the plant life ([Lifetime cost](#lifetime-cost)) |
+| `cost_per_kg_life_undiscounted` | GBP/kg | total cost / total product over the plant life |
 
-The first four are given for the first tracked component, and as `"<component>.<name>"` for each.
+The first four and the two costs are given for the first tracked component, and as `"<component>.<name>"` for each.
 
 `run_lifetime(replacement=None, *, integrator=None, progress=None, log_level="low", on_message=None, fixed_cycles=0, reuse_lives=True, max_epochs=100000)`: `replacement` and `integrator` override the deck for this run; `fixed_cycles` gives every epoch that many cycles (1 is the coupled model with a one-cycle lag, for checks); `progress` is called with `{t_years, horizon_years, epochs, css_solves, fraction}` and returning `False` cancels, as does Ctrl-C.
 
 The CLI `skarstrom lifetime deck.json [--replacement RULE] [--integrator heun|explicit] [--set PATH=VALUE] [--out FILE] [--json] [-q]` prints the KPIs (or a JSON summary) and writes the full result with `--out`. The exit code is 0 when the run completes, 1 when it fails and 130 when it is interrupted.
 
 From C++: `adsim::RunLifetime(sim, options)` (blocking) or the stepping class `adsim::Lifetime` (`Start()`, `Advance(max_time_ms)`, `Stop()`, `ProgressPercent()`, `Result()`) for hosts that must yield; see `adsim/solver/lifetime.h`.
+
+### Lifetime cost
+
+!!! note "New in 0.20"
+    The lifetime cost KPIs `cost_per_kg_life` and `cost_per_kg_life_undiscounted`, and the yearly columns `cost`, `cost_per_kg_cumulative` and `cost_per_kg_cumulative_undiscounted`.
+
+The static levelised cost (LCOC, the cost estimator) takes the production of one cycle and charges the sorbent replacement as a flat `fill cost / cost.adsorbent_replacement_years` each year. A lifetime run knows more: the production falls as the sorbent ages, and the fills are bought at real replacement events. The lifetime cost uses the run's own schedule. For each plant year $y$ (years of operation; an epoch that crosses a year boundary is split pro rata), for each tracked component:
+
+- $m_y$: the product of the plant in year $y$ (the `product_kg` column times `cost.vessel_count` × `cost.train_count`).
+- $C_y$: the plant cost of year $y$ [GBP]:
+    - the annualised CAPEX (the total CAPEX, with the first fill, times the capital recovery factor over `cost.plant_life_years` at `cost.discount_rate`), the maintenance, overhead and labour, as in the static estimator;
+    - the electricity for the year's electrical energy (`electrical_J`) at `cost.electricity_cost_per_kWh`; the heat supplied is not priced, as in the static estimator;
+    - the fills bought in year $y$: the fill cost of the replaced adsorbents for each replacement event in that year. The run replaces only adsorbents with degradation mechanisms (none with the `none` rule). An adsorbent without mechanisms keeps the static charge `fill cost / cost.adsorbent_replacement_years` per year.
+
+A partial last year pays the yearly charges in proportion to its operating time. With $d_y = (1 + i)^{-y}$, $i$ = `cost.discount_rate` (end-of-year discounting):
+
+$$
+\text{cost\_per\_kg\_life} = \frac{\sum_y C_y\, d_y}{\sum_y m_y\, d_y}, \qquad
+\text{cost\_per\_kg\_life\_undiscounted} = \frac{\sum_y C_y}{\sum_y m_y}
+$$
+
+The first is the discounted levelised cost. The second is the cumulative-average cost of the whole life, total cost over total product. The yearly table gives `cost` ($C_y$), and the same two ratios over the years $1..y$: `cost_per_kg_cumulative` (discounted) and `cost_per_kg_cumulative_undiscounted`. Plot them against the year for the cumulative-average cost. The last values of the series are the two KPIs. A ratio is `NaN` while the cumulative product is zero.
+
+With no degradation (constant production) both KPIs equal the static LCOC. Degradation makes the lifetime cost higher than a static estimate at the fresh sorbent's production. Snackers et al. (RSC Sustainability, 2026, [doi:10.1039/d6su00583g](https://doi.org/10.1039/d6su00583g)) show this for a direct-air-capture TVSA with oxidative degradation of an amine sorbent: a cost estimate that ignored the degradation was 50 % too low, and an optimisation that included the degradation lowered the cumulative-average cost by 11 %.
+
+```python
+sim["cost.plant_life_years"] = 2
+life = sim.run_lifetime()
+print(life.kpis["cost_per_kg_life"], life.kpis["cost_per_kg_life_undiscounted"])   # GBP/kg
+print(life.yearly[["product_kg", "cost", "cost_per_kg_cumulative", "replacements"]])
+```
+
+In the results file (`--out`), the yearly columns are `yearly.cost`, `yearly.cost_per_kg_cumulative` and `yearly.cost_per_kg_cumulative_undiscounted` (per component), and the KPIs are `kpis.cost_per_kg_life` and `kpis.cost_per_kg_life_undiscounted`. In C++, the columns are in `LifetimeYearly`, and `CostEstimator::CalculateLifetimeCostBasis` gives the yearly charges.
 
 ### Settings
 

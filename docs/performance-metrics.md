@@ -234,6 +234,8 @@ The units are those of the KPI manifest (`skarstrom.kpi_manifest()`, field `unit
 | `peak_temperature_position` | Peak temperature position | m |
 | `peak_temperature_time` | Peak temperature time | s |
 | `reaction_generation` | Reaction generation | mol |
+| `cost_per_kg_life` | Lifetime cost per kg (a lifetime run only; *New in 0.20.*) | GBP/kg |
+| `cost_per_kg_life_undiscounted` | Lifetime cost per kg, undiscounted (a lifetime run only; *New in 0.20.*) | GBP/kg |
 | `trapezoid_purity` | Purity (trapezoid) | mol/mol |
 | `trapezoid_recovery` | Recovery (trapezoid) | mol/mol |
 | `trapezoid_productivity_mass` | Productivity per adsorbent mass (trapezoid) | kg/(kg s) |
@@ -254,6 +256,8 @@ The units are those of the KPI manifest (`skarstrom.kpi_manifest()`, field `unit
 | `trapezoid_bed_volumes_treated` | Bed volumes treated (trapezoid) | – (dimensionless) |
 
 A KPI that is undefined for the run, for example a purity with no product drawn, is `nan` (`null` in JSON output).
+
+`cost_per_kg_life` and `cost_per_kg_life_undiscounted` are **lifetime KPIs**: they are not fields of a cycle's record, and only a lifetime run gives them (`life.kpis`, see [Lifetime cost](degradation.md#lifetime-cost)). The manifest marks them `"lifetime": true`. Without a lifetime run, or with no product, they are undefined.
 
 To see how a KPI evolves as the process approaches cyclic steady state, plot it against the cycle number:
 

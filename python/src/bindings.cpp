@@ -318,6 +318,8 @@ const char* KPITypeKey(adsim::KPIType t) {
     case adsim::KPIType::BV50: return "bv50";
     case adsim::KPIType::CARBON_USE_RATE: return "carbon_use_rate";
     case adsim::KPIType::LCOC: return "lcoc";
+    case adsim::KPIType::COST_PER_KG_LIFE: return "cost_per_kg_life";
+    case adsim::KPIType::COST_PER_KG_LIFE_UNDISCOUNTED: return "cost_per_kg_life_undiscounted";
     case adsim::KPIType::END_PRESSURE_BOTTOM: return "end_pressure_bottom";
     case adsim::KPIType::END_PRESSURE_TOP: return "end_pressure_top";
     case adsim::KPIType::END_PRESSURE_MIN: return "end_pressure_min";
@@ -3220,6 +3222,9 @@ PYBIND11_MODULE(_core, m) {
       yearly["thermal_J"] = series(r.yearly.thermal_J);
       yearly["replacements"] = r.yearly.replacements;
       yearly["mean_activity"] = series(r.yearly.mean_activity);
+      yearly["cost"] = series(r.yearly.cost);
+      yearly["cost_per_kg_cumulative"] = series(r.yearly.cost_per_kg_cumulative);
+      yearly["cost_per_kg_cumulative_undiscounted"] = series(r.yearly.cost_per_kg_cumulative_undiscounted);
       py::dict settings;
       settings["rule"] = adsim::LifetimeReplacementRuleName(r.settings.replacement_rule);
       settings["interval_years"] = r.interval_years;

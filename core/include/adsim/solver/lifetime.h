@@ -135,8 +135,7 @@ namespace adsim {
   };
 
   // Per year of operation (year k covers [k-1, k); the last may be partial).
-  // An epoch that crosses a year boundary is split pro rata to time. The
-  // cost and emission KPIs of a later version add their own columns here.
+  // An epoch that crosses a year boundary is split pro rata to time.
   struct LifetimeYearly {
     std::vector<int> years;  // 1, 2, ...
     std::vector<double> operating_years;                         // the operating time in each year (< 1 in a partial last year)
@@ -146,6 +145,20 @@ namespace adsim {
     std::vector<int> replacements;
     // Time-weighted bed-mean activity per "<adsorbent label>/<target>".
     std::map<std::string, std::vector<double>> mean_activity;
+
+    // ---- Lifetime cost (CostEstimator::CalculateLifetimeCostBasis), per
+    // tracked component, for the whole plant (vessel_count x train_count).
+    // C_y = annual_fixed x operating_years_y + electricity of electrical_J_y
+    //       + fill_cost x replacements_y                                [£]
+    // m_y = product_kg_y x units                                         [kg]
+    // cost_per_kg_cumulative[y]              = sum_{k<=y} C_k d_k / sum_{k<=y} m_k d_k,
+    //                                          d_k = (1 + cost.discount_rate)^-k
+    // cost_per_kg_cumulative_undiscounted[y] = sum_{k<=y} C_k / sum_{k<=y} m_k
+    // The ratios are NaN while the cumulative product is not positive.
+    std::map<std::string, std::vector<double>> cost;                                  // C_y [£]
+    std::map<std::string, std::vector<double>> cost_per_kg_cumulative;                // [£/kg]
+    std::map<std::string, std::vector<double>> cost_per_kg_cumulative_undiscounted;   // [£/kg]
+    // (Emission columns are added after the cost columns.)
   };
 
   struct LifetimeResult {
@@ -173,6 +186,12 @@ namespace adsim {
     //   replacements          [-]
     //   mean_capacity_at_replacement [-]   mean over the replacements of the fill's lowest bed-mean activity
     //   operating_years, cycles             the horizon in operating years and cycles
+    //   cost_per_kg_life               [£/kg]  discounted levelised cost: sum_y C_y d_y / sum_y m_y d_y
+    //   cost_per_kg_life_undiscounted  [£/kg]  sum_y C_y / sum_y m_y
+    //   (the last values of the yearly cumulative series; per component as
+    //   "<component>.<name>", NaN when the plant makes no product). With no
+    //   degradation and constant production both equal the static LCOC
+    //   (CostEstimator::CalculateCost).
     std::map<std::string, double> kpis;
     // Cost of the run.
     int lives_simulated = 0;
@@ -244,6 +263,14 @@ namespace adsim {
 
   // The blocking run: Start, then Advance until it ends.
   LifetimeResult RunLifetime(Simulation& sim, const LifetimeOptions& options = {});
+
+  // The yearly cost columns of `yearly` (cost, cost_per_kg_cumulative and
+  // cost_per_kg_cumulative_undiscounted, per component) from its product,
+  // electrical energy, operating time and replacements, on the cost basis of
+  // CostEstimator::CalculateLifetimeCostBasis. Year y is discounted by
+  // (1 + discount_rate)^-y.
+  void ComputeLifetimeCost(LifetimeYearly& yearly, const std::vector<std::string>& components,
+                           const CostEstimator::LifetimeCostBasis& basis, double discount_rate);
 
   // The activity of one cell after dN cycles from a0 with the per-cycle
   // coefficients C_m and activity orders n_m (da/dN = -sum_m C_m a^n_m,

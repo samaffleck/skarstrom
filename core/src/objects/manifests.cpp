@@ -65,6 +65,8 @@ namespace adsim {
         {"reaction_yield", "higher"},
         {"space_time_yield", "higher"},
         {"peak_temperature", "lower"},
+        {"cost_per_kg_life", "lower"},
+        {"cost_per_kg_life_undiscounted", "lower"},
       };
       return better;
     }
@@ -135,6 +137,17 @@ namespace adsim {
         {"reaction_generation", "Reaction generation", "generated", "mol", "reaction",
          "Moles of the component the reactions made in the bed over the cycle (negative when consumed).", true,
          false, false, true},
+        // Lifetime KPIs (LifetimeResult::kpis): defined only after a lifetime run.
+        {"cost_per_kg_life", "Lifetime cost per kg", "lifetime cost", "GBP/kg", "cost",
+         "Discounted levelised cost over the lifetime run: the yearly plant cost (annualised CAPEX, fixed OPEX, "
+         "electricity and the sorbent fills bought that year) and product, each discounted at cost.discount_rate, "
+         "summed over the plant life, cost over product. NaN without a lifetime run or product.",
+         true, false, false, false, true},
+        {"cost_per_kg_life_undiscounted", "Lifetime cost per kg (undiscounted)", "lifetime cost (undisc.)",
+         "GBP/kg", "cost",
+         "Total plant cost over total product of the lifetime run, not discounted (the cumulative-average cost "
+         "at the end of the plant life). NaN without a lifetime run or product.",
+         true, false, false, false, true},
         // Diagnostics: the same KPIs from the trapezoid over the logged samples, and the cycle mole balance.
         {"trapezoid_purity", "Purity (trapezoid)", "purity (trap.)", "mol/mol", "purity",
          "Purity from the trapezoid over the logged endpoint samples instead of the KPI quadratures (the reported "
@@ -215,6 +228,7 @@ namespace adsim {
       Set(v, "per_step", k.per_step, a);
       Set(v, "diagnostic", k.diagnostic, a);
       Set(v, "reaction", k.reaction, a);
+      Set(v, "lifetime", k.lifetime, a);
       Set(v, "better", k.better, a);
       list.PushBack(v, a);
     }
