@@ -657,9 +657,11 @@ bool SetDegradationRateKind(UserData& data, AdsorbentID solid, std::size_t mecha
 bool SetDegradationTarget(UserData& data, AdsorbentID solid, std::size_t mechanism, const std::string& target,
                           std::string& err);
 
-// Give the mechanism's rate law an order for `component` (a gas component of
-// the deck), or set the order it has. Refused for an expression rate (it has
-// no orders) and for an order that is not finite. RemoveDegradationOrder
+// Give the mechanism's rate law an order for the gas `component`, or set the
+// order it has. A gas the deck does not have is accepted (a library mechanism
+// may name one; the deck checks report it). Refused for an adsorbed species
+// ("<C>*"), an expression rate (it has no orders) and an order that is not
+// finite. RemoveDegradationOrder
 // erases the entry (removing an absent entry changes nothing).
 bool SetDegradationOrder(UserData& data, AdsorbentID solid, std::size_t mechanism, const std::string& component,
                          double order, std::string& err);

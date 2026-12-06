@@ -331,6 +331,13 @@ class Editor:
         finally:
             self._sim._invalidate()
 
+    def _gas(self, component: str) -> str:
+        """A deck component's name; a gas the deck does not have is kept as given."""
+        try:
+            return self._sim._component(component)
+        except KeyError:
+            return component
+
     def _target(self, target: str) -> str:
         return target if target == "*" else self._sim._component(target)
 
@@ -383,12 +390,13 @@ class Editor:
         self._deg("set_target", *self._mech(adsorbent, mechanism), self._target(target))
 
     def set_degradation_order(self, adsorbent: Any, mechanism: Any, component: str, order: float) -> None:
-        """Give the rate law an order for a gas component (or set the one it has)."""
-        self._deg("set_order", *self._mech(adsorbent, mechanism), self._sim._component(component), float(order))
+        """Give the rate law an order for a gas component (or set the one it has). A gas the deck
+        does not have is accepted as named (the deck checks report it)."""
+        self._deg("set_order", *self._mech(adsorbent, mechanism), self._gas(component), float(order))
 
     def remove_degradation_order(self, adsorbent: Any, mechanism: Any, component: str) -> None:
         """Erase the rate law's order entry for a component."""
-        self._deg("remove_order", *self._mech(adsorbent, mechanism), self._sim._component(component))
+        self._deg("remove_order", *self._mech(adsorbent, mechanism), self._gas(component))
 
     def add_degradation_denominator(self, adsorbent: Any, mechanism: Any) -> int:
         """A new LHHW denominator (exponent 1, no terms); returns its index k (from 1)."""

@@ -1570,6 +1570,18 @@ class Simulation:
         :meth:`save_logs`). Empty without results or reactions."""
         return self._sim.series_reactions()
 
+    # ---- degradation (per-cycle results) ----
+    def degradation(self, cycle: int = -1) -> "_model.DegradationResult":
+        """Sorbent degradation of one logged cycle (-1 = the last): what the cycle consumed of the
+        activity of each degradation target, as a :class:`~skarstrom.model.DegradationResult`
+        (``summary``, ``by_step``, ``by_mechanism``, ``loss_per_cell``, ``loss_by_step``,
+        ``peak_rate`` DataFrames and ``as_dict()``). Empty for a deck without degradation
+        mechanisms. See docs/performance-metrics.md."""
+        from .model import _degradation
+
+        return _degradation(self, cycle)
+    # ---- end degradation (per-cycle results) ----
+
     def profile(
         self,
         variable: str,

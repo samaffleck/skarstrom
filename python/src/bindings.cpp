@@ -38,6 +38,7 @@
 #include "adsim/objects/model_kinds.h"
 #include "adsim/solver/calibration.h"
 #include "adsim/solver/cyclic_steady_state.h"
+#include "adsim/solver/degradation_fit.h"
 #include "adsim/solver/isotherm_fit.h"
 #include "adsim/solver/optimisation.h"
 #include "adsim/solver/outlet_condensation.h"
@@ -2839,4 +2840,198 @@ PYBIND11_MODULE(_core, m) {
     d["message"] = e.message;
     return d;
   }, py::arg("cases"), py::arg("parameters"), py::arg("values"), py::arg("options"));
+
+  // ---- degradation (fitting) ----
+  // Fit a degradation mechanism to ageing data at constant states
+  // (adsim/solver/degradation_fit.h). Series, mechanism, free parameters and
+  // options are plain dicts in SI units; skarstrom.calibration.fit_degradation
+  // builds them.
+  {
+    namespace df = adsim::degfit;
+    auto opt_double = [](const py::dict& d, const char* key, double fallback) {
+      if (!d.contains(key) || d[key].is_none()) return fallback;
+      return d[key].cast<double>();
+    };
+    auto series_from = [opt_double](const py::list& items) {
+      std::vector<df::Series> out;
+      for (const auto& item : items) {
+        const py::dict d = item.cast<py::dict>();
+        df::Series s;
+        if (d.contains("name") && !d["name"].is_none()) s.name = d["name"].cast<std::string>();
+        s.temperature = opt_double(d, "temperature", s.temperature);
+        s.pressure = opt_double(d, "pressure", 0.0);
+        if (d.contains("partial_pressure") && !d["partial_pressure"].is_none())
+          s.partial_pressure = d["partial_pressure"].cast<std::map<std::string, double>>();
+        if (d.contains("loading") && !d["loading"].is_none())
+          s.loading = d["loading"].cast<std::map<std::string, double>>();
+        if (d.contains("time")) s.time = d["time"].cast<std::vector<double>>();
+        if (d.contains("activity")) s.activity = d["activity"].cast<std::vector<double>>();
+        if (d.contains("weight") && !d["weight"].is_none()) s.weight = d["weight"].cast<std::vector<double>>();
+        s.initial_activity = opt_double(d, "initial_activity", 1.0);
+        out.push_back(std::move(s));
+      }
+      return out;
+    };
+    auto mechanism_from = [](const py::dict& d) {
+      df::MechanismSpec spec;
+      if (d.contains("kind")) spec.kind = d["kind"].cast<std::string>();
+      if (d.contains("basis")) {
+        const auto b = d["basis"].cast<std::string>();
+        if (b == "partial_pressure") spec.basis = adsim::RateBasis::PartialPressure;
+        else if (b == "concentration") spec.basis = adsim::RateBasis::Concentration;
+        else throw py::value_error("unknown rate basis '" + b + "'; expected partial_pressure or concentration");
+      }
+      if (d.contains("target") && !d["target"].is_none()) spec.target = d["target"].cast<std::string>();
+      if (d.contains("expression") && !d["expression"].is_none()) spec.expression = d["expression"].cast<std::string>();
+      if (d.contains("values") && !d["values"].is_none())
+        spec.values = d["values"].cast<std::map<std::string, double>>();
+      return spec;
+    };
+    m.def("fit_degradation", [series_from, mechanism_from, opt_double](
+                                 const py::list& series, const py::dict& mechanism, const py::list& free,
+                                 const py::dict& options) {
+      const auto data = series_from(series);
+      const auto spec = mechanism_from(mechanism);
+      const double nan = std::numeric_limits<double>::quiet_NaN();
+      std::vector<df::FreeParameter> fp;
+      for (const auto& item : free) {
+        const py::dict d = item.cast<py::dict>();
+        df::FreeParameter f;
+        f.name = d["name"].cast<std::string>();
+        f.initial = opt_double(d, "initial", nan);
+        f.lower = opt_double(d, "lower", nan);
+        f.upper = opt_double(d, "upper", nan);
+        f.log_scale = d.contains("log_scale") && d["log_scale"].cast<bool>();
+        fp.push_back(std::move(f));
+      }
+      df::Options opt;
+      opt.max_global_evals = static_cast<int>(opt_double(options, "max_global_evals", 0.0));
+      opt.max_local_evals = static_cast<int>(opt_double(options, "max_local_evals", 4000.0));
+      opt.t_ref = opt_double(options, "t_ref", 0.0);
+      opt.activity_tolerance = opt_double(options, "activity_tolerance", 0.05);
+      df::FitResult r;
+      {
+        py::gil_scoped_release release;
+        r = df::Fit(spec, data, fp, opt);
+      }
+      py::dict out;
+      out["ok"] = r.ok;
+      out["converged"] = r.converged;
+      out["error"] = r.error;
+      out["warning"] = r.warning;
+      out["stop_reason"] = r.stop_reason;
+      py::list params;
+      for (const auto& p : r.params) {
+        py::dict pd;
+        pd["name"] = p.name;
+        pd["value"] = p.value;
+        pd["std_error"] = p.std_error;
+        pd["fixed"] = p.fixed;
+        pd["at_bound"] = p.at_bound;
+        params.append(pd);
+      }
+      out["params"] = params;
+      out["free"] = r.free_names;
+      out["covariance"] = r.covariance;
+      out["correlation"] = r.correlation;
+      out["t_ref"] = r.t_ref;
+      out["ln_k_ref"] = r.ln_k_ref;
+      out["ln_k_ref_std_error"] = r.ln_k_ref_std_error;
+      out["sse"] = r.sse;
+      out["rmse"] = r.rmse;
+      out["r2"] = r.r2;
+      out["n"] = r.n;
+      out["dof"] = r.dof;
+      out["evaluations"] = r.evaluations;
+      py::list fits;
+      for (const auto& s : r.series) {
+        py::dict sd;
+        sd["name"] = s.name;
+        sd["fit"] = ToArray(s.a_fit);
+        sd["residual"] = ToArray(s.residual);
+        sd["rmse"] = s.rmse;
+        fits.append(sd);
+      }
+      out["series"] = fits;
+      return out;
+    }, py::arg("series"), py::arg("mechanism"), py::arg("free"), py::arg("options") = py::dict());
+    // The model activity at each point of each series (one array per series).
+    m.def("evaluate_degradation", [series_from, mechanism_from](const py::list& series, const py::dict& mechanism) {
+      const auto data = series_from(series);
+      std::vector<std::vector<double>> a;
+      std::string err;
+      bool ok;
+      try {
+        ok = df::Evaluate(mechanism_from(mechanism), data, a, err);
+      } catch (const std::invalid_argument& e) {
+        throw py::value_error(e.what());
+      }
+      if (!ok) {
+        if (!err.empty() && err.back() == '\n') err.pop_back();
+        throw py::value_error(err);
+      }
+      py::list out;
+      for (const auto& v : a) out.append(ToArray(v));
+      return out;
+    }, py::arg("series"), py::arg("mechanism"));
+    // Every leaf of a mechanism with its value (the defaults filled in).
+    m.def("degradation_parameters", [mechanism_from](const py::dict& mechanism) {
+      try {
+        return df::MechanismValues(mechanism_from(mechanism));
+      } catch (const std::invalid_argument& e) {
+        throw py::value_error(e.what());
+      }
+    }, py::arg("mechanism"));
+  }
+  // ---- end degradation (fitting) ----
+
+  // ---- degradation (per-cycle results) ----
+  // Simulation.degradation(cycle=-1) / degradation_cycles(): the activity each
+  // cycle consumed (adsim::Simulation::Degradation), one dict per target.
+  {
+    auto target_dict = [](const adsim::DegradationCycleResult::Target& t) {
+      py::dict d;
+      d["adsorbent"] = t.adsorbent;
+      d["adsorbent_label"] = t.adsorbent_label;
+      d["target"] = t.target;
+      d["valid"] = t.valid;
+      d["activity"] = ToArray(t.activity);
+      d["solid_mass"] = ToArray(t.solid_mass);
+      d["loss_per_cell"] = ToArray(t.loss_per_cell);
+      py::list by_step;
+      for (const auto& row : t.loss_by_step) by_step.append(ToArray(row));
+      d["loss_by_step"] = by_step;
+      d["mean_loss_by_step"] = ToArray(t.mean_loss_by_step);
+      py::dict by_mechanism;
+      for (const auto& [name, v] : t.loss_by_mechanism) by_mechanism[py::str(name)] = v;
+      d["loss_by_mechanism"] = by_mechanism;
+      d["mean_loss"] = t.mean_loss;
+      d["peak_rate"] = t.peak_rate;
+      d["peak_cell"] = t.peak_cell;
+      d["peak_step"] = t.peak_step;
+      d["peak_time"] = t.peak_time;
+      return d;
+    };
+    auto cycle_dict = [target_dict](const adsim::DegradationCycleResult& r) {
+      py::dict d;
+      d["cycle"] = r.cycle;
+      py::list targets;
+      for (const auto& t : r.targets) targets.append(target_dict(t));
+      d["targets"] = targets;
+      return d;
+    };
+    auto sim_cls = py::reinterpret_borrow<py::class_<adsim::Simulation>>(m.attr("Simulation"));
+    sim_cls.def("degradation", [cycle_dict](const adsim::Simulation& s, int cycle) { return cycle_dict(s.Degradation(cycle)); },
+                py::arg("cycle") = -1,
+                "Sorbent degradation of one logged cycle (-1 = the last): {cycle, targets: [{adsorbent, "
+                "adsorbent_label, target, valid, activity, solid_mass, loss_per_cell, loss_by_step, "
+                "mean_loss_by_step, loss_by_mechanism, mean_loss, peak_rate, peak_cell, peak_step, peak_time}]}.");
+    sim_cls.def("degradation_cycles", [cycle_dict](const adsim::Simulation& s) {
+      py::list out;
+      for (const auto& r : s.DegradationCycles()) out.append(cycle_dict(r));
+      return out;
+    }, "Simulation.degradation for every logged cycle.");
+    m.def("degradation_variables", &adsim::DegradationVariableNames);
+  }
+  // ---- end degradation (per-cycle results) ----
 }
