@@ -197,7 +197,7 @@ const std::vector<Exception>& Exceptions() {
       {R"(^/simulation/Cycle/Step_List\[\]/Heating_Medium/Temperature$)",
        "constant medium temperature while a ramp replaces it (listed for a constant medium, as for an inlet)"},
       {R"(^/simulation/Cycle/Step_List\[\]/Heating_Medium/Temperature_Profile/ptr_wrapper/data/Use_Step_Time$)",
-       "whether a medium temperature ramp lasts the step: set by the builder's profile time; not yet a registry path"},
+       "whether a medium temperature ramp lasts the step: set by the builder's profile time; not yet a registry path (issue #491)"},
       // Legacy.
       {R"(.*/Boundary_Pressure/ptr_wrapper/data/Proportional_Gain$)", "unused field kept for the archive layout of the exponential profile"},
       {R"(^/simulation/Bed/Layers/Layers\[\]/Layer_Equations/Thermal_Equilibrium_Mode$)", "moved to the bed (bed.thermal_equilibrium_mode); discarded on load"},
