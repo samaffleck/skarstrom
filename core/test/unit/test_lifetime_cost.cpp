@@ -346,6 +346,36 @@ TEST(LifetimeCost, FillIsChargedInTheYearOfTheReplacement) {
   EXPECT_GT(y.cost.at(kCO2)[1], y.cost.at(kCO2)[0]);
 }
 
+// The interval rule with a cycle that does not divide the year (50.7 s,
+// 1704.14 cycles a year): a life is 1704 cycles, a little short of a year.
+// Yearly fills over 3 years are 2 replacements (not a third one a fraction
+// of a cycle before the horizon), in years 2 and 3 (not just before the
+// boundaries, in years 1 and 2).
+TEST(LifetimeCost, IntervalReplacementsNearYearBoundaries) {
+  Deck deck;
+  BuildDeck(deck, 0.001);
+  Simulation& sim = deck.sim;
+  SetCostData(sim, deck.ads, 3.0);
+  sim.SetParameterText("step[Air].time", "30.7");
+  sim.Data().cost_estimator.adsorbent_replacement_years = 1.0;
+  const LifetimeResult life = RunLifetime(sim);
+  ASSERT_EQ(life.status, RunStatus::Completed) << life.message;
+  ASSERT_GT(life.lives_copied, 0);
+  ASSERT_EQ(life.replacements.size(), 2u);
+  EXPECT_LT(life.replacements[0].t_years, 1.0);  // the whole number of cycles
+  EXPECT_EQ(life.yearly.replacements, (std::vector<int>{0, 1, 1}));
+  EXPECT_EQ(life.kpis.at("replacements"), 2.0);
+  EXPECT_DOUBLE_EQ(life.epochs.back().t_end_years, 3.0);
+  // The fills are charged in years 2 and 3.
+  const UserData& d = sim.Data();
+  const auto basis = d.cost_estimator.CalculateLifetimeCostBasis(d.bed, d.adsorbent_directory, {deck.ads});
+  const auto& y = life.yearly;
+  for (int k = 0; k < 3; ++k) {
+    const double running = basis.annual_fixed * y.operating_years[k] + basis.electricity_per_J * y.electrical_J.at(kCO2)[k];
+    EXPECT_NEAR(y.cost.at(kCO2)[k] - running, k == 0 ? 0.0 : basis.fill_cost, 1e-9 * basis.fill_cost) << k;
+  }
+}
+
 // ---- undefined ------------------------------------------------------------------------
 
 TEST(LifetimeCost, UndefinedWithoutALifetimeRun) {

@@ -744,7 +744,11 @@ namespace adsim {
       const std::int64_t cycles = N;
       const LifetimeReplacement rep = res.replacements.back();
       if (!(T > 0.0)) return;
-      for (int k = 1; k * T < H - 1e-12; ++k) {
+      // A life is a whole number of cycles, so k T can miss k x interval by
+      // up to a cycle: a life or a replacement within one cycle of the
+      // horizon is not one.
+      const double tol = OneCycleYears();
+      for (int k = 1; k * T < H - tol; ++k) {
         ++res.lives_copied;
         for (std::size_t i = 0; i < first.size(); ++i) {
           LifetimeEpoch e = first[i];
@@ -777,7 +781,7 @@ namespace adsim {
           }
           res.epochs.push_back(std::move(e));
         }
-        if ((k + 1) * T < H - 1e-12) {
+        if ((k + 1) * T < H - tol) {
           LifetimeReplacement r = rep;
           r.t_years = (k + 1) * T;
           r.life = k;
@@ -785,7 +789,17 @@ namespace adsim {
           res.replacements.push_back(r);
         }
       }
+      // The last life stops within a cycle of the horizon: end it there.
+      if (!res.epochs.empty() && res.epochs.back().t_end_years < H && H - res.epochs.back().t_end_years <= tol)
+        res.epochs.back().t_end_years = H;
       t = H;
+    }
+
+    // One cycle in operating years (the longest cycle of the run).
+    double OneCycleYears() const {
+      double tc = cur.totals.cycle_time;
+      for (const auto& e : res.epochs) tc = std::max({tc, e.start.cycle_time, e.end.cycle_time});
+      return S > 0.0 ? tc / S : 0.0;
     }
 
     void Finish() {
@@ -848,8 +862,11 @@ namespace adsim {
       for (const auto& label : res.targets)
         for (int k = 0; k < years; ++k)
           if (y.operating_years[k] > 0.0) y.mean_activity[label][k] /= y.operating_years[k];
+      // A replacement within one cycle before a year boundary is at the
+      // boundary (the cycles round the interval): it belongs to the new year.
+      const double tol = OneCycleYears();
       for (const auto& r : res.replacements) {
-        const int k = std::min(years - 1, std::max(0, static_cast<int>(std::floor(r.t_years))));
+        const int k = std::min(years - 1, std::max(0, static_cast<int>(std::floor(r.t_years + tol))));
         ++y.replacements[k];
       }
       BuildYearlyCost();
