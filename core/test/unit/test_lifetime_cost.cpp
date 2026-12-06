@@ -14,6 +14,7 @@
 // one year is 1728 cycles of 50 s) so that a run crosses year boundaries in a
 // few epochs.
 
+#include <cstdint>
 #include <cmath>
 #include <limits>
 #include <map>
@@ -373,6 +374,56 @@ TEST(LifetimeCost, IntervalReplacementsNearYearBoundaries) {
   for (int k = 0; k < 3; ++k) {
     const double running = basis.annual_fixed * y.operating_years[k] + basis.electricity_per_J * y.electrical_J.at(kCO2)[k];
     EXPECT_NEAR(y.cost.at(kCO2)[k] - running, k == 0 ? 0.0 : basis.fill_cost, 1e-9 * basis.fill_cost) << k;
+  }
+}
+
+// A fill every year for 20 years with a cycle that does not divide the year:
+// the k-th replacement is at the cycle nearest to k years, so a life never
+// drifts. 19 replacements fall inside the horizon (the fill at year 20 is
+// not one), one in each of the years 2 to 20 (index 1 to 19).
+TEST(LifetimeCost, IntervalReplacementsDoNotDriftOverLongHorizons) {
+  Deck deck;
+  BuildDeck(deck, 0.001);
+  Simulation& sim = deck.sim;
+  SetCostData(sim, deck.ads, 20.0);
+  sim.SetParameterText("step[Air].time", "30.7");
+  sim.Data().cost_estimator.adsorbent_replacement_years = 1.0;
+  const LifetimeResult life = RunLifetime(sim);
+  ASSERT_EQ(life.status, RunStatus::Completed) << life.message;
+  ASSERT_GT(life.lives_copied, 0);
+  ASSERT_EQ(life.replacements.size(), 19u);
+  const double one_cycle = life.epochs.front().cycle_time / (1.0 * 86400.0);  // [years]
+  for (std::size_t k = 0; k < life.replacements.size(); ++k)
+    EXPECT_NEAR(life.replacements[k].t_years, static_cast<double>(k + 1), 1.01 * one_cycle) << k;
+  std::vector<int> expected(20, 1);
+  expected[0] = 0;
+  EXPECT_EQ(life.yearly.replacements, expected);
+  EXPECT_EQ(life.kpis.at("replacements"), 19.0);
+  EXPECT_DOUBLE_EQ(life.epochs.back().t_end_years, 20.0);
+  // The cycles of the lives add up to the cycles of the horizon.
+  std::int64_t cycles = 0;
+  for (const auto& e : life.epochs) cycles += e.cycles;
+  EXPECT_NEAR(static_cast<double>(cycles), 20.0 * 86400.0 / life.epochs.front().cycle_time, 2.0);
+}
+
+// A small change of the cycle time moves the lifetime cost by a small amount:
+// the number of fills does not flip (the cost had a 6 % step when the first
+// life, rounded to whole cycles, drifted a cycle over the horizon).
+TEST(LifetimeCost, LifetimeCostIsContinuousInTheCycleTime) {
+  double previous = std::numeric_limits<double>::quiet_NaN();
+  for (double air : {30.0, 30.15, 30.3, 30.45, 30.6, 30.75, 30.9, 31.05, 31.2}) {
+    Deck deck;
+    BuildDeck(deck, 0.001);
+    Simulation& sim = deck.sim;
+    SetCostData(sim, deck.ads, 20.0);
+    sim.SetParameterText("step[Air].time", std::to_string(air));
+    sim.Data().cost_estimator.adsorbent_replacement_years = 1.0;
+    const LifetimeResult life = RunLifetime(sim);
+    ASSERT_EQ(life.status, RunStatus::Completed) << life.message;
+    EXPECT_EQ(life.replacements.size(), 19u) << air;
+    const double cost = life.kpis.at("cost_per_kg_life_undiscounted");
+    if (!std::isnan(previous)) EXPECT_LT(std::abs(cost / previous - 1.0), 0.01) << air;
+    previous = cost;
   }
 }
 

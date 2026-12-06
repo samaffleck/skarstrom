@@ -209,7 +209,10 @@ One rule (`lifetime.replacement_rule`) applies to every adsorbent of the bed tha
 | `threshold` | when the solid-mass-weighted bed-mean activity of any target falls below `lifetime.capacity_threshold`; the epoch is shortened to end at the predicted crossing |
 | `none` | never |
 
-A replacement resets the replaced adsorbents' activities to the fresh fill (the deck's initial activities) and re-solves the CSS warm. With the `interval` rule every life equals the first (to the CSS tolerance), so the later lives are copied from the first instead of simulated (`reuse_lives=False` simulates them all).
+A replacement resets the replaced adsorbents' activities to the fresh fill (the deck's initial activities) and re-solves the CSS warm. With the `interval` rule every life equals the first (to the CSS tolerance), so the later lives are copied from the first instead of simulated (`reuse_lives=False` simulates them all). The k-th replacement is at the cycle nearest to k × `cost.adsorbent_replacement_years`, so the schedule does not drift when the interval is not a whole number of cycles. A life can differ from the first by one cycle. A replacement at the horizon (within one cycle) is not one, and each replacement is counted in the year that contains it.
+
+!!! note "Changed in 0.20"
+    Before, the copied lives had the length of the first life (a whole number of cycles), so the k-th replacement drifted by k × (rounded life − interval), and the fill count and the lifetime cost had steps.
 
 ### Results
 
@@ -402,7 +405,7 @@ A cooler air contact keeps the sorbent longer, but it costs cycle time and cooli
 
 | Setting | Value | Source |
 |---|---|---|
-| `cost.adsorbent[1].cost_per_kg` | 7.42 per kg | paper |
+| `cost.adsorbent[1].cost_per_kg` | 7.42 per kg | paper (the path is listed for every adsorbent, unset until given: *New in 0.20*) |
 | `cost.discount_rate` | 0.07 | paper |
 | `cost.plant_life_years` | 20 | paper |
 | `cost.electricity_cost_per_kWh` | 0.075 (75 per MWh) | paper |
@@ -417,16 +420,13 @@ A cooler air contact keeps the sorbent longer, but it costs cycle time and cooli
 
 The other cost data (the vessels, a compressor and a vacuum pump, labour) are the deck's round numbers. The lifetime cost does not price the heat ([Lifetime cost](#lifetime-cost)), but the NCRC counts its emissions. The currency is the deck's; with the paper's prices read it as €.
 
-The deck has a registry path for the sorbent price only when it has a price entry, so the block adds the entry in the deck JSON. The script does the same in `with_economics(sim)`, and `python examples/illustrative_dac_tvsa_degradation.py --lifetime` prints the numbers below.
+The script does the same in `with_economics(sim)`, and `python examples/illustrative_dac_tvsa_degradation.py --lifetime` prints the numbers below.
 
 <!-- long: two lifetime runs of 20 years (~30 s) -->
 ```python
-import json
-
 def with_economics(sim):
-    deck = json.loads(sim.to_json())
-    deck["simulation"]["Cost_Estimator"]["adsorbent_cost_per_kg"] = [{"key": 1, "value": 7.42}]   # per kg
-    dac = skarstrom.Simulation(json.dumps(deck))
+    dac = skarstrom.Simulation(sim.to_json())       # a copy
+    dac["cost.adsorbent[1].cost_per_kg"] = 7.42     # per kg
     dac.update({"cost.plant_life_years": 20, "cost.discount_rate": 0.07, "cost.electricity_cost_per_kWh": 0.075,
                 "cost.adsorbent_replacement_years": 1, "cost.vessel_count": 1_300_000,
                 "lifetime.max_activity_change": 0.05})
@@ -460,22 +460,22 @@ print(pd.DataFrame({f"{t} C": life.yearly["ncrc_cumulative_undiscounted"] for t,
 | | 85 °C | 47 °C |
 |---|---|---|
 | Fresh sorbent: `net_removal_efficiency` / `ncrc` | 0.567 / 2.81 per kg | 0.547 / 3.01 per kg |
-| `cost_per_kg_life` (discounted) | 1.964 per kg | 1.898 per kg (−3.4 %) |
-| `cost_per_kg_life_undiscounted` | 1.981 per kg | 1.908 per kg (−3.7 %) |
-| `net_removal_efficiency_life` | 0.477 | 0.474 |
-| `ncrc_life` (discounted) | 4.18 per kg | 4.09 per kg (−2.2 %) |
-| `ncrc_life_undiscounted` | 4.15 per kg | 4.02 per kg (−3.2 %) |
+| `cost_per_kg_life` (discounted) | 1.964 per kg | 1.872 per kg (−4.7 %) |
+| `cost_per_kg_life_undiscounted` | 1.981 per kg | 1.888 per kg (−4.7 %) |
+| `net_removal_efficiency_life` | 0.477 | 0.488 |
+| `ncrc_life` (discounted) | 4.18 per kg | 3.89 per kg (−6.9 %) |
+| `ncrc_life_undiscounted` | 4.15 per kg | 3.87 per kg (−6.8 %) |
 
 | Year | 1 | 2 | 5 | 6 | 10 | 15 | 20 |
 |---|---|---|---|---|---|---|---|
-| `cost_per_kg_cumulative`, 85 °C | 1.58 | 1.78 | 1.91 | 1.92 | 1.95 | 1.96 | 1.96 |
-| `cost_per_kg_cumulative`, 47 °C | 1.50 | 1.70 | 1.82 | 1.89 | 1.89 | 1.90 | 1.90 |
-| `ncrc_cumulative_undiscounted`, 85 °C | 4.35 | 4.24 | 4.18 | 4.17 | 4.16 | 4.16 | 4.15 |
-| `ncrc_cumulative_undiscounted`, 47 °C | 3.97 | 3.91 | 3.89 | 4.44 | 4.19 | 4.08 | 4.02 |
+| `cost_per_kg_cumulative`, 85 °C | 1.58 | 1.78 | 1.90 | 1.92 | 1.95 | 1.96 | 1.96 |
+| `cost_per_kg_cumulative`, 47 °C | 1.50 | 1.70 | 1.82 | 1.83 | 1.85 | 1.87 | 1.87 |
+| `ncrc_cumulative_undiscounted`, 85 °C | 4.35 | 4.23 | 4.18 | 4.17 | 4.16 | 4.16 | 4.15 |
+| `ncrc_cumulative_undiscounted`, 47 °C | 3.97 | 3.91 | 3.89 | 3.88 | 3.88 | 3.87 | 3.87 |
 
-With a fresh sorbent, the static view, the hot cycle removes CO₂ more cheaply: its cycle is shorter, it needs less cooling, and its net removal efficiency is higher. Over the life the order turns. The cooler cycle keeps more capacity ([above](#worked-example-cooling-before-air-contact)), so the same plant and the same fills capture 5 % more CO₂. It is 3–4 % cheaper per kg captured and 2–3 % cheaper per kg removed. The net removal efficiency over the life is almost the same in the two cases: the cooler cycle's extra cooling emissions cancel the gain of its slower sorbent use per kg. Over the life about half of the CO₂ captured is lost to emissions: the yearly fills (about 0.28 kg CO₂e per kg captured, as this cycle captures only about 18 kg of CO₂ per kg of sorbent each year), the heat (about 0.17 kg/kg) and the vacuum pump (about 0.05 kg/kg). The cumulative cost rises with the years because the sorbent ages, from a first year with a fresh fill and no purchase. The cumulative NCRC falls because the year-0 emissions (the plant and the first fill) are spread over more product.
+With a fresh sorbent, the static view, the hot cycle removes CO₂ more cheaply: its cycle is shorter, it needs less cooling, and its net removal efficiency is higher. Over the life the order turns. The cooler cycle keeps more capacity ([above](#worked-example-cooling-before-air-contact)), so the same plant and the same fills capture 5 % more CO₂. It is 5 % cheaper per kg captured and 7 % cheaper per kg removed. The net removal efficiency over the life is a little higher for the cooler cycle (0.488 against 0.477): its extra cooling emissions cancel most of the gain of its slower sorbent use per kg. Over the life about half of the CO₂ captured is lost to emissions: the yearly fills (about 0.28 kg CO₂e per kg captured, as this cycle captures only about 18 kg of CO₂ per kg of sorbent each year), the heat (about 0.17 kg/kg) and the vacuum pump (about 0.05 kg/kg). The cumulative cost rises with the years because the sorbent ages, from a first year with a fresh fill and no purchase. The cumulative NCRC falls because the year-0 emissions (the plant and the first fill) are spread over more product.
 
-The 47 °C run buys one fill more than the 85 °C run (20 against 19). Its lives are a whole number of cycles, slightly shorter than a year, so the replacements drift earlier and the last one starts 2 days before the end of the horizon. The same drift puts two replacements in year 6, which is the jump of its cumulative NCRC. The extra fill counts against the cooler cycle (about 1 % of its undiscounted cost and 3 % of its net removal), so the order holds. `DacTvsaDegradationSlow.CoolerCycleRemovesCo2MoreCheaplyOverTheLife` in `core/test/integration/test_dac_tvsa_degradation.cpp` checks these orderings.
+Both runs buy 19 replacements, one in each of the years 2 to 20. The first life of the 47 °C run is a whole number of cycles, 0.999718 years, but the replacements are placed at the cycle nearest to each year, so the schedule does not drift and no year has two. `DacTvsaDegradationSlow.CoolerCycleRemovesCo2MoreCheaplyOverTheLife` in `core/test/integration/test_dac_tvsa_degradation.cpp` checks these orderings.
 
 #### The degradation-aware optimum
 

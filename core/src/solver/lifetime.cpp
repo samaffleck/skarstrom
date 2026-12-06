@@ -745,24 +745,47 @@ namespace adsim {
       const std::int64_t cycles = N;
       const LifetimeReplacement rep = res.replacements.back();
       if (!(T > 0.0)) return;
-      // A life is a whole number of cycles, so k T can miss k x interval by
-      // up to a cycle: a life or a replacement within one cycle of the
-      // horizon is not one.
+      // A life is a whole number of cycles, so copying it k times would drift
+      // from k x interval by k x (T - interval). Instead, the k-th
+      // replacement is placed at the cycle nearest to k x interval and the
+      // life in between gets the cycles that remain (it can differ from the
+      // first life by one cycle). A life or a replacement within one cycle of
+      // the horizon is not one.
       const double tol = OneCycleYears();
-      for (int k = 1; k * T < H - tol; ++k) {
+      const double tc0 = T * S / static_cast<double>(cycles);  // mean cycle time of the first life [s]
+      std::vector<std::int64_t> M{0, cycles};                  // M[k]: cycle of the k-th replacement
+      auto cycle_of = [&](std::size_t k) {
+        while (M.size() <= k) {
+          const std::int64_t m = static_cast<std::int64_t>(std::llround(static_cast<double>(M.size()) * interval * S / tc0));
+          M.push_back(std::max<std::int64_t>(M.back() + 1, m));
+        }
+        return M[k];
+      };
+      auto time_of = [&](std::size_t k) { return k == 1 ? T : static_cast<double>(cycle_of(k)) * tc0 / S; };
+      for (int k = 1; time_of(k) < H - tol; ++k) {
         ++res.lives_copied;
+        const double t_k = time_of(k);
+        const double t_next = time_of(k + 1);
+        const bool replaced_at_end = t_next < H - tol;
+        const std::int64_t life_cycles = cycle_of(k + 1) - cycle_of(k);
         for (std::size_t i = 0; i < first.size(); ++i) {
           LifetimeEpoch e = first[i];
           e.life = k;
           e.copied = true;
-          e.t_start_years += k * T;
-          e.t_end_years += k * T;
-          e.cycle_start += k * cycles;
+          e.t_start_years += t_k;
+          e.t_end_years += t_k;
+          e.cycle_start += cycle_of(k);
           e.replacement_before = i == 0;
           e.css_solves = 0;
           e.css_cycles = 0;
           e.rejections = 0;
           e.wall_time_s = 0.0;
+          if (replaced_at_end && i + 1 == first.size()) {
+            // The life ends at the next replacement: its cycles and end time
+            // follow the schedule, not the copy.
+            e.cycles = std::max<std::int64_t>(1, e.cycles + life_cycles - cycles);
+            e.t_end_years = std::max(t_next, e.t_start_years);
+          }
           if (e.t_start_years >= H - 1e-12) break;
           if (e.t_end_years > H) {
             // Cut at the horizon: the cycles pro rata, the end activity
@@ -782,9 +805,9 @@ namespace adsim {
           }
           res.epochs.push_back(std::move(e));
         }
-        if ((k + 1) * T < H - tol) {
+        if (replaced_at_end) {
           LifetimeReplacement r = rep;
-          r.t_years = (k + 1) * T;
+          r.t_years = t_next;
           r.life = k;
           r.copied = true;
           res.replacements.push_back(r);

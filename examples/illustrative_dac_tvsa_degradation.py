@@ -44,7 +44,6 @@ lifetime cost and the net CO2 removal cost (about 15 s for each case).
 
 from __future__ import annotations
 
-import json
 import sys
 
 import _common as c
@@ -176,11 +175,7 @@ REPLACEMENT_YEARS = 1                 # a new fill every year (interval rule)
 
 def with_economics(sim: sk.Simulation) -> sk.Simulation:
     """A copy of ``sim`` with the worked example's cost and emission settings."""
-    deck = json.loads(sim.to_json())
-    # The registry has a sorbent price path only when the deck has a price entry: add one.
-    deck["simulation"]["Cost_Estimator"]["adsorbent_cost_per_kg"] = [
-        {"key": a.id, "value": SORBENT_PRICE} for a in sim.adsorbents]
-    out = sk.Simulation(json.dumps(deck))
+    out = sk.Simulation(sim.to_json())       # a copy
     out.update({"cost.plant_life_years": PLANT_LIFE, "cost.discount_rate": DISCOUNT_RATE,
                 "cost.electricity_cost_per_kWh": ELECTRICITY_PRICE,
                 "cost.adsorbent_replacement_years": REPLACEMENT_YEARS, "cost.vessel_count": COLUMNS,
@@ -190,6 +185,7 @@ def with_economics(sim: sk.Simulation) -> sk.Simulation:
     out.emissions.cooling = F_ELECTRICITY / COP_COOLING
     out.emissions.construction = F_PLANT * PLANT_CAPACITY * PLANT_LIFE   # 480 t, once at year 0
     for a in out.adsorbents:
+        out[f"cost.adsorbent[{a.id}].cost_per_kg"] = SORBENT_PRICE
         out[f"emissions.adsorbent[{a.id}]"] = F_SORBENT
     return out
 

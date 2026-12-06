@@ -61,8 +61,8 @@ def test_every_view_value_sets_back_and_the_deck_is_unchanged(example):
             sim.set(v["path"], v["text"])
         elif v["kind"] == "boolean":
             sim.set(v["path"], 1.0 if v["value"] else 0.0)
-        elif v["value"] is None and v["path"].startswith("emissions."):
-            sim.set(v["path"], float("nan"))  # an unset emission factor (NaN, null in the view)
+        elif v["value"] is None and (v["path"].startswith("emissions.") or v["path"].endswith(".cost_per_kg")):
+            sim.set(v["path"], float("nan"))  # an unset emission factor or price (NaN, null in the view)
         else:
             assert isinstance(v["value"], (int, float)), v["path"]
             sim.set(v["path"], v["value"])

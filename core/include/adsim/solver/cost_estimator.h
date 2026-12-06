@@ -471,6 +471,7 @@ namespace adsim {
     HeatExchangerCost heat_exchanger_cost_{};
 
     // --- Adsorbent ---
+    // NaN: unset (a registry slot that was never given a price).
     std::unordered_map<AdsorbentID, double> adsorbent_cost_per_kg{}; // [£/kg]
     double adsorbent_replacement_years = 5.0; // How often adsorbent is fully replaced [years]
 
@@ -618,7 +619,7 @@ namespace adsim {
         for (const auto& [ads_id, bulk_density] : layer.GetAdsorbentBulkDensities(dir)) {
           if (only && std::find(only->begin(), only->end(), ads_id) == only->end()) continue;
           auto it = adsorbent_cost_per_kg.find(ads_id);
-          if (it != adsorbent_cost_per_kg.end()) {
+          if (it != adsorbent_cost_per_kg.end() && std::isfinite(it->second)) {
             cost += volume * bulk_density * it->second; // [kg] * [£/kg]
           }
         }
@@ -636,7 +637,15 @@ namespace adsim {
          cereal::make_nvp("pipework_cost", pipework_cost_),
          cereal::make_nvp("valve_cost", valve_cost_),
          cereal::make_nvp("heat_exchanger_cost", heat_exchanger_cost_));
-      SerializeMap(ar, "adsorbent_cost_per_kg", adsorbent_cost_per_kg);
+      if constexpr (Archive::is_saving::value) {
+        // An unset price (NaN: a slot of the parameter registry) is not saved.
+        auto priced = adsorbent_cost_per_kg;
+        for (auto it = priced.begin(); it != priced.end();)
+          it = std::isfinite(it->second) ? std::next(it) : priced.erase(it);
+        SerializeMap(ar, "adsorbent_cost_per_kg", priced);
+      } else {
+        SerializeMap(ar, "adsorbent_cost_per_kg", adsorbent_cost_per_kg);
+      }
       ar(
          cereal::make_nvp("adsorbent_replacement_years", adsorbent_replacement_years),
          cereal::make_nvp("vessel_count", vessel_count),
