@@ -99,14 +99,23 @@ struct Case {
   int cells = 50;
   double k_ldf_kr = 50.0;        // equilibrium theory: a fast LDF [1/s]
   double k_ldf_xe = 50.0;
-  // Equalisation: false = the paper's form (Fig. 8a, Sect. 4.2): each bed
-  // follows an exponential pressure ramp to (P_AD + P_BD) / 2, the receiving
-  // bed takes the donor's gas through a buffer tank; true = valves connected
-  // top to top, the beds meet where the gas balance puts them.
-  bool pe_valves = false;
-  double cv_pe = 0.5;            // equalisation valve [mol/(s bar)] (assumption)
+  // Equalisation: true (default) = valves connected top to top; the beds
+  // meet where the gas balance puts them, and the gas is conserved at CSS,
+  // as in the paper (Sect. 2: mass balance errors 0.001-0.01 %). false =
+  // probe only: each bed follows an exponential pressure ramp to the
+  // paper's (P_AD + P_BD) / 2 (Fig. 8a), the receiving bed takes the
+  // donor's gas through a buffer tank. This does NOT conserve the gas.
+  bool pe_valves = true;
+  // Equalisation valve [mol/(s bar)] (assumption; the paper gives no valve
+  // model). The beds equalise within the 10 s step for C_v >= 0.25, and
+  // C_v 0.25-2 change the KPIs by < 0.01 points (13X, 9 bar).
+  double cv_pe = 0.5;
   double cv_product = 2.0;       // product (back-pressure) valve [mol/(s bar)] (assumption)
   int max_cycles = 300;
+  // css.min_cycles. The paper needs 30-40 cycles. The engine's CSS check
+  // can pass on an early plateau: isothermal Run 26 "converges" at cycle 7
+  // with recovery 57.0 %, then drifts to 50.8 % by cycle 20 and stays.
+  int min_cycles = 40;
   int acceleration = 2;          // settings.acceleration_method: 0 none, 1 Aitken, 2 Anderson, 3 Newton-Krylov
 };
 
@@ -276,6 +285,7 @@ void BuildDeck(Deck& deck, const Case& c) {
       {"css.method", "3"},  // per-component mass balance + state change
       {"settings.acceleration_method", Num(c.acceleration)},
   };
+  if (c.min_cycles > 0) v.emplace_back("css.min_cycles", std::to_string(c.min_cycles));
   const double p_eq = 0.5 * (p_ad + kPBD);
   if (c.pe_valves) {
     v.insert(v.end(), {{"step[DPE].top[Equalisation out].pressure", Num(p_eq)},
@@ -447,34 +457,34 @@ const Sorbent AC = Sorbent::ActivatedCarbon, Z13X = Sorbent::Zeolite13X;
 // offgas): the measured error of the default deck (in the comment, same
 // order) rounded up with a small margin; README "Step 5".
 const PaperRun kRuns[] = {
-    {1, AC, &kP3, 0.73, false, false, 0.11, 1.7, 0.09, 0.8},  // 0.085 / 1.31 / 0.066 / 0.48
-    {2, AC, &kP3, 0.75, false, false, 0.09, 1.9, 0.11, 0.8},  // 0.063 / 1.60 / 0.091 / 0.47
-    {3, AC, &kP3, 0.78, false, false, 0.05, 1.7, 0.12, 0.8},  // 0.028 / 1.37 / 0.096 / 0.43
-    {4, AC, &kP3, 0.81, false, false, 0.03, 1.8, 0.15, 0.7},  // 0.009 / 1.44 / 0.132 / 0.37
-    {5, AC, &kP6, 0.64, false, false, 0.12, 2.8, 0.13, 1.3},  // 0.099 / 2.43 / 0.105 / 1.00
-    {6, AC, &kP6, 0.66, false, false, 0.09, 2.3, 0.11, 1.2},  // 0.070 / 1.94 / 0.094 / 0.90
-    {7, AC, &kP6, 0.68, false, false, 0.05, 2.2, 0.12, 1.1},  // 0.030 / 1.84 / 0.099 / 0.80
-    {8, AC, &kP6, 0.70, false, false, 0.03, 2.3, 0.13, 1.1},  // 0.010 / 1.93 / 0.111 / 0.78
-    {9, AC, &kP9, 0.62, false, false, 0.12, 5.1, 0.17, 1.9},  // 0.100 / 4.76 / 0.153 / 1.55
-    {10, AC, &kP9, 0.64, false, false, 0.09, 4.3, 0.16, 1.7},  // 0.070 / 3.97 / 0.141 / 1.34
-    {11, AC, &kP9, 0.66, false, false, 0.05, 4.3, 0.17, 1.7},  // 0.030 / 3.97 / 0.153 / 1.33
-    {12, AC, &kP9, 0.68, false, false, 0.03, 4.4, 0.19, 1.6},  // 0.010 / 4.07 / 0.169 / 1.21
-    {13, Z13X, &kP3, 0.57, false, false, 0.15, 0.7, 0.03, 0.9},  // 0.128 / 0.31 / 0.008 / 0.57
-    {14, Z13X, &kP3, 0.60, false, false, 0.05, 1.2, 0.05, 0.9},  // 0.024 / 0.85 / 0.026 / 0.60
-    {15, Z13X, &kP3, 0.63, false, false, 0.05, 1.3, 0.05, 0.9},  // 0.023 / 0.92 / 0.032 / 0.55
-    {16, Z13X, &kP3, 0.66, false, false, 0.03, 1.1, 0.05, 0.8},  // 0.009 / 0.77 / 0.031 / 0.49
-    {17, Z13X, &kP6, 0.49, false, false, 0.11, 2.5, 0.09, 2.0},  // 0.084 / 2.18 / 0.071 / 1.62
-    {18, Z13X, &kP6, 0.51, false, false, 0.09, 2.7, 0.10, 1.8},  // 0.068 / 2.39 / 0.081 / 1.50
-    {19, Z13X, &kP6, 0.53, false, false, 0.05, 2.0, 0.09, 1.7},  // 0.030 / 1.69 / 0.066 / 1.36
-    {20, Z13X, &kP6, 0.55, false, false, 0.03, 1.9, 0.09, 1.5},  // 0.010 / 1.59 / 0.067 / 1.20
-    {21, Z13X, &kP9, 0.47, false, false, 0.12, 5.6, 0.14, 2.8},  // 0.098 / 5.26 / 0.119 / 2.49
-    {22, Z13X, &kP9, 0.49, false, false, 0.09, 5.6, 0.15, 2.7},  // 0.070 / 5.29 / 0.126 / 2.35
-    {23, Z13X, &kP9, 0.51, false, false, 0.05, 5.4, 0.15, 2.5},  // 0.030 / 5.10 / 0.129 / 2.19
-    {24, Z13X, &kP9, 0.53, false, false, 0.03, 4.5, 0.13, 2.3},  // 0.010 / 4.20 / 0.115 / 1.92
-    {25, Z13X, &kP9, 0.11, true, false, 0.12, 20.1, 0.27, 14.8},  // 0.100 / 19.72 / 0.249 / 14.46
-    {26, Z13X, &kP9, 0.14, true, false, 0.03, 20.6, 0.28, 13.1},  // 0.010 / 20.25 / 0.265 / 12.80
-    {27, Z13X, &kP9, 0.52, false, true, 0.12, 2.2, 0.07, 1.9},  // 0.099 / 1.88 / 0.053 / 1.60
-    {28, Z13X, &kP9, 0.60, false, true, 0.03, 2.4, 0.10, 1.7},  // 0.010 / 2.06 / 0.076 / 1.32
+    {1, AC, &kP3, 0.73, false, false, 0.10, 3.3, 0.17, 0.7},  // 0.078 / 2.90 / 0.148 / 0.33
+    {2, AC, &kP3, 0.75, false, false, 0.09, 3.5, 0.20, 0.7},  // 0.060 / 3.18 / 0.181 / 0.32
+    {3, AC, &kP3, 0.78, false, false, 0.05, 3.3, 0.23, 0.6},  // 0.027 / 2.95 / 0.208 / 0.29
+    {4, AC, &kP3, 0.81, false, false, 0.03, 3.4, 0.30, 0.6},  // 0.009 / 3.01 / 0.275 / 0.25
+    {5, AC, &kP6, 0.64, false, false, 0.12, 6.1, 0.24, 1.0},  // 0.097 / 5.79 / 0.221 / 0.64
+    {6, AC, &kP6, 0.66, false, false, 0.09, 5.6, 0.24, 0.9},  // 0.069 / 5.29 / 0.222 / 0.56
+    {7, AC, &kP6, 0.68, false, false, 0.05, 5.5, 0.26, 0.8},  // 0.030 / 5.18 / 0.239 / 0.47
+    {8, AC, &kP6, 0.70, false, false, 0.03, 5.6, 0.28, 0.8},  // 0.010 / 5.27 / 0.264 / 0.47
+    {9, AC, &kP9, 0.62, false, false, 0.12, 9.6, 0.32, 1.4},  // 0.100 / 9.27 / 0.296 / 1.07
+    {10, AC, &kP9, 0.64, false, false, 0.09, 8.8, 0.32, 1.2},  // 0.070 / 8.47 / 0.299 / 0.90
+    {11, AC, &kP9, 0.66, false, false, 0.05, 8.8, 0.34, 1.3},  // 0.030 / 8.46 / 0.323 / 0.91
+    {12, AC, &kP9, 0.68, false, false, 0.03, 8.9, 0.37, 1.2},  // 0.010 / 8.55 / 0.354 / 0.81
+    {13, Z13X, &kP3, 0.57, false, false, 0.29, 1.8, 0.06, 0.7},  // 0.262 / 1.47 / 0.045 / 0.38
+    {14, Z13X, &kP3, 0.60, false, false, 0.04, 3.0, 0.10, 0.7},  // 0.016 / 2.64 / 0.083 / 0.39
+    {15, Z13X, &kP3, 0.63, false, false, 0.04, 3.1, 0.12, 0.7},  // 0.015 / 2.70 / 0.096 / 0.34
+    {16, Z13X, &kP3, 0.66, false, false, 0.03, 2.9, 0.12, 0.6},  // 0.008 / 2.56 / 0.104 / 0.28
+    {17, Z13X, &kP6, 0.49, false, false, 0.03, 6.4, 0.18, 1.4},  // 0.002 / 6.07 / 0.162 / 1.05
+    {18, Z13X, &kP6, 0.51, false, false, 0.08, 6.7, 0.20, 1.3},  // 0.053 / 6.31 / 0.177 / 0.93
+    {19, Z13X, &kP6, 0.53, false, false, 0.05, 6.0, 0.19, 1.2},  // 0.028 / 5.63 / 0.170 / 0.82
+    {20, Z13X, &kP6, 0.55, false, false, 0.03, 5.9, 0.20, 1.0},  // 0.010 / 5.52 / 0.178 / 0.69
+    {21, Z13X, &kP9, 0.47, false, false, 0.08, 10.8, 0.26, 2.1},  // 0.060 / 10.50 / 0.235 / 1.71
+    {22, Z13X, &kP9, 0.49, false, false, 0.09, 10.9, 0.27, 2.0},  // 0.066 / 10.58 / 0.249 / 1.61
+    {23, Z13X, &kP9, 0.51, false, false, 0.05, 10.8, 0.28, 1.8},  // 0.030 / 10.41 / 0.260 / 1.49
+    {24, Z13X, &kP9, 0.53, false, false, 0.03, 9.9, 0.28, 1.6},  // 0.010 / 9.51 / 0.257 / 1.26
+    {25, Z13X, &kP9, 0.11, true, false, 0.12, 26.0, 0.34, 13.3},  // 0.100 / 25.67 / 0.323 / 12.93
+    {26, Z13X, &kP9, 0.14, true, false, 0.03, 26.6, 0.36, 11.8},  // 0.010 / 26.20 / 0.342 / 11.43
+    {27, Z13X, &kP9, 0.52, false, true, 0.08, 7.5, 0.22, 1.3},  // 0.053 / 7.13 / 0.199 / 0.93
+    {28, Z13X, &kP9, 0.60, false, true, 0.03, 7.6, 0.29, 1.1},  // 0.010 / 7.29 / 0.266 / 0.78
 };
 
 INSTANTIATE_TEST_SUITE_P(Tables, Luberti2026Test, ::testing::ValuesIn(kRuns),
@@ -493,13 +503,15 @@ TEST(Luberti2026Probe, DISABLED_Probe) {
   const char* p = std::getenv("LUBERTI_P");
   if (p) c.level = std::string(p) == "3" ? kP3 : std::string(p) == "6" ? kP6 : kP9;
   if (std::getenv("LUBERTI_ISOTHERMAL")) c.isothermal = true;
-  if (std::getenv("LUBERTI_VALVES")) c.pe_valves = true;
+  if (std::getenv("LUBERTI_IMPOSED_PE")) c.pe_valves = false;
+  if (const char* v = std::getenv("LUBERTI_CV_PE")) c.cv_pe = std::atof(v);
   if (const char* k = std::getenv("LUBERTI_K")) c.k_ldf_kr = c.k_ldf_xe = std::atof(k);
   if (const char* n = std::getenv("LUBERTI_CELLS")) c.cells = std::atoi(n);
   if (const char* a = std::getenv("LUBERTI_ACCEL")) c.acceleration = std::atoi(a);
   // Volumetric P/F at the actual pressures: purge molar = P/F x feed x P_BD / P_AD.
   if (std::getenv("LUBERTI_VOLUMETRIC_PF")) c.purge_scale = kPBD / (c.level.p_ad * 1e5);
   if (const char* m = std::getenv("LUBERTI_MAX_CYCLES")) c.max_cycles = std::atoi(m);
+  if (const char* m = std::getenv("LUBERTI_MIN_CYCLES")) c.min_cycles = std::atoi(m);
   std::string list = std::getenv("LUBERTI_PF") ? std::getenv("LUBERTI_PF") : "0.47";
   size_t pos = 0;
   while (pos < list.size()) {

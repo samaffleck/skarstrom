@@ -38,7 +38,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 | [Fernández et al. (2015)](#fernandez-2015) | 7 | experiment, reference | 14 | 0.574 % (NRMSE)<br/>64.1 K (RMSE)<br/>3 (count) | 15 % (NRMSE)<br/>148 K (RMSE)<br/>3 (count) |
 | [Stampi-Bombelli et al. (2020)](#stampi-bombelli-2020) | 2 | reference | 5 | 1.57 % (rel. error)<br/>0.0341 (abs. error)<br/>6.35 degC (abs. error) | 1.57 % (rel. error)<br/>0.2 (abs. error)<br/>6.35 degC (abs. error) |
 | [Ferru et al. (2026)](#ferru-2026) | 4 | reference | 15 | 1.52 pp (abs. error)<br/>5.91 degC (abs. error)<br/>32.9 % (rel. error) | 3.61 pp (abs. error)<br/>6.04 degC (abs. error)<br/>1010 % (rel. error) |
-| [Luberti & Wright (2026)](#luberti-2026) | 28 | reference | 112 | 0.904 pp (abs. error)<br/>9.6 % (rel. error) | 20.3 pp (abs. error)<br/>26.5 % (rel. error) |
+| [Luberti & Wright (2026)](#luberti-2026) | 28 | reference | 112 | 0.781 pp (abs. error)<br/>22.2 % (rel. error) | 26.2 pp (abs. error)<br/>35.4 % (rel. error) |
 
 ## Arora & Hasan (2021) {#arora-hasan-2021}
 
@@ -1169,124 +1169,124 @@ M. Luberti, A. Wright, Purification of krypton from an air separation unit krypt
 
 **Findings.**
 
-- At the paper's purge-to-feed ratios the engine reaches the target purity in every non-isothermal run but recovers less krypton: 0.3-1.6 points less at 3 bar, 1.6-2.4 at 6 bar and 4-5.3 at 9 bar, so the bed productivity is 1-17 % low. At matched purity (13X, 9 bar) the recovery agrees within about 1.5 points.
-- The paper's equalisation meets at (P_AD + P_BD)/2 (Fig. 8a). The deck imposes that pressure on both beds, which matches the paper's pressure and temperature histories, but it does not conserve the gas: the pressurising bed takes about twice what the depressurising bed gives at 9 bar. A conserving valve equalisation meets at 3.6 bar instead of 5.0. This is an open disagreement.
-- The isothermal runs (25-26) are 20 recovery points below the paper (60 % against 79.7 %), an open disagreement. The LDF runs (27-28) are 2 points low, like the equilibrium runs.
+- Equalisation by connected valves, so the gas is conserved as in the paper (mass balance errors 0.001-0.01 %). At the paper's purge-to-feed ratios the engine reaches the target purity but recovers less krypton: 1.5-3.2 points less at 3 bar, 5.2-6.3 at 6 bar and 8.5-10.6 at 9 bar. The gap stays at matched purity (13X, 9 bar: 35.7 % against 45.0 % at 99.9 %).
+- The beds equalise at 3.6 bar at 9 bar, against the paper's 5.0 bar. A hand check with the paper's own isotherm puts a conserving equalisation of two identical beds at 4.3 bar or lower, so the paper's equalisation pressures, its closed mass balance and its isotherm do not agree. Imposing the paper's pressures reproduces Fig. 8 and halves the recovery gap, but it does not conserve the gas.
+- The isothermal runs (25-26) are 26 recovery points below the paper (54 % against 79.7 %), an open disagreement. The engine's CSS check passed too early (cycle 7) in Run 26; the suite requires 40 cycles.
 
 | Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
 |---|---|---|---|---|---|---|---|
-| Run01 | Kr purity | reference | 99.99 % | 99.9 % | 0.0851 pp abs. error | 0.11 pp | Table 4, Run 1 |
-| Run01 | Kr recovery | reference | 18.19 % | 19.5 % | 1.31 pp abs. error | 1.7 pp | Table 4, Run 1 |
-| Run01 | Bed productivity | reference | 22.22 mol/(kg h) | 23.8 mol/(kg h) | 6.63 % rel. error | 9 % | Table 4, Run 1 |
-| Run01 | Kr purity in the offgas | reference | 91.88 % | 91.4 % | 0.48 pp abs. error | 0.8 pp | Table 4, Run 1 |
-| Run02 | Kr purity | reference | 99.99 % | 99.93 % | 0.0634 pp abs. error | 0.09 pp | Table 4, Run 2 |
-| Run02 | Kr recovery | reference | 16 % | 17.6 % | 1.6 pp abs. error | 1.9 pp | Table 4, Run 2 |
-| Run02 | Bed productivity | reference | 19.55 mol/(kg h) | 21.5 mol/(kg h) | 9.07 % rel. error | 11 % | Table 4, Run 2 |
-| Run02 | Kr purity in the offgas | reference | 92.07 % | 91.6 % | 0.466 pp abs. error | 0.8 pp | Table 4, Run 2 |
-| Run03 | Kr purity | reference | 100 % | 99.97 % | 0.0281 pp abs. error | 0.05 pp | Table 4, Run 3 |
-| Run03 | Kr recovery | reference | 12.73 % | 14.1 % | 1.37 pp abs. error | 1.7 pp | Table 4, Run 3 |
-| Run03 | Bed productivity | reference | 15.55 mol/(kg h) | 17.2 mol/(kg h) | 9.6 % rel. error | 12 % | Table 4, Run 3 |
-| Run03 | Kr purity in the offgas | reference | 92.33 % | 91.9 % | 0.429 pp abs. error | 0.8 pp | Table 4, Run 3 |
-| Run04 | Kr purity | reference | 100 % | 99.99 % | 0.0093 pp abs. error | 0.03 pp | Table 4, Run 4 |
-| Run04 | Kr recovery | reference | 9.457 % | 10.9 % | 1.44 pp abs. error | 1.8 pp | Table 4, Run 4 |
-| Run04 | Bed productivity | reference | 11.55 mol/(kg h) | 13.3 mol/(kg h) | 13.1 % rel. error | 15 % | Table 4, Run 4 |
-| Run04 | Kr purity in the offgas | reference | 92.57 % | 92.2 % | 0.374 pp abs. error | 0.7 pp | Table 4, Run 4 |
-| Run05 | Kr purity | reference | 100 % | 99.9 % | 0.0993 pp abs. error | 0.12 pp | Table 4, Run 5 |
-| Run05 | Kr recovery | reference | 25.97 % | 28.4 % | 2.43 pp abs. error | 2.8 pp | Table 4, Run 5 |
-| Run05 | Bed productivity | reference | 44.82 mol/(kg h) | 50.1 mol/(kg h) | 10.5 % rel. error | 13 % | Table 4, Run 5 |
-| Run05 | Kr purity in the offgas | reference | 91.5 % | 90.5 % | 1 pp abs. error | 1.3 pp | Table 4, Run 5 |
-| Run06 | Kr purity | reference | 100 % | 99.93 % | 0.0698 pp abs. error | 0.09 pp | Table 4, Run 6 |
-| Run06 | Kr recovery | reference | 23.76 % | 25.7 % | 1.94 pp abs. error | 2.3 pp | Table 4, Run 6 |
-| Run06 | Bed productivity | reference | 41.02 mol/(kg h) | 45.3 mol/(kg h) | 9.46 % rel. error | 11 % | Table 4, Run 6 |
-| Run06 | Kr purity in the offgas | reference | 91.7 % | 90.8 % | 0.904 pp abs. error | 1.2 pp | Table 4, Run 6 |
-| Run07 | Kr purity | reference | 100 % | 99.97 % | 0.0299 pp abs. error | 0.05 pp | Table 4, Run 7 |
-| Run07 | Kr recovery | reference | 21.56 % | 23.4 % | 1.84 pp abs. error | 2.2 pp | Table 4, Run 7 |
-| Run07 | Bed productivity | reference | 37.22 mol/(kg h) | 41.3 mol/(kg h) | 9.88 % rel. error | 12 % | Table 4, Run 7 |
-| Run07 | Kr purity in the offgas | reference | 91.9 % | 91.1 % | 0.799 pp abs. error | 1.1 pp | Table 4, Run 7 |
-| Run08 | Kr purity | reference | 100 % | 99.99 % | 0.00999 pp abs. error | 0.03 pp | Table 4, Run 8 |
-| Run08 | Kr recovery | reference | 19.37 % | 21.3 % | 1.93 pp abs. error | 2.3 pp | Table 4, Run 8 |
-| Run08 | Bed productivity | reference | 33.43 mol/(kg h) | 37.6 mol/(kg h) | 11.1 % rel. error | 13 % | Table 4, Run 8 |
-| Run08 | Kr purity in the offgas | reference | 92.08 % | 91.3 % | 0.785 pp abs. error | 1.1 pp | Table 4, Run 8 |
-| Run09 | Kr purity | reference | 100 % | 99.9 % | 0.0999 pp abs. error | 0.12 pp | Table 4, Run 9 |
-| Run09 | Kr recovery | reference | 26.74 % | 31.5 % | 4.76 pp abs. error | 5.1 pp | Table 4, Run 9 |
-| Run09 | Bed productivity | reference | 54.29 mol/(kg h) | 64.1 mol/(kg h) | 15.3 % rel. error | 17 % | Table 4, Run 9 |
-| Run09 | Kr purity in the offgas | reference | 91.65 % | 90.1 % | 1.55 pp abs. error | 1.9 pp | Table 4, Run 9 |
-| Run10 | Kr purity | reference | 100 % | 99.93 % | 0.07 pp abs. error | 0.09 pp | Table 4, Run 10 |
-| Run10 | Kr recovery | reference | 24.53 % | 28.5 % | 3.97 pp abs. error | 4.3 pp | Table 4, Run 10 |
-| Run10 | Bed productivity | reference | 49.81 mol/(kg h) | 58 mol/(kg h) | 14.1 % rel. error | 16 % | Table 4, Run 10 |
-| Run10 | Kr purity in the offgas | reference | 91.84 % | 90.5 % | 1.34 pp abs. error | 1.7 pp | Table 4, Run 10 |
+| Run01 | Kr purity | reference | 99.98 % | 99.9 % | 0.0784 pp abs. error | 0.1 pp | Table 4, Run 1 |
+| Run01 | Kr recovery | reference | 16.6 % | 19.5 % | 2.9 pp abs. error | 3.3 pp | Table 4, Run 1 |
+| Run01 | Bed productivity | reference | 20.28 mol/(kg h) | 23.8 mol/(kg h) | 14.8 % rel. error | 17 % | Table 4, Run 1 |
+| Run01 | Kr purity in the offgas | reference | 91.73 % | 91.4 % | 0.326 pp abs. error | 0.7 pp | Table 4, Run 1 |
+| Run02 | Kr purity | reference | 99.99 % | 99.93 % | 0.0605 pp abs. error | 0.09 pp | Table 4, Run 2 |
+| Run02 | Kr recovery | reference | 14.42 % | 17.6 % | 3.18 pp abs. error | 3.5 pp | Table 4, Run 2 |
+| Run02 | Bed productivity | reference | 17.61 mol/(kg h) | 21.5 mol/(kg h) | 18.1 % rel. error | 20 % | Table 4, Run 2 |
+| Run02 | Kr purity in the offgas | reference | 91.92 % | 91.6 % | 0.318 pp abs. error | 0.7 pp | Table 4, Run 2 |
+| Run03 | Kr purity | reference | 100 % | 99.97 % | 0.0271 pp abs. error | 0.05 pp | Table 4, Run 3 |
+| Run03 | Kr recovery | reference | 11.15 % | 14.1 % | 2.95 pp abs. error | 3.3 pp | Table 4, Run 3 |
+| Run03 | Bed productivity | reference | 13.62 mol/(kg h) | 17.2 mol/(kg h) | 20.8 % rel. error | 23 % | Table 4, Run 3 |
+| Run03 | Kr purity in the offgas | reference | 92.19 % | 91.9 % | 0.291 pp abs. error | 0.6 pp | Table 4, Run 3 |
+| Run04 | Kr purity | reference | 100 % | 99.99 % | 0.00908 pp abs. error | 0.03 pp | Table 4, Run 4 |
+| Run04 | Kr recovery | reference | 7.89 % | 10.9 % | 3.01 pp abs. error | 3.4 pp | Table 4, Run 4 |
+| Run04 | Bed productivity | reference | 9.639 mol/(kg h) | 13.3 mol/(kg h) | 27.5 % rel. error | 30 % | Table 4, Run 4 |
+| Run04 | Kr purity in the offgas | reference | 92.45 % | 92.2 % | 0.246 pp abs. error | 0.6 pp | Table 4, Run 4 |
+| Run05 | Kr purity | reference | 100 % | 99.9 % | 0.0975 pp abs. error | 0.12 pp | Table 4, Run 5 |
+| Run05 | Kr recovery | reference | 22.61 % | 28.4 % | 5.79 pp abs. error | 6.1 pp | Table 4, Run 5 |
+| Run05 | Bed productivity | reference | 39.02 mol/(kg h) | 50.1 mol/(kg h) | 22.1 % rel. error | 24 % | Table 4, Run 5 |
+| Run05 | Kr purity in the offgas | reference | 91.14 % | 90.5 % | 0.636 pp abs. error | 1 pp | Table 4, Run 5 |
+| Run06 | Kr purity | reference | 100 % | 99.93 % | 0.0694 pp abs. error | 0.09 pp | Table 4, Run 6 |
+| Run06 | Kr recovery | reference | 20.41 % | 25.7 % | 5.29 pp abs. error | 5.6 pp | Table 4, Run 6 |
+| Run06 | Bed productivity | reference | 35.23 mol/(kg h) | 45.3 mol/(kg h) | 22.2 % rel. error | 24 % | Table 4, Run 6 |
+| Run06 | Kr purity in the offgas | reference | 91.36 % | 90.8 % | 0.56 pp abs. error | 0.9 pp | Table 4, Run 6 |
+| Run07 | Kr purity | reference | 100 % | 99.97 % | 0.0298 pp abs. error | 0.05 pp | Table 4, Run 7 |
+| Run07 | Kr recovery | reference | 18.22 % | 23.4 % | 5.18 pp abs. error | 5.5 pp | Table 4, Run 7 |
+| Run07 | Bed productivity | reference | 31.44 mol/(kg h) | 41.3 mol/(kg h) | 23.9 % rel. error | 26 % | Table 4, Run 7 |
+| Run07 | Kr purity in the offgas | reference | 91.57 % | 91.1 % | 0.471 pp abs. error | 0.8 pp | Table 4, Run 7 |
+| Run08 | Kr purity | reference | 100 % | 99.99 % | 0.00995 pp abs. error | 0.03 pp | Table 4, Run 8 |
+| Run08 | Kr recovery | reference | 16.03 % | 21.3 % | 5.27 pp abs. error | 5.6 pp | Table 4, Run 8 |
+| Run08 | Bed productivity | reference | 27.67 mol/(kg h) | 37.6 mol/(kg h) | 26.4 % rel. error | 28 % | Table 4, Run 8 |
+| Run08 | Kr purity in the offgas | reference | 91.77 % | 91.3 % | 0.473 pp abs. error | 0.8 pp | Table 4, Run 8 |
+| Run09 | Kr purity | reference | 100 % | 99.9 % | 0.0996 pp abs. error | 0.12 pp | Table 4, Run 9 |
+| Run09 | Kr recovery | reference | 22.24 % | 31.5 % | 9.26 pp abs. error | 9.6 pp | Table 4, Run 9 |
+| Run09 | Bed productivity | reference | 45.14 mol/(kg h) | 64.1 mol/(kg h) | 29.6 % rel. error | 32 % | Table 4, Run 9 |
+| Run09 | Kr purity in the offgas | reference | 91.17 % | 90.1 % | 1.07 pp abs. error | 1.4 pp | Table 4, Run 9 |
+| Run10 | Kr purity | reference | 100 % | 99.93 % | 0.0699 pp abs. error | 0.09 pp | Table 4, Run 10 |
+| Run10 | Kr recovery | reference | 20.03 % | 28.5 % | 8.47 pp abs. error | 8.8 pp | Table 4, Run 10 |
+| Run10 | Bed productivity | reference | 40.67 mol/(kg h) | 58 mol/(kg h) | 29.9 % rel. error | 32 % | Table 4, Run 10 |
+| Run10 | Kr purity in the offgas | reference | 91.4 % | 90.5 % | 0.895 pp abs. error | 1.2 pp | Table 4, Run 10 |
 | Run11 | Kr purity | reference | 100 % | 99.97 % | 0.03 pp abs. error | 0.05 pp | Table 4, Run 11 |
-| Run11 | Kr recovery | reference | 22.33 % | 26.3 % | 3.97 pp abs. error | 4.3 pp | Table 4, Run 11 |
-| Run11 | Bed productivity | reference | 45.33 mol/(kg h) | 53.5 mol/(kg h) | 15.3 % rel. error | 17 % | Table 4, Run 11 |
-| Run11 | Kr purity in the offgas | reference | 92.03 % | 90.7 % | 1.33 pp abs. error | 1.7 pp | Table 4, Run 11 |
+| Run11 | Kr recovery | reference | 17.84 % | 26.3 % | 8.46 pp abs. error | 8.8 pp | Table 4, Run 11 |
+| Run11 | Bed productivity | reference | 36.22 mol/(kg h) | 53.5 mol/(kg h) | 32.3 % rel. error | 34 % | Table 4, Run 11 |
+| Run11 | Kr purity in the offgas | reference | 91.61 % | 90.7 % | 0.906 pp abs. error | 1.3 pp | Table 4, Run 11 |
 | Run12 | Kr purity | reference | 100 % | 99.99 % | 0.01 pp abs. error | 0.03 pp | Table 4, Run 12 |
-| Run12 | Kr recovery | reference | 20.13 % | 24.2 % | 4.07 pp abs. error | 4.4 pp | Table 4, Run 12 |
-| Run12 | Bed productivity | reference | 40.87 mol/(kg h) | 49.2 mol/(kg h) | 16.9 % rel. error | 19 % | Table 4, Run 12 |
-| Run12 | Kr purity in the offgas | reference | 92.21 % | 91 % | 1.21 pp abs. error | 1.6 pp | Table 4, Run 12 |
-| Run13 | Kr purity | reference | 99.77 % | 99.9 % | 0.128 pp abs. error | 0.15 pp | Table 5, Run 13 |
-| Run13 | Kr recovery | reference | 33.71 % | 33.4 % | 0.306 pp abs. error | 0.7 pp | Table 5, Run 13 |
-| Run13 | Bed productivity | reference | 27.83 mol/(kg h) | 27.6 mol/(kg h) | 0.839 % rel. error | 3 % | Table 5, Run 13 |
-| Run13 | Kr purity in the offgas | reference | 90.37 % | 89.8 % | 0.57 pp abs. error | 0.9 pp | Table 5, Run 13 |
-| Run14 | Kr purity | reference | 99.95 % | 99.93 % | 0.0238 pp abs. error | 0.05 pp | Table 5, Run 14 |
-| Run14 | Kr recovery | reference | 30.45 % | 31.3 % | 0.852 pp abs. error | 1.2 pp | Table 5, Run 14 |
-| Run14 | Bed productivity | reference | 25.14 mol/(kg h) | 25.8 mol/(kg h) | 2.55 % rel. error | 5 % | Table 5, Run 14 |
-| Run14 | Kr purity in the offgas | reference | 90.7 % | 90.1 % | 0.604 pp abs. error | 0.9 pp | Table 5, Run 14 |
-| Run15 | Kr purity | reference | 99.99 % | 99.97 % | 0.0227 pp abs. error | 0.05 pp | Table 5, Run 15 |
-| Run15 | Kr recovery | reference | 27.18 % | 28.1 % | 0.915 pp abs. error | 1.3 pp | Table 5, Run 15 |
-| Run15 | Bed productivity | reference | 22.45 mol/(kg h) | 23.2 mol/(kg h) | 3.25 % rel. error | 5 % | Table 5, Run 15 |
-| Run15 | Kr purity in the offgas | reference | 91.05 % | 90.5 % | 0.554 pp abs. error | 0.9 pp | Table 5, Run 15 |
-| Run16 | Kr purity | reference | 100 % | 99.99 % | 0.00893 pp abs. error | 0.03 pp | Table 5, Run 16 |
-| Run16 | Kr recovery | reference | 23.93 % | 24.7 % | 0.775 pp abs. error | 1.1 pp | Table 5, Run 16 |
-| Run16 | Bed productivity | reference | 19.76 mol/(kg h) | 20.4 mol/(kg h) | 3.16 % rel. error | 5 % | Table 5, Run 16 |
-| Run16 | Kr purity in the offgas | reference | 91.39 % | 90.9 % | 0.485 pp abs. error | 0.8 pp | Table 5, Run 16 |
-| Run17 | Kr purity | reference | 99.98 % | 99.9 % | 0.0836 pp abs. error | 0.11 pp | Table 5, Run 17 |
-| Run17 | Kr recovery | reference | 39.72 % | 41.9 % | 2.18 pp abs. error | 2.5 pp | Table 5, Run 17 |
-| Run17 | Bed productivity | reference | 46.34 mol/(kg h) | 49.9 mol/(kg h) | 7.13 % rel. error | 9 % | Table 5, Run 17 |
-| Run17 | Kr purity in the offgas | reference | 90.12 % | 88.5 % | 1.62 pp abs. error | 2 pp | Table 5, Run 17 |
-| Run18 | Kr purity | reference | 100 % | 99.93 % | 0.0684 pp abs. error | 0.09 pp | Table 5, Run 18 |
-| Run18 | Kr recovery | reference | 37.51 % | 39.9 % | 2.39 pp abs. error | 2.7 pp | Table 5, Run 18 |
-| Run18 | Bed productivity | reference | 43.76 mol/(kg h) | 47.6 mol/(kg h) | 8.07 % rel. error | 10 % | Table 5, Run 18 |
-| Run18 | Kr purity in the offgas | reference | 90.4 % | 88.9 % | 1.5 pp abs. error | 1.8 pp | Table 5, Run 18 |
-| Run19 | Kr purity | reference | 100 % | 99.97 % | 0.0298 pp abs. error | 0.05 pp | Table 5, Run 19 |
-| Run19 | Kr recovery | reference | 35.31 % | 37 % | 1.69 pp abs. error | 2 pp | Table 5, Run 19 |
-| Run19 | Bed productivity | reference | 41.19 mol/(kg h) | 44.1 mol/(kg h) | 6.59 % rel. error | 9 % | Table 5, Run 19 |
-| Run19 | Kr purity in the offgas | reference | 90.66 % | 89.3 % | 1.36 pp abs. error | 1.7 pp | Table 5, Run 19 |
-| Run20 | Kr purity | reference | 100 % | 99.99 % | 0.00999 pp abs. error | 0.03 pp | Table 5, Run 20 |
-| Run20 | Kr recovery | reference | 33.11 % | 34.7 % | 1.59 pp abs. error | 1.9 pp | Table 5, Run 20 |
-| Run20 | Bed productivity | reference | 38.63 mol/(kg h) | 41.4 mol/(kg h) | 6.68 % rel. error | 9 % | Table 5, Run 20 |
-| Run20 | Kr purity in the offgas | reference | 90.9 % | 89.7 % | 1.2 pp abs. error | 1.5 pp | Table 5, Run 20 |
-| Run21 | Kr purity | reference | 100 % | 99.9 % | 0.0982 pp abs. error | 0.12 pp | Table 5, Run 21 |
-| Run21 | Kr recovery | reference | 39.74 % | 45 % | 5.26 pp abs. error | 5.6 pp | Table 5, Run 21 |
-| Run21 | Bed productivity | reference | 54.53 mol/(kg h) | 61.9 mol/(kg h) | 11.9 % rel. error | 14 % | Table 5, Run 21 |
-| Run21 | Kr purity in the offgas | reference | 90.49 % | 88 % | 2.49 pp abs. error | 2.8 pp | Table 5, Run 21 |
-| Run22 | Kr purity | reference | 100 % | 99.93 % | 0.0699 pp abs. error | 0.09 pp | Table 5, Run 22 |
-| Run22 | Kr recovery | reference | 37.51 % | 42.8 % | 5.29 pp abs. error | 5.6 pp | Table 5, Run 22 |
-| Run22 | Bed productivity | reference | 51.47 mol/(kg h) | 58.9 mol/(kg h) | 12.6 % rel. error | 15 % | Table 5, Run 22 |
-| Run22 | Kr purity in the offgas | reference | 90.75 % | 88.4 % | 2.35 pp abs. error | 2.7 pp | Table 5, Run 22 |
-| Run23 | Kr purity | reference | 100 % | 99.97 % | 0.03 pp abs. error | 0.05 pp | Table 5, Run 23 |
-| Run23 | Kr recovery | reference | 35.3 % | 40.4 % | 5.1 pp abs. error | 5.4 pp | Table 5, Run 23 |
-| Run23 | Bed productivity | reference | 48.44 mol/(kg h) | 55.6 mol/(kg h) | 12.9 % rel. error | 15 % | Table 5, Run 23 |
-| Run23 | Kr purity in the offgas | reference | 90.99 % | 88.8 % | 2.19 pp abs. error | 2.5 pp | Table 5, Run 23 |
+| Run12 | Kr recovery | reference | 15.65 % | 24.2 % | 8.55 pp abs. error | 8.9 pp | Table 4, Run 12 |
+| Run12 | Bed productivity | reference | 31.77 mol/(kg h) | 49.2 mol/(kg h) | 35.4 % rel. error | 37 % | Table 4, Run 12 |
+| Run12 | Kr purity in the offgas | reference | 91.81 % | 91 % | 0.806 pp abs. error | 1.2 pp | Table 4, Run 12 |
+| Run13 | Kr purity | reference | 99.64 % | 99.9 % | 0.262 pp abs. error | 0.29 pp | Table 5, Run 13 |
+| Run13 | Kr recovery | reference | 31.93 % | 33.4 % | 1.47 pp abs. error | 1.8 pp | Table 5, Run 13 |
+| Run13 | Bed productivity | reference | 26.36 mol/(kg h) | 27.6 mol/(kg h) | 4.48 % rel. error | 6 % | Table 5, Run 13 |
+| Run13 | Kr purity in the offgas | reference | 90.18 % | 89.8 % | 0.382 pp abs. error | 0.7 pp | Table 5, Run 13 |
+| Run14 | Kr purity | reference | 99.91 % | 99.93 % | 0.0163 pp abs. error | 0.04 pp | Table 5, Run 14 |
+| Run14 | Kr recovery | reference | 28.66 % | 31.3 % | 2.64 pp abs. error | 3 pp | Table 5, Run 14 |
+| Run14 | Bed productivity | reference | 23.66 mol/(kg h) | 25.8 mol/(kg h) | 8.28 % rel. error | 10 % | Table 5, Run 14 |
+| Run14 | Kr purity in the offgas | reference | 90.49 % | 90.1 % | 0.385 pp abs. error | 0.7 pp | Table 5, Run 14 |
+| Run15 | Kr purity | reference | 99.99 % | 99.97 % | 0.0152 pp abs. error | 0.04 pp | Table 5, Run 15 |
+| Run15 | Kr recovery | reference | 25.4 % | 28.1 % | 2.7 pp abs. error | 3.1 pp | Table 5, Run 15 |
+| Run15 | Bed productivity | reference | 20.97 mol/(kg h) | 23.2 mol/(kg h) | 9.61 % rel. error | 12 % | Table 5, Run 15 |
+| Run15 | Kr purity in the offgas | reference | 90.84 % | 90.5 % | 0.34 pp abs. error | 0.7 pp | Table 5, Run 15 |
+| Run16 | Kr purity | reference | 100 % | 99.99 % | 0.00782 pp abs. error | 0.03 pp | Table 5, Run 16 |
+| Run16 | Kr recovery | reference | 22.15 % | 24.7 % | 2.55 pp abs. error | 2.9 pp | Table 5, Run 16 |
+| Run16 | Bed productivity | reference | 18.29 mol/(kg h) | 20.4 mol/(kg h) | 10.4 % rel. error | 12 % | Table 5, Run 16 |
+| Run16 | Kr purity in the offgas | reference | 91.19 % | 90.9 % | 0.285 pp abs. error | 0.6 pp | Table 5, Run 16 |
+| Run17 | Kr purity | reference | 99.9 % | 99.9 % | 0.00189 pp abs. error | 0.03 pp | Table 5, Run 17 |
+| Run17 | Kr recovery | reference | 35.83 % | 41.9 % | 6.07 pp abs. error | 6.4 pp | Table 5, Run 17 |
+| Run17 | Bed productivity | reference | 41.8 mol/(kg h) | 49.9 mol/(kg h) | 16.2 % rel. error | 18 % | Table 5, Run 17 |
+| Run17 | Kr purity in the offgas | reference | 89.55 % | 88.5 % | 1.05 pp abs. error | 1.4 pp | Table 5, Run 17 |
+| Run18 | Kr purity | reference | 99.98 % | 99.93 % | 0.0527 pp abs. error | 0.08 pp | Table 5, Run 18 |
+| Run18 | Kr recovery | reference | 33.59 % | 39.9 % | 6.31 pp abs. error | 6.7 pp | Table 5, Run 18 |
+| Run18 | Bed productivity | reference | 39.19 mol/(kg h) | 47.6 mol/(kg h) | 17.7 % rel. error | 20 % | Table 5, Run 18 |
+| Run18 | Kr purity in the offgas | reference | 89.83 % | 88.9 % | 0.927 pp abs. error | 1.3 pp | Table 5, Run 18 |
+| Run19 | Kr purity | reference | 100 % | 99.97 % | 0.0283 pp abs. error | 0.05 pp | Table 5, Run 19 |
+| Run19 | Kr recovery | reference | 31.37 % | 37 % | 5.63 pp abs. error | 6 pp | Table 5, Run 19 |
+| Run19 | Bed productivity | reference | 36.6 mol/(kg h) | 44.1 mol/(kg h) | 17 % rel. error | 19 % | Table 5, Run 19 |
+| Run19 | Kr purity in the offgas | reference | 90.12 % | 89.3 % | 0.817 pp abs. error | 1.2 pp | Table 5, Run 19 |
+| Run20 | Kr purity | reference | 100 % | 99.99 % | 0.00984 pp abs. error | 0.03 pp | Table 5, Run 20 |
+| Run20 | Kr recovery | reference | 29.18 % | 34.7 % | 5.52 pp abs. error | 5.9 pp | Table 5, Run 20 |
+| Run20 | Bed productivity | reference | 34.05 mol/(kg h) | 41.4 mol/(kg h) | 17.8 % rel. error | 20 % | Table 5, Run 20 |
+| Run20 | Kr purity in the offgas | reference | 90.39 % | 89.7 % | 0.693 pp abs. error | 1 pp | Table 5, Run 20 |
+| Run21 | Kr purity | reference | 99.96 % | 99.9 % | 0.0598 pp abs. error | 0.08 pp | Table 5, Run 21 |
+| Run21 | Kr recovery | reference | 34.5 % | 45 % | 10.5 pp abs. error | 10.8 pp | Table 5, Run 21 |
+| Run21 | Bed productivity | reference | 47.35 mol/(kg h) | 61.9 mol/(kg h) | 23.5 % rel. error | 26 % | Table 5, Run 21 |
+| Run21 | Kr purity in the offgas | reference | 89.71 % | 88 % | 1.71 pp abs. error | 2.1 pp | Table 5, Run 21 |
+| Run22 | Kr purity | reference | 100 % | 99.93 % | 0.0664 pp abs. error | 0.09 pp | Table 5, Run 22 |
+| Run22 | Kr recovery | reference | 32.22 % | 42.8 % | 10.6 pp abs. error | 10.9 pp | Table 5, Run 22 |
+| Run22 | Bed productivity | reference | 44.22 mol/(kg h) | 58.9 mol/(kg h) | 24.9 % rel. error | 27 % | Table 5, Run 22 |
+| Run22 | Kr purity in the offgas | reference | 90.01 % | 88.4 % | 1.61 pp abs. error | 2 pp | Table 5, Run 22 |
+| Run23 | Kr purity | reference | 100 % | 99.97 % | 0.0298 pp abs. error | 0.05 pp | Table 5, Run 23 |
+| Run23 | Kr recovery | reference | 29.99 % | 40.4 % | 10.4 pp abs. error | 10.8 pp | Table 5, Run 23 |
+| Run23 | Bed productivity | reference | 41.16 mol/(kg h) | 55.6 mol/(kg h) | 26 % rel. error | 28 % | Table 5, Run 23 |
+| Run23 | Kr purity in the offgas | reference | 90.29 % | 88.8 % | 1.49 pp abs. error | 1.8 pp | Table 5, Run 23 |
 | Run24 | Kr purity | reference | 100 % | 99.99 % | 0.01 pp abs. error | 0.03 pp | Table 5, Run 24 |
-| Run24 | Kr recovery | reference | 33.1 % | 37.3 % | 4.2 pp abs. error | 4.5 pp | Table 5, Run 24 |
-| Run24 | Bed productivity | reference | 45.42 mol/(kg h) | 51.3 mol/(kg h) | 11.5 % rel. error | 13 % | Table 5, Run 24 |
-| Run24 | Kr purity in the offgas | reference | 91.22 % | 89.3 % | 1.92 pp abs. error | 2.3 pp | Table 5, Run 24 |
+| Run24 | Kr recovery | reference | 27.79 % | 37.3 % | 9.51 pp abs. error | 9.9 pp | Table 5, Run 24 |
+| Run24 | Bed productivity | reference | 38.13 mol/(kg h) | 51.3 mol/(kg h) | 25.7 % rel. error | 28 % | Table 5, Run 24 |
+| Run24 | Kr purity in the offgas | reference | 90.56 % | 89.3 % | 1.26 pp abs. error | 1.6 pp | Table 5, Run 24 |
 | Run25 | Kr purity | reference | 100 % | 99.9 % | 0.1 pp abs. error | 0.12 pp | Table 6, Run 25 |
-| Run25 | Kr recovery | reference | 59.98 % | 79.7 % | 19.7 pp abs. error | 20.1 pp | Table 6, Run 25 |
-| Run25 | Bed productivity | reference | 82.3 mol/(kg h) | 109.6 mol/(kg h) | 24.9 % rel. error | 27 % | Table 6, Run 25 |
-| Run25 | Kr purity in the offgas | reference | 87.46 % | 73 % | 14.5 pp abs. error | 14.8 pp | Table 6, Run 25 |
+| Run25 | Kr recovery | reference | 54.03 % | 79.7 % | 25.7 pp abs. error | 26 pp | Table 6, Run 25 |
+| Run25 | Bed productivity | reference | 74.14 mol/(kg h) | 109.6 mol/(kg h) | 32.4 % rel. error | 34 % | Table 6, Run 25 |
+| Run25 | Kr purity in the offgas | reference | 85.93 % | 73 % | 12.9 pp abs. error | 13.3 pp | Table 6, Run 25 |
 | Run26 | Kr purity | reference | 100 % | 99.99 % | 0.01 pp abs. error | 0.03 pp | Table 6, Run 26 |
-| Run26 | Kr recovery | reference | 56.75 % | 77 % | 20.3 pp abs. error | 20.6 pp | Table 6, Run 26 |
-| Run26 | Bed productivity | reference | 77.87 mol/(kg h) | 105.9 mol/(kg h) | 26.5 % rel. error | 28 % | Table 6, Run 26 |
-| Run26 | Kr purity in the offgas | reference | 88.1 % | 75.3 % | 12.8 pp abs. error | 13.1 pp | Table 6, Run 26 |
-| Run27 | Kr purity | reference | 100 % | 99.9 % | 0.0991 pp abs. error | 0.12 pp | Table 6, Run 27 |
-| Run27 | Kr recovery | reference | 34.22 % | 36.1 % | 1.88 pp abs. error | 2.2 pp | Table 6, Run 27 |
-| Run27 | Bed productivity | reference | 46.96 mol/(kg h) | 49.6 mol/(kg h) | 5.33 % rel. error | 7 % | Table 6, Run 27 |
-| Run27 | Kr purity in the offgas | reference | 91.1 % | 89.5 % | 1.6 pp abs. error | 1.9 pp | Table 6, Run 27 |
-| Run28 | Kr purity | reference | 100 % | 99.99 % | 0.01 pp abs. error | 0.03 pp | Table 6, Run 28 |
-| Run28 | Kr recovery | reference | 25.44 % | 27.5 % | 2.06 pp abs. error | 2.4 pp | Table 6, Run 28 |
-| Run28 | Bed productivity | reference | 34.91 mol/(kg h) | 37.8 mol/(kg h) | 7.66 % rel. error | 10 % | Table 6, Run 28 |
-| Run28 | Kr purity in the offgas | reference | 91.92 % | 90.6 % | 1.32 pp abs. error | 1.7 pp | Table 6, Run 28 |
+| Run26 | Kr recovery | reference | 50.8 % | 77 % | 26.2 pp abs. error | 26.6 pp | Table 6, Run 26 |
+| Run26 | Bed productivity | reference | 69.7 mol/(kg h) | 105.9 mol/(kg h) | 34.2 % rel. error | 36 % | Table 6, Run 26 |
+| Run26 | Kr purity in the offgas | reference | 86.73 % | 75.3 % | 11.4 pp abs. error | 11.8 pp | Table 6, Run 26 |
+| Run27 | Kr purity | reference | 99.95 % | 99.9 % | 0.0529 pp abs. error | 0.08 pp | Table 6, Run 27 |
+| Run27 | Kr recovery | reference | 28.97 % | 36.1 % | 7.13 pp abs. error | 7.5 pp | Table 6, Run 27 |
+| Run27 | Bed productivity | reference | 39.75 mol/(kg h) | 49.6 mol/(kg h) | 19.9 % rel. error | 22 % | Table 6, Run 27 |
+| Run27 | Kr purity in the offgas | reference | 90.43 % | 89.5 % | 0.932 pp abs. error | 1.3 pp | Table 6, Run 27 |
+| Run28 | Kr purity | reference | 100 % | 99.99 % | 0.00975 pp abs. error | 0.03 pp | Table 6, Run 28 |
+| Run28 | Kr recovery | reference | 20.22 % | 27.5 % | 7.28 pp abs. error | 7.6 pp | Table 6, Run 28 |
+| Run28 | Bed productivity | reference | 27.74 mol/(kg h) | 37.8 mol/(kg h) | 26.6 % rel. error | 29 % | Table 6, Run 28 |
+| Run28 | Kr purity in the offgas | reference | 91.38 % | 90.6 % | 0.781 pp abs. error | 1.1 pp | Table 6, Run 28 |
 
 ??? note "Notes on these comparisons"
 

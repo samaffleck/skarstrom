@@ -254,9 +254,9 @@
       "system": "Krypton purification (93 % Kr / 7 % Xe ASU concentrate) to 99.9 % and 99.99 % on activated carbon (SorboNorit B3) and 13X (Koestrolith 13X-K2): 2-bed, 6-step Skarstrom cycle with pressure equalisation and product pressurisation at 3, 6 and 9 bar",
       "reference_kind": "paper's simulation results (gPROMS; Tables 4-6, 28 runs); a model-to-model comparison. The paper prints no measured cycle data.",
       "findings": [
-        "At the paper's purge-to-feed ratios the engine reaches the target purity in every non-isothermal run but recovers less krypton: 0.3-1.6 points less at 3 bar, 1.6-2.4 at 6 bar and 4-5.3 at 9 bar, so the bed productivity is 1-17 % low. At matched purity (13X, 9 bar) the recovery agrees within about 1.5 points.",
-        "The paper's equalisation meets at (P_AD + P_BD)/2 (Fig. 8a). The deck imposes that pressure on both beds, which matches the paper's pressure and temperature histories, but it does not conserve the gas: the pressurising bed takes about twice what the depressurising bed gives at 9 bar. A conserving valve equalisation meets at 3.6 bar instead of 5.0. This is an open disagreement.",
-        "The isothermal runs (25-26) are 20 recovery points below the paper (60 % against 79.7 %), an open disagreement. The LDF runs (27-28) are 2 points low, like the equilibrium runs."
+        "Equalisation by connected valves, so the gas is conserved as in the paper (mass balance errors 0.001-0.01 %). At the paper's purge-to-feed ratios the engine reaches the target purity but recovers less krypton: 1.5-3.2 points less at 3 bar, 5.2-6.3 at 6 bar and 8.5-10.6 at 9 bar. The gap stays at matched purity (13X, 9 bar: 35.7 % against 45.0 % at 99.9 %).",
+        "The beds equalise at 3.6 bar at 9 bar, against the paper's 5.0 bar. A hand check with the paper's own isotherm puts a conserving equalisation of two identical beds at 4.3 bar or lower, so the paper's equalisation pressures, its closed mass balance and its isotherm do not agree. Imposing the paper's pressures reproduces Fig. 8 and halves the recovery gap, but it does not conserve the gas.",
+        "The isothermal runs (25-26) are 26 recovery points below the paper (54 % against 79.7 %), an open disagreement. The engine's CSS check passed too early (cycle 7) in Run 26; the suite requires 40 cycles."
       ]
     }
   ]
