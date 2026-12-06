@@ -194,6 +194,7 @@ namespace adsim {
         Set(root, "kpi_settings", Node("kpi.breakthrough_fraction"), a_);
         Set(root, "variables", Variables(), a_);
         Set(root, "cost", Node("cost."), a_);
+        Set(root, "lifetime", Node("lifetime."), a_);
         Set(root, "sensitivity", Sensitivity(), a_);
         Set(root, "experimental_data", ExperimentalDatasets(), a_);
 
@@ -888,7 +889,7 @@ namespace adsim {
   "additionalProperties": false,
   "required": ["view_version", "engine_version", "info", "settings", "css", "energy_balance", "components", "fluid",
                "initial_conditions", "adsorbents", "layers", "bed", "cycle", "steps", "connections", "kpis",
-               "variables", "cost", "sensitivity", "experimental_data", "other"],
+               "variables", "cost", "lifetime", "sensitivity", "experimental_data", "other"],
   "properties": {
     "view_version": {"type": "integer", "enum": [@VIEW_VERSION@]},
     "engine_version": {"type": "string"},
@@ -911,6 +912,7 @@ namespace adsim {
     "kpi_settings": {"$ref": "#/definitions/Node"},
     "variables": {"type": "array", "items": {"$ref": "#/definitions/Variable"}},
     "cost": {"$ref": "#/definitions/Node"},
+    "lifetime": {"$ref": "#/definitions/Node"},
     "sensitivity": {"$ref": "#/definitions/SensitivityStudy"},
     "experimental_data": {"type": "array", "items": {"$ref": "#/definitions/ExperimentalDataset"}},
     "other": {"$ref": "#/definitions/Node"}

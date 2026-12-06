@@ -157,3 +157,114 @@ The block is stored on the adsorbent, and only when it is not empty, so a deck w
 ```
 
 A deck with a degradation block cannot be loaded by an engine older than 0.20.
+
+## Lifetime runs
+
+!!! note "New in 0.20"
+    Lifetime runs: `sim.run_lifetime()`, `skarstrom lifetime`, the `lifetime.*` registry paths and the deck's `Lifetime` block.
+
+A run holds the activity constant, so one run tells you what a cycle consumes (the per-cycle loss of [Performance Metrics](performance-metrics.md)) but not how the plant ages. A **lifetime run** advances the activity over the plant life, many cycles at a time, re-solves the cyclic steady state (CSS) warm after each update, and replaces the sorbent on a rule.
+
+```python
+ads = sim.adsorbents["13X"]
+ads.add_degradation("Ageing", target="CarbonDioxide", kind="power_law",
+                    pre_exp_factor=2e-7, orders={"CarbonDioxide": 1})   # 1/(s bar)
+sim["cost.plant_life_years"] = 1
+sim["cost.adsorbent_replacement_years"] = 0.6
+sim["lifetime.max_activity_change"] = 0.1
+sim["cycle.number_of_cycles"] = 1               # a quick look: each CSS solve stops after one cycle
+life = sim.run_lifetime()                       # the deck's rule; or replacement="threshold" / "none"
+print(life.status, life.message)
+print(life.kpis["productivity_life"], life.kpis["replacements"], life.kpis["sorbent_used_kg"])
+print(life.epoch_table[["t_start", "t_end", "cycles", "activity:13X/CarbonDioxide"]])
+print(life.yearly)                              # product, energy, replacements, mean activity per year
+print(life.activity().iloc[:, :3])              # years x cell
+life.to_json("life.json")
+```
+
+<!-- no-run: a placeholder deck name -->
+```bash
+skarstrom lifetime my_deck.json --replacement threshold --set lifetime.capacity_threshold=0.75 --out life.json
+```
+
+### How the activity advances
+
+The run alternates between a CSS at a fixed activity and an **epoch** of $\Delta N$ cycles over which the activity moves:
+
+1. Solve the CSS at the current activity $a_j$ (cell $j$), warm from the last state. The per-cycle result gives each cell's loss $L_{j,m}$ over one cycle for each mechanism $m$.
+2. With $C_{j,m} = L_{j,m} / a_j^{n_m}$, integrate $da_j/dN = -\sum_m C_{j,m}\, a_j^{n_m}$ over $\Delta N$ cycles at that CSS: exactly for one order ($a \leftarrow a\, e^{-C \Delta N}$ for $n = 1$, the closed form otherwise), by RK4 when the mechanisms of a target have different orders. Then a cell's loss is split between the mechanisms by their bed-mean shares. An `expression` mechanism that names `a` has no separable order: its loss is held constant over the epoch ($n = 0$).
+3. $\Delta N$ is the largest number of cycles for which no cell's activity changes by more than `lifetime.max_activity_change` $\delta$. An epoch lasts at most `lifetime.max_epoch_years` of operation, and it ends on a replacement and on the horizon.
+4. **Heun** (`lifetime.integrator` = `heun`, the default): advance with $C$ of the start, solve the CSS at the predicted activity, then advance again with the mean of the start and end coefficients. The difference between the two predictions is the error estimate; an epoch whose estimate exceeds $\delta/10$ is rejected and $\Delta N$ halved. **Explicit** (`explicit`): advance with $C$ of the start (one CSS solve per epoch; first order in $\Delta N$, Heun is second order).
+5. The CSS at the end activity starts the next epoch.
+
+Only **operating** time ages the sorbent: $t = N\, t_\mathrm{cycle} / (\text{operating days per year} \times 86400\ \text{s})$, with the cycle time of each CSS (pressure-ended steps can change it). The horizon is `cost.plant_life_years` of operation. Each CSS solve uses the deck's CSS settings and number of cycles as its limit; a solve that stops at that limit before the CSS is reported in `notes`.
+
+### Replacement
+
+One rule (`lifetime.replacement_rule`) applies to every adsorbent of the bed that has degradation mechanisms; an adsorbent without mechanisms is never replaced.
+
+| Rule | Replace |
+|---|---|
+| `interval` (default) | every `cost.adsorbent_replacement_years` of operation |
+| `threshold` | when the solid-mass-weighted bed-mean activity of any target falls below `lifetime.capacity_threshold`; the epoch is shortened to end at the predicted crossing |
+| `none` | never |
+
+A replacement resets the replaced adsorbents' activities to the fresh fill (the deck's initial activities) and re-solves the CSS warm. With the `interval` rule every life equals the first (to the CSS tolerance), so the later lives are copied from the first instead of simulated (`reuse_lives=False` simulates them all).
+
+### Results
+
+`sim.run_lifetime()` returns a `LifetimeResult`; the simulation keeps the results of the last CSS solve.
+
+| Member | Content |
+|---|---|
+| `status`, `ok`, `message`, `notes` | `completed`, `failed` or `cancelled`, and what happened; `notes` lists the solves that stopped before the CSS and the [run-health](run-health.md) warnings of the solves (once per check) |
+| `epochs` | per epoch: `t` (start, end) [years], `cycles`, `cycle_time` [s], `life`, `replacement_before`, `copied`, `activity` and `activity_end` per target (the cells of `cells`), `mean_activity`, `kpis` (the CSS KPIs at the start), `loss_per_cycle` (mean, by step, by mechanism, per cell), `start` / `end` per-cycle product and energy, and the diagnostics `error_estimate`, `rejections`, `css_solves`, `css_cycles`, `css_reached`, `wall_time_s` |
+| `replacements` | per replacement: `t`, `life`, `mean_activity`, `min_mean_activity` |
+| `kpis` | lifetime totals over the horizon (below) |
+| `yearly` | DataFrame, one row per year of operation: `product_kg`, `electrical_J`, `thermal_J` (first tracked component; `"<component>.<name>"` for each), `replacements`, `activity:<target>` (time-weighted bed mean). An epoch that crosses a year boundary is split pro rata. |
+| `activity(target=None)` | DataFrame: activity per cell at each epoch boundary (index: years) |
+| `epoch_table` | DataFrame, one row per epoch |
+| `stats` | `lives_simulated`, `lives_copied`, `css_solves`, `css_cycles`, `rejected_epochs`, `wall_time_s` |
+| `as_dict()`, `to_json(path)` | the results file (`{"lifetime": {...}}`, NaN as `null`) |
+
+The lifetime KPIs are ratios of totals; the per-cycle product and energy of an epoch are the trapezoid of its start and end CSS:
+
+| KPI | Unit | Definition |
+|---|---|---|
+| `productivity_life` | kg/(kg s) | product / (adsorbent mass × operating time) |
+| `energy_per_kg_life` | J/kg | electrical energy (compressors and pumps) / product |
+| `thermal_per_kg_life` | J/kg | heat supplied / product |
+| `product_kg` | kg | product over the horizon (per column) |
+| `sorbent_used_kg` | kg | the first fill plus the degrading adsorbents of every replacement |
+| `replacements` | – | replacements within the horizon |
+| `mean_capacity_at_replacement` | – | mean over the replacements of the lowest bed-mean activity of the fill taken out (`NaN` without one) |
+
+The first four are given for the first tracked component, and as `"<component>.<name>"` for each.
+
+`run_lifetime(replacement=None, *, integrator=None, progress=None, log_level="low", on_message=None, fixed_cycles=0, reuse_lives=True, max_epochs=100000)`: `replacement` and `integrator` override the deck for this run; `fixed_cycles` gives every epoch that many cycles (1 is the coupled model with a one-cycle lag, for checks); `progress` is called with `{t_years, horizon_years, epochs, css_solves, fraction}` and returning `False` cancels, as does Ctrl-C.
+
+The CLI `skarstrom lifetime deck.json [--replacement RULE] [--integrator heun|explicit] [--set PATH=VALUE] [--out FILE] [--json] [-q]` prints the KPIs (or a JSON summary) and writes the full result with `--out`. The exit code is 0 when the run completes, 1 when it fails and 130 when it is interrupted.
+
+From C++: `adsim::RunLifetime(sim, options)` (blocking) or the stepping class `adsim::Lifetime` (`Start()`, `Advance(max_time_ms)`, `Stop()`, `ProgressPercent()`, `Result()`) for hosts that must yield; see `adsim/solver/lifetime.h`.
+
+### Settings
+
+| Path | Default | Description |
+|---|---|---|
+| `lifetime.replacement_rule` | `interval` (0) | `interval` (0), `threshold` (1) or `none` (2) |
+| `lifetime.capacity_threshold` | 0.7 | threshold rule: the bed-mean activity at which the sorbent is replaced |
+| `lifetime.max_activity_change` | 0.02 | $\delta$: the largest change of any cell's activity over one epoch |
+| `lifetime.max_epoch_years` | 0.5 | the longest epoch, in years of operation (the resolution of the yearly table) |
+| `lifetime.integrator` | `heun` (1) | `explicit` (0) or `heun` (1) |
+| `cost.plant_life_years` | 25 | the horizon [years of operation] |
+| `cost.operating_days_per_year` | 330 | operating days per year |
+| `cost.adsorbent_replacement_years` | 5 | interval rule: years between replacements |
+
+The deck stores them in a `Lifetime` block, written only when a value differs from the default, so a deck without lifetime settings saves as before:
+
+```json
+"Lifetime": {"cereal_class_version": 0, "Replacement_Rule": 1, "Capacity_Threshold": 0.75,
+             "Max_Activity_Change": 0.02, "Max_Epoch_Years": 0.5, "Integrator": 1}
+```
+
+A deck with a `Lifetime` block cannot be loaded by an engine older than 0.20.

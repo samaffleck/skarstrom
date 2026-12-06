@@ -62,6 +62,54 @@ namespace adsim {
     }
   };
 
+  // Settings of a lifetime run (solver/lifetime.h): how the sorbent's
+  // activity is advanced over the plant life and when the degrading
+  // adsorbents are replaced. The horizon, the operating time per year and the
+  // replacement interval come from the cost estimate (cost.plant_life_years,
+  // cost.operating_days_per_year, cost.adsorbent_replacement_years). The
+  // deck's "Lifetime" block is written only when a value differs from the
+  // default and read only when present (no class-version bump of UserData).
+  enum class LifetimeReplacementRule : int {
+    Interval = 0,   // every cost.adsorbent_replacement_years of operation
+    Threshold = 1,  // when the bed-mean activity of any target falls below capacity_threshold
+    None = 2        // never
+  };
+  enum class LifetimeIntegrator : int {
+    Explicit = 0,  // the loss of the epoch's start (one CSS solve per epoch)
+    Heun = 1       // the mean of the start and the predicted end (two)
+  };
+
+  class LifetimeSettings {
+  public:
+    LifetimeReplacementRule replacement_rule = LifetimeReplacementRule::Interval;
+    // Threshold rule: replace when the solid-mass-weighted bed-mean activity
+    // of any degradation target falls below this value [-].
+    double capacity_threshold = 0.7;
+    // The largest change of any cell's activity over one epoch [-].
+    double max_activity_change = 0.02;
+    // The longest epoch [years of operation].
+    double max_epoch_years = 0.5;
+    LifetimeIntegrator integrator = LifetimeIntegrator::Heun;
+
+    bool IsDefault() const {
+      const LifetimeSettings d{};
+      return replacement_rule == d.replacement_rule && capacity_threshold == d.capacity_threshold &&
+             max_activity_change == d.max_activity_change && max_epoch_years == d.max_epoch_years &&
+             integrator == d.integrator;
+    }
+
+  private:
+    friend class ::cereal::access;
+    template <class Archive>
+    void serialize(Archive& ar, std::uint32_t const /*version*/) {
+      ar(cereal::make_nvp("Replacement_Rule", replacement_rule),
+         cereal::make_nvp("Capacity_Threshold", capacity_threshold),
+         cereal::make_nvp("Max_Activity_Change", max_activity_change),
+         cereal::make_nvp("Max_Epoch_Years", max_epoch_years),
+         cereal::make_nvp("Integrator", integrator));
+    }
+  };
+
   // Stores all of our simulation data.
   // This is the top level data structure which contains everything to be serialised
   class UserData {
@@ -149,6 +197,8 @@ namespace adsim {
     sensitivity::Study    sensitivity_study;
     SimulationInfo        info;
     UserVariableRegistry  variable_registry;
+    // Lifetime runs (solver/lifetime.h); the deck's optional "Lifetime" block.
+    LifetimeSettings      lifetime;
     
     // Time offset for boundary conditions (time relative to step start)
     double step_start_time_ = 0.0;
@@ -202,6 +252,19 @@ namespace adsim {
       }
       if (version >= 4) {
         ar(cereal::make_nvp("Sensitivity_Study", sensitivity_study));
+      }
+      // The optional "Lifetime" block: written only when it differs from the
+      // default, read only when present, so a deck without it saves byte for
+      // byte as before (no class-version bump; an older engine cannot read a
+      // deck that has one). Binary archives carry it always.
+      if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+        ar(cereal::make_nvp("Lifetime", lifetime));
+      } else if constexpr (Archive::is_saving::value) {
+        if (!lifetime.IsDefault()) ar(cereal::make_nvp("Lifetime", lifetime));
+      } else {
+        const char* next = ar.getNodeName();
+        if (next && std::string(next) == "Lifetime") ar(cereal::make_nvp("Lifetime", lifetime));
+        else lifetime = LifetimeSettings{};
       }
     }
   };
@@ -328,3 +391,4 @@ namespace adsim {
 } // end adsim namespace
 
 CEREAL_CLASS_VERSION(adsim::UserData, 4);
+CEREAL_CLASS_VERSION(adsim::LifetimeSettings, 0);

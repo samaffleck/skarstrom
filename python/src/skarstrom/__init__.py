@@ -932,6 +932,11 @@ class Simulation:
         return _model._group(self, _model.StudySettings, "sensitivity")
 
     @property
+    def lifetime(self) -> "_model.LifetimeSettings":
+        """Settings of a lifetime run (``lifetime.*``, :meth:`run_lifetime`). *New in 0.20.*"""
+        return _model._group(self, _model.LifetimeSettings, "lifetime")
+
+    @property
     def kpi_tracked(self) -> "_model.ValueMap":
         """Whether each component's KPIs are computed: ``sim.kpi_tracked["CO2"] = True`` (``kpi[C].tracked``)."""
         return _model._kpi_tracked(self)
@@ -1581,6 +1586,35 @@ class Simulation:
 
         return _degradation(self, cycle)
     # ---- end degradation (per-cycle results) ----
+
+    # ---- lifetime ----
+    def run_lifetime(
+        self,
+        replacement: Optional[str] = None,
+        *,
+        integrator: Optional[str] = None,
+        progress: Optional[Callable[[Dict[str, Any]], Any]] = None,
+        log_level: str = "low",
+        on_message: Optional[Callable[[str, str], Any]] = None,
+        **options: Any,
+    ) -> "_model.LifetimeResult":
+        """Advance the sorbent's activity over the plant life (``cost.plant_life_years``),
+        many cycles per epoch between warm CSS solves, replacing the degrading adsorbents
+        on a rule. Returns a :class:`~skarstrom.model.LifetimeResult`.
+
+        The settings come from the deck's ``lifetime.*`` parameters; ``replacement``
+        (``"interval"``, ``"threshold"`` or ``"none"``) and ``integrator`` (``"heun"`` or
+        ``"explicit"``) override them for this run. Further options: ``fixed_cycles``
+        (every epoch that many cycles; 1 is the coupled model with a one-cycle lag),
+        ``reuse_lives`` (interval rule: copy the first life, default True) and
+        ``max_epochs``. ``progress`` is called with ``{t_years, horizon_years, epochs,
+        css_solves, fraction}`` about every 0.2 s; returning False cancels, as does
+        Ctrl-C. The simulation keeps the results of the last CSS solve. See
+        docs/degradation.md ("Lifetime runs")."""
+        from .model import _run_lifetime
+
+        return _run_lifetime(self, replacement, integrator, progress, log_level, on_message, **options)
+    # ---- end lifetime ----
 
     def profile(
         self,
