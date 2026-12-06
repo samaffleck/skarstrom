@@ -320,7 +320,8 @@ TEST(RegistryCoverage, EveryDegradationValueHasAPath) {
   for (const char* c : {"CarbonDioxide", "Nitrogen", "Oxygen"}) build::AddComponent(d, c);
   const AdsorbentID ads = build::AddAdsorbent(d, "Amine");
   const std::size_t power = build::AddDegradationMechanism(d, ads, "Oxidative", "CarbonDioxide", "power_law");
-  build::SetDegradationOrders(d, ads, power, {{"Oxygen", 1.0}});
+  // Water is not in the deck: a library mechanism may name a gas the deck lacks.
+  build::SetDegradationOrders(d, ads, power, {{"Oxygen", 1.0}, {"Water", 1.0}});
   auto& deg = d.adsorbent_directory.Get(ads).degradation_;
   dynamic_cast<PowerLawRate&>(*deg.Find(power)->rate_).pre_exp_factor_.SetExpr("1364.97 / (0.21 * 1.01325)");
   const std::size_t lhhw = build::AddDegradationMechanism(d, ads, "Site", "*", "lhhw");

@@ -2280,6 +2280,44 @@ def _nu(sim: "Simulation", nu: Mapping[str, float]) -> Dict[str, float]:
     return {_species(sim, c): float(v) for c, v in nu.items()}
 
 
+# ---- degradation (editing): the adsorbent's degradation node ----
+class DegradationBlock(_Node):
+    """An adsorbent's degradation block (``ads.degradation``): ``mechanisms[name]`` (each
+    mechanism's values: ``basis``, ``activity_order``, ``rate.pre_exp_factor``, ...) and
+    ``initial_activity[target]``. Structure goes through the ``Adsorbent`` methods
+    (:meth:`Adsorbent.add_degradation` ...). *New in 0.20.*"""
+
+    __slots__ = ("_aid",)
+
+    def __init__(self, sim: "Simulation", adsorbent_tree: _Tree, label: str, aid: int) -> None:
+        index = sim._index()
+        tree = _Tree()
+        group = adsorbent_tree.groups.get("degradation")
+        tree.maps["initial_activity"] = dict(group.maps.get("initial_activity", {})) if group else {}
+        mechanisms: Dict[str, _Tree] = {}
+        for key, t in adsorbent_tree.keyed.get("degradation", {}).items():
+            alias = index.by_path[t.leaves["basis"]].alias if "basis" in t.leaves else ""
+            mechanisms[_alias_key(alias, "degradation") if alias else key] = t
+        tree.keyed["mechanisms"] = mechanisms
+        super().__init__(sim, tree, label)
+        object.__setattr__(self, "_aid", aid)
+
+    def _refetch(self) -> Optional["_Node"]:
+        return self._sim.adsorbents.by_id(self._aid).degradation
+
+    def describe(self) -> List[Dict[str, Any]]:
+        """The mechanisms in deck order: ``{"id", "name", "target", "kind", "basis"}`` each."""
+        return self._sim.edit.degradation_mechanisms(self._aid)
+
+    def __iter__(self) -> Iterator[Dict[str, Any]]:
+        """Iterating gives :meth:`describe`'s entries (one dict per mechanism)."""
+        return iter(self.describe())
+
+    def __len__(self) -> int:
+        return len(self.describe())
+# ---- end degradation (editing) ----
+
+
 class Adsorbent(_Node):
     """An adsorbent used by the bed's layers.
 
@@ -2514,10 +2552,11 @@ class Adsorbent(_Node):
     # Thin wrappers over the sim.edit degradation operations (edit.py) and the
     # registry paths adsorbent[A].degradation[M].*. *New in 0.20.*
     @property
-    def degradation(self) -> List[Dict[str, Any]]:
-        """The degradation mechanisms of this adsorbent: ``{"id", "name", "target", "kind",
-        "basis"}`` each, in deck order (empty without a degradation block). *New in 0.20.*"""
-        return self._sim.edit.degradation_mechanisms(self._id)
+    def degradation(self) -> DegradationBlock:
+        """The degradation block: ``degradation.mechanisms[name].rate.pre_exp_factor``,
+        ``degradation.initial_activity[target]``; ``degradation.describe()`` lists the
+        mechanisms (id, name, target, kind, basis). *New in 0.20.*"""
+        return DegradationBlock(self._sim, self._tree_or_raise(), f"{self._label}.degradation", self._id)
 
     def _degradation_path(self, mechanism: int, leaf: str) -> str:
         return f"adsorbent[{self._id}].degradation[{mechanism}].{leaf}"
