@@ -24,7 +24,7 @@ composition), the bed and its wall, steps (time mode, the bottom and top ends wi
 profiles, pumps and buffer tanks, energy sources, the heating medium), connections, the KPI
 configuration (each component's entry also lists its `kpi[C].tracked` value, and `kpi_settings`
 holds `kpi.breakthrough_fraction`, *New in 0.19*), user variables, the
-`cost` (cost estimate), `lifetime` (the [lifetime-run](degradation.md#lifetime-runs) settings, `lifetime.*`, *New in 0.20*) and `sensitivity` (the stored study: its settings, inputs, outputs and
+`cost` (cost estimate), `lifetime` (the [lifetime-run](degradation.md#lifetime-runs) settings, `lifetime.*`, *New in 0.20*), `emissions` (the [emission factors](performance-metrics.md#emissions-and-net-co2-removal), `emissions.*`, *New in 0.20*) and `sensitivity` (the stored study: its settings, inputs, outputs and
 per-run settings) sections and the `info`,
 `settings`, `css` and `energy_balance` sections.
 Every node has its stable id (step, endpoint, layer, adsorbent and reaction id). Model kinds are

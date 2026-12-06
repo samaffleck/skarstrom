@@ -29,6 +29,7 @@
 namespace adsim {
 
   class EquationLog;
+  class UserData;
   struct BoundaryLog;
 
   // KPIs of one tracked component at one cycle. A KPI that is not defined for
@@ -337,8 +338,11 @@ namespace adsim {
     }
     // Compute and keep the KPIs and step-end pressures of `cycle` (replaces
     // an earlier record of it).
+    // With `data`, the records also carry the net CO2 removal KPIs of its
+    // emission factors (solver/emissions.h, ApplyNetRemovalKPIs).
     void Record(const KPIConfig& config, const std::vector<Step>& steps,
-                const EquationLog& eq_log, const BoundaryLog& b_log, int cycle);
+                const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
+                const UserData* data = nullptr);
 
     bool HasStepPressures(int cycle) const { return step_pressures_.find(cycle) != step_pressures_.end(); }
     // The step-end pressures of one cycle (empty when it was not recorded).

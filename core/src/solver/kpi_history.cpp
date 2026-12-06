@@ -11,7 +11,9 @@
 #include <cmath>
 #include <set>
 
+#include "adsim/objects/user_data.h"
 #include "adsim/solver/bed_series.h"
+#include "adsim/solver/emissions.h"
 #include "adsim/solver/kpi_quadrature.h"
 #include "adsim/solver/kpis.h"
 #include "adsim/solver/log.h"
@@ -574,8 +576,11 @@ namespace adsim {
   }
 
   void KPIHistory::Record(const KPIConfig& config, const std::vector<Step>& steps,
-                          const EquationLog& eq_log, const BoundaryLog& b_log, int cycle) {
+                          const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
+                          const UserData* data) {
     records_[cycle] = ComputeCycleKPIs(config, steps, eq_log, b_log, cycle);
+    if (data)
+      ApplyNetRemovalKPIs(records_[cycle], *data, eq_log.sys_data.adsorbent_mass, eq_log.sys_data.CycleTime(cycle));
     step_pressures_[cycle] = ComputeStepEndPressures(steps, eq_log, b_log, cycle);
   }
 

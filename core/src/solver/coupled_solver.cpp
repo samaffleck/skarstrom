@@ -710,7 +710,8 @@ namespace adsim {
       // The cycle is complete: keep its KPIs before the log evicts it.
       if (cycle.HasEndConditions())
         equation_log_.sys_data.measured_cycle_time[cycle_index] = solver_data_.GetTime() - cycle_start_time_;
-      kpi_history_.Record(user_data_.kpi_config, cycle.step_list_, equation_log_, boundary_log_, cycle_index);
+      kpi_history_.Record(user_data_.kpi_config, cycle.step_list_, equation_log_, boundary_log_, cycle_index,
+                          &user_data_);
       run_health_.OnCycle(user_data_, equation_log_, boundary_log_, cycle_index, cycle_stats_start,
                           solver_data_.GetStatistics());
 
@@ -985,7 +986,7 @@ namespace adsim {
           equation_log_.sys_data.measured_cycle_time[status_.GetCycleIndex()] =
               solver_data_.GetTime() - cycle_start_time_;
         kpi_history_.Record(user_data_.kpi_config, step_list, equation_log_, boundary_log_,
-                            status_.GetCycleIndex());
+                            status_.GetCycleIndex(), &user_data_);
         const IntegrationStats cycle_stats_end = solver_data_.GetStatistics();
         run_health_.OnCycle(user_data_, equation_log_, boundary_log_, status_.GetCycleIndex(), cycle_stats_start_,
                             cycle_stats_end);

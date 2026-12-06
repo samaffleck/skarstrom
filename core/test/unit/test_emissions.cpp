@@ -369,6 +369,24 @@ TEST(Emissions, RunRecordsCarryTheNetKpis) {
   const double lcoc = d.cost_estimator.CalculateCost(d.bed, d.adsorbent_directory, p, &defined);
   ASSERT_TRUE(defined);
   EXPECT_LT(Rel(k.ncrc, lcoc), 1e-12);
+  // CalculateCost (now through CalculateCostFromRates) gives bit for bit the
+  // formula it had: the same operations in the same order.
+  {
+    const CostEstimator& ce = d.cost_estimator;
+    const int n_units = ce.vessel_count * ce.train_count;
+    const double total_capex = ce.CalculateTotalCapex(d.bed, d.adsorbent_directory);
+    const double annual_capex = total_capex * ce.CalculateCRF();
+    const double productivity_kg_s = CalculateProductivity(p);
+    const double annual_production_kg = productivity_kg_s * 3600.0 * 24.0 * ce.operating_days_per_year * n_units;
+    const double replacement = (ce.adsorbent_replacement_years <= 0.0
+                                    ? 0.0
+                                    : ce.CalculateAdsorbentFillCost(d.bed, d.adsorbent_directory) /
+                                          ce.adsorbent_replacement_years) * n_units;
+    const double specific_energy_kWh = CalculateSpecificEnergyConsumption(p) / 3.6e6;
+    const double electricity = specific_energy_kWh * ce.electricity_cost_per_kWh * annual_production_kg;
+    const double opex = replacement + electricity + ce.CalculateFixedAnnualOpex(total_capex);
+    EXPECT_EQ(lcoc, (annual_capex + opex) / annual_production_kg);
+  }
   // The record kept by the history (before the log evicts the cycle) has them too.
   const std::vector<KPIRecord>& kept = sim.KPIHistoryRecords().Cycle(sim.LastCycle());
   ASSERT_EQ(kept.size(), 1u);

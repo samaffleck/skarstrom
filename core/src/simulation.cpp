@@ -952,7 +952,10 @@ namespace adsim {
     if (!HasResults()) return {};
     const int c = ResolveCycle(cycle);
     // Computed from the log with the deck's current KPI configuration.
-    return ComputeCycleKPIs(data_->kpi_config, data_->cycle.step_list_, Log(), Boundaries(), c);
+    std::vector<KPIRecord> out = ComputeCycleKPIs(data_->kpi_config, data_->cycle.step_list_, Log(), Boundaries(), c);
+    // The net CO2 removal of the deck's current emission factors.
+    ApplyNetRemovalKPIs(out, *data_, Log().sys_data.adsorbent_mass, Log().sys_data.CycleTime(c));
+    return out;
   }
 
   std::vector<StepEndPressure> Simulation::StepEndPressures(int cycle) const {
