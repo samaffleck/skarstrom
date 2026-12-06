@@ -397,17 +397,19 @@ TEST(LifetimeCost, UndefinedWithoutALifetimeRun) {
   EXPECT_EQ(lifetime, 2);
 }
 
-// No product at all (no CO2 in the feed or the bed): the cost KPIs are NaN, not inf.
+// No product: the CO2 KPI has no feed endpoint, so its record is not valid
+// and the product is exactly zero (a deck without CO2 still leaves a
+// round-off trace on some platforms). The cost KPIs are NaN, not inf.
 TEST(LifetimeCost, NoProductRunIsUndefined) {
   Deck deck;
-  BuildDeck(deck, 0.0, 0.0, false);
+  BuildDeck(deck, 0.0);
   Simulation& sim = deck.sim;
   SetCostData(sim, deck.ads, 1.5);
-  sim.SetParameterText("step[Air].bottom[Air inlet].y[CarbonDioxide]", "0");
-  sim.SetParameterText("step[Air].bottom[Air inlet].y[Nitrogen]", "0.79");
+  sim.Data().kpi_config.per_component.front().feed_endpoints.clear();
   const LifetimeResult life = RunLifetime(sim);
   ASSERT_EQ(life.status, RunStatus::Completed) << life.message;
-  EXPECT_FALSE(life.kpis.at("product_kg") > 0.0);
+  ASSERT_EQ(life.components, (std::vector<std::string>{kCO2}));
+  EXPECT_EQ(life.kpis.at("product_kg"), 0.0);
   EXPECT_TRUE(std::isnan(life.kpis.at("cost_per_kg_life")));
   EXPECT_TRUE(std::isnan(life.kpis.at("cost_per_kg_life_undiscounted")));
   for (double v : life.yearly.cost_per_kg_cumulative.at(kCO2)) EXPECT_TRUE(std::isnan(v));
