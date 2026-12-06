@@ -209,7 +209,10 @@ One rule (`lifetime.replacement_rule`) applies to every adsorbent of the bed tha
 | `threshold` | when the solid-mass-weighted bed-mean activity of any target falls below `lifetime.capacity_threshold`; the epoch is shortened to end at the predicted crossing |
 | `none` | never |
 
-A replacement resets the replaced adsorbents' activities to the fresh fill (the deck's initial activities) and re-solves the CSS warm. With the `interval` rule every life equals the first (to the CSS tolerance), so the later lives are copied from the first instead of simulated (`reuse_lives=False` simulates them all).
+A replacement resets the replaced adsorbents' activities to the fresh fill (the deck's initial activities) and re-solves the CSS warm. With the `interval` rule every life equals the first (to the CSS tolerance), so the later lives are copied from the first instead of simulated (`reuse_lives=False` simulates them all). The k-th replacement is at the cycle nearest to k × `cost.adsorbent_replacement_years`, so the schedule does not drift when the interval is not a whole number of cycles. A life can differ from the first by one cycle. A replacement at the horizon (within one cycle) is not one, and each replacement is counted in the year that contains it.
+
+!!! note "Changed in 0.20"
+    Before, the copied lives had the length of the first life (a whole number of cycles), so the k-th replacement drifted by k × (rounded life − interval), and the fill count and the lifetime cost had steps.
 
 ### Results
 
@@ -402,7 +405,7 @@ A cooler air contact keeps the sorbent longer, but it costs cycle time and cooli
 
 | Setting | Value | Source |
 |---|---|---|
-| `cost.adsorbent[1].cost_per_kg` | 7.42 per kg | paper |
+| `cost.adsorbent[1].cost_per_kg` | 7.42 per kg | paper (the path is listed for every adsorbent, unset until given: *New in 0.20*) |
 | `cost.discount_rate` | 0.07 | paper |
 | `cost.plant_life_years` | 20 | paper |
 | `cost.electricity_cost_per_kWh` | 0.075 (75 per MWh) | paper |
@@ -417,16 +420,13 @@ A cooler air contact keeps the sorbent longer, but it costs cycle time and cooli
 
 The other cost data (the vessels, a compressor and a vacuum pump, labour) are the deck's round numbers. The lifetime cost does not price the heat ([Lifetime cost](#lifetime-cost)), but the NCRC counts its emissions. The currency is the deck's; with the paper's prices read it as €.
 
-The deck has a registry path for the sorbent price only when it has a price entry, so the block adds the entry in the deck JSON. The script does the same in `with_economics(sim)`, and `python examples/illustrative_dac_tvsa_degradation.py --lifetime` prints the numbers below.
+The script does the same in `with_economics(sim)`, and `python examples/illustrative_dac_tvsa_degradation.py --lifetime` prints the numbers below.
 
 <!-- long: two lifetime runs of 20 years (~30 s) -->
 ```python
-import json
-
 def with_economics(sim):
-    deck = json.loads(sim.to_json())
-    deck["simulation"]["Cost_Estimator"]["adsorbent_cost_per_kg"] = [{"key": 1, "value": 7.42}]   # per kg
-    dac = skarstrom.Simulation(json.dumps(deck))
+    dac = skarstrom.Simulation(sim.to_json())       # a copy
+    dac["cost.adsorbent[1].cost_per_kg"] = 7.42     # per kg
     dac.update({"cost.plant_life_years": 20, "cost.discount_rate": 0.07, "cost.electricity_cost_per_kWh": 0.075,
                 "cost.adsorbent_replacement_years": 1, "cost.vessel_count": 1_300_000,
                 "lifetime.max_activity_change": 0.05})

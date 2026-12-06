@@ -1752,8 +1752,8 @@ namespace adsim {
       for (const auto& [id, ads] : dir.GetAll()) ids.push_back(id);
       std::sort(ids.begin(), ids.end());
       for (AdsorbentID id : ids) {
-        auto it = cost.adsorbent_cost_per_kg.find(id);
-        if (it == cost.adsorbent_cost_per_kg.end()) continue;
+        // A slot for every adsorbent (unset, NaN, until given).
+        auto it = cost.adsorbent_cost_per_kg.try_emplace(id, std::numeric_limits<double>::quiet_NaN()).first;
         money("cost.adsorbent[" + std::to_string(id) + "].cost_per_kg", "adsorbent",
               dir.Get(id).name_ + " cost per kg", it->second, 0.0, 1e4);
       }
