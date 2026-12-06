@@ -1668,6 +1668,22 @@ class StudySettings(_Node):
     """Cycles per run (0: the deck's number of cycles)."""
 
 
+class LifetimeSettings(_Node):
+    """Settings of a lifetime run (``Simulation.run_lifetime``; ``lifetime.*``). The horizon,
+    operating days and replacement interval are in :attr:`Simulation.cost`. *New in 0.20.*"""
+
+    replacement_rule = Choice()
+    """When the degrading adsorbents are replaced: interval, threshold or none."""
+    capacity_threshold = Real()
+    """Threshold rule: the bed-mean activity at which the sorbent is replaced [-]."""
+    max_activity_change = Real()
+    """The largest change of any cell's activity over one epoch [-]."""
+    max_epoch_years = Real()
+    """The longest epoch, in years of operation."""
+    integrator = Choice()
+    """The epoch integrator: explicit or heun."""
+
+
 class InitialConditions(_Node):
     """The state of the bed at the start of the first cycle."""
 
@@ -2597,7 +2613,7 @@ class Adsorbent(_Node):
 
 # The deck-wide groups (sim.bed, sim.cycle...), read again by name when stale.
 _TOP_LEVEL = (Info, Settings, CSS, EnergyBalance, Cycle, Bed, Wall, InitialConditions, Fluid, CostData,
-              StudySettings, Condensation)
+              StudySettings, Condensation, LifetimeSettings)
 
 
 def _kpi_tracked(sim: "Simulation") -> ValueMap:

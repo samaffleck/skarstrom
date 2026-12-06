@@ -932,6 +932,11 @@ class Simulation:
         return _model._group(self, _model.StudySettings, "sensitivity")
 
     @property
+    def lifetime(self) -> "_model.LifetimeSettings":
+        """Settings of a lifetime run (``lifetime.*``, :meth:`run_lifetime`). *New in 0.20.*"""
+        return _model._group(self, _model.LifetimeSettings, "lifetime")
+
+    @property
     def kpi_tracked(self) -> "_model.ValueMap":
         """Whether each component's KPIs are computed: ``sim.kpi_tracked["CO2"] = True`` (``kpi[C].tracked``)."""
         return _model._kpi_tracked(self)
