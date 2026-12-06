@@ -7,3 +7,6 @@
 
 ### Fixed — cost estimator with a zero discount rate
 - The capital recovery factor is `1 / cost.plant_life_years` when `cost.discount_rate` is 0 (it was 0/0, so the LCOC was NaN).
+
+### Fixed — lifetime runs: interval replacements at the horizon and year boundaries
+- With the interval rule a life is a whole number of cycles, so the copied lives drifted from the nominal replacement times. A replacement within one cycle of the horizon is no longer counted, a replacement within one cycle before a year boundary is in the new year of `yearly.replacements` (and its fill is charged there), and the last life ends at the horizon (#490).
