@@ -68,11 +68,26 @@ def test_zero_factors_give_the_capture():
 
 
 def test_unset_factors_are_named():
+    # Haghpanah 2013's vacuum pump uses electricity: without its factor the net KPIs are undefined.
+    sim = skarstrom.examples.Haghpanah2013_Fig5Benchmark.load()
+    sim.run(cycles=1)
+    k = next(r for r in sim.kpis(cycle=-1) if r.component == "CarbonDioxide")
+    assert k.energy_consumption > 0
+    assert math.isnan(k.net_removal_efficiency) and math.isnan(k.ncrc)
+    assert k.emissions_missing == ["electricity"]
+    assert k.emissions_excluded == ["construction", "transport_storage"]
+    sim.emissions.electricity = 0.2
+    k = next(r for r in sim.kpis(cycle=-1) if r.component == "CarbonDioxide")
+    assert k.net_removal_efficiency == pytest.approx(1 - 0.2 * k.energy_consumption / 3.6e6, rel=1e-12)
+    assert k.ncrc > 0
+
+
+def test_a_process_with_no_energy_needs_no_factor():
+    # Perez 2019 A draws no electricity or heat and prices no sorbent: nothing is required.
     sim = _ran()
     k = next(r for r in sim.kpis(cycle=-1) if r.component == "CarbonDioxide")
-    assert math.isnan(k.net_removal_efficiency) and math.isnan(k.ncrc)
-    assert "electricity" in k.emissions_missing  # the deck's vacuum pump uses electricity
-    assert k.emissions_excluded == ["construction", "transport_storage"]
+    assert k.emissions_missing == []
+    assert k.net_removal_efficiency == 1.0
 
 
 def test_net_kpis_in_manifest_and_csv():

@@ -360,9 +360,15 @@ Snackers et al. (RSC Sustainability, 2026, [doi:10.1039/d6su00583g](https://doi.
 
 The paper spreads the emissions of each sorbent batch over its life; Skarstrom charges them in the year of the purchase. The undiscounted lifetime total is the same. The paper's net mass is $m_\text{net} = m_\text{cap} - CC$ (its eq. 9), its NCRC is $C / m_\text{net}$ (eq. 8), and its cumulative-average NCRC is $\sum C_i / \sum m_{\text{net},i}$ (eq. 14), the form of `ncrc_life_undiscounted`. Its economics are a CapEx of 7 M€, 7 % interest, a plant life of 20 years, electricity at 75 €/MWh and the sorbent at 7.42 €/kg.
 
-On the Perez 2019 deck of this page (a laboratory VSA column, so the construction term of a 4 kt/year plant does not apply to it and stays unset):
+On the Haghpanah 2013 VSA deck (a laboratory column with a vacuum pump, so the construction term of a 4 kt/year plant does not apply to it and stays unset):
 
 ```python
+import skarstrom
+sim = skarstrom.examples.Haghpanah2013_Fig5Benchmark.load()
+sim.run(cycles=3)
+k = sim.kpis(cycle=-1)[0]
+print(k.component, k.net_removal_efficiency, k.emissions_missing)   # nan ['electricity']: the pump needs a factor
+
 cop = 2.5                                   # heat-pump COP: your input (not given in the paper's main text)
 f = 0.2                                     # kg CO2e/kWh
 sim.emissions.electricity = f
@@ -371,7 +377,7 @@ sim.emissions.cooling = 0.0                 # the paper's dry-cooler fans: give 
 for a in sim.adsorbents:                    # every adsorbent of the bed is bought
     sim[f"emissions.adsorbent[{a.id}]"] = 4.86
 k = sim.kpis(cycle=-1)[0]                   # recomputed from the deck's current factors
-print(k.component, k.net_removal_efficiency, k.net_removal_rate, k.ncrc)
+print(k.net_removal_efficiency, k.net_removal_rate, k.ncrc)
 print("missing:", k.emissions_missing, "excluded:", k.emissions_excluded)
 ```
 
