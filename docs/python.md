@@ -575,6 +575,8 @@ The cost is minimised: `+weight × KPI` for each `minimise` term, `-weight × KP
 
 **Seed points and the front.** *New in 0.20.* `seeds=[{path: value, ...}, ...]` gives points that run first, such as a published operating point or an earlier optimum; the search builds on them. `opt.pareto(sim, variables, objectives=[...two or more...], constraints=..., evaluations=30)` returns the trade-off instead of one optimum: `.front` (the non-dominated feasible points with their values, objective KPIs and KPIs), `.front_table()`, `.table()` and `.apply(sim, i)`. It takes the same variables, assignments and warm starts. Constraints are a feasibility rule there, and `rerun_cold` is off by default (one run per front point). See [Multi-objective optimisation](parameterisation.md#multi-objective-optimisation). From the command line, use `skarstrom optimise ... --front` and `--seed-point VAR=VALUE[,VAR=VALUE]`.
 
+**Lifetime objectives.** *New in 0.20.* A lifetime KPI (`cost_per_kg_life`, `ncrc_life`, ...; `opt.LIFETIME_KPIS`) as an objective or constraint makes every candidate a lifetime run, cold at its start; per-cycle terms then read the first epoch (the fresh sorbent), and `result.lifetime` is the optimum's `LifetimeResult`. `lifetime={"replacement": ..., "max_activity_change": ...}` sets the run options, and `cost.adsorbent_replacement_years` and `lifetime.capacity_threshold` can be decision variables. Each evaluation is tens of CSS solves. See [Lifetime objectives](parameterisation.md#lifetime-objectives).
+
 For a loop of your own (SciPy, Optuna, a front end that proposes one candidate at a time), keep a `StateCache` and run each candidate through `run_warm`:
 
 ```python

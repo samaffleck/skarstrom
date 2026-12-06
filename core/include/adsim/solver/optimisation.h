@@ -13,6 +13,7 @@
 #include <functional>
 #include <iostream>
 #include <limits>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -29,6 +30,7 @@
 #include "adsim/objects/user_data.h"
 #include "adsim/parameters/parameter_registry.h"
 #include "adsim/simulation.h"            // RunStatus, CancelPoll
+#include "adsim/solver/lifetime.h"       // LifetimeOptions, LifetimeResult
 #include "adsim/solver/state_cache.h"    // CycleStateCache
 
 
@@ -114,6 +116,20 @@ namespace adsim {
     return type == KPIType::COST_PER_KG_LIFE || type == KPIType::COST_PER_KG_LIFE_UNDISCOUNTED ||
            type == KPIType::NET_REMOVED_KG_LIFE || type == KPIType::NET_REMOVAL_EFFICIENCY_LIFE ||
            type == KPIType::NCRC_LIFE || type == KPIType::NCRC_LIFE_UNDISCOUNTED;
+  }
+
+  // The key of a lifetime KPI type in LifetimeResult::kpis ("cost_per_kg_life",
+  // ...; per component "<component>.<key>"); empty for another type.
+  inline constexpr std::string_view LifetimeKPIKey(KPIType type) {
+    switch (type) {
+      case KPIType::COST_PER_KG_LIFE: return "cost_per_kg_life";
+      case KPIType::COST_PER_KG_LIFE_UNDISCOUNTED: return "cost_per_kg_life_undiscounted";
+      case KPIType::NET_REMOVED_KG_LIFE: return "net_removed_kg_life";
+      case KPIType::NET_REMOVAL_EFFICIENCY_LIFE: return "net_removal_efficiency_life";
+      case KPIType::NCRC_LIFE: return "ncrc_life";
+      case KPIType::NCRC_LIFE_UNDISCOUNTED: return "ncrc_life_undiscounted";
+      default: return {};
+    }
   }
 
   // True for the KPI types a step reference carries (END_PRESSURE_*).
@@ -660,6 +676,20 @@ namespace adsim {
   // True when `path` is a bare name (a call-level variable), not a registry path.
   bool IsCallLevelVariable(std::string_view path);
 
+  // Lifetime objectives. When any objective or constraint of `cost` is a
+  // lifetime KPI (IsLifetimeKPIType), every candidate is a lifetime run
+  // (RunLifetime on the candidate's deck, with SimulationOptimizerSettings::
+  // lifetime): cold at its start, with the driver's own warm starts between
+  // its CSS solves, and no warm-start cache across candidates. The lifetime
+  // KPIs come from LifetimeResult::kpis ("<component>.<key>"); the per-cycle
+  // KPI terms of the same problem read the first epoch's CSS (the fresh
+  // sorbent). Step-end pressure terms are not available then. The search's
+  // value is the reported one (no cold re-run), and the optimum's
+  // LifetimeResult is kept. cost.adsorbent_replacement_years (the interval
+  // rule) and lifetime.capacity_threshold (the threshold rule) may then be
+  // decision variables. Without lifetime terms nothing changes.
+  bool IsLifetimeOptimization(const OptimizationCostFunction& cost);
+
   struct OptimizationEvaluation {
     int index = 0;                // 0-based evaluation number (-1: the cold re-run)
     std::vector<double> x;        // the candidate
@@ -680,8 +710,14 @@ namespace adsim {
     double distance = std::numeric_limits<double>::quiet_NaN();  // scaled distance to that state
     std::string note;             // why a warm start was skipped or repeated
     bool css_reached = false;
-    int cycles_run = 0;
+    int cycles_run = 0;           // a lifetime run: the cycles of all its CSS solves
     double wall_time_s = 0.0;
+    // Lifetime objectives (IsLifetimeOptimization): the candidate's lifetime
+    // run. The optimisers keep it for the optimum (OptimizeSimulation) or the
+    // front points (OptimizeSimulationFront) and release it for the other
+    // evaluations once a better one is found; on_evaluation sees every one.
+    // Null otherwise.
+    std::shared_ptr<const LifetimeResult> lifetime;
   };
 
   struct SimulationOptimizerSettings {
@@ -691,14 +727,23 @@ namespace adsim {
     // Warm-start each candidate from the nearest cached cyclic steady state.
     bool warm_start = true;
     // Re-run the optimum from the deck's initial conditions (the reported
-    // value). Off: the search's own value is reported.
+    // value). Off: the search's own value is reported. Not used with
+    // lifetime objectives (every candidate starts cold).
     bool rerun_cold = true;
     size_t cache_capacity = CycleStateCache::kDefaultCapacity;
     // A candidate that stops at the cycle limit without reaching CSS gets the
     // penalty cost.
     bool require_css = false;
-    // Overrides the deck's number of cycles for every run (0: the deck's).
+    // Overrides the deck's number of cycles for every run (0: the deck's);
+    // with lifetime objectives, for every CSS solve of the lifetime run.
     int cycles = 0;
+    // Lifetime objectives: the options of every candidate's lifetime run
+    // (the replacement rule and integrator overrides, fixed_cycles,
+    // reuse_lives, max_epochs, log_level, on_message; unset: the deck's
+    // Lifetime block). progress is called after every epoch as usual;
+    // `cancel` also stops the run. The deck's lifetime.* values (for example
+    // lifetime.max_activity_change) are set through `settings`.
+    LifetimeOptions lifetime;
     // Registry text sets applied to the deck before any run (path, text).
     std::vector<std::pair<std::string, std::string>> settings;
     // Dependent values of every candidate (path, expression): written as
@@ -716,7 +761,7 @@ namespace adsim {
     // OptimizeSimulationFront: the seed of its random weights and start design.
     std::uint64_t random_seed = 1;
     // OptimizeSimulationFront: re-run every point of the front from the deck's
-    // initial conditions (one run each).
+    // initial conditions (one run each). Not used with lifetime objectives.
     bool rerun_front_cold = false;
     CancelPoll cancel;
     // Called after every evaluation, and after the cold re-run (index -1).
@@ -733,6 +778,9 @@ namespace adsim {
     OptimizationEvaluation cold;    // the cold re-run of the optimum
     std::vector<OptimizationEvaluation> evaluations;
     bool cancelled = false;         // stopped early by settings.cancel
+    // Lifetime objectives: the optimum's lifetime run (also in
+    // evaluations[best_index].lifetime); null otherwise.
+    std::shared_ptr<const LifetimeResult> lifetime;
   };
 
   // The outcome of OptimizeSimulationFront.
@@ -757,7 +805,12 @@ namespace adsim {
   // evaluates at the middle of the bounds, every cost term names a component
   // the deck's KPI configuration tracks and a KPI a run reports (not LCOC), or
   // a step of the cycle ("step[<ID or name>]") and a step KPI type
-  // (END_PRESSURE_*), and there is at least one objective. Throws
+  // (END_PRESSURE_*), and there is at least one objective. With lifetime
+  // objectives (IsLifetimeOptimization): no step-end pressure term,
+  // cost.adsorbent_replacement_years is a decision variable only under the
+  // interval rule and lifetime.capacity_threshold only under the threshold
+  // rule (bounds in (0, 1)); without them, lifetime.capacity_threshold is
+  // not a decision variable (it has no effect). Throws
   // std::invalid_argument with the reason.
   void CheckOptimization(const std::string& deck_json, const std::vector<OptimizationVariable>& variables,
                          const OptimizationCostFunction& cost, const SimulationOptimizerSettings& settings = {});
