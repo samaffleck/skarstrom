@@ -68,9 +68,11 @@ def test_reaction_kpi_fields(reactor):
     assert not b.valid and math.isnan(b.purity)
     d = b.as_dict()
     assert {"conversion", "selectivity", "reaction_yield", "space_time_yield", "peak_temperature"} <= set(d)
-    # Every emitted KPI field is in the manifest (the flag and the unit are not KPIs).
+    # Every emitted KPI field is in the manifest (the flag, the unit and the net removal's factor lists are not
+    # KPIs).
     keys = {k["key"] for k in sk.kpi_manifest()}
-    assert set(d) - {"cycle", "component", "valid", "reaction_kpis", "space_time_yield_unit"} <= keys
+    assert set(d) - {"cycle", "component", "valid", "reaction_kpis", "space_time_yield_unit",
+                    "emissions_missing", "emissions_excluded"} <= keys
     reaction = [k["key"] for k in sk.kpi_manifest() if k["reaction"]]
     assert {"conversion", "selectivity", "reaction_yield", "space_time_yield"} <= set(reaction)
 

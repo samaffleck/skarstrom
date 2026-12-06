@@ -147,7 +147,8 @@ def _kpi_columns(display_only: bool, reaction: bool = False) -> List[Tuple[str, 
 KPI_FIELDS = _kpi_columns(display_only=True)
 KPI_CSV_FIELDS = _kpi_columns(display_only=False)
 KPI_LIQUID_KEYS = ("bed_volumes_treated", "bv10", "bv50", "carbon_use_rate")
-# The net CO2 removal columns: shown only when some record has a value (emissions.* factors set).
+# The net CO2 removal columns: in the run table only when the deck sets an emission factor and some
+# record has a value.
 KPI_NET_KEYS = ("net_removal_efficiency", "net_removal_rate", "ncrc")
 # The reaction KPIs (conversion, selectivity, yield, ...): appended to kpis.csv only when some
 # record carries them (a deck with reactions and a key reactant), so other decks keep their file.
@@ -299,9 +300,12 @@ def cmd_run(args: argparse.Namespace) -> int:
             print(f"\nKPIs at cycle {last + 1}:")
             rows = []
             # The liquid breakthrough columns are shown only when some record has a value (liquid decks).
+            # The net removal columns only when the deck sets an emission factor.
+            net = _emission_factors_set(sim)
             fields = [(f, h) for f, h in KPI_FIELDS
-                      if f not in KPI_LIQUID_KEYS + KPI_NET_KEYS
-                      or any(math.isfinite(getattr(k, f)) for k in final)]
+                      if (f not in KPI_LIQUID_KEYS + KPI_NET_KEYS
+                          or any(math.isfinite(getattr(k, f)) for k in final))
+                      and (f not in KPI_NET_KEYS or net)]
             for k in final:
                 rows.append([k.component] + ([_fmt(getattr(k, f)) for f, _ in fields] if k.valid
                                              else ["(no feed/product endpoints)"] + [""] * (len(fields) - 1)))

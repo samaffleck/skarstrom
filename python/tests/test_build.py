@@ -28,7 +28,9 @@ def assert_same_run(a, b, cycles):
         dx, dy = x.as_dict(), y.as_dict()
         assert dx.keys() == dy.keys()
         for k in dx:
-            if isinstance(dx[k], (float, list)):
+            if isinstance(dx[k], list) and any(isinstance(v, str) for v in dx[k] + dy[k]):
+                assert dx[k] == dy[k], k  # the net removal's factor names
+            elif isinstance(dx[k], (float, list)):
                 np.testing.assert_allclose(dy[k], dx[k], rtol=1e-9, atol=0, err_msg=k)
             else:
                 assert dx[k] == dy[k], k
