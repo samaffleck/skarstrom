@@ -475,6 +475,7 @@ namespace adsim {
       {"Haghpanah2013_PL010", -6.666e-04, 1.3e-03},
       {"Haghpanah2013_Sec61", -3.742e-03, 7.5e-03},
       {"Illustrative_DAC_Breakthrough", kNoClosure, 0.0},  // isothermal
+      {"Illustrative_DAC_TVSA_Degradation", -6.485e-04, 1.3e-03},
       {"Illustrative_Diluted_Bed", -2.558e-04, 5.1e-04},
       {"Illustrative_Humid_DAC_Breakthrough", 2.956e-08, 1.0e-05},
       {"Illustrative_Humid_DAC_TVSA", -1.823e-06, 1.0e-05},

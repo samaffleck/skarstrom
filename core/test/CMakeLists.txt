@@ -145,6 +145,10 @@ set(ADSIM_SLOW_TESTS
     # on the full grid of docs/reactions.md (6300 points, two grids each,
     # ~40 s on two cores).
     "PelletReferenceMap.*"
+    # The illustrative DAC TVSA degradation deck: two lifetime runs of 2.5
+    # years at the cooling end temperatures 85 and 47 C (~25 s; the per-cycle
+    # comparison, DacTvsaDegradation.*, stays in the fast tier).
+    "DacTvsaDegradationSlow.*"
 )
 set(_adsim_test_props ENVIRONMENT "ADSIM_VALIDATION_DIR=${ADSIM_BINARY_DIR}/validation")
 if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.22)  # TEST_FILTER
