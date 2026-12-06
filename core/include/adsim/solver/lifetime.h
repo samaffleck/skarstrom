@@ -64,6 +64,7 @@
 // results of the last CSS solve.
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <limits>
 #include <map>
@@ -98,8 +99,8 @@ namespace adsim {
     int life = 0;                  // 0-based fill of the sorbent
     double t_start_years = 0.0;    // operating years
     double t_end_years = 0.0;
-    long cycle_start = 0;          // operating cycles before the epoch
-    long cycles = 0;               // dN
+    std::int64_t cycle_start = 0;  // operating cycles before the epoch
+    std::int64_t cycles = 0;       // dN
     double cycle_time = 0.0;       // [s] at the start CSS
     bool replacement_before = false;  // the sorbent was replaced at t_start_years
     bool copied = false;           // copied from the first life (interval rule)
@@ -202,7 +203,7 @@ namespace adsim {
     // > 0: every epoch has this many cycles (shorter only to end on a
     // replacement or the horizon), with no activity-change limit and no
     // rejection. 1 is the coupled model with a one-cycle lag.
-    long fixed_cycles = 0;
+    std::int64_t fixed_cycles = 0;
     // Interval rule: copy the first life instead of simulating the others.
     bool reuse_lives = true;
     // The most epochs before the run fails (a guard against a stall).

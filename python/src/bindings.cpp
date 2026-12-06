@@ -3058,7 +3058,7 @@ PYBIND11_MODULE(_core, m) {
         else if (r == "heun") opt.integrator = adsim::LifetimeIntegrator::Heun;
         else throw py::value_error("unknown integrator '" + r + "'; one of: explicit, heun");
       }
-      if (has("fixed_cycles")) opt.fixed_cycles = options["fixed_cycles"].cast<long>();
+      if (has("fixed_cycles")) opt.fixed_cycles = options["fixed_cycles"].cast<std::int64_t>();
       if (has("reuse_lives")) opt.reuse_lives = options["reuse_lives"].cast<bool>();
       if (has("max_epochs")) opt.max_epochs = options["max_epochs"].cast<int>();
       opt.log_level = ParseLogLevel(log_level);

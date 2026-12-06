@@ -73,7 +73,7 @@ namespace adsim {
 
   namespace {
 
-    constexpr long kMaxCycles = 1L << 50;
+    constexpr std::int64_t kMaxCycles = std::int64_t{1} << 50;
 
     using Key = std::pair<std::size_t, std::string>;
 
@@ -135,13 +135,13 @@ namespace adsim {
     Point cur;
     Coefficients cur_coeffs;
     double t = 0.0;
-    long N = 0;
+    std::int64_t N = 0;
     int life = 0;
     bool replaced_before_next = false;
     bool degrading = false;  // any mechanism with a nonzero loss
 
     // The epoch being built.
-    long dN = 0;
+    std::int64_t dN = 0;
     bool end_on_replacement = false;
     bool end_on_horizon = false;
     ActivityProfile a_pred;
@@ -485,11 +485,11 @@ namespace adsim {
     }
 
     // The whole number of cycles nearest to `years` of operation.
-    long CyclesFor(double years, double cycle_time) const {
+    std::int64_t CyclesFor(double years, double cycle_time) const {
       if (!(cycle_time > 0.0)) return 1;
       const double x = years * S / cycle_time;
       if (!(x < static_cast<double>(kMaxCycles))) return kMaxCycles;
-      return static_cast<long>(std::llround(x));
+      return static_cast<std::int64_t>(std::llround(x));
     }
 
     double NextReplacementTime() const {
@@ -506,20 +506,20 @@ namespace adsim {
       const double tc = cur.totals.cycle_time;
       end_on_replacement = false;
       end_on_horizon = false;
-      long cap = std::max(1L, CyclesFor(res.settings.max_epoch_years, tc));
+      std::int64_t cap = std::max<std::int64_t>(1, CyclesFor(res.settings.max_epoch_years, tc));
       if (opt.fixed_cycles > 0) {
         cap = std::min(cap, opt.fixed_cycles);
       } else if (degrading) {
         // The largest dN whose predicted change stays within delta (the
         // change grows with dN).
-        auto change = [&](long n) { return MaxChange(cur.activity, Predict(cur.activity, cur_coeffs, double(n)), cur_coeffs); };
+        auto change = [&](std::int64_t n) { return MaxChange(cur.activity, Predict(cur.activity, cur_coeffs, double(n)), cur_coeffs); };
         if (change(cap) > delta) {
-          long lo = 1, hi = cap;  // change(lo) may exceed delta: then one cycle
+          std::int64_t lo = 1, hi = cap;  // change(lo) may exceed delta: then one cycle
           if (change(1) > delta) {
             cap = 1;
           } else {
             while (hi - lo > 1) {
-              const long mid = lo + (hi - lo) / 2;
+              const std::int64_t mid = lo + (hi - lo) / 2;
               if (change(mid) <= delta) lo = mid; else hi = mid;
             }
             cap = lo;
@@ -530,11 +530,11 @@ namespace adsim {
       // An epoch that would end just short of a replacement or the horizon
       // (within one cycle or 1 %) is stretched onto it: no sliver epoch.
       // Fixed epochs stay exact.
-      const long slack = opt.fixed_cycles > 0 ? 0L : std::max(1L, dN / 100);
+      const std::int64_t slack = opt.fixed_cycles > 0 ? std::int64_t{0} : std::max<std::int64_t>(1, dN / 100);
       const double t_rep = NextReplacementTime();
       if (t_rep < H - 1e-12) {
         const double x = (t_rep - t) * S / std::max(tc, 1e-300);
-        const long n_rep = std::max(1L, static_cast<long>(std::llround(std::min(x, double(kMaxCycles)))));
+        const std::int64_t n_rep = std::max<std::int64_t>(1, static_cast<std::int64_t>(std::llround(std::min(x, double(kMaxCycles)))));
         if (n_rep <= dN + slack) {
           dN = n_rep;
           end_on_replacement = true;
@@ -542,7 +542,7 @@ namespace adsim {
       }
       {
         const double x = (H - t) * S / std::max(tc, 1e-300);
-        const long n_h = std::max(1L, static_cast<long>(std::ceil(std::min(x, double(kMaxCycles)) - 1e-9)));
+        const std::int64_t n_h = std::max<std::int64_t>(1, static_cast<std::int64_t>(std::ceil(std::min(x, double(kMaxCycles)) - 1e-9)));
         if (n_h <= dN + slack) {
           dN = n_h;
           end_on_horizon = true;
@@ -551,14 +551,14 @@ namespace adsim {
       }
       if (rule == LifetimeReplacementRule::Threshold && degrading) {
         const double thr = res.settings.capacity_threshold;
-        auto below = [&](long n) { return MinMean(Predict(cur.activity, cur_coeffs, double(n))) < thr; };
+        auto below = [&](std::int64_t n) { return MinMean(Predict(cur.activity, cur_coeffs, double(n))) < thr; };
         if (below(dN)) {
-          long lo = 0, hi = dN;  // below(hi) holds; find the smallest
+          std::int64_t lo = 0, hi = dN;  // below(hi) holds; find the smallest
           while (hi - lo > 1) {
-            const long mid = lo + (hi - lo) / 2;
+            const std::int64_t mid = lo + (hi - lo) / 2;
             if (below(mid)) hi = mid; else lo = mid;
           }
-          dN = std::max(1L, hi);
+          dN = std::max<std::int64_t>(1, hi);
           end_on_replacement = true;
           end_on_horizon = false;
         }
@@ -590,7 +590,7 @@ namespace adsim {
       if (opt.fixed_cycles <= 0 && err > delta / 10.0 && dN > 1) {
         ++rejections;
         ++res.rejected_epochs;
-        dN = std::max(1L, dN / 2);
+        dN = std::max<std::int64_t>(1, dN / 2);
         end_on_replacement = false;
         end_on_horizon = false;
         a_pred = Predict(cur.activity, cur_coeffs, double(dN));
@@ -705,7 +705,7 @@ namespace adsim {
       const std::vector<LifetimeEpoch> first = res.epochs;
       if (first.empty()) return;
       const double T = first.back().t_end_years;
-      const long cycles = N;
+      const std::int64_t cycles = N;
       const LifetimeReplacement rep = res.replacements.back();
       if (!(T > 0.0)) return;
       for (int k = 1; k * T < H - 1e-12; ++k) {
@@ -727,7 +727,7 @@ namespace adsim {
             // Cut at the horizon: the cycles pro rata, the end activity
             // interpolated in time.
             const double f = (H - e.t_start_years) / (e.t_end_years - e.t_start_years);
-            e.cycles = std::max(1L, static_cast<long>(std::llround(f * static_cast<double>(e.cycles))));
+            e.cycles = std::max<std::int64_t>(1, static_cast<std::int64_t>(std::llround(f * static_cast<double>(e.cycles))));
             for (auto& [id, targets] : e.activity_end)
               for (auto& [target, v] : targets) {
                 const auto& v0 = e.activity.at(id).at(target);

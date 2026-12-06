@@ -309,7 +309,7 @@ TEST(Lifetime, ZeroRateKeepsFreshActivity) {
 // model with a one-cycle lag) on the oxidative deck: the activity profiles
 // agree within delta.
 void CompareWithOneCyclePerEpoch(double speed, double cycles, double delta) {
-  auto run = [&](long fixed, LifetimeIntegrator integrator) {
+  auto run = [&](std::int64_t fixed, LifetimeIntegrator integrator) {
     Deck deck;
     BuildDeck(deck, speed);
     SetHorizon(deck.sim, cycles);
@@ -352,10 +352,10 @@ TEST(Lifetime, AdaptiveMatchesOneCyclePerEpoch) { CompareWithOneCyclePerEpoch(5.
 // (c = k t_cycle), fixed epochs of K cycles converge at first order
 // (explicit) and second order (Heun) in K. The solves stop at the cycle
 // limit (one cycle) without the CSS, which the result notes.
-void RefinementOrder(double cycles, long coarse) {
+void RefinementOrder(double cycles, std::int64_t coarse) {
   const double k = 2e-4;
   const double exact = 1.0 / (1.0 + k * kCycle * cycles);
-  auto error = [&](long fixed, LifetimeIntegrator integrator) {
+  auto error = [&](std::int64_t fixed, LifetimeIntegrator integrator) {
     Deck deck;
     BuildDeck(deck, 0.0, k);
     SetHorizon(deck.sim, cycles);
