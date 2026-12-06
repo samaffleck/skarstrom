@@ -34,6 +34,41 @@ namespace adsim {
     return integrator == LifetimeIntegrator::Explicit ? "explicit" : "heun";
   }
 
+  void ComputeLifetimeCost(LifetimeYearly& y, const std::vector<std::string>& components,
+                           const CostEstimator::LifetimeCostBasis& basis, double discount_rate) {
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const std::size_t years = y.years.size();
+    auto at = [](const std::map<std::string, std::vector<double>>& m, const std::string& c, std::size_t k) {
+      const auto it = m.find(c);
+      return it != m.end() && k < it->second.size() ? it->second[k] : 0.0;
+    };
+    for (const auto& c : components) {
+      auto& cost = y.cost[c];
+      auto& cum = y.cost_per_kg_cumulative[c];
+      auto& cum_u = y.cost_per_kg_cumulative_undiscounted[c];
+      cost.assign(years, 0.0);
+      cum.assign(years, nan);
+      cum_u.assign(years, nan);
+      double sc = 0.0, sm = 0.0, scd = 0.0, smd = 0.0;
+      for (std::size_t k = 0; k < years; ++k) {
+        const double op = k < y.operating_years.size() ? y.operating_years[k] : 0.0;
+        const double rep = k < y.replacements.size() ? static_cast<double>(y.replacements[k]) : 0.0;
+        const double C = basis.annual_fixed * op + basis.electricity_per_J * at(y.electrical_J, c, k) +
+                         basis.fill_cost * rep;
+        const double m = at(y.product_kg, c, k) * static_cast<double>(basis.units);
+        // End-of-year discounting: year y is discounted by (1 + i)^-y.
+        const double df = std::pow(1.0 + discount_rate, -static_cast<double>(y.years[k]));
+        cost[k] = C;
+        sc += C;
+        sm += m;
+        scd += C * df;
+        smd += m * df;
+        if (sm > 0.0 && std::isfinite(sc) && std::isfinite(sm)) cum_u[k] = sc / sm;
+        if (smd > 0.0 && std::isfinite(scd) && std::isfinite(smd)) cum[k] = scd / smd;
+      }
+    }
+  }
+
   double AdvanceActivity(double a0, const std::vector<double>& C, const std::vector<double>& n, double dN) {
     if (!(a0 > 0.0) || dN <= 0.0 || C.empty()) return std::max(a0, 0.0);
     bool same = true;
@@ -130,6 +165,7 @@ namespace adsim {
     ActivityProfile fresh;
     double adsorbent_mass = 0.0;   // all solids of the column [kg]
     double degrading_mass = 0.0;   // the degrading adsorbents [kg]
+    std::vector<std::size_t> degrading_ids;  // the adsorbents the run replaces
 
     // Driver state.
     Point cur;
@@ -708,7 +744,11 @@ namespace adsim {
       const std::int64_t cycles = N;
       const LifetimeReplacement rep = res.replacements.back();
       if (!(T > 0.0)) return;
-      for (int k = 1; k * T < H - 1e-12; ++k) {
+      // A life is a whole number of cycles, so k T can miss k x interval by
+      // up to a cycle: a life or a replacement within one cycle of the
+      // horizon is not one.
+      const double tol = OneCycleYears();
+      for (int k = 1; k * T < H - tol; ++k) {
         ++res.lives_copied;
         for (std::size_t i = 0; i < first.size(); ++i) {
           LifetimeEpoch e = first[i];
@@ -741,7 +781,7 @@ namespace adsim {
           }
           res.epochs.push_back(std::move(e));
         }
-        if ((k + 1) * T < H - 1e-12) {
+        if ((k + 1) * T < H - tol) {
           LifetimeReplacement r = rep;
           r.t_years = (k + 1) * T;
           r.life = k;
@@ -749,7 +789,17 @@ namespace adsim {
           res.replacements.push_back(r);
         }
       }
+      // The last life stops within a cycle of the horizon: end it there.
+      if (!res.epochs.empty() && res.epochs.back().t_end_years < H && H - res.epochs.back().t_end_years <= tol)
+        res.epochs.back().t_end_years = H;
       t = H;
+    }
+
+    // One cycle in operating years (the longest cycle of the run).
+    double OneCycleYears() const {
+      double tc = cur.totals.cycle_time;
+      for (const auto& e : res.epochs) tc = std::max({tc, e.start.cycle_time, e.end.cycle_time});
+      return S > 0.0 ? tc / S : 0.0;
     }
 
     void Finish() {
@@ -812,10 +862,28 @@ namespace adsim {
       for (const auto& label : res.targets)
         for (int k = 0; k < years; ++k)
           if (y.operating_years[k] > 0.0) y.mean_activity[label][k] /= y.operating_years[k];
+      // A replacement within one cycle before a year boundary is at the
+      // boundary (the cycles round the interval): it belongs to the new year.
+      const double tol = OneCycleYears();
       for (const auto& r : res.replacements) {
-        const int k = std::min(years - 1, std::max(0, static_cast<int>(std::floor(r.t_years))));
+        const int k = std::min(years - 1, std::max(0, static_cast<int>(std::floor(r.t_years + tol))));
         ++y.replacements[k];
       }
+      BuildYearlyCost();
+    }
+
+    // The yearly cost columns (lifetime.h, LifetimeYearly). Only the
+    // adsorbents with mechanisms are replaced by the run; the others keep the
+    // estimator's static replacement charge.
+    void BuildYearlyCost() {
+      LifetimeYearly& y = res.yearly;
+      const UserData& d = sim.Data();
+      const CostEstimator& ce = d.cost_estimator;
+      // An adsorbent is replaced only when the rule can replace it.
+      const std::vector<std::size_t> replaced =
+          rule == LifetimeReplacementRule::None ? std::vector<std::size_t>{} : degrading_ids;
+      const CostEstimator::LifetimeCostBasis basis = ce.CalculateLifetimeCostBasis(d.bed, d.adsorbent_directory, replaced);
+      ComputeLifetimeCost(y, res.components, basis, ce.discount_rate);
     }
 
     void BuildKpis() {
@@ -842,11 +910,19 @@ namespace adsim {
         k[c + ".energy_per_kg_life"] = e_kg;
         k[c + ".thermal_per_kg_life"] = th_kg;
         k[c + ".product_kg"] = product;
+        const auto& cum = res.yearly.cost_per_kg_cumulative[c];
+        const auto& cum_u = res.yearly.cost_per_kg_cumulative_undiscounted[c];
+        const double cost_kg = cum.empty() ? nan : cum.back();
+        const double cost_kg_u = cum_u.empty() ? nan : cum_u.back();
+        k[c + ".cost_per_kg_life"] = cost_kg;
+        k[c + ".cost_per_kg_life_undiscounted"] = cost_kg_u;
         if (first) {
           k["productivity_life"] = prod_life;
           k["energy_per_kg_life"] = e_kg;
           k["thermal_per_kg_life"] = th_kg;
           k["product_kg"] = product;
+          k["cost_per_kg_life"] = cost_kg;
+          k["cost_per_kg_life_undiscounted"] = cost_kg_u;
           first = false;
         }
       }
@@ -855,6 +931,8 @@ namespace adsim {
         k["energy_per_kg_life"] = nan;
         k["thermal_per_kg_life"] = nan;
         k["product_kg"] = nan;
+        k["cost_per_kg_life"] = nan;
+        k["cost_per_kg_life_undiscounted"] = nan;
       }
       const double n_rep = static_cast<double>(res.replacements.size());
       k["replacements"] = n_rep;
@@ -880,6 +958,7 @@ namespace adsim {
           degrading_mass = 0.0;
           std::set<std::size_t> ids;
           for (const auto& tr : p.loss.targets) ids.insert(tr.adsorbent);
+          degrading_ids.assign(ids.begin(), ids.end());
           for (std::size_t id : ids)
             for (const auto& tr : p.loss.targets)
               if (tr.adsorbent == id) {

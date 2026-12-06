@@ -73,6 +73,10 @@ namespace adsim {
     // KPIRecord::reaction_kpis only, absent from the others' as_dict and from
     // a kpis.csv without reactions.
     bool reaction = false;
+    // A lifetime KPI (solver/lifetime.h): a key of LifetimeResult::kpis,
+    // defined only after a lifetime run; not a KPIRecord field and not in a
+    // per-cycle table.
+    bool lifetime = false;
     // Which way is better: "higher" (purity, recovery, productivity, yield),
     // "lower" (energy per product, adsorbent use) or "none" (no preferred
     // direction: positions, times, balance terms). A diagnostic twin has the
@@ -83,7 +87,7 @@ namespace adsim {
 
   // Every KPI, the per-cycle scalars first, in sensitivity::KPINames() order,
   // then the per-step lists, then the reaction KPIs (reaction = true), then
-  // the diagnostics (diagnostic = true; the quadrature values and mole
+  // the lifetime KPIs (lifetime = true), then the diagnostics (diagnostic = true; the quadrature values and mole
   // balance errors of KPIRecord).
   const std::vector<KpiDefinition>& KpiDefinitions();
   std::string KpiManifest(const ManifestOptions& options = {});

@@ -57,7 +57,8 @@ def test_deck_view_schema_names_the_kinds():
 
 def test_kpi_manifest_matches_kpi_records():
     kpis = sk.kpi_manifest()
-    scalar = [k["key"] for k in kpis if not k["per_step"] and not k["diagnostic"] and not k["reaction"]]
+    scalar = [k["key"] for k in kpis if not k["per_step"] and not k["diagnostic"] and not k["reaction"]
+              and not k["lifetime"]]
     reaction = ["conversion", "selectivity", "reaction_yield", "space_time_yield", "peak_temperature"]
     assert scalar + reaction == list(sk.sensitivity.kpi_names())
     # Reported KPIs first, then the diagnostics.
@@ -65,7 +66,7 @@ def test_kpi_manifest_matches_kpi_records():
     assert flags == sorted(flags)
     record_fields = {f for f in dir(sk.KPIRecord) if not f.startswith("_")}
     for k in kpis:
-        assert k["key"] in record_fields, k["key"]
+        assert k["lifetime"] or k["key"] in record_fields, k["key"]
         assert sk.check_unit(k["unit"])["ok"], k["unit"]
     # The CLI's columns come from the manifest; kpis.csv keeps its headers.
     assert [f for f, _ in cli.KPI_CSV_FIELDS] == scalar
@@ -194,7 +195,8 @@ def test_component_aliases_come_from_the_component_manifest():
 
 def test_python_keeps_no_copy_of_the_manifests():
     # The CLI's KPI columns and the sensitivity outputs are the manifest's, in its order.
-    scalar = [k["key"] for k in sk.kpi_manifest() if not k["per_step"] and not k["diagnostic"] and not k["reaction"]]
+    scalar = [k["key"] for k in sk.kpi_manifest() if not k["per_step"] and not k["diagnostic"] and not k["reaction"]
+              and not k["lifetime"]]
     assert [f for f, _ in cli.KPI_CSV_FIELDS] == scalar
     from skarstrom import model
     assert not hasattr(model, "_COMPONENT_ALIASES")

@@ -61,6 +61,10 @@ namespace adsim {
     BV10,
     BV50,
     CARBON_USE_RATE,
+    // Lifetime KPIs (solver/lifetime.h, LifetimeResult::kpis): defined only
+    // after a lifetime run; a single run does not report them (NaN).
+    COST_PER_KG_LIFE,
+    COST_PER_KG_LIFE_UNDISCOUNTED,
     // Aliases last: an enumerator after them would take the alias's value + 1.
     ELECTRICAL_ENERGY = ENERGY_CONSUMPTION
   };
@@ -83,8 +87,15 @@ namespace adsim {
     "Bed volumes treated",
     "Bed volumes to 10 % breakthrough",
     "Bed volumes to 50 % breakthrough",
-    "Carbon use rate"
+    "Carbon use rate",
+    "Lifetime cost",
+    "Lifetime cost (undiscounted)"
   };
+
+  // True for the lifetime KPI types (defined only after a lifetime run).
+  inline constexpr bool IsLifetimeKPIType(KPIType type) {
+    return type == KPIType::COST_PER_KG_LIFE || type == KPIType::COST_PER_KG_LIFE_UNDISCOUNTED;
+  }
 
   // True for the KPI types a step reference carries (END_PRESSURE_*).
   inline constexpr bool IsStepKPIType(KPIType type) {
@@ -102,6 +113,8 @@ namespace adsim {
       case KPIType::ENERGY_CONSUMPTION: return "[J/kg]";
       case KPIType::PRODUCTION_RATE: return "[mol/s]";
       case KPIType::LCOC: return "[£/kg]";
+      case KPIType::COST_PER_KG_LIFE: return "[£/kg]";
+      case KPIType::COST_PER_KG_LIFE_UNDISCOUNTED: return "[£/kg]";
       case KPIType::THERMAL_ENERGY: return "[J/kg]";
       case KPIType::COOLING_DUTY: return "[J/kg]";
       case KPIType::CARBON_USE_RATE: return "[kg/m3]";

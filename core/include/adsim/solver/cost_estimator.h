@@ -1,6 +1,7 @@
 #pragma once
 
 // STL includes
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <numbers>
@@ -496,19 +497,8 @@ namespace adsim {
 
       const int n_units = vessel_count * train_count;
 
-      // ---- CAPEX [£] ----
-      const double adsorbent_capex   = CalculateAdsorbentFillCost(bed, dir) * n_units;
-      const double vessel_capex      = vessel_cost_.CalculateCost(bed) * n_units;
-      const double compressor_capex  = compressors_.CalculateCost() * train_count;
-      const double vacuum_pump_capex = vacuum_pumps_.CalculateCost() * train_count;
-      const double pipework_capex    = pipework_cost_.CalculatePipeworkCost();
-      const double valve_capex       = valve_cost_.CalculateCost();
-      const double hex_capex         = heat_exchanger_cost_.CalculateCost();
-
-      const double total_capex = adsorbent_capex + vessel_capex + compressor_capex
-                               + vacuum_pump_capex + pipework_capex + valve_capex + hex_capex;
-
-      // ---- Annualized CAPEX [£/year] ----
+      // ---- CAPEX [£] and annualized CAPEX [£/year] ----
+      const double total_capex  = CalculateTotalCapex(bed, dir);
       const double annual_capex = total_capex * CalculateCRF();
 
       // ---- Annual production [kg/year] ----
@@ -528,18 +518,77 @@ namespace adsim {
       const double annual_electricity        = specific_energy_kWh * electricity_cost_per_kWh
                                              * annual_production_kg;                       // [£/year]
 
-      const double annual_maintenance = maintenance_fraction * total_capex;
-      const double annual_overhead    = overhead_fraction    * total_capex;
-
       const double total_annual_opex = annual_adsorbent_replacement
                                      + annual_electricity
-                                     + annual_maintenance
-                                     + annual_overhead
-                                     + labour_cost_per_year;
+                                     + CalculateFixedAnnualOpex(total_capex);
 
       // ---- LCOC [£/kg] ----
       const double lcoc = KPIRatio(annual_capex + total_annual_opex, annual_production_kg, ok);
       return KPIResult(lcoc, ok, defined);
+    }
+
+    // Total CAPEX of the plant [£]: the first adsorbent fill, the vessels,
+    // compressors, vacuum pumps, pipework, valves and heat exchanger.
+    double CalculateTotalCapex(const Bed& bed, const AdsorbentDirectory& dir) const {
+      const int n_units = vessel_count * train_count;
+      return CalculateAdsorbentFillCost(bed, dir) * n_units
+           + vessel_cost_.CalculateCost(bed) * n_units
+           + compressors_.CalculateCost() * train_count
+           + vacuum_pumps_.CalculateCost() * train_count
+           + pipework_cost_.CalculatePipeworkCost()
+           + valve_cost_.CalculateCost()
+           + heat_exchanger_cost_.CalculateCost();
+    }
+
+    // The OPEX that does not depend on production [£/year]: maintenance and
+    // overhead (fractions of the total CAPEX) and labour.
+    double CalculateFixedAnnualOpex(double total_capex) const {
+      return maintenance_fraction * total_capex + overhead_fraction * total_capex + labour_cost_per_year;
+    }
+
+    // Capital Recovery Factor: i(1+i)^n / ((1+i)^n - 1), n = plant_life_years
+    // (1/n when i = 0).
+    double CalculateCRF() const {
+      const double i      = discount_rate;
+      if (i == 0.0) return plant_life_years > 0.0 ? 1.0 / plant_life_years : 0.0;
+      const double factor = std::pow(1.0 + i, plant_life_years);
+      return (i * factor) / (factor - 1.0);
+    }
+
+    // The cost basis of a lifetime run (adsim/solver/lifetime.h), whose
+    // production and energy come year by year from the run instead of from
+    // one cycle. For the whole plant (vessel_count x train_count units):
+    //   annual_fixed        [£/year]  annualised CAPEX (first fill included) +
+    //                                 maintenance + overhead + labour + the
+    //                                 static replacement charge of the
+    //                                 adsorbents the run does not replace;
+    //   fill_cost           [£]       one fill of the adsorbents the run
+    //                                 replaces (charged at each replacement);
+    //   electricity_per_J   [£/J]     per joule of one column's electrical
+    //                                 energy (the unit count included);
+    //   units               [-]       product per column x units = plant product.
+    // The heat supplied is not priced (as in CalculateCost).
+    struct LifetimeCostBasis {
+      double annual_fixed = 0.0;
+      double fill_cost = 0.0;
+      double electricity_per_J = 0.0;
+      int units = 1;
+    };
+
+    LifetimeCostBasis CalculateLifetimeCostBasis(const Bed& bed, const AdsorbentDirectory& dir,
+                                                 const std::vector<AdsorbentID>& replaced) const {
+      LifetimeCostBasis b;
+      b.units = vessel_count * train_count;
+      const double total_capex = CalculateTotalCapex(bed, dir);
+      const double fill_all = CalculateAdsorbentFillCost(bed, dir);
+      const double fill_replaced = CalculateAdsorbentFillCost(bed, dir, &replaced);
+      const double static_replacement =
+          adsorbent_replacement_years > 0.0 ? (fill_all - fill_replaced) / adsorbent_replacement_years : 0.0;
+      b.annual_fixed = total_capex * CalculateCRF() + CalculateFixedAnnualOpex(total_capex) +
+                       static_replacement * b.units;
+      b.fill_cost = fill_replaced * b.units;
+      b.electricity_per_J = electricity_cost_per_kWh / 3.6e6 * b.units;
+      return b;
     }
 
     // Cost of a single adsorbent fill across all layers [£]. Prices are keyed
@@ -547,12 +596,15 @@ namespace adsim {
     // mass fraction (GetAdsorbentBulkDensities sums to the layer bulk density)
     // and priced at that adsorbent's cost. An adsorbent with no price entry
     // contributes 0.
-    double CalculateAdsorbentFillCost(const Bed& bed, const AdsorbentDirectory& dir) const {
+    // With `only`, the adsorbents in that list only.
+    double CalculateAdsorbentFillCost(const Bed& bed, const AdsorbentDirectory& dir,
+                                      const std::vector<AdsorbentID>* only = nullptr) const {
       double cost = 0.0;
       const double area = bed.GetArea();
       for (const auto& layer : bed.layers_.layers_) {
         const double volume = layer.domain_.length * area; // [m3 bed]
         for (const auto& [ads_id, bulk_density] : layer.GetAdsorbentBulkDensities(dir)) {
+          if (only && std::find(only->begin(), only->end(), ads_id) == only->end()) continue;
           auto it = adsorbent_cost_per_kg.find(ads_id);
           if (it != adsorbent_cost_per_kg.end()) {
             cost += volume * bulk_density * it->second; // [kg] * [£/kg]
@@ -584,13 +636,6 @@ namespace adsim {
          cereal::make_nvp("maintenance_fraction", maintenance_fraction),
          cereal::make_nvp("overhead_fraction", overhead_fraction),
          cereal::make_nvp("labour_cost_per_year", labour_cost_per_year));
-    }
-
-    // Capital Recovery Factor: i(1+i)^n / ((1+i)^n - 1)
-    double CalculateCRF() const {
-      const double i      = discount_rate;
-      const double factor = std::pow(1.0 + i, plant_life_years);
-      return (i * factor) / (factor - 1.0);
     }
 
     // Annual adsorbent replacement cost [£/year]

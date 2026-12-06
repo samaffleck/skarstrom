@@ -322,6 +322,11 @@ namespace adsim {
       if (type == KPIType::LCOC) {
         throw std::invalid_argument("the levelised cost (LCOC) is not available to OptimizeSimulation");
       }
+      if (IsLifetimeKPIType(type)) {
+        throw std::invalid_argument(std::string("the lifetime KPI '") +
+                                    std::string(kKPITypeList[static_cast<int>(type)]) +
+                                    "' needs a lifetime run and is not available to OptimizeSimulation");
+      }
       if (IsStepReference(component) != IsStepKPIType(type)) {
         throw std::invalid_argument(IsStepReference(component)
                                         ? "'" + component + "' is a step: its terms take a step-end pressure KPI"
