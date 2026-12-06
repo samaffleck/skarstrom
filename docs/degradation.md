@@ -392,3 +392,106 @@ The results at the CSS (5 cycles, about 1 s for each run) and of the lifetime ru
 At 85 °C the oxidation peaks at the first air contact. The bed is then still at about 85 °C: the rate, 1.52 × 10⁻⁶ 1/s, is near the paper's 1.45 × 10⁻⁶ 1/s for a fresh sorbent at 85 °C. The bed is slightly hotter than 85 °C because it warms as it is pressurised and takes up CO₂. The feed cools the bed within about 15 minutes, and 40 % of the loss of the cycle falls in that short period (the paper reports about 40 % right after cooling). The rest is the slow oxidation at the feed temperature over the long adsorption step. That part does not change with the cooling end temperature.
 
 At 47 °C the peak rate is an order of magnitude lower, and the loss per cycle falls by a third. The cost of the cooler cycle is a longer cooling step, 3.5 times the cooling duty, and 3 % less productivity with a fresh sorbent. The heat supplied does not change, because the long adsorption step brings the bed back to the feed temperature in both cases. Over the life, the cooler cycle keeps more capacity: at replacement the bed has 0.70 of its CO₂ capacity, against 0.57. Thus it makes 4 % more CO₂ per kg of sorbent for 6.5 % less heat per kg. `core/test/integration/test_dac_tvsa_degradation.cpp` checks these orderings.
+
+### Cost and net CO₂ removal over the life
+
+!!! note "New in 0.20"
+    The cost and net-removal part of the worked example, and `with_economics()` and `--lifetime` in `examples/illustrative_dac_tvsa_degradation.py`.
+
+A cooler air contact keeps the sorbent longer, but it costs cycle time and cooling. Does it make the captured CO₂ cheaper, and does it remove more CO₂ net of the emissions it causes? The [lifetime cost](#lifetime-cost) and the lifetime [net CO₂ removal cost](performance-metrics.md#emissions-and-net-co2-removal) (NCRC) answer this. The deck carries no sorbent price and no emission factors (the engine ships no factor values), so the example sets them. The values are those of Snackers et al. ([doi:10.1039/d6su00583g](https://doi.org/10.1039/d6su00583g), CC-BY 4.0) as [A worked set of factors](performance-metrics.md#a-worked-set-of-factors) cites them, where the paper gives them, and stated assumptions where it does not:
+
+| Setting | Value | Source |
+|---|---|---|
+| `cost.adsorbent[1].cost_per_kg` | 7.42 per kg | paper |
+| `cost.discount_rate` | 0.07 | paper |
+| `cost.plant_life_years` | 20 | paper |
+| `cost.electricity_cost_per_kWh` | 0.075 (75 per MWh) | paper |
+| `emissions.electricity` | 0.2 kg CO₂e/kWh | paper |
+| `emissions.adsorbent[1]` | 3.48 + 1.38 = 4.86 kg CO₂e/kg | paper (production + end of life) |
+| `emissions.construction` | 6 kg CO₂e/t × 4 kt/year × 20 years = 480 t CO₂e | paper (the factor and the 4 kt/year plant) |
+| `emissions.heat` | 0.2 / 2.5 = 0.08 kg CO₂e/kWh | assumption: a heat pump with a COP of 2.5 (the paper's main text gives no COP) |
+| `emissions.cooling` | 0.2 / 10 = 0.02 kg CO₂e/kWh | assumption: a dry cooler whose fans use 1 kWh per 10 kWh removed |
+| `cost.vessel_count` | 1 300 000 | assumption: the plant is copies of the 5 cm column, about 4 kt/year at 85 °C (3.1 kg per column per year) |
+| `cost.adsorbent_replacement_years` | 1 | assumption: a new fill every year, as in the lifetime run above |
+| `emissions.transport_storage` | unset (excluded) | the compression is not modelled |
+
+The other cost data (the vessels, a compressor and a vacuum pump, labour) are the deck's round numbers. The lifetime cost does not price the heat ([Lifetime cost](#lifetime-cost)), but the NCRC counts its emissions. The currency is the deck's; with the paper's prices read it as €.
+
+The deck has a registry path for the sorbent price only when it has a price entry, so the block adds the entry in the deck JSON. The script does the same in `with_economics(sim)`, and `python examples/illustrative_dac_tvsa_degradation.py --lifetime` prints the numbers below.
+
+<!-- long: two lifetime runs of 20 years (~30 s) -->
+```python
+import json
+
+def with_economics(sim):
+    deck = json.loads(sim.to_json())
+    deck["simulation"]["Cost_Estimator"]["adsorbent_cost_per_kg"] = [{"key": 1, "value": 7.42}]   # per kg
+    dac = skarstrom.Simulation(json.dumps(deck))
+    dac.update({"cost.plant_life_years": 20, "cost.discount_rate": 0.07, "cost.electricity_cost_per_kWh": 0.075,
+                "cost.adsorbent_replacement_years": 1, "cost.vessel_count": 1_300_000,
+                "lifetime.max_activity_change": 0.05})
+    dac.emissions.electricity = 0.2                 # kg CO2e/kWh
+    dac.emissions.heat = 0.2 / 2.5                  # heat pump, COP 2.5 (assumed)
+    dac.emissions.cooling = 0.2 / 10                # dry cooler, COP 10 (assumed)
+    dac.emissions.construction = 6e-3 * 4e6 * 20    # kg CO2e: 6 kg/t, 4 kt/year, 20 years
+    dac["emissions.adsorbent[1]"] = 3.48 + 1.38     # kg CO2e/kg sorbent
+    return dac
+
+lives = {}
+for t_end in (85, 47):
+    dac = with_economics(skarstrom.examples.Illustrative_DAC_TVSA_Degradation.load())
+    dac["variable[T_cool_end]"] = u.Quantity(t_end, "degC")
+    dac.run()
+    k = dac.kpis()[-1]                              # the fresh sorbent (static rule: a fill a year)
+    print(t_end, k.net_removal_efficiency, k.ncrc)
+    lives[t_end] = life = dac.run_lifetime("interval")
+    print(t_end, {n: life.kpis[n] for n in ("cost_per_kg_life", "cost_per_kg_life_undiscounted",
+                                            "net_removal_efficiency_life", "ncrc_life", "ncrc_life_undiscounted")})
+```
+
+The cumulative series by year ([Lifetime cost](#lifetime-cost)):
+
+<!-- long: uses the lifetime runs above -->
+```python
+import pandas as pd
+print(pd.DataFrame({f"{t} C": life.yearly["ncrc_cumulative_undiscounted"] for t, life in lives.items()}))
+```
+
+| | 85 °C | 47 °C |
+|---|---|---|
+| Fresh sorbent: `net_removal_efficiency` / `ncrc` | 0.567 / 2.81 per kg | 0.547 / 3.01 per kg |
+| `cost_per_kg_life` (discounted) | 1.964 per kg | 1.898 per kg (−3.4 %) |
+| `cost_per_kg_life_undiscounted` | 1.981 per kg | 1.908 per kg (−3.7 %) |
+| `net_removal_efficiency_life` | 0.477 | 0.474 |
+| `ncrc_life` (discounted) | 4.18 per kg | 4.09 per kg (−2.2 %) |
+| `ncrc_life_undiscounted` | 4.15 per kg | 4.02 per kg (−3.2 %) |
+
+| Year | 1 | 2 | 5 | 6 | 10 | 15 | 20 |
+|---|---|---|---|---|---|---|---|
+| `cost_per_kg_cumulative`, 85 °C | 1.58 | 1.78 | 1.91 | 1.92 | 1.95 | 1.96 | 1.96 |
+| `cost_per_kg_cumulative`, 47 °C | 1.50 | 1.70 | 1.82 | 1.89 | 1.89 | 1.90 | 1.90 |
+| `ncrc_cumulative_undiscounted`, 85 °C | 4.35 | 4.24 | 4.18 | 4.17 | 4.16 | 4.16 | 4.15 |
+| `ncrc_cumulative_undiscounted`, 47 °C | 3.97 | 3.91 | 3.89 | 4.44 | 4.19 | 4.08 | 4.02 |
+
+With a fresh sorbent, the static view, the hot cycle removes CO₂ more cheaply: its cycle is shorter, it needs less cooling, and its net removal efficiency is higher. Over the life the order turns. The cooler cycle keeps more capacity ([above](#worked-example-cooling-before-air-contact)), so the same plant and the same fills capture 5 % more CO₂. It is 3–4 % cheaper per kg captured and 2–3 % cheaper per kg removed. The net removal efficiency over the life is almost the same in the two cases: the cooler cycle's extra cooling emissions cancel the gain of its slower sorbent use per kg. Over the life about half of the CO₂ captured is lost to emissions: the yearly fills (about 0.28 kg CO₂e per kg captured, as this cycle captures only about 18 kg of CO₂ per kg of sorbent each year), the heat (about 0.17 kg/kg) and the vacuum pump (about 0.05 kg/kg). The cumulative cost rises with the years because the sorbent ages, from a first year with a fresh fill and no purchase. The cumulative NCRC falls because the year-0 emissions (the plant and the first fill) are spread over more product.
+
+The 47 °C run buys one fill more than the 85 °C run (20 against 19). Its lives are a whole number of cycles, slightly shorter than a year, so the replacements drift earlier and the last one starts 2 days before the end of the horizon. The same drift puts two replacements in year 6, which is the jump of its cumulative NCRC. The extra fill counts against the cooler cycle (about 1 % of its undiscounted cost and 3 % of its net removal), so the order holds. `DacTvsaDegradationSlow.CoolerCycleRemovesCo2MoreCheaplyOverTheLife` in `core/test/integration/test_dac_tvsa_degradation.cpp` checks these orderings.
+
+#### The degradation-aware optimum
+
+A lifetime KPI can be the objective of the optimiser ([Lifetime objectives](parameterisation.md#lifetime-objectives)). This search finds the cooling end temperature with the lowest lifetime NCRC:
+
+<!-- long: eight lifetime runs of 20 years (~2 min) -->
+```python
+from skarstrom import optimisation as opt
+
+dac = with_economics(skarstrom.examples.Illustrative_DAC_TVSA_Degradation.load())
+result = opt.optimise(dac, {"variable[T_cool_end]": (313.15, 363.15)},   # 40-90 C, in K
+                      objectives=[opt.minimise("CarbonDioxide", "ncrc_life")],
+                      lifetime={"replacement": "interval"}, evaluations=8)
+print(result.x, result.cost)
+```
+
+The slow test `core/test/integration/test_dac_tvsa_lifetime_optimisation.cpp` does this search for `cost_per_kg_life` on the deck with a shorter life (2.5 years, a fill each year at 50 per kg, one column). With ageing, the optimum is 56.5 °C. Without ageing (the mechanism's pre-exponential factor set to 0), it is 89.5 °C, the hot bound: then only the cycle time counts. The search above gives the same picture for the NCRC over 20 years: 65 °C with ageing (3.88 per kg in 8 runs) and the hot bound without (2.76 per kg). Its objective has steps of a few per cent where the number of fills in the horizon changes (19 or 20, the drift above), so read the position of the optimum as a range, about 50–70 °C, not a point.
+
+Snackers et al. found a degradation-aware optimum of 46.8 °C, and the optimisation that included the degradation lowered the cumulative-average cost by 11 %. The direction is the same here: ageing moves the best cooling end temperature well below the hot end. The numbers are not comparable. The process model differs (no humidity, a round-number exchanger and rate constant, a dry-air pressurisation step), and the deck's cost model is not the paper's (no priced heat or cooling, round-number equipment). The comparison is qualitative.
