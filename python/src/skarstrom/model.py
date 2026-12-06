@@ -1606,13 +1606,13 @@ class CostData(_Node):
     discount_rate = Real()
     """Discount rate [-]."""
     electricity_cost_per_kWh = Real()
-    """Electricity cost per kWh [GBP]."""
+    """Electricity cost per kWh [currency]."""
     maintenance_fraction = Real()
     """Maintenance cost per year as a fraction of the CAPEX [-]."""
     overhead_fraction = Real()
     """Overhead cost per year as a fraction of the CAPEX [-]."""
     labour_cost_per_year = Real()
-    """Labour cost per year [GBP]."""
+    """Labour cost per year [currency]."""
     adsorbent_replacement_years = Real()
     """Years between full adsorbent replacements [-]."""
 
@@ -2946,7 +2946,7 @@ class LifetimeResult:
       ``energy_per_kg_life`` and ``thermal_per_kg_life`` [J/kg],
       ``product_kg``, ``sorbent_used_kg``, ``replacements``,
       ``mean_capacity_at_replacement``, the lifetime cost ``cost_per_kg_life``
-      (discounted levelised) and ``cost_per_kg_life_undiscounted`` [GBP/kg];
+      (discounted levelised) and ``cost_per_kg_life_undiscounted`` [currency/kg];
       ``"<component>.<name>"`` per tracked component; NaN when undefined).
 
     DataFrames (need pandas): ``activity`` (rows: the epoch boundaries in
@@ -3019,9 +3019,9 @@ class LifetimeResult:
     def yearly(self):
         """One row per year of operation: ``operating_years``, per tracked
         component ``product_kg``, ``electrical_J``, ``thermal_J``, the plant
-        ``cost`` of the year [GBP] and the cumulative cost per kg over years
+        ``cost`` of the year [currency] and the cumulative cost per kg over years
         1..y, ``cost_per_kg_cumulative`` (discounted) and
-        ``cost_per_kg_cumulative_undiscounted`` [GBP/kg] (columns ``"<name>"``
+        ``cost_per_kg_cumulative_undiscounted`` [currency/kg] (columns ``"<name>"``
         for the first component and ``"<component>.<name>"``),
         ``replacements`` and the time-weighted bed-mean activity per target
         (``"activity:<target>"``)."""

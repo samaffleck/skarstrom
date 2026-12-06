@@ -138,15 +138,15 @@ namespace adsim {
          "Moles of the component the reactions made in the bed over the cycle (negative when consumed).", true,
          false, false, true},
         // Lifetime KPIs (LifetimeResult::kpis): defined only after a lifetime run.
-        {"cost_per_kg_life", "Lifetime cost per kg", "lifetime cost", "GBP/kg", "cost",
+        {"cost_per_kg_life", "Lifetime cost per kg", "lifetime cost", "1/kg", "cost",
          "Discounted levelised cost over the lifetime run: the yearly plant cost (annualised CAPEX, fixed OPEX, "
          "electricity and the sorbent fills bought that year) and product, each discounted at cost.discount_rate, "
-         "summed over the plant life, cost over product. NaN without a lifetime run or product.",
+         "summed over the plant life, cost over product, in the deck's currency per kg. NaN without a lifetime run or product.",
          true, false, false, false, true},
         {"cost_per_kg_life_undiscounted", "Lifetime cost per kg (undiscounted)", "lifetime cost (undisc.)",
-         "GBP/kg", "cost",
+         "1/kg", "cost",
          "Total plant cost over total product of the lifetime run, not discounted (the cumulative-average cost "
-         "at the end of the plant life). NaN without a lifetime run or product.",
+         "at the end of the plant life), in the deck's currency per kg. NaN without a lifetime run or product.",
          true, false, false, false, true},
         // Diagnostics: the same KPIs from the trapezoid over the logged samples, and the cycle mole balance.
         {"trapezoid_purity", "Purity (trapezoid)", "purity (trap.)", "mol/mol", "purity",
@@ -328,6 +328,9 @@ namespace adsim {
         {"inverse_temperature", "Inverse temperature", "1/K", {0, 0, 0, -1, 0}, {"1/K"}},
         {"inverse_length", "Inverse length", "1/m", {-1, 0, 0, 0, 0}, {"1/m", "1/cm", "1/mm"}},
         {"inverse_area", "Inverse area", "1/m2", {-2, 0, 0, 0, 0}, {"1/m2", "1/cm2", "1/in2"}},
+        // Cost per mass (the lifetime cost KPIs): money is a scale, not a
+        // dimension, so the unit is 1/kg in the deck's currency.
+        {"specific_cost", "Cost per mass", "1/kg", {0, -1, 0, 0, 0}, {"1/kg"}},
         {"surface_concentration", "Surface concentration", "mol/m2", {-2, 0, 0, 0, 1}, {"mol/m2", "umol/m2"}},
         {"adsorption_rate", "Adsorption rate", "mol/(kg-s)", {0, -1, -1, 0, 1},
          {"mol/(kg-s)", "mmol/(g-s)", "mol/(kg-min)", "mol/(kg-h)"}},

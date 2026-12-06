@@ -238,8 +238,8 @@ The lifetime KPIs are ratios of totals; the per-cycle product and energy of an e
 | `sorbent_used_kg` | kg | the first fill plus the degrading adsorbents of every replacement |
 | `replacements` | – | replacements within the horizon |
 | `mean_capacity_at_replacement` | – | mean over the replacements of the lowest bed-mean activity of the fill taken out (`NaN` without one) |
-| `cost_per_kg_life` | GBP/kg | discounted levelised cost over the plant life ([Lifetime cost](#lifetime-cost)) |
-| `cost_per_kg_life_undiscounted` | GBP/kg | total cost / total product over the plant life |
+| `cost_per_kg_life` | 1/kg (currency per kg) | discounted levelised cost over the plant life ([Lifetime cost](#lifetime-cost)) |
+| `cost_per_kg_life_undiscounted` | 1/kg (currency per kg) | total cost / total product over the plant life |
 
 The first four and the two costs are given for the first tracked component, and as `"<component>.<name>"` for each.
 
@@ -257,7 +257,7 @@ From C++: `adsim::RunLifetime(sim, options)` (blocking) or the stepping class `a
 The static levelised cost (LCOC, the cost estimator) takes the production of one cycle and charges the sorbent replacement as a flat `fill cost / cost.adsorbent_replacement_years` each year. A lifetime run knows more: the production falls as the sorbent ages, and the fills are bought at real replacement events. The lifetime cost uses the run's own schedule. For each plant year $y$ (years of operation; an epoch that crosses a year boundary is split pro rata), for each tracked component:
 
 - $m_y$: the product of the plant in year $y$ (the `product_kg` column times `cost.vessel_count` × `cost.train_count`).
-- $C_y$: the plant cost of year $y$ [GBP]:
+- $C_y$: the plant cost of year $y$ [currency]:
     - the annualised CAPEX (the total CAPEX, with the first fill, times the capital recovery factor over `cost.plant_life_years` at `cost.discount_rate`), the maintenance, overhead and labour, as in the static estimator;
     - the electricity for the year's electrical energy (`electrical_J`) at `cost.electricity_cost_per_kWh`; the heat supplied is not priced, as in the static estimator;
     - the fills bought in year $y$: the fill cost of the replaced adsorbents for each replacement event in that year. The run replaces only adsorbents with degradation mechanisms (none with the `none` rule). An adsorbent without mechanisms keeps the static charge `fill cost / cost.adsorbent_replacement_years` per year.
@@ -276,7 +276,7 @@ With no degradation (constant production) both KPIs equal the static LCOC. Degra
 ```python
 sim["cost.plant_life_years"] = 2
 life = sim.run_lifetime()
-print(life.kpis["cost_per_kg_life"], life.kpis["cost_per_kg_life_undiscounted"])   # GBP/kg
+print(life.kpis["cost_per_kg_life"], life.kpis["cost_per_kg_life_undiscounted"])   # currency per kg
 print(life.yearly[["product_kg", "cost", "cost_per_kg_cumulative", "replacements"]])
 ```
 

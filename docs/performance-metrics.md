@@ -234,8 +234,8 @@ The units are those of the KPI manifest (`skarstrom.kpi_manifest()`, field `unit
 | `peak_temperature_position` | Peak temperature position | m |
 | `peak_temperature_time` | Peak temperature time | s |
 | `reaction_generation` | Reaction generation | mol |
-| `cost_per_kg_life` | Lifetime cost per kg (a lifetime run only; *New in 0.20.*) | GBP/kg |
-| `cost_per_kg_life_undiscounted` | Lifetime cost per kg, undiscounted (a lifetime run only; *New in 0.20.*) | GBP/kg |
+| `cost_per_kg_life` | Lifetime cost per kg (a lifetime run only; *New in 0.20.*) | 1/kg (currency per kg) |
+| `cost_per_kg_life_undiscounted` | Lifetime cost per kg, undiscounted (a lifetime run only; *New in 0.20.*) | 1/kg (currency per kg) |
 | `trapezoid_purity` | Purity (trapezoid) | mol/mol |
 | `trapezoid_recovery` | Recovery (trapezoid) | mol/mol |
 | `trapezoid_productivity_mass` | Productivity per adsorbent mass (trapezoid) | kg/(kg s) |
