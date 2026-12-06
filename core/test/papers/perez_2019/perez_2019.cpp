@@ -130,8 +130,26 @@ namespace adsim {
       return s;
     }
 
+    // The thermocouple traces of Figs. 6b / 7b cover the whole run. They are
+    // taken from the log after each step (CoupledSolver's progress callback),
+    // so the log keeps only the last cycle. Keeping every cycle in the log
+    // instead (max_cycles_to_keep 1000) took 12 GB for D1 and 6 GB for C1.
+    struct ThermocoupleTraces {
+      std::vector<std::pair<std::string, double>> probes{{"T1", 0.08}, {"T2", 0.15}, {"T3", 0.27}};  // name, z [m]
+      std::vector<validation::Series> T{3};  // [K], over the whole run
+
+      void Attach(CoupledSolver& solver, const UserData& data) {
+        solver.SetProgressCallback([this, &solver, &data](int cycle, int step, int, int) {
+          const auto& layer = data.bed.layers_.layers_.front();
+          for (size_t i = 0; i < probes.size(); ++i)
+            Append(T[i], validation::CellVariableAt(solver, VariableType::TEMPERATURE, probes[i].second,
+                                                    layer.domain_.length, layer.domain_.n_cells, cycle, step));
+        });
+      }
+    };
+
     void RecordPerezProfiles(const CoupledSolver& solver, const UserData& data, validation::CaseReport& report,
-                             const PerezProfileSpec& spec) {
+                             const PerezProfileSpec& spec, const ThermocoupleTraces& thermocouples) {
       using namespace validation;
       const EquationLog& log = solver.GetLog();
       const auto& cycles = log.sys_data.cycle_index_set_;
@@ -155,16 +173,13 @@ namespace adsim {
           .Simulated("Purity", purity)
           .Measured("Purity", LoadSeriesCsv(spec.dir + "a_CO2_purity_vs_cycle.csv"));
 
-      // (b) The thermocouples over the whole run (every cycle is logged).
+      // (b) The thermocouples over the whole run (recorded after each step).
       Panel tc_panel{spec.fig + "b: thermocouples", "Time [s]", "Temperature [°C]", {}, {}};
       double ss = 0.0;
       size_t npts = 0;
-      const std::vector<std::pair<std::string, double>> tcs = {{"T1", 0.08}, {"T2", 0.15}, {"T3", 0.27}};
-      for (const auto& [name, z] : tcs) {
-        Series T;
-        for (int c : cycles)
-          for (int st = 0; st < static_cast<int>(data.cycle.step_list_.size()); ++st)
-            Append(T, CellVariableAt(solver, VariableType::TEMPERATURE, z, L, n, c, st));
+      for (size_t i = 0; i < thermocouples.probes.size(); ++i) {
+        const auto& [name, z] = thermocouples.probes[i];
+        Series T = thermocouples.T[i];
         for (double& v : T.y) v -= 273.15;
         const Series exp = LoadSeriesCsv(spec.dir + "b_temperature_" + name + ".csv");
         size_t k = 0;
@@ -257,12 +272,14 @@ namespace adsim {
 
     void ValidatePerez(const std::string& id, double purity, double recovery,
                        const CoupledSolver* solver = nullptr, const UserData* data = nullptr,
-                       const PerezProfileSpec* profiles = nullptr) {
+                       const PerezProfileSpec* profiles = nullptr,
+                       const ThermocoupleTraces* thermocouples = nullptr) {
       if (EvacuationWeightOverridden()) return;
       using namespace validation;
       const auto& tol = kPerezTol.at(id);
       CaseReport report("perez_2019", id);
-      if (solver && data && profiles) RecordPerezProfiles(*solver, *data, report, *profiles);
+      if (solver && data && profiles && thermocouples)
+        RecordPerezProfiles(*solver, *data, report, *profiles, *thermocouples);
       report.CheckAbs("CO2 purity vs experiment", purity, Reference("perez_2019", id, "CO2_purity_exp"), tol.pu_exp);
       report.CheckAbs("CO2 recovery vs experiment", recovery, Reference("perez_2019", id, "CO2_recovery_exp"), tol.re_exp);
       report.CheckAbs("CO2 purity vs paper model", purity, Reference("perez_2019", id, "CO2_purity_model"), tol.pu_model);
@@ -1037,11 +1054,10 @@ namespace adsim {
 
     data.settings.max_step = 2.0;
 
-    // Keep every cycle in the log for the thermocouple histories of the
-    // figure (restored before the deck is saved).
-    const int kept_cycles = data.settings.max_cycles_to_keep_;
-    data.settings.max_cycles_to_keep_ = 1000;
+    // The thermocouple histories of the figure, over the whole run.
     CoupledSolver solver{data};
+    ThermocoupleTraces thermocouples;
+    thermocouples.Attach(solver, data);
 
     std::string error{};
     std::string msg{};
@@ -1085,13 +1101,12 @@ namespace adsim {
                 << " | CO2 purity = " << purity << " % (paper 96.1) | CO2 recovery = "
                 << recovery << " % (paper 86.8)\n" << std::endl;
       // Fig. 7c starts at the LPP donor part of the feed: Feed1(0), Feed2(1), Blowdown(2), Evacuation(3), Pressurisation(4).
-      ValidatePerez("ConfigD1", purity, recovery, &solver, &data, &kPerezD1Profiles);
+      ValidatePerez("ConfigD1", purity, recovery, &solver, &data, &kPerezD1Profiles, &thermocouples);
       PrintAttribution("ConfigD1", kpi, last_cycle + 1, purity, recovery);
       css_purity = purity; css_recovery = recovery; css_cycles = last_cycle + 1;
     }
 
     if (!EvacuationWeightOverridden()) {
-      data.settings.max_cycles_to_keep_ = kept_cycles;
       SaveResultsAsExample("Perez2019_D1", solver);
     }
     if (!EvacuationWeightOverridden()) {
@@ -1221,11 +1236,10 @@ namespace adsim {
 
     data.settings.max_step = 2.0;
 
-    // Keep every cycle in the log for the thermocouple histories of the
-    // figure (restored before the deck is saved).
-    const int kept_cycles = data.settings.max_cycles_to_keep_;
-    data.settings.max_cycles_to_keep_ = 1000;
+    // The thermocouple histories of the figure, over the whole run.
     CoupledSolver solver{data};
+    ThermocoupleTraces thermocouples;
+    thermocouples.Attach(solver, data);
 
     std::string error{};
     EXPECT_TRUE(data.PerformChecks(error)) << "System checks failed: " << error;
@@ -1262,12 +1276,11 @@ namespace adsim {
                 << " | CO2 purity = " << purity << " % (paper 83.4) | CO2 recovery = "
                 << recovery << " % (paper 68.2)\n" << std::endl;
       // Fig. 6c starts at the pressurisation: Pressurisation(3), Feed(0), Blowdown(1), Evacuation(2).
-      ValidatePerez("ConfigC1", purity, recovery, &solver, &data, &kPerezC1Profiles);
+      ValidatePerez("ConfigC1", purity, recovery, &solver, &data, &kPerezC1Profiles, &thermocouples);
       PrintAttribution("ConfigC1", kpi, last_cycle + 1, purity, recovery);
     }
 
     if (!EvacuationWeightOverridden()) {
-      data.settings.max_cycles_to_keep_ = kept_cycles;
       SaveResultsAsExample("Perez2019_C1", solver);
     }
   }
