@@ -160,12 +160,12 @@ def main(argv=None) -> int:
         c.run(sim, f"Illustrative DAC TVSA, cooling to {t_end:.0f} C", args.quiet)
         print(f"  {c.css_status(sim)}")
         c.print_kpis(sim)
-        d = sim.degradation()
-        s = d.summary.iloc[0]
-        print(f"  CO2 capacity lost per cycle {s.mean_loss:.3e}; peak rate {s.peak_rate:.3e} 1/s "
-              f"in {s.peak_step_name} at {s.peak_time:.0f} s from the cycle start")
-        for row in d.by_step.itertuples():
-            print(f"    {row.step_name:15s} {row.mean_loss:.3e} ({row.share:6.1%})")
+        t = sim.degradation().as_dict()["targets"][0]   # as_dict: no pandas needed
+        peak = t["peak"]
+        print(f"  CO2 capacity lost per cycle {t['mean_loss']:.3e}; peak rate {peak['rate']:.3e} 1/s "
+              f"in {peak['step_name']} at {peak['time']:.0f} s from the cycle start")
+        for row in t["by_step"]:
+            print(f"    {row['step_name']:15s} {row['mean_loss']:.3e} ({row['mean_loss'] / t['mean_loss']:6.1%})")
     return 0
 
 
