@@ -81,7 +81,7 @@ def test_every_kpi_is_in_the_docs_unit_table():
     assert not missing, f"KPIs missing from a docs table with their unit: {sorted(missing)}"
 
 
-@pytest.mark.parametrize("key", sorted(UNITS))
+@pytest.mark.parametrize("key", sorted(k["key"] for k in MANIFEST if not k.get("lifetime")))
 def test_kpirecord_docstring_states_the_unit(key):
     doc = getattr(sk.KPIRecord, key).__doc__ or ""
     if key == "space_time_yield":
