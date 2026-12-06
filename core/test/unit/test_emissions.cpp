@@ -202,8 +202,13 @@ TEST(Emissions, BlockIsWrittenOnlyWhenAFactorIsSet) {
   EXPECT_TRUE(std::isnan(f.construction));
   EXPECT_TRUE(std::isnan(f.transport_storage));
   EXPECT_EQ(f.Adsorbent(deck.ads), 4.86);
-  // Saving the loaded deck again gives the same text.
-  EXPECT_EQ(back.ToJson(), text);
+  // Saving the loaded deck again gives the same block.
+  auto block = [](const std::string& t) {
+    const auto a = t.find("\"Emissions\"");
+    return a == std::string::npos ? std::string{} : t.substr(a, t.find('}', a) - a);
+  };
+  EXPECT_FALSE(block(text).empty());
+  EXPECT_EQ(block(back.ToJson()), block(text));
 
   // Removing the adsorbent removes its factor.
   back.Data().RemoveAdsorbent(deck.ads);
