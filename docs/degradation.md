@@ -268,3 +268,92 @@ The deck stores them in a `Lifetime` block, written only when a value differs fr
 ```
 
 A deck with a `Lifetime` block cannot be loaded by an engine older than 0.20.
+
+## Worked example: cooling before air contact
+
+!!! note "New in 0.20"
+    The example deck `Illustrative_DAC_TVSA_Degradation` and its script `examples/illustrative_dac_tvsa_degradation.py`.
+
+An amine sorbent oxidises fastest where hot sorbent meets oxygen. In a temperature-vacuum swing cycle for direct air capture (DAC) this happens when air is let back into the bed after desorption. Snackers et al. ([doi:10.1039/d6su00583g](https://doi.org/10.1039/d6su00583g)) show that the cooling end temperature, the bed temperature at which air is let in again, controls much of the loss. The example deck `Illustrative_DAC_TVSA_Degradation` shows this effect qualitatively. It is **not a reproduction** of the paper: the flow, the bed, the exchanger and the CO₂ rate constant are round numbers for the example, and the feed is dry.
+
+The deck uses the library adsorbent Lewatit VP OC 1065 with its oxidative mechanism ([above](#worked-case-oxidation-of-an-amine-sorbent): first order in O₂ and in the CO₂ activity). The bed is 5 cm long with 10 cells, as in the paper. The cycle follows the paper's steps:
+
+| Step | Time | Ends | Oxygen |
+|---|---|---|---|
+| Pressurisation | 1 min | bottom: dry air (21 % O₂, 400 ppm CO₂, N₂) to 1.01325 bar; top closed | the first air contact |
+| Adsorption | 5.63 h | bottom: air at 0.05 m/s; top: 1.01325 bar | yes |
+| Blowdown | 2 min | bottom: vacuum pump to 0.01 bar; top closed | no |
+| Heating | 250 s | bottom: 0.01 bar (product); 100 °C medium in a jacket and an internal exchanger | no |
+| Desorption | 4.84 h | as heating | no |
+| Cooling | `(T_des - T_cool_end) / cool_rate + t_cool_hold` | both closed; the medium ramps from 100 °C to `T_cool_end` at `cool_rate` (0.02 K/s), then holds for `t_cool_hold` (5 min) | no |
+
+Two differences from the paper:
+
+- The engine has no step that ends on a temperature. The cooling step therefore ramps the medium down to the cooling end temperature, and its time is a formula of the deck variables. Thus a lower `T_cool_end` also costs cycle time.
+- The paper lets air in directly at the start of adsorption. The bed is at 0.01 bar after cooling, so the deck adds a short pressurisation step with air before adsorption, as the other DAC TVSA examples do.
+
+Set the cooling end temperature through its variable, then read the per-cycle result ([Performance Metrics](performance-metrics.md#sorbent-degradation-per-cycle)):
+
+```python
+import skarstrom
+from skarstrom import ureg as u
+
+rows = {}
+for t_end in (85, 47):
+    dac = skarstrom.examples.Illustrative_DAC_TVSA_Degradation.load()
+    dac["variable[T_cool_end]"] = u.Quantity(t_end, "degC")
+    result = dac.run()                      # to the CSS (5 cycles)
+    print(result.status, result.healthy)
+    d = dac.degradation()
+    k = dac.kpis()[-1]
+    rows[t_end] = (d.summary.mean_loss[0], d.summary.peak_rate[0], d.summary.peak_step_name[0],
+                   k.productivity_mass, k.thermal_energy, k.cooling_duty)
+    print(d.by_step[["step_name", "mean_loss", "share"]])
+print(rows)
+skarstrom.examples.Illustrative_DAC_TVSA_Degradation.copy_to("dac_tvsa.json")
+```
+
+The lifetime run advances the activity over the plant life ([Lifetime runs](#lifetime-runs)). This run is 2.5 years of operation with a new fill every year:
+
+<!-- long: two lifetime runs (~25 s) -->
+```python
+for t_end in (85, 47):
+    dac = skarstrom.examples.Illustrative_DAC_TVSA_Degradation.load()
+    dac["variable[T_cool_end]"] = u.Quantity(t_end, "degC")
+    dac["cost.plant_life_years"] = 2.5
+    dac["cost.adsorbent_replacement_years"] = 1
+    dac["lifetime.max_activity_change"] = 0.05
+    life = dac.run_lifetime("interval")
+    print(t_end, life.status, life.kpis["productivity_life"], life.kpis["thermal_per_kg_life"],
+          life.kpis["mean_capacity_at_replacement"])
+```
+
+On the command line:
+
+```bash
+skarstrom examples run Illustrative_DAC_TVSA_Degradation --degradation -q
+skarstrom examples run Illustrative_DAC_TVSA_Degradation --degradation -q --set "variable[T_cool_end]=47 [degC]"
+```
+
+<!-- long: a lifetime run (~20 s) -->
+```bash
+skarstrom lifetime dac_tvsa.json --replacement interval --set cost.plant_life_years=2.5 --set cost.adsorbent_replacement_years=1 --set lifetime.max_activity_change=0.05 -q
+```
+
+The results at the CSS (5 cycles, about 1 s for each run) and of the lifetime runs above:
+
+| | 85 °C | 47 °C |
+|---|---|---|
+| Cooling step / cycle time | 1050 s / 10.88 h | 2950 s / 11.41 h |
+| CO₂ capacity lost per cycle (bed mean) | 7.79 × 10⁻⁴ | 5.13 × 10⁻⁴ |
+| Peak rate (the first minute of adsorption) | 1.52 × 10⁻⁶ 1/s | 1.35 × 10⁻⁷ 1/s |
+| Share of the loss in the pressurisation step and the first 15 min of air | 40 % | 9 % |
+| Productivity, fresh sorbent | 7.74 × 10⁻⁷ kg/(kg s) | 7.49 × 10⁻⁷ kg/(kg s) |
+| Heat supplied / cooling duty | 6.71 / 1.01 MJ/kg | 6.64 / 3.52 MJ/kg |
+| `productivity_life` (2.5 years, a new fill each year) | 6.30 × 10⁻⁷ kg/(kg s) | 6.54 × 10⁻⁷ kg/(kg s) |
+| `thermal_per_kg_life` | 7.87 MJ/kg | 7.36 MJ/kg |
+| `mean_capacity_at_replacement` | 0.57 | 0.70 |
+
+At 85 °C the oxidation peaks at the first air contact. The bed is then still at about 85 °C: the rate, 1.52 × 10⁻⁶ 1/s, is near the paper's 1.45 × 10⁻⁶ 1/s for a fresh sorbent at 85 °C. The bed is slightly hotter than 85 °C because it warms as it is pressurised and takes up CO₂. The feed cools the bed within about 15 minutes, and 40 % of the loss of the cycle falls in that short period (the paper reports about 40 % right after cooling). The rest is the slow oxidation at the feed temperature over the long adsorption step. That part does not change with the cooling end temperature.
+
+At 47 °C the peak rate is an order of magnitude lower, and the loss per cycle falls by a third. The cost of the cooler cycle is a longer cooling step, 3.5 times the cooling duty, and 3 % less productivity with a fresh sorbent. The heat supplied does not change, because the long adsorption step brings the bed back to the feed temperature in both cases. Over the life, the cooler cycle keeps more capacity: at replacement the bed has 0.70 of its CO₂ capacity, against 0.57. Thus it makes 4 % more CO₂ per kg of sorbent for 6.5 % less heat per kg. `core/test/integration/test_dac_tvsa_degradation.cpp` checks these orderings.

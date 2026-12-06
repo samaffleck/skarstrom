@@ -42,6 +42,7 @@ __all__ = [
     "Haghpanah2013_PL010",
     "Haghpanah2013_Sec61",
     "Illustrative_DAC_Breakthrough",
+    "Illustrative_DAC_TVSA_Degradation",
     "Illustrative_Diluted_Bed",
     "Illustrative_Humid_DAC_Breakthrough",
     "Illustrative_Humid_DAC_TVSA",
@@ -213,6 +214,18 @@ on the library adsorbent Lewatit VP OC 1065, with the dual-rate LDF (fast and sl
 and the series-resistance coefficient (film, macropore and micropore resistances with
 the capacity factor). Rate parameters are round numbers chosen to show an early front
 and a slow tail."""
+
+Illustrative_DAC_TVSA_Degradation = Example('Illustrative_DAC_TVSA_Degradation', 'Illustrative DAC TVSA with oxidative degradation - Lewatit VP OC 1065', 'ILLUSTRATIVE, not a validated reproduction. Temperature-vacuum swing cycle for direct air capture on the library adsorbent Lewatit VP OC 1065 with its oxidative degradation mechanism (Snackers et al. 2026: first order in O2 and in the CO2 activity). Dry air (21 % O2, 400 ppm CO2) pressurisation and adsorption (5.63 h), blowdown to 0.01 bar, heating (250 s) and desorption (4.84 h) with a 100 C medium at 0.01 bar, closed oxygen-free cooling with the medium ramped down to the cooling end temperature (variable T_cool_end, 85 C) before air is let in again. The oxidation peaks at the first air contact after cooling. Flow, bed and exchanger are round numbers for the example.')
+"""Illustrative DAC TVSA with oxidative degradation - Lewatit VP OC 1065
+
+ILLUSTRATIVE, not a validated reproduction. Temperature-vacuum swing cycle for direct
+air capture on the library adsorbent Lewatit VP OC 1065 with its oxidative degradation
+mechanism (Snackers et al. 2026: first order in O2 and in the CO2 activity). Dry air (21
+% O2, 400 ppm CO2) pressurisation and adsorption (5.63 h), blowdown to 0.01 bar, heating
+(250 s) and desorption (4.84 h) with a 100 C medium at 0.01 bar, closed oxygen-free
+cooling with the medium ramped down to the cooling end temperature (variable T_cool_end,
+85 C) before air is let in again. The oxidation peaks at the first air contact after
+cooling. Flow, bed and exchanger are round numbers for the example."""
 
 Illustrative_Diluted_Bed = Example('Illustrative_Diluted_Bed', 'Illustrative diluted bed - CO2 breakthrough on activated carbon mixed with glass beads', "ILLUSTRATIVE, not a validated reproduction. The Ward 2022 100 ccm CO2/He breakthrough on activated carbon (same bed, isotherm, kinetics and feed), with the adsorbent diluted by 30 % inert glass beads by mass in a single mixed layer (70/30 carbon/beads). The beads are an adsorbent whose components all have the inert isotherm. Their density (2500 kg/m3), heat capacity (840 J/kg/K) and conductivity (1.0 W/m/K) are nominal soda-lime glass values, not measured. The layer holds less carbon per bed volume than the Ward deck, so the breakthrough comes earlier; each solid's loading is logged separately (sim.series(..., adsorbent=...)).")
 """Illustrative diluted bed - CO2 breakthrough on activated carbon mixed with glass beads
@@ -680,6 +693,7 @@ ALL: Tuple[Example, ...] = (
     Haghpanah2013_PL010,
     Haghpanah2013_Sec61,
     Illustrative_DAC_Breakthrough,
+    Illustrative_DAC_TVSA_Degradation,
     Illustrative_Diluted_Bed,
     Illustrative_Humid_DAC_Breakthrough,
     Illustrative_Humid_DAC_TVSA,
