@@ -245,6 +245,19 @@
         "Steam onto a cold monolith above the condensation threshold (x_loss = 2.0): the hold-up leaves a persistent film of 5.8 % of the solid pore volume (paper: about 6 %), the bed behind the front sits at 57.80 C (saturated steam at 180 mbar, paper 57.8 C) and the CO2 pulse reaches 163 mbar (paper: about 160). Below the threshold (x_loss = 0.5) no condensate is left, as in the paper, but the paper's transient pulse of about 4 % does not form with the paper's transport coefficients; it forms with a slower water uptake.",
         "The full cycle is limited by the CO2 isotherm form: the paper uses CATSO, which the engine does not have. With WADST the CO2 stays on the sorbent under steam (94 % low); with the dry Toth site alone it is 31 % low, while the specific water loss agrees to 1.2 % and T_D,max is 6 K low. The hold-up stays at zero in the reference cycle, as the paper assumes, but the engine leaves 48 mol/m3 at RH 90 %."
       ]
+    },
+    {
+      "id": "luberti_2026",
+      "label": "Luberti & Wright (2026)",
+      "citation": "M. Luberti, A. Wright, Purification of krypton from an air separation unit krypton-xenon concentrate by pressure swing adsorption, Adsorption 33 (2027) 3.",
+      "doi": "10.1007/s10450-026-00728-6",
+      "system": "Krypton purification (93 % Kr / 7 % Xe ASU concentrate) to 99.9 % and 99.99 % on activated carbon (SorboNorit B3) and 13X (Koestrolith 13X-K2): 2-bed, 6-step Skarstrom cycle with pressure equalisation and product pressurisation at 3, 6 and 9 bar",
+      "reference_kind": "paper's simulation results (gPROMS; Tables 4-6, 28 runs); a model-to-model comparison. The paper prints no measured cycle data.",
+      "findings": [
+        "At the paper's purge-to-feed ratios the engine reaches the target purity in every non-isothermal run but recovers less krypton: 0.3-1.6 points less at 3 bar, 1.6-2.4 at 6 bar and 4-5.3 at 9 bar, so the bed productivity is 1-17 % low. At matched purity (13X, 9 bar) the recovery agrees within about 1.5 points.",
+        "The paper's equalisation meets at (P_AD + P_BD)/2 (Fig. 8a). The deck imposes that pressure on both beds, which matches the paper's pressure and temperature histories, but it does not conserve the gas: the pressurising bed takes about twice what the depressurising bed gives at 9 bar. A conserving valve equalisation meets at 3.6 bar instead of 5.0. This is an open disagreement.",
+        "The isothermal runs (25-26) are 20 recovery points below the paper (60 % against 79.7 %), an open disagreement. The LDF runs (27-28) are 2 points low, like the equilibrium runs."
+      ]
     }
   ]
 }

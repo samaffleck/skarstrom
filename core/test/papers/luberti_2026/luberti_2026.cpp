@@ -26,6 +26,7 @@
 //
 // The decks are built from kind names (deck_builder.h) and the registry.
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -93,12 +94,20 @@ struct Case {
   Sorbent sorbent = Sorbent::Zeolite13X;
   PressureLevel level = kP9;
   double pf = 0.47;              // purge-to-feed ratio (molar)
+  double purge_scale = 1.0;      // probe only: purge molar flow = pf * purge_scale * feed
   bool isothermal = false;       // Runs 25-26
   int cells = 50;
-  double k_ldf = 50.0;           // equilibrium theory: a fast LDF [1/s]
+  double k_ldf_kr = 50.0;        // equilibrium theory: a fast LDF [1/s]
+  double k_ldf_xe = 50.0;
+  // Equalisation: false = the paper's form (Fig. 8a, Sect. 4.2): each bed
+  // follows an exponential pressure ramp to (P_AD + P_BD) / 2, the receiving
+  // bed takes the donor's gas through a buffer tank; true = valves connected
+  // top to top, the beds meet where the gas balance puts them.
+  bool pe_valves = false;
   double cv_pe = 0.5;            // equalisation valve [mol/(s bar)] (assumption)
   double cv_product = 2.0;       // product (back-pressure) valve [mol/(s bar)] (assumption)
-  int max_cycles = 200;
+  int max_cycles = 300;
+  int acceleration = 2;          // settings.acceleration_method: 0 none, 1 Aitken, 2 Anderson, 3 Newton-Krylov
 };
 
 std::string Num(double v) {
@@ -157,10 +166,15 @@ void BuildDeck(Deck& deck, const Case& c) {
   deck.product_ep = build::AddValveStream(d, deck.ad, "top", "Product", "constant");
   deck.draw_ep = build::AddStream(d, deck.ad, "top", "Purge draw", "molar_flow", "constant");
 
-  // 2 DPE: top valve to the other bed (step 5).
+  // 2 DPE: top to the other bed (step 5).
   deck.dpe = build::AddStep(d, "DPE");
-  build::SetFlowBoundary(d, deck.dpe, "top", "outlet");
-  const size_t dpe_ep = build::AddValveStream(d, deck.dpe, "top", "Equalisation out", "constant");
+  size_t dpe_ep = 0;
+  if (c.pe_valves) {
+    build::SetFlowBoundary(d, deck.dpe, "top", "outlet");
+    dpe_ep = build::AddValveStream(d, deck.dpe, "top", "Equalisation out", "constant");
+  } else {
+    dpe_ep = build::SetPressureBoundary(d, deck.dpe, "top", "outlet", "exponential");
+  }
 
   // 3 BD: counter-current blowdown to 1 bar.
   deck.bd = build::AddStep(d, "BD");
@@ -172,17 +186,25 @@ void BuildDeck(Deck& deck, const Case& c) {
   deck.purge_ep = build::AddStream(d, deck.pu, "top", "Purge", "molar_flow", "constant");
   deck.pu_out_ep = build::SetPressureBoundary(d, deck.pu, "bottom", "outlet", "constant");
 
-  // 5 PPE: top valve from the other bed (step 2).
+  // 5 PPE: top from the other bed (step 2).
   deck.ppe = build::AddStep(d, "PPE");
-  build::SetFlowBoundary(d, deck.ppe, "top", "inlet");
-  const size_t ppe_ep = build::AddValveStream(d, deck.ppe, "top", "Equalisation in", "constant");
+  size_t ppe_ep = 0;
+  if (c.pe_valves) {
+    build::SetFlowBoundary(d, deck.ppe, "top", "inlet");
+    ppe_ep = build::AddValveStream(d, deck.ppe, "top", "Equalisation in", "constant");
+  } else {
+    ppe_ep = build::SetPressureBoundary(d, deck.ppe, "top", "inlet", "exponential");
+  }
 
   // 6 PR: counter-current product pressurisation from the buffer tank.
   deck.pr = build::AddStep(d, "PR");
   deck.pr_ep = build::SetPressureBoundary(d, deck.pr, "top", "inlet", "exponential");
 
   build::Connect(d, deck.draw_ep, deck.purge_ep);
-  build::Connect(d, dpe_ep, ppe_ep);
+  if (c.pe_valves)
+    build::Connect(d, dpe_ep, ppe_ep);
+  else
+    build::SetBufferTank(d, ppe_ep, dpe_ep);
   build::SetBufferTank(d, deck.pr_ep, deck.product_ep);
 
   // Eq. 2: Kr recovery = (product at the top during AD - purge - PR) / feed.
@@ -192,7 +214,7 @@ void BuildDeck(Deck& deck, const Case& c) {
   sim.RefreshParameters();
 
   if (std::getenv("LUBERTI_DUMP_PARAMS")) {
-    for (const auto& p : sim.Parameters().All()) std::cout << p.path << " = " << sim.GetParameterText(p.path) << "\n";
+    for (const auto& p : sim.Parameters().All()) std::cout << p.Path() << " = " << sim.GetParameterText(p.Path()) << "\n";
   }
 
   const std::string a = "adsorbent[1].";
@@ -211,14 +233,14 @@ void BuildDeck(Deck& deck, const Case& c) {
       {a + "isotherm[" + XE + "].q1", Num(s.dh_xe)},
       {a + "heat_of_adsorption[" + KR + "]", Num(s.dh_kr)},
       {a + "heat_of_adsorption[" + XE + "]", Num(s.dh_xe)},
-      {a + "kinetics[" + KR + "].k", Num(c.k_ldf)},
-      {a + "kinetics[" + XE + "].k", Num(c.k_ldf)},
+      {a + "kinetics[" + KR + "].k", Num(c.k_ldf_kr)},
+      {a + "kinetics[" + XE + "].k", Num(c.k_ldf_xe)},
       {"layer[1].length", Num(lv.L)},
       {"layer[1].cells", Num(c.cells)},
       {"layer[1].bed_void_fraction", Num(kVoid)},
       {"layer[1].particle_diameter", Num(kDp)},
       {"layer[1].dispersion_coefficient", Num(lv.dz)},
-      {"layer[1].thermal_conductivity", Num(lv.kz)},
+      {"layer[1].heat_dispersion_coefficient", Num(lv.kz)},
       {"layer[1].internal_htc", Num(lv.hw)},
       // The paper's wall is at T_w = 303 K: a large outer coefficient holds it there.
       {"layer[1].external_htc", "1e4"},
@@ -238,27 +260,38 @@ void BuildDeck(Deck& deck, const Case& c) {
       {"step[AD].bottom[Feed].y[" + KR + "]", Num(kYKr)},
       {"step[AD].bottom[Feed].y[" + XE + "]", Num(1.0 - kYKr)},
       {"step[AD].top[Product].pressure", Num(p_ad)},
-      {"step[AD].top[Product].cv", Num(c.cv_product)},
-      {"step[AD].top[Purge draw].molar_flow", Num(c.pf * kFeed)},
-      {"step[PU].top[Purge].molar_flow", Num(c.pf * kFeed)},
+      {"step[AD].top[Product].valve.cv", Num(c.cv_product)},
+      {"step[AD].top[Purge draw].molar_flow", Num(c.pf * c.purge_scale * kFeed)},
+      {"step[PU].top[Purge].molar_flow", Num(c.pf * c.purge_scale * kFeed)},
       {"step[PU].top[Purge].temperature", Num(kT)},
       {"step[PU].top[Purge].y[" + KR + "]", "1"},
       {"step[PU].top[Purge].y[" + XE + "]", "0"},
       {"step[PU].bottom.pressure", Num(kPBD)},
-      {"step[BD].bottom.pressure", Num(kPBD)},
-      {"step[DPE].top[Equalisation out].pressure", Num(0.5 * (p_ad + kPBD))},
-      {"step[DPE].top[Equalisation out].cv", Num(c.cv_pe)},
-      {"step[PPE].top[Equalisation in].pressure", Num(0.5 * (p_ad + kPBD))},
-      {"step[PPE].top[Equalisation in].cv", Num(c.cv_pe)},
-      {"step[PPE].top[Equalisation in].temperature", Num(kT)},
-      {"step[PPE].top[Equalisation in].y[" + KR + "]", "1"},
-      {"step[PPE].top[Equalisation in].y[" + XE + "]", "0"},
-      {"step[PR].top.pressure", Num(p_ad)},
+      {"step[BD].bottom.pressure_exponential_end", Num(kPBD)},
+      {"step[PR].top.pressure_exponential_end", Num(p_ad)},
       {"step[PR].top.temperature", Num(kT)},
       {"step[PR].top.y[" + KR + "]", "1"},
       {"step[PR].top.y[" + XE + "]", "0"},
       {"settings.max_cycles_to_keep", "1"},
+      {"css.method", "3"},  // per-component mass balance + state change
+      {"settings.acceleration_method", Num(c.acceleration)},
   };
+  const double p_eq = 0.5 * (p_ad + kPBD);
+  if (c.pe_valves) {
+    v.insert(v.end(), {{"step[DPE].top[Equalisation out].pressure", Num(p_eq)},
+                       {"step[DPE].top[Equalisation out].valve.cv", Num(c.cv_pe)},
+                       {"step[PPE].top[Equalisation in].pressure", Num(p_eq)},
+                       {"step[PPE].top[Equalisation in].valve.cv", Num(c.cv_pe)},
+                       {"step[PPE].top[Equalisation in].temperature", Num(kT)},
+                       {"step[PPE].top[Equalisation in].y[" + KR + "]", "1"},
+                       {"step[PPE].top[Equalisation in].y[" + XE + "]", "0"}});
+  } else {
+    v.insert(v.end(), {{"step[DPE].top.pressure_exponential_end", Num(p_eq)},
+                       {"step[PPE].top.pressure_exponential_end", Num(p_eq)},
+                       {"step[PPE].top.temperature", Num(kT)},
+                       {"step[PPE].top.y[" + KR + "]", "1"},
+                       {"step[PPE].top.y[" + XE + "]", "0"}});
+  }
   Set(sim, v);
   if (c.isothermal) d.bed.equations_.energy_balance_mode_ = EnergyBalanceMode::ISOTHERMAL;
   d.cycle.number_of_cycles_ = c.max_cycles;
@@ -294,20 +327,191 @@ Outcome RunCase(const Case& c, const std::string& save_as = "") {
       o.offgas_purity = 100.0 * (1.0 - k.purity);
     }
   }
+  if (std::getenv("LUBERTI_VERBOSE")) {
+    Simulation& sim = deck.sim;
+    const auto css = sim.CSSHistory();
+    if (!css.empty())
+      std::cout << "  CSS last: error " << css.back().error << " tol " << css.back().tolerance << " state "
+                << css.back().state_change << " / " << css.back().state_tolerance << "\n";
+    for (const auto& k : sim.KPIs())
+      if (k.component == KR && (k.cycle % 20 == 19 || k.cycle < 3))
+        std::cout << "  cycle " << k.cycle + 1 << ": purity " << 100.0 * k.purity << " recovery " << 100.0 * k.recovery
+                  << "\n";
+    auto integral = [](const TimeSeries& ts) {
+      double sum = 0.0;
+      for (size_t i = 1; i < ts.time.size() && i < ts.values.size(); ++i)
+        sum += 0.5 * (ts.values[i] + ts.values[i - 1]) * (ts.time[i] - ts.time[i - 1]);
+      return sum;
+    };
+    for (const auto& st : sim.Streams()) {
+      std::cout << "  moles " << st.step_name << " / " << st.name << ": total "
+                << integral(sim.EndpointSeries(st.endpoint_id, "molar_flow_rate")) << " Kr "
+                << integral(sim.EndpointSeries(st.endpoint_id, "molar_flow", KR)) << " Xe "
+                << integral(sim.EndpointSeries(st.endpoint_id, "molar_flow", XE)) << "\n";
+    }
+    {
+      const AxialProfile y = sim.Profile("mole_fraction", KR, -1, 0);
+      const AxialProfile q = sim.Profile("adsorbed_concentration", KR, -1, 0);
+      const AxialProfile T = sim.Profile("temperature", {}, -1, 0);
+      const double L = y.z.back() + 0.5 * (y.z[1] - y.z[0]);
+      std::cout << "  end of AD (z/L: y_Kr, q_Kr, T):";
+      for (double f : {0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0}) {
+        size_t j = std::min(y.cols - 1, static_cast<size_t>(f * L / (L / y.cols)));
+        const size_t r = y.rows - 1;
+        std::cout << " " << f << ": " << y.values[r * y.cols + j] << ", " << q.values[(q.rows - 1) * q.cols + j]
+                  << ", " << T.values[(T.rows - 1) * T.cols + j] << ";";
+      }
+      std::cout << "\n";
+    }
+    for (const auto& e : sim.StepEndPressures())
+      std::cout << "  " << e.step_name << " ends: bottom " << e.bottom / 1e5 << " top " << e.top / 1e5 << " bar\n";
+    const int nsteps = static_cast<int>(sim.StepNames().size());
+    for (int st = 0; st < nsteps; ++st) {
+      const AxialProfile T = sim.Profile("temperature", {}, -1, st);
+      double tmin = 1e9, tmax = -1e9, first = 0, last = 0;
+      for (size_t r = 0; r < T.rows; ++r) {
+        double m = 0;
+        for (size_t j = 0; j < T.cols; ++j) m += T.values[r * T.cols + j];
+        m /= T.cols;
+        if (r == 0) first = m;
+        last = m;
+        tmin = std::min(tmin, m);
+        tmax = std::max(tmax, m);
+      }
+      std::cout << "  " << sim.StepNames()[st] << ": bed-mean T " << first << " -> " << last << " (min " << tmin
+                << ", max " << tmax << ")\n";
+    }
+  }
   if (!save_as.empty()) test::SaveDeckAtomically(deck.sim.Data(), save_as);
   return o;
 }
 
 }  // namespace
 
-class Luberti2026Test : public ::testing::Test {};
+// One run of Tables 4-6 at the paper's own P/F.
+struct PaperRun {
+  int number;
+  Sorbent sorbent;
+  const PressureLevel* level;
+  double pf;
+  bool isothermal = false;
+  bool mass_transfer = false;  // Runs 27-28: LDF from the paper's effective macropore diffusivities
+  // Regression bounds (measured error rounded up; README "Step 5"): purity,
+  // recovery and offgas purity in percentage points, productivity relative.
+  double tol_purity = 1e9, tol_recovery = 1e9, tol_productivity = 1e9, tol_offgas = 1e9;
+};
 
-TEST_F(Luberti2026Test, Run21_Zeolite13X_9bar) {
-  Case c;
-  const Outcome o = RunCase(c);
-  ASSERT_TRUE(o.ok) << o.message;
-  std::cout << "[Luberti] Run 21: cycles " << o.cycles << " css " << o.css << " purity " << o.purity << " recovery "
-            << o.recovery << " productivity " << o.productivity << " offgas " << o.offgas_purity << "\n";
+std::string RunName(int n) {
+  char buf[8];
+  std::snprintf(buf, sizeof(buf), "Run%02d", n);
+  return buf;
 }
 
+// The effective macropore diffusivities of Sect. 4.3 (at 9 bar) as an LDF
+// coefficient 15 D_e / r_p^2 (Glueckauf), r_p = 1 mm.
+constexpr double kDeKr = 9.4e-8, kDeXe = 9.3e-8;  // [m2/s]
+
+class Luberti2026Test : public ::testing::TestWithParam<PaperRun> {};
+
+TEST_P(Luberti2026Test, Run) {
+  const PaperRun& pr = GetParam();
+  Case c;
+  c.sorbent = pr.sorbent;
+  c.level = *pr.level;
+  c.pf = pr.pf;
+  c.isothermal = pr.isothermal;
+  if (pr.mass_transfer) {
+    const double rp = 0.5 * kDp;
+    c.k_ldf_kr = 15.0 * kDeKr / (rp * rp);
+    c.k_ldf_xe = 15.0 * kDeXe / (rp * rp);
+  }
+  const Outcome o = RunCase(c);
+  ASSERT_TRUE(o.ok) << o.message;
+  EXPECT_TRUE(o.css) << "no cyclic steady state in " << o.cycles << " cycles";
+  std::cout << "[Luberti] " << RunName(pr.number) << ": cycles " << o.cycles << " purity " << o.purity
+            << " recovery " << o.recovery << " productivity " << o.productivity << " offgas " << o.offgas_purity
+            << std::endl;
+
+  using namespace validation;
+  const std::string id = RunName(pr.number);
+  CaseReport report(kPaper, id);
+  report.CheckAbs("Kr purity", o.purity, Reference(kPaper, id, "Kr_purity"), pr.tol_purity);
+  report.CheckAbs("Kr recovery", o.recovery, Reference(kPaper, id, "Kr_recovery"), pr.tol_recovery);
+  report.CheckRel("Bed productivity", o.productivity, Reference(kPaper, id, "productivity"), pr.tol_productivity);
+  report.CheckAbs("Kr purity in the offgas", o.offgas_purity, Reference(kPaper, id, "offgas_Kr_purity"), pr.tol_offgas);
+}
+
+const Sorbent AC = Sorbent::ActivatedCarbon, Z13X = Sorbent::Zeolite13X;
+
+// Tables 4-6 (P/F as printed). Bounds (purity, recovery, productivity,
+// offgas): the measured error of the default deck (in the comment, same
+// order) rounded up with a small margin; README "Step 5".
+const PaperRun kRuns[] = {
+    {1, AC, &kP3, 0.73, false, false, 0.11, 1.7, 0.09, 0.8},  // 0.085 / 1.31 / 0.066 / 0.48
+    {2, AC, &kP3, 0.75, false, false, 0.09, 1.9, 0.11, 0.8},  // 0.063 / 1.60 / 0.091 / 0.47
+    {3, AC, &kP3, 0.78, false, false, 0.05, 1.7, 0.12, 0.8},  // 0.028 / 1.37 / 0.096 / 0.43
+    {4, AC, &kP3, 0.81, false, false, 0.03, 1.8, 0.15, 0.7},  // 0.009 / 1.44 / 0.132 / 0.37
+    {5, AC, &kP6, 0.64, false, false, 0.12, 2.8, 0.13, 1.3},  // 0.099 / 2.43 / 0.105 / 1.00
+    {6, AC, &kP6, 0.66, false, false, 0.09, 2.3, 0.11, 1.2},  // 0.070 / 1.94 / 0.094 / 0.90
+    {7, AC, &kP6, 0.68, false, false, 0.05, 2.2, 0.12, 1.1},  // 0.030 / 1.84 / 0.099 / 0.80
+    {8, AC, &kP6, 0.70, false, false, 0.03, 2.3, 0.13, 1.1},  // 0.010 / 1.93 / 0.111 / 0.78
+    {9, AC, &kP9, 0.62, false, false, 0.12, 5.1, 0.17, 1.9},  // 0.100 / 4.76 / 0.153 / 1.55
+    {10, AC, &kP9, 0.64, false, false, 0.09, 4.3, 0.16, 1.7},  // 0.070 / 3.97 / 0.141 / 1.34
+    {11, AC, &kP9, 0.66, false, false, 0.05, 4.3, 0.17, 1.7},  // 0.030 / 3.97 / 0.153 / 1.33
+    {12, AC, &kP9, 0.68, false, false, 0.03, 4.4, 0.19, 1.6},  // 0.010 / 4.07 / 0.169 / 1.21
+    {13, Z13X, &kP3, 0.57, false, false, 0.15, 0.7, 0.03, 0.9},  // 0.128 / 0.31 / 0.008 / 0.57
+    {14, Z13X, &kP3, 0.60, false, false, 0.05, 1.2, 0.05, 0.9},  // 0.024 / 0.85 / 0.026 / 0.60
+    {15, Z13X, &kP3, 0.63, false, false, 0.05, 1.3, 0.05, 0.9},  // 0.023 / 0.92 / 0.032 / 0.55
+    {16, Z13X, &kP3, 0.66, false, false, 0.03, 1.1, 0.05, 0.8},  // 0.009 / 0.77 / 0.031 / 0.49
+    {17, Z13X, &kP6, 0.49, false, false, 0.11, 2.5, 0.09, 2.0},  // 0.084 / 2.18 / 0.071 / 1.62
+    {18, Z13X, &kP6, 0.51, false, false, 0.09, 2.7, 0.10, 1.8},  // 0.068 / 2.39 / 0.081 / 1.50
+    {19, Z13X, &kP6, 0.53, false, false, 0.05, 2.0, 0.09, 1.7},  // 0.030 / 1.69 / 0.066 / 1.36
+    {20, Z13X, &kP6, 0.55, false, false, 0.03, 1.9, 0.09, 1.5},  // 0.010 / 1.59 / 0.067 / 1.20
+    {21, Z13X, &kP9, 0.47, false, false, 0.12, 5.6, 0.14, 2.8},  // 0.098 / 5.26 / 0.119 / 2.49
+    {22, Z13X, &kP9, 0.49, false, false, 0.09, 5.6, 0.15, 2.7},  // 0.070 / 5.29 / 0.126 / 2.35
+    {23, Z13X, &kP9, 0.51, false, false, 0.05, 5.4, 0.15, 2.5},  // 0.030 / 5.10 / 0.129 / 2.19
+    {24, Z13X, &kP9, 0.53, false, false, 0.03, 4.5, 0.13, 2.3},  // 0.010 / 4.20 / 0.115 / 1.92
+    {25, Z13X, &kP9, 0.11, true, false, 0.12, 20.1, 0.27, 14.8},  // 0.100 / 19.72 / 0.249 / 14.46
+    {26, Z13X, &kP9, 0.14, true, false, 0.03, 20.6, 0.28, 13.1},  // 0.010 / 20.25 / 0.265 / 12.80
+    {27, Z13X, &kP9, 0.52, false, true, 0.12, 2.2, 0.07, 1.9},  // 0.099 / 1.88 / 0.053 / 1.60
+    {28, Z13X, &kP9, 0.60, false, true, 0.03, 2.4, 0.10, 1.7},  // 0.010 / 2.06 / 0.076 / 1.32
+};
+
+INSTANTIATE_TEST_SUITE_P(Tables, Luberti2026Test, ::testing::ValuesIn(kRuns),
+                         [](const ::testing::TestParamInfo<PaperRun>& info) { return RunName(info.param.number); });
+
+}  // namespace adsim
+
+namespace adsim {
+// Probe runs for the attribution (not part of the suite): one case per
+// P/F in LUBERTI_PF (comma separated), sorbent LUBERTI_SORBENT (ac|13x),
+// pressure LUBERTI_P (3|6|9). Run with --gtest_also_run_disabled_tests.
+TEST(Luberti2026Probe, DISABLED_Probe) {
+  Case c;
+  const char* sorb = std::getenv("LUBERTI_SORBENT");
+  if (sorb && std::string(sorb) == "ac") c.sorbent = Sorbent::ActivatedCarbon;
+  const char* p = std::getenv("LUBERTI_P");
+  if (p) c.level = std::string(p) == "3" ? kP3 : std::string(p) == "6" ? kP6 : kP9;
+  if (std::getenv("LUBERTI_ISOTHERMAL")) c.isothermal = true;
+  if (std::getenv("LUBERTI_VALVES")) c.pe_valves = true;
+  if (const char* k = std::getenv("LUBERTI_K")) c.k_ldf_kr = c.k_ldf_xe = std::atof(k);
+  if (const char* n = std::getenv("LUBERTI_CELLS")) c.cells = std::atoi(n);
+  if (const char* a = std::getenv("LUBERTI_ACCEL")) c.acceleration = std::atoi(a);
+  // Volumetric P/F at the actual pressures: purge molar = P/F x feed x P_BD / P_AD.
+  if (std::getenv("LUBERTI_VOLUMETRIC_PF")) c.purge_scale = kPBD / (c.level.p_ad * 1e5);
+  if (const char* m = std::getenv("LUBERTI_MAX_CYCLES")) c.max_cycles = std::atoi(m);
+  std::string list = std::getenv("LUBERTI_PF") ? std::getenv("LUBERTI_PF") : "0.47";
+  size_t pos = 0;
+  while (pos < list.size()) {
+    size_t next = list.find(',', pos);
+    if (next == std::string::npos) next = list.size();
+    c.pf = std::atof(list.substr(pos, next - pos).c_str());
+    const Outcome o = RunCase(c);
+    std::cout << "[probe] sorbent " << (c.sorbent == Sorbent::ActivatedCarbon ? "AC" : "13X") << " P " << c.level.p_ad
+              << " PF " << c.pf << ": ok " << o.ok << " cycles " << o.cycles << " css " << o.css << " purity "
+              << o.purity << " recovery " << o.recovery << " productivity " << o.productivity << " offgas "
+              << o.offgas_purity << std::endl;
+    pos = next + 1;
+  }
+}
 }  // namespace adsim

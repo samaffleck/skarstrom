@@ -408,6 +408,7 @@ These papers are compared on the [Validation](validation.md) page, but their val
 - [Fernández et al. (2015)](validation.md#fernandez-2015): Lean CH4 combustion on a Pd/cordierite monolith: isothermal light-off and a bench reverse-flow reactor (monolith catalyst between inert monoliths)
 - [Stampi-Bombelli et al. (2020)](validation.md#stampi-bombelli-2020): Direct air capture (400 ppm CO2, humid air) on APDES-NFC: four-step TVSA with (cycle A) and without (cycle B) a steam purge at 50 mbar
 - [Ferru et al. (2026)](validation.md#ferru-2026): Direct air capture (400 ppm CO2, humid air) on an amine-alumina monolith: latent-heat TVSA with direct steam heating at 300 mbar and vacuum water desorption for cooling; steam onto a cold monolith with condensation (Sect. 4.2)
+- [Luberti & Wright (2026)](validation.md#luberti-2026): Krypton purification (93 % Kr / 7 % Xe ASU concentrate) to 99.9 % and 99.99 % on activated carbon (SorboNorit B3) and 13X (Koestrolith 13X-K2): 2-bed, 6-step Skarstrom cycle with pressure equalisation and product pressurisation at 3, 6 and 9 bar
 
 ## Regenerating this page
 

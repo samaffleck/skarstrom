@@ -16,7 +16,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 
 ## Summary
 
-96 cases from 18 publications; 367 asserted comparisons (0 outside their recorded tolerance) and 168 informational ones. Summary generated on 2026-12-05.
+124 cases from 19 publications; 479 asserted comparisons (0 outside their recorded tolerance) and 168 informational ones. Summary generated on 2026-12-06.
 
 | Publication | Cases | Against | Comparisons | Median error | Worst error |
 |---|---|---|---|---|---|
@@ -38,6 +38,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 | [Fernández et al. (2015)](#fernandez-2015) | 7 | experiment, reference | 14 | 0.574 % (NRMSE)<br/>64.1 K (RMSE)<br/>3 (count) | 15 % (NRMSE)<br/>148 K (RMSE)<br/>3 (count) |
 | [Stampi-Bombelli et al. (2020)](#stampi-bombelli-2020) | 2 | reference | 5 | 1.57 % (rel. error)<br/>0.0341 (abs. error)<br/>6.35 degC (abs. error) | 1.57 % (rel. error)<br/>0.2 (abs. error)<br/>6.35 degC (abs. error) |
 | [Ferru et al. (2026)](#ferru-2026) | 4 | reference | 15 | 1.52 pp (abs. error)<br/>5.91 degC (abs. error)<br/>32.9 % (rel. error) | 3.61 pp (abs. error)<br/>6.04 degC (abs. error)<br/>1010 % (rel. error) |
+| [Luberti & Wright (2026)](#luberti-2026) | 28 | reference | 112 | 0.904 pp (abs. error)<br/>9.6 % (rel. error) | 20.3 pp (abs. error)<br/>26.5 % (rel. error) |
 
 ## Arora & Hasan (2021) {#arora-hasan-2021}
 
@@ -1159,6 +1160,170 @@ N. Ferru, N. Antunes Morgado, A. Bardow, M. Mazzotti, Leveraging the phase chang
     - dry Toth site only; not asserted (the CO2 isotherm form differs, README)
 
 Input decks, assumptions and known discrepancies: [`core/test/papers/ferru_2026/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ferru_2026/README.md).
+
+## Luberti & Wright (2026) {#luberti-2026}
+
+M. Luberti, A. Wright, Purification of krypton from an air separation unit krypton-xenon concentrate by pressure swing adsorption, Adsorption 33 (2027) 3. [doi:10.1007/s10450-026-00728-6](https://doi.org/10.1007/s10450-026-00728-6)
+
+*System:* Krypton purification (93 % Kr / 7 % Xe ASU concentrate) to 99.9 % and 99.99 % on activated carbon (SorboNorit B3) and 13X (Koestrolith 13X-K2): 2-bed, 6-step Skarstrom cycle with pressure equalisation and product pressurisation at 3, 6 and 9 bar. *Compared against:* paper's simulation results (gPROMS; Tables 4-6, 28 runs); a model-to-model comparison. The paper prints no measured cycle data..
+
+**Findings.**
+
+- At the paper's purge-to-feed ratios the engine reaches the target purity in every non-isothermal run but recovers less krypton: 0.3-1.6 points less at 3 bar, 1.6-2.4 at 6 bar and 4-5.3 at 9 bar, so the bed productivity is 1-17 % low. At matched purity (13X, 9 bar) the recovery agrees within about 1.5 points.
+- The paper's equalisation meets at (P_AD + P_BD)/2 (Fig. 8a). The deck imposes that pressure on both beds, which matches the paper's pressure and temperature histories, but it does not conserve the gas: the pressurising bed takes about twice what the depressurising bed gives at 9 bar. A conserving valve equalisation meets at 3.6 bar instead of 5.0. This is an open disagreement.
+- The isothermal runs (25-26) are 20 recovery points below the paper (60 % against 79.7 %), an open disagreement. The LDF runs (27-28) are 2 points low, like the equilibrium runs.
+
+| Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
+|---|---|---|---|---|---|---|---|
+| Run01 | Kr purity | reference | 99.99 % | 99.9 % | 0.0851 pp abs. error | 0.11 pp | Table 4, Run 1 |
+| Run01 | Kr recovery | reference | 18.19 % | 19.5 % | 1.31 pp abs. error | 1.7 pp | Table 4, Run 1 |
+| Run01 | Bed productivity | reference | 22.22 mol/(kg h) | 23.8 mol/(kg h) | 6.63 % rel. error | 9 % | Table 4, Run 1 |
+| Run01 | Kr purity in the offgas | reference | 91.88 % | 91.4 % | 0.48 pp abs. error | 0.8 pp | Table 4, Run 1 |
+| Run02 | Kr purity | reference | 99.99 % | 99.93 % | 0.0634 pp abs. error | 0.09 pp | Table 4, Run 2 |
+| Run02 | Kr recovery | reference | 16 % | 17.6 % | 1.6 pp abs. error | 1.9 pp | Table 4, Run 2 |
+| Run02 | Bed productivity | reference | 19.55 mol/(kg h) | 21.5 mol/(kg h) | 9.07 % rel. error | 11 % | Table 4, Run 2 |
+| Run02 | Kr purity in the offgas | reference | 92.07 % | 91.6 % | 0.466 pp abs. error | 0.8 pp | Table 4, Run 2 |
+| Run03 | Kr purity | reference | 100 % | 99.97 % | 0.0281 pp abs. error | 0.05 pp | Table 4, Run 3 |
+| Run03 | Kr recovery | reference | 12.73 % | 14.1 % | 1.37 pp abs. error | 1.7 pp | Table 4, Run 3 |
+| Run03 | Bed productivity | reference | 15.55 mol/(kg h) | 17.2 mol/(kg h) | 9.6 % rel. error | 12 % | Table 4, Run 3 |
+| Run03 | Kr purity in the offgas | reference | 92.33 % | 91.9 % | 0.429 pp abs. error | 0.8 pp | Table 4, Run 3 |
+| Run04 | Kr purity | reference | 100 % | 99.99 % | 0.0093 pp abs. error | 0.03 pp | Table 4, Run 4 |
+| Run04 | Kr recovery | reference | 9.457 % | 10.9 % | 1.44 pp abs. error | 1.8 pp | Table 4, Run 4 |
+| Run04 | Bed productivity | reference | 11.55 mol/(kg h) | 13.3 mol/(kg h) | 13.1 % rel. error | 15 % | Table 4, Run 4 |
+| Run04 | Kr purity in the offgas | reference | 92.57 % | 92.2 % | 0.374 pp abs. error | 0.7 pp | Table 4, Run 4 |
+| Run05 | Kr purity | reference | 100 % | 99.9 % | 0.0993 pp abs. error | 0.12 pp | Table 4, Run 5 |
+| Run05 | Kr recovery | reference | 25.97 % | 28.4 % | 2.43 pp abs. error | 2.8 pp | Table 4, Run 5 |
+| Run05 | Bed productivity | reference | 44.82 mol/(kg h) | 50.1 mol/(kg h) | 10.5 % rel. error | 13 % | Table 4, Run 5 |
+| Run05 | Kr purity in the offgas | reference | 91.5 % | 90.5 % | 1 pp abs. error | 1.3 pp | Table 4, Run 5 |
+| Run06 | Kr purity | reference | 100 % | 99.93 % | 0.0698 pp abs. error | 0.09 pp | Table 4, Run 6 |
+| Run06 | Kr recovery | reference | 23.76 % | 25.7 % | 1.94 pp abs. error | 2.3 pp | Table 4, Run 6 |
+| Run06 | Bed productivity | reference | 41.02 mol/(kg h) | 45.3 mol/(kg h) | 9.46 % rel. error | 11 % | Table 4, Run 6 |
+| Run06 | Kr purity in the offgas | reference | 91.7 % | 90.8 % | 0.904 pp abs. error | 1.2 pp | Table 4, Run 6 |
+| Run07 | Kr purity | reference | 100 % | 99.97 % | 0.0299 pp abs. error | 0.05 pp | Table 4, Run 7 |
+| Run07 | Kr recovery | reference | 21.56 % | 23.4 % | 1.84 pp abs. error | 2.2 pp | Table 4, Run 7 |
+| Run07 | Bed productivity | reference | 37.22 mol/(kg h) | 41.3 mol/(kg h) | 9.88 % rel. error | 12 % | Table 4, Run 7 |
+| Run07 | Kr purity in the offgas | reference | 91.9 % | 91.1 % | 0.799 pp abs. error | 1.1 pp | Table 4, Run 7 |
+| Run08 | Kr purity | reference | 100 % | 99.99 % | 0.00999 pp abs. error | 0.03 pp | Table 4, Run 8 |
+| Run08 | Kr recovery | reference | 19.37 % | 21.3 % | 1.93 pp abs. error | 2.3 pp | Table 4, Run 8 |
+| Run08 | Bed productivity | reference | 33.43 mol/(kg h) | 37.6 mol/(kg h) | 11.1 % rel. error | 13 % | Table 4, Run 8 |
+| Run08 | Kr purity in the offgas | reference | 92.08 % | 91.3 % | 0.785 pp abs. error | 1.1 pp | Table 4, Run 8 |
+| Run09 | Kr purity | reference | 100 % | 99.9 % | 0.0999 pp abs. error | 0.12 pp | Table 4, Run 9 |
+| Run09 | Kr recovery | reference | 26.74 % | 31.5 % | 4.76 pp abs. error | 5.1 pp | Table 4, Run 9 |
+| Run09 | Bed productivity | reference | 54.29 mol/(kg h) | 64.1 mol/(kg h) | 15.3 % rel. error | 17 % | Table 4, Run 9 |
+| Run09 | Kr purity in the offgas | reference | 91.65 % | 90.1 % | 1.55 pp abs. error | 1.9 pp | Table 4, Run 9 |
+| Run10 | Kr purity | reference | 100 % | 99.93 % | 0.07 pp abs. error | 0.09 pp | Table 4, Run 10 |
+| Run10 | Kr recovery | reference | 24.53 % | 28.5 % | 3.97 pp abs. error | 4.3 pp | Table 4, Run 10 |
+| Run10 | Bed productivity | reference | 49.81 mol/(kg h) | 58 mol/(kg h) | 14.1 % rel. error | 16 % | Table 4, Run 10 |
+| Run10 | Kr purity in the offgas | reference | 91.84 % | 90.5 % | 1.34 pp abs. error | 1.7 pp | Table 4, Run 10 |
+| Run11 | Kr purity | reference | 100 % | 99.97 % | 0.03 pp abs. error | 0.05 pp | Table 4, Run 11 |
+| Run11 | Kr recovery | reference | 22.33 % | 26.3 % | 3.97 pp abs. error | 4.3 pp | Table 4, Run 11 |
+| Run11 | Bed productivity | reference | 45.33 mol/(kg h) | 53.5 mol/(kg h) | 15.3 % rel. error | 17 % | Table 4, Run 11 |
+| Run11 | Kr purity in the offgas | reference | 92.03 % | 90.7 % | 1.33 pp abs. error | 1.7 pp | Table 4, Run 11 |
+| Run12 | Kr purity | reference | 100 % | 99.99 % | 0.01 pp abs. error | 0.03 pp | Table 4, Run 12 |
+| Run12 | Kr recovery | reference | 20.13 % | 24.2 % | 4.07 pp abs. error | 4.4 pp | Table 4, Run 12 |
+| Run12 | Bed productivity | reference | 40.87 mol/(kg h) | 49.2 mol/(kg h) | 16.9 % rel. error | 19 % | Table 4, Run 12 |
+| Run12 | Kr purity in the offgas | reference | 92.21 % | 91 % | 1.21 pp abs. error | 1.6 pp | Table 4, Run 12 |
+| Run13 | Kr purity | reference | 99.77 % | 99.9 % | 0.128 pp abs. error | 0.15 pp | Table 5, Run 13 |
+| Run13 | Kr recovery | reference | 33.71 % | 33.4 % | 0.306 pp abs. error | 0.7 pp | Table 5, Run 13 |
+| Run13 | Bed productivity | reference | 27.83 mol/(kg h) | 27.6 mol/(kg h) | 0.839 % rel. error | 3 % | Table 5, Run 13 |
+| Run13 | Kr purity in the offgas | reference | 90.37 % | 89.8 % | 0.57 pp abs. error | 0.9 pp | Table 5, Run 13 |
+| Run14 | Kr purity | reference | 99.95 % | 99.93 % | 0.0238 pp abs. error | 0.05 pp | Table 5, Run 14 |
+| Run14 | Kr recovery | reference | 30.45 % | 31.3 % | 0.852 pp abs. error | 1.2 pp | Table 5, Run 14 |
+| Run14 | Bed productivity | reference | 25.14 mol/(kg h) | 25.8 mol/(kg h) | 2.55 % rel. error | 5 % | Table 5, Run 14 |
+| Run14 | Kr purity in the offgas | reference | 90.7 % | 90.1 % | 0.604 pp abs. error | 0.9 pp | Table 5, Run 14 |
+| Run15 | Kr purity | reference | 99.99 % | 99.97 % | 0.0227 pp abs. error | 0.05 pp | Table 5, Run 15 |
+| Run15 | Kr recovery | reference | 27.18 % | 28.1 % | 0.915 pp abs. error | 1.3 pp | Table 5, Run 15 |
+| Run15 | Bed productivity | reference | 22.45 mol/(kg h) | 23.2 mol/(kg h) | 3.25 % rel. error | 5 % | Table 5, Run 15 |
+| Run15 | Kr purity in the offgas | reference | 91.05 % | 90.5 % | 0.554 pp abs. error | 0.9 pp | Table 5, Run 15 |
+| Run16 | Kr purity | reference | 100 % | 99.99 % | 0.00893 pp abs. error | 0.03 pp | Table 5, Run 16 |
+| Run16 | Kr recovery | reference | 23.93 % | 24.7 % | 0.775 pp abs. error | 1.1 pp | Table 5, Run 16 |
+| Run16 | Bed productivity | reference | 19.76 mol/(kg h) | 20.4 mol/(kg h) | 3.16 % rel. error | 5 % | Table 5, Run 16 |
+| Run16 | Kr purity in the offgas | reference | 91.39 % | 90.9 % | 0.485 pp abs. error | 0.8 pp | Table 5, Run 16 |
+| Run17 | Kr purity | reference | 99.98 % | 99.9 % | 0.0836 pp abs. error | 0.11 pp | Table 5, Run 17 |
+| Run17 | Kr recovery | reference | 39.72 % | 41.9 % | 2.18 pp abs. error | 2.5 pp | Table 5, Run 17 |
+| Run17 | Bed productivity | reference | 46.34 mol/(kg h) | 49.9 mol/(kg h) | 7.13 % rel. error | 9 % | Table 5, Run 17 |
+| Run17 | Kr purity in the offgas | reference | 90.12 % | 88.5 % | 1.62 pp abs. error | 2 pp | Table 5, Run 17 |
+| Run18 | Kr purity | reference | 100 % | 99.93 % | 0.0684 pp abs. error | 0.09 pp | Table 5, Run 18 |
+| Run18 | Kr recovery | reference | 37.51 % | 39.9 % | 2.39 pp abs. error | 2.7 pp | Table 5, Run 18 |
+| Run18 | Bed productivity | reference | 43.76 mol/(kg h) | 47.6 mol/(kg h) | 8.07 % rel. error | 10 % | Table 5, Run 18 |
+| Run18 | Kr purity in the offgas | reference | 90.4 % | 88.9 % | 1.5 pp abs. error | 1.8 pp | Table 5, Run 18 |
+| Run19 | Kr purity | reference | 100 % | 99.97 % | 0.0298 pp abs. error | 0.05 pp | Table 5, Run 19 |
+| Run19 | Kr recovery | reference | 35.31 % | 37 % | 1.69 pp abs. error | 2 pp | Table 5, Run 19 |
+| Run19 | Bed productivity | reference | 41.19 mol/(kg h) | 44.1 mol/(kg h) | 6.59 % rel. error | 9 % | Table 5, Run 19 |
+| Run19 | Kr purity in the offgas | reference | 90.66 % | 89.3 % | 1.36 pp abs. error | 1.7 pp | Table 5, Run 19 |
+| Run20 | Kr purity | reference | 100 % | 99.99 % | 0.00999 pp abs. error | 0.03 pp | Table 5, Run 20 |
+| Run20 | Kr recovery | reference | 33.11 % | 34.7 % | 1.59 pp abs. error | 1.9 pp | Table 5, Run 20 |
+| Run20 | Bed productivity | reference | 38.63 mol/(kg h) | 41.4 mol/(kg h) | 6.68 % rel. error | 9 % | Table 5, Run 20 |
+| Run20 | Kr purity in the offgas | reference | 90.9 % | 89.7 % | 1.2 pp abs. error | 1.5 pp | Table 5, Run 20 |
+| Run21 | Kr purity | reference | 100 % | 99.9 % | 0.0982 pp abs. error | 0.12 pp | Table 5, Run 21 |
+| Run21 | Kr recovery | reference | 39.74 % | 45 % | 5.26 pp abs. error | 5.6 pp | Table 5, Run 21 |
+| Run21 | Bed productivity | reference | 54.53 mol/(kg h) | 61.9 mol/(kg h) | 11.9 % rel. error | 14 % | Table 5, Run 21 |
+| Run21 | Kr purity in the offgas | reference | 90.49 % | 88 % | 2.49 pp abs. error | 2.8 pp | Table 5, Run 21 |
+| Run22 | Kr purity | reference | 100 % | 99.93 % | 0.0699 pp abs. error | 0.09 pp | Table 5, Run 22 |
+| Run22 | Kr recovery | reference | 37.51 % | 42.8 % | 5.29 pp abs. error | 5.6 pp | Table 5, Run 22 |
+| Run22 | Bed productivity | reference | 51.47 mol/(kg h) | 58.9 mol/(kg h) | 12.6 % rel. error | 15 % | Table 5, Run 22 |
+| Run22 | Kr purity in the offgas | reference | 90.75 % | 88.4 % | 2.35 pp abs. error | 2.7 pp | Table 5, Run 22 |
+| Run23 | Kr purity | reference | 100 % | 99.97 % | 0.03 pp abs. error | 0.05 pp | Table 5, Run 23 |
+| Run23 | Kr recovery | reference | 35.3 % | 40.4 % | 5.1 pp abs. error | 5.4 pp | Table 5, Run 23 |
+| Run23 | Bed productivity | reference | 48.44 mol/(kg h) | 55.6 mol/(kg h) | 12.9 % rel. error | 15 % | Table 5, Run 23 |
+| Run23 | Kr purity in the offgas | reference | 90.99 % | 88.8 % | 2.19 pp abs. error | 2.5 pp | Table 5, Run 23 |
+| Run24 | Kr purity | reference | 100 % | 99.99 % | 0.01 pp abs. error | 0.03 pp | Table 5, Run 24 |
+| Run24 | Kr recovery | reference | 33.1 % | 37.3 % | 4.2 pp abs. error | 4.5 pp | Table 5, Run 24 |
+| Run24 | Bed productivity | reference | 45.42 mol/(kg h) | 51.3 mol/(kg h) | 11.5 % rel. error | 13 % | Table 5, Run 24 |
+| Run24 | Kr purity in the offgas | reference | 91.22 % | 89.3 % | 1.92 pp abs. error | 2.3 pp | Table 5, Run 24 |
+| Run25 | Kr purity | reference | 100 % | 99.9 % | 0.1 pp abs. error | 0.12 pp | Table 6, Run 25 |
+| Run25 | Kr recovery | reference | 59.98 % | 79.7 % | 19.7 pp abs. error | 20.1 pp | Table 6, Run 25 |
+| Run25 | Bed productivity | reference | 82.3 mol/(kg h) | 109.6 mol/(kg h) | 24.9 % rel. error | 27 % | Table 6, Run 25 |
+| Run25 | Kr purity in the offgas | reference | 87.46 % | 73 % | 14.5 pp abs. error | 14.8 pp | Table 6, Run 25 |
+| Run26 | Kr purity | reference | 100 % | 99.99 % | 0.01 pp abs. error | 0.03 pp | Table 6, Run 26 |
+| Run26 | Kr recovery | reference | 56.75 % | 77 % | 20.3 pp abs. error | 20.6 pp | Table 6, Run 26 |
+| Run26 | Bed productivity | reference | 77.87 mol/(kg h) | 105.9 mol/(kg h) | 26.5 % rel. error | 28 % | Table 6, Run 26 |
+| Run26 | Kr purity in the offgas | reference | 88.1 % | 75.3 % | 12.8 pp abs. error | 13.1 pp | Table 6, Run 26 |
+| Run27 | Kr purity | reference | 100 % | 99.9 % | 0.0991 pp abs. error | 0.12 pp | Table 6, Run 27 |
+| Run27 | Kr recovery | reference | 34.22 % | 36.1 % | 1.88 pp abs. error | 2.2 pp | Table 6, Run 27 |
+| Run27 | Bed productivity | reference | 46.96 mol/(kg h) | 49.6 mol/(kg h) | 5.33 % rel. error | 7 % | Table 6, Run 27 |
+| Run27 | Kr purity in the offgas | reference | 91.1 % | 89.5 % | 1.6 pp abs. error | 1.9 pp | Table 6, Run 27 |
+| Run28 | Kr purity | reference | 100 % | 99.99 % | 0.01 pp abs. error | 0.03 pp | Table 6, Run 28 |
+| Run28 | Kr recovery | reference | 25.44 % | 27.5 % | 2.06 pp abs. error | 2.4 pp | Table 6, Run 28 |
+| Run28 | Bed productivity | reference | 34.91 mol/(kg h) | 37.8 mol/(kg h) | 7.66 % rel. error | 10 % | Table 6, Run 28 |
+| Run28 | Kr purity in the offgas | reference | 91.92 % | 90.6 % | 1.32 pp abs. error | 1.7 pp | Table 6, Run 28 |
+
+??? note "Notes on these comparisons"
+
+    - paper's simulation (gPROMS) at cyclic steady state; activated carbon (SorboNorit B3), P_AD = 3.0 bar, non-isothermal, equilibrium theory; Eq. 1
+    - paper's simulation (gPROMS) at cyclic steady state; activated carbon (SorboNorit B3), P_AD = 3.0 bar, non-isothermal, equilibrium theory; Eq. 2 (net of purge and PR)
+    - paper's simulation (gPROMS) at cyclic steady state; activated carbon (SorboNorit B3), P_AD = 3.0 bar, non-isothermal, equilibrium theory; Eq. 3, mol Kr per kg adsorbent of one bed per hour
+    - paper's simulation (gPROMS) at cyclic steady state; activated carbon (SorboNorit B3), P_AD = 3.0 bar, non-isothermal, equilibrium theory; Eq. 4 (BD and PU offgas)
+    - paper's simulation (gPROMS) at cyclic steady state; activated carbon (SorboNorit B3), P_AD = 6.0 bar, non-isothermal, equilibrium theory; Eq. 1
+    - paper's simulation (gPROMS) at cyclic steady state; activated carbon (SorboNorit B3), P_AD = 6.0 bar, non-isothermal, equilibrium theory; Eq. 2 (net of purge and PR)
+    - paper's simulation (gPROMS) at cyclic steady state; activated carbon (SorboNorit B3), P_AD = 6.0 bar, non-isothermal, equilibrium theory; Eq. 3, mol Kr per kg adsorbent of one bed per hour
+    - paper's simulation (gPROMS) at cyclic steady state; activated carbon (SorboNorit B3), P_AD = 6.0 bar, non-isothermal, equilibrium theory; Eq. 4 (BD and PU offgas)
+    - paper's simulation (gPROMS) at cyclic steady state; activated carbon (SorboNorit B3), P_AD = 9.0 bar, non-isothermal, equilibrium theory; Eq. 1
+    - paper's simulation (gPROMS) at cyclic steady state; activated carbon (SorboNorit B3), P_AD = 9.0 bar, non-isothermal, equilibrium theory; Eq. 2 (net of purge and PR)
+    - paper's simulation (gPROMS) at cyclic steady state; activated carbon (SorboNorit B3), P_AD = 9.0 bar, non-isothermal, equilibrium theory; Eq. 3, mol Kr per kg adsorbent of one bed per hour
+    - paper's simulation (gPROMS) at cyclic steady state; activated carbon (SorboNorit B3), P_AD = 9.0 bar, non-isothermal, equilibrium theory; Eq. 4 (BD and PU offgas)
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 3.0 bar, non-isothermal, equilibrium theory; Eq. 1
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 3.0 bar, non-isothermal, equilibrium theory; Eq. 2 (net of purge and PR)
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 3.0 bar, non-isothermal, equilibrium theory; Eq. 3, mol Kr per kg adsorbent of one bed per hour
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 3.0 bar, non-isothermal, equilibrium theory; Eq. 4 (BD and PU offgas)
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 6.0 bar, non-isothermal, equilibrium theory; Eq. 1
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 6.0 bar, non-isothermal, equilibrium theory; Eq. 2 (net of purge and PR)
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 6.0 bar, non-isothermal, equilibrium theory; Eq. 3, mol Kr per kg adsorbent of one bed per hour
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 6.0 bar, non-isothermal, equilibrium theory; Eq. 4 (BD and PU offgas)
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 9.0 bar, non-isothermal, equilibrium theory; Eq. 1
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 9.0 bar, non-isothermal, equilibrium theory; Eq. 2 (net of purge and PR)
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 9.0 bar, non-isothermal, equilibrium theory; Eq. 3, mol Kr per kg adsorbent of one bed per hour
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 9.0 bar, non-isothermal, equilibrium theory; Eq. 4 (BD and PU offgas)
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 9.0 bar, isothermal, equilibrium theory; Eq. 1
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 9.0 bar, isothermal, equilibrium theory; Eq. 2 (net of purge and PR)
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 9.0 bar, isothermal, equilibrium theory; Eq. 3, mol Kr per kg adsorbent of one bed per hour
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 9.0 bar, isothermal, equilibrium theory; Eq. 4 (BD and PU offgas)
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 9.0 bar, non-isothermal, LDF mass transfer; Eq. 1
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 9.0 bar, non-isothermal, LDF mass transfer; Eq. 2 (net of purge and PR)
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 9.0 bar, non-isothermal, LDF mass transfer; Eq. 3, mol Kr per kg adsorbent of one bed per hour
+    - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 9.0 bar, non-isothermal, LDF mass transfer; Eq. 4 (BD and PU offgas)
+
+Input decks, assumptions and known discrepancies: [`core/test/papers/luberti_2026/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/luberti_2026/README.md).
 
 ## Reproducing this page
 
