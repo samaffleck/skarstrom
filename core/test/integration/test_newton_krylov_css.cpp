@@ -511,7 +511,8 @@ namespace adsim {
     // half the cells cost less than half the time per cycle. Perez 2019 E
     // keeps its shipped grid: at half, its move from the Newton-Krylov end is
     // 8.7 eps against the bound of 10 (3.5 on the shipped grid).
-    // ADSIM_CSS_CELL_FRACTION=1 runs every deck on its shipped grid.
+    // The table in docs/cyclic-steady-state.md was measured on the shipped
+    // grids; ADSIM_CSS_CELL_FRACTION=1 runs every deck on its shipped grid.
     Simulation LoadDeck(const std::string& deck, double fraction) {
       Simulation sim = Simulation::FromFile(Deck(deck));
       if (const char* env = std::getenv("ADSIM_CSS_CELL_FRACTION")) fraction = std::atof(env);

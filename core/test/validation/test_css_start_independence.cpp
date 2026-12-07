@@ -66,8 +66,9 @@ namespace adsim {
     constexpr double kTemperatureShift = 40.0;  // [K] hot and cold starts
     // Every run uses half the deck's cells per layer (at least 10). Start
     // independence is not a property of the grid, and half the cells cost
-    // less than half the time per cycle. ADSIM_CSS_CELL_FRACTION=1 runs the
-    // shipped grids (the measurements in docs/cyclic-steady-state.md).
+    // less than half the time per cycle. The tables in
+    // docs/cyclic-steady-state.md were measured on the shipped grids;
+    // ADSIM_CSS_CELL_FRACTION=1 runs them.
     constexpr double kCellFraction = 0.5;
 
     void Coarsen(UserData& data) {

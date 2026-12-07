@@ -50,8 +50,9 @@ namespace adsim {
     // N/2, N/4 and N/8 (at least 4 cells), N the deck's cells. What is
     // checked (the remap between grids and the saving of a warm-started fine
     // level) does not need the shipped grid, and half the cells cost less
-    // than half the time per cycle. ADSIM_CSS_CELL_FRACTION=1 runs the
-    // shipped grids (the measurements in docs/cyclic-steady-state.md).
+    // than half the time per cycle. The tables in
+    // docs/cyclic-steady-state.md were measured on the shipped grids;
+    // ADSIM_CSS_CELL_FRACTION=1 runs them.
     constexpr double kFineFraction = 0.5;
 
     double FineFraction() {

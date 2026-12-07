@@ -80,8 +80,8 @@ namespace adsim {
     // Every run uses half the deck's cells per layer (at least 10): how close
     // a stop is to the CSS is a property of the stop rule and the approach
     // rate, not of the grid, and half the cells cost less than half the time
-    // per cycle. ADSIM_CSS_CELL_FRACTION=1 runs the shipped grids (the
-    // measurements in docs/cyclic-steady-state.md).
+    // per cycle. The tables in docs/cyclic-steady-state.md were measured on
+    // the shipped grids; ADSIM_CSS_CELL_FRACTION=1 runs them.
     constexpr double kCellFraction = 0.5;
 
     void Coarsen(UserData& data) {
