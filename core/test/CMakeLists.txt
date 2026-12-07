@@ -85,14 +85,15 @@ set(ADSIM_SLOW_TESTS
     # (206 cycles, ~70 s).
     "CSSDistanceDecks.Perez2019EReportsTheRemainingDistance"
     # CSS stops (plain, Aitken, Anderson) and a perturbed warm start against a
-    # long reference run, full state and KPIs, on eight example decks
-    # (1-8 min each).
+    # long reference run, full state and KPIs, on eight example decks at half
+    # their cells (0.5-6 min each); with NewtonKrylovCSSReference.*.
     "*CSSReference.*"
     # The same decks from a clean, a feed-saturated, a hot and a cold bed and
-    # from a neighbouring deck's CSS: all must reach the same CSS (2-10 min each).
+    # from a neighbouring deck's CSS: all must reach the same CSS (half the
+    # cells; 0.2-6.5 min each).
     "*CSSStartIndependence.*"
     # Grid sequencing: coarse-to-fine warm starts against a cold fine grid on
-    # six decks, three paths each (2-8 min per deck).
+    # six decks, three paths each (fine grid half the deck's; 0.1-3 min per deck).
     "*GridSequencing.*"
     # An inert trace in Nguyen2023_Exp_VII stays at round-off: 20 cycles of the
     # shipped deck, the growth it guards against shows from cycle ~10 (~15 s).
@@ -136,7 +137,9 @@ set(ADSIM_SLOW_TESTS
     "CrossCodeToPSAil.*"
     # Cost and accuracy of the cycle-map Jacobian by forward sensitivities
     # (the measurement docs/cyclic-steady-state.md reports): 1-16 directions,
-    # both correctors, finite differences at reltol 1e-10 (~1-2 min).
+    # both correctors, finite differences at reltol 1e-10 (~1-2 min; one
+    # timing run per case, ADSIM_SENSITIVITY_TIMING_REPEATS for the documented
+    # best-of timings).
     "CycleSensitivity.MeasureCostAndAccuracy"
     # Knaebel-Hill Skarstrom cycle refined to 400 cells (the gap halves per
     # level and extrapolates to the theory): ~16 s.
@@ -156,6 +159,13 @@ set(ADSIM_SLOW_TESTS
     "DacTvsaLifetimeOptimisationSlow.*"
 )
 set(_adsim_test_props ENVIRONMENT "ADSIM_VALIDATION_DIR=${ADSIM_BINARY_DIR}/validation")
+# NO_PRETTY_VALUES: a value-parameterized test whose suite has its own name
+# generator (".../Ward2024") is listed by GoogleTest with a trailing
+# "  # GetParam() = ..." comment, which CMake's pretty-value rewrite keeps in
+# the ctest name. ctest cannot then store the test's duration in
+# CTestCostData.txt (the names have spaces), so the slowest tests of the suite
+# were scheduled last instead of first. Without the rewrite the comment is
+# stripped; tests without a name generator keep their index (".../0").
 if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.22)  # TEST_FILTER
   list(JOIN ADSIM_PAPER_TESTS ":" _adsim_paper_filter)
   list(JOIN ADSIM_SLOW_TESTS ":" _adsim_slow_filter)
@@ -163,6 +173,7 @@ if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.22)  # TEST_FILTER
       WORKING_DIRECTORY ${ADSIM_SOURCE_DIR}/core
       TEST_FILTER "-${_adsim_paper_filter}:${_adsim_slow_filter}"
       PROPERTIES ${_adsim_test_props}
+      NO_PRETTY_VALUES
       DISCOVERY_TIMEOUT 120)
   # The Fernandez 2015 stability map runs one test per point; the aggregate
   # test reads their result files, so the points are a ctest fixture it needs.
@@ -170,21 +181,25 @@ if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.22)  # TEST_FILTER
       WORKING_DIRECTORY ${ADSIM_SOURCE_DIR}/core
       TEST_FILTER "${_adsim_paper_filter}:-*Fernandez2015StabilityDry*"
       PROPERTIES ${_adsim_test_props} LABELS paper
+      NO_PRETTY_VALUES
       DISCOVERY_TIMEOUT 120)
   gtest_discover_tests(AdsorptionSimulatorTests
       WORKING_DIRECTORY ${ADSIM_SOURCE_DIR}/core
       TEST_FILTER "*Fernandez2015StabilityDryPoint*"
       PROPERTIES ${_adsim_test_props} LABELS paper FIXTURES_SETUP Fernandez2015StabilityDry
+      NO_PRETTY_VALUES
       DISCOVERY_TIMEOUT 120)
   gtest_discover_tests(AdsorptionSimulatorTests
       WORKING_DIRECTORY ${ADSIM_SOURCE_DIR}/core
       TEST_FILTER "Fernandez2015StabilityDry.*"
       PROPERTIES ${_adsim_test_props} LABELS paper FIXTURES_REQUIRED Fernandez2015StabilityDry
+      NO_PRETTY_VALUES
       DISCOVERY_TIMEOUT 120)
   gtest_discover_tests(AdsorptionSimulatorTests
       WORKING_DIRECTORY ${ADSIM_SOURCE_DIR}/core
       TEST_FILTER "${_adsim_slow_filter}"
       PROPERTIES ${_adsim_test_props} LABELS slow
+      NO_PRETTY_VALUES
       DISCOVERY_TIMEOUT 120)
 else()  # no labels: every test in one tier
   gtest_discover_tests(AdsorptionSimulatorTests

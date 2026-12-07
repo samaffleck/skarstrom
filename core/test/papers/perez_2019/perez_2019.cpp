@@ -74,6 +74,13 @@ namespace adsim {
       return std::getenv("ADSIM_PEREZ_EVAC_WEIGHT") != nullptr;
     }
 
+    // The paper-protocol re-run (ReportPaperProtocol) prints and asserts
+    // nothing, and costs a second run of the deck from its start. It runs
+    // only with ADSIM_PEREZ_PAPER_PROTOCOL set (README.md "Paper protocol").
+    bool PaperProtocolRequested() {
+      return std::getenv("ADSIM_PEREZ_PAPER_PROTOCOL") != nullptr;
+    }
+
     // One line per run for scripts/perez_attribution.py: split, case, CSS cycle
     // count, purity / recovery (%), mass productivity [kg CO2/(kg ads h)] and the
     // specific energy [MJ/kg CO2] (nan where the deck has no pump or compressor).
@@ -631,7 +638,7 @@ namespace adsim {
     if (!EvacuationWeightOverridden()) {
       SaveResultsAsExample(save_name, solver);
     }
-    if (!EvacuationWeightOverridden()) {
+    if (!EvacuationWeightOverridden() && PaperProtocolRequested()) {
       ReportPaperProtocol(data, "Config" + save_name.substr(save_name.rfind('_') + 1), purity, recovery,
                           last_cycle + 1);
     }
@@ -1109,7 +1116,7 @@ namespace adsim {
     if (!EvacuationWeightOverridden()) {
       SaveResultsAsExample("Perez2019_D1", solver);
     }
-    if (!EvacuationWeightOverridden()) {
+    if (!EvacuationWeightOverridden() && PaperProtocolRequested()) {
       ReportPaperProtocol(data, "ConfigD1", css_purity, css_recovery, css_cycles);
     }
   }

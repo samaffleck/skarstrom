@@ -3,7 +3,7 @@
 // Grid sequencing: does running a coarse grid to cyclic steady state and
 // warm-starting a finer one from it reach the fine-grid CSS faster than the
 // fine grid from cold? Three paths per deck, each ending in a run to CSS on
-// the deck's own (fine) grid of N cells per layer:
+// the fine grid of N cells per layer, N half the deck's own (kFineFraction):
 //   (a) cold:  N cells from the deck's initial conditions;
 //   (b) 2-level: N/2 cells to CSS, then N cells warm-started from that state;
 //   (c) 3-level: N/4 -> N/2 -> N cells, each level warm-started from the last.
@@ -16,17 +16,20 @@
 //     KPIs agree with path (a) within c <= 100 times the state tolerance,
 //     the bound of CSSReference and CSSStartIndependence;
 //   * a warm-started fine level needs fewer fine-grid cycles than path (a).
-//     Measured: 17-49 % of the cold cycles (Perez 2019 A/E lowest; the TSA
-//     and PSA decks about half).
+//     Measured on the shipped grids: 17-49 % of the cold cycles (Perez 2019
+//     A/E lowest; the TSA and PSA decks about half). At half the cells
+//     (Linux, 2026-12-07): 27-54 %, c at most 40 (Ward 2024, 3-level).
 // The cycles per level and the wall time of each path are printed; the table
-// in docs/cyclic-steady-state.md comes from this output.
+// in docs/cyclic-steady-state.md comes from this output (shipped grids:
+// ADSIM_CSS_CELL_FRACTION=1).
 //
 // Decks: six of the CSSReference decks (TSA, VPSA, PSA and two slower
-// cycles). Slow tier: about 2-8 minutes per deck.
+// cycles). Slow tier: about 0.1-3 minutes per deck.
 
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -43,6 +46,18 @@ namespace adsim {
 
     constexpr double kBound = 100.0;  // as CSSReference
     constexpr int kMaxCycles = 1000;
+    // The fine level is half the deck's cells per layer: the levels are
+    // N/2, N/4 and N/8 (at least 4 cells), N the deck's cells. What is
+    // checked (the remap between grids and the saving of a warm-started fine
+    // level) does not need the shipped grid, and half the cells cost less
+    // than half the time per cycle. ADSIM_CSS_CELL_FRACTION=1 runs the
+    // shipped grids (the measurements in docs/cyclic-steady-state.md).
+    constexpr double kFineFraction = 0.5;
+
+    double FineFraction() {
+      const char* env = std::getenv("ADSIM_CSS_CELL_FRACTION");
+      return env ? std::atof(env) : kFineFraction;
+    }
 
     struct Level {
       int cells = 0;       // cells of the first layer (the decks here have one)
@@ -128,9 +143,10 @@ namespace adsim {
 
   TEST_P(GridSequencing, CoarseToFineReachesTheSameCss) {
     const std::string deck = GetParam();
-    const Path cold = RunPath(deck, {1.0});
-    const Path two = RunPath(deck, {0.5, 1.0});
-    const Path three = RunPath(deck, {0.25, 0.5, 1.0});
+    const double f = FineFraction();
+    const Path cold = RunPath(deck, {f});
+    const Path two = RunPath(deck, {0.5 * f, f});
+    const Path three = RunPath(deck, {0.25 * f, 0.5 * f, f});
     Print(deck, "cold", cold);
     Print(deck, "2-level", two);
     Print(deck, "3-level", three);

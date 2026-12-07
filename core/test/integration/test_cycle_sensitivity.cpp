@@ -22,13 +22,16 @@
 //    direction for 1, 4 and 16 directions with both correctors against a
 //    plain cycle and the accuracy against a centred difference at reltol
 //    1e-10, on Casas 2012 at its own grid; then what happens on Perez 2019 A.
-//    Prints the tables the documentation reports. Runs that fail are part
+//    Prints the tables the documentation reports (its timings are the best
+//    of several runs: ADSIM_SENSITIVITY_TIMING_REPEATS=5; one run by
+//    default). Runs that fail are part
 //    of the measurement (printed, not asserted); a run that completes must
 //    agree with a reliable difference.
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <random>
 #include <string>
 #include <vector>
@@ -189,9 +192,15 @@ namespace adsim {
     std::printf("%s: %zu differential unknowns, reltol %.0e\n", kSmoothDeck, base.x.size(),
                 static_cast<double>(data.settings.reltol));
 
+    // Wall times are the best of `repeats` runs. One run in CI (the asserted
+    // accuracy does not depend on it); ADSIM_SENSITIVITY_TIMING_REPEATS=5
+    // gives the timings docs/cyclic-steady-state.md reports (5 plain cycles,
+    // 3 runs per sensitivity case).
+    const char* repeats_env = std::getenv("ADSIM_SENSITIVITY_TIMING_REPEATS");
+    const int repeats = std::max(1, repeats_env ? std::atoi(repeats_env) : 1);
     double plain_wall = 1e300;
     long plain_res = 0, plain_steps = 0;
-    for (int rep = 0; rep < 5; ++rep) {
+    for (int rep = 0; rep < repeats; ++rep) {
       const auto p = Plain(data, warmup, {}, 0.0);
       ASSERT_TRUE(p.ok) << p.message;
       plain_wall = std::min(plain_wall, p.wall_s);
@@ -211,7 +220,7 @@ namespace adsim {
           o.dq = dq;
           double wall = 1e300;
           CycleSensitivityResult r;
-          for (int rep = 0; rep < 3; ++rep) {
+          for (int rep = 0; rep < std::max(1, (3 * repeats) / 5); ++rep) {
             r = CycleJacobianVector(data, dirs, o);
             if (!r.ok) break;
             wall = std::min(wall, r.wall_s);

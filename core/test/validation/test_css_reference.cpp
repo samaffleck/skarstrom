@@ -32,9 +32,19 @@
 // hours. The test runs eight decks that stop by cycle ~200, at least one from
 // each family and cycle type (TSA, VPSA, PSA, five-step and the product-purge
 // cycle); the decks left out, and why, are listed in docs/cyclic-steady-state.md.
-// Slow tier: about 1-9 minutes per deck.
+//
+// Grid. Every run uses half the deck's cells per layer (kCellFraction). The
+// stops, c values and drifts stay close to those at the shipped grid (Linux,
+// 2026-12-07; shipped grid in brackets, docs/cyclic-steady-state.md): plain
+// stops Perez 2019 E 165 (163), Ward 2024 160 (150), c_state 25 (27) and 20
+// (20); the largest c is 25 (Perez 2019 E plain). Slow tier: about 0.5-6
+// minutes per deck (2-26 minutes on the shipped grids).
 
+#include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 #include <gtest/gtest.h>
@@ -67,11 +77,25 @@ namespace adsim {
     constexpr double kMaxReferenceDrift = 1.5;
     constexpr int kMinSegment = 100;   // cycles per reference segment, at least
     constexpr int kMaxCycles = 600;    // cap on any run to CSS
+    // Every run uses half the deck's cells per layer (at least 10): how close
+    // a stop is to the CSS is a property of the stop rule and the approach
+    // rate, not of the grid, and half the cells cost less than half the time
+    // per cycle. ADSIM_CSS_CELL_FRACTION=1 runs the shipped grids (the
+    // measurements in docs/cyclic-steady-state.md).
+    constexpr double kCellFraction = 0.5;
+
+    void Coarsen(UserData& data) {
+      const char* env = std::getenv("ADSIM_CSS_CELL_FRACTION");
+      const double fraction = env ? std::atof(env) : kCellFraction;
+      for (auto& layer : data.bed.layers_.layers_)
+        layer.domain_.n_cells = std::max(10, static_cast<int>(std::lround(layer.domain_.n_cells * fraction)));
+    }
 
     struct Result {
       CycleState state;
       std::vector<KPIRecord> kpis;
       int css_cycle = -1;  // -1: no CSS (or CSS off)
+      double seconds = 0.0;  // wall time of the run
     };
 
     // Perez decks: test/fixtures/legacy (the decks before 2026-12-05; the test
@@ -87,6 +111,7 @@ namespace adsim {
                    const CycleState* from, double* eps = nullptr) {
       Simulation sim = Simulation::FromFile(DeckPath(deck));
       auto& data = sim.Data();
+      Coarsen(data);
       // Decks without a rule (they run a fixed number of cycles) use the
       // default per-component rule here.
       if (data.settings.css.method_ == CSSMethod::NONE) data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
@@ -97,9 +122,11 @@ namespace adsim {
       options.cycles = cycles;
       options.initial_state = from;
       options.on_message = [](LogLevel, const std::string&) {};
+      const auto start = std::chrono::steady_clock::now();
       const RunResult run = sim.Run(options);
       EXPECT_TRUE(run.Ok()) << deck << ": " << run.message;
       Result r;
+      r.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
       if (!run.Ok()) return r;
       r.state = sim.FinalState();
       r.kpis = sim.KPIs(-1);
@@ -119,13 +146,16 @@ namespace adsim {
       return p;
     }
 
-    void Report(const std::string& deck, const char* method, int stop, const CssDistance& d, double eps) {
-      std::printf("[CSSREF] %-24s %-9s stop %4d  c_state %8.3f (%s)  c_history %8.3f  c_kpi %8.3f\n",
-                  deck.c_str(), method, stop, d.state / eps, d.state_field.c_str(), d.history / eps, d.kpi / eps);
+    void Report(const std::string& deck, const char* method, int stop, const CssDistance& d, double eps,
+                double seconds) {
+      std::printf("[CSSREF] %-24s %-9s stop %4d  c_state %8.3f (%s)  c_history %8.3f  c_kpi %8.3f  %.0f s\n",
+                  deck.c_str(), method, stop, d.state / eps, d.state_field.c_str(), d.history / eps, d.kpi / eps,
+                  seconds);
     }
 
-    void Check(const std::string& deck, const char* method, int stop, const CssDistance& d, double eps) {
-      Report(deck, method, stop, d, eps);
+    void Check(const std::string& deck, const char* method, const Result& r, const CssDistance& d, double eps) {
+      const int stop = r.css_cycle;
+      Report(deck, method, stop, d, eps, r.seconds);
       EXPECT_GE(stop, 0) << deck << " " << method << ": no CSS within " << kMaxCycles << " cycles";
       EXPECT_LE(d.state, kBound * eps) << deck << " " << method << ": bed state (" << d.state_field << ")";
       EXPECT_LE(d.history, kBound * eps) << deck << " " << method << ": endpoint histories";
@@ -151,23 +181,25 @@ namespace adsim {
     const Result ref = RunDeck(deck, AccelerationMethod::NONE, false, segment, &half.state);
     ASSERT_FALSE(ref.state.Empty());
     const CssDistance drift = Distance(half.state, half.kpis, ref.state, ref.kpis);
-    std::printf("[CSSREF] %-24s reference: 2 x %d cycles after the stop; drift c_state %.4f c_history %.4f c_kpi %.4f\n",
-                deck.c_str(), segment, drift.state / eps, drift.history / eps, drift.kpi / eps);
+    std::printf("[CSSREF] %-24s reference: 2 x %d cycles after the stop; drift c_state %.4f c_history %.4f c_kpi %.4f"
+                "  %.0f s\n",
+                deck.c_str(), segment, drift.state / eps, drift.history / eps, drift.kpi / eps,
+                half.seconds + ref.seconds);
     EXPECT_LE(drift.state, kMaxReferenceDrift * eps) << deck << ": the reference has not settled";
     EXPECT_LE(drift.history, kMaxReferenceDrift * eps) << deck << ": the reference has not settled";
     EXPECT_LE(drift.kpi, kMaxReferenceDrift * eps) << deck << ": the reference has not settled";
 
-    Check(deck, "plain", plain.css_cycle, Distance(plain.state, plain.kpis, ref.state, ref.kpis), eps);
+    Check(deck, "plain", plain, Distance(plain.state, plain.kpis, ref.state, ref.kpis), eps);
 
     const Result aitken = RunDeck(deck, AccelerationMethod::AITKEN, true, kMaxCycles, nullptr);
-    Check(deck, "Aitken", aitken.css_cycle, Distance(aitken.state, aitken.kpis, ref.state, ref.kpis), eps);
+    Check(deck, "Aitken", aitken, Distance(aitken.state, aitken.kpis, ref.state, ref.kpis), eps);
 
     const Result anderson = RunDeck(deck, AccelerationMethod::ANDERSON, true, kMaxCycles, nullptr);
-    Check(deck, "Anderson", anderson.css_cycle, Distance(anderson.state, anderson.kpis, ref.state, ref.kpis), eps);
+    Check(deck, "Anderson", anderson, Distance(anderson.state, anderson.kpis, ref.state, ref.kpis), eps);
 
     const CycleState perturbed = Perturbed(ref.state);
     const Result warm = RunDeck(deck, AccelerationMethod::NONE, true, kMaxCycles, &perturbed);
-    Check(deck, "warm", warm.css_cycle, Distance(warm.state, warm.kpis, ref.state, ref.kpis), eps);
+    Check(deck, "warm", warm, Distance(warm.state, warm.kpis, ref.state, ref.kpis), eps);
   }
 
   INSTANTIATE_TEST_SUITE_P(ExampleDecks, CSSReference,

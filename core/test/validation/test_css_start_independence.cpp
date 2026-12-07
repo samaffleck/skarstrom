@@ -35,9 +35,17 @@
 // loose; it is reported, never hidden by a looser bound.
 //
 // The decks are those of CSSReference (one or more per family and cycle
-// type). Slow tier: about 2-10 minutes per deck.
+// type), at half their cells per layer as there (kCellFraction). Measured
+// (Linux, 2026-12-07): the stops and c values are within a few percent of the
+// shipped-grid table; the largest c is 50.6 (Perez 2019 E, hot against
+// shipped; 53 on the shipped grid). Slow tier: about 0.2-6.5 minutes per deck
+// (1-23 minutes on the shipped grids).
 
+#include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <map>
 #include <string>
@@ -56,6 +64,18 @@ namespace adsim {
     constexpr double kBound = 100.0;     // as CSSReference
     constexpr int kMaxCycles = 1000;     // cap on any run to CSS
     constexpr double kTemperatureShift = 40.0;  // [K] hot and cold starts
+    // Every run uses half the deck's cells per layer (at least 10). Start
+    // independence is not a property of the grid, and half the cells cost
+    // less than half the time per cycle. ADSIM_CSS_CELL_FRACTION=1 runs the
+    // shipped grids (the measurements in docs/cyclic-steady-state.md).
+    constexpr double kCellFraction = 0.5;
+
+    void Coarsen(UserData& data) {
+      const char* env = std::getenv("ADSIM_CSS_CELL_FRACTION");
+      const double fraction = env ? std::atof(env) : kCellFraction;
+      for (auto& layer : data.bed.layers_.layers_)
+        layer.domain_.n_cells = std::max(10, static_cast<int>(std::lround(layer.domain_.n_cells * fraction)));
+    }
 
     using Composition = std::map<std::string, double>;
 
@@ -74,6 +94,7 @@ namespace adsim {
       std::vector<KPIRecord> kpis;
       int css_cycle = -1;
       double eps = 0.0;
+      double seconds = 0.0;  // wall time of the run
     };
 
     // Perez decks: test/fixtures/legacy (the decks before 2026-12-05; the test
@@ -89,6 +110,7 @@ namespace adsim {
                     const CycleState* from = nullptr) {
       Simulation sim = Simulation::FromFile(DeckPath(deck));
       auto& data = sim.Data();
+      Coarsen(data);
       if (data.settings.css.method_ == CSSMethod::NONE) data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
       data.settings.acc_css.method_ = AccelerationMethod::NONE;
       if (edit) edit(data);
@@ -96,9 +118,11 @@ namespace adsim {
       options.cycles = kMaxCycles;
       options.initial_state = from;
       options.on_message = [](LogLevel, const std::string&) {};
+      const auto start = std::chrono::steady_clock::now();
       const RunResult run = sim.Run(options);
       EXPECT_TRUE(run.Ok()) << deck << ": " << run.message;
       Result r;
+      r.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
       r.eps = data.settings.css.state_tolerance_.Get();
       if (!run.Ok()) return r;
       r.state = sim.FinalState();
@@ -134,6 +158,7 @@ namespace adsim {
     // shifted by dT and its cycle count reset (the minimum cycles apply).
     CycleState ShiftedState(const std::string& deck, double dT) {
       Simulation sim = Simulation::FromFile(DeckPath(deck));
+      Coarsen(sim.Data());
       sim.Data().settings.css.method_ = CSSMethod::NONE;
       RunOptions options;
       options.cycles = 1;
@@ -161,8 +186,8 @@ namespace adsim {
     const Result base = RunToCss(deck, nullptr);
     ASSERT_GE(base.css_cycle, 0) << deck << ": the shipped start did not reach CSS";
     ASSERT_GT(base.eps, 0.0);
-    std::printf("[CSSSTART] %-24s %-10s stop %4d  (state tolerance %.1e)\n", deck.c_str(), "shipped",
-                base.css_cycle, base.eps);
+    std::printf("[CSSSTART] %-24s %-10s stop %4d  (state tolerance %.1e)  %.0f s\n", deck.c_str(), "shipped",
+                base.css_cycle, base.eps, base.seconds);
 
     std::vector<std::pair<std::string, Result>> starts;
     if (!SameComposition(shipped_data, spec.clean)) starts.emplace_back("clean", RunToCss(deck, WithGas(spec.clean)));
@@ -185,9 +210,9 @@ namespace adsim {
 
     for (const auto& [name, r] : starts) {
       const CssDistance d = Distance(r.state, r.kpis, base.state, base.kpis);
-      std::printf("[CSSSTART] %-24s %-10s stop %4d  c_state %8.3f (%s)  c_history %8.3f  c_kpi %8.3f\n",
+      std::printf("[CSSSTART] %-24s %-10s stop %4d  c_state %8.3f (%s)  c_history %8.3f  c_kpi %8.3f  %.0f s\n",
                   deck.c_str(), name.c_str(), r.css_cycle, d.state / base.eps, d.state_field.c_str(),
-                  d.history / base.eps, d.kpi / base.eps);
+                  d.history / base.eps, d.kpi / base.eps, r.seconds);
       EXPECT_GE(r.css_cycle, 0) << deck << " " << name << ": no CSS within " << kMaxCycles << " cycles";
       EXPECT_LE(d.state, kBound * base.eps) << deck << " " << name << ": bed state (" << d.state_field << ")";
       EXPECT_LE(d.history, kBound * base.eps) << deck << " " << name << ": endpoint histories";
