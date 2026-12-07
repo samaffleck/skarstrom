@@ -141,12 +141,12 @@ jobs:
             runner: ubuntu-24.04
             preset: linux-release
             jobs: 4
-            timeout: 150
+            timeout: 240  # a slow runner took ~1.6x the usual all-tiers time and hit 150
           - name: macOS arm64 (Apple clang)
             runner: macos-15
             preset: macos-release
             jobs: 3
-            timeout: 150
+            timeout: 240  # a slow runner took ~1.6x the usual all-tiers time and hit 150
           - name: Windows x64 (MSVC 2022)
             runner: windows-2022
             preset: windows-ninja-release
