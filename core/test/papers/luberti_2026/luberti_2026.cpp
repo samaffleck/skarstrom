@@ -282,7 +282,7 @@ void BuildDeck(Deck& deck, const Case& c) {
       {"step[PR].top.y[" + KR + "]", "1"},
       {"step[PR].top.y[" + XE + "]", "0"},
       {"settings.max_cycles_to_keep", "1"},
-      {"css.method", "3"},  // per-component mass balance + state change
+      {"css.method", std::getenv("LUBERTI_CSS_METHOD") ? std::getenv("LUBERTI_CSS_METHOD") : "3"},  // per-component mass balance + state change
       {"settings.acceleration_method", Num(c.acceleration)},
   };
   if (c.min_cycles > 0) v.emplace_back("css.min_cycles", std::to_string(c.min_cycles));
@@ -340,6 +340,17 @@ Outcome RunCase(const Case& c, const std::string& save_as = "") {
   if (std::getenv("LUBERTI_VERBOSE")) {
     Simulation& sim = deck.sim;
     const auto css = sim.CSSHistory();
+    if (std::getenv("LUBERTI_TRACE")) {  // per cycle: Kr recovery and the CSS record
+      for (int cyc = 0; cyc < o.cycles; ++cyc)
+        for (const auto& k : sim.KPIs(cyc))
+          if (k.component == KR) {
+            std::cout << "  trace cycle " << cyc << ": recovery " << 100 * k.recovery;
+            if (cyc < static_cast<int>(css.size()))
+              std::cout << " css error " << css[cyc].error << " state " << css[cyc].state_change << " passing "
+                        << css[cyc].passing_cycles;
+            std::cout << "\n";
+          }
+    }
     if (!css.empty())
       std::cout << "  CSS last: error " << css.back().error << " tol " << css.back().tolerance << " state "
                 << css.back().state_change << " / " << css.back().state_tolerance << "\n";
@@ -392,7 +403,19 @@ Outcome RunCase(const Case& c, const std::string& save_as = "") {
                 << ", max " << tmax << ")\n";
     }
   }
-  if (!save_as.empty()) test::SaveDeckAtomically(deck.sim.Data(), save_as);
+  if (!save_as.empty()) {
+    test::SaveDeckAtomically(deck.sim.Data(), save_as);
+    if (std::getenv("LUBERTI_VERBOSE")) {  // check that the saved deck reloads and runs
+      Simulation again = Simulation::FromFile(save_as);
+      RunOptions opts;  // the deck's own cycle count and CSS settings
+      opts.on_message = [](LogLevel, const std::string&) {};
+      const RunResult r = again.Run(opts);
+      for (const auto& rec : again.KPIs(-1))
+        if (rec.component == KR)
+          std::cout << "  reloaded deck: cycles " << r.cycles_run << " css " << r.css_reached << " Kr purity "
+                    << 100 * rec.purity << " recovery " << 100 * rec.recovery << "\n";
+    }
+  }
   return o;
 }
 
@@ -518,7 +541,9 @@ TEST(Luberti2026Probe, DISABLED_Probe) {
     size_t next = list.find(',', pos);
     if (next == std::string::npos) next = list.size();
     c.pf = std::atof(list.substr(pos, next - pos).c_str());
-    const Outcome o = RunCase(c);
+    // LUBERTI_SAVE=<path>: save the deck (after the run) for the CLI or Python.
+    const char* save = std::getenv("LUBERTI_SAVE");
+    const Outcome o = RunCase(c, save ? save : "");
     std::cout << "[probe] sorbent " << (c.sorbent == Sorbent::ActivatedCarbon ? "AC" : "13X") << " P " << c.level.p_ad
               << " PF " << c.pf << ": ok " << o.ok << " cycles " << o.cycles << " css " << o.css << " purity "
               << o.purity << " recovery " << o.recovery << " productivity " << o.productivity << " offgas "
