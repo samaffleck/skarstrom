@@ -448,6 +448,10 @@ namespace adsim {
   // re-built decks. The Perez decks now start from the rig's N2-saturated bed,
   // so their first two cycles are a large transient (cycle-2 errors 4e-5 to
   // 1.4e-3, against 4e-5 to 8e-5 from the feed-loaded start).
+  // The measured values are from Linux (GCC). Where another platform measures
+  // more, the bound applies the same rule to the worst platform: macOS arm64
+  // (Apple clang) gives Streb2021_A4 1.078e-5 and Streb2021_B1 1.962e-5, the
+  // same on every run. These decks sit at the integrator noise floor.
   namespace {
     struct DeckBound {
       const char* deck;
@@ -511,11 +515,11 @@ namespace adsim {
       {"Streb2021_A1", -1.405e-06, 1.0e-05},
       {"Streb2021_A2", 4.319e-06, 1.0e-05},
       {"Streb2021_A3", -2.829e-10, 1.0e-05},
-      {"Streb2021_A4", -2.893e-06, 1.0e-05},
+      {"Streb2021_A4", -2.893e-06, 2.2e-05},
       {"Streb2021_A5", 7.623e-07, 1.0e-05},
       {"Streb2021_A6", 2.619e-06, 1.0e-05},
       {"Streb2021_A7", 7.439e-07, 1.0e-05},
-      {"Streb2021_B1", 1.462e-06, 1.0e-05},
+      {"Streb2021_B1", 1.462e-06, 4.0e-05},
       {"Streb2021_B2", -1.296e-05, 2.6e-05},
       {"Vysyaraju2024_PSA_exp1", 2.500e-03, 5.0e-03},
       {"Ward2022_Q100ccm", 1.168e-07, 1.0e-05},
