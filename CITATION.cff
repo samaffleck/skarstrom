@@ -10,8 +10,8 @@ abstract: >-
 authors:
   - family-names: Affleck
     given-names: Sam
-version: "0.19.0"
-date-released: "2026-12-03"
+version: "0.20.0"
+date-released: "2026-12-07"
 # Licence: keep in step with LICENSE, NOTICE, README.md and pyproject.toml.
 license: Apache-2.0
 url: "https://samaffleck.github.io/skarstrom/"

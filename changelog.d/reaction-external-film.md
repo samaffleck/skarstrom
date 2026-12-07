@@ -1,2 +1,0 @@
-### Added — gas-to-catalyst film of a reaction
-- A reaction can evaluate its rate at the catalyst surface behind a gas film: the leaf `adsorbent[A].reaction[R].external_film` (`none`, the default, or `correlation`; Python `rx.external_film`). The surface concentration of the key reactant balances the film flux `k_f a_v (C_A,b - C_A,s)` against the consumption, with `k_f = Sh D_m,A / l` from the layer's film Sherwood number; the effectiveness factor is evaluated at the surface, so film and pore diffusion act in series. Gas decks only. Decks that do not set it are unchanged.

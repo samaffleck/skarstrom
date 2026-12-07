@@ -1,5 +1,0 @@
-### Added — sorbent degradation: activity lost per cycle
-- The KPI quadratures integrate, for a deck whose adsorbents carry degradation mechanisms, the activity each cell loses in each step with the activity frozen at the value the run holds, `da_j = ∫ Σ_m r_m(T_j, p_j, q_j) a_j^n_m dt`, and the solid-mass-weighted bed mean of each mechanism. Error control stays off, so the solution does not change; a deck without mechanisms has no new states and its results are bit for bit as before.
-- `Simulation::Degradation(cycle)` / `DegradationCycles()` (Python `sim.degradation()`, a `DegradationResult` with pandas tables `summary`, `by_step`, `by_mechanism`, `loss_per_cell`, `loss_by_step`, `peak_rate`) give per target the loss per cell and per step, the bed mean and its split by step and mechanism, and the peak logged rate with its cell, step and time.
-- The series `degradation_rate` [1/s] (Series / Profile, per adsorbent and target) gives the rate at the logged rows.
-- `skarstrom run --degradation` prints the per-cycle result and adds it to `--json`, `run.json` and `--csv` (`degradation.csv`, `degradation_cells.csv`).

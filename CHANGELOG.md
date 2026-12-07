@@ -8,6 +8,385 @@ root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+## [0.20.0] — 2026-12-07
+
+### Fixed — lifetime runs: no drift of the interval replacements
+- With `lifetime.replacement_rule = interval`, the k-th replacement is now at the cycle nearest to k × `cost.adsorbent_replacement_years`. Before, the later lives were copies of the first life, which is a whole number of cycles, so the schedule drifted by k × (rounded life − interval). A long run could count one fill too many, put two replacements in one year, and give a lifetime cost with steps (about 6 % in `Illustrative_DAC_TVSA_Degradation`). A replacement at the horizon, within one cycle, is not counted. Each replacement is in the year that contains it. Lives can differ by one cycle.
+
+### Added — the adsorbent price is a registry path for every adsorbent
+- `cost.adsorbent[A].cost_per_kg` is listed for every adsorbent of the deck, unset (`NaN`) until given, as the `emissions.adsorbent[A]` factors are. A write (`sim["cost.adsorbent[1].cost_per_kg"] = 7.42`, `--set`) adds the price entry; an unset price is not saved in the deck. Before, the path existed only when the deck had a price entry. *New in 0.20.*
+
+### Added — sorbent degradation: cost and net removal in the DAC TVSA example
+- `docs/degradation.md` extends the DAC TVSA worked example with the lifetime cost and the net CO₂ removal at cooling end temperatures of 85 °C and 47 °C, with the sorbent price, interest, plant life and emission factors of Snackers et al. (2026) and stated assumptions (the heat-pump and cooling COPs, the plant scale). With a fresh sorbent the hot cycle has the lower NCRC; over 20 years the cooler cycle is 3–4 % cheaper per kg captured and 2–3 % cheaper per kg removed. A short block runs the degradation-aware optimisation of the cooling end temperature.
+- `examples/illustrative_dac_tvsa_degradation.py` has `with_economics(sim)` (these settings; the shipped deck does not change) and `--lifetime`. The slow test `DacTvsaDegradationSlow.CoolerCycleRemovesCo2MoreCheaplyOverTheLife` checks the orderings.
+
+### Added — lifetime objectives in the optimiser
+- The lifetime KPIs (`cost_per_kg_life`, `cost_per_kg_life_undiscounted`,
+  `net_removed_kg_life`, `net_removal_efficiency_life`, `ncrc_life`,
+  `ncrc_life_undiscounted`) are accepted as objectives and constraints of
+  `skarstrom.optimisation.optimise` and `pareto`, `skarstrom optimise` and
+  `OptimizeSimulation` / `OptimizeSimulationFront`. Each candidate is then a
+  lifetime run, cold at its start; per-cycle terms of the same problem read
+  the first epoch (the fresh sorbent); there is no cold re-run of the optimum.
+  Without a lifetime term the optimiser is unchanged.
+- The optimum's `LifetimeResult` is kept: `result.lifetime` in Python
+  (`front[i]["lifetime"]` for a front point), `SimulationOptimizationResult::lifetime`
+  and `OptimizationEvaluation::lifetime` in C++.
+- `lifetime=` options of `optimise` and `pareto` (replacement rule,
+  integrator, `max_activity_change`, ...), `SimulationOptimizerSettings::lifetime`,
+  and `skarstrom optimise --replacement`.
+- `cost.adsorbent_replacement_years` (interval rule) and
+  `lifetime.capacity_threshold` (threshold rule) can be decision variables of
+  a lifetime problem; a variable that does not match the replacement rule is
+  an error.
+- `IsLifetimeOptimization` and `LifetimeKPIKey` (`adsim/solver/optimisation.h`),
+  and `skarstrom.optimisation.LIFETIME_KPIS`. The optimiser's Python KPI list
+  also accepts `net_removal_efficiency`, `net_removal_rate` and `ncrc`.
+
+### Added — life-cycle emissions and net CO2 removal
+- New optional deck block `Emissions` with the registry paths `emissions.electricity`, `emissions.heat`, `emissions.cooling` (kg CO2e/kWh), `emissions.adsorbent[A]` (kg CO2e/kg bought), `emissions.construction` (kg CO2e, once) and `emissions.transport_storage` (kg CO2e/kg CO2), category `emissions`, all tunable. Every factor is unset (NaN) by default and the engine ships no values; an explicit 0 is data. The block is written only when a factor is set. Python: `sim.emissions`.
+- New per-cycle KPIs of the CarbonDioxide record: `net_removal_efficiency` (m_net/m), `net_removal_rate` [kg/s] and `ncrc`, the net CO2 removal cost (the static LCOC with the net removal in place of the capture). They are defined only when every factor the process uses is set (electricity for nonzero electrical energy, heat for heat supplied, cooling for cooling duty, the factor of each priced adsorbent); otherwise NaN, and the record names the unset factors (`emissions_missing`). The unset boundary terms `construction` and `transport_storage` count 0 and are listed in `emissions_excluded`. Columns of `kpis.csv` (appended), sensitivity outputs and optimiser objectives.
+- A lifetime run gives the net removal year by year (`yearly.net_removal_kg`, the first fill and the construction term as a year-0 emission) and the cumulative NCRC (`ncrc_cumulative`, `ncrc_cumulative_undiscounted`), and the lifetime KPIs `net_removed_kg_life`, `net_removal_efficiency_life`, `ncrc_life` (discounted, as `cost_per_kg_life`) and `ncrc_life_undiscounted` (total cost / total net removal). `life.emissions` gives the missing factors, the excluded terms and the year-0 emission; the CLI prints them. The yearly columns also gain `cooling_J`.
+- `KPIType` gains `NET_REMOVAL_EFFICIENCY`, `NET_REMOVAL_RATE`, `NCRC` and the lifetime `NET_REMOVED_KG_LIFE`, `NET_REMOVAL_EFFICIENCY_LIFE`, `NCRC_LIFE`, `NCRC_LIFE_UNDISCOUNTED` (an optimiser objective on a lifetime KPI is refused). New unit-manifest category `emission_factor` (emissions per energy, SI kg/J).
+- C++: `adsim/solver/emissions.h` (`EmissionFactors`, `ComputeCycleNetRemoval`, `ApplyNetRemovalKPIs`, `CalculateLifetimeEmissionBasis`, `ComputeLifetimeEmissions`) and `CostEstimator::CalculateCostFromRates`.
+
+### Added — sorbent degradation: a DAC TVSA example
+- Example deck `Illustrative_DAC_TVSA_Degradation` (script `examples/illustrative_dac_tvsa_degradation.py`): a temperature-vacuum swing cycle for direct air capture on Lewatit VP OC 1065 with 21 % O₂ in the dry feed air and the library entry's oxidative degradation mechanism. Air pressurisation and adsorption (5.63 h), blowdown to 0.01 bar, heating (250 s) and desorption (4.84 h) at 100 °C, then closed, oxygen-free cooling with the medium ramped down to the cooling end temperature (deck variable `T_cool_end`, 85 °C) before air is let in again. Illustrative, not a reproduction: it follows the cycle of Snackers et al. (2026) qualitatively. It reaches the CSS in 5 cycles (about 1 s).
+- `docs/degradation.md` has a worked example: the per-cycle loss and lifetime runs at cooling end temperatures of 85 °C and 47 °C, from Python and the CLI. The oxidation peaks at the first air contact after cooling. Cooling to 47 °C cuts the loss per cycle by a third and keeps more capacity over the life, at the cost of a longer cooling step and more cooling duty. The test `DacTvsaDegradation` (fast tier) and `DacTvsaDegradationSlow` (lifetime runs, slow tier) check these orderings.
+
+### Added — sorbent degradation: lifetime cost
+- A lifetime run now costs the plant year by year from its own schedule: the falling production, the electrical energy of each year and the sorbent fills bought at each replacement event (only the adsorbents the run replaces; the others keep the static charge `fill cost / cost.adsorbent_replacement_years`). The annualised CAPEX, maintenance, overhead and labour are as in the static estimator.
+- New lifetime KPIs `cost_per_kg_life` (discounted levelised cost, `sum C_y d_y / sum m_y d_y` with `d_y = (1 + cost.discount_rate)^-y`) and `cost_per_kg_life_undiscounted` (total cost / total product), per tracked component as `"<component>.<name>"`; NaN without product. With no degradation both equal the static LCOC.
+- New yearly columns `cost`, `cost_per_kg_cumulative` and `cost_per_kg_cumulative_undiscounted` (the cumulative-average cost against time) in `LifetimeYearly`, `life.yearly`, the results file and `skarstrom lifetime --json`; the CLI prints the two KPIs.
+- `KPIType::COST_PER_KG_LIFE` and `COST_PER_KG_LIFE_UNDISCOUNTED` are appended to the KPI list (an optimiser objective on them is refused: they need a lifetime run), and the KPI manifest lists them with the new flag `lifetime: true` (not KPIRecord fields, not in `kpis.csv`). Their unit is `1/kg` in the deck's currency, in the new unit-manifest category `specific_cost` (cost per mass).
+- C++: `CostEstimator::CalculateLifetimeCostBasis`, `CalculateTotalCapex`, `CalculateFixedAnnualOpex`, the now public `CalculateCRF`, `CalculateAdsorbentFillCost(bed, dir, &ids)` for some adsorbents only, and `adsim::ComputeLifetimeCost`.
+
+### Fixed — cost estimator with a zero discount rate
+- The capital recovery factor is `1 / cost.plant_life_years` when `cost.discount_rate` is 0 (it was 0/0, so the LCOC was NaN).
+
+### Fixed — lifetime runs: interval replacements at the horizon and year boundaries
+- With the interval rule a life is a whole number of cycles, so the copied lives drifted from the nominal replacement times. A replacement within one cycle of the horizon is no longer counted, a replacement within one cycle before a year boundary is in the new year of `yearly.replacements` (and its fill is charged there), and the last life ends at the horizon (#490).
+
+### Added — oxidative degradation of Lewatit VP OC 1065 in the adsorbent library
+- The library entry `lewatit_vp_oc_1065_low2023` now carries an oxidative degradation mechanism (target CO2, power law in the oxygen partial pressure, `E_A` = 61.5 kJ/mol, `A` = 1364.97 1/s at 0.21 × 1.01325 bar O2) from Snackers et al. (RSC Sustainability 2026, doi:10.1039/d6su00583g, Table 1). The activity stays 1 unless a deck sets it, so existing runs are unchanged. Importing the entry into a deck re-saves the deck with the block (`Illustrative_DAC_Breakthrough`).
+
+### Changed — a degradation order on a gas that is not in the deck is a warning
+- A degradation mechanism with a positive power-law or LHHW order on a gas that is not a component of the deck (for example oxygen in a deck without O2) no longer fails the deck check. The check passes with a warning that names the adsorbent, the mechanism and the gas. The mechanism is inactive in that deck (partial pressure 0, rate 0, activity stays 1). A negative order on an absent gas, and every other degradation check, stay errors.
+
+### Added — sorbent degradation: lifetime runs
+- `adsim::RunLifetime(sim)` and the stepping class `adsim::Lifetime` (`Start`, `Advance(ms)`, `Stop`, `ProgressPercent`, `Result`; `solver/lifetime.h`) advance the degradation activity over the plant life (`cost.plant_life_years` of operation, `cost.operating_days_per_year`), many cycles per epoch between warm CSS solves. The epoch length keeps every cell's activity change within `lifetime.max_activity_change` and each epoch within `lifetime.max_epoch_years`; the default Heun integrator re-solves the CSS at the predicted activity, averages the loss of both ends and halves a rejected epoch (`lifetime.integrator` `explicit`: one solve per epoch).
+- Replacement rules (`lifetime.replacement_rule`): `interval` (every `cost.adsorbent_replacement_years`; later lives are copied from the first), `threshold` (when the bed-mean activity of any target falls below `lifetime.capacity_threshold`) or `none`. Only adsorbents with degradation mechanisms are replaced.
+- The result has per epoch the activity profile, the CSS KPIs, the loss per cycle by cell, step and mechanism, the cycle time and the integrator's diagnostics; the replacements; a yearly table (product, electrical and thermal energy, replacements, mean activity); and lifetime KPIs `productivity_life`, `energy_per_kg_life`, `thermal_per_kg_life`, `product_kg`, `sorbent_used_kg`, `replacements` and `mean_capacity_at_replacement`.
+- The deck's optional `Lifetime` block (registry `lifetime.*`) is written only when it differs from the default; decks without it save as before.
+- Python `sim.run_lifetime(replacement=...)` returns a `LifetimeResult` (`activity()`, `yearly`, `epoch_table` DataFrames, `kpis`, `to_json()`); CLI `skarstrom lifetime deck.json [--out life.json] [--json]`.
+
+### Added — fitting sorbent-degradation parameters to ageing data
+- `adsim::degfit::Fit` (`solver/degradation_fit.h`) fits one degradation mechanism (power law, irreversible LHHW or expression) to the remaining capacity fraction a(t) measured at constant states (TGA or oven ageing; one or more series of temperature and partial pressures), without a bed run. Each point is `ActivityAtConstantState`. The free parameters are any of the pre-exponential factor, activation energy, orders and activity order, with bounds; a pre-exponential factor is searched as ln k at a reference temperature, so A and E are well conditioned. The result gives the deck's values, standard errors, covariance and correlation, ln k_ref, residuals per series, RMSE, R² and the convergence status. Bad data (an activity that is not a fraction, an empty series, mismatched lengths) and parameters the data cannot identify (E from one temperature, an order from one partial pressure) are refused with a message.
+- Python: `skarstrom.calibration.fit_degradation`, `evaluate_degradation` and `DegradationSeries` (pint quantities accepted); `DegradationFitResult.apply(sim, adsorbent)` writes the fitted mechanism into a deck. Documented in "Isotherm Fitting".
+
+### Added — sorbent degradation: activity lost per cycle
+- The KPI quadratures integrate, for a deck whose adsorbents carry degradation mechanisms, the activity each cell loses in each step with the activity frozen at the value the run holds, `da_j = ∫ Σ_m r_m(T_j, p_j, q_j) a_j^n_m dt`, and the solid-mass-weighted bed mean of each mechanism. Error control stays off, so the solution does not change; a deck without mechanisms has no new states and its results are bit for bit as before.
+- `Simulation::Degradation(cycle)` / `DegradationCycles()` (Python `sim.degradation()`, a `DegradationResult` with pandas tables `summary`, `by_step`, `by_mechanism`, `loss_per_cell`, `loss_by_step`, `peak_rate`) give per target the loss per cell and per step, the bed mean and its split by step and mechanism, and the peak logged rate with its cell, step and time.
+- The series `degradation_rate` [1/s] (Series / Profile, per adsorbent and target) gives the rate at the logged rows.
+- `skarstrom run --degradation` prints the per-cycle result and adds it to `--json`, `run.json` and `--csv` (`degradation.csv`, `degradation_cells.csv`).
+
+### Added — sorbent degradation: editing
+- The degradation block of an adsorbent can be edited everywhere the engine edits decks. Registry paths `adsorbent[A].degradation[M].*` (category `degradation`: `basis`, `activity_order`, `rate.pre_exp_factor`, `rate.activation_energy`, `rate.order[C]`, the LHHW denominators and the expression) and `adsorbent[A].degradation.initial_activity[T]`. The pre-exponential factor carries its literature unit text unchecked; it and the activation energy are tunable.
+- Deck-edit cascades (`deck_edit.h`): `AddDegradationMechanism`, `RemoveDegradationMechanism`, `RenameDegradationMechanism`, `SetDegradationRateKind` (power_law, lhhw, expression), `SetDegradationTarget` (`"*"` or a component the adsorbent has an isotherm for), `SetDegradationOrder` / `RemoveDegradationOrder`, the LHHW denominators and terms, and `SetDegradationInitialActivity` / `RemoveDegradationInitialActivity`. `RemoveComponentFromDeck` removes the mechanisms that target the component and erases it from the orders, LHHW exponents and initial activities.
+- Builder (`deck_builder.h`): `DegradationRateKinds()` (`power_law`, `lhhw`, `expression`), `AddDegradationMechanism`, `SetDegradationKind`, `SetDegradationTarget`, `SetDegradationOrders`, `SetInitialActivity`, `RemoveDegradationMechanism`.
+- Deck view: an adsorbent with a degradation block has a `degradation` node (mechanisms with id, name, target, kind, basis, LHHW denominators and values; initial activities). Decks without one have the same view and registry listing as before.
+- Python: `Adsorbent.add_degradation(name, target=, kind=, pre_exp_factor=, activation_energy=, orders=, ...)`, `remove_degradation`, `rename_degradation`, `set_degradation_kind`, `set_degradation_target`, `set_degradation_order`, `set_initial_activity`, `remove_initial_activity` and the `degradation` node (`ads.degradation.mechanisms[name].rate.pre_exp_factor`, `ads.degradation.initial_activity[target]`, `describe()`); `sim.edit.add_degradation`, `remove_degradation`, `rename_degradation`, `set_degradation_kind`, `set_degradation_target`, `set_degradation_order`, `remove_degradation_order`, the LHHW operations, `set_initial_activity`, `remove_initial_activity` and `degradation_mechanisms`; `skarstrom.build_kinds()["degradation_rate"]`; `sk.to_script` writes the block.
+- New docs page: Sorbent Degradation (`docs/degradation.md`).
+- A degradation order may name a gas the deck does not have (a library mechanism may name one); the edit is accepted and the deck checks report it.
+
+### Added — sorbent degradation: data model and capacity factor (engine)
+- An adsorbent can carry a `Degradation` block (`objects/degradation.h`): a list of mechanisms, each a rate law (power law, irreversible LHHW or expression, with no stoichiometry) that lowers an activity a in [0, 1] of a target, the whole adsorbent (`"*"`) or one component, as `da/dt = -r(T, p, q) a^n_a`. Mechanisms with the same target add. An expression rate reads `T`, `P`, `c`, `p_<C>`, `c_<C>`, `y_<C>`, `q_<C>` (the loading on this adsorbent) and `a`.
+- The activity scales the equilibrium loading of its target: component i sees `a_* a_i`, per cell, after the isotherm (every isotherm kind is linear in its capacity, so the factor is exact), on each pure isotherm before an IAST solve (new `PureIsotherm::scale`), after the hysteresis branch choice, and in the mass-transfer models that evaluate the isotherm themselves. A run holds the activity constant: it comes from the adsorbent's initial activity, or per cell from the new `CycleState::activity` (captured at the end of a run, remapped with the grid, empty = fresh).
+- `ActivityAtConstantState` gives the activity after a time at a constant state (closed form for one activity order, RK4 otherwise), and `DegradationChecks` checks the block.
+- Decks and library files without degradation save and load as before, byte for byte. A deck with a `Degradation` block cannot be loaded by an older engine.
+
+### Added — Reproduced Figures docs page
+- The docs have a new page, **Validation > Reproduced Figures**
+  (`docs/validation-figures.md`). It plots simulated outlet compositions,
+  thermocouple temperatures and outlet flows next to the digitised
+  measurements and the papers' own model curves, with a parity plot of the
+  published scalar values. It shows only papers whose validation is complete
+  (a `showcase` record in `core/test/papers/papers.json`): Ward & Pini
+  2022, Streb & Mazzotti 2021 (calibrated, labelled) and Estupiñan Perez et
+  al. 2019.
+- The paper tests record the plotted curves (`CaseReport::AddPanel` in
+  `core/test/fixtures/validation_metrics.h`). `scripts/docs/gen_validation_page.py`
+  merges them into `core/test/papers/validation_figures.json` and draws the
+  plots, and CI checks that the page and the plots are up to date.
+  `--merge` now replaces only the cases that have files in the directory
+  (`--prune PAPER/CASE` removes a case no test writes any more).
+
+### Fixed — Ward 2022 and Streb 2021 validation data were partly the papers' model lines
+- The digitised "experimental" curves of Ward & Pini 2022 traced the
+  paper's fitted-model lines (Fig. 2), and those of Streb & Mazzotti 2021
+  followed the model lines wherever symbols and lines separate. Both are now
+  digitised from the measured symbols, with re-runnable scripts in
+  `core/data/ward_2022/` and `core/data/streb_2021/`; the Ward model lines
+  are kept in `core/data/ward_2022/paper_model/`. The bundled Ward 2022 and
+  Streb 2021 example decks embed the measurements.
+- Against the measurements: Ward fronts 2.8-5.6 % late, thermocouple RMSE
+  0.9-1.5 K (previously reported 0.02-0.4 %, 0.2-1.4 K against the model
+  lines); Streb CO2 fronts within 3 %, CH4 fronts 3-17 % late,
+  thermocouples 7-16 K. The decks are unchanged; both READMEs list the
+  open items.
+
+### Changed — Ward 2022 decks use the paper's values and model forms
+- The `Ward2022_Q50ccm`, `_Q100ccm` and `_Q200ccm` decks no longer carry
+  the 2026-11 calibration (it had been fitted to the paper's model lines).
+  They use the paper's values (q_s,2 6.04 mol/kg, the factor 4 on Eq. 4,
+  Table 6 h_in) and forms: the LDF coefficient of Eqs. 6-7 and the axial
+  conductivity of Eqs. 8-10 with Table 1's constants, Blake-Kozeny, and
+  -dU + RT at the local temperature (`isosteric_rt`). The ambient and
+  wall-end temperature stays 293 K, labelled as an assumption. Against the
+  measurements the front is 4.1-4.5 % late and the thermocouple RMSE
+  0.9-1.4 K. `examples/ward_2022.py` builds the new decks.
+
+### Changed — Streb 2021 decks re-calibrated on the measured A3 data
+- The A3 calibration is re-fitted to the data re-digitised from the measured
+  symbols. CO2 LDF coefficient 0.0592 → 0.0670 1/s, wall-to-thermofluid
+  coefficient 49.7 → 44.2 W/(m² K), sampling-line volume 0.142 → 0.0431 L.
+  The CH4 LDF coefficient is now the paper's 0.2 1/s (it was 0.137): A3
+  cannot determine it.
+- Each case's flow factor now comes from the time of its outlet CO2 front,
+  not from the speed of its CO2 thermal front, which against the measured
+  symbols gave fronts 2-9 % early. Flow factors 0.889-1.059 (A3 1.033).
+- Against the measurements: CH4 fronts better in seven of nine cases (A2
+  15 → 9 %, A3 11 → 5 %, A5 13 → 6.5 % late), CH4 NRMSE 0.15-0.62 →
+  0.04-0.50, thermocouple RMSE unchanged on average (7.6-16.6 K). The CO2
+  front times now match by construction. `streb_calibration.py` has the
+  new `calibrate` stage and the outlet rule; `examples/streb_2021.py` builds
+  the new decks.
+
+### Changed — Perez 2019 decks: ambient and wall ends at 298 K
+- The `Perez2019_*` decks hold the ambient and the column wall ends at
+  298 K instead of 293 K, which had no recorded source; the paper does not
+  print T_a, and the rig's thermocouples (Figs. 6b, 7b) start at 24.9 °C
+  and settle near 26 °C. The thermocouple RMSE falls from 9.3 / 5.4 K to
+  5.8 / 4.4 K (C1 / D1). Table 3 agreement improves for the LPP cycles
+  (D1, E, F) and is slightly worse for the 4-step ones (A recovery 1.6 pp,
+  C1 purity 0.8 pp against the experiment).
+- The C1 and D1 tests compare the measured cycle profiles of Figs. 6 and 7:
+  purity per cycle, the thermocouples, the pressure over one cycle, and the
+  outlet flow and composition of each step (`core/data/perez_2019/`).
+
+### Changed — Perez 2019 decks: N2-saturated start, measured adsorption pressure
+- The `Perez2019_*` decks start from a bed saturated with pure N2, as the
+  experiments did, instead of a feed-loaded bed. The CO2 purity of the first
+  cycle is 48 % (C1) and 64 % (D1) against 34 % and 42 % measured (was near
+  100 %); the cyclic steady state is the same, reached after 67 to 1015
+  cycles (A to F) instead of 49 to 517.
+- The adsorption-step pressure is the rig's measured plateau: 95.3 kPa for
+  the 4-step decks (A, B, C1) and 98.6 kPa for the LPP decks (D1, E, F),
+  instead of 100 kPa. C1's pressure RMSE falls from 4.1 to 2.5 kPa.
+
+### Added — heat-of-adsorption convention `isosteric_rt_sensible`
+- `fluid.heat_of_adsorption_convention = isosteric_rt_sensible`: the heat
+  released per mole adsorbed is -dU + R T + (Cp_gas - Cp_ads) T, with
+  Cp_gas the molar heat capacity of the local gas mixture and Cp_ads that of
+  the adsorbed component. It is the term Ward & Pini (2022, Eq. A4) carry by
+  writing the gas enthalpy as omega_g C_p,g T; in a light carrier gas such
+  as helium it lowers the heat released at the front.
+- The `Ward2022_*` decks use it. They now reproduce the paper's own model
+  lines to 0.35-0.5 K at the thermocouple (was up to 3 K); against the
+  measurements the front is 4.7-5.9 % late and the thermocouple RMSE
+  0.65-1.0 K. They keep Table 1's printed D_m (0.605e-5 m2/s), which the
+  paper's simulations used.
+
+### Changed — CSS of decks with steps that end on a pressure
+- On a deck with a step that ends on a pressure, the cyclic-steady-state test also needs the step durations to settle: the largest relative cycle-to-cycle change of a step's duration is part of the end-of-cycle state change (mass-balance methods) and is tested against the state tolerance by Molar Profile (`CyclicSteadyState::StepDurationChange`, `CSSResult::duration_change`). Decks without an end condition run as before.
+
+### Added — multi-objective optimisation and seed points
+- `skarstrom.optimisation.pareto` returns the Pareto front of two or more
+  objectives: the non-dominated set of the feasible evaluations, each point
+  with its decision variables, objective KPIs and KPIs (`.front`,
+  `.front_table()`), plus every evaluation (`.table()`). The search is
+  ParEGO-style: each iteration scores the points with a random augmented
+  Chebyshev weighting of the normalised objectives, and the engine's
+  MaxLIPO / trust-region search proposes the next point. This finds a front
+  in tens of runs, including its non-convex parts. Constraints are a
+  feasibility rule. Warm starts, assignments, log-scale variables,
+  cancellation and the progress callback work as in `optimise`.
+  `rerun_cold=True` re-runs each front point cold.
+- Seed points: `seeds=` in `optimise` and `pareto` gives points that run
+  first (a published operating point, an earlier optimum); the search builds
+  on them. Without seeds, `optimise` gives the same results as before.
+- `skarstrom optimise --front`, `--seed-point VAR=VALUE[,...]`,
+  `--random-seed` and `--rerun-cold`.
+- C++: `OptimizeSimulationFront`, `SimulationParetoResult`,
+  `SimulationOptimizerSettings::seed_points`, `random_seed` and
+  `rerun_front_cold`, `OptimizationEvaluation::objectives` and `violation`,
+  `GlobalOptimizer::SetInitialEvaluations`, and `ParetoSearch`,
+  `NonDominated`, `Hypervolume2D` (`adsim/solver/pareto.h`).
+
+### Changed — Newton-Krylov CSS starts later and caps its scratch cycles (#471)
+- The first Newton-Krylov solve now waits until the natural cycle-to-cycle
+  change (the CSS state test's norm) has fallen to 0.05 or less, still after
+  the fourth cycle at the earliest. Further from the CSS the Newton steps do
+  not pay for their extra cycles.
+- One solve now runs at most 40 scratch cycles (G(x0), the Krylov vectors
+  and the line search together). Near the cap GMRES stops early and leaves
+  one cycle for the step; the solve then ends with the outcome
+  `cycle limit` and the run jumps to its best iterate. A capped solve counts
+  as not converged, as before (Anderson cycles, then a tighter solve).
+- Total cycles (logged + scratch), none / Newton-Krylov before / after:
+  `Haghpanah2013_Fig5Benchmark` 96 / 97 / 40, `Nguyen2023_Exp_X`
+  913 / 129 / 94; `Perez2019_A` (48 / 34) and `Perez2019_E` (164 / 47) are
+  unchanged. Runs that do not use Newton-Krylov are unchanged.
+
+### Added — steps that end on a pressure: the end cell, a run-health warning
+- A step's end condition can watch the pressure of the packed cell at its bed end instead of the face: `step[ID].end_condition.point` = `face` (the default) or `end_cell`; Python `Step.end_on_pressure(..., point="end_cell")`, written by `to_script`. Decks with a face condition, or none, save and load unchanged.
+- Run-health warning `END_PRESSURE_NOT_REACHED`: a step that ends on a pressure ran to its maximum time without reaching its end pressure. Switch `settings.warn_end_pressure_not_reached` (on by default).
+
+### Changed — checks for steps that end on a pressure
+- A cycle in `fraction` step-time mode refuses a step with an end condition at its checks (the step times would no longer be shares of the cycle time).
+- The deck edit refuses to connect an endpoint of a step that ends on a pressure (`ConnectEndpoints`), as the checks already refused such a deck.
+
+### Added — derived and log-scale decision variables in the optimiser
+- `skarstrom.optimisation.optimise` takes call-level variables: a key of
+  `variables` that is a bare name (`"feed_per_cycle"`) is not in the deck,
+  and the new `assign=` (path -> expression) writes the dependent values
+  from it for every candidate, e.g.
+  `assign={"variable[t_feed]": "feed_per_cycle / feed_velocity"}`. The
+  bounds are on the derived variable; `result.x`, the new
+  `result.assigned` and `result.table()` report both. The deck is not
+  changed. An assignment to a global variable sets its formula.
+- Log-scale variables: `(lower, upper, "log")` or
+  `opt.bounds(lower, upper, scale="log")` search log10 of the value (the
+  warm-start distances too).
+- `skarstrom optimise` runs the optimiser from the command line (`--var`,
+  `--assign`, `--maximise`/`--minimise`, `--at-least`/`--at-most`,
+  `--json`, `--save`, `--out`).
+- C++: `OptimizationVariable::log_scale`,
+  `SimulationOptimizerSettings::assign`, `OptimizationEvaluation::assigned`
+  and `IsCallLevelVariable` (`adsim/solver/optimisation.h`).
+- Docs: the feed-per-cycle recipe (in the deck with `variable[<name>]`
+  paths, or at the call) in Parametric Studies and the VSA case study.
+  Existing optimisations give the same results.
+
+### Changed — every KPI states its unit
+- The KPI tables of the performance-metrics page have a Unit column, with a table of every KPI field and its unit, taken from the KPI manifest.
+- The `KPIRecord` fields have docstrings that give the unit (for example `recovery` is `[mol/mol]`).
+- A test checks the docs tables and the docstrings against the manifest, so a new KPI needs a unit.
+
+### Fixed — CSS acceleration took more cycles than none on Haghpanah 2013 (#466)
+- Aitken and Anderson now fit their jump in the norm of the CSS state test:
+  the mole fractions absolute and every loading scaled by the RMS total
+  loading (at least 1e-8 mol/kg). Before, each field was scaled by its own
+  RMS, so a component absent at the end of the cycle (N2 after the
+  evacuation of a CO2 VSA cycle: round-off values of 1e-11 and 1e-14
+  mol/kg) outweighed the bed's real change, and the jumps fitted the
+  round-off instead of moving towards the CSS.
+- Newton-Krylov's damping (Glover) no longer lets an entry that is already
+  within the solve tolerance of zero limit the step; the projection clips
+  it. Before, such round-off entries limited every Newton step to about
+  1e-7 of its length, so the solves stalled and their scratch cycles were
+  wasted.
+- No acceleration method jumps after a cycle that passed the CSS method's
+  single-cycle test: the stopping rule is then counting quiet cycles, and a
+  jump only restarted the count.
+- `Haghpanah2013_Fig5Benchmark`, CSS stop (0-based) with none / Aitken /
+  Anderson / Newton-Krylov: before 86 / 87 / 249 / 165 (+692 scratch
+  cycles), now 86 / 44 / 35 / 13 (+72), each at least as close to the CSS
+  as the plain stop. The plain run (method none) is unchanged.
+
+### Fixed — the `internal_energy` heat-of-adsorption convention released too little heat
+- `fluid.heat_of_adsorption_convention = "internal_energy"` now releases $\Delta H + (C_{p} - C_{pa})\,T$ per mole adsorbed, with $C_p$ the component's fluid-phase molar heat capacity. It released $\Delta H - C_{pa}\,T$. Haghpanah et al. (2013, Eq. A.8) write a $-C_{pa} T \sum \partial q/\partial t$ term, but their gas balance carries the matching $+C_{p,g} T \sum \partial q/\partial t$ through $\partial P/\partial t$. The engine's gas balance is in temperature form, so the old source counted the adsorbed-phase term without its partner: about 9 kJ/mol too little heat at 300 K. With $C_{pa} = C_p$, the choice of every shipped deck that uses the convention, it now gives the same result as `isosteric`.
+- Effect: with $\Delta H = 0$ and $C_{pa} = C_p$, an adiabatic breakthrough no longer cools the bed (it cooled it by about 90 K). The Haghpanah 2013 Sect. 5 breakthrough front moves from 606 s to 533 s (paper: about 520 s; SwingPy 1.0.0: 533.5 s). The decks `Haghpanah2013_*`, `WardPini2022_*`, `Ward2024` and `Ferre2026_NaYF` change, and so do their paper validations:
+  - Haghpanah 2013 and Ward & Pini 2022: CO₂ recovery falls by 0.6–2.2 pp and productivity by 1.1–2.7 %; purity rises by 0.3–0.7 pp.
+  - Ward & Pini 2024: purity and recovery come closer to the paper.
+  - Ferré 2026: CH₄ recovery comes 3–4 pp closer to the paper; CO₂ recovery moves 1.6–6.3 pp further away.
+  - The regression bounds are reset to the new measured errors. Each paper README has a before/after table.
+  - The `Haghpanah2013_*` cycle cap is now 600 (Sect. 6.1 reaches CSS at about cycle 520).
+- New verification tests `InternalEnergyConvention.*`.
+
+### Added — parameter symbols from the docs
+- Each model-kind parameter has a `symbol`: its LaTeX symbol (no `$`), as the symbol table of its kind in the docs gives it (`q_{sat}`, `\Delta H_0`, `\eta_1`), or `""` where the docs give none. The deck view's values, the model-kind manifest's parameters (`ModelKindManifest()`, `sk.model_kinds()`), the registry (`ParameterInfo::symbol`) and `sim.parameters()` carry it. `ParameterSymbol(family, kind, parameter)` looks one up.
+- `scripts/docs/gen_parameter_symbols.py` generates the table (`core/src/objects/parameter_symbols.inc`) from the docs; a test checks that every symbol occurs in its doc.
+
+### Changed — triamine-grafted alumina library entry uses CATSO
+- The adsorbent library entry `triamine_alumina_grossmann2025` (Grossmann et al., *Ind. Eng. Chem. Res.* 64 (2025) 7165) now gives CO₂ the `toth_catso` isotherm with the paper's Table 4 and Table 6 (CATSO column) values, the model the authors recommend for this sorbent. It used the WADST fit before. The WADST values stay in the entry's notes. No bundled example deck uses the entry.
+
+### Fixed — Toth, Toth 2, `toth_wadst` and `toth_catso` hold an absent component at zero mole fraction
+- The `toth`, `toth_2`, `toth_wadst` and `toth_catso` isotherms now use the mole fraction itself in their numerator and the smoothed mole fraction only inside the Toth power, as `toth_humid` does. Their loading is exactly 0 at y = 0. Before, it was the loading at y = τ ln 2 ≈ 6.9e-7, so a component absent from the cycle took up and released loading as the pressure and temperature swung: in a four-step PSA with an absent Toth component its gas mole fraction reached −1.3e-5 and its loading 1e-6 mol/kg; now both stay below 1e-13. Results above y = 4e-5 are unchanged. Of the bundled decks only Illustrative_DAC_Breakthrough moves (first-cycle CO2 recovery 0.8209 → 0.8110, last cycle 0.99973 → 0.99972); the Ferru 2026 validations stay within their bounds.
+
+### Added — optional thinning of the result log
+- `settings.thin_log` (off by default) keeps one to two times
+  `settings.max_log_points_per_step` rows per step in the in-memory result
+  log, plus geometrically spaced rows over the transient at each step start
+  and the step's first and last row, instead of every solver step. The
+  largest step of a cycle drops from 4,278 rows (272 MB) to 382 (24 MB) on
+  `Casas2012_Fig4_50_50_15bar_25C` and by 2.7 to 3 times on the PSA decks.
+  The CSS check, the KPIs and the step integrals are unchanged to the last
+  bit; series, profiles and the peaks read from the rows are sampled more
+  coarsely (see "Thinning the result log" in the Solver Settings page).
+  Saved with the deck only when it is on, so decks with it off are
+  unchanged; older decks load with it off.
+
+### Added — deck view: choice labels, unit categories, layer groups; isotherm kinds in the C++ manifest
+- Each choice of an enumerated deck-view value has a `label` (`ChoiceLabel(path, name)`): the model kind's descriptor label, the layer choice's label or a fixed label, else the name with spaces for underscores.
+- Each deck-view value has `unit_category`, the key of its unit's category in the unit manifest (`custom` when no category describes it, `""` without a unit; `UnitCategoryKeys()` lists the keys), and `unit_display`. The unit manifest gains the categories of the remaining registry units: `inverse_temperature`, `inverse_length`, `inverse_area`, `surface_concentration` and `adsorption_rate`.
+- Each layer value has a `group` for the layer panel: `geometry`, `composition`, `momentum`, `film`, or the closure family (`dispersion`, `heat_dispersion`, `internal_heat_transfer`, `external_heat_transfer`) whose current kind has the parameter.
+- `ModelKindManifest()` lists the isotherm kinds (`isotherm`) with their labels, parameters and the flags `competitive`, `water_coupled`, `fittable`, `iast` and `paired`. `sk.model_kinds()` takes the list from the engine and now also gives `legacy` for each isotherm kind.
+
+### Added — isotherm hysteresis: a desorption branch per step
+- A step selects the isotherm branch its cells use: `step[ID].isotherm_branch` = `adsorption` (the default) or `desorption`. An adsorbent stores, per component, the isotherm parameters that differ on the desorption branch (`adsorbent[ID].desorption[C].<name>`; Python `Adsorbent.set_desorption`, C++ `build::SetDesorptionParameters`). Scanning curves are not modelled, and the IAST mixing rule rejects desorption parameters. Decks without them save and load unchanged.
+- The adsorbent library entry `calf_20_nguyen2024_humid` now stores the desorption branch of its water isotherm (Nguyen et al., preprint Table 2).
+
+### Fixed — trace creep through connected streams
+- The logged composition of a stream, which a connected inlet replays as its gas, keeps the sign of trace mole fractions. It used to clip negative values at zero, so the receiving bed took in only the positive half of the solver noise of an absent component and the trace crept up from cycle to cycle. A logged mole fraction can now be slightly negative at the tolerance level.
+
+### Added — CATSO isotherm for CO2 with water on amine sorbents
+- New isotherm kind `toth_catso`: the Collaborative Adsorption Toth with Site Obstruction model of Grossmann et al., *Ind. Eng. Chem. Res.* 64 (2025) 7165 (Eqs. 14–18). Water obstructs part of the dry CO₂ sites and creates new sites in proportion to its monolayer coverage. The kind reads the gas relative humidity of the `Water` component in the same cell. The defaults are the paper's triamine-grafted alumina values (Tables 4 and 6). The IAST mixing rule and liquid decks refuse the kind.
+- `skarstrom.evaluate_isotherm` and `skarstrom.fit_isotherm` take `relative_humidity=` (a fraction) for this kind. The fitter fits the dry site from dry points and the wet site from humid points, and holds the water parameters.
+
+### Fixed — the mass-balance CSS check no longer depends on the rows the result log keeps
+- The flux through the two bed faces, which the Mass Balance (Total and
+  Per-Component) CSS checks integrate, is now accumulated as the result log
+  is written, at every logged point, with the same face reconstruction and
+  trapezoid rule as before (`Log::face_flux`, `EquationLog::FaceMolesIn`,
+  `EquationLog::FaceComponentMolesIn`). Before, it was rebuilt from the
+  stored rows, so a step whose rows were thinned to the memory budget got a
+  coarser balance. Results do not change: on 12 gas decks over 15 cycles the
+  CSS errors, state changes and KPIs are identical to the last bit. The old
+  row-based integrals remain as `TrapezoidTotalMolesIn` and
+  `TrapezoidTotalComponentMolesIn` (`kpis.h`) for checks.
+
+### Fixed — Perez 2019 paper README figures
+- `core/test/papers/perez_2019/README.md` lists the CSS stop counts and the error ranges that a current build gives for the six Perez 2019 cases. The validation summary and `docs/validation.md` already carried these numbers.
+- The Perez2019_D1 example deck is re-saved as the paper test writes it (connection pair id 2 to 3).
+
+### Added — boundary-profile samples for front ends
+- `SampleProfile(data, endpoint, target, n, start_pressure)` (`adsim/objects/profile_samples.h`) and `sim.profile_samples(endpoint, target="pressure", n=101, start_pressure=None)` give `n` samples of an endpoint's pressure, flow or inlet-temperature profile over its step. The engine evaluates a copy of the profile as a run does (a pressure ramp starts from the given bed pressure, else from the initial pressure), so a front end can draw the profile a user edits without a copy of the profile shapes. The deck is not changed.
+
+### Fixed — IAST: unbounded dilute loading of Freundlich and dual-site Sips
+- Under the IAST mixing rule, a Freundlich term (`freundlich`, `freundlich_c`) or a dual-site Sips site with exponent n < 1 had an infinite Henry slope. The infinite-dilution loading of an absent component (y ≤ 0 ahead of a front) then diverged at the edge of a bed that starts in an inert gas. Below 1e-4 of the total pressure, each dual-site Sips site with n < 1 now takes the same continuation as the Sips family. A Freundlich term takes a Langmuir-plus-Henry continuation that keeps the spreading pressure exact. IAST loadings are unchanged for every component with y ≥ 1e-4. (#281)
+
+### Changed — IAST refuses a Freundlich exponent below 0.2
+- The deck checks reject a Freundlich exponent n < 0.2 (`freundlich` with v > 5, `freundlich_c` with n < 0.2) under the IAST mixing rule. Its continuation would need a Henry slope too steep to integrate. Use a Sips isotherm or the mixing rule `none`.
+
+### Fixed
+- The parameter registry (`sim.parameters()`, `skarstrom params`) and `deck_view()` list component-keyed values (mole fractions, heats of adsorption, rate models, isotherm parameters) in the fluid's component order. The order used to follow the hash order of the maps behind them, so it could change after a reload or between platforms.
+
+### Added — unit manifest: parameter unit categories and display forms
+- The unit manifest (`UnitManifest()`, `sk.unit_manifest()`) lists the categories of the isotherm, rate-model and KPI units that are not user-variable categories: `inverse_pressure` (1/Pa), `henry_coefficient` (mol/(kg·Pa)), `molar_volume` (m³/mol), `ldf2_rate_constant` (kg/(mol·s)), `molar_heat_capacity` (J/(mol·K)), `power` (W), `productivity_mass` (kg/(kg·s)) and `productivity_volume` (kg/(m³·s)), each with suggested units. A category has `variable_category` (false for these) and `si_display`. `CheckUnit` / `sk.check_unit` places a unit of their dimension in them.
+- Each unit of the manifest has `display`, its form for display (`m³/s`, `W/(m²·K)`, `°C`, `µm`). `UnitDisplay(text)` / `sk.unit_display(text)` gives it for any unit text.
+
+### Added
+- `step.set_heating_medium(temperature, heat_transfer_coefficient=, exchanger_area_per_volume=, exchanger_heat_transfer_coefficient=, enabled=True)` in the Python builder, and the `deck_builder` op `SetHeatingMedium`. The medium temperature can be a ramp (`sk.linear`, `sk.exponential`, `sk.log_linear`, `sk.double_exponential`) as well as a constant.
+- `sk.to_script(sim)` writes a step's heating medium, including a temperature ramp, so the generated script rebuilds the deck.
+
+### Added — gas-to-catalyst film of a reaction
+- A reaction can evaluate its rate at the catalyst surface behind a gas film: the leaf `adsorbent[A].reaction[R].external_film` (`none`, the default, or `correlation`; Python `rx.external_film`). The surface concentration of the key reactant balances the film flux `k_f a_v (C_A,b - C_A,s)` against the consumption, with `k_f = Sh D_m,A / l` from the layer's film Sherwood number; the effectiveness factor is evaluated at the surface, so film and pore diffusion act in series. Gas decks only. Decks that do not set it are unchanged.
+
+### Added — deck view and model kinds: packed-layer geometry, packed-only closures
+- A packed layer's `derived` list in the deck view gives its bed void fraction (`open_frontal_area`), hydraulic diameter (4 eb / a_v), particle surface per bed volume (`specific_surface`) and particle radius (`diffusion_length`), from the code the solver uses. Before, the list was empty for a packed layer.
+- The model-kind manifest (`ModelKindManifest()`, `sk.model_kinds()`) gives `layer_kinds: ["packed"]` on the momentum kinds, which a structured layer does not use, and a `film_correlation` entry: the packed film correlations with their labels and `layer_kinds`. A front end can filter all its layer pickers from the engine.
+
 ## [0.19.0] — 2026-12-03
 
 ### Fixed

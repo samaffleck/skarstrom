@@ -1,2 +1,0 @@
-### Fixed — trace creep through connected streams
-- The logged composition of a stream, which a connected inlet replays as its gas, keeps the sign of trace mole fractions. It used to clip negative values at zero, so the receiving bed took in only the positive half of the solver noise of an absent component and the trace crept up from cycle to cycle. A logged mole fraction can now be slightly negative at the tolerance level.

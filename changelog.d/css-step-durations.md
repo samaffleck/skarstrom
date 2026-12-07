@@ -1,2 +1,0 @@
-### Changed — CSS of decks with steps that end on a pressure
-- On a deck with a step that ends on a pressure, the cyclic-steady-state test also needs the step durations to settle: the largest relative cycle-to-cycle change of a step's duration is part of the end-of-cycle state change (mass-balance methods) and is tested against the state tolerance by Molar Profile (`CyclicSteadyState::StepDurationChange`, `CSSResult::duration_change`). Decks without an end condition run as before.

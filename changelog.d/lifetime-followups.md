@@ -1,5 +1,0 @@
-### Fixed — lifetime runs: no drift of the interval replacements
-- With `lifetime.replacement_rule = interval`, the k-th replacement is now at the cycle nearest to k × `cost.adsorbent_replacement_years`. Before, the later lives were copies of the first life, which is a whole number of cycles, so the schedule drifted by k × (rounded life − interval). A long run could count one fill too many, put two replacements in one year, and give a lifetime cost with steps (about 6 % in `Illustrative_DAC_TVSA_Degradation`). A replacement at the horizon, within one cycle, is not counted. Each replacement is in the year that contains it. Lives can differ by one cycle.
-
-### Added — the adsorbent price is a registry path for every adsorbent
-- `cost.adsorbent[A].cost_per_kg` is listed for every adsorbent of the deck, unset (`NaN`) until given, as the `emissions.adsorbent[A]` factors are. A write (`sim["cost.adsorbent[1].cost_per_kg"] = 7.42`, `--set`) adds the price entry; an unset price is not saved in the deck. Before, the path existed only when the deck had a price entry. *New in 0.20.*
