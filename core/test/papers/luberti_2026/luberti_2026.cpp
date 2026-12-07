@@ -368,6 +368,8 @@ void BuildDeck(Deck& deck, const Case& c) {
   // (default p_eq). DPE runs before PPE, so only DPE uses a guess.
   if (const char* g = std::getenv("LUBERTI_PE_GUESS"))
     if (c.pe_valves) v.emplace_back("step[DPE].top[Equalisation out].pressure", Num(std::atof(g) * 1e5));
+  if (const char* g = std::getenv("LUBERTI_PPE_GUESS"))
+    if (c.pe_valves) v.emplace_back("step[PPE].top[Equalisation in].pressure", Num(std::atof(g) * 1e5));
   Set(sim, v);
   if (c.isothermal) d.bed.equations_.energy_balance_mode_ = EnergyBalanceMode::ISOTHERMAL;
   d.cycle.number_of_cycles_ = c.max_cycles;
@@ -414,6 +416,51 @@ Outcome RunCase(const Case& c, const std::string& save_as = "") {
         if (e.step_name == "PPE") ppe = e.top / 1e5;
       }
       out << cyc + 1 << "," << std::setprecision(10) << dpe << "," << ppe << "," << (o.css ? o.cycles : -1) << "\n";
+    }
+  }
+  if (const char* ser = std::getenv("LUBERTI_PE_SERIES")) {
+    // Every logged cycle: the top pressure through DPE and PPE, time from the step start [s], [bar].
+    std::ofstream out(ser);
+    out << "cycle,step,t_s,p_top_bar\n";
+    const auto names = deck.sim.StepNames();
+    for (int cyc = 0; cyc < o.cycles; ++cyc) {
+      const TimeSeries top = deck.sim.Series("pressure", {}, SeriesLocation::Top, 0.0, cyc);
+      const double t0 = deck.sim.Profile("pressure", {}, cyc, 0).time.front();
+      for (int st = 0; st < static_cast<int>(names.size()); ++st) {
+        if (names[st] != "DPE" && names[st] != "PPE") continue;
+        const AxialProfile P = deck.sim.Profile("pressure", {}, cyc, st);
+        const double a = P.time.front() - t0, b = P.time.back() - t0;
+        for (size_t i = 0; i < top.time.size(); ++i)
+          if (top.time[i] >= a - 1e-9 && top.time[i] <= b + 1e-9)
+            out << cyc + 1 << "," << names[st] << "," << std::setprecision(8) << top.time[i] - a << ","
+                << top.values[i] / 1e5 << "\n";
+      }
+    }
+  }
+  if (const char* avg = std::getenv("LUBERTI_STEP_AVG")) {
+    // Last cycle, per step: the time-averaged top pressure and bed-average pressure [bar].
+    std::ofstream out(avg);
+    out << "step,name,duration_s,top_avg_bar,bed_avg_bar,top_end_bar\n";
+    const auto names = deck.sim.StepNames();
+    const TimeSeries top = deck.sim.Series("pressure", {}, SeriesLocation::Top, 0.0, -1);
+    const double t0 = deck.sim.Profile("pressure", {}, -1, 0).time.front();
+    const auto ends = deck.sim.StepEndPressures(-1);
+    for (int st = 0; st < static_cast<int>(names.size()); ++st) {
+      const AxialProfile P = deck.sim.Profile("pressure", {}, -1, st);
+      const double a = P.time.front() - t0, b = P.time.back() - t0;
+      double bed = 0.0;
+      for (size_t r = 1; r < P.rows; ++r) {
+        double m0 = 0, m1 = 0;
+        for (size_t j = 0; j < P.cols; ++j) m0 += P.values[(r - 1) * P.cols + j], m1 += P.values[r * P.cols + j];
+        bed += 0.5 * (m0 + m1) / P.cols * (P.time[r] - P.time[r - 1]);
+      }
+      double tp = 0.0;
+      for (size_t i = 1; i < top.time.size(); ++i) {
+        const double lo = std::max(a, top.time[i - 1]), hi = std::min(b, top.time[i]);
+        if (hi > lo && top.time[i] > top.time[i - 1]) tp += 0.5 * (top.values[i] + top.values[i - 1]) * (hi - lo);
+      }
+      out << st + 1 << "," << names[st] << "," << (b - a) << "," << std::setprecision(10) << tp / (b - a) / 1e5 << ","
+          << bed / (b - a) / 1e5 << "," << ends[st].top / 1e5 << "\n";
     }
   }
   if (std::getenv("LUBERTI_VERBOSE")) {
