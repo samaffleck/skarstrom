@@ -37,8 +37,8 @@
 // "The same CSS" is a KPI distance: the larger of the purity and recovery
 // errors against the reference (as css_state_compare.h measures KPIs). The
 // Anderson stop must be no further from the reference than the plain stop,
-// or within kKpiAllowance (6e-5, below the 1e-4 to which CSSRobustDeck holds
-// a plain run). The stop rule bounds the change of the bed state over a cycle, not
+// or within kKpiAllowance (1e-4, the bound to which CSSRobustDeck holds a
+// plain stop of the same stop rule). The stop rule bounds the change of the bed state over a cycle, not
 // each KPI, so a stop may sit on either side of the reference in each KPI;
 // which KPI comes out closer depends on the direction of the residual left
 // at the stop. For Anderson that direction follows its jumps (a least-squares
@@ -64,6 +64,19 @@
 // 166 and its Anderson stop (46) is as far from the reference in the state
 // norm as the plain stop (26.2 against 26.4 tolerances) but 8.1e-5 from it in
 // recovery (plain 4.8e-5), past the 5e-5 allowance; A passes (stops 53, 34).
+//
+// The spread of the Anderson stop of E at the stop rule's resolution
+// (2026-12-06, Linux, GCC): 30 runs with the ambient temperature moved by
+// 1e-9 to 2e-5 K (a 1e-9 K change is a rounding-level change of the inputs)
+// stop at cycles 30 to 33, with purity errors of 2.9e-5 to 3.8e-5 and
+// recovery errors of 5.0e-5 to 8.9e-5; 18 of the 30 stop at cycle 31 with a
+// recovery error of 7.2e-5 to 7.8e-5. The unperturbed run stops at 32 at
+// 5.4e-5, the low end. MSVC stops at 31 at 7.6e-5. All of them pass the
+// state test for the consecutive cycles that the rule requires; the rule
+// bounds the state change per cycle, and the KPI distance it leaves depends
+// on where the last jump lands. The allowance was 6e-5, set from the one
+// Linux stop, so most rounding-level changes failed it. It is now 1e-4. A
+// stays near 3e-6 in recovery under the same changes.
 // Slow tier: about 30 s (A) and 20 s (E).
 
 #include <algorithm>
@@ -88,12 +101,11 @@ namespace adsim {
       double plain_recovery_error;
     };
 
-    // Half the 1e-4 to which CSSRobustDeck holds a plain run, plus the
-    // rounding of a stop at the plain stop's distance: since issue #466
-    // Anderson stops Perez2019_E at cycle 32 (41 before) at a distance of
-    // 5.4e-5 (purity 3.0e-5, recovery 5.4e-5), against 5.2e-5 for the plain
-    // stop at cycle 163.
-    constexpr double kKpiAllowance = 6e-5;
+    // The 1e-4 to which CSSRobustDeck holds a plain stop of the same rule.
+    // Rounding-level changes of the inputs move the Anderson stop of
+    // Perez2019_E between cycles 30 and 33 and its KPI distance between
+    // 5.0e-5 and 8.9e-5 (header); the plain stop is at 5.2e-5.
+    constexpr double kKpiAllowance = 1e-4;
 
     void CheckAnderson(const DeckCase& c) {
       // The decks before 2026-12-05 (N2 start, measured adsorption pressures):
