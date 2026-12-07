@@ -63,6 +63,13 @@ namespace adsim {
     return state_change >= 0.0 && state_change <= state_tolerance;
   }
 
+  bool CyclicSteadyState::StateChangeRising(double change, double previous, double state_tolerance) {
+    if (!std::isfinite(change) || !std::isfinite(previous) || change < 0.0 || previous < 0.0) return false;
+    const double tol = std::isfinite(state_tolerance) ? std::max(0.0, state_tolerance) : 0.0;
+    const double floor = std::max(kRisingFloor, kRisingFloorFraction * tol);
+    return change > floor && change > kRisingRatio * previous;
+  }
+
   bool CyclicSteadyState::NegligibleThroughput(double component_moles_in, double total_moles_in) {
     return component_moles_in < std::max(kNegligibleThroughputAbsolute,
                                          kNegligibleThroughputFraction * total_moles_in);
@@ -106,9 +113,30 @@ namespace adsim {
     // Count the consecutive passes ending at this cycle. The single-cycle test is
     // a pure function of the log, so the earlier cycles of the window are simply
     // re-evaluated; a cycle no longer in the log fails.
-    const bool passed_here = result.converged;
+    //
+    // With the state test on, a cycle of the window whose state change rose
+    // on the cycle before it does not count either (StateChangeRising): the
+    // state is moving away again, not settling. The oldest cycle of the
+    // window is not compared with the cycle before the window, so the check
+    // reads no more cycles than CyclesToLog() keeps.
+    std::map<int, CSSResult> checked{{cycle_index, result}};
+    auto check = [&](int c) -> const CSSResult& {
+      auto it = checked.find(c);
+      if (it == checked.end()) it = checked.emplace(c, CheckCycle(logger, c)).first;
+      return it->second;
+    };
+    const bool state_test = (method_ == CSSMethod::MASS_BALANCE_TOTAL ||
+                             method_ == CSSMethod::MASS_BALANCE_COMPONENT) &&
+                            state_tolerance_ > 0.0;
+    const int oldest_in_window = cycle_index - required + 1;
     result.passing_cycles = TrailingPasses(cycle_index, required, [&](int c) {
-      return c == cycle_index ? passed_here : CheckCycle(logger, c).converged;
+      const CSSResult& r = check(c);
+      if (!r.converged) return false;
+      if (state_test && c > oldest_in_window &&
+          StateChangeRising(r.state_change, check(c - 1).state_change,
+                            static_cast<double>(state_tolerance_)))
+        return false;
+      return true;
     });
 
     // No method may declare convergence before min_cycles_ cycles have run.
