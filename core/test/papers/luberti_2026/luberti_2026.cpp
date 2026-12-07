@@ -112,9 +112,13 @@ struct Case {
   double cv_pe = 0.5;
   double cv_product = 2.0;       // product (back-pressure) valve [mol/(s bar)] (assumption)
   int max_cycles = 300;
-  // css.min_cycles. The paper needs 30-40 cycles. The engine's CSS check
-  // can pass on an early plateau: isothermal Run 26 "converges" at cycle 7
-  // with recovery 57.0 %, then drifts to 50.8 % by cycle 20 and stays.
+  // css.min_cycles (0: the deck default, 5). The paper needs 30-40 cycles.
+  // Isothermal Run 26 starts near a plateau: its state change dips below
+  // the CSS tolerance at cycles 4-6 (recovery 57.0 %), then rises as the Xe
+  // front moves in, and the recovery drifts to 50.8 %. The CSS check does
+  // not count a cycle whose state change rose (StateChangeRising), so the
+  // run stops at cycle 23 with 50.80 %. Before that check the suite set 40
+  // here; without it, the run stopped at cycle 6 with 57.03 %.
   int min_cycles = 0;
   int acceleration = 2;          // settings.acceleration_method: 0 none, 1 Aitken, 2 Anderson, 3 Newton-Krylov
 };

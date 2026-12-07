@@ -95,7 +95,7 @@ levels are written in that order.
 | equalisation top to top | DPE `Equalisation out` ↔ PPE `Equalisation in`: connected valves, `step[DPE].top[Equalisation out].valve.cv` = `step[PPE].top[Equalisation in].valve.cv` = 0.5 mol/(s bar) | Fig. 3 (top-to-top arrow); Sect. 2 p. 5 "Overall and component-wise mass balance errors at CSS ranged from 0.001% to 0.01%" (so the paper's equalisation conserves the gas) | **assumption**: the paper gives no equalisation model (checked: Sect. 2, Table 1, Sect. 3, Sect. 4.2; no supplementary information). The beds equalise within the 10 s step for any C_v from 0.25 to 2, and the KPIs change by < 0.01 points over that range. The beds meet at 3.58 bar at 9 bar, not at the paper's 5.0 (Step 5) |
 | BD and PR profiles | exponential, factor 100, over the step | Fig. 8a (exponential-looking approaches) | **assumption** (the paper's valve model is not given) |
 | 50 cells | `layer[1].cells` | the paper: second-order centred differences, 100 nodes | step 6 checks the grid |
-| CSS | `css.method` = 3, `settings.acceleration_method` = 2 (Anderson), `css.min_cycles` = 40 | Sect. 2 p. 5: Δ purity and Δ recovery < 10⁻⁵ between cycles; 30–40 cycles | the engine reaches CSS in 40–64 cycles. Anderson gives the same KPIs as plain cycling. The minimum of 40 cycles is necessary: without it, isothermal Run 26 passes the CSS check at cycle 7 on a plateau (recovery 57.0 %), then drifts to 50.8 % by cycle 20 and stays there to cycle 60 |
+| CSS | `css.method` = 3, `settings.acceleration_method` = 2 (Anderson), default `css.min_cycles` (5) | Sect. 2 p. 5: Δ purity and Δ recovery < 10⁻⁵ between cycles; 30–40 cycles | the engine reaches CSS in 24–64 cycles. Anderson gives the same KPIs as plain cycling. Isothermal Run 26 has a plateau at cycles 4–6 (recovery 57.0 %), then drifts to 50.8 % by cycle 20 and stays there to cycle 60. The CSS check does not count a cycle whose state change rose on the previous cycle, so the run continues past the plateau and stops at cycle 23 (50.80 %). Before that check, the run stopped at cycle 6 and the suite set `css.min_cycles` = 40. Without the 40-cycle minimum, the KPIs of all 28 runs move by at most 0.0034 points |
 | KPIs | `build::SetKPI` for Kr: feed AD `Feed`; product AD `Product` and `Purge draw`; recycle PU `Purge` and the PR inlet. A second KPI for Xe on BD bottom and PU bottom gives the offgas | Eqs. 1–4 | recovery = (product − purge − PR) / feed, as Eq. 2. Offgas Kr purity = 1 − Xe purity of BD + PU. Productivity = `productivity_mass` / M_Kr × 3600 mol/(kg h), per kg of one bed, as Eq. 3 |
 | LDF coefficient, Runs 27–28 | `adsorbent[1].kinetics[*].k` = 15 D_e / r_p² = 1.41 / 1.40 s⁻¹ | Table 2: D_e,Kr = 9.4 × 10⁻⁸, D_e,Xe = 9.3 × 10⁻⁸ m²/s; r_p = d_p / 2 | **assumption**: the Glueckauf form; the paper gives D_e but not its LDF formula |
 
@@ -186,8 +186,9 @@ The pattern:
 - **Isothermal runs 25–26 (open disagreement).** The engine recovers 51–54 %
   against the paper's 77–80 %. Even with almost no purge (P/F 0.11 / 9) the
   recovery is only 65 %. Thus the purge alone does not explain the gap.
-- **Early CSS.** The engine's CSS check passed at cycle 7 on a plateau in
-  isothermal Run 26 (see Step 2). The suite sets `css.min_cycles` = 40.
+- **Early CSS (closed).** The engine's CSS check passed at cycle 7 on a
+  plateau in isothermal Run 26 (see Step 2). The CSS check now refuses a
+  rising state change, and the suite uses the default `css.min_cycles`.
 - Step 4: digitise Figs. 8 and 9 and compare the curves.
 - Step 6 (attribution): the LDF coefficient (k = 50 s⁻¹ against
   equilibrium), the grid (50 against the paper's 100 nodes), the ε factor on
