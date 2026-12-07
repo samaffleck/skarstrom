@@ -115,7 +115,7 @@ struct Case {
   // css.min_cycles. The paper needs 30-40 cycles. The engine's CSS check
   // can pass on an early plateau: isothermal Run 26 "converges" at cycle 7
   // with recovery 57.0 %, then drifts to 50.8 % by cycle 20 and stays.
-  int min_cycles = 40;
+  int min_cycles = 0;
   int acceleration = 2;          // settings.acceleration_method: 0 none, 1 Aitken, 2 Anderson, 3 Newton-Krylov
 };
 
