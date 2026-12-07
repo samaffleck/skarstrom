@@ -232,9 +232,9 @@ namespace adsim {
     // floor the changes are integrator noise (about 1e-6 at the default
     // reltol) and wander up and down, so a rise there means nothing. The
     // ratio is well above 1 because a deck at CSS can alternate between two
-    // levels (Dolat2025_DFM_Cycle: 4.0, 6.0, 4.4, 5.9 x 1e-6, a ratio of
-    // 1.3 to 1.5); a smaller ratio would fail every other cycle of such a
-    // deck and never stop it. False when either value is not available
+    // levels near the floor (Dolat2025_DFM_Cycle: 4.0, 6.0, 4.4, 5.9 x 1e-6
+    // on cycles 1-4); with a ratio of 1.2 every other cycle of such a deck
+    // fails, and it never stops. False when either value is not available
     // (negative or not finite).
     static constexpr double kRisingRatio = 1.5;
     static constexpr double kRisingFloor = 1e-6;
