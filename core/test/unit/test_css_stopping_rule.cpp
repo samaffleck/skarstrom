@@ -157,8 +157,12 @@ namespace adsim {
     EXPECT_FALSE(CyclicSteadyState::StateChangeRising(9e-7, 1e-7, 0.0));
     EXPECT_TRUE(CyclicSteadyState::StateChangeRising(2e-6, 1e-7, 0.0));
     // A small rise (up to kRisingRatio) is not a trend.
-    EXPECT_FALSE(CyclicSteadyState::StateChangeRising(1.2e-5, 1.0e-5, tol));
-    EXPECT_TRUE(CyclicSteadyState::StateChangeRising(1.25e-5, 1.0e-5, tol));
+    EXPECT_FALSE(CyclicSteadyState::StateChangeRising(1.5e-5, 1.0e-5, tol));
+    EXPECT_TRUE(CyclicSteadyState::StateChangeRising(1.55e-5, 1.0e-5, tol));
+    // A deck at CSS that alternates between two levels (Dolat2025_DFM_Cycle:
+    // 4.0, 6.0, 4.4, 5.9 x 1e-6) still stops at the minimum cycle count.
+    const std::vector<double> alternating = {-1.0, 3.97e-6, 6.04e-6, 4.40e-6, 5.86e-6, 4.2e-6, 6.0e-6};
+    EXPECT_EQ(StoppingCycle(std::vector<double>(7, 5e-5), alternating, 0.005, tol, 3), 4);
     // Not available: never rising.
     EXPECT_FALSE(CyclicSteadyState::StateChangeRising(1e-5, -1.0, tol));
     EXPECT_FALSE(CyclicSteadyState::StateChangeRising(std::nan(""), 1e-7, tol));
