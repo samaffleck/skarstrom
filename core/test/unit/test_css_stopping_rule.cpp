@@ -29,16 +29,21 @@ namespace adsim {
   namespace {
 
     // The first cycle (0-based) at which the mass-balance rule stops: the
-    // single-cycle test has passed on `k` consecutive cycles and at least
-    // `min_cycles` cycles have run (CyclicSteadyState::CheckCSS on numbers).
+    // single-cycle test has passed on `k` consecutive cycles, no cycle of the
+    // window but its oldest has a state change that rose on the cycle before
+    // it (with the state test on), and at least `min_cycles` cycles have run
+    // (CyclicSteadyState::CheckCSS on numbers).
     std::optional<int> StoppingCycle(const std::vector<double>& balance, const std::vector<double>& change,
                                      double balance_tolerance, double state_tolerance, int k,
                                      int min_cycles = 5) {
-      auto passes = [&](int c) {
-        return CyclicSteadyState::MassBalanceCyclePasses(balance[c], balance_tolerance, change[c],
-                                                         state_tolerance);
-      };
       for (int c = 0; c < static_cast<int>(balance.size()); ++c) {
+        auto passes = [&](int i) {
+          if (!CyclicSteadyState::MassBalanceCyclePasses(balance[i], balance_tolerance, change[i],
+                                                         state_tolerance))
+            return false;
+          return !(state_tolerance > 0.0 && i > c - k + 1 &&
+                   CyclicSteadyState::StateChangeRising(change[i], change[i - 1], state_tolerance));
+        };
         if (c >= min_cycles - 1 && CyclicSteadyState::TrailingPasses(c, k, passes) >= k) return c;
       }
       return std::nullopt;
@@ -118,6 +123,63 @@ namespace adsim {
     change[20] = 1e-6;
     EXPECT_EQ(StoppingCycle(balance, change, 0.005, 5e-5, 1), 20);
     EXPECT_FALSE(StoppingCycle(balance, change, 0.005, 5e-5, 3).has_value());
+  }
+
+  TEST(CSSStoppingRule, ARisingStateChangeDoesNotStop) {
+    // The isothermal 13X Kr/Xe cycle of Luberti & Wright (2026), Run 26, from
+    // a bed of pure Kr: the state change dips below the tolerance for a few
+    // cycles, then grows again as the Xe front moves in. The changes of
+    // cycles 1-6 are those of the run; the later ones stand in for the slow
+    // drift (the recovery falls from 57.0 % to 50.8 %) and its geometric
+    // decay. Without the rising check the rule stopped at cycle 6 (passes on
+    // cycles 4, 5 and 6), with the change up 1.9 times on cycle 5's.
+    std::vector<double> change = {-1.0, 6.79e-4, 1.08e-4, 3.08e-5, 1.53e-5, 6.63e-6, 1.28e-5,
+                                  1.9e-5, 2.6e-5, 3.0e-5};
+    while (change.size() < 60) change.push_back(change.back() * 0.7);
+    const std::vector<double> balance(change.size(), 1e-4);
+    const double tol = CyclicSteadyState::kDefaultStateTolerance;
+    const int k = CyclicSteadyState::kDefaultConsecutiveCycles;
+    EXPECT_TRUE(CyclicSteadyState::StateChangeRising(1.28e-5, 6.63e-6, tol));
+    const auto stop = StoppingCycle(balance, change, 0.005, tol, k, 0);
+    ASSERT_TRUE(stop.has_value());
+    // Passes from the first cycle below the tolerance after the peak (cycle
+    // 11: 3.0e-5 * 0.7^2 = 1.47e-5) onwards, all decreasing: 11, 12, 13.
+    EXPECT_EQ(*stop, 13);
+    // The rule without the rising check (k passes in a row) stops at cycle 6.
+    auto passes = [&](int c) { return CyclicSteadyState::MassBalanceCyclePasses(balance[c], 0.005, change[c], tol); };
+    EXPECT_EQ(CyclicSteadyState::TrailingPasses(6, k, passes), k);
+  }
+
+  TEST(CSSStoppingRule, RisingCheckLeavesNoiseAndDecayAlone) {
+    const double tol = CyclicSteadyState::kDefaultStateTolerance;
+    // Below the noise floor (max(1e-6, tol / 4) = 5e-6 here) a rise is noise.
+    EXPECT_FALSE(CyclicSteadyState::StateChangeRising(4e-6, 1e-6, tol));
+    EXPECT_FALSE(CyclicSteadyState::StateChangeRising(9e-7, 1e-7, 0.0));
+    EXPECT_TRUE(CyclicSteadyState::StateChangeRising(2e-6, 1e-7, 0.0));
+    // A small rise (up to kRisingRatio) is not a trend.
+    EXPECT_FALSE(CyclicSteadyState::StateChangeRising(1.5e-5, 1.0e-5, tol));
+    EXPECT_TRUE(CyclicSteadyState::StateChangeRising(1.55e-5, 1.0e-5, tol));
+    // A deck at CSS that alternates between two levels (Dolat2025_DFM_Cycle:
+    // 4.0, 6.0, 4.4, 5.9 x 1e-6) still stops at the minimum cycle count.
+    const std::vector<double> alternating = {-1.0, 3.97e-6, 6.04e-6, 4.40e-6, 5.86e-6, 4.2e-6, 6.0e-6};
+    EXPECT_EQ(StoppingCycle(std::vector<double>(7, 5e-5), alternating, 0.005, tol, 3), 4);
+    // Not available: never rising.
+    EXPECT_FALSE(CyclicSteadyState::StateChangeRising(1e-5, -1.0, tol));
+    EXPECT_FALSE(CyclicSteadyState::StateChangeRising(std::nan(""), 1e-7, tol));
+    // A monotone decay stops where it did before the check existed.
+    const History h = SlowApproach(300);
+    auto old_rule = [&](int c) {
+      return CyclicSteadyState::MassBalanceCyclePasses(h.balance[c], 0.005, h.change[c], tol);
+    };
+    std::optional<int> old_stop;
+    for (int c = 4; c < 300 && !old_stop; ++c)
+      if (CyclicSteadyState::TrailingPasses(c, 3, old_rule) >= 3) old_stop = c;
+    EXPECT_EQ(StoppingCycle(h.balance, h.change, 0.005, tol, 3), old_stop);
+    // A noisy plateau below the floor (the changes wander between 1e-6 and
+    // 4e-6) stops at the minimum cycle count, as before.
+    std::vector<double> noisy = {-1.0};
+    for (int c = 1; c < 20; ++c) noisy.push_back(c % 2 ? 1e-6 : 4e-6);
+    EXPECT_EQ(StoppingCycle(std::vector<double>(20, 0.0), noisy, 0.005, tol, 3), 4);
   }
 
   TEST(CSSStoppingRule, MinimumCyclesAndMissingState) {

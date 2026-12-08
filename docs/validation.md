@@ -16,7 +16,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 
 ## Summary
 
-124 cases from 19 publications; 479 asserted comparisons (0 outside their recorded tolerance) and 168 informational ones. Summary generated on 2026-12-06.
+124 cases from 19 publications; 479 asserted comparisons (0 outside their recorded tolerance) and 168 informational ones. Summary generated on 2026-12-07.
 
 | Publication | Cases | Against | Comparisons | Median error | Worst error |
 |---|---|---|---|---|---|
@@ -1175,7 +1175,7 @@ M. Luberti, A. Wright, Purification of krypton from an air separation unit krypt
 
 | Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
 |---|---|---|---|---|---|---|---|
-| Run01 | Kr purity | reference | 99.98 % | 99.9 % | 0.0784 pp abs. error | 0.1 pp | Table 4, Run 1 |
+| Run01 | Kr purity | reference | 99.98 % | 99.9 % | 0.0781 pp abs. error | 0.1 pp | Table 4, Run 1 |
 | Run01 | Kr recovery | reference | 16.6 % | 19.5 % | 2.9 pp abs. error | 3.3 pp | Table 4, Run 1 |
 | Run01 | Bed productivity | reference | 20.28 mol/(kg h) | 23.8 mol/(kg h) | 14.8 % rel. error | 17 % | Table 4, Run 1 |
 | Run01 | Kr purity in the offgas | reference | 91.73 % | 91.4 % | 0.326 pp abs. error | 0.7 pp | Table 4, Run 1 |
@@ -1183,13 +1183,13 @@ M. Luberti, A. Wright, Purification of krypton from an air separation unit krypt
 | Run02 | Kr recovery | reference | 14.42 % | 17.6 % | 3.18 pp abs. error | 3.5 pp | Table 4, Run 2 |
 | Run02 | Bed productivity | reference | 17.61 mol/(kg h) | 21.5 mol/(kg h) | 18.1 % rel. error | 20 % | Table 4, Run 2 |
 | Run02 | Kr purity in the offgas | reference | 91.92 % | 91.6 % | 0.318 pp abs. error | 0.7 pp | Table 4, Run 2 |
-| Run03 | Kr purity | reference | 100 % | 99.97 % | 0.0271 pp abs. error | 0.05 pp | Table 4, Run 3 |
+| Run03 | Kr purity | reference | 100 % | 99.97 % | 0.0272 pp abs. error | 0.05 pp | Table 4, Run 3 |
 | Run03 | Kr recovery | reference | 11.15 % | 14.1 % | 2.95 pp abs. error | 3.3 pp | Table 4, Run 3 |
 | Run03 | Bed productivity | reference | 13.62 mol/(kg h) | 17.2 mol/(kg h) | 20.8 % rel. error | 23 % | Table 4, Run 3 |
 | Run03 | Kr purity in the offgas | reference | 92.19 % | 91.9 % | 0.291 pp abs. error | 0.6 pp | Table 4, Run 3 |
 | Run04 | Kr purity | reference | 100 % | 99.99 % | 0.00908 pp abs. error | 0.03 pp | Table 4, Run 4 |
 | Run04 | Kr recovery | reference | 7.89 % | 10.9 % | 3.01 pp abs. error | 3.4 pp | Table 4, Run 4 |
-| Run04 | Bed productivity | reference | 9.639 mol/(kg h) | 13.3 mol/(kg h) | 27.5 % rel. error | 30 % | Table 4, Run 4 |
+| Run04 | Bed productivity | reference | 9.638 mol/(kg h) | 13.3 mol/(kg h) | 27.5 % rel. error | 30 % | Table 4, Run 4 |
 | Run04 | Kr purity in the offgas | reference | 92.45 % | 92.2 % | 0.246 pp abs. error | 0.6 pp | Table 4, Run 4 |
 | Run05 | Kr purity | reference | 100 % | 99.9 % | 0.0975 pp abs. error | 0.12 pp | Table 4, Run 5 |
 | Run05 | Kr recovery | reference | 22.61 % | 28.4 % | 5.79 pp abs. error | 6.1 pp | Table 4, Run 5 |
@@ -1236,9 +1236,9 @@ M. Luberti, A. Wright, Purification of krypton from an air separation unit krypt
 | Run15 | Bed productivity | reference | 20.97 mol/(kg h) | 23.2 mol/(kg h) | 9.61 % rel. error | 12 % | Table 5, Run 15 |
 | Run15 | Kr purity in the offgas | reference | 90.84 % | 90.5 % | 0.34 pp abs. error | 0.7 pp | Table 5, Run 15 |
 | Run16 | Kr purity | reference | 100 % | 99.99 % | 0.00782 pp abs. error | 0.03 pp | Table 5, Run 16 |
-| Run16 | Kr recovery | reference | 22.15 % | 24.7 % | 2.55 pp abs. error | 2.9 pp | Table 5, Run 16 |
-| Run16 | Bed productivity | reference | 18.29 mol/(kg h) | 20.4 mol/(kg h) | 10.4 % rel. error | 12 % | Table 5, Run 16 |
-| Run16 | Kr purity in the offgas | reference | 91.19 % | 90.9 % | 0.285 pp abs. error | 0.6 pp | Table 5, Run 16 |
+| Run16 | Kr recovery | reference | 22.14 % | 24.7 % | 2.56 pp abs. error | 2.9 pp | Table 5, Run 16 |
+| Run16 | Bed productivity | reference | 18.28 mol/(kg h) | 20.4 mol/(kg h) | 10.4 % rel. error | 12 % | Table 5, Run 16 |
+| Run16 | Kr purity in the offgas | reference | 91.18 % | 90.9 % | 0.285 pp abs. error | 0.6 pp | Table 5, Run 16 |
 | Run17 | Kr purity | reference | 99.9 % | 99.9 % | 0.00189 pp abs. error | 0.03 pp | Table 5, Run 17 |
 | Run17 | Kr recovery | reference | 35.83 % | 41.9 % | 6.07 pp abs. error | 6.4 pp | Table 5, Run 17 |
 | Run17 | Bed productivity | reference | 41.8 mol/(kg h) | 49.9 mol/(kg h) | 16.2 % rel. error | 18 % | Table 5, Run 17 |
@@ -1273,11 +1273,11 @@ M. Luberti, A. Wright, Purification of krypton from an air separation unit krypt
 | Run24 | Kr purity in the offgas | reference | 90.56 % | 89.3 % | 1.26 pp abs. error | 1.6 pp | Table 5, Run 24 |
 | Run25 | Kr purity | reference | 100 % | 99.9 % | 0.1 pp abs. error | 0.12 pp | Table 6, Run 25 |
 | Run25 | Kr recovery | reference | 54.03 % | 79.7 % | 25.7 pp abs. error | 26 pp | Table 6, Run 25 |
-| Run25 | Bed productivity | reference | 74.14 mol/(kg h) | 109.6 mol/(kg h) | 32.4 % rel. error | 34 % | Table 6, Run 25 |
+| Run25 | Bed productivity | reference | 74.15 mol/(kg h) | 109.6 mol/(kg h) | 32.3 % rel. error | 34 % | Table 6, Run 25 |
 | Run25 | Kr purity in the offgas | reference | 85.93 % | 73 % | 12.9 pp abs. error | 13.3 pp | Table 6, Run 25 |
 | Run26 | Kr purity | reference | 100 % | 99.99 % | 0.01 pp abs. error | 0.03 pp | Table 6, Run 26 |
 | Run26 | Kr recovery | reference | 50.8 % | 77 % | 26.2 pp abs. error | 26.6 pp | Table 6, Run 26 |
-| Run26 | Bed productivity | reference | 69.7 mol/(kg h) | 105.9 mol/(kg h) | 34.2 % rel. error | 36 % | Table 6, Run 26 |
+| Run26 | Bed productivity | reference | 69.71 mol/(kg h) | 105.9 mol/(kg h) | 34.2 % rel. error | 36 % | Table 6, Run 26 |
 | Run26 | Kr purity in the offgas | reference | 86.73 % | 75.3 % | 11.4 pp abs. error | 11.8 pp | Table 6, Run 26 |
 | Run27 | Kr purity | reference | 99.95 % | 99.9 % | 0.0529 pp abs. error | 0.08 pp | Table 6, Run 27 |
 | Run27 | Kr recovery | reference | 28.97 % | 36.1 % | 7.13 pp abs. error | 7.5 pp | Table 6, Run 27 |

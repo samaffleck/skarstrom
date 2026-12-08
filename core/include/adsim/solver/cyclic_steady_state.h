@@ -155,6 +155,13 @@ namespace adsim {
   //    and Molar Profile tests it against state_tolerance_ (or its relative
   //    tolerance when the state test is off). Decks without an end condition
   //    are unaffected.
+  //  * A rising state change (mass-balance methods with the state test on):
+  //    inside the consecutive-cycles window, a cycle whose state change grew
+  //    on the cycle before it (StateChangeRising) does not count as passing,
+  //    even when it is within state_tolerance_. A bed that starts near a
+  //    quasi-stationary state can give a few small changes before a slow mode
+  //    develops and the changes grow again; counting those cycles stopped the
+  //    run on the plateau, far from the CSS.
   //
   // The check is a pure function of the equation log, so it needs the last
   // CyclesToLog() cycles to be logged; the solver's logs keep at least that many.
@@ -219,6 +226,20 @@ namespace adsim {
     // (a negative state_change, meaning "not available", fails).
     static bool MassBalanceCyclePasses(double balance_error, double balance_tolerance,
                                        double state_change, double state_tolerance);
+    // True when the state change of a cycle rose on the previous cycle's:
+    // change > kRisingRatio * previous, and change is above the noise floor,
+    // max(kRisingFloor, kRisingFloorFraction * state_tolerance). Below the
+    // floor the changes are integrator noise (about 1e-6 at the default
+    // reltol) and wander up and down, so a rise there means nothing. The
+    // ratio is well above 1 because a deck at CSS can alternate between two
+    // levels near the floor (Dolat2025_DFM_Cycle: 4.0, 6.0, 4.4, 5.9 x 1e-6
+    // on cycles 1-4); with a ratio of 1.2 every other cycle of such a deck
+    // fails, and it never stops. False when either value is not available
+    // (negative or not finite).
+    static constexpr double kRisingRatio = 1.5;
+    static constexpr double kRisingFloor = 1e-6;
+    static constexpr double kRisingFloorFraction = 0.25;
+    static bool StateChangeRising(double change, double previous, double state_tolerance);
     // The per-component balance divides each component's error by what the
     // cycle supplied of it: its inflow plus what the reactions made (a product
     // that enters only as a trace is measured against its production). It
@@ -243,7 +264,9 @@ namespace adsim {
     // positive number gives the two-argument rule.
     static bool NegligibleThroughput(double component_moles_in, double total_moles_in, double trace_floor);
     // Number of consecutive cycles ending at cycle_index (counting back to cycle
-    // 0 at most) for which passes(c) is true, capped at `required`.
+    // 0 at most) for which passes(c) is true, capped at `required`. CheckCSS
+    // gives a passes(c) that also fails a cycle of the window (not its oldest)
+    // whose state change rose on the cycle before it (StateChangeRising).
     static int TrailingPasses(int cycle_index, int required, const std::function<bool(int)>& passes);
 
     // Remaining-distance diagnostic. With a geometric approach at rate rho, a
