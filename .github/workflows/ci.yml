@@ -16,7 +16,10 @@
 # (`ctest -LE "paper|slow"`). Pushes to main, the nightly run and manual runs
 # (Actions > CI > Run workflow, on any branch: use it to run the paper suites
 # on a pull request's branch before merging) run all three tiers on every
-# platform.
+# platform, in two jobs per platform ("[all tiers 1/2]": the paper suites,
+# `-L paper`; "[all tiers 2/2]": everything else, `-LE paper`). Each job builds
+# from the compiler cache, so the split costs a few minutes of build and halves
+# the wall time.
 #
 # Emscripten. Pull requests build the engine with native WebAssembly
 # exceptions (ADSIM_EMSCRIPTEN_EXCEPTIONS=wasm, the default and what the web
@@ -123,31 +126,38 @@ jobs:
           fi
 
   cpp:
-    name: C++ ${{ matrix.name }}
+    name: C++ ${{ matrix.name }}${{ matrix.shard != 0 && format(' [all tiers {0}/2]', matrix.shard) || '' }}
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.runner }}
-    # The all-tiers run (main, nightly, manual) is the long one: about 90 minutes
-    # of tests on Linux, 65 on macOS and over 100 on Windows (MSVC code is slower
-    # and the first run builds without a compiler cache or test timings).
-    # Windows gets a larger limit so that the run is not cancelled near its end.
-    # Pull-request fast-tier jobs finish in well under an hour.
+    # The all-tiers run (main, nightly, manual) is the long one. It is split in
+    # two shards per platform by tier, a stable split (a test moves only when
+    # its label does): shard 1 runs the paper suites (`-L paper`), shard 2 the
+    # slow verification and fast tiers (`-LE paper`). The limit applies per
+    # shard; the first run builds without a compiler cache or test timings, and
+    # a slow runner has taken ~1.6x the usual time. Pull requests run shard 0:
+    # one fast-tier job per platform, well under an hour.
     timeout-minutes: ${{ matrix.timeout }}
     strategy:
       fail-fast: false
       matrix:
+        os: [linux, macos, windows]
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && '[0]' || '[1, 2]') }}
         include:
-          - name: Linux (GCC)
+          - os: linux
+            name: Linux (GCC)
             runner: ubuntu-24.04
             preset: linux-release
             jobs: 4
             timeout: 240  # a slow runner took ~1.6x the usual all-tiers time and hit 150
-          - name: macOS arm64 (Apple clang)
+          - os: macos
+            name: macOS arm64 (Apple clang)
             runner: macos-15
             preset: macos-release
             jobs: 3
             timeout: 240  # a slow runner took ~1.6x the usual all-tiers time and hit 150
-          - name: Windows x64 (MSVC 2022)
+          - os: windows
+            name: Windows x64 (MSVC 2022)
             runner: windows-2022
             preset: windows-ninja-release
             jobs: 4
@@ -193,33 +203,38 @@ jobs:
         run: cmake --build --preset ${{ matrix.preset }} --parallel ${{ matrix.jobs }}
 
       # ctest keeps each test's last duration in CTestCostData.txt and starts
-      # the longest ones first. The file is restored from the previous run.
+      # the longest ones first. The file is restored from the previous run of
+      # the same shard (shard 0 is the pull-request fast tier), else from any
+      # run on the platform.
       - name: Restore test timings
         uses: actions/cache/restore@v4
         with:
           path: build/${{ matrix.preset }}/Testing/Temporary/CTestCostData.txt
-          key: ctest-cost-${{ matrix.preset }}-${{ github.run_id }}
-          restore-keys: ctest-cost-${{ matrix.preset }}-
+          key: ctest-cost-${{ matrix.preset }}-shard${{ matrix.shard }}-${{ github.run_id }}
+          restore-keys: |
+            ctest-cost-${{ matrix.preset }}-shard${{ matrix.shard }}-
+            ctest-cost-${{ matrix.preset }}-
 
       - name: Test (fast tier)
         if: github.event_name == 'pull_request'
         run: ctest --preset ${{ matrix.preset }} -LE "paper|slow" --parallel ${{ matrix.jobs }} --timeout 900
 
-      - name: Test (all tiers)
+      - name: Test (all tiers, shard ${{ matrix.shard }} of 2)
         if: github.event_name != 'pull_request'
         env:
           ADSIM_FUZZ_TRIALS: "96"  # robustness fuzz decks (the fast tier's default is 32)
-        run: ctest --preset ${{ matrix.preset }} --parallel ${{ matrix.jobs }} --timeout 3600
+        run: ctest --preset ${{ matrix.preset }} ${{ matrix.shard == 1 && '-L paper' || '-LE paper' }} --parallel ${{ matrix.jobs }} --timeout 3600
 
       - name: Save test timings
         if: always() && hashFiles(format('build/{0}/Testing/Temporary/CTestCostData.txt', matrix.preset)) != ''
         uses: actions/cache/save@v4
         with:
           path: build/${{ matrix.preset }}/Testing/Temporary/CTestCostData.txt
-          key: ctest-cost-${{ matrix.preset }}-${{ github.run_id }}
+          key: ctest-cost-${{ matrix.preset }}-shard${{ matrix.shard }}-${{ github.run_id }}
 
+      # Once per platform and run: in the pull-request job and in shard 2.
       - name: Install consumer (find_package)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.shard != 1
         run: BUILD_DIR=build/linux-release JOBS=4 bash scripts/test_install_consumer.sh
 
       - name: Example decks unchanged by the tests
@@ -228,7 +243,8 @@ jobs:
         # write exactly the committed bytes (the save is deterministic). Any
         # difference means a change that was not re-saved and committed, or a
         # test that writes a file it should not. The pull-request run covers
-        # the fast tier; the run on main and the nightly run cover all tiers.
+        # the fast tier; the run on main and the nightly run cover all tiers,
+        # so the check runs in both shards (each checks what its tests wrote).
         run: |
           changed=$(git status --porcelain --untracked-files=all examples data)
           if [ -n "$changed" ]; then
