@@ -505,9 +505,25 @@ namespace adsim {
       return e;
     }
 
-    // Plain cycles from `from`, CSS check off.
-    EndPoint Continue(const std::string& deck, const CycleState& from, int cycles) {
+    // The comparison runs a deck at `fraction` of its cells per layer (at
+    // least 10): half for Perez 2019 A and Nguyen 2023 X, whose cost, move and
+    // distance from the reference are those of the shipped grid (below), so
+    // half the cells cost less than half the time per cycle. Perez 2019 E
+    // keeps its shipped grid: at half, its move from the Newton-Krylov end is
+    // 8.7 eps against the bound of 10 (3.5 on the shipped grid).
+    // The table in docs/cyclic-steady-state.md was measured on the shipped
+    // grids; ADSIM_CSS_CELL_FRACTION=1 runs every deck on its shipped grid.
+    Simulation LoadDeck(const std::string& deck, double fraction) {
       Simulation sim = Simulation::FromFile(Deck(deck));
+      if (const char* env = std::getenv("ADSIM_CSS_CELL_FRACTION")) fraction = std::atof(env);
+      for (auto& layer : sim.Data().bed.layers_.layers_)
+        layer.domain_.n_cells = std::max(10, static_cast<int>(std::lround(layer.domain_.n_cells * fraction)));
+      return sim;
+    }
+
+    // Plain cycles from `from`, CSS check off.
+    EndPoint Continue(const std::string& deck, double fraction, const CycleState& from, int cycles) {
+      Simulation sim = LoadDeck(deck, fraction);
       sim.Data().settings.css.method_ = CSSMethod::NONE;
       sim.Data().settings.acc_css.method_ = AccelerationMethod::NONE;
       sim.Data().cycle.number_of_cycles_ = cycles;
@@ -518,9 +534,9 @@ namespace adsim {
       return Capture(sim);
     }
 
-    void CheckNewtonKrylov(const std::string& deck, bool with_reference, int max_cost, int fixed_point_cycles,
-                           double max_fixed_point_move) {
-      Simulation sim = Simulation::FromFile(Deck(deck));
+    void CheckNewtonKrylov(const std::string& deck, double fraction, bool with_reference, int max_cost,
+                           int fixed_point_cycles, double max_fixed_point_move) {
+      Simulation sim = LoadDeck(deck, fraction);
       ASSERT_NE(sim.Data().settings.css.method_, CSSMethod::NONE);
       sim.Data().settings.acc_css.method_ = AccelerationMethod::NEWTON_KRYLOV;
       sim.Data().cycle.number_of_cycles_ = 1000;
@@ -530,7 +546,7 @@ namespace adsim {
       const int cost = r.cycles_run + ExtraCycles(sim);
       const EndPoint nk = Capture(sim);
 
-      const EndPoint after = Continue(deck, nk.state, fixed_point_cycles);
+      const EndPoint after = Continue(deck, fraction, nk.state, fixed_point_cycles);
       const double c_fixed = StateDistance(nk.state, after.state) / kEps;
       std::printf("  %s: Newton-Krylov stop %d, %d cycle equivalents; %d plain cycles from its end move it by "
                   "%.3f eps (purity %.1e, recovery %.1e)\n",
@@ -540,15 +556,15 @@ namespace adsim {
       EXPECT_LE(c_fixed, max_fixed_point_move) << deck << ": the Newton-Krylov CSS is not a fixed point of plain cycles";
 
       if (!with_reference) return;
-      Simulation plain = Simulation::FromFile(Deck(deck));
+      Simulation plain = LoadDeck(deck, fraction);
       plain.Data().cycle.number_of_cycles_ = 2000;
       const RunResult pr = plain.Run();
       ASSERT_TRUE(pr.css_reached) << deck << ": " << pr.message;
       EXPECT_LE(cost, pr.cycles_run) << deck << ": Newton-Krylov (live and scratch cycles) costs more than plain cycles";
       const EndPoint plain_stop = Capture(plain);
       const int segment = std::max(100, pr.css_cycle + 1);
-      const EndPoint mid = Continue(deck, plain_stop.state, segment);
-      const EndPoint ref = Continue(deck, mid.state, segment);
+      const EndPoint mid = Continue(deck, fraction, plain_stop.state, segment);
+      const EndPoint ref = Continue(deck, fraction, mid.state, segment);
       const double drift = StateDistance(mid.state, ref.state) / kEps;
       const double c_state = StateDistance(nk.state, ref.state) / kEps;
       const double c_kpi = std::max(std::abs(nk.purity - ref.purity), std::abs(nk.recovery - ref.recovery)) / kEps;
@@ -572,10 +588,12 @@ namespace adsim {
   // regression bounds from these measurements; c <= 100 and the drift
   // <= 1.5 eps are CSSReference's. With a reference, the cost must also be
   // at most the plain run's cycles (48 and 164 cycles); Nguyen 2023 X's plain
-  // run takes 913 cycles (measured, not run here).
-  TEST(NewtonKrylovCSSReference, Perez2019A) { CheckNewtonKrylov("Perez2019_A", true, 45, 50, 1.0); }
-  TEST(NewtonKrylovCSSReference, Perez2019E) { CheckNewtonKrylov("Perez2019_E", true, 60, 50, 10.0); }
-  TEST(NewtonKrylovCSSReference, Nguyen2023ExpX) { CheckNewtonKrylov("Nguyen2023_Exp_X", false, 120, 50, 2.0); }
+  // run takes 913 cycles (measured, not run here). At half the cells (Linux,
+  // 2026-12-07): Perez 2019 A 36, 0.46, 0.46, 0.20 (plain stop 53: 4.0,
+  // 1.5); Nguyen 2023 X 93, 1.1.
+  TEST(NewtonKrylovCSSReference, Perez2019A) { CheckNewtonKrylov("Perez2019_A", 0.5, true, 45, 50, 1.0); }
+  TEST(NewtonKrylovCSSReference, Perez2019E) { CheckNewtonKrylov("Perez2019_E", 1.0, true, 60, 50, 10.0); }
+  TEST(NewtonKrylovCSSReference, Nguyen2023ExpX) { CheckNewtonKrylov("Nguyen2023_Exp_X", 0.5, false, 120, 50, 2.0); }
 
   // Below the integrator's noise floor at the deck's tolerance: with reltol
   // 1e-12, one solve takes the residual from 5e-3 to the floor the absolute

@@ -358,6 +358,9 @@ consecutive cycles (Sect. 3), with no test of the bed state. The LPP tests
 Balance (Per-Component), tolerance 0.01, 5 consecutive cycles, `state_tolerance`
 0, same start as the deck) and print the stop cycle and KPIs next to the CSS
 result; nothing is asserted and the validation page keeps the CSS values.
+The re-run costs a second run of each deck from its start, so it runs only
+when the environment variable `ADSIM_PEREZ_PAPER_PROTOCOL` is set (2026-12-07;
+for example `ADSIM_PEREZ_PAPER_PROTOCOL=1 ctest -R Perez2019Test`).
 
 | Case | Paper rule: stop / CO2 purity / recovery | CSS: stop / purity / recovery | Paper model | Experiment |
 |---|---|---|---|---|
