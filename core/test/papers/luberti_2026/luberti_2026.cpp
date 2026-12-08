@@ -419,21 +419,88 @@ Outcome RunCase(const Case& c, const std::string& save_as = "") {
     }
   }
   if (const char* ser = std::getenv("LUBERTI_PE_SERIES")) {
-    // Every logged cycle: the top pressure through DPE and PPE, time from the step start [s], [bar].
+    // Every logged cycle, through DPE and PPE (time from the step start [s]): the
+    // top face pressure (what the valve reads), the top cell pressure, the
+    // bed-mean pressure [bar] and the valve flow out of the bed [mol/s].
     std::ofstream out(ser);
-    out << "cycle,step,t_s,p_top_bar\n";
+    out << "cycle,step,t_s,p_face_bar,p_top_cell_bar,p_bed_mean_bar,outflow_mol_s\n";
     const auto names = deck.sim.StepNames();
     for (int cyc = 0; cyc < o.cycles; ++cyc) {
       const TimeSeries top = deck.sim.Series("pressure", {}, SeriesLocation::Top, 0.0, cyc);
       const double t0 = deck.sim.Profile("pressure", {}, cyc, 0).time.front();
       for (int st = 0; st < static_cast<int>(names.size()); ++st) {
         if (names[st] != "DPE" && names[st] != "PPE") continue;
+        const std::string stream = names[st] == "DPE" ? "Equalisation out" : "Equalisation in";
+        const TimeSeries flow = deck.sim.StreamSeries(st, stream, "molar_flow_rate", {}, cyc);
+        const AxialProfile P = deck.sim.Profile("pressure", {}, cyc, st);
+        const double a = P.time.front() - t0;
+        auto interp = [](const std::vector<double>& x, const std::vector<double>& y, double t) -> double {
+          if (x.empty()) return NAN;
+          if (t <= x.front()) return y.front();
+          for (size_t i = 1; i < x.size(); ++i)
+            if (t <= x[i]) return x[i] > x[i - 1] ? y[i - 1] + (y[i] - y[i - 1]) * (t - x[i - 1]) / (x[i] - x[i - 1]) : y[i];
+          return y.back();
+        };
+        for (size_t r = 0; r < P.rows; ++r) {
+          const double t = P.time[r] - t0;
+          double mean = 0.0;
+          for (size_t j = 0; j < P.cols; ++j) mean += P.values[r * P.cols + j];
+          mean /= P.cols;
+          // The face at the step start: the first logged point of this step, not the last of the step before.
+          std::vector<double> ft, fv;
+          for (size_t i = 0; i < top.time.size(); ++i)
+            if (top.time[i] >= a - 1e-9) ft.push_back(top.time[i]), fv.push_back(top.values[i]);
+          double face = NAN;
+          if (r == 0) {
+            size_t k = 0;
+            while (k + 1 < ft.size() && ft[k + 1] <= a + 1e-9) ++k;
+            face = fv.empty() ? NAN : fv[k];
+          } else {
+            face = interp(ft, fv, t);
+          }
+          out << cyc + 1 << "," << names[st] << "," << std::setprecision(8) << t - a << "," << face / 1e5 << ","
+              << P.values[r * P.cols + P.cols - 1] / 1e5 << "," << mean / 1e5 << ","
+              << interp(flow.time, flow.values, t - a) << "\n";
+        }
+      }
+    }
+  }
+  if (const char* tab = std::getenv("LUBERTI_STEP_TABLE")) {
+    // First and last cycle, every step: pressures at the step's first and last logged instant [bar].
+    std::ofstream out(tab);
+    out << "cycle,step,when,p_top_face_bar,p_top_cell_bar,p_bottom_face_bar,p_bottom_cell_bar,p_bed_mean_bar\n";
+    const auto names = deck.sim.StepNames();
+    for (int cyc : {0, o.cycles - 1}) {
+      const TimeSeries top = deck.sim.Series("pressure", {}, SeriesLocation::Top, 0.0, cyc);
+      const TimeSeries bot = deck.sim.Series("pressure", {}, SeriesLocation::Bottom, 0.0, cyc);
+      const double t0 = deck.sim.Profile("pressure", {}, cyc, 0).time.front();
+      for (int st = 0; st < static_cast<int>(names.size()); ++st) {
         const AxialProfile P = deck.sim.Profile("pressure", {}, cyc, st);
         const double a = P.time.front() - t0, b = P.time.back() - t0;
-        for (size_t i = 0; i < top.time.size(); ++i)
-          if (top.time[i] >= a - 1e-9 && top.time[i] <= b + 1e-9)
-            out << cyc + 1 << "," << names[st] << "," << std::setprecision(8) << top.time[i] - a << ","
-                << top.values[i] / 1e5 << "\n";
+        auto at = [&](const TimeSeries& s, bool first) -> double {
+          // First: the first logged point at the step start (after the previous step's last point).
+          double v = NAN;
+          for (size_t i = 0; i < s.time.size(); ++i) {
+            if (first && s.time[i] >= a - 1e-9) {
+              size_t k = i;
+              while (k + 1 < s.time.size() && s.time[k + 1] <= a + 1e-9) ++k;
+              return s.values[k];
+            }
+            // Last: the step's own point at its end (the next step's first point shares that time).
+            if (!first && s.time[i] >= b - 1e-9) return s.values[i];
+            v = s.values[i];
+          }
+          return v;
+        };
+        for (int w = 0; w < 2; ++w) {
+          const size_t r = w == 0 ? 0 : P.rows - 1;
+          double mean = 0.0;
+          for (size_t j = 0; j < P.cols; ++j) mean += P.values[r * P.cols + j];
+          mean /= P.cols;
+          out << cyc + 1 << "," << names[st] << "," << (w == 0 ? "start" : "end") << "," << std::setprecision(6)
+              << at(top, w == 0) / 1e5 << "," << P.values[r * P.cols + P.cols - 1] / 1e5 << "," << at(bot, w == 0) / 1e5
+              << "," << P.values[r * P.cols] / 1e5 << "," << mean / 1e5 << "\n";
+        }
       }
     }
   }
