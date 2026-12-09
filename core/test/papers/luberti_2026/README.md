@@ -49,7 +49,29 @@ conserving; see Step 5), `LUBERTI_K` (LDF coefficient), `LUBERTI_CELLS`,
 `--gtest_also_run_disabled_tests`. `LUBERTI_VERBOSE=1` prints the stream
 mole integrals, the end-of-AD profiles and the step-end pressures.
 
-No example deck ships from this suite yet.
+No example deck ships from this suite yet. `LUBERTI_SAVE=<path>` on the probe
+writes one for the CLI or Python.
+
+**The deck's user variables.** The operating values and every value used in
+more than one field are user variables, and the fields refer to them by name.
+One change reaches every field that uses it (test
+`Luberti2026Deck.VariablesDriveTheirFields`):
+
+| Variable | Used by |
+|---|---|
+| `purge_to_feed` (P/F), `feed_flow`, `purge_flow` = `purge_to_feed * feed_flow` | AD `Feed`; AD `Purge draw` and PU `Purge` |
+| `p_ad`, `p_bd`, `p_eq` = `(p_ad + p_bd) / 2` | product valve, PR end, initial pressure; BD end, PU outlet; first-cycle pressure of the equalisation valves |
+| `cv_pe`, `cv_product` | DPE `Equalisation out` and PPE `Equalisation in`; AD `Product` |
+| `t_ad`, `t_short` | AD and PU; DPE, BD, PPE and PR |
+| `y_kr_feed`, `T_feed`, `T_wall` | feed composition (Xe = `1 - y_kr_feed`); feed, purge, PPE and PR gas, initial bed; wall and ambient |
+| `k_ldf_kr`, `k_ldf_xe` | the LDF coefficients of both adsorbents |
+| `qs_ac`, `qs_13x`, `dH_kr_ac`, `dH_xe_ac`, `dH_kr_13x`, `dH_xe_13x` | the isotherm m1 (Kr and Xe) and q1 and the heat of adsorption of each adsorbent |
+
+Both adsorbents are in every deck: `adsorbent[1]` is SorboNorit B3 (AC) and
+`adsorbent[2]` is Koestrolith 13X-K2. The layer composition selects the one
+of the case. To change the adsorbent, change the layer composition; for the
+paper's other pressure levels, also change `p_ad`, the bed length and
+diameter, and the three transport constants of Table 3.
 
 ## Step 1: source
 
@@ -61,6 +83,8 @@ text.
 ## Step 2: provenance
 
 Registry paths are those of the deck that the test builds; IDs are 1-based.
+Where a value is a user variable (see [Cases](#cases)), the field holds the
+variable's name.
 Steps: 1 AD, 2 DPE, 3 BD, 4 PU, 5 PPE, 6 PR. Values for the 3 / 6 / 9 bar
 levels are written in that order.
 
@@ -74,14 +98,14 @@ levels are written in that order.
 | L = 0.246 / 0.348 / 0.432 m | `layer[1].length` | Table 3 | |
 | D = 0.082 / 0.058 / 0.048 m | `bed.diameter` | Table 3 | |
 | ε = 0.37 | `layer[1].bed_void_fraction` | Table 2 | the paper has one voidage, used in the mass and energy balances (Table 1) |
-| no intraparticle gas | `adsorbent[1].particle_void_fraction` = 0 | Table 1: the accumulation terms have ε only | `docs/model-conventions.md` "When the other code has no particle porosity" |
-| ρ_s = 730 / 1080 kg/m³ (AC / 13X) | `adsorbent[1].solid_density` | Table 2 (manufacturer datasheets) | the balances use (1 − ε) ρ_s, so ρ_s is the particle density |
+| no intraparticle gas | `adsorbent[1–2].particle_void_fraction` = 0 | Table 1: the accumulation terms have ε only | `docs/model-conventions.md` "When the other code has no particle porosity" |
+| ρ_s = 730 / 1080 kg/m³ (AC / 13X) | `adsorbent[1–2].solid_density` | Table 2 (manufacturer datasheets) | the balances use (1 − ε) ρ_s, so ρ_s is the particle density |
 | d_p = 2.0 mm | `layer[1].particle_diameter` | Table 2 | |
-| c_p,s = 900 / 920 J/(kg K) | `adsorbent[1].heat_capacity` | Table 2 | |
-| extended Langmuir, q_s = 6.335 / 11.344 mol/kg for both Kr and Xe | `adsorbent[1].isotherm[*].m1`, kind `extended_single_site_langmuir_p` | Table 1; Table 2 | |
-| b_0,Kr / b_0,Xe = 2.546 × 10⁻⁵ / 1.690 × 10⁻⁵ bar⁻¹ (AC); 2.694 × 10⁻⁶ / 2.352 × 10⁻⁶ bar⁻¹ (13X) | `adsorbent[1].isotherm[*].b1` (Pa⁻¹) | Table 2 | × 10⁻⁵ bar/Pa. Check: 2.546 × 10⁻⁵ exp(22000 / (8.314 × 303)) = 0.158 bar⁻¹ = Table 2 b_Kr at 303 K; the other three agree to 3 digits |
-| (−ΔH_Kr) / (−ΔH_Xe) = 22 / 28 kJ/mol (AC), 25 / 32 kJ/mol (13X) | `adsorbent[1].isotherm[*].q1`, `adsorbent[1].heat_of_adsorption[*]` | Table 2 | the same value in the isotherm and the energy balance; isosteric convention |
-| equilibrium theory, q̄ = q* | `adsorbent[1].kinetics[*].k` = 50 s⁻¹ (constant LDF) | Table 1 "Adsorption kinetics"; Sect. 2 | **deviation**: the engine has no instantaneous-equilibrium rate; a fast LDF stands in. Step 6 checks the effect of k |
+| c_p,s = 900 / 920 J/(kg K) | `adsorbent[1–2].heat_capacity` | Table 2 | |
+| extended Langmuir, q_s = 6.335 / 11.344 mol/kg for both Kr and Xe | `adsorbent[1–2].isotherm[*].m1` = `qs_ac` / `qs_13x`, kind `extended_single_site_langmuir_p` | Table 1; Table 2 | |
+| b_0,Kr / b_0,Xe = 2.546 × 10⁻⁵ / 1.690 × 10⁻⁵ bar⁻¹ (AC); 2.694 × 10⁻⁶ / 2.352 × 10⁻⁶ bar⁻¹ (13X) | `adsorbent[1–2].isotherm[*].b1` (Pa⁻¹) | Table 2 | × 10⁻⁵ bar/Pa. Check: 2.546 × 10⁻⁵ exp(22000 / (8.314 × 303)) = 0.158 bar⁻¹ = Table 2 b_Kr at 303 K; the other three agree to 3 digits |
+| (−ΔH_Kr) / (−ΔH_Xe) = 22 / 28 kJ/mol (AC), 25 / 32 kJ/mol (13X) | `adsorbent[1–2].isotherm[*].q1` and `adsorbent[1–2].heat_of_adsorption[*]` = `dH_*_ac` / `dH_*_13x` | Table 2 | the same value in the isotherm and the energy balance; isosteric convention |
+| equilibrium theory, q̄ = q* | `adsorbent[1–2].kinetics[*].k` = `k_ldf_kr`, `k_ldf_xe` = 50 s⁻¹ (constant LDF) | Table 1 "Adsorption kinetics"; Sect. 2 | **deviation**: the engine has no instantaneous-equilibrium rate; a fast LDF stands in. Step 6 checks the effect of k |
 | D_z = 4.5 / 3.6 / 3.3 × 10⁻⁴ m²/s | `layer[1].dispersion_coefficient` | Table 3 | the paper computes D_z from a correlation (Table 1) and prints one value per pressure; the deck uses the printed constant |
 | k_z = 0.33 / 0.60 / 0.86 W/(m K) | `layer[1].heat_dispersion_coefficient` | Table 3 | as D_z |
 | h_w = 21.6 / 41.7 / 60.3 W/(m² K) | `layer[1].internal_htc` | Table 3; Table 1 energy balance 4 h_w/D_b (T − T_w) | as D_z |
@@ -97,7 +121,7 @@ levels are written in that order.
 | 50 cells | `layer[1].cells` | the paper: second-order centred differences, 100 nodes | step 6 checks the grid |
 | CSS | `css.method` = 3, `settings.acceleration_method` = 2 (Anderson), default `css.min_cycles` (5) | Sect. 2 p. 5: Δ purity and Δ recovery < 10⁻⁵ between cycles; 30–40 cycles | the engine reaches CSS in 24–64 cycles. Anderson gives the same KPIs as plain cycling. Isothermal Run 26 has a plateau at cycles 4–6 (recovery 57.0 %), then drifts to 50.8 % by cycle 20 and stays there to cycle 60. The CSS check does not count a cycle whose state change rose on the previous cycle, so the run continues past the plateau and stops at cycle 23 (50.80 %). Before that check, the run stopped at cycle 6 and the suite set `css.min_cycles` = 40. Without the 40-cycle minimum, the KPIs of all 28 runs move by at most 0.0034 points |
 | KPIs | `build::SetKPI` for Kr: feed AD `Feed`; product AD `Product` and `Purge draw`; recycle PU `Purge` and the PR inlet. A second KPI for Xe on BD bottom and PU bottom gives the offgas | Eqs. 1–4 | recovery = (product − purge − PR) / feed, as Eq. 2. Offgas Kr purity = 1 − Xe purity of BD + PU. Productivity = `productivity_mass` / M_Kr × 3600 mol/(kg h), per kg of one bed, as Eq. 3 |
-| LDF coefficient, Runs 27–28 | `adsorbent[1].kinetics[*].k` = 15 D_e / r_p² = 1.41 / 1.40 s⁻¹ | Table 2: D_e,Kr = 9.4 × 10⁻⁸, D_e,Xe = 9.3 × 10⁻⁸ m²/s; r_p = d_p / 2 | **assumption**: the Glueckauf form; the paper gives D_e but not its LDF formula |
+| LDF coefficient, Runs 27–28 | `adsorbent[1–2].kinetics[*].k` = 15 D_e / r_p² = 1.41 / 1.40 s⁻¹ | Table 2: D_e,Kr = 9.4 × 10⁻⁸, D_e,Xe = 9.3 × 10⁻⁸ m²/s; r_p = d_p / 2 | **assumption**: the Glueckauf form; the paper gives D_e but not its LDF formula |
 
 ## Step 3: model form
 

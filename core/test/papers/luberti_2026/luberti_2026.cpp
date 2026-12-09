@@ -30,6 +30,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <map>
 #include <string>
@@ -156,9 +158,15 @@ void BuildDeck(Deck& deck, const Case& c) {
 
   build::AddComponent(d, KR);
   build::AddComponent(d, XE);
-  const AdsorbentID ads = build::AddAdsorbent(d, s.name);
-  build::SetIsotherm(d, ads, "extended_single_site_langmuir_p", {KR, XE});
-  for (const auto& comp : {KR, XE}) build::SetRateModel(d, ads, comp, "ldf", "constant");
+  // Both adsorbents of the paper are in the deck (adsorbent[1] AC, adsorbent[2]
+  // 13X); the layer composition selects the one of the case.
+  const AdsorbentID ads_ac = build::AddAdsorbent(d, kAC.name);
+  const AdsorbentID ads_13x = build::AddAdsorbent(d, k13X.name);
+  for (const AdsorbentID id : {ads_ac, ads_13x}) {
+    build::SetIsotherm(d, id, "extended_single_site_langmuir_p", {KR, XE});
+    for (const auto& comp : {KR, XE}) build::SetRateModel(d, id, comp, "ldf", "constant");
+  }
+  const AdsorbentID ads = c.sorbent == Sorbent::ActivatedCarbon ? ads_ac : ads_13x;
   build::SetBedShape(d, "cylinder");
   build::SetWallMaterial(d, "ss316l");
   build::SetWallBoundary(d, "zero_flux");
@@ -230,24 +238,78 @@ void BuildDeck(Deck& deck, const Case& c) {
     for (const auto& p : sim.Parameters().All()) std::cout << p.Path() << " = " << sim.GetParameterText(p.Path()) << "\n";
   }
 
-  const std::string a = "adsorbent[1].";
-  const double b_kr = s.b0_kr * 1e-5, b_xe = s.b0_xe * 1e-5;  // bar^-1 -> Pa^-1
-  std::vector<std::pair<std::string, std::string>> v = {
+  (void)s;
+  // User variables: the operating values a user changes (P/F, pressures, step
+  // times, valve coefficients) and every value used in more than one place.
+  // The deck's fields refer to them by name.
+  struct Var {
+    const char* name;
+    const char* category;
+    std::string value;  // SI; empty when `formula` defines it
+    const char* formula;
+    const char* description;
+  };
+  const std::vector<Var> vars = {
+      {"feed_flow", "molar_flow_rate", Num(kFeed), "", "Feed molar flow (Table 3)"},
+      {"purge_to_feed", "dimensionless", Num(c.pf * c.purge_scale), "",
+       "P/F: purge molar flow / feed molar flow (Sect. 4.1; Tables 4-6)"},
+      {"purge_flow", "molar_flow_rate", "", "purge_to_feed * feed_flow", "Purge molar flow, drawn in AD, fed in PU"},
+      {"y_kr_feed", "mole_fraction", Num(kYKr), "", "Kr mole fraction of the feed (Table 3)"},
+      {"T_feed", "temperature", Num(kT), "", "Feed, purge and pressurisation gas temperature (Table 3)"},
+      {"T_wall", "temperature", Num(kT), "", "Wall temperature T_w (assumption: the feed temperature)"},
+      {"p_ad", "pressure", Num(p_ad), "", "Adsorption pressure P_AD (Table 3)"},
+      {"p_bd", "pressure", Num(kPBD), "", "Blowdown and purge pressure P_BD (Table 3)"},
+      {"p_eq", "pressure", "", "(p_ad + p_bd) / 2",
+       "Paper's equalisation pressure (Sect. 4.2); first-cycle guess of the equalisation valves"},
+      {"cv_pe", "custom", Num(c.cv_pe), "", "Equalisation valve coefficient [mol/(s bar)], DPE and PPE (assumption)"},
+      {"cv_product", "custom", Num(c.cv_product), "", "Product back-pressure valve coefficient [mol/(s bar)] (assumption)"},
+      {"t_ad", "time", Num(kTAD), "", "Adsorption and purge step time (Fig. 3)"},
+      {"t_short", "time", Num(kTShort), "", "DPE, BD, PPE and PR step time (Fig. 3)"},
+      {"k_ldf_kr", "inverse_time", Num(c.k_ldf_kr), "", "Kr LDF coefficient (50 1/s stands in for equilibrium theory)"},
+      {"k_ldf_xe", "inverse_time", Num(c.k_ldf_xe), "", "Xe LDF coefficient (50 1/s stands in for equilibrium theory)"},
+      {"qs_ac", "adsorbed_concentration", Num(kAC.qs), "", "AC saturation capacity, Kr and Xe (Table 2)"},
+      {"qs_13x", "adsorbed_concentration", Num(k13X.qs), "", "13X saturation capacity, Kr and Xe (Table 2)"},
+      {"dH_kr_ac", "specific_molar_energy", Num(kAC.dh_kr), "", "-dH Kr on AC (Table 2)"},
+      {"dH_xe_ac", "specific_molar_energy", Num(kAC.dh_xe), "", "-dH Xe on AC (Table 2)"},
+      {"dH_kr_13x", "specific_molar_energy", Num(k13X.dh_kr), "", "-dH Kr on 13X (Table 2)"},
+      {"dH_xe_13x", "specific_molar_energy", Num(k13X.dh_xe), "", "-dH Xe on 13X (Table 2)"},
+  };
+  for (const Var& var : vars) build::AddVariable(d, var.name, var.category, var.formula, var.description);
+  sim.RefreshParameters();
+  std::vector<std::pair<std::string, std::string>> v;
+  for (const Var& var : vars)
+    if (!var.value.empty()) v.emplace_back(std::string("variable[") + var.name + "]", var.value);
+
+  // Adsorbents (Table 2): b_0 in bar^-1 -> Pa^-1.
+  struct AdsVals {
+    const SorbentData* data;
+    const char* qs;
+    const char* dh_kr;
+    const char* dh_xe;
+  };
+  const AdsVals ads_vals[] = {{&kAC, "qs_ac", "dH_kr_ac", "dH_xe_ac"}, {&k13X, "qs_13x", "dH_kr_13x", "dH_xe_13x"}};
+  for (int i = 0; i < 2; ++i) {
+    const AdsVals& av = ads_vals[i];
+    const std::string a = "adsorbent[" + std::to_string(i + 1) + "].";
+    v.insert(v.end(), {
+                          {a + "solid_density", Num(av.data->rho_s)},
+                          {a + "heat_capacity", Num(av.data->cp)},
+                          {a + "particle_void_fraction", "0"},
+                          {a + "isotherm[" + KR + "].m1", av.qs},
+                          {a + "isotherm[" + KR + "].b1", Num(av.data->b0_kr * 1e-5)},
+                          {a + "isotherm[" + KR + "].q1", av.dh_kr},
+                          {a + "isotherm[" + XE + "].m1", av.qs},
+                          {a + "isotherm[" + XE + "].b1", Num(av.data->b0_xe * 1e-5)},
+                          {a + "isotherm[" + XE + "].q1", av.dh_xe},
+                          {a + "heat_of_adsorption[" + KR + "]", av.dh_kr},
+                          {a + "heat_of_adsorption[" + XE + "]", av.dh_xe},
+                          {a + "kinetics[" + KR + "].k", "k_ldf_kr"},
+                          {a + "kinetics[" + XE + "].k", "k_ldf_xe"},
+                      });
+  }
+  v.insert(v.end(), {
       {"bed.diameter", Num(lv.D)},
-      {"bed.ambient_temperature", Num(kT)},
-      {a + "solid_density", Num(s.rho_s)},
-      {a + "heat_capacity", Num(s.cp)},
-      {a + "particle_void_fraction", "0"},
-      {a + "isotherm[" + KR + "].m1", Num(s.qs)},
-      {a + "isotherm[" + KR + "].b1", Num(b_kr)},
-      {a + "isotherm[" + KR + "].q1", Num(s.dh_kr)},
-      {a + "isotherm[" + XE + "].m1", Num(s.qs)},
-      {a + "isotherm[" + XE + "].b1", Num(b_xe)},
-      {a + "isotherm[" + XE + "].q1", Num(s.dh_xe)},
-      {a + "heat_of_adsorption[" + KR + "]", Num(s.dh_kr)},
-      {a + "heat_of_adsorption[" + XE + "]", Num(s.dh_xe)},
-      {a + "kinetics[" + KR + "].k", Num(c.k_ldf_kr)},
-      {a + "kinetics[" + XE + "].k", Num(c.k_ldf_xe)},
+      {"bed.ambient_temperature", "T_wall"},
       {"layer[1].length", Num(lv.L)},
       {"layer[1].cells", Num(c.cells)},
       {"layer[1].bed_void_fraction", Num(kVoid)},
@@ -257,55 +319,61 @@ void BuildDeck(Deck& deck, const Case& c) {
       {"layer[1].internal_htc", Num(lv.hw)},
       // The paper's wall is at T_w = 303 K: a large outer coefficient holds it there.
       {"layer[1].external_htc", "1e4"},
-      {"initial.pressure", Num(p_ad)},
-      {"initial.temperature", Num(kT)},
-      {"initial.wall_temperature", Num(kT)},
+      {"initial.pressure", "p_ad"},
+      {"initial.temperature", "T_feed"},
+      {"initial.wall_temperature", "T_wall"},
       {"initial.y[" + KR + "]", "1"},
       {"initial.y[" + XE + "]", "0"},
-      {"step[AD].time", Num(kTAD)},
-      {"step[DPE].time", Num(kTShort)},
-      {"step[BD].time", Num(kTShort)},
-      {"step[PU].time", Num(kTAD)},
-      {"step[PPE].time", Num(kTShort)},
-      {"step[PR].time", Num(kTShort)},
-      {"step[AD].bottom[Feed].molar_flow", Num(kFeed)},
-      {"step[AD].bottom[Feed].temperature", Num(kT)},
-      {"step[AD].bottom[Feed].y[" + KR + "]", Num(kYKr)},
-      {"step[AD].bottom[Feed].y[" + XE + "]", Num(1.0 - kYKr)},
-      {"step[AD].top[Product].pressure", Num(p_ad)},
-      {"step[AD].top[Product].valve.cv", Num(c.cv_product)},
-      {"step[AD].top[Purge draw].molar_flow", Num(c.pf * c.purge_scale * kFeed)},
-      {"step[PU].top[Purge].molar_flow", Num(c.pf * c.purge_scale * kFeed)},
-      {"step[PU].top[Purge].temperature", Num(kT)},
+      {"step[AD].time", "t_ad"},
+      {"step[DPE].time", "t_short"},
+      {"step[BD].time", "t_short"},
+      {"step[PU].time", "t_ad"},
+      {"step[PPE].time", "t_short"},
+      {"step[PR].time", "t_short"},
+      {"step[AD].bottom[Feed].molar_flow", "feed_flow"},
+      {"step[AD].bottom[Feed].temperature", "T_feed"},
+      {"step[AD].bottom[Feed].y[" + KR + "]", "y_kr_feed"},
+      {"step[AD].bottom[Feed].y[" + XE + "]", "1 - y_kr_feed"},
+      {"step[AD].top[Product].pressure", "p_ad"},
+      {"step[AD].top[Product].valve.cv", "cv_product"},
+      {"step[AD].top[Purge draw].molar_flow", "purge_flow"},
+      {"step[PU].top[Purge].molar_flow", "purge_flow"},
+      {"step[PU].top[Purge].temperature", "T_feed"},
       {"step[PU].top[Purge].y[" + KR + "]", "1"},
       {"step[PU].top[Purge].y[" + XE + "]", "0"},
-      {"step[PU].bottom.pressure", Num(kPBD)},
-      {"step[BD].bottom.pressure_exponential_end", Num(kPBD)},
-      {"step[PR].top.pressure_exponential_end", Num(p_ad)},
-      {"step[PR].top.temperature", Num(kT)},
+      {"step[PU].bottom.pressure", "p_bd"},
+      {"step[BD].bottom.pressure_exponential_end", "p_bd"},
+      {"step[PR].top.pressure_exponential_end", "p_ad"},
+      {"step[PR].top.temperature", "T_feed"},
       {"step[PR].top.y[" + KR + "]", "1"},
       {"step[PR].top.y[" + XE + "]", "0"},
-      {"settings.max_cycles_to_keep", "1"},
+      // LUBERTI_PE_CSV keeps every cycle so their step-end pressures can be read.
+      {"settings.max_cycles_to_keep", std::getenv("LUBERTI_PE_CSV") ? Num(c.max_cycles) : "1"},
       {"css.method", std::getenv("LUBERTI_CSS_METHOD") ? std::getenv("LUBERTI_CSS_METHOD") : "3"},  // per-component mass balance + state change
       {"settings.acceleration_method", Num(c.acceleration)},
-  };
+  });
   if (c.min_cycles > 0) v.emplace_back("css.min_cycles", std::to_string(c.min_cycles));
-  const double p_eq = 0.5 * (p_ad + kPBD);
   if (c.pe_valves) {
-    v.insert(v.end(), {{"step[DPE].top[Equalisation out].pressure", Num(p_eq)},
-                       {"step[DPE].top[Equalisation out].valve.cv", Num(c.cv_pe)},
-                       {"step[PPE].top[Equalisation in].pressure", Num(p_eq)},
-                       {"step[PPE].top[Equalisation in].valve.cv", Num(c.cv_pe)},
-                       {"step[PPE].top[Equalisation in].temperature", Num(kT)},
+    v.insert(v.end(), {{"step[DPE].top[Equalisation out].pressure", "p_eq"},
+                       {"step[DPE].top[Equalisation out].valve.cv", "cv_pe"},
+                       {"step[PPE].top[Equalisation in].pressure", "p_eq"},
+                       {"step[PPE].top[Equalisation in].valve.cv", "cv_pe"},
+                       {"step[PPE].top[Equalisation in].temperature", "T_feed"},
                        {"step[PPE].top[Equalisation in].y[" + KR + "]", "1"},
                        {"step[PPE].top[Equalisation in].y[" + XE + "]", "0"}});
   } else {
-    v.insert(v.end(), {{"step[DPE].top.pressure_exponential_end", Num(p_eq)},
-                       {"step[PPE].top.pressure_exponential_end", Num(p_eq)},
-                       {"step[PPE].top.temperature", Num(kT)},
+    v.insert(v.end(), {{"step[DPE].top.pressure_exponential_end", "p_eq"},
+                       {"step[PPE].top.pressure_exponential_end", "p_eq"},
+                       {"step[PPE].top.temperature", "T_feed"},
                        {"step[PPE].top.y[" + KR + "]", "1"},
                        {"step[PPE].top.y[" + XE + "]", "0"}});
   }
+  // Probe: the first-cycle guess of the partner pressure at the DPE valve [bar]
+  // (default p_eq). DPE runs before PPE, so only DPE uses a guess.
+  if (const char* g = std::getenv("LUBERTI_PE_GUESS"))
+    if (c.pe_valves) v.emplace_back("step[DPE].top[Equalisation out].pressure", Num(std::atof(g) * 1e5));
+  if (const char* g = std::getenv("LUBERTI_PPE_GUESS"))
+    if (c.pe_valves) v.emplace_back("step[PPE].top[Equalisation in].pressure", Num(std::atof(g) * 1e5));
   Set(sim, v);
   if (c.isothermal) d.bed.equations_.energy_balance_mode_ = EnergyBalanceMode::ISOTHERMAL;
   d.cycle.number_of_cycles_ = c.max_cycles;
@@ -339,6 +407,131 @@ Outcome RunCase(const Case& c, const std::string& save_as = "") {
       o.productivity = k.productivity_mass / kMKr * 3600.0;
     } else if (k.component == XE) {
       o.offgas_purity = 100.0 * (1.0 - k.purity);
+    }
+  }
+  if (const char* csv = std::getenv("LUBERTI_PE_CSV")) {
+    // Per cycle: the top-end pressure at the end of DPE and of PPE [bar].
+    std::ofstream out(csv);
+    out << "cycle,dpe_top_end_bar,ppe_top_end_bar,css_cycle\n";
+    for (int cyc = 0; cyc < o.cycles; ++cyc) {
+      double dpe = NAN, ppe = NAN;
+      for (const auto& e : deck.sim.StepEndPressures(cyc)) {
+        if (e.step_name == "DPE") dpe = e.top / 1e5;
+        if (e.step_name == "PPE") ppe = e.top / 1e5;
+      }
+      out << cyc + 1 << "," << std::setprecision(10) << dpe << "," << ppe << "," << (o.css ? o.cycles : -1) << "\n";
+    }
+  }
+  if (const char* ser = std::getenv("LUBERTI_PE_SERIES")) {
+    // Every logged cycle, through DPE and PPE (time from the step start [s]): the
+    // top face pressure (what the valve reads), the top cell pressure, the
+    // bed-mean pressure [bar] and the valve flow out of the bed [mol/s].
+    std::ofstream out(ser);
+    out << "cycle,step,t_s,p_face_bar,p_top_cell_bar,p_bed_mean_bar,outflow_mol_s\n";
+    const auto names = deck.sim.StepNames();
+    for (int cyc = 0; cyc < o.cycles; ++cyc) {
+      const TimeSeries top = deck.sim.Series("pressure", {}, SeriesLocation::Top, 0.0, cyc);
+      const double t0 = deck.sim.Profile("pressure", {}, cyc, 0).time.front();
+      for (int st = 0; st < static_cast<int>(names.size()); ++st) {
+        if (names[st] != "DPE" && names[st] != "PPE") continue;
+        const std::string stream = names[st] == "DPE" ? "Equalisation out" : "Equalisation in";
+        const TimeSeries flow = deck.sim.StreamSeries(st, stream, "molar_flow_rate", {}, cyc);
+        const AxialProfile P = deck.sim.Profile("pressure", {}, cyc, st);
+        const double a = P.time.front() - t0;
+        auto interp = [](const std::vector<double>& x, const std::vector<double>& y, double t) -> double {
+          if (x.empty()) return NAN;
+          if (t <= x.front()) return y.front();
+          for (size_t i = 1; i < x.size(); ++i)
+            if (t <= x[i]) return x[i] > x[i - 1] ? y[i - 1] + (y[i] - y[i - 1]) * (t - x[i - 1]) / (x[i] - x[i - 1]) : y[i];
+          return y.back();
+        };
+        for (size_t r = 0; r < P.rows; ++r) {
+          const double t = P.time[r] - t0;
+          double mean = 0.0;
+          for (size_t j = 0; j < P.cols; ++j) mean += P.values[r * P.cols + j];
+          mean /= P.cols;
+          // The face at the step start: the first logged point of this step, not the last of the step before.
+          std::vector<double> ft, fv;
+          for (size_t i = 0; i < top.time.size(); ++i)
+            if (top.time[i] >= a - 1e-9) ft.push_back(top.time[i]), fv.push_back(top.values[i]);
+          double face = NAN;
+          if (r == 0) {
+            size_t k = 0;
+            while (k + 1 < ft.size() && ft[k + 1] <= a + 1e-9) ++k;
+            face = fv.empty() ? NAN : fv[k];
+          } else {
+            face = interp(ft, fv, t);
+          }
+          out << cyc + 1 << "," << names[st] << "," << std::setprecision(8) << t - a << "," << face / 1e5 << ","
+              << P.values[r * P.cols + P.cols - 1] / 1e5 << "," << mean / 1e5 << ","
+              << interp(flow.time, flow.values, t - a) << "\n";
+        }
+      }
+    }
+  }
+  if (const char* tab = std::getenv("LUBERTI_STEP_TABLE")) {
+    // First and last cycle, every step: pressures at the step's first and last logged instant [bar].
+    std::ofstream out(tab);
+    out << "cycle,step,when,p_top_face_bar,p_top_cell_bar,p_bottom_face_bar,p_bottom_cell_bar,p_bed_mean_bar\n";
+    const auto names = deck.sim.StepNames();
+    for (int cyc : {0, o.cycles - 1}) {
+      const TimeSeries top = deck.sim.Series("pressure", {}, SeriesLocation::Top, 0.0, cyc);
+      const TimeSeries bot = deck.sim.Series("pressure", {}, SeriesLocation::Bottom, 0.0, cyc);
+      const double t0 = deck.sim.Profile("pressure", {}, cyc, 0).time.front();
+      for (int st = 0; st < static_cast<int>(names.size()); ++st) {
+        const AxialProfile P = deck.sim.Profile("pressure", {}, cyc, st);
+        const double a = P.time.front() - t0, b = P.time.back() - t0;
+        auto at = [&](const TimeSeries& s, bool first) -> double {
+          // First: the first logged point at the step start (after the previous step's last point).
+          double v = NAN;
+          for (size_t i = 0; i < s.time.size(); ++i) {
+            if (first && s.time[i] >= a - 1e-9) {
+              size_t k = i;
+              while (k + 1 < s.time.size() && s.time[k + 1] <= a + 1e-9) ++k;
+              return s.values[k];
+            }
+            // Last: the step's own point at its end (the next step's first point shares that time).
+            if (!first && s.time[i] >= b - 1e-9) return s.values[i];
+            v = s.values[i];
+          }
+          return v;
+        };
+        for (int w = 0; w < 2; ++w) {
+          const size_t r = w == 0 ? 0 : P.rows - 1;
+          double mean = 0.0;
+          for (size_t j = 0; j < P.cols; ++j) mean += P.values[r * P.cols + j];
+          mean /= P.cols;
+          out << cyc + 1 << "," << names[st] << "," << (w == 0 ? "start" : "end") << "," << std::setprecision(6)
+              << at(top, w == 0) / 1e5 << "," << P.values[r * P.cols + P.cols - 1] / 1e5 << "," << at(bot, w == 0) / 1e5
+              << "," << P.values[r * P.cols] / 1e5 << "," << mean / 1e5 << "\n";
+        }
+      }
+    }
+  }
+  if (const char* avg = std::getenv("LUBERTI_STEP_AVG")) {
+    // Last cycle, per step: the time-averaged top pressure and bed-average pressure [bar].
+    std::ofstream out(avg);
+    out << "step,name,duration_s,top_avg_bar,bed_avg_bar,top_end_bar\n";
+    const auto names = deck.sim.StepNames();
+    const TimeSeries top = deck.sim.Series("pressure", {}, SeriesLocation::Top, 0.0, -1);
+    const double t0 = deck.sim.Profile("pressure", {}, -1, 0).time.front();
+    const auto ends = deck.sim.StepEndPressures(-1);
+    for (int st = 0; st < static_cast<int>(names.size()); ++st) {
+      const AxialProfile P = deck.sim.Profile("pressure", {}, -1, st);
+      const double a = P.time.front() - t0, b = P.time.back() - t0;
+      double bed = 0.0;
+      for (size_t r = 1; r < P.rows; ++r) {
+        double m0 = 0, m1 = 0;
+        for (size_t j = 0; j < P.cols; ++j) m0 += P.values[(r - 1) * P.cols + j], m1 += P.values[r * P.cols + j];
+        bed += 0.5 * (m0 + m1) / P.cols * (P.time[r] - P.time[r - 1]);
+      }
+      double tp = 0.0;
+      for (size_t i = 1; i < top.time.size(); ++i) {
+        const double lo = std::max(a, top.time[i - 1]), hi = std::min(b, top.time[i]);
+        if (hi > lo && top.time[i] > top.time[i - 1]) tp += 0.5 * (top.values[i] + top.values[i - 1]) * (hi - lo);
+      }
+      out << st + 1 << "," << names[st] << "," << (b - a) << "," << std::setprecision(10) << tp / (b - a) / 1e5 << ","
+          << bed / (b - a) / 1e5 << "," << ends[st].top / 1e5 << "\n";
     }
   }
   if (std::getenv("LUBERTI_VERBOSE")) {
@@ -476,6 +669,30 @@ TEST_P(Luberti2026Test, Run) {
   report.CheckAbs("Kr recovery", o.recovery, Reference(kPaper, id, "Kr_recovery"), pr.tol_recovery);
   report.CheckRel("Bed productivity", o.productivity, Reference(kPaper, id, "productivity"), pr.tol_productivity);
   report.CheckAbs("Kr purity in the offgas", o.offgas_purity, Reference(kPaper, id, "offgas_Kr_purity"), pr.tol_offgas);
+}
+
+// The deck keeps the paper's operating values as user variables: one change of
+// P/F, a pressure or a valve coefficient reaches every field that uses it.
+TEST(Luberti2026Deck, VariablesDriveTheirFields) {
+  Deck deck;
+  Case c;
+  BuildDeck(deck, c);
+  Simulation& sim = deck.sim;
+  sim.SetParameter("variable[purge_to_feed]", 0.6);
+  sim.SetParameter("variable[cv_pe]", 0.8);
+  sim.SetParameter("variable[p_ad]", 6e5);
+  EXPECT_NEAR(sim.GetParameter("step[AD].top[Purge draw].molar_flow"), 0.6 * kFeed, 1e-12);
+  EXPECT_NEAR(sim.GetParameter("step[PU].top[Purge].molar_flow"), 0.6 * kFeed, 1e-12);
+  EXPECT_DOUBLE_EQ(sim.GetParameter("step[DPE].top[Equalisation out].valve.cv"), 0.8);
+  EXPECT_DOUBLE_EQ(sim.GetParameter("step[PPE].top[Equalisation in].valve.cv"), 0.8);
+  EXPECT_DOUBLE_EQ(sim.GetParameter("step[AD].top[Product].pressure"), 6e5);
+  EXPECT_DOUBLE_EQ(sim.GetParameter("step[PR].top.pressure_exponential_end"), 6e5);
+  EXPECT_DOUBLE_EQ(sim.GetParameter("step[DPE].top[Equalisation out].pressure"), 3.5e5);  // p_eq
+  // Both adsorbents are in the deck; the layer uses the case's one (13X).
+  EXPECT_DOUBLE_EQ(sim.GetParameter("adsorbent[1].isotherm[" + KR + "].m1"), kAC.qs);
+  EXPECT_DOUBLE_EQ(sim.GetParameter("adsorbent[2].isotherm[" + XE + "].m1"), k13X.qs);
+  EXPECT_DOUBLE_EQ(sim.GetParameter("adsorbent[2].heat_of_adsorption[" + KR + "]"),
+                   sim.GetParameter("adsorbent[2].isotherm[" + KR + "].q1"));
 }
 
 const Sorbent AC = Sorbent::ActivatedCarbon, Z13X = Sorbent::Zeolite13X;
