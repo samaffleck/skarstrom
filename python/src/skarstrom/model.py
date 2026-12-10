@@ -855,7 +855,11 @@ class CSS(_Node):
     """Cyclic-steady-state detection."""
 
     method = Choice()
-    """CSS criterion: "none", "molar_profile", "mass_balance_total" or "mass_balance_component"."""
+    """CSS criterion: "end_of_cycle_state" (the default: the end-of-cycle bed state changes by at most
+    ``state_tolerance`` on ``consecutive_cycles`` cycles in a row) or "none". *New in 0.21.* The older
+    "molar_profile", "mass_balance_total" and "mass_balance_component" are deprecated: they can stop long
+    before the cyclic steady state, and a run with one of them logs a warning. The two mass-balance methods
+    are balance-only since 0.21 (decks that paired them with the state test load as "end_of_cycle_state")."""
     min_cycles = Integer()
     """Minimum number of cycles before CSS can be declared."""
     molar_absolute_tolerance = Real()
@@ -863,10 +867,10 @@ class CSS(_Node):
     molar_relative_tolerance = Real()
     """Relative tolerance on the cycle-to-cycle molar change [-]."""
     mass_balance_tolerance = Real()
-    """Mass-balance closure tolerance [-]."""
+    """Mass-balance closure tolerance of the deprecated mass-balance methods [-]."""
     state_tolerance = Real()
-    """Largest relative cycle-to-cycle change of the end-of-cycle bed state that the
-    mass-balance methods accept [-]; 0 switches the state test off."""
+    """Largest relative cycle-to-cycle change of the end-of-cycle bed state that "end_of_cycle_state"
+    accepts [-]. Also the tolerance of the distance-to-CSS estimate."""
     consecutive_cycles = Integer()
     """Number of consecutive cycles on which the method's test must pass."""
 

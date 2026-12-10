@@ -66,7 +66,7 @@ namespace adsim {
 
   TEST(CSSDistanceDecks, NotEstimatedRightAfterAJump) {
     Simulation sim = Simulation::FromFile("../examples/decks/Illustrative_TSA_13X.json");
-    ASSERT_EQ(sim.Data().settings.css.method_, CSSMethod::MASS_BALANCE_COMPONENT);  // GUARD
+    ASSERT_EQ(sim.Data().settings.css.method_, CSSMethod::END_OF_CYCLE_STATE);  // GUARD
     sim.Data().settings.acc_css.method_ = AccelerationMethod::AITKEN;
     sim.Data().settings.max_cycles_to_keep_ = 40;  // keep every cycle for the history
     sim.Data().cycle.number_of_cycles_ = 40;

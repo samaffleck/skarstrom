@@ -34,12 +34,10 @@ namespace adsim {
   int CyclicSteadyState::CyclesToLog() const {
     if (method_ == CSSMethod::NONE) return 0;
     const int k = std::max(1, consecutive_cycles_);
-    // Every single-cycle test except the balance-only one differences the cycle
+    // The state change of every cycle in the window (the stopping test of
+    // End-of-cycle state, a diagnostic of the others) differences the cycle
     // against the previous one, so the window of k tests spans k + 1 cycles.
-    const bool balance_only = (method_ == CSSMethod::MASS_BALANCE_TOTAL ||
-                               method_ == CSSMethod::MASS_BALANCE_COMPONENT) &&
-                              !(state_tolerance_ > 0.0);
-    return balance_only ? k : k + 1;
+    return k + 1;
   }
 
   CSSResult CyclicSteadyState::CheckCycle(const EquationLog& logger, int cycle_index) {
@@ -52,15 +50,42 @@ namespace adsim {
         return CheckMassBalanceTotalResult(logger, cycle_index);
       case CSSMethod::MASS_BALANCE_COMPONENT:
         return CheckMassBalanceComponentResult(logger, cycle_index);
+      case CSSMethod::END_OF_CYCLE_STATE:
+        return CheckStateResult(logger, cycle_index);
     }
     return {false, 0.0, 0.0, "Unknown"};
   }
 
-  bool CyclicSteadyState::MassBalanceCyclePasses(double balance_error, double balance_tolerance,
-                                                 double state_change, double state_tolerance) {
-    if (!(balance_error <= balance_tolerance)) return false;
-    if (!(state_tolerance > 0.0)) return true;  // state test off: the balance decides alone
+  bool CyclicSteadyState::StateCyclePasses(double state_change, double state_tolerance) {
+    if (!(state_tolerance > 0.0)) return false;
     return state_change >= 0.0 && state_change <= state_tolerance;
+  }
+
+  bool CyclicSteadyState::IsDeprecated(CSSMethod method) {
+    return method == CSSMethod::MOLAR_PROFILE || method == CSSMethod::MASS_BALANCE_TOTAL ||
+           method == CSSMethod::MASS_BALANCE_COMPONENT;
+  }
+
+  std::string CyclicSteadyState::DeprecationWarning(CSSMethod method) {
+    const char* why = nullptr;
+    switch (method) {
+      case CSSMethod::MOLAR_PROFILE:
+        why = "the CSS method Molar profile is deprecated: it compares only the total gas concentration at the "
+              "end of the first step, so it does not see the loadings, the gas composition or the solid and wall "
+              "temperatures, and it can stop while they still move.";
+        break;
+      case CSSMethod::MASS_BALANCE_TOTAL:
+      case CSSMethod::MASS_BALANCE_COMPONENT:
+        why = "the CSS method Mass balance is deprecated: it stops on the cycle mole balance alone, which "
+              "passes by accident when the bed's inventory change crosses zero, and can stop many cycles before "
+              "the cyclic steady state.";
+        break;
+      default:
+        return {};
+    }
+    return std::string("Warning: ") + why +
+           " Use End-of-cycle state (css.method end_of_cycle_state), which stops when the end-of-cycle bed state "
+           "changes by at most css.state_tolerance.";
   }
 
   bool CyclicSteadyState::StateChangeRising(double change, double previous, double state_tolerance) {
@@ -114,7 +139,7 @@ namespace adsim {
     // a pure function of the log, so the earlier cycles of the window are simply
     // re-evaluated; a cycle no longer in the log fails.
     //
-    // With the state test on, a cycle of the window whose state change rose
+    // With End-of-cycle state, a cycle of the window whose state change rose
     // on the cycle before it does not count either (StateChangeRising): the
     // state is moving away again, not settling. The oldest cycle of the
     // window is not compared with the cycle before the window, so the check
@@ -125,9 +150,7 @@ namespace adsim {
       if (it == checked.end()) it = checked.emplace(c, CheckCycle(logger, c)).first;
       return it->second;
     };
-    const bool state_test = (method_ == CSSMethod::MASS_BALANCE_TOTAL ||
-                             method_ == CSSMethod::MASS_BALANCE_COMPONENT) &&
-                            state_tolerance_ > 0.0;
+    const bool state_test = method_ == CSSMethod::END_OF_CYCLE_STATE;
     const int oldest_in_window = cycle_index - required + 1;
     result.passing_cycles = TrailingPasses(cycle_index, required, [&](int c) {
       const CSSResult& r = check(c);
@@ -341,17 +364,26 @@ namespace adsim {
     return change;
   }
 
-  void CyclicSteadyState::ApplyStateTest(const EquationLog& logger, int cycle_index, CSSResult& result) {
-    if (state_tolerance_ > 0.0) {
-      result.state_tolerance = state_tolerance_;
-      result.state_change = EndOfCycleStateChange(logger, cycle_index);
-    }
+  void CyclicSteadyState::AddDiagnostics(const EquationLog& logger, int cycle_index, CSSResult& result) {
+    const double change = EndOfCycleStateChange(logger, cycle_index);
+    result.state_change = change >= 0.0 ? change : std::numeric_limits<double>::quiet_NaN();
     const double durations = StepDurationChange(logger, cycle_index);
     if (durations >= 0.0) result.duration_change = durations;
-    result.converged = MassBalanceCyclePasses(result.error, result.tolerance,
-                                              result.state_change, result.state_tolerance);
-    if (result.state_change < 0.0)  // no previous cycle to compare with
-      result.state_change = std::numeric_limits<double>::quiet_NaN();
+    if (method_ != CSSMethod::MASS_BALANCE_COMPONENT) {  // that method fills it as its own measure
+      result.untested_components.clear();
+      result.balance_error = ComponentBalanceError(logger, cycle_index, &result.untested_components);
+    }
+  }
+
+  CSSResult CyclicSteadyState::CheckStateResult(const EquationLog& logger, int cycle_index) {
+    CSSResult result;
+    result.method_name = "End-of-cycle state";
+    result.tolerance = state_tolerance_;
+    result.state_tolerance = state_tolerance_;
+    AddDiagnostics(logger, cycle_index, result);
+    result.error = result.state_change;
+    result.converged = StateCyclePasses(result.state_change, result.state_tolerance);
+    return result;
   }
 
   CSSResult CyclicSteadyState::CheckProfileResult(const EquationLog& logger, int cycle_index) {
@@ -395,7 +427,7 @@ namespace adsim {
                                                 : static_cast<double>(molar_relative_tolerance);
       result.converged = result.converged && durations <= tol;
     }
-
+    AddDiagnostics(logger, cycle_index, result);
     return result;
   }
 
@@ -425,12 +457,12 @@ namespace adsim {
         generated += logger.ReactionGeneration(cycle_index, step_index, component);
     }
 
+    AddDiagnostics(logger, cycle_index, result);
     if (total_moles_in < 1e-30) return result;
 
     // At cyclic steady state, in + generated = out.
     result.error = std::abs(total_moles_in + generated - total_moles_out) / total_moles_in;
     result.converged = (result.error <= result.tolerance);
-    ApplyStateTest(logger, cycle_index, result);
     return result;
   }
 
@@ -438,7 +470,18 @@ namespace adsim {
     CSSResult result;
     result.method_name = "Mass Balance (Component)";
     result.tolerance = mass_balance_tolerance_;
+    AddDiagnostics(logger, cycle_index, result);
+    result.balance_error = ComponentBalanceError(logger, cycle_index, &result.untested_components);
+    // A cycle that fed nothing has no balance to test (error 0, not converged).
+    if (std::isfinite(result.balance_error)) {
+      result.error = result.balance_error;
+      result.converged = (result.error <= result.tolerance);
+    }
+    return result;
+  }
 
+  double CyclicSteadyState::ComponentBalanceError(const EquationLog& logger, int cycle_index,
+                                                  std::vector<std::string>* untested) {
     const auto& components = logger.sys_data.components_;
     const auto& step_indices = logger.sys_data.step_index_set_;
 
@@ -491,7 +534,7 @@ namespace adsim {
           ? NegligibleThroughput(supplied, total_moles_in)
           : NegligibleThroughput(supplied, total_moles_in, TraceBalanceFloor(x_ref->second, total_moles_in));
       if (negligible) {
-        result.untested_components.push_back(components[i]);
+        if (untested) untested->push_back(components[i]);
         continue;
       }
 
@@ -499,10 +542,8 @@ namespace adsim {
       max_error = std::max(max_error, comp_error);
     }
 
-    result.error = max_error;
-    result.converged = (result.error <= result.tolerance);
-    ApplyStateTest(logger, cycle_index, result);
-    return result;
+    if (!(total_moles_in > 0.0)) return std::numeric_limits<double>::quiet_NaN();
+    return max_error;
   }
 
   namespace {

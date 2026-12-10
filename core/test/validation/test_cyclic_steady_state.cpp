@@ -184,7 +184,7 @@ namespace adsim {
     data.settings.reltol = 1e-8;
     data.settings.max_cycles_to_keep_ = kCycles;  // the whole history
     auto& css = data.settings.css;
-    css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;  // defaults otherwise: state test on
+    css.method_ = CSSMethod::END_OF_CYCLE_STATE;  // defaults otherwise: state test on
     ASSERT_GT(static_cast<double>(css.state_tolerance_), 0.0);
 
     std::string error;

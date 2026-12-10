@@ -244,7 +244,7 @@ namespace adsim {
     // Run to cyclic steady state (paper's per-component mass-balance criterion,
     // Wilkins/Rajendran 2022), minimum 5 cycles, hard cap 250.
     ConfigureCycle(250);
-    data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+    data.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;
     data.settings.css.min_cycles_ = 5;
 
     // KPI: Feed(0)@Bottom, Product: Evacuation(2)@Bottom, Product component: CO2(0)

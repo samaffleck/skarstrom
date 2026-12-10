@@ -189,7 +189,7 @@ namespace adsim {
     set_medium("Cooling", kCoolingWater);
 
     ConfigureCycle(kMaxCycles);
-    data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+    data.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;
     data.settings.css.mass_balance_tolerance_ = 0.005;
     data.settings.css.min_cycles_ = 5;
     // CO2 KPIs: fed in adsorption + pressurisation (bottom), product = heating (bottom).

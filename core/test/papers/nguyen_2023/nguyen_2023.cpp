@@ -221,7 +221,7 @@ namespace adsim {
     // CONFIGURE CYCLE
     // Run to cyclic steady state (paper's mass-balance criterion), minimum 5 cycles.
     test_fixture.ConfigureCycle(250); // hard cap on cycle count
-    test_fixture.data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+    test_fixture.data.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;
     test_fixture.data.settings.css.min_cycles_ = 5;
 
     // KPI: Feed(0)@Bottom, Product: Evacuation(2)@Bottom, Product component: CO2(0)
@@ -447,7 +447,7 @@ namespace adsim {
     const std::map<std::string, int> kCap = {
       { "VI", 110 }, { "VII", 430 }, { "VIII", 590 }, { "IX", 1520 }, { "X", 2030 } };
     test_fixture.ConfigureCycle(kCap.at(experiment_name.substr(experiment_name.rfind('_') + 1)));
-    test_fixture.data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+    test_fixture.data.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;
     test_fixture.data.settings.css.min_cycles_ = 5;
 
     // KPI: CO2 fed in Feed1(0), Feed2(1) @ bottom; product = Evacuation(3) @ bottom. The

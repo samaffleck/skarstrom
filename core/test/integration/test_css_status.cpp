@@ -96,11 +96,12 @@ namespace adsim {
       ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0) << "Solver did not complete";
       EXPECT_EQ(solver.GetLog().GetSimulationLog().size(),
                 static_cast<size_t>(CyclicSteadyState::kDefaultConsecutiveCycles + 1));
-      // Every cycle ran the state test against the previous one.
+      // Every cycle records the state change against the previous one (a
+      // diagnostic of the balance-only method: its tolerance is 0).
       const CSSResult r = css.CheckCSS(solver.GetLog(), kNumberOfCycles - 1);
       EXPECT_FALSE(r.converged);
       EXPECT_GE(r.state_change, 0.0);
-      EXPECT_DOUBLE_EQ(r.state_tolerance, CyclicSteadyState::kDefaultStateTolerance);
+      EXPECT_EQ(r.state_tolerance, 0.0);
     }
 
     css.state_tolerance_ = 0.0;

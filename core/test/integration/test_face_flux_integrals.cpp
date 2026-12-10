@@ -178,7 +178,7 @@ namespace adsim {
     };
     Simulation full = run(false);
     Simulation thin = run(true);
-    ASSERT_EQ(full.Data().settings.css.method_, CSSMethod::MASS_BALANCE_COMPONENT);  // GUARD
+    ASSERT_EQ(full.Data().settings.css.method_, CSSMethod::END_OF_CYCLE_STATE);  // GUARD
 
     auto same = [](double a, double b) { return a == b || (std::isnan(a) && std::isnan(b)); };
     const auto css_full = full.CSSHistory();

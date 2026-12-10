@@ -281,7 +281,7 @@ namespace adsim {
       }
 
       ConfigureCycle(c.max_cycles);
-      data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+      data.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;
       data.settings.css.min_cycles_ = 5;
       ConfigureKPI(1, {0}, {BoundaryLocation::BOTTOM}, {3}, {BoundaryLocation::TOP});
       std::string error;

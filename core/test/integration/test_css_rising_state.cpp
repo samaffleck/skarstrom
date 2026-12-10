@@ -41,7 +41,7 @@ namespace adsim {
     // The plain run: Anderson stops the same way, but its jumps round
     // differently on each platform.
     data.settings.acc_css.method_ = AccelerationMethod::NONE;
-    ASSERT_EQ(data.settings.css.method_, CSSMethod::MASS_BALANCE_COMPONENT);
+    ASSERT_EQ(data.settings.css.method_, CSSMethod::END_OF_CYCLE_STATE);
     ASSERT_EQ(data.settings.css.consecutive_cycles_, 3);
     const double tol = data.settings.css.state_tolerance_.Get();
 

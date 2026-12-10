@@ -6,59 +6,30 @@ Skarstrom can detect CSS automatically and stop the run early, so you do not hav
 
 ## Convergence methods
 
+!!! note "New in 0.21"
+    The method **End-of-cycle state** (`css.method` `end_of_cycle_state`, number 4) and the CSS record field `balance_error`. End-of-cycle state is the default for new decks. **Molar Profile** and the two **Mass Balance** methods are deprecated, and the mass-balance methods are balance-only. Decks that paired a mass-balance method with the state test load as End-of-cycle state and stop on the same cycle (see [Decks saved before End-of-cycle state](#decks-saved-before-end-of-cycle-state)).
+
+| `css.method` | Number | Stops when | Status |
+|---|---|---|---|
+| `none` | 0 | never (the run does every cycle) | |
+| `end_of_cycle_state` | 4 | the end-of-cycle bed state has stopped changing | default |
+| `molar_profile` | 1 | the total gas concentration at the end of step 1 has stopped changing | deprecated |
+| `mass_balance_total` | 2 | the total cycle mole balance closes | deprecated |
+| `mass_balance_component` | 3 | each component's cycle mole balance closes | deprecated |
+
+The numbers are those stored in a deck. A run whose deck uses a deprecated method logs one warning at its start, which says why and points to End-of-cycle state. Whatever the method, every CSS check also records the state change and the per-component balance of the cycle as diagnostics (`state_change` and `balance_error` in `sim.css_history()`).
+
 ### None
 
 No CSS test — the solver runs the full **Number of Cycles**. Use this when you want a fixed number of cycles regardless.
 
-### Molar Profile
+### End-of-cycle state
 
-Compares the **total molar-concentration profile** over all cells at the end of the **first step** of the current cycle with the same profile one cycle earlier. Convergence is declared when
+The default. The run stops when the **end-of-cycle bed state** has stopped changing: its relative change since the previous cycle (the [state test](#state-test) below) is at most `css.state_tolerance` on `css.consecutive_cycles` cycles in a row, after at least `css.min_cycles` cycles, and the change is not rising inside that window. It does not use the cycle mole balance. The balance is still recorded for each cycle as a diagnostic, and the [run-health check](run-health.md) `MASS_BALANCE_STUCK` warns when it stays open as the run settles.
 
-$$
-\lVert \mathbf{c}_{\text{curr}} - \mathbf{c}_{\text{prev}} \rVert \thickspace \le\thickspace \varepsilon_{abs} + \varepsilon_{rel}\thinspace \lVert \mathbf{c}_{\text{curr}} \rVert
-$$
+#### State test
 
-where the norm is taken over all cells. You set the **Molar profile absolute tolerance** $\varepsilon_{abs}$ (default 1×10⁻⁴) and the **Molar profile relative tolerance** $\varepsilon_{rel}$ (default 1×10⁻⁴). This is a direct, profile-based test of whether the bed state has stopped changing from cycle to cycle.
-
-### Mass Balance (Total)
-
-Checks that, over a whole cycle, the moles entering the bed equal the moles leaving:
-
-$$
-\frac{\lvert n_{\text{in}} - n_{\text{out}} \rvert}{n_{\text{in}}} \thickspace \le\thickspace \varepsilon_{mb}
-$$
-
-summed over all steps and all faces, **and** that the bed itself has stopped changing (the [state test](#state-test) below). You set the **Mass balance tolerance** $\varepsilon_{mb}$ (default 0.005, i.e. 0.5%).
-
-### Mass Balance (Per-Component)
-
-The same as above but with the balance evaluated **per component**, using the worst-offending component:
-
-$$
-\max_i \frac{\lvert n_{\text{in},i} + G_i - n_{\text{out},i} \rvert}{n_{\text{in},i} + \max(G_i, 0)} \thickspace \le\thickspace \varepsilon_{mb}
-$$
-
-$G_i$ is the net amount of component $i$ that the reactions make in the bed over the cycle (0 without reactions; negative for a reactant). The scale is what the cycle supplied of the component: its inflow plus what the reactions made. A reaction product that enters only as a trace (for example a 1 ppm seed in the feed) is thus measured against its production, not against the trace.
-
-!!! note "Changed in 0.19"
-    The scale includes the moles that the reactions make. Before, it was the inflow alone: the quadrature error of a product's generation, divided by a trace inflow, kept the test from passing.
-
-Components that are neither fed nor made are skipped. Together with the state test this is the safest choice when component-level purity and recovery are the outputs you care about.
-
-A component counts as never fed when its inflow (plus what the reactions make of it) over the cycle is below 10⁻¹² times the moles of all components fed in the cycle (or below 10⁻³⁰ mol). The threshold is relative because the round-off of a flow scales with the cycle: a lab column and a plant have different round-off, while a fed component, even a trace at parts per million, is many orders above it. It matters mainly under the IAST [mixing rule](isotherms.md#mixture-loadings-the-mixing-rule-and-iast): a component that is in the deck but has mole fraction 0 everywhere takes round-off loadings, so its flows are round-off but not exactly zero, and their relative error is of order 1. Without the threshold that error fails the test at random and the run reaches CSS only by chance. The solver logs each skipped component once per run, at the Low level: *component Water: negligible throughput, mass balance not tested*. The Mass Balance (Total) test and the state test are not affected.
-
-On a **liquid deck**, a component with a trace reference mole fraction $x_{\text{ref},i}$ (its largest inlet or initial mole fraction, see the state test below) is skipped only below $10^{-6}\,x_{\text{ref},i}$ times the moles of all components fed in the cycle, if that is smaller. This is the round-off floor of the [run-health cycle balance](run-health.md), so the two checks agree. A 1 ng/L solute ($x \approx 4\times10^{-17}$) supplies far less than $10^{-12}$ of the feed, but it is solved to its own scale: its balance is tested, and CSS comes only once it closes too. Gas decks, and liquid decks with trace scaling off (`settings.trace_tolerance_factor` 0 and no `fluid.component_abstol`), keep the rule above.
-
-!!! note "Changed in 0.19"
-    Before, the CSS balance skipped a trace solute of a liquid deck, so the solvent's balance alone decided.
-
-Both balance tests integrate the flux through the two bed faces (the species balance's own face flux) with the trapezoid rule over every logged point (each accepted solver step and each fill-in point). The integral is accumulated as the log is written, so it does not depend on which rows the log keeps. They do not use the KPI integrals. The reported KPIs and their `mass_balance_error` use the quadratures the solver integrates alongside the solution, with the trapezoid as fallback ([Performance Metrics](performance-metrics.md#how-the-kpis-are-integrated-and-the-mole-balance)). The quadratures restart from zero at every step of every cycle.
-
-### State test
-
-On its own, a closing balance is not a safe sign of CSS. On the way to CSS the bed alternately gains and loses a component over many cycles, so the balance error swings through zero, and a cycle near a crossing passes a 0.5 % band by accident. In a five-step CO₂/N₂ cycle on 13X (Yancy-Caballero et al., 2020) the CO₂ balance was inside 0.5 % from the fifth cycle on, while purity and recovery were still moving by up to 0.6 points; they settled only after 80 to 90 cycles. A much tighter balance tolerance is not the answer either: the balance carries small systematic errors (how the boundary fluxes are reconstructed and integrated over the logged points) that a tight band would never get past.
-
-The mass-balance methods therefore also require the **end-of-cycle bed state** to have stopped changing. At the end of the last step of each cycle the solver compares the slow fields with the previous cycle's:
+At the end of the last step of each cycle the solver compares the slow fields with the previous cycle's:
 
 $$
 \Delta_{\text{state}} = \max_f \frac{\operatorname{RMS}\left(x_f^{\,c} - x_f^{\,c-1}\right)}{s_f} \thickspace \le\thickspace \varepsilon_{\text{state}}
@@ -66,7 +37,81 @@ $$
 
 over the adsorbed loading of each component (scaled by the RMS total loading $s_f$, so that a trace component's round-off cannot dominate; $s_f$ is at least the solver's absolute tolerance on loadings, 10⁻⁸ mol/kg, so the round-off loadings of an inert packing do not dominate either), the gas mole fractions ($s_f = 1$) and the fluid, solid and wall temperatures (scaled by their RMS). The loadings hold almost all of a component's inventory, so this measures the drift that the balance can hide.
 
-On a **liquid deck** each component with a [trace-solute tolerance](equation-of-state.md) is measured against its own scale instead: its mole fraction against $x_{\text{ref},i}$, its largest inlet or initial mole fraction, and its loadings against $q^*(x_{\text{ref},i})$, the loading in equilibrium with it (the largest over the solids). Thus a 1 ng/L solute ($x \approx 4\times10^{-17}$) must settle to $\varepsilon_{\text{state}}$ of its own size, as a 1 mg/L one does, and the two stop at about the same cycle. With the gas scales it would pass at once, because its change is far below 1 and below the total loading. The Newton–Krylov acceleration weights its unknowns by the same scales. A component that the deck does not scale (`settings.trace_tolerance_factor` 0 and no `fluid.component_abstol`) and every gas deck keep the scales above. You set the **State change tolerance** $\varepsilon_{\text{state}}$ (`css.state_tolerance`, default 2×10⁻⁵). Set it to 0 to switch the state test off. The state test does not depend on the balance closing exactly, so a constant offset in the balance does not delay it.
+On a **liquid deck** each component with a [trace-solute tolerance](equation-of-state.md) is measured against its own scale instead: its mole fraction against $x_{\text{ref},i}$, its largest inlet or initial mole fraction, and its loadings against $q^*(x_{\text{ref},i})$, the loading in equilibrium with it (the largest over the solids). Thus a 1 ng/L solute ($x \approx 4\times10^{-17}$) must settle to $\varepsilon_{\text{state}}$ of its own size, as a 1 mg/L one does, and the two stop at about the same cycle. With the gas scales it would pass at once, because its change is far below 1 and below the total loading. The Newton–Krylov acceleration weights its unknowns by the same scales. A component that the deck does not scale (`settings.trace_tolerance_factor` 0 and no `fluid.component_abstol`) and every gas deck keep the scales above. You set the **State change tolerance** $\varepsilon_{\text{state}}$ (`css.state_tolerance`, default 2×10⁻⁵). It must be positive: End-of-cycle state never stops with a tolerance of 0. The state test does not depend on the balance closing exactly, so a constant offset in the balance does not delay it.
+
+#### Why not the balance
+
+On its own, a closing balance is not a safe sign of CSS. The balance error of a cycle is $\lvert\Delta N\rvert / n_{\text{in}}$, where $\Delta N$ is the inventory the bed gained over the cycle. $\Delta N$ changes sign when slow parts of the state pull the inventory in opposite directions, so the balance swings through zero and a cycle near a crossing passes a 0.5 % band by accident. The state change is a norm: it does not cross zero.
+
+Measured with the 0.9.1 wheel on the Yancy-Caballero et al. (2020) C1 cycle (five steps, CO₂/N₂ on 13X, adiabatic, WENO) and on `Perez2019_A`. Each run did 120 to 150 cycles with the stop off and recorded the CSS test values, the purity and the recovery of every cycle. Every rule used the defaults (3 consecutive cycles, at least 5 cycles). The table gives the stopping cycle (0-based) and the distance of the CO₂ purity / recovery from the last cycle, in percentage points:
+
+| Rule | Yancy C1, 10 cells | Yancy C1, 100 cells | `Perez2019_A`, 80 cells | `Perez2019_A`, 100 cells |
+|---|---|---|---|---|
+| Balance only (0.5 %) | 7: +0.63 / **+1.53** | 8: +0.39 / **+1.50** | 23: +0.003 / +0.110 | 23: +0.003 / +0.110 |
+| Balance and state (the default before 0.21) | 53: 0.000 / 0.000 | 46: 0.000 / 0.000 | 47: 0.000 / +0.003 | 47: 0.000 / +0.003 |
+| Molar Profile (abs = rel = 10⁻⁴) | 38: −0.001 / −0.001 | 32: +0.002 / +0.009 | 27: +0.001 / +0.059 | 27: +0.001 / +0.060 |
+
+- **The balance alone stops far too early.** On Yancy C1 the bed warms over the first 7 cycles and its CO₂ loading falls (mean 1.97 → 1.83 mol/kg at 100 cells). Then a warm zone leaves the bed (peak temperature 328 K at cycle 16) and the loading rises again. The balance error dips to 8×10⁻⁴ at the sign change (cycle 8), passes, and then climbs back to 1.4×10⁻². It does this at 10 and at 100 cells.
+- **The balance has a floor, so it cannot be tightened instead.** It levels off at about 10⁻⁵ (Yancy) and 4×10⁻⁶ (Perez), from the reconstruction of the boundary fluxes and their trapezoid integration. The state change keeps falling to about 10⁻⁷. At 100 cells the Yancy balance error also dips to 5×10⁻⁷ at cycle 44, where the real accumulation (still positive) cancels that offset, so the offset can also let the balance pass by accident.
+- **With the balance and the state together, the state test always decided.** At the stop the balance was far inside its band: 1.6×10⁻⁵ (Yancy, 10 cells) and 1.1×10⁻⁴ (Perez), against 5×10⁻³. The balance would bind only if a periodic state still had a balance error above 0.5 %. That is a leak or a model error, not slow convergence, and run health reports it (`MASS_BALANCE_STUCK`). That is why End-of-cycle state is the state test alone.
+- **Molar Profile is not a substitute.** It compares the total gas concentration in each cell (about $P/RT$) at the end of step 1. It does not see the loadings, the gas composition or the solid and wall temperatures. It does well on Yancy, where the drift is mostly thermal, but on Perez it stops with 20 times the recovery error of the state test (0.06 against 0.003 points).
+
+### Molar Profile (deprecated)
+
+!!! warning "Deprecated in 0.21"
+    Use [End-of-cycle state](#end-of-cycle-state). Molar Profile is kept unchanged, so old decks run as they did and to show how a weaker test does ([Why not the balance](#why-not-the-balance)). A run with it logs a warning.
+
+Compares the **total molar-concentration profile** over all cells at the end of the **first step** of the current cycle with the same profile one cycle earlier. Convergence is declared when
+
+$$
+\lVert \mathbf{c}_{\text{curr}} - \mathbf{c}_{\text{prev}} \rVert \thickspace \le\thickspace \varepsilon_{abs} + \varepsilon_{rel}\thinspace \lVert \mathbf{c}_{\text{curr}} \rVert
+$$
+
+where the norm is taken over all cells. You set the **Molar profile absolute tolerance** $\varepsilon_{abs}$ (default 1×10⁻⁴) and the **Molar profile relative tolerance** $\varepsilon_{rel}$ (default 1×10⁻⁴). The total concentration is about $P/RT$, so the test does not see the loadings, the gas composition or the solid and wall temperatures.
+
+### Mass Balance (Total) (deprecated)
+
+!!! warning "Deprecated in 0.21"
+    Use [End-of-cycle state](#end-of-cycle-state). The mass-balance methods are kept to show that the balance alone stops too early ([Why not the balance](#why-not-the-balance)). A run with one of them logs a warning.
+
+!!! note "Changed in 0.21"
+    The mass-balance methods are balance-only: they no longer also require the state test, and `css.state_tolerance` does not affect when they stop. A deck saved before 0.21 that paired them with the state test loads as End-of-cycle state.
+
+Checks that, over a whole cycle, the moles entering the bed equal the moles leaving:
+
+$$
+\frac{\lvert n_{\text{in}} - n_{\text{out}} \rvert}{n_{\text{in}}} \thickspace \le\thickspace \varepsilon_{mb}
+$$
+
+summed over all steps and all faces. You set the **Mass balance tolerance** $\varepsilon_{mb}$ (default 0.005, i.e. 0.5%).
+
+### Mass Balance (Per-Component) (deprecated)
+
+!!! warning "Deprecated in 0.21"
+    Use [End-of-cycle state](#end-of-cycle-state). See Mass Balance (Total) above.
+
+The same as above but with the balance evaluated **per component**, using the worst-offending component:
+
+$$
+\max_i \frac{\lvert n_{\text{in},i} + G_i - n_{\text{out},i} \rvert}{n_{\text{in},i} + \max(G_i, 0)} \thickspace \le\thickspace \varepsilon_{mb}
+$$
+
+$G_i$ is the net amount of component $i$ that the reactions make in the bed over the cycle (0 without reactions; negative for a reactant). The scale is what the cycle supplied of the component: its inflow plus what the reactions made. A reaction product that enters only as a trace (for example a 1 ppm seed in the feed) is thus measured against its production, not against the trace. This per-component balance is also the `balance_error` that every method records.
+
+!!! note "Changed in 0.19"
+    The scale includes the moles that the reactions make. Before, it was the inflow alone: the quadrature error of a product's generation, divided by a trace inflow, kept the test from passing.
+
+Components that are neither fed nor made are skipped.
+
+A component counts as never fed when its inflow (plus what the reactions make of it) over the cycle is below 10⁻¹² times the moles of all components fed in the cycle (or below 10⁻³⁰ mol). The threshold is relative because the round-off of a flow scales with the cycle: a lab column and a plant have different round-off, while a fed component, even a trace at parts per million, is many orders above it. It matters mainly under the IAST [mixing rule](isotherms.md#mixture-loadings-the-mixing-rule-and-iast): a component that is in the deck but has mole fraction 0 everywhere takes round-off loadings, so its flows are round-off but not exactly zero, and their relative error is of order 1. Without the threshold that error fails the test at random and the run reaches CSS only by chance. The solver logs each skipped component once per run, at the Low level: *component Water: negligible throughput, mass balance not tested*. The Mass Balance (Total) test and the state test are not affected.
+
+On a **liquid deck**, a component with a trace reference mole fraction $x_{\text{ref},i}$ (its largest inlet or initial mole fraction, see the state test above) is skipped only below $10^{-6}\,x_{\text{ref},i}$ times the moles of all components fed in the cycle, if that is smaller. This is the round-off floor of the [run-health cycle balance](run-health.md), so the two checks agree. A 1 ng/L solute ($x \approx 4\times10^{-17}$) supplies far less than $10^{-12}$ of the feed, but it is solved to its own scale: its balance is tested, and CSS comes only once it closes too. Gas decks, and liquid decks with trace scaling off (`settings.trace_tolerance_factor` 0 and no `fluid.component_abstol`), keep the rule above.
+
+!!! note "Changed in 0.19"
+    Before, the CSS balance skipped a trace solute of a liquid deck, so the solvent's balance alone decided.
+
+Both balance tests integrate the flux through the two bed faces (the species balance's own face flux) with the trapezoid rule over every logged point (each accepted solver step and each fill-in point). The integral is accumulated as the log is written, so it does not depend on which rows the log keeps. They do not use the KPI integrals. The reported KPIs and their `mass_balance_error` use the quadratures the solver integrates alongside the solution, with the trapezoid as fallback ([Performance Metrics](performance-metrics.md#how-the-kpis-are-integrated-and-the-mole-balance)). The quadratures restart from zero at every step of every cycle.
+
 
 ### Steps that end on a pressure
 
@@ -79,15 +124,15 @@ $$
 \Delta_{\text{state}} \leftarrow \max\left(\Delta_{\text{state}},\; \max_k \frac{\lvert d_k^{\,c} - d_k^{\,c-1}\rvert}{d_k^{\,c-1}}\right),
 $$
 
-with $d_k$ the duration of step $k$ (a step without an end condition keeps its length and adds 0). The mass-balance methods test it against $\varepsilon_{\text{state}}$ with the rest of the state change. **Molar Profile** tests it against $\varepsilon_{\text{state}}$ too, or against its relative tolerance when the state test is off. The CSS record of each cycle (`CSSResult::duration_change` in C++) holds the value; it is NaN on a deck without an end condition, whose test is unchanged.
+with $d_k$ the duration of step $k$ (a step without an end condition keeps its length and adds 0). End-of-cycle state tests it against $\varepsilon_{\text{state}}$ with the rest of the state change. **Molar Profile** tests it against $\varepsilon_{\text{state}}$ too, or against its relative tolerance when $\varepsilon_{\text{state}}$ is 0. The mass-balance methods do not test it. The CSS record of each cycle (`CSSResult::duration_change` in C++) holds the value; it is NaN on a deck without an end condition, whose test is unchanged.
 
 The acceleration methods work on the bed state, from which the step lengths follow. Aitken, Anderson and Newton–Krylov reach the same CSS on such a deck as the plain run (the crossing time is a non-smooth function of the state where a step switches between its end pressure and its maximum time; near the CSS it is smooth).
 
 ### Consecutive cycles
 
-Whatever the method, its test must pass on **Consecutive cycles** cycles in a row (`css.consecutive_cycles`, default 3) before CSS is declared, so that one quiet cycle cannot stop the run. The solver keeps at least as many cycles in its log as the check reads (one more than this number, or this number for the balance-only test), even when **Maximum Number of Cycles to Log** is smaller.
+Whatever the method, its test must pass on **Consecutive cycles** cycles in a row (`css.consecutive_cycles`, default 3) before CSS is declared, so that one quiet cycle cannot stop the run. The solver keeps at least as many cycles in its log as the check reads (one more than this number), even when **Maximum Number of Cycles to Log** is smaller.
 
-With the state test on (the mass-balance methods with $\varepsilon_{\text{state}} > 0$), a cycle of that window whose state change **rose** on the cycle before it does not count as passing, even when the change is within $\varepsilon_{\text{state}}$. The state is then moving away again, not settling. A rise counts when the change is more than 1.5 times the previous one and above the noise floor $\max(10^{-6}, \varepsilon_{\text{state}}/4)$; below that floor the changes are integrator noise and wander up and down. The oldest cycle of the window is not compared with the cycle before the window, so the check reads no more cycles than before.
+With End-of-cycle state, a cycle of that window whose state change **rose** on the cycle before it does not count as passing, even when the change is within $\varepsilon_{\text{state}}$. The state is then moving away again, not settling. A rise counts when the change is more than 1.5 times the previous one and above the noise floor $\max(10^{-6}, \varepsilon_{\text{state}}/4)$; below that floor the changes are integrator noise and wander up and down. The oldest cycle of the window is not compared with the cycle before the window, so the check reads no more cycles than before.
 
 This matters when the bed starts near a quasi-stationary state. On the isothermal 13X Kr/Xe cycle of Luberti & Wright (2026), Run 26 (`core/test/papers/luberti_2026/`), the bed starts with pure Kr. The state change falls to 6.6×10⁻⁶ on cycle 5 and rises to 1.28×10⁻⁵ on cycle 6, as the Xe front moves in; all three changes are inside the tolerance. Without the rising check the run stopped at cycle 6 with 57.0 % Kr recovery. The recovery then falls to its CSS value, 50.8 %. With the check the run continues until the changes decay again. A run whose state change decreases through the window stops where it did before.
 
@@ -97,7 +142,7 @@ Whatever the method, no convergence is declared before **Minimum cycles** cycles
 
 ### What the defaults deliver
 
-Stopping cycle (0-based) and the largest distance of the tracked purity and recovery from their converged values (the last cycle of a run of 150 to 1000 cycles with the CSS check off), for decks that use **Mass Balance (Per-Component)**; *old rule* is the single-cycle balance test used before the state test existed (`state_tolerance` 0, one cycle). The Yancy-Caballero cycle is the five-step 13X case of that paper rebuilt in Skarstrom, compared at cycle 150. `Nguyen2023_Exp_X` is still drifting after 400 cycles and stops under neither rule. These runs used the example decks as they were up to engine 0.4 (upwind advection on 30 cells, Nguyen2023 on 100); the current decks run WENO on grid-converged grids, and the Nguyen2023 decks start from a feed-loaded bed (the feed gas with the loadings in equilibrium with it), which reaches the same CSS in fewer cycles. The Perez2019 decks started from one too (A-F after 49, 57, 65, 94, 206 and 517 cycles) until they moved to the experiments' N₂-saturated start (A-F after 67, 80, 98, 196, 461 and 1015 cycles); the Perez2019 measurements on this page, and the slow-tier tests behind them, use the feed-loaded decks, kept as `core/test/fixtures/legacy/Perez2019_*_feed_loaded.json`. The stopping cycles of each paper deck are given in its validation README.
+Stopping cycle (0-based) and the largest distance of the tracked purity and recovery from their converged values (the last cycle of a run of 150 to 1000 cycles with the CSS check off). *Default rule* is the rule these decks use: until 0.21 the per-component balance and the state test together, which stops on the same cycle as End-of-cycle state (the state test decided on every deck); *old rule* is the single-cycle balance test used before the state test existed (Mass Balance (Per-Component) with one cycle). The Yancy-Caballero cycle is the five-step 13X case of that paper rebuilt in Skarstrom, compared at cycle 150. `Nguyen2023_Exp_X` is still drifting after 400 cycles and stops under neither rule. These runs used the example decks as they were up to engine 0.4 (upwind advection on 30 cells, Nguyen2023 on 100); the current decks run WENO on grid-converged grids, and the Nguyen2023 decks start from a feed-loaded bed (the feed gas with the loadings in equilibrium with it), which reaches the same CSS in fewer cycles. The Perez2019 decks started from one too (A-F after 49, 57, 65, 94, 206 and 517 cycles) until they moved to the experiments' N₂-saturated start (A-F after 67, 80, 98, 196, 461 and 1015 cycles); the Perez2019 measurements on this page, and the slow-tier tests behind them, use the feed-loaded decks, kept as `core/test/fixtures/legacy/Perez2019_*_feed_loaded.json`. The stopping cycles of each paper deck are given in its validation README.
 
 | Deck | Old rule | Error | Default rule | Error |
 |---|---|---|---|---|
@@ -134,7 +179,7 @@ The estimate uses the state changes $\Delta$ of the last few cycles:
 - **Rate.** $\rho = (\Delta_\text{last}/\Delta_\text{first})^{1/(n-1)}$ over the $n$ changes of the window (the geometric mean of their ratios), clipped to $[0, 0.999]$.
 - **Not estimated** when the window has fewer than 3 changes. The note says why: *history too short* (fewer than 3 changes logged), *too few cycles since the last acceleration jump*, or *not a monotone decay* (for example just after a jump, or once the changes have reached the integrator's noise floor, about 10⁻⁶ at the default `settings.reltol`, where they wander instead of decaying).
 
-$d/\varepsilon_{\text{state}}$ is reported for the mass-balance methods with the state test on. For **Molar Profile** the distance is still given in the state-change norm, without the ratio.
+$d/\varepsilon_{\text{state}}$ is reported for every method while `css.state_tolerance` is positive. The distance is always in the state-change norm, whichever method stops the run.
 
 Where it appears:
 
@@ -159,7 +204,11 @@ On these decks the estimate matches the measured distance to within a few per ce
 
 ### Decks saved before the state test
 
-The state test and the consecutive-cycles rule were added after Skarstrom 0.3.0 (CSS settings class version 2). A deck saved before them loads with the defaults above, so a run that used **Mass Balance (Total)** or **Mass Balance (Per-Component)** now runs on until the bed state has settled: later than before, and with different (converged) purity and recovery. A **Molar Profile** run stops at least two cycles later than before, because its test must now hold on three cycles in a row. To get the old single-cycle balance test back, set `css.state_tolerance` to 0 and `css.consecutive_cycles` to 1.
+The state test and the consecutive-cycles rule were added after Skarstrom 0.3.0 (CSS settings class version 2). A deck saved before them loads with the defaults above. A run that used **Mass Balance (Total)** or **Mass Balance (Per-Component)** then loads as End-of-cycle state (below) and runs on until the bed state has settled: later than in 0.3.0, and with different (converged) purity and recovery. A **Molar Profile** run stops at least two cycles later than before, because its test must now hold on three cycles in a row. To get the old single-cycle balance test back, set `css.method` to a mass-balance method again and `css.consecutive_cycles` to 1.
+
+### Decks saved before End-of-cycle state
+
+Up to 0.20 (CSS settings class version 2) the two mass-balance methods stopped on the balance **and** the state test when `css.state_tolerance` was positive. On load, such a deck becomes **End-of-cycle state** with the same state tolerance, consecutive cycles and minimum cycles. The state test decided on every deck measured ([Why not the balance](#why-not-the-balance)), so the run stops on the same cycle as before; every example deck that used a mass-balance method was checked. A mass-balance deck with `css.state_tolerance` 0 was balance-only already and loads unchanged. **None** and **Molar Profile** load unchanged.
 
 ## Accelerating the approach to CSS
 
@@ -618,8 +667,8 @@ The prototype stays internal; it covers a single bed without connections or buff
 ## Practical guidance
 
 - Set a generous **Number of Cycles** (an upper bound) and let a CSS method stop the run when converged.
-- The **Molar Profile** method is a quick check; use **Mass Balance (Per-Component)** whenever you report purity or recovery. The gas profiles and the total balance can settle long before the adsorbed inventory of one component does: in `Perez2019_E` the total balance closes within 0.5 % after 91 cycles, the CO₂ balance only after 449, and the CO₂ purity rises from 80 % to 87 % in between.
+- Use **End-of-cycle state** (the default). The deprecated methods stop on part of the state only: the gas profiles and the total balance can settle long before the adsorbed inventory of one component does. In `Perez2019_E` the total balance closes within 0.5 % after 91 cycles, the CO₂ balance only after 449, and the CO₂ purity rises from 80 % to 87 % in between.
 - For a study that compares small differences between runs (a [sensitivity study](sensitivity.md), an optimisation), tighten `css.state_tolerance` (the error left at the stop scales roughly with it), keeping it above the noise floor described above.
-- `sim.css_history()` reports, for every logged cycle, the balance error and its tolerance (`error`, `tolerance`), the state change and its tolerance (`state_change`, `state_tolerance`), and how many consecutive cycles have passed (`passing_cycles` of `required_cycles`). The solver log at level *medium* prints the same after every cycle.
+- `sim.css_history()` reports, for every logged cycle, the method's own measure and its tolerance (`error`, `tolerance`: the state change for End-of-cycle state), the state change and its tolerance (`state_change`, and `state_tolerance`, which is 0 for the methods that do not stop on it), the per-component cycle balance (`balance_error`, for every method), and how many consecutive cycles have passed (`passing_cycles` of `required_cycles`). The solver log at level *medium* prints the same after every cycle.
 - If a run reaches the cycle limit without converging, either increase the limit or loosen the tolerance — and check that the cycle actually *can* close (e.g. that feed, product and purge flows are balanced).
 - Keep enough cycles logged (**Maximum Number of Cycles to Log** in the [solver settings](solver-settings.md)) to plot the approach to CSS and confirm the last cycles overlay.

@@ -167,7 +167,7 @@ namespace adsim {
       t.AddClosedBC(BoundaryLocation::TOP, press);
 
       t.ConfigureCycle(250);
-      data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+      data.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;
       data.settings.css.min_cycles_ = 5;
       data.settings.max_step = 2.0;
 

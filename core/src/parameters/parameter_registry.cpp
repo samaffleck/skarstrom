@@ -266,7 +266,7 @@ namespace adsim {
       IntField("css", "method", "CSS method",
                [](const UserData& u) { return (long long)static_cast<int>(u.settings.css.method_); },
                [](UserData& u, long long x) { u.settings.css.method_ = static_cast<CSSMethod>((int)x); },
-               "none,molar_profile,mass_balance_total,mass_balance_component"),
+               "none,molar_profile,mass_balance_total,mass_balance_component,end_of_cycle_state"),
       IntField("css", "min_cycles", "minimum cycles",
                [](const UserData& u) { return (long long)u.settings.css.min_cycles_; },
                [](UserData& u, long long x) { u.settings.css.min_cycles_ = (int)x; }),

@@ -111,7 +111,7 @@ namespace adsim {
 
       ConfigureCycle(kCycles);
       // The total balance is all water, so the state test alone decides.
-      data.settings.css.method_ = CSSMethod::MASS_BALANCE_TOTAL;
+      data.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;
       data.settings.css.state_tolerance_ = kStateTolerance;
       data.settings.css.min_cycles_ = 1;
       data.settings.css.consecutive_cycles_ = 1;

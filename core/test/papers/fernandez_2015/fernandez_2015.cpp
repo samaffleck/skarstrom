@@ -436,7 +436,7 @@ void BuildRfr(Rfr& r, const RfrCase& c, const RfrOptions& o) {
   d.cycle.number_of_cycles_ = o.max_cycles;
   // The per-component balance with the state test, which also watches the
   // gas, solid and wall temperatures (docs/cyclic-steady-state.md).
-  d.settings.css.method_ = o.css ? CSSMethod::MASS_BALANCE_COMPONENT : CSSMethod::NONE;
+  d.settings.css.method_ = o.css ? CSSMethod::END_OF_CYCLE_STATE : CSSMethod::NONE;
 }
 
 // Cell-centre positions of the logged bed cells (the log's ghost cells

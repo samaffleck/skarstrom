@@ -242,7 +242,7 @@ namespace adsim {
       step_press.bottom_boundary_condition_ = std::move(press_closed);
 
       t.ConfigureCycle(c.max_cycles);
-      t.data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+      t.data.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;
       t.data.settings.css.min_cycles_ = 5;
       // KPI as Eqs. 2-4: CO2 fed in Feed 1 and Feed 2 (bottom); product =
       // evacuation (bottom).

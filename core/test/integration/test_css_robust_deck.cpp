@@ -1,7 +1,9 @@
 // End-to-end check of the cyclic-steady-state stopping rule on a bundled deck.
 //
-// Perez2019_A (examples/decks) uses Mass Balance (Per-Component) with the
-// default state tolerance and consecutive cycles. Under the old balance-only,
+// Perez2019_A (examples/decks) uses End-of-cycle state with the default state
+// tolerance and consecutive cycles (its fixture below was saved with Mass
+// Balance (Per-Component) and the state test, and loads as End-of-cycle
+// state). Under the balance-only,
 // single-cycle rule it stops at cycle 42 (0-based) with the CO2 recovery
 // 1.4e-3 short of its converged value (2026-12-03, 298 K ambient; 43 and
 // 1.3e-3 at 293 K); with the robust rule it must stop close to the
@@ -55,7 +57,7 @@ namespace adsim {
   TEST(CSSRobustDeck, Perez2019AStopsNearTheConvergedKPIs) {
     Simulation sim = LoadPerez2019A();
     auto& css = sim.Data().settings.css;
-    ASSERT_EQ(css.method_, CSSMethod::MASS_BALANCE_COMPONENT);
+    ASSERT_EQ(css.method_, CSSMethod::END_OF_CYCLE_STATE);
     EXPECT_DOUBLE_EQ(css.state_tolerance_.Get(), CyclicSteadyState::kDefaultStateTolerance);
     EXPECT_EQ(css.consecutive_cycles_, CyclicSteadyState::kDefaultConsecutiveCycles);
 
@@ -89,8 +91,9 @@ namespace adsim {
     EXPECT_NEAR(co2->purity, kConvergedPurity, 1e-4) << diag;
     EXPECT_NEAR(co2->recovery, kConvergedRecovery, 1e-4) << diag;
 
-    // The last record is the stopping cycle: the balance and the state change
-    // within their tolerances on every cycle of the window, which the log holds.
+    // The last record is the stopping cycle: the state change within its
+    // tolerance on every cycle of the window, which the log holds. The balance
+    // is recorded as a diagnostic, far inside the deprecated method's band.
     const auto history = sim.CSSHistory();
     ASSERT_GE(static_cast<int>(history.size()), css.CyclesToLog());
     const CSSRecord& last = history.back();
@@ -98,18 +101,20 @@ namespace adsim {
     EXPECT_TRUE(last.converged);
     EXPECT_EQ(last.passing_cycles, CyclicSteadyState::kDefaultConsecutiveCycles);
     EXPECT_LE(last.error, last.tolerance);
+    EXPECT_DOUBLE_EQ(last.error, last.state_change);
     EXPECT_LE(last.state_change, last.state_tolerance);
+    EXPECT_LT(last.balance_error, 5e-3);
     for (size_t i = 0; i + 1 < history.size(); ++i) EXPECT_FALSE(history[i].converged) << i;
   }
 
   TEST(CSSRobustDeck, Perez2019AWithTheOldRuleStopsEarly) {
-    // state_tolerance 0 and one cycle restore the balance-only test, which
-    // passes long before the KPIs settle (kept to document why it changed).
+    // The deprecated balance method (balance-only) on one cycle: it passes
+    // long before the KPIs settle (kept to document why it is deprecated).
     Simulation sim = LoadPerez2019A();
     auto& css = sim.Data().settings.css;
-    css.state_tolerance_ = 0.0;
+    css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
     css.consecutive_cycles_ = 1;
-    sim.Data().settings.max_cycles_to_keep_ = 1;  // no floor for the balance-only test
+    sim.Data().settings.max_cycles_to_keep_ = 1;
     sim.Data().cycle.number_of_cycles_ = 300;
     RunResult run = sim.Run();
     ASSERT_TRUE(run.Ok()) << run.message;
@@ -121,6 +126,11 @@ namespace adsim {
     ASSERT_TRUE(co2->valid);
     EXPECT_GT(std::abs(co2->recovery - kConvergedRecovery), 5e-4);
     EXPECT_EQ(sim.Cycles().size(), 2u);  // the last cycle and one earlier
+    // The state change is still recorded, as a diagnostic.
+    const auto history = sim.CSSHistory();
+    ASSERT_FALSE(history.empty());
+    EXPECT_TRUE(std::isfinite(history.back().state_change));
+    EXPECT_EQ(history.back().state_tolerance, 0.0);
   }
 
 }  // namespace adsim

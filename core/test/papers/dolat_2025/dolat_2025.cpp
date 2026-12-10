@@ -751,7 +751,7 @@ TEST_F(Dolat2025Test, ChainedCycle) {
     o.T = T;
     BuildDeck(deck, o);
     UserData& d = deck.sim.Data();
-    d.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+    d.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;
     d.cycle.number_of_cycles_ = 30;
     const RunResult res = RunSim(deck.sim, 30);
     ASSERT_TRUE(res.Ok()) << res.message;
