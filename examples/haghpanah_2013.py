@@ -163,7 +163,7 @@ def build(case: str) -> sk.Simulation:
 
     # ---- solver: run to cyclic steady state ------------------------------------------------
     sim.settings.max_step = 2 * u.s
-    sim.css.method = "mass_balance_component"
+    sim.css.method = "end_of_cycle_state"
     sim.css.min_cycles = 5
     return sim
 

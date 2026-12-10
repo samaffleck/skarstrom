@@ -146,7 +146,7 @@ def build(case: str = "TVSA") -> sk.Simulation:
                   product=[heating.bottom, desorption.bottom])
 
     sim.settings.max_cycles_to_keep = 1
-    sim.css.method = "mass_balance_component"
+    sim.css.method = "end_of_cycle_state"
     sim.css.min_cycles = 3
     sim.css.molar_absolute_tolerance = 1e-4
     sim.css.molar_relative_tolerance = 1e-4
