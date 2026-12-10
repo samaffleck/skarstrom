@@ -78,7 +78,7 @@ namespace adsim {
     // the search). Throws std::invalid_argument for bounds that differ in
     // size or are not finite with lower < upper, or a seed point outside them.
     ParetoSearch(std::vector<double> lower, std::vector<double> upper,
-                 std::function<ParetoPoint(const std::vector<double>&)> evaluate,
+                 std::function<ParetoPoint(const std::vector<double>&)> evaluate = {},
                  ParetoSearchSettings settings = {});
 
     // A point evaluated before the search (in the order given).
@@ -88,13 +88,23 @@ namespace adsim {
     // given) is asked before each evaluation; true ends the search early.
     std::vector<ParetoPoint> Run(const std::function<bool()>& stop = {});
 
+    // Ask/tell, for a caller that evaluates each point itself: the next point
+    // to evaluate after `done` (every evaluation so far, in order, each with
+    // its x), or false when the budget is spent. Run is this in a loop, so
+    // the same evaluations give the same points. `evaluate` is not called.
+    bool Next(const std::vector<ParetoPoint>& done, std::vector<double>& x);
+
   private:
     std::vector<double> NextPoint(const std::vector<ParetoPoint>& done, int iteration);
+    // The Latin hypercube of the space-filling start (after the seed points).
+    const std::vector<std::vector<double>>& StartDesign();
 
     std::vector<double> lower_, upper_;
     std::function<ParetoPoint(const std::vector<double>&)> evaluate_;
     ParetoSearchSettings settings_;
     std::vector<std::vector<double>> seeds_;
+    std::vector<std::vector<double>> design_;
+    bool design_ready_ = false;
   };
 
 }  // namespace adsim

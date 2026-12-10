@@ -30,6 +30,7 @@
 #include "adsim/simulation.h"
 #include "adsim/solver/log.h"
 #include "adsim/solver/operating_limits.h"
+#include "adsim/solver/optimisation_driver.h"
 #include "adsim/solver/warning_settings.h"
 #include "view_json.h"
 
@@ -1160,6 +1161,234 @@ namespace adsim {
     Set(out, "per_adsorbent_logged_when",
         "some layer of the bed holds more than one solid; otherwise each cell's series is that of its one "
         "solid and the per-adsorbent series are read off it",
+        a);
+    return Write(out, options.pretty);
+  }
+
+  // ---- optimisation problems -------------------------------------------------------
+
+  namespace {
+
+    // A field's default: none (null), a text, a number or a flag.
+    struct FieldDefault {
+      enum class Kind { None, Text, Number, Flag } kind = Kind::None;
+      std::string text;
+      double number = 0.0;
+      bool flag = false;
+      Value ToValue(Allocator& a) const {
+        switch (kind) {
+          case Kind::Text: return Str(text, a);
+          case Kind::Number: return Value(number);
+          case Kind::Flag: return Value(flag);
+          case Kind::None: break;
+        }
+        return Value();
+      }
+    };
+    FieldDefault NoDefault() { return {}; }
+    FieldDefault Def(const char* t) { return {FieldDefault::Kind::Text, t, 0.0, false}; }
+    FieldDefault Def(double n) { return {FieldDefault::Kind::Number, "", n, false}; }
+    FieldDefault FlagDefault(bool b) { return {FieldDefault::Kind::Flag, "", 0.0, b}; }
+
+    struct ProblemField {
+      const char* key;
+      const char* type;
+      bool required;
+      FieldDefault fallback;
+      std::vector<std::string> choices;
+      const char* unit;
+      const char* description;
+    };
+
+    Value FieldList(const std::vector<ProblemField>& fields, Allocator& a) {
+      Value list(rapidjson::kArrayType);
+      for (const auto& f : fields) {
+        Value v(rapidjson::kObjectType);
+        Set(v, "key", f.key, a);
+        Set(v, "type", f.type, a);
+        Set(v, "required", f.required, a);
+        Set(v, "default", f.fallback.ToValue(a), a);
+        if (f.choices.empty()) SetNull(v, "choices", a);
+        else Set(v, "choices", StrList(f.choices, a), a);
+        Set(v, "unit", f.unit, a);
+        Set(v, "description", f.description, a);
+        list.PushBack(v, a);
+      }
+      return list;
+    }
+
+    Value Section(bool list, bool required, const char* description, std::vector<ProblemField> fields, Allocator& a) {
+      Value s(rapidjson::kObjectType);
+      Set(s, "list", list, a);
+      Set(s, "required", required, a);
+      Set(s, "description", description, a);
+      Set(s, "fields", FieldList(fields, a), a);
+      return s;
+    }
+
+    FieldDefault Int(long long n) { return Def(static_cast<double>(n)); }
+
+  }  // namespace
+
+  std::string OptimisationProblemManifest(const ManifestOptions& options) {
+    Document doc;
+    auto& a = doc.GetAllocator();
+    const SimulationOptimizerSettings d;
+    Value out(rapidjson::kObjectType);
+    Value sections(rapidjson::kObjectType);
+
+    Set(sections, "variables",
+        Section(true, true, "The decision variables: registry paths (or call-level names) with their bounds.",
+                {{"path", "string", true, NoDefault(), {}, "",
+                  "A tunable registry path (step[Feed].time, variable[t_feed]) or a call-level name that the "
+                  "assignments use."},
+                 {"lower", "number", true, NoDefault(), {}, "SI unit of the parameter", "The lower bound."},
+                 {"upper", "number", true, NoDefault(), {}, "SI unit of the parameter", "The upper bound (> lower)."},
+                 {"scale", "string", false, Def("linear"), {"linear", "log"}, "",
+                  "log searches the logarithm of the value (bounds > 0)."}},
+                a),
+        a);
+    Set(sections, "objectives",
+        Section(true, true,
+                "The objective terms. One scalar cost (+weight x value to minimise, -weight x value to "
+                "maximise), or one objective each for the pareto method (the weight is not used).",
+                {{"component", "string", true, NoDefault(), {}, "",
+                  "A component the deck's KPI configuration tracks (CoolProp name), or step[<ID or name>] for a "
+                  "step metric."},
+                 {"metric", "string", true, NoDefault(), {}, "", "A key of `metrics`."},
+                 {"direction", "string", false, Def("max"), {"max", "min"}, "", "Maximise or minimise."},
+                 {"weight", "number", false, Def(1.0), {}, "", "The term's weight in the scalar cost."}},
+                a),
+        a);
+    Set(sections, "constraints",
+        Section(true, false,
+                "Soft constraints on metrics: penalty x violation is added to the cost (the violation in the "
+                "metric's unit); for the pareto method, a feasibility rule (the violation relative to the target).",
+                {{"component", "string", true, NoDefault(), {}, "", "As for an objective."},
+                 {"metric", "string", true, NoDefault(), {}, "", "A key of `metrics`."},
+                 {"sense", "string", true, NoDefault(), {">=", "<="}, "", "Keep the metric at or above / at or below the target."},
+                 {"target", "number", true, NoDefault(), {}, "SI unit of the metric", "The bound."},
+                 {"penalty", "number", false, Def(1.0), {}, "", "The penalty coefficient on the violation."}},
+                a),
+        a);
+    Set(sections, "limits",
+        Section(true, false,
+                "Operating limits (a key of `limits`): penalty x violation is added to the cost; the pressure "
+                "limits count the violation as a fraction of the target.",
+                {{"kind", "string", true, NoDefault(), {"fluidisation", "min_pressure", "pressure_drop", "healthy_css"},
+                  "", "The limit."},
+                 {"target", "number", false, NoDefault(), {}, "the limit's unit",
+                  "The bound (required except for healthy_css, which keeps its measure >= 1)."},
+                 {"penalty", "number", false, Def(1.0), {}, "", "The penalty coefficient on the violation."}},
+                a),
+        a);
+    Set(sections, "options",
+        Section(false, false, "How the search runs.",
+                {{"method", "string", false, Def("maxlipo"), {"maxlipo", "pareto"}, "", "A key of `methods`."},
+                 {"evaluations", "integer", false, Int(d.n_init_samples + d.n_iterations), {}, "",
+                  "Runs of the search (seed points included), not counting the cold confirmation."},
+                 {"init_samples", "integer", false, Int(d.n_init_samples), {}, "",
+                  "Of which spread over the box first (at least 1, at most evaluations)."},
+                 {"seed", "integer", false, Int(static_cast<long long>(d.random_seed)), {}, "",
+                  "The random seed of the pareto method's weights and start design (the maxlipo search is "
+                  "deterministic and has none)."},
+                 {"warm_start", "boolean", false, FlagDefault(d.warm_start), {}, "",
+                  "Start each candidate from the cyclic steady state of the nearest candidate so far (scaled by "
+                  "the bounds); a failed warm-started run is repeated cold once."},
+                 {"rerun_cold", "boolean", false, FlagDefault(d.rerun_cold), {}, "",
+                  "maxlipo: re-run the optimum from the deck's initial conditions and report that cost (the cold "
+                  "confirmation); search_cost keeps the search's value."},
+                 {"rerun_front_cold", "boolean", false, FlagDefault(d.rerun_front_cold), {}, "",
+                  "pareto: re-run every front point from the deck's initial conditions."},
+                 {"require_css", "boolean", false, FlagDefault(d.require_css), {}, "",
+                  "A candidate that stops at the cycle limit without reaching CSS gets the penalty cost."},
+                 {"cycles", "integer", false, Int(d.cycles), {}, "", "The cycle limit of every run (0: the deck's)."},
+                 {"cache_capacity", "integer", false, Int(static_cast<long long>(d.cache_capacity)), {}, "",
+                  "The most cyclic steady states the warm-start cache keeps."},
+                 {"settings", "object", false, NoDefault(), {}, "",
+                  "{path: value}: registry values written into the deck before every run (text in deck syntax or "
+                  "numbers)."},
+                 {"assign", "object", false, NoDefault(), {}, "",
+                  "{path: expression}: dependent values of every candidate, written after its variables."},
+                 {"seed_points", "list", false, NoDefault(), {}, "",
+                  "Points evaluated first ([[value per variable], ...], in the variables' units); they count "
+                  "towards evaluations."},
+                 {"lifetime", "object", false, NoDefault(), {}, "",
+                  "With a lifetime metric: {replacement (interval, threshold, none), integrator (explicit, heun), "
+                  "fixed_cycles, reuse_lives, max_epochs} for every candidate's lifetime run."}},
+                a),
+        a);
+    Set(out, "sections", std::move(sections), a);
+
+    Value metrics(rapidjson::kArrayType);
+    for (size_t i = 0; i < std::size(kKPITypeList); ++i) {
+      const auto t = static_cast<KPIType>(i);
+      if (t == KPIType::LCOC) continue;  // needs cost data a run does not use
+      Value m(rapidjson::kObjectType);
+      Set(m, "key", KPITypeKey(t), a);
+      Set(m, "label", std::string(kKPITypeList[i]), a);
+      std::string unit = GetKPITypeUnits(t);
+      if (unit.size() >= 2 && unit.front() == '[' && unit.back() == ']') unit = unit.substr(1, unit.size() - 2);
+      if (unit == "-") unit = "";
+      Set(m, "unit", unit, a);
+      Set(m, "kind", IsLifetimeKPIType(t) ? "lifetime" : IsStepKPIType(t) ? "step" : "cycle", a);
+      const bool co2 = t == KPIType::NET_REMOVAL_EFFICIENCY || t == KPIType::NET_REMOVAL_RATE || t == KPIType::NCRC ||
+                       t == KPIType::NET_REMOVED_KG_LIFE || t == KPIType::NET_REMOVAL_EFFICIENCY_LIFE ||
+                       t == KPIType::NCRC_LIFE || t == KPIType::NCRC_LIFE_UNDISCOUNTED;
+      Set(m, "co2_only", co2, a);
+      metrics.PushBack(m, a);
+    }
+    Set(out, "metrics", std::move(metrics), a);
+
+    struct LimitInfo {
+      const char* key;
+      const char* sense;
+      const char* unit;
+      bool relative;
+      const char* description;
+    };
+    const LimitInfo limit_info[] = {
+        {"fluidisation", "<=", "", false, "The largest approach to fluidisation over the steps of the last cycle."},
+        {"min_pressure", ">=", "Pa", true, "The lowest bed pressure over the steps of the last cycle."},
+        {"pressure_drop", "<=", "Pa/m", true,
+         "The largest bed pressure drop per metre over the logged times of the steps of the last cycle "
+         "(StepOperatingSummary::max_pressure_drop_per_metre)."},
+        {"healthy_css", ">=", "", false,
+         "1 when the run-health checks passed and the run reached its cyclic steady state, else 0; kept >= 1."}};
+    static_assert(std::size(limit_info) == std::size(kOptimisationLimitList));
+    Value limits(rapidjson::kArrayType);
+    for (const auto& l : limit_info) {
+      Value v(rapidjson::kObjectType);
+      Set(v, "key", l.key, a);
+      Set(v, "sense", l.sense, a);
+      Set(v, "unit", l.unit, a);
+      Set(v, "relative", l.relative, a);
+      Set(v, "description", l.description, a);
+      limits.PushBack(v, a);
+    }
+    Set(out, "limits", std::move(limits), a);
+
+    Value methods(rapidjson::kArrayType);
+    {
+      Value m(rapidjson::kObjectType);
+      Set(m, "key", "maxlipo", a);
+      Set(m, "description",
+          "One scalar cost: dlib's MaxLIPO with a trust region, then a cold confirmation of the optimum.", a);
+      methods.PushBack(m, a);
+      Value p(rapidjson::kObjectType);
+      Set(p, "key", "pareto", a);
+      Set(p, "description",
+          "The non-dominated set of two or more objectives: ParEGO-style random Chebyshev scalarisations on "
+          "the same search; constraints and limits are a feasibility rule.",
+          a);
+      methods.PushBack(p, a);
+    }
+    Set(out, "methods", std::move(methods), a);
+    Set(out, "row_fields",
+        StrList({"index", "x", "assigned", "cost", "feasible", "accepted", "status", "message", "warm", "distance",
+                 "note", "css_reached", "cycles_run", "wall_time_s", "kpis", "objectives", "violation", "limits",
+                 "healthy", "run_health", "life_kpis"},
+                a),
         a);
     return Write(out, options.pretty);
   }

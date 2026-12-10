@@ -5,10 +5,11 @@
  * Licensed under the terms in the LICENSE file at the repository root.
  */
 #include "adsim/solver/optimisation.h"
-#include "adsim/solver/pareto.h"
+#include "optimisation_detail.h"
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -16,9 +17,7 @@
 
 namespace adsim {
 
-  namespace {
-
-    constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
+  namespace optimisation_detail {
 
     // The KPI of a record for an optimiser KPI type; NaN when the run does not
     // report it (LCOC needs cost data the run does not use).
@@ -39,6 +38,11 @@ namespace adsim {
         case KPIType::NET_REMOVAL_EFFICIENCY: return k.net_removal_efficiency;
         case KPIType::NET_REMOVAL_RATE: return k.net_removal_rate;
         case KPIType::NCRC: return k.ncrc;
+        case KPIType::CONVERSION: return k.conversion;
+        case KPIType::SELECTIVITY: return k.selectivity;
+        case KPIType::REACTION_YIELD: return k.reaction_yield;
+        case KPIType::SPACE_TIME_YIELD: return k.space_time_yield;
+        case KPIType::PEAK_TEMPERATURE: return k.peak_temperature;
         case KPIType::LCOC: return kNaN;
         default: return kNaN;  // the step KPI types: StepKPIValue
       }
@@ -56,28 +60,6 @@ namespace adsim {
         default: return kNaN;
       }
     }
-
-    constexpr KPIType kStepKPIs[] = {KPIType::END_PRESSURE_BOTTOM, KPIType::END_PRESSURE_TOP,
-                                     KPIType::END_PRESSURE_MIN, KPIType::END_PRESSURE_MEAN,
-                                     KPIType::END_PRESSURE_MAX};
-
-    constexpr KPIType kRunKPIs[] = {KPIType::PURITY,           KPIType::RECOVERY,
-                                    KPIType::PRODUCTIVITY_MASS, KPIType::PRODUCTIVITY_VOLUME,
-                                    KPIType::ENERGY_CONSUMPTION, KPIType::PRODUCTION_RATE,
-                                    KPIType::THERMAL_ENERGY,    KPIType::COOLING_DUTY,
-                                    KPIType::BED_VOLUMES_TREATED, KPIType::BV10,
-                                    KPIType::BV50,              KPIType::CARBON_USE_RATE,
-                                    KPIType::NET_REMOVAL_EFFICIENCY, KPIType::NET_REMOVAL_RATE,
-                                    KPIType::NCRC};
-
-    constexpr KPIType kLifetimeKPIs[] = {KPIType::COST_PER_KG_LIFE,      KPIType::COST_PER_KG_LIFE_UNDISCOUNTED,
-                                         KPIType::NET_REMOVED_KG_LIFE,   KPIType::NET_REMOVAL_EFFICIENCY_LIFE,
-                                         KPIType::NCRC_LIFE,             KPIType::NCRC_LIFE_UNDISCOUNTED};
-
-    // The decision variables a lifetime run uses (not model values; see
-    // CheckOptimization).
-    constexpr const char* kReplacementIntervalPath = "cost.adsorbent_replacement_years";
-    constexpr const char* kCapacityThresholdPath = "lifetime.capacity_threshold";
 
     // A candidate's deck: the call-level variables are added as user variables
     // holding their values (first, so the settings and assignments may use
@@ -179,126 +161,9 @@ namespace adsim {
       return x;
     }
 
-    // A candidate set up in `sim`, evaluated by a lifetime run (lifetime
-    // objectives): the lifetime KPIs from LifetimeResult::kpis, the per-cycle
-    // KPIs from the first epoch's CSS (the fresh sorbent).
-    OptimizationEvaluation EvaluateLifetime(Simulation& sim, OptimizationEvaluation ev,
-                                            const OptimizationCostFunction& cost,
-                                            const SimulationOptimizerSettings& settings) {
-      if (settings.cycles > 0) sim.Data().cycle.number_of_cycles_ = settings.cycles;
-      auto result = std::make_shared<LifetimeResult>();
-      {
-        Lifetime life(sim, settings.lifetime);
-        if (life.Start()) {
-          while (life.Advance(200) == RunStatus::Running) {
-            if (settings.cancel && settings.cancel()) {
-              life.Stop();
-              break;
-            }
-          }
-        }
-        *result = life.Result();
-      }
-      const LifetimeResult& r = *result;
-      ev.status = r.status;
-      ev.message = r.message;
-      ev.css_reached = !r.epochs.empty();
-      for (const auto& e : r.epochs) ev.css_reached = ev.css_reached && e.css_reached;
-      ev.cycles_run = r.css_cycles;
-      ev.wall_time_s = r.wall_time_s;
-      ev.lifetime = result;
-      ev.accepted = r.Ok() && (!settings.require_css || ev.css_reached);
-      if (r.Ok() && settings.require_css && !ev.css_reached)
-        ev.message = "a CSS solve of the lifetime run did not reach cyclic steady state";
-      if (!ev.accepted) return ev;
+  }  // namespace optimisation_detail
 
-      const std::vector<KPIRecord> no_records;
-      const std::vector<KPIRecord>& records = r.epochs.empty() ? no_records : r.epochs.front().kpis;
-      for (const std::string& component : cost.GetReferencedComponents()) {
-        auto& values = ev.kpis[component];
-        for (KPIType t : kRunKPIs) values[t] = kNaN;
-        for (const auto& k : records) {
-          if (k.component != component) continue;
-          for (KPIType t : kRunKPIs) values[t] = KPIValue(k, t);
-          break;
-        }
-        for (KPIType t : kLifetimeKPIs) {
-          const auto it = r.kpis.find(component + "." + std::string(LifetimeKPIKey(t)));
-          values[t] = it == r.kpis.end() ? kNaN : it->second;
-        }
-      }
-      ev.cost = cost.ComputeCost(ev.kpis);
-      ev.objectives = cost.ObjectiveValues(ev.kpis);
-      ev.violation = cost.Violation(ev.kpis);
-      return ev;
-    }
-
-    // x: the candidate's values; u: its search coordinates (the cache key).
-    OptimizationEvaluation Evaluate(const std::string& deck_json, const std::vector<OptimizationVariable>& variables,
-                                    const std::vector<double>& x, const std::vector<double>& u,
-                                    const OptimizationCostFunction& cost, const SimulationOptimizerSettings& settings,
-                                    CycleStateCache* cache, int index, bool lifetime) {
-      OptimizationEvaluation ev;
-      ev.index = index;
-      ev.x = x;
-      ev.assigned.assign(settings.assign.size(), kNaN);
-      Simulation sim;
-      try {
-        SetUpCandidate(sim, deck_json, variables, x, settings);
-        for (size_t i = 0; i < settings.assign.size(); ++i) ev.assigned[i] = sim.GetParameter(settings.assign[i].first);
-      } catch (const std::exception& e) {
-        ev.status = RunStatus::Failed;
-        ev.message = e.what();
-        return ev;
-      }
-
-      if (lifetime) return EvaluateLifetime(sim, std::move(ev), cost, settings);
-
-      RunOptions options;
-      if (settings.cycles > 0) options.cycles = settings.cycles;
-      options.cancel = settings.cancel;
-      CachedRunInfo info;
-      const RunResult r = RunWithStateCache(sim, cache, u, options, &info);
-      ev.status = r.status;
-      ev.message = r.message;
-      ev.warm = info.warm;
-      ev.distance = info.distance;
-      ev.note = info.note;
-      ev.css_reached = r.css_reached;
-      ev.cycles_run = r.cycles_run;
-      ev.wall_time_s = r.wall_time_s;
-      ev.accepted = r.Ok() && (!settings.require_css || r.css_reached);
-      if (r.Ok() && settings.require_css && !r.css_reached) {
-        ev.message = "did not reach cyclic steady state in " + std::to_string(r.cycles_run) + " cycles";
-      }
-      if (!ev.accepted) return ev;
-
-      const std::vector<KPIRecord> records = sim.KPIs(-1);
-      std::vector<StepEndPressure> step_pressures;
-      for (const std::string& component : cost.GetReferencedComponents()) {
-        auto& values = ev.kpis[component];
-        if (IsStepReference(component)) {
-          for (KPIType t : kStepKPIs) values[t] = kNaN;
-          if (step_pressures.empty()) step_pressures = sim.StepEndPressures(-1);
-          const int s = ResolveStepReference(sim.Data().cycle.step_list_, component);
-          if (s >= 0 && static_cast<size_t>(s) < step_pressures.size())
-            for (KPIType t : kStepKPIs) values[t] = StepKPIValue(step_pressures[static_cast<size_t>(s)], t);
-          continue;
-        }
-        for (KPIType t : kRunKPIs) values[t] = kNaN;
-        for (const auto& k : records) {
-          if (k.component != component) continue;
-          for (KPIType t : kRunKPIs) values[t] = KPIValue(k, t);
-          break;
-        }
-      }
-      ev.cost = cost.ComputeCost(ev.kpis);
-      ev.objectives = cost.ObjectiveValues(ev.kpis);
-      ev.violation = cost.Violation(ev.kpis);
-      return ev;
-    }
-
-  }  // namespace
+  using namespace optimisation_detail;
 
   bool IsCallLevelVariable(std::string_view path) {
     if (path.empty()) return false;
@@ -467,213 +332,263 @@ namespace adsim {
       (void)id;
       CheckTerm(term.product_component, term.type);
     }
+    for (const LimitTerm& l : cost.GetLimits()) {
+      const std::string name(kOptimisationLimitList[static_cast<size_t>(l.kind)]);
+      if (l.kind != OptimisationLimit::HEALTHY_CSS && !std::isfinite(l.target))
+        throw std::invalid_argument("operating limit '" + name + "' needs a finite target");
+      if (!std::isfinite(l.penalty_scale))
+        throw std::invalid_argument("operating limit '" + name + "' needs a finite penalty");
+    }
   }
 
-  SimulationOptimizationResult OptimizeSimulation(const std::string& deck_json,
-                                                  const std::vector<OptimizationVariable>& variables,
-                                                  const OptimizationCostFunction& cost,
-                                                  const SimulationOptimizerSettings& settings) {
-    CheckOptimization(deck_json, variables, cost, settings);
-    SimulationOptimizationResult result;
-    // Lifetime objectives: every candidate is a cold lifetime run, and only
-    // the best one's LifetimeResult is kept (keep: its evaluation index).
-    const bool lifetime = IsLifetimeOptimization(cost);
-    int keep = -1;
+  // ---- KPI keys ----------------------------------------------------------------
 
-    // The search runs in the variables' search coordinates (log10 for a
-    // log_scale variable); the cache is keyed by them too.
-    std::vector<double> lower, upper;
-    for (const auto& v : variables) {
-      lower.push_back(ToSearch(v, v.lower));
-      upper.push_back(ToSearch(v, v.upper));
-    }
-    std::unique_ptr<CycleStateCache> cache;
-    if (settings.warm_start && !lifetime)
-      cache = std::make_unique<CycleStateCache>(lower, upper, settings.cache_capacity);
+  namespace {
 
-    OptimizerSettings search;
-    search.n_init_samples = settings.n_init_samples;
-    search.n_iterations = settings.n_iterations;
-    auto objective = [&](const std::vector<double>& u) -> double {
-      OptimizationEvaluation ev;
-      const std::vector<double> x = Values(variables, u);
-      if (result.cancelled) {
-        // dlib asks for its whole budget: answer the rest without running.
-        ev.index = static_cast<int>(result.evaluations.size());
-        ev.x = x;
-        ev.assigned.assign(settings.assign.size(), kNaN);
-        ev.status = RunStatus::Cancelled;
-        ev.message = "optimisation cancelled";
-      } else {
-        ev = Evaluate(deck_json, variables, x, u, cost, settings, cache.get(),
-                      static_cast<int>(result.evaluations.size()), lifetime);
-        if (ev.status == RunStatus::Cancelled) result.cancelled = true;
-        if (settings.on_evaluation) settings.on_evaluation(ev);
-      }
-      if (ev.lifetime) {
-        if (keep < 0 || ev.cost < result.evaluations[static_cast<size_t>(keep)].cost) {
-          if (keep >= 0) result.evaluations[static_cast<size_t>(keep)].lifetime.reset();
-          keep = ev.index;
-        } else {
-          ev.lifetime.reset();
-        }
-      }
-      result.evaluations.push_back(ev);
-      return ev.cost;
+    struct KPIKey {
+      KPIType type;
+      const char* key;
     };
-    std::vector<double> u_best;
-    if (settings.seed_points.empty()) {
-      GlobalOptimizer optimizer(lower, upper, objective, search);
-      u_best = optimizer.OptimizeParameters();
-      result.x = Values(variables, u_best);
-      result.search_cost = optimizer.GetBestValue();
-      for (const auto& ev : result.evaluations) {
-        if (ev.x == result.x) {
-          result.best_index = ev.index;
-          break;
-        }
-      }
-    } else {
-      // The seed points first, then the search from them; they count
-      // towards the budget.
-      std::vector<std::vector<double>> seed_u;
-      std::vector<double> seed_cost;
-      for (const auto& p : settings.seed_points) {
-        std::vector<double> u(p.size());
-        for (size_t i = 0; i < p.size(); ++i) u[i] = ToSearch(variables[i], p[i]);
-        seed_cost.push_back(objective(u));
-        seed_u.push_back(std::move(u));
-      }
-      const int budget = std::max(1, settings.n_init_samples + settings.n_iterations);
-      const int left = budget - static_cast<int>(seed_u.size());
-      if (left > 0 && !result.cancelled) {
-        search.n_init_samples = left;
-        search.n_iterations = 0;
-        GlobalOptimizer optimizer(lower, upper, objective, search);
-        optimizer.SetInitialEvaluations(seed_u, seed_cost);
-        optimizer.OptimizeParameters();
-      }
-      // The best evaluation (the first of equal ones): dlib may return a
-      // seed point through a log transform, so it is matched by cost.
-      for (const auto& ev : result.evaluations)
-        if (result.best_index < 0 || ev.cost < result.evaluations[static_cast<size_t>(result.best_index)].cost)
-          result.best_index = ev.index;
-      const OptimizationEvaluation& best = result.evaluations[static_cast<size_t>(result.best_index)];
-      result.x = best.x;
-      result.search_cost = best.cost;
-      u_best.resize(variables.size());
-      for (size_t i = 0; i < variables.size(); ++i) u_best[i] = ToSearch(variables[i], result.x[i]);
-    }
-    result.cost = result.search_cost;
 
-    if (lifetime) {
-      // No cold re-run: every candidate's lifetime run started cold. The
-      // optimum's LifetimeResult is the kept one; should the search report
-      // another evaluation of equal cost, its run is repeated.
-      if (result.best_index >= 0) {
-        OptimizationEvaluation& best = result.evaluations[static_cast<size_t>(result.best_index)];
-        if (!best.lifetime && best.accepted && !result.cancelled) {
-          const OptimizationEvaluation again =
-              Evaluate(deck_json, variables, best.x, u_best, cost, settings, nullptr, best.index, true);
-          if (again.status == RunStatus::Cancelled) result.cancelled = true;
-          else best.lifetime = again.lifetime;
-        }
-        result.lifetime = best.lifetime;
-      }
-      return result;
-    }
+    // Every KPI type with its key, in enum order (the aliases are not listed).
+    constexpr KPIKey kKPIKeys[] = {
+        {KPIType::PURITY, "purity"},
+        {KPIType::RECOVERY, "recovery"},
+        {KPIType::PRODUCTIVITY_MASS, "productivity_mass"},
+        {KPIType::PRODUCTIVITY_VOLUME, "productivity_volume"},
+        {KPIType::ENERGY_CONSUMPTION, "energy_consumption"},
+        {KPIType::PRODUCTION_RATE, "production_rate"},
+        {KPIType::LCOC, "lcoc"},
+        {KPIType::THERMAL_ENERGY, "thermal_energy"},
+        {KPIType::COOLING_DUTY, "cooling_duty"},
+        {KPIType::END_PRESSURE_BOTTOM, "end_pressure_bottom"},
+        {KPIType::END_PRESSURE_TOP, "end_pressure_top"},
+        {KPIType::END_PRESSURE_MIN, "end_pressure_min"},
+        {KPIType::END_PRESSURE_MEAN, "end_pressure_mean"},
+        {KPIType::END_PRESSURE_MAX, "end_pressure_max"},
+        {KPIType::BED_VOLUMES_TREATED, "bed_volumes_treated"},
+        {KPIType::BV10, "bv10"},
+        {KPIType::BV50, "bv50"},
+        {KPIType::CARBON_USE_RATE, "carbon_use_rate"},
+        {KPIType::COST_PER_KG_LIFE, "cost_per_kg_life"},
+        {KPIType::COST_PER_KG_LIFE_UNDISCOUNTED, "cost_per_kg_life_undiscounted"},
+        {KPIType::NET_REMOVAL_EFFICIENCY, "net_removal_efficiency"},
+        {KPIType::NET_REMOVAL_RATE, "net_removal_rate"},
+        {KPIType::NCRC, "ncrc"},
+        {KPIType::NET_REMOVED_KG_LIFE, "net_removed_kg_life"},
+        {KPIType::NET_REMOVAL_EFFICIENCY_LIFE, "net_removal_efficiency_life"},
+        {KPIType::NCRC_LIFE, "ncrc_life"},
+        {KPIType::NCRC_LIFE_UNDISCOUNTED, "ncrc_life_undiscounted"},
+        {KPIType::CONVERSION, "conversion"},
+        {KPIType::SELECTIVITY, "selectivity"},
+        {KPIType::REACTION_YIELD, "reaction_yield"},
+        {KPIType::SPACE_TIME_YIELD, "space_time_yield"},
+        {KPIType::PEAK_TEMPERATURE, "peak_temperature"},
+    };
 
-    if (settings.rerun_cold && !result.cancelled) {
-      result.cold = Evaluate(deck_json, variables, result.x, u_best, cost, settings, nullptr, -1, false);
-      result.rerun_cold = true;
-      result.cost = result.cold.cost;
-      if (result.cold.status == RunStatus::Cancelled) result.cancelled = true;
-      if (settings.on_evaluation) settings.on_evaluation(result.cold);
-    }
-    return result;
+  }  // namespace
+
+  const char* KPITypeKey(KPIType type) {
+    for (const auto& k : kKPIKeys)
+      if (k.type == type) return k.key;
+    return "";
   }
 
-  SimulationParetoResult OptimizeSimulationFront(const std::string& deck_json,
-                                                 const std::vector<OptimizationVariable>& variables,
-                                                 const OptimizationCostFunction& cost,
-                                                 const SimulationOptimizerSettings& settings) {
-    CheckOptimization(deck_json, variables, cost, settings);
-    if (cost.GetObjectives().size() < 2)
-      throw std::invalid_argument("a multi-objective search needs two or more objectives");
-    SimulationParetoResult result;
-    result.objectives = cost.OrderedObjectives();
-    const bool lifetime = IsLifetimeOptimization(cost);
-
-    std::vector<double> lower, upper;
-    for (const auto& v : variables) {
-      lower.push_back(ToSearch(v, v.lower));
-      upper.push_back(ToSearch(v, v.upper));
+  KPIType KPITypeFromKey(std::string_view key) {
+    constexpr std::string_view kLife = "life:";
+    const bool life = key.substr(0, kLife.size()) == kLife;
+    const std::string_view name = life ? key.substr(kLife.size()) : key;
+    if (name == "electrical_energy" && !life) return KPIType::ENERGY_CONSUMPTION;
+    for (const auto& k : kKPIKeys) {
+      if (name != k.key || k.type == KPIType::LCOC) continue;
+      if (life && !IsLifetimeKPIType(k.type))
+        throw std::invalid_argument("'" + std::string(key) + "': '" + std::string(name) + "' is not a lifetime KPI");
+      return k.type;
     }
-    std::unique_ptr<CycleStateCache> cache;
-    if (settings.warm_start && !lifetime)
-      cache = std::make_unique<CycleStateCache>(lower, upper, settings.cache_capacity);
+    std::string run, lifetime, step;
+    for (const auto& k : kKPIKeys) {
+      if (k.type == KPIType::LCOC) continue;
+      std::string& list = IsLifetimeKPIType(k.type) ? lifetime : IsStepKPIType(k.type) ? step : run;
+      list += (list.empty() ? "" : ", ") + std::string(k.key);
+      if (k.type == KPIType::ENERGY_CONSUMPTION) list += ", electrical_energy";
+    }
+    throw std::invalid_argument("unknown KPI '" + std::string(key) + "' (" + run + "; lifetime, also as life:<key>: " +
+                                lifetime + "; for a step[...]: " + step + ")");
+  }
 
-    auto evaluate = [&](const std::vector<double>& u) -> ParetoPoint {
-      const std::vector<double> x = Values(variables, u);
-      OptimizationEvaluation ev = Evaluate(deck_json, variables, x, u, cost, settings, cache.get(),
-                                           static_cast<int>(result.evaluations.size()), lifetime);
-      if (ev.status == RunStatus::Cancelled) result.cancelled = true;
-      if (settings.on_evaluation) settings.on_evaluation(ev);
-      ParetoPoint p;
-      p.ok = ev.accepted && !ev.objectives.empty();
-      for (size_t k = 0; k < result.objectives.size() && p.ok; ++k) {
-        const double v = k < ev.objectives.size() ? ev.objectives[k] : kNaN;
-        if (!std::isfinite(v)) p.ok = false;
-        p.f.push_back(result.objectives[k].direction == ObjectiveDirection::MAXIMIZE ? -v : v);
+  // ---- operating limits ----------------------------------------------------------
+
+  OptimisationLimit OptimisationLimitFromKey(std::string_view key) {
+    for (size_t i = 0; i < std::size(kOptimisationLimitList); ++i)
+      if (key == kOptimisationLimitList[i]) return static_cast<OptimisationLimit>(i);
+    std::string list;
+    for (auto k : kOptimisationLimitList) list += (list.empty() ? "" : ", ") + std::string(k);
+    throw std::invalid_argument("unknown operating limit '" + std::string(key) + "' (" + list + ")");
+  }
+
+  double LimitMeasures::Value(OptimisationLimit kind) const {
+    switch (kind) {
+      case OptimisationLimit::FLUIDISATION: return fluidisation;
+      case OptimisationLimit::MIN_PRESSURE: return min_pressure;
+      case OptimisationLimit::PRESSURE_DROP: return pressure_drop_per_metre;
+      case OptimisationLimit::HEALTHY_CSS:
+        if (std::isnan(healthy) || std::isnan(css)) return kNaN;
+        return healthy > 0.0 && css > 0.0 ? 1.0 : 0.0;
+    }
+    return kNaN;
+  }
+
+  LimitMeasures MeasureLimits(const OperatingLimitsReport& report, bool healthy, bool css_reached) {
+    LimitMeasures m;
+    for (const auto& s : report.steps) {
+      if (std::isfinite(s.max_approach_to_fluidisation) && !(s.max_approach_to_fluidisation <= m.fluidisation))
+        m.fluidisation = s.max_approach_to_fluidisation;
+      if (std::isfinite(s.min_pressure) && !(s.min_pressure >= m.min_pressure)) m.min_pressure = s.min_pressure;
+      if (std::isfinite(s.max_pressure_drop_per_metre) && !(s.max_pressure_drop_per_metre <= m.pressure_drop_per_metre))
+        m.pressure_drop_per_metre = s.max_pressure_drop_per_metre;
+    }
+    m.healthy = healthy ? 1.0 : 0.0;
+    m.css = css_reached ? 1.0 : 0.0;
+    return m;
+  }
+
+  double LimitViolation(const LimitTerm& term, double value) {
+    switch (term.kind) {
+      case OptimisationLimit::FLUIDISATION: return std::max(0.0, value - term.target);
+      case OptimisationLimit::MIN_PRESSURE:
+        return std::max(0.0, term.target - value) / (term.target != 0.0 ? std::abs(term.target) : 1.0);
+      case OptimisationLimit::PRESSURE_DROP:
+        return std::max(0.0, value - term.target) / (term.target != 0.0 ? std::abs(term.target) : 1.0);
+      case OptimisationLimit::HEALTHY_CSS: return std::max(0.0, 1.0 - value);
+    }
+    return 0.0;
+  }
+
+  // ---- GlobalSearch ----------------------------------------------------------------
+  //
+  // dlib::find_min_global is impl::find_max_global with ymult = -1, one
+  // function, no time limit, solver_epsilon 0 and a thread pool of no threads
+  // (each evaluation runs at once). Its loop, one evaluation per Ask/Tell:
+  //   request = search.get_next_x()        (timed: the solver overhead)
+  //   y = ymult * f(x)                     (timed: the evaluation)
+  //   request.set(y)
+  //   then the Monte Carlo sample count follows the two times.
+
+  struct GlobalSearch::Impl {
+    std::unique_ptr<dlib::global_function_search> search;
+    std::vector<bool> log_scale;
+    int max_calls = 0;
+    int calls = 0;
+    std::unique_ptr<dlib::function_evaluation_request> request;
+    std::vector<double> x;  // the asked point, in the variables' scale
+    double overhead_ns = 0.0;
+    double max_overhead_ns = 0.0;
+    dlib::running_stats_decayed<double> eval_time{5};  // functions.size() * 5
+  };
+
+  GlobalSearch::GlobalSearch(const std::vector<double>& lower, const std::vector<double>& upper, int max_calls,
+                             const std::vector<std::vector<double>>& initial_x, const std::vector<double>& initial_y)
+      : impl_(std::make_unique<Impl>()) {
+    if (lower.size() != upper.size())
+      throw std::invalid_argument("GlobalSearch: lower and upper bounds differ in size");
+    if (initial_x.size() != initial_y.size())
+      throw std::invalid_argument("GlobalSearch: initial points and values differ in number");
+    const long n = static_cast<long>(lower.size());
+    dlib::matrix<double, 0, 1> lo(n), hi(n);
+    for (long i = 0; i < n; ++i) {
+      lo(i) = lower[static_cast<size_t>(i)];
+      hi(i) = upper[static_cast<size_t>(i)];
+    }
+    dlib::function_spec spec(lo, hi);
+    impl_->log_scale.assign(static_cast<size_t>(n), false);
+    for (long j = 0; j < n; ++j) {
+      if (!spec.is_integer_variable[j] && spec.lower(j) > 0 && spec.upper(j) / spec.lower(j) >= 1000) {
+        impl_->log_scale[static_cast<size_t>(j)] = true;
+        spec.lower(j) = std::log(spec.lower(j));
+        spec.upper(j) = std::log(spec.upper(j));
       }
-      p.violation = std::isfinite(ev.violation) ? ev.violation : 0.0;
-      if (p.ok && !std::isfinite(ev.violation)) p.ok = false;
-      result.evaluations.push_back(std::move(ev));
-      return p;
-    };
-
-    ParetoSearchSettings search;
-    search.n_init_samples = settings.n_init_samples;
-    search.evaluations = std::max(1, settings.n_init_samples + settings.n_iterations);
-    search.random_seed = settings.random_seed;
-    ParetoSearch pareto(lower, upper, evaluate, search);
-    for (const auto& p : settings.seed_points) {
-      std::vector<double> u(p.size());
-      for (size_t i = 0; i < p.size(); ++i) u[i] = std::clamp(ToSearch(variables[i], p[i]), lower[i], upper[i]);
-      pareto.AddSeedPoint(std::move(u));
     }
-    const std::vector<ParetoPoint> points = pareto.Run([&] { return result.cancelled; });
-    std::vector<size_t> front = NonDominated(points);
-    std::stable_sort(front.begin(), front.end(), [&](size_t a, size_t b) { return points[a].f[0] < points[b].f[0]; });
-    for (size_t i : front) result.front.push_back(static_cast<int>(i));
-
-    if (lifetime) {
-      // Keep the front points' lifetime runs only; no cold re-runs (every
-      // lifetime run started cold).
-      std::vector<bool> on_front(result.evaluations.size(), false);
-      for (int i : result.front) on_front[static_cast<size_t>(i)] = true;
-      for (size_t i = 0; i < result.evaluations.size(); ++i)
-        if (!on_front[i]) result.evaluations[i].lifetime.reset();
-      return result;
+    std::vector<dlib::function_evaluation> initial;
+    for (size_t k = 0; k < initial_x.size(); ++k) {
+      if (initial_x[k].size() != lower.size())
+        throw std::invalid_argument("GlobalSearch: an initial point has the wrong number of values");
+      dlib::matrix<double, 0, 1> x(n);
+      for (long i = 0; i < n; ++i) {
+        const double v = initial_x[k][static_cast<size_t>(i)];
+        x(i) = impl_->log_scale[static_cast<size_t>(i)] ? std::log(v) : v;
+      }
+      const double y = std::isfinite(initial_y[k]) ? initial_y[k] : kOptimisationPenaltyCost;
+      initial.emplace_back(x, -y);  // ymult
     }
+    impl_->search = std::make_unique<dlib::global_function_search>(
+        std::vector<dlib::function_spec>{spec}, std::vector<std::vector<dlib::function_evaluation>>{initial});
+    impl_->search->set_solver_epsilon(0.0);
+    impl_->max_calls = max_calls;
+  }
 
-    if (settings.rerun_front_cold && !result.cancelled) {
-      result.rerun_cold = true;
-      for (int i : result.front) {
-        const auto& ev = result.evaluations[static_cast<size_t>(i)];
-        std::vector<double> u(ev.x.size());
-        for (size_t k = 0; k < u.size(); ++k) u[k] = ToSearch(variables[k], ev.x[k]);
-        OptimizationEvaluation cold = Evaluate(deck_json, variables, ev.x, u, cost, settings, nullptr, -1, false);
-        if (settings.on_evaluation) settings.on_evaluation(cold);
-        const bool stop = cold.status == RunStatus::Cancelled;
-        result.cold.push_back(std::move(cold));
-        if (stop) {
-          result.cancelled = true;
-          break;
-        }
+  GlobalSearch::~GlobalSearch() = default;
+
+  bool GlobalSearch::Done() const { return impl_->calls >= impl_->max_calls; }
+
+  int GlobalSearch::Calls() const { return impl_->calls; }
+
+  const std::vector<double>& GlobalSearch::Ask() {
+    Impl& m = *impl_;
+    if (m.request) return m.x;
+    if (Done()) throw std::logic_error("GlobalSearch: the budget is spent");
+    const auto t0 = std::chrono::steady_clock::now();
+    m.request = std::make_unique<dlib::function_evaluation_request>(m.search->get_next_x());
+    m.overhead_ns = static_cast<double>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count());
+    const dlib::matrix<double, 0, 1> x = m.request->x();
+    m.x.resize(static_cast<size_t>(x.size()));
+    for (long j = 0; j < x.size(); ++j)
+      m.x[static_cast<size_t>(j)] = m.log_scale[static_cast<size_t>(j)] ? std::exp(x(j)) : x(j);
+    return m.x;
+  }
+
+  void GlobalSearch::Tell(double cost, double seconds) {
+    Impl& m = *impl_;
+    if (!m.request) throw std::logic_error("GlobalSearch: Tell without Ask");
+    const double y = -(std::isfinite(cost) ? cost : kOptimisationPenaltyCost);
+    m.request->set(y);
+    m.request.reset();
+    ++m.calls;
+    // The sampling effort, as dlib's loop sets it after every evaluation.
+    m.eval_time.add(seconds * 1e9);
+    const double obj_funct_time = m.eval_time.mean();
+    m.max_overhead_ns = std::max(m.max_overhead_ns, m.overhead_ns);
+    if (m.eval_time.current_n() > 5) {
+      dlib::global_function_search& opt = *m.search;
+      if (obj_funct_time < m.overhead_ns) {
+        const size_t v = static_cast<size_t>(std::floor(opt.get_monte_carlo_upper_bound_sample_num() * 0.8));
+        opt.set_monte_carlo_upper_bound_sample_num(std::max<size_t>(1, v));
+        if (opt.get_monte_carlo_upper_bound_sample_num() == 1) opt.set_pure_random_search_probability(1);
+      } else if (obj_funct_time > 1.5 * m.max_overhead_ns) {
+        const size_t v = static_cast<size_t>(std::ceil(opt.get_monte_carlo_upper_bound_sample_num() * 1.28));
+        opt.set_monte_carlo_upper_bound_sample_num(std::min<size_t>(5000, v));
+        opt.set_pure_random_search_probability(0.02);
       }
     }
-    return result;
+  }
+
+  std::vector<double> GlobalSearch::BestX() const {
+    dlib::matrix<double, 0, 1> x;
+    double y = 0.0;
+    size_t idx = 0;
+    impl_->search->get_best_function_eval(x, y, idx);
+    std::vector<double> out(static_cast<size_t>(x.size()));
+    for (long j = 0; j < x.size(); ++j)
+      out[static_cast<size_t>(j)] = impl_->log_scale[static_cast<size_t>(j)] ? std::exp(x(j)) : x(j);
+    return out;
+  }
+
+  double GlobalSearch::BestCost() const {
+    dlib::matrix<double, 0, 1> x;
+    double y = 0.0;
+    size_t idx = 0;
+    impl_->search->get_best_function_eval(x, y, idx);
+    return -y;
   }
 
 }  // namespace adsim
