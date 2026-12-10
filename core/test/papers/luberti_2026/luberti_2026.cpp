@@ -349,7 +349,7 @@ void BuildDeck(Deck& deck, const Case& c) {
       {"step[PR].top.y[" + XE + "]", "0"},
       // LUBERTI_PE_CSV keeps every cycle so their step-end pressures can be read.
       {"settings.max_cycles_to_keep", std::getenv("LUBERTI_PE_CSV") ? Num(c.max_cycles) : "1"},
-      {"css.method", std::getenv("LUBERTI_CSS_METHOD") ? std::getenv("LUBERTI_CSS_METHOD") : "3"},  // per-component mass balance + state change
+      {"css.method", std::getenv("LUBERTI_CSS_METHOD") ? std::getenv("LUBERTI_CSS_METHOD") : "4"},  // End-of-cycle state
       {"settings.acceleration_method", Num(c.acceleration)},
   });
   if (c.min_cycles > 0) v.emplace_back("css.min_cycles", std::to_string(c.min_cycles));

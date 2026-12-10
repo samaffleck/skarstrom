@@ -347,6 +347,7 @@ namespace adsim {
     step_feed.top_boundary_condition_ = std::move(feed_pressure_out);
 
     ConfigureCycle(1);
+    data.settings.css.method_ = CSSMethod::NONE;  // the deck has no CSS check
 
     SaveExperimentalData("data/ward_2022/Qin=100");
     BindWardData(data.exp_data_);
@@ -485,6 +486,7 @@ namespace adsim {
     step_feed.top_boundary_condition_ = std::move(feed_pressure_out);
 
     ConfigureCycle(1);
+    data.settings.css.method_ = CSSMethod::NONE;  // the deck has no CSS check
 
     SaveExperimentalData("data/ward_2022/Qin=50");
     BindWardData(data.exp_data_);
@@ -624,6 +626,7 @@ namespace adsim {
     step_feed.top_boundary_condition_ = std::move(feed_pressure_out);
 
     ConfigureCycle(1);
+    data.settings.css.method_ = CSSMethod::NONE;  // the deck has no CSS check
 
     SaveExperimentalData("data/ward_2022/Qin=200");
     BindWardData(data.exp_data_);
@@ -741,6 +744,7 @@ namespace adsim {
       step_feed.top_boundary_condition_ = std::move(feed_pressure_out);
 
       ConfigureCycle(1);
+      data.settings.css.method_ = CSSMethod::NONE;  // the deck has no CSS check
 
       CoupledSolver solver{data};
       std::string error{};

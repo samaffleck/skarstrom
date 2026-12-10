@@ -183,12 +183,17 @@ def test_run_results(perez_run):
 
     css = sim.css_history()
     assert [c.cycle for c in css] == [0, 1, 2]
-    # Mass Balance (Per-Component): the balance plus the end-of-cycle state test,
-    # on three consecutive cycles; three cycles are far from CSS.
+    # End-of-cycle state (the deck was saved with the per-component balance and
+    # the state test, and loads as it): the state test on three consecutive
+    # cycles; three cycles are far from CSS.
     assert sim.css.state_tolerance == pytest.approx(2e-5) and sim.css.consecutive_cycles == 3
     assert not any(c.converged for c in css)
     assert all(c.required_cycles == 3 and c.state_tolerance == pytest.approx(2e-5) for c in css)
     assert math.isnan(css[0].state_change) and css[2].state_change > 2e-5
+    assert all(c.method == "End-of-cycle state" for c in css) and sim.get("css.method") == 4
+    assert css[2].error == css[2].state_change and css[2].tolerance == pytest.approx(2e-5)
+    # The per-component balance is recorded as a diagnostic.
+    assert all(math.isfinite(c.balance_error) and c.balance_error >= 0 for c in css)
     # The remaining-distance diagnostic needs at least three decaying state
     # changes; three cycles give two.
     assert not any(c.distance_estimated for c in css)
