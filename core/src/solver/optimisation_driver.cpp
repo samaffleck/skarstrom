@@ -75,8 +75,7 @@ namespace adsim {
     }
 
     // One candidate in progress: an ordinary chunked run (warm-started from
-    // the cache when there is one), or a lifetime run, or both (a lifetime
-    // candidate held to operating limits: the ordinary run measures them).
+    // the cache when there is one), or a lifetime run.
     struct Candidate {
       enum class Stage { Ordinary, Lifetime, Done };
       enum class Purpose { Search, Again, Cold };
@@ -159,9 +158,7 @@ namespace adsim {
         c.seconds += Seconds(t0);
         return;
       }
-      // A lifetime candidate runs an ordinary run first only to measure the
-      // operating limits.
-      if (as_lifetime && cost.GetLimits().empty()) StartLifetime(c);
+      if (as_lifetime) StartLifetime(c);
       else StartOrdinary(c);
       c.seconds += Seconds(t0);
     }
@@ -241,30 +238,6 @@ namespace adsim {
       ev.health_warnings = r.health_warnings;
       if (r.Ok()) ev.measures = MeasureLimits(sim.OperatingLimits(-1), r.healthy, r.css_reached);
 
-      if (c.lifetime) {
-        // The run measured the operating limits of a lifetime candidate.
-        if (r.Ok()) {
-          c.sim = std::make_unique<Simulation>();
-          try {
-            SetUpCandidate(*c.sim, deck, variables, ev.x, settings);
-          } catch (const std::exception& e) {
-            ev.status = RunStatus::Failed;
-            ev.message = e.what();
-            c.stage = Candidate::Stage::Done;
-            return;
-          }
-          ev.wall_time_s = r.wall_time_s;
-          StartLifetime(c);
-          return;
-        }
-        ev.status = r.status;
-        ev.message = "the run that measures the operating limits stopped: " + r.message;
-        ev.wall_time_s = r.wall_time_s;
-        ev.cycles_run = r.cycles_run;
-        c.stage = Candidate::Stage::Done;
-        return;
-      }
-
       ev.status = r.status;
       ev.message = r.message;
       ev.css_reached = r.css_reached;
@@ -312,8 +285,14 @@ namespace adsim {
       ev.css_reached = !r.epochs.empty();
       for (const auto& e : r.epochs) ev.css_reached = ev.css_reached && e.css_reached;
       ev.cycles_run = r.css_cycles;
-      ev.wall_time_s += r.wall_time_s;
+      ev.wall_time_s = r.wall_time_s;
       ev.lifetime = result;
+      // The operating limits, run health and CSS of the first CSS solve (the
+      // fresh sorbent), as the per-cycle KPIs are the first epoch's.
+      if (r.first_solve_limits.cycle >= 0) {
+        ev.health_warnings = r.first_solve_health;
+        ev.measures = MeasureLimits(r.first_solve_limits, r.first_solve_health.empty(), r.first_solve_css);
+      }
       ev.accepted = r.Ok() && (!settings.require_css || ev.css_reached);
       if (r.Ok() && settings.require_css && !ev.css_reached)
         ev.message = "a CSS solve of the lifetime run did not reach cyclic steady state";
@@ -357,10 +336,6 @@ namespace adsim {
       if (c.stage == Candidate::Stage::Ordinary) {
         c.sim->Stop();
         FinishOrdinary(c);
-        if (c.stage != Candidate::Stage::Done) {  // a lifetime candidate's measuring run
-          c.life.reset();
-          c.stage = Candidate::Stage::Done;
-        }
       } else if (c.stage == Candidate::Stage::Lifetime) {
         c.life->Stop();
         FinishLifetime(c);
@@ -633,10 +608,10 @@ namespace adsim {
       m.lower.push_back(ToSearch(v, v.lower));
       m.upper.push_back(ToSearch(v, v.upper));
     }
-    // Lifetime candidates start cold; one held to operating limits measures
-    // them with an ordinary run, which the cache warm-starts.
+    // Lifetime candidates start cold (the lifetime driver warm-starts its
+    // own CSS solves).
     m.cache.reset();
-    if (m.settings.warm_start && (!m.lifetime || !m.cost.GetLimits().empty()))
+    if (m.settings.warm_start && !m.lifetime)
       m.cache = std::make_unique<CycleStateCache>(m.lower, m.upper, m.settings.cache_capacity);
     m.search.reset();
     m.pareto.reset();

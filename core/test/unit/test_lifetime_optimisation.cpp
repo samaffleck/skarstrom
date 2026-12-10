@@ -301,6 +301,33 @@ TEST(LifetimeOptimisation, LifetimeObjectiveRunsLifetimes) {
   EXPECT_EQ(life.replacements.size(), static_cast<size_t>(std::ceil(1.0 / r.x[0]) - 1.0));
 }
 
+// Operating limits of a lifetime candidate are measured on its lifetime
+// run's first CSS solve (the fresh sorbent), as its per-cycle KPIs are the
+// first epoch's; no extra run is made.
+TEST(LifetimeOptimisation, LimitsAreTheFirstSolves) {
+  OptimizationCostFunction cost = LifetimeCost();
+  cost.AddLimit(OptimisationLimit::MIN_PRESSURE, 1e9, 2.0);  // always violated
+  cost.AddLimit(OptimisationLimit::HEALTHY_CSS, 0.0, 3.0);
+  const SimulationOptimizationResult r =
+      OptimizeSimulation(Deck(), {{"cost.adsorbent_replacement_years", 0.25, 1.0}}, cost, Small(1));
+  ASSERT_EQ(r.evaluations.size(), 1u);
+  const OptimizationEvaluation& e = r.evaluations.front();
+  ASSERT_TRUE(e.accepted) << e.message;
+  ASSERT_TRUE(r.lifetime);
+  const LifetimeResult& life = *r.lifetime;
+  EXPECT_GE(life.first_solve_limits.cycle, 0);
+  EXPECT_TRUE(life.first_solve_css);
+  const LimitMeasures m = MeasureLimits(life.first_solve_limits, life.first_solve_health.empty(), true);
+  EXPECT_EQ(e.measures.min_pressure, m.min_pressure);
+  EXPECT_EQ(e.measures.pressure_drop_per_metre, m.pressure_drop_per_metre);
+  EXPECT_EQ(e.measures.css, 1.0);
+  EXPECT_EQ(e.cycles_run, life.css_cycles);  // the lifetime run only
+  const double healthy_css = m.Value(OptimisationLimit::HEALTHY_CSS);
+  EXPECT_DOUBLE_EQ(e.cost, life.kpis.at("cost_per_kg_life") + 2.0 * (1e9 - m.min_pressure) / 1e9 +
+                               3.0 * (1.0 - healthy_css));
+  EXPECT_FALSE(e.feasible);
+}
+
 // An undefined lifetime KPI (the lifetime NCRC without the emission factors
 // the priced adsorbent needs) scores like any undefined KPI: the penalty cost
 // and NaN objective values; the run itself completed.

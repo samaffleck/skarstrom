@@ -228,6 +228,14 @@ namespace adsim {
     // Solves that stopped at the deck's number of cycles before the CSS, and
     // the run-health warnings of the solves (once per check).
     std::vector<std::string> notes;
+    // The first CSS solve (the fresh sorbent: the first epoch's start, whose
+    // KPIs are epochs[0].kpis): its operating limits (Simulation::
+    // OperatingLimits of its last cycle), its run-health warnings and whether
+    // it reached the CSS. An optimiser holds a lifetime candidate to its
+    // operating limits with these. Empty until that solve finishes.
+    OperatingLimitsReport first_solve_limits;
+    std::vector<RunHealthWarning> first_solve_health;
+    bool first_solve_css = false;
 
     bool Ok() const { return status == RunStatus::Completed; }
   };

@@ -256,7 +256,7 @@ best = result.evaluations[result.best_index]
 best["feasible"], best["limits"], best["run_health"]
 ```
 
-Every evaluation reports its measures (`limits`: `fluidisation`, `min_pressure`, `pressure_drop`, `healthy`, `css`), the codes of its run-health warnings (`run_health`) and `feasible` (the run was accepted and every constraint and limit holds), whether or not the problem has limits. The KPIs of every tracked component are reported, not only those of the terms. With lifetime objectives, a candidate held to limits also makes one ordinary run to CSS (warm-started from the nearest earlier candidate) that gives the measures; without limits nothing changes.
+Every evaluation reports its measures (`limits`: `fluidisation`, `min_pressure`, `pressure_drop`, `healthy`, `css`), the codes of its run-health warnings (`run_health`) and `feasible` (the run was accepted and every constraint and limit holds), whether or not the problem has limits. The KPIs of every tracked component are reported, not only those of the terms. With lifetime objectives, the measures, the run health and the CSS verdict are those of the lifetime run's first CSS solve (the fresh sorbent), as its per-cycle KPIs are the first epoch's; no extra run is made (`LifetimeResult.first_solve_limits` in C++).
 
 **The problem as JSON.** The same problem can be given as one JSON object, which every front end runs through the same engine driver, so a problem set up in the web workspace gives the same result in Python and on the command line:
 

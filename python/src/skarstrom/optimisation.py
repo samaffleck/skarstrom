@@ -497,8 +497,9 @@ def optimise(
     ``fluidisation``, ``min_pressure``, ``pressure_drop``, ``healthy_css``),
     each a penalty on the cost like a constraint. Every evaluation reports
     its measures (``limits``), its run-health codes (``run_health``) and
-    whether it is ``feasible``. With lifetime objectives, a candidate held to
-    limits also runs once to CSS (warm-started) to measure them.
+    whether it is ``feasible``. With lifetime objectives they are measured on
+    the lifetime run's first CSS solve (the fresh sorbent), as its per-cycle
+    KPIs are.
     """
     paths, var_list, objs, cons, options, assign_text = _prepare(
         sim, variables, objectives, constraints, settings, assign, seeds,

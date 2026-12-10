@@ -828,11 +828,10 @@ namespace adsim {
   // value is the reported one (no cold re-run), and the optimum's
   // LifetimeResult is kept. cost.adsorbent_replacement_years (the interval
   // rule) and lifetime.capacity_threshold (the threshold rule) may then be
-  // decision variables. Without lifetime terms nothing changes. A lifetime
-  // candidate held to operating limits (OptimizationCostFunction::AddLimit)
-  // also makes one ordinary run of its deck, warm-started from the cache, to
-  // measure them (its RunResult health and CSS verdicts too); the candidate
-  // fails when that run does.
+  // decision variables. Without lifetime terms nothing changes. The
+  // operating-limit measures, run health and CSS verdict of a lifetime
+  // candidate are those of its first CSS solve (the fresh sorbent, as for
+  // its per-cycle KPIs; LifetimeResult::first_solve_limits).
   bool IsLifetimeOptimization(const OptimizationCostFunction& cost);
 
   struct OptimizationEvaluation {
