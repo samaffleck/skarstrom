@@ -215,6 +215,90 @@ skarstrom optimise Illustrative_DAC_TVSA_Degradation --set cost.plant_life_years
 
 In C++, `OptimizeSimulation` and `OptimizeSimulationFront` switch to lifetime runs when `IsLifetimeOptimization(cost)` is true; `SimulationOptimizerSettings::lifetime` holds the run options, and `SimulationOptimizationResult::lifetime` (and `OptimizationEvaluation::lifetime`) the kept `LifetimeResult`.
 
+### Operating limits and the optimisation problem
+
+!!! note "New in 0.21"
+    `opt.limit` and `limits=` of `opt.optimise` and `opt.pareto`, `skarstrom optimise --limit` and `--problem`,
+    `opt.optimise_problem` and `opt.problem_manifest`, the `feasible`, `limits` and `run_health` entries of
+    an evaluation, `OptimisationRun` and `ParseOptimisationProblem` in C++
+    (`adsim/solver/optimisation_driver.h`), the reaction KPIs (`conversion`, `selectivity`,
+    `reaction_yield`, `space_time_yield`, `peak_temperature`) as objectives and constraints, and
+    `max_pressure_drop_per_metre` in `sim.operating_limits()`.
+
+A cycle that meets its purity and recovery can still be one you cannot run: the bed lifts, the vacuum pump cannot reach the pressure, or the run did not settle. `limits=` holds every candidate to such operating limits, as penalties on the cost like a constraint:
+
+| Limit | Measure (last logged cycle) | Bound | Violation |
+|---|---|---|---|
+| `fluidisation` | The largest approach to fluidisation over the steps ([Operating-limit warnings](wall-design.md#operating-limit-warnings)) | ≤ target | as it is |
+| `min_pressure` | The lowest bed pressure over the steps [Pa] | ≥ target | relative to the target |
+| `pressure_drop` | The largest bed pressure drop per metre over the logged times of the steps, \(\lvert P(z_\text{last}) - P(z_\text{first})\rvert / (z_\text{last} - z_\text{first})\) between the end cells of the column [Pa/m] | ≤ target | relative to the target |
+| `healthy_css` | 1 when the [run-health checks](run-health.md) passed and the run reached its cyclic steady state, else 0 | ≥ 1 | as it is |
+
+The pressure limits count the violation as a fraction of the target, so the penalty does not depend on the unit: a run 2 kPa under a 10 kPa floor violates it by 0.2. A limit whose measure is undefined (a failed run) makes the candidate cost 10¹⁰, as an undefined KPI does. With `opt.pareto`, the limits join the feasibility rule.
+
+<!-- long: three runs of the VSA deck -->
+```python
+import skarstrom
+from skarstrom import optimisation as opt
+from skarstrom import ureg as u
+
+result = opt.optimise(
+    skarstrom.examples.Perez2019_A.load(),
+    {"step[Feed].time": (60, 150)},
+    objectives=[opt.maximise("CarbonDioxide", "recovery")],
+    constraints=[opt.at_least("CarbonDioxide", "purity", 0.9, penalty=10)],
+    limits=[opt.limit("fluidisation", 1.0, penalty=10),
+            opt.limit("min_pressure", 10 * u.kPa, penalty=10),
+            opt.limit("pressure_drop", 10e3, penalty=10),     # Pa/m
+            opt.limit("healthy_css", penalty=5)],
+    evaluations=3, cycles=3,
+)
+best = result.evaluations[result.best_index]
+best["feasible"], best["limits"], best["run_health"]
+```
+
+Every evaluation reports its measures (`limits`: `fluidisation`, `min_pressure`, `pressure_drop`, `healthy`, `css`), the codes of its run-health warnings (`run_health`) and `feasible` (the run was accepted and every constraint and limit holds), whether or not the problem has limits. The KPIs of every tracked component are reported, not only those of the terms. With lifetime objectives, the measures, the run health and the CSS verdict are those of the lifetime run's first CSS solve (the fresh sorbent), as its per-cycle KPIs are the first epoch's; no extra run is made (`LifetimeResult.first_solve_limits` in C++).
+
+**The problem as JSON.** The same problem can be given as one JSON object, which every front end runs through the same engine driver, so a problem set up in the web workspace gives the same result in Python and on the command line:
+
+```python
+import skarstrom
+from skarstrom import optimisation as opt
+
+sim = skarstrom.examples.Illustrative_TSA_13X.load()
+problem = {
+    "variables": [{"path": "step[1].time", "lower": 1500, "upper": 2500}],
+    "objectives": [{"component": "CarbonDioxide", "metric": "recovery", "direction": "max"}],
+    "constraints": [{"component": "CarbonDioxide", "metric": "purity", "sense": ">=", "target": 0.9,
+                     "penalty": 10}],
+    "limits": [{"kind": "healthy_css", "penalty": 5}],
+    "options": {"method": "maxlipo", "evaluations": 2, "init_samples": 2, "warm_start": True,
+                "rerun_cold": False, "cycles": 2, "settings": {"layer[1].cells": 6}},
+}
+result = opt.optimise_problem(sim, problem)       # the result as a dict
+result["status"], result["x"], result["cost"]
+row = result["evaluations"][0]                    # one row per candidate
+row["kpis"]["CarbonDioxide"]["purity"], row["limits"], row["feasible"]
+opt.problem_manifest()["sections"]["options"]     # every field, its type, default and unit
+```
+
+A metric is a KPI key (`purity`, `energy_consumption`, `cost_per_kg_life` or `life:cost_per_kg_life`, `end_pressure_bottom` for a `step[...]` component). The options are `method` (`maxlipo`, or `pareto` for a front), `evaluations`, `init_samples`, `seed` (the pareto method's; the MaxLIPO search is deterministic), `warm_start`, `rerun_cold`, `rerun_front_cold`, `require_css`, `cycles`, `cache_capacity`, `settings`, `assign`, `seed_points` and `lifetime`. `skarstrom optimise deck.json --problem problem.json` runs a problem file and prints the result JSON; `--limit KIND=TARGET[:PENALTY]` adds a limit to an ordinary `skarstrom optimise`.
+
+**Chunked runs.** In C++, `OptimisationRun` (`adsim/solver/optimisation_driver.h`) runs the optimisation in chunks, as `Simulation::Start` / `Advance` / `Stop` runs one simulation, so a host that must yield (a browser worker) calls `Advance(ms)` and reads `Evaluations()` between chunks. `OptimizeSimulation`, `OptimizeSimulationFront`, `opt.optimise`, `opt.pareto` and `skarstrom optimise` are this driver run to its end: the same candidates, warm starts and result, whatever the chunk length.
+
+<!-- no-run: C++ -->
+```cpp
+#include "adsim/solver/optimisation_driver.h"
+
+adsim::OptimisationRun run(deck_json, adsim::ParseOptimisationProblem(problem_json));
+if (!run.Start()) std::cerr << run.Message() << "\n";      // the set-up checks
+size_t shown = 0;
+while (run.Advance(100) == adsim::RunStatus::Running)
+  for (; shown < run.Evaluations().size(); ++shown)
+    std::cout << adsim::OptimisationEvaluationJson(run.Evaluations()[shown], run) << "\n";
+std::cout << adsim::OptimisationResultJson(run) << "\n";
+```
+
 ### Multi-objective optimisation with NSGA-II
 
 An evolutionary method needs many more runs, but it parallelises well and gives a dense front. `examples/optimise_nsga2.py` does this with [pymoo](https://pymoo.org)'s NSGA-II (`pip install pymoo`): two decision variables (feed time and evacuation pressure of `Perez2019_A`), two objectives (CO₂ purity and recovery at cyclic steady state), and every generation's candidates run in parallel processes. The core of it:

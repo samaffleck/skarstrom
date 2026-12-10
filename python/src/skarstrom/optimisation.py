@@ -78,6 +78,8 @@ __all__ = [
     "LIFETIME_KPIS",
     "Bounds",
     "Constraint",
+    "LIMITS",
+    "Limit",
     "Objective",
     "OptimisationResult",
     "ParetoResult",
@@ -85,10 +87,13 @@ __all__ = [
     "at_least",
     "at_most",
     "bounds",
+    "limit",
     "maximise",
     "minimise",
     "optimise",
+    "optimise_problem",
     "pareto",
+    "problem_manifest",
     "run_warm",
 ]
 
@@ -96,8 +101,12 @@ __all__ = [
 LIFETIME_KPIS = ("cost_per_kg_life", "cost_per_kg_life_undiscounted", "net_removed_kg_life",
                  "net_removal_efficiency_life", "ncrc_life", "ncrc_life_undiscounted")
 KPIS = ("purity", "recovery", "productivity_mass", "productivity_volume", "energy_consumption",
-        "electrical_energy", "production_rate", "thermal_energy", "cooling_duty", "net_removal_efficiency",
-        "net_removal_rate", "ncrc") + LIFETIME_KPIS
+        "electrical_energy", "production_rate", "thermal_energy", "cooling_duty", "bed_volumes_treated", "bv10",
+        "bv50", "carbon_use_rate", "net_removal_efficiency", "net_removal_rate", "ncrc", "conversion",
+        "selectivity", "reaction_yield", "space_time_yield", "peak_temperature") + LIFETIME_KPIS
+# The operating limits a candidate can be held to (Limit): the measure, its sense and unit.
+LIMITS = {"fluidisation": ("<=", ""), "min_pressure": (">=", "Pa"), "pressure_drop": ("<=", "Pa/m"),
+          "healthy_css": (">=", "")}
 # The lifetime options: run options (as Simulation.run_lifetime) and deck settings (lifetime.<key>).
 _LIFETIME_RUN_OPTIONS = ("replacement", "integrator", "fixed_cycles", "reuse_lives", "max_epochs")
 _LIFETIME_SETTINGS = ("max_activity_change", "capacity_threshold", "max_epoch_years")
@@ -136,6 +145,36 @@ class Constraint:
     sense: str  # ">=" or "<="
     target: float
     penalty: float = 1.0
+
+
+@dataclass(frozen=True)
+class Limit:
+    """One operating limit: ``penalty * violation`` is added to the cost.
+
+    ``kind`` is one of :data:`LIMITS`: ``fluidisation`` (the largest approach
+    to fluidisation over the steps <= ``target``), ``min_pressure`` (the
+    lowest bed pressure >= ``target``, Pa), ``pressure_drop`` (the largest
+    bed pressure drop per metre <= ``target``, Pa/m) or ``healthy_css`` (the
+    run-health checks passed and the run reached CSS; ``target`` is not
+    used). The pressure limits count the violation as a fraction of the
+    target, so ``penalty`` does not depend on the unit.
+    """
+
+    kind: str
+    target: float = 1.0
+    penalty: float = 1.0
+
+    def __post_init__(self) -> None:
+        if self.kind not in LIMITS:
+            raise ValueError(f"unknown operating limit {self.kind!r} ({', '.join(LIMITS)})")
+
+
+def limit(kind: str, target: Any = 1.0, penalty: float = 1.0) -> Limit:
+    """``Limit(kind, target, penalty)``: an operating limit. ``target`` is in
+    SI units (Pa, Pa/m) or a pint Quantity."""
+    if units.is_quantity(target):
+        target = float(target.to_base_units().magnitude)
+    return Limit(kind, float(target), float(penalty))
 
 
 @dataclass(frozen=True)
@@ -340,7 +379,7 @@ def _bound(sim: "Simulation", path: str, value: Any) -> float:
 def _prepare(sim: "Simulation", variables: Mapping[str, Any], objectives: Sequence[Objective],
              constraints: Sequence[Constraint], settings: Optional[Mapping[str, Any]],
              assign: Optional[Mapping[str, Any]], seeds: Optional[Sequence[Any]], options: Dict[str, Any],
-             lifetime: Optional[Mapping[str, Any]] = None):
+             lifetime: Optional[Mapping[str, Any]] = None, limits: Sequence[Limit] = ()):
     """The arguments of _core.optimise / optimise_front."""
     if not variables:
         raise ValueError("an optimisation needs at least one variable")
@@ -386,6 +425,8 @@ def _prepare(sim: "Simulation", variables: Mapping[str, Any], objectives: Sequen
     options["settings"] = {path: _setting_text(value) for path, value in settings.items()}
     options["assign"] = assign_text
     options["seeds"] = seed_list
+    options["limits"] = [{"kind": lim.kind, "target": float(lim.target), "penalty": float(lim.penalty)}
+                         for lim in limits]
     objs = [{"component": o.component, "kpi": o.kpi, "direction": o.direction, "weight": o.weight} for o in objectives]
     cons = [{"component": c.component, "kpi": c.kpi, "sense": c.sense, "target": c.target, "penalty": c.penalty}
             for c in constraints]
@@ -409,6 +450,7 @@ def optimise(
     assign: Optional[Mapping[str, Any]] = None,
     seeds: Optional[Sequence[Any]] = None,
     lifetime: Optional[Mapping[str, Any]] = None,
+    limits: Sequence[Limit] = (),
 ) -> OptimisationResult:
     """Minimise the cost of ``objectives`` and ``constraints`` over ``variables``.
 
@@ -450,12 +492,20 @@ def optimise(
     (interval rule) and ``lifetime.capacity_threshold`` (threshold rule) can
     then be decision variables. A lifetime run is tens of CSS solves: keep
     ``evaluations`` small.
+
+    ``limits`` holds a candidate to operating limits (:func:`limit`:
+    ``fluidisation``, ``min_pressure``, ``pressure_drop``, ``healthy_css``),
+    each a penalty on the cost like a constraint. Every evaluation reports
+    its measures (``limits``), its run-health codes (``run_health``) and
+    whether it is ``feasible``. With lifetime objectives they are measured on
+    the lifetime run's first CSS solve (the fresh sorbent), as its per-cycle
+    KPIs are.
     """
     paths, var_list, objs, cons, options, assign_text = _prepare(
         sim, variables, objectives, constraints, settings, assign, seeds,
         {"evaluations": int(evaluations), "init_samples": int(init_samples), "warm_start": bool(warm_start),
          "rerun_cold": bool(rerun_cold), "require_css": bool(require_css), "cycles": cycles,
-         "cache_capacity": int(cache_capacity)}, lifetime)
+         "cache_capacity": int(cache_capacity)}, lifetime, limits)
     raw = _core.optimise(sim.to_json(), var_list, objs, cons, options, progress)
     return OptimisationResult(paths, raw, assign_text, sim._sim.positions)
 
@@ -574,6 +624,7 @@ def pareto(
     assign: Optional[Mapping[str, Any]] = None,
     random_seed: int = 1,
     lifetime: Optional[Mapping[str, Any]] = None,
+    limits: Sequence[Limit] = (),
 ) -> ParetoResult:
     """Search ``variables`` for the trade-off between two or more ``objectives``.
 
@@ -593,6 +644,7 @@ def pareto(
     values. ``random_seed`` fixes the weights and the start design. The other
     arguments are those of :func:`optimise`, ``lifetime`` included (lifetime
     objectives: no cold re-runs; each front point keeps its lifetime run).
+    ``limits`` (:func:`limit`) join the feasibility rule, as constraints do.
     """
     if len(objectives) < 2:
         raise ValueError("a multi-objective search needs two or more objectives (use optimise for one)")
@@ -600,6 +652,36 @@ def pareto(
         sim, variables, objectives, constraints, settings, assign, seeds,
         {"evaluations": int(evaluations), "init_samples": int(init_samples), "warm_start": bool(warm_start),
          "rerun_cold": bool(rerun_cold), "require_css": bool(require_css), "cycles": cycles,
-         "cache_capacity": int(cache_capacity), "random_seed": int(random_seed)}, lifetime)
+         "cache_capacity": int(cache_capacity), "random_seed": int(random_seed)}, lifetime, limits)
     raw = _core.optimise_front(sim.to_json(), var_list, objs, cons, options, progress)
     return ParetoResult(paths, objectives, raw, assign_text, sim._sim.positions)
+
+
+def optimise_problem(sim: "Simulation", problem: Any,
+                     progress: Optional[Callable[[Dict[str, Any]], Any]] = None) -> Dict[str, Any]:
+    """Run an optimisation problem given as JSON (text or a dict) on ``sim``.
+
+    The problem has ``variables``, ``objectives``, ``constraints``,
+    ``limits`` and ``options`` (method ``maxlipo`` or ``pareto``, budget,
+    seed, warm start, ...); :func:`problem_manifest` lists every field. The
+    engine's driver runs it, as every front end does, so the same problem
+    gives the same result anywhere. Returns the result as a dict: ``status``,
+    ``evaluations`` (one row per candidate: values, KPIs of every tracked
+    component, operating-limit measures, run health, cost, ``feasible``) and
+    the optimum (``x``, ``cost``, ``search_cost``, ``best_index``, ``cold``)
+    or the front (``front``, ``objectives``, ``cold``). ``progress(row)`` is
+    called with each row as it finishes. ``sim`` is not changed. Ctrl-C
+    stops the search.
+    """
+    import json
+
+    text = problem if isinstance(problem, str) else json.dumps(problem)
+    callback = None if progress is None else (lambda row: progress(json.loads(row)))
+    return json.loads(_core.optimise_problem(sim.to_json(), text, callback))
+
+
+def problem_manifest() -> Dict[str, Any]:
+    """The fields of an optimisation problem (:func:`optimise_problem`): sections, metrics, limits, methods."""
+    import json
+
+    return json.loads(_core.optimisation_problem_manifest())

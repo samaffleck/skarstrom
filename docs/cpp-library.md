@@ -17,6 +17,7 @@ The engine is the static library `adsim` (CMake target `Adsim::adsim`), written 
 | `adsim/solver/coupled_solver.h` | `CoupledSolver` (blocking cycle loop) and `CoupledSolverChuncked` (time-sliced, for single-threaded hosts). |
 | `adsim/solver/kpis.h`, `adsim/solver/kpi_config.h` | KPI calculation and the deck's KPI configuration. |
 | `adsim/solver/optimisation.h`, `adsim/solver/parameterisation.h` | dlib-based optimiser and the parameter-fitting helpers. |
+| `adsim/solver/optimisation_driver.h` | The optimisation of a deck in chunks (`OptimisationRun`: `Start` / `Advance` / `Stop`), the optimisation problem as JSON and the progress rows. *New in 0.21.* |
 | `adsim/version.h` | Generated version macros (`ADSIM_VERSION_STRING`, `adsim::kVersionString`). |
 
 ```cpp

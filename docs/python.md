@@ -577,6 +577,8 @@ The cost is minimised: `+weight × KPI` for each `minimise` term, `-weight × KP
 
 **Lifetime objectives.** *New in 0.20.* A lifetime KPI (`cost_per_kg_life`, `ncrc_life`, ...; `opt.LIFETIME_KPIS`) as an objective or constraint makes every candidate a lifetime run, cold at its start; per-cycle terms then read the first epoch (the fresh sorbent), and `result.lifetime` is the optimum's `LifetimeResult`. `lifetime={"replacement": ..., "max_activity_change": ...}` sets the run options, and `cost.adsorbent_replacement_years` and `lifetime.capacity_threshold` can be decision variables. Each evaluation is tens of CSS solves. See [Lifetime objectives](parameterisation.md#lifetime-objectives).
 
+**Operating limits and problem files.** *New in 0.21.* `limits=[opt.limit("fluidisation", 1.0, penalty=10), opt.limit("min_pressure", 1e4), opt.limit("pressure_drop", 1e4), opt.limit("healthy_css")]` holds every candidate to operating limits, and every evaluation reports its measures (`limits`), its run-health codes (`run_health`) and whether it is `feasible`. `opt.optimise_problem(sim, problem)` runs a whole problem given as JSON (`opt.problem_manifest()` lists its fields), the form the web workspace uses. See [Operating limits and the optimisation problem](parameterisation.md#operating-limits-and-the-optimisation-problem); `skarstrom optimise --limit KIND=TARGET[:PENALTY]` and `--problem FILE` are the command-line forms.
+
 For a loop of your own (SciPy, Optuna, a front end that proposes one candidate at a time), keep a `StateCache` and run each candidate through `run_warm`:
 
 ```python
@@ -586,7 +588,7 @@ run, info = opt.run_warm(cand, cache, [90, 150])   # from the nearest cached sta
 info["warm"], info["distance"], info["note"]
 ```
 
-In C++ the same pieces are `CycleStateCache` and `RunWithStateCache` (`adsim/solver/state_cache.h`) and `OptimizeSimulation` (`adsim/solver/optimisation.h`).
+In C++ the same pieces are `CycleStateCache` and `RunWithStateCache` (`adsim/solver/state_cache.h`), `OptimizeSimulation` (`adsim/solver/optimisation.h`) and its chunked form `OptimisationRun` (`adsim/solver/optimisation_driver.h`, *New in 0.21*).
 
 ## Calibration
 

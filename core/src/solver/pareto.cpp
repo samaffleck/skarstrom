@@ -84,27 +84,30 @@ namespace adsim {
       if (!(x[i] >= lower_[i] && x[i] <= upper_[i]))
         throw std::invalid_argument("ParetoSearch: a seed point is outside the bounds");
     seeds_.push_back(std::move(x));
+    design_ready_ = false;
   }
 
   std::vector<ParetoPoint> ParetoSearch::Run(const std::function<bool()>& stop) {
     std::vector<ParetoPoint> done;
-    const int budget = std::max(0, settings_.evaluations);
-    auto Evaluate = [&](const std::vector<double>& x) -> bool {
-      if (static_cast<int>(done.size()) >= budget) return false;
-      if (stop && stop()) return false;
+    std::vector<double> x;
+    while (Next(done, x)) {
+      if (stop && stop()) break;
       ParetoPoint p = evaluate_(x);
       p.x = x;
       done.push_back(std::move(p));
-      return true;
-    };
+    }
+    return done;
+  }
 
-    for (const auto& x : seeds_)
-      if (!Evaluate(x)) return done;
-
+  const std::vector<std::vector<double>>& ParetoSearch::StartDesign() {
+    if (design_ready_) return design_;
+    design_ready_ = true;
+    design_.clear();
     // A Latin hypercube over the box.
+    const int budget = std::max(0, settings_.evaluations);
     std::mt19937_64 rng(settings_.random_seed);
     const size_t dims = lower_.size();
-    const int n = std::max(0, std::min(settings_.n_init_samples, budget - static_cast<int>(done.size())));
+    const int n = std::max(0, std::min(settings_.n_init_samples, budget - static_cast<int>(seeds_.size())));
     std::vector<std::vector<size_t>> strata(dims);
     for (size_t d = 0; d < dims; ++d) {
       strata[d].resize(static_cast<size_t>(n));
@@ -118,12 +121,27 @@ namespace adsim {
         const double u = (static_cast<double>(strata[d][static_cast<size_t>(i)]) + Uniform(rng)) / n;
         x[d] = lower_[d] + u * (upper_[d] - lower_[d]);
       }
-      if (!Evaluate(x)) return done;
+      design_.push_back(std::move(x));
     }
+    return design_;
+  }
 
-    for (int iteration = 0; static_cast<int>(done.size()) < budget; ++iteration)
-      if (!Evaluate(NextPoint(done, iteration))) break;
-    return done;
+  bool ParetoSearch::Next(const std::vector<ParetoPoint>& done, std::vector<double>& x) {
+    const int budget = std::max(0, settings_.evaluations);
+    if (static_cast<int>(done.size()) >= budget) return false;
+    size_t k = done.size();
+    if (k < seeds_.size()) {
+      x = seeds_[k];
+      return true;
+    }
+    k -= seeds_.size();
+    const auto& design = StartDesign();
+    if (k < design.size()) {
+      x = design[k];
+      return true;
+    }
+    x = NextPoint(done, static_cast<int>(k - design.size()));
+    return true;
   }
 
   std::vector<double> ParetoSearch::NextPoint(const std::vector<ParetoPoint>& done, int iteration) {

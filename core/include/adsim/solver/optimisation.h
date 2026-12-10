@@ -77,6 +77,13 @@ namespace adsim {
     NET_REMOVAL_EFFICIENCY_LIFE,
     NCRC_LIFE,
     NCRC_LIFE_UNDISCOUNTED,
+    // Reaction KPIs (KPIRecord; NaN on a deck without reactions and on the
+    // records of components the reaction KPI configuration does not name).
+    CONVERSION,
+    SELECTIVITY,
+    REACTION_YIELD,
+    SPACE_TIME_YIELD,
+    PEAK_TEMPERATURE,
     // Aliases last: an enumerator after them would take the alias's value + 1.
     ELECTRICAL_ENERGY = ENERGY_CONSUMPTION
   };
@@ -108,8 +115,22 @@ namespace adsim {
     "Lifetime net removal",
     "Lifetime net removal efficiency",
     "Lifetime net removal cost",
-    "Lifetime net removal cost (undiscounted)"
+    "Lifetime net removal cost (undiscounted)",
+    "Conversion",
+    "Selectivity",
+    "Reaction yield",
+    "Space-time yield",
+    "Peak temperature"
   };
+
+  // The key of a KPI type as the KPI records and the manifests name it
+  // ("purity", "energy_consumption", "cost_per_kg_life",
+  // "end_pressure_bottom", ...).
+  const char* KPITypeKey(KPIType type);
+  // The KPI type of a key: a KPITypeKey, "electrical_energy" (the same KPI
+  // as "energy_consumption") or a lifetime key with the prefix "life:"
+  // ("life:cost_per_kg_life"). Throws std::invalid_argument listing the keys.
+  KPIType KPITypeFromKey(std::string_view key);
 
   // True for the lifetime KPI types (defined only after a lifetime run).
   inline constexpr bool IsLifetimeKPIType(KPIType type) {
@@ -158,6 +179,7 @@ namespace adsim {
       case KPIType::THERMAL_ENERGY: return "[J/kg]";
       case KPIType::COOLING_DUTY: return "[J/kg]";
       case KPIType::CARBON_USE_RATE: return "[kg/m3]";
+      case KPIType::PEAK_TEMPERATURE: return "[K]";
       case KPIType::END_PRESSURE_BOTTOM:
       case KPIType::END_PRESSURE_TOP:
       case KPIType::END_PRESSURE_MIN:
@@ -208,6 +230,59 @@ namespace adsim {
   // settles the same case as double max (adsim_opt_tell).
   inline constexpr double kOptimisationPenaltyCost = 1e10;
 
+  // ---- operating limits as constraints ---------------------------------------
+  //
+  // A candidate can be held to limits on how the plant runs, beside its KPIs
+  // (the practical constraints of examples/perez_2019_case_study_optimise.py):
+  //   fluidisation   the largest approach to fluidisation over the steps <= target [-]
+  //   min_pressure   the lowest bed pressure over the steps >= target [Pa]
+  //   pressure_drop  the largest bed pressure drop per metre over the steps <= target [Pa/m]
+  //                  (StepOperatingSummary::max_pressure_drop_per_metre)
+  //   healthy_css    the run-health checks passed and the run reached its
+  //                  cyclic steady state (the measure 1, else 0, kept >= 1;
+  //                  the target is not used)
+  // The measures are those of the last logged cycle (Simulation::
+  // OperatingLimits) and of the run (RunResult::healthy, css_reached).
+  enum class OptimisationLimit { FLUIDISATION, MIN_PRESSURE, PRESSURE_DROP, HEALTHY_CSS };
+
+  inline constexpr std::string_view kOptimisationLimitList[] = {"fluidisation", "min_pressure", "pressure_drop",
+                                                                "healthy_css"};
+
+  // The limit of a key of kOptimisationLimitList. Throws std::invalid_argument.
+  OptimisationLimit OptimisationLimitFromKey(std::string_view key);
+
+  struct LimitTerm {
+    OptimisationLimit kind = OptimisationLimit::FLUIDISATION;
+    double target = 0.0;         // SI units (not used for HEALTHY_CSS)
+    double penalty_scale = 1.0;
+  };
+
+  // The measures of one finished run that the limits check; NaN where the run
+  // does not give one (a failed run, nothing logged).
+  struct LimitMeasures {
+    double fluidisation = std::numeric_limits<double>::quiet_NaN();             // [-]
+    double min_pressure = std::numeric_limits<double>::quiet_NaN();             // [Pa]
+    double pressure_drop_per_metre = std::numeric_limits<double>::quiet_NaN();  // [Pa/m]
+    double healthy = std::numeric_limits<double>::quiet_NaN();  // 1: no run-health warning; 0: a warning
+    double css = std::numeric_limits<double>::quiet_NaN();      // 1: the run reached CSS; 0: it did not
+
+    // The measure a limit checks (HEALTHY_CSS: 1 when healthy and at CSS,
+    // else 0; NaN when either is unknown).
+    double Value(OptimisationLimit kind) const;
+  };
+
+  // The measures of a run: the largest approach to fluidisation, the lowest
+  // pressure and the largest pressure drop per metre over the steps of the
+  // report, and the run's health and CSS verdicts.
+  LimitMeasures MeasureLimits(const OperatingLimitsReport& report, bool healthy, bool css_reached);
+
+  // The violation the penalty multiplies: how far `value` is on the wrong
+  // side of the limit's bound (0 when it holds). The pressure limits count it
+  // as a fraction of |target| (of 1 for a zero target), so the penalty does
+  // not depend on the unit (a run 2 kPa under a 10 kPa floor violates it by
+  // 0.2); fluidisation and healthy_css count it as it is.
+  double LimitViolation(const LimitTerm& term, double value);
+
   class OptimizationCostFunction {
   public:
     ObjectiveId AddObjective(const std::string& product_component, KPIType type,
@@ -232,6 +307,13 @@ namespace adsim {
       constraints_.erase(id);
     }
 
+    // An operating limit (penalty_scale x LimitViolation is added to the cost).
+    void AddLimit(OptimisationLimit kind, double target, double penalty_scale) {
+      limits_.push_back(LimitTerm{kind, target, penalty_scale});
+    }
+    const std::vector<LimitTerm>& GetLimits() const { return limits_; }
+    void ClearLimits() { limits_.clear(); }
+
     // Scalar cost to MINIMISE: +w*v for a minimise objective, -w*v for a
     // maximise one, plus penalty_scale*violation per constraint. A referenced
     // KPI whose value is non-finite is undefined (kpis.h convention: the KPI
@@ -239,7 +321,12 @@ namespace adsim {
     // candidate gets kOptimisationPenaltyCost instead of being scored -- a
     // placeholder 0 would make e.g. "minimise energy" chase the degenerate
     // no-product region. The result is always finite.
-    double ComputeCost(const PerComponentKPIValues& kpi_by_component) const {
+    //
+    // Each operating limit adds penalty_scale x LimitViolation of its measure
+    // in `measures`; a limit whose measure is non-finite (or `measures` null)
+    // makes the candidate cost kOptimisationPenaltyCost too. Without limits
+    // `measures` is not read.
+    double ComputeCost(const PerComponentKPIValues& kpi_by_component, const LimitMeasures* measures = nullptr) const {
       auto LookupKPI = [&](const std::string& component, KPIType type) -> const double* {
         auto cit = kpi_by_component.find(component);
         if (cit == kpi_by_component.end()) return nullptr;
@@ -270,6 +357,11 @@ namespace adsim {
             : std::max(0.0, (*v) - term.target);
         cost += term.penalty_scale * violation;
       }
+      for (const LimitTerm& term : limits_) {
+        const double v = measures ? measures->Value(term.kind) : std::numeric_limits<double>::quiet_NaN();
+        if (!std::isfinite(v)) return kOptimisationPenaltyCost;
+        cost += term.penalty_scale * LimitViolation(term, v);
+      }
       return std::isfinite(cost) ? cost : kOptimisationPenaltyCost;
     }
 
@@ -294,8 +386,9 @@ namespace adsim {
     // The summed constraint violation, each relative to its target (to 1
     // for a zero target), for a feasibility rule: 0 when every constraint
     // holds, +Inf when a constraint's KPI is undefined. Penalty scales are
-    // not used.
-    double Violation(const PerComponentKPIValues& kpi_by_component) const {
+    // not used. Each operating limit adds its LimitViolation (+Inf when its
+    // measure is undefined).
+    double Violation(const PerComponentKPIValues& kpi_by_component, const LimitMeasures* measures = nullptr) const {
       double total = 0.0;
       for (ConstraintId id : SortedIds(constraints_)) {
         const ConstraintTerm& term = constraints_.at(id);
@@ -304,6 +397,11 @@ namespace adsim {
         const double violation = (term.sense == ConstraintSense::GREATER_OR_EQUAL) ? std::max(0.0, term.target - v)
                                                                                    : std::max(0.0, v - term.target);
         total += violation / (term.target != 0.0 ? std::abs(term.target) : 1.0);
+      }
+      for (const LimitTerm& term : limits_) {
+        const double v = measures ? measures->Value(term.kind) : std::numeric_limits<double>::quiet_NaN();
+        if (!std::isfinite(v)) return std::numeric_limits<double>::infinity();
+        total += LimitViolation(term, v);
       }
       return total;
     }
@@ -357,6 +455,7 @@ namespace adsim {
 
     std::unordered_map<ObjectiveId, ObjectiveTerm> objectives_{};
     std::unordered_map<ConstraintId, ConstraintTerm> constraints_{};
+    std::vector<LimitTerm> limits_{};
     ObjectiveId next_objective_id_{1};
     ConstraintId next_constraint_id_{1};
   };
@@ -645,6 +744,46 @@ namespace adsim {
     int iteration_count_ = 0;
   };
 
+  // The search of GlobalOptimizer (dlib::find_min_global: MaxLIPO with a
+  // trust region) as ask/tell, for a caller that evaluates each point itself
+  // and must yield between evaluations (OptimisationRun). Given the same
+  // points' costs it asks for the same points, in the same order, as
+  // find_min_global with the same bounds, budget and initial evaluations:
+  // a variable whose bounds span 1000x or more (lower > 0) is searched in its
+  // logarithm, and the sampling effort follows the evaluation time as dlib's
+  // loop does (it only changes when an evaluation is faster than proposing
+  // the next point, never for a simulation).
+  class GlobalSearch {
+  public:
+    // `max_calls` new evaluations. The initial evaluations (points in the
+    // variables' own scale, with their costs; a non-finite cost counts as
+    // kOptimisationPenaltyCost) are given to the search first and do not
+    // count. Throws std::invalid_argument for bounds that differ in size or
+    // initial points and costs that differ in number.
+    GlobalSearch(const std::vector<double>& lower, const std::vector<double>& upper, int max_calls,
+                 const std::vector<std::vector<double>>& initial_x = {}, const std::vector<double>& initial_y = {});
+    ~GlobalSearch();
+    GlobalSearch(const GlobalSearch&) = delete;
+    GlobalSearch& operator=(const GlobalSearch&) = delete;
+
+    // True when the budget is spent (Tell was called max_calls times).
+    bool Done() const;
+    // The next point to evaluate. Asked once per evaluation: repeated calls
+    // before Tell return the same point.
+    const std::vector<double>& Ask();
+    // The cost of the point Ask returned (non-finite: kOptimisationPenaltyCost)
+    // and how long its evaluation took [s].
+    void Tell(double cost, double seconds);
+    int Calls() const;
+    // The best point so far and its cost (as find_min_global returns them).
+    std::vector<double> BestX() const;
+    double BestCost() const;
+
+  private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+  };
+
   // ---- optimising a deck -----------------------------------------------------
   //
   // OptimizeSimulation runs the whole loop on a deck: GlobalOptimizer over
@@ -653,8 +792,10 @@ namespace adsim {
   // fresh copy of the deck, warm-started from the cyclic steady state of the
   // nearest candidate evaluated so far (CycleStateCache, scaled by the
   // variables' bounds); the optimum is then re-run from the deck's initial
-  // conditions and that cold value is the reported one. The implementation is
-  // in core/src/solver/optimisation.cpp.
+  // conditions and that cold value is the reported one. The loop is the
+  // chunked driver OptimisationRun (adsim/solver/optimisation_driver.h) run
+  // to its end; each candidate is a chunked Simulation run. The
+  // implementation is in core/src/solver/optimisation_driver.cpp.
 
   // One decision variable and its bounds (SI units).
   //
@@ -687,14 +828,20 @@ namespace adsim {
   // value is the reported one (no cold re-run), and the optimum's
   // LifetimeResult is kept. cost.adsorbent_replacement_years (the interval
   // rule) and lifetime.capacity_threshold (the threshold rule) may then be
-  // decision variables. Without lifetime terms nothing changes.
+  // decision variables. Without lifetime terms nothing changes. The
+  // operating-limit measures, run health and CSS verdict of a lifetime
+  // candidate are those of its first CSS solve (the fresh sorbent, as for
+  // its per-cycle KPIs; LifetimeResult::first_solve_limits).
   bool IsLifetimeOptimization(const OptimizationCostFunction& cost);
 
   struct OptimizationEvaluation {
     int index = 0;                // 0-based evaluation number (-1: the cold re-run)
     std::vector<double> x;        // the candidate
     double cost = kOptimisationPenaltyCost;
-    PerComponentKPIValues kpis;   // the referenced components' KPIs (NaN: undefined)
+    // The KPIs of every component the deck's KPI configuration tracks and of
+    // every referenced step (NaN: undefined): the per-cycle KPIs, the
+    // lifetime KPIs of a lifetime run, and any other KPI a term references.
+    PerComponentKPIValues kpis;
     // The values the assignments wrote (SimulationOptimizerSettings::assign,
     // in that order; NaN when the candidate could not be set up).
     std::vector<double> assigned;
@@ -712,6 +859,13 @@ namespace adsim {
     bool css_reached = false;
     int cycles_run = 0;           // a lifetime run: the cycles of all its CSS solves
     double wall_time_s = 0.0;
+    // The operating-limit measures of the run (MeasureLimits; NaN when the
+    // run gave none), its run-health warnings, and whether the candidate is
+    // feasible: accepted, with every constraint and operating limit holding
+    // (violation 0).
+    LimitMeasures measures;
+    std::vector<RunHealthWarning> health_warnings;
+    bool feasible = false;
     // Lifetime objectives (IsLifetimeOptimization): the candidate's lifetime
     // run. The optimisers keep it for the optimum (OptimizeSimulation) or the
     // front points (OptimizeSimulationFront) and release it for the other
@@ -810,7 +964,8 @@ namespace adsim {
   // cost.adsorbent_replacement_years is a decision variable only under the
   // interval rule and lifetime.capacity_threshold only under the threshold
   // rule (bounds in (0, 1)); without them, lifetime.capacity_threshold is
-  // not a decision variable (it has no effect). Throws
+  // not a decision variable (it has no effect). Every operating limit has a
+  // finite target (but healthy_css) and penalty. Throws
   // std::invalid_argument with the reason.
   void CheckOptimization(const std::string& deck_json, const std::vector<OptimizationVariable>& variables,
                          const OptimizationCostFunction& cost, const SimulationOptimizerSettings& settings = {});

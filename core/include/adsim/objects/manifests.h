@@ -39,6 +39,11 @@
 //                        logged per adsorbent in a bed with a mixed layer;
 //                        the per-reaction series (Series / Profile with a
 //                        reaction) in their own reaction_variables list
+//   OptimisationProblemManifest()  the fields of an optimisation problem
+//                        (ParseOptimisationProblem, optimisation_driver.h):
+//                        variables, objectives, constraints, operating
+//                        limits and options, with types, defaults and units,
+//                        the metrics a term can name and the methods
 //
 // The results variables (series and profiles) are listed by
 // BulkVariableNames() and its siblings in simulation.h (SeriesManifest
@@ -210,6 +215,22 @@ namespace adsim {
   // `variables`) and the reaction_variables are logged only for a deck with
   // reactions.
   std::string SeriesManifest(const ManifestOptions& options = {});
+
+  // ---- optimisation problems -----------------------------------------------------
+
+  // The input of the engine's optimisation driver (ParseOptimisationProblem,
+  // OptimisationRun; optimisation_driver.h) as a description, not a schema
+  // language: {sections: {variables | objectives | constraints | limits |
+  // options: {list (true: a list of objects), required, description,
+  // fields: [{key, type ("string", "number", "integer", "boolean",
+  // "object", "list"), required, default (null when none), choices (for a
+  // fixed set of texts), unit, description}]}}, metrics: [{key, label, unit,
+  // kind ("cycle", "lifetime" or "step"), co2_only}] (a lifetime key may
+  // also be written "life:<key>"), limits: [{key, sense (">=" or "<="),
+  // unit, relative (the violation is a fraction of the target), description}],
+  // methods: [{key, description}], row_fields: [the keys of a progress row
+  // (OptimisationEvaluationJson)]}. The defaults are SimulationOptimizerSettings'.
+  std::string OptimisationProblemManifest(const ManifestOptions& options = {});
 
   // ---- model kinds ---------------------------------------------------------------
 

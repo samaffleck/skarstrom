@@ -1007,6 +1007,9 @@ namespace adsim {
       if (!FinishSolve(p)) return;
       switch (purpose) {
         case Purpose::First: {
+          res.first_solve_limits = sim.OperatingLimits(-1);
+          res.first_solve_health = sim.LastResult().health_warnings;
+          res.first_solve_css = sim.LastResult().css_reached;
           CollectMechanisms(p.loss);
           fresh = p.activity;
           const EquationLog& log = sim.Log();

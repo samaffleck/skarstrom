@@ -42,6 +42,7 @@
 #include "adsim/solver/isotherm_fit.h"
 #include "adsim/solver/lifetime.h"
 #include "adsim/solver/optimisation.h"
+#include "adsim/solver/optimisation_driver.h"
 #include "adsim/solver/outlet_condensation.h"
 #include "adsim/solver/parameterisation.h"
 #include "adsim/solver/sensitivity.h"
@@ -279,75 +280,6 @@ py::dict IntervalToDict(const sa::Interval& i) {
 
 // ---- optimisation (adsim/solver/optimisation.h) ------------------------------
 
-adsim::KPIType KPITypeFromName(const std::string& name) {
-  if (name == "purity") return adsim::KPIType::PURITY;
-  if (name == "recovery") return adsim::KPIType::RECOVERY;
-  if (name == "productivity_mass") return adsim::KPIType::PRODUCTIVITY_MASS;
-  if (name == "productivity_volume") return adsim::KPIType::PRODUCTIVITY_VOLUME;
-  if (name == "energy_consumption" || name == "electrical_energy") return adsim::KPIType::ENERGY_CONSUMPTION;
-  if (name == "production_rate") return adsim::KPIType::PRODUCTION_RATE;
-  if (name == "thermal_energy") return adsim::KPIType::THERMAL_ENERGY;
-  if (name == "cooling_duty") return adsim::KPIType::COOLING_DUTY;
-  if (name == "bed_volumes_treated") return adsim::KPIType::BED_VOLUMES_TREATED;
-  if (name == "bv10") return adsim::KPIType::BV10;
-  if (name == "bv50") return adsim::KPIType::BV50;
-  if (name == "carbon_use_rate") return adsim::KPIType::CARBON_USE_RATE;
-  if (name == "net_removal_efficiency") return adsim::KPIType::NET_REMOVAL_EFFICIENCY;
-  if (name == "net_removal_rate") return adsim::KPIType::NET_REMOVAL_RATE;
-  if (name == "ncrc") return adsim::KPIType::NCRC;
-  if (name == "cost_per_kg_life") return adsim::KPIType::COST_PER_KG_LIFE;
-  if (name == "cost_per_kg_life_undiscounted") return adsim::KPIType::COST_PER_KG_LIFE_UNDISCOUNTED;
-  if (name == "net_removed_kg_life") return adsim::KPIType::NET_REMOVED_KG_LIFE;
-  if (name == "net_removal_efficiency_life") return adsim::KPIType::NET_REMOVAL_EFFICIENCY_LIFE;
-  if (name == "ncrc_life") return adsim::KPIType::NCRC_LIFE;
-  if (name == "ncrc_life_undiscounted") return adsim::KPIType::NCRC_LIFE_UNDISCOUNTED;
-  if (name == "end_pressure_bottom") return adsim::KPIType::END_PRESSURE_BOTTOM;
-  if (name == "end_pressure_top") return adsim::KPIType::END_PRESSURE_TOP;
-  if (name == "end_pressure_min") return adsim::KPIType::END_PRESSURE_MIN;
-  if (name == "end_pressure_mean") return adsim::KPIType::END_PRESSURE_MEAN;
-  if (name == "end_pressure_max") return adsim::KPIType::END_PRESSURE_MAX;
-  throw std::invalid_argument("unknown KPI '" + name +
-                              "' (purity, recovery, productivity_mass, productivity_volume, energy_consumption, "
-                              "production_rate, thermal_energy, cooling_duty, bed_volumes_treated, bv10, bv50, carbon_use_rate, "
-                              "net_removal_efficiency, net_removal_rate, ncrc; lifetime: cost_per_kg_life, "
-                              "cost_per_kg_life_undiscounted, net_removed_kg_life, net_removal_efficiency_life, "
-                              "ncrc_life, ncrc_life_undiscounted; for a step[...]: end_pressure_bottom, "
-                              "end_pressure_top, end_pressure_min, end_pressure_mean, end_pressure_max)");
-}
-
-const char* KPITypeKey(adsim::KPIType t) {
-  switch (t) {
-    case adsim::KPIType::PURITY: return "purity";
-    case adsim::KPIType::RECOVERY: return "recovery";
-    case adsim::KPIType::PRODUCTIVITY_MASS: return "productivity_mass";
-    case adsim::KPIType::PRODUCTIVITY_VOLUME: return "productivity_volume";
-    case adsim::KPIType::ENERGY_CONSUMPTION: return "energy_consumption";
-    case adsim::KPIType::PRODUCTION_RATE: return "production_rate";
-    case adsim::KPIType::THERMAL_ENERGY: return "thermal_energy";
-    case adsim::KPIType::COOLING_DUTY: return "cooling_duty";
-    case adsim::KPIType::BED_VOLUMES_TREATED: return "bed_volumes_treated";
-    case adsim::KPIType::BV10: return "bv10";
-    case adsim::KPIType::BV50: return "bv50";
-    case adsim::KPIType::CARBON_USE_RATE: return "carbon_use_rate";
-    case adsim::KPIType::LCOC: return "lcoc";
-    case adsim::KPIType::COST_PER_KG_LIFE: return "cost_per_kg_life";
-    case adsim::KPIType::COST_PER_KG_LIFE_UNDISCOUNTED: return "cost_per_kg_life_undiscounted";
-    case adsim::KPIType::NET_REMOVAL_EFFICIENCY: return "net_removal_efficiency";
-    case adsim::KPIType::NET_REMOVAL_RATE: return "net_removal_rate";
-    case adsim::KPIType::NCRC: return "ncrc";
-    case adsim::KPIType::NET_REMOVED_KG_LIFE: return "net_removed_kg_life";
-    case adsim::KPIType::NET_REMOVAL_EFFICIENCY_LIFE: return "net_removal_efficiency_life";
-    case adsim::KPIType::NCRC_LIFE: return "ncrc_life";
-    case adsim::KPIType::NCRC_LIFE_UNDISCOUNTED: return "ncrc_life_undiscounted";
-    case adsim::KPIType::END_PRESSURE_BOTTOM: return "end_pressure_bottom";
-    case adsim::KPIType::END_PRESSURE_TOP: return "end_pressure_top";
-    case adsim::KPIType::END_PRESSURE_MIN: return "end_pressure_min";
-    case adsim::KPIType::END_PRESSURE_MEAN: return "end_pressure_mean";
-    case adsim::KPIType::END_PRESSURE_MAX: return "end_pressure_max";
-  }
-  return "unknown";
-}
-
 py::dict CachedRunInfoToDict(const adsim::CachedRunInfo& i) {
   py::dict d;
   d["warm"] = i.warm;
@@ -552,7 +484,7 @@ py::dict EvaluationToDict(const adsim::OptimizationEvaluation& e, const std::vec
   py::dict kpis;
   for (const auto& [component, values] : e.kpis) {
     py::dict v;
-    for (const auto& [type, value] : values) v[KPITypeKey(type)] = value;
+    for (const auto& [type, value] : values) v[adsim::KPITypeKey(type)] = value;
     kpis[py::str(component)] = v;
   }
   d["kpis"] = kpis;
@@ -568,6 +500,17 @@ py::dict EvaluationToDict(const adsim::OptimizationEvaluation& e, const std::vec
   d["wall_time_s"] = e.wall_time_s;
   d["objectives"] = e.objectives;
   d["violation"] = e.violation;
+  d["feasible"] = e.feasible;
+  py::dict limits;
+  limits["fluidisation"] = e.measures.fluidisation;
+  limits["min_pressure"] = e.measures.min_pressure;
+  limits["pressure_drop"] = e.measures.pressure_drop_per_metre;
+  limits["healthy"] = std::isnan(e.measures.healthy) ? py::object(py::none()) : py::object(py::bool_(e.measures.healthy > 0));
+  limits["css"] = std::isnan(e.measures.css) ? py::object(py::none()) : py::object(py::bool_(e.measures.css > 0));
+  d["limits"] = limits;
+  py::list health;
+  for (const auto& w : e.health_warnings) health.append(w.code);
+  d["run_health"] = health;
   d["lifetime"] = e.lifetime ? py::object(LifetimeResultToDict(*e.lifetime, steps)) : py::object(py::none());
   return d;
 }
@@ -596,7 +539,7 @@ struct OptimisationCall {
       auto d = item.cast<py::dict>();
       const std::string dir = d["direction"].cast<std::string>();
       if (dir != "min" && dir != "max") throw std::invalid_argument("an objective's direction is 'min' or 'max'");
-      cost.AddObjective(d["component"].cast<std::string>(), KPITypeFromName(d["kpi"].cast<std::string>()),
+      cost.AddObjective(d["component"].cast<std::string>(), adsim::KPITypeFromKey(d["kpi"].cast<std::string>()),
                         d["weight"].cast<double>(),
                         dir == "min" ? adsim::ObjectiveDirection::MINIMIZE : adsim::ObjectiveDirection::MAXIMIZE);
     }
@@ -604,10 +547,18 @@ struct OptimisationCall {
       auto d = item.cast<py::dict>();
       const std::string sense = d["sense"].cast<std::string>();
       if (sense != ">=" && sense != "<=") throw std::invalid_argument("a constraint's sense is '>=' or '<='");
-      cost.AddConstraint(d["component"].cast<std::string>(), KPITypeFromName(d["kpi"].cast<std::string>()),
+      cost.AddConstraint(d["component"].cast<std::string>(), adsim::KPITypeFromKey(d["kpi"].cast<std::string>()),
                          d["target"].cast<double>(), d["penalty"].cast<double>(),
                          sense == ">=" ? adsim::ConstraintSense::GREATER_OR_EQUAL
                                        : adsim::ConstraintSense::LESS_OR_EQUAL);
+    }
+    if (options.contains("limits") && !options["limits"].is_none()) {
+      for (auto item : options["limits"].cast<py::list>()) {
+        auto d = item.cast<py::dict>();
+        const auto kind = adsim::OptimisationLimitFromKey(d["kind"].cast<std::string>());
+        const double target = d.contains("target") && !d["target"].is_none() ? d["target"].cast<double>() : 1.0;
+        cost.AddLimit(kind, target, d.contains("penalty") ? d["penalty"].cast<double>() : 1.0);
+      }
     }
     if (options.contains("evaluations")) {
       const int total = options["evaluations"].cast<int>();
@@ -1404,6 +1355,7 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("min_pressure", &adsim::StepOperatingSummary::min_pressure)
       .def_readonly("max_wall_temperature", &adsim::StepOperatingSummary::max_wall_temperature)
       .def_readonly("max_approach_to_fluidisation", &adsim::StepOperatingSummary::max_approach_to_fluidisation)
+      .def_readonly("max_pressure_drop_per_metre", &adsim::StepOperatingSummary::max_pressure_drop_per_metre)
       .def_readonly("fluidisation_position", &adsim::StepOperatingSummary::fluidisation_position)
       .def_readonly("fluidisation_time", &adsim::StepOperatingSummary::fluidisation_time)
       .def("__repr__", [](const adsim::StepOperatingSummary& s) {
@@ -2848,6 +2800,43 @@ PYBIND11_MODULE(_core, m) {
     return d;
   }, py::arg("deck_json"), py::arg("variables"), py::arg("objectives"), py::arg("constraints"),
      py::arg("options"), py::arg("on_evaluation") = py::none());
+
+  // The engine's optimisation driver over a problem JSON (optimisation_driver.h):
+  // returns the result JSON (OptimisationResultJson). on_evaluation(row) gets
+  // each evaluation's row JSON as it finishes.
+  m.def("optimise_problem", [](const std::string& deck_json, const std::string& problem_json,
+                               py::object on_evaluation) {
+    adsim::OptimisationProblem problem = adsim::ParseOptimisationProblem(problem_json);
+    adsim::OptimisationRun run(deck_json, std::move(problem));
+    if (!run.Start()) throw std::invalid_argument(run.Message());
+    std::optional<py::error_already_set> pending;
+    size_t shown = 0;
+    auto report = [&]() {
+      if (on_evaluation.is_none()) return;
+      const auto& evs = run.Evaluations();
+      for (; shown < evs.size() && !pending; ++shown) {
+        try {
+          on_evaluation(adsim::OptimisationEvaluationJson(evs[shown], run));
+        } catch (py::error_already_set& err) {
+          pending.emplace(std::move(err));
+        }
+      }
+    };
+    for (;;) {
+      adsim::RunStatus st;
+      {
+        py::gil_scoped_release release;
+        st = run.Advance(100);
+      }
+      report();
+      if (!pending && PyErr_CheckSignals() != 0) pending.emplace();
+      if (pending) run.Stop();
+      if (st != adsim::RunStatus::Running || pending) break;
+    }
+    if (pending) throw std::move(*pending);
+    return adsim::OptimisationResultJson(run);
+  }, py::arg("deck_json"), py::arg("problem_json"), py::arg("on_evaluation") = py::none());
+  m.def("optimisation_problem_manifest", []() { return adsim::OptimisationProblemManifest(); });
 
   m.def("sensitivity_default_outputs", [](const std::string& deck_json) {
     adsim::Simulation sim = adsim::Simulation::FromJson(deck_json);

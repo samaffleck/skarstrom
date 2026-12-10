@@ -731,6 +731,25 @@ def _parse_constraint(text: str, flag: str) -> Tuple[str, str, float, float]:
         raise SystemExit(f"skarstrom: {flag} expects COMPONENT.KPI=TARGET[:PENALTY], got {text!r}") from None
 
 
+def _parse_limit(text: str) -> "opt.Limit":
+    """KIND=TARGET[:PENALTY], or healthy_css[:PENALTY]."""
+    kind, sep, value = text.partition("=")
+    if not sep:
+        kind, _, penalty = text.partition(":")
+        value = "1" + (":" + penalty if penalty else "")
+    target, _, penalty = value.partition(":")
+    try:
+        return opt.limit(kind.strip(), float(target), float(penalty) if penalty else 1.0)
+    except ValueError as e:
+        raise SystemExit(f"skarstrom: --limit expects KIND=TARGET[:PENALTY] (KIND: {', '.join(opt.LIMITS)}), "
+                         f"got {text!r}: {e}") from None
+
+
+def _limit_measures(e: dict) -> dict:
+    lim = e.get("limits") or {}
+    return {k: (_num(v) if not isinstance(v, bool) and v is not None else v) for k, v in lim.items()}
+
+
 def _optimisation_json(result: "opt.OptimisationResult") -> dict:
     def ev(e):
         return {"index": e["index"], "x": dict(zip(result.paths, e["x"])),
@@ -739,7 +758,8 @@ def _optimisation_json(result: "opt.OptimisationResult") -> dict:
                 "kpis": {c: {k: _num(v) for k, v in vals.items()} for c, vals in e["kpis"].items()},
                 "status": e["status"], "message": e["message"], "accepted": e["accepted"], "warm": e["warm"],
                 "distance": _num(e["distance"]), "note": e["note"], "css_reached": e["css_reached"],
-                "cycles_run": e["cycles_run"], "wall_time_s": e["wall_time_s"]}
+                "cycles_run": e["cycles_run"], "wall_time_s": e["wall_time_s"], "feasible": e["feasible"],
+                "limits": _limit_measures(e), "run_health": e["run_health"]}
 
     return {"x": result.x, "assigned": {p: _num(v) for p, v in result.assigned.items()},
             "cost": _num(result.cost), "search_cost": _num(result.search_cost), "best_index": result.best_index,
@@ -771,7 +791,8 @@ def _front_json(result: "opt.ParetoResult") -> dict:
                 "kpis": {c: {k: _num(v) for k, v in vals.items()} for c, vals in e["kpis"].items()},
                 "status": e["status"], "message": e["message"], "accepted": e["accepted"], "warm": e["warm"],
                 "distance": _num(e["distance"]), "note": e["note"], "css_reached": e["css_reached"],
-                "cycles_run": e["cycles_run"], "wall_time_s": e["wall_time_s"]}
+                "cycles_run": e["cycles_run"], "wall_time_s": e["wall_time_s"], "feasible": e["feasible"],
+                "limits": _limit_measures(e), "run_health": e["run_health"]}
 
     return {"objectives": result.labels, "assign": result.assign, "cancelled": result.cancelled,
             "front": [{"index": p["index"], "x": p["x"], "assigned": {k: _num(v) for k, v in p["assigned"].items()},
@@ -814,9 +835,50 @@ def _report_front(args: argparse.Namespace, sim: Simulation, front: "opt.ParetoR
     return 0 if front.front_indices else 1
 
 
+def _optimise_problem(args: argparse.Namespace, sim: Simulation) -> int:
+    """--problem FILE: the engine's driver over a problem JSON; prints the result JSON."""
+    with open(args.problem, encoding="utf-8") as f:
+        problem = f.read()
+    budget = [0]
+
+    def progress(row: dict) -> None:
+        budget[0] += 1
+        if not args.quiet:
+            print(f"\r  evaluation {row['index'] + 1}: cost {_fmt(row['cost'] if row['cost'] is not None else math.nan)}",
+                  end="", file=sys.stderr, flush=True)
+
+    try:
+        result = opt.optimise_problem(sim, problem, progress)
+    except KeyboardInterrupt:
+        print("\nskarstrom: interrupted", file=sys.stderr)
+        return 130
+    except ValueError as e:
+        raise SystemExit(f"skarstrom: {e}") from None
+    if not args.quiet:
+        print("", file=sys.stderr)
+    if args.save:
+        with open(args.save, "w", encoding="utf-8") as f:
+            json.dump(result, f, indent=1)
+    if args.out and result.get("method") == "maxlipo" and result.get("best_index", -1) >= 0:
+        optimum = sim.copy()
+        for path, value in result["x"].items():
+            if not opt._is_name(path):
+                optimum.set(path, value)
+        optimum.save(args.out)
+    if args.json or not args.save:
+        print(json.dumps(result, indent=1))
+    if result.get("cancelled"):
+        return 130
+    return 0 if result.get("status") == "completed" else 1
+
+
 def cmd_optimise(args: argparse.Namespace) -> int:
     sim = Simulation.from_file(_resolve_deck(args.deck))
     _apply_sets(sim, args.set or [])
+    if args.problem:
+        return _optimise_problem(args, sim)
+    if not args.var:
+        raise SystemExit("skarstrom: optimise needs --var (or --problem FILE)")
     variables = dict(_parse_var(sim, t) for t in args.var)
     objectives = [opt.maximise(*_parse_objective(t, "--maximise")) for t in args.maximise or []]
     objectives += [opt.minimise(*_parse_objective(t, "--minimise")) for t in args.minimise or []]
@@ -832,6 +894,7 @@ def cmd_optimise(args: argparse.Namespace) -> int:
         print(f"\r  {label}: cost {_fmt(e['cost'])}", end="", file=sys.stderr, flush=True)
 
     seeds = [_parse_seed_point(t, list(variables)) for t in args.seed_point or []] or None
+    limits = [_parse_limit(t) for t in args.limit or []]
     lifetime = {"replacement": args.replacement} if args.replacement else None
     try:
         if args.front:
@@ -839,12 +902,13 @@ def cmd_optimise(args: argparse.Namespace) -> int:
                                init_samples=args.init_samples, seeds=seeds, warm_start=not args.no_warm_start,
                                rerun_cold=args.rerun_cold, require_css=args.require_css, cycles=args.cycles,
                                settings=settings, assign=assign, progress=progress, random_seed=args.random_seed,
-                               lifetime=lifetime)
+                               lifetime=lifetime, limits=limits)
             return _report_front(args, sim, front)
         result = opt.optimise(sim, variables, objectives, constraints, evaluations=args.evaluations,
                               init_samples=args.init_samples, warm_start=not args.no_warm_start,
                               rerun_cold=not args.no_rerun_cold, require_css=args.require_css, cycles=args.cycles,
-                              settings=settings, assign=assign, progress=progress, seeds=seeds, lifetime=lifetime)
+                              settings=settings, assign=assign, progress=progress, seeds=seeds, lifetime=lifetime,
+                              limits=limits)
     except KeyboardInterrupt:
         print("\nskarstrom: interrupted", file=sys.stderr)
         return 130
@@ -1080,7 +1144,7 @@ def build_parser() -> argparse.ArgumentParser:
                        help="search decision variables for the best KPIs (MaxLIPO with a trust region, "
                             "warm-started runs)")
     o.add_argument("deck")
-    o.add_argument("--var", action="append", required=True, metavar="PATH[:LO:HI[:log]]",
+    o.add_argument("--var", action="append", metavar="PATH[:LO:HI[:log]]",
                    help="a decision variable (repeatable): a registry path (variable[NAME] for a deck user "
                         "variable) with bounds in SI units or as quantities ('2 min'); without bounds, the "
                         "registry's suggested bounds. A bare NAME:LO:HI is a call-level variable that --assign "
@@ -1096,6 +1160,15 @@ def build_parser() -> argparse.ArgumentParser:
                    help="a soft constraint KPI >= TARGET (repeatable); PENALTY x violation is added to the cost")
     o.add_argument("--at-most", action="append", metavar="COMPONENT.KPI=TARGET[:PENALTY]",
                    help="a soft constraint KPI <= TARGET (repeatable)")
+    o.add_argument("--limit", action="append", metavar="KIND=TARGET[:PENALTY]",
+                   help="an operating limit (repeatable): fluidisation=1 (largest approach to fluidisation), "
+                        "min_pressure=PA, pressure_drop=PA_PER_M (largest bed pressure drop per metre) or "
+                        "healthy_css (run-health checks passed and CSS reached); PENALTY x violation is added "
+                        "to the cost (the pressure limits relative to the target)")
+    o.add_argument("--problem", metavar="FILE",
+                   help="run an optimisation problem JSON (variables, objectives, constraints, limits, options; "
+                        "skarstrom.optimisation.problem_manifest()) instead of --var and the term options; "
+                        "prints the result JSON")
     o.add_argument("--evaluations", type=int, default=35, help="runs of the search (default 35)")
     o.add_argument("--init-samples", type=int, default=5, help="of which spread over the box first (default 5)")
     o.add_argument("--setting", action="append", metavar="PATH=VALUE",

@@ -53,6 +53,10 @@
 //   unrestrained bed in upward flow lifts. It is checked whatever the design.
 // - A warning switched off in the deck's settings (IDASettings::warnings_,
 //   warning_settings.h) is not reported; the step summaries are complete.
+// - Pressure drop per metre is the difference between the pressures at the
+//   two end cells of the column over the distance between their centres
+//   (a measure of the whole bed, not of one face), at every logged time. It
+//   gives no warning: an optimiser or a study bounds it.
 // - Values are those at the logged times; a peak between two log points is
 //   not seen. A step's first logged point is the state the step before ended
 //   in: an extreme a step reaches only there is in its summary but gives no
@@ -84,6 +88,13 @@ namespace adsim {
     // Largest channel Reynolds number rho |u| D_h / (OFA mu) over the
     // structured layers' cells; NaN without a structured layer.
     double max_channel_reynolds = std::numeric_limits<double>::quiet_NaN();  // [-]
+    // Largest bed pressure drop per metre over the logged times of the step,
+    // |P(z_last) - P(z_first)| / (z_last - z_first), with P at the first and
+    // the last cell centre of the column (packed and void cells, the cells of
+    // Simulation::Profile("pressure")) and z their positions. Every logged
+    // time counts, the first row of the step too. NaN when the column has
+    // fewer than two cells or nothing is logged.
+    double max_pressure_drop_per_metre = std::numeric_limits<double>::quiet_NaN();  // [Pa/m]
   };
 
   enum class OperatingLimit {

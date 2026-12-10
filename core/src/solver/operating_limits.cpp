@@ -9,6 +9,7 @@
 #include "adsim/objects/user_data.h"
 #include "adsim/objects/wall_design.h"
 #include "adsim/solver/log.h"
+#include "adsim/solver/bed_series.h"
 #include "adsim/boundary_conditions/boundary_conditions.h"
 
 #include <map>
@@ -237,6 +238,21 @@ namespace adsim {
           s.fluidisation_time = (t < times.size() && !times.empty()) ? times[t] - times.front() : 0.0;
         }
       });
+      // The pressure drop per metre between the end cells of the column, as
+      // the pressure profile gives it (bed_series.h: cell centres, without
+      // the two ghost cells at index 0 and N-1 of a logged row).
+      if (const auto* r = rows(VariableType::PRESSURE)) {
+        const std::vector<double> centres = CellCentrePositions(dom);
+        const size_t cols = centres.size();
+        const double length = cols >= 2 ? centres[cols - 1] - centres[0] : 0.0;
+        if (length > 0.0) {
+          for (const auto& row : *r) {
+            if (row.size() <= cols) continue;
+            const double dp = std::abs(row[cols] - row[1]) / length;
+            if (std::isfinite(dp) && !(dp <= s.max_pressure_drop_per_metre)) s.max_pressure_drop_per_metre = dp;
+          }
+        }
+      }
       bool re_at_start = false;
       scan(rows(VariableType::REYNOLDS_NUMBER), structured_cells, [&](size_t t, int, double re) {
         if (std::isfinite(re)) track(s.max_channel_reynolds, re_at_start, re, t, true);
