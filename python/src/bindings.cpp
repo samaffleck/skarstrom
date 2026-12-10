@@ -1363,6 +1363,9 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("state_tolerance", &adsim::CSSRecord::state_tolerance)
       .def_readonly("passing_cycles", &adsim::CSSRecord::passing_cycles)
       .def_readonly("required_cycles", &adsim::CSSRecord::required_cycles)
+      .def_readonly("balance_error", &adsim::CSSRecord::balance_error,
+                    "The per-component cycle mole balance error, max over the tested components "
+                    "(every method records it; nan if the cycle fed nothing). New in 0.21")
       .def_readonly("distance_estimated", &adsim::CSSRecord::distance_estimated,
                     "True when the remaining distance to the cyclic steady state was estimated")
       .def_readonly("convergence_rate", &adsim::CSSRecord::convergence_rate,

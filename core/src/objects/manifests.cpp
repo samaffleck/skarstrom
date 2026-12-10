@@ -598,6 +598,9 @@ namespace adsim {
          "adsorbent '{adsorbent}' uses the IAST mixing rule with the competitive isotherm '{isotherm}' for "
          "{components}. IAST takes every isotherm in its pure-component limit, so that kind's own competition term "
          "is not applied."},
+        {"css_method_deprecated", "Deprecated CSS method", "start", "", true,
+         "the CSS method {method} is deprecated: it can stop long before the cyclic steady state. Use "
+         "End-of-cycle state (css.method end_of_cycle_state)."},
         {"layer_composition", "Solid at mass fraction 0", "start", "", true,
          "adsorbent {adsorbent} has mass fraction 0 in layer {layer}, so it takes no part in the run."},
         {"film_correlation", "Single-sphere film correlation in a bed", "start", "", true,
@@ -875,7 +878,11 @@ namespace adsim {
           {"weno_scaled", "WENO, scaled epsilon"}}},
         {"valve_bed_pressure", {{"face", "Bed-end face"}, {"end_cell", "End cell"}}},
         {"acceleration_method", {{"newton_krylov", "Newton-Krylov"}}},
-        {"method", {{"mass_balance_total", "Total mass balance"}, {"mass_balance_component", "Component mass balance"}}},
+        {"method",
+         {{"none", "None"}, {"end_of_cycle_state", "End-of-cycle state"},
+          {"molar_profile", "Molar profile (deprecated)"},
+          {"mass_balance_total", "Mass balance (total, deprecated)"},
+          {"mass_balance_component", "Mass balance (per-component, deprecated)"}}},
         {"step_time_mode", {{"fraction", "Fraction of the cycle"}}},
         {"mixing_rule", {{"iast", "IAST"}}},
         {"heat_of_adsorption_mode", {{"isotherm", "From the isotherm"}}},

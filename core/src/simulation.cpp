@@ -996,8 +996,8 @@ namespace adsim {
       CSSResult r = recorded.Has(c) ? recorded.Cycle(c)
                                     : data_->settings.css.CheckCSS(Log(), c, started_from_jump);
       out.push_back({c, r.converged, r.error, r.tolerance, r.method_name, r.state_change,
-                     r.state_tolerance, r.passing_cycles, r.required_cycles, r.distance_estimated,
-                     r.convergence_rate, r.distance, r.distance_ratio, r.distance_note});
+                     r.state_tolerance, r.passing_cycles, r.required_cycles, r.balance_error,
+                     r.distance_estimated, r.convergence_rate, r.distance, r.distance_ratio, r.distance_note});
       // The Newton-Krylov solve made after this cycle, if any.
       const auto& newton = data_->settings.acc_css.NewtonRecords();
       if (auto it = newton.find(c); it != newton.end()) {
