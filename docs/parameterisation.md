@@ -238,11 +238,12 @@ The pressure limits count the violation as a fraction of the target, so the pena
 
 <!-- long: three runs of the VSA deck -->
 ```python
+import skarstrom
 from skarstrom import optimisation as opt
 from skarstrom import ureg as u
 
 result = opt.optimise(
-    base,
+    skarstrom.examples.Perez2019_A.load(),
     {"step[Feed].time": (60, 150)},
     objectives=[opt.maximise("CarbonDioxide", "recovery")],
     constraints=[opt.at_least("CarbonDioxide", "purity", 0.9, penalty=10)],

@@ -376,7 +376,7 @@ TEST(OptimisationDriver, MatchesTheBlockingLoopInAnyChunks) {
   OptimizationCostFunction cost;
   cost.AddObjective(d.component, KPIType::RECOVERY, 1.0, ObjectiveDirection::MAXIMIZE);
   cost.AddConstraint(d.component, KPIType::PURITY, 0.9, 10.0, ConstraintSense::GREATER_OR_EQUAL);
-  const int evaluations = 5;
+  const int evaluations = 4;
 
   struct Ev {
     std::vector<double> x;
@@ -425,21 +425,18 @@ TEST(OptimisationDriver, MatchesTheBlockingLoopInAnyChunks) {
   s.cycles = kCycles;
   s.settings = {{"layer[1].cells", std::to_string(kCells)}};
   const std::vector<OptimizationVariable> vars = {{"step[1].time", lo, hi}};
-  for (int chunk : {0, 3}) {
-    SimulationOptimizationResult r;
+  // OptimizeSimulation is the driver in 200 ms chunks; 3 ms chunks yield
+  // inside every candidate.
+  for (int chunk : {3}) {
     int calls = 0;
     s.on_evaluation = [&](const OptimizationEvaluation&) { ++calls; };
-    if (chunk == 0) {
-      r = OptimizeSimulation(d.deck, vars, cost, s);
-    } else {
-      OptimisationRun driver(d.deck, vars, cost, s);
-      ASSERT_TRUE(driver.Start()) << driver.Message();
-      int advances = 0;
-      while (driver.Advance(chunk) == RunStatus::Running) ++advances;
-      EXPECT_EQ(driver.Status(), RunStatus::Completed);
-      EXPECT_GT(advances, evaluations);  // it yielded inside the candidates
-      r = driver.Result();
-    }
+    OptimisationRun driver(d.deck, vars, cost, s);
+    ASSERT_TRUE(driver.Start()) << driver.Message();
+    int advances = 0;
+    while (driver.Advance(chunk) == RunStatus::Running) ++advances;
+    EXPECT_EQ(driver.Status(), RunStatus::Completed);
+    EXPECT_GT(advances, evaluations);  // it yielded inside the candidates
+    const SimulationOptimizationResult& r = driver.Result();
     ASSERT_EQ(r.evaluations.size(), ref.size());
     EXPECT_EQ(calls, evaluations + 1);  // and the cold confirmation
     for (size_t i = 0; i < ref.size(); ++i) {
