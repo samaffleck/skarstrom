@@ -406,7 +406,7 @@ namespace adsim {
       MakeMutualConnection(epA, epB);
 
       t.ConfigureCycle(60);
-      data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+      data.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;
       data.settings.css.min_cycles_ = 60;
       // A 1 s cap let IDA stall at its minimum step in one PED step (cycle 19,
       // corrector failures at h = 1e-15) once the molar-basis heat capacity

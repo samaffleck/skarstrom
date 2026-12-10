@@ -253,7 +253,7 @@ TEST(CycleStateRemap, WarmStartOnARefinedGridFromCoarseCss) {
   auto make = [](int c1, int c2) {
     Simulation sim = TwoLayerSimulation(c1, c2, /*top_void=*/false);
     auto& css = sim.Data().settings.css;
-    css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+    css.method_ = CSSMethod::END_OF_CYCLE_STATE;
     css.min_cycles_ = 5;
     css.consecutive_cycles_ = 3;
     sim.Data().cycle.number_of_cycles_ = 200;

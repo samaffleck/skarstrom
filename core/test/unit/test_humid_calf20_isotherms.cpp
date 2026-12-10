@@ -663,7 +663,7 @@ TEST(HumidCalf20, SmallHumidCycleReachesCss) {
   Simulation sim;
   BuildHumidCycle(sim);
   UserData& d = sim.Data();
-  d.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+  d.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;
   d.settings.css.min_cycles_ = 3;
   d.cycle.number_of_cycles_ = 300;
   std::string error;

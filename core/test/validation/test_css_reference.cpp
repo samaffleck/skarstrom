@@ -114,7 +114,7 @@ namespace adsim {
       Coarsen(data);
       // Decks without a rule (they run a fixed number of cycles) use the
       // default per-component rule here.
-      if (data.settings.css.method_ == CSSMethod::NONE) data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+      if (data.settings.css.method_ == CSSMethod::NONE) data.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;
       if (eps) *eps = data.settings.css.state_tolerance_.Get();
       if (!css) data.settings.css.method_ = CSSMethod::NONE;
       data.settings.acc_css.method_ = method;

@@ -49,7 +49,7 @@ A medium is not a fixed duty. Its heat flow is proportional to how far the colum
 
 Heating vents the bed counter-currently, through the feed end, so the CO₂ comes out where it is most concentrated and the top of the bed stays clean for the next adsorption step. Cooling with both ends closed lets the pressure fall as the gas cools and CO₂ readsorbs; the pressurisation step then refills the bed with feed.
 
-**Cyclic steady state.** *Mass Balance (Per-Component)*, tolerance 0.005, minimum 5 cycles, at most 60 cycles.
+**Cyclic steady state.** *End-of-cycle state*, state tolerance 2×10⁻⁵ on 3 cycles in a row, minimum 5 cycles, at most 60 cycles.
 
 **KPI configuration.** CO₂ is tracked. **Feed**: the *Flue gas* stream of Adsorption and the pressure inlet of Pressurisation. **Product**: the Heating pressure outlet.
 

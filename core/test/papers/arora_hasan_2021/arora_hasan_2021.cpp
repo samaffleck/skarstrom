@@ -301,6 +301,7 @@ namespace adsim {
     // KPI: feed step 0 @ BOTTOM (air in), product step 0 @ TOP (O2 out),
     // recycle steps 2/3 @ TOP (purge + pressurization recycle)
     ConfigureCycle(50);
+    data.settings.css.method_ = CSSMethod::NONE;  // the deck has no CSS check
     ConfigureKPI(
       0,
       {0}, {BoundaryLocation::BOTTOM},
@@ -450,6 +451,7 @@ namespace adsim {
     // KPI: feed step 0 @ BOTTOM (air in), product step 0 @ TOP (O2 out),
     // recycle steps 2/3 @ TOP (purge + pressurization recycle)
     ConfigureCycle(50);
+    data.settings.css.method_ = CSSMethod::NONE;  // the deck has no CSS check
     ConfigureKPI(
       0,
       {0}, {BoundaryLocation::BOTTOM},

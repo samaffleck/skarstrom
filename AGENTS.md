@@ -244,7 +244,7 @@ spread = study.propagate(inputs=screen.important())   # LHS Monte Carlo: .table(
 
 - **CLI:** `skarstrom sensitivity deck.json --input "PATH=10%" --input "PATH=LO:HI" --input "PATH=normal:MEAN:SD" [--output Component.kpi] [--method screen|propagate|both] [--workers N] [--json] [--save FILE]`.
 - **Outputs:** `Component.kpi` at the last cycle, for any KPI of `sa.kpi_names()`. The default is purity, recovery, productivity_mass and energy_consumption of each tracked component.
-- **CSS:** each run must reach CSS, unless you set `require_css=False` or `--no-require-css`. Some decks have `css.method` set to none (for example the Arora decks). For these decks, use `settings={"css.method": 3}` or the flag.
+- **CSS:** each run must reach CSS, unless you set `require_css=False` or `--no-require-css`. Some decks have `css.method` set to none (for example the Arora decks). For these decks, use `settings={"css.method": 4}` (End-of-cycle state) or the flag.
 - **Rejected runs:** `.failed` and `.warnings` count the runs that the study does not accept. The study does not remove them silently.
 - **C++:** `adsim/solver/sensitivity.h` (plans, `EvaluateSample`, analyses).
 - **Guide:** `docs/sensitivity.md`.

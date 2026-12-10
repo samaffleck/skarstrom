@@ -264,6 +264,7 @@ namespace adsim {
       step_feed.top_boundary_condition_ = std::move(feed_pressure_out);
 
       ConfigureCycle(1);
+      data.settings.css.method_ = CSSMethod::NONE;  // the deck has no CSS check
 
       SaveExperimentalData("data/streb_2021/" + c.name);
       BindStrebData(c.name);

@@ -36,14 +36,18 @@ namespace adsim {
     }
 
     // One line describing a CSS check for the solver log, e.g.
-    // "Mass Balance (Component), error 3.4e-03 / 5.0e-03, state change 8.9e-03 / 5.0e-05, 0 of 3 cycles".
+    // "End-of-cycle state, error 8.9e-03 / 2.0e-05, balance 3.4e-03, 0 of 3 cycles, ...".
     std::string DescribeCSSDistance(const CSSResult& r);
     std::string DescribeCSSResult(const CSSResult& r) {
       std::ostringstream ss;
       ss << r.method_name << std::scientific << std::setprecision(2)
          << ", error " << r.error << " / " << r.tolerance;
-      if (r.state_tolerance > 0.0)
+      if (r.state_tolerance > 0.0 && r.error != r.state_change)
         ss << ", state change " << r.state_change << " / " << r.state_tolerance;
+      else if (!(r.state_tolerance > 0.0) && std::isfinite(r.state_change))
+        ss << ", state change " << r.state_change;
+      if (std::isfinite(r.balance_error) && r.error != r.balance_error)
+        ss << ", balance " << r.balance_error;
       ss << ", " << r.passing_cycles << " of " << r.required_cycles
          << (r.required_cycles == 1 ? " cycle" : " cycles");
       ss << ", " << DescribeCSSDistance(r);
@@ -617,6 +621,9 @@ namespace adsim {
         LogMessage(LogLevel::LOW, w);
     for (const auto& w : MixingRuleWarnings(user_data_.adsorbent_directory, user_data_.fluid))
       LogMessage(LogLevel::LOW, w);
+    // A deprecated CSS method, once per run.
+    if (const std::string w = CyclicSteadyState::DeprecationWarning(user_data_.settings.css.method_); !w.empty())
+      LogMessage(LogLevel::LOW, w);
     for (const auto& w : LayerCompositionWarnings(user_data_.adsorbent_directory, user_data_.bed))
       LogMessage(LogLevel::LOW, w);
     for (const auto& w : MassTransferWarnings(user_data_.adsorbent_directory, user_data_.bed)) LogMessage(LogLevel::LOW, w);
@@ -931,6 +938,9 @@ namespace adsim {
         for (const auto& w : WallDesignWarnings(user_data_.bed))
           LogMessage(LogLevel::LOW, w);
       for (const auto& w : MixingRuleWarnings(user_data_.adsorbent_directory, user_data_.fluid))
+        LogMessage(LogLevel::LOW, w);
+      // A deprecated CSS method, once per run.
+      if (const std::string w = CyclicSteadyState::DeprecationWarning(user_data_.settings.css.method_); !w.empty())
         LogMessage(LogLevel::LOW, w);
       for (const auto& w : LayerCompositionWarnings(user_data_.adsorbent_directory, user_data_.bed))
         LogMessage(LogLevel::LOW, w);

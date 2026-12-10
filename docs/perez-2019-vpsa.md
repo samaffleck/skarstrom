@@ -50,7 +50,7 @@ Blowdown removes N₂ from the light end at an intermediate vacuum, so the evacu
 
 The two steps represent two beds working at the same time, which is why they have the same duration, 27.5 s. The coupling lags by one cycle: each side uses what its partner did in the previous cycle, and on the first cycle the typed-in values (pure N₂, zero LPP flow) stand in. See [Connecting Beds](connecting-beds.md) and [Light Product Pressurisation](light-product-pressurization.md).
 
-**Cyclic steady state.** *Mass Balance (Per-Component)* (`css.method` = 3) with a tolerance of 0.005: the run stops once, for every component, the moles entering the column over a cycle match the moles leaving to within 0.5 %, and the bed state at the end of the cycle has changed by less than 2×10⁻⁵ since the previous cycle (`css.state_tolerance`), on three cycles in a row (`css.consecutive_cycles`). The minimum is 5 cycles (`css.min_cycles`) and the cycle limit is 260 (`cycle.number_of_cycles`). See [Cyclic Steady State](cyclic-steady-state.md#state-test).
+**Cyclic steady state.** *End-of-cycle state* (`css.method` = 4): the run stops once the bed state at the end of the cycle has changed by less than 2×10⁻⁵ since the previous cycle (`css.state_tolerance`), on three cycles in a row (`css.consecutive_cycles`). Up to 0.20 the deck used *Mass Balance (Per-Component)* with that state test and a balance tolerance of 0.005; the state test decided, so it stops on the same cycle. The minimum is 5 cycles (`css.min_cycles`) and the cycle limit is 260 (`cycle.number_of_cycles`). See [Cyclic Steady State](cyclic-steady-state.md#state-test).
 
 **KPI configuration.** CO₂ is tracked. **Feed**: *Feed 1 inlet* and *Feed 2 inlet*. **Product**: *Evacuation Pressure Boundary Bottom*.
 

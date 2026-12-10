@@ -96,6 +96,7 @@ def test_run_json(capsys):
     # undefined numbers are null.
     css = payload["css"][0]
     assert css["state_change"] is None and css["state_tolerance"] == pytest.approx(2e-5)
+    assert css["method"] == "End-of-cycle state" and css["balance_error"] >= 0
     assert css["distance_estimated"] is False and css["distance_note"] == "history too short"
     assert css["distance"] is None and css["distance_ratio"] is None and css["convergence_rate"] is None
     # No wall design, so only fluidisation can be reported.

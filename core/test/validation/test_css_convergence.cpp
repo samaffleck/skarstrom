@@ -159,7 +159,7 @@ namespace adsim {
     int StopCycle(const UserData& data, const CoupledSolver& solver, double state_tolerance,
                   int min_cycles = CyclicSteadyState{}.min_cycles_) {
       CyclicSteadyState rule;
-      rule.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+      rule.method_ = CSSMethod::END_OF_CYCLE_STATE;
       rule.state_tolerance_ = state_tolerance;
       rule.min_cycles_ = min_cycles;
       const auto& log = solver.GetLog();
@@ -411,7 +411,7 @@ namespace adsim {
 
     UserData acc_data;
     BuildCssCase(acc_data, false, 10, 0.5, 200, true);
-    acc_data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;  // default tolerances
+    acc_data.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;  // default tolerances
     ASSERT_TRUE(acc_data.PerformChecks(error)) << error;
     CoupledSolver acc{acc_data};
     ASSERT_GE(acc.IntegrateCycle(acc_data.cycle, false), 0);

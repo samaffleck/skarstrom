@@ -127,13 +127,19 @@ namespace adsim {
     double error = 0.0;
     double tolerance = 0.0;
     std::string method;
-    // The end-of-cycle state change and its tolerance (mass-balance methods;
-    // tolerance 0 = not checked), and the consecutive passing cycles ending here
-    // out of the number required (CSSResult).
+    // error / tolerance: the method's own measure (the state change for
+    // End-of-cycle state, the balance for the mass-balance methods, the
+    // profile change for Molar Profile). The end-of-cycle state change,
+    // recorded for every method, and its tolerance (End-of-cycle state only;
+    // 0 for the others), and the consecutive passing cycles ending here out of
+    // the number required (CSSResult).
     double state_change = 0.0;
     double state_tolerance = 0.0;
     int passing_cycles = 0;
     int required_cycles = 1;
+    // Diagnostic for every method: the per-component cycle mole balance error
+    // (CSSResult::balance_error; NaN when the cycle fed nothing).
+    double balance_error = std::numeric_limits<double>::quiet_NaN();
     // Diagnostic (never part of the stopping rule): the estimated remaining
     // distance to the cyclic steady state, in the norm of state_change, its
     // ratio to state_tolerance and the convergence rate it came from

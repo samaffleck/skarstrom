@@ -40,6 +40,7 @@ def _css_entry(c) -> dict:
     """One cycle's CSS check for the --json summary (undefined numbers are null)."""
     return {"cycle": c.cycle, "converged": c.converged, "error": c.error, "tolerance": c.tolerance,
             "method": c.method, "state_change": _num(c.state_change), "state_tolerance": c.state_tolerance,
+            "balance_error": _num(c.balance_error),
             "distance_estimated": c.distance_estimated, "convergence_rate": _num(c.convergence_rate),
             "distance": _num(c.distance), "distance_ratio": _num(c.distance_ratio),
             "distance_note": c.distance_note}
@@ -336,10 +337,10 @@ def cmd_run(args: argparse.Namespace) -> int:
         with open(os.path.join(args.csv, "css.csv"), "w", newline="") as f:
             w = csv.writer(f)
             w.writerow(["cycle", "method", "converged", "error", "tolerance", "state_change", "state_tolerance",
-                        "convergence_rate", "distance", "distance_ratio"])
+                        "balance_error", "convergence_rate", "distance", "distance_ratio"])
             for c in css:
                 w.writerow([c.cycle + 1, c.method, c.converged, c.error, c.tolerance, c.state_change,
-                            c.state_tolerance, c.convergence_rate, c.distance, c.distance_ratio])
+                            c.state_tolerance, c.balance_error, c.convergence_rate, c.distance, c.distance_ratio])
         with open(os.path.join(args.csv, "run.json"), "w") as f:
             json.dump({"status": result.status, "message": result.message, "css_reached": result.css_reached,
                        "css_cycle": result.css_cycle, "cycles_run": result.cycles_run,

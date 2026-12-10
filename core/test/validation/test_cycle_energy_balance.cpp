@@ -405,6 +405,7 @@ namespace adsim {
     Seal("Hold");
     data.manufactured_sources_.energy = [Q](double, double) { return Q; };
     ConfigureCycle(8);
+    data.settings.css.method_ = CSSMethod::NONE;  // run every cycle
     CoupledSolver solver{data};
     Run(solver);
     const auto& health = solver.GetRunHealth();

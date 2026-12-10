@@ -41,8 +41,8 @@ _base: Optional[sk.Simulation] = None
 def base_case() -> sk.Simulation:
     """The deck every candidate starts from, with a CSS test suited to a search."""
     sim = sk.examples.Perez2019_A.load()
-    sim.css.method = "mass_balance_component"   # CSS when every component's balance closes...
-    sim.css.mass_balance_tolerance = 0.005      # ...within 0.5 % over a cycle
+    sim.css.method = "end_of_cycle_state"       # CSS when the end-of-cycle bed state settles
+    sim.css.mass_balance_tolerance = 0.005      # (not used by this method)
     sim.css.min_cycles = 10
     sim.cycle.number_of_cycles = 300            # an upper bound; CSS stops the run
     sim.settings.acceleration_method = "aitken"

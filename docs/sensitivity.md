@@ -49,7 +49,7 @@ study = sa.Study(sim, [
     sa.relative("endpoint[1].velocity", 0.05),
     sa.uniform("layer[1].bed_void_fraction", 0.39, 0.43),
     sa.normal("adsorbent[1].isotherm[CarbonDioxide].b1", 3.934e-7, 0.2e-7, lower=0),
-], settings={"css.state_tolerance": 5e-6}, workers=4)   # the deck checks CSS by mass balance
+], settings={"css.state_tolerance": 5e-6}, workers=4)   # the deck checks CSS by the end-of-cycle state
 
 screen = study.screen(trajectories=10)       # 10 x (4 + 1) = 50 runs
 print(screen.table())                        # mu*, its 95 % interval, mu, sigma
@@ -106,7 +106,7 @@ study = sa.Study.from_deck(sim, seed=2)   # any saved value can be overridden
 
 ## Rules that keep the numbers honest
 
-- **Every run must reach cyclic steady state.** A run that stops at the cycle limit is not settled, and the difference would read as sensitivity. Such runs are counted as not accepted (`require_css=True`, the default). Tighten the CSS tolerance of the deck's CSS method for a study with `settings` (`css.state_tolerance` for the mass-balance methods, whose balance band only screens out gross imbalance; `css.molar_relative_tolerance` for the molar profile), so that the remaining drift stays well below the effects being measured ([Cyclic Steady State](cyclic-steady-state.md#state-test)). A deck with no CSS check (`css.method` none) needs one switched on, e.g. `settings={"css.method": 3}`.
+- **Every run must reach cyclic steady state.** A run that stops at the cycle limit is not settled, and the difference would read as sensitivity. Such runs are counted as not accepted (`require_css=True`, the default). Tighten the CSS tolerance of the deck's CSS method for a study with `settings` (`css.state_tolerance` for End-of-cycle state, the default; `css.molar_relative_tolerance` for the deprecated molar profile; the deprecated mass-balance methods stop on the balance, which cannot be tightened past its floor, so switch such a deck to `"css.method": 4`), so that the remaining drift stays well below the effects being measured ([Cyclic Steady State](cyclic-steady-state.md#state-test)). A deck with no CSS check (`css.method` none) needs one switched on, e.g. `settings={"css.method": 4}` (End-of-cycle state).
 - **Failed runs are reported, never dropped silently.** `failed` and `warnings` say how many runs did not count and why. Failures tend to cluster in one corner of the ranges, so the results then describe the rest of it.
 - **Runs are warm-started by default.** Each run starts from the cyclic steady state of the nearest run made so far, in the inputs' probability coordinates (the nominal run sits at the median). This saves cycles; warm and cold runs stop at the same cyclic steady state to within the CSS tolerance's bound, not bit for bit (measured in [Cyclic Steady State](cyclic-steady-state.md#warm-started-optimisation-and-studies)). With `workers > 1` each process keeps its own states, so which run starts from which depends on scheduling. For runs that are exactly repeatable, pass `warm_start=False` (CLI `--no-warm-start`). Each sample records `warm`, `cycles_run` and a `note` when a warm start was skipped.
 - **Fixed-cycle screening** (`require_css=False`, `cycles=N`) is fine for a quick ranking when every run gets the same number of cycles. Do not use it for error bars.

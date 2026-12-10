@@ -67,7 +67,7 @@ namespace adsim {
   TEST(CSSStepDurations, DurationChangeIsPartOfTheStateTest) {
     Simulation sim = Simulation::FromFile(kDeck);
     UserData& data = sim.Data();
-    ASSERT_EQ(data.settings.css.method_, CSSMethod::MASS_BALANCE_COMPONENT);  // GUARD
+    ASSERT_EQ(data.settings.css.method_, CSSMethod::END_OF_CYCLE_STATE);  // GUARD
     data.settings.acc_css.method_ = AccelerationMethod::NONE;
     EndEvacuationOnPressure(data);
     data.settings.max_cycles_to_keep_ = 400;  // every cycle stays in the log

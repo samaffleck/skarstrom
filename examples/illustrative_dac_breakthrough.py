@@ -84,6 +84,7 @@ def build(case: str = "DAC") -> sk.Simulation:
     sim.initial_conditions.y["CarbonDioxide"] = 0.0
 
     sim.cycle.number_of_cycles = 1
+    sim.css.method = "none"                                    # a single breakthrough, no cycle
     feed = sim.add_step("Feed", time=6e4 * u.s)
     feed.bottom.set_streams("inlet", [
         sk.Stream("Air", flow=sk.velocity(0.1 * u.m / u.s), y={"Nitrogen": 1 - FEED_CO2, "CarbonDioxide": FEED_CO2},

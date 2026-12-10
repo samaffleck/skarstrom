@@ -142,6 +142,7 @@ namespace adsim {
     UserData data;
     BuildDispersiveCycle(data, 30);
     data.cycle.number_of_cycles_ = 3;
+    data.settings.css.method_ = CSSMethod::NONE;  // run every cycle
 
     CoupledSolver solver{data};
     std::string error;
@@ -195,6 +196,7 @@ namespace adsim {
     BuildDispersiveCycle(data, 20);
     data.bed.equations_.energy_balance_mode_ = EnergyBalanceMode::ISOTHERMAL;
     data.cycle.number_of_cycles_ = 12;
+    data.settings.css.method_ = CSSMethod::NONE;  // run every cycle
 
     CoupledSolver solver{data};
     std::string error;

@@ -141,6 +141,7 @@ namespace adsim {
       outlet->mole_fraction_[He] = 1.0;
       step.top_boundary_condition_ = std::move(outlet);
       ConfigureCycle(1);
+      data.settings.css.method_ = CSSMethod::NONE;  // the deck has no CSS check
     }
 
     double BedLength() const {

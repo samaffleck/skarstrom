@@ -1,5 +1,7 @@
-// The cyclic-steady-state stopping rule (CyclicSteadyState) on synthetic
-// histories, and the loading of decks saved before the rule (class version < 2).
+// The cyclic-steady-state stopping rules (CyclicSteadyState) on synthetic
+// histories, the loading of decks saved before the state test (class version
+// < 2) and before End-of-cycle state (class version < 3), and the deprecation
+// of the older methods.
 //
 // The histories mimic what a slow PSA cycle does on its way to CSS (the
 // Yancy-Caballero 2020 13X cycle, case C2, at 10 cells): the per-cycle
@@ -10,6 +12,7 @@
 // purity and recovery have settled.
 
 #include <algorithm>
+#include <functional>
 #include <cmath>
 #include <limits>
 #include <optional>
@@ -28,25 +31,45 @@ namespace adsim {
 
   namespace {
 
-    // The first cycle (0-based) at which the mass-balance rule stops: the
-    // single-cycle test has passed on `k` consecutive cycles, no cycle of the
-    // window but its oldest has a state change that rose on the cycle before
-    // it (with the state test on), and at least `min_cycles` cycles have run
-    // (CyclicSteadyState::CheckCSS on numbers).
-    std::optional<int> StoppingCycle(const std::vector<double>& balance, const std::vector<double>& change,
-                                     double balance_tolerance, double state_tolerance, int k,
-                                     int min_cycles = 5) {
-      for (int c = 0; c < static_cast<int>(balance.size()); ++c) {
-        auto passes = [&](int i) {
-          if (!CyclicSteadyState::MassBalanceCyclePasses(balance[i], balance_tolerance, change[i],
-                                                         state_tolerance))
-            return false;
-          return !(state_tolerance > 0.0 && i > c - k + 1 &&
-                   CyclicSteadyState::StateChangeRising(change[i], change[i - 1], state_tolerance));
+    // The first cycle (0-based) at which a rule stops: the single-cycle test
+    // `passes` has passed on `k` consecutive cycles, no cycle of the window
+    // but its oldest has a state change that rose on the cycle before it
+    // (End-of-cycle state only: `change` given), and at least `min_cycles`
+    // cycles have run (CyclicSteadyState::CheckCSS on numbers).
+    std::optional<int> StoppingCycle(int cycles, const std::function<bool(int)>& passes, int k, int min_cycles,
+                                     const std::vector<double>* change = nullptr, double state_tolerance = 0.0) {
+      for (int c = 0; c < cycles; ++c) {
+        auto window_passes = [&](int i) {
+          if (!passes(i)) return false;
+          return !(change && i > c - k + 1 &&
+                   CyclicSteadyState::StateChangeRising((*change)[i], (*change)[i - 1], state_tolerance));
         };
-        if (c >= min_cycles - 1 && CyclicSteadyState::TrailingPasses(c, k, passes) >= k) return c;
+        if (c >= min_cycles - 1 && CyclicSteadyState::TrailingPasses(c, k, window_passes) >= k) return c;
       }
       return std::nullopt;
+    }
+
+    // End-of-cycle state: the state change within its tolerance.
+    std::optional<int> StateStop(const std::vector<double>& change, double tol, int k, int min_cycles = 5) {
+      return StoppingCycle(static_cast<int>(change.size()),
+                           [&](int c) { return CyclicSteadyState::StateCyclePasses(change[c], tol); }, k,
+                           min_cycles, &change, tol);
+    }
+
+    // The mass-balance methods (balance-only since class version 3).
+    std::optional<int> BalanceStop(const std::vector<double>& balance, double tol, int k, int min_cycles = 5) {
+      return StoppingCycle(static_cast<int>(balance.size()), [&](int c) { return balance[c] <= tol; }, k,
+                           min_cycles);
+    }
+
+    // The mass-balance methods before class version 3: the balance AND the
+    // state change, with the rising check.
+    std::optional<int> CombinedStop(const std::vector<double>& balance, const std::vector<double>& change,
+                                    double balance_tol, double state_tol, int k, int min_cycles = 5) {
+      return StoppingCycle(
+          static_cast<int>(change.size()),
+          [&](int c) { return balance[c] <= balance_tol && CyclicSteadyState::StateCyclePasses(change[c], state_tol); },
+          k, min_cycles, &change, state_tol);
     }
 
     // Synthetic slow approach to CSS. The KPI error decays as rho^c; the balance
@@ -73,10 +96,10 @@ namespace adsim {
   }  // namespace
 
   TEST(CSSStoppingRule, SingleCycleBalanceStopsByAccident) {
-    // The old rule (balance only, one cycle): the balance is inside 0.5 % at the
-    // minimum cycle count, so it stops while the KPIs are still far off.
+    // The balance only, one cycle: the balance is inside 0.5 % at the minimum
+    // cycle count, so it stops while the KPIs are still far off.
     const History h = SlowApproach(300);
-    const auto stop = StoppingCycle(h.balance, h.change, 0.005, 0.0, 1);
+    const auto stop = BalanceStop(h.balance, 0.005, 1);
     ASSERT_TRUE(stop.has_value());
     EXPECT_LT(*stop, 30);
     EXPECT_GT(h.kpi_error[*stop], 1e-3);
@@ -84,17 +107,18 @@ namespace adsim {
 
   TEST(CSSStoppingRule, ConsecutiveCyclesAloneDoNotFixALooseBand) {
     // The balance stays inside a loose band for many cycles in a row near a
-    // zero crossing, so requiring consecutive passes is not enough on its own.
+    // zero crossing, so requiring consecutive passes is not enough on its own:
+    // the deprecated balance methods, with their defaults, stop far off.
     const History h = SlowApproach(300);
-    const auto stop = StoppingCycle(h.balance, h.change, 0.005, 0.0, 3);
+    const auto stop = BalanceStop(h.balance, 0.005, CyclicSteadyState::kDefaultConsecutiveCycles);
     ASSERT_TRUE(stop.has_value());
     EXPECT_GT(h.kpi_error[*stop], 1e-3);
   }
 
   TEST(CSSStoppingRule, StateTestStopsCloseToCSS) {
     const History h = SlowApproach(300);
-    const auto stop = StoppingCycle(h.balance, h.change, 0.005, CyclicSteadyState::kDefaultStateTolerance,
-                                    CyclicSteadyState::kDefaultConsecutiveCycles);
+    const auto stop = StateStop(h.change, CyclicSteadyState::kDefaultStateTolerance,
+                                CyclicSteadyState::kDefaultConsecutiveCycles);
     ASSERT_TRUE(stop.has_value());
     EXPECT_GT(*stop, 30);
     EXPECT_LT(h.kpi_error[*stop], 1e-4);
@@ -103,26 +127,34 @@ namespace adsim {
       EXPECT_LE(h.change[c], CyclicSteadyState::kDefaultStateTolerance);
   }
 
-  TEST(CSSStoppingRule, StateTestIsIndependentOfABalanceOffset) {
-    // A constant balance offset inside the band (a boundary-flux defect, which
-    // a much tighter balance tolerance could never get past) moves nothing.
-    const History clean = SlowApproach(300), offset = SlowApproach(300, 3e-3);
+  TEST(CSSStoppingRule, StateTestStopsWhereTheCombinedRuleDid) {
+    // Before class version 3 the balance methods stopped on the balance AND
+    // the state change. The state test decided: at its stop the balance is
+    // far inside its band, so End-of-cycle state stops on the same cycle
+    // (the reason the migration maps those decks to it). A constant balance
+    // offset inside the band (a boundary-flux defect, which a much tighter
+    // balance tolerance could never get past) moves nothing either.
     const double tol = CyclicSteadyState::kDefaultStateTolerance;
     const int k = CyclicSteadyState::kDefaultConsecutiveCycles;
-    EXPECT_EQ(StoppingCycle(clean.balance, clean.change, 0.005, tol, k),
-              StoppingCycle(offset.balance, offset.change, 0.005, tol, k));
-    // A balance-only rule tight enough for the clean history never converges.
-    EXPECT_FALSE(StoppingCycle(offset.balance, offset.change, 1e-4, 0.0, k).has_value());
+    for (double offset : {0.0, 3e-3}) {
+      SCOPED_TRACE(offset);
+      const History h = SlowApproach(300, offset);
+      const auto state = StateStop(h.change, tol, k);
+      ASSERT_TRUE(state.has_value());
+      EXPECT_EQ(CombinedStop(h.balance, h.change, 0.005, tol, k), state);
+      // A balance-only rule tight enough for the clean history never converges.
+      if (offset > 0.0) EXPECT_FALSE(BalanceStop(h.balance, 1e-4, k).has_value());
+    }
   }
 
   TEST(CSSStoppingRule, ASingleQuietCycleDoesNotStop) {
     // One accidental quiet cycle (a dip in the state change) inside a drifting
     // stretch passes the single-cycle test but not the consecutive rule.
-    std::vector<double> balance(40, 1e-3), change(40, 1e-3);
+    std::vector<double> change(40, 1e-3);
     change[0] = -1.0;
     change[20] = 1e-6;
-    EXPECT_EQ(StoppingCycle(balance, change, 0.005, 5e-5, 1), 20);
-    EXPECT_FALSE(StoppingCycle(balance, change, 0.005, 5e-5, 3).has_value());
+    EXPECT_EQ(StateStop(change, 5e-5, 1), 20);
+    EXPECT_FALSE(StateStop(change, 5e-5, 3).has_value());
   }
 
   TEST(CSSStoppingRule, ARisingStateChangeDoesNotStop) {
@@ -136,17 +168,16 @@ namespace adsim {
     std::vector<double> change = {-1.0, 6.79e-4, 1.08e-4, 3.08e-5, 1.53e-5, 6.63e-6, 1.28e-5,
                                   1.9e-5, 2.6e-5, 3.0e-5};
     while (change.size() < 60) change.push_back(change.back() * 0.7);
-    const std::vector<double> balance(change.size(), 1e-4);
     const double tol = CyclicSteadyState::kDefaultStateTolerance;
     const int k = CyclicSteadyState::kDefaultConsecutiveCycles;
     EXPECT_TRUE(CyclicSteadyState::StateChangeRising(1.28e-5, 6.63e-6, tol));
-    const auto stop = StoppingCycle(balance, change, 0.005, tol, k, 0);
+    const auto stop = StateStop(change, tol, k, 0);
     ASSERT_TRUE(stop.has_value());
     // Passes from the first cycle below the tolerance after the peak (cycle
     // 11: 3.0e-5 * 0.7^2 = 1.47e-5) onwards, all decreasing: 11, 12, 13.
     EXPECT_EQ(*stop, 13);
     // The rule without the rising check (k passes in a row) stops at cycle 6.
-    auto passes = [&](int c) { return CyclicSteadyState::MassBalanceCyclePasses(balance[c], 0.005, change[c], tol); };
+    auto passes = [&](int c) { return CyclicSteadyState::StateCyclePasses(change[c], tol); };
     EXPECT_EQ(CyclicSteadyState::TrailingPasses(6, k, passes), k);
   }
 
@@ -162,36 +193,37 @@ namespace adsim {
     // A deck at CSS that alternates between two levels (Dolat2025_DFM_Cycle:
     // 4.0, 6.0, 4.4, 5.9 x 1e-6) still stops at the minimum cycle count.
     const std::vector<double> alternating = {-1.0, 3.97e-6, 6.04e-6, 4.40e-6, 5.86e-6, 4.2e-6, 6.0e-6};
-    EXPECT_EQ(StoppingCycle(std::vector<double>(7, 5e-5), alternating, 0.005, tol, 3), 4);
+    EXPECT_EQ(StateStop(alternating, tol, 3), 4);
     // Not available: never rising.
     EXPECT_FALSE(CyclicSteadyState::StateChangeRising(1e-5, -1.0, tol));
     EXPECT_FALSE(CyclicSteadyState::StateChangeRising(std::nan(""), 1e-7, tol));
-    // A monotone decay stops where it did before the check existed.
+    // A monotone decay stops where it does without the check.
     const History h = SlowApproach(300);
-    auto old_rule = [&](int c) {
-      return CyclicSteadyState::MassBalanceCyclePasses(h.balance[c], 0.005, h.change[c], tol);
-    };
-    std::optional<int> old_stop;
-    for (int c = 4; c < 300 && !old_stop; ++c)
-      if (CyclicSteadyState::TrailingPasses(c, 3, old_rule) >= 3) old_stop = c;
-    EXPECT_EQ(StoppingCycle(h.balance, h.change, 0.005, tol, 3), old_stop);
+    auto plain = [&](int c) { return CyclicSteadyState::StateCyclePasses(h.change[c], tol); };
+    std::optional<int> plain_stop;
+    for (int c = 4; c < 300 && !plain_stop; ++c)
+      if (CyclicSteadyState::TrailingPasses(c, 3, plain) >= 3) plain_stop = c;
+    EXPECT_EQ(StateStop(h.change, tol, 3), plain_stop);
     // A noisy plateau below the floor (the changes wander between 1e-6 and
-    // 4e-6) stops at the minimum cycle count, as before.
+    // 4e-6) stops at the minimum cycle count.
     std::vector<double> noisy = {-1.0};
     for (int c = 1; c < 20; ++c) noisy.push_back(c % 2 ? 1e-6 : 4e-6);
-    EXPECT_EQ(StoppingCycle(std::vector<double>(20, 0.0), noisy, 0.005, tol, 3), 4);
+    EXPECT_EQ(StateStop(noisy, tol, 3), 4);
   }
 
   TEST(CSSStoppingRule, MinimumCyclesAndMissingState) {
     // Everything passes from cycle 1: the stop is the minimum-cycle floor.
     std::vector<double> balance(20, 0.0), change(20, 0.0);
     change[0] = -1.0;  // cycle 0 has no previous cycle
-    EXPECT_EQ(StoppingCycle(balance, change, 0.005, 5e-5, 3, 5), 4);
-    EXPECT_EQ(StoppingCycle(balance, change, 0.005, 5e-5, 3, 1), 3);   // cycles 1, 2, 3
-    EXPECT_EQ(StoppingCycle(balance, change, 0.005, 0.0, 3, 1), 2);    // state off: cycles 0, 1, 2
-    EXPECT_FALSE(CyclicSteadyState::MassBalanceCyclePasses(0.0, 0.005, -1.0, 5e-5));
-    EXPECT_TRUE(CyclicSteadyState::MassBalanceCyclePasses(0.0, 0.005, -1.0, 0.0));
-    EXPECT_FALSE(CyclicSteadyState::MassBalanceCyclePasses(std::nan(""), 0.005, 0.0, 5e-5));
+    EXPECT_EQ(StateStop(change, 5e-5, 3, 5), 4);
+    EXPECT_EQ(StateStop(change, 5e-5, 3, 1), 3);     // cycles 1, 2, 3
+    EXPECT_EQ(BalanceStop(balance, 0.005, 3, 1), 2);  // no state test: cycles 0, 1, 2
+    EXPECT_FALSE(CyclicSteadyState::StateCyclePasses(-1.0, 5e-5));
+    EXPECT_FALSE(CyclicSteadyState::StateCyclePasses(std::nan(""), 5e-5));
+    EXPECT_TRUE(CyclicSteadyState::StateCyclePasses(5e-5, 5e-5));
+    // A state tolerance of 0 (or less) never passes: it is not a switch.
+    EXPECT_FALSE(CyclicSteadyState::StateCyclePasses(0.0, 0.0));
+    EXPECT_FALSE(CyclicSteadyState::StateCyclePasses(0.0, -1.0));
   }
 
   // The per-component balance skips a component whose inflow is negligible
@@ -266,34 +298,70 @@ namespace adsim {
 
   TEST(CSSStoppingRule, CyclesToLog) {
     CyclicSteadyState css;
-    EXPECT_EQ(css.CyclesToLog(), 0);  // None
-    css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
-    EXPECT_EQ(css.CyclesToLog(), CyclicSteadyState::kDefaultConsecutiveCycles + 1);
-    css.state_tolerance_ = 0.0;
-    css.consecutive_cycles_ = 1;
-    EXPECT_EQ(css.CyclesToLog(), 1);
-    css.method_ = CSSMethod::MOLAR_PROFILE;
-    EXPECT_EQ(css.CyclesToLog(), 2);
-    css.consecutive_cycles_ = 0;  // counts as 1
-    EXPECT_EQ(css.CyclesToLog(), 2);
+    css.method_ = CSSMethod::NONE;
+    EXPECT_EQ(css.CyclesToLog(), 0);
+    // Every other method records the state change of each cycle of the window.
+    for (CSSMethod m : {CSSMethod::END_OF_CYCLE_STATE, CSSMethod::MASS_BALANCE_COMPONENT,
+                        CSSMethod::MASS_BALANCE_TOTAL, CSSMethod::MOLAR_PROFILE}) {
+      css.method_ = m;
+      css.consecutive_cycles_ = CyclicSteadyState::kDefaultConsecutiveCycles;
+      EXPECT_EQ(css.CyclesToLog(), CyclicSteadyState::kDefaultConsecutiveCycles + 1);
+      css.consecutive_cycles_ = 0;  // counts as 1
+      EXPECT_EQ(css.CyclesToLog(), 2);
+    }
+  }
+
+  TEST(CSSStoppingRule, EndOfCycleStateIsTheDefault) {
+    const CyclicSteadyState css;
+    EXPECT_EQ(css.method_, CSSMethod::END_OF_CYCLE_STATE);
+    EXPECT_DOUBLE_EQ(css.state_tolerance_.Get(), CyclicSteadyState::kDefaultStateTolerance);
+    EXPECT_EQ(css.consecutive_cycles_, CyclicSteadyState::kDefaultConsecutiveCycles);
+    EXPECT_EQ(css.min_cycles_, 5);
+    // Appended: the stored numbers of the older methods do not move.
+    EXPECT_EQ(static_cast<int>(CSSMethod::NONE), 0);
+    EXPECT_EQ(static_cast<int>(CSSMethod::MOLAR_PROFILE), 1);
+    EXPECT_EQ(static_cast<int>(CSSMethod::MASS_BALANCE_TOTAL), 2);
+    EXPECT_EQ(static_cast<int>(CSSMethod::MASS_BALANCE_COMPONENT), 3);
+    EXPECT_EQ(static_cast<int>(CSSMethod::END_OF_CYCLE_STATE), 4);
+    EXPECT_STREQ(CSSMethodList[4], "End-of-cycle state");
+  }
+
+  TEST(CSSStoppingRule, OlderMethodsAreDeprecated) {
+    for (CSSMethod m : {CSSMethod::MOLAR_PROFILE, CSSMethod::MASS_BALANCE_TOTAL,
+                        CSSMethod::MASS_BALANCE_COMPONENT}) {
+      SCOPED_TRACE(static_cast<int>(m));
+      EXPECT_TRUE(CyclicSteadyState::IsDeprecated(m));
+      const std::string w = CyclicSteadyState::DeprecationWarning(m);
+      EXPECT_EQ(w.rfind("Warning: ", 0), 0u) << w;
+      EXPECT_NE(w.find("deprecated"), std::string::npos) << w;
+      EXPECT_NE(w.find("End-of-cycle state"), std::string::npos) << w;
+      EXPECT_NE(std::string(CSSMethodList[static_cast<int>(m)]).find("deprecated"), std::string::npos);
+    }
+    for (CSSMethod m : {CSSMethod::NONE, CSSMethod::END_OF_CYCLE_STATE}) {
+      EXPECT_FALSE(CyclicSteadyState::IsDeprecated(m));
+      EXPECT_TRUE(CyclicSteadyState::DeprecationWarning(m).empty());
+    }
   }
 
   namespace {
 
-    // Serialises `css`, then rewrites the document to class version 1 and drops
-    // the fields version 2 added (what a deck saved before them contains).
-    CyclicSteadyState RoundTrip(const CyclicSteadyState& css, bool as_version_1) {
+    // Serialises `css`, then rewrites the document to class version `as_version`
+    // (the current version when 0). For version 1 it also drops the fields
+    // version 2 added (what a deck saved before them contains).
+    CyclicSteadyState RoundTrip(const CyclicSteadyState& css, int as_version = 0) {
       std::ostringstream out;
       {
         cereal::JSONOutputArchive archive(out);
         archive(cereal::make_nvp("css", css));
       }
       std::string json = out.str();
-      if (as_version_1) {
-        const std::string current = "\"cereal_class_version\": 2";
+      if (as_version > 0) {
+        const std::string current = "\"cereal_class_version\": 3";
         const auto pos = json.find(current);
         EXPECT_NE(pos, std::string::npos) << json;
-        json.replace(pos, current.size(), "\"cereal_class_version\": 1");
+        json.replace(pos, current.size(), "\"cereal_class_version\": " + std::to_string(as_version));
+      }
+      if (as_version == 1) {
         // Cut from the comma before "state_tolerance" to the end of "consecutive_cycles".
         const auto start = json.rfind(',', json.find("\"state_tolerance\""));
         const auto key = json.find("\"consecutive_cycles\"");
@@ -306,34 +374,79 @@ namespace adsim {
       CyclicSteadyState loaded;
       loaded.state_tolerance_ = 0.123;   // a stale value must not survive the load
       loaded.consecutive_cycles_ = 7;
+      loaded.method_ = CSSMethod::NONE;
       archive(cereal::make_nvp("css", loaded));
       return loaded;
     }
 
   }  // namespace
 
-  TEST(CSSStoppingRule, VersionOneDecksLoadWithTheRobustRule) {
-    CyclicSteadyState css;
-    css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
-    css.min_cycles_ = 9;
-    css.mass_balance_tolerance_ = 0.002;
-    const CyclicSteadyState loaded = RoundTrip(css, true);
-    EXPECT_EQ(loaded.method_, CSSMethod::MASS_BALANCE_COMPONENT);
-    EXPECT_EQ(loaded.min_cycles_, 9);
-    EXPECT_DOUBLE_EQ(loaded.mass_balance_tolerance_.Get(), 0.002);
-    EXPECT_DOUBLE_EQ(loaded.state_tolerance_.Get(), CyclicSteadyState::kDefaultStateTolerance);
-    EXPECT_EQ(loaded.consecutive_cycles_, CyclicSteadyState::kDefaultConsecutiveCycles);
+  TEST(CSSStoppingRule, VersionOneBalanceDecksLoadAsEndOfCycleState) {
+    // Version 1 had no state test, and loaded with the default one: the
+    // combined rule, which version 3 migrates to End-of-cycle state.
+    for (CSSMethod m : {CSSMethod::MASS_BALANCE_COMPONENT, CSSMethod::MASS_BALANCE_TOTAL}) {
+      CyclicSteadyState css;
+      css.method_ = m;
+      css.min_cycles_ = 9;
+      css.mass_balance_tolerance_ = 0.002;
+      const CyclicSteadyState loaded = RoundTrip(css, 1);
+      EXPECT_EQ(loaded.method_, CSSMethod::END_OF_CYCLE_STATE);
+      EXPECT_EQ(loaded.min_cycles_, 9);
+      EXPECT_DOUBLE_EQ(loaded.mass_balance_tolerance_.Get(), 0.002);
+      EXPECT_DOUBLE_EQ(loaded.state_tolerance_.Get(), CyclicSteadyState::kDefaultStateTolerance);
+      EXPECT_EQ(loaded.consecutive_cycles_, CyclicSteadyState::kDefaultConsecutiveCycles);
+    }
   }
 
-  TEST(CSSStoppingRule, NewFieldsRoundTrip) {
-    CyclicSteadyState css;
-    css.method_ = CSSMethod::MASS_BALANCE_TOTAL;
-    css.state_tolerance_ = 0.0;
-    css.consecutive_cycles_ = 1;
-    const CyclicSteadyState loaded = RoundTrip(css, false);
-    EXPECT_EQ(loaded.method_, CSSMethod::MASS_BALANCE_TOTAL);
-    EXPECT_DOUBLE_EQ(loaded.state_tolerance_.Get(), 0.0);
-    EXPECT_EQ(loaded.consecutive_cycles_, 1);
+  TEST(CSSStoppingRule, VersionTwoBalanceWithStateTestLoadsAsEndOfCycleState) {
+    for (CSSMethod m : {CSSMethod::MASS_BALANCE_COMPONENT, CSSMethod::MASS_BALANCE_TOTAL}) {
+      SCOPED_TRACE(static_cast<int>(m));
+      CyclicSteadyState css;
+      css.method_ = m;
+      css.state_tolerance_ = 3e-6;
+      css.consecutive_cycles_ = 4;
+      css.min_cycles_ = 11;
+      const CyclicSteadyState loaded = RoundTrip(css, 2);
+      EXPECT_EQ(loaded.method_, CSSMethod::END_OF_CYCLE_STATE);
+      EXPECT_DOUBLE_EQ(loaded.state_tolerance_.Get(), 3e-6);
+      EXPECT_EQ(loaded.consecutive_cycles_, 4);
+      EXPECT_EQ(loaded.min_cycles_, 11);
+    }
+  }
+
+  TEST(CSSStoppingRule, VersionTwoBalanceOnlyAndOtherMethodsLoadUnchanged) {
+    // A balance method with the state test off was balance-only already.
+    for (CSSMethod m : {CSSMethod::MASS_BALANCE_COMPONENT, CSSMethod::MASS_BALANCE_TOTAL}) {
+      CyclicSteadyState css;
+      css.method_ = m;
+      css.state_tolerance_ = 0.0;
+      css.consecutive_cycles_ = 1;
+      const CyclicSteadyState loaded = RoundTrip(css, 2);
+      EXPECT_EQ(loaded.method_, m);
+      EXPECT_DOUBLE_EQ(loaded.state_tolerance_.Get(), 0.0);
+      EXPECT_EQ(loaded.consecutive_cycles_, 1);
+    }
+    for (CSSMethod m : {CSSMethod::NONE, CSSMethod::MOLAR_PROFILE}) {
+      CyclicSteadyState css;
+      css.method_ = m;
+      EXPECT_EQ(RoundTrip(css, 2).method_, m);
+      EXPECT_EQ(RoundTrip(css, 1).method_, m);
+    }
+  }
+
+  TEST(CSSStoppingRule, CurrentDecksRoundTrip) {
+    // Version 3: a balance method stays one, whatever the state tolerance.
+    for (CSSMethod m : {CSSMethod::MASS_BALANCE_TOTAL, CSSMethod::MASS_BALANCE_COMPONENT,
+                        CSSMethod::END_OF_CYCLE_STATE, CSSMethod::MOLAR_PROFILE, CSSMethod::NONE}) {
+      CyclicSteadyState css;
+      css.method_ = m;
+      css.state_tolerance_ = 4e-5;
+      css.consecutive_cycles_ = 2;
+      const CyclicSteadyState loaded = RoundTrip(css);
+      EXPECT_EQ(loaded.method_, m);
+      EXPECT_DOUBLE_EQ(loaded.state_tolerance_.Get(), 4e-5);
+      EXPECT_EQ(loaded.consecutive_cycles_, 2);
+    }
   }
 
 }  // namespace adsim

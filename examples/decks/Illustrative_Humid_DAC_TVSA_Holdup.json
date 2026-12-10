@@ -2116,8 +2116,8 @@
             "Maximum_Nonlinear_Convergence_Failures": 200,
             "Maximum_Error_Test_Failures": 40,
             "Cyclic_Steady_State": {
-                "cereal_class_version": 2,
-                "CSS_Method": 3,
+                "cereal_class_version": 3,
+                "CSS_Method": 4,
                 "molar_absolute_tolerance": {
                     "Value": 0.0001,
                     "Expression": "0.0001",

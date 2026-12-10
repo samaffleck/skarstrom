@@ -110,6 +110,7 @@ struct HumidDacDeck : UserDataTest {
     AddFlowBC(std::move(in), BoundaryLocation::BOTTOM, BoundaryDirection::INLET, "Adsorption");
     AddPressureOutletBC(CreateConstantBoundaryValue(kPressure), BoundaryLocation::TOP, "Adsorption");
     ConfigureCycle(1);
+    data.settings.css.method_ = CSSMethod::NONE;  // one breakthrough, no CSS check
     for (int c = 0; c < 3; ++c) ConfigureKPI(c, {0}, {BoundaryLocation::BOTTOM}, {0}, {BoundaryLocation::TOP});
     std::string error;
     ASSERT_TRUE(data.PerformChecks(error)) << error;

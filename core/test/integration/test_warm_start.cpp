@@ -175,7 +175,7 @@ TEST(WarmStart, ReachesTheColdCssAfterAStepTimeEditOnABufferTankDeck) {
   auto make = [] {
     Simulation sim = BufferTankSimulation();
     auto& css = sim.Data().settings.css;
-    css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+    css.method_ = CSSMethod::END_OF_CYCLE_STATE;
     css.min_cycles_ = 5;
     css.consecutive_cycles_ = 3;
     sim.Data().cycle.number_of_cycles_ = 200;

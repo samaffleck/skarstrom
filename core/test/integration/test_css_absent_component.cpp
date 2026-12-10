@@ -137,14 +137,15 @@ namespace adsim {
     std::printf("CSS at cycle %d without the absent component, %d with it\n", dry.result.css_cycle,
                 wet.result.css_cycle);
 
-    // Cycle by cycle, the balance error is the one without the absent
-    // component: it is not tested, so its round-off error does not enter.
+    // Cycle by cycle, the balance error (recorded by every method; the deck
+    // stops on End-of-cycle state) is the one without the absent component:
+    // it is not tested, so its round-off error does not enter.
     const size_t n = std::min(dry.css.size(), wet.css.size());
     ASSERT_GT(n, 0u);
     for (size_t c = 0; c < n; ++c)
-      EXPECT_NEAR(wet.css[c].error, dry.css[c].error, 0.05 * dry.css[c].error + 1e-4)
-          << "balance error at cycle " << c << ": " << wet.css[c].error << " with the absent component, "
-          << dry.css[c].error << " without";
+      EXPECT_NEAR(wet.css[c].balance_error, dry.css[c].balance_error, 0.05 * dry.css[c].balance_error + 1e-4)
+          << "balance error at cycle " << c << ": " << wet.css[c].balance_error << " with the absent component, "
+          << dry.css[c].balance_error << " without";
 
     // The decision is logged once.
     int logged = 0;

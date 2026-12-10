@@ -30,18 +30,24 @@ namespace adsim {
   class EquationLog;
   class Equations;
 
+  // The values are stored in decks by number: append new methods, never
+  // reorder. END_OF_CYCLE_STATE is the default; the three methods between it
+  // and NONE are deprecated (kept so old decks run as they did, and to show how
+  // the weaker tests stop; see CyclicSteadyState::DeprecationWarning).
   enum class CSSMethod {
     NONE,                     // No CSS checking
-    MOLAR_PROFILE,            // Compare end-of-cycle molar concentration profiles
-    MASS_BALANCE_TOTAL,       // |total_moles_in - total_moles_out| / total_moles_in
-    MASS_BALANCE_COMPONENT    // Per-component mass balance check
+    MOLAR_PROFILE,            // Deprecated: end-of-first-step total concentration profile
+    MASS_BALANCE_TOTAL,       // Deprecated: total cycle mole balance only
+    MASS_BALANCE_COMPONENT,   // Deprecated: per-component cycle mole balance only
+    END_OF_CYCLE_STATE        // End-of-cycle bed state change (EndOfCycleStateChange)
   };
 
   static const char* CSSMethodList[] = {
     "None",
-    "Molar Profile",
-    "Mass Balance (Total)",
-    "Mass Balance (Per-Component)"
+    "Molar profile (deprecated)",
+    "Mass balance (total, deprecated)",
+    "Mass balance (per-component, deprecated)",
+    "End-of-cycle state"
   };
 
   // Formula used to accelerate the approach to cyclic steady state. NONE disables
@@ -68,16 +74,24 @@ namespace adsim {
     // test passed on `required_cycles` consecutive cycles ending here, and the
     // minimum number of cycles has run.
     bool converged = false;
-    // The method's own measure at this cycle (the relative balance error for the
-    // mass-balance methods, the profile change for Molar Profile) and its tolerance.
+    // The method's own measure at this cycle and its tolerance: the state
+    // change for End-of-cycle state, the relative balance error for the
+    // mass-balance methods, the profile change for Molar Profile.
     double error = 0.0;
     double tolerance = 0.0;
     std::string method_name;
     // The relative cycle-to-cycle change of the end-of-cycle bed state
-    // (EndOfCycleStateChange), checked alongside the balance by the
-    // mass-balance methods. state_tolerance is 0 when the state test is off.
-    double state_change = 0.0;
+    // (EndOfCycleStateChange), recorded for every method (NaN on the first
+    // cycle, or when the previous cycle is not logged). It is the stopping
+    // test of End-of-cycle state only; state_tolerance is its tolerance for
+    // that method and 0 for the others (a diagnostic there).
+    double state_change = std::numeric_limits<double>::quiet_NaN();
     double state_tolerance = 0.0;
+    // Diagnostic for every method (the stopping test of the two mass-balance
+    // methods only): the relative cycle mole balance error, the largest over
+    // the tested components of |in + G - out| / (in + max(G, 0)), as in Mass
+    // Balance (Per-Component). NaN when the cycle fed nothing.
+    double balance_error = std::numeric_limits<double>::quiet_NaN();
     // On a deck with a step that ends on a pressure: the relative change of
     // the step durations since the previous cycle (StepDurationChange), part
     // of state_change (and, for Molar Profile, tested against the state
@@ -87,9 +101,9 @@ namespace adsim {
     // passed (capped at required_cycles), and how many the rule needs.
     int passing_cycles = 0;
     int required_cycles = 1;
-    // Mass Balance (Per-Component) only: the components whose balance was not
-    // tested at this cycle, because their throughput is negligible
-    // (CyclicSteadyState::NegligibleThroughput). Empty for the other methods.
+    // The components whose per-component balance (balance_error, and the test
+    // of Mass Balance (Per-Component)) was not tested at this cycle, because
+    // their throughput is negligible (CyclicSteadyState::NegligibleThroughput).
     std::vector<std::string> untested_components;
     // Diagnostic only (it never changes the stopping rule): the estimated
     // remaining distance to the cyclic steady state, from the decay of the
@@ -136,38 +150,47 @@ namespace adsim {
   // which that test has passed on consecutive_cycles_ cycles in a row (and at
   // least min_cycles_ cycles have run).
   //
-  //  * Molar Profile: the total-concentration profile at the end of the first
-  //    step changed by at most abs + rel * |profile| since the previous cycle.
-  //  * Mass Balance (Total / Per-Component): the relative balance error of the
-  //    cycle, |in + G - out| / in with G the moles the reactions made in the
-  //    bed over the cycle (EquationLog::ReactionGeneration; 0 without
-  //    reactions), is within mass_balance_tolerance_, AND the end-of-cycle bed state
-  //    changed by at most state_tolerance_ since the previous cycle
-  //    (EndOfCycleStateChange). The balance alone is not a safe stopping test:
-  //    on the way to CSS it can swing through zero (accumulation changing sign),
-  //    so a single cycle can pass by accident while purity and recovery are
-  //    still moving by a point or more. The state change is a norm, so it does
-  //    not cross zero, and it measures the drift directly. state_tolerance_ = 0
-  //    switches the state test off (the balance-only test of class version < 2).
+  //  * End-of-cycle state (the default): the end-of-cycle bed state changed by
+  //    at most state_tolerance_ since the previous cycle
+  //    (EndOfCycleStateChange). The state change is a norm, so it does not
+  //    cross zero, and it measures the drift of the slow fields (loadings,
+  //    composition, temperatures) directly.
+  //  * Molar Profile (deprecated): the total-concentration profile at the end
+  //    of the first step changed by at most abs + rel * |profile| since the
+  //    previous cycle. It does not see the loadings, the gas composition or
+  //    the solid and wall temperatures, so it can stop while they still move.
+  //  * Mass Balance (Total / Per-Component) (deprecated): the relative balance
+  //    error of the cycle, |in + G - out| / in with G the moles the reactions
+  //    made in the bed over the cycle (EquationLog::ReactionGeneration; 0
+  //    without reactions), is within mass_balance_tolerance_. The balance
+  //    alone is not a safe stopping test: on the way to CSS the accumulation
+  //    can change sign, so the balance swings through zero and a cycle passes
+  //    by accident while purity and recovery are still moving by a point or
+  //    more. Its integration error also gives it a floor, so it cannot be
+  //    tightened instead.
   //  * Steps that end on a pressure (StepEndCondition): their durations are
   //    results of the state, so the cycle is at CSS only when they settle too.
   //    The state change includes their relative change (StepDurationChange),
   //    and Molar Profile tests it against state_tolerance_ (or its relative
-  //    tolerance when the state test is off). Decks without an end condition
+  //    tolerance when state_tolerance_ is 0). Decks without an end condition
   //    are unaffected.
-  //  * A rising state change (mass-balance methods with the state test on):
-  //    inside the consecutive-cycles window, a cycle whose state change grew
-  //    on the cycle before it (StateChangeRising) does not count as passing,
-  //    even when it is within state_tolerance_. A bed that starts near a
-  //    quasi-stationary state can give a few small changes before a slow mode
-  //    develops and the changes grow again; counting those cycles stopped the
-  //    run on the plateau, far from the CSS.
+  //  * A rising state change (End-of-cycle state): inside the
+  //    consecutive-cycles window, a cycle whose state change grew on the cycle
+  //    before it (StateChangeRising) does not count as passing, even when it
+  //    is within state_tolerance_. A bed that starts near a quasi-stationary
+  //    state can give a few small changes before a slow mode develops and the
+  //    changes grow again; counting those cycles stopped the run on the
+  //    plateau, far from the CSS.
+  //
+  // Every method except None also records the state change and the
+  // per-component balance (CSSResult::state_change, balance_error) as
+  // diagnostics.
   //
   // The check is a pure function of the equation log, so it needs the last
   // CyclesToLog() cycles to be logged; the solver's logs keep at least that many.
   class CyclicSteadyState {
   public:
-    CSSMethod method_ = CSSMethod::NONE;
+    CSSMethod method_ = CSSMethod::END_OF_CYCLE_STATE;
 
     // Profile method settings
     ExpressionParam molar_absolute_tolerance{1e-4};
@@ -177,7 +200,8 @@ namespace adsim {
     ExpressionParam mass_balance_tolerance_{0.005};  // 0.5%
 
     // Largest relative cycle-to-cycle change of the end-of-cycle bed state that
-    // the mass-balance methods accept (EndOfCycleStateChange). 0 disables it.
+    // End-of-cycle state accepts (EndOfCycleStateChange). Also the tolerance of
+    // the distance estimate and, for Molar Profile, of the step durations.
     ExpressionParam state_tolerance_{kDefaultStateTolerance};
 
     // Minimum number of cycles to run before ANY method may declare convergence.
@@ -221,11 +245,17 @@ namespace adsim {
     // The rule's two building blocks, on plain numbers (CheckCSS applies them to
     // the log; tests apply them to synthetic histories).
     //
-    // Single-cycle test of the mass-balance methods: the balance error within its
-    // tolerance and, when state_tolerance > 0, the state change within its own
-    // (a negative state_change, meaning "not available", fails).
-    static bool MassBalanceCyclePasses(double balance_error, double balance_tolerance,
-                                       double state_change, double state_tolerance);
+    // Single-cycle test of End-of-cycle state: the state change within its
+    // tolerance (a negative or NaN state_change, meaning "not available",
+    // fails, and so does a tolerance that is not positive).
+    static bool StateCyclePasses(double state_change, double state_tolerance);
+    // True for the methods kept only for old decks (Molar Profile and the two
+    // mass-balance methods).
+    static bool IsDeprecated(CSSMethod method);
+    // The warning the solver logs once at the start of a run whose method is
+    // deprecated (empty for the others): what is wrong with the method and
+    // that End-of-cycle state replaces it.
+    static std::string DeprecationWarning(CSSMethod method);
     // True when the state change of a cycle rose on the previous cycle's:
     // change > kRisingRatio * previous, and change is above the noise floor,
     // max(kRisingFloor, kRisingFloorFraction * state_tolerance). Below the
@@ -328,7 +358,14 @@ namespace adsim {
     CSSResult CheckProfileResult(const EquationLog& logger, int cycle_index);
     CSSResult CheckMassBalanceTotalResult(const EquationLog& logger, int cycle_index);
     CSSResult CheckMassBalanceComponentResult(const EquationLog& logger, int cycle_index);
-    void ApplyStateTest(const EquationLog& logger, int cycle_index, CSSResult& result);
+    CSSResult CheckStateResult(const EquationLog& logger, int cycle_index);
+    // The diagnostics every method records: the state change, the step
+    // duration change and the per-component balance.
+    void AddDiagnostics(const EquationLog& logger, int cycle_index, CSSResult& result);
+    // The per-component balance error of a cycle (NaN when it fed nothing),
+    // and the components it did not test.
+    static double ComponentBalanceError(const EquationLog& logger, int cycle_index,
+                                        std::vector<std::string>* untested);
 
     friend class cereal::access;
     template <class Archive>
@@ -351,6 +388,23 @@ namespace adsim {
         state_tolerance_ = ExpressionParam{kDefaultStateTolerance};
         consecutive_cycles_ = kDefaultConsecutiveCycles;
       }
+      if constexpr (Archive::is_loading::value) {
+        if (version < 3) MigrateBalanceMethod();
+      }
+    }
+
+  public:
+    // Version 3 made the mass-balance methods balance-only. Before it they
+    // stopped on the balance AND the state change (when state_tolerance > 0),
+    // and the state test decided in practice, so such a deck becomes End-of-cycle
+    // state with the same tolerance, consecutive and minimum cycles. A
+    // balance method with state_tolerance 0 was already balance-only and
+    // stays; the other methods are unchanged. The stored value of the state
+    // tolerance decides (an expression is not evaluated at load).
+    void MigrateBalanceMethod() {
+      const bool balance = method_ == CSSMethod::MASS_BALANCE_TOTAL ||
+                           method_ == CSSMethod::MASS_BALANCE_COMPONENT;
+      if (balance && state_tolerance_.Get() > 0.0) method_ = CSSMethod::END_OF_CYCLE_STATE;
     }
   };
 
@@ -627,5 +681,7 @@ namespace adsim {
 
 // Here rather than in the .cpp, so that every archive that serialises the CSS
 // settings sees the version. 2: state_tolerance and consecutive_cycles.
-CEREAL_CLASS_VERSION(adsim::CyclicSteadyState, 2);
+// 3: End-of-cycle state; the mass-balance methods are balance-only
+// (CyclicSteadyState::MigrateBalanceMethod).
+CEREAL_CLASS_VERSION(adsim::CyclicSteadyState, 3);
 CEREAL_CLASS_VERSION(adsim::AccelerateCyclicSteadyState, 0);

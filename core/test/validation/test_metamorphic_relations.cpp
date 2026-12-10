@@ -511,6 +511,7 @@ namespace adsim {
         EXPECT_EQ(data.cycle.step_list_.back().step_name_, "Feed");
       }
       data.cycle.number_of_cycles_ = n_cycles;
+      data.settings.css.method_ = CSSMethod::NONE;  // run every cycle
       data.settings.reltol = 1e-8;
       data.settings.max_step = 2.0;
       data.settings.max_cycles_to_keep_ = n_cycles;

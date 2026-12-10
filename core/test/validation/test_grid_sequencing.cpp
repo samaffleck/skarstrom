@@ -96,7 +96,7 @@ namespace adsim {
     Level RunLevel(const std::string& deck, double fraction, const CycleState* from, Path& path) {
       Simulation sim = Simulation::FromFile(DeckPath(deck));
       auto& data = sim.Data();
-      if (data.settings.css.method_ == CSSMethod::NONE) data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+      if (data.settings.css.method_ == CSSMethod::NONE) data.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;
       data.settings.acc_css.method_ = AccelerationMethod::NONE;
       Level level;
       for (auto& layer : data.bed.layers_.layers_) {

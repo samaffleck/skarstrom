@@ -311,7 +311,7 @@ namespace adsim {
       data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
       data.settings.css.mass_balance_tolerance_ = 0.01;
       data.settings.css.consecutive_cycles_ = 5;
-      data.settings.css.state_tolerance_ = 0.0;  // 0 switches the state test off
+      data.settings.css.state_tolerance_ = 0.0;  // the balance method is balance-only (no state test)
       CoupledSolver solver{data};
       if (solver.IntegrateCycle(data.cycle, false) < 0) {
         std::cout << "\n[paper protocol] Perez 2019 " << id << ": run did not complete\n" << std::endl;
@@ -437,7 +437,7 @@ namespace adsim {
 
     // Run to CSS, min 5 cycles
     ConfigureCycle(250);
-    data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+    data.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;
     data.settings.css.min_cycles_ = 5;
     ConfigureKPI(0, {0, 3}, {BoundaryLocation::BOTTOM, BoundaryLocation::BOTTOM}, {2}, {BoundaryLocation::BOTTOM});
     data.settings.max_step = 2.0;
@@ -598,7 +598,7 @@ namespace adsim {
     // feed-loaded bed, the decks' start until 2026-12-05: 207 and 517, at the
     // same CSS); the cap is about 30 % above.
     ConfigureCycle(save_name == "Perez2019_F" ? 1320 : 600);
-    data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+    data.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;
     data.settings.css.min_cycles_ = 5;
     // KPI: CO2 fed in Feed1(0), Feed2(1) @ bottom; product = Evacuation(3) @ bottom. The
     // light-product pressurisation stream is N2-rich gas moving within the cycle, not
@@ -1053,7 +1053,7 @@ namespace adsim {
     // start with WENO on 80 cells the CSS rule stops after 196 cycles (94 from a
     // feed-loaded bed).
     ConfigureCycle(260);
-    data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+    data.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;
     data.settings.css.min_cycles_ = 5;
 
     // KPI: Feed1(0),Feed2(1)@Bottom, Product: Evacuation(3)@Bottom, Product component: CO2(0)
@@ -1235,7 +1235,7 @@ namespace adsim {
     // CONFIGURE CYCLE — run to cyclic steady state (Perez 2019: <1% component mass-balance
     // error for 5 consecutive cycles, ~80-150 cycles to CSS). Minimum 5 cycles, cap 250.
     ConfigureCycle(250);
-    data.settings.css.method_ = CSSMethod::MASS_BALANCE_COMPONENT;
+    data.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;
     data.settings.css.min_cycles_ = 5;
 
     // KPI: Feed(0)@Bottom, Product: Evacuation(2)@Bottom, Product component: CO2(0)

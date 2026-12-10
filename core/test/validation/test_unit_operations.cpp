@@ -333,6 +333,7 @@ namespace adsim {
         EXPECT_TRUE(MakeMutualConnection(a, b));
       }
       data.cycle.number_of_cycles_ = n_cycles;
+      data.settings.css.method_ = CSSMethod::NONE;  // run every cycle
 
       CoupledSolver solver{data};
       std::string error;
