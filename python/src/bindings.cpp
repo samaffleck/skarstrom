@@ -280,11 +280,6 @@ py::dict IntervalToDict(const sa::Interval& i) {
 
 // ---- optimisation (adsim/solver/optimisation.h) ------------------------------
 
-// The optimiser's KPI keys are the engine's (KPITypeFromKey / KPITypeKey).
-adsim::KPIType KPITypeFromName(const std::string& name) { return adsim::KPITypeFromKey(name); }
-
-const char* KPITypeKey(adsim::KPIType t) { return adsim::KPITypeKey(t); }
-
 py::dict CachedRunInfoToDict(const adsim::CachedRunInfo& i) {
   py::dict d;
   d["warm"] = i.warm;
@@ -489,7 +484,7 @@ py::dict EvaluationToDict(const adsim::OptimizationEvaluation& e, const std::vec
   py::dict kpis;
   for (const auto& [component, values] : e.kpis) {
     py::dict v;
-    for (const auto& [type, value] : values) v[KPITypeKey(type)] = value;
+    for (const auto& [type, value] : values) v[adsim::KPITypeKey(type)] = value;
     kpis[py::str(component)] = v;
   }
   d["kpis"] = kpis;
@@ -544,7 +539,7 @@ struct OptimisationCall {
       auto d = item.cast<py::dict>();
       const std::string dir = d["direction"].cast<std::string>();
       if (dir != "min" && dir != "max") throw std::invalid_argument("an objective's direction is 'min' or 'max'");
-      cost.AddObjective(d["component"].cast<std::string>(), KPITypeFromName(d["kpi"].cast<std::string>()),
+      cost.AddObjective(d["component"].cast<std::string>(), adsim::KPITypeFromKey(d["kpi"].cast<std::string>()),
                         d["weight"].cast<double>(),
                         dir == "min" ? adsim::ObjectiveDirection::MINIMIZE : adsim::ObjectiveDirection::MAXIMIZE);
     }
@@ -552,7 +547,7 @@ struct OptimisationCall {
       auto d = item.cast<py::dict>();
       const std::string sense = d["sense"].cast<std::string>();
       if (sense != ">=" && sense != "<=") throw std::invalid_argument("a constraint's sense is '>=' or '<='");
-      cost.AddConstraint(d["component"].cast<std::string>(), KPITypeFromName(d["kpi"].cast<std::string>()),
+      cost.AddConstraint(d["component"].cast<std::string>(), adsim::KPITypeFromKey(d["kpi"].cast<std::string>()),
                          d["target"].cast<double>(), d["penalty"].cast<double>(),
                          sense == ">=" ? adsim::ConstraintSense::GREATER_OR_EQUAL
                                        : adsim::ConstraintSense::LESS_OR_EQUAL);
