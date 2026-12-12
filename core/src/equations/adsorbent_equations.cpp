@@ -6,6 +6,7 @@
  */
 #include "adsim/equations/adsorbent_equations.h"
 #include "adsim/objects/user_data.h"
+#include "adsim/solver/run_context.h"
 #include "adsim/boundary_conditions/step.h"
 #include "adsim/math/constants.h"  // kMinDenomPressure/Temperature, detail::DenomFloor
 #include "adsim/equations/equation_of_state.h"
@@ -199,7 +200,8 @@ namespace adsim {
   }
 
   template <class EOS>
-  static void UpdateConcentrationWith(UserData* udata, const EOS& eos) {
+  static void UpdateConcentrationWith(RunContext& context, const EOS& eos) {
+    UserData* udata = &context.Data();
     auto& bed = udata->bed;
     auto& state = udata->state;
 
@@ -221,9 +223,10 @@ namespace adsim {
     }
   }
 
-  void UpdateConcentration(UserData* udata) {
+  void UpdateConcentration(RunContext& context) {
+    UserData* udata = &context.Data();
     WithEquationOfState(udata->state.equation_of_state,
-                        [&](const auto& eos) { UpdateConcentrationWith(udata, eos); });
+                        [&](const auto& eos) { UpdateConcentrationWith(context, eos); });
   }
 
   bool ErgunFaceCoefficients(const Equations& state, const Bed* bed, int face, double& A, double& B) {
@@ -294,7 +297,8 @@ namespace adsim {
     return true;
   }
 
-  void UpdateVelocity(UserData* udata) {
+  void UpdateVelocity(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& bed = udata->bed;
     auto& state = udata->state;
     auto& domain_vectors = state.domain_vectors;
@@ -404,7 +408,8 @@ namespace adsim {
   }
 
   template <class EOS>
-  static void UpdatePressureWith(UserData* udata, const EOS& eos) {
+  static void UpdatePressureWith(RunContext& context, const EOS& eos) {
+    UserData* udata = &context.Data();
     auto& fluid = udata->fluid;
     auto& bed = udata->bed;
     auto& state = udata->state;
@@ -494,9 +499,10 @@ namespace adsim {
     }
   }
 
-  void UpdatePressure(UserData* udata) {
+  void UpdatePressure(RunContext& context) {
+    UserData* udata = &context.Data();
     WithEquationOfState(udata->state.equation_of_state,
-                        [&](const auto& eos) { UpdatePressureWith(udata, eos); });
+                        [&](const auto& eos) { UpdatePressureWith(context, eos); });
   }
 
   // The liquid hold-up's terms in the bed (LTE) or solid (LTNE) energy
@@ -531,9 +537,10 @@ namespace adsim {
   };
 
   template <class EOS>
-  static void UpdateTemperatureWith(UserData* udata, const EOS& eos) {
+  static void UpdateTemperatureWith(RunContext& context, const EOS& eos) {
+    UserData* udata = &context.Data();
     if (udata->bed.equations_.thermal_equilibrium_mode_ == ThermalEquilibriumMode::NON_LOCAL) {
-      UpdateFluidTemperature(udata);
+      UpdateFluidTemperature(context);
       return;
     }
 
@@ -679,13 +686,15 @@ namespace adsim {
     }
   }
 
-  void UpdateTemperature(UserData* udata) {
+  void UpdateTemperature(RunContext& context) {
+    UserData* udata = &context.Data();
     WithEquationOfState(udata->state.equation_of_state,
-                        [&](const auto& eos) { UpdateTemperatureWith(udata, eos); });
+                        [&](const auto& eos) { UpdateTemperatureWith(context, eos); });
   }
 
   template <class EOS>
-  static void UpdateFluidTemperatureWith(UserData* udata, const EOS& eos) {
+  static void UpdateFluidTemperatureWith(RunContext& context, const EOS& eos) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     const auto& fluid = udata->fluid;
 
@@ -793,12 +802,14 @@ namespace adsim {
     }
   }
 
-  void UpdateFluidTemperature(UserData* udata) {
+  void UpdateFluidTemperature(RunContext& context) {
+    UserData* udata = &context.Data();
     WithEquationOfState(udata->state.equation_of_state,
-                        [&](const auto& eos) { UpdateFluidTemperatureWith(udata, eos); });
+                        [&](const auto& eos) { UpdateFluidTemperatureWith(context, eos); });
   }
 
-  void UpdateSolidTemperature(UserData* udata) {
+  void UpdateSolidTemperature(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     const auto& bed = udata->bed;
     const auto& fluid = udata->fluid;
@@ -943,7 +954,8 @@ namespace adsim {
     res_Ts[N - 1] = Ts[N - 1] - Ts[last_bed];
   }
 
-  void UpdateParticleHeatTransferCoefficient(UserData* udata) {
+  void UpdateParticleHeatTransferCoefficient(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& bed = udata->bed;
 
@@ -957,7 +969,8 @@ namespace adsim {
     ZeroVoidCellsAndMirrorGhosts(state.particle_heat_transfer_coefficient.var, bed);
   }
 
-  void UpdateWallTemperature(UserData* udata) {
+  void UpdateWallTemperature(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     const auto& bed = udata->bed;
     const auto thermal_mode = bed.equations_.thermal_equilibrium_mode_;
@@ -1079,7 +1092,8 @@ namespace adsim {
     bed.equations_.wall_temperature_boundary_condition_->Update(state);
   }
 
-  void UpdateWallLiquidFilm(UserData* udata) {
+  void UpdateWallLiquidFilm(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     const auto& fluid = udata->fluid;
     auto& film = state.wall_liquid_film;
@@ -1129,7 +1143,8 @@ namespace adsim {
     res_L[N - 1] = L[N - 1] - L[N - 2];
   }
 
-  void UpdateLiquidHoldup(UserData* udata) {
+  void UpdateLiquidHoldup(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     const auto& fluid = udata->fluid;
     const auto& bed = udata->bed;
@@ -1187,7 +1202,8 @@ namespace adsim {
     res_L[N - 1] = L[N - 1] - L[std::clamp(last_bed, 0, N - 1)];
   }
 
-  void UpdateMolarConcentration(UserData* udata, Component component) {
+  void UpdateMolarConcentration(RunContext& context, Component component) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& bed = udata->bed;
     auto& fluid = udata->fluid;
@@ -1206,7 +1222,8 @@ namespace adsim {
     }
   }
 
-  void UpdateAdsorbedConcentration(UserData* udata, AdsorbentID ads_id, Component component) {
+  void UpdateAdsorbedConcentration(RunContext& context, AdsorbentID ads_id, Component component) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     const auto& bed = udata->bed;
 
@@ -1295,7 +1312,8 @@ namespace adsim {
 
   // Slow-site loading q2 of a dual-rate LDF component:
   //   dq2/dt = k2 ((1 - phi) q* - q2).
-  void UpdateSlowAdsorbedConcentration(UserData* udata, AdsorbentID ads_id, Component component) {
+  void UpdateSlowAdsorbedConcentration(RunContext& context, AdsorbentID ads_id, Component component) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     const auto& bed = udata->bed;
 
@@ -1326,7 +1344,8 @@ namespace adsim {
     res_q2[N - 1] = q2[N - 1] - q2[last_bed];
   }
 
-  void UpdateEquilibriumAdsorbedConcentration(UserData* udata, AdsorbentID ads_id, Component component) {
+  void UpdateEquilibriumAdsorbedConcentration(RunContext& context, AdsorbentID ads_id, Component component) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& bed = udata->bed;
     auto& fluid = udata->fluid;
@@ -1367,7 +1386,8 @@ namespace adsim {
   }
 
   template <class EOS>
-  static void UpdateMoleFractionWith(UserData* udata, Component component, const EOS& eos) {
+  static void UpdateMoleFractionWith(RunContext& context, Component component, const EOS& eos) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& bed = udata->bed;
     auto& fluid = udata->fluid;
@@ -1571,12 +1591,14 @@ namespace adsim {
     }
   }
 
-  void UpdateMoleFraction(UserData* udata, Component component) {
+  void UpdateMoleFraction(RunContext& context, Component component) {
+    UserData* udata = &context.Data();
     WithEquationOfState(udata->state.equation_of_state,
-                        [&](const auto& eos) { UpdateMoleFractionWith(udata, component, eos); });
+                        [&](const auto& eos) { UpdateMoleFractionWith(context, component, eos); });
   }
 
-  void UpdateMoleFractionFaceUpwind(UserData* udata, Component component) {
+  void UpdateMoleFractionFaceUpwind(RunContext& context, Component component) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& yi_face = state.mole_fraction_face.at(component).var;
     const auto& yi = state.mole_fraction.at(component).var;
@@ -1671,7 +1693,8 @@ namespace adsim {
     }
   }
 
-  void UpdateMoleFractionFaceWENO(UserData* udata, Component component) {
+  void UpdateMoleFractionFaceWENO(RunContext& context, Component component) {
+    UserData* udata = &context.Data();
     // The scaled-epsilon variant shares everything but the weights' epsilon.
     const double eps_rel =
         udata->settings.advection_scheme_ == AdvectionScheme::WENOScaled ? kWenoScaledRelativeEpsilon : 0.0;
@@ -1835,7 +1858,8 @@ namespace adsim {
     // Equations::Initialise); the coupling of each face to every component
     // over the stencil is why the high-order schemes widen the Jacobian band
     // (see BandReach in coupled_solver.cpp).
-    void RescaleInteriorMoleFractionFaces(UserData* udata) {
+    void RescaleInteriorMoleFractionFaces(RunContext& context) {
+      UserData* udata = &context.Data();
       auto& state = udata->state;
       auto& faces = state.mole_fraction_face;
       if (faces.size() < 2) return;
@@ -1857,7 +1881,8 @@ namespace adsim {
     }
   }
 
-  void UpdateMoleFractionFaceVanLeer(UserData* udata, Component component) {
+  void UpdateMoleFractionFaceVanLeer(RunContext& context, Component component) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& yi_face = state.mole_fraction_face.at(component).var;
     const auto& yi = state.mole_fraction.at(component).var;
@@ -1892,26 +1917,28 @@ namespace adsim {
   // The high-order interior faces are rescaled to the upwind cell's sum of
   // mole fractions once the last component's are computed (see
   // RescaleInteriorMoleFractionFaces).
-  void UpdateMoleFractionFace(UserData* udata, Component component) {
+  void UpdateMoleFractionFace(RunContext& context, Component component) {
+    UserData* udata = &context.Data();
     switch (udata->settings.advection_scheme_) {
       case AdvectionScheme::WENO:
       case AdvectionScheme::WENOScaled:
-        UpdateMoleFractionFaceWENO(udata, component);
+        UpdateMoleFractionFaceWENO(context, component);
         break;
       case AdvectionScheme::VanLeer:
-        UpdateMoleFractionFaceVanLeer(udata, component);
+        UpdateMoleFractionFaceVanLeer(context, component);
         break;
       case AdvectionScheme::Upwind:
       default:
-        UpdateMoleFractionFaceUpwind(udata, component);
+        UpdateMoleFractionFaceUpwind(context, component);
         return;
     }
     const auto& components = udata->fluid.components_;
     if (!components.empty() && component == components.back())
-      RescaleInteriorMoleFractionFaces(udata);
+      RescaleInteriorMoleFractionFaces(context);
   }
 
-  void UpdateMassTransferCoefficient(UserData* udata, AdsorbentID ads_id, Component component){
+  void UpdateMassTransferCoefficient(RunContext& context, AdsorbentID ads_id, Component component){
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& bed = udata->bed;
     auto& fluid = udata->fluid;
@@ -1927,7 +1954,8 @@ namespace adsim {
     ZeroVoidCellsAndMirrorGhosts(state.mass_transfer_coefficient.at(ads_id).at(component).var, bed);
   }
 
-  void UpdateSlowMassTransferCoefficient(UserData* udata, AdsorbentID ads_id, Component component) {
+  void UpdateSlowMassTransferCoefficient(RunContext& context, AdsorbentID ads_id, Component component) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& bed = udata->bed;
     auto& adsorbent = udata->adsorbent_directory.Get(ads_id);
@@ -1945,7 +1973,8 @@ namespace adsim {
   // with a smooth floor on the partner mole fractions (WilkeMixtureDiffusivity
   // in binary_diffusion_model.h). The floor keeps D_m,i finite and > 0 in a
   // cell of pure i, where the plain formula is 0 / 0.
-  static void UpdateWilkeMixtureDiffusivity(UserData* udata, Component component) {
+  static void UpdateWilkeMixtureDiffusivity(RunContext& context, Component component) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& fluid = udata->fluid;
 
@@ -1986,7 +2015,8 @@ namespace adsim {
     }
   }
 
-  void UpdateMolecularDiffusionCoefficient(UserData* udata, Component component){
+  void UpdateMolecularDiffusionCoefficient(RunContext& context, Component component){
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& fluid = udata->fluid;
     auto& bed = udata->bed;
@@ -2066,11 +2096,12 @@ namespace adsim {
 
     // Three or more components
     for (const auto& comp : fluid.components_) {
-      UpdateWilkeMixtureDiffusivity(udata, comp);
+      UpdateWilkeMixtureDiffusivity(context, comp);
     }
   }
 
-  void UpdateTotalMoleFraction(UserData* udata) {
+  void UpdateTotalMoleFraction(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& y_total = state.total_mole_fraction.var;
     
@@ -2088,7 +2119,8 @@ namespace adsim {
   }
 
 
-  void UpdateFluidDensity(UserData* udata) {
+  void UpdateFluidDensity(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& fluid = udata->fluid;
     auto& rho = state.fluid_density.var;
@@ -2108,7 +2140,8 @@ namespace adsim {
     }
   }
   
-  void UpdateViscosity(UserData* udata) {
+  void UpdateViscosity(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& viscosity = state.viscosity.var;
     auto& temperature = state.fluid_temperature.var;
@@ -2147,7 +2180,8 @@ namespace adsim {
     }
   }
 
-  void UpdateHeatCapacity(UserData* udata) {
+  void UpdateHeatCapacity(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& Cp = state.heat_capacity.var;
     auto& mole_fraction_map = state.mole_fraction;
@@ -2212,7 +2246,8 @@ namespace adsim {
     Cp[Cp.size() - 1] = Cp[Cp.size() - 2];
   }
 
-  void UpdateSherwoodNumber(UserData* udata) {
+  void UpdateSherwoodNumber(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& Sh = state.sherwood_number.var;
     auto& Sc = state.schmidt_number.var;
@@ -2244,7 +2279,8 @@ namespace adsim {
     }
   }
 
-  void UpdateReynoldsNumber(UserData* udata) {
+  void UpdateReynoldsNumber(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& domain = state.domain_vectors;
     // dp for a packed bed (particle Re on the superficial velocity); D_h / OFA
@@ -2265,7 +2301,8 @@ namespace adsim {
     Re[N - 1] = Re[N - 2];
   }
 
-  void UpdateSchmidtNumber(UserData* udata) {
+  void UpdateSchmidtNumber(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& Sc = state.schmidt_number.var;
     auto& vis = state.viscosity.var;
@@ -2295,7 +2332,8 @@ namespace adsim {
     Sc[N - 1] = Sc[N - 2];
   }
 
-  void UpdateFluidThermalConductivity(UserData* udata) {
+  void UpdateFluidThermalConductivity(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& kg = state.fluid_thermal_conductivity.var;
     auto& temperature = state.fluid_temperature.var;
@@ -2326,7 +2364,8 @@ namespace adsim {
     }
   }
 
-  void UpdateInternalHeatTransferCoefficient(UserData* udata) {
+  void UpdateInternalHeatTransferCoefficient(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& bed = udata->bed;
 
@@ -2338,7 +2377,8 @@ namespace adsim {
     ZeroVoidCellsAndMirrorGhosts(state.internal_heat_transfer_coefficient.var, bed);
   }
 
-  void UpdateExternalHeatTransferCoefficient(UserData* udata) {
+  void UpdateExternalHeatTransferCoefficient(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& bed = udata->bed;
 
@@ -2359,7 +2399,8 @@ namespace adsim {
     ZeroVoidCellsAndMirrorGhosts(state.external_heat_transfer_coefficient.var, bed);
   }
 
-  void UpdateAxialThermalConductivity(UserData* udata) {
+  void UpdateAxialThermalConductivity(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& bed = udata->bed;
 
@@ -2371,7 +2412,8 @@ namespace adsim {
     ZeroVoidCellsAndMirrorGhosts(state.axial_thermal_conductivity.var, bed);
   }
 
-  void UpdateAxialDispersionCoefficient(UserData* udata) {
+  void UpdateAxialDispersionCoefficient(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& bed = udata->bed;
 
@@ -2383,7 +2425,8 @@ namespace adsim {
     ZeroVoidCellsAndMirrorGhosts(state.axial_dispersion_coefficient.var, bed);
   }
 
-  void UpdateComponentAxialDispersion(UserData* udata, Component component) {
+  void UpdateComponentAxialDispersion(RunContext& context, Component component) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& bed = udata->bed;
     auto& Dxi = state.component_axial_dispersion.at(component).var;
@@ -2410,7 +2453,8 @@ namespace adsim {
     // binary D_ij of each cell (refreshed by UpdateMolecularDiffusionCoefficient),
     // the face mole-fraction sums of UpdateDispersionDrift and each layer's
     // dispersion correlation (IDispersionModel::Form).
-    void UpdateMaxwellStefanDispersion(UserData* udata) {
+    void UpdateMaxwellStefanDispersion(RunContext& context) {
+      UserData* udata = &context.Data();
       auto& state = udata->state;
       const auto& fluid = udata->fluid;
       const auto& bed = udata->bed;
@@ -2510,7 +2554,8 @@ namespace adsim {
     }
   } // namespace
 
-  void UpdateDispersionDrift(UserData* udata) {
+  void UpdateDispersionDrift(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& fluid = udata->fluid;
     const auto& eb = state.domain_vectors.eb;
@@ -2530,10 +2575,11 @@ namespace adsim {
         y_sum[f] += 0.5 * (y[f] + y[f + 1]);
       }
     }
-    if (udata->model_options_.dispersion_closure == DispersionClosure::kMaxwellStefan) UpdateMaxwellStefanDispersion(udata);
+    if (udata->model_options_.dispersion_closure == DispersionClosure::kMaxwellStefan) UpdateMaxwellStefanDispersion(context);
   }
 
-  void UpdateMolarMass(UserData* udata) {
+  void UpdateMolarMass(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& fluid = udata->fluid;
     auto& Mr = state.molar_mass.var;
@@ -2553,7 +2599,8 @@ namespace adsim {
     }
   }
 
-  void UpdateVolumetricFlowRate(UserData* udata) {
+  void UpdateVolumetricFlowRate(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& bed = udata->bed;
     auto& domain_vectors = state.domain_vectors;
@@ -2569,7 +2616,8 @@ namespace adsim {
   }
 
   template <class EOS>
-  static void UpdateMolarFlowRateWith(UserData* udata, const EOS& eos) {
+  static void UpdateMolarFlowRateWith(RunContext& context, const EOS& eos) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& domain_vectors = state.domain_vectors;
 
@@ -2588,12 +2636,14 @@ namespace adsim {
     }
   }
 
-  void UpdateMolarFlowRate(UserData* udata) {
+  void UpdateMolarFlowRate(RunContext& context) {
+    UserData* udata = &context.Data();
     WithEquationOfState(udata->state.equation_of_state,
-                        [&](const auto& eos) { UpdateMolarFlowRateWith(udata, eos); });
+                        [&](const auto& eos) { UpdateMolarFlowRateWith(context, eos); });
   }
 
-  void UpdateMassSource(UserData* udata) {
+  void UpdateMassSource(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& mass_source = state.mass_source.var;
     const auto& component_mass_source = state.component_mass_source;
@@ -2607,7 +2657,8 @@ namespace adsim {
     }
   }
 
-  void UpdateEnergySource(UserData* udata) {
+  void UpdateEnergySource(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& energy_source = state.energy_source.var;
     // Isothermal run: electric sources and heat of adsorption are inactive.
@@ -2624,7 +2675,8 @@ namespace adsim {
     }
   }
 
-  void UpdateApproachToFluidisation(UserData* udata) {
+  void UpdateApproachToFluidisation(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& bed = udata->bed;
     auto& domain_vectors = state.domain_vectors;
@@ -2647,7 +2699,8 @@ namespace adsim {
     }
   }
 
-  void UpdatePressureGradient(UserData* udata) {
+  void UpdatePressureGradient(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& domain_vectors = state.domain_vectors;
     auto& pressure_gradient = state.pressure_gradient.var;
@@ -2667,7 +2720,8 @@ namespace adsim {
     }
   }
 
-  void UpdateComponentMassSource(UserData* udata, Component component) {
+  void UpdateComponentMassSource(RunContext& context, Component component) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& Smi = state.component_mass_source.at(component).var;
     const auto& ads_conc = state.ads_concentration;
@@ -2698,7 +2752,8 @@ namespace adsim {
     }
   }
 
-  void UpdateComponentEnergySource(UserData* udata, Component component) {
+  void UpdateComponentEnergySource(RunContext& context, Component component) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     auto& Sei = state.component_energy_source.at(component).var;
     // Isothermal run: heat of adsorption is inactive (no energy balance).
@@ -2754,7 +2809,8 @@ namespace adsim {
     }
   }
 
-  void UpdateReactions(UserData* udata) {
+  void UpdateReactions(RunContext& context) {
+    UserData* udata = &context.Data();
     auto& state = udata->state;
     if (!state.HasReactions()) return;
     const auto& fluid = udata->fluid;

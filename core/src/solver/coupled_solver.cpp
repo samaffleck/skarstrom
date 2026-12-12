@@ -179,14 +179,15 @@ namespace adsim {
     // undefined (error control is off by default, so NaN quadratures do not
     // reach IDA's step control).
     int KpiQuadratureRhs(sunrealtype t, N_Vector y, N_Vector yp, N_Vector rhs_q, void* user_data) {
-      auto* udata = static_cast<UserData*>(user_data);
+      auto& context = *static_cast<RunContext*>(user_data);
+      auto* udata = &context.Data();
       sunrealtype* q = N_VGetArrayPointer(rhs_q);
       const sunindextype n = N_VGetLength(rhs_q);
       try {
         auto& state = udata->state;
         state.UnpackBanded(N_VGetArrayPointer(y), N_VGetArrayPointer(yp));
-        state.UpdateIndependentEquations(udata);
-        state.UpdateDiagnosticEquations(udata);
+        state.UpdateIndependentEquations(context);
+        state.UpdateDiagnosticEquations(context);
         // The layout from the deck (the degradation block, when the deck has
         // mechanisms, follows the endpoint blocks).
         const KpiQuadratureLayout layout = KpiQuadratureLayout::ForSize(*udata, static_cast<int>(n));
@@ -312,8 +313,9 @@ namespace adsim {
     // Log initial state
     {
       ProfileTimer log_timer(profile.enabled, profile.log_ns);
-      user_data_.state.UpdateIndependentEquations(&user_data_);
-      user_data_.state.UpdateDiagnosticEquations(&user_data_);
+      RunContext& context = solver_data_.BindRunContext(user_data_);
+      user_data_.state.UpdateIndependentEquations(context);
+      user_data_.state.UpdateDiagnosticEquations(context);
       equation_log_.LogState(user_data_.state, t_curr, step_index, cycle_index);
       double t_relative = t_curr - user_data_.step_start_time_;
       step.LogOutletConditions(user_data_.state, t_relative);
@@ -1429,6 +1431,11 @@ namespace adsim {
     quad_layout_ = KpiQuadratureLayout{};
   }
 
+  RunContext& SolverData::BindRunContext(UserData& user_data) {
+    if (!run_context_ || &run_context_->Data() != &user_data) run_context_.emplace(user_data);
+    return *run_context_;
+  }
+
   int SolverData::Initialise(UserData& user_data, std::string& error_message) {
     // Release the previous run's integrator: IntegrateCycle re-initialises the
     // same SolverData on every call (e.g. once per optimiser evaluation).
@@ -1480,7 +1487,8 @@ namespace adsim {
       return retval;
     }
 
-    retval = IDASetUserData(ida_mem_, &user_data);
+    RunContext& context = BindRunContext(user_data);
+    retval = IDASetUserData(ida_mem_, &context);
     if (retval != IDA_SUCCESS) {
       error_message += ("IDASetUserData failed with code: " + std::to_string(retval));
       return retval;
@@ -1509,7 +1517,7 @@ namespace adsim {
     sunindextype ml = reach; // Lower bandwidth
     if (settings.band_from_probe_) {
       sunindextype mu_p = 0, ml_p = 0;
-      if (BandedJacobian::ProbeBandwidth(state, &user_data, sunctx_, y_, yp_, abstol_vec_, reach, mu_p, ml_p)
+      if (BandedJacobian::ProbeBandwidth(state, context, sunctx_, y_, yp_, abstol_vec_, reach, mu_p, ml_p)
           && mu_p > 0 && ml_p > 0) {
         mu = SUNMIN(reach, mu_p);
         ml = SUNMIN(reach, ml_p);
@@ -1715,7 +1723,7 @@ namespace adsim {
   double SolverData::GetInitStepSetting() const {
     void* ud = nullptr;
     if (!ida_mem_ || IDAGetUserData(ida_mem_, &ud) != IDA_SUCCESS || !ud) return 0.0;
-    const double h0 = static_cast<UserData*>(ud)->settings.init_step.Get();
+    const double h0 = static_cast<RunContext*>(ud)->Data().settings.init_step.Get();
     return h0 > 0.0 ? h0 : 0.0;
   }
 
@@ -1742,7 +1750,7 @@ namespace adsim {
     // put that jump straight back into the first predictor.
     void* ud = nullptr;
     if (!ida_mem_ || IDAGetUserData(ida_mem_, &ud) != IDA_SUCCESS || !ud) return false;
-    UserData& user_data = *static_cast<UserData*>(ud);
+    UserData& user_data = static_cast<RunContext*>(ud)->Data();
 
     const double t = GetTime();
     const sunrealtype* id = N_VGetArrayPointer(id_);
@@ -1771,7 +1779,7 @@ namespace adsim {
     restart_after_root_ = false;
     void* ud = nullptr;
     if (IDAGetUserData(ida_mem_, &ud) != IDA_SUCCESS || !ud) return false;
-    UserData& user_data = *static_cast<UserData*>(ud);
+    UserData& user_data = static_cast<RunContext*>(ud)->Data();
 
     // The end-of-step point, to fall back on if the consistent IC fails
     // (RestartFromConsistentIC has re-initialised IDA by then).
@@ -1804,7 +1812,7 @@ namespace adsim {
     // IDA root function of a step's end condition: g = p_end - p_target, with
     // p_end the bed-end face pressure of the state at (t, y).
     int EndPressureRootFn(sunrealtype /*t*/, N_Vector y, N_Vector yp, sunrealtype* g, void* ud) {
-      auto* user_data = static_cast<UserData*>(ud);
+      auto* user_data = ud ? &static_cast<RunContext*>(ud)->Data() : nullptr;
       const Step* step = user_data ? user_data->state.CurrentStep() : nullptr;
       if (!step) return -1;
       Equations& state = user_data->state;
@@ -1979,7 +1987,7 @@ namespace adsim {
     bool ok = (scratch != nullptr);
     if (ok) ok = (IDAInit(scratch, UpdateResiduals, t0, ys, yps) == IDA_SUCCESS);
     if (ok) {
-      IDASetUserData(scratch, &user_data);
+      IDASetUserData(scratch, &BindRunContext(user_data));
       IDASVtolerances(scratch, settings.reltol, abstol_vec_);
       IDASetId(scratch, id_);
       As = SUNBandMatrix(sys_size, bw, bw, sunctx_);
@@ -2083,8 +2091,9 @@ namespace adsim {
     sunrealtype* y_data = N_VGetArrayPointer(y_);
     sunrealtype* yp_data = N_VGetArrayPointer(yp_);
     user_data.state.UnpackBanded(y_data, yp_data);
-    user_data.state.UpdateIndependentEquations(&user_data);
-    user_data.state.UpdateDiagnosticEquations(&user_data);
+    RunContext& context = BindRunContext(user_data);
+    user_data.state.UpdateIndependentEquations(context);
+    user_data.state.UpdateDiagnosticEquations(context);
   }
 
   bool SolverData::UnpackInterpolated(UserData& user_data, double t) {
@@ -2092,8 +2101,9 @@ namespace adsim {
     if (IDAGetDky(ida_mem_, t, 0, y_interp_) != IDA_SUCCESS) return false;
     if (IDAGetDky(ida_mem_, t, 1, yp_interp_) != IDA_SUCCESS) return false;
     user_data.state.UnpackBanded(N_VGetArrayPointer(y_interp_), N_VGetArrayPointer(yp_interp_));
-    user_data.state.UpdateIndependentEquations(&user_data);
-    user_data.state.UpdateDiagnosticEquations(&user_data);
+    RunContext& context = BindRunContext(user_data);
+    user_data.state.UpdateIndependentEquations(context);
+    user_data.state.UpdateDiagnosticEquations(context);
     return true;
   }
 

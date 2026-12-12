@@ -262,7 +262,8 @@ namespace adsim {
       }
       data.step_start_time_ = 10.0;
       data.residual_time_ = 10.0 + t_rel;
-      data.state.UpdateIndependentEquations(&data);
+      RunContext context(data);
+      data.state.UpdateIndependentEquations(context);
       UpdateTemperature(&data);
       UpdateSolidTemperature(&data);
       return {data.state.fluid_temperature.res_var, data.state.solid_temperature.res_var, T, Ts};

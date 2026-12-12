@@ -131,8 +131,8 @@ TEST(CatsoIsotherm, UpdateReadsTheGasHumidity) {
   ComponentIndependentEquation qi_sat;
   std::vector<double> T(n), P(n);
   for (const std::string& c : {kCO2, kWater}) {
-    AddCells(yi, c, n, 0.0, CellType::CellCentre, EquationType::Differential, [](UserData*) {}, 1e-8);
-    AddCells(qi_sat, c, n, -1.0, CellType::CellCentre, [](UserData*) {});
+    AddCells(yi, c, n, 0.0, CellType::CellCentre, EquationType::Differential, NoUpdate(), 1e-8);
+    AddCells(qi_sat, c, n, -1.0, CellType::CellCentre, NoUpdate());
   }
   for (size_t i = 0; i < n; ++i) {
     T[i] = 288.15 + 10.0 * i;
@@ -153,7 +153,7 @@ TEST(CatsoIsotherm, UpdateReadsTheGasHumidity) {
   EXPECT_DOUBLE_EQ(qi_sat.at(kWater).var[0], -1.0);  // untouched
 
   ComponentEquation dry_yi;
-  AddCells(dry_yi, kCO2, n, 4e-4, CellType::CellCentre, EquationType::Differential, [](UserData*) {}, 1e-8);
+  AddCells(dry_yi, kCO2, n, 4e-4, CellType::CellCentre, EquationType::Differential, NoUpdate(), 1e-8);
   IsothermUpdateParams dry(dry_yi, qi_sat, T, P, kCO2, 0, static_cast<int>(n) - 1);
   iso.Update(dry);
   for (size_t i = 0; i < n; ++i)

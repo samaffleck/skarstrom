@@ -357,7 +357,8 @@ namespace adsim {
     std::string err;
     ASSERT_TRUE(data.PerformChecks(err)) << err;
     data.Initialise();
-    data.state.UpdateIndependentEquations(&data);
+    RunContext context(data);
+    data.state.UpdateIndependentEquations(context);
 
     for (double D : data.state.molecular_diffusion.at("Methanol").var) EXPECT_EQ(D, 1.234e-9);
 

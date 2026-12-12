@@ -252,7 +252,8 @@ namespace adsim {
       }
       std::fill(s.velocity.var.begin(), s.velocity.var.end(), 0.0);
 
-      s.UpdateIndependentEquations(&data);
+      RunContext context(data);
+      s.UpdateIndependentEquations(context);
       for (const auto& comp : {kO2, kN2}) {
         UpdateMoleFractionFace(&data, comp);
         UpdateMoleFraction(&data, comp);

@@ -109,7 +109,8 @@ namespace adsim {
         ypd[j] = (std::abs(ypd[j]) + 1e-3 * (std::abs(yd[j]) + 1e-3)) * jitter(rng);
       }
 
-      UpdateResiduals(0.0, y, yp, r0, &data);
+      RunContext& context = solver.BindRunContext(data);
+      UpdateResiduals(0.0, y, yp, r0, &context);
       for (int i = 0; i < n; ++i)
         EXPECT_TRUE(std::isfinite(r0d[i])) << deck << ": non-finite residual at " << state.DescribeBandedIndex(i);
 
@@ -118,7 +119,7 @@ namespace adsim {
         for (int j = 0; j < n; ++j) {
           const double saved = v[j];
           v[j] = saved + 1e-6 * (std::abs(saved) + 1e-6);
-          UpdateResiduals(0.0, y, yp, r1, &data);
+          UpdateResiduals(0.0, y, yp, r1, &context);
           v[j] = saved;
           for (int i = 0; i < n; ++i) {
             if (r1d[i] == r0d[i]) continue;

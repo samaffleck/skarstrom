@@ -9,12 +9,14 @@
 // STL includes
 #include <atomic>
 #include <functional>
+#include <optional>
 #include <set>
 #include <string>
 #include <chrono>
 
 // adsim includes
 #include "adsim/objects/user_data.h"
+#include "adsim/solver/run_context.h"
 #include "adsim/solver/log.h"
 #include "adsim/solver/kpi_history.h"
 #include "adsim/solver/run_health.h"
@@ -253,6 +255,12 @@ namespace adsim {
     // a previous Initialise is released first.
     int Initialise(UserData& user_data, std::string& error_message);
     int Reinitialise(UserData& user_data);
+    // The RunContext of `user_data` that this integrator passes to IDA as its
+    // user data (every residual, Jacobian, root and quadrature callback
+    // receives it). Created on the first call, re-bound when `user_data` is
+    // another UserData; its address does not change while this SolverData
+    // lives. Initialise binds it.
+    RunContext& BindRunContext(UserData& user_data);
     // Validate a CSS-acceleration re-seed (the current user_data.state) in a
     // throwaway integrator, then commit it to the live integrator only if it
     // re-initialises and integrates cleanly for probe_dt seconds. Returns true if
@@ -467,6 +475,8 @@ namespace adsim {
     // resets that pointer (that UserData outlives the solver, as the
     // CoupledSolver reference does).
     UserData* jacobian_owner_ = nullptr;
+    // IDA's user data (BindRunContext).
+    std::optional<RunContext> run_context_;
     // Half-bandwidths of A_ and the full 2 neq reach (see Initialise / WidenBand).
     sunindextype band_mu_ = 0;
     sunindextype band_ml_ = 0;

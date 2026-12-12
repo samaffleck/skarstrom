@@ -257,9 +257,9 @@ TEST(CoadsorptionIsotherms, UpdateReadsTheAdsorbedWaterLoading) {
   ComponentIndependentEquation qi_sat;
   std::vector<double> T(n), P(n);
   for (const std::string& c : {kCO2, kWater}) {
-    AddCells(yi, c, n, 0.0, CellType::CellCentre, EquationType::Differential, [](UserData*) {}, 1e-8);
-    AddCells(q_map, c, n, 0.0, CellType::CellCentre, EquationType::Differential, [](UserData*) {}, 1e-8);
-    AddCells(qi_sat, c, n, -1.0, CellType::CellCentre, [](UserData*) {});
+    AddCells(yi, c, n, 0.0, CellType::CellCentre, EquationType::Differential, NoUpdate(), 1e-8);
+    AddCells(q_map, c, n, 0.0, CellType::CellCentre, EquationType::Differential, NoUpdate(), 1e-8);
+    AddCells(qi_sat, c, n, -1.0, CellType::CellCentre, NoUpdate());
   }
   for (size_t i = 0; i < n; ++i) {
     T[i] = 288.15 + 10.0 * i;

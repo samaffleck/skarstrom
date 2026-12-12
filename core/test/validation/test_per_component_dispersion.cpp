@@ -218,7 +218,8 @@ namespace adsim {
       }
       std::fill(s.velocity.var.begin(), s.velocity.var.end(), 0.0);
 
-      s.UpdateIndependentEquations(&data);
+      RunContext context(data);
+      s.UpdateIndependentEquations(context);
       for (const auto& comp : c.components) {
         UpdateMoleFractionFace(&data, comp);
         UpdateMoleFraction(&data, comp);
@@ -847,7 +848,8 @@ namespace adsim {
       // Channels need a faster flow for the Taylor-Aris term to matter.
       const double u0 = channels ? 0.5 : 0.02;
       for (size_t f = 0; f < s.velocity.var.size(); ++f) s.velocity.var[f] = u0 * (1.0 + 0.5 * std::sin(0.3 * f));
-      s.UpdateIndependentEquations(&data);
+      RunContext context(data);
+      s.UpdateIndependentEquations(context);
 
       double worst = 0.0, flow_share = 0.0;
       for (const auto& layer : data.bed.layers_.layers_) {

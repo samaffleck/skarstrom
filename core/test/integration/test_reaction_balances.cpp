@@ -754,9 +754,9 @@ TEST(ReactionBalances, JacobianColoursOnAReactiveDeck) {
     Cost c;
     r.sim.Data().model_options_.SetJacobianObserverForTesting([&](const BandedJacobian::EvaluationView& v) {
       ++c.evaluations;
-      if (v.udata && v.udata->jacobian_) {
-        c.colours = v.udata->jacobian_->NumColours();
-        c.residual_calls = v.udata->jacobian_->NumResidualEvals();
+      if (v.context && v.context->Data().jacobian_) {
+        c.colours = v.context->Data().jacobian_->NumColours();
+        c.residual_calls = v.context->Data().jacobian_->NumResidualEvals();
       }
     });
     const RunResult run = RunReactor(r);

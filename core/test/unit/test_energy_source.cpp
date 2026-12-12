@@ -289,8 +289,9 @@ namespace adsim {
       }
     }
 
-    state.UpdateIndependentEquations(&data);
-    state.UpdateDiagnosticEquations(&data);
+    RunContext context(data);
+    state.UpdateIndependentEquations(context);
+    state.UpdateDiagnosticEquations(context);
     std::vector<double> logged(N, 0.0);
     for (const auto& [comp, Sei] : state.component_energy_source)
       for (size_t i = 0; i < N; ++i) logged[i] += Sei.var[i];

@@ -257,8 +257,9 @@ namespace adsim {
       for (auto& [ads_id, comp_map] : state.ads_concentration)
         for (auto& [comp, q] : comp_map)
           for (size_t i = 0; i < N; ++i) q.ddt_var[i] = 1e-3 * (1.0 + 0.1 * i);
-      state.UpdateIndependentEquations(&data);
-      state.UpdateDiagnosticEquations(&data);
+      RunContext context(data);
+      state.UpdateIndependentEquations(context);
+      state.UpdateDiagnosticEquations(context);
       T_out = state.fluid_temperature.var;
       std::map<std::string, std::vector<double>> out;
       for (const auto& [comp, Sei] : state.component_energy_source) out[comp] = Sei.var;
