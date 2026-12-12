@@ -245,7 +245,10 @@ class RunSaveBaseline : public ::testing::TestWithParam<std::string> {};
 TEST_P(RunSaveBaseline, RunThenSaveGivesTheBaselineBytes) {
   const std::string deck = GetParam();
   const std::filesystem::path path = kDecks / (deck + ".json");
-  const std::string file_text = ReadFile(path);
+  // A Windows checkout can have CRLF line ends (core.autocrlf); the engine
+  // writes LF.
+  std::string file_text = ReadFile(path);
+  file_text.erase(std::remove(file_text.begin(), file_text.end(), '\r'), file_text.end());
 
   const bool write = std::getenv("ADSIM_WRITE_RUN_SAVE_BASELINE") != nullptr;
   const Baseline stored = ReadBaseline(deck);
