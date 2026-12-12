@@ -58,6 +58,9 @@ set(ADSIM_PAPER_TESTS
     "Ward2022Test.*" "WardPini2022Test.*" "WardPini2024Test.*" "Halabi2011Test.*" "Nguyen2024Test.*"
     "Fernandez2015Test.*" "*Fernandez2015StabilityDry*" "StampiBombelli2020Test.*" "Dolat2025Test.*" "Ferru2026Test.*" "*Luberti2026Test.*" "Luberti2026Deck.*" "Luberti2026Probe.*")
 set(ADSIM_SLOW_TESTS
+    # One cycle of the Dolat 2025 deck takes about 20 s even on 10 cells (the
+    # other decks of the run-save baseline take under 0.3 s each).
+    "ExampleDecks/RunSaveBaseline.RunThenSaveGivesTheBaselineBytes/Dolat2025_DFM_Cycle"
     # Lifetime runs at the size of the design: the adaptive driver against
     # 200 one-cycle epochs, the epoch-refinement orders and four interval
     # lives against their copies (~15-20 s each; Lifetime.* has quick versions).

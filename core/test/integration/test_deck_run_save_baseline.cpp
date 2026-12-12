@@ -11,7 +11,11 @@
 // saved decks alone must give the same bytes.
 //
 // For each deck:
-//   1. load -> save gives the bytes of the file.
+//   1. load -> save gives the bytes of the file, for every deck whose
+//      baseline says "load_save_is_file": true. A deck written by no test
+//      can be in an older schema, which a load migrates; its baseline says
+//      false, and the test checks that it still differs (so a re-save of the
+//      deck must update the baseline too).
 //   2. load -> shorten -> run -> save is compared with the baseline file
 //      test/fixtures/run_save_baseline/<deck>.json:
 //        - "run_writes": the JSON paths (array indices as "*") at which the
@@ -23,7 +27,9 @@
 //          rule as the CI check that the tests leave examples/ unchanged).
 //      "shorten" keeps the test in the fast tier: one cycle (RunOptions), and
 //      every layer on at most kMaxCells cells. Both saves have it, so the
-//      difference is the run's alone.
+//      difference is the run's alone. Every deck then runs in under 0.3 s,
+//      except Dolat 2025 (about 20 s: its reaction steps), which is in the
+//      slow tier (ADSIM_SLOW_TESTS).
 //
 // After an intended change of what a run writes, regenerate the baseline
 // (from core/, the ctest working directory) and commit it with the change:
@@ -166,6 +172,7 @@ std::vector<std::string> DeckNames() {
 
 struct Baseline {
   bool found = false;
+  bool load_save_is_file = true;
   std::string hash;
   std::uint64_t bytes = 0;
   std::set<std::string> run_writes;
@@ -180,6 +187,7 @@ Baseline ReadBaseline(const std::string& deck) {
   doc.Parse(text.c_str());
   if (doc.HasParseError() || !doc.IsObject()) return b;
   b.found = true;
+  if (doc.HasMember("load_save_is_file")) b.load_save_is_file = doc["load_save_is_file"].GetBool();
   if (doc.HasMember("fnv1a64")) b.hash = doc["fnv1a64"].GetString();
   if (doc.HasMember("bytes")) b.bytes = doc["bytes"].GetUint64();
   if (doc.HasMember("run_writes"))
@@ -194,6 +202,8 @@ void WriteBaseline(const std::string& deck, const Baseline& b) {
   w.StartObject();
   w.Key("deck");
   w.String((deck + ".json").c_str());
+  w.Key("load_save_is_file");
+  w.Bool(b.load_save_is_file);
   w.Key("fnv1a64");
   w.String(b.hash.c_str());
   w.Key("bytes");
@@ -215,11 +225,24 @@ TEST_P(RunSaveBaseline, RunThenSaveGivesTheBaselineBytes) {
   const std::filesystem::path path = kDecks / (deck + ".json");
   const std::string file_text = ReadFile(path);
 
-  // 1. load -> save gives the file.
+  const bool write = std::getenv("ADSIM_WRITE_RUN_SAVE_BASELINE") != nullptr;
+  const Baseline stored = ReadBaseline(deck);
+  ASSERT_TRUE(write || stored.found) << "no baseline " << (kBaseline / (deck + ".json")).string()
+                                     << " (set ADSIM_WRITE_RUN_SAVE_BASELINE=1 to write it)";
+
+  // 1. load -> save gives the file (or, for a deck in an older schema, not).
+  bool load_save_is_file = false;
   {
     Simulation sim;
     ASSERT_NO_THROW(sim.Load(path.string()));
-    EXPECT_EQ(FirstDifference(Snapshot(sim.Data()), file_text), "") << "load -> save does not give the file";
+    const std::string saved = Snapshot(sim.Data());
+    load_save_is_file = saved == file_text;
+    if (!write) {
+      if (stored.load_save_is_file)
+        EXPECT_EQ(FirstDifference(saved, file_text), "") << "load -> save does not give the file";
+      else
+        EXPECT_FALSE(load_save_is_file) << "load -> save now gives the file: set load_save_is_file in the baseline";
+    }
   }
 
   // 2. load -> shorten -> save, and the same with a run before the save.
@@ -242,12 +265,12 @@ TEST_P(RunSaveBaseline, RunThenSaveGivesTheBaselineBytes) {
               result.wall_time_s, after.size());
 
   Baseline now;
+  now.load_save_is_file = load_save_is_file;
   now.hash = Hex(Fnv1a64(after));
   now.bytes = after.size();
   now.run_writes = RunWrites(before, after);
 
-  const Baseline stored = ReadBaseline(deck);
-  if (std::getenv("ADSIM_WRITE_RUN_SAVE_BASELINE")) {
+  if (write) {
     Baseline out = now;
     if (!kExactBytes && stored.found) {  // keep the Linux x86-64 hash
       out.hash = stored.hash;
@@ -256,8 +279,6 @@ TEST_P(RunSaveBaseline, RunThenSaveGivesTheBaselineBytes) {
     WriteBaseline(deck, out);
     return;
   }
-  ASSERT_TRUE(stored.found) << "no baseline " << (kBaseline / (deck + ".json")).string()
-                            << " (set ADSIM_WRITE_RUN_SAVE_BASELINE=1 to write it)";
   std::vector<std::string> added, removed;
   std::set_difference(now.run_writes.begin(), now.run_writes.end(), stored.run_writes.begin(),
                       stored.run_writes.end(), std::back_inserter(added));
