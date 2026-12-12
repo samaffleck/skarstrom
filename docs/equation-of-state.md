@@ -247,7 +247,7 @@ Components are chosen by their [CoolProp](https://coolprop.org/) fluid names in 
 - **Molar mass** $M_i$ of each component.
 - **Formula, CAS number and aliases** (the component manifest).
 - **Critical point, triple point and vapour-pressure equation** (the saturation pressure of the GAB isotherms; see [Isotherms](isotherms.md)).
-- **Acentric factor** $\omega_i$ (`ComponentProperties::acentric`, the `acentric` of the fluid file; the [cubic equations of state](#cubic-equations-of-state-c-library)). *New in 0.21.*
+- **Acentric factor** $\omega_i$ (`ComponentProperties::acentric`, the `acentric` of the fluid file; the [cubic equations of state](#real-gas-cubic-equation-of-state)). *New in 0.21.*
 
 The heat capacity, viscosity and thermal conductivity come from polynomials; see below.
 
