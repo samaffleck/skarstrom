@@ -510,7 +510,7 @@ namespace adsim {
     // distance from the reference are those of the shipped grid (below), so
     // half the cells cost less than half the time per cycle. Perez 2019 E
     // keeps its shipped grid: at half, its move from the Newton-Krylov end is
-    // 8.7 eps against the bound of 10 (3.5 on the shipped grid).
+    // 8.7 eps against the bound of 10 (5.4 on the shipped grid, 2026-12-12).
     // The table in docs/cyclic-steady-state.md was measured on the shipped
     // grids; ADSIM_CSS_CELL_FRACTION=1 runs every deck on its shipped grid.
     Simulation LoadDeck(const std::string& deck, double fraction) {
@@ -579,18 +579,19 @@ namespace adsim {
     }
   }  // namespace
 
-  // Measured (cycle equivalents; plain cycles' move from the end, c state and
-  // c KPIs against the reference, in eps): Perez 2019 A 35, 0.43, 0.43, 0.38
-  // (plain stop 4.4, 1.2); Perez 2019 E 48, 3.5, 3.7, 3.4 (plain stop 36,
-  // 3.4); Nguyen 2023 X 94 (129 before the start rule and the cycle cap),
-  // 0.52. A solve stops at a residual r and leaves about r / (1 - mu) along
+  // Measured on the shipped grids (Linux, 2026-12-12, End-of-cycle state with
+  // the rule that a rising state change does not pass; cycle equivalents;
+  // plain cycles' move from the end, c state and c KPIs against the
+  // reference, in eps): Perez 2019 A 40, 0.38, 0.38, 0.21 (plain stop 53:
+  // 4.0, 1.4); Perez 2019 E 46, 5.4, 5.8, 0.25 (plain stop 166: 27, 2.3);
+  // Nguyen 2023 X 94 (129 before the start rule and the cycle cap), 0.52. A solve stops at a residual r and leaves about r / (1 - mu) along
   // the slowest mode, hence E's larger move. The bounds on cost and move are
   // regression bounds from these measurements; c <= 100 and the drift
   // <= 1.5 eps are CSSReference's. With a reference, the cost must also be
-  // at most the plain run's cycles (48 and 164 cycles); Nguyen 2023 X's plain
-  // run takes 913 cycles (measured, not run here). At half the cells (Linux,
-  // 2026-12-07): Perez 2019 A 36, 0.46, 0.46, 0.20 (plain stop 53: 4.0,
-  // 1.5); Nguyen 2023 X 93, 1.1.
+  // at most the plain run's cycles (53 and 166 at the stop); Nguyen 2023 X's
+  // plain run takes 913 cycles (measured, not run here). At half the cells
+  // (Linux, 2026-12-12): Perez 2019 A 36, 0.46, 0.46, 0.20 (plain stop 53:
+  // 4.0, 1.5); Nguyen 2023 X 93, 1.1.
   TEST(NewtonKrylovCSSReference, Perez2019A) { CheckNewtonKrylov("Perez2019_A", 0.5, true, 45, 50, 1.0); }
   TEST(NewtonKrylovCSSReference, Perez2019E) { CheckNewtonKrylov("Perez2019_E", 1.0, true, 60, 50, 10.0); }
   TEST(NewtonKrylovCSSReference, Nguyen2023ExpX) { CheckNewtonKrylov("Nguyen2023_Exp_X", 0.5, false, 120, 50, 2.0); }

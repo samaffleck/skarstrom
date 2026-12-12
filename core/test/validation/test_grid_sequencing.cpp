@@ -16,15 +16,17 @@
 //     KPIs agree with path (a) within c <= 100 times the state tolerance,
 //     the bound of CSSReference and CSSStartIndependence;
 //   * a warm-started fine level needs fewer fine-grid cycles than path (a).
-//     Measured on the shipped grids: 17-49 % of the cold cycles (Perez 2019
-//     A/E lowest; the TSA and PSA decks about half). At half the cells
-//     (Linux, 2026-12-07): 27-54 %, c at most 40 (Ward 2024, 3-level).
+//     Measured on the shipped grids (Linux, 2026-12-12): 15-51 % of the
+//     cold cycles (Perez 2019 A/E lowest; the TSA deck 42 %, the PSA deck
+//     about half), c at most 37 (Ward 2024, 3-level). At half the cells
+//     (Linux, 2026-12-12): 27-54 %, c at most 40 (Ward 2024, 3-level).
 // The cycles per level and the wall time of each path are printed; the table
 // in docs/cyclic-steady-state.md comes from this output (shipped grids:
 // ADSIM_CSS_CELL_FRACTION=1).
 //
 // Decks: six of the CSSReference decks (TSA, VPSA, PSA and two slower
-// cycles). Slow tier: about 0.1-3 minutes per deck.
+// cycles). Slow tier: about 0.1-2 minutes per deck (0.2-5 minutes on the
+// shipped grids).
 
 #include <chrono>
 #include <cmath>
