@@ -597,42 +597,42 @@ Does it pay to run a coarse grid to CSS first and warm-start the fine grid from 
 - **2-level**: N/2 cells to CSS, then N cells from that state;
 - **3-level**: N/4 → N/2 → N cells, each level from the last one's CSS.
 
-The table gives the cycles run at each level (cells: cycles) and the wall time of each path. The times are from one Linux run with two decks running at a time, so read them to about 10 %. The test asserts no times, only that every level reaches CSS, that the final state agrees with the cold run's within the [same bound](#verification-against-a-long-reference) ($c \le 100$), and that the warm-started fine level needs fewer cycles than the cold run.
+The table gives the cycles run at each level (cells: cycles) and the wall time of each path. The table describes the shipped decks, so it was measured on their shipped grids (2026-12-12, `ADSIM_CSS_CELL_FRACTION=1`), with End-of-cycle state and the rule that a cycle whose state change rises does not pass. In the slow tier the test's fine level is half the deck's cells; HALFGRID_NOTE4 The times are from one Linux run with two decks running at a time, so read them to about 10 %. The test asserts no times, only that every level reaches CSS, that the final state agrees with the cold run's within the [same bound](#verification-against-a-long-reference) ($c \le 100$), and that the warm-started fine level needs fewer cycles than the cold run.
 
 | Deck | Path | Cycles per level | Total cycles | Time [s] | Speed-up | $c$ state / KPIs vs cold |
 |---|---|---|---|---|---|---|
-| `Illustrative_TSA_13X` | cold | 30: 27 | 27 | 4.5 | | |
-| | 2-level | 15: 27, 30: 13 | 40 | 4.1 | 1.1 | 0.49 / 0.08 |
-| | 3-level | 8: 25, 15: 13, 30: 13 | 51 | 4.1 | 1.1 | 0.49 / 0.08 |
-| `Perez2019_A` | cold | 80: 49 | 49 | 29.2 | | |
-| | 2-level | 40: 49, 80: 9 | 58 | 18.4 | 1.6 | 2.7 / 1.4 |
-| | 3-level | 20: 49, 40: 12, 80: 9 | 70 | 14.0 | 2.1 | 3.1 / 2.2 |
-| `Perez2019_E` | cold | 80: 206 | 206 | 56.5 | | |
-| | 2-level | 40: 204, 80: 36 | 240 | 38.6 | 1.5 | 14 / 3.7 |
-| | 3-level | 20: 195, 40: 60, 80: 38 | 293 | 34.0 | 1.7 | 13 / 3.5 |
-| `Nguyen2023_Exp_I` | cold | 80: 37 | 37 | 20.1 | | |
-| | 2-level | 40: 36, 80: 10 | 46 | 12.2 | 1.6 | 0.51 / 0.20 |
-| | 3-level | 20: 37, 40: 12, 80: 10 | 59 | 10.7 | 1.9 | 0.54 / 0.22 |
-| `Vysyaraju2024_PSA_exp1` (no KPI configured) | cold | 80: 73 | 73 | 32.7 | | |
-| | 2-level | 40: 73, 80: 36 | 109 | 31.7 | 1.0 | 12 / — |
-| | 3-level | 20: 72, 40: 38, 80: 35 | 145 | 31.5 | 1.0 | 13 / — |
-| `Ward2024` | cold | 100: 154 | 154 | 84.1 | | |
-| | 2-level | 50: 150, 100: 48 | 198 | 58.9 | 1.4 | 40 / 0.68 |
-| | 3-level | 25: 153, 50: 55, 100: 53 | 261 | 56.2 | 1.5 | 42 / 0.72 |
+| `Illustrative_TSA_13X` | cold | 30: 24 | 24 | 4.5 | | |
+| | 2-level | 15: 23, 30: 10 | 33 | 3.8 | 1.2 | 0.32 / 0.16 |
+| | 3-level | 8: 21, 15: 11, 30: 10 | 42 | 4.1 | 1.1 | 0.32 / 0.16 |
+| `Perez2019_A` | cold | 80: 54 | 54 | 39.4 | | |
+| | 2-level | 40: 54, 80: 8 | 62 | 23.8 | 1.7 | 3.2 / 1.8 |
+| | 3-level | 20: 54, 40: 15, 80: 8 | 77 | 18.7 | 2.1 | 3.4 / 2.4 |
+| `Perez2019_E` | cold | 80: 167 | 167 | 60.4 | | |
+| | 2-level | 40: 166, 80: 32 | 198 | 44.2 | 1.4 | 21 / 1.6 |
+| | 3-level | 20: 161, 40: 45, 80: 33 | 239 | 37.8 | 1.6 | 22 / 1.5 |
+| `Nguyen2023_Exp_I` | cold | 80: 36 | 36 | 24.1 | | |
+| | 2-level | 40: 36, 80: 8 | 44 | 14.6 | 1.7 | 1.0 / 0.30 |
+| | 3-level | 20: 37, 40: 11, 80: 8 | 56 | 12.7 | 1.9 | 1.1 / 0.33 |
+| `Vysyaraju2024_PSA_exp1` (no KPI configured) | cold | 80: 73 | 73 | 40.8 | | |
+| | 2-level | 40: 71, 80: 37 | 108 | 38.3 | 1.1 | 11 / — |
+| | 3-level | 20: 72, 40: 37, 80: 35 | 144 | 40.5 | 1.0 | 13 / — |
+| `Ward2024` | cold | 100: 160 | 160 | 122.7 | | |
+| | 2-level | 50: 161, 100: 42 | 203 | 87.1 | 1.4 | 32 / 0.83 |
+| | 3-level | 25: 160, 50: 48, 100: 44 | 252 | 83.0 | 1.5 | 37 / 0.95 |
 
 What the table shows:
 
-- **A cycle costs about in proportion to the cells**: halving the grid makes a cycle 2.2-2.5 times cheaper (`Perez2019_A`: 0.60, 0.27 and 0.12 s per cycle on 80, 40 and 20 cells).
+- **A cycle costs about in proportion to the cells**: halving the grid makes a cycle 2.1-2.7 times cheaper (`Perez2019_A`: 0.73, 0.33 and 0.15 s per cycle on 80, 40 and 20 cells).
 - **A coarse grid needs as many cycles to CSS as the fine one.** The approach to CSS is set by the cycle, not by the grid.
-- **The warm-started fine level needs 17-49 % of the cold cycles**: 17-18 % on `Perez2019_A` and `E`, 27-31 % on `Nguyen2023_Exp_I` and `Ward2024`, about half on `Illustrative_TSA_13X` and `Vysyaraju2024_PSA_exp1`. On the TSA deck the fine level cannot go much below its 13 cycles: three consecutive passing cycles and the settling of the remapped fronts take most of them. The PSA deck still needs 36 cycles on the fine grid from the coarse CSS; it is the one deck where the warm start saves no time.
-- **So sequencing saves 30-50 % of the time where the fine level needs less than about a third of the cold cycles**, and nothing where it needs half. A third level helps a little more (it makes the first CSS cheaper still), at most another 0.5 in speed-up; it never made a path slower.
-- **Every path reaches the same CSS.** The largest distance from the cold run is 42 ε in the state (`Ward2024`), the same as the [cold and feed starts](#independence-from-the-starting-state) of that deck, which approach from the same side; in the KPIs at most 3.7 ε.
+- **The warm-started fine level needs 15-51 % of the cold cycles**: 15-20 % on `Perez2019_A` and `E`, 22-28 % on `Nguyen2023_Exp_I` and `Ward2024`, 42 % on `Illustrative_TSA_13X` and about half on `Vysyaraju2024_PSA_exp1`. On the TSA deck the fine level cannot go much below its 10 cycles: three consecutive passing cycles and the settling of the remapped fronts take most of them. The PSA deck still needs 35-37 cycles on the fine grid from the coarse CSS; it is the one deck where the warm start saves no time.
+- **So sequencing saves 27-53 % of the time where the fine level needs less than about a third of the cold cycles**, and nothing where it needs half. A third level helps a little more (it makes the first CSS cheaper still), at most another 0.4 in speed-up. It was slower than two levels only on the TSA deck, by 0.3 s, inside the timing noise.
+- **Every path reaches the same CSS.** The largest distance from the cold run is 37 ε in the state (`Ward2024`), close to the 41 ε of the [cold and feed starts](#independence-from-the-starting-state) of that deck, which approach from the same side; in the KPIs at most 2.4 ε.
 
 Recommendation:
 
-- **For one run on one grid**, sequencing pays on decks that take more than about 40 cycles to CSS: expect 1.4-2× on the slower VSA decks. On a deck that converges in a few tens of cycles it saves nothing worth the extra step. It never changes the answer beyond the stop rule's own spread.
+- **For one run on one grid**, sequencing pays on decks that take more than about 40 cycles to CSS: expect 1.4-2.1× on the slower VSA decks. On a deck that converges in a few tens of cycles it saves nothing worth the extra step. It never changes the answer beyond the stop rule's own spread.
 - **Use two or three levels, each half the last**, and keep each level's own stop rule. Going below about 20 cells on these decks gains little more, since the coarsest level costs little already.
-- **A grid-refinement study should always warm-start each level from the previous level's CSS** (`RemapCycleState`). The study needs every level's CSS anyway, so the coarse levels cost nothing extra and each finer level needs only 17-50 % of its cold cycles. The last level of a study is the most expensive one, so this saves most of the study's time on the decks that need many cycles. Tighten `css.state_tolerance` as the study does; the agreement above scales with it.
+- **A grid-refinement study should always warm-start each level from the previous level's CSS** (`RemapCycleState`). The study needs every level's CSS anyway, so the coarse levels cost nothing extra and each finer level needs only 15-51 % of its cold cycles. The last level of a study is the most expensive one, so this saves most of the study's time on the decks that need many cycles. Tighten `css.state_tolerance` as the study does; the agreement above scales with it.
 - Sequencing is a two-line loop over `RunOptions::initial_state` (`sim.run(initial_state=coarse.final_state())` in Python, after setting the fine cell counts), so there is no separate grid-sequence option.
 
 ## Cycle-map Jacobian by forward sensitivities (prototype)
