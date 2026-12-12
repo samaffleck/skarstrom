@@ -249,6 +249,7 @@ TEST(ReactionFrontAdvection, LinearisedFaceIsAntiDissipativeOnTheSteadyFront) {
     BuildFront(sim, {.scheme = scheme});
     UserData& d = sim.Data();
     d.Initialise();
+    RunContext context(d);
     auto& state = d.state;
     auto& ya = state.mole_fraction.at("Butane").var;
     auto& yb = state.mole_fraction.at("Isobutane").var;
@@ -264,7 +265,7 @@ TEST(ReactionFrontAdvection, LinearisedFaceIsAntiDissipativeOnTheSteadyFront) {
     // The faces of the front's shoulder, 4 to 7 (stencils of bed cells
     // only); the face values are recomputed for every perturbation.
     auto face_b = [&](int n) {
-      for (const auto& comp : d.fluid.components_) UpdateMoleFractionFace(&d, comp);
+      for (const auto& comp : d.fluid.components_) UpdateMoleFractionFace(context, comp);
       return state.mole_fraction_face.at("Isobutane").var[n];
     };
     auto weight = [&](int n, int cell) {

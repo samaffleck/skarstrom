@@ -255,12 +255,12 @@ namespace adsim {
       RunContext context(data);
       s.UpdateIndependentEquations(context);
       for (const auto& comp : {kO2, kN2}) {
-        UpdateMoleFractionFace(&data, comp);
-        UpdateMoleFraction(&data, comp);
+        UpdateMoleFractionFace(context, comp);
+        UpdateMoleFraction(context, comp);
       }
-      if (c.ltne) UpdateFluidTemperature(&data);
-      else UpdateTemperature(&data);
-      UpdateWallTemperature(&data);
+      if (c.ltne) UpdateFluidTemperature(context);
+      else UpdateTemperature(context);
+      UpdateWallTemperature(context);
 
       // The guards: the coefficients really jump at the interface.
       const int a = FirstTopCell(c) - 1, b = FirstTopCell(c);

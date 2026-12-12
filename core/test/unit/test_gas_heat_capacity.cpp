@@ -141,7 +141,8 @@ namespace adsim {
     // A different composition in one cell: recomputed with the same rule.
     data.state.mole_fraction.at(H2).var[2] = 0.9;
     data.state.mole_fraction.at(CO2).var[2] = 0.1;
-    UpdateHeatCapacity(&data);
+    RunContext context(data);
+    UpdateHeatCapacity(context);
     EXPECT_NEAR(Cp[2], fluid.MixtureHeatCapacity({{H2, 0.9}, {CO2, 0.1}}, kT), 1e-9 * Cp[2]);
   }
 

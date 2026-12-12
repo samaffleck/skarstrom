@@ -248,11 +248,12 @@ namespace adsim {
     // Residual of the energy balance that carries the adsorption heat: the
     // bed (LTE) balance, or the solid balance under LTNE.
     std::vector<double> AdsorptionEnergyResidual(UserData& data) {
+      RunContext context(data);
       if (data.bed.equations_.thermal_equilibrium_mode_ == ThermalEquilibriumMode::NON_LOCAL) {
-        UpdateSolidTemperature(&data);
+        UpdateSolidTemperature(context);
         return data.state.solid_temperature.res_var;
       }
-      UpdateTemperature(&data);
+      UpdateTemperature(context);
       return data.state.fluid_temperature.res_var;
     }
 

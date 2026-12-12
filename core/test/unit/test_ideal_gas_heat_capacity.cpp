@@ -224,7 +224,8 @@ TEST_F(IdealGasHeatCapacitySolverTest, CellHeatCapacityFollowsTheCellTemperature
 
   auto& T = data.state.fluid_temperature.var;
   for (size_t n = 0; n < T.size(); ++n) T[n] = 280.0 + 40.0 * n;  // 280 K ... 520 K
-  UpdateHeatCapacity(&data);
+  RunContext context(data);
+  UpdateHeatCapacity(context);
   const auto& Cp = data.state.heat_capacity.var;
   const std::unordered_map<std::string, double> y{{"CarbonDioxide", 0.15}, {"Nitrogen", 0.85}};
   for (size_t n = 1; n + 1 < Cp.size(); ++n)

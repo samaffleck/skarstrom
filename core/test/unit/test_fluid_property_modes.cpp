@@ -85,7 +85,8 @@ namespace adsim {
 
     data.state.mole_fraction.at(CO2).var[2] = 0.9;
     data.state.mole_fraction.at(N2).var[2] = 0.1;
-    UpdateHeatCapacity(&data);
+    RunContext context(data);
+    UpdateHeatCapacity(context);
     const auto& Cp = data.state.heat_capacity.var;
     for (size_t n = 1; n + 1 < Cp.size(); ++n) {
       const double y_co2 = data.state.mole_fraction.at(CO2).var[n];
@@ -110,12 +111,13 @@ namespace adsim {
     data.Initialise();
     EXPECT_DOUBLE_EQ(data.fluid.ConstantViscosity(), 1.72e-5);
     for (auto& T : data.state.fluid_temperature.var) T = 400.0;  // temperature does not matter
-    UpdateViscosity(&data);
+    RunContext context(data);
+    UpdateViscosity(context);
     for (double mu : data.state.viscosity.var) EXPECT_DOUBLE_EQ(mu, 1.72e-5);
 
     // The polynomial mode gives the temperature-dependent mixture value.
     data.fluid.viscosity_mode_ = ViscosityMode::POLYNOMIAL;
-    UpdateViscosity(&data);
+    UpdateViscosity(context);
     const double expected = 0.15 * Fluid::GetComponentViscosity(CO2, 400.0) + 0.85 * Fluid::GetComponentViscosity(N2, 400.0);
     for (size_t n = 0; n < data.state.viscosity.var.size(); ++n)
       EXPECT_NEAR(data.state.viscosity.var[n], expected, 1e-15) << "cell " << n;

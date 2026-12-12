@@ -221,8 +221,8 @@ namespace adsim {
       RunContext context(data);
       s.UpdateIndependentEquations(context);
       for (const auto& comp : c.components) {
-        UpdateMoleFractionFace(&data, comp);
-        UpdateMoleFraction(&data, comp);
+        UpdateMoleFractionFace(context, comp);
+        UpdateMoleFraction(context, comp);
       }
 
       out.width.assign(dom.cell_width.begin(), dom.cell_width.end());
