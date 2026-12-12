@@ -47,6 +47,7 @@
 #include "adsim/solver/log.h"
 #include "adsim/solver/operating_limits.h"
 #include "adsim/solver/run_health.h"
+#include "adsim/solver/run_layout.h"
 #include "adsim/objects/wall_design.h"
 
 namespace adsim {
@@ -432,6 +433,14 @@ namespace adsim {
 
     // ---- results --------------------------------------------------------------
     bool HasResults() const;
+    // The layout of the last run (run_layout.h): its cells and domain vectors
+    // (cell geometry, the per-cell packing, the void cells). Read it after a
+    // run instead of Data().state: it is the run's own layout, kept by the
+    // run's solver, so it does not follow edits to the deck (or SetData) made
+    // after the run. Empty (RunLayout::Empty) before the first run, after
+    // Load* or a new run's reset, and for a run that stopped before its layout
+    // was built. Valid until the next run or Load*.
+    RunLayout RunModel() const;
     const EquationLog& Log() const;
     const BoundaryLog& Boundaries() const;
     // Logged cycle indices (0-based, ascending; old cycles are evicted beyond
