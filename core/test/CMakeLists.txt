@@ -160,6 +160,11 @@ set(ADSIM_SLOW_TESTS
     # lifetime runs each (~95 s; the fast tier has LifetimeOptimisation.* on a
     # small deck).
     "DacTvsaLifetimeOptimisationSlow.*"
+    # The ideal gas through the real-gas code path (a cubic with Omega_a =
+    # Omega_b = 0) against the ideal-gas path on every example deck: two
+    # runs of two cycles per deck (~minutes; RealGasEquivalence.* runs three
+    # decks in the fast tier).
+    "AllExampleDecks/RealGasEquivalenceDecks.*"
 )
 set(_adsim_test_props ENVIRONMENT "ADSIM_VALIDATION_DIR=${ADSIM_BINARY_DIR}/validation")
 # NO_PRETTY_VALUES: a value-parameterized test whose suite has its own name

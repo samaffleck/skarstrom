@@ -260,10 +260,29 @@ namespace adsim {
     constexpr double R = constants::kIdealGasConstant;
     std::array<double, CubicEOS::kMaxComponents> y{}, y_hat{}, out{};
 
-    // Cells: the explicit (T, v, y^) form at v = 1 / C.
+    // Cells: the explicit (T, v, y^) form at v = 1 / C. A ghost cell's state
+    // is the boundary condition's mirror construct (P = 2 P_f - P_1), which
+    // goes negative near vacuum, and a Newton iterate can take C <= 0 in a
+    // cell. There the cubic is continued by its own C -> 0 limit, the ideal
+    // gas P = R T C (no floor: a floored C would make the C row flat and the
+    // Jacobian singular), as the ideal-gas engine evaluates such states.
     for (size_t i = 0; i < N; ++i) {
       const double Tc = detail::DenomFloor(T[i], constants::kMinDenomTemperature);
-      const double Cc = detail::DenomFloor(C[i], kMinDenomConcentration);
+      if (!(C[i] > 0.0)) {
+        f.P_eos[i] = R * Tc * C[i];
+        f.T_beta[i] = 1.0;
+        f.cp_R[i] = f.h_R[i] = 0.0;
+        f.Z[i] = 1.0;
+        f.dPdT[i] = R * C[i];
+        f.dPdC[i] = R * Tc;
+        for (size_t k = 0; k < nc; ++k) {
+          f.Z_bar[k][i] = 1.0;
+          f.h_bar_R[k][i] = 0.0;
+          f.dPdy[k][i] = 0.0;
+        }
+        continue;
+      }
+      const double Cc = C[i];
       state.CellMoleFractions(i, y.data());
       NormaliseMoleFractions(y.data(), nc, y_hat.data());
       const CubicMixture m = cubic.Mix(Tc, y_hat.data());
@@ -316,9 +335,14 @@ namespace adsim {
       state.CellMoleFractions(n + 1, y_b.data());
       for (size_t k = 0; k < nc; ++k) y[k] = 0.5 * (y[k] + y_b[k]);
       NormaliseMoleFractions(y.data(), nc, y_hat.data());
+      // A non-positive face pressure (a transient iterate): the ideal-gas
+      // continuation, as for the cells.
+      if (!(Pf > 0.0)) {
+        f.face_concentration[n] = Pf / (R * Tf);
+        continue;
+      }
       const CubicMixture m = cubic.Mix(Tf, y_hat.data());
-      const double Pfl = detail::DenomFloor(Pf, constants::kMinDenomPressure);
-      f.face_concentration[n] = Pfl / (cubic.CompressibilityFactor(Tf, Pfl, m) * R * Tf);
+      f.face_concentration[n] = Pf / (cubic.CompressibilityFactor(Tf, Pf, m) * R * Tf);
     }
   }
 

@@ -703,8 +703,11 @@ namespace adsim {
 
     // Total concentration [mol/m3] at (P, T) and the mole fractions y (the
     // vapour root of the cubic; the two-argument value otherwise).
+    // A non-positive P (a ghost cell's mirror pressure near vacuum, a
+    // transient iterate) takes the ideal-gas continuation P / (R T), the
+    // cubic's own P -> 0 limit.
     double Concentration(double P, double T, const double* y) const {
-      if (!real_gas) return Concentration(P, T);
+      if (!real_gas || !(P > 0.0)) return Concentration(P, T);
       return P / (CompressibilityFactor(P, T, y) * IdealGasEOS::R * T);
     }
     // c_i = y_i C [mol/m3] at (P, T, y), for the component of mole fraction y_i.
@@ -715,7 +718,7 @@ namespace adsim {
     // The compressibility factor Z = P / (C R T) of the vapour root [-]
     // (1 without a cubic; NaN where the cubic has no vapour root).
     double CompressibilityFactor(double P, double T, const double* y) const {
-      if (!real_gas) return 1.0;
+      if (!real_gas || !(P > 0.0)) return 1.0;
       std::array<double, CubicEOS::kMaxComponents> y_hat{};
       NormaliseMoleFractions(y, cubic.n, y_hat.data());
       return cubic.CompressibilityFactor(T, P, cubic.Mix(T, y_hat.data()));
