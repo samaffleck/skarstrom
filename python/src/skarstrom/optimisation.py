@@ -98,8 +98,11 @@ __all__ = [
 ]
 
 # The lifetime KPIs (LifetimeResult.kpis): a term on one makes every candidate a lifetime run.
+# Each is also accepted as "life:<key>". The other keys of LifetimeResult.kpis (replacements,
+# operating_years, cycles, mean_capacity_at_replacement) are not objectives.
 LIFETIME_KPIS = ("cost_per_kg_life", "cost_per_kg_life_undiscounted", "net_removed_kg_life",
-                 "net_removal_efficiency_life", "ncrc_life", "ncrc_life_undiscounted")
+                 "net_removal_efficiency_life", "ncrc_life", "ncrc_life_undiscounted", "productivity_life",
+                 "energy_per_kg_life", "thermal_per_kg_life", "product_kg", "sorbent_used_kg")
 KPIS = ("purity", "recovery", "productivity_mass", "productivity_volume", "energy_consumption",
         "electrical_energy", "production_rate", "thermal_energy", "cooling_duty", "bed_volumes_treated", "bv10",
         "bv50", "carbon_use_rate", "net_removal_efficiency", "net_removal_rate", "ncrc", "conversion",
@@ -389,7 +392,7 @@ def _prepare(sim: "Simulation", variables: Mapping[str, Any], objectives: Sequen
         if term.component.startswith("step[") and term.component.endswith("]"):
             if term.kpi not in STEP_KPIS:
                 raise ValueError(f"unknown step KPI {term.kpi!r} for {term.component} ({', '.join(STEP_KPIS)})")
-        elif term.kpi not in KPIS:
+        elif term.kpi not in KPIS and term.kpi.removeprefix("life:") not in LIFETIME_KPIS:
             raise ValueError(f"unknown KPI {term.kpi!r} ({', '.join(KPIS)})")
     paths = list(variables)
     var_list = []

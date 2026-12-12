@@ -84,6 +84,13 @@ namespace adsim {
     REACTION_YIELD,
     SPACE_TIME_YIELD,
     PEAK_TEMPERATURE,
+    // More lifetime KPIs (LifetimeResult::kpis): a lifetime run only.
+    // SORBENT_USED_KG_LIFE is the same for every component.
+    PRODUCTIVITY_LIFE,
+    ENERGY_PER_KG_LIFE,
+    THERMAL_PER_KG_LIFE,
+    PRODUCT_KG_LIFE,
+    SORBENT_USED_KG_LIFE,
     // Aliases last: an enumerator after them would take the alias's value + 1.
     ELECTRICAL_ENERGY = ENERGY_CONSUMPTION
   };
@@ -120,7 +127,12 @@ namespace adsim {
     "Selectivity",
     "Reaction yield",
     "Space-time yield",
-    "Peak temperature"
+    "Peak temperature",
+    "Lifetime productivity",
+    "Lifetime electrical energy",
+    "Lifetime thermal energy",
+    "Lifetime product",
+    "Lifetime sorbent used"
   };
 
   // The key of a KPI type as the KPI records and the manifests name it
@@ -136,11 +148,20 @@ namespace adsim {
   inline constexpr bool IsLifetimeKPIType(KPIType type) {
     return type == KPIType::COST_PER_KG_LIFE || type == KPIType::COST_PER_KG_LIFE_UNDISCOUNTED ||
            type == KPIType::NET_REMOVED_KG_LIFE || type == KPIType::NET_REMOVAL_EFFICIENCY_LIFE ||
-           type == KPIType::NCRC_LIFE || type == KPIType::NCRC_LIFE_UNDISCOUNTED;
+           type == KPIType::NCRC_LIFE || type == KPIType::NCRC_LIFE_UNDISCOUNTED ||
+           type == KPIType::PRODUCTIVITY_LIFE || type == KPIType::ENERGY_PER_KG_LIFE ||
+           type == KPIType::THERMAL_PER_KG_LIFE || type == KPIType::PRODUCT_KG_LIFE ||
+           type == KPIType::SORBENT_USED_KG_LIFE;
   }
 
   // The key of a lifetime KPI type in LifetimeResult::kpis ("cost_per_kg_life",
-  // ...; per component "<component>.<key>"); empty for another type.
+  // ...; per component "<component>.<key>", except sorbent_used_kg, which has
+  // no component); empty for another type. The other keys of
+  // LifetimeResult::kpis are not optimiser KPIs: replacements (a count; the
+  // sorbent used gives the same information in kg), operating_years (the
+  // horizon, an input), cycles (the horizon over the cycle time) and
+  // mean_capacity_at_replacement (set by the replacement rule, no better
+  // direction, NaN without a replacement).
   inline constexpr std::string_view LifetimeKPIKey(KPIType type) {
     switch (type) {
       case KPIType::COST_PER_KG_LIFE: return "cost_per_kg_life";
@@ -149,6 +170,11 @@ namespace adsim {
       case KPIType::NET_REMOVAL_EFFICIENCY_LIFE: return "net_removal_efficiency_life";
       case KPIType::NCRC_LIFE: return "ncrc_life";
       case KPIType::NCRC_LIFE_UNDISCOUNTED: return "ncrc_life_undiscounted";
+      case KPIType::PRODUCTIVITY_LIFE: return "productivity_life";
+      case KPIType::ENERGY_PER_KG_LIFE: return "energy_per_kg_life";
+      case KPIType::THERMAL_PER_KG_LIFE: return "thermal_per_kg_life";
+      case KPIType::PRODUCT_KG_LIFE: return "product_kg";
+      case KPIType::SORBENT_USED_KG_LIFE: return "sorbent_used_kg";
       default: return {};
     }
   }
@@ -176,6 +202,11 @@ namespace adsim {
       case KPIType::NET_REMOVED_KG_LIFE: return "[kg]";
       case KPIType::NCRC_LIFE: return "[£/kg]";
       case KPIType::NCRC_LIFE_UNDISCOUNTED: return "[£/kg]";
+      case KPIType::PRODUCTIVITY_LIFE: return "[kg_gas/(kg_solid·s)]";
+      case KPIType::ENERGY_PER_KG_LIFE: return "[J/kg]";
+      case KPIType::THERMAL_PER_KG_LIFE: return "[J/kg]";
+      case KPIType::PRODUCT_KG_LIFE: return "[kg]";
+      case KPIType::SORBENT_USED_KG_LIFE: return "[kg]";
       case KPIType::THERMAL_ENERGY: return "[J/kg]";
       case KPIType::COOLING_DUTY: return "[J/kg]";
       case KPIType::CARBON_USE_RATE: return "[kg/m3]";

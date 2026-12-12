@@ -69,6 +69,25 @@ def test_lifetime_objective_keeps_the_optimums_run():
     assert "CarbonDioxide.cost_per_kg_life" in r.table().columns
 
 
+def test_every_lifetime_kpi_is_a_term():
+    """The production, energy and sorbent totals are terms too, by key or as life:<key>."""
+    for key in ("productivity_life", "energy_per_kg_life", "thermal_per_kg_life", "product_kg", "sorbent_used_kg"):
+        assert key in opt.LIFETIME_KPIS
+    with pytest.raises(ValueError, match="unknown KPI"):
+        _optimise(_deck(), {"cost.adsorbent_replacement_years": (0.3, 1.0)},
+                  objectives=[opt.maximise(CO2, "life:replacements")])
+    sim = _deck()
+    r = _optimise(sim, {"cost.adsorbent_replacement_years": (0.3, 1.0)},
+                  objectives=[opt.maximise(CO2, "life:product_kg")],
+                  constraints=[opt.at_most(CO2, "sorbent_used_kg", 1e6)])
+    life = r.lifetime
+    assert life is not None and life.ok, life.message
+    product, sorbent = life.kpis[f"{CO2}.product_kg"], life.kpis["sorbent_used_kg"]
+    assert product > 0 and sorbent > 0
+    assert r.kpis[CO2]["product_kg"] == product and r.kpis[CO2]["sorbent_used_kg"] == sorbent
+    assert r.search_cost == pytest.approx(-product)
+
+
 def test_undefined_lifetime_kpi_costs_the_penalty():
     sim = _deck()
     sim["emissions.transport_storage"] = 2.0  # 2 kg CO2e per kg captured: no net removal

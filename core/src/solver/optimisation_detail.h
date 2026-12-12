@@ -37,7 +37,18 @@ namespace adsim::optimisation_detail {
 
   inline constexpr KPIType kLifetimeKPIs[] = {KPIType::COST_PER_KG_LIFE,    KPIType::COST_PER_KG_LIFE_UNDISCOUNTED,
                                               KPIType::NET_REMOVED_KG_LIFE, KPIType::NET_REMOVAL_EFFICIENCY_LIFE,
-                                              KPIType::NCRC_LIFE,           KPIType::NCRC_LIFE_UNDISCOUNTED};
+                                              KPIType::NCRC_LIFE,           KPIType::NCRC_LIFE_UNDISCOUNTED,
+                                              KPIType::PRODUCTIVITY_LIFE,   KPIType::ENERGY_PER_KG_LIFE,
+                                              KPIType::THERMAL_PER_KG_LIFE, KPIType::PRODUCT_KG_LIFE,
+                                              KPIType::SORBENT_USED_KG_LIFE};
+
+  // The key of a lifetime KPI of a component in LifetimeResult::kpis:
+  // "<component>.<key>", or the bare key for a KPI of the whole run (the
+  // sorbent used).
+  inline std::string LifetimeResultKey(const std::string& component, KPIType type) {
+    const std::string key(LifetimeKPIKey(type));
+    return type == KPIType::SORBENT_USED_KG_LIFE ? key : component + "." + key;
+  }
 
   // The decision variables a lifetime run uses (not model values; see
   // CheckOptimization).
