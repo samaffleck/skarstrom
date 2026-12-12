@@ -16,13 +16,14 @@
 namespace adsim {
 
   class UserData;
+  class RunContext;
   class Equations;
   class Bed;
   using Component = std::string; // Forward declaration - Component is std::string from fluid.h
   using AdsorbentID = std::size_t; // mirrors porous_media.h; identical typedef redeclaration is legal
 
-  void UpdateConcentration(UserData* udata);
-  void UpdateVelocity(UserData* udata);
+  void UpdateConcentration(RunContext& context);
+  void UpdateVelocity(RunContext& context);
 
   // Momentum coefficients of the Ergun face `face` (between cells face and
   // face + 1), such that the face velocity u solves
@@ -37,58 +38,58 @@ namespace adsim {
   // The viscosity and density of a boundary face are the interior
   // neighbour's, never a ghost cell's (see the implementation).
   bool ErgunFaceCoefficients(const Equations& state, const Bed* bed, int face, double& A, double& B);
-  void UpdateTemperature(UserData* udata);
-  void UpdateFluidTemperature(UserData* udata);
-  void UpdateSolidTemperature(UserData* udata);
-  void UpdateWallTemperature(UserData* udata);
+  void UpdateTemperature(RunContext& context);
+  void UpdateFluidTemperature(RunContext& context);
+  void UpdateSolidTemperature(RunContext& context);
+  void UpdateWallTemperature(RunContext& context);
   // Residual of the wall liquid film L_w (equations/wall_film.h); registered
   // only when Equations::HasWallFilm().
-  void UpdateWallLiquidFilm(UserData* udata);
+  void UpdateWallLiquidFilm(RunContext& context);
   // Residual of the liquid hold-up L on the solid (equations/wall_film.h);
   // registered only when Equations::HasLiquidHoldup().
-  void UpdateLiquidHoldup(UserData* udata);
-  void UpdateParticleHeatTransferCoefficient(UserData* udata);
-  void UpdatePressure(UserData* udata);
-  void UpdateMolarConcentration(UserData* udata, Component component);
-  void UpdateAdsorbedConcentration(UserData* udata, AdsorbentID ads_id, Component component);
-  void UpdateSlowAdsorbedConcentration(UserData* udata, AdsorbentID ads_id, Component component);
-  void UpdateSlowMassTransferCoefficient(UserData* udata, AdsorbentID ads_id, Component component);
-  void UpdateEquilibriumAdsorbedConcentration(UserData* udata, AdsorbentID ads_id, Component component);
-  void UpdateMoleFraction(UserData* udata, Component component);
-  void UpdateMoleFractionFaceUpwind(UserData* udata, Component component);
-  void UpdateMoleFractionFaceWENO(UserData* udata, Component component);
-  void UpdateMoleFractionFaceVanLeer(UserData* udata, Component component);
-  // Dispatches to the scheme selected in udata->settings.advection_scheme_.
-  void UpdateMoleFractionFace(UserData* udata, Component component);
-  void UpdateMassTransferCoefficient(UserData* udata, AdsorbentID ads_id, Component component);
-  void UpdateMolecularDiffusionCoefficient(UserData* udata, Component component);
-  void UpdateTotalMoleFraction(UserData* udata);
-  void UpdateFluidDensity(UserData* udata);
-  void UpdateViscosity(UserData* udata);
-  void UpdateHeatCapacity(UserData* udata);
-  void UpdateSherwoodNumber(UserData* udata);
-  void UpdateReynoldsNumber(UserData* udata);
-  void UpdateSchmidtNumber(UserData* udata);
-  void UpdateFluidThermalConductivity(UserData* udata);
-  void UpdateAxialThermalConductivity(UserData* udata);
-  void UpdateInternalHeatTransferCoefficient(UserData* udata);
-  void UpdateExternalHeatTransferCoefficient(UserData* udata);
-  void UpdateMolarMass(UserData* udata);
-  void UpdateVolumetricFlowRate(UserData* udata);
-  void UpdateMolarFlowRate(UserData* udata);
-  void UpdateMassSource(UserData* udata);
-  void UpdateEnergySource(UserData* udata);
-  void UpdateApproachToFluidisation(UserData* udata);
-  void UpdatePressureGradient(UserData* udata);
-  void UpdateComponentMassSource(UserData* udata, Component component);
-  void UpdateComponentEnergySource(UserData* udata, Component component);
-  void UpdateAxialDispersionCoefficient(UserData* udata);
+  void UpdateLiquidHoldup(RunContext& context);
+  void UpdateParticleHeatTransferCoefficient(RunContext& context);
+  void UpdatePressure(RunContext& context);
+  void UpdateMolarConcentration(RunContext& context, Component component);
+  void UpdateAdsorbedConcentration(RunContext& context, AdsorbentID ads_id, Component component);
+  void UpdateSlowAdsorbedConcentration(RunContext& context, AdsorbentID ads_id, Component component);
+  void UpdateSlowMassTransferCoefficient(RunContext& context, AdsorbentID ads_id, Component component);
+  void UpdateEquilibriumAdsorbedConcentration(RunContext& context, AdsorbentID ads_id, Component component);
+  void UpdateMoleFraction(RunContext& context, Component component);
+  void UpdateMoleFractionFaceUpwind(RunContext& context, Component component);
+  void UpdateMoleFractionFaceWENO(RunContext& context, Component component);
+  void UpdateMoleFractionFaceVanLeer(RunContext& context, Component component);
+  // Dispatches to the scheme selected in the run's settings.advection_scheme_.
+  void UpdateMoleFractionFace(RunContext& context, Component component);
+  void UpdateMassTransferCoefficient(RunContext& context, AdsorbentID ads_id, Component component);
+  void UpdateMolecularDiffusionCoefficient(RunContext& context, Component component);
+  void UpdateTotalMoleFraction(RunContext& context);
+  void UpdateFluidDensity(RunContext& context);
+  void UpdateViscosity(RunContext& context);
+  void UpdateHeatCapacity(RunContext& context);
+  void UpdateSherwoodNumber(RunContext& context);
+  void UpdateReynoldsNumber(RunContext& context);
+  void UpdateSchmidtNumber(RunContext& context);
+  void UpdateFluidThermalConductivity(RunContext& context);
+  void UpdateAxialThermalConductivity(RunContext& context);
+  void UpdateInternalHeatTransferCoefficient(RunContext& context);
+  void UpdateExternalHeatTransferCoefficient(RunContext& context);
+  void UpdateMolarMass(RunContext& context);
+  void UpdateVolumetricFlowRate(RunContext& context);
+  void UpdateMolarFlowRate(RunContext& context);
+  void UpdateMassSource(RunContext& context);
+  void UpdateEnergySource(RunContext& context);
+  void UpdateApproachToFluidisation(RunContext& context);
+  void UpdatePressureGradient(RunContext& context);
+  void UpdateComponentMassSource(RunContext& context, Component component);
+  void UpdateComponentEnergySource(RunContext& context, Component component);
+  void UpdateAxialDispersionCoefficient(RunContext& context);
   // D_ax,i of one component (Equations::component_axial_dispersion), and the
   // per-face drift sums of the corrected dispersive flux
   // (Equations::dispersion_drift). Registered only when
   // Equations::PerComponentDispersion().
-  void UpdateComponentAxialDispersion(UserData* udata, Component component);
-  void UpdateDispersionDrift(UserData* udata);
+  void UpdateComponentAxialDispersion(RunContext& context, Component component);
+  void UpdateDispersionDrift(RunContext& context);
   // TESTING ONLY. The closure of the per-component dispersive flux through an
   // interior face (only when Equations::PerComponentDispersion()):
   //  - kRamshaw (the default): k_i,f (y_i,b - y_i,a) - y^_i,f S_f, Fick's law
@@ -117,6 +118,6 @@ namespace adsim {
   // catalyst temperature (T in LTE and isothermal runs, Ts in LTNE) times the
   // effectiveness factor, accumulated into the component sources and the
   // heat of reaction. Registered only for a deck with reactions.
-  void UpdateReactions(UserData* udata);
+  void UpdateReactions(RunContext& context);
 
 } // end adsim namespace

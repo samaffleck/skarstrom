@@ -69,9 +69,10 @@ namespace adsim {
         HeatStep().Initialise(data.state);
         data.step_start_time_ = 10.0;
         data.residual_time_ = 10.0 + t_rel;
-        UpdateExternalHeatTransferCoefficient(&data);
-        UpdateInternalHeatTransferCoefficient(&data);
-        UpdateWallTemperature(&data);
+        RunContext context(data);
+        UpdateExternalHeatTransferCoefficient(context);
+        UpdateInternalHeatTransferCoefficient(context);
+        UpdateWallTemperature(context);
         return data.state.wall_temperature.res_var;
       }
 
@@ -262,9 +263,10 @@ namespace adsim {
       }
       data.step_start_time_ = 10.0;
       data.residual_time_ = 10.0 + t_rel;
-      data.state.UpdateIndependentEquations(&data);
-      UpdateTemperature(&data);
-      UpdateSolidTemperature(&data);
+      RunContext context(data);
+      data.state.UpdateIndependentEquations(context);
+      UpdateTemperature(context);
+      UpdateSolidTemperature(context);
       return {data.state.fluid_temperature.res_var, data.state.solid_temperature.res_var, T, Ts};
     }
   } // namespace

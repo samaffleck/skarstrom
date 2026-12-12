@@ -99,8 +99,8 @@ namespace adsim {
     var.resize(n_cells);
   }
 
-  void IndependentEquation::Update(UserData* udata) {
-    update_func(udata);
+  void IndependentEquation::Update(RunContext& context) {
+    update_func(context);
   }
 
   size_t IndependentEquation::Size() const {
@@ -292,7 +292,7 @@ namespace adsim {
           component + " Mole Fraction",
           CellType::CellCentre,
           EquationType::Differential, 
-          [component](UserData* udata) { UpdateMoleFraction(udata, component); },
+          ADSIM_EQUATION_UPDATE(UpdateMoleFraction)(component),
           1e-8
         )
       );
@@ -312,7 +312,7 @@ namespace adsim {
             component + " Adsorbed Concentration",
             CellType::CellCentre,
             EquationType::Differential,
-            [ads_id, component](UserData* udata) { UpdateAdsorbedConcentration(udata, ads_id, component); },
+            ADSIM_EQUATION_UPDATE(UpdateAdsorbedConcentration)(ads_id, component),
             1e-8
           )
         );
@@ -345,7 +345,7 @@ namespace adsim {
             component + " Slow Adsorbed Concentration",
             CellType::CellCentre,
             EquationType::Differential,
-            [ads_id, component](UserData* udata) { UpdateSlowAdsorbedConcentration(udata, ads_id, component); },
+            ADSIM_EQUATION_UPDATE(UpdateSlowAdsorbedConcentration)(ads_id, component),
             1e-8
           )
         );
@@ -389,7 +389,7 @@ namespace adsim {
         std::forward_as_tuple(
           component + " Molar Concentration", 
           CellType::CellCentre, 
-          [component](UserData* udata) { UpdateMolarConcentration(udata, component); }
+          ADSIM_EQUATION_UPDATE(UpdateMolarConcentration)(component)
         )
       );
       independent_equations_.emplace_back(&it->second);
@@ -403,7 +403,7 @@ namespace adsim {
         std::forward_as_tuple(
           component + " Molecular Diffusion Coefficient",
           CellType::CellCentre,
-          [component](UserData* udata) { UpdateMolecularDiffusionCoefficient(udata, component); }
+          ADSIM_EQUATION_UPDATE(UpdateMolecularDiffusionCoefficient)(component)
         )
       );
       independent_equations_.emplace_back(&it->second);
@@ -443,7 +443,7 @@ namespace adsim {
           std::forward_as_tuple(
             component + " Axial Dispersion Coefficient",
             CellType::CellCentre,
-            [component](UserData* udata) { UpdateComponentAxialDispersion(udata, component); }
+            ADSIM_EQUATION_UPDATE(UpdateComponentAxialDispersion)(component)
           )
         );
         independent_equations_.emplace_back(&it->second);
@@ -461,7 +461,7 @@ namespace adsim {
           std::forward_as_tuple(
             component + " Mass Transfer Coefficient",
             CellType::CellCentre,
-            [ads_id, component](UserData* udata) { UpdateMassTransferCoefficient(udata, ads_id, component); }
+            ADSIM_EQUATION_UPDATE(UpdateMassTransferCoefficient)(ads_id, component)
           )
         );
         independent_equations_.emplace_back(&it->second);
@@ -479,7 +479,7 @@ namespace adsim {
           std::forward_as_tuple(
             component + " Slow Mass Transfer Coefficient",
             CellType::CellCentre,
-            [ads_id, component](UserData* udata) { UpdateSlowMassTransferCoefficient(udata, ads_id, component); }
+            ADSIM_EQUATION_UPDATE(UpdateSlowMassTransferCoefficient)(ads_id, component)
           )
         );
         independent_equations_.emplace_back(&it->second);
@@ -496,7 +496,7 @@ namespace adsim {
           std::forward_as_tuple(
             component + " Equilibrium Adsorbed Concentration",
             CellType::CellCentre,
-            [ads_id, component](UserData* udata) { UpdateEquilibriumAdsorbedConcentration(udata, ads_id, component); }
+            ADSIM_EQUATION_UPDATE(UpdateEquilibriumAdsorbedConcentration)(ads_id, component)
           )
         );
         independent_equations_.emplace_back(&it->second);
@@ -515,7 +515,7 @@ namespace adsim {
         component_reaction_source.emplace(
           std::piecewise_construct,
           std::forward_as_tuple(component),
-          std::forward_as_tuple(component + " Reaction Source", CellType::CellCentre, [](UserData*) {}));
+          std::forward_as_tuple(component + " Reaction Source", CellType::CellCentre, NoUpdate()));
       }
       for (AdsorbentID ads_id : adsorbent_ids_) {
         if (!dir.Contains(ads_id)) continue;
@@ -524,8 +524,8 @@ namespace adsim {
           const std::string label = r.name_ + " Rate (" + ads.name_ + ")";
           reaction_fields.push_back(std::make_unique<ReactionField>(ReactionField{
             ads_id, r.id_, r.name_,
-            IndependentEquation(label, CellType::CellCentre, [](UserData*) {}),
-            IndependentEquation(r.name_ + " Extent Rate (" + ads.name_ + ")", CellType::CellCentre, [](UserData*) {}),
+            IndependentEquation(label, CellType::CellCentre, NoUpdate()),
+            IndependentEquation(r.name_ + " Extent Rate (" + ads.name_ + ")", CellType::CellCentre, NoUpdate()),
             {}}));
         }
         // The loadings the reactions of this solid change (adsorbed species).
@@ -534,7 +534,7 @@ namespace adsim {
           reaction_loading_fields.push_back(std::make_unique<ReactionLoadingField>(ReactionLoadingField{
             ads_id, component, InertIsothermPair(dir, ads_id, component),
             IndependentEquation(component + " Reaction Loading Source (" + ads.name_ + ")", CellType::CellCentre,
-                                [](UserData*) {}),
+                                NoUpdate()),
             {}}));
         }
       }
@@ -549,7 +549,7 @@ namespace adsim {
         std::forward_as_tuple(
           component + " Component Mass Source",
           CellType::CellCentre,
-          [component](UserData* udata) { UpdateComponentMassSource(udata, component); }
+          ADSIM_EQUATION_UPDATE(UpdateComponentMassSource)(component)
         )
       );
       independent_equations_.emplace_back(&it->second);
@@ -563,7 +563,7 @@ namespace adsim {
         std::forward_as_tuple(
           component + " Component Energy Source",
           CellType::CellCentre,
-          [component](UserData* udata) { UpdateComponentEnergySource(udata, component); }
+          ADSIM_EQUATION_UPDATE(UpdateComponentEnergySource)(component)
         )
       );
       independent_equations_.emplace_back(&it->second);
@@ -581,7 +581,7 @@ namespace adsim {
         std::forward_as_tuple(
           component + " Mole Fraction Face",
           CellType::CellFace,
-          [component](UserData* udata) { UpdateMoleFractionFace(udata, component); }
+          ADSIM_EQUATION_UPDATE(UpdateMoleFractionFace)(component)
         )
       );
       independent_equations_.emplace_back(&it->second);
@@ -659,17 +659,17 @@ namespace adsim {
     }
   }
 
-  void Equation::Update(UserData* udata) { 
-    update_func(udata); 
+  void Equation::Update(RunContext& context) {
+    update_func(context);
   }
 
   size_t Equation::Size() const { 
     return var.size(); 
   }
 
-  void Equations::UpdateDifferentialEquations(UserData* udata) {
+  void Equations::UpdateDifferentialEquations(RunContext& context) {
     for (const auto& eq : equations_) {
-      eq->Update(udata);
+      eq->Update(context);
     }
   }
 
@@ -741,10 +741,11 @@ namespace adsim {
     return size;
   }
 
-  void Equations::ScaleTraceTolerances(UserData* udata) {
+  void Equations::ScaleTraceTolerances(RunContext& context) {
     trace_reference_mole_fraction.clear();
     trace_reference_loading.clear();
-    if (!udata || !udata->fluid.IsLiquid()) return;
+    UserData* udata = &context.Data();
+    if (!udata->fluid.IsLiquid()) return;
     const Fluid& fluid = udata->fluid;
     const std::string& solvent = fluid.Solvent();
     const double s = udata->settings.trace_tolerance_factor.Get();
@@ -795,8 +796,8 @@ namespace adsim {
       probe.temperature = r.T;
       SetInitialConditions(probe, mode);
       HoldIsothermalTemperature(udata->bed.equations_.GetIsothermalTemperature(r.T));
-      UpdateIndependentEquations(udata);
-      UpdateDiagnosticEquations(udata);
+      UpdateIndependentEquations(context);
+      UpdateDiagnosticEquations(context);
       for (auto& [ads_id, comp_map] : ads_concentration) {
         auto q_eq = comp_map.find(c);
         if (q_eq == comp_map.end() || IsInertLoading(ads_id, c)) continue;
@@ -1075,26 +1076,22 @@ namespace adsim {
     SyncDerivedFields();
   }
   
-  void Equations::UpdateIndependentEquations(UserData* udata) {
-    if (!udata) return;
-
+  void Equations::UpdateIndependentEquations(RunContext& context) {
     for (const auto& eq : residual_independent_equations_) {
-      eq->Update(udata);
+      eq->Update(context);
     }
   }
 
-  void Equations::UpdateDiagnosticEquations(UserData* udata) {
-    if (!udata) return;
-
+  void Equations::UpdateDiagnosticEquations(RunContext& context) {
     for (const auto& eq : diagnostic_equations_) {
-      eq->Update(udata);
+      eq->Update(context);
     }
   }
 
-  void Equations::UpdateBoundaryConditions(UserData* udata, double time) {
+  void Equations::UpdateBoundaryConditions(RunContext& context, double time) {
     assert(current_step_);
     if (!current_step_) return;  // assert is compiled out in Release; don't deref
-    auto& state = udata->state;
+    auto& state = context.Data().state;
     current_step_->bottom_boundary_condition_->Apply(state, time);
     current_step_->top_boundary_condition_->Apply(state, time);
   }

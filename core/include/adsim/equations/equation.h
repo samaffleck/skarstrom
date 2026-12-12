@@ -22,6 +22,7 @@
 #include "adsim/math/constants.h"
 #include "adsim/equations/equation_of_state.h"
 #include "adsim/equations/adsorbent_equations.h"
+#include "adsim/solver/run_context.h"
 #include "adsim/objects/domain.h"
 #include "adsim/objects/reactor_equations.h"
 #include "adsim/objects/fluid.h"
@@ -51,7 +52,41 @@ namespace adsim {
   class Step;
 
   using vec = std::vector<double>;
-  using update_fun = std::function<void(UserData* udata)>;
+  // The update of one equation or field: evaluates it (its residual, or its
+  // values for an independent field) for the run that `context` refers to.
+  using update_fun = std::function<void(RunContext& context)>;
+
+  // The one way to turn an equation update function into an update_fun.
+  // Every equation and field of Equations is registered through
+  // ADSIM_EQUATION_UPDATE, so each update function is named in one place:
+  //
+  //   Equation pressure{ ..., ADSIM_EQUATION_UPDATE(UpdatePressure)(), ... };
+  //   ADSIM_EQUATION_UPDATE(UpdateMoleFraction)(component)
+  //
+  // The macro takes the function's name, not a pointer, so that the call is
+  // resolved in the generic lambda below; the arguments after the context are
+  // bound by value (EquationUpdate::operator()).
+#define ADSIM_EQUATION_UPDATE(fn) \
+  ::adsim::EquationUpdate{[](::adsim::RunContext& context, const auto&... args) { fn(context, args...); }}
+
+  // ADSIM_EQUATION_UPDATE's binder: call it with the arguments that follow
+  // the context to get the update_fun.
+  template <typename F>
+  struct EquationUpdate {
+    F call;
+    template <typename... Args>
+    update_fun operator()(Args... args) const {
+      return [call = call, args...](RunContext& context) { call(context, args...); };
+    }
+  };
+  template <typename F>
+  EquationUpdate(F) -> EquationUpdate<F>;
+
+  // The update of a field that nothing updates (its values are written by
+  // another update, or it is only a placeholder).
+  inline update_fun NoUpdate() {
+    return [](RunContext&) {};
+  }
 
   class IndependentEquation {
   public:
@@ -65,7 +100,7 @@ namespace adsim {
     vec var;  // Vector of values
     
     void Resize(size_t n_cells);
-    void Update(UserData* udata);
+    void Update(RunContext& context);
     size_t Size() const;
 
   private:
@@ -97,7 +132,7 @@ namespace adsim {
     void Pack(size_t& start_index, sunrealtype* y_data, sunrealtype* yp_data) const;
     void PackResiduals(size_t& start_index, sunrealtype* res_data) const;
     void Unpack(size_t& start_index, const sunrealtype* y_data, const sunrealtype* yp_data);
-    void Update(UserData* udata);
+    void Update(RunContext& context);
     void SetEquationType(EquationType type) { equation_type = type; }
     EquationType GetEquationType() const { return equation_type; }
     void SetDomain(EquationDomain d) { domain = d; }
@@ -172,13 +207,13 @@ namespace adsim {
     bool SolidTemperatureAliased() const { return solid_temperature_aliased_; }
     bool ConcentrationDerived() const { return derived_concentration_; }
     void Initialise(const Fluid& fluid, const Bed& bed, const AdsorbentDirectory& dir);
-    void UpdateDifferentialEquations(UserData* udata);
+    void UpdateDifferentialEquations(RunContext& context);
     // Fields the residual depends on (called on every residual evaluation).
-    void UpdateIndependentEquations(UserData* udata);
+    void UpdateIndependentEquations(RunContext& context);
     // Logging-only fields (flow rates, source totals, pressure gradient, ...);
     // nothing in the residual reads them. Call after UpdateIndependentEquations.
-    void UpdateDiagnosticEquations(UserData* udata);
-    void UpdateBoundaryConditions(UserData* udata, double time);
+    void UpdateDiagnosticEquations(RunContext& context);
+    void UpdateBoundaryConditions(RunContext& context, double time);
     void SetCurrentStep(Step* step) { current_step_ = step; }
     const Step* CurrentStep() const { return current_step_; }
     void Resize(size_t n_cells);
@@ -196,7 +231,7 @@ namespace adsim {
     // (and the loading's, s q*, by component_abstol q* / x_ref). Evaluates
     // the isotherms at probe states, so call it before the initial
     // conditions are set (UserData::Initialise).
-    void ScaleTraceTolerances(UserData* udata);
+    void ScaleTraceTolerances(RunContext& context);
     // The references ScaleTraceTolerances scaled each component by: x_ref of
     // each component whose mole-fraction tolerance it set, and q*(x_ref), the
     // largest over the solids, of each whose loading tolerance it set. Empty
@@ -305,21 +340,21 @@ namespace adsim {
     }
             
     // Coupled Differential Algebraic Equations
-    Equation concentration{ "Concentration", CellType::CellCentre, EquationType::Differential, UpdateConcentration, 1e-8 };
-    Equation pressure{ "Pressure", CellType::CellCentre, EquationType::Algebraic, UpdatePressure, 1e-6 };
-    Equation fluid_temperature{ "Fluid Temperature", CellType::CellCentre, EquationType::Differential, UpdateTemperature, 1e-4 };
-    Equation solid_temperature{ "Solid Temperature", CellType::CellCentre, EquationType::Differential, UpdateSolidTemperature, 1e-4 };
-    Equation wall_temperature{ "Wall Temperature", CellType::CellCentre, EquationType::Differential, UpdateWallTemperature, 1e-4 };
+    Equation concentration{ "Concentration", CellType::CellCentre, EquationType::Differential, ADSIM_EQUATION_UPDATE(UpdateConcentration)(), 1e-8 };
+    Equation pressure{ "Pressure", CellType::CellCentre, EquationType::Algebraic, ADSIM_EQUATION_UPDATE(UpdatePressure)(), 1e-6 };
+    Equation fluid_temperature{ "Fluid Temperature", CellType::CellCentre, EquationType::Differential, ADSIM_EQUATION_UPDATE(UpdateTemperature)(), 1e-4 };
+    Equation solid_temperature{ "Solid Temperature", CellType::CellCentre, EquationType::Differential, ADSIM_EQUATION_UPDATE(UpdateSolidTemperature)(), 1e-4 };
+    Equation wall_temperature{ "Wall Temperature", CellType::CellCentre, EquationType::Differential, ADSIM_EQUATION_UPDATE(UpdateWallTemperature)(), 1e-4 };
     // Liquid film on the inner wall L_w [mol/m2 of wall] (equations/wall_film.h).
     // Registered only when a component condenses on the wall (HasWallFilm),
     // after every other field, so a deck without it keeps its layout exactly.
-    Equation wall_liquid_film{ "Wall Liquid Film", CellType::CellCentre, EquationType::Differential, UpdateWallLiquidFilm, 1e-6 };
+    Equation wall_liquid_film{ "Wall Liquid Film", CellType::CellCentre, EquationType::Differential, ADSIM_EQUATION_UPDATE(UpdateWallLiquidFilm)(), 1e-6 };
     // Liquid hold-up on the solid L [mol/m3 of bed] (equations/wall_film.h,
     // UpdateLiquidHoldup). Registered only when a component condenses on the
     // solid (HasLiquidHoldup), after the wall film, so a deck without it
     // keeps its layout exactly. Packed (porous) cells only: 0 in void cells.
-    Equation liquid_holdup{ "Liquid Holdup", CellType::CellCentre, EquationType::Differential, UpdateLiquidHoldup, 1e-6 };
-    Equation velocity{ "Velocity", CellType::CellFace, EquationType::Algebraic, UpdateVelocity, 1e-6 };
+    Equation liquid_holdup{ "Liquid Holdup", CellType::CellCentre, EquationType::Differential, ADSIM_EQUATION_UPDATE(UpdateLiquidHoldup)(), 1e-6 };
+    Equation velocity{ "Velocity", CellType::CellFace, EquationType::Algebraic, ADSIM_EQUATION_UPDATE(UpdateVelocity)(), 1e-6 };
     ComponentEquation mole_fraction;
     AdsorbentComponentEquation ads_concentration; // Actual adsorbed conc (rate equation), per adsorbent
     // Slow-site loading q2 of the dual-rate LDF components (rate equation), per
@@ -329,26 +364,26 @@ namespace adsim {
     AdsorbentComponentEquation ads_concentration_slow;
 
     // Independent equations - not used in solver
-    IndependentEquation total_mole_fraction{ "Total Mole Fraction", CellType::CellCentre, UpdateTotalMoleFraction };
-    IndependentEquation fluid_density{ "Fluid Density", CellType::CellCentre, UpdateFluidDensity };
-    IndependentEquation viscosity{ "Viscosity", CellType::CellCentre, UpdateViscosity };
-    IndependentEquation heat_capacity{ "Heat Capacity", CellType::CellCentre, UpdateHeatCapacity };
-    IndependentEquation sherwood_number{ "Sherwood Number", CellType::CellCentre, UpdateSherwoodNumber };
-    IndependentEquation reynolds_number{ "Reynolds Number", CellType::CellCentre, UpdateReynoldsNumber };
-    IndependentEquation schmidt_number{ "Schmidt Number", CellType::CellCentre, UpdateSchmidtNumber };
-    IndependentEquation fluid_thermal_conductivity{ "Fluid Thermal Conductivity", CellType::CellCentre, UpdateFluidThermalConductivity };
-    IndependentEquation axial_thermal_conductivity{ "Axial Thermal Conductivity", CellType::CellCentre, UpdateAxialThermalConductivity };
-    IndependentEquation internal_heat_transfer_coefficient{ "Internal Heat Transfer Coefficient", CellType::CellCentre, UpdateInternalHeatTransferCoefficient };
-    IndependentEquation external_heat_transfer_coefficient{ "External Heat Transfer Coefficient", CellType::CellCentre, UpdateExternalHeatTransferCoefficient };
-    IndependentEquation particle_heat_transfer_coefficient{ "Particle Heat Transfer Coefficient", CellType::CellCentre, UpdateParticleHeatTransferCoefficient };
-    IndependentEquation molar_mass{ "Molar Mass", CellType::CellCentre, UpdateMolarMass };
-    IndependentEquation volumetric_flow_rate{ "Volumetric Flow Rate", CellType::CellFace, UpdateVolumetricFlowRate };
-    IndependentEquation molar_flow_rate{ "Molar Flow Rate", CellType::CellFace, UpdateMolarFlowRate };
-    IndependentEquation mass_source{ "Mass Source", CellType::CellCentre, UpdateMassSource };
-    IndependentEquation energy_source{ "Energy Source", CellType::CellCentre, UpdateEnergySource };
-    IndependentEquation approach_to_fluidisation{ "Approach To Fluidisation", CellType::CellFace, UpdateApproachToFluidisation };
-    IndependentEquation pressure_gradient{ "Pressure Gradient", CellType::CellCentre, UpdatePressureGradient };
-    IndependentEquation axial_dispersion_coefficient{ "Axial Dispersion Coefficient", CellType::CellCentre, UpdateAxialDispersionCoefficient };
+    IndependentEquation total_mole_fraction{ "Total Mole Fraction", CellType::CellCentre, ADSIM_EQUATION_UPDATE(UpdateTotalMoleFraction)() };
+    IndependentEquation fluid_density{ "Fluid Density", CellType::CellCentre, ADSIM_EQUATION_UPDATE(UpdateFluidDensity)() };
+    IndependentEquation viscosity{ "Viscosity", CellType::CellCentre, ADSIM_EQUATION_UPDATE(UpdateViscosity)() };
+    IndependentEquation heat_capacity{ "Heat Capacity", CellType::CellCentre, ADSIM_EQUATION_UPDATE(UpdateHeatCapacity)() };
+    IndependentEquation sherwood_number{ "Sherwood Number", CellType::CellCentre, ADSIM_EQUATION_UPDATE(UpdateSherwoodNumber)() };
+    IndependentEquation reynolds_number{ "Reynolds Number", CellType::CellCentre, ADSIM_EQUATION_UPDATE(UpdateReynoldsNumber)() };
+    IndependentEquation schmidt_number{ "Schmidt Number", CellType::CellCentre, ADSIM_EQUATION_UPDATE(UpdateSchmidtNumber)() };
+    IndependentEquation fluid_thermal_conductivity{ "Fluid Thermal Conductivity", CellType::CellCentre, ADSIM_EQUATION_UPDATE(UpdateFluidThermalConductivity)() };
+    IndependentEquation axial_thermal_conductivity{ "Axial Thermal Conductivity", CellType::CellCentre, ADSIM_EQUATION_UPDATE(UpdateAxialThermalConductivity)() };
+    IndependentEquation internal_heat_transfer_coefficient{ "Internal Heat Transfer Coefficient", CellType::CellCentre, ADSIM_EQUATION_UPDATE(UpdateInternalHeatTransferCoefficient)() };
+    IndependentEquation external_heat_transfer_coefficient{ "External Heat Transfer Coefficient", CellType::CellCentre, ADSIM_EQUATION_UPDATE(UpdateExternalHeatTransferCoefficient)() };
+    IndependentEquation particle_heat_transfer_coefficient{ "Particle Heat Transfer Coefficient", CellType::CellCentre, ADSIM_EQUATION_UPDATE(UpdateParticleHeatTransferCoefficient)() };
+    IndependentEquation molar_mass{ "Molar Mass", CellType::CellCentre, ADSIM_EQUATION_UPDATE(UpdateMolarMass)() };
+    IndependentEquation volumetric_flow_rate{ "Volumetric Flow Rate", CellType::CellFace, ADSIM_EQUATION_UPDATE(UpdateVolumetricFlowRate)() };
+    IndependentEquation molar_flow_rate{ "Molar Flow Rate", CellType::CellFace, ADSIM_EQUATION_UPDATE(UpdateMolarFlowRate)() };
+    IndependentEquation mass_source{ "Mass Source", CellType::CellCentre, ADSIM_EQUATION_UPDATE(UpdateMassSource)() };
+    IndependentEquation energy_source{ "Energy Source", CellType::CellCentre, ADSIM_EQUATION_UPDATE(UpdateEnergySource)() };
+    IndependentEquation approach_to_fluidisation{ "Approach To Fluidisation", CellType::CellFace, ADSIM_EQUATION_UPDATE(UpdateApproachToFluidisation)() };
+    IndependentEquation pressure_gradient{ "Pressure Gradient", CellType::CellCentre, ADSIM_EQUATION_UPDATE(UpdatePressureGradient)() };
+    IndependentEquation axial_dispersion_coefficient{ "Axial Dispersion Coefficient", CellType::CellCentre, ADSIM_EQUATION_UPDATE(UpdateAxialDispersionCoefficient)() };
     ComponentIndependentEquation molar_concentration;
     // Per-component axial dispersion D_ax,i [m2/s] (only when
     // PerComponentDispersion(); a layer with one coefficient copies it to
@@ -359,7 +394,7 @@ namespace adsim {
     // with k_j,f the face value of eb D_ax,j (DispersionFaceCoefficient), and
     // the sum over the components of the mean face mole fraction. The
     // component balance subtracts y_i,f S_f / sum (UpdateMoleFraction).
-    IndependentEquation dispersion_drift{ "Dispersion Drift", CellType::CellFace, UpdateDispersionDrift };
+    IndependentEquation dispersion_drift{ "Dispersion Drift", CellType::CellFace, ADSIM_EQUATION_UPDATE(UpdateDispersionDrift)() };
     vec dispersion_face_mole_sum;
     // Per component (the fluid's order), per interior face, only when
     // PerComponentDispersion() and the Maxwell-Stefan closure is set
@@ -387,7 +422,7 @@ namespace adsim {
     //   reaction_fields            per (solid, reaction): eta r [mol/(kg s)] and
     //                              rho_b,k eta r [mol/(m3 bed s)], 0 where the solid is absent
     // Interior non-void cells only; ghost and void cells hold 0.
-    IndependentEquation reaction_heat{ "Reaction Heat", CellType::CellCentre, UpdateReactions };
+    IndependentEquation reaction_heat{ "Reaction Heat", CellType::CellCentre, ADSIM_EQUATION_UPDATE(UpdateReactions)() };
     ComponentIndependentEquation component_reaction_source;
     vec reaction_total_source;
     struct ReactionField {

@@ -99,7 +99,8 @@ namespace adsim {
 
     // Compares the matrix of one evaluation with the dense forward difference.
     void CompareWithDense(const BandedJacobian::EvaluationView& v, DenseResult& out) {
-      UserData* udata = v.udata;
+      RunContext* context = v.context;
+      UserData* udata = &context->Data();
       const sunindextype n = N_VGetLength(v.yy);
       N_Vector y = N_VClone(v.yy);
       N_Vector yp = N_VClone(v.yp);
@@ -113,7 +114,7 @@ namespace adsim {
       const double* r1d = N_VGetArrayPointer(r1);
       const std::string residual_error = udata->residual_error_;
 
-      bool ok = UpdateResiduals(v.tt, y, yp, r0, udata) == 0;
+      bool ok = UpdateResiduals(v.tt, y, yp, r0, context) == 0;
       std::vector<double> column(n);
       const bool coloured = v.kind == BandedJacobian::EvaluationView::Kind::Coloured;
       for (sunindextype j = 0; ok && j < n; ++j) {
@@ -121,7 +122,7 @@ namespace adsim {
         const double y0 = yd[j], yp0 = ypd[j];
         yd[j] += inc;
         ypd[j] += v.c_j * inc;
-        ok = UpdateResiduals(v.tt, y, yp, r1, udata) == 0;
+        ok = UpdateResiduals(v.tt, y, yp, r1, context) == 0;
         yd[j] = y0;
         ypd[j] = yp0;
         if (!ok) break;
@@ -159,7 +160,7 @@ namespace adsim {
       if (coloured) ++out.coloured_checks;
 
       // Leave the state where IDA left it (its next residual call overwrites it anyway).
-      if (ok) UpdateResiduals(v.tt, y, yp, r0, udata);
+      if (ok) UpdateResiduals(v.tt, y, yp, r0, context);
       udata->residual_error_ = residual_error;
       N_VDestroy(y);
       N_VDestroy(yp);
@@ -197,8 +198,8 @@ namespace adsim {
       int coloured_seen = 0;
       bool want_coloured = false;  // a sample point checked a band evaluation
       data.model_options_.SetJacobianObserverForTesting([&](const BandedJacobian::EvaluationView& v) {
-        if (v.udata->step_start_time_ != last_start || step_counter < 0) {
-          last_start = v.udata->step_start_time_;
+        if (v.context->Data().step_start_time_ != last_start || step_counter < 0) {
+          last_start = v.context->Data().step_start_time_;
           ++step_counter;
           next_fraction = 0;
         }
@@ -219,7 +220,7 @@ namespace adsim {
         }
         if (n_steps == 0 || step_counter / n_steps != last_cycle) return;
         const double duration = durations[step_counter % n_steps];
-        const double t_rel = v.tt - v.udata->step_start_time_;
+        const double t_rel = v.tt - v.context->Data().step_start_time_;
         if (next_fraction >= kNumFractions || t_rel < fractions[next_fraction] * duration) return;
         while (next_fraction < kNumFractions && t_rel >= fractions[next_fraction] * duration) ++next_fraction;
         CompareWithDense(v, out);

@@ -3,6 +3,7 @@
 #include "adsim/equations/reaction_kinds.h"
 #include "adsim/objects/reaction.h"
 #include "adsim/objects/user_data.h"
+#include "adsim/solver/run_context.h"
 
 #include <ida/ida.h>
 #include <nvector/nvector_serial.h>
@@ -398,10 +399,10 @@ namespace adsim {
   }
 
   int BandedJacobian::Evaluate(sunrealtype tt, sunrealtype c_j, N_Vector yy, N_Vector yp,
-                               N_Vector rr, SUNMatrix Jac, UserData* udata,
+                               N_Vector rr, SUNMatrix Jac, RunContext& context,
                                N_Vector tmp1, N_Vector tmp2, N_Vector tmp3) {
     last_pass_coloured_ = false;
-    const int retval = EvaluateMatrix(tt, c_j, yy, yp, rr, Jac, udata, tmp1, tmp2, tmp3);
+    const int retval = EvaluateMatrix(tt, c_j, yy, yp, rr, Jac, context, tmp1, tmp2, tmp3);
     if (retval != 0 || !observer_) return retval;
 
     // Testing only: the column increments EvaluateGroups used.
@@ -425,22 +426,22 @@ namespace adsim {
     view.mu = mu_;
     view.ml = ml_;
     view.increments = &increments;
-    view.udata = udata;
+    view.context = &context;
     observer_(view);
     return retval;
   }
 
   int BandedJacobian::EvaluateMatrix(sunrealtype tt, sunrealtype c_j, N_Vector yy, N_Vector yp,
-                                     N_Vector rr, SUNMatrix Jac, UserData* udata,
+                                     N_Vector rr, SUNMatrix Jac, RunContext& context,
                                      N_Vector tmp1, N_Vector tmp2, N_Vector tmp3) {
-    if (reaction_column_.empty()) MarkReactionColumns(*udata);
+    if (reaction_column_.empty()) MarkReactionColumns(context.Data());
     if (mode_ == JacobianMode::BandDQ) {
-      return EvaluateGroups(band_groups_, Pass::Band, tt, c_j, yy, yp, rr, Jac, udata, tmp1, tmp2, tmp3);
+      return EvaluateGroups(band_groups_, Pass::Band, tt, c_j, yy, yp, rr, Jac, context, tmp1, tmp2, tmp3);
     }
 
     if (probe_pending_) {
       probe_pending_ = false;
-      ProbeGenericStates(tt, c_j, yy, yp, udata, tmp1, tmp2, tmp3);
+      ProbeGenericStates(tt, c_j, yy, yp, context, tmp1, tmp2, tmp3);
     }
 
     // A Newton convergence failure since the previous Jacobian means the
@@ -455,7 +456,7 @@ namespace adsim {
     if (audit && after_failure) ++num_failure_audits_;
     if (!learning && !audit) {
       last_pass_coloured_ = true;
-      const int retval = EvaluateGroups(colour_groups_, Pass::Coloured, tt, c_j, yy, yp, rr, Jac, udata,
+      const int retval = EvaluateGroups(colour_groups_, Pass::Coloured, tt, c_j, yy, yp, rr, Jac, context,
                                         tmp1, tmp2, tmp3);
       // ColouredCheck: compare with a band evaluation that only observes. It
       // must not learn (that would add the missed coupling to the pattern
@@ -465,10 +466,10 @@ namespace adsim {
       // or fail the step, so the run is exactly the Coloured run.
       if (retval == 0 && mode_ == JacobianMode::ColouredCheck) {
         SUNMatZero(check_matrix_);
-        const std::string residual_error = udata->residual_error_;
-        if (EvaluateGroups(band_groups_, Pass::Check, tt, c_j, yy, yp, rr, check_matrix_, udata,
+        const std::string residual_error = context.Data().residual_error_;
+        if (EvaluateGroups(band_groups_, Pass::Check, tt, c_j, yy, yp, rr, check_matrix_, context,
                            tmp1, tmp2, tmp3) != 0) {
-          udata->residual_error_ = residual_error;
+          context.Data().residual_error_ = residual_error;
           return retval;
         }
         for (sunindextype j = 0; j < n_; ++j) {
@@ -505,7 +506,7 @@ namespace adsim {
     }
     const long misses_before = num_misses_;
     new_entries_ = 0;
-    const int retval = EvaluateGroups(band_groups_, Pass::Band, tt, c_j, yy, yp, rr, Jac, udata,
+    const int retval = EvaluateGroups(band_groups_, Pass::Band, tt, c_j, yy, yp, rr, Jac, context,
                                       tmp1, tmp2, tmp3);
     if (audit) num_misses_ = misses_before + new_entries_;
     if (new_entries_ > 0 || colour_groups_.empty()) Recolour();
@@ -513,7 +514,7 @@ namespace adsim {
   }
 
   void BandedJacobian::ProbeGenericStates(sunrealtype tt, sunrealtype c_j, N_Vector yy, N_Vector yp,
-                                         UserData* udata, N_Vector tmp1, N_Vector tmp2, N_Vector tmp3) {
+                                         RunContext& context, N_Vector tmp1, N_Vector tmp2, N_Vector tmp3) {
     const int kVelocity = velocity_var_;    // equation index of the face velocity
     constexpr sunrealtype kRelJitter = 1e-2;
     constexpr sunrealtype kVelocityJitter = 0.05;  // [m/s], applied with random sign
@@ -549,7 +550,7 @@ namespace adsim {
       // Residual evaluation at an arbitrary state may fail; such a probe is
       // simply skipped (the learning windows and audits still apply).
       try {
-        if (UpdateResiduals(tt, probe_vecs_[0], probe_vecs_[1], probe_vecs_[2], udata) != 0) continue;
+        if (UpdateResiduals(tt, probe_vecs_[0], probe_vecs_[1], probe_vecs_[2], &context) != 0) continue;
         ++num_res_evals_;
         std::copy(ys, ys + n_, ytemp);
         std::copy(yps, yps + n_, yptemp);
@@ -559,7 +560,7 @@ namespace adsim {
             ytemp[j] += inc;
             yptemp[j] += c_j * inc;
           }
-          if (UpdateResiduals(tt, tmp2, tmp3, tmp1, udata) != 0) break;
+          if (UpdateResiduals(tt, tmp2, tmp3, tmp1, &context) != 0) break;
           ++num_res_evals_;
           for (sunindextype j : group) {
             ytemp[j] = ys[j];
@@ -584,7 +585,7 @@ namespace adsim {
 
   int BandedJacobian::EvaluateGroups(const std::vector<std::vector<sunindextype>>& groups, Pass pass,
                                      sunrealtype tt, sunrealtype c_j, N_Vector yy, N_Vector yp, N_Vector rr,
-                                     SUNMatrix Jac, UserData* udata,
+                                     SUNMatrix Jac, RunContext& context,
                                      N_Vector tmp1, N_Vector tmp2, N_Vector tmp3) {
     sunrealtype hh = 0.0;
     IDAGetCurrentStep(ida_mem_, &hh);
@@ -618,7 +619,7 @@ namespace adsim {
         yptemp_data[j] += c_j * inc;
       }
 
-      retval = UpdateResiduals(tt, ytemp, yptemp, rtemp, udata);
+      retval = UpdateResiduals(tt, ytemp, yptemp, rtemp, &context);
       if (observe) ++num_res_evals_;
       if (retval != 0) break;
 
@@ -656,7 +657,7 @@ namespace adsim {
     return retval;
   }
 
-  bool BandedJacobian::ProbeBandwidth(const Equations& eqs, UserData* udata, SUNContext ctx,
+  bool BandedJacobian::ProbeBandwidth(const Equations& eqs, RunContext& context, SUNContext ctx,
                                       N_Vector y, N_Vector yp, N_Vector abstol, sunindextype reach,
                                       sunindextype& mu, sunindextype& ml) {
     const sunindextype n = N_VGetLength(y);
@@ -703,7 +704,7 @@ namespace adsim {
         yps[j] = yp_data[j] + (kRelJitter * SUNRabs(yp_data[j]) + atol[j]) * jitter(rng);
       }
       try {
-        if (UpdateResiduals(0.0, vs, vps, r0, udata) != 0) continue;
+        if (UpdateResiduals(0.0, vs, vps, r0, &context) != 0) continue;
         std::copy(ys, ys + n, yt);
         std::copy(yps, yps + n, ypt);
         for (sunindextype g = 0; g < SUNMIN(width, n); ++g) {
@@ -712,7 +713,7 @@ namespace adsim {
             yt[j] += inc;
             ypt[j] += inc;
           }
-          if (UpdateResiduals(0.0, ytemp, yptemp, rtemp, udata) != 0) break;
+          if (UpdateResiduals(0.0, ytemp, yptemp, rtemp, &context) != 0) break;
           any = true;
           for (sunindextype j = g; j < n; j += width) {
             yt[j] = ys[j];
@@ -732,8 +733,8 @@ namespace adsim {
       }
     }
     // Leave the state (and its independent fields) at the real initial point.
-    try { UpdateResiduals(0.0, y, yp, rtemp, udata); } catch (...) {}
-    udata->residual_error_.clear();
+    try { UpdateResiduals(0.0, y, yp, rtemp, &context); } catch (...) {}
+    context.Data().residual_error_.clear();
     for (N_Vector v : { vs, vps, r0, ytemp, yptemp, rtemp }) N_VDestroy(v);
     if (!any) return false;
     mu = mu_meas;
@@ -744,8 +745,8 @@ namespace adsim {
   int BandedJacobianFn(sunrealtype tt, sunrealtype c_j, N_Vector yy, N_Vector yp,
                        N_Vector rr, SUNMatrix Jac, void* user_data,
                        N_Vector tmp1, N_Vector tmp2, N_Vector tmp3) {
-    auto* udata = static_cast<UserData*>(user_data);
-    return udata->jacobian_->Evaluate(tt, c_j, yy, yp, rr, Jac, udata, tmp1, tmp2, tmp3);
+    auto& context = *static_cast<RunContext*>(user_data);
+    return context.Data().jacobian_->Evaluate(tt, c_j, yy, yp, rr, Jac, context, tmp1, tmp2, tmp3);
   }
 
 } // end adsim namespace

@@ -15,13 +15,14 @@ namespace adsim {
 
   class Equations;
   class UserData;
+  class RunContext;
 
   // Testing only: a read-only view of a Jacobian as IDA receives it, passed
   // to the BandedJacobian's observer (ModelOptions::jacobian_observer) after
   // every successful evaluation. `increments` holds the DQ increment of
   // every column (the same for a band and a coloured evaluation), so an
   // independent difference quotient can reproduce each entry. The observer
-  // may evaluate residuals through `udata` (that moves udata->state, which
+  // may evaluate residuals through `context` (that moves the run's state, which
   // IDA's next residual call overwrites, as ColouredCheck's extra
   // evaluations do) but must not modify the vectors or the matrix.
   struct JacobianEvaluationView {
@@ -35,7 +36,7 @@ namespace adsim {
     sunindextype mu = 0;  // matrix half-bandwidths
     sunindextype ml = 0;
     const std::vector<sunrealtype>* increments = nullptr;
-    UserData* udata = nullptr;
+    RunContext* context = nullptr;
   };
 
   // How the Newton-iteration Jacobian is built. A solver implementation detail
@@ -142,8 +143,8 @@ namespace adsim {
     // Measures the coupling reach of the residual by band difference quotients
     // (stride 2 reach + 1) at the state (y, yp) and at kProbeStates jittered
     // copies of it; returns false if no residual evaluation succeeded.
-    // `abstol` sets the increment floor. Leaves udata->state at (y, yp).
-    static bool ProbeBandwidth(const Equations& eqs, UserData* udata, SUNContext ctx,
+    // `abstol` sets the increment floor. Leaves the run's state at (y, yp).
+    static bool ProbeBandwidth(const Equations& eqs, RunContext& context, SUNContext ctx,
                                N_Vector y, N_Vector yp, N_Vector abstol, sunindextype reach,
                                sunindextype& mu, sunindextype& ml);
 
@@ -157,7 +158,7 @@ namespace adsim {
     void SetLearnOnceForTesting(bool on);
 
     int Evaluate(sunrealtype tt, sunrealtype c_j, N_Vector yy, N_Vector yp, N_Vector rr,
-                 SUNMatrix Jac, UserData* udata, N_Vector tmp1, N_Vector tmp2, N_Vector tmp3);
+                 SUNMatrix Jac, RunContext& context, N_Vector tmp1, N_Vector tmp2, N_Vector tmp3);
 
     // Testing only: a read-only view of a Jacobian as IDA receives it
     // (JacobianEvaluationView, above), passed to the observer after every
@@ -221,7 +222,7 @@ namespace adsim {
   private:
     // Evaluate without the testing observer.
     int EvaluateMatrix(sunrealtype tt, sunrealtype c_j, N_Vector yy, N_Vector yp, N_Vector rr,
-                       SUNMatrix Jac, UserData* udata, N_Vector tmp1, N_Vector tmp2, N_Vector tmp3);
+                       SUNMatrix Jac, RunContext& context, N_Vector tmp1, N_Vector tmp2, N_Vector tmp3);
     void InitialiseBand();  // pattern tables and column groups for (mu_, ml_, scan_mu_, scan_ml_)
     bool IsBoundaryColumn(sunindextype j) const;
     // Records the nonzeros of a band evaluation; returns true if any was new.
@@ -229,7 +230,7 @@ namespace adsim {
     void Recolour();
     // Band DQ at kProbeStates randomised states around (yy, yp); learns only.
     void ProbeGenericStates(sunrealtype tt, sunrealtype c_j, N_Vector yy, N_Vector yp,
-                            UserData* udata, N_Vector tmp1, N_Vector tmp2, N_Vector tmp3);
+                            RunContext& context, N_Vector tmp1, N_Vector tmp2, N_Vector tmp3);
     // What a group evaluation is for. Band: the full band (BandDQ mode, or a
     // learning / audit evaluation, which learns the nonzeros it finds outside
     // the pattern). Coloured: only the pattern rows of each column are read.
@@ -238,7 +239,7 @@ namespace adsim {
     enum class Pass { Band, Coloured, Check };
     int EvaluateGroups(const std::vector<std::vector<sunindextype>>& groups, Pass pass,
                        sunrealtype tt, sunrealtype c_j, N_Vector yy, N_Vector yp, N_Vector rr,
-                       SUNMatrix Jac, UserData* udata, N_Vector tmp1, N_Vector tmp2, N_Vector tmp3);
+                       SUNMatrix Jac, RunContext& context, N_Vector tmp1, N_Vector tmp2, N_Vector tmp3);
 
     // Fills reaction_column_ / reaction_floor_ from the reactions of each
     // cell (once per Initialise, at the first evaluation).

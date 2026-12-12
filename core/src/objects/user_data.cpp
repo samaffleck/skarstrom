@@ -441,7 +441,8 @@ namespace adsim {
 
     // A liquid deck: per-component tolerances for trace solutes (a gas deck
     // keeps the scalar ones).
-    state.ScaleTraceTolerances(this);
+    RunContext context(*this);
+    state.ScaleTraceTolerances(context);
 
     // Set T, Tw, P and yi with user defined initial conditions
     state.SetInitialConditions(ic, bed.equations_.thermal_equilibrium_mode_);
@@ -449,8 +450,8 @@ namespace adsim {
     state.HoldIsothermalTemperature(bed.equations_.GetIsothermalTemperature(ic.temperature));
 
     // Update the isotherms to get qi_sat 
-    state.UpdateIndependentEquations(this);
-    state.UpdateDiagnosticEquations(this);
+    state.UpdateIndependentEquations(context);
+    state.UpdateDiagnosticEquations(context);
 
     // Set qi = qi_sat 
     state.SetAdsorbedPhaseInitialConditions();
@@ -467,8 +468,8 @@ namespace adsim {
         water_coupled = water_coupled ||
                         IsothermUsesWaterLoading(ads.adsorption_source_.FindIsotherm(component), component);
     if (water_coupled) {
-      state.UpdateIndependentEquations(this);
-      state.UpdateDiagnosticEquations(this);
+      state.UpdateIndependentEquations(context);
+      state.UpdateDiagnosticEquations(context);
       state.SetAdsorbedPhaseInitialConditions();
     }
 

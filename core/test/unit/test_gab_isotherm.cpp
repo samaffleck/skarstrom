@@ -212,10 +212,10 @@ TEST(GabIsotherm, UpdateMatchesEvalIsotherm) {
   for (const std::string c : {kWater, std::string("Nitrogen")}) {
     auto [it, ok] = yi.emplace(std::piecewise_construct, std::forward_as_tuple(c),
                                std::forward_as_tuple(c, CellType::CellCentre, EquationType::Differential,
-                                                     [](UserData*) {}, 1e-8));
+                                                     NoUpdate(), 1e-8));
     it->second.var.resize(n);
     auto [jt, ok2] = qi_sat.emplace(std::piecewise_construct, std::forward_as_tuple(c),
-                                    std::forward_as_tuple(c, CellType::CellCentre, [](UserData*) {}));
+                                    std::forward_as_tuple(c, CellType::CellCentre, NoUpdate()));
     jt->second.var.assign(n, -1.0);
   }
   for (size_t i = 0; i < n; ++i) {

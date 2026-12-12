@@ -290,14 +290,16 @@ namespace adsim {
     }
   };
 
-  // IDA residual callback. It is called from SUNDIALS C code, which an exception
+  // IDA residual callback; `user_data` is the run's RunContext (solver/run_context.h,
+  // SolverData::BindRunContext). It is called from SUNDIALS C code, which an exception
   // must never unwind through (that can terminate the process or leave IDA's
   // internal state corrupt), so every exception is caught here, its message is
   // stored in UserData::residual_error_ for the solver log, and IDA gets an
   // unrecoverable error code (-1): it then returns IDA_RES_FAIL /
   // IDA_FIRST_RES_FAIL and the run fails cleanly with that message.
   inline int UpdateResiduals(sunrealtype t, N_Vector y, N_Vector yp, N_Vector res, void* user_data) {
-    UserData* udata = static_cast<UserData*>(user_data);
+    RunContext& context = *static_cast<RunContext*>(user_data);
+    UserData* udata = &context.Data();
     auto record = [udata](const char* what) {
       if (udata->residual_error_.empty()) udata->residual_error_ = what;
     };
@@ -314,11 +316,11 @@ namespace adsim {
       state.UnpackBanded(y_data, yp_data);
       udata->residual_time_ = t;
 
-      state.UpdateIndependentEquations(udata);
-      state.UpdateDifferentialEquations(udata);
+      state.UpdateIndependentEquations(context);
+      state.UpdateDifferentialEquations(context);
 
       double t_relative = t - udata->step_start_time_;
-      state.UpdateBoundaryConditions(udata, t_relative);
+      state.UpdateBoundaryConditions(context, t_relative);
 
       state.PackResidualsBanded(res_data);
     } catch (const std::exception& e) {

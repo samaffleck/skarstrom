@@ -458,6 +458,7 @@ namespace adsim {
         Build(data, c);
         data.settings.advection_scheme_ = scheme;
         data.Initialise();
+        RunContext context(data);
 
         auto& state = data.state;
         auto& y_o2 = state.mole_fraction.at("Oxygen").var;
@@ -477,7 +478,7 @@ namespace adsim {
         }
         for (auto& v : state.velocity.var) v = sign * 0.1;  // |u| >> u_s: hard upwind
 
-        for (const auto& comp : data.fluid.components_) UpdateMoleFractionFace(&data, comp);
+        for (const auto& comp : data.fluid.components_) UpdateMoleFractionFace(context, comp);
 
         const auto& f_o2 = state.mole_fraction_face.at("Oxygen").var;
         const auto& f_n2 = state.mole_fraction_face.at("Nitrogen").var;
