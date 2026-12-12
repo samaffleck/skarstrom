@@ -463,6 +463,10 @@ namespace adsim {
     SUNMatrix A_ = nullptr;
     SUNLinearSolver LS_ = nullptr;
     BandedJacobian jacobian_;
+    // The UserData whose jacobian_ points to jacobian_ (Initialise); Free
+    // resets that pointer (that UserData outlives the solver, as the
+    // CoupledSolver reference does).
+    UserData* jacobian_owner_ = nullptr;
     // Half-bandwidths of A_ and the full 2 neq reach (see Initialise / WidenBand).
     sunindextype band_mu_ = 0;
     sunindextype band_ml_ = 0;

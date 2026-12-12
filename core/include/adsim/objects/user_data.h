@@ -11,6 +11,7 @@
 #include "adsim/objects/domain.h"
 #include "adsim/equations/equation.h"
 #include "adsim/equations/manufactured_sources.h"
+#include "adsim/objects/model_options.h"
 #include "adsim/solver/ida_settings.h"
 #include "adsim/solver/cycle.h"
 #include "adsim/solver/experimental_data.h"
@@ -214,7 +215,8 @@ namespace adsim {
     SolverProfile profile_;
 
     // Jacobian builder of the live integrator, if a custom one is installed
-    // (set by SolverData::Initialise; not serialised).
+    // (set by SolverData::Initialise, reset by SolverData::Free; not
+    // serialised).
     BandedJacobian* jacobian_ = nullptr;
 
     // Message of the first exception caught at the IDA residual boundary (see
@@ -227,6 +229,10 @@ namespace adsim {
     // not reachable from a deck, Python or the web): source terms added to the
     // residuals, empty by default. See adsim/equations/manufactured_sources.h.
     ManufacturedSources manufactured_sources_;
+    // Verification and test switches of this model (not serialised, not
+    // reachable from a deck, Python or the web). See
+    // adsim/objects/model_options.h.
+    ModelOptions model_options_;
     // Integrator time of the residual being evaluated (set by
     // UpdateResiduals; read only by the manufactured sources).
     double residual_time_ = 0.0;

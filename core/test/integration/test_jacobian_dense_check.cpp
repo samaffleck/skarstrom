@@ -196,7 +196,7 @@ namespace adsim {
       int next_fraction = 0;
       int coloured_seen = 0;
       bool want_coloured = false;  // a sample point checked a band evaluation
-      BandedJacobian::SetEvaluationObserverForTesting([&](const BandedJacobian::EvaluationView& v) {
+      data.model_options_.SetJacobianObserverForTesting([&](const BandedJacobian::EvaluationView& v) {
         if (v.udata->step_start_time_ != last_start || step_counter < 0) {
           last_start = v.udata->step_start_time_;
           ++step_counter;
@@ -228,7 +228,6 @@ namespace adsim {
 
       CoupledSolver solver{data};
       out.retval = solver.IntegrateCycle(data.cycle, false);
-      BandedJacobian::SetEvaluationObserverForTesting({});
       out.n = data.state.GetSystemSize();
       out.misses = solver.GetJacobian().NumMisses();
       const auto& eqs = data.state.GetEquations();

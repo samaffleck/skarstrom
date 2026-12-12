@@ -17,7 +17,6 @@
 // STL includes
 #include <vector>
 #include <functional>
-#include <atomic>
 #include <limits>
 #include <algorithm>
 #include <map>
@@ -1367,25 +1366,6 @@ namespace adsim {
     }
   }
 
-  namespace {
-    // SetDispersionClosureForTesting (adsorbent_equations.h).
-    // Atomic: residuals of runs on other threads read it while a test may
-    // change it. Each residual evaluation reads it once per function.
-    std::atomic<DispersionClosure>& DispersionClosureAtomic() {
-      static std::atomic<DispersionClosure> closure{DispersionClosure::kRamshaw};
-      return closure;
-    }
-    DispersionClosure DispersionClosureSetting() { return DispersionClosureAtomic().load(std::memory_order_relaxed); }
-  } // namespace
-
-  void SetDispersionClosureForTesting(DispersionClosure closure) {
-    DispersionClosureAtomic().store(closure, std::memory_order_relaxed);
-  }
-  DispersionClosure GetDispersionClosureForTesting() { return DispersionClosureSetting(); }
-  void SetDispersionDriftCorrectionForTesting(bool on) {
-    SetDispersionClosureForTesting(on ? DispersionClosure::kRamshaw : DispersionClosure::kFick);
-  }
-
   template <class EOS>
   static void UpdateMoleFractionWith(UserData* udata, Component component, const EOS& eos) {
     auto& state = udata->state;
@@ -1424,7 +1404,7 @@ namespace adsim {
       per_component_dispersion ? &state.component_axial_dispersion.at(component).var : nullptr;
     const std::vector<double>* drift = per_component_dispersion ? &state.dispersion_drift.var : nullptr;
     const std::vector<double>* face_mole_sum = per_component_dispersion ? &state.dispersion_face_mole_sum : nullptr;
-    const DispersionClosure closure = DispersionClosureSetting();
+    const DispersionClosure closure = udata->model_options_.dispersion_closure;
     const bool drift_correction = closure == DispersionClosure::kRamshaw;
     // The Maxwell-Stefan closure: this component's face fluxes, which
     // UpdateDispersionDrift has computed for every component.
@@ -2550,7 +2530,7 @@ namespace adsim {
         y_sum[f] += 0.5 * (y[f] + y[f + 1]);
       }
     }
-    if (DispersionClosureSetting() == DispersionClosure::kMaxwellStefan) UpdateMaxwellStefanDispersion(udata);
+    if (udata->model_options_.dispersion_closure == DispersionClosure::kMaxwellStefan) UpdateMaxwellStefanDispersion(udata);
   }
 
   void UpdateMolarMass(UserData* udata) {

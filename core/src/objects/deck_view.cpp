@@ -68,9 +68,10 @@ namespace adsim {
     };
 
     // The unit manifest's category key of a registry unit; "custom" when the
-    // parser places it in none or cannot read it.
+    // parser places it in none or cannot read it. The memo is per thread, so
+    // deck views can be built on several threads at once.
     std::string UnitCategoryKey(const std::string& unit) {
-      static std::map<std::string, std::string> cache;
+      thread_local std::map<std::string, std::string> cache;
       auto it = cache.find(unit);
       if (it == cache.end()) {
         const UnitCheck c = CheckUnit(unit);

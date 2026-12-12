@@ -1378,6 +1378,9 @@ namespace adsim {
   }
 
   void SolverData::Free() {
+    // The deck must not keep a pointer to the Jacobian of a freed integrator.
+    if (jacobian_owner_ && jacobian_owner_->jacobian_ == &jacobian_) jacobian_owner_->jacobian_ = nullptr;
+    jacobian_owner_ = nullptr;
     end_condition_armed_ = false;
     restart_after_root_ = false;
     if (ida_mem_) {
@@ -1545,7 +1548,10 @@ namespace adsim {
       jacobian_.Initialise(ida_mem_, state, sunctx_, mu, ml, settings.jacobian_mode_,
                            settings.record_jacobian_pattern_, reach, reach);
       jacobian_.SetLearnOnceForTesting(settings.jacobian_learn_once_for_testing_);
+      jacobian_.SetReactionIncrement(user_data.model_options_.reaction_increment);
+      jacobian_.SetEvaluationObserver(user_data.model_options_.jacobian_observer);
       user_data.jacobian_ = &jacobian_;
+      jacobian_owner_ = &user_data;
       retval = IDASetJacFn(ida_mem_, BandedJacobianFn);
       if (retval != IDA_SUCCESS) {
         error_message += ("IDASetJacFn failed with code: " + std::to_string(retval));

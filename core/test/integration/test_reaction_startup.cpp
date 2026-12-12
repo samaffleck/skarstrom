@@ -23,7 +23,7 @@
 //  (b) the reaction start-up hint (REACTION_STIFF) names the reaction and the
 //      near-zero component when the step size collapses at a reacting cell
 //      (an artificially stiff case: the Jacobian's reaction treatment off,
-//      BandedJacobian::SetReactionIncrementForTesting), and stays silent on
+//      ModelOptions::SetReactionIncrementForTesting), and stays silent on
 //      the runs of (a);
 //  (c) the deck saved before LHHW rates could have several denominators
 //      (test/fixtures/legacy/lhhw_v1_reformer.json, this file's Build with 12
@@ -291,12 +291,6 @@ const RunHealthWarning* FindWarning(const RunResult& r, RunHealthCheck check) {
   return nullptr;
 }
 
-// Restores the reaction increment at scope exit.
-struct ReactionIncrementOff {
-  ReactionIncrementOff() { BandedJacobian::SetReactionIncrementForTesting(false); }
-  ~ReactionIncrementOff() { BandedJacobian::SetReactionIncrementForTesting(true); }
-};
-
 // ---- the powers the Jacobian reads -------------------------------------------------
 
 // MinExponent over orders, reverse exponents and LHHW denominator exponents,
@@ -363,12 +357,12 @@ TEST(ReactionStartup, ProductFreeBedMatchesTheEquilibriumStart) {
 // (the treatment off) and ten times faster rates: the step collapses to the
 // reaction's time scale, and the hint names a reaction and H2.
 TEST(ReactionStartup, StepCollapseNamesTheReactionAndTheNearZeroComponent) {
-  ReactionIncrementOff off;
   Reformer r;
   Options o;
   o.rate_scale = 10.0;
   o.step_time = 0.2;
   Build(r, o);
+  r.sim.Data().model_options_.SetReactionIncrementForTesting(false);
   const Outcome a = RunReformer(r);
   Report("stiff, reaction increment off", a);
   const RunHealthWarning* w = FindWarning(a.result, RunHealthCheck::ReactionStiff);
@@ -387,12 +381,12 @@ TEST(ReactionStartup, StepCollapseNamesTheReactionAndTheNearZeroComponent) {
 // the run fails with "too much work" (the failure of the original report),
 // and the failed run carries the hint.
 TEST(ReactionStartup, FailedRunCarriesTheHint) {
-  ReactionIncrementOff off;
   Reformer r;
   Options o;
   o.rate_scale = 100.0;
   o.step_time = 10.0;
   Build(r, o);
+  r.sim.Data().model_options_.SetReactionIncrementForTesting(false);
   r.sim.Data().settings.max_iters_per_step = 500;
   const Outcome a = RunReformer(r);
   Report("stiff x100, reaction increment off, 500 steps", a);
@@ -408,11 +402,11 @@ TEST(ReactionStartup, FailedRunCarriesTheHint) {
 TEST(ReactionStartup, DISABLED_TimingsWithAndWithoutTheReactionIncrement) {
   for (double scale : {1.0, 10.0, 100.0}) {
     for (bool on : {false, true}) {
-      BandedJacobian::SetReactionIncrementForTesting(on);
       Reformer r;
       Options o;
       o.rate_scale = scale;
       Build(r, o);
+      r.sim.Data().model_options_.SetReactionIncrementForTesting(on);
       const Outcome a = RunReformer(r);
       const std::string label = "rates x" + std::to_string(static_cast<int>(scale)) +
                                 (on ? ", reaction increment on" : ", reaction increment off");
@@ -420,7 +414,6 @@ TEST(ReactionStartup, DISABLED_TimingsWithAndWithoutTheReactionIncrement) {
       if (a.result.Ok()) std::cout << "  conversion 600-1200 s " << MeanConversion(a, 600.0, 1200.0) << "\n";
     }
   }
-  BandedJacobian::SetReactionIncrementForTesting(true);
 }
 
 // ---- (c) -----------------------------------------------------------------------

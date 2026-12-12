@@ -315,12 +315,11 @@ TEST(AdsorbedReactions, ZeroRateAdsorbedReactionIsBitIdentical) {
   o.reactions.push_back({"Surface", {{CO2, -1}, {CO2s, 1}}, "", 0.0});
   Bed with;
   Build(with, o);
-  BandedJacobian::SetReactionIncrementForTesting(false);
   for (Bed* b : {&plain, &with}) {
+    b->sim.Data().model_options_.SetReactionIncrementForTesting(false);
     const RunResult run = RunBed(*b);
     EXPECT_TRUE(run.Ok()) << run.message;
   }
-  BandedJacobian::SetReactionIncrementForTesting(true);
   EXPECT_EQ(with.sim.Data().state.reaction_loading_fields.size(), 1u);
   const auto& a = plain.sim.Log().GetLog(0, 0);
   const auto& b = with.sim.Log().GetLog(0, 0);
