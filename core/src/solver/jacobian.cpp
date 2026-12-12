@@ -196,10 +196,16 @@ namespace adsim {
     return inc;
   }
 
+  sunrealtype BandedJacobian::IncrementOf(sunindextype j, sunrealtype yj, sunrealtype ypj, sunrealtype ewtj,
+                                          sunrealtype hh) const {
+    return ColumnIncrement(j, yj, ypj, ewtj, hh, SUNRsqrt(SUN_UNIT_ROUNDOFF));
+  }
+
   BandedJacobian::~BandedJacobian() {
     if (ewt_) N_VDestroy(ewt_);
     for (N_Vector v : probe_vecs_) N_VDestroy(v);
     if (check_matrix_) SUNMatDestroy(check_matrix_);
+    if (centred_minus_) N_VDestroy(centred_minus_);
   }
 
   void BandedJacobian::Initialise(void* ida_mem, const Equations& eqs, SUNContext ctx,
@@ -214,6 +220,7 @@ namespace adsim {
     num_out_of_band_ = 0;
     record_pattern_ = record_pattern;
     num_res_evals_ = 0;
+    num_centred_extra_res_evals_ = 0;
     num_audits_ = 0;
     num_failure_audits_ = 0;
     last_conv_fails_ = 0;
@@ -268,6 +275,8 @@ namespace adsim {
       for (int k = 0; k < 3; ++k) probe_vecs_.push_back(N_VNew_Serial(n_, ctx));
     if (check_matrix_) SUNMatDestroy(check_matrix_);
     check_matrix_ = nullptr;
+    if (centred_minus_) N_VDestroy(centred_minus_);
+    centred_minus_ = mode_ == JacobianMode::ColouredCentred ? N_VNew_Serial(n_, ctx) : nullptr;
     num_check_mismatches_ = 0;
     max_check_rel_ = 0.0;
     check_report_.clear();
@@ -628,9 +637,35 @@ namespace adsim {
     const bool band = pass != Pass::Coloured;
     const bool observe = pass != Pass::Check;  // a check leaves every counter and the pattern alone
     const bool learn = pass == Pass::Band && mode_ != JacobianMode::BandDQ;
+    // ColouredCentred: F(y - h) of the group as well (not for the Check
+    // pass, which only ColouredCheck runs).
+    const bool centred = centred_minus_ && pass != Pass::Check;
+    const sunrealtype* rminus_data = centred ? N_VGetArrayPointer(centred_minus_) : nullptr;
+    // A reaction column whose y - h would cross zero stays one-sided (see
+    // ColouredCentred in jacobian.h).
+    auto one_sided = [&](sunindextype j, sunrealtype inc) {
+      if (reaction_column_.empty() || reaction_column_[j] == ReactionColumn::None) return false;
+      const sunrealtype y_minus = y_data[j] - inc;
+      return (y_data[j] >= SUN_RCONST(0.0)) != (y_minus >= SUN_RCONST(0.0));
+    };
     int retval = 0;
 
     for (const auto& group : groups) {
+      if (centred) {
+        for (sunindextype j : group) {
+          const sunrealtype inc = ColumnIncrement(j, y_data[j], yp_data[j], ewt_data[j], hh, srur);
+          if (one_sided(j, inc)) continue;
+          ytemp_data[j] -= inc;
+          yptemp_data[j] -= c_j * inc;
+        }
+        retval = UpdateResiduals(tt, ytemp, yptemp, centred_minus_, udata);
+        if (observe) { ++num_res_evals_; ++num_centred_extra_res_evals_; }
+        if (retval != 0) break;
+        for (sunindextype j : group) {
+          ytemp_data[j] = y_data[j];
+          yptemp_data[j] = yp_data[j];
+        }
+      }
       for (sunindextype j : group) {
         const sunrealtype inc = ColumnIncrement(j, y_data[j], yp_data[j], ewt_data[j], hh, srur);
         ytemp_data[j] += inc;
@@ -645,14 +680,20 @@ namespace adsim {
         ytemp_data[j] = y_data[j];
         yptemp_data[j] = yp_data[j];
         const sunrealtype inc = ColumnIncrement(j, y_data[j], yp_data[j], ewt_data[j], hh, srur);
-        const sunrealtype inc_inv = SUN_RCONST(1.0) / inc;
+        sunrealtype inc_inv = SUN_RCONST(1.0) / inc;
+        // Centred: (F(y + h) - F(y - h)) / 2h; one-sided: (F(y + h) - F(y)) / h.
+        const sunrealtype* r_base = r_data;
+        if (centred && !one_sided(j, inc)) {
+          inc_inv = SUN_RCONST(1.0) / (inc + inc);
+          r_base = rminus_data;
+        }
         sunrealtype* col_j = SUNBandMatrix_Column(Jac, j);
 
         if (band) {
           const sunindextype i1 = SUNMAX(0, j - scan_mu_);
           const sunindextype i2 = SUNMIN(j + scan_ml_, n_ - 1);
           for (sunindextype i = i1; i <= i2; ++i) {
-            const sunrealtype value = inc_inv * (rtemp_data[i] - r_data[i]);
+            const sunrealtype value = inc_inv * (rtemp_data[i] - r_base[i]);
             if (i < j - mu_ || i > j + ml_) {
               // Outside the matrix: cannot be stored, only counted.
               if (observe && value != SUN_RCONST(0.0)) ++num_out_of_band_;
@@ -667,7 +708,7 @@ namespace adsim {
         } else {
           for (sunindextype k = row_ptr_[j]; k < row_ptr_[j + 1]; ++k) {
             const sunindextype i = rows_[k];
-            SM_COLUMN_ELEMENT_B(col_j, i, j) = inc_inv * (rtemp_data[i] - r_data[i]);
+            SM_COLUMN_ELEMENT_B(col_j, i, j) = inc_inv * (rtemp_data[i] - r_base[i]);
           }
         }
       }

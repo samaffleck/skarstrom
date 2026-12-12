@@ -4,6 +4,7 @@
 #include <map>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include <sundials/sundials_context.h>
@@ -23,6 +24,12 @@ namespace adsim {
     BandDQ,       // our replica of IDA's banded DQ Jacobian (same column groups)
     Coloured,     // DQ over a learned sparsity pattern with coloured column groups
     ColouredCheck,  // Coloured, plus a band DQ comparison at every evaluation (diagnostic)
+    // Coloured, but every Jacobian (coloured, learning and audit evaluations)
+    // is a centred difference quotient, (F(y + h) - F(y - h)) / 2h, with the
+    // same column groups and increments: two residual calls per group. An
+    // experiment that measures whether a more accurate Jacobian reduces
+    // Newton convergence failures; never the default. See the class comment.
+    ColouredCentred,
   };
 
   // Difference-quotient Jacobian for the banded IDA system, installed with
@@ -90,6 +97,17 @@ namespace adsim {
   // evaluation: couplings that only exist in rare regimes (e.g. a boundary
   // whose flow reverses at equilibrium) are then present exactly when Newton
   // needs them, so robustness never falls below IDA's own DQ Jacobian.
+  //
+  // ColouredCentred mode (experimental) builds the same column groups and
+  // uses the same increments h, but evaluates F at y + h and at y - h for
+  // every group (learning, audit and coloured evaluations; the generic-state
+  // probes only learn and stay one-sided). The truncation error of each
+  // entry is O(h^2) instead of O(h): with the 1e-6 relative increments the
+  // error-weight floor sets, about 1e-10 relative to the column (round-off)
+  // instead of 1e-6. A reaction column whose y - h would cross zero (into the
+  // clipped region the reaction increments avoid) keeps the one-sided
+  // quotient (F(y + h) - F(y)) / h. The run costs one extra residual call per
+  // group (NumCentredExtraResidualEvals).
   class BandedJacobian {
   public:
     static constexpr int kLearnPerStep = 10;    // band evaluations per step in cycle 0
@@ -189,6 +207,9 @@ namespace adsim {
 
     // Residual calls spent on Jacobians (not counting ColouredCheck's comparison).
     long NumResidualEvals() const { return num_res_evals_; }
+    // ColouredCentred: the residual calls of the y - h side (included in
+    // NumResidualEvals); what the run spent above a one-sided quotient.
+    long NumCentredExtraResidualEvals() const { return num_centred_extra_res_evals_; }
     long NumAudits() const { return num_audits_; }
     long NumFailureAudits() const { return num_failure_audits_; }
     // Pattern entries discovered by audits after learning (0 = pattern held).
@@ -197,6 +218,18 @@ namespace adsim {
     // possible when the band was sized below the scan reach).
     long NumOutOfBand() const { return num_out_of_band_; }
     int NumColours() const { return static_cast<int>(colour_groups_.size()); }
+    // The coloured column groups, and the pattern rows of column j (an empty
+    // range before the pattern is learned), for experiments that reuse the
+    // colouring (the AD benchmark).
+    const std::vector<std::vector<sunindextype>>& ColourGroups() const { return colour_groups_; }
+    std::pair<const sunindextype*, const sunindextype*> PatternRows(sunindextype j) const {
+      if (j < 0 || j + 1 >= static_cast<sunindextype>(row_ptr_.size())) return { nullptr, nullptr };
+      return { rows_.data() + row_ptr_[j], rows_.data() + row_ptr_[j + 1] };
+    }
+    // The DQ increment of column j at (yj, ypj), error weight ewtj and step
+    // size hh: the increment every evaluation uses (see the class comment).
+    sunrealtype IncrementOf(sunindextype j, sunrealtype yj, sunrealtype ypj, sunrealtype ewtj,
+                            sunrealtype hh) const;
     // Half-bandwidths of the banded system (as passed to Initialise).
     sunindextype UpperBandwidth() const { return mu_; }
     sunindextype LowerBandwidth() const { return ml_; }
@@ -296,6 +329,8 @@ namespace adsim {
     int evals_since_audit_ = 0;
     long new_entries_ = 0;  // pattern entries learned by the current band evaluation
     long num_res_evals_ = 0;
+    long num_centred_extra_res_evals_ = 0;
+    N_Vector centred_minus_ = nullptr;  // ColouredCentred: F(y - h) of a group
     long num_audits_ = 0;
     long num_failure_audits_ = 0;
     long last_conv_fails_ = 0;  // IDA convergence-failure count at the previous evaluation

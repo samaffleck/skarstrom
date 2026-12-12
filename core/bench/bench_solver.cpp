@@ -6,7 +6,7 @@
 // solver optimisations can be measured and compared run-to-run.
 //
 // Usage:
-//   bench_solver [--repeat N] [--save-dir DIR] [--jacobian ida|band|coloured]
+//   bench_solver [--repeat N] [--save-dir DIR] [--jacobian ida|band|coloured|check|centred]
 //                [--pattern FILE] deck.json [deck.json ...]
 //
 // --save-dir writes each deck's CSV logs (first repeat only) to DIR/<deck>/ so
@@ -53,6 +53,7 @@ namespace {
     long mu = 0;
     long ml = 0;
     long out_of_band = 0;
+    long centred_extra = 0;
     bool widened = false;
   };
 
@@ -125,6 +126,7 @@ namespace {
     r.mu = solver.GetJacobian().UpperBandwidth();
     r.ml = solver.GetJacobian().LowerBandwidth();
     r.out_of_band = solver.GetJacobian().NumOutOfBand();
+    r.centred_extra = solver.GetJacobian().NumCentredExtraResidualEvals();
     r.widened = solver.GetSolverData().BandWidened();
     if (data.settings.jacobian_mode_ == adsim::JacobianMode::ColouredCheck) {
       std::printf("  check: %ld mismatched entries, max |diff|/colmax = %.3e\n",
@@ -167,7 +169,7 @@ namespace {
     std::printf("%-36s rep%d rc=%d wall=%8.3fs | steps=%7ld res=%8ld jacRes=%8ld (%4.1f%%) jacs=%6ld "
                 "setups=%6ld nni=%7ld etf=%5ld ncf=%5ld | %6.2fus/res | "
                 "resid=%4.1f%% idaInt=%4.1f%% log=%4.1f%% css=%4.1f%% other=%4.1f%% | "
-                "atMaxStep=%ld/%ld bndETF=%ld/%ld cycSteps | colours=%d audits=%ld (after ncf %ld) misses=%ld band=%ld/%ld oob=%ld widened=%d | save=%.3fs\n",
+                "atMaxStep=%ld/%ld bndETF=%ld/%ld cycSteps | colours=%d audits=%ld (after ncf %ld) misses=%ld band=%ld/%ld oob=%ld widened=%d centredExtra=%ld | save=%.3fs\n",
                 name.c_str(), rep, r.retval, r.wall_s,
                 s.num_steps, s.num_res_evals, s.num_lin_res_evals, jac_share, s.num_jac_evals,
                 s.num_lin_setups, s.num_nonlin_iters, s.num_err_test_fails, s.num_conv_fails,
@@ -175,7 +177,7 @@ namespace {
                 Pct(p.residual_ns, r.wall_s), Pct(ida_internal_ns, r.wall_s), Pct(p.log_ns, r.wall_s),
                 Pct(p.css_ns, r.wall_s), Pct(other_ns, r.wall_s),
                 p.steps_at_max_step, s.num_steps, p.boundary_err_test_fails, p.cycle_steps,
-                r.colours, r.audits, r.failure_audits, r.misses, r.mu, r.ml, r.out_of_band, r.widened ? 1 : 0, r.save_s);
+                r.colours, r.audits, r.failure_audits, r.misses, r.mu, r.ml, r.out_of_band, r.widened ? 1 : 0, r.centred_extra, r.save_s);
     std::fflush(stdout);
   }
 
@@ -197,6 +199,7 @@ int main(int argc, char** argv) {
       else if (mode == "band") opt.jacobian = adsim::JacobianMode::BandDQ;
       else if (mode == "coloured") opt.jacobian = adsim::JacobianMode::Coloured;
       else if (mode == "check") opt.jacobian = adsim::JacobianMode::ColouredCheck;
+      else if (mode == "centred") opt.jacobian = adsim::JacobianMode::ColouredCentred;
       else { std::fprintf(stderr, "unknown --jacobian mode: %s\n", mode.c_str()); return 2; }
     } else if (arg == "--max-step" && i + 1 < argc) {
       opt.max_step = std::atof(argv[++i]);
