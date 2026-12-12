@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <atomic>
 #include <map>
+#include <mutex>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -585,6 +586,12 @@ struct OptimisationCall {
       st.random_seed = options["random_seed"].cast<std::uint64_t>();
     if (options.contains("lifetime") && !options["lifetime"].is_none())
       LifetimeOptionsFromDict(options["lifetime"].cast<py::dict>(), st.lifetime);
+    // workers: None (one candidate at a time) or k (batches on k threads).
+    if (options.contains("workers") && !options["workers"].is_none()) {
+      st.parallel_batches = true;
+      st.threads = options["workers"].cast<int>();
+      if (st.threads < 1) throw std::invalid_argument("workers must be at least 1");
+    }
     st.cancel = [this]() {
       if (pending) return true;
       const auto now = std::chrono::steady_clock::now();
@@ -1012,6 +1019,25 @@ py::list UnknownsToList(const cal::Problem& p) {
     out.append(d);
   }
   return out;
+}
+
+}  // namespace
+
+namespace {
+
+py::dict SampleOutcomeDict(const adsim::sensitivity::SampleOutcome& r) {
+  py::dict d;
+  d["status"] = adsim::RunStatusName(r.status);
+  d["message"] = r.message;
+  d["accepted"] = r.accepted;
+  d["outputs"] = r.outputs;
+  d["wall_time_s"] = r.wall_time_s;
+  d["css_reached"] = r.css_reached;
+  d["cycles_run"] = r.cycles_run;
+  d["warm"] = r.warm;
+  d["distance"] = r.distance;
+  d["note"] = r.note;
+  return d;
 }
 
 }  // namespace
@@ -2876,20 +2902,52 @@ PYBIND11_MODULE(_core, m) {
       r = sa::EvaluateSample(deck_json, in, values, out, pol, cancel, cache, key);
     }
     if (pending) throw std::move(*pending);
-    py::dict d;
-    d["status"] = adsim::RunStatusName(r.status);
-    d["message"] = r.message;
-    d["accepted"] = r.accepted;
-    d["outputs"] = r.outputs;
-    d["wall_time_s"] = r.wall_time_s;
-    d["css_reached"] = r.css_reached;
-    d["cycles_run"] = r.cycles_run;
-    d["warm"] = r.warm;
-    d["distance"] = r.distance;
-    d["note"] = r.note;
-    return d;
+    return SampleOutcomeDict(r);
   }, py::arg("deck_json"), py::arg("inputs"), py::arg("values"), py::arg("outputs"), py::arg("policy"),
      py::arg("cache") = nullptr, py::arg("key") = std::vector<double>{});
+  // A batch of samples on `threads` threads (sa::EvaluateSamples: starts from
+  // the cache as it was before the batch, cached after it in order), GIL
+  // released; Ctrl-C cancels every run and is re-raised.
+  m.def("sensitivity_evaluate_batch", [](const std::string& deck_json, const py::list& inputs,
+                                         const std::vector<std::vector<double>>& rows,
+                                         const std::vector<std::string>& outputs, const py::dict& policy,
+                                         adsim::CycleStateCache* cache, const std::vector<std::vector<double>>& keys,
+                                         int threads) {
+    const auto in = InputsFromList(inputs);
+    const auto out = OutputsFromList(outputs);
+    const auto pol = PolicyFromDict(policy);
+    // Polled by every run, from several threads: only the main thread sees
+    // signals (it runs samples too), and the flag stops the others.
+    std::optional<py::error_already_set> pending;
+    std::atomic<bool> stop{false};
+    std::mutex mutex;
+    auto last_check = std::chrono::steady_clock::now();
+    adsim::CancelPoll cancel = [&]() {
+      if (stop) return true;
+      std::lock_guard<std::mutex> lock(mutex);
+      if (stop) return true;
+      const auto now = std::chrono::steady_clock::now();
+      if (now - last_check < std::chrono::milliseconds(100)) return false;
+      last_check = now;
+      py::gil_scoped_acquire gil;
+      if (PyErr_CheckSignals() != 0) {
+        pending.emplace();
+        stop = true;
+        return true;
+      }
+      return false;
+    };
+    std::vector<sa::SampleOutcome> r;
+    {
+      py::gil_scoped_release release;
+      r = sa::EvaluateSamples(deck_json, in, rows, out, pol, cancel, cache, keys, threads);
+    }
+    if (pending) throw std::move(*pending);
+    py::list results;
+    for (const auto& o : r) results.append(SampleOutcomeDict(o));
+    return results;
+  }, py::arg("deck_json"), py::arg("inputs"), py::arg("rows"), py::arg("outputs"), py::arg("policy"),
+     py::arg("cache") = nullptr, py::arg("keys") = std::vector<std::vector<double>>{}, py::arg("threads") = 1);
   m.def("sensitivity_analyse_morris", [](const py::list& inputs, const py::dict& plan_in,
                                          const std::vector<std::string>& names,
                                          const std::vector<std::vector<double>>& y, int bootstrap) {

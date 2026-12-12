@@ -800,11 +800,22 @@ namespace adsim {
     // True when the budget is spent (Tell was called max_calls times).
     bool Done() const;
     // The next point to evaluate. Asked once per evaluation: repeated calls
-    // before Tell return the same point.
+    // before Tell return the same point (the first outstanding one).
     const std::vector<double>& Ask();
     // The cost of the point Ask returned (non-finite: kOptimisationPenaltyCost)
-    // and how long its evaluation took [s].
+    // and how long its evaluation took [s]. After AskBatch: the costs of its
+    // points, one call each, in the order it returned them.
     void Tell(double cost, double seconds);
+    // How many points the search asks for next without using any cost (its
+    // start: the middle of the box, then random points, until it holds
+    // max(3, number of variables) evaluations), capped by the budget left;
+    // 0 while a point is outstanding or once the search uses the costs.
+    int IndependentPoints() const;
+    // Asks for n <= IndependentPoints() points at once, to evaluate in any
+    // order or at the same time and Tell in the order returned. The points
+    // are those that n Ask/Tell rounds would give, so the search continues
+    // exactly as it would have. Throws std::logic_error for a larger n.
+    std::vector<std::vector<double>> AskBatch(int n);
     int Calls() const;
     // The best point so far and its cost (as find_min_global returns them).
     std::vector<double> BestX() const;
@@ -948,6 +959,22 @@ namespace adsim {
     // OptimizeSimulationFront: re-run every point of the front from the deck's
     // initial conditions (one run each). Not used with lifetime objectives.
     bool rerun_front_cold = false;
+    // Batched evaluation (opt-in). Some evaluations do not depend on each
+    // other's results: the start of the MaxLIPO search (the seed points, then
+    // the middle of the box and random points until it holds max(3, number of
+    // variables) evaluations), the seed points and the Latin hypercube start
+    // of OptimizeSimulationFront, and the cold re-runs of its front. With
+    // parallel_batches, each such group is one batch run on `threads` threads
+    // (lifetime candidates are not batched: they run one at a time). Every
+    // candidate of a batch warm-starts from the cache as it was when the batch
+    // began, and the batch's final states are cached after it, in evaluation
+    // order: so any threads >= 1 gives bit-identical results. Off (the
+    // default), each candidate warm-starts from every earlier one, as before;
+    // the two modes can differ at the level of the CSS tolerance when
+    // warm_start is on. WebAssembly builds without threads run a batch on the
+    // calling thread. `cancel` is still only polled by the calling thread.
+    bool parallel_batches = false;
+    int threads = 1;  // >= 1; read only with parallel_batches
     CancelPoll cancel;
     // Called after every evaluation, and after the cold re-run (index -1).
     std::function<void(const OptimizationEvaluation&)> on_evaluation;

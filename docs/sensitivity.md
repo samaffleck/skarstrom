@@ -63,6 +63,22 @@ spread.save("perez_spread.json")             # study, every run and the results
 
 `outputs` (default: purity, recovery, mass productivity and specific energy of every tracked component, plus `thermal_energy` when a step supplies heat) are `"Component.kpi"` names; `sa.kpi_names()` lists the KPIs. The reaction KPIs `conversion`, `selectivity`, `reaction_yield`, `space_time_yield` and `peak_temperature` (see [Reactions](reactions.md)) are outputs too, and so are the liquid breakthrough KPIs `bed_volumes_treated`, `bv10`, `bv50` and `carbon_use_rate` (*New in 0.19*; `nan` on a gas deck, see [Performance metrics](performance-metrics.md#breakthrough-kpis-of-a-liquid-deck)). Each reaction KPI is defined on the key reactant (conversion, peak temperature) or on a product (selectivity, yield, space-time yield) of the deck's reaction KPI configuration, and is NaN on other components and on a deck without reactions. *New in NEXT.* A step supplies heat when it has an enabled energy source with positive power or an enabled heating medium; a PSA deck keeps four default outputs and a TSA deck gets five. *New in NEXT.* A step-end pressure is the output `"step[<ID or name>].end_pressure_bottom"` (`_top`, `_min`, `_mean`, `_max`; `sa.step_output_names()`; *New in 0.9*, see [Step-end pressures](performance-metrics.md#step-end-pressures)). `workers` runs that many processes. `seed` (default 1) makes a study repeatable on any platform. Ctrl-C stops a study.
 
+### Threads: repeatable parallel runs
+
+!!! note "New in 0.21"
+    `threads=` in `sa.Study`; `sa::EvaluateSamples` in C++.
+
+`threads=k` runs each group of runs of a study (the screening's trajectories, each propagation batch) as one batch on `k` threads of this process. Every run of a batch warm-starts from the states cached before the batch began, and the batch's states are cached after it, in run order. Thus any `threads >= 1` gives the same samples, bit for bit. The states belong to the study, so a new study with the same set-up repeats them. With `warm_start=True` the samples can differ from those of the default (one run at a time, each warm-started from every earlier run) at the level of the CSS tolerance.
+
+`workers` and `threads` do different jobs. `workers` runs that many processes, each with its own warm-start states, so the starts depend on scheduling. `threads` shares one set of states in one process, with the batch rule above. Do not combine them. Progress is reported after each batch.
+
+<!-- long: 50 cycle simulations -->
+```python
+study = sa.Study(sim, [sa.relative("step[1].time", 0.10), sa.relative("endpoint[1].velocity", 0.05)],
+                 settings={"css.state_tolerance": 5e-6}, threads=4)
+screen = study.screen(trajectories=10)   # the same table with threads=1 or threads=8
+```
+
 ## Running a study from the command line
 
 <!-- long: runs a full screening and propagation -->
@@ -108,7 +124,7 @@ study = sa.Study.from_deck(sim, seed=2)   # any saved value can be overridden
 
 - **Every run must reach cyclic steady state.** A run that stops at the cycle limit is not settled, and the difference would read as sensitivity. Such runs are counted as not accepted (`require_css=True`, the default). Tighten the CSS tolerance of the deck's CSS method for a study with `settings` (`css.state_tolerance` for End-of-cycle state, the default; `css.molar_relative_tolerance` for the deprecated molar profile; the deprecated mass-balance methods stop on the balance, which cannot be tightened past its floor, so switch such a deck to `"css.method": 4`), so that the remaining drift stays well below the effects being measured ([Cyclic Steady State](cyclic-steady-state.md#state-test)). A deck with no CSS check (`css.method` none) needs one switched on, e.g. `settings={"css.method": 4}` (End-of-cycle state).
 - **Failed runs are reported, never dropped silently.** `failed` and `warnings` say how many runs did not count and why. Failures tend to cluster in one corner of the ranges, so the results then describe the rest of it.
-- **Runs are warm-started by default.** Each run starts from the cyclic steady state of the nearest run made so far, in the inputs' probability coordinates (the nominal run sits at the median). This saves cycles; warm and cold runs stop at the same cyclic steady state to within the CSS tolerance's bound, not bit for bit (measured in [Cyclic Steady State](cyclic-steady-state.md#warm-started-optimisation-and-studies)). With `workers > 1` each process keeps its own states, so which run starts from which depends on scheduling. For runs that are exactly repeatable, pass `warm_start=False` (CLI `--no-warm-start`). Each sample records `warm`, `cycles_run` and a `note` when a warm start was skipped.
+- **Runs are warm-started by default.** Each run starts from the cyclic steady state of the nearest run made so far, in the inputs' probability coordinates (the nominal run sits at the median). This saves cycles; warm and cold runs stop at the same cyclic steady state to within the CSS tolerance's bound, not bit for bit (measured in [Cyclic Steady State](cyclic-steady-state.md#warm-started-optimisation-and-studies)). With `workers > 1` each process keeps its own states, so which run starts from which depends on scheduling. For runs that are exactly repeatable, pass `warm_start=False` (CLI `--no-warm-start`), or use `threads` (below). Each sample records `warm`, `cycles_run` and a `note` when a warm start was skipped.
 - **Fixed-cycle screening** (`require_css=False`, `cycles=N`) is fine for a quick ranking when every run gets the same number of cycles. Do not use it for error bars.
 
 ## The C++ API
@@ -130,6 +146,8 @@ for (const auto& row : plan.values)
   y.push_back(sa::EvaluateSample(deck_json, inputs, row, outputs).outputs);
 sa::MorrisResult m = sa::AnalyseMorris(plan, {"CarbonDioxide.purity"}, y);
 ```
+
+`sa::EvaluateSamples(deck_json, inputs, rows, outputs, policy, cancel, &cache, keys, threads)` runs a list of rows as one batch on `threads` threads, with the batch rule of [Threads](#threads-repeatable-parallel-runs). It throws for the first row, in order, that cannot be set up. `cancel` is polled from several threads, so it must be thread-safe. A parameter sweep or grid study is the same call: the rows are the grid points (*new in 0.21*).
 
 To warm-start the runs, keep a `CycleStateCache` (made without bounds; `adsim/solver/state_cache.h`) per worker and pass it with the run's probability coordinates: `sa::EvaluateSample(deck_json, inputs, plan.values[r], outputs, policy, {}, &cache, plan.u[r])`. The run starts from the cached state nearest to `plan.u[r]` and its own state is cached under it.
 

@@ -165,6 +165,26 @@ An objective's `weight` is not used. A constraint is a feasibility rule, not a p
 
 **Seed points.** `seeds=` in `opt.optimise` and `opt.pareto` gives points to evaluate first: a published operating point or an earlier optimum. Each point is a mapping `{variable: value}` or a sequence in the order of `variables`. The search builds on these points, and they count towards `evaluations`. From the command line, use `--seed-point "VAR=VALUE,VAR=VALUE"`; with `--front`, `skarstrom optimise` returns the front (`--out FILE` then writes `FILE_<n>.json` for each front point).
 
+### Parallel batches
+
+!!! note "New in 0.21"
+    `workers=` in `opt.optimise` and `opt.pareto`; `parallel_batches` and `threads` in `SimulationOptimizerSettings` and in the problem's `options`.
+
+Some candidates of a search do not depend on each other's results: the seed points; MaxLIPO's start (the middle of the box, then random points, until the search holds max(3, number of variables) evaluations); the seed points and the Latin hypercube of `opt.pareto`; and the cold re-runs of its front. `workers=k` runs each such group as one batch on `k` threads of this process. The other candidates still run one at a time, because each one depends on the results before it. Lifetime candidates are not batched.
+
+<!-- long: 30 cycle simulations to cyclic steady state -->
+```python
+front = opt.pareto(
+    base,
+    {"step[Feed].time": (60, 150), "step[Evacuation].time": (100, 200)},
+    objectives=[opt.maximise("CarbonDioxide", "purity"), opt.maximise("CarbonDioxide", "recovery")],
+    evaluations=30, init_samples=8, rerun_cold=True,
+    workers=4,   # the 8 start points, then the front's cold re-runs, 4 at a time
+)
+```
+
+Every candidate of a batch warm-starts from the cache as it was when the batch began. The batch's final states are added to the cache after the batch, in evaluation order. Thus any `workers >= 1` gives the same candidates and results, bit for bit. The default (`workers=None`) evaluates one candidate at a time, and each candidate warm-starts from every earlier candidate, as before. With `warm_start=True` the batched results can differ from the default results at the level of the CSS tolerance; with `warm_start=False` they are the same. The speed-up is at most the size of a batch, so batches help most with a large `init_samples` or a long front. In C++, set `SimulationOptimizerSettings::parallel_batches = true` and `threads`; in the problem JSON, the options `parallel_batches` and `threads`. A WebAssembly build without threads runs a batch on the calling thread, with the same results.
+
 ### Lifetime objectives
 
 !!! note "New in 0.20"
@@ -298,7 +318,7 @@ row["kpis"]["CarbonDioxide"]["purity"], row["limits"], row["feasible"]
 opt.problem_manifest()["sections"]["options"]     # every field, its type, default and unit
 ```
 
-A metric is a KPI key (`purity`, `energy_consumption`, `cost_per_kg_life` or `life:cost_per_kg_life`, `end_pressure_bottom` for a `step[...]` component). Each metric of the manifest gives its `unit`, its `kind` (`cycle`, `step` or `lifetime`) and which way is `better` (`higher`, `lower` or `none`; *new in 0.21*). The options are `method` (`maxlipo`, or `pareto` for a front), `evaluations`, `init_samples`, `seed` (the pareto method's; the MaxLIPO search is deterministic), `warm_start`, `rerun_cold`, `rerun_front_cold`, `require_css`, `cycles`, `cache_capacity`, `settings`, `assign`, `seed_points` and `lifetime`. `skarstrom optimise deck.json --problem problem.json` runs a problem file and prints the result JSON; `--limit KIND=TARGET[:PENALTY]` adds a limit to an ordinary `skarstrom optimise`.
+A metric is a KPI key (`purity`, `energy_consumption`, `cost_per_kg_life` or `life:cost_per_kg_life`, `end_pressure_bottom` for a `step[...]` component). Each metric of the manifest gives its `unit`, its `kind` (`cycle`, `step` or `lifetime`) and which way is `better` (`higher`, `lower` or `none`; *new in 0.21*). The options are `method` (`maxlipo`, or `pareto` for a front), `evaluations`, `init_samples`, `seed` (the pareto method's; the MaxLIPO search is deterministic), `warm_start`, `rerun_cold`, `rerun_front_cold`, `parallel_batches` and `threads` (*new in 0.21*; [Parallel batches](#parallel-batches)), `require_css`, `cycles`, `cache_capacity`, `settings`, `assign`, `seed_points` and `lifetime`. `skarstrom optimise deck.json --problem problem.json` runs a problem file and prints the result JSON; `--limit KIND=TARGET[:PENALTY]` adds a limit to an ordinary `skarstrom optimise`.
 
 **Chunked runs.** In C++, `OptimisationRun` (`adsim/solver/optimisation_driver.h`) runs the optimisation in chunks, as `Simulation::Start` / `Advance` / `Stop` runs one simulation, so a host that must yield (a browser worker) calls `Advance(ms)` and reads `Evaluations()` between chunks. `OptimizeSimulation`, `OptimizeSimulationFront`, `opt.optimise`, `opt.pareto` and `skarstrom optimise` are this driver run to its end: the same candidates, warm starts and result, whatever the chunk length.
 

@@ -97,9 +97,15 @@ namespace adsim {
     // Running until the search and the cold confirmation are done, then
     // Completed (or Cancelled after Stop or settings.cancel). The settings'
     // on_evaluation is called after every evaluation and cold re-run.
+    // With settings.parallel_batches, a batch runs on worker threads while
+    // Advance waits for it (up to max_time_ms, then it returns Running); its
+    // evaluations are recorded, and on_evaluation called, on the calling
+    // thread when the whole batch has ended, in evaluation order.
     RunStatus Advance(int max_time_ms);
-    // Stops the run: the candidate in progress ends as Cancelled and the
-    // result holds the evaluations so far (no cold confirmation).
+    // Stops the run: the candidate in progress (every begun candidate of a
+    // batch) ends as Cancelled, the candidates of a batch not yet begun are
+    // dropped, and the result holds the evaluations so far (no cold
+    // confirmation). Destroying a run stops its batch's threads too.
     void Stop();
     bool IsRunning() const;
     RunStatus Status() const;

@@ -436,6 +436,14 @@ def _prepare(sim: "Simulation", variables: Mapping[str, Any], objectives: Sequen
     return paths, var_list, objs, cons, options, assign_text
 
 
+def _workers(workers: Optional[int]) -> Optional[int]:
+    if workers is None:
+        return None
+    if int(workers) < 1:
+        raise ValueError("workers must be at least 1 (or None: one candidate at a time)")
+    return int(workers)
+
+
 def optimise(
     sim: "Simulation",
     variables: Mapping[str, Any],
@@ -454,6 +462,7 @@ def optimise(
     seeds: Optional[Sequence[Any]] = None,
     lifetime: Optional[Mapping[str, Any]] = None,
     limits: Sequence[Limit] = (),
+    workers: Optional[int] = None,
 ) -> OptimisationResult:
     """Minimise the cost of ``objectives`` and ``constraints`` over ``variables``.
 
@@ -503,12 +512,22 @@ def optimise(
     whether it is ``feasible``. With lifetime objectives they are measured on
     the lifetime run's first CSS solve (the fresh sorbent), as its per-cycle
     KPIs are.
+
+    ``workers`` (*new in 0.21*) runs the candidates that do not depend on each
+    other's results (the seed points, then the search's start: the middle of
+    the box and random points until it holds max(3, number of variables)
+    evaluations) as one batch on that many threads of this process. Every
+    candidate of a batch warm-starts from the cache as it was when the batch
+    began, so any ``workers >= 1`` gives the same result, bit for bit. The
+    default ``None`` evaluates one candidate at a time, each warm-started from
+    every earlier one; with ``warm_start`` the two can differ at the level of
+    the CSS tolerance. Lifetime candidates are not batched.
     """
     paths, var_list, objs, cons, options, assign_text = _prepare(
         sim, variables, objectives, constraints, settings, assign, seeds,
         {"evaluations": int(evaluations), "init_samples": int(init_samples), "warm_start": bool(warm_start),
          "rerun_cold": bool(rerun_cold), "require_css": bool(require_css), "cycles": cycles,
-         "cache_capacity": int(cache_capacity)}, lifetime, limits)
+         "cache_capacity": int(cache_capacity), "workers": _workers(workers)}, lifetime, limits)
     raw = _core.optimise(sim.to_json(), var_list, objs, cons, options, progress)
     return OptimisationResult(paths, raw, assign_text, sim._sim.positions)
 
@@ -628,6 +647,7 @@ def pareto(
     random_seed: int = 1,
     lifetime: Optional[Mapping[str, Any]] = None,
     limits: Sequence[Limit] = (),
+    workers: Optional[int] = None,
 ) -> ParetoResult:
     """Search ``variables`` for the trade-off between two or more ``objectives``.
 
@@ -648,6 +668,9 @@ def pareto(
     arguments are those of :func:`optimise`, ``lifetime`` included (lifetime
     objectives: no cold re-runs; each front point keeps its lifetime run).
     ``limits`` (:func:`limit`) join the feasibility rule, as constraints do.
+    ``workers`` (*new in 0.21*) runs the seed points and the Latin hypercube
+    start as one batch, and the cold re-runs of the front as another, on that
+    many threads (see :func:`optimise`).
     """
     if len(objectives) < 2:
         raise ValueError("a multi-objective search needs two or more objectives (use optimise for one)")
@@ -655,7 +678,8 @@ def pareto(
         sim, variables, objectives, constraints, settings, assign, seeds,
         {"evaluations": int(evaluations), "init_samples": int(init_samples), "warm_start": bool(warm_start),
          "rerun_cold": bool(rerun_cold), "require_css": bool(require_css), "cycles": cycles,
-         "cache_capacity": int(cache_capacity), "random_seed": int(random_seed)}, lifetime, limits)
+         "cache_capacity": int(cache_capacity), "random_seed": int(random_seed),
+         "workers": _workers(workers)}, lifetime, limits)
     raw = _core.optimise_front(sim.to_json(), var_list, objs, cons, options, progress)
     return ParetoResult(paths, objectives, raw, assign_text, sim._sim.positions)
 
