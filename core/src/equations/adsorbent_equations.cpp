@@ -232,16 +232,27 @@ namespace adsim {
   // A real gas: the pressure-explicit EOS residual (P^EOS(T, 1/C, y^) - P) / (R T),
   // with P^EOS from UpdateRealGasFields (no cubic root in a cell). Over R T
   // it is in mol/m3, and with a = b = 0 it is C - P / (R T).
+  //
+  // A ghost cell takes the concentration of its boundary face instead,
+  // C_g = C_f: its state is the boundary condition's mirror construct
+  // (T_g = 2 T_in - T_1 is below 0 K for a cold feed into a hot bed), no
+  // balance reads C_g, and the face state is physical.
   static void UpdateConcentrationWith(RunContext& context, const RealGasEOS& /*eos*/) {
     auto& state = context.Data().state;
     auto& res_C = state.concentration.res_var;
+    const auto& C = state.concentration.var;
     const auto& P = state.pressure.var;
     const auto& T = state.fluid_temperature.var;
     const auto& P_eos = state.real_gas_fields.P_eos;
+    const auto& C_face = state.real_gas_fields.face_concentration;
     const int N = static_cast<int>(res_C.size());
-    for (int i = 0; i < N; ++i) {
+    for (int i = 1; i < N - 1; ++i) {
       const double Tc = detail::DenomFloor(T[i], constants::kMinDenomTemperature);
       res_C[i] = (P_eos[i] - P[i]) / (RealGasEOS::R * Tc);
+    }
+    if (N >= 2 && static_cast<int>(C_face.size()) >= N - 1) {
+      res_C[0] = C[0] - C_face[0];
+      res_C[N - 1] = C[N - 1] - C_face[N - 2];
     }
   }
 

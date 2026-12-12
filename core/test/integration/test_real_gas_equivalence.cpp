@@ -20,8 +20,9 @@
 // deck. The departure is first order in the pressure at low pressure, so the
 // difference of the results halves when the pressure halves.
 
+#include <algorithm>
+#include <cctype>
 #include <cmath>
-#include <cstdio>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -29,7 +30,6 @@
 #include <gtest/gtest.h>
 
 #include "adsim/simulation.h"
-#include "adsim/solver/jacobian.h"
 
 namespace adsim {
 namespace {
@@ -50,10 +50,8 @@ Simulation ShortDeck(const std::string& name, int cycles, int cells) {
   sim.SetParameter("cycle.number_of_cycles", std::min<double>(cycles, sim.GetParameter("cycle.number_of_cycles")));
   // Tight enough that the difference of the two unknown sets is far below
   // the comparison tolerance.
-  sim.SetParameter("settings.reltol", getenv("EQ_RELTOL") ? atof(getenv("EQ_RELTOL")) : 1e-9);
+  sim.SetParameter("settings.reltol", 1e-9);
   for (auto& layer : sim.Data().bed.layers_.layers_) layer.domain_.n_cells = cells;
-  if (getenv("EQ_JAC")) sim.Data().settings.jacobian_mode_ = static_cast<JacobianMode>(atoi(getenv("EQ_JAC")));
-  if (getenv("EQ_NOSUP")) sim.Data().settings.suppress_alg_ = false;
   return sim;
 }
 
@@ -108,10 +106,6 @@ void ExpectEquivalent(const std::string& name, int cycles, int cells) {
   RunOptions options;
   options.on_message = [](LogLevel, const std::string&) {};
   const RunResult a = ideal.Run(options);
-  if (getenv("EQ_VERBOSE")) {
-    options.log_level = LogLevel::HIGH;
-    options.on_message = [](LogLevel, const std::string& m) { std::fprintf(stderr, "%s\n", m.c_str()); };
-  }
   const RunResult b = zero.Run(options);
   ASSERT_TRUE(a.Ok()) << a.message;
   ASSERT_TRUE(b.Ok()) << b.message;
