@@ -79,14 +79,7 @@ namespace adsim {
       return (yj + inc) - yj;
     }
 
-    bool& ReactionIncrementOn() {
-      static bool on = true;
-      return on;
-    }
-
   } // namespace
-
-  void BandedJacobian::SetReactionIncrementForTesting(bool on) { ReactionIncrementOn() = on; }
 
   const std::string& BandedJacobian::ComponentOf(int e) const {
     static const std::string none;
@@ -98,7 +91,7 @@ namespace adsim {
     reaction_floor_.assign(n_, 0.0);
     num_reaction_columns_ = 0;
     const auto& state = udata.state;
-    if (!ReactionIncrementOn() || !state.HasReactions()) return;
+    if (!reaction_increment_ || !state.HasReactions()) return;
     const auto& dv = state.domain_vectors;
     const auto& P = state.pressure.var;
     const auto& T = state.fluid_temperature.var;
@@ -404,24 +397,12 @@ namespace adsim {
     }
   }
 
-  namespace {
-    BandedJacobian::EvaluationObserver& EvaluationObserverForTesting() {
-      static BandedJacobian::EvaluationObserver observer;
-      return observer;
-    }
-  } // namespace
-
-  void BandedJacobian::SetEvaluationObserverForTesting(EvaluationObserver observer) {
-    EvaluationObserverForTesting() = std::move(observer);
-  }
-
   int BandedJacobian::Evaluate(sunrealtype tt, sunrealtype c_j, N_Vector yy, N_Vector yp,
                                N_Vector rr, SUNMatrix Jac, UserData* udata,
                                N_Vector tmp1, N_Vector tmp2, N_Vector tmp3) {
     last_pass_coloured_ = false;
     const int retval = EvaluateMatrix(tt, c_j, yy, yp, rr, Jac, udata, tmp1, tmp2, tmp3);
-    const auto& observer = EvaluationObserverForTesting();
-    if (retval != 0 || !observer) return retval;
+    if (retval != 0 || !observer_) return retval;
 
     // Testing only: the column increments EvaluateGroups used.
     sunrealtype hh = 0.0;
@@ -445,7 +426,7 @@ namespace adsim {
     view.ml = ml_;
     view.increments = &increments;
     view.udata = udata;
-    observer(view);
+    observer_(view);
     return retval;
   }
 

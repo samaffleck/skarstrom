@@ -38,12 +38,12 @@
 //  5. Registry and deck: the Ruthven and Taylor-Aris models have no
 //     molecular-diffusivity input, and a deck that stored one (cereal
 //     versions 1 and 2) loads.
-//  6. Solved, without the correction (SetDispersionDriftCorrectionForTesting):
+//  6. Solved, without the correction (ModelOptions::SetDispersionDriftCorrectionForTesting):
 //     Fick's law per component lets the mole fractions drift from summing to
 //     1 by several per cent, independent of the grid, and the bed keeps the
 //     error once its ends close; the corrected flux keeps the sum at 1 to
 //     round-off.
-//  7.-11. The Maxwell-Stefan closure (SetDispersionClosureForTesting, testing
+//  7.-11. The Maxwell-Stefan closure (ModelOptions::SetDispersionClosureForTesting, testing
 //     only): the fluxes sum to zero in every cell; binary, they are the
 //     Ramshaw closure's; each correlation's DispersionForm is its scalar
 //     D_ax,i; solved, the mole fractions sum to 1 and every component's
@@ -58,6 +58,7 @@
 #include <cmath>
 #include <cstdio>
 #include <numeric>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -163,8 +164,10 @@ namespace adsim {
       std::vector<std::vector<double>> dax;  // D_ax,i per component, per cell
     };
 
-    StillColumn StillColumnResiduals(const Column& c, double sum_error = 0.0) {
+    StillColumn StillColumnResiduals(const Column& c, double sum_error = 0.0,
+                                     DispersionClosure closure = DispersionClosure::kRamshaw) {
       UserData data;
+      data.model_options_.SetDispersionClosureForTesting(closure);
       BuildColumn(data, c);
       data.cycle.AddStep("Hold");
       Step& step = data.cycle.GetStep("Hold");
@@ -496,10 +499,12 @@ namespace adsim {
   //    each component the logged streams carry in and out equal the change of
   //    the bed's inventory.
   namespace {
-    // The body of check 4, under the closure that is set
-    // (SetDispersionClosureForTesting). `tag` names the closure in the output.
-    void CheckComparableFractions(const char* tag) {
+    // The body of check 4, under `closure`
+    // (ModelOptions::SetDispersionClosureForTesting). `tag` names the closure
+    // in the output.
+    void CheckComparableFractions(const char* tag, DispersionClosure closure = DispersionClosure::kRamshaw) {
     UserData data;
+    data.model_options_.SetDispersionClosureForTesting(closure);
     const double t_front = kLength / kU;
     BuildBreakthrough(data, {{kN2, 0.3}, {kH2, 0.4}, {kCO2, 0.3}}, 1.5 * t_front, 60);
 
@@ -598,15 +603,6 @@ namespace adsim {
 
   namespace {
 
-    // Turns the drift correction off for the life of the object
-    // (SetDispersionDriftCorrectionForTesting) and on again after.
-    struct DriftCorrectionOff {
-      DriftCorrectionOff() { SetDispersionDriftCorrectionForTesting(false); }
-      ~DriftCorrectionOff() { SetDispersionDriftCorrectionForTesting(true); }
-      DriftCorrectionOff(const DriftCorrectionOff&) = delete;
-      DriftCorrectionOff& operator=(const DriftCorrectionOff&) = delete;
-    };
-
     struct SumResult {
       double max_error = 0.0;      // max over both steps, every log row, every bed cell of |sum y - 1|
       double mean_end_feed = 0.0;  // bed mean of sum y - 1, weighted by the gas moles eb V P / T, end of the feed
@@ -619,8 +615,14 @@ namespace adsim {
     // through the 0.2 m bed and out of the top), then both ends closed for
     // 600 s. With the ends closed u = 0, so D_ax,i = 0.7 D_m,i, where the
     // components differ most (D_m,H2 is about three times D_m,CO2).
-    SumResult RunFeedThenHold(int cells) {
+    // `drift_correction` false: Fick's law of each component alone
+    // (ModelOptions::SetDispersionDriftCorrectionForTesting); `closure`, if
+    // set, replaces the closure.
+    SumResult RunFeedThenHold(int cells, bool drift_correction = true,
+                              std::optional<DispersionClosure> closure = std::nullopt) {
       UserData data;
+      data.model_options_.SetDispersionDriftCorrectionForTesting(drift_correction);
+      if (closure) data.model_options_.SetDispersionClosureForTesting(*closure);
       BuildBreakthrough(data, {{kN2, 0.0}, {kH2, 0.5}, {kCO2, 0.5}}, 40.0, cells, AxialDispersionType::RUTHVEN,
                         0.008, 0.2);
       data.settings.reltol = 1e-6;
@@ -690,12 +692,9 @@ namespace adsim {
   TEST(PerComponentDispersion, WithoutTheDriftCorrectionTheMoleFractionsDoNotSumToOne) {
     const SumResult corrected = RunFeedThenHold(40);
     SumResult off40, off80, off160;
-    {
-      DriftCorrectionOff off;
-      off40 = RunFeedThenHold(40);
-      off80 = RunFeedThenHold(80);
-      off160 = RunFeedThenHold(160);
-    }
+    off40 = RunFeedThenHold(40, false);
+    off80 = RunFeedThenHold(80, false);
+    off160 = RunFeedThenHold(160, false);
     // Aitken extrapolation of the bed mean to an infinitely fine grid.
     const double d1 = off80.mean_end_hold - off40.mean_end_hold;
     const double d2 = off160.mean_end_hold - off80.mean_end_hold;
@@ -725,21 +724,13 @@ namespace adsim {
   // The Maxwell-Stefan closure (testing only)
   // =========================================================================
   //
-  // SetDispersionClosureForTesting(kMaxwellStefan): the generalised Fick
+  // ModelOptions::SetDispersionClosureForTesting(kMaxwellStefan): the generalised Fick
   // matrix of each cell goes through the layer's correlation as a matrix
   // function, and its face value acts on the face differences of all the mole
   // fractions (adsorbent_equations.h). It is the reference that the Ramshaw
   // closure approximates.
 
   namespace {
-
-    // Sets a closure for the life of the object and kRamshaw again after.
-    struct ClosureGuard {
-      explicit ClosureGuard(DispersionClosure closure) { SetDispersionClosureForTesting(closure); }
-      ~ClosureGuard() { SetDispersionClosureForTesting(DispersionClosure::kRamshaw); }
-      ClosureGuard(const ClosureGuard&) = delete;
-      ClosureGuard& operator=(const ClosureGuard&) = delete;
-    };
 
     double MaxAbsDifference(const std::vector<std::vector<double>>& a, const std::vector<std::vector<double>>& b,
                             double& scale) {
@@ -768,11 +759,7 @@ namespace adsim {
     for (double sum_error : {0.0, 1e-6}) {
       Column c;
       const StillColumn ramshaw = StillColumnResiduals(c, sum_error);
-      StillColumn ms;
-      {
-        ClosureGuard guard(DispersionClosure::kMaxwellStefan);
-        ms = StillColumnResiduals(c, sum_error);
-      }
+      const StillColumn ms = StillColumnResiduals(c, sum_error, DispersionClosure::kMaxwellStefan);
       const int N = static_cast<int>(ms.width.size());
       double worst_cell = 0.0;
       for (int i = 1; i < N - 1; ++i) {
@@ -810,11 +797,7 @@ namespace adsim {
     Column c;
     c.components = {kN2, kCO2};
     const StillColumn ramshaw = StillColumnResiduals(c);
-    StillColumn ms;
-    {
-      ClosureGuard guard(DispersionClosure::kMaxwellStefan);
-      ms = StillColumnResiduals(c);
-    }
+    const StillColumn ms = StillColumnResiduals(c, 0.0, DispersionClosure::kMaxwellStefan);
     double scale = 0.0;
     const double diff = MaxAbsDifference(ms.residual, ramshaw.residual, scale);
     std::printf("[Maxwell-Stefan binary] max residual difference from Ramshaw %.2e of the largest\n", diff / scale);
@@ -896,11 +879,7 @@ namespace adsim {
   // the end of the hold (y_N2: 1.3e-4, 1.4e-5).
   TEST(PerComponentDispersion, MaxwellStefanKeepsTheSumAtOneWhenSolved) {
     const SumResult ramshaw = RunFeedThenHold(40);
-    SumResult ms;
-    {
-      ClosureGuard guard(DispersionClosure::kMaxwellStefan);
-      ms = RunFeedThenHold(40);
-    }
+    const SumResult ms = RunFeedThenHold(40, true, DispersionClosure::kMaxwellStefan);
     ASSERT_EQ(ms.y_h2_end_feed.size(), ramshaw.y_h2_end_feed.size());
     ASSERT_EQ(ms.y_h2_end_hold.size(), ramshaw.y_h2_end_hold.size());
     auto max_diff = [](const std::vector<double>& a, const std::vector<double>& b) {
@@ -923,8 +902,7 @@ namespace adsim {
   // 11. Check 4 under the Maxwell-Stefan closure: every component's balance
   //     closes against the logged streams.
   TEST(PerComponentDispersion, MaxwellStefanKeepsEveryComponentBalance) {
-    ClosureGuard guard(DispersionClosure::kMaxwellStefan);
-    CheckComparableFractions("Maxwell-Stefan");
+    CheckComparableFractions("Maxwell-Stefan", DispersionClosure::kMaxwellStefan);
   }
 
   // =========================================================================

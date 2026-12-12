@@ -35,7 +35,6 @@
 
 namespace adsim {
 	// Forward declerations
-	struct OutletConditions;
 	class State;
 	class Fluid;
 	class Reactor;

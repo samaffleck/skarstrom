@@ -1,0 +1,6 @@
+### Fixed — per-run test switches and a dangling Jacobian pointer
+- The dispersion-closure, reaction-increment and Jacobian-observer test switches are no longer process-wide. They are fields of a new `ModelOptions` (`adsim/objects/model_options.h`, `UserData::model_options_`, not saved), and each run reads them from its own deck, so runs on several threads no longer race on them. The free functions `SetDispersionClosureForTesting`, `GetDispersionClosureForTesting`, `SetDispersionDriftCorrectionForTesting` and the static `BandedJacobian::SetReactionIncrementForTesting` and `BandedJacobian::SetEvaluationObserverForTesting` are replaced by the setters of `ModelOptions`. `BandedJacobian::EvaluationView` is now an alias of `JacobianEvaluationView`.
+- The unit-category memo of the deck view is per thread, so deck views can be built on several threads at once.
+- `UserData::jacobian_` is reset when the integrator that owns the Jacobian is freed, instead of pointing to freed memory.
+- Removed the unused `OutletConditions` class.
+- A new test pins, for every example deck, the bytes that a load, a one-cycle run and a save give, and which parts of the deck the run writes (`test/fixtures/run_save_baseline/`).

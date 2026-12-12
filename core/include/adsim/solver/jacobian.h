@@ -16,6 +16,28 @@ namespace adsim {
   class Equations;
   class UserData;
 
+  // Testing only: a read-only view of a Jacobian as IDA receives it, passed
+  // to the BandedJacobian's observer (ModelOptions::jacobian_observer) after
+  // every successful evaluation. `increments` holds the DQ increment of
+  // every column (the same for a band and a coloured evaluation), so an
+  // independent difference quotient can reproduce each entry. The observer
+  // may evaluate residuals through `udata` (that moves udata->state, which
+  // IDA's next residual call overwrites, as ColouredCheck's extra
+  // evaluations do) but must not modify the vectors or the matrix.
+  struct JacobianEvaluationView {
+    enum class Kind { Band, Coloured };  // Band: BandDQ, learning or audit evaluation
+    Kind kind = Kind::Band;
+    sunrealtype tt = 0.0;
+    sunrealtype c_j = 0.0;
+    N_Vector yy = nullptr;
+    N_Vector yp = nullptr;
+    SUNMatrix jac = nullptr;
+    sunindextype mu = 0;  // matrix half-bandwidths
+    sunindextype ml = 0;
+    const std::vector<sunrealtype>* increments = nullptr;
+    UserData* udata = nullptr;
+  };
+
   // How the Newton-iteration Jacobian is built. A solver implementation detail
   // (not serialised); switchable for benchmarking and verification.
   enum class JacobianMode {
@@ -137,38 +159,19 @@ namespace adsim {
     int Evaluate(sunrealtype tt, sunrealtype c_j, N_Vector yy, N_Vector yp, N_Vector rr,
                  SUNMatrix Jac, UserData* udata, N_Vector tmp1, N_Vector tmp2, N_Vector tmp3);
 
-    // Testing only: a read-only view of a Jacobian as IDA receives it, passed
-    // to the observer installed with SetEvaluationObserverForTesting after
-    // every successful evaluation. `increments` holds the DQ increment of
-    // every column (the same for a band and a coloured evaluation), so an
-    // independent difference quotient can reproduce each entry. The observer
-    // may evaluate residuals through `udata` (that moves udata->state, which
-    // IDA's next residual call overwrites, as ColouredCheck's extra
-    // evaluations do) but must not modify the vectors or the matrix.
-    struct EvaluationView {
-      enum class Kind { Band, Coloured };  // Band: BandDQ, learning or audit evaluation
-      Kind kind = Kind::Band;
-      sunrealtype tt = 0.0;
-      sunrealtype c_j = 0.0;
-      N_Vector yy = nullptr;
-      N_Vector yp = nullptr;
-      SUNMatrix jac = nullptr;
-      sunindextype mu = 0;  // matrix half-bandwidths
-      sunindextype ml = 0;
-      const std::vector<sunrealtype>* increments = nullptr;
-      UserData* udata = nullptr;
-    };
+    // Testing only: a read-only view of a Jacobian as IDA receives it
+    // (JacobianEvaluationView, above), passed to the observer after every
+    // successful evaluation. The integrator sets it from its UserData's
+    // ModelOptions::jacobian_observer; empty: none.
+    using EvaluationView = JacobianEvaluationView;
     using EvaluationObserver = std::function<void(const EvaluationView&)>;
-    // Process-wide (the integrator owns its BandedJacobian, tests cannot reach
-    // it before the run); pass an empty function to remove. Not thread-safe:
-    // set it only around a single-threaded run.
-    static void SetEvaluationObserverForTesting(EvaluationObserver observer);
+    void SetEvaluationObserver(EvaluationObserver observer) { observer_ = std::move(observer); }
 
     // Testing only: false gives the reaction columns IDA's increment, as
     // before they were treated specially (to reproduce the time-step
-    // collapse). Process-wide, default true; read when a run's Jacobian is
-    // first evaluated; not thread-safe.
-    static void SetReactionIncrementForTesting(bool on);
+    // collapse). Default true; read when the Jacobian is first evaluated. The
+    // integrator sets it from its UserData's ModelOptions::reaction_increment.
+    void SetReactionIncrement(bool on) { reaction_increment_ = on; }
 
     // The state layout, for diagnostics: the variable (equation index) and
     // cell of state entry j, the short name of a variable ("C", "P", "y0",
@@ -274,6 +277,8 @@ namespace adsim {
     std::vector<ReactionColumn> reaction_column_;
     std::vector<double> reaction_floor_;
     long num_reaction_columns_ = 0;
+    bool reaction_increment_ = true;  // SetReactionIncrement
+    EvaluationObserver observer_;     // SetEvaluationObserver
 
     // Learned pattern. Interior: interior_[(col_var * n_vars_ + row_var) * n_offsets_ + (d + max_offset_)].
     // Boundary columns: boundary_[j][i - j + mu_] over the band.

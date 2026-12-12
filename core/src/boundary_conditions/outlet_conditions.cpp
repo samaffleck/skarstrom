@@ -10,43 +10,6 @@
 
 namespace adsim {
 
-  void OutletConditions::Clear() {
-    u_.clear();
-    T_.clear();
-    P_.clear();
-    t_.clear();
-    yi_.clear();
-  }
-
-  void OutletConditions::LogOutletConditions(double u,
-    double T, double P, double t,
-    const std::unordered_map<std::string, double>& yi) {
-    u_.emplace_back(u);
-    T_.emplace_back(T);
-    P_.emplace_back(P);
-    t_.emplace_back(t);
-
-    for (const auto& [component, value] : yi) {
-      yi_[component].emplace_back(value);
-    }
-  }
-
-  double OutletConditions::GetP(double time) const {
-    return InterpolateTimeSeries(t_, P_, time);
-  }
-
-  double OutletConditions::GetT(double time) const {
-    return InterpolateTimeSeries(t_, T_, time);
-  }
-
-  double OutletConditions::GetU(double time) const {
-    return InterpolateTimeSeries(t_, u_, time);
-  }
-
-  double OutletConditions::GetYi(double time, const std::string& component) const {
-    return InterpolateTimeSeries(t_, yi_.at(component), time);
-  }
-
   double InterpolateTimeSeries(const std::vector<double>& times, const std::vector<double>& values, double time) {
     if (times.size() != values.size()) {
       throw std::runtime_error("Mismatched time and value vector sizes.");
