@@ -222,7 +222,7 @@ namespace adsim {
       const auto& sim_log = log.GetSimulationLog();
       const auto it = sim_log.find(cycle);
       if (it == sim_log.end()) return;
-      const auto& dv = data.state.domain_vectors;
+      const auto& dv = log.GetDomain();  // the run's layout (fixed for the run)
       const std::vector<int>& cells = log.GetDomain().bed_cell_indices;
       const double max_holdup = holdup.max_holdup.Get();
       // Below the hold-up's absolute tolerance the bed is dry (round-off only).

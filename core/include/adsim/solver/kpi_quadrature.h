@@ -36,6 +36,10 @@ namespace adsim {
 
   class UserData;
   class Step;
+  class Simulation;
+  class RunLayout;
+  class AdsorbentDirectory;
+  struct DomainVectors;
 
   // Reference temperature of the energy closure's enthalpies and stored
   // energies [K]. Any fixed value gives the same cycle closure once the moles
@@ -78,12 +82,23 @@ namespace adsim {
     // with at least one mechanism; adsorbents by ID, targets sorted,
     // mechanisms in stored order). The state must be initialised (cell count).
     static DegradationQuadratureLayout For(const UserData& user_data);
+    // The same after a run, from the last run's layout (Simulation::RunModel)
+    // instead of the deck's state: the mechanisms are the deck's, the cells
+    // and their packing the run's. Gives what For(sim.Data()) gives after a
+    // run of an unchanged deck; empty without a run.
+    static DegradationQuadratureLayout For(const Simulation& sim);
+    // The block for the mechanisms of `adsorbents` over the cells of `domain`
+    // (n_cells cells, ghosts included). Both overloads above call this.
+    static DegradationQuadratureLayout For(const AdsorbentDirectory& adsorbents, const DomainVectors& domain,
+                                           int n_cells);
   };
 
   // Solid mass of adsorbent `adsorbent` in each cell of the column [kg]
   // (V rho_b,k of the cell's entry; 0 in ghost and void cells and where the
   // adsorbent is absent), from the state's domain vectors.
   std::vector<double> DegradationCellMasses(const UserData& user_data, std::size_t adsorbent);
+  // The same from the last run's layout (Simulation::RunModel); empty when it is.
+  std::vector<double> DegradationCellMasses(const RunLayout& run, std::size_t adsorbent);
 
   struct KpiQuadratureLayout {
     int n_components = 0;

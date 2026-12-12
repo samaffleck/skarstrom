@@ -802,6 +802,13 @@ namespace adsim {
 
   bool Simulation::HasResults() const { return !Log().GetSimulationLog().empty(); }
 
+  RunLayout Simulation::RunModel() const {
+    // The equation log keeps a copy of the run's domain vectors from the
+    // start of the run (EquationLog::Initialise); without a solver it is the
+    // empty log, whose domain is empty.
+    return RunLayout(Log().GetDomain());
+  }
+
   const EquationLog& Simulation::Log() const {
     if (solver_) return solver_->GetLog();
     if (chunked_) return chunked_->GetLog();
@@ -1068,7 +1075,7 @@ namespace adsim {
 
   std::pair<std::size_t, std::string> Simulation::ResolveDegradationTarget(const std::string& adsorbent,
                                                                           const std::string& target) const {
-    const DegradationQuadratureLayout layout = DegradationQuadratureLayout::For(*data_);
+    const DegradationQuadratureLayout layout = DegradationQuadratureLayout::For(*this);
     if (layout.Empty())
       throw std::invalid_argument("degradation_rate: no adsorbent in the bed has degradation mechanisms");
     const bool by_id = !adsorbent.empty();
@@ -1108,7 +1115,7 @@ namespace adsim {
     }
     const Adsorbent& ads = data_->adsorbent_directory.Get(adsorbent);
     const AdsorptionSource& src = ads.adsorption_source_;
-    const std::vector<double> mass = DegradationCellMasses(*data_, adsorbent);
+    const std::vector<double> mass = DegradationCellMasses(RunModel(), adsorbent);
 
     VariableLogEntry out;
     out.cycle_index = cycle;
@@ -1148,7 +1155,7 @@ namespace adsim {
     DegradationCycleResult result;
     const int c = ResolveCycle(cycle);
     result.cycle = c;
-    const DegradationQuadratureLayout layout = DegradationQuadratureLayout::For(*data_);
+    const DegradationQuadratureLayout layout = DegradationQuadratureLayout::For(*this);
     if (layout.Empty()) return result;
     const int n_steps = static_cast<int>(data_->cycle.step_list_.size());
     const int N = layout.n_cells;
@@ -1178,7 +1185,7 @@ namespace adsim {
       const Adsorbent& ads = data_->adsorbent_directory.Get(tb.adsorbent);
       t.activity.assign(N, 0.0);
       for (int n = 0; n < N; ++n) t.activity[n] = ads.adsorption_source_.Activity(tb.target, n);
-      t.solid_mass = DegradationCellMasses(*data_, tb.adsorbent);
+      t.solid_mass = DegradationCellMasses(RunModel(), tb.adsorbent);
       t.solid_mass.resize(N, 0.0);
       double total_mass = 0.0;
       for (double m : t.solid_mass) total_mass += m;

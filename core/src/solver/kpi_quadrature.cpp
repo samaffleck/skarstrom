@@ -15,21 +15,34 @@
 #include "adsim/objects/degradation.h"
 #include "adsim/objects/liquid_properties.h"
 #include "adsim/objects/user_data.h"
+#include "adsim/simulation.h"
+#include "adsim/solver/run_layout.h"
 #include "adsim/boundary_conditions/step.h"
 
 namespace adsim {
 
   DegradationQuadratureLayout DegradationQuadratureLayout::For(const UserData& user_data) {
+    return For(user_data.adsorbent_directory, user_data.state.domain_vectors,
+               static_cast<int>(user_data.state.pressure.var.size()));
+  }
+
+  DegradationQuadratureLayout DegradationQuadratureLayout::For(const Simulation& sim) {
+    const RunLayout run = sim.RunModel();
+    return For(sim.Data().adsorbent_directory, run.Domain(), run.NumberOfCells());
+  }
+
+  DegradationQuadratureLayout DegradationQuadratureLayout::For(const AdsorbentDirectory& adsorbents,
+                                                               const DomainVectors& domain, int n_cells) {
     DegradationQuadratureLayout layout;
-    const auto& all = user_data.adsorbent_directory.GetAll();
+    const auto& all = adsorbents.GetAll();
     // Adsorbents with mechanisms, by ID (GetAll is unordered).
     std::vector<std::size_t> ids;
     for (const auto& [id, ads] : all)
       if (!ads.degradation_.mechanisms_.empty()) ids.push_back(id);
     if (ids.empty()) return layout;
     std::sort(ids.begin(), ids.end());
-    const auto& cells = user_data.state.domain_vectors.cell_adsorbents;
-    layout.n_cells = static_cast<int>(user_data.state.pressure.var.size());
+    const auto& cells = domain.cell_adsorbents;
+    layout.n_cells = n_cells;
     int offset = 0;
     std::vector<std::size_t> packed;
     for (std::size_t id : ids) {
@@ -57,16 +70,25 @@ namespace adsim {
     return layout;
   }
 
-  std::vector<double> DegradationCellMasses(const UserData& user_data, std::size_t adsorbent) {
-    const auto& dv = user_data.state.domain_vectors;
-    const int N = static_cast<int>(user_data.state.pressure.var.size());
-    std::vector<double> mass(std::max(N, 0), 0.0);
-    for (int n = 1; n < N - 1; ++n) {
-      if (n >= static_cast<int>(dv.cell_adsorbents.size()) || dv.IsVoidCell(n)) continue;
-      for (const auto& ca : dv.cell_adsorbents[n])
-        if (ca.id == adsorbent) mass[n] += dv.volume[n] * ca.bulk_density;
+  namespace {
+    std::vector<double> CellMasses(const DomainVectors& dv, int N, std::size_t adsorbent) {
+      std::vector<double> mass(std::max(N, 0), 0.0);
+      for (int n = 1; n < N - 1; ++n) {
+        if (n >= static_cast<int>(dv.cell_adsorbents.size()) || dv.IsVoidCell(n)) continue;
+        for (const auto& ca : dv.cell_adsorbents[n])
+          if (ca.id == adsorbent) mass[n] += dv.volume[n] * ca.bulk_density;
+      }
+      return mass;
     }
-    return mass;
+  }  // namespace
+
+  std::vector<double> DegradationCellMasses(const UserData& user_data, std::size_t adsorbent) {
+    return CellMasses(user_data.state.domain_vectors, static_cast<int>(user_data.state.pressure.var.size()),
+                      adsorbent);
+  }
+
+  std::vector<double> DegradationCellMasses(const RunLayout& run, std::size_t adsorbent) {
+    return CellMasses(run.Domain(), run.NumberOfCells(), adsorbent);
   }
 
   KpiQuadratureLayout KpiQuadratureLayout::For(const UserData& user_data) {
