@@ -1,0 +1,2 @@
+### Fixed — Jacobian accuracy and Newton failures (docs)
+- `docs/numerics.md`, "The linear solver and the Jacobian": a new subsection records a measurement on seven example decks. A centred difference-quotient Jacobian (truncation error of order h² instead of h) changes the Newton convergence failures by −5.6 % to +2.3 % and does not reduce the wall time. The failures come from the lagged iteration matrix and step-size changes, not from the quotient's error.

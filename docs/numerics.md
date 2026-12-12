@@ -134,6 +134,31 @@ How the Coloured mode stays safe:
 
 The benchmark output of `bench_solver` reports the number of colours, audits and pattern misses for each deck.
 
+#### Does a more accurate Jacobian reduce Newton failures?
+
+The difference-quotient Jacobian has a truncation error of order $h$, about $10^{-6}$ relative with the increments the error weights give. To find out whether this error causes Newton convergence failures, the seven decks below were run with the Coloured Jacobian and with a centred variant of it. The centred variant used the same colour groups and increments, but every Jacobian (coloured, learning, audit and after-failure evaluations) was the centred quotient $(F(\mathbf{y} + h) - F(\mathbf{y} - h)) / 2h$. It costs two residual evaluations per group, and its truncation error is of order $h^2$. The variant was an experiment and is not part of the engine.
+
+The measurements used `bench_solver` (Release, GCC 13 `-O3`) on a shared 4-core machine. There was one run per deck; for Casas, the wall time is the median of 5 runs. The counters are exact, and the wall times are noisy. The net wall time is the centred run's wall time less its extra residual evaluations (one per group) at the run's mean cost per evaluation.
+
+| Deck | Jacobian | Steps | Jacobians | Newton conv. failures | Residual evaluations (of which Jacobian) | Wall [s] | Net wall [s] |
+|---|---|---|---|---|---|---|---|
+| `Casas2012_Fig4_50_50_15bar_25C` | Coloured | 4,170 | 114 | 63 | 23,080 (4,406) | 4.06 | 4.06 |
+| | Centred | 4,143 | 113 | 62 | 26,108 (8,478) | 4.24 | 3.87 |
+| `Illustrative_TSA_13X` | Coloured | 46,970 | 4,697 | 529 | 262,842 (115,411) | 6.06 | 6.06 |
+| | Centred | 47,014 | 4,748 | 510 | 380,348 (232,196) | 7.85 | 6.55 |
+| `Haghpanah2013_Fig5Benchmark` | Coloured | 170,687 | 17,220 | 1,725 | 757,391 (401,766) | 10.12 | 10.12 |
+| | Centred | 170,293 | 17,245 | 1,712 | 1,157,993 (803,520) | 12.55 | 10.33 |
+| `Nguyen2023_Exp_I` | Coloured | 100,301 | 6,400 | 615 | 541,839 (155,600) | 31.56 | 31.56 |
+| | Centred | 100,614 | 6,358 | 629 | 698,808 (309,016) | 36.36 | 32.34 |
+| `Illustrative_Humid_DAC_TVSA` | Coloured | 31,130 | 3,293 | 252 | 155,138 (93,979) | 4.22 | 4.22 |
+| | Centred | 31,158 | 3,259 | 238 | 246,961 (184,946) | 5.16 | 4.13 |
+| `Perez2019_A` | Coloured | 201,793 | 24,222 | 1,349 | 1,003,202 (577,314) | 66.31 | 66.31 |
+| | Centred | 201,945 | 23,972 | 1,379 | 1,573,313 (1,142,540) | 83.45 | 65.50 |
+| `Fernandez2015_LightOff` (reactions) | Coloured | 337 | 37 | 0 | 1,986 (1,497) | 0.11 | 0.11 |
+| | Centred | 337 | 37 | 0 | 3,254 (2,766) | 0.16 | 0.12 |
+
+The centred Jacobian changes the Newton convergence failures by −5.6 % to +2.3 %. It leaves the number of steps and Jacobians the same to within 1 %, and the net wall time changes by −5 % to +13 %, which is within the run-to-run noise. A Jacobian that is many orders of magnitude more accurate therefore does not reduce the Newton convergence failures. They come from the lagged iteration matrix of the modified Newton iteration (IDA reuses each Jacobian for many steps) and from step-size changes, not from the difference-quotient error. For the same reason, an exact (for example, automatically differentiated) Jacobian is not expected to reduce them.
+
 ### Cyclic steady state: detection and acceleration
 
 After the last step of every cycle the solver applies the deck's [cyclic steady state](cyclic-steady-state.md) rule (`CyclicSteadyState::CheckCSS`); if it holds, the run stops and the status becomes *Cyclic steady state reached at cycle n*. Each method has a single-cycle test (below), and the rule holds when that test has passed on **Consecutive cycles** cycles in a row (default 3) and at least **Minimum cycles** cycles have run. The check reads only the equation log, so the logs keep at least the cycles it needs.
