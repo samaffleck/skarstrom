@@ -108,8 +108,7 @@ namespace adsim {
       data.Initialise();
       Step& first = data.cycle.step_list_[0];
       data.state.SetCurrentStep(&first);
-      data.step_start_time_ = 0.0;
-      first.Initialise(data.state);
+      first.Initialise(data.state);  // each test's new SolverData starts its step at t = 0
     }
 
     // Integrates the live solver to t_end and loads its state into data.state.

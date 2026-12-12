@@ -10,15 +10,14 @@
 #include "adsim/objects/reactor.h"
 #include "adsim/objects/domain.h"
 #include "adsim/equations/equation.h"
-#include "adsim/equations/manufactured_sources.h"
 #include "adsim/objects/model_options.h"
+#include "adsim/solver/run_context.h"
 #include "adsim/solver/ida_settings.h"
 #include "adsim/solver/cycle.h"
 #include "adsim/solver/experimental_data.h"
 #include "adsim/solver/kpi_config.h"
 #include "adsim/solver/cost_estimator.h"
 #include "adsim/solver/emissions.h"
-#include "adsim/solver/solver_profile.h"
 #include "adsim/solver/sensitivity_study.h"
 #include "adsim/math/user_variables.h"
 #include "adsim/objects/component_migration.h"
@@ -205,37 +204,13 @@ namespace adsim {
     // block, written only when a factor is set.
     EmissionFactors       emissions;
     
-    // Time offset for boundary conditions (time relative to step start)
-    double step_start_time_ = 0.0;
-
     // Incremented on every load/deserialisation to invalidate cached references
     size_t load_generation_ = 0;
 
-    // Transient wall-clock profile of the current solve (not serialised).
-    SolverProfile profile_;
-
-    // Jacobian builder of the live integrator, if a custom one is installed
-    // (set by SolverData::Initialise, reset by SolverData::Free; not
-    // serialised).
-    BandedJacobian* jacobian_ = nullptr;
-
-    // Message of the first exception caught at the IDA residual boundary (see
-    // UpdateResiduals) since the last TakeResidualError(); empty if none. Not
-    // serialised. The solver appends it to its failure log.
-    std::string residual_error_;
-    std::string TakeResidualError() { return std::exchange(residual_error_, std::string{}); }
-
-    // Verification hook (method of manufactured solutions; not serialised,
-    // not reachable from a deck, Python or the web): source terms added to the
-    // residuals, empty by default. See adsim/equations/manufactured_sources.h.
-    ManufacturedSources manufactured_sources_;
     // Verification and test switches of this model (not serialised, not
     // reachable from a deck, Python or the web). See
     // adsim/objects/model_options.h.
     ModelOptions model_options_;
-    // Integrator time of the residual being evaluated (set by
-    // UpdateResiduals; read only by the manufactured sources).
-    double residual_time_ = 0.0;
 
   private: 
     friend class ::cereal::access;
@@ -294,14 +269,15 @@ namespace adsim {
   // SolverData::BindRunContext). It is called from SUNDIALS C code, which an exception
   // must never unwind through (that can terminate the process or leave IDA's
   // internal state corrupt), so every exception is caught here, its message is
-  // stored in UserData::residual_error_ for the solver log, and IDA gets an
+  // stored in the run's RunState::residual_error for the solver log, and IDA gets an
   // unrecoverable error code (-1): it then returns IDA_RES_FAIL /
   // IDA_FIRST_RES_FAIL and the run fails cleanly with that message.
   inline int UpdateResiduals(sunrealtype t, N_Vector y, N_Vector yp, N_Vector res, void* user_data) {
     RunContext& context = *static_cast<RunContext*>(user_data);
     UserData* udata = &context.Data();
-    auto record = [udata](const char* what) {
-      if (udata->residual_error_.empty()) udata->residual_error_ = what;
+    RunState& run = context.State();
+    auto record = [&run](const char* what) {
+      if (run.residual_error.empty()) run.residual_error = what;
     };
     try {
       sunrealtype* y_data = N_VGetArrayPointer(y);
@@ -309,17 +285,17 @@ namespace adsim {
       sunrealtype* res_data = N_VGetArrayPointer(res);
       auto& state = udata->state;
 
-      ProfileTimer timer(udata->profile_.enabled, udata->profile_.residual_ns);
-      ++udata->profile_.residual_calls;
+      ProfileTimer timer(run.profile.enabled, run.profile.residual_ns);
+      ++run.profile.residual_calls;
 
       // Update order matters!
       state.UnpackBanded(y_data, yp_data);
-      udata->residual_time_ = t;
+      run.residual_time = t;
 
       state.UpdateIndependentEquations(context);
       state.UpdateDifferentialEquations(context);
 
-      double t_relative = t - udata->step_start_time_;
+      double t_relative = t - run.step_start_time;
       state.UpdateBoundaryConditions(context, t_relative);
 
       state.PackResidualsBanded(res_data);

@@ -112,7 +112,7 @@ namespace adsim {
       double* ypd = N_VGetArrayPointer(yp);
       const double* r0d = N_VGetArrayPointer(r0);
       const double* r1d = N_VGetArrayPointer(r1);
-      const std::string residual_error = udata->residual_error_;
+      const std::string residual_error = context->State().residual_error;
 
       bool ok = UpdateResiduals(v.tt, y, yp, r0, context) == 0;
       std::vector<double> column(n);
@@ -154,14 +154,14 @@ namespace adsim {
           }
         }
       }
-      EXPECT_TRUE(ok) << "residual failed during the dense difference quotient: " << udata->residual_error_;
-      udata->residual_error_ = residual_error;
+      EXPECT_TRUE(ok) << "residual failed during the dense difference quotient: " << context->State().residual_error;
+      context->State().residual_error = residual_error;
       ++out.checks;
       if (coloured) ++out.coloured_checks;
 
       // Leave the state where IDA left it (its next residual call overwrites it anyway).
       if (ok) UpdateResiduals(v.tt, y, yp, r0, context);
-      udata->residual_error_ = residual_error;
+      context->State().residual_error = residual_error;
       N_VDestroy(y);
       N_VDestroy(yp);
       N_VDestroy(r0);
@@ -198,8 +198,8 @@ namespace adsim {
       int coloured_seen = 0;
       bool want_coloured = false;  // a sample point checked a band evaluation
       data.model_options_.SetJacobianObserverForTesting([&](const BandedJacobian::EvaluationView& v) {
-        if (v.context->Data().step_start_time_ != last_start || step_counter < 0) {
-          last_start = v.context->Data().step_start_time_;
+        if (v.context->State().step_start_time != last_start || step_counter < 0) {
+          last_start = v.context->State().step_start_time;
           ++step_counter;
           next_fraction = 0;
         }
@@ -220,7 +220,7 @@ namespace adsim {
         }
         if (n_steps == 0 || step_counter / n_steps != last_cycle) return;
         const double duration = durations[step_counter % n_steps];
-        const double t_rel = v.tt - v.context->Data().step_start_time_;
+        const double t_rel = v.tt - v.context->State().step_start_time;
         if (next_fraction >= kNumFractions || t_rel < fractions[next_fraction] * duration) return;
         while (next_fraction < kNumFractions && t_rel >= fractions[next_fraction] * duration) ++next_fraction;
         CompareWithDense(v, out);

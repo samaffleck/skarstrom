@@ -76,7 +76,7 @@ namespace adsim {
       first.ClearCycleSummary();
       data.Initialise();
       data.state.SetCurrentStep(&first);
-      data.step_start_time_ = 0.0;
+      sd.State().step_start_time = 0.0;
       first.Initialise(data.state);
       ASSERT_EQ(sd.Initialise(data, err), IDA_SUCCESS) << err;
       first.ClearOutletConditions();
@@ -257,7 +257,7 @@ namespace adsim {
     ASSERT_LT(std::abs(sd.GetLastStep()), 2e-6) << "the last step is not a short remainder";
 
     // Switch to the second step, as CoupledSolver::IntegrateStep does.
-    data.step_start_time_ = t;
+    sd.State().step_start_time = t;
     press.Initialise(data.state);
     const double t_final = t + kStepTime;
     ASSERT_EQ(sd.SetStopTime(t_final), IDA_SUCCESS);

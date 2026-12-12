@@ -118,7 +118,7 @@ namespace adsim {
   TEST_F(RunHealthTest, ComponentSourceBreaksTheMoleFractionSum) {
     // CO2 is removed from its own balance but not from the overall one: the mole
     // fractions no longer sum to 1.
-    data.manufactured_sources_.species["CarbonDioxide"] = [](double, double) { return kSumSource; };
+    data.model_options_.manufactured_sources.species["CarbonDioxide"] = [](double, double) { return kSumSource; };
     ConfigureCycle(2);
     CoupledSolver solver{ data };
     const auto messages = Run(solver);
@@ -139,7 +139,7 @@ namespace adsim {
   }
 
   TEST_F(RunHealthTest, SwitchedOffCheckIsNotReported) {
-    data.manufactured_sources_.species["CarbonDioxide"] = [](double, double) { return kSumSource; };
+    data.model_options_.manufactured_sources.species["CarbonDioxide"] = [](double, double) { return kSumSource; };
     data.settings.warnings_.mole_fraction_sum = false;
     ConfigureCycle(2);
     CoupledSolver solver{ data };
@@ -153,8 +153,8 @@ namespace adsim {
   TEST_F(RunHealthTest, LeakKeepsTheMassBalanceOpen) {
     // CO2 disappears at a constant rate from its own and the overall balance:
     // the composition stays consistent, but the cycle balance never closes.
-    data.manufactured_sources_.species["CarbonDioxide"] = [](double, double) { return -0.02; };
-    data.manufactured_sources_.total = [](double, double) { return -0.02; };
+    data.model_options_.manufactured_sources.species["CarbonDioxide"] = [](double, double) { return -0.02; };
+    data.model_options_.manufactured_sources.total = [](double, double) { return -0.02; };
     ConfigureCycle(12);
     CoupledSolver solver{ data };
     Run(solver);

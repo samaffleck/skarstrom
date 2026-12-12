@@ -127,7 +127,7 @@ namespace adsim {
     // is a linear ramp: it starts at the bed's boundary pressure when the step is
     // initialised (InitialiseStartValue) and reaches end_pressure at the end of
     // the step (InitialiseStepTime). The value is a function of the time relative
-    // to the step start, so it exercises step_start_time_.
+    // to the step start, so it exercises RunState::step_start_time.
     void UseLinearPressurisationRamp(UserData& data, double end_pressure) {
       Step& pressurise = data.cycle.GetStep("Pressurise");
       auto bc = std::make_unique<PressureBoundaryCondition>();
@@ -219,7 +219,7 @@ namespace adsim {
 
     // E-14: a CSS re-seed must be validated and committed with the first step's
     // time-varying boundary values evaluated at t_rel = 0. With a stale
-    // step_start_time_ (the start of the previous cycle's last step) the ramp is
+    // RunState::step_start_time (the start of the previous cycle's last step) the ramp is
     // evaluated past its end, so the consistent-IC solve pins the boundary to the
     // ramp's END value; the next cycle then starts its "ramp" at full pressure
     // (or the re-seed is rejected outright and acceleration never applies).

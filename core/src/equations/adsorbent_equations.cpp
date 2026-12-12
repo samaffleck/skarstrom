@@ -67,14 +67,16 @@ namespace adsim {
     double ua = 0.0;
     double T_m = 0.0;
   };
-  static inline InternalExchanger ActiveInternalExchanger(const UserData* udata) {
+  static inline InternalExchanger ActiveInternalExchanger(const RunContext& context) {
+    const UserData* udata = &context.Data();
+    const RunState& run = context.State();
     InternalExchanger x;
     const HeatingMedium* medium = ActiveHeatingMedium(udata->state);
     if (!medium) return x;
     const double ua = medium->ExchangerConductance();
     if (!(ua > 0.0)) return x;
     x.ua = ua;
-    x.T_m = medium->Temperature(udata->residual_time_ - udata->step_start_time_);
+    x.T_m = medium->Temperature(run.residual_time - run.step_start_time);
     return x;
   }
 
@@ -317,8 +319,8 @@ namespace adsim {
     // Manufactured momentum source [Pa/m] (verification hook; empty in a
     // run): -dP/dz = (mu/K) u + beta rho |u| u - S, i.e. S times the distance
     // between the two cell centres is added to the face's pressure drop.
-    const auto& mms_momentum = udata->manufactured_sources_.momentum;
-    const double t_mms = udata->residual_time_;
+    const auto& mms_momentum = udata->model_options_.manufactured_sources.momentum;
+    const double t_mms = context.State().residual_time;
     auto mms_face_drop = [&](int i) {
       return mms_momentum(domain_vectors.positions[i], t_mms) * 0.5 * (dx[i] + dx[i + 1]);
     };
@@ -438,7 +440,7 @@ namespace adsim {
     const auto& et = domain_vectors.et;
 
     // Manufactured overall-balance source [mol/(m3 s)] (verification hook).
-    const auto& mms_total = udata->manufactured_sources_.total;
+    const auto& mms_total = udata->model_options_.manufactured_sources.total;
     const std::vector<double>* S_tot = state.HasReactions() ? &state.reaction_total_source : nullptr;
     const std::vector<double>* S_film = CondensationSink(state);
 
@@ -485,7 +487,7 @@ namespace adsim {
       // The residual is the balance times dx / C (R T dx / P for a gas), as S above.
       if (mms_total)
         res_P[n] -= eos.SourceOverConcentration(
-          T[n], Pc, dx[n], mms_total(CellCentre(domain_vectors, n), udata->residual_time_));
+          T[n], Pc, dx[n], mms_total(CellCentre(domain_vectors, n), context.State().residual_time));
 
       // Net moles made by the reactions, S_tot = sum_i S_i [mol/(m3 s)]: a
       // mole-changing reaction drives the velocity field as adsorption does.
@@ -598,11 +600,11 @@ namespace adsim {
     const bool internal_energy = hoa_convention == HeatOfAdsorptionConvention::INTERNAL_ENERGY;
 
     // Manufactured energy source [W/m3] (verification hook).
-    const auto& mms_energy = udata->manufactured_sources_.energy;
+    const auto& mms_energy = udata->model_options_.manufactured_sources.energy;
     const std::vector<double>* Q_rxn = state.HasReactions() ? &state.reaction_heat.var : nullptr;
 
     // The step's internal heat exchanger (medium -> bed), in bed cells only.
-    const InternalExchanger exchanger = ActiveInternalExchanger(udata);
+    const InternalExchanger exchanger = ActiveInternalExchanger(context);
     const auto& is_void = state.domain_vectors.is_void_cell;
     // The liquid hold-up on the solid (or off).
     const HoldupEnergy holdup(state);
@@ -674,7 +676,7 @@ namespace adsim {
 
       // A volumetric source, as the heater's power.
       if (mms_energy)
-        res_T[i] -= dV[i] * mms_energy(CellCentre(state.domain_vectors, i), udata->residual_time_);
+        res_T[i] -= dV[i] * mms_energy(CellCentre(state.domain_vectors, i), context.State().residual_time);
 
       // Heat of reaction [W/m3] (0 in void cells; no energy balance when isothermal).
       if (Q_rxn)
@@ -749,7 +751,7 @@ namespace adsim {
     // its heat, the solid the rest (UpdateSolidTemperature), as for the wall:
     // eb in a packed bed, 0 in a structured layer, whose exchanger surface is
     // part of the channel walls. Bed cells only.
-    const InternalExchanger exchanger = ActiveInternalExchanger(udata);
+    const InternalExchanger exchanger = ActiveInternalExchanger(context);
     const auto& is_void = state.domain_vectors.is_void_cell;
 
     for (int i = 1; i < N - 1; ++i) {
@@ -862,7 +864,7 @@ namespace adsim {
     // Solid share (1 - wall_gas_share: 1 - eb packed, 1 structured) of the
     // step's internal heat exchanger; the gas takes the rest in
     // UpdateFluidTemperature.
-    const InternalExchanger exchanger = ActiveInternalExchanger(udata);
+    const InternalExchanger exchanger = ActiveInternalExchanger(context);
     const std::vector<double>* Q_rxn = state.HasReactions() ? &state.reaction_heat.var : nullptr;
 
     const auto& is_void = state.domain_vectors.is_void_cell;
@@ -1004,7 +1006,7 @@ namespace adsim {
     // UpdateExternalHeatTransferCoefficient).
     double Tamb = bed.ambient_temperature_;
     if (const HeatingMedium* medium = ActiveHeatingMedium(state)) {
-      Tamb = medium->Temperature(udata->residual_time_ - udata->step_start_time_);
+      Tamb = medium->Temperature(context.State().residual_time - context.State().step_start_time);
     }
 
     // The wall liquid film (Equations::HasWallFilm), or off.
@@ -1251,7 +1253,7 @@ namespace adsim {
     }
 
     // Manufactured rate source [mol/(kg s)] (verification hook).
-    const auto* mms_loading = SourceOf(udata->manufactured_sources_.loading, component);
+    const auto* mms_loading = SourceOf(udata->model_options_.manufactured_sources.loading, component);
 
     // Reaction source of the loading, R [mol/(kg s)] (UpdateReactions), when a
     // reaction of this solid names the adsorbed species. A reaction-only pair
@@ -1300,7 +1302,7 @@ namespace adsim {
       if (R_rxn)
         res_qi[i] -= dx[i] * (*R_rxn)[i];
       if (mms_loading)
-        res_qi[i] -= dx[i] * (*mms_loading)(CellCentre(domain, i), udata->residual_time_);
+        res_qi[i] -= dx[i] * (*mms_loading)(CellCentre(domain, i), context.State().residual_time);
     }
 
     // Ghost cells mirror the first/last *bed* cell.
@@ -1458,7 +1460,7 @@ namespace adsim {
     };
 
     // Manufactured component-balance source [mol/(m3 s)] (verification hook).
-    const auto* mms_species = SourceOf(udata->manufactured_sources_.species, component);
+    const auto* mms_species = SourceOf(udata->model_options_.manufactured_sources.species, component);
 
     // Reaction source of this component (null without reactions).
     const std::vector<double>* S_rxn = state.HasReactions() ? &state.component_reaction_source.at(component).var : nullptr;
@@ -1579,7 +1581,7 @@ namespace adsim {
       // adsorption source above.
       if (mms_species)
         res_yi[n] += eos.SourceOverConcentration(
-          Tc, Pc, dx[n], (*mms_species)(CellCentre(domain_vectors, n), udata->residual_time_));
+          Tc, Pc, dx[n], (*mms_species)(CellCentre(domain_vectors, n), context.State().residual_time));
 
       // Reaction source S_i [mol/(m3 s)] (UpdateReactions), the same scaling.
       if (S_rxn)

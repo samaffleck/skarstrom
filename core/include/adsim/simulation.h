@@ -96,6 +96,10 @@ namespace adsim {
     // the Run call. nullptr: the warm-start state if set, else the initial
     // conditions.
     const CycleState* initial_state = nullptr;
+    // Collect the wall-clock profile of a blocking run (solver_profile.h;
+    // Simulation::LastProfile). Off: every timer is a no-op. It does not
+    // change the results.
+    bool profile = false;
   };
 
   struct SolverMessage {
@@ -422,6 +426,9 @@ namespace adsim {
     // Jacobian statistics bench_solver prints.
     CoupledSolverChuncked* ChunkedSolver() { return chunked_.get(); }
     CoupledSolver* BlockingSolver() { return solver_.get(); }
+    // Wall-clock profile of the last blocking run (RunOptions::profile); all
+    // zero when it was off or there was no blocking run.
+    SolverProfile LastProfile() const;
 
     // ---- results --------------------------------------------------------------
     bool HasResults() const;

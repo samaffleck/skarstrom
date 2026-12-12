@@ -176,8 +176,8 @@ namespace adsim {
     Build(16);
     const double C = 1.0 / kV0;
     const double leak = -0.05 * kU * C * FeedX() / kLength;
-    data.manufactured_sources_.species[kSolute] = [leak](double, double) { return leak; };
-    data.manufactured_sources_.total = [leak](double, double) { return leak; };
+    data.model_options_.manufactured_sources.species[kSolute] = [leak](double, double) { return leak; };
+    data.model_options_.manufactured_sources.total = [leak](double, double) { return leak; };
     CoupledSolver solver{ data };
     Run(solver);
     const RunHealthReport& report = solver.GetRunHealth();

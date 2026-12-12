@@ -472,9 +472,6 @@ namespace adsim {
       state.UpdateDiagnosticEquations(context);
       state.SetAdsorbedPhaseInitialConditions();
     }
-
-    // Initialize step start time to 0 for first step
-    step_start_time_ = 0.0;
   }
 
   void UserData::RemoveAdsorbent(AdsorbentID id) {

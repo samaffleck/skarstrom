@@ -48,6 +48,9 @@ namespace adsim {
   // a closed top. Tests overwrite the inlet compositions.
   class BCComponentBackfillTest : public UserDataTest {
   protected:
+    // The residual error the run left in its run state (Run).
+    std::string residual_error_left;
+
     void SetUp() override {
       UserDataTest::SetUp();
 
@@ -109,7 +112,9 @@ namespace adsim {
     int Run(std::string& log) {
       CoupledSolver solver{data};
       solver.SetMessageCallback([&log](LogLevel, const std::string& msg) { log += msg + "\n"; });
-      return solver.IntegrateCycle(data.cycle);
+      const int flag = solver.IntegrateCycle(data.cycle);
+      residual_error_left = solver.GetRunState().residual_error;
+      return flag;
     }
   };
 
@@ -213,7 +218,7 @@ namespace adsim {
     EXPECT_NO_THROW(flag = Run(log));
     EXPECT_LT(flag, 0) << log;
     EXPECT_NE(log.find("Residual evaluation threw: injected residual failure"), std::string::npos) << log;
-    EXPECT_TRUE(data.residual_error_.empty()) << "message should be consumed by the failure log";
+    EXPECT_TRUE(residual_error_left.empty()) << "message should be consumed by the failure log";
   }
 
   // Same, but the residual throws during the consistent-IC solve.

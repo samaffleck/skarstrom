@@ -466,10 +466,10 @@ namespace adsim {
       // or fail the step, so the run is exactly the Coloured run.
       if (retval == 0 && mode_ == JacobianMode::ColouredCheck) {
         SUNMatZero(check_matrix_);
-        const std::string residual_error = context.Data().residual_error_;
+        const std::string residual_error = context.State().residual_error;
         if (EvaluateGroups(band_groups_, Pass::Check, tt, c_j, yy, yp, rr, check_matrix_, context,
                            tmp1, tmp2, tmp3) != 0) {
-          context.Data().residual_error_ = residual_error;
+          context.State().residual_error = residual_error;
           return retval;
         }
         for (sunindextype j = 0; j < n_; ++j) {
@@ -734,7 +734,7 @@ namespace adsim {
     }
     // Leave the state (and its independent fields) at the real initial point.
     try { UpdateResiduals(0.0, y, yp, rtemp, &context); } catch (...) {}
-    context.Data().residual_error_.clear();
+    context.State().residual_error.clear();
     for (N_Vector v : { vs, vps, r0, ytemp, yptemp, rtemp }) N_VDestroy(v);
     if (!any) return false;
     mu = mu_meas;
@@ -746,7 +746,7 @@ namespace adsim {
                        N_Vector rr, SUNMatrix Jac, void* user_data,
                        N_Vector tmp1, N_Vector tmp2, N_Vector tmp3) {
     auto& context = *static_cast<RunContext*>(user_data);
-    return context.Data().jacobian_->Evaluate(tt, c_j, yy, yp, rr, Jac, context, tmp1, tmp2, tmp3);
+    return context.State().jacobian->Evaluate(tt, c_j, yy, yp, rr, Jac, context, tmp1, tmp2, tmp3);
   }
 
 } // end adsim namespace

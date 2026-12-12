@@ -15,7 +15,7 @@
 // continuous equations of the documented model (docs/mass-balance.md,
 // docs/momentum-balance.md, docs/kinetic-models.md); what does not vanish is
 // a source, which the test hands to the solver through the verification hook
-// UserData::manufactured_sources_ (adsim/equations/manufactured_sources.h).
+// ModelOptions::manufactured_sources (adsim/equations/manufactured_sources.h).
 // The chosen fields are then the exact solution of the continuous problem,
 // and the difference between them and the discrete solution is the
 // discretisation error alone. A wrong coefficient anywhere (a missing eb, a
@@ -415,7 +415,7 @@ namespace adsim {
       data.settings.advection_scheme_ = scheme;
 
       // The verification hook: the manufactured sources (copies of m).
-      auto& src = data.manufactured_sources_;
+      auto& src = data.model_options_.manufactured_sources;
       src.total = [m](double z, double t) { return SourceTotal(m, z, t); };
       src.species["Oxygen"] = [m](double z, double t) { return SourceA(m, z, t); };
       src.species["Nitrogen"] = [m](double z, double t) { return SourceB(m, z, t); };
@@ -612,10 +612,10 @@ namespace adsim {
     auto run = [&](bool zero_hook) {
       UserData data;
       BuildDeck(data, m, 20, AdvectionScheme::Upwind);
-      data.manufactured_sources_ = ManufacturedSources{};
+      data.model_options_.manufactured_sources = ManufacturedSources{};
       if (zero_hook) {
         auto zero = [](double, double) { return 0.0; };
-        auto& src = data.manufactured_sources_;
+        auto& src = data.model_options_.manufactured_sources;
         src.total = zero;
         src.species["Oxygen"] = zero;
         src.species["Nitrogen"] = zero;
@@ -624,7 +624,7 @@ namespace adsim {
         src.energy = zero;
         EXPECT_TRUE(src.Any());
       } else {
-        EXPECT_FALSE(data.manufactured_sources_.Any());
+        EXPECT_FALSE(data.model_options_.manufactured_sources.Any());
       }
       std::string err;
       EXPECT_TRUE(data.PerformChecks(err)) << err;

@@ -8,6 +8,7 @@
 
 // AdSim includes
 #include "adsim/equations/adsorbent_equations.h"  // DispersionClosure
+#include "adsim/equations/manufactured_sources.h"
 
 // STL includes
 #include <functional>
@@ -36,6 +37,11 @@ namespace adsim {
     // (BandedJacobian::EvaluationView); empty: none. The integrator copies it
     // into its BandedJacobian.
     std::function<void(const JacobianEvaluationView&)> jacobian_observer;
+
+    // Verification hook (method of manufactured solutions): source terms
+    // added to the residuals, empty by default. See
+    // adsim/equations/manufactured_sources.h.
+    ManufacturedSources manufactured_sources;
 
     // TESTING ONLY. Setters for the fields above.
     void SetDispersionClosureForTesting(DispersionClosure closure) { dispersion_closure = closure; }
