@@ -198,7 +198,7 @@ On the decks of the [long-reference verification](#verification-against-a-long-r
 | `Nguyen2023_Exp_VI` | 79 | 0.90 | 7.5 | 7.4 |
 | `Vysyaraju2024_PSA_exp1` | 72 | — | not estimated (not a monotone decay) | 5.7 |
 | `Ward2024` | 153 | 0.959 | 21 | 21 |
-| `FiveStepProductPurge` (per-component rule) | 94 | 0.92 | 9.5 | 9.2 |
+| `FiveStepProductPurge` (End-of-cycle state; the deck has no CSS method) | 94 | 0.92 | 9.5 | 9.2 |
 
 On these decks the estimate matches the measured distance to within a few per cent, though the reference also counts the pressure. The slow-tier test `CSSDistanceDecks.Perez2019EReportsTheRemainingDistance` checks the `Perez2019_E` figure.
 
@@ -267,28 +267,28 @@ On the shipped decks, with their own grid, start and CSS rule (cycle equivalents
 
 | Deck | Method | CSS stop | Cycle equivalents | Newton steps (Krylov vectors) | c state | c KPIs |
 |---|---|---|---|---|---|---|
-| Perez 2019 A | none | 47 | 47 | | 4.4 | 1.5 |
+| Perez 2019 A | none | 53 | 53 | | 4.0 | 1.4 |
 | | Anderson | 34 | 34 | | | |
-| | Newton–Krylov | 7 | 34 | 3 (7, 14, 1) | 0.49 | 0.24 |
-| Perez 2019 E | none | 163 | 163 | | 27 | 2.6 |
+| | Newton–Krylov | 7 | 40 | 3 (9, 10, 9) | 0.38 | 0.21 |
+| Perez 2019 E | none | 166 | 166 | | 27 | 2.3 |
 | | Anderson | 39 | 39 | | | |
-| | Newton–Krylov | 13 | 47 | 5 (3, 5, 6, 10, 3) | 6.8 | 0.88 |
+| | Newton–Krylov | 10 | 46 | 5 (3, 4, 6, 8, 8) | 5.8 | 0.25 |
 | Nguyen 2023 X | none | 913 | 913 | | | |
 | | Anderson | 190 | 190 | | | |
-| | Newton–Krylov | 14 | 94 | 6 + 2, in two solves | — | — |
+| | Newton–Krylov | 13 | 94 | 6 + 2, in two solves | — | — |
 | Haghpanah 2013 Fig. 5 | none | 96 | 96 | | | |
 | | Newton–Krylov | 16 | 40 | 3 (2, 11, 7) | | |
 
-The CSS stop is the cycle at which the stopping rule fired (counted from 1). The Anderson stops are those of `CSSAndersonDecks` (`core/test/integration/test_css_anderson_decks.cpp`) on the current decks. Before the start rule and the cap, Nguyen 2023 X took 129 cycle equivalents (two solves of 62 and 53 extra cycles) and Haghpanah 2013 Fig. 5 took 97 (two solves, after cycles 4 and 10, of 39 and 44), one more than no acceleration.
-The reference of Perez 2019 A drifts by 0.002 ε, that of Perez 2019 E by 0.12 ε. Nguyen 2023 X has no feasible plain reference: its slowest Floquet multiplier is about 0.998, so a plain run still drifts after a thousand cycles. Instead, 50 plain cycles continued from the Newton–Krylov end state move it by 0.52 ε (Perez 2019 A: 0.49 ε, Perez 2019 E: 6.6 ε). The cap ends the first solve on Nguyen 2023 X at ‖F‖ = 1.0×10⁻⁴ (Krylov vectors 3, 4, 6, 7, 10, 3). The second, after five Anderson cycles, runs at reltol 10⁻⁸ and takes ‖F‖ from 1.4×10⁻⁴ to 7.4×10⁻⁷ (Krylov vectors 12, 25) before the cap ends it too. If a capped solve did not tighten the next one, that solve would stop at ‖F‖ = 6×10⁻⁶ at the deck's reltol, and 50 plain cycles would move its end state by 10 ε; with a cap of 30, by 40 ε.
+The CSS stop is the cycle at which the stopping rule fired, as the run reports it. The none and Newton–Krylov rows of Perez 2019 A and E and the Newton–Krylov row of Nguyen 2023 X were measured on 2026-12-12 by `NewtonKrylovCSSReference` (`core/test/integration/test_newton_krylov_css.cpp`) on the shipped grids (`ADSIM_CSS_CELL_FRACTION=1`), with End-of-cycle state and the rule that a cycle whose state change rises does not pass. In the slow tier that test runs Perez 2019 A and Nguyen 2023 X at half their cells; HALFGRID_NOTE3 The other rows are earlier measurements. The Anderson stops are those of `CSSAndersonDecks` (`core/test/integration/test_css_anderson_decks.cpp`) on the current decks. Before the start rule and the cap, Nguyen 2023 X took 129 cycle equivalents (two solves of 62 and 53 extra cycles) and Haghpanah 2013 Fig. 5 took 97 (two solves, after cycles 4 and 10, of 39 and 44), one more than no acceleration.
+The reference of Perez 2019 A drifts by 0.003 ε, that of Perez 2019 E by 0.10 ε. Nguyen 2023 X has no feasible plain reference: its slowest Floquet multiplier is about 0.998, so a plain run still drifts after a thousand cycles. Instead, 50 plain cycles continued from the Newton–Krylov end state move it by 0.52 ε (Perez 2019 A: 0.38 ε, Perez 2019 E: 5.4 ε). The cap ends the first solve on Nguyen 2023 X at ‖F‖ = 1.0×10⁻⁴ (Krylov vectors 3, 4, 6, 7, 10, 3). The second, after five Anderson cycles, runs at reltol 10⁻⁸ and takes ‖F‖ from 1.4×10⁻⁴ to 7.4×10⁻⁷ (Krylov vectors 12, 25) before the cap ends it too. If a capped solve did not tighten the next one, that solve would stop at ‖F‖ = 6×10⁻⁶ at the deck's reltol, and 50 plain cycles would move its end state by 10 ε; with a cap of 30, by 40 ε.
 
 **What the measurements show.**
 
-- **The finite-difference increment.** At the deck's own reltol (10⁻⁶), J·v to about 10⁻³ is enough on both Perez decks: the first solve converges, at a dominant multiplier of about 0.9 on Perez 2019 E. It is not enough on Nguyen 2023 X. A slow mode of multiplier μ puts an eigenvalue 1 − μ = 0.002 in I − J, as small as the error of J·v. The Newton direction along that mode is then wrong, and the steps stop reducing ‖F‖. With every solve at the deck's reltol, Nguyen 2023 X took 299 cycle equivalents, against 190 for Anderson. Running the solve's cycles at reltol/100 from the start costs time on the fast decks (Perez 2019 A, before its gas-holdup change: 39 s instead of 28 s, for one cycle equivalent more; Perez 2019 E: 51 instead of 65 cycle equivalents but the same 22 s; Nguyen 2023 X: 152 cycle equivalents, 56 s instead of 81 s). Hence the rule above: tighten only after a solve fails.
-- **Krylov vectors per Newton step.** One to fourteen on the Perez decks, about as many as there are slow modes, as the Floquet argument predicts. The last steps of a solve need more: near the noise floor GMRES has to resolve the slow mode itself. The slow mode of Nguyen 2023 X needs up to 30, the limit per step.
-- **Cost from cold.** 34 to 47 cycle equivalents on the Perez decks, 40 on Haghpanah 2013 Fig. 5 and 94 on Nguyen 2023 X: fewer than no acceleration on every deck, about Anderson's cost on the two Perez decks, and half of it on Nguyen 2023 X. The run stops at cycle 7 to 16, and the solves' extra cycles are most of the cost. The start rule and the cap were chosen on these decks: a start threshold of 0.01 or 0.003 delays the Haghpanah solve to cycle 22 or 24 for 44 or 45 cycle equivalents; a cap of 50 cost Nguyen 2023 X 111.
+- **The finite-difference increment.** At the deck's own reltol (10⁻⁶), J·v to about 10⁻³ is enough on both Perez decks: the first solve converges, at a dominant multiplier of about 0.97 on Perez 2019 E. It is not enough on Nguyen 2023 X. A slow mode of multiplier μ puts an eigenvalue 1 − μ = 0.002 in I − J, as small as the error of J·v. The Newton direction along that mode is then wrong, and the steps stop reducing ‖F‖. With every solve at the deck's reltol, Nguyen 2023 X took 299 cycle equivalents, against 190 for Anderson. Running the solve's cycles at reltol/100 from the start costs time on the fast decks (Perez 2019 A, before its gas-holdup change: 39 s instead of 28 s, for one cycle equivalent more; Perez 2019 E: 51 instead of 65 cycle equivalents but the same 22 s; Nguyen 2023 X: 152 cycle equivalents, 56 s instead of 81 s). Hence the rule above: tighten only after a solve fails.
+- **Krylov vectors per Newton step.** Three to ten on the Perez decks, about as many as there are slow modes, as the Floquet argument predicts. The last steps of a solve need more: near the noise floor GMRES has to resolve the slow mode itself. The slow mode of Nguyen 2023 X needs up to 30, the limit per step.
+- **Cost from cold.** 40 to 46 cycle equivalents on the Perez decks, 40 on Haghpanah 2013 Fig. 5 and 94 on Nguyen 2023 X: fewer than no acceleration on every deck, a few cycles more than Anderson's on the two Perez decks, and half of Anderson's on Nguyen 2023 X. The run stops at cycle 7 to 16, and the solves' extra cycles are most of the cost. The start rule and the cap were chosen on these decks: a start threshold of 0.01 or 0.003 delays the Haghpanah solve to cycle 22 or 24 for 44 or 45 cycle equivalents; a cap of 50 cost Nguyen 2023 X 111.
 - **The cap and the tighter tolerance.** A solve that the cap ends counts as not converged, so the next one runs its cycles at reltol/100. On Nguyen 2023 X the first solve hits the cap at ‖F‖ = 10⁻⁴, and the tighter second solve is what leaves the end state 0.5 ε from its fixed point.
-- **The main gain is the end state.** A solve stops at a residual r, which leaves about r/(1 − μ) to go along the slowest mode. On Perez 2019 A that is 0.5 ε from the reference, against 4.4 ε for the plain stop; on Perez 2019 E 6.8 ε, against 27 ε. The remaining distance shrinks with the solve's tolerance, that is with `settings.reltol`.
+- **The main gain is the end state.** A solve stops at a residual r, which leaves about r/(1 − μ) to go along the slowest mode. On Perez 2019 A that is 0.4 ε from the reference, against 4.0 ε for the plain stop; on Perez 2019 E 5.8 ε, against 27 ε. The remaining distance shrinks with the solve's tolerance, that is with `settings.reltol`.
 - **Below the noise floor.** For a deeper CSS, tighten `settings.reltol`: the solve's tolerance follows it. On Perez 2019 A (20 cells) at reltol 10⁻¹², one solve takes ‖F‖ from 5.0×10⁻³ through 5.0×10⁻⁴, 3.2×10⁻⁵, 1.7×10⁻⁶ and 1.8×10⁻⁸ to 6.0×10⁻⁹ (contraction factors 0.10, 0.064, 0.053, 0.011 down to the floor: superlinear, as inexact Newton should be), in 57 extra cycles (that test lifts the cycle cap, which would end the solve at 40). Below about 10⁻⁸ the integrator's absolute tolerances (10⁻⁸ mol/kg on the loadings, 10⁻⁴ K on the temperatures), which reltol does not change, set the floor: the solve stalls at 1.2×10⁻⁸ at reltol 10⁻¹⁰.
 - **Warm starts.** Started from the CSS of a neighbouring design (feed step 5 % longer, coarse Perez 2019 A), the first solve needs two Newton steps (‖F‖ 1.8×10⁻⁴ → 2.4×10⁻⁵ → 7.9×10⁻⁶) and 15 extra cycles. This is the situation of the [warm-started optimiser](#warm-started-optimisation-and-studies) and of a gradient computed by perturbing a design.
 
@@ -447,17 +447,17 @@ Each distance is divided by the stop's state tolerance $\varepsilon$ (2×10⁻�
 | | Aitken | 17 | 0.20 | 0.02 | 0.10 |
 | | Anderson | 18 | 0.02 | 0.002 | 0.01 |
 | | warm | 15 | 0.19 | 0.02 | 0.11 |
-| `Perez2019_A` | plain | 47 | 4.3 | 1.4 | 1.5 |
-| | Aitken | 32 | 2.8 | 0.86 | 1.1 |
-| | Anderson | 31 | 0.19 | 0.12 | 0.01 |
-| | warm | 58 | 4.3 | 1.5 | 1.6 |
-| `Perez2019_E` | plain | 163 | 27 | 6.3 | 2.6 |
-| | Aitken | 38 | 19 | 4.0 | 1.5 |
-| | Anderson | 32 | 11 | 2.7 | 2.9 |
-| | warm | 214 | 26 | 6.3 | 2.6 |
+| `Perez2019_A` | plain | 53 | 3.9 | 1.3 | 1.4 |
+| | Aitken | 35 | 3.8 | 1.1 | 1.4 |
+| | Anderson | 31 | 0.72 | 0.18 | 0.27 |
+| | warm | 58 | 3.8 | 1.3 | 1.4 |
+| `Perez2019_E` | plain | 166 | 26 | 5.3 | 2.3 |
+| | Aitken | 41 | 25 | 5.1 | 2.0 |
+| | Anderson | 30 | 13 | 2.6 | 4.2 |
+| | warm | 210 | 26 | 5.4 | 2.4 |
 | `Nguyen2023_Exp_I` | plain | 35 | 2.5 | 0.47 | 0.30 |
 | | Aitken | 20 | 2.3 | 0.42 | 0.20 |
-| | Anderson | 20 | 0.45 | 0.08 | 0.07 |
+| | Anderson | 20 | 0.45 | 0.08 | 0.08 |
 | | warm | 41 | 2.2 | 0.40 | 0.27 |
 | `Nguyen2023_Exp_VI` | plain | 74 | 7.2 | 2.4 | 0.53 |
 | | Aitken | 29 | 1.1 | 0.17 | 0.39 |
@@ -465,39 +465,39 @@ Each distance is divided by the stop's state tolerance $\varepsilon$ (2×10⁻�
 | | warm | 78 | 7.2 | 2.4 | 0.53 |
 | `Vysyaraju2024_PSA_exp1` (no KPI configured) | plain | 72 | 5.8 | 1.2 | — |
 | | Aitken | 61 | 6.1 | 1.5 | — |
-| | Anderson | 59 | 0.56 | 0.26 | — |
+| | Anderson | 59 | 0.35 | 0.28 | — |
 | | warm | 70 | 7.3 | 1.6 | — |
-| `Ward2024` | plain | 150 | 20 | 1.4 | 0.38 |
-| | Aitken | 123 | 19 | 1.4 | 0.36 |
-| | Anderson | 104 | 20 | 1.4 | 0.37 |
-| | warm | 147 | 21 | 1.4 | 0.38 |
-| `FiveStepProductPurge` (no KPI configured; run with the per-component rule) | plain | 95 | 9.0 | 1.2 | — |
+| `Ward2024` | plain | 159 | 21 | 1.5 | 0.53 |
+| | Aitken | 134 | 19 | 1.3 | 0.48 |
+| | Anderson | 94 | 10 | 0.92 | 0.27 |
+| | warm | 147 | 21 | 1.5 | 0.54 |
+| `FiveStepProductPurge` (no KPI configured; its deck has no CSS method, so the test runs it with End-of-cycle state) | plain | 95 | 9.0 | 1.2 | — |
 | | Aitken | 44 | 2.9 | 0.55 | — |
 | | Anderson | 43 | 12 | 1.3 | — |
 | | warm | 88 | 8.9 | 1.4 | — |
 
-Measured 2026-12-03, after the fix to the acceleration norm (#466).
+The table describes the shipped decks, so it was measured on their shipped grids (2026-12-12, `ADSIM_CSS_CELL_FRACTION=1`). In the slow tier the test runs every deck at half its cells per layer, which costs less than half the time per cycle; HALFGRID_NOTE Every run stops on End-of-cycle state, under the rule that a cycle whose state change rises does not pass. Since the previous measurement (2026-12-03) the plain stops of `Perez2019_A` (47 to 53), `Perez2019_E` (163 to 166) and `Ward2024` (150 to 159) have moved later; the stops of the other decks are unchanged.
 
 Reference drifts, as multiples of $\varepsilon$ (state / histories / KPIs):
 
 | Deck | Drift |
 |---|---|
 | `Illustrative_TSA_13X` | 0.008 / 0.004 / 0.01 |
-| `Perez2019_A` | 0.002 / 0.01 / 0.02 |
-| `Perez2019_E` | 0.12 / 0.24 / 0.04 |
+| `Perez2019_A` | 0.002 / 0.02 / 0.003 |
+| `Perez2019_E` | 0.10 / 0.19 / 0.10 |
 | `Nguyen2023_Exp_I` | 0.02 / 0.009 / 0.002 |
 | `Nguyen2023_Exp_VI` | 0.02 / 0.07 / 0.02 |
 | `Vysyaraju2024_PSA_exp1` | 0.57 / 0.36 / — |
-| `Ward2024` | 0.05 / 0.005 / 0.001 |
+| `Ward2024` | 0.03 / 0.004 / 0.009 |
 | `FiveStepProductPurge` | 0.02 / 0.08 / — |
 
 A $c$ below the drift is at the reference's resolution. That applies to the smallest TSA figures.
 
 What the table shows:
 
-- **Every stop is at the reference's CSS, within the bound.** None is near $c = 100$. The furthest are the plain and warm stops of the slowly converging decks: `Perez2019_E` ($c$ 27) and `Ward2024` (20). With a geometric approach of rate $\rho$, the error left at a stop is about $\varepsilon\rho/(1-\rho)$ (see [What the defaults deliver](#what-the-defaults-deliver)), so a slow deck stops further away. Lower `css.state_tolerance` for such a deck when the state itself matters.
-- **The bed state is the strictest measure.** The KPIs settle before the loadings do: on `Perez2019_E` the plain stop's loadings are 27 ε from the reference, its KPIs 2.6 ε.
-- **Both acceleration methods stop sooner than the plain run on every deck, within the same bound.** On `Perez2019_E` Anderson stops at cycle 32 within 11 ε and Aitken at 38 within 19 ε, where the plain run needs 163 cycles and ends 27 ε away. Anderson ends much closer than the plain run on `Perez2019_A`, `Nguyen2023_Exp_I` and `Vysyaraju2024_PSA_exp1`; on `Nguyen2023_Exp_VI` and `FiveStepProductPurge` it ends about as far as the plain run, and Aitken ends closer.
+- **Every stop is at the reference's CSS, within the bound.** None is near $c = 100$. The furthest are the plain and warm stops of the slowly converging decks: `Perez2019_E` ($c$ 26) and `Ward2024` (21). With a geometric approach of rate $\rho$, the error left at a stop is about $\varepsilon\rho/(1-\rho)$ (see [What the defaults deliver](#what-the-defaults-deliver)), so a slow deck stops further away. Lower `css.state_tolerance` for such a deck when the state itself matters.
+- **The bed state is the strictest measure.** The KPIs settle before the loadings do: on `Perez2019_E` the plain stop's loadings are 26 ε from the reference, its KPIs 2.3 ε.
+- **Both acceleration methods stop sooner than the plain run on every deck, within the same bound.** On `Perez2019_E` Anderson stops at cycle 30 within 13 ε and Aitken at 41 within 25 ε, where the plain run needs 166 cycles and ends 26 ε away. Anderson ends much closer than the plain run on `Perez2019_A`, `Perez2019_E`, `Nguyen2023_Exp_I`, `Vysyaraju2024_PSA_exp1` and `Ward2024`; on `Nguyen2023_Exp_VI` and `FiveStepProductPurge` it ends about as far as the plain run, and Aitken ends closer.
 - **A warm start from a perturbed state reaches the same CSS as the plain run**, with about the same $c$.
 
 **Decks left out.** The test runs eight of the example decks. The others are left out:
@@ -526,66 +526,68 @@ Every start is compared with the shipped start's CSS, using the [same distances]
 
 | Deck | Start | CSS stop | $c$ state | $c$ histories | $c$ KPIs |
 |---|---|---|---|---|---|
-| `Illustrative_TSA_13X` | shipped (clean) | 26 | | | |
-| | feed | 17 | 0.50 | 0.05 | 0.09 |
-| | hot | 24 | 0.05 | 0.006 | 0.02 |
-| | cold | 25 | 0.10 | 0.009 | 0.006 |
-| | hot deck | 26 | 0.04 | 0.006 | 0.01 |
-| | cold deck | 26 | 0.03 | 0.01 | 0.08 |
-| `Perez2019_A` | shipped (feed) | 47 | | | |
-| | clean | 67 | 8.5 | 2.9 | 3.0 |
-| | hot | 62 | 8.3 | 2.8 | 3.0 |
-| | cold | 64 | 0.42 | 0.11 | 0.14 |
-| | hot deck | 65 | 8.3 | 2.8 | 3.0 |
-| | cold deck | 67 | 0.14 | 0.06 | 0.05 |
-| | neighbour (B) | 34 | 8.8 | 2.9 | 3.1 |
-| `Perez2019_E` | shipped (feed) | 163 | | | |
-| | clean | 513 | 53 | 13 | 5.2 |
-| | hot | 173 | 53 | 13 | 5.2 |
-| | cold | 170 | 0.44 | 0.10 | 0.08 |
-| | hot deck | 231 | 53 | 13 | 5.2 |
-| | cold deck | 176 | 0.31 | 0.08 | 0.07 |
-| | neighbour (D1) | 136 | 0.20 | 0.22 | 0.06 |
-| `Nguyen2023_Exp_I` | shipped (feed) | 36 | | | |
-| | clean | 44 | 4.4 | 0.82 | 0.48 |
-| | hot | 45 | 4.5 | 0.83 | 0.50 |
-| | cold | 45 | 0.42 | 0.06 | 0.09 |
-| | hot deck | 46 | 4.5 | 0.84 | 0.51 |
-| | cold deck | 47 | 0.14 | 0.02 | 0.03 |
-| | neighbour (II) | 29 | 4.3 | 0.79 | 0.48 |
-| `Nguyen2023_Exp_VI` | shipped (feed) | 79 | | | |
-| | clean | 103 | 14 | 4.8 | 0.53 |
-| | hot | 86 | 15 | 5.0 | 0.51 |
-| | cold | 86 | 0.06 | 0.04 | 0.10 |
-| | hot deck | 91 | 15 | 5.0 | 0.54 |
-| | cold deck | 88 | 0.22 | 0.07 | 0.12 |
-| | neighbour (VII) | 78 | 15 | 5.0 | 0.54 |
-| `Vysyaraju2024_PSA_exp1` (no KPI configured) | shipped (clean) | 70 | | | |
-| | feed | 75 | 14 | 3.0 | — |
-| | hot | 84 | 0.91 | 0.26 | — |
-| | cold | 81 | 13 | 2.5 | — |
-| | hot deck | 84 | 1.0 | 0.44 | — |
-| | cold deck | 79 | 14 | 2.8 | — |
-| `Ward2024` | shipped (clean) | 153 | | | |
-| | feed | 115 | 43 | 2.7 | 0.93 |
-| | hot | 184 | 0.13 | 0.01 | 0.06 |
-| | cold | 167 | 41 | 2.7 | 0.77 |
-| | hot deck | 185 | 0.47 | 0.03 | 0.04 |
-| | cold deck | 167 | 42 | 2.7 | 0.76 |
-| `FiveStepProductPurge` (no KPI configured; per-component rule) | shipped (clean) | 94 | | | |
-| | feed | 76 | 0.19 | 0.20 | — |
-| | hot | 105 | 0.08 | 0.14 | — |
-| | cold | 90 | 18 | 2.6 | — |
-| | hot deck | 106 | 0.52 | 0.22 | — |
-| | cold deck | 88 | 18 | 2.7 | — |
+| `Illustrative_TSA_13X` | shipped (clean) | 23 | | | |
+| | feed | 14 | 0.27 | 0.03 | 0.14 |
+| | hot | 20 | 0.08 | 0.008 | 0.04 |
+| | cold | 22 | 0.05 | 0.006 | 0.03 |
+| | hot deck | 22 | 0.08 | 0.008 | 0.03 |
+| | cold deck | 23 | 0.02 | 0.002 | 0.01 |
+| `Perez2019_A` | shipped (feed) | 53 | | | |
+| | clean | 66 | 7.9 | 2.6 | 2.9 |
+| | hot | 60 | 8.1 | 2.7 | 3.0 |
+| | cold | 63 | 0.51 | 0.19 | 0.19 |
+| | hot deck | 63 | 8.2 | 2.7 | 3.0 |
+| | cold deck | 67 | 0.005 | 0.02 | 0.007 |
+| | neighbour (B) | 38 | 7.9 | 2.6 | 2.9 |
+| `Perez2019_E` | shipped (feed) | 166 | | | |
+| | clean | 458 | 52 | 11 | 4.6 |
+| | hot | 151 | 53 | 11 | 4.7 |
+| | cold | 172 | 0.15 | 0.12 | 0.01 |
+| | hot deck | 216 | 52 | 11 | 4.6 |
+| | cold deck | 176 | 0.34 | 0.21 | 0.04 |
+| | neighbour (D1) | 135 | 0.09 | 0.11 | 0.02 |
+| `Nguyen2023_Exp_I` | shipped (feed) | 35 | | | |
+| | clean | 44 | 4.8 | 0.88 | 0.58 |
+| | hot | 45 | 4.9 | 0.91 | 0.59 |
+| | cold | 45 | 0.10 | 0.02 | 0.009 |
+| | hot deck | 46 | 5.0 | 0.91 | 0.60 |
+| | cold deck | 47 | 0.37 | 0.06 | 0.05 |
+| | neighbour (II) | 29 | 4.7 | 0.86 | 0.57 |
+| `Nguyen2023_Exp_VI` | shipped (feed) | 74 | | | |
+| | clean | 102 | 14 | 4.8 | 1.0 |
+| | hot | 84 | 14 | 4.7 | 1.1 |
+| | cold | 81 | 0.08 | 0.14 | 0.005 |
+| | hot deck | 89 | 14 | 4.9 | 1.0 |
+| | cold deck | 83 | 0.18 | 0.17 | 0.006 |
+| | neighbour (VII) | 74 | 15 | 4.9 | 1.1 |
+| `Vysyaraju2024_PSA_exp1` (no KPI configured) | shipped (clean) | 72 | | | |
+| | feed | 78 | 11 | 2.2 | — |
+| | hot | 85 | 0.65 | 0.23 | — |
+| | cold | 79 | 13 | 2.6 | — |
+| | hot deck | 83 | 1.8 | 0.47 | — |
+| | cold deck | 79 | 13 | 2.3 | — |
+| `Ward2024` | shipped (clean) | 159 | | | |
+| | feed | 80 | 41 | 2.9 | 1.4 |
+| | hot | 182 | 0.14 | 0.01 | 0.005 |
+| | cold | 152 | 41 | 2.9 | 1.1 |
+| | hot deck | 183 | 0.16 | 0.01 | 0.006 |
+| | cold deck | 154 | 41 | 2.9 | 1.1 |
+| `FiveStepProductPurge` (no KPI configured; End-of-cycle state, as in the reference check) | shipped (clean) | 95 | | | |
+| | feed | 77 | 0.16 | 0.13 | — |
+| | hot | 106 | 0.06 | 0.15 | — |
+| | cold | 90 | 18 | 2.2 | — |
+| | hot deck | 106 | 0.22 | 0.21 | — |
+| | cold deck | 88 | 18 | 2.3 | — |
+
+Measured 2026-12-12 on the shipped grids (`ADSIM_CSS_CELL_FRACTION=1`), with End-of-cycle state and the rule that a cycle whose state change rises does not pass. In the slow tier the test runs at half the cells per layer; HALFGRID_NOTE2
 
 What the table shows:
 
 - **Every start reaches the same steady state.** No deck has a second CSS.
-- **The starts fall into two groups, each about as far from the shipped start as the plain stop is from the [long reference](#verification-against-a-long-reference).** Stops that approach the CSS from the same side as the shipped start end close to it. Stops from the other side end about twice the reference distance away. On `Perez2019_E` the clean, hot, hot-deck and shipped starts are 53 ε apart; the plain stop is 27 ε from the reference. The cold, cold-deck and neighbour starts are within 0.5 ε. On `Ward2024` the feed, cold and cold-deck starts are 41–43 ε away; the plain stop is 20 ε from the reference.
+- **The starts fall into two groups, each about as far from the shipped start as the plain stop is from the [long reference](#verification-against-a-long-reference).** Stops that approach the CSS from the same side as the shipped start end close to it. Stops from the other side end about twice the reference distance away. On `Perez2019_E` the clean, hot and hot-deck starts are 52–53 ε from the shipped start; the plain stop is 26 ε from the reference. The cold, cold-deck and neighbour starts are within 0.4 ε. On `Ward2024` the feed, cold and cold-deck starts are 41 ε away; the plain stop is 21 ε from the reference.
 - **Editing the deck's initial temperature changes only the start.** Each deck's hot-deck and cold-deck starts end on the same side of the CSS as its hot and cold warm starts, at distances from the shipped start that agree with theirs to about 1 ε.
-- **In the KPIs the largest difference between starts is 5.2 ε** (`Perez2019_E`), about 1.0×10⁻⁴ in purity or recovery.
-- **The neighbour start helps most on the slow deck.** `Perez2019_E` from `Perez2019_D1`'s CSS stops at cycle 136 instead of 163, within 0.2 ε of the shipped start's CSS.
+- **In the KPIs the largest difference between starts is 4.7 ε** (`Perez2019_E`), about 9×10⁻⁵ in purity or recovery.
+- **The neighbour start helps most on the slow deck.** `Perez2019_E` from `Perez2019_D1`'s CSS stops at cycle 135 instead of 166, within 0.1 ε of the shipped start's CSS.
 
 ## Grid sequencing
 
