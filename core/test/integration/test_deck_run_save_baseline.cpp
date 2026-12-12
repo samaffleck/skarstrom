@@ -19,8 +19,13 @@
 //   2. load -> shorten -> run -> save is compared with the baseline file
 //      test/fixtures/run_save_baseline/<deck>.json:
 //        - "run_writes": the JSON paths (array indices as "*") at which the
-//          save after the run differs from load -> shorten -> save, that is
-//          what the run writes into the deck. Checked on every platform.
+//          save after the run differs from load -> shorten -> save in its
+//          structure (keys, array lengths, types, strings, booleans): what
+//          the run writes into the deck apart from numbers. Checked on every
+//          platform.
+//        - "run_writes_numbers": the paths at which only a number differs.
+//          Whether a recomputed number equals the stored one can depend on
+//          the platform's rounding, so this list is checked with the hash.
 //        - "fnv1a64" and "bytes": the hash and length of the save after the
 //          run. Checked on Linux x86-64 only: the run's results are doubles,
 //          which other compilers and libms can round differently (the same
@@ -35,7 +40,8 @@
 // (from core/, the ctest working directory) and commit it with the change:
 //   ADSIM_WRITE_RUN_SAVE_BASELINE=1 ./build/<preset>/core/test/AdsorptionSimulatorTests
 //       --gtest_filter='ExampleDecks/RunSaveBaseline.*'
-// On a platform other than Linux x86-64 the hash is left as it is.
+// On a platform other than Linux x86-64 the hash and "run_writes_numbers" are
+// left as they are.
 
 #include <algorithm>
 #include <cctype>
@@ -115,8 +121,18 @@ std::string FirstDifference(const std::string& a, const std::string& b) {
   return "byte " + std::to_string(i) + ":\n  " + a.substr(from, 160) + "\nvs\n  " + b.substr(from, 160);
 }
 
+struct Writes {
+  std::set<std::string> structure;  // keys, lengths, types, strings, booleans
+  std::set<std::string> numbers;    // a number differs
+};
+
 // Collects the paths at which two JSON values differ, array indices as "*".
-void Diff(const rapidjson::Value& a, const rapidjson::Value& b, const std::string& path, std::set<std::string>& out) {
+void Diff(const rapidjson::Value& a, const rapidjson::Value& b, const std::string& path, Writes& w) {
+  std::set<std::string>& out = w.structure;
+  if (a.IsNumber() && b.IsNumber()) {
+    if (a != b) w.numbers.insert(path);
+    return;
+  }
   if (a.GetType() != b.GetType()) {
     out.insert(path);
     return;
@@ -126,7 +142,7 @@ void Diff(const rapidjson::Value& a, const rapidjson::Value& b, const std::strin
       const std::string p = path + "/" + m->name.GetString();
       auto n = b.FindMember(m->name);
       if (n == b.MemberEnd()) out.insert(p);
-      else Diff(m->value, n->value, p, out);
+      else Diff(m->value, n->value, p, w);
     }
     for (auto n = b.MemberBegin(); n != b.MemberEnd(); ++n)
       if (!a.HasMember(n->name)) out.insert(path + "/" + n->name.GetString());
@@ -137,19 +153,19 @@ void Diff(const rapidjson::Value& a, const rapidjson::Value& b, const std::strin
       out.insert(path + "/#");  // the length
     }
     const rapidjson::SizeType n = std::min(a.Size(), b.Size());
-    for (rapidjson::SizeType i = 0; i < n; ++i) Diff(a[i], b[i], path + "/*", out);
+    for (rapidjson::SizeType i = 0; i < n; ++i) Diff(a[i], b[i], path + "/*", w);
     return;
   }
   if (a != b) out.insert(path);
 }
 
-std::set<std::string> RunWrites(const std::string& before, const std::string& after) {
+Writes RunWrites(const std::string& before, const std::string& after) {
   rapidjson::Document a, b;
   a.Parse<rapidjson::kParseFullPrecisionFlag | rapidjson::kParseNanAndInfFlag>(before.c_str());
   b.Parse<rapidjson::kParseFullPrecisionFlag | rapidjson::kParseNanAndInfFlag>(after.c_str());
   EXPECT_FALSE(a.HasParseError());
   EXPECT_FALSE(b.HasParseError());
-  std::set<std::string> out;
+  Writes out;
   if (!a.HasParseError() && !b.HasParseError()) Diff(a, b, "", out);
   return out;
 }
@@ -175,7 +191,7 @@ struct Baseline {
   bool load_save_is_file = true;
   std::string hash;
   std::uint64_t bytes = 0;
-  std::set<std::string> run_writes;
+  Writes run_writes;
 };
 
 Baseline ReadBaseline(const std::string& deck) {
@@ -191,7 +207,9 @@ Baseline ReadBaseline(const std::string& deck) {
   if (doc.HasMember("fnv1a64")) b.hash = doc["fnv1a64"].GetString();
   if (doc.HasMember("bytes")) b.bytes = doc["bytes"].GetUint64();
   if (doc.HasMember("run_writes"))
-    for (const auto& p : doc["run_writes"].GetArray()) b.run_writes.insert(p.GetString());
+    for (const auto& p : doc["run_writes"].GetArray()) b.run_writes.structure.insert(p.GetString());
+  if (doc.HasMember("run_writes_numbers"))
+    for (const auto& p : doc["run_writes_numbers"].GetArray()) b.run_writes.numbers.insert(p.GetString());
   return b;
 }
 
@@ -210,7 +228,11 @@ void WriteBaseline(const std::string& deck, const Baseline& b) {
   w.Uint64(b.bytes);
   w.Key("run_writes");
   w.StartArray();
-  for (const auto& p : b.run_writes) w.String(p.c_str());
+  for (const auto& p : b.run_writes.structure) w.String(p.c_str());
+  w.EndArray();
+  w.Key("run_writes_numbers");
+  w.StartArray();
+  for (const auto& p : b.run_writes.numbers) w.String(p.c_str());
   w.EndArray();
   w.EndObject();
   std::filesystem::create_directories(kBaseline);
@@ -272,23 +294,31 @@ TEST_P(RunSaveBaseline, RunThenSaveGivesTheBaselineBytes) {
 
   if (write) {
     Baseline out = now;
-    if (!kExactBytes && stored.found) {  // keep the Linux x86-64 hash
+    if (!kExactBytes && stored.found) {  // keep what only Linux x86-64 checks
       out.hash = stored.hash;
       out.bytes = stored.bytes;
+      out.run_writes.numbers = stored.run_writes.numbers;
     }
     WriteBaseline(deck, out);
     return;
   }
-  std::vector<std::string> added, removed;
-  std::set_difference(now.run_writes.begin(), now.run_writes.end(), stored.run_writes.begin(),
-                      stored.run_writes.end(), std::back_inserter(added));
-  std::set_difference(stored.run_writes.begin(), stored.run_writes.end(), now.run_writes.begin(),
-                      now.run_writes.end(), std::back_inserter(removed));
-  std::string what;
-  for (const auto& p : added) what += "\n  now also written: " + p;
-  for (const auto& p : removed) what += "\n  no longer written: " + p;
-  EXPECT_TRUE(added.empty() && removed.empty()) << "the run writes other parts of the deck:" << what;
+  // What differs between two path lists, for the failure message.
+  auto compare = [](const std::set<std::string>& now_paths, const std::set<std::string>& stored_paths) {
+    std::vector<std::string> added, removed;
+    std::set_difference(now_paths.begin(), now_paths.end(), stored_paths.begin(), stored_paths.end(),
+                        std::back_inserter(added));
+    std::set_difference(stored_paths.begin(), stored_paths.end(), now_paths.begin(), now_paths.end(),
+                        std::back_inserter(removed));
+    std::string what;
+    for (const auto& p : added) what += "\n  now also written: " + p;
+    for (const auto& p : removed) what += "\n  no longer written: " + p;
+    return what;
+  };
+  EXPECT_EQ(compare(now.run_writes.structure, stored.run_writes.structure), "")
+    << "the run writes other parts of the deck";
   if (kExactBytes) {
+    EXPECT_EQ(compare(now.run_writes.numbers, stored.run_writes.numbers), "")
+      << "the run writes other numbers of the deck";
     EXPECT_EQ(now.hash, stored.hash) << "load -> run -> save gives other bytes (" << now.bytes << " bytes, baseline "
                                      << stored.bytes << ")";
     EXPECT_EQ(now.bytes, stored.bytes);
