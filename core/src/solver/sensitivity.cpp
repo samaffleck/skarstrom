@@ -8,10 +8,15 @@
 #include "adsim/solver/kpi_history.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <exception>
+#include <memory>
 #include <numeric>
 #include <random>
 #include <stdexcept>
+#include <system_error>
+#include <thread>
 
 #include <Eigen/Dense>
 
@@ -572,16 +577,12 @@ SampleOutcome EvaluateSample(const std::string& deck_json, const std::vector<Inp
   return EvaluateSample(deck_json, inputs, values, outputs, policy, cancel, nullptr, {});
 }
 
-SampleOutcome EvaluateSample(const std::string& deck_json, const std::vector<Input>& inputs,
-                             const std::vector<double>& values, const std::vector<Output>& outputs,
-                             const RunPolicy& policy, const CancelPoll& cancel, CycleStateCache* cache,
-                             const std::vector<double>& key) {
-  if (!values.empty() && values.size() != inputs.size()) {
-    throw std::invalid_argument("a sample needs one value per input (" + std::to_string(inputs.size()) + "), got " +
-                                std::to_string(values.size()));
-  }
-  if (cache && key.empty()) throw std::invalid_argument("a warm-started sample needs a key");
-  Simulation sim;
+namespace {
+
+// A sample's deck: loaded from `deck_json`, policy.settings applied and the
+// inputs set.
+void PrepareSample(Simulation& sim, const std::string& deck_json, const std::vector<Input>& inputs,
+                   const std::vector<double>& values, const RunPolicy& policy) {
   try {
     sim.LoadJson(deck_json);
   } catch (const std::exception& e) {
@@ -595,13 +596,18 @@ SampleOutcome EvaluateSample(const std::string& deck_json, const std::vector<Inp
       throw std::invalid_argument("input '" + inputs[i].path + "': " + e.what());
     }
   }
+}
 
+RunOptions SampleRunOptions(const RunPolicy& policy, const CancelPoll& cancel) {
   RunOptions options;
   if (policy.cycles > 0) options.cycles = policy.cycles;
   options.cancel = cancel;
-  CachedRunInfo info;
-  const RunResult r = cache ? RunWithStateCache(sim, cache, key, options, &info) : sim.Run(options);
+  return options;
+}
 
+// The outcome of a sample's run.
+SampleOutcome SampleResult(Simulation& sim, const RunResult& r, const CachedRunInfo& info,
+                           const std::vector<Output>& outputs, const RunPolicy& policy) {
   SampleOutcome out;
   out.status = r.status;
   out.message = r.message;
@@ -634,6 +640,101 @@ SampleOutcome EvaluateSample(const std::string& deck_json, const std::vector<Inp
         break;
       }
     }
+  }
+  return out;
+}
+
+}  // namespace
+
+SampleOutcome EvaluateSample(const std::string& deck_json, const std::vector<Input>& inputs,
+                             const std::vector<double>& values, const std::vector<Output>& outputs,
+                             const RunPolicy& policy, const CancelPoll& cancel, CycleStateCache* cache,
+                             const std::vector<double>& key) {
+  if (!values.empty() && values.size() != inputs.size()) {
+    throw std::invalid_argument("a sample needs one value per input (" + std::to_string(inputs.size()) + "), got " +
+                                std::to_string(values.size()));
+  }
+  if (cache && key.empty()) throw std::invalid_argument("a warm-started sample needs a key");
+  Simulation sim;
+  PrepareSample(sim, deck_json, inputs, values, policy);
+  const RunOptions options = SampleRunOptions(policy, cancel);
+  CachedRunInfo info;
+  const RunResult r = cache ? RunWithStateCache(sim, cache, key, options, &info) : sim.Run(options);
+  return SampleResult(sim, r, info, outputs, policy);
+}
+
+std::vector<SampleOutcome> EvaluateSamples(const std::string& deck_json, const std::vector<Input>& inputs,
+                                           const std::vector<std::vector<double>>& rows,
+                                           const std::vector<Output>& outputs, const RunPolicy& policy,
+                                           const CancelPoll& cancel, CycleStateCache* cache,
+                                           const std::vector<std::vector<double>>& keys, int threads) {
+  if (threads < 1) throw std::invalid_argument("threads must be at least 1");
+  for (const auto& values : rows) {
+    if (!values.empty() && values.size() != inputs.size()) {
+      throw std::invalid_argument("a sample needs one value per input (" + std::to_string(inputs.size()) +
+                                  "), got " + std::to_string(values.size()));
+    }
+  }
+  if (cache) {
+    if (keys.size() != rows.size())
+      throw std::invalid_argument("a warm-started batch needs one key per sample (" + std::to_string(rows.size()) +
+                                  "), got " + std::to_string(keys.size()));
+    for (const auto& key : keys)
+      if (key.empty()) throw std::invalid_argument("a warm-started sample needs a key");
+  }
+  const size_t n = rows.size();
+  // The snapshot: every start is looked up before any run, and nothing is
+  // cached until every run has ended.
+  std::vector<const CycleState*> starts(n, nullptr);
+  std::vector<double> distances(n, kNaN);
+  if (cache && !cache->Empty())
+    for (size_t i = 0; i < n; ++i) starts[i] = cache->Nearest(keys[i], &distances[i]);
+
+  std::vector<SampleOutcome> out(n);
+  std::vector<std::unique_ptr<CycleState>> finals(n);
+  std::vector<std::exception_ptr> errors(n);
+  std::atomic<size_t> next{0};
+  auto work = [&]() {
+    for (size_t i = next++; i < n; i = next++) {
+      try {
+        Simulation sim;
+        PrepareSample(sim, deck_json, inputs, rows[i], policy);
+        CachedRunInfo info;
+        const RunResult r = RunFromState(sim, starts[i], SampleRunOptions(policy, cancel), &info, distances[i]);
+        out[i] = SampleResult(sim, r, info, outputs, policy);
+        if (cache && r.Ok() && r.css_reached && sim.HasFinalState())
+          finals[i] = std::make_unique<CycleState>(sim.FinalState());
+      } catch (...) {
+        errors[i] = std::current_exception();
+      }
+    }
+  };
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+  const size_t n_threads = 1;
+#else
+  const size_t n_threads = std::min(static_cast<size_t>(threads), n);
+#endif
+  std::vector<std::thread> pool;
+  if (n_threads > 1) {
+    try {
+      for (size_t t = 1; t < n_threads; ++t) pool.emplace_back(work);
+    } catch (const std::system_error&) {
+      // Fewer threads: the rest run below.
+    }
+  }
+  work();
+  for (auto& t : pool) t.join();
+
+  // Cached in sample order, up to the first sample that could not be set up.
+  for (size_t i = 0; i < n; ++i) {
+    if (errors[i]) std::rethrow_exception(errors[i]);
+    if (!finals[i]) continue;
+    try {
+      cache->Add(keys[i], std::move(*finals[i]));
+    } catch (const std::exception& e) {
+      out[i].note += (out[i].note.empty() ? "" : "; ") + std::string("the final state was not cached: ") + e.what();
+    }
+    finals[i].reset();
   }
   return out;
 }

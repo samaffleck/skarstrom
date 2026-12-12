@@ -204,6 +204,26 @@ SampleOutcome EvaluateSample(const std::string& deck_json, const std::vector<Inp
                              const RunPolicy& policy, const CancelPoll& cancel, CycleStateCache* cache,
                              const std::vector<double>& key);
 
+// A batch of samples, warm-started from `cache` like EvaluateSample but
+// deterministic in any order: every sample starts from the cache as it was
+// when the call began (the state nearest to its key, or cold for an empty or
+// null cache), and the final states are cached after every run has ended, in
+// row order. So the outcomes are bit-identical for any `threads` >= 1; they
+// can differ from a loop of EvaluateSample (where each sample may start from
+// an earlier one of the batch) at the level of the CSS tolerance. A null
+// cache runs every sample cold, as EvaluateSample does, and `keys` is then
+// not read. The runs go to `threads` threads (one in a WebAssembly build
+// without threads); `cancel` is polled by every run, from several threads at
+// once, so it must be thread-safe. A sweep or grid study is a batch too: its
+// rows are the grid points. Throws std::invalid_argument for rows or keys of
+// the wrong size, threads < 1, or the first row (in order) whose deck, setting
+// or input cannot be applied (after caching the rows before it).
+std::vector<SampleOutcome> EvaluateSamples(const std::string& deck_json, const std::vector<Input>& inputs,
+                                           const std::vector<std::vector<double>>& rows,
+                                           const std::vector<Output>& outputs, const RunPolicy& policy = {},
+                                           const CancelPoll& cancel = {}, CycleStateCache* cache = nullptr,
+                                           const std::vector<std::vector<double>>& keys = {}, int threads = 1);
+
 // ---- analysis ----------------------------------------------------------------
 
 struct Interval {

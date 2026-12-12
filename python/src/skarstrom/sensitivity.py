@@ -197,7 +197,19 @@ class Study:
     runs stop at the same cyclic steady state to within the CSS tolerance's
     bound, not bit for bit; with ``workers > 1`` each process keeps its own
     states, so which run starts from which depends on scheduling. Set
-    ``warm_start=False`` for runs that are exactly repeatable. Each sample
+    ``warm_start=False`` for runs that are exactly repeatable, or use
+    ``threads``.
+
+    ``threads`` (*new in 0.21*) runs each group of runs of the study (the
+    screening's trajectories, each propagation batch) as one batch on that
+    many threads of this process. Every run of a batch warm-starts from the
+    states cached before the batch began, so any ``threads >= 1`` gives the
+    same samples, bit for bit; the states are the study's own, so a new study
+    with the same set-up repeats them. The default ``None``
+    runs the samples one at a time (or on ``workers`` processes), each
+    warm-started from every run before it: with ``warm_start`` the two can
+    differ at the level of the CSS tolerance. ``workers`` (processes) and
+    ``threads`` do not combine; progress is reported after each batch. Each sample
     records ``warm``, ``cycles_run`` and ``note`` (why a warm start was
     skipped). ``trajectories``, ``levels`` and ``threshold`` are the
     screening's defaults, ``runs``, ``batch``, ``max_runs`` and ``rel_tol``
@@ -227,6 +239,7 @@ class Study:
         rel_tol: float = 0.1,
         bootstrap: int = 1000,
         warm_start: bool = True,
+        threads: Optional[int] = None,
     ) -> None:
         if not inputs:
             raise ValueError("a study needs at least one input")
@@ -236,6 +249,11 @@ class Study:
         self.cycles = None if cycles is None else int(cycles)
         self.seed = int(seed)
         self.workers = max(1, int(workers))
+        if threads is not None and int(threads) < 1:
+            raise ValueError("threads must be at least 1 (or None: one run at a time)")
+        self.threads: Optional[int] = None if threads is None else int(threads)
+        if self.threads is not None and self.workers > 1:
+            raise ValueError("use workers (processes) or threads, not both")
         self.trajectories = int(trajectories)
         self.levels = int(levels)
         self.threshold = float(threshold)
@@ -251,6 +269,7 @@ class Study:
         self.outputs: List[str] = self._named_outputs or list(_core.sensitivity_default_outputs(self.deck))
         _core.sensitivity_check(self.deck, self._input_dicts(), self.outputs, self.policy)
         self._nominal: Optional[Dict[str, Any]] = None
+        self._caches: Dict[Any, Any] = {}  # threads: warm-start states per input list
 
     # ---- saved with the deck ----------------------------------------------------------
     @classmethod
@@ -383,6 +402,21 @@ class Study:
         if not self.warm_start or keys is None:
             keys = [None] * len(rows)  # type: ignore[list-item]
         out: List[Dict[str, Any]] = []
+        if self.threads is not None:
+            input_dicts = args[1]
+            if self.warm_start and keys is not None and keys[0] is not None:
+                # The study's own states (one cache per input list), so that a
+                # new study with the same set-up repeats the same samples.
+                cache = self._caches.setdefault(tuple(i["path"] for i in input_dicts), _core.StateCache())
+                out = list(_core.sensitivity_evaluate_batch(self.deck, input_dicts, rows, self.outputs, self.policy,
+                                                            cache, [list(k) for k in keys], self.threads))
+            else:
+                out = list(_core.sensitivity_evaluate_batch(self.deck, input_dicts, rows, self.outputs, self.policy,
+                                                            None, [], self.threads))
+            if progress:
+                for i in range(len(out)):
+                    progress(offset + i + 1, total)
+            return out
         if self.workers == 1 or len(rows) == 1:
             for i, (values, key) in enumerate(zip(rows, keys)):
                 out.append(_evaluate(*args, values, self.outputs, self.policy, key))

@@ -242,3 +242,32 @@ def test_cli_optimise_front(tmp_path):
     assert payload["evaluations"][0]["x"]["step[1].time"] == pytest.approx(t)
     assert len(payload["front"]) >= 1
     assert (tmp_path / "point_1.json").exists()
+
+
+def test_workers_batch_the_start_alike_on_any_number_of_threads(sim):
+    t = sim.get("step[1].time")
+    obj = [opt.maximise("CarbonDioxide", "recovery")]
+    kw = dict(evaluations=4, init_samples=3, settings=COARSE, rerun_cold=False)
+    one = opt.optimise(sim, {"step[1].time": (0.8 * t, 1.2 * t)}, obj, workers=1, **kw)
+    three = opt.optimise(sim, {"step[1].time": (0.8 * t, 1.2 * t)}, obj, workers=3, **kw)
+    assert [e["x"] for e in one.evaluations] == [e["x"] for e in three.evaluations]
+    assert [e["cost"] for e in one.evaluations] == [e["cost"] for e in three.evaluations]
+    # dlib's start (the middle of the box and two random points) is one batch
+    # on an empty cache: all three runs start cold.
+    assert [e["warm"] for e in one.evaluations] == [False, False, False, True]
+    with pytest.raises(ValueError):
+        opt.optimise(sim, {"step[1].time": (0.8 * t, 1.2 * t)}, obj, workers=0, **kw)
+
+
+def test_study_threads_give_the_same_samples(sim):
+    inputs = [sa.relative("step[1].time", 0.1)]
+    outputs = ["CarbonDioxide.purity", "CarbonDioxide.recovery"]
+    one = sa.Study(sim, inputs, outputs=outputs, settings=COARSE, threads=1).screen(trajectories=2)
+    two = sa.Study(sim, inputs, outputs=outputs, settings=COARSE, threads=2).screen(trajectories=2)
+    assert [s["outputs"] for s in one.samples] == [s["outputs"] for s in two.samples]
+    assert not any(s["warm"] for s in one.samples)  # one batch on an empty cache
+    assert one.result == two.result
+    with pytest.raises(ValueError):
+        sa.Study(sim, inputs, outputs=outputs, threads=2, workers=2)
+    with pytest.raises(ValueError):
+        sa.Study(sim, inputs, outputs=outputs, threads=0)

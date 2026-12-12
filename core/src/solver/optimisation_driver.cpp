@@ -12,12 +12,17 @@
 #include "../objects/view_json.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <stdexcept>
+#include <system_error>
+#include <thread>
 
 namespace adsim {
 
@@ -91,7 +96,26 @@ namespace adsim {
       CachedRunInfo info;
       double failed_time = 0.0;  // the wall time of a failed warm-started run
       double seconds = 0.0;      // the time spent on the candidate (GlobalSearch::Tell)
+      // A candidate of a batch: its start was looked up in the cache before
+      // the batch (`start`, null: cold), and its final state is cached after
+      // the batch (cache_final), so it reads and writes nothing shared.
+      bool batched = false;
+      const CycleState* start = nullptr;
+      double start_distance = kNaN;
+      bool cache_final = false;
     };
+
+    // The threads of a batch: settings.threads, one where threads cannot be
+    // started (a WebAssembly build without them).
+    int BatchThreads(int threads, size_t jobs) {
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+      (void)threads;
+      (void)jobs;
+      return 1;
+#else
+      return static_cast<int>(std::min<size_t>(static_cast<size_t>(std::max(1, threads)), jobs));
+#endif
+    }
 
   }  // namespace
 
@@ -126,6 +150,29 @@ namespace adsim {
     size_t confirm_next = 0;  // PARETO: the next front point to re-run cold
     std::optional<Candidate> current;
     bool cancelled = false;
+
+    // A batch in progress (settings.parallel_batches): candidates that do not
+    // depend on each other's results, run on worker threads (or one after
+    // another on the calling thread) and recorded together, in order.
+    struct Batch {
+      struct Job {
+        Candidate c;
+        std::vector<double> x;
+        int index = -1;
+      };
+      std::vector<Job> jobs;
+      std::vector<std::thread> pool;
+      std::atomic<size_t> next{0};
+      std::atomic<bool> stop{false};
+      std::mutex mutex;
+      std::condition_variable cv;
+      size_t finished = 0;      // guarded by mutex
+      size_t inline_next = 0;   // no workers: the job the calling thread runs
+      bool inline_begun = false;
+    };
+    std::unique_ptr<Batch> batch;
+
+    ~Impl() { JoinBatch(true); }
 
     SimulationOptimizationResult result;
     SimulationParetoResult front;
@@ -178,7 +225,12 @@ namespace adsim {
       if (settings.cycles > 0) sim.Data().cycle.number_of_cycles_ = std::max(1, settings.cycles);
       const CycleState* start = nullptr;
       double distance = kNaN;
-      if (c.cache && !c.cache->Empty()) start = c.cache->Nearest(c.u, &distance);
+      if (c.batched) {
+        start = c.start;
+        distance = c.start_distance;
+      } else if (c.cache && !c.cache->Empty()) {
+        start = c.cache->Nearest(c.u, &distance);
+      }
       if (start) {
         std::string reason;
         try {
@@ -224,11 +276,15 @@ namespace adsim {
       r.wall_time_s += c.failed_time;
       // Only a cyclic steady state is cached (state_cache.h).
       if (c.cache && r.Ok() && r.css_reached && sim.HasFinalState()) {
-        try {
-          c.cache->Add(c.u, sim.FinalState());
-          c.info.cached = true;
-        } catch (const std::exception& e) {
-          Note(c, std::string("the final state was not cached: ") + e.what());
+        if (c.batched) {
+          c.cache_final = true;  // CacheBatched, after the batch
+        } else {
+          try {
+            c.cache->Add(c.u, sim.FinalState());
+            c.info.cached = true;
+          } catch (const std::exception& e) {
+            Note(c, std::string("the final state was not cached: ") + e.what());
+          }
         }
       }
       OptimizationEvaluation& ev = c.ev;
@@ -366,9 +422,7 @@ namespace adsim {
               BeginSearchCandidate(u);
               return true;
             }
-            const int left = budget - static_cast<int>(seed_u.size());
-            if (left > 0 && !cancelled) search = std::make_unique<GlobalSearch>(lower, upper, left, seed_u, seed_cost);
-            phase = Phase::Search;
+            EndSeeds();
             continue;
           }
           case Phase::Search: {
@@ -416,6 +470,201 @@ namespace adsim {
           }
           case Phase::Done: return false;
         }
+      }
+    }
+
+    // The seed points are evaluated: the search starts from them.
+    void EndSeeds() {
+      const int left = budget - static_cast<int>(seed_u.size());
+      if (left > 0 && !cancelled) search = std::make_unique<GlobalSearch>(lower, upper, left, seed_u, seed_cost);
+      phase = Phase::Search;
+    }
+
+    // ---- batches (settings.parallel_batches) ------------------------------------
+
+    // Starts a batch when the next candidates do not depend on each other's
+    // results; false when the next candidate is to be run on its own (Next).
+    bool StartBatch() {
+      if (!settings.parallel_batches || lifetime || cancelled) return false;
+      struct Spec {
+        Candidate::Purpose purpose;
+        std::vector<double> u;
+      };
+      std::vector<Spec> specs;
+      if (phase == Phase::Seeds) {
+        if (seed_next >= settings.seed_points.size()) {
+          EndSeeds();
+        } else {
+          for (size_t k = seed_next; k < settings.seed_points.size(); ++k) {
+            const auto& p = settings.seed_points[k];
+            std::vector<double> u(p.size());
+            for (size_t i = 0; i < p.size(); ++i) u[i] = ToSearch(variables[i], p[i]);
+            specs.push_back({Candidate::Purpose::Search, std::move(u)});
+          }
+        }
+      }
+      if (specs.empty() && phase == Phase::Search) {
+        if (method == OptimisationMethod::PARETO) {
+          // The seed points and the Latin hypercube start: ParetoSearch::Next
+          // returns them whatever the results so far.
+          const int seeds = static_cast<int>(settings.seed_points.size());
+          const int fixed = std::min(budget, seeds + std::max(0, std::min(settings.n_init_samples, budget - seeds)));
+          std::vector<ParetoPoint> done = points;
+          std::vector<double> u;
+          while (static_cast<int>(done.size()) < fixed && pareto->Next(done, u)) {
+            specs.push_back({Candidate::Purpose::Search, u});
+            done.emplace_back();
+          }
+        } else if (search && !search->Done()) {
+          const int n = search->IndependentPoints();
+          if (n > 1)
+            for (auto& u : search->AskBatch(n)) specs.push_back({Candidate::Purpose::Search, std::move(u)});
+        }
+      }
+      if (specs.empty() && phase == Phase::Confirm && method == OptimisationMethod::PARETO) {
+        for (; confirm_next < front.front.size(); ++confirm_next) {
+          const auto& ev = front.evaluations[static_cast<size_t>(front.front[confirm_next])];
+          std::vector<double> u(ev.x.size());
+          for (size_t k = 0; k < u.size(); ++k) u[k] = ToSearch(variables[k], ev.x[k]);
+          specs.push_back({Candidate::Purpose::Cold, std::move(u)});
+        }
+      }
+      if (specs.empty()) return false;
+
+      batch = std::make_unique<Batch>();
+      const int base = static_cast<int>(Evaluations().size());
+      batch->jobs.resize(specs.size());
+      for (size_t i = 0; i < specs.size(); ++i) {
+        Batch::Job& job = batch->jobs[i];
+        Candidate& c = job.c;
+        c.purpose = specs[i].purpose;
+        c.batched = true;
+        c.u = std::move(specs[i].u);
+        job.x = c.purpose == Candidate::Purpose::Cold
+                    ? front.evaluations[static_cast<size_t>(front.front[confirm_next - specs.size() + i])].x
+                    : Values(variables, c.u);
+        job.index = c.purpose == Candidate::Purpose::Search ? base + static_cast<int>(i) : -1;
+        c.cache = c.purpose == Candidate::Purpose::Search ? cache.get() : nullptr;
+        // The snapshot: every start is looked up before the batch runs, and
+        // nothing is cached until it has ended.
+        if (c.cache && !c.cache->Empty()) c.start = c.cache->Nearest(c.u, &c.start_distance);
+      }
+      const int threads = BatchThreads(settings.threads, batch->jobs.size());
+      if (threads > 1) {
+        try {
+          for (int t = 0; t < threads; ++t) batch->pool.emplace_back([this] { Work(); });
+        } catch (const std::system_error&) {
+          // Fewer threads (none: the calling thread runs the batch).
+        }
+      }
+      return true;
+    }
+
+    // Begins job i of the batch.
+    void BeginJob(Batch::Job& job) {
+      Candidate& c = job.c;
+      const std::vector<double> u = c.u;
+      Begin(c, job.x, u, job.index, c.cache, false);
+    }
+
+    // A worker thread: runs jobs until none is left or the batch is stopped.
+    // Every job it takes is begun, so the jobs begun are always the first ones.
+    void Work() {
+      Batch& b = *batch;
+      while (!b.stop) {
+        const size_t i = b.next++;
+        if (i >= b.jobs.size()) break;
+        Batch::Job& job = b.jobs[i];
+        BeginJob(job);
+        while (job.c.stage != Candidate::Stage::Done) {
+          if (b.stop) {
+            Cancel(job.c);
+            break;
+          }
+          AdvanceCandidate(job.c, 100);
+        }
+        if (!job.c.cache_final) job.c.sim.reset();
+        {
+          std::lock_guard<std::mutex> lock(b.mutex);
+          ++b.finished;
+        }
+        b.cv.notify_all();
+      }
+    }
+
+    // Advances the batch until the deadline; true when it has ended (and is
+    // recorded).
+    bool AdvanceBatch(Clock::time_point deadline) {
+      Batch& b = *batch;
+      if (!b.pool.empty()) {
+        std::unique_lock<std::mutex> lock(b.mutex);
+        if (!b.cv.wait_until(lock, deadline, [&] { return b.finished >= b.jobs.size(); })) return false;
+        lock.unlock();
+        FinishBatch();
+        return true;
+      }
+      // No workers: the calling thread runs the jobs one after another.
+      while (b.inline_next < b.jobs.size()) {
+        Batch::Job& job = b.jobs[b.inline_next];
+        if (!b.inline_begun) {
+          BeginJob(job);
+          b.inline_begun = true;
+        }
+        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - Clock::now()).count();
+        if (job.c.stage == Candidate::Stage::Done ||
+            AdvanceCandidate(job.c, static_cast<int>(std::max<long long>(1, left)))) {
+          if (!job.c.cache_final) job.c.sim.reset();
+          ++b.inline_next;
+          b.inline_begun = false;
+        }
+        if (Clock::now() >= deadline) break;
+      }
+      if (b.inline_next < b.jobs.size()) return false;
+      FinishBatch();
+      return true;
+    }
+
+    // Stops the batch: the jobs in progress end as Cancelled, the jobs not
+    // begun are dropped, and the rest are recorded.
+    void StopBatch() {
+      if (!batch) return;
+      Batch& b = *batch;
+      if (b.pool.empty() && b.inline_begun && b.inline_next < b.jobs.size()) {
+        Cancel(b.jobs[b.inline_next].c);
+        ++b.inline_next;
+        b.inline_begun = false;
+      }
+      b.stop = true;
+      FinishBatch();
+    }
+
+    // Waits for the workers (stop: tell them to cancel their jobs first).
+    void JoinBatch(bool stop = false) {
+      if (!batch) return;
+      if (stop) batch->stop = true;
+      for (auto& t : batch->pool)
+        if (t.joinable()) t.join();
+    }
+
+    // Records the jobs begun, in order: each final state is cached first, so
+    // the next batch (or candidate) sees the cache that one thread gives.
+    void FinishBatch() {
+      JoinBatch();
+      std::unique_ptr<Batch> b = std::move(batch);
+      const size_t begun = b->pool.empty() ? b->inline_next : std::min(b->next.load(), b->jobs.size());
+      for (size_t i = 0; i < begun; ++i) {
+        Candidate& c = b->jobs[i].c;
+        if (c.cache_final && c.sim) {
+          try {
+            c.cache->Add(c.u, c.sim->FinalState());
+            c.info.cached = true;
+          } catch (const std::exception& e) {
+            Note(c, std::string("the final state was not cached: ") + e.what());
+            c.ev.note = c.info.note;
+          }
+        }
+        c.sim.reset();
+        Record(c);
       }
     }
 
@@ -656,7 +905,12 @@ namespace adsim {
         Stop();
         break;
       }
+      if (m.batch) {
+        if (m.AdvanceBatch(deadline)) continue;
+        break;
+      }
       if (!m.current) {
+        if (m.StartBatch()) continue;
         if (!m.Next()) {
           m.Finish();
           break;
@@ -677,6 +931,7 @@ namespace adsim {
     Impl& m = *impl_;
     if (m.status != RunStatus::Running) return;
     m.cancelled = true;
+    m.StopBatch();
     if (m.current) {
       Candidate c = std::move(*m.current);
       m.current.reset();
@@ -927,6 +1182,9 @@ namespace adsim {
       st.warm_start = Flag(*o, "warm_start", where, st.warm_start);
       st.rerun_cold = Flag(*o, "rerun_cold", where, st.rerun_cold);
       st.rerun_front_cold = Flag(*o, "rerun_front_cold", where, st.rerun_front_cold);
+      st.parallel_batches = Flag(*o, "parallel_batches", where, st.parallel_batches);
+      st.threads = Integer(*o, "threads", where, st.threads);
+      if (st.threads < 1) Bad(where, "'threads' must be at least 1");
       st.require_css = Flag(*o, "require_css", where, st.require_css);
       st.cycles = Integer(*o, "cycles", where, 0);
       const int capacity = Integer(*o, "cache_capacity", where, static_cast<int>(st.cache_capacity));

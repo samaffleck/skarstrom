@@ -11,6 +11,7 @@
 #include <cctype>
 #include <chrono>
 #include <cmath>
+#include <deque>
 #include <limits>
 #include <memory>
 #include <stdexcept>
@@ -480,15 +481,33 @@ namespace adsim {
   //   then the Monte Carlo sample count follows the two times.
 
   struct GlobalSearch::Impl {
+    // An asked point waiting for its cost (several after AskBatch).
+    struct Pending {
+      dlib::function_evaluation_request request;
+      std::vector<double> x;    // in the variables' scale
+      double overhead_ns = 0.0;  // the time get_next_x took for it
+    };
+
     std::unique_ptr<dlib::global_function_search> search;
     std::vector<bool> log_scale;
     int max_calls = 0;
     int calls = 0;
-    std::unique_ptr<dlib::function_evaluation_request> request;
-    std::vector<double> x;  // the asked point, in the variables' scale
-    double overhead_ns = 0.0;
+    int initial = 0;  // the initial evaluations given to dlib
+    std::deque<Pending> pending;
     double max_overhead_ns = 0.0;
     dlib::running_stats_decayed<double> eval_time{5};  // functions.size() * 5
+
+    void AskOne() {
+      const auto t0 = std::chrono::steady_clock::now();
+      dlib::function_evaluation_request request = search->get_next_x();
+      const double overhead = static_cast<double>(
+          std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count());
+      const dlib::matrix<double, 0, 1> x = request.x();
+      std::vector<double> v(static_cast<size_t>(x.size()));
+      for (long j = 0; j < x.size(); ++j)
+        v[static_cast<size_t>(j)] = log_scale[static_cast<size_t>(j)] ? std::exp(x(j)) : x(j);
+      pending.push_back(Pending{std::move(request), std::move(v), overhead});
+    }
   };
 
   GlobalSearch::GlobalSearch(const std::vector<double>& lower, const std::vector<double>& upper, int max_calls,
@@ -525,6 +544,7 @@ namespace adsim {
       const double y = std::isfinite(initial_y[k]) ? initial_y[k] : kOptimisationPenaltyCost;
       initial.emplace_back(x, -y);  // ymult
     }
+    impl_->initial = static_cast<int>(initial.size());
     impl_->search = std::make_unique<dlib::global_function_search>(
         std::vector<dlib::function_spec>{spec}, std::vector<std::vector<dlib::function_evaluation>>{initial});
     impl_->search->set_solver_epsilon(0.0);
@@ -539,33 +559,50 @@ namespace adsim {
 
   const std::vector<double>& GlobalSearch::Ask() {
     Impl& m = *impl_;
-    if (m.request) return m.x;
+    if (!m.pending.empty()) return m.pending.front().x;
     if (Done()) throw std::logic_error("GlobalSearch: the budget is spent");
-    const auto t0 = std::chrono::steady_clock::now();
-    m.request = std::make_unique<dlib::function_evaluation_request>(m.search->get_next_x());
-    m.overhead_ns = static_cast<double>(
-        std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count());
-    const dlib::matrix<double, 0, 1> x = m.request->x();
-    m.x.resize(static_cast<size_t>(x.size()));
-    for (long j = 0; j < x.size(); ++j)
-      m.x[static_cast<size_t>(j)] = m.log_scale[static_cast<size_t>(j)] ? std::exp(x(j)) : x(j);
-    return m.x;
+    m.AskOne();
+    return m.pending.front().x;
+  }
+
+  int GlobalSearch::IndependentPoints() const {
+    const Impl& m = *impl_;
+    if (!m.pending.empty()) return 0;
+    // dlib's get_next_x: while a function holds fewer than max(3, dims)
+    // evaluations it returns the middle of the box (the very first point)
+    // or a random point, whatever the costs so far.
+    const int dims = static_cast<int>(m.log_scale.size());
+    const int start = std::max(3, dims) - (m.initial + m.calls);
+    return std::max(0, std::min(start, m.max_calls - m.calls));
+  }
+
+  std::vector<std::vector<double>> GlobalSearch::AskBatch(int n) {
+    Impl& m = *impl_;
+    if (n < 0 || n > IndependentPoints())
+      throw std::logic_error("GlobalSearch: AskBatch asks for more points than the search chooses without costs");
+    std::vector<std::vector<double>> out;
+    for (int i = 0; i < n; ++i) {
+      m.AskOne();
+      out.push_back(m.pending.back().x);
+    }
+    return out;
   }
 
   void GlobalSearch::Tell(double cost, double seconds) {
     Impl& m = *impl_;
-    if (!m.request) throw std::logic_error("GlobalSearch: Tell without Ask");
+    if (m.pending.empty()) throw std::logic_error("GlobalSearch: Tell without Ask");
     const double y = -(std::isfinite(cost) ? cost : kOptimisationPenaltyCost);
-    m.request->set(y);
-    m.request.reset();
+    const double overhead_ns = m.pending.front().overhead_ns;
+    m.pending.front().request.set(y);
+    m.pending.pop_front();
     ++m.calls;
     // The sampling effort, as dlib's loop sets it after every evaluation.
     m.eval_time.add(seconds * 1e9);
     const double obj_funct_time = m.eval_time.mean();
-    m.max_overhead_ns = std::max(m.max_overhead_ns, m.overhead_ns);
+    m.max_overhead_ns = std::max(m.max_overhead_ns, overhead_ns);
     if (m.eval_time.current_n() > 5) {
       dlib::global_function_search& opt = *m.search;
-      if (obj_funct_time < m.overhead_ns) {
+      if (obj_funct_time < overhead_ns) {
         const size_t v = static_cast<size_t>(std::floor(opt.get_monte_carlo_upper_bound_sample_num() * 0.8));
         opt.set_monte_carlo_upper_bound_sample_num(std::max<size_t>(1, v));
         if (opt.get_monte_carlo_upper_bound_sample_num() == 1) opt.set_pure_random_search_probability(1);
