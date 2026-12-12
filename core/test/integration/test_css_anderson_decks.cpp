@@ -14,8 +14,9 @@
 //   Perez2019_A      47      32        31
 //   Perez2019_E     163      38        32
 //
-// Re-measured 2026-12-03 when Aitken and Anderson began to fit in the state
-// test's norm (issue #466; before, Anderson stopped at 35 and 41, Aitken at
+// Unchanged when re-measured on 2026-12-12, with the rule that a cycle whose
+// state change rises does not pass. Re-measured 2026-12-03 when Aitken and
+// Anderson began to fit in the state test's norm (issue #466; before, Anderson stopped at 35 and 41, Aitken at
 // 32 and 53). Measured 2026-11-17 with each component's own dispersion
 // coefficient (with one D_m for every component E's plain stop was 195,
 // Aitken 59, Anderson 43).
@@ -60,10 +61,11 @@
 // All of the above is on the decks with the ambient and wall ends at 293 K,
 // as they were before the paper replication moved them to the rig's 298 K
 // (2026-12-02); the test sets them back (HoldAt293K), since it tests the
-// accelerator, not the paper. At 298 K (Linux, 2026-12-03) E's plain stop is
-// 166 and its Anderson stop (46) is as far from the reference in the state
-// norm as the plain stop (26.2 against 26.4 tolerances) but 8.1e-5 from it in
-// recovery (plain 4.8e-5), past the 5e-5 allowance; A passes (stops 53, 34).
+// accelerator, not the paper. At 298 K (Linux, 2026-12-12, with the rule that
+// a rising state change does not pass) E's plain stop is 166 and its Anderson
+// stop 30, 13 tolerances from the reference in the state norm (plain 26) but
+// 8.6e-5 from it in recovery (plain 4.8e-5); A stops at 53 and 31
+// (docs/cyclic-steady-state.md).
 //
 // The spread of the Anderson stop of E at the stop rule's resolution
 // (2026-12-06, Linux, GCC): 30 runs with the ambient temperature moved by
@@ -149,15 +151,17 @@ namespace adsim {
   }  // namespace
 
   TEST(CSSAndersonDecks, Perez2019AStopsSoonerAtTheSameKpis) {
-    // Reference: cycle 499, CSS check off. Plain stop 47: purity 0.9952997855,
-    // recovery 0.5973060188.
+    // Reference: cycle 499, CSS check off. Plain stop 47: purity 0.9952991418,
+    // recovery 0.5973034897 (2026-12-12; errors 1e-9 and 2.8e-5, inside the
+    // allowance like the pinned ones below).
     CheckAnderson({"Perez2019_A", 47, 40, 0.9952991407, 0.5972750574, 6.4e-7, 3.1e-5});
   }
 
   TEST(CSSAndersonDecks, Perez2019EStopsSoonerAtTheSameKpis) {
     // Reference: cycle 999, CSS check off (it wanders by 1e-7 in purity and
     // 1.3e-6 in recovery over its last 300 cycles). Plain stop 163: purity
-    // 0.8725921343, recovery 0.9325115615.
+    // 0.8725939128, recovery 0.9325080033 (2026-12-12; errors 5.4e-5 and
+    // 4.6e-5).
     CheckAnderson({"Perez2019_E", 163, 70, 0.8725396620, 0.9324622930, 5.2e-5, 4.9e-5});
   }
 
