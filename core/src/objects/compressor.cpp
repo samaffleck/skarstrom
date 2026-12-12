@@ -198,7 +198,7 @@ namespace adsim {
     const double eff = efficiency_model_->CalculateEfficiency(P1);
     const double n = poly_index_;
     const double R = constants::kIdealGasConstant;
-    const double Q1 = R * T1 * mol_flow / P1;
+    const double Q1 = SuctionCompressibility(P1, T1) * R * T1 * mol_flow / P1;
 
     double power = CompressorPower(eff, n, P1, P2, Q1);
     return std::max(power, 0.0); // No turbines
@@ -215,7 +215,7 @@ namespace adsim {
     const double n = poly_index_;
     const double R = constants::kIdealGasConstant;
     const double Q1 = CompressorVolumetricFlowrate(eff, n, P1, P2, power);
-    const double mol_flow = Q1 * P1 / (R * T1);
+    const double mol_flow = Q1 * P1 / (SuctionCompressibility(P1, T1) * R * T1);
     return std::max(mol_flow, 0.0);
   }
 
@@ -240,7 +240,7 @@ namespace adsim {
     const double eff = efficiency_model_->CalculateEfficiency(P1);
     const double n = poly_index_;
     const double R = constants::kIdealGasConstant;
-    const double Q1 = R * T1 * mol_flow / P1;
+    const double Q1 = SuctionCompressibility(P1, T1) * R * T1 * mol_flow / P1;
 
     double power = CompressorPower(eff, n, P1, P2, Q1);
     return std::max(power, 0.0); // No turbines
@@ -257,7 +257,7 @@ namespace adsim {
     const double n = poly_index_;
     const double R = constants::kIdealGasConstant;
     const double Q1 = CompressorVolumetricFlowrate(eff, n, P1, P2, power);
-    const double mol_flow = Q1 * P1 / (R * T1);
+    const double mol_flow = Q1 * P1 / (SuctionCompressibility(P1, T1) * R * T1);
     return std::max(mol_flow, 0.0);
   }
 

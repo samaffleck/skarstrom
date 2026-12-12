@@ -1081,6 +1081,28 @@ namespace adsim {
       Emplace("fluid.viscosity", "", "fluid", "fluid", "constant gas viscosity", "Pa.s", fluid.viscosity_, 1e-6, 1e-4);
       // 0 = gas (ideal-gas law), 1 = liquid (weakly compressible liquid EOS).
       EmplaceEnum("fluid.phase", "", "fluid", "fluid", "fluid phase", fluid.phase_, "gas,liquid");
+      // The gas equation of state: 0 = the ideal-gas law, 1 = Peng-Robinson,
+      // 2 = Soave-Redlich-Kwong (equation_of_state.h, CubicEOS).
+      EmplaceEnum("fluid.equation_of_state", "", "fluid", "fluid", "gas equation of state", fluid.equation_of_state_,
+                  "ideal_gas,peng_robinson,soave_redlich_kwong");
+      out.back().info_.tunable = false;
+      // The binary interaction parameter k_ij of each pair of components (the
+      // van der Waals mixing rule of the cubics; symmetric, 0 by default),
+      // in the deck's component order: fluid.binary_interaction[A][B] with A
+      // before B (the alias [B][A] finds it too).
+      fluid.SeedBinaryInteractions();
+      for (size_t i = 0; i < fluid.components_.size(); ++i)
+        for (size_t j = i + 1; j < fluid.components_.size(); ++j) {
+          const std::string& a = fluid.components_[i];
+          const std::string& b = fluid.components_[j];
+          auto it = fluid.binary_interaction_.find(Fluid::BinaryInteractionKey(a, b));
+          if (it == fluid.binary_interaction_.end()) continue;
+          // The alias is the reversed pair, so fluid.binary_interaction[B][A]
+          // finds the same (symmetric) parameter.
+          Emplace("fluid.binary_interaction[" + a + "][" + b + "]", "fluid.binary_interaction[" + b + "][" + a + "]",
+                  "fluid", "fluid",
+                  a + "-" + b + " binary interaction parameter k_ij", "-", it->second, -0.2, 0.2);
+        }
       // The liquid EOS v = v0 [1 + aP (T - T0) - bT (P - P0)] and the
       // Wilke-Chang inputs; 0 = auto (the solvent's liquid data) for v0, aP,
       // bT, phi and each V_A.

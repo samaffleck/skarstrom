@@ -179,7 +179,7 @@ The books are cited without page numbers.
 
 ### Capacity-factor modes
 
-$K$ [-] is the ratio of the solid's capacity to the gas's capacity for the component. The film and macropore resistances are then the resistances of a solid-phase driving force. $q_i^*$ is in mol kg⁻¹, $c_i = y_i P/(RT)$ is in mol per m³ of gas, and $\rho_p$ is the particle density (`solid_density`). The mode is the leaf `capacity_factor_mode` (`none`, `slope`, `secant`, `fixed`). The registry shows this leaf only while film or macropore is on.
+$K$ [-] is the ratio of the solid's capacity to the gas's capacity for the component. The film and macropore resistances are then the resistances of a solid-phase driving force. $q_i^*$ is in mol kg⁻¹, $c_i = y_i P/(RT)$ is in mol per m³ of gas, and $\rho_p$ is the particle density (`solid_density`). With a [cubic equation of state](equation-of-state.md#real-gas-cubic-equation-of-state) *(new in 0.21)*, $c_i = y_i C$ with the real concentration $C$ of the cell (and the floor $c_\text{floor}$ is on this $c_i$); the isotherm keeps its partial-pressure argument $y_i P$. The mode is the leaf `capacity_factor_mode` (`none`, `slope`, `secant`, `fixed`). The registry shows this leaf only while film or macropore is on.
 
 | Mode | $K$ | Notes |
 | --- | --- | --- |

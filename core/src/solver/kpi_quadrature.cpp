@@ -147,6 +147,25 @@ namespace adsim {
       return std::isfinite(heat) ? heat : 0.0;
     }
 
+    // A real gas: h_bar_c^R of each component (the fluid's order) at an
+    // endpoint state (P, T), with the composition of its component flows.
+    // Empty without a cubic (or a vapour root, or a flow).
+    std::vector<double> EndpointResidualEnthalpies(const UserData& user_data, double P, double T,
+                                                   const std::unordered_map<std::string, double>& flows) {
+      const FluidEquationOfState& eos = user_data.state.equation_of_state;
+      if (!eos.real_gas) return {};
+      double total = 0.0;
+      for (const auto& [c, n] : flows) total += n;
+      if (total == 0.0) return {};
+      std::vector<double> out(eos.components.size(), 0.0);
+      const bool ok = eos.PartialResidualEnthalpies(P, T, [&](const std::string& c) {
+        auto it = flows.find(c);
+        return it == flows.end() ? 0.0 : it->second / total;
+      }, out.data());
+      if (!ok) return {};
+      return out;
+    }
+
     // Sensible enthalpy of the adsorbed phase from T_ref to T [J/mol]: the
     // integral of Cpa (Fluid::AdsorbedPhaseHeatCapacity).
     double AdsorbedEnthalpy(const Fluid& fluid, const std::string& component, double T) {
@@ -227,6 +246,11 @@ namespace adsim {
             if (rate != 0.0)
               transfer += rate * (AdsorbedEnthalpy(fluid, c, Ts[i])
                                   - fluid.FluidMolarEnthalpyChange(c, kEnergyReferenceTemperature, T[i]));
+            // A real gas: the moles leave the gas with h_bar_c = h^ig + h_bar_c^R.
+            if (rate != 0.0 && state.IsRealGas()) {
+              const auto at = std::find(fluid.components_.begin(), fluid.components_.end(), c);
+              transfer -= rate * state.real_gas_fields.h_bar_R[static_cast<size_t>(at - fluid.components_.begin())][i];
+            }
           }
         }
         add(KpiQuadratureLayout::kAdsorptionHeat, heat * V);
@@ -405,13 +429,17 @@ namespace adsim {
       b[layout.AbsMoles()] = std::abs(s.molar_flow);
       b[layout.TemperatureMoles()] = s.temperature * std::abs(s.molar_flow);
       // Enthalpy the endpoint carries, sum_c n_c (h_c(T) - h_c(T_ref)) at the
-      // stream-side temperature, with the energy balance's C_p.
+      // stream-side temperature, with the energy balance's C_p (a real gas
+      // adds h_bar_c^R at the endpoint's T, P and composition).
+      const std::vector<double> h_R = EndpointResidualEnthalpies(user_data, s.pressure, s.temperature,
+                                                                 s.component_molar_flow);
       for (int c = 0; c < nc; ++c) {
         const auto it = s.component_molar_flow.find(components[c]);
         if (it == s.component_molar_flow.end()) continue;
         const double e = sign * it->second;
         if (e == 0.0) continue;
-        const double h = user_data.fluid.FluidMolarEnthalpyChange(components[c], kEnergyReferenceTemperature, s.temperature);
+        double h = user_data.fluid.FluidMolarEnthalpyChange(components[c], kEnergyReferenceTemperature, s.temperature);
+        if (!h_R.empty()) h += h_R[c];
         b[layout.EnthalpyIn()] += std::max(e, 0.0) * h;
         b[layout.EnthalpyOut()] += std::max(-e, 0.0) * h;
         b[layout.EnthalpyAbs()] += std::abs(e * h);
@@ -438,8 +466,9 @@ namespace adsim {
                                               ? &state.liquid_holdup.var : nullptr;
       double total = 0.0;
       for (int n = 1; n < N - 1; ++n) {  // interior cells; 0 and N-1 are ghosts
-        double amount = state.IsLiquid() ? dv.et[n] * state.equation_of_state.ConcentrationOf(P[n], T[n], y[n])
-                                         : dv.et[n] * y[n] * P[n] / (R * T[n]);
+        double amount = state.IsLiquid()    ? dv.et[n] * state.equation_of_state.ConcentrationOf(P[n], T[n], y[n])
+                        : state.IsRealGas() ? dv.et[n] * y[n] * state.concentration.var[n]  // the real c_i = y_i C
+                                            : dv.et[n] * y[n] * P[n] / (R * T[n]);
         if (n < static_cast<int>(dv.cell_adsorbents.size())) {
           for (const auto& ca : dv.cell_adsorbents[n]) {
             const auto ads = state.ads_concentration.find(ca.id);
@@ -510,6 +539,11 @@ namespace adsim {
         const double dP = P[n] - eos.P0;
         const double h_pressure = eos.v0 * ((1.0 - eos.aP * eos.T0) * dP - 0.5 * eos.bT * dP * dP);
         e.gas += V * dv.et[n] * (C * (h_gas + h_pressure) - P[n]);
+      } else if (state.IsRealGas()) {
+        // A real gas: U_g = C h~ - P with h~ = h^ig + h^R, the residual
+        // enthalpy of the cell's state (RealGasFields) and the unknown C.
+        const double C = state.concentration.var[n];
+        e.gas += V * dv.et[n] * (C * (h_gas + state.real_gas_fields.h_R[n]) - P[n]);
       } else {
         e.gas += V * dv.et[n] * (P[n] / (R * T[n]) * h_gas - P[n]);
       }
@@ -621,7 +655,16 @@ namespace adsim {
         if (n.size() != t.size()) { ok = false; break; }
         auto rates = [&](size_t j, double& r_in, double& r_out, double& r_abs) {
           const double e = sign * n[j];
-          const double h = fluid.FluidMolarEnthalpyChange(c, kEnergyReferenceTemperature, d.temperature_boundary_[j]);
+          double h = fluid.FluidMolarEnthalpyChange(c, kEnergyReferenceTemperature, d.temperature_boundary_[j]);
+          if (user_data.state.IsRealGas() && j < d.pressure_boundary_.size()) {
+            std::unordered_map<std::string, double> flows;
+            for (const auto& [k, series] : d.component_molar_flow_)
+              if (j < series.size()) flows[k] = series[j];
+            const auto h_R =
+              EndpointResidualEnthalpies(user_data, d.pressure_boundary_[j], d.temperature_boundary_[j], flows);
+            const auto at = std::find(fluid.components_.begin(), fluid.components_.end(), c);
+            if (!h_R.empty()) h += h_R[static_cast<size_t>(at - fluid.components_.begin())];
+          }
           r_in = std::max(e, 0.0) * h;
           r_out = std::max(-e, 0.0) * h;
           r_abs = std::abs(e * h);

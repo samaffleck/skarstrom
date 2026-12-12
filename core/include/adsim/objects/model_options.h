@@ -9,9 +9,11 @@
 // AdSim includes
 #include "adsim/equations/adsorbent_equations.h"  // DispersionClosure
 #include "adsim/equations/manufactured_sources.h"
+#include "adsim/equations/equation_of_state.h"  // CubicConstants
 
 // STL includes
 #include <functional>
+#include <optional>
 
 
 namespace adsim {
@@ -43,6 +45,12 @@ namespace adsim {
     // adsim/equations/manufactured_sources.h.
     ManufacturedSources manufactured_sources;
 
+    // Verification hook: the constants of a cubic EOS that every run of this
+    // model takes in place of the deck's equation of state (a gas deck).
+    // Omega_a = Omega_b = 0 gives the ideal gas through the real-gas code
+    // path (the structural equivalence test). Empty: the deck's.
+    std::optional<CubicConstants> cubic_constants;
+
     // TESTING ONLY. Setters for the fields above.
     void SetDispersionClosureForTesting(DispersionClosure closure) { dispersion_closure = closure; }
     // On: kRamshaw; off: kFick.
@@ -50,6 +58,7 @@ namespace adsim {
       dispersion_closure = on ? DispersionClosure::kRamshaw : DispersionClosure::kFick;
     }
     void SetReactionIncrementForTesting(bool on) { reaction_increment = on; }
+    void SetCubicConstantsForTesting(std::optional<CubicConstants> constants) { cubic_constants = constants; }
     void SetJacobianObserverForTesting(std::function<void(const JacobianEvaluationView&)> observer) {
       jacobian_observer = std::move(observer);
     }

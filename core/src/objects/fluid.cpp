@@ -47,6 +47,7 @@ namespace adsim {
 		solute_molar_volume_.try_emplace(component_name, 0.0);
 		solute_diffusivity_.try_emplace(component_name, 0.0);
 		component_abstol_.try_emplace(component_name, 0.0);
+		SeedBinaryInteractions();
 	}
 
 	void Fluid::RemoveComponent(const std::string& component_name) {
@@ -60,6 +61,12 @@ namespace adsim {
 		solute_molar_volume_.erase(component_name);
 		solute_diffusivity_.erase(component_name);
 		component_abstol_.erase(component_name);
+		for (auto it = binary_interaction_.begin(); it != binary_interaction_.end();) {
+			const auto bar = it->first.find('|');
+			const bool of_it = bar != std::string::npos &&
+			                   (it->first.substr(0, bar) == component_name || it->first.substr(bar + 1) == component_name);
+			it = of_it ? binary_interaction_.erase(it) : std::next(it);
+		}
 		// A user component's definition goes with it.
 		user_components_.erase(std::remove_if(user_components_.begin(), user_components_.end(),
 		                                      [&](const UserComponent& u) { return u.name == component_name; }),
@@ -83,11 +90,75 @@ namespace adsim {
 		return eos;
 	}
 
-	FluidEquationOfState Fluid::EquationOfStateForRun() const {
+	FluidEquationOfState Fluid::EquationOfStateForRun(const CubicConstants* cubic_override) const {
 		FluidEquationOfState eos;
 		eos.liquid = IsLiquid();
-		if (eos.liquid) eos.liquid_eos = LiquidEquationOfState();
+		if (eos.liquid) {
+			eos.liquid_eos = LiquidEquationOfState();
+			return eos;
+		}
+		if (!IsRealGas() && !cubic_override) return eos;
+		const CubicConstants& constants =
+		  cubic_override ? *cubic_override
+		                 : CubicModelConstants(equation_of_state_ == GasEquationOfState::SOAVE_REDLICH_KWONG
+		                                         ? CubicModel::SoaveRedlichKwong : CubicModel::PengRobinson);
+		const size_t n = components_.size();
+		if (n == 0 || n > CubicEOS::kMaxComponents) return eos;
+		std::array<double, CubicEOS::kMaxComponents> Tc{}, Pc{}, w{};
+		for (size_t i = 0; i < n; ++i) {
+			const ComponentProperties* c = FindComponentProperties(components_[i]);
+			if (!c) return eos;  // EquationOfStateChecks stops such a deck before a run
+			Tc[i] = c->T_critical;
+			Pc[i] = c->p_critical;
+			w[i] = c->acentric;
+		}
+		eos.cubic = CubicEOS::Make(constants, n, Tc.data(), Pc.data(), w.data());
+		for (size_t i = 0; i < n; ++i)
+			for (size_t j = i + 1; j < n; ++j)
+				eos.cubic.SetBinaryInteraction(i, j, BinaryInteraction(components_[i], components_[j]));
+		eos.real_gas = eos.cubic.valid();
+		if (eos.real_gas) eos.components = components_;
 		return eos;
+	}
+
+	double Fluid::BinaryInteraction(const std::string& a, const std::string& b) const {
+		if (a == b) return 0.0;
+		auto it = binary_interaction_.find(BinaryInteractionKey(a, b));
+		return it == binary_interaction_.end() ? 0.0 : it->second.Get();
+	}
+
+	bool Fluid::EquationOfStateChecks(std::string& error_message) const {
+		if (equation_of_state_ == GasEquationOfState::IDEAL_GAS) return true;
+		const char* name = equation_of_state_ == GasEquationOfState::PENG_ROBINSON ? "peng_robinson"
+		                                                                             : "soave_redlich_kwong";
+		if (IsLiquid()) {
+			error_message += std::string("The equation of state ") + name +
+			                 " (fluid.equation_of_state) is a gas equation of state; a liquid fluid (fluid.phase = "
+			                 "liquid) takes ideal_gas there and uses its liquid equation of state. ";
+			return false;
+		}
+		if (components_.size() > CubicEOS::kMaxComponents) {
+			error_message += std::string("The equation of state ") + name + " (fluid.equation_of_state) takes at most " +
+			                 std::to_string(CubicEOS::kMaxComponents) + " components. ";
+			return false;
+		}
+		for (const auto& c : components_) {
+			const ComponentProperties* p = FindComponentProperties(c);
+			if (!p || !(p->T_critical > 0.0) || !(p->p_critical > 0.0) || !std::isfinite(p->acentric)) {
+				error_message += std::string("The equation of state ") + name + " (fluid.equation_of_state) needs the "
+				                 "critical temperature, critical pressure and acentric factor of every component, and " +
+				                 c + " has none. Use ideal_gas, or remove " + c + ". ";
+				return false;
+			}
+		}
+		for (const auto& [key, k] : binary_interaction_)
+			if (!(std::abs(k.Get()) < 1.0)) {
+				const auto bar = key.find('|');
+				error_message += "The binary interaction parameter of " + key.substr(0, bar) + " and " +
+				                 key.substr(bar + 1) + " (fluid.binary_interaction) must lie between -1 and 1. ";
+				return false;
+			}
+		return true;
 	}
 
 	double Fluid::FluidMolarEnthalpyChange(const std::string& component, double T1, double T2) const {
@@ -187,6 +258,7 @@ namespace adsim {
 		if (!HoldupChecks(error_message)) return false;
 		if (!LiquidChecks(error_message)) return false;
 		if (!UserComponentChecks(error_message)) return false;
+		if (!EquationOfStateChecks(error_message)) return false;
 
 		return true;
 	}

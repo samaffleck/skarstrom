@@ -207,7 +207,13 @@ namespace adsim {
   }
   
   void Equations::Initialise(const Fluid& fluid, const Bed& bed, const AdsorbentDirectory& dir) {
-    equation_of_state = fluid.EquationOfStateForRun();
+    equation_of_state = fluid.EquationOfStateForRun(cubic_override_ ? &*cubic_override_ : nullptr);
+    // A real gas: C depends on the composition as well as on P and T, and
+    // the balances carry its time derivative (dC/dt / C), so C is a
+    // differential unknown with the pressure-explicit EOS residual, and the
+    // pressure is algebraic (it appears in no time derivative but the energy
+    // balance's pressure work).
+    if (equation_of_state.real_gas) derived_concentration_ = false;
     domain_vectors.Initialise(bed, dir, fluid);
     equations_.clear();
     independent_equations_.clear();
@@ -255,7 +261,8 @@ namespace adsim {
     // Solid temperature only has physical meaning inside the packed bed.
     solid_temperature.SetDomain(EquationDomain::PorousMediaOnly);
 
-    pressure.SetEquationType(pressure_differential_ ? EquationType::Differential : EquationType::Algebraic);
+    pressure.SetEquationType(pressure_differential_ && !equation_of_state.real_gas ? EquationType::Differential
+                                                                                     : EquationType::Algebraic);
 
     // Isothermal runs drop the three temperature unknowns from the DAE: they
     // are not registered, so they are never packed, unpacked, given residuals
@@ -298,6 +305,10 @@ namespace adsim {
       );
       equations_.emplace_back(&it->second);
     }
+    mole_fraction_ordered_.clear();
+    for (const auto& component : fluid.components_) mole_fraction_ordered_.push_back(&mole_fraction.at(component));
+    components_ordered_ = fluid.components_;
+    real_gas_fields = RealGasFields{};
 
     ads_concentration.clear();
     inert_loadings_.clear();
@@ -705,6 +716,16 @@ namespace adsim {
     }
     if (solid_temperature_aliased_) solid_temperature.Resize(n_cells);
     if (derived_concentration_) concentration.Resize(n_cells);
+    if (equation_of_state.real_gas) {
+      auto& f = real_gas_fields;
+      const size_t n_faces = n_cells > 0 ? n_cells - 1 : 0;
+      f.face_concentration.assign(n_faces, 0.0);
+      for (auto* v : {&f.T_beta, &f.Z}) v->assign(n_cells, 1.0);
+      for (auto* v : {&f.cp_R, &f.h_R, &f.P_eos, &f.dPdT, &f.dPdC}) v->assign(n_cells, 0.0);
+      f.dPdy.assign(mole_fraction_ordered_.size(), std::vector<double>(n_cells, 0.0));
+      f.Z_bar.assign(mole_fraction_ordered_.size(), std::vector<double>(n_cells, 1.0));
+      f.h_bar_R.assign(mole_fraction_ordered_.size(), std::vector<double>(n_cells, 0.0));
+    }
     if (per_component_dispersion_) {
       const size_t n_faces = n_cells > 0 ? n_cells - 1 : 0;
       dispersion_face_mole_sum.assign(n_faces, 1.0);
@@ -727,6 +748,33 @@ namespace adsim {
     for (size_t i = 0; i < concentration.var.size() && i < pressure.var.size(); ++i)
       concentration.var[i] = equation_of_state.liquid ? equation_of_state.Concentration(pressure.var[i], T)
                                                       : pressure.var[i] / (R * T);
+    RefreshRealGasConcentration();
+  }
+
+  double Equations::FaceConcentration(size_t face, double P_face, double T_face) const {
+    if (equation_of_state.liquid) return equation_of_state.Concentration(P_face, T_face);
+    if (!equation_of_state.real_gas) return P_face / (R * T_face);
+    std::array<double, CubicEOS::kMaxComponents> y{}, y_b{};
+    const size_t n = mole_fraction_ordered_.size();
+    const size_t N = pressure.var.size();
+    const size_t a = std::min(face, N - 1), b = std::min(face + 1, N - 1);
+    CellMoleFractions(a, y.data());
+    CellMoleFractions(b, y_b.data());
+    for (size_t k = 0; k < n; ++k) y[k] = 0.5 * (y[k] + y_b[k]);
+    return equation_of_state.Concentration(P_face, T_face, y.data());
+  }
+
+  void Equations::RefreshRealGasConcentration() {
+    if (!equation_of_state.real_gas) return;
+    std::array<double, CubicEOS::kMaxComponents> y{};
+    const auto& P = pressure.var;
+    const auto& T = fluid_temperature.var;
+    auto& C = concentration.var;
+    const size_t n = std::min(C.size(), std::min(P.size(), T.size()));
+    for (size_t i = 0; i < n; ++i) {
+      CellMoleFractions(i, y.data());
+      C[i] = equation_of_state.Concentration(P[i], T[i], y.data());
+    }
   }
 
   int Equations::GetSystemSize() {
@@ -856,6 +904,8 @@ namespace adsim {
       }
       eq.SetInitialConditions(yi_0);
     }
+    // A real gas: C_0 = C^EOS(P_0, T_0, y_0).
+    RefreshRealGasConcentration();
     
     // Initialize adsorbed concentration from initial conditions, per adsorbent.
     // Note: Will be updated to equilibrium value after isotherm calculation.
@@ -1077,6 +1127,7 @@ namespace adsim {
   }
   
   void Equations::UpdateIndependentEquations(RunContext& context) {
+    if (equation_of_state.real_gas) UpdateRealGasFields(context);
     for (const auto& eq : residual_independent_equations_) {
       eq->Update(context);
     }

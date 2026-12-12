@@ -51,6 +51,11 @@ namespace adsim {
   class UserData;
   class Step;
 
+  // Fills Equations::real_gas_fields from the current state (a cubic EOS
+  // only; adsorbent_equations.cpp). Called first by
+  // Equations::UpdateIndependentEquations.
+  void UpdateRealGasFields(RunContext& context);
+
   using vec = std::vector<double>;
   // The update of one equation or field: evaluates it (its residual, or its
   // values for an independent field) for the run that `context` refers to.
@@ -186,9 +191,56 @@ namespace adsim {
   class Equations {
   public:    
     // The EOS of the run (Fluid::EquationOfStateForRun), set by Initialise:
-    // the ideal gas, or the liquid of a deck with fluid.phase = liquid.
+    // the ideal gas, a cubic (fluid.equation_of_state), or the liquid of a
+    // deck with fluid.phase = liquid.
     FluidEquationOfState equation_of_state{};
     bool IsLiquid() const { return equation_of_state.liquid; }
+    // A cubic EOS: the gas concentration is then a DAE unknown (differential)
+    // with the pressure-explicit EOS residual, and the pressure is algebraic.
+    bool IsRealGas() const { return equation_of_state.real_gas; }
+    // The real-gas quantities of the current state (UpdateRealGasFields, at
+    // the start of UpdateIndependentEquations); empty for an ideal gas or a
+    // liquid.
+    RealGasFields real_gas_fields{};
+    // Testing only (ModelOptions::cubic_constants_for_testing): the constants
+    // of the cubic the next Initialise builds, in place of the deck's. Null:
+    // the deck's equation of state.
+    void SetCubicOverrideForTesting(const CubicConstants* constants) {
+      cubic_override_ = constants ? std::optional<CubicConstants>(*constants) : std::nullopt;
+    }
+    // The mole-fraction fields in the order of the fluid's components (the
+    // order of the cubic's component indices); set by Initialise.
+    const std::vector<const Equation*>& MoleFractionsInFluidOrder() const { return mole_fraction_ordered_; }
+    // The mole fractions of cell i in the fluid's order, into y[0..n).
+    void CellMoleFractions(size_t i, double* y) const {
+      for (size_t k = 0; k < mole_fraction_ordered_.size(); ++k) y[k] = mole_fraction_ordered_[k]->var[i];
+    }
+    // The gas concentration at the face between cells `face` and `face + 1`
+    // at the face state (P_face, T_face) [mol/m3]: the liquid's C(P, T),
+    // P / (R T) for an ideal gas, or the cubic's vapour root with the
+    // normalised mean composition of the two cells (the face rule of the
+    // balances), so that a velocity or volumetric flow at a bed end is at
+    // actual conditions.
+    double FaceConcentration(size_t face, double P_face, double T_face) const;
+    // The fluid's components in order (the cubic's component indices).
+    const std::vector<std::string>& ComponentsInFluidOrder() const { return components_ordered_; }
+    // y[k] = y_of(component k) in the fluid's order.
+    template <class F>
+    void MoleFractionsInFluidOrder(F&& y_of, double* y) const {
+      for (size_t k = 0; k < components_ordered_.size(); ++k) y[k] = y_of(components_ordered_[k]);
+    }
+    // A real gas: the pump's suction composition, y_of(component) in the
+    // fluid's order (IPump::SetSuctionComposition). No-op otherwise.
+    template <class Pump, class F>
+    void SetPumpSuction(Pump& pump, F&& y_of) const {
+      if (!equation_of_state.real_gas) return;
+      std::array<double, CubicEOS::kMaxComponents> y{};
+      MoleFractionsInFluidOrder(y_of, y.data());
+      pump.SetSuctionComposition(y.data(), components_ordered_.size());
+    }
+    // A real gas: C = C^EOS(P, T, y) in every cell (the initial state, an
+    // isothermal temperature). No-op otherwise.
+    void RefreshRealGasConcentration();
 
     // Must be called before Initialise (UserData::Initialise does, from the
     // IDASettings flags of the same name). See IDASettings.
@@ -477,6 +529,9 @@ namespace adsim {
     bool solid_temperature_aliased_ = false;
     bool pressure_differential_ = true;
     bool valve_at_end_cell_ = false;
+    std::optional<CubicConstants> cubic_override_{};
+    std::vector<const Equation*> mole_fraction_ordered_{};
+    std::vector<std::string> components_ordered_{};
     // Fills the unregistered fields from the unpacked state: Ts (and dTs/dt)
     // from Tf when aliased, C (and dC/dt) from P and T when derived.
     void SyncDerivedFields();

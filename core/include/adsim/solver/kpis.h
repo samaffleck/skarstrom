@@ -165,6 +165,33 @@ namespace adsim {
     return logger.FaceComponentMolesIn(cycle_index, step_index, location, component);
   }
 
+  // A cubic EOS: the bed-end face concentration of each logged row, by the
+  // face rule of the balances (the cubic's vapour root at the mean P, T and
+  // the normalised mean composition of the ghost and first cells). Empty
+  // without a cubic.
+  inline adsim::vec RealGasEndFaceConcentrations(const adsim::EquationLog& logger, int cycle_index, int step_index,
+                                                 adsim::BoundaryLocation location) {
+    const adsim::FluidEquationOfState& eos = logger.GetEquationOfState();
+    if (!eos.real_gas) return {};
+    const auto P = logger.GetVariable(cycle_index, step_index, adsim::VariableType::PRESSURE).values;
+    const auto T = logger.GetVariable(cycle_index, step_index, adsim::VariableType::TEMPERATURE).values;
+    std::vector<std::vector<adsim::vec>> y;
+    for (const auto& c : eos.components)
+      y.push_back(logger.GetComponentVariable(cycle_index, step_index, adsim::ComponentVariableType::MOLE_FRACTION, c)
+                    .values);
+    adsim::vec C(P.size(), 0.0);
+    for (size_t i = 0; i < P.size(); ++i) {
+      const size_t n = P[i].size();
+      if (n < 2 || T[i].size() != n) continue;
+      const size_t a = location == adsim::BoundaryLocation::BOTTOM ? 0 : n - 2;
+      std::array<double, adsim::CubicEOS::kMaxComponents> yk{};
+      for (size_t k = 0; k < y.size() && k < yk.size(); ++k)
+        if (i < y[k].size() && y[k][i].size() == n) yk[k] = 0.5 * (y[k][i][a] + y[k][i][a + 1]);
+      C[i] = eos.Concentration(0.5 * (P[i][a] + P[i][a + 1]), 0.5 * (T[i][a] + T[i][a + 1]), yk.data());
+    }
+    return C;
+  }
+
   // The same integrals rebuilt from the rows the log keeps, by the trapezoidal
   // rule over the logged P, T, u and y. Equal (to the last bit) to
   // GetTotalMolesIn / GetTotalComponentMolesIn when the log kept every row it
@@ -196,6 +223,7 @@ namespace adsim {
     const int Na = A.size() - 1;
     if (location == adsim::BoundaryLocation::TOP) area = A[Na];
 
+    const adsim::vec C_real = RealGasEndFaceConcentrations(logger, cycle_index, step_index, location);
     for (int i = 0; i < P_.size(); ++i) {
       const auto& Pvec = P_[i];
       const auto& Tvec = T_[i];
@@ -211,6 +239,7 @@ namespace adsim {
         ct[i] = eos.liquid ? eos.Concentration(Pvec[N], Tvec[N]) : Pvec[N] / (R * Tvec[N]);
         u[i] = -uvec[uvec.size() - 1];
       }
+      if (i < static_cast<int>(C_real.size())) ct[i] = C_real[i];
     }
 
     // Compute the time integral of u*C using trapezoidal rule
@@ -345,11 +374,22 @@ namespace adsim {
     const int Na = A.size() - 1;
     if (location == adsim::BoundaryLocation::TOP) area = A[Na];
 
+    const adsim::vec C_real = RealGasEndFaceConcentrations(logger, cycle_index, step_index, location);
     for (size_t i = 0; i < n_snapshots; ++i) {
       const auto& Pvec = P_[i];
       const auto& Tvec = T_[i];
       const auto& uvec = velocity[i];
       const auto& yivec = yi_[i];
+      if (i < C_real.size()) {
+        // A cubic: the face rule, with the upwind mole fraction.
+        const int Np = static_cast<int>(Pvec.size()) - 1;
+        const bool bottom = location == adsim::BoundaryLocation::BOTTOM;
+        const double u_face = bottom ? uvec[0] : uvec[uvec.size() - 1];
+        const int a = bottom ? 0 : Np - 1;
+        const double yi_face = (u_face > 0.0) ? yivec[a] : yivec[a + 1];
+        flux_in[i] = (bottom ? u_face : -u_face) * yi_face * C_real[i];
+        continue;
+      }
 
       if (location == adsim::BoundaryLocation::BOTTOM) {
         const double u_face = uvec[0];

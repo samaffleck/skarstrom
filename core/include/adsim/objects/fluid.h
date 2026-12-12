@@ -423,6 +423,26 @@ namespace adsim {
     "Liquid"
   };
 
+  // The equation of state of a gas (FluidPhase::GAS). IDEAL_GAS is the
+  // ideal-gas law C = P / (R T). The two cubics (CubicEOS,
+  // equation_of_state.h) make the balances, the energy balance and the
+  // closures exact for a real gas; every component then needs its critical
+  // temperature, critical pressure and acentric factor
+  // (component_properties.h). Never renumber.
+  enum class GasEquationOfState {
+    IDEAL_GAS = 0,
+    PENG_ROBINSON = 1,
+    SOAVE_REDLICH_KWONG = 2
+  };
+
+  // Display names (front ends); the registry names are
+  // "ideal_gas,peng_robinson,soave_redlich_kwong".
+  static const char* GasEquationOfStateList[] = {
+    "Ideal gas",
+    "Peng-Robinson",
+    "Soave-Redlich-Kwong"
+  };
+
   class InitialConditions;
   struct LiquidProperties;
 
@@ -593,6 +613,7 @@ namespace adsim {
       for (auto& [c, p] : solute_diffusivity_) p.Evaluate(ctx);
       for (auto& [c, p] : component_abstol_) p.Evaluate(ctx);
       for (auto& u : user_components_) u.molar_mass.Evaluate(ctx);
+      for (auto& [c, p] : binary_interaction_) p.Evaluate(ctx);
       for (auto& [c, p] : adsorbed_heat_capacity_) p.Evaluate(ctx);
       for (auto& [c, p] : gas_heat_capacity_) p.Evaluate(ctx);
       viscosity_.Evaluate(ctx);
@@ -617,8 +638,31 @@ namespace adsim {
     // liquid_properties.h accessors. Requires a solvent with liquid data when
     // a value is auto (PerformChecks).
     WeaklyCompressibleLiquidEOS LiquidEquationOfState() const;
-    // The EOS of a run: the ideal gas, or the liquid of LiquidEquationOfState.
-    FluidEquationOfState EquationOfStateForRun() const;
+    // The EOS of a run: the ideal gas, the cubic of equation_of_state_ (with
+    // the binary interaction parameters), or the liquid of
+    // LiquidEquationOfState. `cubic_override`, when not null, replaces the
+    // constants of the cubic (testing only, ModelOptions).
+    FluidEquationOfState EquationOfStateForRun(const CubicConstants* cubic_override = nullptr) const;
+    // True when the gas takes a cubic equation of state.
+    bool IsRealGas() const { return !IsLiquid() && equation_of_state_ != GasEquationOfState::IDEAL_GAS; }
+    // k_ij of the components a and b (symmetric; 0 when not set or a == b).
+    double BinaryInteraction(const std::string& a, const std::string& b) const;
+    // The key of the pair (a, b) in binary_interaction_: the two names in
+    // sorted order, separated by '|'.
+    static std::string BinaryInteractionKey(const std::string& a, const std::string& b) {
+      return a < b ? a + "|" + b : b + "|" + a;
+    }
+    // The equation-of-state part of PerformChecks: a cubic needs a gas
+    // phase, the critical constants and acentric factor of every component,
+    // and |k_ij| < 1.
+    bool EquationOfStateChecks(std::string& error_message) const;
+    // Give every pair of components a k_ij entry (0) when it has none, so
+    // that the registry lists one parameter per pair.
+    void SeedBinaryInteractions() {
+      for (size_t i = 0; i < components_.size(); ++i)
+        for (size_t j = i + 1; j < components_.size(); ++j)
+          binary_interaction_.try_emplace(BinaryInteractionKey(components_[i], components_[j]), 0.0);
+    }
     // The Wilke-Chang association factor of the solvent [-]: the user's value,
     // or (0, auto) 2.6 water, 1.9 methanol, 1.5 ethanol, else 1.0.
     double AssociationFactor() const;
@@ -827,6 +871,19 @@ namespace adsim {
     std::vector<UserComponent> user_components_{};
     std::unordered_map<std::string, ExpressionParam> solute_diffusivity_{};
     std::unordered_map<std::string, ExpressionParam> component_abstol_{};
+    // The equation of state of the gas and the binary interaction parameters
+    // k_ij of its van der Waals mixing rule, by BinaryInteractionKey (absent:
+    // 0). Saved in the optional "Equation_Of_State" block (serialize).
+    GasEquationOfState equation_of_state_ = GasEquationOfState::IDEAL_GAS;
+    std::unordered_map<std::string, ExpressionParam> binary_interaction_{};
+    // True when the deck's equation of state differs from the default (a
+    // cubic, or a k_ij that is set): only then is the block written.
+    bool EquationOfStateIsDefault() const {
+      if (equation_of_state_ != GasEquationOfState::IDEAL_GAS) return false;
+      for (const auto& [key, k] : binary_interaction_)
+        if (k.Get() != 0.0) return false;
+      return true;
+    }
 
 
   private:
@@ -896,6 +953,29 @@ namespace adsim {
         SerializeMap(ar, "Solute_Diffusivity", solute_diffusivity_);
         SerializeMap(ar, "Component_Abstol", component_abstol_);
       }
+      // The optional equation-of-state block (a cubic EOS and its k_ij):
+      // written only when it differs from the ideal-gas default and read only
+      // when present, so an ideal-gas deck saves byte for byte as before (no
+      // class-version bump, as UserData's "Lifetime" block; an older engine
+      // cannot read a deck that has one). Binary archives carry it always.
+      if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+        ar(cereal::make_nvp("Equation_Of_State", equation_of_state_));
+        SerializeMap(ar, "Binary_Interaction", binary_interaction_);
+      } else if constexpr (Archive::is_saving::value) {
+        if (!EquationOfStateIsDefault()) {
+          ar(cereal::make_nvp("Equation_Of_State", equation_of_state_));
+          SerializeMap(ar, "Binary_Interaction", binary_interaction_);
+        }
+      } else {
+        const char* next = ar.getNodeName();
+        if (next && std::string(next) == "Equation_Of_State") {
+          ar(cereal::make_nvp("Equation_Of_State", equation_of_state_));
+          SerializeMap(ar, "Binary_Interaction", binary_interaction_);
+        } else {
+          equation_of_state_ = GasEquationOfState::IDEAL_GAS;
+          binary_interaction_.clear();
+        }
+      }
       // Legacy v1-v3 files: CoolProp heat capacities and polynomial viscosities.
       // On load, seed an editable constant heat capacity for every component
       // without one (as AddComponentToDeck does), so the map lists them all.
@@ -904,6 +984,7 @@ namespace adsim {
         for (const auto& c : components_) solute_molar_volume_.try_emplace(c, 0.0);
         for (const auto& c : components_) solute_diffusivity_.try_emplace(c, 0.0);
         for (const auto& c : components_) component_abstol_.try_emplace(c, 0.0);
+        SeedBinaryInteractions();
       }
     }
   };

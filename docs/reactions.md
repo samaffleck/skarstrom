@@ -264,6 +264,8 @@ into the [energy balance](energy-balance.md) (the solid's under LTNE), with $T$ 
 
 $\Delta H_\text{ref}$ is `heat_of_reaction` [J mol⁻¹] and $T_\text{ref}$ is `heat_reference_temperature` (default 298.15 K). Under the default mode, enter the heat of reaction at $T_\text{ref}$, not at the operating temperature.
 
+**Real gas.** With a [cubic equation of state](equation-of-state.md#real-gas-cubic-equation-of-state) *(new in 0.21)*, the gas species enter and leave the gas with their real partial molar enthalpies, so the heat released uses $\Delta H_r(T) + \sum_i \nu_i \bar h_i^R$, with $\bar h_i^R$ the partial molar residual enthalpy of gas species $i$ at the cell's state (adsorbed species have none). $\Delta H_r(T)$ is the ideal-gas heat of reaction above. The **activities stay on the partial-pressure basis**: $a_i = y_i P$, or $y_i P/(RT)$ on the concentration basis, not fugacities or $y_i C$. This is an approximation at high pressure: enter rate and equilibrium constants for the partial-pressure basis.
+
 ### Adsorbed species
 
 !!! note "New in 0.19"

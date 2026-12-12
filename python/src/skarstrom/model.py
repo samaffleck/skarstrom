@@ -1735,6 +1735,55 @@ class InitialConditions(_Node):
         return ValueMap(self._sim, self._tree_or_raise().maps.get("y", {}), f"{self._label}.y")
 
 
+class PairMap:
+    """Values keyed by a pair of components, symmetric in the pair: the binary interaction parameters
+    ``fluid.binary_interaction["CO2", "N2"]`` (the same entry as ``["N2", "CO2"]``)."""
+
+    __slots__ = ("_sim", "_paths", "_label")
+
+    def __init__(self, sim: "Simulation", paths: Dict[str, str], label: str) -> None:
+        self._sim = sim
+        self._paths = {tuple(k.split("][")): v for k, v in paths.items()}
+        self._label = label
+
+    def _path(self, key: Tuple[str, str]) -> str:
+        if not isinstance(key, tuple) or len(key) != 2:
+            raise KeyError(f"{self._label} takes a pair of components, e.g. [\"CarbonDioxide\", \"Nitrogen\"]")
+        names = sorted({c for pair in self._paths for c in pair})
+        a, b = (_resolve_key(k, names, self._label) for k in key)
+        if a == b:
+            raise KeyError(f"{self._label} has no entry for a component with itself (k_ii = 0)")
+        path = self._paths.get((a, b)) or self._paths.get((b, a))
+        if path is None:
+            raise KeyError(f"{self._label} has no pair ({a!r}, {b!r})")
+        return path
+
+    def __getitem__(self, key: Tuple[str, str]) -> Any:
+        return self._sim.get(self._path(key))
+
+    def __setitem__(self, key: Tuple[str, str], value: Value) -> None:
+        self._sim.set(self._path(key), value)
+
+    def path(self, key: Tuple[str, str]) -> str:
+        """The stable string path of one pair."""
+        return self._path(key)
+
+    def keys(self) -> List[Tuple[str, str]]:
+        return list(self._paths)
+
+    def items(self) -> List[Tuple[Tuple[str, str], Any]]:
+        return [(k, self._sim.get(v)) for k, v in self._paths.items()]
+
+    def __iter__(self) -> Iterator[Tuple[str, str]]:
+        return iter(self._paths)
+
+    def __len__(self) -> int:
+        return len(self._paths)
+
+    def __repr__(self) -> str:
+        return f"<{self._label}: " + ", ".join(f"{a}-{b}={self._sim.get(v)!r}" for (a, b), v in self._paths.items()) + ">"
+
+
 class Fluid(_Node):
     """Properties of the gas and the adsorbed phase."""
 
@@ -1756,6 +1805,10 @@ class Fluid(_Node):
     """"gas" (ideal-gas law, the default) or "liquid" (a weakly compressible liquid; the first component is the
     solvent, whose liquid data give the heat capacity, viscosity, conductivity and the defaults below).
     *New in 0.19.*"""
+    equation_of_state = Choice()
+    """The equation of state of a gas: "ideal_gas" (the default), "peng_robinson" or "soave_redlich_kwong". A cubic
+    makes the mass and energy balances, the boundaries and the closures exact for a real gas; the isotherms stay on
+    the partial-pressure basis. A liquid fluid takes "ideal_gas" here. *New in 0.21.*"""
     liquid_reference_temperature = Real()
     """Reference temperature T0 of the liquid equation of state [K]. *New in 0.19.*"""
     liquid_reference_pressure = Real()
@@ -1769,6 +1822,14 @@ class Fluid(_Node):
     liquid_association_factor = Real()
     """Wilke-Chang association factor of the solvent [-]; 0 takes 2.6 (water), 1.9 (methanol), 1.5 (ethanol) or 1.
     *New in 0.19.*"""
+
+    @property
+    def binary_interaction(self) -> PairMap:
+        """Binary interaction parameter k_ij of each pair of components [-], the van der Waals mixing rule of the
+        cubic equations of state (symmetric, 0 by default): ``fluid.binary_interaction["CO2", "N2"] = 0.02``.
+        *New in 0.21.*"""
+        return PairMap(self._sim, self._tree_or_raise().maps.get("binary_interaction", {}),
+                       f"{self._label}.binary_interaction")
 
     @property
     def adsorbed_heat_capacity(self) -> ValueMap:

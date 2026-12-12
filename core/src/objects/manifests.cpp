@@ -912,6 +912,8 @@ namespace adsim {
          {{"lte", "Local thermal equilibrium (LTE)"}, {"ltne", "Local thermal non-equilibrium (LTNE)"}}},
         {"heat_of_adsorption_convention", {{"isosteric_rt", "Isosteric, -dU (+RT)"}}},
         {"gas_heat_capacity_mode", {{"ideal_gas", "Ideal gas Cp(T)"}}},
+        {"equation_of_state",
+         {{"peng_robinson", "Peng-Robinson"}, {"soave_redlich_kwong", "Soave-Redlich-Kwong"}}},
         {"law", {{"liquid_isa", "Liquid (ISA)"}}},
         {"energy_balance_mode", {{"non_isothermal", "Non-isothermal"}}},
       };

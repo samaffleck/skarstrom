@@ -1,6 +1,6 @@
 ## Equation of State and Gas Properties
 
-The gas phase is treated as an **ideal-gas mixture**. This page lists exactly how each gas property in the model is obtained, following `core/src/objects/fluid.cpp`, `core/include/adsim/objects/fluid.h` and the property updates in `core/src/equations/adsorbent_equations.cpp`.
+The gas phase is an **ideal-gas mixture** by default, or a real gas with a cubic equation of state (`fluid.equation_of_state`, [below](#real-gas-cubic-equation-of-state)). This page lists exactly how each gas property in the model is obtained, following `core/src/objects/fluid.cpp`, `core/include/adsim/objects/fluid.h` and the property updates in `core/src/equations/adsorbent_equations.cpp`.
 
 ### Ideal gas law
 
@@ -10,7 +10,7 @@ $$
 C = \frac{P}{R\thinspace T}
 $$
 
-This is one of the residuals the solver satisfies at every time step (the *Concentration* equation), and the same relation is used wherever a concentration is needed at a cell face or a boundary, with the face pressure and temperature taken as the mean of the two neighbouring cells. Component concentrations follow from the mole fractions, $c_i = y_i\thinspace C$. There is no compressibility factor, so the model is meant for pressures and temperatures where the gas is close to ideal; at high pressure, such as the 15 bar of the Casas (2012) decks, check that the ideal-gas error is acceptable for your gas.
+This is one of the residuals the solver satisfies at every time step (the *Concentration* equation), and the same relation is used wherever a concentration is needed at a cell face or a boundary, with the face pressure and temperature taken as the mean of the two neighbouring cells. Component concentrations follow from the mole fractions, $c_i = y_i\thinspace C$. The ideal gas has no compressibility factor, so it is meant for pressures and temperatures where the gas is close to ideal; at high pressure, such as the 15 bar of the Casas (2012) decks, check that the ideal-gas error is acceptable for your gas, or select a cubic equation of state.
 
 | Symbol  | Description                      | Unit        |
 |---------|----------------------------------|-------------|
@@ -47,10 +47,60 @@ Each function takes the factor that multiplies its quantity and returns the whol
 
 On a liquid deck, the boundary conditions (`boundary_conditions.cpp`, `flow_boundary_value.cpp`), the initial state (`equation.cpp`), the reaction rates in concentration form (`reaction.cpp`, `reaction_kinds.cpp`), the concentration-basis terms of the mass-transfer models (`mass_transfer_model.cpp`), the column inventory and stored energy of the KPIs (`kpi_quadrature.cpp`) and the boundary flows rebuilt from the logged state (`kpis.h`) take the EOS of the deck. The compressor, the vacuum pump and the linear valve law (`compressor.cpp`, `valve.cpp`) stay on the gas law, and a liquid deck refuses them; a liquid deck takes the liquid valve law and the liquid pump instead (see [Liquid fluid](#liquid-fluid)). The saturation concentration $p_\text{sat}/(R T)$ of the condensation terms is a vapour property, so it stays on the gas law.
 
-### Cubic equations of state (C++ library)
+**A real gas (a cubic).** $C$ of a cubic depends on the composition as well as on $T$ and $P$, so the derivatives of $\ln C$ in the table above would need $\partial \ln C/\partial y_j$ of every component. The engine does not expand the accumulation for a cubic. It makes $C$ a differential unknown, keeps the balance in its conservative form divided by $C$, and closes $C$ with the pressure-explicit residual $P^{EOS}(T, 1/C, \hat y) - P$ (see [Mass balance](mass-balance.md#real-gas-cubic-equation-of-state)). The rows of the table become:
+
+| Quantity | Real gas (cubic) |
+|---|---|
+| Total concentration $C$ | the unknown $C$ in a cell (with the EOS residual); the vapour root $C^{EOS}(P_f, T_f, \hat{\bar y}_f)$ at a face |
+| Accumulation of the overall balance over $C$ | $\varepsilon_t\thinspace\dot C/C$ |
+| Pressure-work coefficient | $T\beta$ of the cubic at $(T, 1/C, \hat y)$ |
+| Concentration of component $i$ | $y_i C$ |
+| Face-to-cell ratio | $C_f / C_c$ |
+| Source scaling $1/C_c$ | $1/C$ |
+
+The residual functions dispatch once per call to `RealGasEOS`, a third instantiation shared by Peng–Robinson and Soave–Redlich–Kwong. The real-gas terms are in their own branches (`if constexpr (EOS::kRealGas)`), so the ideal-gas instantiation is the same arithmetic as before, to the last bit. The quantities that need the composition ($C_f$, $T\beta$, $c_p^R$, $h^R$, $\bar Z_i$, $\bar h_i^R$) are computed once per residual evaluation (`UpdateRealGasFields`, `RealGasFields`).
+
+### Real gas: cubic equation of state
 
 !!! note "New in 0.21"
-    `adsim::CubicEOS` is in the C++ library only. The balances, the decks and the isotherms do not use it yet: every run is still an ideal-gas (or liquid) run.
+    `fluid.equation_of_state` and `fluid.binary_interaction[A][B]` are new in 0.21.
+
+A gas deck selects its equation of state with `fluid.equation_of_state`:
+
+| Value | Equation of state |
+|---|---|
+| `ideal_gas` (default) | $C = P/(R T)$ |
+| `peng_robinson` | Peng–Robinson (1976) |
+| `soave_redlich_kwong` | Soave–Redlich–Kwong (Soave, 1972) |
+
+`fluid.binary_interaction[A][B]` sets $k_{ij}$ of a pair (symmetric, 0 by default; `[B][A]` finds the same parameter). In Python: `sim.fluid.equation_of_state = "peng_robinson"` and `sim.fluid.binary_interaction["CarbonDioxide", "Nitrogen"] = 0.02`.
+
+```python
+import skarstrom
+sim = skarstrom.examples.Ward2022_Q100ccm.load()
+sim.fluid.equation_of_state = "peng_robinson"
+print(sim.get("fluid.equation_of_state"), sim.fluid.binary_interaction.keys())
+```
+
+Every component needs its critical temperature, critical pressure and acentric factor ([Where the component constants come from](#where-the-component-constants-come-from)); every component of the table has them. A cubic on a liquid deck, more than 20 components or $|k_{ij}| \ge 1$ stop the deck checks with a message. An ideal-gas deck saves no equation-of-state block, so its file and its results do not change.
+
+With a cubic, the engine is exact for the real gas in these places (the pages give the equations):
+
+- the overall and component balances, in their conservative form with the concentration $C$ as an unknown and the face rule for $C_f$ ([Mass balance](mass-balance.md));
+- the energy balances of the gas (LTE and LTNE): $T\beta$ in the pressure work, the flow work $u(1 - T\beta)\partial P/\partial z$ and the real heat capacity $C\tilde c_p$ ([Energy balance](energy-balance.md));
+- the heat of adsorption, released as $\bar Z_i q_{st}$, and the heat of reaction, with $\sum_i \nu_i \bar h_i^R$;
+- the boundaries: a velocity or a volumetric flow is at actual conditions, and the power of a compressor or vacuum pump takes $Z_1$ ([Boundary conditions](boundary-conditions.md));
+- the initial state, the concentration $c_i = y_i C$ of the macropore models, the column inventory, the stored gas energy and the endpoint enthalpy of the closures ([Performance metrics](performance-metrics.md)).
+
+These stay as they are, and are approximations with a real gas:
+
+- **The isotherms** read the partial pressure $p_i = y_i P$ (and the concentration isotherms $p_i/(R T)$), so a library fit keeps its meaning. A fit to fugacities is not an option yet.
+- **Condensation** (the wall film and the liquid hold-up) and the **reaction activities** stay on the partial-pressure basis.
+- **The transport correlations** (viscosity, thermal conductivity, the Chapman–Enskog diffusivity) are low-density correlations. At high pressure the dense-gas corrections are not applied.
+
+The [run-health](run-health.md) check SUPERSATURATION also reports a gas that leaves the vapour branch of the cubic (a metastable vapour, or no vapour root).
+
+The equations below are the C++ struct that the engine uses.
 
 `CubicEOS` in `core/include/adsim/equations/equation_of_state.h` is the general two-parameter cubic, with Peng–Robinson (Peng & Robinson, 1976) and Soave–Redlich–Kwong (Soave, 1972) in one code path:
 
@@ -219,9 +269,11 @@ Why ideal-gas and temperature-dependent:
 
 - **The initial temperature is only a start.** Earlier engines evaluated CoolProp's heat capacity once, at the initial-condition pressure and temperature, and held it for the run. The initial temperature then also set a model parameter, so two runs differing only in their initial temperature reached different cyclic steady states (for Ward 2024 with a 40 K colder start, recovery differed by 2.4×10⁻⁴). A TSA cycle that heats the gas by 100 K also kept the heat capacity of the initial temperature throughout.
 - **Gas-phase values for condensables.** A vapour such as water, ethanol or toluene takes its vapour heat capacity whatever its pure state at the bed's pressure and temperature (water at 298 K: 33.6 J mol⁻¹ K⁻¹, not the liquid's 75.3).
-- **Ideal gas.** The equation of state is the ideal-gas law, and the real-gas correction to $C_p$ of the permanent gases is small at PSA pressures (at 1 bar and 298 K: CO₂ +0.8 %, CH₄ +0.3 %, N₂ +0.2 %).
+- **Ideal gas.** With the ideal-gas law, the real-gas correction to $C_p$ of the permanent gases is small at PSA pressures (at 1 bar and 298 K: CO₂ +0.8 %, CH₄ +0.3 %, N₂ +0.2 %).
 
 The energy balance is written in temperature form, $\rho C_{p,g}(\partial T/\partial t + u\thinspace\partial T/\partial z)$ with the local $C_{p,g}(T)$, which is exact for an ideal gas whose enthalpy is $h = \int C_{p0}\thinspace dT$: no extra term is needed. The open-system energy test (`ClosedBedEnergyTest.OpenSystemEnergyBalanceConvergesUnderGridRefinement`) checks the closure with this enthalpy.
+
+**With a cubic equation of state** the molar heat capacity of the gas is $\tilde c_p = \tilde c_{p0} + c_p^R$: the ideal-gas mixture value of the polynomials (or of the constant mode) plus the residual heat capacity of the cubic at the cell's $T$, $v = 1/C$ and composition. The gas heat capacity of the energy balance is $C\tilde c_p = \rho C_{p,g} + C c_p^R$, and the gas enthalpy is $\tilde h = \int \tilde c_{p0}\thinspace dT + h^R$. The logged `heat_capacity` series stays the ideal-gas part.
 
 **Agreement with CoolProp.** Each polynomial is compared with CoolProp's ideal-gas $C_{p0}$ (the ideal-gas part of the reference equation of state) from 200 K, or from the fit's lower limit or the fluid's triple point if higher, to 800 K (`test_ideal_gas_heat_capacity.cpp`, which prints this table). The test fails if an error exceeds 1 % for the light and permanent gases (Ar, CO₂, CO, He, H₂, Kr, CH₄, Ne, N₂, O₂, Xe) or 2 % for any other component.
 
@@ -303,6 +355,8 @@ The heat capacity is mixed on the molar basis: mole fractions average the pure-c
 The linear rules for viscosity and conductivity are simpler than the Wilke or Wassiljewa mixing rules; they are adequate for the dilute, chemically similar mixtures typical of PSA, and are what the model uses.
 
 ### Viscosity and thermal conductivity polynomials
+
+These polynomials, and the Chapman–Enskog diffusivities below, are **low-density** correlations: they do not depend on the pressure (the diffusivity only as $1/P$). A cubic equation of state does not change them; at high pressure their dense-gas corrections are not applied.
 
 The pure-component viscosity $\mu_i$ and conductivity $k_i$ are evaluated in every cell at every residual evaluation, so they are degree-4 polynomials in temperature with coefficients fitted offline and compiled into the program (`viscosity_coefficients.h`, `thermal_conductivity_coefficients.h`, both generated by `scripts/gen_transport_coefficients.py`):
 

@@ -83,6 +83,10 @@ namespace adsim {
 
 
   namespace {
+    // Floor of a gas concentration in a denominator [mol/m3] (the real-gas
+    // terms divide by the unknown C), as kMinDenomPressure for P.
+    constexpr double kMinDenomConcentration = 1e-12;
+
     // Smoothed upwind face value: the left value for u >> 0, the right value
     // for u << 0, blended through stagnant flow (see kUpwindSmoothingVelocity).
     // Evaluates only the candidate(s) that carry weight.
@@ -222,6 +226,99 @@ namespace adsim {
       const double Tc = detail::DenomFloor(T[i], constants::kMinDenomTemperature);
       const double conc = eos.Concentration(P[i], Tc);
       res_C[i] = C[i] - conc;
+    }
+  }
+
+  // A real gas: the pressure-explicit EOS residual (P^EOS(T, 1/C, y^) - P) / (R T),
+  // with P^EOS from UpdateRealGasFields (no cubic root in a cell). Over R T
+  // it is in mol/m3, and with a = b = 0 it is C - P / (R T).
+  static void UpdateConcentrationWith(RunContext& context, const RealGasEOS& /*eos*/) {
+    auto& state = context.Data().state;
+    auto& res_C = state.concentration.res_var;
+    const auto& P = state.pressure.var;
+    const auto& T = state.fluid_temperature.var;
+    const auto& P_eos = state.real_gas_fields.P_eos;
+    const int N = static_cast<int>(res_C.size());
+    for (int i = 0; i < N; ++i) {
+      const double Tc = detail::DenomFloor(T[i], constants::kMinDenomTemperature);
+      res_C[i] = (P_eos[i] - P[i]) / (RealGasEOS::R * Tc);
+    }
+  }
+
+  void UpdateRealGasFields(RunContext& context) {
+    UserData* udata = &context.Data();
+    auto& state = udata->state;
+    const FluidEquationOfState& fluid_eos = state.equation_of_state;
+    if (!fluid_eos.real_gas) return;
+    const CubicEOS& cubic = fluid_eos.cubic;
+    auto& f = state.real_gas_fields;
+    const auto& P = state.pressure.var;
+    const auto& T = state.fluid_temperature.var;
+    const auto& C = state.concentration.var;
+    const size_t nc = cubic.n;
+    const size_t N = std::min(C.size(), f.T_beta.size());
+    constexpr double R = constants::kIdealGasConstant;
+    std::array<double, CubicEOS::kMaxComponents> y{}, y_hat{}, out{};
+
+    // Cells: the explicit (T, v, y^) form at v = 1 / C.
+    for (size_t i = 0; i < N; ++i) {
+      const double Tc = detail::DenomFloor(T[i], constants::kMinDenomTemperature);
+      const double Cc = detail::DenomFloor(C[i], kMinDenomConcentration);
+      state.CellMoleFractions(i, y.data());
+      NormaliseMoleFractions(y.data(), nc, y_hat.data());
+      const CubicMixture m = cubic.Mix(Tc, y_hat.data());
+      const double v = 1.0 / Cc;
+      const CubicCellProperties p = cubic.Properties(Tc, v, m);
+      f.P_eos[i] = p.P;
+      f.T_beta[i] = p.T_beta;
+      f.cp_R[i] = p.cp_R;
+      f.h_R[i] = p.h_R;
+      f.Z[i] = p.Z;
+      // dP/dT at fixed C and y, dP/dC = -v^2 dP/dv, and dP/dy_j through the
+      // mixing rules: dP/dy^_k = -2 psi_k / D + b_k [R T / (v - b)^2 + a D_b / D^2]
+      // with D = (v + d1 b)(v + d2 b) and D_b = d1 (v + d2 b) + d2 (v + d1 b),
+      // then dP/dy_j = (g_j - sum_k y^_k g_k) / sum y.
+      f.dPdT[i] = p.dPdT;
+      f.dPdC[i] = -p.dPdv * v * v;
+      {
+        const double d1 = cubic.c.delta1, d2 = cubic.c.delta2, b = m.b, a = m.a;
+        const double vb = v - b;
+        const double D = (v + d1 * b) * (v + d2 * b);
+        const double D_b = d1 * (v + d2 * b) + d2 * (v + d1 * b);
+        const double P_b = R * Tc / (vb * vb) + a * D_b / (D * D);
+        double sum_y = 0.0, mean_g = 0.0;
+        for (size_t k = 0; k < nc; ++k) {
+          out[k] = -2.0 * m.psi[k] / D + m.b_i[k] * P_b;
+          sum_y += y[k];
+          mean_g += y_hat[k] * out[k];
+        }
+        const double inv_sum = sum_y > 0.0 ? 1.0 / sum_y : 1.0;
+        for (size_t k = 0; k < nc; ++k) f.dPdy[k][i] = (out[k] - mean_g) * inv_sum;
+      }
+      // The partial molar quantities at the cell's own (T, P^EOS, Z), so
+      // that their v = Z R T / P^EOS is the cell's v.
+      const double Pe = p.P > 0.0 ? p.P : R * Tc * Cc;
+      const double Z = p.P > 0.0 ? p.Z : 1.0;
+      cubic.PartialMolarVolumes(Tc, Pe, Z, m, nullptr, out.data());
+      for (size_t k = 0; k < nc; ++k) f.Z_bar[k][i] = out[k];
+      cubic.PartialMolarResidualEnthalpies(Tc, Pe, Z, m, out.data());
+      for (size_t k = 0; k < nc; ++k) f.h_bar_R[k][i] = out[k];
+    }
+
+    // Faces: one C_f on the vapour root at the mean P, T and the normalised
+    // mean composition of the two cells.
+    const size_t n_faces = f.face_concentration.size();
+    std::array<double, CubicEOS::kMaxComponents> y_b{};
+    for (size_t n = 0; n < n_faces && n + 1 < N; ++n) {
+      const double Pf = 0.5 * (P[n] + P[n + 1]);
+      const double Tf = detail::DenomFloor(0.5 * (T[n] + T[n + 1]), constants::kMinDenomTemperature);
+      state.CellMoleFractions(n, y.data());
+      state.CellMoleFractions(n + 1, y_b.data());
+      for (size_t k = 0; k < nc; ++k) y[k] = 0.5 * (y[k] + y_b[k]);
+      NormaliseMoleFractions(y.data(), nc, y_hat.data());
+      const CubicMixture m = cubic.Mix(Tf, y_hat.data());
+      const double Pfl = detail::DenomFloor(Pf, constants::kMinDenomPressure);
+      f.face_concentration[n] = Pfl / (cubic.CompressibilityFactor(Tf, Pfl, m) * R * Tf);
     }
   }
 
@@ -501,11 +598,116 @@ namespace adsim {
     }
   }
 
+  // A real gas (RealGasEOS): the overall balance divided by the unknown C,
+  //   et dC/dt / C + (u_e C_e - u_w C_w) / (dx C) + sum rho_b dq/dt / C - S / C = 0,
+  // times dx, with the one face concentration of each face (RealGasFields).
+  // This is exact for any EOS: it needs no derivative of C with respect to
+  // P, T or y. The ideal-gas template above expands dC/dt / C into
+  // dP/dt / P - dT/dt / T instead, which is equal once C = P / (R T).
+  static void UpdatePressureWith(RunContext& context, const RealGasEOS& /*eos*/) {
+    UserData* udata = &context.Data();
+    auto& state = udata->state;
+    auto& domain_vectors = state.domain_vectors;
+    auto& res_P = state.pressure.res_var;
+    const auto& C = state.concentration.var;
+    const auto& ddt_C = state.concentration.ddt_var;
+    const auto& u = state.velocity.var;
+    const auto& C_face = state.real_gas_fields.face_concentration;
+    const auto& dx = domain_vectors.cell_width;
+    const auto& et = domain_vectors.et;
+
+    const auto& mms_total = udata->model_options_.manufactured_sources.total;
+    const std::vector<double>* S_tot = state.HasReactions() ? &state.reaction_total_source : nullptr;
+    const std::vector<double>* S_film = CondensationSink(state);
+
+    const int N = static_cast<int>(state.pressure.var.size());
+    for (int n = 1; n < N - 1; ++n) {
+      const double Cc = detail::DenomFloor(C[n], kMinDenomConcentration);
+      auto over_C = [&](double S) { return dx[n] * S / Cc; };
+      const double acc = dx[n] * et[n] * ddt_C[n] / Cc;
+      const double F_e = u[n] * C_face[n] / Cc;
+      const double F_w = u[n - 1] * C_face[n - 1] / Cc;
+      double rho_b_ddt_q = 0.0;
+      for (const auto& ca : domain_vectors.cell_adsorbents[n])
+        for (const auto* ddt_q : state.GetLoadingRateTerms(ca.id)) rho_b_ddt_q += ca.bulk_density * (*ddt_q)[n];
+      res_P[n] = acc + (F_e - F_w) + over_C(rho_b_ddt_q);
+      if (mms_total) res_P[n] -= over_C(mms_total(CellCentre(domain_vectors, n), context.State().residual_time));
+      if (S_tot) res_P[n] -= over_C((*S_tot)[n]);
+      if (S_film) res_P[n] += over_C((*S_film)[n]);
+    }
+  }
+
   void UpdatePressure(RunContext& context) {
     UserData* udata = &context.Data();
     WithEquationOfState(udata->state.equation_of_state,
                         [&](const auto& eos) { UpdatePressureWith(context, eos); });
   }
+
+  // The real-gas terms of the energy balances (a cubic EOS; off otherwise),
+  // from RealGasFields. With the gas energy U_g = H_g - P and
+  // sum_i c_i dh_bar_i = C c~_p dT + (1 - T beta) dP, the temperature form
+  // of the gas energy balance takes
+  //   * the gas heat capacity C c~_p = rho Cp0 + C c_p^R;
+  //   * the pressure work et T beta dP/dt (T beta = 1 for an ideal gas), with
+  //     dP/dt from the EOS chain rule (PressureRate): the pressure of a real
+  //     gas is an algebraic unknown;
+  //   * the flow work u (1 - T beta) dP/dz: the Joule-Thomson term
+  //     -u T beta dP/dz plus the frictional heating u dP/dz, which cancel
+  //     for an ideal gas;
+  // and the heat of adsorption on the partial-pressure basis is released as
+  // Z_bar_i q_st (h_bar_i - h~_a,i = Z_bar_i q_st,p; see energy-balance.md).
+  struct RealGasEnergyTerms {
+    bool on = false;
+    const RealGasFields* f = nullptr;
+    const std::vector<double>* C = nullptr;
+    const std::vector<std::string>* components = nullptr;
+
+    const std::vector<double>* dT = nullptr;
+    const std::vector<double>* dC = nullptr;
+    std::vector<const std::vector<double>*> dy;
+
+    RealGasEnergyTerms(const Equations& state, const Fluid& fluid) {
+      if (!state.IsRealGas()) return;
+      on = true;
+      f = &state.real_gas_fields;
+      C = &state.concentration.var;
+      components = &fluid.components_;
+      dT = &state.fluid_temperature.ddt_var;
+      dC = &state.concentration.ddt_var;
+      for (const auto* eq : state.MoleFractionsInFluidOrder()) dy.push_back(&eq->ddt_var);
+    }
+    // C c~_p [J/(m3 K)] from the ideal-gas part rho Cp0.
+    double GasHeatCapacity(int i, double rho_cp0) const { return rho_cp0 + (*C)[i] * f->cp_R[i]; }
+    // dP/dt of cell i by the chain rule of the EOS from the time derivatives
+    // of the differential unknowns (RealGasFields::dPdT).
+    double PressureRate(int i) const {
+      double dP = f->dPdT[i] * (*dT)[i] + f->dPdC[i] * (*dC)[i];
+      for (size_t k = 0; k < dy.size(); ++k) dP += f->dPdy[k][i] * (*dy[k])[i];
+      return dP;
+    }
+    // The pressure work of cell i, dV et T beta dP/dt.
+    double PressureWork(int i, double dV_et) const { return dV_et * PressureRate(i) * f->T_beta[i]; }
+    // The flow work u (1 - T beta) dP/dz times the cell volume, from
+    // Au = A u_avr and the face pressures (the means of the neighbours, as
+    // the face concentrations), so that dV dP/dz = A (P_e - P_w).
+    double FlowWork(int i, double Au, const std::vector<double>& P) const {
+      const double Pe = 0.5 * (P[i] + P[i + 1]);
+      const double Pw = 0.5 * (P[i - 1] + P[i]);
+      return Au * (1.0 - f->T_beta[i]) * (Pe - Pw);
+    }
+    // Z_bar of `component` in cell i (1 when it is not a fluid component).
+    double PartialCompressibility(const std::string& component, int i) const {
+      for (size_t k = 0; k < components->size(); ++k)
+        if ((*components)[k] == component) return f->Z_bar[k][i];
+      return 1.0;
+    }
+    // h_bar_i^R of `component` in cell i [J/mol] (0 when it is not a fluid component).
+    double PartialResidualEnthalpy(const std::string& component, int i) const {
+      for (size_t k = 0; k < components->size(); ++k)
+        if ((*components)[k] == component) return f->h_bar_R[k][i];
+      return 0.0;
+    }
+  };
 
   // The liquid hold-up's terms in the bed (LTE) or solid (LTNE) energy
   // balance, or off (Equations::HasLiquidHoldup). The liquid has the wall
@@ -608,6 +810,9 @@ namespace adsim {
     const auto& is_void = state.domain_vectors.is_void_cell;
     // The liquid hold-up on the solid (or off).
     const HoldupEnergy holdup(state);
+    // A real gas (RealGasEnergyTerms): C c_p^R, T beta, the flow work and the
+    // partial molar compressibility of the heat of adsorption.
+    [[maybe_unused]] const RealGasEnergyTerms real_gas(state, fluid);
 
     for (int i = 1; i < N - 1; ++i) {
       // Adsorbed-phase heat capacity contribution, per adsorbent:
@@ -619,6 +824,12 @@ namespace adsim {
         }
       }
       double Cbed = et[i] * rho[i] * Cpg[i] + rho_b[i] * Cps[i] + ads_heat_cap;
+      // A real gas: the gas heat capacity is C c~_p = rho Cp0 + C c_p^R.
+      [[maybe_unused]] double rho_cp = 0.0;
+      if constexpr (EOS::kRealGas) {
+        rho_cp = real_gas.GasHeatCapacity(i, rho[i] * Cpg[i]);
+        Cbed = et[i] * rho_cp + rho_b[i] * Cps[i] + ads_heat_cap;
+      }
       // The liquid hold-up's heat capacity L Cp_L(T) (0 in void cells).
       const bool holdup_cell = holdup.on && !(i < (int)is_void.size() && is_void[i]);
       if (holdup_cell) Cbed += holdup.HeatCapacity(i, T[i]);
@@ -634,15 +845,23 @@ namespace adsim {
       double F_e = rho[i] * Cpg[i] * u_avr * T_e;
       double F_w = rho[i] * Cpg[i] * u_avr * T_w;
 
-      double work = eos.ApplyPressureWork(dV[i] * ddt_P[i] * et[i], T[i], P[i]);
+      double work;
+      if constexpr (EOS::kRealGas) {
+        F_e = rho_cp * u_avr * T_e;
+        F_w = rho_cp * u_avr * T_w;
+        work = real_gas.PressureWork(i, dV[i] * et[i]) - real_gas.FlowWork(i, A[i] * u_avr, P);
+      } else {
+        work = eos.ApplyPressureWork(dV[i] * ddt_P[i] * et[i], T[i], P[i]);
+      }
 
       // Adsorption energy source: sum_k sum_comp heat_{k,comp} * rho_b,k * dq/dt.
       double Se = 0.0;
       for (const auto& ca : cell_ads[i]) {
         for (const auto& t : state.GetEnergyTerms(ca.id)) {
           const double Cpf = internal_energy ? fluid.FluidMolarHeatCapacity(*t.component, T[i]) : 0.0;
-          const double heat = AdsorptionHeat((*t.heat_of_adsorption)[i], t.HeatCapacity(T[i]), Cpf, T[i], hoa_convention,
-                                             Cpg[i] * Mr[i]);
+          double heat = AdsorptionHeat((*t.heat_of_adsorption)[i], t.HeatCapacity(T[i]), Cpf, T[i], hoa_convention,
+                                       Cpg[i] * Mr[i]);
+          if constexpr (EOS::kRealGas) heat *= real_gas.PartialCompressibility(*t.component, i);
           Se += heat * ca.bulk_density * (*t.loading_rate)[i];
         }
       }
@@ -753,6 +972,8 @@ namespace adsim {
     // part of the channel walls. Bed cells only.
     const InternalExchanger exchanger = ActiveInternalExchanger(context);
     const auto& is_void = state.domain_vectors.is_void_cell;
+    // A real gas: C c_p^R, T beta and the flow work (RealGasEnergyTerms).
+    [[maybe_unused]] const RealGasEnergyTerms real_gas(state, fluid);
 
     for (int i = 1; i < N - 1; ++i) {
       // Fluid-only heat capacity (no solid contribution)
@@ -767,7 +988,16 @@ namespace adsim {
       double F_e = rho[i] * Cpg[i] * u_avr * T_e;
       double F_w = rho[i] * Cpg[i] * u_avr * T_w;
 
-      double work = eos.ApplyPressureWork(dV[i] * ddt_P[i] * et[i], T[i], P[i]);
+      double work;
+      if constexpr (EOS::kRealGas) {
+        const double rho_cp = real_gas.GasHeatCapacity(i, rho[i] * Cpg[i]);
+        Cfluid = et[i] * rho_cp;
+        F_e = rho_cp * u_avr * T_e;
+        F_w = rho_cp * u_avr * T_w;
+        work = real_gas.PressureWork(i, dV[i] * et[i]) - real_gas.FlowWork(i, A[i] * u_avr, P);
+      } else {
+        work = eos.ApplyPressureWork(dV[i] * ddt_P[i] * et[i], T[i], P[i]);
+      }
       double Acc = dV[i] * Cfluid * ddt_T[i];
 
       // Bed-to-wall exchange over the internal wall area pi*di*dx (= 4*dV/di).
@@ -872,6 +1102,8 @@ namespace adsim {
     const int last_bed = bed.GetLastBedCellIndex();
     // The liquid hold-up on the solid (or off).
     const HoldupEnergy holdup(state);
+    // A real gas: the heat of adsorption times Z_bar_i (RealGasEnergyTerms).
+    const RealGasEnergyTerms real_gas(state, fluid);
 
     // Axial conduction through the solid of a structured layer, whose channel
     // walls are continuous along the column (packed and void cells have
@@ -903,8 +1135,9 @@ namespace adsim {
           const double Cpa = t.HeatCapacity(Ts[i]);
           ads_heat_cap += ca.bulk_density * Cpa * (*t.loading)[i];
           const double Cpf = internal_energy ? fluid.FluidMolarHeatCapacity(*t.component, Ts[i]) : 0.0;
-          const double heat = AdsorptionHeat((*t.heat_of_adsorption)[i], Cpa, Cpf, Ts[i], hoa_convention,
-                                             state.heat_capacity.var[i] * state.molar_mass.var[i]);
+          double heat = AdsorptionHeat((*t.heat_of_adsorption)[i], Cpa, Cpf, Ts[i], hoa_convention,
+                                       state.heat_capacity.var[i] * state.molar_mass.var[i]);
+          if (real_gas.on) heat *= real_gas.PartialCompressibility(*t.component, i);
           Se += heat * ca.bulk_density * (*t.loading_rate)[i];
         }
       }
@@ -1419,6 +1652,12 @@ namespace adsim {
 
     auto& Dax = state.axial_dispersion_coefficient.var;
 
+    // A real gas: the unknown C, its time derivative and the face
+    // concentrations (RealGasFields).
+    const auto& C_cell = state.concentration.var;
+    const auto& ddt_C = state.concentration.ddt_var;
+    const auto& C_face = state.real_gas_fields.face_concentration;
+
     // Per-component dispersion (Equations::PerComponentDispersion): this
     // component's D_ax,i and the face drift sums of UpdateDispersionDrift.
     const bool per_component_dispersion = state.PerComponentDispersion();
@@ -1501,8 +1740,37 @@ namespace adsim {
       double yie = yi_face[n];
       double yiw = yi_face[n - 1];
 
-      double acc = dx[n] * et[n] * (-ddt_yi[n] - eos.ApplyDlnCdP(yi[n], Pc, Tc) * ddt_P[n]
-                                    + eos.ApplyMinusDlnCdT(yi[n], Tc, Pc) * ddt_T[n]);
+      // The component balance divided by C, times -dx: the accumulation
+      // et d(C y_i)/dt / C = et (dy_i/dt + y_i dC/dt / C). A real gas takes
+      // the unknown's own dC/dt (exact for any EOS); the ideal gas expands
+      // dC/dt / C = dP/dt / P - dT/dt / T. Every flux and source of a real
+      // gas is over the cell's C (Cc), every face flux has the face's C_f.
+      double acc;
+      [[maybe_unused]] double Cc = 0.0;
+      if constexpr (EOS::kRealGas) {
+        Cc = detail::DenomFloor(C_cell[n], kMinDenomConcentration);
+        acc = dx[n] * et[n] * (-ddt_yi[n] - yi[n] * ddt_C[n] / Cc);
+      } else {
+        acc = dx[n] * et[n] * (-ddt_yi[n] - eos.ApplyDlnCdP(yi[n], Pc, Tc) * ddt_P[n]
+                               + eos.ApplyMinusDlnCdT(yi[n], Tc, Pc) * ddt_T[n]);
+      }
+      // A face flux k (C_f / C_c) / h and a volumetric source dx S / C_c.
+      auto dispersive = [&](double Pf, double Tf, int face, double a, double k, double h, double dy) {
+        if constexpr (EOS::kRealGas) return (a * k / h) * (C_face[face] / Cc) * dy;
+        else return eos.DispersiveFlux(Pc, Tc, Pf, Tf, a, k, h, dy);
+      };
+      auto dispersive_flux = [&](double Pf, double Tf, int face, double h, double J_f) {
+        if constexpr (EOS::kRealGas) return (C_face[face] / Cc) * J_f / h;
+        else return eos.DispersiveFlux(Pc, Tc, Pf, Tf, h, J_f);
+      };
+      auto convective = [&](double Pf, double Tf, int face, double y_f, double u_f) {
+        if constexpr (EOS::kRealGas) return (C_face[face] / Cc) * (y_f * u_f);
+        else return eos.ConvectiveFlux(Pc, Tc, Pf, Tf, y_f, u_f);
+      };
+      auto over_C = [&](double S) {
+        if constexpr (EOS::kRealGas) return dx[n] * S / Cc;
+        else return eos.SourceOverConcentration(Tc, Pc, dx[n], S);
+      };
 
       double fe = dx[n + 1] / (dx[n] + dx[n + 1]);
       double fw = dx[n] / (dx[n - 1] + dx[n]);
@@ -1529,11 +1797,10 @@ namespace adsim {
       double D_e, D_w;
       if (!per_component_dispersion) {
         D_e = (n == N - 2) ? 0.0
-          : eos.DispersiveFlux(Pc, Tc, Pe, Te, face_eb(n, n + 1, d_e), d_e,
-                                            FaceSpacing(dx[n], dx[n + 1]), yi[n + 1] - yi[n]);
+          : dispersive(Pe, Te, n, face_eb(n, n + 1, d_e), d_e, FaceSpacing(dx[n], dx[n + 1]), yi[n + 1] - yi[n]);
         D_w = (n == 1) ? 0.0
-          : eos.DispersiveFlux(Pc, Tc, Pw, Tw, face_eb(n - 1, n, d_w), d_w,
-                                            FaceSpacing(dx[n - 1], dx[n]), yi[n] - yi[n - 1]);
+          : dispersive(Pw, Tw, n - 1, face_eb(n - 1, n, d_w), d_w, FaceSpacing(dx[n - 1], dx[n]),
+                       yi[n] - yi[n - 1]);
       } else {
         // Each component its own D_ax,i, with the drift correction that keeps
         // the dispersive molar fluxes summing to zero (Ramshaw 1990, molar
@@ -1555,13 +1822,13 @@ namespace adsim {
           return DispersionFaceCoefficient(Di, eb, dx, a, b) * (yi[b] - yi[a]) - correction;
         };
         D_e = (n == N - 2) ? 0.0
-          : eos.DispersiveFlux(Pc, Tc, Pe, Te, FaceSpacing(dx[n], dx[n + 1]), face_flux(n, n + 1));
+          : dispersive_flux(Pe, Te, n, FaceSpacing(dx[n], dx[n + 1]), face_flux(n, n + 1));
         D_w = (n == 1) ? 0.0
-          : eos.DispersiveFlux(Pc, Tc, Pw, Tw, FaceSpacing(dx[n - 1], dx[n]), face_flux(n - 1, n));
+          : dispersive_flux(Pw, Tw, n - 1, FaceSpacing(dx[n - 1], dx[n]), face_flux(n - 1, n));
       }
 
-      double F_e = eos.ConvectiveFlux(Pc, Tc, Pe, Te, yie, u_e);
-      double F_w = eos.ConvectiveFlux(Pc, Tc, Pw, Tw, yiw, u_w);
+      double F_e = convective(Pe, Te, n, yie, u_e);
+      double F_w = convective(Pw, Tw, n - 1, yiw, u_w);
 
       // Adsorption source for this component, summed over the adsorbents present
       // in this cell, each weighted by its own bulk density: sum_k rho_b,k * dq_k/dt.
@@ -1569,7 +1836,7 @@ namespace adsim {
       for (const auto& ca : cell_ads[n]) {
         rho_b_ddt_q += ca.bulk_density * ddt_q_of(ca.id)[n];
       }
-      double adsorption_source = eos.SourceOverConcentration(Tc, Pc, dx[n], rho_b_ddt_q);
+      double adsorption_source = over_C(rho_b_ddt_q);
 
       res_yi[n] =
         acc                   // Accumulation
@@ -1580,16 +1847,15 @@ namespace adsim {
       // The residual is minus the balance times R T dx / P, as the
       // adsorption source above.
       if (mms_species)
-        res_yi[n] += eos.SourceOverConcentration(
-          Tc, Pc, dx[n], (*mms_species)(CellCentre(domain_vectors, n), context.State().residual_time));
+        res_yi[n] += over_C((*mms_species)(CellCentre(domain_vectors, n), context.State().residual_time));
 
       // Reaction source S_i [mol/(m3 s)] (UpdateReactions), the same scaling.
       if (S_rxn)
-        res_yi[n] += eos.SourceOverConcentration(Tc, Pc, dx[n], (*S_rxn)[n]);
+        res_yi[n] += over_C((*S_rxn)[n]);
 
       // Condensation sink S_w + S_L [mol/(m3 s)], the same scaling.
       if (S_film)
-        res_yi[n] -= eos.SourceOverConcentration(Tc, Pc, dx[n], (*S_film)[n]);
+        res_yi[n] -= over_C((*S_film)[n]);
     }
   }
 
@@ -2638,6 +2904,16 @@ namespace adsim {
     }
   }
 
+  // A real gas: the face concentration of the balances (RealGasFields).
+  static void UpdateMolarFlowRateWith(RunContext& context, const RealGasEOS& /*eos*/) {
+    auto& state = context.Data().state;
+    auto& molar_flow_rate = state.molar_flow_rate.var;
+    const auto& volumetric_flow_rate = state.volumetric_flow_rate.var;
+    const auto& C_face = state.real_gas_fields.face_concentration;
+    const size_t N = std::min(molar_flow_rate.size(), C_face.size());
+    for (size_t n = 0; n < N; ++n) molar_flow_rate[n] = volumetric_flow_rate[n] * C_face[n];
+  }
+
   void UpdateMolarFlowRate(RunContext& context) {
     UserData* udata = &context.Data();
     WithEquationOfState(udata->state.equation_of_state,
@@ -2795,6 +3071,9 @@ namespace adsim {
       throw std::out_of_range("UpdateComponentEnergySource: unknown adsorbent");
     };
 
+    // A real gas: the heat times Z_bar_i, as in the residuals.
+    const RealGasEnergyTerms real_gas(state, fluid);
+
     // Component energy source from adsorption, summed per adsorbent:
     // sum_k heat_{k,comp} * rho_b,k * dq_{k,comp}/dt
     int N = Sei.size();
@@ -2804,7 +3083,8 @@ namespace adsim {
         const Term& t = term_of(ca.id);
         const double Cpa = needs_cpa ? fluid.AdsorbedPhaseHeatCapacity(component, T_ads[n]) : 0.0;
         const double Cpf = internal_energy ? fluid.FluidMolarHeatCapacity(component, T_ads[n]) : 0.0;
-        const double heat = AdsorptionHeat((*t.dH)[n], Cpa, Cpf, T_ads[n], hoa_convention, Cpg[n] * Mr[n]);
+        double heat = AdsorptionHeat((*t.dH)[n], Cpa, Cpf, T_ads[n], hoa_convention, Cpg[n] * Mr[n]);
+        if (real_gas.on) heat *= real_gas.PartialCompressibility(component, n);
         s += heat * ca.bulk_density * (*t.ddt_q)[n];
       }
       Sei[n] = s;
@@ -2826,6 +3106,7 @@ namespace adsim {
 
     auto& Q = state.reaction_heat.var;
     auto& S_tot = state.reaction_total_source;
+    const RealGasEnergyTerms real_gas(state, fluid);
     std::fill(Q.begin(), Q.end(), 0.0);
     std::fill(S_tot.begin(), S_tot.end(), 0.0);
     for (auto& [component, eq] : state.component_reaction_source) std::fill(eq.var.begin(), eq.var.end(), 0.0);
@@ -3096,7 +3377,18 @@ namespace adsim {
           if (t.R) (*t.R)[n] += t.nu * rate_n;
         }
         S_tot[n] += sum_nu * ext;
-        if (!isothermal) Q[n] -= r->HeatOfReaction(T_cat[n], fluid) * ext;
+        if (!isothermal) {
+          // A real gas: the gas species react with their real partial molar
+          // enthalpies, dH_r = dH_r^ig + sum_i nu_i h_bar_i^R (the adsorbed
+          // species carry no departure).
+          double dH = r->HeatOfReaction(T_cat[n], fluid);
+          if (real_gas.on)
+            for (const auto& [key, v] : r->nu_) {
+              const auto [c, phase] = SplitSpeciesKey(key);
+              if (phase != Phase::Adsorbed) dH += v * real_gas.PartialResidualEnthalpy(c, n);
+            }
+          Q[n] -= dH * ext;
+        }
       }
     }
 

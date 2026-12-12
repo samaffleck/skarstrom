@@ -362,6 +362,27 @@ namespace adsim {
     return ok;
   }
 
+  namespace {
+    // A real gas: the pump's suction gas, before a pump evaluation. A
+    // compressor (inlet) draws the stream's gas; a vacuum pump (outlet) the
+    // gas of the bed-end face. No-op without a cubic.
+    void SetPumpSuction(IPump* pump, BoundaryDirection dir, const IBoundaryStream& stream, const Equations& state,
+                        double time, BoundaryLocation loc) {
+      if (!pump || !pump->RealGas()) return;
+      if (dir == BoundaryDirection::INLET)
+        state.SetPumpSuction(*pump, [&](const std::string& c) { return stream.InletMoleFraction(time, c); });
+      else
+        state.SetPumpSuction(*pump, [&](const std::string& c) { return BedEndFaceMoleFraction(state, loc, c); });
+    }
+
+    // The gas concentration at the bed-end face, at (P, T) [mol/m3]: P / (R T)
+    // for an ideal gas, the face rule of a cubic (Equations::FaceConcentration).
+    double SuctionConcentration(const Equations& state, BoundaryLocation loc, double P, double T) {
+      const size_t N = state.pressure.var.size();
+      return state.FaceConcentration(loc == BoundaryLocation::TOP ? N - 2 : 0, P, T);
+    }
+  }
+
   BoundaryStream::BoundaryStream() {
     boundary_flow_ = std::make_unique<VelocityBoundaryValue>();
     pump_ = CreatePump(PumpType::COMPRESSOR);
@@ -372,10 +393,12 @@ namespace adsim {
     step_time_cached_ = step_time;
     if (boundary_flow_) boundary_flow_->Initialise(step_time);
     if (pump_) pump_->BindRun(state.equation_of_state, dir == BoundaryDirection::INLET);
+    if (pump_) pump_->BindGas(state.equation_of_state);
   }
 
   double BoundaryStream::GetMolarFlow(const Equations& state, double time, BoundaryLocation loc) {
     double mol_flow = 0.0;
+    SetPumpSuction(pump_.get(), direction_, *this, state, time, loc);
 
     if (buffer_tank_.IsActive() && direction_ == BoundaryDirection::INLET) {
       // Constant inlet flow rate: source's last-cycle total moles, scaled by
@@ -460,6 +483,7 @@ namespace adsim {
   }
 
   double PumpBoundaryStream::GetMolarFlow(const Equations& state, double time, BoundaryLocation loc) {    
+    SetPumpSuction(pump_.get(), direction_, *this, state, time, loc);
     const auto& T = state.fluid_temperature.var;
     const auto& P = state.pressure.var;
     const double R = constants::kIdealGasConstant;
@@ -491,7 +515,7 @@ namespace adsim {
         const auto* vp = dynamic_cast<const VacuumPump*>(pump_.get());
         if (speed_ > 0.0 && vp) {
           // Speed-limited: the suction volume flow, converted at the bed end.
-          mol_flow = VacuumSuctionFlow(*vp, P_boundary, vp->discharge_pressure_) * P_boundary / (R * T_boundary);
+          mol_flow = VacuumSuctionFlow(*vp, P_boundary, vp->discharge_pressure_) * SuctionConcentration(state, loc, P_boundary, T_boundary);
         } else {
           mol_flow = pump_->CalculateMolarFlow(P_boundary, power_->CalculatePower(PumpPowerModelParams{P_boundary}), T_boundary);
         }
@@ -534,7 +558,7 @@ namespace adsim {
           // Suction side of the vacuum pump is the bed, so use the bed-side
           // temperature as the unconnected branch does.
           double mol_flow = (speed_ > 0.0)
-                                ? VacuumSuctionFlow(*vp, P_boundary, P_connected) * P_boundary / (R * T_boundary)
+                                ? VacuumSuctionFlow(*vp, P_boundary, P_connected) * SuctionConcentration(state, loc, P_boundary, T_boundary)
                                 : vp->CalculateMolarFlow(P_boundary, power_->CalculatePower(PumpPowerModelParams{P_boundary}),
                                                          T_boundary, P_connected);
           mol_flow *= UltimatePressureFactor(P_boundary, ultimate_pressure_);

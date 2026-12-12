@@ -143,6 +143,7 @@ namespace adsim {
       for (int n = start; n <= end; ++n) {
         if (!(T[n] > 0.0) || !(P[n] > 0.0)) continue;
         const double y_floor = state.IsLiquid() ? c_floor / state.equation_of_state.Concentration(P[n], T[n])
+                                                : state.IsRealGas() ? c_floor / state.concentration.var[n]
                                                 : c_floor * R * T[n] / P[n];
         if (yi[n] < y_floor) yi[n] = y_floor;
       }
@@ -184,10 +185,11 @@ namespace adsim {
       const double k_macro = c_ldf * Dmi_eff / (dp * dp);
       double ratio = 1.0;
       if (evaluate && T[n] > 0.0 && P[n] > 0.0) {
-        // Gas-phase concentration from the state itself (y P / R T), floored
+        // Gas-phase concentration from the state itself (y P / R T; y C with a cubic EOS), floored
         // like the isotherm evaluation above.
         const double c = state.IsLiquid()
           ? state.equation_of_state.ConcentrationOf(P[n], T[n], std::max(y_scratch_[n], 0.0))
+          : state.IsRealGas() ? std::max(y_scratch_[n], 0.0) * state.concentration.var[n]
           : std::max(y_scratch_[n], 0.0) * P[n] / (R * T[n]);
         const double c_eff = std::max(c, c_floor);
         const double denom = rho_p * q_scratch_[n];
@@ -293,6 +295,7 @@ namespace adsim {
     auto valid = [&](int n) { return T[n] > 0.0 && P[n] > 0.0; };
     auto floored = [&](int n) {
       const double y_floor = state.IsLiquid() ? c_floor / state.equation_of_state.Concentration(P[n], T[n])
+                                                : state.IsRealGas() ? c_floor / state.concentration.var[n]
                                                 : c_floor * R * T[n] / P[n];
       return yi[n] < y_floor ? y_floor : yi[n];
     };
@@ -309,7 +312,9 @@ namespace adsim {
       if (!valid(n)) continue;
       const double y_eff = floored(n);
       const double y_pert = y_eff * (1.0 + h);
-      const double to_c = state.IsLiquid() ? state.equation_of_state.Concentration(P[n], T[n]) : P[n] / (R * T[n]);
+      const double to_c = state.IsLiquid()    ? state.equation_of_state.Concentration(P[n], T[n])
+                           : state.IsRealGas() ? state.concentration.var[n]
+                                               : P[n] / (R * T[n]);
       const double c_eff = y_eff * to_c;
       const double dc = (y_pert - y_eff) * to_c;
       double K = dc > 0.0 ? rho_p * (q_pert_[n] - q_base_[n]) / dc : 0.0;    // slope
@@ -716,6 +721,7 @@ namespace adsim {
       for (int n = start; n <= end; ++n) {
         if (!(T[n] > 0.0) || !(P[n] > 0.0)) continue;
         const double y_floor = state.IsLiquid() ? c_floor / state.equation_of_state.Concentration(P[n], T[n])
+                                                : state.IsRealGas() ? c_floor / state.concentration.var[n]
                                                 : c_floor * R * T[n] / P[n];
         if (yi[n] < y_floor) yi[n] = y_floor;
       }
@@ -755,6 +761,7 @@ namespace adsim {
       if (evaluate && T[n] > 0.0 && P[n] > 0.0) {
         const double c = state.IsLiquid()
           ? state.equation_of_state.ConcentrationOf(P[n], T[n], std::max(y_scratch_[n], 0.0))
+          : state.IsRealGas() ? std::max(y_scratch_[n], 0.0) * state.concentration.var[n]
           : std::max(y_scratch_[n], 0.0) * P[n] / (R * T[n]);
         const double c_eff = std::max(c, c_floor);
         const double denom = rho_p * q_floor[n];
@@ -821,6 +828,7 @@ namespace adsim {
     auto valid = [&](int n) { return T[n] > 0.0 && P[n] > 0.0; };
     auto floored = [&](int n) {
       const double y_floor = state.IsLiquid() ? c_floor / state.equation_of_state.Concentration(P[n], T[n])
+                                                : state.IsRealGas() ? c_floor / state.concentration.var[n]
                                                 : c_floor * R * T[n] / P[n];
       return yi[n] < y_floor ? y_floor : yi[n];
     };
@@ -838,7 +846,9 @@ namespace adsim {
     for (int n = start; n <= end; ++n) {
       if (!valid(n)) continue;
       const double y_eff = floored(n);
-      const double to_c = state.IsLiquid() ? state.equation_of_state.Concentration(P[n], T[n]) : P[n] / (R * T[n]);
+      const double to_c = state.IsLiquid()    ? state.equation_of_state.Concentration(P[n], T[n])
+                           : state.IsRealGas() ? state.concentration.var[n]
+                                               : P[n] / (R * T[n]);
       const double c_eff = y_eff * to_c;
       double K = 0.0;
       if (slope) {
