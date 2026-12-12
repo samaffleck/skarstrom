@@ -1,0 +1,3 @@
+### Fixed — CI: Windows compiler cache and macOS jobs without a runner
+- CI: the Windows C++ jobs failed at the "Compiler cache" step (exit code 127) on the windows-2022 runner image from 20261207, which has no `unzip`. CI now uses `hendrikmuhs/ccache-action@v1.2.28`, which extracts ccache with `tar.exe`.
+- CI: GitHub cancels a job that no hosted runner takes within about 15 minutes; this happened to the macOS arm64 all-tiers jobs on several nights. The new workflow `ci-runner-retry.yml` re-runs only these jobs (never a job that ran and failed), up to two times, and fails with the names of the jobs that still got no runner.

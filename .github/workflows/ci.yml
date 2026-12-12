@@ -190,8 +190,11 @@ jobs:
         with:
           arch: x64
 
+      # v1.2.28 or later on Windows: earlier versions extract the ccache
+      # download with `unzip`, which the windows-2022 image from 20261207 no
+      # longer has (the step failed with exit code 127). v1.2.28 uses tar.exe.
       - name: Compiler cache
-        uses: hendrikmuhs/ccache-action@v1.2
+        uses: hendrikmuhs/ccache-action@v1.2.28
         with:
           key: ${{ matrix.preset }}
           max-size: 1G
@@ -276,7 +279,7 @@ jobs:
       - name: Install Ninja
         run: sudo apt-get update && sudo apt-get install -y ninja-build
       - name: Compiler cache
-        uses: hendrikmuhs/ccache-action@v1.2
+        uses: hendrikmuhs/ccache-action@v1.2.28
         with:
           key: python-wheel
           max-size: 1G
@@ -332,7 +335,7 @@ jobs:
       # emsdk is installed afresh on every run, so ccache identifies the
       # compiler by the pinned version instead of em++'s file time.
       - name: Compiler cache
-        uses: hendrikmuhs/ccache-action@v1.2
+        uses: hendrikmuhs/ccache-action@v1.2.28
         with:
           key: emscripten-${{ env.EMSCRIPTEN_VERSION }}
           max-size: 1G
@@ -367,7 +370,7 @@ jobs:
       - name: Install Ninja
         run: sudo apt-get update && sudo apt-get install -y ninja-build
       - name: Compiler cache
-        uses: hendrikmuhs/ccache-action@v1.2
+        uses: hendrikmuhs/ccache-action@v1.2.28
         with:
           key: subproject
           max-size: 1G
@@ -405,7 +408,7 @@ jobs:
       - name: Allow ThreadSanitizer's memory layout
         run: sudo sysctl vm.mmap_rnd_bits=28
       - name: Compiler cache
-        uses: hendrikmuhs/ccache-action@v1.2
+        uses: hendrikmuhs/ccache-action@v1.2.28
         with:
           key: tsan
           max-size: 1G
