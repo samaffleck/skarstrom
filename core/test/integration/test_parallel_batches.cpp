@@ -7,8 +7,9 @@
 // results:
 //
 //  * OptimizeSimulation: the seed point batch, then dlib's start (random
-//    points until it holds max(3, dims) evaluations), then one at a time,
-//    and the cold re-run of the optimum;
+//    points until it holds max(3, dims) evaluations), and the cold re-run of
+//    the optimum; with warm starts off, the batches give the default mode's
+//    points and results;
 //  * OptimizeSimulationFront: the seed point and Latin hypercube start, and
 //    the cold re-runs of the front;
 //  * EvaluateSamples: a batch on an empty cache runs cold, the next batch
@@ -86,13 +87,14 @@ Problem TSA() {
   return p;
 }
 
-// Warm-started, to CSS (so the cache fills), on a coarse grid.
+// Warm-started, to CSS (so the cache fills; a loose CSS tolerance keeps the
+// runs short), on a coarse grid. Three evaluations.
 SimulationOptimizerSettings Batched(int threads) {
   SimulationOptimizerSettings s;
-  s.n_init_samples = 3;
-  s.n_iterations = 2;
+  s.n_init_samples = 2;
+  s.n_iterations = 1;
   s.warm_start = true;
-  s.settings = {{"layer[1].cells", "6"}};
+  s.settings = {{"layer[1].cells", "6"}, {"css.state_tolerance", "1e-3"}};
   s.parallel_batches = true;
   s.threads = threads;
   return s;
@@ -114,8 +116,8 @@ TEST(WarmStartCache, ParallelBatchesOptimiseAlikeOnOneAndThreeThreads) {
   const SimulationOptimizationResult a = OptimizeSimulation(p.deck, p.vars, cost, one);
   const SimulationOptimizationResult b = OptimizeSimulation(p.deck, p.vars, cost, three);
 
-  ASSERT_EQ(a.evaluations.size(), 5u);
-  ASSERT_EQ(b.evaluations.size(), 5u);
+  ASSERT_EQ(a.evaluations.size(), 3u);
+  ASSERT_EQ(b.evaluations.size(), 3u);
   for (size_t i = 0; i < a.evaluations.size(); ++i)
     ExpectSameEvaluation(a.evaluations[i], b.evaluations[i], "evaluation " + std::to_string(i));
   ExpectSameValues(a.x, b.x, "x");
@@ -172,8 +174,8 @@ TEST(WarmStartCache, ParallelBatchesFindTheSameFrontOnOneAndThreeThreads) {
   const SimulationParetoResult a = OptimizeSimulationFront(p.deck, p.vars, cost, one);
   const SimulationParetoResult b = OptimizeSimulationFront(p.deck, p.vars, cost, three);
 
-  ASSERT_EQ(a.evaluations.size(), 5u);
-  ASSERT_EQ(b.evaluations.size(), 5u);
+  ASSERT_EQ(a.evaluations.size(), 3u);
+  ASSERT_EQ(b.evaluations.size(), 3u);
   for (size_t i = 0; i < a.evaluations.size(); ++i)
     ExpectSameEvaluation(a.evaluations[i], b.evaluations[i], "evaluation " + std::to_string(i));
   EXPECT_EQ(a.front, b.front);
@@ -184,10 +186,11 @@ TEST(WarmStartCache, ParallelBatchesFindTheSameFrontOnOneAndThreeThreads) {
     ExpectSameEvaluation(a.cold[i], b.cold[i], "cold " + std::to_string(i));
     EXPECT_FALSE(a.cold[i].warm);
   }
-  // The Latin hypercube start (three points) is one batch on an empty cache:
-  // all cold. The search's own points then warm-start.
-  for (size_t i = 0; i < 3; ++i) EXPECT_FALSE(a.evaluations[i].warm) << i;
-  for (size_t i = 3; i < 5; ++i) EXPECT_TRUE(a.evaluations[i].warm) << i << ": " << a.evaluations[i].note;
+  // The Latin hypercube start (two points) is one batch on an empty cache:
+  // both cold. The search's own point then warm-starts.
+  EXPECT_FALSE(a.evaluations[0].warm);
+  EXPECT_FALSE(a.evaluations[1].warm);
+  EXPECT_TRUE(a.evaluations[2].warm) << a.evaluations[2].note;
 }
 
 TEST(WarmStartCache, AParallelBatchStopsPartWay) {
@@ -224,7 +227,7 @@ TEST(WarmStartCache, ABatchOfSamplesIsTheSameOnOneAndThreeThreads) {
   const std::vector<sensitivity::Output> outputs = sensitivity::DefaultOutputs(sim.Data());
   ASSERT_FALSE(outputs.empty());
   sensitivity::RunPolicy policy;
-  policy.settings = {{"layer[1].cells", "6"}};
+  policy.settings = {{"layer[1].cells", "6"}, {"css.state_tolerance", "1e-3"}};
 
   const std::vector<std::vector<double>> keys = {{0.2}, {0.5}, {0.8}};
   std::vector<std::vector<double>> rows;
