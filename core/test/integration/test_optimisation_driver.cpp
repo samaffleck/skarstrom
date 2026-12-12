@@ -24,6 +24,7 @@
 #include <chrono>
 #include <cmath>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -239,6 +240,10 @@ TEST(OptimisationDriver, KpiKeys) {
   EXPECT_EQ(KPITypeFromKey("electrical_energy"), KPIType::ENERGY_CONSUMPTION);
   EXPECT_EQ(KPITypeFromKey("life:cost_per_kg_life"), KPIType::COST_PER_KG_LIFE);
   EXPECT_EQ(KPITypeFromKey("life:ncrc_life"), KPIType::NCRC_LIFE);
+  EXPECT_EQ(KPITypeFromKey("life:productivity_life"), KPIType::PRODUCTIVITY_LIFE);
+  EXPECT_EQ(KPITypeFromKey("life:product_kg"), KPIType::PRODUCT_KG_LIFE);
+  EXPECT_EQ(KPITypeFromKey("sorbent_used_kg"), KPIType::SORBENT_USED_KG_LIFE);
+  EXPECT_THROW(KPITypeFromKey("life:replacements"), std::invalid_argument);
   EXPECT_THROW(KPITypeFromKey("life:purity"), std::invalid_argument);
   EXPECT_THROW(KPITypeFromKey("lcoc"), std::invalid_argument);
   EXPECT_THROW(KPITypeFromKey("purty"), std::invalid_argument);
@@ -323,8 +328,27 @@ TEST(OptimisationDriver, ProblemManifest) {
   ASSERT_EQ(doc["limits"].Size(), std::size(kOptimisationLimitList));
   for (rapidjson::SizeType i = 0; i < doc["limits"].Size(); ++i)
     EXPECT_EQ(std::string(doc["limits"][i]["key"].GetString()), kOptimisationLimitList[i]);
-  // Every metric key parses.
-  for (const auto& m : doc["metrics"].GetArray()) EXPECT_NO_THROW(KPITypeFromKey(m["key"].GetString()));
+  // Every metric key parses, a lifetime one also as life:<key>; every metric
+  // says which way is better.
+  std::vector<std::string> lifetime;
+  std::map<std::string, std::string> better;
+  for (const auto& m : doc["metrics"].GetArray()) {
+    const std::string key = m["key"].GetString();
+    EXPECT_NO_THROW(KPITypeFromKey(key));
+    better[key] = m["better"].GetString();
+    if (std::string(m["kind"].GetString()) != "lifetime") continue;
+    lifetime.push_back(key);
+    EXPECT_EQ(KPITypeFromKey("life:" + key), KPITypeFromKey(key));
+    EXPECT_NE(better[key], "none") << key;
+  }
+  EXPECT_EQ(lifetime, (std::vector<std::string>{"cost_per_kg_life", "cost_per_kg_life_undiscounted",
+                                                "net_removed_kg_life", "net_removal_efficiency_life", "ncrc_life",
+                                                "ncrc_life_undiscounted", "productivity_life", "energy_per_kg_life",
+                                                "thermal_per_kg_life", "product_kg", "sorbent_used_kg"}));
+  EXPECT_EQ(better["purity"], "higher");
+  EXPECT_EQ(better["productivity_life"], "higher");
+  EXPECT_EQ(better["sorbent_used_kg"], "lower");
+  EXPECT_EQ(better["end_pressure_bottom"], "none");
   // The option defaults are the settings'.
   const SimulationOptimizerSettings d;
   for (const auto& f : doc["sections"]["options"]["fields"].GetArray()) {

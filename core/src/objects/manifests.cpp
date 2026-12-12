@@ -75,6 +75,11 @@ namespace adsim {
         {"net_removal_efficiency_life", "higher"},
         {"ncrc_life", "lower"},
         {"ncrc_life_undiscounted", "lower"},
+        {"productivity_life", "higher"},
+        {"energy_per_kg_life", "lower"},
+        {"thermal_per_kg_life", "lower"},
+        {"product_kg", "higher"},
+        {"sorbent_used_kg", "lower"},
       };
       return better;
     }
@@ -181,6 +186,21 @@ namespace adsim {
         {"ncrc_life_undiscounted", "Lifetime net CO2 removal cost (undiscounted)", "NCRC (life, undisc.)", "1/kg",
          "emissions", "Total plant cost over the total net removal of the lifetime run, not discounted. NaN when "
          "the net removal is undefined or not positive.", true, false, false, false, true},
+        {"productivity_life", "Lifetime productivity", "productivity (life)", "kg/(kg s)", "productivity",
+         "Product of the component over the lifetime run per kilogram of adsorbent (the column's solids) per "
+         "second of operation. NaN without a lifetime run.", true, false, false, false, true},
+        {"energy_per_kg_life", "Lifetime electrical energy", "electrical energy (life)", "J/kg", "energy",
+         "Compressor and vacuum-pump work over the lifetime run per kilogram of product. NaN without a lifetime "
+         "run or product.", true, false, false, false, true},
+        {"thermal_per_kg_life", "Lifetime thermal energy", "thermal energy (life)", "J/kg", "thermal",
+         "Heat supplied over the lifetime run per kilogram of product. NaN without a lifetime run or product.",
+         true, false, false, false, true},
+        {"product_kg", "Lifetime product", "product (life)", "kg", "productivity",
+         "Mass of the component in the net product of one column over the lifetime run. NaN without a lifetime "
+         "run.", true, false, false, false, true},
+        {"sorbent_used_kg", "Lifetime sorbent used", "sorbent used (life)", "kg", "cost",
+         "Adsorbent of one column over the lifetime run: the first fill plus the degrading adsorbents of each "
+         "replacement. The same for every component. NaN without a lifetime run.", true, false, false, false, true},
         // Diagnostics: the same KPIs from the trapezoid over the logged samples, and the cycle mole balance.
         {"trapezoid_purity", "Purity (trapezoid)", "purity (trap.)", "mol/mol", "purity",
          "Purity from the trapezoid over the logged endpoint samples instead of the KPI quadratures (the reported "
@@ -1255,7 +1275,8 @@ namespace adsim {
                 {{"component", "string", true, NoDefault(), {}, "",
                   "A component the deck's KPI configuration tracks (CoolProp name), or step[<ID or name>] for a "
                   "step metric."},
-                 {"metric", "string", true, NoDefault(), {}, "", "A key of `metrics`."},
+                 {"metric", "string", true, NoDefault(), {}, "",
+                  "A key of `metrics` (a lifetime one also as life:<key>)."},
                  {"direction", "string", false, Def("max"), {"max", "min"}, "", "Maximise or minimise."},
                  {"weight", "number", false, Def(1.0), {}, "", "The term's weight in the scalar cost."}},
                 a),
@@ -1336,6 +1357,11 @@ namespace adsim {
                        t == KPIType::NET_REMOVED_KG_LIFE || t == KPIType::NET_REMOVAL_EFFICIENCY_LIFE ||
                        t == KPIType::NCRC_LIFE || t == KPIType::NCRC_LIFE_UNDISCOUNTED;
       Set(m, "co2_only", co2, a);
+      // Which way is better (as the KPI manifest's `better`).
+      std::string better = "none";
+      for (const auto& k : KpiDefinitions())
+        if (k.key == KPITypeKey(t)) better = k.better;
+      Set(m, "better", better, a);
       metrics.PushBack(m, a);
     }
     Set(out, "metrics", std::move(metrics), a);

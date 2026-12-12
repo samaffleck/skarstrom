@@ -118,6 +118,10 @@ def test_problem_manifest():
     assert [lim["key"] for lim in m["limits"]] == ["fluidisation", "min_pressure", "pressure_drop", "healthy_css"]
     keys = {x["key"] for x in m["metrics"]}
     assert {"purity", "recovery", "cost_per_kg_life", "end_pressure_bottom", "conversion"} <= keys
+    lifetime = [x["key"] for x in m["metrics"] if x["kind"] == "lifetime"]
+    assert lifetime == list(opt.LIFETIME_KPIS)
+    better = {x["key"]: x["better"] for x in m["metrics"]}
+    assert better["productivity_life"] == "higher" and better["sorbent_used_kg"] == "lower"
     options = {f["key"]: f for f in m["sections"]["options"]["fields"]}
     assert options["evaluations"]["default"] == 35 and options["warm_start"]["default"] is True
 

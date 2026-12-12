@@ -170,7 +170,23 @@ An objective's `weight` is not used. A constraint is a feasibility rule, not a p
 !!! note "New in 0.20"
     Lifetime KPIs as objectives and constraints of `opt.optimise` and `opt.pareto` (and of `OptimizeSimulation` in C++), the `lifetime=` options, `result.lifetime`, the replacement interval and threshold as decision variables, and `skarstrom optimise --replacement`.
 
-A sorbent that ages changes the best cycle. A hotter regeneration or a hotter first air contact can make each cycle cheaper and still cost more over the plant life, because the sorbent loses capacity faster. To optimise for the life, give a lifetime KPI ([Lifetime runs](degradation.md#lifetime-runs)) as an objective or a constraint: `cost_per_kg_life`, `cost_per_kg_life_undiscounted`, `net_removed_kg_life`, `net_removal_efficiency_life`, `ncrc_life` or `ncrc_life_undiscounted` (`opt.LIFETIME_KPIS`).
+A sorbent that ages changes the best cycle. A hotter regeneration or a hotter first air contact can make each cycle cheaper and still cost more over the plant life, because the sorbent loses capacity faster. To optimise for the life, give a lifetime KPI ([Lifetime runs](degradation.md#lifetime-runs)) as an objective or a constraint, by its key or as `life:<key>` (`opt.LIFETIME_KPIS`, and the metrics of kind `lifetime` in the problem manifest):
+
+| Key | Unit | Better | What it is |
+|---|---|---|---|
+| `cost_per_kg_life` | 1/kg | lower | Discounted levelised cost over the plant life. |
+| `cost_per_kg_life_undiscounted` | 1/kg | lower | Total cost over total product. |
+| `net_removed_kg_life` | kg | higher | CO2 captured less the emissions it causes (CO2 only). |
+| `net_removal_efficiency_life` | - | higher | Net removal over CO2 captured (CO2 only). |
+| `ncrc_life` | 1/kg | lower | Discounted cost over discounted net removal (CO2 only). |
+| `ncrc_life_undiscounted` | 1/kg | lower | Total cost over total net removal (CO2 only). |
+| `productivity_life` | kg/(kg s) | higher | Product per kg of adsorbent per second of operation. *New in 0.21.* |
+| `energy_per_kg_life` | J/kg | lower | Compressor and vacuum-pump work per kg of product. *New in 0.21.* |
+| `thermal_per_kg_life` | J/kg | lower | Heat supplied per kg of product. *New in 0.21.* |
+| `product_kg` | kg | higher | Product of one column over the plant life. *New in 0.21.* |
+| `sorbent_used_kg` | kg | lower | First fill plus the replacements of one column; the same for every component. *New in 0.21.* |
+
+The money unit is the deck's currency. The other values of `LifetimeResult.kpis` are not optimiser KPIs: `replacements` is a count (`sorbent_used_kg` gives the same information in kg), `operating_years` is the horizon (an input), `cycles` is the horizon over the cycle time, and `mean_capacity_at_replacement` is set by the replacement rule and has no better direction.
 
 <!-- long: eight lifetime runs of the DAC TVSA deck (tens of CSS solves each) -->
 ```python
@@ -282,7 +298,7 @@ row["kpis"]["CarbonDioxide"]["purity"], row["limits"], row["feasible"]
 opt.problem_manifest()["sections"]["options"]     # every field, its type, default and unit
 ```
 
-A metric is a KPI key (`purity`, `energy_consumption`, `cost_per_kg_life` or `life:cost_per_kg_life`, `end_pressure_bottom` for a `step[...]` component). The options are `method` (`maxlipo`, or `pareto` for a front), `evaluations`, `init_samples`, `seed` (the pareto method's; the MaxLIPO search is deterministic), `warm_start`, `rerun_cold`, `rerun_front_cold`, `require_css`, `cycles`, `cache_capacity`, `settings`, `assign`, `seed_points` and `lifetime`. `skarstrom optimise deck.json --problem problem.json` runs a problem file and prints the result JSON; `--limit KIND=TARGET[:PENALTY]` adds a limit to an ordinary `skarstrom optimise`.
+A metric is a KPI key (`purity`, `energy_consumption`, `cost_per_kg_life` or `life:cost_per_kg_life`, `end_pressure_bottom` for a `step[...]` component). Each metric of the manifest gives its `unit`, its `kind` (`cycle`, `step` or `lifetime`) and which way is `better` (`higher`, `lower` or `none`; *new in 0.21*). The options are `method` (`maxlipo`, or `pareto` for a front), `evaluations`, `init_samples`, `seed` (the pareto method's; the MaxLIPO search is deterministic), `warm_start`, `rerun_cold`, `rerun_front_cold`, `require_css`, `cycles`, `cache_capacity`, `settings`, `assign`, `seed_points` and `lifetime`. `skarstrom optimise deck.json --problem problem.json` runs a problem file and prints the result JSON; `--limit KIND=TARGET[:PENALTY]` adds a limit to an ordinary `skarstrom optimise`.
 
 **Chunked runs.** In C++, `OptimisationRun` (`adsim/solver/optimisation_driver.h`) runs the optimisation in chunks, as `Simulation::Start` / `Advance` / `Stop` runs one simulation, so a host that must yield (a browser worker) calls `Advance(ms)` and reads `Evaluations()` between chunks. `OptimizeSimulation`, `OptimizeSimulationFront`, `opt.optimise`, `opt.pareto` and `skarstrom optimise` are this driver run to its end: the same candidates, warm starts and result, whatever the chunk length.
 

@@ -602,7 +602,7 @@ TEST(Emissions, KpiListsKnowTheNetRemovalKpis) {
   EXPECT_TRUE(IsLifetimeKPIType(KPIType::NCRC_LIFE));
   EXPECT_TRUE(IsLifetimeKPIType(KPIType::NET_REMOVED_KG_LIFE));
   EXPECT_EQ(kKPITypeList[static_cast<int>(KPIType::NCRC)], "Net CO2 removal cost");
-  EXPECT_EQ(std::size(kKPITypeList), static_cast<std::size_t>(KPIType::PEAK_TEMPERATURE) + 1);
+  EXPECT_EQ(std::size(kKPITypeList), static_cast<std::size_t>(KPIType::SORBENT_USED_KG_LIFE) + 1);
   ASSERT_NE(FindKPIField("net_removal_efficiency"), nullptr);
   ASSERT_NE(FindKPIField("ncrc"), nullptr);
   EXPECT_EQ(FindKPIField("ncrc_life"), nullptr);  // a lifetime KPI, not a record field

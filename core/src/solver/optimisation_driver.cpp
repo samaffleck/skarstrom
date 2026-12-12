@@ -304,7 +304,7 @@ namespace adsim {
         auto& values = ev.kpis[component];
         FillRunKPIs(values, records, component, extra);
         for (KPIType t : kLifetimeKPIs) {
-          const auto it = r.kpis.find(component + "." + std::string(LifetimeKPIKey(t)));
+          const auto it = r.kpis.find(LifetimeResultKey(component, t));
           values[t] = it == r.kpis.end() ? kNaN : it->second;
         }
       }

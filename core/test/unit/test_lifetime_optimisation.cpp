@@ -150,6 +150,13 @@ OptimizationCostFunction LifetimeCost() {
   return cost;
 }
 
+// Every lifetime KPI type the optimiser accepts.
+constexpr KPIType kAllLifetimeKpis[] = {
+    KPIType::COST_PER_KG_LIFE,    KPIType::COST_PER_KG_LIFE_UNDISCOUNTED, KPIType::NET_REMOVED_KG_LIFE,
+    KPIType::NET_REMOVAL_EFFICIENCY_LIFE, KPIType::NCRC_LIFE,         KPIType::NCRC_LIFE_UNDISCOUNTED,
+    KPIType::PRODUCTIVITY_LIFE,   KPIType::ENERGY_PER_KG_LIFE,            KPIType::THERMAL_PER_KG_LIFE,
+    KPIType::PRODUCT_KG_LIFE,     KPIType::SORBENT_USED_KG_LIFE};
+
 SimulationOptimizerSettings Small(int evaluations) {
   SimulationOptimizerSettings st;
   st.n_init_samples = std::min(2, evaluations);
@@ -163,8 +170,7 @@ SimulationOptimizerSettings Small(int evaluations) {
 // constraint (LCOC stays refused), and a lifetime problem refuses step terms.
 TEST(LifetimeOptimisation, CheckAcceptsLifetimeKpis) {
   const std::vector<OptimizationVariable> vars = {{"step[Air].time", 25.0, 35.0}};
-  for (KPIType t : {KPIType::COST_PER_KG_LIFE, KPIType::COST_PER_KG_LIFE_UNDISCOUNTED, KPIType::NET_REMOVED_KG_LIFE,
-                    KPIType::NET_REMOVAL_EFFICIENCY_LIFE, KPIType::NCRC_LIFE, KPIType::NCRC_LIFE_UNDISCOUNTED}) {
+  for (KPIType t : kAllLifetimeKpis) {
     OptimizationCostFunction obj;
     obj.AddObjective(kCO2, t, 1.0, ObjectiveDirection::MINIMIZE);
     EXPECT_TRUE(IsLifetimeOptimization(obj));
@@ -177,6 +183,24 @@ TEST(LifetimeOptimisation, CheckAcceptsLifetimeKpis) {
     EXPECT_TRUE(IsLifetimeOptimization(con));
     EXPECT_NO_THROW(CheckOptimization(Deck(), vars, con)) << static_cast<int>(t);
   }
+  // Every lifetime type is accepted by its key and by life:<key>, and no
+  // other type is a lifetime type.
+  int lifetime_types = 0;
+  for (size_t i = 0; i < std::size(kKPITypeList); ++i) {
+    const auto t = static_cast<KPIType>(i);
+    if (!IsLifetimeKPIType(t)) continue;
+    ++lifetime_types;
+    EXPECT_NE(std::find(std::begin(kAllLifetimeKpis), std::end(kAllLifetimeKpis), t), std::end(kAllLifetimeKpis))
+        << KPITypeKey(t);
+    EXPECT_EQ(KPITypeKey(t), std::string(LifetimeKPIKey(t)));
+    EXPECT_EQ(KPITypeFromKey("life:" + std::string(KPITypeKey(t))), t) << KPITypeKey(t);
+  }
+  EXPECT_EQ(lifetime_types, static_cast<int>(std::size(kAllLifetimeKpis)));
+  // The other keys of LifetimeResult::kpis are not optimiser KPIs.
+  for (const char* key : {"life:replacements", "life:operating_years", "life:cycles",
+                          "life:mean_capacity_at_replacement"})
+    EXPECT_THROW(KPITypeFromKey(key), std::invalid_argument) << key;
+
   OptimizationCostFunction plain;
   plain.AddObjective(kCO2, KPIType::PURITY, 1.0, ObjectiveDirection::MAXIMIZE);
   EXPECT_FALSE(IsLifetimeOptimization(plain));
@@ -368,6 +392,41 @@ TEST(LifetimeOptimisation, FrontKeepsTheFrontPointsLifetimes) {
       EXPECT_EQ(e.objectives[1], e.lifetime->epochs.front().kpis.front().recovery);
     }
   }
+}
+
+// The lifetime KPIs beyond the cost and net-removal ones as terms: every
+// lifetime KPI of an evaluation is its run's (the component's, or the run's
+// for the sorbent used), an objective on the lifetime product and a
+// constraint on the sorbent used score from them.
+TEST(LifetimeOptimisation, EveryLifetimeKpiIsATerm) {
+  OptimizationCostFunction cost;
+  cost.AddObjective(kCO2, KPIType::PRODUCT_KG_LIFE, 1.0, ObjectiveDirection::MAXIMIZE);
+  cost.AddConstraint(kCO2, KPIType::SORBENT_USED_KG_LIFE, 0.0, 2.0, ConstraintSense::LESS_OR_EQUAL);
+  const SimulationOptimizationResult r =
+      OptimizeSimulation(Deck(), {{"cost.adsorbent_replacement_years", 0.25, 1.0}}, cost, Small(2));
+  ASSERT_EQ(r.evaluations.size(), 2u);
+  ASSERT_GE(r.best_index, 0);
+  ASSERT_TRUE(r.lifetime);
+  const OptimizationEvaluation& best = r.evaluations[static_cast<size_t>(r.best_index)];
+  ASSERT_TRUE(best.accepted) << best.message;
+  const LifetimeResult& life = *r.lifetime;
+  const auto& k = best.kpis.at(kCO2);
+  for (KPIType t : kAllLifetimeKpis) {
+    const std::string key(LifetimeKPIKey(t));
+    const double want = life.kpis.at(t == KPIType::SORBENT_USED_KG_LIFE ? key : kCO2 + "." + key);
+    const double got = k.at(t);
+    if (std::isnan(want)) EXPECT_TRUE(std::isnan(got)) << key;
+    else EXPECT_EQ(got, want) << key;
+  }
+  for (KPIType t : {KPIType::PRODUCTIVITY_LIFE, KPIType::ENERGY_PER_KG_LIFE, KPIType::PRODUCT_KG_LIFE,
+                    KPIType::SORBENT_USED_KG_LIFE})
+    EXPECT_TRUE(std::isfinite(k.at(t))) << KPITypeKey(t);
+  const double product = k.at(KPIType::PRODUCT_KG_LIFE), sorbent = k.at(KPIType::SORBENT_USED_KG_LIFE);
+  EXPECT_GT(product, 0.0);
+  EXPECT_GT(sorbent, 0.0);
+  EXPECT_EQ(best.objectives, std::vector<double>{product});
+  EXPECT_DOUBLE_EQ(best.cost, -product + 2.0 * std::max(0.0, sorbent));
+  EXPECT_FALSE(best.feasible);  // any sorbent breaks the bound of 0 kg
 }
 
 }  // namespace adsim

@@ -384,6 +384,11 @@ namespace adsim {
         {KPIType::REACTION_YIELD, "reaction_yield"},
         {KPIType::SPACE_TIME_YIELD, "space_time_yield"},
         {KPIType::PEAK_TEMPERATURE, "peak_temperature"},
+        {KPIType::PRODUCTIVITY_LIFE, "productivity_life"},
+        {KPIType::ENERGY_PER_KG_LIFE, "energy_per_kg_life"},
+        {KPIType::THERMAL_PER_KG_LIFE, "thermal_per_kg_life"},
+        {KPIType::PRODUCT_KG_LIFE, "product_kg"},
+        {KPIType::SORBENT_USED_KG_LIFE, "sorbent_used_kg"},
     };
 
   }  // namespace
