@@ -1735,47 +1735,36 @@ class InitialConditions(_Node):
         return ValueMap(self._sim, self._tree_or_raise().maps.get("y", {}), f"{self._label}.y")
 
 
-class PairMap:
+class PairMap(ValueMap):
     """Values keyed by a pair of components, symmetric in the pair: the binary interaction parameters
     ``fluid.binary_interaction["CO2", "N2"]`` (the same entry as ``["N2", "CO2"]``)."""
 
-    __slots__ = ("_sim", "_paths", "_label")
+    __slots__ = ()
 
     def __init__(self, sim: "Simulation", paths: Dict[str, str], label: str) -> None:
-        self._sim = sim
-        self._paths = {tuple(k.split("][")): v for k, v in paths.items()}
-        self._label = label
+        super().__init__(sim, {tuple(k.split("][")): v for k, v in paths.items()}, label)  # type: ignore[misc]
 
-    def _path(self, key: Tuple[str, str]) -> str:
+    def _path(self, key: Any) -> str:
         if not isinstance(key, tuple) or len(key) != 2:
             raise KeyError(f"{self._label} takes a pair of components, e.g. [\"CarbonDioxide\", \"Nitrogen\"]")
         names = sorted({c for pair in self._paths for c in pair})
         a, b = (_resolve_key(k, names, self._label) for k in key)
         if a == b:
             raise KeyError(f"{self._label} has no entry for a component with itself (k_ii = 0)")
-        path = self._paths.get((a, b)) or self._paths.get((b, a))
+        path = self._paths.get((a, b)) or self._paths.get((b, a))  # type: ignore[call-overload]
         if path is None:
             raise KeyError(f"{self._label} has no pair ({a!r}, {b!r})")
         return path
 
-    def __getitem__(self, key: Tuple[str, str]) -> Any:
-        return self._sim.get(self._path(key))
-
-    def __setitem__(self, key: Tuple[str, str], value: Value) -> None:
-        self._sim.set(self._path(key), value)
-
-    def path(self, key: Tuple[str, str]) -> str:
-        """The stable string path of one pair."""
-        return self._path(key)
-
-    def keys(self) -> List[Tuple[str, str]]:
-        return list(self._paths)
-
-    def items(self) -> List[Tuple[Tuple[str, str], Any]]:
-        return [(k, self._sim.get(v)) for k, v in self._paths.items()]
-
     def __iter__(self) -> Iterator[Tuple[str, str]]:
-        return iter(self._paths)
+        return iter(self._paths)  # type: ignore[arg-type]
+
+    def __contains__(self, key: object) -> bool:
+        try:
+            self._path(key)
+        except KeyError:
+            return False
+        return True
 
     def __len__(self) -> int:
         return len(self._paths)
