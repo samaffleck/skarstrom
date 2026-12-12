@@ -34,11 +34,14 @@
 // cycle); the decks left out, and why, are listed in docs/cyclic-steady-state.md.
 //
 // Grid. Every run uses half the deck's cells per layer (kCellFraction). The
-// stops, c values and drifts stay close to those at the shipped grid (Linux,
-// 2026-12-07; shipped grid in brackets, docs/cyclic-steady-state.md): plain
-// stops Perez 2019 E 165 (163), Ward 2024 160 (150), c_state 25 (27) and 20
-// (20); the largest c is 25 (Perez 2019 E plain). Slow tier: about 0.5-6
-// minutes per deck (2-26 minutes on the shipped grids).
+// plain and warm stops, their c values and the drifts stay close to those at
+// the shipped grid (Linux, 2026-12-12, with End-of-cycle state and the rule
+// that a rising state change does not pass; shipped grid in brackets,
+// docs/cyclic-steady-state.md): plain stops Perez 2019 E 165 (166), Ward 2024
+// 160 (159), c_state 25 (26) and 20 (21); the largest c is 25 (Perez 2019 E
+// plain). The accelerated stops differ more (Anderson c_state: Ward 2024 22
+// (10), Perez 2019 A 4.8 (0.72)). Slow tier: about 0.5-5 minutes per deck
+// (1-12 minutes on the shipped grids).
 
 #include <algorithm>
 #include <chrono>
@@ -62,8 +65,9 @@ namespace adsim {
     // One value for all decks and methods. With a geometric approach of rate
     // rho the error left at a stop is about eps * rho / (1 - rho), so slow
     // decks end further away. Measured: c up to 37 (Perez 2019 E, plain and
-    // warm start, 293 K ambient; at 298 K, 2026-12-03, the plain stop gives
-    // 26.4); 100 covers it with margin.
+    // warm start, 293 K ambient; at 298 K, 2026-12-12, the plain and warm
+    // stops give 26.4 and 26.5 on the shipped grid, 25.1 and 25.1 at half the
+    // cells); 100 covers it with margin.
     constexpr double kBound = 100.0;
     // The reference drift must be below this multiple of the state tolerance:
     // the reference then resolves the bound with a factor of 100 to spare. A
@@ -72,7 +76,7 @@ namespace adsim {
     // Measured drifts: 0.003-0.34 (state, histories and KPIs), except the KPI
     // drift of Perez 2019 E, 1.28 since its decks hold the gas in the bed
     // voids only (its recovery approaches CSS slowly; state 0.20, histories
-    // 0.27; at 298 K ambient, 2026-12-03, its KPI drift is 0.10). This bound is a regression guard on the reference, not a paper
+    // 0.27; at 298 K ambient, 2026-12-12, its KPI drift is 0.10). This bound is a regression guard on the reference, not a paper
     // tolerance: 1.5 covers that deck and still resolves kBound 65-fold.
     constexpr double kMaxReferenceDrift = 1.5;
     constexpr int kMinSegment = 100;   // cycles per reference segment, at least
@@ -113,7 +117,7 @@ namespace adsim {
       auto& data = sim.Data();
       Coarsen(data);
       // Decks without a rule (they run a fixed number of cycles) use the
-      // default per-component rule here.
+      // default rule, End-of-cycle state, here.
       if (data.settings.css.method_ == CSSMethod::NONE) data.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;
       if (eps) *eps = data.settings.css.state_tolerance_.Get();
       if (!css) data.settings.css.method_ = CSSMethod::NONE;

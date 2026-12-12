@@ -28,18 +28,21 @@
 // deck and start as CSSReference (test_css_reference.cpp): c <= 100. Two stops
 // approaching the CSS from different sides can be up to the sum of their own
 // distances from it apart; CSSReference measured those at most 37 eps (Perez
-// 2019 E), so two stops at most 74 eps apart; measured here: at most 74
-// (Perez 2019 E, clean and hot against shipped). The measured c of each start is
+// 2019 E at 293 K ambient), so two stops at most 74 eps apart; measured here
+// (shipped grids, 2026-12-12): at most 53 (Perez 2019 E, hot against
+// shipped). The measured c of each start is
 // printed and tabulated in docs/cyclic-steady-state.md. A disagreement beyond
 // the bound would mean several steady states or a stop rule that is too
 // loose; it is reported, never hidden by a looser bound.
 //
 // The decks are those of CSSReference (one or more per family and cycle
 // type), at half their cells per layer as there (kCellFraction). Measured
-// (Linux, 2026-12-07): the stops and c values are within a few percent of the
-// shipped-grid table; the largest c is 50.6 (Perez 2019 E, hot against
-// shipped; 53 on the shipped grid). Slow tier: about 0.2-6.5 minutes per deck
-// (1-23 minutes on the shipped grids).
+// (Linux, 2026-12-12, with End-of-cycle state and the rule that a rising
+// state change does not pass): the stops are within a few cycles of the
+// shipped-grid table and the large c values within about 10 %; the largest c
+// is 50.6 (Perez 2019 E, hot against shipped; 52.9 on the shipped grid). Slow
+// tier: about 0.2-5.5 minutes per deck (0.5-13 minutes on the shipped
+// grids).
 
 #include <algorithm>
 #include <chrono>

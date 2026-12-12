@@ -256,7 +256,7 @@
       "findings": [
         "Equalisation by connected valves, so the gas is conserved as in the paper (mass balance errors 0.001-0.01 %). At the paper's purge-to-feed ratios the engine reaches the target purity but recovers less krypton: 1.5-3.2 points less at 3 bar, 5.2-6.3 at 6 bar and 8.5-10.6 at 9 bar. The gap stays at matched purity (13X, 9 bar: 35.7 % against 45.0 % at 99.9 %).",
         "The beds equalise at 3.6 bar at 9 bar, against the paper's 5.0 bar. A hand check with the paper's own isotherm puts a conserving equalisation of two identical beds at 4.3 bar or lower, so the paper's equalisation pressures, its closed mass balance and its isotherm do not agree. Imposing the paper's pressures reproduces Fig. 8 and halves the recovery gap, but it does not conserve the gas.",
-        "The isothermal runs (25-26) are 26 recovery points below the paper (54 % against 79.7 %), an open disagreement. The engine's CSS check passed too early (cycle 7) in Run 26; the suite requires 40 cycles."
+        "The isothermal runs (25-26) are 26 recovery points below the paper (54 % against 79.7 %), an open disagreement. Run 26 passes through a plateau at cycles 4-6 (Kr recovery 57.0 %) before it settles at 50.8 %; the CSS check does not count a cycle whose state change is rising, so the run stops at cycle 23 on the default minimum cycles."
       ]
     }
   ]
