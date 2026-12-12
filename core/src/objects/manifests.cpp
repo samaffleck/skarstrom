@@ -1321,6 +1321,13 @@ namespace adsim {
                   "confirmation); search_cost keeps the search's value."},
                  {"rerun_front_cold", "boolean", false, FlagDefault(d.rerun_front_cold), {}, "",
                   "pareto: re-run every front point from the deck's initial conditions."},
+                 {"parallel_batches", "boolean", false, FlagDefault(d.parallel_batches), {}, "",
+                  "Run the candidates that do not depend on each other's results (seed points, the search's "
+                  "start, the pareto start design and front re-runs) as batches on `threads` threads; each "
+                  "batch warm-starts from the cache as it was when it began, so any thread count gives the same "
+                  "result. Off: one candidate at a time, as before."},
+                 {"threads", "integer", false, Int(d.threads), {}, "",
+                  "Threads of a batch (at least 1; read only with parallel_batches)."},
                  {"require_css", "boolean", false, FlagDefault(d.require_css), {}, "",
                   "A candidate that stops at the cycle limit without reaching CSS gets the penalty cost."},
                  {"cycles", "integer", false, Int(d.cycles), {}, "", "The cycle limit of every run (0: the deck's)."},
