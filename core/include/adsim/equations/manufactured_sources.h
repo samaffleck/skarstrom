@@ -18,7 +18,8 @@
 // sequence of grids with every term of the model switched on at once.
 //
 // These sources are the only way such a test can reach the residual; they
-// are deliberately NOT part of a deck: UserData holds them unserialised, and
+// are deliberately NOT part of a deck: UserData::model_options_ holds them unserialised (ModelOptions,
+// adsim/objects/model_options.h), and
 // nothing in the parameter registry, the Python package or the web front end
 // can set them. Empty (the default) means no source anywhere, and each
 // residual then does exactly what it did without the hook (bit-identical

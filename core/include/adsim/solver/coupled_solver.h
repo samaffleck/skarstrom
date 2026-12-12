@@ -259,8 +259,13 @@ namespace adsim {
     // user data (every residual, Jacobian, root and quadrature callback
     // receives it). Created on the first call, re-bound when `user_data` is
     // another UserData; its address does not change while this SolverData
-    // lives. Initialise binds it.
+    // lives. Initialise binds it. Its RunState is State().
     RunContext& BindRunContext(UserData& user_data);
+    // The run state of this integrator (run_state.h): the step start time,
+    // the residual time and error, the profile and the Jacobian builder. It
+    // lives as long as this SolverData; every RunContext it binds refers to it.
+    RunState& State() { return run_state_; }
+    const RunState& State() const { return run_state_; }
     // Validate a CSS-acceleration re-seed (the current user_data.state) in a
     // throwaway integrator, then commit it to the live integrator only if it
     // re-initialises and integrates cleanly for probe_dt seconds. Returns true if
@@ -471,10 +476,9 @@ namespace adsim {
     SUNMatrix A_ = nullptr;
     SUNLinearSolver LS_ = nullptr;
     BandedJacobian jacobian_;
-    // The UserData whose jacobian_ points to jacobian_ (Initialise); Free
-    // resets that pointer (that UserData outlives the solver, as the
-    // CoupledSolver reference does).
-    UserData* jacobian_owner_ = nullptr;
+    // The run state (State()); run_state_.jacobian points to jacobian_ while
+    // a custom Jacobian is installed (Initialise, Free).
+    RunState run_state_;
     // IDA's user data (BindRunContext).
     std::optional<RunContext> run_context_;
     // Half-bandwidths of A_ and the full 2 neq reach (see Initialise / WidenBand).
@@ -518,6 +522,15 @@ namespace adsim {
     const BandedJacobian& GetJacobian() const { return solver_data_.GetJacobian(); }
     const SolverData& GetSolverData() const { return solver_data_; }
     std::string DescribeLargestLocalError() const { return solver_data_.DescribeLargestLocalError(user_data_.state); }
+    // The run state of the integrator (run_state.h), e.g. the residual error
+    // that the failure log did not take.
+    const RunState& GetRunState() const { return solver_data_.State(); }
+    // Wall-clock profile of the most recent IntegrateCycle (solver_profile.h);
+    // all zero unless profiling is on (SetProfiling).
+    const SolverProfile& GetProfile() const { return solver_data_.State().profile; }
+    // Collects the wall-clock profile in the next IntegrateCycle calls (off by
+    // default; RunOptions::profile).
+    void SetProfiling(bool on) { solver_data_.State().profile.enabled = on; }
 
     void SetProgressCallback(SolverProgressCallback cb) { progress_callback_ = std::move(cb); }
     void SetMessageCallback(SolverMessageCallback cb) { message_callback_ = std::move(cb); }
@@ -619,6 +632,8 @@ namespace adsim {
     // run reports in RunResult::stats (CoupledSolver::GetStatistics), including
     // recovered_steps. Valid while the run is active and after it ends.
     IntegrationStats GetStatistics() const { return solver_data_.GetStatistics(); }
+    // The run state of the integrator (run_state.h).
+    const RunState& GetRunState() const { return solver_data_.State(); }
     // Run-health measures and warnings of the most recent run (run_health.h).
     const RunHealthReport& GetRunHealth() const { return run_health_.Report(); }
     // Cycles that started from a state moved by CSS acceleration (a committed

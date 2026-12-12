@@ -749,7 +749,7 @@ instead, substituted into the continuous equations of the documented model
 site Langmuir isotherm, Kozeny-Carman momentum, and in the thermal case the
 LTE energy balance with conduction, compression work and heat of
 adsorption), and what does not vanish is handed to the solver as a source
-through the verification hook `UserData::manufactured_sources_`
+through the verification hook `ModelOptions::manufactured_sources`
 (`adsim/equations/manufactured_sources.h`: non-serialised, not reachable from
 a deck, Python or the web; empty, it leaves every residual bit-identical).
 The chosen fields are then the exact solution, and the difference is the

@@ -145,8 +145,8 @@ namespace adsim {
     // " Residual evaluation threw: <what>." when UpdateResiduals caught an
     // exception since the last call (it then returns an IDA error code), else
     // empty. Consumes the stored message.
-    std::string ResidualErrorSuffix(UserData& user_data) {
-      const std::string what = user_data.TakeResidualError();
+    std::string ResidualErrorSuffix(RunState& run) {
+      const std::string what = run.TakeResidualError();
       return what.empty() ? std::string{} : " Residual evaluation threw: " + what + ".";
     }
   }
@@ -192,7 +192,7 @@ namespace adsim {
         // mechanisms, follows the endpoint blocks).
         const KpiQuadratureLayout layout = KpiQuadratureLayout::ForSize(*udata, static_cast<int>(n));
         if (layout.Size() != n) throw std::runtime_error("KPI quadrature layout mismatch");
-        EvaluateKpiQuadratureIntegrands(*udata, t - udata->step_start_time_, layout, q);
+        EvaluateKpiQuadratureIntegrands(*udata, t - context.State().step_start_time, layout, q);
       } catch (...) {
         std::fill(q, q + n, std::numeric_limits<double>::quiet_NaN());
       }
@@ -257,7 +257,7 @@ namespace adsim {
     
     // Set current step for initial conditions
     state.SetCurrentStep(&first_step);
-    user_data_.step_start_time_ = 0.0;
+    solver_data_.State().step_start_time = 0.0;
     first_step.Initialise(state);
 
     // Warm start: replace the initial conditions with the given state, then
@@ -289,7 +289,7 @@ namespace adsim {
     double t_start =  solver_data_.GetTime();
     
     // Set step start time for boundary conditions (they expect time relative to step start)
-    user_data_.step_start_time_ = t_start;
+    solver_data_.State().step_start_time = t_start;
     
     // Calculate final time for this step (current time + step duration)
     double t_final = t_start + step.step_time_;
@@ -307,7 +307,7 @@ namespace adsim {
 
     double t_curr = t_start;
     
-    auto& profile = user_data_.profile_;
+    auto& profile = solver_data_.State().profile;
     ++profile.cycle_steps;
 
     // Log initial state
@@ -317,7 +317,7 @@ namespace adsim {
       user_data_.state.UpdateIndependentEquations(context);
       user_data_.state.UpdateDiagnosticEquations(context);
       equation_log_.LogState(user_data_.state, t_curr, step_index, cycle_index);
-      double t_relative = t_curr - user_data_.step_start_time_;
+      double t_relative = t_curr - solver_data_.State().step_start_time;
       step.LogOutletConditions(user_data_.state, t_relative);
     }
     // Column inventory at the step start, for the step's mole balance.
@@ -420,7 +420,7 @@ namespace adsim {
         // or a retry could not change anything: fail with a specific message
         // instead of aborting silently.
         if (CheckReactionStep(run_health_, solver_data_, user_data_, cycle_index, step_index,
-                              t_curr - user_data_.step_start_time_, true)) {
+                              t_curr - solver_data_.State().step_start_time, true)) {
           for (const auto& w : run_health_.Report().warnings)
             if (w.check == RunHealthCheck::ReactionStiff) LogMessage(LogLevel::LOW, w.message);
         }
@@ -441,7 +441,7 @@ namespace adsim {
       // Accepted step: reset the consecutive-failure counter.
       retry_count = 0;
       CheckReactionStep(run_health_, solver_data_, user_data_, cycle_index, step_index,
-                        t_curr - user_data_.step_start_time_, false);
+                        t_curr - solver_data_.State().step_start_time, false);
 
       if (profile.enabled) {
         if (max_step > 0.0 && std::abs(solver_data_.GetLastStep()) >= max_step * (1.0 - 1e-9))
@@ -458,7 +458,7 @@ namespace adsim {
         ProfileTimer log_timer(profile.enabled, profile.log_ns);
         LogFillInPoints(solver_data_, user_data_, t_prev, t_curr, log_interval, [&](double t) {
           equation_log_.LogState(user_data_.state, t, step_index, cycle_index);
-          step.LogOutletConditions(user_data_.state, t - user_data_.step_start_time_);
+          step.LogOutletConditions(user_data_.state, t - solver_data_.State().step_start_time);
         });
       }
       Log(step, t_curr, step_index, cycle_index);
@@ -494,7 +494,7 @@ namespace adsim {
 
       if (max_iters > 0 && ++iter_count >= max_iters) {
         if (CheckReactionStep(run_health_, solver_data_, user_data_, cycle_index, step_index,
-                              t_curr - user_data_.step_start_time_, true)) {
+                              t_curr - solver_data_.State().step_start_time, true)) {
           for (const auto& w : run_health_.Report().warnings)
             if (w.check == RunHealthCheck::ReactionStiff) LogMessage(LogLevel::LOW, w.message);
         }
@@ -542,19 +542,19 @@ namespace adsim {
   }
 
   void CoupledSolver::Log(Step& step, double t_curr, int step_index, int cycle_index) {
-    ProfileTimer log_timer(user_data_.profile_.enabled, user_data_.profile_.log_ns);
+    ProfileTimer log_timer(solver_data_.State().profile.enabled, solver_data_.State().profile.log_ns);
     solver_data_.Unpack(user_data_);
     equation_log_.LogState(user_data_.state, t_curr, step_index, cycle_index);
-    double t_relative = t_curr - user_data_.step_start_time_;
+    double t_relative = t_curr - solver_data_.State().step_start_time;
     step.LogOutletConditions(user_data_.state, t_relative);
   }
 
   int CoupledSolver::IntegrateCycle(Cycle& cycle, bool verbose) {
     auto wall_start = std::chrono::steady_clock::now();
-    user_data_.profile_.Reset();
+    solver_data_.State().profile.Reset();
     css_cycle_index_ = -1;
 
-    user_data_.TakeResidualError(); // drop any message from a previous run
+    solver_data_.State().TakeResidualError(); // drop any message from a previous run
     std::string error_message;
     bool checks_successful = user_data_.PerformChecks(error_message);
     if (!checks_successful) {
@@ -687,7 +687,7 @@ namespace adsim {
           std::string ida_msg = temp_status.GetFlagMessage();
           LogMessage(LogLevel::LOW, "  Step \"" + step.step_name_ + "\" failed: " + ida_msg
                      + " Largest local error: " + solver_data_.DescribeLargestLocalError(user_data_.state) + "."
-                     + ResidualErrorSuffix(user_data_));
+                     + ResidualErrorSuffix(solver_data_.State()));
           break;
         }
 
@@ -725,7 +725,7 @@ namespace adsim {
                           solver_data_.GetStatistics());
 
       std::optional<ProfileTimer> css_timer;  // CSS check + acceleration
-      css_timer.emplace(user_data_.profile_.enabled, user_data_.profile_.css_ns);
+      css_timer.emplace(solver_data_.State().profile.enabled, solver_data_.State().profile.css_ns);
 
       auto& css = user_data_.settings.css;
       CSSResult css_result = css.CheckCSS(equation_log_, cycle_index,
@@ -758,7 +758,7 @@ namespace adsim {
         // values must be evaluated at t_rel = 0 during the probe and the live
         // IDACalcIC (not relative to the start of the previous cycle's last step).
         Step& first_step = cycle.step_list_[0];
-        user_data_.step_start_time_ = solver_data_.GetTime();
+        solver_data_.State().step_start_time = solver_data_.GetTime();
         first_step.Initialise(state);
         state.domain_vectors.PopulateEnergySources(first_step.energy_sources_, user_data_.bed);
 
@@ -844,7 +844,7 @@ namespace adsim {
     auto& state = user_data_.state;
 
     if (!status_.IsActive()) { // Solver has not started
-      user_data_.TakeResidualError(); // drop any message from a previous run
+      solver_data_.State().TakeResidualError(); // drop any message from a previous run
       std::string error_message;
       bool checks_successful = user_data_.PerformChecks(error_message);
       if (!checks_successful) {
@@ -895,7 +895,7 @@ namespace adsim {
       // Set current step for initial conditions
       Step& first_step = cycle.step_list_[0];
       state.SetCurrentStep(&first_step);
-      user_data_.step_start_time_ = 0.0;
+      solver_data_.State().step_start_time = 0.0;
       first_step.Initialise(state);
 
       // Warm start: replace the initial conditions with the state, then set
@@ -1041,7 +1041,7 @@ namespace adsim {
           // cycle boundary IDA sits at, so time-varying boundary values are
           // evaluated at t_rel = 0 during the probe and the live IDACalcIC.
           Step& first_step = cycle.step_list_[0];
-          user_data_.step_start_time_ = solver_data_.GetTime();
+          solver_data_.State().step_start_time = solver_data_.GetTime();
           first_step.Initialise(user_data_.state);
           user_data_.state.domain_vectors.PopulateEnergySources(first_step.energy_sources_, user_data_.bed);
           const double probe_dt = std::min(2.0, 0.1 * first_step.step_time_);
@@ -1181,13 +1181,13 @@ namespace adsim {
         }
 
         if (CheckReactionStep(run_health_, solver_data_, user_data_, cycle_index, step_index,
-                              t_curr - user_data_.step_start_time_, true)) {
+                              t_curr - solver_data_.State().step_start_time, true)) {
           for (const auto& w : run_health_.Report().warnings)
             if (w.check == RunHealthCheck::ReactionStiff) LogMessage(LogLevel::LOW, w.message);
         }
         ChunkStatus temp_status;
         temp_status.Failed("", flag);
-        const std::string residual_error = ResidualErrorSuffix(user_data_);
+        const std::string residual_error = ResidualErrorSuffix(solver_data_.State());
         LogMessage(LogLevel::LOW, "  Step \"" + step.step_name_ + "\" failed: "
                    + temp_status.GetFlagMessage() + " Largest local error: "
                    + solver_data_.DescribeLargestLocalError(user_data_.state) + "."
@@ -1207,11 +1207,11 @@ namespace adsim {
       // Accepted step: reset the consecutive-failure counter.
       retry_count = 0;
       CheckReactionStep(run_health_, solver_data_, user_data_, cycle_index, step_index,
-                        t_curr - user_data_.step_start_time_, false);
+                        t_curr - solver_data_.State().step_start_time, false);
 
       LogFillInPoints(solver_data_, user_data_, t_prev, t_curr, log_interval, [&](double t) {
         equation_log_.LogState(user_data_.state, t, status_.GetStepIndex(), cycle_index);
-        step.LogOutletConditions(user_data_.state, t - user_data_.step_start_time_);
+        step.LogOutletConditions(user_data_.state, t - solver_data_.State().step_start_time);
       });
       Log(step, t_curr, status_.GetStepIndex(), cycle_index);
 
@@ -1278,7 +1278,7 @@ namespace adsim {
     double t_start = solver_data_.GetTime();
 
     // Set for boundary conditions to calculate offset
-    user_data_.step_start_time_ = t_start;
+    solver_data_.State().step_start_time = t_start;
 
     // Set the final integration time
     double t_final = t_start + step.step_time_;
@@ -1342,7 +1342,7 @@ namespace adsim {
   void CoupledSolverChuncked::Log(Step& step, double t_curr, int step_index, int cycle_index) {
     solver_data_.Unpack(user_data_);
     equation_log_.LogState(user_data_.state, t_curr, step_index, cycle_index);
-    double t_relative = t_curr - user_data_.step_start_time_;
+    double t_relative = t_curr - solver_data_.State().step_start_time;
     step.LogOutletConditions(user_data_.state, t_relative);
   }
 
@@ -1380,9 +1380,8 @@ namespace adsim {
   }
 
   void SolverData::Free() {
-    // The deck must not keep a pointer to the Jacobian of a freed integrator.
-    if (jacobian_owner_ && jacobian_owner_->jacobian_ == &jacobian_) jacobian_owner_->jacobian_ = nullptr;
-    jacobian_owner_ = nullptr;
+    // The run state must not keep a pointer to the Jacobian of a freed integrator.
+    run_state_.jacobian = nullptr;
     end_condition_armed_ = false;
     restart_after_root_ = false;
     if (ida_mem_) {
@@ -1432,7 +1431,7 @@ namespace adsim {
   }
 
   RunContext& SolverData::BindRunContext(UserData& user_data) {
-    if (!run_context_ || &run_context_->Data() != &user_data) run_context_.emplace(user_data);
+    if (!run_context_ || &run_context_->Data() != &user_data) run_context_.emplace(user_data, run_state_);
     return *run_context_;
   }
 
@@ -1551,15 +1550,14 @@ namespace adsim {
     }
 
     custom_jacobian_ = settings.jacobian_mode_ != JacobianMode::IdaInternal;
-    user_data.jacobian_ = nullptr;
+    run_state_.jacobian = nullptr;
     if (custom_jacobian_) {
       jacobian_.Initialise(ida_mem_, state, sunctx_, mu, ml, settings.jacobian_mode_,
                            settings.record_jacobian_pattern_, reach, reach);
       jacobian_.SetLearnOnceForTesting(settings.jacobian_learn_once_for_testing_);
       jacobian_.SetReactionIncrement(user_data.model_options_.reaction_increment);
       jacobian_.SetEvaluationObserver(user_data.model_options_.jacobian_observer);
-      user_data.jacobian_ = &jacobian_;
-      jacobian_owner_ = &user_data;
+      run_state_.jacobian = &jacobian_;
       retval = IDASetJacFn(ida_mem_, BandedJacobianFn);
       if (retval != IDA_SUCCESS) {
         error_message += ("IDASetJacFn failed with code: " + std::to_string(retval));
@@ -1614,7 +1612,7 @@ namespace adsim {
       error_message += "Initial condition calculation failed. " + temp.GetFlagMessage()
                     + "Please check that your initial conditions are consistent with "
                     + "the boundary conditions of the first step."
-                    + ResidualErrorSuffix(user_data);
+                    + ResidualErrorSuffix(run_state_);
       return retval;
     }
 
@@ -1767,7 +1765,7 @@ namespace adsim {
     if (flag != IDA_SUCCESS) {
       // The run fails with the original IDA error; a residual exception thrown
       // during this attempt is not its cause.
-      user_data.TakeResidualError();
+      run_state_.TakeResidualError();
       return false;
     }
     user_data.state.UnpackBanded(N_VGetArrayPointer(y_), N_VGetArrayPointer(yp_));
@@ -1944,7 +1942,7 @@ namespace adsim {
     if (flag != IDA_SUCCESS) {
       // The run carries on from the restored state; don't let a residual
       // exception from the abandoned re-seed be blamed for a later failure.
-      user_data.TakeResidualError();
+      run_state_.TakeResidualError();
       // Restore original solver state
       N_VScale(1.0, y_backup, y_);
       N_VScale(1.0, yp_backup, yp_);
@@ -2077,7 +2075,7 @@ namespace adsim {
       // Restore user_data.state from it and carry on as if no acceleration had
       // been attempted.
       state.UnpackBanded(N_VGetArrayPointer(y_), N_VGetArrayPointer(yp_));
-      user_data.TakeResidualError(); // a scratch-solve residual exception is not the run's failure
+      run_state_.TakeResidualError(); // a scratch-solve residual exception is not the run's failure
     }
     if (reason) *reason = why;
 

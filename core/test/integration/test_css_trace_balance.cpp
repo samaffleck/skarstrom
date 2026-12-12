@@ -177,8 +177,8 @@ namespace adsim {
     Build(kCycles);
     const double C = 1.0 / kV0;
     const double leak = -0.05 * kU * C * FeedX() / kLength;
-    data.manufactured_sources_.species[kSolute] = [leak](double, double) { return leak; };
-    data.manufactured_sources_.total = [leak](double, double) { return leak; };
+    data.model_options_.manufactured_sources.species[kSolute] = [leak](double, double) { return leak; };
+    data.model_options_.manufactured_sources.total = [leak](double, double) { return leak; };
     const Outcome o = Run(kCycles);
     Print("1 ng/L leak", o);
     EXPECT_EQ(o.css_cycle, -1);

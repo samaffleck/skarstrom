@@ -49,10 +49,9 @@ namespace adsim {
       data.Initialise();
       Step& first = data.cycle.step_list_[0];
       data.state.SetCurrentStep(&first);
-      data.step_start_time_ = 0.0;
       first.Initialise(data.state);
 
-      SolverData solver;
+      SolverData solver;  // a new run state: the step starts at t = 0
       const int flag = solver.Initialise(data, err);
       EXPECT_EQ(flag, IDA_SUCCESS) << deck << ": " << err;
       out.mu = solver.GetJacobian().UpperBandwidth();

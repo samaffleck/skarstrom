@@ -6,6 +6,9 @@
  */
 #pragma once
 
+// AdSim includes
+#include "adsim/solver/run_state.h"
+
 namespace adsim {
 
   class UserData;
@@ -15,26 +18,34 @@ namespace adsim {
   // and the Equations update passes take a RunContext&, and IDA's user data
   // pointer is the RunContext of the run (UpdateResiduals, BandedJacobianFn).
   //
-  // A RunContext refers to the UserData of the run; it does not own it, and
-  // the UserData must outlive it. At present it only forwards to that
-  // UserData (Data()). Data that belongs to a run rather than to the deck can
-  // become members of this class, and then the update functions read it from
-  // here without a change to their signatures.
+  // A RunContext refers to the UserData of the run (Data()) and to the
+  // RunState of the run (State(): the values the integrator writes that are
+  // not part of the deck). It does not own the UserData, and the UserData must
+  // outlive it. The RunState is the one of the integrator (SolverData::State)
+  // when the context is given one, else the context's own.
   //
-  // A RunContext is bound to one UserData for its lifetime and is not
-  // copyable, so that a pointer to it (IDA's user data) stays valid.
+  // A RunContext is bound to one UserData and one RunState for its lifetime
+  // and is not copyable, so that a pointer to it (IDA's user data) stays valid.
   class RunContext {
   public:
-    explicit RunContext(UserData& data) noexcept : data_(&data) {}
+    // A context with its own RunState (outside an integrator: the consistent
+    // initial conditions, tests).
+    explicit RunContext(UserData& data) noexcept : data_(&data), state_(&own_state_) {}
+    // A context on the RunState of an integrator, which must outlive it.
+    RunContext(UserData& data, RunState& state) noexcept : data_(&data), state_(&state) {}
 
     RunContext(const RunContext&) = delete;
     RunContext& operator=(const RunContext&) = delete;
 
     // The UserData of the run.
     UserData& Data() const noexcept { return *data_; }
+    // The RunState of the run.
+    RunState& State() const noexcept { return *state_; }
 
   private:
     UserData* data_;
+    RunState own_state_;
+    RunState* state_;
   };
 
 } // end adsim namespace

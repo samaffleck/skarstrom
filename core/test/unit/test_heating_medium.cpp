@@ -67,9 +67,9 @@ namespace adsim {
       std::vector<double> WallResidual(double t_rel) {
         data.Initialise();
         HeatStep().Initialise(data.state);
-        data.step_start_time_ = 10.0;
-        data.residual_time_ = 10.0 + t_rel;
         RunContext context(data);
+        context.State().step_start_time = 10.0;
+        context.State().residual_time = 10.0 + t_rel;
         UpdateExternalHeatTransferCoefficient(context);
         UpdateInternalHeatTransferCoefficient(context);
         UpdateWallTemperature(context);
@@ -261,9 +261,9 @@ namespace adsim {
         T[i] = 300.0 + 3.0 * static_cast<double>(i);
         Ts[i] = 305.0 + 2.0 * static_cast<double>(i);
       }
-      data.step_start_time_ = 10.0;
-      data.residual_time_ = 10.0 + t_rel;
       RunContext context(data);
+      context.State().step_start_time = 10.0;
+      context.State().residual_time = 10.0 + t_rel;
       data.state.UpdateIndependentEquations(context);
       UpdateTemperature(context);
       UpdateSolidTemperature(context);

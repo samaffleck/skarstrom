@@ -188,20 +188,19 @@ namespace adsim {
       ~RestoreReltol() { d.settings.reltol = r; }
     } restore{ data, saved_reltol };
 
-    data.TakeResidualError();
     std::string error;
     if (!data.PerformChecks(error)) return fail("checks failed: " + error);
     for (auto& step : cycle.step_list_) step.ClearCycleSummary();
 
     // As CoupledSolver::Initialise.
     data.Initialise();
-    data.profile_.Reset();
     auto& state = data.state;
     Step& first = cycle.step_list_[0];
     state.SetCurrentStep(&first);
-    data.step_start_time_ = 0.0;
     first.Initialise(state);
 
+    // A new integrator: its run state (step start time 0, no residual error,
+    // a zero profile) is fresh.
     SolverData solver;
     if (solver.Initialise(data, error) != IDA_SUCCESS) return fail("initialisation failed: " + error);
     for (auto& step : cycle.step_list_) step.ClearOutletConditions();
@@ -239,7 +238,7 @@ namespace adsim {
         step.Initialise(state);
         state.domain_vectors.PopulateEnergySources(step.energy_sources_, data.bed);
         const double t_start = solver.GetTime();
-        data.step_start_time_ = t_start;
+        solver.State().step_start_time = t_start;
         const double t_final = t_start + step.step_time_;
         int flag = solver.SetStopTime(t_final);
         if (flag != IDA_SUCCESS) return "IDASetStopTime failed";
@@ -254,7 +253,7 @@ namespace adsim {
           if (flag < 0) {
             std::string why = "step \"" + step.step_name_ + "\" failed at t=" + std::to_string(t_curr)
                               + " with IDA code " + std::to_string(flag);
-            const std::string w = data.TakeResidualError();
+            const std::string w = solver.State().TakeResidualError();
             if (!w.empty()) why += " (" + w + ")";
             return why;
           }
@@ -273,14 +272,14 @@ namespace adsim {
       if (!why.empty()) return fail("warm-up cycle " + std::to_string(c + 1) + ": " + why);
     }
     const auto measure_start = std::chrono::steady_clock::now();
-    const long residual_calls_start = data.profile_.residual_calls;
+    const long residual_calls_start = solver.State().profile.residual_calls;
     const IntegrationStats stats_start = solver.GetStatistics();
 
     // The cycle's initial state: the current point plus the shift, with the
     // first step's boundary conditions set up again for it (as a warm start
     // does), made consistent again below.
     sunrealtype* yd = N_VGetArrayPointer(y);
-    data.step_start_time_ = solver.GetTime();
+    solver.State().step_start_time = solver.GetTime();
     for (size_t k = 0; k < options.shift.size(); ++k) yd[out.differential_index[k]] += options.shift[k];
     state.UnpackBanded(yd, N_VGetArrayPointer(yp));
     first.Initialise(state);
@@ -353,7 +352,7 @@ namespace adsim {
     }
     if (!solver.RestartFromConsistentIC())
       return fail("consistent initial condition at the shifted state failed" + [&] {
-        const std::string w = data.TakeResidualError();
+        const std::string w = solver.State().TakeResidualError();
         return w.empty() ? std::string{} : ": " + w;
       }());
     {
@@ -397,7 +396,7 @@ namespace adsim {
     out.jac_evals = st.num_jac_evals - stats_start.num_jac_evals;
     out.err_test_fails = st.num_err_test_fails - stats_start.num_err_test_fails;
     out.conv_fails = st.num_conv_fails - stats_start.num_conv_fails;
-    out.residual_calls = data.profile_.residual_calls - residual_calls_start;
+    out.residual_calls = solver.State().profile.residual_calls - residual_calls_start;
     out.wall_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - measure_start).count();
     out.ok = true;
     return out;

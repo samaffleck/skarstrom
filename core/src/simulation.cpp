@@ -522,6 +522,7 @@ namespace adsim {
     solver_ = std::make_unique<CoupledSolver>(data);
     CoupledSolver& solver = *solver_;
     solver.SetInitialState(start);
+    solver.SetProfiling(options.profile);
     solver.SetLogLevel(options.log_level);
     const LogLevel keep = options.log_level;
     auto forward = options.on_message;
@@ -1018,6 +1019,10 @@ namespace adsim {
     if (chunked_) return chunked_->GetRunHealth();
     if (solver_) return solver_->GetRunHealth();
     return kEmpty;
+  }
+
+  SolverProfile Simulation::LastProfile() const {
+    return solver_ ? solver_->GetProfile() : SolverProfile{};
   }
 
   OperatingLimitsReport Simulation::OperatingLimits(int cycle) const {

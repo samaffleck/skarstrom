@@ -77,7 +77,6 @@ namespace {
     RunResult r;
     adsim::Simulation sim = adsim::Simulation::FromFile(path);
     adsim::UserData& data = sim.Data();
-    data.profile_.enabled = true;
     if (opt.jacobian) data.settings.jacobian_mode_ = *opt.jacobian;
     data.settings.record_jacobian_pattern_ = !opt.pattern_file.empty();
     if (opt.max_step) data.settings.max_step = *opt.max_step;
@@ -93,6 +92,7 @@ namespace {
     }
 
     adsim::RunOptions run;
+    run.profile = true;
     if (opt.log_level) {
       run.log_level = *opt.log_level;
       run.on_message = [](adsim::LogLevel, const std::string& msg) {
@@ -117,7 +117,7 @@ namespace {
     r.retval = result.return_code;
     r.wall_s = result.wall_time_s;
     r.stats = result.stats;
-    r.profile = data.profile_;
+    r.profile = sim.LastProfile();
     r.colours = solver.GetJacobian().NumColours();
     r.audits = solver.GetJacobian().NumAudits();
     r.failure_audits = solver.GetJacobian().NumFailureAudits();

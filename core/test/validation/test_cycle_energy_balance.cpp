@@ -403,7 +403,7 @@ namespace adsim {
     AddInitialConditions(1e5, T, Tw, {{"Nitrogen", 1.0}, {"Oxygen", 0.0}});
     AddStep("Hold", 100.0);
     Seal("Hold");
-    data.manufactured_sources_.energy = [Q](double, double) { return Q; };
+    data.model_options_.manufactured_sources.energy = [Q](double, double) { return Q; };
     ConfigureCycle(8);
     data.settings.css.method_ = CSSMethod::NONE;  // run every cycle
     CoupledSolver solver{data};
