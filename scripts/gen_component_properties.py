@@ -7,7 +7,8 @@
 The engine reads a few fixed per-component constants: the formula, CAS number,
 aliases and molar mass (the component manifest, the molar mass of the gas) and
 the critical point, triple point and vapour-pressure ancillary (the saturation
-pressure of the GAB isotherms). This script reads them once from the CoolProp
+pressure of the GAB isotherms), and the acentric factor (the cubic equations
+of state). This script reads them once from the CoolProp
 fluid files (dev/fluids/*.json) and writes them as a C++ table, so the engine
 does not use CoolProp at all: CoolProp is a development-time data source.
 
@@ -28,6 +29,7 @@ The values are the ones CoolProp reads for the same calls:
   molar mass      EOS[0].molar_mass                     (Props1SI "molar_mass")
   T_c, p_c        STATES.critical.T / .p                (T_critical, p_critical)
   T_triple        EOS[0].STATES.sat_min_liquid.T        (Ttriple)
+  acentric        EOS[0].acentric                       (acentric)
   p_sat ancillary ANCILLARIES.pS, else ANCILLARIES.pV   (saturation_ancillary(iP, 1, iT, T))
   formula         INFO.FORMULA with the "_{n}" markup removed ("N/A" when absent)
 
@@ -158,6 +160,9 @@ def row(name: str, path: Path) -> str:
     if eos.get("molar_mass_units", "kg/mol") != "kg/mol":
         sys.exit(f"{path.name}: molar mass is not in kg/mol")
     crit = d["STATES"]["critical"]
+    if eos.get("acentric_units", "-") != "-":
+        sys.exit(f"{path.name}: acentric factor is not dimensionless")
+    acentric = eos["acentric"]
     formula = plain_formula(info["FORMULA"]) if "FORMULA" in info else "N/A"
     aliases = ",".join(info.get("ALIASES", []))
     key = "pS" if "pS" in anc else ("pV" if "pV" in anc else None)
@@ -166,7 +171,7 @@ def row(name: str, path: Path) -> str:
         "    {" + f"{cstr(name)}, {cstr(info['NAME'])}, {cstr(formula)}, {cstr(info['CAS'])},",
         f"     {cstr(aliases)},",
         f"     {num(eos['molar_mass'])}, {num(crit['T'])}, {num(crit['p'])}, "
-        f"{num(eos['STATES']['sat_min_liquid']['T'])},",
+        f"{num(eos['STATES']['sat_min_liquid']['T'])}, {num(acentric)},",
     ]
     if key:
         a = anc[key]
@@ -218,6 +223,8 @@ def generate(fluids: Path | None) -> str:
 //   T_critical        STATES.critical.T [K]
 //   p_critical        STATES.critical.p [Pa]
 //   T_triple          EOS[0].STATES.sat_min_liquid.T [K] (CoolProp's Ttriple)
+//   acentric          EOS[0].acentric [-] (CoolProp's acentric; the
+//                     omega of the cubic equations of state)
 //   p_sat             the vapour-pressure ancillary ANCILLARIES.pS (pV when
 //                     the file has separate pL and pV):
 //                       p = reducing_value * exp((T_r / T) * sum_i n_i theta^t_i),
@@ -259,6 +266,7 @@ namespace adsim {{
     double T_critical;               // [K]
     double p_critical;               // [Pa]
     double T_triple;                 // [K]
+    double acentric;                 // [-] acentric factor omega
     VaporPressureAncillary p_sat;
   }};
 

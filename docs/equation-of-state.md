@@ -47,6 +47,30 @@ Each function takes the factor that multiplies its quantity and returns the whol
 
 On a liquid deck, the boundary conditions (`boundary_conditions.cpp`, `flow_boundary_value.cpp`), the initial state (`equation.cpp`), the reaction rates in concentration form (`reaction.cpp`, `reaction_kinds.cpp`), the concentration-basis terms of the mass-transfer models (`mass_transfer_model.cpp`), the column inventory and stored energy of the KPIs (`kpi_quadrature.cpp`) and the boundary flows rebuilt from the logged state (`kpis.h`) take the EOS of the deck. The compressor, the vacuum pump and the linear valve law (`compressor.cpp`, `valve.cpp`) stay on the gas law, and a liquid deck refuses them; a liquid deck takes the liquid valve law and the liquid pump instead (see [Liquid fluid](#liquid-fluid)). The saturation concentration $p_\text{sat}/(R T)$ of the condensation terms is a vapour property, so it stays on the gas law.
 
+### Cubic equations of state (C++ library)
+
+!!! note "New in 0.21"
+    `adsim::CubicEOS` is in the C++ library only. The balances, the decks and the isotherms do not use it yet: every run is still an ideal-gas (or liquid) run.
+
+`CubicEOS` in `core/include/adsim/equations/equation_of_state.h` is the general two-parameter cubic, with Peng–Robinson (Peng & Robinson, 1976) and Soave–Redlich–Kwong (Soave, 1972) in one code path:
+
+$$
+P = \frac{R T}{v - b} - \frac{a(T)}{(v + \delta_1 b)(v + \delta_2 b)}
+$$
+
+| | $\delta_1$, $\delta_2$ | $\Omega_a$ | $\Omega_b$ | $\kappa(\omega)$ |
+|---|---|---|---|---|
+| PR | $1 \pm \sqrt 2$ | 0.4572355289 | 0.0777960739 | $0.37464 + 1.54226\,\omega - 0.26992\,\omega^2$ |
+| SRK | 1, 0 | $1/(9(2^{1/3} - 1))$ = 0.4274802335 | $(2^{1/3} - 1)/3$ = 0.0866403500 | $0.480 + 1.574\,\omega - 0.176\,\omega^2$ |
+
+The $\Omega$ values are the exact roots of the critical conditions; the papers print them rounded. $a_i = \Omega_a R^2 T_{c,i}^2 / P_{c,i}\,[1 + \kappa_i(1 - \sqrt{T/T_{c,i}})]^2$ and $b_i = \Omega_b R T_{c,i} / P_{c,i}$. The mixture uses the van der Waals one-fluid rules, $a = \sum_{ij} y_i y_j (1 - k_{ij})\sqrt{a_i a_j}$ and $b = \sum_i y_i b_i$, with binary parameters $k_{ij}$ (default 0).
+
+The struct gives, explicit in $(T, v = 1/C, y)$, the pressure, $(\partial P/\partial T)_v$, $(\partial P/\partial v)_T$, $T\beta$, the residual enthalpy $h^R$ and the residual heat capacities $c_v^R$ and $c_p^R$; and from $(T, P, y)$, the compressibility factor $Z$, the concentration $C = P/(Z R T)$, the fugacity coefficients $\ln\phi_i$, the partial molar residual enthalpies $\bar h_i^R$ and the partial molar volumes $\bar v_i$ (and $\bar Z_i = P\bar v_i/(R T)$). The formulas are those of Michelsen & Mollerup (*Thermodynamic Models: Fundamentals and Computational Aspects*, ch. 3) and Poling, Prausnitz & O'Connell (*The Properties of Gases and Liquids*).
+
+- **Root.** $Z$ is the largest real root of the cubic with $Z > B$ (the vapour branch). The root is never chosen by minimum Gibbs energy, because that jumps to the liquid root at saturation. `MetastableVapourCheck` reports when the cubic has three real roots and the liquid root has the lower Gibbs energy. `MechanicallyStable` examines $(\partial P/\partial v)_T < 0$.
+- **Ideal-gas limit.** With $\Omega_a = \Omega_b = 0$ the struct gives the ideal gas exactly: $Z = 1$, $T\beta = 1$, $h^R = c_p^R = \bar h_i^R = 0$, $\ln\phi_i = 0$ and $\bar Z_i = 1$.
+- **Verification** (`core/test/unit/test_cubic_eos.cpp`): the closed forms against exact derivatives of the residual Helmholtz energy $A^R(T, V, n)$, the Euler sums and Gibbs–Duhem, and the PR and SRK backends of CoolProp 8.1.0 at six states (pure Kr and CO₂, Kr/Xe, CO₂/N₂ and H₂/CH₄/CO₂ at 9–30 bar) for $Z$, $T\beta$, $h^R$, $c_p^R$, $\ln\phi_i$ and the Joule–Thomson coefficient.
+
 ### Liquid fluid
 
 !!! note "New in 0.19"
@@ -173,6 +197,7 @@ Components are chosen by their [CoolProp](https://coolprop.org/) fluid names in 
 - **Molar mass** $M_i$ of each component.
 - **Formula, CAS number and aliases** (the component manifest).
 - **Critical point, triple point and vapour-pressure equation** (the saturation pressure of the GAB isotherms; see [Isotherms](isotherms.md)).
+- **Acentric factor** $\omega_i$ (`ComponentProperties::acentric`, the `acentric` of the fluid file; the [cubic equations of state](#cubic-equations-of-state-c-library)). *New in 0.21.*
 
 The heat capacity, viscosity and thermal conductivity come from polynomials; see below.
 
