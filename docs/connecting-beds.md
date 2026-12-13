@@ -42,22 +42,39 @@ Both options act on a set-flow stream only. A valve or pump stream sets its flow
 - With `max_pressure`, the gas that the partner logged as given but this bed did not take is not delivered. It stays in the partner's log: it left the partner's bed and enters no bed. The pair loses it, as through a vent.
 - With `non_negative`, the gas that the partner drew back into its bed through the connection is not taken from this bed. The pair gains it from outside.
 
-The engine gives no warning for this. Compare the two stream logs to measure it: the moles that leave the partner (`sim.stream_series` of its endpoint, integrated) minus the moles that enter this bed. At cyclic steady state the difference is the gas that the option removed or added in each cycle. For a cap that does not lose gas, use a [buffer tank](boundary-conditions.md#drawing-gas-from-another-step-buffer-tank) with `max_pressure`: there the gas that is not delivered stays in the tank.
+Each column still conserves its own moles, so the cycle mole balance of the bed (`mass_balance_error` in the KPIs) and the run-health checks do not show this; the engine gives no warning for it. Measure it from the two endpoints' stream logs: the moles that leave the partner's bed minus the moles that enter this bed, over the step. At cyclic steady state the difference is the gas that the option removed (positive) or added (negative) in each cycle.
+
+For a cap that does not lose gas, use a [buffer tank](boundary-conditions.md#drawing-gas-from-another-step-buffer-tank) with `max_pressure`: there the gas that is not delivered stays in the tank.
 
 <!-- doc-setup
 import skarstrom as sk
 sim = sk.examples.Vysyaraju2024_PSA_exp1.load()
+sim["layer[1].cells"] = 10
 -->
 
 ```python
+import numpy as np
 from skarstrom import ureg as u
 
-# The set-flow stream of a connected pair and its replay options.
-receiver = next(sim.endpoint(s["endpoint_id"]) for s in sim.streams()
-                if sim.endpoint(s["endpoint_id"]).connection is not None)
-receiver.connection.max_pressure = 1.02 * u.bar
+# PER takes in, through its top, the gas that PED gives; "PER in" is its set-flow stream.
+per_in = sim.steps["PER"].top
+print([s.name for s in per_in.streams])
+receiver = per_in.streams[0]
+receiver.connection.max_pressure = 3 * u.bar
 receiver.connection.non_negative = True
-print(receiver.connection.max_pressure, receiver.connection.non_negative)
+sim.run(cycles=2)
+
+def moles_out_of_bed(step, name):
+    """Moles that leave the bed through one endpoint over the step [mol]."""
+    s = next(s for s in sim.streams() if s["step_name"] == step and s["name"] == name)
+    f = sim.stream_series(s["step"], name, "molar_flow_rate")
+    sign = 1.0 if s["location"] == "top" else -1.0   # the series is positive upwards
+    return float(np.trapezoid(sign * f.values, f.time))
+
+donor = sim.steps["PED"].top.streams[0].name
+given = moles_out_of_bed("PED", donor)
+taken = -moles_out_of_bed("PER", receiver.name)
+print(f"given {given:.4g} mol, taken {taken:.4g} mol, not conserved {given - taken:.3g} mol")
 ```
 
 The same options are set when the pair is made: `sim.connect(a, b, max_pressure=1.02 * u.bar, non_negative=True)` sets them on each set-flow stream of the pair. On the command line, use the paths: `--set "endpoint[N].connection.max_pressure=1.02 [bar]"`.
