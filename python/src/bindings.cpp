@@ -33,6 +33,8 @@
 #include "adsim/math/unit_parser.h"
 #include "adsim/objects/deck_builder.h"
 #include "adsim/objects/deck_edit.h"
+#include "adsim/objects/deck_format_v2.h"
+#include "adsim/objects/deck_io.h"
 #include "adsim/objects/deck_view.h"
 #include "adsim/objects/profile_samples.h"
 #include "adsim/objects/manifests.h"
@@ -2145,6 +2147,9 @@ PYBIND11_MODULE(_core, m) {
         o.pretty = pretty;
         return adsim::DeckView(s.Data(), o);
       }, py::arg("pretty") = false)
+      // The deck as a version 2 deck file (objects/deck_format_v2.h; in
+      // preparation: saves still write version 1).
+      .def("deck_file_v2", [](adsim::Simulation& s) { return adsim::SaveDeckV2(s.Data()); })
       // One endpoint profile sampled over its step (objects/profile_samples.h).
       .def("profile_samples", [](adsim::Simulation& s, size_t endpoint, const std::string& target, int n,
                                  std::optional<double> start_pressure) {
@@ -2535,6 +2540,8 @@ PYBIND11_MODULE(_core, m) {
 
   // Deck view schema and display manifests (adsim/objects/manifests.h), as JSON text.
   m.def("deck_view_schema", []() { return adsim::DeckViewSchema(); });
+  // JSON Schema of the version 2 deck file (in preparation).
+  m.def("deck_file_schema", []() { return adsim::DeckFileSchema(); });
   m.def("kpi_manifest", []() { return adsim::KpiManifest(); });
   m.def("unit_manifest", []() { return adsim::UnitManifest(); });
   m.def("warning_manifest", []() { return adsim::WarningManifest(); });

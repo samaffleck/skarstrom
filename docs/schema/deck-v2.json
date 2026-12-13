@@ -1,0 +1,5414 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "id": "https://samaffleck.github.io/skarstrom/schema/deck-v2.json",
+  "title": "Skarstrom deck, format version 2",
+  "description": "A Skarstrom simulation deck. Values are text as the user wrote them (a number, a formula of user variables, either with a [unit]); counts are integers and choices their names. Keys are parameter-registry leaf names; a model object is {\"kind\": <tag>, <parameter>: <value>}.",
+  "type": "object",
+  "required": [
+    "format",
+    "format_version",
+    "fluid",
+    "bed",
+    "wall",
+    "layers",
+    "initial",
+    "cycle"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "URL of the JSON Schema of this format version."
+    },
+    "format": {
+      "enum": [
+        "skarstrom-deck"
+      ],
+      "description": "Identifies a Skarstrom deck file."
+    },
+    "format_version": {
+      "enum": [
+        2
+      ],
+      "description": "Format version of this file."
+    },
+    "info": {
+      "$ref": "#/definitions/Info"
+    },
+    "variables": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Variable"
+      }
+    },
+    "fluid": {
+      "$ref": "#/definitions/Fluid"
+    },
+    "condensation": {
+      "$ref": "#/definitions/Condensation"
+    },
+    "adsorbents": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Adsorbent"
+      }
+    },
+    "bed": {
+      "$ref": "#/definitions/Bed"
+    },
+    "wall": {
+      "$ref": "#/definitions/Wall"
+    },
+    "layers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Layer"
+      }
+    },
+    "initial": {
+      "$ref": "#/definitions/Initial"
+    },
+    "cycle": {
+      "$ref": "#/definitions/Cycle"
+    },
+    "energy_balance": {
+      "$ref": "#/definitions/EnergyBalance"
+    },
+    "settings": {
+      "$ref": "#/definitions/Settings"
+    },
+    "css": {
+      "$ref": "#/definitions/Css"
+    },
+    "kpi": {
+      "$ref": "#/definitions/Kpi"
+    },
+    "cost": {
+      "$ref": "#/definitions/Cost"
+    },
+    "emissions": {
+      "$ref": "#/definitions/Emissions"
+    },
+    "lifetime": {
+      "$ref": "#/definitions/Lifetime"
+    },
+    "sensitivity": {
+      "$ref": "#/definitions/Sensitivity"
+    },
+    "experimental_data": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Dataset"
+      }
+    }
+  },
+  "definitions": {
+    "Value": {
+      "description": "A value as the user wrote it: a number, a formula of user variables, or either with a trailing [unit] (\"2 [min]\", \"25 [degC]\"). Without a unit it is in SI units. A JSON number is read as that number.",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "Id": {
+      "description": "An object id: references are by id, never by name or position.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "Adsorbent": {
+      "description": "Adsorbents: solid properties, per-component isotherm, kinetics and heat of adsorption, reactions and degradation.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/Id",
+          "description": "Adsorbent id (layer compositions name it)."
+        },
+        "name": {
+          "type": "string"
+        },
+        "solid_density": {
+          "$ref": "#/definitions/Value",
+          "description": "solid density [kg/m3]"
+        },
+        "heat_capacity": {
+          "$ref": "#/definitions/Value",
+          "description": "heat capacity [J/(kg-K)]"
+        },
+        "thermal_conductivity": {
+          "$ref": "#/definitions/Value",
+          "description": "thermal conductivity [W/(m-K)]"
+        },
+        "particle_void_fraction": {
+          "$ref": "#/definitions/Value",
+          "description": "particle void fraction"
+        },
+        "mixing_rule": {
+          "enum": [
+            "none",
+            "iast"
+          ],
+          "description": "mixing rule"
+        },
+        "isotherm": {
+          "$ref": "#/definitions/Adsorbent.isotherm"
+        },
+        "kinetics": {
+          "$ref": "#/definitions/Adsorbent.kinetics"
+        },
+        "degradation": {
+          "$ref": "#/definitions/Adsorbent.degradation"
+        },
+        "pore_structure": {
+          "$ref": "#/definitions/Adsorbent.pore_structure"
+        },
+        "heat_of_adsorption": {
+          "$ref": "#/definitions/Adsorbent.heat_of_adsorption"
+        },
+        "heat_of_adsorption_mode": {
+          "$ref": "#/definitions/Adsorbent.heat_of_adsorption_mode"
+        },
+        "desorption": {
+          "$ref": "#/definitions/Adsorbent.desorption"
+        },
+        "reactions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Reaction"
+          }
+        },
+        "reference_capacity": {
+          "$ref": "#/definitions/Adsorbent.reference_capacity"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "Adsorbent.degradation": {
+      "type": "object",
+      "properties": {
+        "mechanisms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/DegradationMechanism"
+          }
+        },
+        "initial_activity": {
+          "$ref": "#/definitions/Adsorbent.degradation.initial_activity"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Adsorbent.degradation.initial_activity": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Value"
+      }
+    },
+    "Adsorbent.desorption": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Adsorbent.desorption.*"
+      }
+    },
+    "Adsorbent.desorption.*": {
+      "type": "object",
+      "properties": {
+        "m1": {
+          "$ref": "#/definitions/Value",
+          "description": "m1 [mol/kg]"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Adsorbent.heat_of_adsorption": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Value"
+      }
+    },
+    "Adsorbent.heat_of_adsorption_mode": {
+      "type": "object",
+      "additionalProperties": {
+        "enum": [
+          "constant",
+          "isotherm"
+        ]
+      }
+    },
+    "Adsorbent.isotherm": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Isotherm"
+      }
+    },
+    "Adsorbent.kinetics": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/RateModel"
+      }
+    },
+    "Adsorbent.pore_structure": {
+      "type": "object",
+      "properties": {
+        "pore_radius": {
+          "$ref": "#/definitions/Value",
+          "description": "pore radius [m]"
+        },
+        "tortuosity": {
+          "$ref": "#/definitions/Value",
+          "description": "pore tortuosity"
+        },
+        "permeability": {
+          "$ref": "#/definitions/Value",
+          "description": "pellet permeability [m2]"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Adsorbent.reference_capacity": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Value"
+      }
+    },
+    "Bed": {
+      "description": "Column shape, ambient, thermal model and the void regions at its ends.",
+      "type": "object",
+      "properties": {
+        "ambient_temperature": {
+          "$ref": "#/definitions/Value",
+          "description": "ambient temperature [K]"
+        },
+        "thermal_equilibrium_mode": {
+          "enum": [
+            "lte",
+            "ltne"
+          ],
+          "description": "thermal equilibrium mode"
+        },
+        "shape": {
+          "$ref": "#/definitions/BedShape"
+        },
+        "particle_heat_transfer": {
+          "$ref": "#/definitions/ParticleHeatTransfer"
+        },
+        "bottom_void": {
+          "$ref": "#/definitions/Bed.bottom_void"
+        },
+        "top_void": {
+          "$ref": "#/definitions/Bed.top_void"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Bed.bottom_void": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "bottom void enabled"
+        },
+        "volume": {
+          "$ref": "#/definitions/Value",
+          "description": "bottom void volume [m3]"
+        },
+        "resistance_coefficient": {
+          "$ref": "#/definitions/Value",
+          "description": "bottom void flow resistance coefficient [Pa.s/m]"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Bed.top_void": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "top void enabled"
+        },
+        "volume": {
+          "$ref": "#/definitions/Value",
+          "description": "top void volume [m3]"
+        },
+        "resistance_coefficient": {
+          "$ref": "#/definitions/Value",
+          "description": "top void flow resistance coefficient [Pa.s/m]"
+        }
+      },
+      "additionalProperties": false
+    },
+    "BedShape": {
+      "description": "Cross-section of the column.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "cylinder",
+            "square",
+            "rectangle"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "cylinder"
+              ]
+            },
+            "diameter": {
+              "$ref": "#/definitions/Value",
+              "description": "diameter [m]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "square"
+              ]
+            },
+            "width": {
+              "$ref": "#/definitions/Value",
+              "description": "width [m]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "rectangle"
+              ]
+            },
+            "width": {
+              "$ref": "#/definitions/Value",
+              "description": "width [m]"
+            },
+            "length": {
+              "$ref": "#/definitions/Value",
+              "description": "length [m]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Condensation": {
+      "description": "Condensation on the wall and on the solid.",
+      "type": "object",
+      "properties": {
+        "wall_film": {
+          "$ref": "#/definitions/Condensation.wall_film"
+        },
+        "holdup": {
+          "$ref": "#/definitions/Condensation.holdup"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Condensation.holdup": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "$ref": "#/definitions/Condensation.holdup.enabled"
+        },
+        "rate_multiplier": {
+          "$ref": "#/definitions/Value",
+          "description": "liquid hold-up mass-transfer rate multiplier"
+        },
+        "evaporation_holdup": {
+          "$ref": "#/definitions/Value",
+          "description": "liquid hold-up evaporation hold-up [mol/m3]"
+        },
+        "max_holdup": {
+          "$ref": "#/definitions/Value",
+          "description": "maximum liquid hold-up for the LIQUID_HOLDUP warning (0 = auto) [mol/m3]"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Condensation.holdup.enabled": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "Condensation.wall_film": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "$ref": "#/definitions/Condensation.wall_film.enabled"
+        },
+        "rate_multiplier": {
+          "$ref": "#/definitions/Value",
+          "description": "wall film mass-transfer rate multiplier"
+        },
+        "evaporation_holdup": {
+          "$ref": "#/definitions/Value",
+          "description": "wall film evaporation hold-up [mol/m2]"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Condensation.wall_film.enabled": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "Connection": {
+      "type": "object",
+      "properties": {
+        "endpoints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Id"
+          },
+          "description": "The two connected endpoints."
+        }
+      },
+      "additionalProperties": false
+    },
+    "Cost": {
+      "description": "Cost estimate.",
+      "type": "object",
+      "properties": {
+        "vessel_count": {
+          "type": "integer",
+          "description": "vessels per train"
+        },
+        "train_count": {
+          "type": "integer",
+          "description": "trains"
+        },
+        "operating_days_per_year": {
+          "type": "integer",
+          "description": "operating days per year"
+        },
+        "plant_life_years": {
+          "$ref": "#/definitions/Value",
+          "description": "plant life (years)"
+        },
+        "discount_rate": {
+          "$ref": "#/definitions/Value",
+          "description": "discount rate"
+        },
+        "electricity_cost_per_kWh": {
+          "$ref": "#/definitions/Value",
+          "description": "electricity cost per kWh [GBP]"
+        },
+        "maintenance_fraction": {
+          "$ref": "#/definitions/Value",
+          "description": "maintenance (fraction of CAPEX per year)"
+        },
+        "overhead_fraction": {
+          "$ref": "#/definitions/Value",
+          "description": "overhead (fraction of CAPEX per year)"
+        },
+        "labour_cost_per_year": {
+          "$ref": "#/definitions/Value",
+          "description": "labour cost per year [GBP]"
+        },
+        "adsorbent_replacement_years": {
+          "$ref": "#/definitions/Value",
+          "description": "adsorbent replacement interval (years)"
+        },
+        "adsorbent": {
+          "$ref": "#/definitions/Cost.adsorbent"
+        },
+        "vessel": {
+          "$ref": "#/definitions/Cost.vessel"
+        },
+        "heat_exchanger": {
+          "$ref": "#/definitions/Cost.heat_exchanger"
+        },
+        "compressor": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Cost.compressor"
+          }
+        },
+        "vacuum_pump": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Cost.vacuum_pump"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Cost.adsorbent": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Cost.adsorbent.*"
+      }
+    },
+    "Cost.adsorbent.*": {
+      "type": "object",
+      "properties": {
+        "cost_per_kg": {
+          "$ref": "#/definitions/Value",
+          "description": "Sorbent cost per kg [GBP]"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Cost.compressor": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "compressor label"
+        },
+        "rated_power": {
+          "$ref": "#/definitions/Value",
+          "description": "compressor rated shaft power [kW]"
+        },
+        "reference_cost": {
+          "$ref": "#/definitions/Value",
+          "description": "compressor reference purchase cost [GBP]"
+        },
+        "reference_power": {
+          "$ref": "#/definitions/Value",
+          "description": "compressor reference power [kW]"
+        },
+        "cost_exponent": {
+          "$ref": "#/definitions/Value",
+          "description": "compressor cost exponent"
+        },
+        "count": {
+          "type": "integer",
+          "description": "compressor count"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Cost.heat_exchanger": {
+      "type": "object",
+      "properties": {
+        "include": {
+          "type": "boolean",
+          "description": "include a heat exchanger"
+        },
+        "cost": {
+          "$ref": "#/definitions/Value",
+          "description": "heat exchanger cost [GBP]"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Cost.vacuum_pump": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "vacuum pump label"
+        },
+        "rated_power": {
+          "$ref": "#/definitions/Value",
+          "description": "vacuum pump rated shaft power [kW]"
+        },
+        "reference_cost": {
+          "$ref": "#/definitions/Value",
+          "description": "vacuum pump reference purchase cost [GBP]"
+        },
+        "reference_power": {
+          "$ref": "#/definitions/Value",
+          "description": "vacuum pump reference power [kW]"
+        },
+        "cost_exponent": {
+          "$ref": "#/definitions/Value",
+          "description": "vacuum pump cost exponent"
+        },
+        "count": {
+          "type": "integer",
+          "description": "vacuum pump count"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Cost.vessel": {
+      "type": "object",
+      "properties": {
+        "installation_factor": {
+          "$ref": "#/definitions/Value",
+          "description": "vessel installation factor"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Css": {
+      "description": "Cyclic steady state detection.",
+      "type": "object",
+      "properties": {
+        "method": {
+          "enum": [
+            "none",
+            "molar_profile",
+            "mass_balance_total",
+            "mass_balance_component",
+            "end_of_cycle_state"
+          ],
+          "description": "CSS method"
+        },
+        "min_cycles": {
+          "type": "integer",
+          "description": "minimum cycles"
+        },
+        "molar_absolute_tolerance": {
+          "$ref": "#/definitions/Value",
+          "description": "molar absolute tolerance"
+        },
+        "molar_relative_tolerance": {
+          "$ref": "#/definitions/Value",
+          "description": "molar relative tolerance"
+        },
+        "mass_balance_tolerance": {
+          "$ref": "#/definitions/Value",
+          "description": "mass balance tolerance"
+        },
+        "state_tolerance": {
+          "$ref": "#/definitions/Value",
+          "description": "state change tolerance"
+        },
+        "consecutive_cycles": {
+          "type": "integer",
+          "description": "consecutive cycles"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Cycle": {
+      "description": "The cycle: its steps, their bed ends and the connections between them.",
+      "type": "object",
+      "properties": {
+        "number_of_cycles": {
+          "type": "integer",
+          "description": "number of cycles"
+        },
+        "step_time_mode": {
+          "enum": [
+            "time",
+            "fraction"
+          ],
+          "description": "step time mode"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Step"
+          }
+        },
+        "connections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Connection"
+          }
+        },
+        "total_time": {
+          "$ref": "#/definitions/Value",
+          "description": "total cycle time [s]"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Dataset": {
+      "description": "Measured data series and what each one measures.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "x_label": {
+          "type": "string"
+        },
+        "y_label": {
+          "type": "string"
+        },
+        "observable": {
+          "$ref": "#/definitions/Observable"
+        },
+        "x": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "y": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "DegradationMechanism": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/Id",
+          "description": "Mechanism id."
+        },
+        "name": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string",
+          "description": "What the mechanism lowers: a component's capacity, or * for the whole adsorbent."
+        },
+        "rate": {
+          "$ref": "#/definitions/DegradationRate"
+        },
+        "basis": {
+          "enum": [
+            "partial_pressure",
+            "concentration"
+          ],
+          "description": "rate basis"
+        },
+        "activity_order": {
+          "$ref": "#/definitions/Value",
+          "description": "activity order"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "DegradationRate": {
+      "description": "Rate law of a degradation mechanism.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "power_law",
+            "lhhw",
+            "expression"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "power_law"
+              ]
+            },
+            "pre_exp_factor": {
+              "$ref": "#/definitions/Value",
+              "description": "pre-exponential factor [1/(s-bar^1)]"
+            },
+            "activation_energy": {
+              "$ref": "#/definitions/Value",
+              "description": "activation energy [J/mol]"
+            },
+            "order": {
+              "$ref": "#/definitions/DegradationRate.order"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "lhhw"
+              ]
+            },
+            "pre_exp_factor": {
+              "$ref": "#/definitions/Value",
+              "description": "pre-exponential factor [1/s]"
+            },
+            "activation_energy": {
+              "$ref": "#/definitions/Value",
+              "description": "activation energy [J/mol]"
+            },
+            "denominator": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/DegradationRate.denominator"
+              }
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "expression"
+              ]
+            },
+            "expression": {
+              "$ref": "#/definitions/Value",
+              "description": "rate expression [1/s]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "DegradationRate.denominator": {
+      "type": "object",
+      "properties": {
+        "exponent": {
+          "$ref": "#/definitions/Value",
+          "description": "denominator[1] exponent"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DegradationRate.order": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Value"
+      }
+    },
+    "Dispersion": {
+      "description": "Axial dispersion correlation.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "constant",
+            "ruthven",
+            "taylor_aris",
+            "edwards_richardson",
+            "wakao_funazkri",
+            "chung_wen"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "constant"
+              ]
+            },
+            "dispersion_coefficient": {
+              "$ref": "#/definitions/Value",
+              "description": "dispersion coefficient [m2/s]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "ruthven"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "taylor_aris"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "edwards_richardson"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "wakao_funazkri"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "chung_wen"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Emissions": {
+      "description": "Emission factors (absent: none set).",
+      "type": "object",
+      "properties": {
+        "electricity": {
+          "$ref": "#/definitions/Value",
+          "description": "emission factor of electricity [kg/kWh]"
+        },
+        "adsorbent": {
+          "$ref": "#/definitions/Emissions.adsorbent"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Emissions.adsorbent": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Value"
+      }
+    },
+    "End": {
+      "description": "A bed end during a step: closed, a pressure boundary (an endpoint) or flow streams.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "pressure",
+            "flow",
+            "closed"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "pressure"
+              ]
+            },
+            "direction": {
+              "enum": [
+                "inlet",
+                "outlet"
+              ],
+              "description": "Inlet or outlet (an outlet's temperature and composition apply when the flow reverses)."
+            },
+            "id": {
+              "$ref": "#/definitions/Id",
+              "description": "Endpoint id."
+            },
+            "pressure": {
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/Value"
+                },
+                {
+                  "$ref": "#/definitions/Profile"
+                }
+              ]
+            },
+            "temperature": {
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/Value"
+                },
+                {
+                  "$ref": "#/definitions/Profile"
+                }
+              ]
+            },
+            "pump": {
+              "$ref": "#/definitions/Pump"
+            },
+            "y": {
+              "$ref": "#/definitions/End.y"
+            },
+            "buffer_tank": {
+              "$ref": "#/definitions/End.buffer_tank"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "flow"
+              ]
+            },
+            "direction": {
+              "enum": [
+                "inlet",
+                "outlet"
+              ],
+              "description": "Inlet or outlet (an outlet's temperature and composition apply when the flow reverses)."
+            },
+            "streams": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Stream"
+              }
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "closed"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "End.buffer_tank": {
+      "type": "object",
+      "properties": {
+        "source_endpoint": {
+          "$ref": "#/definitions/Id",
+          "description": "The endpoint whose moles of the previous cycle feed this inlet."
+        },
+        "percentage": {
+          "$ref": "#/definitions/Value",
+          "description": "buffer tank: share of the source endpoint's moles drawn [%]"
+        }
+      },
+      "additionalProperties": false
+    },
+    "End.y": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Value"
+      }
+    },
+    "EnergyBalance": {
+      "description": "Isothermal or non-isothermal operation.",
+      "type": "object",
+      "properties": {
+        "energy_balance_mode": {
+          "enum": [
+            "non_isothermal",
+            "isothermal"
+          ],
+          "description": "energy balance mode"
+        },
+        "isothermal_use_initial_temperature": {
+          "type": "boolean",
+          "description": "isothermal temperature from initial conditions"
+        },
+        "isothermal_temperature": {
+          "$ref": "#/definitions/Value",
+          "description": "isothermal temperature [K]"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ExternalHeatTransfer": {
+      "description": "Wall-to-ambient heat transfer.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "constant",
+            "holman",
+            "churchill_chu_vertical",
+            "churchill_chu_horizontal",
+            "yang_vertical_cylinder",
+            "churchill_bernstein",
+            "mixed_convection_vertical",
+            "mixed_convection_horizontal"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "constant"
+              ]
+            },
+            "external_htc": {
+              "$ref": "#/definitions/Value",
+              "description": "external heat transfer coefficient [W/m2-K]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "holman"
+              ]
+            },
+            "holman_c": {
+              "$ref": "#/definitions/Value",
+              "description": "Holman coefficient (c)"
+            },
+            "holman_m": {
+              "$ref": "#/definitions/Value",
+              "description": "Holman Re exponent (m)"
+            },
+            "holman_n": {
+              "$ref": "#/definitions/Value",
+              "description": "Holman Pr exponent (n)"
+            },
+            "external_velocity": {
+              "$ref": "#/definitions/Value",
+              "description": "external velocity [m/s]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "churchill_chu_vertical"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "churchill_chu_horizontal"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "yang_vertical_cylinder"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "churchill_bernstein"
+              ]
+            },
+            "external_velocity": {
+              "$ref": "#/definitions/Value",
+              "description": "external velocity [m/s]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "mixed_convection_vertical"
+              ]
+            },
+            "external_velocity": {
+              "$ref": "#/definitions/Value",
+              "description": "external velocity [m/s]"
+            },
+            "mixed_convection_exponent": {
+              "$ref": "#/definitions/Value",
+              "description": "mixed convection blending exponent (n)"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "mixed_convection_horizontal"
+              ]
+            },
+            "external_velocity": {
+              "$ref": "#/definitions/Value",
+              "description": "external velocity [m/s]"
+            },
+            "mixed_convection_exponent": {
+              "$ref": "#/definitions/Value",
+              "description": "mixed convection blending exponent (n)"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Flow": {
+      "description": "The flow of a flow stream: the key named by the kind is the flow.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "velocity",
+            "volumetric_flow",
+            "molar_flow",
+            "mass_flow"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "velocity"
+              ]
+            },
+            "velocity": {
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/Value"
+                },
+                {
+                  "$ref": "#/definitions/Profile"
+                }
+              ],
+              "description": "velocity [m/s]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "volumetric_flow"
+              ]
+            },
+            "volumetric_flow": {
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/Value"
+                },
+                {
+                  "$ref": "#/definitions/Profile"
+                }
+              ],
+              "description": "volumetric flow [m3/s]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "molar_flow"
+              ]
+            },
+            "molar_flow": {
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/Value"
+                },
+                {
+                  "$ref": "#/definitions/Profile"
+                }
+              ],
+              "description": "molar flow [mol/s]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "mass_flow"
+              ]
+            },
+            "mass_flow": {
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/Value"
+                },
+                {
+                  "$ref": "#/definitions/Profile"
+                }
+              ],
+              "description": "mass flow [kg/s]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Fluid": {
+      "description": "Components (in order), phase, equation of state and fluid properties.",
+      "type": "object",
+      "properties": {
+        "components": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Components in order: CoolProp names, or user components (user_component)."
+        },
+        "adsorbed_heat_capacity_mode": {
+          "enum": [
+            "constant",
+            "gas_phase"
+          ],
+          "description": "adsorbed-phase heat capacity mode"
+        },
+        "heat_of_adsorption_convention": {
+          "enum": [
+            "isosteric",
+            "internal_energy",
+            "isosteric_rt",
+            "isosteric_rt_sensible"
+          ],
+          "description": "heat of adsorption convention"
+        },
+        "gas_heat_capacity_mode": {
+          "enum": [
+            "ideal_gas",
+            "constant"
+          ],
+          "description": "gas heat capacity mode"
+        },
+        "viscosity_mode": {
+          "enum": [
+            "polynomial",
+            "constant"
+          ],
+          "description": "gas viscosity mode"
+        },
+        "viscosity": {
+          "$ref": "#/definitions/Value",
+          "description": "constant gas viscosity [Pa.s]"
+        },
+        "phase": {
+          "enum": [
+            "gas",
+            "liquid"
+          ],
+          "description": "fluid phase"
+        },
+        "equation_of_state": {
+          "enum": [
+            "ideal_gas",
+            "peng_robinson",
+            "soave_redlich_kwong"
+          ],
+          "description": "gas equation of state"
+        },
+        "binary_interaction": {
+          "$ref": "#/definitions/Fluid.binary_interaction"
+        },
+        "liquid_reference_temperature": {
+          "$ref": "#/definitions/Value",
+          "description": "liquid reference temperature T0 [K]"
+        },
+        "liquid_reference_pressure": {
+          "$ref": "#/definitions/Value",
+          "description": "liquid reference pressure P0 [Pa]"
+        },
+        "liquid_molar_volume": {
+          "$ref": "#/definitions/Value",
+          "description": "liquid molar volume v0 (0 = auto) [m3/mol]"
+        },
+        "liquid_expansivity": {
+          "$ref": "#/definitions/Value",
+          "description": "liquid expansivity aP (0 = auto) [1/K]"
+        },
+        "liquid_compressibility": {
+          "$ref": "#/definitions/Value",
+          "description": "liquid compressibility bT (0 = auto) [1/Pa]"
+        },
+        "liquid_association_factor": {
+          "$ref": "#/definitions/Value",
+          "description": "Wilke-Chang solvent association factor (0 = auto)"
+        },
+        "solute_molar_volume": {
+          "$ref": "#/definitions/Fluid.solute_molar_volume"
+        },
+        "solute_diffusivity": {
+          "$ref": "#/definitions/Fluid.solute_diffusivity"
+        },
+        "component_abstol": {
+          "$ref": "#/definitions/Fluid.component_abstol"
+        },
+        "adsorbed_heat_capacity": {
+          "$ref": "#/definitions/Fluid.adsorbed_heat_capacity"
+        },
+        "gas_heat_capacity": {
+          "$ref": "#/definitions/Fluid.gas_heat_capacity"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Fluid.adsorbed_heat_capacity": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Value"
+      }
+    },
+    "Fluid.binary_interaction": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Fluid.binary_interaction.*"
+      }
+    },
+    "Fluid.binary_interaction.*": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Value"
+      }
+    },
+    "Fluid.component_abstol": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Value"
+      }
+    },
+    "Fluid.gas_heat_capacity": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Value"
+      }
+    },
+    "Fluid.solute_diffusivity": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Value"
+      }
+    },
+    "Fluid.solute_molar_volume": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Value"
+      }
+    },
+    "HeatDispersion": {
+      "description": "Axial heat dispersion correlation.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "constant",
+            "ruthven",
+            "yagi_kunii",
+            "channel",
+            "krupiczka",
+            "zehner_schlunder"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "constant"
+              ]
+            },
+            "heat_dispersion_coefficient": {
+              "$ref": "#/definitions/Value",
+              "description": "axial thermal conductivity [W/(m-K)]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "ruthven"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "yagi_kunii"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "channel"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "krupiczka"
+              ]
+            },
+            "dynamic_coefficient": {
+              "$ref": "#/definitions/Value",
+              "description": "dynamic coefficient (c in c Pr Re)"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "zehner_schlunder"
+              ]
+            },
+            "dynamic_coefficient": {
+              "$ref": "#/definitions/Value",
+              "description": "dynamic coefficient (c in c Pr Re)"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Info": {
+      "description": "Title, description and author.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "title"
+        },
+        "description": {
+          "type": "string",
+          "description": "description"
+        },
+        "author": {
+          "type": "string",
+          "description": "author"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Initial": {
+      "description": "Initial conditions.",
+      "type": "object",
+      "properties": {
+        "pressure": {
+          "$ref": "#/definitions/Value",
+          "description": "initial pressure [Pa]"
+        },
+        "temperature": {
+          "$ref": "#/definitions/Value",
+          "description": "initial temperature [K]"
+        },
+        "wall_temperature": {
+          "$ref": "#/definitions/Value",
+          "description": "initial wall temperature [K]"
+        },
+        "velocity": {
+          "$ref": "#/definitions/Value",
+          "description": "initial velocity [m/s]"
+        },
+        "wall_liquid_film": {
+          "$ref": "#/definitions/Value",
+          "description": "initial wall liquid film [mol/m2]"
+        },
+        "liquid_holdup": {
+          "$ref": "#/definitions/Value",
+          "description": "initial liquid hold-up on the solid [mol/m3]"
+        },
+        "y": {
+          "$ref": "#/definitions/Initial.y"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Initial.y": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Value"
+      }
+    },
+    "InternalHeatTransfer": {
+      "description": "Bed-to-wall heat transfer.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "constant",
+            "dixon",
+            "leva",
+            "li_finlayson",
+            "martin_nilles"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "constant"
+              ]
+            },
+            "internal_htc": {
+              "$ref": "#/definitions/Value",
+              "description": "internal heat transfer coefficient [W/m2-K]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "dixon"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "leva"
+              ]
+            },
+            "leva_eta1": {
+              "$ref": "#/definitions/Value",
+              "description": "Leva Re coefficient (eta1)"
+            },
+            "leva_eta2": {
+              "$ref": "#/definitions/Value",
+              "description": "Leva Re exponent (eta2)"
+            },
+            "leva_exp_coeff": {
+              "$ref": "#/definitions/Value",
+              "description": "Leva wall-decay coefficient (exp_coeff)"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "li_finlayson"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "martin_nilles"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Isotherm": {
+      "description": "An isotherm (one per component).",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "inert",
+            "henry",
+            "single_site_langmuir_p",
+            "dual_site_langmuir_p",
+            "single_site_langmuir_c",
+            "dual_site_langmuir_c",
+            "extended_single_site_langmuir_p",
+            "extended_dual_site_langmuir_p",
+            "extended_single_site_langmuir_c",
+            "extended_dual_site_langmuir_c",
+            "anti_langmuir",
+            "freundlich",
+            "sips",
+            "sips_2",
+            "extended_sips_2",
+            "dual_site_sips",
+            "redlich_peterson",
+            "toth",
+            "toth_2",
+            "arrhenius_sips",
+            "extended_langmuir_freundlich",
+            "gab",
+            "gab_young",
+            "toth_wadst",
+            "toth_humid",
+            "cubic_langmuir",
+            "freundlich_c",
+            "toth_catso"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "inert"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "henry"
+              ]
+            },
+            "k": {
+              "$ref": "#/definitions/Value",
+              "description": "k"
+            },
+            "Q": {
+              "$ref": "#/definitions/Value",
+              "description": "Q [J/mol]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "single_site_langmuir_p"
+              ]
+            },
+            "m1": {
+              "$ref": "#/definitions/Value",
+              "description": "m1 [mol/kg]"
+            },
+            "b1": {
+              "$ref": "#/definitions/Value",
+              "description": "b1 [1/Pa]"
+            },
+            "q1": {
+              "$ref": "#/definitions/Value",
+              "description": "q1 [J/mol]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "dual_site_langmuir_p"
+              ]
+            },
+            "m1": {
+              "$ref": "#/definitions/Value",
+              "description": "m1 [mol/kg]"
+            },
+            "b1": {
+              "$ref": "#/definitions/Value",
+              "description": "b1 [1/Pa]"
+            },
+            "q1": {
+              "$ref": "#/definitions/Value",
+              "description": "q1 [J/mol]"
+            },
+            "m2": {
+              "$ref": "#/definitions/Value",
+              "description": "m2 [mol/kg]"
+            },
+            "b2": {
+              "$ref": "#/definitions/Value",
+              "description": "b2 [1/Pa]"
+            },
+            "q2": {
+              "$ref": "#/definitions/Value",
+              "description": "q2 [J/mol]"
+            },
+            "lambda1": {
+              "$ref": "#/definitions/Value",
+              "description": "lambda1 [(kg/mol)^lambda3]"
+            },
+            "lambda2": {
+              "$ref": "#/definitions/Value",
+              "description": "lambda2 [(kg/mol)^lambda3]"
+            },
+            "lambda3": {
+              "$ref": "#/definitions/Value",
+              "description": "lambda3"
+            },
+            "gamma2": {
+              "$ref": "#/definitions/Value",
+              "description": "gamma2 [kg/mol]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "single_site_langmuir_c"
+              ]
+            },
+            "m1": {
+              "$ref": "#/definitions/Value",
+              "description": "m1 [mol/kg]"
+            },
+            "b1": {
+              "$ref": "#/definitions/Value",
+              "description": "b1 [m3/mol]"
+            },
+            "q1": {
+              "$ref": "#/definitions/Value",
+              "description": "q1 [J/mol]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "dual_site_langmuir_c"
+              ]
+            },
+            "m1": {
+              "$ref": "#/definitions/Value",
+              "description": "m1 [mol/kg]"
+            },
+            "b1": {
+              "$ref": "#/definitions/Value",
+              "description": "b1 [m3/mol]"
+            },
+            "q1": {
+              "$ref": "#/definitions/Value",
+              "description": "q1 [J/mol]"
+            },
+            "m2": {
+              "$ref": "#/definitions/Value",
+              "description": "m2 [mol/kg]"
+            },
+            "b2": {
+              "$ref": "#/definitions/Value",
+              "description": "b2 [m3/mol]"
+            },
+            "q2": {
+              "$ref": "#/definitions/Value",
+              "description": "q2 [J/mol]"
+            },
+            "lambda1": {
+              "$ref": "#/definitions/Value",
+              "description": "lambda1 [(kg/mol)^lambda3]"
+            },
+            "lambda2": {
+              "$ref": "#/definitions/Value",
+              "description": "lambda2 [(kg/mol)^lambda3]"
+            },
+            "lambda3": {
+              "$ref": "#/definitions/Value",
+              "description": "lambda3"
+            },
+            "gamma2": {
+              "$ref": "#/definitions/Value",
+              "description": "gamma2 [kg/mol]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "extended_single_site_langmuir_p"
+              ]
+            },
+            "m1": {
+              "$ref": "#/definitions/Value",
+              "description": "m1 [mol/kg]"
+            },
+            "b1": {
+              "$ref": "#/definitions/Value",
+              "description": "b1 [1/Pa]"
+            },
+            "q1": {
+              "$ref": "#/definitions/Value",
+              "description": "q1 [J/mol]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "extended_dual_site_langmuir_p"
+              ]
+            },
+            "m1": {
+              "$ref": "#/definitions/Value",
+              "description": "m1 [mol/kg]"
+            },
+            "b1": {
+              "$ref": "#/definitions/Value",
+              "description": "b1 [1/Pa]"
+            },
+            "q1": {
+              "$ref": "#/definitions/Value",
+              "description": "q1 [J/mol]"
+            },
+            "m2": {
+              "$ref": "#/definitions/Value",
+              "description": "m2 [mol/kg]"
+            },
+            "b2": {
+              "$ref": "#/definitions/Value",
+              "description": "b2 [1/Pa]"
+            },
+            "q2": {
+              "$ref": "#/definitions/Value",
+              "description": "q2 [J/mol]"
+            },
+            "lambda1": {
+              "$ref": "#/definitions/Value",
+              "description": "lambda1 [(kg/mol)^lambda3]"
+            },
+            "lambda2": {
+              "$ref": "#/definitions/Value",
+              "description": "lambda2 [(kg/mol)^lambda3]"
+            },
+            "lambda3": {
+              "$ref": "#/definitions/Value",
+              "description": "lambda3"
+            },
+            "gamma2": {
+              "$ref": "#/definitions/Value",
+              "description": "gamma2 [kg/mol]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "extended_single_site_langmuir_c"
+              ]
+            },
+            "m1": {
+              "$ref": "#/definitions/Value",
+              "description": "m1 [mol/kg]"
+            },
+            "b1": {
+              "$ref": "#/definitions/Value",
+              "description": "b1 [m3/mol]"
+            },
+            "q1": {
+              "$ref": "#/definitions/Value",
+              "description": "q1 [J/mol]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "extended_dual_site_langmuir_c"
+              ]
+            },
+            "m1": {
+              "$ref": "#/definitions/Value",
+              "description": "m1 [mol/kg]"
+            },
+            "b1": {
+              "$ref": "#/definitions/Value",
+              "description": "b1 [m3/mol]"
+            },
+            "q1": {
+              "$ref": "#/definitions/Value",
+              "description": "q1 [J/mol]"
+            },
+            "m2": {
+              "$ref": "#/definitions/Value",
+              "description": "m2 [mol/kg]"
+            },
+            "b2": {
+              "$ref": "#/definitions/Value",
+              "description": "b2 [m3/mol]"
+            },
+            "q2": {
+              "$ref": "#/definitions/Value",
+              "description": "q2 [J/mol]"
+            },
+            "lambda1": {
+              "$ref": "#/definitions/Value",
+              "description": "lambda1 [(kg/mol)^lambda3]"
+            },
+            "lambda2": {
+              "$ref": "#/definitions/Value",
+              "description": "lambda2 [(kg/mol)^lambda3]"
+            },
+            "lambda3": {
+              "$ref": "#/definitions/Value",
+              "description": "lambda3"
+            },
+            "gamma2": {
+              "$ref": "#/definitions/Value",
+              "description": "gamma2 [kg/mol]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "anti_langmuir"
+              ]
+            },
+            "a": {
+              "$ref": "#/definitions/Value",
+              "description": "a"
+            },
+            "b": {
+              "$ref": "#/definitions/Value",
+              "description": "b"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "freundlich"
+              ]
+            },
+            "a": {
+              "$ref": "#/definitions/Value",
+              "description": "a"
+            },
+            "v": {
+              "$ref": "#/definitions/Value",
+              "description": "v"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "sips"
+              ]
+            },
+            "q_sat": {
+              "$ref": "#/definitions/Value",
+              "description": "q_sat [mol/kg]"
+            },
+            "b": {
+              "$ref": "#/definitions/Value",
+              "description": "b [1/Pa]"
+            },
+            "v": {
+              "$ref": "#/definitions/Value",
+              "description": "v"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "sips_2"
+              ]
+            },
+            "A1": {
+              "$ref": "#/definitions/Value",
+              "description": "A1 [mol/kg]"
+            },
+            "A2": {
+              "$ref": "#/definitions/Value",
+              "description": "A2"
+            },
+            "B1": {
+              "$ref": "#/definitions/Value",
+              "description": "B1 [1/Pa]"
+            },
+            "B2": {
+              "$ref": "#/definitions/Value",
+              "description": "B2 [J/mol]"
+            },
+            "C1": {
+              "$ref": "#/definitions/Value",
+              "description": "C1"
+            },
+            "C2": {
+              "$ref": "#/definitions/Value",
+              "description": "C2"
+            },
+            "T_ref": {
+              "$ref": "#/definitions/Value",
+              "description": "T_ref [K]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "extended_sips_2"
+              ]
+            },
+            "A1": {
+              "$ref": "#/definitions/Value",
+              "description": "A1 [mol/kg]"
+            },
+            "A2": {
+              "$ref": "#/definitions/Value",
+              "description": "A2"
+            },
+            "B1": {
+              "$ref": "#/definitions/Value",
+              "description": "B1 [1/Pa]"
+            },
+            "B2": {
+              "$ref": "#/definitions/Value",
+              "description": "B2 [J/mol]"
+            },
+            "C1": {
+              "$ref": "#/definitions/Value",
+              "description": "C1"
+            },
+            "C2": {
+              "$ref": "#/definitions/Value",
+              "description": "C2"
+            },
+            "T_ref": {
+              "$ref": "#/definitions/Value",
+              "description": "T_ref [K]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "dual_site_sips"
+              ]
+            },
+            "q_sat1": {
+              "$ref": "#/definitions/Value",
+              "description": "q_sat1 [mol/kg]"
+            },
+            "b1": {
+              "$ref": "#/definitions/Value",
+              "description": "b1 [1/Pa]"
+            },
+            "v1": {
+              "$ref": "#/definitions/Value",
+              "description": "v1"
+            },
+            "q_sat2": {
+              "$ref": "#/definitions/Value",
+              "description": "q_sat2 [mol/kg]"
+            },
+            "b2": {
+              "$ref": "#/definitions/Value",
+              "description": "b2 [1/Pa]"
+            },
+            "v2": {
+              "$ref": "#/definitions/Value",
+              "description": "v2"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "redlich_peterson"
+              ]
+            },
+            "a": {
+              "$ref": "#/definitions/Value",
+              "description": "a"
+            },
+            "b": {
+              "$ref": "#/definitions/Value",
+              "description": "b [1/Pa]"
+            },
+            "v": {
+              "$ref": "#/definitions/Value",
+              "description": "v"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "toth"
+              ]
+            },
+            "q_sat": {
+              "$ref": "#/definitions/Value",
+              "description": "q_sat [mol/kg]"
+            },
+            "b": {
+              "$ref": "#/definitions/Value",
+              "description": "b [1/Pa]"
+            },
+            "v": {
+              "$ref": "#/definitions/Value",
+              "description": "v"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "toth_2"
+              ]
+            },
+            "q_sat": {
+              "$ref": "#/definitions/Value",
+              "description": "q_sat [mol/kg]"
+            },
+            "x": {
+              "$ref": "#/definitions/Value",
+              "description": "x"
+            },
+            "T_0": {
+              "$ref": "#/definitions/Value",
+              "description": "T_0 [K]"
+            },
+            "b0": {
+              "$ref": "#/definitions/Value",
+              "description": "b0 [1/Pa]"
+            },
+            "dH0": {
+              "$ref": "#/definitions/Value",
+              "description": "dH0 [J/mol]"
+            },
+            "w0": {
+              "$ref": "#/definitions/Value",
+              "description": "w0"
+            },
+            "alpha": {
+              "$ref": "#/definitions/Value",
+              "description": "alpha"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "arrhenius_sips"
+              ]
+            },
+            "n_inf_a": {
+              "$ref": "#/definitions/Value",
+              "description": "n_inf_a [mol/kg]"
+            },
+            "n_inf_b": {
+              "$ref": "#/definitions/Value",
+              "description": "n_inf_b [J/mol]"
+            },
+            "k_A": {
+              "$ref": "#/definitions/Value",
+              "description": "k_A [1/Pa]"
+            },
+            "k_B": {
+              "$ref": "#/definitions/Value",
+              "description": "k_B [J/mol]"
+            },
+            "c_ref": {
+              "$ref": "#/definitions/Value",
+              "description": "c_ref"
+            },
+            "c_amp": {
+              "$ref": "#/definitions/Value",
+              "description": "c_amp"
+            },
+            "c_beta": {
+              "$ref": "#/definitions/Value",
+              "description": "c_beta [1/K]"
+            },
+            "c_Tref": {
+              "$ref": "#/definitions/Value",
+              "description": "c_Tref [K]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "extended_langmuir_freundlich"
+              ]
+            },
+            "k1": {
+              "$ref": "#/definitions/Value",
+              "description": "k1 [mol/kg]"
+            },
+            "k2": {
+              "$ref": "#/definitions/Value",
+              "description": "k2 [mol/(kg-K)]"
+            },
+            "k3": {
+              "$ref": "#/definitions/Value",
+              "description": "k3"
+            },
+            "k4": {
+              "$ref": "#/definitions/Value",
+              "description": "k4 [K]"
+            },
+            "k5": {
+              "$ref": "#/definitions/Value",
+              "description": "k5"
+            },
+            "k6": {
+              "$ref": "#/definitions/Value",
+              "description": "k6 [K]"
+            },
+            "P_ref": {
+              "$ref": "#/definitions/Value",
+              "description": "P_ref [Pa]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "gab"
+              ]
+            },
+            "q_m0": {
+              "$ref": "#/definitions/Value",
+              "description": "q_m0 [mol/kg]"
+            },
+            "dH_m": {
+              "$ref": "#/definitions/Value",
+              "description": "dH_m [J/mol]"
+            },
+            "C0": {
+              "$ref": "#/definitions/Value",
+              "description": "C0"
+            },
+            "dH_C": {
+              "$ref": "#/definitions/Value",
+              "description": "dH_C [J/mol]"
+            },
+            "K0": {
+              "$ref": "#/definitions/Value",
+              "description": "K0"
+            },
+            "dH_K": {
+              "$ref": "#/definitions/Value",
+              "description": "dH_K [J/mol]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "gab_young"
+              ]
+            },
+            "q_m": {
+              "$ref": "#/definitions/Value",
+              "description": "q_m [mol/kg]"
+            },
+            "C_E": {
+              "$ref": "#/definitions/Value",
+              "description": "C_E [J/mol]"
+            },
+            "D": {
+              "$ref": "#/definitions/Value",
+              "description": "D [1/K]"
+            },
+            "F": {
+              "$ref": "#/definitions/Value",
+              "description": "F [J/mol]"
+            },
+            "G": {
+              "$ref": "#/definitions/Value",
+              "description": "G [J/(mol-K)]"
+            },
+            "E10_A": {
+              "$ref": "#/definitions/Value",
+              "description": "E10_A [J/mol]"
+            },
+            "E10_B": {
+              "$ref": "#/definitions/Value",
+              "description": "E10_B [J/(mol-K)]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "toth_wadst"
+              ]
+            },
+            "T_0": {
+              "$ref": "#/definitions/Value",
+              "description": "T_0 [K]"
+            },
+            "q_inf_dry": {
+              "$ref": "#/definitions/Value",
+              "description": "q_inf_dry [mol/kg]"
+            },
+            "chi_dry": {
+              "$ref": "#/definitions/Value",
+              "description": "chi_dry"
+            },
+            "b0_dry": {
+              "$ref": "#/definitions/Value",
+              "description": "b0_dry [1/Pa]"
+            },
+            "dH_dry": {
+              "$ref": "#/definitions/Value",
+              "description": "dH_dry [J/mol]"
+            },
+            "tau0_dry": {
+              "$ref": "#/definitions/Value",
+              "description": "tau0_dry"
+            },
+            "alpha_dry": {
+              "$ref": "#/definitions/Value",
+              "description": "alpha_dry"
+            },
+            "q_inf_wet": {
+              "$ref": "#/definitions/Value",
+              "description": "q_inf_wet [mol/kg]"
+            },
+            "chi_wet": {
+              "$ref": "#/definitions/Value",
+              "description": "chi_wet"
+            },
+            "b0_wet": {
+              "$ref": "#/definitions/Value",
+              "description": "b0_wet [1/Pa]"
+            },
+            "dH_wet": {
+              "$ref": "#/definitions/Value",
+              "description": "dH_wet [J/mol]"
+            },
+            "tau0_wet": {
+              "$ref": "#/definitions/Value",
+              "description": "tau0_wet"
+            },
+            "alpha_wet": {
+              "$ref": "#/definitions/Value",
+              "description": "alpha_wet"
+            },
+            "A": {
+              "$ref": "#/definitions/Value",
+              "description": "A [mol/kg]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "toth_humid"
+              ]
+            },
+            "q_sat": {
+              "$ref": "#/definitions/Value",
+              "description": "q_sat [mol/kg]"
+            },
+            "x": {
+              "$ref": "#/definitions/Value",
+              "description": "x"
+            },
+            "T_0": {
+              "$ref": "#/definitions/Value",
+              "description": "T_0 [K]"
+            },
+            "b0": {
+              "$ref": "#/definitions/Value",
+              "description": "b0 [1/Pa]"
+            },
+            "dH0": {
+              "$ref": "#/definitions/Value",
+              "description": "dH0 [J/mol]"
+            },
+            "w0": {
+              "$ref": "#/definitions/Value",
+              "description": "w0"
+            },
+            "alpha": {
+              "$ref": "#/definitions/Value",
+              "description": "alpha"
+            },
+            "gamma": {
+              "$ref": "#/definitions/Value",
+              "description": "gamma [kg/mol]"
+            },
+            "beta": {
+              "$ref": "#/definitions/Value",
+              "description": "beta [kg/mol]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "cubic_langmuir"
+              ]
+            },
+            "q_sb": {
+              "$ref": "#/definitions/Value",
+              "description": "q_sb [mol/kg]"
+            },
+            "b0_1": {
+              "$ref": "#/definitions/Value",
+              "description": "b0_1 [m3/mol]"
+            },
+            "b0_2": {
+              "$ref": "#/definitions/Value",
+              "description": "b0_2 [(m3/mol)^2]"
+            },
+            "b0_3": {
+              "$ref": "#/definitions/Value",
+              "description": "b0_3 [(m3/mol)^3]"
+            },
+            "dU1": {
+              "$ref": "#/definitions/Value",
+              "description": "dU1 [J/mol]"
+            },
+            "q_sd": {
+              "$ref": "#/definitions/Value",
+              "description": "q_sd [mol/kg]"
+            },
+            "d0": {
+              "$ref": "#/definitions/Value",
+              "description": "d0 [m3/mol]"
+            },
+            "dU2": {
+              "$ref": "#/definitions/Value",
+              "description": "dU2 [J/mol]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "freundlich_c"
+              ]
+            },
+            "K_f": {
+              "$ref": "#/definitions/Value",
+              "description": "K_f"
+            },
+            "n": {
+              "$ref": "#/definitions/Value",
+              "description": "n"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "toth_catso"
+              ]
+            },
+            "T_0_dry": {
+              "$ref": "#/definitions/Value",
+              "description": "T_0_dry [K]"
+            },
+            "q_s0_dry": {
+              "$ref": "#/definitions/Value",
+              "description": "q_s0_dry [mol/kg]"
+            },
+            "chi_dry": {
+              "$ref": "#/definitions/Value",
+              "description": "chi_dry"
+            },
+            "b0_dry": {
+              "$ref": "#/definitions/Value",
+              "description": "b0_dry [1/Pa]"
+            },
+            "dH_dry": {
+              "$ref": "#/definitions/Value",
+              "description": "dH_dry [J/mol]"
+            },
+            "t0_dry": {
+              "$ref": "#/definitions/Value",
+              "description": "t0_dry"
+            },
+            "alpha_dry": {
+              "$ref": "#/definitions/Value",
+              "description": "alpha_dry"
+            },
+            "T_0_wet": {
+              "$ref": "#/definitions/Value",
+              "description": "T_0_wet [K]"
+            },
+            "q_s0_wet": {
+              "$ref": "#/definitions/Value",
+              "description": "q_s0_wet [mol/kg]"
+            },
+            "chi_wet": {
+              "$ref": "#/definitions/Value",
+              "description": "chi_wet"
+            },
+            "b0_wet": {
+              "$ref": "#/definitions/Value",
+              "description": "b0_wet [1/Pa]"
+            },
+            "dH_wet": {
+              "$ref": "#/definitions/Value",
+              "description": "dH_wet [J/mol]"
+            },
+            "t0_wet": {
+              "$ref": "#/definitions/Value",
+              "description": "t0_wet"
+            },
+            "alpha_wet": {
+              "$ref": "#/definitions/Value",
+              "description": "alpha_wet"
+            },
+            "b_H2O": {
+              "$ref": "#/definitions/Value",
+              "description": "b_H2O"
+            },
+            "K": {
+              "$ref": "#/definitions/Value",
+              "description": "K"
+            },
+            "x_m": {
+              "$ref": "#/definitions/Value",
+              "description": "x_m"
+            },
+            "S": {
+              "$ref": "#/definitions/Value",
+              "description": "S"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Kpi": {
+      "description": "Key performance indicators: tracked components and their endpoints.",
+      "type": "object",
+      "properties": {
+        "reaction": {
+          "$ref": "#/definitions/Kpi.reaction"
+        },
+        "breakthrough_fraction": {
+          "$ref": "#/definitions/Value",
+          "description": "breakthrough fraction of the carbon use rate"
+        },
+        "components": {
+          "$ref": "#/definitions/Kpi.components"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Kpi.components": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/KpiComponent"
+      }
+    },
+    "Kpi.reaction": {
+      "type": "object",
+      "properties": {
+        "key_reactant": {
+          "type": "string",
+          "description": "reaction KPIs key reactant"
+        },
+        "product": {
+          "$ref": "#/definitions/Kpi.reaction.product"
+        },
+        "basis": {
+          "enum": [
+            "catalyst_mass",
+            "bed_volume"
+          ],
+          "description": "space-time yield basis"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Kpi.reaction.product": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "KpiComponent": {
+      "type": "object",
+      "properties": {
+        "tracked": {
+          "type": "boolean",
+          "description": "Methane KPIs tracked"
+        },
+        "feed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Id"
+          },
+          "description": "Feed endpoints."
+        },
+        "product": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Id"
+          },
+          "description": "Product endpoints."
+        },
+        "recycle": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Id"
+          },
+          "description": "Recycle endpoints."
+        }
+      },
+      "additionalProperties": false
+    },
+    "Layer": {
+      "description": "Layers from the bottom (feed end) up.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/Id",
+          "description": "Layer id."
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "packed",
+            "monolith",
+            "laminate"
+          ],
+          "description": "Packed particles or a structured (monolith, laminate) layer."
+        },
+        "length": {
+          "$ref": "#/definitions/Value",
+          "description": "length [m]"
+        },
+        "cells": {
+          "type": "integer",
+          "description": "number of cells"
+        },
+        "bed_void_fraction": {
+          "$ref": "#/definitions/Value",
+          "description": "bed void fraction"
+        },
+        "particle_diameter": {
+          "$ref": "#/definitions/Value",
+          "description": "particle diameter [m]"
+        },
+        "momentum_model": {
+          "enum": [
+            "kozeny_carman",
+            "ergun",
+            "blake_kozeny"
+          ],
+          "description": "momentum model"
+        },
+        "film_correlation": {
+          "enum": [
+            "wakao_funazkri",
+            "gunn",
+            "ranz_marshall",
+            "wilson_geankoplis"
+          ],
+          "description": "film correlation (particle Nu and Sh)"
+        },
+        "particle_shape": {
+          "enum": [
+            "sphere",
+            "cylinder"
+          ],
+          "description": "particle shape (diffusion geometry)"
+        },
+        "dispersion": {
+          "$ref": "#/definitions/Dispersion"
+        },
+        "heat_dispersion": {
+          "$ref": "#/definitions/HeatDispersion"
+        },
+        "internal_heat_transfer": {
+          "$ref": "#/definitions/InternalHeatTransfer"
+        },
+        "external_heat_transfer": {
+          "$ref": "#/definitions/ExternalHeatTransfer"
+        },
+        "mass_fraction": {
+          "$ref": "#/definitions/Layer.mass_fraction"
+        },
+        "channel_shape": {
+          "enum": [
+            "square",
+            "circular"
+          ],
+          "description": "channel shape"
+        },
+        "cell_density": {
+          "$ref": "#/definitions/Value",
+          "description": "cell density [1/m2]"
+        },
+        "wall_thickness": {
+          "$ref": "#/definitions/Value",
+          "description": "wall thickness [m]"
+        },
+        "washcoat_thickness": {
+          "$ref": "#/definitions/Value",
+          "description": "washcoat thickness [m]"
+        },
+        "entrance_effects": {
+          "type": "boolean",
+          "description": "entrance effects on the film coefficients"
+        },
+        "sheet_thickness": {
+          "$ref": "#/definitions/Value",
+          "description": "sheet thickness [m]"
+        },
+        "gap": {
+          "$ref": "#/definitions/Value",
+          "description": "gap between sheets [m]"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "Layer.mass_fraction": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Value"
+      }
+    },
+    "Lifetime": {
+      "description": "Lifetime (sorbent degradation) runs.",
+      "type": "object",
+      "properties": {
+        "replacement_rule": {
+          "enum": [
+            "interval",
+            "threshold",
+            "none"
+          ],
+          "description": "sorbent replacement rule"
+        },
+        "capacity_threshold": {
+          "$ref": "#/definitions/Value",
+          "description": "replacement threshold (bed-mean activity)"
+        },
+        "max_activity_change": {
+          "$ref": "#/definitions/Value",
+          "description": "largest activity change per epoch"
+        },
+        "max_epoch_years": {
+          "$ref": "#/definitions/Value",
+          "description": "longest epoch (years of operation)"
+        },
+        "integrator": {
+          "enum": [
+            "explicit",
+            "heun"
+          ],
+          "description": "epoch integrator"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Observable": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "none",
+            "bulk",
+            "component",
+            "kpi"
+          ],
+          "description": "What the dataset measures (none: not bound)."
+        },
+        "variable": {
+          "type": "string",
+          "description": "Series name (bulk, component) or KPI name."
+        },
+        "component": {
+          "type": "string"
+        },
+        "location": {
+          "enum": [
+            "top",
+            "bottom",
+            "position"
+          ]
+        },
+        "z": {
+          "type": "number",
+          "description": "Position from the bottom with location position [m]."
+        },
+        "cycle": {
+          "type": "integer",
+          "description": "0-based cycle; -1: the last logged."
+        },
+        "cycle_offset": {
+          "type": "integer",
+          "description": "KPI: solver cycle = x + cycle_offset."
+        },
+        "x_unit": {
+          "type": "string"
+        },
+        "x_scale": {
+          "type": "number",
+          "description": "Seconds per x unit."
+        },
+        "y_unit": {
+          "type": "string",
+          "description": "Unit of y; empty: the observable's SI unit."
+        },
+        "weight": {
+          "type": "number",
+          "description": "Weight in a multi-dataset objective."
+        },
+        "uncertainty": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "Standard deviation per point."
+        }
+      },
+      "additionalProperties": false
+    },
+    "ParticleHeatTransfer": {
+      "description": "Gas-to-particle heat transfer (thermal non-equilibrium).",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "constant",
+            "film"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "constant"
+              ]
+            },
+            "particle_htc": {
+              "$ref": "#/definitions/Value",
+              "description": "gas-to-particle heat transfer coefficient [W/m2-K]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "film"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Profile": {
+      "description": "A ramp of a profiled value. A pressure ramp starts from the bed pressure (no start) and lasts the step unless use_step_time is false.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "linear",
+            "exponential",
+            "log_linear",
+            "double_exponential"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "linear"
+              ]
+            },
+            "start": {
+              "$ref": "#/definitions/Value",
+              "description": "linear start"
+            },
+            "end": {
+              "$ref": "#/definitions/Value",
+              "description": "linear end"
+            },
+            "time": {
+              "$ref": "#/definitions/Value",
+              "description": "linear ramp time [s]"
+            },
+            "use_step_time": {
+              "type": "boolean",
+              "description": "a pressure ramp lasts the step (false: it lasts time)"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "exponential"
+              ]
+            },
+            "start": {
+              "$ref": "#/definitions/Value",
+              "description": "exponential start"
+            },
+            "end": {
+              "$ref": "#/definitions/Value",
+              "description": "exponential end"
+            },
+            "time": {
+              "$ref": "#/definitions/Value",
+              "description": "exponential ramp time [s]"
+            },
+            "use_step_time": {
+              "type": "boolean",
+              "description": "a pressure ramp lasts the step (false: it lasts time)"
+            },
+            "factor": {
+              "$ref": "#/definitions/Value",
+              "description": "exponential factor"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "log_linear"
+              ]
+            },
+            "start": {
+              "$ref": "#/definitions/Value",
+              "description": "log-linear start"
+            },
+            "end": {
+              "$ref": "#/definitions/Value",
+              "description": "log-linear end"
+            },
+            "time": {
+              "$ref": "#/definitions/Value",
+              "description": "log-linear ramp time [s]"
+            },
+            "use_step_time": {
+              "type": "boolean",
+              "description": "a pressure ramp lasts the step (false: it lasts time)"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "double_exponential"
+              ]
+            },
+            "start": {
+              "$ref": "#/definitions/Value",
+              "description": "double-exponential start"
+            },
+            "end": {
+              "$ref": "#/definitions/Value",
+              "description": "double-exponential end"
+            },
+            "rate_1": {
+              "$ref": "#/definitions/Value",
+              "description": "double-exponential rate 1 [1/s]"
+            },
+            "rate_2": {
+              "$ref": "#/definitions/Value",
+              "description": "double-exponential rate 2 [1/s]"
+            },
+            "weight": {
+              "$ref": "#/definitions/Value",
+              "description": "double-exponential weight of term 1"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Pump": {
+      "description": "A pump or compressor on an endpoint.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "compressor",
+            "vacuum_pump",
+            "liquid_pump"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "compressor"
+              ]
+            },
+            "suction_pressure": {
+              "$ref": "#/definitions/Value",
+              "description": "compressor suction pressure [Pa]"
+            },
+            "energy": {
+              "$ref": "#/definitions/PumpEnergy"
+            },
+            "efficiency_model": {
+              "$ref": "#/definitions/PumpEfficiency"
+            },
+            "polytropic_index": {
+              "$ref": "#/definitions/Value",
+              "description": "pump polytropic index"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "vacuum_pump"
+              ]
+            },
+            "discharge_pressure": {
+              "$ref": "#/definitions/Value",
+              "description": "vacuum pump discharge pressure [Pa]"
+            },
+            "energy": {
+              "$ref": "#/definitions/PumpEnergy"
+            },
+            "efficiency_model": {
+              "$ref": "#/definitions/PumpEfficiency"
+            },
+            "polytropic_index": {
+              "$ref": "#/definitions/Value",
+              "description": "pump polytropic index"
+            },
+            "ultimate_pressure": {
+              "$ref": "#/definitions/Value",
+              "description": "vacuum pump ultimate pressure (0: none) [Pa]"
+            },
+            "speed": {
+              "$ref": "#/definitions/Value",
+              "description": "vacuum pump speed: largest suction volume flow (0: none) [m3/s]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "liquid_pump"
+              ]
+            },
+            "suction_pressure": {
+              "$ref": "#/definitions/Value",
+              "description": "liquid pump suction pressure (an inlet's source) [Pa]"
+            },
+            "discharge_pressure": {
+              "$ref": "#/definitions/Value",
+              "description": "liquid pump discharge pressure (an outlet's delivery) [Pa]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "PumpEfficiency": {
+      "description": "Efficiency model of a pump.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "constant",
+            "vacuum_pump",
+            "polynomial"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "constant"
+              ]
+            },
+            "efficiency": {
+              "$ref": "#/definitions/Value",
+              "description": "pump efficiency"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "vacuum_pump"
+              ]
+            },
+            "eta_max": {
+              "$ref": "#/definitions/Value",
+              "description": "vacuum pump peak efficiency"
+            },
+            "alpha": {
+              "$ref": "#/definitions/Value",
+              "description": "vacuum pump efficiency decay"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "polynomial"
+              ]
+            },
+            "poly_a": {
+              "$ref": "#/definitions/Value",
+              "description": "pump efficiency polynomial a"
+            },
+            "poly_b": {
+              "$ref": "#/definitions/Value",
+              "description": "pump efficiency polynomial b (x P) [1/Pa]"
+            },
+            "poly_c": {
+              "$ref": "#/definitions/Value",
+              "description": "pump efficiency polynomial c (x P^2) [1/Pa^2]"
+            },
+            "poly_d": {
+              "$ref": "#/definitions/Value",
+              "description": "pump efficiency polynomial d (x P^3) [1/Pa^3]"
+            },
+            "poly_e": {
+              "$ref": "#/definitions/Value",
+              "description": "pump efficiency polynomial e (x P^4) [1/Pa^4]"
+            },
+            "poly_f": {
+              "$ref": "#/definitions/Value",
+              "description": "pump efficiency polynomial f (x P^5) [1/Pa^5]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "PumpEnergy": {
+      "description": "Compression work model of a pump.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "isothermal",
+            "adiabatic"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "isothermal"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "adiabatic"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "PumpPower": {
+      "description": "Shaft power of a pump stream.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "constant",
+            "polynomial"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "constant"
+              ]
+            },
+            "power": {
+              "$ref": "#/definitions/Value",
+              "description": "pump shaft power [W]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "polynomial"
+              ]
+            },
+            "power_poly_a": {
+              "$ref": "#/definitions/Value",
+              "description": "pump power polynomial a [W]"
+            },
+            "power_poly_b": {
+              "$ref": "#/definitions/Value",
+              "description": "pump power polynomial b (x P) [W/Pa]"
+            },
+            "power_poly_c": {
+              "$ref": "#/definitions/Value",
+              "description": "pump power polynomial c (x P^2) [W/Pa^2]"
+            },
+            "power_poly_d": {
+              "$ref": "#/definitions/Value",
+              "description": "pump power polynomial d (x P^3) [W/Pa^3]"
+            },
+            "power_poly_e": {
+              "$ref": "#/definitions/Value",
+              "description": "pump power polynomial e (x P^4) [W/Pa^4]"
+            },
+            "power_poly_f": {
+              "$ref": "#/definitions/Value",
+              "description": "pump power polynomial f (x P^5) [W/Pa^5]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "RateCoefficient": {
+      "description": "The mass-transfer coefficient model of a rate model (legacy kinds as loaded from older decks); slow_<name> are the slow site's values of a dual-rate model.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "constant",
+            "macropore",
+            "macropore_knudsen",
+            "haynes",
+            "arrhenius",
+            "macropore_capacity",
+            "series_resistance"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "constant"
+              ]
+            },
+            "k": {
+              "$ref": "#/definitions/Value",
+              "description": "mass transfer coefficient [1/s]"
+            },
+            "slow_k": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: mass transfer coefficient [1/s]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "macropore"
+              ]
+            },
+            "tortuosity": {
+              "$ref": "#/definitions/Value",
+              "description": "tortuosity"
+            },
+            "macropore_void_fraction": {
+              "$ref": "#/definitions/Value",
+              "description": "macropore void fraction"
+            },
+            "molecular_diffusion_coefficient": {
+              "$ref": "#/definitions/Value",
+              "description": "constant molecular diffusivity [m2/s]"
+            },
+            "slow_tortuosity": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: tortuosity"
+            },
+            "slow_macropore_void_fraction": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: macropore void fraction"
+            },
+            "slow_molecular_diffusion_coefficient": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: constant molecular diffusivity [m2/s]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "macropore_knudsen"
+              ]
+            },
+            "pore_radius": {
+              "$ref": "#/definitions/Value",
+              "description": "pore radius [m]"
+            },
+            "tortuosity": {
+              "$ref": "#/definitions/Value",
+              "description": "tortuosity"
+            },
+            "macropore_void_fraction": {
+              "$ref": "#/definitions/Value",
+              "description": "macropore void fraction"
+            },
+            "molecular_diffusion_coefficient": {
+              "$ref": "#/definitions/Value",
+              "description": "constant molecular diffusivity [m2/s]"
+            },
+            "slow_pore_radius": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: pore radius [m]"
+            },
+            "slow_tortuosity": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: tortuosity"
+            },
+            "slow_macropore_void_fraction": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: macropore void fraction"
+            },
+            "slow_molecular_diffusion_coefficient": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: constant molecular diffusivity [m2/s]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "haynes"
+              ]
+            },
+            "tortuosity": {
+              "$ref": "#/definitions/Value",
+              "description": "tortuosity"
+            },
+            "macropore_void_fraction": {
+              "$ref": "#/definitions/Value",
+              "description": "macropore void fraction"
+            },
+            "slow_tortuosity": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: tortuosity"
+            },
+            "slow_macropore_void_fraction": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: macropore void fraction"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "arrhenius"
+              ]
+            },
+            "pre_exp_factor": {
+              "$ref": "#/definitions/Value",
+              "description": "MTC pre-exponential factor [1/s]"
+            },
+            "activation_energy": {
+              "$ref": "#/definitions/Value",
+              "description": "MTC activation energy [J/mol]"
+            },
+            "slow_pre_exp_factor": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: MTC pre-exponential factor [1/s]"
+            },
+            "slow_activation_energy": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: MTC activation energy [J/mol]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "macropore_capacity"
+              ]
+            },
+            "tortuosity": {
+              "$ref": "#/definitions/Value",
+              "description": "tortuosity"
+            },
+            "macropore_void_fraction": {
+              "$ref": "#/definitions/Value",
+              "description": "macropore void fraction"
+            },
+            "concentration_floor": {
+              "$ref": "#/definitions/Value",
+              "description": "capacity-factor concentration floor [mol/m3]"
+            },
+            "molecular_diffusion_coefficient": {
+              "$ref": "#/definitions/Value",
+              "description": "constant molecular diffusivity [m2/s]"
+            },
+            "slow_tortuosity": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: tortuosity"
+            },
+            "slow_macropore_void_fraction": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: macropore void fraction"
+            },
+            "slow_concentration_floor": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: capacity-factor concentration floor [mol/m3]"
+            },
+            "slow_molecular_diffusion_coefficient": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: constant molecular diffusivity [m2/s]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "series_resistance"
+              ]
+            },
+            "film_resistance_factor": {
+              "$ref": "#/definitions/Value",
+              "description": "film resistance factor"
+            },
+            "tortuosity": {
+              "$ref": "#/definitions/Value",
+              "description": "tortuosity"
+            },
+            "macropore_void_fraction": {
+              "$ref": "#/definitions/Value",
+              "description": "macropore void fraction"
+            },
+            "molecular_diffusion_coefficient": {
+              "$ref": "#/definitions/Value",
+              "description": "constant molecular diffusivity [m2/s]"
+            },
+            "crystal_radius": {
+              "$ref": "#/definitions/Value",
+              "description": "micropore (crystal) radius [m]"
+            },
+            "micropore_diffusivity": {
+              "$ref": "#/definitions/Value",
+              "description": "micropore diffusivity pre-exponential factor [m2/s]"
+            },
+            "micropore_activation_energy": {
+              "$ref": "#/definitions/Value",
+              "description": "micropore diffusion activation energy [J/mol]"
+            },
+            "capacity_factor": {
+              "$ref": "#/definitions/Value",
+              "description": "fixed capacity factor (the fixed mode sets 0 to 1)"
+            },
+            "concentration_floor": {
+              "$ref": "#/definitions/Value",
+              "description": "capacity-factor concentration floor [mol/m3]"
+            },
+            "k": {
+              "$ref": "#/definitions/Value",
+              "description": "mass transfer coefficient [1/s]"
+            },
+            "activation_energy": {
+              "$ref": "#/definitions/Value",
+              "description": "MTC activation energy [J/mol]"
+            },
+            "pore_radius": {
+              "$ref": "#/definitions/Value",
+              "description": "pore radius [m]"
+            },
+            "slow_film_resistance_factor": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: film resistance factor"
+            },
+            "slow_tortuosity": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: tortuosity"
+            },
+            "slow_macropore_void_fraction": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: macropore void fraction"
+            },
+            "slow_molecular_diffusion_coefficient": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: constant molecular diffusivity [m2/s]"
+            },
+            "slow_crystal_radius": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: micropore (crystal) radius [m]"
+            },
+            "slow_micropore_diffusivity": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: micropore diffusivity pre-exponential factor [m2/s]"
+            },
+            "slow_micropore_activation_energy": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: micropore diffusion activation energy [J/mol]"
+            },
+            "slow_capacity_factor": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: fixed capacity factor (the fixed mode sets 0 to 1)"
+            },
+            "slow_concentration_floor": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: capacity-factor concentration floor [mol/m3]"
+            },
+            "slow_k": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: mass transfer coefficient [1/s]"
+            },
+            "slow_activation_energy": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: MTC activation energy [J/mol]"
+            },
+            "slow_pore_radius": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: pore radius [m]"
+            },
+            "resistances": {
+              "$ref": "#/definitions/RateCoefficient.resistances"
+            },
+            "capacity_factor_mode": {
+              "enum": [
+                "none",
+                "slope",
+                "secant",
+                "fixed"
+              ],
+              "description": "capacity factor mode"
+            },
+            "slow_resistances": {
+              "$ref": "#/definitions/RateCoefficient.slow_resistances"
+            },
+            "slow_capacity_factor_mode": {
+              "enum": [
+                "none",
+                "slope",
+                "secant",
+                "fixed"
+              ],
+              "description": "slow-site capacity factor mode"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "RateCoefficient.resistances": {
+      "type": "object",
+      "properties": {
+        "film": {
+          "type": "boolean",
+          "description": "external film resistance"
+        },
+        "macropore": {
+          "type": "boolean",
+          "description": "macropore diffusion resistance"
+        },
+        "micropore": {
+          "type": "boolean",
+          "description": "micropore diffusion resistance"
+        },
+        "lumped": {
+          "type": "boolean",
+          "description": "lumped coefficient resistance"
+        },
+        "molecular": {
+          "type": "boolean",
+          "description": "molecular diffusion resistance"
+        },
+        "knudsen": {
+          "type": "boolean",
+          "description": "Knudsen diffusion resistance"
+        }
+      },
+      "additionalProperties": false
+    },
+    "RateCoefficient.slow_resistances": {
+      "type": "object",
+      "properties": {
+        "film": {
+          "type": "boolean",
+          "description": "slow-site external film resistance"
+        },
+        "macropore": {
+          "type": "boolean",
+          "description": "slow-site macropore diffusion resistance"
+        },
+        "molecular": {
+          "type": "boolean",
+          "description": "slow-site molecular diffusion resistance"
+        },
+        "knudsen": {
+          "type": "boolean",
+          "description": "slow-site Knudsen diffusion resistance"
+        },
+        "micropore": {
+          "type": "boolean",
+          "description": "slow-site micropore diffusion resistance"
+        },
+        "lumped": {
+          "type": "boolean",
+          "description": "slow-site lumped coefficient resistance"
+        }
+      },
+      "additionalProperties": false
+    },
+    "RateModel": {
+      "description": "A component's mass-transfer rate model.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "ldf",
+            "ldf2",
+            "dual_rate_ldf"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "ldf"
+              ]
+            },
+            "coefficient": {
+              "$ref": "#/definitions/RateCoefficient"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "ldf2"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "dual_rate_ldf"
+              ]
+            },
+            "split": {
+              "$ref": "#/definitions/Value",
+              "description": "fast-site fraction"
+            },
+            "coefficient": {
+              "$ref": "#/definitions/RateCoefficient"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Reaction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/Id",
+          "description": "Reaction id."
+        },
+        "name": {
+          "type": "string"
+        },
+        "effectiveness_mode": {
+          "enum": [
+            "constant",
+            "thiele",
+            "dusty_gas"
+          ],
+          "description": "Effectiveness factor model."
+        },
+        "step_scope": {
+          "enum": [
+            "all",
+            "listed"
+          ],
+          "description": "The steps the reaction runs in: all, or those listed in steps."
+        },
+        "rate": {
+          "$ref": "#/definitions/ReactionRate"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Id"
+          },
+          "description": "Step ids."
+        },
+        "key_component": {
+          "type": "string",
+          "description": "Key reactant of the effectiveness factor."
+        },
+        "nu": {
+          "$ref": "#/definitions/Reaction.nu"
+        },
+        "basis": {
+          "enum": [
+            "partial_pressure",
+            "concentration"
+          ],
+          "description": "rate basis"
+        },
+        "heat_of_reaction": {
+          "$ref": "#/definitions/Value",
+          "description": "heat of reaction [J/mol]"
+        },
+        "heat_mode": {
+          "enum": [
+            "constant",
+            "kirchhoff"
+          ],
+          "description": "heat of reaction mode"
+        },
+        "heat_reference_temperature": {
+          "$ref": "#/definitions/Value",
+          "description": "heat of reaction reference temperature [K]"
+        },
+        "external_film": {
+          "enum": [
+            "none",
+            "correlation"
+          ],
+          "description": "external film"
+        },
+        "effectiveness": {
+          "$ref": "#/definitions/Value",
+          "description": "effectiveness factor"
+        },
+        "tortuosity": {
+          "$ref": "#/definitions/Value",
+          "description": "tortuosity"
+        },
+        "viscous_flow": {
+          "type": "boolean",
+          "description": "viscous flow"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "Reaction.nu": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Value"
+      }
+    },
+    "ReactionRate": {
+      "description": "Rate law of a reaction.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "power_law",
+            "reversible_power_law",
+            "lhhw",
+            "expression"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "power_law"
+              ]
+            },
+            "pre_exp_factor": {
+              "$ref": "#/definitions/Value",
+              "description": "pre-exponential factor [mol/(kg-s-bar^2)]"
+            },
+            "activation_energy": {
+              "$ref": "#/definitions/Value",
+              "description": "activation energy [J/mol]"
+            },
+            "order": {
+              "$ref": "#/definitions/ReactionRate.order"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "reversible_power_law"
+              ]
+            },
+            "pre_exp_factor": {
+              "$ref": "#/definitions/Value",
+              "description": "pre-exponential factor [mol/(kg-s-(mol/m3)^2)]"
+            },
+            "activation_energy": {
+              "$ref": "#/definitions/Value",
+              "description": "activation energy [J/mol]"
+            },
+            "order": {
+              "$ref": "#/definitions/ReactionRate.order"
+            },
+            "equilibrium_pre_exp_factor": {
+              "$ref": "#/definitions/Value",
+              "description": "equilibrium pre-exponential factor"
+            },
+            "equilibrium_energy": {
+              "$ref": "#/definitions/Value",
+              "description": "equilibrium energy [J/mol]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "lhhw"
+              ]
+            },
+            "reversible": {
+              "type": "boolean",
+              "description": "reversible"
+            },
+            "pre_exp_factor": {
+              "$ref": "#/definitions/Value",
+              "description": "pre-exponential factor [mol/(kg-s-bar^2)]"
+            },
+            "activation_energy": {
+              "$ref": "#/definitions/Value",
+              "description": "activation energy [J/mol]"
+            },
+            "order": {
+              "$ref": "#/definitions/ReactionRate.order"
+            },
+            "equilibrium_pre_exp_factor": {
+              "$ref": "#/definitions/Value",
+              "description": "equilibrium pre-exponential factor [bar^2]"
+            },
+            "equilibrium_energy": {
+              "$ref": "#/definitions/Value",
+              "description": "equilibrium energy [J/mol]"
+            },
+            "denominator": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ReactionRate.denominator"
+              }
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "expression"
+              ]
+            },
+            "expression": {
+              "$ref": "#/definitions/Value",
+              "description": "rate expression [mol/(kg-s)]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ReactionRate.denominator": {
+      "type": "object",
+      "properties": {
+        "exponent": {
+          "$ref": "#/definitions/Value",
+          "description": "denominator[1] exponent"
+        },
+        "adsorption": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ReactionRate.denominator.adsorption"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "ReactionRate.denominator.adsorption": {
+      "type": "object",
+      "properties": {
+        "pre_exp_factor": {
+          "$ref": "#/definitions/Value",
+          "description": "adsorption[1] pre-exponential factor"
+        },
+        "energy": {
+          "$ref": "#/definitions/Value",
+          "description": "adsorption[1] energy [J/mol]"
+        },
+        "exponent": {
+          "$ref": "#/definitions/ReactionRate.denominator.adsorption.exponent"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ReactionRate.denominator.adsorption.exponent": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Value"
+      }
+    },
+    "ReactionRate.order": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Value"
+      }
+    },
+    "Sensitivity": {
+      "description": "The stored sensitivity study.",
+      "type": "object",
+      "properties": {
+        "seed": {
+          "type": "integer",
+          "description": "random seed"
+        },
+        "trajectories": {
+          "type": "integer",
+          "description": "Morris trajectories"
+        },
+        "levels": {
+          "type": "integer",
+          "description": "Morris grid levels"
+        },
+        "threshold": {
+          "$ref": "#/definitions/Value",
+          "description": "screening threshold (fraction of the largest mu*)"
+        },
+        "runs": {
+          "type": "integer",
+          "description": "Monte Carlo first batch"
+        },
+        "batch": {
+          "type": "integer",
+          "description": "Monte Carlo runs per added batch"
+        },
+        "max_runs": {
+          "type": "integer",
+          "description": "Monte Carlo run limit"
+        },
+        "rel_tol": {
+          "$ref": "#/definitions/Value",
+          "description": "percentile tolerance (fraction of the 5-95 % band)"
+        },
+        "bootstrap": {
+          "type": "integer",
+          "description": "bootstrap resamples"
+        },
+        "require_css": {
+          "type": "boolean",
+          "description": "runs must reach cyclic steady state"
+        },
+        "cycles": {
+          "type": "integer",
+          "description": "cycles per run (0: the deck's)"
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SensitivityInput"
+          }
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Component.kpi names."
+        },
+        "settings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SensitivitySetting"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "SensitivityInput": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Registry path of the input."
+        },
+        "distribution": {
+          "enum": [
+            "uniform",
+            "triangular",
+            "normal"
+          ],
+          "description": "Distribution of the input."
+        },
+        "lower": {
+          "type": "number"
+        },
+        "upper": {
+          "type": "number"
+        },
+        "mean": {
+          "type": "number"
+        },
+        "sd": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SensitivitySetting": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Registry path."
+        },
+        "text": {
+          "type": "string",
+          "description": "Text set before each run's sample values."
+        }
+      },
+      "additionalProperties": false
+    },
+    "Settings": {
+      "description": "Integrator, logging and run-warning settings.",
+      "type": "object",
+      "properties": {
+        "init_step": {
+          "$ref": "#/definitions/Value",
+          "description": "initial step [s]"
+        },
+        "min_step": {
+          "$ref": "#/definitions/Value",
+          "description": "minimum step [s]"
+        },
+        "max_step": {
+          "$ref": "#/definitions/Value",
+          "description": "maximum step [s]"
+        },
+        "reltol": {
+          "$ref": "#/definitions/Value",
+          "description": "relative tolerance"
+        },
+        "nonlin_conv_coef": {
+          "$ref": "#/definitions/Value",
+          "description": "nonlinear convergence coefficient"
+        },
+        "trace_tolerance_factor": {
+          "$ref": "#/definitions/Value",
+          "description": "trace-concentration tolerance factor (liquid decks)"
+        },
+        "max_order": {
+          "type": "integer",
+          "description": "maximum order"
+        },
+        "max_nonlin_iters": {
+          "type": "integer",
+          "description": "maximum nonlinear iterations"
+        },
+        "max_conv_fails": {
+          "type": "integer",
+          "description": "maximum convergence failures"
+        },
+        "max_err_test_fails": {
+          "type": "integer",
+          "description": "maximum error-test failures"
+        },
+        "max_num_steps": {
+          "type": "integer",
+          "description": "maximum internal steps"
+        },
+        "max_iters_per_step": {
+          "type": "integer",
+          "description": "maximum iterations per step"
+        },
+        "advection_scheme": {
+          "enum": [
+            "upwind",
+            "weno",
+            "van_leer",
+            "weno_scaled"
+          ],
+          "description": "advection scheme"
+        },
+        "valve_bed_pressure": {
+          "enum": [
+            "face",
+            "end_cell"
+          ],
+          "description": "valve bed-side pressure"
+        },
+        "max_cycles_to_keep": {
+          "type": "integer",
+          "description": "cycles kept in the log"
+        },
+        "max_log_points_per_step": {
+          "type": "integer",
+          "description": "maximum logged points per step"
+        },
+        "thin_log": {
+          "type": "boolean",
+          "description": "thin the stored result log"
+        },
+        "acceleration_method": {
+          "enum": [
+            "none",
+            "aitken",
+            "anderson",
+            "newton_krylov"
+          ],
+          "description": "CSS acceleration method"
+        },
+        "warn_pressure_step_change": {
+          "type": "boolean",
+          "description": "warn on a constant pressure boundary far from the bed pressure"
+        },
+        "warn_wall_thickness": {
+          "type": "boolean",
+          "description": "warn when the wall is thinner than its pressure design"
+        },
+        "warn_design_pressure": {
+          "type": "boolean",
+          "description": "warn when the pressure passes the wall's design pressure"
+        },
+        "warn_vacuum": {
+          "type": "boolean",
+          "description": "warn below atmospheric without vacuum service"
+        },
+        "warn_design_temperature": {
+          "type": "boolean",
+          "description": "warn when the wall passes its design temperature"
+        },
+        "warn_fluidisation": {
+          "type": "boolean",
+          "description": "warn when the approach to fluidisation passes 1"
+        },
+        "warn_channel_reynolds": {
+          "type": "boolean",
+          "description": "warn when the channel Reynolds number of a structured layer passes 2000"
+        },
+        "warn_outlet_backflow": {
+          "type": "boolean",
+          "description": "warn when gas flows back into the bed through an unconnected outlet"
+        },
+        "warn_connection_pressure": {
+          "type": "boolean",
+          "description": "warn when gas flows through a connection from the lower to the higher pressure"
+        },
+        "warn_pump_stall": {
+          "type": "boolean",
+          "description": "warn when a pump stream's power is zero or negative for part of its step (it moves no gas)"
+        },
+        "warn_mole_fraction_sum": {
+          "type": "boolean",
+          "description": "warn when the gas mole fractions do not sum to 1 (MOLE_FRACTION_SUM)"
+        },
+        "warn_mass_balance_stuck": {
+          "type": "boolean",
+          "description": "warn when a cycle mole balance stays open as the run settles (MASS_BALANCE_STUCK)"
+        },
+        "warn_step_retries": {
+          "type": "boolean",
+          "description": "warn on many rejected integrator attempts in a cycle (STEP_RETRIES)"
+        },
+        "warn_reaction_stiff": {
+          "type": "boolean",
+          "description": "warn when the step collapses at a reacting cell (REACTION_STIFF)"
+        },
+        "warn_supersaturation": {
+          "type": "boolean",
+          "description": "warn when a component's partial pressure passes its saturation pressure (SUPERSATURATION)"
+        },
+        "warn_liquid_holdup": {
+          "type": "boolean",
+          "description": "warn when the liquid hold-up on the solid passes what the model can carry (LIQUID_HOLDUP)"
+        },
+        "warn_energy_balance": {
+          "type": "boolean",
+          "description": "warn when the cycle energy balance stays open as the run settles (ENERGY_BALANCE)"
+        },
+        "warn_end_pressure_not_reached": {
+          "type": "boolean",
+          "description": "warn when a step that ends on a pressure runs to its maximum time (END_PRESSURE_NOT_REACHED)"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Step": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/Id",
+          "description": "Step id."
+        },
+        "name": {
+          "type": "string"
+        },
+        "time": {
+          "$ref": "#/definitions/Value",
+          "description": "step time [s]"
+        },
+        "isotherm_branch": {
+          "enum": [
+            "adsorption",
+            "desorption"
+          ],
+          "description": "isotherm branch"
+        },
+        "bottom": {
+          "$ref": "#/definitions/End"
+        },
+        "top": {
+          "$ref": "#/definitions/End"
+        },
+        "medium": {
+          "$ref": "#/definitions/Step.medium"
+        },
+        "energy": {
+          "$ref": "#/definitions/Step.energy"
+        },
+        "end_condition": {
+          "$ref": "#/definitions/Step.end_condition"
+        },
+        "fraction": {
+          "$ref": "#/definitions/Value",
+          "description": "step fraction"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "Step.end_condition": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "end on pressure enabled"
+        },
+        "bed_end": {
+          "enum": [
+            "top",
+            "bottom"
+          ],
+          "description": "end pressure bed end"
+        },
+        "direction": {
+          "enum": [
+            "auto",
+            "rising",
+            "falling"
+          ],
+          "description": "end pressure crossing direction"
+        },
+        "pressure": {
+          "$ref": "#/definitions/Value",
+          "description": "end pressure [Pa]"
+        },
+        "point": {
+          "enum": [
+            "face",
+            "end_cell"
+          ],
+          "description": "end pressure measuring point"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Step.energy": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Step.energy.*"
+      }
+    },
+    "Step.energy.*": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "energy source enabled"
+        },
+        "power": {
+          "$ref": "#/definitions/Value",
+          "description": "energy source power [W]"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Step.medium": {
+      "type": "object",
+      "properties": {
+        "temperature": {
+          "oneOf": [
+            {
+              "$ref": "#/definitions/Value"
+            },
+            {
+              "$ref": "#/definitions/Profile"
+            }
+          ]
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "heating medium enabled"
+        },
+        "heat_transfer_coefficient": {
+          "$ref": "#/definitions/Value",
+          "description": "heating medium heat transfer coefficient (wall outer face) [W/m2-K]"
+        },
+        "exchanger_area_per_volume": {
+          "$ref": "#/definitions/Value",
+          "description": "internal heat exchanger area per bed volume [1/m]"
+        },
+        "exchanger_heat_transfer_coefficient": {
+          "$ref": "#/definitions/Value",
+          "description": "internal heat exchanger heat transfer coefficient [W/m2-K]"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Stream": {
+      "description": "A stream through a bed end (an endpoint).",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "flow",
+            "valve",
+            "pump"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "flow"
+              ]
+            },
+            "id": {
+              "$ref": "#/definitions/Id",
+              "description": "Endpoint id."
+            },
+            "name": {
+              "type": "string"
+            },
+            "temperature": {
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/Value"
+                },
+                {
+                  "$ref": "#/definitions/Profile"
+                }
+              ]
+            },
+            "flow": {
+              "$ref": "#/definitions/Flow"
+            },
+            "pump": {
+              "$ref": "#/definitions/Pump"
+            },
+            "y": {
+              "$ref": "#/definitions/Stream.y"
+            },
+            "buffer_tank": {
+              "$ref": "#/definitions/Stream.buffer_tank"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "valve"
+              ]
+            },
+            "id": {
+              "$ref": "#/definitions/Id",
+              "description": "Endpoint id."
+            },
+            "name": {
+              "type": "string"
+            },
+            "temperature": {
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/Value"
+                },
+                {
+                  "$ref": "#/definitions/Profile"
+                }
+              ]
+            },
+            "pressure": {
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/Value"
+                },
+                {
+                  "$ref": "#/definitions/Profile"
+                }
+              ]
+            },
+            "y": {
+              "$ref": "#/definitions/Stream.y"
+            },
+            "valve": {
+              "$ref": "#/definitions/Stream.valve"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "pump"
+              ]
+            },
+            "id": {
+              "$ref": "#/definitions/Id",
+              "description": "Endpoint id."
+            },
+            "name": {
+              "type": "string"
+            },
+            "temperature": {
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/Value"
+                },
+                {
+                  "$ref": "#/definitions/Profile"
+                }
+              ]
+            },
+            "power": {
+              "$ref": "#/definitions/PumpPower"
+            },
+            "pump": {
+              "$ref": "#/definitions/Pump"
+            },
+            "y": {
+              "$ref": "#/definitions/Stream.y"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Stream.buffer_tank": {
+      "type": "object",
+      "properties": {
+        "source_endpoint": {
+          "$ref": "#/definitions/Id",
+          "description": "The endpoint whose moles of the previous cycle feed this inlet."
+        },
+        "percentage": {
+          "$ref": "#/definitions/Value",
+          "description": "buffer tank: share of the source endpoint's moles drawn [%]"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Stream.valve": {
+      "type": "object",
+      "properties": {
+        "cv": {
+          "$ref": "#/definitions/Value",
+          "description": "valve flow coefficient (Cv, US gpm/psi^0.5)"
+        },
+        "xt": {
+          "$ref": "#/definitions/Value",
+          "description": "valve pressure-drop ratio factor (xT)"
+        },
+        "opening_start": {
+          "$ref": "#/definitions/Value",
+          "description": "valve opening at the start of the step (ramps to fully open over the opening ramp time)"
+        },
+        "opening_ramp_time": {
+          "$ref": "#/definitions/Value",
+          "description": "valve opening ramp time (0: fully open from the start of the step) [s]"
+        },
+        "check_valve": {
+          "type": "boolean",
+          "description": "check valve (no flow against the stream's direction; unconnected streams only)"
+        },
+        "law": {
+          "enum": [
+            "linear",
+            "liquid_isa"
+          ],
+          "description": "valve flow law"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Stream.y": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Value"
+      }
+    },
+    "Variable": {
+      "description": "User variables: a number or a formula of other variables, usable in every expression.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name used in expressions."
+        },
+        "category": {
+          "enum": [
+            "dimensionless",
+            "time",
+            "length",
+            "temperature",
+            "pressure",
+            "energy",
+            "specific_molar_energy",
+            "inverse_time",
+            "velocity",
+            "volumetric_flow_rate",
+            "molar_flow_rate",
+            "mass_flow_rate",
+            "mole_fraction",
+            "viscosity",
+            "density",
+            "molar_concentration",
+            "heat_capacity",
+            "molar_mass",
+            "thermal_conductivity",
+            "heat_transfer_coefficient",
+            "pressure_gradient",
+            "adsorbed_concentration",
+            "mass",
+            "volume",
+            "molar_amount",
+            "area",
+            "diffusivity",
+            "specific_energy",
+            "mass_concentration",
+            "custom"
+          ],
+          "description": "Unit category."
+        },
+        "value": {
+          "$ref": "#/definitions/Value",
+          "description": "t_feed [s]"
+        },
+        "description": {
+          "type": "string",
+          "description": "Note."
+        }
+      },
+      "additionalProperties": false
+    },
+    "Wall": {
+      "description": "Column wall: material, properties, design and its outer boundary.",
+      "type": "object",
+      "properties": {
+        "material": {
+          "enum": [
+            "custom",
+            "ss316l",
+            "ss304",
+            "ss304l",
+            "carbon_steel_a106",
+            "carbon_steel_a53",
+            "hastelloy_c276",
+            "inconel_625",
+            "aluminium_6061",
+            "titanium_gr2"
+          ],
+          "description": "Wall material (sets the wall's properties; custom: the values given here)."
+        },
+        "density": {
+          "$ref": "#/definitions/Value",
+          "description": "wall density [kg/m3]"
+        },
+        "heat_capacity": {
+          "$ref": "#/definitions/Value",
+          "description": "wall heat capacity [J/(kg-K)]"
+        },
+        "thermal_conductivity": {
+          "$ref": "#/definitions/Value",
+          "description": "wall thermal conductivity [W/(m-K)]"
+        },
+        "thickness": {
+          "$ref": "#/definitions/Value",
+          "description": "wall thickness [m]"
+        },
+        "design_code": {
+          "enum": [
+            "asme_viii_1",
+            "asme_b31_3"
+          ],
+          "description": "wall design code"
+        },
+        "design_pressure": {
+          "$ref": "#/definitions/Value",
+          "description": "wall design pressure (gauge) [Pa]"
+        },
+        "design_temperature": {
+          "$ref": "#/definitions/Value",
+          "description": "wall design temperature [K]"
+        },
+        "weld_joint_efficiency": {
+          "$ref": "#/definitions/Value",
+          "description": "weld joint efficiency"
+        },
+        "corrosion_allowance": {
+          "$ref": "#/definitions/Value",
+          "description": "corrosion allowance [m]"
+        },
+        "vacuum_service": {
+          "type": "boolean",
+          "description": "vacuum service"
+        },
+        "boundary": {
+          "$ref": "#/definitions/WallBoundary"
+        }
+      },
+      "additionalProperties": false
+    },
+    "WallBoundary": {
+      "description": "Temperature boundary on the wall's outer face.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "zero_flux",
+            "fixed"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "zero_flux"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "fixed"
+              ]
+            },
+            "fixed_temperature": {
+              "$ref": "#/definitions/Value",
+              "description": "fixed wall temperature [K]"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}
