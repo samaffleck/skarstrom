@@ -139,12 +139,12 @@ TEST(DegradationCycle, NoMechanismsNoBlock) {
   Simulation sim;
   BuildDeck(sim);
   ASSERT_TRUE(sim.Run().Ok());
-  const KpiQuadratureLayout layout = KpiQuadratureLayout::For(sim.Data());
+  const KpiQuadratureLayout layout = KpiQuadratureLayout::For(sim.Data(), *sim.RunEquations());
   EXPECT_TRUE(layout.degradation.Empty());
   EXPECT_EQ(layout.Size(), 2 * layout.n_components + KpiQuadratureLayout::kColumnTerms +
                                layout.max_endpoints * layout.BlockSize());
   // ForSize from the deck gives the same layout as from the component count.
-  const KpiQuadratureLayout by_size = KpiQuadratureLayout::ForSize(sim.Data(), layout.Size());
+  const KpiQuadratureLayout by_size = KpiQuadratureLayout::ForSize(sim.Data(), *sim.RunEquations(), layout.Size());
   EXPECT_EQ(by_size.max_endpoints, layout.max_endpoints);
   EXPECT_EQ(by_size.Size(), layout.Size());
   EXPECT_EQ(KpiQuadratureLayout::ForSize(layout.n_components, layout.Size()).max_endpoints, layout.max_endpoints);
@@ -158,7 +158,7 @@ TEST(DegradationCycle, NoMechanismsNoBlock) {
   const AdsorbentID ads = BuildDeck(aged);
   DegradationOf(aged, ads).initial_activity_[kCO2] = 0.9;
   ASSERT_TRUE(aged.Run().Ok());
-  EXPECT_TRUE(KpiQuadratureLayout::For(aged.Data()).degradation.Empty());
+  EXPECT_TRUE(KpiQuadratureLayout::For(aged.Data(), *aged.RunEquations()).degradation.Empty());
   EXPECT_TRUE(aged.Degradation().targets.empty());
 }
 
@@ -173,7 +173,7 @@ TEST(DegradationCycle, MechanismsLeaveTheSolutionUnchanged) {
   const AdsorbentID ads = BuildDeck(aged);
   AddOxidative(DegradationOf(aged, ads), kCO2);
   ASSERT_TRUE(aged.Run().Ok());
-  EXPECT_FALSE(KpiQuadratureLayout::For(aged.Data()).degradation.Empty());
+  EXPECT_FALSE(KpiQuadratureLayout::For(aged.Data(), *aged.RunEquations()).degradation.Empty());
   for (int step = 0; step < 2; ++step) {
     for (const char* v : {"pressure", "temperature"}) {
       const AxialProfile a = plain.Profile(v, "", 0, step);
@@ -220,7 +220,7 @@ TEST(DegradationCycle, QuadratureMatchesTrapezoidOfLoggedRate) {
     EXPECT_EQ(t.adsorbent_label, "Amine");
     ASSERT_EQ(t.loss_by_step.size(), 2u);
     const size_t N = t.loss_per_cell.size();
-    EXPECT_EQ(N, sim.Data().state.pressure.var.size());
+    EXPECT_EQ(N, sim.RunEquations()->pressure.var.size());
     EXPECT_GT(t.mean_loss, 0.0);
     double mean_by_step = 0.0;
     for (int step = 0; step < 2; ++step) {

@@ -192,9 +192,9 @@ namespace adsim {
     if (!data.PerformChecks(error)) return fail("checks failed: " + error);
     for (auto& step : cycle.step_list_) step.ClearCycleSummary();
 
-    // As CoupledSolver::Initialise.
-    data.Initialise();
-    auto& state = data.state;
+    // As CoupledSolver::Initialise, into equations of this evaluation.
+    Equations state;
+    data.Initialise(state);
     Step& first = cycle.step_list_[0];
     state.SetCurrentStep(&first);
     first.Initialise(state);
@@ -202,7 +202,7 @@ namespace adsim {
     // A new integrator: its run state (step start time 0, no residual error,
     // a zero profile) is fresh.
     SolverData solver;
-    if (solver.Initialise(data, error) != IDA_SUCCESS) return fail("initialisation failed: " + error);
+    if (solver.Initialise(data, state, error) != IDA_SUCCESS) return fail("initialisation failed: " + error);
     for (auto& step : cycle.step_list_) step.ClearOutletConditions();
     cycle.ResolveBufferTankSources();
 
@@ -247,7 +247,7 @@ namespace adsim {
         double t_curr = t_start;
         long iters = 0;
         while (true) {
-          if (solver.BandNeedsWidening() && !solver.WidenBand(data))
+          if (solver.BandNeedsWidening() && !solver.WidenBand(data, state))
             return "band widening failed in step " + std::to_string(step_index);
           flag = solver.OneStep(t_final, t_curr);
           if (flag < 0) {

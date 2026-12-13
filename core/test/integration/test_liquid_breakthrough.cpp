@@ -117,6 +117,7 @@ namespace adsim {
 
     CoupledSolver solver{data};
     const int retval = solver.IntegrateCycle(data.cycle, false);
+    const Equations& eq = solver.GetEquations();
     ASSERT_GE(retval, 0) << "the liquid breakthrough did not complete";
 
     const auto& log = solver.GetLog();
@@ -147,7 +148,7 @@ namespace adsim {
 
     // Ergun on each interior face, from the run's own permeability and
     // inertial coefficient: P_i - P_{i+1} = dx (mu u / K + beta rho u^2).
-    const auto& dv = data.state.domain_vectors;
+    const auto& dv = eq.domain_vectors;
     const LiquidProperties* water = FindLiquidProperties(kWater);
     ASSERT_NE(water, nullptr);
     const double mu = LiquidViscosity(*water, kT);

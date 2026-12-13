@@ -651,7 +651,7 @@ TEST(ReactionAnalytic, TraceProductStaysAboveMinusAtol) {
     Build(r, o);
     const RunResult run = RunReactor(r);
     ASSERT_TRUE(run.Ok()) << run.message;
-    const double atol = r.sim.Data().state.mole_fraction.at(IBUT).abstol;
+    const double atol = r.sim.RunEquations()->mole_fraction.at(IBUT).abstol;
     ASSERT_GT(atol, 0.0);
     const auto e = r.sim.Log().GetComponentVariable(0, 0, ComponentVariableType::MOLE_FRACTION, IBUT);
     ASSERT_GT(e.values.size(), 10u);

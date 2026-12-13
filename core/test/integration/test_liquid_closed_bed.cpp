@@ -68,6 +68,7 @@ namespace adsim {
     ASSERT_TRUE(data.PerformChecks(error)) << error;
     CoupledSolver solver{data};
     ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0) << "the closed liquid bed did not complete";
+    const Equations& eq = solver.GetEquations();
 
     const auto& log = solver.GetLog();
     const auto P_log = log.GetVariable(0, 0, VariableType::PRESSURE);
@@ -87,10 +88,10 @@ namespace adsim {
     EXPECT_GT(P[N / 2] - kP0, 5.0e5);
 
     // The moles of liquid: sum V eps C at the end against sum V eps / v0 at the start.
-    const auto& dv = data.state.domain_vectors;
+    const auto& dv = eq.domain_vectors;
     double start = 0.0;
     for (size_t n = 1; n + 1 < N; ++n) start += dv.volume[n] * dv.et[n] / kV0;
-    const auto inventory = ColumnInventory(data);
+    const auto inventory = ColumnInventory(data, eq);
     ASSERT_EQ(inventory.size(), 1u);
     EXPECT_NEAR(inventory[0], start, 1e-9 * start);
   }

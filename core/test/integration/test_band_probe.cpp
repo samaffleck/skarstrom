@@ -44,7 +44,7 @@ namespace adsim {
       r.ml = solver.GetSolverData().BandLower();
       r.widened = solver.GetSolverData().BandWidened();
       r.out_of_band = solver.GetJacobian().NumOutOfBand();
-      r.y = data.state.mole_fraction.at(data.fluid.components_.front()).var;
+      r.y = solver.GetEquations().mole_fraction.at(data.fluid.components_.front()).var;
       return r;
     }
 

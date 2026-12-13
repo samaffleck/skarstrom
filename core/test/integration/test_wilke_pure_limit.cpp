@@ -59,9 +59,10 @@ namespace adsim {
   TEST_F(UserDataTest, WilkePureLimit_DiffusivityOfThePureComponent) {
     auto [layer_id, ads_id] = AddThreeComponentBed(*this);
     AddInitialConditions(1e5, 298, 298, { {"Hydrogen", 0.0}, {"CarbonDioxide", 0.0}, {"Nitrogen", 1.0} });
-    data.Initialise();
+    Equations eq;
+    data.Initialise(eq);
 
-    const auto& state = data.state;
+    const auto& state = eq;
     const auto& layer = GetLayer(layer_id);
     const auto& Dm_n2 = state.molecular_diffusion.at("Nitrogen").var;
     const auto& Dm_h2 = state.molecular_diffusion.at("Hydrogen").var;
@@ -102,12 +103,13 @@ namespace adsim {
     ASSERT_TRUE(data.PerformChecks(error)) << error;
     CoupledSolver solver{ data };
     ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0) << "Solver did not complete";
+    const Equations& eq = solver.GetEquations();
 
     double q0 = 0.0;
     IsothermFunction::Langmuir(q0, 298.0, 1e5, 1.0, N2Langmuir());
     const auto& layer = GetLayer(layer_id);
-    const auto& q = data.state.ads_concentration.at(ads_id).at("Nitrogen").var;
-    const auto& q_eq = data.state.eq_ads_concentration.at(ads_id).at("Nitrogen").var;
+    const auto& q = eq.ads_concentration.at(ads_id).at("Nitrogen").var;
+    const auto& q_eq = eq.eq_ads_concentration.at(ads_id).at("Nitrogen").var;
     for (int n = layer.domain_.start_index; n <= layer.domain_.end_index; ++n) {
       EXPECT_GT(q[n], q0 + 0.05) << "loading did not rise in cell " << n;
       EXPECT_NEAR(q[n], q_eq[n], 0.05 * q_eq[n]) << "cell " << n;
@@ -137,12 +139,13 @@ namespace adsim {
     ASSERT_TRUE(data.PerformChecks(error)) << error;
     CoupledSolver solver{ data };
     ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0) << "Solver did not complete";
+    const Equations& eq = solver.GetEquations();
 
     const auto& layer = GetLayer(layer_id);
-    const auto& y_h2 = data.state.mole_fraction.at("Hydrogen").var;
+    const auto& y_h2 = eq.mole_fraction.at("Hydrogen").var;
     bool front_entered = false;
     for (const auto& i : kComponents) {
-      const auto& Dm = data.state.molecular_diffusion.at(i).var;
+      const auto& Dm = eq.molecular_diffusion.at(i).var;
       for (int n = layer.domain_.start_index; n <= layer.domain_.end_index; ++n) {
         double lo = 1e300, hi = 0.0;
         for (const auto& j : kComponents) {

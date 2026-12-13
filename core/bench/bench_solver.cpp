@@ -101,11 +101,13 @@ namespace {
     }
     if (opt.trace_from) {
       const double from = *opt.trace_from;
-      run.on_step = [&data, &sim, from](double t, double dt, double err, int cycle, int step) {
+      run.on_step = [&sim, from](double t, double dt, double err, int cycle, int step) {
         if (t < from) return;
-        const auto& u = data.state.velocity.var;
-        const auto& P = data.state.pressure.var;
-        const auto& T = data.state.fluid_temperature.var;
+        // The equations of the running solver (the deck holds none).
+        const adsim::Equations& eq = sim.BlockingSolver()->GetEquations();
+        const auto& u = eq.velocity.var;
+        const auto& P = eq.pressure.var;
+        const auto& T = eq.fluid_temperature.var;
         const size_t n = P.size();
         std::fprintf(stderr, "TRACE c%d s%d t=%.9f h=%.3e err=%.3f [%s] u0=%.3e u1=%.3e uN=%.3e P0=%.3f P1=%.3f PN=%.3f T1=%.3f\n",
                      cycle + 1, step, t, dt, err, sim.BlockingSolver()->DescribeLargestLocalError().c_str(),

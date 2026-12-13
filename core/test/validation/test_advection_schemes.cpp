@@ -344,6 +344,7 @@ namespace adsim {
       EXPECT_TRUE(data.PerformChecks(error)) << error;
       EXPECT_GE(solver.IntegrateCycle(data.cycle, false), 0)
         << "Solver did not complete (scheme=" << static_cast<int>(scheme) << ")";
+      const Equations& eq = solver.GetEquations();
 
       const auto& log = solver.GetLog();
       SchemeConsistency out;
@@ -365,8 +366,8 @@ namespace adsim {
         for (size_t i = 1; i + 1 < snapshot.size(); ++i)
           out.cell_sum_error = std::max(out.cell_sum_error, std::abs(snapshot[i] - 1.0));
 
-      const auto& y_o2 = data.state.mole_fraction_face.at("Oxygen").var;
-      const auto& y_n2 = data.state.mole_fraction_face.at("Nitrogen").var;
+      const auto& y_o2 = eq.mole_fraction_face.at("Oxygen").var;
+      const auto& y_n2 = eq.mole_fraction_face.at("Nitrogen").var;
       for (size_t n = 0; n < y_o2.size(); ++n)
         out.face_sum_error = std::max(out.face_sum_error, std::abs(y_o2[n] + y_n2[n] - 1.0));
       const size_t inlet_face = feed_from_top ? y_o2.size() - 1 : 0;
@@ -457,10 +458,11 @@ namespace adsim {
         UserData data;
         Build(data, c);
         data.settings.advection_scheme_ = scheme;
-        data.Initialise();
-        RunContext context(data);
+        Equations eq;
+        data.Initialise(eq);
+        RunContext context(data, eq);
 
-        auto& state = data.state;
+        auto& state = eq;
         auto& y_o2 = state.mole_fraction.at("Oxygen").var;
         auto& y_n2 = state.mole_fraction.at("Nitrogen").var;
         const int n_cells = static_cast<int>(y_o2.size());  // with the two ghosts

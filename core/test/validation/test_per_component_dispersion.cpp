@@ -180,10 +180,11 @@ namespace adsim {
       step.top_boundary_condition_ = std::move(top);
       std::string error;
       EXPECT_TRUE(data.EvaluateAllExpressions(error) && data.PerformChecks(error)) << error;
-      data.Initialise();
-      data.cycle.step_list_.front().Initialise(data.state);
+      Equations eq;
+      data.Initialise(eq);
+      data.cycle.step_list_.front().Initialise(eq);
 
-      auto& s = data.state;
+      auto& s = eq;
       const auto& dom = s.domain_vectors;
       const int N = static_cast<int>(s.pressure.var.size());
       const size_t nc = c.components.size();
@@ -218,7 +219,7 @@ namespace adsim {
       }
       std::fill(s.velocity.var.begin(), s.velocity.var.end(), 0.0);
 
-      RunContext context(data);
+      RunContext context(data, eq);
       s.UpdateIndependentEquations(context);
       for (const auto& comp : c.components) {
         UpdateMoleFractionFace(context, comp);
@@ -432,7 +433,8 @@ namespace adsim {
       std::string error;
       EXPECT_TRUE(data.PerformChecks(error)) << error;
       EXPECT_GE(solver.IntegrateCycle(data.cycle, false), 0) << "Solver did not complete";
-      EXPECT_TRUE(data.state.PerComponentDispersion());
+      const Equations& eq = solver.GetEquations();
+      EXPECT_TRUE(eq.PerComponentDispersion());
 
       const auto& log = solver.GetLog();
       const auto u_face = log.GetVariable(0, 0, VariableType::VELOCITY).values.back();  // a copy: the entry is a temporary
@@ -445,10 +447,10 @@ namespace adsim {
       // The bed ends at the feed composition, which is the composition the
       // fronts travelled through to within the trace fractions.
       const int mid = cells / 2;
-      r.dm_h2 = data.state.molecular_diffusion.at(kH2).var[mid];
-      r.dm_co2 = data.state.molecular_diffusion.at(kCO2).var[mid];
-      r.d_h2 = data.state.component_axial_dispersion.at(kH2).var[mid];
-      r.d_co2 = data.state.component_axial_dispersion.at(kCO2).var[mid];
+      r.dm_h2 = eq.molecular_diffusion.at(kH2).var[mid];
+      r.dm_co2 = eq.molecular_diffusion.at(kCO2).var[mid];
+      r.d_h2 = eq.component_axial_dispersion.at(kH2).var[mid];
+      r.d_co2 = eq.component_axial_dispersion.at(kCO2).var[mid];
 
       auto fit = [&](const std::string& comp, double d_own, double d_other, double& own, double& other) {
         auto [t, y] = Outlet(log, comp);
@@ -642,7 +644,8 @@ namespace adsim {
       std::string error;
       EXPECT_TRUE(data.PerformChecks(error)) << error;
       EXPECT_GE(solver.IntegrateCycle(data.cycle, false), 0) << "Solver did not complete";
-      EXPECT_TRUE(data.state.PerComponentDispersion());
+      const Equations& eq = solver.GetEquations();
+      EXPECT_TRUE(eq.PerComponentDispersion());
 
       SumResult r;
       const auto& log = solver.GetLog();
@@ -835,9 +838,10 @@ namespace adsim {
       }
       std::string error;
       ASSERT_TRUE(data.EvaluateAllExpressions(error) && data.PerformChecks(error)) << error;
-      data.Initialise();
-      data.cycle.step_list_.front().Initialise(data.state);
-      auto& s = data.state;
+      Equations eq;
+      data.Initialise(eq);
+      data.cycle.step_list_.front().Initialise(eq);
+      auto& s = eq;
       const int N = static_cast<int>(s.pressure.var.size());
       for (int i = 0; i < N; ++i) {
         const double x = static_cast<double>(i) / (N - 1);
@@ -848,7 +852,7 @@ namespace adsim {
       // Channels need a faster flow for the Taylor-Aris term to matter.
       const double u0 = channels ? 0.5 : 0.02;
       for (size_t f = 0; f < s.velocity.var.size(); ++f) s.velocity.var[f] = u0 * (1.0 + 0.5 * std::sin(0.3 * f));
-      RunContext context(data);
+      RunContext context(data, eq);
       s.UpdateIndependentEquations(context);
 
       double worst = 0.0, flow_share = 0.0;

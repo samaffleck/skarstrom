@@ -64,7 +64,8 @@ namespace adsim {
     EXPECT_EQ(data.fluid.gas_heat_capacity_mode_, GasHeatCapacityMode::IDEAL_GAS);
     EXPECT_EQ(data.fluid.viscosity_mode_, ViscosityMode::POLYNOMIAL);
     EXPECT_LT(data.fluid.ConstantViscosity(), 0.0);
-    data.Initialise();
+    Equations eq;
+    data.Initialise(eq);
     // Ideal-gas N2 at 313 K is about 29.2 J/(mol.K), CO2 about 37.6.
     EXPECT_NEAR(data.fluid.MolarHeatCapacity(N2, 313.15), 29.2, 0.3);
     EXPECT_NEAR(data.fluid.MolarHeatCapacity(CO2, 313.15), 38.0, 1.0);
@@ -78,19 +79,20 @@ namespace adsim {
     data.fluid.gas_heat_capacity_mode_ = GasHeatCapacityMode::CONSTANT;
     data.fluid.gas_heat_capacity_[CO2] = 30.7;
     data.fluid.gas_heat_capacity_[N2] = 30.7;
-    data.Initialise();
+    Equations eq;
+    data.Initialise(eq);
     EXPECT_NEAR(data.fluid.MolarHeatCapacity(CO2, 313.15), 30.7, 1e-12);
     EXPECT_NEAR(data.fluid.MolarHeatCapacity(N2, 313.15), 30.7, 1e-12);
     EXPECT_NEAR(data.fluid.heat_capacity_.at(CO2), 30.7 / data.fluid.molar_mass_.at(CO2), 1e-9);
 
-    data.state.mole_fraction.at(CO2).var[2] = 0.9;
-    data.state.mole_fraction.at(N2).var[2] = 0.1;
-    RunContext context(data);
+    eq.mole_fraction.at(CO2).var[2] = 0.9;
+    eq.mole_fraction.at(N2).var[2] = 0.1;
+    RunContext context(data, eq);
     UpdateHeatCapacity(context);
-    const auto& Cp = data.state.heat_capacity.var;
+    const auto& Cp = eq.heat_capacity.var;
     for (size_t n = 1; n + 1 < Cp.size(); ++n) {
-      const double y_co2 = data.state.mole_fraction.at(CO2).var[n];
-      const double y_n2 = data.state.mole_fraction.at(N2).var[n];
+      const double y_co2 = eq.mole_fraction.at(CO2).var[n];
+      const double y_n2 = eq.mole_fraction.at(N2).var[n];
       const double M = y_co2 * data.fluid.molar_mass_.at(CO2) + y_n2 * data.fluid.molar_mass_.at(N2);
       EXPECT_NEAR(Cp[n] * M, 30.7, 1e-9) << "cell " << n;
     }
@@ -98,7 +100,7 @@ namespace adsim {
     // Different constants mix on the molar basis: 0.15 * 37 + 0.85 * 29 = 30.2.
     data.fluid.gas_heat_capacity_[CO2] = 37.0;
     data.fluid.gas_heat_capacity_[N2] = 29.0;
-    data.Initialise();
+    data.Initialise(eq);
     const double cp = data.fluid.MixtureHeatCapacity({{CO2, 0.15}, {N2, 0.85}}, 313.15);
     const double M = 0.15 * data.fluid.molar_mass_.at(CO2) + 0.85 * data.fluid.molar_mass_.at(N2);
     EXPECT_NEAR(cp * M, 30.2, 1e-9);
@@ -108,19 +110,20 @@ namespace adsim {
     Build();
     data.fluid.viscosity_mode_ = ViscosityMode::CONSTANT;
     data.fluid.viscosity_ = 1.72e-5;
-    data.Initialise();
+    Equations eq;
+    data.Initialise(eq);
     EXPECT_DOUBLE_EQ(data.fluid.ConstantViscosity(), 1.72e-5);
-    for (auto& T : data.state.fluid_temperature.var) T = 400.0;  // temperature does not matter
-    RunContext context(data);
+    for (auto& T : eq.fluid_temperature.var) T = 400.0;  // temperature does not matter
+    RunContext context(data, eq);
     UpdateViscosity(context);
-    for (double mu : data.state.viscosity.var) EXPECT_DOUBLE_EQ(mu, 1.72e-5);
+    for (double mu : eq.viscosity.var) EXPECT_DOUBLE_EQ(mu, 1.72e-5);
 
     // The polynomial mode gives the temperature-dependent mixture value.
     data.fluid.viscosity_mode_ = ViscosityMode::POLYNOMIAL;
     UpdateViscosity(context);
     const double expected = 0.15 * Fluid::GetComponentViscosity(CO2, 400.0) + 0.85 * Fluid::GetComponentViscosity(N2, 400.0);
-    for (size_t n = 0; n < data.state.viscosity.var.size(); ++n)
-      EXPECT_NEAR(data.state.viscosity.var[n], expected, 1e-15) << "cell " << n;
+    for (size_t n = 0; n < eq.viscosity.var.size(); ++n)
+      EXPECT_NEAR(eq.viscosity.var[n], expected, 1e-15) << "cell " << n;
   }
 
   TEST_F(FluidPropertyModesTest, NonPositiveConstantsFailTheChecks) {
@@ -250,16 +253,17 @@ namespace adsim {
       UserData data;
       LoadFromJson(data, "../examples/decks/Ward2024.json");
       data.fluid.heat_of_adsorption_convention_ = convention;
-      data.Initialise();
+      Equations eq;
+      data.Initialise(eq);
       auto& first_step = data.cycle.step_list_.front();
-      first_step.Initialise(data.state);
-      auto& state = data.state;
+      first_step.Initialise(eq);
+      auto& state = eq;
       const size_t N = state.fluid_temperature.var.size();
       for (size_t i = 0; i < N; ++i) state.fluid_temperature.var[i] = 300.0 + 5.0 * i;
       for (auto& [ads_id, comp_map] : state.ads_concentration)
         for (auto& [comp, q] : comp_map)
           for (size_t i = 0; i < N; ++i) q.ddt_var[i] = 1e-3 * (1.0 + 0.1 * i);
-      RunContext context(data);
+      RunContext context(data, eq);
       state.UpdateIndependentEquations(context);
       state.UpdateDiagnosticEquations(context);
       T_out = state.fluid_temperature.var;

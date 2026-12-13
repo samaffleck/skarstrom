@@ -34,7 +34,7 @@ namespace adsim {
       SimulationCycleMap(UserData& live, std::function<bool()> stop, std::function<void(const std::string&)> log)
         : live_(live), stop_(std::move(stop)), log_(std::move(log)) {}
 
-      bool Begin(const std::vector<NewtonUnknown>& unknowns) override {
+      bool Begin(const Equations& live, const std::vector<NewtonUnknown>& unknowns) override {
         try {
           if (!scratch_) {
             // A copy of the deck as the run uses it. cereal directly, not
@@ -49,7 +49,7 @@ namespace adsim {
             d.settings.css.method_ = CSSMethod::NONE;
             d.settings.acc_css.method_ = AccelerationMethod::NONE;
           }
-          base_ = CaptureCycleState(live_, 0);
+          base_ = CaptureCycleState(live_, live, 0);
           index_.clear();
           index_.reserve(unknowns.size());
           for (const NewtonUnknown& u : unknowns) {
@@ -635,7 +635,7 @@ namespace adsim {
     if (result_.Ok() && result_.cycles_run > 0) {
       try {
         final_state_ = std::make_unique<CycleState>(
-            CaptureCycleState(data, (start ? start->cycles : 0) + result_.cycles_run));
+            CaptureCycleState(data, solver.GetEquations(), (start ? start->cycles : 0) + result_.cycles_run));
       } catch (const std::exception& e) {
         messages_.push_back({LogLevel::LOW, std::string("could not capture the final state: ") + e.what()});
       }
@@ -765,7 +765,7 @@ namespace adsim {
       if (result_.Ok() && result_.cycles_run > 0) {
         try {
           final_state_ = std::make_unique<CycleState>(
-              CaptureCycleState(*data_, chunked_start_cycles_ + result_.cycles_run));
+              CaptureCycleState(*data_, chunked_->GetEquations(), chunked_start_cycles_ + result_.cycles_run));
         } catch (const std::exception& e) {
           messages_.push_back({LogLevel::LOW, std::string("could not capture the final state: ") + e.what()});
         }
@@ -807,6 +807,12 @@ namespace adsim {
     // start of the run (EquationLog::Initialise); without a solver it is the
     // empty log, whose domain is empty.
     return RunLayout(Log().GetDomain());
+  }
+
+  const Equations* Simulation::RunEquations() const {
+    if (solver_) return &solver_->GetEquations();
+    if (chunked_) return &chunked_->GetEquations();
+    return nullptr;
   }
 
   const EquationLog& Simulation::Log() const {

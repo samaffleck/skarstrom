@@ -269,7 +269,7 @@ namespace adsim {
     void SetCurrentStep(Step* step) { current_step_ = step; }
     const Step* CurrentStep() const { return current_step_; }
     void Resize(size_t n_cells);
-    int GetSystemSize();
+    int GetSystemSize() const;
     void SetInitialConditions(InitialConditions& ic, ThermalEquilibriumMode mode);
     // Liquid decks only (a gas deck keeps the scalar 1e-8 of every mole
     // fraction and loading): the absolute tolerance of each component's mole

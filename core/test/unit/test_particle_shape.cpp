@@ -298,9 +298,10 @@ TEST_F(ParticleShapeSurface, FollowsTheShapeInSummaryAndSolver) {
   auto& layer = data.bed.layers_.layers_.front();
   const double eb = layer.eb_.Get();
 
-  data.Initialise();
-  const double av_sphere = data.state.domain_vectors.av[1];
-  const double re_sphere = data.state.domain_vectors.re_length[1];
+  Equations eq;
+  data.Initialise(eq);
+  const double av_sphere = eq.domain_vectors.av[1];
+  const double re_sphere = eq.domain_vectors.re_length[1];
   const LayerGeometry sphere = LayerGeometrySummary(layer, data.bed.GetArea());
   EXPECT_EQ(av_sphere, 6.0 * (1.0 - eb) / kDp);  // bitwise the old expression
   EXPECT_EQ(sphere.specific_surface_area, av_sphere);
@@ -308,8 +309,8 @@ TEST_F(ParticleShapeSurface, FollowsTheShapeInSummaryAndSolver) {
   EXPECT_DOUBLE_EQ(sphere.hydraulic_diameter, 4.0 * eb / sphere.specific_surface_area);
 
   layer.particle_shape_ = ParticleShape::Cylinder;
-  data.Initialise();
-  const double av_cyl = data.state.domain_vectors.av[1];
+  data.Initialise(eq);
+  const double av_cyl = eq.domain_vectors.av[1];
   const LayerGeometry cyl = LayerGeometrySummary(layer, data.bed.GetArea());
   EXPECT_DOUBLE_EQ(av_cyl, 4.0 * (1.0 - eb) / kDp);
   EXPECT_DOUBLE_EQ(av_cyl / av_sphere, 4.0 / 6.0);
@@ -318,7 +319,7 @@ TEST_F(ParticleShapeSurface, FollowsTheShapeInSummaryAndSolver) {
   EXPECT_DOUBLE_EQ(cyl.hydraulic_diameter / sphere.hydraulic_diameter, 6.0 / 4.0);
   EXPECT_DOUBLE_EQ(cyl.hydraulic_diameter, 4.0 * eb / cyl.specific_surface_area);
   // The film correlations keep d_p as their length.
-  EXPECT_EQ(data.state.domain_vectors.re_length[1], re_sphere);
+  EXPECT_EQ(eq.domain_vectors.re_length[1], re_sphere);
 }
 
 }  // namespace

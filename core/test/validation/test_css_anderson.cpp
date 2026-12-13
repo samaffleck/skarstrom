@@ -73,9 +73,9 @@ namespace adsim {
         LoadFromJson(data, "../examples/decks/Nguyen2022_Fig4.json");
         std::string error;
         ASSERT_TRUE(data.PerformChecks(error)) << error;
-        data.Initialise();
-        ASSERT_GE(data.state.mole_fraction.size(), 2u);  // GUARD: a mixture
-        fields = SlowFields(data.state);
+        data.Initialise(eq);
+        ASSERT_GE(eq.mole_fraction.size(), 2u);  // GUARD: a mixture
+        fields = SlowFields(eq);
         ASSERT_GE(fields.size(), 4u);
       }
 
@@ -113,10 +113,10 @@ namespace adsim {
 
       double WorstMoleFractionSum() const {
         double worst = 0.0;
-        const size_t n = data.state.mole_fraction.begin()->second.var.size();
+        const size_t n = eq.mole_fraction.begin()->second.var.size();
         for (size_t c = 0; c < n; ++c) {
           double sum = 0.0;
-          for (const auto& [component, y] : data.state.mole_fraction) sum += y.var[c];
+          for (const auto& [component, y] : eq.mole_fraction) sum += y.var[c];
           worst = std::max(worst, std::abs(sum - 1.0));
         }
         return worst;
@@ -145,7 +145,7 @@ namespace adsim {
           Set(e1, e2);
           if (after_set) after_set(k);
           AccelerationNote note;
-          const bool moved = acc.Accelerate(data.state, k, &note);
+          const bool moved = acc.Accelerate(eq, k, &note);
           if (moved && !reject(k)) {
             ++run.jumps;
             double misfit = 0.0;
@@ -161,6 +161,7 @@ namespace adsim {
       }
 
       UserData data;
+      Equations eq;  // the run's equations (the deck holds none)
       std::vector<Field> fields;
       // Called after the natural end state of cycle k is set (none: nothing).
       std::function<void(int)> after_set;
@@ -223,8 +224,8 @@ namespace adsim {
   TEST_F(AndersonSynthetic, RoundOffOfAnAbsentComponentDoesNotSteerTheFit) {
     // The loading field of the last component of the first adsorbent holds
     // the round-off; the other fields follow the map.
-    ASSERT_FALSE(data.state.ads_concentration.empty());
-    const auto& loadings = data.state.ads_concentration.begin()->second;
+    ASSERT_FALSE(eq.ads_concentration.empty());
+    const auto& loadings = eq.ads_concentration.begin()->second;
     ASSERT_GE(loadings.size(), 2u);  // GUARD: another loading carries the scale
     Equation* noise = nullptr;
     for (auto& f : fields)

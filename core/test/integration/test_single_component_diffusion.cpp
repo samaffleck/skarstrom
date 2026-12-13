@@ -69,9 +69,9 @@ namespace adsim {
     t.AddConstantExternalHeatTransferCoefficientModel(0, layer_id);
     t.AddInitialConditions(2e5, 310, 310, { {"CarbonDioxide", 1.0} });
 
-    t.data.Initialise();
+    Equations state;
+    t.data.Initialise(state);
 
-    const auto& state = t.data.state;
     const auto& P = state.pressure.var;
     const auto& T = state.fluid_temperature.var;
     const auto& Dm = state.molecular_diffusion.at("CarbonDioxide").var;
@@ -139,12 +139,13 @@ namespace adsim {
 
     CoupledSolver solver{data};
     int retval = solver.IntegrateCycle(data.cycle, false);
+    const Equations& eq = solver.GetEquations();
     ASSERT_GE(retval, 0) << "Solver did not complete";
 
     const auto& layer = GetLayer(layer_id);
-    const auto& q = data.state.ads_concentration.at(ads_id).at("CarbonDioxide").var;
-    const auto& q_eq = data.state.eq_ads_concentration.at(ads_id).at("CarbonDioxide").var;
-    const auto& mtc = data.state.mass_transfer_coefficient.at(ads_id).at("CarbonDioxide").var;
+    const auto& q = eq.ads_concentration.at(ads_id).at("CarbonDioxide").var;
+    const auto& q_eq = eq.eq_ads_concentration.at(ads_id).at("CarbonDioxide").var;
+    const auto& mtc = eq.mass_transfer_coefficient.at(ads_id).at("CarbonDioxide").var;
 
     // Equilibrium loading at the initial state (1 bar, 298 K, pure CO2).
     LangmuirIsothermParameters p0;

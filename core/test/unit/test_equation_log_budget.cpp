@@ -23,6 +23,8 @@ namespace adsim {
 
   class EquationLogBudget : public UserDataTest {
   protected:
+    // The run's equations (the deck holds none).
+    Equations eq;
     void SetUp() override {
       AddComponents({"CarbonDioxide", "Nitrogen"});
       auto [layer_id, ads_id] = AddLayer("Layer1");
@@ -42,14 +44,14 @@ namespace adsim {
       std::get<CylinderBed>(data.bed.shape_).diameter = 0.05;
       AddInitialConditions(1.0e5, 298.15, 298.15, {{"CarbonDioxide", 0.0}, {"Nitrogen", 1.0}});
       AddStep("Feed", 100.0);
-      data.Initialise();
-      log_.Initialise(data);
+      data.Initialise(eq);
+      log_.Initialise(data, eq);
       log_.message_sink_ = [this](const std::string& m) { messages_.push_back(m); };
     }
 
     // Log `n` rows of the same state at times 0, dt, 2 dt, ... in (cycle, step).
     void LogRows(int n, int cycle = 0, int step = 0, double dt = 1e-3) {
-      for (int i = 0; i < n; ++i) log_.LogState(data.state, i * dt, step, cycle);
+      for (int i = 0; i < n; ++i) log_.LogState(eq, i * dt, step, cycle);
     }
 
     const Log& StepLog(int cycle = 0, int step = 0) const { return log_.GetLog(cycle, step); }

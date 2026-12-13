@@ -128,15 +128,16 @@ namespace {
     AddComponents({"Nitrogen", "Water"});
     AddLayer("Inert");
     AddInitialConditions(1.0e5, 300.0, 300.0, {{"Nitrogen", 1.0}, {"Water", 0.0}});
-    data.Initialise();
-    EXPECT_FALSE(data.state.HasLiquidHoldup());
-    const size_t n_off = data.state.GetEquations().size();
+    Equations eq;
+    data.Initialise(eq);
+    EXPECT_FALSE(eq.HasLiquidHoldup());
+    const size_t n_off = eq.GetEquations().size();
 
     data.fluid.holdup_.SetEnabled("Water", true);
     data.fluid.wall_film_.SetEnabled("Water", true);
     data.ic.liquid_holdup = 2.0;
-    data.Initialise();
-    const Equations& on = data.state;
+    data.Initialise(eq);
+    const Equations& on = eq;
     ASSERT_TRUE(on.HasLiquidHoldup());
     EXPECT_EQ(on.LiquidHoldupComponent(), "Water");
     const auto& eqs = on.GetEquations();

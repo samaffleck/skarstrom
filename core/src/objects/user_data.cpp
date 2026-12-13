@@ -424,7 +424,7 @@ namespace adsim {
     return ok;
   }
 
-  void UserData::Initialise() {
+  void UserData::Initialise(Equations& state) {
     fluid.Initialise(ic);
     bed.Initialise(adsorbent_directory, fluid);
     state.SetReducedUnknowns(settings.alias_lte_solid_temperature_, settings.derived_concentration_);
@@ -442,7 +442,7 @@ namespace adsim {
 
     // A liquid deck: per-component tolerances for trace solutes (a gas deck
     // keeps the scalar ones).
-    RunContext context(*this);
+    RunContext context(*this, state);
     state.ScaleTraceTolerances(context);
 
     // Set T, Tw, P and yi with user defined initial conditions

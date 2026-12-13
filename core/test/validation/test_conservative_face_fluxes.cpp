@@ -220,11 +220,12 @@ namespace adsim {
       SealStep(step);
       std::string error;
       EXPECT_TRUE(data.EvaluateAllExpressions(error) && data.PerformChecks(error)) << error;
-      data.Initialise();
-      data.cycle.step_list_.front().Initialise(data.state);
-      data.state.domain_vectors.PopulateEnergySources(step.energy_sources_, data.bed);
+      Equations eq;
+      data.Initialise(eq);
+      data.cycle.step_list_.front().Initialise(eq);
+      eq.domain_vectors.PopulateEnergySources(step.energy_sources_, data.bed);
 
-      auto& s = data.state;
+      auto& s = eq;
       const auto& dom = s.domain_vectors;
       const int N = static_cast<int>(s.pressure.var.size());
       EXPECT_EQ(N, FirstTopCell(c) + c.top.cells + (c.voids ? 1 : 0) + 1);
@@ -252,7 +253,7 @@ namespace adsim {
       }
       std::fill(s.velocity.var.begin(), s.velocity.var.end(), 0.0);
 
-      RunContext context(data);
+      RunContext context(data, eq);
       s.UpdateIndependentEquations(context);
       for (const auto& comp : {kO2, kN2}) {
         UpdateMoleFractionFace(context, comp);

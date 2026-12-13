@@ -85,7 +85,7 @@ FineGridRun RunWard(int n_cells, AdvectionScheme scheme) {
   const double eb = layer.eb_.Get();
   const double dp = layer.particle_diameter_.Get();
   const double dz = layer.domain_.length.Get() / n_cells;
-  const auto& state = data.state;
+  const auto& state = *sim.RunEquations();
   const size_t end = state.pressure.var.size() - 2;  // last bed cell
   const double mu = state.viscosity.var[end];
   const double rho = state.fluid_density.var[end];

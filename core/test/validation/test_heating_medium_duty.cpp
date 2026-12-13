@@ -203,12 +203,13 @@ namespace adsim {
     BuildClosedBed();
     AddClosedStep("Heat", 100.0);
     ConfigureCycle(1);
-    data.Initialise();
+    Equations eq;
+    data.Initialise(eq);
     auto& step = data.cycle.GetStep("Heat");
-    step.Initialise(data.state);
+    step.Initialise(eq);
     // A non-uniform state: wall and bed temperatures that vary along the column.
-    auto& Tw = data.state.wall_temperature.var;
-    auto& T = data.state.fluid_temperature.var;
+    auto& Tw = eq.wall_temperature.var;
+    auto& T = eq.fluid_temperature.var;
     for (size_t i = 0; i < T.size(); ++i) {
       T[i] = 300.0 + 2.0 * static_cast<double>(i);
       Tw[i] = 320.0 + 1.0 * static_cast<double>(i);
@@ -221,7 +222,7 @@ namespace adsim {
       m.heat_transfer_coefficient_ = h_jacket;
       m.exchanger_area_per_volume_ = a_x;
       m.exchanger_heat_transfer_coefficient_ = 40.0;
-      return HeatingMediumHeatFlow(data.state, 0.0, false);
+      return HeatingMediumHeatFlow(eq, 0.0, false);
     };
     const MediumHeatFlow jacket = flow(250.0, 0.0);
     const MediumHeatFlow exchanger = flow(0.0, 50.0);
@@ -238,7 +239,7 @@ namespace adsim {
 
     // Closed forms: sum over the cells of pi d_o dx h (T_m - Tw) and
     // a_x h_x dV (T_m - T), each split by sign.
-    const auto& dom = data.state.domain_vectors;
+    const auto& dom = eq.domain_vectors;
     double j_net = 0.0, x_net = 0.0;
     for (size_t i = 1; i + 1 < T.size(); ++i) {
       j_net += ExternalWallArea(dom, i) * 250.0 * (330.0 - Tw[i]);

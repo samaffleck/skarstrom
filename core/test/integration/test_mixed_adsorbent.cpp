@@ -109,7 +109,8 @@ namespace adsim {
     BuildColumn(/*split=*/false);
     CoupledSolver solver_single{data};
     ASSERT_GE(solver_single.IntegrateCycle(data.cycle, false), 0);
-    EXPECT_EQ(data.state.GetAdsorbentIDs().size(), 1u);  // one adsorbent
+    const Equations& eq = solver_single.GetEquations();
+    EXPECT_EQ(eq.GetAdsorbentIDs().size(), 1u);  // one adsorbent
     auto [t_single, co2_single] = GetOutletMoleFraction(solver_single, CO2, 0, 0, BoundaryLocation::TOP);
 
     // Reset and run the equivalent split (50/50) column.
@@ -118,7 +119,7 @@ namespace adsim {
     BuildColumn(/*split=*/true);
     CoupledSolver solver_split{data};
     ASSERT_GE(solver_split.IntegrateCycle(data.cycle, false), 0);
-    EXPECT_EQ(data.state.GetAdsorbentIDs().size(), 2u);  // two adsorbents in one layer
+    EXPECT_EQ(solver_split.GetEquations().GetAdsorbentIDs().size(), 2u);  // two adsorbents in one layer
     auto [t_split, co2_split] = GetOutletMoleFraction(solver_split, CO2, 0, 0, BoundaryLocation::TOP);
 
     // The two outlet breakthrough curves must coincide. Compare the split result

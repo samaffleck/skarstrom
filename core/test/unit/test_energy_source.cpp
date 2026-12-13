@@ -234,27 +234,27 @@ namespace adsim {
     constexpr const char* kWardDeck = "../examples/decks/Ward2024.json";
 
     // Initialise the state the way CoupledSolver does before the first step.
-    void InitialiseDeck(UserData& data, HeatOfAdsorptionConvention convention,
+    void InitialiseDeck(UserData& data, Equations& eq, HeatOfAdsorptionConvention convention,
                         ThermalEquilibriumMode mode) {
       LoadFromJson(data, kWardDeck);
       data.fluid.heat_of_adsorption_convention_ = convention;
       data.bed.equations_.thermal_equilibrium_mode_ = mode;
-      data.Initialise();
+      data.Initialise(eq);
       auto& first_step = data.cycle.step_list_.front();
-      first_step.Initialise(data.state);
-      data.state.domain_vectors.PopulateEnergySources(first_step.energy_sources_, data.bed);
+      first_step.Initialise(eq);
+      eq.domain_vectors.PopulateEnergySources(first_step.energy_sources_, data.bed);
     }
 
     // Residual of the energy balance that carries the adsorption heat: the
     // bed (LTE) balance, or the solid balance under LTNE.
-    std::vector<double> AdsorptionEnergyResidual(UserData& data) {
-      RunContext context(data);
+    std::vector<double> AdsorptionEnergyResidual(UserData& data, Equations& eq) {
+      RunContext context(data, eq);
       if (data.bed.equations_.thermal_equilibrium_mode_ == ThermalEquilibriumMode::NON_LOCAL) {
         UpdateSolidTemperature(context);
-        return data.state.solid_temperature.res_var;
+        return eq.solid_temperature.res_var;
       }
       UpdateTemperature(context);
-      return data.state.fluid_temperature.res_var;
+      return eq.fluid_temperature.res_var;
     }
 
   } // namespace
@@ -270,8 +270,9 @@ namespace adsim {
   TEST_P(ComponentEnergySourceLog, MatchesResidualSourceTerm) {
     const auto [convention, mode] = GetParam();
     UserData data;
-    InitialiseDeck(data, convention, mode);
-    auto& state = data.state;
+    Equations eq;
+    InitialiseDeck(data, eq, convention, mode);
+    auto& state = eq;
     ASSERT_EQ(data.fluid.heat_of_adsorption_convention_, convention);
 
     // Off-equilibrium state: distinct fluid and solid temperatures and
@@ -290,18 +291,18 @@ namespace adsim {
       }
     }
 
-    RunContext context(data);
+    RunContext context(data, eq);
     state.UpdateIndependentEquations(context);
     state.UpdateDiagnosticEquations(context);
     std::vector<double> logged(N, 0.0);
     for (const auto& [comp, Sei] : state.component_energy_source)
       for (size_t i = 0; i < N; ++i) logged[i] += Sei.var[i];
 
-    const std::vector<double> res_with = AdsorptionEnergyResidual(data);
+    const std::vector<double> res_with = AdsorptionEnergyResidual(data, eq);
     for (auto& [ads_id, comp_map] : state.ads_concentration)
       for (auto& [comp, q] : comp_map)
         std::fill(q.ddt_var.begin(), q.ddt_var.end(), 0.0);
-    const std::vector<double> res_without = AdsorptionEnergyResidual(data);
+    const std::vector<double> res_without = AdsorptionEnergyResidual(data, eq);
 
     const auto& dV = state.domain_vectors.volume;
     int checked = 0;

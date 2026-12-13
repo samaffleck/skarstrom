@@ -220,13 +220,14 @@ TEST_F(IdealGasHeatCapacitySolverTest, CellHeatCapacityFollowsTheCellTemperature
   AddConstantExternalHeatTransferCoefficientModel(10.0, layer_id);
   std::get<CylinderBed>(data.bed.shape_).diameter = 0.05;
   AddInitialConditions(1.0e5, 298.15, 298.15, {{"CarbonDioxide", 0.15}, {"Nitrogen", 0.85}});
-  data.Initialise();
+  Equations eq;
+  data.Initialise(eq);
 
-  auto& T = data.state.fluid_temperature.var;
+  auto& T = eq.fluid_temperature.var;
   for (size_t n = 0; n < T.size(); ++n) T[n] = 280.0 + 40.0 * n;  // 280 K ... 520 K
-  RunContext context(data);
+  RunContext context(data, eq);
   UpdateHeatCapacity(context);
-  const auto& Cp = data.state.heat_capacity.var;
+  const auto& Cp = eq.heat_capacity.var;
   const std::unordered_map<std::string, double> y{{"CarbonDioxide", 0.15}, {"Nitrogen", 0.85}};
   for (size_t n = 1; n + 1 < Cp.size(); ++n)
     EXPECT_NEAR(Cp[n], data.fluid.MixtureHeatCapacity(y, T[n]), 1e-12 * Cp[n]) << "cell " << n;

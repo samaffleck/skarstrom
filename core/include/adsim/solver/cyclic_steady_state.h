@@ -531,9 +531,10 @@ namespace adsim {
   public:
     virtual ~CycleMapEvaluator() = default;
     // Takes the live state at the cycle boundary (the end of the cycle just
-    // completed) as the start state of the evaluations that follow; unknowns
-    // are the entries Evaluate sets and reads. false when it cannot.
-    virtual bool Begin(const std::vector<NewtonUnknown>& unknowns) = 0;
+    // completed; `live` are the run's equations) as the start state of the
+    // evaluations that follow; unknowns are the entries Evaluate sets and
+    // reads. false when it cannot.
+    virtual bool Begin(const Equations& live, const std::vector<NewtonUnknown>& unknowns) = 0;
     // gx = G(x): one plain cycle from the Begin state with the unknowns set
     // to x, and the unknowns at its end. false when the cycle fails or a stop
     // was requested.

@@ -324,7 +324,7 @@ namespace adsim {
     ASSERT_TRUE(probe.PerformChecks(error)) << error;
     CoupledSolver sizing{probe};
     ASSERT_GE(sizing.IntegrateCycle(probe.cycle, false), 0);
-    const double n_unknowns = probe.state.GetSystemSize();
+    const double n_unknowns = sizing.GetEquations().GetSystemSize();
     ASSERT_GT(n_unknowns, 0.0);
 
     const Fields f = ExpectSameSolution("split step", make(false), make(true), 1e-6,

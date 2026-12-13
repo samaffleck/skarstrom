@@ -1196,7 +1196,7 @@ namespace adsim {
     NewtonKrylovRecord record;
     record.cycle = cycle_index;
     CycleMapEvaluator& evaluator = *cycle_map_;
-    if (!evaluator.Begin(layout.unknowns)) {
+    if (!evaluator.Begin(state, layout.unknowns)) {
       record.outcome = "the cycle map could not start";
       newton_records_[cycle_index] = record;
       newton_cooldown_ = kNewtonCooldownCycles;

@@ -5,11 +5,11 @@
  * Licensed under the terms in the LICENSE file at the repository root.
  */
 // Simulation::RunModel (solver/run_layout.h): the last run's layout, read
-// from the run's solver instead of the deck's state. After a run of an
-// unchanged deck it must agree with Data().state, and the degradation layout
-// and cell masses built from it must equal those built from the deck
-// (DegradationQuadratureLayout::For, DegradationCellMasses). Fast tier: one
-// short cycle on a coarse grid per deck.
+// from the run's solver (the deck holds no equations). After a run of an
+// unchanged deck it must agree with the run's equations (RunEquations), and
+// the degradation layout and cell masses built from it must equal those built
+// from equations that the deck builds afresh (DegradationQuadratureLayout::For,
+// DegradationCellMasses). Fast tier: one short cycle on a coarse grid per deck.
 
 #include <algorithm>
 #include <filesystem>
@@ -62,30 +62,34 @@ TEST(RunLayout, EmptyWithoutARun) {
   EXPECT_EQ(sim.RunModel().NumberOfCells(), 0);
   EXPECT_TRUE(sim.RunModel().CellAdsorbents().empty());
   EXPECT_FALSE(sim.RunModel().IsVoidCell(0));
+  EXPECT_EQ(sim.RunEquations(), nullptr);
 
   sim.Load((kDecks / "Illustrative_DAC_TVSA_Degradation.json").string());
   EXPECT_TRUE(sim.RunModel().Empty());
+  EXPECT_EQ(sim.RunEquations(), nullptr);
   EXPECT_TRUE(DegradationQuadratureLayout::For(sim).Empty());
   EXPECT_TRUE(DegradationCellMasses(sim.RunModel(), 1).empty());
 
-  // A new Load clears the layout of the previous run.
+  // A new Load clears the layout and the equations of the previous run.
   ASSERT_TRUE(RunShort(sim).Ok());
   EXPECT_FALSE(sim.RunModel().Empty());
+  EXPECT_NE(sim.RunEquations(), nullptr);
   sim.Load((kDecks / "Illustrative_DAC_TVSA_Degradation.json").string());
   EXPECT_TRUE(sim.RunModel().Empty());
+  EXPECT_EQ(sim.RunEquations(), nullptr);
 }
 
 class RunLayoutDecks : public ::testing::TestWithParam<std::string> {};
 
-// After a run, RunModel() and the overloads built on it give what the deck's
-// state gives.
+// After a run, RunModel() and the overloads built on it give what the run's
+// equations, and equations the deck builds afresh, give.
 TEST_P(RunLayoutDecks, MatchesTheDeckStateAfterARun) {
   Simulation sim;
   sim.Load((kDecks / (GetParam() + ".json")).string());
   ASSERT_TRUE(RunShort(sim).Ok());
 
   const RunLayout run = sim.RunModel();
-  const Equations& state = sim.Data().state;
+  const Equations& state = *sim.RunEquations();
   ASSERT_FALSE(run.Empty());
   EXPECT_EQ(run.NumberOfCells(), static_cast<int>(state.pressure.var.size()));
   const DomainVectors& dv = state.domain_vectors;
@@ -104,10 +108,15 @@ TEST_P(RunLayoutDecks, MatchesTheDeckStateAfterARun) {
     EXPECT_EQ(run.IsVoidCell(n), dv.IsVoidCell(n));
   }
 
-  ExpectSameLayout(DegradationQuadratureLayout::For(sim), DegradationQuadratureLayout::For(sim.Data()));
+  Equations built;
+  sim.Data().Initialise(built);
+  ExpectSameLayout(DegradationQuadratureLayout::For(sim),
+                   DegradationQuadratureLayout::For(sim.Data().adsorbent_directory, built.domain_vectors,
+                                                    static_cast<int>(built.pressure.var.size())));
   for (const auto& [id, ads] : sim.Data().adsorbent_directory.GetAll()) {
     (void)ads;
-    EXPECT_EQ(DegradationCellMasses(sim.RunModel(), id), DegradationCellMasses(sim.Data(), id)) << "adsorbent " << id;
+    EXPECT_EQ(DegradationCellMasses(sim.RunModel(), id), DegradationCellMasses(RunLayout(built.domain_vectors), id))
+        << "adsorbent " << id;
   }
 }
 

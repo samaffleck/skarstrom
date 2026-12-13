@@ -97,9 +97,10 @@ namespace adsim {
     data.bed.top_void_.enabled_ = true;
     data.bed.top_void_.volume_ = 2e-5;
 
-    data.Initialise();
+    Equations eq;
+    data.Initialise(eq);
 
-    const auto& dv = data.state.domain_vectors;
+    const auto& dv = eq.domain_vectors;
     const int N = data.bed.GetNumberOfCells();
     ASSERT_EQ((int)dv.is_void_cell.size(), N);
 
@@ -133,9 +134,10 @@ namespace adsim {
     data.bed.top_void_.enabled_ = true;
     data.bed.top_void_.volume_ = 1e-4;
 
-    data.Initialise();
+    Equations eq;
+    data.Initialise(eq);
 
-    const auto& dv = data.state.domain_vectors;
+    const auto& dv = eq.domain_vectors;
     const int first_bed = data.bed.GetFirstBedCellIndex();
     const int last_bed = data.bed.GetLastBedCellIndex();
     const int N = (int)dv.eb.size();
@@ -156,9 +158,10 @@ namespace adsim {
     BuildMinimalBed(10);
     data.bed.bottom_void_.enabled_ = true;
 
-    data.Initialise();
+    Equations eq;
+    data.Initialise(eq);
 
-    const auto& dv = data.state.domain_vectors;
+    const auto& dv = eq.domain_vectors;
     const int N = data.bed.GetNumberOfCells();
     int void_count = 0;
     for (int i = 0; i < N; ++i) {
@@ -171,53 +174,56 @@ namespace adsim {
   // EquationDomain abstraction tests
   TEST_F(VoidRegionTest, EquationDomain_PorousOnlyTagged) {
     BuildMinimalBed(10);
-    data.Initialise();
+    Equations eq;
+    data.Initialise(eq);
 
-    EXPECT_EQ(data.state.solid_temperature.GetDomain(), EquationDomain::PorousMediaOnly);
-    const auto ads_id_dom = data.state.GetAdsorbentIDs().front();
-    EXPECT_EQ(data.state.ads_concentration.at(ads_id_dom).at("Nitrogen").GetDomain(), EquationDomain::PorousMediaOnly);
+    EXPECT_EQ(eq.solid_temperature.GetDomain(), EquationDomain::PorousMediaOnly);
+    const auto ads_id_dom = eq.GetAdsorbentIDs().front();
+    EXPECT_EQ(eq.ads_concentration.at(ads_id_dom).at("Nitrogen").GetDomain(), EquationDomain::PorousMediaOnly);
 
     // Global equations are AllCells by default.
-    EXPECT_EQ(data.state.pressure.GetDomain(), EquationDomain::AllCells);
-    EXPECT_EQ(data.state.fluid_temperature.GetDomain(), EquationDomain::AllCells);
-    EXPECT_EQ(data.state.wall_temperature.GetDomain(), EquationDomain::AllCells);
-    EXPECT_EQ(data.state.concentration.GetDomain(), EquationDomain::AllCells);
-    EXPECT_EQ(data.state.velocity.GetDomain(), EquationDomain::AllCells);
-    EXPECT_EQ(data.state.mole_fraction.at("Nitrogen").GetDomain(), EquationDomain::AllCells);
+    EXPECT_EQ(eq.pressure.GetDomain(), EquationDomain::AllCells);
+    EXPECT_EQ(eq.fluid_temperature.GetDomain(), EquationDomain::AllCells);
+    EXPECT_EQ(eq.wall_temperature.GetDomain(), EquationDomain::AllCells);
+    EXPECT_EQ(eq.concentration.GetDomain(), EquationDomain::AllCells);
+    EXPECT_EQ(eq.velocity.GetDomain(), EquationDomain::AllCells);
+    EXPECT_EQ(eq.mole_fraction.at("Nitrogen").GetDomain(), EquationDomain::AllCells);
   }
 
   TEST_F(VoidRegionTest, IsActiveAt_PorousOnlySkipsVoidCells) {
     BuildMinimalBed(10);
     data.bed.bottom_void_.enabled_ = true;
     data.bed.top_void_.enabled_ = true;
-    data.Initialise();
+    Equations eq;
+    data.Initialise(eq);
 
-    const auto* mask = &data.state.domain_vectors.is_void_cell;
+    const auto* mask = &eq.domain_vectors.is_void_cell;
     const int iv_bot = data.bed.GetBottomVoidCellIndex();
     const int iv_top = data.bed.GetTopVoidCellIndex();
     const int first_bed = data.bed.GetFirstBedCellIndex();
 
-    EXPECT_FALSE(data.state.solid_temperature.IsActiveAt(iv_bot, mask));
-    EXPECT_FALSE(data.state.solid_temperature.IsActiveAt(iv_top, mask));
-    EXPECT_TRUE(data.state.solid_temperature.IsActiveAt(first_bed, mask));
-    EXPECT_TRUE(data.state.solid_temperature.IsActiveAt(0, mask));  // ghost is bed-side
+    EXPECT_FALSE(eq.solid_temperature.IsActiveAt(iv_bot, mask));
+    EXPECT_FALSE(eq.solid_temperature.IsActiveAt(iv_top, mask));
+    EXPECT_TRUE(eq.solid_temperature.IsActiveAt(first_bed, mask));
+    EXPECT_TRUE(eq.solid_temperature.IsActiveAt(0, mask));  // ghost is bed-side
 
-    const auto ads_id_act = data.state.GetAdsorbentIDs().front();
-    EXPECT_FALSE(data.state.ads_concentration.at(ads_id_act).at("Nitrogen").IsActiveAt(iv_bot, mask));
-    EXPECT_TRUE(data.state.ads_concentration.at(ads_id_act).at("Nitrogen").IsActiveAt(first_bed, mask));
+    const auto ads_id_act = eq.GetAdsorbentIDs().front();
+    EXPECT_FALSE(eq.ads_concentration.at(ads_id_act).at("Nitrogen").IsActiveAt(iv_bot, mask));
+    EXPECT_TRUE(eq.ads_concentration.at(ads_id_act).at("Nitrogen").IsActiveAt(first_bed, mask));
 
     // Global equations remain active everywhere.
-    EXPECT_TRUE(data.state.pressure.IsActiveAt(iv_bot, mask));
-    EXPECT_TRUE(data.state.fluid_temperature.IsActiveAt(iv_top, mask));
+    EXPECT_TRUE(eq.pressure.IsActiveAt(iv_bot, mask));
+    EXPECT_TRUE(eq.fluid_temperature.IsActiveAt(iv_top, mask));
   }
 
   TEST_F(VoidRegionTest, BedCellIndices_AreContiguousBetweenFirstAndLastBed) {
     BuildMinimalBed(10);
     data.bed.bottom_void_.enabled_ = true;
     data.bed.top_void_.enabled_ = true;
-    data.Initialise();
+    Equations eq;
+    data.Initialise(eq);
 
-    const auto& dv = data.state.domain_vectors;
+    const auto& dv = eq.domain_vectors;
     const int first_bed = data.bed.GetFirstBedCellIndex();
     const int last_bed = data.bed.GetLastBedCellIndex();
     ASSERT_EQ((int)dv.bed_cell_indices.size(), last_bed - first_bed + 1);
@@ -232,9 +238,10 @@ namespace adsim {
     data.bed.bottom_void_.volume_ = 1e-4;
     data.bed.top_void_.enabled_ = true;
     data.bed.top_void_.volume_ = 1e-4;
-    data.Initialise();
+    Equations eq;
+    data.Initialise(eq);
 
-    const auto& dv = data.state.domain_vectors;
+    const auto& dv = eq.domain_vectors;
     ASSERT_FALSE(dv.bed_positions.empty());
     EXPECT_DOUBLE_EQ(dv.bed_positions.front(), 0.0);
     // The bed-face slice covers bed inlet through bed outlet, so the last
@@ -249,9 +256,10 @@ namespace adsim {
     BuildMinimalBed(10);
     data.bed.bottom_void_.enabled_ = true;
     data.bed.bottom_void_.volume_ = 1e-4;
-    data.Initialise();
+    Equations eq;
+    data.Initialise(eq);
 
-    const auto& dv = data.state.domain_vectors;
+    const auto& dv = eq.domain_vectors;
     const int first_bed = data.bed.GetFirstBedCellIndex();
     const int last_bed = data.bed.GetLastBedCellIndex();
     EXPECT_EQ(dv.bed_face_index_begin, std::max(0, first_bed - 1));
@@ -261,9 +269,10 @@ namespace adsim {
 
   TEST_F(VoidRegionTest, BedPositions_MatchPositionsSliceWhenVoidsDisabled) {
     BuildMinimalBed(10);
-    data.Initialise();
+    Equations eq;
+    data.Initialise(eq);
 
-    const auto& dv = data.state.domain_vectors;
+    const auto& dv = eq.domain_vectors;
     // With no voids, bed_positions equals the full positions vector shifted
     // to start at 0 (the original positions vector already starts at 0).
     ASSERT_EQ((int)dv.bed_positions.size(), (int)dv.positions.size());
@@ -276,12 +285,13 @@ namespace adsim {
     BuildMinimalBed(10);
     data.bed.bottom_void_.enabled_ = true;
     data.bed.top_void_.enabled_ = true;
-    data.Initialise();
+    Equations eq;
+    data.Initialise(eq);
 
     // Count expected state-vector entries directly. All-cell equations
     // contribute Size() entries each; porous-only ones contribute
     // Size() - 2 (the two void cells).
-    const auto& eqs = data.state.GetEquations();
+    const auto& eqs = eq.GetEquations();
     int expected = 0;
     for (const auto* eq : eqs) {
       const int n = (int)eq->Size();
@@ -291,7 +301,7 @@ namespace adsim {
         expected += n;
       }
     }
-    EXPECT_EQ(data.state.GetSystemSize(), expected);
+    EXPECT_EQ(eq.GetSystemSize(), expected);
   }
 
 } // end adsim namespace

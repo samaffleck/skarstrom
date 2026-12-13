@@ -648,7 +648,7 @@ TEST(HumidCalf20, SmallHumidCycleRuns) {
   // The CO2 equilibrium loading at the end of the run reads the adsorbed water.
   const auto ads = d.adsorbent_directory.GetAll().begin()->first;
   IIsotherm* iso = d.adsorbent_directory.Get(ads).adsorption_source_.GetIsotherm(kCO2).get();
-  const auto& s = d.state;
+  const auto& s = *sim.RunEquations();
   const int i = d.bed.GetFirstBedCellIndex();
   const double q_w = s.ads_concentration.at(ads).at(kWater).var[i];
   const double T = s.solid_temperature.var[i], P = s.pressure.var[i], y = s.mole_fraction.at(kCO2).var[i];

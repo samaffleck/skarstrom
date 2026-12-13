@@ -109,30 +109,31 @@ namespace adsim {
       std::get<CylinderBed>(data.bed.shape_).diameter = 0.05;
       AddInitialConditions(1.0e5, 298.15, 298.15, {{"CarbonDioxide", 0.25}, {"Nitrogen", 0.75}});
       AddStep("Feed", 100.0);
-      data.Initialise();
-      log_.Initialise(data);
+      data.Initialise(eq);
+      log_.Initialise(data, eq);
     }
 
     // Logs n points at t = i dt with u(t) = u0 + a t on every face.
     void LogRows(int n, double dt, double u0, double a) {
       for (int i = 0; i < n; ++i) {
         const double t = i * dt;
-        for (double& u : data.state.velocity.var) u = u0 + a * t;
-        log_.LogState(data.state, t, 0, 0);
+        for (double& u : eq.velocity.var) u = u0 + a * t;
+        log_.LogState(eq, t, 0, 0);
       }
     }
 
+    Equations eq;  // the run's equations (the deck holds none)
     EquationLog log_;
   };
 
   TEST_F(FaceFluxThinning, ThinningTheRowsLeavesTheIntegralsExact) {
     const double P = 1.0e5, T = 298.15, u0 = 0.05, a = 1e-3;
-    for (double& p : data.state.pressure.var) p = P;
-    for (double& t : data.state.fluid_temperature.var) t = T;
-    for (auto& [c, eq] : data.state.mole_fraction)
-      for (double& y : eq.var) y = (c == "CarbonDioxide") ? 0.25 : 0.75;
+    for (double& p : eq.pressure.var) p = P;
+    for (double& t : eq.fluid_temperature.var) t = T;
+    for (auto& [c, field] : eq.mole_fraction)
+      for (double& y : field.var) y = (c == "CarbonDioxide") ? 0.25 : 0.75;
 
-    log_.LogState(data.state, 0.0, 0, 0);
+    log_.LogState(eq, 0.0, 0, 0);
     const std::size_t row_bytes = log_.GetLog(0, 0).step_data.row_bytes;
     ASSERT_GT(row_bytes, 0u);
     log_.max_bytes_per_step_ = 200 * row_bytes;
@@ -234,11 +235,11 @@ namespace adsim {
   // the grid keeps a row every half interval after the step-start rows, and
   // the budget then counts only those rows.
   TEST_F(FaceFluxThinning, TheTimeGridAndTheBudgetTogether) {
-    for (double& u : data.state.velocity.var) u = 0.1;
+    for (double& u : eq.velocity.var) u = 0.1;
     const double dt = 0.01;
     const int n = 20001;  // t = 0 .. 200
     log_.min_row_interval_ = 1.0;
-    for (int i = 0; i < n; ++i) log_.LogState(data.state, i * dt, 0, 0);
+    for (int i = 0; i < n; ++i) log_.LogState(eq, i * dt, 0, 0);
     {
       const Log& l = log_.GetLog(0, 0);
       const auto& t = l.step_data.times;
@@ -258,7 +259,7 @@ namespace adsim {
 
     // The next cycle's step with a budget of 100 rows on top of the grid.
     log_.max_bytes_per_step_ = 100 * log_.GetLog(0, 0).step_data.row_bytes;
-    for (int i = 0; i < n; ++i) log_.LogState(data.state, i * dt, 0, 1);
+    for (int i = 0; i < n; ++i) log_.LogState(eq, i * dt, 0, 1);
     const Log& l = log_.GetLog(1, 0);
     const auto& t = l.step_data.times;
     EXPECT_GT(l.step_data.thinnings, 0);
@@ -271,7 +272,7 @@ namespace adsim {
     for (const auto& [component, vars] : l.component_variables)
       for (const auto& [type, d] : vars) EXPECT_EQ(d.values.size(), t.size()) << component;
 
-    const double C = data.state.pressure.var[0] / (constants::kIdealGasConstant * data.state.fluid_temperature.var[0]);
+    const double C = eq.pressure.var[0] / (constants::kIdealGasConstant * eq.fluid_temperature.var[0]);
     const double expected = 0.1 * C * (n - 1) * dt * log_.GetDomain().area.front();
     EXPECT_NEAR(GetTotalMolesIn(log_, 1, 0, BoundaryLocation::BOTTOM), expected, 1e-10 * expected);
   }
@@ -279,7 +280,7 @@ namespace adsim {
   // Off (the default), every logged point is a row.
   TEST_F(FaceFluxThinning, OffKeepsEveryRow) {
     EXPECT_FALSE(data.settings.thin_log_);
-    for (int i = 0; i < 3000; ++i) log_.LogState(data.state, i * 1e-3, 0, 0);
+    for (int i = 0; i < 3000; ++i) log_.LogState(eq, i * 1e-3, 0, 0);
     EXPECT_EQ(log_.GetLog(0, 0).step_data.times.size(), 3000u);
   }
 

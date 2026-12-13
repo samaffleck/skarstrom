@@ -137,7 +137,7 @@ TEST(IsothermHysteresis, BranchIsothermUsesTheDesorptionParameters) {
   const Case cases[] = {{500.0, 4.0123852030798055, 5.072980331977004},
                         {1000.0, 6.712399808385673, 6.459788649176545},
                         {2000.0, 7.901624714311057, 7.897074471041929}};
-  Equations& state = d.state;
+  Equations state;  // only its current step is read
   Step& purge = d.cycle.step_list_[1];
   ASSERT_EQ(source.BranchIsotherm(state, iso), iso);  // no current step
   state.SetCurrentStep(&purge);
