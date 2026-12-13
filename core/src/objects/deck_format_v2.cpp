@@ -25,6 +25,8 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
+#include <type_traits>
 #include <vector>
 
 #include "adsim/boundary_conditions/boundary_conditions.h"
@@ -800,7 +802,7 @@ namespace adsim::deck_v2 {
             for (const auto& c : d_.fluid.components_) {
               const auto it = src.IsothermMap().find(c);
               if (it == src.IsothermMap().end()) continue;
-              Keep(Object(iso, c, "Isotherm", IsothermKind(it->second).tag));
+              Object(iso, c, "Isotherm", IsothermKind(it->second).tag);
             }
             if (!rated.empty()) {
               Cursor kin = Map(a, "kinetics");
@@ -809,14 +811,14 @@ namespace adsim::deck_v2 {
                 if (mt == src.mass_transfer_models_.end() || !mt->second) continue;
                 IMassTransferModel* m = mt->second.get();
                 const std::string rate_tag = FamilyTag(ModelFamily::RateModel, static_cast<size_t>(m->GetModelType()));
-                Cursor rate = Keep(Object(kin, c, "RateModel", rate_tag));
+                Cursor rate = Object(kin, c, "RateModel", rate_tag);
                 std::vector<std::string> rate_names;
                 if (const KindDescriptor* k = FindKind(ModelFamily::RateModel, rate_tag))
                   for (const auto& p : k->parameters) rate_names.push_back(p.name);
                 rules.push_back(SlotRule("kinetics[" + c + "].", rate_names, {"kinetics", c}));
                 if (m->mtc_model_) {
-                  Keep(Object(rate, "coefficient", "RateCoefficient",
-                              FamilyTag(ModelFamily::RateCoefficient, static_cast<size_t>(m->mtc_model_->GetModelType()))));
+                  Object(rate, "coefficient", "RateCoefficient",
+                         FamilyTag(ModelFamily::RateCoefficient, static_cast<size_t>(m->mtc_model_->GetModelType())));
                   rules.push_back(PrefixRule("kinetics[" + c + "].", {"kinetics", c, "coefficient"}));
                 }
               }
@@ -825,7 +827,7 @@ namespace adsim::deck_v2 {
               Cursor rx = Array(a, "reactions", "Reaction");
               size_t i = 0;
               for (auto& r : ads.reaction_source_.reactions_) {
-                Cursor rv = Keep(Push(rx));
+                Cursor rv = Push(rx);
                 StructInt(rv, "id", static_cast<long long>(r.id_), LeafSchema::Type::Id, "Reaction id.");
                 StructString(rv, "name", r.name_);
                 StructString(rv, "effectiveness_mode", KindName(build::EffectivenessKinds(), static_cast<int>(r.effectiveness_.mode_)),
@@ -840,22 +842,22 @@ namespace adsim::deck_v2 {
                   for (std::size_t s : r.steps_) steps.push_back(static_cast<long long>(s));
                   StructList(rv, "steps", steps, LeafSchema::Type::IdList, "Step ids.");
                 }
-                if (r.rate_) Keep(Object(rv, "rate", "ReactionRate", ReactionRateKindString(r.rate_->GetType())));
+                if (r.rate_) Object(rv, "rate", "ReactionRate", ReactionRateKindString(r.rate_->GetType()));
                 rules.push_back(PrefixRule("reaction[" + std::to_string(r.id_) + "].", {"reactions", std::to_string(i)}));
                 ++i;
               }
             }
             if (!ads.degradation_.Empty()) {
-              Cursor deg = Keep(Object(a, "degradation"));
+              Cursor deg = Object(a, "degradation");
               Cursor mech = Array(deg, "mechanisms", "DegradationMechanism");
               size_t i = 0;
               for (auto& m : ads.degradation_.mechanisms_) {
-                Cursor mv = Keep(Push(mech));
+                Cursor mv = Push(mech);
                 StructInt(mv, "id", static_cast<long long>(m.id_), LeafSchema::Type::Id, "Mechanism id.");
                 StructString(mv, "name", m.name_);
                 StructString(mv, "target", m.target_, LeafSchema::Type::String, {},
                              "What the mechanism lowers: a component's capacity, or * for the whole adsorbent.");
-                if (m.rate_) Keep(Object(mv, "rate", "DegradationRate", ReactionRateKindString(m.rate_->GetType())));
+                if (m.rate_) Object(mv, "rate", "DegradationRate", ReactionRateKindString(m.rate_->GetType()));
                 rules.push_back(PrefixRule("degradation[" + std::to_string(m.id_) + "].",
                                            {"degradation", "mechanisms", std::to_string(i)}));
                 ++i;
@@ -901,7 +903,7 @@ namespace adsim::deck_v2 {
         auto* wb = bed.equations_.wall_temperature_boundary_condition_.get();
         const std::string tag = wb ? KindName(build::WallBoundaryKinds(), static_cast<int>(wb->GetModelType()))
                                    : std::string("zero_flux");
-        Keep(Object(c, "boundary", "WallBoundary", tag));
+        Object(c, "boundary", "WallBoundary", tag);
         rules.push_back(SlotRule("", SlotParameters(*FindKindSlot("WallBoundary"), tag), {"boundary"}));
         Finish(c, "wall.", later, rules);
       }
@@ -915,14 +917,14 @@ namespace adsim::deck_v2 {
           StructString(l, "kind", KindName(build::LayerKinds(), static_cast<int>(layer.kind_)), LeafSchema::Type::Choice,
                        build::LayerKinds(), "Packed particles or a structured (monolith, laminate) layer.");
           std::vector<Rule> rules;
+          std::vector<std::tuple<std::string, std::string, std::string>> slots;  // key, definition, tag
           auto& le = layer.equations_;
           auto slot = [&](const char* key, const char* def, ModelFamily f, auto* model) {
             if (!model) return;
             const std::string tag = FamilyTag(f, static_cast<size_t>(model->GetModelType()));
             rules.push_back(SlotRule("", SlotParameters(*FindKindSlot(def), tag), {key}));
-            slots_.emplace_back(key, def, tag);
+            slots.emplace_back(key, def, tag);
           };
-          slots_.clear();
           slot("dispersion", "Dispersion", ModelFamily::Dispersion, le.dispersion_model_.get());
           slot("heat_dispersion", "HeatDispersion", ModelFamily::HeatDispersion, le.heat_dispersion_model_.get());
           slot("internal_heat_transfer", "InternalHeatTransfer", ModelFamily::InternalHeatTransfer,
@@ -930,11 +932,10 @@ namespace adsim::deck_v2 {
           slot("external_heat_transfer", "ExternalHeatTransfer", ModelFamily::ExternalHeatTransfer,
                le.external_heat_transfer_model_.get());
           auto later = Claim(l, lp, rules, true);
-          for (const auto& [key, def, tag] : slots_) Keep(Object(l, key, def, tag));
+          for (const auto& [key, def, tag] : slots) Object(l, key, def, tag);
           Finish(l, lp, later, rules);
         }
       }
-      std::vector<std::tuple<std::string, std::string, std::string>> slots_;
 
       void CycleSection(Cursor& c) {
         Claim(c, "cycle.", {});
@@ -987,19 +988,19 @@ namespace adsim::deck_v2 {
 
       void Pump(Cursor& owner, IPump* pump, std::vector<Rule>& rules) {
         if (!pump || !pump->use_pump_) return;
-        Cursor q = Keep(Object(owner, "pump", "Pump", FamilyTag(ModelFamily::Pump, static_cast<size_t>(pump->GetType()) + 1)));
+        Cursor q = Object(owner, "pump", "Pump", FamilyTag(ModelFamily::Pump, static_cast<size_t>(pump->GetType()) + 1));
         if (pump->energy_eq_)
-          Keep(Object(q, "energy", "PumpEnergy", FamilyTag(ModelFamily::PumpEnergy, static_cast<size_t>(pump->energy_eq_->GetType()))));
+          Object(q, "energy", "PumpEnergy", FamilyTag(ModelFamily::PumpEnergy, static_cast<size_t>(pump->energy_eq_->GetType())));
         if (pump->efficiency_model_) {
           const std::string tag = FamilyTag(ModelFamily::PumpEfficiency, static_cast<size_t>(pump->efficiency_model_->GetType()));
-          Keep(Object(q, "efficiency_model", "PumpEfficiency", tag));
+          Object(q, "efficiency_model", "PumpEfficiency", tag);
           rules.push_back(SlotRule("pump.", SlotParameters(*FindKindSlot("PumpEfficiency"), tag), {"pump", "efficiency_model"}));
         }
       }
 
       void Tank(Cursor& owner, const BufferTankSource& t) {
         if (!t.IsActive() || t.source_endpoint_id_ == 0) return;
-        Cursor b = Keep(Object(owner, "buffer_tank"));
+        Cursor b = Object(owner, "buffer_tank");
         StructInt(b, "source_endpoint", static_cast<long long>(t.source_endpoint_id_), LeafSchema::Type::Id,
                   "The endpoint whose moles of the previous cycle feed this inlet.");
       }

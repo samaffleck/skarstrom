@@ -19,6 +19,8 @@
 // The committed docs/schema/deck-v2.json must equal DeckFileSchema(); run the
 // tests with ADSIM_UPDATE_DECK_SCHEMA=1 to rewrite it.
 
+#include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
@@ -272,7 +274,7 @@ protected:
         "location", "z", "cycle", "cycle_offset", "x_unit", "x_scale", "y_unit", "weight", "uncertainty"};
     for (const auto& s : file.structure) {
       const std::string key = s.substr(s.rfind('/') + 1);
-      const bool position = !key.empty() && std::all_of(key.begin(), key.end(), ::isdigit);
+      const bool position = !key.empty() && std::all_of(key.begin(), key.end(), [](unsigned char ch) { return std::isdigit(ch) != 0; });
       EXPECT_TRUE(structural.count(key) || position) << "structure under an unknown key: " << s;
     }
 
