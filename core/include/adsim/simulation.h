@@ -48,6 +48,7 @@
 #include "adsim/solver/operating_limits.h"
 #include "adsim/solver/run_health.h"
 #include "adsim/solver/run_layout.h"
+#include "adsim/solver/model.h"
 #include "adsim/objects/wall_design.h"
 
 namespace adsim {
@@ -78,8 +79,14 @@ namespace adsim {
   using CancelPoll = std::function<bool()>;
 
   struct RunOptions {
-    // Overrides the deck's number of cycles for this run (and leaves it set).
+    // Overrides the deck's number of cycles for this run. The deck keeps its
+    // own value: a run never writes the deck.
     std::optional<int> cycles;
+    // Overrides the deck's CSS minimum number of cycles (css.min_cycles) for
+    // this run. A warm start subtracts the cycles behind its state from it.
+    std::optional<int> min_cycles;
+    // Overrides the deck's relative tolerance (settings.reltol) for this run.
+    std::optional<double> reltol;
     RunProgressCallback progress;
     CancelPoll cancel;
     // Solver messages up to this level are kept (Simulation::Messages) and
@@ -324,10 +331,20 @@ namespace adsim {
     // The results of the previous run stay readable until the next run.
     // Throws std::logic_error during a chunked run.
     void SetData(UserData&& data);
-    // Writes the deck as cereal JSON (the "value0" file format).
+    // Writes the deck as cereal JSON (the "value0" file format). After a run,
+    // and while the deck is unchanged since that run, the file holds what the
+    // run wrote into its copy of the deck (see SaveText).
     void Save(const std::string& path);
-    // The deck as cereal JSON text (the "simulation" string format).
+    // The deck as cereal JSON text (the "simulation" string format), as Save.
     std::string ToJson();
+    // The bytes Save writes (the "value0" file format), without counting a
+    // save (SimulationInfo::sim_version). After a run, while the deck is
+    // unchanged since the run compiled it, this is the run's copy of the deck
+    // (its endpoint summaries, resolved step times, evaluated run-time
+    // expressions and Initialise fix-ups) with the deck's SimulationInfo: the
+    // bytes a save after a run gave when the run wrote the deck itself.
+    // Otherwise it is the deck.
+    std::string SaveText() const;
 
     UserData& Data() { return *data_; }
     const UserData& Data() const { return *data_; }
@@ -446,6 +463,13 @@ namespace adsim {
     // new run's reset. Valid until the next run or Load*. For tests and
     // diagnostics; RunModel() and the logs are the stable results.
     const Equations* RunEquations() const;
+    // The model the last run integrated (solver/model.h): the evaluated copy
+    // of the deck that Run / Start compiled, with what the run wrote into it.
+    // nullptr before the first run and after Load* or a new run's reset.
+    std::shared_ptr<const Model> LastModel() const { return model_; }
+    // The Newton-Krylov solves of the last run, by cycle (the run's CSS
+    // accelerator, CSSAccelerator::NewtonRecords); empty without a run.
+    const std::map<int, NewtonKrylovRecord>& NewtonKrylovRecords() const;
     const EquationLog& Log() const;
     const BoundaryLog& Boundaries() const;
     // Logged cycle indices (0-based, ascending; old cycles are evicted beyond
@@ -550,6 +574,13 @@ namespace adsim {
 
   private:
     void ResetResults();
+    // The deck the last run integrated (its model's copy), else the deck.
+    // Results that depend on the run's state read it.
+    const UserData& RunDeck() const { return model_ ? model_->Deck() : *data_; }
+    // Compiles the deck for a run (model_) and records its fingerprint.
+    void CompileModel();
+    // Calls `write` with the deck a save writes (see SaveText).
+    void WriteDeckToSave(const std::function<void(const UserData&)>& write) const;
     // Run from `start` (nullptr: initial conditions).
     RunResult RunFrom(const RunOptions& options, const CycleState* start);
     int ResolveCycle(int cycle) const;
@@ -568,6 +599,12 @@ namespace adsim {
     VariableLogEntry DegradationRateEntry(int cycle, int step, std::size_t adsorbent, const std::string& target) const;
 
     std::unique_ptr<UserData> data_;
+    // The model the last (or running) run integrates: compiled from data_ by
+    // Run / Start. Results read it; data_ is never written by a run.
+    std::shared_ptr<const Model> model_;
+    // The deck's saved content (all but SimulationInfo) when model_ was
+    // compiled: a save writes the run's copy only while the deck still has it.
+    std::string model_fingerprint_;
     std::unique_ptr<ParameterRegistry> registry_;
     std::unique_ptr<CoupledSolver> solver_;
     std::unique_ptr<CoupledSolverChuncked> chunked_;

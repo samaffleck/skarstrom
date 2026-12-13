@@ -62,7 +62,6 @@ namespace {
 
   Outcome Integrate(CoupledSolver& solver, UserData& data) {
     Outcome out;
-    data.settings.acc_css.ResetRun();
     solver.SetLogLevel(LogLevel::MEDIUM);
     solver.SetMessageCallback([&](LogLevel, const std::string& msg) {
       if (msg.find("CSS acceleration applied") != std::string::npos) ++out.applied;

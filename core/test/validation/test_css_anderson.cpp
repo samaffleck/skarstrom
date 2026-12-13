@@ -134,7 +134,7 @@ namespace adsim {
       // probe fails).
       template <class Reject>
       Run Cycle(AccelerationMethod method, double rho1, double rho2, int cycles, Reject reject) {
-        AccelerateCyclicSteadyState acc;
+        CSSAccelerator acc;
         acc.method_ = method;
         Run run;
         double a1 = 1.0, a2 = 1.0;

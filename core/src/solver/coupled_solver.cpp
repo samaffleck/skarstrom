@@ -230,7 +230,17 @@ namespace adsim {
     }
   }
 
-  CoupledSolver::CoupledSolver(UserData& data) : user_data_(data) {}
+  namespace {
+    // The CSS settings a run checks with: the deck's, with the run's
+    // override of the minimum number of cycles (RunOverrides::min_cycles).
+    CyclicSteadyState RunCSS(const CyclicSteadyState& deck, const RunOverrides& overrides) {
+      CyclicSteadyState css = deck;
+      if (overrides.min_cycles) css.min_cycles_ = *overrides.min_cycles;
+      return css;
+    }
+  }
+
+  CoupledSolver::CoupledSolver(UserData& data) : user_data_(data), accelerator_(data.settings.acc_css) {}
 
   void CoupledSolver::LogMessage(LogLevel level, const std::string& msg) {
     if (message_callback_ && level <= log_level_) {
@@ -556,6 +566,10 @@ namespace adsim {
     css_cycle_index_ = -1;
 
     solver_data_.State().TakeResidualError(); // drop any message from a previous run
+    // The run's overrides of deck values (RunOverrides) and its CSS
+    // accelerator, which starts afresh from the deck's settings.
+    solver_data_.SetRelativeTolerance(overrides_.reltol);
+    accelerator_.BeginRun(user_data_.settings.acc_css);
     std::string error_message;
     bool checks_successful = user_data_.PerformChecks(error_message);
     if (!checks_successful) {
@@ -604,7 +618,7 @@ namespace adsim {
 
     int sys_size = equations_.GetSystemSize();
     int total_steps = static_cast<int>(cycle.step_list_.size());
-    int total_cycles = cycle.number_of_cycles_;
+    int total_cycles = overrides_.cycles.value_or(cycle.number_of_cycles_);
 
     {
       std::ostringstream ss;
@@ -728,7 +742,7 @@ namespace adsim {
       std::optional<ProfileTimer> css_timer;  // CSS check + acceleration
       css_timer.emplace(solver_data_.State().profile.enabled, solver_data_.State().profile.css_ns);
 
-      auto& css = user_data_.settings.css;
+      CyclicSteadyState css = RunCSS(user_data_.settings.css, overrides_);
       CSSResult css_result = css.CheckCSS(equation_log_, cycle_index,
                                           [this](int c) { return jump_cycles_.count(c) > 0; });
       css_history_.Record(cycle_index, css_result);
@@ -746,10 +760,9 @@ namespace adsim {
       }
 
       auto& state = equations_;
-      auto& acc_css = user_data_.settings.acc_css;
       AccelerationNote acc_note;
       // No jump while the stopping rule counts quiet cycles (see Accelerate).
-      bool accelerated = acc_css.Accelerate(state, cycle_index, &acc_note, css_result.passing_cycles == 0);
+      bool accelerated = accelerator_.Accelerate(state, cycle_index, &acc_note, css_result.passing_cycles == 0);
       LogAccelerationNote(acc_note, [this](LogLevel level, const std::string& msg) { LogMessage(level, msg); });
       if (accelerated) {
         // Set up the first step's boundary conditions so the re-seed is validated
@@ -807,7 +820,7 @@ namespace adsim {
     return flag;
   }
 
-  CoupledSolverChuncked::CoupledSolverChuncked(UserData& data) : user_data_(data) {}
+  CoupledSolverChuncked::CoupledSolverChuncked(UserData& data) : user_data_(data), accelerator_(data.settings.acc_css) {}
 
   void CoupledSolverChuncked::LogMessage(LogLevel level, const std::string& msg) {
     if (message_callback_ && level <= log_level_) {
@@ -846,6 +859,9 @@ namespace adsim {
 
     if (!status_.IsActive()) { // Solver has not started
       solver_data_.State().TakeResidualError(); // drop any message from a previous run
+      // The run's overrides and its CSS accelerator (as IntegrateCycle).
+      solver_data_.SetRelativeTolerance(overrides_.reltol);
+      accelerator_.BeginRun(user_data_.settings.acc_css);
       std::string error_message;
       bool checks_successful = user_data_.PerformChecks(error_message);
       if (!checks_successful) {
@@ -930,7 +946,7 @@ namespace adsim {
         std::ostringstream ss;
         ss << "Solver initialised (system size: " << state.GetSystemSize()
            << ", steps per cycle: " << cycle.step_list_.size()
-           << ", max cycles: " << cycle.number_of_cycles_ << ")";
+           << ", max cycles: " << overrides_.cycles.value_or(cycle.number_of_cycles_) << ")";
         LogMessage(LogLevel::LOW, ss.str());
       }
       const auto& warn = user_data_.settings.warnings_;
@@ -980,9 +996,8 @@ namespace adsim {
     }
 
     auto& cycle = user_data_.cycle;    
-    auto& css = user_data_.settings.css;
     auto& step_list = cycle.step_list_;
-    int total_cycles = cycle.number_of_cycles_;    
+    int total_cycles = overrides_.cycles.value_or(cycle.number_of_cycles_);
     int total_steps = int(step_list.size());
 
     // Process steps until time limit is reached or simulation completes
@@ -1007,13 +1022,12 @@ namespace adsim {
 
         // Check for cyclic steady state before moving to next cycle. A warm
         // start continues the cycles behind its state: the minimum number of
-        // cycles counts them (only for this check, so the deck is unchanged
-        // between chunks).
-        const int saved_min_cycles = css.min_cycles_;
-        if (warm_) css.min_cycles_ = std::max(1, css.min_cycles_ - start_cycles_);
+        // cycles counts them (on the run's copy of the CSS settings, so the
+        // deck is unchanged), unless the run overrides the minimum.
+        CyclicSteadyState css = RunCSS(user_data_.settings.css, overrides_);
+        if (warm_ && !overrides_.min_cycles) css.min_cycles_ = std::max(1, css.min_cycles_ - start_cycles_);
         const CSSResult css_result = css.CheckCSS(equation_log_, status_.GetCycleIndex(),
                                                   [this](int c) { return jump_cycles_.count(c) > 0; });
-        css.min_cycles_ = saved_min_cycles;
         css_history_.Record(status_.GetCycleIndex(), css_result);
         LogUntestedComponents(css_result, css_untested_logged_,
                               [this](LogLevel level, const std::string& msg) { LogMessage(level, msg); });
@@ -1029,9 +1043,8 @@ namespace adsim {
           LogMessage(LogLevel::MEDIUM, "  CSS check: not converged (" + DescribeCSSResult(css_result) + ")");
         }
 
-        auto& acc_css = user_data_.settings.acc_css;
         AccelerationNote acc_note;
-        bool accelerated = acc_css.Accelerate(equations_, status_.GetCycleIndex(), &acc_note,
+        bool accelerated = accelerator_.Accelerate(equations_, status_.GetCycleIndex(), &acc_note,
                                               css_result.passing_cycles == 0);
         LogAccelerationNote(acc_note, [this](LogLevel level, const std::string& msg) { LogMessage(level, msg); });
         if (accelerated) {
@@ -1263,7 +1276,7 @@ namespace adsim {
     // A new cycle begins when we initialise its first step.
     if (step_index == 0) {
       LogMessage(LogLevel::LOW, "Cycle " + std::to_string(cycle_index + 1)
-                 + " of " + std::to_string(user_data_.cycle.number_of_cycles_));
+                 + " of " + std::to_string(overrides_.cycles.value_or(user_data_.cycle.number_of_cycles_)));
     }
     LogMessage(LogLevel::MEDIUM, "  Step " + std::to_string(step_index + 1)
                + "/" + std::to_string(total_steps) + ": \"" + step.step_name_ + "\"");
@@ -1495,7 +1508,7 @@ namespace adsim {
       return retval;
     }
 
-    retval = IDASVtolerances(ida_mem_, settings.reltol, abstol_vec_);
+    retval = IDASVtolerances(ida_mem_, RelativeTolerance(settings), abstol_vec_);
     if (retval != IDA_SUCCESS) {
       error_message += ("IDASVtolerances failed with code: " + std::to_string(retval));
       return retval;
@@ -1590,7 +1603,7 @@ namespace adsim {
         }
         if (ok) ok = IDASetQuadErrCon(ida_mem_, settings.quadrature_error_control_ ? SUNTRUE : SUNFALSE) == IDA_SUCCESS;
         if (ok && settings.quadrature_error_control_)
-          ok = IDAQuadSStolerances(ida_mem_, settings.reltol, settings.quadrature_abstol_) == IDA_SUCCESS;
+          ok = IDAQuadSStolerances(ida_mem_, RelativeTolerance(settings), settings.quadrature_abstol_) == IDA_SUCCESS;
         if (!ok) {
           // IDAFree releases the quadrature memory with the rest; just stop
           // using it. IDAS integrates quadratures only after IDAQuadInit
@@ -1990,7 +2003,7 @@ namespace adsim {
     if (ok) ok = (IDAInit(scratch, UpdateResiduals, t0, ys, yps) == IDA_SUCCESS);
     if (ok) {
       IDASetUserData(scratch, &BindRunContext(user_data, equations));
-      IDASVtolerances(scratch, settings.reltol, abstol_vec_);
+      IDASVtolerances(scratch, RelativeTolerance(settings), abstol_vec_);
       IDASetId(scratch, id_);
       As = SUNBandMatrix(sys_size, bw, bw, sunctx_);
       LSs = As ? SUNLinSol_Band(ys, As, sunctx_) : nullptr;

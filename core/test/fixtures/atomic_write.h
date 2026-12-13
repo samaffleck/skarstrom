@@ -25,6 +25,7 @@
 
 #include "adsim/objects/porous_media.h"
 #include "adsim/objects/user_data.h"
+#include "adsim/simulation.h"
 
 namespace adsim::test {
 
@@ -130,15 +131,11 @@ namespace adsim::test {
   // that form too: the deck is saved to text, loaded into a fresh deck,
   // evaluated as Simulation::Load does, and saved. `data` is left as it was
   // except for the save counter. The result is the same on every run.
-  inline void SaveDeckAtomically(UserData& data, const std::filesystem::path& file_name) {
-    std::ostringstream text;
-    {
-      cereal::JSONOutputArchive archive(text);
-      archive(data);
-    }
+  // SaveDeckTextAtomically does the same from the deck's saved text.
+  inline void SaveDeckTextAtomically(const std::string& text, const std::filesystem::path& file_name) {
     UserData loaded;
     LoadUserDataTransactional(loaded, [&](UserData& fresh) {
-      std::istringstream in(text.str());
+      std::istringstream in(text);
       cereal::JSONInputArchive archive(in);
       archive(fresh);
     });
@@ -147,6 +144,21 @@ namespace adsim::test {
     // the deck. Pin it, so that a deck is the same file on every run.
     loaded.info.sim_version = kExampleDeckSaveCount - 1;
     SaveToJsonAtomically(loaded, file_name);
+  }
+
+  inline void SaveDeckAtomically(UserData& data, const std::filesystem::path& file_name) {
+    std::ostringstream text;
+    {
+      cereal::JSONOutputArchive archive(text);
+      archive(data);
+    }
+    SaveDeckTextAtomically(text.str(), file_name);
+  }
+
+  // As above, for a Simulation: the bytes it saves (Simulation::SaveText),
+  // which after a run hold what the run wrote into its copy of the deck.
+  inline void SaveDeckAtomically(const Simulation& sim, const std::filesystem::path& file_name) {
+    SaveDeckTextAtomically(sim.SaveText(), file_name);
   }
 
   // SaveAdsorbentToJSON (adsim/objects/porous_media.h) through

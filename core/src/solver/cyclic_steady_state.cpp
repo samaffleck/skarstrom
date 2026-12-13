@@ -669,7 +669,7 @@ namespace adsim {
     }
   }
 
-  bool AccelerateCyclicSteadyState::Accelerate(Equations& state, int cycle_index, AccelerationNote* note,
+  bool CSSAccelerator::Accelerate(Equations& state, int cycle_index, AccelerationNote* note,
                                                bool allow_jump) {
     switch (method_) {
       case AccelerationMethod::AITKEN: return AccelerateAitken(state, cycle_index, note, allow_jump);
@@ -680,7 +680,7 @@ namespace adsim {
     return false;
   }
 
-  bool AccelerateCyclicSteadyState::AccelerateAitken(Equations& state, int cycle_index, AccelerationNote* note,
+  bool CSSAccelerator::AccelerateAitken(Equations& state, int cycle_index, AccelerationNote* note,
                                                      bool allow_jump) {
     // A cycle index that does not advance means a new run has started; drop the
     // history collected for the previous one.
@@ -874,7 +874,7 @@ namespace adsim {
     return true;
   }
 
-  void AccelerateCyclicSteadyState::ResetHistories() {
+  void CSSAccelerator::ResetHistories() {
     history_.clear();
     pairs_.clear();
     previous_end_.clear();
@@ -887,12 +887,12 @@ namespace adsim {
     newton_tight_ = false;
   }
 
-  void AccelerateCyclicSteadyState::ResetRun() {
+  void CSSAccelerator::ResetRun() {
     ResetHistories();
     last_cycle_index_ = -1;
   }
 
-  bool AccelerateCyclicSteadyState::AccelerateAnderson(Equations& state, int cycle_index, AccelerationNote* note,
+  bool CSSAccelerator::AccelerateAnderson(Equations& state, int cycle_index, AccelerationNote* note,
                                                        bool allow_jump) {
     // A cycle index that does not advance means a new run has started.
     if (cycle_index <= last_cycle_index_) {
@@ -904,7 +904,7 @@ namespace adsim {
     return AndersonStep(state, cycle_index, note, allow_jump);
   }
 
-  bool AccelerateCyclicSteadyState::AndersonStep(Equations& state, int cycle_index, AccelerationNote* note,
+  bool CSSAccelerator::AndersonStep(Equations& state, int cycle_index, AccelerationNote* note,
                                                  bool allow_jump) {
     const std::vector<Equation*>& equations = state.GetEquations();
 
@@ -1131,7 +1131,7 @@ namespace adsim {
     }
   }
 
-  bool AccelerateCyclicSteadyState::AccelerateNewtonKrylov(Equations& state, int cycle_index, AccelerationNote* note,
+  bool CSSAccelerator::AccelerateNewtonKrylov(Equations& state, int cycle_index, AccelerationNote* note,
                                                            bool allow_jump) {
     // A cycle index that does not advance means a new run has started.
     if (cycle_index <= last_cycle_index_) ResetHistories();

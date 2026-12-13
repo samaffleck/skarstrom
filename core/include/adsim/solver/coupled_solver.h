@@ -22,6 +22,7 @@
 #include "adsim/solver/run_health.h"
 #include "adsim/solver/cycle_state.h"
 #include "adsim/solver/kpi_quadrature.h"
+#include "adsim/solver/model.h"
 
 // SUNDIALS includes
 #include <ida/ida.h>
@@ -429,6 +430,14 @@ namespace adsim {
     bool StepQuadratures(std::vector<double>& out) const;
 
     // Raw integrator handles, for the same prototype only.
+    // The run's relative tolerance in place of settings.reltol (empty: the
+    // deck's). Set before Initialise (RunOverrides::reltol); a run never
+    // writes the deck's value.
+    void SetRelativeTolerance(std::optional<double> reltol) { reltol_override_ = reltol; }
+    double RelativeTolerance(const IDASettings& settings) const {
+      return reltol_override_ ? *reltol_override_ : static_cast<double>(settings.reltol);
+    }
+
     void* IdaMemory() const { return ida_mem_; }
     N_Vector StateVector() const { return y_; }
     N_Vector DerivativeVector() const { return yp_; }
@@ -512,6 +521,7 @@ namespace adsim {
     mutable N_Vector yQ_tmp_ = nullptr;
     KpiQuadratureLayout quad_layout_{};
     std::vector<double> quad_carry_;
+    std::optional<double> reltol_override_;
 
   };
 
@@ -568,6 +578,19 @@ namespace adsim {
     int GetCSSCycleIndex() const { return css_cycle_index_; }
     bool ReachedCSS() const { return css_cycle_index_ >= 0; }
 
+    // Overrides of deck values for the next IntegrateCycle (RunOverrides,
+    // solver/model.h): the number of cycles, the CSS minimum number of cycles
+    // and the relative tolerance. The deck is not written.
+    void SetOverrides(const RunOverrides& overrides) { overrides_ = overrides; }
+    const RunOverrides& GetOverrides() const { return overrides_; }
+
+    // The run's CSS accelerator. IntegrateCycle copies the deck's
+    // acceleration settings into it and forgets the previous run's data; a
+    // cycle map set here (Newton-Krylov) is kept. After the run it holds the
+    // run's Newton-Krylov records.
+    CSSAccelerator& Accelerator() { return accelerator_; }
+    const CSSAccelerator& Accelerator() const { return accelerator_; }
+
     void SaveLogs(const std::string& directory = "Results") const { equation_log_.SaveToFile(directory); }
     const EquationLog& GetLog() const { return equation_log_; }
     const BoundaryLog& GetBoundaryLog() const { return boundary_log_; }
@@ -610,7 +633,8 @@ namespace adsim {
     int css_cycle_index_ = -1;
     const CycleState* initial_state_ = nullptr;
     double cycle_start_time_ = 0.0;  // solver time at the start of the running cycle [s]
-
+    RunOverrides overrides_;
+    CSSAccelerator accelerator_;
   };
 
   class CoupledSolverChuncked {
@@ -631,6 +655,12 @@ namespace adsim {
     // state (CycleState::cycles) for this run. nullptr (the default) starts
     // from the initial conditions. The pointee must outlive the Start call.
     void SetInitialState(const CycleState* state) { initial_state_ = state; }
+
+    // As CoupledSolver::SetOverrides and CoupledSolver::Accelerator.
+    void SetOverrides(const RunOverrides& overrides) { overrides_ = overrides; }
+    const RunOverrides& GetOverrides() const { return overrides_; }
+    CSSAccelerator& Accelerator() { return accelerator_; }
+    const CSSAccelerator& Accelerator() const { return accelerator_; }
 
     bool IsActive() const { return status_.IsActive(); }
     ChunkStatus GetStatus() const { return status_; }
@@ -705,6 +735,8 @@ namespace adsim {
     // CycleState::cycles of the state the active run started from (0: cold).
     int start_cycles_ = 0;
     bool warm_ = false;
+    RunOverrides overrides_;
+    CSSAccelerator accelerator_;
   };
 
 } // end adsim namespace

@@ -45,7 +45,7 @@ namespace adsim {
     // The Newton-Krylov solves of a run, oldest first.
     std::vector<NewtonKrylovRecord> Solves(Simulation& sim) {
       std::vector<NewtonKrylovRecord> out;
-      for (const auto& [cycle, record] : sim.Data().settings.acc_css.NewtonRecords()) out.push_back(record);
+      for (const auto& [cycle, record] : sim.NewtonKrylovRecords()) out.push_back(record);
       return out;
     }
 
@@ -456,7 +456,6 @@ namespace adsim {
     data.cycle.number_of_cycles_ = 40;
     std::string err;
     ASSERT_TRUE(data.EvaluateAllExpressions(err)) << err;
-    data.settings.acc_css.ResetRun();
     CoupledSolver solver(data);
     int applied = 0;
     solver.SetLogLevel(LogLevel::MEDIUM);
@@ -465,7 +464,7 @@ namespace adsim {
     });
     ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0);
     EXPECT_GT(applied, 0);
-    EXPECT_TRUE(data.settings.acc_css.NewtonRecords().empty());
+    EXPECT_TRUE(solver.Accelerator().NewtonRecords().empty());
   }
 
 

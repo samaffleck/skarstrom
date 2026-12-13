@@ -491,7 +491,7 @@ void SaveAsExample(Simulation& sim, const RunResult& res, const std::string& nam
                   << "): " << w.message;
   const std::filesystem::path dir = std::filesystem::current_path() / "../examples/decks";
   std::filesystem::create_directories(dir);
-  test::SaveDeckAtomically(sim.Data(), dir / (name + ".json"));
+  test::SaveDeckAtomically(sim, dir / (name + ".json"));
 }
 
 void ExpectHealthy(const RunResult& res, const std::string& label) {

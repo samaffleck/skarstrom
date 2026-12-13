@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include <cereal/archives/binary.hpp>
 #include <cereal/archives/json.hpp>
 
 #include "adsim/solver/cyclic_steady_state.h"
@@ -25,14 +26,18 @@ namespace adsim {
 
   namespace {
     // The cycle map for the Newton-Krylov acceleration (cyclic_steady_state.h):
-    // plain cycles of a scratch copy of the deck, started from the live run's
-    // state at the cycle boundary with the unknowns replaced. The copy has its
-    // CSS check and acceleration off, so it runs exactly one cycle, and the
-    // live run (its solver, log and state) is never touched.
+    // plain cycles of a scratch copy of the run's deck, started from the live
+    // run's state at the cycle boundary with the unknowns replaced. The copy
+    // has its CSS check and acceleration off, so it runs exactly one cycle, and
+    // the live run (its solver, log and state) is never touched. `reltol` is
+    // the live run's relative tolerance; the scratch cycles run at it, or at
+    // the one SetEvaluationTolerance asks for, as a run override (the scratch
+    // deck is not written).
     class SimulationCycleMap : public CycleMapEvaluator {
     public:
-      SimulationCycleMap(UserData& live, std::function<bool()> stop, std::function<void(const std::string&)> log)
-        : live_(live), stop_(std::move(stop)), log_(std::move(log)) {}
+      SimulationCycleMap(UserData& live, double reltol, std::function<bool()> stop,
+                         std::function<void(const std::string&)> log)
+        : live_(live), reltol_(reltol), eval_reltol_(reltol), stop_(std::move(stop)), log_(std::move(log)) {}
 
       bool Begin(const Equations& live, const std::vector<NewtonUnknown>& unknowns) override {
         try {
@@ -74,6 +79,7 @@ namespace adsim {
         for (size_t i = 0; i < x.size(); ++i) base_.y[index_[i]] = x[i];
         RunOptions options;
         options.cancel = stop_;
+        options.reltol = eval_reltol_;
         try {
           const RunResult r = scratch_->RunCycle(base_, options);
           if (!r.Ok() || !scratch_->HasFinalState()) return false;
@@ -87,12 +93,11 @@ namespace adsim {
         return true;
       }
 
-      double RelativeTolerance() const override { return live_.settings.reltol; }
+      double RelativeTolerance() const override { return reltol_; }
 
       void SetEvaluationTolerance(double reltol) override {
         if (!scratch_) return;
-        const double value = reltol > 0.0 ? reltol : static_cast<double>(live_.settings.reltol);
-        scratch_->Data().settings.reltol = value;
+        eval_reltol_ = reltol > 0.0 ? reltol : reltol_;
       }
 
       void Log(const std::string& message) override {
@@ -101,6 +106,8 @@ namespace adsim {
 
     private:
       UserData& live_;
+      double reltol_;       // the live run's relative tolerance
+      double eval_reltol_;  // the scratch cycles' (SetEvaluationTolerance)
       std::function<bool()> stop_;
       std::function<void(const std::string&)> log_;
       std::unique_ptr<Simulation> scratch_;
@@ -291,6 +298,8 @@ namespace adsim {
     if (chunked_ && chunked_->IsActive()) chunked_->Stop();
     solver_.reset();
     chunked_.reset();
+    model_.reset();
+    model_fingerprint_.clear();
     registry_.reset();
     result_ = RunResult{};
     messages_.clear();
@@ -325,18 +334,84 @@ namespace adsim {
     registry_.reset();
   }
 
+  // -------------------------------------------------------------------------
+  // Run results in the saved deck (a shim, kept in this one place).
+  //
+  // A run integrates a compiled copy of the deck (Model), so what a run used
+  // to write into the deck is on that copy: the endpoint summaries, the step
+  // times a fraction-mode cycle resolves, the values of run-time expressions
+  // and the Initialise fix-ups. A save after a run writes the copy, with the
+  // deck's own SimulationInfo, so that load -> run -> save gives the bytes it
+  // gave when the run wrote the deck. It does so only while the deck is
+  // unchanged since the compile (DeckFingerprint); after an edit the deck
+  // itself is written. A later deck-format change, which drops the run
+  // results from the file, removes this shim.
+  // -------------------------------------------------------------------------
+
+  namespace {
+    // The saved content of a deck except its SimulationInfo (which a save
+    // changes and the shim takes from the deck): the binary archive of each
+    // other section, in UserData's order.
+    std::string DeckFingerprint(const UserData& d) {
+      std::ostringstream oss(std::ios::out | std::ios::binary);
+      {
+        cereal::BinaryOutputArchive ar(oss);
+        ar(d.adsorbent_directory, d.bed, d.fluid, d.ic, d.cycle, d.settings, d.exp_data_, d.kpi_config,
+           d.variable_registry, d.cost_estimator, d.sensitivity_study, d.lifetime, d.emissions);
+      }
+      return oss.str();
+    }
+  }
+
+  void Simulation::CompileModel() {
+    model_fingerprint_.clear();
+    model_ = Model::Compile(*data_);
+    model_fingerprint_ = DeckFingerprint(*data_);
+  }
+
+  void Simulation::WriteDeckToSave(const std::function<void(const UserData&)>& write) const {
+    if (!model_ || IsRunning() || DeckFingerprint(*data_) != model_fingerprint_) {
+      write(*data_);
+      return;
+    }
+    // The run's copy with the deck's SimulationInfo (title, save counter).
+    UserData& run = model_->RunDeck();
+    struct RestoreInfo {
+      UserData& d;
+      SimulationInfo info;
+      ~RestoreInfo() { d.info = std::move(info); }
+    } restore{run, run.info};
+    run.info = data_->info;
+    write(run);
+  }
+
   void Simulation::Save(const std::string& path) {
     std::ofstream file(path);
     if (!file.is_open()) throw std::runtime_error("cannot write " + path);
     data_->info.sim_version++;
-    cereal::JSONOutputArchive archive(file);
-    archive(*data_);
+    WriteDeckToSave([&file](const UserData& deck) {
+      cereal::JSONOutputArchive archive(file);
+      archive(deck);
+    });
   }
 
   std::string Simulation::ToJson() {
-    std::string out;
-    SaveToString(*data_, out);
-    return out;
+    data_->info.sim_version++;
+    std::ostringstream oss;
+    WriteDeckToSave([&oss](const UserData& deck) {
+      cereal::JSONOutputArchive archive(oss);
+      archive(cereal::make_nvp("simulation", deck));
+    });
+    return oss.str();
+  }
+
+  std::string Simulation::SaveText() const {
+    std::ostringstream oss;
+    WriteDeckToSave([&oss](const UserData& deck) {
+      cereal::JSONOutputArchive archive(oss);
+      archive(deck);
+    });
+    return oss.str();
   }
 
   bool Simulation::Check(std::string& error) {
@@ -462,24 +537,14 @@ namespace adsim {
       return RunCycle(from, options);
     }
     RunOptions one = options;
-    one.cycles.reset();
-    UserData& data = *data_;
-    const int saved = data.cycle.number_of_cycles_;
-    data.cycle.number_of_cycles_ = 1;
-    RunResult r = RunFrom(one, nullptr);
-    data.cycle.number_of_cycles_ = saved;
-    return r;
+    one.cycles = 1;
+    return RunFrom(one, nullptr);
   }
 
   RunResult Simulation::RunCycle(const CycleState& from, const RunOptions& options) {
     RunOptions one = options;
-    one.cycles.reset();
-    UserData& data = *data_;
-    const int saved = data.cycle.number_of_cycles_;
-    data.cycle.number_of_cycles_ = 1;
-    RunResult r = RunFrom(one, &from);
-    data.cycle.number_of_cycles_ = saved;
-    return r;
+    one.cycles = 1;
+    return RunFrom(one, &from);
   }
 
   RunResult Simulation::RunFrom(const RunOptions& options, const CycleState* start) {
@@ -491,17 +556,20 @@ namespace adsim {
       start = keep_start.get();
     }
     ResetResults();
-    UserData& data = *data_;
-    if (options.cycles) data.cycle.number_of_cycles_ = std::max(1, *options.cycles);
-    {
-      std::string err;
-      if (!data.EvaluateAllExpressions(err)) {
-        result_.status = RunStatus::Failed;
-        result_.return_code = -1;
-        result_.message = "Expression evaluation failed: " + err;
-        return result_;
-      }
+    // The run integrates a compiled copy of the deck (Model): the deck itself
+    // is not written by the run.
+    try {
+      CompileModel();
+    } catch (const std::invalid_argument& e) {
+      result_.status = RunStatus::Failed;
+      result_.return_code = -1;
+      result_.message = e.what();
+      return result_;
     }
+    UserData& data = model_->RunDeck();
+    RunOverrides overrides;
+    if (options.cycles) overrides.cycles = std::max(1, *options.cycles);
+    overrides.reltol = options.reltol;
 
     // A state on another grid or with other step times is adapted to the deck
     // first (PrepareCycleState: remap, stretched histories). One that does not
@@ -558,19 +626,19 @@ namespace adsim {
     }
 
     // A warm start continues the cycles behind its state: the CSS minimum
-    // number of cycles counts them (restored after the run).
-    auto& css = data.settings.css;
-    const int saved_min_cycles = css.min_cycles_;
-    if (start) css.min_cycles_ = std::max(1, css.min_cycles_ - start->cycles);
+    // number of cycles counts them (a run override; the deck keeps its own).
+    if (options.min_cycles || start) {
+      const int min_cycles = options.min_cycles.value_or(data.settings.css.min_cycles_);
+      overrides.min_cycles = start ? std::max(1, min_cycles - start->cycles) : min_cycles;
+    }
+    solver.SetOverrides(overrides);
 
-    // The CSS accelerator starts the run afresh; Newton-Krylov gets its
-    // cycle map (scratch cycles, cancelled with the run).
-    auto& acc = data.settings.acc_css;
-    acc.ResetRun();
-    if (acc.method_ == AccelerationMethod::NEWTON_KRYLOV) {
+    // The solver's CSS accelerator starts the run afresh; Newton-Krylov gets
+    // its cycle map (scratch cycles, cancelled with the run).
+    if (data.settings.acc_css.method_ == AccelerationMethod::NEWTON_KRYLOV) {
       auto cancel = options.cancel;
-      acc.SetCycleMap(std::make_shared<SimulationCycleMap>(
-          data,
+      solver.Accelerator().SetCycleMap(std::make_shared<SimulationCycleMap>(
+          data, overrides.reltol.value_or(data.settings.reltol),
           [&solver, &cancelled, cancel]() {
             if (cancel && !cancelled && cancel()) {
               cancelled = true;
@@ -593,8 +661,7 @@ namespace adsim {
     } catch (const std::exception& e) {
       exception_text = e.what();
     }
-    acc.SetCycleMap(nullptr);
-    css.min_cycles_ = saved_min_cycles;
+    solver.Accelerator().SetCycleMap(nullptr);
     solver.SetInitialState(nullptr);
     result_.wall_time_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     // The callbacks capture locals of this call; the solver outlives it.
@@ -661,16 +728,19 @@ namespace adsim {
     chunked_log_level_ = log_level;
     chunked_on_message_ = std::move(on_message);
 
+    // As RunFrom: the run integrates a compiled copy of the deck.
+    try {
+      CompileModel();
+    } catch (const std::invalid_argument& e) {
+      result_.status = RunStatus::Failed;
+      result_.message = e.what();
+      return false;
+    }
+    UserData& data = model_->RunDeck();
+
     if (start_copy) {
       // As RunFrom: a state that does not fit is refused with the reason; one
       // on another grid or with other step times is adapted to the deck first.
-      UserData& data = *data_;
-      std::string err;
-      if (!data.EvaluateAllExpressions(err)) {
-        result_.status = RunStatus::Failed;
-        result_.message = "Expression evaluation failed: " + err;
-        return false;
-      }
       const std::string why = CycleStateIncompatibility(*start_copy, data);
       if (!why.empty()) {
         result_.status = RunStatus::Failed;
@@ -692,21 +762,18 @@ namespace adsim {
       chunked_start_cycles_ = chunked_start_->cycles;
     }
 
-    chunked_ = std::make_unique<CoupledSolverChuncked>(*data_);
+    chunked_ = std::make_unique<CoupledSolverChuncked>(data);
     chunked_->SetInitialState(chunked_start_.get());
     chunked_->SetLogLevel(log_level);
     chunked_->SetMessageCallback([this](LogLevel level, const std::string& msg) {
       messages_.push_back({level, msg});
       if (chunked_on_message_) chunked_on_message_(level, msg);
     });
-    auto& acc = data_->settings.acc_css;
-    acc.ResetRun();
-    acc.SetCycleMap(nullptr);
-    if (acc.method_ == AccelerationMethod::NEWTON_KRYLOV) {
+    if (data.settings.acc_css.method_ == AccelerationMethod::NEWTON_KRYLOV) {
       // The cycle map of a chunked run: its Newton-Krylov solve runs inside
       // one Advance call (the solve's cycles are not chunked).
-      acc.SetCycleMap(std::make_shared<SimulationCycleMap>(
-          *data_, std::function<bool()>{},
+      chunked_->Accelerator().SetCycleMap(std::make_shared<SimulationCycleMap>(
+          data, data.settings.reltol, std::function<bool()>{},
           [this](const std::string& msg) {
             if (static_cast<int>(LogLevel::MEDIUM) > static_cast<int>(chunked_log_level_)) return;
             messages_.push_back({LogLevel::MEDIUM, msg});
@@ -765,7 +832,7 @@ namespace adsim {
       if (result_.Ok() && result_.cycles_run > 0) {
         try {
           final_state_ = std::make_unique<CycleState>(
-              CaptureCycleState(*data_, chunked_->GetEquations(), chunked_start_cycles_ + result_.cycles_run));
+              CaptureCycleState(model_->RunDeck(), chunked_->GetEquations(), chunked_start_cycles_ + result_.cycles_run));
         } catch (const std::exception& e) {
           messages_.push_back({LogLevel::LOW, std::string("could not capture the final state: ") + e.what()});
         }
@@ -1013,7 +1080,7 @@ namespace adsim {
                      r.state_tolerance, r.passing_cycles, r.required_cycles, r.balance_error,
                      r.distance_estimated, r.convergence_rate, r.distance, r.distance_ratio, r.distance_note});
       // The Newton-Krylov solve made after this cycle, if any.
-      const auto& newton = data_->settings.acc_css.NewtonRecords();
+      const auto& newton = NewtonKrylovRecords();
       if (auto it = newton.find(c); it != newton.end()) {
         CSSRecord& rec = out.back();
         rec.newton_iterations = it->second.newton_iterations;
@@ -1025,6 +1092,13 @@ namespace adsim {
       }
     }
     return out;
+  }
+
+  const std::map<int, NewtonKrylovRecord>& Simulation::NewtonKrylovRecords() const {
+    static const std::map<int, NewtonKrylovRecord> kNone{};
+    if (solver_) return solver_->Accelerator().NewtonRecords();
+    if (chunked_) return chunked_->Accelerator().NewtonRecords();
+    return kNone;
   }
 
   const RunHealthReport& Simulation::RunHealth() const {
@@ -1040,7 +1114,7 @@ namespace adsim {
 
   OperatingLimitsReport Simulation::OperatingLimits(int cycle) const {
     if (!HasResults()) return {};
-    return CheckOperatingLimits(*data_, Log(), ResolveCycle(cycle));
+    return CheckOperatingLimits(RunDeck(), Log(), ResolveCycle(cycle));
   }
 
   WallDesignResult Simulation::WallDesign() {
@@ -1112,14 +1186,14 @@ namespace adsim {
                                                                      : VariableType::TEMPERATURE);
     if (T.times.empty()) return VariableLogEntry{};
     const VariableLogEntry P = log.GetVariable(cycle, step, VariableType::PRESSURE);
-    const auto& components = data_->fluid.components_;
+    const auto& components = RunDeck().fluid.components_;
     std::vector<VariableLogEntry> Y, Q;
     for (const auto& comp : components) {
       Y.push_back(log.GetComponentVariable(cycle, step, ComponentVariableType::MOLE_FRACTION, comp));
       Q.push_back(log.GetAdsorbentComponentVariable(cycle, step, ComponentVariableType::ADSORBED_CONCENTRATION, comp,
                                                     adsorbent));
     }
-    const Adsorbent& ads = data_->adsorbent_directory.Get(adsorbent);
+    const Adsorbent& ads = RunDeck().adsorbent_directory.Get(adsorbent);
     const AdsorptionSource& src = ads.adsorption_source_;
     const std::vector<double> mass = DegradationCellMasses(RunModel(), adsorbent);
 
@@ -1136,7 +1210,7 @@ namespace adsim {
     rs.y = &y;
     rs.q = &q;
     rs.eos = &log.GetEquationOfState();
-    rs.registry = &data_->variable_registry;
+    rs.registry = &RunDeck().variable_registry;
     out.values.reserve(T.values.size());
     for (std::size_t t = 0; t < T.values.size(); ++t) {
       const auto& Tr = T.values[t];
@@ -1163,7 +1237,7 @@ namespace adsim {
     result.cycle = c;
     const DegradationQuadratureLayout layout = DegradationQuadratureLayout::For(*this);
     if (layout.Empty()) return result;
-    const int n_steps = static_cast<int>(data_->cycle.step_list_.size());
+    const int n_steps = static_cast<int>(RunDeck().cycle.step_list_.size());
     const int N = layout.n_cells;
 
     // Each step's degradation block (the step's own integrals: the
@@ -1188,7 +1262,7 @@ namespace adsim {
       t.adsorbent = tb.adsorbent;
       t.adsorbent_label = AdsorbentLabel(Log(), tb.adsorbent);
       t.target = tb.target;
-      const Adsorbent& ads = data_->adsorbent_directory.Get(tb.adsorbent);
+      const Adsorbent& ads = RunDeck().adsorbent_directory.Get(tb.adsorbent);
       t.activity.assign(N, 0.0);
       for (int n = 0; n < N; ++n) t.activity[n] = ads.adsorption_source_.Activity(tb.target, n);
       t.solid_mass = DegradationCellMasses(RunModel(), tb.adsorbent);
@@ -1354,7 +1428,7 @@ namespace adsim {
     ts.component = component;
     // The bed-end pressure, temperature and mole fraction are the endpoint
     // logs (what StreamSeries returns), not ghost-cell values.
-    const BedBoundarySources sources{&Boundaries(), &data_->cycle.step_list_};
+    const BedBoundarySources sources{&Boundaries(), &RunDeck().cycle.step_list_};
     if (auto bulk = Lookup(kBulk, variable)) {
       if (!component.empty())
         throw std::invalid_argument("'" + variable + "' is a bulk variable; do not pass a component");

@@ -15,6 +15,8 @@
 #include <algorithm>
 #include <sstream>
 
+#include <cereal/archives/binary.hpp>
+
 #include <cmath>
 
 
@@ -473,6 +475,36 @@ namespace adsim {
       state.UpdateDiagnosticEquations(context);
       state.SetAdsorbedPhaseInitialConditions();
     }
+  }
+
+  UserData UserData::Clone() const {
+    std::stringstream buffer(std::ios::in | std::ios::out | std::ios::binary);
+    {
+      cereal::BinaryOutputArchive archive(buffer);
+      archive(*this);
+    }
+    UserData copy;
+    {
+      cereal::BinaryInputArchive archive(buffer);
+      archive(copy);
+    }
+    // Options that are not serialised.
+    copy.settings = settings;
+    copy.model_options_ = model_options_;
+    copy.load_generation_ = load_generation_;
+    return copy;
+  }
+
+  void ApplyDeckFixUps(UserData& data) {
+    Fluid& fluid = data.fluid;
+    for (const std::string& component : fluid.components_) {
+      fluid.gas_heat_capacity_.try_emplace(component, Fluid::DefaultGasHeatCapacity(component));
+      fluid.adsorbed_heat_capacity_.try_emplace(component, 0.0);
+    }
+    for (const auto& layer : data.bed.layers_.layers_)
+      for (const auto& [id, fraction] : layer.composition_)
+        if (data.adsorbent_directory.Contains(id))
+          data.adsorbent_directory.Get(id).adsorption_source_.Initialise(fluid);
   }
 
   void UserData::RemoveAdsorbent(AdsorbentID id) {

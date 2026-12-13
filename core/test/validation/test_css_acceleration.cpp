@@ -344,7 +344,7 @@ namespace adsim {
     // Feeds samples k = 0, 1, 2 at cycles start, start+1, start+2.
     struct Outcome { bool moved; AccelerationNote note; };
     auto run = [&](double rho, int start, const double kicks[3]) {
-      AccelerateCyclicSteadyState acc;
+      CSSAccelerator acc;
       acc.method_ = AccelerationMethod::AITKEN;
       Outcome out{false, {}};
       for (int k = 0; k < 3; ++k) {
