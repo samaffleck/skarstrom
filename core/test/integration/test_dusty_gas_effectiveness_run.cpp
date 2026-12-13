@@ -175,7 +175,7 @@ TEST(DustyGasEffectivenessRun, DustyGasRateMatchesTheCellState) {
   for (const auto& c : comps) y[c] = LastRow(r.sim, ComponentVariableType::MOLE_FRACTION, c);
   Reaction& rx = r.sim.Data().adsorbent_directory.Get(r.cat).reaction_source_.Get(r.rxn);
   std::vector<double> M;
-  for (const auto& c : comps) M.push_back(r.sim.Data().fluid.molar_mass_.at(c));
+  for (const auto& c : comps) M.push_back(r.sim.LastModel()->Deck().fluid.molar_mass_.at(c));
 
   const int nc = static_cast<int>(comps.size());
   for (size_t n : {size_t{3}, size_t{15}, size_t{28}}) {

@@ -645,7 +645,7 @@ KnudsenRun RunThieleWithPoreRadius(const std::string& radius) {
   out.Dm = LastRow(r.sim, ComponentVariableType::MOLECULAR_DIFFUSION, BUT);
   out.k = o.k;
   out.T = o.temperature;
-  out.M = r.sim.Data().fluid.molar_mass_.at(BUT);
+  out.M = r.sim.LastModel()->Deck().fluid.molar_mass_.at(BUT);
   out.rho = o.solid_density;
   out.dp = o.particle_diameter;
   return out;

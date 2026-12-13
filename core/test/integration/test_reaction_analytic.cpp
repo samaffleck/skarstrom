@@ -344,7 +344,7 @@ KirchhoffResult KirchhoffRun(const std::string& mode, int cells) {
   EXPECT_TRUE(run.Ok()) << run.message;
   KirchhoffResult out;
   out.dH_ref = o.heat_of_reaction;
-  const Fluid& fluid = r.sim.Data().fluid;
+  const Fluid& fluid = r.sim.LastModel()->Deck().fluid;  // the run's copy holds the fluid cache
   const double T_ref = 298.15;  // the default reference temperature
   auto term = [&](double T) {
     double sum = 0.0;
