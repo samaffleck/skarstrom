@@ -1,0 +1,2 @@
+### Fixed — expression values differ in the last bits on macOS arm64
+- The expression evaluator (muparser and the engine's expression parameters) now compiles with `-ffp-contract=off` on GCC and Clang. Apple clang fused `a*b + c` into one multiply-add on arm64. So an expression such as the `omega` variable of `Dolat2025_DFM_Cycle` evaluated to different last bits on macOS than on Linux and Windows, and a load and save of that deck did not give the file. Values on Linux x86-64 and Windows do not change. The solver keeps the compiler's default.
