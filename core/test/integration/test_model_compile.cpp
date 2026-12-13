@@ -269,7 +269,10 @@ TEST(ModelCompile, CompileTakesTheGivenOptions) {
 
 TEST(ModelCompile, CompileReportsAnExpressionThatDoesNotEvaluate) {
   UserData deck = test_decks::BufferTankDeck();
-  deck.cycle.step_list_.front().step_time_.SetExpr("no_such_variable * 2");
+  UserVariable bad;  // a user variable that does not resolve fails the evaluation
+  bad.name = "bad";
+  bad.value_expr = "no_such_variable * 2";
+  deck.variable_registry.Add(bad);
   EXPECT_THROW(Model::Compile(deck), std::invalid_argument);
   Simulation sim;
   sim.SetData(std::move(deck));
