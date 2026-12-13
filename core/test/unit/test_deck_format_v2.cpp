@@ -584,9 +584,14 @@ TEST(DeckFormatV2Schema, CommittedCopyIsCurrent) {
     std::ofstream(kCommittedSchema, std::ios::binary) << schema;
   }
   ASSERT_TRUE(fs::exists(kCommittedSchema)) << kCommittedSchema;
-  EXPECT_TRUE(ReadText(kCommittedSchema) == schema)
-      << "docs/schema/deck-v2.json differs from DeckFileSchema(); run this test with ADSIM_UPDATE_DECK_SCHEMA=1 "
-         "from core/ to rewrite it, and commit it";
+  // A Windows checkout may turn the line ends into CRLF.
+  std::string committed = ReadText(kCommittedSchema);
+  committed.erase(std::remove(committed.begin(), committed.end(), '\r'), committed.end());
+  size_t line = 1, at = 0;
+  while (at < committed.size() && at < schema.size() && committed[at] == schema[at]) line += committed[at++] == '\n';
+  EXPECT_TRUE(committed == schema)
+      << "docs/schema/deck-v2.json differs from DeckFileSchema() from line " << line
+      << "; run this test with ADSIM_UPDATE_DECK_SCHEMA=1 from core/ to rewrite it, and commit it";
 }
 
 }  // namespace
