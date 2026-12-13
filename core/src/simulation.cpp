@@ -1114,7 +1114,24 @@ namespace adsim {
 
   OperatingLimitsReport Simulation::OperatingLimits(int cycle) const {
     if (!HasResults()) return {};
-    return CheckOperatingLimits(RunDeck(), Log(), ResolveCycle(cycle));
+    const int c = ResolveCycle(cycle);
+    if (!model_) return CheckOperatingLimits(*data_, Log(), c);
+    // The run's copy for what the run built (the layer cells, the steps);
+    // the deck's own warning switches and wall design limits, so that they
+    // apply without a rerun, as before (read, then restored).
+    UserData& run = model_->RunDeck();
+    struct Restore {
+      UserData& d;
+      WarningSettings warnings;
+      BedWall wall;
+      ~Restore() {
+        d.settings.warnings_ = std::move(warnings);
+        d.bed.wall_ = std::move(wall);
+      }
+    } restore{run, run.settings.warnings_, run.bed.wall_};
+    run.settings.warnings_ = data_->settings.warnings_;
+    run.bed.wall_ = data_->bed.wall_;
+    return CheckOperatingLimits(run, Log(), c);
   }
 
   WallDesignResult Simulation::WallDesign() {

@@ -310,9 +310,9 @@ TEST(ResistanceReactive, Unaffected) {
   Simulation legacy = build();
   ASSERT_GT(ToLegacy(legacy.Data()), 0);
   ExpectSameRun(generic, legacy);
-  // The reaction and the sorbent both did something.
-  const auto& y = generic.FinalState().y;
-  ASSERT_FALSE(y.empty());
+  // The generic deck also runs through Simulation (on its compiled copy).
+  ASSERT_TRUE(generic.Run().Ok());
+  ASSERT_FALSE(generic.FinalState().y.empty());
 }
 
 }  // namespace adsim
