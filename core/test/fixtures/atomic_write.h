@@ -20,12 +20,12 @@
 #include <string>
 #include <system_error>
 #include <thread>
+#include <utility>
 
 #include <cereal/archives/json.hpp>
 
 #include "adsim/objects/porous_media.h"
 #include "adsim/objects/user_data.h"
-#include "adsim/simulation.h"
 
 namespace adsim::test {
 
@@ -157,7 +157,10 @@ namespace adsim::test {
 
   // As above, for a Simulation: the bytes it saves (Simulation::SaveText),
   // which after a run hold what the run wrote into its copy of the deck.
-  inline void SaveDeckAtomically(const Simulation& sim, const std::filesystem::path& file_name) {
+  // A template, so this header need not include simulation.h (whose names
+  // would clash with the helpers of the tests that include it).
+  template <class Sim, class = decltype(std::declval<const Sim&>().SaveText())>
+  void SaveDeckAtomically(const Sim& sim, const std::filesystem::path& file_name) {
     SaveDeckTextAtomically(sim.SaveText(), file_name);
   }
 
