@@ -103,6 +103,26 @@ sim.save("my_deck_fitted.json")
 
 Only the isotherm is fitted. The **heat of adsorption** used by the [energy balance](energy-balance.md) is a separate adsorbent property (`adsorbent[<id>].heat_of_adsorption[<component>]`); set it from the fitted energy or from a calorimetric value.
 
+## Fitting on the fugacity basis
+
+!!! note "New in 0.21"
+    The `basis` and `equation_of_state` arguments of `skarstrom.fit_isotherm`, and `skarstrom.pure_fugacity_coefficient`.
+
+At high pressure (CO₂, CH₄ or H₂ above about 10 bar) an isotherm is often fitted to the fugacity $f = \phi P$ of the pure gas, not to its pressure. `basis="fugacity"` fits on that basis: each point's partial pressure $y P$ becomes $\phi\thinspace y P$, with $\phi$ the fugacity coefficient of the pure `component` at the point's temperature and partial pressure, from the cubic `equation_of_state` (`"peng_robinson"`, the default, or `"soave_redlich_kwong"`). For pure-component data ($y = 1$) that is $\phi$ at the point's $T$ and $P$. `component` is required: it gives the critical constants and the acentric factor.
+
+```python
+T_hp = np.repeat([283.15, 303.15, 323.15], 6)
+p_hp = np.tile([1.0, 5.0, 10.0, 15.0, 20.0, 30.0], 3) * 1e5
+phi = np.array([skarstrom.pure_fugacity_coefficient("CarbonDioxide", t, pp) for t, pp in zip(T_hp, p_hp)])
+b = 2e-10 * np.exp(25000.0 / (8.314462618 * T_hp))
+q_hp = 5.0 * b * phi * p_hp / (1 + b * phi * p_hp)                  # a Langmuir in the fugacity
+fit = skarstrom.fit_isotherm("single_site_langmuir_p", p_hp, q_hp, temperature=T_hp,
+                             component="CarbonDioxide", basis="fugacity")
+print({k: f"{v:.4g}" for k, v in fit["params"].items()})          # m1 5, b1 2e-10, q1 2.5e4
+```
+
+The parameters are then those of an isotherm on the fugacity basis: in a deck, set the component's [isotherm pressure basis](isotherms.md#partial-pressure-or-fugacity-the-isotherm-pressure-basis) to `fugacity` (`adsorbent[<id>].isotherm_pressure_basis[<component>]`) and select a cubic equation of state. The fitter uses the pure gas; in a simulation $\phi_i$ is that of the gas mixture of the cell. In C++, set `FitOptions::basis = isofit::PressureBasis::Fugacity` (and `FitOptions::equation_of_state`), or convert the points with `isofit::FugacityBasisPoints`.
+
 ## Fitting degradation parameters
 
 !!! note "New in 0.20"

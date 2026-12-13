@@ -145,13 +145,22 @@ and the LTNE gas equation takes the same three changes:
 
 The flow work is discretised with the face pressures of the cell, $\bar u(1 - T\beta)(P_e - P_w)$, as the convection is. The pressure of a real gas is an algebraic unknown ([Numerics](numerics.md#real-gas-pressure-explicit-residual-and-face-roots)), so the integrator does not control the error of its own $\dot P$. The pressure work therefore takes $\dot P$ from the equation of state and the time derivatives of the differential unknowns, $\dot P = (\partial P/\partial T)_{C,y}\dot T + (\partial P/\partial C)_{T,y}\dot C + \sum_j (\partial P/\partial y_j)_{T,C}\dot y_j$, which equals the true $\dot P$ wherever the EOS residual holds.
 
-**Heat of adsorption.** The heat released per mole adsorbed is $\bar h_i(T, P, y) - \tilde h_{a,i}$, the partial molar enthalpy of the gas less the molar enthalpy of the adsorbed phase. With $q_{st,p} = R T^2(\partial\ln p_i/\partial T)_q$ the isosteric heat of a partial-pressure isotherm,
+**Heat of adsorption.** The heat released per mole adsorbed is $\bar h_i(T, P, y) - \tilde h_{a,i}$, the partial molar enthalpy of the gas less the molar enthalpy of the adsorbed phase. With $q_{st,p} = R T^2(\partial\ln p_i/\partial T)_q$ the isosteric heat of an isotherm in the partial pressure $p_i = y_i P$, and $q_{st,f} = R T^2(\partial\ln f_i/\partial T)_q$ the isosteric heat of an isotherm in the fugacity $f_i = \phi_i y_i P$,
 
 $$
-\bar h_i - \tilde h_{a,i} = q_{st,f} + \bar h_i^R = \bar Z_i\thinspace q_{st,p},\qquad \Delta H^{\rm eff} = \bar Z_i\thinspace q_{st}
+\bar h_i - \tilde h_{a,i} = q_{st,f} + \bar h_i^R = \bar Z_i\thinspace q_{st,p}
 $$
 
-with $\bar Z_i = P\bar v_i/(RT)$ the partial molar compressibility. For a pure gas the second equality is exact: along an isostere $\ln f = \ln P + \ln\phi$, with $(\partial\ln\phi/\partial T)_P = -h^R/(RT^2)$ and $(\partial\ln\phi/\partial P)_T = (Z - 1)/P$. For a mixture it uses the partial molar compressibility. The isotherms of the engine are on the partial-pressure basis, so the engine releases $\bar Z_i q_{st}$, with $q_{st}$ the stored constant or the isotherm's isosteric heat **after** the [heat of adsorption convention](#heat-of-adsorption-convention). The conventions (`isosteric_rt`, `internal_energy`, ...) are ideal-gas definitions from the source papers; they are applied as they are. A calorimetric heat is already $\bar h_i - \tilde h_a$: store it divided by $\bar Z_i$ at the state of the measurement. For pure CO₂ (Peng–Robinson) on a Langmuir isotherm of the fugacity with $Q$ = 25 kJ/mol at 303 K and 2.5 bar, $q_{st,p}$ = 25 228.4 J/mol and $Z q_{st,p} = Q + h^R$ = 24 899.4 J/mol (`RealGasPhysics.HeatOfAdsorptionIsZTimesThePartialPressureHeat`).
+with $\bar Z_i = P\bar v_i/(RT)$ the partial molar compressibility and $\bar h_i^R$ the partial molar residual enthalpy. The first equality is exact: $\bar h_i = h_i^{ig} + \bar h_i^R$ and $\tilde h_{a,i} = h_i^{ig} - q_{st,f}$. For a pure gas the second equality is also exact: along an isostere $\ln f = \ln P + \ln\phi$, with $(\partial\ln\phi/\partial T)_P = -h^R/(RT^2)$ and $(\partial\ln\phi/\partial P)_T = (Z - 1)/P$. For a mixture it uses the partial molar compressibility. Each isotherm reads its partial pressure or its fugacity ([the isotherm pressure basis](isotherms.md#partial-pressure-or-fugacity-the-isotherm-pressure-basis)), so the engine releases the heat on that basis:
+
+| `isotherm_pressure_basis` | Heat released per mole adsorbed |
+|---|---|
+| `partial_pressure` (default) | $\Delta H^{\rm eff} = \bar Z_i\thinspace q_{st}$ |
+| `fugacity` (*New in 0.21.*) | $\Delta H^{\rm eff} = q_{st} + \bar h_i^R$ |
+
+Here $q_{st}$ is the heat on the isotherm's own basis: the stored constant, or the isotherm's isosteric heat in its own variable ([Heat of adsorption from the isotherm](#heat-of-adsorption-from-the-isotherm)), **after** the [heat of adsorption convention](#heat-of-adsorption-convention). $\bar Z_i$ and $\bar h_i^R$ are those of the cell's gas state. With the ideal gas both rules give $q_{st}$. The conventions (`isosteric_rt`, `internal_energy`, ...) are ideal-gas definitions from the source papers; they are applied as they are, before the rule. A calorimetric heat is already $\bar h_i - \tilde h_a$: on the partial-pressure basis store it divided by $\bar Z_i$ at the state of the measurement, and on the fugacity basis store it less $\bar h_i^R$ at that state.
+
+For pure CO₂ (Peng–Robinson) on a Langmuir isotherm of the fugacity with $Q$ = 25 kJ/mol at 303 K and 2.5 bar, $q_{st,p}$ = 25 228.4 J/mol and $Z q_{st,p} = Q + h^R$ = 24 899.4 J/mol (`RealGasPhysics.HeatOfAdsorptionIsZTimesThePartialPressureHeat`). The test `FugacityBasisRuns.HeatReleasedInAClosedCellOnEachBasis` heats a closed cell of CO₂ at 20 bar on each basis and checks the heat the engine releases in each cell: $Z Q$ for the Langmuir in the partial pressure, and $Q + h^R = Z q_{st,p}$ for the Langmuir in the fugacity.
 
 **Heat of reaction.** The gas species of a reaction enter and leave the gas with their real partial molar enthalpies, so the heat of reaction is $\Delta H_r^{ig}(T) + \sum_i\nu_i\bar h_i^R$ (the sum over the gas species; adsorbed species carry no departure). The reaction activities stay on the partial-pressure basis ([Reactions](reactions.md)).
 
@@ -197,7 +206,7 @@ $$
 | Symbol | Description | Unit |
 |---|---|---|
 | $q_i^\circ(p_i, T)$ | The component's isotherm on solid $k$, taken as a pure-component isotherm | mol kg⁻¹ |
-| $p_i$ | Partial pressure $y_i P$ of the cell, floored at $10^{-3}$ Pa | Pa |
+| $p_i$ | Partial pressure $y_i P$ of the cell, floored at $10^{-3}$ Pa; on the fugacity basis the fugacity $\phi_i y_i P$ | Pa |
 | $T$ | Temperature of the adsorbed phase: $T$ in LTE, $T_s$ in LTNE (the isotherm's temperature) | K |
 
 The engine takes the two partial derivatives by central differences of the isotherm (relative steps $10^{-4}$), with the C++ function `adsim::IsostericHeat` (`adsim/equations/isotherm_kinds.h`). How the value behaves:
@@ -210,6 +219,7 @@ The engine takes the two partial derivatives by central differences of the isoth
 - **Fallback.** Where the derivative is not finite, for example where the isotherm has no slope in $\ln p$, the stored constant applies in that cell.
 - **Convention.** The isosteric heat is the heat released per mole adsorbed, so it enters as it is under every convention. The convention applies only to constant values. At run start, the solver warns when a component uses the isotherm and the convention is not `isosteric`.
 - **No temperature dependence.** An isotherm that does not depend on temperature (for example Henry with $Q = 0$, or a Freundlich fit at one temperature) gives $q_{st} = 0$, so adsorption releases no heat. The solver warns at run start. Use the constant mode for such a component.
+- **Fugacity basis.** A component whose isotherm reads its fugacity ([isotherm pressure basis](isotherms.md#partial-pressure-or-fugacity-the-isotherm-pressure-basis) `fugacity`) takes the derivatives in $\ln f_i$ with $\phi_i$ held, so the value is $q_{st,f} = R T^2 (\partial \ln f_i/\partial T)_q$, the heat on the isotherm's own basis. The energy balance then releases $q_{st,f} + \bar h_i^R$ ([Real gas](#real-gas-cubic-equation-of-state)).
 - **Isothermal runs** have no energy balance, and the mode has no effect.
 
 The heat changes with the local state, so it also enters the Jacobian through the temperature, the pressure and the mole fractions of the cell. The [verification tests](verification.md) `IsothermHeatOfAdsorption.*` check the Langmuir limit, the dual-site bounds and an adiabatic breakthrough against the constant mode.

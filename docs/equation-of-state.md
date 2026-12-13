@@ -94,7 +94,7 @@ With a cubic, the engine is exact for the real gas in these places (the pages gi
 
 These stay as they are, and are approximations with a real gas:
 
-- **The isotherms** read the partial pressure $p_i = y_i P$ (and the concentration isotherms $p_i/(R T)$), so a library fit keeps its meaning. A fit to fugacities is not an option yet.
+- **The isotherms** read the partial pressure $p_i = y_i P$ (and the concentration isotherms $p_i/(R T)$) by default, so a library fit keeps its meaning. An isotherm fitted to fugacities can read $f_i = \phi_i y_i P$ instead (*New in 0.21*: [the isotherm pressure basis](isotherms.md#partial-pressure-or-fugacity-the-isotherm-pressure-basis)).
 - **Condensation** (the wall film and the liquid hold-up) and the **reaction activities** stay on the partial-pressure basis.
 - **The transport correlations** (viscosity, thermal conductivity, the Chapman–Enskog diffusivity) are low-density correlations. At high pressure the dense-gas corrections are not applied.
 

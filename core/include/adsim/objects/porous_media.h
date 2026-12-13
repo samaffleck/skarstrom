@@ -89,6 +89,29 @@ namespace adsim {
     Isotherm = 1
   };
 
+  // The variable an isotherm of one component reads in place of the partial
+  // pressure (per adsorbent and component):
+  //   PartialPressure: p_i = y_i P (and p_i / (R T) for the concentration kinds);
+  //   Fugacity:        f_i = phi_i y_i P (and f_i / (R T)), with the fugacity
+  //                    coefficient phi_i of the run's cubic EOS at the cell's
+  //                    gas state (T, P, y). phi_i = 1 for the ideal gas and a
+  //                    liquid, so there the two bases are the same.
+  // The heat of adsorption follows the basis (energy-balance.md):
+  // Z_bar_i q_st,p on the partial-pressure basis, q_st,f + h_bar_i^R on the
+  // fugacity basis. Enumerator values are what the deck stores.
+  enum class IsothermPressureBasis {
+    PartialPressure = 0,
+    Fugacity = 1
+  };
+
+  // The fugacity coefficients phi_k of the fluid's components (in the order of
+  // the run's EOS, Equations::equation_of_state.components) in cell i, at the
+  // cell's gas temperature and its EOS state (the pressure and compressibility
+  // of RealGasFields, the state of Z_bar and h_bar^R) and the current mole
+  // fractions. False (phi untouched) without a cubic, or where the cell has no
+  // vapour state (C <= 0, P^EOS <= 0: the ideal-gas continuation, phi = 1).
+  bool CellFugacityCoefficients(const Equations& state, size_t i, double* phi);
+
   // The pressure argument of an isotherm update: P, or on a liquid the total
   // concentration C for the kinds written in P y_i, which then read
   // c_i = x_i C (IsothermReadsConcentrationOnLiquid).
@@ -148,6 +171,41 @@ namespace adsim {
     // gives every fluid component an entry, so the registry can list it.
     std::unordered_map<std::string, HeatOfAdsorptionMode> heat_of_adsorption_mode_{};
     MixingRule mixing_rule_ = MixingRule::None;
+    // Per component; a component without an entry is PartialPressure. Only
+    // the Fugacity entries are saved (see serialize), so a deck that uses the
+    // default everywhere saves as before.
+    std::map<std::string, IsothermPressureBasis> isotherm_pressure_basis_{};
+
+    IsothermPressureBasis IsothermPressureBasisOf(const std::string& component) const {
+      auto it = isotherm_pressure_basis_.find(component);
+      return it == isotherm_pressure_basis_.end() ? IsothermPressureBasis::PartialPressure : it->second;
+    }
+    // True when some component's isotherm reads its fugacity.
+    bool HasFugacityBasis() const {
+      for (const auto& [c, b] : isotherm_pressure_basis_)
+        if (b == IsothermPressureBasis::Fugacity) return true;
+      return false;
+    }
+    // While an object of this class lives, the mole fractions of this
+    // source's fugacity-basis components in `state` hold phi_i y_i on cells
+    // [start_index, end_index] (the other cells and components are not
+    // touched), so an isotherm that reads P y_i reads the fugacity f_i, and a
+    // concentration kind f_i / (R T). The values are changed in place and the
+    // destructor restores them bit for bit (references to the mole-fraction
+    // vectors stay valid).
+    // A no-op without a cubic EOS or without a fugacity-basis component (the
+    // partial-pressure arithmetic, bit for bit), and inside another scope of
+    // the same source (phi is applied once).
+    class FugacityBasisScope {
+    public:
+      FugacityBasisScope(const AdsorptionSource& source, Equations& state, int start_index, int end_index);
+      ~FugacityBasisScope();
+      FugacityBasisScope(const FugacityBasisScope&) = delete;
+      FugacityBasisScope& operator=(const FugacityBasisScope&) = delete;
+    private:
+      const AdsorptionSource* source_ = nullptr;
+      int lo_ = 0, hi_ = -1;  // the cells changed
+    };
 
     HeatOfAdsorptionMode HeatOfAdsorptionModeOf(const std::string& component) const {
       auto it = heat_of_adsorption_mode_.find(component);
@@ -220,6 +278,11 @@ namespace adsim {
       // reproduces the first run bit for bit.
       iast_psi_.clear();
       iast_scratch_ = IastScratch{};
+      // The phi cache is keyed on the cell state only, not on the EOS.
+      basis_phi_.clear();
+      basis_key_.clear();
+      basis_targets_.clear();
+      basis_targets_state_ = nullptr;
     }
 
   private:
@@ -241,6 +304,20 @@ namespace adsim {
     std::vector<const std::vector<double>*> iast_y_of_{};
     std::vector<std::vector<double>*> iast_q_of_{};
     IastScratch iast_scratch_{};
+
+    // Fugacity-basis working storage (not serialised): the fugacity-basis
+    // components of the run (index in the EOS, mole-fraction vector) and the
+    // state they were found in, the original y of the cells a
+    // FugacityBasisScope changed, and whether a scope is open.
+    mutable std::vector<std::pair<std::size_t, std::vector<double>*>> basis_targets_{};
+    mutable const Equations* basis_targets_state_ = nullptr;
+    mutable std::vector<std::vector<double>> basis_y_{};
+    mutable bool basis_scope_open_ = false;
+    // phi of every EOS component in each cell, and the cell state it was
+    // computed at (T, P^EOS, Z and the mole fractions): a scope whose cell
+    // state has not changed reuses it (the isotherm is evaluated several
+    // times per residual evaluation, by the balance and the rate models).
+    mutable std::vector<double> basis_phi_{}, basis_key_{};
 
     // Degradation activities (not serialised); see SetUniformActivity.
     std::map<std::string, double> activity_{};
@@ -286,6 +363,29 @@ namespace adsim {
         const char* next = ar.getNodeName();
         if (next && std::string(next) == "Desorption_Parameters")
           ar(cereal::make_nvp("Desorption_Parameters", desorption_params_));
+      }
+      // The isotherm pressure basis: only the components on the fugacity
+      // basis, written only when there are some and read only when present,
+      // so a deck on the partial-pressure basis saves and loads unchanged (no
+      // class-version bump; an older engine cannot read a deck that has it).
+      if constexpr (Archive::is_saving::value) {
+        std::map<std::string, IsothermPressureBasis> fugacity;
+        for (const auto& [c, b] : isotherm_pressure_basis_)
+          if (b != IsothermPressureBasis::PartialPressure) fugacity.emplace(c, b);
+        if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+          ar(cereal::make_nvp("Isotherm_Pressure_Basis", fugacity));
+        } else if (!fugacity.empty()) {
+          ar(cereal::make_nvp("Isotherm_Pressure_Basis", fugacity));
+        }
+      } else {
+        isotherm_pressure_basis_.clear();
+        if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+          ar(cereal::make_nvp("Isotherm_Pressure_Basis", isotherm_pressure_basis_));
+        } else {
+          const char* next = ar.getNodeName();
+          if (next && std::string(next) == "Isotherm_Pressure_Basis")
+            ar(cereal::make_nvp("Isotherm_Pressure_Basis", isotherm_pressure_basis_));
+        }
       }
     }
   };

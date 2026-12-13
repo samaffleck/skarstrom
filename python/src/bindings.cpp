@@ -2677,9 +2677,18 @@ PYBIND11_MODULE(_core, m) {
                            const std::vector<double>& mole_fraction, py::object specs_in, double t_ref,
                            int max_global_evals, const std::string& component,
                            const std::vector<double>& water_loading,
-                           const std::vector<double>& relative_humidity) {
+                           const std::vector<double>& relative_humidity, const std::string& basis,
+                           const std::string& equation_of_state) {
     const auto type = ParseIsothermKind(kind);
     const auto pts = MakePoints(pressure, loading, temperature, mole_fraction, water_loading, relative_humidity);
+    adsim::isofit::FitOptions opt;
+    if (basis == "fugacity") opt.basis = adsim::isofit::PressureBasis::Fugacity;
+    else if (basis != "partial_pressure")
+      throw py::value_error("basis must be 'partial_pressure' or 'fugacity', not '" + basis + "'");
+    if (equation_of_state == "soave_redlich_kwong") opt.equation_of_state = adsim::CubicModel::SoaveRedlichKwong;
+    else if (equation_of_state != "peng_robinson")
+      throw py::value_error("equation_of_state must be 'peng_robinson' or 'soave_redlich_kwong', not '" +
+                            equation_of_state + "'");
     std::vector<adsim::isofit::ParamSpec> specs;
     if (specs_in.is_none()) {
       std::string err;
@@ -2689,7 +2698,6 @@ PYBIND11_MODULE(_core, m) {
     } else {
       for (auto item : specs_in.cast<py::list>()) specs.push_back(SpecFromDict(item.cast<py::dict>()));
     }
-    adsim::isofit::FitOptions opt;
     opt.max_global_evals = max_global_evals;
     opt.component = component;
     adsim::isofit::FitResult r;
@@ -2724,7 +2732,24 @@ PYBIND11_MODULE(_core, m) {
   }, py::arg("kind"), py::arg("pressure"), py::arg("loading"), py::arg("temperature"),
      py::arg("mole_fraction") = std::vector<double>{}, py::arg("specs") = py::none(), py::arg("t_ref") = 0.0,
      py::arg("max_global_evals") = 0, py::arg("component") = std::string(),
-     py::arg("water_loading") = std::vector<double>{}, py::arg("relative_humidity") = std::vector<double>{});
+     py::arg("water_loading") = std::vector<double>{}, py::arg("relative_humidity") = std::vector<double>{},
+     py::arg("basis") = std::string("partial_pressure"), py::arg("equation_of_state") = std::string("peng_robinson"));
+  // The fugacity coefficient of a pure component on the vapour root of a
+  // cubic (adsim/solver/isotherm_fit.h, PureFugacityCoefficient).
+  m.def("pure_fugacity_coefficient", [](const std::string& component, double temperature, double pressure,
+                                        const std::string& equation_of_state) {
+    adsim::CubicModel model = adsim::CubicModel::PengRobinson;
+    if (equation_of_state == "soave_redlich_kwong") model = adsim::CubicModel::SoaveRedlichKwong;
+    else if (equation_of_state != "peng_robinson")
+      throw py::value_error("equation_of_state must be 'peng_robinson' or 'soave_redlich_kwong', not '" +
+                            equation_of_state + "'");
+    const double phi = adsim::isofit::PureFugacityCoefficient(component, model, temperature, pressure);
+    if (!std::isfinite(phi))
+      throw py::value_error("no fugacity coefficient for '" + component + "' at this state (no critical constants, "
+                            "or no vapour root)");
+    return phi;
+  }, py::arg("component"), py::arg("temperature"), py::arg("pressure"),
+     py::arg("equation_of_state") = std::string("peng_robinson"));
 
   m.def("sensitivity_morris_plan", [](const py::list& inputs, int trajectories, int levels, std::uint64_t seed) {
     return PlanToDict(sa::MorrisPlan(InputsFromList(inputs), trajectories, levels, seed));

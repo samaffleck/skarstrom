@@ -1417,6 +1417,18 @@ namespace adsim {
                     aa + ".heat_of_adsorption_mode[" + component + "]", "adsorbent", an,
                     component + " heat of adsorption mode", mode, "constant,isotherm");
       }
+      // The variable each component's isotherm reads: its partial pressure
+      // y_i P or its fugacity phi_i y_i P from the deck's equation of state
+      // (IsothermPressureBasis in porous_media.h). One entry for every
+      // component with a heat of adsorption (every fluid component once the
+      // adsorbent is initialised); only the fugacity entries are saved.
+      for (auto* entry : InComponentOrder(source.heat_of_adsorption_)) {
+        const std::string& component = entry->first;
+        EmplaceEnum(ap + ".isotherm_pressure_basis[" + component + "]",
+                    aa + ".isotherm_pressure_basis[" + component + "]", "adsorbent", an,
+                    component + " isotherm pressure basis", source.isotherm_pressure_basis_[component],
+                    "partial_pressure,fugacity");
+      }
 
       for (auto* entry : InComponentOrder(source.mass_transfer_models_)) {
         auto& [component, mtm] = *entry;

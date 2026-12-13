@@ -15,6 +15,7 @@
 #include <dlib/global_optimization.h>
 
 #include "adsim/math/constants.h"
+#include "adsim/objects/component_properties.h"
 #include "adsim/objects/model_kinds.h"
 
 namespace adsim {
@@ -38,6 +39,40 @@ bool IsTemperatureDependent(IsothermType t) {
   const auto i = static_cast<std::size_t>(t);
   return i < IsothermKindDescriptors().size() && IsothermKindDescriptors()[i].temperature_dependent;
 }
+double PureFugacityCoefficient(const std::string& component, CubicModel model, double T, double P) {
+  const ComponentProperties* c = FindComponentProperties(component);
+  if (!c || !(c->T_critical > 0.0) || !(c->p_critical > 0.0) || !std::isfinite(c->acentric))
+    return std::numeric_limits<double>::quiet_NaN();
+  if (!(P > 0.0)) return 1.0;
+  const double Tc = c->T_critical, Pc = c->p_critical, w = c->acentric, y = 1.0;
+  const CubicEOS eos = CubicEOS::Make(model, 1, &Tc, &Pc, &w);
+  const CubicMixture m = eos.Mix(T, &y);
+  const double Z = eos.CompressibilityFactor(T, P, m);
+  if (!std::isfinite(Z)) return std::numeric_limits<double>::quiet_NaN();
+  double ln_phi = 0.0;
+  eos.LnFugacityCoefficients(T, P, Z, m, &ln_phi);
+  return std::exp(ln_phi);
+}
+
+bool FugacityBasisPoints(std::vector<Point>& pts, const std::string& component, CubicModel model,
+                         std::string& err) {
+  std::vector<Point> out = pts;
+  for (size_t i = 0; i < out.size(); ++i) {
+    auto& p = out[i];
+    const double phi = PureFugacityCoefficient(component, model, p.T, p.P * p.y);
+    if (!std::isfinite(phi)) {
+      err = FindComponentProperties(component)
+              ? "the cubic equation of state has no vapour root for " + component + " at point " + std::to_string(i)
+              : "the fugacity basis needs the critical constants of the component; '" + component +
+                  "' has none (set the component to a fluid name)";
+      return false;
+    }
+    p.y *= phi;
+  }
+  pts = std::move(out);
+  return true;
+}
+
 std::vector<Point> ConcentrationBasisPoints(IsothermType type, const std::vector<double>& c,
                                             const std::vector<double>& q, const std::vector<double>& T) {
   if (c.size() != q.size() || (T.size() != 1 && T.size() != c.size()))
@@ -711,6 +746,8 @@ FitResult Fit(IsothermType type, const std::vector<Point>& points_in,
 
   std::vector<Point> pts;
   for (const auto& p : points_in) if (PointUsable(p)) pts.push_back(p);
+  if (opt.basis == PressureBasis::Fugacity && !FugacityBasisPoints(pts, opt.component, opt.equation_of_state, res.error))
+    return res;
   const int n = static_cast<int>(pts.size());
   res.n = n;
   if (n == 0) { res.error = "no usable points (need finite p >= 0, q, T > 0)"; return res; }

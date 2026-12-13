@@ -219,6 +219,7 @@ __all__ = [
     "examples",
     "exponential",
     "fit_isotherm",
+    "pure_fugacity_coefficient",
     "ideal_gas_heat_capacity",
     "ideal_gas_heat_capacity_reference",
     "ideal_gas_heat_capacity_source",
@@ -1835,6 +1836,20 @@ def evaluate_isotherm(
                                    _as_list(relative_humidity, len(p)))
 
 
+def pure_fugacity_coefficient(
+    component: str, temperature: float, pressure: float, equation_of_state: str = "peng_robinson"
+) -> float:
+    """Fugacity coefficient phi [-] of a pure component on the vapour root of a cubic.
+
+    ``component`` is a fluid name with critical constants and an acentric
+    factor, at ``temperature`` [K] and ``pressure`` [Pa]; ``equation_of_state``
+    is ``"peng_robinson"`` or ``"soave_redlich_kwong"``. The fugacity is
+    ``phi * pressure``. This is the phi that ``fit_isotherm(...,
+    basis="fugacity")`` applies to each point.
+    """
+    return _core.pure_fugacity_coefficient(component, float(temperature), float(pressure), equation_of_state)
+
+
 def evaluate_iast(
     kinds: Sequence[str],
     params: Sequence[Mapping[str, float]],
@@ -1873,6 +1888,8 @@ def fit_isotherm(
     component: Optional[str] = None,
     water_loading: Union[float, Sequence[float], np.ndarray] = 0.0,
     relative_humidity: Union[float, Sequence[float], np.ndarray] = 0.0,
+    basis: str = "partial_pressure",
+    equation_of_state: str = "peng_robinson",
 ) -> Dict[str, Any]:
     """Fit an isotherm kind to (pressure [Pa], loading [mol/kg], temperature [K]) data.
 
@@ -1894,7 +1911,17 @@ def fit_isotherm(
     (a fraction) is the gas relative humidity of water at each point, for
     ``toth_catso``: points at 0 fit the dry Toth, points above 0 the wet Toth;
     the water parameters (b_H2O, K, x_m, S) are held.
+    ``basis="fugacity"`` fits the isotherm to the fugacity f = phi y P of the
+    pure ``component`` (required) in place of the partial pressure y P, with
+    phi from the cubic ``equation_of_state`` (``"peng_robinson"`` or
+    ``"soave_redlich_kwong"``) at each point's temperature and partial
+    pressure: the parameters are those of a deck whose
+    ``adsorbent[ID].isotherm_pressure_basis[C]`` is ``fugacity``.
     """
+    if basis not in ("partial_pressure", "fugacity"):
+        raise ValueError(f"basis must be 'partial_pressure' or 'fugacity', not {basis!r}")
+    if basis == "fugacity" and not component:
+        raise ValueError("basis='fugacity' needs the component (a fluid name) for its critical constants")
     p = _as_list(pressure)
     q = _as_list(loading)
     t = _as_list(temperature, len(p))
@@ -1918,4 +1945,5 @@ def fit_isotherm(
             if fixed and n in fixed:
                 s["value"] = float(fixed[n])  # held: bounds are not used
                 s["fixed"] = True
-    return _core.fit_isotherm(kind, p, q, t, y, specs, 0.0, max_global_evals, component or "", qw, xw)
+    return _core.fit_isotherm(kind, p, q, t, y, specs, 0.0, max_global_evals, component or "", qw, xw,
+                              basis, equation_of_state)
