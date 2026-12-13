@@ -56,24 +56,20 @@ sim["layer[1].cells"] = 10
 import numpy as np
 from skarstrom import ureg as u
 
-# PER takes in, through its top, the gas that PED gives; "PER in" is its set-flow stream.
-per_in = sim.steps["PER"].top
-print([s.name for s in per_in.streams])
-receiver = per_in.streams[0]
+# PER takes in, through its top, the gas that PED gives: its top is a set-flow stream.
+receiver = sim.steps["PER"].top
 receiver.connection.max_pressure = 3 * u.bar
 receiver.connection.non_negative = True
 sim.run(cycles=2)
 
-def moles_out_of_bed(step, name):
-    """Moles that leave the bed through one endpoint over the step [mol]."""
-    s = next(s for s in sim.streams() if s["step_name"] == step and s["name"] == name)
-    f = sim.stream_series(s["step"], name, "molar_flow_rate")
-    sign = 1.0 if s["location"] == "top" else -1.0   # the series is positive upwards
-    return float(np.trapezoid(sign * f.values, f.time))
+def moles_out_of_bed(step):
+    """Moles that leave the bed through the top endpoint of `step` over the step [mol]."""
+    s = next(s for s in sim.streams() if s["step_name"] == step and s["location"] == "top")
+    f = sim.stream_series(s["step"], s["name"], "molar_flow_rate")
+    return float(np.trapezoid(f.values, f.time))   # the series is positive upwards: out through the top
 
-donor = sim.steps["PED"].top.streams[0].name
-given = moles_out_of_bed("PED", donor)
-taken = -moles_out_of_bed("PER", receiver.name)
+given = moles_out_of_bed("PED")
+taken = -moles_out_of_bed("PER")
 print(f"given {given:.4g} mol, taken {taken:.4g} mol, not conserved {given - taken:.3g} mol")
 ```
 
