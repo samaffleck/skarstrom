@@ -777,7 +777,7 @@ namespace adsim {
     }
   }
 
-  int Equations::GetSystemSize() {
+  int Equations::GetSystemSize() const {
     const auto* void_mask = &domain_vectors.is_void_cell;
     int size = 0;
     for (const auto& eq : equations_) {
@@ -1142,7 +1142,7 @@ namespace adsim {
   void Equations::UpdateBoundaryConditions(RunContext& context, double time) {
     assert(current_step_);
     if (!current_step_) return;  // assert is compiled out in Release; don't deref
-    auto& state = context.Data().state;
+    auto& state = context.Eq();
     current_step_->bottom_boundary_condition_->Apply(state, time);
     current_step_->top_boundary_condition_->Apply(state, time);
   }

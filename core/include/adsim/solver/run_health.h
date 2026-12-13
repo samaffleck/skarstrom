@@ -132,6 +132,7 @@
 namespace adsim {
 
   class UserData;
+  class Equations;
   class EquationLog;
   struct BoundaryLog;
   struct IntegrationStats;
@@ -259,8 +260,9 @@ namespace adsim {
     // After a cycle completes (before the CSS check stops the run), with the
     // integrator counters at the cycle's start and end (their recovered_steps
     // is the run statistics' count, so the warning and the stats agree).
-    void OnCycle(const UserData& data, const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
-                 const IntegrationStats& at_start, const IntegrationStats& at_end);
+    void OnCycle(const UserData& data, const Equations& equations, const EquationLog& eq_log,
+                 const BoundaryLog& b_log, int cycle, const IntegrationStats& at_start,
+                 const IntegrationStats& at_end);
     // At the start of every cycle step (resets the REACTION_STIFF count).
     void OnStepStart();
     // After an accepted step shorter than kReactionStiffStep, or a step that
@@ -268,8 +270,8 @@ namespace adsim {
     // mole-fraction component (empty for another variable) of the largest
     // weighted local error of that step (SolverData::LargestLocalErrorLocation),
     // the step size h [s] and the time t [s] within the cycle step.
-    void OnShortStep(const UserData& data, int cycle, int step, double t, double h, int cell,
-                     const std::string& component, bool failed);
+    void OnShortStep(const UserData& data, const Equations& equations, int cycle, int step, double t,
+                     double h, int cell, const std::string& component, bool failed);
     // After a step that ends on a pressure (StepEndCondition) reached its
     // maximum time without crossing its end pressure: `pressure` is the
     // watched pressure at the step's end [Pa], `direction` the crossing the

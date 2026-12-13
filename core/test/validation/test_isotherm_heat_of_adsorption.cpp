@@ -118,7 +118,7 @@ namespace adsim {
       r.last = col.data.bed.GetLastBedCellIndex();
       for (const auto& row : T.values)
         for (int c = r.first; c <= r.last; ++c) r.T_max = std::max(r.T_max, row[c]);
-      const auto& state = col.data.state;
+      const auto& state = solver.GetEquations();
       r.dH = state.domain_vectors.dH_ads.at(col.ads_id).at("Oxygen");
       r.q = state.ads_concentration.at(col.ads_id).at("Oxygen").var;
       return r;

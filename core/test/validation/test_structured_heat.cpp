@@ -510,20 +510,21 @@ namespace adsim {
       ConfigureCycle(1);
       std::string error;
       ASSERT_TRUE(d.EvaluateAllExpressions(error)) << error;
-      d.Initialise();
+      Equations eq;
+      d.Initialise(eq);
       auto& step = d.cycle.GetStep("Heat");
-      step.Initialise(d.state);
+      step.Initialise(eq);
       Exchanger("Heat", 330.0, 50.0, 40.0);
       // Gas and solid apart, both straddling the medium temperature.
-      auto& T = d.state.fluid_temperature.var;
-      auto& Ts = d.state.solid_temperature.var;
+      auto& T = eq.fluid_temperature.var;
+      auto& Ts = eq.solid_temperature.var;
       ASSERT_EQ(Ts.size(), T.size());
       for (size_t i = 0; i < T.size(); ++i) {
         T[i] = 300.0 + 6.0 * static_cast<double>(i);
         Ts[i] = 340.0 - 2.0 * static_cast<double>(i);
       }
-      const MediumHeatFlow flow = HeatingMediumHeatFlow(d.state, 0.0, true);
-      const auto& dom = d.state.domain_vectors;
+      const MediumHeatFlow flow = HeatingMediumHeatFlow(eq, 0.0, true);
+      const auto& dom = eq.domain_vectors;
       double in = 0.0, out = 0.0;
       for (size_t i = 1; i + 1 < T.size(); ++i) {
         const double eb = dom.eb[i];

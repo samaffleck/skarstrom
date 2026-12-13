@@ -109,8 +109,8 @@ void ExpectEquivalent(const std::string& name, int cycles, int cells) {
   const RunResult b = zero.Run(options);
   ASSERT_TRUE(a.Ok()) << a.message;
   ASSERT_TRUE(b.Ok()) << b.message;
-  ASSERT_TRUE(zero.Data().state.IsRealGas()) << "the override did not reach the run";
-  ASSERT_FALSE(ideal.Data().state.IsRealGas());
+  ASSERT_TRUE(zero.RunEquations()->IsRealGas()) << "the override did not reach the run";
+  ASSERT_FALSE(ideal.RunEquations()->IsRealGas());
   EXPECT_EQ(a.cycles_run, b.cycles_run);
   const auto ka = ideal.KPIs();
   const auto kb = zero.KPIs();

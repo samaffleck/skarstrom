@@ -253,30 +253,36 @@ namespace adsim {
 
     // (Re)allocates the integrator. Safe to call repeatedly: anything left from
     // a previous Initialise is released first.
-    int Initialise(UserData& user_data, std::string& error_message);
-    int Reinitialise(UserData& user_data);
-    // The RunContext of `user_data` that this integrator passes to IDA as its
-    // user data (every residual, Jacobian, root and quadrature callback
-    // receives it). Created on the first call, re-bound when `user_data` is
-    // another UserData; its address does not change while this SolverData
-    // lives. Initialise binds it. Its RunState is State().
-    RunContext& BindRunContext(UserData& user_data);
+    // `equations` are the run's equations (UserData::Initialise built them);
+    // the caller owns them (CoupledSolver), and they must outlive the run.
+    int Initialise(UserData& user_data, Equations& equations, std::string& error_message);
+    int Reinitialise(UserData& user_data, Equations& equations);
+    // The RunContext of `user_data` and `equations` that this integrator
+    // passes to IDA as its user data (every residual, Jacobian, root and
+    // quadrature callback receives it). Created on the first call, re-bound
+    // when `user_data` or `equations` is another object; its address does not
+    // change while this SolverData lives. Initialise binds it. Its RunState is
+    // State().
+    RunContext& BindRunContext(UserData& user_data, Equations& equations);
     // The run state of this integrator (run_state.h): the step start time,
     // the residual time and error, the profile and the Jacobian builder. It
     // lives as long as this SolverData; every RunContext it binds refers to it.
     RunState& State() { return run_state_; }
     const RunState& State() const { return run_state_; }
-    // Validate a CSS-acceleration re-seed (the current user_data.state) in a
-    // throwaway integrator, then commit it to the live integrator only if it
-    // re-initialises and integrates cleanly for probe_dt seconds. Returns true if
-    // committed (state re-seeded), false if rejected (the live integrator is left
-    // untouched and user_data.state is restored from it). Precondition: the live
-    // integrator is at the cycle boundary and has NOT been re-initialised.
-    // On commit, user_data.state holds IDA's consistent IC (from IDACalcIC). If
-    // the live re-initialisation itself fails, the integrator is restarted from
+    // Validate a CSS-acceleration re-seed (the current values of `equations`,
+    // the run's equations) in a throwaway integrator, then commit it to the
+    // live integrator only if it re-initialises and integrates cleanly for
+    // probe_dt seconds. The throwaway integrator evaluates the same equations
+    // (they cannot be copied), and their values are restored from the live
+    // integrator afterwards. Returns true if committed (state re-seeded),
+    // false if rejected (the live integrator is left untouched and
+    // `equations` are restored from it). Precondition: the live integrator is
+    // at the cycle boundary and has NOT been re-initialised. On commit,
+    // `equations` hold IDA's consistent IC (from IDACalcIC). If the live
+    // re-initialisation itself fails, the integrator is restarted from
     // the pre-reseed state and false is returned. If `reason` is given it
     // receives why a re-seed was rejected (empty on commit).
-    bool ValidateAndCommitReseed(UserData& user_data, double probe_dt,
+    bool ValidateAndCommitReseed(UserData& user_data, Equations& equations, double probe_dt,
                                  std::string* reason = nullptr);
     // Test hook: make the next ValidateAndCommitReseed treat its live IDACalcIC
     // as failed (after the scratch validation passed), to exercise the commit
@@ -345,9 +351,9 @@ namespace adsim {
     // pressure minus the target, crossing in the condition's direction), or
     // disarms it when the step has no active condition. A deck without end
     // conditions never calls the root finder. Call after RestartForNewStep:
-    // user_data.state then holds the step's start, from which AUTO picks the
+    // `equations` then hold the step's start, from which AUTO picks the
     // direction. Returns +1 (rising), -1 (falling) or 0 (no condition).
-    int ArmEndCondition(const Step& step, UserData& user_data);
+    int ArmEndCondition(const Step& step, UserData& user_data, Equations& equations);
     // After OneStep returned IDA_ROOT_RETURN at t_root (y_ / yp_ hold the
     // interpolated state there): re-initialises IDA at t_root, so GetTime(),
     // the quadratures and the next step all start from the crossing, and
@@ -363,10 +369,12 @@ namespace adsim {
     // The pressure a step's end condition watches: BedEndPressure at its
     // FACE point, EndCellPressure at its END_CELL point.
     static double WatchedPressure(const Equations& state, const StepEndCondition& end);
-    void Unpack(UserData& user_data);
+    // Loads IDA's current state into `equations`, with all derived fields
+    // updated.
+    void Unpack(UserData& user_data, Equations& equations);
     // Loads IDA's interpolated state at time t (which must lie within the last
-    // accepted step) into user_data.state, with all derived fields updated.
-    bool UnpackInterpolated(UserData& user_data, double t);
+    // accepted step) into `equations`, with all derived fields updated.
+    bool UnpackInterpolated(UserData& user_data, Equations& equations, double t);
     IntegrationStats GetStatistics() const;
 
     // Convergence monitoring (valid after at least one accepted step).
@@ -386,7 +394,7 @@ namespace adsim {
     bool BandNeedsWidening() const;
     // Rebuilds the band matrix and linear solver at the full 2 neq reach and
     // restarts the integrator from the current point (RestartFromConsistentIC).
-    bool WidenBand(UserData& user_data);
+    bool WidenBand(UserData& user_data, Equations& equations);
     bool BandWidened() const { return band_widened_; }
     sunindextype BandUpper() const { return band_mu_; }
     sunindextype BandLower() const { return band_ml_; }
@@ -521,7 +529,11 @@ namespace adsim {
     IntegrationStats GetStatistics() const { return solver_data_.GetStatistics(); }
     const BandedJacobian& GetJacobian() const { return solver_data_.GetJacobian(); }
     const SolverData& GetSolverData() const { return solver_data_; }
-    std::string DescribeLargestLocalError() const { return solver_data_.DescribeLargestLocalError(user_data_.state); }
+    std::string DescribeLargestLocalError() const { return solver_data_.DescribeLargestLocalError(equations_); }
+    // The equations of the run (UserData::Initialise builds them at the start
+    // of every IntegrateCycle): after a run, its layout and its final state.
+    // The deck does not hold them.
+    const Equations& GetEquations() const { return equations_; }
     // The run state of the integrator (run_state.h), e.g. the residual error
     // that the failure log did not take.
     const RunState& GetRunState() const { return solver_data_.State(); }
@@ -579,6 +591,9 @@ namespace adsim {
     void LogMessage(LogLevel level, const std::string& msg);
 
     UserData& user_data_;
+    // The run's equations (RunContext::Eq). Not moved or copied while the
+    // solver lives: they hold pointers into themselves.
+    Equations equations_;
     SolverData solver_data_;
     EquationLog equation_log_;
     BoundaryLog boundary_log_;
@@ -634,6 +649,9 @@ namespace adsim {
     IntegrationStats GetStatistics() const { return solver_data_.GetStatistics(); }
     // The run state of the integrator (run_state.h).
     const RunState& GetRunState() const { return solver_data_.State(); }
+    // The equations of the run (built in Start): after a run, its layout and
+    // its final state. The deck does not hold them.
+    const Equations& GetEquations() const { return equations_; }
     // Run-health measures and warnings of the most recent run (run_health.h).
     const RunHealthReport& GetRunHealth() const { return run_health_.Report(); }
     // Cycles that started from a state moved by CSS acceleration (a committed
@@ -655,6 +673,9 @@ namespace adsim {
     void LogRunSummary(bool success);
 
     UserData& user_data_;
+    // The run's equations (RunContext::Eq). Not moved or copied while the
+    // solver lives: they hold pointers into themselves.
+    Equations equations_;
     SolverData solver_data_;
     EquationLog equation_log_;
     BoundaryLog boundary_log_;

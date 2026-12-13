@@ -198,7 +198,7 @@ TEST(DualRateLdf, SplitOneReproducesTheLdfBitForBit) {
   EXPECT_EQ(a.stats.num_steps, b.stats.num_steps);
   EXPECT_EQ(a.stats.num_res_evals, b.stats.num_res_evals);
   EXPECT_EQ(a.stats.num_nonlin_iters, b.stats.num_nonlin_iters);
-  EXPECT_FALSE(dual.Data().state.HasSlowSites());
+  EXPECT_FALSE(dual.RunEquations()->HasSlowSites());
 
   const auto ka = ldf.KPIs();
   const auto kb = dual.KPIs();
@@ -245,7 +245,7 @@ TEST(DualRateLdf, SlowSiteIsAStateAndTheMoleBalanceCloses) {
   ASSERT_TRUE(r.Ok()) << r.message;
 
   // One more unknown in every bed cell (and the two ghost cells), for CO2 only.
-  const Equations& s = sim.Data().state;
+  const Equations& s = *sim.RunEquations();
   ASSERT_TRUE(s.HasSlowSites());
   ASSERT_EQ(s.ads_concentration_slow.size(), 1u);
   EXPECT_EQ(s.ads_concentration_slow.begin()->second.count("CarbonDioxide"), 1u);

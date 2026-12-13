@@ -160,13 +160,13 @@ namespace adsim {
     return out;
   }
 
-  CycleState CaptureCycleState(UserData& data, int cycles) {
+  CycleState CaptureCycleState(UserData& data, const Equations& equations, int cycles) {
     CycleState s;
     BuildMetadata(data, s);
     s.cycles = cycles;
 
-    const int n = data.state.GetSystemSize();
-    s.fields = BuildFields(data.state, &s.differential_index);
+    const int n = equations.GetSystemSize();
+    s.fields = BuildFields(equations, &s.differential_index);
     size_t total = 0;
     for (const auto& f : s.fields) total += f.index.size();
     if (n <= 0 || total != static_cast<size_t>(n))
@@ -174,11 +174,11 @@ namespace adsim {
                              + " entries) does not match the system size (" + std::to_string(n) + ")");
     s.y.resize(static_cast<size_t>(n));
     s.yp.resize(static_cast<size_t>(n));
-    data.state.PackBanded(s.y.data(), s.yp.data());
+    equations.PackBanded(s.y.data(), s.yp.data());
 
     // The degradation activities the run held: an adsorbent with one keeps
     // each target's values per cell (empty for decks without degradation).
-    const size_t n_cells = data.state.pressure.var.size();
+    const size_t n_cells = equations.pressure.var.size();
     for (const auto& [id, ads] : data.adsorbent_directory.GetAll()) {
       const AdsorptionSource& src = ads.adsorption_source_;
       if (!src.HasActivity()) continue;
@@ -242,8 +242,8 @@ namespace adsim {
     return {};
   }
 
-  std::string CycleStateLayoutMismatch(const CycleState& state, const UserData& data) {
-    std::vector<CycleStateField> fields = BuildFields(data.state, nullptr);
+  std::string CycleStateLayoutMismatch(const CycleState& state, const Equations& equations) {
+    std::vector<CycleStateField> fields = BuildFields(equations, nullptr);
     if (fields.size() != state.fields.size())
       return "different state layout (" + std::to_string(state.fields.size()) + " fields in the state, "
              + std::to_string(fields.size()) + " in the deck: e.g. a changed energy balance or adsorbent)";
@@ -257,15 +257,15 @@ namespace adsim {
     return {};
   }
 
-  void ApplyCycleStateDAE(const CycleState& state, UserData& data) {
-    if (static_cast<int>(state.y.size()) != data.state.GetSystemSize() || state.yp.size() != state.y.size())
+  void ApplyCycleStateDAE(const CycleState& state, UserData& data, Equations& equations) {
+    if (static_cast<int>(state.y.size()) != equations.GetSystemSize() || state.yp.size() != state.y.size())
       throw std::invalid_argument("ApplyCycleStateDAE: state size does not match the system");
-    data.state.UnpackBanded(state.y.data(), state.yp.data());
-    ApplyCycleStateActivity(state, data);
+    equations.UnpackBanded(state.y.data(), state.yp.data());
+    ApplyCycleStateActivity(state, data, equations);
   }
 
-  void ApplyCycleStateActivity(const CycleState& state, UserData& data) {
-    const size_t n_cells = data.state.pressure.var.size();
+  void ApplyCycleStateActivity(const CycleState& state, UserData& data, const Equations& equations) {
+    const size_t n_cells = equations.pressure.var.size();
     for (const auto& [id, ads] : data.adsorbent_directory.GetAll()) {
       AdsorptionSource& src = data.adsorbent_directory.Get(id).adsorption_source_;
       src.ClearCellActivity();
@@ -430,17 +430,18 @@ namespace adsim {
     if (!why.empty()) throw std::invalid_argument("RemapCycleState: the state does not fit the deck: " + why);
 
     // The deck's layout and initial conditions (the fallback for entries the
-    // state cannot supply).
-    data.Initialise();
+    // state cannot supply), in equations of its own (the deck keeps none).
+    Equations equations;
+    data.Initialise(equations);
     CycleState out;
     BuildMetadata(data, out);
     out.cycles = state.cycles;
     out.endpoints = state.endpoints;
-    out.fields = BuildFields(data.state, &out.differential_index);
-    const int n = data.state.GetSystemSize();
+    out.fields = BuildFields(equations, &out.differential_index);
+    const int n = equations.GetSystemSize();
     out.y.assign(static_cast<size_t>(n), 0.0);
     out.yp.assign(static_cast<size_t>(n), 0.0);
-    data.state.PackBanded(out.y.data(), out.yp.data());
+    equations.PackBanded(out.y.data(), out.yp.data());
 
     std::vector<int> from_cells, to_cells;
     for (const auto& l : state.layers) from_cells.push_back(l.cells);
@@ -485,7 +486,7 @@ namespace adsim {
       if (!total) continue;
       const size_t slot = static_cast<size_t>(total - out.fields.data());
       if (cells_y[slot].empty()) continue;
-      const double share = 1.0 - data.state.FastSiteFraction(t.adsorbent, t.component);
+      const double share = 1.0 - equations.FastSiteFraction(t.adsorbent, t.component);
       std::vector<double> values(cells_y[slot].size(), std::numeric_limits<double>::quiet_NaN());
       for (size_t c = 0; c < values.size(); ++c) values[c] = share * cells_y[slot][c];
       Write(t, values, out.y);

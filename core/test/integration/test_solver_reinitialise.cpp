@@ -60,10 +60,11 @@ namespace adsim {
     RunResult Run(CoupledSolver& solver) {
       RunResult r;
       r.retval = solver.IntegrateCycle(data.cycle, false);
-      const int n = data.state.GetSystemSize();
+      const Equations& eq = solver.GetEquations();
+      const int n = eq.GetSystemSize();
       r.y.assign(n, 0.0);
       r.yp.assign(n, 0.0);
-      data.state.PackBanded(r.y.data(), r.yp.data());
+      eq.PackBanded(r.y.data(), r.yp.data());
       r.stats = solver.GetStatistics();
       return r;
     }
@@ -96,11 +97,12 @@ namespace adsim {
     // Warm-up runs: populate one-off caches (fluid properties, logs, the
     // integrator itself) so later runs only reuse or replace them.
     for (int i = 0; i < 2; ++i) ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0);
+    const Equations& eq = solver.GetEquations();
 
     // Lower bound on what one leaked integrator would hold: the band matrix
     // alone stores sys_size * (smu + ml + 1) doubles, smu = mu + ml.
-    const size_t sys_size = static_cast<size_t>(data.state.GetSystemSize());
-    const size_t bw = data.state.GetEquations().size() * 2;
+    const size_t sys_size = static_cast<size_t>(eq.GetSystemSize());
+    const size_t bw = eq.GetEquations().size() * 2;
     const size_t per_run_leak = sys_size * (3 * bw + 1) * sizeof(double);
 
     constexpr int kRuns = 5;

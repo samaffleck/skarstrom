@@ -356,11 +356,12 @@ namespace adsim {
     data.fluid.solute_diffusivity_["Methanol"] = 1.234e-9;  // a table component takes it too
     std::string err;
     ASSERT_TRUE(data.PerformChecks(err)) << err;
-    data.Initialise();
-    RunContext context(data);
-    data.state.UpdateIndependentEquations(context);
+    Equations eq;
+    data.Initialise(eq);
+    RunContext context(data, eq);
+    eq.UpdateIndependentEquations(context);
 
-    for (double D : data.state.molecular_diffusion.at("Methanol").var) EXPECT_EQ(D, 1.234e-9);
+    for (double D : eq.molecular_diffusion.at("Methanol").var) EXPECT_EQ(D, 1.234e-9);
 
     // PFOA: Wilke-Chang with the user's V_A, by hand.
     const LiquidProperties* water = FindLiquidProperties(kWater);
@@ -370,7 +371,7 @@ namespace adsim {
     const double mu = LiquidViscosity(*water, T);
     // D = 7.4e-8 (phi M_B[g/mol])^0.5 T / (mu[cP] V_A[cm3/mol]^0.6) [cm2/s]
     const double hand = 7.4e-8 * std::sqrt(phi * M_B * 1e3) * T / (mu * 1e3 * std::pow(kPfoaVA * 1e6, 0.6)) * 1e-4;
-    for (double D : data.state.molecular_diffusion.at(kPfoa).var) EXPECT_NEAR(D, hand, 1e-12 * hand);
+    for (double D : eq.molecular_diffusion.at(kPfoa).var) EXPECT_NEAR(D, hand, 1e-12 * hand);
   }
 
   // ---- trace tolerances -------------------------------------------------------------
@@ -380,23 +381,24 @@ namespace adsim {
     BuildLiquidDeck(x_feed);
     std::string err;
     ASSERT_TRUE(data.PerformChecks(err)) << err;
-    data.Initialise();
+    Equations eq;
+    data.Initialise(eq);
     const double s = data.settings.trace_tolerance_factor.Get();
     EXPECT_DOUBLE_EQ(s, IDASettings::kDefaultTraceToleranceFactor);
-    EXPECT_DOUBLE_EQ(data.state.mole_fraction.at(kPfoa).abstol, s * x_feed);
-    EXPECT_DOUBLE_EQ(data.state.mole_fraction.at(kWater).abstol, Equations::kTraceToleranceCap);
-    EXPECT_DOUBLE_EQ(data.state.mole_fraction.at("Methanol").abstol, Equations::kTraceToleranceCap);  // fed nowhere
+    EXPECT_DOUBLE_EQ(eq.mole_fraction.at(kPfoa).abstol, s * x_feed);
+    EXPECT_DOUBLE_EQ(eq.mole_fraction.at(kWater).abstol, Equations::kTraceToleranceCap);
+    EXPECT_DOUBLE_EQ(eq.mole_fraction.at("Methanol").abstol, Equations::kTraceToleranceCap);  // fed nowhere
     // q* = k c = k x C at the feed: the Henry isotherm of a liquid.
     const double C = data.fluid.LiquidEquationOfState().Concentration(1e5, 298.15);
     const double q = 1e-2 * x_feed * C;
-    EXPECT_NEAR(data.state.ads_concentration.at(ads_id_).at(kPfoa).abstol, s * q, 1e-9 * s * q);
+    EXPECT_NEAR(eq.ads_concentration.at(ads_id_).at(kPfoa).abstol, s * q, 1e-9 * s * q);
 
     // The user's tolerance replaces s x_ref, and scales the loading's.
     data.fluid.component_abstol_[kPfoa] = 1e-18;
     data.EvaluateAllExpressions();
-    data.Initialise();
-    EXPECT_DOUBLE_EQ(data.state.mole_fraction.at(kPfoa).abstol, 1e-18);
-    EXPECT_NEAR(data.state.ads_concentration.at(ads_id_).at(kPfoa).abstol, 1e-18 * q / x_feed, 1e-9 * 1e-18 * q / x_feed);
+    data.Initialise(eq);
+    EXPECT_DOUBLE_EQ(eq.mole_fraction.at(kPfoa).abstol, 1e-18);
+    EXPECT_NEAR(eq.ads_concentration.at(ads_id_).at(kPfoa).abstol, 1e-18 * q / x_feed, 1e-9 * 1e-18 * q / x_feed);
   }
 
   TEST_F(UserComponentTest, AGasDeckKeepsTheScalarTolerances) {
@@ -415,9 +417,10 @@ namespace adsim {
     AddInitialConditions(1e5, 298.15, 298.15, { {"Nitrogen", 1.0 - 1e-12}, {"CarbonDioxide", 1e-12} });
     AddStep("Feed", 10.0);
     ConfigureCycle(1);
-    data.Initialise();
-    for (const auto& [c, eq] : data.state.mole_fraction) EXPECT_EQ(eq.abstol, 1e-8) << c;
-    for (const auto& [id, m] : data.state.ads_concentration)
+    Equations eq;
+    data.Initialise(eq);
+    for (const auto& [c, field] : eq.mole_fraction) EXPECT_EQ(field.abstol, 1e-8) << c;
+    for (const auto& [id, m] : eq.ads_concentration)
       for (const auto& [c, eq] : m) EXPECT_EQ(eq.abstol, 1e-8) << c;
   }
 

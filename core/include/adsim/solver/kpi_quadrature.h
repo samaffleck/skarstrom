@@ -35,6 +35,7 @@
 namespace adsim {
 
   class UserData;
+  class Equations;
   class Step;
   class Simulation;
   class RunLayout;
@@ -78,26 +79,23 @@ namespace adsim {
     int Size() const { return static_cast<int>(targets.size()) * n_cells + static_cast<int>(mechanisms.size()); }
     bool Empty() const { return targets.empty(); }
 
-    // The block for the deck's adsorbents (those packed in a cell of the bed,
-    // with at least one mechanism; adsorbents by ID, targets sorted,
-    // mechanisms in stored order). The state must be initialised (cell count).
-    static DegradationQuadratureLayout For(const UserData& user_data);
-    // The same after a run, from the last run's layout (Simulation::RunModel)
-    // instead of the deck's state: the mechanisms are the deck's, the cells
-    // and their packing the run's. Gives what For(sim.Data()) gives after a
-    // run of an unchanged deck; empty without a run.
+    // The block after a run, from the last run's layout (Simulation::RunModel):
+    // the mechanisms are the deck's, the cells and their packing the run's.
+    // Empty without a run.
     static DegradationQuadratureLayout For(const Simulation& sim);
     // The block for the mechanisms of `adsorbents` over the cells of `domain`
-    // (n_cells cells, ghosts included). Both overloads above call this.
+    // (n_cells cells, ghosts included): the adsorbents packed in a cell of the
+    // bed with at least one mechanism, by ID, targets sorted, mechanisms in
+    // stored order. The overload above and the solver (the domain of its
+    // equations) call this.
     static DegradationQuadratureLayout For(const AdsorbentDirectory& adsorbents, const DomainVectors& domain,
                                            int n_cells);
   };
 
   // Solid mass of adsorbent `adsorbent` in each cell of the column [kg]
   // (V rho_b,k of the cell's entry; 0 in ghost and void cells and where the
-  // adsorbent is absent), from the state's domain vectors.
-  std::vector<double> DegradationCellMasses(const UserData& user_data, std::size_t adsorbent);
-  // The same from the last run's layout (Simulation::RunModel); empty when it is.
+  // adsorbent is absent), from the last run's layout (Simulation::RunModel);
+  // empty when it is.
   std::vector<double> DegradationCellMasses(const RunLayout& run, std::size_t adsorbent);
 
   struct KpiQuadratureLayout {
@@ -152,21 +150,23 @@ namespace adsim {
     int DegradationStart() const { return 2 * n_components + kColumnTerms + max_endpoints * BlockSize(); }
     int Size() const { return DegradationStart() + degradation.Size(); }
 
-    // The layout for the deck's components and cycle.
-    static KpiQuadratureLayout For(const UserData& user_data);
+    // The layout for the deck's components and cycle, over the cells of the
+    // run's equations.
+    static KpiQuadratureLayout For(const UserData& user_data, const Equations& equations);
     // The layout of a quadrature vector of `size` entries for `n_components`
     // (max_endpoints from the size; Size() differs from `size` when no layout
     // fits). No degradation block.
     static KpiQuadratureLayout ForSize(int n_components, int size);
     // The same for the deck's components and degradation block
     // (max_endpoints from what remains of `size`).
-    static KpiQuadratureLayout ForSize(const UserData& user_data, int size);
+    static KpiQuadratureLayout ForSize(const UserData& user_data, const Equations& equations, int size);
   };
 
-  // Writes the integrands at the current state into out[0 .. layout.Size()).
-  // The state must be unpacked with its independent and diagnostic equations
-  // updated (as for logging); t_relative is the time since the step start.
-  void EvaluateKpiQuadratureIntegrands(UserData& user_data, double t_relative,
+  // Writes the integrands at the current state of the run's equations into
+  // out[0 .. layout.Size()). The state must be unpacked with its independent
+  // and diagnostic equations updated (as for logging); t_relative is the time
+  // since the step start.
+  void EvaluateKpiQuadratureIntegrands(UserData& user_data, Equations& equations, double t_relative,
                                        const KpiQuadratureLayout& layout, double* out);
 
   // Gas plus adsorbed amount of each component in the column [mol], in
@@ -175,7 +175,7 @@ namespace adsim {
   // A_w L_w of the condensing component (A_w = 4 V / d_i) and the liquid
   // hold-up V L on the solid, the quantity whose
   // time derivative the species balance holds.
-  std::vector<double> ColumnInventory(const UserData& user_data);
+  std::vector<double> ColumnInventory(const UserData& user_data, const Equations& equations);
 
   // Energy stored in the column (bed plus wall) [J], relative to
   // kEnergyReferenceTemperature, from the current state; each a sum over the
@@ -207,7 +207,7 @@ namespace adsim {
     // Sum of the magnitudes of the parts (the floor of the closure's scale).
     double Magnitude() const;
   };
-  ColumnEnergy ColumnStoredEnergy(const UserData& user_data);
+  ColumnEnergy ColumnStoredEnergy(const UserData& user_data, const Equations& equations);
 
   // Mole balance of one cycle step from the quadratures and the column
   // inventory at the step's start and end (the per-step accumulation form of
@@ -279,6 +279,7 @@ namespace adsim {
   // the step started) and at the end (from the current state, which must hold
   // the step's end), and the trapezoid over the logged samples of each
   // logged endpoint of `step` of its enthalpy flow.
-  void RecordStepEnergy(const UserData& user_data, Step& step, ColumnEnergy energy_start, StepBalance& balance);
+  void RecordStepEnergy(const UserData& user_data, const Equations& equations, Step& step, ColumnEnergy energy_start,
+                        StepBalance& balance);
 
 }  // namespace adsim

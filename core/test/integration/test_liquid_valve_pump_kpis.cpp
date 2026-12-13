@@ -130,6 +130,7 @@ namespace adsim {
     ASSERT_TRUE(data.PerformChecks(error)) << error;
     CoupledSolver solver{data};
     ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0) << "the liquid valve column did not complete";
+    const Equations& eq = solver.GetEquations();
 
     const BoundaryLog& b_log = solver.GetBoundaryLog();
     const StreamData* d_in = b_log.GetStreamData(0, 0, "Feed in");
@@ -164,7 +165,7 @@ namespace adsim {
     const auto u_log = log.GetFaceVariable(0, 0, VariableType::VELOCITY);
     const auto& P = P_log.values.back();
     const auto& u = u_log.values.back();
-    const auto& dv = data.state.domain_vectors;
+    const auto& dv = eq.domain_vectors;
     const double area = M_PI * kDiameter * kDiameter / 4.0;
     const double u_feed = kQ / area;
     const double mu = LiquidViscosity(*FindLiquidProperties(kWater), kT);

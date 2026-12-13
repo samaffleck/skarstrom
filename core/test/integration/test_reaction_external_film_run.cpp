@@ -106,7 +106,7 @@ void BuildAndRun(FilmRun& r, bool film) {
 
 // The rate field of the last evaluated state against the closed form.
 void ExpectSeriesRate(FilmRun& r, bool film) {
-  const auto& st = r.sim.Data().state;
+  const auto& st = *r.sim.RunEquations();
   ASSERT_EQ(st.reaction_fields.size(), 1u);
   const auto& rate = st.reaction_fields[0]->rate.var;
   const auto& y = st.mole_fraction.at(BUT).var;

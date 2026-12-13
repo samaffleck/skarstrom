@@ -87,11 +87,12 @@ namespace adsim {
     return e >= 0 && e < static_cast<int>(var_components_.size()) ? var_components_[e] : none;
   }
 
-  void BandedJacobian::MarkReactionColumns(UserData& udata) {
+  void BandedJacobian::MarkReactionColumns(const RunContext& context) {
+    const UserData& udata = context.Data();
     reaction_column_.assign(n_, ReactionColumn::None);
     reaction_floor_.assign(n_, 0.0);
     num_reaction_columns_ = 0;
-    const auto& state = udata.state;
+    const auto& state = context.Eq();
     if (!reaction_increment_ || !state.HasReactions()) return;
     const auto& dv = state.domain_vectors;
     const auto& P = state.pressure.var;
@@ -434,7 +435,7 @@ namespace adsim {
   int BandedJacobian::EvaluateMatrix(sunrealtype tt, sunrealtype c_j, N_Vector yy, N_Vector yp,
                                      N_Vector rr, SUNMatrix Jac, RunContext& context,
                                      N_Vector tmp1, N_Vector tmp2, N_Vector tmp3) {
-    if (reaction_column_.empty()) MarkReactionColumns(context.Data());
+    if (reaction_column_.empty()) MarkReactionColumns(context);
     if (mode_ == JacobianMode::BandDQ) {
       return EvaluateGroups(band_groups_, Pass::Band, tt, c_j, yy, yp, rr, Jac, context, tmp1, tmp2, tmp3);
     }

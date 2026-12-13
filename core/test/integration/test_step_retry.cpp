@@ -33,6 +33,8 @@ namespace adsim {
   class StepRetryTest : public UserDataTest {
   protected:
     static constexpr double kStepTime = 5.0;
+    // The run's equations (the deck holds none); Start builds them.
+    Equations eq;
 
     void SetUp() override {
       UserDataTest::SetUp();
@@ -74,11 +76,11 @@ namespace adsim {
       ASSERT_TRUE(data.PerformChecks(err)) << err;
       Step& first = data.cycle.step_list_[0];
       first.ClearCycleSummary();
-      data.Initialise();
-      data.state.SetCurrentStep(&first);
+      data.Initialise(eq);
+      eq.SetCurrentStep(&first);
       sd.State().step_start_time = 0.0;
-      first.Initialise(data.state);
-      ASSERT_EQ(sd.Initialise(data, err), IDA_SUCCESS) << err;
+      first.Initialise(eq);
+      ASSERT_EQ(sd.Initialise(data, eq, err), IDA_SUCCESS) << err;
       first.ClearOutletConditions();
       data.cycle.ResolveBufferTankSources();
       sd.SetStopTime(kStepTime);
@@ -115,8 +117,8 @@ namespace adsim {
     ASSERT_EQ(sd.SetInitStep(min_step), IDA_SUCCESS);
 
     // CSS-acceleration commit path: re-seed from the current state.
-    sd.Unpack(data);
-    ASSERT_TRUE(sd.ValidateAndCommitReseed(data, 0.01));
+    sd.Unpack(data, eq);
+    ASSERT_TRUE(sd.ValidateAndCommitReseed(data, eq, 0.01));
     ASSERT_EQ(sd.GetNumSteps(), 0);
     Advance(sd, 1);
     EXPECT_DOUBLE_EQ(sd.GetActualInitStep(), init_step)
@@ -125,8 +127,8 @@ namespace adsim {
     // Reinitialise path.
     Advance(sd, 20);
     ASSERT_EQ(sd.SetInitStep(min_step), IDA_SUCCESS);
-    sd.Unpack(data);
-    ASSERT_EQ(sd.Reinitialise(data), IDA_SUCCESS);
+    sd.Unpack(data, eq);
+    ASSERT_EQ(sd.Reinitialise(data, eq), IDA_SUCCESS);
     ASSERT_EQ(sd.GetNumSteps(), 0);
     Advance(sd, 1);
     EXPECT_DOUBLE_EQ(sd.GetActualInitStep(), init_step)
@@ -165,8 +167,8 @@ namespace adsim {
     // hin must not be reused.
     data.settings.init_step = 1e-10;
     data.settings.reltol = 1e-6;
-    sd.Unpack(data);
-    ASSERT_TRUE(sd.ValidateAndCommitReseed(data, 0.01));
+    sd.Unpack(data, eq);
+    ASSERT_TRUE(sd.ValidateAndCommitReseed(data, eq, 0.01));
     double t_after = sd.GetTime();
     sd.OneStep(kStepTime, t_after);
     EXPECT_DOUBLE_EQ(sd.GetActualInitStep(), 1e-10);
@@ -258,7 +260,7 @@ namespace adsim {
 
     // Switch to the second step, as CoupledSolver::IntegrateStep does.
     sd.State().step_start_time = t;
-    press.Initialise(data.state);
+    press.Initialise(eq);
     const double t_final = t + kStepTime;
     ASSERT_EQ(sd.SetStopTime(t_final), IDA_SUCCESS);
     sd.OnStepStart(0);

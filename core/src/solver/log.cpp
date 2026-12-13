@@ -45,12 +45,11 @@ namespace adsim {
     return component + " Reaction Loading Source (" + adsorbent_label + ")";
   }
 
-  void EquationLog::Initialise(UserData& user_data) {
+  void EquationLog::Initialise(UserData& user_data, const Equations& state) {
     auto& settings = user_data.settings;
     auto& fluid = user_data.fluid;
     auto& bed = user_data.bed;
     auto& cycle = user_data.cycle;
-    auto& state = user_data.state;
 
     Clear();
 

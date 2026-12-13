@@ -191,9 +191,9 @@ TEST(ReactionBalances, ZeroRateIsBitIdenticalAndNoReactionRegistersNothing) {
   Reactor plain;
   Build(plain, o);
   ASSERT_TRUE(RunReactor(plain).Ok());
-  EXPECT_FALSE(plain.sim.Data().state.HasReactions());
-  EXPECT_TRUE(plain.sim.Data().state.component_reaction_source.empty());
-  EXPECT_TRUE(plain.sim.Data().state.reaction_fields.empty());
+  EXPECT_FALSE(plain.sim.RunEquations()->HasReactions());
+  EXPECT_TRUE(plain.sim.RunEquations()->component_reaction_source.empty());
+  EXPECT_TRUE(plain.sim.RunEquations()->reaction_fields.empty());
   EXPECT_TRUE(plain.sim.Log().GetVariable(0, 0, VariableType::REACTION_HEAT).values.empty());
   EXPECT_TRUE(plain.sim.Log().GetLog(0, 0).reaction_generation.empty());
 
@@ -203,8 +203,8 @@ TEST(ReactionBalances, ZeroRateIsBitIdenticalAndNoReactionRegistersNothing) {
   Reactor zero;
   Build(zero, o);
   ASSERT_TRUE(RunReactor(zero).Ok());
-  EXPECT_TRUE(zero.sim.Data().state.HasReactions());
-  EXPECT_EQ(zero.sim.Data().state.reaction_fields.size(), 1u);
+  EXPECT_TRUE(zero.sim.RunEquations()->HasReactions());
+  EXPECT_EQ(zero.sim.RunEquations()->reaction_fields.size(), 1u);
 
   const auto& a = plain.sim.Log().GetLog(0, 0);
   const auto& b = zero.sim.Log().GetLog(0, 0);
@@ -488,7 +488,7 @@ TEST(ReactionBalances, MassBalanceCssMethodsCountGeneration) {
     const auto kpis = r.sim.KPIs(-1);
     ASSERT_EQ(kpis.size(), 1u);
     EXPECT_LT(std::abs(kpis[0].mass_balance_error), 2e-3) << kpis[0].mass_balance_error;
-    EXPECT_TRUE(r.sim.Data().state.HasReactions());
+    EXPECT_TRUE(r.sim.RunEquations()->HasReactions());
   }
 }
 
@@ -702,7 +702,7 @@ TEST(ReactionBalances, InertLoadingsAreNotUnknowns) {
       for (const auto& c : o.components) r.sim.SetParameterText("adsorbent[Catalyst].isotherm[" + c + "].k", "0");
     const RunResult run = RunReactor(r);
     EXPECT_TRUE(run.Ok()) << run.message;
-    size = r.sim.Data().state.GetSystemSize();
+    size = r.sim.RunEquations()->GetSystemSize();
     // The inert loadings are logged, and exactly zero (a Henry k = 0 loading
     // carries round-off).
     for (const auto& c : o.components)

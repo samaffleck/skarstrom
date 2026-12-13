@@ -28,8 +28,8 @@ namespace adsim {
     // (RescaleInteriorMoleFractionFaces), so a mole-fraction
     // residual also reads the other mole fractions two cells away: that adds
     // at most (number of components - 1) to 2 neq.
-    sunindextype BandReach(const UserData& user_data) {
-      const auto neq = static_cast<sunindextype>(user_data.state.GetEquations().size());
+    sunindextype BandReach(const UserData& user_data, const Equations& equations) {
+      const auto neq = static_cast<sunindextype>(equations.GetEquations().size());
       const auto n_comp = static_cast<sunindextype>(user_data.fluid.components_.size());
       const bool high_order = user_data.settings.advection_scheme_ != AdvectionScheme::Upwind;
       return 2 * neq + ((high_order && n_comp > 1) ? n_comp - 1 : 0);
@@ -108,15 +108,15 @@ namespace adsim {
     // boundary flows, so when an accepted step (t_prev, t_curr] is longer than
     // `interval`, log evenly spaced points inside it from IDA's interpolating
     // polynomial (accurate to the integrator's order). log_at(t) records the
-    // state already loaded into user_data.state.
+    // state already loaded into the run's equations.
     template <class LogAt>
-    void LogFillInPoints(SolverData& solver_data, UserData& user_data, double t_prev,
+    void LogFillInPoints(SolverData& solver_data, UserData& user_data, Equations& equations, double t_prev,
                          double t_curr, double interval, LogAt log_at) {
       if (!(interval > 0.0) || t_curr - t_prev <= interval) return;
       const int n_extra = static_cast<int>(std::ceil((t_curr - t_prev) / interval)) - 1;
       for (int k = 1; k <= n_extra; ++k) {
         const double t = t_prev + (t_curr - t_prev) * k / (n_extra + 1);
-        if (solver_data.UnpackInterpolated(user_data, t)) log_at(t);
+        if (solver_data.UnpackInterpolated(user_data, equations, t)) log_at(t);
       }
     }
 
@@ -158,14 +158,14 @@ namespace adsim {
     // Returns true when a failed step produced the warning (the caller logs
     // it, as a failed run does not log the run-health summary).
     bool CheckReactionStep(RunHealthMonitor& health, const SolverData& solver, const UserData& data,
-                           int cycle, int step, double t, bool failed) {
-      if (!data.state.HasReactions()) return false;
+                           const Equations& equations, int cycle, int step, double t, bool failed) {
+      if (!equations.HasReactions()) return false;
       const double h = std::abs(solver.GetLastStep());
       if (!(h < RunHealthThresholds::kReactionStiffStep)) return false;
       int cell = -1;
       std::string component;
       if (!solver.LargestLocalErrorLocation(cell, component)) return false;
-      health.OnShortStep(data, cycle, step, t, h, cell, component, failed);
+      health.OnShortStep(data, equations, cycle, step, t, h, cell, component, failed);
       if (!failed) return false;
       for (const auto& w : health.Report().warnings)
         if (w.check == RunHealthCheck::ReactionStiff) return true;
@@ -184,15 +184,15 @@ namespace adsim {
       sunrealtype* q = N_VGetArrayPointer(rhs_q);
       const sunindextype n = N_VGetLength(rhs_q);
       try {
-        auto& state = udata->state;
+        auto& state = context.Eq();
         state.UnpackBanded(N_VGetArrayPointer(y), N_VGetArrayPointer(yp));
         state.UpdateIndependentEquations(context);
         state.UpdateDiagnosticEquations(context);
         // The layout from the deck (the degradation block, when the deck has
         // mechanisms, follows the endpoint blocks).
-        const KpiQuadratureLayout layout = KpiQuadratureLayout::ForSize(*udata, static_cast<int>(n));
+        const KpiQuadratureLayout layout = KpiQuadratureLayout::ForSize(*udata, state, static_cast<int>(n));
         if (layout.Size() != n) throw std::runtime_error("KPI quadrature layout mismatch");
-        EvaluateKpiQuadratureIntegrands(*udata, t - context.State().step_start_time, layout, q);
+        EvaluateKpiQuadratureIntegrands(*udata, state, t - context.State().step_start_time, layout, q);
       } catch (...) {
         std::fill(q, q + n, std::numeric_limits<double>::quiet_NaN());
       }
@@ -202,7 +202,8 @@ namespace adsim {
     // Writes the step's quadrature integrals into its endpoints' stream logs
     // (before BoundaryLog::LogEndOfStep copies them) and returns the step's
     // mole balance. The state must hold the step's end (its last Log).
-    StepBalance FinishStepQuadratures(SolverData& solver_data, UserData& user_data, Step& step,
+    StepBalance FinishStepQuadratures(SolverData& solver_data, UserData& user_data, const Equations& equations,
+                                      Step& step,
                                       std::vector<double> inventory_start, ColumnEnergy energy_start,
                                       bool step_ok) {
       StepBalance balance;
@@ -210,9 +211,9 @@ namespace adsim {
       std::vector<double> q;
       const bool ok = step_ok && solver_data.StepQuadratures(q);
       balance.inventory_start = std::move(inventory_start);
-      balance.inventory_end = ColumnInventory(user_data);
+      balance.inventory_end = ColumnInventory(user_data, equations);
       DistributeKpiQuadratures(step, solver_data.QuadratureLayout(), user_data.fluid.components_, q, ok, balance);
-      RecordStepEnergy(user_data, step, std::move(energy_start), balance);
+      RecordStepEnergy(user_data, equations, step, std::move(energy_start), balance);
       return balance;
     }
 
@@ -241,11 +242,11 @@ namespace adsim {
     Initialising should only be done once at the start of the simulation
   */
   bool CoupledSolver::Initialise(Step& first_step, std::string& error_message) {
-    auto& state = user_data_.state;      
+    auto& state = equations_;
     
     // Initialise member variables 
-    user_data_.Initialise();
-    equation_log_.Initialise(user_data_);
+    user_data_.Initialise(equations_);
+    equation_log_.Initialise(user_data_, equations_);
     equation_log_.message_sink_ = [this](const std::string& msg) { LogMessage(LogLevel::LOW, msg); };
     solver_data_.SetMessageSink([this](const std::string& msg) { LogMessage(LogLevel::HIGH, "  IDA: " + msg); });
     boundary_log_.Initialise(user_data_);
@@ -264,16 +265,16 @@ namespace adsim {
     // set the first step's boundary conditions up again so anything they take
     // from the bed state (a pressure ramp's start) sees the restored state.
     if (initial_state_) {
-      const std::string mismatch = CycleStateLayoutMismatch(*initial_state_, user_data_);
+      const std::string mismatch = CycleStateLayoutMismatch(*initial_state_, equations_);
       if (!mismatch.empty()) {
         error_message += "the initial state does not fit the deck: " + mismatch;
         return false;
       }
-      ApplyCycleStateDAE(*initial_state_, user_data_);
+      ApplyCycleStateDAE(*initial_state_, user_data_, equations_);
       first_step.Initialise(state);
     }
 
-    int flag = solver_data_.Initialise(user_data_, error_message);
+    int flag = solver_data_.Initialise(user_data_, equations_, error_message);
     if (flag != IDA_SUCCESS) {
       return false;
     }
@@ -282,8 +283,8 @@ namespace adsim {
   }
 
   int CoupledSolver::IntegrateStep(Step& step, bool verbose, int cycle_index, int step_index) {
-    step.Initialise(user_data_.state);
-    user_data_.state.domain_vectors.PopulateEnergySources(step.energy_sources_, user_data_.bed);
+    step.Initialise(equations_);
+    equations_.domain_vectors.PopulateEnergySources(step.energy_sources_, user_data_.bed);
 
     // Get current time from IDA (to continue from where previous step ended)
     double t_start =  solver_data_.GetTime();
@@ -301,7 +302,7 @@ namespace adsim {
     solver_data_.RestartForNewStep();
     solver_data_.BeginQuadratureStep();
     // A step that ends on a pressure: IDA's root finder watches it.
-    const int end_direction = solver_data_.ArmEndCondition(step, user_data_);
+    const int end_direction = solver_data_.ArmEndCondition(step, user_data_, equations_);
     bool ended_on_pressure = false;
     if (step_index == 0) cycle_start_time_ = t_start;
 
@@ -313,19 +314,19 @@ namespace adsim {
     // Log initial state
     {
       ProfileTimer log_timer(profile.enabled, profile.log_ns);
-      RunContext& context = solver_data_.BindRunContext(user_data_);
-      user_data_.state.UpdateIndependentEquations(context);
-      user_data_.state.UpdateDiagnosticEquations(context);
-      equation_log_.LogState(user_data_.state, t_curr, step_index, cycle_index);
+      RunContext& context = solver_data_.BindRunContext(user_data_, equations_);
+      equations_.UpdateIndependentEquations(context);
+      equations_.UpdateDiagnosticEquations(context);
+      equation_log_.LogState(equations_, t_curr, step_index, cycle_index);
       double t_relative = t_curr - solver_data_.State().step_start_time;
-      step.LogOutletConditions(user_data_.state, t_relative);
+      step.LogOutletConditions(equations_, t_relative);
     }
     // Column inventory at the step start, for the step's mole balance.
     std::vector<double> inventory_start;
     ColumnEnergy energy_start;
     if (solver_data_.QuadraturesActive()) {
-      inventory_start = ColumnInventory(user_data_);
-      energy_start = ColumnStoredEnergy(user_data_);
+      inventory_start = ColumnInventory(user_data_, equations_);
+      energy_start = ColumnStoredEnergy(user_data_, equations_);
     }
   
     if (verbose) {
@@ -367,7 +368,7 @@ namespace adsim {
       // to the full reach and restart from the current point (rare; the probe
       // at the initial state covers every example deck).
       if (solver_data_.BandNeedsWidening()) {
-        if (!solver_data_.WidenBand(user_data_)) {
+        if (!solver_data_.WidenBand(user_data_, equations_)) {
           flag = IDA_LSETUP_FAIL;
           break;
         }
@@ -419,7 +420,7 @@ namespace adsim {
         // Either a fatal (non-recoverable) code, the retry budget is exhausted,
         // or a retry could not change anything: fail with a specific message
         // instead of aborting silently.
-        if (CheckReactionStep(run_health_, solver_data_, user_data_, cycle_index, step_index,
+        if (CheckReactionStep(run_health_, solver_data_, user_data_, equations_, cycle_index, step_index,
                               t_curr - solver_data_.State().step_start_time, true)) {
           for (const auto& w : run_health_.Report().warnings)
             if (w.check == RunHealthCheck::ReactionStiff) LogMessage(LogLevel::LOW, w.message);
@@ -440,7 +441,7 @@ namespace adsim {
 
       // Accepted step: reset the consecutive-failure counter.
       retry_count = 0;
-      CheckReactionStep(run_health_, solver_data_, user_data_, cycle_index, step_index,
+      CheckReactionStep(run_health_, solver_data_, user_data_, equations_, cycle_index, step_index,
                         t_curr - solver_data_.State().step_start_time, false);
 
       if (profile.enabled) {
@@ -456,9 +457,9 @@ namespace adsim {
       // Log state if logging is enabled
       {
         ProfileTimer log_timer(profile.enabled, profile.log_ns);
-        LogFillInPoints(solver_data_, user_data_, t_prev, t_curr, log_interval, [&](double t) {
-          equation_log_.LogState(user_data_.state, t, step_index, cycle_index);
-          step.LogOutletConditions(user_data_.state, t - solver_data_.State().step_start_time);
+        LogFillInPoints(solver_data_, user_data_, equations_, t_prev, t_curr, log_interval, [&](double t) {
+          equation_log_.LogState(equations_, t, step_index, cycle_index);
+          step.LogOutletConditions(equations_, t - solver_data_.State().step_start_time);
         });
       }
       Log(step, t_curr, step_index, cycle_index);
@@ -493,7 +494,7 @@ namespace adsim {
       }
 
       if (max_iters > 0 && ++iter_count >= max_iters) {
-        if (CheckReactionStep(run_health_, solver_data_, user_data_, cycle_index, step_index,
+        if (CheckReactionStep(run_health_, solver_data_, user_data_, equations_, cycle_index, step_index,
                               t_curr - solver_data_.State().step_start_time, true)) {
           for (const auto& w : run_health_.Report().warnings)
             if (w.check == RunHealthCheck::ReactionStiff) LogMessage(LogLevel::LOW, w.message);
@@ -514,18 +515,18 @@ namespace adsim {
     close_boundary_window();
     if (end_direction != 0 && flag >= 0 && flag != 99) {
       LogMessage(LogLevel::MEDIUM, DescribeEndCondition(step, ended_on_pressure, t_curr - t_start, end_direction));
-      // The step ran to its maximum time (user_data_.state holds its end, Log).
+      // The step ran to its maximum time (equations_ hold its end, Log).
       if (!ended_on_pressure)
         run_health_.OnEndPressureMissed(user_data_, cycle_index, step_index,
-                                        SolverData::WatchedPressure(user_data_.state, step.end_condition_),
+                                        SolverData::WatchedPressure(equations_, step.end_condition_),
                                         end_direction);
     }
 
     {
       ProfileTimer log_timer(profile.enabled, profile.log_ns);
       const bool step_ok = flag >= 0 && flag != 99;
-      StepBalance balance = FinishStepQuadratures(solver_data_, user_data_, step, std::move(inventory_start),
-                                                   std::move(energy_start), step_ok);
+      StepBalance balance = FinishStepQuadratures(solver_data_, user_data_, equations_, step,
+                                                  std::move(inventory_start), std::move(energy_start), step_ok);
       boundary_log_.LogEndOfStep(step, cycle_index, step_index);
       if (balance.valid) {
         LogMessage(LogLevel::HIGH, DescribeStepBalance(step, balance));
@@ -543,10 +544,10 @@ namespace adsim {
 
   void CoupledSolver::Log(Step& step, double t_curr, int step_index, int cycle_index) {
     ProfileTimer log_timer(solver_data_.State().profile.enabled, solver_data_.State().profile.log_ns);
-    solver_data_.Unpack(user_data_);
-    equation_log_.LogState(user_data_.state, t_curr, step_index, cycle_index);
+    solver_data_.Unpack(user_data_, equations_);
+    equation_log_.LogState(equations_, t_curr, step_index, cycle_index);
     double t_relative = t_curr - solver_data_.State().step_start_time;
-    step.LogOutletConditions(user_data_.state, t_relative);
+    step.LogOutletConditions(equations_, t_relative);
   }
 
   int CoupledSolver::IntegrateCycle(Cycle& cycle, bool verbose) {
@@ -601,7 +602,7 @@ namespace adsim {
     // without a fresh PerformChecks call.
     cycle.ResolveBufferTankSources();
 
-    int sys_size = user_data_.state.GetSystemSize();
+    int sys_size = equations_.GetSystemSize();
     int total_steps = static_cast<int>(cycle.step_list_.size());
     int total_cycles = cycle.number_of_cycles_;
 
@@ -686,7 +687,7 @@ namespace adsim {
           temp_status.Failed("", flag);
           std::string ida_msg = temp_status.GetFlagMessage();
           LogMessage(LogLevel::LOW, "  Step \"" + step.step_name_ + "\" failed: " + ida_msg
-                     + " Largest local error: " + solver_data_.DescribeLargestLocalError(user_data_.state) + "."
+                     + " Largest local error: " + solver_data_.DescribeLargestLocalError(equations_) + "."
                      + ResidualErrorSuffix(solver_data_.State()));
           break;
         }
@@ -721,7 +722,7 @@ namespace adsim {
         equation_log_.sys_data.measured_cycle_time[cycle_index] = solver_data_.GetTime() - cycle_start_time_;
       kpi_history_.Record(user_data_.kpi_config, cycle.step_list_, equation_log_, boundary_log_, cycle_index,
                           &user_data_);
-      run_health_.OnCycle(user_data_, equation_log_, boundary_log_, cycle_index, cycle_stats_start,
+      run_health_.OnCycle(user_data_, equations_, equation_log_, boundary_log_, cycle_index, cycle_stats_start,
                           solver_data_.GetStatistics());
 
       std::optional<ProfileTimer> css_timer;  // CSS check + acceleration
@@ -744,7 +745,7 @@ namespace adsim {
         LogMessage(LogLevel::MEDIUM, "  CSS check: not converged (" + DescribeCSSResult(css_result) + ")");
       }
 
-      auto& state = user_data_.state;
+      auto& state = equations_;
       auto& acc_css = user_data_.settings.acc_css;
       AccelerationNote acc_note;
       // No jump while the stopping rule counts quiet cycles (see Accelerate).
@@ -771,7 +772,7 @@ namespace adsim {
         // costs a little work but never fails the run.
         const double probe_dt = std::min(2.0, 0.1 * first_step.step_time_);
         std::string why;
-        if (solver_data_.ValidateAndCommitReseed(user_data_, probe_dt, &why)) {
+        if (solver_data_.ValidateAndCommitReseed(user_data_, equations_, probe_dt, &why)) {
           jump_cycles_.insert(cycle_index + 1);
           LogMessage(LogLevel::MEDIUM, "  CSS acceleration applied");
         } else {
@@ -841,7 +842,7 @@ namespace adsim {
 
   void CoupledSolverChuncked::Start() {
     auto& cycle = user_data_.cycle;
-    auto& state = user_data_.state;
+    auto& state = equations_;
 
     if (!status_.IsActive()) { // Solver has not started
       solver_data_.State().TakeResidualError(); // drop any message from a previous run
@@ -868,8 +869,8 @@ namespace adsim {
       }
 
       // Initialise member variables
-      user_data_.Initialise();
-      equation_log_.Initialise(user_data_);
+      user_data_.Initialise(equations_);
+      equation_log_.Initialise(user_data_, equations_);
       equation_log_.message_sink_ = [this](const std::string& msg) { LogMessage(LogLevel::LOW, msg); };
       solver_data_.SetMessageSink([this](const std::string& msg) { LogMessage(LogLevel::HIGH, "  IDA: " + msg); });
       boundary_log_.Initialise(user_data_);
@@ -902,18 +903,18 @@ namespace adsim {
       // the first step's boundary conditions up again so anything they take
       // from the bed state (a pressure ramp's start) sees the restored state.
       if (warm_) {
-        const std::string mismatch = CycleStateLayoutMismatch(*initial_state_, user_data_);
+        const std::string mismatch = CycleStateLayoutMismatch(*initial_state_, equations_);
         if (!mismatch.empty()) {
           const std::string text = "the initial state does not fit the deck: " + mismatch;
           LogMessage(LogLevel::LOW, "Initialisation failed: " + text);
           status_.Failed("Initialisation failed! " + text, IDA_ILL_INPUT);
           return;
         }
-        ApplyCycleStateDAE(*initial_state_, user_data_);
+        ApplyCycleStateDAE(*initial_state_, user_data_, equations_);
         first_step.Initialise(state);
       }
 
-      int flag = solver_data_.Initialise(user_data_, error_message);
+      int flag = solver_data_.Initialise(user_data_, equations_, error_message);
       if (flag != IDA_SUCCESS) {
         LogMessage(LogLevel::LOW, "Initialisation failed: " + error_message);
         status_.Failed("Initialisation failed! " + error_message, flag);
@@ -1000,8 +1001,8 @@ namespace adsim {
         kpi_history_.Record(user_data_.kpi_config, step_list, equation_log_, boundary_log_,
                             status_.GetCycleIndex(), &user_data_);
         const IntegrationStats cycle_stats_end = solver_data_.GetStatistics();
-        run_health_.OnCycle(user_data_, equation_log_, boundary_log_, status_.GetCycleIndex(), cycle_stats_start_,
-                            cycle_stats_end);
+        run_health_.OnCycle(user_data_, equations_, equation_log_, boundary_log_, status_.GetCycleIndex(),
+                            cycle_stats_start_, cycle_stats_end);
         cycle_stats_start_ = cycle_stats_end;
 
         // Check for cyclic steady state before moving to next cycle. A warm
@@ -1030,7 +1031,7 @@ namespace adsim {
 
         auto& acc_css = user_data_.settings.acc_css;
         AccelerationNote acc_note;
-        bool accelerated = acc_css.Accelerate(user_data_.state, status_.GetCycleIndex(), &acc_note,
+        bool accelerated = acc_css.Accelerate(equations_, status_.GetCycleIndex(), &acc_note,
                                               css_result.passing_cycles == 0);
         LogAccelerationNote(acc_note, [this](LogLevel level, const std::string& msg) { LogMessage(level, msg); });
         if (accelerated) {
@@ -1042,11 +1043,11 @@ namespace adsim {
           // evaluated at t_rel = 0 during the probe and the live IDACalcIC.
           Step& first_step = cycle.step_list_[0];
           solver_data_.State().step_start_time = solver_data_.GetTime();
-          first_step.Initialise(user_data_.state);
-          user_data_.state.domain_vectors.PopulateEnergySources(first_step.energy_sources_, user_data_.bed);
+          first_step.Initialise(equations_);
+          equations_.domain_vectors.PopulateEnergySources(first_step.energy_sources_, user_data_.bed);
           const double probe_dt = std::min(2.0, 0.1 * first_step.step_time_);
           std::string why;
-          if (solver_data_.ValidateAndCommitReseed(user_data_, probe_dt, &why)) {
+          if (solver_data_.ValidateAndCommitReseed(user_data_, equations_, probe_dt, &why)) {
             jump_cycles_.insert(status_.GetCycleIndex() + 1);
             LogMessage(LogLevel::MEDIUM, "  CSS acceleration applied");
           } else {
@@ -1074,7 +1075,7 @@ namespace adsim {
   }
 
   void CoupledSolverChuncked::ProcessStep(int max_time_ms) {
-    auto& state = user_data_.state;
+    auto& state = equations_;
     auto& cycle = user_data_.cycle;
     auto& step_list = cycle.step_list_;
     int cycle_index = status_.GetCycleIndex();
@@ -1120,7 +1121,7 @@ namespace adsim {
       LogMessage(LogLevel::HIGH, ss.str());
 
       status_.StepComplete();
-      StepBalance balance = FinishStepQuadratures(solver_data_, user_data_, step,
+      StepBalance balance = FinishStepQuadratures(solver_data_, user_data_, equations_, step,
                                                   std::move(step_inventory_start_),
                                                   std::move(step_energy_start_), true);
       step_inventory_start_.clear();
@@ -1180,7 +1181,7 @@ namespace adsim {
           continue;
         }
 
-        if (CheckReactionStep(run_health_, solver_data_, user_data_, cycle_index, step_index,
+        if (CheckReactionStep(run_health_, solver_data_, user_data_, equations_, cycle_index, step_index,
                               t_curr - solver_data_.State().step_start_time, true)) {
           for (const auto& w : run_health_.Report().warnings)
             if (w.check == RunHealthCheck::ReactionStiff) LogMessage(LogLevel::LOW, w.message);
@@ -1190,7 +1191,7 @@ namespace adsim {
         const std::string residual_error = ResidualErrorSuffix(solver_data_.State());
         LogMessage(LogLevel::LOW, "  Step \"" + step.step_name_ + "\" failed: "
                    + temp_status.GetFlagMessage() + " Largest local error: "
-                   + solver_data_.DescribeLargestLocalError(user_data_.state) + "."
+                   + solver_data_.DescribeLargestLocalError(equations_) + "."
                    + residual_error + (ida_message.empty() ? "" : " IDA: " + ida_message));
         status_.Failed(
             (recoverable
@@ -1206,12 +1207,12 @@ namespace adsim {
 
       // Accepted step: reset the consecutive-failure counter.
       retry_count = 0;
-      CheckReactionStep(run_health_, solver_data_, user_data_, cycle_index, step_index,
+      CheckReactionStep(run_health_, solver_data_, user_data_, equations_, cycle_index, step_index,
                         t_curr - solver_data_.State().step_start_time, false);
 
-      LogFillInPoints(solver_data_, user_data_, t_prev, t_curr, log_interval, [&](double t) {
-        equation_log_.LogState(user_data_.state, t, status_.GetStepIndex(), cycle_index);
-        step.LogOutletConditions(user_data_.state, t - solver_data_.State().step_start_time);
+      LogFillInPoints(solver_data_, user_data_, equations_, t_prev, t_curr, log_interval, [&](double t) {
+        equation_log_.LogState(equations_, t, status_.GetStepIndex(), cycle_index);
+        step.LogOutletConditions(equations_, t - solver_data_.State().step_start_time);
       });
       Log(step, t_curr, status_.GetStepIndex(), cycle_index);
 
@@ -1234,7 +1235,7 @@ namespace adsim {
         if (end_direction_ != 0) {
           LogMessage(LogLevel::MEDIUM, DescribeEndCondition(step, false, t_curr - t_start, end_direction_));
           run_health_.OnEndPressureMissed(user_data_, cycle_index, status_.GetStepIndex(),
-                                          SolverData::WatchedPressure(user_data_.state, step.end_condition_),
+                                          SolverData::WatchedPressure(equations_, step.end_condition_),
                                           end_direction_);
         }
         complete_step();
@@ -1251,7 +1252,7 @@ namespace adsim {
   }
 
   bool CoupledSolverChuncked::InitialiseStep() {
-    auto& state = user_data_.state;
+    auto& state = equations_;
     auto& cycle = user_data_.cycle;
     auto& step_list = cycle.step_list_;
     int cycle_index = status_.GetCycleIndex();
@@ -1297,7 +1298,7 @@ namespace adsim {
     // SolverData::RestartForNewStep).
     solver_data_.RestartForNewStep();
     solver_data_.BeginQuadratureStep();
-    end_direction_ = solver_data_.ArmEndCondition(step, user_data_);
+    end_direction_ = solver_data_.ArmEndCondition(step, user_data_, equations_);
     if (step_index == 0) cycle_start_time_ = t_start;
 
     // Clear logs for this step ??
@@ -1308,8 +1309,8 @@ namespace adsim {
     step_inventory_start_.clear();
     step_energy_start_ = ColumnEnergy{};
     if (solver_data_.QuadraturesActive()) {
-      step_inventory_start_ = ColumnInventory(user_data_);
-      step_energy_start_ = ColumnStoredEnergy(user_data_);
+      step_inventory_start_ = ColumnInventory(user_data_, equations_);
+      step_energy_start_ = ColumnStoredEnergy(user_data_, equations_);
     }
     
     status_.StepInitialised(t_start, t_final);
@@ -1340,10 +1341,10 @@ namespace adsim {
   }
 
   void CoupledSolverChuncked::Log(Step& step, double t_curr, int step_index, int cycle_index) {
-    solver_data_.Unpack(user_data_);
-    equation_log_.LogState(user_data_.state, t_curr, step_index, cycle_index);
+    solver_data_.Unpack(user_data_, equations_);
+    equation_log_.LogState(equations_, t_curr, step_index, cycle_index);
     double t_relative = t_curr - solver_data_.State().step_start_time;
-    step.LogOutletConditions(user_data_.state, t_relative);
+    step.LogOutletConditions(equations_, t_relative);
   }
 
   SolverData::SolverData() {
@@ -1430,12 +1431,13 @@ namespace adsim {
     quad_layout_ = KpiQuadratureLayout{};
   }
 
-  RunContext& SolverData::BindRunContext(UserData& user_data) {
-    if (!run_context_ || &run_context_->Data() != &user_data) run_context_.emplace(user_data, run_state_);
+  RunContext& SolverData::BindRunContext(UserData& user_data, Equations& equations) {
+    if (!run_context_ || &run_context_->Data() != &user_data || &run_context_->Eq() != &equations)
+      run_context_.emplace(user_data, equations, run_state_);
     return *run_context_;
   }
 
-  int SolverData::Initialise(UserData& user_data, std::string& error_message) {
+  int SolverData::Initialise(UserData& user_data, Equations& equations, std::string& error_message) {
     // Release the previous run's integrator: IntegrateCycle re-initialises the
     // same SolverData on every call (e.g. once per optimiser evaluation).
     Free();
@@ -1443,7 +1445,7 @@ namespace adsim {
     recovered_steps_ = 0;
     last_message_.clear();
 
-    auto& state = user_data.state;
+    auto& state = equations;
     auto& settings = user_data.settings;
 
     int sys_size = state.GetSystemSize(); 
@@ -1486,7 +1488,7 @@ namespace adsim {
       return retval;
     }
 
-    RunContext& context = BindRunContext(user_data);
+    RunContext& context = BindRunContext(user_data, equations);
     retval = IDASetUserData(ida_mem_, &context);
     if (retval != IDA_SUCCESS) {
       error_message += ("IDASetUserData failed with code: " + std::to_string(retval));
@@ -1511,7 +1513,7 @@ namespace adsim {
     // reach a DQ probe measures at the initial state (about 12 / 16 instead of
     // 20 / 20 at neq = 10); a coupling later found outside it widens the band
     // to the full reach (WidenBand, called from the one-step loop).
-    const sunindextype reach = BandReach(user_data);
+    const sunindextype reach = BandReach(user_data, equations);
     sunindextype mu = reach; // Upper bandwidth
     sunindextype ml = reach; // Lower bandwidth
     if (settings.band_from_probe_) {
@@ -1576,7 +1578,7 @@ namespace adsim {
     // KPI quadratures (kpi_quadrature.h). Optional extras: if IDAS cannot set
     // them up, the run goes on without them.
     if (settings.kpi_quadratures_) {
-      quad_layout_ = KpiQuadratureLayout::For(user_data);
+      quad_layout_ = KpiQuadratureLayout::For(user_data, equations);
       const int nq = quad_layout_.Size();
       if (nq > 0) {
         yQ_ = N_VNew_Serial(nq, sunctx_);
@@ -1749,6 +1751,7 @@ namespace adsim {
     void* ud = nullptr;
     if (!ida_mem_ || IDAGetUserData(ida_mem_, &ud) != IDA_SUCCESS || !ud) return false;
     UserData& user_data = static_cast<RunContext*>(ud)->Data();
+    Equations& equations = static_cast<RunContext*>(ud)->Eq();
 
     const double t = GetTime();
     const sunrealtype* id = N_VGetArrayPointer(id_);
@@ -1768,7 +1771,7 @@ namespace adsim {
       run_state_.TakeResidualError();
       return false;
     }
-    user_data.state.UnpackBanded(N_VGetArrayPointer(y_), N_VGetArrayPointer(yp_));
+    equations.UnpackBanded(N_VGetArrayPointer(y_), N_VGetArrayPointer(yp_));
     return true;
   }
 
@@ -1778,6 +1781,7 @@ namespace adsim {
     void* ud = nullptr;
     if (IDAGetUserData(ida_mem_, &ud) != IDA_SUCCESS || !ud) return false;
     UserData& user_data = static_cast<RunContext*>(ud)->Data();
+    Equations& equations = static_cast<RunContext*>(ud)->Eq();
 
     // The end-of-step point, to fall back on if the consistent IC fails
     // (RestartFromConsistentIC has re-initialised IDA by then).
@@ -1799,7 +1803,7 @@ namespace adsim {
       }
       ResetInitStep(user_data.settings);
       ReInit(t);
-      user_data.state.UnpackBanded(N_VGetArrayPointer(y_), N_VGetArrayPointer(yp_));
+      equations.UnpackBanded(N_VGetArrayPointer(y_), N_VGetArrayPointer(yp_));
     }
     N_VDestroy(y_end);
     N_VDestroy(yp_end);
@@ -1810,10 +1814,10 @@ namespace adsim {
     // IDA root function of a step's end condition: g = p_end - p_target, with
     // p_end the bed-end face pressure of the state at (t, y).
     int EndPressureRootFn(sunrealtype /*t*/, N_Vector y, N_Vector yp, sunrealtype* g, void* ud) {
-      auto* user_data = ud ? &static_cast<RunContext*>(ud)->Data() : nullptr;
-      const Step* step = user_data ? user_data->state.CurrentStep() : nullptr;
+      Equations* equations = ud ? &static_cast<RunContext*>(ud)->Eq() : nullptr;
+      const Step* step = equations ? equations->CurrentStep() : nullptr;
       if (!step) return -1;
-      Equations& state = user_data->state;
+      Equations& state = *equations;
       state.UnpackBanded(N_VGetArrayPointer(y), N_VGetArrayPointer(yp));
       const StepEndCondition& end = step->end_condition_;
       g[0] = SolverData::WatchedPressure(state, end) - end.pressure_.Get();
@@ -1846,7 +1850,7 @@ namespace adsim {
                                                     : BedEndPressure(state, end.location_);
   }
 
-  int SolverData::ArmEndCondition(const Step& step, UserData& user_data) {
+  int SolverData::ArmEndCondition(const Step& step, UserData& user_data, Equations& equations) {
     if (!ida_mem_) return 0;
     const StepEndCondition& end = step.end_condition_;
     if (!end.Active()) {
@@ -1861,7 +1865,7 @@ namespace adsim {
       case EndPressureDirection::RISING: direction = 1; break;
       case EndPressureDirection::FALLING: direction = -1; break;
       case EndPressureDirection::AUTO:
-        direction = WatchedPressure(user_data.state, end) < end.pressure_.Get() ? 1 : -1;
+        direction = WatchedPressure(equations, end) < end.pressure_.Get() ? 1 : -1;
         break;
     }
     if (IDARootInit(ida_mem_, 1, EndPressureRootFn) != IDA_SUCCESS) return 0;
@@ -1887,7 +1891,7 @@ namespace adsim {
         && (band_mu_ < band_reach_ || band_ml_ < band_reach_);
   }
 
-  bool SolverData::WidenBand(UserData& user_data) {
+  bool SolverData::WidenBand(UserData& user_data, Equations& equations) {
     if (!ida_mem_ || !A_ || !LS_) return false;
     const sunindextype n = N_VGetLength(y_);
     SUNMatrix A = SUNBandMatrix(n, band_reach_, band_reach_, sunctx_);
@@ -1919,7 +1923,7 @@ namespace adsim {
     return RestartFromConsistentIC();
   }
 
-  int SolverData::Reinitialise(UserData& user_data) {
+  int SolverData::Reinitialise(UserData& user_data, Equations& equations) {
     double t_curr = GetTime();
 
     // Save current solver state in case reinitialisation fails
@@ -1931,7 +1935,7 @@ namespace adsim {
     // Pack accelerated state
     sunrealtype* y_data = N_VGetArrayPointer(y_);
     sunrealtype* yp_data = N_VGetArrayPointer(yp_);
-    user_data.state.PackBanded(y_data, yp_data);
+    equations.PackBanded(y_data, yp_data);
 
     ResetInitStep(user_data.settings);
     int flag = ReInit(t_curr);
@@ -1948,7 +1952,7 @@ namespace adsim {
       N_VScale(1.0, yp_backup, yp_);
       ReInit(t_curr);
       // Restore state vectors
-      user_data.state.UnpackBanded(N_VGetArrayPointer(y_), N_VGetArrayPointer(yp_));
+      equations.UnpackBanded(N_VGetArrayPointer(y_), N_VGetArrayPointer(yp_));
     }
 
     N_VDestroy(y_backup);
@@ -1956,19 +1960,19 @@ namespace adsim {
     return IDA_SUCCESS;
   }
 
-  bool SolverData::ValidateAndCommitReseed(UserData& user_data, double probe_dt,
+  bool SolverData::ValidateAndCommitReseed(UserData& user_data, Equations& equations, double probe_dt,
                                            std::string* reason) {
-    // Precondition: user_data.state holds the extrapolated (accelerated) state and
+    // Precondition: `equations` hold the extrapolated (accelerated) state and
     // the first step's BC context is set; the live integrator (ida_mem_, y_, yp_)
     // is still at the cycle boundary and has NOT been re-initialised.
-    auto& state = user_data.state;
+    auto& state = equations;
     auto& settings = user_data.settings;
     const double t0 = GetTime();
     const int sys_size = state.GetSystemSize();
-    const sunindextype bw = BandReach(user_data);
+    const sunindextype bw = BandReach(user_data, equations);
 
     // Buffer the extrapolated state so it can be re-applied after validation
-    // (residual evaluations during the scratch solve overwrite user_data.state).
+    // (residual evaluations during the scratch solve overwrite equations).
     N_Vector y_acc = N_VClone(y_);
     N_Vector yp_acc = N_VClone(yp_);
     state.PackBanded(N_VGetArrayPointer(y_acc), N_VGetArrayPointer(yp_acc));
@@ -1985,7 +1989,7 @@ namespace adsim {
     bool ok = (scratch != nullptr);
     if (ok) ok = (IDAInit(scratch, UpdateResiduals, t0, ys, yps) == IDA_SUCCESS);
     if (ok) {
-      IDASetUserData(scratch, &BindRunContext(user_data));
+      IDASetUserData(scratch, &BindRunContext(user_data, equations));
       IDASVtolerances(scratch, settings.reltol, abstol_vec_);
       IDASetId(scratch, id_);
       As = SUNBandMatrix(sys_size, bw, bw, sunctx_);
@@ -2072,7 +2076,7 @@ namespace adsim {
     if (!ok) {
       // Reject: the live integrator holds the good pre-acceleration state (with
       // its continuous history, unless a failed commit forced a restart from it).
-      // Restore user_data.state from it and carry on as if no acceleration had
+      // Restore equations from it and carry on as if no acceleration had
       // been attempted.
       state.UnpackBanded(N_VGetArrayPointer(y_), N_VGetArrayPointer(yp_));
       run_state_.TakeResidualError(); // a scratch-solve residual exception is not the run's failure
@@ -2085,23 +2089,23 @@ namespace adsim {
   }
 
 
-  void SolverData::Unpack(UserData& user_data) {
+  void SolverData::Unpack(UserData& user_data, Equations& equations) {
     sunrealtype* y_data = N_VGetArrayPointer(y_);
     sunrealtype* yp_data = N_VGetArrayPointer(yp_);
-    user_data.state.UnpackBanded(y_data, yp_data);
-    RunContext& context = BindRunContext(user_data);
-    user_data.state.UpdateIndependentEquations(context);
-    user_data.state.UpdateDiagnosticEquations(context);
+    equations.UnpackBanded(y_data, yp_data);
+    RunContext& context = BindRunContext(user_data, equations);
+    equations.UpdateIndependentEquations(context);
+    equations.UpdateDiagnosticEquations(context);
   }
 
-  bool SolverData::UnpackInterpolated(UserData& user_data, double t) {
+  bool SolverData::UnpackInterpolated(UserData& user_data, Equations& equations, double t) {
     if (!ida_mem_ || !y_interp_ || !yp_interp_) return false;
     if (IDAGetDky(ida_mem_, t, 0, y_interp_) != IDA_SUCCESS) return false;
     if (IDAGetDky(ida_mem_, t, 1, yp_interp_) != IDA_SUCCESS) return false;
-    user_data.state.UnpackBanded(N_VGetArrayPointer(y_interp_), N_VGetArrayPointer(yp_interp_));
-    RunContext& context = BindRunContext(user_data);
-    user_data.state.UpdateIndependentEquations(context);
-    user_data.state.UpdateDiagnosticEquations(context);
+    equations.UnpackBanded(N_VGetArrayPointer(y_interp_), N_VGetArrayPointer(yp_interp_));
+    RunContext& context = BindRunContext(user_data, equations);
+    equations.UpdateIndependentEquations(context);
+    equations.UpdateDiagnosticEquations(context);
     return true;
   }
 

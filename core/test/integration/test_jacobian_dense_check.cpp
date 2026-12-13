@@ -101,6 +101,7 @@ namespace adsim {
     void CompareWithDense(const BandedJacobian::EvaluationView& v, DenseResult& out) {
       RunContext* context = v.context;
       UserData* udata = &context->Data();
+      const Equations& eq = context->Eq();
       const sunindextype n = N_VGetLength(v.yy);
       N_Vector y = N_VClone(v.yy);
       N_Vector yp = N_VClone(v.yp);
@@ -147,8 +148,8 @@ namespace adsim {
             char buf[320];
             std::snprintf(buf, sizeof(buf), "%s t=%.4g: row %s col %s used=%.4e dense=%.4e rel=%.2e%s",
                           coloured ? "coloured" : "band", v.tt,
-                          udata->state.DescribeBandedIndex(static_cast<int>(i)).c_str(),
-                          udata->state.DescribeBandedIndex(static_cast<int>(j)).c_str(),
+                          eq.DescribeBandedIndex(static_cast<int>(i)).c_str(),
+                          eq.DescribeBandedIndex(static_cast<int>(j)).c_str(),
                           used, column[i], rel, in_band ? "" : " (outside band)");
             out.report.push_back(buf);
           }
@@ -229,13 +230,14 @@ namespace adsim {
 
       CoupledSolver solver{data};
       out.retval = solver.IntegrateCycle(data.cycle, false);
-      out.n = data.state.GetSystemSize();
+      const Equations& eq = solver.GetEquations();
+      out.n = eq.GetSystemSize();
       out.misses = solver.GetJacobian().NumMisses();
-      const auto& eqs = data.state.GetEquations();
+      const auto& eqs = eq.GetEquations();
       const std::pair<const Equation*, const char*> named[] = {
-        { &data.state.pressure, "P" }, { &data.state.fluid_temperature, "Tf" },
-        { &data.state.solid_temperature, "Ts" }, { &data.state.wall_temperature, "Tw" },
-        { &data.state.velocity, "u" } };
+        { &eq.pressure, "P" }, { &eq.fluid_temperature, "Tf" },
+        { &eq.solid_temperature, "Ts" }, { &eq.wall_temperature, "Tw" },
+        { &eq.velocity, "u" } };
       for (const auto* eq : eqs)
         for (const auto& [ptr, name] : named)
           if (eq == ptr) out.variables.push_back(name);

@@ -88,6 +88,8 @@ namespace adsim {
   // heat-transfer correlations) uses the same rule, with the engine's properties.
   class GasHeatCapacitySolverTest : public UserDataTest {
   protected:
+    // The run's equations (the deck holds none).
+    Equations eq;
     void BuildInertBed(const std::vector<std::string>& components,
                        const std::unordered_map<std::string, double>& y0) {
       AddComponents(components);
@@ -113,7 +115,7 @@ namespace adsim {
       AddConstantExternalHeatTransferCoefficientModel(10.0, layer_id);
       std::get<CylinderBed>(data.bed.shape_).diameter = 0.05;
       AddInitialConditions(1.0e5, 298.15, 298.15, y0);
-      data.Initialise();
+      data.Initialise(eq);
     }
   };
 
@@ -127,9 +129,9 @@ namespace adsim {
     // so the mixture is about 33 J/(mol.K) (the old rule gave about 174).
     EXPECT_NEAR(expected * M, 33.0, 0.5);
 
-    const auto& Cp = data.state.heat_capacity.var;
-    const auto& rho = data.state.fluid_density.var;
-    const auto& C = data.state.concentration.var;
+    const auto& Cp = eq.heat_capacity.var;
+    const auto& rho = eq.fluid_density.var;
+    const auto& C = eq.concentration.var;
     ASSERT_GT(Cp.size(), 2u);
     for (size_t n = 0; n < Cp.size(); ++n) {
       EXPECT_NEAR(Cp[n], expected, 1e-9 * expected) << "cell " << n;
@@ -139,9 +141,9 @@ namespace adsim {
     }
 
     // A different composition in one cell: recomputed with the same rule.
-    data.state.mole_fraction.at(H2).var[2] = 0.9;
-    data.state.mole_fraction.at(CO2).var[2] = 0.1;
-    RunContext context(data);
+    eq.mole_fraction.at(H2).var[2] = 0.9;
+    eq.mole_fraction.at(CO2).var[2] = 0.1;
+    RunContext context(data, eq);
     UpdateHeatCapacity(context);
     EXPECT_NEAR(Cp[2], fluid.MixtureHeatCapacity({{H2, 0.9}, {CO2, 0.1}}, kT), 1e-9 * Cp[2]);
   }
@@ -149,14 +151,14 @@ namespace adsim {
   TEST_F(GasHeatCapacitySolverTest, SingleComponentCellsArePureComponentValue) {
     BuildInertBed({N2}, {{N2, 1.0}});
     const double cp_pure = data.fluid.heat_capacity_.at(N2);
-    for (double cp : data.state.heat_capacity.var) EXPECT_DOUBLE_EQ(cp, cp_pure);
+    for (double cp : eq.heat_capacity.var) EXPECT_DOUBLE_EQ(cp, cp_pure);
   }
 
   TEST_F(GasHeatCapacitySolverTest, ZeroMoleFractionComponentDoesNotChangeCp) {
     // The N2/O2 decks of the energy tests run pure N2 with O2 at zero.
     BuildInertBed({O2, N2}, {{O2, 0.0}, {N2, 1.0}});
     const double cp_pure = data.fluid.heat_capacity_.at(N2);
-    for (double cp : data.state.heat_capacity.var) EXPECT_DOUBLE_EQ(cp, cp_pure);
+    for (double cp : eq.heat_capacity.var) EXPECT_DOUBLE_EQ(cp, cp_pure);
   }
 
   // ---------------------------------------------------------------------------

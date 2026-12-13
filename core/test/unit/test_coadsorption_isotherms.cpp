@@ -474,10 +474,11 @@ TEST(CoadsorptionIsotherms, HumidBreakthroughStartsInEquilibriumWithTheWater) {
   // Initial equilibrium, cell by cell (Run initialises again).
   {
     UserData& copy = d;
-    copy.Initialise();
+    Equations copy_eq;
+    copy.Initialise(copy_eq);
     IIsotherm* iso = copy.adsorbent_directory.Get(ads).adsorption_source_.GetIsotherm(kCO2).get();
-    const auto& q = copy.state.ads_concentration.at(ads);
-    const auto& s = copy.state;
+    const auto& q = copy_eq.ads_concentration.at(ads);
+    const auto& s = copy_eq;
     const int first = copy.bed.GetFirstBedCellIndex(), last = copy.bed.GetLastBedCellIndex();
     ASSERT_LT(first, last);
     for (int i = first; i <= last; ++i) {

@@ -294,8 +294,7 @@ namespace adsim {
     // The extrapolable fields of the PSA case with a base value and an error
     // amplitude each: temperatures around 300 K, loadings around 1 mol/kg and
     // the two mole fractions with opposite errors, so they still sum to one.
-    std::vector<SyntheticField> SyntheticFields(UserData& data) {
-      Equations& state = data.state;
+    std::vector<SyntheticField> SyntheticFields(Equations& state) {
       std::vector<SyntheticField> fields;
       for (Equation* eq : state.GetEquations()) {
         if (eq->GetEquationType() != EquationType::Differential) continue;
@@ -325,8 +324,9 @@ namespace adsim {
     BuildAccelerationCase(data);
     std::string error;
     ASSERT_TRUE(data.PerformChecks(error)) << error;
-    data.Initialise();
-    const std::vector<SyntheticField> fields = SyntheticFields(data);
+    Equations eq;
+    data.Initialise(eq);
+    const std::vector<SyntheticField> fields = SyntheticFields(eq);
     ASSERT_GE(fields.size(), 4u);  // two loadings, two mole fractions at least
     bool has_mole_fraction = false;
     for (const auto& f : fields) has_mole_fraction |= (f.base < 1.0);
@@ -350,7 +350,7 @@ namespace adsim {
       for (int k = 0; k < 3; ++k) {
         set_sample(rho, k, kicks[k]);
         out.note = AccelerationNote{};
-        out.moved = acc.Accelerate(data.state, start + k, &out.note);
+        out.moved = acc.Accelerate(eq, start + k, &out.note);
         if (k < 2) EXPECT_FALSE(out.moved) << "jumped before three samples";
       }
       return out;

@@ -318,6 +318,7 @@ namespace adsim {
       std::vector<double> t, y;
       double seconds = 0.0;
       int system_size = 0;
+      bool solid_temperature_aliased = false;
     };
 
     BreakthroughRun RunBreakthrough(UserData& data,
@@ -327,11 +328,13 @@ namespace adsim {
       CoupledSolver solver{data};
       const auto t0 = std::chrono::steady_clock::now();
       EXPECT_GE(solver.IntegrateCycle(data.cycle, false), 0) << "Solver did not complete";
+      const Equations& eq = solver.GetEquations();
       const auto t1 = std::chrono::steady_clock::now();
       BreakthroughRun r;
       std::tie(r.t, r.y) = OutletSeries(solver.GetLog(), false);
       r.seconds = Seconds(t0, t1);
-      r.system_size = data.state.GetSystemSize();
+      r.system_size = eq.GetSystemSize();
+      r.solid_temperature_aliased = eq.SolidTemperatureAliased();
       if (inspect) inspect(solver.GetLog());
       return r;
     }
@@ -388,7 +391,7 @@ namespace adsim {
     // (IDASettings::alias_lte_solid_temperature_), in which case it was never
     // an unknown there either.
     const int n_total = c.n_cells + 2;
-    const int removed_per_cell = fake.state.SolidTemperatureAliased() ? 2 : 3;
+    const int removed_per_cell = ref.solid_temperature_aliased ? 2 : 3;
     EXPECT_EQ(ref.system_size - run.system_size, removed_per_cell * n_total);
 
     // The breakthrough curves agree closely.

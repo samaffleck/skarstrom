@@ -125,7 +125,12 @@ namespace adsim {
     // factor in the mass transfer, no reactions, and no valve, pump or
     // compressor on a stream.
     bool LiquidChecks(std::string& err_msg) const;
-    void Initialise();
+    // Prepares the deck for a run (fluid, bed, per-run compiled parameters)
+    // and builds the run's equations into `equations`: their layout from the
+    // deck and their values at the initial conditions. The deck does not keep
+    // the equations: the integrator owns them (CoupledSolver), and a caller
+    // that only needs the layout builds a local Equations.
+    void Initialise(Equations& equations);
 
     // Single entry-point for refreshing every cached ExpressionParam value.
     // Resolves variable_registry dependencies (fixed-point iteration), then
@@ -186,7 +191,6 @@ namespace adsim {
     AdsorbentDirectory    adsorbent_directory;
     Bed                   bed;
     Fluid                 fluid;
-    Equations             state;
     InitialConditions     ic;
     Cycle                 cycle;
     IDASettings           settings;
@@ -274,7 +278,6 @@ namespace adsim {
   // IDA_FIRST_RES_FAIL and the run fails cleanly with that message.
   inline int UpdateResiduals(sunrealtype t, N_Vector y, N_Vector yp, N_Vector res, void* user_data) {
     RunContext& context = *static_cast<RunContext*>(user_data);
-    UserData* udata = &context.Data();
     RunState& run = context.State();
     auto record = [&run](const char* what) {
       if (run.residual_error.empty()) run.residual_error = what;
@@ -283,7 +286,7 @@ namespace adsim {
       sunrealtype* y_data = N_VGetArrayPointer(y);
       sunrealtype* yp_data = N_VGetArrayPointer(yp);
       sunrealtype* res_data = N_VGetArrayPointer(res);
-      auto& state = udata->state;
+      auto& state = context.Eq();
 
       ProfileTimer timer(run.profile.enabled, run.profile.residual_ns);
       ++run.profile.residual_calls;
@@ -330,8 +333,8 @@ namespace adsim {
   // Move-assigning is safe for the self-referencing raw pointers: connection
   // `StreamData*` / BufferTankSource `summary_` point into boundary conditions
   // held by shared_ptr (heap, not moved), and std::vector move-assignment
-  // steals the Step buffer without relocating Steps. Solver-side caches in
-  // `state` are rebuilt by Equations::Initialise before every run.
+  // steals the Step buffer without relocating Steps. The deck holds no
+  // equations: the solver builds its own before every run.
   template<class Deserialise>
   inline void LoadUserDataTransactional(UserData& data, Deserialise&& deserialise) {
     UserData loaded;

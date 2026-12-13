@@ -47,10 +47,11 @@ namespace adsim {
 
       CoupledSolver solver{data};
       const int retval = solver.IntegrateCycle(data.cycle, false);
+      const Equations& eq = solver.GetEquations();
       ASSERT_GE(retval, 0) << deck << ": solver did not complete";
 
       const auto& jac = solver.GetJacobian();
-      EXPECT_LT(jac.NumColours(), 4 * static_cast<int>(data.state.GetEquations().size()) + 1)
+      EXPECT_LT(jac.NumColours(), 4 * static_cast<int>(eq.GetEquations().size()) + 1)
           << deck << ": colouring should need fewer groups than IDA's band stride";
       // Entries the learned pattern misses must be rounding noise only.
       EXPECT_LT(jac.MaxCheckRelativeError(), 1e-8)
@@ -83,6 +84,7 @@ namespace adsim {
       CoupledSolver solver{data};
       ColouredRun r;
       r.retval = solver.IntegrateCycle(data.cycle, false);
+      const Equations& eq = solver.GetEquations();
       r.stats = solver.GetStatistics();
       const auto& jac = solver.GetJacobian();
       r.misses = jac.NumMisses();
@@ -92,8 +94,8 @@ namespace adsim {
       r.out_of_band = jac.NumOutOfBand();
       r.colours = jac.NumColours();
       r.check_mismatches = jac.NumCheckMismatches();
-      r.y = data.state.mole_fraction.at(data.fluid.components_.front()).var;
-      r.P = data.state.pressure.var;
+      r.y = eq.mole_fraction.at(data.fluid.components_.front()).var;
+      r.P = eq.pressure.var;
       return r;
     }
 

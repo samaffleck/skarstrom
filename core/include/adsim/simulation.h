@@ -434,13 +434,18 @@ namespace adsim {
     // ---- results --------------------------------------------------------------
     bool HasResults() const;
     // The layout of the last run (run_layout.h): its cells and domain vectors
-    // (cell geometry, the per-cell packing, the void cells). Read it after a
-    // run instead of Data().state: it is the run's own layout, kept by the
-    // run's solver, so it does not follow edits to the deck (or SetData) made
-    // after the run. Empty (RunLayout::Empty) before the first run, after
-    // Load* or a new run's reset, and for a run that stopped before its layout
-    // was built. Valid until the next run or Load*.
+    // (cell geometry, the per-cell packing, the void cells). It is the run's
+    // own layout, kept by the run's solver, so it does not follow edits to the
+    // deck (or SetData) made after the run. Empty (RunLayout::Empty) before
+    // the first run, after Load* or a new run's reset, and for a run that
+    // stopped before its layout was built. Valid until the next run or Load*.
     RunLayout RunModel() const;
+    // The equations of the last run (read-only): its full layout and the
+    // state the run ended at. The run's solver owns them; the deck (Data())
+    // holds no equations. nullptr before the first run and after Load* or a
+    // new run's reset. Valid until the next run or Load*. For tests and
+    // diagnostics; RunModel() and the logs are the stable results.
+    const Equations* RunEquations() const;
     const EquationLog& Log() const;
     const BoundaryLog& Boundaries() const;
     // Logged cycle indices (0-based, ascending; old cycles are evicted beyond

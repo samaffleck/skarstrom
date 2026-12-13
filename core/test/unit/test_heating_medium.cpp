@@ -36,6 +36,8 @@ namespace adsim {
     // the medium's term can appear.
     class HeatingMediumTest : public UserDataTest {
     protected:
+      // The run's equations (the deck holds none).
+      Equations eq;
       LayerID layer_id{};
 
       void SetUp() override {
@@ -65,22 +67,22 @@ namespace adsim {
 
       // Wall residual at the initial state, `t_rel` seconds into the step.
       std::vector<double> WallResidual(double t_rel) {
-        data.Initialise();
-        HeatStep().Initialise(data.state);
-        RunContext context(data);
+        data.Initialise(eq);
+        HeatStep().Initialise(eq);
+        RunContext context(data, eq);
         context.State().step_start_time = 10.0;
         context.State().residual_time = 10.0 + t_rel;
         UpdateExternalHeatTransferCoefficient(context);
         UpdateInternalHeatTransferCoefficient(context);
         UpdateWallTemperature(context);
-        return data.state.wall_temperature.res_var;
+        return eq.wall_temperature.res_var;
       }
 
       // The outer-face term the medium must add to cell i.
       double OuterFaceTerm(int i, double h, double T_medium) const {
-        const auto& dv = data.state.domain_vectors;
+        const auto& dv = eq.domain_vectors;
         const double d_o = dv.de[i], d_i = dv.di[i];
-        return 4.0 * d_o * h * (data.state.wall_temperature.var[i] - T_medium) / (d_o * d_o - d_i * d_i);
+        return 4.0 * d_o * h * (eq.wall_temperature.var[i] - T_medium) / (d_o * d_o - d_i * d_i);
       }
     };
 
@@ -115,7 +117,7 @@ namespace adsim {
     const auto base = WallResidual(25.0);
     // The layer's outer coefficient is zero: the ambient term vanishes and
     // the logged coefficient is the layer's.
-    for (int i = 1; i <= 10; ++i) EXPECT_EQ(data.state.external_heat_transfer_coefficient.var[i], 0.0);
+    for (int i = 1; i <= 10; ++i) EXPECT_EQ(eq.external_heat_transfer_coefficient.var[i], 0.0);
 
     // Same deck with a non-zero layer coefficient: the residual moves by the
     // ambient term exactly (the medium path is not taken).
@@ -136,7 +138,7 @@ namespace adsim {
     AddConstantExternalHeatTransferCoefficientModel(20.0, layer_id);
     const auto with = WallResidual(25.0);
 
-    const auto& ho = data.state.external_heat_transfer_coefficient.var;
+    const auto& ho = eq.external_heat_transfer_coefficient.var;
     for (int i = 0; i < static_cast<int>(ho.size()); ++i) EXPECT_DOUBLE_EQ(ho[i], 250.0) << i;
     for (int i = 1; i <= 10; ++i) {
       const double expected = OuterFaceTerm(i, 250.0, 400.0);
@@ -252,27 +254,27 @@ namespace adsim {
     struct BedResiduals {
       std::vector<double> gas, solid, T, Ts;
     };
-    BedResiduals EvaluateBedResiduals(UserData& data, Step& step, double t_rel) {
-      data.Initialise();
-      step.Initialise(data.state);
-      auto& T = data.state.fluid_temperature.var;
-      auto& Ts = data.state.solid_temperature.var;
+    BedResiduals EvaluateBedResiduals(UserData& data, Equations& eq, Step& step, double t_rel) {
+      data.Initialise(eq);
+      step.Initialise(eq);
+      auto& T = eq.fluid_temperature.var;
+      auto& Ts = eq.solid_temperature.var;
       for (size_t i = 0; i < T.size(); ++i) {
         T[i] = 300.0 + 3.0 * static_cast<double>(i);
         Ts[i] = 305.0 + 2.0 * static_cast<double>(i);
       }
-      RunContext context(data);
+      RunContext context(data, eq);
       context.State().step_start_time = 10.0;
       context.State().residual_time = 10.0 + t_rel;
-      data.state.UpdateIndependentEquations(context);
+      eq.UpdateIndependentEquations(context);
       UpdateTemperature(context);
       UpdateSolidTemperature(context);
-      return {data.state.fluid_temperature.res_var, data.state.solid_temperature.res_var, T, Ts};
+      return {eq.fluid_temperature.res_var, eq.solid_temperature.res_var, T, Ts};
     }
   } // namespace
 
   TEST_F(HeatingMediumTest, ExchangerAddsAVolumetricTermToTheBedBalance) {
-    const auto base = EvaluateBedResiduals(data, HeatStep(), 25.0);
+    const auto base = EvaluateBedResiduals(data, eq, HeatStep(), 25.0);
 
     auto& medium = HeatStep().heating_medium_;
     medium.enabled_ = true;
@@ -281,32 +283,32 @@ namespace adsim {
     medium.exchanger_heat_transfer_coefficient_ = 40.0;
     medium.temperature_profile_ = CreateInletTemperatureProfile(BoundaryValueType::LINEAR, 300.0, 100.0);
     static_cast<LinearBoundaryValue*>(medium.temperature_profile_.get())->end_value_ = 400.0;
-    const auto with = EvaluateBedResiduals(data, HeatStep(), 25.0);  // T_m = 325 K
+    const auto with = EvaluateBedResiduals(data, eq, HeatStep(), 25.0);  // T_m = 325 K
 
-    const auto& dV = data.state.domain_vectors.volume;
+    const auto& dV = eq.domain_vectors.volume;
     for (int i = 1; i <= 10; ++i) {
       const double expected = -50.0 * 40.0 * dV[i] * (325.0 - with.T[i]);
       EXPECT_NEAR(with.gas[i] - base.gas[i], expected, 1e-9 * std::abs(expected) + 1e-12) << i;
     }
     // A zero area turns it off exactly.
     medium.exchanger_area_per_volume_ = 0.0;
-    const auto off = EvaluateBedResiduals(data, HeatStep(), 25.0);
+    const auto off = EvaluateBedResiduals(data, eq, HeatStep(), 25.0);
     for (int i = 1; i <= 10; ++i) EXPECT_EQ(off.gas[i], base.gas[i]) << i;
   }
 
   TEST_F(HeatingMediumTest, ExchangerSharesItsHeatBetweenGasAndSolidUnderLTNE) {
     data.bed.equations_.thermal_equilibrium_mode_ = ThermalEquilibriumMode::NON_LOCAL;
-    const auto base = EvaluateBedResiduals(data, HeatStep(), 0.0);
+    const auto base = EvaluateBedResiduals(data, eq, HeatStep(), 0.0);
     auto& medium = HeatStep().heating_medium_;
     medium.enabled_ = true;
     medium.heat_transfer_coefficient_ = 0.0;
     medium.temperature_ = 350.0;
     medium.exchanger_area_per_volume_ = 50.0;
     medium.exchanger_heat_transfer_coefficient_ = 40.0;
-    const auto with = EvaluateBedResiduals(data, HeatStep(), 0.0);
+    const auto with = EvaluateBedResiduals(data, eq, HeatStep(), 0.0);
 
-    const auto& dV = data.state.domain_vectors.volume;
-    const auto& eb = data.state.domain_vectors.eb;
+    const auto& dV = eq.domain_vectors.volume;
+    const auto& eb = eq.domain_vectors.eb;
     for (int i = 1; i <= 10; ++i) {
       const double gas = -eb[i] * 2000.0 * dV[i] * (350.0 - with.T[i]);
       const double solid = -(1.0 - eb[i]) * 2000.0 * dV[i] * (350.0 - with.Ts[i]);
@@ -317,7 +319,7 @@ namespace adsim {
     double net = 0.0;
     for (int i = 1; i <= 10; ++i)
       net += 2000.0 * dV[i] * (eb[i] * (350.0 - with.T[i]) + (1.0 - eb[i]) * (350.0 - with.Ts[i]));
-    const MediumHeatFlow flow = HeatingMediumHeatFlow(data.state, 0.0, true);
+    const MediumHeatFlow flow = HeatingMediumHeatFlow(eq, 0.0, true);
     EXPECT_NEAR(flow.exchanger_in - flow.exchanger_out, net, 1e-9 * std::abs(net));
   }
 

@@ -337,8 +337,8 @@ namespace adsim {
 
     // Height of the centre of cell i above the column's bottom face [m]
     // (ghost cells have no width in the sum).
-    double CellHeight(const UserData& data, int i) {
-      const auto& dx = data.state.domain_vectors.cell_width;
+    double CellHeight(const Equations& equations, int i) {
+      const auto& dx = equations.domain_vectors.cell_width;
       if (i <= 0 || i >= static_cast<int>(dx.size())) return std::numeric_limits<double>::quiet_NaN();
       double z = 0.0;
       for (int j = 1; j < i; ++j) z += dx[j];
@@ -353,9 +353,8 @@ namespace adsim {
       int cell = -1;           // where
       double exponent = 0.0;   // its smallest power in the reaction's rate
     };
-    bool SuspectReaction(const UserData& data, int cell, const std::string& error_component,
+    bool SuspectReaction(const UserData& data, const Equations& state, int cell, const std::string& error_component,
                          ReactionSuspect& out) {
-      const auto& state = data.state;
       if (cell < 0 || cell >= static_cast<int>(state.domain_vectors.cell_adsorbents.size())) return false;
       const auto& here = state.domain_vectors.cell_adsorbents[cell];
       struct Candidate { const Reaction* r; AdsorbentID solid_id; std::string solid; double extent; std::string c; double y, m; };
@@ -447,7 +446,7 @@ namespace adsim {
     report_.warnings.push_back(std::move(w));
   }
 
-  void RunHealthMonitor::OnCycle(const UserData& data, const EquationLog& eq_log, const BoundaryLog& b_log,
+  void RunHealthMonitor::OnCycle(const UserData& data, const Equations& equations, const EquationLog& eq_log, const BoundaryLog& b_log,
                                  int cycle, const IntegrationStats& at_start, const IntegrationStats& at_end) {
     RunHealthCycle m;
     m.cycle = cycle;
@@ -613,7 +612,7 @@ namespace adsim {
       w.step = peak.step;
       w.step_name = StepName(data, w.step);
       w.component = peak.component;
-      const double z = CellHeight(data, peak.cell);
+      const double z = CellHeight(equations, peak.cell);
       const std::string where = "cell " + std::to_string(peak.cell)
                                 + (std::isfinite(z) ? " (z = " + Num(z) + " m)" : std::string{});
       w.suspects = { "the " + w.component + " content and temperature of the feed and of initial.y",
@@ -654,7 +653,7 @@ namespace adsim {
       w.step = peak.step;
       w.step_name = StepName(data, w.step);
       w.component = peak.component;
-      const double z = CellHeight(data, peak.cell);
+      const double z = CellHeight(equations, peak.cell);
       const std::string where = "cell " + std::to_string(peak.cell)
                                 + (std::isfinite(z) ? " (z = " + Num(z) + " m)" : std::string{});
       w.suspects = { "the condensation rate (condensation.holdup.rate_multiplier, "
@@ -688,7 +687,7 @@ namespace adsim {
       w.cycle = cycle;
       w.step = peak.step;
       w.step_name = StepName(data, w.step);
-      const double z = CellHeight(data, peak.cell);
+      const double z = CellHeight(equations, peak.cell);
       const std::string where = "cell " + std::to_string(peak.cell)
                                 + (std::isfinite(z) ? " (z = " + Num(z) + " m)" : std::string{});
       w.suspects = { "the pressure and temperature of step \"" + w.step_name + "\" (" + Num(peak.pressure)
@@ -728,7 +727,7 @@ namespace adsim {
       w.step = peak.step;
       w.step_name = StepName(data, w.step);
       w.component = data.fluid.holdup_.components.front();
-      const double z = CellHeight(data, peak.cell);
+      const double z = CellHeight(equations, peak.cell);
       const std::string where = "cell " + std::to_string(peak.cell)
                                 + (std::isfinite(z) ? " (z = " + Num(z) + " m)" : std::string{});
       const bool auto_max = !(data.fluid.holdup_.max_holdup.Get() > 0.0);
@@ -801,12 +800,12 @@ namespace adsim {
     reaction_named_ = false;
   }
 
-  void RunHealthMonitor::OnShortStep(const UserData& data, int cycle, int step, double t, double h, int cell,
+  void RunHealthMonitor::OnShortStep(const UserData& data, const Equations& equations, int cycle, int step, double t, double h, int cell,
                                      const std::string& component, bool failed) {
     if (!Enabled(data.settings.warnings_, RunHealthCheck::ReactionStiff)) return;
     if (!(std::abs(h) < T::kReactionStiffStep)) return;
     ReactionSuspect suspect;
-    if (!SuspectReaction(data, cell, component, suspect)) return;
+    if (!SuspectReaction(data, equations, cell, component, suspect)) return;
     if (!failed) ++short_steps_;
     if (reaction_named_) {
       // Named at the threshold (the suspect as the collapse sets in); later

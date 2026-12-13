@@ -21,11 +21,6 @@
 
 namespace adsim {
 
-  DegradationQuadratureLayout DegradationQuadratureLayout::For(const UserData& user_data) {
-    return For(user_data.adsorbent_directory, user_data.state.domain_vectors,
-               static_cast<int>(user_data.state.pressure.var.size()));
-  }
-
   DegradationQuadratureLayout DegradationQuadratureLayout::For(const Simulation& sim) {
     const RunLayout run = sim.RunModel();
     return For(sim.Data().adsorbent_directory, run.Domain(), run.NumberOfCells());
@@ -82,16 +77,11 @@ namespace adsim {
     }
   }  // namespace
 
-  std::vector<double> DegradationCellMasses(const UserData& user_data, std::size_t adsorbent) {
-    return CellMasses(user_data.state.domain_vectors, static_cast<int>(user_data.state.pressure.var.size()),
-                      adsorbent);
-  }
-
   std::vector<double> DegradationCellMasses(const RunLayout& run, std::size_t adsorbent) {
     return CellMasses(run.Domain(), run.NumberOfCells(), adsorbent);
   }
 
-  KpiQuadratureLayout KpiQuadratureLayout::For(const UserData& user_data) {
+  KpiQuadratureLayout KpiQuadratureLayout::For(const UserData& user_data, const Equations& equations) {
     KpiQuadratureLayout layout;
     layout.n_components = static_cast<int>(user_data.fluid.components_.size());
     for (const auto& step : user_data.cycle.step_list_) {
@@ -100,7 +90,8 @@ namespace adsim {
       const int n = static_cast<int>(const_cast<Step&>(step).LoggedEndpoints().size());
       layout.max_endpoints = std::max(layout.max_endpoints, n);
     }
-    layout.degradation = DegradationQuadratureLayout::For(user_data);
+    layout.degradation = DegradationQuadratureLayout::For(user_data.adsorbent_directory, equations.domain_vectors,
+                                                          static_cast<int>(equations.pressure.var.size()));
     return layout;
   }
 
@@ -111,7 +102,7 @@ namespace adsim {
     return layout;
   }
 
-  KpiQuadratureLayout KpiQuadratureLayout::ForSize(const UserData& user_data, int size) {
+  KpiQuadratureLayout KpiQuadratureLayout::ForSize(const UserData& user_data, const Equations& equations, int size) {
     KpiQuadratureLayout layout;
     layout.n_components = static_cast<int>(user_data.fluid.components_.size());
     // Without a mechanism (every deck that does not age) the block is empty
@@ -119,7 +110,9 @@ namespace adsim {
     bool any = false;
     for (const auto& [id, ads] : user_data.adsorbent_directory.GetAll())
       if (!ads.degradation_.mechanisms_.empty()) any = true;
-    if (any) layout.degradation = DegradationQuadratureLayout::For(user_data);
+    if (any)
+      layout.degradation = DegradationQuadratureLayout::For(user_data.adsorbent_directory, equations.domain_vectors,
+                                                            static_cast<int>(equations.pressure.var.size()));
     layout.max_endpoints = std::max(
         0, (size - 2 * layout.n_components - kColumnTerms - layout.degradation.Size()) / layout.BlockSize());
     return layout;
@@ -150,9 +143,9 @@ namespace adsim {
     // A real gas: h_bar_c^R of each component (the fluid's order) at an
     // endpoint state (P, T), with the composition of its component flows.
     // Empty without a cubic (or a vapour root, or a flow).
-    std::vector<double> EndpointResidualEnthalpies(const UserData& user_data, double P, double T,
+    std::vector<double> EndpointResidualEnthalpies(const Equations& equations, double P, double T,
                                                    const std::unordered_map<std::string, double>& flows) {
-      const FluidEquationOfState& eos = user_data.state.equation_of_state;
+      const FluidEquationOfState& eos = equations.equation_of_state;
       if (!eos.real_gas) return {};
       double total = 0.0;
       for (const auto& [c, n] : flows) total += n;
@@ -183,9 +176,10 @@ namespace adsim {
     }
 
     // The column block's integrands at the current state (see ColumnTerm).
-    void EvaluateColumnIntegrands(UserData& user_data, double t_relative, const KpiQuadratureLayout& layout,
+    void EvaluateColumnIntegrands(UserData& user_data, Equations& equations, double t_relative,
+                                  const KpiQuadratureLayout& layout,
                                   double* out) {
-      auto& state = user_data.state;
+      auto& state = equations;
       if (state.IsIsothermal()) return;
       const auto& dv = state.domain_vectors;
       const auto& fluid = user_data.fluid;
@@ -298,10 +292,11 @@ namespace adsim {
     // (DegradationQuadratureLayout): per (adsorbent, target) and cell the sum
     // of the target's mechanism rates at the activity the run holds, per
     // mechanism the solid-mass-weighted bed mean of its rate.
-    void EvaluateDegradationIntegrands(const UserData& user_data, const DegradationQuadratureLayout& layout,
+    void EvaluateDegradationIntegrands(const UserData& user_data, const Equations& equations,
+                                       const DegradationQuadratureLayout& layout,
                                        double* out) {
       if (layout.Empty()) return;
-      const auto& state = user_data.state;
+      const auto& state = equations;
       const auto& dv = state.domain_vectors;
       const auto& fluid = user_data.fluid;
       const bool ltne = user_data.bed.equations_.thermal_equilibrium_mode_ == ThermalEquilibriumMode::NON_LOCAL;
@@ -333,7 +328,7 @@ namespace adsim {
         ads = &user_data.adsorbent_directory.Get(tb.adsorbent);
         const AdsorptionSource& src = ads->adsorption_source_;
         const Degradation& deg = ads->degradation_;
-        mass = DegradationCellMasses(user_data, tb.adsorbent);
+        mass = CellMasses(equations.domain_vectors, static_cast<int>(equations.pressure.var.size()), tb.adsorbent);
         total_mass = 0.0;
         for (double m : mass) total_mass += m;
 
@@ -372,11 +367,11 @@ namespace adsim {
     }
   }
 
-  void EvaluateKpiQuadratureIntegrands(UserData& user_data, double t_relative,
+  void EvaluateKpiQuadratureIntegrands(UserData& user_data, Equations& equations, double t_relative,
                                        const KpiQuadratureLayout& layout, double* out) {
     const int size = layout.Size();
     std::fill(out, out + size, 0.0);
-    auto& state = user_data.state;
+    auto& state = equations;
     const auto& components = user_data.fluid.components_;
     const int nc = layout.n_components;
 
@@ -396,10 +391,10 @@ namespace adsim {
     }
 
     // The energy closure's heat and conversion terms.
-    EvaluateColumnIntegrands(user_data, t_relative, layout, out);
+    EvaluateColumnIntegrands(user_data, equations, t_relative, layout, out);
     // Sorbent degradation (an empty block without mechanisms).
     if (!layout.degradation.Empty())
-      EvaluateDegradationIntegrands(user_data, layout.degradation, out + layout.DegradationStart());
+      EvaluateDegradationIntegrands(user_data, equations, layout.degradation, out + layout.DegradationStart());
 
     // Endpoints of the current step, as the stream log samples them.
     // CurrentStep is the step the residual applies (Equations only hands out
@@ -431,7 +426,7 @@ namespace adsim {
       // Enthalpy the endpoint carries, sum_c n_c (h_c(T) - h_c(T_ref)) at the
       // stream-side temperature, with the energy balance's C_p (a real gas
       // adds h_bar_c^R at the endpoint's T, P and composition).
-      const std::vector<double> h_R = EndpointResidualEnthalpies(user_data, s.pressure, s.temperature,
+      const std::vector<double> h_R = EndpointResidualEnthalpies(equations, s.pressure, s.temperature,
                                                                  s.component_molar_flow);
       for (int c = 0; c < nc; ++c) {
         const auto it = s.component_molar_flow.find(components[c]);
@@ -447,8 +442,8 @@ namespace adsim {
     }
   }
 
-  std::vector<double> ColumnInventory(const UserData& user_data) {
-    const auto& state = user_data.state;
+  std::vector<double> ColumnInventory(const UserData& user_data, const Equations& equations) {
+    const auto& state = equations;
     const auto& components = user_data.fluid.components_;
     const auto& dv = state.domain_vectors;
     const auto& P = state.pressure.var;
@@ -494,9 +489,9 @@ namespace adsim {
     return std::abs(gas) + std::abs(solid) + std::abs(adsorbed) + std::abs(wall) + std::abs(holdup) + std::abs(film);
   }
 
-  ColumnEnergy ColumnStoredEnergy(const UserData& user_data) {
+  ColumnEnergy ColumnStoredEnergy(const UserData& user_data, const Equations& equations) {
     ColumnEnergy e;
-    const auto& state = user_data.state;
+    const auto& state = equations;
     if (state.IsIsothermal() || state.HasReactions()) return e;
     const auto& fluid = user_data.fluid;
     const auto& components = fluid.components_;
@@ -635,9 +630,10 @@ namespace adsim {
                     && balance.inventory_end.size() == static_cast<size_t>(nc);
   }
 
-  void RecordStepEnergy(const UserData& user_data, Step& step, ColumnEnergy energy_start, StepBalance& balance) {
+  void RecordStepEnergy(const UserData& user_data, const Equations& equations, Step& step, ColumnEnergy energy_start,
+                        StepBalance& balance) {
     balance.energy_start = std::move(energy_start);
-    balance.energy_end = ColumnStoredEnergy(user_data);
+    balance.energy_end = ColumnStoredEnergy(user_data, equations);
     // The trapezoid over each logged endpoint's samples of
     // sum_c n_c (h_c(T) - h_c(T_ref)), entering and leaving.
     const auto& fluid = user_data.fluid;
@@ -656,12 +652,12 @@ namespace adsim {
         auto rates = [&](size_t j, double& r_in, double& r_out, double& r_abs) {
           const double e = sign * n[j];
           double h = fluid.FluidMolarEnthalpyChange(c, kEnergyReferenceTemperature, d.temperature_boundary_[j]);
-          if (user_data.state.IsRealGas() && j < d.pressure_boundary_.size()) {
+          if (equations.IsRealGas() && j < d.pressure_boundary_.size()) {
             std::unordered_map<std::string, double> flows;
             for (const auto& [k, series] : d.component_molar_flow_)
               if (j < series.size()) flows[k] = series[j];
             const auto h_R =
-              EndpointResidualEnthalpies(user_data, d.pressure_boundary_[j], d.temperature_boundary_[j], flows);
+              EndpointResidualEnthalpies(equations, d.pressure_boundary_[j], d.temperature_boundary_[j], flows);
             const auto at = std::find(fluid.components_.begin(), fluid.components_.end(), c);
             if (!h_R.empty()) h += h_R[static_cast<size_t>(at - fluid.components_.begin())];
           }

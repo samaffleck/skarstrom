@@ -98,10 +98,11 @@ namespace adsim {
 
     std::vector<double> Run(CoupledSolver& solver) {
       const int retval = solver.IntegrateCycle(data.cycle, false);
+      const Equations& eq = solver.GetEquations();
       EXPECT_GE(retval, 0) << "Solver did not complete";
-      const int n = data.state.GetSystemSize();
+      const int n = eq.GetSystemSize();
       std::vector<double> y(n, 0.0), yp(n, 0.0);
-      data.state.PackBanded(y.data(), yp.data());
+      eq.PackBanded(y.data(), yp.data());
       return y;
     }
   };

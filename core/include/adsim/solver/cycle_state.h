@@ -47,6 +47,7 @@
 namespace adsim {
 
   class UserData;
+  class Equations;
 
   // One DAE field of the state (e.g. "Pressure", "CarbonDioxide Mole
   // Fraction", "CarbonDioxide Adsorbed Concentration" of one adsorbent) and
@@ -141,9 +142,10 @@ namespace adsim {
                                     size_t adsorbent = 0) const;
   };
 
-  // Captures the state of `data` now: data.state must hold the end of a cycle
-  // (as it does after a completed run) with its layout initialised.
-  CycleState CaptureCycleState(UserData& data, int cycles);
+  // Captures the state of a run of `data` now: `equations`, the run's
+  // equations (CoupledSolver::GetEquations), must hold the end of a cycle (as
+  // they do after a completed run).
+  CycleState CaptureCycleState(UserData& data, const Equations& equations, int cycles);
 
   // Why `state` cannot start a run of `data`, or an empty string when it can.
   // Checks what the deck alone determines: the components, the layers and the
@@ -165,9 +167,9 @@ namespace adsim {
   bool CycleStateSlowSitesDiffer(const CycleState& state, const UserData& data);
 
   // The state transferred onto the deck's grid (its cells per layer), for a
-  // state that passes CycleStateIncompatibility. Initialises data.state (as a
-  // run does) to obtain the deck's DAE layout; entries the state cannot supply
-  // keep the deck's initial conditions.
+  // state that passes CycleStateIncompatibility. Initialises the deck (as a
+  // run does) into equations of its own to obtain the deck's DAE layout;
+  // entries the state cannot supply keep the deck's initial conditions.
   //
   // Within each layer every per-cell field is remapped by the overlap-weighted
   // piecewise-constant remap on the layer's uniform cells, which keeps each
@@ -203,21 +205,23 @@ namespace adsim {
   // fit (std::invalid_argument with the reason), stretches the histories onto
   // changed step times, and remaps onto other cells per layer. A state that
   // fits as it is comes back unchanged. `note`, when given, says what was done
-  // (empty when nothing). Initialises data.state when it remaps.
+  // (empty when nothing). Initialises the deck when it remaps.
   CycleState PrepareCycleState(const CycleState& state, UserData& data, std::string* note = nullptr);
 
-  // Why the DAE layout of `state` does not match `data.state` (which must be
-  // initialised, as in the solver after UserData::Initialise), or empty.
-  std::string CycleStateLayoutMismatch(const CycleState& state, const UserData& data);
+  // Why the DAE layout of `state` does not match `equations` (the run's
+  // equations, as built by UserData::Initialise), or empty.
+  std::string CycleStateLayoutMismatch(const CycleState& state, const Equations& equations);
 
-  // Writes the DAE vector into data.state (layout must match), and the
-  // state's degradation activities into the adsorbents (ApplyCycleStateActivity).
-  void ApplyCycleStateDAE(const CycleState& state, UserData& data);
+  // Writes the DAE vector into the run's `equations` (layout must match), and
+  // the state's degradation activities into the adsorbents of `data`
+  // (ApplyCycleStateActivity).
+  void ApplyCycleStateDAE(const CycleState& state, UserData& data, Equations& equations);
   // Sets each adsorbent's per-cell degradation activities from
   // state.activity (an adsorbent or target the state does not list keeps
   // its initial activity; values whose count is not the deck's cell count
-  // are ignored, RemapCycleState moves them onto the deck's grid first).
-  void ApplyCycleStateActivity(const CycleState& state, UserData& data);
+  // are ignored, RemapCycleState moves them onto the deck's grid first). The
+  // cell count is that of the run's `equations`.
+  void ApplyCycleStateActivity(const CycleState& state, UserData& data, const Equations& equations);
   // Writes the endpoint histories and summaries into the deck's endpoints
   // (matched by endpoint ID; an endpoint the state does not know is cleared).
   void ApplyCycleStateHistories(const CycleState& state, UserData& data);

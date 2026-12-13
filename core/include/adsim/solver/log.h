@@ -490,7 +490,9 @@ namespace adsim {
 
   class EquationLog {
   public:
-    void Initialise(UserData& user_data);   
+    // Starts a log of a run of `user_data` whose equations are `equations`
+    // (built by UserData::Initialise): their domain and logged fields.
+    void Initialise(UserData& user_data, const Equations& equations);
     void LogState(const Equations& state, double t, int step_index, int cycle_index);
     void SaveToFile(const std::string& directory = "Results") const;
     const SimulationLog& GetSimulationLog() const { return var_log_; }

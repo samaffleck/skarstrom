@@ -182,9 +182,10 @@ namespace adsim {
     ASSERT_TRUE(data.PerformChecks(err)) << err;
     CoupledSolver solver{data};
     int retval = solver.IntegrateCycle(data.cycle, false);
+    const Equations& eq = solver.GetEquations();
     EXPECT_GE(retval, 0) << "solver should complete with bottom void";
 
-    const auto& dv = data.state.domain_vectors;
+    const auto& dv = eq.domain_vectors;
     const int iv = data.bed.GetBottomVoidCellIndex();
     EXPECT_NEAR(dv.volume[iv], V_user, 1e-15);
     EXPECT_NEAR(dv.cell_width[iv], V_user / area, 1e-15);
@@ -210,11 +211,12 @@ namespace adsim {
       EXPECT_TRUE(data.PerformChecks(err)) << err;
       CoupledSolver solver{data};
       int retval = solver.IntegrateCycle(data.cycle, false);
+      const Equations& eq = solver.GetEquations();
       EXPECT_GE(retval, 0);
 
-      const auto& dv = data.state.domain_vectors;
+      const auto& dv = eq.domain_vectors;
       const int iv = data.bed.GetBottomVoidCellIndex();
-      return data.state.pressure.var[iv];
+      return eq.pressure.var[iv];
     };
 
     const double P_no_R   = inlet_pressure(0.0);

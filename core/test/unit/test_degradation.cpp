@@ -240,9 +240,9 @@ AdsorbentID BuildDeck(Simulation& sim, const std::string& kind = "single_site_la
 
 // Varied states in the layer's cells: T, P and composition differ per cell,
 // with some adsorbed water for the water-coupled kinds.
-void SetVariedState(UserData& d, AdsorbentID ads) {
+void SetVariedState(UserData& d, Equations& eq, AdsorbentID ads) {
   const auto& layer = d.bed.layers_.layers_.front();
-  Equations& st = d.state;
+  Equations& st = eq;
   for (int c = layer.domain_.start_index; c <= layer.domain_.end_index; ++c) {
     const double u = static_cast<double>(c - layer.domain_.start_index) / std::max(1, layer.domain_.n_cells - 1);
     st.solid_temperature.var[c] = 290.0 + 60.0 * u;
@@ -257,13 +257,13 @@ void SetVariedState(UserData& d, AdsorbentID ads) {
   }
 }
 
-std::map<std::string, std::vector<double>> EquilibriumLoadings(UserData& d, AdsorbentID ads) {
+std::map<std::string, std::vector<double>> EquilibriumLoadings(UserData& d, Equations& eq, AdsorbentID ads) {
   const auto& layer = d.bed.layers_.layers_.front();
   auto& src = d.adsorbent_directory.Get(ads).adsorption_source_;
-  src.UpdateIsothermAll(d.state, ads, d.fluid.components_, layer.domain_.start_index, layer.domain_.end_index,
+  src.UpdateIsothermAll(eq, ads, d.fluid.components_, layer.domain_.start_index, layer.domain_.end_index,
                         &d.variable_registry);
   std::map<std::string, std::vector<double>> out;
-  for (const auto& c : d.fluid.components_) out[c] = d.state.eq_ads_concentration.at(ads).at(c).var;
+  for (const auto& c : d.fluid.components_) out[c] = eq.eq_ads_concentration.at(ads).at(c).var;
   return out;
 }
 
@@ -282,14 +282,15 @@ TEST(DegradationCapacity, EveryIsothermKindScales) {
     const AdsorbentID ads = BuildDeck(sim, kind, comp);
     UserData& d = sim.Data();
     d.EvaluateAllExpressions();
-    d.Initialise();
-    SetVariedState(d, ads);
+    Equations eq;
+    d.Initialise(eq);
+    SetVariedState(d, eq, ads);
     auto& src = d.adsorbent_directory.Get(ads).adsorption_source_;
     ASSERT_FALSE(src.HasActivity());
-    const auto fresh = EquilibriumLoadings(d, ads);
+    const auto fresh = EquilibriumLoadings(d, eq, ads);
     src.SetUniformActivity({{kDegradationAllComponents, 0.8}, {comp, 0.6}});
     ASSERT_TRUE(src.HasActivity());
-    const auto aged = EquilibriumLoadings(d, ads);
+    const auto aged = EquilibriumLoadings(d, eq, ads);
     const auto& layer = d.bed.layers_.layers_.front();
     bool nonzero = false;
     for (int c = layer.domain_.start_index; c <= layer.domain_.end_index; ++c) {
@@ -299,10 +300,10 @@ TEST(DegradationCapacity, EveryIsothermKindScales) {
     }
     if (t != IsothermType::INERT) EXPECT_TRUE(nonzero);
     // Per-cell values win over the uniform ones.
-    std::vector<double> cells(d.state.pressure.var.size(), 1.0);
+    std::vector<double> cells(eq.pressure.var.size(), 1.0);
     cells[layer.domain_.start_index] = 0.25;
     src.SetCellActivity(comp, cells);
-    const auto per_cell = EquilibriumLoadings(d, ads);
+    const auto per_cell = EquilibriumLoadings(d, eq, ads);
     EXPECT_DOUBLE_EQ(per_cell.at(comp)[layer.domain_.start_index], 0.2 * fresh.at(comp)[layer.domain_.start_index]);
     EXPECT_DOUBLE_EQ(per_cell.at(comp)[layer.domain_.end_index], 0.8 * fresh.at(comp)[layer.domain_.end_index]);
     ++kinds;
@@ -322,12 +323,13 @@ TEST(DegradationCapacity, IastScalesThePureIsotherm) {
   sim.SetParameterText("adsorbent[Amine].isotherm[CarbonDioxide].m1", "3.0");
   sim.SetParameterText("adsorbent[Amine].isotherm[Nitrogen].m1", "1.5");
   d.EvaluateAllExpressions();
-  d.Initialise();
-  SetVariedState(d, ads);
+  Equations eq;
+  d.Initialise(eq);
+  SetVariedState(d, eq, ads);
   auto& src = d.adsorbent_directory.Get(ads).adsorption_source_;
   const double f = 0.55;
   src.SetUniformActivity({{kCO2, f}});
-  const auto aged = EquilibriumLoadings(d, ads);
+  const auto aged = EquilibriumLoadings(d, eq, ads);
 
   // The reference: isotherm objects with CO2's capacity scaled.
   auto co2 = CreateIsotherm(IsothermType::SINGLE_SITE_LANGMUIR_P, kCO2);
@@ -352,10 +354,10 @@ TEST(DegradationCapacity, IastScalesThePureIsotherm) {
     for (const auto& comp : d.fluid.components_) {
       comps.push_back(comp);
       isos.push_back(comp == kCO2 ? co2.get() : comp == kN2 ? n2.get() : src.FindIsotherm(comp));
-      y.push_back(d.state.mole_fraction.at(comp).var[c]);
+      y.push_back(eq.mole_fraction.at(comp).var[c]);
     }
     std::vector<double> q;
-    const IastResult r = EvalIastMixture(isos, comps, d.state.solid_temperature.var[c], d.state.pressure.var[c], y, q);
+    const IastResult r = EvalIastMixture(isos, comps, eq.solid_temperature.var[c], eq.pressure.var[c], y, q);
     ASSERT_TRUE(r.converged);
     for (size_t i = 0; i < comps.size(); ++i)
       EXPECT_NEAR(aged.at(comps[i])[c], q[i], 1e-12 * std::abs(q[i]) + 1e-15) << comps[i] << " cell " << c;
@@ -375,22 +377,23 @@ TEST(DegradationCapacity, HysteresisBranchScales) {
   const size_t purge = d.cycle.step_list_[1].id_;
   build::SetIsothermBranch(d, purge, "desorption");
   d.EvaluateAllExpressions();
-  d.Initialise();
-  SetVariedState(d, ads);
-  d.state.SetCurrentStep(&d.cycle.step_list_[1]);
+  Equations eq;
+  d.Initialise(eq);
+  SetVariedState(d, eq, ads);
+  eq.SetCurrentStep(&d.cycle.step_list_[1]);
   auto& src = d.adsorbent_directory.Get(ads).adsorption_source_;
-  const auto fresh = EquilibriumLoadings(d, ads);
+  const auto fresh = EquilibriumLoadings(d, eq, ads);
   src.SetUniformActivity({{kCO2, 0.3}});
-  const auto aged = EquilibriumLoadings(d, ads);
-  d.state.SetCurrentStep(&d.cycle.step_list_[0]);
+  const auto aged = EquilibriumLoadings(d, eq, ads);
+  eq.SetCurrentStep(&d.cycle.step_list_[0]);
   src.SetUniformActivity({});
-  const auto adsorption_branch = EquilibriumLoadings(d, ads);
+  const auto adsorption_branch = EquilibriumLoadings(d, eq, ads);
   const auto& layer = d.bed.layers_.layers_.front();
   for (int c = layer.domain_.start_index; c <= layer.domain_.end_index; ++c) {
     EXPECT_DOUBLE_EQ(aged.at(kCO2)[c], 0.3 * fresh.at(kCO2)[c]);
     EXPECT_NE(fresh.at(kCO2)[c], adsorption_branch.at(kCO2)[c]);
   }
-  d.state.SetCurrentStep(nullptr);
+  eq.SetCurrentStep(nullptr);
 }
 
 // The macropore coefficient with the capacity factor evaluates the isotherm
@@ -405,15 +408,16 @@ TEST(DegradationCapacity, MacroporeCapacityCoefficientSeesTheScaledLoading) {
   sim.RefreshParameters();
   sim.SetParameterText("adsorbent[Amine].isotherm[CarbonDioxide].m1", "5.0");
   d.EvaluateAllExpressions();
-  d.Initialise();
-  SetVariedState(d, ads);
+  Equations eq;
+  d.Initialise(eq);
+  SetVariedState(d, eq, ads);
   auto& adsorbent = d.adsorbent_directory.Get(ads);
   auto& src = adsorbent.adsorption_source_;
   auto& layer = d.bed.layers_.layers_.front();
   auto coefficient = [&] {
-    src.UpdateMassTransferCoefficient(d.state, ads, kCO2, d.fluid, layer, &d.variable_registry,
+    src.UpdateMassTransferCoefficient(eq, ads, kCO2, d.fluid, layer, &d.variable_registry,
                                       adsorbent.solid_density_.Get());
-    return d.state.mass_transfer_coefficient.at(ads).at(kCO2).var;
+    return eq.mass_transfer_coefficient.at(ads).at(kCO2).var;
   };
   const auto fresh = coefficient();
   const double f = 0.5;
@@ -597,10 +601,10 @@ TEST(DegradationDeck, NoBlockWithoutDegradationAndRoundTripWithIt) {
 std::vector<double> FinalLoadings(Simulation& sim, AdsorbentID ads) {
   std::vector<double> out;
   for (const auto& c : sim.Data().fluid.components_) {
-    const auto& v = sim.Data().state.ads_concentration.at(ads).at(c).var;
+    const auto& v = sim.RunEquations()->ads_concentration.at(ads).at(c).var;
     out.insert(out.end(), v.begin(), v.end());
   }
-  const auto& p = sim.Data().state.pressure.var;
+  const auto& p = sim.RunEquations()->pressure.var;
   out.insert(out.end(), p.begin(), p.end());
   return out;
 }
@@ -658,13 +662,13 @@ TEST(DegradationRun, InitialActivityAndCycleState) {
   ASSERT_TRUE(aged.Run().Ok());
   const auto& layer = aged.Data().bed.layers_.layers_.front();
   const int c = layer.domain_.start_index;
-  const double q_fresh = fresh.Data().state.ads_concentration.at(ads).at(kCO2).var[c];
-  const double q_aged = aged.Data().state.ads_concentration.at(ads).at(kCO2).var[c];
+  const double q_fresh = fresh.RunEquations()->ads_concentration.at(ads).at(kCO2).var[c];
+  const double q_aged = aged.RunEquations()->ads_concentration.at(ads).at(kCO2).var[c];
   EXPECT_LT(q_aged, 0.8 * q_fresh);
   const CycleState x = aged.FinalState();
   ASSERT_EQ(x.activity.count(ads), 1u);
   ASSERT_EQ(x.activity.at(ads).count(kCO2), 1u);
-  EXPECT_EQ(x.activity.at(ads).at(kCO2).size(), aged.Data().state.pressure.var.size());
+  EXPECT_EQ(x.activity.at(ads).at(kCO2).size(), aged.RunEquations()->pressure.var.size());
   EXPECT_EQ(x.activity.at(ads).at(kCO2)[c], 0.5);
 
   // The fresh deck started from the aged state: its activity comes from the

@@ -218,10 +218,11 @@ TEST(AdsorbedReactions, ReactionOnlyLoadingFollowsTheAnalyticUptake) {
   const RunResult run = RunBed(b);
   ASSERT_TRUE(run.Ok()) << run.message;
   UserData& d = b.sim.Data();
+  const Equations& eq = *b.sim.RunEquations();
   // The loading is an unknown, with no transfer flux.
-  EXPECT_FALSE(d.state.IsInertLoading(b.cat, CO2));
-  EXPECT_TRUE(d.state.IsInertLoading(b.cat, N2));
-  const auto* rl = d.state.FindReactionLoading(b.cat, CO2);
+  EXPECT_FALSE(eq.IsInertLoading(b.cat, CO2));
+  EXPECT_TRUE(eq.IsInertLoading(b.cat, N2));
+  const auto* rl = eq.FindReactionLoading(b.cat, CO2);
   ASSERT_NE(rl, nullptr);
   EXPECT_TRUE(rl->reaction_only);
 
@@ -320,7 +321,7 @@ TEST(AdsorbedReactions, ZeroRateAdsorbedReactionIsBitIdentical) {
     const RunResult run = RunBed(*b);
     EXPECT_TRUE(run.Ok()) << run.message;
   }
-  EXPECT_EQ(with.sim.Data().state.reaction_loading_fields.size(), 1u);
+  EXPECT_EQ(with.sim.RunEquations()->reaction_loading_fields.size(), 1u);
   const auto& a = plain.sim.Log().GetLog(0, 0);
   const auto& b = with.sim.Log().GetLog(0, 0);
   ASSERT_EQ(a.step_data.times, b.step_data.times);
@@ -451,7 +452,7 @@ TEST(AdsorbedReactions, MixedLayerReactionActsOnItsOwnSolid) {
     b.sim.SetParameterText("adsorbent[Other].isotherm[CarbonDioxide].k", "0");
     const RunResult run = RunBed(b);
     ASSERT_TRUE(run.Ok()) << run.message;
-    const auto& st = b.sim.Data().state;
+    const auto& st = *b.sim.RunEquations();
     const size_t cell = 5;
     loading[w] = st.ads_concentration.at(b.cat).at(CO2).var[cell];
     EXPECT_GT(loading[w], 0.0);

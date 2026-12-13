@@ -46,18 +46,19 @@ namespace adsim {
       EXPECT_TRUE(data.PerformChecks(err)) << deck << ": " << err;
 
       // Same set-up as CoupledSolver::Initialise.
-      data.Initialise();
+      Equations eq;
+      data.Initialise(eq);
       Step& first = data.cycle.step_list_[0];
-      data.state.SetCurrentStep(&first);
-      first.Initialise(data.state);
+      eq.SetCurrentStep(&first);
+      first.Initialise(eq);
 
       SolverData solver;  // a new run state: the step starts at t = 0
-      const int flag = solver.Initialise(data, err);
+      const int flag = solver.Initialise(data, eq, err);
       EXPECT_EQ(flag, IDA_SUCCESS) << deck << ": " << err;
       out.mu = solver.GetJacobian().UpperBandwidth();
       out.ml = solver.GetJacobian().LowerBandwidth();
 
-      auto& state = data.state;
+      auto& state = eq;
       const int n = state.GetSystemSize();
       const auto& eqs = state.GetEquations();
       const int neq = static_cast<int>(eqs.size());
@@ -108,7 +109,7 @@ namespace adsim {
         ypd[j] = (std::abs(ypd[j]) + 1e-3 * (std::abs(yd[j]) + 1e-3)) * jitter(rng);
       }
 
-      RunContext& context = solver.BindRunContext(data);
+      RunContext& context = solver.BindRunContext(data, eq);
       UpdateResiduals(0.0, y, yp, r0, &context);
       for (int i = 0; i < n; ++i)
         EXPECT_TRUE(std::isfinite(r0d[i])) << deck << ": non-finite residual at " << state.DescribeBandedIndex(i);

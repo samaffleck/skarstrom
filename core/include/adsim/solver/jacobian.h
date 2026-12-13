@@ -243,7 +243,7 @@ namespace adsim {
 
     // Fills reaction_column_ / reaction_floor_ from the reactions of each
     // cell (once per Initialise, at the first evaluation).
-    void MarkReactionColumns(UserData& udata);
+    void MarkReactionColumns(const RunContext& context);
     // The DQ increment of column j: IDA's (Increment in jacobian.cpp), or the
     // reaction increment of a reaction column.
     sunrealtype ColumnIncrement(sunindextype j, sunrealtype yj, sunrealtype ypj, sunrealtype ewtj,

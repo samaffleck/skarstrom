@@ -248,9 +248,10 @@ TEST(ReactionFrontAdvection, LinearisedFaceIsAntiDissipativeOnTheSteadyFront) {
     Simulation sim;
     BuildFront(sim, {.scheme = scheme});
     UserData& d = sim.Data();
-    d.Initialise();
-    RunContext context(d);
-    auto& state = d.state;
+    Equations eq;
+    d.Initialise(eq);
+    RunContext context(d, eq);
+    auto& state = eq;
     auto& ya = state.mole_fraction.at("Butane").var;
     auto& yb = state.mole_fraction.at("Isobutane").var;
     auto& yn = state.mole_fraction.at("Nitrogen").var;
