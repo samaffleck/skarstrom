@@ -185,6 +185,24 @@ if(ADSIM_NATIVE_ARCH)
     endif()
 endif()
 
+# Reproducible expression values: the expression evaluator (muparser and
+# core/src/math/expression_param.cpp) is compiled without contraction of
+# a*b + c into a fused multiply-add. Clang contracts by default
+# (-ffp-contract=on) where the target has an FMA instruction, as on arm64
+# (Apple silicon); GCC does in GNU mode or with -march flags that enable FMA.
+# A fused operation rounds once instead of twice, so an expression gave
+# different last bits per platform: muparser folds "k * (x - a)" into bytecode
+# evaluated as x * k + (-a * k), and the evaluated value of a user variable of
+# an example deck, saved in the deck, differed on macOS only. MSVC does not
+# contract by default (/fp:precise), and the x86-64 baseline ISA has no FMA, so
+# Linux and Windows values are unchanged. Only the evaluator: the solver keeps
+# the compiler's default, so its results on each platform do not move.
+set(ADSIM_NO_FP_CONTRACT
+    "$<$<OR:$<COMPILE_LANG_AND_ID:C,GNU,Clang,AppleClang>,$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>>:-ffp-contract=off>")
+if(MSVC)
+    set(ADSIM_NO_FP_CONTRACT "")
+endif()
+
 # Sanitizer builds (GCC/Clang, a top-level build for testing): the whole tree,
 # dependencies included, is compiled and linked with -fsanitize=<value>, so a
 # report is not lost in an uninstrumented library. CI runs the threaded tests
@@ -237,6 +255,7 @@ set(ENABLE_SAMPLES OFF CACHE BOOL "Don't build muparser samples")
 set(ENABLE_OPENMP  OFF CACHE BOOL "Disable muparser OpenMP")
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build muparser as static")
 add_subdirectory(external/muparser)
+target_compile_options(muparser PRIVATE ${ADSIM_NO_FP_CONTRACT})
 
 # -- dlib (global optimisation, used by adsim/solver/optimisation.h and the
 # isotherm fitter) --

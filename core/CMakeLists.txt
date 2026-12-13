@@ -77,6 +77,14 @@ set_source_files_properties(${_adsim_units_src} PROPERTIES
     SKIP_PRECOMPILE_HEADERS ON
     COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/Zc:char8_t-,-fno-char8_t>")
 target_include_directories(adsim PRIVATE ${ADSIM_SOURCE_DIR}/external/units)
+
+# The expression evaluator is compiled without floating-point contraction, as
+# muparser is (ADSIM_NO_FP_CONTRACT in the root CMakeLists.txt): evaluated
+# expression values, which decks save, must not depend on the platform. Without
+# the precompiled header, whose compile options must match.
+set_source_files_properties(src/math/expression_param.cpp PROPERTIES
+    SKIP_PRECOMPILE_HEADERS ON
+    COMPILE_OPTIONS "${ADSIM_NO_FP_CONTRACT}")
 target_compile_definitions(adsim PRIVATE UNITS_DISABLE_EXTRA_UNIT_STANDARDS=1)
 
 # Link dependencies.

@@ -264,7 +264,9 @@ TEST_P(RunSaveBaseline, RunThenSaveGivesTheBaselineBytes) {
     load_save_is_file = saved == file_text;
     if (!write) {
       if (stored.load_save_is_file)
-        EXPECT_EQ(FirstDifference(saved, file_text), "") << "load -> save does not give the file";
+        EXPECT_EQ(FirstDifference(saved, file_text), "") << "load -> save does not give the file"
+            << " (a last-digit difference on one platform only usually means fused multiply-add:"
+            << " see ADSIM_NO_FP_CONTRACT in the root CMakeLists.txt)";
       else
         EXPECT_FALSE(load_save_is_file) << "load -> save now gives the file: set load_save_is_file in the baseline";
     }
