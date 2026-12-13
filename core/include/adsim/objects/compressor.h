@@ -324,6 +324,30 @@ namespace adsim {
     // or its suction side (an outlet). Only the liquid pump reads them; the
     // gas machines take their side from their type.
     virtual void BindRun(const FluidEquationOfState& /*eos*/, bool /*bed_is_discharge*/) {}
+    // A real gas (a cubic EOS): the gas machines take the suction volume flow
+    // Q1 = Z1 R T1 n / P1, with Z1 the compressibility factor of the suction
+    // gas (its composition set by the stream before each evaluation,
+    // SetSuctionComposition, in the fluid's component order). BindGas keeps a
+    // copy of the run's cubic (run state, not saved); Z1 = 1 otherwise. The
+    // adiabatic outlet temperature does not change (the polytropic index is
+    // an input).
+    void BindGas(const FluidEquationOfState& eos) {
+      real_gas_ = eos.real_gas;
+      if (real_gas_) cubic_ = eos.cubic;
+    }
+    bool RealGas() const { return real_gas_; }
+    void SetSuctionComposition(const double* y, std::size_t n) {
+      for (std::size_t i = 0; i < n && i < suction_y_.size(); ++i) suction_y_[i] = y[i];
+    }
+    // Z1 at the suction state (P1, T1); 1 without a cubic (or where the cubic
+    // has no vapour root).
+    double SuctionCompressibility(double P1, double T1) const {
+      if (!real_gas_) return 1.0;
+      std::array<double, CubicEOS::kMaxComponents> y_hat{};
+      NormaliseMoleFractions(suction_y_.data(), cubic_.n, y_hat.data());
+      const double Z = cubic_.CompressibilityFactor(T1, P1, cubic_.Mix(T1, y_hat.data()));
+      return std::isfinite(Z) ? Z : 1.0;
+    }
     virtual void EvaluateExpressions(const EvalContext& ctx) {
       poly_index_.Evaluate(ctx);
       if (efficiency_model_) efficiency_model_->EvaluateExpressions(ctx);
@@ -333,6 +357,12 @@ namespace adsim {
     ExpressionParam poly_index_{1.4};
     std::unique_ptr<ICompressorEnergyModel> energy_eq_;
     std::unique_ptr<IPumpEfficiencyModel> efficiency_model_;
+
+  protected:
+    // Run state (BindGas, SetSuctionComposition), not saved.
+    bool real_gas_ = false;
+    CubicEOS cubic_{};
+    std::array<double, CubicEOS::kMaxComponents> suction_y_{};
 
   private:
 		friend class cereal::access;

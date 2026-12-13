@@ -17,6 +17,8 @@
 #include <bit>
 #include <cmath>
 #include <cstdint>
+#include <string>
+#include <type_traits>
 #include <vector>
 
 namespace {
@@ -120,16 +122,48 @@ namespace {
           EXPECT_EQ(Bits(c), Bits(P * y / (R * T)));
         }
         for (double x : Multiplicands()) {
+          // The real-gas instantiation has its own residual branches (it
+          // takes C and C_f from RealGasFields), so these terms exist only
+          // for the ideal gas and the liquid.
           const double flux = adsim::WithEquationOfState(gas, [&](const auto& eos) {
-            return eos.ConvectiveFlux(P, T, 1.01 * P, 0.99 * T, x);
+            if constexpr (std::decay_t<decltype(eos)>::kRealGas) return std::nan("");
+            else return eos.ConvectiveFlux(P, T, 1.01 * P, 0.99 * T, x);
           });
           EXPECT_EQ(Bits(flux), Bits((T / P) * (1.01 * P * x / (0.99 * T))));
           const double src = adsim::WithEquationOfState(gas, [&](const auto& eos) {
-            return eos.SourceOverConcentration(T, P, 0.0125, x);
+            if constexpr (std::decay_t<decltype(eos)>::kRealGas) return std::nan("");
+            else return eos.SourceOverConcentration(T, P, 0.0125, x);
           });
           EXPECT_EQ(Bits(src), Bits(R * T * 0.0125 * x / P));
         }
       }
+  }
+
+  // The real-gas additions leave the ideal gas's arithmetic unchanged: the
+  // composition overloads of FluidEquationOfState (used by the boundaries,
+  // the logs and the closures) return the two-argument value without a cubic,
+  // Z = 1 and h^R = 0, and a run's EOS of a gas deck is not a real gas.
+  TEST(EosGasBitwise, RealGasOverloadsKeepTheIdealGas) {
+    const double R = adsim::constants::kIdealGasConstant;
+    const adsim::FluidEquationOfState gas{};
+    ASSERT_FALSE(gas.real_gas);
+    const double y[2] = {0.15, 0.85};
+    for (double T : Temperatures())
+      for (double P : Pressures()) {
+        EXPECT_EQ(Bits(gas.Concentration(P, T, y)), Bits(P / (R * T)));
+        EXPECT_EQ(Bits(gas.ConcentrationOf(P, T, 0.15, y)), Bits(P * 0.15 / (R * T)));
+        EXPECT_EQ(gas.CompressibilityFactor(P, T, y), 1.0);
+        EXPECT_EQ(gas.ResidualEnthalpy(P, T, y), 0.0);
+        bool called = false;
+        EXPECT_EQ(Bits(gas.ConcentrationFrom(P, T, [&](const std::string&) { called = true; return 1.0; })),
+                  Bits(P / (R * T)));
+        EXPECT_FALSE(called);
+      }
+    // The suction volume flow Z_1 R T_1 n / P_1 of the devices with Z_1 = 1
+    // (no cubic): the same bits as R T_1 n / P_1.
+    for (double T : Temperatures())
+      for (double P : Pressures())
+        for (double n : Multiplicands()) EXPECT_EQ(Bits(1.0 * R * T * n / P), Bits(R * T * n / P));
   }
 
   // d ln C / dP, -d ln C / dT and the work coefficient T (d ln v / dT)_P

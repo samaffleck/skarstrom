@@ -1044,6 +1044,22 @@ namespace adsim {
     // interpolation of the log's face series does at a boundary face).
     const double Pf = 0.5 * (P[a] + P[b]);
     const double Tf = 0.5 * (T[a] + T[b]);
+    if (eos.real_gas) {
+      // A cubic: the face rule of the balances, C_f at the mean P, T and the
+      // normalised mean composition of the two cells.
+      const double Cf = eos.ConcentrationFrom(Pf, Tf, [&](const std::string& c) {
+        auto it = y.find(c);
+        if (it == y.end() || it->second == nullptr || it->second->size() != n) return 0.0;
+        return 0.5 * ((*it->second)[a] + (*it->second)[b]);
+      });
+      flux.total = sign_u * Cf;
+      for (const auto& [component, row] : y) {
+        if (row == nullptr || row->size() != n) continue;
+        const double yi = (u_face > 0.0) ? (*row)[a] : (*row)[b];
+        flux.component[component] = sign_u * yi * Cf;
+      }
+      return flux;
+    }
     flux.total = sign_u * (eos.liquid ? eos.Concentration(Pf, Tf) : Pf / (R * Tf));
     for (const auto& [component, row] : y) {
       if (row == nullptr || row->size() != n) continue;

@@ -115,6 +115,48 @@ $\phi$ the open frontal area and $k_s$ the layer's effective solid conductivity 
 
 The bed-to-wall exchange of a structured layer goes into the solid ($g = 0$): the gas reaches the column wall only through the channel walls ([Wall Energy Balance](wall-energy-balance.md)). LTE is allowed with a structured layer, but the solver warns, since it takes the exchange between the gas and the thin channel walls as instantaneous; LTNE is recommended.
 
+## Real gas (cubic equation of state)
+
+!!! note "New in 0.21"
+    The real-gas terms of the energy balances are new in 0.21 (`fluid.equation_of_state`, see [Equation of State](equation-of-state.md#real-gas-cubic-equation-of-state)).
+
+With a cubic equation of state the gas energy balance takes three more terms. Start from the gas energy per bed volume, $\epsilon_t U_g$ with $U_g = H_g - P$ (exact for any fluid) and $H_g = \sum_i c_i \bar h_i$, subtract $\bar h_i$ times the component balances, and use the Gibbs–Duhem relation
+
+$$
+\sum_i c_i\thinspace d\bar h_i = C\tilde c_p\thinspace dT + (1 - T\beta)\thinspace dP,\qquad \beta = \Big(\frac{\partial \ln \tilde v}{\partial T}\Big)_{P,y}
+$$
+
+For LTE this gives
+
+$$
+\begin{aligned}
+&\Big(\epsilon_t C\tilde c_p + \rho_b C_{p,s} + \sum_k\rho_{b,k}\sum_i C_{pa,i}q_{k,i}\Big)\frac{\partial T}{\partial t}
++ uC\tilde c_p\frac{\partial T}{\partial z} - \frac{\partial}{\partial z}\Big(\lambda\frac{\partial T}{\partial z}\Big) + \frac{4h_i}{d_i}(T - T_w) \\
+&\qquad - \epsilon_t\thinspace T\beta\thinspace\frac{\partial P}{\partial t} + u\thinspace(1 - T\beta)\thinspace\frac{\partial P}{\partial z}
+- \sum_k\rho_{b,k}\sum_i \Delta H^{\rm eff}_{k,i}\frac{\partial q_{k,i}}{\partial t} - Q_e - Q_r - a_xh_x(T_m - T) = 0
+\end{aligned}
+$$
+
+and the LTNE gas equation takes the same three changes:
+
+- **The gas heat capacity** $C\tilde c_p = C(\tilde c_{p0} + c_p^R) = \rho_g C_{p,g} + C c_p^R$, with the residual heat capacity $c_p^R$ of the cubic at the cell's $T$, $1/C$ and composition ([Gas heat capacity](equation-of-state.md#gas-heat-capacity)).
+- **The pressure work** $\epsilon_t T\beta\thinspace\partial P/\partial t$. $T\beta = 1$ for an ideal gas.
+- **The flow work** $u(1 - T\beta)\thinspace\partial P/\partial z$. It is the sum of the Joule–Thomson expansion term $-u T\beta\thinspace\partial P/\partial z$ and the frictional heating $+u\thinspace\partial P/\partial z$ (the drag power $-u\thinspace\partial P/\partial z > 0$ of the flow through the packing). For an ideal gas the two cancel exactly, which is why the ideal-gas balance has neither. For steady adiabatic flow through an inert bed the equation gives $dT/dP = \tilde v(T\beta - 1)/\tilde c_p = \mu_{JT}$, the Joule–Thomson coefficient: a throttled real gas cools. This is the temperature equation of Bird, Stewart & Lightfoot (*Transport Phenomena*, 2nd ed., eq. 11.2-5), with the viscous dissipation written for flow through a porous medium.
+
+The flow work is discretised with the face pressures of the cell, $\bar u(1 - T\beta)(P_e - P_w)$, as the convection is. The pressure of a real gas is an algebraic unknown ([Numerics](numerics.md#real-gas-pressure-explicit-residual-and-face-roots)), so the integrator does not control the error of its own $\dot P$. The pressure work therefore takes $\dot P$ from the equation of state and the time derivatives of the differential unknowns, $\dot P = (\partial P/\partial T)_{C,y}\dot T + (\partial P/\partial C)_{T,y}\dot C + \sum_j (\partial P/\partial y_j)_{T,C}\dot y_j$, which equals the true $\dot P$ wherever the EOS residual holds.
+
+**Heat of adsorption.** The heat released per mole adsorbed is $\bar h_i(T, P, y) - \tilde h_{a,i}$, the partial molar enthalpy of the gas less the molar enthalpy of the adsorbed phase. With $q_{st,p} = R T^2(\partial\ln p_i/\partial T)_q$ the isosteric heat of a partial-pressure isotherm,
+
+$$
+\bar h_i - \tilde h_{a,i} = q_{st,f} + \bar h_i^R = \bar Z_i\thinspace q_{st,p},\qquad \Delta H^{\rm eff} = \bar Z_i\thinspace q_{st}
+$$
+
+with $\bar Z_i = P\bar v_i/(RT)$ the partial molar compressibility. For a pure gas the second equality is exact: along an isostere $\ln f = \ln P + \ln\phi$, with $(\partial\ln\phi/\partial T)_P = -h^R/(RT^2)$ and $(\partial\ln\phi/\partial P)_T = (Z - 1)/P$. For a mixture it uses the partial molar compressibility. The isotherms of the engine are on the partial-pressure basis, so the engine releases $\bar Z_i q_{st}$, with $q_{st}$ the stored constant or the isotherm's isosteric heat **after** the [heat of adsorption convention](#heat-of-adsorption-convention). The conventions (`isosteric_rt`, `internal_energy`, ...) are ideal-gas definitions from the source papers; they are applied as they are. A calorimetric heat is already $\bar h_i - \tilde h_a$: store it divided by $\bar Z_i$ at the state of the measurement. For pure CO₂ (Peng–Robinson) on a Langmuir isotherm of the fugacity with $Q$ = 25 kJ/mol at 303 K and 2.5 bar, $q_{st,p}$ = 25 228.4 J/mol and $Z q_{st,p} = Q + h^R$ = 24 899.4 J/mol (`RealGasPhysics.HeatOfAdsorptionIsZTimesThePartialPressureHeat`).
+
+**Heat of reaction.** The gas species of a reaction enter and leave the gas with their real partial molar enthalpies, so the heat of reaction is $\Delta H_r^{ig}(T) + \sum_i\nu_i\bar h_i^R$ (the sum over the gas species; adsorbed species carry no departure). The reaction activities stay on the partial-pressure basis ([Reactions](reactions.md)).
+
+**Not changed.** The species dispersive fluxes carry no enthalpy, as for the ideal gas. The condensation terms (wall film and liquid hold-up) keep their ideal-gas vapour enthalpy and their partial-pressure driving force: an approximation with a real gas.
+
 ## Heat of adsorption convention
 
 The stored value is positive for exothermic adsorption; [Matching Another Model](model-conventions.md#heat-of-adsorption-sign) has a worked sign example. The value stored as `adsorbent[<id>].heat_of_adsorption[<component>]` is read according to the fluid's **heat of adsorption convention** (`fluid.heat_of_adsorption_convention`). The convention sets the heat released per mole adsorbed, $\Delta H_{k,i}^{\mathrm{eff}}$, that multiplies $\rho_{b,k}\thinspace \partial q_{k,i} / \partial t$ in the source term; $\Delta H_i$ below is the stored value of the adsorbent, positive for exothermic adsorption:
@@ -262,10 +304,10 @@ $$
 
 | Term | What it is |
 |---|---|
-| $H_{in}$, $H_{out}$ | Enthalpy that the endpoints carry into and out of the bed over the cycle, $\int \sum_c \dot n_c\,[h_c(T) - h_c(T_{ref})]\,dt$, at the stream-side temperature of each endpoint (the inlet temperature after any compressor; the bed-end temperature at an outlet), with the component flows that the mole balance uses and the gas heat capacity of the energy balance ([Equation of State](equation-of-state.md#gas-heat-capacity)) |
+| $H_{in}$, $H_{out}$ | Enthalpy that the endpoints carry into and out of the bed over the cycle, $\int \sum_c \dot n_c\,[h_c(T) - h_c(T_{ref})]\,dt$, at the stream-side temperature of each endpoint (the inlet temperature after any compressor; the bed-end temperature at an outlet), plus $\bar h_c^R$ at the endpoint's $T$, $P$ and composition with a cubic equation of state, with the component flows that the mole balance uses and the gas heat capacity of the energy balance ([Equation of State](equation-of-state.md#gas-heat-capacity)) |
 | $Q$ | Heat into the column: the step [energy sources](#energy-source-heating-cooling), the heating medium's [jacket](wall-energy-balance.md#heating-medium-jacket) and [internal exchanger](wall-energy-balance.md#internal-heat-exchanger), the surroundings through the wall's outer face, and conduction through the wall's two end faces (zero for the zero-flux end condition) |
-| $C$ | Conversions inside the column: the heat of adsorption released, $\sum_k \rho_{b,k} \sum_i \Delta H^{\mathrm{eff}}_{k,i}\,\partial q_{k,i}/\partial t$, and the heat of condensation released on the solid and on the wall (the model's own source terms, so the [convention](#heat-of-adsorption-convention) and the [heat mode](#heat-of-adsorption-from-the-isotherm) match), plus the sensible enthalpy that the moles carry when they leave the gas at its temperature and join the adsorbed phase or the liquid at theirs |
-| $\Delta E$ | Change over the cycle of the energy stored in the gas, $\epsilon_t (\sum_c c_c [h_c(T) - h_c(T_{ref})] - P)$; the solid, $\rho_b C_{p,s}(T_s - T_{ref})$; the adsorbed phase, $\sum_k \rho_{b,k} \sum_i q_{k,i} \int_{T_{ref}}^{T_s} C_{pa,i}\,dT$; the wall, $\rho_w C_{p,w}(T_w - T_{ref})$; and the liquid hold-up and wall film, $L \int_{T_{ref}}^{T} C_{p,L}\,dT$ |
+| $C$ | Conversions inside the column: the heat of adsorption released, $\sum_k \rho_{b,k} \sum_i \Delta H^{\mathrm{eff}}_{k,i}\,\partial q_{k,i}/\partial t$, and the heat of condensation released on the solid and on the wall (the model's own source terms, so the [convention](#heat-of-adsorption-convention) and the [heat mode](#heat-of-adsorption-from-the-isotherm) match), plus the sensible enthalpy that the moles carry when they leave the gas at its temperature (with $\bar h_i^R$ for a real gas) and join the adsorbed phase or the liquid at theirs |
+| $\Delta E$ | Change over the cycle of the energy stored in the gas, $\epsilon_t (\sum_c c_c [h_c(T) - h_c(T_{ref})] - P)$ (with a cubic equation of state $\epsilon_t (C\tilde h - P)$, $\tilde h = \sum_c y_c[h_c(T) - h_c(T_{ref})] + h^R$ and the real $C$); the solid, $\rho_b C_{p,s}(T_s - T_{ref})$; the adsorbed phase, $\sum_k \rho_{b,k} \sum_i q_{k,i} \int_{T_{ref}}^{T_s} C_{pa,i}\,dT$; the wall, $\rho_w C_{p,w}(T_w - T_{ref})$; and the liquid hold-up and wall film, $L \int_{T_{ref}}^{T} C_{p,L}\,dT$ |
 | $S$ | The scale: the gross endpoint enthalpy $\int \sum_c \lvert \dot n_c \rvert\,\lvert h_c - h_{c,ref}\rvert\,dt$, plus the gross heat (the magnitudes, cell by cell, of every heat and conversion term), plus $\lvert \Delta E \rvert$ |
 
 $T_{ref}$ is 298.15 K. Any fixed value gives the same closure once the moles close, because every term that depends on it is a multiple of a change of moles; the gross enthalpy in the scale does depend on it. The error is NaN when the scale is round-off (below $10^{-12}$ of the stored energy).

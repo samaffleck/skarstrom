@@ -1,6 +1,6 @@
 ## Overall Mass Balance
 
-The overall mass balance ensures mass conservation throughout the packed bed. It is the mole balance of the gas divided by the concentration $C = P/(RT)$:
+The overall mass balance ensures mass conservation throughout the packed bed. It is the mole balance of the gas divided by the concentration $C = P/(RT)$ (for an ideal gas; a cubic equation of state uses the form [below](#real-gas-cubic-equation-of-state)):
 
 $$
 \epsilon_t\left(\frac{1}{P}\frac{\partial P}{\partial t} - \frac{1}{T}\frac{\partial T}{\partial t}\right) + \frac{T}{P}\frac{\partial}{\partial z}\left(\frac{u P}{T}\right) + \frac{RT}{P}\left[\sum_{k}\rho_{b,k}\sum_{i=1}^{N}\frac{\partial q_{i,k}}{\partial t} - \sum_{i=1}^{N} S_i\right] = 0
@@ -59,6 +59,37 @@ Multiplied by $C$, it is $\epsilon_t\,\partial (C y_i)/\partial t + \partial(u C
 | $R$           | Ideal gas constant                        | J mol⁻¹ K⁻¹ |
 
 The solver carries a component balance for **every** component, in addition to the overall balance. It does not impose $\sum_i y_i = 1$: the sum follows from the balances, to within the solver tolerance (see [Numerics](numerics.md#advection-schemes)).
+
+### Real gas: cubic equation of state
+
+!!! note "New in 0.21"
+    The real-gas form of the balances is new in 0.21 (`fluid.equation_of_state`, see [Equation of state](equation-of-state.md#real-gas-cubic-equation-of-state)).
+
+The **conservative** forms above are the model for any equation of state:
+
+$$
+\epsilon_t\frac{\partial C}{\partial t} + \frac{\partial (uC)}{\partial z} + \sum_k\rho_{b,k}\sum_i\frac{\partial q_{i,k}}{\partial t} = \sum_i S_i
+$$
+
+$$
+\epsilon_t\frac{\partial (Cy_i)}{\partial t} + \frac{\partial (uCy_i)}{\partial z} - \frac{\partial}{\partial z}\Big(\epsilon_b D_{ax} C\frac{\partial y_i}{\partial z}\Big) + \sum_k\rho_{b,k}\frac{\partial q_{i,k}}{\partial t} = S_i
+$$
+
+The forms the solver **evaluates** depend on the equation of state:
+
+| | Ideal gas | Cubic (Peng–Robinson, Soave–Redlich–Kwong) |
+|---|---|---|
+| Unknowns of the gas | $P$ (differential), $T$, $y_i$; $C = P/(RT)$ is derived | $C$ (differential), $P$ (algebraic), $T$, $y_i$ |
+| Concentration row | none (or $C - P/(RT)$) | $\big(P^{EOS}(T, 1/C, \hat y) - P\big)/(RT)$ |
+| Overall accumulation over $C$ | $\epsilon_t(\dot P/P - \dot T/T)$ | $\epsilon_t\thinspace\dot C/C$ |
+| Component accumulation over $C$ | $\epsilon_t(\dot y_i + y_i\dot P/P - y_i\dot T/T)$ | $\epsilon_t(\dot y_i + y_i\dot C/C)$ |
+| Face concentration $C_f$ | $P_f/(R T_f)$ | $C^{EOS}(P_f, T_f, \hat{\bar y}_f)$, the vapour root |
+
+The two are the same balance: once $C = P/(RT)$, $\dot C/C = \dot P/P - \dot T/T$. For a cubic, $C$ also depends on the composition, and the expansion would need $\partial\ln C/\partial y_j$ of every component. Dividing the conservative form by the unknown $C$ and using its own time derivative is exact for any equation of state and needs no derivative of $C$ at all. The residual of the concentration row is explicit in $C$ (no cubic root in a cell). $\hat y = y/\sum_j y_j$: the solver does not impose $\sum y = 1$, so the mixing rules take the normalised mole fractions.
+
+**Face rule.** Each face takes one concentration, $C_f = C^{EOS}(P_f, T_f, \hat{\bar y}_f)$, with $P_f$ and $T_f$ the means of the two cells (as for the ideal gas) and $\hat{\bar y}_f$ the normalised mean of the two cells' mole fractions. The same $C_f$ is in the overall convective flux $u_f C_f$, in every component's convective flux $u_f y_{i,f} C_f$ (with the reconstructed $y_{i,f}$ of the advection scheme) and in the dispersive flux $\epsilon_b D_{ax} C_f\thinspace\Delta y_i/h$. The component fluxes then still add up to the overall flux, and $\sum y$ is carried as for the ideal gas. $C_f$ is the vapour root of the cubic in closed form (the largest real root; see [Numerics](numerics.md#real-gas-pressure-explicit-residual-and-face-roots)).
+
+The momentum balance does not change: the gas density $\rho = \sum_i c_i M_i$ already uses the unknown $C$.
 
 **Void regions.** A [void region](getting-started.md) is one well-mixed cell with $\epsilon_t = \epsilon_b = 1$, no adsorbent and no reactions. Its dispersion coefficient is zero, so no dispersive flux crosses the faces of a void cell: gas moves between a void and the bed by convection only.
 

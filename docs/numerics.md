@@ -106,6 +106,23 @@ After discretisation the model is a differential-algebraic system $F(t, \mathbf{
 
 **Differential and algebraic unknowns.** IDA is told which unknowns are algebraic (pressure, the face velocities and every ghost-cell value, which only appear through boundary conditions) and which are differential. This is what `IDACalcIC` needs.
 
+### Real gas: pressure-explicit residual and face roots
+
+!!! note "New in 0.21"
+    With a cubic equation of state (`fluid.equation_of_state`), new in 0.21.
+
+With a cubic, the gas concentration $C$ is a differential unknown in every cell, and the pressure $P$ is algebraic (the overall balance carries $\dot C/C$, not $\dot P$; see [Mass balance](mass-balance.md#real-gas-cubic-equation-of-state)). The `derived_concentration_` and `pressure_differential_` switches of `IDASettings` do not apply. The residual of the concentration row is
+
+$$
+r_C = \frac{P^{EOS}(T, 1/C, \hat y) - P}{R T}
+$$
+
+Because the pressure is algebraic, the integrator leaves it out of its error test (`suppress_alg_`), and the energy balance takes $\partial P/\partial t$ from the chain rule of the EOS instead of IDA's $\dot P$ ([Energy balance](energy-balance.md#real-gas-cubic-equation-of-state)). The residual is explicit in $C$: a cell needs no root of the cubic, and the Jacobian of $r_C$ is smooth through the whole vapour branch. Over $RT$ it is in mol m⁻³, the unit of $C$, and with $\Omega_a = \Omega_b = 0$ it is $C - P/(RT)$. `IDACalcIC` holds $C$, $T$ and $y$ and solves $P$ from it. A ghost cell's state is the boundary condition's mirror construct (its temperature $2T_{in} - T_1$ is below 0 K for a cold feed into a hot bed), and no balance reads its concentration, so a ghost cell takes the concentration of its boundary face, $C_g = C_f$.
+
+The face concentration $C_f$ of the fluxes is the vapour root of the cubic at the face state: the largest real root $Z$ with $Z > B$, from Cardano's formula (one real root) or the trigonometric form (three), each polished by Newton steps. The root is never chosen by minimum Gibbs energy, which would jump to the liquid root at saturation and make the residual discontinuous. A state where the liquid root has the lower Gibbs energy is a metastable vapour; the run-health check SUPERSATURATION reports it, and a state with no vapour root.
+
+The cell quantities of the real gas ($P^{EOS}$, $T\beta$, $c_p^R$, $h^R$, $\bar Z_i$, $\bar h_i^R$) and the face concentrations are computed once per residual evaluation from the unknowns, before the residuals (`UpdateRealGasFields`).
+
 **Consistent initial conditions.** The initial conditions you enter set the differential unknowns but rarely satisfy the algebraic equations (the boundary conditions, the momentum balance, the ideal gas law). Before the first step, `IDACalcIC` in `IDA_YA_YDP_INIT` mode solves for the algebraic unknowns and the time derivatives of the differential ones so that $F = 0$ holds, and the corrected state is what gets logged at $t = 0$. If it fails, the run stops with *Initial condition calculation failed*, which almost always means the initial conditions are far from what the first step imposes (see [Running the Solver](solver-settings.md#troubleshooting-convergence)).
 
 **Steps of a cycle.** Each cycle step sets IDA's stop time to the end of the step and integrates to it one internal step at a time (`IDA_ONE_STEP`), so a step boundary is never stepped over. The new step's boundary conditions take effect when the step starts. Results are written at up to **200 points per step** (`max_log_points_per_step_`), evenly spaced in time and filled in from IDA's interpolating polynomial, plus the first and last point of every step; the boundary flows that feed the KPIs are logged at every accepted step. Only the last **Max cycles to keep** cycles (default 1) are retained for plotting.

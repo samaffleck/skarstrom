@@ -161,6 +161,15 @@ or ambient temperature for the wall measure; the pressure of the step. What to d
   keeps the wall above the dew point;
 - if it fires only briefly ahead of a front, a finer grid tells whether the overshoot is numerical.
 
+#### A gas past the vapour branch of a cubic
+
+*New in 0.21.* With a [cubic equation of state](equation-of-state.md#real-gas-cubic-equation-of-state), the balances keep the vapour root of the cubic and model no liquid phase. The check also looks, at every logged time and cell of the cycle, at the cubic itself at the cell's $T$, $P$ and composition (`CubicEOS::MetastableVapourCheck`):
+
+- **a metastable vapour**: the cubic has three real roots and its liquid root has the lower Gibbs energy, so the mixture would condense. The value is $(G_\text{vap} - G_\text{liq})/(nRT) > 0$, the largest over the cycle;
+- **no vapour root**: the state has left the mechanically stable ($\partial P/\partial v < 0$) vapour branch. The value is $+\infty$.
+
+The threshold is 0. The message names the cell and its height, the step and the time in the step. What to do: lower the pressure, raise the temperature, or lower the content of the condensable components. This test needs no saturation curve, so it also covers components without one and mixtures near their dew point.
+
 #### Components that condense
 
 !!! note "New in 0.19"

@@ -38,9 +38,18 @@
 // The caller keeps the DenomFloor guards (constants.h) on the P and T it
 // passes in, as before.
 //
-// CubicEOS (at the end of this file) is the general cubic equation of state
-// (Peng-Robinson, Soave-Redlich-Kwong). It is self-contained: the balances
-// do not use it yet, and it is not one of the FluidEquationOfState choices.
+// CubicEOS (further down) is the general cubic equation of state
+// (Peng-Robinson, Soave-Redlich-Kwong). A gas deck selects it with
+// fluid.equation_of_state; FluidEquationOfState then carries it
+// (real_gas), and WithEquationOfState dispatches to RealGasEOS. The
+// real-gas instantiation of each residual is a separate branch
+// (`if constexpr (EOS::kRealGas)`): the terms that are zero for an ideal gas
+// (the flow work, the residual heat capacity, the partial molar
+// compressibility of the heat of adsorption) live only there, so the
+// ideal-gas instantiation is the arithmetic of IdealGasEOS, bit for bit.
+// The per-cell and per-face quantities of a real gas need the composition,
+// so the residuals read them from RealGasFields, which the solver fills once
+// per residual evaluation (UpdateRealGasFields).
 
 #include "adsim/math/constants.h"
 
@@ -48,12 +57,15 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace adsim {
 
   // The ideal-gas law, C = P / (R T).
   struct IdealGasEOS {
+    static constexpr bool kRealGas = false;
     static constexpr double R = constants::kIdealGasConstant;  // [J/(mol K)]
 
     // Total molar concentration C(T, P) [mol/m3].
@@ -119,6 +131,7 @@ namespace adsim {
   // so the functions are members. The residual functions are templates on the
   // EOS (adsorbent_equations.cpp), so the gas path calls IdealGasEOS directly.
   struct WeaklyCompressibleLiquidEOS {
+    static constexpr bool kRealGas = false;
     double v0 = 1.8068e-5;  // [m3/mol] molar volume at (T0, P0)
     double T0 = 298.15;     // [K]
     double P0 = 1.0e5;      // [Pa]
@@ -163,31 +176,6 @@ namespace adsim {
       return FaceRatio(Pc, Tc, Pf, Tf) * J_f / h;
     }
   };
-
-  // The EOS of a run, for the code outside the residual's cell loops (the
-  // boundary conditions, the initial state, the KPIs): one branch per call.
-  // The hot loops dispatch once per residual function instead (WithEquationOfState).
-  struct FluidEquationOfState {
-    bool liquid = false;
-    WeaklyCompressibleLiquidEOS liquid_eos{};
-
-    double Concentration(double P, double T) const {
-      return liquid ? liquid_eos.Concentration(P, T) : IdealGasEOS::Concentration(P, T);
-    }
-    double ConcentrationOf(double P, double T, double y) const {
-      return liquid ? liquid_eos.ConcentrationOf(P, T, y) : IdealGasEOS::ConcentrationOf(P, T, y);
-    }
-  };
-
-  // Calls f with the EOS object of `eos`: an IdealGasEOS (static functions,
-  // the gas arithmetic unchanged) or the fluid's WeaklyCompressibleLiquidEOS.
-  // f is a generic lambda or a function template, so each EOS has its own
-  // instantiation and the cell loops have no branch.
-  template <class F>
-  inline decltype(auto) WithEquationOfState(const FluidEquationOfState& eos, F&& f) {
-    if (eos.liquid) return f(eos.liquid_eos);
-    return f(IdealGasEOS{});
-  }
 
   // The engine's gas EOS, used where a fluid cannot be liquid (condensation).
   using EquationOfState = IdealGasEOS;
@@ -626,5 +614,160 @@ namespace adsim {
       return z;
     }
   };
+
+  // ---------------------------------------------------------------------------
+  // A real gas in the balances.
+  // ---------------------------------------------------------------------------
+
+  // The per-cell and per-face quantities of a real gas, filled once per
+  // residual evaluation from the unknowns (UpdateRealGasFields) and read by
+  // the residuals, the logs and the closures. Cell i has the mixture of its
+  // normalised mole fractions y^_i = y_i / sum_j y_j (the solver does not
+  // impose sum y = 1), at T_i and v_i = 1 / C_i with C_i the unknown
+  // concentration (so P^EOS equals P_i once the EOS residual converges).
+  // Face n lies between cells n and n + 1.
+  struct RealGasFields {
+    // C_f = C^EOS(P_f, T_f, y^_f) on the vapour root [mol/m3], with P_f and
+    // T_f the means of the two cells and y^_f their normalised mean: the one
+    // face concentration of the overall, component and dispersive fluxes.
+    std::vector<double> face_concentration;
+    // Per cell: T beta = T (d ln v / dT)_{P,y} [-], the residual isobaric
+    // heat capacity c_p^R [J/(mol K)], the residual enthalpy h^R [J/mol],
+    // the compressibility factor Z = P^EOS v / (R T) [-], and the pressure of
+    // the EOS at the cell state, P^EOS(T, v, y^) [Pa].
+    std::vector<double> T_beta, cp_R, h_R, Z, P_eos;
+    // Per cell: the derivatives of P^EOS(T, C, y) at fixed others, (dP/dT)_{C,y}
+    // [Pa/K] and (dP/dC)_{T,y} [Pa m3/mol], and per component and cell
+    // (dP/dy_j)_{T,C} [Pa] (through y^ = y / sum y). The energy balance's
+    // pressure work takes dP/dt = P_T dT/dt + P_C dC/dt + sum_j P_yj dy_j/dt
+    // from them: the pressure of a real gas is algebraic, so the integrator
+    // does not control the error of its own dP/dt, and the derivatives of the
+    // differential unknowns T, C and y are the accurate ones.
+    std::vector<double> dPdT, dPdC;
+    std::vector<std::vector<double>> dPdy;
+    // Per component (in the fluid's order) and cell: the partial molar
+    // compressibility Z_bar_i = P v_bar_i / (R T) and the partial molar
+    // residual enthalpy h_bar_i^R [J/mol].
+    std::vector<std::vector<double>> Z_bar, h_bar_R;
+  };
+
+  // The real-gas instantiation of the residual templates (kRealGas). Its
+  // cell and face quantities depend on the composition and come from
+  // RealGasFields; the object itself gives only what the isotherms read.
+  struct RealGasEOS {
+    static constexpr bool kRealGas = true;
+    static constexpr double R = constants::kIdealGasConstant;  // [J/(mol K)]
+    const CubicEOS* cubic = nullptr;
+
+    // The concentration of a component as the concentration isotherms read
+    // it: p_i / (R T) with the partial pressure p_i = y_i P. The isotherms
+    // stay on the partial-pressure basis with a real gas (the meaning of a
+    // library fit does not change), so this is the ideal-gas expression on
+    // purpose, not y_i C.
+    static inline double ConcentrationOf(double P, double T, double y) { return P * y / (R * T); }
+  };
+
+  // The normalised mole fractions y^_i = y_i / sum_j y_j of y[0..n), into
+  // out[0..n). A non-positive sum leaves y as it is.
+  inline void NormaliseMoleFractions(const double* y, std::size_t n, double* out) {
+    double sum = 0.0;
+    for (std::size_t i = 0; i < n; ++i) sum += y[i];
+    const double inv = sum > 0.0 ? 1.0 / sum : 1.0;
+    for (std::size_t i = 0; i < n; ++i) out[i] = y[i] * inv;
+  }
+
+  // The EOS of a run, for the code outside the residual's cell loops (the
+  // boundary conditions, the initial state, the KPIs): one branch per call.
+  // The hot loops dispatch once per residual function instead (WithEquationOfState).
+  //
+  // The functions without a composition (Concentration(P, T),
+  // ConcentrationOf(P, T, y)) are those of the ideal gas or the liquid; a
+  // real gas needs the composition, so its callers use the overloads that
+  // take the mole fractions y[0..n) in the order of the fluid's components
+  // (normalised here).
+  struct FluidEquationOfState {
+    bool liquid = false;
+    WeaklyCompressibleLiquidEOS liquid_eos{};
+    // A cubic equation of state (fluid.equation_of_state), gas only.
+    bool real_gas = false;
+    CubicEOS cubic{};
+    // The components of the cubic, in its index order (the fluid's order).
+    std::vector<std::string> components{};
+
+    double Concentration(double P, double T) const {
+      return liquid ? liquid_eos.Concentration(P, T) : IdealGasEOS::Concentration(P, T);
+    }
+    double ConcentrationOf(double P, double T, double y) const {
+      return liquid ? liquid_eos.ConcentrationOf(P, T, y) : IdealGasEOS::ConcentrationOf(P, T, y);
+    }
+
+    // Total concentration [mol/m3] at (P, T) and the mole fractions y (the
+    // vapour root of the cubic; the two-argument value otherwise).
+    // A non-positive P (a ghost cell's mirror pressure near vacuum, a
+    // transient iterate) takes the ideal-gas continuation P / (R T), the
+    // cubic's own P -> 0 limit.
+    double Concentration(double P, double T, const double* y) const {
+      if (!real_gas || !(P > 0.0)) return Concentration(P, T);
+      return P / (CompressibilityFactor(P, T, y) * IdealGasEOS::R * T);
+    }
+    // c_i = y_i C [mol/m3] at (P, T, y), for the component of mole fraction y_i.
+    double ConcentrationOf(double P, double T, double y_i, const double* y) const {
+      if (!real_gas) return ConcentrationOf(P, T, y_i);
+      return y_i * Concentration(P, T, y);
+    }
+    // The compressibility factor Z = P / (C R T) of the vapour root [-]
+    // (1 without a cubic; NaN where the cubic has no vapour root).
+    double CompressibilityFactor(double P, double T, const double* y) const {
+      if (!real_gas || !(P > 0.0)) return 1.0;
+      std::array<double, CubicEOS::kMaxComponents> y_hat{};
+      NormaliseMoleFractions(y, cubic.n, y_hat.data());
+      return cubic.CompressibilityFactor(T, P, cubic.Mix(T, y_hat.data()));
+    }
+    // Concentration(P, T, y) with y_k = y_of(components[k]) (the
+    // two-argument value without a cubic, and y_of is not called).
+    template <class F>
+    double ConcentrationFrom(double P, double T, F&& y_of) const {
+      if (!real_gas) return Concentration(P, T);
+      std::array<double, CubicEOS::kMaxComponents> y{};
+      for (std::size_t k = 0; k < components.size() && k < y.size(); ++k) y[k] = y_of(components[k]);
+      return Concentration(P, T, y.data());
+    }
+    // The partial molar residual enthalpies h_bar_k^R(T, P, y) [J/mol] of the
+    // components, y_k = y_of(components[k]), into out[0..n) on the vapour
+    // root; false (out untouched) without a cubic or a vapour root.
+    template <class F>
+    bool PartialResidualEnthalpies(double P, double T, F&& y_of, double* out) const {
+      if (!real_gas) return false;
+      std::array<double, CubicEOS::kMaxComponents> y{}, y_hat{};
+      for (std::size_t k = 0; k < components.size() && k < y.size(); ++k) y[k] = y_of(components[k]);
+      NormaliseMoleFractions(y.data(), cubic.n, y_hat.data());
+      const CubicMixture m = cubic.Mix(T, y_hat.data());
+      const double Z = cubic.CompressibilityFactor(T, P, m);
+      if (!std::isfinite(Z)) return false;
+      cubic.PartialMolarResidualEnthalpies(T, P, Z, m, out);
+      return true;
+    }
+    // The residual molar enthalpy h^R(T, P, y) [J/mol] on the vapour root
+    // (0 without a cubic).
+    double ResidualEnthalpy(double P, double T, const double* y) const {
+      if (!real_gas) return 0.0;
+      std::array<double, CubicEOS::kMaxComponents> y_hat{};
+      NormaliseMoleFractions(y, cubic.n, y_hat.data());
+      const CubicMixture m = cubic.Mix(T, y_hat.data());
+      const double Z = cubic.CompressibilityFactor(T, P, m);
+      return cubic.Properties(T, Z * IdealGasEOS::R * T / P, m).h_R;
+    }
+  };
+
+  // Calls f with the EOS object of `eos`: an IdealGasEOS (static functions,
+  // the gas arithmetic unchanged), the fluid's WeaklyCompressibleLiquidEOS,
+  // or a RealGasEOS. f is a generic lambda or a function template, so each
+  // EOS has its own instantiation and the cell loops have no branch.
+  template <class F>
+  inline decltype(auto) WithEquationOfState(const FluidEquationOfState& eos, F&& f) {
+    if (eos.liquid) return f(eos.liquid_eos);
+    if (eos.real_gas) return f(RealGasEOS{&eos.cubic});
+    return f(IdealGasEOS{});
+  }
 
 } // namespace adsim

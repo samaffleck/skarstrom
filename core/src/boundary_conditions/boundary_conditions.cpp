@@ -128,6 +128,7 @@ namespace adsim {
     step_time_cached_ = step_time;
     isothermal_temperature_ = state.IsothermalTemperature();
     if (pump_) pump_->BindRun(state.equation_of_state, direction_ == BoundaryDirection::INLET);
+    if (pump_) pump_->BindGas(state.equation_of_state);
   }
 
   void PressureBoundaryCondition::Apply(Equations& state, double time) {
@@ -370,6 +371,12 @@ namespace adsim {
 
     double power = 0.0;
     if (pump_->use_pump_) {
+      // A real gas: the suction gas is the source stream (inlet) or the bed
+      // end (outlet), with the logged composition.
+      state.SetPumpSuction(*pump_, [&](const std::string& c) {
+        auto it = mole_fraction.find(c);
+        return it == mole_fraction.end() ? 0.0 : it->second;
+      });
       power = pump_->CalculatePower(pressure, molar_flow, suction_temperature);
     }
 
@@ -455,8 +462,7 @@ namespace adsim {
       P[i] = Pg;
       const double F = GetTotalMolarFlow(state, time);
       P[i] = P_ghost_saved;
-      const double Cf = state.IsLiquid() ? state.equation_of_state.Concentration(0.5 * (Pg + P1), Tc)
-                                         : 0.5 * (Pg + P1) / (R * Tc);
+      const double Cf = state.FaceConcentration(static_cast<size_t>(ui), 0.5 * (Pg + P1), Tc);
       return Cf * A_c * v - F;
     };
 
@@ -552,7 +558,7 @@ namespace adsim {
     double P_interior = P[interior_idx];
     double T_interior = T[interior_idx];
     
-    double Cf = state.IsLiquid() ? state.equation_of_state.Concentration(P_face, T_face) : P_face / (R * T_face);
+    double Cf = state.FaceConcentration(static_cast<size_t>(ui), P_face, T_face);
     double molar_flow_face = 0.0;
     bool face_imposed = false;
     const double beta_i = state.domain_vectors.inertial_coefficient[i];

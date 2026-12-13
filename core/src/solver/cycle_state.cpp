@@ -546,6 +546,9 @@ namespace adsim {
             cell_values[c] = T2[c];
             Write(*t_to, cell_values, out.y);
           }
+          // The ideal-gas pressure of the remapped cell. With a cubic EOS the
+          // pressure is algebraic: the consistent initial condition of the
+          // warm start solves it from C, T and y (the EOS residual).
           cell_values[c] = sum * R * T2[c];
           Write(*p_to, cell_values, out.y);
           if (c_to) {

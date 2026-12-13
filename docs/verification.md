@@ -95,7 +95,16 @@ This complements the existing coverage rather than duplicating it:
 | `test_conservative_face_fluxes.cpp` | Dispersive and conductive face fluxes are single valued across a layer interface (cell width and voidage jump): exact cancellation in every balance, species and energy closure of a closed two-layer column |
 | `test_extended_langmuir_freundlich.cpp` | Extended Langmuir-Freundlich (toPSAil form): competitive loadings, pure and IAST forms, trace components against the closed form down to y = 1e-5 |
 | `test_valve_bed_pressure.cpp` | Valve law read at the bed-end face or the end cell (`settings.valve_bed_pressure`), unconnected and connected |
+| `test_real_gas.cpp` | A cubic equation of state (Peng–Robinson) against thermodynamics evaluated in the test: a closed adiabatic CO₂ bed heated at 20 bar conserves the real-gas energy; an open adiabatic bed closes its energy balance with $h^{ig} + h^R$ at the ends, better on the finer grid; adiabatic filling to 20 bar against a 0-D real-gas balance; steady throttling through an inert bed against $\int \mu_{JT}\thinspace dP$ (and no temperature change for the ideal gas); $Z q_{st,p} = q_{st,f} + h^R$ for a pure gas; the departure from the ideal gas halves with the pressure; the cycle mole balance of Casas 2012 at 15 bar closes *(new in 0.21)* |
 | `test_competitive_sips_trace_loading.cpp` | Competitive Sips kinds (extended_sips_2, arrhenius_sips) and extended_langmuir_freundlich: trace-component loadings against the published isotherms down to y = 1e-5, the documented continuation below, single-component and competitive paths agreeing, a trace front's first moment |
+
+### Real gas: `test_real_gas.cpp` and `test_real_gas_equivalence.cpp`
+
+*New in 0.21.* The [cubic equation of state](equation-of-state.md#real-gas-cubic-equation-of-state) is verified in three ways.
+
+- **Structural equivalence** (`RealGasEquivalence`, `test_real_gas_equivalence.cpp`): a cubic with $\Omega_a = \Omega_b = 0$ is the ideal gas exactly, but it runs through every real-gas branch (the concentration as a differential unknown with the pressure-explicit residual, the $\dot C/C$ accumulation, the face rule, the real-gas energy terms, $Z_1$ of the devices, the closures). Its KPIs and end profiles equal the ideal-gas run's to $2\times10^{-5}$ relative (`reltol` $10^{-9}$, 10 cells per layer): three decks in the fast tier, every example deck in the slow tier (`RealGasEquivalenceDecks.*`).
+- **Physics** (`RealGasPhysics`, `test_real_gas.cpp`): see the table above. Each reference is computed in the test from `CubicEOS` and the fluid's ideal-gas enthalpy, not from the engine's residuals.
+- **Ideal-gas decks unchanged**: an ideal-gas deck runs the ideal-gas instantiation of every residual, whose arithmetic is unchanged (`test_eos_gas_bitwise.cpp`), and saves no equation-of-state block, so the example decks and the validation tables do not change.
 
 ### `test_energy_balance.cpp`
 

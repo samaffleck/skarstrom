@@ -200,6 +200,75 @@ namespace adsim {
       }
     }
 
+    // SUPERSATURATION with a cubic EOS: the gas past the vapour branch of the
+    // cubic. The balances keep the vapour root (CubicEOS: the largest real
+    // root, never the minimum-Gibbs one), so a cell whose liquid root has the
+    // lower Gibbs energy holds a metastable vapour (value: g_vapour -
+    // g_liquid = (G_vap - G_liq) / (n R T) > 0), and one with no vapour root
+    // has left the mechanically stable branch (value: +inf).
+    struct RealGasPhasePeak {
+      double value = std::numeric_limits<double>::quiet_NaN();
+      int step = -1;
+      int cell = -1;
+      double time = 0.0;         // [s] since the step start
+      double temperature = 0.0;  // [K]
+      double pressure = 0.0;     // [Pa]
+    };
+
+    void RealGasPhase(const EquationLog& log, int cycle, RealGasPhasePeak& out) {
+      const FluidEquationOfState& eos = log.GetEquationOfState();
+      if (!eos.real_gas) return;
+      const auto& sim_log = log.GetSimulationLog();
+      const auto it = sim_log.find(cycle);
+      if (it == sim_log.end()) return;
+      const auto& dom = log.GetDomain();
+      std::vector<int> cells = dom.bed_cell_indices;
+      if (dom.bottom_void_cell_index > 0) cells.push_back(dom.bottom_void_cell_index);
+      if (dom.top_void_cell_index > 0) cells.push_back(dom.top_void_cell_index);
+      const size_t nc = eos.components.size();
+      for (const auto& [step, entry] : it->second) {
+        const auto P = entry.variables.find(VariableType::PRESSURE);
+        const auto Tg = entry.variables.find(VariableType::TEMPERATURE);
+        if (P == entry.variables.end() || Tg == entry.variables.end()) continue;
+        std::vector<const std::vector<Var1D>*> Y(nc, nullptr);
+        bool complete = true;
+        for (size_t k = 0; k < nc; ++k) {
+          const auto ci = entry.component_variables.find(eos.components[k]);
+          if (ci == entry.component_variables.end()) { complete = false; break; }
+          const auto yi = ci->second.find(ComponentVariableType::MOLE_FRACTION);
+          if (yi == ci->second.end()) { complete = false; break; }
+          Y[k] = &yi->second.values;
+        }
+        if (!complete) continue;
+        const auto& times = entry.step_data.times;
+        const size_t rows = std::min(P->second.values.size(), Tg->second.values.size());
+        std::array<double, CubicEOS::kMaxComponents> y{}, y_hat{};
+        for (size_t r = 0; r < rows; ++r) {
+          const auto& p = P->second.values[r];
+          const auto& T = Tg->second.values[r];
+          const double t = r < times.size() ? times[r] - times.front() : 0.0;
+          for (int i : cells) {
+            if (i < 0 || i >= static_cast<int>(p.size()) || i >= static_cast<int>(T.size()) || !(T[i] > 0.0)
+                || !(p[i] > 0.0))
+              continue;
+            bool row_ok = true;
+            for (size_t k = 0; k < nc; ++k) {
+              if (r >= Y[k]->size() || i >= static_cast<int>((*Y[k])[r].size())) { row_ok = false; break; }
+              y[k] = (*Y[k])[r][i];
+            }
+            if (!row_ok) continue;
+            NormaliseMoleFractions(y.data(), nc, y_hat.data());
+            const CubicPhaseCheck pc = eos.cubic.MetastableVapourCheck(T[i], p[i], eos.cubic.Mix(T[i], y_hat.data()));
+            double v = std::numeric_limits<double>::quiet_NaN();
+            if (std::isnan(pc.Z_vapour)) v = std::numeric_limits<double>::infinity();
+            else if (pc.metastable) v = pc.g_vapour - pc.g_liquid;
+            if (std::isnan(v) || (!std::isnan(out.value) && v <= out.value)) continue;
+            out = {v, step, i, t, T[i], p[i]};
+          }
+        }
+      }
+    }
+
     // LIQUID_HOLDUP: the largest value of one measure over one cycle, and where.
     struct HoldupPeak {
       double value = std::numeric_limits<double>::quiet_NaN();
@@ -391,8 +460,11 @@ namespace adsim {
       m.mass_balance_error.push_back(CycleMassBalanceError(eq_log, b_log, cycle, c));
     }
     SaturationPeaks sat;
-    if (Enabled(data.settings.warnings_, RunHealthCheck::Supersaturation))
+    RealGasPhasePeak real_gas_phase;
+    if (Enabled(data.settings.warnings_, RunHealthCheck::Supersaturation)) {
       Supersaturation(data, eq_log, cycle, sat);
+      RealGasPhase(eq_log, cycle, real_gas_phase);
+    }
     m.supersaturation_gas = sat.gas.value;
     m.supersaturation_wall = sat.wall.value;
     m.supersaturation_step_end = sat.step_end.value;
@@ -600,6 +672,44 @@ namespace adsim {
           << " times its saturation pressure (" << Num(peak.partial_pressure) << " Pa at "
           << Num(peak.temperature, 5) << " K) in " << where << ", more than " << Num(w.threshold)
           << " although its condensation is modelled. " << w.hint;
+      w.message = msg.str();
+      Offer(std::move(w));
+    }
+
+    // (d'') A cubic EOS: the gas past its vapour branch (a metastable vapour,
+    // or no vapour root).
+    if (real_gas_phase.value > 0.0) {
+      const RealGasPhasePeak& peak = real_gas_phase;
+      const bool no_root = std::isinf(peak.value);
+      RunHealthWarning w;
+      w.check = RunHealthCheck::Supersaturation;
+      w.value = peak.value;
+      w.threshold = 0.0;
+      w.cycle = cycle;
+      w.step = peak.step;
+      w.step_name = StepName(data, w.step);
+      const double z = CellHeight(data, peak.cell);
+      const std::string where = "cell " + std::to_string(peak.cell)
+                                + (std::isfinite(z) ? " (z = " + Num(z) + " m)" : std::string{});
+      w.suspects = { "the pressure and temperature of step \"" + w.step_name + "\" (" + Num(peak.pressure)
+                         + " Pa, " + Num(peak.temperature) + " K at " + where + ")",
+                     "the content of the condensable components of the feed and of initial.y",
+                     "the model's range: the equation of state keeps the vapour root, and no liquid phase is "
+                     "modelled" };
+      w.hint = no_root
+        ? "The cubic equation of state has no vapour root at this state: the gas has left the mechanically stable "
+          "(dP/dv < 0) vapour branch, so results after this point are not physical. Lower the pressure or raise "
+          "the temperature; see docs/run-health.md."
+        : "The gas is a metastable vapour of the cubic equation of state: at this state its liquid root has the "
+          "lower Gibbs energy, so the mixture would condense. The balances keep the vapour root, so results after "
+          "this point are not physical. Lower the pressure, raise the temperature, or lower the content of the "
+          "condensable components; see docs/run-health.md.";
+      std::ostringstream msg;
+      msg << "Warning: the gas " << (no_root ? "has no vapour root of the equation of state"
+                                             : "is a metastable vapour of the equation of state (G_vap - G_liq = "
+                                                 + Num(peak.value) + " R T per mole)")
+          << " in " << where << ", step \"" << w.step_name << "\" of cycle " << cycle + 1
+          << ", t = " << Num(peak.time, 4) << " s. " << w.hint;
       w.message = msg.str();
       Offer(std::move(w));
     }

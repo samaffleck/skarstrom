@@ -61,6 +61,8 @@ $$
 
 with $P_g$, $T_g$ the ghost cell's and $P_1$, $T_1$ the end cell's values. So a velocity or a volumetric flow is at the actual pressure of the bed end and the face temperature (the inlet temperature while gas flows in), not at standard conditions. $M_g = \sum_i y_{i,g} M_i$ is the molar mass of the ghost cell, which holds the inlet composition while gas flows in. The sign of a *None* stream's flow is set by its direction: it always flows into the bed at an inlet and out of it at an outlet, whatever the sign of the entered value.
 
+With a [cubic equation of state](equation-of-state.md#real-gas-cubic-equation-of-state) *(new in 0.21)*, $C_f$ is the vapour root of the cubic at $P_f$, $T_f$ and the normalised mean composition of the ghost and end cells, the same face rule as the balances ([Mass balance](mass-balance.md#real-gas-cubic-equation-of-state)). A velocity or a volumetric flow is then at the actual conditions of the real gas.
+
 ## Inlet composition and temperature
 
 At an inlet you set the **Temperature** and the **Composition** (a mole fraction for each component). The mole fractions of an inlet must sum to 1. Outlets ignore these fields because the leaving gas is whatever is in the bed. When the flow through an outlet reverses, the gas that flows back into the bed carries the bed-end composition and temperature (zero gradient). An outlet's composition is used in one case: when its backflow feeds another stream that leaves through the same bed end (see [Backflow through an outlet](#backflow-through-an-outlet)).
@@ -301,7 +303,7 @@ W = \max\left(0,\ \frac{1}{\eta}\thinspace \frac{n}{n-1}\thinspace P_1\thinspace
 \qquad Q_1 = \frac{R\thinspace T_1\thinspace \lvert\dot n\rvert}{P_1}
 $$
 
-with $n > 1$ the **Polytropic Constant**. The **Energy Model** sets the temperature of the compressed gas: **Isothermal** gives $T_2 = T_1$, and **Adiabatic** gives
+with $n > 1$ the **Polytropic Constant**. With a [cubic equation of state](equation-of-state.md#real-gas-cubic-equation-of-state) *(new in 0.21)*, the suction volumetric flow is that of the real gas, $Q_1 = Z_1 R T_1 \lvert\dot n\rvert / P_1$, with $Z_1$ the compressibility factor of the suction gas at $P_1$, $T_1$ and its composition (the inlet composition for a compressor, the bed-end face composition for a vacuum pump); the flow from a power or a speed divides by $Z_1$ in the same way. The polytropic $n$ is an input, so the adiabatic $T_2$ below does not change. The valve laws do not change. The **Energy Model** sets the temperature of the compressed gas: **Isothermal** gives $T_2 = T_1$, and **Adiabatic** gives
 
 $$
 T_2 = T_1 \left(\frac{P_2}{P_1}\right)^{(n-1)/n}
