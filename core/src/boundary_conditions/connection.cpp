@@ -11,6 +11,7 @@
 #include "adsim/boundary_conditions/boundary_conditions.h"
 
 #include <atomic>
+#include <cmath>
 
 
 namespace adsim {
@@ -39,11 +40,13 @@ namespace adsim {
     stream_ = nullptr;
   }
 
-  // Resets id
+  // Resets id and the replay options (they belong to the pair)
   void Connection::Disconnect() {
     type_ = ValveConnection::NOT_CONNECTED;
     stream_ = nullptr;
     pair_id_ = 0;
+    max_pressure_ = 0.0;
+    non_negative_ = false;
   }
 
   bool Connection::PerformChecks(std::string& error_msg) const {
@@ -52,6 +55,10 @@ namespace adsim {
         error_msg += "No connected boundary selected.\n";
         return false;
       }
+    }
+    if (max_pressure_.Get() < 0.0 || !std::isfinite(max_pressure_.Get())) {
+      error_msg += "The connection's max_pressure must be a finite pressure >= 0 (0: no cap). ";
+      return false;
     }
 
     return true;

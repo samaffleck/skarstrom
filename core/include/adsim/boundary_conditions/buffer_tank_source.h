@@ -15,6 +15,8 @@
 
 #include "adsim/boundary_conditions/cycle_endpoint_summary.h"
 #include "adsim/math/expression_map.h"
+#include "adsim/math/expression_param.h"
+#include <cereal/details/traits.hpp>
 
 
 namespace adsim {
@@ -59,7 +61,19 @@ namespace adsim {
     size_t source_step_id_ = 0;
     size_t source_endpoint_id_ = 0;
 
-    void EvaluateExpressions(const EvalContext& ctx) { percentage_.Evaluate(ctx); }
+    // Pressure cap of a set-flow inlet that draws from the tank [Pa], 0 = no
+    // cap: the tank's flow is scaled by InflowPressureCapWeight of the bed's
+    // end-face pressure, so the face is held at the cap (within
+    // InflowPressureCapBand) and the inflow drops to what that pressure
+    // admits. The gas not delivered stays in the tank (nothing else draws
+    // it). Not used by a valve, pump or pressure inlet.
+    ExpressionParam max_pressure_{0.0};
+    bool HasMaxPressure() const { return max_pressure_.Get() > 0.0 || max_pressure_.HasExpression(); }
+
+    void EvaluateExpressions(const EvalContext& ctx) {
+      percentage_.Evaluate(ctx);
+      max_pressure_.Evaluate(ctx);
+    }
 
   private:
     bool active_ = false;
@@ -76,6 +90,14 @@ namespace adsim {
         cereal::make_nvp("Source_Step_ID", source_step_id_),
         cereal::make_nvp("Source_Endpoint_ID", source_endpoint_id_)
       );
+      // The pressure cap: written only when set (read only when present), so
+      // a tank without one saves byte for byte as before (no class-version
+      // bump; an older engine cannot read a deck that sets one). Binary
+      // archives carry it always.
+      if constexpr (!cereal::traits::is_text_archive<Archive>::value)
+        ar(cereal::make_nvp("Max_Pressure", max_pressure_));
+      else if (HasMaxPressure())
+        ar(cereal::make_nvp("Max_Pressure", max_pressure_));
     }
 
     template <class Archive>
@@ -88,6 +110,12 @@ namespace adsim {
         );
       }
       // version < 3: IDs stay 0 and are resolved from the names on load.
+      if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+        ar(cereal::make_nvp("Max_Pressure", max_pressure_));
+      } else {
+        const char* next = ar.getNodeName();
+        if (next && std::string(next) == "Max_Pressure") ar(cereal::make_nvp("Max_Pressure", max_pressure_));
+      }
     }
 
     template <class Archive>

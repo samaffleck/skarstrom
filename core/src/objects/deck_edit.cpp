@@ -1270,6 +1270,9 @@ bool SetStreamKind(UserData& data, size_t step_id, BoundaryLocation side, size_t
   fresh->temperature_profile_ = std::move(slot->temperature_profile_);
   fresh->mole_fraction = slot->mole_fraction;
   fresh->buffer_tank_ = slot->buffer_tank_;
+  // The tank's pressure cap acts on a set-flow inlet only: a valve or pump
+  // sets its own flow.
+  if (kind != BoundaryStreamType::NONE) fresh->buffer_tank_.max_pressure_ = 0.0;
   // The pump moves between a set-flow stream and a pump stream.
   std::unique_ptr<IPump>* old_pump = nullptr;
   if (auto* b = dynamic_cast<BoundaryStream*>(slot.get())) old_pump = &b->pump_;

@@ -937,6 +937,8 @@ class BufferTank(_Node):
 
     percentage = Real()
     """Share of the source endpoint's moles (from its step's last run) the inlet draws [%]."""
+    max_pressure = Real()
+    """Set-flow inlets: largest bed-end pressure the tank's inflow fills the bed to; 0: no cap [Pa]."""
 
     def _refetch(self) -> Optional[_Node]:
         return _endpoint(self._sim, self._source_of).buffer_tank
@@ -951,6 +953,25 @@ class BufferTank(_Node):
                     if e.get("endpoint") == self._source_of and e.get("buffer_tank"):
                         return self._sim._endpoint(e["buffer_tank"])
         raise AttributeError(f"{self._label} has no source")
+
+
+class ConnectionOptions(_Node):
+    """The replay options of a connected set-flow stream (:meth:`Simulation.connect`).
+
+    The stream replays its partner's logged flow; these options limit what
+    the replay delivers into this stream's bed. The partner's run is not
+    changed by them.
+    """
+
+    __slots__ = ("_source_of",)
+
+    max_pressure = Real()
+    """Largest bed-end pressure the replayed inflow fills the bed to; 0: no cap [Pa]."""
+    non_negative = Boolean()
+    """Forward only: the replay flows only in the stream's own direction (a donor's back-flow is clipped to zero)."""
+
+    def _refetch(self) -> Optional[_Node]:
+        return _endpoint(self._sim, self._source_of).connection
 
 
 class Valve(_Node):
@@ -1247,7 +1268,19 @@ class Endpoint(_Node):
         object.__setattr__(tank, "_source_of", self._id)
         return tank
 
-    def set_buffer_tank(self, source: Optional["Endpoint"], percentage: Any = 100) -> "Endpoint":
+    @property
+    def connection(self) -> Optional[ConnectionOptions]:
+        """The replay options of this connected set-flow stream, or ``None``
+        when it is not one (:meth:`Simulation.connect`)."""
+        tree = self._tree_or_raise().groups.get("connection")
+        if tree is None:
+            return None
+        node = ConnectionOptions(self._sim, tree, f"{self._label}.connection")
+        object.__setattr__(node, "_source_of", self._id)
+        return node
+
+    def set_buffer_tank(self, source: Optional["Endpoint"], percentage: Any = 100,
+                        max_pressure: Any = None) -> "Endpoint":
         """Feed this inlet from a buffer tank holding what ``source`` (another
         endpoint, usually a product outlet) produced in its step's last run.
 
@@ -1256,10 +1289,16 @@ class Endpoint(_Node):
         surge tank between two beds. Until the source step has run once, the
         inlet uses its own temperature, composition and flow. ``None`` removes
         the tank. An endpoint with a connection cannot have a buffer tank.
+
+        ``max_pressure`` (set-flow inlets only) caps the bed-end pressure the
+        tank's inflow fills the bed to: at the cap the inflow drops to what
+        the bed takes, and the rest stays in the tank. ``None`` or 0: no cap.
         """
         self._sim._build("set_buffer_tank", self._id, 0 if source is None else int(getattr(source, "id", source)))
         if source is not None:
             self._sim.set(f"endpoint[{self._id}].buffer_tank.percentage", percentage)
+            if max_pressure is not None:
+                self._sim.set(f"endpoint[{self._id}].buffer_tank.max_pressure", max_pressure)
         return self._sim._endpoint(self._id)
 
     def set_pump(self, pump: Any) -> "Endpoint":

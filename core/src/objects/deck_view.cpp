@@ -591,6 +591,24 @@ namespace adsim {
         return v;
       }
 
+      // The connection of a stream (claims "endpoint[N].connection."): its
+      // pair id, the partner endpoint and the replay options of a set-flow
+      // stream; null when the stream is not connected.
+      Value StreamConnection(const IBoundaryStream& st, const std::string& ep) {
+        const Connection& c = st.connection_;
+        if (!c.IsConnected()) return Value();
+        Value v(rapidjson::kObjectType);
+        SetInt(v, "pair", static_cast<long long>(c.GetID()), a_);
+        long long partner = 0;
+        for (auto& h : d_.cycle.Endpoints()) {
+          const Connection* o = h.stream ? &h.stream->connection_ : (h.pressure ? &h.pressure->connection_ : nullptr);
+          if (o && o != &c && o->IsConnected() && o->GetID() == c.GetID()) partner = static_cast<long long>(h.id);
+        }
+        SetInt(v, "partner_endpoint", partner, a_);
+        Set(v, "values", Values(ep + ".connection."), a_);
+        return v;
+      }
+
       Value End(IBoundaryCondition* bc, const char* location) {
         namespace b = build;
         Value e(rapidjson::kObjectType);
@@ -651,6 +669,7 @@ namespace adsim {
             Set(s, "power", std::move(power), a_);
             Set(s, "pump", std::move(pump), a_);
             Set(s, "buffer_tank", Tank(st->buffer_tank_, ep), a_);
+            Set(s, "connection", StreamConnection(*st, ep), a_);
             Set(s, "values", Values(ep + "."), a_);
             streams.PushBack(s, a_);
           }
@@ -1163,10 +1182,18 @@ namespace adsim {
         "values": {"$ref": "#/definitions/ValueList"}
       }
     },
+    "StreamConnection": {
+      "type": "object", "additionalProperties": false, "required": ["pair", "partner_endpoint", "values"],
+      "properties": {
+        "pair": {"type": "integer", "description": "the connection's pair id"},
+        "partner_endpoint": {"type": "integer", "description": "endpoint id of the other end (0: none found)"},
+        "values": {"$ref": "#/definitions/ValueList"}
+      }
+    },
     "Stream": {
       "type": "object", "additionalProperties": false,
       "required": ["endpoint", "name", "temperature_profile", "type", "flow", "profile", "power", "pump",
-                   "buffer_tank", "values"],
+                   "buffer_tank", "connection", "values"],
       "properties": {
         "endpoint": {"type": "integer"},
         "name": {"type": "string"},
@@ -1177,6 +1204,7 @@ namespace adsim {
         "power": {"type": ["string", "null"], "enum": @PUMP_POWER@},
         "pump": {"oneOf": [{"$ref": "#/definitions/Pump"}, {"type": "null"}]},
         "buffer_tank": {"oneOf": [{"$ref": "#/definitions/BufferTank"}, {"type": "null"}]},
+        "connection": {"oneOf": [{"$ref": "#/definitions/StreamConnection"}, {"type": "null"}]},
         "values": {"$ref": "#/definitions/ValueList"}
       }
     },
