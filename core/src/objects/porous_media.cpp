@@ -12,6 +12,7 @@
 #include "adsim/equations/isotherm_kinds.h"
 #include "adsim/boundary_conditions/step.h"
 #include <algorithm>
+#include <cstring>
 #include <iomanip>
 #include "adsim/math/constants.h"
 
@@ -140,6 +141,7 @@ namespace adsim {
 		heat_of_adsorption_mode_.erase(component);
 		mass_transfer_models_.erase(component);
 		desorption_params_.erase(component);
+		isotherm_pressure_basis_.erase(component);
 		for (auto& [type, isotherm] : isotherms_) {
 			if (isotherm) isotherm->RemoveComponent(component);
 		}
@@ -240,6 +242,95 @@ namespace adsim {
     return copy.get();
   }
 
+  bool CellFugacityCoefficients(const Equations& state, size_t i, double* phi) {
+    const FluidEquationOfState& eos = state.equation_of_state;
+    if (!eos.real_gas) return false;
+    const RealGasFields& f = state.real_gas_fields;
+    const auto& C = state.concentration.var;
+    if (i >= C.size() || i >= f.P_eos.size() || !(C[i] > 0.0) || !(f.P_eos[i] > 0.0)) return false;
+    const CubicEOS& cubic = eos.cubic;
+    std::array<double, CubicEOS::kMaxComponents> y{}, y_hat{}, ln_phi{};
+    state.CellMoleFractions(i, y.data());
+    NormaliseMoleFractions(y.data(), cubic.n, y_hat.data());
+    // The state of UpdateRealGasFields: (T, P^EOS, Z) at v = 1 / C, where
+    // Z_bar and h_bar^R are evaluated, so the heat of adsorption on the
+    // fugacity basis (q_st,f + h_bar^R) and phi refer to the same state.
+    const double T = detail::DenomFloor(state.fluid_temperature.var[i], constants::kMinDenomTemperature);
+    const CubicMixture m = cubic.Mix(T, y_hat.data());
+    cubic.LnFugacityCoefficients(T, f.P_eos[i], f.Z[i], m, ln_phi.data());
+    for (size_t k = 0; k < cubic.n; ++k) phi[k] = std::exp(ln_phi[k]);
+    return true;
+  }
+
+  AdsorptionSource::FugacityBasisScope::FugacityBasisScope(const AdsorptionSource& source, Equations& state,
+                                                           int start_index, int end_index) {
+    if (!state.IsRealGas() || source.basis_scope_open_ || !source.HasFugacityBasis()) return;
+    // The fugacity-basis components of this source that are fluid components,
+    // with their index in the EOS (found once per run: the mole-fraction
+    // vectors of a run's state do not move).
+    auto& targets = source.basis_targets_;
+    if (source.basis_targets_state_ != &state) {
+      targets.clear();
+      const auto& components = state.equation_of_state.components;
+      for (const auto& [c, basis] : source.isotherm_pressure_basis_) {
+        if (basis != IsothermPressureBasis::Fugacity) continue;
+        const auto at = std::find(components.begin(), components.end(), c);
+        auto y_it = state.mole_fraction.find(c);
+        if (at == components.end() || y_it == state.mole_fraction.end()) continue;
+        targets.emplace_back(static_cast<size_t>(at - components.begin()), &y_it->second.var);
+      }
+      source.basis_targets_state_ = &state;
+    }
+    if (targets.empty()) return;
+    const size_t n_cells = targets.front().second->size();
+    const RealGasFields& f = state.real_gas_fields;
+    const int lo = std::max(start_index, 0);
+    const int hi = std::min({end_index, static_cast<int>(n_cells) - 1, static_cast<int>(f.P_eos.size()) - 1});
+    if (hi < lo) return;
+    source_ = &source;
+    lo_ = lo;
+    hi_ = hi;
+    source.basis_scope_open_ = true;
+
+    // phi per cell, reused while the cell state is the one it was computed at.
+    const size_t nc = state.equation_of_state.cubic.n;
+    const size_t key_size = nc + 3;
+    auto& phi_cache = source.basis_phi_;
+    auto& key_cache = source.basis_key_;
+    if (phi_cache.size() != n_cells * nc || key_cache.size() != n_cells * key_size) {
+      phi_cache.assign(n_cells * nc, 1.0);
+      key_cache.assign(n_cells * key_size, std::numeric_limits<double>::quiet_NaN());
+    }
+    auto& saved = source.basis_y_;
+    if (saved.size() < targets.size()) saved.resize(targets.size());
+    for (size_t t = 0; t < targets.size(); ++t)
+      saved[t].assign(targets[t].second->begin() + lo, targets[t].second->begin() + hi + 1);
+    std::array<double, CubicEOS::kMaxComponents + 3> key{};
+    for (int c = lo; c <= hi; ++c) {
+      const size_t i = static_cast<size_t>(c);
+      key[0] = state.fluid_temperature.var[i];
+      key[1] = f.P_eos[i];
+      key[2] = f.Z[i];
+      state.CellMoleFractions(i, key.data() + 3);
+      double* phi = phi_cache.data() + i * nc;
+      double* stored = key_cache.data() + i * key_size;
+      // A bitwise compare (a fresh cache holds NaN, which never matches).
+      if (std::memcmp(stored, key.data(), key_size * sizeof(double)) != 0 || std::isnan(stored[0])) {
+        if (!CellFugacityCoefficients(state, i, phi)) std::fill(phi, phi + nc, 1.0);
+        std::copy(key.data(), key.data() + key_size, stored);
+      }
+      for (const auto& [k, y] : targets) (*y)[i] = phi[k] * (*y)[i];
+    }
+  }
+
+  AdsorptionSource::FugacityBasisScope::~FugacityBasisScope() {
+    if (!source_) return;
+    const auto& targets = source_->basis_targets_;
+    for (size_t t = 0; t < targets.size(); ++t)
+      std::copy(source_->basis_y_[t].begin(), source_->basis_y_[t].end(), targets[t].second->begin() + lo_);
+    source_->basis_scope_open_ = false;
+  }
+
   vec& IsothermPressureArgument(Equations& state, IIsotherm* isotherm) {
     if (state.IsLiquid() && isotherm && IsothermReadsConcentrationOnLiquid(isotherm->GetIsothermType()))
       return state.concentration.var;
@@ -253,11 +344,17 @@ namespace adsim {
     // map (the inner per-component map), so each adsorbent keeps a separate isotherm.
     IsothermUpdateParams params(state.mole_fraction, state.eq_ads_concentration.at(ads_id), T_for_isotherm, IsothermPressureArgument(state, isotherm), component, start_index, end_index, registry, AdsorbedLoadings(state, ads_id));
     params.eos = &state.equation_of_state;
-    isotherm->Update(params);
+    {
+      const FugacityBasisScope basis(*this, state, start_index, end_index);
+      isotherm->Update(params);
+    }
     ScaleByActivity(component, start_index, end_index, state.eq_ads_concentration.at(ads_id).at(component).var);
 	}
 
   void AdsorptionSource::UpdateIsothermAll(Equations& state, AdsorbentID ads_id, const std::vector<std::string>& components, int start_index, int end_index, const UserVariableRegistry* registry) {
+    // The fugacity-basis components read phi_i y_i in place of y_i (IAST
+    // included: P y_i = x_i P_i° becomes f_i = x_i f_i°, exact in f).
+    const FugacityBasisScope basis(*this, state, start_index, end_index);
     if (mixing_rule_ == MixingRule::IAST) {
       UpdateIsothermIast(state, ads_id, components, start_index, end_index);
       return;
@@ -345,6 +442,17 @@ namespace adsim {
     // toth_catso reads the gas relative humidity of water instead.
     auto yw_it = state.mole_fraction.find(kCoadsorbedWaterComponent);
     const std::vector<double>* y_water = yw_it == state.mole_fraction.end() ? nullptr : &yw_it->second.var;
+    // The fugacity basis: the isotherm reads phi_i y_i P, so the heat is
+    // q_st on that basis, q_st,f = R T^2 (d ln f_i / dT)_q (phi held, as the
+    // isotherm is a function of f_i and T only).
+    const auto& eos_components = state.equation_of_state.components;
+    auto eos_index = [&](const std::string& c) -> int {
+      if (!state.IsRealGas() || IsothermPressureBasisOf(c) != IsothermPressureBasis::Fugacity) return -1;
+      const auto at = std::find(eos_components.begin(), eos_components.end(), c);
+      return at == eos_components.end() ? -1 : static_cast<int>(at - eos_components.begin());
+    };
+    const int k_water = eos_index(kCoadsorbedWaterComponent);
+    std::array<double, CubicEOS::kMaxComponents> phi{};
     for (const auto& [component, mode] : heat_of_adsorption_mode_) {
       if (mode != HeatOfAdsorptionMode::Isotherm) continue;
       IIsotherm* iso = BranchIsotherm(state, FindIsotherm(component));
@@ -359,11 +467,16 @@ namespace adsim {
       auto& out_v = out->second;
       const int last = std::min<int>(end_index, static_cast<int>(out_v.size()) - 1);
       const bool humid = y_water && iso->GetIsothermType() == IsothermType::TOTH_CATSO;
+      const int k = eos_index(component);
       for (int c = std::max(start_index, 0); c <= last; ++c) {
+        const bool fugacity = (k >= 0 || (humid && k_water >= 0)) &&
+                              CellFugacityCoefficients(state, static_cast<size_t>(c), phi.data());
+        const double phi_i = fugacity && k >= 0 ? phi[k] : 1.0;
+        const double phi_w = fugacity && humid && k_water >= 0 ? phi[k_water] : 1.0;
         const double x_water =
-            humid ? P[c] * (*y_water)[c] / SaturationPressure(kCoadsorbedWaterComponent, T[c]) : 0.0;
-        out_v[c] = IsostericHeatAtState(iso, component, T[c], P[c], y[c], q_water ? (*q_water)[c] : 0.0, fallback,
-                                        x_water);
+            humid ? P[c] * (phi_w * (*y_water)[c]) / SaturationPressure(kCoadsorbedWaterComponent, T[c]) : 0.0;
+        out_v[c] = IsostericHeatAtState(iso, component, T[c], P[c], phi_i * y[c], q_water ? (*q_water)[c] : 0.0,
+                                        fallback, x_water);
       }
     }
   }

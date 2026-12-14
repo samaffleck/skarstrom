@@ -4,7 +4,7 @@ The **isotherm** describes the equilibrium adsorbed-phase loading of a component
 
 Each component in each adsorbent material is assigned its own isotherm. In a deck, every component of every adsorbent has an **isotherm type** and the parameters of that model. How the components' isotherms combine in a mixture is the adsorbent's [mixing rule](#mixture-loadings-the-mixing-rule-and-iast): each on its own (the default), or Ideal Adsorbed Solution Theory over their pure isotherms. To plot or check an isotherm outside a simulation, evaluate it with the engine's own code from Python: `skarstrom.evaluate_isotherm(kind, params, pressure, temperature)` (see [Isotherm Fitting](isotherm-fitting.md)).
 
-> **Partial pressure vs. concentration.** Several models come in two forms. *Partial-pressure* models are written in terms of the partial pressure $P_i = y_i P$. *Concentration* models use the molar concentration $C_i = P_i / (R T)$, computed internally from the ideal gas law. The two forms are otherwise identical; choose whichever matches how your isotherm parameters were regressed.
+> **Partial pressure vs. concentration.** Several models come in two forms. *Partial-pressure* models are written in terms of the partial pressure $P_i = y_i P$. *Concentration* models use the molar concentration $C_i = P_i / (R T)$, computed internally from the ideal gas law. The two forms are otherwise identical; choose whichever matches how your isotherm parameters were regressed. With a cubic equation of state, an isotherm can read the fugacity $f_i = \phi_i y_i P$ in place of $P_i$ (and $f_i/(RT)$ in place of $C_i$): see [the isotherm pressure basis](#partial-pressure-or-fugacity-the-isotherm-pressure-basis).
 
 > **Heat of adsorption.** Each component also has an isosteric heat of adsorption $\Delta H_i$, stored with the adsorbent (parameter `adsorbent[<id>].heat_of_adsorption[<component>]`). It couples the isotherm to the [energy balance](energy-balance.md); it is a separate input and is *not* part of the isotherm equation itself. The temperature-dependent parameters in the models below (the $q$, $B_2$, $\Delta H_0$ terms) describe how loading shifts with temperature but do not by themselves supply the heat released on adsorption.
 
@@ -676,6 +676,40 @@ ads.set_desorption("Water", {"q_sb": 0.731, "b0_1": -5.405e-17, "b0_2": 1.825e-1
 print(sim["adsorbent[1].desorption[Water].q_sd"])  # 8.94
 ```
 
+## Partial pressure or fugacity: the isotherm pressure basis
+
+!!! note "New in 0.21"
+    The parameter `adsorbent[<id>].isotherm_pressure_basis[<component>]` (`partial_pressure`, `fugacity`).
+
+Every component of every adsorbent has an **isotherm pressure basis**, the variable its isotherm reads in place of the partial pressure:
+
+| Value | The isotherm reads | The concentration kinds read |
+|---|---|---|
+| `partial_pressure` (default) | $p_i = y_i P$ | $p_i/(RT)$ |
+| `fugacity` | $f_i = \phi_i\thinspace y_i P$ | $f_i/(RT)$ |
+
+$\phi_i$ is the fugacity coefficient of the component in the gas mixture of the cell, from the deck's [cubic equation of state](equation-of-state.md#real-gas-cubic-equation-of-state) (`fluid.equation_of_state`) at the cell's gas temperature, pressure and composition. The concentration kinds read $f_i/(RT)$, not $y_i C$, so a fit to concentrations $p/(RT)$ keeps its meaning. Every kind reads the basis variable in the same way, so the parameters and the formulas of this page do not change: only the argument does. A competitive kind reads each component on that component's own basis.
+
+- **The ideal gas and a liquid.** $\phi_i = 1$, so the two bases give the same results, bit for bit. The basis matters only with a cubic.
+- **When to use it.** An isotherm fitted to high-pressure data in the fugacity (common for CO₂, CH₄ and H₂ above about 10 bar) belongs on the fugacity basis: on the partial-pressure basis the same parameters give a loading that is too high where $\phi_i < 1$. A library fit to partial pressures stays on the default. The [isotherm fitter](isotherm-fitting.md#fitting-on-the-fugacity-basis) fits on either basis.
+- **IAST.** The [IAST mixing rule](#mixture-loadings-the-mixing-rule-and-iast) works in the basis variable of each component: $P y_i = x_i P_i^\circ$ becomes $f_i = x_i f_i^\circ$, with $f_i^\circ$ the fugacity at which the pure isotherm reaches the spreading pressure $\psi$. In the fugacity this is the exact form of IAST for a real gas (an ideal adsorbed phase in equilibrium with the gas mixture).
+- **The heat of adsorption.** The stored heat of adsorption, and the isosteric heat of the [heat-of-adsorption mode](energy-balance.md#heat-of-adsorption-from-the-isotherm) `isotherm`, are on the isotherm's own basis: $q_{st,f} = R T^2(\partial \ln f_i/\partial T)_q$ on the fugacity basis. The energy balance releases $q_{st,f} + \bar h_i^R$ per mole adsorbed on the fugacity basis and $\bar Z_i\thinspace q_{st,p}$ on the partial-pressure basis ([Energy Balance, real gas](energy-balance.md#real-gas-cubic-equation-of-state)).
+- **What stays on the partial pressure.** Condensation (the wall film and the liquid hold-up) and the reaction activities stay on the partial-pressure basis. With a cubic they are approximations.
+- **Vapours.** The GAB kinds read the relative pressure of their basis variable, $f_i/p_{sat}$ on the fugacity basis, and `toth_catso` reads the water relative humidity from the water's basis. $p_{sat}$ stays the saturation pressure, not the saturation fugacity, so use the fugacity basis for these kinds only with a fit made the same way.
+- **The rate models.** The capacity factor of the series-resistance coefficient and the macropore ratio evaluate the isotherm on its basis, against the gas concentration $y_i C$.
+
+```python
+import skarstrom
+sim = skarstrom.examples.Perez2019_A.load()
+sim.fluid.equation_of_state = "peng_robinson"
+ads = sim.adsorbents["13X"]
+ads.isotherm_pressure_basis["CarbonDioxide"] = "fugacity"
+print(ads.isotherm_pressure_basis["CarbonDioxide"])   # 1: fugacity
+print(sim.get_text(f"adsorbent[{ads.id}].isotherm_pressure_basis[Nitrogen]"))   # 0: partial_pressure
+```
+
+A deck saves the basis only for the components on the fugacity basis, so a deck on the default basis saves as before. An older engine cannot load a deck that has a fugacity-basis component.
+
 ## Mixture loadings: the mixing rule and IAST
 
 Every adsorbent has a **mixing rule**, which says how its components' isotherms combine into mixture loadings. It is one switch per adsorbent: the registry parameter `adsorbent[<id>].mixing_rule`, `ads.mixing_rule` or `ads.set_mixing_rule(kind)` in Python.
@@ -723,7 +757,7 @@ Only the IAST solve (and so `skarstrom.evaluate_iast`) uses these continuations;
 
 **Limitations.** IAST assumes an ideal adsorbed phase. Strongly non-ideal mixtures need activity coefficients (Real Adsorbed Solution Theory, RAST), which the engine does not offer. Each component's isotherm also has to describe its pure loading well down to low pressure, because the spreading-pressure integral starts at zero. IAST costs more per residual evaluation than an extended kind: a few Newton iterations per cell, each inverting every component's spreading pressure. On the example decks with dual-site Langmuir isotherms, a residual evaluation takes about three times as long, while the number of integrator steps barely changes. With Toth isotherms it takes about 3.5 times as long as with dual-site Langmuir (Perez 2019 A, one cycle: 0.70 ms against 0.15 ms per residual evaluation).
 
-To check mixture loadings outside a simulation, call `skarstrom.evaluate_iast(kinds, params, pressure, temperature, mole_fraction)` with one pure kind and parameter set per component.
+To check mixture loadings outside a simulation, call `skarstrom.evaluate_iast(kinds, params, pressure, temperature, mole_fraction)` with one pure kind and parameter set per component. For components on the [fugacity basis](#partial-pressure-or-fugacity-the-isotherm-pressure-basis), pass $\phi_i y_i$ as the mole fractions: the solve then works in the fugacities.
 
 ---
 

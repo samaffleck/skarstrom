@@ -316,7 +316,7 @@ namespace adsim {
             Coefficient(cv, "", has_rate ? mt->second->mtc_model_.get() : nullptr, id);
             Coefficient(cv, "slow_", has_rate ? mt->second->SlowCoefficientModel() : nullptr, id);
             Value values(rapidjson::kArrayType);
-            for (const std::string head : {".isotherm[", ".kinetics[", ".heat_of_adsorption[", ".heat_of_adsorption_mode["}) {
+            for (const std::string head : {".isotherm[", ".kinetics[", ".heat_of_adsorption[", ".heat_of_adsorption_mode[", ".isotherm_pressure_basis["}) {
               const std::string prefix = ap + head + c + "]";
               const auto claimed = pool_.Claim(prefix);
               if (reaction_only && head == ".kinetics[") continue;  // claimed, not shown

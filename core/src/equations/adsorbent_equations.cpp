@@ -689,8 +689,9 @@ namespace adsim {
   //   * the flow work u (1 - T beta) dP/dz: the Joule-Thomson term
   //     -u T beta dP/dz plus the frictional heating u dP/dz, which cancel
   //     for an ideal gas;
-  // and the heat of adsorption on the partial-pressure basis is released as
-  // Z_bar_i q_st (h_bar_i - h~_a,i = Z_bar_i q_st,p; see energy-balance.md).
+  // and the heat of adsorption is released as h_bar_i - h~_a,i: Z_bar_i q_st,p
+  // on the partial-pressure basis and q_st,f + h_bar_i^R on the fugacity basis
+  // (IsothermPressureBasis; see energy-balance.md).
   struct RealGasEnergyTerms {
     bool on = false;
     const RealGasFields* f = nullptr;
@@ -700,8 +701,11 @@ namespace adsim {
     const std::vector<double>* dT = nullptr;
     const std::vector<double>* dC = nullptr;
     std::vector<const std::vector<double>*> dy;
+    // The adsorption sources with a fugacity-basis component (empty when
+    // every isotherm is on the partial-pressure basis).
+    std::vector<std::pair<AdsorbentID, const AdsorptionSource*>> fugacity_sources;
 
-    RealGasEnergyTerms(const Equations& state, const Fluid& fluid) {
+    RealGasEnergyTerms(const Equations& state, const Fluid& fluid, const AdsorbentDirectory* adsorbents = nullptr) {
       if (!state.IsRealGas()) return;
       on = true;
       f = &state.real_gas_fields;
@@ -710,6 +714,25 @@ namespace adsim {
       dT = &state.fluid_temperature.ddt_var;
       dC = &state.concentration.ddt_var;
       for (const auto* eq : state.MoleFractionsInFluidOrder()) dy.push_back(&eq->ddt_var);
+      if (adsorbents)
+        for (AdsorbentID id : state.GetAdsorbentIDs())
+          if (adsorbents->Contains(id) && adsorbents->Get(id).adsorption_source_.HasFugacityBasis())
+            fugacity_sources.emplace_back(id, &adsorbents->Get(id).adsorption_source_);
+    }
+    // True when adsorbent `id` evaluates the isotherm of `component` on the
+    // fugacity basis.
+    bool FugacityBasis(AdsorbentID id, const std::string& component) const {
+      for (const auto& [sid, source] : fugacity_sources)
+        if (sid == id) return source->IsothermPressureBasisOf(component) == IsothermPressureBasis::Fugacity;
+      return false;
+    }
+    // The heat released per mole of `component` adsorbed on adsorbent `id` in
+    // cell i, h_bar_i - h~_a,i, from the heat q on the isotherm's own basis
+    // (after the convention): Z_bar_i q (partial pressure) or q + h_bar_i^R
+    // (fugacity).
+    double HeatReleased(AdsorbentID id, const std::string& component, int i, double q) const {
+      if (!fugacity_sources.empty() && FugacityBasis(id, component)) return q + PartialResidualEnthalpy(component, i);
+      return q * PartialCompressibility(component, i);
     }
     // C c~_p [J/(m3 K)] from the ideal-gas part rho Cp0.
     double GasHeatCapacity(int i, double rho_cp0) const { return rho_cp0 + (*C)[i] * f->cp_R[i]; }
@@ -847,7 +870,7 @@ namespace adsim {
     const HoldupEnergy holdup(state);
     // A real gas (RealGasEnergyTerms): C c_p^R, T beta, the flow work and the
     // partial molar compressibility of the heat of adsorption.
-    [[maybe_unused]] const RealGasEnergyTerms real_gas(state, fluid);
+    [[maybe_unused]] const RealGasEnergyTerms real_gas(state, fluid, &udata->adsorbent_directory);
 
     for (int i = 1; i < N - 1; ++i) {
       // Adsorbed-phase heat capacity contribution, per adsorbent:
@@ -896,7 +919,7 @@ namespace adsim {
           const double Cpf = internal_energy ? fluid.FluidMolarHeatCapacity(*t.component, T[i]) : 0.0;
           double heat = AdsorptionHeat((*t.heat_of_adsorption)[i], t.HeatCapacity(T[i]), Cpf, T[i], hoa_convention,
                                        Cpg[i] * Mr[i]);
-          if constexpr (EOS::kRealGas) heat *= real_gas.PartialCompressibility(*t.component, i);
+          if constexpr (EOS::kRealGas) heat = real_gas.HeatReleased(ca.id, *t.component, i, heat);
           Se += heat * ca.bulk_density * (*t.loading_rate)[i];
         }
       }
@@ -1137,8 +1160,8 @@ namespace adsim {
     const int last_bed = bed.GetLastBedCellIndex();
     // The liquid hold-up on the solid (or off).
     const HoldupEnergy holdup(state);
-    // A real gas: the heat of adsorption times Z_bar_i (RealGasEnergyTerms).
-    const RealGasEnergyTerms real_gas(state, fluid);
+    // A real gas: the heat on the isotherm's basis (RealGasEnergyTerms::HeatReleased).
+    const RealGasEnergyTerms real_gas(state, fluid, &udata->adsorbent_directory);
 
     // Axial conduction through the solid of a structured layer, whose channel
     // walls are continuous along the column (packed and void cells have
@@ -1172,7 +1195,7 @@ namespace adsim {
           const double Cpf = internal_energy ? fluid.FluidMolarHeatCapacity(*t.component, Ts[i]) : 0.0;
           double heat = AdsorptionHeat((*t.heat_of_adsorption)[i], Cpa, Cpf, Ts[i], hoa_convention,
                                        state.heat_capacity.var[i] * state.molar_mass.var[i]);
-          if (real_gas.on) heat *= real_gas.PartialCompressibility(*t.component, i);
+          if (real_gas.on) heat = real_gas.HeatReleased(ca.id, *t.component, i, heat);
           Se += heat * ca.bulk_density * (*t.loading_rate)[i];
         }
       }
@@ -3107,8 +3130,8 @@ namespace adsim {
       throw std::out_of_range("UpdateComponentEnergySource: unknown adsorbent");
     };
 
-    // A real gas: the heat times Z_bar_i, as in the residuals.
-    const RealGasEnergyTerms real_gas(state, fluid);
+    // A real gas: the heat on the isotherm's basis, as in the residuals.
+    const RealGasEnergyTerms real_gas(state, fluid, &udata->adsorbent_directory);
 
     // Component energy source from adsorption, summed per adsorbent:
     // sum_k heat_{k,comp} * rho_b,k * dq_{k,comp}/dt
@@ -3120,7 +3143,7 @@ namespace adsim {
         const double Cpa = needs_cpa ? fluid.AdsorbedPhaseHeatCapacity(component, T_ads[n]) : 0.0;
         const double Cpf = internal_energy ? fluid.FluidMolarHeatCapacity(component, T_ads[n]) : 0.0;
         double heat = AdsorptionHeat((*t.dH)[n], Cpa, Cpf, T_ads[n], hoa_convention, Cpg[n] * Mr[n]);
-        if (real_gas.on) heat *= real_gas.PartialCompressibility(component, n);
+        if (real_gas.on) heat = real_gas.HeatReleased(ca.id, component, n, heat);
         s += heat * ca.bulk_density * (*t.ddt_q)[n];
       }
       Sei[n] = s;

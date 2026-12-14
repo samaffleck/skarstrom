@@ -12,6 +12,7 @@
 #include "adsim/objects/porous_media.h"
 #include "adsim/objects/model_kinds.h"
 
+#include <optional>
 #include <stdexcept>
 
 
@@ -172,7 +173,12 @@ namespace adsim {
                                     state.solid_temperature.var, IsothermPressureArgument(state, isotherm_), component, start, end, registry,
                                     q_it == state.ads_concentration.end() ? nullptr : &q_it->second);
         params.eos = &state.equation_of_state;
-        isotherm_->Update(params);
+        {
+          // The isotherm on its pressure basis (phi_i y_i on the fugacity basis).
+          std::optional<AdsorptionSource::FugacityBasisScope> basis;
+          if (source_) basis.emplace(*source_, state, start, end);
+          isotherm_->Update(params);
+        }
         if (source_) source_->ScaleByActivity(component, start, end, qi_sat);  // degradation capacity factor
         std::swap(q_scratch_, qi_sat);   // q_scratch_ = q* at the floored state; qi_sat = the original, restored
       }
@@ -267,7 +273,12 @@ namespace adsim {
                                 state.solid_temperature.var, IsothermPressureArgument(state, isotherm_), component, start, end, registry,
                                 q_it == state.ads_concentration.end() ? nullptr : &q_it->second);
     params.eos = &state.equation_of_state;
-    isotherm_->Update(params);
+    {
+      // The isotherm on its pressure basis (phi_i y_i on the fugacity basis).
+      std::optional<AdsorptionSource::FugacityBasisScope> basis;
+      if (source_) basis.emplace(*source_, state, start, end);
+      isotherm_->Update(params);
+    }
     if (source_) source_->ScaleByActivity(component, start, end, qi_sat);  // degradation capacity factor
     std::swap(out, qi_sat);  // out = the new q*; qi_sat = the original, restored
   }
@@ -746,7 +757,12 @@ namespace adsim {
                                     state.solid_temperature.var, IsothermPressureArgument(state, isotherm_), component, start, end, registry,
                                     q_it == state.ads_concentration.end() ? nullptr : &q_it->second);
         params.eos = &state.equation_of_state;
-        isotherm_->Update(params);
+        {
+          // The isotherm on its pressure basis (phi_i y_i on the fugacity basis).
+          std::optional<AdsorptionSource::FugacityBasisScope> basis;
+          if (source_) basis.emplace(*source_, state, start, end);
+          isotherm_->Update(params);
+        }
         if (source_) source_->ScaleByActivity(component, start, end, qi_sat);  // degradation capacity factor
         std::swap(q_floor, qi_sat);   // q_floor = q* at the floored state; qi_sat = the original, restored
       }
@@ -798,7 +814,12 @@ namespace adsim {
                                 state.solid_temperature.var, IsothermPressureArgument(state, isotherm_), component, start, end, registry,
                                 q_it == state.ads_concentration.end() ? nullptr : &q_it->second);
     params.eos = &state.equation_of_state;
-    isotherm_->Update(params);
+    {
+      // The isotherm on its pressure basis (phi_i y_i on the fugacity basis).
+      std::optional<AdsorptionSource::FugacityBasisScope> basis;
+      if (source_) basis.emplace(*source_, state, start, end);
+      isotherm_->Update(params);
+    }
     if (source_) source_->ScaleByActivity(component, start, end, qi_sat);  // degradation capacity factor
     std::swap(out, qi_sat);  // out = the new q*; qi_sat = the original, restored
   }

@@ -43,6 +43,7 @@
 #include <utility>
 #include <vector>
 
+#include "adsim/equations/equation_of_state.h"
 #include "adsim/equations/isotherm.h"
 #include "adsim/equations/isotherm_kinds.h"
 
@@ -105,13 +106,38 @@ struct FitResult {
   std::vector<double> q_fit;  // model at each input point
 };
 
+// The variable the fitted isotherm reads in place of the partial pressure
+// (the deck's adsorbent[ID].isotherm_pressure_basis[C]).
+enum class PressureBasis { PartialPressure, Fugacity };
+
 struct FitOptions {
   int max_global_evals = 0;  // 0 => automatic (100 + 80 * free parameters)
   int max_local_evals = 4000;
-  // Fluid the isotherm is for (a CoolProp name); only the GAB kinds use it,
-  // for its saturation pressure. Empty: "Water" for the GAB kinds.
+  // Fluid the isotherm is for (a CoolProp name); the GAB kinds use it for its
+  // saturation pressure, and the fugacity basis for its critical constants.
+  // Empty: "Water" for the GAB kinds.
   std::string component;
+  // Fugacity: every point is fitted at the fugacity f = phi y P of the pure
+  // component (FugacityBasisPoints) with the cubic `equation_of_state`, so the
+  // parameters are those of a deck whose isotherm reads the fugacity.
+  PressureBasis basis = PressureBasis::PartialPressure;
+  CubicModel equation_of_state = CubicModel::PengRobinson;
 };
+
+// The fugacity coefficient phi of the pure component `component` (a CoolProp
+// name with critical constants and an acentric factor) at (T [K], P [Pa]) on
+// the vapour root of the cubic `model`. NaN when the component has no
+// constants or the cubic has no vapour root at (T, P); 1 at P <= 0.
+double PureFugacityCoefficient(const std::string& component, CubicModel model, double T, double P);
+
+// The points on the fugacity basis: each point's mole fraction y becomes
+// phi y, with phi the pure component's fugacity coefficient at the point's
+// temperature and partial pressure y P (PureFugacityCoefficient), so the
+// fitter's P y is the fugacity f = phi y P. For pure-component data (y = 1),
+// phi is at the point's T and P. False (pts unchanged, err set) when the
+// component has no constants or a point has no vapour root.
+bool FugacityBasisPoints(std::vector<Point>& pts, const std::string& component, CubicModel model,
+                         std::string& err);
 
 // ---------------------------------------------------------------------------
 // Model: a single-component engine isotherm addressed by parameter name.

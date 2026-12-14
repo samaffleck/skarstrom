@@ -752,6 +752,13 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
         for c, path in modes.items():
             if sim.get(path) != 0:  # only a heat taken from the isotherm; constant is the default
                 w(f"{v}.heat_of_adsorption_mode[{c!r}] = {_literal(sim, path)}")
+        try:
+            bases = node._tree_or_raise().maps.get("isotherm_pressure_basis", {})
+        except AttributeError:
+            bases = {}
+        for c, path in bases.items():
+            if sim.get(path) != 0:  # only an isotherm on the fugacity basis; partial pressure is the default
+                w(f"{v}.isotherm_pressure_basis[{c!r}] = {_literal(sim, path)}")
 
     w("")
     w("# ---- column ----------------------------------------------------------------------")
