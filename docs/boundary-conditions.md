@@ -338,6 +338,23 @@ There are two distinct uses:
     where the head factor is floored smoothly so that a fixed power never gives an infinite flow: with $x_0 = 1.001^{(n-1)/n} - 1$ (a pressure ratio of 1.001), $g(x) = x$ for $x \ge x_0$, $g(x) = x_0/2 + x^2/(2x_0)$ for $0 < x < x_0$ and $g(x) = x_0/2$ for $x \le 0$. This affects the simulation.
 2. **Power for post-processing** — ticking **Calculate pump power** on a Pressure boundary or a *None* stream computes the compression power for reporting, without changing the flow the boundary imposes. The power is $W$ above with the boundary's molar flow. At an inlet, the energy model's $T_2$ still sets the temperature of the gas that enters. The recorded power feeds the [energy-consumption KPI](performance-metrics.md).
 
+### Compressors and vacuum pumps with a real gas
+
+!!! note "New in 0.21"
+    This applies when `fluid.equation_of_state` is a [cubic equation of state](equation-of-state.md#real-gas-cubic-equation-of-state).
+
+With a real gas, the suction volumetric flow of a compressor or a vacuum pump is
+
+$$
+Q_1 = \frac{Z_1\thinspace R\thinspace T_1\thinspace \lvert\dot n\rvert}{P_1}
+$$
+
+where $Z_1$ is the compressibility factor of the suction gas at $P_1$, $T_1$ and the composition of the suction gas. For a compressor, the composition is the composition of the inlet stream. For a vacuum pump, it is the composition at the bed-end face. The work $W$ above uses this $Q_1$. For a power-controlled flow, the inverse equation divides by $Z_1$ in the same way: $\dot n = \max\left(0,\ \eta\thinspace (n-1)/n \cdot W/(Z_1 R T_1 g(x))\right)$. At the same power, a gas with $Z_1 < 1$ is therefore pumped at a higher molar flow.
+
+- The temperature $T_2$ of the Adiabatic energy model does not change. The polytropic constant $n$ is an input, and the engine does not derive it from the equation of state.
+- The valve laws do not change.
+- With the ideal gas, or a cubic with $\Omega_a = \Omega_b = 0$, $Z_1 = 1$ and the equations of the section above apply.
+
 ### Liquid pump
 
 !!! note "New in 0.19"
