@@ -287,7 +287,7 @@ TEST(ReactionKPIs, SelectivityYieldAndSpaceTimeYield) {
   EXPECT_NEAR(b->selectivity + dd->selectivity, 1.0, 1e-9);
 
   // Space-time yield by hand: G_P M_P / (t_cycle m_cat).
-  const auto& mm = r.sim.Data().fluid.molar_mass_;
+  const auto& mm = r.sim.LastModel()->Deck().fluid.molar_mass_;
   const double t_cycle = r.o.step_time;
   EXPECT_NEAR(b->space_time_yield, GB * mm.at(C2H4) / (t_cycle * r.CatalystMass()), 1e-6 * b->space_time_yield);
   EXPECT_EQ(b->space_time_yield_unit, "kg/(kg s)");

@@ -181,6 +181,16 @@ namespace adsim {
     void RenameStream(size_t step_index, BoundaryLocation side, size_t stream_index,
                       const std::string& new_name);
 
+    // A deep copy of the deck: a binary cereal round trip (exact for every
+    // double), so the copy saves to the same bytes. The connections and
+    // buffer-tank sources of the copy point into the copy (Cycle's load
+    // rebuilds them). The members that are not serialised but are options of
+    // the deck are copied too: model_options_, load_generation_ and the
+    // solver settings (IDASettings, whose run switches are not saved).
+    // Run-time caches (layer cells, the fluid's molar masses, histories) are
+    // not: a run builds them on its copy.
+    UserData Clone() const;
+
     // Removes adsorbent `id` from the library AND erases it from every layer
     // composition (and its cost entry), so no reference to it dangles. A layer
     // left with an empty composition then fails Bed::PerformChecks. GUI and
@@ -268,6 +278,16 @@ namespace adsim {
       }
     }
   };
+
+  // The fix-ups a run makes on the deck before it starts, as one edit: every
+  // component gets a gas heat capacity (its default) and an adsorbed-phase
+  // heat capacity (0) when it has none, and every adsorbent that a layer uses
+  // drops the entries of components the fluid does not hold and gains an
+  // inert isotherm, a linear driving force and a zero heat of adsorption for
+  // the components it lacks (AdsorptionSource::Initialise). Idempotent. A run
+  // makes them on its model's copy of the deck (Model::Compile); call this to
+  // make them on the document itself.
+  void ApplyDeckFixUps(UserData& data);
 
   // IDA residual callback; `user_data` is the run's RunContext (solver/run_context.h,
   // SolverData::BindRunContext). It is called from SUNDIALS C code, which an exception

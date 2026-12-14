@@ -15,6 +15,7 @@
 // as well as a long one.
 
 #include <cstring>
+#include <memory>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -158,33 +159,59 @@ void ExpectSameLogs(const EquationLog& a, const EquationLog& b) {
   }
 }
 
-// Runs both and compares the integrator path, the KPIs, the logs and the
-// final state.
+// Runs both decks and compares the integrator path, the KPIs, the logs and
+// the final state. The runs integrate the decks themselves (CoupledSolver):
+// the legacy classes are not serialisable, so a Simulation, which runs a copy
+// of its deck (UserData::Clone), cannot run them.
+struct DirectRun {
+  int rc = -1;
+  IntegrationStats stats{};
+  std::unique_ptr<CoupledSolver> solver;
+};
+
+DirectRun RunDirect(UserData& data) {
+  DirectRun out;
+  std::string err;
+  EXPECT_TRUE(data.EvaluateAllExpressions(err)) << err;
+  out.solver = std::make_unique<CoupledSolver>(data);
+  out.rc = out.solver->IntegrateCycle(data.cycle, false);
+  out.stats = out.solver->GetStatistics();
+  return out;
+}
+
+std::vector<double> Packed(const Equations& eq, bool derivative) {
+  std::vector<double> y(static_cast<size_t>(eq.GetSystemSize())), yp(y.size());
+  eq.PackBanded(y.data(), yp.data());
+  return derivative ? yp : y;
+}
+
 void ExpectSameRun(Simulation& generic, Simulation& legacy) {
-  RunOptions options;
-  options.on_message = [](LogLevel, const std::string&) {};
-  const RunResult a = generic.Run(options);
-  const RunResult b = legacy.Run(options);
-  ASSERT_TRUE(a.Ok()) << a.message;
-  ASSERT_TRUE(b.Ok()) << b.message;
-  EXPECT_EQ(a.cycles_run, b.cycles_run);
+  const DirectRun a = RunDirect(generic.Data());
+  const DirectRun b = RunDirect(legacy.Data());
+  ASSERT_GE(a.rc, 0);
+  ASSERT_GE(b.rc, 0);
   EXPECT_EQ(a.stats.num_steps, b.stats.num_steps);
   EXPECT_EQ(a.stats.num_res_evals, b.stats.num_res_evals);
   EXPECT_EQ(a.stats.num_nonlin_iters, b.stats.num_nonlin_iters);
   EXPECT_EQ(a.stats.num_err_test_fails, b.stats.num_err_test_fails);
-  const auto ka = generic.KPIs();
-  const auto kb = legacy.KPIs();
-  ASSERT_EQ(ka.size(), kb.size());
-  for (size_t i = 0; i < ka.size(); ++i) {
-    EXPECT_TRUE(SameBits(ka[i].purity, kb[i].purity));
-    EXPECT_TRUE(SameBits(ka[i].recovery, kb[i].recovery));
-    EXPECT_TRUE(SameBits(ka[i].productivity_mass, kb[i].productivity_mass));
-    EXPECT_TRUE(SameBits(ka[i].energy_consumption, kb[i].energy_consumption));
-    EXPECT_TRUE(SameBits(ka[i].mass_balance_error, kb[i].mass_balance_error));
+  const KPIHistory& ha = a.solver->GetKPIHistory();
+  const KPIHistory& hb = b.solver->GetKPIHistory();
+  ASSERT_EQ(ha.Cycles(), hb.Cycles());
+  for (int c : ha.Cycles()) {
+    const auto ka = ha.Cycle(c);
+    const auto kb = hb.Cycle(c);
+    ASSERT_EQ(ka.size(), kb.size());
+    for (size_t i = 0; i < ka.size(); ++i) {
+      EXPECT_TRUE(SameBits(ka[i].purity, kb[i].purity));
+      EXPECT_TRUE(SameBits(ka[i].recovery, kb[i].recovery));
+      EXPECT_TRUE(SameBits(ka[i].productivity_mass, kb[i].productivity_mass));
+      EXPECT_TRUE(SameBits(ka[i].energy_consumption, kb[i].energy_consumption));
+      EXPECT_TRUE(SameBits(ka[i].mass_balance_error, kb[i].mass_balance_error));
+    }
   }
-  ExpectSameLogs(generic.Log(), legacy.Log());
-  EXPECT_TRUE(SameBits(generic.FinalState().y, legacy.FinalState().y));
-  EXPECT_TRUE(SameBits(generic.FinalState().yp, legacy.FinalState().yp));
+  ExpectSameLogs(a.solver->GetLog(), b.solver->GetLog());
+  EXPECT_TRUE(SameBits(Packed(a.solver->GetEquations(), false), Packed(b.solver->GetEquations(), false)));
+  EXPECT_TRUE(SameBits(Packed(a.solver->GetEquations(), true), Packed(b.solver->GetEquations(), true)));
 }
 
 Simulation ShortDeck(const std::string& name) {

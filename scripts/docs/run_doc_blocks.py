@@ -76,7 +76,13 @@ if _cap > 0:
 
         def _capped(self, cycles=None, *args, **kwargs):
             n = cycles if cycles is not None else int(self.get("cycle.number_of_cycles"))
-            return _run(self, min(int(n), _cap), *args, **kwargs)
+            n = min(int(n), _cap)
+            # A run does not write the deck, so cap the deck's own number of
+            # cycles too: the studies, optimisations and calibrations that a
+            # block runs next copy the deck (sim.to_json()) and run its cycles.
+            if int(self.get("cycle.number_of_cycles")) > n:
+                self["cycle.number_of_cycles"] = n
+            return _run(self, n, *args, **kwargs)
 
         _capped.__doc__ = _run.__doc__
         _sk.Simulation.run = _capped

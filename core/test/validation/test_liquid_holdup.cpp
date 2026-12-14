@@ -531,8 +531,8 @@ namespace adsim {
       // Closed form.
       const double c_in = 1.0e5 / (kR * T_in);
       const double n_dot = u * c_in;  // [mol/(m2 s)]
-      const double superheat = sim.Data().fluid.MolarEnthalpyChange("Water", T_sat, T_in);
-      const double sensible = sim.Data().fluid.MolarEnthalpyChange("Water", T0, T_sat);
+      const double superheat = sim.LastModel()->Deck().fluid.MolarEnthalpyChange("Water", T_sat, T_in);
+      const double sensible = sim.LastModel()->Deck().fluid.MolarEnthalpyChange("Water", T0, T_sat);
       const double c_v = 1.0e5 / (kR * T_sat);
       // Energy and mass at the front, solved for L_b and w (the vapour at T0
       // as datum).

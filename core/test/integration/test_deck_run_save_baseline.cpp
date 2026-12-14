@@ -287,7 +287,7 @@ TEST_P(RunSaveBaseline, RunThenSaveGivesTheBaselineBytes) {
   options.cycles = 1;
   options.on_message = [](LogLevel, const std::string&) {};
   const RunResult result = sim.Run(options);
-  const std::string after = Snapshot(sim.Data());
+  const std::string after = sim.SaveText();
   std::printf("[run-save] %-40s %-10s %6.2f s, %zu bytes\n", deck.c_str(), RunStatusName(result.status),
               result.wall_time_s, after.size());
 

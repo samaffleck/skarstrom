@@ -307,7 +307,7 @@ for rec in sim.css_history():
               rec.newton_residuals, rec.floquet_multiplier, rec.newton_outcome)
 ```
 
-`newton_cycles` counts the solve's extra cycles (cycle equivalents). `newton_residuals` is ‖F‖ at each Newton iterate, the start first, in the norm of `state_change`. `floquet_multiplier` is the dominant Floquet multiplier of the cycle map: the largest |1 − θ| over the eigenvalues θ of GMRES's Hessenberg matrix, the Ritz values of I − J. Only the directions the Krylov basis explored count, so a solve that needed few vectors can miss the slowest mode (0.30 on the first solve of Nguyen 2023 X, 0.99 on the second). The C++ API is `AccelerationMethod::NEWTON_KRYLOV`, `AccelerateCyclicSteadyState::NewtonRecords()` and the generic solver `SolveFixedPointNewtonKrylov` in `adsim/solver/newton_krylov.h`.
+`newton_cycles` counts the solve's extra cycles (cycle equivalents). `newton_residuals` is ‖F‖ at each Newton iterate, the start first, in the norm of `state_change`. `floquet_multiplier` is the dominant Floquet multiplier of the cycle map: the largest |1 − θ| over the eigenvalues θ of GMRES's Hessenberg matrix, the Ritz values of I − J. Only the directions the Krylov basis explored count, so a solve that needed few vectors can miss the slowest mode (0.30 on the first solve of Nguyen 2023 X, 0.99 on the second). The C++ API is `AccelerationMethod::NEWTON_KRYLOV`, `Simulation::NewtonKrylovRecords()` (*New in 0.21.*; `CSSAccelerator::NewtonRecords()` on the solver's accelerator) and the generic solver `SolveFixedPointNewtonKrylov` in `adsim/solver/newton_krylov.h`.
 
 ## Restarting from a cycle state and warm starts
 

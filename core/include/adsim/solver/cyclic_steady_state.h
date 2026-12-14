@@ -612,6 +612,32 @@ namespace adsim {
     static constexpr double kNewtonTightReltolFactor = 0.01;
     static constexpr double kNewtonDefaultToleranceFactor = 10.0;
 
+  private:
+    friend class cereal::access;
+    template <class Archive>
+    void serialize(Archive& ar, std::uint32_t const version) {
+      ar(cereal::make_nvp("Method", method_));
+    }
+  };
+
+  // The CSS accelerator of one run: the deck's acceleration settings
+  // (AccelerateCyclicSteadyState, copied when the run starts) and what the run
+  // collects (the histories, the Anderson pairs, the Newton-Krylov records and
+  // the cycle map). The solver owns it (CoupledSolver::Accelerator), so a run
+  // never writes the deck's settings; Simulation::CSSHistory reads the Newton
+  // records from the last run's solver.
+  class CSSAccelerator : public AccelerateCyclicSteadyState {
+  public:
+    CSSAccelerator() = default;
+    explicit CSSAccelerator(const AccelerateCyclicSteadyState& settings) : AccelerateCyclicSteadyState(settings) {}
+
+    // Takes new settings (a copy of the deck's) and forgets the run data;
+    // keeps the cycle map. The solver calls it when a run starts.
+    void BeginRun(const AccelerateCyclicSteadyState& settings) {
+      static_cast<AccelerateCyclicSteadyState&>(*this) = settings;
+      ResetRun();
+    }
+
     // Called after every cycle with the natural end-of-cycle state. Returns
     // true when it has moved the extrapolable fields of state (the caller then
     // validates and commits the re-seed). note, when given, says why a full
@@ -632,7 +658,7 @@ namespace adsim {
     // method behaves as Anderson). Not serialised.
     void SetCycleMap(std::shared_ptr<CycleMapEvaluator> evaluator) { cycle_map_ = std::move(evaluator); }
     // Forgets everything collected in a run (the histories, the Newton
-    // records); Simulation calls it before each run.
+    // records); BeginRun calls it.
     void ResetRun();
     // The Newton-Krylov solves of the last run, by cycle.
     const std::map<int, NewtonKrylovRecord>& NewtonRecords() const { return newton_records_; }
@@ -670,12 +696,6 @@ namespace adsim {
     int newton_cooldown_ = 0;                  // Anderson cycles left before the next attempt
     double newton_settled_residual_ = -1.0;    // residual of the last converged solve (< 0: none)
     bool newton_tight_ = false;                // a solve did not converge: later ones run tighter
-
-    friend class cereal::access;
-    template <class Archive>
-    void serialize(Archive& ar, std::uint32_t const version) {
-      ar(cereal::make_nvp("Method", method_));
-    }
   };
 
 } // end adsim namespace

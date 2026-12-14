@@ -601,7 +601,7 @@ Outcome RunCase(const Case& c, const std::string& save_as = "") {
     }
   }
   if (!save_as.empty()) {
-    test::SaveDeckAtomically(deck.sim.Data(), save_as);
+    test::SaveDeckAtomically(deck.sim, save_as);
     if (std::getenv("LUBERTI_VERBOSE")) {  // check that the saved deck reloads and runs
       Simulation again = Simulation::FromFile(save_as);
       RunOptions opts;  // the deck's own cycle count and CSS settings

@@ -181,12 +181,9 @@ namespace adsim {
     if (cycle.HasEndConditions())
       return fail("steps that end on a pressure are not supported by the prototype");
 
-    const double saved_reltol = data.settings.reltol;
-    if (options.reltol > 0.0) data.settings.reltol = options.reltol;
-    struct RestoreReltol {
-      UserData& d; double r;
-      ~RestoreReltol() { d.settings.reltol = r; }
-    } restore{ data, saved_reltol };
+    // The integrator's relative tolerance: options.reltol as an override of
+    // the deck's (the deck is not written).
+    const double run_reltol = options.reltol > 0.0 ? options.reltol : static_cast<double>(data.settings.reltol);
 
     std::string error;
     if (!data.PerformChecks(error)) return fail("checks failed: " + error);
@@ -202,6 +199,7 @@ namespace adsim {
     // A new integrator: its run state (step start time 0, no residual error,
     // a zero profile) is fresh.
     SolverData solver;
+    solver.SetRelativeTolerance(run_reltol);
     if (solver.Initialise(data, state, error) != IDA_SUCCESS) return fail("initialisation failed: " + error);
     for (auto& step : cycle.step_list_) step.ClearOutletConditions();
     cycle.ResolveBufferTankSources();
@@ -318,7 +316,7 @@ namespace adsim {
         const double vnorm = nd > 0 ? std::sqrt(sum / static_cast<double>(nd)) : 0.0;
         sunrealtype* a = N_VGetArrayPointer(atolS.v.back());
         for (sunindextype i = 0; i < n; ++i)
-          a[i] = (abstol[i] + data.settings.reltol * std::abs(yd0[i])) * (vnorm > 0.0 ? vnorm : 1.0);
+          a[i] = (abstol[i] + run_reltol * std::abs(yd0[i])) * (vnorm > 0.0 ? vnorm : 1.0);
       }
       sens_context.abstol = abstol;
       for (N_Vector* v : { &sens_context.ytmp, &sens_context.yptmp, &sens_context.rtmp }) {
@@ -332,7 +330,7 @@ namespace adsim {
       // The sensitivity residual is linear in s, so tolerances only steer the
       // corrector's convergence test; error control stays off so the step
       // sequence is the base run's.
-      const double reltol = data.settings.reltol;
+      const double reltol = run_reltol;
       const double rtolS = options.sens_reltol > 0.0 ? options.sens_reltol : reltol;
       for (int k = 0; k < ns; ++k) N_VScale(rtolS / reltol, atolS.v[k], atolS.v[k]);
       if (f == IDA_SUCCESS) f = IDASensSVtolerances(ida, rtolS, atolS.data());

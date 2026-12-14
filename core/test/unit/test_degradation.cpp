@@ -660,7 +660,7 @@ TEST(DegradationRun, InitialActivityAndCycleState) {
   BuildDeck(aged);
   aged.Data().adsorbent_directory.Get(ads).degradation_.initial_activity_[kCO2] = 0.5;
   ASSERT_TRUE(aged.Run().Ok());
-  const auto& layer = aged.Data().bed.layers_.layers_.front();
+  const auto& layer = aged.LastModel()->Deck().bed.layers_.layers_.front();  // the run's cells
   const int c = layer.domain_.start_index;
   const double q_fresh = fresh.RunEquations()->ads_concentration.at(ads).at(kCO2).var[c];
   const double q_aged = aged.RunEquations()->ads_concentration.at(ads).at(kCO2).var[c];
@@ -703,7 +703,7 @@ TEST(DegradationRun, ActivityRemapsWithTheGrid) {
   ASSERT_TRUE(aged.Run().Ok());
   CycleState x = aged.FinalState();
   auto& v = x.activity.at(ads).at(kDegradationAllComponents);
-  const auto& layer = aged.Data().bed.layers_.layers_.front();
+  const auto& layer = aged.LastModel()->Deck().bed.layers_.layers_.front();  // the run's cells
   for (int c = layer.domain_.start_index; c <= layer.domain_.end_index; ++c)
     v[c] = 0.5 + 0.04 * (c - layer.domain_.start_index);
   double mean = 0.0;
