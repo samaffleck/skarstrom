@@ -121,6 +121,17 @@ The struct gives, explicit in $(T, v = 1/C, y)$, the pressure, $(\partial P/\par
 - **Ideal-gas limit.** With $\Omega_a = \Omega_b = 0$ the struct gives the ideal gas exactly: $Z = 1$, $T\beta = 1$, $h^R = c_p^R = \bar h_i^R = 0$, $\ln\phi_i = 0$ and $\bar Z_i = 1$.
 - **Verification** (`core/test/unit/test_cubic_eos.cpp`): the closed forms against exact derivatives of the residual Helmholtz energy $A^R(T, V, n)$, the Euler sums and Gibbs–Duhem, and the PR and SRK backends of CoolProp 8.1.0 at six states (pure Kr and CO₂, Kr/Xe, CO₂/N₂ and H₂/CH₄/CO₂ at 9–30 bar) for $Z$, $T\beta$, $h^R$, $c_p^R$, $\ln\phi_i$ and the Joule–Thomson coefficient.
 
+### Performance of the real-gas model
+
+A cubic equation of state costs run time, because every residual evaluation computes $Z$, $T\beta$, $\bar Z_i$ and $\bar h_i^R$ of each cell and solves for the pressure. A component on the fugacity basis adds one $\phi_i$ evaluation per cell state. The wall times below are the median of three runs of the whole deck on one x86-64 server core (Release build, 4 cores shared, one run at a time). They show the order of magnitude, not a guarantee.
+
+| Deck | Ideal gas | Peng–Robinson, partial-pressure basis | Peng–Robinson, fugacity basis |
+|---|---|---|---|
+| `Perez2019_A` (250 cycles) | 56 s | 100 s (1.8×) | 117 s (2.1×) |
+| `Casas2012_Fig4_50_50_15bar_25C` | 3.8 s | 6.2 s (1.6×) | 6.9 s (1.8×) |
+
+A cubic deck takes about 1.6 to 1.8 times the ideal-gas time, and the fugacity basis adds 12 to 17 % on top of that. The ideal-gas run is not slower than before the real-gas work: `Perez2019_A` took 56 s before the cubic was added, and 56 s now. Use the ideal gas when $Z$ is within a few per cent of 1 ([Matching Another Model](model-conventions.md#ideal-gas-or-real-gas)).
+
 ### Liquid fluid
 
 !!! note "New in 0.19"
