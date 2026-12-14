@@ -96,6 +96,9 @@ This complements the existing coverage rather than duplicating it:
 | `test_extended_langmuir_freundlich.cpp` | Extended Langmuir-Freundlich (toPSAil form): competitive loadings, pure and IAST forms, trace components against the closed form down to y = 1e-5 |
 | `test_valve_bed_pressure.cpp` | Valve law read at the bed-end face or the end cell (`settings.valve_bed_pressure`), unconnected and connected |
 | `test_real_gas.cpp` | A cubic equation of state (Peng–Robinson) against thermodynamics evaluated in the test: a closed adiabatic CO₂ bed heated at 20 bar conserves the real-gas energy; an open adiabatic bed closes its energy balance with $h^{ig} + h^R$ at the ends, better on the finer grid; adiabatic filling to 20 bar against a 0-D real-gas balance; steady throttling through an inert bed against $\int \mu_{JT}\thinspace dP$ (and no temperature change for the ideal gas); $Z q_{st,p} = q_{st,f} + h^R$ for a pure gas; the departure from the ideal gas halves with the pressure; the cycle mole balance of Casas 2012 at 15 bar closes *(new in 0.21)* |
+| `test_cubic_eos.cpp` | The general cubic (Peng–Robinson, SRK): closed forms against the residual Helmholtz energy, Euler sums, Gibbs–Duhem, CoolProp PR and SRK backends, the ideal-gas limit, vapour root and stability checks *(new in 0.21)* |
+| `test_real_gas_equivalence.cpp` | A cubic with $\Omega_a = \Omega_b = 0$ against the ideal gas on the example decks *(new in 0.21)* |
+| `test_fugacity_basis.cpp`, `test_fugacity_basis_runs.cpp` | The isotherm pressure basis: the fugacity coefficient, the fit, IAST, the isosteric heat, the saved form; the heat released in a closed cell on each basis; bit-identical results for the ideal gas and the zero cubic *(new in 0.21)* |
 | `test_competitive_sips_trace_loading.cpp` | Competitive Sips kinds (extended_sips_2, arrhenius_sips) and extended_langmuir_freundlich: trace-component loadings against the published isotherms down to y = 1e-5, the documented continuation below, single-component and competitive paths agreeing, a trace front's first moment |
 
 ### Real gas: `test_real_gas.cpp` and `test_real_gas_equivalence.cpp`
@@ -105,6 +108,42 @@ This complements the existing coverage rather than duplicating it:
 - **Structural equivalence** (`RealGasEquivalence`, `test_real_gas_equivalence.cpp`): a cubic with $\Omega_a = \Omega_b = 0$ is the ideal gas exactly, but it runs through every real-gas branch (the concentration as a differential unknown with the pressure-explicit residual, the $\dot C/C$ accumulation, the face rule, the real-gas energy terms, $Z_1$ of the devices, the closures). Its KPIs and end profiles equal the ideal-gas run's to $2\times10^{-5}$ relative (`reltol` $10^{-9}$, 10 cells per layer): three decks in the fast tier, every example deck in the slow tier (`RealGasEquivalenceDecks.*`).
 - **Physics** (`RealGasPhysics`, `test_real_gas.cpp`): see the table above. Each reference is computed in the test from `CubicEOS` and the fluid's ideal-gas enthalpy, not from the engine's residuals.
 - **Ideal-gas decks unchanged**: an ideal-gas deck runs the ideal-gas instantiation of every residual, whose arithmetic is unchanged (`test_eos_gas_bitwise.cpp`), and saves no equation-of-state block, so the example decks and the validation tables do not change.
+
+#### The real-gas tests in detail
+
+*New in 0.21.* The tolerances are the values in the test source. The tests of the cubic compare with exact derivatives that the test computes, not with the engine's residuals.
+
+| Test | What it checks | Tolerance | File |
+|---|---|---|---|
+| `CubicEOS.OmegaConstantsSolveTheCriticalConditions` | $\Omega_a$ and $\Omega_b$ of PR and SRK solve the critical conditions of the cubic | $10^{-15}$ | `unit/test_cubic_eos.cpp` |
+| `CubicEOS.ClosedFormsMatchTheResidualHelmholtzEnergy` | $P$, $(\partial P/\partial T)_v$, $(\partial P/\partial v)_T$, $T\beta$, $Z$, $h^R$, $c_v^R$, $c_p^R$, $\ln\phi_i$ against exact derivatives of the residual Helmholtz energy | $10^{-14}$ relative ($10^{-13}$ for $h^R$, $c_v^R$, $c_p^R$) | `unit/test_cubic_eos.cpp` |
+| `CubicEOS.PartialMolarPropertiesSatisfyTheIdentities` | $\bar Z_i$, $\bar h_i^R$, $\bar v_i$: Euler sums, Gibbs–Duhem, $\bar h_i^R = -R T^2 \partial\ln\phi_i/\partial T$ | $10^{-14}$ to $10^{-9}$ | `unit/test_cubic_eos.cpp` |
+| `CubicEOS.MatchesCoolPropCubicBackends` | $Z$, $T\beta$, $h^R$, $c_p^R$, $\ln\phi_i$ against the PR and SRK backends of CoolProp at six states | $10^{-14}$ relative for $Z$ and $\ln\phi_i$; $10^{-13}$ for $T\beta$; $10^{-10}$ and $10^{-12}$ absolute for $h^R$ and $c_p^R$ | `unit/test_cubic_eos.cpp` |
+| `CubicEOS.JouleThomsonCoefficientMatchesCoolProp` | The Joule–Thomson coefficient against CoolProp | $10^{-13}$ relative | `unit/test_cubic_eos.cpp` |
+| `CubicEOS.IdealGasLimitIsExact` | With $\Omega_a = \Omega_b = 0$: $Z = 1$, $T\beta = 1$, every departure zero | exact | `unit/test_cubic_eos.cpp` |
+| `CubicEOS.VapourRootAndStabilityChecks` | The vapour root is the largest root with $Z > B$; metastable vapour is reported; $Z$ falls monotonically with pressure | $10^{-12}$ | `unit/test_cubic_eos.cpp` |
+| `EosGasBitwise.*` | The ideal-gas instantiation of every residual gives the arithmetic of the code before the real gas | bit for bit (derivatives: central differences) | `unit/test_eos_gas_bitwise.cpp` |
+| `RealGasEquivalence.ZeroCubicReproducesTheIdealGas` | The zero cubic through every real-gas branch gives the ideal-gas KPIs and end profiles (3 decks, 1 cycle, 10 cells, `reltol` $10^{-9}$) | $2\times10^{-5}$ relative | `integration/test_real_gas_equivalence.cpp` |
+| `RealGasEquivalenceDecks.ZeroCubicReproducesTheIdealGas/*` (slow tier) | The same, for every example deck with a gas (2 cycles, 10 cells) | $2\times10^{-5}$ relative | `integration/test_real_gas_equivalence.cpp` |
+| `RealGasPhysics.ClosedBedHeatingConservesTheRealGasEnergy` | A closed adiabatic CO₂ bed at 20 bar: the change of the real-gas energy equals the heat supplied | $10^{-5}$ relative | `validation/test_real_gas.cpp` |
+| `RealGasPhysics.OpenSystemEnergyBalanceCloses` | An open adiabatic bed closes its energy balance with $h^{ig} + h^R$ at the ends; the imbalance falls on the finer grid | 2 % of the enthalpy flow; fine grid below 0.7 times the coarse grid | `validation/test_real_gas.cpp` |
+| `RealGasPhysics.AdiabaticFillingMatchesTheZeroDimensionalBalance` | Adiabatic filling to 20 bar against a 0-D real-gas balance | 0.3 K; $2\times10^{-3}$ relative in $P$ | `validation/test_real_gas.cpp` |
+| `RealGasPhysics.ThrottlingFollowsTheJouleThomsonCoefficient` | Steady throttling through an inert bed against $\int \mu_{JT}\thinspace dP$; no temperature change for the ideal gas | 2 % of the cooling; $10^{-6}$ K for the ideal gas | `validation/test_real_gas.cpp` |
+| `RealGasPhysics.HeatOfAdsorptionIsZTimesThePartialPressureHeat` | $\bar Z q_{st,p} = q_{st,f} + h^R$ for a pure gas (CO₂ at 2.5 bar and 303 K: 24 899.4 J mol⁻¹) | 0.05 J mol⁻¹ | `validation/test_real_gas.cpp` |
+| `RealGasPhysics.DepartureHalvesWithThePressure` | The difference of Peng–Robinson from the ideal gas on a breakthrough deck halves when the pressure halves (the physical limit) | ratio $2.0 \pm 0.05$ and $\pm 0.03$ | `validation/test_real_gas.cpp` |
+| `RealGasPhysics.CycleMoleBalanceClosesWithPengRobinson` | The cycle mole balance of Casas (2012) at 15 bar closes with Peng–Robinson | $10^{-5}$ | `validation/test_real_gas.cpp` |
+| `FugacityBasis.PureFugacityCoefficientMatchesTheCubic` | The pure-component $\phi$ of the fitter equals the cubic's; $\phi = 1$ at zero pressure; CO₂ at 20 bar and 30 °C has $0.85 < \phi < 0.93$; an unknown fluid gives NaN | exact (`EXPECT_DOUBLE_EQ`) | `unit/test_fugacity_basis.cpp` |
+| `FugacityBasis.FitRecoversAFugacityBasisIsotherm` | Synthetic Langmuir data in the fugacity at three temperatures up to 30 bar: the fugacity fit recovers the parameters; the partial-pressure fit does not (its RMSE is more than 100 times larger); an unknown fluid is refused | $10^{-4}$ relative in the saturation loading and the energy, $10^{-3}$ in $b$ | `unit/test_fugacity_basis.cpp` |
+| `FugacityBasis.IastInTheFugacityReducesToIastInThePartialPressure` | IAST at $\phi_i y_i$ with $\phi = 1$ is IAST at $y_i$ bit for bit; with $\phi \ne 1$ the solve is exact in the fugacity | exact; $10^{-8}$ in the spreading pressure | `unit/test_fugacity_basis.cpp` |
+| `FugacityBasis.IsostericHeatAtPhiYIsTheFugacityBasisHeat` | The isosteric heat of an isotherm read at $\phi y P$ is $q_{st,f}$, whatever $\phi$ | 0.05 J mol⁻¹ | `unit/test_fugacity_basis.cpp` |
+| `FugacityBasis.BasisIsSavedOnlyWhenNotTheDefault` | A deck on the partial-pressure basis saves no basis block; a fugacity entry is saved, read back and listed in the registry | exact | `unit/test_fugacity_basis.cpp` |
+| `FugacityBasisRuns.HeatReleasedInAClosedCellOnEachBasis` | The heat released per mole adsorbed in a closed cell of CO₂ at 20 bar: $Z Q$ on the partial-pressure basis; $Q + h^R$ on the fugacity basis, which also equals $Z q_{st,p}$ of the same isotherm in the partial pressure | $10^{-9}$ relative; 0.1 J mol⁻¹ | `validation/test_fugacity_basis_runs.cpp` |
+| `FugacityBasisRuns.IdealGasDeckIsBitIdenticalOnTheFugacityBasis` | An ideal-gas deck with every isotherm on the fugacity basis equals the partial-pressure run, as $\phi = 1$ | bit for bit | `validation/test_fugacity_basis_runs.cpp` |
+| `FugacityBasisRuns.ZeroCubicIsBitIdenticalOnTheFugacityBasis` | The same for the zero cubic through the real-gas code path, also with IAST | bit for bit | `validation/test_fugacity_basis_runs.cpp` |
+| `FugacityBasisRuns.PengRobinsonDeckRunsAndDiffersOnTheFugacityBasis` | With Peng–Robinson the fugacity basis changes the loadings and the deck still runs | maximum relative change of the loading above $10^{-4}$ | `validation/test_fugacity_basis_runs.cpp` |
+
+The compressor and vacuum-pump power with $Z_1$ ([Boundary Conditions](boundary-conditions.md#compressors-and-vacuum-pumps-with-a-real-gas)) has no test of its own. The zero-cubic equivalence runs the $Z_1$ code path with $Z_1 = 1$. A test with $Z_1 \ne 1$ is open.
+
 
 ### `test_energy_balance.cpp`
 

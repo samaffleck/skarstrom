@@ -1,0 +1,2 @@
+### Added — real-gas documentation
+- The real-gas pages are complete: a "Matching Another Model" section on the ideal gas and the real gas (and the heat of adsorption on each isotherm basis), the real-gas and fugacity-basis tests in the verification page, the compressor and vacuum-pump power with the suction compressibility in the boundary-conditions page, and a performance note for the cubic equation of state.

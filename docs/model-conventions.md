@@ -219,6 +219,38 @@ When comparing with a code that stores nodes at the bed ends (a finite-differenc
 
 **Where in the code:** `Simulation::Positions`, `FacePositions` and `Series` (`core/include/adsim/simulation.h`); `core/src/solver/bed_series.cpp`.
 
+## Ideal gas or real gas
+
+!!! note "New in 0.21"
+    `fluid.equation_of_state` and `adsorbent[ID].isotherm_pressure_basis[C]` are new in 0.21.
+
+Most published PSA and TSA models use the ideal gas, and Skarstrom's default is the ideal gas too, so the two agree when they are set up in the same way. Decide which one the model that you match uses before you compare numbers.
+
+**When the ideal gas is adequate.** The departure of the gas from the ideal gas is first order in the pressure (the engine test `RealGasPhysics.DepartureHalvesWithThePressure` checks this). For N₂ and O₂ near ambient temperature, $|Z - 1|$ is small at a few bar. A strongly interacting gas such as CO₂ departs sooner: Peng–Robinson gives $Z \approx 0.9$ at 20 bar and 30 °C. Compute $Z$ at the highest pressure of the cycle first. If it is within a few per cent of 1 and the other model uses the ideal gas, keep the ideal gas: it matches that model and it is faster. At high pressure (above about 10 bar), for a dense or near-critical gas, or when the other model has a real-gas equation of state, switch.
+
+**How to switch.**
+
+- Set `fluid.equation_of_state` to `"peng_robinson"` or `"soave_redlich_kwong"` ([Equation of State](equation-of-state.md#real-gas-cubic-equation-of-state)). Use the equation of state that the other model uses, with the same binary parameters (`fluid.binary_interaction[A][B]`).
+- Set each isotherm on the basis on which it was fitted: `adsorbent[ID].isotherm_pressure_basis[C]` is `"partial_pressure"` (the default, for a fit to $p_i = y_i P$) or `"fugacity"` (for a fit to $f_i = \phi_i y_i P$) ([Isotherms](isotherms.md#partial-pressure-or-fugacity-the-isotherm-pressure-basis)). A library fit to partial pressures stays on the default.
+- Enter a velocity or a volumetric flow at the actual conditions of the boundary. The real-gas density sets the molar flow ([Boundary Conditions](boundary-conditions.md)).
+
+```python
+sim.fluid.equation_of_state = "peng_robinson"
+print(sim.get("fluid.equation_of_state"))
+sim.fluid.equation_of_state = "ideal_gas"          # back to the default
+```
+
+**The heat of adsorption on a real gas.** The conventions of [the table above](#heat-of-adsorption-sign) (`isosteric`, `internal_energy`, `isosteric_rt`) are ideal-gas definitions that come from the source papers. The engine applies the convention to the stored value as it is, and then applies a rule that depends on the isotherm basis. $\bar Z_i$ and $\bar h_i^R$ are the partial molar compressibility and the partial molar residual enthalpy of the gas in the cell:
+
+| Isotherm basis | The stored heat is | $\Delta H^{\mathrm{eff}}$ released per mole adsorbed |
+|---|---|---|
+| `partial_pressure` | $q_{st,p} = R T^2(\partial \ln p_i/\partial T)_q$ | $\bar Z_i\thinspace q_{st,p}$ |
+| `fugacity` | $q_{st,f} = R T^2(\partial \ln f_i/\partial T)_q$ | $q_{st,f} + \bar h_i^R$ |
+
+With the ideal gas, $\bar Z_i = 1$ and $\bar h_i^R = 0$, and both rules give the stored value. A **calorimetric** heat is already $\bar h_i - \tilde h_a$, the heat that is released in the cell. Do not enter it as it is. On the partial-pressure basis, store it divided by $\bar Z_i$ at the state of the measurement. On the fugacity basis, store it less $\bar h_i^R$ at that state. Then the engine releases the measured heat at the measured state. The derivation, with a worked CO₂ example, is in [Energy Balance](energy-balance.md#real-gas-cubic-equation-of-state).
+
+**What stays ideal.** The transport correlations, the condensation terms and the reaction activities do not use the real gas. Refer to the list in [Equation of State](equation-of-state.md#real-gas-cubic-equation-of-state). A real-gas run costs more time than an ideal-gas run ([Performance](equation-of-state.md#performance-of-the-real-gas-model)).
+
 ## Checklist: settings that most often differ
 
 Go through these before concluding that two models disagree.
@@ -235,6 +267,8 @@ Go through these before concluding that two models disagree.
 | Feed specification | as built | `sk.velocity` (actual flow at the bed face) vs `sk.molar_flow` (see [above](#velocity-volumetric-and-molar-feeds)) |
 | Particle porosity in the gas hold-up | $\epsilon_t = \epsilon_b + (1-\epsilon_b)\epsilon_p$ | `adsorbent[ID].particle_void_fraction` (0 for $\epsilon_t = \epsilon_b$) |
 | Density basis | particle density | `adsorbent[ID].solid_density` |
+| Equation of state | ideal gas | `fluid.equation_of_state` (`"ideal_gas"`, `"peng_robinson"`, `"soave_redlich_kwong"`; see [above](#ideal-gas-or-real-gas)) |
+| Isotherm pressure basis | partial pressure | `adsorbent[ID].isotherm_pressure_basis[C]` (`"partial_pressure"`, `"fugacity"`) |
 | Energy balance | non-isothermal, LTE | `energy_balance.energy_balance_mode`, `bed.thermal_equilibrium_mode` (`"lte"`, `"ltne"`) |
 | Valve bed-side pressure | the bed-end face | `settings.valve_bed_pressure` (`"face"`, `"end_cell"`) |
 
