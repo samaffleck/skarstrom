@@ -1,50 +1,56 @@
 # Verification
 
-**Verification** asks whether the solver solves its equations correctly; [Validation](validation.md) asks whether those are the right equations for real columns. Skarstrom's verification tests compare the solver with closed-form solutions of the governing equations, conservation identities and observed orders of convergence, so a failure means a defect, not a modelling choice. They live in [`core/test/validation/`](https://github.com/samaffleck/skarstrom/tree/main/core/test/validation) and run with the rest of the test suite (`ctest -R "^(AdiabaticAdsorption|AdvectionScheme(Conservation|Order|Robustness)|Analytic[A-Za-z]+|BlakeKozenyPressureDrop|ClosedBedEnergyTest|CompressorWork|CSSAcceleration|CyclicSteadyState|DispersionMassBalance|EquilibriumShock|ErgunPressureDrop|ErgunVelocity|ExtendedLangmuirTest|InletTemperatureProfile|Invariants|IsothermalMode|Ldf[A-Za-z]+|LtneRelaxationTest|NumericalVerification|PhysicsParitySerialisation|RobustnessGuards|ThermodynamicConsistency|DesorptionSimpleWave|CompetitiveLangmuirFronts|BlowdownCompositionPath|SkarstromCycleEquilibriumTheory|ThermalFronts|UnitOperations|MetamorphicRelations|MixedLayers|StructuredLayers|StructuredTransfer|StructuredHeat|StructuredMetamorphic|ParameterLimits|DegenerateMixtures|ThermodynamicBound|ExtremeConditions|CycleKpiGridConvergence|IntegratorTolerance|CSSConvergence|ManufacturedSolutions|ValveBedPressure|ExtendedLangmuirFreundlich(Test)?)\.|RobustnessFuzz|CompetitiveSips[A-Za-z]+\."`, one alternative per test suite).
+This page describes the verification tests of the engine: what each test file checks, and how the tests are designed. Read [Validation](validation.md) for the comparison with published experiments, and [Numerics](numerics.md) for the discretisation that the tests check.
 
-The rest of this page is the suite's README.
+**Verification** checks that the solver solves its equations correctly. [Validation](validation.md) checks that those equations are correct for real columns. The verification tests compare the solver with closed-form solutions of the governing equations, with conservation identities and with observed orders of convergence. Thus a failure shows a defect, not a modelling choice.
+
+The tests are in [`core/test/validation/`](https://github.com/samaffleck/skarstrom/tree/main/core/test/validation). They have no ctest label of their own. The fast tier (`ctest -LE "paper|slow"`) runs most of them, and the `slow` tier runs the others (`ADSIM_SLOW_TESTS` in `core/test/CMakeLists.txt`). To run only the tests of this directory, use this filter. It has one alternative for each test suite in the directory, and two single tests (`UserDataTest.RobustnessFuzz…` and `FilmCorrelation.HeatAndMassFollowTheLayerChoice`) whose suites also have tests in `core/test/unit/`:
+
+<!-- no-run: needs a build tree -->
+```bash
+ctest --preset linux-release -R '(^|/)(AdiabaticAdsorption|AdvectionSchemeConservation|AdvectionSchemeOrder|AdvectionSchemeRobustness|AnalyticDispersion|AnalyticRetardedDispersion|AnalyticTransportTest|AndersonAcceleration|AndersonSynthetic|BlakeKozenyPressureDrop|BlowdownCompositionPath|CSSAcceleration|CSSConvergence|CSSReference|CSSStartIndependence|ClosedAdiabaticLangmuir|ClosedBedEnergyTest|ClosedCondensation|CompetitiveLangmuirFronts|CompetitiveSipsBelowThreshold|CompetitiveSipsSingleComponentAgreement|CompetitiveSipsTraceBreakthrough|CompetitiveSipsTraceLoading|CompressorWork|CondensationDeck|ConservativeFaceFluxes|CycleEnergyBalanceDecks|CycleEnergyBalanceTest|CycleKpiGridConvergence|CyclicSteadyState|DegenerateMixtures|DesorptionSimpleWave|DispersionCorrelations|DispersionMassBalance|DualRateBreakthrough|DualRateLdf|DualRateRelaxationTest|EquilibriumShock|ErgunPressureDrop|ErgunVelocity|ExtendedLangmuirFreundlich|ExtendedLangmuirFreundlichTest|ExtendedLangmuirTest|ExtremeConditions|FugacityBasisRuns|GridSequencing|HeatingMediumAnalyticTest|HeatingMediumDutyTest|InertFlowThrough|InletTemperatureProfile|IntegratorTolerance|InternalEnergyConvention|Invariants|IsothermHeatOfAdsorption|IsothermalMode|LdfKineticsTest|LdfRateModel|LdfSecondOrderKineticsTest|LdfThomasFront|LiquidClosedHeating|LiquidEnergyBalanceTest|LiquidHoldupClosedCell|LiquidHoldupSteamFront|LiquidHoldupTest|LtneRelaxationTest|ManufacturedSolutions|MetamorphicRelations|MixedLayers|NaturalConvectionCoolingTest|NumericalVerification|ParameterLimits|PerComponentDispersion|PhysicsParitySerialisation|RealGasPhysics|RobustnessGuards|SeriesResistanceBreakthrough|SeriesResistanceLdf|SkarstromCycleEquilibriumTheory|StepEndPressureGapsTest|StepEndPressureTriggerTest|StructuredHeat|StructuredLayers|StructuredMetamorphic|StructuredTransfer|ThermalFronts|ThermodynamicBound|ThermodynamicConsistency|UnitOperations|ValveBedPressure|WallLiquidFilmTest)\.|UserDataTest\.RobustnessFuzz|FilmCorrelation\.HeatAndMassFollowTheLayerChoice'
+```
+
+The remainder of this page follows the README of the suite (`core/test/validation/README.md`). The table of files below also lists the test files that the README does not list yet.
 
 ## Analytical verification suite
 
-Tests in this directory compare the solver against **expected values derived
-from physics**, not against previously-recorded output. There are no golden
-files: if a test here fails, either the solver is wrong or the derivation in the
-test comment is wrong, and both are checkable by reading.
+The tests in this directory compare the solver with **expected values that come from the physics**. They do not compare it with recorded output. There are no golden files. If a test fails, the solver is wrong or the derivation in the test comment is wrong. A reader can check both.
 
-This complements the existing coverage rather than duplicating it:
+These tests add to the other test layers. They do not repeat them:
 
-| Layer | Where | What it proves |
+| Layer | Where | What it shows |
 |---|---|---|
-| Unit tests | `test/unit/` | Individual components behave as specified |
+| Unit tests | `test/unit/` | Each component operates as specified |
 | Integration tests | `test/integration/` | Cycles run, and mass is conserved |
-| Paper validation | `test/papers/` | Results match published experiments |
-| **Analytical validation** | **`test/validation/`** | **Results match closed-form solutions of the governing equations** |
+| Paper validation | `test/papers/` | Results agree with published experiments |
+| **Analytical verification** | **`test/validation/`** | **Results agree with closed-form solutions of the governing equations** |
 
 ### Design rules
 
-1. **The reference is written from the physics, not from `core/src`.** The
-   helpers in `validation_helpers.h` re-derive cylinder geometry, energy
-   inventories and heat fluxes from textbook forms. Do not refactor them to
-   share code with the solver — that would make the tests self-confirming.
-2. **Collapse the PDE to something solvable.** Most energy tests seal both ends
-   of the bed so that convection and axial conduction vanish identically and
-   every cell obeys the same ODE. The spatial discretisation then cannot
-   influence the answer, so any discrepancy is a defect in the physics.
-3. **Assert that the test can fail.** Each test contains a guard confirming the
-   effect it targets is actually present and large (`ASSERT_GT(gas_share, 0.1)`,
-   `ASSERT_LT(dU_bed, -100.0)`, `EXPECT_TRUE(flow_reversed)`, and so on). A
-   validation test that passes because the term under test is negligible is
-   worse than no test.
-4. **Tolerances come from the derivation.** Where a closed form is only
-   asymptotically exact, the tolerance is computed from the neglected term
-   (the Henry-limit tests scale theirs by `b*p`; the invariant tests set theirs
-   from the relevant equation's `abstol`) rather than picked to make the test
-   pass.
-5. **Prefer asserting a rate over asserting a number.** Several tests check the
-   *observed order of convergence* — that halving `dx` halves the error, or that
-   the polytropic work approaches the isothermal limit linearly in `n-1`. That
-   is a far stronger statement than any single tolerance, and it cannot be
-   satisfied by accident.
+1. **Write the reference from the physics, not from `core/src`.** The
+   helpers in `validation_helpers.h` derive the cylinder geometry, the energy
+   inventories and the heat fluxes again from textbook forms. Do not change
+   them to share code with the solver. Shared code makes a test confirm itself.
+2. **Reduce the PDE to a problem with a known solution.** Most energy tests close
+   both ends of the bed. Then convection and axial conduction are exactly zero,
+   and each cell obeys the same ODE. The spatial discretisation cannot change
+   the answer. Thus a difference is a defect in the physics.
+3. **Make sure that the test can fail.** Each test has a guard that confirms
+   that the effect under test is present and large (`ASSERT_GT(gas_share, 0.1)`,
+   `ASSERT_LT(dU_bed, -100.0)`, `EXPECT_TRUE(flow_reversed)` and others). A
+   test that passes because the term under test is negligible is worse than
+   no test.
+4. **Calculate the tolerance from the derivation.** Some closed forms are
+   exact only in a limit. For them, the tolerance comes from the neglected term:
+   the Henry-limit tests scale their tolerance by `b*p`, and the invariant tests
+   set theirs from the `abstol` of the related equation. Do not select a
+   tolerance that only makes the test pass.
+5. **Prefer a test of a rate to a test of a number.** Several tests check the
+   *observed order of convergence*. Examples: half the `dx` gives half the
+   error, and the polytropic work approaches the isothermal limit linearly in
+   `n-1`. This is a much stronger statement than one tolerance, and an
+   accident cannot satisfy it.
 
 ### Files
 
@@ -96,10 +102,26 @@ This complements the existing coverage rather than duplicating it:
 | `test_extended_langmuir_freundlich.cpp` | Extended Langmuir-Freundlich (toPSAil form): competitive loadings, pure and IAST forms, trace components against the closed form down to y = 1e-5 |
 | `test_valve_bed_pressure.cpp` | Valve law read at the bed-end face or the end cell (`settings.valve_bed_pressure`), unconnected and connected |
 | `test_real_gas.cpp` | A cubic equation of state (Peng–Robinson) against thermodynamics evaluated in the test: a closed adiabatic CO₂ bed heated at 20 bar conserves the real-gas energy; an open adiabatic bed closes its energy balance with $h^{ig} + h^R$ at the ends, better on the finer grid; adiabatic filling to 20 bar against a 0-D real-gas balance; steady throttling through an inert bed against $\int \mu_{JT}\thinspace dP$ (and no temperature change for the ideal gas); $Z q_{st,p} = q_{st,f} + h^R$ for a pure gas; the departure from the ideal gas halves with the pressure; the cycle mole balance of Casas 2012 at 15 bar closes *(new in 0.21)* |
-| `test_cubic_eos.cpp` | The general cubic (Peng–Robinson, SRK): closed forms against the residual Helmholtz energy, Euler sums, Gibbs–Duhem, CoolProp PR and SRK backends, the ideal-gas limit, vapour root and stability checks *(new in 0.21)* |
-| `test_real_gas_equivalence.cpp` | A cubic with $\Omega_a = \Omega_b = 0$ against the ideal gas on the example decks *(new in 0.21)* |
-| `test_fugacity_basis.cpp`, `test_fugacity_basis_runs.cpp` | The isotherm pressure basis: the fugacity coefficient, the fit, IAST, the isosteric heat, the saved form; the heat released in a closed cell on each basis; bit-identical results for the ideal gas and the zero cubic *(new in 0.21)* |
+| `../unit/test_cubic_eos.cpp` | The general cubic (Peng–Robinson, SRK): closed forms against the residual Helmholtz energy, Euler sums, Gibbs–Duhem, CoolProp PR and SRK backends, the ideal-gas limit, vapour root and stability checks *(new in 0.21)* |
+| `../integration/test_real_gas_equivalence.cpp` | A cubic with $\Omega_a = \Omega_b = 0$ against the ideal gas on the example decks *(new in 0.21)* |
+| `../unit/test_fugacity_basis.cpp`, `test_fugacity_basis_runs.cpp` | The isotherm pressure basis: the fugacity coefficient, the fit, IAST, the isosteric heat, the saved form; the heat released in a closed cell on each basis; bit-identical results for the ideal gas and the zero cubic *(new in 0.21)* |
 | `test_competitive_sips_trace_loading.cpp` | Competitive Sips kinds (extended_sips_2, arrhenius_sips) and extended_langmuir_freundlich: trace-component loadings against the published isotherms down to y = 1e-5, the documented continuation below, single-component and competitive paths agreeing, a trace front's first moment |
+| `test_cycle_energy_balance.cpp` | The cycle energy balance (`CycleEnergyBalance` in `kpi_history.h`) closes: closed adiabatic Langmuir bed heated and cooled (LTE and LTNE), wall, jacket and surroundings, inert flow-through, condensation, example decks |
+| `test_internal_energy_convention.cpp` | The `INTERNAL_ENERGY` heat-of-adsorption convention against its definition, $q_{st} = \Delta H + (c_{p,g} - c_{p,a}) T$ |
+| `test_heating_medium_analytic.cpp` | Heat-up by a heating medium (jacket) against the closed-form response of a closed, uniform, non-adsorbing bed |
+| `test_heating_medium_duty.cpp` | The logged heating-medium duty closes the first law of a closed bed, for heat in and heat out |
+| `test_liquid_energy_balance.cpp` | The cycle energy balance on a liquid deck (weakly compressible liquid): closed heated bed and flow cases |
+| `test_liquid_holdup.cpp` | Liquid hold-up on the solid (`condensation.holdup`): closed adiabatic cell (LTE and LTNE) and a steam front, against first-principles values |
+| `test_wall_liquid_film.cpp` | Liquid film on the inner wall (`equations/wall_film.h`): condensation on a cold wall and evaporation into dry gas |
+| `test_dual_rate_ldf.cpp` | Dual-rate LDF: descriptor and registry paths, split = 1 equals the first-order LDF, the two-rate relaxation, the cycle mole balance |
+| `test_series_resistance_ldf.cpp` | Series-resistance LDF coefficient: each term and their sum against the closed forms, the Arrhenius micropore term, equivalence with the Haynes coefficient |
+| `test_step_end_pressure_trigger.cpp` | Steps that end on a bed-end pressure (`StepEndCondition`): pressurisation and valve blowdown end at the closed-form times |
+| `test_step_end_pressure_gaps.cpp` | The same for the cases not in `test_step_end_pressure_trigger.cpp`: exponential boundary blowdown, vacuum-pump evacuation, the measuring point and the checks |
+| `test_css_anderson.cpp` | Anderson acceleration of the approach to CSS on a synthetic linear cycle map with two error modes |
+| `test_css_reference.cpp` | CSS stops (plain, Aitken, Anderson, warm start) against a long reference run, on the example decks |
+| `test_css_start_independence.cpp` | The cyclic steady state does not depend on the initial state (clean, saturated, hot and cold starts) |
+| `css_state_compare.h` | Distances between two CSS results of one deck (bed state, endpoint histories, KPIs), used by the two CSS tests above |
+| `test_grid_sequencing.cpp` | Grid sequencing: a coarse grid run to CSS, then a warm start on the fine grid, against the fine grid from a cold start |
 
 ### Real gas: `test_real_gas.cpp` and `test_real_gas_equivalence.cpp`
 

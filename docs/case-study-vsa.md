@@ -3,18 +3,20 @@
 !!! note "New in 0.9"
     The decks `Perez2019_CaseStudy_Base` and `Perez2019_CaseStudy_Base_LPP` and the builder script `examples/perez_2019_case_study.py`.
 
-This case study starts from the validated design of one CO₂/N₂ VSA paper, [Estupiñan Perez et al. (2019)](perez-2019-vpsa.md), adds the engineering constraints a real plant must meet, and re-optimises under them. This page describes its first step: the **base decks**. They run the paper's cycles at the paper's operating points, but the way a plant runs them:
+This case study starts from the validated design of one CO₂/N₂ VSA paper, [Estupiñan Perez et al. (2019)](perez-2019-vpsa.md). It adds the engineering constraints that a real plant must meet, and it optimises the process again under these constraints. The first part of the page describes the **base decks**. The second part describes the constrained optimisation and its results. Read the [Perez 2019 tutorial](perez-2019-vpsa.md) first, then [Global Variables](global-variables.md) and [Parametric Studies and Parameterisation](parameterisation.md).
 
-- **Steps are driven by devices, not imposed profiles.** A blower delivers the feed, the light product leaves through a valve, the bed is pressurised through a valve that opens on a ramp, and one vacuum pump does the blowdown and the evacuation.
-- **The cycle is an n-bed schedule.** The steps are timed as fractions of one cycle time, so the feed and the vacuum pump both run without a break.
-- **Each constraint is one parameter.** Every device setting and every constraint value is a [global variable](global-variables.md), so a [study](sensitivity.md) or an [optimiser](parameterisation.md#optimisation) can change it by its registry path.
+The base decks run the cycles of the paper at the operating points of the paper, but they run them as a plant does:
+
+- **Devices drive the steps, not imposed profiles.** A blower supplies the feed. The light product leaves through a valve. A valve that opens on a ramp pressurises the bed. One vacuum pump does the blowdown and the evacuation.
+- **The cycle is an n-bed schedule.** Each step time is a fraction of one cycle time. Thus the feed and the vacuum pump both operate without a break.
+- **Each constraint is one parameter.** Each device setting and each constraint value is a [global variable](global-variables.md). A [study](sensitivity.md) or an [optimiser](parameterisation.md#optimisation) can change it through its registry path.
 
 | Deck | Starts from | Cycle |
 |---|---|---|
 | `Perez2019_CaseStudy_Base` | `Perez2019_A` (four-step cycle) | Feed, Blowdown, Evacuation, Pressurisation from the feed header |
 | `Perez2019_CaseStudy_Base_LPP` | `Perez2019_D1` (light-product pressurisation) | Feed 1, Feed 2, Blowdown, Evacuation, Pressurisation (LPP), Idle |
 
-The column, the adsorbent, the heat transfer, the initial state and the solver settings are the validated decks' (`examples/perez_2019.py`). The momentum balance is Ergun (the validated decks use Kozeny–Carman), so the blower and the pump work against the full pressure drop.
+The column, the adsorbent, the heat transfer, the initial state and the solver settings are those of the validated decks (`examples/perez_2019.py`). The momentum balance is Ergun. The validated decks use Kozeny–Carman. With Ergun, the blower and the pump operate against the full pressure drop.
 
 ```python
 import skarstrom
@@ -31,7 +33,7 @@ print(result.status, result.healthy)
 
 ## The schedule
 
-The decks use fraction step-time mode: `cycle.total_time` and one fraction per step ([Cycles](cycles.md#step-timing)). The fractions are expressions of the variable `n_beds`, so the schedule follows the number of beds:
+The decks use the fraction step-time mode: `cycle.total_time` and one fraction for each step ([Cycles](cycles.md#step-timing)). The fractions are expressions of the variable `n_beds`. Thus the schedule follows the number of beds:
 
 | Rule | Four-step deck | LPP deck |
 |---|---|---|
@@ -40,15 +42,15 @@ The decks use fraction step-time mode: `cycle.total_time` and one fraction per s
 | The LPP step is as long as the partner's first feed step | — | Pressurisation: `feed1_share / n_beds` |
 | The rest of the cycle | Pressurisation: `1 - 2 / n_beds` | Idle (both ends closed): `1 - (2 + feed1_share) / n_beds` |
 
-The cycle time is `n_beds * t_feed`. The feed time and velocity are the paper's, so with `n_beds` = 3 the cycle is 297 s (four-step) and 433.5 s (LPP). With fewer than three beds there is no time left for pressurisation.
+The cycle time is `n_beds * t_feed`. The feed time and the feed velocity are those of the paper. Thus with `n_beds` = 3 the cycle is 297 s (four-step) and 433.5 s (LPP). With fewer than three beds, no time is left for pressurisation.
 
-**Where the single-bed model is an approximation.** Skarstrom solves one bed and represents its partners with [connections](connecting-beds.md):
+**Where the single-bed model is an approximation.** Skarstrom solves one bed. [Connections](connecting-beds.md) represent the partner beds:
 
-- The LPP valve connects the top of Feed 1 with the top of Pressurisation. Each side reads the other bed's pressure from the previous cycle, so the two flows agree only at cyclic steady state.
-- The feed header is held at a fixed pressure (`p_feed_header`). In a plant the blower also supplies the pressurisation gas while it feeds another bed. The feed flow does not respond to that extra draw here.
-- The vacuum pump runs at all times, but the pump model has no inertia and no shared suction header. Blowdown and evacuation of different beds never overlap in this schedule, so this is exact for the schedule, not for a pump that serves two beds at once.
-- The Idle step of the LPP deck is a closed bed. In a plant it is the bed waiting for its feed slot.
-- The vent valves have no check valve. With a larger LPP valve the LPP draw exceeds what the feed bed produces and gas flows back in through the Feed 1 vent (the validated `Perez2019_D1` deck draws 6 % of its feed back this way). `cv_lpp` is chosen just below that point. Turning on the check valve (`endpoint[N].valve.check_valve`) in this single-bed model needs a feed that is a molar flow, not a velocity at the bed pressure; that is left for the optimisation step.
+- The LPP valve connects the top of Feed 1 with the top of Pressurisation. Each side reads the pressure of the other bed from the previous cycle. Thus the two flows agree only at cyclic steady state.
+- The feed header has a fixed pressure (`p_feed_header`). In a plant, the blower also supplies the pressurisation gas while it feeds another bed. In these decks, the feed flow does not change because of that extra draw.
+- The vacuum pump operates at all times, but the pump model has no inertia and no shared suction header. In this schedule, the blowdown and the evacuation of different beds never overlap. Thus the model is exact for this schedule, but not for a pump that serves two beds at the same time.
+- The Idle step of the LPP deck is a closed bed. In a plant, it is the bed that waits for its feed slot.
+- The vent valves have no check valve. With a larger LPP valve, the LPP draw is more than the feed bed produces, and gas flows back in through the Feed 1 vent. (The validated `Perez2019_D1` deck draws 6 % of its feed back in this way.) The value of `cv_lpp` is just below that point. The check valve (`endpoint[N].valve.check_valve`) in this single-bed model needs a feed that is a molar flow, not a velocity at the bed pressure. The optimisation step does not use the check valve.
 
 ## The devices
 
@@ -60,29 +62,45 @@ The cycle time is `n_beds * t_feed`. The feed time and velocity are the paper's,
 | Pressurisation (four-step) | Valve from the feed header | A valve stream from `p_feed_header`, C<sub>v</sub> = `cv_pressurisation`, that opens on a ramp (`valve_ramp_start`, `valve_ramp_time`; below) |
 | Pressurisation (LPP) | Valve between the beds | A valve stream at each end, C<sub>v</sub> = `cv_lpp`, connected so that each reads the other bed's pressure. Both ends open on the same ramp |
 
-The power falls to zero as the pressure ratio goes to 1. Near the atmosphere the pump then moves a finite volume flow, as a constant-speed pump does. With a constant power, the flow at the start of blowdown is unbounded: the pressure ratio is 1, so the power can move any flow. With a constant power the approach to fluidisation reached 19–31 at the start of blowdown. With the power curve it stays below 1 in blowdown and evacuation.
+The power decreases to zero when the pressure ratio goes to 1. Thus, near the atmospheric pressure, the pump moves a finite volume flow, as a constant-speed pump does. With a constant power, the flow at the start of blowdown has no limit: the pressure ratio is 1, so the power can move any flow. With a constant power, the approach to fluidisation was 19–31 at the start of blowdown. With the power curve, it stays below 1 in blowdown and evacuation.
 
-The power curve is zero at P = p<sub>atm</sub> and negative above it. A negative power is taken as zero, so **the pump moves no gas while the bed end is above p<sub>atm</sub>**. Each feed step ends at about 100.5 kPa (the blower's pressure drop and the Ergun pressure drop), above p<sub>atm</sub> = 100 kPa. So the pump starts only when the bed end falls below p<sub>atm</sub>, which in these decks happens because the evacuated bed takes up CO₂. From the decks' initial state the pump stalls for the first cycles: in cycle 0 of the Base deck neither the blowdown nor the evacuation moves gas, and in the LPP deck the blowdown moves none and the evacuation starts after 11 % of its step. From about cycle 4 it starts within 0.05 s, and at cyclic steady state within a fraction of a second, so the results below are not affected. A variant can stall for longer, or for good: a feed that ends further above p<sub>atm</sub> (a larger vent-valve pressure drop, a higher feed velocity), a saturated bed with little uptake, or an optimiser candidate. The end-of-run warning **Pump stall** (`settings.warn_pump_stall`) reports a pump stream whose power is zero or negative for more than 5 % of its step in the last cycle. To remove the stall, raise the reference pressure of the curve above the feed-end pressure (for example W<sub>max</sub> (1 − P / (1.02 p<sub>atm</sub>)), then match the step pressures again), or use a constant power with a pumping speed (`endpoint[N].pump.speed`, see [Pumps](boundary-conditions.md#pumps-compressors-and-vacuum-pumps)), which moves gas at any suction pressure.
+The power curve is zero at P = p<sub>atm</sub> and negative above it. The engine uses zero for a negative power. Thus **the pump moves no gas while the bed end is above p<sub>atm</sub>**. Each feed step ends at about 100.5 kPa (the blower's pressure drop and the Ergun pressure drop), above p<sub>atm</sub> = 100 kPa. Thus the pump starts only when the bed end decreases below p<sub>atm</sub>. In these decks, this occurs because the evacuated bed adsorbs CO₂. From the initial state of the decks, the pump stalls for the first cycles:
+
+- In cycle 0 of the Base deck, the blowdown and the evacuation move no gas.
+- In cycle 0 of the LPP deck, the blowdown moves no gas, and the evacuation starts after 11 % of its step.
+- From approximately cycle 4, the pump starts within 0.05 s. At cyclic steady state, it starts within a fraction of a second. Thus the stall has no effect on the results below.
+
+A variant can stall for longer, or for all cycles. Examples are a feed that ends further above p<sub>atm</sub> (a larger vent-valve pressure drop, a higher feed velocity), a saturated bed with little uptake, or an optimiser candidate. The end-of-run warning **Pump stall** (`settings.warn_pump_stall`) reports a pump stream whose power is zero or negative for more than 5 % of its step in the last cycle (`kPumpStallFraction` in `adsim/solver/operating_limits.h`). To remove the stall, do one of these:
+
+1. Increase the reference pressure of the curve above the feed-end pressure, for example W<sub>max</sub> (1 − P / (1.02 p<sub>atm</sub>)). Then match the step pressures again.
+2. Use a constant power with a pumping speed (`endpoint[N].pump.speed`, see [Pumps](boundary-conditions.md#pumps-compressors-and-vacuum-pumps)). This pump moves gas at all suction pressures.
 
 ### The ramped valve opening
 
 !!! note "New in 0.9"
     The [valve opening ramp](boundary-conditions.md#opening-ramp) and the variables `valve_ramp_start` and `valve_ramp_time` of both decks.
 
-A pressurisation valve that opens fully at the start of the step sees the largest pressure difference it will ever see: the header is at 1 bar and the bed has just been evacuated to 4 kPa. Its flow is largest in that first instant, and it enters a bed full of thin gas, so the pressure gradient at the feed end is steep. With the four-step deck's valve fully open at once, the approach to fluidisation reaches 3.6 at the feed end for a moment. A smaller valve does not solve this: the approach falls below 1 only for C<sub>v</sub> below about 0.001, and that valve then cannot pressurise the bed in its step. An earlier search of 844 runs without the ramp found no design that meets the fluidisation constraint and still pressurises the bed.
+A pressurisation valve that opens fully at the start of the step has its largest pressure difference at that time: the header is at 1 bar and the bed is at 4 kPa after the evacuation. Thus its flow is largest in that first instant. The flow enters a bed of low-density gas, so the pressure gradient at the feed end is steep. When the valve of the four-step deck opens fully at once, the approach to fluidisation is 3.6 at the feed end for a short time. A smaller valve is not a solution: the approach decreases below 1 only for C<sub>v</sub> below approximately 0.001, and that valve cannot pressurise the bed in its step. An earlier search of 844 runs without the ramp found no design that meets the fluidisation constraint and also pressurises the bed.
 
-A plant valve does not open in an instant. Actuated valves have a stroke time, and pressurisation valves are often given a slow opening to protect the bed. The decks now model this with the valve's [opening ramp](boundary-conditions.md#opening-ramp): the valve opens from `valve_ramp_start` of its C<sub>v</sub> to fully open over `valve_ramp_time` from the start of the step, along a smooth cubic. The first instant then sees a small valve, and the full valve acts only once the bed pressure, and with it the gas density at the feed end, has risen.
+A plant valve does not open in an instant. Actuated valves have a stroke time. Pressurisation valves often open slowly to protect the bed. The decks model this with the [opening ramp](boundary-conditions.md#opening-ramp) of the valve. The valve opens from the fraction `valve_ramp_start` of its C<sub>v</sub> to fully open, over the time `valve_ramp_time` from the start of the step, along a smooth cubic. Thus the valve is small in the first instant. The full valve operates only after the bed pressure, and with it the gas density at the feed end, increases.
 
 | Deck | Valve | `valve_ramp_start` | `valve_ramp_time` | Effect at the base point |
 |---|---|---|---|---|
 | Four-step | Feed header | 0.1 | 20 s | Approach to fluidisation in pressurisation 3.62 → 0.95. Pressure drop 14.1 → 3.7 kPa m⁻¹. The bed still comes within 2 % of 1 bar after 31.7 s of its 99 s step |
 | LPP | Both ends of the LPP valve | 0.2 | 8 s | Pressure drop in the LPP step 16.2 → 5.7 kPa m⁻¹ (its approach to fluidisation was already 0.3: the LPP enters from the top). The bed ends the step at 99.86 kPa, 1.4 % below the validated deck |
 
-The start opening sets the peak: at the base C<sub>v</sub>, an opening of 0.1 gives 0.95 and 0.2 gives 1.39, whatever the ramp time from 20 to 30 s. The ramp time sets how soon the bed fills. Both are decision variables of the optimisation.
+The start opening sets the peak approach to fluidisation. At the base C<sub>v</sub>, an opening of 0.1 gives 0.95 and an opening of 0.2 gives 1.39, for all ramp times from 20 to 30 s. The ramp time sets how quickly the bed fills. Both are decision variables of the optimisation.
 
 ## Matching the paper's operating points
 
-The device settings were chosen so that the device-driven steps reach the pressures that the validated decks reach at cyclic steady state. These are not the nominal end values of the validated decks' imposed profiles, because those profiles do not reach their end values in the step time. The pump power and the blowdown share were solved together for the two vacuum pressures. The pressurisation valve was chosen to reach 1 bar within the paper's 30 s, and its opening ramp was then added (the pump power and the share were solved again with the ramp in place). The vent valve keeps the feed step within 0.7 kPa of 1 bar. The tolerance is 2 % on the step-end pressures.
+The device settings make the device-driven steps reach the pressures that the validated decks reach at cyclic steady state. These pressures are not the nominal end values of the imposed profiles of the validated decks, because those profiles do not reach their end values in the step time. The procedure was:
+
+1. Solve the pump power and the blowdown share together for the two vacuum pressures.
+2. Select the pressurisation valve that reaches 1 bar within the 30 s of the paper.
+3. Add the opening ramp of the valve. Solve the pump power and the blowdown share again with the ramp.
+4. Select the vent valve that keeps the feed step within 0.7 kPa of 1 bar.
+
+The tolerance on the step-end pressures is 2 %.
 
 | Setting | Four-step | LPP | Why |
 |---|---|---|---|
@@ -109,7 +127,7 @@ At cyclic steady state (this engine version, 80 cells; specific energy = vacuum-
 | Specific energy, MJ kg⁻¹ | 0.752 | 0.746 | 0.821 | 0.817 |
 | Cyclic steady state | cycle 48 | cycle 49, 39 s | cycle 92 | cycle 94, 56 s |
 
-Purity, recovery and specific energy agree with the validated decks to within 0.9 points and 0.8 %. On this engine version the LPP blowdown ends at 7.94 kPa, 2.7 % below the validated deck and outside the 2 % tolerance of the device settings below: the settings were solved on an earlier engine version and have not been solved again. The productivity is lower because the n-bed schedule makes the cycle longer: the feed time is the paper's, but the evacuation and pressurisation get a full third of the cycle each. The LPP pressurisation ends just below the feed bed's pressure, at 99.9 kPa. The validated deck pressurises to 1 atm while its feed vents to 1 bar.
+Purity, recovery and specific energy agree with the validated decks to within 0.9 points and 0.8 %. On this engine version, the LPP blowdown ends at 7.94 kPa. This is 2.7 % below the validated deck and outside the 2 % tolerance of the device settings (above). The settings were solved on an earlier engine version, and nobody solved them again. The productivity is lower because the n-bed schedule makes the cycle longer. The feed time is that of the paper, but the evacuation and the pressurisation each get a full third of the cycle. The LPP pressurisation ends just below the pressure of the feed bed, at 99.9 kPa. The validated deck pressurises to 1 atm while its feed vents to 1 bar.
 
 ## The constraint parameters
 
@@ -126,12 +144,12 @@ These registry paths are the settings the case study varies:
 | `variable[blower_efficiency]` | Blower efficiency | 0.7 |
 | `variable[cv_vent]`, `variable[cv_pressurisation]`, `variable[cv_lpp]` | Valve coefficients, mol s⁻¹ bar⁻¹ | above |
 | `variable[valve_ramp_start]`, `variable[valve_ramp_time]` | Pressurisation valve opening ramp: share of C<sub>v</sub> open at the start of the step, time to open fully | 0.1, 20 s / 0.2, 8 s |
-| `variable[p_atm]`, `variable[p_feed_header]` | Atmosphere and feed-header pressure | 1 bar |
+| `variable[p_atm]`, `variable[p_feed_header]` | Atmosphere and feed-header pressure. `p_feed_header` is in the four-step deck only | 1 bar |
 | `variable[feed1_share]` | Share of the feed time in Feed 1, the LPP supply (LPP deck) | 0.190 |
 | `variable[p_evac_floor]` | Constraint: lowest allowed evacuation pressure | 10 kPa |
 | `variable[purity_target]`, `variable[recovery_target]` | Constraint: CO₂ purity and recovery targets | 0.95, 0.90 |
 
-The last three are constraint values. The run does not use them: the base decks reproduce the paper, whose evacuation goes below a 10 kPa floor. The optimisation step of the case study checks them.
+The last three rows are constraint values. The run does not use them. The base decks reproduce the paper, and the evacuation of the paper goes below a 10 kPa floor. The optimisation step of the case study checks these values.
 
 ```python
 sim = skarstrom.examples.Perez2019_CaseStudy_Base_LPP.load()
@@ -154,7 +172,7 @@ skarstrom examples run Perez2019_CaseStudy_Base --json -q > base.json
 !!! note "New in 0.9"
     The script `examples/perez_2019_case_study_optimise.py`.
 
-`examples/perez_2019_case_study_optimise.py` searches the device settings and the schedule of the two base decks with NSGA-II ([pymoo](https://pymoo.org), `pip install pymoo`), in the way of `examples/optimise_nsga2.py` ([Optimisation](parameterisation.md#multi-objective-optimisation-with-nsga-ii)). Each candidate is one run to cyclic steady state. The candidates of a generation run in parallel processes.
+`examples/perez_2019_case_study_optimise.py` searches the device settings and the schedule of the two base decks with NSGA-II ([pymoo](https://pymoo.org), `pip install pymoo`). It uses the method of `examples/optimise_nsga2.py` ([Optimisation](parameterisation.md#multi-objective-optimisation-with-nsga-ii)). Each candidate is one run to cyclic steady state. The candidates of a generation run in parallel processes. Without options, the script searches both decks with the `energy` objectives, a population of 12 (`--pop`) and 5 generations (`--gen`).
 
 <!-- no-run: needs a repository checkout and pymoo; each generation takes minutes -->
 ```bash
@@ -168,7 +186,7 @@ python examples/perez_2019_case_study_optimise.py --pop 24 --gen 20 --workers 8 
 
 ### Decision variables
 
-The variables are registry paths of the decks' [global variables](global-variables.md). The bounds are in `VARIABLES` at the top of the script, with the reason for each. `n_beds` stays 3, so `variable[t_feed]` sets the cycle time (`n_beds * t_feed`).
+The variables are registry paths of the [global variables](global-variables.md) of the decks. The bounds are in `VARIABLES` at the top of the script, with the reason for each bound. The value of `n_beds` stays at 3. Thus `variable[t_feed]` sets the cycle time (`n_beds * t_feed`).
 
 | Variable | Four-step deck | LPP deck |
 |---|---|---|
@@ -182,14 +200,14 @@ The variables are registry paths of the decks' [global variables](global-variabl
 | `variable[valve_ramp_time]` | 1–60 s | 1–30 s |
 | `variable[cv_vent]` | 0.05–2 mol s⁻¹ bar⁻¹ | 0.05–2 |
 
-The base decks have no pressure set points: the pump power and the blowdown share set the blowdown and evacuation pressures, and the valves set the feed and pressurisation pressures. The pump power, the valve coefficients and the valve's start opening are searched in log10 (`LOG_SCALE`). Each spans one to two decades, and the plant constraints hold only near the small end, which a uniform search of a few generations seldom samples.
+The base decks have no pressure set points. The pump power and the blowdown share set the blowdown and evacuation pressures. The valves set the feed and pressurisation pressures. The script searches the pump power, the valve coefficients and the start opening of the valve in log10 (`LOG_SCALE`). Each of these variables spans one to two decades. The plant constraints are satisfied only near the small end, and a uniform search of a few generations seldom samples that end.
 
 #### Feed per cycle as a decision variable
 
 !!! note "New in 0.20"
     Call-level variables and `assign=` in `skarstrom.optimisation.optimise`, and `skarstrom optimise`.
 
-The feed that enters a bed in one cycle is `feed_velocity × t_feed` (m of superficial feed per cycle). It sets how far the CO₂ front moves, so it dominates purity and recovery, and a search over `t_feed` and `feed_velocity` as independent variables follows a ridge on which only the product matters. To search the product directly, keep `feed_velocity` and replace `t_feed` with the feed per cycle. The deck is not edited: `feed_per_cycle` is a call-level variable, and `t_feed` is written from it for each candidate:
+The feed that enters a bed in one cycle is `feed_velocity × t_feed` (m of superficial feed per cycle). This value sets how far the CO₂ front moves. Thus it has the largest effect on purity and recovery. A search over `t_feed` and `feed_velocity` as independent variables follows a ridge on which only their product is important. To search the product directly, keep `feed_velocity` and replace `t_feed` with the feed per cycle. This does not change the deck. `feed_per_cycle` is a call-level variable, and the optimiser calculates `t_feed` from it for each candidate:
 
 <!-- long: 20 cycle simulations to cyclic steady state -->
 ```python
@@ -209,18 +227,24 @@ result = opt.optimise(
 result.x, result.assigned["variable[t_feed]"]
 ```
 
-The same in a deck: add `feed_per_cycle` as a global variable and give `t_feed` the formula `feed_per_cycle / feed_velocity`; then optimise over `variable[feed_per_cycle]`. See [Derived decision variables](parameterisation.md#derived-decision-variables). The NSGA-II script below searches `t_feed` itself.
+To do the same in a deck:
+
+1. Add `feed_per_cycle` as a global variable.
+2. Give `t_feed` the formula `feed_per_cycle / feed_velocity`.
+3. Optimise over `variable[feed_per_cycle]`.
+
+Refer to [Derived decision variables](parameterisation.md#derived-decision-variables). The NSGA-II script of this page searches `t_feed` directly.
 
 ### Objectives
 
-The script has two objective sets (`--objectives`). Each set is a separate run, because they answer different questions. With all four objectives in one run, the front is a four-dimensional surface that a small population cannot cover, and the purity and recovery targets would be objectives and constraints at the same time.
+The script has two objective sets (`--objectives`). Each set is a separate run, because the two sets answer different questions. With all four objectives in one run, the front is a four-dimensional surface that a small population cannot cover. Also, the purity and recovery targets would be objectives and constraints at the same time.
 
-- `energy` (default): minimise the specific electrical energy, in kWh per tonne of CO₂ (the `electrical_energy` KPI: vacuum-pump and blower work per kg of CO₂, divided by 3600), and maximise the productivity, in kg of CO₂ per tonne of adsorbent per hour. All the constraints below apply. This is the design question.
-- `purity`: maximise CO₂ purity and recovery, with the plant constraints but not the purity and recovery targets. This is the front that the paper optimised. With `--unconstrained`, only cyclic steady state and a healthy run are required: this is the paper's search with the devices of the case study.
+- `energy` (default): minimise the specific electrical energy, in kWh per tonne of CO₂, and maximise the productivity, in kg of CO₂ per tonne of adsorbent per hour. The energy is the `electrical_energy` KPI (vacuum-pump and blower work per kg of CO₂) divided by 3600. All the constraints below apply. This is the design question.
+- `purity`: maximise CO₂ purity and recovery. The plant constraints apply, but the purity and recovery targets do not. The paper optimised this front. With `--unconstrained`, the only requirements are cyclic steady state and a healthy run. This is the search of the paper with the devices of the case study.
 
 ### Constraints
 
-A candidate is feasible when every margin is zero or more. Each margin is normalised by its bound. NSGA-II ranks infeasible candidates by their summed violation, so the search moves towards the feasible region before it has found it.
+A candidate is feasible when each margin is zero or more. The script divides each margin by its bound. NSGA-II ranks infeasible candidates by the sum of their violations. Thus the search moves towards the feasible region before it finds that region.
 
 | Constraint | Value checked | Source |
 |---|---|---|
@@ -233,7 +257,7 @@ A candidate is feasible when every margin is zero or more. Each margin is normal
 | Converged | The run reached cyclic steady state and `result.healthy` is true | `RunResult` |
 | No outlet backflow (`--backflow-constraint`) | Gas in through an unconnected outlet ≤ 0.1 % of the cycle feed | `sim.operating_limits()` (`outlet_backflow` warning) |
 
-The operating-limit values are those at the logged times. A peak between two log points is not seen. The backflow is always recorded. It is not enforced by default: the LPP base deck itself draws 12.3 % of its cycle feed back in through the Feed 1 vent at cyclic steady state, so every LPP candidate would be infeasible. With an unchecked vent, the vent back-feeds the light-product draw (see [Connecting Beds](connecting-beds.md#pressure-order-through-a-connection)); with a checked vent the draw must come from the producing bed. The vacuum floor is a constraint on the result, not a limit of the pump model.
+The operating-limit values are those at the logged times. The script does not see a peak between two log points. The script always records the backflow. By default, it does not apply the backflow constraint. The reason is that the LPP base deck itself draws 12.3 % of its cycle feed back in through the Feed 1 vent at cyclic steady state, so all LPP candidates would be infeasible. A vent without a check valve supplies the light-product draw by backflow (see [Connecting Beds](connecting-beds.md#pressure-order-through-a-connection)). With a check valve on the vent, the draw must come from the producing bed. The vacuum floor is a constraint on the result, not a limit of the pump model.
 
 The base points are infeasible. The table gives their values (`--base-only`):
 
@@ -246,18 +270,26 @@ The base points are infeasible. The table gives their values (`--base-only`):
 | Lowest vacuum pressure ≥ 10 kPa | 3.9 kPa (fails) | 3.1 kPa (fails) |
 | Outlet backflow (recorded) | 0 | 12.3 % of the feed |
 
-In the feed step the pressure drop is about 0.6 kPa m⁻¹. The pressure-drop bound acts on the pressurisation transients, where a valve opens onto an evacuated bed. With the opening ramps, both base points meet the fluidisation and pressure-drop constraints. They fail the vacuum floor and the targets.
+In the feed step, the pressure drop is approximately 0.6 kPa m⁻¹. The pressure-drop bound applies to the pressurisation transients, where a valve opens onto an evacuated bed. With the opening ramps, both base points meet the fluidisation and pressure-drop constraints. They do not meet the vacuum floor and the targets.
 
 ### Warm starts, parallel runs and resuming
 
-- **Warm starts.** Each worker process keeps a `skarstrom.optimisation.StateCache`. Each candidate starts from the cyclic steady state of the nearest candidate that the worker has run (`skarstrom.optimisation.run_warm`, distance in the variables scaled by their bounds). The runs below give the saving. `--no-warm-start` runs every candidate from the deck's initial state.
+- **Warm starts.** Each worker process keeps a `skarstrom.optimisation.StateCache`. Each candidate starts from the cyclic steady state of the nearest candidate that the worker ran before (`skarstrom.optimisation.run_warm`). The distance is measured in the variables, scaled by their bounds. The runs below give the saving. `--no-warm-start` runs each candidate from the initial state of the deck.
 - **Seeds.** The first population is the base deck's own point and a uniform sample of the box from `--seed`. NSGA-II uses the same seed.
-- **The results file.** Every evaluation is appended to `results.csv` in `--out` (default `examples/output/case_study/`): the deck, the study, the variables, the status, the CSS cycle, the cycles run, the run-health codes, whether the run was warm-started, the wall time, the four KPIs, each constraint's value, each margin and `feasible`.
-- **Resuming.** Run the same command again. The candidates that are already in the file are read back and not run again. With the same seed, NSGA-II proposes the same candidates, so the search continues where it stopped. A larger `--gen` continues a finished search.
+- **The results file.** The script adds each evaluation to `results.csv` in `--out` (default `examples/output/case_study/`). Each row has the deck, the study, the variables, the status, the CSS cycle, the cycles run, the run-health codes, the warm-start flag, the wall time, the four KPIs, the value of each constraint, each margin and `feasible`.
+- **Resuming.** Run the same command again. The script reads back the candidates that are already in the file and does not run them again. With the same seed, NSGA-II proposes the same candidates. Thus the search continues from where it stopped. A larger `--gen` continues a finished search.
 
 ### The three fronts
 
-The six studies ran on a 4-core machine (seed 1, warm starts on), with the opening ramps as decision variables. The `purity` studies had a population of 24 and ran 25 generations, the `energy` studies 24 and 20, the `--unconstrained` studies 16 and 15: 1320 runs per deck, three times the 844 runs of an earlier search without the ramps. The four-step studies ran on 2026-11-09. The LPP studies ran again on 2026-12-03 (`--deck Base_LPP`), after the LPP deck's vents gained N₂ as their backflow gas and its Feed 1 top node began to mix the back-fed gas into the LPP valve; 1270 of the 1320 LPP runs reached cyclic steady state; they took 9.1 hours of run time on 4 workers. Each front below takes every converged evaluation of the deck, whatever its study, that satisfies the constraints named (`--summary`). The searches are still shorter than the paper's 4800 evaluations per front, so the fronts are lower bounds on what is possible.
+The six studies ran on a 4-core machine (seed 1, warm starts on), with the opening ramps as decision variables:
+
+| Study | Population | Generations |
+|---|---|---|
+| `purity` | 24 | 25 |
+| `energy` | 24 | 20 |
+| `purity --unconstrained` | 16 | 15 |
+
+This gives 1320 runs for each deck, three times the 844 runs of an earlier search without the ramps. The four-step studies ran on 2026-11-09. The LPP studies ran again on 2026-12-03 (`--deck Base_LPP`). Before that run, the vents of the LPP deck got N₂ as their backflow gas, and its Feed 1 top node started to mix the back-fed gas into the LPP valve. Of the 1320 LPP runs, 1270 reached cyclic steady state. They used 9.1 hours of run time on 4 workers. Each front below includes all converged evaluations of the deck, from all studies, that satisfy the named constraints (`--summary`). The searches are shorter than the 4800 evaluations for each front of the paper. Thus the fronts are lower bounds on what is possible.
 
 | Front (purity / recovery, %) | Four-step | LPP |
 |---|---|---|
@@ -287,24 +319,24 @@ The cost of each practical constraint, alone and together, over the same evaluat
 | Evacuation ≥ 10 kPa | none reaches 95 % | none reaches 90 % | none reaches 95 % | 44.8 % |
 | All three | none reaches 95 % | none reaches 90 % | none reaches 95 % | 44.8 % |
 
-- **Unconstrained, the devices pass every paper point.** The three-bed schedule gives the evacuation a full third of the cycle. Both decks meet both targets. The four-step deck reaches 97.1 % purity at 90.3 % recovery; it evacuates to about 1 kPa, and its pumps lift the bed (approach to fluidisation 4.3). The LPP deck reaches 99.3 % purity at 91.1 % recovery and 98.8 / 92.5; it evacuates to about 1.5 kPa, at an approach to fluidisation of 1.2.
-- **With the plant limits, no design meets 95 % purity and 90 % recovery.** None of the 832 evaluations that meet every practical constraint (364 four-step, 468 LPP) reaches both targets. The `energy` studies therefore have no feasible point. Their output is the candidate closest to the targets: four-step 79.5 / 22.5 at 155 kWh t⁻¹, LPP 54.8 / 87.7 at 121 kWh t⁻¹.
-- **The ramps open the fluidisation and pressure-drop constraints.** With the opening ramp, both constraints cost at most 7 points of recovery (the four-step deck's fluidisation, at 95 % purity), and at most 2.5 points on the LPP deck (its fluidisation; its pressure drop costs nothing). The plant-limit fronts moved up against the earlier search: four-step from 57.4 / 13.8 to 72.9 / 26.0 and 80.1 / 21.8, LPP to 54.8 / 87.7 and 57.3 / 68.7 from 53.1 / 57.4. The four-step designs on the plant-limit front open the feed-header valve from 2–7 % of its C<sub>v</sub>. Most LPP designs on the plant-limit front also open the LPP valve slowly, from about 5 % of its C<sub>v</sub> over about 8 s.
-- **The 10 kPa floor is the constraint that decides.** Every point of the plant-limit fronts ends its evacuation within 1.8 kPa of the floor. At 10 kPa, 13X still holds much of its CO₂, so the working capacity collapses and the N₂ co-adsorbed in the feed step is not cleared. The floor alone removes every design at 95 % purity on both decks.
+- **Without constraints, the devices pass all paper points.** The three-bed schedule gives the evacuation a full third of the cycle. Both decks meet both targets. The four-step deck reaches 97.1 % purity at 90.3 % recovery. It evacuates to approximately 1 kPa, and its pumps lift the bed (approach to fluidisation 4.3). The LPP deck reaches 99.3 % purity at 91.1 % recovery, and 98.8 / 92.5. It evacuates to approximately 1.5 kPa, at an approach to fluidisation of 1.2.
+- **With the plant limits, no design meets 95 % purity and 90 % recovery.** The study has 832 evaluations that meet all practical constraints (364 four-step, 468 LPP). None of them reaches both targets. Thus the `energy` studies have no feasible point. Their output is the candidate nearest to the targets: four-step 79.5 / 22.5 at 155 kWh t⁻¹, LPP 54.8 / 87.7 at 121 kWh t⁻¹.
+- **With the ramps, the fluidisation and pressure-drop constraints cost little.** With the opening ramp, the two constraints cost a maximum of 7 points of recovery on the four-step deck (its fluidisation, at 95 % purity). On the LPP deck, they cost a maximum of 2.5 points (its fluidisation). Its pressure drop costs nothing. The plant-limit fronts moved up from the earlier search: four-step from 57.4 / 13.8 to 72.9 / 26.0 and 80.1 / 21.8, LPP from 53.1 / 57.4 to 54.8 / 87.7 and 57.3 / 68.7. The four-step designs on the plant-limit front open the feed-header valve from 2–7 % of its C<sub>v</sub>. Most LPP designs on the plant-limit front also open the LPP valve slowly, from approximately 5 % of its C<sub>v</sub> over approximately 8 s.
+- **The 10 kPa floor is the constraint that decides the result.** Each point of the plant-limit fronts ends its evacuation within 1.8 kPa of the floor. At 10 kPa, 13X still holds much of its CO₂. Thus the working capacity becomes very small, and the evacuation does not remove the N₂ that the bed co-adsorbs in the feed step. The floor alone removes all designs at 95 % purity on both decks.
 
 ### What the laboratory column cannot reach
 
-Under the practical constraints, the laboratory column of this case study (0.3 m of 13X, one vacuum pump, three beds on a 3-bed schedule) does not reach 95 % purity and 90 % recovery together. The best constrained designs are about 90 % purity at 19 % recovery and 55 % purity at 88 % recovery. The fluidisation and pressure-drop limits are met by slow-opening valves at little cost. The vacuum floor is not: the purity–recovery targets need an evacuation to 1–3 kPa, which is what the paper and the unconstrained search use.
+With the practical constraints, the laboratory column of this case study (0.3 m of 13X, one vacuum pump, three beds on a 3-bed schedule) does not reach 95 % purity and 90 % recovery together. The best constrained designs are approximately 90 % purity at 19 % recovery and 55 % purity at 88 % recovery. Slow-opening valves meet the fluidisation and pressure-drop limits at little cost. They do not meet the vacuum floor. The purity–recovery targets need an evacuation to 1–3 kPa. The paper and the search without constraints use such an evacuation.
 
-These directions could change that. They are not results of this study:
+These directions could change the result. They are not results of this study:
 
-- **A lower vacuum floor.** The floor is a constraint value (`variable[p_evac_floor]`), not a device limit. The unconstrained fronts show what a pump that holds 1–3 kPa at the column does. Whether a plant can hold that at scale, with pipe losses and a pump's real curve, is the question.
-- **Pilot scale.** A longer column, a larger diameter and a real header change the ratio of the void and pipe volumes to the bed, the heat transfer through the wall and the pressure drop per metre. All three move the trade-off between the floor and the working capacity.
-- **More beds or more steps.** A heavy reflux, a pressure equalisation or a second stage concentrates the CO₂ without a deeper vacuum. The paper's LPP cycle is one such step. Two-stage processes are the common answer for 95/90 at a moderate vacuum.
+- **A lower vacuum floor.** The floor is a constraint value (`variable[p_evac_floor]`), not a device limit. The fronts without constraints show the effect of a pump that holds 1–3 kPa at the column. The open question is whether a plant can hold that pressure at scale, with pipe losses and the real curve of a pump.
+- **Pilot scale.** A longer column, a larger diameter and a real header change the ratio of the void and pipe volumes to the bed, the heat transfer through the wall and the pressure drop per metre. All three change the trade-off between the floor and the working capacity.
+- **More beds or more steps.** A heavy reflux, a pressure equalisation or a second stage increases the CO₂ concentration without a deeper vacuum. The LPP cycle of the paper is one such step. Two-stage processes are the usual solution for 95/90 at a moderate vacuum.
 
-The summary tables are in [`examples/case_study_results/`](https://github.com/samaffleck/skarstrom/tree/main/examples/case_study_results): `fronts.csv` (the paper points and the two fronts, with the decision variables), `constraint_cost.csv`, `paper.csv`, `best.csv` and `counts.csv`. The full results files (1320 rows per deck, 1.4 MB together) are not committed. The LPP rows of the summary tables come from the 2026-12-03 re-run, written with `--summary` from its own results file; the four-step rows are those of 2026-11-09. The notebook [`examples/notebooks/case_study_vsa.ipynb`](https://github.com/samaffleck/skarstrom/blob/main/examples/notebooks/case_study_vsa.ipynb) plots the three fronts from `fronts.csv`.
+The summary tables are in [`examples/case_study_results/`](https://github.com/samaffleck/skarstrom/tree/main/examples/case_study_results): `fronts.csv` (the paper points and the two fronts, with the decision variables), `constraint_cost.csv`, `paper.csv`, `best.csv` and `counts.csv`. The repository does not contain the full results files (1320 rows for each deck, 1.4 MB together). The LPP rows of the summary tables come from the run of 2026-12-03, written with `--summary` from its own results file. The four-step rows are those of 2026-11-09. The notebook [`examples/notebooks/case_study_vsa.ipynb`](https://github.com/samaffleck/skarstrom/blob/main/examples/notebooks/case_study_vsa.ipynb) plots the three fronts from `fronts.csv`.
 
-The warm starts reduced the work by about half. A warm-started candidate ran 38 cycles to CSS on average, against 68 for the cold starts (23 s against 50 s of wall time).
+The warm starts decreased the work by approximately half. On average, a warm-started candidate ran 38 cycles to CSS, and a cold-started candidate ran 68 cycles (23 s and 50 s of wall time).
 
 To repeat the runs:
 
