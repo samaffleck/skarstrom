@@ -10,7 +10,7 @@ abstract: >-
 authors:
   - family-names: Affleck
     given-names: Sam
-version: "0.22.0"
+version: "0.23.0"
 date-released: "2026-12-17"
 # Licence: keep in step with LICENSE, NOTICE, README.md and pyproject.toml.
 license: Apache-2.0
