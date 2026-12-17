@@ -2377,26 +2377,30 @@ PYBIND11_MODULE(_core, m) {
             for (auto& st : f->streams_) {
               if (!st) continue;
               py::dict sd;
+              // The device's tag in the stream kind table, as the deck view reports it.
+              const adsim::KindDescriptor* stream_kind =
+                  adsim::KindAt(adsim::ModelFamily::Stream, static_cast<std::size_t>(st->GetType()));
+              const std::string stream_tag = stream_kind ? stream_kind->tag : std::string("unsupported");
               sd["name"] = st->name_;
               sd["endpoint"] = st->endpoint_id_;
               sd["temperature_profile"] = tprofile(st->temperature_profile_.get());
               sd["buffer_tank"] = tank_of(st->buffer_tank_);
               if (auto* bs = dynamic_cast<BoundaryStream*>(st.get())) {
-                sd["type"] = "stream";
+                sd["type"] = stream_tag;
                 sd["flow"] = kind(b::FlowKinds(), static_cast<int>(bs->boundary_flow_->GetType()));
                 sd["profile"] = tprofile(bs->boundary_flow_->profile_.get());
                 sd["pump"] = pump_of(bs->pump_.get());
               } else if (auto* vs = dynamic_cast<ValveBoundaryStream*>(st.get())) {
-                sd["type"] = "valve";
+                sd["type"] = stream_tag;
                 sd["profile"] = tprofile(vs->boundary_value_.get());
                 sd["pump"] = py::none();
               } else if (auto* ps = dynamic_cast<PumpBoundaryStream*>(st.get())) {
-                sd["type"] = "pump";
+                sd["type"] = stream_tag;
                 sd["power"] = ps->power_ ? kind(b::PumpPowerKinds(), static_cast<int>(ps->power_->GetType()))
                                          : std::string("constant");
                 sd["pump"] = pump_of(ps->pump_.get());
               } else {
-                sd["type"] = "unsupported";
+                sd["type"] = stream_tag;
               }
               streams.append(sd);
             }
