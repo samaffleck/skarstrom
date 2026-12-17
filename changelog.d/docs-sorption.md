@@ -1,0 +1,3 @@
+### Fixed — sorption documentation
+- `docs/isotherms.md`, `docs/isotherm-fitting.md`, `docs/kinetic-models.md` and `docs/transport-correlations.md` were checked against the engine and rewritten in Simplified Technical English. Each page now starts with its scope, a source-file table and a symbol table, and gives the kind tags of every model.
+- Corrected: the liquid molecular diffusivity (Wilke–Chang, or `fluid.solute_diffusivity`) that the solver uses on a liquid deck; the start values that `set_rate_model` gives each rate preset; the `slow_` leaves of a dual-rate model; the isotherm kinds that the fitter has a default set-up for (`toth_catso` included); condensation, which a deck can now model outside the isotherm; and several version notes and threshold values.
