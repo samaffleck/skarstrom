@@ -1,36 +1,70 @@
 # Using the C++ Library
 
-The engine is the static library `adsim` (CMake target `Adsim::adsim`), written in C++20. Its public headers are in `core/include/adsim/`; the most useful entry points are:
+This page tells you how to use the engine from your own C++ project: the public headers, the `adsim::Simulation` class, an install with `find_package`, a subproject build with `add_subdirectory`, a WebAssembly build, and the deck file format. Read [Getting Started](getting-started.md#building-the-c-library-and-tests) first to build the engine.
+
+The engine is the static library `adsim` (CMake target `Adsim::adsim`), written in C++20. Its public headers are in `core/include/adsim/`. The most useful entry points are:
 
 | Header | What it gives you |
 |---|---|
-| `adsim/simulation.h` | `adsim::Simulation`: load a deck, get/set parameters, run (blocking or in slices), read KPIs, the CSS history, time series and axial profiles. The Python package wraps exactly this class. |
-| `adsim/objects/user_data.h` | `adsim::UserData`, the whole deck (fluid, adsorbents, bed, cycle, settings), and `LoadFromJson` / `SaveToJson` / `SaveToString` / `LoadFromString`. |
-| `adsim/objects/deck_io.h` | `LoadDeckFlexible`: load deck JSON text with either root shape (`"simulation"` or cereal's default `"value0"`). |
-| `adsim/objects/deck_edit.h` | Structural edits that keep a deck consistent: add/remove a component (with every mole-fraction map and adsorbent), add/remove adsorbents and library adsorbents, add/remove/move layers, steps and streams, switch any model to another kind keeping the parameters the two share, connect and disconnect endpoints, stable IDs, connection repair, filling the gaps run-time initialisation would fill. With the parameter registry it is the whole editing API of a deck. |
-| `adsim/objects/model_kinds.h` | One descriptor per model kind (tag, label, ordered parameters with unit, default, bounds and tunable flag; for isotherms the IAST family and fitter flags), and `ModelFields` binding a live model's parameters to those names. |
-| `adsim/parameters/parameter_registry.h` | The parameter registry: every settable deck value by stable path (`step[2].time`, `adsorbent[1].isotherm[CarbonDioxide].b1`, ...). |
+| `adsim/simulation.h` | `adsim::Simulation`: load a deck, get and set parameters, run (blocking or in slices), and read the KPIs, the CSS history, time series and axial profiles. The Python package wraps this class. |
+| `adsim/solver/model.h` | `adsim::Model`: the compiled copy of a deck that a run integrates (`Model::Compile`), and `RunOverrides`. *New in 0.21.* Refer to [A run does not write the deck](#a-run-does-not-write-the-deck). |
+| `adsim/objects/user_data.h` | `adsim::UserData`, the full deck (fluid, adsorbents, bed, cycle, settings), and `LoadFromJson` / `SaveToJson` / `SaveToString` / `LoadFromString`. |
+| `adsim/objects/deck_io.h` | `LoadDeckFlexible`: load deck JSON text with each of the two root shapes (`"simulation"` or the cereal default `"value0"`). |
+| `adsim/objects/deck_edit.h` | Structural edits that keep a deck consistent: add or remove a component (with each mole-fraction map and adsorbent), add or remove adsorbents and library adsorbents, add, remove and move layers, steps and streams, switch a model to a different kind and keep the parameters that the two kinds share, connect and disconnect endpoints, stable IDs, connection repair, and the fill-in of the entries that the run initialisation would fill. With the parameter registry, these edits are the full editing API of a deck. |
+| `adsim/objects/model_kinds.h` | One descriptor for each model kind (tag, label, ordered parameters with unit, default, bounds and tunable flag; for isotherms also the IAST family and the fitter flags), and `ModelFields`, which binds the parameters of a live model to those names. |
+| `adsim/parameters/parameter_registry.h` | The parameter registry: each settable deck value by a stable path (`step[2].time`, `adsorbent[1].isotherm[CarbonDioxide].b1`, ...). |
 | `adsim/objects/adsorbent_library.h` | Read the curated adsorbent catalogue (`data/adsorbents/library.json`). |
-| `adsim/objects/porous_media.h` | `adsim::Adsorbent` and `SaveAdsorbentToJSON` / `LoadAdsorbentFromJSON`, one adsorbent per file (the library entry format). The save is atomic (a temporary file renamed over the target) and throws `std::runtime_error` naming the file and the reason when it cannot write it. |
+| `adsim/objects/porous_media.h` | `adsim::Adsorbent` and `SaveAdsorbentToJSON` / `LoadAdsorbentFromJSON`, one adsorbent in each file (the format of a library entry). The save is atomic: it writes a temporary file and renames it over the target. If it cannot write the file, it throws `std::runtime_error` with the file name and the reason. |
 | `adsim/equations/isotherm_kinds.h` | Isotherm kind tags (`"sips"`, `"dual_site_langmuir_p"`, ...), generic parameter access and single-component evaluation. |
-| `adsim/solver/isotherm_fit.h` | The isotherm fitter (global MaxLIPO search plus bounded Levenberg–Marquardt). |
+| `adsim/solver/isotherm_fit.h` | The isotherm fitter (global MaxLIPO search, then bounded Levenberg–Marquardt). |
 | `adsim/solver/coupled_solver.h` | `CoupledSolver` (blocking cycle loop) and `CoupledSolverChuncked` (time-sliced, for single-threaded hosts). |
-| `adsim/solver/kpis.h`, `adsim/solver/kpi_config.h` | KPI calculation and the deck's KPI configuration. |
-| `adsim/solver/optimisation.h`, `adsim/solver/parameterisation.h` | dlib-based optimiser and the parameter-fitting helpers. |
+| `adsim/solver/cycle_state.h` | `CycleState`: the state at the end of a cycle, for restarts and warm starts ([Cyclic Steady State](cyclic-steady-state.md#restarting-from-a-cycle-state-and-warm-starts)). |
+| `adsim/solver/run_health.h` | The run-health checks, their thresholds and `RunHealthWarning` ([Run Health](run-health.md)). |
+| `adsim/solver/kpis.h`, `adsim/solver/kpi_config.h` | KPI calculation and the KPI configuration of the deck. |
+| `adsim/solver/optimisation.h`, `adsim/solver/parameterisation.h` | The dlib-based optimiser and the parameter-fitting helpers. |
+| `adsim/solver/calibration.h` | The fit of deck parameters to measured data ([Parameterisation](parameterisation.md#fitting-parameters-to-measured-data)). |
 | `adsim/solver/optimisation_driver.h` | The optimisation of a deck in chunks (`OptimisationRun`: `Start` / `Advance` / `Stop`), the optimisation problem as JSON and the progress rows. *New in 0.21.* |
 | `adsim/version.h` | Generated version macros (`ADSIM_VERSION_STRING`, `adsim::kVersionString`). |
 
 ```cpp
+#include <cstdio>
+
 #include "adsim/simulation.h"
 
 int main() {
   adsim::Simulation sim = adsim::Simulation::FromFile("examples/decks/Perez2019_A.json");
   sim.SetParameter("step[Feed].time", 120.0);
-  adsim::RunResult r = sim.Run();
+  adsim::RunOptions options;
+  options.cycles = 20;                     // this run only; the deck keeps its own value
+  adsim::RunResult r = sim.Run(options);
   for (const auto& k : sim.KPIs(-1)) std::printf("%s purity %.3f\n", k.component.c_str(), k.purity);
   return r.Ok() ? 0 : 1;
 }
 ```
+
+## A run does not write the deck
+
+!!! note "Changed in 0.21"
+    `adsim::Model`, `Simulation::LastModel()`, `Simulation::SaveText()`, `RunOptions::min_cycles`
+    and `RunOptions::reltol` are new. `RunOptions::cycles` no longer stays in the deck after the run.
+
+`Simulation::Run` and `Simulation::Start` compile the deck one time for each run (`Model::Compile`, `adsim/solver/model.h`). The compile does these steps on a copy of the deck:
+
+1. It copies the deck (`UserData::Clone`).
+2. It evaluates each expression of the copy.
+3. It runs the deck checks.
+4. If the checks pass, it applies the `Initialise` fix-ups and fills the caches that the run reads (the layer cells, the fluid cache, the binary-diffusion table).
+
+The run integrates the copy. Thus the deck in `Simulation::Data()` does not change during a run. `Simulation::LastModel()` gives the model of the last run (`nullptr` before the first run).
+
+| Item | Behaviour |
+|---|---|
+| `RunOptions::cycles` | The maximum number of cycles for this run. The deck keeps its `cycle.number_of_cycles`. |
+| `RunOptions::min_cycles` | Replaces `css.min_cycles` for this run. A warm start subtracts the cycles behind its state. |
+| `RunOptions::reltol` | Replaces `settings.reltol` for this run. |
+| `Save`, `ToJson`, `SaveText()` | After a run, while the deck is unchanged since that run, they write the copy of the run (its endpoint summaries, resolved step times, evaluated run-time expressions and fix-ups) with the `SimulationInfo` of the deck. Otherwise they write the deck. `SaveText()` gives the bytes that `Save` writes and does not count a save. |
+
+Thus a load, a run and a save give the same file as before 0.21. But the number of cycles in the file is the value of the deck, not the value of `RunOptions::cycles`. To change the number of cycles in the deck, set `cycle.number_of_cycles`. In Python, `sim.run(cycles=N)` uses `RunOptions::cycles`.
 
 ## As an installed package (`find_package`)
 
@@ -42,41 +76,48 @@ cmake --install build/linux-release
 ```
 
 ```cmake
-find_package(Adsim 0.1 CONFIG REQUIRED)
+find_package(Adsim 0.21 CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE Adsim::adsim)
 ```
 
-The package accepts a request only for its own major.minor version (CMake's `SameMinorVersion`), so `0.1` finds a 0.1.x install but not 0.2.0. Ask for the version you installed.
+The package accepts a request only for its own major.minor version (CMake `SameMinorVersion`). Thus `0.21` finds a 0.21.x install, but it does not find 0.22.0. Ask for the version that you installed.
 
-The install tree contains the static libraries (adsim, SUNDIALS, muparser, dlib), the public headers with the third-party headers they include (under `include/adsim/third_party`), the CMake package files and the licence texts. `scripts/test_install_consumer.sh` builds `core/install_consumer/` against a fresh install to prove it works.
+The install tree contains:
+
+- the static libraries (adsim, SUNDIALS, muparser, dlib).
+- the public headers, and the third-party headers that they include (under `include/adsim/third_party`).
+- the CMake package files.
+- the licence texts.
+
+`scripts/test_install_consumer.sh` builds `core/install_consumer/` against a new install to make sure that the install works.
 
 ## As a subproject (`add_subdirectory`)
 
-A front end that pins the engine as a git submodule (or a release tarball) builds it in-tree:
+A front end that pins the engine as a git submodule (or a release tarball) builds it in its own tree:
 
 ```cmake
 add_subdirectory(external/skarstrom)          # this repository
 target_link_libraries(my_frontend PRIVATE Adsim::adsim)
 ```
 
-- The options default to what a front end wants: `ADSIM_BUILD_TESTS`, `ADSIM_BUILD_BENCH` and `ADSIM_INSTALL` are `OFF` when the engine is not the top-level project. Set them before `add_subdirectory` to override.
-- The engine's settings are directory-scoped (C++20, the Emscripten exception flag) and do not change the parent's. The dependency options it sets (`BUILD_SHARED_LIBS`, the SUNDIALS and dlib switches) are cache entries without `FORCE`, so a value the parent already set wins.
-- `Adsim::adsim` carries the include directories and `EIGEN_MPL2_ONLY` to your targets.
-- The engine's targets (`adsim`, `dlib`, `muparser`, the `sundials_*` libraries) must not clash with targets of the same name in the parent.
-- The bundled data are at `examples/decks/`, `data/adsorbents/` and `data/cycles/` of the checkout, for front ends that ship them as assets. File names there are shell-safe (checked by the `DataFileNamesAreShellSafe` test).
+- The option defaults are those that a front end usually needs. `ADSIM_BUILD_TESTS`, `ADSIM_BUILD_BENCH` and `ADSIM_INSTALL` are `OFF` when the engine is not the top-level project. To change them, set them before `add_subdirectory`.
+- The settings of the engine have directory scope (C++20, the Emscripten exception flag). They do not change the settings of the parent. The dependency options that the engine sets (`BUILD_SHARED_LIBS`, the SUNDIALS and dlib switches) are cache entries without `FORCE`. Thus a value that the parent already set has priority.
+- `Adsim::adsim` gives the include directories and `EIGEN_MPL2_ONLY` to your targets.
+- The targets of the engine (`adsim`, `dlib`, `muparser`, the `sundials_*` libraries) must not have the same names as targets of the parent.
+- The bundled data are in `examples/decks/`, `data/adsorbents/` and `data/cycles/` of the checkout, for front ends that ship them as assets. The file names there are shell-safe (the `DataFileNamesAreShellSafe` test examines them).
 
-`core/subproject_consumer/` is a minimal front end built this way, and `scripts/test_subproject_consumer.sh` builds and runs it.
+`core/subproject_consumer/` is a minimal front end that uses this method. `scripts/test_subproject_consumer.sh` builds and runs it.
 
 ## WebAssembly (Emscripten)
 
-The engine compiles with Emscripten, as a subproject of a front end configured with `emcmake`. The engine and cereal throw and catch C++ exceptions, and `ADSIM_EMSCRIPTEN_EXCEPTIONS` chooses how:
+The engine compiles with Emscripten, as a subproject of a front end that you configure with `emcmake`. The engine and cereal throw and catch C++ exceptions. `ADSIM_EMSCRIPTEN_EXCEPTIONS` selects how:
 
 | `ADSIM_EMSCRIPTEN_EXCEPTIONS` | Flag | Notes |
 |---|---|---|
-| `wasm` (default) | `-fwasm-exceptions` | Native WebAssembly exceptions. Needs Chrome 95, Firefox 100, Safari 15.2 or Node 17 or later. On the Skarstrom web solver it ran 10 % faster than `js`, with a 12 % smaller `.wasm`. |
-| `js` | `-fexceptions` | Emscripten's JavaScript-based exceptions: each call that may throw goes out to JavaScript and back. For hosts without WebAssembly exception support. |
+| `wasm` (default) | `-fwasm-exceptions` | Native WebAssembly exceptions. You must have Chrome 95, Firefox 100, Safari 15.2 or Node 17, or a later version. On the Skarstrom web solver this scheme ran 10 % faster than `js`, with a 12 % smaller `.wasm`. |
+| `js` | `-fexceptions` | The JavaScript-based exceptions of Emscripten: each call that can throw goes out to JavaScript and back. For hosts that do not support WebAssembly exceptions. |
 
-Every object in a module must use the same scheme, so the whole engine tree is compiled with the chosen flag and `Adsim::adsim` passes it to your target's compile and link. Do not add your own exception flags; in particular, `-sNO_DISABLE_EXCEPTION_CATCHING=1` cannot be combined with `wasm`. The front end chooses everything else (threads, memory growth, the file system, exported functions). For a browser, drive the solver with `CoupledSolverChuncked` (or `Simulation::Start` / `Advance(max_time_ms)`) so the host stays responsive; see [Numerics](numerics.md#the-chunked-solver-for-cooperative-front-ends).
+All objects in a module must use the same scheme. Thus the build compiles the full engine tree with the selected flag, and `Adsim::adsim` gives the flag to the compile and link of your target. Do not add your own exception flags. Specifically, do not use `-sNO_DISABLE_EXCEPTION_CATCHING=1` with `wasm`. The front end selects all other settings (threads, memory growth, the file system, exported functions). In a browser, drive the solver with `CoupledSolverChuncked` (or `Simulation::Start` / `Advance(max_time_ms)`) so that the host continues to respond. Refer to [Numerics](numerics.md#the-chunked-solver-for-cooperative-front-ends).
 
 <!-- no-run: builds the C++ library -->
 ```bash
@@ -84,8 +125,8 @@ source /path/to/emsdk/emsdk_env.sh
 bash scripts/test_subproject_consumer.sh --emscripten   # builds adsim + a tiny module, runs it under Node.js
 ```
 
-CI builds the engine this way with native WebAssembly exceptions on every pull request, and with both schemes on pushes to main, nightly and manual runs (`CMAKE_ARGS="-DADSIM_EMSCRIPTEN_EXCEPTIONS=js"` selects the other one in the script).
+CI builds the engine with native WebAssembly exceptions on each pull request. On pushes to main, at night and on manual runs, CI builds it with the two schemes. In the script, `CMAKE_ARGS="-DADSIM_EMSCRIPTEN_EXCEPTIONS=js"` selects the `js` scheme.
 
 ## Deck files and versioning
 
-A deck is the JSON written by cereal from `UserData`. Every serialised class carries a `cereal_class_version`; loading an older deck runs the class's migration code for its version, so old decks keep loading. A deck written by a newer engine than the reader's may not load. Bump the class version (`CEREAL_CLASS_VERSION`) whenever you add or change a serialised field, and handle the old versions in `serialize` / `load`.
+A deck is the JSON that cereal writes from `UserData`. Each serialised class has a `cereal_class_version`. When the engine loads an older deck, the class runs its migration code for that version. Thus old decks continue to load. An older engine possibly cannot load a deck from a newer engine. When you add or change a serialised field, increase the class version (`CEREAL_CLASS_VERSION`), and make `serialize` / `load` accept the old versions.

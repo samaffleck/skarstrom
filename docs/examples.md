@@ -1,12 +1,23 @@
 # Examples
 
-Skarstrom ships 67 example decks in `examples/decks/`, most of them reproducing published adsorption studies. The Python package bundles all of them (`skarstrom examples`, `skarstrom.examples.<name>`), so they are the quickest way to see a complete process: run one, inspect how it is set up (`skarstrom params deck.json --all`), and adapt it.
+This page lists the example scripts, the worked tutorials and the 67 example decks that ship with Skarstrom. Read [Getting Started](getting-started.md) first to install the package. [Python and the Command Line](python.md) describes the API that the scripts use.
 
-Every paper-based deck is also an automated validation test; the [Validation](validation.md) page lists the simulated and published values and the error metric for each case, including where Skarstrom and the paper disagree, and why.
+Most example decks reproduce published adsorption studies. They are in `examples/decks/`, and the Python package bundles all of them (`skarstrom examples`, `skarstrom.examples.<name>`). An example deck is the quickest way to see a complete process: run it, examine its set-up (`skarstrom params deck.json --all`), and change it.
+
+Each paper-based deck is also an automated validation test. The [Validation](validation.md) page lists, for each case, the simulated and published values and the error metric. It also tells where Skarstrom and the paper do not agree, and why.
 
 ## Example scripts
 
-`examples/` has one runnable script per deck family. Each **builds its cases from scratch in code** (fluid, adsorbents, column, every step and boundary condition, KPIs and solver settings, each value with its unit; `build(case)` returns the simulation), runs them, prints the KPIs or the cyclic-steady-state status, compares the result with the paper's published values (`core/test/papers/*/reference_values.csv`) or digitised curves (`core/data/`) when run from a repository checkout, and saves a plot to `examples/output/` when matplotlib is installed (`--no-plot` to skip). Common options: `--case NAME` (repeatable) to run a subset, `--cycles N` for a quick look.
+`examples/` has a runnable script for most deck families. Each script does these steps:
+
+1. It **builds its cases from the start in code**: fluid, adsorbents, column, each step and boundary condition, KPIs and solver settings, each value with its unit. `build(case)` returns the simulation.
+2. It runs the cases and prints the KPIs or the cyclic-steady-state (CSS) status.
+3. From a repository checkout, it compares the result with the published values of the paper (`core/test/papers/*/reference_values.csv`) or with digitised curves (`core/data/`).
+4. If matplotlib is installed, it saves a plot to `examples/output/`. `--no-plot` stops the plot.
+
+Common options: `--case NAME` (you can use it more than one time) runs a subset. `--cycles N` gives a quick look.
+
+`python/tests/test_examples_build.py` makes sure that each script makes the same deck as the deck in `examples/decks/`.
 
 <!-- no-run: installs the package; the example scripts are in the repository -->
 ```bash
@@ -25,7 +36,8 @@ python examples/ward_2022.py --case 100  # the fastest: about a second
 | [`nguyen_2023.py`](https://github.com/samaffleck/skarstrom/blob/main/examples/nguyen_2023.py) | `Nguyen2023_Exp_I` … `_X` (10) | CO₂/N₂ VPSA on CALF-20, with and without LPP, to CSS | measured and paper-model CO₂ purity/recovery (Table 2) | 22 min |
 | [`haghpanah_2013.py`](https://github.com/samaffleck/skarstrom/blob/main/examples/haghpanah_2013.py) | `Haghpanah2013_Sec61`, `_PL002` … `_PL010`, `_Fig5Benchmark` | CO₂/N₂ 4-step PVSA on 13X with compression and vacuum energy, to CSS | paper-model CO₂ purity/recovery (Haghpanah 2013 Sect. 6.1; Glover 2026 Table 4) | 4 min |
 | [`perez_2019.py`](https://github.com/samaffleck/skarstrom/blob/main/examples/perez_2019.py) | `Perez2019_A`, `_B`, `_C1`, `_D1`, `_E`, `_F` | CO₂/N₂ VSA on 13X, with and without LPP, to CSS | measured and paper-model CO₂ purity/recovery (Table 3) | 13 min |
-| [`perez_2019_case_study.py`](https://github.com/samaffleck/skarstrom/blob/main/examples/perez_2019_case_study.py) | `Perez2019_CaseStudy_Base`, `_Base_LPP` | Perez 2019 A and D1 run by devices (blower, valves with a ramped opening for pressurisation, vacuum pump) on a 3-bed schedule, to CSS | the validated decks' step-end pressures, purity, recovery and specific energy | 2 min |
+| [`perez_2019_case_study.py`](https://github.com/samaffleck/skarstrom/blob/main/examples/perez_2019_case_study.py) | `Perez2019_CaseStudy_Base`, `_Base_LPP` | Perez 2019 A and D1 run by devices (blower, valves with a ramped opening for pressurisation, vacuum pump) on a 3-bed schedule, to CSS | the step-end pressures, purity, recovery and specific energy of the validated decks | 2 min |
+| [`perez_2019_case_study_optimise.py`](https://github.com/samaffleck/skarstrom/blob/main/examples/perez_2019_case_study_optimise.py) | `Perez2019_CaseStudy_Base`, `_Base_LPP` | NSGA-II search (pymoo) of the device settings and the schedule under plant constraints, each candidate run to CSS in a process pool ([case study](case-study-vsa.md)) | — (the energy / productivity or purity / recovery front) | depends on `--pop`, `--gen` and `--workers` (not measured) |
 | [`vysyaraju_2024.py`](https://github.com/samaffleck/skarstrom/blob/main/examples/vysyaraju_2024.py) | `Vysyaraju2024_PSA_exp1` | He/N₂ 5-step PSA on binderless 5A, to CSS | measured and paper-model He purity/recovery (Table 3) | 30 s |
 | [`ward_pini_2024.py`](https://github.com/samaffleck/skarstrom/blob/main/examples/ward_pini_2024.py) | `Ward2024` | CO₂/N₂ 4-step VSA on Mg-MOF-74, to CSS | paper-model CO₂ purity/recovery (Table 4) | 80 s |
 | [`tsa_illustrative.py`](https://github.com/samaffleck/skarstrom/blob/main/examples/tsa_illustrative.py) | `Illustrative_TSA_13X` | Illustrative 4-step TSA with heater and cooler, to CSS | — (KPIs, CSS status, bed temperatures) | 3 s |
@@ -37,15 +49,21 @@ python examples/ward_2022.py --case 100  # the fastest: about a second
 | [`calibrate_ward_2022.py`](https://github.com/samaffleck/skarstrom/blob/main/examples/calibrate_ward_2022.py) | `Ward2022_Q50ccm`, `_Q100ccm`, `_Q200ccm` | `skarstrom.calibrate`: the three breakthrough runs fitted together to the measured curves (shared q_s,2 and dispersion factor, one h_in per flow); *New in 0.12.* | the paper's values and the earlier hand calibration (`core/test/papers/ward_2022/README.md`) | 40 s (`--quick`: 3 s) |
 | [`calibrate_cycle_kpis.py`](https://github.com/samaffleck/skarstrom/blob/main/examples/calibrate_cycle_kpis.py) | `Perez2019_A` | `skarstrom.calibrate` against per-cycle purity and recovery (KPI observables): a twin experiment that fits the CO₂ affinity and the bed voidage back; *New in 0.12.* | the values that made the data | 30 s (`--quick`: 13 s) |
 
-Runtimes are wall-clock times of a full run of the script (all its cases, to cyclic steady state where the deck checks it) on one core of a shared 4-core Linux machine, for the decks' grid-converged WENO settings and their shipped starts (from the paper tests, which run the same cases); for a quick look lower `cells` or pass `--cycles`. `python/tests/test_examples.py` imports every script and runs each once with fast options (one breakthrough case, or two cycles of one cyclic case).
+The runtimes are wall-clock times of a full run of the script on one core of a shared 4-core Linux machine. A full run does all the cases, to CSS where the deck checks CSS. The decks use their grid-converged WENO settings and their shipped start states (from the paper tests, which run the same cases). For a quick look, decrease `cells` or use `--cycles`. `python/tests/test_examples.py` imports each script and runs it one time with fast options (one breakthrough case, or two cycles of one cyclic case).
 
-Five executed notebooks are in `examples/notebooks/`: a parametric study of the feed time of a CO₂ VSA cycle, a sensitivity study with error bars on its KPIs, isotherm fitting with the engine's fitter, and the [VSA case study](case-study-vsa.md) (`case_study_vsa.ipynb`: the base decks, their operating-limit and KPI reports, a small optimisation and the three purity–recovery fronts; *New in 0.9.*), and `calibrate_ward_2022.ipynb` (the Ward 2022 calibration with `skarstrom.calibrate`, with the overlay and residual plots; *New in 0.12.*).
+`examples/notebooks/` has five executed notebooks:
+
+- `parametric_study.ipynb`: a parametric study of the feed time of a CO₂ VSA cycle.
+- `sensitivity_analysis.ipynb`: a sensitivity study with error bars on the KPIs of that cycle.
+- `isotherm_fit.ipynb`: isotherm fitting with the fitter of the engine.
+- `case_study_vsa.ipynb`: the [VSA case study](case-study-vsa.md) (the base decks, their operating-limit and KPI reports, a small optimisation and the three purity–recovery fronts). *New in 0.9.*
+- `calibrate_ward_2022.ipynb`: the Ward 2022 calibration with `skarstrom.calibrate`, with the overlay and residual plots. *New in 0.12.*
 
 ## Worked tutorials
 
 - [O₂ PSA (Arora 2021)](arora-2021-o2-psa.md): a four-step Skarstrom cycle for medical oxygen on LiLSX, and how to read purity and recovery when product is recycled.
-- [Case study: CO₂ VSA base decks](case-study-vsa.md): the Perez 2019 cycles run by a blower, valves and a vacuum pump on an n-bed schedule, with every plant constraint as a parameter.
-- [CO₂ VPSA with LPP (Perez 2019)](perez-2019-vpsa.md): a five-step vacuum swing cycle on zeolite 13X with light-product pressurisation, run to cyclic steady state and compared with experiment.
+- [Case study: CO₂ VSA base decks](case-study-vsa.md): the Perez 2019 cycles run by a blower, valves and a vacuum pump on an n-bed schedule, with each plant constraint as a parameter.
+- [CO₂ VPSA with LPP (Perez 2019)](perez-2019-vpsa.md): a five-step vacuum swing cycle on zeolite 13X with light-product pressurisation, run to CSS and compared with experiment.
 - [TSA regeneration](tsa-regeneration.md): an illustrative temperature swing cycle with heater and cooler energy sources.
 
 ## Bundled example decks
@@ -61,7 +79,7 @@ Five executed notebooks are in `examples/notebooks/`: a parametric study of the 
 | **Nguyen (2022)** | `Nguyen2022_Fig4` (70 % CO₂), `Nguyen2022_Fig4_50pct`, `Nguyen2022_Fig4_100pct`, `Nguyen2022_Fig5` (15 % CO₂), `Nguyen2022_Fig5_5pct`, `Nguyen2022_Fig5_30pct` | CO₂ in helium (Fig. 4) and CO₂ in nitrogen (Fig. 5) fed into a helium-filled bed of CALF-20 |
 | **Nguyen (2023)** | `Nguyen2023_Exp_I` … `Nguyen2023_Exp_X` | CO₂/N₂ VPSA on structured CALF-20: experiments I–V use the basic 4-step cycle, VI–X the 4-step cycle with light-product pressurisation (Table 2) |
 | **Nguyen (2025)** | `Nguyen2024_A0`, `Nguyen2024_B0` | The dry cases A0 and B0 (Table 1) of the humid-feed VSA experiments on structured CALF-20 (Adsorption 31 (2025) 45): the `Nguyen2023_Exp_VII` light-product-pressurisation deck at 0.96 bar and 22 °C. *New in 0.10.* |
-| **Perez (2019)** | `Perez2019_A`, `_B`, `_C1`, `_D1`, `_E`, `_F` | CO₂/N₂ VSA on zeolite 13X: A, B and C1 are the basic 4-step cycle, D1, E and F add light-product pressurisation (Table 3) ; `Perez2019_CaseStudy_Base` and `_Base_LPP` run A and D1 by devices on a 3-bed schedule ([case study](case-study-vsa.md), *New in 0.9.*) |
+| **Perez (2019)** | `Perez2019_A`, `_B`, `_C1`, `_D1`, `_E`, `_F` | CO₂/N₂ VSA on zeolite 13X: A, B and C1 are the basic 4-step cycle, D1, E and F add light-product pressurisation (Table 3). `Perez2019_CaseStudy_Base` and `_Base_LPP` run A and D1 by devices on a 3-bed schedule ([case study](case-study-vsa.md), *New in 0.9.*) |
 | **Streb (2021)** | `Streb2021_A1` … `Streb2021_A7`, `Streb2021_B1`, `Streb2021_B2` | CO₂/CH₄ (A) and H₂/CO₂/CH₄ (B) breakthrough on zeolite 13X with thermocouple data, calibrated on A3 |
 | **Vysyaraju (2024)** | `Vysyaraju2024_PSA_exp1` | He/N₂ separation on binderless zeolite 5A, 5-step PSA |
 | **Ward (2022)** | `Ward2022_Q50ccm`, `Ward2022_Q100ccm`, `Ward2022_Q200ccm` | CO₂ breakthrough on activated carbon at three feed flow rates |
@@ -70,14 +88,14 @@ Five executed notebooks are in `examples/notebooks/`: a parametric study of the 
 | **Illustrative** | `Illustrative_TSA_13X` | **Not a reproduction.** A four-step indirectly heated TSA for CO₂ on zeolite 13X, built for the [TSA tutorial](tsa-regeneration.md) |
 | **Illustrative** | `Illustrative_DAC_Breakthrough` | **Not a reproduction.** An isothermal breakthrough of 400 ppm CO₂ in N₂ on the Lewatit VP OC 1065 library adsorbent, with the [dual-rate LDF and series-resistance kinetics](kinetic-models.md#which-to-use-for-direct-air-capture) |
 | **Illustrative** | `Illustrative_Humid_DAC_Breakthrough` | **Not a reproduction.** A non-isothermal breakthrough of 400 ppm CO₂ in humid N₂ (49 % RH at 20 °C) on the APDES-NFC library adsorbent: water on a GAB isotherm, CO₂ on the [humid Toth](isotherms.md#co2-with-adsorbed-water-toth-wadst-and-humid-toth) that reads the adsorbed water, and the water sorption heat in the temperature trace ([Humid feeds](tsa-regeneration.md#6-humid-feeds)). *New in 0.9.* |
-| **Illustrative** | `Illustrative_Humid_DAC_TVSA` | **Not a reproduction.** A temperature-vacuum swing cycle for direct air capture on the APDES-NFC library adsorbent with a humid air feed. In the cooling step the water-rich gas passes its saturation pressure at the cold wall, so the [`SUPERSATURATION`](run-health.md#supersaturation) warning fires; condensation is not modelled ([A humid cycle that crosses saturation](tsa-regeneration.md#7-a-humid-cycle-that-crosses-saturation)). *New in 0.16.* |
+| **Illustrative** | `Illustrative_Humid_DAC_TVSA` | **Not a reproduction.** A temperature-vacuum swing cycle for direct air capture on the APDES-NFC library adsorbent with a humid air feed. In the cooling step the water-rich gas passes its saturation pressure at the cold wall, so the [`SUPERSATURATION`](run-health.md#supersaturation) warning fires. This deck does not model condensation ([A humid cycle that crosses saturation](tsa-regeneration.md#7-a-humid-cycle-that-crosses-saturation)). *New in 0.16.* |
 | **Illustrative** | `Illustrative_Humid_DAC_TVSA_Wall_Film` | **Not a reproduction.** The `Illustrative_Humid_DAC_TVSA` cycle with water condensing on the inner wall as a static liquid film ([Condensation on the wall](mass-balance.md#condensation-on-the-wall)): the film takes the vapour that passes its saturation pressure at the cold wall in the cooling step, the latent heat warms the wall, and the film evaporates again when the wall warms. *New in 0.19.* |
 | **Illustrative** | `Illustrative_Humid_DAC_TVSA_Holdup` | **Not a reproduction.** The `Illustrative_Humid_DAC_TVSA` cycle with water condensing on the solid as an immobile liquid hold-up ([Condensation on the solid](mass-balance.md#condensation-on-the-solid-liquid-hold-up)), the wall film off, and chilled water (8 °C) in the jacket and exchanger during adsorption: the 20 °C humid air is supersaturated against the cold bed, so water condenses near the feed end (about 35 mol m⁻³ of bed at CSS) and evaporates again on heating. Not validated against measured in-bed condensation. *New in 0.19.* |
-| **Illustrative** | `Illustrative_DAC_TVSA_Degradation` | **Not a reproduction.** A temperature-vacuum swing cycle for direct air capture on the Lewatit VP OC 1065 library adsorbent with 21 % O₂ in the dry feed air and the entry's oxidative [degradation](degradation.md) mechanism. The closed, oxygen-free cooling step ramps the medium down to the cooling end temperature (variable `T_cool_end`, 85 °C) before air is let in again; the oxidation peaks at that first air contact ([Worked example: cooling before air contact](degradation.md#worked-example-cooling-before-air-contact)). *New in 0.20.* |
+| **Illustrative** | `Illustrative_DAC_TVSA_Degradation` | **Not a reproduction.** A temperature-vacuum swing cycle for direct air capture on the Lewatit VP OC 1065 library adsorbent with 21 % O₂ in the dry feed air and the oxidative [degradation](degradation.md) mechanism of the library entry. The closed, oxygen-free cooling step ramps the medium down to the cooling end temperature (variable `T_cool_end`, 85 °C) before air is let in again. The oxidation peaks at that first air contact ([Worked example: cooling before air contact](degradation.md#worked-example-cooling-before-air-contact)). *New in 0.20.* |
 | **Illustrative** | `Illustrative_Diluted_Bed` | **Not a reproduction.** The Ward 2022 100 ccm CO₂ breakthrough on activated carbon with the adsorbent diluted by 30 % glass beads by mass in a [mixed layer](mixed-layers.md) |
-| **Other** | `FiveStepProductPurge` | A CO₂/N₂ VSA cycle with feed, blowdown, evacuation, pressurisation and product purge on a 13X-type isotherm; the feed is split into two sub-steps so that one light-product connection pressurises and the other purges (six steps in the deck). It comes from an integration test, has no KPI configuration and no literature source; use it as a template, not as data |
+| **Other** | `FiveStepProductPurge` | A CO₂/N₂ VSA cycle with feed, blowdown, evacuation, pressurisation and product purge on a 13X-type isotherm. The feed is split into two sub-steps, so that one light-product connection pressurises and the other purges (six steps in the deck). It comes from an integration test, has no KPI configuration and has no literature source. Use it as a template, not as data |
 
-Several decks also carry the experimental curves digitised from their paper (the deck's experimental-data section), the same data as `core/data/`.
+Some decks also have the experimental curves digitised from their paper (the experimental-data section of the deck). These are the same data as in `core/data/`.
 
 ## Working with an example
 
@@ -93,4 +111,4 @@ sim.run()
 sim.save("Perez2019_A_80s.json")
 ```
 
-The cycle templates in `data/cycles/` (breakthrough, 4-step VPSA with and without LPP, Skarstrom cycle, 6-step VPSA with rinse) are starting points for building a new process in C++ (see [Cycles](cycles.md)).
+The cycle templates in `data/cycles/` (breakthrough, 4-step VPSA with and without LPP, Skarstrom cycle, 6-step VPSA with rinse) are starting points for a new process in C++ (refer to [Cycles](cycles.md)).
