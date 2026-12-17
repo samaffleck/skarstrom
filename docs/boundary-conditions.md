@@ -448,6 +448,28 @@ print(abs(flow.values).max())   # mol/s, at most S P1 / (R T1)
 
 An inlet can be fed from the gas *produced by another step* instead of from values you type in. Tick **Use buffer tank from another step** under **Inlet Source**, choose the source step and endpoint, and set the percentage of that step's produced moles to draw. This is the basis of averaged [light reflux and recycle](light-reflux-recycle.md), which gives the averaging formulas. Only a *None* stream takes its flow from the tank. A *Valve* or *Pump* stream and a Pressure inlet take only the tank's temperature and composition; their flow still follows the valve law, the pump power or the boundary pressure.
 
+### Pressure cap on a buffer-tank inlet
+
+!!! note "New in 0.22"
+    `endpoint[N].buffer_tank.max_pressure` and the `max_pressure` argument of `set_buffer_tank`.
+
+A *None* stream that draws from a buffer tank delivers the tank's flow whatever the bed pressure. Set `max_pressure` (Pa; 0 = no cap) to stop the inflow at a bed-end pressure. The tank's flow is delivered until the bed-end face pressure reaches the cap. Then the face is held at the cap and the inflow drops to what the bed takes at that pressure. The closure is the smooth weight of a [connected replay with a cap](connecting-beds.md#limiting-a-replayed-inflow): 1 below the cap minus a band, 0 at the cap, with a band of 0.1 % of the cap (at least 10 Pa). The gas that is not delivered stays in the tank. The cap also holds the first-cycle assumption, before the source step has run. Valve and pump streams refuse the cap.
+
+```python
+import skarstrom as sk
+from skarstrom import ureg as u
+
+sim = sk.Simulation.new(title="buffer tank cap")
+sim.add_component("Nitrogen")
+produce = sim.add_step("Produce", time=20)
+produce.top.set_streams("outlet", [sk.Stream("Product", flow=sk.velocity(0.02))])
+lpp = sim.add_step("LPP", time=20)
+lpp.top.set_streams("inlet", [sk.Stream("LPP in", flow=sk.velocity(0.0), y={"Nitrogen": 1.0}, temperature=298)])
+inlet = lpp.top["LPP in"]
+inlet.set_buffer_tank(produce.top["Product"], percentage=50, max_pressure=1.02 * u.bar)
+print(inlet.buffer_tank.max_pressure)   # Pa
+```
+
 ---
 
 Next, learn how to couple two beds together in [Connecting Beds](connecting-beds.md).

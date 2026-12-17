@@ -820,6 +820,7 @@ namespace adsim {
       if (auto* s = dynamic_cast<BoundaryStream*>(stream)) {
         AddFlow(s->boundary_flow_.get(), ep);
         AddPump(s->pump_.get(), ep);
+        AddConnectionReplay(s->connection_, ep);
       } else if (auto* v = dynamic_cast<ValveBoundaryStream*>(stream)) {
         AddPressureProfile(v->boundary_value_.get(), ep);
         EmplaceKind(FindKind(ModelFamily::Stream, "valve"), {{"cv", &v->valve_.cv_}, {"xt", &v->valve_.xt_}},
@@ -849,7 +850,7 @@ namespace adsim {
           Emplace(ep.path + ".pump.speed", ep.alias + ".pump.speed", "cycle", ep.subcategory,
                   "vacuum pump speed: largest suction volume flow (0: none)", "m3/s", p->speed_, 0.0, 1.0);
       }
-      AddBufferTank(stream->buffer_tank_, ep);
+      AddBufferTank(stream->buffer_tank_, ep, dynamic_cast<BoundaryStream*>(stream) != nullptr);
     }
 
     // The shaft power that drives a pump stream: a constant, or a polynomial
@@ -860,11 +861,29 @@ namespace adsim {
                   ep.path + ".", ep.alias + ".", "cycle", ep.subcategory);
     }
 
-    // The share of its source's moles an inlet draws from a buffer tank.
-    void AddBufferTank(BufferTankSource& tank, const EndpointScope& ep) {
+    // The share of its source's moles an inlet draws from a buffer tank, and
+    // (set-flow inlets only) the pressure cap on the tank's inflow.
+    void AddBufferTank(BufferTankSource& tank, const EndpointScope& ep, bool set_flow = false) {
       if (!tank.IsActive()) return;
       Emplace(ep.path + ".buffer_tank.percentage", ep.alias + ".buffer_tank.percentage", "cycle", ep.subcategory,
               "buffer tank: share of the source endpoint's moles drawn", "%", tank.percentage_, 0.0, 100.0);
+      if (set_flow)
+        Emplace(ep.path + ".buffer_tank.max_pressure", ep.alias + ".buffer_tank.max_pressure", "cycle",
+                ep.subcategory, "buffer tank: largest bed-end pressure the inflow fills to (0: no cap)", "Pa",
+                tank.max_pressure_, 0.0, 1e7);
+    }
+
+    // The replay options of a connected set-flow stream: the pressure cap on
+    // the replayed inflow and the forward-only switch. Listed while the
+    // stream is connected.
+    void AddConnectionReplay(Connection& connection, const EndpointScope& ep) {
+      if (!connection.IsConnected()) return;
+      Emplace(ep.path + ".connection.max_pressure", ep.alias + ".connection.max_pressure", "cycle", ep.subcategory,
+              "connection: largest bed-end pressure the replayed inflow fills to (0: no cap)", "Pa",
+              connection.max_pressure_, 0.0, 1e7);
+      EmplaceBool(ep.path + ".connection.non_negative", ep.alias + ".connection.non_negative", "cycle",
+                  ep.subcategory, "connection: replay only in the stream's own direction (forward only)",
+                  connection.non_negative_);
     }
 
     void AddMoleFractions(ExpressionMap& y, const EndpointScope& ep, bool inlet) {

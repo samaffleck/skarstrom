@@ -7,6 +7,7 @@
 #pragma once
 
 #include "adsim/boundary_conditions/flow_boundary_value.h"
+#include "adsim/math/expression_param.h"
 
 // STL includes
 #include <string>
@@ -56,6 +57,28 @@ namespace adsim {
     const size_t GetID() const noexcept { return pair_id_; } 
 
     StreamData* stream_ = nullptr;
+
+    // Options of the replay into a connected set-flow stream (BoundaryStream
+    // without a device). They limit the gas the replay delivers into this
+    // stream's bed; the partner's run, and so its log, is not changed.
+    // Ignored on any other endpoint kind (PerformSpecificChecks refuses them
+    // on valve and pump streams). Both off by default: the replay is then the
+    // partner's logged flow as it is, both ways.
+    //
+    // max_pressure_ [Pa], 0 = no cap: the replayed inflow is scaled by
+    // InflowPressureCapWeight of this bed's end-face pressure, so the face is
+    // held at the cap (within InflowPressureCapBand) and the inflow drops to
+    // what that pressure admits. Gas the partner logged as given but this bed
+    // did not take is not delivered: it stays in the partner's log.
+    ExpressionParam max_pressure_{0.0};
+    // Forward only: a replayed back-flow (gas that flowed into the partner's
+    // bed through its endpoint) is clipped to zero, so this bed is not
+    // drained. The partner's back-flow is then gas from outside the pair.
+    bool non_negative_ = false;
+
+    bool HasMaxPressure() const { return max_pressure_.Get() > 0.0 || max_pressure_.HasExpression(); }
+    bool HasReplayOptions() const { return non_negative_ || HasMaxPressure(); }
+    void EvaluateExpressions(const EvalContext& ctx) { max_pressure_.Evaluate(ctx); }
     
   private:
     ValveConnection type_ = ValveConnection::NOT_CONNECTED;
@@ -68,6 +91,20 @@ namespace adsim {
 				cereal::make_nvp("Connection_Type", type_),
 				cereal::make_nvp("Pair_ID", pair_id_)
 			);
+			// The replay options: written only when one is set and read only
+			// when present, so a connection without them saves byte for byte
+			// as before (no class-version bump; an older engine cannot read a
+			// deck that sets one). Binary archives carry them always.
+			if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+				ar(cereal::make_nvp("Max_Pressure", max_pressure_), cereal::make_nvp("Non_Negative", non_negative_));
+			} else if constexpr (Archive::is_saving::value) {
+				if (HasReplayOptions())
+					ar(cereal::make_nvp("Max_Pressure", max_pressure_), cereal::make_nvp("Non_Negative", non_negative_));
+			} else {
+				const char* next = ar.getNodeName();
+				if (next && std::string(next) == "Max_Pressure")
+					ar(cereal::make_nvp("Max_Pressure", max_pressure_), cereal::make_nvp("Non_Negative", non_negative_));
+			}
 		}
   };
 

@@ -212,9 +212,10 @@ namespace adsim {
 		// (Valve::GetMolarFlowRate). A set-flow stream connected to one must
 		// replay that flow as it is, both ways: a one-sided closure on the
 		// replay lets the valve draw back gas that the set-flow side never
-		// gives, and the connection makes gas. The replay has no closure now
-		// (BoundaryStream::GetMolarFlow), so nothing reads the flag; it marks
-		// the case for any closure added there later.
+		// gives, and the connection makes gas. The default replay has no
+		// closure (BoundaryStream::GetMolarFlow), so nothing reads the flag.
+		// The opt-in replay options (Connection::max_pressure_, non_negative_)
+		// do give up that balance, on the user's request, for any partner.
 		bool from_valve_ = false;
 	};
 
@@ -251,6 +252,7 @@ namespace adsim {
 			if (temperature_profile_) temperature_profile_->EvaluateExpressions(ctx);
 			EvaluateExpressionMap(mole_fraction, ctx);
 			buffer_tank_.EvaluateExpressions(ctx);
+			connection_.EvaluateExpressions(ctx);
 		}
 
     void Log(const Equations& state, double time, BoundaryLocation location);
@@ -523,6 +525,28 @@ namespace adsim {
 		if (diff >= d) return speed;
 		if (diff <= -d) return q_power;
 		return 0.5 * (q_power + speed) - diff * diff / (4.0 * d) - 0.25 * d;
+	}
+
+	// Weight on the inflow of a set-flow stream with a pressure cap
+	// (Connection::max_pressure_ on a connected replay,
+	// BufferTankSource::max_pressure_ on a buffer-tank inlet) at the bed-end
+	// face pressure P: 1 for P <= p_max - band, 0 for P >= p_max, and the C1
+	// smoothstep x^2 (3 - 2 x), x = (p_max - P) / band, in between, so IDA's
+	// Newton iteration sees a smooth residual (like the check valve's band).
+	// The inflow then falls to what the bed takes at the cap: a closed bed
+	// settles inside [p_max - band, p_max]. The band is 0.1 % of the cap, at
+	// least Valve::kCheckValveBand (10 Pa). 1 when p_max <= 0 (no cap).
+	inline constexpr double kInflowPressureCapRelativeBand = 1e-3;
+	inline constexpr double kInflowPressureCapMinBand = 10.0;  // [Pa]
+	inline double InflowPressureCapBand(double p_max) {
+		return std::max(kInflowPressureCapMinBand, kInflowPressureCapRelativeBand * p_max);
+	}
+	inline double InflowPressureCapWeight(double P, double p_max) {
+		if (!(p_max > 0.0)) return 1.0;
+		const double x = (p_max - P) / InflowPressureCapBand(p_max);
+		if (x >= 1.0) return 1.0;
+		if (!(x > 0.0)) return 0.0;
+		return x * x * (3.0 - 2.0 * x);
 	}
 
 	// Factor on a vacuum pump's flow for its ultimate pressure p_ult at the

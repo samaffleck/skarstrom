@@ -914,15 +914,35 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
             w(f"{v}.isotherm_branch = 'desorption'")
     for rv, names in scoped:
         w(f"{rv}.set_steps({names!r})")
+    paths = sim._index().by_path
     for a_id, b_id in d["connections"]:
-        w(f"{name}.connect({ep_expr.get(a_id, a_id)}, {ep_expr.get(b_id, b_id)})")
+        # The replay options (set-flow streams of the pair), when set: connect() sets them on
+        # every set-flow stream of the pair, so they are given only when those streams agree.
+        opts = ""
+        replay = [i for i in (a_id, b_id) if f"endpoint[{i}].connection.non_negative" in paths]
+        cap = {sim.get_text(f"endpoint[{i}].connection.max_pressure") for i in replay}
+        fwd = {bool(sim.get(f"endpoint[{i}].connection.non_negative")) for i in replay}
+        if replay and len(cap) == 1 and len(fwd) == 1:
+            i = replay[0]
+            if cap != {"0"}:
+                opts += f", max_pressure={_literal(sim, f'endpoint[{i}].connection.max_pressure')}"
+            if fwd == {True}:
+                opts += ", non_negative=True"
+        w(f"{name}.connect({ep_expr.get(a_id, a_id)}, {ep_expr.get(b_id, b_id)}{opts})")
+        if replay and (len(cap) > 1 or len(fwd) > 1):
+            for i in replay:
+                for f in ("max_pressure", "non_negative"):
+                    w(f"{ep_expr.get(i, i)}.connection.{f} = {_literal(sim, f'endpoint[{i}].connection.{f}')}")
     for s in d["steps"]:
         for loc in ("bottom", "top"):
             for e in [s[loc]] + s[loc].get("streams", []):
                 if e.get("buffer_tank"):
                     eid = e["endpoint"]
+                    cap_path = f"endpoint[{eid}].buffer_tank.max_pressure"
+                    cap = (f", max_pressure={_literal(sim, cap_path)}"
+                           if cap_path in paths and sim.get_text(cap_path) != "0" else "")
                     w(f"{ep_expr.get(eid, eid)}.set_buffer_tank({ep_expr.get(e['buffer_tank'], e['buffer_tank'])}, "
-                      f"percentage={_literal(sim, f'endpoint[{eid}].buffer_tank.percentage')})")
+                      f"percentage={_literal(sim, f'endpoint[{eid}].buffer_tank.percentage')}{cap})")
     for k in d["kpis"]:
         feed = "[" + ", ".join(ep_expr.get(e, str(e)) for e in k["feed"]) + "]"
         product = "[" + ", ".join(ep_expr.get(e, str(e)) for e in k["product"]) + "]"

@@ -341,8 +341,25 @@ namespace adsim {
     }
   }
 
+  namespace {
+    // The inflow pressure cap and the forward-only replay act on a set-flow
+    // stream only: a valve or pump sets its own flow from the pressures.
+    bool NoReplayOptions(const IBoundaryStream& s, std::string& error_msg) {
+      if (s.connection_.HasReplayOptions()) {
+        error_msg += "Stream '" + s.name_ + "': the connection's max_pressure and non_negative options apply to a "
+                     "set-flow stream only (a valve or pump stream sets its flow from the pressures). ";
+        return false;
+      }
+      if (s.buffer_tank_.HasMaxPressure()) {
+        error_msg += "Stream '" + s.name_ + "': the buffer tank's max_pressure applies to a set-flow inlet only. ";
+        return false;
+      }
+      return true;
+    }
+  }
+
   bool ValveBoundaryStream::PerformSpecificChecks(std::string& error_msg, const Fluid& fluid) {
-    bool ok = true;
+    bool ok = NoReplayOptions(*this, error_msg);
     const double start = valve_.opening_start_;
     if (!(start > 0.0 && start <= 1.0)) {
       error_msg += "Valve opening start of stream '" + name_ + "' must be in (0, 1]. ";
@@ -400,6 +417,14 @@ namespace adsim {
     double mol_flow = 0.0;
     SetPumpSuction(pump_.get(), direction_, *this, state, time, loc);
 
+    // The inlet's pressure cap (Connection::max_pressure_ when connected,
+    // BufferTankSource::max_pressure_ with a tank; 0 = none): the weight on
+    // gas entering the bed at this bed-end face pressure.
+    double p_max = 0.0;
+    if (buffer_tank_.IsActive() && direction_ == BoundaryDirection::INLET) p_max = buffer_tank_.max_pressure_.Get();
+    else if (connection_.IsConnected()) p_max = connection_.max_pressure_.Get();
+    auto cap_weight = [&]() { return InflowPressureCapWeight(BedEndValue(state.pressure.var, loc), p_max); };
+
     if (buffer_tank_.IsActive() && direction_ == BoundaryDirection::INLET) {
       // Constant inlet flow rate: source's last-cycle total moles, scaled by
       // pct and spread over the consumer step's duration. Falls back to the
@@ -423,7 +448,19 @@ namespace adsim {
         // A partner valve stream sets its flow from the pressure difference,
         // both ways (StreamData::from_valve_), so its flow is replayed as it
         // is in both directions too.
-        const double into_this_bed = connection_.stream_->GetOutflow(time);
+        double into_this_bed = connection_.stream_->GetOutflow(time);
+        // The opt-in replay options, which give up that balance on request
+        // (the partner's run is not changed):
+        //  - forward only: the replay flows only in this stream's own
+        //    direction (into the bed for an inlet, out of it for an outlet);
+        //    the partner's flow the other way is clipped to zero;
+        //  - max_pressure: gas entering the bed is scaled down as the face
+        //    pressure reaches the cap (InflowPressureCapWeight).
+        if (connection_.non_negative_) {
+          into_this_bed = (direction_ == BoundaryDirection::INLET) ? std::max(0.0, into_this_bed)
+                                                                   : std::min(0.0, into_this_bed);
+        }
+        if (p_max > 0.0 && into_this_bed > 0.0) into_this_bed *= cap_weight();
         return (loc == BoundaryLocation::BOTTOM) ? into_this_bed : -into_this_bed;
       } else {
         mol_flow = boundary_flow_->GetMolarFlow(state, time, loc); // First cycle uses the specified values
@@ -431,6 +468,8 @@ namespace adsim {
     }
 
     mol_flow = std::abs(mol_flow); // We give the right sign with the logic below:
+    // The cap also holds the first-cycle assumption of a connected or tank inlet.
+    if (p_max > 0.0 && direction_ == BoundaryDirection::INLET) mol_flow *= cap_weight();
     if (
       direction_ == BoundaryDirection::OUTLET && loc == BoundaryLocation::TOP ||
       direction_ == BoundaryDirection::INLET && loc == BoundaryLocation::BOTTOM
@@ -574,6 +613,7 @@ namespace adsim {
   }
 
   bool PumpBoundaryStream::PerformSpecificChecks(std::string& error_msg, const Fluid& /*fluid*/) {
+    if (!NoReplayOptions(*this, error_msg)) return false;
     if (!pump_) {
       error_msg += "Pump is null. ";
       return false;

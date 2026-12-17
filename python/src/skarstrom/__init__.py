@@ -1335,13 +1335,38 @@ class Simulation:
             step.fraction = fraction
         return step
 
-    def connect(self, a: Any, b: Any) -> None:
+    def connect(self, a: Any, b: Any, max_pressure: Any = None, non_negative: bool = False) -> None:
         """Connect two endpoints so one supplies the other (light-product pressurisation, a purge
-        drawn from another step's product). Each is an Endpoint, a single-endpoint step end, or an ID."""
+        drawn from another step's product). Each is an Endpoint, a single-endpoint step end, or an ID.
+
+        A set-flow stream in the pair replays its partner's logged flow. Two options limit that
+        replay; they are set on each set-flow stream of the pair (``endpoint.connection``):
+
+        - ``max_pressure``: the largest bed-end pressure the replayed inflow fills the bed to. At
+          the cap the inflow drops to what the bed takes; the rest is not delivered (it stays in
+          the partner's log). ``None`` or 0: no cap.
+        - ``non_negative``: forward only. The replay flows only in the stream's own direction, so a
+          partner's back-flow is clipped to zero and does not drain this bed.
+
+        Both change the gas the pair exchanges without changing the partner's run, so the moles
+        through the connection no longer balance (see the connecting-beds docs).
+        """
         ids = build._endpoint_ids(a) + build._endpoint_ids(b)
         if len(ids) != 2:
             raise ValueError("connect() takes exactly two endpoints (choose one stream of a multi-stream end)")
         self._build("connect", ids[0], ids[1])
+        options = max_pressure is not None or bool(non_negative)
+        if not options:
+            return
+        targets = [i for i in ids if f"endpoint[{i}].connection.non_negative" in self._index().by_path]
+        if not targets:
+            raise ValueError("connect(): max_pressure and non_negative need a set-flow stream in the pair "
+                             "(a valve, pump or pressure end sets its own flow)")
+        for i in targets:
+            if max_pressure is not None:
+                self.set(f"endpoint[{i}].connection.max_pressure", max_pressure)
+            if non_negative:
+                self.set(f"endpoint[{i}].connection.non_negative", True)
 
     def add_variable(self, name: str, value: Any = None, category: str = "dimensionless",
                      formula: Optional[str] = None, description: str = "") -> None:

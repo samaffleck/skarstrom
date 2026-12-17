@@ -9,6 +9,8 @@
 #include "adsim/boundary_conditions/boundary_stream.h"
 #include "adsim/boundary_conditions/connection.h"
 
+#include <cmath>
+
 
 namespace adsim {
 
@@ -25,6 +27,7 @@ namespace adsim {
   void BufferTankSource::Deactivate() {
     active_ = false;
     summary_ = nullptr;
+    max_pressure_ = 0.0;
   }
 
   bool BufferTankSource::PerformChecks(std::string& error_msg) const {
@@ -34,6 +37,10 @@ namespace adsim {
     if (pct < 0.0 || pct > 100.0) {
       error_msg += "Buffer tank percentage must be between 0 and 100 (got "
                 + std::to_string(pct) + "). ";
+      return false;
+    }
+    if (max_pressure_.Get() < 0.0 || !std::isfinite(max_pressure_.Get())) {
+      error_msg += "Buffer tank max_pressure must be a finite pressure >= 0 (0: no cap). ";
       return false;
     }
     if (source_step_name_.empty()) {
