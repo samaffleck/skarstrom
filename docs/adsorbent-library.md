@@ -2,7 +2,7 @@
 
 # Adsorbent Library
 
-Skarstrom ships a curated library of **22** materials (34 entries: 33 sourced, 1 legacy) in `data/adsorbents/`. Every material has one **recommended** entry, chosen for the quality of its experimental data; that is the entry you get when you add the material by its id. A material has a second entry only as a *variant*: a different product, form or data range, named in the entry's label. Every sourced entry cites the publication (DOI and table/figure) its parameters were transcribed from, and every property records its provenance:
+Skarstrom ships a curated library of **22** materials (35 entries: 34 sourced, 1 legacy) in `data/adsorbents/`. Every material has one **recommended** entry, chosen for the quality of its experimental data; that is the entry you get when you add the material by its id. A material has a second entry only as a *variant*: a different product, form or data range, named in the entry's label. Every sourced entry cites the publication (DOI and table/figure) its parameters were transcribed from, and every property records its provenance:
 
 - **source** — transcribed from the cited table or figure;
 - **derived** — computed from cited values (the formula is given);
@@ -24,7 +24,7 @@ Each isotherm also records the **quality of its data**, best first:
 
 The recommended entry is the one with the best data quality, then the best coverage of the material's usual components, then the widest range. A legacy entry is never recommended while a sourced one exists.
 
-**Completeness:** 31 of 34 entries carry every required field (DOI, isotherm fit range, heat of adsorption, particle density, heat capacity, particle size, example decks; for a support solid DOI, density, heat capacity and thermal conductivity) as a sourced value or an explicit *not stated in source* note; the others are listed as incomplete below. **Tabulated source data:** 8 entries include equilibrium points tabulated in their source (tables, SI files or datasets — never digitised from plots), stored with the entry in `library.json`.
+**Completeness:** 32 of 35 entries carry every required field (DOI, isotherm fit range, heat of adsorption, particle density, heat capacity, particle size, example decks; for a support solid DOI, density, heat capacity and thermal conductivity) as a sourced value or an explicit *not stated in source* note; the others are listed as incomplete below. **Tabulated source data:** 8 entries include equilibrium points tabulated in their source (tables, SI files or datasets — never digitised from plots), stored with the entry in `library.json`.
 
 **Support solids** (family *support*; the library ships none at present) are the non-adsorbing walls and sheets of structured contactors. A support has no adsorbing component (every component uses the inert isotherm); mix it by mass with a sorbent in a structured layer's composition. Its density is the apparent density of the wall or sheet, with particle voidage 0 by convention, and it has no particle size; its required fields are density, heat capacity and thermal conductivity. Where the source tabulates a property against temperature, the table is listed under the entry; the engine uses the constant value at the reference temperature (300 K unless stated).
 
@@ -90,7 +90,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | [CALF-20](#material-calf-20) | `calf-20` | MOF | [structured, phase inversion](#calf-20-nguyen2023) | CarbonDioxide, Nitrogen | [10.1016/j.cej.2022.139550](https://doi.org/10.1016/j.cej.2022.139550) | [powder](#calf-20-nguyen2022), [structured, with water](#calf-20-nguyen2024-humid) |
 | [ZIF-8](#material-zif-8) | `zif-8` | MOF | [ZIF-8](#zif-8-ferre2026) | CarbonDioxide, Methane | [10.1016/j.seppur.2026.138821](https://doi.org/10.1016/j.seppur.2026.138821) | — |
 | [ZIF-71](#material-zif-71) | `zif-71` | MOF | [ZIF-71](#zif-71-ferre2026) | CarbonDioxide, Methane | [10.1016/j.seppur.2026.138821](https://doi.org/10.1016/j.seppur.2026.138821) | — |
-| [MIL-160(Al)](#material-mil-160-al) | `mil-160-al` | MOF | [MIL-160(Al)](#mil-160-al-ferre2026) | CarbonDioxide, Methane | [10.1016/j.seppur.2026.138821](https://doi.org/10.1016/j.seppur.2026.138821) | — |
+| [MIL-160(Al)](#material-mil-160-al) | `mil-160-al` | MOF | [MOF Technologies pellets, CO2/N2](#mil-160-al-henrotin2024) | CarbonDioxide, Nitrogen | [10.1016/j.ccst.2024.100224](https://doi.org/10.1016/j.ccst.2024.100224) | [CO2/CH4 to 8 bar, refit](#mil-160-al-ferre2026) |
 | [MOF-508b](#material-mof-508b) | `mof-508b` | MOF | [MOF-508b](#mof-508b) | CarbonDioxide, Methane | source unknown (legacy) | — |
 | [TIFSIX-3-Ni](#material-tifsix-3-ni) | `tifsix-3-ni` | MOF | [TIFSIX-3-Ni](#tifsix-3-ni-low2024) | CarbonDioxide, Nitrogen | [10.1021/acs.energyfuels.4c01368](https://doi.org/10.1021/acs.energyfuels.4c01368) | — |
 | [Lewatit VP OC 1065](#material-lewatit-vp-oc-1065) | `lewatit-vp-oc-1065` | amine | [Lewatit VP OC 1065](#lewatit-vp-oc-1065-low2023) | CarbonDioxide, Nitrogen, Water | [10.1021/acs.jced.3c00401](https://doi.org/10.1021/acs.jced.3c00401), [10.1039/D1EE01272J](https://doi.org/10.1039/D1EE01272J), [10.1039/d6su00583g](https://doi.org/10.1039/d6su00583g) | — |
@@ -1129,11 +1129,45 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 
 ## MIL-160(Al) {#material-mil-160-al}
 
-**Material id:** `mil-160-al` · **Family:** MOF · **Recommended:** [MIL-160(Al)](#mil-160-al-ferre2026). The only entry for this material.
+**Material id:** `mil-160-al` · **Family:** MOF · **Recommended:** [MIL-160(Al) (MOF Technologies pellets, CO2/N2)](#mil-160-al-henrotin2024). Measured by the authors on a named commercial pellet (MOF Technologies; CO2 to 1 bar and N2 to 50 bar, 293-313 K); the engine's Henrotin 2024 paper tests check it against pilot VPSA experiments. The CO2/CH4 variant is a refit of another group's data.
 
-### MIL-160(Al) {#mil-160-al-ferre2026}
+### MIL-160(Al) (MOF Technologies pellets, CO2/N2) {#mil-160-al-henrotin2024}
 
-**Recommended** · **Material:** MIL-160(Al) · **Applications:** biogas upgrading · **Library key:** `mil_160_al_ferre2026` · **File:** `mil_160_al_ferre2026.json`
+**Recommended** · **Material:** MIL-160(Al) (MOF Technologies pellets) · **Applications:** post-combustion CO2 capture · **Library key:** `mil_160_al_henrotin2024` · **File:** `mil_160_al_henrotin2024.json`
+
+**Sources**
+
+- Henrotin, A., Heymans, N., Duprez, M.E., Mouchaham, G., Serre, C., Wong, D., Robinson, R., Mulrooney, D., Casaban, J., De Weireld, G. (2024). Lab-scale pilot for CO2 capture vacuum pressure swing adsorption: MIL-160(Al) vs zeolite 13X. Carbon Capture Science &amp; Technology 12, 100224. [doi:10.1016/j.ccst.2024.100224](https://doi.org/10.1016/j.ccst.2024.100224) — SI Table S1 (Langmuir fits); Section 2.3 (gravimetric excess isotherms at 20, 30, 40 C, CO2 0-1 bar, N2 0-50 bar, IAST for mixtures); Table 2 (pellet size and density); Table 3 (CO2 heat of adsorption)
+
+| Component | Isotherm | Parameters | T range of fit | P range of fit | Data quality | Ref. |
+|---|---|---|---|---|---|---|
+| CarbonDioxide | Single Site Langmuir | m1 = 6.17; b1 = 7.4e-11; q1 = 30240 | 293.15–313.15 K | 0–1 bar | measured, fit only | SI Table S1 (Langmuir) |
+| Nitrogen | Single Site Langmuir | m1 = 4.71; b1 = 2.73e-10; q1 = 18630 | 293.15–313.15 K | 0–50 bar | measured, fit only | SI Table S1 (Langmuir) |
+
+*Fit ranges.* CarbonDioxide: Gravimetric excess isotherms at 20, 30 and 40 C, 0-1 bar (Section 2.3). Nitrogen: Gravimetric excess isotherms at 20, 30 and 40 C, 0-50 bar (Section 2.3).
+
+| Quantity | Value | Provenance | Reference |
+|---|---|---|---|
+| Heat of adsorption, CarbonDioxide | 30.49 kJ/mol | source | Table 3, CO2 heat of adsorption 30.49 kJ/mol (the Langmuir fit of SI Table S1 has dH = 30.24 kJ/mol) |
+| Heat of adsorption, Nitrogen | 18.63 kJ/mol | source | SI Table S1, Langmuir dH = 18.63 kJ/mol (the isosteric heat of the single-site fit; the paper prints no other N2 value) |
+| Particle density | 554.65 kg/m3 | source | Table 2, pellet density 554.65 +/- 7.56 kg/m3 |
+| Heat capacity | 1070 J/(kg K) | repo deck/test | Not stated in source (checked: Henrotin 2024 Sections 2.1-2.3 and 3.1, Tables 1-3, and the Supporting Information); 1070 J/(kg K), the MIL-160(Al) value of Ferre et al. (2026) Table 2 (entry mil\_160\_al\_ferre2026), as in the Henrotin 2024 example decks |
+| Particle voidage | 0.35 | repo deck/test | Not stated in source (checked: Henrotin 2024 Sections 2.1-2.3 and 3.1, Tables 1-3, and the Supporting Information); 0.35, the MIL-160(Al) value of Ferre et al. (2026) Table 2 (entry mil\_160\_al\_ferre2026), as in the Henrotin 2024 example decks |
+| Particle diameter | 0.002491 m | derived | Equivalent-sphere diameter 6V/S of the Table 2 cylinder pellet (mean diameter 2.07 mm, mean length 4.20 mm) |
+| Thermal conductivity | 0.5 W/(m K) | engine default | Not stated in source (checked: Henrotin 2024 Sections 2.1-2.3 and 3.1, Tables 1-3, and the Supporting Information); engine default |
+
+*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+
+**Used by example decks:** `Henrotin2024_MIL160_Breakthrough.json`, `Henrotin2024_MIL160_Exp27.json`
+
+- Separate single-site Langmuir fits for CO2 and N2 (no shared saturation capacity), so the blob uses the IAST mixing rule, as the authors do (Section 2.3).
+- The isotherms are excess loadings; the engine reads them as absolute loadings. Below 2 bar the difference is small.
+- Checks: Section 3.2 quotes an N2 affinity of 0.057 1/bar at 20 C (Table S1 gives 0.0571). IAST over these fits gives the Section 3.1 breakthrough loading (1.41 mmol/g at 25.1 C, 1.38 bar) and, for 15/85 CO2/N2 at 20 C, IAST selectivities of 41.8 (0.1 bar) and 45.1 (2 bar) against 41.90 and 45.23 in Table 3; the competitive working capacity 0.1-2 bar is 1.90 mmol/g against 1.97 in Table 3.
+- The Henrotin 2024 paper tests (core/test/papers/henrotin\_2024/) run this entry with a macropore LDF (tortuosity 3, an assumption): the pilot breakthrough loading is 1.28 mmol/g against 1.41 +/- 0.27 measured, and the cycle purity of experiments 3, 27 and 36 is within 6 points of the pilot.
+
+### MIL-160(Al) (CO2/CH4 to 8 bar, refit) {#mil-160-al-ferre2026}
+
+**Variant** · **Material:** MIL-160(Al) · **Applications:** biogas upgrading · **Library key:** `mil_160_al_ferre2026` · **File:** `mil_160_al_ferre2026.json`
 
 **Sources**
 

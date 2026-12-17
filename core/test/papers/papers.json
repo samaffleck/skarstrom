@@ -247,6 +247,19 @@
       ]
     },
     {
+      "id": "henrotin_2024",
+      "label": "Henrotin et al. (2024)",
+      "citation": "A. Henrotin, N. Heymans, M.E. Duprez, G. Mouchaham, C. Serre, D. Wong, R. Robinson, D. Mulrooney, J. Casaban, G. De Weireld, Lab-scale pilot for CO2 capture vacuum pressure swing adsorption: MIL-160(Al) vs zeolite 13X, Carbon Capture Science & Technology 12 (2024) 100224.",
+      "doi": "10.1016/j.ccst.2024.100224",
+      "system": "CO2/N2 (15/85) on zeolite 13X and MIL-160(Al) pellets in a 3-column pilot: breakthrough at 1.4 bar and the 3-bed 6-step dual-reflux VPSA (2 bar / 0.1 bar), five runs of Table 4",
+      "reference_kind": "measured pilot purity and recovery (Table 4), measured breakthrough loadings (Section 3.1); the authors' IAST numbers (Table 3) code to code; the energy is Eq. 6 on measured flows",
+      "findings": [
+        "The engine's IAST over the authors' fits reproduces their selectivities and breakthrough loadings to 0.3 %; the MIL-160(Al) working capacity of Table 3 is 3.5 % above the engine for every definition tried.",
+        "The breakthrough loadings are inside the measurement uncertainty (13X 2.60 against 2.61 +/- 0.24 mmol/g, MIL-160(Al) 1.28 against 1.41 +/- 0.27). The 13X peak temperature is 16 C low.",
+        "The cycle purity is within 6 points of the pilot in all five runs, with the same ranking of the runs, but the recovery is 5-35 points high: the deck holds the light-reflux bed end at the 0.1 bar setpoint, while the pilot's pump cannot hold it (0.15-0.2 bar in Figs. S4 and S5). A speed-limited pump on the light reflux gives the pilot's recovery at 1.2 m3/h (MIL-160(Al) experiment 27: 91.8 % against 92.7 %), but it is a calibration, not a model of the vacuum system. The energy is 18-47 % below the paper's Eq. 6 estimate."
+      ]
+    },
+    {
       "id": "luberti_2026",
       "label": "Luberti & Wright (2026)",
       "citation": "M. Luberti, A. Wright, Purification of krypton from an air separation unit krypton-xenon concentrate by pressure swing adsorption, Adsorption 33 (2027) 3.",

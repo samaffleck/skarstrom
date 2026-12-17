@@ -1,0 +1,7 @@
+### Added — Henrotin 2024 VPSA pilot validation and the MIL-160(Al) pellet adsorbent
+- The library entry `mil_160_al_henrotin2024`: MIL-160(Al) pellets (MOF Technologies) from Henrotin et al. (2024), Carbon Capture Sci. Technol. 12, 100224. It has the single-site Langmuir fits of CO2 and N2 (SI Table S1) with IAST, the pellet density and the heats of adsorption. It is now the recommended MIL-160(Al) entry. The Ferré 2026 entry becomes the variant "CO2/CH4 to 8 bar, refit".
+- The paper case `core/test/papers/henrotin_2024/` (`Henrotin2024Test`) checks the IAST numbers of Table 3, the two breakthrough loadings of Section 3.1 and five pilot runs of the 3-bed 6-step dual-reflux VPSA (Table 4: zeolite 13X experiments 3 and 23, MIL-160(Al) experiments 3, 27 and 36) against the measured purity and recovery.
+- Four example decks: `Henrotin2024_13X_Breakthrough`, `Henrotin2024_MIL160_Breakthrough`, `Henrotin2024_13X_Exp23` and `Henrotin2024_MIL160_Exp27`, built by `examples/henrotin_2024.py`. The MIL-160(Al) decks use the library entry.
+
+### Changed — the recommended MIL-160(Al) library entry
+- The material id `mil-160-al` now resolves to `mil_160_al_henrotin2024` (CO2/N2, measured on a commercial pellet), not to `mil_160_al_ferre2026` (CO2/CH4, a refit of another group's data). Code that adds MIL-160(Al) for CO2/CH4 by the material id must now name the key `mil_160_al_ferre2026`. The label of the Ferré entry is now "MIL-160(Al) (CO2/CH4 to 8 bar, refit)".

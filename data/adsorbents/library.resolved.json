@@ -111,8 +111,8 @@
     "mil-160-al": {
       "name": "MIL-160(Al)",
       "family": "MOF",
-      "recommended": "mil_160_al_ferre2026",
-      "recommended_reason": "The only entry for this material.",
+      "recommended": "mil_160_al_henrotin2024",
+      "recommended_reason": "Measured by the authors on a named commercial pellet (MOF Technologies; CO2 to 1 bar and N2 to 50 bar, 293-313 K); the engine's Henrotin 2024 paper tests check it against pilot VPSA experiments. The CO2/CH4 variant is a refit of another group's data.",
       "aliases": []
     },
     "mof-508b": {
@@ -11175,15 +11175,276 @@
       ]
     },
     {
-      "key": "mil_160_al_ferre2026",
-      "label": "MIL-160(Al)",
-      "file": "mil_160_al_ferre2026.json",
+      "key": "mil_160_al_henrotin2024",
+      "label": "MIL-160(Al) (MOF Technologies pellets, CO2/N2)",
+      "file": "mil_160_al_henrotin2024.json",
       "material_id": "mil-160-al",
       "material_name": "MIL-160(Al)",
-      "variant": "",
+      "variant": "MOF Technologies pellets, CO2/N2",
       "family": "MOF",
       "support": false,
       "recommended": true,
+      "status": "sourced",
+      "legacy_note": "",
+      "applications": [
+        "post-combustion CO2 capture"
+      ],
+      "components": [
+        "CarbonDioxide",
+        "Nitrogen"
+      ],
+      "aliases": [],
+      "sources": [
+        {
+          "id": "henrotin2024",
+          "citation": "Henrotin, A., Heymans, N., Duprez, M.E., Mouchaham, G., Serre, C., Wong, D., Robinson, R., Mulrooney, D., Casaban, J., De Weireld, G. (2024). Lab-scale pilot for CO2 capture vacuum pressure swing adsorption: MIL-160(Al) vs zeolite 13X. Carbon Capture Science & Technology 12, 100224.",
+          "doi": "10.1016/j.ccst.2024.100224",
+          "url": "https://doi.org/10.1016/j.ccst.2024.100224",
+          "refs": "SI Table S1 (Langmuir fits); Section 2.3 (gravimetric excess isotherms at 20, 30, 40 C, CO2 0-1 bar, N2 0-50 bar, IAST for mixtures); Table 2 (pellet size and density); Table 3 (CO2 heat of adsorption)"
+        }
+      ],
+      "isotherms": [
+        {
+          "component": "CarbonDioxide",
+          "kind": "single_site_langmuir_p",
+          "kind_label": "Single Site Langmuir",
+          "parameters": [
+            {
+              "name": "m1",
+              "label": "m1",
+              "unit": "mol/kg",
+              "value": 6.17
+            },
+            {
+              "name": "b1",
+              "label": "b1",
+              "unit": "1/Pa",
+              "value": 7.4e-11
+            },
+            {
+              "name": "q1",
+              "label": "q1",
+              "unit": "J/mol",
+              "value": 30240.0
+            }
+          ],
+          "data_quality": "measured_fit",
+          "data_quality_label": "measured, fit only",
+          "data_quality_note": "",
+          "ref": "SI Table S1 (Langmuir)",
+          "T_range_K": [
+            293.15,
+            313.15
+          ],
+          "P_range_Pa": [
+            0,
+            100000
+          ],
+          "T_range_not_stated": "",
+          "P_range_not_stated": "",
+          "range_note": "Gravimetric excess isotherms at 20, 30 and 40 C, 0-1 bar (Section 2.3).",
+          "source_points": null
+        },
+        {
+          "component": "Nitrogen",
+          "kind": "single_site_langmuir_p",
+          "kind_label": "Single Site Langmuir",
+          "parameters": [
+            {
+              "name": "m1",
+              "label": "m1",
+              "unit": "mol/kg",
+              "value": 4.71
+            },
+            {
+              "name": "b1",
+              "label": "b1",
+              "unit": "1/Pa",
+              "value": 2.7300000000000004e-10
+            },
+            {
+              "name": "q1",
+              "label": "q1",
+              "unit": "J/mol",
+              "value": 18630.0
+            }
+          ],
+          "data_quality": "measured_fit",
+          "data_quality_label": "measured, fit only",
+          "data_quality_note": "",
+          "ref": "SI Table S1 (Langmuir)",
+          "T_range_K": [
+            293.15,
+            313.15
+          ],
+          "P_range_Pa": [
+            0,
+            5000000
+          ],
+          "T_range_not_stated": "",
+          "P_range_not_stated": "",
+          "range_note": "Gravimetric excess isotherms at 20, 30 and 40 C, 0-50 bar (Section 2.3).",
+          "source_points": null
+        }
+      ],
+      "heat_of_adsorption": [
+        {
+          "component": "CarbonDioxide",
+          "value": 30490.0,
+          "provenance": "source",
+          "ref": "Table 3, CO2 heat of adsorption 30.49 kJ/mol (the Langmuir fit of SI Table S1 has dH = 30.24 kJ/mol)",
+          "unit": "J/mol",
+          "provenance_label": "source"
+        },
+        {
+          "component": "Nitrogen",
+          "value": 18630.0,
+          "provenance": "source",
+          "ref": "SI Table S1, Langmuir dH = 18.63 kJ/mol (the isosteric heat of the single-site fit; the paper prints no other N2 value)",
+          "unit": "J/mol",
+          "provenance_label": "source"
+        }
+      ],
+      "properties": [
+        {
+          "name": "particle_density",
+          "label": "Particle density",
+          "unit": "kg/m3",
+          "registry_path": "adsorbent[ID].solid_density",
+          "engine_name": "solid density",
+          "value": 554.65,
+          "provenance": "source",
+          "provenance_label": "source",
+          "ref": "Table 2, pellet density 554.65 +/- 7.56 kg/m3",
+          "temperature_table": null
+        },
+        {
+          "name": "heat_capacity",
+          "label": "Heat capacity",
+          "unit": "J/(kg-K)",
+          "registry_path": "adsorbent[ID].heat_capacity",
+          "engine_name": "heat capacity",
+          "value": 1070.0,
+          "provenance": "repo",
+          "provenance_label": "repo deck/test",
+          "ref": "Not stated in source (checked: Henrotin 2024 Sections 2.1-2.3 and 3.1, Tables 1-3, and the Supporting Information); 1070 J/(kg K), the MIL-160(Al) value of Ferre et al. (2026) Table 2 (entry mil_160_al_ferre2026), as in the Henrotin 2024 example decks",
+          "temperature_table": null
+        },
+        {
+          "name": "particle_voidage",
+          "label": "Particle voidage",
+          "unit": "-",
+          "registry_path": "adsorbent[ID].particle_void_fraction",
+          "engine_name": "particle void fraction",
+          "value": 0.35,
+          "provenance": "repo",
+          "provenance_label": "repo deck/test",
+          "ref": "Not stated in source (checked: Henrotin 2024 Sections 2.1-2.3 and 3.1, Tables 1-3, and the Supporting Information); 0.35, the MIL-160(Al) value of Ferre et al. (2026) Table 2 (entry mil_160_al_ferre2026), as in the Henrotin 2024 example decks",
+          "temperature_table": null
+        },
+        {
+          "name": "particle_diameter",
+          "label": "Particle diameter",
+          "unit": "m",
+          "registry_path": "layer[ID].particle_diameter",
+          "engine_name": "particle diameter",
+          "value": 0.002491,
+          "provenance": "derived",
+          "provenance_label": "derived",
+          "ref": "Equivalent-sphere diameter 6V/S of the Table 2 cylinder pellet (mean diameter 2.07 mm, mean length 4.20 mm)",
+          "temperature_table": null
+        },
+        {
+          "name": "thermal_conductivity",
+          "label": "Thermal conductivity",
+          "unit": "W/(m-K)",
+          "registry_path": "adsorbent[ID].thermal_conductivity",
+          "engine_name": "thermal conductivity",
+          "value": 0.5,
+          "provenance": "default",
+          "provenance_label": "engine default",
+          "ref": "Not stated in source (checked: Henrotin 2024 Sections 2.1-2.3 and 3.1, Tables 1-3, and the Supporting Information); engine default",
+          "temperature_table": null
+        }
+      ],
+      "mass_transfer": [
+        {
+          "component": "CarbonDioxide",
+          "model": "ldf",
+          "model_label": "Linear Driving Force (1st Order)",
+          "coefficient": "constant",
+          "coefficient_label": "Constant",
+          "resistances": [
+            "lumped"
+          ],
+          "parameters": [
+            {
+              "name": "k",
+              "label": "mass transfer coefficient",
+              "unit": "1/s",
+              "value": 0.5
+            },
+            {
+              "name": "activation_energy",
+              "label": "MTC activation energy",
+              "unit": "J/mol",
+              "value": 0.0
+            }
+          ]
+        },
+        {
+          "component": "Nitrogen",
+          "model": "ldf",
+          "model_label": "Linear Driving Force (1st Order)",
+          "coefficient": "constant",
+          "coefficient_label": "Constant",
+          "resistances": [
+            "lumped"
+          ],
+          "parameters": [
+            {
+              "name": "k",
+              "label": "mass transfer coefficient",
+              "unit": "1/s",
+              "value": 0.5
+            },
+            {
+              "name": "activation_energy",
+              "label": "MTC activation energy",
+              "unit": "J/mol",
+              "value": 0.0
+            }
+          ]
+        }
+      ],
+      "example_decks": [
+        "Henrotin2024_MIL160_Breakthrough.json",
+        "Henrotin2024_MIL160_Exp27.json"
+      ],
+      "example_deck_note": "",
+      "completeness": {
+        "complete": true,
+        "missing": [],
+        "unverified_fields": [],
+        "verification_note": ""
+      },
+      "notes": [
+        "Separate single-site Langmuir fits for CO2 and N2 (no shared saturation capacity), so the blob uses the IAST mixing rule, as the authors do (Section 2.3).",
+        "The isotherms are excess loadings; the engine reads them as absolute loadings. Below 2 bar the difference is small.",
+        "Checks: Section 3.2 quotes an N2 affinity of 0.057 1/bar at 20 C (Table S1 gives 0.0571). IAST over these fits gives the Section 3.1 breakthrough loading (1.41 mmol/g at 25.1 C, 1.38 bar) and, for 15/85 CO2/N2 at 20 C, IAST selectivities of 41.8 (0.1 bar) and 45.1 (2 bar) against 41.90 and 45.23 in Table 3; the competitive working capacity 0.1-2 bar is 1.90 mmol/g against 1.97 in Table 3.",
+        "The Henrotin 2024 paper tests (core/test/papers/henrotin_2024/) run this entry with a macropore LDF (tortuosity 3, an assumption): the pilot breakthrough loading is 1.28 mmol/g against 1.41 +/- 0.27 measured, and the cycle purity of experiments 3, 27 and 36 is within 6 points of the pilot."
+      ]
+    },
+    {
+      "key": "mil_160_al_ferre2026",
+      "label": "MIL-160(Al) (CO2/CH4 to 8 bar, refit)",
+      "file": "mil_160_al_ferre2026.json",
+      "material_id": "mil-160-al",
+      "material_name": "MIL-160(Al)",
+      "variant": "CO2/CH4 to 8 bar, refit",
+      "family": "MOF",
+      "support": false,
+      "recommended": false,
       "status": "sourced",
       "legacy_note": "",
       "applications": [

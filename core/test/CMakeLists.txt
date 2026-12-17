@@ -56,7 +56,8 @@ set(ADSIM_PAPER_TESTS
     "Arora2021Test.*" "Casas2012Test.*" "Ferre2026Test.*" "Haghpanah2013Test.*" "Nguyen2022Test.*"
     "Nguyen2023Test.*" "Perez2019Test.*" "Streb2021Test.*" "Vysyaraju2024Test.*"
     "Ward2022Test.*" "WardPini2022Test.*" "WardPini2024Test.*" "Halabi2011Test.*" "Nguyen2024Test.*"
-    "Fernandez2015Test.*" "*Fernandez2015StabilityDry*" "StampiBombelli2020Test.*" "Dolat2025Test.*" "Ferru2026Test.*" "*Luberti2026Test.*" "Luberti2026Deck.*" "Luberti2026Probe.*")
+    "Fernandez2015Test.*" "*Fernandez2015StabilityDry*" "StampiBombelli2020Test.*" "Dolat2025Test.*" "Ferru2026Test.*" "*Luberti2026Test.*" "Luberti2026Deck.*" "Luberti2026Probe.*"
+    "Henrotin2024Test.*")
 set(ADSIM_SLOW_TESTS
     # One cycle of the Dolat 2025 deck takes about 20 s even on 10 cells (the
     # other decks of the run-save baseline take under 0.3 s each).

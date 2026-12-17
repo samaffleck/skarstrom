@@ -1,0 +1,441 @@
+"""Henrotin et al. (2024): CO2/N2 VPSA pilot with zeolite 13X and MIL-160(Al).
+
+Builds each case from scratch in code: the fluid, the adsorbent (the authors'
+own isotherm fits with IAST), the UMONS pilot column, the steps and their
+devices, the KPI definition and the solver settings. The MIL-160(Al) decks
+load the library entry mil_160_al_henrotin2024 (data/adsorbents/library.json);
+the 13X adsorbent is set here. Every value is set explicitly, with its unit;
+values the paper does not state are marked ASSUMPTION
+(core/test/papers/henrotin_2024/README.md lists them).
+
+Cases:
+
+    Breakthrough_13X, Breakthrough_MIL160
+        Section 3.1: one column, 1 Nm3/h of 15/85 CO2/N2 into a clean bed.
+    13X_Exp23, MIL160_Exp27
+        The 3-bed 6-step dual-reflux cycle (Fig. 2) at the conditions of
+        experiment 23 (13X, best recovery) and 27 (MIL-160(Al), purity and
+        recovery > 90 %), the two runs of Figs. S4 and S5. The other Table 4
+        experiments (13X 3, MIL-160 3 and 36) use the same decks with other
+        values of the user variables (EXPERIMENTS below).
+
+The cycle: adsorption (2 bar), heavy reflux (HR), co-current evacuation,
+counter-current evacuation (0.1 bar, the CO2 product), light reflux (LR) and
+light product pressurisation (LPP). One bed is solved; the beds that run at
+the same time are represented by connections between the simultaneous steps:
+
+    Ads-1 (t_LR)  | Ads-2 (t_LPP) | HR (t_LR) | Co-evac (t_co) | Cn-evac (t_cn) | LR (t_LR) | LPP (t_LPP)
+
+    Ads-1 top "LR draw"       -> LR top "LR in"         (light reflux gas, Q_LR)
+    Ads-2 top "LPP valve out" <-> LPP top "LPP valve in" (light product pressurisation)
+    LR bottom (vacuum pump)   -> HR bottom "HR in"      (heavy reflux gas, compressed to the bed)
+
+    python examples/henrotin_2024.py                      # the two breakthroughs and the five Table 4 runs
+    python examples/henrotin_2024.py --case 13X_Exp23
+    python examples/henrotin_2024.py --save-decks         # rewrite examples/decks/
+
+``build("13X_Exp23")`` returns the configured simulation without running it
+(python/tests/test_examples_build.py checks it against examples/decks/).
+
+Reference: A. Henrotin, N. Heymans, M.E. Duprez, G. Mouchaham, C. Serre,
+D. Wong, R. Robinson, D. Mulrooney, J. Casaban, G. De Weireld, Carbon Capture
+Science & Technology 12 (2024) 100224. doi:10.1016/j.ccst.2024.100224
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import sys
+
+import numpy as np
+
+import _common as c
+import skarstrom as sk
+from skarstrom import ureg as u
+
+PAPER = "henrotin_2024"
+FEED = {"CarbonDioxide": 0.15, "Nitrogen": 0.85}       # Section 2.2: 15/85 %vol CO2/N2
+N2 = {"CarbonDioxide": 0.0, "Nitrogen": 1.0}
+NO_GAS = {"CarbonDioxide": 0.0, "Nitrogen": 0.0}
+NM3H = 1.0 / 0.0224141 / 3600.0                        # mol/s per Nm3/h (0 C, 1 atm)
+P_ATM = 1.01325e5                                      # Pa
+
+# ---- the two adsorbents -------------------------------------------------------------------
+# Table 2 (pellets) and SI Table S1 (isotherms: q_s [mmol/g], b0 [1/bar], dH [kJ/mol], form
+# q_s b0 exp(dH/(R T)) p / (1 + b0 exp(dH/(R T)) p)). Mixtures by IAST (Section 2.3).
+ADSORBENTS = {
+    "13X": dict(
+        name="Zeolite 13X (Henrotin 2024)", label="Zeolite 13X",
+        pellet_density=1178.83,              # kg/m3, Table 2
+        bed_void=0.41,                       # Table 2, bed porosity
+        pellet_d=1.61e-3, pellet_l=4.50e-3,  # m, Table 2, mean diameter and length (cylinders)
+        mass=0.8002,                         # kg per column, Table 2
+        # ASSUMPTION: not stated in the source. 900 J/(kg K) and particle voidage 0.35 as for
+        # 13X pellets in Estupinan Perez et al. (2019), Table 1.
+        heat_capacity=900.0, particle_voidage=0.35,
+        co2=("dual_site_langmuir_p", dict(m1=2.53, b1=1.84e-7, q1=42.45, m2=1.71, b2=1.89e-8, q2=56.64)),
+        n2=("single_site_langmuir_p", dict(m1=2.81, b1=1.23e-5, q1=22.67)),
+        hoa_co2=41.21,                       # kJ/mol, Table 3
+        hoa_n2=22.67,                        # kJ/mol, Table S1 (Langmuir dH of N2)
+    ),
+    "MIL160": dict(
+        # The library entry: pellet density 554.65 kg/m3 (Table 2), the Table S1 Langmuir fits
+        # with IAST, the heats of adsorption of Table 3 and Table S1. ASSUMPTION (in the entry):
+        # heat capacity 1070 J/(kg K) and particle voidage 0.35 are not stated in the source;
+        # they are the MIL-160(Al) values of Ferre et al. (2026), Table 2.
+        library="mil_160_al_henrotin2024", label="MIL-160(Al)",
+        particle_voidage=0.35,
+        bed_void=0.30,
+        pellet_d=2.07e-3, pellet_l=4.20e-3,
+        mass=0.446,
+    ),
+}
+
+# ---- the pilot (Section 2.1) ----------------------------------------------------------------
+LENGTH = 0.30            # m
+THERMOCOUPLES = (0.05, 0.25)   # m above the bottom of the bed (column 1, Section 2.1)
+DIAMETER = 0.0701        # m
+CELLS = 30
+
+# ---- the cycle experiments (SI Tables S2 and S3; the Table 4 runs) ---------------------------
+# t_ads, t_LR, t_co [s], Q_LR [Nm3/h], P_ads, p_co, p_cn [bar].
+EXPERIMENTS = {
+    "13X_Exp3":     dict(adsorbent="13X", t_ads=147, t_LR=100, t_co=26, Q_LR=0.22, p_ads=2, p_co=0.6, p_cn=0.1),
+    "13X_Exp23":    dict(adsorbent="13X", t_ads=128, t_LR=40, t_co=24, Q_LR=0.3, p_ads=2, p_co=0.6, p_cn=0.1),
+    "MIL160_Exp3":  dict(adsorbent="MIL160", t_ads=160, t_LR=100, t_co=20, Q_LR=0.2, p_ads=2, p_co=0.5, p_cn=0.1),
+    "MIL160_Exp27": dict(adsorbent="MIL160", t_ads=130, t_LR=75, t_co=20, Q_LR=0.15, p_ads=2, p_co=0.6, p_cn=0.1),
+    "MIL160_Exp36": dict(adsorbent="MIL160", t_ads=100, t_LR=40, t_co=20, Q_LR=0.3, p_ads=2, p_co=0.6, p_cn=0.1),
+}
+# The deck of each adsorbent; the other experiments change only these user variables.
+CYCLE_DECK_CASE = {"13X": "13X_Exp23", "MIL160": "MIL160_Exp27"}
+EXPERIMENT_VARIABLES = ("t_ads", "t_LR", "t_co", "Q_LR", "p_co")
+
+# ---- the breakthroughs (Section 3.1) ---------------------------------------------------------
+# 1 Nm3/h of 15/85 CO2/N2; the column temperature after the front ("stabilized") and the inlet
+# pressure measured during the run, at which the authors evaluate IAST.
+BREAKTHROUGHS = {
+    "Breakthrough_13X": dict(adsorbent="13X", T=273.15 + 28.4, p_in=1.39e5, time=9000.0),
+    "Breakthrough_MIL160": dict(adsorbent="MIL160", T=273.15 + 25.1, p_in=1.38e5, time=5000.0),
+}
+
+# ASSUMPTION (not stated in the source): the temperature of the feed, the ambient and the
+# initial bed during the cycle experiments. Figs. S4 and S5 show the beds at 13-21 C at the
+# end of LPP and at 13-33 C over the cycle; 20 C is also the lowest isotherm temperature.
+T_CYCLE = 293.15
+
+DECKS = {
+    "Breakthrough_13X": "Henrotin2024_13X_Breakthrough",
+    "Breakthrough_MIL160": "Henrotin2024_MIL160_Breakthrough",
+    "13X_Exp23": "Henrotin2024_13X_Exp23",
+    "MIL160_Exp27": "Henrotin2024_MIL160_Exp27",
+}
+
+
+def equivalent_sphere_diameter(d: float, length: float) -> float:
+    """6 V / S of a cylinder pellet of diameter d and length `length` (the Ergun particle size)."""
+    volume = math.pi * d * d / 4 * length
+    surface = math.pi * d * length + 2 * math.pi * d * d / 4
+    return 6 * volume / surface
+
+
+def add_adsorbent(sim: sk.Simulation, key: str) -> str:
+    a = ADSORBENTS[key]
+    if "library" in a:
+        sim.add_library_adsorbent(a["library"])
+        with open(sk.adsorbent_path(a["library"]), encoding="utf-8") as f:
+            return json.load(f)["value0"]["Name"]
+    ads = sim.add_adsorbent(
+        a["name"],
+        solid_density=a["pellet_density"] * u.kg / u.m**3,
+        heat_capacity=a["heat_capacity"] * u.J / (u.kg * u.K),
+        thermal_conductivity=0.5 * u.W / (u.m * u.K),   # ASSUMPTION: engine default (no effect in LTE)
+        particle_void_fraction=a["particle_voidage"],
+    )
+    for comp, (kind, p) in (("CarbonDioxide", a["co2"]), ("Nitrogen", a["n2"])):
+        params = {"m1": p["m1"] * u.mol / u.kg, "b1": p["b1"] / u.bar, "q1": p["q1"] * u.kJ / u.mol}
+        if "m2" in p:
+            params.update({"m2": p["m2"] * u.mol / u.kg, "b2": p["b2"] / u.bar, "q2": p["q2"] * u.kJ / u.mol})
+        ads.set_isotherm(kind, {comp: params}, components=[comp])
+    ads.set_mixing_rule("iast")
+    ads.heat_of_adsorption["CarbonDioxide"] = a["hoa_co2"] * u.kJ / u.mol
+    ads.heat_of_adsorption["Nitrogen"] = a["hoa_n2"] * u.kJ / u.mol
+    return a["name"]
+
+
+def set_rate_model(ads, particle_voidage: float) -> None:
+    # ASSUMPTION: the rate model is not in the source. Macropore-controlled LDF (tortuosity 3,
+    # the particle voidage), the model of the validated 13X decks of Perez et al. (2019).
+    for comp in ("CarbonDioxide", "Nitrogen"):
+        ads.set_rate_model(comp, "ldf", "macropore_capacity", tortuosity=3.0,
+                           macropore_void_fraction=particle_voidage)
+
+
+def column(sim: sk.Simulation, key: str, T_amb: float) -> None:
+    """The UMONS pilot column, 30 cm x 7.01 cm (Section 2.1), filled with one adsorbent (Table 2)."""
+    a = ADSORBENTS[key]
+    name = add_adsorbent(sim, key)
+    sim.bed.set_shape("cylinder", diameter=DIAMETER * u.m)
+    sim.bed.ambient_temperature = T_amb * u.K
+    sim.bed.set_thermal_equilibrium("lte")
+    sim.bed.set_particle_heat_transfer("constant", particle_htc=100 * u.W / (u.m**2 * u.K))
+    for void in (sim.bed.bottom_void, sim.bed.top_void):       # no dead volume at the column ends
+        void.enabled = False
+        void.volume = 1e-4 * u.m**3
+        void.resistance_coefficient = 0 * u.Pa * u.s / u.m
+    # ASSUMPTION: the wall is not described. A 3 mm stainless-steel tube in still air.
+    sim.wall.set_material("ss316l", density=7800 * u.kg / u.m**3, heat_capacity=502 * u.J / (u.kg * u.K),
+                          thermal_conductivity=16 * u.W / (u.m * u.K))
+    sim.wall.thickness = 3 * u.mm
+    sim.wall.set_boundary("fixed", fixed_temperature=T_amb * u.K)
+    d_p = equivalent_sphere_diameter(a["pellet_d"], a["pellet_l"])
+    layer = sim.add_layer("Adsorbent", composition={name: 1.0}, momentum="ergun", length=LENGTH * u.m,
+                          cells=CELLS, bed_void_fraction=a["bed_void"], particle_diameter=d_p * u.m)
+    set_rate_model(sim.adsorbents[name], a["particle_voidage"])
+    layer.set_dispersion("ruthven")
+    layer.set_heat_dispersion("constant", heat_dispersion_coefficient=0 * u.W / (u.m * u.K))
+    # ASSUMPTION: the heat-transfer coefficients are not in the source. Bed to wall 8.6 W/(m2 K)
+    # (Haghpanah et al. 2013, Table 3); wall to the still ambient air 10 W/(m2 K).
+    layer.set_internal_heat_transfer("constant", internal_htc=8.6 * u.W / (u.m**2 * u.K))
+    layer.set_external_heat_transfer("constant", external_htc=10 * u.W / (u.m**2 * u.K))
+
+
+def solver_settings(sim: sk.Simulation) -> None:
+    s = sim.settings
+    s.init_step = 1e-10 * u.s
+    s.min_step = 1e-15 * u.s
+    s.max_step = 2 * u.s
+    s.reltol = 1e-6
+    s.max_conv_fails = 200
+    s.max_err_test_fails = 40
+    s.max_num_steps = 100000
+    s.advection_scheme = "weno"
+    s.max_cycles_to_keep = 1
+    s.max_log_points_per_step = 200
+    sim.energy_balance.energy_balance_mode = "non_isothermal"
+
+
+def new(title: str, description: str) -> sk.Simulation:
+    sim = sk.Simulation.new(title=title, description=description, author="Henrotin et al. (2024)")
+    sim.add_component("CarbonDioxide")
+    sim.add_component("Nitrogen")
+    return sim
+
+
+# ---- breakthrough ---------------------------------------------------------------------------
+
+def build_breakthrough(case: str) -> sk.Simulation:
+    b = BREAKTHROUGHS[case]
+    a = ADSORBENTS[b["adsorbent"]]
+    sim = new(f"Henrotin 2024 - breakthrough on {a['label']}",
+              "Breakthrough of 1 Nm3/h of 15/85 CO2/N2 through one column of the UMONS VPSA pilot "
+              "(30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 "
+              "at the run pressure and temperature. Isotherms: the authors' fits (SI Table S1) with IAST.")
+    column(sim, b["adsorbent"], b["T"])
+    sim.initial_conditions.pressure = b["p_in"] * u.Pa
+    sim.initial_conditions.temperature = b["T"] * u.K
+    sim.initial_conditions.wall_temperature = b["T"] * u.K
+    sim.initial_conditions.velocity = 0 * u.m / u.s
+    sim.initial_conditions.y["Nitrogen"] = 1.0
+    sim.initial_conditions.y["CarbonDioxide"] = 0.0
+    sim.cycle.step_time_mode = "time"
+    sim.cycle.number_of_cycles = 1
+    step = sim.add_step("Breakthrough", time=b["time"] * u.s)
+    step.bottom.set_streams("inlet", [
+        sk.Stream("Feed", flow=sk.molar_flow(1.0 * NM3H * u.mol / u.s), y=FEED, temperature=b["T"] * u.K)])
+    # The authors report the inlet pressure; the outlet is held there (the Ergun drop is ~1 kPa).
+    step.top.set_pressure("outlet", b["p_in"] * u.Pa, y=FEED, temperature=b["T"] * u.K)
+    solver_settings(sim)
+    sim.css.method = "none"
+    return sim
+
+
+# ---- the 3-bed 6-step cycle ------------------------------------------------------------------
+
+def compressor(efficiency: str) -> sk.Pump:
+    """Eq. 6: adiabatic compression from 1 atm, efficiency 0.85. ASSUMPTION: gamma = 1.4."""
+    return sk.Pump("compressor", "isothermal", "constant", efficiency=efficiency, suction_pressure="p_atm",
+                   polytropic_index=1.4)
+
+
+def vacuum_pump() -> sk.Pump:
+    """Eq. 6: adiabatic compression to 1 atm, efficiency 0.75. ASSUMPTION: gamma = 1.4."""
+    return sk.Pump("vacuum_pump", "isothermal", "constant", efficiency="eta_vp", discharge_pressure="p_atm",
+                   polytropic_index=1.4)
+
+
+def build_cycle(case: str) -> sk.Simulation:
+    e = EXPERIMENTS[case]
+    a = ADSORBENTS[e["adsorbent"]]
+    sim = new(f"Henrotin 2024 - {a['label']}, experiment {case.split('Exp')[1]}",
+              "3-bed 6-step dual-reflux VPSA of the UMONS pilot, Henrotin et al. (2024), Fig. 2: adsorption, "
+              "heavy reflux (HR), co-current evacuation, counter-current evacuation (the CO2 product), light "
+              "reflux (LR), light product pressurisation (LPP). 1 Nm3/h of 15/85 CO2/N2 at 2 bar, evacuation to "
+              "0.1 bar. One bed is solved; the steps that run at the same time in the other two beds are linked "
+              "by connections. Adsorption is split into Ads-1 (with another bed's LR) and Ads-2 (with another "
+              "bed's LPP). The experiment's settings are the user variables t_ads, t_LR, t_co, Q_LR and p_co "
+              "(SI Tables S2 and S3). Isotherms: the authors' fits (SI Table S1) with IAST.")
+    column(sim, e["adsorbent"], T_CYCLE)
+    sim.initial_conditions.pressure = e["p_ads"] * u.bar
+    sim.initial_conditions.temperature = T_CYCLE * u.K
+    sim.initial_conditions.wall_temperature = T_CYCLE * u.K
+    sim.initial_conditions.velocity = 0 * u.m / u.s
+    sim.initial_conditions.y["Nitrogen"] = 1.0
+    sim.initial_conditions.y["CarbonDioxide"] = 0.0
+
+    V = sim.add_variable
+    V("t_ads", e["t_ads"] * u.s, category="time", description="adsorption time = t_LR + t_LPP (one third of the cycle)")
+    V("t_LR", e["t_LR"] * u.s, category="time", description="light reflux time = heavy reflux time")
+    V("t_co", e["t_co"] * u.s, category="time", description="co-current evacuation time")
+    V("t_LPP", formula="t_ads - t_LR", category="time", description="LPP time (Eq. 1)")
+    V("t_cn", formula="t_ads - t_LR - t_co", category="time", description="counter-current evacuation time (Eq. 2)")
+    V("t_cn_ramp", formula="min(30, t_cn)", category="time",
+      description="time for the cn-evac bed end to reach p_cn (30 s, or the whole step if shorter)")
+    V("p_ads", e["p_ads"] * u.bar, category="pressure", description="adsorption pressure (the N2 tank back-pressure controller)")
+    V("p_co", e["p_co"] * u.bar, category="pressure", description="co-current evacuation pressure")
+    V("p_cn", e["p_cn"] * u.bar, category="pressure", description="counter-current evacuation and light reflux pressure")
+    V("p_atm", P_ATM * u.Pa, category="pressure", description="compressor suction and vacuum pump discharge")
+    V("nm3h", NM3H * u.mol / u.s, category="custom", description="1 Nm3/h (0 C, 1 atm) as a molar flow")
+    V("Q_feed", 1.0, description="feed flow [Nm3/h]")
+    V("Q_LR", e["Q_LR"], description="light reflux flow [Nm3/h]")
+    V("q_feed", formula="Q_feed * nm3h", category="custom", description="feed molar flow")
+    V("q_LR", formula="Q_LR * nm3h", category="custom", description="light reflux molar flow")
+    # ASSUMPTION: the valve coefficients are not in the source. cv_prod holds the bed at the N2
+    # tank pressure (a back-pressure controller); cv_lpp brings the LPP bed close to p_ads within
+    # the step, as Figs. S4 and S5 show.
+    V("cv_prod", 1.0, category="custom", description="light product line to the N2 tank [mol/(s bar)]")
+    V("cv_lpp", 0.01, category="custom", description="LPP valve between the adsorbing and the pressurising bed [mol/(s bar)]")
+    V("eta_comp", 0.85, description="compressor efficiency (Eq. 6)")
+    V("eta_vp", 0.75, description="vacuum pump efficiency (Eq. 6)")
+
+    sim.cycle.step_time_mode = "time"
+
+    T = T_CYCLE * u.K
+    feed_stream = lambda name: sk.Stream(name, flow=sk.molar_flow("q_feed"), y=FEED, temperature=T,
+                                         pump=compressor("eta_comp"))
+    # The light product goes to the 500 L N2 tank, whose back-pressure controller sets the
+    # adsorption pressure (Section 2.1). The check valve stops tank gas from flowing back.
+    product_valve = lambda name: sk.ValveStream(name, pressure="p_ads", cv="cv_prod", xt=0.53, y=N2,
+                                                temperature=T, check_valve=True)
+
+    ads1 = sim.add_step("Ads-1", time="t_LR")
+    ads1.bottom.set_streams("inlet", [feed_stream("Feed 1")])
+    ads1.top.set_streams("outlet", [
+        product_valve("Light product 1"),
+        sk.Stream("LR draw", flow=sk.molar_flow("q_LR"), y=NO_GAS, temperature=T),
+    ])
+    ads2 = sim.add_step("Ads-2", time="t_LPP")
+    ads2.bottom.set_streams("inlet", [feed_stream("Feed 2")])
+    ads2.top.set_streams("outlet", [
+        product_valve("Light product 2"),
+        sk.ValveStream("LPP valve out", pressure="p_ads", cv="cv_lpp", xt=0.53, y=NO_GAS, temperature=T),
+    ])
+    # HR: the LR bed's vacuum-pump discharge, through the reflux mass-flow controller and the KNF
+    # compressor, into the bottom (Section 2.1); top to the N2 tank.
+    hr = sim.add_step("HR", time="t_LR")
+    hr.bottom.set_streams("inlet", [
+        sk.Stream("HR in", flow=sk.molar_flow("q_LR"), y=FEED, temperature=T, pump=compressor("eta_comp"))])
+    hr.top.set_streams("outlet", [product_valve("Light product HR")])
+    # Co-evac: vented to the atmosphere, then pumped down to p_co (Section 2.1); bottom closed.
+    co = sim.add_step("Co-evac", time="t_co")
+    co.bottom.set_closed()
+    co.top.set_pressure("outlet", sk.exponential("p_co"), y=N2, temperature=T, pump=vacuum_pump())
+    # Cn-evac: the CO2 product to the CO2 tank; top closed. ASSUMPTION: the bed end reaches p_cn
+    # 30 s into the step (Fig. S4 shows 0.1 bar after ~28 s), or at the end of a shorter step
+    # (13X experiment 3: 21 s); the pump speed is not modelled.
+    cn = sim.add_step("Cn-evac", time="t_cn")
+    cn.top.set_closed()
+    cn.bottom.set_pressure("outlet", sk.exponential("p_cn", time="t_cn_ramp"), y=FEED, temperature=T,
+                           pump=vacuum_pump())
+    # LR: light product in at the top through the reflux flow controller; bottom held at p_cn by
+    # the vacuum pump, whose discharge goes to the HR bed.
+    lr = sim.add_step("LR", time="t_LR")
+    lr.top.set_streams("inlet", [sk.Stream("LR in", flow=sk.molar_flow("q_LR"), y=N2, temperature=T)])
+    lr.bottom.set_pressure("outlet", sk.exponential("p_cn", time=5 * u.s), y=FEED, temperature=T,
+                           pump=vacuum_pump())
+    # LPP: light product in at the top through the LPP valve from the bed in Ads-2; bottom closed.
+    lpp = sim.add_step("LPP", time="t_LPP")
+    lpp.bottom.set_closed()
+    lpp.top.set_streams("inlet", [
+        sk.ValveStream("LPP valve in", pressure="p_ads", cv="cv_lpp", xt=0.53, y=N2, temperature=T)])
+
+    sim.connect(ads1.top["LR draw"], lr.top["LR in"])
+    sim.connect(ads2.top["LPP valve out"], lpp.top["LPP valve in"])
+    sim.connect(lr.bottom, hr.bottom["HR in"])
+
+    # Eqs. 3-4: the product is the counter-current evacuation gas (the CO2 tank); the feed is
+    # the fresh feed of both adsorption steps.
+    sim.kpi.track("CarbonDioxide", feed=[ads1.bottom["Feed 1"], ads2.bottom["Feed 2"]], product=[cn.bottom])
+
+    solver_settings(sim)
+    # Section 2.2: the authors stop a run when purity and recovery change by less than 0.1 %
+    # per cycle (30 to 40 cycles).
+    sim.css.method = "end_of_cycle_state"
+    # The 13X decks approach the CSS slowly (thermal): 269 cycles plain, 102 with Aitken, at
+    # the same KPIs to 0.01 percentage points.
+    sim.settings.acceleration_method = "aitken"
+    sim.cycle.number_of_cycles = 300
+    sim.css.min_cycles = 5
+    sim.css.molar_absolute_tolerance = 1e-4
+    sim.css.molar_relative_tolerance = 1e-4
+    sim.css.mass_balance_tolerance = 0.005
+    return sim
+
+
+def build(case: str) -> sk.Simulation:
+    """The simulation of one case (a breakthrough, or any experiment of EXPERIMENTS), ready to run."""
+    if case in BREAKTHROUGHS:
+        return build_breakthrough(case)
+    if case in EXPERIMENTS:
+        return build_cycle(case)
+    raise KeyError(f"no case {case!r}; cases: {', '.join([*BREAKTHROUGHS, *EXPERIMENTS])}")
+
+
+def for_experiment(sim: sk.Simulation, case: str) -> sk.Simulation:
+    """Set the user variables of experiment `case` on a cycle deck of the same adsorbent."""
+    e = EXPERIMENTS[case]
+    for name in EXPERIMENT_VARIABLES:
+        value = e[name] * (1e5 if name.startswith("p_") else 1.0)
+        sim.set(f"variable[{name}]", value)
+    return sim
+
+
+# ---- results ---------------------------------------------------------------------------------
+
+def breakthrough_results(sim: sk.Simulation, case: str) -> dict:
+    """Eq. 7 loading [mmol/g], the front time [s] (outlet y_CO2 = 7.5 %) and the peak temperature [C]
+    at the immersion-sleeve thermocouples (5 cm and 25 cm above the bottom of the bed, Section 2.1)."""
+    b = BREAKTHROUGHS[case]
+    a = ADSORBENTS[b["adsorbent"]]
+    y = sim.series("mole_fraction", "CarbonDioxide", location="top")
+    t, yo = np.asarray(y.time), np.asarray(y.values)
+    loading = 1.0 * NM3H * float(np.trapezoid(FEED["CarbonDioxide"] - yo, t)) / a["mass"]   # mol/kg = mmol/g
+    peaks = {z: float(np.max(sim.series("temperature", z=z).values)) - 273.15 for z in THERMOCOUPLES}
+    return {"loading": loading, "front_time": c.crossing_time(t, yo, 0.075),
+            **{f"T_max_{round(100 * z)}cm_C": v for z, v in peaks.items()}}
+
+
+def main(argv=None) -> int:
+    ap = c.parser(__doc__.splitlines()[0], [*BREAKTHROUGHS, *EXPERIMENTS])
+    ap.add_argument("--save-decks", action="store_true", help="write the decks to examples/decks/ and stop")
+    args = ap.parse_args(argv)
+    if args.save_decks:
+        for case, deck in DECKS.items():
+            path = c.DECKS / f"{deck}.json"
+            build(case).save(str(path))
+            print(f"wrote {path}")
+        return 0
+    for case in c.selected(args):
+        sim = build(case)
+        if args.cycles and case in EXPERIMENTS:
+            sim.cycle.number_of_cycles = args.cycles
+        c.run(sim, case)
+        if case in BREAKTHROUGHS:
+            print(f"  {breakthrough_results(sim, case)}")
+        else:
+            c.print_kpis(sim)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

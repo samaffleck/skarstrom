@@ -16,7 +16,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 
 ## Summary
 
-124 cases from 19 publications; 479 asserted comparisons (0 outside their recorded tolerance) and 168 informational ones. Summary generated on 2026-12-07.
+133 cases from 20 publications; 504 asserted comparisons (0 outside their recorded tolerance) and 177 informational ones. Summary generated on 2026-12-17.
 
 | Publication | Cases | Against | Comparisons | Median error | Worst error |
 |---|---|---|---|---|---|
@@ -38,6 +38,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 | [Fernández et al. (2015)](#fernandez-2015) | 7 | experiment, reference | 14 | 0.574 % (NRMSE)<br/>64.1 K (RMSE)<br/>3 (count) | 15 % (NRMSE)<br/>148 K (RMSE)<br/>3 (count) |
 | [Stampi-Bombelli et al. (2020)](#stampi-bombelli-2020) | 2 | reference | 5 | 1.57 % (rel. error)<br/>0.0341 (abs. error)<br/>6.35 degC (abs. error) | 1.57 % (rel. error)<br/>0.2 (abs. error)<br/>6.35 degC (abs. error) |
 | [Ferru et al. (2026)](#ferru-2026) | 4 | reference | 15 | 1.52 pp (abs. error)<br/>5.91 degC (abs. error)<br/>32.9 % (rel. error) | 3.61 pp (abs. error)<br/>6.04 degC (abs. error)<br/>1010 % (rel. error) |
+| [Henrotin et al. (2024)](#henrotin-2024) | 9 | reference | 25 | 5.11 pp (abs. error)<br/>0.331 % (rel. error)<br/>0.0117 mmol/g (abs. error) | 35.2 pp (abs. error)<br/>47.5 % (rel. error)<br/>0.126 mmol/g (abs. error) |
 | [Luberti & Wright (2026)](#luberti-2026) | 28 | reference | 112 | 0.781 pp (abs. error)<br/>22.2 % (rel. error) | 26.2 pp (abs. error)<br/>35.4 % (rel. error) |
 
 ## Arora & Hasan (2021) {#arora-hasan-2021}
@@ -1160,6 +1161,81 @@ N. Ferru, N. Antunes Morgado, A. Bardow, M. Mazzotti, Leveraging the phase chang
     - dry Toth site only; not asserted (the CO2 isotherm form differs, README)
 
 Input decks, assumptions and known discrepancies: [`core/test/papers/ferru_2026/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ferru_2026/README.md).
+
+## Henrotin et al. (2024) {#henrotin-2024}
+
+A. Henrotin, N. Heymans, M.E. Duprez, G. Mouchaham, C. Serre, D. Wong, R. Robinson, D. Mulrooney, J. Casaban, G. De Weireld, Lab-scale pilot for CO2 capture vacuum pressure swing adsorption: MIL-160(Al) vs zeolite 13X, Carbon Capture Science & Technology 12 (2024) 100224. [doi:10.1016/j.ccst.2024.100224](https://doi.org/10.1016/j.ccst.2024.100224)
+
+*System:* CO2/N2 (15/85) on zeolite 13X and MIL-160(Al) pellets in a 3-column pilot: breakthrough at 1.4 bar and the 3-bed 6-step dual-reflux VPSA (2 bar / 0.1 bar), five runs of Table 4. *Compared against:* measured pilot purity and recovery (Table 4), measured breakthrough loadings (Section 3.1); the authors' IAST numbers (Table 3) code to code; the energy is Eq. 6 on measured flows.
+
+**Findings.**
+
+- The engine's IAST over the authors' fits reproduces their selectivities and breakthrough loadings to 0.3 %; the MIL-160(Al) working capacity of Table 3 is 3.5 % above the engine for every definition tried.
+- The breakthrough loadings are inside the measurement uncertainty (13X 2.60 against 2.61 +/- 0.24 mmol/g, MIL-160(Al) 1.28 against 1.41 +/- 0.27). The 13X peak temperature is 16 C low.
+- The cycle purity is within 6 points of the pilot in all five runs, with the same ranking of the runs, but the recovery is 5-35 points high: the deck holds the light-reflux bed end at the 0.1 bar setpoint, while the pilot's pump cannot hold it (0.15-0.2 bar in Figs. S4 and S5). A speed-limited pump on the light reflux gives the pilot's recovery at 1.2 m3/h (MIL-160(Al) experiment 27: 91.8 % against 92.7 %), but it is a calibration, not a model of the vacuum system. The energy is 18-47 % below the paper's Eq. 6 estimate.
+
+| Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
+|---|---|---|---|---|---|---|---|
+| 13X_Exp23 | CO2 purity | reference | 84.7 % | 79.7 % | 5 pp abs. error | 6 pp | Table 4 and SI Table S2, experiment 23 |
+| 13X_Exp23 | CO2 recovery | reference | 99.47 % | 85 % | 14.5 pp abs. error | 15.5 pp | Table 4 and SI Table S2, experiment 23 |
+| 13X_Exp23 | specific energy | reference | 226.9 kWh/t | 341 kWh/t | 33.5 % rel. error | 36 % | Table 4 and SI Table S2, experiment 23 |
+| 13X_Exp23 | productivity | reference | 2.024 t/(m3 day) | 1.88 t/(m3 day) | 7.68 % rel. error | info | Table 4 and SI Table S2, experiment 23 |
+| 13X_Exp3 | CO2 purity | reference | 89.39 % | 94.5 % | 5.11 pp abs. error | 6 pp | Table 4 and SI Table S2, experiment 3 |
+| 13X_Exp3 | CO2 recovery | reference | 99.73 % | 64.5 % | 35.2 pp abs. error | 36.5 pp | Table 4 and SI Table S2, experiment 3 |
+| 13X_Exp3 | specific energy | reference | 277.6 kWh/t | 528.5 kWh/t | 47.5 % rel. error | 50 % | Table 4 and SI Table S2, experiment 3 |
+| 13X_Exp3 | productivity | reference | 2.03 t/(m3 day) | 1.43 t/(m3 day) | 41.9 % rel. error | info | Table 4 and SI Table S2, experiment 3 |
+| Breakthrough_13X | CO2 loading (Eq. 7) | reference | 2.598 mmol/g | 2.61 mmol/g | 0.0117 mmol/g abs. error | 0.05 mmol/g | Section 3.1, Eq. 7 |
+| Breakthrough_13X | breakthrough time | reference | 551.8 s | 560 s | 1.46 % rel. error | info | Section 3.1 |
+| Breakthrough_13X | peak temperature | reference | 75.58 C | 91.6 C | 16 C abs. error | info | Section 3.1 |
+| Breakthrough_MIL160 | CO2 loading (Eq. 7) | reference | 1.284 mmol/g | 1.41 mmol/g | 0.126 mmol/g abs. error | 0.15 mmol/g | Section 3.1, Eq. 7 |
+| Breakthrough_MIL160 | breakthrough time | reference | 189.8 s | 130 s | 46 % rel. error | info | Section 3.1 |
+| Breakthrough_MIL160 | peak temperature | reference | 44.24 C | 43.7 C | 0.543 C abs. error | info | Section 3.1 |
+| Isotherms_13X | IAST CO2 loading at the breakthrough conditions | reference | 2.795 mmol/g | 2.79 mmol/g | 0.162 % rel. error | 0.3 % | Section 3.1 |
+| Isotherms_13X | competitive working capacity 0.1-2 bar | reference | 1.799 mmol/g | 1.8 mmol/g | 0.0812 % rel. error | 0.2 % | Table 3 |
+| Isotherms_13X | IAST selectivity at 0.1 bar | reference | 853.6 | 852.5 | 0.121 % rel. error | 0.3 % | Table 3 |
+| Isotherms_13X | IAST selectivity at 2 bar | reference | 873.9 | 871 | 0.331 % rel. error | 0.5 % | Table 3 |
+| Isotherms_MIL160 | IAST CO2 loading at the breakthrough conditions | reference | 1.41 mmol/g | 1.41 mmol/g | 0.00285 % rel. error | 0.2 % | Section 3.1 |
+| Isotherms_MIL160 | competitive working capacity 0.1-2 bar | reference | 1.9 mmol/g | 1.97 mmol/g | 3.54 % rel. error | 4 % | Table 3 |
+| Isotherms_MIL160 | IAST selectivity at 0.1 bar | reference | 41.79 | 41.9 | 0.264 % rel. error | 0.4 % | Table 3 |
+| Isotherms_MIL160 | IAST selectivity at 2 bar | reference | 45.08 | 45.23 | 0.321 % rel. error | 0.5 % | Table 3 |
+| MIL160_Exp27 | CO2 purity | reference | 88.13 % | 90 % | 1.87 pp abs. error | 3 pp | Table 4 and SI Table S3, experiment 27 |
+| MIL160_Exp27 | CO2 recovery | reference | 99.92 % | 92.7 % | 7.22 pp abs. error | 8 pp | Table 4 and SI Table S3, experiment 27 |
+| MIL160_Exp27 | specific energy | reference | 217.1 kWh/t | 367.7 kWh/t | 41 % rel. error | 44 % | Table 4, experiment 27 |
+| MIL160_Exp27 | productivity | reference | 2.033 t/(m3 day) | 2.11 t/(m3 day) | 3.63 % rel. error | info | Table 4 and SI Table S3, experiment 27 |
+| MIL160_Exp3 | CO2 purity | reference | 96.33 % | 96 % | 0.332 pp abs. error | 1.5 pp | Table 4 and SI Table S3, experiment 3 |
+| MIL160_Exp3 | CO2 recovery | reference | 99.84 % | 88.7 % | 11.1 pp abs. error | 12 pp | Table 4 and SI Table S3, experiment 3 |
+| MIL160_Exp3 | specific energy | reference | 254.9 kWh/t | 312.3 kWh/t | 18.4 % rel. error | 21 % | Table 4 and SI Table S3, experiment 3 |
+| MIL160_Exp3 | productivity | reference | 2.032 t/(m3 day) | 2 t/(m3 day) | 1.58 % rel. error | info | Table 4 and SI Table S3, experiment 3 |
+| MIL160_Exp36 | CO2 purity | reference | 81.17 % | 75.3 % | 5.87 pp abs. error | 7 pp | Table 4 and SI Table S3, experiment 36 |
+| MIL160_Exp36 | CO2 recovery | reference | 100 % | 95.3 % | 4.7 pp abs. error | 5.5 pp | Table 4 and SI Table S3, experiment 36 |
+| MIL160_Exp36 | specific energy | reference | 234.1 kWh/t | 327 kWh/t | 28.4 % rel. error | 31 % | Table 4 and SI Table S3, experiment 36 |
+| MIL160_Exp36 | productivity | reference | 2.035 t/(m3 day) | 2.06 t/(m3 day) | 1.22 % rel. error | info | Table 4 and SI Table S3, experiment 36 |
+
+??? note "Notes on these comparisons"
+
+    - measured, +/- 1.9 %
+    - measured, +/- 2.8 %
+    - Eq. 6 evaluated on the measured flows; simulated: the deck's compressors and vacuum pumps (Eq. 6 form, gamma = 1.4)
+    - Eq. 5, per adsorbent volume (V_ads not stated); simulated: per column volume (1.157 L); the paper's V_ads is not stated
+    - measured, +/- 2.1 %
+    - Eq. 6 evaluated on the measured flows (adiabatic, efficiency 0.85 compression, 0.75 vacuum pump); simulated: the deck's compressors and vacuum pumps (Eq. 6 form, gamma = 1.4)
+    - measured: 2.61 +/- 0.24 mmol/g, from the outlet CO2 until it reaches the feed 15 %; integrated until the outlet reaches 99 % of the feed CO2
+    - measured, 'around 560 s'; the paper does not define the breakthrough level; simulated: outlet y_CO2 = 7.5 % (half the feed); the paper does not define its level
+    - measured, the thermocouple at about 2/3 of the column (the position is not stated exactly); simulated: the larger peak at 5 and 25 cm; the paper's thermocouple position is not stated
+    - measured: 1.41 +/- 0.27 mmol/g; integrated until the outlet reaches 99 % of the feed CO2
+    - measured; the paper does not define the breakthrough level; simulated: outlet y_CO2 = 7.5 % (half the feed); the paper does not define its level
+    - measured; the thermocouple position is not stated; simulated: the larger peak at 5 and 25 cm; the paper's thermocouple position is not stated
+    - IAST over the SI Table S1 fits, 15/85 CO2/N2 at 28.4 C and 1.39 bar (the authors' calculation)
+    - IAST, 15/85 CO2/N2 at 20 C, CO2 loading at 2 bar minus at 0.1 bar
+    - 15/85 CO2/N2 at 20 C
+    - IAST over the SI Table S1 fits, 15.4/84.6 CO2/N2 at 25.1 C and 1.38 bar (the authors' calculation)
+    - measured, +/- 1.8 %
+    - Eq. 6 evaluated on the measured flows; SI Table S3 prints 367.6; simulated: the deck's compressors and vacuum pumps (Eq. 6 form, gamma = 1.4)
+    - measured, +/- 2.6 %
+    - measured, +/- 2.0 %
+    - measured, +/- 3.4 %
+
+Input decks, assumptions and known discrepancies: [`core/test/papers/henrotin_2024/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/henrotin_2024/README.md).
 
 ## Luberti & Wright (2026) {#luberti-2026}
 

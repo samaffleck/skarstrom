@@ -122,6 +122,34 @@
       "summary": "Four-step CO2/N2 PVSA on zeolite 13X: reference design (Section 6.1)"
     },
     {
+      "file": "Henrotin2024_13X_Breakthrough.json",
+      "family": "Henrotin (2024)",
+      "family_key": "Henrotin2024",
+      "hidden": false,
+      "summary": "CO2/N2 breakthrough on zeolite 13X pellets, 15 % CO2 at 1.4 bar"
+    },
+    {
+      "file": "Henrotin2024_13X_Exp23.json",
+      "family": "Henrotin (2024)",
+      "family_key": "Henrotin2024",
+      "hidden": false,
+      "summary": "Six-step dual-reflux CO2/N2 PVSA on zeolite 13X (experiment 23)"
+    },
+    {
+      "file": "Henrotin2024_MIL160_Breakthrough.json",
+      "family": "Henrotin (2024)",
+      "family_key": "Henrotin2024",
+      "hidden": false,
+      "summary": "CO2/N2 breakthrough on MIL-160(Al) pellets, 15 % CO2 at 1.4 bar"
+    },
+    {
+      "file": "Henrotin2024_MIL160_Exp27.json",
+      "family": "Henrotin (2024)",
+      "family_key": "Henrotin2024",
+      "hidden": false,
+      "summary": "Six-step dual-reflux CO2/N2 PVSA on MIL-160(Al) (experiment 27)"
+    },
+    {
       "file": "Illustrative_DAC_Breakthrough.json",
       "family": "Illustrative",
       "family_key": "Illustrative",
