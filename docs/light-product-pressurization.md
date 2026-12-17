@@ -20,7 +20,7 @@ The two steps run for the **same duration**.
 
 ## A flow-driven LPP with a pressure cap
 
-!!! note "New in 0.21"
+!!! note "New in 0.22"
     `max_pressure` and `non_negative` on a connected set-flow stream and on a buffer-tank inlet.
 
 The pressure-ramp set-up above takes whatever flow the ramp needs. Another common model sends the producing bed's light product into the receiving bed until it reaches the high pressure, and then stops. To build it, give the pressurisation step a **Flow** inlet with a *None* stream (velocity 0 as the first-cycle assumption) instead of the Pressure inlet, and connect it to the producing outlet with the [replay options](connecting-beds.md#limiting-a-replayed-inflow):

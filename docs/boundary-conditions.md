@@ -450,7 +450,7 @@ An inlet can be fed from the gas *produced by another step* instead of from valu
 
 ### Pressure cap on a buffer-tank inlet
 
-!!! note "New in 0.21"
+!!! note "New in 0.22"
     `endpoint[N].buffer_tank.max_pressure` and the `max_pressure` argument of `set_buffer_tank`.
 
 A *None* stream that draws from a buffer tank delivers the tank's flow whatever the bed pressure. Set `max_pressure` (Pa; 0 = no cap) to stop the inflow at a bed-end pressure. The tank's flow is delivered until the bed-end face pressure reaches the cap. Then the face is held at the cap and the inflow drops to what the bed takes at that pressure. The closure is the smooth weight of a [connected replay with a cap](connecting-beds.md#limiting-a-replayed-inflow): 1 below the cap minus a band, 0 at the cap, with a band of 0.1 % of the cap (at least 10 Pa). The gas that is not delivered stays in the tank. The cap also holds the first-cycle assumption, before the source step has run. Valve and pump streams refuse the cap.

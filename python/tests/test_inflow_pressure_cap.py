@@ -75,3 +75,29 @@ def test_buffer_tank_max_pressure():
     assert "max_pressure=" in script
     copy = sk.Simulation.from_json(sim.to_json())
     assert copy.steps["LPP"].top["LPP in"].buffer_tank.max_pressure == pytest.approx(1.02e5)
+
+
+def test_options_reach_the_compiled_run():
+    """sim.run integrates a compiled copy of the deck: the options must act there."""
+    import numpy as np
+
+    def run(non_negative):
+        sim = sk.examples.Vysyaraju2024_PSA_exp1.load()
+        sim["layer[1].cells"] = 10
+        sim.steps["PER"].top.connection.non_negative = non_negative
+        assert sim.run(cycles=2).ok
+
+        def top_series(step):
+            s = next(s for s in sim.streams() if s["step_name"] == step and s["location"] == "top")
+            return sim.stream_series(s["step"], s["name"], "molar_flow_rate")
+
+        donor, receiver = top_series("PED"), top_series("PER")
+        given = float(np.trapezoid(donor.values, donor.time))       # out of PED through its top
+        taken = -float(np.trapezoid(receiver.values, receiver.time))  # into PER through its top
+        return given, taken, receiver.values.max()
+
+    given, taken, _ = run(False)
+    assert taken == pytest.approx(given, rel=1e-3)          # the default replay balances
+    given, taken, most_out = run(True)
+    assert most_out <= 1e-12                                 # PER's top never gives gas back
+    assert taken > given * 1.01                              # PED's back-flow came from outside the pair

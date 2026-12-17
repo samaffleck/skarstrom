@@ -27,7 +27,7 @@ When the **Connection pressure** warning reports such flow, the results of that 
 
 ### Limiting a replayed inflow
 
-!!! note "New in 0.21"
+!!! note "New in 0.22"
     The replay options `endpoint[N].connection.max_pressure` and `endpoint[N].connection.non_negative`, and the `max_pressure` and `non_negative` arguments of `sim.connect`.
 
 A set-flow (*None*) stream that is connected replays its partner's logged flow as it is, in both directions. Two options limit what the replay delivers into the stream's own bed. They are off by default, and with both off the replay is unchanged.
