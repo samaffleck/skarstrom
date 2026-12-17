@@ -888,7 +888,7 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
                                      f"{_valve_ramp_src(sim, eid)}"
                                      f"{_valve_law_src(sim, eid)}"
                                      f"{_inlet_src(sim, eid, st['temperature_profile'])}),")
-                    elif st["type"] == "stream":
+                    elif st["type"] == "flow":
                         flow = f"sk.{st['flow']}({_profile_src(sim, eid, st['flow'], st['profile'])})"
                         items.append(f"    sk.Stream({st['name']!r}, flow={flow}"
                                      f"{_inlet_src(sim, eid, st['temperature_profile'])}"

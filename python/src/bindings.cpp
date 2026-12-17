@@ -33,6 +33,8 @@
 #include "adsim/math/unit_parser.h"
 #include "adsim/objects/deck_builder.h"
 #include "adsim/objects/deck_edit.h"
+#include "adsim/objects/deck_format_v2.h"
+#include "adsim/objects/deck_io.h"
 #include "adsim/objects/deck_view.h"
 #include "adsim/objects/profile_samples.h"
 #include "adsim/objects/manifests.h"
@@ -2145,6 +2147,9 @@ PYBIND11_MODULE(_core, m) {
         o.pretty = pretty;
         return adsim::DeckView(s.Data(), o);
       }, py::arg("pretty") = false)
+      // The deck as a version 2 deck file (objects/deck_format_v2.h; in
+      // preparation: saves still write version 1).
+      .def("deck_file_v2", [](adsim::Simulation& s) { return adsim::SaveDeckV2(s.Data()); })
       // One endpoint profile sampled over its step (objects/profile_samples.h).
       .def("profile_samples", [](adsim::Simulation& s, size_t endpoint, const std::string& target, int n,
                                  std::optional<double> start_pressure) {
@@ -2372,28 +2377,32 @@ PYBIND11_MODULE(_core, m) {
             for (auto& st : f->streams_) {
               if (!st) continue;
               py::dict sd;
+              // The device's tag in the stream kind table, as the deck view reports it.
+              const adsim::KindDescriptor* stream_kind =
+                  adsim::KindAt(adsim::ModelFamily::Stream, static_cast<std::size_t>(st->GetType()));
+              const std::string stream_tag = stream_kind ? stream_kind->tag : std::string("unsupported");
               sd["name"] = st->name_;
               sd["endpoint"] = st->endpoint_id_;
               sd["temperature_profile"] = tprofile(st->temperature_profile_.get());
               sd["buffer_tank"] = tank_of(st->buffer_tank_);
               if (auto* bs = dynamic_cast<BoundaryStream*>(st.get())) {
-                sd["type"] = "stream";
+                sd["type"] = stream_tag;
                 sd["flow"] = kind(b::FlowKinds(), static_cast<int>(bs->boundary_flow_->GetType()));
                 sd["profile"] = tprofile(bs->boundary_flow_->profile_.get());
                 sd["pump"] = pump_of(bs->pump_.get());
               } else if (auto* vs = dynamic_cast<ValveBoundaryStream*>(st.get())) {
-                sd["type"] = "valve";
+                sd["type"] = stream_tag;
                 sd["profile"] = tprofile(vs->boundary_value_.get());
                 sd["pump"] = py::none();
               } else if (auto* ps = dynamic_cast<PumpBoundaryStream*>(st.get())) {
-                sd["type"] = "pump";
+                sd["type"] = stream_tag;
                 sd["power"] = ps->power_ ? kind(b::PumpPowerKinds(), static_cast<int>(ps->power_->GetType()))
                                          : std::string("constant");
                 sd["pump"] = pump_of(ps->pump_.get());
                 // The pressure setpoint's profile kind, or None while it is off.
                 sd["profile"] = ps->use_setpoint_ ? py::object(py::str(tprofile(ps->setpoint_.get()))) : py::none();
               } else {
-                sd["type"] = "unsupported";
+                sd["type"] = stream_tag;
               }
               streams.append(sd);
             }
@@ -2537,6 +2546,8 @@ PYBIND11_MODULE(_core, m) {
 
   // Deck view schema and display manifests (adsim/objects/manifests.h), as JSON text.
   m.def("deck_view_schema", []() { return adsim::DeckViewSchema(); });
+  // JSON Schema of the version 2 deck file (in preparation).
+  m.def("deck_file_schema", []() { return adsim::DeckFileSchema(); });
   m.def("kpi_manifest", []() { return adsim::KpiManifest(); });
   m.def("unit_manifest", []() { return adsim::UnitManifest(); });
   m.def("warning_manifest", []() { return adsim::WarningManifest(); });

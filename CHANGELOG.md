@@ -8,6 +8,19 @@ root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+## [0.23.0] — 2026-12-17
+
+### Changed
+- `Simulation.describe()` now reports `"flow"` where it reported `"stream"` for a set-flow stream, matching the deck view and the builder.
+
+### Added — deck file format version 2 (in preparation): the writer and its schema
+- `adsim::SaveDeckV2` and `adsim::WriteDeckFileV2` write a deck as a version 2 document: plain JSON keyed on the parameter registry, every value as text exactly as written (numbers in the shortest form that gives the same double), model objects as `{"kind": <tag>, ...}`, references by id, measured data inline. Only active values are written; display units, the save counter, id counters, run results and caches are left out. On the example decks a file is about one seventh of the version 1 size. Saves still write version 1, and reading version 2 comes later.
+- `adsim::DeckFileSchema()` emits the format's JSON Schema (draft 4): kind unions from the engine's kind descriptors, keys from the registry. The repository keeps a checked copy in `docs/schema/deck-v2.json`. Python: `skarstrom._core.deck_file_schema()` and `Simulation._sim.deck_file_v2()` (raw bindings until the format is final).
+- docs: the new page "Deck File Format".
+
+### Fixed — example decks built on arm64 differ in the last bit
+- `skarstrom.ideal_gas_heat_capacity` and the seed of the constant gas heat capacity are now evaluated without floating-point contraction (`Fluid::DeckIdealGasHeatCapacity`), so a builder writes the same deck bits on arm64 (Linux aarch64, macOS) as on x86-64. Before, the inline polynomial was contracted into fused multiply-adds on arm64, and `streb_2021.build('A6')` and `build('A7')` differed from the committed decks in `/Fluid/Gas_Heat_Capacity`. The solver is unchanged.
+
 ## [0.22.0] — 2026-12-17
 
 ### Fixed — cycle and process documentation

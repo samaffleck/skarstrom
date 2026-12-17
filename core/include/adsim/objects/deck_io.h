@@ -37,4 +37,25 @@ namespace adsim {
 // cereal::Exception / std::exception on malformed decks.
 void LoadDeckFlexible(UserData& data, const std::string& json);
 
+// ---- deck file format version 2 (in preparation) ----------------------------------
+//
+// Version 1 above (the cereal archive) stays the format every save writes.
+// Version 2 is a plain JSON document keyed on the parameter registry: every
+// value as the user wrote it, at a place fixed by its registry path. Its
+// layout is described in objects/deck_format_v2.h and docs/deck-file-format.md.
+// It is written here; reading it back comes later.
+
+// The deck as a version 2 document (two-space indent, a final newline). Two
+// writes of the same deck give the same bytes. Missing step and endpoint ids
+// are assigned first (Cycle::EnsureIds), as the registry does; the deck is
+// otherwise not modified. Throws std::logic_error when a registry entry has
+// no place in the layout.
+std::string SaveDeckV2(UserData& data);
+
+// JSON Schema (draft 4) of the version 2 document. Its kind unions come from
+// the engine's kind descriptors and its keys from the parameter registry, so
+// a new kind or parameter is in the schema without an edit. The repository
+// keeps a copy in docs/schema/deck-v2.json.
+std::string DeckFileSchema();
+
 }  // namespace adsim
