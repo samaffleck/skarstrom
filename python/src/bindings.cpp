@@ -2566,10 +2566,12 @@ PYBIND11_MODULE(_core, m) {
   // ---- gas properties -------------------------------------------------------
   // Ideal-gas heat capacity C_p0(T) [J/(mol K)] of the NASA polynomials
   // (ideal_gas_heat_capacity.h), as the default gas heat capacity mode uses it.
+  // Builders write the value into decks, so it is evaluated without
+  // floating-point contraction: the same bits on every platform.
   m.def("ideal_gas_heat_capacity", [](const std::string& component, double temperature) {
     const adsim::NasaPolynomial* p = adsim::Fluid::IdealGasCoeffs(component);
     if (!p) throw py::value_error("no ideal-gas heat capacity polynomial for '" + component + "'");
-    return adsim::Fluid::EvalIdealGasHeatCapacity(*p, temperature);
+    return adsim::Fluid::DeckIdealGasHeatCapacity(*p, temperature);
   }, py::arg("component"), py::arg("temperature"));
   // Provenance of the polynomials: the table's reference and, per component, the
   // TM-4513 species label and data-source code.

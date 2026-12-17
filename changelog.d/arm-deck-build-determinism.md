@@ -1,0 +1,2 @@
+### Fixed — example decks built on arm64 differ in the last bit
+- `skarstrom.ideal_gas_heat_capacity` and the seed of the constant gas heat capacity are now evaluated without floating-point contraction (`Fluid::DeckIdealGasHeatCapacity`), so a builder writes the same deck bits on arm64 (Linux aarch64, macOS) as on x86-64. Before, the inline polynomial was contracted into fused multiply-adds on arm64, and `streb_2021.build('A6')` and `build('A7')` differed from the committed decks in `/Fluid/Gas_Heat_Capacity`. The solver is unchanged.
