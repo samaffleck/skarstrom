@@ -185,7 +185,7 @@ def test_from_scratch_structure():
     assert [s["name"] for s in d["steps"]] == ["Feed", "Blowdown", "Evacuation", "Pressurisation"]
     feed, blowdown, evac, press = d["steps"]
     assert feed["bottom"]["kind"] == "flow" and feed["bottom"]["direction"] == "inlet"
-    assert [s["type"] for s in feed["top"]["streams"]] == ["valve", "stream"]
+    assert [s["type"] for s in feed["top"]["streams"]] == ["valve", "flow"]
     assert feed["bottom"]["streams"][0]["flow"] == "velocity"
     assert feed["bottom"]["streams"][0]["profile"] == "linear"
     assert feed["bottom"]["streams"][0]["temperature_profile"] == "exponential"
@@ -854,3 +854,18 @@ def test_heating_medium_can_be_switched_off():
         feed.set_heating_medium(400, htc=5)
     with pytest.raises(ValueError, match="profile"):
         feed.set_heating_medium(sk.Profile("cubic", 400))
+
+
+def test_describe_stream_types_are_the_kind_table_tags():
+    """Every stream `type` of describe() is a tag of the `stream` kind table, as in the deck view."""
+    import skarstrom
+    tags = {k["tag"] for k in skarstrom.model_kinds()["stream"]}
+    assert {"flow", "valve", "pump"} <= tags
+    seen = set()
+    for ex in (skarstrom.examples.Perez2019_A, skarstrom.examples.Ward2022_Q100ccm):
+        for step in ex.load().describe()["steps"]:
+            for end in ("bottom", "top"):
+                for st in step[end].get("streams", []):
+                    assert st["type"] in tags
+                    seen.add(st["type"])
+    assert "flow" in seen
