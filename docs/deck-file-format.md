@@ -19,7 +19,7 @@ it.
 
 ## Version 2: keyed on the parameter registry
 
-!!! note "New in 0.21"
+!!! note "New in 0.22"
     `adsim::SaveDeckV2`, `adsim::WriteDeckFileV2` and `adsim::DeckFileSchema`
     (`adsim/objects/deck_io.h`, `adsim/objects/deck_format_v2.h`).
 
