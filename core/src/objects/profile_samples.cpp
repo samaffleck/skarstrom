@@ -84,7 +84,8 @@ namespace adsim {
     } else if (target == ProfileTarget::Pressure) {
       if (h->pressure) slot = &h->pressure->pressure_;
       else if (auto* v = dynamic_cast<ValveBoundaryStream*>(h->stream)) slot = &v->boundary_value_;
-      else return refuse("pressure profile (it is not a pressure boundary or a valve stream)");
+      else if (auto* p = dynamic_cast<PumpBoundaryStream*>(h->stream)) slot = &p->setpoint_;
+      else return refuse("pressure profile (it is not a pressure boundary, a valve stream or a pump stream)");
       pressure = true;
       out.unit = "Pa";
     } else {
@@ -99,7 +100,7 @@ namespace adsim {
     const KindDescriptor* kind = KindAt(ModelFamily::Profile, static_cast<std::size_t>(type));
     out.kind = kind ? kind->tag : std::string("constant");
     if (pressure && profile && type != BoundaryValueType::CONSTANT) {
-      // As PressureBoundaryCondition / ValveBoundaryStream::Initialise do.
+      // As PressureBoundaryCondition / ValveBoundaryStream / PumpBoundaryStream::Initialise do.
       out.start_from_bed = true;
       out.start_value = start_pressure ? *start_pressure : data.ic.pressure.Get();
       profile->InitialiseStartValue(out.start_value);

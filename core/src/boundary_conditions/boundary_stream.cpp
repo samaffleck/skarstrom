@@ -7,6 +7,7 @@
 #include "../pch.h"
 #include "adsim/boundary_conditions/boundary_stream.h"
 #include <cmath>
+#include <limits>
 #include "adsim/boundary_conditions/boundary_value.h"
 #include "adsim/boundary_conditions/step.h"
 #include "adsim/math/constants.h"
@@ -519,6 +520,25 @@ namespace adsim {
     pump_ = CreatePump(PumpType::COMPRESSOR);
     pump_->use_pump_ = true;
     power_ = CreatePumpPowerModel(PumpPowerType::CONSTANT);
+    setpoint_ = std::make_unique<ConstantBoundaryValue>(kDefaultPumpSetpoint);
+  }
+
+  void PumpBoundaryStream::Initialise(Equations& state, double step_time, BoundaryLocation location,
+                                      BoundaryDirection dir) {
+    direction_ = dir;
+    step_time_cached_ = step_time;
+    if (setpoint_) {
+      // A setpoint ramp starts at the bed-end pressure, as a valve stream's
+      // pressure profile does.
+      setpoint_->InitialiseStartValue(BedEndValue(state.pressure.var, location));
+      setpoint_->InitialiseStepTime(step_time);
+    }
+  }
+
+  double PumpBoundaryStream::SetpointWeight(double P, double time) const {
+    if (!use_setpoint_ || !setpoint_) return 1.0;
+    return PumpSetpointWeight(P, setpoint_->GetValue(time), proportional_band_,
+                              direction_ == BoundaryDirection::OUTLET);
   }
 
   double PumpBoundaryStream::GetMolarFlow(const Equations& state, double time, BoundaryLocation loc) {    
@@ -566,13 +586,17 @@ namespace adsim {
       }
     };
 
+    // The control valve of a pressure setpoint throttles every branch below.
+    const double w = SetpointWeight(P_boundary, time);
+    if (!(w > 0.0)) return 0.0;
+
     if (!connection_.IsConnected()) {
-      return get_molar_flow();
+      return w * get_molar_flow();
     } else { // Connected, get flow rate from another stream
       assert(connection_.stream_ != nullptr);
 
       if (connection_.stream_->molar_flow_.size() <= 0) { 
-        return get_molar_flow(); // If no data, use the user specified assumption for first cycle
+        return w * get_molar_flow(); // If no data, use the user specified assumption for first cycle
       }
 
       // The connected stream's pressure replaces the user's suction/discharge
@@ -586,7 +610,7 @@ namespace adsim {
           // Suction side of the compressor is the connected stream, so use its
           // temperature (the same one GetEnthalpyFlow uses for this case).
           const double T_connected = isothermal_temperature_ ? *isothermal_temperature_ : connection_.stream_->GetTemperature(time);
-          double mol_flow = comp->CalculateMolarFlow(P_boundary, power_->CalculatePower(PumpPowerModelParams{P_boundary}), T_connected, P_connected);
+          double mol_flow = w * comp->CalculateMolarFlow(P_boundary, power_->CalculatePower(PumpPowerModelParams{P_boundary}), T_connected, P_connected);
           if (loc == BoundaryLocation::TOP)
             return -mol_flow;
           else
@@ -600,7 +624,7 @@ namespace adsim {
                                 ? VacuumSuctionFlow(*vp, P_boundary, P_connected) * SuctionConcentration(state, loc, P_boundary, T_boundary)
                                 : vp->CalculateMolarFlow(P_boundary, power_->CalculatePower(PumpPowerModelParams{P_boundary}),
                                                          T_boundary, P_connected);
-          mol_flow *= UltimatePressureFactor(P_boundary, ultimate_pressure_);
+          mol_flow *= w * UltimatePressureFactor(P_boundary, ultimate_pressure_);
           if (loc == BoundaryLocation::TOP)
             return mol_flow;
           else
@@ -608,7 +632,7 @@ namespace adsim {
         }
       }
       // Fallback if dynamic_cast fails
-      return get_molar_flow();
+      return w * get_molar_flow();
     } 
   }
 
@@ -663,6 +687,27 @@ namespace adsim {
       return false;
     }
 
+    if (use_setpoint_) {
+      if (!setpoint_) {
+        error_msg += "Pump pressure setpoint is null (stream '" + name_ + "'). ";
+        return false;
+      }
+      const double band = proportional_band_;
+      if (!std::isfinite(band) || band < 0.0) {
+        error_msg += "Pump proportional band must be >= 0 Pa (0 uses the default; got " + std::to_string(band) +
+                     ") (stream '" + name_ + "'). ";
+        return false;
+      }
+      // The setpoint's settled value: a constant's value, a ramp's end. A
+      // ramp's start is the bed-end pressure, which is positive.
+      const double end = setpoint_->GetValue(std::numeric_limits<double>::max());
+      if (!std::isfinite(end) || !(end > 0.0)) {
+        error_msg += "Pump pressure setpoint must be > 0 Pa (got " + std::to_string(end) + ") (stream '" + name_ +
+                     "'). ";
+        return false;
+      }
+    }
+
     return true; // all checks passed
   }
 
@@ -692,7 +737,16 @@ namespace adsim {
     return vp.discharge_pressure_;
   }
 
-  double PumpBoundaryStream::GetPower(double pressure, double /*molar_flow*/, double time) {
+  double PumpBoundaryStream::GetPower(double pressure, double molar_flow, double time) {
+    // The control valve of a pressure setpoint throttles the flow; the pump
+    // then moves that share of its gas at the same pressures and efficiency,
+    // so its power falls in proportion. (The pump's suction is taken at the
+    // bed-end pressure: the pressure drop over the control valve is not
+    // charged to the pump.)
+    return SetpointWeight(pressure, time) * UnthrottledPower(pressure, molar_flow, time);
+  }
+
+  double PumpBoundaryStream::UnthrottledPower(double pressure, double /*molar_flow*/, double time) const {
     const double power = power_->CalculatePower(PumpPowerModelParams{pressure});
     // A speed-limited vacuum pump moves less gas than its power would drive;
     // the shaft power scales with the suction volume flow at the same

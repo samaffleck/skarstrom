@@ -2390,6 +2390,8 @@ PYBIND11_MODULE(_core, m) {
                 sd["power"] = ps->power_ ? kind(b::PumpPowerKinds(), static_cast<int>(ps->power_->GetType()))
                                          : std::string("constant");
                 sd["pump"] = pump_of(ps->pump_.get());
+                // The pressure setpoint's profile kind, or None while it is off.
+                sd["profile"] = ps->use_setpoint_ ? py::object(py::str(tprofile(ps->setpoint_.get()))) : py::none();
               } else {
                 sd["type"] = "unsupported";
               }

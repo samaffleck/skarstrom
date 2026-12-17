@@ -221,7 +221,8 @@ std::set<std::string> Uncovered(UserData& d) {
   // as it is. The parameters of a switched-off mass-transfer resistance and
   // of another capacity-factor mode are listed once their switch or mode is
   // on, so two more passes start from every resistance switched on (through
-  // the cascades), with the slope and the fixed mode. Each pass compares a
+  // the cascades), with the slope and the fixed mode, and with every pump
+  // stream's pressure setpoint on. Each pass compares a
   // reloaded copy with itself (the deck's maps are unordered).
   std::set<std::string> unchanged;
   for (int pass = 0; pass < 3; ++pass) {
@@ -239,6 +240,12 @@ std::set<std::string> Uncovered(UserData& d) {
               SetMassTransferResistance(copy, id, c, site, t, true, err);
             SetCapacityFactorMode(copy, id, c, site, mode, err);
           }
+      // A pump stream's setpoint and band are listed once the setpoint is on.
+      for (auto& step : copy.cycle.step_list_)
+        for (auto* bc : {step.bottom_boundary_condition_.get(), step.top_boundary_condition_.get()})
+          if (auto* f = dynamic_cast<FlowBoundaryCondition*>(bc))
+            for (auto& st : f->streams_)
+              if (auto* p = dynamic_cast<PumpBoundaryStream*>(st.get())) p->use_setpoint_ = true;
     }
     ParameterRegistry reg(copy);
     MarkEverything(reg, pass == 0);

@@ -1376,7 +1376,8 @@ bool SetProfileKind(UserData& data, size_t endpoint_id, ProfileTarget target, Bo
   if (target == ProfileTarget::Pressure) {
     if (h->pressure) slot = &h->pressure->pressure_;
     else if (auto* v = dynamic_cast<ValveBoundaryStream*>(h->stream)) slot = &v->boundary_value_;
-    else return refuse("pressure profile (it is not a pressure boundary or a valve stream)");
+    else if (auto* p = dynamic_cast<PumpBoundaryStream*>(h->stream)) slot = &p->setpoint_;
+    else return refuse("pressure profile (it is not a pressure boundary, a valve stream or a pump stream)");
   } else {
     auto* s = dynamic_cast<BoundaryStream*>(h->stream);
     if (!s || !s->boundary_flow_) return refuse("flow profile (it is not a set-flow stream)");

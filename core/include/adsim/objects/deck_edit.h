@@ -463,7 +463,7 @@ bool SetFlowKind(UserData& data, size_t endpoint_id, FlowType kind, std::string&
 
 // Which profile of an endpoint SetProfileKind changes.
 enum class ProfileTarget {
-  Pressure,     // a pressure boundary's pressure, or a valve stream's back pressure
+  Pressure,     // a pressure boundary's pressure, a valve stream's back pressure, or a pump stream's setpoint
   Flow,         // a set-flow stream's flow
   Temperature,  // the inlet temperature of a stream or pressure boundary
 };

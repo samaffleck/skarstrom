@@ -130,7 +130,7 @@ other 13X entries, and this one adds no new material.
 | Rate | not modelled | macropore LDF (assumption) |
 | Heat | the pilot is not insulated or regulated | LTE, wall with internal and external coefficients (assumption) |
 | Product, LR, HR, LPP | tanks, flow controllers, back-pressure controllers | valves to the tank pressure, set flows, connections between the simultaneous steps |
-| **Vacuum system** | one scroll pump (6.1 m³/h) behind a PID-controlled valve; the pump cannot hold 0.1 bar during LR | **pressure boundaries with imposed profiles**. The engine has no boundary for a speed-limited pump behind a pressure setpoint; open item |
+| **Vacuum system** | one scroll pump (6.1 m³/h) behind a PID-controlled valve; the pump cannot hold 0.1 bar during LR | **pressure boundaries with imposed profiles**. A Pump stream with a speed and a pressure setpoint (New in 0.23) models this system; at the rated speed it gives the same KPIs (Attribution) |
 | Energy | Eq. 6 on the measured flows | the same form on the simulated flows (`energy_consumption` KPI) |
 | Purity, recovery | Eqs. 3, 4: the CO₂ tank | the `Cn-evac` bottom over the two feed streams |
 
@@ -233,6 +233,7 @@ lines on top of `henrotin_2024.build(case)`; the scripts are not committed. Puri
 | 50 cells instead of 30 | 88.09 | 99.94 | 215.9 |
 | **LR drawn by a 1.2 m³/h pump, not held at 0.1 bar** | 87.92 | **91.79** | 216.1 |
 | **LR drawn by a 0.9 m³/h pump** | 86.48 | **85.91** | 214.7 |
+| Cn-evac and LR by a 6.1 m³/h pump behind a setpoint at p_cn | 88.00 | 99.92 | 249.3 |
 
 **Zeolite 13X experiment 23** (pilot: 79.7 / 85.0 / 341):
 
@@ -245,6 +246,7 @@ lines on top of `henrotin_2024.build(case)`; the scripts are not committed. Puri
 | LDF coefficient halved | 88.91 | 98.04 | 235.9 |
 | **LR drawn by a 1.2 m³/h pump** | 92.37 | **81.64** | 216.0 |
 | **LR drawn by a 2.4 m³/h pump** | 92.81 | **93.03** | 221.6 |
+| Cn-evac and LR by a 6.1 m³/h pump behind a setpoint at p_cn | 85.79 | 99.31 | 258.4 |
 
 (The 13X rows were run before the cn-evac ramp became `min(30 s, t_cn)`; for
 experiment 23, t_cn = 64 s, so the ramp is the same 30 s.)
@@ -264,16 +266,30 @@ experiment 23, t_cn = 64 s, so the ramp is the same 30 s.)
   purity then rises to 92 % (pilot 79.7 %), so a single pump speed is a
   calibration knob, not a model of the pilot's vacuum system. The deck keeps
   the a-priori setpoint boundary.
+- **The pilot's vacuum system at its rating does not explain it.** With the
+  Cn-evac and LR bottoms drawn by a Pump stream at the rated 6.1 m³/h behind
+  a pressure setpoint at p_cn (a 5 s exponential approach, a power large
+  enough that the speed limits the flow), the pump reaches and holds the
+  setpoint: the steps end at 10.0 kPa. The purity and the recovery are those
+  of the shipped deck to within 1.1 points. The pump that the pilot shows
+  (0.15-0.2 bar in LR) moves less gas than its rating at 0.1 bar: a scroll
+  pump's speed falls at low suction pressure, and the lines and the control
+  valve lose pressure. The engine's speed is one value at all pressures. The
+  energy is 13-14 % higher in these rows: the LR pump stream is connected to
+  `HR in`, so the engine takes its discharge at the HR bed pressure (2 bar),
+  not at 1 atm (the pilot's KNF compressor does that step).
 - The energy gap is not explained by any of these changes (all within 10 %);
   see Metrics.
 
 ## Open items
 
-- **A vacuum-pump boundary with a speed and a pressure setpoint.** The pilot
-  holds each evacuation at a setpoint with a PID valve in front of one scroll
-  pump; when the pump cannot hold the setpoint (LR), the column pressure rises.
-  The engine offers a speed-limited Pump stream or an imposed pressure, but not
-  both. The LR pressure is the largest factor in the recovery (Attribution).
+- **The speed curve of the vacuum pump.** The pilot holds each evacuation at
+  a setpoint with a PID valve in front of one scroll pump; when the pump
+  cannot hold the setpoint (LR), the column pressure rises. A Pump stream with
+  a speed and a pressure setpoint models this (Attribution), but at the rated
+  speed it holds 0.1 bar. The speed of the pump at 0.1 bar, which the source
+  does not give, is the open item. The LR pressure is the largest factor in
+  the recovery.
 - The co-evac shape (vent to the atmosphere, then pump) is an assumption.
 - The heat capacity, the particle voidage and the rate model of both pellets,
   and the wall, are not in the source (assumptions above).
