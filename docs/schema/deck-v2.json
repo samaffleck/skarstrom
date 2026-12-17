@@ -5097,6 +5097,9 @@
             "y": {
               "$ref": "#/definitions/Stream.y"
             },
+            "connection": {
+              "$ref": "#/definitions/Stream.connection"
+            },
             "buffer_tank": {
               "$ref": "#/definitions/Stream.buffer_tank"
             }
@@ -5208,6 +5211,24 @@
         "percentage": {
           "$ref": "#/definitions/Value",
           "description": "buffer tank: share of the source endpoint's moles drawn [%]"
+        },
+        "max_pressure": {
+          "$ref": "#/definitions/Value",
+          "description": "buffer tank: largest bed-end pressure the inflow fills to (0: no cap) [Pa]"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Stream.connection": {
+      "type": "object",
+      "properties": {
+        "max_pressure": {
+          "$ref": "#/definitions/Value",
+          "description": "connection: largest bed-end pressure the replayed inflow fills to (0: no cap) [Pa]"
+        },
+        "non_negative": {
+          "type": "boolean",
+          "description": "connection: replay only in the stream's own direction (forward only)"
         }
       },
       "additionalProperties": false

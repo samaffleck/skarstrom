@@ -561,6 +561,45 @@ TEST_F(DeckFormatV2, IsothermPressureBasisIsWritten) {
   EXPECT_EQ(Validate(doc), "");
 }
 
+// The replay options of a connected stream and the pressure cap of a buffer
+// tank sit in the stream's connection and buffer_tank objects.
+TEST_F(DeckFormatV2, InflowCapsAreWrittenInTheirStream) {
+  int connections = 0, tanks = 0;
+  for (const auto& path : ExampleDecks()) {
+    UserData d;
+    LoadDeckFlexible(d, ReadText(path));
+    const DeckFileV2 file = WriteDeckFileV2(d);
+    for (const auto& p : file.placements) {
+      auto ends_with = [&](const std::string& a, const std::string& b) {
+        return a.size() >= b.size() && a.compare(a.size() - b.size(), b.size(), b) == 0;
+      };
+      for (const char* field : {".connection.max_pressure", ".connection.non_negative"})
+        if (ends_with(p.path, field)) {
+          ++connections;
+          std::string tail = field;
+          std::replace(tail.begin(), tail.end(), '.', '/');
+          EXPECT_TRUE(ends_with(p.pointer, tail)) << path.filename() << " " << p.path << " -> " << p.pointer;
+          EXPECT_NE(p.pointer.find("/streams/"), std::string::npos) << p.pointer;
+        }
+      if (ends_with(p.path, ".buffer_tank.max_pressure")) {
+        ++tanks;
+        EXPECT_TRUE(ends_with(p.pointer, "/buffer_tank/max_pressure")) << p.path << " -> " << p.pointer;
+      }
+    }
+  }
+  EXPECT_GT(connections, 0);
+  // No example deck has a set-flow inlet on a buffer tank; the schema's probe
+  // deck has one.
+  (void)tanks;
+  rj::Document schema;
+  schema.Parse(DeckFileSchema().c_str());
+  ASSERT_FALSE(schema.HasParseError());
+  const auto& defs = schema["definitions"];
+  EXPECT_TRUE(defs["Stream.buffer_tank"]["properties"].HasMember("max_pressure"));
+  EXPECT_TRUE(defs["Stream.connection"]["properties"].HasMember("max_pressure"));
+  EXPECT_TRUE(defs["Stream.connection"]["properties"].HasMember("non_negative"));
+}
+
 // The schema's kind unions list every kind of every family.
 TEST_F(DeckFormatV2, SchemaHasEveryKind) {
   rj::Document schema;
