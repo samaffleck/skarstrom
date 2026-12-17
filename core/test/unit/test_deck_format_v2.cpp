@@ -543,6 +543,24 @@ TEST_F(DeckFormatV2, ExpressionsAreWrittenAsTyped) {
   EXPECT_EQ(Validate(doc), "");
 }
 
+// An isotherm on the fugacity basis is a per-component choice of its adsorbent.
+TEST_F(DeckFormatV2, IsothermPressureBasisIsWritten) {
+  UserData d;
+  LoadDeckFlexible(d, ReadText(kExamples / "Perez2019_D1.json"));
+  ParameterRegistry reg(d);
+  reg.Get("adsorbent[1].isotherm_pressure_basis[CarbonDioxide]").SetText("fugacity");
+  const DeckFileV2 file = WriteDeckFileV2(d);
+  std::map<std::string, std::string> at;
+  for (const auto& p : file.placements) at[p.path] = p.pointer;
+  EXPECT_EQ(at["adsorbent[1].isotherm_pressure_basis[CarbonDioxide]"],
+            "/adsorbents/0/isotherm_pressure_basis/CarbonDioxide");
+  rj::Document doc;
+  doc.Parse(file.text.c_str());
+  ASSERT_FALSE(doc.HasParseError());
+  EXPECT_STREQ(doc["adsorbents"][0]["isotherm_pressure_basis"]["CarbonDioxide"].GetString(), "fugacity");
+  EXPECT_EQ(Validate(doc), "");
+}
+
 // The schema's kind unions list every kind of every family.
 TEST_F(DeckFormatV2, SchemaHasEveryKind) {
   rj::Document schema;

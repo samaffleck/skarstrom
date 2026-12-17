@@ -167,6 +167,9 @@
         "heat_of_adsorption_mode": {
           "$ref": "#/definitions/Adsorbent.heat_of_adsorption_mode"
         },
+        "isotherm_pressure_basis": {
+          "$ref": "#/definitions/Adsorbent.isotherm_pressure_basis"
+        },
         "desorption": {
           "$ref": "#/definitions/Adsorbent.desorption"
         },
@@ -241,6 +244,15 @@
       "type": "object",
       "additionalProperties": {
         "$ref": "#/definitions/Isotherm"
+      }
+    },
+    "Adsorbent.isotherm_pressure_basis": {
+      "type": "object",
+      "additionalProperties": {
+        "enum": [
+          "partial_pressure",
+          "fugacity"
+        ]
       }
     },
     "Adsorbent.kinetics": {
