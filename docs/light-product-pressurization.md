@@ -1,32 +1,35 @@
 # Light Product Pressurisation
 
-Light product pressurisation (LPP) re-pressurises a bed using purified **light product** (the weakly-adsorbed gas) taken from a bed that is producing. Because the pressurising gas is already clean, LPP raises product purity compared with feed-end pressurisation, and it recovers product that would otherwise be spent on pressurisation.
+This page shows how to model light product pressurisation (LPP) with a [connection](connecting-beds.md) between two steps. It gives two set-ups: a pressure-driven inlet, and a flow-driven inlet with a pressure cap. Read [Connecting Beds](connecting-beds.md) first, because the lag and the mole balance of a connection apply here.
 
-LPP is built as a [connection](connecting-beds.md) between a **producing step** and a **pressurisation step**.
+Light product pressurisation increases the pressure of a bed with purified **light product** (the weakly adsorbed gas) from a bed that produces. The pressurisation gas is already clean. Thus LPP gives a higher product purity than pressurisation from the feed end. LPP also recovers product gas that the process would otherwise use for pressurisation.
+
+To model LPP, connect a **producing step** to a **pressurisation step**. The engine has no separate LPP object.
+
+**Example decks.** `Perez2019_D1` connects the *None* stream `LPP Stream` of `Feed 1` to the top pressure inlet of `Pressurisation`. `FiveStepProductPurge` connects `Feed 1` to the pressure inlet of `Press` in the same way. `Perez2019_CaseStudy_Base_LPP` connects a valve stream on each side (a pressure-driven LPP). The cycle templates in `data/cycles/` (`4_step_vpsa_lpp.json`, `6_step_vpsa_rinse.json`) have no connection: their LPP step is a set-velocity inlet of pure light product.
 
 ## Setting it up
 
-The two steps run for the **same duration**.
+1. Give the two steps the **same step time**. The checks before a run refuse a connection between steps with different times.
+2. **Producing step.** On the light-product end (usually the top), set a **Flow** boundary with direction **outlet**. Add a *None* (set-flow) stream for the LPP gas. This stream takes the gas out of the producing bed. If the same end also has the product stream, keep them as two streams.
+3. **Pressurisation step.** On the same end of the receiving bed, set a **Pressure** boundary with direction **inlet**.
+4. Give the pressure inlet a profile that increases from the low to the high pressure over the step. Use a linear, exponential or log-linear profile (see [Time-varying profiles](boundary-conditions.md#time-varying-profiles)). This profile drives the pressurisation.
+5. Set a temperature and a composition on the pressure inlet. The engine uses them only as the [first-cycle assumption](connecting-beds.md#how-multi-bed-processes-are-represented), until the producing step runs once.
+6. Connect the producing outlet to the pressure inlet: `sim.connect(feed.top["LPP out"], press.top)` in Python (see [Making a connection](connecting-beds.md#making-a-connection)).
 
-**Producing step** — on the light-product end (usually the Top), add a **Flow** boundary, direction **Outlet**, with a stream that carries the product. This is the gas that will be diverted to pressurise the other bed.
-
-**Pressurisation step (LPP)** — on the same (light-product) end of the receiving bed:
-
-1. Set the boundary to **Pressure**, direction **Inlet**.
-2. Give it a **Linear** (or Exponential) pressure profile that ramps from the low pressure up to the high pressure over the step. This drives the pressurisation.
-3. Enter a temperature and composition — these are used only as the [first-cycle assumption](connecting-beds.md#how-multi-bed-processes-are-represented), until the producing step has run once.
-
-**Connect them:** connect the producing outlet to the LPP inlet. Once connected, the LPP inlet takes its **temperature and composition from the producing stream**, so the bed is genuinely pressurised with light product rather than with the placeholder composition you typed.
+After you connect them, the pressure inlet takes its **temperature and composition from the producing stream**. Thus the engine pressurises the bed with the light product, not with the first-cycle composition.
 
 ## A flow-driven LPP with a pressure cap
 
 !!! note "New in 0.22"
     `max_pressure` and `non_negative` on a connected set-flow stream and on a buffer-tank inlet.
 
-The pressure-ramp set-up above takes whatever flow the ramp needs. Another common model sends the producing bed's light product into the receiving bed until it reaches the high pressure, and then stops. To build it, give the pressurisation step a **Flow** inlet with a *None* stream (velocity 0 as the first-cycle assumption) instead of the Pressure inlet, and connect it to the producing outlet with the [replay options](connecting-beds.md#limiting-a-replayed-inflow):
+The pressure-ramp set-up above takes the flow that the ramp needs. Another common model sends the light product of the producing bed into the receiving bed until the receiving bed reaches the high pressure. The flow then stops. To make this model:
 
-- `max_pressure` = the high pressure. The replayed light product fills the bed until its end reaches the cap. Then the inflow drops to what the bed takes at the cap.
-- `non_negative` = true. A back-flow in the producing step's log is not replayed as a negative inflow, so the receiving bed is not drained. This prevents the failure in which a producing valve's back-flow empties a receiving column that is near vacuum.
+1. On the pressurisation step, use a **Flow** inlet with a *None* stream, not a pressure inlet. Set velocity 0 as the first-cycle assumption.
+2. Connect it to the producing outlet with the [replay options](connecting-beds.md#limiting-a-replayed-inflow):
+    - `max_pressure` = the high pressure. The replayed light product fills the bed until the bed-end pressure reaches the cap. The inflow then falls to the flow that the bed takes at the cap.
+    - `non_negative` = `True`. The engine does not replay a back-flow in the log of the producing step as a negative inflow. Thus the receiving bed does not drain. This prevents a failure in which the back-flow of a producing valve empties a receiving column near vacuum.
 
 ```python
 import skarstrom as sk
@@ -43,12 +46,11 @@ sim.connect(produce.top["LPP out"], lpp.top["LPP in"], max_pressure=1.02 * u.bar
 print(lpp.top["LPP in"].connection.max_pressure)   # Pa
 ```
 
-The gas that the producing step logged beyond what the capped bed took is not delivered: the moles through the connection do not balance (see [Limiting a replayed inflow](connecting-beds.md#limiting-a-replayed-inflow)). To keep that gas, draw the light product from a [buffer tank](boundary-conditions.md#drawing-gas-from-another-step-buffer-tank) with `set_buffer_tank(source, max_pressure=...)` instead: the gas that is not delivered then stays in the tank.
+The receiving bed does not take all of the gas that the producing step logged. The engine does not deliver the remainder, so the moles through the connection do not balance (see [Limiting a replayed inflow](connecting-beds.md#limiting-a-replayed-inflow)). To keep that gas, draw the light product from a [buffer tank](boundary-conditions.md#drawing-gas-from-another-step-buffer-tank) with `set_buffer_tank(source, max_pressure=...)`. The gas that the tank does not deliver then stays in the tank.
 
 ## Notes
 
-- The receiving bed follows the **pressure ramp** you set; the connection supplies the *quality* (composition and temperature) of the gas, while the pressure profile supplies the *driving force*. Match the ramp to the step time so the bed reaches the target pressure by the end of the step.
-- The LPP inlet takes whatever flow its pressure ramp needs. A producing *None* stream connected to it replays that flow, lagged by one run, so the moles balance through the connection at cyclic steady state. Compare the moles that leave the producing step with the moles that enter the LPP step in the stream logs.
-- The replayed draw does not depend on the producing bed's pressure. If the producing bed falls below the bed it pressurises, gas passes from the lower to the higher pressure, and the **Connection pressure** warning reports it. This happens when nothing else feeds the producing end, for example when the vent on that end has a check valve. Use a valve stream on both sides for a pressure-driven LPP (see [Pressure order through a connection](connecting-beds.md#pressure-order-through-a-connection)).
-- LPP is included in the built-in **4-Step VPSA with LPP** example cycle — load it from **Cycle Design → Load Example Cycle** to see a complete working setup.
-- To account for the light product consumed by pressurisation, classify the LPP step appropriately in the [KPI Configuration](performance-metrics.md) so recovery is computed correctly.
+- **Pressure and gas quality.** In the pressure-ramp set-up, the receiving bed follows the **pressure profile** that you set. The connection supplies the *quality* of the gas (composition and temperature). The pressure profile supplies the *driving force*. Make the profile reach the high pressure at the end of the step.
+- **Mole balance.** The pressure inlet takes the flow that its profile needs. A producing *None* stream that is connected to it replays that flow, with a lag of one run. Thus the moles balance through the connection at cyclic steady state. To check the balance, compare the moles that leave the producing step with the moles that enter the LPP step in the stream logs (`sim.stream_series`).
+- **Pressure order.** The replayed draw does not depend on the pressure of the producing bed. If the producing bed falls below the bed that it pressurises, gas flows from the lower to the higher pressure. The **Connection pressure** warning reports this flow. This occurs when nothing else feeds the producing end, for example when the vent on that end has a check valve. For a pressure-driven LPP, use a valve stream on each side (see [Pressure order through a connection](connecting-beds.md#pressure-order-through-a-connection)).
+- **KPIs.** Give the product role only to the endpoints whose gas leaves the process (see [Configuring KPIs](performance-metrics.md#configuring-kpis)). If a product endpoint also carries the LPP gas, give the LPP inlet the recycle role (`sim.kpi.track(..., recycle=[...])`). The recovery is then net of the LPP gas.

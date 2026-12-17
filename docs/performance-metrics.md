@@ -137,7 +137,7 @@ The three are in **J per kg of net product**. They are separate. Add them only i
 | GJ/t (GJ per tonne) | divide by 10⁶ | 1 GJ/t = 10⁹ J / 10³ kg = 1 MJ/kg, so the number is the same as in MJ/kg |
 | kWh/t | divide by 3600 | 1 kWh/t = 3.6 × 10⁶ J / 10³ kg = 3600 J/kg |
 
-For example, the heating medium of the [TSA tutorial](tsa-regeneration.md) gives a thermal energy of 1.087 × 10⁷ J/kg of CO₂: 10.87 MJ/kg, 10.87 GJ/t or 3019 kWh/t.
+For example, the heating medium of the [TSA tutorial](tsa-regeneration.md) gives a thermal energy of 1.094 × 10⁷ J/kg of CO₂: 10.94 MJ/kg, 10.94 GJ/t or 3039 kWh/t.
 
 ```python
 k = sim.kpis(cycle=-1)[0]

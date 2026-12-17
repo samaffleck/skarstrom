@@ -1,137 +1,215 @@
 # Boundary Conditions
 
-Every [step](cycles.md) specifies what happens at each end of the column through two boundary conditions — one at the **Top** ($z = L$) and one at the **Bottom** ($z = 0$). The boundary condition determines whether gas enters, leaves, or is sealed at that face, and with what driving force.
+This page gives the boundary conditions of a step. It covers the three boundary kinds, the flow direction, the stream kinds (set flow, valve and pump) and the time profiles. It also covers the valve laws, the pump models and the buffer tank. It gives the equations, the parameter paths, the defaults and the bounds. Read [Cycles and Initial Conditions](cycles.md) first. Connections between beds are on [Connecting Beds](connecting-beds.md).
 
-Every step has a **Top** and a **Bottom** boundary. The first choice for each is its **boundary condition type**.
+Each [step](cycles.md) has two boundary conditions: one at the **Top** ($z = L$) and one at the **Bottom** ($z = 0$). The boundary condition sets whether gas enters, leaves or cannot pass at that bed end, and what drives the flow. The first choice for each end is the **boundary kind**: Pressure, Flow or Closed.
+
+**Source files.**
+
+| Item | File and function |
+|---|---|
+| Boundary kinds: Pressure, Flow, Closed (residuals, logs, checks) | `core/include/adsim/boundary_conditions/boundary_conditions.h`, `core/src/boundary_conditions/boundary_conditions.cpp` (`PressureBoundaryCondition`, `FlowBoundaryCondition`, `ClosedBoundaryCondition`) |
+| Stream kinds (set flow, valve, pump), pressure cap weight, ultimate pressure and speed of a vacuum pump | `core/include/adsim/boundary_conditions/boundary_stream.h`, `core/src/boundary_conditions/boundary_stream.cpp` (`BoundaryStream`, `ValveBoundaryStream`, `PumpBoundaryStream`, `InflowPressureCapWeight`, `UltimatePressureFactor`, `SpeedLimitedFlow`) |
+| Flow types (velocity, volumetric, molar, mass) | `core/include/adsim/boundary_conditions/flow_boundary_value.h`, `core/src/boundary_conditions/flow_boundary_value.cpp` |
+| Time profiles and their checks | `core/include/adsim/boundary_conditions/boundary_value.h` (`CheckProfileFactor`, `CheckPressureProfile`), `core/src/boundary_conditions/boundary_value.cpp` |
+| Valve laws, check valve, opening ramp | `core/include/adsim/objects/valve.h`, `core/src/objects/valve.cpp` (`Valve`) |
+| Compressor, vacuum pump, liquid pump, efficiency and power models | `core/include/adsim/objects/compressor.h`, `core/src/objects/compressor.cpp` |
+| Buffer tank, inlet temperature and composition source | `core/include/adsim/boundary_conditions/buffer_tank_source.h`, `core/src/boundary_conditions/buffer_tank_source.cpp` (`SelectInletTemperature`, `SelectInletMoleFraction`) |
+| Connection and its replay options | `core/include/adsim/boundary_conditions/connection.h`, `core/src/boundary_conditions/connection.cpp` |
+| Step checks (two inlets, profile ramp times, factors) | `core/src/solver/cycle.cpp` (`Cycle::PerformChecks`) |
+| Outlet backflow warning | `core/src/solver/operating_limits.cpp`, `kOutletBackflowFraction` in `core/include/adsim/solver/operating_limits.h` |
+| Parameter paths, units and bounds | `core/src/parameters/parameter_registry.cpp` (`AddBoundary`, `AddStream`, `AddProfile`, `AddPressureProfile`, `AddPump`, `AddBufferTank`, `AddConnectionReplay`). Kind tags: `core/src/objects/model_kinds.cpp` |
+
+### Symbols
+
+| Symbol | Description | Unit |
+|---|---|---|
+| $z$, $L$ | Axial position, bed length | m |
+| $A_c$ | Column cross-section at the bed end | m² |
+| $P_g$, $T_g$ | Pressure and temperature of the ghost cell (outside the bed end) | Pa, K |
+| $P_1$, $T_1$ | Pressure and temperature of the end cell (the first cell inside the bed end) | Pa, K |
+| $P_f$, $T_f$ | Bed-end face pressure and temperature, the mean of the ghost cell and the end cell | Pa, K |
+| $C_f$ | Gas concentration at the bed-end face | mol m⁻³ |
+| $\dot n$ | Molar flow of a stream | mol s⁻¹ |
+| $y_{i,k}$, $T_k$ | Mole fraction of component $i$ and temperature of stream $k$ | -, K |
+| $M_g$ | Molar mass of the ghost-cell gas | kg mol⁻¹ |
+| $v_0$, $v_1$ | Start value and final value of a profile | unit of the value |
+| $t$ | Time since the start of the step | s |
+| $t_r$ | Ramp time of a profile | s |
+| $F$ | Exponential factor of a profile | - |
+| $C_v$ | Valve flow coefficient | mol s⁻¹ bar⁻¹ (linear law) |
+| $f_0$ | Opening start of a valve | - |
+| $W$ | Shaft power of a pump | W |
+| $\eta$ | Pump efficiency | - |
+| $n$ | Polytropic constant | - |
+| $P_1$, $P_2$ (pumps) | Suction and discharge pressure of a pump | Pa |
+| $Q_1$ | Suction volumetric flow of a pump | m³ s⁻¹ |
+| $Z_1$ | Compressibility factor of the suction gas | - |
+| $R$ | Ideal gas constant, 8.31446261815324 | J mol⁻¹ K⁻¹ |
+
+In the pump sections, $P_1$ and $T_1$ are the suction state of the pump. Everywhere else they are the end cell.
 
 ---
 
 ## Boundary condition types
 
+The boundary kind tags are `pressure`, `flow` and `closed` (`skarstrom.model_kinds()`, family `boundary`). In Python, `step.top.set_pressure(...)`, `step.top.set_streams(...)` and `step.top.set_closed()` set the kind.
+
 ### Pressure
 
-Imposes a specified **pressure** at the face. Use it for steps controlled by a pressure level — pressurisation, blowdown, or a constant-pressure product outlet.
+A Pressure boundary sets the **pressure** at the bed-end face. Use it for a step that a pressure level controls: pressurisation, blowdown or a product outlet at constant pressure. The residual sets $P_f = \tfrac12(P_g + P_1)$ to the profile value.
 
-- As an **inlet**, you also specify the inlet **Temperature** and **Composition**; gas enters at the imposed pressure.
-- As an **outlet**, the temperature and composition are taken from the bed (zero-gradient); gas leaves at the imposed pressure. If the bed falls below the imposed pressure, gas flows back in through the outlet with the bed-end temperature and composition, and the run warns at the end ([Backflow through an outlet](#backflow-through-an-outlet)).
+- **Inlet.** You also set the inlet **Temperature** and **Composition**. The ghost cell holds the inlet composition and the temperature $2T_{in} - T_1$. Gas enters at the set pressure.
+- **Outlet.** The temperature and the composition have zero gradient at the face: the gas that leaves is the bed-end gas. If the bed pressure falls below the set pressure, gas flows back into the bed through the outlet. This gas has the bed-end temperature and composition. The run warns about it at the end (see [Backflow through an outlet](#backflow-through-an-outlet)).
 
-The pressure follows a **Pressure Profile** over the step (see [Profiles](#time-varying-profiles) below), so you can ramp the pressure up or down during the step. A **pump** (compressor or vacuum pump) can be attached to compute compression power and heating — see [Pumps](#pumps-compressors-and-vacuum-pumps).
+The pressure follows a profile over the step (see [Time-varying profiles](#time-varying-profiles)). The default is a constant 101325 Pa. You can attach a **pump** (a compressor or a vacuum pump). The pump then calculates the compression power and, at an inlet, the compression heating (see [Pumps](#pumps-compressors-and-vacuum-pumps)).
 
 ### Flow
 
-Imposes a **molar flow** at the face, specified through one or more **streams**. Use it for feed steps and for flow-controlled purge or product steps.
+A Flow boundary sets the **molar flow** at the face through one or more **streams**. Use it for a feed step and for a purge or product step that a flow controls.
 
-A Flow boundary contains a list of streams (add them with **Add Stream**); the total flow is the sum of the streams. Each stream has:
+A Flow boundary holds a list of streams (**Add Stream**). The flow through the face is the sum of the stream flows. The engine refuses a Flow boundary without a stream. Each stream has:
 
-- a **Boundary Device Type** — **None** (flow specified directly), **Valve** (pressure-driven), or **Pump** (power-driven);
-- for a *None* device, a **Flow Type** and a flow profile;
-- as an inlet, its own **Temperature** and **Composition**.
+- a **Boundary Device Type** (stream kind).
 
-Multiple streams on one face let you, for example, mix a fresh feed with a recycle stream.
+    | Device | Kind tag | Python | The flow follows from |
+    |---|---|---|---|
+    | **None** (a **set-flow stream**) | `flow` (label "Set flow") | `sk.Stream` | the flow type and its profile ([Specifying inlet flow](#specifying-inlet-flow)) |
+    | **Valve** | `valve` | `sk.ValveStream` | the valve law and the pressure difference ([Valves](#valves)) |
+    | **Pump** | `pump` | `sk.PumpStream` | the shaft power of the pump ([Pumps](#pumps-compressors-and-vacuum-pumps)) |
+
+- for a set-flow stream, a **Flow Type** and a flow profile.
+- at an inlet, its own **Temperature** and **Composition**.
+
+Several streams on one face can mix, for example, a fresh feed and a recycle stream.
 
 ### Closed
 
-A sealed, no-flow end. Nothing enters or leaves; pressure, temperature and composition have zero gradient at the face. Use it for the closed end of a blowdown or equalisation step. A Closed boundary has no further settings.
+A Closed boundary is a sealed end. No gas enters or leaves. The pressure, the temperature and the composition have zero gradient at the face, and the face velocity is zero. Use it for the closed end of a blowdown or an equalisation step. A Closed boundary has no other settings.
 
 ---
 
 ## Flow direction
 
-Each boundary has a **Flow direction**:
+Each Pressure or Flow boundary has a **Flow direction**:
 
-- **Inlet** — gas flows into the reactor. You specify what enters (temperature, composition, and — for a Flow boundary — the flow rate).
-- **Outlet** — gas flows out of the reactor. The leaving gas takes the bed's local temperature and composition.
+- **Inlet**: gas flows into the bed. You set what enters: the temperature, the composition and, for a Flow boundary, the flow.
+- **Outlet**: gas flows out of the bed. The gas that leaves has the local temperature and composition of the bed end.
 
-A step must have at least one non-inlet end (an outlet or a closed end); the two ends cannot both be inlets.
+The two ends of a step cannot both be inlets. `Cycle::PerformChecks` refuses the deck with the message "Both boundary conditions are of type 'INLET'".
 
 ## Specifying inlet flow
 
-For a Flow boundary with a *None* device, the **Flow Type** sets how the rate is expressed. The engine converts each one to a molar flow $\dot n$ with the column cross-section $A_c$ and the ideal-gas concentration at the **bed-end face**:
+The **Flow Type** of a set-flow stream sets the quantity of its profile. The engine changes each quantity to a molar flow $\dot n$ with the column cross-section $A_c$ and the gas concentration $C_f$ at the **bed-end face**:
 
-| Flow Type | Quantity | Molar flow |
-|-----------|----------|------------|
-| **Velocity** | Superficial velocity $v$ [m s⁻¹] | $\dot n = v\thinspace A_c\thinspace C_f$ |
-| **Volumetric Flow Rate** | Volumetric flow $Q$ [m³ s⁻¹] | $\dot n = Q\thinspace C_f$ |
-| **Molar Flow Rate** | Molar flow [mol s⁻¹] | $\dot n$ as given |
-| **Mass Flow Rate** | Mass flow $\dot m$ [kg s⁻¹] | $\dot n = \dot m / M_g$ |
+| Flow Type | Kind tag and registry leaf | Quantity | Default | Registry bounds | Molar flow |
+|-----------|---|----------|---|---|------------|
+| **Velocity** | `velocity` | Superficial velocity $v$ [m s⁻¹] | 0.1 | 0 to 10 | $\dot n = v\thinspace A_c\thinspace C_f$ |
+| **Volumetric Flow Rate** | `volumetric_flow` | Volumetric flow $Q$ [m³ s⁻¹] | 1e-5 | 0 to 1 | $\dot n = Q\thinspace C_f$ |
+| **Molar Flow Rate** | `molar_flow` | Molar flow [mol s⁻¹] | 1 | 0 to 100 | $\dot n$ as given |
+| **Mass Flow Rate** | `mass_flow` | Mass flow $\dot m$ [kg s⁻¹] | 1e-3 | 0 to 10 | $\dot n = \dot m / M_g$ |
 
 $$
 C_f = \frac{P_f}{R\thinspace T_f}, \qquad P_f = \tfrac12\left(P_g + P_1\right), \qquad T_f = \tfrac12\left(T_g + T_1\right)
 $$
 
-with $P_g$, $T_g$ the ghost cell's and $P_1$, $T_1$ the end cell's values. So a velocity or a volumetric flow is at the actual pressure of the bed end and the face temperature (the inlet temperature while gas flows in), not at standard conditions. $M_g = \sum_i y_{i,g} M_i$ is the molar mass of the ghost cell, which holds the inlet composition while gas flows in. The sign of a *None* stream's flow is set by its direction: it always flows into the bed at an inlet and out of it at an outlet, whatever the sign of the entered value.
+$P_g$ and $T_g$ are the values of the ghost cell. $P_1$ and $T_1$ are the values of the end cell. Thus a velocity or a volumetric flow is at the actual pressure of the bed end and at the face temperature, not at standard conditions. While gas flows in, the face temperature is near the inlet temperature. $M_g = \sum_i y_{i,g} M_i$ is the molar mass of the ghost cell. While gas flows in, the ghost cell holds the inlet composition.
 
-With a [cubic equation of state](equation-of-state.md#real-gas-cubic-equation-of-state) *(new in 0.21)*, $C_f$ is the vapour root of the cubic at $P_f$, $T_f$ and the normalised mean composition of the ghost and end cells, the same face rule as the balances ([Mass balance](mass-balance.md#real-gas-cubic-equation-of-state)). A velocity or a volumetric flow is then at the actual conditions of the real gas.
+The direction sets the sign of the flow of a set-flow stream. The stream always flows into the bed at an inlet and out of the bed at an outlet. The sign of the value that you enter has no effect.
+
+*New in 0.21:* with a [cubic equation of state](equation-of-state.md#real-gas-cubic-equation-of-state), $C_f$ is the vapour root of the cubic. The engine evaluates it at $P_f$, $T_f$ and the normalised mean composition of the ghost cell and the end cell. This is the same face rule as the balances use ([Mass balance](mass-balance.md#real-gas-cubic-equation-of-state)). A velocity or a volumetric flow is then at the actual conditions of the real gas.
 
 ## Inlet composition and temperature
 
-At an inlet you set the **Temperature** and the **Composition** (a mole fraction for each component). The mole fractions of an inlet must sum to 1. Outlets ignore these fields because the leaving gas is whatever is in the bed. When the flow through an outlet reverses, the gas that flows back into the bed carries the bed-end composition and temperature (zero gradient). An outlet's composition is used in one case: when its backflow feeds another stream that leaves through the same bed end (see [Backflow through an outlet](#backflow-through-an-outlet)).
+At an inlet you set the **Temperature** and the **Composition**. The temperature path is `endpoint[N].temperature` (default 293 K, registry bounds 273 to 473 K). The composition is a mole fraction for each component (`endpoint[N].y[Component]`). The mole fractions of an inlet must have a sum of 1 (tolerance 1e-10), or the engine refuses the run.
 
-**Several streams on one inlet.** The streams of a Flow inlet mix before they enter the bed. With $\dot n_k$ the molar flow of stream $k$, $y_{i,k}$ its composition and $T_k$ its temperature (after compression heating, for a stream with a pump), the gas that enters has
+An outlet does not use these fields for the gas that leaves: that gas is the bed-end gas. When the flow through an outlet reverses, the gas that flows back into the bed has the bed-end composition and temperature (zero gradient). The registry lists the fields of an outlet as the "backflow temperature" and the "backflow mole fraction". The engine uses the composition of an outlet in one case only. This case is a backflow that feeds another stream that leaves through the same bed end (see [Backflow through an outlet](#backflow-through-an-outlet)).
+
+**Several streams on one inlet.** The streams of a Flow inlet mix before they enter the bed. $\dot n_k$ is the molar flow of stream $k$, $y_{i,k}$ its composition and $T_k$ its temperature. For a stream with a pump, $T_k$ includes the compression heating. The gas that enters has
 
 $$
 y_{i,in} = \frac{\sum_k \dot n_k\thinspace y_{i,k}}{\sum_k \dot n_k}, \qquad T_{in} = \frac{\sum_k \dot n_k\thinspace T_k}{\sum_k \dot n_k}
 $$
 
-The composition and temperature of a stream are its buffer tank's (once the source step has run), its connected partner's (once the partner has run), or otherwise the values you entered (see [Connecting Beds](connecting-beds.md) and [buffer tank](#drawing-gas-from-another-step-buffer-tank)).
+The engine selects the composition and the temperature of each inlet stream in this order (`SelectInletTemperature`, `SelectInletMoleFraction`):
 
-**Blend at zero flow.** The ghost cell of a Flow inlet does not switch abruptly between the stream values and the end cell's values as the boundary flow passes through zero. It takes the blend
+1. A stream with a [buffer tank](#drawing-gas-from-another-step-buffer-tank) takes the tank values after the first run of the source step.
+2. A [connected](connecting-beds.md) stream takes the logged values of its partner after the first run of the partner.
+3. In all other cases, the stream takes the values that you entered. These values are also the first-cycle assumption of a tank or a connection.
+
+**Blend at zero flow.** The boundary flow can go through zero. The ghost cell of a Flow inlet then does not change abruptly between the stream values and the end-cell values. It takes the blend
 
 $$
 y_{i,g} = w\thinspace y_{i,in} + (1-w)\thinspace y_{i,1}, \qquad w = \tanh\left(\left(\frac{F}{F_s}\right)^2\right), \qquad F_s = C_f\thinspace A_c\thinspace u_s
 $$
 
-with $F = \sum_k \dot n_k$ the total flow of the streams and $u_s = 10^{-6}$ m s⁻¹; the temperature target $T_{in}$ is blended with $T_1$ in the same way ($w = 1$ for $\lvert F\rvert \ge 5 F_s$). The weight depends on $F^2$, so it does not depend on the direction of the flow. A **Pressure** inlet has no blend: its ghost cell always holds the inlet composition and the temperature $2T_{in} - T_1$, and when gas leaves through it, the upwinded face takes the bed's gas.
+$F = \sum_k \dot n_k$ is the total flow of the streams and $u_s = 10^{-6}$ m s⁻¹ (`kUpwindSmoothingVelocity`). The temperature target $T_{in}$ blends with $T_1$ in the same way. $w = 1$ for $\lvert F\rvert \ge 5 F_s$ (`detail::InflowWeight`). The weight depends on $F^2$, so it does not depend on the direction of the flow. A **Pressure** inlet has no blend. Its ghost cell always holds the inlet composition and the temperature $2T_{in} - T_1$. When gas leaves through a Pressure inlet, the upwind face takes the bed gas.
 
 ### Inlet temperature profile
 
-The inlet temperature of a stream (or of a Pressure inlet) can change during the step, for example to ramp a TSA feed or regeneration gas from cold to hot without splitting the step. Pick a **Temperature Profile**:
+The inlet temperature of a stream, or of a Pressure inlet, can change during the step. For example, a TSA feed or regeneration gas can go from cold to hot in one step. Select a **Temperature Profile**:
 
-- **Constant** — the default: the single **Temperature** above, held for the whole step. Decks saved before temperature profiles existed load as Constant and are unchanged.
-- **Linear** — from the **Start Temperature** $T_0$ to the **Final Temperature** $T_1$ over the **Ramp Time** $t_r$, then held at $T_1$ (it never extrapolates past the end of the ramp):
+- **Constant**: the default. The single **Temperature** above applies for the full step. A deck saved before temperature profiles existed loads as Constant, with no change.
+- **Linear**: from the **Start Temperature** $T_0$ to the **Final Temperature** $T_1$ over the **Ramp Time** $t_r$. After the ramp the temperature stays at $T_1$. The profile does not extrapolate past the end of the ramp:
 
 $$
 T_{\text{in}}(t) = T_0 + \left(T_1 - T_0\right)\frac{\min(t,\thinspace t_r)}{t_r}
 $$
 
-- **Exponential** — a first-order approach from $T_0$ to $T_1$ whose remaining change has shrunk by the **Exponential Factor** $F$ after the ramp time $t_r$ (the default $F = 100$ has covered 99 % of the change by then):
+- **Exponential**: a first-order approach from $T_0$ to $T_1$. After the ramp time $t_r$, the change that remains is $1/F$ of the initial change. $F$ is the **Exponential Factor**. With the default $F = 100$, the profile covers 99 % of the change at $t_r$:
 
 $$
 T_{\text{in}}(t) = T_1 + \left(T_0 - T_1\right)F^{-t/t_r} = T_1 + \left(T_0 - T_1\right)e^{-\ln(F)\thinspace t/t_r}
 $$
 
-- **Log-linear** — a geometric ramp from $T_0$ to $T_1$ over the ramp time, then held at $T_1$ (see [time-varying profiles](#time-varying-profiles)).
+- **Log-linear**: a geometric ramp from $T_0$ to $T_1$ over the ramp time. After the ramp the temperature stays at $T_1$ (see [Time-varying profiles](#time-varying-profiles)).
+- **Double exponential**: the two-term decay of [Time-varying profiles](#time-varying-profiles). When you select it, its rates are $\ln(100)/t$ and $5 \ln(100)/t$ with $t$ the step time, and its weight is 0.5.
 
-$t$ is the time since the start of the step, so the ramp restarts every time the step runs. A ramp time of zero is an immediate step to $T_1$, and a ramp longer than the step simply ends part-way. Switching from Constant starts both temperatures at the current value with a ramp time equal to the step time.
+$t$ is the time since the start of the step. Thus the ramp starts again each time the step runs. A ramp time of zero gives an immediate change to $T_1$. A ramp that is longer than the step stops part of the way. You can change the kind from Constant with `sim.edit` or the GUI. The start and final temperatures then both have the current value, and the ramp time is the step time (`CreateInletTemperatureProfile`).
 
-The profile replaces the typed-in temperature only. When the inlet is fed from a [buffer tank](#drawing-gas-from-another-step-buffer-tank) or a connected stream, the gas keeps that source's temperature as before, and the profile acts as the first-cycle assumption. In an [isothermal](energy-balance.md#isothermal-mode) run inlet temperatures have no effect.
+The registry paths of a ramp are `endpoint[N].temperature_<kind>_<field>`, for example `endpoint[N].temperature_linear_start`, `_end` and `_time` (see [Profile parameter paths](#profile-parameter-paths)).
+
+The profile replaces only the temperature that you entered. When a [buffer tank](#drawing-gas-from-another-step-buffer-tank) or a connected stream feeds the inlet, the gas keeps the temperature of that source. The profile is then the first-cycle assumption. In an [isothermal](energy-balance.md#isothermal-mode) run, the inlet temperatures have no effect: all stream gas is at the isothermal temperature.
 
 ### Heating and cooling the column
 
-A step can also heat or cool the column through a [heating medium](wall-energy-balance.md#heating-medium-jacket): a fluid at a set temperature, constant or ramped with the same profiles as an inlet temperature.
+A step can also heat or cool the column through a [heating medium](wall-energy-balance.md#heating-medium-jacket). The medium is a fluid at a set temperature $T_m$. $T_m$ is a constant, or a ramp with the same profiles as an inlet temperature.
 
-- **Jacket.** The medium flows over the wall's outer face with heat transfer coefficient $h_m$, and replaces the ambient exchange while the step runs.
-- **Internal heat exchanger** (optional). The same medium also runs through tubes or plates in the packing and heats the bed directly: $a_x h_x (T_m - T)$ per bed volume, with $a_x$ the exchanger's area per bed volume (see [internal heat exchanger](wall-energy-balance.md#internal-heat-exchanger)).
-- Steps without a medium keep the ambient exchange.
-- The heat the medium puts in and takes out is logged per step and counted in the thermal-energy and cooling-duty [KPIs](performance-metrics.md).
-- The values are parameters of the step: `step[ID].medium.enabled`, `.temperature`, `.heat_transfer_coefficient`, `.exchanger_area_per_volume` and `.exchanger_heat_transfer_coefficient`.
-- This is different from an [energy source](energy-balance.md#energy-source-heating-cooling), which puts a fixed power into a layer whatever its temperature. A medium's heat flow depends on how far the column is from $T_m$, so it stops once the column reaches $T_m$.
+- **Jacket.** The medium flows over the outer face of the wall with the heat transfer coefficient $h_m$. While the step runs, the jacket replaces the ambient heat exchange.
+- **Internal heat exchanger** (optional). The same medium also flows through tubes or plates in the packing and heats the bed directly: $a_x h_x (T_m - T)$ per bed volume. $a_x$ is the exchanger area per bed volume (see [internal heat exchanger](wall-energy-balance.md#internal-heat-exchanger)).
+- A step without a medium keeps the ambient heat exchange.
+- The engine logs the heat that the medium supplies and removes in each step. The thermal-energy and cooling-duty [KPIs](performance-metrics.md) count it.
+- The values are parameters of the step, with these registry bounds:
+    - `step[ID].medium.enabled`.
+    - `step[ID].medium.temperature`, 200 to 773 K.
+    - `step[ID].medium.heat_transfer_coefficient`, 0 to 5000 W m⁻² K⁻¹.
+    - `step[ID].medium.exchanger_area_per_volume`, 0 to 500 m⁻¹.
+    - `step[ID].medium.exchanger_heat_transfer_coefficient`, 0 to 5000 W m⁻² K⁻¹.
+- A medium is different from an [energy source](energy-balance.md#energy-source-heating-cooling). An energy source puts a fixed power into a layer at all temperatures. The heat flow of a medium depends on the difference between the column temperature and $T_m$. Thus it stops when the column reaches $T_m$.
 
 ---
 
 ## Time-varying profiles
 
-Flow rates, pressures and [inlet temperatures](#inlet-temperature-profile) can all vary during a step. The **Profile Type** (for flow) or **Pressure-Time Profile** (for pressure) offers:
+A flow, a pressure (of a Pressure boundary or a valve) and an [inlet temperature](#inlet-temperature-profile) can change during a step. The **Profile Type** (for a flow) or the **Pressure-Time Profile** (for a pressure) has these kinds. The kind tags are the `profile` family of `skarstrom.model_kinds()`.
 
-- **Constant** — a single value held for the whole step.
-- **Linear** — ramps linearly from a **Start Value** to a **Final Value** over a **Ramp Time**.
-- **Exponential** — approaches the **Final Value** $v_1$ from the **Start Value** $v_0$ with a first-order response: after the ramp time $t_r$ the change left is $1/F$ of the initial one, where $F$ is the **Exponential Factor** (default 100, i.e. 99 % of the change covered by $t_r$; it must be greater than 1). The curve keeps approaching $v_1$ after $t_r$:
+| Kind | Tag | Fields (registry leaf) | Defaults |
+|---|---|---|---|
+| **Constant** | `constant` | value | flow: see [Specifying inlet flow](#specifying-inlet-flow). Pressure: 101325 Pa. |
+| **Linear** | `linear` | `start`, `end`, `time` | 1, 1e5, 1 s |
+| **Exponential** | `exponential` | `start`, `end`, `time`, `factor` | 1, 1e5, 1 s, 100 |
+| **Log-linear** | `log_linear` | `start`, `end`, `time` | 1, 1e5, 1 s |
+| **Double exponential** | `double_exponential` | `start`, `end`, `rate_1`, `rate_2`, `weight` | 1, 1e5, 0.02 s⁻¹, 0.1 s⁻¹, 0.5 |
+
+- **Constant**: one value for the full step.
+- **Linear**: a linear ramp from the **Start Value** $v_0$ to the **Final Value** $v_1$ over the **Ramp Time** $t_r$. After the ramp the value stays at $v_1$. A ramp time of zero or less gives $v_1$ at once.
+- **Exponential**: an approach from $v_0$ to $v_1$ with a first-order response. After the ramp time $t_r$, the change that remains is $1/F$ of the initial change. $F$ is the **Exponential Factor** (default 100: 99 % of the change at $t_r$). $F$ must be greater than 1, or `CheckProfileFactor` refuses the run. The registry bounds are 1.01 to 1e6. The curve continues to approach $v_1$ after $t_r$:
 
 $$
 v(t) = v_1 + \left(v_0 - v_1\right)F^{-t/t_r}
 $$
 
-- **Log-linear** — a geometric ramp from the **Start Value** $v_0$ to the **Final Value** $v_1$ over the ramp time $t_r$, then held at $v_1$. The value is multiplied by the same factor every second, so $\ln v$ rises linearly:
+- **Log-linear**: a geometric ramp from $v_0$ to $v_1$ over the ramp time $t_r$. After the ramp the value stays at $v_1$. The value increases by the same factor each second, so $\ln v$ increases linearly:
 
 $$
 v(t) = v_0\left(\frac{v_1}{v_0}\right)^{\min(t,\thinspace t_r)/t_r},
@@ -139,74 +217,115 @@ v(t) = v_0\left(\frac{v_1}{v_0}\right)^{\min(t,\thinspace t_r)/t_r},
 \frac{d\ln v}{dt} = \frac{\ln(v_1/v_0)}{t_r}
 $$
 
-Ramps are the natural way to model gradual pressurisation or blowdown.
-
-**Pressure ramps** (a Pressure boundary or a valve) start from the bed pressure at the start of the step, so they have no Start Value. By default (**Use Step Time** on) the ramp lasts the whole step. Turn it off to give the ramp its own **Ramp Time**, for example to pressurise in the first 10 s of a 30 s step and hold the final pressure for the rest; the ramp time must be no longer than the step (the run is refused otherwise). Decks saved before this option existed ramp over the step time, as before.
-
-### Choosing a pressurisation ramp
-
-In upward flow the pressure gradient at the bed inlet scales roughly with $d\ln P/dt$, the boundary pressure's rate of rise relative to the pressure itself (in the viscous regime $-\partial P/\partial z \propto \mu R T N / (K P)$, and the molar flux $N$ needed to fill the bed scales with $dP/dt$). A **linear** ramp from vacuum has its largest relative rise in the first seconds: from 3 kPa to 4.6 bar in 20 s it starts at 7.6 s⁻¹ and ends at 0.05 s⁻¹, which is where a spike in the approach to fluidisation appears. An **exponential** ramp front-loads the rise even more (35 s⁻¹ at the start). A **log-linear** ramp holds $d\ln P/dt$ at $\ln(P_1/P_0)/t_r$ (0.25 s⁻¹ here) for the whole step, so the gradient is spread evenly. The trade-off is that the bed stays at low pressure for longer (only $\sqrt{P_0 P_1}$ halfway through) and the pressure rises fastest in absolute terms at the end of the step, so check the approach to fluidisation there too, and the cycle's performance.
-
-A geometric ramp cannot start from or pass through zero, so when the start or final value is zero or negative the log-linear profile ramps linearly instead (for example a flow ramp that starts from zero).
-
-- **Double exponential** — a two-term decay towards the **Final Value**: a share $w$ of the initial excess decays at **Rate 1** and the rest at **Rate 2** (both in s⁻¹, entered as fitted, not as a 99 % time):
+- **Double exponential**: a two-term decay to the **Final Value**. A share $w$ of the initial excess decays at **Rate 1** $r_1$ and the remainder at **Rate 2** $r_2$. Both rates are in s⁻¹ and you enter them as fitted values, not as a 99 % time. The engine clamps the rates to $\ge 0$ and $w$ to $[0, 1]$. A rate of zero keeps its term at the start value:
 
 $$
 v(t) = v_1 + (v_0 - v_1)\left[w\thinspace e^{-r_1 t} + (1 - w)\thinspace e^{-r_2 t}\right]
 $$
 
-This is the form Estupiñan Perez et al. (2019) fitted to the evacuation pressure of their VSA rig (a fast term for the column gas, a slow one for the pump and piping, $r_1 = 0.019$ and $r_2 = 0.101$ s⁻¹), where a single exponential did not describe the measured curve. For a pressure the start is the bed pressure at the start of the step; a rate of zero freezes its term at the start value.
+Estupiñan Perez et al. (2019) fitted this form to the evacuation pressure of their VSA rig. One term is fast (the column gas) and one is slow (the pump and the piping), with $r_1 = 0.019$ and $r_2 = 0.101$ s⁻¹. A single exponential did not agree with the measured curve.
 
-> All numeric fields accept [expressions and units](global-variables.md), e.g. `2 [bar]` or a reference to a global variable.
+A geometric ramp cannot start from zero or go through zero. When the start value or the final value is zero or negative, the log-linear profile is a linear ramp. An example is a flow ramp that starts from zero.
+
+**Pressure ramps.** A pressure ramp (a Pressure boundary or a valve) starts from the bed-end face pressure at the start of the step. Thus it has no Start Value, and the registry does not list `start`. This also applies to the double exponential. By default (**Use Step Time** on, `pressure_<kind>_use_step_time = true`) a linear, exponential or log-linear ramp lasts the full step. Set it off to give the ramp its own **Ramp Time** (`pressure_<kind>_time`). For example, pressurise in the first 10 s of a 30 s step, then keep the final pressure. The ramp time must be zero or more and not longer than the step. `CheckPressureProfile` refuses the run otherwise. A deck saved before this option existed ramps over the step time.
+
+A ramp is the usual way to model a gradual pressurisation or blowdown.
+
+> All numeric fields accept [expressions and units](global-variables.md), for example `2 [bar]` or a reference to a user variable.
+
+### Profile parameter paths
+
+The registry lists a profile under the head of the profiled value (`AddProfile`, `AddPressureProfile`):
+
+| Profiled value | Constant | Ramp | Unit and bounds of the value |
+|---|---|---|---|
+| Pressure of a Pressure boundary or a valve | `endpoint[N].pressure` | `endpoint[N].pressure_<kind>_<field>`, with no `start`. The registry lists `pressure_<kind>_time` only while `pressure_<kind>_use_step_time` is off. | Pa, 1e4 to 1e6 (wider when the current value is outside) |
+| Flow of a set-flow stream | `endpoint[N].<flow>` (for example `endpoint[N].velocity`) | `endpoint[N].<flow>_<kind>_<field>` (for example `velocity_linear_end`) | see [Specifying inlet flow](#specifying-inlet-flow) |
+| Inlet temperature | `endpoint[N].temperature` | `endpoint[N].temperature_<kind>_<field>` | K, 273 to 473 |
+| Heating medium temperature | `step[ID].medium.temperature` | `step[ID].medium.temperature_<kind>_<field>` | K, 200 to 773 |
+
+The ramp time fields have the registry bounds 0 to 1e4 s. The rates of the double exponential have 0 to 10 s⁻¹. In Python, `sk.constant`, `sk.linear(end, start=, time=)`, `sk.exponential(end, start=, time=, factor=)`, `sk.log_linear(end, start=, time=)` and `sk.double_exponential(end, rate_1, rate_2, weight, start=)` make the profiles. For a pressure, do not give `start`. Give `time` only for a ramp that is shorter than the step.
+
+### Choosing a pressurisation ramp
+
+In upward flow, the pressure gradient at the bed inlet is approximately proportional to $d\ln P/dt$. This is the rate of increase of the boundary pressure, relative to the pressure. In the viscous regime, $-\partial P/\partial z \propto \mu R T N / (K P)$. The molar flux $N$ that fills the bed is proportional to $dP/dt$.
+
+| Ramp from 3 kPa to 4.6 bar in 20 s | $d\ln P/dt$ at the start | $d\ln P/dt$ at the end |
+|---|---|---|
+| **Linear** | 7.6 s⁻¹ | 0.05 s⁻¹ |
+| **Exponential** ($F = 100$) | 35 s⁻¹ | lower |
+| **Log-linear** | 0.25 s⁻¹ ($\ln(P_1/P_0)/t_r$) | 0.25 s⁻¹ |
+
+- A **linear** ramp from vacuum has its largest relative increase in the first seconds. A peak in the approach to fluidisation occurs there.
+- An **exponential** ramp puts even more of the increase at the start.
+- A **log-linear** ramp keeps $d\ln P/dt$ constant for the full step, so it spreads the gradient evenly. But the bed stays at low pressure for longer: at half of the ramp the pressure is only $\sqrt{P_0 P_1}$. Also, the pressure increases fastest in absolute terms at the end of the step. Thus, examine the approach to fluidisation at the end too, and examine the performance of the cycle.
 
 ### Starting a flow inlet into a bed at low pressure
 
-A constant flow inlet switched on at the start of a step into a bed at low pressure (a feed or pressurisation step straight after evacuation or blowdown) is a step change at the boundary: the first cell sees the full molar flux at once while the gas there is thin, so the pressure and velocity at the inlet jump. The integrator often fails its first attempts at such a step, and the engine recovers by retrying (below). Ramping the flow from zero over about 1 s (a **Linear** profile with Start Value 0 and Ramp Time 1 s, or `sk.linear(v, start=0, time=1)` in Python) removes the jump and the failed attempts, and changes the amount fed by only half a second's worth of flow. A pressure boundary is smoothed the same way with a short ramp instead of a constant value.
+A constant flow inlet that starts with the step, into a bed at low pressure, is a step change at the boundary. Examples are a feed or a pressurisation step immediately after an evacuation or a blowdown. The first cell gets the full molar flux at once while its gas density is low. Thus the pressure and the velocity at the inlet increase suddenly. The integrator often fails its first attempts at such a step, and the engine recovers with retries (see below).
+
+To remove the sudden change and the failed attempts, ramp the flow from zero over approximately 1 s. Use a **Linear** profile with Start Value 0 and Ramp Time 1 s, or `sk.linear(v, start=0, time=1)` in Python. This changes the fed amount by only the flow of half a second. For a pressure boundary, use a short pressure ramp instead of a constant value.
 
 ### Recovered steps in the log
 
-When the integrator (IDA) fails a step (repeated error-test or convergence failures, a linear-solver failure or too much work), the engine retries it up to four times, from a smaller step or, at a step-size floor, from a consistent restart at the last accepted point. A failure the retry gets past is a **recovered step**:
+IDA can fail an integration step with a recoverable code. The recoverable codes are repeated error-test failures, repeated convergence failures, repeated recoverable residual errors, a linear-solver failure and too much work. The engine then tries the step again, a maximum of four times (`kMaxStepRetries`, `core/src/solver/coupled_solver.cpp`). It continues from a smaller step or, at the step-size floor, from a consistent restart at the last accepted point. A failure that a retry removes is a **recovered step**:
 
-- it does not stop the run or change the results beyond the integration tolerance;
-- the log shows it at level *medium* as `Step "<name>" recovered step: IDA failure (code <n>) at t=... ; retry k/4 ...`, followed by IDA's own message;
-- it counts in the run statistics, `recovered_steps` (*New in 0.9.* `result.stats["recovered_steps"]` in Python, `stats.recovered_steps` in the CLI `--json` summary), and in the [run-health](run-health.md) `STEP_RETRIES` measure, which reads the same count.
+- It does not stop the run. It does not change the results by more than the integration tolerance.
+- The log shows it at level *medium* as `Step "<name>" recovered step: IDA failure (code <n>) at t=...; retry k/4 ...`, followed by the IDA message.
+- The run statistics count it as `recovered_steps`: `result.stats["recovered_steps"]` in Python and `stats.recovered_steps` in the CLI `--json` summary. The [run-health](run-health.md) `STEP_RETRIES` measure reads the same count.
 
-Only a step whose retries run out is a failure: it is logged at level *low* with IDA's last message and the run stops. IDA's messages never go to stderr; at level *high* the log shows every one of them (`IDA: ...`).
+A step fails only when the retries are all used, or when the code is not recoverable. The log then shows the failure at level *low* with the last IDA message, and the run stops. IDA messages never go to stderr. At level *high*, the log shows all of them (`IDA: ...`).
 
 ---
 
 ## Valves
 
-Set a stream's **Boundary Device Type** to **Valve** to make its flow **pressure-driven** rather than prescribed. You enter a **Valve Flow Coefficient (Cv)** and a pressure profile; the flow through the valve is driven by the pressure difference between the valve's set pressure and the bed. The valve is linear in the pressure difference (`Valve::GetMolarFlowRate` in `core/src/objects/valve.cpp`):
+A valve stream (Boundary Device Type **Valve**) has a flow that the **pressure difference** drives. You give a **Valve Flow Coefficient (Cv)** and a pressure profile. The pressure difference between the set pressure of the valve and the bed drives the flow. The default law, `linear`, is linear in the pressure difference (`Valve::GetMolarFlowRate` in `core/src/objects/valve.cpp`):
 
 $$
-\dot n = C_v\thinspace \frac{P_{\text{up}} - P_{\text{down}}}{10^{5}\ \text{Pa}}
+\dot n = f(t)\thinspace C_v\thinspace \frac{P_{\text{up}} - P_{\text{down}}}{10^{5}\ \text{Pa}}
 $$
 
-so $C_v$ is in mol s⁻¹ bar⁻¹: a valve with $C_v = 10$ passes 10 mol/s for a 1 bar difference. Gas flows from the higher to the lower pressure, and the flow reverses if the pressures cross.
+Thus $C_v$ is in mol s⁻¹ bar⁻¹: a valve with $C_v = 10$ passes 10 mol/s for a difference of 1 bar. $f(t)$ is the [opening fraction](#opening-ramp) (1 by default). Gas flows from the higher to the lower pressure. If the pressures cross, the flow reverses.
 
-The bed side of the law is the pressure at the bed end (the boundary face, the mean of the ghost cell and the end cell). The solver setting `settings.valve_bed_pressure` (`"Valve_Bed_Pressure"` in `Solver_Settings`; `IDASettings::valve_bed_pressure_`) can instead read the pressure of the end cell, the last cell at that end of the bed, as models that treat the column as a series of well-mixed cells do (toPSAil attaches its valves to the last cell). A connected valve then reads its partner's end cell as well. The two readings differ by the pressure drop over half a cell and agree as the grid is refined; use `end_cell` only to compare with such a model.
+| Parameter | Path | Unit | Default | Registry bounds |
+|---|---|---|---|---|
+| Flow coefficient $C_v$ | `endpoint[N].valve.cv` | mol s⁻¹ bar⁻¹ (linear law), US gal min⁻¹ psi⁻⁰·⁵ (liquid law) | 100 | 1e-3 to 1e3 |
+| Pressure-drop ratio factor $x_T$ | `endpoint[N].valve.xt` | - | 0.53 | 0.1 to 1 |
+| Set pressure | `endpoint[N].pressure` or `pressure_<kind>_<field>` | Pa | 101325 | 1e4 to 1e6 |
+| Check valve | `endpoint[N].valve.check_valve` | - | off | - |
+| Opening start $f_0$ | `endpoint[N].valve.opening_start` | - | 1 | 1e-3 to 1 |
+| Opening ramp time $t_r$ | `endpoint[N].valve.opening_ramp_time` | s | 0 | 0 to 600 |
+| Valve law | `endpoint[N].valve.law` | - | `linear` | `linear`, `liquid_isa` |
 
-Valves are the mechanism behind [pressure equalisation](pressure-equalization.md): put a valve on each bed and connect them, and gas flows from the high-pressure bed to the low-pressure one at a rate set by Cv.
+The engine stores $x_T$, but no valve law uses it.
+
+**Bed side of the law.** By default, the bed side of the law is the pressure at the bed-end face: the mean of the ghost cell and the end cell. The solver setting `settings.valve_bed_pressure` can select the pressure of the end cell instead. Its values are `face` (0, the default) and `end_cell` (1). The deck field is `"Valve_Bed_Pressure"` (`IDASettings::valve_bed_pressure_`). The setting applies to the two valve laws. The end cell is the last cell at that end of the bed. Models that treat the column as a series of well-mixed cells use this pressure (toPSAil attaches its valves to the last cell). A connected valve then also reads the end cell of its partner. The two readings differ by the pressure drop over half a cell, and they agree as the grid becomes finer. Use `end_cell` only to compare with such a model.
+
+Valves are the mechanism of [pressure equalisation](pressure-equalization.md). Put a valve on each bed and connect the two valves. Gas then flows from the bed at high pressure to the bed at low pressure, at a rate that $C_v$ sets.
 
 ### Liquid valve law
 
-!!! note "New in 0.19"
-    The valve law `endpoint[ID].valve.law` (`linear`, `liquid_isa`) and the build op `set_valve_law`.
-
-On a [liquid deck](equation-of-state.md#liquid-fluid) a valve takes the ISA (IEC 60534) law for an incompressible liquid. Set `endpoint[ID].valve.law` to `liquid_isa` (the default, `linear`, is the gas law above). The flow is
+On a [liquid deck](equation-of-state.md#liquid-fluid), a valve uses the ISA (IEC 60534) law for an incompressible liquid. Set `endpoint[N].valve.law` to `liquid_isa` (in Python, `sk.ValveStream(..., law="liquid_isa")` or the build op `set_valve_law`). The flow is
 
 $$
 Q = N\thinspace C_v\thinspace \frac{f(\Delta P)}{\sqrt{SG\thinspace p_u}}, \qquad \dot n = Q\thinspace C(T_\text{up}, P_\text{up}), \qquad SG = \frac{C(T_\text{up}, P_\text{up})\thinspace M}{\rho_\text{ref}}
 $$
 
-with $C_v$ in US gal min⁻¹ psi⁻⁰·⁵, $N = 6.309 \times 10^{-5}$ m³ s⁻¹ (1 US gal/min), $p_u = 6894.757$ Pa (1 psi), $\rho_\text{ref} = 999$ kg m⁻³ (water at 60 °F), $C$ the liquid EOS at the upstream state and $M$ the molar mass of the bed-end liquid. $\Delta P = P_\text{up} - P_\text{down}$ and the flow reverses with it. The square root is smoothed near zero, because a bare $\sqrt{\lvert\Delta P\rvert}$ has an infinite slope there and the solver's Newton iteration fails when the flow passes through zero:
+- $C_v$ is in US gal min⁻¹ psi⁻⁰·⁵.
+- $N = 6.309 \times 10^{-5}$ m³ s⁻¹ (1 US gal/min, `Valve::kIsaFlowUnit`).
+- $p_u = 6894.757$ Pa (1 psi, `kIsaPressureUnit`).
+- $\rho_\text{ref} = 999$ kg m⁻³ (water at 60 °F, `kIsaReferenceDensity`).
+- $C$ is the liquid EOS at the upstream state. $M$ is the molar mass of the bed-end liquid.
+- $\Delta P = P_\text{up} - P_\text{down}$. The flow reverses with $\Delta P$.
+
+The engine smooths the square root near zero. A bare $\sqrt{\lvert\Delta P\rvert}$ has an infinite slope at zero, and the Newton iteration of the solver fails when the flow goes through zero (`Valve::IsaPressureFactor`):
 
 $$
 f(g) = \frac{g}{(g^2 + \delta^2)^{1/4}}, \qquad \delta = 10\ \text{Pa}
 $$
 
-$f$ is odd, with the slope $\delta^{-1/2}$ at zero, and it is $\operatorname{sign}(g)\sqrt{\lvert g\rvert}$ to better than $3 \times 10^{-5}$ for $\lvert g\rvert \ge 1$ kPa. Without a check valve $g = \Delta P$. With a [check valve](#check-valve), $g$ is the smoothed drop of the check valve below, so the flow is zero for $\Delta P \le 0$ and its slope is continuous at zero. The opening ramp multiplies the flow as for the gas law. $x_T$ is not used.
+$f$ is odd, and its slope at zero is $\delta^{-1/2}$. For $\lvert g\rvert \ge 1$ kPa, $f$ is $\operatorname{sign}(g)\sqrt{\lvert g\rvert}$ to better than $3 \times 10^{-5}$. Without a check valve, $g = \Delta P$. With a [check valve](#check-valve), $g$ is the smoothed drop $s(\Delta P)$ of the check valve. Thus the flow is zero for $\Delta P \le 0$, and its slope is continuous at zero. The opening ramp multiplies the flow, as for the gas law.
 
 | Symbol | Description | Unit |
 |---|---|---|
@@ -214,16 +333,13 @@ $f$ is odd, with the slope $\delta^{-1/2}$ at zero, and it is $\operatorname{sig
 | $C_v$ | Valve flow coefficient | US gal min⁻¹ psi⁻⁰·⁵ |
 | $SG$ | Specific gravity of the upstream liquid | - |
 | $C$ | Molar concentration of the liquid (EOS) | mol m⁻³ |
-| $\Delta P$ | Upstream minus downstream pressure | Pa |
+| $\Delta P$ | Upstream pressure minus downstream pressure | Pa |
 
-A liquid deck refuses a valve on the `linear` law, and a gas deck refuses `liquid_isa`.
+A liquid deck refuses a valve on the `linear` law. A gas deck refuses `liquid_isa`.
 
 ### Check valve
 
-!!! note "New in 0.9"
-    The check valve (`endpoint[ID].valve.check_valve`) and the outlet backflow warning (`settings.warn_outlet_backflow`).
-
-Turn on a valve stream's **Check Valve** (`endpoint[ID].valve.check_valve`; Python `sk.ValveStream(..., check_valve=True)` or `endpoint.valve.check_valve = True`) to stop the flow from reversing. An outlet then passes gas only out of the bed, and an inlet only into it. While the valve is shut, the stream carries no flow, so the end acts as a closed end for that stream. The closure is smooth: the valve law sees the pressure difference $\Delta P$ in the stream's direction replaced by
+Set the **Check Valve** of a valve stream on to stop reverse flow. The path is `endpoint[N].valve.check_valve`. In Python, use `sk.ValveStream(..., check_valve=True)` or `endpoint.valve.check_valve = True`. An outlet then passes gas only out of the bed, and an inlet only into it. While the valve is shut, the stream has no flow, so the end is a closed end for that stream. The closure is smooth. The valve law uses the pressure difference $\Delta P$ in the direction of the stream, replaced by
 
 $$
 s(\Delta P) =
@@ -234,16 +350,13 @@ s(\Delta P) =
 \end{cases}
 $$
 
-with $\delta = 10$ Pa (`Valve::kCheckValveBand`). Beyond 10 Pa this is the plain valve law. A hard cut-off would put a kink in the boundary residual where the flow decays through zero, and the solver's Newton iteration would then fail to converge there.
+with $\delta = 10$ Pa (`Valve::kCheckValveBand`, `Valve::CheckValvePressureDrop`). Above 10 Pa, this is the usual valve law. A hard cut-off would put a kink in the boundary residual where the flow decays through zero. The Newton iteration of the solver would then not converge there.
 
-The check valve is off by default, so decks keep their results. It applies only to an **unconnected** stream. A [connected](pressure-equalization.md) valve ignores it, because flow both ways through a connection (pressure equalisation, light-product pressurisation) is expected.
+The check valve is off by default, so a deck keeps its results. It applies only to an **unconnected** stream. A [connected](pressure-equalization.md) valve ignores it, because a connection must pass flow in both directions (pressure equalisation, light-product pressurisation).
 
 ### Opening ramp
 
-!!! note "New in 0.9"
-    The valve opening ramp (`endpoint[ID].valve.opening_start`, `endpoint[ID].valve.opening_ramp_time`).
-
-A real valve takes time to open. A valve stream that opens at once onto a bed at a very different pressure passes its largest flow in the first instant, which can lift the bed (a large [approach to fluidisation](wall-design.md)) at the end it feeds. The **opening ramp** lets the valve open from a part opening to fully open over a set time from the start of the step. The flow of the valve law is multiplied by the opening fraction
+A real valve opens over a time. A valve stream that opens at once onto a bed at a very different pressure passes its largest flow in the first instant. This can lift the bed at the end that the valve feeds: the [approach to fluidisation](wall-design.md) becomes large. The **opening ramp** opens the valve from a part opening to fully open over a set time from the start of the step. The engine multiplies the flow of the valve law by the opening fraction (`Valve::OpeningFraction`)
 
 $$
 f(t) =
@@ -254,9 +367,9 @@ f_0 + (1 - f_0)\left(3 x^2 - 2 x^3\right),\ x = t / t_r & 0 < t < t_r \\
 \end{cases}
 $$
 
-with $f_0$ the **Opening Start** (`endpoint[ID].valve.opening_start`, in (0, 1]) and $t_r$ the **Opening Ramp Time** (`endpoint[ID].valve.opening_ramp_time`, s). The cubic has a zero slope at both ends of the ramp, so the flow has no kink there (a kink would stall the solver's Newton iteration, as for the check valve). The effective coefficient is $f(t)\thinspace C_v$: the ramp starts at $f_0 C_v$ and reaches $C_v$ at $t_r$.
+$f_0$ is the **Opening Start** (`endpoint[N].valve.opening_start`). The engine refuses a value outside $(0, 1]$. $t_r$ is the **Opening Ramp Time** (`endpoint[N].valve.opening_ramp_time`, s). The engine refuses a negative value. The cubic has a zero slope at the two ends of the ramp, so the flow has no kink there. A kink would stop the Newton iteration of the solver, as for the check valve. The effective coefficient is $f(t)\thinspace C_v$: it starts at $f_0 C_v$ and reaches $C_v$ at $t_r$.
 
-The defaults, $f_0 = 1$ and $t_r = 0$, give a valve that is fully open for the whole step, so decks saved before this option existed keep their results. The ramp applies to connected valves as well. For a valve between two beds (pressure equalisation, light-product pressurisation), give both ends the same ramp: each end is one side of the same valve.
+The defaults, $f_0 = 1$ and $t_r = 0$, give a valve that is fully open for the full step. Thus a deck saved before this option existed keeps its results. The ramp also applies to connected valves. A valve between two beds has two ends (pressure equalisation, light-product pressurisation). Give the two ends the same ramp, because each end is one side of the same valve.
 
 In Python:
 
@@ -267,24 +380,44 @@ valve = sk.ValveStream("Feed header", pressure=1e5, cv=0.006, opening_start=0.05
 print(valve.opening_start, valve.opening_ramp_time)
 ```
 
-On a loaded deck, set `endpoint.valve.opening_start` and `endpoint.valve.opening_ramp_time`, or the registry paths above. Both accept [expressions](global-variables.md), for example a global variable shared by the two ends of a connected valve.
+On a loaded deck, set `endpoint.valve.opening_start` and `endpoint.valve.opening_ramp_time`, or the registry paths above. The two fields accept [expressions](global-variables.md), for example a user variable that the two ends of a connected valve share.
 
 ### Backflow through an outlet
 
-An outlet is zero-gradient in composition and temperature, whatever the direction of the flow. When a valve outlet's bed falls below the downstream pressure, or a pressure outlet's set pressure rises above the bed, gas flows back into the bed through the outlet. This gas has the bed-end composition and temperature, not the outlet's `y` and temperature, and the [KPIs](performance-metrics.md) do not count it as feed.
+An outlet has zero gradient in composition and temperature, in both flow directions. Gas flows back into the bed through an outlet in two cases:
 
-If the same step also draws gas from that end, for example a light-product draw to another step, the backflow can feed that draw instead of the bed. The streams that leave through that end then carry a mix: the bed's net outflow at the bed-end composition, plus the back-fed gas at the back-feeding outlet's own composition (its `y`, normalised). So every component is conserved at the bed end, and the draw does not carry a copy of the bed's gas that the bed never gave. An outlet whose `y` is all zero has no composition of its own, and its back-fed gas takes the bed-end composition. The light-product decks give their vents the feed's inert (N2). The mix is on the composition only; the temperature of the leaving streams is the bed-end temperature.
+- The bed of a valve outlet falls below the downstream pressure.
+- The set pressure of a pressure outlet increases above the bed pressure.
 
-At the end of a run, the solver warns when gas flows back in through an outlet that has no connection to another step (**Outlet backflow**, `settings.warn_outlet_backflow`). The check is on the last logged cycle. It warns when the gross moles in through one such outlet in one step exceed 0.1 % of the cycle feed (`kOutletBackflowFraction`; the feed is the gross moles in through every unconnected inlet). The warning names the step, the endpoint, the moles and the fraction of the feed. For a valve, it suggests the check valve. Connected endpoints are not checked.
+This gas has the bed-end composition and temperature, not the `y` and the temperature of the outlet. The [KPIs](performance-metrics.md) do not count it as feed.
+
+**A backflow that feeds another stream.** The same step can also draw gas from that end, for example a light-product draw to another step. The backflow can then feed that draw instead of the bed (`FlowBoundaryCondition::Mixing`). The streams that leave through that end then carry a mix of two gases:
+
+1. The net outflow of the bed, at the bed-end composition.
+2. The back-fed gas, at the composition of the back-feeding outlet (its `y`, normalised).
+
+Thus the engine conserves each component at the bed end. The draw does not carry a copy of bed gas that the bed did not supply. An outlet with all `y` equal to zero has no composition of its own: its back-fed gas takes the bed-end composition. The light-product decks give their vents the inert of the feed (N2). The mix applies to the composition only. The temperature of the leaving streams is the bed-end temperature.
+
+**The warning.** At the end of a run, the solver warns about gas that flows back in through an outlet without a connection to another step. The warning is **Outlet backflow** (`settings.warn_outlet_backflow`). The check uses the last logged cycle. It warns when the gross moles that enter through one such outlet in one step are more than 0.1 % of the cycle feed (`kOutletBackflowFraction` = 1e-3). The cycle feed is the gross moles that enter through all unconnected inlets. The warning gives the step, the endpoint, the moles and the fraction of the feed. For a valve without a check valve, it tells you to set the check valve on. For another outlet, it tells you to use a valve stream with a check valve, or a boundary pressure that stays below the bed pressure. The check does not examine connected endpoints.
 
 ## Pumps: compressors and vacuum pumps
 
-A **Pump** device (or a pump attached to a Pressure boundary) models mechanical compression:
+A **Pump** stream, or a pump on a Pressure boundary or a set-flow stream, models a mechanical compression:
 
-- an **inlet** uses a **compressor** (with a **Suction Pressure**);
-- an **outlet** uses a **vacuum pump** (with a **Discharge Pressure**).
+- an **inlet** uses a **compressor** (pump kind `compressor`) with a **Suction Pressure** (`pump.suction_pressure`).
+- an **outlet** uses a **vacuum pump** (pump kind `vacuum_pump`) with a **Discharge Pressure** (`pump.discharge_pressure`).
 
-The pump settings include an **Efficiency Model** (constant **Isentropic Efficiency**, a vacuum-pump curve, or a polynomial), a **Polytropic Constant**, and an **Energy Model** (**Isothermal** or **Adiabatic**) that determines the outlet-gas temperature rise from compression. The efficiency is evaluated at the pump's suction pressure $P_1$ (in Pa); the polynomial is the full fifth-degree one:
+On a gas deck, the pump kind follows the direction. The engine refuses a Pump stream with the wrong kind for its direction.
+
+| Setting | Options | Path | Default | Registry bounds |
+|---|---|---|---|---|
+| Suction pressure (compressor) | - | `endpoint[N].pump.suction_pressure` | 1e5 Pa | 1e3 to 1e7 Pa |
+| Discharge pressure (vacuum pump) | - | `endpoint[N].pump.discharge_pressure` | 1e5 Pa | 1e3 to 1e7 Pa |
+| **Efficiency Model** | `constant` (`efficiency`), `vacuum_pump` (`eta_max`, `alpha`), `polynomial` (`poly_a` to `poly_f`) | `endpoint[N].pump.<field>` | `constant`, 0.7 | `efficiency`: 0.01 to 1 |
+| **Polytropic Constant** $n$ | must be greater than 1 | `endpoint[N].pump.polytropic_index` | 1.4 | 1 to 1.7 |
+| **Energy Model** | `isothermal`, `adiabatic` | a kind, set with `sk.Pump(energy=...)` | `isothermal` | - |
+
+The engine refuses an efficiency outside $0 < \eta \le 1$ (`IPump::CheckEfficiency`) and $n \le 1$. The engine evaluates the efficiency at the suction pressure $P_1$ of the pump (in Pa). The polynomial has six terms:
 
 $$
 \eta(P_1) = a + b\,P_1 + c\,P_1^{2} + d\,P_1^{3} + e\,P_1^{4} + f\,P_1^{5}
@@ -296,25 +429,27 @@ $$
 \eta(P_1) = \frac{\eta_{max}\thinspace \alpha\thinspace (P_1/10^5)}{1 + \alpha\thinspace (P_1/10^5)}
 $$
 
-(defaults $\eta_{max} = 0.8$, $\alpha = 19.55$). The work is the polytropic compression work of the suction volumetric flow $Q_1$:
+with the defaults $\eta_{max} = 0.8$ and $\alpha = 19.55$. The work is the polytropic compression work of the suction volumetric flow $Q_1$:
 
 $$
 W = \max\left(0,\ \frac{1}{\eta}\thinspace \frac{n}{n-1}\thinspace P_1\thinspace Q_1\left[\left(\frac{P_2}{P_1}\right)^{(n-1)/n} - 1\right]\right),
 \qquad Q_1 = \frac{R\thinspace T_1\thinspace \lvert\dot n\rvert}{P_1}
 $$
 
-with $n > 1$ the **Polytropic Constant**. With a [cubic equation of state](equation-of-state.md#real-gas-cubic-equation-of-state) *(new in 0.21)*, the suction volumetric flow is that of the real gas, $Q_1 = Z_1 R T_1 \lvert\dot n\rvert / P_1$, with $Z_1$ the compressibility factor of the suction gas at $P_1$, $T_1$ and its composition (the inlet composition for a compressor, the bed-end face composition for a vacuum pump); the flow from a power or a speed divides by $Z_1$ in the same way. The polytropic $n$ is an input, so the adiabatic $T_2$ below does not change. The valve laws do not change. The **Energy Model** sets the temperature of the compressed gas: **Isothermal** gives $T_2 = T_1$, and **Adiabatic** gives
+With a [cubic equation of state](equation-of-state.md#real-gas-cubic-equation-of-state), $Q_1$ includes the compressibility factor $Z_1$ (see [Compressors and vacuum pumps with a real gas](#compressors-and-vacuum-pumps-with-a-real-gas)). The engine applies the efficiency to this polytropic work, although the field of the constant model has the name isentropic efficiency.
+
+The **Energy Model** sets the temperature of the compressed gas. **Isothermal** gives $T_2 = T_1$. **Adiabatic** gives
 
 $$
 T_2 = T_1 \left(\frac{P_2}{P_1}\right)^{(n-1)/n}
 $$
 
-with the same polytropic $n$ and no efficiency. At an inlet, $T_2$ is the temperature of the gas that enters the bed; an [isothermal](energy-balance.md#isothermal-mode) run has no compression heating. The efficiency is applied to this polytropic work, although the constant model's field is named isentropic efficiency.
+with the same polytropic $n$ and no efficiency. At an inlet, $T_2$ is the temperature of the gas that enters the bed. An [isothermal](energy-balance.md#isothermal-mode) run has no compression heating.
 
-| Pump | Suction $P_1$, $T_1$ | Discharge $P_2$ |
-|---|---|---|
-| Compressor (inlet) | the **Suction Pressure** (for a connected *Pump* stream, the partner's logged pressure); the inlet (suction) temperature | the bed-end face pressure |
-| Vacuum pump (outlet) | the bed-end face pressure and temperature | the **Discharge Pressure** (for a connected *Pump* stream, the partner's logged pressure) |
+| Pump | Suction pressure $P_1$ | Suction temperature $T_1$ | Discharge pressure $P_2$ |
+|---|---|---|---|
+| Compressor (inlet) | the **Suction Pressure**. For a connected Pump stream, the logged pressure of the partner. | the inlet temperature of the stream (buffer tank or partner first, see [Inlet composition and temperature](#inlet-composition-and-temperature)). For a connected Pump stream, the logged temperature of the partner. | the bed-end face pressure |
+| Vacuum pump (outlet) | the bed-end face pressure | the bed-end face temperature (Pump stream, Pressure boundary). For the logged power of a set-flow stream, the temperature entered on the stream. | the **Discharge Pressure**. For a connected Pump stream, the logged pressure of the partner. |
 
 | Symbol | Description | Unit |
 |---|---|---|
@@ -326,17 +461,23 @@ with the same polytropic $n$ and no efficiency. At an inlet, $T_2$ is the temper
 | $Q_1$ | Suction volumetric flow | m³ s⁻¹ |
 | $\dot n$ | Molar flow | mol s⁻¹ |
 
-There are two distinct uses:
+A pump has two different uses:
 
-1. **Power-controlled flow** — a *Pump* device on a Flow stream sets the molar flow from a specified power. The power is a constant or the polynomial $W(P) = a + bP + cP^2 + dP^3 + eP^4 + fP^5$ in the bed-end face pressure $P$ [Pa]. The flow is the inverse of the work equation,
+1. **Flow from a power.** A Pump stream (`sk.PumpStream`) sets the molar flow from a shaft power. The power is a constant (`endpoint[N].power`, W, 0 to 1e6). Or it is the polynomial $W(P) = a + bP + cP^2 + dP^3 + eP^4 + fP^5$ of the bed-end face pressure $P$ [Pa]. The polynomial paths are `endpoint[N].power_poly_a` to `power_poly_f` (Python `sk.polynomial_power`). The engine uses $\max(W, 0)$. The flow is the inverse of the work equation:
 
     $$
     \dot n = \max\left(0,\ \frac{\eta\thinspace (n-1)}{n}\thinspace \frac{W}{R\thinspace T_1\thinspace g(x)}\right),
     \qquad x = \left(\frac{P_2}{P_1}\right)^{(n-1)/n} - 1
     $$
 
-    where the head factor is floored smoothly so that a fixed power never gives an infinite flow: with $x_0 = 1.001^{(n-1)/n} - 1$ (a pressure ratio of 1.001), $g(x) = x$ for $x \ge x_0$, $g(x) = x_0/2 + x^2/(2x_0)$ for $0 < x < x_0$ and $g(x) = x_0/2$ for $x \le 0$. This affects the simulation.
-2. **Power for post-processing** — ticking **Calculate pump power** on a Pressure boundary or a *None* stream computes the compression power for reporting, without changing the flow the boundary imposes. The power is $W$ above with the boundary's molar flow. At an inlet, the energy model's $T_2$ still sets the temperature of the gas that enters. The recorded power feeds the [energy-consumption KPI](performance-metrics.md).
+    The head factor $g(x)$ has a smooth floor, so a fixed power never gives an infinite flow. With $x_0 = 1.001^{(n-1)/n} - 1$ (a pressure ratio of 1.001):
+
+    - $g(x) = x$ for $x \ge x_0$.
+    - $g(x) = x_0/2 + x^2/(2x_0)$ for $0 < x < x_0$.
+    - $g(x) = x_0/2$ for $x \le 0$.
+
+    This use changes the simulation. The setting `settings.warn_pump_stall` warns when the power of a Pump stream is zero or negative for more than 5 % of its step (see [Solver Settings](solver-settings.md)).
+2. **Power for the results only.** Set **Calculate pump power** on a Pressure boundary or a set-flow stream (Python: `pump=sk.Pump(...)` on `sk.Stream`, or `endpoint.set_pump(sk.Pump(...))`). The engine calculates the compression power for the results. The power does not change the flow that the boundary sets. The power is $W$ above with the molar flow of the boundary. At an inlet, $T_2$ of the energy model still sets the temperature of the gas that enters. The [energy-consumption KPI](performance-metrics.md) uses the logged power.
 
 ### Compressors and vacuum pumps with a real gas
 
@@ -349,28 +490,34 @@ $$
 Q_1 = \frac{Z_1\thinspace R\thinspace T_1\thinspace \lvert\dot n\rvert}{P_1}
 $$
 
-where $Z_1$ is the compressibility factor of the suction gas at $P_1$, $T_1$ and the composition of the suction gas. For a compressor, the composition is the composition of the inlet stream. For a vacuum pump, it is the composition at the bed-end face. The work $W$ above uses this $Q_1$. For a power-controlled flow, the inverse equation divides by $Z_1$ in the same way: $\dot n = \max\left(0,\ \eta\thinspace (n-1)/n \cdot W/(Z_1 R T_1 g(x))\right)$. At the same power, a gas with $Z_1 < 1$ is therefore pumped at a higher molar flow.
+$Z_1$ is the compressibility factor of the suction gas at $P_1$, $T_1$ and the composition of the suction gas (`IPump::SuctionCompressibility`). For a compressor, the composition is that of the inlet stream. For a vacuum pump, it is the composition at the bed-end face. The work $W$ above uses this $Q_1$. The inverse equation of a flow from a power divides by $Z_1$ in the same way: $\dot n = \max\left(0,\ \eta\thinspace (n-1)/n \cdot W/(Z_1 R T_1 g(x))\right)$. Thus at the same power, a gas with $Z_1 < 1$ has a higher molar flow.
 
-- The temperature $T_2$ of the Adiabatic energy model does not change. The polytropic constant $n$ is an input, and the engine does not derive it from the equation of state.
+- The temperature $T_2$ of the Adiabatic energy model does not change. The polytropic constant $n$ is an input. The engine does not calculate it from the equation of state.
 - The valve laws do not change.
 - With the ideal gas, or a cubic with $\Omega_a = \Omega_b = 0$, $Z_1 = 1$ and the equations of the section above apply.
 
 ### Liquid pump
 
-!!! note "New in 0.19"
-    The pump kind `liquid_pump` (`PumpType::LIQUID_PUMP`) and its `suction_pressure` and `discharge_pressure`.
-
-On a [liquid deck](equation-of-state.md#liquid-fluid) a pump is a **liquid pump** (pump kind `liquid_pump`). Its shaft power is the hydraulic power over the efficiency:
+On a [liquid deck](equation-of-state.md#liquid-fluid), a pump is a **liquid pump** (pump kind `liquid_pump`, `PumpType::LIQUID_PUMP`). Its shaft power is the hydraulic power divided by the efficiency (`LiquidPump::Power`):
 
 $$
 W = \frac{Q\thinspace \Delta p}{\eta}, \qquad Q = \lvert\dot n\rvert\thinspace v(T_\text{in}, P_\text{in}), \qquad \Delta p = s(P_\text{out} - P_\text{in})
 $$
 
-with $v$ the molar volume of the liquid EOS at the suction state, $\eta$ the efficiency model at the suction pressure, and $s$ the smoothed closure of the [check valve](#check-valve): $s = 0$ for no pressure rise, so the pump uses no power then, and the power has a continuous slope where the rise starts. On an inlet the pump feeds the bed: $P_\text{in}$ is the **Suction Pressure** (`endpoint[ID].pump.suction_pressure`) and $P_\text{out}$ the bed-end face pressure. On an outlet it draws from the bed: $P_\text{in}$ is the bed-end face pressure and $P_\text{out}$ the **Discharge Pressure** (`endpoint[ID].pump.discharge_pressure`). The suction temperature is that of the power of a gas pump: the stream's temperature.
+- $v$ is the molar volume of the liquid EOS at the suction state.
+- $\eta$ is the efficiency model at the suction pressure.
+- $s$ is the smoothed closure of the [check valve](#check-valve). $s = 0$ when the pressure does not increase, so the pump uses no power then. The power has a continuous slope where the pressure increase starts.
 
-The liquid pump logs the power of a set-flow stream or a pressure end, as **Calculate pump power** does for a gas, and the power enters the [energy-consumption KPI](performance-metrics.md). It does not heat the liquid: the outlet temperature is the inlet temperature (version 1 has no viscous heating). The polytropic constant and the energy model are not used.
+| End | $P_\text{in}$ | $P_\text{out}$ |
+|---|---|---|
+| Inlet (the pump feeds the bed) | the **Suction Pressure** (`endpoint[N].pump.suction_pressure`, default 1e5 Pa) | the bed-end face pressure |
+| Outlet (the pump draws from the bed) | the bed-end face pressure | the **Discharge Pressure** (`endpoint[N].pump.discharge_pressure`, default 1e5 Pa) |
 
-A liquid deck refuses a compressor or a vacuum pump, and a gas deck refuses a liquid pump. A *Pump* stream, whose flow follows from a set power, stays refused on a liquid deck: the flow of a fixed power is $\eta W / \Delta p$, which has no limit as the pressure rise goes to zero.
+The suction temperature is the same as for the power of a gas pump in the table above.
+
+The liquid pump logs the power of a set-flow stream or a pressure end, as **Calculate pump power** does for a gas. The [energy-consumption KPI](performance-metrics.md) uses this power. The pump does not heat the liquid: the outlet temperature is the inlet temperature (version 1 has no viscous heating). The liquid pump does not use the polytropic constant or the energy model.
+
+A liquid deck refuses a compressor and a vacuum pump. A gas deck refuses a liquid pump. A liquid deck also refuses a Pump stream, which sets its flow from a power. The flow of a fixed power is $\eta W / \Delta p$. This flow has no limit as the pressure increase goes to zero.
 
 ```python
 import skarstrom as sk
@@ -380,16 +527,15 @@ print(kinds["pump"], kinds["valve_law"])
 
 ### Ultimate pressure of a vacuum pump
 
-!!! note "New in 0.9"
-    `endpoint[N].pump.ultimate_pressure`.
-
-A real vacuum pump cannot pull below its **ultimate (blank-off) pressure** $p_{ult}$. A *Pump* device on an outlet (a vacuum pump stream) takes one as `endpoint[N].pump.ultimate_pressure` [Pa] (alias `step[<step>].<end>[<stream>].pump.ultimate_pressure`). The flow that the power gives is multiplied by the effective-speed factor of a rotary pump,
+A real vacuum pump cannot pull below its **ultimate (blank-off) pressure** $p_{ult}$. A Pump stream on an outlet (a vacuum pump stream) takes it as `endpoint[N].pump.ultimate_pressure` [Pa] (alias `step[<step>].<end>[<stream>].pump.ultimate_pressure`, registry bounds 0 to 5e4 Pa). The engine multiplies the flow of the power by the effective-speed factor of a rotary pump (`UltimatePressureFactor`):
 
 $$
 f = 1 - \frac{p_{ult}}{P_1},
 $$
 
-with $P_1$ the bed-end (suction) pressure. Within 2 % of the ultimate pressure ($f < 0.02$) the factor is rounded to $2u^2/d - u^3/d^2$ ($u = 1 - p_{ult}/P_1$, $d = 0.02$), so it falls to zero with a zero slope: the residual stays smooth for the integrator. At and below $p_{ult}$ the pump delivers no gas, so the bed pressure approaches $p_{ult}$ from above and is held there. The shaft power is unchanged (the pump keeps running at blank-off), so the energy KPIs still count it. The default, 0, turns the factor off, and a deck saved before 0.9 loads with it off. An inlet (compressor) stream has no ultimate pressure.
+with $P_1$ the bed-end (suction) pressure. Near the ultimate pressure ($u = 1 - p_{ult}/P_1 < d$, $d = 0.02$), the engine rounds the factor to $2u^2/d - u^3/d^2$. Thus it falls to zero with a zero slope, and the residual stays smooth for the integrator. At and below $p_{ult}$ the pump moves no gas. Thus the bed pressure approaches $p_{ult}$ from above and stays there. The shaft power does not change (the pump continues to run at blank-off), so the energy KPIs still count it.
+
+The default, 0, sets the factor off. A deck saved before 0.9 loads with the factor off. The engine refuses a negative value. An inlet (compressor) stream has no ultimate pressure.
 
 ```python
 import skarstrom as sk
@@ -405,29 +551,28 @@ end = next(r for r in sim.step_end_pressures() if r.step_name == "Evacuation")
 print(end.bottom)   # >= 1e4 Pa
 ```
 
-To bound the pressure an evacuation ends at in a study or an optimisation, use the [step-end pressure](performance-metrics.md#step-end-pressures) outputs.
+To set a limit on the pressure at the end of an evacuation in a study or an optimisation, use the [step-end pressure](performance-metrics.md#step-end-pressures) outputs.
 
 ### Pumping speed of a vacuum pump
 
-!!! note "New in 0.19"
-    `endpoint[N].pump.speed`.
+A fixed shaft power drives a flow $\propto W / (P_1\thinspace x)$ that has no limit as the pressure ratio goes to 1. A vacuum pump can open on a bed at approximately its discharge pressure. It then draws the capped flow of the head factor floor $g(x)$ for the first instants. An example is the start of a blowdown from 1 bar. On a 0.3 m column, this flow is several hundred times the usual flow of the step. The approach to fluidisation can then be more than 30. A real positive-displacement vacuum pump cannot do this. Its **pumping speed** $S$ limits the flow. $S$ is the volume that the pump moves per second at the suction state, the value on a vendor datasheet.
 
-A fixed shaft power drives a flow $\propto W / (P_1\thinspace x)$ that has no limit as the pressure ratio goes to 1. A vacuum pump opened on a bed at about its discharge pressure (the start of a blowdown from 1 bar) therefore draws the capped flow of the regularised head factor $g(x)$ for the first instants: on a 0.3 m column this is several hundred times the step's typical flow, and the approach to fluidisation can exceed 30. A real positive-displacement vacuum pump cannot do this: its **pumping speed** $S$ (the volume it displaces per second at the suction state, the value on a vendor datasheet) limits the flow.
-
-A *Pump* stream on an outlet (a vacuum pump stream) takes the speed as `endpoint[N].pump.speed` [m³/s] (alias `step[<step>].<end>[<stream>].pump.speed`). The suction volumetric flow is then the smaller of the power-driven flow $Q_W$ (the work equation above) and the speed,
+A Pump stream on an outlet (a vacuum pump stream) takes the speed as `endpoint[N].pump.speed` [m³/s] (alias `step[<step>].<end>[<stream>].pump.speed`, registry bounds 0 to 1 m³/s). The suction volumetric flow is the smaller of the flow $Q_W$ that the power drives (the work equation above) and the speed:
 
 $$
-Q_1 = \min(Q_W,\ S), \qquad \dot n = \frac{Q_1\thinspace P_1}{R\thinspace T_1}\thinspace f,
+Q_1 = \min(Q_W,\ S), \qquad \dot n = Q_1\thinspace C_f(P_1, T_1)\thinspace f,
 $$
 
-with $f$ the [ultimate-pressure](#ultimate-pressure-of-a-vacuum-pump) factor. Where $Q_W$ and $S$ are within $d = 0.02\thinspace S$ of each other, the minimum is rounded to $(Q_W + S)/2 - (Q_W - S)^2/(4d) - d/4$, so the residual stays smooth for the integrator. The logged shaft power is the power for the delivered flow: $W\thinspace Q_1 / Q_W$. It is $W$ while the power limits the flow, and less while the speed limits it (near zero while the bed end is at or above the discharge pressure, where the pump moves gas without compressing it). The energy KPIs count this power.
+$C_f(P_1, T_1)$ is the gas concentration at the bed-end face: $P_1/(R T_1)$ for an ideal gas. $f$ is the [ultimate-pressure](#ultimate-pressure-of-a-vacuum-pump) factor. Where $Q_W$ and $S$ are within $d = 0.02\thinspace S$ of each other, the engine rounds the minimum to $(Q_W + S)/2 - (Q_W - S)^2/(4d) - d/4$ (`SpeedLimitedFlow`). Thus the residual stays smooth for the integrator.
+
+The logged shaft power is the power for the flow that the pump moves: $W\thinspace Q_1 / Q_W$. It is $W$ while the power limits the flow. It is less while the speed limits the flow. It is near zero while the bed end is at or above the discharge pressure, where the pump moves gas without compression. The energy KPIs count this power.
 
 Two uses:
 
-- **A power-limited pump with a speed limit.** Give the motor power and the pump's speed. The pump runs at its speed near the atmosphere, and at its power at low suction pressure.
-- **A speed-driven pump.** Give the speed and a power far above what the pump uses (for example 10 times). The flow is then $S\thinspace P_1 / (R T_1)$ at every pressure, and the power follows from the flow. Unlike a power that unloads at the discharge pressure, $W_{max}(1 - P/p_{atm})$, this pump also starts when the bed end is above the discharge pressure.
+- **A pump with a power limit and a speed limit.** Give the motor power and the speed of the pump. The pump runs at its speed near the atmospheric pressure, and at its power at low suction pressure.
+- **A pump that its speed drives.** Give the speed and a power much larger than the pump uses (for example 10 times). The flow is then $S\thinspace P_1 / (R T_1)$ at all pressures, and the power follows from the flow. A power that unloads at the discharge pressure, $W_{max}(1 - P/p_{atm})$, does not start when the bed end is above the discharge pressure. This pump also starts then.
 
-The default, 0, turns the speed off (the flow follows the power alone), and a deck saved before 0.19 loads with it off. An inlet (compressor) stream has no speed.
+The default, 0, sets the speed off: the flow follows the power only. A deck saved before 0.19 loads with the speed off. The engine refuses a negative value. An inlet (compressor) stream has no speed.
 
 ```python
 import skarstrom as sk
@@ -446,14 +591,28 @@ print(abs(flow.values).max())   # mol/s, at most S P1 / (R T1)
 
 ## Drawing gas from another step (buffer tank)
 
-An inlet can be fed from the gas *produced by another step* instead of from values you type in. Tick **Use buffer tank from another step** under **Inlet Source**, choose the source step and endpoint, and set the percentage of that step's produced moles to draw. This is the basis of averaged [light reflux and recycle](light-reflux-recycle.md), which gives the averaging formulas. Only a *None* stream takes its flow from the tank. A *Valve* or *Pump* stream and a Pressure inlet take only the tank's temperature and composition; their flow still follows the valve law, the pump power or the boundary pressure.
+An inlet can take the gas that *another step produced*, instead of values that you enter. Set **Use buffer tank from another step** under **Inlet Source**. Then select the source step and endpoint, and set the percentage of the moles of that step to draw (`endpoint[N].buffer_tank.percentage`, 0 to 100 %, default 100). In Python, use `inlet.set_buffer_tank(source, percentage=)`. An endpoint with a connection cannot have a buffer tank.
+
+The averaged [light reflux and recycle](light-reflux-recycle.md) use the buffer tank. That page gives the averaging equations. Before the first run of the source step, the inlet uses its own temperature, composition and flow (the first-cycle assumption).
+
+| Inlet | Takes from the tank |
+|---|---|
+| Set-flow stream | the flow, the temperature and the composition |
+| Valve stream, Pump stream or Pressure inlet | the temperature and the composition only. The flow follows the valve law, the pump power or the boundary pressure. |
 
 ### Pressure cap on a buffer-tank inlet
 
 !!! note "New in 0.22"
     `endpoint[N].buffer_tank.max_pressure` and the `max_pressure` argument of `set_buffer_tank`.
 
-A *None* stream that draws from a buffer tank delivers the tank's flow whatever the bed pressure. Set `max_pressure` (Pa; 0 = no cap) to stop the inflow at a bed-end pressure. The tank's flow is delivered until the bed-end face pressure reaches the cap. Then the face is held at the cap and the inflow drops to what the bed takes at that pressure. The closure is the smooth weight of a [connected replay with a cap](connecting-beds.md#limiting-a-replayed-inflow): 1 below the cap minus a band, 0 at the cap, with a band of 0.1 % of the cap (at least 10 Pa). The gas that is not delivered stays in the tank. The cap also holds the first-cycle assumption, before the source step has run. Valve and pump streams refuse the cap.
+A set-flow stream that draws from a buffer tank supplies the tank flow at all bed pressures. Set `max_pressure` (Pa, 0 = no cap, registry bounds 0 to 1e7 Pa) to stop the inflow at a bed-end pressure:
+
+1. The stream supplies the tank flow until the bed-end face pressure reaches the cap.
+2. The face then stays at the cap. The inflow decreases to the flow that the bed takes at that pressure.
+
+The closure is the smooth weight `InflowPressureCapWeight` of a [connected replay with a cap](connecting-beds.md#limiting-a-replayed-inflow). The weight is 1 below the cap minus a band and 0 at the cap. Between the two it is the C1 step $x^2(3 - 2x)$ with $x = (p_{max} - P_f)/\text{band}$. The band is 0.1 % of the cap, and at least 10 Pa. The gas that the stream does not supply stays in the tank. The cap also applies to the first-cycle assumption, before the first run of the source step.
+
+Valve and Pump streams refuse the cap. The registry does not list the cap for a Pressure inlet, and a Pressure inlet does not use it. The engine refuses a negative or non-finite cap.
 
 ```python
 import skarstrom as sk
@@ -472,4 +631,4 @@ print(inlet.buffer_tank.max_pressure)   # Pa
 
 ---
 
-Next, learn how to couple two beds together in [Connecting Beds](connecting-beds.md).
+Next, read how to couple two beds in [Connecting Beds](connecting-beds.md).
