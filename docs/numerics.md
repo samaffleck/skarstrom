@@ -1,36 +1,61 @@
 ## Numerics
 
-This page describes how the solver turns the [governing equations](equations.md) into numbers: the spatial discretisation, the time integrator and its settings, how the Jacobian is built, and how cyclic steady state is detected and accelerated. Everything here is taken from the code: `core/src/equations/adsorbent_equations.cpp` (residuals), `core/src/equations/equation.cpp` (unknowns and layout), `core/src/solver/coupled_solver.cpp` and `core/include/adsim/solver/ida_settings.h` (integration), `core/src/solver/jacobian.cpp` (Jacobian) and `core/src/solver/cyclic_steady_state.cpp` (CSS).
+This page tells how the solver gets numbers from the [governing equations](equations.md). It covers the spatial discretisation, the time integrator and its settings, the Jacobian, and the detection and acceleration of cyclic steady state (CSS). Read [Governing Equations](equations.md) first. [Running the Solver](solver-settings.md) gives the settings that you can change and how to troubleshoot a run. The source files are:
+
+| Item | Source |
+|---|---|
+| Residuals | `core/src/equations/adsorbent_equations.cpp` |
+| Unknowns, layout and absolute tolerances | `core/src/equations/equation.cpp` (`Equations::Initialise`), `core/include/adsim/equations/equation.h` |
+| Integrator settings and their defaults | `core/include/adsim/solver/ida_settings.h` (`IDASettings`) |
+| Time integration, retries, band size | `core/src/solver/coupled_solver.cpp` (`CoupledSolver`, `SolverData`) |
+| Jacobian | `core/src/solver/jacobian.cpp`, `core/include/adsim/solver/jacobian.h` |
+| CSS test and acceleration | `core/src/solver/cyclic_steady_state.cpp`, `core/include/adsim/solver/cyclic_steady_state.h` |
+| Compiled model of a run | `core/include/adsim/solver/model.h` (`Model::Compile`) |
+
+A run does not solve the deck that you give it. `Model::Compile` copies the deck, evaluates its expressions and prepares the copy. The solver integrates that copy. Thus a run does not write the deck.
 
 ---
 
 ### Spatial discretisation: cell-centred finite volumes
 
-The column is divided into cells along its axis. Each layer contributes its **Number of cells** of equal width $\Delta z = L/N$; optional bottom and top [void regions](getting-started.md) add one lumped cell each; and one **ghost cell** at each end carries the boundary condition. Layers of different cell widths can sit next to each other.
+The engine divides the column into cells along its axis:
 
-The cell-centred unknowns, in every cell, are:
+- Each layer has its **Number of cells** (`layer[ID].cells`), each of equal width $\Delta z = L/N$.
+- An optional bottom or top [void region](getting-started.md) adds one lumped cell.
+- One **ghost cell** at each end holds the boundary condition.
+- Layers with different cell widths can be adjacent.
 
-| Unknown | Residual it carries |
-|---|---|
-| total concentration $C$ | ideal gas law, $C - P/(RT) = 0$ ([Equation of State](equation-of-state.md)) |
-| pressure $P$ | overall mass balance ([Mass Balance](mass-balance.md)) |
-| gas temperature $T$ | bed energy balance ([Energy Balance](energy-balance.md)) |
-| solid temperature $T_s$ | solid energy balance in LTNE; $T_s = T$ in LTE |
-| wall temperature $T_w$ | [wall energy balance](wall-energy-balance.md) |
-| mole fraction $y_i$ of every component | component mass balance |
-| adsorbed concentration $q_{i,k}$ of every component on every adsorbent $k$ | the [kinetic rate model](kinetic-models.md), only in the cells of layers that contain adsorbent $k$ |
+The cell-centred unknowns are in the table below. `Equations::Initialise` registers them, in this order, cell by cell.
 
-In an [isothermal run](energy-balance.md#isothermal-mode) the three temperatures are removed from the unknowns, and void cells carry no solid temperature or loadings.
+| Unknown | Residual | Present when | Absolute tolerance |
+|---|---|---|---|
+| total concentration $C$ | the cubic equation of state, $(P^{EOS} - P)/(RT) = 0$ ([below](#real-gas-pressure-explicit-residual-and-face-roots)) | a cubic equation of state only. Otherwise $C$ is not an unknown: the engine calculates it from $P$ and $T$ (`IDASettings::derived_concentration_`, on by default) | 10⁻⁸ mol m⁻³ |
+| pressure $P$ | overall mass balance ([Mass Balance](mass-balance.md)) | always | 10⁻⁶ Pa |
+| gas temperature $T$ | bed energy balance ([Energy Balance](energy-balance.md)) | non-isothermal runs | 10⁻⁴ K |
+| solid temperature $T_s$ | solid energy balance | LTNE only. In LTE, $T_s$ is a copy of $T$, not an unknown (`IDASettings::alias_lte_solid_temperature_`, on by default) | 10⁻⁴ K |
+| wall temperature $T_w$ | [wall energy balance](wall-energy-balance.md) | non-isothermal runs | 10⁻⁴ K |
+| face velocity $u$ | momentum balance ([below](#momentum-darcy-and-ergun-as-face-residuals)) | always (one per face) | 10⁻⁶ m s⁻¹ |
+| mole fraction $y_i$ of each component | component mass balance | always | 10⁻⁸ |
+| loading $q_{i,k}$ of each component on each adsorbent $k$ | the [kinetic rate model](kinetic-models.md) | the cells of the layers that contain adsorbent $k$; not for an inert pair | 10⁻⁸ mol kg⁻¹ |
+| slow-site loading of a dual-rate LDF component | the slow-site rate | a fast-site fraction below 1 | 10⁻⁸ mol kg⁻¹ |
+| wall liquid film $L_w$ | [film balance](mass-balance.md#condensation-on-the-wall) | wall condensation on | 10⁻⁶ mol m⁻² |
+| liquid hold-up $L$ on the solid | [hold-up balance](mass-balance.md#condensation-on-the-solid-liquid-hold-up) | hold-up condensation on; packed cells only | 10⁻⁶ mol m⁻³ |
 
-**Where results are reported.** A ghost-cell value is not a value anywhere in the bed (an inlet temperature ghost holds $2T_{in} - T_1$, so that the face between it and the first cell sits at $T_{in}$), so the results never report one. Axial profiles of cell quantities are given at the cell centres, and of face quantities (velocity, flow rates) at the faces. The bed ends report the physical boundary value: the composition, temperature and pressure an inlet imposes, or the bed-end face value at an outlet, which is what the boundary-stream logs record ([Results](python.md#results), `adsim/solver/bed_series.h`).
+In an [isothermal run](energy-balance.md#isothermal-mode), the engine removes the three temperatures from the unknowns. Void cells have no solid temperature and no loadings.
 
-**Staggered face velocities.** The superficial velocity $u$ is not stored at cell centres but on the **faces** between neighbouring cells, including the faces between the ghost cells and the bed. Each face carries the momentum balance as its residual, so the flux through every face is computed from the pressures on its two sides without interpolation. The finite-volume balances then use these face velocities directly: for example the convective term of the component balance in cell $n$ is the difference of the face fluxes
+**Where the results are.** A ghost-cell value is not a value at a location in the bed. For example, the temperature ghost of an inlet holds $2T_{in} - T_1$, so that the face between it and the first cell is at $T_{in}$. Thus the results never give a ghost value.
+
+- The axial profiles of cell quantities are at the cell centres.
+- The axial profiles of face quantities (velocity, flow rates) are at the faces.
+- The bed ends give the physical boundary value. At an inlet, this is the composition, temperature and pressure that the inlet sets. At an outlet, it is the bed-end face value. The boundary-stream logs record the same values ([Results](python.md#results), `adsim/solver/bed_series.h`).
+
+**Staggered face velocities.** The superficial velocity $u$ is not at the cell centres. It is on the **faces** between adjacent cells, and on the faces between the ghost cells and the bed. Each face has the momentum balance as its residual. Thus the flux through each face comes from the pressures on its two sides, without interpolation. The finite-volume balances use these face velocities directly. For example, the convective term of the component balance in cell $n$ is the difference of the face fluxes
 
 $$
 F_{n+1/2} - F_{n-1/2},\qquad F_{n+1/2} = \frac{T_n}{P_n}\thinspace \frac{y_{i,n+1/2}\thinspace P_{n+1/2}\thinspace u_{n+1/2}}{T_{n+1/2}}
 $$
 
-with $P$ and $T$ at a face taken as the mean of the two cells. This staggering avoids the checkerboard pressure modes a collocated grid can develop, and makes the scheme conservative: what leaves one cell through a face enters its neighbour.
+$P$ and $T$ at a face are the means of the two cells. For a cubic equation of state, the face flux uses the face concentration $C_f$ in place of $P_f/(RT_f)$ ([below](#real-gas-pressure-explicit-residual-and-face-roots)). The staggered grid prevents the checkerboard pressure modes of a collocated grid. It also makes the scheme conservative: the quantity that leaves one cell through a face goes into the adjacent cell.
 
 **Dispersion and conduction** fluxes are central differences, one flux per face. Through the face between cells $n$ and $n+1$ the flux of a quantity $\phi$ with transport coefficient $k$ is
 
@@ -52,17 +77,25 @@ with $\bar y_{i,f}$ the mean of the two cells' mole fractions. The normalisation
 
 ### Momentum: Darcy and Ergun as face residuals
 
-For a face between cells $n$ and $n+1$ the two half-cells act in series, each with its own viscous resistance $\mu\thinspace \Delta z/2K$ and, for Ergun, inertial resistance $\beta\rho\thinspace \Delta z/2$. Darcy faces (Kozeny–Carman or Blake–Kozeny, no inertial term) use the explicit residual $u - \Delta P / A = 0$. **Ergun faces are solved implicitly**: instead of imposing the root of the quadratic $\Delta P = A u + B\lvert u\rvert u$, which behaves like a square root near zero flow, each face carries the residual
+For a face between cells $n$ and $n+1$, the two half cells act in series. Each half cell has its own viscous resistance $\mu\thinspace \Delta z/2K$ and, for Ergun, inertial resistance $\beta\rho\thinspace \Delta z/2$. The residual of each face (`UpdateVelocity`):
+
+- **Darcy faces** (Kozeny–Carman or Blake–Kozeny, no inertial term) use the explicit residual $u - \Delta P / A = 0$.
+- **Ergun faces in the bed are implicit.** The root of the quadratic $\Delta P = A u + B\lvert u\rvert u$ changes as a square root near zero flow. Thus the face does not use the root. It uses the residual below.
 
 $$
 r_u = u - \frac{\Delta P - B\thinspace \lvert u\rvert\thinspace u}{A} = 0
 $$
 
-which is smooth through flow reversal, linear in the pressures and has a slope of at least 1 in $u$. Its solution is exactly the Ergun root. The boundary face of a **pressure** or **closed** boundary condition, which fixes that face's pressure drop, instead imposes the explicit Ergun root of the boundary pressure drop: when a step switch makes that face's velocity jump, the implicit residual's slope in $u$ changes by an order of magnitude and IDA's corrector (whose Jacobian predates the jump) fails to converge, while the explicit root is linear in $u$ and depends only on the first-cell pressure, which is continuous across the switch. Flow boundaries, which fix the face velocity, keep the implicit residual. With this split Ergun decks cross step switches as cleanly as Darcy ones. The [Momentum Balance](momentum-balance.md) page gives the details, including void regions and flow boundaries.
+The residual is smooth through flow reversal and linear in the pressures. Its slope in $u$ is 1 or more. Its solution is exactly the Ergun root. Two boundary faces of an Ergun layer are different:
+
+- **The boundary face of a pressure or closed boundary condition** (Ergun) uses the explicit Ergun root of the boundary pressure drop. At a step switch, the velocity of that face can jump. The slope of the implicit residual then changes by an order of magnitude, and the IDA corrector (whose Jacobian is from before the jump) does not converge. The explicit root is linear in $u$, and it depends only on the pressure of the first cell, which is continuous across the switch.
+- **The boundary face of a flow boundary** (Ergun) solves the scalar face problem for $u^\*$ in the residual, with a bracketed root find (Brent's method, `boundary_conditions.cpp`). It imposes $r_u = u - u^\*$ and $r_P = P_{ghost} - P_{ghost}(u^\*)$. The Jacobian block of the two unknowns is the identity.
+
+With these residuals, Ergun decks go across step switches as well as Darcy decks. The [Momentum Balance](momentum-balance.md) page gives the details, which include void regions and flow boundaries.
 
 ### Advection schemes
 
-The mole fraction at a face, $y_{i,n+1/2}$, has to be reconstructed from the cell values. Three schemes are implemented; they change only this face value, never the conserved cell values, so total species mass is conserved whichever is used:
+The engine must reconstruct the mole fraction at a face, $y_{i,n+1/2}$, from the cell values. It has four schemes (`settings.advection_scheme`). A scheme changes only this face value. It does not change the conserved cell values. Thus each scheme conserves the total mass of each species.
 
 - **Upwind** (`AdvectionScheme::Upwind`): the face takes the value of the upstream cell. First order, monotone and robust; it smears sharp fronts over a few cells, so it needs many cells (below). It was the default up to engine 0.4, and a deck saved before the setting existed (`Solver_Settings` version 1) still runs with it.
 - **WENO** (`AdvectionScheme::WENO`, the default): the third-order WENO scheme of Jiang and Shu (two stencils, $k = 2$) used by Haghpanah et al. (2013) and Yancy-Caballero et al. (2020). For flow in the $+z$ direction it blends the central interpolation $\tfrac12(y_n+y_{n+1})$ and the upwind extrapolation $\tfrac32 y_n - \tfrac12 y_{n-1}$ with linear weights 2/3 and 1/3, $y_{n+1/2} = \dfrac{\alpha_0\thinspace\tfrac12(y_n+y_{n+1}) + \alpha_1\thinspace(\tfrac32 y_n - \tfrac12 y_{n-1})}{\alpha_0+\alpha_1}$, $\alpha_0 = \dfrac{2/3}{(\beta_0+\varepsilon)^2}$, $\alpha_1 = \dfrac{1/3}{(\beta_1+\varepsilon)^2}$, with smoothness indicators $\beta_0 = (y_{n+1}-y_n)^2$, $\beta_1 = (y_n-y_{n-1})^2$ and $\varepsilon = 10^{-12}$ (the reference codes write $(\Delta y + 10^{-10})^4$, which is the same away from flat profiles). With the linear weights this is the third-order upwind-biased reconstruction $-\tfrac16 y_{n-1} + \tfrac56 y_n + \tfrac13 y_{n+1}$; near a front the weight shifts to the smoother stencil. On a non-uniform grid (layers of different cell size) both candidates are the linear interpolation or extrapolation in $z$, and $\beta$ is the slope times the cell width.
@@ -79,39 +112,50 @@ The mole fraction at a face, $y_{i,n+1/2}$, has to be reconstructed from the cel
 
 **Choosing the scheme and the number of cells.** A grid study of every example deck (each run on 10 to 160 cells per layer, Richardson extrapolation from the three finest grids) found that recovery within 0.1 percentage point of its grid-converged value needs 200-600 or more upwind cells on the cyclic decks (Perez2019 A-E 200 to over 1000, Nguyen2023 170-340, Ward2024 360, Ferre2026 610), but 25-110 WENO cells (Perez2019 23-65, Nguyen2023 40-76, Ward2024 94, Ferre2026 110). A WENO run costs about 1.5 times an upwind run on the same grid (more steps and a wider Jacobian band), so at equal accuracy WENO is 3-10 times cheaper; that is why it is the default. Fronts of a strongly adsorbed component converge on 20-40 cells under every scheme, while the front of a weakly adsorbed one (H<sub>2</sub> or CH<sub>4</sub> in a 1.2 m column) needs 100-190 WENO cells. The example decks use grid-converged counts with WENO: 80 cells for the 0.3 m VSA columns (Perez2019, Nguyen2023, Vysyaraju2024), 100 for Ward2024 and Arora2021 PVSA, 120 for Ferre2026, 160 for Arora2021 PSA (its 7 % net O<sub>2</sub> recovery is very grid-sensitive) and for the Casas2012 and Streb2021 breakthroughs; the short breakthrough columns (Nguyen2022, Ward2022) and the illustrative TSA are converged on their 30-60 cells. Upwind remains the scheme of choice where a first-order reference is wanted (a tanks-in-series model, an analytic solution with the upwind numerical dispersion), and van Leer is slightly more accurate per cell than WENO at the same cost. Three caveats: WENO is not strictly monotone, so cell mole fractions and loadings can undershoot zero (or overshoot one) by up to a few times the absolute tolerance of 10⁻⁸ (−4×10⁻⁸ in a `Perez2019_A` run) where upwind stays at round-off; its smoothness weights use an absolute $\varepsilon$, so they depend on the scale of the profile and two identical components fed in different amounts drift from their feed ratio by about 10⁻⁵ (upwind keeps it to round-off); and sharper fronts make the approach to [cyclic steady state](cyclic-steady-state.md) slower on decks whose CO<sub>2</sub> inventory settles slowly (light-product pressurisation cycles), which a feed-loaded start offsets (the Nguyen2023 decks start from one; the Perez2019 decks start from N₂, as the experiments did, and take up to 1015 cycles). Whatever the scheme, check a result by re-running it on twice the cells.
 
-The scheme is a solver setting stored in the deck (`"Advection_Scheme"` in `Solver_Settings`: 0 = Upwind, 1 = WENO, 2 = van Leer, 3 = WENO with scaled ε) and in the C++ API (`IDASettings::advection_scheme_`). It is also the parameter `settings.advection_scheme` (an integer) in the Python parameter registry.
+The deck stores the scheme as a solver setting (`"Advection_Scheme"` in `Solver_Settings`: 0 = Upwind, 1 = WENO, 2 = van Leer, 3 = WENO with scaled ε). The C++ field is `IDASettings::advection_scheme_`. The registry parameter is `settings.advection_scheme`, with the choices `upwind`, `weno`, `van_leer` and `weno_scaled` (or their numbers).
 
 **Order of accuracy.** The method of manufactured solutions measures the order of the whole discretisation with every term active at once: a smooth, time-dependent solution for $P$, $y$, $u$, $q$ (and $T$) is substituted into the continuous equations, the remainder is added to the residuals as a source through a verification-only hook (`ModelOptions::manufactured_sources`, `adsim/equations/manufactured_sources.h`: not serialised, not reachable from a deck, Python or the web, and with no source set the results are bit-identical), and the discrete solution is compared with the chosen one on 20 to 160 cells ([verification](verification.md#test_manufactured_solutionscpp)). Isothermally, with dispersion, LDF kinetics on a Langmuir isotherm and Darcy flow, every field converges at order 1 with Upwind and order 2 with WENO and van Leer: the central dispersion, pressure and Darcy terms and the cell-centre sampling are second order, so WENO's third-order interior reconstruction shows only on coarse grids (interior error order 2.5 to 2.8 there). The bed-end faces take the upwind value in every scheme, which is first order wherever the profile has a slope at the bed end (as at the outlet of a breakthrough, where it caps the outlet-curve order at 1); with the zero end gradients the Danckwerts conditions impose on a dispersed profile it is second order. With the energy balance on, the temperature converges at the same orders (1 with Upwind; 2.0 to 2.25 with WENO and 1.95 to 2.03 with van Leer on 20 to 160 cells, still 2.0 from 320 to 640 cells), and the other fields keep their isothermal orders. When the face temperature was always the upwind value it converged at first order for every scheme, and on fine grids that error pulled the other fields of WENO and van Leer towards first order too. On a non-uniform grid (two layers whose cells differ in width by a factor of two) the cell fields keep these orders, in the maximum norm too; only the velocity of the interface face, set by a two-point pressure gradient at a face that is not midway between the cell centres, is first order at that one face.
 
 ### Time integration: SUNDIALS IDA
 
-After discretisation the model is a differential-algebraic system $F(t, \mathbf{y}, \dot{\mathbf{y}}) = 0$, integrated with **IDA** from SUNDIALS, a variable-order, variable-step **backward differentiation formula (BDF)** solver. At each step IDA predicts the new state from a polynomial through the previous points, then corrects it with a Newton iteration on the implicit BDF equations.
+After the discretisation, the model is a differential-algebraic system $F(t, \mathbf{y}, \dot{\mathbf{y}}) = 0$. **IDA** from SUNDIALS integrates it. IDA is a variable-order, variable-step **backward differentiation formula (BDF)** solver. At each step, IDA predicts the new state from a polynomial through the previous points. Then it corrects the prediction with a Newton iteration on the implicit BDF equations.
 
-**Settings** (Solver → Solver Settings; `IDASettings`):
+**Settings** (Solver → Solver Settings; `IDASettings`; registry path `settings.<name>`):
 
-| Setting | Default | Meaning |
-|---|---|---|
-| Max BDF order | 5 | highest order IDA may use (1–5) |
-| Relative tolerance | 10⁻⁶ | one scalar for every unknown |
-| Initial step | 10⁻¹⁰ s | first step attempted, and after every restart |
-| Min step | 10⁻¹⁵ s | IDA fails rather than go below it |
-| Max step | 0 = no limit | cap on the internal step size |
-| Max nonlinear iterations / step | 15 | Newton iterations per step attempt |
-| Nonlinear convergence coef | 0.1 | safety factor on the Newton convergence test |
-| Max convergence failures | 200 | Newton failures allowed in one step |
-| Max error-test failures | 40 | local-error failures allowed in one step |
-| Max number of steps | 100 000 | IDA's limit between two output times |
+| Setting | Registry name | Default | Meaning |
+|---|---|---|---|
+| Max BDF order | `max_order` | 5 | highest order IDA can use (1–5) |
+| Relative tolerance | `reltol` | 10⁻⁶ | one scalar for all unknowns |
+| Initial step | `init_step` | 10⁻¹⁰ s | first step that IDA tries, and the first step after each restart |
+| Min step | `min_step` | 10⁻¹⁵ s | IDA fails before it goes below this step |
+| Max step | `max_step` | 0 = no limit | maximum internal step |
+| Max nonlinear iterations / step | `max_nonlin_iters` | 15 | Newton iterations in one step attempt |
+| Nonlinear convergence coef | `nonlin_conv_coef` | 0.1 | safety factor of the Newton convergence test (0 = the SUNDIALS default) |
+| Max convergence failures | `max_conv_fails` | 200 | Newton failures permitted in one step |
+| Max error-test failures | `max_err_test_fails` | 40 | local-error failures permitted in one step |
+| Max number of steps | `max_num_steps` | 100 000 | IDA's limit of internal steps in one call |
+| Max iterations per step | `max_iters_per_step` | 50 000 | one-step calls in one cycle step (0 = no limit) |
 
-**Absolute tolerances** are a vector, one value per kind of unknown, fixed in the code: $10^{-8}$ for the total concentration [mol m⁻³], the mole fractions and the loadings [mol kg⁻¹]; $10^{-6}$ for the pressure [Pa] and the face velocities [m s⁻¹]; $10^{-4}$ K for the three temperatures. IDA accepts a step when the weighted norm of its local error estimate, with weights $1/(\text{rtol}\thinspace \lvert y\rvert + \text{atol})$, is below 1.
+**Absolute tolerances.** The absolute tolerance is a vector with one value for each type of unknown. The code sets the values; they are in the last column of the [unknowns table](#spatial-discretisation-cell-centred-finite-volumes). A liquid deck (`fluid.phase = liquid`) scales the tolerance of each trace component: the mole fraction gets $s\thinspace x_{ref,i}$ and the loading $s\thinspace q^*(x_{ref,i})$. $s$ is `settings.trace_tolerance_factor` (default 10⁻⁴), and $x_{ref,i}$ is the largest inlet or initial mole fraction of the component, limited to $[10^{-30}, 10^{-8}]$ (`Equations::ScaleTraceTolerances`). `fluid.component_abstol[C]` overrides it. IDA accepts a step when the weighted norm of its local error estimate is less than 1. The weights are $1/(\text{rtol}\thinspace \lvert y\rvert + \text{atol})$.
 
-**Differential and algebraic unknowns.** IDA is told which unknowns are algebraic (pressure, the face velocities and every ghost-cell value, which only appear through boundary conditions) and which are differential. This is what `IDACalcIC` needs.
+**Differential and algebraic unknowns.** IDA must know which unknowns are differential and which are algebraic, for `IDACalcIC` and for the error test.
+
+| Unknown | Type |
+|---|---|
+| pressure (ideal gas, liquid) | differential (`IDASettings::pressure_differential_`, on by default) |
+| pressure (cubic equation of state) | algebraic |
+| concentration (cubic equation of state) | differential |
+| face velocities, ghost-cell values | algebraic |
+| solid temperature in LTNE, the other temperatures, mole fractions, loadings, condensate | differential |
+
+With `IDASettings::suppress_alg_` (on by default), IDA leaves the algebraic unknowns out of its local error test. Thus the jumps of the ghost cells and of the face velocities at a step switch do not fail the error test. `derived_concentration_`, `alias_lte_solid_temperature_`, `pressure_differential_` and `suppress_alg_` are transient C++ switches. A deck does not store them.
 
 ### Real gas: pressure-explicit residual and face roots
 
 !!! note "New in 0.21"
     With a cubic equation of state (`fluid.equation_of_state`), new in 0.21.
 
-With a cubic, the gas concentration $C$ is a differential unknown in every cell, and the pressure $P$ is algebraic (the overall balance carries $\dot C/C$, not $\dot P$; see [Mass balance](mass-balance.md#real-gas-cubic-equation-of-state)). The `derived_concentration_` and `pressure_differential_` switches of `IDASettings` do not apply. The residual of the concentration row is
+With a cubic, the gas concentration $C$ is a differential unknown in each cell, and the pressure $P$ is algebraic. The overall balance has $\dot C/C$, not $\dot P$ ([Mass balance](mass-balance.md#real-gas-cubic-equation-of-state)). The `derived_concentration_` and `pressure_differential_` switches of `IDASettings` do not apply. The residual of the concentration row (`UpdateConcentration`) is
 
 $$
 r_C = \frac{P^{EOS}(T, 1/C, \hat y) - P}{R T}
@@ -123,17 +167,38 @@ The face concentration $C_f$ of the fluxes is the vapour root of the cubic at th
 
 The cell quantities of the real gas ($P^{EOS}$, $T\beta$, $c_p^R$, $h^R$, $\bar Z_i$, $\bar h_i^R$) and the face concentrations are computed once per residual evaluation from the unknowns, before the residuals (`UpdateRealGasFields`).
 
-**Consistent initial conditions.** The initial conditions you enter set the differential unknowns but rarely satisfy the algebraic equations (the boundary conditions, the momentum balance, the ideal gas law). Before the first step, `IDACalcIC` in `IDA_YA_YDP_INIT` mode solves for the algebraic unknowns and the time derivatives of the differential ones so that $F = 0$ holds, and the corrected state is what gets logged at $t = 0$. If it fails, the run stops with *Initial condition calculation failed*, which almost always means the initial conditions are far from what the first step imposes (see [Running the Solver](solver-settings.md#troubleshooting-convergence)).
+**Consistent initial conditions.** The initial conditions that you enter set the differential unknowns. They rarely satisfy the algebraic equations (the boundary conditions, the momentum balance, the equation of state). Before the first step, `IDACalcIC` in `IDA_YA_YDP_INIT` mode solves for the algebraic unknowns and the time derivatives of the differential unknowns, so that $F = 0$. The log records this corrected state at $t = 0$. If `IDACalcIC` fails, the run stops with *Initial condition calculation failed*. This almost always means that the initial conditions are far from the conditions of the first step (see [Running the Solver](solver-settings.md#troubleshooting-convergence)).
 
-**Steps of a cycle.** Each cycle step sets IDA's stop time to the end of the step and integrates to it one internal step at a time (`IDA_ONE_STEP`), so a step boundary is never stepped over. The new step's boundary conditions take effect when the step starts. Results are written at up to **200 points per step** (`max_log_points_per_step_`), evenly spaced in time and filled in from IDA's interpolating polynomial, plus the first and last point of every step; the boundary flows that feed the KPIs are logged at every accepted step. Only the last **Max cycles to keep** cycles (default 1) are retained for plotting.
+**Steps of a cycle.** For each cycle step, the solver (`CoupledSolver::IntegrateStep`) does these steps:
 
-**Recovery from failures.** If IDA fails on a recoverable error (corrector or error-test failures, a residual or linear-solver error, too much work), the step is retried up to four times. Each retry restarts IDA from the last accepted point with a fresh history, zeroed algebraic derivatives and a new `IDACalcIC`, which clears the large derivative estimates an abrupt boundary switch can leave in the history. The log reports each retry; after the fourth the run fails with the IDA error and the unknown with the largest local error.
+1. It sets the boundary conditions of the new step.
+2. It restarts IDA with a new history and a new `IDACalcIC` (`SolverData::RestartForNewStep`). Thus the jump of the boundary conditions does not stay in the BDF history. If `IDACalcIC` fails, IDA continues from the end state of the previous step, with zero derivatives for the algebraic unknowns.
+3. It sets the IDA stop time to the end of the step and integrates one internal step at a time (`IDA_ONE_STEP`). Thus IDA never steps over a step boundary.
+4. If the step ends on a pressure (a step end condition), IDA's root finder stops the step when the bed-end pressure reaches the target.
+
+**What the log keeps.**
+
+- The in-memory log records each accepted IDA step. When one IDA step is longer than step time / `settings.max_log_points_per_step` (default 200), the solver adds points from IDA's interpolating polynomial. Thus each step has at least about 200 points. The first and the last point of each step are always in the log.
+- `settings.thin_log` (off by default) keeps about one to two times `max_log_points_per_step` rows per step, plus the transient at the step start ([Running the Solver](solver-settings.md#thinning-the-result-log)).
+- The profile CSV files are decimated to about `max_log_points_per_step` rows per step.
+- The KPIs come from IDAS quadratures of the endpoint flows by default (`kpi_quadrature.h`, [Performance Metrics](performance-metrics.md)). The CSS check and the step integrals use each logged point.
+- The log keeps only the last `settings.max_cycles_to_keep` cycles (default 1) of profiles and series. It always keeps the cycles that the CSS check reads. The KPIs and the CSS record of each cycle are always kept.
+
+**Recovery from failures.** IDA can fail with a recoverable error: error-test failures, corrector (Newton) failures, a repeated residual error, a linear-solver setup or solve error, or too much work. Then the solver tries the step again, up to four times (`kMaxStepRetries`, `SolverData::PrepareStepRetry`):
+
+- Before the first accepted IDA step, it restarts IDA at the same point with half the failed step as the initial step.
+- After an error-test, corrector or residual failure at the minimum step, it restarts IDA from the last accepted point with a new history, zero algebraic derivatives and a new `IDACalcIC` (`RestartFromConsistentIC`). This removes the large derivative estimates that a sudden boundary switch can leave in the history.
+- In the other cases, it continues from IDA's reduced step with a new failure budget.
+
+The log gives each retry. After the fourth retry, the run fails with the IDA error and the unknown with the largest local error. The run-health check STEP_RETRIES counts the rejected attempts of each cycle ([Run Health](run-health.md)).
 
 ### The linear solver and the Jacobian
 
-Each Newton iteration solves a linear system with the iteration matrix $J = \partial F/\partial \mathbf{y} + c_j\thinspace \partial F/\partial \dot{\mathbf{y}}$. The unknowns are ordered **cell by cell** (all unknowns of cell 0, then cell 1, and so on), so every equation couples only to its own cell and its neighbours and $J$ is **banded**. Cross-variable couplings reach one cell either side, so a half-bandwidth of twice the number of unknowns per cell covers the upwind scheme. The WENO and van Leer stencils reach two cells, and their interior face mole fractions are rescaled over the components, so a mole fraction there reads every mole fraction two cells away; for these schemes the half-bandwidth is twice the number of unknowns per cell plus the number of components minus one. SUNDIALS' **banded direct LU solver** (`SUNLinSol_Band`) factorises it.
+Each Newton iteration solves a linear system with the iteration matrix $J = \partial F/\partial \mathbf{y} + c_j\thinspace \partial F/\partial \dot{\mathbf{y}}$. The order of the unknowns is **cell by cell**: all the unknowns of cell 0, then cell 1, and so on. Each equation couples only to its own cell and to its neighbours. Thus $J$ is **banded**. SUNDIALS' **banded direct LU solver** (`SUNLinSol_Band`) factorises it.
 
-The Jacobian itself is approximated by difference quotients: perturb a group of unknowns, re-evaluate the residuals, and read off the columns. How the groups are chosen is the **Jacobian mode** (`JacobianMode`, a solver implementation detail that is not saved in decks; the `bench_solver` tool selects it with `--jacobian ida|band|coloured`):
+**Band width.** The full reach of the couplings (`BandReach`) is $2\,n_{eq}$ on each side, with $n_{eq}$ the number of unknowns per cell. With WENO, van Leer or WENOScaled and more than one component, it is $2\,n_{eq} + n_c - 1$, because the face rescaling couples each mole fraction to all mole fractions two cells away. By default (`IDASettings::band_from_probe_`), the solver sizes the matrix from the reach that a difference-quotient probe measures at the initial state (`BandedJacobian::ProbeBandwidth`). This is about 45 % less LU work, and the results are the same. The band audits of the coloured Jacobian (below) continue to scan the full reach. If an audit finds a coupling outside the matrix band, the solver rebuilds the linear solver with the full reach and continues from the current point (`SolverData::WidenBand`).
+
+The engine calculates the Jacobian with difference quotients. It perturbs a group of unknowns, evaluates the residuals again and reads the columns. The **Jacobian mode** (`JacobianMode`, `IDASettings::jacobian_mode_`) sets how the engine selects the groups. The deck does not store it. The `bench_solver` tool selects it with `--jacobian ida|band|coloured`.
 
 | Mode | What it does |
 |---|---|
@@ -178,17 +243,45 @@ The centred Jacobian changes the Newton convergence failures by −5.6 % to +2.3
 
 ### Cyclic steady state: detection and acceleration
 
-After the last step of every cycle the solver applies the deck's [cyclic steady state](cyclic-steady-state.md) rule (`CyclicSteadyState::CheckCSS`); if it holds, the run stops and the status becomes *Cyclic steady state reached at cycle n*. Each method has a single-cycle test (below), and the rule holds when that test has passed on **Consecutive cycles** cycles in a row (default 3) and at least **Minimum cycles** cycles have run. The check reads only the equation log, so the logs keep at least the cycles it needs.
+After the last step of each cycle, the solver applies the [cyclic steady state](cyclic-steady-state.md) rule of the deck (`CyclicSteadyState::CheckCSS`). If the rule is true, the run stops and the status becomes *Cyclic steady state reached at cycle n*. Each method has a single-cycle test (below). The rule is true when:
+
+- the test passed on `css.consecutive_cycles` cycles in a row (default 3; a value below 1 counts as 1), and
+- at least `css.min_cycles` cycles have run (default 5).
+
+The check reads only the equation log. Thus the log keeps at least the cycles that the check needs.
+
+| Parameter | Default | Used by |
+|---|---|---|
+| `css.method` | `end_of_cycle_state` | choices `none`, `molar_profile`, `mass_balance_total`, `mass_balance_component`, `end_of_cycle_state` |
+| `css.state_tolerance` | 2×10⁻⁵ | End-of-cycle state; the step durations of Molar Profile |
+| `css.molar_absolute_tolerance`, `css.molar_relative_tolerance` | 10⁻⁴, 10⁻⁴ | Molar Profile |
+| `css.mass_balance_tolerance` | 0.005 | the two Mass Balance methods |
+| `settings.acceleration_method` | `none` | choices `none`, `aitken`, `anderson`, `newton_krylov` |
+
+The three deprecated methods stay so that old decks run as before. A run with a deprecated method logs a warning at the start.
 
 | Method | Single-cycle test |
 |---|---|
 | None | never; the run does every cycle |
 | End-of-cycle state (default) | $\Delta_{\text{state}} \le \varepsilon_{\text{state}}$, and inside the window no cycle whose $\Delta_{\text{state}}$ rose on the cycle before it |
 | Molar Profile (deprecated) | $\lVert \mathbf{C}^{\text{curr}} - \mathbf{C}^{\text{prev}}\rVert_2 \le \varepsilon_{abs} + \varepsilon_{rel}\lVert \mathbf{C}^{\text{curr}}\rVert_2$, where $\mathbf{C}$ is the total-concentration profile over all cells at the end of the **first step** of the current and the previous cycle |
-| Mass Balance (Total) (deprecated) | $\lvert n_{in} - n_{out}\rvert / n_{in} \le \varepsilon_{mb}$ over the whole cycle, summing every face of every step by the sign of its net flow |
+| Mass Balance (Total) (deprecated) | $\lvert n_{in} + G - n_{out}\rvert / n_{in} \le \varepsilon_{mb}$ over the whole cycle, with each face of each step counted by the sign of its net flow and $G$ the moles that reactions make in the bed (0 without reactions) |
 | Mass Balance (Per-Component) (deprecated) | the balance for each component that is fed, taking the worst |
 
-$\Delta_{\text{state}}$ (`CyclicSteadyState::EndOfCycleStateChange`) compares the last logged row of the cycle's last step with the previous cycle's: the largest of $\operatorname{RMS}(x^{c} - x^{c-1}) / s$ over the adsorbed loading of each component ($s$ the RMS total loading, at least the solver's absolute tolerance on loadings, 10⁻⁸ mol/kg, so the round-off loadings of an inert packing read as zero change), the mole fractions ($s = 1$) and the fluid, solid and wall temperatures ($s$ their RMS). Every method records $\Delta_{\text{state}}$ and the per-component balance as diagnostics. The boundary flux in the balance is reconstructed from the logged face values and integrated over the logged points, so the balance carries a small systematic error of its own; the state test does not, and it does not cross zero the way the balance does on its way to CSS. The [Cyclic Steady State](cyclic-steady-state.md#state-test) page gives the reasoning and the measured stopping cycles.
+$\Delta_{\text{state}}$ (`CyclicSteadyState::EndOfCycleStateChange`) compares the last logged row of the last step of the cycle with that of the previous cycle. It is the largest value of $\operatorname{RMS}(x^{c} - x^{c-1}) / s$ over these fields:
+
+| Field | Scale $s$ |
+|---|---|
+| the loading of each component, and the slow-site loading of a dual-rate component | the RMS total loading, at least 10⁻⁸ mol/kg (the absolute tolerance of the loadings). Thus the round-off loadings of an inert packing give zero change |
+| the mole fraction of each component | 1 |
+| the fluid, solid and wall temperatures | their own RMS |
+| the wall liquid film | its RMS, at least 10⁻⁶ mol/m² |
+| the liquid hold-up | its RMS, at least 10⁻⁶ mol/m³ |
+| the step durations, for a deck with a step that ends on a pressure | the relative change of each duration (`StepDurationChange`) |
+
+A liquid deck scales each trace component by its reference mole fraction and loading. A cycle whose $\Delta_{\text{state}}$ is more than 1.5 times that of the cycle before it, and more than $\max(10^{-6}, 0.25\,\varepsilon_{\text{state}})$, does not pass inside the window (`StateChangeRising`).
+
+Each method records $\Delta_{\text{state}}$ and the per-component balance as diagnostics. The balance calculates the boundary flux from the logged face values and integrates it over the logged points. Thus the balance has a small systematic error of its own. The state test does not have this error, and it does not cross zero as the balance does on its way to CSS. The [Cyclic Steady State](cyclic-steady-state.md#state-test) page gives the reasons and the measured stop cycles.
 
 **Aitken (Graves–Morris) acceleration.** The approach to CSS is often a slow geometric decay: each cycle closes a fixed fraction of the remaining gap. With **CSS acceleration method** set to *Aitken (Graves-Morris)*, the solver extrapolates the end-of-cycle state towards the fixed point (`CSSAccelerator::Accelerate`):
 
@@ -265,7 +358,7 @@ What the study shows:
 - **The grid each deck needs.** For recovery within 0.1 points: `Perez2019_A` about 200 cells with upwind or 35 to 50 with WENO / van Leer; `Ward2024` about 360 with upwind or 70 to 95 with the higher-order schemes; `Illustrative_TSA_13X` 50 with upwind, 15 to 20 with WENO / van Leer. For a design study comparing small differences between runs, a higher-order scheme on 40 to 80 cells is far cheaper than upwind on several hundred. Every example deck has since been studied the same way; they now run WENO on the counts listed under [Advection schemes](#advection-schemes) (`Perez2019_A` 80, `Ward2024` 100, `Illustrative_TSA_13X` 30). For a deck of your own, run the script before relying on a KPI to a fraction of a point.
 - On the TSA deck the higher-order schemes are converged to about 10⁻⁵ by 80 cells, which is the level of the integrator and CSS tolerances of the study: their 80-to-160 differences are noise, so $p$ there is not meaningful (van Leer's is reported as oscillatory).
 
-**Integrator tolerance.** IDA's error-per-step control gives a global error proportional to $\text{reltol}^{k/(k+1)}$ for BDF order $k$, a slope between 0.5 and 1 on a log-log plot: measured 0.68 on a breakthrough and 0.77 for the bed state of a cycle. Once $\text{reltol}\thinspace\lvert y\rvert$ falls below the absolute tolerance, the error stops falling and stays at about the absolute tolerance (10⁻⁸ for mole fractions and loadings). The KPIs converge more slowly (slope 0.42 for the recovery of the test cycle), because they integrate the logged boundary flows by the trapezoid rule and the flow transient after a step opens a pressure boundary lasts only the pressure diffusion time of one cell (about $\mu\thinspace\varepsilon_b\thinspace\Delta z^2/(K P) \approx 2\times10^{-5}$ s), which only IDA's own steps resolve. At the default reltol of 10⁻⁶ the recovery error of the test cycle (with upwind) is 6×10⁻⁵, a quarter of the change from 20 to 40 cells; tighten reltol only when comparing runs that differ by less than that. With the default WENO scheme the grid error is much smaller (a 20 to 40 cell change of 1.8×10⁻⁵ on the same cycle), so there the reltol error, about 5×10⁻⁵, is the larger of the two; both are far below the 0.1-point level to which the example decks are grid-converged.
+**Integrator tolerance.** IDA's error-per-step control gives a global error proportional to $\text{reltol}^{k/(k+1)}$ for BDF order $k$, a slope between 0.5 and 1 on a log-log plot: measured 0.68 on a breakthrough and 0.77 for the bed state of a cycle. Once $\text{reltol}\thinspace\lvert y\rvert$ falls below the absolute tolerance, the error stops falling and stays at about the absolute tolerance (10⁻⁸ for mole fractions and loadings). These KPI measurements used the trapezoid rule over the logged boundary flows; the KPIs now use IDAS quadratures by default (`KPIIntegration::QUADRATURE`), which integrate the flows at each IDA step. With the trapezoid rule, the KPIs converged more slowly (slope 0.42 for the recovery of the test cycle), because they integrated the logged boundary flows and the flow transient after a step opens a pressure boundary lasts only the pressure diffusion time of one cell (about $\mu\thinspace\varepsilon_b\thinspace\Delta z^2/(K P) \approx 2\times10^{-5}$ s), which only IDA's own steps resolve. At the default reltol of 10⁻⁶ the recovery error of the test cycle (with upwind) is 6×10⁻⁵, a quarter of the change from 20 to 40 cells; tighten reltol only when comparing runs that differ by less than that. With the default WENO scheme the grid error is much smaller (a 20 to 40 cell change of 1.8×10⁻⁵ on the same cycle), so there the reltol error, about 5×10⁻⁵, is the larger of the two; both are far below the 0.1-point level to which the example decks are grid-converged.
 
 **Maximum step.** `max_step` caps IDA's step; it never relaxes the error test, so results do not depend on it beyond the integrator tolerance: in the tests a cap above IDA's own steps leaves a run bit-for-bit the same, and a 0.1 s cap (twice the steps) moves profiles and KPIs by less than the error of a 100 times looser reltol. Decks set it for robustness, not accuracy: `Vysyaraju2024_PSA_exp1` uses 0.5 s because with a 1 s cap IDA stalled at its minimum step in one equalisation step; with 0.5 s (or reltol 10⁻⁷ at 1 s) the run completes and the two agree to 0.01 points in purity and recovery.
 
@@ -273,4 +366,10 @@ What the study shows:
 
 ### The chunked solver for cooperative front ends
 
-The C++ API (and the Python package) can run a whole cycle loop in one call (`CoupledSolver::IntegrateCycle`). A single-threaded host such as a browser worker cannot do that: a long blocking call could never receive a *Cancel* message. For such hosts the engine provides `CoupledSolverChuncked`, which performs the same steps, retries, CSS checks and acceleration with the same integrator code, but in slices: each call to `Integrate(max_time_ms)` advances the current step until the wall-clock budget is used or the step ends, then returns. A WebAssembly front end can call it with a short budget (e.g. 50 ms) in a loop, yielding between slices so that progress, log messages and cancel requests get through. Results are the same as a native run up to floating-point rounding differences between compilers.
+The C++ API (and the Python package) can run all the cycles in one call (`CoupledSolver::IntegrateCycle`). A single-threaded host, such as a browser worker, cannot do this: during a long blocking call, it cannot receive a *Cancel* message. For such hosts, the engine has `CoupledSolverChuncked`:
+
+- It does the same steps, retries, CSS checks and acceleration, with the same integrator code.
+- It works in slices. Each call to `Integrate(max_time_ms)` advances the current step until it uses the wall-clock budget or the step ends. Then it returns.
+- A WebAssembly front end can call it in a loop with a short budget (for example, 50 ms). Between the slices, the host can process progress, log messages and cancel requests.
+
+The results are the same as a native run, except for floating-point rounding differences between compilers.
