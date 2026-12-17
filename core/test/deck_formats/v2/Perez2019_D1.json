@@ -1,0 +1,659 @@
+{
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v2.json",
+  "format": "skarstrom-deck",
+  "format_version": 2,
+  "info": {
+    "title": "Perez 2019 - Configuration D1",
+    "description": "Five-step pressure swing adsorption cycle for CO2/N2 separation based on Perez et al. 2019, configuration D1. This cycle features feed splitting with two separate feed steps, allowing for product stream recycling. The cycle uses 13X zeolite adsorbent and includes inter-step connections where the low-pressure product stream from the first feed step is recycled and used for bed pressurisation, improving process efficiency. The cycle consists of two feed steps, blowdown, evacuation, and pressurisation steps. Feed 1 has dual outlets allowing product stream splitting, while Feed 2 operates with a single outlet. The simulation demonstrates a more complex PSA cycle configuration with stream connections between steps.",
+    "author": "Sam Affleck"
+  },
+  "fluid": {
+    "components": ["CarbonDioxide", "Nitrogen"],
+    "adsorbed_heat_capacity_mode": "constant",
+    "heat_of_adsorption_convention": "isosteric",
+    "gas_heat_capacity_mode": "constant",
+    "viscosity_mode": "polynomial",
+    "viscosity": "1.8e-05",
+    "phase": "gas",
+    "equation_of_state": "ideal_gas",
+    "binary_interaction": {
+      "CarbonDioxide": {
+        "Nitrogen": "0"
+      }
+    },
+    "liquid_reference_temperature": "298.15",
+    "liquid_reference_pressure": "1e+05",
+    "liquid_molar_volume": "0",
+    "liquid_expansivity": "0",
+    "liquid_compressibility": "0",
+    "liquid_association_factor": "0",
+    "solute_molar_volume": {
+      "CarbonDioxide": "0",
+      "Nitrogen": "0"
+    },
+    "solute_diffusivity": {
+      "CarbonDioxide": "0",
+      "Nitrogen": "0"
+    },
+    "component_abstol": {
+      "CarbonDioxide": "0",
+      "Nitrogen": "0"
+    },
+    "adsorbed_heat_capacity": {
+      "CarbonDioxide": "30.7",
+      "Nitrogen": "30.7"
+    },
+    "gas_heat_capacity": {
+      "CarbonDioxide": "30.7",
+      "Nitrogen": "30.7"
+    }
+  },
+  "condensation": {
+    "wall_film": {
+      "enabled": {
+        "CarbonDioxide": false,
+        "Nitrogen": false
+      },
+      "rate_multiplier": "1",
+      "evaporation_holdup": "0.001"
+    },
+    "holdup": {
+      "enabled": {
+        "CarbonDioxide": false,
+        "Nitrogen": false
+      },
+      "rate_multiplier": "1",
+      "evaporation_holdup": "0.001",
+      "max_holdup": "0"
+    }
+  },
+  "adsorbents": [
+    {
+      "id": 1,
+      "name": "13X",
+      "solid_density": "1138.0252816422599",
+      "heat_capacity": "900",
+      "thermal_conductivity": "0.63",
+      "particle_void_fraction": "0",
+      "mixing_rule": "none",
+      "isotherm": {
+        "CarbonDioxide": {
+          "kind": "extended_dual_site_langmuir_c",
+          "m1": "2.768",
+          "b1": "3.934e-07",
+          "q1": "40980",
+          "m2": "2.758",
+          "b2": "1.256e-07",
+          "q2": "34190",
+          "lambda1": "0",
+          "lambda2": "0",
+          "lambda3": "0",
+          "gamma2": "0"
+        },
+        "Nitrogen": {
+          "kind": "extended_dual_site_langmuir_c",
+          "m1": "2.768",
+          "b1": "3.134e-06",
+          "q1": "15710",
+          "m2": "2.758",
+          "b2": "3.134e-06",
+          "q2": "15720",
+          "lambda1": "0",
+          "lambda2": "0",
+          "lambda3": "0",
+          "gamma2": "0"
+        }
+      },
+      "kinetics": {
+        "CarbonDioxide": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": true,
+              "molecular": true,
+              "knudsen": false,
+              "micropore": false,
+              "lumped": false
+            },
+            "tortuosity": "3",
+            "macropore_void_fraction": "0.35",
+            "molecular_diffusion_coefficient": "0",
+            "capacity_factor_mode": "secant",
+            "concentration_floor": "0.001"
+          }
+        },
+        "Nitrogen": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": true,
+              "molecular": true,
+              "knudsen": false,
+              "micropore": false,
+              "lumped": false
+            },
+            "tortuosity": "3",
+            "macropore_void_fraction": "0.35",
+            "molecular_diffusion_coefficient": "0",
+            "capacity_factor_mode": "secant",
+            "concentration_floor": "0.001"
+          }
+        }
+      },
+      "pore_structure": {
+        "pore_radius": "0"
+      },
+      "heat_of_adsorption": {
+        "CarbonDioxide": "30850",
+        "Nitrogen": "15930"
+      },
+      "heat_of_adsorption_mode": {
+        "CarbonDioxide": "constant",
+        "Nitrogen": "constant"
+      },
+      "isotherm_pressure_basis": {
+        "CarbonDioxide": "partial_pressure",
+        "Nitrogen": "partial_pressure"
+      }
+    }
+  ],
+  "bed": {
+    "ambient_temperature": "298",
+    "thermal_equilibrium_mode": "lte",
+    "shape": {
+      "kind": "cylinder",
+      "diameter": "0.032"
+    },
+    "particle_heat_transfer": {
+      "kind": "constant",
+      "particle_htc": "100"
+    },
+    "bottom_void": {
+      "enabled": false,
+      "volume": "1e-04",
+      "resistance_coefficient": "0"
+    },
+    "top_void": {
+      "enabled": false,
+      "volume": "1e-04",
+      "resistance_coefficient": "0"
+    }
+  },
+  "wall": {
+    "material": "ss316l",
+    "density": "7800",
+    "heat_capacity": "502",
+    "thermal_conductivity": "16",
+    "thickness": "0.0031",
+    "design_code": "asme_viii_1",
+    "design_pressure": "0",
+    "design_temperature": "293",
+    "weld_joint_efficiency": "1",
+    "corrosion_allowance": "0",
+    "vacuum_service": false,
+    "boundary": {
+      "kind": "fixed",
+      "fixed_temperature": "298"
+    }
+  },
+  "layers": [
+    {
+      "id": 1,
+      "name": "13X",
+      "kind": "packed",
+      "length": "0.3",
+      "cells": 80,
+      "bed_void_fraction": "0.41",
+      "particle_diameter": "0.0015",
+      "momentum_model": "kozeny_carman",
+      "film_correlation": "wakao_funazkri",
+      "particle_shape": "sphere",
+      "dispersion": {
+        "kind": "ruthven"
+      },
+      "heat_dispersion": {
+        "kind": "constant",
+        "heat_dispersion_coefficient": "0.0903"
+      },
+      "internal_heat_transfer": {
+        "kind": "constant",
+        "internal_htc": "8.6"
+      },
+      "external_heat_transfer": {
+        "kind": "constant",
+        "external_htc": "10"
+      },
+      "mass_fraction": {
+        "1": "1"
+      }
+    }
+  ],
+  "initial": {
+    "pressure": "98600",
+    "temperature": "298",
+    "wall_temperature": "298",
+    "velocity": "0",
+    "wall_liquid_film": "0",
+    "liquid_holdup": "0",
+    "y": {
+      "CarbonDioxide": "0",
+      "Nitrogen": "1"
+    }
+  },
+  "cycle": {
+    "number_of_cycles": 260,
+    "step_time_mode": "time",
+    "steps": [
+      {
+        "id": 1,
+        "name": "Feed 1",
+        "time": "27.5",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "flow",
+          "direction": "inlet",
+          "streams": [
+            {
+              "kind": "flow",
+              "id": 1,
+              "name": "Feed 1 inlet",
+              "temperature": "298",
+              "flow": {
+                "kind": "velocity",
+                "velocity": "0.032799999999999996"
+              },
+              "y": {
+                "CarbonDioxide": "0.15",
+                "Nitrogen": "0.85"
+              }
+            }
+          ]
+        },
+        "top": {
+          "kind": "flow",
+          "direction": "outlet",
+          "streams": [
+            {
+              "kind": "valve",
+              "id": 2,
+              "name": "Feed 1 ambient Stream",
+              "temperature": "293",
+              "pressure": "98600",
+              "y": {
+                "CarbonDioxide": "0",
+                "Nitrogen": "1"
+              },
+              "valve": {
+                "cv": "10",
+                "xt": "0.53",
+                "opening_start": "1",
+                "opening_ramp_time": "0",
+                "check_valve": false,
+                "law": "linear"
+              }
+            },
+            {
+              "kind": "flow",
+              "id": 3,
+              "name": "LPP Stream",
+              "temperature": "293",
+              "flow": {
+                "kind": "velocity",
+                "velocity": "0"
+              },
+              "y": {
+                "CarbonDioxide": "0",
+                "Nitrogen": "0"
+              },
+              "connection": {
+                "max_pressure": "0",
+                "non_negative": false
+              }
+            }
+          ]
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 2,
+        "name": "Feed 2",
+        "time": "117",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "flow",
+          "direction": "inlet",
+          "streams": [
+            {
+              "kind": "flow",
+              "id": 4,
+              "name": "Feed 2 inlet",
+              "temperature": "298",
+              "flow": {
+                "kind": "velocity",
+                "velocity": "0.032799999999999996"
+              },
+              "y": {
+                "CarbonDioxide": "0.15",
+                "Nitrogen": "0.85"
+              }
+            }
+          ]
+        },
+        "top": {
+          "kind": "flow",
+          "direction": "outlet",
+          "streams": [
+            {
+              "kind": "valve",
+              "id": 5,
+              "name": "Feed 2 ambient Stream",
+              "temperature": "293",
+              "pressure": "98600",
+              "y": {
+                "CarbonDioxide": "0",
+                "Nitrogen": "1"
+              },
+              "valve": {
+                "cv": "10",
+                "xt": "0.53",
+                "opening_start": "1",
+                "opening_ramp_time": "0",
+                "check_valve": false,
+                "law": "linear"
+              }
+            }
+          ]
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 3,
+        "name": "Blowdown",
+        "time": "21",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "closed"
+        },
+        "top": {
+          "kind": "pressure",
+          "direction": "outlet",
+          "id": 6,
+          "temperature": "293",
+          "pressure": {
+            "kind": "exponential",
+            "end": "7200",
+            "use_step_time": true,
+            "factor": "100"
+          },
+          "y": {
+            "CarbonDioxide": "0",
+            "Nitrogen": "1"
+          }
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 4,
+        "name": "Evacuation",
+        "time": "167",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "pressure",
+          "direction": "outlet",
+          "id": 7,
+          "temperature": "293",
+          "pressure": {
+            "kind": "double_exponential",
+            "end": "3000",
+            "rate_1": "0.019",
+            "rate_2": "0.101",
+            "weight": "0.5"
+          },
+          "y": {
+            "CarbonDioxide": "0",
+            "Nitrogen": "1"
+          }
+        },
+        "top": {
+          "kind": "closed"
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 5,
+        "name": "Pressurisation",
+        "time": "27.5",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "closed"
+        },
+        "top": {
+          "kind": "pressure",
+          "direction": "inlet",
+          "id": 8,
+          "temperature": "298",
+          "pressure": {
+            "kind": "linear",
+            "end": "98600",
+            "use_step_time": true
+          },
+          "y": {
+            "CarbonDioxide": "0",
+            "Nitrogen": "1"
+          }
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      }
+    ],
+    "connections": [
+      {
+        "endpoints": [3, 8]
+      }
+    ]
+  },
+  "energy_balance": {
+    "energy_balance_mode": "non_isothermal",
+    "isothermal_use_initial_temperature": true,
+    "isothermal_temperature": "298.15"
+  },
+  "settings": {
+    "init_step": "1e-10",
+    "min_step": "1e-15",
+    "max_step": "2",
+    "reltol": "1e-06",
+    "nonlin_conv_coef": "0.1",
+    "trace_tolerance_factor": "1e-04",
+    "max_order": 5,
+    "max_nonlin_iters": 15,
+    "max_conv_fails": 200,
+    "max_err_test_fails": 40,
+    "max_num_steps": 100000,
+    "max_iters_per_step": 50000,
+    "advection_scheme": "weno",
+    "valve_bed_pressure": "face",
+    "max_cycles_to_keep": 1,
+    "max_log_points_per_step": 200,
+    "thin_log": false,
+    "acceleration_method": "none",
+    "warn_pressure_step_change": true,
+    "warn_wall_thickness": true,
+    "warn_design_pressure": true,
+    "warn_vacuum": true,
+    "warn_design_temperature": true,
+    "warn_fluidisation": true,
+    "warn_channel_reynolds": true,
+    "warn_outlet_backflow": true,
+    "warn_connection_pressure": true,
+    "warn_pump_stall": true,
+    "warn_mole_fraction_sum": true,
+    "warn_mass_balance_stuck": true,
+    "warn_step_retries": true,
+    "warn_reaction_stiff": true,
+    "warn_supersaturation": true,
+    "warn_liquid_holdup": true,
+    "warn_energy_balance": true,
+    "warn_end_pressure_not_reached": true
+  },
+  "css": {
+    "method": "end_of_cycle_state",
+    "min_cycles": 5,
+    "molar_absolute_tolerance": "1e-04",
+    "molar_relative_tolerance": "1e-04",
+    "mass_balance_tolerance": "0.005",
+    "state_tolerance": "2e-05",
+    "consecutive_cycles": 3
+  },
+  "kpi": {
+    "reaction": {
+      "key_reactant": "none",
+      "product": {
+        "CarbonDioxide": false,
+        "Nitrogen": false
+      },
+      "basis": "catalyst_mass"
+    },
+    "breakthrough_fraction": "0.1",
+    "components": {
+      "CarbonDioxide": {
+        "tracked": true,
+        "feed": [1, 4],
+        "product": [7],
+        "recycle": []
+      },
+      "Nitrogen": {
+        "tracked": false,
+        "feed": [],
+        "product": [],
+        "recycle": []
+      }
+    }
+  },
+  "cost": {
+    "vessel_count": 1,
+    "train_count": 1,
+    "operating_days_per_year": 330,
+    "plant_life_years": "25",
+    "discount_rate": "0.08",
+    "electricity_cost_per_kWh": "0.04",
+    "maintenance_fraction": "0.03",
+    "overhead_fraction": "0.02",
+    "labour_cost_per_year": "50000",
+    "adsorbent_replacement_years": "5",
+    "vessel": {
+      "installation_factor": "4"
+    },
+    "heat_exchanger": {
+      "include": false,
+      "cost": "0"
+    },
+    "compressor": [
+      {
+        "label": "Compressor",
+        "rated_power": "100",
+        "reference_cost": "30000",
+        "reference_power": "100",
+        "cost_exponent": "0.67",
+        "count": 1
+      }
+    ],
+    "vacuum_pump": [
+      {
+        "label": "Vacuum pump",
+        "rated_power": "50",
+        "reference_cost": "20000",
+        "reference_power": "50",
+        "cost_exponent": "0.67",
+        "count": 1
+      }
+    ]
+  },
+  "lifetime": {
+    "replacement_rule": "interval",
+    "capacity_threshold": "0.7",
+    "max_activity_change": "0.02",
+    "max_epoch_years": "0.5",
+    "integrator": "heun"
+  },
+  "sensitivity": {
+    "seed": 1,
+    "trajectories": 10,
+    "levels": 4,
+    "threshold": "0.1",
+    "runs": 100,
+    "batch": 50,
+    "max_runs": 400,
+    "rel_tol": "0.1",
+    "bootstrap": 1000,
+    "require_css": true,
+    "cycles": 0
+  }
+}
