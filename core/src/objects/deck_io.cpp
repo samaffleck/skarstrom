@@ -55,7 +55,7 @@ void LoadDeck(UserData& data, const std::string& text, DeckLoadReport* report) {
   if (text.find_first_not_of(" \t\r\n") == std::string::npos) NotADeck("the text is empty");
 
   rj::Document doc;
-  doc.Parse<rj::kParseFullPrecisionFlag>(text.c_str(), text.size());
+  doc.Parse<rj::kParseFullPrecisionFlag | rj::kParseNanAndInfFlag>(text.c_str(), text.size());
   if (doc.HasParseError())
     NotADeck(std::string("the text is not JSON (") + rj::GetParseError_En(doc.GetParseError()) + " at offset " +
              std::to_string(doc.GetErrorOffset()) + ")");

@@ -18,6 +18,7 @@
 #include <cereal/archives/binary.hpp>
 #include <cereal/archives/json.hpp>
 
+#include "adsim/objects/deck_io.h"
 #include "adsim/solver/cyclic_steady_state.h"
 #include "adsim/solver/kpis.h"
 #include "adsim/solver/parameterisation.h"
@@ -253,25 +254,7 @@ namespace adsim {
   // Loading
   // -------------------------------------------------------------------------
 
-  void LoadFromJsonText(UserData& data, const std::string& json) {
-    if (json.empty()) throw std::invalid_argument("deck JSON is empty");
-    std::string text = json;
-    MigrateRenamedComponents(text);
-    LoadUserDataTransactional(data, [&](UserData& loaded) {
-      try {
-        // String format root ("simulation"). The NVP lookup fails at the first
-        // read, before `loaded` is touched, when the root is the file format.
-        std::istringstream iss(text);
-        cereal::JSONInputArchive ar(iss);
-        ar(cereal::make_nvp("simulation", loaded));
-      } catch (const cereal::Exception&) {
-        loaded = UserData{};
-        std::istringstream iss(text);
-        cereal::JSONInputArchive ar(iss);
-        ar(loaded);
-      }
-    });
-  }
+  void LoadFromJsonText(UserData& data, const std::string& json) { LoadDeck(data, json); }
 
   // -------------------------------------------------------------------------
   // Simulation: deck

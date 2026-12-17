@@ -183,7 +183,11 @@ are not used: the text decides.
   file's `format_version` before any migration. `DeckLoadReport::notes` lists, one sentence each,
   what the load changed that a user can see: a migration step, a renamed component of an earlier
   engine (`Air -> Nitrogen`), the values `ApplyDeckFixUps` added or removed.
-- **Entry points:** `adsim::LoadDeckFlexible` calls `LoadDeck`.
+- **Entry points:** every load goes through `LoadDeck`: `adsim::LoadDeckFlexible`,
+  `adsim::LoadFromJson` (a file), `adsim::LoadFromString` (it now also accepts the `value0` root),
+  `adsim::LoadFromJsonText`, `Simulation::Load`, `Simulation::LoadJson` and `Simulation::FromJson`.
+  In Python, `skarstrom.Simulation(path | text)`, `Simulation.from_json` and `Simulation.load`
+  therefore read version 2 with no new argument.
 
 ### How version 2 is read
 
