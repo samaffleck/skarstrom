@@ -40,12 +40,13 @@ submodules in `external/`, except Eigen 3.4.0, which is vendored in
 |---|---|---|
 | [GoogleTest](https://github.com/google/googletest) | Google LLC | BSD-3-Clause |
 | Eigen debugger visualiser (`core/Eigen.natvis`, from Eigen's `debug/` folder) | Eigen contributors | MPL-2.0 |
+| [asd-ste100 skill](https://github.com/danyuchn/asd-ste100-skill) (`.claude/skills/asd-ste100/`, commit `3ff5599`, copied unchanged; an agent skill for writing the documentation, not built or shipped) | Dustin Yuchen Teng | MIT |
 
 ## Appendix: licence texts
 
 ### MIT License
 
-Applies to: CoolProp (fluid data), RapidJSON.
+Applies to: CoolProp (fluid data), RapidJSON, the asd-ste100 skill.
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy
 > of this software and associated documentation files (the "Software"), to deal

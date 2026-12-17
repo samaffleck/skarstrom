@@ -57,6 +57,7 @@ install.strip = true
 # the submodules that the build never touches are left out.
 sdist.exclude = [
   ".github/",
+  ".claude/",
   "build/",
   "site/",
   "wheelhouse/",
