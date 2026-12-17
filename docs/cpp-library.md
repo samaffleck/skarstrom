@@ -8,6 +8,7 @@ The engine is the static library `adsim` (CMake target `Adsim::adsim`), written 
 |---|---|
 | `adsim/simulation.h` | `adsim::Simulation`: load a deck, get and set parameters, run (blocking or in slices), and read the KPIs, the CSS history, time series and axial profiles. The Python package wraps this class. |
 | `adsim/solver/model.h` | `adsim::Model`: the compiled copy of a deck that a run integrates (`Model::Compile`), and `RunOverrides`. *New in 0.21.* Refer to [A run does not write the deck](#a-run-does-not-write-the-deck). |
+| `adsim/solver/state.h` | `adsim::State`: the data that a run writes and that is not part of the deck (endpoint logs and summaries, ramp start values, warm starts). *New in 0.23.* Refer to [Run data: the State](#run-data-the-state). |
 | `adsim/objects/user_data.h` | `adsim::UserData`, the full deck (fluid, adsorbents, bed, cycle, settings), and `LoadFromJson` / `SaveToJson` / `SaveToString` / `LoadFromString`. |
 | `adsim/objects/deck_io.h` | `LoadDeckFlexible`: load deck JSON text with each of the two root shapes (`"simulation"` or the cereal default `"value0"`). |
 | `adsim/objects/deck_edit.h` | Structural edits that keep a deck consistent: add or remove a component (with each mole-fraction map and adsorbent), add or remove adsorbents and library adsorbents, add, remove and move layers, steps and streams, switch a model to a different kind and keep the parameters that the two kinds share, connect and disconnect endpoints, stable IDs, connection repair, and the fill-in of the entries that the run initialisation would fill. With the parameter registry, these edits are the full editing API of a deck. |
@@ -62,9 +63,27 @@ The run integrates the copy. Thus the deck in `Simulation::Data()` does not chan
 | `RunOptions::cycles` | The maximum number of cycles for this run. The deck keeps its `cycle.number_of_cycles`. |
 | `RunOptions::min_cycles` | Replaces `css.min_cycles` for this run. A warm start subtracts the cycles behind its state. |
 | `RunOptions::reltol` | Replaces `settings.reltol` for this run. |
-| `Save`, `ToJson`, `SaveText()` | After a run, while the deck is unchanged since that run, they write the copy of the run (its endpoint summaries, resolved step times, evaluated run-time expressions and fix-ups) with the `SimulationInfo` of the deck. Otherwise they write the deck. `SaveText()` gives the bytes that `Save` writes and does not count a save. |
+| `Save`, `ToJson`, `SaveText()` | After a run, while the deck is unchanged since that run, they write the copy of the run (its resolved step times, evaluated run-time expressions and fix-ups) with the `SimulationInfo` of the deck and the endpoint summaries of the run's `State`. Otherwise they write the deck. `SaveText()` gives the bytes that `Save` writes and does not count a save. |
 
 Thus a load, a run and a save give the same file as before 0.21. But the number of cycles in the file is the value of the deck, not the value of `RunOptions::cycles`. To change the number of cycles in the deck, set `cycle.number_of_cycles`. In Python, `sim.run(cycles=N)` uses `RunOptions::cycles`.
+
+### Run data: the State
+
+!!! note "New in 0.23"
+    `adsim::State` (`adsim/solver/state.h`) and `Simulation::LastRunState()` are new. `RunState` is an alias of `State`.
+
+The solver of a run owns one `State`. The run writes these values into it, and not into the objects of the deck copy:
+
+| Member | Content |
+|---|---|
+| `endpoints` | For each endpoint ID: the log of its last step (`history`, a `StreamData`) and its cycle summary (`summary`). A connected endpoint reads the log of its partner (`Connection::PartnerHistory`). A buffer-tank inlet reads the summary of its source (`BufferTankSource::Summary`). |
+| `step_values` | For each endpoint ID of a pressure boundary or valve stream: the start of its pressure ramp (`RampStart`: the bed-end pressure and the step time at the step start). |
+| `step` | The index of the step that runs. |
+| `activity` | The per-cell degradation activities that a warm start sets (`ApplyCycleState`). Empty for a cold run. |
+| `iast_psi` | The IAST warm start of each adsorbent: the reduced spreading pressure of the last solve in each cell. |
+| `reactions` | The warm starts of the reaction solves. |
+
+`Simulation::LastRunState()` gives the `State` of the last run (`nullptr` before the first run). The equations of a run reach their `State` through `Equations::Run()`. The deck objects keep the cycle summaries that the deck file holds. A run does not read or change them.
 
 ## As an installed package (`find_package`)
 
