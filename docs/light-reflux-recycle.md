@@ -1,47 +1,74 @@
 # Light Reflux & Recycle
 
-Recycling gas within a cycle is used to sharpen separations and lift purity or recovery. The most common form is **light reflux** (a light-product purge): part of the purified light product is sent back through a bed during its low-pressure purge step to displace the heavy component. Skarstrom supports two ways to model any recycle, depending on whether the *timing* of the recycled stream matters.
+This page shows two ways to model a recycle of gas in a cycle. One way is a direct [connection](connecting-beds.md). The other way is a buffer tank that time-averages the gas. It also tells how the KPIs count recycled gas. Read [Connecting Beds](connecting-beds.md) first.
+
+A recycle sends gas from one step back into a bed in another step. It makes a separation sharper, or it increases the purity or the recovery. The most common recycle is **light reflux** (a light-product purge). Part of the purified light product flows back through a bed during its low-pressure purge step and removes the heavy component. The engine has two models for a recycle. Select the model from the answer to this question: is the *timing* of the recycled stream important?
+
+**Source files.**
+
+| Item | File and function |
+|---|---|
+| Buffer tank source, percentage, pressure cap | `core/include/adsim/boundary_conditions/buffer_tank_source.h` (`BufferTankSource`), `core/src/boundary_conditions/buffer_tank_source.cpp` |
+| Summary of the source endpoint over its last run | `core/src/boundary_conditions/cycle_endpoint_summary.cpp` (`ComputeSummary`) |
+| Source of the inlet temperature and composition | `buffer_tank_source.h` (`SelectInletTemperature`, `SelectInletMoleFraction`) |
+| Parameter paths | `core/src/parameters/parameter_registry.cpp` (`AddBufferTank`) |
+
+### Symbols
+
+| Symbol | Description | Unit |
+|--------|-------------|------|
+| $p$ | Percentage of the source moles that the inlet takes (`endpoint[N].buffer_tank.percentage`) | % |
+| $t_\text{src}$ | Duration of the last run of the source step | s |
+| $t_\text{step}$ | Duration of the consumer step | s |
+| $\dot n(t)$ | Axial molar flow at the source endpoint | mol s⁻¹ |
+| $\dot n_i(t)$ | Axial molar flow of component $i$ at the source endpoint | mol s⁻¹ |
+| $T(t)$ | Temperature at the source endpoint | K |
+| $N$ | Net moles through the source endpoint over its last run | mol |
+| $\dot n_\text{in}$, $T_\text{in}$, $y_{i,\text{in}}$ | Molar flow, temperature and mole fraction that the consumer inlet receives | mol s⁻¹, K, - |
 
 ## Direct light reflux (connection)
 
-Model reflux as a [connection](connecting-beds.md) between a producing step and a purge step. The purge inlet then follows the producing stream instant by instant, using the producing step's most recent run (see [the lag rule](connecting-beds.md#how-multi-bed-processes-are-represented)).
+To model reflux, [connect](connecting-beds.md) a producing step to a purge step. The purge inlet then follows the producing stream at each time in the step. It uses the most recent run of the producing step (see [the lag rule](connecting-beds.md#how-multi-bed-processes-are-represented)). The example deck `FiveStepProductPurge` connects the stream `Purge Stream` of step `Feed2` to the stream `Purge stream` of step `Purge` in this way.
 
-The two steps run for the **same duration**.
+1. Give the two steps the **same step time**.
+2. **Producing step.** On the light-product end, set a **Flow** boundary with direction **outlet**. Add a stream for the product to reflux, for example a *None* stream with a set molar flow.
+3. **Purge (reflux) step.** On the same end of the bed that you purge, set a **Flow** boundary with direction **inlet**. Add a stream. Set the light-product composition as the first-cycle assumption.
+4. Connect the two streams (see [Making a connection](connecting-beds.md#making-a-connection)).
 
-**Producing step** — on the light-product end, add a **Flow** boundary, direction **Outlet**, with a stream carrying the product to be refluxed (for example a set molar flow, or the full product stream).
+The connected purge inlet then copies the **molar flow, temperature and composition** of the producing stream. Thus the engine refluxes the bed with the real product gas. The copied flow keeps its sign. Gas that flowed back into the producing bed comes out of the purged bed. Thus the connection conserves moles when the logs of the two steps agree. This occurs at cyclic steady state.
 
-**Purge / reflux step** — on the corresponding end of the bed being purged, add a **Flow** boundary, direction **Inlet**, with a stream. Enter the light-product composition as the first-cycle assumption.
-
-**Connect them** (see [Connecting Beds](connecting-beds.md)). The connected purge inlet then copies the producing stream's **molar flow, temperature and composition**, so the bed is refluxed with real product gas. The copied flow keeps its sign: gas that flowed back into the producing bed is drawn out of the purged bed, so the connection conserves moles once the two steps' logs agree.
-
-Use this when the reflux stream's variation through the step is important — as it usually is for the sharp fronts in a purge step. This is how the built-in **6-Step VPSA with Rinse** example is wired.
+Use a connection when the change of the reflux stream through the step is important. This is usually true for the sharp fronts of a purge step.
 
 ## Buffer-tank averaging
 
-Alternatively, an inlet can draw from a **buffer tank**: a model of a well-mixed surge tank that collects the gas produced by another step and feeds it back **time-averaged**. Use it when a physical buffer vessel sits between the beds, or when you only care about the average recycled amount rather than its instantaneous profile.
+An inlet can also draw from a **buffer tank**. The buffer tank is a model of a well-mixed surge tank. The tank collects the gas from an endpoint of another step and feeds it back **time-averaged**. Use a buffer tank when a buffer vessel is between the beds. Also use it when only the mean recycled quantity is important, not its profile in time.
 
-Configure it on an inlet under **Inlet Source**:
+To set a buffer tank on an inlet:
 
-1. Tick **Use buffer tank from another step**.
-2. Choose the **Interacting step** (the source) and its **Source endpoint**.
-3. Set **Take % of last-cycle moles** — the fraction of the source endpoint's total produced moles to recycle.
+- Python: `inlet.set_buffer_tank(source, percentage=40 * u.percent)`. `source` is the producing endpoint, for example `sim.steps["Feed"].top`. `set_buffer_tank(None)` removes the tank. See [the Python guide](python.md#pump-driven-streams-and-buffer-tanks).
+- Parameters: `endpoint[N].buffer_tank.percentage` (%, 0 to 100, default 100) and `endpoint[N].buffer_tank.max_pressure` (Pa, 0 = no cap, default 0). The registry lists the paths only for an endpoint that has an active tank, and `max_pressure` only on a set-flow stream.
+- Front ends: the inlet source settings of the endpoint (source step, source endpoint and percentage).
 
-The inlet then receives that fraction of the source's total moles, spread uniformly over the consumer step's duration, at the source's molar-flow-weighted **average temperature and composition** from its last completed run. Over the source endpoint's last run (duration $t_{src}$, axial molar flow $\dot n(t)$, component flows $\dot n_i(t)$, temperature $T(t)$):
+The inlet then receives that percentage of the total moles of the source, spread uniformly over the consumer step. The gas has the **mean temperature and the mean composition** of the last completed run of the source. Over that run:
 
 $$
-\dot n_{in} = \frac{p}{100}\thinspace \frac{\lvert N\rvert}{t_{step}}, \qquad N = \int_0^{t_{src}} \dot n\thinspace dt,
+\dot n_\text{in} = \frac{p}{100}\thinspace \frac{\lvert N\rvert}{t_\text{step}}, \qquad N = \int_0^{t_\text{src}} \dot n\thinspace dt,
 \qquad
-T_{in} = \frac{\int_0^{t_{src}} \lvert\dot n\rvert\thinspace T\thinspace dt}{\int_0^{t_{src}} \lvert\dot n\rvert\thinspace dt},
+T_\text{in} = \frac{\int_0^{t_\text{src}} \lvert\dot n\rvert\thinspace T\thinspace dt}{\int_0^{t_\text{src}} \lvert\dot n\rvert\thinspace dt},
 \qquad
-y_{i,in} = \frac{\int_0^{t_{src}} \dot n_i\thinspace dt}{N}
+y_{i,\text{in}} = \frac{\int_0^{t_\text{src}} \dot n_i\thinspace dt}{N}
 $$
 
-with $p$ the percentage and $t_{step}$ the consumer step's duration. $N$ is the **net** amount: gas that flowed back in through the source endpoint is subtracted. The compositions are normalised to sum to 1. Only a *None* stream takes its flow from the tank; a *Valve* or *Pump* stream and a Pressure inlet take only the tank's temperature and composition (see [Boundary Conditions](boundary-conditions.md#drawing-gas-from-another-step-buffer-tank)).
+- $N$ is the **net** quantity. The engine subtracts gas that flowed back in through the source endpoint.
+- The engine sets a negative $y_{i,\text{in}}$ to zero, then normalises the mole fractions to a sum of 1.
+- Only a *None* (set-flow) stream takes its flow from the tank. A *valve* stream, a *pump* stream and a pressure inlet take only the temperature and the composition of the tank (see [Boundary Conditions](boundary-conditions.md#drawing-gas-from-another-step-buffer-tank)).
+- With `max_pressure`, the tank inflow of a set-flow inlet stops at that bed-end pressure. The gas that the tank does not deliver stays in the tank. See [Limiting a replayed inflow](connecting-beds.md#limiting-a-replayed-inflow) for the weight. *New in 0.22.*
 
-In Python, `inlet.set_buffer_tank(source, percentage=40 * u.percent)` sets the same thing (`source` is the producing endpoint, such as `sim.steps["Feed"].top`); see [the Python guide](python.md#pump-driven-streams-and-buffer-tanks).
-
-> The buffer tank is a **time-averaging re-injection model**, not a vessel with its own volume or pressure dynamics. It and a live [interacting-step connection](connecting-beds.md) are mutually exclusive on the same endpoint — use one or the other. Until the source step has completed a run, the inlet falls back to the temperature, composition and flow you entered (the first-cycle assumption).
+!!! warning "Limits of the buffer tank"
+    - The buffer tank is a **time-averaged re-injection model**. It is not a vessel with its own volume or pressure dynamics.
+    - An endpoint can have a buffer tank or a [connection](connecting-beds.md), not both.
+    - Until the source step completes a run, the inlet uses the temperature, the composition and the flow that you set on it (the first-cycle assumption).
 
 ## Accounting for recycle in KPIs
 
-Recycled gas should not be counted as net product. In the [KPI configuration](performance-metrics.md#configuring-kpis), give the inlets that receive recycled product the **recycle** role (`sim.kpi.track(..., recycle=[...])` in Python) so that recovery is computed as *(product − recycled product) / feed* while purity stays the purity of the collected product. See [Performance Metrics](performance-metrics.md) for the exact definitions.
+Recycled gas is not net product. In the [KPI configuration](performance-metrics.md#configuring-kpis), give the inlets that receive recycled product the **recycle** role: `sim.kpi.track(..., recycle=[...])` in Python. The recovery is then $(\text{product} - \text{recycled product}) / \text{feed}$. The purity stays the purity of the collected product. Do not also give a recycle inlet the product role. See [Performance Metrics](performance-metrics.md) for the exact definitions.
