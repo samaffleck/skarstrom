@@ -70,6 +70,7 @@ nav:
       - Examples: examples.md
       - Using the C++ Library: cpp-library.md
       - Deck View and Manifests: deck-view.md
+      - Deck File Format (v2, in preparation): deck-file-format.md
   - Tutorials:
       - "O₂ PSA (Arora 2021)": arora-2021-o2-psa.md
       - "CO₂ VPSA with LPP (Perez 2019)": perez-2019-vpsa.md
