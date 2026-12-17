@@ -257,4 +257,4 @@ To keep the wall above its dew point, cool through the internal exchanger alone.
 - At 35 °C, the wall still reaches 1.58 times saturation in the cooling step.
 - At 50 °C, the wall reaches 1.13 in the pressurisation step of the first cycle. There, the feed compresses the warm vapour that stays in the bed.
 
-If a cycle must cross saturation, enable a condensation model for water before you trust its results. With condensation on, the run-health checks change (see [Steam regeneration](steam-regeneration-validation.md#run-health-with-condensation)).
+If a cycle must cross saturation, enable a condensation model for water before you trust its results. The decks `Illustrative_Humid_DAC_TVSA_Wall_Film` (water condenses on the inner wall) and `Illustrative_Humid_DAC_TVSA_Holdup` (water condenses on the solid) run this cycle with condensation on (see [Examples](examples.md)). With condensation on, the run-health checks change (see [Steam regeneration](steam-regeneration-validation.md#run-health-with-condensation)).
