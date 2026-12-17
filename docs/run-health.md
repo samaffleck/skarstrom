@@ -91,7 +91,7 @@ Thus the check measures a reaction product that goes in only as a trace against 
 
 The rule at cycle $k$, with the window $W$ = 5 cycles. The warning fires when all three conditions are true:
 
-1. The end-of-cycle state change at $k$ (the measure of the CSS state test, [Cyclic steady state](cyclic-steady-state.md)) is $10^{-3}$ or less: the run has settled.
+1. The end-of-cycle state change at $k$ (the measure of the CSS state test, [Cyclic steady state](cyclic-steady-state.md)) is $10^{-3}$ or less: the run is settled.
 2. Each $|e|$ in the window $k-W+1 \dots k$ is more than the threshold ($2 \times 10^{-3}$).
 3. The balance stopped decreasing: $(|e_k| / |e_{k-W+1}|)^{1/(W-1)} \ge 0.9$. It decreased by less than 10 % in each cycle over the window.
 
@@ -154,7 +154,7 @@ The check takes the largest $S$ over the logged times of the cycle, the cells of
 - **in the gas**, at the gas temperature: the gas itself is supersaturated.
 - **at the wall**, at the wall temperature (the cold-wall measure): each cell of the axial model touches the wall, and vapour condenses on a wall below its dew point while the bulk gas is not saturated. A cold jacket, a cold ambient through a thin wall or a cold initial wall usually causes this measure to fire first.
 
-The warning fires when one of the two measures goes above 1, with no margin: saturation itself is the limit of the model. The value is the gas measure when the gas itself is supersaturated, else the wall measure. The message names the measure, the component, the cell and its height, the step, the time in the step and the other measure. The measures of each cycle are `supersaturation_gas` and `supersaturation_wall` in `sim.run_health().cycles`. They are NaN when no component can condense, and while the check is switched off (the check evaluates the saturation curve one time for each logged point, cell and condensable component).
+The warning fires when one of the two measures goes above 1, with no margin: saturation itself is the limit of the model. The value is the gas measure when the gas itself is supersaturated, else the wall measure. The message names the measure, the component, the cell and its height, the step, the time in the step and the other measure. The measures of each cycle are `supersaturation_gas` and `supersaturation_wall` in `sim.run_health().cycles`. They are NaN when no component can condense, and while the check is switched off. The check evaluates the saturation curve one time for each logged point, cell and condensable component.
 
 The same switch also turns on a check at the start of the run. The solver logs it with the other deck warnings. It examines:
 
@@ -189,9 +189,15 @@ When the [liquid hold-up on the solid](mass-balance.md#condensation-on-the-solid
 - the two measures above (in the gas and at the wall) do not fire the warning, and the start-of-run check does not warn about its inlets or its initial gas.
 - the check instead takes $S$ in the gas, at the gas temperature, at the **end of each step** (the last logged time), over all cells. The condensation model brings the gas back to saturation on its own time scale. Thus a gas that is still above saturation when the step ends means that the condensation rate is too slow for the vapour that the step brings in. The warning fires when this measure goes above **1.05**. Its message says "still supersaturated in the gas at the end of step", and its threshold is 1.05.
 
-The 5 % margin covers the small excess that a finite rate leaves at steady state, where a feed near saturation goes into a condensing zone. The shipped decks with condensation stay below it: approximately 1.0 for `Illustrative_Humid_DAC_TVSA_Holdup` and `Illustrative_Humid_DAC_TVSA_Wall_Film`. These conditions can cause the measure to go above the margin: a feed that is far above saturation, a rate multiplier much less than 1, or a grid that is too coarse for the front. What to do: increase `condensation.holdup.rate_multiplier` (or `condensation.wall_film.rate_multiplier`), use a finer grid, or make sure that the feed is not far above saturation.
+The 5 % margin covers the small excess that a finite rate leaves at steady state, where a feed near saturation goes into a condensing zone. The shipped decks with condensation stay below it: approximately 1.0 for `Illustrative_Humid_DAC_TVSA_Holdup` and `Illustrative_Humid_DAC_TVSA_Wall_Film`. Three conditions can cause the measure to go above the margin:
 
-The hold-up does not cover a cold wall. With only the hold-up on, the model does not include water that would condense on a wall below the dew point, but the wall measure does not fire for it. When the wall is the coldest surface, also turn on the wall film. Only one component can condense. A second vapour whose condensation is not modelled is still examined with the measures above.
+- a feed that is far above saturation;
+- a rate multiplier much less than 1;
+- a grid that is too coarse for the front.
+
+What to do: increase `condensation.holdup.rate_multiplier` (or `condensation.wall_film.rate_multiplier`), use a finer grid, or make sure that the feed is not far above saturation.
+
+The hold-up does not cover a cold wall. With only the hold-up on, the model does not include water that would condense on a wall below the dew point. But the wall measure does not fire for it. When the wall is the coldest surface, also turn on the wall film. Only one component can condense. A second vapour whose condensation is not modelled is still examined with the measures above.
 
 The check covers only the gas in the column. Gas that is dry at vacuum can condense after the vacuum pump compresses it. `sim.outlet_condensation(step, stream)` gives the dew point of a logged outlet stream and the vapour that a knock-out removes from it (refer to [Condensation after the column](mass-balance.md#condensation-after-the-column-outlet-lines-and-knock-out). *New in 0.19.*).
 
@@ -228,9 +234,9 @@ The measure is the [cycle energy balance](energy-balance.md#cycle-energy-balance
 - the heats of adsorption and condensation released in the column.
 - the change of the energy stored in the gas, the solid, the adsorbed phase, the wall and the liquid.
 
-The check divides the balance by a scale (the gross terms). The solver solves the energy balances in temperature form, not as a conservative enthalpy balance. Thus this closure is not exact: it measures how far the discretised balances are from conserving energy. It decreases with the grid (first order) and is largest at steep temperature fronts. A closure that stays open as the run settles means one of two things: a grid that is too coarse for the fronts of the deck, or an energy source or sink that the closure does not see (a model error).
+The check divides the balance by a scale (the gross terms). The solver solves the energy balances in temperature form, not as a conservative enthalpy balance. Thus this closure is not exact: it measures how far the discretised balances are from conserving energy. It decreases with the grid (first order) and is largest at steep temperature fronts. A closure that stays open as the run settles has one of two causes. The grid can be too coarse for the fronts of the deck. Or the closure does not see an energy source or sink (a model error).
 
-The rule is the stuck rule of [`MASS_BALANCE_STUCK`](#mass_balance_stuck) (window of 5 cycles, state change of $10^{-3}$ or less, decrease of less than 10 % in each cycle), with the threshold $10^{-2}$ on $|e|$. The measure of each cycle is `energy_balance_error` in `sim.run_health().cycles`, the same value as the KPI field. The measure is NaN, and the check does not run, in these cases:
+The rule is the stuck rule of [`MASS_BALANCE_STUCK`](#mass_balance_stuck), with the threshold $10^{-2}$ on $|e|$. The stuck rule uses a window of 5 cycles, a state change of $10^{-3}$ or less and a decrease of less than 10 % in each cycle. The measure of each cycle is `energy_balance_error` in `sim.run_health().cycles`, the same value as the KPI field. The measure is NaN, and the check does not run, in these cases:
 
 - without the KPI quadratures.
 - in an isothermal run.
@@ -275,7 +281,7 @@ Distribution over the decks (the largest value of each deck):
 - Rejected attempts per accepted step: 0.012 to 0.078 (median approximately 0.03).
 - Relative saturation (the larger of the gas and wall measures): 0.49 for the humid DAC breakthrough (1.15 % water at 293.15 K and 1 atm), the only deck with water at that time. Carbon dioxide, the only other component below its critical temperature in these decks, gets to a maximum of 0.20 (Streb2021_A5) and 0.17 (Casas 2012 at 15 bar). Most decks stay below 0.02.
 - Liquid hold-up (*New in 0.19*): each deck without the hold-up is silent by construction (the measures are NaN). Illustrative_Humid_DAC_TVSA_Holdup, the only deck with a hold-up, condenses approximately 35 mol m⁻³ of bed near the feed end in its chilled adsorption step. Over its run to CSS, it gets to a maximum of $L/L_{max} = 1.1 \times 10^{-3}$ and a liquid volume fraction of $6.4 \times 10^{-4}$. The 1 % volume threshold does not come from the decks. It is a stated limit, to be adjusted against measured in-bed condensation.
-- Cycle energy balance (*New in 0.19*), on the 52 decks that the suites run to their own CSS or cycle count: $|e|$ is a maximum of $1.3 \times 10^{-3}$ once the state has settled (Vysyaraju2024_PSA_exp1; Ferre2026_NaYF $1.2 \times 10^{-3}$, WardPini2022_13X_PL003 $8.7 \times 10^{-4}$), and $10^{-5}$ to $2 \times 10^{-4}$ for most decks. Early cycles get to $1.4 \times 10^{-2}$ (WardPini2022_13X_PL003, first cycle), while the state still changes by more than 40 % in each cycle. The stuck rule does not count them. The decks with reactions (Dolat 2025, Fernández 2015) and the isothermal Illustrative_DAC_Breakthrough have no closure (NaN). The test `CycleEnergyBalanceDecks.ShortRunMatchesTheRegressionTable` keeps the second-cycle value of each shipped deck as a regression bound. An inert bed with a 50 K inlet step gives $3 \times 10^{-2}$ on 10 cells and $10^{-2}$ on 40.
+- Cycle energy balance (*New in 0.19*), on the 52 decks that the suites run to their own CSS or cycle count: $|e|$ is a maximum of $1.3 \times 10^{-3}$ once the state is settled (Vysyaraju2024_PSA_exp1, Ferre2026_NaYF $1.2 \times 10^{-3}$, WardPini2022_13X_PL003 $8.7 \times 10^{-4}$), and $10^{-5}$ to $2 \times 10^{-4}$ for most decks. Early cycles get to $1.4 \times 10^{-2}$ (WardPini2022_13X_PL003, first cycle), while the state still changes by more than 40 % in each cycle. The stuck rule does not count them. The decks with reactions (Dolat 2025, Fernández 2015) and the isothermal Illustrative_DAC_Breakthrough have no closure (NaN). The test `CycleEnergyBalanceDecks.ShortRunMatchesTheRegressionTable` keeps the second-cycle value of each shipped deck as a regression bound. An inert bed with a 50 K inlet step gives $3 \times 10^{-2}$ on 10 cells and $10^{-2}$ on 40.
 
 The broken cases in `core/test/integration/test_run_health.cpp` are far past the thresholds:
 

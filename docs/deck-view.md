@@ -73,7 +73,7 @@ The `values` list of each node holds the editable values that belong to that nod
 
 Each node claims the registry entries under its path prefix (`endpoint[5].pump.` for a pump, `endpoint[5].` for the rest of the stream). Thus each registry entry occurs exactly one time. The view lists an entry that no node claims under `other`, so that the view never hides a newer registry family.
 
-The view is read-only. To change a value, use its path (`sim.set(path, value)`, `Parameter::SetValue` or `SetText` in C++). To change the structure, use the [builder](python.md#building-a-simulation-in-python) or `sim.edit`. Then get a new view. For each example deck, the test suite makes sure that the view agrees with the schema, and that a set of each value back by its path leaves the deck unchanged.
+The view is read-only. To change a value, use its path (`sim.set(path, value)`, `Parameter::SetValue` or `SetText` in C++). To change the structure, use the [builder](python.md#building-a-simulation-in-python) or `sim.edit`. Then get a new view. For each example deck, the test suite makes sure that the view agrees with the schema. It also makes sure that the deck does not change when you set each value back by its path.
 
 ### Experimental datasets
 
