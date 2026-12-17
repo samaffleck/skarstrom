@@ -162,7 +162,7 @@ closure kinds of a layer against its kind.
 
 ## Reading a deck
 
-!!! note "New in 0.23"
+!!! note "New in 0.24"
     `adsim::LoadDeck`, `adsim::DeckLoadReport`, `adsim::DeckLoadError`, `adsim::kDeckFormatVersion`
     (`adsim/objects/deck_io.h`), `adsim::ReadDeckFileV2` and `adsim::DeckMigrations`
     (`adsim/objects/deck_format_v2.h`).
