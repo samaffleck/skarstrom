@@ -733,6 +733,15 @@ namespace adsim {
       const auto& a = p.a;
       return constants::kIdealGasConstant * (a[0] + Tc * (a[1] + Tc * (a[2] + Tc * (a[3] + Tc * a[4]))));
     }
+    // C_p0(T) as EvalIdealGasHeatCapacity, with the same bits on every
+    // platform, for values that are written into a deck (the seed of the
+    // constant mode, skarstrom.ideal_gas_heat_capacity). Out of line, in
+    // src/objects/ideal_gas_heat_capacity_value.cpp, which is compiled without
+    // floating-point contraction (ADSIM_NO_FP_CONTRACT): an inline Horner
+    // evaluation is contracted into fused multiply-adds on arm64 (Clang by
+    // default, GCC in GNU mode), and the deck value then differed in the last
+    // bit from x86-64. The solver keeps the inline EvalIdealGasHeatCapacity.
+    static double DeckIdealGasHeatCapacity(const NasaPolynomial& p, double T);
     // Ideal-gas enthalpy H0(T) [J/mol] on the polynomial's datum (TM-4513: the
     // enthalpy of formation at 298.15 K), consistent with
     // EvalIdealGasHeatCapacity: outside [t_min, t_max] it continues linearly
@@ -755,7 +764,7 @@ namespace adsim {
     static double DefaultGasHeatCapacity(const std::string& component) {
       const NasaPolynomial* p = IdealGasCoeffs(component);
       if (!p) return kDefaultGasHeatCapacity;
-      return std::round(EvalIdealGasHeatCapacity(*p, kGasHeatCapacitySeedTemperature) * 100.0) / 100.0;
+      return std::round(DeckIdealGasHeatCapacity(*p, kGasHeatCapacitySeedTemperature) * 100.0) / 100.0;
     }
 
     // The polynomial the run uses for `component` (IDEAL_GAS mode), or null:

@@ -82,7 +82,10 @@ target_include_directories(adsim PRIVATE ${ADSIM_SOURCE_DIR}/external/units)
 # muparser is (ADSIM_NO_FP_CONTRACT in the root CMakeLists.txt): evaluated
 # expression values, which decks save, must not depend on the platform. Without
 # the precompiled header, whose compile options must match.
-set_source_files_properties(src/math/expression_param.cpp PROPERTIES
+# The same for the ideal-gas heat capacity that builders write into decks
+# (Fluid::DeckIdealGasHeatCapacity): a contracted Horner polynomial gave a
+# different last bit on arm64.
+set_source_files_properties(src/math/expression_param.cpp src/objects/ideal_gas_heat_capacity_value.cpp PROPERTIES
     SKIP_PRECOMPILE_HEADERS ON
     COMPILE_OPTIONS "${ADSIM_NO_FP_CONTRACT}")
 target_compile_definitions(adsim PRIVATE UNITS_DISABLE_EXTRA_UNIT_STANDARDS=1)

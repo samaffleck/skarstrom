@@ -195,8 +195,10 @@ endif()
 # evaluated as x * k + (-a * k), and the evaluated value of a user variable of
 # an example deck, saved in the deck, differed on macOS only. MSVC does not
 # contract by default (/fp:precise), and the x86-64 baseline ISA has no FMA, so
-# Linux and Windows values are unchanged. Only the evaluator: the solver keeps
-# the compiler's default, so its results on each platform do not move.
+# Linux and Windows values are unchanged. The ideal-gas heat capacity that
+# builders write into decks (core/src/objects/ideal_gas_heat_capacity_value.cpp)
+# has the same option. Only these values: the solver keeps the compiler's
+# default, so its results on each platform do not move.
 set(ADSIM_NO_FP_CONTRACT
     "$<$<OR:$<COMPILE_LANG_AND_ID:C,GNU,Clang,AppleClang>,$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>>:-ffp-contract=off>")
 if(MSVC)
