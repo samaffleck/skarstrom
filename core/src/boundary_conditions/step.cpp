@@ -7,6 +7,7 @@
 #include "../pch.h"
 #include "adsim/boundary_conditions/step.h"
 #include "adsim/equations/equation.h"
+#include "adsim/solver/state.h"
 
 
 namespace adsim {
@@ -95,8 +96,8 @@ namespace adsim {
   }
 
   void Step::Initialise(Equations& state) {
-    bottom_boundary_condition_->ClearLog();
-    top_boundary_condition_->ClearLog();
+    bottom_boundary_condition_->ClearLog(state.Run());
+    top_boundary_condition_->ClearLog(state.Run());
   
     bottom_boundary_condition_->location_ = BoundaryLocation::BOTTOM;
     bottom_boundary_condition_->Initialise(state, step_time_);
@@ -112,32 +113,37 @@ namespace adsim {
     bottom_boundary_condition_->Log(state, time);
   }
 
-  void Step::ClearOutletConditions() {
-    top_boundary_condition_->ClearLog();
-    bottom_boundary_condition_->ClearLog();
+  void Step::ClearOutletConditions(State& run) {
+    top_boundary_condition_->ClearLog(run);
+    bottom_boundary_condition_->ClearLog(run);
   }
 
   namespace {
-    void UpdateSummariesOnBC(IBoundaryCondition* bc, int cycle_index) {
+    void UpdateSummary(State& run, size_t endpoint_id, int cycle_index) {
+      EndpointState& e = run.Endpoint(endpoint_id);
+      e.summary = ComputeSummary(e.history, cycle_index);
+    }
+
+    void UpdateSummariesOnBC(State& run, IBoundaryCondition* bc, int cycle_index) {
       if (!bc) return;
       if (auto* fbc = dynamic_cast<FlowBoundaryCondition*>(bc)) {
         for (auto& stream : fbc->streams_) {
           if (!stream) continue;
-          stream->cycle_summary_ = ComputeSummary(stream->stream_data_, cycle_index);
+          UpdateSummary(run, stream->endpoint_id_, cycle_index);
         }
       } else if (auto* pbc = dynamic_cast<PressureBoundaryCondition*>(bc)) {
-        pbc->cycle_summary_ = ComputeSummary(pbc->stream_data_, cycle_index);
+        UpdateSummary(run, pbc->endpoint_id_, cycle_index);
       }
     }
 
-    void ClearSummariesOnBC(IBoundaryCondition* bc) {
+    void ClearSummariesOnBC(State& run, IBoundaryCondition* bc) {
       if (!bc) return;
       if (auto* fbc = dynamic_cast<FlowBoundaryCondition*>(bc)) {
         for (auto& stream : fbc->streams_) {
-          if (stream) stream->cycle_summary_.Clear();
+          if (stream) run.Endpoint(stream->endpoint_id_).summary.Clear();
         }
       } else if (auto* pbc = dynamic_cast<PressureBoundaryCondition*>(bc)) {
-        pbc->cycle_summary_.Clear();
+        run.Endpoint(pbc->endpoint_id_).summary.Clear();
       }
     }
 
@@ -201,14 +207,14 @@ namespace adsim {
     }
   } // anonymous namespace
 
-  void Step::UpdateCycleSummary(int cycle_index) {
-    UpdateSummariesOnBC(top_boundary_condition_.get(), cycle_index);
-    UpdateSummariesOnBC(bottom_boundary_condition_.get(), cycle_index);
+  void Step::UpdateCycleSummary(State& run, int cycle_index) {
+    UpdateSummariesOnBC(run, top_boundary_condition_.get(), cycle_index);
+    UpdateSummariesOnBC(run, bottom_boundary_condition_.get(), cycle_index);
   }
 
-  void Step::ClearCycleSummary() {
-    ClearSummariesOnBC(top_boundary_condition_.get());
-    ClearSummariesOnBC(bottom_boundary_condition_.get());
+  void Step::ClearCycleSummary(State& run) {
+    ClearSummariesOnBC(run, top_boundary_condition_.get());
+    ClearSummariesOnBC(run, bottom_boundary_condition_.get());
   }
 
   CycleEndpointSummary* Step::FindSummaryForEndpoint(const std::string& endpoint_name) {
@@ -228,16 +234,16 @@ namespace adsim {
     return endpoints;
   }
 
-  std::vector<Step::LoggedEndpoint> Step::LoggedEndpoints() {
+  std::vector<Step::LoggedEndpoint> Step::LoggedEndpoints(State& run) {
     std::vector<LoggedEndpoint> out;
     auto add = [&](IBoundaryCondition* bc) {
       if (!bc) return;
       if (auto* fbc = dynamic_cast<FlowBoundaryCondition*>(bc)) {
         for (auto& stream : fbc->streams_) {
-          if (stream) out.push_back({&stream->stream_data_, bc->location_, stream.get(), nullptr});
+          if (stream) out.push_back({&run.Endpoint(stream->endpoint_id_).history, bc->location_, stream.get(), nullptr});
         }
       } else if (auto* pbc = dynamic_cast<PressureBoundaryCondition*>(bc)) {
-        out.push_back({&pbc->stream_data_, bc->location_, nullptr, pbc});
+        out.push_back({&run.Endpoint(pbc->endpoint_id_).history, bc->location_, nullptr, pbc});
       }
     };
     add(bottom_boundary_condition_.get());
@@ -254,7 +260,7 @@ namespace adsim {
     };
     const NodeMixing bottom = mixing(bottom_boundary_condition_.get());
     const NodeMixing top = mixing(top_boundary_condition_.get());
-    for (const auto& ep : LoggedEndpoints()) {
+    for (const auto& ep : LoggedEndpoints(state.Run())) {
       if (ep.stream) out.push_back(ep.stream->Sample(state, time, ep.location,
                                                      ep.location == BoundaryLocation::TOP ? &top : &bottom));
       else if (ep.pressure) out.push_back(ep.pressure->Sample(state, time));

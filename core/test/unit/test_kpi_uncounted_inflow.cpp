@@ -21,22 +21,28 @@
 #include "adsim/solver/kpi_history.h"
 #include "adsim/solver/kpis.h"
 #include "adsim/solver/log.h"
+#include "adsim/solver/state.h"
 
 namespace adsim {
 namespace {
 
   const std::string CO2 = "CarbonDioxide";
 
-  std::unique_ptr<BoundaryStream> MakeStream(const std::string& name, double total, double co2) {
+  // Its log is in `run` (the run's State), under an endpoint ID of its own.
+  std::unique_ptr<BoundaryStream> MakeStream(State& run, const std::string& name, double total, double co2) {
+    static size_t next_id = 1;
     auto s = std::make_unique<BoundaryStream>();
     s->name_ = name;
-    s->stream_data_.time_series_ = { 0.0, 1.0 };
-    s->stream_data_.molar_flow_ = { total, total };
-    s->stream_data_.component_molar_flow_[CO2] = { co2, co2 };
+    s->endpoint_id_ = next_id++;
+    StreamData& log = run.Endpoint(s->endpoint_id_).history;
+    log.time_series_ = { 0.0, 1.0 };
+    log.molar_flow_ = { total, total };
+    log.component_molar_flow_[CO2] = { co2, co2 };
     return s;
   }
 
   struct Rig {
+    State run;  // the endpoint logs
     Step step;
     BoundaryStream partner;  // what "Equalise" is connected to
     EquationLog eq_log;
@@ -51,12 +57,12 @@ namespace {
 
     auto top = std::make_unique<FlowBoundaryCondition>();
     top->location_ = BoundaryLocation::TOP;
-    top->streams_.push_back(MakeStream("Product", 2.0, 1.6));    // leaving
-    top->streams_.push_back(MakeStream("Vent", -0.5, -0.3));     // entering (backflow)
-    top->streams_.push_back(MakeStream("Equalise", -1.0, -0.7)); // entering
+    top->streams_.push_back(MakeStream(rig->run, "Product", 2.0, 1.6));    // leaving
+    top->streams_.push_back(MakeStream(rig->run, "Vent", -0.5, -0.3));     // entering (backflow)
+    top->streams_.push_back(MakeStream(rig->run, "Equalise", -1.0, -0.7)); // entering
     top->streams_.back()->connection_.MakeConnection(7, rig->partner);
     if (vent_quadrature) {
-      EndpointIntegrals& q = top->streams_[1]->stream_data_.integrals_;
+      EndpointIntegrals& q = rig->run.Endpoint(top->streams_[1]->endpoint_id_).history.integrals_;
       q.valid = true;
       q.component_in[CO2] = 0.25;
       q.component_out[CO2] = 0.1;
@@ -65,13 +71,13 @@ namespace {
 
     auto bottom = std::make_unique<FlowBoundaryCondition>();
     bottom->location_ = BoundaryLocation::BOTTOM;
-    bottom->streams_.push_back(MakeStream("Feed", 4.0, 2.0));
+    bottom->streams_.push_back(MakeStream(rig->run, "Feed", 4.0, 2.0));
     rig->step.bottom_boundary_condition_ = std::move(bottom);
 
     rig->eq_log.sys_data.molar_mass[CO2] = 0.044;
     rig->eq_log.sys_data.total_cycle_time = 10.0;
     rig->b_log.sys_data.step_list_.push_back("Step");
-    rig->b_log.LogEndOfStep(rig->step, 0, 0);
+    rig->b_log.LogEndOfStep(rig->step, rig->run, 0, 0);
 
     rig->config.SyncToComponents({ CO2 });
     ComponentKPIConfig* c = rig->config.FindByComponent(CO2);
@@ -128,7 +134,7 @@ TEST(KpiUncountedInflow, ZeroWithoutExternalInflow) {
   // A top end without the Vent stream (the log still holds the other streams).
   auto top = std::make_unique<FlowBoundaryCondition>();
   top->location_ = BoundaryLocation::TOP;
-  top->streams_.push_back(MakeStream("Product", 2.0, 1.6));
+  top->streams_.push_back(MakeStream(rig->run, "Product", 2.0, 1.6));
   rig->steps[0].top_boundary_condition_ = std::move(top);
   const auto recs = ComputeCycleKPIs(rig->config, rig->steps, rig->eq_log, rig->b_log, 0);
   const KPIRecord& r = Record(recs);

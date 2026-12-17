@@ -42,6 +42,7 @@
 // measured); after 18 cycles it moves by less than 0.01 Pa per cycle.
 
 #include "validation_helpers.h"
+#include "../fixtures/run_logs.h"
 
 namespace adsim {
 
@@ -154,7 +155,7 @@ namespace adsim {
       std::string error;
       EXPECT_TRUE(data.PerformChecks(error)) << error;
       EXPECT_GE(solver.IntegrateCycle(data.cycle, false), 0) << "Solver did not complete";
-      const auto& sd = valve->stream_data_;
+      const auto& sd = RunLog(solver.GetRunState(), valve->endpoint_id_);
       return {sd.pressure_boundary_.back(), TopEndCellPressure(solver.GetLog(), 0, 0),
               sd.GetOutflow(sd.time_series_.back())};
     }
@@ -205,8 +206,8 @@ namespace adsim {
       // the donor step at the same pressure).
       EXPECT_NEAR(TopEndCellPressure(log, last - 1, 0), TopEndCellPressure(log, last, 0), 0.01)
           << "Not at the cyclic steady state";
-      const auto& so = out->stream_data_;
-      const auto& si = in->stream_data_;
+      const auto& so = RunLog(solver.GetRunState(), out->endpoint_id_);
+      const auto& si = RunLog(solver.GetRunState(), in->endpoint_id_);
       return {so.GetOutflow(so.time_series_.back()), -si.GetOutflow(si.time_series_.back()),
               TopEndCellPressure(log, last, 0), TopEndCellPressure(log, last, 1),
               so.pressure_boundary_.back(), si.pressure_boundary_.back()};

@@ -34,9 +34,9 @@ namespace adsim {
     public:
       ThrowingBoundaryValue(double value, double t_throw)
         : ConstantBoundaryValue(value), t_throw_(t_throw) {}
-      double GetValue(double time) override {
+      double GetValue(double time, const RampStart* run = nullptr) const override {
         if (time >= t_throw_) throw std::out_of_range("injected residual failure");
-        return ConstantBoundaryValue::GetValue(time);
+        return ConstantBoundaryValue::GetValue(time, run);
       }
     private:
       double t_throw_;

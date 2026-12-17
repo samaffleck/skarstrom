@@ -145,7 +145,7 @@ namespace adsim {
     // " Residual evaluation threw: <what>." when UpdateResiduals caught an
     // exception since the last call (it then returns an IDA error code), else
     // empty. Consumes the stored message.
-    std::string ResidualErrorSuffix(RunState& run) {
+    std::string ResidualErrorSuffix(State& run) {
       const std::string what = run.TakeResidualError();
       return what.empty() ? std::string{} : " Residual evaluation threw: " + what + ".";
     }
@@ -212,7 +212,7 @@ namespace adsim {
       const bool ok = step_ok && solver_data.StepQuadratures(q);
       balance.inventory_start = std::move(inventory_start);
       balance.inventory_end = ColumnInventory(user_data, equations);
-      DistributeKpiQuadratures(step, solver_data.QuadratureLayout(), user_data.fluid.components_, q, ok, balance);
+      DistributeKpiQuadratures(step, solver_data.State(), solver_data.QuadratureLayout(), user_data.fluid.components_, q, ok, balance);
       RecordStepEnergy(user_data, equations, step, std::move(energy_start), balance);
       return balance;
     }
@@ -240,7 +240,10 @@ namespace adsim {
     }
   }
 
-  CoupledSolver::CoupledSolver(UserData& data) : user_data_(data), accelerator_(data.settings.acc_css) {}
+  CoupledSolver::CoupledSolver(UserData& data) : user_data_(data), accelerator_(data.settings.acc_css) {
+    // The run's State (solver/state.h) is the integrator's.
+    equations_.BindState(&solver_data_.State());
+  }
 
   void CoupledSolver::LogMessage(LogLevel level, const std::string& msg) {
     if (message_callback_ && level <= log_level_) {
@@ -280,7 +283,7 @@ namespace adsim {
         error_message += "the initial state does not fit the deck: " + mismatch;
         return false;
       }
-      ApplyCycleStateDAE(*initial_state_, user_data_, equations_);
+      ApplyCycleState(*initial_state_, user_data_, equations_);
       first_step.Initialise(state);
     }
 
@@ -301,6 +304,7 @@ namespace adsim {
     
     // Set step start time for boundary conditions (they expect time relative to step start)
     solver_data_.State().step_start_time = t_start;
+    solver_data_.State().step = step_index;
     
     // Calculate final time for this step (current time + step duration)
     double t_final = t_start + step.step_time_;
@@ -537,7 +541,7 @@ namespace adsim {
       const bool step_ok = flag >= 0 && flag != 99;
       StepBalance balance = FinishStepQuadratures(solver_data_, user_data_, equations_, step,
                                                   std::move(inventory_start), std::move(energy_start), step_ok);
-      boundary_log_.LogEndOfStep(step, cycle_index, step_index);
+      boundary_log_.LogEndOfStep(step, solver_data_.State(), cycle_index, step_index);
       if (balance.valid) {
         LogMessage(LogLevel::HIGH, DescribeStepBalance(step, balance));
         boundary_log_.LogStepBalance(cycle_index, step_index, std::move(balance));
@@ -547,7 +551,7 @@ namespace adsim {
     // Snapshot the just-finished step's outlet aggregates so any downstream
     // BufferTankSource consumer (later this cycle or any future cycle) reads
     // the most recent run's averages.
-    step.UpdateCycleSummary(cycle_index);
+    step.UpdateCycleSummary(solver_data_.State(), cycle_index);
 
     return flag;
   }
@@ -577,24 +581,18 @@ namespace adsim {
       return -1;
     }
 
-    // Invalidate the buffer-tank cycle summaries (which are also serialised
-    // with the deck) so cycle 1 always uses the first-cycle assumption. Must
-    // precede Initialise: the IDA consistent-IC solve already evaluates the
-    // first step's inlet flows.
-    for (auto& step : cycle.step_list_)
-      step.ClearCycleSummary();
+    // A run starts without endpoint histories and summaries, so cycle 1 uses
+    // the first-cycle assumptions (a warm start sets them, ApplyCycleState in
+    // Initialise). Must precede Initialise: the IDA consistent-IC solve
+    // already evaluates the first step's inlet flows.
+    solver_data_.State().ClearEndpoints();
 
-    // Warm start (SetInitialState): the state's endpoint histories and
-    // summaries stand in for the ones a fresh run starts without. Restored
-    // here, before the consistent-IC solve reads the first step's inlets, and
-    // again after the clear below.
     if (initial_state_) {
       const std::string why = CycleStateIncompatibility(*initial_state_, user_data_);
       if (!why.empty()) {
         LogMessage(LogLevel::LOW, "Initialisation failed: the initial state does not fit the deck: " + why);
         return -1;
       }
-      ApplyCycleStateHistories(*initial_state_, user_data_);
     }
 
     Step& first_step = cycle.step_list_[0];
@@ -604,16 +602,9 @@ namespace adsim {
       return -1;
     }
 
-    // Clear stream_data_ for every step so connected boundary streams don't
-    // read stale data from a previous simulation's last cycle.
-    for (auto& step : cycle.step_list_)
-      step.ClearOutletConditions();
-    if (initial_state_) ApplyCycleStateHistories(*initial_state_, user_data_);
-
-    // Bind every consumer's BufferTankSource.summary_ pointer to the matching
-    // source endpoint summary. Must happen after PerformChecks (which already
-    // calls this) but is repeated here because the solver can be re-entered
-    // without a fresh PerformChecks call.
+    // Resolve every consumer's BufferTankSource source endpoint. Must happen
+    // after PerformChecks (which already calls this) but is repeated here
+    // because the solver can be re-entered without a fresh PerformChecks call.
     cycle.ResolveBufferTankSources();
 
     int sys_size = equations_.GetSystemSize();
@@ -683,7 +674,7 @@ namespace adsim {
       for (auto& step : cycle.step_list_) {
         if (stop_requested_) return 99; // Interrupted by user
         // Clear logs for each step (streams will initialize on first use if needed)
-        step.ClearOutletConditions();
+        step.ClearOutletConditions(solver_data_.State());
 
         LogMessage(LogLevel::MEDIUM, "  Step " + std::to_string(step_index + 1)
                    + "/" + std::to_string(total_steps) + ": \"" + step.step_name_ + "\"");
@@ -820,7 +811,10 @@ namespace adsim {
     return flag;
   }
 
-  CoupledSolverChuncked::CoupledSolverChuncked(UserData& data) : user_data_(data), accelerator_(data.settings.acc_css) {}
+  CoupledSolverChuncked::CoupledSolverChuncked(UserData& data) : user_data_(data), accelerator_(data.settings.acc_css) {
+    // The run's State (solver/state.h) is the integrator's.
+    equations_.BindState(&solver_data_.State());
+  }
 
   void CoupledSolverChuncked::LogMessage(LogLevel level, const std::string& msg) {
     if (message_callback_ && level <= log_level_) {
@@ -896,18 +890,10 @@ namespace adsim {
       run_health_.Begin(user_data_);
       jump_cycles_.clear();
 
-      // Clear stream_data_ for every step so connected boundary streams don't
-      // read stale data from a previous simulation's last cycle, and invalidate
-      // the buffer-tank cycle summaries (which are also serialised with the
-      // deck) so cycle 1 always uses the first-cycle assumption.
-      for (auto& step : cycle.step_list_) {
-        step.ClearOutletConditions();
-        step.ClearCycleSummary();
-      }
-      // A warm start's endpoint histories and summaries stand in for the ones
-      // a fresh run starts without; restored before the consistent-IC solve
-      // reads the first step's inlets.
-      if (warm_) ApplyCycleStateHistories(*initial_state_, user_data_);
+      // A run starts without endpoint histories and summaries, so connected
+      // streams do not read a previous run's last cycle and cycle 1 uses the
+      // first-cycle assumptions (a warm start sets them below, ApplyCycleState).
+      solver_data_.State().ClearEndpoints();
 
       // Set current step for initial conditions
       Step& first_step = cycle.step_list_[0];
@@ -926,7 +912,7 @@ namespace adsim {
           status_.Failed("Initialisation failed! " + text, IDA_ILL_INPUT);
           return;
         }
-        ApplyCycleStateDAE(*initial_state_, user_data_, equations_);
+        ApplyCycleState(*initial_state_, user_data_, equations_);
         first_step.Initialise(state);
       }
 
@@ -1139,7 +1125,7 @@ namespace adsim {
                                                   std::move(step_energy_start_), true);
       step_inventory_start_.clear();
       step_energy_start_ = ColumnEnergy{};
-      boundary_log_.LogEndOfStep(step, cycle_index, step_index);
+      boundary_log_.LogEndOfStep(step, solver_data_.State(), cycle_index, step_index);
       if (balance.valid) {
         LogMessage(LogLevel::HIGH, DescribeStepBalance(step, balance));
         boundary_log_.LogStepBalance(cycle_index, step_index, std::move(balance));
@@ -1149,7 +1135,7 @@ namespace adsim {
       // downstream BufferTankSource consumer (mirrors
       // CoupledSolver::IntegrateStep). cycle_index / step_index were read
       // before StepComplete(), so they still name the step that finished.
-      step.UpdateCycleSummary(cycle_index);
+      step.UpdateCycleSummary(solver_data_.State(), cycle_index);
     };
 
     // Defensive: a zero-length step (rejected by Cycle::PerformChecks) would never
@@ -1293,6 +1279,7 @@ namespace adsim {
 
     // Set for boundary conditions to calculate offset
     solver_data_.State().step_start_time = t_start;
+    solver_data_.State().step = step_index;
 
     // Set the final integration time
     double t_final = t_start + step.step_time_;
@@ -1315,7 +1302,7 @@ namespace adsim {
     if (step_index == 0) cycle_start_time_ = t_start;
 
     // Clear logs for this step ??
-    step.ClearOutletConditions();
+    step.ClearOutletConditions(solver_data_.State());
 
     // Log initial state
     Log(step, t_start, step_index, cycle_index);
@@ -1445,7 +1432,8 @@ namespace adsim {
   }
 
   RunContext& SolverData::BindRunContext(UserData& user_data, Equations& equations) {
-    if (!run_context_ || &run_context_->Data() != &user_data || &run_context_->Eq() != &equations)
+    if (!run_context_ || &run_context_->Data() != &user_data || &run_context_->Eq() != &equations ||
+        &equations.Run() != &run_state_)
       run_context_.emplace(user_data, equations, run_state_);
     return *run_context_;
   }

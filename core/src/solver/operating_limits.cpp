@@ -6,6 +6,7 @@
  */
 #include "../pch.h"
 #include "adsim/solver/operating_limits.h"
+#include "adsim/solver/state.h"
 #include "adsim/objects/user_data.h"
 #include "adsim/objects/wall_design.h"
 #include "adsim/solver/log.h"
@@ -70,7 +71,14 @@ namespace adsim {
       const StreamData* data = nullptr;
     };
 
-    std::vector<ExternalEndpoint> ExternalEndpoints(const UserData& data) {
+    // The log of an endpoint in `run`; an empty log when there is none.
+    const StreamData* LogOf(const State* run, size_t endpoint_id) {
+      static const StreamData kEmpty;
+      const StreamData* d = run ? run->History(endpoint_id) : nullptr;
+      return d ? d : &kEmpty;
+    }
+
+    std::vector<ExternalEndpoint> ExternalEndpoints(const UserData& data, const State* run) {
       std::vector<ExternalEndpoint> out;
       const auto& steps = data.cycle.step_list_;
       for (int k = 0; k < static_cast<int>(steps.size()); ++k) {
@@ -80,13 +88,13 @@ namespace adsim {
           if (const auto* p = dynamic_cast<const PressureBoundaryCondition*>(bc)) {
             if (p->connection_.IsConnected()) continue;
             out.push_back({k, std::string("pressure boundary at the ") + end, p->endpoint_id_, p->direction_,
-                           false, false, &p->stream_data_});
+                           false, false, LogOf(run, p->endpoint_id_)});
           } else if (const auto* f = dynamic_cast<const FlowBoundaryCondition*>(bc)) {
             for (const auto& st : f->streams_) {
               if (!st || st->connection_.IsConnected()) continue;
               const auto* v = dynamic_cast<const ValveBoundaryStream*>(st.get());
               out.push_back({k, "stream \"" + st->name_ + "\" (" + end + ")", st->endpoint_id_, f->direction_,
-                             v != nullptr, v != nullptr && v->check_valve_, &st->stream_data_});
+                             v != nullptr, v != nullptr && v->check_valve_, LogOf(run, st->endpoint_id_)});
             }
           }
         }
@@ -106,7 +114,7 @@ namespace adsim {
       const StreamData* partner = nullptr;  // the partner's log
     };
 
-    std::vector<ConnectedEndpoint> ConnectedEndpoints(const UserData& data) {
+    std::vector<ConnectedEndpoint> ConnectedEndpoints(const UserData& data, const State* run) {
       std::vector<ConnectedEndpoint> out;
       const auto& steps = data.cycle.step_list_;
       for (int k = 0; k < static_cast<int>(steps.size()); ++k) {
@@ -114,15 +122,15 @@ namespace adsim {
           if (!bc) continue;
           const char* end = bc->location_ == BoundaryLocation::TOP ? "top" : "bottom";
           if (const auto* p = dynamic_cast<const PressureBoundaryCondition*>(bc)) {
-            if (!p->connection_.IsConnected() || !p->connection_.stream_) continue;
+            if (!p->connection_.IsConnected() || !p->connection_.HasPartner()) continue;
             out.push_back({k, std::string("pressure boundary at the ") + end, p->endpoint_id_, p->connection_.GetID(),
-                           false, p, &p->stream_data_, p->connection_.stream_});
+                           false, p, LogOf(run, p->endpoint_id_), LogOf(run, p->connection_.PartnerEndpointId())});
           } else if (const auto* f = dynamic_cast<const FlowBoundaryCondition*>(bc)) {
             for (const auto& st : f->streams_) {
-              if (!st || !st->connection_.IsConnected() || !st->connection_.stream_) continue;
+              if (!st || !st->connection_.IsConnected() || !st->connection_.HasPartner()) continue;
               out.push_back({k, "stream \"" + st->name_ + "\" (" + end + ")", st->endpoint_id_,
                              st->connection_.GetID(), dynamic_cast<const PumpBoundaryStream*>(st.get()) != nullptr,
-                             nullptr, &st->stream_data_, st->connection_.stream_});
+                             nullptr, LogOf(run, st->endpoint_id_), LogOf(run, st->connection_.PartnerEndpointId())});
             }
           }
         }
@@ -149,7 +157,8 @@ namespace adsim {
 
   } // namespace
 
-  OperatingLimitsReport CheckOperatingLimits(const UserData& data, const EquationLog& log, int cycle) {
+  OperatingLimitsReport CheckOperatingLimits(const UserData& data, const EquationLog& log, int cycle,
+                                             const State* run) {
     OperatingLimitsReport report;
     const auto& sim_log = log.GetSimulationLog();
     if (sim_log.empty()) return report;
@@ -347,7 +356,7 @@ namespace adsim {
     // Connected endpoints (pressure equalisation, light-product
     // pressurisation) carry flow both ways by design and are not checked.
     if (cycle_it == std::prev(sim_log.end()) && enabled(OperatingLimit::OutletBackflow)) {
-      const auto endpoints = ExternalEndpoints(data);
+      const auto endpoints = ExternalEndpoints(data, run);
       double feed = 0.0;
       for (const auto& e : endpoints)
         if (e.direction == BoundaryDirection::INLET) feed += MolesIn(*e.data);
@@ -377,7 +386,7 @@ namespace adsim {
     // Connections: gas from the lower to the higher pressure. Read from the
     // endpoints' own logs, so only for the last logged cycle.
     if (cycle_it == std::prev(sim_log.end()) && enabled(OperatingLimit::ConnectionPressure)) {
-      const auto connected = ConnectedEndpoints(data);
+      const auto connected = ConnectedEndpoints(data, run);
       std::map<size_t, std::vector<const ConnectedEndpoint*>> by_pair;
       for (const auto& e : connected) by_pair[e.pair_id].push_back(&e);
       auto partner_of = [&](const ConnectedEndpoint& e) -> std::string {
@@ -394,7 +403,7 @@ namespace adsim {
                             [&](const StepOperatingSummary& s) { return s.step == step; });
       };
       double feed = 0.0;
-      for (const auto& e : ExternalEndpoints(data))
+      for (const auto& e : ExternalEndpoints(data, run))
         if (e.direction == BoundaryDirection::INLET) feed += MolesIn(*e.data);
 
       for (const auto& e : connected) {
@@ -434,7 +443,7 @@ namespace adsim {
           const char* end = bc->location_ == BoundaryLocation::TOP ? "top" : "bottom";
           for (const auto& st : f->streams_) {
             if (!dynamic_cast<const PumpBoundaryStream*>(st.get())) continue;
-            const StreamData& d = st->stream_data_;
+            const StreamData& d = *LogOf(run, st->endpoint_id_);
             const auto& t = d.time_series_;
             const auto& W = d.electrical_power_;
             if (t.size() < 2 || W.size() != t.size()) continue;

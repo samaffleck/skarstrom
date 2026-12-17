@@ -24,6 +24,7 @@
 #include "adsim/objects/deck_edit.h"
 
 #include <gtest/gtest.h>
+#include "../fixtures/run_logs.h"
 
 namespace adsim {
 
@@ -40,10 +41,16 @@ namespace adsim {
     run.on_message = [](LogLevel, const std::string&) {};
     run.progress = [&](const RunProgress& p) {
       if (p.step != 0) return true;
-      for (auto& e : sim.Data().cycle.step_list_[0].LoggedEndpoints()) {
+      // The logs are in the run's State; the deck gives the structure (the
+      // run's copy has the same endpoint IDs).
+      const State* run_state = sim.LastRunState();
+      if (!run_state) return true;
+      State structure;
+      for (auto& e : sim.Data().cycle.step_list_[0].LoggedEndpoints(structure)) {
         if (!e.stream || !e.stream->connection_.IsConnected()) continue;
-        const auto it = e.data->mole_fraction_boundary_.find("Water");
-        if (it != e.data->mole_fraction_boundary_.end())
+        const StreamData& log = RunLog(*run_state, e.stream->endpoint_id_);
+        const auto it = log.mole_fraction_boundary_.find("Water");
+        if (it != log.mole_fraction_boundary_.end())
           for (double y : it->second) { y_max = std::max(y_max, y); y_min = std::min(y_min, y); }
       }
       return true;

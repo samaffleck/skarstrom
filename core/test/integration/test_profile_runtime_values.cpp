@@ -1,11 +1,11 @@
 // test_profile_runtime_values.cpp
 //
 // Regression tests for L-05: pressure-driven profile parents (PressureBoundaryCondition,
-// ValveBoundaryStream) call InitialiseStartValue / InitialiseStepTime at every step
+// ValveBoundaryStream) set the ramp start values (RampStart) at every step
 // start (start = current bed-end pressure, ramp = whole step). Those used to assign
 // through ExpressionParam::operator=, which rewrote the user's expression strings
 // (start_value_ / ramp_time_ / step_time_) and persisted the runtime values into the
-// saved deck. The runtime values now live in transient members, so:
+// saved deck. The runtime values now live in the run's State (State::step_values), so:
 //
 //  * after a run the user's expressions are untouched (formulas survive);
 //  * the profile values the solver sees are unchanged — the user's start/ramp are

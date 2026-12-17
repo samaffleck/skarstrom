@@ -76,10 +76,12 @@ namespace {
     return options;
   }
 
-  // Every endpoint's StreamData and summary of a deck, and every connection
-  // and buffer tank.
+  // Every endpoint's ID field and ID of a deck, and every connection and
+  // buffer tank. (The endpoint logs and summaries are run data, in the
+  // run's State.)
   struct Links {
-    std::set<const void*> stream_data, summaries;
+    std::set<const void*> id_fields;
+    std::set<size_t> ids;
     std::vector<const Connection*> connections;
     std::vector<const BufferTankSource*> tanks;
   };
@@ -91,14 +93,14 @@ namespace {
         if (const auto* fbc = dynamic_cast<const FlowBoundaryCondition*>(bc)) {
           for (const auto& stream : fbc->streams_) {
             if (!stream) continue;
-            out.stream_data.insert(&stream->stream_data_);
-            out.summaries.insert(&stream->cycle_summary_);
+            out.id_fields.insert(&stream->endpoint_id_);
+            out.ids.insert(stream->endpoint_id_);
             out.connections.push_back(&stream->connection_);
             out.tanks.push_back(&stream->buffer_tank_);
           }
         } else if (const auto* pbc = dynamic_cast<const PressureBoundaryCondition*>(bc)) {
-          out.stream_data.insert(&pbc->stream_data_);
-          out.summaries.insert(&pbc->cycle_summary_);
+          out.id_fields.insert(&pbc->endpoint_id_);
+          out.ids.insert(pbc->endpoint_id_);
           out.connections.push_back(&pbc->connection_);
           out.tanks.push_back(&pbc->buffer_tank_);
         }
@@ -114,16 +116,15 @@ namespace {
     const Links b = CollectLinks(copy);
     int checked = 0;
     for (const Connection* c : b.connections) {
-      if (!c->stream_) continue;
+      if (!c->partner_) continue;
       ++checked;
-      EXPECT_TRUE(b.stream_data.count(c->stream_)) << "a connection of the copy points outside the copy";
-      EXPECT_FALSE(a.stream_data.count(c->stream_)) << "a connection of the copy points into the original";
+      EXPECT_TRUE(b.id_fields.count(c->partner_)) << "a connection of the copy points outside the copy";
+      EXPECT_FALSE(a.id_fields.count(c->partner_)) << "a connection of the copy points into the original";
     }
     for (const BufferTankSource* t : b.tanks) {
-      if (!t->summary_) continue;
+      if (!t->IsActive()) continue;
       ++checked;
-      EXPECT_TRUE(b.summaries.count(t->summary_)) << "a buffer tank of the copy reads a summary outside the copy";
-      EXPECT_FALSE(a.summaries.count(t->summary_)) << "a buffer tank of the copy reads the original's summary";
+      EXPECT_TRUE(b.ids.count(t->source_endpoint_id_)) << "a buffer tank of the copy names no endpoint of the copy";
     }
     return checked;
   }

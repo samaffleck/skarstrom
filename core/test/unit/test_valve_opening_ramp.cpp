@@ -137,7 +137,7 @@ namespace adsim {
       EXPECT_TRUE(data.PerformChecks(error)) << error;
       CoupledSolver solver{data};
       EXPECT_GE(solver.IntegrateCycle(data.cycle, false), 0);
-      const auto r = CheckOperatingLimits(data, solver.GetLog());
+      const auto r = CheckOperatingLimits(data, solver.GetLog(), -1, &solver.GetRunState());
       EXPECT_EQ(r.steps.size(), 1u);
       return {r.steps.at(0).max_approach_to_fluidisation, r.steps.at(0).max_pressure};
     }

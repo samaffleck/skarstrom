@@ -18,9 +18,12 @@
 // diffusion table). The deck passed in is never written, so a run on the
 // model leaves the user's document as it was.
 //
-// The run still keeps some of its working data on the model's deck (the
-// endpoint histories and summaries, the per-cell values of run-time
-// expressions, the IAST warm starts): RunDeck() gives the run that copy.
+// The run keeps its run data in the solver's State (solver/state.h): the
+// endpoint histories and summaries, the ramp start values, the degradation
+// activities and the IAST and reaction warm starts. It still writes some
+// working data into the deck objects it reads (the per-cell values of
+// run-time expressions and per-step caches): RunDeck() gives the run that
+// copy.
 // Results that depend on the run (operating limits, degradation, the series
 // of the bed) read Deck() of the run's model.
 
@@ -75,10 +78,10 @@ namespace adsim {
     // Cells of the column, ghost and void cells included (0 when unchecked).
     int NumberOfCells() const { return number_of_cells_; }
 
-    // TRANSITIONAL. The copy the solver integrates: a run still writes its
-    // working data (endpoint histories and summaries, per-cell expression
-    // values, IAST warm starts) into the deck objects it reads. Only the run
-    // of this model may use it, and one run at a time.
+    // TRANSITIONAL. The copy the solver integrates: a run still writes some
+    // working data (per-cell expression values, per-step caches) into the
+    // deck objects it reads; its run data is in the solver's State. Only the
+    // run of this model may use it, and one run at a time.
     UserData& RunDeck() const { return *deck_; }
 
   private:
