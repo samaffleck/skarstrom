@@ -317,6 +317,7 @@ python/                pybind11 bindings (src/bindings.cpp), the skarstrom packa
 examples/              decks/ (bundled decks), one script per deck family, notebooks/
 data/adsorbents/       curated adsorbent library: library.json + <key>.json
 data/cycles/           cycle templates (written by test_cycle_designs.cpp)
+.claude/skills/        agent skills for contributors (asd-ste100, copied from upstream; see its SOURCE.md)
 docs/                  MkDocs sources (validation.md, validation-figures.md, assets/validation/ and adsorbent-library.md are GENERATED)
 scripts/               docs generators (scripts/docs/), release and consumer test scripts
 external/              submodules (sundials, cereal, muparser, dlib, units, googletest) + vendored eigen-3.4.0
@@ -335,6 +336,20 @@ ctest --preset linux-release -L slow    # slow verification tier (main and night
 pip install . && pytest python/tests    # Python package + example smoke tests
 pip install -r requirements-docs.txt && mkdocs build --strict
 ```
+
+### Documentation voice
+
+The pages under `docs/` are reference for agents. An agent reads them to run, build or change a simulation. Write them for this reader.
+
+- **Be exact.** Give the parameter path, the unit, the default, the bounds, the source location and the limits. Say what the engine does not support.
+- **Check the facts against the code.** Do this before you change prose. Read the header in `core/include/adsim/` or the registry entry. Do not copy a value from another page.
+- **Use one term for each concept.** Do not rotate synonyms.
+- **Prefer structure to prose.** Use symbol tables, lists and tables. Use numbered steps for a procedure. Give one short opening paragraph on each page.
+- **Keep the heading anchors.** Other sites link to them. Do not rename a heading without a reason. If you must rename it, keep the old anchor.
+- **Use the `asd-ste100` skill** (`.claude/skills/asd-ste100/`, with the source in `SOURCE.md`).
+  - Use Strict mode for procedures and reference.
+  - Use STE-flavored mode for explanations.
+  - `scripts/ste-lint.py` in the skill is advice. It is not a gate. No CI job runs it.
 
 ### Conventions
 
