@@ -642,10 +642,10 @@
             },
             "Bottom_Void": {
                 "cereal_class_version": 2,
-                "Enabled": false,
+                "Enabled": true,
                 "Volume": {
-                    "Value": 0.0001,
-                    "Expression": "0.0001",
+                    "Value": 0.00078,
+                    "Expression": "0.00078",
                     "DisplayUnitIndex": 0
                 },
                 "Resistance_Coefficient": {

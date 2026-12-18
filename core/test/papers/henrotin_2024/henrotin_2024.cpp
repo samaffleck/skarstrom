@@ -19,14 +19,20 @@
 //                          numbers of Table 3 and Section 3.1 (code to code).
 //   Breakthrough_<ads>     1 Nm3/h of 15/85 CO2/N2 into a clean column
 //                          (Section 3.1): the Eq. 7 loading against the
-//                          measured one; the front time and the peak
-//                          temperature are recorded, not asserted.
+//                          measured one; the outlet CO2 and the two
+//                          thermocouples against Fig. 5 (digitised,
+//                          core/data/henrotin_2024/).
 //   13X_Exp3, 13X_Exp23,   the 3-bed 6-step dual-reflux VPSA cycle (Fig. 2)
 //   MIL160_Exp3, _Exp27,   at the five experiments of Table 4: purity and
 //   MIL160_Exp36           recovery against the pilot. Exp23 and Exp27 are the
 //                          shipped decks; the others set the experiment's user
 //                          variables (SI Tables S2, S3) on the deck of the
-//                          same adsorbent.
+//                          same adsorbent. Exp23 and Exp27 also compare one
+//                          cycle with Figs. S4 and S5 (digitised): the column
+//                          pressure and the two thermocouples.
+//
+// The decks carry two values of the vacuum system that the source does not give,
+// fitted to the pilot's measured purity and recovery (README "Calibration").
 
 #include <gtest/gtest.h>
 
@@ -81,6 +87,14 @@ void ExpectHealthy(const RunResult& res, const std::string& label) {
                   << w.threshold << "): " << w.message;
 }
 
+// The series position [m] of a point z above the bottom of the packing. A void region is a
+// cell of the column's diameter, so the positions start at the bottom of the feed-end void.
+double BedZ(Simulation& sim, double z) {
+  if (sim.GetParameter("bed.bottom_void.enabled") == 0.0) return z;
+  const double d = sim.GetParameter("bed.diameter");
+  return z + sim.GetParameter("bed.bottom_void.volume") / (0.25 * M_PI * d * d);
+}
+
 validation::Series ToSeries(const TimeSeries& ts) {
   validation::Series s;
   s.t = ts.time;
@@ -111,13 +125,18 @@ struct BreakthroughCase {
   std::string deck;
   double mass;          // kg of adsorbent in the column, Table 2
   double tol_loading;   // abs, mmol/g
+  // Against Fig. 5 (digitised): outlet y_CO2 NRMSE (/ feed), front time (y = 7.5 %, rel),
+  // thermocouple RMSE [K] at 5 cm and at 25 cm.
+  double tol_nrmse, tol_front, tol_T_bottom, tol_T_top;
 };
 
 const std::map<std::string, BreakthroughCase> kBreakthroughs = {
-  // measured (0.22.1): 2.598 against 2.61 +/- 0.24 (-0.012)
-  {"13X", {"Henrotin2024_13X_Breakthrough", 0.8002, 0.05}},
-  // measured (0.22.1): 1.284 against 1.41 +/- 0.27 (-0.126)
-  {"MIL160", {"Henrotin2024_MIL160_Breakthrough", 0.446, 0.15}},
+  // measured (0.23.1.dev0): 2.602 against 2.61 +/- 0.24 (-0.008); Fig. 5: NRMSE 0.143, front
+  // 555 s against 638 s (-0.129), thermocouple RMSE 4.10 K (5 cm), 11.28 K (25 cm)
+  {"13X", {"Henrotin2024_13X_Breakthrough", 0.8002, 0.05, 0.16, 0.15, 5.0, 12.5}},
+  // measured (0.23.1.dev0): 1.295 against 1.41 +/- 0.27 (-0.115); Fig. 5: NRMSE 0.106, front
+  // 193 s against 174 s (+0.112), thermocouple RMSE 2.70 K (5 cm), 2.71 K (25 cm)
+  {"MIL160", {"Henrotin2024_MIL160_Breakthrough", 0.446, 0.15, 0.125, 0.13, 3.5, 3.5}},
 };
 
 // The outlet CO2 at which Eq. 7 stops: the paper stops at the feed's 15 %; the simulated
@@ -132,22 +151,30 @@ struct Experiment {
   double t_ads, t_LR, t_co, Q_LR, p_co;
   // Regression bounds (purity, recovery: percentage points; energy: relative).
   double tol_purity, tol_recovery, tol_energy;
+  // The measured cycle of SI Fig. S4 or S5 (digitised; core/data/henrotin_2024/<trace>_*.csv),
+  // or empty. Regression bounds: the column pressure in counter-current evacuation and light
+  // reflux (RMSE, bar), the thermocouples at 5 and 25 cm (RMSE, K).
+  std::string trace = {};
+  double tol_P = 0.0, tol_T_bottom = 0.0, tol_T_top = 0.0;
 };
 
-// Regression bounds: the measured errors (0.22.1) plus a margin. They are not agreement: the
-// simulated recovery is 5-35 points above the pilot in every run, and the energy 18-48 % below
-// (README "Metrics" and "Attribution").
+// Regression bounds: the measured errors (0.23.1.dev0) plus a margin. The decks carry the
+// two calibrated values of the vacuum system (README "Calibration"). These five runs are
+// training runs of the calibration; examples/henrotin_2024.py --doe checks the 54 held-out runs.
+// The energy is 17-36 % below the paper's (README "Metrics").
 const std::map<std::string, Experiment> kExperiments = {
-  // measured: purity 89.39 (-5.11), recovery 99.73 (+35.23), energy 277.6 kWh/t (-0.475)
-  {"13X_Exp3", {"Henrotin2024_13X_Exp23", 147, 100, 26, 0.22, 0.6e5, 6.0, 36.5, 0.50}},
-  // measured: purity 84.70 (+5.00), recovery 99.47 (+14.47), energy 226.9 kWh/t (-0.335)
-  {"13X_Exp23", {"Henrotin2024_13X_Exp23", 128, 40, 24, 0.3, 0.6e5, 6.0, 15.5, 0.36}},
-  // measured: purity 96.33 (+0.33), recovery 99.84 (+11.14), energy 254.9 kWh/t (-0.184)
-  {"MIL160_Exp3", {"Henrotin2024_MIL160_Exp27", 160, 100, 20, 0.2, 0.5e5, 1.5, 12.0, 0.21}},
-  // measured: purity 88.13 (-1.87), recovery 99.92 (+7.22), energy 217.1 kWh/t (-0.410)
-  {"MIL160_Exp27", {"Henrotin2024_MIL160_Exp27", 130, 75, 20, 0.15, 0.6e5, 3.0, 8.0, 0.44}},
-  // measured: purity 81.18 (+5.88), recovery 100.00 (+4.70), energy 234.1 kWh/t (-0.284)
-  {"MIL160_Exp36", {"Henrotin2024_MIL160_Exp27", 100, 40, 20, 0.3, 0.6e5, 7.0, 5.5, 0.31}},
+  // measured: purity 89.73 (-4.77), recovery 60.35 (-4.15), energy 436.7 kWh/t (-0.174)
+  {"13X_Exp3", {"Henrotin2024_13X_Exp23", 147, 100, 26, 0.22, 0.6e5, 6.0, 5.5, 0.21}},
+  // measured: purity 86.38 (+6.68), recovery 90.88 (+5.88), energy 219.4 kWh/t (-0.357);
+  // Fig. S4: pressure RMSE 0.095 bar, thermocouple RMSE 4.74 K (5 cm), 3.12 K (25 cm)
+  {"13X_Exp23", {"Henrotin2024_13X_Exp23", 128, 40, 24, 0.3, 0.6e5, 7.5, 7.0, 0.39, "13X_Exp23", 0.115, 5.75, 4.25}},
+  // measured: purity 92.43 (-3.57), recovery 82.94 (-5.76), energy 301.3 kWh/t (-0.035)
+  {"MIL160_Exp3", {"Henrotin2024_MIL160_Exp27", 160, 100, 20, 0.2, 0.5e5, 4.5, 7.0, 0.07}},
+  // measured: purity 87.91 (-2.09), recovery 96.44 (+3.74), energy 238.7 kWh/t (-0.351);
+  // Fig. S5: pressure RMSE 0.108 bar, thermocouple RMSE 7.89 K (5 cm), 4.61 K (25 cm)
+  {"MIL160_Exp27", {"Henrotin2024_MIL160_Exp27", 130, 75, 20, 0.15, 0.6e5, 3.0, 5.0, 0.38, "MIL160_Exp27", 0.13, 9.0, 5.75}},
+  // measured: purity 76.50 (+1.20), recovery 97.75 (+2.45), energy 222.6 kWh/t (-0.319)
+  {"MIL160_Exp36", {"Henrotin2024_MIL160_Exp27", 100, 40, 20, 0.3, 0.6e5, 2.25, 3.5, 0.35}},
 };
 
 }  // namespace
@@ -212,17 +239,35 @@ protected:
     const double t_front = validation::CrossingTime(y, 0.5 * kFeedCO2);
     double t_max = 0.0;
     for (double z : {0.05, 0.25})  // the immersion-sleeve thermocouples (Section 2.1)
-      t_max = std::max(t_max, validation::MaxValue(ToSeries(sim.Series("temperature", {}, SeriesLocation::Position, z))));
+      t_max = std::max(t_max, validation::MaxValue(ToSeries(sim.Series("temperature", {}, SeriesLocation::Position, BedZ(sim, z)))));
     std::printf("\n[KPI] Henrotin 2024 %s | Eq. 7 loading %.4f mmol/g (to t = %.0f s) | front (y = 7.5 %%) %.1f s | "
                 "peak T %.2f C\n\n", name.c_str(), loading, t_end, t_front, t_max - 273.15);
 
     validation::CaseReport report(kPaper, name);
     Check(report, "CO2 loading (Eq. 7)", loading, Ref(name, "CO2_loading"), bc.tol_loading, false,
           "integrated until the outlet reaches 99 % of the feed CO2");
-    Check(report, "breakthrough time", t_front, Ref(name, "breakthrough_time"), kInf, true,
-          "simulated: outlet y_CO2 = 7.5 % (half the feed); the paper does not define its level");
+    // The paper's breakthrough time is the first rise of the outlet CO2 (Fig. 5).
+    Check(report, "breakthrough time", validation::CrossingTime(y, 0.05 * kFeedCO2), Ref(name, "breakthrough_time"),
+          kInf, true, "simulated: outlet y_CO2 = 0.75 % (5 % of the feed); the paper does not define its level");
     Check(report, "peak temperature", t_max - 273.15, Ref(name, "max_temperature"), kInf, false,
           "simulated: the larger peak at 5 and 25 cm; the paper's thermocouple position is not stated");
+
+    // Fig. 5, digitised (core/data/henrotin_2024/README.md).
+    const std::string dir = "data/henrotin_2024/" + ads + "_";
+    const std::string src = std::string("Fig. 5 (") + (ads == "13X" ? "a, c" : "b, d") + "), digitised";
+    const validation::Series y_exp = validation::LoadSeriesCsv(dir + "y_CO2.csv");
+    report.CheckCurve("outlet y_CO2", y, y_exp, bc.tol_nrmse, "-", src, kFeedCO2);
+    report.CheckCrossingTime("CO2 front time (y_CO2 = y_feed/2)", y, y_exp, 0.5 * kFeedCO2, bc.tol_front, src);
+    const validation::Series T_bottom = ToSeries(sim.Series("temperature", {}, SeriesLocation::Position, BedZ(sim, 0.05)));
+    const validation::Series T_top = ToSeries(sim.Series("temperature", {}, SeriesLocation::Position, BedZ(sim, 0.25)));
+    const validation::Series T_bottom_exp = validation::LoadSeriesCsv(dir + "T_bottom.csv");
+    const validation::Series T_top_exp = validation::LoadSeriesCsv(dir + "T_top.csv");
+    report.CheckCurve("thermocouple T at 5 cm", T_bottom, T_bottom_exp, bc.tol_T_bottom, "K", src);
+    report.CheckCurve("thermocouple T at 25 cm", T_top, T_top_exp, bc.tol_T_top, "K", src);
+    report.AddPanel("Outlet CO2", "Time [s]", "Mole fraction [-]").Simulated("CO₂", y).Measured("CO₂", y_exp);
+    report.AddPanel("Thermocouples", "Time [s]", "Temperature [K]")
+      .Simulated("5 cm", T_bottom).Measured("5 cm", T_bottom_exp)
+      .Simulated("25 cm", T_top).Measured("25 cm", T_top_exp);
   }
 
   void RunExperiment(const std::string& name) {
@@ -257,6 +302,47 @@ protected:
           "simulated: the deck's compressors and vacuum pumps (Eq. 6 form, gamma = 1.4)");
     Check(report, "productivity", productivity, Ref(name, "productivity"), kInf, true,
           "simulated: per column volume (1.157 L); the paper's V_ads is not stated");
+    if (!e.trace.empty()) CompareTrace(report, sim, e);
+  }
+
+  // One cycle against SI Fig. S4 or S5. Time 0 of the figure is the start of adsorption, as
+  // the first step of the deck.
+  static validation::Series LastCycle(const TimeSeries& ts, double scale = 1.0) {
+    validation::Series s = ToSeries(ts);
+    const double t0 = s.t.empty() ? 0.0 : s.t.front();
+    for (double& t : s.t) t -= t0;
+    for (double& v : s.y) v *= scale;
+    return s;
+  }
+
+  void CompareTrace(validation::CaseReport& report, Simulation& sim, const Experiment& e) {
+    const std::string dir = "data/henrotin_2024/" + e.trace + "_";
+    const std::string src = std::string(e.trace.rfind("13X", 0) == 0 ? "SI Fig. S4" : "SI Fig. S5") + ", digitised";
+    const validation::Series P = LastCycle(sim.Series("pressure", {}, SeriesLocation::Bottom), 1e-5);
+    validation::Series P_exp = validation::LoadSeriesCsv(dir + "P.csv");
+    for (double& v : P_exp.y) v *= 1e-5;
+    // Counter-current evacuation and light reflux: from the end of co-current evacuation
+    // (t_ads + t_LR + t_co) to the end of light reflux (2 t_ads + t_LR).
+    validation::Series P_low;
+    for (size_t i = 0; i < P_exp.t.size(); ++i) {
+      if (P_exp.t[i] >= e.t_ads + e.t_LR + e.t_co && P_exp.t[i] <= 2.0 * e.t_ads + e.t_LR) {
+        P_low.t.push_back(P_exp.t[i]);
+        P_low.y.push_back(P_exp.y[i]);
+      }
+    }
+    report.CheckCurve("column pressure in evacuation and light reflux", P, P_low, e.tol_P, "bar", src,
+                      0.0, "the simulated pressure at the bottom of the bed");
+    const validation::Series T_bottom = LastCycle(sim.Series("temperature", {}, SeriesLocation::Position, BedZ(sim, 0.05)));
+    const validation::Series T_top = LastCycle(sim.Series("temperature", {}, SeriesLocation::Position, BedZ(sim, 0.25)));
+    const validation::Series T_bottom_exp = validation::LoadSeriesCsv(dir + "T_bottom.csv");
+    const validation::Series T_top_exp = validation::LoadSeriesCsv(dir + "T_top.csv");
+    report.CheckCurve("thermocouple T at 5 cm over the cycle", T_bottom, T_bottom_exp, e.tol_T_bottom, "K", src);
+    report.CheckCurve("thermocouple T at 25 cm over the cycle", T_top, T_top_exp, e.tol_T_top, "K", src);
+    report.AddPanel("Column pressure over one cycle", "Time [s]", "Pressure [bar]")
+      .Simulated("bottom of the bed", P).Measured("column", P_exp);
+    report.AddPanel("Thermocouples over one cycle", "Time [s]", "Temperature [K]")
+      .Simulated("5 cm", T_bottom).Measured("5 cm", T_bottom_exp)
+      .Simulated("25 cm", T_top).Measured("25 cm", T_top_exp);
   }
 };
 

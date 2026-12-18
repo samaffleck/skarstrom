@@ -479,10 +479,13 @@ namespace adsim {
       {"Haghpanah2013_PL007", -8.967e-04, 1.8e-03},
       {"Haghpanah2013_PL010", -6.666e-04, 1.3e-03},
       {"Haghpanah2013_Sec61", -3.742e-03, 7.5e-03},
-      {"Henrotin2024_13X_Breakthrough", -3.206e-09, 1.0e-05},
-      {"Henrotin2024_13X_Exp23", -3.664e-04, 7.3e-04},
-      {"Henrotin2024_MIL160_Breakthrough", 9.600e-08, 1.0e-05},
-      {"Henrotin2024_MIL160_Exp27", -3.889e-04, 7.8e-04},
+      {"Henrotin2024_13X_Breakthrough", -7.022e-09, 1.0e-05},
+      // The calibrated feed-end void of the Henrotin cycle decks is one well-mixed cell 20 cm
+      // long: the closure opens with the cell width (docs/energy-balance.md). Without the void,
+      // MIL160_Exp27 gives -4.3e-04.
+      {"Henrotin2024_13X_Exp23", -4.680e-03, 9.4e-03},
+      {"Henrotin2024_MIL160_Breakthrough", 8.386e-08, 1.0e-05},
+      {"Henrotin2024_MIL160_Exp27", -6.759e-03, 1.4e-02},
       {"Illustrative_DAC_Breakthrough", kNoClosure, 0.0},  // isothermal
       {"Illustrative_DAC_TVSA_Degradation", -6.485e-04, 1.3e-03},
       {"Illustrative_Diluted_Bed", -2.558e-04, 5.1e-04},

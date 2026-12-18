@@ -188,8 +188,9 @@ const std::vector<Exception>& Exceptions() {
       {R"(^/simulation/Cycle/Step_List\[\]/Step_Fraction$)", "step fraction in absolute step-time mode (listed in fraction mode)"},
       {R"(^/simulation/Cycle/Total_Cycle_Time$)", "total cycle time in absolute step-time mode (listed in fraction mode)"},
       {R"(^/simulation/Cycle/Step_List\[\]/Step_Time$)", "step time in fraction step-time mode (listed in absolute mode)"},
-      {R"(.*/Boundary_Pressure/ptr_wrapper/data/Start_Value$)", "start of a pressure ramp: the bed pressure when the step starts, set at run time"},
-      {R"(.*/Boundary_Pressure/ptr_wrapper/data/(Ramp_Time|Step_Time)$)", "pressure ramp time while the ramp lasts the step (listed once <kind>_use_step_time is off)"},
+      // A pump's pressure setpoint (Setpoint) is a pressure profile too (AddPressureProfile).
+      {R"(.*/(Boundary_Pressure|Setpoint)/ptr_wrapper/data/Start_Value$)", "start of a pressure ramp: the bed pressure when the step starts, set at run time"},
+      {R"(.*/(Boundary_Pressure|Setpoint)/ptr_wrapper/data/(Ramp_Time|Step_Time)$)", "pressure ramp time while the ramp lasts the step (listed once <kind>_use_step_time is off)"},
       {R"(.*/Pump/ptr_wrapper/data/(Suction_Pressure|Discharge_Pressure|value0/.*)$)", "pump of an endpoint whose pump is off (listed once SetPumpKind turns it on)"},
       {R"(.*/Reactions\[\]/Effectiveness/(Effectiveness|Tortuosity|Viscous_Flow)$)", "the effectiveness value of the mode not in use (eta for constant, tortuosity for Thiele, viscous flow for dusty-gas)"},
       {R"(.*/Pore_Structure/(Tortuosity|Permeability)$)", "dusty-gas pore values of a solid with no dusty-gas reaction (listed once one uses the mode)"},
@@ -199,7 +200,7 @@ const std::vector<Exception>& Exceptions() {
       {R"(^/simulation/Cycle/Step_List\[\]/Heating_Medium/Temperature_Profile/ptr_wrapper/data/Use_Step_Time$)",
        "whether a medium temperature ramp lasts the step: set by the builder's profile time; not yet a registry path (issue #491)"},
       // Legacy.
-      {R"(.*/Boundary_Pressure/ptr_wrapper/data/Proportional_Gain$)", "unused field kept for the archive layout of the exponential profile"},
+      {R"(.*/(Boundary_Pressure|Setpoint)/ptr_wrapper/data/Proportional_Gain$)", "unused field kept for the archive layout of the exponential profile"},
       {R"(^/simulation/Bed/Layers/Layers\[\]/Layer_Equations/Thermal_Equilibrium_Mode$)", "moved to the bed (bed.thermal_equilibrium_mode); discarded on load"},
       // Run results and caches.
       {R"(.*/Cycle_Endpoint_Summary/.*)", "result of the last run (buffer tank source data)"},

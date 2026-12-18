@@ -28,10 +28,16 @@ the same time are represented by connections between the simultaneous steps:
 
     Ads-1 top "LR draw"       -> LR top "LR in"         (light reflux gas, Q_LR)
     Ads-2 top "LPP valve out" <-> LPP top "LPP valve in" (light product pressurisation)
-    LR bottom (vacuum pump)   -> HR bottom "HR in"      (heavy reflux gas, compressed to the bed)
+    LR bottom "LR pump"       -> HR bottom "HR in"      (heavy reflux gas, compressed to the bed)
+
+Two values of the pilot are not in the source; they are fitted to the pilot's own
+measurements (CALIBRATION below; the paper README, "Calibration"): the effective
+speed of the vacuum pump at the bed, and the dead volume at the feed end.
 
     python examples/henrotin_2024.py                      # the two breakthroughs and the five Table 4 runs
     python examples/henrotin_2024.py --case 13X_Exp23
+    python examples/henrotin_2024.py --doe 13X --workers 4  # every run of SI Table S2 (13X) or S3 (MIL160)
+    python examples/henrotin_2024.py --calibrate --workers 4  # fit CALIBRATION to the training runs
     python examples/henrotin_2024.py --save-decks         # rewrite examples/decks/
 
 ``build("13X_Exp23")`` returns the configured simulation without running it
@@ -44,14 +50,18 @@ Science & Technology 12 (2024) 100224. doi:10.1016/j.ccst.2024.100224
 
 from __future__ import annotations
 
+import csv
 import json
 import math
+import multiprocessing
+import pathlib
 import sys
 
 import numpy as np
 
 import _common as c
 import skarstrom as sk
+from skarstrom import calibration as cal
 from skarstrom import ureg as u
 
 PAPER = "henrotin_2024"
@@ -119,6 +129,19 @@ BREAKTHROUGHS = {
     "Breakthrough_MIL160": dict(adsorbent="MIL160", T=273.15 + 25.1, p_in=1.38e5, time=5000.0),
 }
 
+# ---- calibration (the paper README, "Calibration") ------------------------------------------
+# Two values that the source does not give, fitted to the pilot's measured purity and recovery
+# (SI Tables S2 and S3, 16 training runs) and checked on the column pressure of SI Figs. S4 and
+# S5 and on the other 54 runs. One pump and one set of columns serve both adsorbents, so both
+# values are shared.
+#   vacuum_pump_speed: the effective pumping speed at the bed [m3/h at suction]. The HiScroll 6
+#       is rated 6.1 m3/h at atmospheric pressure; the flow meter, the Pirani gauge, the PID
+#       valve and the lines are in series with it (Section 2.1).
+#   feed_end_volume: a well-mixed dead volume at the bottom of each column [L]: the filter,
+#       the plenum and the lines to the valves (Section 2.1; not stated).
+# `--calibrate` (skarstrom.calibrate) gives 2.05 +/- 0.09 m3/h and 0.78 +/- 0.17 L.
+CALIBRATION = {"vacuum_pump_speed": 2.05, "feed_end_volume": 0.78}
+
 # ASSUMPTION (not stated in the source): the temperature of the feed, the ambient and the
 # initial bed during the cycle experiments. Figs. S4 and S5 show the beds at 13-21 C at the
 # end of LPP and at 13-33 C over the cycle; 20 C is also the lowest isotherm temperature.
@@ -179,10 +202,13 @@ def column(sim: sk.Simulation, key: str, T_amb: float) -> None:
     sim.bed.ambient_temperature = T_amb * u.K
     sim.bed.set_thermal_equilibrium("lte")
     sim.bed.set_particle_heat_transfer("constant", particle_htc=100 * u.W / (u.m**2 * u.K))
-    for void in (sim.bed.bottom_void, sim.bed.top_void):       # no dead volume at the column ends
+    for void in (sim.bed.bottom_void, sim.bed.top_void):
         void.enabled = False
         void.volume = 1e-4 * u.m**3
         void.resistance_coefficient = 0 * u.Pa * u.s / u.m
+    # CALIBRATION: the dead volume at the feed end; none at the top.
+    sim.bed.bottom_void.enabled = True
+    sim.bed.bottom_void.volume = CALIBRATION["feed_end_volume"] / 1000.0 * u.m**3   # L -> m3
     # ASSUMPTION: the wall is not described. A 3 mm stainless-steel tube in still air.
     sim.wall.set_material("ss316l", density=7800 * u.kg / u.m**3, heat_capacity=502 * u.J / (u.kg * u.K),
                           thermal_conductivity=16 * u.W / (u.m * u.K))
@@ -258,10 +284,19 @@ def compressor(efficiency: str) -> sk.Pump:
                    polytropic_index=1.4)
 
 
-def vacuum_pump() -> sk.Pump:
+def vacuum_pump(speed: str | None = None) -> sk.Pump:
     """Eq. 6: adiabatic compression to 1 atm, efficiency 0.75. ASSUMPTION: gamma = 1.4."""
+    extra = {"speed": speed} if speed else {}
     return sk.Pump("vacuum_pump", "isothermal", "constant", efficiency="eta_vp", discharge_pressure="p_atm",
-                   polytropic_index=1.4)
+                   polytropic_index=1.4, **extra)
+
+
+def pilot_vacuum_pump(name: str, T) -> sk.PumpStream:
+    """The pilot's vacuum line (Section 2.1): the PID valve holds the bed end at p_cn while the
+    pump can keep up; below that the pump runs open at its effective speed S_vp (CALIBRATION).
+    The shaft-power limit is set high, so that the speed sets the flow."""
+    return sk.PumpStream(name, power=5 * u.kW, setpoint=sk.exponential("p_cn", time=5 * u.s),
+                         pump=vacuum_pump(speed="S_vp"), y=FEED, temperature=T)
 
 
 def build_cycle(case: str) -> sk.Simulation:
@@ -289,8 +324,6 @@ def build_cycle(case: str) -> sk.Simulation:
     V("t_co", e["t_co"] * u.s, category="time", description="co-current evacuation time")
     V("t_LPP", formula="t_ads - t_LR", category="time", description="LPP time (Eq. 1)")
     V("t_cn", formula="t_ads - t_LR - t_co", category="time", description="counter-current evacuation time (Eq. 2)")
-    V("t_cn_ramp", formula="min(30, t_cn)", category="time",
-      description="time for the cn-evac bed end to reach p_cn (30 s, or the whole step if shorter)")
     V("p_ads", e["p_ads"] * u.bar, category="pressure", description="adsorption pressure (the N2 tank back-pressure controller)")
     V("p_co", e["p_co"] * u.bar, category="pressure", description="co-current evacuation pressure")
     V("p_cn", e["p_cn"] * u.bar, category="pressure", description="counter-current evacuation and light reflux pressure")
@@ -307,6 +340,8 @@ def build_cycle(case: str) -> sk.Simulation:
     V("cv_lpp", 0.01, category="custom", description="LPP valve between the adsorbing and the pressurising bed [mol/(s bar)]")
     V("eta_comp", 0.85, description="compressor efficiency (Eq. 6)")
     V("eta_vp", 0.75, description="vacuum pump efficiency (Eq. 6)")
+    V("S_vp", CALIBRATION["vacuum_pump_speed"] / 3600.0, category="custom",
+      description="effective vacuum pump speed at the bed [m3/s] (fitted; the paper README, Calibration)")
 
     sim.cycle.step_time_mode = "time"
 
@@ -340,19 +375,15 @@ def build_cycle(case: str) -> sk.Simulation:
     co = sim.add_step("Co-evac", time="t_co")
     co.bottom.set_closed()
     co.top.set_pressure("outlet", sk.exponential("p_co"), y=N2, temperature=T, pump=vacuum_pump())
-    # Cn-evac: the CO2 product to the CO2 tank; top closed. ASSUMPTION: the bed end reaches p_cn
-    # 30 s into the step (Fig. S4 shows 0.1 bar after ~28 s), or at the end of a shorter step
-    # (13X experiment 3: 21 s); the pump speed is not modelled.
+    # Cn-evac: the CO2 product to the CO2 tank through the vacuum pump; top closed.
     cn = sim.add_step("Cn-evac", time="t_cn")
     cn.top.set_closed()
-    cn.bottom.set_pressure("outlet", sk.exponential("p_cn", time="t_cn_ramp"), y=FEED, temperature=T,
-                           pump=vacuum_pump())
-    # LR: light product in at the top through the reflux flow controller; bottom held at p_cn by
-    # the vacuum pump, whose discharge goes to the HR bed.
+    cn.bottom.set_streams("outlet", [pilot_vacuum_pump("Cn pump", T)])
+    # LR: light product in at the top through the reflux flow controller; bottom to the vacuum
+    # pump, whose discharge goes to the HR bed.
     lr = sim.add_step("LR", time="t_LR")
     lr.top.set_streams("inlet", [sk.Stream("LR in", flow=sk.molar_flow("q_LR"), y=N2, temperature=T)])
-    lr.bottom.set_pressure("outlet", sk.exponential("p_cn", time=5 * u.s), y=FEED, temperature=T,
-                           pump=vacuum_pump())
+    lr.bottom.set_streams("outlet", [pilot_vacuum_pump("LR pump", T)])
     # LPP: light product in at the top through the LPP valve from the bed in Ads-2; bottom closed.
     lpp = sim.add_step("LPP", time="t_LPP")
     lpp.bottom.set_closed()
@@ -361,11 +392,11 @@ def build_cycle(case: str) -> sk.Simulation:
 
     sim.connect(ads1.top["LR draw"], lr.top["LR in"])
     sim.connect(ads2.top["LPP valve out"], lpp.top["LPP valve in"])
-    sim.connect(lr.bottom, hr.bottom["HR in"])
+    sim.connect(lr.bottom["LR pump"], hr.bottom["HR in"])
 
     # Eqs. 3-4: the product is the counter-current evacuation gas (the CO2 tank); the feed is
     # the fresh feed of both adsorption steps.
-    sim.kpi.track("CarbonDioxide", feed=[ads1.bottom["Feed 1"], ads2.bottom["Feed 2"]], product=[cn.bottom])
+    sim.kpi.track("CarbonDioxide", feed=[ads1.bottom["Feed 1"], ads2.bottom["Feed 2"]], product=[cn.bottom["Cn pump"]])
 
     solver_settings(sim)
     # Section 2.2: the authors stop a run when purity and recovery change by less than 0.1 %
@@ -400,7 +431,101 @@ def for_experiment(sim: sk.Simulation, case: str) -> sk.Simulation:
     return sim
 
 
+# ---- the design of experiments (SI Tables S2 and S3) -----------------------------------------
+
+DOE_SETTINGS = ("t_ads", "t_LR", "t_co", "Q_LR", "p_ads", "p_co", "p_cn")
+
+
+def doe(adsorbent: str) -> list[dict]:
+    """The runs of SI Table S2 (13X) or S3 (MIL160): core/data/henrotin_2024/doe_<adsorbent>.csv."""
+    path = c.DATA / "henrotin_2024" / f"doe_{adsorbent}.csv"
+    with open(path, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    names = {"experiment": "n", "t_ads [s]": "t_ads", "t_LR [s]": "t_LR", "t_co [s]": "t_co",
+             "Q_LR [Nm3/h]": "Q_LR", "p_ads [bar]": "p_ads", "p_co [bar]": "p_co", "p_cn [bar]": "p_cn",
+             "purity [%]": "purity", "purity uncertainty [%]": "purity_u", "recovery [%]": "recovery",
+             "recovery uncertainty [%]": "recovery_u", "energy [kWh/t]": "energy"}
+    return [{names[k]: float(v) for k, v in r.items() if k in names} for r in rows]
+
+
+def run_doe_case(args: tuple[str, dict]) -> dict:
+    """Run one DOE experiment to CSS; return its settings, the measured and the simulated KPIs."""
+    adsorbent, row = args
+    case = f"{adsorbent}_Exp{int(row['n'])}"
+    EXPERIMENTS.setdefault(case, dict(adsorbent=adsorbent, **{k: row[k] for k in DOE_SETTINGS}))
+    sim = build_cycle(case)
+    result = sim.run()
+    k = sim.kpis(cycle=-1)[0]
+    return dict(row, case=case, ok=result.ok, css=result.css_reached, sim_purity=100 * k.purity,
+                sim_recovery=100 * k.recovery, sim_energy=k.energy_consumption / 3600.0)
+
+
+def run_doe(adsorbent: str, workers: int) -> list[dict]:
+    jobs = [(adsorbent, row) for row in doe(adsorbent)]
+    with multiprocessing.get_context("spawn").Pool(workers) as pool:
+        results = pool.map(run_doe_case, jobs, chunksize=1)
+    c.table([(r["case"], f"{r['purity']:.1f}", f"{r['sim_purity']:.1f}", f"{r['recovery']:.1f}",
+              f"{r['sim_recovery']:.1f}", "yes" if r["css"] else "no") for r in results],
+            ["case", "purity pilot", "purity sim", "recovery pilot", "recovery sim", "CSS"])
+    for key in ("purity", "recovery"):
+        err = np.array([r[f"sim_{key}"] - r[key] for r in results])
+        print(f"  {key}: RMSE {np.sqrt(np.mean(err ** 2)):.2f} points, mean error {err.mean():+.2f}, "
+              f"largest {err[np.argmax(np.abs(err))]:+.2f}")
+    return results
+
+
+# ---- the calibration (the paper README, "Calibration") ----------------------------------------
+# The training runs: 8 per adsorbent, spread over the factor ranges of SI Tables S2 and S3. The
+# other 54 runs are the validation. MIL-160(Al) run 11 is not used: its measured energy
+# (176 kWh/t) is half that of its neighbours while its recovery is 30 points lower, which
+# suggests a fault in the measured product flow.
+TRAINING = {"13X": (1, 3, 4, 7, 13, 19, 23, 26), "MIL160": (3, 6, 12, 18, 27, 31, 33, 36)}
+CALIBRATED = {"vacuum_pump_speed": ("variable[S_vp]", 1.0 / 3600.0, 3.0 / 3600.0, 3600.0),   # m3/s; m3/h
+              "feed_end_volume": ("bed.bottom_void.volume", 0.2e-3, 1.5e-3, 1e3)}            # m3; L
+STEADY = 10_000   # a cycle number beyond every run: the fit compares the cyclic steady state
+
+
+def calibration_case(adsorbent: str, row: dict) -> cal.Case:
+    """One training run: the cycle deck at the run's settings, with the measured purity and
+    recovery bound to the CO2 KPIs at the cyclic steady state."""
+    case = f"{adsorbent}_Exp{int(row['n'])}"
+    EXPERIMENTS.setdefault(case, dict(adsorbent=adsorbent, **{k: row[k] for k in DOE_SETTINGS}))
+    sim = build_cycle(case)
+    for kpi in ("purity", "recovery"):
+        sim.experimental_data.add(f"CO2_{kpi}", [STEADY], [row[kpi] / 100.0], x_label="cycle",
+                                  y_label=f"{kpi} [-]", observable=sk.Observable(kpi, "CarbonDioxide"),
+                                  x_unit="cycle", uncertainty=[row[f"{kpi}_u"] / 100.0])
+    return cal.Case(sim, ["CO2_purity", "CO2_recovery"], name=case)
+
+
+def calibrate(threads: int | None) -> "cal.CalibrationResult":
+    """Fit CALIBRATION to the training runs with skarstrom.calibrate; print the estimates."""
+    cases = [calibration_case(a, row) for a, runs in TRAINING.items() for row in doe(a) if int(row["n"]) in runs]
+    params = [cal.Parameter(path, lo, hi, start=CALIBRATION[key] / scale)
+              for key, (path, lo, hi, scale) in CALIBRATED.items()]
+
+    def progress(info):
+        print(f"  iteration {info['iteration']}: S = {info['objective']:.4g} ({info['simulations']} runs)", flush=True)
+
+    result = sk.calibrate(cases, params, threads=threads, progress=progress, max_simulations=400)
+    print(result.table())
+    for key, (path, _, _, scale) in CALIBRATED.items():
+        p = next(p for p in result.parameters if p.path == path)
+        print(f"  {key}: {p.value * scale:.3f} +/- {p.std_error * scale:.3f}")
+    print(f"  stop: {result.stop_reason}")
+    return result
+
+
 # ---- results ---------------------------------------------------------------------------------
+
+def bed_z(sim: sk.Simulation, z: float) -> float:
+    """The series position [m] of a point z above the bottom of the packing. A void region is a
+    cell of the column's diameter (docs/python.md, Positions), so the positions start at the
+    bottom of the feed-end void."""
+    if not sim.get("bed.bottom_void.enabled"):
+        return z
+    return z + sim.get("bed.bottom_void.volume") / (math.pi / 4.0 * sim.get("bed.diameter") ** 2)
+
 
 def breakthrough_results(sim: sk.Simulation, case: str) -> dict:
     """Eq. 7 loading [mmol/g], the front time [s] (outlet y_CO2 = 7.5 %) and the peak temperature [C]
@@ -410,7 +535,7 @@ def breakthrough_results(sim: sk.Simulation, case: str) -> dict:
     y = sim.series("mole_fraction", "CarbonDioxide", location="top")
     t, yo = np.asarray(y.time), np.asarray(y.values)
     loading = 1.0 * NM3H * float(np.trapezoid(FEED["CarbonDioxide"] - yo, t)) / a["mass"]   # mol/kg = mmol/g
-    peaks = {z: float(np.max(sim.series("temperature", z=z).values)) - 273.15 for z in THERMOCOUPLES}
+    peaks = {z: float(np.max(sim.series("temperature", z=bed_z(sim, z)).values)) - 273.15 for z in THERMOCOUPLES}
     return {"loading": loading, "front_time": c.crossing_time(t, yo, 0.075),
             **{f"T_max_{round(100 * z)}cm_C": v for z, v in peaks.items()}}
 
@@ -418,7 +543,16 @@ def breakthrough_results(sim: sk.Simulation, case: str) -> dict:
 def main(argv=None) -> int:
     ap = c.parser(__doc__.splitlines()[0], [*BREAKTHROUGHS, *EXPERIMENTS])
     ap.add_argument("--save-decks", action="store_true", help="write the decks to examples/decks/ and stop")
+    ap.add_argument("--doe", choices=("13X", "MIL160"), help="run every experiment of SI Table S2 (13X) or S3 (MIL160)")
+    ap.add_argument("--workers", type=int, default=1, help="parallel runs for --doe and --calibrate")
+    ap.add_argument("--calibrate", action="store_true", help="fit CALIBRATION to the TRAINING runs")
     args = ap.parse_args(argv)
+    if args.calibrate:
+        result = calibrate(args.workers)
+        return 0 if all(math.isfinite(p.value) for p in result.parameters) else 1
+    if args.doe:
+        run_doe(args.doe, args.workers)
+        return 0
     if args.save_decks:
         for case, deck in DECKS.items():
             path = c.DECKS / f"{deck}.json"
