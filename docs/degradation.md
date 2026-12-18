@@ -406,14 +406,14 @@ In the results file (`--out`), the yearly columns are `yearly.cost`, `yearly.cos
 | `cost.operating_days_per_year` | 330 | – | Operating days per year |
 | `cost.adsorbent_replacement_years` | 5 | – | Interval rule: years between replacements |
 
-The deck stores the `lifetime.*` settings in a `Lifetime` block. The deck writes the block only when a value is different from the default. Thus a deck without lifetime settings saves as before:
+The deck stores the `lifetime.*` settings in its `lifetime` section (deck file format version 2, [Deck File Format](deck-file-format.md)):
 
 ```json
-"Lifetime": {"cereal_class_version": 0, "Replacement_Rule": 1, "Capacity_Threshold": 0.75,
-             "Max_Activity_Change": 0.02, "Max_Epoch_Years": 0.5, "Integrator": 1}
+"lifetime": {"replacement_rule": "threshold", "capacity_threshold": "0.75",
+             "max_activity_change": "0.02", "max_epoch_years": "0.5", "integrator": "heun"}
 ```
 
-An engine older than 0.20 cannot load a deck with a `Lifetime` block.
+A version 1 deck (before 0.24) stores them in a `Lifetime` block, written only when a value is different from the default. An engine older than 0.20 cannot load a version 1 deck with a `Lifetime` block.
 
 ## Worked example: cooling before air contact
 
