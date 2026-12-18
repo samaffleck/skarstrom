@@ -2609,7 +2609,8 @@ class Adsorbent(_Node):
         ``"molecular"`` off after with ``set_rate_resistance``); ``capacity_factor_mode`` is ``"none"``,
         ``"slope"``, ``"secant"`` or ``"fixed"``. Both apply to the two sites of a dual-rate model. Then
         ``values`` set the parameters of the enabled terms (a parameter of a switched-off term raises
-        AttributeError)."""
+        AttributeError); ``pore_flux_closure`` (``"dilute"`` or ``"stagnant"``, *new in 0.25*) is set
+        before the others, so ``stagnant_fraction_floor`` can follow in the same call."""
         name = self._sim._component(component)
         self._sim._build("set_rate_model", self._id, name, model, coefficient)
         sites = ["fast", "slow"] if model == "dual_rate_ldf" else ["fast"]
@@ -2628,6 +2629,11 @@ class Adsorbent(_Node):
             for site in sites:
                 self._sim.edit.set_capacity_factor_mode(self._id, name, capacity_factor_mode, site=site)
         ads = self._fresh()
+        # The pore-flux closures first: they decide whether their floors are listed.
+        closures = {k: values.pop(k) for k in ("pore_flux_closure", "slow_pore_flux_closure") if k in values}
+        if closures:
+            _apply(ads.kinetics[name], closures)
+            ads = self._fresh()
         _apply(ads.kinetics[name], values)
         return ads
 
