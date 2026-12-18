@@ -105,6 +105,43 @@ namespace adsim {
 
 	static const char* CapacityFactorModeList[] = {"none", "slope", "secant", "fixed"};
 
+	// How the molecular part of the macropore term's pore diffusivity sees the
+	// other components' fluxes. The engine keeps one scalar D_i per component;
+	// the closure is the flux assumption that gives it.
+	//   DILUTE:   1/D_i = 1/D_K,i + 1/D_im (Bosanquet with the mixture
+	//             diffusivity D_im; exact for a trace of i). The default.
+	//   STAGNANT: 1/D_i = 1/D_K,i + S_i/D_im, S_i = sum_{j != i} y_j: i
+	//             diffuses through others with zero net flux (Maxwell-Stefan
+	//             Stefan problem; Krishna and Wesselingh 1997, Chem. Eng. Sci.
+	//             52, 861, doi:10.1016/S0009-2509(96)00458-7). S_i is the sum
+	//             of the others' mole fractions, not 1 - y_i: the solver does
+	//             not impose sum y = 1. S_i takes a smooth floor
+	//             (StagnantFraction). Without the Knudsen term, D_i -> D_im /
+	//             floor as S_i -> 0.
+	// Either term is "D_im" or the constant molecular_diffusion_coefficient
+	// when that is > 0. Without molecular diffusion the closure has no effect.
+	enum class PoreFluxClosure {
+		DILUTE = 0,
+		STAGNANT = 1
+	};
+
+	static const char* PoreFluxClosureList[] = {"dilute", "stagnant"};
+
+	// The smooth floor of the stagnant closure's S_i [-] with floor f > 0:
+	// f for S <= 0, S + f exp(-S / f) for S > 0. It is >= f, continuous with
+	// a continuous first derivative (0 at S = 0), and differs from S by less
+	// than f exp(-S / f) (below 5e-7 relative for S >= 10 f).
+	inline double StagnantFraction(double S, double f) {
+		return S > 0.0 ? S + f * std::exp(-S / f) : f;
+	}
+
+	// The molecular part of the pore diffusivity under a closure: D_m (dilute)
+	// or D_m / StagnantFraction(S, floor) (stagnant), with D_m the mixture
+	// (or constant) molecular diffusivity [m2/s] and S = sum_{j != i} y_j.
+	inline double ClosureMolecularDiffusivity(PoreFluxClosure closure, double Dm, double S, double floor) {
+		return closure == PoreFluxClosure::STAGNANT ? Dm / StagnantFraction(S, floor) : Dm;
+	}
+
 	// One switch per resistance of the generic coefficient model. Molecular
 	// and Knudsen diffusion refine the macropore term: its pore diffusivity is
 	// D_m (molecular only), D_K (Knudsen only) or the Bosanquet mean
@@ -161,6 +198,8 @@ namespace adsim {
 	//             molecular_diffusion_coefficient when > 0, else the state's),
 	//             D = D_K with Knudsen diffusion only, and the Bosanquet mean
 	//             1/D = 1/D_K + 1/D_m with both; D_K = (2/3) r_pore sqrt(8 R T / (pi M));
+	//             the stagnant pore-flux closure (PoreFluxClosure) puts
+	//             D_m / S_i in place of D_m (series form only);
 	//             with surface diffusion on, the adsorbed-phase flux in
 	//             parallel (Glueckauf's argument with pore and surface fluxes
 	//             at local equilibrium; Ruthven 1984; Do 1998):
@@ -250,6 +289,11 @@ namespace adsim {
 		// The effective surface diffusivity D_s = D_s0 exp(-E_s / (R T)) [m2/s]
 		// at temperature T (D_s0 when E_s = 0); whatever the switch.
 		double SurfaceDiffusivity(double T) const;
+		// The pore-flux closure in effect: the stored one with molecular
+		// diffusion on, else dilute (it has no effect without it).
+		PoreFluxClosure Closure() const;
+		// Sets the closure (stored whatever the switches).
+		void SetClosure(PoreFluxClosure closure) { pore_flux_closure_ = static_cast<int>(closure); }
 		// K matters only with a gas-side term (film or macropore) on.
 		bool UsesCapacityFactor() const { const auto r = Resistances(); return r.film || r.macropore; }
 		// The parameters of the current mode: concentration_floor (slope,
@@ -299,9 +343,12 @@ namespace adsim {
 		// in) and its activation energy E_s [J/mol]: D_s = D_s0 exp(-E_s/(R T)).
 		ExpressionParam surface_diffusivity_{1e-10};
 		ExpressionParam surface_activation_energy_{0.0};
+		// The floor f of the stagnant closure's S_i [-] (StagnantFraction).
+		ExpressionParam stagnant_fraction_floor_{0.01};
 
 		MassTransferResistances resistances_;               // the stored switches
 		int capacity_mode_ = static_cast<int>(CapacityFactorMode::NONE);  // CapacityFactorMode
+		int pore_flux_closure_ = static_cast<int>(PoreFluxClosure::DILUTE);  // PoreFluxClosure
 
 	private:
 		// q* of this component at the state's current mole fractions into out;
@@ -325,6 +372,7 @@ namespace adsim {
 		double solid_density_ = 0.0;          // transient [kg/m3]
 		std::vector<std::vector<double>> q_all_scratch_;  // transient
 		std::vector<double> y_scratch_, q_base_, q_pert_, capacity_;  // transient
+		std::vector<const std::vector<double>*> others_;  // transient: the other components' y (stagnant closure)
 
 		template <class Archive, class Self>
 		static void Fields(Archive& ar, Self& s, std::uint32_t const version) {
@@ -352,6 +400,29 @@ namespace adsim {
 			if (version >= 3)
 				ar(cereal::make_nvp("Surface_Diffusivity", s.surface_diffusivity_),
 				   cereal::make_nvp("Surface_Activation_Energy", s.surface_activation_energy_));
+			// The pore-flux closure and its floor are written only when they
+			// are not the defaults (dilute; the number 0.01), and read only
+			// when present, so a deck that does not use them saves and loads
+			// unchanged (no class-version bump; an older engine cannot read a
+			// deck that has them). Binary archives always carry them. They
+			// must stay the last fields.
+			OptionalField(ar, "Pore_Flux_Closure", s.pore_flux_closure_,
+			              s.pore_flux_closure_ != static_cast<int>(PoreFluxClosure::DILUTE));
+			OptionalField(ar, "Stagnant_Fraction_Floor", s.stagnant_fraction_floor_,
+			              s.stagnant_fraction_floor_.HasExpression() || s.stagnant_fraction_floor_.Get() != 0.01);
+		}
+
+		template <class Archive, class T>
+		static void OptionalField(Archive& ar, const char* name, T& value, bool write) {
+			if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
+				ar(cereal::make_nvp(name, value));
+			} else if constexpr (Archive::is_saving::value) {
+				if (write) ar(cereal::make_nvp(name, value));
+			} else {
+				(void)write;
+				const char* next = ar.getNodeName();
+				if (next && std::string(next) == name) ar(cereal::make_nvp(name, value));
+			}
 		}
 
 		friend class cereal::access;
@@ -540,13 +611,16 @@ namespace adsim {
 	// would be meaningless): no resistance on; an enabled term with a
 	// parameter out of range (tortuosity <= 0, macropore void fraction outside
 	// (0, 1], pore radius, crystal radius or micropore diffusivity <= 0,
-	// lumped k < 0, film_resistance_factor < 0, surface_diffusivity < 0); the
-	// fixed capacity-factor mode with capacity_factor <= 0. A lumped k = 0 is
+	// lumped k < 0, film_resistance_factor < 0, surface_diffusivity < 0,
+	// stagnant_fraction_floor <= 0 under the stagnant closure); the fixed
+	// capacity-factor mode with capacity_factor <= 0. A lumped k = 0 is
 	// allowed (no uptake), and so is D_s = 0 (no surface flux).
 	// Warnings: film on with film_resistance_factor = 0; a second-order LDF
 	// with a physical resistance on (its coefficient is in 1/s, while the
 	// LDF2 rate constant is in kg/(mol s)); surface diffusion on with the
-	// capacity-factor mode none (the surface term needs K).
+	// capacity-factor mode none (the surface term needs K); the stagnant
+	// pore-flux closure without Knudsen diffusion (D_m / floor for a pure
+	// component).
 	void CheckMassTransferModel(const IMassTransferModel& model, const std::string& where,
 	                            std::vector<std::string>& errors, std::vector<std::string>& warnings);
 

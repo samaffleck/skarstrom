@@ -137,7 +137,7 @@ $$
 
 The coefficient kinds of earlier versions (`constant`, `arrhenius`, `macropore`, `macropore_knudsen`, `haynes`, `macropore_capacity`) are now [presets](#presets) of this model. A preset is a set of switches, a mode and a few fixed values.
 
-The switch of each resistance and the capacity-factor mode are registry parameters: `adsorbent[A].kinetics[C].resistances.<tag>` (`true` or `false`) and `adsorbent[A].kinetics[C].capacity_factor_mode`. The deck view also shows the [preset](#presets) that the switches agree with, and the [display equation](#display-equation).
+The switch of each resistance and the capacity-factor mode are registry parameters: `adsorbent[A].kinetics[C].resistances.<tag>` (`true` or `false`) and `adsorbent[A].kinetics[C].capacity_factor_mode`. The [pore-flux closure](#pore-flux-closure) of the molecular diffusion is `adsorbent[A].kinetics[C].pore_flux_closure`. The deck view also shows the [preset](#presets) that the switches agree with, and the [display equation](#display-equation).
 
 ### Resistances
 
@@ -151,8 +151,8 @@ The layer gives the geometry:
 | --- | --- | --- | --- | --- |
 | `film` (external film) | $f_\text{film}\thinspace\dfrac{K\thinspace r_p}{3\thinspace k_f}$ | $f_\text{film}\thinspace\dfrac{K\thinspace r_f}{2\thinspace k_f}$ | $f_\text{film}\thinspace\dfrac{K\thinspace\ell}{k_f}$ | $k_f = \mathrm{Sh}\thinspace D_{m,i}/d_p$ (sphere, cylinder), $\mathrm{Sh}\thinspace D_{m,i}/D_h$ (slab) |
 | `macropore` (macropore diffusion) | $\dfrac{K\thinspace\tau\thinspace r_p^2}{15\thinspace\varepsilon_p D}$ | $\dfrac{K\thinspace\tau\thinspace r_f^2}{8\thinspace\varepsilon_p D}$ | $\dfrac{K\thinspace\tau\thinspace\ell^2}{3\thinspace\varepsilon_p D}$ | $D = D_{m,i}$ (molecular only), $D_{K,i}$ (Knudsen only) or $D_{B,i}$ (both) |
-| `molecular` (molecular diffusion; only with `macropore` on) | changes the macropore term | changes the macropore term | changes the macropore term | $D_{m,i}$: the local molecular diffusivity of component $i$, or the constant `molecular_diffusion_coefficient` |
-| `knudsen` (Knudsen diffusion; only with `macropore` on; gas only) | changes the macropore term | changes the macropore term | changes the macropore term | $D_{K,i} = \tfrac{2}{3}\thinspace r_\text{pore}\sqrt{\dfrac{8RT}{\pi M_i}}$; with `molecular` on too, $\dfrac{1}{D_{B,i}} = \dfrac{1}{D_{K,i}} + \dfrac{1}{D_{m,i}}$ |
+| `molecular` (molecular diffusion; only with `macropore` on) | changes the macropore term | changes the macropore term | changes the macropore term | $D_{m,i}$: the local molecular diffusivity of component $i$, or the constant `molecular_diffusion_coefficient`; with the `stagnant` [pore-flux closure](#pore-flux-closure), $D_{S,i} = D_{m,i}/S_i$ |
+| `knudsen` (Knudsen diffusion; only with `macropore` on; gas only) | changes the macropore term | changes the macropore term | changes the macropore term | $D_{K,i} = \tfrac{2}{3}\thinspace r_\text{pore}\sqrt{\dfrac{8RT}{\pi M_i}}$; with `molecular` on too, $\dfrac{1}{D_{B,i}} = \dfrac{1}{D_{K,i}} + \dfrac{1}{D_{m,i}}$ (`stagnant` closure: $\dfrac{S_i}{D_{m,i}}$ in place of $\dfrac{1}{D_{m,i}}$) |
 | `surface` (surface diffusion; only with `macropore` on) | $\dfrac{K\thinspace\tau\thinspace r_p^2}{15\left(\varepsilon_p D + \tau K D_{s,i}\right)}$ in place of the macropore term | $\dfrac{K\thinspace\tau\thinspace r_f^2}{8\left(\varepsilon_p D + \tau K D_{s,i}\right)}$ | $\dfrac{K\thinspace\tau\thinspace\ell^2}{3\left(\varepsilon_p D + \tau K D_{s,i}\right)}$ | $D_{s,i} = D_{s0}\thinspace e^{-E_s/RT}$; $D_{s,i} = D_{s0}$ when $E_s = 0$ |
 | `micropore` (micropore diffusion) | $\dfrac{r_c^2}{15\thinspace D_{c,i}}$ | the same | the same | $D_{c,i} = D_{c0}\thinspace e^{-E_{a,c}/RT}$ |
 | `lumped` (lumped coefficient) | $\dfrac{1}{k_{L,i}}$ | the same | the same | $k_{L,i} = k\thinspace e^{-E_a/RT}$; $k_{L,i} = k$ when $E_a = 0$ |
@@ -185,6 +185,56 @@ with $c/R^2 = 15/r_p^2$ (sphere), $8/r_f^2$ (cylinder) or $3/\ell^2$ (slab). $K 
 
 The film coefficient $k_f$ uses the Sherwood number $\mathrm{Sh}$ of the film correlation of the layer (default Wakao and Funazkri; [Transport Correlations](transport-correlations.md#packed-bed-film-correlations)). For a structured layer, it uses the channel Sh and the hydraulic diameter $D_h$ ([Transport Correlations](transport-correlations.md#film-coefficients-in-structured-layers)). The micropore term is that of a spherical crystal in all geometries.
 
+#### Pore-flux closure
+
+The macropore term keeps one scalar pore diffusivity $D_i$ for each component. In a mixture, the molecular part of $D_i$ depends on the net fluxes of the other components. The leaf `kinetics[C].pore_flux_closure` selects the assumption about these fluxes. The registry shows it only while `molecular` is on. Without molecular diffusion, the closure has no effect.
+
+!!! note "New in 0.25"
+    The leaves `pore_flux_closure` and `stagnant_fraction_floor` (also `slow_pore_flux_closure` and `slow_stagnant_fraction_floor`). The default `dilute` is the form of earlier versions: a deck that does not set the closure gives the same results.
+
+| `pore_flux_closure` | Molecular part | With `knudsen` on | Exact when |
+| --- | --- | --- | --- |
+| `dilute` (default) | $D_{m,i}$ | $\dfrac{1}{D_{B,i}} = \dfrac{1}{D_{K,i}} + \dfrac{1}{D_{m,i}}$ | $i$ is a trace ($S_i \to 1$), or the Knudsen limit |
+| `stagnant` | $D_{S,i} = \dfrac{D_{m,i}}{S_i}$ | $\dfrac{1}{D_{B,i}} = \dfrac{1}{D_{K,i}} + \dfrac{S_i}{D_{m,i}}$ | the other components have zero net flux (the Stefan problem) |
+
+- $S_i = \sum_{j\ne i} y_j$ is the sum of the mole fractions of the **other** components. It is not $1 - y_i$, because the solver does not impose $\sum_j y_j = 1$.
+- $D_{m,i}$ is the local molecular diffusivity or the constant `molecular_diffusion_coefficient`. The closure applies to both.
+- The engine applies a smooth floor $f$ (`stagnant_fraction_floor`, default 0.01, bounds 10⁻⁴ to 1) to $S_i$: it uses $f$ for $S_i \le 0$ and $S_i + f\thinspace e^{-S_i/f}$ for $S_i > 0$. This value is at least $f$ and has a continuous first derivative. From $S_i \ge 10 f$ it differs from $S_i$ by less than 5 × 10⁻⁷ relative.
+- **Pure component ($S_i \to 0$).** With `knudsen` on, $D_i \to D_{K,i}$ (within $f D_{K,i}/D_{m,i}$): a pure gas has no molecular resistance to its own net flow. Without `knudsen`, $D_i \to D_{m,i}/f$, a large value that only the floor limits. The engine logs a deck warning at the start of the run when the closure is `stagnant` and `knudsen` is off. A floor $\le 0$ is a deck error.
+- The closure changes only the macropore term. The film term always uses $D_{m,i}$.
+- No [preset](#presets) has the `stagnant` closure: the preset becomes `custom`, and each preset sets `dilute`. With `stagnant`, the engine evaluates the coefficient in the series form.
+- With `dilute`, the coefficient is the same double as in versions without the closure.
+
+**Basis.** For component $i$ with zero net flux of the others, the Maxwell–Stefan equations with Knudsen diffusion give $1/D_i = 1/D_{K,i} + \sum_{j\ne i} y_j/D_{ij}$ (Krishna and Wesselingh, *Chem. Eng. Sci.* 52 (1997) 861, doi:[10.1016/S0009-2509(96)00458-7](https://doi.org/10.1016/S0009-2509(96)00458-7)). With Wilke's $D_{m,i}$ (above), $\sum_{j\ne i} y_j/D_{ij} = S_i/D_{m,i}$. For two components, $D_{m,i} = D_{12}$. The `dilute` form is the same with $S_i = 1$, the trace limit. For a binary in the isobaric dusty-gas model with Graham's law, $1/D_A = 1/D_{K,A} + (1 - \alpha\thinspace y_A)/D_{AB}$ with $\alpha = 1 - \sqrt{M_A/M_B}$ (Mason and Malinauskas, *Gas Transport in Porous Media: The Dusty-Gas Model*, 1983; the equation number is *not confirmed*, checked: the full text was not available). $\alpha = 0$ is `dilute` and $\alpha = 1$ is `stagnant`. A scalar $D_i$ is exact only in the Knudsen limit, for one component, for a trace, or for an assumed ratio of the fluxes. The engine does not have a matrix (multicomponent) LDF.
+
+**When it matters.** The closure is important where the diffusing component is not dilute and the others have little net flux:
+
+- CO₂-rich gas in the evacuation step of a VSA: at $y_i = 0.9$ in the molecular regime, `stagnant` gives a $D_i$ 10 times that of `dilute`.
+- The product end of an O₂ or N₂ PSA, and a pressurisation with a pure gas.
+
+In the Knudsen regime ($D_{K,i} \ll D_{m,i}$), the two closures give almost the same $D_i$.
+
+**Dusty-gas reference.** The unit test `core/test/unit/test_pore_flux_closure_dgm.cpp` solves the binary dusty-gas model (with viscous flow) in a steady slab and compares the scalar closures with it.
+
+- Gas: CO₂ (A) and N₂ (B) at 298.15 K, $D_{AB} = 1.65 \times 10^{-5}$ m² s⁻¹ at 1 bar, $\mu = 1.78 \times 10^{-5}$ Pa s, $\varepsilon_p/\tau = 1$, $B_0 = r_\text{pore}^2/8$.
+- End compositions $y_A$ = 0.10 and 0.00, 0.55 and 0.45, 0.95 and 0.85 (the mean $\bar y_A$ in the table).
+- **Closed slab:** B has zero net flux, as an inert carrier in a particle that takes up A. **Open slab:** the two faces are at equal pressure and both fluxes are free (a Wicke–Kallenbach cell), near the equimolar counter-diffusion of Graham's law.
+- The error is the slab mean of $D_\text{closure}/D_\text{ref} - 1$. $D_\text{ref} = -RT N_A/(\mathrm{d}p_A/\mathrm{d}z)$ is the local scalar diffusivity that gives the dusty-gas flux. The engine also evaluates $D_i$ from the local state of each cell.
+- The errors depend on $r_\text{pore}$ and $P$ only through $r_\text{pore} P$. The table is at 1 bar. At pressure $P$, read the row of $r_\text{pore} P/(1\text{ bar})$.
+
+| $r_\text{pore}$ at 1 bar | $D_{K,A}/D_{AB}$ | Closed, $\bar y_A$ = 0.05: dilute / stagnant | 0.5 | 0.9 | Open, $\bar y_A$ = 0.05: dilute / stagnant | 0.5 | 0.9 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 nm | 0.015 | −0.1 % / −0.01 % | −0.9 % / −0.1 % | −1.6 % / −0.3 % | +0.02 % / +0.09 % | +0.2 % / +1.0 % | +0.3 % / +1.7 % |
+| 10 nm | 0.15 | −0.8 % / −0.1 % | −7.9 % / −1.3 % | −14 % / −2.4 % | +0.2 % / +0.8 % | +1.7 % / +8.9 % | +3.0 % / +17 % |
+| 100 nm | 1.5 | −3.5 % / −0.5 % | −35 % / −6.5 % | −64 % / −18 % | +0.8 % / +3.9 % | +7.7 % / +54 % | +14 % / +150 % |
+| 1 µm | 15 | −5.0 % / −0.3 % | −50 % / −4.7 % | −90 % / −30 % | +1.2 % / +6.3 % | +12 % / +111 % | +21 % / +708 % |
+| 10 µm | 150 | −5.1 % / −0.04 % | −50 % / −0.7 % | −91 % / −6.6 % | +1.3 % / +6.6 % | +13 % / +124 % | +23 % / +1158 % |
+
+- **Closed slab** (the uptake of an adsorbing component from an inert carrier): `stagnant` is the better closure everywhere. Without viscous flow it is exact, with or without Knudsen diffusion; the test checks this to 10⁻⁹. Its remaining error comes from viscous flow, which the engine does not model (−30 % at 1 µm and $\bar y_A$ = 0.9). `dilute` underestimates $D_A$ by up to 91 %.
+- **Open slab** (counter-diffusion at uniform pressure): `dilute` is the better closure, with an error of at most +23 %. `stagnant` overestimates $D_A$ by up to a factor of 12.6 at $\bar y_A$ = 0.9.
+- In a particle where all components adsorb and exchange, the ratio of the fluxes is between these two cases. Select the closure from the net flux of the other components.
+- The test also adds the single-component viscous term $B_0 P/\mu$ to each closure. These forms are wrong by a factor of 4.6 or more from 1 µm at 1 bar ([no viscous flow](#resistances) in the engine).
+
 #### Particle shape
 
 A packed layer holds spheres (`sphere`, the default and the shape of every deck from a version before 0.9) or extrudates and fibres (`cylinder`). The shape is the layer leaf `layer[L].particle_shape`. The deck edit `SetParticleShape` changes it, and the deck view shows it as the layer field `particle_shape`.
@@ -210,7 +260,7 @@ Other parts of the model:
 
 **Molecular diffusivity.** By default (`molecular_diffusion_coefficient` = 0), $D_{m,i}$ is the value that the engine calculates in each cell ([Transport Correlations](transport-correlations.md#molecular-diffusivity-of-each-component)):
 
-- **Gas.** The engine uses the local gas temperature and pressure. In a two-component gas, $D_{m,i}$ is the Chapman–Enskog binary diffusivity $D_{12}$ (the self-diffusivity for one component). With three or more components, it is Wilke's equation over the binary $D_{ij}$, with the mole fractions of the other components as weights. This value changes as $1/P$. At an evacuation pressure of 3–10 kPa, it is 10–33 times its value at 1 bar, and so is the macropore coefficient.
+- **Gas.** The engine uses the local gas temperature and pressure. In a two-component gas, $D_{m,i}$ is the Chapman–Enskog binary diffusivity $D_{12}$ (the self-diffusivity for one component). With three or more components, it is Wilke's equation over the binary $D_{ij}$, with the mole fractions of the other components as weights: $D_{m,i} = \sum_{j\ne i} y_j \big/ \sum_{j\ne i} (y_j/D_{ij})$. Wilke's equation is the effective diffusivity of $i$ through a stagnant mixture of the others (Wilke 1950). Blanc's law is its limit for a trace of $i$. The [pore-flux closure](#pore-flux-closure) sets how the macropore term uses $D_{m,i}$. This value changes as $1/P$. At an evacuation pressure of 3–10 kPa, it is 10–33 times its value at 1 bar, and so is the macropore coefficient.
 - **Liquid.** The engine uses the Wilke–Chang diffusivity of the solute in the solvent, or the constant `fluid.solute_diffusivity[C]` when it is above 0 ([Equation of State](equation-of-state.md#liquid-fluid)). It does not depend on the pressure.
 
 A value above 0 [m² s⁻¹] is a constant $D_m$ for the macropore term, in each cell and at each pressure. Haghpanah et al. (2013) and Estupiñan Perez et al. (2019, Table 1) use $D_m = 1.6 \times 10^{-5}$ m² s⁻¹. The film term always uses the local value, because its Sherwood number comes from the Schmidt number of that same $D_m$.
@@ -230,6 +280,7 @@ The parameters are registry leaves with flat names, `adsorbent[A].kinetics[C].<n
 | `macropore_void_fraction` | macropore | $\varepsilon_p$ | – | 0.35 |
 | `molecular_diffusion_coefficient` | molecular | constant $D_m$ (0: local value) | m² s⁻¹ | 0 |
 | `pore_radius` | knudsen | $r_\text{pore}$ | m | 10⁻⁹ |
+| `stagnant_fraction_floor` | molecular, `stagnant` [closure](#pore-flux-closure) only | $f$ (floor of $S_i$; bounds 10⁻⁴ to 1) | – | 0.01 *New in 0.25.* |
 | `surface_diffusivity` | surface | $D_{s0}$ (effective) | m² s⁻¹ | 10⁻¹⁰ |
 | `surface_activation_energy` | surface | $E_s$ | J mol⁻¹ | 0 |
 | `crystal_radius` | micropore | $r_c$ | m | 10⁻⁶ |
@@ -370,6 +421,15 @@ ads.set_rate_model("CO2", "ldf", "series_resistance", resistances=["macropore", 
 ads.set_rate_resistance("CO2", "molecular", False)   # D = D_K alone
 ```
 
+The `stagnant` [pore-flux closure](#pore-flux-closure), with Knudsen diffusion so that $D_i$ stays finite for a pure component:
+
+```python
+ads.set_rate_model("CO2", "ldf", "series_resistance", resistances=["macropore", "knudsen"], pore_radius=5e-8,
+                   pore_flux_closure="stagnant", stagnant_fraction_floor=0.01)
+kin = ads.kinetics["CO2"]
+print(kin.pore_flux_closure, kin.stagnant_fraction_floor)
+```
+
 Surface diffusion in parallel with the pore diffusion (with a capacity-factor mode other than `none`):
 
 ```python
@@ -390,6 +450,7 @@ Decks saved by earlier versions load unchanged, and their results do not change.
 - A version-1 `series_resistance` model used a zero parameter to turn a term off. It loads with the switches that those zeros meant.
 - The engine saves the deck again in the generic form (cereal version 3).
 - A deck saved before version 3 of `MassTransferResistances` loads with `surface` off. Its results do not change.
+- The [pore-flux closure](#pore-flux-closure) and its floor are not in the class version. A version 1 deck file has the keys `Pore_Flux_Closure` and `Stagnant_Fraction_Floor` only when they are not the defaults (`dilute`, 0.01). Thus a deck that does not use them saves as before. A deck without the keys loads with `dilute`. An engine before 0.25 cannot load a deck that has them. A version 2 deck file has the registry leaves `pore_flux_closure` and, with `stagnant`, `stagnant_fraction_floor`.
 
 ---
 
