@@ -130,7 +130,7 @@ namespace adsim {
 	// The smooth floor of the stagnant closure's S_i [-] with floor f > 0:
 	// f for S <= 0, S + f exp(-S / f) for S > 0. It is >= f, continuous with
 	// a continuous first derivative (0 at S = 0), and differs from S by less
-	// than f exp(-S / f) (below 5e-7 relative for S >= 10 f).
+	// than f exp(-S / f) (below 5e-6 relative for S >= 10 f).
 	inline double StagnantFraction(double S, double f) {
 		return S > 0.0 ? S + f * std::exp(-S / f) : f;
 	}

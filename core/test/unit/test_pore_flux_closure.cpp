@@ -170,8 +170,8 @@ TEST(PoreFluxClosure, StagnantFractionFloor) {
     EXPECT_GE(StagnantFraction(S, f), S) << S;
     EXPECT_NEAR(StagnantFraction(S, f), S + f * std::exp(-S / f), 1e-17) << S;
   }
-  // Within 5e-7 relative from S = 10 f; continuous with slope 0 at S = 0.
-  EXPECT_LT(StagnantFraction(0.1, f) / 0.1 - 1.0, 5e-7);
+  // Within 5e-6 relative from S = 10 f; continuous with slope 0 at S = 0.
+  EXPECT_LT(StagnantFraction(0.1, f) / 0.1 - 1.0, 5e-6);
   EXPECT_NEAR((StagnantFraction(1e-9, f) - f) / 1e-9, 0.0, 1e-6);
   EXPECT_EQ(ClosureMolecularDiffusivity(PoreFluxClosure::DILUTE, 2e-5, 0.3, f), 2e-5);
   EXPECT_DOUBLE_EQ(ClosureMolecularDiffusivity(PoreFluxClosure::STAGNANT, 2e-5, 0.5, f),

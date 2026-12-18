@@ -199,7 +199,7 @@ The macropore term keeps one scalar pore diffusivity $D_i$ for each component. I
 
 - $S_i = \sum_{j\ne i} y_j$ is the sum of the mole fractions of the **other** components. It is not $1 - y_i$, because the solver does not impose $\sum_j y_j = 1$.
 - $D_{m,i}$ is the local molecular diffusivity or the constant `molecular_diffusion_coefficient`. The closure applies to both.
-- The engine applies a smooth floor $f$ (`stagnant_fraction_floor`, default 0.01, bounds 10⁻⁴ to 1) to $S_i$: it uses $f$ for $S_i \le 0$ and $S_i + f\thinspace e^{-S_i/f}$ for $S_i > 0$. This value is at least $f$ and has a continuous first derivative. From $S_i \ge 10 f$ it differs from $S_i$ by less than 5 × 10⁻⁷ relative.
+- The engine applies a smooth floor $f$ (`stagnant_fraction_floor`, default 0.01, bounds 10⁻⁴ to 1) to $S_i$: it uses $f$ for $S_i \le 0$ and $S_i + f\thinspace e^{-S_i/f}$ for $S_i > 0$. This value is at least $f$ and has a continuous first derivative. From $S_i \ge 10 f$ it differs from $S_i$ by less than 5 × 10⁻⁶ relative.
 - **Pure component ($S_i \to 0$).** With `knudsen` on, $D_i \to D_{K,i}$ (within $f D_{K,i}/D_{m,i}$): a pure gas has no molecular resistance to its own net flow. Without `knudsen`, $D_i \to D_{m,i}/f$, a large value that only the floor limits. The engine logs a deck warning at the start of the run when the closure is `stagnant` and `knudsen` is off. A floor $\le 0$ is a deck error.
 - The closure changes only the macropore term. The film term always uses $D_{m,i}$.
 - No [preset](#presets) has the `stagnant` closure: the preset becomes `custom`, and each preset sets `dilute`. With `stagnant`, the engine evaluates the coefficient in the series form.
