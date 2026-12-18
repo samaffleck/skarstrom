@@ -7,8 +7,9 @@
 //     (there is no save counter);
 //   * a version 1 deck loads as before and saves as version 2;
 //   * what a save writes reads back (decks that only a save through version 2
-//     exercises: an adsorbent price, which a fresh deck leaves unset, and a
-//     degradation mechanism with LHHW adsorption terms in two denominators).
+//     exercises: an adsorbent price, which a fresh deck leaves unset, a
+//     degradation mechanism with LHHW adsorption terms in two denominators,
+//     and surface diffusion).
 
 #include <cmath>
 #include <filesystem>
@@ -162,6 +163,36 @@ TEST(DeckSave, DegradationLhhwTermsReadBack) {
   d.EvaluateAllExpressions();
   const std::string text = SaveDeck(d);
   ExpectReadsBack(text);
+}
+
+// Surface diffusion in parallel with the macropore term: the switch and its
+// two values.
+TEST(DeckSave, SurfaceDiffusionReadsBack) {
+  UserData d;
+  build::AddComponent(d, "CarbonDioxide");
+  const AdsorbentID a = build::AddAdsorbent(d, "AC");
+  build::SetIsotherm(d, a, "henry", {"CarbonDioxide"});
+  build::SetRateModel(d, a, "CarbonDioxide", "ldf", "macropore");
+  const std::string head = "adsorbent[AC].kinetics[CarbonDioxide].";
+  {
+    ParameterRegistry reg(d);
+    reg.Get(head + "resistances.surface").SetText("true");
+  }
+  {
+    ParameterRegistry reg(d);
+    reg.Get(head + "surface_diffusivity").SetText("2e-9 [m2/s]");
+    reg.Get(head + "surface_activation_energy").SetText("15 [kJ/mol]");
+  }
+  d.EvaluateAllExpressions();
+  const std::string text = SaveDeck(d);
+  ExpectReadsBack(text);
+  UserData read;
+  LoadDeck(read, text);
+  ParameterRegistry reg(read);
+  EXPECT_EQ(reg.Get(head + "resistances.surface").GetValue(), 1.0);
+  EXPECT_DOUBLE_EQ(reg.Get(head + "surface_diffusivity").GetValue(), 2e-9);
+  EXPECT_EQ(reg.Get(head + "surface_diffusivity").GetText(), ParameterRegistry(d).Get(head + "surface_diffusivity").GetText());
+  EXPECT_DOUBLE_EQ(reg.Get(head + "surface_activation_energy").GetValue(), 1.5e4);
 }
 
 }  // namespace adsim
