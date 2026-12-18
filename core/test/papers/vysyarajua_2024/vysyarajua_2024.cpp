@@ -28,7 +28,7 @@
 namespace adsim {
 
   // ---------------------------------------------------------------------------
-  // Vysyaraju, Sawada, Estupinan Perez, Rajendran (2024), Chem. Eng. J. 498,
+  // Vysyaraju, Sawada, Estupinan Perez, Rajendran (2024), Chem. Eng. J. 499,
   // 155929. Helium purification from He/N2 by PSA on binderless Zeolite 5A.
   //
   // Helium is the LIGHT, essentially NON-ADSORBING product; N2 is the adsorbed
@@ -46,14 +46,15 @@ namespace adsim {
   // ---------------------------------------------------------------------------
   class Vysyaraju2024Test : public UserDataTest {};
 
-  // PSA Exp. 1 validation tolerances [percentage points], from the measured error
-  // with WENO on 80 cells (upwind on 30 cells: 1.359, 0.541, 32.46, 31.76 pp;
-  // README.md "Grid").
+  // PSA Exp. 1 validation tolerances [percentage points] = the measured error
+  // (WENO, 80 cells, cycle 60) plus a margin of 0.02 pp for purity and 0.5 pp
+  // for recovery (README.md "Tolerances"). Cycle 60 is within 0.002 pp of the
+  // cyclic steady state (reached at cycle 73), in both purity and recovery.
   namespace {
-    constexpr double kTolPuExp = 2.4;  // measured 1.933524 pp
-    constexpr double kTolPuModel = 0.084;  // measured 0.033524 pp
-    constexpr double kTolReExp = 36;  // measured 33.413 pp
-    constexpr double kTolReModel = 35;  // measured 32.713 pp
+    constexpr double kTolPuExp = 1.98;    // measured 1.9535 pp
+    constexpr double kTolPuModel = 0.074; // measured 0.0535 pp
+    constexpr double kTolReExp = 33.1;    // measured 32.542 pp
+    constexpr double kTolReModel = 32.4;  // measured 31.842 pp
   }
 
   namespace {
@@ -226,9 +227,10 @@ namespace adsim {
     // Fig. 4: 500 sccm through A = pi*rin^2 = 9.08e-4 m2 at 0.95 bar / 295 K ->
     // superficial velocity ~0.0106 m/s. Fig. 5b: high-pressure isotherm check;
     // loading is an equilibrium quantity so a faster feed only shortens the run.
-    // Tolerances = measured error rounded up (loading rel. error 0.0381255 / 0.0181403; peak T 0.252667 K).
-    const DCBCase kFig4  { "amb_N2",  0.95, 295.0, 0.0106, 700.0, 0.56, 0.049, true,  304.0, 0.56 };
-    const DCBCase kFig5b { "hp_N2",  11.20, 298.0, 0.0150, 1600.0, 2.167, 0.029, false, 0.0  };
+    // Tolerances = measured error x 1.1, rounded up (loading rel. error
+    // 0.03923 / 0.01890; peak T 0.2225 K; README.md "Tolerances").
+    const DCBCase kFig4  { "amb_N2",  0.95, 295.0, 0.0106, 700.0, 0.56, 0.044, true,  304.0, 0.25 };
+    const DCBCase kFig5b { "hp_N2",  11.20, 298.0, 0.0150, 1600.0, 2.167, 0.021, false, 0.0  };
   } // namespace
 
   TEST_F(Vysyaraju2024Test, DCB_Ambient_N2)      { RunDCB(*this, kFig4); }
@@ -246,21 +248,21 @@ namespace adsim {
   //   PER  : repressurise via the top, flow-driven from the PED gas
   // Targets: Table 3 He purity / recovery.
   //
-  // Reaching a clean cyclic steady state took three things:
-  //  1. Valve-limited PRES to P_H — a fixed-velocity feed has no pressure target
-  //     (under/overshoots P_H), a pressure ramp draws unbounded feed and floods
-  //     the bed with N2.
-  //  2. Seeding a pure-He bank at ~P_H — the cycle is bistable; with no initial
-  //     bank the first pressurisation floods the top.
-  //  3. A flow-driven PER (velocity-0, driven by the connection) so it receives
-  //     the He the PED released, rather than a second valve-to-P_INT that would
-  //     over-pull. Blow-down from P_INT (not from P_H) still vents enough N2 to
-  //     keep the front low, so the clean state is a stable CSS.
-  // The reported He PURITY is matched to 0.5 pp. RECOVERY reads about twice
-  // the paper's (the single bed's self-equalisation returns every mole PED
-  // released; the paper's cycle has 3 beds); it is computed by conservation
-  // (1 - blow-down He / fed He), which the mole-conserving PED->PER
-  // connection makes equal to product He / fed He.
+  // Deck choices (README.md "Provenance"):
+  //  1. Valve-limited PRES to P_H: a feed valve to P_H stops the flow as the bed
+  //     reaches P_H. A fixed-velocity feed has no pressure target, and a
+  //     pressure ramp draws unbounded feed.
+  //  2. A flow-driven PER (velocity 0, driven by the connection), so it receives
+  //     the gas that PED released.
+  // The cycle has one CSS: eight starts (He or feed gas at 1 bar, He at 14 bar,
+  // N2 at P_H, log resolution, reltol 1e-5/1e-7, max_step 1 s) all reach
+  // Pu 99.9536-99.9537 %, Re 63.139-63.142 % (README.md "Determinism"). The
+  // earlier platform dependence was the step-restart defect fixed in 0.4.0.
+  // RECOVERY reads about twice the paper's. The cause is the ADS feed amount
+  // (0.005 m/s, not traced to the paper), not the bed count: at CSS the
+  // single-bed equalisation conserves moles, as the paper's 3-bed cycle does
+  // (README.md "Attribution"). Recovery is computed by conservation
+  // (1 - blow-down He / fed He); it equals product He / fed He at CSS.
   // ==========================================================================
   namespace {
     constexpr double kCvPE = 0.2; // equalisation valve coefficient
@@ -345,9 +347,8 @@ namespace adsim {
       const double feed_vel = pc.v_feed; // superficial feed velocity [m/s]
       const std::unordered_map<std::string, double> feed_mf = {{HE, pc.y_he}, {N2, 1.0 - pc.y_he}};
 
-      // Seed a strong pure-He bank just below P_H so CSS can settle into the
-      // clean-top basin (the cycle is bistable: with no initial He bank the N2
-      // front floods the top on the first pressurisation and never recovers).
+      // Start from a bed of pure He at 0.93 P_H. The CSS does not depend on the
+      // start (README.md "Determinism"); this start reaches it in 73 cycles.
       t.AddInitialConditions(0.93 * P_H, T, T, {{HE, 1.0}, {N2, 0.0}});
 
       const std::string PRES = "PRES", ADS = "ADS", PED = "PED", BLO = "BLO", PER = "PER";
@@ -458,9 +459,8 @@ namespace adsim {
                 << " | Re_He " << re_he << " / " << pc.re_he << " %"
                 << " | N2 load(ADS) " << n2_ads << " mol/kg\n" << std::endl;
 
-      // Purity is the headline validation (0.5 pp from the paper model). The
-      // single-bed self-equalisation recovers about twice the He of the
-      // reported 3-bed cycle (see README).
+      // Recovery is about twice the paper's: the deck's ADS feed velocity is not
+      // traced to the paper (README.md "Attribution").
       // Quantitative comparison with Table 3, Exp. 1 (experiment and paper model).
       {
         using namespace validation;
@@ -468,9 +468,9 @@ namespace adsim {
         report.CheckAbs("He purity vs experiment", pu_he, Reference("vysyarajua_2024", "PSA_Exp1", "He_purity_exp"), kTolPuExp);
         report.CheckAbs("He purity vs paper model", pu_he, Reference("vysyarajua_2024", "PSA_Exp1", "He_purity_model"), kTolPuModel);
         report.CheckAbs("He recovery vs experiment", re_he, Reference("vysyarajua_2024", "PSA_Exp1", "He_recovery_exp"), kTolReExp,
-                        "single-bed model with self-equalisation vs the paper's 3-bed rig; recovery by He conservation");
+                        "recovery by He conservation; set by the ADS feed velocity, which is not traced to the paper (README Attribution)");
         report.CheckAbs("He recovery vs paper model", re_he, Reference("vysyarajua_2024", "PSA_Exp1", "He_recovery_model"), kTolReModel,
-                        "single-bed model with self-equalisation vs the paper's 3-bed model");
+                        "set by the ADS feed velocity, which is not traced to the paper (README Attribution)");
       }
       EXPECT_GT(re_he, 10.0) << "He recovery outside the expected regime for " << pc.name;
       EXPECT_LT(n2_ads, 1.5) << "Bed flooded (N2 front reached the top) for " << pc.name;

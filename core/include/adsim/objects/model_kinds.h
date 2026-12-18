@@ -84,7 +84,8 @@ DiffusionShape LayerDiffusionShape(const MixedAdsorbentLayer& layer);
 // fragments of its term per particle shape. Placeholders in the fragments:
 // {K} becomes "K\," when the capacity-factor mode is not none and the term is
 // scaled by capacity (else nothing); {D} becomes the pore diffusivity: D_{m,i}
-// (molecular diffusion), D_{K,i} (Knudsen diffusion) or D_{B,i} (both). A
+// (molecular diffusion), D_{S,i} (molecular, stagnant pore-flux closure),
+// D_{K,i} (Knudsen diffusion) or D_{B,i} (both). A
 // `where` holds one definition per line, lines separated by "\\". A
 // refinement whose `parent_term` is not empty replaces its parent's term by
 // it while on (surface diffusion: the pore and surface fluxes in parallel);
@@ -130,6 +131,14 @@ struct CapacityModeDescriptor {
   std::string tag, label, latex;
 };
 
+// One pore-flux closure of the macropore term's molecular diffusion
+// (PoreFluxClosure order): tag, label, the LaTeX definition it adds (empty
+// for dilute) and its parameters (names in the kind's `parameters`).
+struct PoreFluxClosureDescriptor {
+  std::string tag, label, latex;
+  std::vector<std::string> parameters;
+};
+
 struct KindDescriptor {
   std::string tag;
   std::string label;
@@ -139,6 +148,7 @@ struct KindDescriptor {
   bool legacy = false;
   std::vector<ResistanceDescriptor> resistances;       // series_resistance only, in series order
   std::vector<CapacityModeDescriptor> capacity_modes;  // series_resistance only, CapacityFactorMode order
+  std::vector<PoreFluxClosureDescriptor> pore_flux_closures;  // series_resistance only, PoreFluxClosure order
   std::vector<PresetDescriptor> presets;               // series_resistance only
   // The layer kinds (deck_builder.h LayerKinds tags: "packed", "monolith",
   // "laminate") the kind may be set on: filled for the per-layer closure
@@ -275,8 +285,10 @@ const KindDescriptor& ResistanceKind();
 // joined by " + " (series order); then, when any definitions apply, one line
 // per definition (" \\ " between lines): those of the enabled terms in
 // series order (the Bosanquet mean with molecular and Knudsen diffusion both
-// on; with `film` and the film term on in a packed shape, the correlation's
-// Sh, Re and Sc after k_f), then the capacity mode's. Each line is aligned on
+// on, with S_i under the stagnant pore-flux closure; D_{S,i} = D_{m,i} / S_i
+// under the stagnant closure without Knudsen; with `film` and the film term
+// on in a packed shape, the correlation's Sh, Re and Sc after k_f), then the
+// closure's S_i line, then the capacity mode's. Each line is aligned on
 // its first " = " ("&="), the whole inside \begin{aligned} ... \end{aligned}.
 // Without definitions, the one line alone. Empty when no enabled term has a
 // fragment for the shape.

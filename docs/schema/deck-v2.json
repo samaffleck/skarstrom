@@ -4155,6 +4155,10 @@
               "$ref": "#/definitions/Value",
               "description": "surface diffusion activation energy [J/mol]"
             },
+            "stagnant_fraction_floor": {
+              "$ref": "#/definitions/Value",
+              "description": "stagnant fraction floor"
+            },
             "slow_film_resistance_factor": {
               "$ref": "#/definitions/Value",
               "description": "slow site: film resistance factor"
@@ -4211,8 +4215,19 @@
               "$ref": "#/definitions/Value",
               "description": "slow site: surface diffusion activation energy [J/mol]"
             },
+            "slow_stagnant_fraction_floor": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: stagnant fraction floor"
+            },
             "resistances": {
               "$ref": "#/definitions/RateCoefficient.resistances"
+            },
+            "pore_flux_closure": {
+              "enum": [
+                "dilute",
+                "stagnant"
+              ],
+              "description": "pore-flux closure"
             },
             "capacity_factor_mode": {
               "enum": [
@@ -4225,6 +4240,13 @@
             },
             "slow_resistances": {
               "$ref": "#/definitions/RateCoefficient.slow_resistances"
+            },
+            "slow_pore_flux_closure": {
+              "enum": [
+                "dilute",
+                "stagnant"
+              ],
+              "description": "slow-site pore-flux closure"
             },
             "slow_capacity_factor_mode": {
               "enum": [

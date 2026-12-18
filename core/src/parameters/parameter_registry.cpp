@@ -1326,7 +1326,8 @@ namespace adsim {
     // dual-rate model, whose leaves take the prefix slow_). The generic model
     // (series_resistance) lists, from its kind descriptor: a Boolean switch
     // per resistance (resistances.<tag>; molecular, knudsen and surface only
-    // with macropore on), the
+    // with macropore on), the pore-flux closure while molecular diffusion is
+    // on (stagnant: with its floor), the
     // capacity-factor mode while a gas-side term is on, then the parameters of
     // each enabled term and of the mode under their flat names. The switches
     // and the mode set through the deck-edit cascades (SetMassTransferResistance,
@@ -1385,6 +1386,22 @@ namespace adsim {
             throw std::invalid_argument(err.empty() ? "cannot set the " + tag + " resistance" : err);
         };
         if (g->Enabled(r.tag)) emit_params(r.parameters);
+      }
+      // The pore-flux closure while molecular diffusion is on, and the
+      // parameters of the closure in effect (stagnant: its floor).
+      if (g->MolecularDiffusion()) {
+        auto& p = Add(Info(head + pre + "pore_flux_closure", ahead + pre + "pore_flux_closure", "adsorbent", sub,
+                           label_pre + "pore-flux closure", "-", ParameterKind::Integer,
+                           std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN()));
+        for (const auto& c : kind.pore_flux_closures) p.info_.choices.push_back(c.tag);
+        p.get_int_ = [g] { return static_cast<long long>(g->Closure()); };
+        p.set_int_ = [g](long long x) {
+          if (x < 0 || x > static_cast<long long>(PoreFluxClosure::STAGNANT))
+            throw std::invalid_argument("unknown pore-flux closure " + std::to_string(x) + " (dilute, stagnant)");
+          g->SetClosure(static_cast<PoreFluxClosure>(x));
+        };
+        const auto c = static_cast<std::size_t>(g->Closure());
+        if (c < kind.pore_flux_closures.size()) emit_params(kind.pore_flux_closures[c].parameters);
       }
       if (g->UsesCapacityFactor()) {
         auto& p = Add(Info(head + pre + "capacity_factor_mode", ahead + pre + "capacity_factor_mode", "adsorbent", sub,
