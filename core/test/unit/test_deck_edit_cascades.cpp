@@ -52,7 +52,6 @@ void ExpectChecksPass(UserData& data, const char* label) {
 }
 
 std::string Saved(UserData& data) {
-  data.info.sim_version = 0;
   std::string out;
   SaveToString(data, out);
   return out;

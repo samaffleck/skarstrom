@@ -307,9 +307,9 @@ namespace adsim {
                          // mixed layer); otherwise they are read off the aggregate
   };
 
-  // Loads a deck from JSON text in either root shape ("simulation", written by
-  // SaveToString, or cereal's default "value0", written by SaveToJson). Throws
-  // and leaves `data` unchanged on failure.
+  // Loads a deck from text in any supported format (LoadDeck, deck_io.h:
+  // version 2, or a version 1 cereal archive with either root). Throws and
+  // leaves `data` unchanged on failure.
   void LoadFromJsonText(UserData& data, const std::string& json);
 
   class Simulation {
@@ -331,19 +331,16 @@ namespace adsim {
     // The results of the previous run stay readable until the next run.
     // Throws std::logic_error during a chunked run.
     void SetData(UserData&& data);
-    // Writes the deck as cereal JSON (the "value0" file format). After a run,
-    // and while the deck is unchanged since that run, the file holds what the
-    // run wrote into its copy of the deck (see SaveText).
+    // Writes the deck to a file in deck file format version 2 (SaveDeck,
+    // deck_io.h). The file holds the deck's input only: a save after a run
+    // writes the same bytes as a save before it. Throws std::runtime_error
+    // when the file cannot be written.
     void Save(const std::string& path);
-    // The deck as cereal JSON text (the "simulation" string format), as Save.
+    // The bytes Save writes (SaveText); kept for front ends that save through
+    // a string.
     std::string ToJson();
-    // The bytes Save writes (the "value0" file format), without counting a
-    // save (SimulationInfo::sim_version). After a run, while the deck is
-    // unchanged since the run compiled it, this is the run's copy of the deck
-    // (its endpoint summaries, resolved step times, evaluated run-time
-    // expressions and Initialise fix-ups) with the deck's SimulationInfo: the
-    // bytes a save after a run gave when the run wrote the deck itself.
-    // Otherwise it is the deck.
+    // The bytes Save writes. The deck is not modified, and two calls give the
+    // same bytes.
     std::string SaveText() const;
 
     UserData& Data() { return *data_; }
@@ -585,10 +582,8 @@ namespace adsim {
     // The deck the last run integrated (its model's copy), else the deck.
     // Results that depend on the run's state read it.
     const UserData& RunDeck() const { return model_ ? model_->Deck() : *data_; }
-    // Compiles the deck for a run (model_) and records its fingerprint.
+    // Compiles the deck for a run (model_).
     void CompileModel();
-    // Calls `write` with the deck a save writes (see SaveText).
-    void WriteDeckToSave(const std::function<void(const UserData&)>& write) const;
     // Run from `start` (nullptr: initial conditions).
     RunResult RunFrom(const RunOptions& options, const CycleState* start);
     int ResolveCycle(int cycle) const;
@@ -610,9 +605,6 @@ namespace adsim {
     // The model the last (or running) run integrates: compiled from data_ by
     // Run / Start. Results read it; data_ is never written by a run.
     std::shared_ptr<const Model> model_;
-    // The deck's saved content (all but SimulationInfo) when model_ was
-    // compiled: a save writes the run's copy only while the deck still has it.
-    std::string model_fingerprint_;
     std::unique_ptr<ParameterRegistry> registry_;
     std::unique_ptr<CoupledSolver> solver_;
     std::unique_ptr<CoupledSolverChuncked> chunked_;

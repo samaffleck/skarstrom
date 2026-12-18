@@ -1,25 +1,8 @@
 {
   "deck": "Haghpanah2013_Fig5Benchmark.json",
   "load_save_is_file": true,
-  "fnv1a64": "d6e148e86ccedf79",
-  "bytes": 108916,
-  "run_writes": [
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Boundary_Stream_List/*/ptr_wrapper/data/value0/Cycle_Endpoint_Summary/Average_Mole_Fraction/#",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Boundary_Stream_List/*/ptr_wrapper/data/value0/Cycle_Endpoint_Summary/Is_Valid",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Average_Mole_Fraction/#",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Is_Valid",
-    "/value0/Cycle/Step_List/*/Top_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Average_Mole_Fraction/#",
-    "/value0/Cycle/Step_List/*/Top_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Is_Valid"
-  ],
-  "run_writes_numbers": [
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Boundary_Stream_List/*/ptr_wrapper/data/value0/Cycle_Endpoint_Summary/Average_Temperature",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Boundary_Stream_List/*/ptr_wrapper/data/value0/Cycle_Endpoint_Summary/Source_Cycle_Index",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Boundary_Stream_List/*/ptr_wrapper/data/value0/Cycle_Endpoint_Summary/Total_Moles",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Average_Temperature",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Source_Cycle_Index",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Total_Moles",
-    "/value0/Cycle/Step_List/*/Top_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Average_Temperature",
-    "/value0/Cycle/Step_List/*/Top_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Source_Cycle_Index",
-    "/value0/Cycle/Step_List/*/Top_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Total_Moles"
-  ]
+  "fnv1a64": "8d61fa45a7b9142d",
+  "bytes": 15762,
+  "run_writes": [],
+  "run_writes_numbers": []
 }

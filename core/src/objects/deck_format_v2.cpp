@@ -1181,6 +1181,6 @@ namespace adsim {
 
   DeckFileV2 WriteDeckFileV2(UserData& data) { return deck_v2::Write(data, nullptr); }
 
-  std::string SaveDeckV2(UserData& data) { return deck_v2::Write(data, nullptr).text; }
+  std::string SaveDeck(UserData& data) { return deck_v2::Write(data, nullptr).text; }
 
 }  // namespace adsim

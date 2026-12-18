@@ -38,6 +38,7 @@
 #include "adsim/parameters/parameter_registry.h"
 #include "adsim/simulation.h"
 #include "adsim/solver/deck_warnings.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -292,7 +293,7 @@ TEST(AdsorbedSpeciesDeck, FormatRoundTripAndOlderSourcesLoad) {
   b.sim.Parameters().Get("adsorbent[1].reference_capacity[Water]").SetText("1.5 * 2");
   std::string err;
   ASSERT_TRUE(b.sim.Data().EvaluateAllExpressions(err)) << err;
-  const std::string json = b.sim.ToJson();
+  const std::string json = adsim::test::V1DeckText(b.sim.Data(), "simulation");
   EXPECT_NE(json.find("\"Reference_Capacities\""), std::string::npos);
   EXPECT_NE(json.find("\"Phase\": 1"), std::string::npos);
   UserData back;
@@ -317,7 +318,7 @@ TEST(AdsorbedSpeciesDeck, FormatRoundTripAndOlderSourcesLoad) {
 TEST(AdsorbedSpeciesDeck, UnsupportedPhaseIsRefused) {
   Dfm b;
   Build(b);
-  std::string json = b.sim.ToJson();
+  std::string json = adsim::test::V1DeckText(b.sim.Data(), "simulation");
   const size_t p = json.find("\"Phase\": 1");
   ASSERT_NE(p, std::string::npos);
   json.replace(p, 10, "\"Phase\": 7");
@@ -399,7 +400,7 @@ TEST(AdsorbedSpeciesDeck, ExpressionReadsAGasComponentOutsideItsStoichiometry) {
 
   // The deck round-trips: the formula parses again on load.
   UserData back;
-  ASSERT_NO_THROW(LoadFromJsonText(back, b.sim.ToJson()));
+  ASSERT_NO_THROW(LoadFromJsonText(back, adsim::test::V1DeckText(b.sim.Data(), "simulation")));
   ASSERT_TRUE(back.EvaluateAllExpressions(err)) << err;
 
   // H2 cannot be removed while the formula reads it.

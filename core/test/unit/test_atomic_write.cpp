@@ -174,22 +174,16 @@ namespace adsim {
       EXPECT_EQ(Listing(dir_), std::vector<std::string>{"deck.json"});
     }
 
-    TEST_F(AtomicWrite, SaveToJsonAtomicallyMatchesSaveToJson) {
-      // Same bytes and the same sim_version bump as SaveToJson, so re-saved
-      // example decks do not change because of the atomic write.
+    TEST_F(AtomicWrite, SaveToJsonAtomicallyWritesTheVersion1Archive) {
+      // The test suite's version 1 writer (the example decks): the bytes of
+      // V1DeckText, the cereal archive with the root "value0".
       UserData data;
-      const auto version = data.info.sim_version;
-      SaveToJson(data, (dir_ / "plain.json").string());
-      EXPECT_EQ(data.info.sim_version, version + 1);
-
-      data.info.sim_version = version;
       test::SaveToJsonAtomically(data, dir_ / "atomic.json");
-      EXPECT_EQ(data.info.sim_version, version + 1);
-
-      const std::string plain = ReadAll(dir_ / "plain.json");
-      ASSERT_FALSE(plain.empty());
-      EXPECT_EQ(ReadAll(dir_ / "atomic.json"), plain);
-      EXPECT_EQ(Listing(dir_), (std::vector<std::string>{"atomic.json", "plain.json"}));
+      const std::string atomic = ReadAll(dir_ / "atomic.json");
+      ASSERT_FALSE(atomic.empty());
+      EXPECT_EQ(atomic, test::V1DeckText(data));
+      EXPECT_EQ(atomic.rfind("{\n    \"value0\"", 0), 0u);
+      EXPECT_EQ(Listing(dir_), std::vector<std::string>{"atomic.json"});
     }
 
     TEST_F(AtomicWrite, SaveAdsorbentToJsonAtomicallyMatchesSaveAdsorbentToJSON) {

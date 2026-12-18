@@ -53,6 +53,7 @@
 
 #include "adsim/parameters/parameter_registry.h"
 #include "adsim/solver/kpis.h"
+#include "../fixtures/atomic_write.h"
 
 #include <algorithm>
 #include <cmath>
@@ -575,7 +576,7 @@ namespace adsim {
 
     // A version-2 deck: the class version and the two dropped fields.
     std::string json;
-    SaveToString(data, json);
+    json = adsim::test::V1DeckText(data, "simulation");
     const std::string v3 = "\"polymorphic_name\": \"adsim::DispersionModelRuthven\"";
     size_t at = json.find(v3);
     ASSERT_NE(at, std::string::npos);

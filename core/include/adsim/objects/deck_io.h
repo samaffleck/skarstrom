@@ -14,14 +14,12 @@
 //     JSON document keyed on the parameter registry (objects/deck_format_v2.h,
 //     docs/deck-file-format.md). A file of an older version 2+ format is
 //     brought to the current one by the migration chain (DeckMigrations) first.
-//   * version 1: the cereal archive of adsim::UserData, with either root name:
-//       "simulation" - written by adsim::SaveToString (front ends that save
-//                      decks through a string, e.g. a browser download);
-//       "value0"     - cereal's default root, written by adsim::SaveToJson
-//                      (the bundled examples/decks/*.json and anything saved
-//                      to a file).
+//   * version 1: the cereal archive of adsim::UserData, with either root name
+//     ("simulation" or cereal's default "value0"). Earlier engines wrote it;
+//     this engine reads it (import only) and writes no version 1 deck.
 // A front end can hand over whatever bytes the user opened without parsing
-// them. Every save still writes version 1; SaveDeckV2 writes version 2.
+// them. Every save (SaveDeck, SaveToJson, SaveToString, Simulation::Save,
+// Simulation::ToJson, Simulation::SaveText) writes version 2.
 
 #include <stdexcept>
 #include <string>
@@ -32,14 +30,13 @@
 
 namespace adsim {
 
-// A load followed by a save writes the deck that was loaded: the same
-// connection pair ids and the same map order, however many decks the process
-// has loaded. The only difference is System_Information.Version (UserData::
-// info.sim_version), a save counter that SaveToString and SaveToJson advance
-// on every save. A client that checks "the saved deck is the deck" masks that
-// one field (or saves with cereal directly, as the deck round-trip tests do).
+// A save does not modify the deck (it only assigns missing step and endpoint
+// ids, as the registry does), and two saves of one deck give the same bytes.
+// There is no save counter. A load of a version 2 file followed by a save
+// gives the file back byte for byte when the file is in the engine's own
+// layout (what a save writes).
 
-// The deck file format version this engine reads (and SaveDeckV2 writes). A
+// The deck file format version this engine reads (and SaveDeck writes). A
 // file of a higher version is refused; a lower version 2+ file is migrated.
 inline constexpr int kDeckFormatVersion = 2;
 
@@ -94,20 +91,25 @@ void LoadDeck(UserData& data, const std::string& text, DeckLoadReport* report = 
 // too, and, like LoadDeck, replaces `data` only on success).
 void LoadDeckFlexible(UserData& data, const std::string& json);
 
-// ---- deck file format version 2 -------------------------------------------------
+// ---- saving ---------------------------------------------------------------------
 //
-// Version 1 above (the cereal archive) stays the format every save writes.
-// Version 2 is a plain JSON document keyed on the parameter registry: every
-// value as the user wrote it, at a place fixed by its registry path. Its
-// layout is described in objects/deck_format_v2.h and docs/deck-file-format.md.
-// LoadDeck reads it.
+// Every save writes version 2: a plain JSON document keyed on the parameter
+// registry, every value as the user wrote it, at a place fixed by its
+// registry path. Its layout is described in objects/deck_format_v2.h and
+// docs/deck-file-format.md. LoadDeck reads it. The file holds the input of the
+// deck only: no run results (endpoint cycle summaries), no save counter.
 
 // The deck as a version 2 document (two-space indent, a final newline). Two
-// writes of the same deck give the same bytes. Missing step and endpoint ids
+// saves of the same deck give the same bytes. Missing step and endpoint ids
 // are assigned first (Cycle::EnsureIds), as the registry does; the deck is
-// otherwise not modified. Throws std::logic_error when a registry entry has
-// no place in the layout.
-std::string SaveDeckV2(UserData& data);
+// otherwise not modified (the argument is not const only because the
+// registry walk takes a mutable deck). Throws std::logic_error when a
+// registry entry has no place in the layout.
+std::string SaveDeck(UserData& data);
+
+// The former name of SaveDeck (the explicit version 2 writer before every
+// save wrote version 2).
+inline std::string SaveDeckV2(UserData& data) { return SaveDeck(data); }
 
 // JSON Schema (draft 4) of the version 2 document. Its kind unions come from
 // the engine's kind descriptors and its keys from the parameter registry, so
