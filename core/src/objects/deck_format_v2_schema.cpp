@@ -146,7 +146,7 @@ namespace adsim::deck_v2 {
       }
       std::string err;
       for (MassTransferSite site : {MassTransferSite::Fast, MassTransferSite::Slow}) {
-        for (const char* t : {"film", "macropore", "molecular", "knudsen", "micropore", "lumped"})
+        for (const char* t : {"film", "macropore", "molecular", "knudsen", "surface", "micropore", "lumped"})
           SetMassTransferResistance(d, ads, "CarbonDioxide", site, t, true, err);
         SetCapacityFactorMode(d, ads, "CarbonDioxide", site, CapacityFactorMode::FIXED, err);
       }

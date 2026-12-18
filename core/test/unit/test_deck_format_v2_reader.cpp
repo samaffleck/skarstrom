@@ -36,6 +36,7 @@
 #include <cereal/external/rapidjson/stringbuffer.h>
 #include <cereal/external/rapidjson/writer.h>
 
+#include "adsim/equations/mass_transfer_model.h"
 #include "adsim/objects/deck_builder.h"
 #include "adsim/objects/deck_edit.h"
 #include "adsim/objects/deck_format_v2.h"
@@ -291,6 +292,62 @@ TEST(DeckFormatV2Reader, UserComponentRoundTrips) {
   build::SetPressureBoundary(d, step, "top", "outlet", "constant");
   d.EvaluateAllExpressions();
   CheckRoundTrip("user component", SaveV1(d));
+}
+
+// Surface diffusion (no example deck has it on): the switch and its leaves,
+// at values other than the defaults, on the fast site of every macropore
+// term and on the slow site of a dual-rate model.
+TEST(DeckFormatV2Reader, SurfaceDiffusionRoundTrips) {
+  UserData d;
+  LoadDeck(d, ReadText(kExamples / "Illustrative_Diluted_Bed.json"));
+  int switched = 0;
+  std::string err;
+  for (auto& [id, ads] : d.adsorbent_directory.GetAll())
+    for (auto& [c, m] : ads.adsorption_source_.mass_transfer_models_) {
+      const auto* g = m ? dynamic_cast<const MassTransferCoefficientSeriesResistance*>(m->mtc_model_.get()) : nullptr;
+      if (!g || !g->Enabled("macropore")) continue;
+      ASSERT_TRUE(SetMassTransferResistance(d, id, c, MassTransferSite::Fast, "surface", true, err)) << err;
+      ASSERT_TRUE(SetCapacityFactorMode(d, id, c, MassTransferSite::Fast, CapacityFactorMode::SLOPE, err)) << err;
+      ++switched;
+    }
+  ASSERT_GT(switched, 0);
+  // A dual-rate model with surface diffusion on both sites.
+  build::AddComponent(d, "Methane");
+  const AdsorbentID ac = build::AddAdsorbent(d, "AC");
+  build::SetIsotherm(d, ac, "henry", {"Methane"});
+  build::SetRateModel(d, ac, "Methane", "dual_rate_ldf", "macropore");
+  for (MassTransferSite site : {MassTransferSite::Fast, MassTransferSite::Slow}) {
+    ASSERT_TRUE(SetMassTransferResistance(d, ac, "Methane", site, "macropore", true, err)) << err;
+    ASSERT_TRUE(SetMassTransferResistance(d, ac, "Methane", site, "surface", true, err)) << err;
+    ASSERT_TRUE(SetCapacityFactorMode(d, ac, "Methane", site, CapacityFactorMode::SLOPE, err)) << err;
+  }
+  ParameterRegistry reg(d);
+  int leaves = 0;
+  double next = 2e-9;
+  for (auto& p : reg.All()) {
+    const std::string& path = p.Path();
+    if (path.find("surface_diffusivity") != std::string::npos) p.SetValue(next), next *= 1.5, ++leaves;
+    else if (path.find("surface_activation_energy") != std::string::npos) p.SetValue(1.5e4), ++leaves;
+  }
+  EXPECT_GE(leaves, 2 * (switched + 2));
+  d.EvaluateAllExpressions();
+  const std::string v1 = SaveV1(d);
+  CheckRoundTrip("surface diffusion", v1);
+
+  // The values themselves come back from the version 2 text.
+  UserData read;
+  LoadDeck(read, SaveDeckV2(d));
+  read.EvaluateAllExpressions();
+  ParameterRegistry back(read);
+  int found = 0;
+  for (const auto& p : reg.All())
+    if (p.Path().find("surface") != std::string::npos) {
+      const Parameter* q = back.Find(p.Path());
+      ASSERT_NE(q, nullptr) << p.Path();
+      EXPECT_EQ(q->GetValue(), p.GetValue()) << p.Path();
+      ++found;
+    }
+  EXPECT_GE(found, leaves);
 }
 
 // Ids that are not 1..N and an order that is not the id order are kept, and
