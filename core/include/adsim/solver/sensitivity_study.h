@@ -75,6 +75,8 @@ struct Input {
        cereal::make_nvp("Lower", lower), cereal::make_nvp("Upper", upper), cereal::make_nvp("Mode", mode),
        cereal::make_nvp("Mean", mean), cereal::make_nvp("SD", sd));
   }
+  // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+  // deck field goes to the parameter registry and the version 2 layout, not here.
   template <class Archive>
   void load(Archive& ar, std::uint32_t const /*version*/) {
     std::string name;
@@ -104,6 +106,8 @@ struct RunPolicy {
   // (path, text): typically a tighter CSS tolerance for the study.
   std::vector<std::pair<std::string, std::string>> settings;
 
+  // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+  // deck field goes to the parameter registry and the version 2 layout, not here.
   template <class Archive>
   void serialize(Archive& ar, std::uint32_t const /*version*/) {
     ar(cereal::make_nvp("Require_CSS", require_css), cereal::make_nvp("Cycles", cycles),
@@ -145,6 +149,8 @@ struct Study {
   // A deck without a study has no inputs.
   bool Empty() const { return inputs.empty(); }
 
+  // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+  // deck field goes to the parameter registry and the version 2 layout, not here.
   template <class Archive>
   void serialize(Archive& ar, std::uint32_t const /*version*/) {
     ar(cereal::make_nvp("Inputs", inputs), cereal::make_nvp("Outputs", outputs), cereal::make_nvp("Policy", policy),

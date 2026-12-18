@@ -56,6 +56,8 @@ namespace adsim {
     // test writer (core/test/fixtures) writes kV1SaveCount, the count the
     // bundled version 1 decks hold, so their bytes stay as they are.
     static constexpr std::size_t kV1SaveCount = 3;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template<class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       std::size_t save_count = kV1SaveCount;
@@ -106,6 +108,8 @@ namespace adsim {
 
   private:
     friend class ::cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const /*version*/) {
       ar(cereal::make_nvp("Replacement_Rule", replacement_rule),
@@ -233,6 +237,8 @@ namespace adsim {
 
   private: 
     friend class ::cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template<class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(

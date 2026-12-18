@@ -176,6 +176,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& /*ar*/, std::uint32_t const /*version*/) {}
   };
@@ -197,6 +199,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const /*version*/) {
       ar(cereal::virtual_base_class<IReactionRate>(this),
@@ -225,6 +229,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const /*version*/) {
       ar(cereal::virtual_base_class<IReactionRate>(this),
@@ -242,6 +248,8 @@ namespace adsim {
     ExpressionParam energy_{0.0};           // E_j [J/mol] (an adsorption enthalpy, < 0 usually)
     std::map<std::string, ExpressionParam> exponent_{};  // e_ji [-]
 
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const /*version*/) {
       ar(cereal::make_nvp("Pre_Exponential_Factor", pre_exp_factor_),
@@ -256,6 +264,8 @@ namespace adsim {
     ExpressionParam exponent_{1.0};                  // m [-]
     std::vector<LhhwAdsorptionTerm> adsorption_{};   // j = 1, 2, ... (index j - 1)
 
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const /*version*/) {
       ar(cereal::make_nvp("Exponent", exponent_),
@@ -296,6 +306,8 @@ namespace adsim {
     // Version 1 stored one denominator (Denominator_Exponent and
     // Adsorption_Terms); it loads as denominators_[0]. Version 2 stores the
     // list (Denominators).
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::virtual_base_class<IReactionRate>(this),
@@ -339,6 +351,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const /*version*/) {
       ar(cereal::virtual_base_class<IReactionRate>(this),
