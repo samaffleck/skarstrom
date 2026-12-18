@@ -74,15 +74,16 @@ TEST(LinearBoundaryValue, NegativeTimeHoldsStartValue) {
 }
 
 TEST(LinearBoundaryValue, PressureProfileUnchangedWithinStep) {
-  // Pressure BCs call InitialiseStartValue/InitialiseStepTime, so ramp == step.
+  // Pressure BCs set the run start values (RampStart) at the step start, so ramp == step.
   const double step_time = 300.0;
   LinearBoundaryValue bv;
   bv.end_value_ = 10e5;
-  bv.InitialiseStartValue(1e5);
-  bv.InitialiseStepTime(step_time);
+  RampStart run;  // what the pressure parent sets at the step start (State::step_values)
+  run.start_value = 1e5;
+  run.step_time = step_time;
   for (double t : {0.0, 1.0, 150.0, 299.0, 300.0}) {
     const double expected = 1e5 + (10e5 - 1e5) * (t / step_time);
-    EXPECT_DOUBLE_EQ(bv.GetValue(t), expected) << "t = " << t;
+    EXPECT_DOUBLE_EQ(bv.GetValue(t, &run), expected) << "t = " << t;
   }
 }
 
@@ -93,14 +94,15 @@ TEST(LinearBoundaryValue, RuntimeInitialiseLeavesUserExpressionsUntouched) {
   bv.start_value_.SetExpr("3e5 / 2");
   bv.ramp_time_.SetExpr("2 * 5");
   bv.end_value_ = 10e5;
-  bv.InitialiseStartValue(1e5);
-  bv.InitialiseStepTime(300.0);
+  RampStart run;  // what the pressure parent sets at the step start (State::step_values)
+  run.start_value = 1e5;
+  run.step_time = 300.0;
   EXPECT_EQ(bv.start_value_.GetExpr(), "3e5 / 2");
   EXPECT_EQ(bv.ramp_time_.GetExpr(), "2 * 5");
   // ...while GetValue follows the runtime start/ramp.
-  EXPECT_DOUBLE_EQ(bv.GetValue(0.0), 1e5);
-  EXPECT_DOUBLE_EQ(bv.GetValue(150.0), 5.5e5);
-  EXPECT_DOUBLE_EQ(bv.GetValue(300.0), 10e5);
+  EXPECT_DOUBLE_EQ(bv.GetValue(0.0, &run), 1e5);
+  EXPECT_DOUBLE_EQ(bv.GetValue(150.0, &run), 5.5e5);
+  EXPECT_DOUBLE_EQ(bv.GetValue(300.0, &run), 10e5);
 }
 
 // ─── ExponentialBoundaryValue ───────────────────────────────────────────────
@@ -128,12 +130,13 @@ TEST(ExponentialBoundaryValue, PressureProfileUnchangedWithinStep) {
   const double step_time = 200.0;
   ExponentialBoundaryValue bv;
   bv.end_value_ = 1e4;
-  bv.InitialiseStartValue(1e5);
-  bv.InitialiseStepTime(step_time);
+  RampStart run;  // what the pressure parent sets at the step start (State::step_values)
+  run.start_value = 1e5;
+  run.step_time = step_time;
   for (double t : {0.0, 1.0, 100.0, 200.0}) {
     const double expected = 1e5 + (1e4 - 1e5) *
       (1.0 - std::exp(-(std::log(100.0) / step_time) * t));
-    EXPECT_DOUBLE_EQ(bv.GetValue(t), expected) << "t = " << t;
+    EXPECT_DOUBLE_EQ(bv.GetValue(t, &run), expected) << "t = " << t;
   }
 }
 
@@ -142,12 +145,13 @@ TEST(ExponentialBoundaryValue, RuntimeInitialiseLeavesUserExpressionsUntouched) 
   bv.start_value_.SetExpr("3e5 / 2");
   bv.step_time_.SetExpr("2 * 5");
   bv.end_value_ = 1e4;
-  bv.InitialiseStartValue(1e5);
-  bv.InitialiseStepTime(200.0);
+  RampStart run;  // what the pressure parent sets at the step start (State::step_values)
+  run.start_value = 1e5;
+  run.step_time = 200.0;
   EXPECT_EQ(bv.start_value_.GetExpr(), "3e5 / 2");
   EXPECT_EQ(bv.step_time_.GetExpr(), "2 * 5");
-  EXPECT_DOUBLE_EQ(bv.GetValue(0.0), 1e5);
-  EXPECT_NEAR(bv.GetValue(200.0), 1e5 + (1e4 - 1e5) * 0.99, 1e-6);
+  EXPECT_DOUBLE_EQ(bv.GetValue(0.0, &run), 1e5);
+  EXPECT_NEAR(bv.GetValue(200.0, &run), 1e5 + (1e4 - 1e5) * 0.99, 1e-6);
 }
 
 // ─── DoubleExponentialBoundaryValue ─────────────────────────────────────────
@@ -158,14 +162,15 @@ TEST(DoubleExponentialBoundaryValue, SumsTwoDecaysWithTheGivenWeights) {
   bv.rate_1_ = 0.019;
   bv.rate_2_ = 0.101;
   bv.weight_ = 0.3;
-  bv.InitialiseStartValue(6.0e3);
-  EXPECT_DOUBLE_EQ(bv.GetValue(0.0), 6.0e3);
+  RampStart run;  // what the pressure parent sets at the step start (State::step_values)
+  run.start_value = 6.0e3;
+  EXPECT_DOUBLE_EQ(bv.GetValue(0.0, &run), 6.0e3);
   for (double t : {1.0, 20.0, 57.0, 300.0}) {
     const double expected = 3.2e3 + (6.0e3 - 3.2e3) * (0.3 * std::exp(-0.019 * t) + 0.7 * std::exp(-0.101 * t));
-    EXPECT_DOUBLE_EQ(bv.GetValue(t), expected) << "t = " << t;
+    EXPECT_DOUBLE_EQ(bv.GetValue(t, &run), expected) << "t = " << t;
   }
-  EXPECT_GT(bv.GetValue(1000.0), 3.2e3);
-  EXPECT_LT(bv.GetValue(1000.0), 3.2e3 + 1.0);
+  EXPECT_GT(bv.GetValue(1000.0, &run), 3.2e3);
+  EXPECT_LT(bv.GetValue(1000.0, &run), 3.2e3 + 1.0);
 }
 
 TEST(DoubleExponentialBoundaryValue, WeightOneIsASingleExponential) {
@@ -174,8 +179,9 @@ TEST(DoubleExponentialBoundaryValue, WeightOneIsASingleExponential) {
   bv.rate_1_ = 0.1742;
   bv.rate_2_ = 5.0;
   bv.weight_ = 1.0;
-  bv.InitialiseStartValue(1.0);
-  EXPECT_DOUBLE_EQ(bv.GetValue(10.0), std::exp(-1.742));
+  RampStart run;  // what the pressure parent sets at the step start (State::step_values)
+  run.start_value = 1.0;
+  EXPECT_DOUBLE_EQ(bv.GetValue(10.0, &run), std::exp(-1.742));
 }
 
 TEST(DoubleExponentialBoundaryValue, ZeroRatesHoldTheStartValue) {
@@ -184,8 +190,9 @@ TEST(DoubleExponentialBoundaryValue, ZeroRatesHoldTheStartValue) {
   bv.rate_1_ = 0.0;
   bv.rate_2_ = 0.0;
   bv.weight_ = 0.5;
-  bv.InitialiseStartValue(1e5);
-  for (double t : {0.0, 1.0, 100.0}) EXPECT_DOUBLE_EQ(bv.GetValue(t), 1e5) << "t = " << t;
+  RampStart run;  // what the pressure parent sets at the step start (State::step_values)
+  run.start_value = 1e5;
+  for (double t : {0.0, 1.0, 100.0}) EXPECT_DOUBLE_EQ(bv.GetValue(t, &run), 1e5) << "t = " << t;
 }
 
 // ─── LogLinearBoundaryValue ─────────────────────────────────────────────────
@@ -242,15 +249,16 @@ TEST(LogLinearBoundaryValue, PressureProfileSpansStepFromBedPressure) {
   bv.end_value_ = 4.6e5;
   bv.start_value_.SetExpr("1e5");
   bv.ramp_time_.SetExpr("2 * 5");
-  bv.InitialiseStartValue(3e3);
-  bv.InitialiseStepTime(step_time);
+  RampStart run;  // what the pressure parent sets at the step start (State::step_values)
+  run.start_value = 3e3;
+  run.step_time = step_time;
   // The user's (saved) expressions are untouched...
   EXPECT_EQ(bv.start_value_.GetExpr(), "1e5");
   EXPECT_EQ(bv.ramp_time_.GetExpr(), "2 * 5");
   // ...while GetValue follows the runtime start and ramp.
   for (double t : {0.0, 2.66, 10.0, 20.0}) {
     const double expected = 3e3 * std::pow(4.6e5 / 3e3, t / step_time);
-    EXPECT_NEAR(bv.GetValue(t), expected, 1e-6 * expected) << "t = " << t;
+    EXPECT_NEAR(bv.GetValue(t, &run), expected, 1e-6 * expected) << "t = " << t;
   }
 }
 
@@ -288,11 +296,12 @@ TEST(LinearBoundaryValue, OwnRampTimeOverridesTheStepTime) {
   bv.end_value_ = 10e5;
   bv.ramp_time_ = 100.0;
   bv.use_step_time_ = false;
-  bv.InitialiseStartValue(1e5);
-  bv.InitialiseStepTime(300.0);
-  EXPECT_DOUBLE_EQ(bv.GetValue(50.0), 5.5e5);
-  EXPECT_DOUBLE_EQ(bv.GetValue(100.0), 10e5);
-  EXPECT_DOUBLE_EQ(bv.GetValue(250.0), 10e5);
+  RampStart run;  // what the pressure parent sets at the step start (State::step_values)
+  run.start_value = 1e5;
+  run.step_time = 300.0;
+  EXPECT_DOUBLE_EQ(bv.GetValue(50.0, &run), 5.5e5);
+  EXPECT_DOUBLE_EQ(bv.GetValue(100.0, &run), 10e5);
+  EXPECT_DOUBLE_EQ(bv.GetValue(250.0, &run), 10e5);
 }
 
 // Switching the flag takes effect at the next step start (no stale override).
@@ -300,15 +309,16 @@ TEST(LinearBoundaryValue, StepTimeSwitchAppliesAtTheNextStepStart) {
   LinearBoundaryValue bv;
   bv.end_value_ = 2.0;
   bv.ramp_time_ = 10.0;
-  bv.InitialiseStartValue(1.0);
-  bv.InitialiseStepTime(100.0);
-  EXPECT_DOUBLE_EQ(bv.GetValue(10.0), 1.1);
+  RampStart run;  // what the pressure parent sets at the step start (State::step_values)
+  run.start_value = 1.0;
+  run.step_time = 100.0;
+  EXPECT_DOUBLE_EQ(bv.GetValue(10.0, &run), 1.1);
   bv.use_step_time_ = false;
-  bv.InitialiseStepTime(100.0);
-  EXPECT_DOUBLE_EQ(bv.GetValue(10.0), 2.0);
+  run.step_time = 100.0;
+  EXPECT_DOUBLE_EQ(bv.GetValue(10.0, &run), 2.0);
   bv.use_step_time_ = true;
-  bv.InitialiseStepTime(100.0);
-  EXPECT_DOUBLE_EQ(bv.GetValue(10.0), 1.1);
+  run.step_time = 100.0;
+  EXPECT_DOUBLE_EQ(bv.GetValue(10.0, &run), 1.1);
 }
 
 TEST(ExponentialBoundaryValue, OwnRampTimeOverridesTheStepTime) {
@@ -316,9 +326,10 @@ TEST(ExponentialBoundaryValue, OwnRampTimeOverridesTheStepTime) {
   bv.end_value_ = 0.0;
   bv.step_time_ = 20.0;
   bv.use_step_time_ = false;
-  bv.InitialiseStartValue(1.0);
-  bv.InitialiseStepTime(200.0);
-  EXPECT_NEAR(bv.GetValue(20.0), 0.01, 1e-12);  // 99 % covered at its own 20 s
+  RampStart run;  // what the pressure parent sets at the step start (State::step_values)
+  run.start_value = 1.0;
+  run.step_time = 200.0;
+  EXPECT_NEAR(bv.GetValue(20.0, &run), 0.01, 1e-12);  // 99 % covered at its own 20 s
 }
 
 TEST(LogLinearBoundaryValue, OwnRampTimeOverridesTheStepTime) {
@@ -326,10 +337,11 @@ TEST(LogLinearBoundaryValue, OwnRampTimeOverridesTheStepTime) {
   bv.end_value_ = 100.0;
   bv.ramp_time_ = 10.0;
   bv.use_step_time_ = false;
-  bv.InitialiseStartValue(1.0);
-  bv.InitialiseStepTime(40.0);
-  EXPECT_NEAR(bv.GetValue(5.0), 10.0, 1e-12);
-  EXPECT_DOUBLE_EQ(bv.GetValue(30.0), 100.0);
+  RampStart run;  // what the pressure parent sets at the step start (State::step_values)
+  run.start_value = 1.0;
+  run.step_time = 40.0;
+  EXPECT_NEAR(bv.GetValue(5.0, &run), 10.0, 1e-12);
+  EXPECT_DOUBLE_EQ(bv.GetValue(30.0, &run), 100.0);
 }
 
 // ─── Exponential factor ─────────────────────────────────────────────────────

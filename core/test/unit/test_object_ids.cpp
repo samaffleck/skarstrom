@@ -196,7 +196,7 @@ TEST(ObjectIds, DirectRenamesAndReordersKeepReferences) {
   auto& bt = StreamAt(ud, 2, BoundaryLocation::TOP, 0).buffer_tank_;
   EXPECT_EQ(bt.source_step_name_, "Adsorb");
   EXPECT_EQ(bt.source_endpoint_name_, "Product");
-  EXPECT_EQ(bt.summary_, &StreamAt(ud, 0, BoundaryLocation::TOP, 0).cycle_summary_);
+  EXPECT_EQ(bt.source_endpoint_id_, StreamAt(ud, 0, BoundaryLocation::TOP, 0).endpoint_id_);
 }
 
 TEST(ObjectIds, BufferTankOnABottomPressureBoundaryBindsToThatBoundary) {
@@ -212,10 +212,10 @@ TEST(ObjectIds, BufferTankOnABottomPressureBoundaryBindsToThatBoundary) {
   auto& bt = StreamAt(ud, 1, BoundaryLocation::BOTTOM, 0).buffer_tank_;
   bt.Activate("Source", kPressureBoundaryEndpointName);
   ud.cycle.ResolveBufferTankSources();
-  EXPECT_EQ(bt.summary_, &PressureAt(ud, 0, BoundaryLocation::TOP).cycle_summary_);
+  EXPECT_EQ(bt.source_endpoint_id_, PressureAt(ud, 0, BoundaryLocation::TOP).endpoint_id_);
   bt.source_endpoint_id_ = PressureAt(ud, 0, BoundaryLocation::BOTTOM).endpoint_id_;
   ud.cycle.ResolveBufferTankSources();
-  EXPECT_EQ(bt.summary_, &PressureAt(ud, 0, BoundaryLocation::BOTTOM).cycle_summary_);
+  EXPECT_EQ(bt.source_endpoint_id_, PressureAt(ud, 0, BoundaryLocation::BOTTOM).endpoint_id_);
 }
 
 TEST(ObjectIds, ParameterPathsUseIds) {

@@ -9,6 +9,7 @@
 #include "adsim/boundary_conditions/boundary_stream.h"
 #include "adsim/boundary_conditions/connection.h"
 
+#include "adsim/solver/state.h"
 #include <cmath>
 
 
@@ -26,7 +27,6 @@ namespace adsim {
 
   void BufferTankSource::Deactivate() {
     active_ = false;
-    summary_ = nullptr;
     max_pressure_ = 0.0;
   }
 
@@ -54,53 +54,63 @@ namespace adsim {
     return true;
   }
 
-  double BufferTankSource::GetMolarFlow(double consumer_step_time) const {
-    if (!IsReady() || consumer_step_time <= 0.0) return 0.0;
-    return (percentage_.Get() / 100.0) * summary_->total_moles / consumer_step_time;
+  const CycleEndpointSummary* BufferTankSource::Summary(const State& run) const {
+    if (!active_) return nullptr;
+    const EndpointState* source = run.FindEndpoint(source_endpoint_id_);
+    return source ? &source->summary : nullptr;
   }
 
-  double BufferTankSource::GetTemperature() const {
-    if (!IsReady()) return 0.0;
-    return summary_->avg_temperature;
+  double BufferTankSource::GetMolarFlow(const State& run, double consumer_step_time) const {
+    if (!IsReady(run) || consumer_step_time <= 0.0) return 0.0;
+    return (percentage_.Get() / 100.0) * Summary(run)->total_moles / consumer_step_time;
   }
 
-  double BufferTankSource::GetMoleFraction(const std::string& component) const {
-    if (!IsReady()) return 0.0;
-    const auto it = summary_->avg_mole_fraction.find(component);
-    if (it == summary_->avg_mole_fraction.end()) return 0.0;
+  double BufferTankSource::GetTemperature(const State& run) const {
+    if (!IsReady(run)) return 0.0;
+    return Summary(run)->avg_temperature;
+  }
+
+  double BufferTankSource::GetMoleFraction(const State& run, const std::string& component) const {
+    if (!IsReady(run)) return 0.0;
+    const CycleEndpointSummary* summary = Summary(run);
+    const auto it = summary->avg_mole_fraction.find(component);
+    if (it == summary->avg_mole_fraction.end()) return 0.0;
     return it->second;
   }
 
   namespace {
-    // True once an interacting-step connection has logged data to read.
-    bool ConnectionHasData(const Connection& connection) {
-      return connection.IsConnected() &&
-             connection.stream_ != nullptr &&
-             !connection.stream_->molar_flow_.empty();
+    // The log of an interacting-step connection's partner once it has
+    // logged data to read, else nullptr.
+    const StreamData* ConnectionData(const State& run, const Connection& connection) {
+      if (!connection.IsConnected()) return nullptr;
+      const StreamData* partner = connection.PartnerHistory(run);
+      return partner && !partner->molar_flow_.empty() ? partner : nullptr;
     }
   } // anonymous namespace
 
-  double SelectInletTemperature(const BufferTankSource& buffer_tank,
+  double SelectInletTemperature(const State& run,
+                                const BufferTankSource& buffer_tank,
                                 const Connection& connection,
                                 double assumed_temperature,
                                 double time) {
     if (buffer_tank.IsActive()) {
-      if (buffer_tank.IsReady()) return buffer_tank.GetTemperature();
-    } else if (ConnectionHasData(connection)) {
-      return connection.stream_->GetTemperature(time);
+      if (buffer_tank.IsReady(run)) return buffer_tank.GetTemperature(run);
+    } else if (const StreamData* partner = ConnectionData(run, connection)) {
+      return partner->GetTemperature(time);
     }
     return assumed_temperature; // First-cycle assumption / unconnected value
   }
 
-  double SelectInletMoleFraction(const BufferTankSource& buffer_tank,
+  double SelectInletMoleFraction(const State& run,
+                                 const BufferTankSource& buffer_tank,
                                  const Connection& connection,
                                  const ExpressionMap& assumed_mole_fraction,
                                  const std::string& component,
                                  double time) {
     if (buffer_tank.IsActive()) {
-      if (buffer_tank.IsReady()) return buffer_tank.GetMoleFraction(component);
-    } else if (ConnectionHasData(connection)) {
-      return connection.stream_->GetMoleFraction(time, component);
+      if (buffer_tank.IsReady(run)) return buffer_tank.GetMoleFraction(run, component);
+    } else if (const StreamData* partner = ConnectionData(run, connection)) {
+      return partner->GetMoleFraction(time, component);
     }
     // First-cycle assumption / unconnected value
     const auto it = assumed_mole_fraction.find(component);

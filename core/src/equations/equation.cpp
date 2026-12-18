@@ -8,6 +8,7 @@
 #include "adsim/equations/equation.h"
 #include "adsim/objects/user_data.h"
 #include "adsim/boundary_conditions/step.h"
+#include "adsim/solver/state.h"
 
 #include <algorithm>
 #include <limits>
@@ -206,6 +207,30 @@ namespace adsim {
     start_index += N;
   }
   
+  RunContext::RunContext(UserData& data, Equations& equations)
+    : data_(&data), equations_(&equations), state_(&equations.Run()) {}
+
+  RunContext::RunContext(UserData& data, Equations& equations, adsim::State& state)
+    : data_(&data), equations_(&equations), state_(&state) {
+    equations.BindState(&state);
+  }
+
+  void Equations::BindState(State* state) {
+    if (!state) {
+      bound_state_ = nullptr;
+      return;
+    }
+    State* current = bound_state_ ? bound_state_ : own_state_.get();
+    if (current && current != state) state->AdoptRunData(std::move(*current));
+    bound_state_ = state;
+    own_state_.reset();
+  }
+
+  State& Equations::OwnState() const {
+    if (!own_state_) own_state_ = std::make_shared<State>();
+    return *own_state_;
+  }
+
   void Equations::Initialise(const Fluid& fluid, const Bed& bed, const AdsorbentDirectory& dir) {
     equation_of_state = fluid.EquationOfStateForRun(cubic_override_ ? &*cubic_override_ : nullptr);
     // A real gas: C depends on the composition as well as on P and T, and
@@ -536,8 +561,7 @@ namespace adsim {
           reaction_fields.push_back(std::make_unique<ReactionField>(ReactionField{
             ads_id, r.id_, r.name_,
             IndependentEquation(label, CellType::CellCentre, NoUpdate()),
-            IndependentEquation(r.name_ + " Extent Rate (" + ads.name_ + ")", CellType::CellCentre, NoUpdate()),
-            {}}));
+            IndependentEquation(r.name_ + " Extent Rate (" + ads.name_ + ")", CellType::CellCentre, NoUpdate())}));
         }
         // The loadings the reactions of this solid change (adsorbed species).
         for (const auto& component : fluid.components_) {
@@ -702,11 +726,14 @@ namespace adsim {
     for (auto* eq : inert_loadings_) eq->Resize(n_cells);
     if (has_reactions_) {
       for (auto& [component, eq] : component_reaction_source) eq.Resize(n_cells);
-      for (auto& f : reaction_fields) {
+      auto& warm = Run().reactions;
+      warm.assign(reaction_fields.size(), ReactionWarmStart{});
+      for (std::size_t r = 0; r < reaction_fields.size(); ++r) {
+        auto& f = reaction_fields[r];
         f->rate.Resize(n_cells);
         f->extent_rate.Resize(n_cells);
-        f->equilibrium_guess.assign(n_cells, std::numeric_limits<double>::quiet_NaN());
-        f->film_guess.assign(n_cells, std::numeric_limits<double>::quiet_NaN());
+        warm[r].equilibrium_guess.assign(n_cells, std::numeric_limits<double>::quiet_NaN());
+        warm[r].film_guess.assign(n_cells, std::numeric_limits<double>::quiet_NaN());
       }
       reaction_total_source.assign(n_cells, 0.0);
       for (auto& f : reaction_loading_fields) {

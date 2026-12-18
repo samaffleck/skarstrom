@@ -28,6 +28,7 @@
 
 // adsim includes
 #include "adsim/objects/component_migration.h"
+#include "adsim/solver/state.h"
 #include "adsim/boundary_conditions/step.h"
 #include "adsim/boundary_conditions/connection.h"
 #include "adsim/objects/fluid.h"
@@ -96,10 +97,11 @@ namespace adsim {
 		Step* FindStep(const std::string& step_name);
 		void ResolveStepTimes();
 
-		// Walks every consumer with an active BufferTankSource and binds its
-		// summary_ pointer to the source step's matching endpoint summary.
-		// Logs (via error_message) any unresolved references but does not
-		// throw — PerformChecks is the gate that hard-fails on missing sources.
+		// Resolves every active BufferTankSource's source endpoint
+		// (ResolveBufferTankReferences: the IDs, and the names from them). The
+		// source's summary is read from the run's State by that ID
+		// (BufferTankSource::Summary). Does not throw: PerformChecks is the
+		// gate that hard-fails on missing sources.
 		void ResolveBufferTankSources();
 
 		// A BufferTankSource names its source by (step name, endpoint name), so
@@ -278,7 +280,8 @@ namespace adsim {
     std::string boundary_name{};
   };
 
-  inline std::vector<BoundaryData> GetAllBoundaryStreams(const Step& step) {
+  // The logs are the run's (State::endpoints; an absent entry is created).
+  inline std::vector<BoundaryData> GetAllBoundaryStreams(const Step& step, State& run) {
     std::vector<BoundaryData> streams;
 
     auto check_boundary = [&](const IBoundaryCondition* bc) {
@@ -287,13 +290,13 @@ namespace adsim {
       if (auto fbc = dynamic_cast<const FlowBoundaryCondition*>(bc)) {
         for (const auto& stream : fbc->streams_) {
           BoundaryData data;
-          data.stream_data = &stream->stream_data_;
+          data.stream_data = &run.Endpoint(stream->endpoint_id_).history;
           data.boundary_name = stream->name_;
           streams.emplace_back(data);
         }
       } else if (auto pbc = dynamic_cast<const PressureBoundaryCondition*>(bc)) {
         BoundaryData data;
-        data.stream_data = &pbc->stream_data_;
+        data.stream_data = &run.Endpoint(pbc->endpoint_id_).history;
         std::string location = BoundaryLocationList[(int)bc->location_];
         data.boundary_name = step.step_name_ + " Pressure Boundary " + location; 
         streams.emplace_back(data);

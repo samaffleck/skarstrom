@@ -32,6 +32,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include "../fixtures/run_logs.h"
 
 namespace adsim {
 
@@ -475,8 +476,8 @@ namespace adsim {
       ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0);
       auto* light = dynamic_cast<PressureBoundaryCondition*>(data.cycle.GetStep("Feed").top_boundary_condition_.get());
       auto* heavy = dynamic_cast<PressureBoundaryCondition*>(data.cycle.GetStep("Blowdown").bottom_boundary_condition_.get());
-      enrichment.push_back(MeanOxygenFraction(light->stream_data_) - 0.21);
-      heavy_deviation.push_back(MeanOxygenFraction(heavy->stream_data_) - 0.21);
+      enrichment.push_back(MeanOxygenFraction(RunLog(solver.GetRunState(), light->endpoint_id_)) - 0.21);
+      heavy_deviation.push_back(MeanOxygenFraction(RunLog(solver.GetRunState(), heavy->endpoint_id_)) - 0.21);
       std::cout << "[ratio->1] P_high/P_low " << 1.0 + s << ": light-product O2 enrichment "
                 << enrichment.back() << ", heavy-product O2 deviation " << heavy_deviation.back() << "\n";
     }

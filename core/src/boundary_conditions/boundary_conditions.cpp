@@ -6,6 +6,7 @@
  */
 #include "../pch.h"
 #include "adsim/boundary_conditions/boundary_conditions.h"
+#include "adsim/solver/state.h"
 #include "adsim/solver/cycle.h"
 #include "adsim/math/constants.h"
 #include "adsim/objects/reactor.h"
@@ -123,8 +124,7 @@ namespace adsim {
     }
 
     double Pstart = 0.5 * (P[i] + P[i + d]);
-    pressure_->InitialiseStartValue(Pstart);
-    pressure_->InitialiseStepTime(step_time);
+    state.Run().step_values[endpoint_id_] = RampStart{Pstart, step_time};
     step_time_cached_ = step_time;
     isothermal_temperature_ = state.IsothermalTemperature();
     if (pump_) pump_->BindRun(state.equation_of_state, direction_ == BoundaryDirection::INLET);
@@ -165,7 +165,7 @@ namespace adsim {
     // Get inlet temperature (for INLET boundaries)
     double inlet_temperature = 0.0;
     if (direction_ == BoundaryDirection::INLET) {
-      inlet_temperature = InletTemperature(time); // Same source as Log()
+      inlet_temperature = InletTemperature(state.Run(), time); // Same source as Log()
 
       if (pump_->use_pump_ && !isothermal_temperature_) { // no compression heating in an isothermal run
         // Increases the inlet temperature due to compression
@@ -185,7 +185,7 @@ namespace adsim {
     // double Cf = pressure_->GetValue(time) / (R * Tf);
     // res_C[i] = C[i] + C[i + d] - 2 * Cf;
 
-    double Pf = pressure_->GetValue(time);
+    double Pf = pressure_->GetValue(time, state.Run().Ramp(endpoint_id_));
     res_P[i] = P[i] + P[i + d] - 2 * Pf;
 
     // Ergun layer: this condition fixes the boundary-face pressure drop, so
@@ -210,7 +210,7 @@ namespace adsim {
       if (direction_ == BoundaryDirection::INLET) {
         // Inlet mole fraction: buffer tank, connected stream or user value
         // (same source as Log()).
-        const double Y_inlet = InletMoleFraction(time, comp);
+        const double Y_inlet = InletMoleFraction(state.Run(), time, comp);
         
         // double Cf_inlet = 0.5 * (C[i] + C[i + d]);
         // double Ci_inlet = Cf_inlet * Y_inlet;
@@ -278,8 +278,9 @@ namespace adsim {
     // Record the bed end, as IBoundaryStream::Log does: GetOutflow (what a
     // connected stream replays) turns the axial flow into flow out of the bed
     // by it, and the default (TOP) has the wrong sign at the bottom.
-    stream_data_.location_ = location_;
-    stream_data_.Log(sample, time);
+    StreamData& history = state.Run().Endpoint(endpoint_id_).history;
+    history.location_ = location_;
+    history.Log(sample, time);
   }
 
   EndpointSample PressureBoundaryCondition::Sample(const Equations& state, double time) const {
@@ -318,7 +319,7 @@ namespace adsim {
     // - Outlet: boundary-adjacent bed values (the component flows below use
     //   the bed-end face composition instead).
     if (direction_ == BoundaryDirection::INLET) {
-      temperature = InletTemperature(time);
+      temperature = InletTemperature(state.Run(), time);
 
       // The source stream is the pump's suction side; keep its temperature for
       // the power calculation and log the post-compression temperature.
@@ -331,7 +332,7 @@ namespace adsim {
         (void)yi;
         // Signed, as IBoundaryStream::Sample logs it: a connected inlet
         // replays its partner's log, whose trace noise has either sign.
-        double y = InletMoleFraction(time, component);
+        double y = InletMoleFraction(state.Run(), time, component);
         if (!std::isfinite(y)) y = 0.0;
         mole_fraction[component] = y;
       }
@@ -392,8 +393,8 @@ namespace adsim {
     return sample;
   }
 
-  void PressureBoundaryCondition::ClearLog() {
-    stream_data_.Clear();
+  void PressureBoundaryCondition::ClearLog(State& run) {
+    run.Endpoint(endpoint_id_).history.Clear();
   }
 
   // Flow Boundary Conditions
@@ -749,7 +750,7 @@ namespace adsim {
     std::vector<std::unordered_map<std::string, double>> y_in(streams_.size());
     std::vector<bool> own(streams_.size(), false);
     for (size_t k = 0; k < streams_.size(); ++k)
-      if (streams_[k] && out[k] < 0.0) own[k] = streams_[k]->BackflowComposition(time, components, y_in[k]);
+      if (streams_[k] && out[k] < 0.0) own[k] = streams_[k]->BackflowComposition(state.Run(), time, components, y_in[k]);
 
     const double net = std::max(leaving - inflow, 0.0);
     const double total = net + inflow;
@@ -777,9 +778,9 @@ namespace adsim {
     }
   }
 
-  void FlowBoundaryCondition::ClearLog() {
+  void FlowBoundaryCondition::ClearLog(State& run) {
     for (const auto& stream : streams_) {
-      stream->stream_data_.Clear();
+      run.Endpoint(stream->endpoint_id_).history.Clear();
     }
   }
 
@@ -831,7 +832,7 @@ namespace adsim {
 
   void ClosedBoundaryCondition::Log(const Equations& state, double time) {}
 
-  void ClosedBoundaryCondition::ClearLog() {}
+  void ClosedBoundaryCondition::ClearLog(State&) {}
 
 } // end adsim namespace
 

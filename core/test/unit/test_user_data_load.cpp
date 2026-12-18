@@ -72,21 +72,21 @@ namespace {
     return oss.str();
   }
 
-  // Every connected endpoint's raw StreamData* must point at a stream/pressure
-  // BC owned by `cycle` (i.e. not at a destroyed temporary). Returns the
+  // Every connected endpoint's partner link (Connection::partner_) must point
+  // at a stream/pressure BC owned by `cycle` (i.e. not at a destroyed temporary). Returns the
   // number of connected endpoints checked.
   int ExpectConnectionsPointIntoCycle(Cycle& cycle) {
-    std::set<const StreamData*> owned;
+    std::set<const size_t*> owned;
     std::vector<Connection*> conns;
     for (Step& step : cycle.step_list_) {
       for (IBoundaryCondition* bc : { step.bottom_boundary_condition_.get(), step.top_boundary_condition_.get() }) {
         if (auto* flow = dynamic_cast<FlowBoundaryCondition*>(bc)) {
           for (auto& s : flow->streams_) {
-            owned.insert(&s->stream_data_);
+            owned.insert(&s->endpoint_id_);
             conns.push_back(&s->connection_);
           }
         } else if (auto* p = dynamic_cast<PressureBoundaryCondition*>(bc)) {
-          owned.insert(&p->stream_data_);
+          owned.insert(&p->endpoint_id_);
           conns.push_back(&p->connection_);
         }
       }
@@ -95,7 +95,7 @@ namespace {
     for (Connection* c : conns) {
       if (!c->IsConnected()) continue;
       ++connected;
-      EXPECT_TRUE(owned.count(c->stream_)) << "connection points outside the loaded cycle";
+      EXPECT_TRUE(owned.count(c->partner_)) << "connection points outside the loaded cycle";
     }
     return connected;
   }

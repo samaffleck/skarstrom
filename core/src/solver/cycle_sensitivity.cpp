@@ -187,9 +187,8 @@ namespace adsim {
 
     std::string error;
     if (!data.PerformChecks(error)) return fail("checks failed: " + error);
-    for (auto& step : cycle.step_list_) step.ClearCycleSummary();
-
-    // As CoupledSolver::Initialise, into equations of this evaluation.
+    // As CoupledSolver::Initialise, into equations of this evaluation (and
+    // their State: no endpoint histories or summaries yet).
     Equations state;
     data.Initialise(state);
     Step& first = cycle.step_list_[0];
@@ -201,7 +200,7 @@ namespace adsim {
     SolverData solver;
     solver.SetRelativeTolerance(run_reltol);
     if (solver.Initialise(data, state, error) != IDA_SUCCESS) return fail("initialisation failed: " + error);
-    for (auto& step : cycle.step_list_) step.ClearOutletConditions();
+    for (auto& step : cycle.step_list_) step.ClearOutletConditions(state.Run());
     cycle.ResolveBufferTankSources();
 
     void* ida = solver.IdaMemory();

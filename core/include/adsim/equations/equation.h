@@ -50,6 +50,7 @@ namespace adsim {
   // Forward decleration
   class UserData;
   class Step;
+  class State;
 
   // Fills Equations::real_gas_fields from the current state (a cubic EOS
   // only; adsorbent_equations.cpp). Called first by
@@ -268,6 +269,19 @@ namespace adsim {
     void UpdateBoundaryConditions(RunContext& context, double time);
     void SetCurrentStep(Step* step) { current_step_ = step; }
     const Step* CurrentStep() const { return current_step_; }
+    // The run's State (solver/state.h): the endpoint histories and summaries,
+    // the ramp start values, the degradation activities and the IAST and
+    // reaction warm starts. The solver binds its own (BindState) before it
+    // builds the run; equations that are not bound (tests, tools that
+    // initialise a deck on their own) use a State of their own, created on
+    // first use. The State is not part of these equations: a const
+    // Equations& still reaches it to log an endpoint.
+    State& Run() const { return bound_state_ ? *bound_state_ : OwnState(); }
+    // Binds the equations to `state`, which takes the run data of the State
+    // they used until now (State::AdoptRunData): equations initialised on
+    // their own and then handed to an integrator keep what the
+    // initialisation wrote (the IAST and reaction warm starts).
+    void BindState(State* state);
     void Resize(size_t n_cells);
     int GetSystemSize() const;
     void SetInitialConditions(InitialConditions& ic, ThermalEquilibriumMode mode);
@@ -483,10 +497,8 @@ namespace adsim {
       std::string reaction_name;
       IndependentEquation rate;         // eta r [mol/(kg s)]
       IndependentEquation extent_rate;  // rho_b,k eta r [mol/(m3 s)]
-      // Thiele warm start: the previous equilibrium concentration per cell.
-      vec equilibrium_guess;
-      // External-film warm start: the previous C_A,s / C_A,b per cell.
-      vec film_guess;
+      // The warm starts of the reaction solves are run data:
+      // State::reactions (same index as reaction_fields).
     };
     std::vector<std::unique_ptr<ReactionField>> reaction_fields;
 
@@ -511,6 +523,9 @@ namespace adsim {
     std::vector<std::vector<const vec*>> loading_rate_terms_;
     std::vector<std::vector<AdsorbentEnergyTerm>> energy_terms_;
     Step* current_step_ = nullptr;
+    State* bound_state_ = nullptr;
+    mutable std::shared_ptr<State> own_state_;
+    State& OwnState() const;  // created on first use
     bool has_reactions_ = false;
     bool per_component_dispersion_ = false;
     std::string wall_film_component_;

@@ -20,6 +20,7 @@
 #include "adsim/boundary_conditions/boundary_stream.h"
 #include "adsim/boundary_conditions/step.h"
 
+#include "../fixtures/run_logs.h"
 #include <gtest/gtest.h>
 
 #include "../fixtures/user_data_test.h"
@@ -116,7 +117,10 @@ namespace adsim {
       data.settings.css.method_ = CSSMethod::NONE;
     }
 
+    // The State of the last Run (the endpoint logs are run data).
+    const State* run_ = nullptr;
     void Run(CoupledSolver& solver) {
+      run_ = &solver.GetRunState();
       std::string error;
       ASSERT_TRUE(data.PerformChecks(error)) << error;
       ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0);
@@ -131,7 +135,7 @@ namespace adsim {
 
     // Gross moles in through the bottom feed of `step`.
     double FeedMoles(const std::string& step) {
-      const auto& ints = Flow(step, BoundaryLocation::BOTTOM).streams_.at(0)->stream_data_.integrals_;
+      const auto& ints = RunLog(*run_, Flow(step, BoundaryLocation::BOTTOM).streams_.at(0)->endpoint_id_).integrals_;
       EXPECT_TRUE(ints.valid);
       return ints.moles_in;
     }
@@ -144,12 +148,12 @@ namespace adsim {
     VentedCycle();
     CoupledSolver solver{data};
     Run(solver);
-    const auto& vent = Valve("Feed", BoundaryLocation::TOP).stream_data_.integrals_;
+    const auto& vent = RunLog(*run_, Valve("Feed", BoundaryLocation::TOP).endpoint_id_).integrals_;
     ASSERT_TRUE(vent.valid);
     const double feed_moles = FeedMoles("Feed");
     ASSERT_GT(vent.moles_in, 10.0 * kOutletBackflowFraction * feed_moles);
 
-    const auto r = CheckOperatingLimits(data, solver.GetLog());
+    const auto r = CheckOperatingLimits(data, solver.GetLog(), -1, &solver.GetRunState());
     const auto w = Backflow(r);
     ASSERT_EQ(w.size(), 1u);
     EXPECT_EQ(w[0]->step, 0);
@@ -161,7 +165,7 @@ namespace adsim {
 
     // settings.warn_outlet_backflow switches it off.
     data.settings.warnings_.outlet_backflow = false;
-    EXPECT_TRUE(Backflow(CheckOperatingLimits(data, solver.GetLog())).empty());
+    EXPECT_TRUE(Backflow(CheckOperatingLimits(data, solver.GetLog(), -1, &solver.GetRunState())).empty());
   }
 
   // With the check valve the vent stays shut until the feed has raised the
@@ -172,14 +176,14 @@ namespace adsim {
     Valve("Feed", BoundaryLocation::TOP).check_valve_ = true;
     CoupledSolver solver{data};
     Run(solver);
-    const auto& vent = Valve("Feed", BoundaryLocation::TOP).stream_data_.integrals_;
+    const auto& vent = RunLog(*run_, Valve("Feed", BoundaryLocation::TOP).endpoint_id_).integrals_;
     ASSERT_TRUE(vent.valid);
     const double feed_moles = FeedMoles("Feed");
     EXPECT_LT(vent.moles_in, 1e-6 * feed_moles);
     EXPECT_GT(vent.moles_out, 0.02 * feed_moles);  // it still vents once open
-    for (double f : Valve("Feed", BoundaryLocation::TOP).stream_data_.molar_flow_)
+    for (double f : RunLog(*run_, Valve("Feed", BoundaryLocation::TOP).endpoint_id_).molar_flow_)
       EXPECT_GE(f, -1e-9 * feed_moles);  // top outlet: never into the bed
-    EXPECT_TRUE(Backflow(CheckOperatingLimits(data, solver.GetLog())).empty());
+    EXPECT_TRUE(Backflow(CheckOperatingLimits(data, solver.GetLog(), -1, &solver.GetRunState())).empty());
   }
 
   // A connection carries flow both ways by design: an outlet connected to
@@ -236,12 +240,12 @@ namespace adsim {
     CoupledSolver solver{data};
     Run(solver);
     const double feed_moles = FeedMoles("Feed");
-    const auto& donor = out.stream_data_.integrals_;
+    const auto& donor = RunLog(*run_, out.endpoint_id_).integrals_;
     ASSERT_TRUE(donor.valid);
     // The backflow the test is about: well above the warning's threshold,
     // and not stopped by the check valve.
     ASSERT_GT(donor.moles_in, 10.0 * kOutletBackflowFraction * feed_moles);
-    const auto r = CheckOperatingLimits(data, solver.GetLog());
+    const auto r = CheckOperatingLimits(data, solver.GetLog(), -1, &solver.GetRunState());
     for (const auto* w : Backflow(r)) ADD_FAILURE() << w->message;
   }
 

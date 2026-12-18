@@ -7,7 +7,7 @@
 #pragma once
 
 // AdSim includes
-#include "adsim/solver/run_state.h"
+#include "adsim/solver/state.h"
 
 namespace adsim {
 
@@ -21,24 +21,24 @@ namespace adsim {
   //
   // A RunContext refers to the UserData of the run (Data()), to the
   // equations of the run (Eq(): the solver's view of the column, which the
-  // integrator owns and UserData::Initialise builds) and to the RunState of
-  // the run (State(): the values the integrator writes that are not part of
-  // the deck). It owns neither the UserData nor the equations, and both must
-  // outlive it. The RunState is the one of the integrator (SolverData::State)
-  // when the context is given one, else the context's own.
+  // integrator owns and UserData::Initialise builds) and to the State of the
+  // run (State(): the values the run writes that are not part of the deck,
+  // solver/state.h). It owns none of them, and all must outlive it. The State
+  // is the one the equations are bound to (Equations::Run): the integrator's
+  // (SolverData::State), which the three-argument constructor binds, or else
+  // the equations' own.
   //
-  // A RunContext is bound to one UserData, one Equations and one RunState for
+  // A RunContext is bound to one UserData, one Equations and one State for
   // its lifetime and is not copyable, so that a pointer to it (IDA's user
   // data) stays valid.
   class RunContext {
   public:
-    // A context with its own RunState (outside an integrator: the consistent
-    // initial conditions, tests).
-    RunContext(UserData& data, Equations& equations) noexcept
-      : data_(&data), equations_(&equations), state_(&own_state_) {}
-    // A context on the RunState of an integrator, which must outlive it.
-    RunContext(UserData& data, Equations& equations, RunState& state) noexcept
-      : data_(&data), equations_(&equations), state_(&state) {}
+    // A context on the State the equations are bound to (outside an
+    // integrator: the consistent initial conditions, tests).
+    RunContext(UserData& data, Equations& equations);
+    // A context on the State of an integrator, which must outlive it. Binds
+    // the equations to it (Equations::BindState).
+    RunContext(UserData& data, Equations& equations, adsim::State& state);
 
     RunContext(const RunContext&) = delete;
     RunContext& operator=(const RunContext&) = delete;
@@ -47,14 +47,13 @@ namespace adsim {
     UserData& Data() const noexcept { return *data_; }
     // The equations of the run.
     Equations& Eq() const noexcept { return *equations_; }
-    // The RunState of the run.
-    RunState& State() const noexcept { return *state_; }
+    // The State of the run.
+    adsim::State& State() const noexcept { return *state_; }
 
   private:
     UserData* data_;
     Equations* equations_;
-    RunState own_state_;
-    RunState* state_;
+    adsim::State* state_;
   };
 
 } // end adsim namespace

@@ -144,7 +144,8 @@ namespace adsim {
 
   // Captures the state of a run of `data` now: `equations`, the run's
   // equations (CoupledSolver::GetEquations), must hold the end of a cycle (as
-  // they do after a completed run).
+  // they do after a completed run). The histories, summaries and activities
+  // are read from the run's State (Equations::Run).
   CycleState CaptureCycleState(UserData& data, const Equations& equations, int cycles);
 
   // Why `state` cannot start a run of `data`, or an empty string when it can.
@@ -212,18 +213,15 @@ namespace adsim {
   // equations, as built by UserData::Initialise), or empty.
   std::string CycleStateLayoutMismatch(const CycleState& state, const Equations& equations);
 
-  // Writes the DAE vector into the run's `equations` (layout must match), and
-  // the state's degradation activities into the adsorbents of `data`
-  // (ApplyCycleStateActivity).
-  void ApplyCycleStateDAE(const CycleState& state, UserData& data, Equations& equations);
-  // Sets each adsorbent's per-cell degradation activities from
-  // state.activity (an adsorbent or target the state does not list keeps
-  // its initial activity; values whose count is not the deck's cell count
-  // are ignored, RemapCycleState moves them onto the deck's grid first). The
-  // cell count is that of the run's `equations`.
-  void ApplyCycleStateActivity(const CycleState& state, UserData& data, const Equations& equations);
-  // Writes the endpoint histories and summaries into the deck's endpoints
-  // (matched by endpoint ID; an endpoint the state does not know is cleared).
-  void ApplyCycleStateHistories(const CycleState& state, UserData& data);
+  // Starts a run from `state`: writes the DAE vector into the run's
+  // `equations` (the layout must match, CycleStateLayoutMismatch), and into
+  // the run's State (Equations::Run) the degradation activities (an
+  // adsorbent or target the state does not list keeps its initial activity;
+  // values whose count is not the deck's cell count are ignored,
+  // RemapCycleState moves them onto the deck's grid first) and the endpoint
+  // histories and summaries (matched by endpoint ID; an endpoint the state
+  // does not know starts without them). Call it after UserData::Initialise
+  // built `equations`; the deck is not written.
+  void ApplyCycleState(const CycleState& state, UserData& data, Equations& equations);
 
 }  // namespace adsim

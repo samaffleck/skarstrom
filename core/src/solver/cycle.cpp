@@ -40,38 +40,38 @@ namespace adsim {
       handle(step.bottom_boundary_condition_.get());
     }
 
-    // Invokes visit(conn, stream_data, endpoint_name) for every connectable
+    // Invokes visit(conn, endpoint_id, endpoint_name) for every connectable
     // endpoint carried by `bc` (its pressure endpoint, or each flow stream).
     template <typename Visitor>
     void ForEachConnection(IBoundaryCondition* bc, Visitor visit) {
       if (auto* fbc = dynamic_cast<FlowBoundaryCondition*>(bc)) {
         for (auto& stream : fbc->streams_) {
-          if (stream) visit(stream->connection_, stream->stream_data_, stream->name_);
+          if (stream) visit(stream->connection_, stream->endpoint_id_, stream->name_);
         }
       } else if (auto* pbc = dynamic_cast<PressureBoundaryCondition*>(bc)) {
-        visit(pbc->connection_, pbc->stream_data_, std::string(kPressureBoundaryEndpointName));
+        visit(pbc->connection_, pbc->endpoint_id_, std::string(kPressureBoundaryEndpointName));
       }
     }
 
     // Every CONNECTED endpoint must have exactly one partner (same pair id) and
-    // point at that partner's StreamData. An endpoint whose partner was
-    // destroyed keeps a dangling StreamData* the solver would dereference.
+    // link to that partner's endpoint ID (Connection::partner_). An endpoint
+    // whose partner was destroyed keeps a dangling link the solver would read.
     // Read-only: GetConnectedEndpoints would silently disconnect such orphans.
     bool CheckConnectionPartners(std::vector<Step>& step_list, std::string& error_message) {
-      struct Seen { const Connection* conn; const StreamData* data; std::string label; };
+      struct Seen { const Connection* conn; const size_t* id; std::string label; };
       std::map<size_t, std::vector<Seen>> by_id;
       for (Step& step : step_list) {
-        auto collect = [&](Connection& conn, StreamData& data, const std::string& name) {
+        auto collect = [&](Connection& conn, size_t& id, const std::string& name) {
           if (conn.IsConnected())
-            by_id[conn.GetID()].push_back({&conn, &data, "step '" + step.step_name_ + "' endpoint '" + name + "'"});
+            by_id[conn.GetID()].push_back({&conn, &id, "step '" + step.step_name_ + "' endpoint '" + name + "'"});
         };
         ForEachConnection(step.top_boundary_condition_.get(), collect);
         ForEachConnection(step.bottom_boundary_condition_.get(), collect);
       }
       for (const auto& [id, eps] : by_id) {
         const bool paired = eps.size() == 2
-          && eps[0].conn->stream_ == eps[1].data
-          && eps[1].conn->stream_ == eps[0].data;
+          && eps[0].conn->partner_ == eps[1].id
+          && eps[1].conn->partner_ == eps[0].id;
         if (!paired) {
           error_message += "Interacting-step connection on " + eps[0].label
                         + " has no valid partner endpoint (it was removed or replaced). "
@@ -194,7 +194,7 @@ namespace adsim {
           if (auto valve = dynamic_cast<const ValveBoundaryStream*>(stream_ptr.get())) {
             if (valve->connection_.IsConnected()) {
               // Check that the connection has valid stream data
-              if (valve->connection_.stream_ == nullptr) {
+              if (!valve->connection_.HasPartner()) {
                 error_message += std::string(which) + " valve stream in step '" + step.step_name_
                                 + "' is CONNECTED but has no stream data. ";
                 return false;
@@ -205,7 +205,7 @@ namespace adsim {
       } else if (auto pbc = dynamic_cast<const PressureBoundaryCondition*>(bc_ptr)) {
         if (pbc->connection_.IsConnected()) {
           // Check that the connection has valid stream data
-          if (pbc->connection_.stream_ == nullptr) {
+          if (!pbc->connection_.HasPartner()) {
             error_message += std::string(which) + " pressure boundary in step '" + step.step_name_
                             + "' is CONNECTED but has no stream data. ";
             return false;
@@ -260,9 +260,8 @@ namespace adsim {
       }
     }
 
-    // Bind every active BufferTankSource to its source endpoint before we
-    // validate references. Resolution silently leaves summary_ == nullptr
-    // for unresolved references; the loop below turns those into errors.
+    // Resolve every active BufferTankSource's source endpoint before we
+    // validate references; the loop below turns unresolved ones into errors.
     ResolveBufferTankSources();
 
     for (Step& step : step_list_) {
@@ -587,17 +586,6 @@ namespace adsim {
 
   void Cycle::ResolveBufferTankSources() {
     ResolveBufferTankReferences();
-    for (Step& step : step_list_) {
-      ForEachBufferTank(step,
-        [&](BufferTankSource& bt, Step& /*owner*/, const std::string& /*owner_endpoint*/,
-            Connection* /*conn*/) {
-          if (!bt.IsActive()) { bt.summary_ = nullptr; return; }
-          bt.summary_ = nullptr;
-          if (auto h = FindEndpoint(bt.source_endpoint_id_)) {
-            bt.summary_ = h->stream ? &h->stream->cycle_summary_ : &h->pressure->cycle_summary_;
-          }
-        });
-    }
   }
 
   void Cycle::RenameBufferTankSourceStep(const std::string& old_name, const std::string& new_name) {
@@ -717,7 +705,7 @@ namespace adsim {
     if (!conn.IsConnected()) return;
     const size_t id = conn.GetID();
     conn.Disconnect();
-    auto disconnect_match = [id](Connection& other, StreamData&, const std::string&) {
+    auto disconnect_match = [id](Connection& other, size_t&, const std::string&) {
       if (other.IsConnected() && other.GetID() == id) other.Disconnect();
     };
     for (Step& step : step_list) {
@@ -727,7 +715,7 @@ namespace adsim {
   }
 
   void DisconnectBoundaryCondition(std::vector<Step>& step_list, IBoundaryCondition* bc) {
-    ForEachConnection(bc, [&](Connection& conn, StreamData&, const std::string&) {
+    ForEachConnection(bc, [&](Connection& conn, size_t&, const std::string&) {
       DisconnectWithPartner(step_list, conn);
     });
   }

@@ -298,7 +298,7 @@ namespace adsim {
   // IDA_FIRST_RES_FAIL and the run fails cleanly with that message.
   inline int UpdateResiduals(sunrealtype t, N_Vector y, N_Vector yp, N_Vector res, void* user_data) {
     RunContext& context = *static_cast<RunContext*>(user_data);
-    RunState& run = context.State();
+    State& run = context.State();
     auto record = [&run](const char* what) {
       if (run.residual_error.empty()) run.residual_error = what;
     };

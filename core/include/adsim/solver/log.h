@@ -33,6 +33,7 @@ namespace adsim {
 
   class Bed;
   class Cycle;
+  class State;
   class Fluid;
 
   enum class SystemObject {
@@ -256,7 +257,8 @@ namespace adsim {
 
   struct BoundaryLog {
   public:
-    void LogEndOfStep(const Step& step, int cycle_idx, int step_idx);
+    // Records the step's endpoint logs (in `run`, the run's State).
+    void LogEndOfStep(const Step& step, State& run, int cycle_idx, int step_idx);
     void Initialise(UserData& user_data);
     BoundaryVariableData GetVariableData(int cycle_idx, int step_idx, const std::string& stream_name, BoundaryVariableType variable) const;
     BoundaryVariableData GetComponentVariableData(int cycle_idx, int step_idx, const std::string& stream_name, BoundaryComponentVariableType variable, const std::string& component) const;

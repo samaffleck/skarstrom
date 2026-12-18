@@ -6,6 +6,7 @@
  */
 #include "../pch.h"
 #include "adsim/solver/cycle_state.h"
+#include "adsim/solver/state.h"
 
 #include <algorithm>
 #include <cmath>
@@ -178,18 +179,20 @@ namespace adsim {
 
     // The degradation activities the run held: an adsorbent with one keeps
     // each target's values per cell (empty for decks without degradation).
+    const State& run = equations.Run();
     const size_t n_cells = equations.pressure.var.size();
     for (const auto& [id, ads] : data.adsorbent_directory.GetAll()) {
       const AdsorptionSource& src = ads.adsorption_source_;
-      if (!src.HasActivity()) continue;
+      if (!src.HasActivity(run, id)) continue;
       std::set<std::string> targets;
       for (const auto& [t, a] : src.UniformActivity()) targets.insert(t);
-      for (const auto& [t, v] : src.CellActivity()) targets.insert(t);
+      if (const auto cells = run.activity.find(id); cells != run.activity.end())
+        for (const auto& [t, v] : cells->second) targets.insert(t);
       for (const auto& t : ads.degradation_.Targets()) targets.insert(t);
       auto& out = s.activity[id];
       for (const auto& t : targets) {
         std::vector<double> v(n_cells);
-        for (size_t c = 0; c < n_cells; ++c) v[c] = src.Activity(t, static_cast<int>(c));
+        for (size_t c = 0; c < n_cells; ++c) v[c] = src.Activity(run, id, t, static_cast<int>(c));
         out[t] = std::move(v);
       }
     }
@@ -199,12 +202,9 @@ namespace adsim {
       e.endpoint_id = h.id;
       e.step_id = h.step->id_;
       e.name = h.log_name;
-      if (h.stream) {
-        e.history = h.stream->stream_data_;
-        e.summary = h.stream->cycle_summary_;
-      } else if (h.pressure) {
-        e.history = h.pressure->stream_data_;
-        e.summary = h.pressure->cycle_summary_;
+      if (const EndpointState* run_endpoint = run.FindEndpoint(h.id)) {
+        e.history = run_endpoint->history;
+        e.summary = run_endpoint->summary;
       }
       s.endpoints.push_back(std::move(e));
     }
@@ -257,45 +257,43 @@ namespace adsim {
     return {};
   }
 
-  void ApplyCycleStateDAE(const CycleState& state, UserData& data, Equations& equations) {
+  void ApplyCycleState(const CycleState& state, UserData& data, Equations& equations) {
     if (static_cast<int>(state.y.size()) != equations.GetSystemSize() || state.yp.size() != state.y.size())
-      throw std::invalid_argument("ApplyCycleStateDAE: state size does not match the system");
+      throw std::invalid_argument("ApplyCycleState: state size does not match the system");
     equations.UnpackBanded(state.y.data(), state.yp.data());
-    ApplyCycleStateActivity(state, data, equations);
-  }
 
-  void ApplyCycleStateActivity(const CycleState& state, UserData& data, const Equations& equations) {
+    State& run = equations.Run();
+    // Degradation: the per-cell activities of the state (an adsorbent or
+    // target the state does not list keeps its initial activity; values
+    // whose count is not the deck's cell count are ignored).
     const size_t n_cells = equations.pressure.var.size();
+    run.activity.clear();
     for (const auto& [id, ads] : data.adsorbent_directory.GetAll()) {
-      AdsorptionSource& src = data.adsorbent_directory.Get(id).adsorption_source_;
-      src.ClearCellActivity();
+      (void)ads;
       auto it = state.activity.find(id);
       if (it == state.activity.end()) continue;
       for (const auto& [target, values] : it->second)
-        if (values.size() == n_cells) src.SetCellActivity(target, values);
+        if (values.size() == n_cells) run.activity[id][target] = values;
     }
-  }
 
-  void ApplyCycleStateHistories(const CycleState& state, UserData& data) {
+    // The endpoint histories and summaries, matched by endpoint ID; an
+    // endpoint the state does not know starts without them.
     std::unordered_map<size_t, const CycleStateEndpoint*> by_id;
     for (const auto& e : state.endpoints) by_id[e.endpoint_id] = &e;
     for (const auto& h : data.cycle.Endpoints()) {
-      StreamData* history = h.stream ? &h.stream->stream_data_ : h.pressure ? &h.pressure->stream_data_ : nullptr;
-      CycleEndpointSummary* summary =
-          h.stream ? &h.stream->cycle_summary_ : h.pressure ? &h.pressure->cycle_summary_ : nullptr;
-      if (!history || !summary) continue;
+      if (!h.stream && !h.pressure) continue;
+      EndpointState& target = run.Endpoint(h.id);
       auto it = by_id.find(h.id);
-      // Assign in place: connections and buffer tanks hold pointers to these
-      // objects, which must stay where they are.
       if (it == by_id.end()) {
-        history->Clear();
-        summary->Clear();
+        target.history.Clear();
+        target.summary.Clear();
       } else {
-        *history = it->second->history;
-        *summary = it->second->summary;
+        target.history = it->second->history;
+        target.summary = it->second->summary;
       }
     }
   }
+
 
 
   // ---- grid transfer ---------------------------------------------------------

@@ -33,6 +33,7 @@
 #include "adsim/boundary_conditions/connection.h"
 
 #include <iomanip>
+#include "../fixtures/run_logs.h"
 
 namespace adsim {
 
@@ -99,7 +100,7 @@ namespace adsim {
     CoupledSolver solver{data};
     ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0);
     auto* donor = dynamic_cast<PressureBoundaryCondition*>(data.cycle.GetStep("Blowdown").bottom_boundary_condition_.get());
-    const auto& sd = donor->stream_data_;
+    const auto& sd = RunLog(solver.GetRunState(), donor->endpoint_id_);
     ASSERT_FALSE(sd.time_series_.empty());
     const double t_mid = 0.5 * (sd.time_series_.front() + sd.time_series_.back());
     std::cout << "axial flow " << sd.GetMolarFlow(t_mid) << " mol/s, GetOutflow " << sd.GetOutflow(t_mid) << " mol/s\n";
@@ -130,13 +131,13 @@ namespace adsim {
       return n;  // along the bed axis, positive upwards
     };
     // Donor at the bottom: gas leaving the bed flows downwards (negative).
-    const double donor_axial = moles(donor->stream_data_);
+    const double donor_axial = moles(RunLog(solver.GetRunState(), donor->endpoint_id_));
     // Receiver at the bottom: gas entering the bed flows upwards (positive).
-    const double receiver_axial = moles(rinse_in->stream_data_);
+    const double receiver_axial = moles(RunLog(solver.GetRunState(), rinse_in->endpoint_id_));
     std::cout << std::setprecision(8) << "donor axial moles " << donor_axial << ", receiver axial moles " << receiver_axial
-              << ", donor logged location " << (donor->stream_data_.location_ == BoundaryLocation::TOP ? "TOP" : "BOTTOM") << "\n";
+              << ", donor logged location " << (RunLog(solver.GetRunState(), donor->endpoint_id_).location_ == BoundaryLocation::TOP ? "TOP" : "BOTTOM") << "\n";
     ASSERT_LT(donor_axial, -0.1) << "The blowdown must release gas";
-    EXPECT_EQ(donor->stream_data_.location_, BoundaryLocation::BOTTOM)
+    EXPECT_EQ(RunLog(solver.GetRunState(), donor->endpoint_id_).location_, BoundaryLocation::BOTTOM)
       << "The pressure boundary's log does not record the bed end it was taken at";
     EXPECT_NEAR(receiver_axial, -donor_axial, 1e-3 * std::abs(donor_axial))
       << "What left the donor's bed must enter the receiver's";

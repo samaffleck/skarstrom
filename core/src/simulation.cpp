@@ -341,8 +341,9 @@ namespace adsim {
   // to write into the deck is on that copy: the endpoint summaries, the step
   // times a fraction-mode cycle resolves, the values of run-time expressions
   // and the Initialise fix-ups. A save after a run writes the copy, with the
-  // deck's own SimulationInfo, so that load -> run -> save gives the bytes it
-  // gave when the run wrote the deck. It does so only while the deck is
+  // deck's own SimulationInfo and with the endpoint summaries the run left in
+  // its State (the copy itself keeps the loaded ones), so that
+  // load -> run -> save gives the bytes it gave when the run wrote the deck. It does so only while the deck is
   // unchanged since the compile (DeckFingerprint); after an edit the deck
   // itself is written. A later deck-format change, which drops the run
   // results from the file, removes this shim.
@@ -382,6 +383,18 @@ namespace adsim {
       ~RestoreInfo() { d.info = std::move(info); }
     } restore{run, run.info};
     run.info = data_->info;
+
+    // The run's endpoint summaries (State::endpoints) in place of the loaded
+    // ones, which the copy keeps as a pass-through; restored after the write.
+    // Before a run starts (failed checks) the loaded ones stay, as they did
+    // when the run wrote the deck.
+    struct RestoreSummaries {
+      std::vector<std::pair<CycleEndpointSummary*, CycleEndpointSummary>> saved;
+      ~RestoreSummaries() {
+        for (auto& [target, value] : saved) *target = std::move(value);
+      }
+    } summaries;
+    if (const State* state = LastRunState()) summaries.saved = WriteRunSummaries(*state, run.cycle);
     write(run);
   }
 
@@ -882,6 +895,19 @@ namespace adsim {
     return nullptr;
   }
 
+  const State* Simulation::LastRunState() const {
+    const Equations* eq = RunEquations();
+    return eq ? &eq->Run() : nullptr;
+  }
+
+  namespace {
+    // The State a result reads when there is no run: no logs, no activities.
+    const State& NoRunState() {
+      static const State none;
+      return none;
+    }
+  }  // namespace
+
   const EquationLog& Simulation::Log() const {
     if (solver_) return solver_->GetLog();
     if (chunked_) return chunked_->GetLog();
@@ -1115,7 +1141,8 @@ namespace adsim {
   OperatingLimitsReport Simulation::OperatingLimits(int cycle) const {
     if (!HasResults()) return {};
     const int c = ResolveCycle(cycle);
-    if (!model_) return CheckOperatingLimits(*data_, Log(), c);
+    const State& state = LastRunState() ? *LastRunState() : NoRunState();
+    if (!model_) return CheckOperatingLimits(*data_, Log(), c, &state);
     // The run's copy for what the run built (the layer cells, the steps);
     // the deck's own warning switches and wall design limits, so that they
     // apply without a rerun, as before (read, then restored).
@@ -1131,7 +1158,7 @@ namespace adsim {
     } restore{run, run.settings.warnings_, run.bed.wall_};
     run.settings.warnings_ = data_->settings.warnings_;
     run.bed.wall_ = data_->bed.wall_;
-    return CheckOperatingLimits(run, Log(), c);
+    return CheckOperatingLimits(run, Log(), c, &state);
   }
 
   WallDesignResult Simulation::WallDesign() {
@@ -1212,6 +1239,7 @@ namespace adsim {
     }
     const Adsorbent& ads = RunDeck().adsorbent_directory.Get(adsorbent);
     const AdsorptionSource& src = ads.adsorption_source_;
+    const State& run_state = LastRunState() ? *LastRunState() : NoRunState();
     const std::vector<double> mass = DegradationCellMasses(RunModel(), adsorbent);
 
     VariableLogEntry out;
@@ -1241,7 +1269,7 @@ namespace adsim {
           if (t < Y[k].values.size() && n < Y[k].values[t].size()) y[components[k]] = Y[k].values[t][n];
           if (t < Q[k].values.size() && n < Q[k].values[t].size()) q[components[k]] = Q[k].values[t][n];
         }
-        row[n] = ads.degradation_.Rate(target, rs, src.Activity(target, static_cast<int>(n)));
+        row[n] = ads.degradation_.Rate(target, rs, src.Activity(run_state, adsorbent, target, static_cast<int>(n)));
       }
       out.values.push_back(std::move(row));
     }
@@ -1281,7 +1309,8 @@ namespace adsim {
       t.target = tb.target;
       const Adsorbent& ads = RunDeck().adsorbent_directory.Get(tb.adsorbent);
       t.activity.assign(N, 0.0);
-      for (int n = 0; n < N; ++n) t.activity[n] = ads.adsorption_source_.Activity(tb.target, n);
+      const State& run_state = LastRunState() ? *LastRunState() : NoRunState();
+      for (int n = 0; n < N; ++n) t.activity[n] = ads.adsorption_source_.Activity(run_state, tb.adsorbent, tb.target, n);
       t.solid_mass = DegradationCellMasses(RunModel(), tb.adsorbent);
       t.solid_mass.resize(N, 0.0);
       double total_mass = 0.0;

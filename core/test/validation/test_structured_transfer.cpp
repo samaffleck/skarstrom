@@ -500,7 +500,7 @@ namespace adsim {
       d.cells = 10;
       d.max_step = 0.05;
       RunChannelDeck(d, [&](const UserData& data, const CoupledSolver& solver) {
-        const auto report = CheckOperatingLimits(data, solver.GetLog());
+        const auto report = CheckOperatingLimits(data, solver.GetLog(), -1, &solver.GetRunState());
         size_t warnings = 0;
         for (const auto& w : report.warnings) warnings += w.limit == OperatingLimit::ChannelReynolds;
         ASSERT_FALSE(report.steps.empty());
