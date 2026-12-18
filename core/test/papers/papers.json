@@ -135,8 +135,10 @@
       "system": "He/N2 on zeolite 5A: breakthrough and 5-step PSA",
       "reference_kind": "experimental values stated in the text and Table 3",
       "findings": [
-        "The N2 breakthrough loadings match the reported value (ambient) and the DSL value (11.2 bar) to 2-4 %, and the peak bed temperature to 0.3 K.",
-        "He purity is 0.54 pp below the paper model (1.4 pp above the experiment), and He recovery is 63 % against 31 %: the deck is a single bed with self-equalisation, the experiment and the paper's model are a 3-bed cycle."
+        "The N2 breakthrough loadings are within 3.9 % (ambient, reported value) and 1.9 % (11.2 bar, DSL value derived from Table 2) and the peak bed temperature within 0.22 K.",
+        "PSA Exp. 1: He purity 99.95 % against 98.0 % (experiment) and 99.9 % (paper model); He recovery 63.1 % against 30.6 % and 31.3 %. The recovery is set by the deck's ADS feed velocity, which has no source in the paper; at the paper's recovery the model gives 99.9999 % purity. The single-bed equalisation conserves moles at CSS, so the bed count is not the cause.",
+        "The cycle has one cyclic steady state (eight starts and solver settings agree to 0.0001 pp in purity and 0.003 pp in recovery) and passes on Linux, macOS and Windows.",
+        "The paper text and SI were not read in this review: the provenance and model-form audits, the Exp. 1 feed flow and the digitisation of Figs. 4-5 are open."
       ]
     },
     {
