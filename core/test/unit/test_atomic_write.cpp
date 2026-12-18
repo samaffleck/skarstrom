@@ -179,7 +179,9 @@ namespace adsim {
       // V1DeckText, the cereal archive with the root "value0".
       UserData data;
       test::SaveToJsonAtomically(data, dir_ / "atomic.json");
-      const std::string atomic = ReadAll(dir_ / "atomic.json");
+      // Text mode, as the engine's savers: CRLF on Windows.
+      std::string atomic = ReadAll(dir_ / "atomic.json");
+      atomic.erase(std::remove(atomic.begin(), atomic.end(), '\r'), atomic.end());
       ASSERT_FALSE(atomic.empty());
       EXPECT_EQ(atomic, test::V1DeckText(data));
       EXPECT_EQ(atomic.rfind("{\n    \"value0\"", 0), 0u);

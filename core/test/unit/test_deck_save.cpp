@@ -11,6 +11,7 @@
 //     degradation mechanism with LHHW adsorption terms in two denominators,
 //     and surface diffusion).
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -34,11 +35,15 @@ namespace fs = std::filesystem;
 
 const fs::path kDecks = fs::current_path() / ".." / "examples" / "decks";
 
+// The file's text with LF line ends: the savers write in text mode, so a
+// Windows file has CRLF.
 std::string ReadText(const fs::path& p) {
   std::ifstream in(p, std::ios::binary);
   std::ostringstream ss;
   ss << in.rdbuf();
-  return ss.str();
+  std::string text = ss.str();
+  text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());
+  return text;
 }
 
 bool IsVersion2(const std::string& text) {
