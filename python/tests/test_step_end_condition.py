@@ -38,15 +38,20 @@ def test_end_condition_leaves_default_to_off():
     assert "end_on_pressure(" in sk.to_script(sim)
 
 
+def _saved_end_condition(path, step="Evacuation"):
+    steps = json.loads(path.read_text())["cycle"]["steps"]
+    return next(s for s in steps if s["name"] == step)["end_condition"]
+
+
 def test_a_deck_carries_the_condition_only_when_set(tmp_path):
     sim = _sim()
     plain = tmp_path / "plain.json"
     sim.save(str(plain))
-    assert "End_Condition" not in plain.read_text()
+    assert _saved_end_condition(plain)["enabled"] is False
     sim.steps["Evacuation"].end_on_pressure(TARGET, location="bottom", direction="falling")
     path = tmp_path / "with.json"
     sim.save(str(path))
-    assert "End_Condition" in path.read_text()
+    assert _saved_end_condition(path)["enabled"] is True
     back = sk.Simulation(str(path))
     assert back.get("step[Evacuation].end_condition.enabled") is True
     assert back.get("step[Evacuation].end_condition.pressure") == pytest.approx(TARGET)
@@ -109,7 +114,7 @@ def test_the_end_cell_point_round_trips_and_watches_the_end_cell(tmp_path):
     assert "point=" in sk.to_script(sim) and "end_cell" in sk.to_script(sim)
     path = tmp_path / "cell.json"
     sim.save(str(path))
-    assert '"Point"' in path.read_text()
+    assert _saved_end_condition(path)["point"] == "end_cell"
     assert sk.Simulation(str(path)).get(f"{base}.point") == 1
 
     result = sim.run(cycles=1)

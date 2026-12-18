@@ -58,8 +58,11 @@ it with Emscripten; `bash scripts/test_install_consumer.sh` checks
   Physics changes need a test whose expected value is derived from physics
   (`core/test/validation/`) or a published reference (`core/test/papers/`),
   not one recorded from the current output.
-- Changes to a serialised class must bump its `cereal_class_version` and keep
-  older decks loading.
+- A new parameter goes to the parameter registry only: every save writes deck
+  file format version 2, keyed on the registry. Do not add fields to the cereal
+  `serialize` / `load` functions, which read version 1 decks only. A change of
+  the version 2 layout bumps `kDeckFormatVersion` and adds a migration
+  (`docs/deck-file-format.md`).
 - The test suite re-saves the example decks (`examples/decks/`), some
   adsorbent files and the cycle templates, so that the committed files are
   exactly what the tests write. Run the tests and commit any changed files with

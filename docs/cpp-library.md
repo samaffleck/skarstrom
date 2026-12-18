@@ -9,8 +9,8 @@ The engine is the static library `adsim` (CMake target `Adsim::adsim`), written 
 | `adsim/simulation.h` | `adsim::Simulation`: load a deck, get and set parameters, run (blocking or in slices), and read the KPIs, the CSS history, time series and axial profiles. The Python package wraps this class. |
 | `adsim/solver/model.h` | `adsim::Model`: the compiled copy of a deck that a run integrates (`Model::Compile`), and `RunOverrides`. *New in 0.21.* Refer to [A run does not write the deck](#a-run-does-not-write-the-deck). |
 | `adsim/solver/state.h` | `adsim::State`: the data that a run writes and that is not part of the deck (endpoint logs and summaries, ramp start values, warm starts). *New in 0.24.* Refer to [Run data: the State](#run-data-the-state). |
-| `adsim/objects/user_data.h` | `adsim::UserData`, the full deck (fluid, adsorbents, bed, cycle, settings), and `LoadFromJson` / `SaveToJson` / `SaveToString` / `LoadFromString`. |
-| `adsim/objects/deck_io.h` | `LoadDeckFlexible`: load deck JSON text with each of the two root shapes (`"simulation"` or the cereal default `"value0"`). |
+| `adsim/objects/user_data.h` | `adsim::UserData`, the full deck (fluid, adsorbents, bed, cycle, settings), and `LoadFromJson` / `SaveToJson` / `SaveToString` / `LoadFromString` (the saves write deck file format version 2). |
+| `adsim/objects/deck_io.h` | `LoadDeck` (reads every deck format: version 2, or a version 1 cereal archive with the root `"simulation"` or `"value0"`), `SaveDeck` (writes version 2) and `DeckFileSchema`. See [Deck File Format](deck-file-format.md). |
 | `adsim/objects/deck_edit.h` | Structural edits that keep a deck consistent: add or remove a component (with each mole-fraction map and adsorbent), add or remove adsorbents and library adsorbents, add, remove and move layers, steps and streams, switch a model to a different kind and keep the parameters that the two kinds share, connect and disconnect endpoints, stable IDs, connection repair, and the fill-in of the entries that the run initialisation would fill. With the parameter registry, these edits are the full editing API of a deck. |
 | `adsim/objects/model_kinds.h` | One descriptor for each model kind (tag, label, ordered parameters with unit, default, bounds and tunable flag; for isotherms also the IAST family and the fitter flags), and `ModelFields`, which binds the parameters of a live model to those names. |
 | `adsim/parameters/parameter_registry.h` | The parameter registry: each settable deck value by a stable path (`step[2].time`, `adsorbent[1].isotherm[CarbonDioxide].b1`, ...). |
@@ -63,9 +63,9 @@ The run integrates the copy. Thus the deck in `Simulation::Data()` does not chan
 | `RunOptions::cycles` | The maximum number of cycles for this run. The deck keeps its `cycle.number_of_cycles`. |
 | `RunOptions::min_cycles` | Replaces `css.min_cycles` for this run. A warm start subtracts the cycles behind its state. |
 | `RunOptions::reltol` | Replaces `settings.reltol` for this run. |
-| `Save`, `ToJson`, `SaveText()` | After a run, while the deck is unchanged since that run, they write the copy of the run (its resolved step times, evaluated run-time expressions and fix-ups) with the `SimulationInfo` of the deck and the endpoint summaries of the run's `State`. Otherwise they write the deck. `SaveText()` gives the bytes that `Save` writes and does not count a save. |
+| `Save`, `ToJson`, `SaveText()` | *Changed in 0.24:* they write the deck in deck file format version 2, before and after a run: the same bytes. The run's copy, its endpoint summaries and its results are not saved. (From 0.21 to 0.23, a save after a run wrote the run's copy with the endpoint summaries of the run.) `SaveText()` gives the bytes that `Save` writes. Refer to [Deck File Format](deck-file-format.md#saving-a-deck). |
 
-Thus a load, a run and a save give the same file as before 0.21. But the number of cycles in the file is the value of the deck, not the value of `RunOptions::cycles`. To change the number of cycles in the deck, set `cycle.number_of_cycles`. In Python, `sim.run(cycles=N)` uses `RunOptions::cycles`.
+The number of cycles in the file is the value of the deck, not the value of `RunOptions::cycles`. To change the number of cycles in the deck, set `cycle.number_of_cycles`. In Python, `sim.run(cycles=N)` uses `RunOptions::cycles`.
 
 ### Run data: the State
 
@@ -148,4 +148,9 @@ CI builds the engine with native WebAssembly exceptions on each pull request. On
 
 ## Deck files and versioning
 
-A deck is the JSON that cereal writes from `UserData`. Each serialised class has a `cereal_class_version`. When the engine loads an older deck, the class runs its migration code for that version. Thus old decks continue to load. An older engine possibly cannot load a deck from a newer engine. When you add or change a serialised field, increase the class version (`CEREAL_CLASS_VERSION`), and make `serialize` / `load` accept the old versions.
+Every save writes deck file format version 2 (`adsim::SaveDeck`): a JSON document keyed on the parameter registry. [Deck File Format](deck-file-format.md) gives its layout, its schema and its migrations.
+
+- **A new parameter goes to the parameter registry only.** The version 2 writer places each registry entry by its path, so the new value is saved and read with no other change. A new kind goes to the kind descriptors and the deck builder.
+- **Do not add a field to a cereal `serialize` or `load` function.** These functions read version 1 decks (import only). Their `cereal_class_version` values and migrations are frozen, so that each version 1 deck continues to load.
+- **A change of the version 2 layout** increases `kDeckFormatVersion` and adds a migration (`adsim::DeckMigrations`).
+- An older engine possibly cannot load a deck from a newer engine. An engine before 0.24 cannot load a version 2 deck.
