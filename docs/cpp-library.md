@@ -63,7 +63,7 @@ The run integrates the copy. Thus the deck in `Simulation::Data()` does not chan
 | `RunOptions::cycles` | The maximum number of cycles for this run. The deck keeps its `cycle.number_of_cycles`. |
 | `RunOptions::min_cycles` | Replaces `css.min_cycles` for this run. A warm start subtracts the cycles behind its state. |
 | `RunOptions::reltol` | Replaces `settings.reltol` for this run. |
-| `Save`, `ToJson`, `SaveText()` | *Changed in 0.24:* they write the deck in deck file format version 2, before and after a run: the same bytes. The run's copy, its endpoint summaries and its results are not saved. (From 0.21 to 0.23, a save after a run wrote the run's copy with the endpoint summaries of the run.) `SaveText()` gives the bytes that `Save` writes. Refer to [Deck File Format](deck-file-format.md#saving-a-deck). |
+| `Save`, `ToJson`, `SaveText()` | *Changed in 0.25:* they write the deck in deck file format version 2, before and after a run: the same bytes. The run's copy, its endpoint summaries and its results are not saved. (From 0.21 to 0.24, a save after a run wrote the run's copy with the endpoint summaries of the run.) `SaveText()` gives the bytes that `Save` writes. Refer to [Deck File Format](deck-file-format.md#saving-a-deck). |
 
 The number of cycles in the file is the value of the deck, not the value of `RunOptions::cycles`. To change the number of cycles in the deck, set `cycle.number_of_cycles`. In Python, `sim.run(cycles=N)` uses `RunOptions::cycles`.
 

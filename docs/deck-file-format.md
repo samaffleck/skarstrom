@@ -1,6 +1,6 @@
 # Deck File Format
 
-!!! note "Changed in 0.24"
+!!! note "Changed in 0.25"
     Every save writes version 2. Version 1 is import only: the engine reads it and writes it no
     more.
 
@@ -10,12 +10,12 @@ cost, emission, lifetime and sensitivity sections.
 
 | Version | Written by | Read by |
 |---|---|---|
-| 2 | every save of 0.24 and later (below) | 0.24 and later |
-| 1 | engines before 0.24 | every engine (import only from 0.24) |
+| 2 | every save of 0.25 and later (below) | 0.24 and later |
+| 1 | engines before 0.25 | every engine (import only from 0.25) |
 
 ## Saving a deck
 
-!!! note "New in 0.24"
+!!! note "New in 0.25"
     `adsim::SaveDeck` (`adsim/objects/deck_io.h`). `adsim::SaveDeckV2` is its former name and stays
     as an alias.
 
@@ -48,11 +48,11 @@ Every save writes version 2 (`adsim::SaveDeck`):
 
 Version 1 is the archive cereal writes from the engine's C++ objects (`adsim::UserData`); its keys
 are the C++ member names, its model objects carry their C++ class names, and every value is written
-as its number and its expression text. Engines before 0.24 wrote it; the root is `value0` for a
+as its number and its expression text. Engines before 0.25 wrote it; the root is `value0` for a
 file and `simulation` for a string save.
 
 - **Import only.** `LoadDeck` reads it (below). No engine API writes it.
-- **Import window.** The version 1 reader stays for at least 12 months after 0.24, the first release
+- **Import window.** The version 1 reader stays for at least 12 months after 0.25, the first release
   that saves version 2. Open a version 1 deck and save it to convert it.
 - **Class versions.** The `cereal_class_version` of each class and the migrations in its `load` /
   `serialize` function keep every version 1 deck loading. They are frozen: a new parameter goes to
@@ -65,7 +65,7 @@ file and `simulation` for a string save.
 
 !!! note "New in 0.23"
     `adsim::SaveDeckV2`, `adsim::WriteDeckFileV2` and `adsim::DeckFileSchema`
-    (`adsim/objects/deck_io.h`, `adsim/objects/deck_format_v2.h`). From 0.24 every save writes
+    (`adsim/objects/deck_io.h`, `adsim/objects/deck_format_v2.h`). From 0.25 every save writes
     version 2.
 
 Version 2 is a plain JSON document whose keys are the names of the
