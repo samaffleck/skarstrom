@@ -8,7 +8,7 @@ The engine is the static library `adsim` (CMake target `Adsim::adsim`), written 
 |---|---|
 | `adsim/simulation.h` | `adsim::Simulation`: load a deck, get and set parameters, run (blocking or in slices), and read the KPIs, the CSS history, time series and axial profiles. The Python package wraps this class. |
 | `adsim/solver/model.h` | `adsim::Model`: the compiled copy of a deck that a run integrates (`Model::Compile`), and `RunOverrides`. *New in 0.21.* Refer to [A run does not write the deck](#a-run-does-not-write-the-deck). |
-| `adsim/solver/state.h` | `adsim::State`: the data that a run writes and that is not part of the deck (endpoint logs and summaries, ramp start values, warm starts). *New in 0.23.* Refer to [Run data: the State](#run-data-the-state). |
+| `adsim/solver/state.h` | `adsim::State`: the data that a run writes and that is not part of the deck (endpoint logs and summaries, ramp start values, warm starts). *New in 0.24.* Refer to [Run data: the State](#run-data-the-state). |
 | `adsim/objects/user_data.h` | `adsim::UserData`, the full deck (fluid, adsorbents, bed, cycle, settings), and `LoadFromJson` / `SaveToJson` / `SaveToString` / `LoadFromString`. |
 | `adsim/objects/deck_io.h` | `LoadDeckFlexible`: load deck JSON text with each of the two root shapes (`"simulation"` or the cereal default `"value0"`). |
 | `adsim/objects/deck_edit.h` | Structural edits that keep a deck consistent: add or remove a component (with each mole-fraction map and adsorbent), add or remove adsorbents and library adsorbents, add, remove and move layers, steps and streams, switch a model to a different kind and keep the parameters that the two kinds share, connect and disconnect endpoints, stable IDs, connection repair, and the fill-in of the entries that the run initialisation would fill. With the parameter registry, these edits are the full editing API of a deck. |
@@ -69,7 +69,7 @@ Thus a load, a run and a save give the same file as before 0.21. But the number 
 
 ### Run data: the State
 
-!!! note "New in 0.23"
+!!! note "New in 0.24"
     `adsim::State` (`adsim/solver/state.h`) and `Simulation::LastRunState()` are new. `RunState` is an alias of `State`.
 
 The solver of a run owns one `State`. The run writes these values into it, and not into the objects of the deck copy:
