@@ -93,7 +93,7 @@ namespace adsim {
     Cycle(0.02);
     CoupledSolver solver{data};
     Run(solver);
-    const auto r = CheckOperatingLimits(data, solver.GetLog());
+    const auto r = CheckOperatingLimits(data, solver.GetLog(), -1, &solver.GetRunState());
     EXPECT_EQ(r.cycle, 1);
     EXPECT_FALSE(r.design_checked);
     ASSERT_EQ(r.steps.size(), 2u);
@@ -111,7 +111,7 @@ namespace adsim {
     Cycle(2.0);
     CoupledSolver solver{data};
     Run(solver);
-    const auto r = CheckOperatingLimits(data, solver.GetLog());
+    const auto r = CheckOperatingLimits(data, solver.GetLog(), -1, &solver.GetRunState());
     ASSERT_EQ(Count(r, OperatingLimit::Fluidisation), 1);
     const auto& w = r.warnings.front();
     EXPECT_EQ(w.step, 0);
@@ -133,7 +133,7 @@ namespace adsim {
     data.bed.wall_.design_temperature_ = 280.0;
     CoupledSolver solver{data};
     Run(solver);
-    auto r = CheckOperatingLimits(data, solver.GetLog());
+    auto r = CheckOperatingLimits(data, solver.GetLog(), -1, &solver.GetRunState());
     EXPECT_TRUE(r.design_checked);
     ASSERT_EQ(Count(r, OperatingLimit::DesignPressure), 1);
     EXPECT_GE(Count(r, OperatingLimit::Vacuum), 1);
@@ -148,12 +148,12 @@ namespace adsim {
     data.bed.wall_.vacuum_service_ = true;
     data.bed.wall_.design_pressure_ = 10e5;
     data.bed.wall_.design_temperature_ = 350.0;
-    r = CheckOperatingLimits(data, solver.GetLog());
+    r = CheckOperatingLimits(data, solver.GetLog(), -1, &solver.GetRunState());
     EXPECT_TRUE(r.warnings.empty());
 
     // A pressure within 2 kPa of the design pressure is not reported.
     data.bed.wall_.design_pressure_ = r.steps[0].max_pressure - kAtm - 1000.0;
-    r = CheckOperatingLimits(data, solver.GetLog());
+    r = CheckOperatingLimits(data, solver.GetLog(), -1, &solver.GetRunState());
     EXPECT_TRUE(r.warnings.empty());
   }
 
@@ -224,7 +224,7 @@ namespace adsim {
       EXPECT_EQ(m.find("approach to fluidisation reaches"), std::string::npos) << m;
       EXPECT_EQ(m.find("above the wall's design pressure"), std::string::npos) << m;
     }
-    auto r = CheckOperatingLimits(data, solver.GetLog());
+    auto r = CheckOperatingLimits(data, solver.GetLog(), -1, &solver.GetRunState());
     EXPECT_EQ(Count(r, OperatingLimit::Fluidisation), 0);
     EXPECT_EQ(Count(r, OperatingLimit::DesignPressure), 0);
     EXPECT_GE(Count(r, OperatingLimit::Vacuum), 1);  // still on
@@ -232,7 +232,7 @@ namespace adsim {
 
     data.settings.warnings_.fluidisation = true;
     data.settings.warnings_.design_pressure = true;
-    r = CheckOperatingLimits(data, solver.GetLog());
+    r = CheckOperatingLimits(data, solver.GetLog(), -1, &solver.GetRunState());
     EXPECT_EQ(Count(r, OperatingLimit::Fluidisation), 1);
     EXPECT_EQ(Count(r, OperatingLimit::DesignPressure), 1);
   }

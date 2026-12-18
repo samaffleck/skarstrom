@@ -100,7 +100,8 @@ namespace {
   // Every buffer-tank source resolves (what Cycle::PerformChecks requires).
   bool TanksResolve(UserData& ud) {
     ud.cycle.ResolveBufferTankSources();
-    return PurgeTank(ud).summary_ != nullptr && PressuriseTank(ud).summary_ != nullptr;
+    return ud.cycle.FindEndpoint(PurgeTank(ud).source_endpoint_id_).has_value() &&
+           ud.cycle.FindEndpoint(PressuriseTank(ud).source_endpoint_id_).has_value();
   }
 
   size_t RefCount(UserData& ud) {

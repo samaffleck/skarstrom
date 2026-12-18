@@ -4147,6 +4147,14 @@
               "$ref": "#/definitions/Value",
               "description": "pore radius [m]"
             },
+            "surface_diffusivity": {
+              "$ref": "#/definitions/Value",
+              "description": "effective surface diffusivity pre-exponential factor [m2/s]"
+            },
+            "surface_activation_energy": {
+              "$ref": "#/definitions/Value",
+              "description": "surface diffusion activation energy [J/mol]"
+            },
             "slow_film_resistance_factor": {
               "$ref": "#/definitions/Value",
               "description": "slow site: film resistance factor"
@@ -4194,6 +4202,14 @@
             "slow_pore_radius": {
               "$ref": "#/definitions/Value",
               "description": "slow site: pore radius [m]"
+            },
+            "slow_surface_diffusivity": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: effective surface diffusivity pre-exponential factor [m2/s]"
+            },
+            "slow_surface_activation_energy": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: surface diffusion activation energy [J/mol]"
             },
             "resistances": {
               "$ref": "#/definitions/RateCoefficient.resistances"
@@ -4253,6 +4269,10 @@
         "knudsen": {
           "type": "boolean",
           "description": "Knudsen diffusion resistance"
+        },
+        "surface": {
+          "type": "boolean",
+          "description": "surface diffusion resistance"
         }
       },
       "additionalProperties": false
@@ -4275,6 +4295,10 @@
         "knudsen": {
           "type": "boolean",
           "description": "slow-site Knudsen diffusion resistance"
+        },
+        "surface": {
+          "type": "boolean",
+          "description": "slow-site surface diffusion resistance"
         },
         "micropore": {
           "type": "boolean",

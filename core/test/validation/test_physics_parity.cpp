@@ -30,6 +30,7 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include "../fixtures/run_logs.h"
 
 namespace adsim {
 
@@ -441,7 +442,7 @@ namespace adsim {
     // Stream-side temperatures are T_iso too.
     auto* feed = FirstStream(base->cycle.GetStep("Feed"), false);
     ASSERT_NE(feed, nullptr);
-    for (double T : feed->stream_data_.temperature_boundary_) ASSERT_EQ(T, 320.0);
+    for (double T : RunLog(s_base.GetRunState(), feed->endpoint_id_).temperature_boundary_) ASSERT_EQ(T, 320.0);
 
     auto hot = make(450.0, true, 40000.0);
     CoupledSolver s_hot{*hot};
@@ -473,7 +474,7 @@ namespace adsim {
     CoupledSolver solver{data};
     ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0);
 
-    const auto& sd = feed->stream_data_;
+    const auto& sd = RunLog(solver.GetRunState(), feed->endpoint_id_);
     ASSERT_FALSE(sd.electrical_power_.empty());
     const size_t k = sd.electrical_power_.size() - 1;
     const double expected = feed->pump_->CalculatePower(sd.pressure_boundary_[k], sd.molar_flow_[k], c.bed_temperature);
@@ -488,65 +489,67 @@ namespace adsim {
   // ===========================================================================
 
   TEST(InletTemperatureProfile, FollowsLinearAndExponentialRampsWithoutExtrapolating) {
+    const State run;  // no partner log, no tank summary
     BoundaryStream s;
     s.SetDirection(BoundaryDirection::INLET);
     s.temperature_ = 300.0;
     // Constant (nullptr) -> temperature_.
-    EXPECT_EQ(s.InletTemperature(0.0), 300.0);
-    EXPECT_EQ(s.InletTemperature(1e4), 300.0);
+    EXPECT_EQ(s.InletTemperature(run, 0.0), 300.0);
+    EXPECT_EQ(s.InletTemperature(run, 1e4), 300.0);
 
     s.temperature_profile_ = CreateInletTemperatureProfile(BoundaryValueType::LINEAR, 300.0, 100.0);
     // Switching the type changes nothing until the values are edited.
-    EXPECT_EQ(s.InletTemperature(50.0), 300.0);
+    EXPECT_EQ(s.InletTemperature(run, 50.0), 300.0);
     static_cast<LinearBoundaryValue*>(s.temperature_profile_.get())->end_value_ = 400.0;
-    EXPECT_DOUBLE_EQ(s.InletTemperature(0.0), 300.0);
-    EXPECT_DOUBLE_EQ(s.InletTemperature(25.0), 325.0);
-    EXPECT_DOUBLE_EQ(s.InletTemperature(50.0), 350.0);
-    EXPECT_DOUBLE_EQ(s.InletTemperature(100.0), 400.0);
+    EXPECT_DOUBLE_EQ(s.InletTemperature(run, 0.0), 300.0);
+    EXPECT_DOUBLE_EQ(s.InletTemperature(run, 25.0), 325.0);
+    EXPECT_DOUBLE_EQ(s.InletTemperature(run, 50.0), 350.0);
+    EXPECT_DOUBLE_EQ(s.InletTemperature(run, 100.0), 400.0);
     // Held after the ramp, clamped before it (no extrapolation; cf. bug E-05).
-    EXPECT_DOUBLE_EQ(s.InletTemperature(250.0), 400.0);
-    EXPECT_DOUBLE_EQ(s.InletTemperature(1e6), 400.0);
-    EXPECT_DOUBLE_EQ(s.InletTemperature(-5.0), 300.0);
+    EXPECT_DOUBLE_EQ(s.InletTemperature(run, 250.0), 400.0);
+    EXPECT_DOUBLE_EQ(s.InletTemperature(run, 1e6), 400.0);
+    EXPECT_DOUBLE_EQ(s.InletTemperature(run, -5.0), 300.0);
     // The temperature_ leaf is not what a ramp uses.
     s.temperature_ = 123.0;
-    EXPECT_DOUBLE_EQ(s.InletTemperature(50.0), 350.0);
+    EXPECT_DOUBLE_EQ(s.InletTemperature(run, 50.0), 350.0);
 
     auto exp_profile = CreateInletTemperatureProfile(BoundaryValueType::EXPONENTIAL, 300.0, 60.0);
     static_cast<ExponentialBoundaryValue*>(exp_profile.get())->end_value_ = 400.0;
     s.temperature_profile_ = std::move(exp_profile);
-    EXPECT_DOUBLE_EQ(s.InletTemperature(0.0), 300.0);
-    EXPECT_NEAR(s.InletTemperature(60.0), 399.0, 1e-9);           // 99 % at the ramp time
-    EXPECT_NEAR(s.InletTemperature(30.0), 300.0 + 90.0, 1e-9);    // 1 - 100^-0.5 = 0.9
-    EXPECT_LT(s.InletTemperature(1e3), 400.0 + 1e-9);             // saturates, never overshoots
-    EXPECT_GT(s.InletTemperature(1e3), 399.999);
+    EXPECT_DOUBLE_EQ(s.InletTemperature(run, 0.0), 300.0);
+    EXPECT_NEAR(s.InletTemperature(run, 60.0), 399.0, 1e-9);           // 99 % at the ramp time
+    EXPECT_NEAR(s.InletTemperature(run, 30.0), 300.0 + 90.0, 1e-9);    // 1 - 100^-0.5 = 0.9
+    EXPECT_LT(s.InletTemperature(run, 1e3), 400.0 + 1e-9);             // saturates, never overshoots
+    EXPECT_GT(s.InletTemperature(run, 1e3), 399.999);
 
     // A ConstantBoundaryValue profile means "constant temperature_".
     s.temperature_ = 310.0;
     s.temperature_profile_ = std::make_unique<ConstantBoundaryValue>(999.0);
-    EXPECT_EQ(s.InletTemperature(10.0), 310.0);
+    EXPECT_EQ(s.InletTemperature(run, 10.0), 310.0);
     EXPECT_EQ(CreateInletTemperatureProfile(BoundaryValueType::CONSTANT, 310.0, 5.0), nullptr);
   }
 
   TEST(InletTemperatureProfile, BufferTankAndIsothermalKeepPrecedence) {
+    State run;  // holds the tank source's summary
     BoundaryStream s;
     s.SetDirection(BoundaryDirection::INLET);
     s.temperature_ = 300.0;
     s.temperature_profile_ = CreateInletTemperatureProfile(BoundaryValueType::LINEAR, 300.0, 100.0);
     static_cast<LinearBoundaryValue*>(s.temperature_profile_.get())->end_value_ = 400.0;
 
-    CycleEndpointSummary summary;
+    CycleEndpointSummary& summary = run.Endpoint(77).summary;
     summary.is_valid = false;
     summary.avg_temperature = 280.0;
     s.buffer_tank_.Activate("Src", "Stream 1");
-    s.buffer_tank_.summary_ = &summary;
+    s.buffer_tank_.source_endpoint_id_ = 77;
     // Tank not ready: the profile is the first-cycle assumption.
-    EXPECT_DOUBLE_EQ(s.InletTemperature(50.0), 350.0);
+    EXPECT_DOUBLE_EQ(s.InletTemperature(run, 50.0), 350.0);
     // Tank ready: its temperature wins over the profile, as before.
     summary.is_valid = true;
-    EXPECT_DOUBLE_EQ(s.InletTemperature(50.0), 280.0);
+    EXPECT_DOUBLE_EQ(s.InletTemperature(run, 50.0), 280.0);
     // Isothermal run: every stream-side gas is at T_iso.
     s.isothermal_temperature_ = 305.0;
-    EXPECT_DOUBLE_EQ(s.InletTemperature(50.0), 305.0);
+    EXPECT_DOUBLE_EQ(s.InletTemperature(run, 50.0), 305.0);
     EXPECT_DOUBLE_EQ(s.AssumedInletTemperature(50.0), 305.0);
 
     // Same rules on a pressure-boundary inlet.
@@ -555,11 +558,11 @@ namespace adsim {
     pbc.temperature_ = 300.0;
     pbc.temperature_profile_ = CreateInletTemperatureProfile(BoundaryValueType::LINEAR, 300.0, 10.0);
     static_cast<LinearBoundaryValue*>(pbc.temperature_profile_.get())->end_value_ = 350.0;
-    EXPECT_DOUBLE_EQ(pbc.InletTemperature(5.0), 325.0);
-    EXPECT_DOUBLE_EQ(pbc.InletTemperature(50.0), 350.0);
+    EXPECT_DOUBLE_EQ(pbc.InletTemperature(run, 5.0), 325.0);
+    EXPECT_DOUBLE_EQ(pbc.InletTemperature(run, 50.0), 350.0);
     pbc.buffer_tank_.Activate("Src", "Stream 1");
-    pbc.buffer_tank_.summary_ = &summary;
-    EXPECT_DOUBLE_EQ(pbc.InletTemperature(5.0), 280.0);
+    pbc.buffer_tank_.source_endpoint_id_ = 77;
+    EXPECT_DOUBLE_EQ(pbc.InletTemperature(run, 5.0), 280.0);
   }
 
   // In a run, the logged inlet stream temperature follows the ramp at several
@@ -581,7 +584,7 @@ namespace adsim {
     CoupledSolver solver{data};
     ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0);
 
-    const auto& sd = feed->stream_data_;
+    const auto& sd = RunLog(solver.GetRunState(), feed->endpoint_id_);
     ASSERT_GT(sd.time_series_.size(), 10u);
     // The stream log holds one point per accepted step and is read back by
     // linear interpolation, so the ramp's kink at t = 40 is rounded off by up

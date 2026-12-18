@@ -13,24 +13,29 @@
 #include "adsim/math/constants.h"
 #include "adsim/math/general_functions.h"
 #include "adsim/equations/equation.h"
+#include "adsim/solver/state.h"
 
 
 namespace adsim {
 
+  State& StateOf(const Equations& state) { return state.Run(); }
+
   void IBoundaryStream::Log(const Equations& state, double time, BoundaryLocation location) {
-    stream_data_.Log(Sample(state, time, location), time);
+    const EndpointSample sample = Sample(state, time, location);
+    state.Run().Endpoint(endpoint_id_).history.Log(sample, time);
   }
 
   void IBoundaryStream::Log(const Equations& state, double time, BoundaryLocation location, const NodeMixing* mix) {
-    stream_data_.Log(Sample(state, time, location, mix), time);
+    const EndpointSample sample = Sample(state, time, location, mix);
+    state.Run().Endpoint(endpoint_id_).history.Log(sample, time);
   }
 
-  bool IBoundaryStream::BackflowComposition(double time, const std::vector<std::string>& components,
+  bool IBoundaryStream::BackflowComposition(const State& run, double time, const std::vector<std::string>& components,
                                             std::unordered_map<std::string, double>& y) const {
     y.clear();
     double sum = 0.0;
     for (const auto& c : components) {
-      double yc = InletMoleFraction(time, c);
+      double yc = InletMoleFraction(run, time, c);
       if (!std::isfinite(yc) || yc < 0.0) yc = 0.0;
       y[c] = yc;
       sum += yc;
@@ -60,7 +65,12 @@ namespace adsim {
     const double boundary_temperature = 0.5 * (T[i] + T[i + d]);
     const double boundary_pressure = 0.5 * (P[i] + P[i + d]);
 
-    stream_data_.location_ = location;
+    const State& run = state.Run();
+    {
+      StreamData& history = state.Run().Endpoint(endpoint_id_).history;
+      history.location_ = location;
+      history.from_valve_ = GetType() == BoundaryStreamType::VALVE;
+    }
     double molar_flow = GetMolarFlow(state, time, location);
     double enthalpy_flow = GetEnthalpyFlow(state, time, location);
     constexpr double kTinyFlow = 1e-12;
@@ -71,7 +81,7 @@ namespace adsim {
     if (std::abs(molar_flow) > kTinyFlow) {
       temperature = enthalpy_flow / molar_flow;
     } else if (direction_ == BoundaryDirection::INLET) {
-      temperature = InletTemperature(time);
+      temperature = InletTemperature(run, time);
     }
 
     std::unordered_map<std::string, double> component_molar_flow{};
@@ -90,7 +100,7 @@ namespace adsim {
       std::vector<std::string> components;
       components.reserve(component_mole_fractions.size());
       for (const auto& [component, yi] : component_mole_fractions) { (void)yi; components.push_back(component); }
-      own_backflow = BackflowComposition(time, components, y_back);
+      own_backflow = BackflowComposition(run, time, components, y_back);
     }
 
     for (const auto& [component, yi] : component_mole_fractions) {
@@ -114,9 +124,9 @@ namespace adsim {
       // replay, so a connection's inlet gas does not change with the KPI basis.
       double y = 0.0;
       if (direction_ == BoundaryDirection::INLET && !leaving) {
-        y = std::abs(molar_flow) > kTinyFlow ? n_i / molar_flow : InletMoleFraction(time, component);
+        y = std::abs(molar_flow) > kTinyFlow ? n_i / molar_flow : InletMoleFraction(run, time, component);
       } else if (direction_ == BoundaryDirection::INLET) {
-        y = InletMoleFraction(time, component);  // the logged series of a back-flowing inlet, as before
+        y = InletMoleFraction(run, time, component);  // the logged series of a back-flowing inlet, as before
       } else {
         y = 0.5 * (yi.var[i] + yi.var[i + d]);
       }
@@ -143,7 +153,7 @@ namespace adsim {
     }
 
     EndpointSample sample;
-    sample.power = GetPower(boundary_pressure, molar_flow, time);
+    sample.power = GetPower(run, boundary_pressure, molar_flow, time);
     sample.molar_flow = molar_flow;
     sample.enthalpy_flow = enthalpy_flow;
     sample.temperature = temperature;
@@ -210,7 +220,7 @@ namespace adsim {
 
   double IBoundaryStream::GetComponentMolarFlow(const Equations& state, double time, BoundaryLocation loc, const std::string& component) {
     const double n = GetMolarFlow(state, time, loc);
-    if (direction_ == BoundaryDirection::INLET) return n * InletMoleFraction(time, component);
+    if (direction_ == BoundaryDirection::INLET) return n * InletMoleFraction(state.Run(), time, component);
     return n * BedEndFaceMoleFraction(state, loc, component);
   }
 
@@ -222,7 +232,6 @@ namespace adsim {
 
   ValveBoundaryStream::ValveBoundaryStream() {
     boundary_value_ = std::make_unique<ConstantBoundaryValue>(constants::kStandardAtmosphere);
-    stream_data_.from_valve_ = true;
   }
 
   // void ValveBoundaryStream::Initialise(double step_time) {}
@@ -237,8 +246,7 @@ namespace adsim {
     }
 
     double Pstart = 0.5 * (P[i] + P[i + d]);
-    boundary_value_->InitialiseStartValue(Pstart);
-    boundary_value_->InitialiseStepTime(step_time);
+    state.Run().step_values[endpoint_id_] = RampStart{Pstart, step_time};
     direction_ = dir;
     step_time_cached_ = step_time;
   }
@@ -299,14 +307,14 @@ namespace adsim {
       if (direction_ == BoundaryDirection::INLET) {
         // Upstream gas is the buffer tank's once it is ready (the tank's
         // pressure is still the user-specified upstream boundary value).
-        const double P_up = boundary_value_->GetValue(time);
-        double mol_flow = flow(P_up, P_boundary, InletTemperature(time), check) * opening;
+        const double P_up = boundary_value_->GetValue(time, state.Run().Ramp(endpoint_id_));
+        double mol_flow = flow(P_up, P_boundary, InletTemperature(state.Run(), time), check) * opening;
         if (loc == BoundaryLocation::TOP)
           return -mol_flow;
         else
           return mol_flow;
       } else { // Outlet
-        double mol_flow = flow(P_boundary, boundary_value_->GetValue(time), T_boundary, check) * opening;
+        double mol_flow = flow(P_boundary, boundary_value_->GetValue(time, state.Run().Ramp(endpoint_id_)), T_boundary, check) * opening;
         if (loc == BoundaryLocation::TOP)
           return mol_flow;
         else
@@ -317,15 +325,15 @@ namespace adsim {
     if (!connection_.IsConnected()) {
       return get_molar_flow();
     } else { // Connected, get flow rate from another stream
-      assert(connection_.stream_ != nullptr);
+      const StreamData* partner = connection_.PartnerHistory(state.Run());
 
-      if (connection_.stream_->molar_flow_.size() <= 0) { 
+      if (!partner || partner->molar_flow_.empty()) { 
         return get_molar_flow(); // If no data, use the user specified assumption for first cycle
       }
 
       // The partner's side of the valve, read where this side is read.
-      const double P_partner = at_end_cell ? connection_.stream_->GetEndCellPressure(time)
-                                           : connection_.stream_->GetPressure(time);
+      const double P_partner = at_end_cell ? partner->GetEndCellPressure(time)
+                                           : partner->GetPressure(time);
       if (direction_ == BoundaryDirection::INLET) {
         double mol_flow = flow(P_partner, P_boundary, AssumedInletTemperature(time), false) * opening;
         if (loc == BoundaryLocation::TOP)
@@ -388,7 +396,7 @@ namespace adsim {
                         double time, BoundaryLocation loc) {
       if (!pump || !pump->RealGas()) return;
       if (dir == BoundaryDirection::INLET)
-        state.SetPumpSuction(*pump, [&](const std::string& c) { return stream.InletMoleFraction(time, c); });
+        state.SetPumpSuction(*pump, [&](const std::string& c) { return stream.InletMoleFraction(state.Run(), time, c); });
       else
         state.SetPumpSuction(*pump, [&](const std::string& c) { return BedEndFaceMoleFraction(state, loc, c); });
     }
@@ -430,16 +438,16 @@ namespace adsim {
       // Constant inlet flow rate: source's last-cycle total moles, scaled by
       // pct and spread over the consumer step's duration. Falls back to the
       // user-specified first-cycle assumption until the source has run.
-      if (buffer_tank_.IsReady()) {
-        mol_flow = buffer_tank_.GetMolarFlow(step_time_cached_);
+      if (buffer_tank_.IsReady(state.Run())) {
+        mol_flow = buffer_tank_.GetMolarFlow(state.Run(), step_time_cached_);
       } else {
         mol_flow = boundary_flow_->GetMolarFlow(state, time, loc);
       }
     } else if (!connection_.IsConnected()) {
       mol_flow = boundary_flow_->GetMolarFlow(state, time, loc);
     } else {
-      assert(connection_.stream_ != nullptr);
-      if (connection_.stream_->molar_flow_.size() > 0) {
+      const StreamData* partner = connection_.PartnerHistory(state.Run());
+      if (partner && !partner->molar_flow_.empty()) {
         // What leaves the connected stream's bed enters this one, and what
         // flowed back into it is drawn out of this one, so the connection
         // conserves moles. The sign must be kept: taking the magnitude (as
@@ -449,7 +457,7 @@ namespace adsim {
         // A partner valve stream sets its flow from the pressure difference,
         // both ways (StreamData::from_valve_), so its flow is replayed as it
         // is in both directions too.
-        double into_this_bed = connection_.stream_->GetOutflow(time);
+        double into_this_bed = partner->GetOutflow(time);
         // The opt-in replay options, which give up that balance on request
         // (the partner's run is not changed):
         //  - forward only: the replay flows only in this stream's own
@@ -482,7 +490,7 @@ namespace adsim {
   }
 
   double BoundaryStream::BedInletTemperature(const Equations& state, double time, BoundaryLocation loc) {
-    const double inlet_temperature = InletTemperature(time);
+    const double inlet_temperature = InletTemperature(state.Run(), time);
     // No compression heating without a pump, or in an isothermal run.
     if (!pump_->use_pump_ || isothermal_temperature_) return inlet_temperature;
     // The compressor discharges at the bed-end pressure; its outlet temperature
@@ -490,7 +498,7 @@ namespace adsim {
     return pump_->CalculateOutletTemperature(BedEndValue(state.pressure.var, loc), inlet_temperature);
   }
 
-  double BoundaryStream::GetPower(double pressure, double molar_flow, double time) {
+  double BoundaryStream::GetPower(const State& /*run*/, double pressure, double molar_flow, double time) {
     // Suction side is the user-specified inlet gas (as before; isothermal runs
     // use the isothermal temperature, see AssumedInletTemperature).
     return pump_->CalculatePower(pressure, molar_flow, AssumedInletTemperature(time));
@@ -527,17 +535,14 @@ namespace adsim {
                                       BoundaryDirection dir) {
     direction_ = dir;
     step_time_cached_ = step_time;
-    if (setpoint_) {
-      // A setpoint ramp starts at the bed-end pressure, as a valve stream's
-      // pressure profile does.
-      setpoint_->InitialiseStartValue(BedEndValue(state.pressure.var, location));
-      setpoint_->InitialiseStepTime(step_time);
-    }
+    // A setpoint ramp starts at the bed-end pressure, as a valve stream's
+    // pressure profile does (State::step_values).
+    if (setpoint_) state.Run().step_values[endpoint_id_] = RampStart{BedEndValue(state.pressure.var, location), step_time};
   }
 
-  double PumpBoundaryStream::SetpointWeight(double P, double time) const {
+  double PumpBoundaryStream::SetpointWeight(const State& run, double P, double time) const {
     if (!use_setpoint_ || !setpoint_) return 1.0;
-    return PumpSetpointWeight(P, setpoint_->GetValue(time), proportional_band_,
+    return PumpSetpointWeight(P, setpoint_->GetValue(time, run.Ramp(endpoint_id_)), proportional_band_,
                               direction_ == BoundaryDirection::OUTLET);
   }
 
@@ -564,7 +569,7 @@ namespace adsim {
       if (direction_ == BoundaryDirection::INLET) { // Compressor
         // Suction-side temperature: the buffer tank's once it is ready, the
         // same value GetEnthalpyFlow compresses from.
-        double mol_flow = pump_->CalculateMolarFlow(P_boundary, power_->CalculatePower(PumpPowerModelParams{P_boundary}), InletTemperature(time));
+        double mol_flow = pump_->CalculateMolarFlow(P_boundary, power_->CalculatePower(PumpPowerModelParams{P_boundary}), InletTemperature(state.Run(), time));
         if (loc == BoundaryLocation::TOP)
           return -mol_flow;
         else
@@ -587,15 +592,15 @@ namespace adsim {
     };
 
     // The control valve of a pressure setpoint throttles every branch below.
-    const double w = SetpointWeight(P_boundary, time);
+    const double w = SetpointWeight(state.Run(), P_boundary, time);
     if (!(w > 0.0)) return 0.0;
 
     if (!connection_.IsConnected()) {
       return w * get_molar_flow();
     } else { // Connected, get flow rate from another stream
-      assert(connection_.stream_ != nullptr);
+      const StreamData* partner = connection_.PartnerHistory(state.Run());
 
-      if (connection_.stream_->molar_flow_.size() <= 0) { 
+      if (!partner || partner->molar_flow_.empty()) { 
         return w * get_molar_flow(); // If no data, use the user specified assumption for first cycle
       }
 
@@ -603,13 +608,13 @@ namespace adsim {
       // pressure for this evaluation only. It is passed as an argument rather
       // than assigned to the ExpressionParam, which would overwrite the user's
       // expression string (and the saved deck) on every residual evaluation.
-      const double P_connected = connection_.stream_->GetPressure(time);
+      const double P_connected = partner->GetPressure(time);
 
       if (direction_ == BoundaryDirection::INLET) {
         if (auto* comp = dynamic_cast<Compressor*>(pump_.get())){
           // Suction side of the compressor is the connected stream, so use its
           // temperature (the same one GetEnthalpyFlow uses for this case).
-          const double T_connected = isothermal_temperature_ ? *isothermal_temperature_ : connection_.stream_->GetTemperature(time);
+          const double T_connected = isothermal_temperature_ ? *isothermal_temperature_ : partner->GetTemperature(time);
           double mol_flow = w * comp->CalculateMolarFlow(P_boundary, power_->CalculatePower(PumpPowerModelParams{P_boundary}), T_connected, P_connected);
           if (loc == BoundaryLocation::TOP)
             return -mol_flow;
@@ -712,15 +717,16 @@ namespace adsim {
   }
 
   double PumpBoundaryStream::BedInletTemperature(const Equations& state, double time, BoundaryLocation loc) {
-    const double inlet_temperature = InletTemperature(time);
+    const double inlet_temperature = InletTemperature(state.Run(), time);
     // No compression heating without a pump, or in an isothermal run.
     if (!pump_->use_pump_ || isothermal_temperature_) return inlet_temperature;
     const double outlet_pressure = BedEndValue(state.pressure.var, loc);
     // When connected (with logged data) the suction pressure is the connected
     // stream's pressure, consistent with GetMolarFlow.
-    if (connection_.IsConnected() && connection_.stream_->molar_flow_.size() > 0) {
+    const StreamData* partner = connection_.PartnerHistory(state.Run());
+    if (connection_.IsConnected() && partner && !partner->molar_flow_.empty()) {
       if (auto* comp = dynamic_cast<Compressor*>(pump_.get())) {
-        return comp->CalculateOutletTemperature(outlet_pressure, inlet_temperature, connection_.stream_->GetPressure(time));
+        return comp->CalculateOutletTemperature(outlet_pressure, inlet_temperature, partner->GetPressure(time));
       }
     }
     return pump_->CalculateOutletTemperature(outlet_pressure, inlet_temperature);
@@ -731,22 +737,23 @@ namespace adsim {
     return std::max(SpeedLimitedFlow(q_power, speed_), 0.0);
   }
 
-  double PumpBoundaryStream::VacuumDischargePressure(const VacuumPump& vp, double time) const {
-    if (connection_.IsConnected() && connection_.stream_ != nullptr && connection_.stream_->molar_flow_.size() > 0)
-      return connection_.stream_->GetPressure(time);
+  double PumpBoundaryStream::VacuumDischargePressure(const State& run, const VacuumPump& vp, double time) const {
+    const StreamData* partner = connection_.PartnerHistory(run);
+    if (connection_.IsConnected() && partner && !partner->molar_flow_.empty())
+      return partner->GetPressure(time);
     return vp.discharge_pressure_;
   }
 
-  double PumpBoundaryStream::GetPower(double pressure, double molar_flow, double time) {
+  double PumpBoundaryStream::GetPower(const State& run, double pressure, double molar_flow, double time) {
     // The control valve of a pressure setpoint throttles the flow; the pump
     // then moves that share of its gas at the same pressures and efficiency,
     // so its power falls in proportion. (The pump's suction is taken at the
     // bed-end pressure: the pressure drop over the control valve is not
     // charged to the pump.)
-    return SetpointWeight(pressure, time) * UnthrottledPower(pressure, molar_flow, time);
+    return SetpointWeight(run, pressure, time) * UnthrottledPower(run, pressure, molar_flow, time);
   }
 
-  double PumpBoundaryStream::UnthrottledPower(double pressure, double /*molar_flow*/, double time) const {
+  double PumpBoundaryStream::UnthrottledPower(const State& run, double pressure, double /*molar_flow*/, double time) const {
     const double power = power_->CalculatePower(PumpPowerModelParams{pressure});
     // A speed-limited vacuum pump moves less gas than its power would drive;
     // the shaft power scales with the suction volume flow at the same
@@ -756,7 +763,7 @@ namespace adsim {
     // speed.
     const auto* vp = dynamic_cast<const VacuumPump*>(pump_.get());
     if (!(speed_ > 0.0) || direction_ != BoundaryDirection::OUTLET || !vp) return power;
-    const double q_power = vp->SuctionVolumetricFlow(pressure, power, VacuumDischargePressure(*vp, time));
+    const double q_power = vp->SuctionVolumetricFlow(pressure, power, VacuumDischargePressure(run, *vp, time));
     if (!(q_power > 0.0)) return power;
     return power * std::max(SpeedLimitedFlow(q_power, speed_), 0.0) / q_power;
   }

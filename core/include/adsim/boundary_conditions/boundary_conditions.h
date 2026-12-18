@@ -60,7 +60,8 @@ namespace adsim {
 		virtual bool PerformChecks(std::string& error_msg, const Fluid& fluid) = 0;
 		virtual void Apply(Equations& state, double time) = 0;
     virtual void Log(const Equations& state, double time) = 0;
-		virtual void ClearLog() = 0;
+		// Clears this boundary's endpoint logs in the run's State.
+		virtual void ClearLog(State& run) = 0;
 		virtual BoundaryType GetType() = 0;
 		virtual void EvaluateExpressions(const EvalContext& ctx) {}
 
@@ -89,7 +90,7 @@ namespace adsim {
 		// The values Log records at `time` (seconds since the step start),
 		// without recording them.
 		EndpointSample Sample(const Equations& state, double time) const;
-		void ClearLog() override;
+		void ClearLog(State& run) override;
 		BoundaryType GetType() override { return BoundaryType::PRESSURE; }
 
 		// Stream-side inlet temperature / mole fraction (buffer tank, connected
@@ -102,12 +103,13 @@ namespace adsim {
 			if (isothermal_temperature_) return *isothermal_temperature_;
 			return EvaluateInletTemperatureProfile(temperature_, temperature_profile_.get(), time);
 		}
-		double InletTemperature(double time) const {
+		// `run` holds the partner's log and the tank's summary.
+		double InletTemperature(const State& run, double time) const {
 			if (isothermal_temperature_) return *isothermal_temperature_;
-			return SelectInletTemperature(buffer_tank_, connection_, AssumedInletTemperature(time), time);
+			return SelectInletTemperature(run, buffer_tank_, connection_, AssumedInletTemperature(time), time);
 		}
-		double InletMoleFraction(double time, const std::string& component) const {
-			return SelectInletMoleFraction(buffer_tank_, connection_, mole_fraction_, component, time);
+		double InletMoleFraction(const State& run, double time, const std::string& component) const {
+			return SelectInletMoleFraction(run, buffer_tank_, connection_, mole_fraction_, component, time);
 		}
 
 		void EvaluateExpressions(const EvalContext& ctx) override {
@@ -129,9 +131,12 @@ namespace adsim {
 		std::optional<double> isothermal_temperature_{};
 		ExpressionMap mole_fraction_{};
 		std::unique_ptr<IBoundaryValue> pressure_;
-    StreamData stream_data_{};
     Connection connection_{};
     std::unique_ptr<IPump> pump_{};
+    // The cycle summary as the deck file holds it (see
+    // IBoundaryStream::cycle_summary_): loaded and saved as it is, never read
+    // by a run. The run's log and summary of this endpoint are in its State
+    // (State::endpoints[endpoint_id_]).
     CycleEndpointSummary cycle_summary_{};
     BufferTankSource buffer_tank_{};
     double step_time_cached_ = 0.0;
@@ -174,7 +179,7 @@ namespace adsim {
 		void Apply(Equations& state, double time) override;
     bool PerformChecks(std::string& error_msg, const Fluid& fluid) override;
 		void Log(const Equations& state, double time) override;
-		void ClearLog() override;
+		void ClearLog(State& run) override;
 		BoundaryType GetType() override { return BoundaryType::FLOW; }
 		void EvaluateExpressions(const EvalContext& ctx) override {
 			for (auto& s : streams_) if (s) s->EvaluateExpressions(ctx);
@@ -226,7 +231,7 @@ namespace adsim {
 		void Apply(Equations& state, double time) override;
     bool PerformChecks(std::string& error_msg, const Fluid& fluid) override;
 		void Log(const Equations& state, double time) override;
-		void ClearLog() override;
+		void ClearLog(State& run) override;
 		BoundaryType GetType() override { return BoundaryType::CLOSED; }
 		
 	private:

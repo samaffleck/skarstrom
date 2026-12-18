@@ -5,6 +5,7 @@
  * Licensed under the terms in the LICENSE file at the repository root.
  */
 #include "../pch.h"
+#include "adsim/solver/state.h"
 #include "adsim/objects/porous_media.h"
 #include "adsim/objects/fluid.h"
 #include "adsim/objects/reactor.h"
@@ -40,46 +41,34 @@ namespace adsim {
 
 	// ---- degradation activities ------------------------------------------------
 
-	void AdsorptionSource::RefreshHasActivity() {
-		has_activity_ = false;
-		for (const auto& [t, a] : activity_)
-			if (a != 1.0) has_activity_ = true;
-		for (const auto& [t, v] : activity_cells_)
-			if (!v.empty()) has_activity_ = true;
-	}
-
 	void AdsorptionSource::SetUniformActivity(std::map<std::string, double> activity) {
 		activity_ = std::move(activity);
-		RefreshHasActivity();
+		has_uniform_activity_ = false;
+		for (const auto& [t, a] : activity_)
+			if (a != 1.0) has_uniform_activity_ = true;
 	}
 
-	void AdsorptionSource::SetCellActivity(const std::string& target, std::vector<double> values) {
-		activity_cells_[target] = std::move(values);
-		RefreshHasActivity();
+	bool AdsorptionSource::HasActivity(const State& run, AdsorbentID id) const {
+		return has_uniform_activity_ || run.HasCellActivity(id);
 	}
 
-	void AdsorptionSource::ClearCellActivity() {
-		activity_cells_.clear();
-		RefreshHasActivity();
-	}
-
-	double AdsorptionSource::Activity(const std::string& target, int cell) const {
-		if (auto it = activity_cells_.find(target); it != activity_cells_.end() && !it->second.empty()) {
-			if (cell >= 0 && static_cast<size_t>(cell) < it->second.size()) return it->second[cell];
+	double AdsorptionSource::Activity(const State& run, AdsorbentID id, const std::string& target, int cell) const {
+		if (const std::vector<double>* cells = run.CellActivity(id, target)) {
+			if (cell >= 0 && static_cast<size_t>(cell) < cells->size()) return (*cells)[cell];
 		}
 		auto it = activity_.find(target);
 		return it == activity_.end() ? 1.0 : it->second;
 	}
 
-	double AdsorptionSource::CapacityFactor(const std::string& component, int cell) const {
-		return Activity(kDegradationAllComponents, cell) * Activity(component, cell);
+	double AdsorptionSource::CapacityFactor(const State& run, AdsorbentID id, const std::string& component, int cell) const {
+		return Activity(run, id, kDegradationAllComponents, cell) * Activity(run, id, component, cell);
 	}
 
-	void AdsorptionSource::ScaleByActivity(const std::string& component, int start_index, int end_index,
-	                                       std::vector<double>& q) const {
-		if (!has_activity_) return;
+	void AdsorptionSource::ScaleByActivity(const State& run, AdsorbentID id, const std::string& component,
+	                                       int start_index, int end_index, std::vector<double>& q) const {
+		if (!HasActivity(run, id)) return;
 		const int last = std::min<int>(end_index, static_cast<int>(q.size()) - 1);
-		for (int c = std::max(start_index, 0); c <= last; ++c) q[c] *= CapacityFactor(component, c);
+		for (int c = std::max(start_index, 0); c <= last; ++c) q[c] *= CapacityFactor(run, id, component, c);
 	}
 
 	void AdsorptionSource::Initialise(const Fluid& fluid) {
@@ -348,7 +337,7 @@ namespace adsim {
       const FugacityBasisScope basis(*this, state, start_index, end_index);
       isotherm->Update(params);
     }
-    ScaleByActivity(component, start_index, end_index, state.eq_ads_concentration.at(ads_id).at(component).var);
+    ScaleByActivity(state.Run(), ads_id, component, start_index, end_index, state.eq_ads_concentration.at(ads_id).at(component).var);
 	}
 
   void AdsorptionSource::UpdateIsothermAll(Equations& state, AdsorbentID ads_id, const std::vector<std::string>& components, int start_index, int end_index, const UserVariableRegistry* registry) {
@@ -384,9 +373,10 @@ namespace adsim {
     }
     // Degradation: the capacity factor of each component, after the
     // isotherm (and after the hysteresis branch choice above).
-    if (has_activity_) {
+    if (HasActivity(state.Run(), ads_id)) {
       auto& q_eq = state.eq_ads_concentration.at(ads_id);
-      for (const auto& component : components) ScaleByActivity(component, start_index, end_index, q_eq.at(component).var);
+      for (const auto& component : components)
+        ScaleByActivity(state.Run(), ads_id, component, start_index, end_index, q_eq.at(component).var);
     }
   }
 
@@ -413,19 +403,22 @@ namespace adsim {
       iast_y_of_[i] = &state.mole_fraction.at(comp).var;
       iast_q_of_[i] = &q_map.at(comp).var;
     }
-    if (iast_psi_.size() != P.size()) iast_psi_.assign(P.size(), 0.0);
+    const State& run = state.Run();
+    const bool has_activity = HasActivity(run, ads_id);
+    std::vector<double>& iast_psi = state.Run().iast_psi[ads_id];
+    if (iast_psi.size() != P.size()) iast_psi.assign(P.size(), 0.0);
 
     for (int c = start_index; c <= end_index; ++c) {
       for (int i = 0; i < n; ++i) {
         iast_pure_[i] = PreparePureIsotherm(iast_refs_[i], T[c], liquid);
         // Degradation scales each pure isotherm (loading and spreading
         // pressure) before the solve.
-        if (has_activity_) iast_pure_[i].scale = CapacityFactor(components[i], c);
+        if (has_activity) iast_pure_[i].scale = CapacityFactor(run, ads_id, components[i], c);
         iast_y_[i] = (*iast_y_of_[i])[c];
       }
       const IastResult r = SolveIast(iast_pure_.data(), n, P[c], iast_y_.data(), iast_q_.data(),
-                                     iast_scratch_, iast_psi_[c]);
-      iast_psi_[c] = r.converged ? r.psi : 0.0;
+                                     iast_scratch_, iast_psi[c]);
+      iast_psi[c] = r.converged ? r.psi : 0.0;
       for (int i = 0; i < n; ++i) (*iast_q_of_[i])[c] = iast_q_[i];
     }
   }

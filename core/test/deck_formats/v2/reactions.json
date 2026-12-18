@@ -1,0 +1,917 @@
+{
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v2.json",
+  "format": "skarstrom-deck",
+  "format_version": 2,
+  "info": {
+    "title": "",
+    "description": "",
+    "author": ""
+  },
+  "variables": [
+    {
+      "name": "k_ref",
+      "category": "inverse_time",
+      "value": "0"
+    },
+    {
+      "name": "k_half",
+      "category": "inverse_time",
+      "value": "k_ref / 2"
+    }
+  ],
+  "fluid": {
+    "components": ["Methane", "Water", "CarbonMonoxide", "Hydrogen", "CarbonDioxide", "Oxygen"],
+    "adsorbed_heat_capacity_mode": "constant",
+    "heat_of_adsorption_convention": "isosteric",
+    "gas_heat_capacity_mode": "ideal_gas",
+    "viscosity_mode": "polynomial",
+    "viscosity": "1.8e-05",
+    "phase": "gas",
+    "equation_of_state": "ideal_gas",
+    "binary_interaction": {
+      "Methane": {
+        "Water": "0",
+        "CarbonMonoxide": "0",
+        "Hydrogen": "0",
+        "CarbonDioxide": "0",
+        "Oxygen": "0"
+      },
+      "Water": {
+        "CarbonMonoxide": "0",
+        "Hydrogen": "0",
+        "CarbonDioxide": "0",
+        "Oxygen": "0"
+      },
+      "CarbonMonoxide": {
+        "Hydrogen": "0",
+        "CarbonDioxide": "0",
+        "Oxygen": "0"
+      },
+      "Hydrogen": {
+        "CarbonDioxide": "0",
+        "Oxygen": "0"
+      },
+      "CarbonDioxide": {
+        "Oxygen": "0"
+      }
+    },
+    "liquid_reference_temperature": "298.15",
+    "liquid_reference_pressure": "1e+05",
+    "liquid_molar_volume": "0",
+    "liquid_expansivity": "0",
+    "liquid_compressibility": "0",
+    "liquid_association_factor": "0",
+    "solute_molar_volume": {
+      "Methane": "0",
+      "Water": "0",
+      "CarbonMonoxide": "0",
+      "Hydrogen": "0",
+      "CarbonDioxide": "0",
+      "Oxygen": "0"
+    },
+    "solute_diffusivity": {
+      "Methane": "0",
+      "Water": "0",
+      "CarbonMonoxide": "0",
+      "Hydrogen": "0",
+      "CarbonDioxide": "0",
+      "Oxygen": "0"
+    },
+    "component_abstol": {
+      "Methane": "0",
+      "Water": "0",
+      "CarbonMonoxide": "0",
+      "Hydrogen": "0",
+      "CarbonDioxide": "0",
+      "Oxygen": "0"
+    },
+    "adsorbed_heat_capacity": {
+      "Methane": "35.69",
+      "Water": "33.59",
+      "CarbonMonoxide": "29.14",
+      "Hydrogen": "28.84",
+      "CarbonDioxide": "37.14",
+      "Oxygen": "29.38"
+    },
+    "gas_heat_capacity": {
+      "Methane": "35.69",
+      "Water": "33.59",
+      "CarbonMonoxide": "29.14",
+      "Hydrogen": "28.84",
+      "CarbonDioxide": "37.14",
+      "Oxygen": "29.38"
+    }
+  },
+  "condensation": {
+    "wall_film": {
+      "enabled": {
+        "Methane": false,
+        "Water": false,
+        "CarbonMonoxide": false,
+        "Hydrogen": false,
+        "CarbonDioxide": false,
+        "Oxygen": false
+      },
+      "rate_multiplier": "1",
+      "evaporation_holdup": "0.001"
+    },
+    "holdup": {
+      "enabled": {
+        "Methane": false,
+        "Water": false,
+        "CarbonMonoxide": false,
+        "Hydrogen": false,
+        "CarbonDioxide": false,
+        "Oxygen": false
+      },
+      "rate_multiplier": "1",
+      "evaporation_holdup": "0.001",
+      "max_holdup": "0"
+    }
+  },
+  "adsorbents": [
+    {
+      "id": 1,
+      "name": "Ni catalyst",
+      "solid_density": "1200",
+      "heat_capacity": "500",
+      "thermal_conductivity": "0.5",
+      "particle_void_fraction": "0.35",
+      "mixing_rule": "none",
+      "isotherm": {
+        "Methane": {
+          "kind": "inert"
+        },
+        "Water": {
+          "kind": "inert"
+        },
+        "CarbonMonoxide": {
+          "kind": "inert"
+        },
+        "Hydrogen": {
+          "kind": "inert"
+        },
+        "CarbonDioxide": {
+          "kind": "inert"
+        },
+        "Oxygen": {
+          "kind": "inert"
+        }
+      },
+      "kinetics": {
+        "Methane": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": false,
+              "micropore": false,
+              "lumped": true
+            },
+            "k": "0.5",
+            "activation_energy": "0"
+          }
+        },
+        "Water": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": false,
+              "micropore": false,
+              "lumped": true
+            },
+            "k": "0.5",
+            "activation_energy": "0"
+          }
+        },
+        "CarbonMonoxide": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": false,
+              "micropore": false,
+              "lumped": true
+            },
+            "k": "0.5",
+            "activation_energy": "0"
+          }
+        },
+        "Hydrogen": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": false,
+              "micropore": false,
+              "lumped": true
+            },
+            "k": "0.5",
+            "activation_energy": "0"
+          }
+        },
+        "CarbonDioxide": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": false,
+              "micropore": false,
+              "lumped": true
+            },
+            "k": "0.5",
+            "activation_energy": "0"
+          }
+        },
+        "Oxygen": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": false,
+              "micropore": false,
+              "lumped": true
+            },
+            "k": "0.5",
+            "activation_energy": "0"
+          }
+        }
+      },
+      "reactions": [
+        {
+          "id": 1,
+          "name": "power",
+          "effectiveness_mode": "constant",
+          "step_scope": "all",
+          "rate": {
+            "kind": "power_law",
+            "pre_exp_factor": "1",
+            "activation_energy": "0",
+            "order": {
+              "CarbonMonoxide": "0",
+              "Hydrogen": "0",
+              "Methane": "1",
+              "Water": "1"
+            }
+          },
+          "nu": {
+            "CarbonMonoxide": "1",
+            "Hydrogen": "3",
+            "Methane": "-1",
+            "Water": "-1"
+          },
+          "basis": "partial_pressure",
+          "heat_of_reaction": "0",
+          "heat_mode": "kirchhoff",
+          "heat_reference_temperature": "298.15",
+          "external_film": "none",
+          "effectiveness": "1"
+        },
+        {
+          "id": 2,
+          "name": "reversible",
+          "effectiveness_mode": "constant",
+          "step_scope": "all",
+          "rate": {
+            "kind": "reversible_power_law",
+            "pre_exp_factor": "1",
+            "activation_energy": "0",
+            "order": {
+              "CarbonDioxide": "0",
+              "CarbonMonoxide": "1",
+              "Hydrogen": "0",
+              "Water": "1"
+            },
+            "equilibrium_pre_exp_factor": "1",
+            "equilibrium_energy": "0"
+          },
+          "nu": {
+            "CarbonDioxide": "1",
+            "CarbonMonoxide": "-1",
+            "Hydrogen": "1",
+            "Water": "-1"
+          },
+          "basis": "concentration",
+          "heat_of_reaction": "0",
+          "heat_mode": "kirchhoff",
+          "heat_reference_temperature": "298.15",
+          "external_film": "none",
+          "effectiveness": "1"
+        },
+        {
+          "id": 3,
+          "name": "lhhw",
+          "effectiveness_mode": "thiele",
+          "key_component": "Methane",
+          "step_scope": "all",
+          "rate": {
+            "kind": "lhhw",
+            "reversible": true,
+            "pre_exp_factor": "1",
+            "activation_energy": "0",
+            "order": {
+              "CarbonMonoxide": "0",
+              "Hydrogen": "0",
+              "Methane": "1",
+              "Water": "1"
+            },
+            "equilibrium_pre_exp_factor": "1",
+            "equilibrium_energy": "0",
+            "denominator": [
+              {
+                "exponent": "1",
+                "adsorption": [
+                  {
+                    "pre_exp_factor": "1",
+                    "energy": "0",
+                    "exponent": {
+                      "CarbonDioxide": "0",
+                      "CarbonMonoxide": "0",
+                      "Hydrogen": "0",
+                      "Methane": "0",
+                      "Oxygen": "0",
+                      "Water": "0"
+                    }
+                  }
+                ]
+              },
+              {
+                "exponent": "1",
+                "adsorption": [
+                  {
+                    "pre_exp_factor": "1",
+                    "energy": "0",
+                    "exponent": {
+                      "CarbonDioxide": "0",
+                      "CarbonMonoxide": "0",
+                      "Hydrogen": "0",
+                      "Methane": "0",
+                      "Oxygen": "0",
+                      "Water": "0"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "nu": {
+            "CarbonMonoxide": "1",
+            "Hydrogen": "3",
+            "Methane": "-1",
+            "Water": "-1"
+          },
+          "basis": "partial_pressure",
+          "heat_of_reaction": "0",
+          "heat_mode": "kirchhoff",
+          "heat_reference_temperature": "298.15",
+          "external_film": "none",
+          "tortuosity": "3"
+        },
+        {
+          "id": 4,
+          "name": "expression",
+          "effectiveness_mode": "constant",
+          "step_scope": "all",
+          "rate": {
+            "kind": "expression",
+            "expression": "0"
+          },
+          "nu": {
+            "CarbonDioxide": "1",
+            "CarbonMonoxide": "-1",
+            "Hydrogen": "1",
+            "Water": "-1"
+          },
+          "basis": "partial_pressure",
+          "heat_of_reaction": "0",
+          "heat_mode": "kirchhoff",
+          "heat_reference_temperature": "298.15",
+          "external_film": "none",
+          "effectiveness": "1"
+        }
+      ],
+      "pore_structure": {
+        "pore_radius": "0"
+      },
+      "heat_of_adsorption": {
+        "Methane": "0",
+        "Water": "0",
+        "CarbonMonoxide": "0",
+        "Hydrogen": "0",
+        "CarbonDioxide": "0",
+        "Oxygen": "0"
+      },
+      "heat_of_adsorption_mode": {
+        "Methane": "constant",
+        "Water": "constant",
+        "CarbonMonoxide": "constant",
+        "Hydrogen": "constant",
+        "CarbonDioxide": "constant",
+        "Oxygen": "constant"
+      },
+      "isotherm_pressure_basis": {
+        "Methane": "partial_pressure",
+        "Water": "partial_pressure",
+        "CarbonMonoxide": "partial_pressure",
+        "Hydrogen": "partial_pressure",
+        "CarbonDioxide": "partial_pressure",
+        "Oxygen": "partial_pressure"
+      }
+    },
+    {
+      "id": 2,
+      "name": "Amine",
+      "solid_density": "1200",
+      "heat_capacity": "500",
+      "thermal_conductivity": "0.5",
+      "particle_void_fraction": "0.35",
+      "mixing_rule": "none",
+      "isotherm": {
+        "Methane": {
+          "kind": "inert"
+        },
+        "Water": {
+          "kind": "inert"
+        },
+        "CarbonMonoxide": {
+          "kind": "inert"
+        },
+        "Hydrogen": {
+          "kind": "inert"
+        },
+        "CarbonDioxide": {
+          "kind": "inert"
+        },
+        "Oxygen": {
+          "kind": "inert"
+        }
+      },
+      "kinetics": {
+        "Methane": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": false,
+              "micropore": false,
+              "lumped": true
+            },
+            "k": "0.5",
+            "activation_energy": "0"
+          }
+        },
+        "Water": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": false,
+              "micropore": false,
+              "lumped": true
+            },
+            "k": "0.5",
+            "activation_energy": "0"
+          }
+        },
+        "CarbonMonoxide": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": false,
+              "micropore": false,
+              "lumped": true
+            },
+            "k": "0.5",
+            "activation_energy": "0"
+          }
+        },
+        "Hydrogen": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": false,
+              "micropore": false,
+              "lumped": true
+            },
+            "k": "0.5",
+            "activation_energy": "0"
+          }
+        },
+        "CarbonDioxide": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": false,
+              "micropore": false,
+              "lumped": true
+            },
+            "k": "0.5",
+            "activation_energy": "0"
+          }
+        },
+        "Oxygen": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": false,
+              "micropore": false,
+              "lumped": true
+            },
+            "k": "0.5",
+            "activation_energy": "0"
+          }
+        }
+      },
+      "degradation": {
+        "mechanisms": [
+          {
+            "id": 1,
+            "name": "Oxidative",
+            "target": "CarbonDioxide",
+            "rate": {
+              "kind": "power_law",
+              "pre_exp_factor": "1",
+              "activation_energy": "0",
+              "order": {
+                "Oxygen": "1"
+              }
+            },
+            "basis": "partial_pressure",
+            "activity_order": "1"
+          },
+          {
+            "id": 2,
+            "name": "Site",
+            "target": "*",
+            "rate": {
+              "kind": "lhhw",
+              "pre_exp_factor": "1",
+              "activation_energy": "0",
+              "denominator": [
+                {
+                  "exponent": "1"
+                }
+              ]
+            },
+            "basis": "partial_pressure",
+            "activity_order": "1"
+          },
+          {
+            "id": 3,
+            "name": "Formula",
+            "target": "Methane",
+            "rate": {
+              "kind": "expression",
+              "expression": "0"
+            },
+            "basis": "partial_pressure",
+            "activity_order": "1"
+          }
+        ],
+        "initial_activity": {
+          "*": "0.95"
+        }
+      },
+      "pore_structure": {
+        "pore_radius": "0"
+      },
+      "heat_of_adsorption": {
+        "Methane": "0",
+        "Water": "0",
+        "CarbonMonoxide": "0",
+        "Hydrogen": "0",
+        "CarbonDioxide": "0",
+        "Oxygen": "0"
+      },
+      "heat_of_adsorption_mode": {
+        "Methane": "constant",
+        "Water": "constant",
+        "CarbonMonoxide": "constant",
+        "Hydrogen": "constant",
+        "CarbonDioxide": "constant",
+        "Oxygen": "constant"
+      },
+      "isotherm_pressure_basis": {
+        "Methane": "partial_pressure",
+        "Water": "partial_pressure",
+        "CarbonMonoxide": "partial_pressure",
+        "Hydrogen": "partial_pressure",
+        "CarbonDioxide": "partial_pressure",
+        "Oxygen": "partial_pressure"
+      }
+    }
+  ],
+  "bed": {
+    "ambient_temperature": "293",
+    "thermal_equilibrium_mode": "lte",
+    "shape": {
+      "kind": "cylinder",
+      "diameter": "0.1"
+    },
+    "particle_heat_transfer": {
+      "kind": "constant",
+      "particle_htc": "100"
+    },
+    "bottom_void": {
+      "enabled": false,
+      "volume": "1e-04",
+      "resistance_coefficient": "0"
+    },
+    "top_void": {
+      "enabled": false,
+      "volume": "1e-04",
+      "resistance_coefficient": "0"
+    }
+  },
+  "wall": {
+    "material": "ss316l",
+    "density": "7990",
+    "heat_capacity": "500",
+    "thermal_conductivity": "16.3",
+    "thickness": "0.02",
+    "design_code": "asme_viii_1",
+    "design_pressure": "0",
+    "design_temperature": "293",
+    "weld_joint_efficiency": "1",
+    "corrosion_allowance": "0",
+    "vacuum_service": false,
+    "boundary": {
+      "kind": "zero_flux"
+    }
+  },
+  "layers": [
+    {
+      "id": 1,
+      "name": "Bed",
+      "kind": "packed",
+      "length": "1",
+      "cells": 30,
+      "bed_void_fraction": "0.37",
+      "particle_diameter": "0.001",
+      "momentum_model": "ergun",
+      "film_correlation": "wakao_funazkri",
+      "particle_shape": "sphere",
+      "dispersion": {
+        "kind": "constant",
+        "dispersion_coefficient": "0"
+      },
+      "heat_dispersion": {
+        "kind": "constant",
+        "heat_dispersion_coefficient": "0"
+      },
+      "internal_heat_transfer": {
+        "kind": "constant",
+        "internal_htc": "0"
+      },
+      "external_heat_transfer": {
+        "kind": "constant",
+        "external_htc": "0"
+      },
+      "mass_fraction": {
+        "1": "0.5",
+        "2": "0.5"
+      }
+    }
+  ],
+  "initial": {
+    "pressure": "101325",
+    "temperature": "293",
+    "wall_temperature": "293",
+    "velocity": "0",
+    "wall_liquid_film": "0",
+    "liquid_holdup": "0",
+    "y": {
+      "Methane": "0",
+      "Water": "0",
+      "CarbonMonoxide": "0",
+      "Hydrogen": "0",
+      "CarbonDioxide": "0",
+      "Oxygen": "0"
+    }
+  },
+  "cycle": {
+    "number_of_cycles": 1,
+    "step_time_mode": "time",
+    "steps": [
+      {
+        "id": 1,
+        "name": "Feed",
+        "time": "100",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "pressure",
+          "direction": "inlet",
+          "id": 1,
+          "pressure": "1e+05",
+          "temperature": "293",
+          "y": {
+            "Methane": "0",
+            "Water": "0",
+            "CarbonMonoxide": "0",
+            "Hydrogen": "0",
+            "CarbonDioxide": "0",
+            "Oxygen": "0"
+          }
+        },
+        "top": {
+          "kind": "closed"
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      }
+    ]
+  },
+  "energy_balance": {
+    "energy_balance_mode": "non_isothermal",
+    "isothermal_use_initial_temperature": true,
+    "isothermal_temperature": "298.15"
+  },
+  "settings": {
+    "init_step": "1e-10",
+    "min_step": "1e-15",
+    "max_step": "0",
+    "reltol": "1e-06",
+    "nonlin_conv_coef": "0.1",
+    "trace_tolerance_factor": "1e-04",
+    "max_order": 5,
+    "max_nonlin_iters": 15,
+    "max_conv_fails": 200,
+    "max_err_test_fails": 40,
+    "max_num_steps": 100000,
+    "max_iters_per_step": 50000,
+    "advection_scheme": "weno",
+    "valve_bed_pressure": "face",
+    "max_cycles_to_keep": 1,
+    "max_log_points_per_step": 200,
+    "thin_log": false,
+    "acceleration_method": "none",
+    "warn_pressure_step_change": true,
+    "warn_wall_thickness": true,
+    "warn_design_pressure": true,
+    "warn_vacuum": true,
+    "warn_design_temperature": true,
+    "warn_fluidisation": true,
+    "warn_channel_reynolds": true,
+    "warn_outlet_backflow": true,
+    "warn_connection_pressure": true,
+    "warn_pump_stall": true,
+    "warn_mole_fraction_sum": true,
+    "warn_mass_balance_stuck": true,
+    "warn_step_retries": true,
+    "warn_reaction_stiff": true,
+    "warn_supersaturation": true,
+    "warn_liquid_holdup": true,
+    "warn_energy_balance": true,
+    "warn_end_pressure_not_reached": true
+  },
+  "css": {
+    "method": "end_of_cycle_state",
+    "min_cycles": 5,
+    "molar_absolute_tolerance": "1e-04",
+    "molar_relative_tolerance": "1e-04",
+    "mass_balance_tolerance": "0.005",
+    "state_tolerance": "2e-05",
+    "consecutive_cycles": 3
+  },
+  "kpi": {
+    "reaction": {
+      "key_reactant": "none",
+      "product": {
+        "Methane": false,
+        "Water": false,
+        "CarbonMonoxide": false,
+        "Hydrogen": false,
+        "CarbonDioxide": false,
+        "Oxygen": false
+      },
+      "basis": "catalyst_mass"
+    },
+    "breakthrough_fraction": "0.1",
+    "components": {
+      "Methane": {
+        "tracked": false,
+        "feed": [],
+        "product": [],
+        "recycle": []
+      },
+      "Water": {
+        "tracked": false,
+        "feed": [],
+        "product": [],
+        "recycle": []
+      },
+      "CarbonMonoxide": {
+        "tracked": false,
+        "feed": [],
+        "product": [],
+        "recycle": []
+      },
+      "Hydrogen": {
+        "tracked": false,
+        "feed": [],
+        "product": [],
+        "recycle": []
+      },
+      "CarbonDioxide": {
+        "tracked": false,
+        "feed": [],
+        "product": [],
+        "recycle": []
+      },
+      "Oxygen": {
+        "tracked": false,
+        "feed": [],
+        "product": [],
+        "recycle": []
+      }
+    }
+  },
+  "cost": {
+    "vessel_count": 1,
+    "train_count": 1,
+    "operating_days_per_year": 330,
+    "plant_life_years": "25",
+    "discount_rate": "0.08",
+    "electricity_cost_per_kWh": "0.04",
+    "maintenance_fraction": "0.03",
+    "overhead_fraction": "0.02",
+    "labour_cost_per_year": "50000",
+    "adsorbent_replacement_years": "5",
+    "vessel": {
+      "installation_factor": "4"
+    },
+    "heat_exchanger": {
+      "include": false,
+      "cost": "0"
+    },
+    "compressor": [
+      {
+        "label": "Compressor",
+        "rated_power": "100",
+        "reference_cost": "30000",
+        "reference_power": "100",
+        "cost_exponent": "0.67",
+        "count": 1
+      }
+    ],
+    "vacuum_pump": [
+      {
+        "label": "Vacuum pump",
+        "rated_power": "50",
+        "reference_cost": "20000",
+        "reference_power": "50",
+        "cost_exponent": "0.67",
+        "count": 1
+      }
+    ]
+  },
+  "lifetime": {
+    "replacement_rule": "interval",
+    "capacity_threshold": "0.7",
+    "max_activity_change": "0.02",
+    "max_epoch_years": "0.5",
+    "integrator": "heun"
+  },
+  "sensitivity": {
+    "seed": 1,
+    "trajectories": 10,
+    "levels": 4,
+    "threshold": "0.1",
+    "runs": 100,
+    "batch": 50,
+    "max_runs": 400,
+    "rel_tol": "0.1",
+    "bootstrap": 1000,
+    "require_css": true,
+    "cycles": 0
+  }
+}

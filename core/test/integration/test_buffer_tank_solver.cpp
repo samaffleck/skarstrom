@@ -33,6 +33,7 @@
 #include "adsim/objects/user_data.h"
 #include "adsim/solver/coupled_solver.h"
 #include "adsim/solver/log.h"
+#include "../fixtures/run_logs.h"
 
 namespace adsim {
 
@@ -193,16 +194,20 @@ void MakePurgeInletAValve(UserData& data) {
   fbc->streams_[0] = std::move(valve);
 }
 
-// Looked up by endpoint ID (stable under renames); a failed lookup stops the test.
-CycleEndpointSummary* FeedVentSummary(UserData& data) {
+// The endpoint ID of the feed step's pressure endpoint (the tank's source).
+size_t FeedVentId(UserData& data) {
   Step& step = data.cycle.GetStep(kFeedStep);
-  CycleEndpointSummary* sum = nullptr;
-  for (const auto& ep : step.GetEndpoints()) {
-    if (ep.name == Step::PressureEndpointName(kFeedStep, ep.location)) {
-      sum = step.FindSummaryForEndpoint(ep.id);
-      break;
-    }
-  }
+  for (const auto& ep : step.GetEndpoints())
+    if (ep.name == Step::PressureEndpointName(kFeedStep, ep.location)) return ep.id;
+  ADD_FAILURE() << "feed step has no pressure endpoint";
+  std::abort();
+}
+
+// The summary the deck holds for that endpoint (what a deck file carries;
+// a run never reads it). Looked up by endpoint ID (stable under renames); a
+// failed lookup stops the test.
+CycleEndpointSummary* FeedVentSummary(UserData& data) {
+  CycleEndpointSummary* sum = data.cycle.GetStep(kFeedStep).FindSummaryForEndpoint(FeedVentId(data));
   EXPECT_NE(sum, nullptr) << "feed step has no pressure endpoint summary";
   if (!sum) std::abort();
   return sum;
@@ -214,6 +219,7 @@ struct RunResult {
   std::vector<double> purge_in_moles;    // [mol] |moles| into Purge's top, per cycle
   std::vector<double> purge_in_flow_min; // [mol/s] min |molar flow| of Purge In, per cycle
   std::vector<double> purge_in_flow_max; // [mol/s] max |molar flow| of Purge In, per cycle
+  CycleEndpointSummary feed_vent_summary; // the run's summary of the tank's source (its State)
 };
 
 RunResult Extract(const BoundaryLog& log) {
@@ -240,7 +246,9 @@ RunResult RunNonChunked(UserData& data) {
   CoupledSolver solver{data};
   int retval = solver.IntegrateCycle(data.cycle, false);
   EXPECT_GE(retval, 0) << "CoupledSolver did not complete";
-  return Extract(solver.GetBoundaryLog());
+  RunResult r = Extract(solver.GetBoundaryLog());
+  r.feed_vent_summary = RunSummary(solver.GetRunState(), FeedVentId(data));
+  return r;
 }
 
 RunResult RunChunked(UserData& data) {
@@ -256,7 +264,9 @@ RunResult RunChunked(UserData& data) {
     }
   } while (solver.IsActive());
   EXPECT_EQ(status.GetStatus(), SolverStatus::COMPLETED) << status.GetMessage();
-  return Extract(solver.GetBoundaryLog());
+  RunResult r = Extract(solver.GetBoundaryLog());
+  r.feed_vent_summary = RunSummary(solver.GetRunState(), FeedVentId(data));
+  return r;
 }
 
 void ExpectRel(double a, double b, double rel, const std::string& what) {
@@ -296,9 +306,9 @@ TEST(BufferTankSolverTest, ChunkedSolverUpdatesSummaryAndMatchesNonChunked) {
   const RunResult chunk = RunChunked(data_chunk);
   ASSERT_FALSE(HasFailure());
 
-  // The source summary is valid after the chunked run and reflects the last cycle.
-  const CycleEndpointSummary* sum = FeedVentSummary(data_chunk);
-  ASSERT_NE(sum, nullptr);
+  // The source summary (in the run's State) is valid after the chunked run
+  // and reflects the last cycle.
+  const CycleEndpointSummary* sum = &chunk.feed_vent_summary;
   EXPECT_TRUE(sum->is_valid) << "chunked solver never updated the buffer-tank summary";
   EXPECT_EQ(sum->source_cycle_index, kNumCycles - 1);
 
@@ -348,7 +358,9 @@ TEST(BufferTankSolverTest, StaleSummaryIsResetAtRunStart) {
     ASSERT_FALSE(HasFailure());
     ExpectRel(r.purge_in_moles[0], fresh.purge_in_moles[0], 1e-9,
               "chunked: cycle-1 purge moles with a stale summary");
-    EXPECT_EQ(FeedVentSummary(data)->source_cycle_index, kNumCycles - 1);
+    EXPECT_EQ(r.feed_vent_summary.source_cycle_index, kNumCycles - 1);
+    // The deck's own summary is a pass-through: the run does not write it.
+    EXPECT_EQ(FeedVentSummary(data)->source_cycle_index, 99);
   }
   {
     UserData data;
@@ -359,7 +371,8 @@ TEST(BufferTankSolverTest, StaleSummaryIsResetAtRunStart) {
     ASSERT_FALSE(HasFailure());
     ExpectRel(r.purge_in_moles[0], fresh.purge_in_moles[0], 1e-3,
               "non-chunked: cycle-1 purge moles with a stale summary");
-    EXPECT_EQ(FeedVentSummary(data)->source_cycle_index, kNumCycles - 1);
+    EXPECT_EQ(r.feed_vent_summary.source_cycle_index, kNumCycles - 1);
+    EXPECT_EQ(FeedVentSummary(data)->source_cycle_index, 99);
   }
 }
 

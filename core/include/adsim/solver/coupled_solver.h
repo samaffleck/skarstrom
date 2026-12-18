@@ -265,11 +265,11 @@ namespace adsim {
     // change while this SolverData lives. Initialise binds it. Its RunState is
     // State().
     RunContext& BindRunContext(UserData& user_data, Equations& equations);
-    // The run state of this integrator (run_state.h): the step start time,
+    // The State of the run (state.h): the step start time,
     // the residual time and error, the profile and the Jacobian builder. It
     // lives as long as this SolverData; every RunContext it binds refers to it.
-    RunState& State() { return run_state_; }
-    const RunState& State() const { return run_state_; }
+    adsim::State& State() { return run_state_; }
+    const adsim::State& State() const { return run_state_; }
     // Validate a CSS-acceleration re-seed (the current values of `equations`,
     // the run's equations) in a throwaway integrator, then commit it to the
     // live integrator only if it re-initialises and integrates cleanly for
@@ -495,7 +495,7 @@ namespace adsim {
     BandedJacobian jacobian_;
     // The run state (State()); run_state_.jacobian points to jacobian_ while
     // a custom Jacobian is installed (Initialise, Free).
-    RunState run_state_;
+    adsim::State run_state_;
     // IDA's user data (BindRunContext).
     std::optional<RunContext> run_context_;
     // Half-bandwidths of A_ and the full 2 neq reach (see Initialise / WidenBand).
@@ -544,9 +544,9 @@ namespace adsim {
     // of every IntegrateCycle): after a run, its layout and its final state.
     // The deck does not hold them.
     const Equations& GetEquations() const { return equations_; }
-    // The run state of the integrator (run_state.h), e.g. the residual error
+    // The State of the run (state.h), e.g. the residual error
     // that the failure log did not take.
-    const RunState& GetRunState() const { return solver_data_.State(); }
+    const adsim::State& GetRunState() const { return solver_data_.State(); }
     // Wall-clock profile of the most recent IntegrateCycle (solver_profile.h);
     // all zero unless profiling is on (SetProfiling).
     const SolverProfile& GetProfile() const { return solver_data_.State().profile; }
@@ -677,8 +677,8 @@ namespace adsim {
     // run reports in RunResult::stats (CoupledSolver::GetStatistics), including
     // recovered_steps. Valid while the run is active and after it ends.
     IntegrationStats GetStatistics() const { return solver_data_.GetStatistics(); }
-    // The run state of the integrator (run_state.h).
-    const RunState& GetRunState() const { return solver_data_.State(); }
+    // The State of the run (state.h).
+    const adsim::State& GetRunState() const { return solver_data_.State(); }
     // The equations of the run (built in Start): after a run, its layout and
     // its final state. The deck does not hold them.
     const Equations& GetEquations() const { return equations_; }

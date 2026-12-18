@@ -22,6 +22,7 @@
 
 #include "adsim/solver/kpis.h"
 #include "adsim/solver/log.h"
+#include "adsim/solver/state.h"
 #include "adsim/solver/cycle.h"   // GetAllBoundaryStreams
 #include "adsim/boundary_conditions/step.h"
 #include "adsim/boundary_conditions/boundary_conditions.h"
@@ -35,12 +36,16 @@ namespace {
 
   // Make a flow stream whose logged StreamData is a constant molar flow over t=[0,1].
   // `total`/`co2` are the constant [mol/s] rates (velocity-signed: + = bottom->top).
-  std::unique_ptr<BoundaryStream> MakeStream(const std::string& name, double total, double co2) {
+  // Its log is in `run` (the run's State), under an endpoint ID of its own.
+  std::unique_ptr<BoundaryStream> MakeStream(State& run, const std::string& name, double total, double co2) {
+    static size_t next_id = 1;
     auto s = std::make_unique<BoundaryStream>();
     s->name_ = name;
-    s->stream_data_.time_series_ = { 0.0, 1.0 };
-    s->stream_data_.molar_flow_ = { total, total };
-    s->stream_data_.component_molar_flow_[CO2] = { co2, co2 };
+    s->endpoint_id_ = next_id++;
+    StreamData& log = run.Endpoint(s->endpoint_id_).history;
+    log.time_series_ = { 0.0, 1.0 };
+    log.molar_flow_ = { total, total };
+    log.component_molar_flow_[CO2] = { co2, co2 };
     return s;
   }
 
@@ -58,6 +63,7 @@ namespace {
   //   BOTTOM flow BC: "Feed"   (entering, +4 total / +2 CO2)
   // Returns the Step (keeps ownership of the BCs) and a populated BoundaryLog.
   struct Rig {
+    State run;  // the endpoint logs
     Step step;
     EquationLog eq_log;
     BoundaryLog b_log;
@@ -67,17 +73,17 @@ namespace {
     auto rig = std::make_shared<Rig>();
 
     std::vector<std::unique_ptr<BoundaryStream>> top;
-    top.push_back(MakeStream("Product",  2.0,  1.6));   // outlet at top: velocity up
-    top.push_back(MakeStream("Recycle", -1.0, -0.5));   // re-entry at top: velocity down
+    top.push_back(MakeStream(rig->run, "Product",  2.0,  1.6));   // outlet at top: velocity up
+    top.push_back(MakeStream(rig->run, "Recycle", -1.0, -0.5));   // re-entry at top: velocity down
     rig->step.top_boundary_condition_ = MakeFlowBC(BoundaryLocation::TOP, std::move(top));
 
     std::vector<std::unique_ptr<BoundaryStream>> bottom;
-    bottom.push_back(MakeStream("Feed", 4.0, 2.0));     // inlet at bottom: velocity up
+    bottom.push_back(MakeStream(rig->run, "Feed", 4.0, 2.0));     // inlet at bottom: velocity up
     rig->step.bottom_boundary_condition_ = MakeFlowBC(BoundaryLocation::BOTTOM, std::move(bottom));
 
     rig->eq_log.sys_data.molar_mass[CO2] = 0.044;
     rig->b_log.sys_data.step_list_.push_back("Step");
-    rig->b_log.LogEndOfStep(rig->step, /*cycle=*/0, /*step_idx=*/0);
+    rig->b_log.LogEndOfStep(rig->step, rig->run, /*cycle=*/0, /*step_idx=*/0);
     return rig;
   }
 
@@ -184,7 +190,8 @@ TEST(KpiEndpoints, EndpointNamesMatchBoundaryLogKeys) {
 
   std::set<std::string> endpoint_names, log_keys;
   for (const auto& e : step.GetEndpoints()) endpoint_names.insert(e.name);
-  for (const auto& b : GetAllBoundaryStreams(step)) log_keys.insert(b.boundary_name);
+  State run;
+  for (const auto& b : GetAllBoundaryStreams(step, run)) log_keys.insert(b.boundary_name);
 
   EXPECT_EQ(endpoint_names, log_keys);
   // The pressure endpoint must use the log-key form, not the bare canonical name.
@@ -230,12 +237,13 @@ namespace {
 TEST(KpiEndpoints, ZeroDenominatorsReturnZeroAndUndefined) {
   // Product and feed endpoints both carry zero flow; zero adsorbent mass, zero
   // cycle time and an empty domain (zero bed volume).
+  State run;
   Step step;
   std::vector<std::unique_ptr<BoundaryStream>> top;
-  top.push_back(MakeStream("Product", 0.0, 0.0));
+  top.push_back(MakeStream(run, "Product", 0.0, 0.0));
   step.top_boundary_condition_ = MakeFlowBC(BoundaryLocation::TOP, std::move(top));
   std::vector<std::unique_ptr<BoundaryStream>> bottom;
-  bottom.push_back(MakeStream("Feed", 0.0, 0.0));
+  bottom.push_back(MakeStream(run, "Feed", 0.0, 0.0));
   step.bottom_boundary_condition_ = MakeFlowBC(BoundaryLocation::BOTTOM, std::move(bottom));
 
   EquationLog eq_log;
@@ -244,7 +252,7 @@ TEST(KpiEndpoints, ZeroDenominatorsReturnZeroAndUndefined) {
   eq_log.sys_data.adsorbent_mass = 0.0;
   eq_log.sys_data.total_cycle_time = 0.0;
   b_log.sys_data.step_list_.push_back("Step");
-  b_log.LogEndOfStep(step, /*cycle=*/0, /*step_idx=*/0);
+  b_log.LogEndOfStep(step, run, /*cycle=*/0, /*step_idx=*/0);
 
   KPIParams p(eq_log, b_log);
   p.cycle_index_ = 0;

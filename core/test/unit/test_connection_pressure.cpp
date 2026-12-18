@@ -24,6 +24,7 @@
 #include "adsim/solver/operating_limits.h"
 #include "adsim/simulation.h"
 
+#include "../fixtures/run_logs.h"
 #include <gtest/gtest.h>
 
 #include "../fixtures/user_data_test.h"
@@ -140,7 +141,10 @@ namespace adsim {
                      Flow("Equalise up", BoundaryLocation::TOP).streams_.at(0)->endpoint_id_);
     }
 
+    // The State of the last Run (the endpoint logs are run data).
+    const State* run_ = nullptr;
     void Run(CoupledSolver& solver) {
+      run_ = &solver.GetRunState();
       std::string error;
       ASSERT_TRUE(data.PerformChecks(error)) << error;
       ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0);
@@ -172,10 +176,10 @@ namespace adsim {
     LppCycle(2, /*connect=*/false);
     CoupledSolver solver{data};
     Run(solver);
-    const StreamData& r = Receiver().stream_data_;
+    const StreamData& r = RunLog(*run_, Receiver().endpoint_id_);
     ASSERT_FALSE(r.time_series_.empty());
     EXPECT_NEAR(r.pressure_boundary_.back(), 1.1 * kAtm, 1.0);
-    EXPECT_TRUE(ConnectionWarnings(CheckOperatingLimits(data, solver.GetLog())).empty());
+    EXPECT_TRUE(ConnectionWarnings(CheckOperatingLimits(data, solver.GetLog(), -1, &solver.GetRunState())).empty());
   }
 
   // Connected: the receiver follows its own ramp to 1.1 atm, above the
@@ -186,8 +190,8 @@ namespace adsim {
     LppCycle(10);
     CoupledSolver solver{data};
     Run(solver);
-    const StreamData& donor = Lpp().stream_data_;
-    const StreamData& receiver = Receiver().stream_data_;
+    const StreamData& donor = RunLog(*run_, Lpp().endpoint_id_);
+    const StreamData& receiver = RunLog(*run_, Receiver().endpoint_id_);
     ASSERT_GT(receiver.time_series_.size(), 10u);
     EXPECT_NEAR(receiver.pressure_boundary_.back(), 1.1 * kAtm, 1.0);
 
@@ -196,7 +200,7 @@ namespace adsim {
     ASSERT_GT(given, 0.0);
     EXPECT_NEAR(taken, given, 1e-3 * given) << "given " << given << " mol, taken " << taken << " mol";
 
-    const auto r = CheckOperatingLimits(data, solver.GetLog());
+    const auto r = CheckOperatingLimits(data, solver.GetLog(), -1, &solver.GetRunState());
     const auto w = ConnectionWarnings(r);
     ASSERT_EQ(w.size(), 1u);
     EXPECT_EQ(w[0]->step, 2);
@@ -205,7 +209,7 @@ namespace adsim {
     EXPECT_NE(w[0]->message.find("\"LPP\""), std::string::npos) << w[0]->message;
     // settings.warn_connection_pressure switches it off.
     data.settings.warnings_.connection_pressure = false;
-    EXPECT_TRUE(ConnectionWarnings(CheckOperatingLimits(data, solver.GetLog())).empty());
+    EXPECT_TRUE(ConnectionWarnings(CheckOperatingLimits(data, solver.GetLog(), -1, &solver.GetRunState())).empty());
   }
 
   // A set-flow stream replays a connected valve's flow as it is, both ways:
@@ -219,8 +223,8 @@ namespace adsim {
     EqualisationCycle(20);
     CoupledSolver solver{data};
     Run(solver);
-    const StreamData& donor = Flow("Equalise down", BoundaryLocation::TOP).streams_.at(0)->stream_data_;
-    const StreamData& receiver = Flow("Equalise up", BoundaryLocation::TOP).streams_.at(0)->stream_data_;
+    const StreamData& donor = RunLog(*run_, Flow("Equalise down", BoundaryLocation::TOP).streams_.at(0)->endpoint_id_);
+    const StreamData& receiver = RunLog(*run_, Flow("Equalise up", BoundaryLocation::TOP).streams_.at(0)->endpoint_id_);
     ASSERT_GT(donor.time_series_.size(), 10u);
     ASSERT_GT(receiver.time_series_.size(), 10u);
 

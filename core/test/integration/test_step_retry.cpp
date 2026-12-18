@@ -75,13 +75,13 @@ namespace adsim {
       std::string err;
       ASSERT_TRUE(data.PerformChecks(err)) << err;
       Step& first = data.cycle.step_list_[0];
-      first.ClearCycleSummary();
+      first.ClearCycleSummary(eq.Run());
       data.Initialise(eq);
       eq.SetCurrentStep(&first);
       sd.State().step_start_time = 0.0;
       first.Initialise(eq);
       ASSERT_EQ(sd.Initialise(data, eq, err), IDA_SUCCESS) << err;
-      first.ClearOutletConditions();
+      first.ClearOutletConditions(eq.Run());
       data.cycle.ResolveBufferTankSources();
       sd.SetStopTime(kStepTime);
       sd.OnStepStart(0);

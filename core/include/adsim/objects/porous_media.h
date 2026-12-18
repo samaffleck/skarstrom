@@ -57,6 +57,7 @@
 namespace adsim {
 
   class MixedAdsorbentLayer;
+  class State;
 
   // How one adsorbent combines its components' isotherms into mixture loadings.
   //   None: each component's isotherm is evaluated on its own at the partial
@@ -248,35 +249,34 @@ namespace adsim {
       for (auto& [c, m] : desorption_params_) for (auto& [n, v] : m) v.Evaluate(ctx);
     }
     // Sorbent degradation (objects/degradation.h): the activity of each
-    // target during a run (not serialised). The equilibrium loading of
-    // component i is scaled by f_i = a_* a_i (CapacityFactor). A target's
-    // activity is its per-cell values (absolute cell index) when set, else its
-    // uniform value, else 1. The adsorbent sets the uniform values from its
-    // initial activities (Adsorbent::EvaluateExpressions); a run clears the
-    // per-cell values (CompileForRun) and a warm start sets them from the
-    // CycleState (ApplyCycleStateDAE).
+    // target during a run. The equilibrium loading of component i is scaled
+    // by f_i = a_* a_i (CapacityFactor). A target's activity is its per-cell
+    // values in the run's State (State::activity, absolute cell index) when
+    // set, else its uniform value, else 1. The adsorbent sets the uniform
+    // values from its initial activities (Adsorbent::EvaluateExpressions;
+    // not serialised); a warm start sets the per-cell values from the
+    // CycleState (ApplyCycleState).
     void SetUniformActivity(std::map<std::string, double> activity);
-    void SetCellActivity(const std::string& target, std::vector<double> values);
-    void ClearCellActivity();
     const std::map<std::string, double>& UniformActivity() const { return activity_; }
-    const std::map<std::string, std::vector<double>>& CellActivity() const { return activity_cells_; }
     // True when some activity differs from fresh: without one the loadings
-    // are not touched (bit for bit as without degradation).
-    bool HasActivity() const { return has_activity_; }
+    // are not touched (bit for bit as without degradation). `id` is this
+    // adsorbent's ID, `run` the run's State.
+    bool HasActivity(const State& run, AdsorbentID id) const;
     // The activity of `target` in `cell` (1 when it has none).
-    double Activity(const std::string& target, int cell) const;
+    double Activity(const State& run, AdsorbentID id, const std::string& target, int cell) const;
     // f_i = a_* a_i in `cell`.
-    double CapacityFactor(const std::string& component, int cell) const;
+    double CapacityFactor(const State& run, AdsorbentID id, const std::string& component, int cell) const;
     // q[c] *= f_component(c) for c in [start_index, end_index]; a no-op
     // without an activity. For callers that evaluate an isotherm directly.
-    void ScaleByActivity(const std::string& component, int start_index, int end_index, std::vector<double>& q) const;
+    void ScaleByActivity(const State& run, AdsorbentID id, const std::string& component, int start_index,
+                         int end_index, std::vector<double>& q) const;
 
+    // The run's per-cell activities and IAST warm starts are cleared with
+    // the State (UserData::Initialise), so every run starts the IAST
+    // iterations cold and a rerun of the same deck reproduces the first run
+    // bit for bit.
     void CompileForRun(const UserVariableRegistry* registry) {
-      ClearCellActivity();
       for (auto& [c, mtm] : mass_transfer_models_) if (mtm) mtm->CompileForRun(registry);
-      // Every run starts the IAST iterations cold, so a rerun of the same deck
-      // reproduces the first run bit for bit.
-      iast_psi_.clear();
       iast_scratch_ = IastScratch{};
       // The phi cache is keyed on the cell state only, not on the EOS.
       basis_phi_.clear();
@@ -296,11 +296,12 @@ namespace adsim {
     mutable std::unordered_map<IsothermType, std::unique_ptr<IIsotherm>> desorption_isotherms_{};
 
     // IAST working storage (not serialised): the resolved pure isotherms, the
-    // per-cell mixture state and the reduced spreading pressure of each cell's
-    // last solve, the warm start of the next one.
+    // per-cell mixture state. The reduced spreading pressure of each cell's
+    // last solve, the warm start of the next one, is run data
+    // (State::iast_psi).
     std::vector<PureIsothermRef> iast_refs_{};
     std::vector<PureIsotherm> iast_pure_{};
-    std::vector<double> iast_y_{}, iast_q_{}, iast_psi_{};
+    std::vector<double> iast_y_{}, iast_q_{};
     std::vector<const std::vector<double>*> iast_y_of_{};
     std::vector<std::vector<double>*> iast_q_of_{};
     IastScratch iast_scratch_{};
@@ -319,11 +320,9 @@ namespace adsim {
     // times per residual evaluation, by the balance and the rate models).
     mutable std::vector<double> basis_phi_{}, basis_key_{};
 
-    // Degradation activities (not serialised); see SetUniformActivity.
+    // Uniform degradation activities (not serialised); see SetUniformActivity.
     std::map<std::string, double> activity_{};
-    std::map<std::string, std::vector<double>> activity_cells_{};
-    bool has_activity_ = false;
-    void RefreshHasActivity();
+    bool has_uniform_activity_ = false;
 
     friend class cereal::access;
     template<class Archive>

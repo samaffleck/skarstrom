@@ -526,6 +526,9 @@ namespace adsim {
       std::string json_filename = test_name + ".json";
       std::filesystem::path json_path = examples_path / json_filename;
 
+      // The run's endpoint summaries (in its State) go into the saved deck,
+      // as when the run wrote them into the deck (WriteRunSummaries).
+      WriteRunSummaries(solver.GetRunState(), data.cycle);
       // Atomic: other tests may be loading this deck at the same time under
       // `ctest --parallel` and must never see a partly written file.
       test::SaveDeckAtomically(data, json_path);

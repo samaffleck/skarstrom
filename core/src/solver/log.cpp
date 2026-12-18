@@ -1156,7 +1156,7 @@ namespace adsim {
     current_logged_cycle_ = -1;
   }
 
-  void BoundaryLog::LogEndOfStep(const Step& step, int cycle_idx, int step_idx) {
+  void BoundaryLog::LogEndOfStep(const Step& step, State& run, int cycle_idx, int step_idx) {
     // Check if we're starting a new cycle
     bool is_new_cycle = (current_logged_cycle_ != cycle_idx);
     if (is_new_cycle) {
@@ -1164,7 +1164,7 @@ namespace adsim {
       EvictOldCyclesIfNeeded();
     }
     
-    auto streams = GetAllBoundaryStreams(step);
+    auto streams = GetAllBoundaryStreams(step, run);
     log_[cycle_idx][step_idx];
     sys_data.cycle_index_set_.insert(cycle_idx);
     sys_data.step_index_set_.insert(step_idx);
@@ -1183,9 +1183,10 @@ namespace adsim {
     max_cycles_to_keep_ = std::max({1, settings.max_cycles_to_keep_, settings.css.CyclesToLog() - 1});
     
     Clear();
+    State names_only;  // the stream names only; no log is read
     for (const auto& step : cycle.step_list_) {
       sys_data.step_list_.emplace_back(step.step_name_);
-      auto streams = GetAllBoundaryStreams(step); 
+      auto streams = GetAllBoundaryStreams(step, names_only);
       auto& names = stream_names[step.step_name_];
       for (const auto& stream : streams) {
         names.push_back(stream.boundary_name);

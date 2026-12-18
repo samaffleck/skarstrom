@@ -27,6 +27,7 @@
 #include "adsim/boundary_conditions/step.h"
 
 #include <gtest/gtest.h>
+#include "../fixtures/run_logs.h"
 
 namespace adsim {
 
@@ -71,7 +72,8 @@ namespace adsim {
     // "Feed supply"), and a lookup by a stale name finds no summary.
     auto pres_feed = [&]() -> const IBoundaryStream* {
       const IBoundaryStream* found = nullptr;
-      for (const Step::LoggedEndpoint& e : data.cycle.step_list_.at(0).LoggedEndpoints()) {
+      State structure;  // the endpoints only; the logs are in the run's State
+      for (const Step::LoggedEndpoint& e : data.cycle.step_list_.at(0).LoggedEndpoints(structure)) {
         if (!e.stream || e.location != BoundaryLocation::BOTTOM) continue;
         if (found) return nullptr;  // more than one: ambiguous
         found = e.stream;
@@ -89,10 +91,10 @@ namespace adsim {
       const IBoundaryStream* feed = pres_feed();
       if (!feed) {
         lookup_error = "no single bottom flow stream on step 0 at cycle " + std::to_string(p.cycle);
-      } else if (!feed->cycle_summary_.is_valid) {
+      } else if (!sim.LastRunState() || !RunSummary(*sim.LastRunState(), feed->endpoint_id_).is_valid) {
         lookup_error = "stream '" + feed->name_ + "' of step 0 has no valid summary at cycle " + std::to_string(p.cycle);
       } else {
-        pres_moles.push_back(feed->cycle_summary_.total_moles);
+        pres_moles.push_back(RunSummary(*sim.LastRunState(), feed->endpoint_id_).total_moles);
       }
       return true;
     };

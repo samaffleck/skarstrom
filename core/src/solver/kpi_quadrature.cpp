@@ -6,6 +6,7 @@
  */
 #include "../pch.h"
 #include "adsim/solver/kpi_quadrature.h"
+#include "adsim/solver/state.h"
 
 #include <algorithm>
 #include <cmath>
@@ -85,9 +86,9 @@ namespace adsim {
     KpiQuadratureLayout layout;
     layout.n_components = static_cast<int>(user_data.fluid.components_.size());
     for (const auto& step : user_data.cycle.step_list_) {
-      // LoggedEndpoints is non-const only because it hands out mutable
-      // pointers; counting does not change the step.
-      const int n = static_cast<int>(const_cast<Step&>(step).LoggedEndpoints().size());
+      // Counted on a State of its own: the count does not read the logs.
+      State counting;
+      const int n = static_cast<int>(const_cast<Step&>(step).LoggedEndpoints(counting).size());
       layout.max_endpoints = std::max(layout.max_endpoints, n);
     }
     layout.degradation = DegradationQuadratureLayout::For(user_data.adsorbent_directory, equations.domain_vectors,
@@ -357,7 +358,7 @@ namespace adsim {
           for (const auto& mb : layout.mechanisms) {
             if (mb.adsorbent != tb.adsorbent) continue;
             const DegradationMechanism& m = deg.mechanisms_[mb.mechanism_index];
-            const double r = m.Rate(rs, src.Activity(m.target_, n));
+            const double r = m.Rate(rs, src.Activity(state.Run(), tb.adsorbent, m.target_, n));
             for (std::size_t tj = ti; tj < layout.targets.size() && layout.targets[tj].adsorbent == tb.adsorbent; ++tj)
               if (layout.targets[tj].target == m.target_) out[layout.targets[tj].offset + n] += r;
             if (total_mass > 0.0) out[mb.offset] += mass[n] / total_mass * r;
@@ -405,7 +406,7 @@ namespace adsim {
     samples.clear();
     step->SampleEndpoints(state, t_relative, samples);
     static thread_local std::vector<Step::LoggedEndpoint> endpoints;
-    endpoints = step->LoggedEndpoints();
+    endpoints = step->LoggedEndpoints(state.Run());
     const int n_ep = std::min<int>(static_cast<int>(samples.size()), layout.max_endpoints);
     for (int k = 0; k < n_ep; ++k) {
       const EndpointSample& s = samples[k];
@@ -582,7 +583,7 @@ namespace adsim {
     return scale > 0.0 ? EndpointDiscrepancy() / scale : 0.0;
   }
 
-  void DistributeKpiQuadratures(Step& step, const KpiQuadratureLayout& layout,
+  void DistributeKpiQuadratures(Step& step, State& run, const KpiQuadratureLayout& layout,
                                 const std::vector<std::string>& components,
                                 const std::vector<double>& q, bool valid, StepBalance& balance) {
     const int nc = layout.n_components;
@@ -594,7 +595,7 @@ namespace adsim {
     balance.open_ends = step.NumberOfOpenEnds();
     balance.enthalpy_in = balance.enthalpy_out = balance.enthalpy_abs = 0.0;
     valid = valid && static_cast<int>(q.size()) == layout.Size();
-    const auto endpoints = step.LoggedEndpoints();
+    const auto endpoints = step.LoggedEndpoints(run);
     for (int k = 0; k < static_cast<int>(endpoints.size()); ++k) {
       EndpointIntegrals ints;
       if (valid && k < layout.max_endpoints) {
@@ -639,7 +640,7 @@ namespace adsim {
     const auto& fluid = user_data.fluid;
     double in = 0.0, out = 0.0, gross = 0.0;
     bool ok = true;
-    for (const auto& ep : step.LoggedEndpoints()) {
+    for (const auto& ep : step.LoggedEndpoints(equations.Run())) {
       const StreamData& d = *ep.data;
       const auto& t = d.time_series_;
       if (d.temperature_boundary_.size() != t.size()) { ok = false; break; }

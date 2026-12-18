@@ -63,6 +63,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include "../fixtures/run_logs.h"
 
 namespace adsim {
 
@@ -167,13 +168,13 @@ namespace adsim {
           if (auto* f = dynamic_cast<FlowBoundaryCondition*>(bc)) {
             for (auto& s : f->streams_) {
               auto* b = dynamic_cast<BoundaryStream*>(s.get());
-              endpoints.push_back({step.step_name_ + " " + s->name_, &s->stream_data_, f->location_,
+              endpoints.push_back({step.step_name_ + " " + s->name_, &RunLog(solver.GetRunState(), s->endpoint_id_), f->location_,
                                    b && b->pump_ && b->pump_->use_pump_, kPatm});
             }
           }
           if (auto* p = dynamic_cast<PressureBoundaryCondition*>(bc)) {
             const bool light_product = step.step_name_ == "Feed" && p->location_ == BoundaryLocation::TOP;
-            endpoints.push_back({step.step_name_ + " pressure boundary", &p->stream_data_, p->location_,
+            endpoints.push_back({step.step_name_ + " pressure boundary", &RunLog(solver.GetRunState(), p->endpoint_id_), p->location_,
                                  p->pump_ && p->pump_->use_pump_, light_product ? P_high : kPatm});
           }
         }
