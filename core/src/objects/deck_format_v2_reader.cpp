@@ -623,6 +623,27 @@ namespace adsim::deck_v2 {
               for (const auto& c : orders) o[c] = 1.0;
               const size_t at = block.mechanisms_.back().id_;
               Guard(Join(Join(ip, "rate"), "order"), [&] { build::SetDegradationOrders(d_, ads_id, at, o); });
+              // An LHHW rate: its denominators and their adsorption terms, as
+              // for a reaction.
+              if (kind == "lhhw") {
+                if (const rj::Value* dens = Member(*rate, "denominator")) {
+                  const std::string dp = Join(Join(ip, "rate"), "denominator");
+                  ExpectArray(*dens, dp);
+                  auto* l = dynamic_cast<LhhwRate*>(block.mechanisms_.back().rate_.get());
+                  std::string err;
+                  size_t added = 0;
+                  while (l && l->denominators_.size() < dens->Size())
+                    if (!AddDegradationDenominator(d_, ads_id, at, added, err)) Fail(dp, err);
+                  for (rj::SizeType k = 0; k < dens->Size(); ++k) {
+                    const rj::Value* terms = Member((*dens)[k], "adsorption");
+                    if (!terms) continue;
+                    ExpectArray(*terms, Join(Join(dp, k), "adsorption"));
+                    while (l && l->denominators_[k].adsorption_.size() < terms->Size())
+                      if (!AddDegradationAdsorptionTerm(d_, ads_id, at, k + 1, added, err))
+                        Fail(Join(Join(dp, k), "adsorption"), err);
+                  }
+                }
+              }
             }
           }
           for (rj::SizeType i = 0; i < list->Size(); ++i) block.mechanisms_[i].id_ = Id((*list)[i], "id", Join(mp, i));
@@ -1030,12 +1051,14 @@ namespace adsim::deck_v2 {
 
       // The writer's layout of the deck as built so far, without the measured
       // data (no registry entry is in a dataset, and its numbers are most of
-      // the text of a large deck).
+      // the text of a large deck). Unset (NaN) entries get their place too: a
+      // file can set a value that the deck built so far leaves unset (the
+      // price of an adsorbent).
       DeckFileV2 Layout() {
         std::vector<XYData> data;
         std::swap(data, d_.exp_data_.GetAllData());
         try {
-          DeckFileV2 layout = WriteDeckFileV2(d_);
+          DeckFileV2 layout = deck_v2::Write(d_, nullptr, /*place_unset=*/true);
           std::swap(data, d_.exp_data_.GetAllData());
           return layout;
         } catch (...) {
