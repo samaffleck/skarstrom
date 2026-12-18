@@ -40,6 +40,7 @@
 #include "adsim/math/constants.h"
 #include "adsim/objects/deck_builder.h"
 #include "adsim/objects/deck_edit.h"
+#include "adsim/objects/deck_io.h"
 #include "adsim/objects/fluid.h"
 #include "adsim/objects/model_kinds.h"
 #include "adsim/objects/porous_media.h"
@@ -470,6 +471,61 @@ TEST(PoreFluxClosure, RegistryLeaves) {
   back.LoadJson(json);
   EXPECT_EQ(back.GetParameter(head + "pore_flux_closure"), 1.0);
   EXPECT_DOUBLE_EQ(back.GetParameter(head + "stagnant_fraction_floor"), 0.03);
+}
+
+// A deck with the stagnant closure on both sites of a dual-rate model
+// round-trips through a version 1 (cereal) file and a version 2 file, and a
+// version 1 file read back writes the same version 2 text.
+TEST(PoreFluxClosure, DeckRoundTripsThroughVersion1AndVersion2) {
+  UserData d;
+  build::AddComponent(d, kCO2);
+  build::AddComponent(d, kN2);
+  const AdsorbentID a = build::AddAdsorbent(d, "AC");
+  build::SetIsotherm(d, a, "henry", {kCO2, kN2});
+  build::SetRateModel(d, a, kCO2, "dual_rate_ldf", "macropore_knudsen");
+  std::string err;
+  for (MassTransferSite site : {MassTransferSite::Fast, MassTransferSite::Slow}) {
+    ASSERT_TRUE(SetMassTransferResistance(d, a, kCO2, site, "macropore", true, err)) << err;
+  }
+  IMassTransferModel& rate = *d.adsorbent_directory.Get(a).adsorption_source_.mass_transfer_models_.at(kCO2);
+  auto* fast = dynamic_cast<Generic*>(rate.mtc_model_.get());
+  auto* dual = dynamic_cast<DualRateLinearDrivingForce*>(&rate);
+  ASSERT_TRUE(fast && dual);
+  auto* slow = dynamic_cast<Generic*>(dual->slow_mtc_model_.get());
+  ASSERT_TRUE(slow);
+  fast->SetClosure(PoreFluxClosure::STAGNANT);
+  fast->stagnant_fraction_floor_ = 0.03;
+  slow->SetClosure(PoreFluxClosure::STAGNANT);
+  slow->stagnant_fraction_floor_ = 0.002;
+
+  auto check = [&](UserData& back, const char* what) {
+    SCOPED_TRACE(what);
+    IMassTransferModel& r = *back.adsorbent_directory.Get(a).adsorption_source_.mass_transfer_models_.at(kCO2);
+    auto* f = dynamic_cast<Generic*>(r.mtc_model_.get());
+    auto* dr = dynamic_cast<DualRateLinearDrivingForce*>(&r);
+    ASSERT_TRUE(f && dr);
+    auto* s = dynamic_cast<Generic*>(dr->slow_mtc_model_.get());
+    ASSERT_TRUE(s);
+    EXPECT_EQ(f->Closure(), PoreFluxClosure::STAGNANT);
+    EXPECT_EQ(f->stagnant_fraction_floor_.Get(), 0.03);
+    EXPECT_EQ(s->Closure(), PoreFluxClosure::STAGNANT);
+    EXPECT_EQ(s->stagnant_fraction_floor_.Get(), 0.002);
+  };
+  std::string v1;
+  SaveToString(d, v1);
+  EXPECT_NE(v1.find("Pore_Flux_Closure"), std::string::npos);
+  UserData from_v1;
+  LoadDeck(from_v1, v1);
+  check(from_v1, "version 1");
+
+  const std::string v2 = SaveDeckV2(d);
+  EXPECT_NE(v2.find("pore_flux_closure"), std::string::npos);
+  EXPECT_NE(v2.find("stagnant_fraction_floor"), std::string::npos);
+  UserData from_v2;
+  LoadDeck(from_v2, v2);
+  check(from_v2, "version 2");
+  EXPECT_EQ(SaveDeckV2(from_v1), v2);
+  EXPECT_EQ(SaveDeckV2(from_v2), v2);
 }
 
 // A deck runs with the closure on (with Knudsen) and its result moves.
