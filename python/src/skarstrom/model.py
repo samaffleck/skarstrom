@@ -2146,7 +2146,8 @@ class Kinetics(_Node):
     switch per resistance in the group ``resistances`` (``film``,
     ``macropore``, ``molecular`` and ``knudsen`` (with macropore on; one of
     them stays on), ``micropore``, ``lumped``;
-    ``kinetics["CO2"].resistances.micropore = True``), the capacity-factor mode
+    ``kinetics["CO2"].resistances.micropore = True``), the pore-flux closure
+    ``pore_flux_closure`` (while molecular diffusion is on), the capacity-factor mode
     ``capacity_factor_mode`` (while film or macropore is on) and the parameters
     of the enabled terms. A parameter of a switched-off term is not listed
     (reading or setting it raises AttributeError). A dual-rate model's slow
@@ -2184,6 +2185,14 @@ class Kinetics(_Node):
     D_s = D_s0 exp(-E_s / R T) [m2/s]. *New in 0.24.*"""
     surface_activation_energy = Real()
     """Activation energy E_s of the surface diffusivity; 0 keeps D_s = D_s0 [J/mol]. *New in 0.24.*"""
+    pore_flux_closure = Choice()
+    """How the molecular part of the pore diffusivity treats the other components (while molecular
+    diffusion is on): "dilute" (the default, 1/D = 1/D_K + 1/D_m) or "stagnant" (the others have zero
+    net flux, 1/D = 1/D_K + S/D_m with S the sum of the other components' mole fractions).
+    *New in 0.25.*"""
+    stagnant_fraction_floor = Real()
+    """Floor of S in the "stagnant" pore-flux closure (smooth; listed only with that closure) [-].
+    *New in 0.25.*"""
     molecular_diffusion_coefficient = Real()
     """Constant molecular diffusivity D_m of the macropore term [m2/s]; 0 (the default) uses the binary-diffusion
     value from the local T and P, which scales as 1/P. Haghpanah et al. (2013) and Estupinan Perez et al. (2019)
@@ -2220,6 +2229,10 @@ class Kinetics(_Node):
     """Slow-site value of ``surface_diffusivity`` in the ``dual_rate_ldf`` model: surface diffusivity D_s0 [m2/s]."""
     slow_surface_activation_energy = Real()
     """Slow-site value of ``surface_activation_energy`` in the ``dual_rate_ldf`` model: surface diffusion activation energy E_s [J/mol]."""
+    slow_pore_flux_closure = Choice()
+    """Slow-site value of ``pore_flux_closure`` in the ``dual_rate_ldf`` model. *New in 0.25.*"""
+    slow_stagnant_fraction_floor = Real()
+    """Slow-site value of ``stagnant_fraction_floor`` in the ``dual_rate_ldf`` model [-]. *New in 0.25.*"""
     slow_molecular_diffusion_coefficient = Real()
     """Slow-site value of ``molecular_diffusion_coefficient`` in the ``dual_rate_ldf`` model: constant molecular diffusivity D_m [m2/s]."""
     slow_film_resistance_factor = Real()
@@ -2596,7 +2609,8 @@ class Adsorbent(_Node):
         ``"molecular"`` off after with ``set_rate_resistance``); ``capacity_factor_mode`` is ``"none"``,
         ``"slope"``, ``"secant"`` or ``"fixed"``. Both apply to the two sites of a dual-rate model. Then
         ``values`` set the parameters of the enabled terms (a parameter of a switched-off term raises
-        AttributeError)."""
+        AttributeError); ``pore_flux_closure`` (``"dilute"`` or ``"stagnant"``, *new in 0.25*) is set
+        before the others, so ``stagnant_fraction_floor`` can follow in the same call."""
         name = self._sim._component(component)
         self._sim._build("set_rate_model", self._id, name, model, coefficient)
         sites = ["fast", "slow"] if model == "dual_rate_ldf" else ["fast"]
@@ -2615,6 +2629,11 @@ class Adsorbent(_Node):
             for site in sites:
                 self._sim.edit.set_capacity_factor_mode(self._id, name, capacity_factor_mode, site=site)
         ads = self._fresh()
+        # The pore-flux closures first: they decide whether their floors are listed.
+        closures = {k: values.pop(k) for k in ("pore_flux_closure", "slow_pore_flux_closure") if k in values}
+        if closures:
+            _apply(ads.kinetics[name], closures)
+            ads = self._fresh()
         _apply(ads.kinetics[name], values)
         return ads
 

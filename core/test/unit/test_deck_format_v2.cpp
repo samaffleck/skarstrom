@@ -477,6 +477,40 @@ TEST_F(DeckFormatV2, ReactionsAndDegradationAreWrittenCompletely) {
   CheckDeck("reactions", deck);
 }
 
+// No example deck uses the stagnant pore-flux closure: an example deck with
+// it (and a floor) on every molecular macropore term, through the same checks.
+TEST_F(DeckFormatV2, PoreFluxClosureIsWrittenCompletely) {
+  UserData d;
+  LoadDeckFlexible(d, ReadText(kExamples / "Illustrative_Diluted_Bed.json"));
+  int set = 0;
+  for (auto& [id, ads] : d.adsorbent_directory.GetAll())
+    for (auto& [c, m] : ads.adsorption_source_.mass_transfer_models_) {
+      auto* g = m ? dynamic_cast<MassTransferCoefficientSeriesResistance*>(m->mtc_model_.get()) : nullptr;
+      if (!g || !g->MolecularDiffusion()) continue;
+      g->SetClosure(PoreFluxClosure::STAGNANT);
+      g->stagnant_fraction_floor_ = 0.02;
+      ++set;
+    }
+  ASSERT_GT(set, 0);
+  std::string deck;
+  SaveToString(d, deck);
+  CheckDeck("stagnant closure", deck);
+  const DeckFileV2 file = WriteDeckFileV2(d);
+  bool closure = false, floor = false;
+  for (const auto& p : file.placements) {
+    if (p.path.find(".pore_flux_closure") != std::string::npos) {
+      closure = true;
+      EXPECT_NE(p.pointer.find("/coefficient/pore_flux_closure"), std::string::npos) << p.pointer;
+    }
+    if (p.path.find(".stagnant_fraction_floor") != std::string::npos) {
+      floor = true;
+      EXPECT_NE(p.pointer.find("/coefficient/stagnant_fraction_floor"), std::string::npos) << p.pointer;
+    }
+  }
+  EXPECT_TRUE(closure);
+  EXPECT_TRUE(floor);
+}
+
 // No example deck has surface diffusion on: an example deck with the switch
 // and its leaves set on every macropore term, through the same checks.
 TEST_F(DeckFormatV2, SurfaceDiffusionIsWrittenCompletely) {

@@ -784,6 +784,16 @@ namespace adsim {
             ms.PushBack(mv, a);
           }
           Set(v, "capacity_modes", std::move(ms), a);
+          Value cs(rapidjson::kArrayType);
+          for (const PoreFluxClosureDescriptor& c : k.pore_flux_closures) {
+            Value cv(rapidjson::kObjectType);
+            Set(cv, "tag", c.tag, a);
+            Set(cv, "label", c.label, a);
+            Set(cv, "latex", c.latex, a);
+            Set(cv, "parameters", StrList(c.parameters, a), a);
+            cs.PushBack(cv, a);
+          }
+          Set(v, "pore_flux_closures", std::move(cs), a);
           Value pr(rapidjson::kArrayType);
           for (const PresetDescriptor& p : k.presets) {
             Value pv(rapidjson::kObjectType);
@@ -892,6 +902,10 @@ namespace adsim {
       if (const KindDescriptor* k = FindKind(ModelFamily::RateCoefficient, "series_resistance"))
         for (const auto& m : k->capacity_modes)
           if (m.tag == choice) label = m.label;
+    } else if (key == "pore_flux_closure" || key == "slow_pore_flux_closure") {
+      if (const KindDescriptor* k = FindKind(ModelFamily::RateCoefficient, "series_resistance"))
+        for (const auto& c : k->pore_flux_closures)
+          if (c.tag == choice) label = c.label;
     } else {
       // Choices whose name does not read as a label.
       static const std::map<std::string, std::map<std::string, std::string>> fixed = {

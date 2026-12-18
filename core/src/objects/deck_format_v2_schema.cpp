@@ -150,6 +150,15 @@ namespace adsim::deck_v2 {
           SetMassTransferResistance(d, ads, "CarbonDioxide", site, t, true, err);
         SetCapacityFactorMode(d, ads, "CarbonDioxide", site, CapacityFactorMode::FIXED, err);
       }
+      // The stagnant pore-flux closure on both sites (its floor is a key).
+      {
+        IMassTransferModel& rate = *d.adsorbent_directory.Get(ads).adsorption_source_.mass_transfer_models_.at("CarbonDioxide");
+        if (auto* g = dynamic_cast<MassTransferCoefficientSeriesResistance*>(rate.mtc_model_.get()))
+          g->SetClosure(PoreFluxClosure::STAGNANT);
+        if (auto* dual = dynamic_cast<DualRateLinearDrivingForce*>(&rate))
+          if (auto* g = dynamic_cast<MassTransferCoefficientSeriesResistance*>(dual->slow_mtc_model_.get()))
+            g->SetClosure(PoreFluxClosure::STAGNANT);
+      }
       // Reactions of every rate kind (an LHHW one with two denominators).
       const AdsorbentID cat = b::AddAdsorbent(d, "Catalyst");
       const std::map<std::string, double> smr{{"Methane", -1}, {"Water", -1}, {"CarbonMonoxide", 1}, {"Hydrogen", 3}};
