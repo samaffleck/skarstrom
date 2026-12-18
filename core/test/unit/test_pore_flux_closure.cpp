@@ -46,6 +46,7 @@
 #include "adsim/objects/porous_media.h"
 #include "adsim/simulation.h"
 #include "adsim/solver/deck_warnings.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -511,8 +512,7 @@ TEST(PoreFluxClosure, DeckRoundTripsThroughVersion1AndVersion2) {
     EXPECT_EQ(s->Closure(), PoreFluxClosure::STAGNANT);
     EXPECT_EQ(s->stagnant_fraction_floor_.Get(), 0.002);
   };
-  std::string v1;
-  SaveToString(d, v1);
+  const std::string v1 = adsim::test::V1DeckText(d);
   EXPECT_NE(v1.find("Pore_Flux_Closure"), std::string::npos);
   UserData from_v1;
   LoadDeck(from_v1, v1);
