@@ -16,7 +16,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 
 ## Summary
 
-124 cases from 19 publications; 479 asserted comparisons (0 outside their recorded tolerance) and 168 informational ones. Summary generated on 2026-12-07.
+124 cases from 19 publications; 479 asserted comparisons (0 outside their recorded tolerance) and 168 informational ones. Summary generated on 2026-12-18.
 
 | Publication | Cases | Against | Comparisons | Median error | Worst error |
 |---|---|---|---|---|---|
@@ -666,18 +666,20 @@ R. Vysyaraju, J.A. Sawada, L. Estupiñan Perez, A. Rajendran, Simulation and exp
 
 **Findings.**
 
-- The N2 breakthrough loadings match the reported value (ambient) and the DSL value (11.2 bar) to 2-4 %, and the peak bed temperature to 0.3 K.
-- He purity is 0.54 pp below the paper model (1.4 pp above the experiment), and He recovery is 63 % against 31 %: the deck is a single bed with self-equalisation, the experiment and the paper's model are a 3-bed cycle.
+- The N2 breakthrough loadings are within 3.9 % (ambient, reported value) and 1.9 % (11.2 bar, DSL value derived from Table 2) and the peak bed temperature within 0.22 K.
+- PSA Exp. 1: He purity 99.95 % against 98.0 % (experiment) and 99.9 % (paper model); He recovery 63.1 % against 30.6 % and 31.3 %. The recovery is set by the deck's ADS feed velocity, which has no source in the paper; at the paper's recovery the model gives 99.9999 % purity. The single-bed equalisation conserves moles at CSS, so the bed count is not the cause.
+- The cycle has one cyclic steady state (eight starts and solver settings agree to 0.0001 pp in purity and 0.003 pp in recovery) and passes on Linux, macOS and Windows.
+- The paper text and SI were not read in this review: the provenance and model-form audits, the Exp. 1 feed flow and the digitisation of Figs. 4-5 are open.
 
 | Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
 |---|---|---|---|---|---|---|---|
-| DCB_Ambient_N2 | N2 equilibrium loading | experiment | 0.538 mol/kg | 0.56 mol/kg | 3.92 % rel. error | 4.9 % | Sect. 4.2 text (Fig. 4a) |
-| DCB_Ambient_N2 | peak bed temperature | experiment | 304.2 K | 304 K | 0.223 K abs. error | 0.56 K | Sect. 4.2 text (Fig. 4) |
-| DCB_HighPressure_N2 | N2 equilibrium loading | isotherm (derived) | 2.126 mol/kg | 2.167 mol/kg | 1.89 % rel. error | 2.9 % | Table 2 DSL parameters evaluated at 11.2 bar, 298 K (Sect. 4.2, Fig. 5b) |
-| PSA_Exp1 | He purity vs experiment | experiment | 99.95 % | 98 % | 1.95 pp abs. error | 2.4 pp | Table 3, Exp. 1, Exp Pu_He |
-| PSA_Exp1 | He purity vs paper model | paper model | 99.95 % | 99.9 % | 0.0535 pp abs. error | 0.084 pp | Table 3, Exp. 1, Model Pu_He |
-| PSA_Exp1 | He recovery vs experiment | experiment | 63.14 % | 30.6 % | 32.5 pp abs. error | 36 pp | Table 3, Exp. 1, Exp Re_He |
-| PSA_Exp1 | He recovery vs paper model | paper model | 63.14 % | 31.3 % | 31.8 pp abs. error | 35 pp | Table 3, Exp. 1, Model Re_He |
+| DCB_Ambient_N2 | N2 equilibrium loading | experiment | 0.538 mol/kg | 0.56 mol/kg | 3.92 % rel. error | 4.4 % | Sect. 4.2 text (Fig. 4a) |
+| DCB_Ambient_N2 | peak bed temperature | experiment | 304.2 K | 304 K | 0.223 K abs. error | 0.25 K | Sect. 4.2 text (Fig. 4) |
+| DCB_HighPressure_N2 | N2 equilibrium loading | isotherm (derived) | 2.126 mol/kg | 2.167 mol/kg | 1.89 % rel. error | 2.1 % | Table 2 DSL parameters evaluated at 11.2 bar, 298 K (Sect. 4.2, Fig. 5b) |
+| PSA_Exp1 | He purity vs experiment | experiment | 99.95 % | 98 % | 1.95 pp abs. error | 1.98 pp | Table 3, Exp. 1, Exp Pu_He |
+| PSA_Exp1 | He purity vs paper model | paper model | 99.95 % | 99.9 % | 0.0535 pp abs. error | 0.074 pp | Table 3, Exp. 1, Model Pu_He |
+| PSA_Exp1 | He recovery vs experiment | experiment | 63.14 % | 30.6 % | 32.5 pp abs. error | 33.1 pp | Table 3, Exp. 1, Exp Re_He |
+| PSA_Exp1 | He recovery vs paper model | paper model | 63.14 % | 31.3 % | 31.8 pp abs. error | 32.4 pp | Table 3, Exp. 1, Model Re_He |
 
 ??? note "Notes on these comparisons"
 
@@ -686,8 +688,8 @@ R. Vysyaraju, J.A. Sawada, L. Estupiñan Perez, A. Rajendran, Simulation and exp
     - DERIVED, not printed in the paper: the paper states the measured high-pressure DCB loading 'was within 5% of the loading obtained from the DSL model'; this is that DSL loading computed from Table 2
     - measured at CSS (3-bed rig)
     - paper's detailed model
-    - measured at CSS (3-bed rig); single-bed model with self-equalisation vs the paper's 3-bed rig; recovery by He conservation
-    - paper's detailed model; single-bed model with self-equalisation vs the paper's 3-bed model
+    - measured at CSS (3-bed rig); recovery by He conservation; set by the ADS feed velocity, which is not traced to the paper (README Attribution)
+    - paper's detailed model; set by the ADS feed velocity, which is not traced to the paper (README Attribution)
 
 Input decks, assumptions and known discrepancies: [`core/test/papers/vysyarajua_2024/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/vysyarajua_2024/README.md).
 
