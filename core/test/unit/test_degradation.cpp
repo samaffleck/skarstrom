@@ -36,6 +36,7 @@
 #include "adsim/objects/porous_media.h"
 #include "adsim/simulation.h"
 #include "adsim/solver/cycle_state.h"
+#include "adsim/solver/state.h"
 
 namespace adsim {
 namespace {
@@ -286,10 +287,10 @@ TEST(DegradationCapacity, EveryIsothermKindScales) {
     d.Initialise(eq);
     SetVariedState(d, eq, ads);
     auto& src = d.adsorbent_directory.Get(ads).adsorption_source_;
-    ASSERT_FALSE(src.HasActivity());
+    ASSERT_FALSE(src.HasActivity(eq.Run(), ads));
     const auto fresh = EquilibriumLoadings(d, eq, ads);
     src.SetUniformActivity({{kDegradationAllComponents, 0.8}, {comp, 0.6}});
-    ASSERT_TRUE(src.HasActivity());
+    ASSERT_TRUE(src.HasActivity(eq.Run(), ads));
     const auto aged = EquilibriumLoadings(d, eq, ads);
     const auto& layer = d.bed.layers_.layers_.front();
     bool nonzero = false;
@@ -299,10 +300,10 @@ TEST(DegradationCapacity, EveryIsothermKindScales) {
       nonzero = nonzero || fresh.at(comp)[c] != 0.0;
     }
     if (t != IsothermType::INERT) EXPECT_TRUE(nonzero);
-    // Per-cell values win over the uniform ones.
+    // Per-cell values (the run's State) win over the uniform ones.
     std::vector<double> cells(eq.pressure.var.size(), 1.0);
     cells[layer.domain_.start_index] = 0.25;
-    src.SetCellActivity(comp, cells);
+    eq.Run().activity[ads][comp] = cells;
     const auto per_cell = EquilibriumLoadings(d, eq, ads);
     EXPECT_DOUBLE_EQ(per_cell.at(comp)[layer.domain_.start_index], 0.2 * fresh.at(comp)[layer.domain_.start_index]);
     EXPECT_DOUBLE_EQ(per_cell.at(comp)[layer.domain_.end_index], 0.8 * fresh.at(comp)[layer.domain_.end_index]);

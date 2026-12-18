@@ -215,7 +215,7 @@ namespace adsim {
       const auto a = solver.GetLog().GetVariable(0, 0, VariableType::APPROACH_TO_FLUIDISATION).values;
       for (const auto& row : a)
         for (size_t i = 1; i + 2 < row.size(); ++i) max_approach = std::max(max_approach, row[i]);
-      for (const auto& w : CheckOperatingLimits(data, solver.GetLog()).warnings)
+      for (const auto& w : CheckOperatingLimits(data, solver.GetLog(), -1, &solver.GetRunState()).warnings)
         fluidisation_warnings += w.limit == OperatingLimit::Fluidisation;
     });
     ASSERT_GT(max_approach, 1.0) << "the guard needs a pressure gradient above the solid's weight";

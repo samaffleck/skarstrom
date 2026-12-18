@@ -330,8 +330,8 @@ TEST(DeckEditCascades, ConnectAndRepair) {
   ASSERT_TRUE(ConnectEndpoints(d, e1, f2, err)) << err;
   EXPECT_FALSE(ConnectEndpoints(d, e1, f2, err)) << "already connected";
   auto h1 = *d.cycle.FindEndpoint(e1), h2 = *d.cycle.FindEndpoint(f2);
-  EXPECT_EQ(ConnOf(h1).stream_, &h2.stream->stream_data_);
-  EXPECT_EQ(ConnOf(h2).stream_, &h1.pressure->stream_data_);
+  EXPECT_EQ(ConnOf(h1).partner_, &h2.stream->endpoint_id_);
+  EXPECT_EQ(ConnOf(h2).partner_, &h1.pressure->endpoint_id_);
   EXPECT_EQ(RepairConnections(d), 0u);
 
   // An orphan: erase the partner by hand.

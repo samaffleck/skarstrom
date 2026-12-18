@@ -22,32 +22,33 @@
 namespace adsim {
 
   class Connection;
+  class State;
 
   // Models a buffer tank between two steps: a consumer inlet pulls a
   // user-specified percentage of the source endpoint's most-recently-completed
   // total moles, distributed uniformly over the consumer step's duration, and
   // adopts the source's molar-flow-weighted average temperature and composition.
   //
-  // Until the source step has completed at least one run (`summary_->is_valid`
-  // is false), the consumer falls back to its user-specified "first-cycle
+  // The source's summary is run data: the run's State holds it
+  // (State::endpoints[source_endpoint_id_].summary). Until the source step has
+  // completed at least one run in this run (no valid summary), the consumer falls back to its user-specified "first-cycle
   // assumption" values (`temperature_`, `mole_fraction`, `boundary_flow_`).
   class BufferTankSource {
   public:
     void Activate(const std::string& source_step_name, const std::string& source_endpoint_name);
     void Deactivate();
     bool IsActive() const noexcept { return active_; }
-    bool IsReady()  const noexcept { return active_ && summary_ != nullptr && summary_->is_valid; }
+    // The source's summary in `run`, or nullptr when the tank is inactive or
+    // the source has no entry.
+    const CycleEndpointSummary* Summary(const State& run) const;
+    bool IsReady(const State& run) const { const CycleEndpointSummary* s = Summary(run); return s && s->is_valid; }
     bool PerformChecks(std::string& error_msg) const;
 
-    // Consumer-side accessors. All assume IsReady(); callers should branch on
-    // IsReady() and fall back to direct values when it returns false.
-    double GetMolarFlow(double consumer_step_time) const;          // [mol/s]
-    double GetTemperature() const;                                 // [K]
-    double GetMoleFraction(const std::string& component) const;    // [-]
-
-    // Resolved at solver start by Cycle::ResolveBufferTankSources from
-    // (source_step_name_, source_endpoint_name_); not serialised.
-    CycleEndpointSummary* summary_ = nullptr;
+    // Consumer-side accessors. All assume IsReady(run); callers should branch
+    // on IsReady(run) and fall back to direct values when it returns false.
+    double GetMolarFlow(const State& run, double consumer_step_time) const;          // [mol/s]
+    double GetTemperature(const State& run) const;                                 // [K]
+    double GetMoleFraction(const State& run, const std::string& component) const;    // [-]
 
     ExpressionParam percentage_{100.0}; // 0..100, validated in PerformChecks
     // The source endpoint. The IDs (Step::id_, endpoint_id_) are the
@@ -151,11 +152,13 @@ namespace adsim {
   //   3. otherwise the user-specified value (also the first-cycle assumption
   //      of a connection that has no data yet).
   // A component missing from `assumed_mole_fraction` reads as 0.
-  double SelectInletTemperature(const BufferTankSource& buffer_tank,
+  double SelectInletTemperature(const State& run,
+                                const BufferTankSource& buffer_tank,
                                 const Connection& connection,
                                 double assumed_temperature,
                                 double time);
-  double SelectInletMoleFraction(const BufferTankSource& buffer_tank,
+  double SelectInletMoleFraction(const State& run,
+                                 const BufferTankSource& buffer_tank,
                                  const Connection& connection,
                                  const ExpressionMap& assumed_mole_fraction,
                                  const std::string& component,

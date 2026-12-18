@@ -15,6 +15,17 @@
 
 namespace adsim {
 
+	// The run values of a pressure ramp, set at each step start by its
+	// pressure-driven parent (pressure BC, valve stream) and kept in the run's
+	// State (State::step_values): the ramp starts at the bed-end pressure and,
+	// unless the profile has its own ramp time (use_step_time_ off), spans
+	// the whole step. They never overwrite the user's ExpressionParams, which
+	// are what the deck saves.
+	struct RampStart {
+		double start_value = 0.0;  // [Pa] the bed-end pressure at the step start
+		double step_time = 0.0;    // [s] the step time
+	};
+
 	static const char* BoundaryValueTypeList[] = {
 		"Constant",		// 0
 		"Linear",		// 1
@@ -36,15 +47,12 @@ namespace adsim {
 		virtual ~IBoundaryValue() = default;
 
 		virtual BoundaryValueType GetType() = 0;
-		virtual double GetValue(double current_time) = 0;
-		// Called at every step start by pressure-driven parents (pressure BC,
-		// valve stream): the start value is the current bed-end pressure and,
-		// unless the profile has its own ramp time (use_step_time_ off), the
-		// ramp spans the whole step. These are RUNTIME values held in
-		// transient members (never serialised) — they must not overwrite the
-		// user's ExpressionParams, which are what the deck saves.
-		virtual void InitialiseStartValue(double start_value) = 0;
-		virtual void InitialiseStepTime(double step_time) {};
+		// The value at `current_time` (seconds since the step start). `run`:
+		// the run's start values of a pressure ramp (RampStart, set at each step
+		// start in State::step_values by pressure-driven parents: pressure BC,
+		// valve stream); nullptr uses the profile's own start value and ramp
+		// time. A profile never changes during a run.
+		virtual double GetValue(double current_time, const RampStart* run = nullptr) const = 0;
 
 		// Re-evaluate any ExpressionParam fields using the provided context.
 		// Call once before starting the solver so user-variable references are fresh.
@@ -62,8 +70,7 @@ namespace adsim {
 		ConstantBoundaryValue(double value) : constant_value_(value) {}
 
 		BoundaryValueType GetType() override { return BoundaryValueType::CONSTANT; }
-		double GetValue(double time) override;
-		void InitialiseStartValue(double start_value) override {}
+		double GetValue(double time, const RampStart* run = nullptr) const override;
 		void EvaluateExpressions(const EvalContext& ctx) override { constant_value_.Evaluate(ctx); }
 
 		ExpressionParam constant_value_{1e5};
@@ -87,12 +94,7 @@ namespace adsim {
 	class LinearBoundaryValue : public IBoundaryValue {
 	public:
 		BoundaryValueType GetType() override { return BoundaryValueType::LINEAR; }
-		double GetValue(double time) override;
-		void InitialiseStartValue(double start_value) override { runtime_start_value_ = start_value; }
-		void InitialiseStepTime(double step_time) override {
-			if (use_step_time_) runtime_ramp_time_ = step_time;
-			else runtime_ramp_time_.reset();
-		}
+		double GetValue(double time, const RampStart* run = nullptr) const override;
 		void EvaluateExpressions(const EvalContext& ctx) override {
 			end_value_.Evaluate(ctx);
 			start_value_.Evaluate(ctx);
@@ -109,11 +111,6 @@ namespace adsim {
 		bool use_step_time_ = true;
 
 	private:
-		// Transient runtime overrides set by InitialiseStartValue / InitialiseStepTime
-		// (pressure/valve parents only); when present GetValue uses them instead of
-		// start_value_ / ramp_time_. Not serialised.
-		std::optional<double> runtime_start_value_;
-		std::optional<double> runtime_ramp_time_;
 
 		friend class cereal::access;
 		template <class Archive>
@@ -139,12 +136,7 @@ namespace adsim {
 	class ExponentialBoundaryValue : public IBoundaryValue {
 	public:
 		BoundaryValueType GetType() override { return BoundaryValueType::EXPONENTIAL; }
-		double GetValue(double time) override;
-		void InitialiseStartValue(double start_value) override { runtime_start_value_ = start_value; }
-		void InitialiseStepTime(double step_time) override {
-			if (use_step_time_) runtime_step_time_ = step_time;
-			else runtime_step_time_.reset();
-		}
+		double GetValue(double time, const RampStart* run = nullptr) const override;
 		void EvaluateExpressions(const EvalContext& ctx) override {
 			end_value_.Evaluate(ctx);
 			start_value_.Evaluate(ctx);
@@ -161,9 +153,6 @@ namespace adsim {
 		bool use_step_time_ = true;
 
 	private:
-		// Transient runtime overrides (see LinearBoundaryValue). Not serialised.
-		std::optional<double> runtime_start_value_;
-		std::optional<double> runtime_step_time_;
 
 		friend class cereal::access;
 		template <class Archive>
@@ -199,8 +188,7 @@ namespace adsim {
 	class DoubleExponentialBoundaryValue : public IBoundaryValue {
 	public:
 		BoundaryValueType GetType() override { return BoundaryValueType::DOUBLE_EXPONENTIAL; }
-		double GetValue(double time) override;
-		void InitialiseStartValue(double start_value) override { runtime_start_value_ = start_value; }
+		double GetValue(double time, const RampStart* run = nullptr) const override;
 		void EvaluateExpressions(const EvalContext& ctx) override {
 			end_value_.Evaluate(ctx);
 			start_value_.Evaluate(ctx);
@@ -216,7 +204,6 @@ namespace adsim {
 		ExpressionParam weight_{0.5};    // [-] share of the initial excess in the slow term
 
 	private:
-		std::optional<double> runtime_start_value_;  // not serialised (see LinearBoundaryValue)
 
 		friend class cereal::access;
 		template <class Archive>
@@ -243,12 +230,7 @@ namespace adsim {
 	class LogLinearBoundaryValue : public IBoundaryValue {
 	public:
 		BoundaryValueType GetType() override { return BoundaryValueType::LOG_LINEAR; }
-		double GetValue(double time) override;
-		void InitialiseStartValue(double start_value) override { runtime_start_value_ = start_value; }
-		void InitialiseStepTime(double step_time) override {
-			if (use_step_time_) runtime_ramp_time_ = step_time;
-			else runtime_ramp_time_.reset();
-		}
+		double GetValue(double time, const RampStart* run = nullptr) const override;
 		void EvaluateExpressions(const EvalContext& ctx) override {
 			end_value_.Evaluate(ctx);
 			start_value_.Evaluate(ctx);
@@ -262,9 +244,6 @@ namespace adsim {
 		bool use_step_time_ = true;
 
 	private:
-		// Transient runtime overrides (see LinearBoundaryValue). Not serialised.
-		std::optional<double> runtime_start_value_;
-		std::optional<double> runtime_ramp_time_;
 
 		friend class cereal::access;
 		template <class Archive>

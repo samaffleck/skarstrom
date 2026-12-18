@@ -9,6 +9,7 @@
 #include "adsim/boundary_conditions/boundary_stream.h"
 #include "adsim/boundary_conditions/step.h"
 #include "adsim/boundary_conditions/boundary_conditions.h"
+#include "adsim/solver/state.h"
 
 #include <atomic>
 #include <cmath>
@@ -21,7 +22,7 @@ namespace adsim {
     IBoundaryStream& connected_stream  
   ) {
     type_ = ValveConnection::CONNECTED;
-    stream_ = &connected_stream.stream_data_;
+    partner_ = &connected_stream.endpoint_id_;
     pair_id_ = id;
   }
 
@@ -30,28 +31,32 @@ namespace adsim {
     PressureBoundaryCondition& connected_pressure_boundary  
   ) {
     type_ = ValveConnection::CONNECTED;
-    stream_ = &connected_pressure_boundary.stream_data_;
+    partner_ = &connected_pressure_boundary.endpoint_id_;
     pair_id_ = id;
   }
 
   // Keeps id (only used during serialisation)
   void Connection::DisconnectKeepID() {
     type_ = ValveConnection::NOT_CONNECTED;
-    stream_ = nullptr;
+    partner_ = nullptr;
   }
 
   // Resets id and the replay options (they belong to the pair)
   void Connection::Disconnect() {
     type_ = ValveConnection::NOT_CONNECTED;
-    stream_ = nullptr;
+    partner_ = nullptr;
     pair_id_ = 0;
     max_pressure_ = 0.0;
     non_negative_ = false;
   }
 
+  const StreamData* Connection::PartnerHistory(const State& run) const {
+    return partner_ ? run.History(*partner_) : nullptr;
+  }
+
   bool Connection::PerformChecks(std::string& error_msg) const {
     if (type_ == ValveConnection::CONNECTED) {
-      if (stream_ == nullptr) {
+      if (partner_ == nullptr) {
         error_msg += "No connected boundary selected.\n";
         return false;
       }

@@ -5,6 +5,7 @@
  * Licensed under the terms in the LICENSE file at the repository root.
  */
 #include "adsim/equations/adsorbent_equations.h"
+#include "adsim/solver/state.h"
 #include "adsim/objects/user_data.h"
 #include "adsim/solver/run_context.h"
 #include "adsim/boundary_conditions/step.h"
@@ -69,7 +70,7 @@ namespace adsim {
   };
   static inline InternalExchanger ActiveInternalExchanger(const RunContext& context) {
     const UserData* udata = &context.Data();
-    const RunState& run = context.State();
+    const State& run = context.State();
     InternalExchanger x;
     const HeatingMedium* medium = ActiveHeatingMedium(context.Eq());
     if (!medium) return x;
@@ -3249,7 +3250,10 @@ namespace adsim {
     };
     const auto& viscosity = state.viscosity.var;
 
-    for (auto& field : state.reaction_fields) {
+    auto& warm_starts = context.State().reactions;
+    for (std::size_t field_index = 0; field_index < state.reaction_fields.size(); ++field_index) {
+      auto& field = state.reaction_fields[field_index];
+      ReactionWarmStart& warm = warm_starts[field_index];
       auto& rate = field->rate.var;
       auto& extent = field->extent_rate.var;
       std::fill(rate.begin(), rate.end(), 0.0);
@@ -3397,10 +3401,10 @@ namespace adsim {
         }
         auto eta_at = [&](const ReactionState& s) {
           if (thiele) return r->Effectiveness(s, cell_geometry[n], particle_density, d_eff, nullptr,
-                                              &field->equilibrium_guess[n]);
+                                              &warm.equilibrium_guess[n]);
           if (dusty_gas) {
             if (!pairs_complete) return 1.0;
-            return r->Effectiveness(s, cell_geometry[n], particle_density, 0.0, &pores, &field->equilibrium_guess[n]);
+            return r->Effectiveness(s, cell_geometry[n], particle_density, 0.0, &pores, &warm.equilibrium_guess[n]);
           }
           return r->effectiveness_.effectiveness_.Get();
         };
@@ -3423,7 +3427,7 @@ namespace adsim {
           if (total > 0.0) share = own / total;
           const double d_A = film_D ? std::max((*film_D)[n], 1e-9) : 0.0;
           const double kfa = l > 0.0 ? Sh[n] * d_A / l * dv.av[n] * share : 0.0;
-          rate_n = r->FilmLimitedRate(rs, kfa, rho_b, eta_at, &field->film_guess[n]);
+          rate_n = r->FilmLimitedRate(rs, kfa, rho_b, eta_at, &warm.film_guess[n]);
         } else {
           const double eta = eta_at(rs);
           rate_n = eta * r->IntrinsicRate(rs);

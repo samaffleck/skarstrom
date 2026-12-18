@@ -6,6 +6,7 @@
  */
 #include "../pch.h"
 #include "adsim/equations/mass_transfer_model.h"
+#include "adsim/solver/state.h"
 #include "adsim/equations/equation.h"
 #include "adsim/equations/isotherm.h"
 #include "adsim/objects/reactor.h"
@@ -179,7 +180,7 @@ namespace adsim {
           if (source_) basis.emplace(*source_, state, start, end);
           isotherm_->Update(params);
         }
-        if (source_) source_->ScaleByActivity(component, start, end, qi_sat);  // degradation capacity factor
+        if (source_) source_->ScaleByActivity(state.Run(), ads_id, component, start, end, qi_sat);  // degradation capacity factor
         std::swap(q_scratch_, qi_sat);   // q_scratch_ = q* at the floored state; qi_sat = the original, restored
       }
       std::copy(y_scratch_.begin(), y_scratch_.end(), yi.begin());
@@ -279,7 +280,7 @@ namespace adsim {
       if (source_) basis.emplace(*source_, state, start, end);
       isotherm_->Update(params);
     }
-    if (source_) source_->ScaleByActivity(component, start, end, qi_sat);  // degradation capacity factor
+    if (source_) source_->ScaleByActivity(state.Run(), ads_id, component, start, end, qi_sat);  // degradation capacity factor
     std::swap(out, qi_sat);  // out = the new q*; qi_sat = the original, restored
   }
 
@@ -763,7 +764,7 @@ namespace adsim {
           if (source_) basis.emplace(*source_, state, start, end);
           isotherm_->Update(params);
         }
-        if (source_) source_->ScaleByActivity(component, start, end, qi_sat);  // degradation capacity factor
+        if (source_) source_->ScaleByActivity(state.Run(), ads_id, component, start, end, qi_sat);  // degradation capacity factor
         std::swap(q_floor, qi_sat);   // q_floor = q* at the floored state; qi_sat = the original, restored
       }
       std::copy(y_scratch_.begin(), y_scratch_.end(), yi.begin());
@@ -820,7 +821,7 @@ namespace adsim {
       if (source_) basis.emplace(*source_, state, start, end);
       isotherm_->Update(params);
     }
-    if (source_) source_->ScaleByActivity(component, start, end, qi_sat);  // degradation capacity factor
+    if (source_) source_->ScaleByActivity(state.Run(), ads_id, component, start, end, qi_sat);  // degradation capacity factor
     std::swap(out, qi_sat);  // out = the new q*; qi_sat = the original, restored
   }
 

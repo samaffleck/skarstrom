@@ -234,24 +234,26 @@ namespace adsim {
 	public:
 		Step();
 
+		// Sets the step's boundary conditions up for a run of it (clears their
+		// logs in the run's State, Equations::Run).
 		void Initialise(Equations& state);
     void LogOutletConditions(Equations& state, double time);
-    void ClearOutletConditions();
+    // Clears the step's endpoint logs in `run`.
+    void ClearOutletConditions(State& run);
 
     // Walks both boundary conditions, computes a CycleEndpointSummary from each
-    // endpoint's stream_data_ (the just-finished step's logged time series)
-    // and stores it on the endpoint's cycle_summary_. Called at the end of
+    // endpoint's log in `run` (the just-finished step's logged time series)
+    // and stores it as that endpoint's summary in `run`. Called at the end of
     // every IntegrateStep so any later step in the same or subsequent cycle
     // can read the most-recent run's aggregates via BufferTankSource.
-    void UpdateCycleSummary(int cycle_index);
+    void UpdateCycleSummary(State& run, int cycle_index);
 
-    // Invalidates every endpoint's cycle_summary_ (is_valid = false). Called
-    // by both solvers at the start of a run so a summary left over from a
-    // previous run (or loaded from a saved deck) is never consumed: until the
-    // source step completes in THIS run, buffer-tank consumers use their
-    // first-cycle assumption values.
-    void ClearCycleSummary();
+    // Invalidates every endpoint's summary in `run` (is_valid = false).
+    void ClearCycleSummary(State& run);
 
+    // The summaries below are the ones the deck file holds (cycle_summary_,
+    // a pass-through a run never reads); the lookups say which endpoint a
+    // name or ID resolves to.
     // Returns the summary attached to the named endpoint, or nullptr if no
     // such endpoint exists on this step. For FlowBoundaryCondition streams,
     // the lookup key is the stream's name_; for PressureBoundaryCondition
@@ -269,14 +271,16 @@ namespace adsim {
     // in BoundaryLog order: the bottom boundary condition's endpoints, then
     // the top's, streams in their order (GetAllBoundaryStreams(const Step&)).
     struct LoggedEndpoint {
-      StreamData* data = nullptr;           // its stream log
+      StreamData* data = nullptr;           // its stream log (in the run's State)
       BoundaryLocation location = BoundaryLocation::BOTTOM;
       IBoundaryStream* stream = nullptr;    // set for a flow stream
       PressureBoundaryCondition* pressure = nullptr;  // set for a pressure boundary
     };
-    std::vector<LoggedEndpoint> LoggedEndpoints();
+    // `run` holds the logs (State::endpoints; an absent entry is created).
+    std::vector<LoggedEndpoint> LoggedEndpoints(State& run);
     // Appends what every logged endpoint carries at `time` (seconds since the
-    // step start) to `out`, in LoggedEndpoints order. Records nothing: the
+    // step start) to `out`, in LoggedEndpoints order (the logs are in
+    // state.Run()). Records nothing: the
     // KPI quadratures evaluate it inside the integrator.
     void SampleEndpoints(const Equations& state, double time, std::vector<EndpointSample>& out);
     // Bed ends that are not closed (0, 1 or 2).

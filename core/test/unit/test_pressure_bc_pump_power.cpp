@@ -27,6 +27,7 @@
 
 // Gtest includes
 #include <gtest/gtest.h>
+#include "../fixtures/run_logs.h"
 
 
 namespace adsim {
@@ -87,7 +88,7 @@ namespace adsim {
       const double expected_T2 = T_suction * std::pow(P2 / P1, (n - 1.0) / n);
       ASSERT_GT(expected_power, 0.0);
 
-      const auto& sd = bc.stream_data_;
+      const auto& sd = RunLog(state.Run(), bc.endpoint_id_);
       ASSERT_EQ(sd.electrical_power_.size(), 1u);
       EXPECT_NEAR(sd.electrical_power_[0], expected_power, 1e-9 * expected_power);
 
@@ -126,7 +127,7 @@ namespace adsim {
       const double expected_power = bc.pump_->CalculatePower(P_bed, molar_flow, T_bed);
       ASSERT_GT(expected_power, 0.0);
 
-      const auto& sd = bc.stream_data_;
+      const auto& sd = RunLog(state.Run(), bc.endpoint_id_);
       ASSERT_EQ(sd.electrical_power_.size(), 1u);
       EXPECT_NEAR(sd.electrical_power_[0], expected_power, 1e-9 * expected_power);
       ASSERT_EQ(sd.temperature_boundary_.size(), 1u);

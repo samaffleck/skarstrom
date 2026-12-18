@@ -70,6 +70,8 @@
 
 namespace adsim {
 
+  class State;
+
   class UserData;
   class EquationLog;
 
@@ -168,6 +170,9 @@ namespace adsim {
   };
 
   // `cycle` < 0 checks the last logged cycle.
-  OperatingLimitsReport CheckOperatingLimits(const UserData& data, const EquationLog& log, int cycle = -1);
+  // `run`: the State of the run that wrote `log` (its endpoint logs, for the
+  // checks that read them); nullptr skips those checks' endpoint data.
+  OperatingLimitsReport CheckOperatingLimits(const UserData& data, const EquationLog& log, int cycle = -1,
+                                             const State* run = nullptr);
 
 } // namespace adsim

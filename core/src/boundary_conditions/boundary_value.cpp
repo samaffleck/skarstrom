@@ -10,14 +10,15 @@
 
 namespace adsim{
 
-  double ConstantBoundaryValue::GetValue(double time) {
+  double ConstantBoundaryValue::GetValue(double time, const RampStart* run) const {
+    (void)time; (void)run;
     return constant_value_.Get();
   }
 
-  double LinearBoundaryValue::GetValue(double time) {
-    const double sv = runtime_start_value_.value_or(start_value_.Get());
+  double LinearBoundaryValue::GetValue(double time, const RampStart* run) const {
+    const double sv = run ? run->start_value : start_value_.Get();
     const double ev = end_value_.Get();
-    const double ramp = runtime_ramp_time_.value_or(ramp_time_.Get());
+    const double ramp = (run && use_step_time_) ? run->step_time : ramp_time_.Get();
     // A zero (or negative) ramp is an instantaneous step to the end value.
     if (!(ramp > 0.0)) return ev;
     // Hold the end value once the ramp is complete instead of extrapolating.
@@ -25,15 +26,15 @@ namespace adsim{
     return sv + (ev - sv) * (tau / ramp);
   }
 
-  double ExponentialBoundaryValue::GetValue(double time) {
-    const double sv = runtime_start_value_.value_or(start_value_.Get());
+  double ExponentialBoundaryValue::GetValue(double time, const RampStart* run) const {
+    const double sv = run ? run->start_value : start_value_.Get();
     const double ev = end_value_.Get();
     // After the ramp time step_time_ the change left is 1/F of the initial one
     // (rate = ln(F) / step_time_; F = 100 covers 99 %). The curve saturates on
     // its own, so no upper clamp is needed (clamping would freeze it short of
     // the end and introduce a jump); a zero time constant is a step. F <= 1 is
     // rejected by CheckProfileFactor; here it holds the start value.
-    const double ts = runtime_step_time_.value_or(step_time_.Get());
+    const double ts = (run && use_step_time_) ? run->step_time : step_time_.Get();
     if (!(ts > 0.0)) return ev;
     const double t = std::max(time, 0.0);
     const double f = factor_.Get();
@@ -41,8 +42,8 @@ namespace adsim{
     return sv + (ev - sv) * (1.0 - std::exp(-rate * t));
   }
 
-  double DoubleExponentialBoundaryValue::GetValue(double time) {
-    const double sv = runtime_start_value_.value_or(start_value_.Get());
+  double DoubleExponentialBoundaryValue::GetValue(double time, const RampStart* run) const {
+    const double sv = run ? run->start_value : start_value_.Get();
     const double ev = end_value_.Get();
     const double t = std::max(time, 0.0);
     const double w = std::min(std::max(weight_.Get(), 0.0), 1.0);
@@ -51,10 +52,10 @@ namespace adsim{
     return ev + (sv - ev) * (w * std::exp(-r1 * t) + (1.0 - w) * std::exp(-r2 * t));
   }
 
-  double LogLinearBoundaryValue::GetValue(double time) {
-    const double sv = runtime_start_value_.value_or(start_value_.Get());
+  double LogLinearBoundaryValue::GetValue(double time, const RampStart* run) const {
+    const double sv = run ? run->start_value : start_value_.Get();
     const double ev = end_value_.Get();
-    const double ramp = runtime_ramp_time_.value_or(ramp_time_.Get());
+    const double ramp = (run && use_step_time_) ? run->step_time : ramp_time_.Get();
     if (!(ramp > 0.0)) return ev;
     const double f = std::clamp(time, 0.0, ramp) / ramp;
     // The ratio ev / sv needs both values positive; otherwise ramp linearly.

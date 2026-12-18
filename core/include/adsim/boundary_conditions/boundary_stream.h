@@ -29,6 +29,7 @@
 namespace adsim {
 
   class Equations;
+  class State;
 
 	static const char* BoundaryStreamTypeList[] = {
 		"None",	// 0
@@ -206,8 +207,8 @@ namespace adsim {
 		// The step's quadrature integrals of this endpoint, set when the step
 		// ends (not serialised; cleared with the log).
 		EndpointIntegrals integrals_{};
-		// True for the log of a valve stream (set by its constructor, not
-		// serialised, kept by Clear). A connected valve sets its flow from its
+		// True for the log of a valve stream (set by IBoundaryStream::Sample;
+		// not serialised, kept by Clear). A connected valve sets its flow from its
 		// own bed's pressure and its partner's logged pressure, of either sign
 		// (Valve::GetMolarFlowRate). A set-flow stream connected to one must
 		// replay that flow as it is, both ways: a one-sided closure on the
@@ -218,6 +219,9 @@ namespace adsim {
 		// do give up that balance, on the user's request, for any partner.
 		bool from_valve_ = false;
 	};
+
+	// The run's State of `state` (Equations::Run).
+	State& StateOf(const Equations& state);
 
 	// Mole fraction of `component` on the bed-end face at `loc`: the face
 	// value the species balance convects through that face (the upwind or
@@ -233,7 +237,9 @@ namespace adsim {
 		virtual BoundaryStreamType GetType() = 0;
 		virtual void Initialise(Equations& state, double step_time, BoundaryLocation location, BoundaryDirection dir) = 0;
 		virtual bool PerformSpecificChecks(std::string& error_msg, const Fluid& fluid) = 0;
-    virtual double GetPower(double outlet_pressure, double molar_flow, double time) = 0;
+    // The pump or compressor power [W] at the stream's flow; `run` gives a
+    // connected partner's log (the discharge pressure of a vacuum pump).
+    virtual double GetPower(const State& run, double outlet_pressure, double molar_flow, double time) = 0;
 
     virtual double GetMolarFlow(const Equations& state,double time, BoundaryLocation loc) = 0;
     // Molar flow of one component and the enthalpy flow (molar flow times the
@@ -255,6 +261,8 @@ namespace adsim {
 			connection_.EvaluateExpressions(ctx);
 		}
 
+    // Appends a sample to this endpoint's log in the run's State
+    // (State::endpoints[endpoint_id_].history, through Equations::Run).
     void Log(const Equations& state, double time, BoundaryLocation location);
     // The values Log records at `time` (seconds since the step start), without
     // recording them.
@@ -268,7 +276,7 @@ namespace adsim {
     // tank's or its mole fractions; see InletMoleFraction), normalised. False
     // when that composition is all zero ("no backflow composition"): the
     // back-fed gas is then the bed-end gas, as without mixing.
-    bool BackflowComposition(double time, const std::vector<std::string>& components,
+    bool BackflowComposition(const State& run, double time, const std::vector<std::string>& components,
                              std::unordered_map<std::string, double>& y) const;
     bool PerformChecks(std::string& error_msg, const Fluid& fluid);
 		void SetDirection(BoundaryDirection dir) { direction_ = dir; }
@@ -287,16 +295,15 @@ namespace adsim {
     // stream or user value; see SelectInletTemperature). Used by every stream
     // kind's flow functions and by Log so they always agree. Isothermal runs
     // bypass the selection: every stream-side gas is at the isothermal
-    // temperature.
-    double InletTemperature(double time) const {
+    // temperature. `run` holds the partner's log and the tank's summary.
+    double InletTemperature(const State& run, double time) const {
       if (isothermal_temperature_) return *isothermal_temperature_;
-      return SelectInletTemperature(buffer_tank_, connection_, AssumedInletTemperature(time), time);
+      return SelectInletTemperature(run, buffer_tank_, connection_, AssumedInletTemperature(time), time);
     }
-    double InletMoleFraction(double time, const std::string& component) const {
-      return SelectInletMoleFraction(buffer_tank_, connection_, mole_fraction, component, time);
+    double InletMoleFraction(const State& run, double time, const std::string& component) const {
+      return SelectInletMoleFraction(run, buffer_tank_, connection_, mole_fraction, component, time);
     }
 
-		StreamData stream_data_{};
 		ExpressionMap mole_fraction{}; // Inlet mole fraction (also acts as first-cycle assumption when buffer_tank_ is active)
 		std::string name_{};
 		// Stable identity of this endpoint within the cycle (unique across every
@@ -314,11 +321,13 @@ namespace adsim {
     // solver state by the parent boundary condition's Initialise.
     std::optional<double> isothermal_temperature_{};
     Connection connection_;
-    // Aggregates of this endpoint's most-recently-completed run, used by any
-    // consumer that has buffer_tank_.summary_ pointing here.
+    // The cycle summary of this endpoint as the deck file holds it: loaded
+    // and saved as it is, never read by a run. A run keeps its own summaries
+    // in its State (State::endpoints[endpoint_id_].summary), and a save after
+    // a run writes those (Simulation::SaveText).
     CycleEndpointSummary cycle_summary_{};
     // When active, the inlet pulls its temperature and composition from
-    // another step's cycle_summary_ rather than from temperature_ and
+    // another step's endpoint summary (in the run's State) rather than from temperature_ and
     // mole_fraction, for every stream kind. A direct-flow BoundaryStream also
     // takes its molar flow from the summary (instead of boundary_flow_); a
     // valve or pump keeps its pressure/power-driven flow, evaluated at the
@@ -334,8 +343,8 @@ namespace adsim {
     // stream-side InletTemperature, raised by compression heating in the
     // pump-driven stream kinds (they override this).
     virtual double BedInletTemperature(const Equations& state, double time, BoundaryLocation loc) {
-      (void)state; (void)loc;
-      return InletTemperature(time);
+      (void)loc;
+      return InletTemperature(StateOf(state), time);
     }
 
     // Set during initialisation to be equal to parent boundary condition direction
@@ -380,7 +389,7 @@ namespace adsim {
 		BoundaryStreamType GetType() override { return BoundaryStreamType::VALVE; }
 		void Initialise(Equations& state, double step_time, BoundaryLocation location, BoundaryDirection dir) override;
 		bool PerformSpecificChecks(std::string& error_msg, const Fluid& fluid) override;
-    double GetPower(double outlet_pressure, double molar_flow, double time) override { return 0.0; } // No compressor
+    double GetPower(const State&, double, double, double) override { return 0.0; } // No compressor
 
     double GetMolarFlow(const Equations& state,double time, BoundaryLocation loc) override;
 		void EvaluateExpressions(const EvalContext& ctx) override {
@@ -423,7 +432,7 @@ namespace adsim {
 		// Also binds the run's EOS and side to the pump (IPump::BindRun).
 		void Initialise(Equations& state, double step_time, BoundaryLocation location, BoundaryDirection dir) override;
 		bool PerformSpecificChecks(std::string& error_msg, const Fluid& fluid) override;
-    double GetPower(double outlet_pressure, double molar_flow, double time) override;
+    double GetPower(const State& run, double outlet_pressure, double molar_flow, double time) override;
 
     double GetMolarFlow(const Equations& state,double time, BoundaryLocation loc) override;
 		void EvaluateExpressions(const EvalContext& ctx) override {
@@ -456,7 +465,7 @@ namespace adsim {
 		BoundaryStreamType GetType() override { return BoundaryStreamType::PUMP; }
 		void Initialise(Equations& state, double step_time, BoundaryLocation location, BoundaryDirection dir) override { direction_ = dir; step_time_cached_ = step_time; }
 		bool PerformSpecificChecks(std::string& error_msg, const Fluid& fluid) override;
-    double GetPower(double outlet_pressure, double molar_flow, double time) override;
+    double GetPower(const State& run, double outlet_pressure, double molar_flow, double time) override;
 
     double GetMolarFlow(const Equations& state,double time, BoundaryLocation loc) override;
 		void EvaluateExpressions(const EvalContext& ctx) override {
@@ -493,7 +502,7 @@ namespace adsim {
 		double VacuumSuctionFlow(const VacuumPump& vp, double P1, double P2) const;
 		// The discharge pressure of the vacuum pump at `time`: the connected
 		// stream's logged pressure once it has one, else the pump's own.
-		double VacuumDischargePressure(const VacuumPump& vp, double time) const;
+		double VacuumDischargePressure(const State& run, const VacuumPump& vp, double time) const;
 
 		friend class cereal::access;
 		template <class Archive>

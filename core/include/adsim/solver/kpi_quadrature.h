@@ -36,6 +36,7 @@ namespace adsim {
 
   class UserData;
   class Equations;
+  class State;
   class Step;
   class Simulation;
   class RunLayout;
@@ -268,9 +269,10 @@ namespace adsim {
   };
 
   // Writes the step's quadrature vector `q` into the integrals of each logged
-  // endpoint of `step` (StreamData::integrals_) and the face and endpoint
-  // totals into `balance`. `valid` false marks the integrals invalid.
-  void DistributeKpiQuadratures(Step& step, const KpiQuadratureLayout& layout,
+  // endpoint of `step` (StreamData::integrals_ of its log in `run`, the run's
+  // State) and the face and endpoint totals into `balance`. `valid` false
+  // marks the integrals invalid.
+  void DistributeKpiQuadratures(Step& step, State& run, const KpiQuadratureLayout& layout,
                                 const std::vector<std::string>& components,
                                 const std::vector<double>& q, bool valid, StepBalance& balance);
 

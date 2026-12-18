@@ -16,6 +16,7 @@
 #include "adsim/solver/cycle.h"
 
 // Gtest includes
+#include "adsim/solver/state.h"
 #include <gtest/gtest.h>
 
 
@@ -353,18 +354,23 @@ namespace adsim {
   namespace {
 
     // Bed state with uniform pressure / fluid temperature over a few cells.
-    Equations MakeUniformBedState(double pressure, double temperature, size_t n_cells = 4) {
+    // `run`: the State the equations use (Equations::BindState); nullptr: their own.
+    Equations MakeUniformBedState(double pressure, double temperature, size_t n_cells = 4, State* run = nullptr) {
       Equations state;
+      if (run) state.BindState(run);
       state.pressure.var.assign(n_cells, pressure);
       state.fluid_temperature.var.assign(n_cells, temperature);
       return state;
     }
 
     // Gives `source` logged data at a constant pressure / temperature.
-    void LogConstantStream(IBoundaryStream& source, double pressure, double temperature) {
-      source.stream_data_.Clear();
+    // (in `run`, under an endpoint ID of its own).
+    void LogConstantStream(State& run, IBoundaryStream& source, double pressure, double temperature) {
+      source.endpoint_id_ = 7;
+      StreamData& log = run.Endpoint(source.endpoint_id_).history;
+      log.Clear();
       for (double t : {0.0, 5.0, 10.0}) {
-        source.stream_data_.Log(1.0, temperature, temperature, pressure, 0.0, t, {}, {});
+        log.Log(1.0, temperature, temperature, pressure, 0.0, t, {}, {});
       }
     }
 
@@ -388,12 +394,13 @@ namespace adsim {
     ASSERT_DOUBLE_EQ(comp->suction_pressure_.Get(), 1e5);
 
     const double P_connected = 1.3e5;
+    State run;
     PumpBoundaryStream source;
-    LogConstantStream(source, P_connected, 310.0);
+    LogConstantStream(run, source, P_connected, 310.0);
     stream.connection_.MakeConnection(1, source);
 
     const double P_bed = 3e5;
-    Equations state = MakeUniformBedState(P_bed, 320.0);
+    Equations state = MakeUniformBedState(P_bed, 320.0, 4, &run);
     const double n = stream.GetMolarFlow(state, 2.0, BoundaryLocation::BOTTOM);
     stream.GetEnthalpyFlow(state, 2.0, BoundaryLocation::BOTTOM);
 
@@ -421,12 +428,13 @@ namespace adsim {
 
     const double P_connected = 1.2e5;
     const double T_connected = 360.0;
+    State run;
     PumpBoundaryStream source;
-    LogConstantStream(source, P_connected, T_connected);
+    LogConstantStream(run, source, P_connected, T_connected);
     stream.connection_.MakeConnection(1, source);
 
     const double P_bed = 3e5;
-    Equations state = MakeUniformBedState(P_bed, 320.0);
+    Equations state = MakeUniformBedState(P_bed, 320.0, 4, &run);
 
     // The suction volumetric flow Q1 is fixed by power and pressures, and
     // n = Q1 * P1 / (R * T1), so n scales as 1/T1: the flow at T_connected is
@@ -458,12 +466,13 @@ namespace adsim {
 
     const double P_connected = 1.5e5;
     const double T_connected = 310.0;
+    State run;
     PumpBoundaryStream source;
-    LogConstantStream(source, P_connected, T_connected);
+    LogConstantStream(run, source, P_connected, T_connected);
     stream.connection_.MakeConnection(1, source);
 
     const double P_bed = 3e5;
-    Equations state = MakeUniformBedState(P_bed, 320.0);
+    Equations state = MakeUniformBedState(P_bed, 320.0, 4, &run);
     const double n = stream.GetMolarFlow(state, 2.0, BoundaryLocation::BOTTOM);
     const double H = stream.GetEnthalpyFlow(state, 2.0, BoundaryLocation::BOTTOM);
     ASSERT_GT(n, 0.0);
@@ -502,11 +511,12 @@ namespace adsim {
     vp->discharge_pressure_.SetExpr("1.2e5");
     stream->EvaluateExpressions(EvalContext{});
 
+    State run;
     PumpBoundaryStream source;
-    LogConstantStream(source, P_discharge, 300.0);
+    LogConstantStream(run, source, P_discharge, 300.0);
     stream->connection_.MakeConnection(1, source);
 
-    Equations state = MakeUniformBedState(P_bed, T_bed);
+    Equations state = MakeUniformBedState(P_bed, T_bed, 4, &run);
     // Hand calculation at the bed temperature and the connected discharge pressure.
     const double expected = vp->CalculateMolarFlow(P_bed, power, T_bed, P_discharge);
     ASSERT_GT(expected, 0.0);
@@ -578,7 +588,7 @@ namespace adsim {
 
     auto& conn = BottomFlow(cycle.GetStep("A")).streams_[0]->connection_;
     EXPECT_FALSE(conn.IsConnected());
-    EXPECT_EQ(conn.stream_, nullptr);
+    EXPECT_EQ(conn.partner_, nullptr);
     EXPECT_EQ(conn.GetID(), 0u);
   }
 
@@ -593,7 +603,7 @@ namespace adsim {
 
     auto& conn = BottomFlow(cycle.GetStep("A")).streams_[0]->connection_;
     EXPECT_FALSE(conn.IsConnected());
-    EXPECT_EQ(conn.stream_, nullptr);
+    EXPECT_EQ(conn.partner_, nullptr);
 
     std::string err;
     EXPECT_TRUE(cycle.PerformChecks(MakeN2Fluid(), err)) << err;
@@ -619,8 +629,8 @@ namespace adsim {
 
     EXPECT_FALSE(TopPressure(b).connection_.IsConnected());
     EXPECT_FALSE(TopPressure(c).connection_.IsConnected());
-    EXPECT_EQ(TopPressure(b).connection_.stream_, nullptr);
-    EXPECT_EQ(TopPressure(c).connection_.stream_, nullptr);
+    EXPECT_EQ(TopPressure(b).connection_.partner_, nullptr);
+    EXPECT_EQ(TopPressure(c).connection_.partner_, nullptr);
   }
 
   TEST(ConnectionTests, ReplaceStreamDisconnectsPartnerOnly) {
@@ -645,11 +655,11 @@ namespace adsim {
     EXPECT_EQ(slot->GetType(), BoundaryStreamType::VALVE);
     EXPECT_FALSE(slot->connection_.IsConnected());
     EXPECT_FALSE(BottomFlow(a).streams_[0]->connection_.IsConnected());
-    EXPECT_EQ(BottomFlow(a).streams_[0]->connection_.stream_, nullptr);
+    EXPECT_EQ(BottomFlow(a).streams_[0]->connection_.partner_, nullptr);
 
     EXPECT_TRUE(BottomFlow(c).streams_[0]->connection_.IsConnected());
     EXPECT_TRUE(TopPressure(a).connection_.IsConnected());
-    EXPECT_EQ(BottomFlow(c).streams_[0]->connection_.stream_, &TopPressure(a).stream_data_);
+    EXPECT_EQ(BottomFlow(c).streams_[0]->connection_.partner_, &TopPressure(a).endpoint_id_);
   }
 
   TEST(ConnectionTests, RemoveStreamByIndexDisconnectsPartner) {
@@ -664,7 +674,7 @@ namespace adsim {
     EXPECT_EQ(flow.streams_[0]->name_, "Stream 2");
     auto& conn = TopPressure(cycle.GetStep("B")).connection_;
     EXPECT_FALSE(conn.IsConnected());
-    EXPECT_EQ(conn.stream_, nullptr);
+    EXPECT_EQ(conn.partner_, nullptr);
 
     cycle.RemoveStream(flow, 5); // out of range: no-op
     EXPECT_EQ(flow.streams_.size(), 1u);
@@ -721,26 +731,30 @@ namespace adsim {
     // +2 at t = 0 leaves the bed and -0.5 from t = 4 is backflow into it.
     // Donor pressure logged so each flow runs downhill (connections pass gas only from high to low pressure).
     auto donor_pressure = [](double t) { return t <= 2.0 ? 1.1e5 : 0.9e5; };
+    const Equations state = MakeUniformBedState(1e5, 300.0);
     BoundaryStream donor_top;
-    donor_top.stream_data_.Clear();
-    donor_top.stream_data_.location_ = BoundaryLocation::TOP;
+    donor_top.endpoint_id_ = 1;
+    StreamData& top_log = state.Run().Endpoint(donor_top.endpoint_id_).history;
+    top_log.Clear();
+    top_log.location_ = BoundaryLocation::TOP;
     for (auto [t, F] : {std::pair{0.0, 2.0}, {2.0, 1.0}, {4.0, -0.5}, {10.0, -0.5}}) {
-      donor_top.stream_data_.Log(F, 300.0 * F, 300.0, donor_pressure(t), 0.0, t, {}, {});
+      top_log.Log(F, 300.0 * F, 300.0, donor_pressure(t), 0.0, t, {}, {});
     }
-    EXPECT_DOUBLE_EQ(donor_top.stream_data_.GetOutflow(1.0), 1.5);
-    EXPECT_DOUBLE_EQ(donor_top.stream_data_.GetOutflow(6.0), -0.5);
+    EXPECT_DOUBLE_EQ(top_log.GetOutflow(1.0), 1.5);
+    EXPECT_DOUBLE_EQ(top_log.GetOutflow(6.0), -0.5);
 
     // The same flows logged at the bottom of the bed carry the opposite sign.
     BoundaryStream donor_bottom;
-    donor_bottom.stream_data_.Clear();
-    donor_bottom.stream_data_.location_ = BoundaryLocation::BOTTOM;
+    donor_bottom.endpoint_id_ = 2;
+    StreamData& bottom_log = state.Run().Endpoint(donor_bottom.endpoint_id_).history;
+    bottom_log.Clear();
+    bottom_log.location_ = BoundaryLocation::BOTTOM;
     for (auto [t, F] : {std::pair{0.0, -2.0}, {2.0, -1.0}, {4.0, 0.5}, {10.0, 0.5}}) {
-      donor_bottom.stream_data_.Log(F, 300.0 * F, 300.0, donor_pressure(t), 0.0, t, {}, {});
+      bottom_log.Log(F, 300.0 * F, 300.0, donor_pressure(t), 0.0, t, {}, {});
     }
-    EXPECT_DOUBLE_EQ(donor_bottom.stream_data_.GetOutflow(1.0), 1.5);
-    EXPECT_DOUBLE_EQ(donor_bottom.stream_data_.GetOutflow(6.0), -0.5);
+    EXPECT_DOUBLE_EQ(bottom_log.GetOutflow(1.0), 1.5);
+    EXPECT_DOUBLE_EQ(bottom_log.GetOutflow(6.0), -0.5);
 
-    const Equations state = MakeUniformBedState(1e5, 300.0);
     for (IBoundaryStream* donor : {static_cast<IBoundaryStream*>(&donor_top), static_cast<IBoundaryStream*>(&donor_bottom)}) {
       BoundaryStream receiver;
       receiver.SetDirection(BoundaryDirection::INLET);
@@ -780,7 +794,7 @@ namespace adsim {
       donor.Log(state, 0.0);
       donor.Log(state, 10.0);
 
-      const StreamData& sd = donor.stream_data_;
+      const StreamData& sd = state.Run().Endpoint(donor.endpoint_id_).history;
       EXPECT_EQ(sd.location_, loc);
       EXPECT_DOUBLE_EQ(sd.GetMolarFlow(5.0), axial);
       EXPECT_DOUBLE_EQ(sd.GetOutflow(5.0), out) << "Gas leaving the bed is a positive outflow";
@@ -821,23 +835,25 @@ namespace adsim {
 
     // A stream donor (the outlet of a flow boundary) logs the bed-end gas.
     BoundaryStream donor;
+    donor.endpoint_id_ = 1;
     donor.SetDirection(BoundaryDirection::OUTLET);
     donor.boundary_flow_ = std::make_unique<MolarFlowBoundaryValue>();  // 1 mol/s, no bed area needed
     donor.Log(state, 0.0, BoundaryLocation::TOP);
     donor.Log(state, 10.0, BoundaryLocation::TOP);
-    EXPECT_NEAR(donor.stream_data_.mole_fraction_boundary_.at("Water").back(), kTrace, kTol);
-    EXPECT_NEAR(donor.stream_data_.GetMoleFraction(5.0, "Water"), kTrace, kTol);
+    EXPECT_NEAR(state.Run().Endpoint(donor.endpoint_id_).history.mole_fraction_boundary_.at("Water").back(), kTrace, kTol);
+    EXPECT_NEAR(state.Run().Endpoint(donor.endpoint_id_).history.GetMoleFraction(5.0, "Water"), kTrace, kTol);
 
     // A connected pressure inlet replays it with its sign, and logs it so.
     PressureBoundaryCondition receiver;
+    receiver.endpoint_id_ = 2;
     receiver.location_ = BoundaryLocation::BOTTOM;
     receiver.direction_ = BoundaryDirection::INLET;
     receiver.pressure_ = std::make_unique<ConstantBoundaryValue>(1.0e5);
     receiver.connection_.MakeConnection(1, donor);
-    EXPECT_NEAR(receiver.InletMoleFraction(5.0, "Water"), kTrace, kTol);
+    EXPECT_NEAR(receiver.InletMoleFraction(state.Run(), 5.0, "Water"), kTrace, kTol);
     receiver.Log(state, 5.0);
-    EXPECT_NEAR(receiver.stream_data_.mole_fraction_boundary_.at("Water").back(), kTrace, kTol);
-    EXPECT_LT(receiver.stream_data_.component_molar_flow_.at("Water").back(), 0.0);
+    EXPECT_NEAR(state.Run().Endpoint(receiver.endpoint_id_).history.mole_fraction_boundary_.at("Water").back(), kTrace, kTol);
+    EXPECT_LT(state.Run().Endpoint(receiver.endpoint_id_).history.component_molar_flow_.at("Water").back(), 0.0);
   }
 
 } // end adsim namespace

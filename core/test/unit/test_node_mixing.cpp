@@ -21,6 +21,7 @@
 #include "adsim/boundary_conditions/boundary_stream.h"
 #include "adsim/boundary_conditions/step.h"
 
+#include "../fixtures/run_logs.h"
 #include <gtest/gtest.h>
 
 #include "../fixtures/user_data_test.h"
@@ -98,7 +99,10 @@ namespace adsim {
       build::Connect(data, Draw().endpoint_id_, receiver->endpoint_id_);
     }
 
+    // The State of the last Run (the endpoint logs are run data).
+    const State* run_ = nullptr;
     void Run(CoupledSolver& solver) {
+      run_ = &solver.GetRunState();
       std::string error;
       ASSERT_TRUE(data.PerformChecks(error)) << error;
       ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0);
@@ -129,8 +133,8 @@ namespace adsim {
     LppCycle(12, /*vent_n2=*/true);
     CoupledSolver solver{data};
     Run(solver);
-    const StreamData& vent = Vent().stream_data_;
-    const StreamData& draw = Draw().stream_data_;
+    const StreamData& vent = RunLog(*run_, Vent().endpoint_id_);
+    const StreamData& draw = RunLog(*run_, Draw().endpoint_id_);
     ASSERT_GT(draw.time_series_.size(), 10u);
 
     // The scenario: the vent back-feeds the draw (net into the bed through
@@ -168,8 +172,8 @@ namespace adsim {
     LppCycle(4, /*vent_n2=*/false);
     CoupledSolver solver{data};
     Run(solver);
-    const StreamData& vent = Vent().stream_data_;
-    const StreamData& draw = Draw().stream_data_;
+    const StreamData& vent = RunLog(*run_, Vent().endpoint_id_);
+    const StreamData& draw = RunLog(*run_, Draw().endpoint_id_);
     ASSERT_EQ(vent.time_series_.size(), draw.time_series_.size());
     ASSERT_LT(MolesOut(vent), -0.1 * MolesOut(draw)) << "the vent does not back-feed the draw";
     for (const std::string c : {"CarbonDioxide", "Nitrogen"}) {

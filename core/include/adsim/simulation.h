@@ -463,6 +463,14 @@ namespace adsim {
     // new run's reset. Valid until the next run or Load*. For tests and
     // diagnostics; RunModel() and the logs are the stable results.
     const Equations* RunEquations() const;
+    // The State of the last run (solver/state.h): the endpoint histories and
+    // summaries (State::endpoints, by endpoint ID; Step::LoggedEndpoints),
+    // the ramp start values, the degradation activities and the IAST and
+    // reaction warm starts, as the run left them. The run's solver owns it;
+    // the deck and the model hold none of these. nullptr before the first
+    // run and after Load* or a new run's reset. Valid until the next run or
+    // Load*.
+    const State* LastRunState() const;
     // The model the last run integrated (solver/model.h): the evaluated copy
     // of the deck that Run / Start compiled, with what the run wrote into it.
     // nullptr before the first run and after Load* or a new run's reset.

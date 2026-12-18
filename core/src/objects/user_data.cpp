@@ -6,6 +6,7 @@
  */
 #include "../pch.h"
 #include "adsim/objects/user_data.h"
+#include "adsim/solver/state.h"
 #include "adsim/math/expression_param.h"
 #include "adsim/objects/reaction.h"
 #include "adsim/objects/degradation.h"
@@ -438,6 +439,11 @@ namespace adsim {
     // Parameters the residual evaluates per cell are compiled once per run.
     for (const auto& [id, ads] : adsorbent_directory.GetAll())
       adsorbent_directory.Get(id).adsorption_source_.CompileForRun(&variable_registry);
+    // A run starts without per-cell activities (a warm start sets them,
+    // ApplyCycleState) and with cold IAST solves.
+    State& run = state.Run();
+    run.activity.clear();
+    run.iast_psi.clear();
 
     int N_CELLS = bed.GetNumberOfCells();
     state.Resize(N_CELLS);

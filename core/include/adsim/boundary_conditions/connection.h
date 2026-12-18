@@ -29,6 +29,7 @@
 namespace adsim {
   
   class Step;
+  class State;
   class StreamData;
   class IBoundaryStream;
   class PressureBoundaryCondition;
@@ -56,7 +57,17 @@ namespace adsim {
     bool CanConnect() const noexcept { return !IsConnected(); }
     const size_t GetID() const noexcept { return pair_id_; } 
 
-    StreamData* stream_ = nullptr;
+    // The partner endpoint (set by MakeConnection; null when not connected):
+    // a link to its endpoint ID field (IBoundaryStream::endpoint_id_ or
+    // PressureBoundaryCondition::endpoint_id_), so the link follows an ID
+    // that Cycle::EnsureIds assigns after the connection was made. The
+    // partner's log is run data: PartnerHistory reads it from the run's State.
+    const size_t* partner_ = nullptr;
+    bool HasPartner() const noexcept { return partner_ != nullptr; }
+    size_t PartnerEndpointId() const noexcept { return partner_ ? *partner_ : 0; }
+    // The partner's log in `run` (State::endpoints[PartnerEndpointId()]),
+    // or nullptr when there is no partner or it has no entry yet.
+    const StreamData* PartnerHistory(const State& run) const;
 
     // Options of the replay into a connected set-flow stream (BoundaryStream
     // without a device). They limit the gas the replay delivers into this

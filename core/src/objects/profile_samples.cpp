@@ -98,12 +98,12 @@ namespace adsim {
     const BoundaryValueType type = profile ? profile->GetType() : BoundaryValueType::CONSTANT;
     const KindDescriptor* kind = KindAt(ModelFamily::Profile, static_cast<std::size_t>(type));
     out.kind = kind ? kind->tag : std::string("constant");
+    std::optional<RampStart> ramp;
     if (pressure && profile && type != BoundaryValueType::CONSTANT) {
       // As PressureBoundaryCondition / ValveBoundaryStream::Initialise do.
       out.start_from_bed = true;
       out.start_value = start_pressure ? *start_pressure : data.ic.pressure.Get();
-      profile->InitialiseStartValue(out.start_value);
-      profile->InitialiseStepTime(out.step_time);
+      ramp = RampStart{out.start_value, out.step_time};
     }
     out.time.resize(static_cast<std::size_t>(n));
     out.value.resize(static_cast<std::size_t>(n));
@@ -112,7 +112,7 @@ namespace adsim {
       out.time[static_cast<std::size_t>(i)] = t;
       double v;
       if (constant) v = EvaluateInletTemperatureProfile(*constant, profile.get(), t);
-      else v = profile ? profile->GetValue(t) : std::numeric_limits<double>::quiet_NaN();
+      else v = profile ? profile->GetValue(t, ramp ? &*ramp : nullptr) : std::numeric_limits<double>::quiet_NaN();
       out.value[static_cast<std::size_t>(i)] = v;
     }
     if (!out.start_from_bed) out.start_value = out.value.front();

@@ -17,6 +17,7 @@
 #include "adsim/solver/cycle.h"
 
 // Gtest includes
+#include "adsim/solver/state.h"
 #include <gtest/gtest.h>
 
 
@@ -90,7 +91,7 @@ namespace adsim {
   TEST(BufferTankSourceTest, InactiveByDefault) {
     BufferTankSource bt;
     EXPECT_FALSE(bt.IsActive());
-    EXPECT_FALSE(bt.IsReady());
+    EXPECT_FALSE(bt.IsReady(State{}));
   }
 
   TEST(BufferTankSourceTest, ActivateThenDeactivate) {
@@ -102,11 +103,15 @@ namespace adsim {
 
     bt.Deactivate();
     EXPECT_FALSE(bt.IsActive());
-    EXPECT_EQ(bt.summary_, nullptr);
+    // An inactive tank reads no summary, whatever the run holds.
+    State run;
+    run.Endpoint(bt.source_endpoint_id_).summary.is_valid = true;
+    EXPECT_EQ(bt.Summary(run), nullptr);
   }
 
   TEST(BufferTankSourceTest, MolarFlowScalesByPercentageAndStepTime) {
-    CycleEndpointSummary summary;
+    State run;  // the source's summary is run data
+    CycleEndpointSummary& summary = run.Endpoint(5).summary;
     summary.is_valid = true;
     summary.total_moles = 10.0;
     summary.avg_temperature = 310.0;
@@ -114,23 +119,24 @@ namespace adsim {
 
     BufferTankSource bt;
     bt.Activate("Src", "Stream 1");
-    bt.summary_ = &summary;
+    bt.source_endpoint_id_ = 5;
     bt.percentage_ = 50.0;
 
     // 50% of 10 mol / 2 s = 2.5 mol/s
-    EXPECT_NEAR(bt.GetMolarFlow(2.0), 2.5, 1e-12);
-    EXPECT_NEAR(bt.GetTemperature(), 310.0, 1e-12);
-    EXPECT_NEAR(bt.GetMoleFraction("N2"), 1.0, 1e-12);
+    EXPECT_NEAR(bt.GetMolarFlow(run, 2.0), 2.5, 1e-12);
+    EXPECT_NEAR(bt.GetTemperature(run), 310.0, 1e-12);
+    EXPECT_NEAR(bt.GetMoleFraction(run, "N2"), 1.0, 1e-12);
   }
 
   TEST(BufferTankSourceTest, ZeroSummaryYieldsZeroFlow) {
-    CycleEndpointSummary summary;
+    State run;
+    CycleEndpointSummary& summary = run.Endpoint(5).summary;
     summary.is_valid = true;
     summary.total_moles = 0.0;
     BufferTankSource bt;
     bt.Activate("Src", "Stream 1");
-    bt.summary_ = &summary;
-    EXPECT_NEAR(bt.GetMolarFlow(1.0), 0.0, 1e-15);
+    bt.source_endpoint_id_ = 5;
+    EXPECT_NEAR(bt.GetMolarFlow(run, 1.0), 0.0, 1e-15);
   }
 
   TEST(BufferTankSourceTest, PerformChecksRejectsOutOfRangePercentage) {
@@ -169,14 +175,20 @@ namespace adsim {
     consumer_stream->buffer_tank_.Activate("Source", source_stream->name_);
     consumer_stream->buffer_tank_.percentage_ = 80.0;
 
-    // Before resolution there's no pointer.
-    EXPECT_EQ(consumer_stream->buffer_tank_.summary_, nullptr);
+    // Before resolution the tank names its source by name only.
+    EXPECT_EQ(consumer_stream->buffer_tank_.source_endpoint_id_, 0u);
 
     cycle.ResolveBufferTankSources();
 
-    EXPECT_EQ(consumer_stream->buffer_tank_.summary_, &source_stream->cycle_summary_);
+    // Resolution stores the source's endpoint ID; the run's State keeps its
+    // summary under that ID.
+    EXPECT_EQ(consumer_stream->buffer_tank_.source_endpoint_id_, source_stream->endpoint_id_);
+    State run;
+    EXPECT_EQ(consumer_stream->buffer_tank_.Summary(run), nullptr);
+    run.Endpoint(source_stream->endpoint_id_);
+    EXPECT_EQ(consumer_stream->buffer_tank_.Summary(run), &run.Endpoint(source_stream->endpoint_id_).summary);
     // Source has not produced any data yet, so summary is not yet valid.
-    EXPECT_FALSE(consumer_stream->buffer_tank_.IsReady());
+    EXPECT_FALSE(consumer_stream->buffer_tank_.IsReady(run));
   }
 
   TEST(BufferTankCycleTest, UpdateCycleSummaryPopulatesAggregates) {
@@ -188,20 +200,27 @@ namespace adsim {
     ASSERT_NE(source_flow, nullptr);
     auto& source_stream = source_flow->streams_[0];
 
-    // Fabricate a stream_data_ as if integration had filled it.
-    source_stream->stream_data_ = MakeFlatStream(
+    // Fabricate the source's log as if integration had filled it.
+    State run;
+    run.Endpoint(source_stream->endpoint_id_).history = MakeFlatStream(
       /*molar_flow=*/1.5,
       /*T=*/295.0,
       /*mole_fraction=*/{{"N2", 1.0}},
       /*duration=*/3.0);
 
-    source.UpdateCycleSummary(/*cycle_index=*/2);
+    source.UpdateCycleSummary(run, /*cycle_index=*/2);
 
-    const auto* sum = source.FindSummaryForEndpoint(source_stream->endpoint_id_);
-    ASSERT_NE(sum, nullptr);
+    // The lookups resolve the endpoint (to its deck-held summary).
+    const auto* deck_sum = source.FindSummaryForEndpoint(source_stream->endpoint_id_);
+    ASSERT_NE(deck_sum, nullptr);
     // The name overload agrees with the ID lookup.
-    EXPECT_EQ(source.FindSummaryForEndpoint(source_stream->name_), sum);
+    EXPECT_EQ(source.FindSummaryForEndpoint(source_stream->name_), deck_sum);
     EXPECT_EQ(source.FindSummaryForEndpoint(size_t{987654321}), nullptr);
+    // The run's summary is in the State; the deck's is not written.
+    EXPECT_FALSE(deck_sum->is_valid);
+    const EndpointState* e = run.FindEndpoint(source_stream->endpoint_id_);
+    ASSERT_NE(e, nullptr);
+    const CycleEndpointSummary* sum = &e->summary;
     EXPECT_TRUE(sum->is_valid);
     EXPECT_NEAR(sum->total_moles, 1.5 * 3.0, 1e-9);
     EXPECT_NEAR(sum->avg_temperature, 295.0, 1e-9);
@@ -279,6 +298,8 @@ namespace adsim {
     }
 
     const ExpressionMap kAssumedY = {{"O2", 1.0}, {"N2", 0.0}};
+    // The endpoint ID of the tank's source (its summary is in the run's State).
+    constexpr size_t kTankSource = 50;
     constexpr double kAssumedT = 293.0;
 
     // Inlet stream-side temperature / O2 fraction implied by the flow functions.
@@ -302,12 +323,14 @@ namespace adsim {
     const double P_up = 1.5e5;
     valve.boundary_value_ = std::make_unique<ConstantBoundaryValue>(P_up);
 
-    CycleEndpointSummary summary = MakeTankSummary();
     valve.buffer_tank_.Activate("Src", "Stream 1");
-    valve.buffer_tank_.summary_ = &summary;
+    valve.buffer_tank_.source_endpoint_id_ = kTankSource;
 
     const double P_bed = 1.0e5;
     const Equations state = MakeBedState(P_bed, 300.0, 0.21);
+    // The source's summary in the run's State.
+    CycleEndpointSummary& summary = state.Run().Endpoint(kTankSource).summary;
+    summary = MakeTankSummary();
 
     for (BoundaryLocation loc : {BoundaryLocation::BOTTOM, BoundaryLocation::TOP}) {
       const double sign = (loc == BoundaryLocation::BOTTOM) ? 1.0 : -1.0;
@@ -332,10 +355,11 @@ namespace adsim {
       EXPECT_NEAR(v.y_n2, 0.65, 1e-12);
 
       // The logged inlet stream reports the same values.
-      valve.stream_data_.Clear();
+      StreamData& log = state.Run().Endpoint(valve.endpoint_id_).history;
+      log.Clear();
       valve.Log(state, 2.0, loc);
-      EXPECT_NEAR(valve.stream_data_.temperature_boundary_.back(), 340.0, 1e-9);
-      EXPECT_NEAR(valve.stream_data_.mole_fraction_boundary_.at("O2").back(), 0.35, 1e-12);
+      EXPECT_NEAR(log.temperature_boundary_.back(), 340.0, 1e-9);
+      EXPECT_NEAR(log.mole_fraction_boundary_.at("O2").back(), 0.35, 1e-12);
     }
   }
 
@@ -351,12 +375,13 @@ namespace adsim {
     ASSERT_NE(comp, nullptr);
     comp->suction_pressure_ = 1e5;
 
-    CycleEndpointSummary summary = MakeTankSummary();
     pump.buffer_tank_.Activate("Src", "Stream 1");
-    pump.buffer_tank_.summary_ = &summary;
+    pump.buffer_tank_.source_endpoint_id_ = kTankSource;
 
     const double P_bed = 3e5;
     const Equations state = MakeBedState(P_bed, 320.0, 0.21);
+    CycleEndpointSummary& summary = state.Run().Endpoint(kTankSource).summary;
+    summary = MakeTankSummary();
 
     for (BoundaryLocation loc : {BoundaryLocation::BOTTOM, BoundaryLocation::TOP}) {
       const double sign = (loc == BoundaryLocation::BOTTOM) ? 1.0 : -1.0;
@@ -395,20 +420,22 @@ namespace adsim {
     bc.mole_fraction_ = kAssumedY;
     bc.pressure_ = std::make_unique<ConstantBoundaryValue>(1.0e5);
 
-    CycleEndpointSummary summary = MakeTankSummary();
     bc.buffer_tank_.Activate("Src", "Stream 1");
-    bc.buffer_tank_.summary_ = &summary;
+    bc.buffer_tank_.source_endpoint_id_ = kTankSource;
 
     BoundaryStream source;
-    for (double t : {0.0, 5.0, 10.0}) {
-      source.stream_data_.Log(0.1, 0.1 * 360.0, 360.0, 1.0e5, 0.0, t,
-                              {{"O2", 0.05}, {"N2", 0.05}}, {{"O2", 0.5}, {"N2", 0.5}});
-    }
+    source.endpoint_id_ = kTankSource + 1;
     bc.connection_.MakeConnection(1, source);
 
     for (bool ready : {false, true}) {
-      summary.is_valid = ready;
       Equations state = MakeBedState(1.0e5, 300.0, 0.21);
+      CycleEndpointSummary& summary = state.Run().Endpoint(kTankSource).summary;
+      summary = MakeTankSummary();
+      summary.is_valid = ready;
+      for (double t : {0.0, 5.0, 10.0}) {
+        state.Run().Endpoint(source.endpoint_id_).history.Log(0.1, 0.1 * 360.0, 360.0, 1.0e5, 0.0, t,
+                                {{"O2", 0.05}, {"N2", 0.05}}, {{"O2", 0.5}, {"N2", 0.5}});
+      }
       state.molar_flow_rate.var.assign(kCells + 1, 0.1);
       bc.Apply(state, 2.0);
       const double T_apply = 0.5 * (state.fluid_temperature.var[0] + state.fluid_temperature.var[1]
@@ -418,10 +445,11 @@ namespace adsim {
       EXPECT_NEAR(T_apply, ready ? 340.0 : kAssumedT, 1e-9) << "ready=" << ready;
       EXPECT_NEAR(y_apply, ready ? 0.35 : 1.0, 1e-12) << "ready=" << ready;
 
-      bc.stream_data_.Clear();
+      StreamData& log = state.Run().Endpoint(bc.endpoint_id_).history;
+      log.Clear();
       bc.Log(state, 2.0);
-      EXPECT_NEAR(bc.stream_data_.temperature_boundary_.back(), T_apply, 1e-9) << "ready=" << ready;
-      EXPECT_NEAR(bc.stream_data_.mole_fraction_boundary_.at("O2").back(), y_apply, 1e-12) << "ready=" << ready;
+      EXPECT_NEAR(log.temperature_boundary_.back(), T_apply, 1e-9) << "ready=" << ready;
+      EXPECT_NEAR(log.mole_fraction_boundary_.at("O2").back(), y_apply, 1e-12) << "ready=" << ready;
     }
   }
 

@@ -33,13 +33,21 @@
 #include <gtest/gtest.h>
 
 #include "../fixtures/user_data_test.h"
+#include "../fixtures/run_logs.h"
 
 namespace adsim {
 
   namespace {
 
+    // The State the UniformBed equations use: it holds the donor's log.
+    State& ReplayRun() {
+      static State run;
+      return run;
+    }
+
     Equations UniformBed(double pressure, double temperature = 300.0, size_t n_cells = 4) {
       Equations state;
+      state.BindState(&ReplayRun());
       state.pressure.var.assign(n_cells, pressure);
       state.fluid_temperature.var.assign(n_cells, temperature);
       return state;
@@ -81,11 +89,13 @@ namespace adsim {
   // non_negative clips the back-flow to zero.
   TEST(InflowPressureCap, ReplayOptionsScaleAndClip) {
     BoundaryStream donor;
-    donor.stream_data_.Clear();
-    donor.stream_data_.location_ = BoundaryLocation::TOP;
+    donor.endpoint_id_ = 1;
+    StreamData& donor_log = ReplayRun().Endpoint(donor.endpoint_id_).history;
+    donor_log.Clear();
+    donor_log.location_ = BoundaryLocation::TOP;
     // +2 mol/s leaves the donor's bed until t = 2, then -0.5 flows back into it.
     for (auto [t, F] : {std::pair{0.0, 2.0}, {2.0, 2.0}, {4.0, -0.5}, {10.0, -0.5}})
-      donor.stream_data_.Log(F, 300.0 * F, 300.0, 1e5, 0.0, t, {}, {});
+      donor_log.Log(F, 300.0 * F, 300.0, 1e5, 0.0, t, {}, {});
 
     const double p_max = 2e5;
     const double band = InflowPressureCapBand(p_max);
@@ -225,7 +235,10 @@ namespace adsim {
                      Flow("Equalise up", BoundaryLocation::TOP).streams_.at(0)->endpoint_id_);
     }
 
+    // The State of the last Run (the endpoint logs are run data).
+    const State* run_ = nullptr;
     void Run(CoupledSolver& solver) {
+      run_ = &solver.GetRunState();
       std::string error;
       ASSERT_TRUE(data.PerformChecks(error)) << error;
       ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0);
@@ -261,9 +274,9 @@ namespace adsim {
     const StepBalance* b = solver.GetBoundaryLog().GetStepBalance(kCapTestCycles - 1, 2);
     ASSERT_NE(b, nullptr);
     std::printf("[InflowPressureCap] uncapped: end pressure %.1f Pa; delivered %.8g mol, inventory change %.8g mol\n",
-                LppIn().stream_data_.pressure_boundary_.back(), LppIn().stream_data_.integrals_.NetMolesIn(),
+                RunLog(*run_, LppIn().endpoint_id_).pressure_boundary_.back(), RunLog(*run_, LppIn().endpoint_id_).integrals_.NetMolesIn(),
                 b->TotalInventoryChange());
-    EXPECT_GT(LppIn().stream_data_.pressure_boundary_.back(), kCapTestCap + 10 * InflowPressureCapBand(kCapTestCap));
+    EXPECT_GT(RunLog(*run_, LppIn().endpoint_id_).pressure_boundary_.back(), kCapTestCap + 10 * InflowPressureCapBand(kCapTestCap));
   }
 
   TEST_F(InflowPressureCapRun, CappedReplayHoldsTheBedAtTheCap) {
@@ -275,8 +288,8 @@ namespace adsim {
     CoupledSolver solver{data};
     Run(solver);
 
-    const StreamData& in = LppIn().stream_data_;
-    const StreamData& donor = Lpp().stream_data_;
+    const StreamData& in = RunLog(*run_, LppIn().endpoint_id_);
+    const StreamData& donor = RunLog(*run_, Lpp().endpoint_id_);
     const double p_end = in.pressure_boundary_.back();
     std::printf("[InflowPressureCap] end pressure %.3f Pa, cap %.3f Pa, band %.3f Pa\n", p_end, p_max, band);
     EXPECT_LE(p_end, p_max + 1e-3 * band);
@@ -312,12 +325,12 @@ namespace adsim {
     CoupledSolver solver{data};
     Run(solver);
 
-    const StreamData& in = LppIn().stream_data_;
+    const StreamData& in = RunLog(*run_, LppIn().endpoint_id_);
     const double p_end = in.pressure_boundary_.back();
     EXPECT_LE(p_end, p_max + 1e-3 * band);
     EXPECT_GE(p_end, p_max - band);
-    ASSERT_TRUE(LppIn().buffer_tank_.IsReady());
-    const double tank = LppIn().buffer_tank_.GetMolarFlow(20.0) * 20.0;
+    ASSERT_TRUE(LppIn().buffer_tank_.IsReady(*run_));
+    const double tank = LppIn().buffer_tank_.GetMolarFlow(*run_, 20.0) * 20.0;
     const double delivered = in.integrals_.NetMolesIn();
     const StepBalance* b = solver.GetBoundaryLog().GetStepBalance(cycles - 1, 2);
     ASSERT_NE(b, nullptr);
@@ -339,8 +352,8 @@ namespace adsim {
     CoupledSolver solver{data};
     Run(solver);
 
-    const StreamData& donor = Flow("Equalise down", BoundaryLocation::TOP).streams_.at(0)->stream_data_;
-    const StreamData& receiver = pe_in.stream_data_;
+    const StreamData& donor = RunLog(*run_, Flow("Equalise down", BoundaryLocation::TOP).streams_.at(0)->endpoint_id_);
+    const StreamData& receiver = RunLog(*run_, pe_in.endpoint_id_);
     const double given = ReplayIntegral(donor, 1.0);
     const double drawn_back = ReplayIntegral(donor, -1.0);
     ASSERT_GT(given, 0.0);
