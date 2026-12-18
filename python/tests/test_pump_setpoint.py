@@ -1,4 +1,4 @@
-"""A pump stream's pressure setpoint (New in 0.23).
+"""A pump stream's pressure setpoint (New in 0.24).
 
 The engine tests (core/test/unit/test_pump_setpoint.cpp) check the model;
 these cover the Python surface on the Perez 2019 column, coarse, one cycle,

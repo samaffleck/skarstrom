@@ -467,7 +467,7 @@ vacuum.power = 60 * u.W                                    # endpoint[N].power i
 sk.PumpStream("Compressor", power=sk.polynomial_power(a=20.0, b=1e-3), pump=sk.Pump(energy="adiabatic", efficiency=0.75))
 ```
 
-*New in 0.23:* `setpoint=` (a pressure or a pressure profile) puts a control valve in front of the pump that holds the bed-end pressure at the setpoint. The pump runs at its full flow until the bed gets near the setpoint. `proportional_band=` [Pa] is the distance from the setpoint at which the valve is fully open (default 1 % of the setpoint, at least 100 Pa). Refer to [Pressure setpoint of a pump](boundary-conditions.md#pressure-setpoint-of-a-pump).
+*New in 0.24:* `setpoint=` (a pressure or a pressure profile) puts a control valve in front of the pump that holds the bed-end pressure at the setpoint. The pump runs at its full flow until the bed gets near the setpoint. `proportional_band=` [Pa] is the distance from the setpoint at which the valve is fully open (default 1 % of the setpoint, at least 100 Pa). Refer to [Pressure setpoint of a pump](boundary-conditions.md#pressure-setpoint-of-a-pump).
 
 ```python
 sk.PumpStream("Vacuum pump", power=200 * u.W, setpoint=sk.exponential(10 * u.kPa, time=30),

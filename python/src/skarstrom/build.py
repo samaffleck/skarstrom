@@ -257,7 +257,7 @@ class PumpStream:
     holds the bed-end pressure there: the valve shuts as the bed reaches the
     setpoint, and is fully open ``proportional_band`` [Pa] away from it (on
     the pump's side). A pump that cannot keep up runs at its full flow, so
-    the bed stays on its side of the setpoint. *New in 0.23.*
+    the bed stays on its side of the setpoint. *New in 0.24.*
     """
 
     name: str
@@ -422,8 +422,7 @@ def _set_streams(sim: "Simulation", step_id: int, location: str, direction: str,
                 _set_endpoint(sim, eid, f"pump.{name}", value)
             if st.setpoint is not None:
                 prof = _profile(st.setpoint)
-                _set_endpoint(sim, eid, "use_setpoint", True)
-                sim.edit.set_profile_kind(eid, "pressure", prof.kind)
+                sim._build("set_pump_setpoint", eid, prof.kind)
                 _apply_profile(sim, eid, "pressure", prof)
                 _set_endpoint(sim, eid, "proportional_band", st.proportional_band)
             elif st.proportional_band is not None:

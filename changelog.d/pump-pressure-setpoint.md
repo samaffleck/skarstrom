@@ -7,6 +7,8 @@
   `endpoint[N].proportional_band` (default 1 % of the setpoint, at least
   100 Pa), so a pump that cannot keep up runs at its full flow and the bed
   stays above the setpoint. The logged power is scaled with the flow.
-  Python: `sk.PumpStream(..., setpoint=..., proportional_band=...)`.
+  Builder: `build::SetPumpSetpoint(data, endpoint, profile)` (`"none"` turns
+  it off). Python: `sk.PumpStream(..., setpoint=..., proportional_band=...)`.
+  The deck format version 2 writes the setpoint as the stream's `pressure`.
   `PumpBoundaryStream` is at class version 4; older decks load with the
   setpoint off.

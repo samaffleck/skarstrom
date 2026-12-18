@@ -5183,6 +5183,24 @@
                 }
               ]
             },
+            "use_setpoint": {
+              "type": "boolean",
+              "description": "pump pressure setpoint (a control valve holds the bed-end pressure)"
+            },
+            "proportional_band": {
+              "$ref": "#/definitions/Value",
+              "description": "pressure setpoint: proportional band (0: 1 % of the setpoint, at least 100 Pa) [Pa]"
+            },
+            "pressure": {
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/Value"
+                },
+                {
+                  "$ref": "#/definitions/Profile"
+                }
+              ]
+            },
             "power": {
               "$ref": "#/definitions/PumpPower"
             },

@@ -589,7 +589,7 @@ print(abs(flow.values).max())   # mol/s, at most S P1 / (R T1)
 
 ### Pressure setpoint of a pump
 
-!!! note "New in 0.23"
+!!! note "New in 0.24"
 
 A pilot plant usually puts a control valve between the bed and the vacuum pump. A PID controller opens and shuts the valve to hold the bed pressure at a **setpoint**. The pump runs at full speed behind the valve. A valve stream gives the pressure, but not the limit of the pump. A pump stream gives the limit, but not the setpoint. A pump stream with a pressure setpoint gives the two.
 
@@ -610,7 +610,7 @@ Thus:
 
 The logged shaft power is $w$ times the power of the pump [as above](#pumping-speed-of-a-vacuum-pump): the pump moves the gas that passes the valve at the same pressures and efficiency. The engine takes the suction of the pump at the bed-end pressure. Thus it does not charge the pressure drop over the control valve to the pump.
 
-The setpoint is off by default (`use_setpoint = false`), and a deck saved before 0.23 loads with it off. The engine refuses a negative band and a setpoint (a constant, or the end of a ramp) that is not more than 0.
+The setpoint is off by default (`use_setpoint = false`), and a deck saved before 0.24 loads with it off. The engine refuses a negative band and a setpoint (a constant, or the end of a ramp) that is not more than 0.
 
 ```python
 import skarstrom as sk

@@ -130,7 +130,7 @@ other 13X entries, and this one adds no new material.
 | Rate | not modelled | macropore LDF (assumption) |
 | Heat | the pilot is not insulated or regulated | LTE, wall with internal and external coefficients (assumption) |
 | Product, LR, HR, LPP | tanks, flow controllers, back-pressure controllers | valves to the tank pressure, set flows, connections between the simultaneous steps |
-| **Vacuum system** | one scroll pump (6.1 m³/h) behind a PID-controlled valve; the pump cannot hold 0.1 bar during LR | **pressure boundaries with imposed profiles**. A Pump stream with a speed and a pressure setpoint (New in 0.23) models this system; at the rated speed it gives the same KPIs (Attribution) |
+| **Vacuum system** | one scroll pump (6.1 m³/h) behind a PID-controlled valve; the pump cannot hold 0.1 bar during LR | **pressure boundaries with imposed profiles**. A Pump stream with a speed and a pressure setpoint (New in 0.24) models this system; at the rated speed it gives the same KPIs (Attribution) |
 | Energy | Eq. 6 on the measured flows | the same form on the simulated flows (`energy_consumption` KPI) |
 | Purity, recovery | Eqs. 3, 4: the CO₂ tank | the `Cn-evac` bottom over the two feed streams |
 
