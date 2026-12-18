@@ -12,8 +12,14 @@ helium (Sect. 3.2).
 - `Fig5/`: CO₂/N₂ breakthrough, 5, 15 and 30 % CO₂ in nitrogen (no helium) at
   100 cm³/min (Fig. 5).
 
-The flows, temperatures and pressures of each run are in Table A2.1 of the first
-author's PhD thesis (University of Alberta); see `core/test/papers/nguyen_2022/README.md`.
+The flows, temperatures, pressures and CO₂ loadings of each run are in Table A2.1
+of the first author's PhD thesis (University of Alberta, 2021) and in Table S1 of
+the paper's SI; see `core/test/papers/nguyen_2022/README.md`. The thesis's
+Figs. 2.6 and 2.7 are the paper's Figs. 4 and 5.
+
+No measured data are published as tables (the SI and the thesis give only the
+loadings of Table A2.1). The digitised markers are therefore the best data
+available.
 
 ## What the files are
 
@@ -67,6 +73,25 @@ Limits:
 - Expected error: about 1 px, i.e. about 0.5 units of t̄ (Fig. 4), 0.002 in y and
   0.1 K.
 
+## Check against the figures (2026-12-18)
+
+The files were compared with Figs. 2.6 and 2.7 of the open thesis (220 dpi). The
+figures are the same as the paper's Figs. 4 and 5: the same panels, series, axis
+ranges (t̄ 0–300 and y 0–1 or 20–60 °C in Fig. 4; t̄ 0–20 and 200–1000 in Fig. 5
+(a) and (c), 0–1000 and 20–50 °C in Fig. 5 (b)) and marker shapes.
+
+| Series | Measured peak in the figure | Peak in the file |
+|---|---|---|
+| Fig. 4 T, 100 / 70 / 50 % CO₂ | about 53.3 / 47.5 / 41.5 °C | 52.3 / 46.9 / 41.3 °C (325.4 / 320.1 / 314.5 K) |
+| Fig. 5 T, 30 / 15 % CO₂ | about 49.9 / 37.5 °C | 49.7 / 36.7 °C |
+| Fig. 5 T, 5 % CO₂ | about 27.6 °C (the N₂ peak at t̄ ≈ 10) | 27.6 °C |
+
+The peaks in the files are 0–1 K below the figure. A digitised peak is the centre
+of the highest resolved marker or band, so a dense band near a peak lowers it.
+The 100 % CO₂ peak is the largest case (about 1 K). The test compares the peak
+temperature with the highest digitised point, so this bias is in the peak
+metric.
+
 ## Files
 
 Every file is two columns, comma-separated: time in s and the quantity named in
@@ -99,7 +124,8 @@ captions say z = 0.75 L).
   - the measured files: outlet y_CO₂ (NRMSE over the feed fraction, and the front
     time at half the feed fraction), the thermocouple (RMSE) and, in Fig. 5, the
     outlet y_N₂ (RMSE);
-  - `paper_model/`: the y_CO₂ NRMSE and the front time, code to code.
+  - `paper_model/`: the y_CO₂ NRMSE, the front time and the thermocouple (RMSE
+    and peak), code to code.
 - Each of the six example decks `Nguyen2022_Fig4`, `_Fig4_50pct`, `_Fig4_100pct`,
   `Nguyen2022_Fig5`, `_Fig5_5pct` and `_Fig5_30pct` embeds every file of its
   figure's folder. It binds its own case's curves to the outlet mole fractions and

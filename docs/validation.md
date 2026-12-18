@@ -16,7 +16,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 
 ## Summary
 
-124 cases from 19 publications; 479 asserted comparisons (0 outside their recorded tolerance) and 168 informational ones. Summary generated on 2026-12-18.
+124 cases from 19 publications; 503 asserted comparisons (0 outside their recorded tolerance) and 168 informational ones. Summary generated on 2026-12-18.
 
 | Publication | Cases | Against | Comparisons | Median error | Worst error |
 |---|---|---|---|---|---|
@@ -24,7 +24,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 | [Casas et al. (2012) / Schell et al. (2012)](#casas-2012) | 4 | paper model, isotherm fit | 8 | 3.16 % (rel. error)<br/>0.595 % (max rel. error) | 17.1 % (rel. error)<br/>6.99 % (max rel. error) |
 | [Ferré et al. (2026)](#ferre-2026) | 4 | paper model | 20 | 1.54 pp (abs. error)<br/>5.02 % (rel. error) | 14.3 pp (abs. error)<br/>61.4 % (rel. error) |
 | [Haghpanah et al. (2013) / Glover et al. (2026)](#haghpanah-2013) | 7 | reference | 22 | 4.75e-4 (abs. error)<br/>0.631 pp (abs. error)<br/>2.38 % (rel. error) | 4.75e-4 (abs. error)<br/>2.2 pp (abs. error)<br/>4.6 % (rel. error) |
-| [Nguyen et al. (2022)](#nguyen-2022) | 6 | experiment, paper model | 33 | 9.71 % (NRMSE)<br/>4.1 % (rel. error)<br/>1.72 K (RMSE) | 21.2 % (NRMSE)<br/>9.62 % (rel. error)<br/>6.6 K (RMSE) |
+| [Nguyen et al. (2022)](#nguyen-2022) | 6 | experiment, paper model | 57 | 9.87 % (NRMSE)<br/>2.41 % (rel. error)<br/>1.72 K (RMSE)<br/>1.03 K (abs. error) | 23.9 % (NRMSE)<br/>12.6 % (rel. error)<br/>5.87 K (RMSE)<br/>3.83 K (abs. error) |
 | [Nguyen et al. (2023)](#nguyen-2023) | 10 | experiment, paper model | 60 | 2.08 pp (abs. error)<br/>8.77 % (rel. error) | 8.04 pp (abs. error)<br/>15.6 % (rel. error) |
 | [Nguyen et al. (2025)](#nguyen-2024) | 2 | experiment | 2 | 0.947 pp (abs. error)<br/>1.42 % (rel. error) | 0.947 pp (abs. error)<br/>1.42 % (rel. error) |
 | [Estupiñan Perez et al. (2019)](#perez-2019) | 6 | experiment, paper model | 40 | 1.55 pp (abs. error)<br/>5.06 K (RMSE)<br/>10.7 % (NRMSE) | 6.82 pp (abs. error)<br/>7.08 K (RMSE)<br/>90.4 % (NRMSE) |
@@ -224,79 +224,111 @@ Input decks, assumptions and known discrepancies: [`core/test/papers/haghpanah_2
 
 T.T.T. Nguyen, J.-B. Lin, G.K.H. Shimizu, A. Rajendran, Separation of CO2 and N2 on a hydrophobic metal organic framework CALF-20, Chemical Engineering Journal 442 (2022) 136263. [doi:10.1016/j.cej.2022.136263](https://doi.org/10.1016/j.cej.2022.136263)
 
-*System:* CO2/He and CO2/N2 breakthrough on CALF-20 (six runs of Figs. 4 and 5). *Compared against:* measured markers re-digitised from Figs. 4 and 5 (outlet y_CO2, y_N2, thermocouple); the paper's model curves (code to code).
+*System:* CO2/He and CO2/N2 breakthrough on CALF-20 (six runs of Figs. 4 and 5). *Compared against:* measured markers re-digitised from Figs. 4 and 5 (outlet y_CO2, y_N2, thermocouple); the paper's model curves (code to code); the CO2 loadings of each run's mass balance (thesis Table A2.1).
 
 **Findings.**
 
-- The curves used until 2026-11-12 as the experiment were the paper's model lines, digitised; the measured markers were re-digitised from the 300 dpi figures, with each run's flow, temperature and pressure from the author's thesis (Table A2.1). Fig. 5 is a CO2/N2 feed (the decks fed CO2 in helium before).
-- With the paper's parameters and model forms (nothing fitted), the CO2 fronts are +6.5, +3.2, +10.9 % (Fig. 4: 100, 70, 50 % CO2) and -7.2, +5.6, -9.7 % (Fig. 5: 30, 15, 5 %) from the measurements; the paper's own model is +7.6, +5.0, +15.4, -9.6, +10.0, -5.8 %. Code to code the fronts agree with the paper's model within 0.1-4.1 %.
-- Fig. 5 thermocouple RMSE 1.0-2.7 K and outlet N2 RMSE 0.04-0.28; the Fig. 4 temperature peaks are 6-8 K above the measurement and 5-6 K above the paper's model (open item). Calibrating the thermal values on Fig. 4, as the paper did, makes the Fig. 5 temperatures worse, so no calibration is shipped. The particle diameter (1.5 mm, pellets 1-3 mm) and the wall-end condition are assumptions.
+- Source of record: Chapter 2 of the first author's PhD thesis (University of Alberta, 2021) and the paper's open SI; the published text is closed access. The paper's solver (its ref. [109], Haghpanah et al. 2013) holds the wall ends at ambient, and the SI gives the pellets as 1.0 mm cylinders, 1-3 mm long. The decks now use these (wall ends fixed at ambient; particle diameter 1.2 mm = 6V/S) and the paper's constant viscosity.
+- With the paper's parameters (nothing fitted), the CO2 fronts are +6.0, +4.1, +12.6 % (Fig. 4: 100, 70, 50 % CO2 in He) and -4.5, +8.6, -8.1 % (Fig. 5: 30, 15, 5 % in N2) from the measurements; the paper's own model is +7.6, +5.0, +15.4, -9.6, +10.0, -5.8 %. Code to code the fronts agree with the paper's model within 0.8-2.8 %; the remaining Fig. 4 gap is the paper's single molecular diffusivity (the engine uses one per component).
+- The wall-end condition explained the Fig. 4 temperature excess: the peaks are now +0.7 to +3.7 K from the measurement and within 0.1-1.8 K of the paper's model (was +3.6 to +6.8 K). The Fig. 5 peaks of the 30 % and 15 % feeds are 2.7-3.7 K low against both (open item). The isotherm is 1.2-5.2 % above five of the six measured loadings.
 
 | Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
 |---|---|---|---|---|---|---|---|
-| Fig4_100pct | outlet y_CO2 | experiment | curve | digitised data | 16.7 % NRMSE | 33 % | Fig. 4 (measured markers, re-digitised) |
-| Fig4_100pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 1202 s | 1160 s | 3.58 % rel. error | 7.5 % | Fig. 4 (measured markers, re-digitised) |
-| Fig4_100pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 6.6 K RMSE | 9 K | Fig. 4 (measured markers, re-digitised) |
-| Fig4_100pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 21.2 % NRMSE | 24 % | Fig. 4 (paper's model curve, digitised) |
-| Fig4_100pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 1202 s | 1258 s | 4.5 % rel. error | 5 % | Fig. 4 (paper's model curve, digitised) |
-| Fig4_50pct | outlet y_CO2 | experiment | curve | digitised data | 14.6 % NRMSE | 21 % | Fig. 4 (measured markers, re-digitised) |
-| Fig4_50pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 2316 s | 2116 s | 9.45 % rel. error | 12 % | Fig. 4 (measured markers, re-digitised) |
-| Fig4_50pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 5.45 K RMSE | 7 K | Fig. 4 (measured markers, re-digitised) |
-| Fig4_50pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 9.33 % NRMSE | 12 % | Fig. 4 (paper's model curve, digitised) |
-| Fig4_50pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 2316 s | 2441 s | 5.12 % rel. error | 6 % | Fig. 4 (paper's model curve, digitised) |
-| Fig4_70pct | outlet y_CO2 | experiment | curve | digitised data | 5.67 % NRMSE | 13 % | Fig. 4 (measured markers, re-digitised) |
-| Fig4_70pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 1685 s | 1664 s | 1.23 % rel. error | 4 % | Fig. 4 (measured markers, re-digitised) |
-| Fig4_70pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 4.43 K RMSE | 6 K | Fig. 4 (measured markers, re-digitised) |
-| Fig4_70pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 9.04 % NRMSE | 10 % | Fig. 4 (paper's model curve, digitised) |
-| Fig4_70pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 1685 s | 1747 s | 3.58 % rel. error | 4 % | Fig. 4 (paper's model curve, digitised) |
-| Fig5_15pct | outlet y_CO2 | experiment | curve | digitised data | 13 % NRMSE | 15 % | Fig. 5 (measured markers, re-digitised) |
-| Fig5_15pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 3230 s | 3059 s | 5.59 % rel. error | 6.5 % | Fig. 5 (measured markers, re-digitised) |
-| Fig5_15pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 1.03 K RMSE | 1.25 K | Fig. 5 (measured markers, re-digitised) |
-| Fig5_15pct | outlet y_N2 | experiment | curve | digitised data | 0.0395 RMSE | 0.16 | Fig. 5 (measured markers, re-digitised) |
-| Fig5_15pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 8.26 % NRMSE | 10 % | Fig. 5 (paper's model curve, digitised) |
-| Fig5_15pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 3230 s | 3364 s | 3.97 % rel. error | 4.5 % | Fig. 5 (paper's model curve, digitised) |
-| Fig5_30pct | outlet y_CO2 | experiment | curve | digitised data | 15.1 % NRMSE | 17 % | Fig. 5 (measured markers, re-digitised) |
-| Fig5_30pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 1706 s | 1839 s | 7.26 % rel. error | 8 % | Fig. 5 (measured markers, re-digitised) |
-| Fig5_30pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 2.66 K RMSE | 3 K | Fig. 5 (measured markers, re-digitised) |
-| Fig5_30pct | outlet y_N2 | experiment | curve | digitised data | 0.0982 RMSE | 0.32 | Fig. 5 (measured markers, re-digitised) |
-| Fig5_30pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 9.71 % NRMSE | 11 % | Fig. 5 (paper's model curve, digitised) |
-| Fig5_30pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 1706 s | 1708 s | 0.153 % rel. error | 0.5 % | Fig. 5 (paper's model curve, digitised) |
-| Fig5_5pct | outlet y_CO2 | experiment | curve | digitised data | 9.37 % NRMSE | 11 % | Fig. 5 (measured markers, re-digitised) |
-| Fig5_5pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 7094 s | 7849 s | 9.62 % rel. error | 11 % | Fig. 5 (measured markers, re-digitised) |
-| Fig5_5pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 1.72 K RMSE | 2 K | Fig. 5 (measured markers, re-digitised) |
-| Fig5_5pct | outlet y_N2 | experiment | curve | digitised data | 0.0262 RMSE | 0.04 | Fig. 5 (measured markers, re-digitised) |
-| Fig5_5pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 12.7 % NRMSE | 15 % | Fig. 5 (paper's model curve, digitised) |
-| Fig5_5pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 7094 s | 7397 s | 4.1 % rel. error | 5 % | Fig. 5 (paper's model curve, digitised) |
+| Fig4_100pct | outlet y_CO2 | experiment | curve | digitised data | 23.9 % NRMSE | 27 % | Fig. 4 (measured markers, re-digitised) |
+| Fig4_100pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 1230 s | 1160 s | 6.03 % rel. error | 6.7 % | Fig. 4 (measured markers, re-digitised) |
+| Fig4_100pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 5.87 K RMSE | 6.5 K | Fig. 4 (measured markers, re-digitised) |
+| Fig4_100pct | thermocouple peak T | experiment | 329.1 K | 325.4 K | 3.67 K abs. error | 4.1 K | Fig. 4 (measured markers, re-digitised) |
+| Fig4_100pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 10.4 % NRMSE | 12 % | Fig. 4 (paper's model curve, digitised) |
+| Fig4_100pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 1230 s | 1258 s | 2.24 % rel. error | 2.5 % | Fig. 4 (paper's model curve, digitised) |
+| Fig4_100pct | thermocouple T vs paper model | paper model | curve | digitised data | 1.72 K RMSE | 1.9 K | Fig. 4 (paper's model curve, digitised) |
+| Fig4_100pct | thermocouple peak T vs paper model | paper model | 329.1 K | 327.3 K | 1.78 K abs. error | 2 K | Fig. 4 (paper's model curve, digitised) |
+| Fig4_100pct | CO2 loading at the feed (isotherm) | experiment | 3.01 mol/kg | 2.945 mol/kg | 2.21 % rel. error | 2.5 % | thesis Table A2.1 (SI Table S1) |
+| Fig4_50pct | outlet y_CO2 | experiment | curve | digitised data | 17.3 % NRMSE | 20 % | Fig. 4 (measured markers, re-digitised) |
+| Fig4_50pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 2384 s | 2116 s | 12.6 % rel. error | 14 % | Fig. 4 (measured markers, re-digitised) |
+| Fig4_50pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 4.53 K RMSE | 5 K | Fig. 4 (measured markers, re-digitised) |
+| Fig4_50pct | thermocouple peak T | experiment | 315.1 K | 314.5 K | 0.667 K abs. error | 0.74 K | Fig. 4 (measured markers, re-digitised) |
+| Fig4_50pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 4.12 % NRMSE | 4.6 % | Fig. 4 (paper's model curve, digitised) |
+| Fig4_50pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 2384 s | 2441 s | 2.36 % rel. error | 2.6 % | Fig. 4 (paper's model curve, digitised) |
+| Fig4_50pct | thermocouple T vs paper model | paper model | curve | digitised data | 1.05 K RMSE | 1.2 K | Fig. 4 (paper's model curve, digitised) |
+| Fig4_50pct | thermocouple peak T vs paper model | paper model | 315.1 K | 315 K | 0.101 K abs. error | 0.2 K | Fig. 4 (paper's model curve, digitised) |
+| Fig4_50pct | CO2 loading at the feed (isotherm) | experiment | 2.641 mol/kg | 2.51 mol/kg | 5.23 % rel. error | 5.8 % | thesis Table A2.1 (SI Table S1) |
+| Fig4_70pct | outlet y_CO2 | experiment | curve | digitised data | 9.83 % NRMSE | 11 % | Fig. 4 (measured markers, re-digitised) |
+| Fig4_70pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 1733 s | 1664 s | 4.12 % rel. error | 4.6 % | Fig. 4 (measured markers, re-digitised) |
+| Fig4_70pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 3.84 K RMSE | 4.3 K | Fig. 4 (measured markers, re-digitised) |
+| Fig4_70pct | thermocouple peak T | experiment | 320.8 K | 320.1 K | 0.707 K abs. error | 0.78 K | Fig. 4 (measured markers, re-digitised) |
+| Fig4_70pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 2.26 % NRMSE | 2.5 % | Fig. 4 (paper's model curve, digitised) |
+| Fig4_70pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 1733 s | 1747 s | 0.815 % rel. error | 0.9 % | Fig. 4 (paper's model curve, digitised) |
+| Fig4_70pct | thermocouple T vs paper model | paper model | curve | digitised data | 1.24 K RMSE | 1.4 K | Fig. 4 (paper's model curve, digitised) |
+| Fig4_70pct | thermocouple peak T vs paper model | paper model | 320.8 K | 320.6 K | 0.181 K abs. error | 0.2 K | Fig. 4 (paper's model curve, digitised) |
+| Fig4_70pct | CO2 loading at the feed (isotherm) | experiment | 2.81 mol/kg | 2.744 mol/kg | 2.4 % rel. error | 2.7 % | thesis Table A2.1 (SI Table S1) |
+| Fig5_15pct | outlet y_CO2 | experiment | curve | digitised data | 17 % NRMSE | 19 % | Fig. 5 (measured markers, re-digitised) |
+| Fig5_15pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 3322 s | 3059 s | 8.57 % rel. error | 9.5 % | Fig. 5 (measured markers, re-digitised) |
+| Fig5_15pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 2.03 K RMSE | 2.3 K | Fig. 5 (measured markers, re-digitised) |
+| Fig5_15pct | thermocouple peak T | experiment | 307.2 K | 309.9 K | 2.66 K abs. error | 3 K | Fig. 5 (measured markers, re-digitised) |
+| Fig5_15pct | outlet y_N2 | experiment | curve | digitised data | 0.0412 RMSE | 0.046 | Fig. 5 (measured markers, re-digitised) |
+| Fig5_15pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 9.09 % NRMSE | 10 % | Fig. 5 (paper's model curve, digitised) |
+| Fig5_15pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 3322 s | 3364 s | 1.26 % rel. error | 1.4 % | Fig. 5 (paper's model curve, digitised) |
+| Fig5_15pct | thermocouple T vs paper model | paper model | curve | digitised data | 3.48 K RMSE | 3.9 K | Fig. 5 (paper's model curve, digitised) |
+| Fig5_15pct | thermocouple peak T vs paper model | paper model | 307.2 K | 309.9 K | 2.72 K abs. error | 3 K | Fig. 5 (paper's model curve, digitised) |
+| Fig5_15pct | CO2 loading at the feed (isotherm) | experiment | 2.152 mol/kg | 2.101 mol/kg | 2.41 % rel. error | 2.7 % | thesis Table A2.1 (SI Table S1) |
+| Fig5_30pct | outlet y_CO2 | experiment | curve | digitised data | 9.87 % NRMSE | 11 % | Fig. 5 (measured markers, re-digitised) |
+| Fig5_30pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 1757 s | 1839 s | 4.47 % rel. error | 5 % | Fig. 5 (measured markers, re-digitised) |
+| Fig5_30pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 3.86 K RMSE | 4.3 K | Fig. 5 (measured markers, re-digitised) |
+| Fig5_30pct | thermocouple peak T | experiment | 319.1 K | 322.8 K | 3.74 K abs. error | 4.2 K | Fig. 5 (measured markers, re-digitised) |
+| Fig5_30pct | outlet y_N2 | experiment | curve | digitised data | 0.0907 RMSE | 0.1 | Fig. 5 (measured markers, re-digitised) |
+| Fig5_30pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 10.4 % NRMSE | 12 % | Fig. 5 (paper's model curve, digitised) |
+| Fig5_30pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 1757 s | 1708 s | 2.85 % rel. error | 3.2 % | Fig. 5 (paper's model curve, digitised) |
+| Fig5_30pct | thermocouple T vs paper model | paper model | curve | digitised data | 5.7 K RMSE | 6.3 K | Fig. 5 (paper's model curve, digitised) |
+| Fig5_30pct | thermocouple peak T vs paper model | paper model | 319.1 K | 322.9 K | 3.83 K abs. error | 4.3 K | Fig. 5 (paper's model curve, digitised) |
+| Fig5_30pct | CO2 loading at the feed (isotherm) | experiment | 2.42 mol/kg | 2.392 mol/kg | 1.18 % rel. error | 1.4 % | thesis Table A2.1 (SI Table S1) |
+| Fig5_5pct | outlet y_CO2 | experiment | curve | digitised data | 8.34 % NRMSE | 9.2 % | Fig. 5 (measured markers, re-digitised) |
+| Fig5_5pct | CO2 front time (y_CO2 = y_feed/2) | experiment | 7216 s | 7849 s | 8.06 % rel. error | 8.9 % | Fig. 5 (measured markers, re-digitised) |
+| Fig5_5pct | thermocouple T (1.82 cm from the outlet) | experiment | curve | digitised data | 1.13 K RMSE | 1.3 K | Fig. 5 (measured markers, re-digitised) |
+| Fig5_5pct | thermocouple peak T | experiment | 301.2 K | 300.7 K | 0.427 K abs. error | 0.47 K | Fig. 5 (measured markers, re-digitised) |
+| Fig5_5pct | outlet y_N2 | experiment | curve | digitised data | 0.0263 RMSE | 0.029 | Fig. 5 (measured markers, re-digitised) |
+| Fig5_5pct | outlet y_CO2 vs paper model | paper model | curve | digitised data | 13.9 % NRMSE | 16 % | Fig. 5 (paper's model curve, digitised) |
+| Fig5_5pct | CO2 front time (y_CO2 = y_feed/2) vs paper model | paper model | 7216 s | 7397 s | 2.45 % rel. error | 2.7 % | Fig. 5 (paper's model curve, digitised) |
+| Fig5_5pct | thermocouple T vs paper model | paper model | curve | digitised data | 0.719 K RMSE | 0.8 K | Fig. 5 (paper's model curve, digitised) |
+| Fig5_5pct | thermocouple peak T vs paper model | paper model | 301.2 K | 300.1 K | 1.03 K abs. error | 1.2 K | Fig. 5 (paper's model curve, digitised) |
+| Fig5_5pct | CO2 loading at the feed (isotherm) | experiment | 1.493 mol/kg | 1.514 mol/kg | 1.38 % rel. error | 1.6 % | thesis Table A2.1 (SI Table S1) |
 
 ??? note "Notes on these comparisons"
 
     - RMSE over 13 digitised points; normalised by 1 -
     - first time the curve reaches 0.5 (reference time interpolated from the digitised points)
     - RMSE over 25 digitised points
+    - highest digitised marker
     - RMSE over 15 digitised points; normalised by 1 -
+    - RMSE over 32 digitised points
+    - measured by the run's mass balance
     - RMSE over 64 digitised points; normalised by 0.5 -
     - first time the curve reaches 0.25 (reference time interpolated from the digitised points)
     - RMSE over 31 digitised points
     - RMSE over 24 digitised points; normalised by 0.5 -
+    - RMSE over 30 digitised points
     - RMSE over 70 digitised points; normalised by 0.7 -
     - first time the curve reaches 0.35 (reference time interpolated from the digitised points)
     - RMSE over 34 digitised points
     - RMSE over 22 digitised points; normalised by 0.7 -
+    - RMSE over 35 digitised points
     - RMSE over 45 digitised points; normalised by 0.15 -
     - first time the curve reaches 0.075 (reference time interpolated from the digitised points)
     - RMSE over 38 digitised points
     - RMSE over 28 digitised points
     - RMSE over 31 digitised points; normalised by 0.15 -
+    - RMSE over 37 digitised points
     - RMSE over 26 digitised points; normalised by 0.3 -
     - first time the curve reaches 0.15 (reference time interpolated from the digitised points)
     - RMSE over 29 digitised points
     - RMSE over 14 digitised points
     - RMSE over 32 digitised points; normalised by 0.3 -
+    - RMSE over 49 digitised points
     - RMSE over 81 digitised points; normalised by 0.05 -
     - first time the curve reaches 0.025 (reference time interpolated from the digitised points)
     - RMSE over 69 digitised points
     - RMSE over 48 digitised points
     - RMSE over 16 digitised points; normalised by 0.05 -
+    - RMSE over 23 digitised points
 
 Input decks, assumptions and known discrepancies: [`core/test/papers/nguyen_2022/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/nguyen_2022/README.md).
 
