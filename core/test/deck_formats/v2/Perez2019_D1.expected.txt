@@ -192,6 +192,7 @@ adsorbent[1].kinetics[CarbonDioxide].macropore_void_fraction	0.35	0.349999999999
 adsorbent[1].kinetics[CarbonDioxide].resistances.molecular	true	1
 adsorbent[1].kinetics[CarbonDioxide].molecular_diffusion_coefficient	0	0
 adsorbent[1].kinetics[CarbonDioxide].resistances.knudsen	false	0
+adsorbent[1].kinetics[CarbonDioxide].resistances.surface	false	0
 adsorbent[1].kinetics[CarbonDioxide].resistances.micropore	false	0
 adsorbent[1].kinetics[CarbonDioxide].resistances.lumped	false	0
 adsorbent[1].kinetics[CarbonDioxide].capacity_factor_mode	2	2
@@ -203,6 +204,7 @@ adsorbent[1].kinetics[Nitrogen].macropore_void_fraction	0.35	0.34999999999999998
 adsorbent[1].kinetics[Nitrogen].resistances.molecular	true	1
 adsorbent[1].kinetics[Nitrogen].molecular_diffusion_coefficient	0	0
 adsorbent[1].kinetics[Nitrogen].resistances.knudsen	false	0
+adsorbent[1].kinetics[Nitrogen].resistances.surface	false	0
 adsorbent[1].kinetics[Nitrogen].resistances.micropore	false	0
 adsorbent[1].kinetics[Nitrogen].resistances.lumped	false	0
 adsorbent[1].kinetics[Nitrogen].capacity_factor_mode	2	2

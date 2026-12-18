@@ -36,6 +36,7 @@
 #include <cereal/external/rapidjson/schema.h>
 #include <cereal/external/rapidjson/stringbuffer.h>
 
+#include "adsim/equations/mass_transfer_model.h"
 #include "adsim/objects/deck_builder.h"
 #include "adsim/objects/deck_edit.h"
 #include "adsim/objects/deck_format_v2.h"
@@ -474,6 +475,35 @@ TEST_F(DeckFormatV2, ReactionsAndDegradationAreWrittenCompletely) {
   d.info.sim_version = 0;
   SaveToString(d, deck);
   CheckDeck("reactions", deck);
+}
+
+// No example deck has surface diffusion on: an example deck with the switch
+// and its leaves set on every macropore term, through the same checks.
+TEST_F(DeckFormatV2, SurfaceDiffusionIsWrittenCompletely) {
+  UserData d;
+  LoadDeckFlexible(d, ReadText(kExamples / "Illustrative_Diluted_Bed.json"));
+  int switched = 0;
+  for (auto& [id, ads] : d.adsorbent_directory.GetAll())
+    for (auto& [c, m] : ads.adsorption_source_.mass_transfer_models_) {
+      const auto* g = m ? dynamic_cast<const MassTransferCoefficientSeriesResistance*>(m->mtc_model_.get()) : nullptr;
+      if (!g || !g->Enabled("macropore")) continue;
+      std::string err;
+      ASSERT_TRUE(SetMassTransferResistance(d, id, c, MassTransferSite::Fast, "surface", true, err)) << err;
+      ASSERT_TRUE(SetCapacityFactorMode(d, id, c, MassTransferSite::Fast, CapacityFactorMode::SLOPE, err)) << err;
+      ++switched;
+    }
+  ASSERT_GT(switched, 0);
+  std::string deck;
+  SaveToString(d, deck);
+  CheckDeck("surface", deck);
+  const DeckFileV2 file = WriteDeckFileV2(d);
+  bool placed = false;
+  for (const auto& p : file.placements)
+    if (p.path.find(".surface_diffusivity") != std::string::npos) {
+      placed = true;
+      EXPECT_NE(p.pointer.find("/coefficient/surface_diffusivity"), std::string::npos) << p.pointer;
+    }
+  EXPECT_TRUE(placed);
 }
 
 // The places the documentation names.
