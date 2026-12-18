@@ -467,6 +467,12 @@
               "value": 0.0
             },
             {
+              "name": "pore_flux_closure",
+              "label": "pore-flux closure",
+              "unit": "-",
+              "value": 0.0
+            },
+            {
               "name": "capacity_factor_mode",
               "label": "capacity factor mode",
               "unit": "-",
@@ -501,6 +507,12 @@
               "name": "molecular_diffusion_coefficient",
               "label": "constant molecular diffusivity",
               "unit": "m2/s",
+              "value": 0.0
+            },
+            {
+              "name": "pore_flux_closure",
+              "label": "pore-flux closure",
+              "unit": "-",
               "value": 0.0
             },
             {
@@ -7837,6 +7849,12 @@
               "value": 0.0
             },
             {
+              "name": "pore_flux_closure",
+              "label": "pore-flux closure",
+              "unit": "-",
+              "value": 0.0
+            },
+            {
               "name": "capacity_factor_mode",
               "label": "capacity factor mode",
               "unit": "-",
@@ -9415,6 +9433,12 @@
               "value": 0.0
             },
             {
+              "name": "pore_flux_closure",
+              "label": "pore-flux closure",
+              "unit": "-",
+              "value": 0.0
+            },
+            {
               "name": "capacity_factor_mode",
               "label": "capacity factor mode",
               "unit": "-",
@@ -9449,6 +9473,12 @@
               "name": "molecular_diffusion_coefficient",
               "label": "constant molecular diffusivity",
               "unit": "m2/s",
+              "value": 0.0
+            },
+            {
+              "name": "pore_flux_closure",
+              "label": "pore-flux closure",
+              "unit": "-",
               "value": 0.0
             },
             {
@@ -9780,6 +9810,12 @@
               "value": 0.0
             },
             {
+              "name": "pore_flux_closure",
+              "label": "pore-flux closure",
+              "unit": "-",
+              "value": 0.0
+            },
+            {
               "name": "capacity_factor_mode",
               "label": "capacity factor mode",
               "unit": "-",
@@ -9814,6 +9850,12 @@
               "name": "molecular_diffusion_coefficient",
               "label": "constant molecular diffusivity",
               "unit": "m2/s",
+              "value": 0.0
+            },
+            {
+              "name": "pore_flux_closure",
+              "label": "pore-flux closure",
+              "unit": "-",
               "value": 0.0
             },
             {

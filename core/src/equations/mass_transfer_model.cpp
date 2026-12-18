@@ -437,6 +437,12 @@ namespace adsim {
     return Ds0 * std::exp(-Es / (constants::kIdealGasConstant * T));
   }
 
+  PoreFluxClosure MassTransferCoefficientSeriesResistance::Closure() const {
+    if (!MolecularDiffusion() || pore_flux_closure_ != static_cast<int>(PoreFluxClosure::STAGNANT))
+      return PoreFluxClosure::DILUTE;
+    return PoreFluxClosure::STAGNANT;
+  }
+
   bool MassTransferCoefficientSeriesResistance::ActivationEnergyIsZero() const {
     return IsNumber(activation_energy_, 0.0);
   }
@@ -568,6 +574,7 @@ namespace adsim {
   void MassTransferCoefficientSeriesResistance::ApplyPreset(MassTransferCoefficientType preset) {
     if (preset == MassTransferCoefficientType::SERIES_RESISTANCE) return;  // custom: as it is
     capacity_mode_ = static_cast<int>(CapacityFactorMode::NONE);
+    pore_flux_closure_ = static_cast<int>(PoreFluxClosure::DILUTE);  // every preset is the dilute form
     switch (preset) {
       case MassTransferCoefficientType::CONSTANT:
         resistances_ = Only(false, false, false, false, true);
@@ -601,6 +608,8 @@ namespace adsim {
     const MassTransferResistances r = Resistances();
     const CapacityFactorMode mode = CapacityMode();
     if (r == Only(false, false, false, false, true)) return ActivationEnergyIsZero() ? T::CONSTANT : T::ARRHENIUS;
+    // Every preset is the dilute closure; the stagnant one is custom.
+    if (Closure() != PoreFluxClosure::DILUTE) return T::SERIES_RESISTANCE;
     if (mode == CapacityFactorMode::NONE) {
       if (r == Only(false, true, false, false, false)) return T::MACROPORE;
       if (r == Only(false, true, true, false, false)) return T::MACROPORE_KNUDSEN;
@@ -634,18 +643,23 @@ namespace adsim {
     capacity_factor_.Evaluate(ctx); concentration_floor_.Evaluate(ctx);
     k_.Evaluate(ctx); activation_energy_.Evaluate(ctx); pore_radius_.Evaluate(ctx);
     surface_diffusivity_.Evaluate(ctx); surface_activation_energy_.Evaluate(ctx);
+    stagnant_fraction_floor_.Evaluate(ctx);
   }
 
   void MassTransferCoefficientSeriesResistance::UpdateMassTransferCoefficient(Equations& state, AdsorbentID ads_id, const Fluid& fluid, const std::string& component, MixedAdsorbentLayer& layer, const UserVariableRegistry* registry) {
     // The form is chosen by the switches and the mode only (never by a stored
     // preset name); each single-term form is the old class's arithmetic.
     // Surface diffusion does not choose the form: each macropore form adds
-    // its D_s term, an exact 0.0 with D_s = 0.
+    // its D_s term, an exact 0.0 with D_s = 0. The stagnant pore-flux
+    // closure always takes the series sum (the single-term forms are the
+    // dilute closure's arithmetic, kept bit for bit).
     MassTransferResistances r = Resistances();
     r.surface = false;
     const CapacityFactorMode mode = CapacityMode();
     if (r == Only(false, false, false, false, true)) {
       UpdateLumped(state, ads_id, component, layer, registry);
+    } else if (Closure() != PoreFluxClosure::DILUTE) {
+      UpdateSeries(state, ads_id, fluid, component, layer, registry);
     } else if (mode == CapacityFactorMode::NONE && r == Only(false, true, false, false, false)) {
       UpdateMacropore(state, ads_id, fluid, component, layer, false);
     } else if (mode == CapacityFactorMode::NONE && r == Only(false, true, true, false, false)) {
@@ -948,6 +962,14 @@ namespace adsim {
     const double Mr = knudsen ? fluid.molar_mass_.at(component) : 0.0;
     // Surface diffusion in parallel with the pore diffusion (macropore on).
     const bool surface = r.surface;
+    // The stagnant pore-flux closure: the molecular part D_m / S_i,
+    // S_i = sum_{j != i} y_j with its smooth floor.
+    const bool stagnant = Closure() == PoreFluxClosure::STAGNANT;
+    const double s_floor = stagnant_fraction_floor_;
+    others_.clear();
+    if (stagnant)
+      for (const auto& c : fluid.components_)
+        if (c != component) others_.push_back(&state.mole_fraction.at(c).var);
     const bool lumped_ea = r.lumped && !ActivationEnergyIsZero();
     // Terms that divide by T: Newton iterates can probe T <= 0; skip the cell.
     const bool needs_t = r.micropore || knudsen || lumped_ea || (surface && surface_activation_energy_.Get() != 0.0);
@@ -970,9 +992,14 @@ namespace adsim {
       if (needs_t && !(T[n] > 0.0)) continue;
       const double K = capacity_[n];
       double Dp = molecular ? (Dm_const > 0.0 ? Dm_const : Dmi[n]) : 0.0;
+      if (stagnant) {
+        double S = 0.0;
+        for (const auto* yj : others_) S += (*yj)[n];
+        Dp = ClosureMolecularDiffusivity(PoreFluxClosure::STAGNANT, Dp, S, s_floor);
+      }
       if (knudsen) {
         // Knudsen alone: D = D_K; with molecular diffusion the Bosanquet
-        // mean 1/D = 1/D_K + 1/D_m.
+        // mean 1/D = 1/D_K + 1/D_m (stagnant: 1/D_K + S_i/D_m).
         const double Dk = (2.0 / 3.0) * r_pore * std::sqrt(8.0 * R * T[n] / (constants::kPI * Mr));
         Dp = molecular ? 1.0 / (1.0 / Dk + 1.0 / Dp) : Dk;
       }
@@ -1116,6 +1143,17 @@ namespace adsim {
           error("the macropore void fraction must be in (0, 1] with the macropore resistance on (it is " +
                 ExpressionParam::FormatScalar(ep) + ")");
         if (r.knudsen) positive(g.pore_radius_, "the pore radius", "Knudsen");
+        if (g.Closure() == PoreFluxClosure::STAGNANT) {
+          const double f = g.stagnant_fraction_floor_.Get();
+          if (!(f > 0.0))
+            error("the stagnant fraction floor must be positive with the stagnant pore-flux closure (it is " +
+                  ExpressionParam::FormatScalar(f) + ")");
+          if (!r.knudsen)
+            warnings.push_back(where + ": the stagnant pore-flux closure is on without Knudsen diffusion: as the"
+                               " other components' mole fraction S_i goes to 0 the pore diffusivity D_m / S_i"
+                               " grows without bound and only the stagnant fraction floor limits it; switch"
+                               " Knudsen diffusion on.");
+        }
         if (r.surface) {
           const double ds = g.surface_diffusivity_.Get();
           if (ds < 0.0 || std::isnan(ds)) error("the surface diffusivity must not be negative");
