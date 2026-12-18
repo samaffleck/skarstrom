@@ -3,6 +3,11 @@
 // ============================================================================
 //  Nguyen et al. (2022) — CO2 breakthrough on CALF-20
 //  See README.md in this folder for citation / DOI and the provenance table.
+//  Table, equation and section numbers are those of the published paper. The
+//  source of record is the open version: Chapter 2 of the first author's
+//  thesis and the paper's SI. The README maps each number (paper Table 2 =
+//  thesis Table 2.2, Table 3 = 2.3, Eqs. 1-7 = 2.1-2.7, Eq. 20 = 2.20,
+//  Fig. 2d = 2.3d, Sect. 3.2 = 2.3.2, Sect. 4.1 = 2.4.1).
 // ============================================================================
 
 #define _USE_MATH_DEFINES
@@ -25,6 +30,7 @@ namespace adsim {
     double pressure_bar;   // column pressure [bar]
     double duration;       // feed time [s], covers the figure
     std::string deck;      // example deck name
+    double q_co2;          // CO2 loading from the run's mass balance [mol/kg], thesis Table A2.1 (SI Table S1)
   };
 
   class Nguyen2022Fixture : public UserDataTest {
@@ -52,6 +58,9 @@ namespace adsim {
       data.fluid.adsorbed_heat_capacity_[CO2] = kCpCO2;
       data.fluid.adsorbed_heat_capacity_[N2] = kCpN2;
       data.fluid.adsorbed_heat_capacity_[He] = 0.0;
+      // Constant fluid viscosity of Table 2 (assumption v of Sect. 4.1).
+      data.fluid.viscosity_mode_ = ViscosityMode::CONSTANT;
+      data.fluid.viscosity_ = 1.812e-5;
 
       const double Di = 0.0282, Do = 0.0318;
       const double area = 0.25 * M_PI * Di * Di;
@@ -77,8 +86,11 @@ namespace adsim {
       data.bed.wall_.density_ = 7800.0;
       data.bed.wall_.thermal_conductivity_ = 16.0;
       data.bed.wall_.thickness_ = 0.5 * (Do - Di);
-      // The paper does not state the wall-end condition (README).
-      data.bed.equations_.wall_temperature_boundary_condition_ = std::make_unique<WallTemperatureBoundaryConditionZeroFlux>();
+      // Wall ends at ambient: the paper's solver (thesis Sect. 2.4.1, its ref.
+      // [109]: Haghpanah et al. 2013, Eq. 12, T_w = T_a at both ends; README).
+      auto wall_bc = std::make_unique<WallTemperatureBoundaryConditionFixed>();
+      wall_bc->temperature_ = T;
+      data.bed.equations_.wall_temperature_boundary_condition_ = std::move(wall_bc);
       data.bed.ambient_temperature_ = T;
 
       // Extended dual-site Langmuir, concentration form, equal-energy-site N2
@@ -153,7 +165,10 @@ namespace adsim {
     static constexpr double kMass = 16.7e-3;                 // [kg] Table 2
     static constexpr double kParticleDensity = 570.0;        // [kg/m3] Table 2
     static constexpr double kBedVoidage = 0.4;               // Table 2
-    static constexpr double kParticleDiameter = 1.5e-3;      // [m] assumption: pellets 1.0-3.0 mm (Sect. 2)
+    // [m] Sauter diameter 6V/S of the SI's extrudates (cylinders 1.0 mm in
+    // diameter, 1.0-3.0 mm long) at the mean length 2.0 mm: 1.5 d L / (L + d/2)
+    // = 1.2 mm (1.0-1.29 mm over the length range; README).
+    static constexpr double kParticleDiameter = 1.2e-3;
     static constexpr double kDm = 1.496e-5;                  // [m2/s] Table 2
     static constexpr double kCpCO2 = 841.0 * 0.0440095;      // [J/(mol K)] 841 J/(kg K)
     static constexpr double kCpN2 = 1040.0 * 0.0280134;      // [J/(mol K)] 1040 J/(kg K)

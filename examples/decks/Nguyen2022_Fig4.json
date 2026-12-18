@@ -621,8 +621,8 @@
                             "DisplayUnitIndex": 0
                         },
                         "Particle_Diameter": {
-                            "Value": 0.0015,
-                            "Expression": "0.0015",
+                            "Value": 0.0012,
+                            "Expression": "0.0012",
                             "DisplayUnitIndex": 0
                         },
                         "Momentum_Model": 2,
@@ -752,13 +752,18 @@
                 "cereal_class_version": 2,
                 "Wall_Temperature_Boundary_Condition": {
                     "polymorphic_id": 2147483657,
-                    "polymorphic_name": "adsim::WallTemperatureBoundaryConditionZeroFlux",
+                    "polymorphic_name": "adsim::WallTemperatureBoundaryConditionFixed",
                     "ptr_wrapper": {
                         "valid": 1,
                         "data": {
                             "cereal_class_version": 1,
                             "value0": {
                                 "cereal_class_version": 0
+                            },
+                            "Fixed_Wall_Temperature": {
+                                "Value": 295.45,
+                                "Expression": "295.45",
+                                "DisplayUnitIndex": 0
                             }
                         }
                     }
@@ -885,10 +890,10 @@
                     }
                 }
             ],
-            "Viscosity_Mode": 0,
+            "Viscosity_Mode": 1,
             "Viscosity": {
-                "Value": 0.000018,
-                "Expression": "1.8e-05",
+                "Value": 0.00001812,
+                "Expression": "1.812e-05",
                 "DisplayUnitIndex": 0
             },
             "Wall_Film_Components": [],
@@ -1235,20 +1240,20 @@
                                 "Cycle_Endpoint_Summary": {
                                     "cereal_class_version": 1,
                                     "Is_Valid": true,
-                                    "Total_Moles": 0.18685033801328566,
-                                    "Average_Temperature": 301.9104875893906,
+                                    "Total_Moles": 0.18672590950820035,
+                                    "Average_Temperature": 299.91553952376918,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.6219998165486246
+                                            "value": 0.6217455922701466
                                         },
                                         {
                                             "key": "Helium",
-                                            "value": 0.3780001834509731
+                                            "value": 0.3782544077298534
                                         },
                                         {
                                             "key": "Nitrogen",
-                                            "value": 4.023428885701125e-13
+                                            "value": 0.0
                                         }
                                     ],
                                     "Source_Cycle_Index": 0
@@ -1331,8 +1336,8 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 0.2336325699839746,
-                                                        "Average_Temperature": 295.45000000000018,
+                                                        "Total_Moles": 0.23363354289476949,
+                                                        "Average_Temperature": 295.44999999999978,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "CarbonDioxide",

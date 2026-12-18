@@ -7,15 +7,44 @@
 > Journal 442:136263 (2022).
 > DOI: [10.1016/j.cej.2022.136263](https://doi.org/10.1016/j.cej.2022.136263)
 
-The experimental conditions of every breakthrough run are in Table A2.1 of the
-first author's thesis: T.T.T. Nguyen, *Development of adsorption processes for
-post-combustion CO₂ capture using CALF-20* (PhD thesis, University of Alberta).
-Chapter 2 of the thesis is the paper. Both were read in full (2026-11-12); the
-supporting information was not available, and the thesis's appendix holds its
-tables (A2.1, A2.2).
-
 This is a different publication from `../nguyen_2023` (the VSA-cycle paper,
 DOI 10.1016/j.cej.2022.139550), which cites it as its ref. [10].
+
+### Source of record (re-validation, 2026-12-18)
+
+The published text is closed access (no open copy or repository copy exists). The
+re-validation uses two open sources:
+
+- **The thesis.** T.T.T. Nguyen, *Humid post-combustion CO₂ capture by vacuum swing
+  adsorption using CALF-20*, PhD thesis, University of Alberta (2021), ERA handle
+  [a5615f1a-b04a-453f-bfad-2a3776b5dd24](https://era.library.ualberta.ca/items/a5615f1a-b04a-453f-bfad-2a3776b5dd24).
+  Chapter 2 is the paper: the same equations, tables and figures, with
+  thesis numbers. Its appendix holds Tables A2.1 and A2.2.
+- **The paper's supporting information** (Elsevier, `mmc1.pdf`, 2 pages, open). It
+  gives the pellet shape (Fig. S1), Tables S1 and S2 (= thesis Tables A2.1 and
+  A2.2), Fig. S4 (more CO₂/N₂ runs) and Table S3 (the same column and transport
+  values, for the paper's cycle study).
+
+The paper's solver is described only by reference: "The details of the solution
+methodology can be found in the previous study [109]" (thesis Sect. 2.4.1). Ref.
+[109] is Haghpanah et al., Ind. Eng. Chem. Res. 52 (2013) 4249,
+DOI 10.1021/ie302658y (see `../haghpanah_2013`).
+
+The code and this README use the **paper's** numbers. The thesis numbers are:
+
+| Paper | Thesis | Content |
+|---|---|---|
+| Sect. 2 | Sect. 2.2, SI Fig. S1 | synthesis, pellets |
+| Sect. 3.2 | Sect. 2.3.2 | DCB apparatus, thermocouple 1.82 cm from the outlet |
+| Sect. 4.1, Eqs. 1–9 | Sect. 2.4.1, Eqs. 2.1–2.9 | column model |
+| Fig. 2d | Fig. 2.3d | isosteric heats |
+| Table 2 | Table 2.2 | simulation parameters |
+| Table 3, Eq. 20 | Table 2.3, Eq. 2.20 | extended dual-site Langmuir |
+| Figs. 4, 5 | Figs. 2.6, 2.7 | the breakthrough curves of the tests |
+| Table A2.1 (thesis) | SI Table S1 | the conditions and loadings of each run |
+
+Labelled **[published text]** below: items that only the published text could
+settle. They are also in the open items.
 
 ## Files
 
@@ -23,166 +52,193 @@ DOI 10.1016/j.cej.2022.139550), which cites it as its ref. [10].
 |------|---------|
 | `nguyen_2022.cpp` | `Nguyen2022Test`: the six breakthrough experiments, each saved as an example deck |
 | `nguyen_2022.h`   | `Nguyen2022Fixture`: the column, CALF-20, the transport and the feed of one case |
+| `assets/` (git-ignored) | local copies of the thesis and the SI; never committed |
 
 The measured curves and the paper's model curves are in
 [`core/data/nguyen_2022/`](../../../data/nguyen_2022/) (its README records how they were digitised).
 
 ## Reproduced cases
 
-Fig. 4 is single-component CO₂ (balance helium) at 50 cm³/min; Fig. 5 is
-CO₂/N₂ (no helium) at 100 cm³/min. The column starts full of helium (Sect. 3.2).
-Conditions: thesis Table A2.1.
+Fig. 4 is single-component CO₂ (balance helium) at 50 cm³/min. Fig. 5 is CO₂/N₂
+(no helium) at 100 cm³/min. The column starts full of helium (Sect. 3.2).
+Conditions and the measured CO₂ loadings: thesis Table A2.1 (= SI Table S1).
 
-| Test (`Nguyen2022Test.*`) | Example deck | Feed | Flow [cm³/min] | T [°C] | P [bar] |
-|---|---|---|---|---|---|
-| `Fig4_100pct` | `Nguyen2022_Fig4_100pct` | 100 % CO₂ | 50 | 22.4 | 0.97 |
-| `Fig4_70pct` | `Nguyen2022_Fig4` | 70 % CO₂, 30 % He | 50 | 22.3 | 0.97 |
-| `Fig4_50pct` | `Nguyen2022_Fig4_50pct` | 50 % CO₂, 50 % He | 50 | 22.4 | 0.97 |
-| `Fig5_30pct` | `Nguyen2022_Fig5_30pct` | 30 % CO₂, 70 % N₂ | 100 | 21.8 | 0.98 |
-| `Fig5_15pct` | `Nguyen2022_Fig5` | 15 % CO₂, 85 % N₂ | 100 | 20.3 | 0.97 |
-| `Fig5_5pct` | `Nguyen2022_Fig5_5pct` | 5 % CO₂, 95 % N₂ | 100 | 23.4 | 0.97 |
+| Test (`Nguyen2022Test.*`) | Example deck | Feed | Flow [cm³/min] | T [°C] | P [bar] | q*_CO₂ [mol/kg] |
+|---|---|---|---|---|---|---|
+| `Fig4_100pct` | `Nguyen2022_Fig4_100pct` | 100 % CO₂ | 50 | 22.4 | 0.97 | 2.945 |
+| `Fig4_70pct` | `Nguyen2022_Fig4` | 70 % CO₂, 30 % He | 50 | 22.3 | 0.97 | 2.744 |
+| `Fig4_50pct` | `Nguyen2022_Fig4_50pct` | 50 % CO₂, 50 % He | 50 | 22.4 | 0.97 | 2.510 |
+| `Fig5_30pct` | `Nguyen2022_Fig5_30pct` | 30 % CO₂, 70 % N₂ | 100 | 21.8 | 0.98 | 2.392 |
+| `Fig5_15pct` | `Nguyen2022_Fig5` | 15 % CO₂, 85 % N₂ | 100 | 20.3 | 0.97 | 2.101 |
+| `Fig5_5pct` | `Nguyen2022_Fig5_5pct` | 5 % CO₂, 95 % N₂ | 100 | 23.4 | 0.97 | 1.514 |
 
-## Provenance (2026-11-12, from the paper and the thesis)
+## Provenance (re-validated 2026-12-18 from the thesis and the SI)
 
 | Deck value | Value | Source | Note |
 |---|---|---|---|
 | Column inner / outer diameter | 0.0282 / 0.0318 m | Table 2 | wall 1.8 mm |
-| Bed length | **0.0782 m** | derived: m / (ρ_p (1 − ε) A) with the 16.7 g of Table 2 | Table 2 gives 0.0786 m; the Table 2 values are 0.5 % inconsistent, and the deck keeps the mass |
-| Bed voidage, particle density | 0.4, 570 kg/m³ | Table 2 | |
-| Particle voidage, tortuosity | 0.35, 3 | Table 2 ("assumed") | used in the LDF coefficient only |
+| Bed length | **0.0782 m** | derived: m / (ρ_p (1 − ε) A) = 0.0167 / (570 × 0.6 × 6.246 × 10⁻⁴) | Table 2 and Sect. 3.2 give 0.0786 m. The Table 2 values are 0.5 % inconsistent; the deck keeps the measured mass (attribution: +0.5 to +0.7 pp on the fronts) |
+| Adsorbent mass | 16.7 g | Table 2, Sect. 3.2 | |
+| Bed voidage, particle density | 0.4, 570 kg/m³ | Table 2 | ε from a He/Ar breakthrough, ρ_p measured (Sect. 5.4) |
+| Particle voidage, tortuosity | 0.35, 3 | Table 2 ("assumed", from Haghpanah et al.) | used in the LDF coefficient only |
 | Gas holdup | bed voidage only | Eqs. 1–3 | the adsorbent's particle voidage is 0 in the deck |
-| Particle diameter | **1.5 mm (assumption)** | Sect. 2: pellets 1.0–3.0 mm | not in Table 2 or the thesis; enters the LDF coefficient, the dispersion and the pressure drop |
-| Isotherm | extended dual-site Langmuir, concentration form, equal-energy-site N₂ | Table 3, Eq. 20 | |
-| LDF coefficient | macropore with the capacity factor, D_m 1.496 × 10⁻⁵ m²/s | Eq. 5, Table 2 | engine preset `macropore_capacity` (k = 15 ε_p D_m c / (τ r_p² ρ_p q*)) |
-| Heats of adsorption | 38, 15 kJ/mol | Fig. 2d (isosteric, about 37.5 and 15 kJ/mol) | read from the figure; Table 2 does not list them |
-| Gas heat capacity | constant: CO₂ 841, N₂ 1040, He 5200 J/(kg K) per mole | Table 2 (NIST) | |
-| Adsorbed-phase heat capacity | equal to the gas's | Table 2 ("assumed") | |
+| Particle diameter | **1.2 mm (derived)** | SI Fig. S1: cylinders 1.0 mm in diameter, 1.0–3.0 mm long | Sauter diameter 6V/S = 1.5 d L / (L + d/2) at the mean length L = 2.0 mm: 1.5 × 1.0 × 2.0 / 2.5 = 1.2 mm (1.0 mm at L = 1 mm, 1.29 mm at L = 3 mm). The r_p of the paper's model is not printed **[published text]**. Was 1.5 mm (an assumption). Sensitivity: below |
+| Isotherm | extended dual-site Langmuir, concentration form, equal-energy-site N₂ | Table 3, Eq. 20 | parameters copied unchanged |
+| LDF coefficient | macropore with the capacity factor, D_m 1.496 × 10⁻⁵ m²/s | Eq. 5, Table 2 | engine preset `macropore_capacity` (k = 15 ε_p D_m c / (τ r_p² ρ_p q*)). Eq. 5 writes D_p; D_p = D_m / τ is the form of the paper's solver |
+| Heats of adsorption | 38, 15 kJ/mol | Fig. 2d (isosteric, about 37.5 and 15 kJ/mol) | read from the figure. Table 2 does not list the values of the paper's model **[published text]** |
+| Gas heat capacity | constant: CO₂ 841, N₂ 1040, He 5200 J/(kg K), used per mole | Table 2 (NIST) | 37.01, 29.13, 20.81 J/(mol K) |
+| Adsorbed-phase heat capacity | equal to the gas's | Table 2 ("assumed") | Sect. 5.4 calls it "of the adsorbent" in one sentence; Table 2 and Eq. 8 make it the adsorbed phase |
 | Adsorbent heat capacity | 1371 J/(kg K) | Table 2 (fitted) | |
 | Wall | 7800 kg/m³, 502 J/(kg K), 16 W/(m K) | Table 2 | |
-| Wall-end condition | **zero flux (assumption)** | not stated | ends at ambient: see the attribution |
+| Wall-end condition | **fixed at ambient** | the paper's solver, ref. [109]: Haghpanah et al. 2013, Eq. 12 (T_w = T_a at both ends) | was zero flux (an assumption). Approved form change, 2026-12-18 |
 | h_in, h_out | 6.963, 14 W/(m² K) | Table 2 (fitted) | |
 | Axial conduction K_z | 0.4 W/(m K) | Table 2 (fitted) | |
-| Axial dispersion | **Ruthven per component: D_L,i = 0.7 D_m,i + v r_p, D_m,i mixture-averaged (Chapman–Enskog, Wilke's equation)** | Eq. 6: D_L = 0.7 D_m + v r_p, one D_m = 1.496 × 10⁻⁵ | the engine's Ruthven form; since 2026-11-17 each component has its own D_m,i (below) |
+| Axial dispersion | **Ruthven per component: D_L,i = 0.7 D_m,i + v r_p, D_m,i mixture-averaged (Chapman–Enskog, Wilke's equation)** | Eq. 6: D_L = 0.7 D_m + v r_p with one D_m = 1.496 × 10⁻⁵ | the engine has no single-D_m Ruthven option. The difference is an attribution row below |
 | Pressure drop | Blake–Kozeny (Darcy, 150) | Eq. 7 | |
+| Gas viscosity | **1.812 × 10⁻⁵ Pa s, constant** | Table 2, assumption v (Sect. 4.1) | was the engine's polynomial |
 | Cells | 30 | Sect. 4.1 | grid-converged (below) |
-| Flow, T, P, feed gas | per case (table above) | thesis Table A2.1 | the flow is taken at the feed conditions |
-| Thermocouple | 1.82 cm from the outlet (z = L − 0.0182 m) | Sect. 3.2 | the figure captions say z = 0.75 L |
+| Flow, T, P, feed gas | per case (table above) | thesis Table A2.1 = SI Table S1 | the flow is taken at the feed conditions. Whether the MFC flows are at standard conditions is not stated **[published text]** |
+| Ambient, initial and feed temperature | the run's T | Table A2.1 | Sect. 4.1: the lab temperature varied by at most 0.5 °C |
+| Thermocouple | 1.82 cm from the outlet (z = L − 0.0182 m) | Sect. 3.2 | the Fig. 5 caption says z = 0.75 L (0.3 K effect, attribution) |
 
-Bold entries are assumptions or differ from the paper.
+Bold entries are derived values or differ from the paper.
+
+### Assumptions
+
+| Assumption | Status |
+|---|---|
+| Particle diameter | closed: derived from the SI pellet shape (1.2 mm); the paper's r_p is not printed |
+| Wall-end condition | closed: the paper's solver (Haghpanah Eq. 12) |
+| Heats of adsorption read from Fig. 2d | open **[published text]** |
+| Bed length from the mass | kept (0.5 % inconsistency of Table 2) |
+| Flow at the feed conditions | open **[published text]**; the dimensionless-time curves are mostly insensitive to it |
+
+## Model-form audit (2026-12-18)
+
+| Item | Paper (thesis Ch. 2, solver ref. [109]) | Deck | Status |
+|---|---|---|---|
+| Isotherm, competition | extended DSL, EES for N₂ (Eq. 20, Table 3) | `extended_dual_site_langmuir_c`, the same parameters | same |
+| Rate model | LDF, k = 15 ε_p D_p c / (r_p² q*) (Eq. 5) | `macropore_capacity` | same |
+| Dispersion | D_L = 0.7 D_m + v r_p, one D_m (Eq. 6) | Ruthven, D_m,i per component | differs; no engine option (open item). Size: attribution |
+| Axial conduction | constant K_z (Eq. 8) | `HeatDispersionModelConstant` 0.4 | same |
+| Bed–wall, wall–ambient heat transfer | h_in, h_out constant (Eqs. 8, 9) | constant 6.963, 14 | same |
+| Wall balance | axial conduction K_w (Eq. 9), ends at T_a (ref. [109]) | wall balance with fixed ends at T | **changed** from zero flux |
+| Pressure drop | Darcy with 150 (Eq. 7) | Blake–Kozeny | same |
+| Gas properties | ideal gas, constant μ 1.812 × 10⁻⁵ Pa s, constant C_p per species | ideal gas; C_p `constant`; μ `constant` 1.812 × 10⁻⁵ Pa s | **changed** μ from the engine's polynomial (the pressure drop is < 0.03 bar: one y_CO₂ NRMSE moved by 1 × 10⁻⁵, nothing else) |
+| Thermal equilibrium solid–gas | instantaneous (assumption vi) | one bed temperature | same |
+| Carrier gas | He (Fig. 4), N₂ (Fig. 5); He initially | the same | same |
 
 ## Validation
 
 ### The data were the paper's model curves (2026-11-12)
 
 The curves in `core/data/nguyen_2022/Fig{4,5}/` that the tests used until
-2026-11-12 trace the paper's **simulation lines**, not its measured markers:
-overlaid on the 300 dpi figures they follow the solid lines exactly, also where
-the markers lie far from them (the 50 % CO₂ front of Fig. 4). The tests therefore
-compared Skarstrom with Nguyen's model, under the label "experiment". Those files
-are now in `paper_model/` and give the "vs paper model" (code-to-code) metrics.
-The measured markers were re-digitised from the figures (`Y_CO2`, `T_CO2` and,
-new, the outlet `Y_N2` of Fig. 5), with the time axis converted from the paper's
-dimensionless time t̄ = t v / L with each run's flow; the data README records
-the method and its limits.
+2026-11-12 trace the paper's **simulation lines**, not its measured markers.
+Those files are now in `paper_model/` and give the "vs paper model" (code-to-code)
+metrics. The measured markers were re-digitised from the figures (`Y_CO2`,
+`T_CO2` and the outlet `Y_N2` of Fig. 5). The data README records the method and
+the 2026-12-18 check against the thesis figures.
 
-### Results
+### Results (2026-12-18)
 
 Every case is a prediction with the paper's values; nothing is fitted. Signed
-front-time errors (simulation minus measurement); thermocouple RMSE in K; the
-N₂ curve as an RMSE in mole fraction.
+errors (simulation minus reference). Front: the time at half the feed fraction.
+NRMSE: y_CO₂ RMSE over the feed fraction. T RMSE and peak: the thermocouple.
 
-| Case | CO₂ front vs measured | y_CO₂ NRMSE | Thermocouple RMSE [K] | y_N₂ RMSE | CO₂ front vs paper model |
+| Case | Front | y_CO₂ NRMSE | T RMSE [K] | Peak [K] | y_N₂ RMSE |
 |---|---|---|---|---|---|
-| Fig4_100pct | +3.6 % | 0.17 | 6.6 | – | −4.5 % |
-| Fig4_70pct | +1.2 % | 0.06 | 4.4 | – | −3.6 % |
-| Fig4_50pct | +9.4 % | 0.15 | 5.5 | – | −5.1 % |
-| Fig5_30pct | −7.3 % | 0.15 | 2.7 | 0.098 | −0.2 % |
-| Fig5_15pct | +5.6 % | 0.13 | 1.0 | 0.040 | −4.0 % |
-| Fig5_5pct | −9.6 % | 0.09 | 1.7 | 0.026 | −4.1 % |
+| Fig4_100pct | +6.0 % | 0.239 | 5.87 | +3.67 | – |
+| Fig4_70pct | +4.1 % | 0.098 | 3.84 | +0.71 | – |
+| Fig4_50pct | +12.6 % | 0.173 | 4.54 | +0.67 | – |
+| Fig5_30pct | −4.5 % | 0.099 | 3.86 | −3.74 | 0.091 |
+| Fig5_15pct | +8.6 % | 0.170 | 2.03 | −2.66 | 0.041 |
+| Fig5_5pct | −8.1 % | 0.083 | 1.13 | +0.43 | 0.026 |
 
-The table is with each component's own dispersion coefficient (2026-11-17,
-below). With the paper's single D_m it was: fronts +6.5, +3.2, +10.9, −7.2,
-+5.6, −9.7 %; y_CO₂ NRMSE 0.29, 0.12, 0.19, 0.15, 0.13, 0.09; thermocouple
-8.0, 5.2, 6.3, 2.7, 1.0, 1.7 K; y_N₂ 0.28, 0.14, 0.036; fronts vs the paper's
-model −1.8, −1.7, −3.9, −0.1, −4.0, −4.1 %.
+Against the paper's model curves (code to code):
+
+| Case | Front | y_CO₂ NRMSE | T RMSE [K] | Peak [K] |
+|---|---|---|---|---|
+| Fig4_100pct | −2.2 % | 0.104 | 1.72 | +1.78 |
+| Fig4_70pct | −0.8 % | 0.023 | 1.24 | +0.18 |
+| Fig4_50pct | −2.4 % | 0.041 | 1.05 | +0.10 |
+| Fig5_30pct | +2.8 % | 0.104 | 5.70 | −3.83 |
+| Fig5_15pct | −1.3 % | 0.091 | 3.48 | −2.72 |
+| Fig5_5pct | −2.4 % | 0.139 | 0.72 | +1.03 |
+
+CO₂ loading at the feed (the isotherm, Table 3) against the loading of each run's
+mass balance (Table A2.1): +2.2, +2.4, +5.2 % (Fig. 4: 100, 70, 50 %) and +1.2,
++2.4, −1.4 % (Fig. 5: 30, 15, 5 %).
 
 The paper's own model against the same measured markers (its digitised lines,
-the same metrics): CO₂ fronts +7.6, +5.0, +15.4, −9.6, +10.0, −5.8 %; y_CO₂
-NRMSE 0.10–0.31; thermocouple RMSE 1.5–5.3 K, with the temperature peaks within
-0.1–1.9 K. So Skarstrom places the fronts as well as the published model does
-(closer in five of six cases), and both miss the measured fronts by up to 10–15 %
-with mixed signs. Skarstrom's Fig. 4 temperature peaks are 6–8 K above the
-measurement and 5–6 K above the paper's model; its Fig. 5 temperatures are as
-close as the paper's (peaks within 1.5 K).
+the same metrics, 2026-11-12): fronts +7.6, +5.0, +15.4, −9.6, +10.0, −5.8 %;
+y_CO₂ NRMSE 0.10–0.31; thermocouple RMSE 1.5–5.3 K, with the peaks within
+0.1–1.9 K of the measurement. Skarstrom places the fronts as well as the
+published model (closer in five of six cases).
 
-Tolerances: the measured error × 1.1, rounded up, with a floor of 0.2 % for
-the front times (`nguyen_2022.cpp`).
+Tolerances: the measured error × 1.1, rounded up to two significant figures,
+with floors of 0.002 (front times, loadings) and 0.2 K (peaks). The measured
+errors are in a comment above each case in `nguyen_2022.cpp`. Every bound was
+reset on 2026-12-18; no earlier bound is kept (for example, the Fig4_100pct
+y_CO₂ NRMSE bound was 0.33 against a measured 0.167, now 0.27 against 0.239).
 
-### Dispersion per component (2026-11-17)
+### Attribution (2026-12-18, one change at a time from the deck above)
 
-The engine's Ruthven model now gives each component its own coefficient
-D_L,i = 0.7 D_m,i + v r_p, with D_m,i the mixture-averaged molecular
-diffusivity (Chapman–Enskog binary values, Wilke's equation), and keeps the
-dispersive fluxes summing to zero (docs/mass-balance.md). The paper uses one
-D_m = 1.496 × 10⁻⁵ m²/s, close to D(CO₂–N₂), for every component and gas. In
-Fig. 4 the carrier is helium and the flow low (50 cm³/min), so the molecular
-term dominates: D(CO₂–He) ≈ 6 × 10⁻⁵ m²/s, four times the paper's value.
+Fronts and peaks against the measurement, Fig. 4 (100 / 70 / 50 %) and Fig. 5
+(30 / 15 / 5 %):
 
-Every comparison with the **measurements** improved: the Fig. 4 y_CO₂ NRMSE
-fell from 0.29, 0.12, 0.19 to 0.17, 0.06, 0.15, the Fig. 4 fronts from +6.5,
-+3.2, +10.9 % to +3.6, +1.2, +9.4 %, the Fig. 4 thermocouple RMSE by 0.8–1.4 K,
-and the Fig. 5 y_N₂ RMSE from 0.28, 0.14, 0.036 to 0.098, 0.040, 0.026. The
-comparisons with the **paper's model** moved away, as expected for a model that
-no longer uses the paper's single D_m: the Fig. 4 fronts vs the paper's model
-from −1.8, −1.7, −3.9 % to −4.5, −3.6, −5.1 %, and the Fig4_100pct y_CO₂ NRMSE
-vs the model from 0.15 to 0.21. Those four bounds were re-measured (× 1.1,
-rounded up: 0.05, 0.04, 0.06 and 0.24); the others hold.
+| Change | Fronts | Peaks [K] | Other |
+|---|---|---|---|
+| **deck (wall ends at ambient, d_p 1.2 mm, constant μ)** | +6.0 / +4.1 / +12.6; −4.5 / +8.6 / −8.1 % | +3.7 / +0.7 / +0.7; −3.7 / −2.7 / +0.4 | fronts vs paper model −2.2 / −0.8 / −2.4; +2.8 / −1.3 / −2.4 % |
+| wall ends zero flux (the deck before) | +3.6 / +1.3 / +9.5; −7.3 / +5.5 / −9.7 % | +6.8 / +4.2 / +3.6; −1.6 / −0.6 / +1.3 | fronts vs paper model −4.5 / −3.6 / −5.1; −0.2 / −4.0 / −4.2 %; Fig. 4 peaks vs paper model +4.9 / +3.7 / +3.0 K |
+| d_p 1.0 mm / 1.29 mm / 1.5 mm | within 0.05 pp | within 0.1 K | y_CO₂ NRMSE within 0.003, y_N₂ RMSE within 0.002 |
+| one D_m: constant D_L = 0.7 × 1.496 × 10⁻⁵ + v_feed r_p (1.25 × 10⁻⁵ Fig. 4, 1.45 × 10⁻⁵ m²/s Fig. 5) | +9.0 / +6.1 / +14.0; Fig. 5 within 0.05 pp | +5.8 / +3.9 / +3.4; Fig. 5 within 0.15 K | Fig. 4 fronts vs paper model +0.5 / +1.1 / −1.2 %; y_CO₂ NRMSE 0.44 / 0.18 / 0.20; y_N₂ RMSE 0.26 / 0.13 / 0.035 |
+| bed length 0.0786 m (Table 2) | +0.5 to +0.7 pp on every front | within 0.1 K | |
+| CO₂ heat of adsorption 35.06 kJ/mol (−ΔU_b) | +0.3 to +1.6 pp | −2.3 / −1.8 / −1.3; −1.6 / −1.0 / −0.3 | |
+| N₂ heat of adsorption 0 / 17.96 / 30 kJ/mol (Fig. 5) | within 0.3 pp | +0.5 / −0.1 / −0.5 (30 %); +0.3 / −0.1 / −0.3 (15 %) | |
 
-### Attribution (Python, one change at a time, 2026-11-12)
+Earlier one-factor runs (2026-11-12, from the deck before the audit of that date) that
+still hold: the paper's gas heat capacity moves the fronts by < 0.1 %; the gas
+holdup in the pores moves the Fig. 4 fronts by −0.6 to −1.1 %; the thermocouple at
+0.75 L moves the peaks by about 0.3 K; a calibration of C_p,s, h_in, h_out and K_z
+on Fig. 4 makes the Fig. 5 temperatures 5–7 K worse; neither unit slip in the
+heat capacities reproduces the paper's model temperatures.
 
-From the deck shipped before this audit (CO₂ in helium for Fig. 5 too, 295 K for
-every case, the engine's ideal-gas heat capacities, the macropore LDF without the
-capacity factor and the mixture's D_m, Ruthven with D_m 1.6 × 10⁻⁵,
-Kozeny–Carman, the particle voidage in the gas holdup), against the measured
-markers (front error; thermocouple RMSE):
+What the attribution says:
 
-| Change | Fig. 4 (100 / 70 / 50 %) | Fig. 5 (30 / 15 / 5 %) |
-|---|---|---|
-| deck before the audit | +6.9 / +4.2 / +11.7 %; 7.3 / 5.3 / 6.1 K | −9.4 / +4.7 / −5.7 %; 2.7 / 1.8 / 0.8 K; y_N₂ NRMSE 0.72 / 0.85 / 0.95 |
-| CO₂ in N₂ for Fig. 5 (Sect. 6, Table A2.1) | – | −9.4 / +4.2 / −7.1 %; y_N₂ 0.34 / 0.17 / 0.035 |
-| per-case temperature (Table A2.1) | +6.7 / +4.0 / +11.4 % | −9.3 / +6.1 / −8.3 % |
-| paper gas heat capacity | < 0.1 % | < 0.1 % |
-| capacity-factor LDF, D_m 1.496 × 10⁻⁵ | < 0.1 %, curves within 0.01 NRMSE | < 0.4 % |
-| no gas holdup in the pores (on the paper's other forms) | −1.1 / −0.8 / −0.6 % | < 0.3 % |
-| bed length 0.0786 m (Table 2) | +0.7 / +0.6 / +0.7 % | +0.6 / +0.6 / +0.5 % |
-
-Tested and not adopted (all on the paper's forms):
-
-- **Wall ends held at ambient:** Fig. 4 peaks drop to +1.4–4.2 K above the
-  measurement but the fronts move 4–5 % later, and Fig. 5 peaks fall 2–5 K below
-  it.
-- **CO₂ capacity × 0.97** (the breakthrough loadings of Table A2.1 are 2–5 %
-  below the isotherm for Fig. 4 and within ±2.4 % for Fig. 5): Fig. 4 fronts
-  improve by 2–3 %, the 30 % and 5 % Fig. 5 fronts get 2.5 % worse.
-- **A calibration of C_p,s, h_in, h_out and K_z on the Fig. 4 temperatures** (the
-  paper's own procedure, Sect. 5.4): Fig. 4 thermocouple RMSE 2.5–4.0 K, but the
-  predicted 30 % and 15 % Fig. 5 peaks fall 5–7 K below the measurement. A joint fit of the
-  capacity, h_in, h_out and the particle diameter on Fig. 4 leaves the Fig. 5
-  fronts at −11 / +3 / −12 %. No calibration is shipped.
-- **Unit slips in the paper's heat capacities** (the per-kg values of Table 2 used
-  per mole in the adsorbed phase, or in the gas): neither reproduces the paper's
-  model temperatures.
-- **Heat of adsorption 35.06 kJ/mol** (−ΔU_b): the Fig. 4 peaks drop by about 2.4 K, the Fig. 5 peaks by 1–2 K (too low then), and the fronts move up to 2 % later.
-- **Thermocouple at 0.75 L** (the figure captions): the peaks move by about 0.3 K.
+1. **The Fig. 4 peak excess (6–8 K before) was the wall-end condition.** With the
+   paper's solver form (ends at ambient) the Fig. 4 peaks are +0.7 to +3.7 K above
+   the measurement and within 0.1–1.8 K of the paper's model (T RMSE vs the model
+   1.0–1.7 K). The trade-off: the Fig. 4 fronts move 2.4–3.2 pp later (away from
+   the measurement, toward the paper's model), and the Fig. 5 peaks drop by
+   2.1–2.2 K (30 %, 15 %).
+2. **The remaining Fig. 4 front gap to the paper's model (−0.8 to −2.4 %) is the
+   single D_m.** With the paper's single D_m the Fig. 4 fronts agree with the
+   paper's model within 1.2 %. With He as the carrier, D(CO₂–He) ≈ 6 × 10⁻⁵ m²/s is
+   four times the paper's value, so the per-component dispersion is closer to the
+   measurements (y_CO₂ NRMSE 0.24 / 0.10 / 0.17 against 0.44 / 0.18 / 0.20, y_N₂
+   RMSE 0.09 / 0.04 / 0.03 against 0.26 / 0.13 / 0.035).
+3. **The fronts against the measurement** have mixed signs (−8.1 to +12.6 %), as
+   have the paper's model's (−9.6 to +15.4 %). Part of the Fig. 4 error is the
+   isotherm: it is 2.2–5.2 % above each run's own mass-balance loading, and the
+   front time scales with the loading. The rest is the run-to-run scatter that
+   neither model captures.
+4. **The Fig. 5 peaks of the 30 % and 15 % feeds are 2.7–3.7 K low**, against the
+   measurement and the paper's model alike. The wall ends give 2.1 K of this. The
+   N₂ heat of adsorption (≤ 0.5 K), the particle diameter, the dispersion and the
+   bed length do not explain the rest. Open item.
 
 ### Open items
 
-- The 6–8 K excess of the Fig. 4 temperature peaks (CO₂/He). With the same
-  inputs the paper's model is 5–6 K cooler; the cause is not found.
-- The run-to-run scatter of the measured fronts (±10 %, mixed signs in Fig. 5)
-  that neither model captures. The curves are in dimensionless time, so a flow
-  error mostly cancels in them.
-- The particle diameter and the wall-end condition are not printed.
+- **[published text]** The heats of adsorption and the particle radius of the
+  paper's model; whether the published Table 2, Eqs. 1–9 and Figs. 4–5 differ from
+  the thesis; whether the flows are at standard conditions.
+- The Fig. 5 peaks of the 30 % and 15 % feeds are 2.7–3.7 K below the measurement and
+  the paper's model (attribution 4). The cause is not found.
+- A single-D_m option of the Ruthven dispersion (the paper's Eq. 6) is not in the
+  engine. Its effect is in the attribution table.
+- The run-to-run scatter of the measured fronts (mixed signs).
+- SI Fig. S4 holds four more CO₂/N₂ runs (40, 50, 70, 80 % CO₂; conditions in
+  Table S1). They are not digitised.
 
 ### Grid and advection scheme (2026-11-04)
 
