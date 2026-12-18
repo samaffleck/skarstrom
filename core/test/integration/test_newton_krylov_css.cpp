@@ -28,11 +28,15 @@
 namespace adsim {
 
   namespace {
-    // The Perez decks as they were before 2026-12-05 (LegacyPerez, below); every other
-    // deck as shipped.
+    // The Perez decks as they were before 2026-12-05 (LegacyPerez, below), Nguyen 2023
+    // X as it was before 2026-12-18; every other deck as shipped.
     std::string Deck(const std::string& name) {
       if (name.rfind("Perez2019_", 0) == 0)
         return "test/fixtures/legacy/" + name + "_feed_loaded.json";
+      // The Exp. X deck before its vents got a check valve and its feed a molar flow
+      // (core/test/papers/nguyen_2023/README.md): the deck these bounds were measured
+      // on. These tests check the accelerator, not the paper.
+      if (name == "Nguyen2023_Exp_X") return "test/fixtures/legacy/Nguyen2023_Exp_X_vent_backfeed.json";
       return "../examples/decks/" + name + ".json";
     }
     // The Perez 2019 decks as they were before the paper replication moved them

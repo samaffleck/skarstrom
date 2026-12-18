@@ -75,9 +75,9 @@
       "system": "CO2/N2 VSA on CALF-20 (4-step and LPP)",
       "reference_kind": "experimental and model purity/recovery/productivity (Table 2)",
       "findings": [
-        "Four-step cycles (I-V): CO2 purity within 1.7-4.9 pp and recovery within 1.2-2.7 pp of the experiments; productivity within 5-9 %.",
-        "LPP cycles (VI-X): purity within 0.2-2.7 pp of the experiments, but recovery is 7-10 pp high and exceeds 100 % for IX and X, at the cyclic steady state of the per-component mass balance (VIII-X need about 300-500 cycles to reach it). The single-bed emulation couples the light-product pressurisation to the feed step by composition, not by moles, so CO2 enters through the LPP stream that is not drawn from the raffinate; this is a limitation of the deck/connection model, recorded rather than hidden.",
-        "The decks now use the competitive DSL form (as the paper's ref. [10]); the paper's column length (0.267 m) is inconsistent with its adsorbent mass and particle density, and the deck keeps the mass (L = 0.304 m)."
+        "Four-step cycles (I-V): CO2 purity within 0.8-3.7 pp and recovery within 1.4-2.8 pp of the experiments; productivity 7-11 % low.",
+        "LPP cycles (VI-X): purity within 0.1-2.3 pp; recovery 2.9-5.7 pp high (6.3-8.0 pp before 2026-12). The earlier excess came from the deck's Feed 1 vent, which had no check valve and back-fed ambient N2 for more than half of the light product; the rig's column pressure falls in that step instead (SI Figs. S7-S9). The decks now have check-valved vents and a molar feed; the rest of the excess follows the deck's LPP draw, larger than the rig's (README attribution).",
+        "Gas is held in the bed voids only, as in SI Table S2. The column pressure over the CSS cycle (SI Figs. S1-S9, digitised) agrees in its levels; its RMSE of 0.14-0.43 bar is a timing offset of the step times. Only the SI was read here: Table 1 and Table 2 values of the main text are not re-checked (README open items)."
       ]
     },
     {
