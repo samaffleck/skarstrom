@@ -99,7 +99,8 @@ K ResistanceModel() {
        {"activation_energy", "J/mol", 0.0, 0.0, 1e5, true, "MTC activation energy"},
        {"pore_radius", "m", 1e-9, 1e-10, 1e-5, true, "pore radius"},
        {"surface_diffusivity", "m2/s", 1e-10, 0.0, 1e-6, true, "effective surface diffusivity pre-exponential factor"},
-       {"surface_activation_energy", "J/mol", 0.0, 0.0, 1e5, true, "surface diffusion activation energy"}}};
+       {"surface_activation_energy", "J/mol", 0.0, 0.0, 1e5, true, "surface diffusion activation energy"},
+       {"stagnant_fraction_floor", "-", 0.01, 1e-4, 1.0, true, "stagnant fraction floor"}}};
   using R = ResistanceDescriptor;
   R film{"film", "external film", "", true, {"film_resistance_factor"}};
   film.sphere = {R"(f_{film}\,\frac{{K}r_p}{3\,k_f})", R"(k_f = \frac{Sh\,D_{m,i}}{d_p})", ""};
@@ -146,6 +147,11 @@ K ResistanceModel() {
       {"slope", "isotherm slope", R"(K = \max\!\left(\rho_p\,\frac{\partial q_i^{*}}{\partial c_i},\,1\right))"},
       {"secant", "isotherm secant", R"(K = \max\!\left(\frac{\rho_p\,q_i^{*}}{c_i},\,1\right))"},
       {"fixed", "fixed value", R"(K = K_{fix})"}};
+  // The pore-flux closures of the molecular part of the pore diffusivity
+  // (PoreFluxClosure order); the stagnant line is S_i, its floor in the text.
+  k.pore_flux_closures = {
+      {"dilute", "dilute (Bosanquet)", "", {}},
+      {"stagnant", "stagnant others", R"(S_i = \sum_{j \ne i} y_j)", {"stagnant_fraction_floor"}}};
   // The former coefficient kinds (PresetType); arrhenius is the lumped term
   // with a non-zero activation energy, constant the same with E_a = 0.
   k.presets = {{"constant", {"lumped"}, 0, {{"activation_energy", 0.0}}},
@@ -832,7 +838,8 @@ ModelFieldList ResistanceFields(MassTransferCoefficientSeriesResistance* c) {
           {"activation_energy", &c->activation_energy_},
           {"pore_radius", &c->pore_radius_},
           {"surface_diffusivity", &c->surface_diffusivity_},
-          {"surface_activation_energy", &c->surface_activation_energy_}};
+          {"surface_activation_energy", &c->surface_activation_energy_},
+          {"stagnant_fraction_floor", &c->stagnant_fraction_floor_}};
 }
 
 MassTransferCoefficientType CoefficientPreset(IMassTransferCoefficientModel* m) {
@@ -1070,7 +1077,11 @@ std::string MassTransferEquationLatex(const MassTransferCoefficientSeriesResista
   const KindDescriptor& kind = ResistanceKind();
   const bool molecular = model.MolecularDiffusion();
   const bool knudsen = model.KnudsenDiffusion();
-  const char* pore_d = molecular && knudsen ? "D_{B,i}" : knudsen ? "D_{K,i}" : "D_{m,i}";
+  // The stagnant closure: molecular alone D_{S,i} = D_{m,i} / S_i; with
+  // Knudsen S_i in the Bosanquet line.
+  const auto closure = static_cast<std::size_t>(model.Closure());
+  const bool stagnant = model.Closure() == PoreFluxClosure::STAGNANT;
+  const char* pore_d = molecular && knudsen ? "D_{B,i}" : knudsen ? "D_{K,i}" : stagnant ? "D_{S,i}" : "D_{m,i}";
   const CapacityFactorMode mode = model.UsesCapacityFactor() ? model.CapacityMode() : CapacityFactorMode::NONE;
   std::vector<std::string> terms, wheres;
   for (const ResistanceDescriptor& r : kind.resistances) {
@@ -1089,7 +1100,10 @@ std::string MassTransferEquationLatex(const MassTransferCoefficientSeriesResista
     }
     // Both pore diffusivities: the Bosanquet mean, before the D_K line.
     if (r.tag == "knudsen" && molecular)
-      wheres.push_back(R"(\frac{1}{D_{B,i}} = \frac{1}{D_{K,i}} + \frac{1}{D_{m,i}})");
+      wheres.push_back(stagnant ? R"(\frac{1}{D_{B,i}} = \frac{1}{D_{K,i}} + \frac{S_i}{D_{m,i}})"
+                                : R"(\frac{1}{D_{B,i}} = \frac{1}{D_{K,i}} + \frac{1}{D_{m,i}})");
+    // The stagnant closure without Knudsen: D_{S,i}, after the molecular switch.
+    if (r.tag == "molecular" && stagnant && !knudsen) wheres.push_back(R"(D_{S,i} = \frac{D_{m,i}}{S_i})");
     const ExpressionParam* ea = r.tag == "lumped"      ? &model.activation_energy_
                                 : r.tag == "micropore" ? &model.micropore_activation_energy_
                                 : r.tag == "surface"   ? &model.surface_activation_energy_
@@ -1100,6 +1114,8 @@ std::string MassTransferEquationLatex(const MassTransferCoefficientSeriesResista
       for (const std::string& line : FilmCorrelationLatex(*film)) wheres.push_back(line);
   }
   if (terms.empty()) return "";
+  if (closure < kind.pore_flux_closures.size() && !kind.pore_flux_closures[closure].latex.empty())
+    AppendLines(kind.pore_flux_closures[closure].latex, wheres);
   const auto m = static_cast<std::size_t>(mode);
   if (m < kind.capacity_modes.size() && !kind.capacity_modes[m].latex.empty())
     AppendLines(kind.capacity_modes[m].latex, wheres);

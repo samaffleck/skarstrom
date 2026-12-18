@@ -195,6 +195,7 @@ adsorbent[1].kinetics[CarbonDioxide].resistances.knudsen	false	0
 adsorbent[1].kinetics[CarbonDioxide].resistances.surface	false	0
 adsorbent[1].kinetics[CarbonDioxide].resistances.micropore	false	0
 adsorbent[1].kinetics[CarbonDioxide].resistances.lumped	false	0
+adsorbent[1].kinetics[CarbonDioxide].pore_flux_closure	0	0
 adsorbent[1].kinetics[CarbonDioxide].capacity_factor_mode	2	2
 adsorbent[1].kinetics[CarbonDioxide].concentration_floor	0.001	0.001
 adsorbent[1].kinetics[Nitrogen].resistances.film	false	0
@@ -207,6 +208,7 @@ adsorbent[1].kinetics[Nitrogen].resistances.knudsen	false	0
 adsorbent[1].kinetics[Nitrogen].resistances.surface	false	0
 adsorbent[1].kinetics[Nitrogen].resistances.micropore	false	0
 adsorbent[1].kinetics[Nitrogen].resistances.lumped	false	0
+adsorbent[1].kinetics[Nitrogen].pore_flux_closure	0	0
 adsorbent[1].kinetics[Nitrogen].capacity_factor_mode	2	2
 adsorbent[1].kinetics[Nitrogen].concentration_floor	0.001	0.001
 adsorbent[1].isotherm[CarbonDioxide].m1	2.768	2.7679999999999998

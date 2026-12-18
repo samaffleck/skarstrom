@@ -665,6 +665,10 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
             skip = {"capacity_factor_mode", "slow_capacity_factor_mode"}
             if slow_differs:
                 skip |= {f for f in kn.fields if f.startswith("slow_")}
+            # The pore-flux closure only when it is not the default (dilute).
+            for f in ("pore_flux_closure", "slow_pore_flux_closure"):
+                if f in kn.fields and sim.get(kn.path(f)) == 0:
+                    skip.add(f)
             kw = ", ".join(extra + ([_kwargs(sim, kn, skip)] if _kwargs(sim, kn, skip) else []))
             w(f"{v}.set_rate_model({c!r}, {r['model']!r}, {r['coefficient']!r}{', ' + kw if kw else ''})")
             # set_rate_model keeps molecular diffusion on with macropore: a
