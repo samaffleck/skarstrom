@@ -190,6 +190,7 @@ Fronts and peaks against the measurement, Fig. 4 (100 / 70 / 50 %) and Fig. 5
 |---|---|---|---|
 | **deck (wall ends at ambient, d_p 1.2 mm, constant μ)** | +6.0 / +4.1 / +12.6; −4.5 / +8.6 / −8.1 % | +3.7 / +0.7 / +0.7; −3.7 / −2.7 / +0.4 | fronts vs paper model −2.2 / −0.8 / −2.4; +2.8 / −1.3 / −2.4 % |
 | wall ends zero flux (the deck before) | +3.6 / +1.3 / +9.5; −7.3 / +5.5 / −9.7 % | +6.8 / +4.2 / +3.6; −1.6 / −0.6 / +1.3 | fronts vs paper model −4.5 / −3.6 / −5.1; −0.2 / −4.0 / −4.2 %; Fig. 4 peaks vs paper model +4.9 / +3.7 / +3.0 K |
+| viscosity from the engine's polynomial (the deck before) | unchanged (< 0.005 pp) | unchanged | one y_CO₂ NRMSE (Fig5_5pct) moves by 1 × 10⁻⁵; the pressure drop is < 0.03 bar |
 | d_p 1.0 mm / 1.29 mm / 1.5 mm | within 0.05 pp | within 0.1 K | y_CO₂ NRMSE within 0.003, y_N₂ RMSE within 0.002 |
 | one D_m: constant D_L = 0.7 × 1.496 × 10⁻⁵ + v_feed r_p (1.25 × 10⁻⁵ Fig. 4, 1.45 × 10⁻⁵ m²/s Fig. 5) | +9.0 / +6.1 / +14.0; Fig. 5 within 0.05 pp | +5.8 / +3.9 / +3.4; Fig. 5 within 0.15 K | Fig. 4 fronts vs paper model +0.5 / +1.1 / −1.2 %; y_CO₂ NRMSE 0.44 / 0.18 / 0.20; y_N₂ RMSE 0.26 / 0.13 / 0.035 |
 | bed length 0.0786 m (Table 2) | +0.5 to +0.7 pp on every front | within 0.1 K | |

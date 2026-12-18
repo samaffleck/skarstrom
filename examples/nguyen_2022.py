@@ -60,7 +60,9 @@ INNER_DIAMETER = 0.0282         # [m]
 OUTER_DIAMETER = 0.0318         # [m]
 PARTICLE_DENSITY = 570.0        # [kg/m3]
 BED_VOID_FRACTION = 0.4
-PARTICLE_DIAMETER = 1.5e-3      # [m] assumption: the pellets are 1.0-3.0 mm (Sect. 2)
+# [m] Sauter diameter 6V/S of the SI's extrudates (cylinders 1.0 mm in diameter,
+# 1.0-3.0 mm long) at the mean length 2.0 mm: 1.5 d L / (L + d/2) = 1.2 mm.
+PARTICLE_DIAMETER = 1.2e-3
 MOLECULAR_DIFFUSIVITY = 1.496e-5  # [m2/s] Table 2
 BED_LENGTH = ADSORBENT_MASS / (PARTICLE_DENSITY * (1 - BED_VOID_FRACTION) * (0.25 * math.pi * INNER_DIAMETER * INNER_DIAMETER))
 THERMOCOUPLE_Z = BED_LENGTH - 0.0182   # [m] 1.82 cm from the outlet (Sect. 3.2)
@@ -89,6 +91,8 @@ def build(case: str) -> sk.Simulation:
     sim.fluid.adsorbed_heat_capacity_mode = "constant"
     sim.fluid.heat_of_adsorption_convention = "isosteric"
     sim.fluid.gas_heat_capacity_mode = "constant"
+    sim.fluid.viscosity_mode = "constant"                     # Table 2, assumption v of Sect. 4.1
+    sim.fluid.viscosity = 1.812e-5 * u.Pa * u.s
     for component, cp in CP_GAS.items():
         sim.fluid.gas_heat_capacity[component] = cp * u.J / (u.mol * u.K)
         sim.fluid.adsorbed_heat_capacity[component] = (0.0 if component == "Helium" else cp) * u.J / (u.mol * u.K)
@@ -129,7 +133,7 @@ def build(case: str) -> sk.Simulation:
     sim.wall.set_material("ss316l", density=7800 * u.kg / u.m**3, heat_capacity=502 * u.J / (u.kg * u.K),
                           thermal_conductivity=16 * u.W / (u.m * u.K))
     sim.wall.thickness = 0.5 * (OUTER_DIAMETER - INNER_DIAMETER) * u.m
-    sim.wall.set_boundary("zero_flux")                       # the paper does not state the wall ends
+    sim.wall.set_boundary("fixed", fixed_temperature=T)      # ends at ambient: the paper's solver (Haghpanah 2013, Eq. 12)
 
     layer = sim.add_layer("CALF-20", composition={"CALF-20": 1.0}, momentum="blake_kozeny",   # Eq. 7
                           length=BED_LENGTH * u.m, cells=30, bed_void_fraction=BED_VOID_FRACTION,
