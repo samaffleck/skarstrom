@@ -394,21 +394,7 @@ namespace adsim {
         for (auto& [target, value] : saved) *target = std::move(value);
       }
     } summaries;
-    const State* state = LastRunState();
-    if (state && state->endpoints_reset) {
-      for (const auto& h : run.cycle.Endpoints()) {
-        CycleEndpointSummary* target =
-            h.stream ? &h.stream->cycle_summary_ : h.pressure ? &h.pressure->cycle_summary_ : nullptr;
-        if (!target) continue;
-        summaries.saved.emplace_back(target, *target);
-        const EndpointState* e = state->FindEndpoint(h.id);
-        if (e) {
-          *target = e->summary;
-        } else {
-          target->Clear();
-        }
-      }
-    }
+    if (const State* state = LastRunState()) summaries.saved = WriteRunSummaries(*state, run.cycle);
     write(run);
   }
 

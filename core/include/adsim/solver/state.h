@@ -45,6 +45,7 @@
 namespace adsim {
 
   class BandedJacobian;
+  class Cycle;
 
   // The run data of one endpoint (flow stream or pressure boundary).
   struct EndpointState {
@@ -167,5 +168,15 @@ namespace adsim {
       reactions = std::move(other.reactions);
     }
   };
+
+  // TRANSITIONAL (the save after a run; a later deck-format change drops
+  // the summaries from the file). Writes the run's endpoint summaries into
+  // the cycle_summary_ fields of `cycle`'s endpoints, so that a save of the
+  // deck after the run writes them as when the run wrote the deck: an
+  // endpoint without an entry gets a cleared summary. Does nothing before a
+  // run started on `run` (State::endpoints_reset false). Returns the
+  // overwritten values, to restore them after the write.
+  std::vector<std::pair<CycleEndpointSummary*, CycleEndpointSummary>> WriteRunSummaries(const State& run,
+                                                                                        Cycle& cycle);
 
 }  // namespace adsim
