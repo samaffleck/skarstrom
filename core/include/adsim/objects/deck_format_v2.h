@@ -6,7 +6,8 @@
  */
 #pragma once
 
-// Deck file format version 2 (in preparation): the writer and its layout.
+// Deck file format version 2: the writer, its layout, the reader and the
+// migration chain.
 //
 // A version 2 deck is a plain JSON document keyed on the parameter registry
 // (parameters/parameter_registry.h) instead of the C++ members cereal writes
@@ -36,13 +37,23 @@
 //
 // DeckFileSchema() (deck_io.h) is the format's JSON Schema, and
 // docs/deck-file-format.md describes the layout.
+//
+// Reading (ReadDeckFileV2, through LoadDeck in deck_io.h) is the writer run
+// backwards: the structure is built with the deck builder from the ids, names,
+// kinds and keys of the document; the writer's layout of that structure then
+// gives the JSON pointer of every registry entry, and each value is set from
+// its pointer. A key that is neither a registry entry nor structure is an
+// error, so a misspelt key never drops a value silently.
 
 #include <string>
 #include <vector>
 
+#include <cereal/external/rapidjson/document.h>
+
 namespace adsim {
 
   class UserData;
+  struct DeckLoadReport;
 
   inline constexpr int kDeckFormatVersion2 = 2;
   inline constexpr const char* kDeckFormatName = "skarstrom-deck";
@@ -74,5 +85,40 @@ namespace adsim {
   // Throws std::logic_error when a registry entry has no place in the layout
   // (a registry family the format does not know yet).
   DeckFileV2 WriteDeckFileV2(UserData& data);
+
+  // ---- reading ---------------------------------------------------------------------
+
+  // Reads a parsed document of the current format (format_version ==
+  // kDeckFormatVersion; older versions go through DeckMigrations first, as
+  // LoadDeck does) into `data`, which is replaced only on success. The
+  // steps:
+  //   1. the structure, with the deck builder: components, user variables,
+  //      adsorbents (isotherms, rate models, reactions, degradation), the bed
+  //      and wall, layers, steps with their ends and streams (endpoint ids,
+  //      kinds, profiles, pumps), connections, buffer tanks, KPI endpoints,
+  //      cost units, the sensitivity study and the datasets. Ids are kept.
+  //   2. the choices and switches (which can change what the registry lists),
+  //      repeated until the layout no longer changes; then every other value,
+  //      each through ParameterRegistry::SetText at its registry path.
+  //   3. every key of the document must be a registry entry or structure.
+  //   4. the expressions are evaluated: one that fails is an error naming its
+  //      place and text.
+  //   5. the id counters are the largest ids; ApplyDeckFixUps is applied (its
+  //      changes are listed in the report's notes).
+  // A value the document leaves out keeps the builder's default. Throws
+  // DeckLoadError (deck_io.h) with the JSON pointer of the value at fault.
+  void ReadDeckFileV2(UserData& data, const CEREAL_RAPIDJSON_NAMESPACE::Value& document, DeckLoadReport& report);
+
+  // ---- migrations ------------------------------------------------------------------
+
+  // Upgrades a parsed document of format `n` to format `n + 1` in place, and
+  // says in `report.notes` what changed that a user can see.
+  using DeckMigration = void (*)(CEREAL_RAPIDJSON_NAMESPACE::Document& document, DeckLoadReport& report);
+  // DeckMigrations()[i] upgrades format i + 2 to i + 3, so the current format
+  // is 2 + DeckMigrations().size() (kDeckFormatVersion). Empty while version 2
+  // is current. Every change of the schema increases the version and adds a
+  // migration, an additive one too (that migration does nothing), so a reader
+  // can refuse every version above its own.
+  const std::vector<DeckMigration>& DeckMigrations();
 
 }  // namespace adsim

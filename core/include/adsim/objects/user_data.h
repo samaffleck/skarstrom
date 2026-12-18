@@ -333,6 +333,10 @@ namespace adsim {
     return 0;
   }
 
+  // Defined in objects/deck_io.h (which includes this header).
+  struct DeckLoadReport;
+  void LoadDeck(UserData& data, const std::string& text, DeckLoadReport* report);
+
 	inline void SaveToJson(UserData& data, const std::string& file_name) {
 		data.info.sim_version++;
     
@@ -369,19 +373,15 @@ namespace adsim {
     data = std::move(loaded);
   }
 
-	// Throws on failure and leaves `data` unchanged (see LoadUserDataTransactional).
+	// Reads a deck file of any supported format (LoadDeck, deck_io.h). Throws on
+	// failure and leaves `data` unchanged.
 	inline void LoadFromJson(UserData& data, const std::string& file_name) {
-		std::ifstream ifs(file_name);
+		std::ifstream ifs(file_name, std::ios::binary);
 		if (!ifs.is_open()) {
 			throw std::runtime_error("LoadFromJson: could not open file " + file_name);
 		}
 		std::string json((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
-		MigrateRenamedComponents(json);
-		LoadUserDataTransactional(data, [&](UserData& loaded) {
-			std::istringstream iss(json);
-			cereal::JSONInputArchive archive(iss);
-			archive(loaded);
-		});
+		LoadDeck(data, json, nullptr);
 	}
 
   inline void SaveToString(UserData& data, std::string& out_string) {
@@ -396,18 +396,14 @@ namespace adsim {
     out_string = oss.str();
   }
 
-  // Throws on failure and leaves `data` unchanged (see LoadUserDataTransactional).
+  // Reads deck text of any supported format (LoadDeck, deck_io.h: version 2,
+  // or version 1 with either root). Throws on failure and leaves `data`
+  // unchanged.
   inline void LoadFromString(UserData& data, const std::string& in_string) {
     if (in_string.empty()) {
         throw std::invalid_argument("LoadFromString: input JSON string is empty");
     }
-    std::string json = in_string;
-    MigrateRenamedComponents(json);
-    LoadUserDataTransactional(data, [&](UserData& loaded) {
-      std::istringstream iss(json);
-      cereal::JSONInputArchive archive(iss);
-      archive(cereal::make_nvp("simulation", loaded));
-    });
+    LoadDeck(data, in_string, nullptr);
   }
 
 } // end adsim namespace
