@@ -1,3 +1,0 @@
-### Changed — Nguyen 2025 example decks
-- The `Nguyen2024_A0` and `Nguyen2024_B0` decks (Nguyen et al., Adsorption 31 (2025) 45, the dry cases) get the three changes of the Nguyen 2023 decks: a molar feed (the moles of the paper's feed velocity at 0.96 bar and 22 °C), check valves on the raffinate vents, and gas in the bed voids only (`particle_void_fraction` 0). B0's CO₂ recovery excess falls from 11.0 to 7.7 pp; A0's stays at about 10.4 pp. B0 reaches CSS in 189 cycles instead of 326.
-- The decks carry the measured column pressure over one CSS cycle (SI Figs. A.2 (b) and A.7 (b), digitised; `core/data/nguyen_2024/`) as bound experimental data, and the paper test compares it. All eight metrics of the two cases are now asserted as regression bounds.
