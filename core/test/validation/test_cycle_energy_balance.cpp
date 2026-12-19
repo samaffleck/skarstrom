@@ -453,6 +453,9 @@ namespace adsim {
   // more, the bound applies the same rule to the worst platform: macOS arm64
   // (Apple clang) gives Streb2021_A4 1.078e-5 and Streb2021_B1 1.962e-5, the
   // same on every run. These decks sit at the integrator noise floor.
+  // Nguyen 2022 re-measured 2026-12-18: its wall ends are now held at
+  // ambient, an extra heat path, as on the Haghpanah decks. macOS arm64 gives
+  // Nguyen2022_Fig4_100pct 1.688e-4; its bound uses that value.
   namespace {
     struct DeckBound {
       const char* deck;
@@ -494,12 +497,12 @@ namespace adsim {
       {"Illustrative_Humid_DAC_TVSA_Holdup", -2.764e-04, 5.5e-04},
       {"Illustrative_Humid_DAC_TVSA_Wall_Film", -1.405e-06, 1.0e-05},
       {"Illustrative_TSA_13X", -2.919e-06, 1.0e-05},
-      {"Nguyen2022_Fig4", 5.875e-05, 1.2e-04},
-      {"Nguyen2022_Fig4_100pct", -1.260e-05, 2.5e-05},
-      {"Nguyen2022_Fig4_50pct", 1.776e-04, 3.6e-04},
-      {"Nguyen2022_Fig5", 1.894e-05, 3.8e-05},
-      {"Nguyen2022_Fig5_30pct", 5.291e-06, 1.1e-05},
-      {"Nguyen2022_Fig5_5pct", -3.489e-06, 1.0e-05},
+      {"Nguyen2022_Fig4", 1.143e-04, 2.3e-04},
+      {"Nguyen2022_Fig4_100pct", 1.682e-04, 3.4e-04},
+      {"Nguyen2022_Fig4_50pct", -2.645e-05, 5.3e-05},
+      {"Nguyen2022_Fig5", -2.774e-07, 1.0e-05},
+      {"Nguyen2022_Fig5_30pct", 9.140e-08, 1.0e-05},
+      {"Nguyen2022_Fig5_5pct", -1.963e-08, 1.0e-05},
       {"Nguyen2023_Exp_I", 1.195e-04, 2.4e-04},
       {"Nguyen2023_Exp_II", 8.504e-05, 1.7e-04},
       {"Nguyen2023_Exp_III", 7.247e-05, 1.4e-04},

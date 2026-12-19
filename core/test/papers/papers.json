@@ -60,11 +60,11 @@
       "citation": "T.T.T. Nguyen, J.-B. Lin, G.K.H. Shimizu, A. Rajendran, Separation of CO2 and N2 on a hydrophobic metal organic framework CALF-20, Chemical Engineering Journal 442 (2022) 136263.",
       "doi": "10.1016/j.cej.2022.136263",
       "system": "CO2/He and CO2/N2 breakthrough on CALF-20 (six runs of Figs. 4 and 5)",
-      "reference_kind": "measured markers re-digitised from Figs. 4 and 5 (outlet y_CO2, y_N2, thermocouple); the paper's model curves (code to code)",
+      "reference_kind": "measured markers re-digitised from Figs. 4 and 5 (outlet y_CO2, y_N2, thermocouple); the paper's model curves (code to code); the CO2 loadings of each run's mass balance (thesis Table A2.1)",
       "findings": [
-        "The curves used until 2026-11-12 as the experiment were the paper's model lines, digitised; the measured markers were re-digitised from the 300 dpi figures, with each run's flow, temperature and pressure from the author's thesis (Table A2.1). Fig. 5 is a CO2/N2 feed (the decks fed CO2 in helium before).",
-        "With the paper's parameters and model forms (nothing fitted), the CO2 fronts are +6.5, +3.2, +10.9 % (Fig. 4: 100, 70, 50 % CO2) and -7.2, +5.6, -9.7 % (Fig. 5: 30, 15, 5 %) from the measurements; the paper's own model is +7.6, +5.0, +15.4, -9.6, +10.0, -5.8 %. Code to code the fronts agree with the paper's model within 0.1-4.1 %.",
-        "Fig. 5 thermocouple RMSE 1.0-2.7 K and outlet N2 RMSE 0.04-0.28; the Fig. 4 temperature peaks are 6-8 K above the measurement and 5-6 K above the paper's model (open item). Calibrating the thermal values on Fig. 4, as the paper did, makes the Fig. 5 temperatures worse, so no calibration is shipped. The particle diameter (1.5 mm, pellets 1-3 mm) and the wall-end condition are assumptions."
+        "Source of record: Chapter 2 of the first author's PhD thesis (University of Alberta, 2021) and the paper's open SI; the published text is closed access. The paper's solver (its ref. [109], Haghpanah et al. 2013) holds the wall ends at ambient, and the SI gives the pellets as 1.0 mm cylinders, 1-3 mm long. The decks now use these (wall ends fixed at ambient; particle diameter 1.2 mm = 6V/S) and the paper's constant viscosity.",
+        "With the paper's parameters (nothing fitted), the CO2 fronts are +6.0, +4.1, +12.6 % (Fig. 4: 100, 70, 50 % CO2 in He) and -4.5, +8.6, -8.1 % (Fig. 5: 30, 15, 5 % in N2) from the measurements; the paper's own model is +7.6, +5.0, +15.4, -9.6, +10.0, -5.8 %. Code to code the fronts agree with the paper's model within 0.8-2.8 %; the remaining Fig. 4 gap is the paper's single molecular diffusivity (the engine uses one per component).",
+        "The wall-end condition explained the Fig. 4 temperature excess: the peaks are now +0.7 to +3.7 K from the measurement and within 0.1-1.8 K of the paper's model (was +3.6 to +6.8 K). The Fig. 5 peaks of the 30 % and 15 % feeds are 2.7-3.7 K low against both (open item). The isotherm is 1.2-5.2 % above five of the six measured loadings."
       ]
     },
     {
@@ -75,9 +75,9 @@
       "system": "CO2/N2 VSA on CALF-20 (4-step and LPP)",
       "reference_kind": "experimental and model purity/recovery/productivity (Table 2)",
       "findings": [
-        "Four-step cycles (I-V): CO2 purity within 1.7-4.9 pp and recovery within 1.2-2.7 pp of the experiments; productivity within 5-9 %.",
-        "LPP cycles (VI-X): purity within 0.2-2.7 pp of the experiments, but recovery is 7-10 pp high and exceeds 100 % for IX and X, at the cyclic steady state of the per-component mass balance (VIII-X need about 300-500 cycles to reach it). The single-bed emulation couples the light-product pressurisation to the feed step by composition, not by moles, so CO2 enters through the LPP stream that is not drawn from the raffinate; this is a limitation of the deck/connection model, recorded rather than hidden.",
-        "The decks now use the competitive DSL form (as the paper's ref. [10]); the paper's column length (0.267 m) is inconsistent with its adsorbent mass and particle density, and the deck keeps the mass (L = 0.304 m)."
+        "Four-step cycles (I-V): CO2 purity within 0.8-3.7 pp and recovery within 1.4-2.8 pp of the experiments; productivity 7-11 % low.",
+        "LPP cycles (VI-X): purity within 0.1-2.3 pp; recovery 2.9-5.7 pp high (6.3-8.0 pp before 2026-12). The earlier excess came from the deck's Feed 1 vent, which had no check valve and back-fed ambient N2 for more than half of the light product; the rig's column pressure falls in that step instead (SI Figs. S7-S9). The decks now have check-valved vents and a molar feed; the rest of the excess follows the deck's LPP draw, larger than the rig's (README attribution).",
+        "Gas is held in the bed voids only, as in SI Table S2. The column pressure over the CSS cycle (SI Figs. S1-S9, digitised) agrees in its levels; its RMSE of 0.14-0.43 bar is a timing offset of the step times. Only the SI was read here: Table 1 and Table 2 values of the main text are not re-checked (README open items)."
       ]
     },
     {

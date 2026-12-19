@@ -6,6 +6,8 @@
 > DOI: [10.1021/acs.iecr.4c01345](https://doi.org/10.1021/acs.iecr.4c01345)
 
 
+> **Re-validation pending (2026-12):** the seven-step re-validation of this paper waits for its main text and SI (CC BY, not reachable from the validation environment); nothing below was re-checked against them.
+
 ## Files
 
 | File | Purpose |

@@ -368,8 +368,8 @@
                             ]
                         },
                         "Particle_Void_Fraction": {
-                            "Value": 0.35,
-                            "Expression": "0.35",
+                            "Value": 0.0,
+                            "Expression": "0",
                             "DisplayUnitIndex": 0
                         },
                         "Reaction_Source": {
@@ -1038,16 +1038,16 @@
                                 "Cycle_Endpoint_Summary": {
                                     "cereal_class_version": 1,
                                     "Is_Valid": true,
-                                    "Total_Moles": 0.05872306363958876,
-                                    "Average_Temperature": 294.1281922266422,
+                                    "Total_Moles": 0.058597168298958519,
+                                    "Average_Temperature": 294.0942239883588,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.04101410850787637
+                                            "value": 0.040737571855157517
                                         },
                                         {
                                             "key": "Nitrogen",
-                                            "value": 0.9589858914921237
+                                            "value": 0.9592624281448424
                                         }
                                     ],
                                     "Source_Cycle_Index": 41
@@ -1122,16 +1122,16 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 0.06440486873318609,
-                                                        "Average_Temperature": 292.9999999999999,
+                                                        "Total_Moles": 0.06432047777046193,
+                                                        "Average_Temperature": 293.0000000000072,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "CarbonDioxide",
-                                                                "value": 0.15000000000000003
+                                                                "value": 0.1499999999999995
                                                             },
                                                             {
                                                                 "key": "Nitrogen",
-                                                                "value": 0.8499999999999999
+                                                                "value": 0.8500000000000006
                                                             }
                                                         ],
                                                         "Source_Cycle_Index": 41
@@ -1143,7 +1143,7 @@
                                                 },
                                                 "Boundary_Flow": {
                                                     "polymorphic_id": 2147483665,
-                                                    "polymorphic_name": "adsim::VelocityBoundaryValue",
+                                                    "polymorphic_name": "adsim::MolarFlowBoundaryValue",
                                                     "ptr_wrapper": {
                                                         "valid": 1,
                                                         "data": {
@@ -1156,8 +1156,8 @@
                                                                     "data": {
                                                                         "value0": {},
                                                                         "Constant_Value": {
-                                                                            "Value": 0.026000000000000004,
-                                                                            "Expression": "0.026000000000000002",
+                                                                            "Value": 0.0003696579182210517,
+                                                                            "Expression": "0.0003696579182210517",
                                                                             "DisplayUnitIndex": 0
                                                                         }
                                                                     }
@@ -1386,16 +1386,16 @@
                                 },
                                 "Cycle_Endpoint_Summary": {
                                     "Is_Valid": true,
-                                    "Total_Moles": 0.009424556905136134,
-                                    "Average_Temperature": 292.49081882288768,
+                                    "Total_Moles": 0.008633496114034193,
+                                    "Average_Temperature": 292.49671802109835,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.08171638059408414
+                                            "value": 0.0815910156212181
                                         },
                                         {
                                             "key": "Nitrogen",
-                                            "value": 0.918283619405916
+                                            "value": 0.9184089843787819
                                         }
                                     ],
                                     "Source_Cycle_Index": 41
@@ -1599,16 +1599,16 @@
                                 },
                                 "Cycle_Endpoint_Summary": {
                                     "Is_Valid": true,
-                                    "Total_Moles": -0.009478730769917237,
-                                    "Average_Temperature": 286.6051541703256,
+                                    "Total_Moles": -0.009324733806169963,
+                                    "Average_Temperature": 286.66354541897598,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.8931431282788728
+                                            "value": 0.9000130087871933
                                         },
                                         {
                                             "key": "Nitrogen",
-                                            "value": 0.1068568717211272
+                                            "value": 0.09998699121280683
                                         }
                                     ],
                                     "Source_Cycle_Index": 41
@@ -1794,16 +1794,16 @@
                                 },
                                 "Cycle_Endpoint_Summary": {
                                     "Is_Valid": true,
-                                    "Total_Moles": 0.013220765996312154,
-                                    "Average_Temperature": 292.9999999999999,
+                                    "Total_Moles": 0.012234187358946696,
+                                    "Average_Temperature": 292.99999999999985,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.14999953135258296
+                                            "value": 0.14999950114231368
                                         },
                                         {
                                             "key": "Nitrogen",
-                                            "value": 0.850000468647417
+                                            "value": 0.8500004988576864
                                         }
                                     ],
                                     "Source_Cycle_Index": 41
@@ -1947,7 +1947,197 @@
         },
         "Experimental_Data": {
             "cereal_class_version": 1,
-            "Data": []
+            "Data": [
+                {
+                    "cereal_class_version": 1,
+                    "Name": "pressure_FigS2c",
+                    "x_data": [
+                        8.07,
+                        14.64,
+                        21.81,
+                        28.98,
+                        36.16,
+                        42.73,
+                        46.31,
+                        49.9,
+                        57.07,
+                        63.65,
+                        70.82,
+                        77.99,
+                        85.16,
+                        91.73,
+                        98.9,
+                        106.08,
+                        113.25,
+                        119.82,
+                        126.99,
+                        134.16,
+                        140.74,
+                        147.91,
+                        155.08,
+                        162.25,
+                        169.42,
+                        171.22,
+                        171.22,
+                        174.8,
+                        177.79,
+                        178.98,
+                        180.18,
+                        180.78,
+                        181.97,
+                        183.17,
+                        183.76,
+                        184.96,
+                        186.16,
+                        186.75,
+                        187.95,
+                        189.14,
+                        190.94,
+                        191.53,
+                        192.73,
+                        193.33,
+                        193.33,
+                        193.92,
+                        193.92,
+                        194.52,
+                        194.52,
+                        194.52,
+                        195.12,
+                        197.51,
+                        201.1,
+                        207.07,
+                        213.05,
+                        216.04,
+                        219.02,
+                        227.99,
+                        250.1,
+                        251.29,
+                        252.49,
+                        253.09,
+                        254.28,
+                        254.88,
+                        254.88,
+                        255.48,
+                        256.08,
+                        257.27,
+                        258.47,
+                        259.06,
+                        260.26,
+                        261.45,
+                        262.05,
+                        263.25,
+                        264.44,
+                        265.04,
+                        266.24,
+                        267.43,
+                        268.03,
+                        269.22,
+                        270.42,
+                        271.02
+                    ],
+                    "y_data": [
+                        0.9867,
+                        0.9933,
+                        0.9867,
+                        0.9933,
+                        0.9933,
+                        0.9933,
+                        1.0167,
+                        0.9933,
+                        0.9933,
+                        0.9933,
+                        0.99,
+                        0.9933,
+                        0.9933,
+                        0.99,
+                        0.9933,
+                        0.9933,
+                        0.9933,
+                        0.9933,
+                        0.9967,
+                        0.99,
+                        0.9933,
+                        0.9867,
+                        0.9867,
+                        0.99,
+                        0.9933,
+                        0.8967,
+                        0.5433,
+                        0.9533,
+                        0.62,
+                        0.55,
+                        0.49,
+                        0.4367,
+                        0.3967,
+                        0.36,
+                        0.3267,
+                        0.2967,
+                        0.2733,
+                        0.2533,
+                        0.2333,
+                        0.2167,
+                        0.54,
+                        0.1833,
+                        0.75,
+                        0.8067,
+                        0.6267,
+                        0.87,
+                        0.69,
+                        0.9,
+                        0.72,
+                        0.54,
+                        0.1467,
+                        0.0833,
+                        0.0667,
+                        0.0533,
+                        0.05,
+                        0.0433,
+                        0.0433,
+                        0.0433,
+                        0.0767,
+                        0.11,
+                        0.1367,
+                        0.1767,
+                        0.2167,
+                        0.4467,
+                        0.26,
+                        0.5333,
+                        0.3,
+                        0.34,
+                        0.3833,
+                        0.4267,
+                        0.47,
+                        0.5167,
+                        0.56,
+                        0.6033,
+                        0.65,
+                        0.6933,
+                        0.74,
+                        0.7833,
+                        0.8367,
+                        0.8833,
+                        0.93,
+                        0.9767
+                    ],
+                    "x_label": "Time [s]",
+                    "y_label": "Pressure [bar]",
+                    "Observable": {
+                        "cereal_class_version": 0,
+                        "Kind": "bulk",
+                        "Variable": "pressure",
+                        "Component": "",
+                        "Location": "top",
+                        "Z": 0.0,
+                        "Cycle": -1,
+                        "Cycle_Offset": 0,
+                        "X_Unit": "s",
+                        "X_Scale": 1.0,
+                        "Y_Unit": "bar",
+                        "Uncertainty": [],
+                        "Weight": 1.0
+                    }
+                }
+            ]
         },
         "System_Information": {
             "cereal_class_version": 0,

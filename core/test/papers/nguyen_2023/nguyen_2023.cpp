@@ -44,35 +44,96 @@ namespace adsim {
   namespace {
     struct Nguyen2023Tol {
       double pu_exp, re_exp, pr_exp, pu_model, re_model, pr_model;
+      double p_rmse;  // [bar], pressure history vs SI Fig. S<n> (c); NaN = no figure (Exp. X)
     };
+    constexpr double kNoFigure = std::numeric_limits<double>::quiet_NaN();  // the SI has no Fig. for Exp. X
+    // Reset 2026-12 from the errors of the decks with the molar feed, the
+    // check-valved vents and the gas held in the bed voids only (README
+    // "Validation"). Each bound is the measured error plus 15 %, at least plus
+    // 0.1 pp (purity, recovery), 0.005 (relative productivity) or 0.01 bar
+    // (pressure RMSE), rounded up to two significant figures.
     const std::map<std::string, Nguyen2023Tol> kNguyen2023Tol = {
-      // Measured with WENO on 80 cells from a feed-loaded bed (README.md "Grid and
-      // advection scheme"; upwind on 100 cells from a clean bed before), and
-      // re-measured with each component's own dispersion coefficient (README).
-      // measured: 2.035 pp, 2.084 pp, 0.07039 rel | 1.035 pp, 1.116 pp, 0.04088 rel
-      { "ExperimentI",    { 2.4, 2.8, 0.076, 1.4, 1.4, 0.046 } },
-      // measured: 1.886 pp, 1.008 pp, 0.09706 rel | 0.9856 pp, 0.4077 pp, 0.1305 rel
-      { "ExperimentII",   { 2.2, 1.6, 0.11, 1.3, 0.94, 0.15 } },
-      // measured: 1.73 pp, 2.282 pp, 0.08765 rel | 1.83 pp, 0.682 pp, 0.1413 rel
-      { "ExperimentIII",  { 2.1, 2.9, 0.098, 2.2, 1.2, 0.16 } },
-      // measured: 3.206 pp, 2.464 pp, 0.07296 rel | 2.206 pp, 0.6642 pp, 0.1471 rel
-      { "ExperimentIV",   { 3.7, 3.1, 0.081, 2.6, 1.2, 0.17 } },
-      // measured: 4.914 pp, 2.353 pp, 0.05244 rel | 2.114 pp, 1.153 pp, 0.1386 rel
-      { "ExperimentV",    { 5.7, 3, 0.06, 2.4, 1.7, 0.16 } },
-      // measured: 0.9921 pp, 6.378 pp, 0.06985 rel | 0.4921 pp, 4.678 pp, 0.003414 rel
-      { "ExperimentVI",   { 1.3, 7.8, 0.076, 0.74, 5.9, 0.0042 } },
-      // measured: 0.8177 pp, 6.31 pp, 0.122 rel | 2.018 pp, 6.61 pp, 0.122 rel
-      { "ExperimentVII",  { 1.1, 9, 0.16, 2.3, 9.3, 0.16 } },
-      // measured: 2.748 pp, 7.889 pp, 0.09166 rel | 3.648 pp, 5.789 pp, 0.03489 rel
-      { "ExperimentVIII", { 3.1, 11, 0.11, 4.1, 8.3, 0.04 } },
-      // measured: 1.086 pp, 8.042 pp, 0.09655 rel | 3.716 pp, 6.942 pp, 0.01823 rel
-      { "ExperimentIX",   { 1.6, 12, 0.14, 4.2, 11, 0.047 } },
-      // measured: 0.2072 pp, 6.767 pp, 0.001936 rel | 0.2072 pp, 5.567 pp, 0.1561 rel
-      { "ExperimentX",    { 0.25, 9.7, 0.029, 0.25, 8.3, 0.21 } },
+      // measured: 1.652 pp, 2.776 pp, 0.07126 rel | 0.6517 pp, 0.4245 pp, 0.04178 rel | P 0.1399 bar
+      { "ExperimentI", { 1.9, 3.2, 0.082, 0.76, 0.53, 0.049, 0.17 } },
+      // measured: 1.199 pp, 1.384 pp, 0.1049 rel | 0.2988 pp, 0.7842 pp, 0.1381 rel | P 0.2436 bar
+      { "ExperimentII", { 1.4, 1.6, 0.13, 0.4, 0.91, 0.16, 0.29 } },
+      // measured: 0.812 pp, 2.53 pp, 0.09827 rel | 0.912 pp, 0.9303 pp, 0.1513 rel | P 0.2862 bar
+      { "ExperimentIII", { 0.94, 3, 0.12, 1.1, 1.1, 0.18, 0.33 } },
+      // measured: 2.113 pp, 2.62 pp, 0.08545 rel | 1.113 pp, 0.8195 pp, 0.1586 rel | P 0.3418 bar
+      { "ExperimentIV", { 2.5, 3.1, 0.099, 1.3, 0.95, 0.19, 0.4 } },
+      // measured: 3.713 pp, 2.398 pp, 0.06857 rel | 0.913 pp, 1.198 pp, 0.1532 rel | P 0.37 bar
+      { "ExperimentV", { 4.3, 2.8, 0.079, 1.1, 1.4, 0.18, 0.43 } },
+      // measured: 0.7502 pp, 5.716 pp, 0.0775 rel | 0.2502 pp, 4.016 pp, 0.01161 rel | P 0.4334 bar
+      { "ExperimentVI", { 0.87, 6.6, 0.09, 0.36, 4.7, 0.017, 0.5 } },
+      // measured: 0.583 pp, 2.897 pp, 0.08107 rel | 1.783 pp, 3.197 pp, 0.08107 rel | P 0.1469 bar
+      { "ExperimentVII", { 0.69, 3.4, 0.094, 2.1, 3.7, 0.094, 0.17 } },
+      // measured: 2.335 pp, 4.102 pp, 0.128 rel | 3.235 pp, 2.002 pp, 0.0735 rel | P 0.2387 bar
+      { "ExperimentVIII", { 2.7, 4.8, 0.15, 3.8, 2.4, 0.085, 0.28 } },
+      // measured: 0.127 pp, 4.459 pp, 0.05625 rel | 2.757 pp, 3.359 pp, 0.0192 rel | P 0.1454 bar
+      { "ExperimentIX", { 0.23, 5.2, 0.065, 3.2, 3.9, 0.025, 0.17 } },
+      // measured: 1.577 pp, 3.846 pp, 0.028 rel | 1.577 pp, 2.646 pp, 0.1215 rel | P -
+      { "ExperimentX", { 1.9, 4.5, 0.033, 1.9, 3.1, 0.14, kNoFigure } },
     };
 
+    // Feed molar flow [mol/s]. Table 2 gives the interstitial feed velocity; the
+    // rig meters the feed with a mass-flow controller (SI Figs. S1-S9 (d): the
+    // adsorption flow is constant through the step, also while the column
+    // pressure falls in the LPP donor step). The deck therefore feeds the moles
+    // of that velocity at 1 bar and the feed temperature, eps = 0.4, A = pi/4 Di^2,
+    // as a molar flow. Before this change the feed was the velocity itself, so its
+    // moles fell with the column pressure.
+    double FeedMolarFlow(double interstitial_vel, double temperature) {
+      const double area = M_PI / 4.0 * 0.021 * 0.021;
+      return 1.0e5 * interstitial_vel * 0.4 * area / (8.314462618 * temperature);
+    }
+
+    // SI Fig. S<n> (c): the measured column pressure over one cycle at CSS (Exp. I-IX;
+    // the SI has no figure for Exp. X). core/data/nguyen_2023/README.md.
+    const std::map<std::string, int> kPressureFigure = {
+      { "I", 1 }, { "II", 2 }, { "III", 3 }, { "IV", 4 }, { "V", 5 },
+      { "VI", 6 }, { "VII", 7 }, { "VIII", 8 }, { "IX", 9 } };
+
+    std::string RomanOf(const std::string& experiment_name) {
+      return experiment_name.substr(experiment_name.rfind('_') + 1);
+    }
+
+    std::string PressureDataDir(const std::string& experiment_name) {
+      return "data/nguyen_2023/Exp_" + RomanOf(experiment_name);
+    }
+
+    // Bind the digitised pressure history to the deck (the top-end pressure of the
+    // last logged cycle, in bar).
+    void BindPressureData(UserData& data) {
+      for (auto& xy : data.exp_data_.GetAllData()) {
+        ObservableBinding b;
+        b.kind = ObservableKind::Bulk;
+        b.variable = "pressure";
+        b.location = ObservableLocation::Top;
+        b.y_unit = "bar";
+        xy.observable = b;
+      }
+    }
+
+    // The top-end (face) pressure over one cycle [bar], with the time from the
+    // start of that cycle [s].
+    validation::Series CyclePressure(const CoupledSolver& solver, int cycle, int n_steps) {
+      validation::Series s;
+      double t0 = std::numeric_limits<double>::quiet_NaN();
+      for (int k = 0; k < n_steps; ++k) {
+        const auto e = solver.GetLog().GetFaceVariable(cycle, k, VariableType::PRESSURE);
+        for (size_t i = 0; i < e.times.size() && i < e.values.size(); ++i) {
+          if (e.values[i].empty()) continue;
+          if (std::isnan(t0)) t0 = e.times[i];
+          s.t.push_back(e.times[i] - t0);
+          s.y.push_back(e.values[i].back() / 1.0e5);
+        }
+      }
+      return validation::MakeStrictlyIncreasing(s);
+    }
+
     void ValidateNguyen2023(const std::string& experiment_name, const UserData& data,
-                            const KPIParams& kpi, double purity, double recovery) {
+                            const KPIParams& kpi, double purity, double recovery,
+                            const CoupledSolver& solver, int cycle, int n_steps) {
       using namespace validation;
       // "Nguyen2023_Exp_VII" -> "ExperimentVII"
       const std::string id = "Experiment" + experiment_name.substr(experiment_name.rfind('_') + 1);
@@ -95,8 +156,22 @@ namespace adsim {
         report.Info("CO2 recovery vs repeat experiment VII.b", recovery,
                     Reference("nguyen_2023", id, "CO2_recovery_exp_b"), "abs_error", "repeat run of VII");
       }
+      // Pressure history vs SI Fig. S<n> (c). The deck's step times are those of
+      // the earlier deck (from Table 2, not re-checked here: the main text was not
+      // read), so the RMSE includes their timing offsets (README).
+      const auto fig = kPressureFigure.find(RomanOf(experiment_name));
+      if (fig != kPressureFigure.end()) {
+        const std::string n = std::to_string(fig->second);
+        const Series measured = LoadSeriesCsv(PressureDataDir(experiment_name) + "/pressure_FigS" + n + "c.csv");
+        const Series sim = CyclePressure(solver, cycle, n_steps);
+        report.CheckCurve("column pressure over the CSS cycle", sim, measured, tol.p_rmse, "bar",
+                          "SI Fig. S" + n + "(c) (measured markers, digitised)");
+        report.AddPanel("Column pressure over the CSS cycle (SI Fig. S" + n + "c)", "Time [s]", "Pressure [bar]")
+          .Simulated("P (top)", sim).Measured("P", measured);
+      }
       (void)data;
     }
+
   } // namespace
 
   // Helper function to set up and run Nguyen 2023 experiment cycle
@@ -116,7 +191,7 @@ namespace adsim {
     const std::string CO2 = "CarbonDioxide";
     const std::string N2 = "Nitrogen";
     
-    test_fixture.SetUpNguyen2023();
+    test_fixture.SetUpNguyen2023(0.0);  // gas in the bed voids only (SI Table S2)
 
     // Cycle times
     // Paper terminates blowdown with a pressure trigger at P_I, using an exponential
@@ -139,7 +214,6 @@ namespace adsim {
     test_fixture.AddStep(evacuation, evac_time);
     test_fixture.AddStep(press, press_time);
 
-    const double feed_vel = interstitial_feed_vel * 0.4;
     // Feed temperature: not stated in the paper or SI text; 293 K assumed (same
     // as the assumed ambient / initial temperature, see nguyen_2023.h).
     const double feed_temp = 293;
@@ -153,7 +227,7 @@ namespace adsim {
     // FEED STEP
     Step& step_feed = test_fixture.data.cycle.GetStep(feed);
     auto feed_inlet_stream = test_fixture.CreateNoValveInletStream(
-      test_fixture.CreateVelocityBC(feed_vel),
+      test_fixture.CreateMolarFlowBC(FeedMolarFlow(interstitial_feed_vel, feed_temp)),
       inlet_mf,
       feed_temp
     );
@@ -262,9 +336,15 @@ namespace adsim {
       double recovery = CalculateRecovery(kpi) * 100.0;
       std::cout << "\n[KPI] " << title << " | cycles run = " << (last_cycle + 1)
                 << " | CO2 purity = " << purity << " % | CO2 recovery = " << recovery << " %\n" << std::endl;
-      ValidateNguyen2023(experiment_name, test_fixture.data, kpi, purity, recovery);
+      ValidateNguyen2023(experiment_name, test_fixture.data, kpi, purity, recovery, solver, last_cycle,
+                         static_cast<int>(test_fixture.data.cycle.step_list_.size()));
     }
 
+    // The digitised pressure history (SI Fig. S<n> (c)) goes with the deck.
+    if (kPressureFigure.count(RomanOf(experiment_name))) {
+      test_fixture.SaveExperimentalData(PressureDataDir(experiment_name));
+      BindPressureData(test_fixture.data);
+    }
     test_fixture.SaveResultsAsExample(experiment_name, solver);
   }
 
@@ -286,7 +366,7 @@ namespace adsim {
     const std::string CO2 = "CarbonDioxide";
     const std::string N2 = "Nitrogen";
     
-    test_fixture.SetUpNguyen2023();
+    test_fixture.SetUpNguyen2023(0.0);  // gas in the bed voids only (SI Table S2)
 
     const double press_time = 50; // [s]
     const double feed1_time = press_time; // [s]
@@ -307,7 +387,6 @@ namespace adsim {
     test_fixture.AddStep(press, press_time);
 
     // FEED1 STEP
-    const double feed_vel = interstitial_feed_vel * 0.40;
     const double feed_temp = 293;
     const double ambient_pressure = 1.0e5;
     const double ambient_valve_cv = 10.0;
@@ -319,7 +398,7 @@ namespace adsim {
     // Step 1: Feed 1
     Step& step_feed1 = test_fixture.data.cycle.GetStep(feed1);
     auto feed1_inlet_stream = test_fixture.CreateNoValveInletStream(
-      test_fixture.CreateVelocityBC(feed_vel),
+      test_fixture.CreateMolarFlowBC(FeedMolarFlow(interstitial_feed_vel, feed_temp)),
       inlet_mf,
       feed_temp
     );
@@ -336,9 +415,14 @@ namespace adsim {
       ambient_valve_cv
     );
     feed1_ambient_stream->name_ = "Feed 1 ambient Stream";
-    // The vents back-feed N2 (the feed's inert): the light-product draw takes
-    // more gas than the bed supplies at the top, and the vent makes up the
-    // rest (FlowBoundaryCondition::Mixing).
+    // The vent only lets gas out (check valve). Without it the vent back-fed
+    // ambient N2 into the top of the column whenever the light-product draw took
+    // more gas than the feed pushed through: at CSS of Exp. VII it supplied
+    // 5.9 mmol of the 11.9 mmol LPP gas per cycle, gas that the rig cannot give
+    // (its column pressure falls in the LPP donor step instead, SI Figs. S7-S9 (c)).
+    // That N2 kept the top of the bed clean and was the main cause of the
+    // 6-8 pp recovery excess of Exp. VI-X (README "LPP over-recovery").
+    feed1_ambient_stream->check_valve_ = true;
     feed1_ambient_stream->mole_fraction[CO2] = 0.0;
     feed1_ambient_stream->mole_fraction[N2] = 1.0;
     
@@ -350,7 +434,7 @@ namespace adsim {
     // FEED 2 STEP
     Step& step_feed2 = test_fixture.data.cycle.GetStep(feed2);
     auto feed2_inlet_stream = test_fixture.CreateNoValveInletStream(
-      test_fixture.CreateVelocityBC(feed_vel),
+      test_fixture.CreateMolarFlowBC(FeedMolarFlow(interstitial_feed_vel, feed_temp)),
       inlet_mf,
       feed_temp
     );
@@ -367,6 +451,7 @@ namespace adsim {
       ambient_valve_cv
     );
     feed2_ambient_stream->name_ = "Feed 2 ambient Stream";
+    feed2_ambient_stream->check_valve_ = true;  // vent: outflow only, as Feed 1's
     feed2_ambient_stream->mole_fraction[CO2] = 0.0;
     feed2_ambient_stream->mole_fraction[N2] = 1.0;
     
@@ -388,8 +473,12 @@ namespace adsim {
     rep_stream->location_ = BoundaryLocation::TOP;
     rep_stream->direction_ = BoundaryDirection::INLET;
 
-    // Make connecting streams interact
-    // TODO: Need to check how connections work in new architecture
+    // Light-product pressurisation: the pressurisation step (receiver, top inlet,
+    // linear ramp from P_L to 1 bar) is connected to the "LPP Stream" of Feed 1
+    // (donor, top outlet). The engine replays the receiver's logged molar flow as
+    // the donor's draw and gives the receiver the donor's logged top composition
+    // and temperature (docs/connecting-beds.md); at CSS the moles balance. The
+    // donor draw comes from the column alone, because the vent has a check valve.
     auto endA = MakeEndpoint(test_fixture.data.cycle.GetStep(press), *rep_stream);
     auto endB = MakeEndpoint(test_fixture.data.cycle.GetStep(feed1), *feed1_LPP_stream);
     MakeMutualConnection(endA, endB);
@@ -439,13 +528,12 @@ namespace adsim {
 
     // CONFIGURE CYCLE
     // Run to cyclic steady state (paper's mass-balance criterion), minimum 5 cycles.
-    // From the feed-loaded start the CSS rule stops after 80 (VI), 326 (VII),
-    // 447 (VIII), 1166 (IX) and 1558 (X) cycles with WENO on 80 cells; the cap
-    // is about 30 % above that. IX and X settle slowly (X: slowest mode about
-    // 0.997 per cycle) because the LPP stream is coupled to the feed step by
-    // composition only (README.md).
+    // From the feed-loaded start the CSS rule stops after 73 (VI), 183 (VII),
+    // 216 (VIII), 351 (IX) and 422 (X) cycles with WENO on 80 cells; the cap is
+    // about 30 % above that. With the vents that back-fed ambient N2 (before
+    // 2026-12), IX and X needed 1166 and 1558 cycles (README.md).
     const std::map<std::string, int> kCap = {
-      { "VI", 110 }, { "VII", 430 }, { "VIII", 590 }, { "IX", 1520 }, { "X", 2030 } };
+      { "VI", 95 }, { "VII", 240 }, { "VIII", 280 }, { "IX", 460 }, { "X", 550 } };
     test_fixture.ConfigureCycle(kCap.at(experiment_name.substr(experiment_name.rfind('_') + 1)));
     test_fixture.data.settings.css.method_ = CSSMethod::END_OF_CYCLE_STATE;
     test_fixture.data.settings.css.min_cycles_ = 5;
@@ -492,9 +580,15 @@ namespace adsim {
       double recovery = CalculateRecovery(kpi) * 100.0;
       std::cout << "\n[KPI] " << title << " | cycles run = " << (last_cycle + 1)
                 << " | CO2 purity = " << purity << " % | CO2 recovery = " << recovery << " %\n" << std::endl;
-      ValidateNguyen2023(experiment_name, test_fixture.data, kpi, purity, recovery);
+      ValidateNguyen2023(experiment_name, test_fixture.data, kpi, purity, recovery, solver, last_cycle,
+                         static_cast<int>(test_fixture.data.cycle.step_list_.size()));
     }
 
+    // The digitised pressure history (SI Fig. S<n> (c)) goes with the deck.
+    if (kPressureFigure.count(RomanOf(experiment_name))) {
+      test_fixture.SaveExperimentalData(PressureDataDir(experiment_name));
+      BindPressureData(test_fixture.data);
+    }
     test_fixture.SaveResultsAsExample(experiment_name, solver);
   }
   TEST_F(Nguyen2023Test, ExperimentI) {
