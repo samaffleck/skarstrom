@@ -249,6 +249,20 @@
       ]
     },
     {
+      "id": "henrotin_2024",
+      "label": "Henrotin et al. (2024)",
+      "citation": "A. Henrotin, N. Heymans, M.E. Duprez, G. Mouchaham, C. Serre, D. Wong, R. Robinson, D. Mulrooney, J. Casaban, G. De Weireld, Lab-scale pilot for CO2 capture vacuum pressure swing adsorption: MIL-160(Al) vs zeolite 13X, Carbon Capture Science & Technology 12 (2024) 100224.",
+      "doi": "10.1016/j.ccst.2024.100224",
+      "system": "CO2/N2 (15/85) on zeolite 13X and MIL-160(Al) pellets in a 3-column pilot: breakthrough at 1.4 bar and the 3-bed 6-step dual-reflux VPSA (2 bar / 0.1 bar), five runs of Table 4",
+      "reference_kind": "measured pilot purity and recovery (Table 4; all 70 runs of SI Tables S2, S3 in the example script), measured breakthrough loadings (Section 3.1), the breakthrough curves (Fig. 5) and one cycle of two runs (Figs. S4, S5), digitised; the authors' IAST numbers (Table 3) code to code; the energy is Eq. 6 on measured flows",
+      "findings": [
+        "The engine's IAST over the authors' fits reproduces their selectivities and breakthrough loadings to 0.3 %; the MIL-160(Al) working capacity of Table 3 is 3.5 % above the engine for every definition tried.",
+        "The breakthrough loadings are inside the measurement uncertainty (13X 2.60 against 2.61 +/- 0.24 mmol/g, MIL-160(Al) 1.30 against 1.41 +/- 0.27). Against Fig. 5 the MIL-160(Al) front is 11 % late and its thermocouples agree to 2.7 K; the 13X front is 13 % early and its peak temperature 16 C low.",
+        "Two values of the vacuum system that the source does not give, the effective pump speed (2.05 +/- 0.09 m3/h) and a feed-end dead volume (0.78 +/- 0.17 L), are fitted with skarstrom.calibrate to the measured purity and recovery of 16 training runs. On the 54 held-out runs the RMSE is 4.6 points in purity and 7.8 in recovery (6.6 without one suspect run); the 13X runs are biased high by about 5 points. Before the calibration the recovery was 5-35 points high in every Table 4 run.",
+        "The cycle purity and recovery are within 7 points of the pilot in all five Table 4 runs. The energy is 4-36 % below the paper's Eq. 6 estimate."
+      ]
+    },
+    {
       "id": "luberti_2026",
       "label": "Luberti & Wright (2026)",
       "citation": "M. Luberti, A. Wright, Purification of krypton from an air separation unit krypton-xenon concentrate by pressure swing adsorption, Adsorption 33 (2027) 3.",

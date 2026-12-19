@@ -1050,6 +1050,9 @@ namespace adsim::deck_v2 {
             rules.push_back(SlotRule("", {flow_tag}, {"flow"}));
           }
           if (vs) ProfileRule("pressure", vs->boundary_value_.get(), rules);
+          // A pump stream's pressure setpoint, listed while it is on.
+          IBoundaryValue* setpoint = ps && ps->use_setpoint_ ? ps->setpoint_.get() : nullptr;
+          if (setpoint) ProfileRule("pressure", setpoint, rules);
           if (ps && ps->power_) {
             power_tag = FamilyTag(ModelFamily::PumpPower, static_cast<size_t>(ps->power_->GetType()));
             rules.push_back(SlotRule("", SlotParameters(*FindKindSlot("PumpPower"), power_tag), {"power"}));
@@ -1061,6 +1064,7 @@ namespace adsim::deck_v2 {
             ProfileObject(f, flow_tag, bs->boundary_flow_->profile_.get());
           }
           if (vs) ProfileObject(s, "pressure", vs->boundary_value_.get());
+          if (setpoint) ProfileObject(s, "pressure", setpoint);
           if (!power_tag.empty()) Object(s, "power", "PumpPower", power_tag);
           if (bs) Pump(s, bs->pump_.get(), rules);
           if (ps) Pump(s, ps->pump_.get(), rules);

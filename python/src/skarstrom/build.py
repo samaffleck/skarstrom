@@ -251,6 +251,13 @@ class PumpStream:
     compression model and efficiency (a :class:`Pump`; its ``kind`` follows
     the direction and is ignored). ``y`` and ``temperature`` are the gas a
     compressor delivers.
+
+    ``setpoint`` (a pressure in Pa, or a pressure :class:`Profile` such as
+    ``sk.exponential(1e4)``) puts a control valve in front of the pump that
+    holds the bed-end pressure there: the valve shuts as the bed reaches the
+    setpoint, and is fully open ``proportional_band`` [Pa] away from it (on
+    the pump's side). A pump that cannot keep up runs at its full flow, so
+    the bed stays on its side of the setpoint. *New in 0.24.*
     """
 
     name: str
@@ -258,6 +265,8 @@ class PumpStream:
     pump: Optional[Pump] = None
     y: Optional[Dict[str, Any]] = None
     temperature: Any = None
+    setpoint: Any = None
+    proportional_band: Any = None
 
 
 @dataclass
@@ -411,6 +420,13 @@ def _set_streams(sim: "Simulation", step_id: int, location: str, direction: str,
                 _set_endpoint(sim, eid, "power", st.power)
             for name, value in pump.values.items():
                 _set_endpoint(sim, eid, f"pump.{name}", value)
+            if st.setpoint is not None:
+                prof = _profile(st.setpoint)
+                sim._build("set_pump_setpoint", eid, prof.kind)
+                _apply_profile(sim, eid, "pressure", prof)
+                _set_endpoint(sim, eid, "proportional_band", st.proportional_band)
+            elif st.proportional_band is not None:
+                raise ValueError("proportional_band= needs a setpoint=")
         else:
             raise TypeError("streams are skarstrom.Stream, skarstrom.ValveStream or skarstrom.PumpStream, "
                             f"not {type(st).__name__}")
@@ -886,7 +902,13 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
                             power = f"sk.polynomial_power({coeffs})"
                         else:
                             power = _literal(sim, f"endpoint[{eid}].power")
-                        items.append(f"    sk.PumpStream({st['name']!r}, power={power}"
+                        setpoint = ""
+                        if st["profile"]:  # the setpoint's profile kind, while it is on
+                            setpoint = f", setpoint={_profile_src(sim, eid, 'pressure', st['profile'])}"
+                            band = _literal(sim, f"endpoint[{eid}].proportional_band")
+                            if band not in ("0.0", "0"):
+                                setpoint += f", proportional_band={band}"
+                        items.append(f"    sk.PumpStream({st['name']!r}, power={power}{setpoint}"
                                      f"{_inlet_src(sim, eid, st['temperature_profile'])}"
                                      f"{_pump_src(sim, eid, st['pump'])}),")
                     else:

@@ -399,7 +399,7 @@ What each part takes:
 | `layer.set_kind(kind, channel_shape=, **values)`, `layer.set_channel_shape(shape)` | `packed`, `monolith` or `laminate`, then the geometry of that kind; `square` or `circular` channels. *New in 0.19.* |
 | `layer.set_dispersion`, `set_heat_dispersion`, `set_internal_heat_transfer`, `set_external_heat_transfer` | `constant` or a correlation (`ruthven`, `krupiczka`, `zehner_schlunder` (*New in 0.17.*), `channel`, `dixon`, `leva`, `li_finlayson`, `martin_nilles` (*New in 0.17.*), `holman`, `churchill_chu_vertical`, `churchill_chu_horizontal`, `yang_vertical_cylinder`, `churchill_bernstein`, `mixed_convection_vertical`, `mixed_convection_horizontal`) with its values |
 | `sim.add_step(name, time=)` or `fraction=` | appended to the cycle |
-| `end.set_streams(direction, [streams])` | `"inlet"` or `"outlet"`; `sk.Stream(name, flow=, y=, temperature=, pump=)`, `sk.ValveStream(name, pressure=, cv=, xt=, check_valve=, opening_start=, opening_ramp_time=, law=)` or `sk.PumpStream(name, power=, pump=, y=, temperature=)` |
+| `end.set_streams(direction, [streams])` | `"inlet"` or `"outlet"`; `sk.Stream(name, flow=, y=, temperature=, pump=)`, `sk.ValveStream(name, pressure=, cv=, xt=, check_valve=, opening_start=, opening_ramp_time=, law=)` or `sk.PumpStream(name, power=, pump=, y=, temperature=, setpoint=, proportional_band=)` |
 | `end.set_pressure(direction, pressure, temperature=, y=, pump=)` | a value or a profile |
 | `end.set_closed()` | no flow |
 | `step.add_energy_source(layer, power=)` | heats (positive) or cools a layer during the step [W] |
@@ -465,6 +465,13 @@ evac = sim.steps["Evacuation"]
 vacuum.power = 60 * u.W                                    # endpoint[N].power in paths
 # power = a + b P + ... + f P^5 with P the boundary pressure [Pa]
 sk.PumpStream("Compressor", power=sk.polynomial_power(a=20.0, b=1e-3), pump=sk.Pump(energy="adiabatic", efficiency=0.75))
+```
+
+*New in 0.24:* `setpoint=` (a pressure or a pressure profile) puts a control valve in front of the pump that holds the bed-end pressure at the setpoint. The pump runs at its full flow until the bed gets near the setpoint. `proportional_band=` [Pa] is the distance from the setpoint at which the valve is fully open (default 1 % of the setpoint, at least 100 Pa). Refer to [Pressure setpoint of a pump](boundary-conditions.md#pressure-setpoint-of-a-pump).
+
+```python
+sk.PumpStream("Vacuum pump", power=200 * u.W, setpoint=sk.exponential(10 * u.kPa, time=30),
+              pump=sk.Pump(efficiency_model="vacuum_pump", discharge_pressure=1 * u.bar, speed=1.7e-3))
 ```
 
 A **buffer tank** feeds an inlet with a percentage of the gas that a different endpoint produced in the last run of its step. The tank spreads this gas evenly over the step of the inlet, at the average temperature and composition of the source. It is a well-mixed surge tank between beds ([Light reflux and recycle](light-reflux-recycle.md#buffer-tank-averaging)). Until the source step runs one time, the inlet uses its own values.

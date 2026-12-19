@@ -849,6 +849,16 @@ namespace adsim {
         if (!inlet)
           Emplace(ep.path + ".pump.speed", ep.alias + ".pump.speed", "cycle", ep.subcategory,
                   "vacuum pump speed: largest suction volume flow (0: none)", "m3/s", p->speed_, 0.0, 1.0);
+        // The pressure setpoint: a control valve in front of the pump holds
+        // the bed-end pressure at the `pressure` profile.
+        EmplaceBool(ep.path + ".use_setpoint", ep.alias + ".use_setpoint", "cycle", ep.subcategory,
+                    "pump pressure setpoint (a control valve holds the bed-end pressure)", p->use_setpoint_);
+        if (p->use_setpoint_) {
+          AddPressureProfile(p->setpoint_.get(), ep, "pressure setpoint");
+          Emplace(ep.path + ".proportional_band", ep.alias + ".proportional_band", "cycle", ep.subcategory,
+                  "pressure setpoint: proportional band (0: 1 % of the setpoint, at least 100 Pa)", "Pa",
+                  p->proportional_band_, 0.0, 1e5);
+        }
       }
       AddBufferTank(stream->buffer_tank_, ep, dynamic_cast<BoundaryStream*>(stream) != nullptr);
     }
@@ -953,15 +963,16 @@ namespace adsim {
                   ep.path + ".pump.", ep.alias + ".pump.", "cycle", ep.subcategory);
     }
 
-    // A pressure (pressure boundary or valve) profile starts from the bed
-    // pressure, so its start is not listed; a ramp lasts the step unless
-    // <kind>_use_step_time is off, when <kind>_time is listed too (it must not
-    // exceed the step time; Cycle::PerformChecks).
-    void AddPressureProfile(IBoundaryValue* value, const EndpointScope& ep) {
+    // A pressure (pressure boundary, valve or pump setpoint) profile starts
+    // from the bed pressure, so its start is not listed; a ramp lasts the step
+    // unless <kind>_use_step_time is off, when <kind>_time is listed too (it
+    // must not exceed the step time; Cycle::PerformChecks). `what` names the
+    // value in the descriptions; the leaves are `pressure...` for all three.
+    void AddPressureProfile(IBoundaryValue* value, const EndpointScope& ep, const std::string& what = "pressure") {
       if (!value) return;
       if (auto* bv = dynamic_cast<ConstantBoundaryValue*>(value)) {
         Emplace(ep.path + ".pressure", ep.alias + ".pressure", "cycle", ep.subcategory,
-                "pressure (constant)", "Pa", bv->constant_value_, 1e4, 1e6);
+                what + " (constant)", "Pa", bv->constant_value_, 1e4, 1e6);
         return;
       }
       const KindDescriptor* kind = KindAt(ModelFamily::Profile, static_cast<size_t>(value->GetType()));
@@ -981,11 +992,11 @@ namespace adsim {
         if (pname == "time") {
           if (!use_step_time) continue;
           EmplaceBool(head + "use_step_time", ahead + "use_step_time", "cycle", ep.subcategory,
-                      "pressure (" + short_label + " ramp over the step time)", *use_step_time);
+                      what + " (" + short_label + " ramp over the step time)", *use_step_time);
           if (*use_step_time) continue;
         }
         const bool quantity = d->unit == kProfileQuantityUnit;
-        Emplace(head + pname, ahead + pname, "cycle", ep.subcategory, "pressure (" + d->Label() + ")",
+        Emplace(head + pname, ahead + pname, "cycle", ep.subcategory, what + " (" + d->Label() + ")",
                 quantity ? "Pa" : d->unit, *param, quantity ? 1e4 : d->lower, quantity ? 1e6 : d->upper);
       }
     }

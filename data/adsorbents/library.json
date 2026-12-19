@@ -17,7 +17,7 @@
     "calf-20": {"name": "CALF-20", "family": "MOF", "recommended": "calf_20_nguyen2023", "recommended_reason": "Measured by the authors (CO2 and N2, 295-373 K) and checked against the paper. The powder entry's values come from the repository's decks and have not yet been checked against its paper. For humid feeds use the variant with water (the same structured sorbent, a water isotherm and CO2 lowered by adsorbed water).", "aliases": []},
     "zif-8": {"name": "ZIF-8", "family": "MOF", "recommended": "zif_8_ferre2026", "recommended_reason": "The only entry for this material.", "aliases": []},
     "zif-71": {"name": "ZIF-71", "family": "MOF", "recommended": "zif_71_ferre2026", "recommended_reason": "The only entry for this material.", "aliases": []},
-    "mil-160-al": {"name": "MIL-160(Al)", "family": "MOF", "recommended": "mil_160_al_ferre2026", "recommended_reason": "The only entry for this material.", "aliases": []},
+    "mil-160-al": {"name": "MIL-160(Al)", "family": "MOF", "recommended": "mil_160_al_henrotin2024", "recommended_reason": "Measured by the authors on a named commercial pellet (MOF Technologies; CO2 to 1 bar and N2 to 50 bar, 293-313 K); the engine's Henrotin 2024 paper tests check it against pilot VPSA experiments. The CO2/CH4 variant is a refit of another group's data.", "aliases": []},
     "mof-508b": {"name": "MOF-508b", "family": "MOF", "recommended": "mof_508b", "recommended_reason": "The only entry for this material.", "aliases": []},
     "tifsix-3-ni": {"name": "TIFSIX-3-Ni", "family": "MOF", "recommended": "tifsix_3_ni_low2024", "recommended_reason": "The only entry for this material.", "aliases": []},
     "lewatit-vp-oc-1065": {"name": "Lewatit VP OC 1065", "family": "amine", "recommended": "lewatit_vp_oc_1065_low2023", "recommended_reason": "The only entry for this material.", "aliases": []},
@@ -45,6 +45,10 @@
     "casas2012": {
       "citation": "Casas, N., Schell, J., Pini, R., Mazzotti, M. (2012). Fixed bed adsorption of CO2/H2 mixtures on activated carbon: experiments and modeling. Adsorption 18, 143-161.",
       "doi": "10.1007/s10450-012-9389-z"
+    },
+    "henrotin2024": {
+      "citation": "Henrotin, A., Heymans, N., Duprez, M.E., Mouchaham, G., Serre, C., Wong, D., Robinson, R., Mulrooney, D., Casaban, J., De Weireld, G. (2024). Lab-scale pilot for CO2 capture vacuum pressure swing adsorption: MIL-160(Al) vs zeolite 13X. Carbon Capture Science & Technology 12, 100224.",
+      "doi": "10.1016/j.ccst.2024.100224"
     },
     "ferre2026": {
       "citation": "Ferré, A., Wedler, C., Ward, A., Burger, J., Pini, R., Petit, C. (2026). Co-production of high-purity carbon dioxide and methane via a single-bed pressure-vacuum swing adsorption process. Separation and Purification Technology 406, 138821.",
@@ -662,9 +666,10 @@
     {
       "key": "mil_160_al_ferre2026",
       "file": "mil_160_al_ferre2026.json",
-      "label": "MIL-160(Al)",
+      "label": "MIL-160(Al) (CO2/CH4 to 8 bar, refit)",
       "material": "MIL-160(Al)",
       "material_id": "mil-160-al",
+      "variant": "CO2/CH4 to 8 bar, refit",
       "status": "sourced",
       "applications": ["biogas upgrading"],
       "components": ["CarbonDioxide", "Methane"],
@@ -691,6 +696,41 @@
         "Fit temperatures (313-373 K) lie above ambient; curves below 313 K are extrapolations."
       ],
       "example_deck_note": "No bundled example deck uses this entry."
+    },
+    {
+      "key": "mil_160_al_henrotin2024",
+      "file": "mil_160_al_henrotin2024.json",
+      "label": "MIL-160(Al) (MOF Technologies pellets, CO2/N2)",
+      "material": "MIL-160(Al) (MOF Technologies pellets)",
+      "material_id": "mil-160-al",
+      "variant": "MOF Technologies pellets, CO2/N2",
+      "status": "sourced",
+      "applications": ["post-combustion CO2 capture"],
+      "components": ["CarbonDioxide", "Nitrogen"],
+      "sources": [{"id": "henrotin2024", "refs": "SI Table S1 (Langmuir fits); Section 2.3 (gravimetric excess isotherms at 20, 30, 40 C, CO2 0-1 bar, N2 0-50 bar, IAST for mixtures); Table 2 (pellet size and density); Table 3 (CO2 heat of adsorption)"}],
+      "isotherms": [
+        {"component": "CarbonDioxide", "ref": "SI Table S1 (Langmuir)", "data_quality": "measured_fit", "T_range_K": [293.15, 313.15], "P_range_Pa": [0, 100000], "range_note": "Gravimetric excess isotherms at 20, 30 and 40 C, 0-1 bar (Section 2.3)."},
+        {"component": "Nitrogen", "ref": "SI Table S1 (Langmuir)", "data_quality": "measured_fit", "T_range_K": [293.15, 313.15], "P_range_Pa": [0, 5000000], "range_note": "Gravimetric excess isotherms at 20, 30 and 40 C, 0-50 bar (Section 2.3)."}
+      ],
+      "heat_of_adsorption": {
+        "CarbonDioxide": {"value": 30490.0, "provenance": "source", "ref": "Table 3, CO2 heat of adsorption 30.49 kJ/mol (the Langmuir fit of SI Table S1 has dH = 30.24 kJ/mol)"},
+        "Nitrogen": {"value": 18630.0, "provenance": "source", "ref": "SI Table S1, Langmuir dH = 18.63 kJ/mol (the isosteric heat of the single-site fit; the paper prints no other N2 value)"}
+      },
+      "properties": {
+        "particle_density": {"value": 554.65, "provenance": "source", "ref": "Table 2, pellet density 554.65 +/- 7.56 kg/m3"},
+        "heat_capacity": {"value": 1070.0, "provenance": "repo", "ref": "Not stated in source (checked: Henrotin 2024 Sections 2.1-2.3 and 3.1, Tables 1-3, and the Supporting Information); 1070 J/(kg K), the MIL-160(Al) value of Ferre et al. (2026) Table 2 (entry mil_160_al_ferre2026), as in the Henrotin 2024 example decks"},
+        "particle_voidage": {"value": 0.35, "provenance": "repo", "ref": "Not stated in source (checked: Henrotin 2024 Sections 2.1-2.3 and 3.1, Tables 1-3, and the Supporting Information); 0.35, the MIL-160(Al) value of Ferre et al. (2026) Table 2 (entry mil_160_al_ferre2026), as in the Henrotin 2024 example decks"},
+        "particle_diameter": {"value": 0.002491, "provenance": "derived", "ref": "Equivalent-sphere diameter 6V/S of the Table 2 cylinder pellet (mean diameter 2.07 mm, mean length 4.20 mm)"},
+        "thermal_conductivity": {"value": 0.5, "provenance": "default", "ref": "Not stated in source (checked: Henrotin 2024 Sections 2.1-2.3 and 3.1, Tables 1-3, and the Supporting Information); engine default"}
+      },
+      "example_decks": ["Henrotin2024_MIL160_Breakthrough.json", "Henrotin2024_MIL160_Exp27.json"],
+      "deck_checks": [{"deck": "Henrotin2024_MIL160_Breakthrough.json", "adsorbent": "MIL-160(Al) (Henrotin 2024)"}, {"deck": "Henrotin2024_MIL160_Exp27.json", "adsorbent": "MIL-160(Al) (Henrotin 2024)"}],
+      "notes": [
+        "Separate single-site Langmuir fits for CO2 and N2 (no shared saturation capacity), so the blob uses the IAST mixing rule, as the authors do (Section 2.3).",
+        "The isotherms are excess loadings; the engine reads them as absolute loadings. Below 2 bar the difference is small.",
+        "Checks: Section 3.2 quotes an N2 affinity of 0.057 1/bar at 20 C (Table S1 gives 0.0571). IAST over these fits gives the Section 3.1 breakthrough loading (1.41 mmol/g at 25.1 C, 1.38 bar) and, for 15/85 CO2/N2 at 20 C, IAST selectivities of 41.8 (0.1 bar) and 45.1 (2 bar) against 41.90 and 45.23 in Table 3; the competitive working capacity 0.1-2 bar is 1.90 mmol/g against 1.97 in Table 3.",
+        "The Henrotin 2024 paper tests (core/test/papers/henrotin_2024/) run this entry with a macropore LDF (tortuosity 3, an assumption): the pilot breakthrough loading is 1.28 mmol/g against 1.41 +/- 0.27 measured, and the cycle purity of experiments 3, 27 and 36 is within 6 points of the pilot."
+      ]
     },
     {
       "key": "calf_20_nguyen2022",

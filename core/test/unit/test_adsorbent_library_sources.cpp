@@ -579,4 +579,59 @@ TEST(AdsorbentLibrarySources, CMS3KT_Zhang2021) {
   ExpectSameScalars(a, b);
 }
 
+// ---------------------------------------------------------------------------
+// Henrotin, Heymans, Duprez, Mouchaham, Serre, Wong, Robinson, Mulrooney,
+// Casaban, De Weireld (2024) Carbon Capture Science & Technology 12, 100224.
+// https://doi.org/10.1016/j.ccst.2024.100224  (CC BY-NC-ND 4.0)
+// MIL-160(Al) pellets (MOF Technologies). SI Table S1: single-site Langmuir
+// q = q_s b0 exp(dH/(R T)) p / (1 + b0 exp(dH/(R T)) p), b0 in bar^-1, fitted
+// separately for CO2 and N2 (no shared q_s); mixtures by IAST (Section 3.1,
+// which the authors check against breakthrough loadings). Pellet density:
+// Table 2.
+// ---------------------------------------------------------------------------
+TEST(AdsorbentLibrarySources, MIL160Al_Henrotin2024) {
+  Adsorbent a;
+  a.name_ = "MIL-160(Al) (Henrotin 2024)";
+  a.solid_density_ = 554.65;  // Table 2, pellet density 554.65 kg/m3
+  // Heat capacity and particle voidage: not stated in Henrotin 2024. The
+  // values of MIL-160(Al) in Ferre et al. (2026), Table 2 (entry
+  // mil_160_al_ferre2026), as in the Henrotin 2024 example decks.
+  // Thermal conductivity: not stated -> engine default.
+  a.heat_capacity_ = 1070.0;  // J/(kg K)
+  a.ep_ = 0.35;
+  a.adsorption_source_.mixing_rule_ = MixingRule::IAST;
+
+  // One Langmuir object holds the parameters of both components (the engine
+  // keeps one isotherm object per kind); IAST combines the pure isotherms.
+  auto langmuir = std::make_unique<LangmuirIsotherm>(CO2);
+  langmuir->params_[CO2].m1 = 6.17;              // q_s [mmol/g]
+  langmuir->params_[CO2].b1 = 7.40e-6 * 1e-5;    // b0 [1/bar] -> [1/Pa]
+  langmuir->params_[CO2].q1 = 30.24e3;           // dH [J/mol]
+  langmuir->params_[N2].m1 = 4.71;
+  langmuir->params_[N2].b1 = 2.73e-5 * 1e-5;
+  langmuir->params_[N2].q1 = 18.63e3;
+  a.adsorption_source_.AddIsotherm({CO2, N2}, std::move(langmuir));
+
+  // CO2: Table 3 ("CO2 heat of adsorption", 30.49 kJ/mol). N2: no single
+  // value is printed; the Langmuir dH of Table S1 is the isosteric heat of
+  // the single-site fit.
+  a.adsorption_source_.heat_of_adsorption_[CO2] = 30.49e3;
+  a.adsorption_source_.heat_of_adsorption_[N2] = 18.63e3;
+
+  Adsorbent b;
+  SaveAndReload(a, "mil_160_al_henrotin2024", b);
+  ExpectSameScalars(a, b);
+  EXPECT_EQ(b.adsorption_source_.mixing_rule_, MixingRule::IAST);
+  // Both components keep their own parameters in the one Langmuir object.
+  for (const auto& [comp, m1] : {std::pair{CO2, 6.17}, std::pair{N2, 4.71}}) {
+    const auto* iso = dynamic_cast<const LangmuirIsotherm*>(b.adsorption_source_.FindIsotherm(comp));
+    ASSERT_NE(iso, nullptr) << comp;
+    EXPECT_DOUBLE_EQ(iso->params_.at(comp).m1.Get(), m1) << comp;
+  }
+
+  // Section 3.2 quotes the N2 affinity of MIL-160(Al) at 20 C: 0.057 1/bar.
+  const double R = constants::kIdealGasConstant;
+  EXPECT_NEAR(2.73e-5 * std::exp(18.63e3 / (R * 293.15)), 0.057, 0.001);
+}
+
 }  // namespace adsim

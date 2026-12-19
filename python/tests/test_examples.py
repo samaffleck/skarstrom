@@ -23,6 +23,7 @@ FAST = {
     "streb_2021": ["--case", "A1"],
     "arora_2021": ["--case", "LiLSX_PSA", "--cycles", "2"],
     "ferre_2026": ["--cycles", "2"],
+    "henrotin_2024": ["--case", "MIL160_Exp27", "--cycles", "2"],
     "nguyen_2023": ["--case", "I", "--cycles", "2"],
     "haghpanah_2013": ["--case", "PL002", "--cycles", "2"],
     "perez_2019": ["--case", "A", "--cycles", "2"],

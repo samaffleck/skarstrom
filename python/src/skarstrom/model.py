@@ -1164,7 +1164,7 @@ class Endpoint(_Node):
     mass_flow = Real()
     """Inlet mass flow [kg/s]."""
     pressure = Real()
-    """Constant boundary pressure [Pa]."""
+    """Constant boundary pressure [Pa] (on a pump stream with ``use_setpoint``: its pressure setpoint)."""
     pressure_linear_end = Real()
     """Boundary pressure at the end of a linear ramp [Pa]."""
     pressure_linear_use_step_time = Boolean()
@@ -1207,6 +1207,12 @@ class Endpoint(_Node):
     """Pump power polynomial e [W/Pa^4]."""
     power_poly_f = Real()
     """Pump power polynomial f [W/Pa^5]."""
+    use_setpoint = Boolean()
+    """A pump stream holds the bed-end pressure at a setpoint (the ``pressure`` values) with a control
+    valve in front of the pump. *New in 0.24.*"""
+    proportional_band = Real()
+    """Proportional band of a pump stream's pressure setpoint [Pa]: the valve is fully open this far
+    from the setpoint; 0 uses 1 % of the setpoint, at least 100 Pa. *New in 0.24.*"""
 
     def __init__(self, sim: "Simulation", tree: Optional[_Tree], label: str, id: int, name: str,
                  location: str, step: str) -> None:

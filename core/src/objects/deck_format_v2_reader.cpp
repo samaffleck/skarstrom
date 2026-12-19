@@ -858,6 +858,10 @@ namespace adsim::deck_v2 {
             const std::string energy = sub("energy", build::PumpEnergyKinds());
             const std::string efficiency = sub("efficiency_model", build::PumpEfficiencyKinds());
             made = Guard(q, [&] { return build::AddPumpStream(d_, sid, where, name, power_kind, energy, efficiency); });
+            // A pump stream's pressure setpoint: written as the stream's `pressure` while it is on.
+            const std::string setpoint = ProfileKind(st, "pressure", q);
+            if (!setpoint.empty())
+              Guard(Join(q, "pressure"), [&] { build::SetPumpSetpoint(d_, made, setpoint); });
           }
           Renumber(made, id);
           EndpointDetails(st, q, id, d_.cycle.FindEndpoint(id)->stream->mole_fraction, pump_allowed);

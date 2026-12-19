@@ -9,7 +9,7 @@ Each [step](cycles.md) has two boundary conditions: one at the **Top** ($z = L$)
 | Item | File and function |
 |---|---|
 | Boundary kinds: Pressure, Flow, Closed (residuals, logs, checks) | `core/include/adsim/boundary_conditions/boundary_conditions.h`, `core/src/boundary_conditions/boundary_conditions.cpp` (`PressureBoundaryCondition`, `FlowBoundaryCondition`, `ClosedBoundaryCondition`) |
-| Stream kinds (set flow, valve, pump), pressure cap weight, ultimate pressure and speed of a vacuum pump | `core/include/adsim/boundary_conditions/boundary_stream.h`, `core/src/boundary_conditions/boundary_stream.cpp` (`BoundaryStream`, `ValveBoundaryStream`, `PumpBoundaryStream`, `InflowPressureCapWeight`, `UltimatePressureFactor`, `SpeedLimitedFlow`) |
+| Stream kinds (set flow, valve, pump), pressure cap weight, ultimate pressure and speed of a vacuum pump, pump pressure setpoint | `core/include/adsim/boundary_conditions/boundary_stream.h`, `core/src/boundary_conditions/boundary_stream.cpp` (`BoundaryStream`, `ValveBoundaryStream`, `PumpBoundaryStream`, `InflowPressureCapWeight`, `UltimatePressureFactor`, `SpeedLimitedFlow`, `PumpSetpointWeight`) |
 | Flow types (velocity, volumetric, molar, mass) | `core/include/adsim/boundary_conditions/flow_boundary_value.h`, `core/src/boundary_conditions/flow_boundary_value.cpp` |
 | Time profiles and their checks | `core/include/adsim/boundary_conditions/boundary_value.h` (`CheckProfileFactor`, `CheckPressureProfile`), `core/src/boundary_conditions/boundary_value.cpp` |
 | Valve laws, check valve, opening ramp | `core/include/adsim/objects/valve.h`, `core/src/objects/valve.cpp` (`Valve`) |
@@ -239,7 +239,7 @@ The registry lists a profile under the head of the profiled value (`AddProfile`,
 
 | Profiled value | Constant | Ramp | Unit and bounds of the value |
 |---|---|---|---|
-| Pressure of a Pressure boundary or a valve | `endpoint[N].pressure` | `endpoint[N].pressure_<kind>_<field>`, with no `start`. The registry lists `pressure_<kind>_time` only while `pressure_<kind>_use_step_time` is off. | Pa, 1e4 to 1e6 (wider when the current value is outside) |
+| Pressure of a Pressure boundary or a valve, or the [setpoint of a pump](#pressure-setpoint-of-a-pump) | `endpoint[N].pressure` | `endpoint[N].pressure_<kind>_<field>`, with no `start`. The registry lists `pressure_<kind>_time` only while `pressure_<kind>_use_step_time` is off. | Pa, 1e4 to 1e6 (wider when the current value is outside) |
 | Flow of a set-flow stream | `endpoint[N].<flow>` (for example `endpoint[N].velocity`) | `endpoint[N].<flow>_<kind>_<field>` (for example `velocity_linear_end`) | see [Specifying inlet flow](#specifying-inlet-flow) |
 | Inlet temperature | `endpoint[N].temperature` | `endpoint[N].temperature_<kind>_<field>` | K, 273 to 473 |
 | Heating medium temperature | `step[ID].medium.temperature` | `step[ID].medium.temperature_<kind>_<field>` | K, 200 to 773 |
@@ -585,6 +585,42 @@ evac.bottom.set_streams("outlet", [sk.PumpStream("Vacuum pump", power=100,
 sim.run(cycles=1)
 flow = sim.stream_series(2, "Vacuum pump", "molar_flow_rate")   # step 2: Evacuation
 print(abs(flow.values).max())   # mol/s, at most S P1 / (R T1)
+```
+
+### Pressure setpoint of a pump
+
+!!! note "New in 0.24"
+
+A pilot plant usually puts a control valve between the bed and the vacuum pump. A PID controller opens and shuts the valve to hold the bed pressure at a **setpoint**. The pump runs at full speed behind the valve. A valve stream gives the pressure, but not the limit of the pump. A pump stream gives the limit, but not the setpoint. A pump stream with a pressure setpoint gives the two.
+
+Set `endpoint[N].use_setpoint` (alias `step[<step>].<end>[<stream>].use_setpoint`) on a Pump stream. The registry then lists the setpoint as a pressure profile, with the same leaves as the pressure of a valve: `endpoint[N].pressure` for a constant, or `pressure_<kind>_<field>` for a ramp (refer to [Profile parameter paths](#profile-parameter-paths)). A ramp starts from the bed-end pressure at the start of the step. `SetProfileKind` with the pressure target (Python: `sim.edit.set_profile_kind(endpoint, "pressure", kind)`) changes the kind.
+
+The engine models the controller as a proportional valve. It multiplies the flow of the pump (the power, the [speed](#pumping-speed-of-a-vacuum-pump) and the [ultimate pressure](#ultimate-pressure-of-a-vacuum-pump), as above) by the valve opening $w$ (`PumpSetpointWeight`):
+
+$$
+w = x^2 (3 - 2x), \qquad x = \operatorname{clamp}\left(\frac{P_1 - p_{set}(t)}{b}, 0, 1\right)
+$$
+
+for a vacuum pump (an outlet), and $x = (p_{set} - P_1)/b$ for a compressor (an inlet). $P_1$ is the bed-end face pressure. $b$ is the **proportional band** `endpoint[N].proportional_band` [Pa]. The valve is fully open when the bed is $b$ or more from the setpoint on the side of the pump (above it for a vacuum pump). It is shut at the setpoint. The smoothstep keeps the residual smooth for the integrator. The default band, 0, is 1 % of the setpoint, at least 100 Pa.
+
+Thus:
+
+- **A pump that can keep up** takes the bed to the setpoint. The bed then stays in the band, $p_{set} \le P_1 \le p_{set} + b$ for a vacuum pump.
+- **A pump that cannot keep up** runs fully open, at its power or speed. The bed then stays above the setpoint, and the flow is the same as without a setpoint.
+
+The logged shaft power is $w$ times the power of the pump [as above](#pumping-speed-of-a-vacuum-pump): the pump moves the gas that passes the valve at the same pressures and efficiency. The engine takes the suction of the pump at the bed-end pressure. Thus it does not charge the pressure drop over the control valve to the pump.
+
+The setpoint is off by default (`use_setpoint = false`), and a deck saved before 0.24 loads with it off. The engine refuses a negative band and a setpoint (a constant, or the end of a ramp) that is not more than 0.
+
+```python
+import skarstrom as sk
+
+sim = sk.examples.Perez2019_A.load()
+evac = sim.steps["Evacuation"]
+evac.bottom.set_streams("outlet", [sk.PumpStream("Vacuum pump", power=100, setpoint=5e3,
+                                                 pump=sk.Pump("vacuum_pump", efficiency_model="vacuum_pump",
+                                                              discharge_pressure=1e5, speed=2e-4))])
+sim.run(cycles=1)
 ```
 
 ---

@@ -823,6 +823,22 @@ size_t AddPumpStream(UserData& data, size_t step, const std::string& location, c
   return AddStreamTo(data, fbc, std::move(stream), name);
 }
 
+void SetPumpSetpoint(UserData& data, size_t endpoint, const std::string& profile) {
+  auto h = FindEndpoint(data, endpoint);
+  auto* p = dynamic_cast<PumpBoundaryStream*>(h.stream);
+  if (!p)
+    throw std::invalid_argument("endpoint " + std::to_string(endpoint) + " ('" + h.log_name +
+                                "') is not a pump-driven stream");
+  if (profile == "none") {
+    p->use_setpoint_ = false;
+    return;
+  }
+  const auto kind = static_cast<BoundaryValueType>(KindIndex(ProfileKinds(), profile, "profile"));
+  p->use_setpoint_ = true;
+  std::string err;
+  if (!SetProfileKind(data, endpoint, ProfileTarget::Pressure, kind, err)) throw std::invalid_argument(err);
+}
+
 void SetBufferTank(UserData& data, size_t endpoint, size_t source) {
   auto h = FindEndpoint(data, endpoint);
   BufferTankSource& tank = h.stream ? h.stream->buffer_tank_ : h.pressure->buffer_tank_;

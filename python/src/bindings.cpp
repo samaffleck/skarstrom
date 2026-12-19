@@ -1870,6 +1870,7 @@ PYBIND11_MODULE(_core, m) {
         else if (op == "add_pump_stream")
           out = py::int_(b::AddPumpStream(d, id(0), str(1), str(2), str(3), str(4), str(5)));
         else if (op == "set_buffer_tank") b::SetBufferTank(d, id(0), id(1));
+        else if (op == "set_pump_setpoint") b::SetPumpSetpoint(d, id(0), str(1));
         else if (op == "set_temperature_profile") b::SetTemperatureProfile(d, id(0), str(1));
         else if (op == "set_pump") b::SetPump(d, id(0), str(1), str(2), str(3));
         else if (op == "set_valve_law") b::SetValveLaw(d, id(0), str(1));
@@ -2399,6 +2400,8 @@ PYBIND11_MODULE(_core, m) {
                 sd["power"] = ps->power_ ? kind(b::PumpPowerKinds(), static_cast<int>(ps->power_->GetType()))
                                          : std::string("constant");
                 sd["pump"] = pump_of(ps->pump_.get());
+                // The pressure setpoint's profile kind, or None while it is off.
+                sd["profile"] = ps->use_setpoint_ ? py::object(py::str(tprofile(ps->setpoint_.get()))) : py::none();
               } else {
                 sd["type"] = stream_tag;
               }

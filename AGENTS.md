@@ -204,7 +204,7 @@ sim.kpi.track("CO2", feed=[feed.bottom], product=[evac.bottom])
 - **Structure and scripts:** `sim.describe()` gives the structure. `sk.to_script(sim)` writes builder code for any deck.
 - **Example scripts:** each example script `examples/<family>.py` builds its cases from the start (`build(case)`). `python/tests/test_examples_build.py` makes sure that each script makes the same deck as the deck in `examples/decks/`.
 - **User variables:** `sim.add_variable("t_feed", 60 * u.s, category="time")`, then `time="t_feed"`. `formula="t_feed / 3"` makes a variable from other variables.
-- **Pump-driven streams:** `sk.PumpStream(name, power=, pump=)`. The power is a constant or `sk.polynomial_power(a, b, ...)`.
+- **Pump-driven streams:** `sk.PumpStream(name, power=, pump=)`. The power is a constant or `sk.polynomial_power(a, b, ...)`. `setpoint=` (a pressure or a pressure profile) adds a control valve that holds the bed-end pressure there (`endpoint[N].use_setpoint`).
 - **Buffer tanks:** `inlet.set_buffer_tank(source, percentage=)`.
 - **Measured data in the deck:** `sim.experimental_data` (`add`, `load_csv`, `[name].compare(x, y)`). A dataset can record what it measures: `add(..., observable=sk.Observable("mole_fraction", "CO2", location="top"), x_unit="min", y_unit="%")`, then `[name].simulated(sim)` and `[name].compare(sim)` after a run.
 - The builder does not make cost data.
