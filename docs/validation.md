@@ -16,7 +16,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 
 ## Summary
 
-124 cases from 19 publications; 512 asserted comparisons (0 outside their recorded tolerance) and 168 informational ones. Summary generated on 2026-12-18.
+124 cases from 19 publications; 518 asserted comparisons (0 outside their recorded tolerance) and 164 informational ones. Summary generated on 2026-12-19.
 
 | Publication | Cases | Against | Comparisons | Median error | Worst error |
 |---|---|---|---|---|---|
@@ -26,7 +26,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 | [Haghpanah et al. (2013) / Glover et al. (2026)](#haghpanah-2013) | 7 | reference | 22 | 4.75e-4 (abs. error)<br/>0.631 pp (abs. error)<br/>2.38 % (rel. error) | 4.75e-4 (abs. error)<br/>2.2 pp (abs. error)<br/>4.6 % (rel. error) |
 | [Nguyen et al. (2022)](#nguyen-2022) | 6 | experiment, paper model | 57 | 9.87 % (NRMSE)<br/>2.41 % (rel. error)<br/>1.72 K (RMSE)<br/>1.03 K (abs. error) | 23.9 % (NRMSE)<br/>12.6 % (rel. error)<br/>5.87 K (RMSE)<br/>3.83 K (abs. error) |
 | [Nguyen et al. (2023)](#nguyen-2023) | 10 | experiment, paper model | 69 | 1.65 pp (abs. error)<br/>8.11 % (rel. error)<br/>0.244 bar (RMSE) | 5.72 pp (abs. error)<br/>15.9 % (rel. error)<br/>0.433 bar (RMSE) |
-| [Nguyen et al. (2025)](#nguyen-2024) | 2 | experiment | 2 | 0.947 pp (abs. error)<br/>1.42 % (rel. error) | 0.947 pp (abs. error)<br/>1.42 % (rel. error) |
+| [Nguyen et al. (2025)](#nguyen-2024) | 2 | experiment | 8 | 3.02 pp (abs. error)<br/>2.19 % (rel. error)<br/>0.232 bar (RMSE) | 10.4 pp (abs. error)<br/>19.6 % (rel. error)<br/>0.328 bar (RMSE) |
 | [Estupiñan Perez et al. (2019)](#perez-2019) | 6 | experiment, paper model | 40 | 1.55 pp (abs. error)<br/>5.06 K (RMSE)<br/>10.7 % (NRMSE) | 6.82 pp (abs. error)<br/>7.08 K (RMSE)<br/>90.4 % (NRMSE) |
 | [Streb & Mazzotti (2021)](#streb-2021) | 18 | experiment | 47 | 4.46 % (NRMSE)<br/>0.0481 % (rel. error)<br/>8.54 K (RMSE) | 50 % (NRMSE)<br/>15.6 % (rel. error)<br/>16.6 K (RMSE) |
 | [Vysyaraju et al. (2024)](#vysyarajua-2024) | 3 | experiment, isotherm (derived), paper model | 7 | 1.89 % (rel. error)<br/>0.223 K (abs. error)<br/>1.95 pp (abs. error) | 3.92 % (rel. error)<br/>0.223 K (abs. error)<br/>32.5 pp (abs. error) |
@@ -447,27 +447,31 @@ T.T.T. Nguyen, G.K.H. Shimizu, A. Rajendran, Experimental demonstration of humid
 
 **Findings.**
 
-- Dry case B0 (the operating point of Nguyen 2023 Exp. VII): CO2 purity within 0.9 pp and productivity within 2 % of Table 1, inside the printed uncertainty; the productivity agreement is partly compensation, because the engine's recovery is 11.6 pp high. Dry case A0: purity 3.4 pp low (recorded).
-- Recovery is about 11 pp high in both cases, the light-product over-recovery of the Nguyen 2023 LPP decks; none of the printed parameters closes it (README attribution: the SI's fitted blowdown and evacuation decay rates lower it by up to 5 pp and raise the purity, the measured 0.267 m column raises it by about 2 pp). A0's printed productivity is inconsistent with its own cycle time and is recorded, not asserted.
-- The decks are the Nguyen2023_Exp_VII deck at 0.96 bar and 22 C. The main text was not read here (the SI was); the humid cases are not reproduced: the paper prints no water isotherm, and the engine has no competitive CO2/H2O kind for a physisorbent (#272).
+- Dry cases A0 and B0 with the three deck fixes of the Nguyen 2023 re-validation (molar feed, check-valved vents, gas in the bed voids only): B0 CO2 purity +1.2 pp and productivity -2.2 % against Table 1; A0 purity -3.0 pp. Recovery is 10.4 pp (A0) and 7.7 pp (B0) high (B0: 11.6 pp before the fixes, which removed the vent's N2 back-feed into the light product).
+- The column pressure over the CSS cycle (SI Figs. A.2 (b), A.7 (b), digitised) gives RMSE 0.33 and 0.23 bar: a timing error. The rig ends its steps on pressure triggers and holds each column closed for 200-240 s while the other runs (measured cycle 518 and 504 s against the deck's 330 and 307 s). With the figure's step times the RMSE falls to 0.11 and 0.16 bar and purity and recovery move by less than 2 pp (README attribution). The printed productivities match the moles per cycle over the cycle without the idle hold (within 6 %), not over the measured cycle.
+- Remaining recovery excess: the SI's fitted decay rates lower it by about 5 pp; at B0's operating point the two campaigns of the authors differ by 4-5 pp (Nguyen 2023 Exp. VII 88.4 %, this paper 83.3 %). Only the SI and the publisher correction were read here; the main-text values (Table 1, Eqs. 2-4, cycle schedule) are not re-checked, and the humid cases are not reproduced (README open items).
 
 | Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
 |---|---|---|---|---|---|---|---|
-| CaseA0 | CO2 purity vs experiment | experiment | 94.87 % | 98.3 % | 3.43 pp abs. error | info | Table 1, p. 6, Case 1, 0 % RH (A0), purity |
-| CaseA0 | CO2 recovery vs experiment | experiment | 81.72 % | 71.2 % | 10.5 pp abs. error | info | Table 1, p. 6, Case 1, 0 % RH (A0), recovery |
-| CaseA0 | CO2 productivity vs experiment | experiment | 0.4656 mol CO2/(m3 s) | 0.577 mol CO2/(m3 s) | 19.3 % rel. error | info | Table 1, p. 6, Case 1, 0 % RH (A0), productivity |
-| CaseB0 | CO2 purity vs experiment | experiment | 93.35 % | 92.4 % | 0.947 pp abs. error | 1 pp | Table 1, p. 6, Case 2, 0 % RH (B0), purity |
-| CaseB0 | CO2 productivity vs experiment | experiment | 0.1491 mol CO2/(m3 s) | 0.147 mol CO2/(m3 s) | 1.42 % rel. error | 2.5 % | Table 1, p. 6, Case 2, 0 % RH (B0), productivity |
-| CaseB0 | CO2 recovery vs experiment | experiment | 94.32 % | 83.3 % | 11 pp abs. error | info | Table 1, p. 6, Case 2, 0 % RH (B0), recovery |
+| CaseA0 | CO2 purity vs experiment | experiment | 95.28 % | 98.3 % | 3.02 pp abs. error | 3.5 pp | Table 1, p. 6, Case 1, 0 % RH (A0), purity |
+| CaseA0 | CO2 recovery vs experiment | experiment | 81.56 % | 71.2 % | 10.4 pp abs. error | 12 pp | Table 1, p. 6, Case 1, 0 % RH (A0), recovery |
+| CaseA0 | CO2 productivity vs experiment | experiment | 0.4638 mol CO2/(m3 s) | 0.577 mol CO2/(m3 s) | 19.6 % rel. error | 23 % | Table 1, p. 6, Case 1, 0 % RH (A0), productivity |
+| CaseA0 | column pressure over the CSS cycle vs experiment | experiment | curve | digitised data | 0.328 bar RMSE | 0.38 bar | SI Fig. A.2 (b) (P1 trace, digitised) |
+| CaseB0 | CO2 purity vs experiment | experiment | 93.6 % | 92.4 % | 1.2 pp abs. error | 1.4 pp | Table 1, p. 6, Case 2, 0 % RH (B0), purity |
+| CaseB0 | CO2 recovery vs experiment | experiment | 91.01 % | 83.3 % | 7.71 pp abs. error | 8.9 pp | Table 1, p. 6, Case 2, 0 % RH (B0), recovery |
+| CaseB0 | CO2 productivity vs experiment | experiment | 0.1438 mol CO2/(m3 s) | 0.147 mol CO2/(m3 s) | 2.19 % rel. error | 2.7 % | Table 1, p. 6, Case 2, 0 % RH (B0), productivity |
+| CaseB0 | column pressure over the CSS cycle vs experiment | experiment | curve | digitised data | 0.232 bar RMSE | 0.27 bar | SI Fig. A.7 (b) (P1 trace, digitised) |
 
 ??? note "Notes on these comparisons"
 
-    - measured at CSS, dry basis (Eq. 2); printed uncertainty +/- 0.88; recorded: 3.4 pp below, outside the printed uncertainty (README)
-    - measured at CSS (Eq. 3); printed uncertainty +/- 1.46; recorded: LPP over-recovery (README)
-    - per m3 of adsorbent per second (Eq. 4); printed uncertainty +/- 0.014; recorded: the printed value is inconsistent with the cycle time (README)
+    - measured at CSS, dry basis (Eq. 2); printed uncertainty +/- 0.88
+    - measured at CSS (Eq. 3); printed uncertainty +/- 1.46; recovery excess: README "Reading the agreement"
+    - per m3 of adsorbent per second (Eq. 4); printed uncertainty +/- 0.014; the printed value does not follow from the cycle time (README "Productivity basis")
+    - RMSE over 216 digitised points
     - measured at CSS, dry basis (Eq. 2); printed uncertainty +/- 1.31
+    - measured at CSS (Eq. 3); printed uncertainty +/- 1.97; recovery excess: README "Reading the agreement"
     - per m3 of adsorbent per second (Eq. 4); printed uncertainty +/- 0.005
-    - measured at CSS (Eq. 3); printed uncertainty +/- 1.97; recorded: LPP over-recovery (README)
+    - RMSE over 229 digitised points
 
 Input decks, assumptions and known discrepancies: [`core/test/papers/nguyen_2024/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/nguyen_2024/README.md).
 
