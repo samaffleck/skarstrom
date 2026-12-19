@@ -15,7 +15,12 @@ namespace adsim {
 
   class Nguyen2023Test : public UserDataTest {
   public:
-    void SetUpNguyen2023() {
+    // particle_void_fraction: the gas held in the particle pores (total voidage
+    // eps_t = eps_b + (1 - eps_b) eps_p). The Nguyen 2023 decks pass 0 (SI Table S2:
+    // gas in the bed voids only). The default 0.35 is the value every deck used
+    // before 2026-12; the Nguyen 2025 decks (../nguyen_2024/) keep it until their
+    // own re-validation.
+    void SetUpNguyen2023(double particle_void_fraction = 0.35) {
       const std::string CO2 = "CarbonDioxide";
       const std::string N2 = "Nitrogen";
       const std::string calf20 = "CALF-20";
@@ -31,7 +36,12 @@ namespace adsim {
       double area = (M_PI / 4.0) * Di * Di;
       double solid_density = 570.0;
       double eb = 0.4;
-      double ep = 0.35;
+      // Gas holdup. SI Table S2: the mass balances carry the gas in eps alone,
+      // (RT/P) (1 - eps)/eps dq/dt, with no particle porosity, so the Nguyen 2023
+      // decks pass 0 (README "Model-form audit"). The particle voidage 0.35 stays
+      // in the macropore LDF coefficient (k = 15 eps_p D_p / r_p^2 c/q*, SI Table
+      // S2), whose own macropore_void_fraction is set below.
+      double ep = particle_void_fraction;
       double rho_b = solid_density * (1 - eb);
       double volume = adsorbent_mass / rho_b;
       double length = volume / area;
@@ -60,8 +70,11 @@ namespace adsim {
       data.bed.wall_.density_ = 7800.0;
       data.bed.wall_.thermal_conductivity_ = 10.0;
       data.bed.wall_.thickness_ = tw;
-      // Ambient temperature: not stated in the paper or SI text (Table 1 lists
-      // none). 293 K is an assumption; the isotherms were measured from 22 C up.
+      // Ambient and feed temperature: 293 K, an assumption (README provenance).
+      // The SI prints none; the thermocouple traces of SI Figs. S1-S9 (a, b) sit
+      // near 20 C between cycles. Nguyen et al. (2025), on the same rig, print
+      // 22 C; at 295.15 K the KPIs move by at most 0.2 pp purity and 1.0 pp
+      // recovery (README attribution). The main text was not read.
       data.bed.ambient_temperature_ = 293.0;
 
       data.fluid.adsorbed_heat_capacity_[CO2] = 37.435; // J/(mol-K); unused in the GAS_PHASE mode below

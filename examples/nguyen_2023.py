@@ -97,7 +97,7 @@ def build(case: str) -> sk.Simulation:
     # ---- adsorbent: structured CALF-20, competitive dual-site Langmuir (SI Table S1) ----
     calf20 = sim.add_adsorbent("CALF-20", solid_density=PARTICLE_DENSITY * u.kg / u.m**3,
                                heat_capacity=1350 * u.J / (u.kg * u.K), thermal_conductivity=0.63 * u.W / (u.m * u.K),
-                               particle_void_fraction=0.35)
+                               particle_void_fraction=0.0)   # gas in the bed voids only (SI Table S2)
     calf20.set_isotherm("extended_dual_site_langmuir_c", {
         "CarbonDioxide": {"m1": 2.687 * u.mol / u.kg, "b1": 5.742e-7 * u.m**3 / u.mol, "q1": 35.18 * u.kJ / u.mol,
                           "m2": 4.597 * u.mol / u.kg, "b2": 3.684e-9 * u.m**3 / u.mol, "q2": 35.03 * u.kJ / u.mol},
@@ -141,9 +141,9 @@ def build(case: str) -> sk.Simulation:
     sim.initial_conditions.y["CarbonDioxide"] = 0.15         # loadings in equilibrium with it
 
     # ---- cycle -------------------------------------------------------------------------
-    # From the feed-loaded start the light-product pressurisation cycles need up to about
-    # 1560 cycles (X) to close the CO2 balance (CSS below); the caps are about 30 % above.
-    sim.cycle.number_of_cycles = {"VI": 110, "VII": 430, "VIII": 590, "IX": 1520, "X": 2030}.get(case, 250)
+    # From the feed-loaded start the light-product pressurisation cycles reach CSS in 73 (VI)
+    # to 422 (X) cycles (CSS below); the caps are about 30 % above.
+    sim.cycle.number_of_cycles = {"VI": 95, "VII": 240, "VIII": 280, "IX": 460, "X": 550}.get(case, 250)
     sim.cycle.step_time_mode = "time"
     if exp["lpp"]:
         add_lpp_cycle(sim, exp)
@@ -178,9 +178,15 @@ def build(case: str) -> sk.Simulation:
     return sim
 
 
-def feed_velocity(exp: dict) -> str:
-    """Superficial feed velocity: the paper's interstitial velocity times the bed voidage."""
-    return (exp['interstitial_velocity'] * BED_VOID_FRACTION) * u.m / u.s
+def feed_molar_flow(exp: dict) -> float:
+    """Feed molar flow [mol/s]: the moles of the paper's interstitial velocity at 1 bar and 293 K.
+
+    The rig meters the feed with a mass-flow controller (SI Figs. S1-S9 (d)), so the feed is a
+    molar flow, not a velocity: it does not fall when the column pressure does. Same arithmetic,
+    in the same order, as FeedMolarFlow in core/test/papers/nguyen_2023/nguyen_2023.cpp.
+    """
+    area = math.pi / 4.0 * 0.021 * 0.021
+    return 1.0e5 * exp["interstitial_velocity"] * 0.4 * area / (8.314462618 * 293.0)
 
 
 def add_basic_cycle(sim: sk.Simulation, exp: dict) -> None:
@@ -192,7 +198,7 @@ def add_basic_cycle(sim: sk.Simulation, exp: dict) -> None:
 
     feed = sim.add_step("Feed", time=exp['feed_time'] * u.s)
     feed.bottom.set_streams("inlet", [
-        sk.Stream("Feed inlet", flow=sk.velocity(feed_velocity(exp)), y=FEED, temperature=293 * u.K),
+        sk.Stream("Feed inlet", flow=sk.molar_flow(feed_molar_flow(exp)), y=FEED, temperature=293 * u.K),
     ])
     feed.top.set_pressure("outlet", HIGH_PRESSURE * u.Pa, y=BACKFLOW, temperature=293 * u.K)
 
@@ -220,13 +226,14 @@ def add_lpp_cycle(sim: sk.Simulation, exp: dict) -> None:
     feed_1_time = pressurisation_time
     feed_2_time = exp["feed_time"] - feed_1_time
     # Light product leaves through a valve (flow coefficient Cv, pressure-drop ratio factor xT) to 1 bar.
-    # The vents back-feed N2, the feed's inert: in feed 1 the LPP draw takes more gas than the bed
-    # supplies at the top, and the vent makes up the rest.
-    ambient = dict(pressure=1 * u.bar, cv=10.0, xt=0.53, y=BACKFLOW, temperature=293 * u.K)
+    # The check valve lets gas only out: without it the vent back-fed ambient N2 whenever the LPP draw
+    # took more gas than the feed pushed through, gas the rig cannot supply (its column pressure falls
+    # in the LPP donor step instead, SI Figs. S7-S9 (c)).
+    ambient = dict(pressure=1 * u.bar, cv=10.0, xt=0.53, y=BACKFLOW, temperature=293 * u.K, check_valve=True)
 
     feed_1 = sim.add_step("Feed 1", time=feed_1_time * u.s)
     feed_1.bottom.set_streams("inlet", [
-        sk.Stream("Feed 1 inlet", flow=sk.velocity(feed_velocity(exp)), y=FEED, temperature=293 * u.K),
+        sk.Stream("Feed 1 inlet", flow=sk.molar_flow(feed_molar_flow(exp)), y=FEED, temperature=293 * u.K),
     ])
     feed_1.top.set_streams("outlet", [
         sk.ValveStream("Feed 1 ambient Stream", **ambient),           # light product to the atmosphere
@@ -236,7 +243,7 @@ def add_lpp_cycle(sim: sk.Simulation, exp: dict) -> None:
 
     feed_2 = sim.add_step("Feed 2", time=feed_2_time * u.s)
     feed_2.bottom.set_streams("inlet", [
-        sk.Stream("Feed 2 inlet", flow=sk.velocity(feed_velocity(exp)), y=FEED, temperature=293 * u.K),
+        sk.Stream("Feed 2 inlet", flow=sk.molar_flow(feed_molar_flow(exp)), y=FEED, temperature=293 * u.K),
     ])
     feed_2.top.set_streams("outlet", [sk.ValveStream("Feed 2 ambient Stream", **ambient)])
 
