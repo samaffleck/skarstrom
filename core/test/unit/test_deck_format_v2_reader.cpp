@@ -44,6 +44,7 @@
 #include "adsim/objects/deck_view.h"
 #include "adsim/objects/user_data.h"
 #include "adsim/parameters/parameter_registry.h"
+#include "../fixtures/atomic_write.h"
 #include "adsim/simulation.h"
 
 namespace adsim {
@@ -71,13 +72,8 @@ std::vector<fs::path> JsonFiles(const fs::path& dir) {
   return out;
 }
 
-std::string SaveV1(UserData& d) {
-  d.info.sim_version = 0;  // the save counter
-  std::string out;
-  SaveToString(d, out);
-  d.info.sim_version = 0;
-  return out;
-}
+// A version 1 archive (the string root), as earlier engines saved.
+std::string SaveV1(UserData& d) { return test::V1DeckText(d, "simulation"); }
 
 bool PlainNumber(const std::string& text) {
   const char* begin = text.c_str();

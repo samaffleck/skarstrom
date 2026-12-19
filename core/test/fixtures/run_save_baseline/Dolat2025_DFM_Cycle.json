@@ -1,18 +1,8 @@
 {
   "deck": "Dolat2025_DFM_Cycle.json",
   "load_save_is_file": true,
-  "fnv1a64": "2342cd393ebc4957",
-  "bytes": 189371,
+  "fnv1a64": "e2687626eade9dfa",
+  "bytes": 24618,
   "run_writes": [],
-  "run_writes_numbers": [
-    "/value0/Adsorbent_Directory/Adsorbents/*/value/Reaction_Source/Reactions/*/Rate/ptr_wrapper/data/Expression/Value",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Boundary_Stream_List/*/ptr_wrapper/data/value0/Cycle_Endpoint_Summary/Average_Mole_Fraction/*/value",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Boundary_Stream_List/*/ptr_wrapper/data/value0/Cycle_Endpoint_Summary/Average_Temperature",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Boundary_Stream_List/*/ptr_wrapper/data/value0/Cycle_Endpoint_Summary/Source_Cycle_Index",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Boundary_Stream_List/*/ptr_wrapper/data/value0/Cycle_Endpoint_Summary/Total_Moles",
-    "/value0/Cycle/Step_List/*/Top_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Average_Mole_Fraction/*/value",
-    "/value0/Cycle/Step_List/*/Top_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Average_Temperature",
-    "/value0/Cycle/Step_List/*/Top_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Source_Cycle_Index",
-    "/value0/Cycle/Step_List/*/Top_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Total_Moles"
-  ]
+  "run_writes_numbers": []
 }

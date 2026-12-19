@@ -1,21 +1,8 @@
 {
   "deck": "Nguyen2023_Exp_IV.json",
   "load_save_is_file": true,
-  "fnv1a64": "a0df0d47dca42b06",
-  "bytes": 112687,
+  "fnv1a64": "da26af411bdeb63d",
+  "bytes": 15727,
   "run_writes": [],
-  "run_writes_numbers": [
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Boundary_Stream_List/*/ptr_wrapper/data/value0/Cycle_Endpoint_Summary/Average_Mole_Fraction/*/value",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Boundary_Stream_List/*/ptr_wrapper/data/value0/Cycle_Endpoint_Summary/Average_Temperature",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Boundary_Stream_List/*/ptr_wrapper/data/value0/Cycle_Endpoint_Summary/Source_Cycle_Index",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Boundary_Stream_List/*/ptr_wrapper/data/value0/Cycle_Endpoint_Summary/Total_Moles",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Average_Mole_Fraction/*/value",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Average_Temperature",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Source_Cycle_Index",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Total_Moles",
-    "/value0/Cycle/Step_List/*/Top_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Average_Mole_Fraction/*/value",
-    "/value0/Cycle/Step_List/*/Top_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Average_Temperature",
-    "/value0/Cycle/Step_List/*/Top_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Source_Cycle_Index",
-    "/value0/Cycle/Step_List/*/Top_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Total_Moles"
-  ]
+  "run_writes_numbers": []
 }

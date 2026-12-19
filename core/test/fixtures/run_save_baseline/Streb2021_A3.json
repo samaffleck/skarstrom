@@ -1,14 +1,8 @@
 {
   "deck": "Streb2021_A3.json",
   "load_save_is_file": true,
-  "fnv1a64": "1a60b4b9e0bd3468",
-  "bytes": 339238,
+  "fnv1a64": "04afafca9af753af",
+  "bytes": 75883,
   "run_writes": [],
-  "run_writes_numbers": [
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Boundary_Stream_List/*/ptr_wrapper/data/value0/Cycle_Endpoint_Summary/Average_Temperature",
-    "/value0/Cycle/Step_List/*/Bottom_Boundary_Condition/ptr_wrapper/data/Boundary_Stream_List/*/ptr_wrapper/data/value0/Cycle_Endpoint_Summary/Total_Moles",
-    "/value0/Cycle/Step_List/*/Top_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Average_Mole_Fraction/*/value",
-    "/value0/Cycle/Step_List/*/Top_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Average_Temperature",
-    "/value0/Cycle/Step_List/*/Top_Boundary_Condition/ptr_wrapper/data/Cycle_Endpoint_Summary/Total_Moles"
-  ]
+  "run_writes_numbers": []
 }

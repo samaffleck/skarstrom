@@ -33,6 +33,7 @@
 #include "adsim/objects/porous_media.h"
 #include "adsim/simulation.h"
 #include "adsim/solver/lifetime.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -212,10 +213,8 @@ TEST(Lifetime, AdvanceActivityClosedForms) {
 TEST(Lifetime, DeckBlockOnlyWhenNotDefault) {
   Deck deck;
   BuildDeck(deck, 0.0);
-  // Each save counts up the deck's version: zero it for the comparison.
   auto save = [](Simulation& s) {
-    s.Data().info.sim_version = 0;
-    return s.ToJson();
+    return adsim::test::V1DeckText(s.Data(), "simulation");
   };
   const std::string plain = save(deck.sim);
   EXPECT_EQ(plain.find("Lifetime"), std::string::npos);
@@ -233,7 +232,7 @@ TEST(Lifetime, DeckBlockOnlyWhenNotDefault) {
   EXPECT_EQ(s.replacement_rule, LifetimeReplacementRule::Threshold);
   EXPECT_EQ(s.capacity_threshold, 0.65);
   EXPECT_EQ(s.integrator, LifetimeIntegrator::Explicit);
-  const std::string with = deck.sim.ToJson();
+  const std::string with = adsim::test::V1DeckText(deck.sim.Data(), "simulation");
   ASSERT_NE(with.find("\"Lifetime\""), std::string::npos);
   EXPECT_NE(with.find("\"Capacity_Threshold\": 0.65"), std::string::npos);
   Simulation loaded = Simulation::FromJson(with);

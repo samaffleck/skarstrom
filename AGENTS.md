@@ -297,8 +297,10 @@ All values are in SI base units (Pa, K, mol/kg, J/mol, m, s).
 
 ### Deck schema and versioning
 
-- Decks are cereal JSON archives of `adsim::UserData`. The root is `value0` for files and `simulation` for string saves. The engine can load the two types.
-- Each serialised class has a `cereal_class_version`. For older versions, the load function does a migration. Thus old decks continue to load. But an older engine possibly cannot load a deck from a newer engine.
+- Each save writes deck file format version 2 (`"format": "skarstrom-deck"`). Its keys are the parameter registry paths. Refer to `docs/deck-file-format.md` and the schema `docs/schema/deck-v2.json`.
+- The engine also reads version 1 (the cereal JSON archive of `adsim::UserData`, root `value0` or `simulation`). Version 1 is import only. The bundled example decks are version 1 files.
+- A save does not change the deck. Two saves of one deck give the same bytes. A save after a run gives the same bytes as a save before the run.
+- An older engine possibly cannot load a deck from a newer engine. An engine before 0.24 cannot load a version 2 deck.
 - Do not edit a structure manually if you do not understand it. Change values through the parameter registry.
 - The package version is SemVer (`skarstrom.__version__`, `adsim::kVersionString`).
 
@@ -395,7 +397,8 @@ The pages under `docs/` are reference for agents. An agent reads them to run, bu
   - After a change that moves the numbers in a deck, run the tests and commit the changed files with the change. CI fails if the tests change a file in `examples/` or `data/`.
   - A change of the order of entries in a file is never a change of a result. Do not change a tolerance or a value by hand to remove a diff.
 - **Data file names must be shell-safe** (`[A-Za-z0-9._,=+@-]`). The `DataFileNamesAreShellSafe` test examines them.
-- **Bump `cereal_class_version`** for each change to a serialised class. Make the load function accept the older versions.
+- **Add a new parameter to the parameter registry only.** The version 2 writer saves each registry entry at the place that its path gives. Do not add a field to a cereal `serialize` or `load` function. These functions read version 1 decks only, and their `cereal_class_version` values are frozen.
+- **Change the version 2 layout only with a migration.** Increase `kDeckFormatVersion` and add an entry to `DeckMigrations()` (`docs/deck-file-format.md`).
 - **The engine stays front-end free.**
   - Do not put GUI, web or JSON-schema code in `core/`.
   - The engine must continue to build as a subproject and with Emscripten (`scripts/test_subproject_consumer.sh [--emscripten]`).

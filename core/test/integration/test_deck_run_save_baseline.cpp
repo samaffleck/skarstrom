@@ -1,35 +1,39 @@
 // test_deck_run_save_baseline.cpp
 //
-// What a run writes into a deck, pinned per example deck.
+// What a save after a run writes, pinned per example deck.
 //
-// A run changes more of a deck than its results: the step and KPI summaries,
-// the evaluated values of expressions and what Initialise fixes up are saved
-// with the deck. Some bundled decks were saved after a run and some were not,
-// so a run and a save does not always give the file back. This test records,
-// for every deck in examples/decks/, the bytes that a load, a short run and a
-// save give, so that a change to the engine that is meant to leave results and
+// Every save writes deck file format version 2 (SaveDeck): the deck's input
+// only. A run integrates a compiled copy of the deck and keeps its results in
+// its State, so a save after a run gives the same bytes as a save before it.
+// (While saves wrote version 1, a save after a run wrote the run's copy: its
+// endpoint summaries, resolved step times and Initialise fix-ups.) This test
+// records, for every deck in examples/decks/, the bytes that a load, a short
+// run and a save give, so that a change to the engine that is meant to leave
 // saved decks alone must give the same bytes.
 //
 // For each deck:
-//   1. load -> save gives the bytes of the file, for every deck whose
-//      baseline says "load_save_is_file": true. A deck written by no test
-//      can be in an older schema, which a load migrates; its baseline says
-//      false, and the test checks that it still differs (so a re-save of the
-//      deck must update the baseline too).
+//   1. load -> version 1 archive gives the bytes of the file, for every deck
+//      whose baseline says "load_save_is_file": true. The example decks are
+//      version 1 files, written by the test suite's version 1 writer
+//      (fixtures/atomic_write.h). A deck written by no test can be in an older
+//      schema, which a load migrates; its baseline says false, and the test
+//      checks that it still differs (so a re-save of the deck must update the
+//      baseline too).
 //   2. load -> shorten -> run -> save is compared with the baseline file
 //      test/fixtures/run_save_baseline/<deck>.json:
 //        - "run_writes": the JSON paths (array indices as "*") at which the
 //          save after the run differs from load -> shorten -> save in its
 //          structure (keys, array lengths, types, strings, booleans): what
-//          the run writes into the deck apart from numbers. Checked on every
-//          platform.
+//          the run writes into the deck apart from numbers. Empty for every
+//          deck since saves write version 2. Checked on every platform.
 //        - "run_writes_numbers": the paths at which only a number differs.
-//          Whether a recomputed number equals the stored one can depend on
-//          the platform's rounding, so this list is checked with the hash.
+//          Empty too; checked with the hash.
 //        - "fnv1a64" and "bytes": the hash and length of the save after the
-//          run. Checked on Linux x86-64 only: the run's results are doubles,
-//          which other compilers and libms can round differently (the same
-//          rule as the CI check that the tests leave examples/ unchanged).
+//          run. Checked on Linux x86-64 only (the same rule as the CI check
+//          that the tests leave examples/ unchanged).
+//      The save after the run also reads back (LoadDeck) to the registry
+//      values of the deck that was saved, and a second load and save gives
+//      the same bytes.
 //      "shorten" keeps the test in the fast tier: one cycle (RunOptions), and
 //      every layer on at most kMaxCells cells. Both saves have it, so the
 //      difference is the run's alone. Every deck then runs in under 0.3 s,
@@ -62,6 +66,7 @@
 #include <cereal/external/rapidjson/stringbuffer.h>
 #include <gtest/gtest.h>
 
+#include "adsim/objects/deck_io.h"
 #include "adsim/objects/user_data.h"
 #include "adsim/simulation.h"
 
@@ -86,8 +91,8 @@ std::string ReadFile(const std::filesystem::path& p) {
   return ss.str();
 }
 
-// cereal's JSON with the root "value0", without SaveToJson's save counter
-// bump: the bytes of a committed example deck.
+// The version 1 archive (cereal's JSON with the root "value0"): the bytes of
+// a committed example deck.
 std::string Snapshot(UserData& data) {
   std::ostringstream oss;
   {
@@ -278,7 +283,7 @@ TEST_P(RunSaveBaseline, RunThenSaveGivesTheBaselineBytes) {
     Simulation sim;
     sim.Load(path.string());
     Shorten(sim.Data());
-    before = Snapshot(sim.Data());
+    before = sim.SaveText();
   }
   Simulation sim;
   sim.Load(path.string());
@@ -288,6 +293,26 @@ TEST_P(RunSaveBaseline, RunThenSaveGivesTheBaselineBytes) {
   options.on_message = [](LogLevel, const std::string&) {};
   const RunResult result = sim.Run(options);
   const std::string after = sim.SaveText();
+  EXPECT_EQ(FirstDifference(after, before), "") << "a run changes what a save writes";
+  {
+    // The save reads back to the deck that was saved: the version 1 file,
+    // loaded and shortened, with the fix-ups a version 2 load applies
+    // (ApplyDeckFixUps adds the heat capacities some decks leave out). Equal
+    // version 2 texts mean equal registry values and texts.
+    UserData reread;
+    ASSERT_NO_THROW(LoadDeck(reread, after));
+    Simulation ref;
+    ref.Load(path.string());
+    Shorten(ref.Data());
+    ApplyDeckFixUps(ref.Data());
+    ref.Data().EvaluateAllExpressions();
+    const std::string reread_text = SaveDeck(reread);
+    EXPECT_EQ(FirstDifference(reread_text, ref.SaveText()), "") << "the save does not read back to the deck";
+    // A second load and save changes nothing.
+    UserData again;
+    LoadDeck(again, reread_text);
+    EXPECT_EQ(FirstDifference(SaveDeck(again), reread_text), "") << "a second load and save changes the bytes";
+  }
   std::printf("[run-save] %-40s %-10s %6.2f s, %zu bytes\n", deck.c_str(), RunStatusName(result.status),
               result.wall_time_s, after.size());
 

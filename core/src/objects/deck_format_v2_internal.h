@@ -138,7 +138,11 @@ namespace adsim::deck_v2 {
   };
 
   // The writer, reporting the shape of each object to `collector` (may be null).
-  DeckFileV2 Write(UserData& data, SchemaCollector* collector);
+  // `place_unset`: an unset (NaN) entry gets its place too, with an empty
+  // text as its value, and is listed in both `placements` and `unset`. The
+  // reader's layout uses it, so that a file can set a value the deck it builds
+  // leaves unset (an adsorbent's price); a save never does.
+  DeckFileV2 Write(UserData& data, SchemaCollector* collector, bool place_unset = false);
   // DeckFileSchema().
   std::string Schema();
 

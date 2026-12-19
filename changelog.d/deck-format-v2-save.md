@@ -1,0 +1,7 @@
+### Changed — every save writes deck file format version 2
+- Every save writes deck file format version 2, the registry-keyed format (`docs/deck-file-format.md`): `adsim::SaveDeck` (new; `SaveDeckV2` stays as an alias), `SaveToJson`, `SaveToString`, `Simulation::Save`, `Simulation::ToJson`, `Simulation::SaveText`, and in Python `sim.save()` and `sim.to_json()` (no change of the Python API). An engine before 0.24 cannot read the file.
+- Version 1 (the cereal archive) is import only: every load still reads it exactly as before, and the reader stays for at least 12 months. Open and save a version 1 deck to convert it. The bundled example decks and cycle templates stay version 1 files for now.
+- A save does not modify the deck, and two saves of one deck give the same bytes: the save counter (`SimulationInfo::sim_version`, `System_Information.Version` in version 1) is removed; a version 1 load reads and drops it.
+- A save after a run writes the deck itself, the same bytes as a save before the run. It no longer writes the run's copy of the deck (endpoint cycle summaries, resolved step times, the run's fix-ups); the run's results stay in the `Simulation`.
+- `adsim::SaveToJson` now throws `std::runtime_error` when the file cannot be written (it did nothing before).
+- Contributors: a new parameter goes to the parameter registry only. The cereal `serialize` functions read version 1 decks and are frozen.

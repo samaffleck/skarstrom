@@ -18,6 +18,7 @@
 #include "adsim/objects/liquid_properties.h"
 #include "adsim/objects/user_data.h"
 #include "adsim/parameters/parameter_registry.h"
+#include "../fixtures/atomic_write.h"
 
 #include <cereal/archives/json.hpp>
 
@@ -204,7 +205,7 @@ namespace {
     data.fluid.AddComponent("Nitrogen");
     data.fluid.phase_ = FluidPhase::LIQUID;  // must not survive the downgrade
     const fs::path v7 = dir / "v7.json";
-    SaveToJson(data, v7.string());
+    adsim::test::SaveToJsonAtomically(data, v7);
 
     // Downgrade: version 6 and none of the version-7 fields.
     std::string text = ReadText(v7);
@@ -236,7 +237,7 @@ namespace {
     EXPECT_EQ(loaded.fluid.phase_, FluidPhase::GAS);
     EXPECT_EQ(loaded.fluid.components_, (std::vector<std::string>{"Nitrogen"}));
     const fs::path again = dir / "again.json";
-    SaveToJson(loaded, again.string());
+    adsim::test::SaveToJsonAtomically(loaded, again);
     const std::string out = ReadText(again);
     const size_t fl = out.find(key);
     ASSERT_NE(fl, std::string::npos);

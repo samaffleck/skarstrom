@@ -27,6 +27,7 @@
 #include "adsim/objects/deck_io.h"
 #include "adsim/objects/porous_media.h"
 #include "adsim/simulation.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -167,7 +168,7 @@ std::string Resaved(const std::string& text) {
   UserData back;
   LoadDeckFlexible(back, text);
   std::string out;
-  SaveToString(back, out);
+  out = adsim::test::V1DeckText(back, "simulation");
   return std::regex_replace(out, std::regex("\"Version\": [0-9]+"), "\"Version\": 0");
 }
 
@@ -176,7 +177,7 @@ TEST(IsothermHysteresis, DeckRoundTripAndBitForBitWithout) {
   Simulation sim;
   const AdsorbentID a = BuildDeck(sim);
   std::string first;
-  SaveToString(sim.Data(), first);
+  first = adsim::test::V1DeckText(sim.Data(), "simulation");
   const std::string plain = Resaved(first);
   EXPECT_EQ(plain.find("Isotherm_Branch"), std::string::npos);
   EXPECT_EQ(plain.find("Desorption_Parameters"), std::string::npos);
@@ -187,7 +188,7 @@ TEST(IsothermHysteresis, DeckRoundTripAndBitForBitWithout) {
   sim.SetParameterText("step[Purge].isotherm_branch", "desorption");
   EXPECT_EQ(sim.Data().cycle.step_list_[1].isotherm_branch_, IsothermBranch::Desorption);
   std::string saved;
-  SaveToString(sim.Data(), saved);
+  saved = adsim::test::V1DeckText(sim.Data(), "simulation");
   const std::string text = Resaved(saved);
   EXPECT_NE(text.find("Isotherm_Branch"), std::string::npos);
   EXPECT_NE(text.find("Desorption_Parameters"), std::string::npos);

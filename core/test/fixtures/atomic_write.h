@@ -26,6 +26,7 @@
 
 #include "adsim/objects/porous_media.h"
 #include "adsim/objects/user_data.h"
+#include "adsim/solver/state.h"
 
 namespace adsim::test {
 
@@ -108,30 +109,46 @@ namespace adsim::test {
     }
   }
 
-  // SaveToJson (adsim/objects/user_data.h) with an atomic write: the same
-  // bytes (cereal JSON, root "value0") and the same sim_version bump, but a
-  // concurrent reader never sees a partly written file, and failures throw
-  // instead of being ignored.
-  inline void SaveToJsonAtomically(UserData& data, const std::filesystem::path& file_name) {
-    data.info.sim_version++;
+  // ---- the version 1 deck writer of the test suite ---------------------------
+  //
+  // The engine saves deck file format version 2 only (SaveDeck, deck_io.h).
+  // The bundled example decks (examples/decks/*.json) are version 1 files
+  // until they are converted, and the tests that write them write version 1:
+  // cereal's archive of the deck with the root "value0", the bytes the
+  // engine's SaveToJson wrote before every save wrote version 2. The save
+  // counter (System_Information.Version) is the constant 3 that
+  // SimulationInfo writes.
+
+  // The deck as a version 1 archive: root "value0" (the file form) or
+  // "simulation" (the string form earlier engines' SaveToString wrote).
+  inline std::string V1DeckText(const UserData& data, const char* root = nullptr) {
+    std::ostringstream text;
+    {
+      cereal::JSONOutputArchive archive(text);  // flushes the closing braces on destruction
+      if (root) archive(cereal::make_nvp(root, data));
+      else archive(data);
+    }
+    return text.str();
+  }
+
+  // A version 1 archive of `data`, written atomically: a concurrent reader
+  // never sees a partly written file, and failures throw.
+  inline void SaveToJsonAtomically(const UserData& data, const std::filesystem::path& file_name) {
     WriteFileAtomically(file_name, [&data](std::ostream& out) {
       cereal::JSONOutputArchive archive(out);  // flushes the closing braces on destruction
       archive(data);
     });
   }
 
-  // The save counter of the example decks (System_Information.Version).
-  inline constexpr int kExampleDeckSaveCount = 3;
-
-  // Saves a deck in the form every load gives it, atomically. A deck that a
-  // test builds in code lacks what a load adds: resolved KPI endpoint IDs,
-  // the per-component KPI entries, the default gas heat capacities, and the
-  // save counter a load-and-save pass advances. The committed
-  // example decks are in the loaded form, so the tests that write them write
-  // that form too: the deck is saved to text, loaded into a fresh deck,
-  // evaluated as Simulation::Load does, and saved. `data` is left as it was
-  // except for the save counter. The result is the same on every run.
-  // SaveDeckTextAtomically does the same from the deck's saved text.
+  // Saves a deck in the form every load gives it, atomically, as a version 1
+  // archive. A deck that a test builds in code lacks what a load adds:
+  // resolved KPI endpoint IDs, the per-component KPI entries and the default
+  // gas heat capacities. The committed example decks are in the loaded form,
+  // so the tests that write them write that form too: the deck is saved to
+  // text, loaded into a fresh deck (the version 1 path), evaluated as
+  // Simulation::Load does, and saved. `data` is left as it was. The result is
+  // the same on every run. SaveDeckTextAtomically does the same from a
+  // version 1 text.
   inline void SaveDeckTextAtomically(const std::string& text, const std::filesystem::path& file_name) {
     UserData loaded;
     LoadUserDataTransactional(loaded, [&](UserData& fresh) {
@@ -140,28 +157,41 @@ namespace adsim::test {
       archive(fresh);
     });
     loaded.EvaluateAllExpressions();
-    // The save counter would otherwise depend on how many times a test saved
-    // the deck. Pin it, so that a deck is the same file on every run.
-    loaded.info.sim_version = kExampleDeckSaveCount - 1;
     SaveToJsonAtomically(loaded, file_name);
   }
 
-  inline void SaveDeckAtomically(UserData& data, const std::filesystem::path& file_name) {
-    std::ostringstream text;
-    {
-      cereal::JSONOutputArchive archive(text);
-      archive(data);
-    }
-    SaveDeckTextAtomically(text.str(), file_name);
+  inline void SaveDeckAtomically(const UserData& data, const std::filesystem::path& file_name) {
+    SaveDeckTextAtomically(V1DeckText(data), file_name);
   }
 
-  // As above, for a Simulation: the bytes it saves (Simulation::SaveText),
-  // which after a run hold what the run wrote into its copy of the deck.
-  // A template, so this header need not include simulation.h (whose names
-  // would clash with the helpers of the tests that include it).
-  template <class Sim, class = decltype(std::declval<const Sim&>().SaveText())>
+  // As above, for a Simulation right after its run, with the deck unchanged
+  // since the run: the run's copy of the deck (its resolved step times,
+  // evaluated run-time expressions and Initialise fix-ups) with the deck's
+  // SimulationInfo and the endpoint summaries the run left in its State. This
+  // is what a save after a run wrote while saves wrote version 1, so the
+  // example decks that the paper tests write keep their bytes. Without a run
+  // it is the deck. A template, so this header need not include simulation.h
+  // (whose names would clash with the helpers of the tests that include it).
+  template <class Sim, class = decltype(std::declval<const Sim&>().LastModel())>
   void SaveDeckAtomically(const Sim& sim, const std::filesystem::path& file_name) {
-    SaveDeckTextAtomically(sim.SaveText(), file_name);
+    const auto model = sim.LastModel();
+    if (!model) {
+      SaveDeckTextAtomically(V1DeckText(sim.Data()), file_name);
+      return;
+    }
+    UserData& run = model->RunDeck();
+    struct Restore {
+      UserData& d;
+      SimulationInfo info;
+      std::vector<std::pair<CycleEndpointSummary*, CycleEndpointSummary>> summaries;
+      ~Restore() {
+        d.info = std::move(info);
+        for (auto& [target, value] : summaries) *target = std::move(value);
+      }
+    } restore{run, run.info, {}};
+    run.info = sim.Data().info;
+    if (const auto* state = sim.LastRunState()) restore.summaries = WriteRunSummaries(*state, run.cycle);
+    SaveDeckTextAtomically(V1DeckText(run), file_name);
   }
 
   // SaveAdsorbentToJSON (adsim/objects/porous_media.h) through

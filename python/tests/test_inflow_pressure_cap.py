@@ -1,11 +1,23 @@
 """The replay options of a connected set-flow stream and the pressure cap of a buffer-tank inlet."""
 
+import json
+
 import pytest
 
 import skarstrom as sk
 from skarstrom import ureg as u
 
 from test_build import assert_same_deck, build_vsa
+
+
+def _saved_connection(sim, stream="Purge in"):
+    """The replay options of a stream in the saved deck."""
+    for step in json.loads(sim.to_json())["cycle"]["steps"]:
+        for loc in ("bottom", "top"):
+            for s in step.get(loc, {}).get("streams", []):
+                if s["name"] == stream:
+                    return s.get("connection")
+    return None
 
 
 def test_connect_sets_the_replay_options_and_they_round_trip():
@@ -15,12 +27,12 @@ def test_connect_sets_the_replay_options_and_they_round_trip():
     # build_vsa connects without options: none listed as set, none saved.
     assert purge_in.connection.max_pressure == 0
     assert purge_in.connection.non_negative is False
-    assert "Max_Pressure" not in sim.to_json()
+    assert _saved_connection(sim) == {"max_pressure": "0", "non_negative": False}
 
     purge_in.connection.max_pressure = 1.2 * u.bar
     purge_in.connection.non_negative = True
     assert purge_in.connection.max_pressure == pytest.approx(1.2e5)
-    assert '"Max_Pressure"' in sim.to_json()
+    assert _saved_connection(sim) == {"max_pressure": "120000", "non_negative": True}
     copy = sk.Simulation.from_json(sim.to_json())
     assert copy.steps["Evacuation"].top["Purge in"].connection.non_negative is True
     assert_same_deck(sim, copy)

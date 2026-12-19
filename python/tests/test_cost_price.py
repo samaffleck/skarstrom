@@ -8,9 +8,15 @@ import skarstrom
 from skarstrom.cli import main
 
 
+def _prices(sim):
+    """The adsorbent prices the saved deck holds: {adsorbent id: text}."""
+    saved = json.loads(sim.to_json()).get("cost", {}).get("adsorbent", {})
+    return {k: v["cost_per_kg"] for k, v in saved.items() if "cost_per_kg" in v}
+
+
 def _deck():
     sim = skarstrom.examples.Perez2019_A.load()
-    assert not json.loads(sim.to_json())["simulation"]["Cost_Estimator"]["adsorbent_cost_per_kg"]
+    assert not _prices(sim)
     return sim
 
 
@@ -21,7 +27,7 @@ def test_price_path_is_listed_unset_for_every_adsorbent():
         p = paths[f"cost.adsorbent[{a.id}].cost_per_kg"]
         assert math.isnan(p.value)
     # An unset price is not written into the deck.
-    assert not json.loads(sim.to_json())["simulation"]["Cost_Estimator"]["adsorbent_cost_per_kg"]
+    assert not _prices(sim)
 
 
 def test_a_write_creates_the_price_and_round_trips(tmp_path):
@@ -29,8 +35,7 @@ def test_a_write_creates_the_price_and_round_trips(tmp_path):
     path = f"cost.adsorbent[{sim.adsorbents[0].id}].cost_per_kg"
     sim[path] = 7.42
     assert sim.get(path) == 7.42
-    entries = json.loads(sim.to_json())["simulation"]["Cost_Estimator"]["adsorbent_cost_per_kg"]
-    assert [e["value"] for e in entries] == [7.42]
+    assert _prices(sim) == {str(sim.adsorbents[0].id): "7.42"}
     sim.save(str(tmp_path / "priced.json"))
     back = skarstrom.Simulation(str(tmp_path / "priced.json"))
     assert back.get(path) == 7.42

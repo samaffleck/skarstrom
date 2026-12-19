@@ -48,17 +48,24 @@ namespace adsim {
     std::string title{};
     std::string description{};
     std::string author{};
-    size_t sim_version = 1;
 
   private: 
     friend class ::cereal::access;
+    // A version 1 archive has a save counter ("Version") here. The engine
+    // has no save counter any more: a load reads it and drops it. The v1
+    // test writer (core/test/fixtures) writes kV1SaveCount, the count the
+    // bundled version 1 decks hold, so their bytes stay as they are.
+    static constexpr std::size_t kV1SaveCount = 3;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template<class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
+      std::size_t save_count = kV1SaveCount;
       ar(
         cereal::make_nvp("Title", title),
         cereal::make_nvp("Description", description),
         cereal::make_nvp("Author", author),
-        cereal::make_nvp("Version", sim_version)
+        cereal::make_nvp("Version", save_count)
       );
     }
   };
@@ -101,6 +108,8 @@ namespace adsim {
 
   private:
     friend class ::cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const /*version*/) {
       ar(cereal::make_nvp("Replacement_Rule", replacement_rule),
@@ -228,6 +237,8 @@ namespace adsim {
 
   private: 
     friend class ::cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template<class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(
@@ -336,15 +347,17 @@ namespace adsim {
   // Defined in objects/deck_io.h (which includes this header).
   struct DeckLoadReport;
   void LoadDeck(UserData& data, const std::string& text, DeckLoadReport* report);
+  std::string SaveDeck(UserData& data);
 
+	// Writes the deck to a file in deck file format version 2 (SaveDeck,
+	// deck_io.h). The deck is not modified. Throws std::runtime_error when the
+	// file cannot be written.
 	inline void SaveToJson(UserData& data, const std::string& file_name) {
-		data.info.sim_version++;
-    
-    std::ofstream file(file_name);
-    if (file.is_open()) {
-      cereal::JSONOutputArchive archive(file);
-      archive(data);
-    }
+		const std::string text = SaveDeck(data);
+		std::ofstream file(file_name);
+		if (!file.is_open()) throw std::runtime_error("SaveToJson: could not open file " + file_name);
+		file << text;
+		if (!file) throw std::runtime_error("SaveToJson: could not write file " + file_name);
 	}
 
   // Shared tail of every UserData load. `deserialise(UserData&)` reads a deck
@@ -384,16 +397,10 @@ namespace adsim {
 		LoadDeck(data, json, nullptr);
 	}
 
+  // The deck as text in deck file format version 2 (SaveDeck, deck_io.h): the
+  // same bytes SaveToJson writes. The deck is not modified.
   inline void SaveToString(UserData& data, std::string& out_string) {
-    data.info.sim_version++;
-
-    std::ostringstream oss;
-    {
-      cereal::JSONOutputArchive archive(oss);
-      // using an NVP ensures the root is an object with a stable key
-      archive(cereal::make_nvp("simulation", data));
-    }
-    out_string = oss.str();
+    out_string = SaveDeck(data);
   }
 
   // Reads deck text of any supported format (LoadDeck, deck_io.h: version 2,

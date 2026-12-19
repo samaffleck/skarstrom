@@ -1,28 +1,72 @@
 # Deck File Format
 
-!!! note "Version 2 is in preparation"
-    Every save still writes version 1. The engine reads both versions (`adsim::LoadDeck`, below),
-    writes a version 2 document on request (`adsim::SaveDeckV2`) and publishes its schema, so the
-    layout can be reviewed and tested against every example deck before it becomes the format of
-    record.
+!!! note "Changed in 0.25"
+    Every save writes version 2. Version 1 is import only: the engine reads it and writes it no
+    more.
 
 A deck file is the JSON text of one simulation: components, adsorbents, the column and its layers,
 the cycle, solver settings, the KPI configuration, user variables, measured data and the optional
 cost, emission, lifetime and sensitivity sections.
 
-## Version 1: the cereal archive
+| Version | Written by | Read by |
+|---|---|---|
+| 2 | every save of 0.25 and later (below) | 0.24 and later |
+| 1 | engines before 0.25 | every engine (import only from 0.25) |
+
+## Saving a deck
+
+!!! note "New in 0.25"
+    `adsim::SaveDeck` (`adsim/objects/deck_io.h`). `adsim::SaveDeckV2` is its former name and stays
+    as an alias.
+
+Every save writes version 2 (`adsim::SaveDeck`):
+
+| Entry point | Writes |
+|---|---|
+| `adsim::SaveDeck(data)` | the version 2 text |
+| `adsim::SaveToString(data, out)` | the same text into `out` |
+| `adsim::SaveToJson(data, path)` | the same text to a file; throws `std::runtime_error` when the file cannot be written |
+| `Simulation::SaveText()`, `Simulation::ToJson()` | the same text |
+| `Simulation::Save(path)` | the same text to a file |
+| Python `sim.save(path)`, `sim.to_json()` | the same text (no change of the Python API) |
+| CLI options that write a deck (`skarstrom calibrate ... --out FILE`, the optimiser's `--out`) | the same text |
+
+- **A save does not modify the deck.** It only assigns missing step and endpoint ids
+  (`Cycle::EnsureIds`), as the registry does.
+- **Two saves of one deck give the same bytes.** There is no save counter: the version 1 field
+  `System_Information.Version` is read and dropped.
+- **A save after a run writes the same bytes as a save before it.** The file holds the input of the
+  deck only. The run's results (KPIs, logs, endpoint cycle summaries) stay in the `Simulation` and
+  are not saved. (A version 1 save after a run wrote the run's copy of the deck, with its endpoint
+  summaries, resolved step times and the run's fix-ups.)
+- **A load and a save give the file back** for a version 2 file in the engine's own layout. A file
+  that a person wrote can come back in another form: keys in the writer's order, plain numbers in
+  their shortest form, values that the load added (`ApplyDeckFixUps`, below).
+- An older engine (before 0.24) cannot read a version 2 file.
+
+## Version 1: the cereal archive (import only)
 
 Version 1 is the archive cereal writes from the engine's C++ objects (`adsim::UserData`); its keys
 are the C++ member names, its model objects carry their C++ class names, and every value is written
-as its number and its expression text. [Using the C++ Library](cpp-library.md) describes how its
-class versions keep old decks loading. `sim.save()`, `adsim::SaveToJson` and every front end write
-it.
+as its number and its expression text. Engines before 0.25 wrote it; the root is `value0` for a
+file and `simulation` for a string save.
+
+- **Import only.** `LoadDeck` reads it (below). No engine API writes it.
+- **Import window.** The version 1 reader stays for at least 12 months after 0.25, the first release
+  that saves version 2. Open a version 1 deck and save it to convert it.
+- **Class versions.** The `cereal_class_version` of each class and the migrations in its `load` /
+  `serialize` function keep every version 1 deck loading. They are frozen: a new parameter goes to
+  the parameter registry and the version 2 layout only, not to a `serialize` function (see
+  [Using the C++ Library](cpp-library.md#deck-files-and-versioning)).
+- The bundled example decks (`examples/decks/`) and the cycle templates (`data/cycles/`) are
+  version 1 files until a later release converts them. They load as any other version 1 deck.
 
 ## Version 2: keyed on the parameter registry
 
 !!! note "New in 0.23"
     `adsim::SaveDeckV2`, `adsim::WriteDeckFileV2` and `adsim::DeckFileSchema`
-    (`adsim/objects/deck_io.h`, `adsim/objects/deck_format_v2.h`).
+    (`adsim/objects/deck_io.h`, `adsim/objects/deck_format_v2.h`). From 0.25 every save writes
+    version 2.
 
 Version 2 is a plain JSON document whose keys are the names of the
 [parameter registry](parameterisation.md), the same paths `sim.parameters()`, `sim["..."]` and the
@@ -265,7 +309,7 @@ at fault, and the message starts with `deck file <pointer>:`.
 adsim::UserData deck;
 adsim::DeckLoadReport report;
 adsim::LoadDeck(deck, text, &report);               // version 1 or 2
-std::string v2 = adsim::SaveDeckV2(deck);           // the version 2 document
+std::string v2 = adsim::SaveDeck(deck);             // the version 2 document (every save writes it)
 adsim::LoadDeck(deck, v2);                          // reads it back
 std::string schema = adsim::DeckFileSchema();       // its JSON Schema
 ```

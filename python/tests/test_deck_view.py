@@ -6,6 +6,7 @@ import json
 import pytest
 
 import skarstrom as sk
+from deck_compare import text_value
 
 DECKS = [pytest.param(e, id=e.name) for e in sk.examples.ALL]
 
@@ -24,9 +25,7 @@ def _values(node):
 
 
 def _deck(sim):
-    d = json.loads(sim.to_json())["simulation"]
-    d.pop("System_Information", None)  # the save counter moves on every save
-    return d
+    return json.loads(sim.to_json())
 
 
 @pytest.mark.parametrize("example", DECKS)
@@ -70,7 +69,11 @@ def test_every_view_value_sets_back_and_the_deck_is_unchanged(example):
     # The saved deck loads to the same deck. Compared by path: the engine's maps are unordered,
     # so a reloaded deck can list its component-keyed values in another order.
     again = sk.Simulation(sim.to_json())
-    assert {v["path"]: (v["text"], v["unit"]) for v in _values(again.deck_view())} == {
-        v["path"]: (v["text"], v["unit"]) for v in _values(view)}
+    # A plain number compares by its value: a save writes its shortest form. The load adds the
+    # zero adsorbed-phase heat capacities a deck leaves out (ApplyDeckFixUps).
+    def entries(values):
+        return {v["path"]: (text_value(v["text"]), v["unit"]) for v in values
+                if not (".adsorbed_heat_capacity[" in v["path"] and text_value(v["text"]) == 0)}
+    assert entries(_values(again.deck_view())) == entries(_values(view))
     ok, msg = sim.check()
     assert ok, msg
