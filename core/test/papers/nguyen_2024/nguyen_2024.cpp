@@ -288,7 +288,9 @@ namespace adsim {
       rep->direction_ = BoundaryDirection::INLET;
       auto endA = MakeEndpoint(t.data.cycle.GetStep(press), *rep);
       auto endB = MakeEndpoint(t.data.cycle.GetStep(feed1), *feed1_lpp);
-      MakeMutualConnection(endA, endB);
+      // An explicit pair id: the generated one is process-wide, so the saved deck
+      // would depend on which tests ran before in the same process.
+      MakeMutualConnection(endA, endB, 1);
 
       auto feed1_out = std::make_unique<FlowBoundaryCondition>();
       feed1_out->direction_ = BoundaryDirection::OUTLET;
