@@ -456,6 +456,8 @@ namespace adsim {
   // Nguyen 2022 re-measured 2026-12-18: its wall ends are now held at
   // ambient, an extra heat path, as on the Haghpanah decks. macOS arm64 gives
   // Nguyen2022_Fig4_100pct 1.688e-4; its bound uses that value.
+  // Nguyen 2024 (A0, B0) re-measured 2026-12-19: molar feed, check-valved
+  // vents and gas in the bed voids only (paper README).
   namespace {
     struct DeckBound {
       const char* deck;
@@ -513,8 +515,8 @@ namespace adsim {
       {"Nguyen2023_Exp_VII", -9.475e-05, 1.9e-04},
       {"Nguyen2023_Exp_VIII", -1.153e-04, 2.3e-04},
       {"Nguyen2023_Exp_X", -1.289e-04, 2.6e-04},
-      {"Nguyen2024_A0", 1.283e-05, 2.6e-05},
-      {"Nguyen2024_B0", -9.108e-05, 1.8e-04},
+      {"Nguyen2024_A0", 1.722e-05, 3.5e-05},
+      {"Nguyen2024_B0", -4.273e-05, 8.6e-05},
       {"Perez2019_A", 4.268e-05, 8.6e-05},
       {"Perez2019_B", -1.648e-04, 3.3e-04},
       {"Perez2019_C1", -5.628e-04, 1.2e-03},
