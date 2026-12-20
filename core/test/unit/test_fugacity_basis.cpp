@@ -27,6 +27,7 @@
 #include "adsim/objects/component_properties.h"
 #include "adsim/simulation.h"
 #include "adsim/solver/isotherm_fit.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -174,10 +175,10 @@ TEST(FugacityBasis, BasisIsSavedOnlyWhenNotTheDefault) {
   sim.RefreshParameters();
   const std::string path = "adsorbent[" + std::to_string(id) + "].isotherm_pressure_basis[CarbonDioxide]";
   EXPECT_EQ(sim.GetParameter(path), 0.0);  // partial_pressure
-  EXPECT_EQ(sim.ToJson().find("Isotherm_Pressure_Basis"), std::string::npos);
+  EXPECT_EQ(adsim::test::V1DeckText(sim.Data(), "simulation").find("Isotherm_Pressure_Basis"), std::string::npos);
 
   sim.SetParameterText(path, "fugacity");
-  const std::string json = sim.ToJson();
+  const std::string json = adsim::test::V1DeckText(sim.Data(), "simulation");
   EXPECT_NE(json.find("Isotherm_Pressure_Basis"), std::string::npos);
 
   Simulation copy = Simulation::FromJson(json);
@@ -186,12 +187,12 @@ TEST(FugacityBasis, BasisIsSavedOnlyWhenNotTheDefault) {
   EXPECT_EQ(src.IsothermPressureBasisOf("Nitrogen"), IsothermPressureBasis::PartialPressure);
   EXPECT_EQ(copy.GetParameter(path), 1.0);  // fugacity
   // A second save and load keeps it.
-  Simulation again = Simulation::FromJson(copy.ToJson());
+  Simulation again = Simulation::FromJson(adsim::test::V1DeckText(copy.Data(), "simulation"));
   EXPECT_EQ(again.Data().adsorbent_directory.Get(id).adsorption_source_.IsothermPressureBasisOf("CarbonDioxide"),
             IsothermPressureBasis::Fugacity);
 
   copy.SetParameterText(path, "partial_pressure");
-  EXPECT_EQ(copy.ToJson().find("Isotherm_Pressure_Basis"), std::string::npos);
+  EXPECT_EQ(adsim::test::V1DeckText(copy.Data(), "simulation").find("Isotherm_Pressure_Basis"), std::string::npos);
 }
 
 }  // namespace

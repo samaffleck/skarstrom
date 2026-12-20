@@ -8,6 +8,7 @@ import json
 import pytest
 
 import skarstrom as sk
+from deck_compare import diff, normalise
 
 
 def _wet_breakthrough(holdup: bool) -> sk.Simulation:
@@ -55,7 +56,10 @@ def test_round_trip_through_json_and_script():
     assert again.condensation.holdup.enabled["Water"] is True
     assert again["condensation.holdup.max_holdup"] == pytest.approx(50.0)
     assert again["initial.liquid_holdup"] == pytest.approx(0.25)
-    assert json.loads(sim.to_json()) == json.loads(again.to_json())
+    # The load adds what the deck leaves out (zero adsorbed-phase heat capacities); a second
+    # save and load changes nothing.
+    assert diff(normalise(sim.to_json()), normalise(again.to_json())) == []
+    assert sk.Simulation(again.to_json()).to_json() == again.to_json()
     script = sk.to_script(sim)
     assert "sim.condensation.holdup.enabled['Water'] = True" in script
     assert "sim.condensation.holdup.max_holdup" in script

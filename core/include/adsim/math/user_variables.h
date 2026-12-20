@@ -86,6 +86,8 @@ private:
            cereal::make_nvp("Description",  description),
            cereal::make_nvp("UnitCategory", static_cast<int>(unit_category)));
     }
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template<class Archive>
     void load(Archive& ar, std::uint32_t const version) {
         if (version >= 3) {
@@ -134,6 +136,8 @@ private:
     std::vector<UserVariable> vars_;
 
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template<class Archive>
     void serialize(Archive& ar, std::uint32_t const /*version*/) {
         ar(cereal::make_nvp("Variables", vars_));

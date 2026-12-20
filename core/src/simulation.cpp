@@ -15,7 +15,6 @@
 #include <stdexcept>
 #include <utility>
 
-#include <cereal/archives/binary.hpp>
 #include <cereal/archives/json.hpp>
 
 #include "adsim/objects/deck_io.h"
@@ -43,8 +42,9 @@ namespace adsim {
       bool Begin(const Equations& live, const std::vector<NewtonUnknown>& unknowns) override {
         try {
           if (!scratch_) {
-            // A copy of the deck as the run uses it. cereal directly, not
-            // SaveToString, which counts a save of the deck.
+            // A copy of the deck as the run uses it: an in-memory cereal
+            // copy, not a save, so that every member the run set (resolved
+            // step times, Initialise fix-ups) is copied as it is.
             std::ostringstream oss;
             {
               cereal::JSONOutputArchive archive(oss);
@@ -282,7 +282,6 @@ namespace adsim {
     solver_.reset();
     chunked_.reset();
     model_.reset();
-    model_fingerprint_.clear();
     registry_.reset();
     result_ = RunResult{};
     messages_.clear();
@@ -317,98 +316,24 @@ namespace adsim {
     registry_.reset();
   }
 
-  // -------------------------------------------------------------------------
-  // Run results in the saved deck (a shim, kept in this one place).
-  //
-  // A run integrates a compiled copy of the deck (Model), so what a run used
-  // to write into the deck is on that copy: the endpoint summaries, the step
-  // times a fraction-mode cycle resolves, the values of run-time expressions
-  // and the Initialise fix-ups. A save after a run writes the copy, with the
-  // deck's own SimulationInfo and with the endpoint summaries the run left in
-  // its State (the copy itself keeps the loaded ones), so that
-  // load -> run -> save gives the bytes it gave when the run wrote the deck. It does so only while the deck is
-  // unchanged since the compile (DeckFingerprint); after an edit the deck
-  // itself is written. A later deck-format change, which drops the run
-  // results from the file, removes this shim.
-  // -------------------------------------------------------------------------
+  // Every save writes the deck itself in deck file format version 2
+  // (SaveDeck, deck_io.h): its input only, the same before and after a run.
+  // A run integrates a compiled copy of the deck (Model) and keeps its
+  // results in its State, so a run changes nothing that a save writes.
 
-  namespace {
-    // The saved content of a deck except its SimulationInfo (which a save
-    // changes and the shim takes from the deck): the binary archive of each
-    // other section, in UserData's order.
-    std::string DeckFingerprint(const UserData& d) {
-      std::ostringstream oss(std::ios::out | std::ios::binary);
-      {
-        cereal::BinaryOutputArchive ar(oss);
-        ar(d.adsorbent_directory, d.bed, d.fluid, d.ic, d.cycle, d.settings, d.exp_data_, d.kpi_config,
-           d.variable_registry, d.cost_estimator, d.sensitivity_study, d.lifetime, d.emissions);
-      }
-      return oss.str();
-    }
-  }
-
-  void Simulation::CompileModel() {
-    model_fingerprint_.clear();
-    model_ = Model::Compile(*data_);
-    model_fingerprint_ = DeckFingerprint(*data_);
-  }
-
-  void Simulation::WriteDeckToSave(const std::function<void(const UserData&)>& write) const {
-    if (!model_ || IsRunning() || DeckFingerprint(*data_) != model_fingerprint_) {
-      write(*data_);
-      return;
-    }
-    // The run's copy with the deck's SimulationInfo (title, save counter).
-    UserData& run = model_->RunDeck();
-    struct RestoreInfo {
-      UserData& d;
-      SimulationInfo info;
-      ~RestoreInfo() { d.info = std::move(info); }
-    } restore{run, run.info};
-    run.info = data_->info;
-
-    // The run's endpoint summaries (State::endpoints) in place of the loaded
-    // ones, which the copy keeps as a pass-through; restored after the write.
-    // Before a run starts (failed checks) the loaded ones stay, as they did
-    // when the run wrote the deck.
-    struct RestoreSummaries {
-      std::vector<std::pair<CycleEndpointSummary*, CycleEndpointSummary>> saved;
-      ~RestoreSummaries() {
-        for (auto& [target, value] : saved) *target = std::move(value);
-      }
-    } summaries;
-    if (const State* state = LastRunState()) summaries.saved = WriteRunSummaries(*state, run.cycle);
-    write(run);
-  }
+  void Simulation::CompileModel() { model_ = Model::Compile(*data_); }
 
   void Simulation::Save(const std::string& path) {
+    const std::string text = SaveText();
     std::ofstream file(path);
     if (!file.is_open()) throw std::runtime_error("cannot write " + path);
-    data_->info.sim_version++;
-    WriteDeckToSave([&file](const UserData& deck) {
-      cereal::JSONOutputArchive archive(file);
-      archive(deck);
-    });
+    file << text;
+    if (!file) throw std::runtime_error("cannot write " + path);
   }
 
-  std::string Simulation::ToJson() {
-    data_->info.sim_version++;
-    std::ostringstream oss;
-    WriteDeckToSave([&oss](const UserData& deck) {
-      cereal::JSONOutputArchive archive(oss);
-      archive(cereal::make_nvp("simulation", deck));
-    });
-    return oss.str();
-  }
+  std::string Simulation::ToJson() { return SaveText(); }
 
-  std::string Simulation::SaveText() const {
-    std::ostringstream oss;
-    WriteDeckToSave([&oss](const UserData& deck) {
-      cereal::JSONOutputArchive archive(oss);
-      archive(deck);
-    });
-    return oss.str();
-  }
+  std::string Simulation::SaveText() const { return SaveDeck(*data_); }
 
   bool Simulation::Check(std::string& error) {
     error.clear();

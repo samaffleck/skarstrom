@@ -44,12 +44,12 @@ def test_factors_are_unset_registry_values():
 def test_deck_round_trip_writes_only_set_factors(tmp_path):
     sim = skarstrom.examples.Perez2019_A.load()
     sim.save(str(tmp_path / "plain.json"))
-    assert "Emissions" not in (tmp_path / "plain.json").read_text()
+    assert "emissions" not in json.loads((tmp_path / "plain.json").read_text())
     sim["emissions.cooling"] = 0.0
     sim["emissions.construction"] = 1000.0
     sim.save(str(tmp_path / "set.json"))
-    text = (tmp_path / "set.json").read_text()
-    assert '"Emissions"' in text and '"Heat"' not in text
+    saved = json.loads((tmp_path / "set.json").read_text())["emissions"]
+    assert saved == {"cooling": "0", "construction": "1000"}
     back = skarstrom.Simulation(str(tmp_path / "set.json"))
     assert back.get("emissions.cooling") == 0.0
     assert back.get("emissions.construction") == 1000.0

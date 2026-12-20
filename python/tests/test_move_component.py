@@ -22,10 +22,8 @@ def _perez(cells=12):
 
 
 def _deck(sim):
-    """The deck as JSON without the save counter (System_Information.Version), which each save bumps."""
-    d = json.loads(sim.to_json())
-    d["simulation"]["System_Information"].pop("Version")
-    return d
+    """The saved deck as JSON (two saves of one deck are the same bytes)."""
+    return json.loads(sim.to_json())
 
 
 def test_move_and_back_gives_the_same_deck():

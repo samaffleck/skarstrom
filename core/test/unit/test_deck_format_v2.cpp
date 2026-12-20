@@ -44,6 +44,7 @@
 #include "adsim/objects/model_kinds.h"
 #include "adsim/objects/user_data.h"
 #include "adsim/parameters/parameter_registry.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -176,13 +177,9 @@ protected:
     LoadDeckFlexible(d, deck);
     // The deck is not modified by a write (beyond what a registry walk does).
     ParameterRegistry before_reg(d);
-    d.info.sim_version = 0;
-    std::string v1_before;
-    SaveToString(d, v1_before);
+    const std::string v1_before = test::V1DeckText(d, "simulation");
     const DeckFileV2 file = WriteDeckFileV2(d);
-    std::string v1_after;
-    d.info.sim_version = 0;  // the save counter
-    SaveToString(d, v1_after);
+    const std::string v1_after = test::V1DeckText(d, "simulation");
     EXPECT_EQ(v1_before, v1_after) << "the write changed the deck";
 
     // Same bytes from a second write and from a second load.
@@ -471,10 +468,7 @@ TEST_F(DeckFormatV2, ReactionsAndDegradationAreWrittenCompletely) {
   build::AddVariable(d, "k_ref", "inverse_time", "", "");
   build::AddVariable(d, "k_half", "inverse_time", "k_ref / 2", "");
   d.EvaluateAllExpressions();
-  std::string deck;
-  d.info.sim_version = 0;
-  SaveToString(d, deck);
-  CheckDeck("reactions", deck);
+  CheckDeck("reactions", test::V1DeckText(d, "simulation"));
 }
 
 // No example deck uses the stagnant pore-flux closure: an example deck with

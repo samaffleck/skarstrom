@@ -32,6 +32,7 @@
 #include "adsim/simulation.h"
 #include "adsim/solver/kpis.h"
 #include "adsim/solver/log.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 
@@ -296,13 +297,13 @@ namespace adsim {
     LoadFromJson(off, path);
     EXPECT_FALSE(off.settings.thin_log_);
     std::string text;
-    SaveToString(off, text);
+    text = adsim::test::V1DeckText(off, "simulation");
     EXPECT_EQ(text.find("Thin_Log"), std::string::npos);
 
     UserData on;
     LoadFromJson(on, path);
     on.settings.thin_log_ = true;
-    SaveToString(on, text);
+    text = adsim::test::V1DeckText(on, "simulation");
     EXPECT_NE(text.find("Thin_Log"), std::string::npos);
     UserData back;
     LoadFromJsonText(back, text);

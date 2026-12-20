@@ -82,7 +82,6 @@ std::string View(UserData& d) {
 }
 
 std::string Saved(UserData& d) {
-  d.info.sim_version = 0;
   std::string out;
   SaveToString(d, out);
   return out;

@@ -20,6 +20,7 @@
 
 #include "adsim/simulation.h"
 #include "adsim/solver/operating_limits.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -106,10 +107,10 @@ TEST(PumpStall, SettingIsSavedOnlyWhenOff) {
   Simulation sim;
   sim.Load((kDecks / "Perez2019_A.json").string());
   EXPECT_TRUE(sim.Data().settings.warnings_.pump_stall);
-  EXPECT_EQ(sim.ToJson().find("Pump_Stall"), std::string::npos);
+  EXPECT_EQ(adsim::test::V1DeckText(sim.Data(), "simulation").find("Pump_Stall"), std::string::npos);
 
   sim.Data().settings.warnings_.pump_stall = false;
-  const std::string off = sim.ToJson();
+  const std::string off = adsim::test::V1DeckText(sim.Data(), "simulation");
   EXPECT_NE(off.find("Pump_Stall"), std::string::npos);
   Simulation copy;
   copy.LoadJson(off);

@@ -78,6 +78,8 @@ namespace adsim {
 
 	private:
 		friend class cereal::access;
+		// Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+		// deck field goes to the parameter registry and the version 2 layout, not here.
 		template <class Archive>
 		void serialize(Archive& ar) {}
 	};
@@ -92,6 +94,8 @@ namespace adsim {
 
 	private:
 		friend class cereal::access;
+		// Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+		// deck field goes to the parameter registry and the version 2 layout, not here.
 		template <class Archive>
 		void serialize(Archive& ar, std::uint32_t const version) { SerializeProfile(ar, this, version, "Velocity"); }
 	};
@@ -106,6 +110,8 @@ namespace adsim {
 
 	private:
 		friend class cereal::access;
+		// Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+		// deck field goes to the parameter registry and the version 2 layout, not here.
 		template <class Archive>
 		void serialize(Archive& ar, std::uint32_t const version) { SerializeProfile(ar, this, version, "Volume_Flow"); }
 	};
@@ -120,6 +126,8 @@ namespace adsim {
 
 	private:
 		friend class cereal::access;
+		// Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+		// deck field goes to the parameter registry and the version 2 layout, not here.
 		template <class Archive>
 		void serialize(Archive& ar, std::uint32_t const version) { SerializeProfile(ar, this, version, "Molar_Flow"); }
 	};
@@ -134,6 +142,8 @@ namespace adsim {
 
 	private:
 		friend class cereal::access;
+		// Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+		// deck field goes to the parameter registry and the version 2 layout, not here.
 		template <class Archive>
 		void serialize(Archive& ar, std::uint32_t const version) { SerializeProfile(ar, this, version, "Mass_Flow"); }
 	};

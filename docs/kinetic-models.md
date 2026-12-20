@@ -448,7 +448,7 @@ Decks saved by earlier versions load unchanged, and their results do not change.
 
 - A deck that stores one of the former coefficient kinds loads as the generic model with the switches of that preset.
 - A version-1 `series_resistance` model used a zero parameter to turn a term off. It loads with the switches that those zeros meant.
-- The engine saves the deck again in the generic form (cereal version 3).
+- The engine saves the deck again in the generic form (deck file format version 2: `kinetics.<C>.coefficient` with `"kind": "series_resistance"`).
 - A deck saved before version 3 of `MassTransferResistances` loads with `surface` off. Its results do not change.
 - The [pore-flux closure](#pore-flux-closure) and its floor are not in the class version. A version 1 deck file has the keys `Pore_Flux_Closure` and `Stagnant_Fraction_Floor` only when they are not the defaults (`dilute`, 0.01). Thus a deck that does not use them saves as before. A deck without the keys loads with `dilute`. An engine before 0.25 cannot load a deck that has them. A version 2 deck file has the registry leaves `pore_flux_closure` and, with `stagnant`, `stagnant_fraction_floor`.
 

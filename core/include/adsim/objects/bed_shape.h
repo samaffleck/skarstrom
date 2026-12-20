@@ -38,6 +38,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("Diameter", diameter));
@@ -62,6 +64,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("Width", width));
@@ -91,6 +95,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(

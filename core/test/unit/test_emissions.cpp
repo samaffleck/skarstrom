@@ -32,6 +32,7 @@
 #include "adsim/solver/kpis.h"
 #include "adsim/solver/lifetime.h"
 #include "adsim/solver/optimisation.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -181,7 +182,7 @@ TEST(Emissions, BlockIsWrittenOnlyWhenAFactorIsSet) {
   const std::string ads_path = "emissions.adsorbent[" + std::to_string(deck.ads) + "]";
   EXPECT_TRUE(std::isnan(sim.GetParameter(ads_path)));
   EXPECT_TRUE(std::isnan(sim.GetParameter("emissions.adsorbent[Amine]")));  // the alias
-  EXPECT_EQ(sim.ToJson().find("Emissions"), std::string::npos);
+  EXPECT_EQ(adsim::test::V1DeckText(sim.Data(), "simulation").find("Emissions"), std::string::npos);
 
   // A factor given in another unit is converted to kg/kWh; an explicit 0 is data.
   sim.SetParameterText("emissions.electricity", "200 [kg/MWh]");
@@ -189,7 +190,7 @@ TEST(Emissions, BlockIsWrittenOnlyWhenAFactorIsSet) {
   sim.SetParameter(ads_path, 4.86);
   EXPECT_NEAR(sim.GetParameter("emissions.electricity"), 0.2, 1e-12);
   EXPECT_THROW(sim.SetParameterText("emissions.heat", "2 [bar]"), std::invalid_argument);
-  const std::string text = sim.ToJson();
+  const std::string text = adsim::test::V1DeckText(sim.Data(), "simulation");
   ASSERT_NE(text.find("\"Emissions\""), std::string::npos);
   EXPECT_EQ(text.find("\"Heat\""), std::string::npos);  // unset factors are not written
 
@@ -208,7 +209,7 @@ TEST(Emissions, BlockIsWrittenOnlyWhenAFactorIsSet) {
     return a == std::string::npos ? std::string{} : t.substr(a, t.find('}', a) - a);
   };
   EXPECT_FALSE(block(text).empty());
-  EXPECT_EQ(block(back.ToJson()), block(text));
+  EXPECT_EQ(block(adsim::test::V1DeckText(back.Data(), "simulation")), block(text));
 
   // Removing the adsorbent removes its factor.
   back.Data().RemoveAdsorbent(deck.ads);

@@ -420,8 +420,8 @@ namespace adsim::deck_v2 {
 
     class Writer {
     public:
-      Writer(UserData& data, SchemaCollector* collector)
-          : d_(data), registry_(data), pool_(registry_), collector_(collector) {}
+      Writer(UserData& data, SchemaCollector* collector, bool place_unset)
+          : d_(data), registry_(data), pool_(registry_), collector_(collector), place_unset_(place_unset) {}
 
       DeckFileV2 Build() {
         root_.type = Node::Type::Object;
@@ -483,6 +483,7 @@ namespace adsim::deck_v2 {
       ParameterRegistry registry_;
       Pool pool_;
       SchemaCollector* collector_;
+      bool place_unset_;
       Node root_;
       DeckFileV2 out_;
 
@@ -662,7 +663,8 @@ namespace adsim::deck_v2 {
         std::optional<Node> value = Render(p);
         if (!value) {
           out_.unset.push_back(p.Path());
-          return;
+          if (!place_unset_) return;
+          value = Node::Make(Node::Type::String, "");
         }
         std::string rest(leaf);
         Cursor cur = owner;
@@ -1166,10 +1168,10 @@ namespace adsim::deck_v2 {
 
   }  // namespace
 
-  DeckFileV2 Write(UserData& data, SchemaCollector* collector) {
+  DeckFileV2 Write(UserData& data, SchemaCollector* collector, bool place_unset) {
     data.cycle.EnsureIds();
     data.cycle.ResolveBufferTankReferences();
-    Writer w(data, collector);
+    Writer w(data, collector, place_unset);
     return w.Build();
   }
 
@@ -1179,6 +1181,6 @@ namespace adsim {
 
   DeckFileV2 WriteDeckFileV2(UserData& data) { return deck_v2::Write(data, nullptr); }
 
-  std::string SaveDeckV2(UserData& data) { return deck_v2::Write(data, nullptr).text; }
+  std::string SaveDeck(UserData& data) { return deck_v2::Write(data, nullptr).text; }
 
 }  // namespace adsim

@@ -82,6 +82,7 @@ UserData BuildDeck() {
   steps[1].top_boundary_condition_ = Flow(BoundaryLocation::TOP, {"Stream 1"});
   steps[1].bottom_boundary_condition_ = Pressure(BoundaryLocation::BOTTOM);
   steps[2].top_boundary_condition_ = Flow(BoundaryLocation::TOP, {"Purge In"});
+  steps[2].top_boundary_condition_->direction_ = BoundaryDirection::INLET;  // it draws from the tank
   steps[2].bottom_boundary_condition_ = Flow(BoundaryLocation::BOTTOM, {"Stream 1"});
   StreamAt(ud, 2, BoundaryLocation::TOP, 0).buffer_tank_.Activate("Feed", "Stream 1");
 

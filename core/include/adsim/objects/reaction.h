@@ -168,6 +168,8 @@ namespace adsim {
     friend class cereal::access;
     // Version 2 adds the viscous-flow switch (absent in version 1: true).
     // Version 3 adds the external film (absent: None).
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("Mode", mode_),
@@ -419,6 +421,8 @@ namespace adsim {
                                double particle_density, double effective_diffusivity, double* warm_start);
 
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const /*version*/);
   };
@@ -477,6 +481,8 @@ namespace adsim {
 
     friend class cereal::access;
     // Version 2 adds the reference capacities (absent in version 1: empty).
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("Reactions", reactions_),
@@ -492,6 +498,8 @@ namespace adsim {
     double nu = 0.0;
     Phase phase = Phase::Gas;
 
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const /*version*/) {
       ar(cereal::make_nvp("Component", component),
