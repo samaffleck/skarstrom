@@ -27,8 +27,8 @@ evacuation product are compared with the published values.
 References: R. Haghpanah, A. Majumder, R. Nilam, A. Rajendran, S. Farooq,
 I. A. Karimi, M. Amanullah, Ind. Eng. Chem. Res. 52 (2013) 4249-4265,
 doi:10.1021/ie302658y (isotherm: Krishnamurthy, Haghpanah, Rajendran, Farooq,
-APCChE 2012, as cited there as ref. 38); T. Glover, T. Papathanasiou, R. Pini,
-arXiv:2606.21523 (2026).
+APCChE 2012, as cited there as ref. 38); A. Glover, M. M. Papathanasiou,
+R. Pini, arXiv:2606.21523 (2026).
 """
 
 from __future__ import annotations
