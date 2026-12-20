@@ -134,7 +134,10 @@ bool RemoveComponentFromDeck(UserData& data, const std::string& name, std::strin
   ReconcileMoleFractions(data, name, false);
   data.fluid.adsorbed_heat_capacity_.erase(name);
   data.fluid.gas_heat_capacity_.erase(name);
-  data.kpi_config.reaction.RemoveComponent(name);
+  // The KPI entry of the component and its place in the reaction KPIs go: the
+  // deck file keys both by component name, and a load refuses a name that is
+  // not in fluid.components.
+  SyncKpiConfigToComponents(data);
   return true;
 }
 
@@ -280,6 +283,9 @@ void SeedLayerComposition(UserData& data, MixedAdsorbentLayer& layer) {
   AdsorbentID lowest = dir.begin()->first;
   for (const auto& [id, a] : dir) lowest = std::min(lowest, id);
   layer.AddAdsorbent(lowest, 1.0);
+  // A solid in a layer has an isotherm, a rate model and a heat of adsorption
+  // for each component (a load fills them the same way).
+  data.adsorbent_directory.Get(lowest).adsorption_source_.Initialise(data.fluid);
 }
 
 namespace {
@@ -326,12 +332,16 @@ bool AddSolidToLayer(UserData& data, MixedAdsorbentLayer& layer, AdsorbentID id,
     return false;
   }
   if (layer.composition_.count(id)) return SetLayerMassFraction(data, layer, id, mass_fraction, err);
+  if (!layer.composition_.empty()) {
+    if (RefuseFormulaBlend(layer, err)) return false;
+    if (!ValidFraction(mass_fraction, false, err)) return false;
+  }
+  // As SeedLayerComposition: the solid gets its per-component models.
+  data.adsorbent_directory.Get(id).adsorption_source_.Initialise(data.fluid);
   if (layer.composition_.empty()) {
     layer.composition_[id] = 1.0;
     return true;
   }
-  if (RefuseFormulaBlend(layer, err)) return false;
-  if (!ValidFraction(mass_fraction, false, err)) return false;
   layer.composition_[id] = mass_fraction;
   RescaleOthers(layer, id, 1.0 - mass_fraction);
   return true;
@@ -859,6 +869,9 @@ bool MoveStep(UserData& data, size_t step_id, int offset, std::string& err) {
     return false;
   }
   data.SwapSteps(static_cast<size_t>(index), static_cast<size_t>(to));
+  // Connection pair ids follow the order of first appearance (the order a
+  // load gives them), so a save after the move loads to the same deck.
+  RelinkConnections(data, true);
   return true;
 }
 
