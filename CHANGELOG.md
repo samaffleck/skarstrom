@@ -8,6 +8,13 @@ root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+## [0.26.1] — 2026-12-21
+
+### Fixed — a save after a structural edit loads again
+- Removing a component (`RemoveComponentFromDeck`, `sim.remove_component`) now also removes its entry from the KPI configuration. Before, the version 2 save wrote `kpi.components.<removed component>` and the load refused the file ("'Nitrogen' is not a component of this deck").
+- Moving a step (`MoveStep`, `sim.edit.move_step`) now renumbers the connection pair IDs in order of first appearance, as a load does. Before, a save after the move reloaded to a deck that saved to other bytes (the connections in another order).
+- An adsorbent that a cascade puts into a layer (`SeedLayerComposition` after `RemoveAdsorbentFromDeck`, and `AddSolidToLayer`) now gets default physics for each component that it has none for, as on a load. Before, an adsorbent with no isotherms saved with empty maps and reloaded with defaults, so the reloaded deck saved to other bytes.
+
 ## [0.26.0] — 2026-12-20
 
 ### Changed — every save writes deck file format version 2
