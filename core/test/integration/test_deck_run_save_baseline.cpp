@@ -12,7 +12,8 @@
 // saved decks alone must give the same bytes.
 //
 // For each deck:
-//   1. load -> version 1 archive gives the bytes of the file, for every deck
+//   1. the version 1 reader -> version 1 archive (without the fix-ups that
+//      LoadDeck then makes) gives the bytes of the file, for every deck
 //      whose baseline says "load_save_is_file": true. The example decks are
 //      version 1 files, written by the test suite's version 1 writer
 //      (fixtures/atomic_write.h). A deck written by no test can be in an older
@@ -100,6 +101,16 @@ std::string Snapshot(UserData& data) {
     ar(data);
   }
   return oss.str();
+}
+
+// Reads a version 1 archive (root "value0") as it is, without the fix-ups
+// LoadDeck then makes.
+void ReadArchive(UserData& data, const std::string& text) {
+  LoadUserDataTransactional(data, [&](UserData& fresh) {
+    std::istringstream in(text);
+    cereal::JSONInputArchive ar(in);
+    ar(fresh);
+  });
 }
 
 std::uint64_t Fnv1a64(const std::string& s) {
@@ -263,9 +274,10 @@ TEST_P(RunSaveBaseline, RunThenSaveGivesTheBaselineBytes) {
   // 1. load -> save gives the file (or, for a deck in an older schema, not).
   bool load_save_is_file = false;
   {
-    Simulation sim;
-    ASSERT_NO_THROW(sim.Load(path.string()));
-    const std::string saved = Snapshot(sim.Data());
+    UserData archive;
+    ASSERT_NO_THROW(ReadArchive(archive, file_text));
+    archive.EvaluateAllExpressions();
+    const std::string saved = Snapshot(archive);
     load_save_is_file = saved == file_text;
     if (!write) {
       if (stored.load_save_is_file)
@@ -296,16 +308,13 @@ TEST_P(RunSaveBaseline, RunThenSaveGivesTheBaselineBytes) {
   EXPECT_EQ(FirstDifference(after, before), "") << "a run changes what a save writes";
   {
     // The save reads back to the deck that was saved: the version 1 file,
-    // loaded and shortened, with the fix-ups a version 2 load applies
-    // (ApplyDeckFixUps adds the heat capacities some decks leave out). Equal
-    // version 2 texts mean equal registry values and texts.
+    // loaded and shortened. Equal version 2 texts mean equal registry values
+    // and texts.
     UserData reread;
     ASSERT_NO_THROW(LoadDeck(reread, after));
     Simulation ref;
     ref.Load(path.string());
     Shorten(ref.Data());
-    ApplyDeckFixUps(ref.Data());
-    ref.Data().EvaluateAllExpressions();
     const std::string reread_text = SaveDeck(reread);
     EXPECT_EQ(FirstDifference(reread_text, ref.SaveText()), "") << "the save does not read back to the deck";
     // A second load and save changes nothing.
