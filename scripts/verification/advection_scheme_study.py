@@ -17,7 +17,8 @@ deck's own cells). On each grid it does three things:
 
 `sweep` runs `run` for the default decks and both schemes, one process per
 deck and scheme. `breakthrough` compares the outlet curves of the one-cycle
-decks, which have no KPIs at CSS. `report` reads the JSON files and writes Markdown tables:
+decks, which have no KPIs at CSS. `report` reads the JSON files and writes
+Markdown tables:
 
     p     = log2((f2 - f1) / (f4 - f2))       three finest grids, factor 1, 2, 4
     f*    = f4 + (f4 - f2) / (2^p - 1)        Richardson extrapolation
@@ -39,6 +40,7 @@ Needs the skarstrom package (pip install . from the repository root).
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import math
 import statistics
@@ -225,8 +227,9 @@ def analyse(rows: list, kpi: str) -> dict:
     rows = [r for r in rows if kpi in r.get("refined", {}).get("kpis", {}) and r["refined"]["status"] != "failed"]
     values = [r["refined"]["kpis"][kpi] for r in rows]
     order, limit = richardson(*values[-3:]) if len(values) >= 3 else (math.nan, math.nan)
-    return {"residual": max((r["refined"]["state_change"] for r in rows), default=math.nan), "rows": rows, "factors": [r["factor"] for r in rows], "values": values, "order": order, "limit": limit,
-            "errors": [abs(v - limit) for v in values]}
+    return {"rows": rows, "factors": [r["factor"] for r in rows], "values": values, "order": order, "limit": limit,
+            "errors": [abs(v - limit) for v in values],
+            "residual": max((r["refined"]["state_change"] for r in rows), default=math.nan)}
 
 
 def cost_ratio(a: dict, b: dict, target: float, power: int) -> float:
@@ -286,7 +289,7 @@ def cmd_report(args) -> int:
     for deck in (d for d in DECKS if len(data.get(d, {})) == 2):
         runs = [data[deck][s] for s in SCHEMES]
         names = sorted({k for r in runs for row in r for k in row.get("refined", {}).get("kpis", {})})
-        for kpi in names:
+        for kpi in (n for n in names if not args.kpi or n.split(".")[-1] in args.kpi):
             a, b = (analyse(r, kpi) for r in runs)
             if not (a["values"] and b["values"]) or 1 not in a["factors"] or 1 not in b["factors"]:
                 continue
@@ -299,12 +302,12 @@ def cmd_report(args) -> int:
                             f"| {num(cost_ratio(a, b, target, 0))} "
                             f"| {num(cost_ratio(a, b, target, 1))} "
                             f"| {num(max(a['residual'], b['residual']), '.0e')} |")
-        for ra, rb in zip(*runs):
+        for ra, rb in itertools.zip_longest(*runs, fillvalue={}):
             ca, cb, ya, yb = ra.get("cold", {}), rb.get("cold", {}), ra.get("cycle", {}), rb.get("cycle", {})
             pair = lambda x, y, k: f"{x.get(k, '–')} / {y.get(k, '–')}"
             over = [max(0.0, -y.get("y_min", 0.0), y.get("y_max_minus_1", 0.0)) for y in (ya, yb)]
             both = ya and yb
-            cost.append(f"| `{deck}` | {ra['cells']} | {pair(ca, cb, 'cycles')} | {pair(ca, cb, 'steps')} "
+            cost.append(f"| `{deck}` | {(ra or rb)['cells']} | {pair(ca, cb, 'cycles')} | {pair(ca, cb, 'steps')} "
                         f"| {pair(ya, yb, 'error_test_failures')} | {pair(ya, yb, 'convergence_failures')} "
                         f"| {pair(ya, yb, 'steps')} ({pct(yb['steps'], ya['steps']) if both else '–'} %) "
                         f"| {pct(yb['wall_s'], ya['wall_s']) if both else '–'} % | {num(over[0])} / {num(over[1])} |")
@@ -340,6 +343,7 @@ def main(argv=None) -> int:
     p.add_argument("--decks", nargs="+")
     p.set_defaults(func=cmd_breakthrough)
     p = sub.add_parser("report", help="Markdown tables of the result files")
+    p.add_argument("--kpi", nargs="+", help="only these KPIs, for example recovery")
     p.set_defaults(func=cmd_report)
     for p in sub.choices.values():
         p.add_argument("--out", default="advection_scheme_study")
