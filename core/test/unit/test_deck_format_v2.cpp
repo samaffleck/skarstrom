@@ -16,7 +16,7 @@
 // others, and each registry entry is set back from the document at the place
 // the writer gave it. The registry must then read the same as the original.
 //
-// The committed docs/schema/deck-v2.json must equal DeckFileSchema(); run the
+// The committed docs/schema/deck-v3.json must equal DeckFileSchema(); run the
 // tests with ADSIM_UPDATE_DECK_SCHEMA=1 to rewrite it.
 
 #include <algorithm>
@@ -53,7 +53,7 @@ namespace rj = CEREAL_RAPIDJSON_NAMESPACE;
 namespace fs = std::filesystem;
 
 const fs::path kExamples = fs::current_path() / ".." / "examples" / "decks";
-const fs::path kCommittedSchema = fs::current_path() / ".." / "docs" / "schema" / "deck-v2.json";
+const fs::path kCommittedSchema = fs::current_path() / ".." / "docs" / "schema" / "deck-v3.json";
 
 std::string ReadText(const fs::path& p) {
   std::ifstream in(p, std::ios::binary);
@@ -195,7 +195,7 @@ protected:
     ASSERT_FALSE(doc.HasParseError()) << "not JSON";
     EXPECT_EQ(Validate(doc), "");
     EXPECT_STREQ(doc["format"].GetString(), kDeckFormatName);
-    EXPECT_EQ(doc["format_version"].GetInt(), kDeckFormatVersion2);
+    EXPECT_EQ(doc["format_version"].GetInt(), kDeckFormatVersion);
 
     // Every registry entry once: written or unset (NaN).
     ParameterRegistry reg(d);
@@ -705,7 +705,7 @@ TEST(DeckFormatV2Schema, CommittedCopyIsCurrent) {
   size_t line = 1, at = 0;
   while (at < committed.size() && at < schema.size() && committed[at] == schema[at]) line += committed[at++] == '\n';
   EXPECT_TRUE(committed == schema)
-      << "docs/schema/deck-v2.json differs from DeckFileSchema() from line " << line
+      << "docs/schema/deck-v3.json differs from DeckFileSchema() from line " << line
       << "; run this test with ADSIM_UPDATE_DECK_SCHEMA=1 from core/ to rewrite it, and commit it";
 }
 

@@ -427,12 +427,12 @@ namespace adsim::deck_v2 {
         root_.type = Node::Type::Object;
         Cursor root{&root_, "", "Deck", "", Shape::Object};
         if (collector_) collector_->Object("Deck", Shape::Object, "");
-        Struct(root, "$schema", Node::Make(Node::Type::String, kDeckFormatV2SchemaUrl),
+        Struct(root, "$schema", Node::Make(Node::Type::String, kDeckFormatSchemaUrl),
                {LeafSchema::Type::String, {}, "URL of the JSON Schema of this format version."});
         Struct(root, "format", Node::Make(Node::Type::String, kDeckFormatName),
                {LeafSchema::Type::Const, {kDeckFormatName}, "Identifies a Skarstrom deck file."});
-        Struct(root, "format_version", Node::Make(Node::Type::Integer, std::to_string(kDeckFormatVersion2)),
-               {LeafSchema::Type::Const, {std::to_string(kDeckFormatVersion2)}, "Format version of this file."});
+        Struct(root, "format_version", Node::Make(Node::Type::Integer, std::to_string(kDeckFormatVersion)),
+               {LeafSchema::Type::Const, {std::to_string(kDeckFormatVersion)}, "Format version of this file."});
         for (const Section& s : Sections()) {
           const std::string key = s.key;
           Cursor c = s.array ? Array(root, key, s.def) : Object(root, key, s.def);

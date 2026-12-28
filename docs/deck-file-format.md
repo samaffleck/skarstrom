@@ -1,8 +1,15 @@
 # Deck File Format
 
 !!! note "Changed in 0.25"
-    Every save writes version 2. Version 1 is import only: the engine reads it and writes it no
-    more.
+    Every save writes the plain JSON layout below. Version 1 is import only: the engine reads it
+    and writes it no more.
+
+!!! note "Changed in 0.27"
+    Every save writes version 3. It has the layout of version 2. Only the default of a left-out
+    `settings.advection_scheme` differs: `weno_scaled` in version 3, `weno` in version 2.
+
+On this page, *version 2* is also the name of the layout that versions 2 and 3 share, as in
+`adsim::SaveDeckV2` and `adsim::ReadDeckFileV2`.
 
 A deck file is the JSON text of one simulation: components, adsorbents, the column and its layers,
 the cycle, solver settings, the KPI configuration, user variables, measured data and the optional
@@ -10,7 +17,8 @@ cost, emission, lifetime and sensitivity sections.
 
 | Version | Written by | Read by |
 |---|---|---|
-| 2 | every save of 0.25 and later (below) | 0.24 and later |
+| 3 | every save of 0.27 and later (below) | 0.27 and later |
+| 2 | every save of 0.25 and 0.26 | 0.24 and later (from 0.27 through a [migration](#format-versions-and-migrations)) |
 | 1 | engines before 0.25 | every engine (import only from 0.25) |
 
 ## Saving a deck
@@ -19,11 +27,11 @@ cost, emission, lifetime and sensitivity sections.
     `adsim::SaveDeck` (`adsim/objects/deck_io.h`). `adsim::SaveDeckV2` is its former name and stays
     as an alias.
 
-Every save writes version 2 (`adsim::SaveDeck`):
+Every save writes the current version, 3 (`adsim::SaveDeck`):
 
 | Entry point | Writes |
 |---|---|
-| `adsim::SaveDeck(data)` | the version 2 text |
+| `adsim::SaveDeck(data)` | the version 3 text |
 | `adsim::SaveToString(data, out)` | the same text into `out` |
 | `adsim::SaveToJson(data, path)` | the same text to a file; throws `std::runtime_error` when the file cannot be written |
 | `Simulation::SaveText()`, `Simulation::ToJson()` | the same text |
@@ -39,10 +47,12 @@ Every save writes version 2 (`adsim::SaveDeck`):
   deck only. The run's results (KPIs, logs, endpoint cycle summaries) stay in the `Simulation` and
   are not saved. (A version 1 save after a run wrote the run's copy of the deck, with its endpoint
   summaries, resolved step times and the run's fix-ups.)
-- **A load and a save give the file back** for a version 2 file in the engine's own layout. A file
+- **A load and a save give the file back** for a version 3 file in the engine's own layout. A version
+  2 file comes back as version 3. A file
   that a person wrote can come back in another form: keys in the writer's order, plain numbers in
   their shortest form, values that the load added (`ApplyDeckFixUps`, below).
-- An older engine (before 0.24) cannot read a version 2 file.
+- An older engine cannot read a file of a newer version: an engine before 0.24 refuses version 2, and
+  an engine before 0.27 refuses version 3.
 
 ## Version 1: the cereal archive (import only)
 
@@ -70,13 +80,14 @@ file and `simulation` for a string save.
 
 Version 2 is a plain JSON document whose keys are the names of the
 [parameter registry](parameterisation.md), the same paths `sim.parameters()`, `sim["..."]` and the
-CLI's `--set` use. Its JSON Schema (draft 4) is `docs/schema/deck-v2.json` in the repository,
+CLI's `--set` use. Its JSON Schema (draft 4) is `docs/schema/deck-v3.json` in the repository,
 published with the documentation at
-[`schema/deck-v2.json`](schema/deck-v2.json); `adsim::DeckFileSchema()` emits it.
+[`schema/deck-v3.json`](schema/deck-v3.json); `adsim::DeckFileSchema()` emits it. The schema of
+version 2 files stays at [`schema/deck-v2.json`](schema/deck-v2.json) and does not change.
 
 ### Rules
 
-- The root has `"format": "skarstrom-deck"` and `"format_version": 2`, and names the schema in
+- The root has `"format": "skarstrom-deck"` and `"format_version": 3`, and names the schema in
   `$schema` so an editor can validate and complete a hand-written deck.
 - Every registry entry is written once. Its family chooses the section and the rest of its path the
   key inside it:
@@ -120,13 +131,13 @@ published with the documentation at
 
 ### Example
 
-The start of `Perez2019_D1` as version 2:
+The start of `Perez2019_D1` as version 3:
 
 ```json
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v2.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v3.json",
   "format": "skarstrom-deck",
-  "format_version": 2,
+  "format_version": 3,
   "info": {"title": "Perez 2019 - Configuration D1", "...": "..."},
   "fluid": {
     "components": ["CarbonDioxide", "Nitrogen"],
@@ -216,7 +227,7 @@ are not used: the text decides.
 
 | The JSON text | Read as |
 |---|---|
-| An object with `"format": "skarstrom-deck"` and `"format_version"` N, 2 ≤ N ≤ `kDeckFormatVersion` | Version 2: migrated from N to the current version, then read (below) |
+| An object with `"format": "skarstrom-deck"` and `"format_version"` N, 2 ≤ N ≤ `kDeckFormatVersion` | Version 2 or later: migrated from N to the current version, then read (below) |
 | The same with N > `kDeckFormatVersion` | Refused: `this deck was saved by a newer Skarstrom (format N); this engine reads formats up to M` |
 | An object with exactly one key, `value0` or `simulation`, and no `format` | Version 1: the cereal archive, read as before |
 | Anything else (empty, not JSON, another object) | Refused: `not a Skarstrom deck: ...` |
@@ -269,7 +280,8 @@ to its own bytes. The fix-ups are:
   copy of the deck.
 - Evaluate the expressions.
 
-A value that the document leaves out keeps the builder's default. A key with no place is never
+A value that the document leaves out keeps the builder's default. A change of such a default is
+therefore a new format version, whose migration writes the old default into an older document. A key with no place is never
 ignored: a misspelt key would otherwise drop a value without a message.
 
 ### Errors
@@ -298,7 +310,12 @@ at fault, and the message starts with `deck file <pointer>:`.
 - Each increase adds one migration to `adsim::DeckMigrations()`
   (`adsim/objects/deck_format_v2.h`): entry i upgrades a parsed document of format i + 2 to i + 3
   in place and adds a note to the report. Thus `kDeckFormatVersion` is
-  `2 + DeckMigrations().size()`. The list is empty while version 2 is current.
+  `2 + DeckMigrations().size()`. The migrations are:
+
+    | From | To | Change of the document |
+    |---|---|---|
+    | 2 | 3 | *New in 0.27.* A left-out `settings.advection_scheme` becomes `weno`, the default of version 2, with a note in the report. A stored scheme does not change. |
+
 - `LoadDeck` applies the migrations in order, then reads the result with the reader of the current
   version. Only the current reader exists.
 - A migration that does nothing (an additive change whose default gives the old behaviour) still
@@ -319,8 +336,8 @@ at fault, and the message starts with `deck file <pointer>:`.
 
 adsim::UserData deck;
 adsim::DeckLoadReport report;
-adsim::LoadDeck(deck, text, &report);               // version 1 or 2
-std::string v2 = adsim::SaveDeck(deck);             // the version 2 document (every save writes it)
+adsim::LoadDeck(deck, text, &report);               // version 1, 2 or 3
+std::string v2 = adsim::SaveDeck(deck);             // the version 3 document (every save writes it)
 adsim::LoadDeck(deck, v2);                          // reads it back
 std::string schema = adsim::DeckFileSchema();       // its JSON Schema
 ```

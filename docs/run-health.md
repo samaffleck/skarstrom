@@ -76,7 +76,7 @@ The rules:
 
 The measure is the largest $|\sum_i y_i - 1|$ over the logged times of the cycle and the cells of the column (packed and void cells). The solver solves each component balance for its own mole fraction, so nothing forces the sum to 1. The sum moves away from 1 when a convective scheme or a source does not conserve the gas composition. A past advection defect let the sum get to approximately 3 while the run still reported `completed`.
 
-Suspects: the advection scheme (`settings.advection_scheme`), the grid, the step and the outlet with the largest error. What to do: run again with `upwind` (or `weno`) and with more cells, and compare. If the sum changes with them, the error is numerical. If it does not change, the error is in the model.
+Suspects: the advection scheme (`settings.advection_scheme`), the grid, the step and the outlet with the largest error. What to do: run again with `upwind` (or `weno_scaled`) and with more cells, and compare. If the sum changes with them, the error is numerical. If it does not change, the error is in the model.
 
 ### `MASS_BALANCE_STUCK`
 

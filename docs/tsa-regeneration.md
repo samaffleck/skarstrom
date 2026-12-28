@@ -44,7 +44,7 @@ The library entry gives the fit range of the isotherm as 298–348 K and 0–1 b
 **Column.**
 
 - *Geometry.* A cylinder of 0.032 m diameter. Ambient temperature 298 K. One layer, *13X*:
-    - Length 0.30 m, 30 cells. With the default WENO advection, the recovery is grid-converged at approximately 20 cells.
+    - Length 0.30 m, 30 cells. With the default advection scheme (`weno_scaled`), the recovery is grid-converged at approximately 20 cells.
     - Bed void fraction 0.41, particle diameter 1.5 mm.
     - Momentum model *Ergun* (`layer[1].momentum_model` = `ergun`), the default for a new layer. The Perez2019 decks use *Darcy (Kozeny–Carman)*. See [What to try next](#5-what-to-try-next).
 - *Energy balance.* Non-isothermal, local thermal equilibrium, adsorbed-phase heat capacity 30.7 J mol⁻¹ K⁻¹. The layer has the same values as the Perez2019 decks:
