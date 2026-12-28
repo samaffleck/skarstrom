@@ -116,6 +116,9 @@ set(ADSIM_SLOW_TESTS
     # wall film and the hold-up both on.
     "HumidDacTvsaHoldup.ReachesCssWithTheWaterBalanceClosed"
     "HumidDacTvsaHoldup.FilmAndHoldupTogetherCloseTheWaterBalance"
+    # A lower step-growth threshold (IDASettings::step_growth_threshold_): fewer
+    # steps, the same result (four runs of five cycles, a check of an opt-in).
+    "StepGrowthThreshold.*"
     # CSS behaviour on a slow (rate 0.97) cycle: needs 100+ cycles.
     "CSSConvergence.SlowCycleFollowsTheGeometricModel"
     "CSSConvergence.AitkenAccelerationReachesTheSameKpis"

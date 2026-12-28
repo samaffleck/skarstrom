@@ -148,7 +148,7 @@ After the discretisation, the model is a differential-algebraic system $F(t, \ma
 | face velocities, ghost-cell values | algebraic |
 | solid temperature in LTNE, the other temperatures, mole fractions, loadings, condensate | differential |
 
-With `IDASettings::suppress_alg_` (on by default), IDA leaves the algebraic unknowns out of its local error test. Thus the jumps of the ghost cells and of the face velocities at a step switch do not fail the error test. `derived_concentration_`, `alias_lte_solid_temperature_`, `pressure_differential_` and `suppress_alg_` are transient C++ switches. A deck does not store them.
+With `IDASettings::suppress_alg_` (on by default), IDA leaves the algebraic unknowns out of its local error test. Thus the jumps of the ghost cells and of the face velocities at a step switch do not fail the error test. `derived_concentration_`, `alias_lte_solid_temperature_`, `pressure_differential_`, `suppress_alg_` and `step_growth_threshold_` (see [The start of a cycle step](#the-start-of-a-cycle-step)) are transient C++ switches. A deck does not store them.
 
 ### Real gas: pressure-explicit residual and face roots
 
@@ -191,6 +191,65 @@ The cell quantities of the real gas ($P^{EOS}$, $T\beta$, $c_p^R$, $h^R$, $\bar 
 - In the other cases, it continues from IDA's reduced step with a new failure budget.
 
 The log gives each retry. After the fourth retry, the run fails with the IDA error and the unknown with the largest local error. The run-health check STEP_RETRIES counts the rejected attempts of each cycle ([Run Health](run-health.md)).
+
+#### The start of a cycle step
+
+A large part of the integrator steps of a cycle falls in the first second after a step switch. This section tells why, and which settings change it. Nothing here changes a default.
+
+**Method.** `core/bench/bench_step_start.cpp` made the measurements. It runs a deck to CSS, then runs two more cycles from that state for each variant and reports the second one. With `--trace DIR` it writes one row for each attempted IDA step: the time, the step size, the BDF order, the result, and the unknown and the cell with the largest entry of the error test. The errors are differences from a run at a relative tolerance of 10⁻⁸. The wall times are medians of five runs of one cycle on a shared 4-core machine; they have a noise of 5–10 %, and the counters are exact.
+
+| Deck | Steps per cycle | in the first 1 ms / 1 s of all cycle steps | Pressurisation, first 1 s | Error-test / Newton failures |
+|---|---|---|---|---|
+| `Haghpanah2013_Fig5Benchmark` | 1,793 | 149 / 900 | 556 | 25 / 20 |
+| `Nguyen2023_Exp_I` | 2,764 | 165 / 714 | 410 | 21 / 20 |
+| `Perez2019_A` | 3,182 | 165 / 1,560 | 1,120 | 186 / 19 |
+| `Perez2019_D1` (connected steps) | 1,592 | 176 / 744 | 229 | 28 / 19 |
+| `Illustrative_TSA_13X` | 2,090 | 154 / 407 | 172 | 43 / 26 |
+
+**What limits the start.** The start has two phases:
+
+- *The first millisecond.* The step grows from 10⁻¹⁰ s. The pressure limits it, first at the end that opens. IDA doubles the step 9 to 20 times without a break, then the error test takes over at about 5×10⁻⁸ to 10⁻⁴ s. This phase takes 25 to 56 steps in each cycle step, 5–11 % of the steps of a cycle. It has a larger share of the linear-solver setups, because a new step size needs a new iteration matrix: an `init_step` of 0 saves 9–34 % of the setups.
+- *From 1 ms to 1 s.* In pressurisation, a mole fraction limits 84–96 % of the steps, in a cell that moves along the bed with the gas front. The BDF order is mostly 3 to 5.
+
+The measurements separate the possible causes:
+
+| Possible cause | Test | Result |
+|---|---|---|
+| Fast physics | cells × 2 and × 4; relative tolerance 10⁻⁵ to 10⁻⁷ | Main cause of the front phase. The front goes through most of the bed in the first second, and the integrator must follow the front through each cell. The first second of pressurisation takes 556 / 744 / 1,004 steps on 10 / 20 / 40 cells (`Haghpanah2013_Fig5Benchmark`), 655 / 1,071 / 1,474 on 40 / 80 / 160 (`Perez2019_A`) and 375 / 400 / 455 on 40 / 80 / 160 (`Nguyen2023_Exp_I`), but 159 / 151 / 146 on 30 / 60 / 120 (`Illustrative_TSA_13X`, no dependence on the grid). These runs start from cycle 12, not from CSS. A tolerance 10 times tighter takes 1.3 to 1.8 times the steps |
+| IDA's step-growth rule | `step_growth_threshold_` | Large, in all phases. IDA keeps its step size until the error estimate permits a step twice as large. In the first second, 78–88 % of the pressurisation steps have the size of the step before, often with an error far below the limit. The rule costs 21–34 % of the steps of a cycle |
+| WENO weights | `settings.advection_scheme` = `weno_scaled` | Large on `Perez2019_A` only: error-test failures 186 → 21 and steps −37 %. The nitrogen mole fraction limits the steps there, and the error estimate jumps as the front enters each cell. The other decks change by −4 to −12 % |
+| The restart from 10⁻¹⁰ s | `settings.init_step`; the step size of the previous cycle | Small: +2 to −10 % of the steps |
+| Newton tolerance | `settings.nonlin_conv_coef` = 0.01 | The Newton error adds noise to the error estimate. A tighter tolerance saves 8–23 % of the steps, but the wall time changes by −7 to +10 % because of the additional iterations |
+| The smoothed upwind switch | $u_s$ = 10⁻⁴ and 10⁻³ m/s in place of 10⁻⁶ (local builds) | Not a cause: the steps per cycle change by −1 to +6 %, without a trend. A flow reversal at a face can still fail the error test: 3 of the 18 failures in the first second of pressurisation on `Haghpanah2013_Fig5Benchmark`, 6 of 91 on `Perez2019_A`, and 11 of 16 in the first second of evacuation on `Perez2019_D1` |
+
+**Remedies.** Steps and wall time of one cycle at CSS, relative to the plain run:
+
+| Variant | `Haghpanah2013_Fig5Benchmark` | `Nguyen2023_Exp_I` | `Perez2019_A` | `Perez2019_D1` | `Illustrative_TSA_13X` |
+|---|---|---|---|---|---|
+| `init_step` = 10⁻⁶ s | −6 / −9 % | −3 / −5 % | +1 / 0 % | −4 / −14 % | −7 / −17 % |
+| `init_step` = 0 (IDA's estimate) | −6 / −10 % | −3 / −12 % | 0 / +3 % | −5 / −12 % | −10 / −18 % |
+| 0.1 × the step size where the ramp of the same cycle step ended in the previous cycle | −5 / −8 % | −3 / −9 % | −1 / −3 % | −2 / −4 % | −9 / −16 % |
+| 10⁻⁶ × the step time | −6 / −10 % | +2 / −3 % | +1 / −1 % | −4 / −5 % | −4 / −11 % |
+| `step_growth_threshold_` = 1.5 | −21 / −9 % | −18 / −9 % | −17 / −3 % | −18 / −4 % | −26 / −19 % |
+| `step_growth_threshold_` = 1.2 | −25 / −11 % | −28 / −19 % | −21 / +5 % | −21 / −5 % | −34 / −26 % |
+| threshold 1.2 and `init_step` = 0 | −29 / −18 % | −30 / −25 % | −22 / 0 % | −27 / −11 % | −38 / −34 % |
+| `weno_scaled` | −11 / −10 % | −12 / −9 % | −37 / −36 % | −4 / +3 % | −7 / −12 % |
+| `weno_scaled` and threshold 1.2 | −33 / −14 % | −36 / −25 % | −57 / −45 % | −24 / +1 % | −34 / −26 % |
+
+- **Accuracy.** With the same scheme, the largest error of a differential unknown at the end of the cycle (relative to the largest value of its field; fields below 10⁻⁶ everywhere are not included) is 4×10⁻⁷ to 2×10⁻⁶ for the plain runs and 4×10⁻⁷ to 1×10⁻⁵ for the variants. All purities and recoveries are within 1.5×10⁻⁶ of the reference. `weno_scaled` is a different discretisation: its KPIs differ from WENO by 7×10⁻⁵ to 3×10⁻⁴, and by 1.1×10⁻³ on the 10 cells of `Haghpanah2013_Fig5Benchmark`.
+- **Error-test failures.** A lower threshold fails more error tests (`Perez2019_A`: 186 → 411 at 1.2), because it uses more of the permitted error. On that deck the failures use up the time that the fewer steps save.
+- **A deck with a pulse at a step start.** `Vysyaraju2024_PSA_exp1` replays a short blowdown pulse, which a large first step can miss. After 25 cycles from its initial state, an `init_step` of 0, 10⁻⁶ or 10⁻³ s changes its steps by −3 to +1 %, and the error stays at that of the plain run (about 10⁻⁵). The threshold of 1.2 takes 24 % fewer steps, but its error is 5×10⁻⁵ against 1×10⁻⁵ for the plain run.
+- **Not tested: a restart at a higher BDF order.** IDA has no public function for it. IDA raises the order at each of its first steps, so the low order is not what makes the ramp long.
+
+**Recommendation.** The step sizes of the previous cycle give no more than IDA's own estimate, and they need stored state. Do not add them. Two changes are worth a decision, and each one moves results within the errors above:
+
+1. A step-growth threshold between 1.2 and 1.5 as the default. It is the only remedy that saves steps on every deck, but on `Perez2019_A` it saves no time. Before the change, compare full runs to CSS on all the example decks, because the error can be larger (five times on `Vysyaraju2024_PSA_exp1`).
+2. `weno_scaled` for decks such as `Perez2019_A`, where the error-test failures are many. This is a change of the discretisation, so it needs a grid study.
+
+An `init_step` of 0 is a smaller gain that you can use now. `IDASettings::step_growth_threshold_` is a transient C++ switch (0 = IDA's default of 2). A deck does not store it.
+
+!!! note "New in 0.27"
+    `IDASettings::step_growth_threshold_` and the `bench_step_start` tool.
 
 ### The linear solver and the Jacobian
 

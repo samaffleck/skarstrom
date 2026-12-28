@@ -169,6 +169,14 @@ namespace adsim {
     // [(1 - dcj) / (1 + dcj), its inverse]; SUNDIALS' default is 0.25. < 0
     // leaves the default.
     double delta_cj_lsetup_ = -1.0;
+    // Step-growth threshold (IDASetEtaFixedStepBounds, eta_max_fx): after an
+    // accepted step IDA keeps the step size unless its error estimate allows
+    // one at least this many times larger (it never grows by more than 2).
+    // SUNDIALS' default is 2, so IDA holds a step until it can double it.
+    // A lower threshold (1.2-1.5) takes fewer steps and fails more error
+    // tests, at the same tolerances (docs/numerics.md, "The start of a cycle
+    // step"). 0 leaves the default; other values must be >= 1.
+    double step_growth_threshold_ = 0.0;
     // Tag the pressure as a differential variable (its residual carries dP/dt)
     // instead of algebraic: with suppress_alg_ it then stays in the error test
     // while the ghost cells and the face velocity leave it.
@@ -296,9 +304,11 @@ namespace adsim {
       rc = ida_accumulate(rc, IDASetSuppressAlg(ida_mem, SUNTRUE), "IDASetSuppressAlg");
     if (s.delta_cj_lsetup_ >= 0.0 && s.delta_cj_lsetup_ < 1.0)
       rc = ida_accumulate(rc, IDASetDeltaCjLSetup(ida_mem, s.delta_cj_lsetup_), "IDASetDeltaCjLSetup");
+    if (s.step_growth_threshold_ >= 1.0)
+      rc = ida_accumulate(rc, IDASetEtaFixedStepBounds(ida_mem, 1.0, s.step_growth_threshold_), "IDASetEtaFixedStepBounds");
 
-    // The step-size ratio bounds (IDASetEtaMax/EtaMin/EtaLow/...) are left at
-    // the SUNDIALS defaults. Note SUNDIALS does not reject out-of-range eta
+    // The other step-size ratio bounds (IDASetEtaMax/EtaMin/EtaLow/...) are left
+    // at the SUNDIALS defaults. Note SUNDIALS does not reject out-of-range eta
     // values: it silently substitutes its default and still returns
     // IDA_SUCCESS (ida_io.c), so a return-code check cannot catch a bad one.
     // A former IDASetEtaMax(0.9) (must be > 1) was replaced by 2 this way, and
