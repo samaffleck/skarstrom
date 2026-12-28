@@ -9,14 +9,15 @@ deck's own cells). On each grid it does three things:
    cycles, integrator counters, wall time. `--cold-max` skips it on the grids
    above a factor, or `--cold-cycles` when the coarser grid took more cycles.
 2. *Refinement.* From that state (or the CSS of the coarser grid, remapped)
-   to a state tolerance of 2e-7 with Anderson acceleration: the KPIs. The
+   to a state tolerance of 2e-7 with Newton-Krylov acceleration: the KPIs. The
    shipped tolerance of 2e-5 leaves a KPI error of up to about 1e-4 on a deck
    with a slow approach to CSS, which is as large as the scheme differences.
 3. *One cycle at CSS*, three times, without acceleration: counters, median
    wall time, and how far the mole fractions leave [0, 1].
 
 `sweep` runs `run` for the default decks and both schemes, one process per
-deck and scheme. `report` reads the JSON files and writes Markdown tables:
+deck and scheme. `breakthrough` compares the outlet curves of the one-cycle
+decks, which have no KPIs at CSS. `report` reads the JSON files and writes Markdown tables:
 
     p     = log2((f2 - f1) / (f4 - f2))       three finest grids, factor 1, 2, 4
     f*    = f4 + (f4 - f2) / (2^p - 1)        Richardson extrapolation
@@ -47,6 +48,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import numpy as np
+
 import skarstrom as sk
 
 SCHEMES = ["weno", "weno_scaled"]
@@ -69,8 +72,8 @@ DECKS = {
     "Haghpanah2013_PL003": [0.5, 1, 2, 4],
     "Vysyaraju2024_PSA_exp1": [0.25, 0.5, 1, 2, 4],
     "Ward2024": [0.25, 0.5, 1, 2, 4],
-    "Ferre2026_NaYF": [0.25, 0.5, 1, 2, 4],
-    "Arora2021_LiLSX_PVSA": [0.25, 0.5, 1, 2, 4],
+    "Ferre2026_NaYF": [0.25, 0.5, 1, 2],  # the 4x grid needs more than 8 GB
+    "Arora2021_LiLSX_PVSA": [0.25, 0.5, 1, 2],
     "Fernandez2015_RFR_Dry": [0.5, 1, 2, 4],
     "Perez2019_F": [0.25, 0.5, 1, 2, 4],
 }
@@ -79,6 +82,9 @@ TRACK = {
     "Ferre2026_NaYF": {"CarbonDioxide": ([1, 5], [4]), "Methane": ([1, 5], [2])},
     "Vysyaraju2024_PSA_exp1": {"Helium": ([1, 2], [3])},
 }
+# Runs of one cycle: the error of the outlet curves against a grid 4 times as fine.
+BREAKTHROUGHS = ["Casas2012_Fig4_50_50_15bar_25C", "Illustrative_DAC_Breakthrough", "Illustrative_Humid_DAC_Breakthrough",
+                 "Nguyen2022_Fig4", "Nguyen2022_Fig4_100pct", "Ward2022_Q100ccm"]
 KPIS = ["purity", "recovery", "productivity_mass", "energy_consumption", "thermal_energy"]
 COUNTERS = ["steps", "error_test_failures", "convergence_failures"]
 
@@ -133,7 +139,7 @@ def run_level(deck, scheme, factor, start, cold, max_cycles, refine_cycles) -> t
         start = sim.final_state()
 
     sim = load(deck, scheme, factor)
-    sim.update({"css.method": 4, "css.state_tolerance": 2e-7, "settings.acceleration_method": "anderson"})
+    sim.update({"css.method": 4, "css.state_tolerance": 2e-7, "settings.acceleration_method": "newton_krylov"})
     result, wall = timed(lambda: sim.run(cycles=refine_cycles, initial_state=start))
     last = sim.css_history()[-1] if sim.css_history() else None
     row["refined"] = {**summary(result, wall), "cycles": len(sim.css_history()), "kpis": kpis(sim),
@@ -219,7 +225,7 @@ def analyse(rows: list, kpi: str) -> dict:
     rows = [r for r in rows if kpi in r.get("refined", {}).get("kpis", {}) and r["refined"]["status"] != "failed"]
     values = [r["refined"]["kpis"][kpi] for r in rows]
     order, limit = richardson(*values[-3:]) if len(values) >= 3 else (math.nan, math.nan)
-    return {"rows": rows, "factors": [r["factor"] for r in rows], "values": values, "order": order, "limit": limit,
+    return {"residual": max((r["refined"]["state_change"] for r in rows), default=math.nan), "rows": rows, "factors": [r["factor"] for r in rows], "values": values, "order": order, "limit": limit,
             "errors": [abs(v - limit) for v in values]}
 
 
@@ -230,6 +236,41 @@ def cost_ratio(a: dict, b: dict, target: float, power: int) -> float:
     return cb / ca
 
 
+def outlet_curves(deck: str, scheme: str, factor: float) -> tuple[dict, dict]:
+    """Top-end mole fraction of each component over the last cycle, and the run's counters."""
+    sim = load(deck, scheme, factor)
+    result = sim.run()
+    if not result.ok:
+        raise RuntimeError(f"{deck} {scheme} x{factor:g}: {result.message}")
+    curves = {}
+    for comp in sim.components:
+        s = sim.series("mole_fraction", comp, location="top", cycle=-1)
+        curves[comp] = (np.asarray(s.time), np.asarray(s.values))
+    return curves, result.stats
+
+
+def cmd_breakthrough(args) -> int:
+    print("Outlet mole fractions against the mean of the two schemes on 4 times the cells (" + " / ".join(SCHEMES) + ")\n")
+    print("| Deck | RMS error (worst component) | Rise above the reference maximum | Steps | Error-test failures |")
+    print("|---|---|---|---|---|")
+    for deck in args.decks or BREAKTHROUGHS:
+        fine = [outlet_curves(deck, s, 4)[0] for s in SCHEMES]
+        rms, over, steps, fails = [], [], [], []
+        for scheme in SCHEMES:
+            curves, stats = outlet_curves(deck, scheme, 1)
+            worst = rise = 0.0
+            for comp, (t, y) in curves.items():
+                grid = np.linspace(t[0], t[-1], 4000)
+                ref = np.mean([np.interp(grid, *f[comp]) for f in fine], axis=0)
+                worst = max(worst, float(np.sqrt(np.mean((np.interp(grid, t, y) - ref) ** 2))))
+                rise = max(rise, float(y.max() - max(f[comp][1].max() for f in fine)))
+            rms.append(worst), over.append(rise)
+            steps.append(stats["steps"]), fails.append(stats["error_test_failures"])
+        print(f"| `{deck}` | {rms[0]:.1e} / {rms[1]:.1e} | {over[0]:.0e} / {over[1]:.0e} | {steps[0]} / {steps[1]} "
+              f"| {fails[0]} / {fails[1]} |", flush=True)
+    return 0
+
+
 def cmd_report(args) -> int:
     num = lambda v, f=".2g": "–" if v is None or not math.isfinite(v) else format(v, f)
     pct = lambda new, old: num(100.0 * (new / old - 1.0) if old else math.nan, "+.0f")
@@ -238,7 +279,8 @@ def cmd_report(args) -> int:
         deck, scheme = path.stem.split("__")
         data.setdefault(deck, {})[scheme] = json.loads(path.read_text())
     accuracy = ["| Deck | KPI | Grid factor of the finest run | Order | Error at the deck's grid | Limits differ by "
-                "| Steps at equal error | Steps × cells at equal error |", "|---|---|---|---|---|---|---|---|"]
+                "| Steps at equal error | Steps × cells at equal error | Largest state change |",
+                "|---|---|---|---|---|---|---|---|---|"]
     cost = ["| Deck | Cells | Cycles to CSS | Steps to CSS | Error-test failures | Newton failures | Steps "
             "| Wall time | Largest overshoot |", "|---|---|---|---|---|---|---|---|---|"]
     for deck in (d for d in DECKS if len(data.get(d, {})) == 2):
@@ -255,7 +297,8 @@ def cmd_report(args) -> int:
                             f"| {num(a['order'])} / {num(b['order'])} | {num(ea / scale)} / {num(eb / scale)} "
                             f"| {num(abs(a['limit'] - b['limit']) / scale)} "
                             f"| {num(cost_ratio(a, b, target, 0))} "
-                            f"| {num(cost_ratio(a, b, target, 1))} |")
+                            f"| {num(cost_ratio(a, b, target, 1))} "
+                            f"| {num(max(a['residual'], b['residual']), '.0e')} |")
         for ra, rb in zip(*runs):
             ca, cb, ya, yb = ra.get("cold", {}), rb.get("cold", {}), ra.get("cycle", {}), rb.get("cycle", {})
             pair = lambda x, y, k: f"{x.get(k, '–')} / {y.get(k, '–')}"
@@ -284,7 +327,7 @@ def main(argv=None) -> int:
     p.add_argument("--cold-max", type=float, default=2, help="largest factor with a cold run")
     p.add_argument("--cold-cycles", type=int, default=150, help="no cold run after a grid that took more cycles")
     p.add_argument("--max-cycles", type=int, default=3000)
-    p.add_argument("--refine-cycles", type=int, default=60)
+    p.add_argument("--refine-cycles", type=int, default=400)
     p.set_defaults(func=cmd_run)
     p = sub.add_parser("sweep", help="the default decks, both schemes")
     p.add_argument("--decks", nargs="+")
@@ -293,6 +336,9 @@ def main(argv=None) -> int:
     p.add_argument("--timeout", type=float, default=7200, help="seconds for one deck and scheme")
     p.add_argument("--force", action="store_true", help="run again what has a result file")
     p.set_defaults(func=cmd_sweep)
+    p = sub.add_parser("breakthrough", help="outlet curves of the one-cycle decks, both schemes")
+    p.add_argument("--decks", nargs="+")
+    p.set_defaults(func=cmd_breakthrough)
     p = sub.add_parser("report", help="Markdown tables of the result files")
     p.set_defaults(func=cmd_report)
     for p in sub.choices.values():
