@@ -295,9 +295,10 @@ namespace adsim {
   // heat capacity (0) when it has none, and every adsorbent that a layer uses
   // drops the entries of components the fluid does not hold and gains an
   // inert isotherm, a linear driving force and a zero heat of adsorption for
-  // the components it lacks (AdsorptionSource::Initialise). Idempotent. A run
-  // makes them on its model's copy of the deck (Model::Compile); call this to
-  // make them on the document itself.
+  // the components it lacks (AdsorptionSource::Initialise). Idempotent. Every
+  // load of a deck makes them (LoadDeck, deck_io.h), and a run makes them on
+  // its model's copy of the deck (Model::Compile); call this to make them on a
+  // deck built or edited in code.
   void ApplyDeckFixUps(UserData& data);
 
   // IDA residual callback; `user_data` is the run's RunContext (solver/run_context.h,

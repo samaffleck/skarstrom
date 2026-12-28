@@ -24,13 +24,16 @@ def test_v2_deck_loads_from_a_file_and_from_text(example, tmp_path):
     want = values(sim)
     for other in (sk.Simulation(path), sk.Simulation.from_json(text), sk.Simulation(text)):
         got = values(other)
-        # The reader adds the values a run needs that the deck lacks (ApplyDeckFixUps).
+        # Both loads make the same fix-ups: the same parameters, the same values.
+        assert list(got) == list(want)
         for key, value in want.items():
-            assert key in got, key
             assert got[key] == value or (value != value and got[key] != got[key]), key
-        # A second save and load changes nothing.
-        again = other._sim.deck_file_v2()
-        assert sk.Simulation.from_json(again)._sim.deck_file_v2() == again
+
+
+@pytest.mark.parametrize("example", [pytest.param(e, id=e.name) for e in sk.examples.ALL])
+def test_the_first_save_of_an_imported_deck_reads_back_to_its_own_bytes(example):
+    text = example.load().to_json()
+    assert sk.Simulation.from_json(text).to_json() == text
 
 
 def test_bad_v2_deck_raises_with_its_place():
