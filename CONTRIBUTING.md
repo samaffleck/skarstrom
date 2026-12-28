@@ -92,18 +92,24 @@ negotiable:
   (`material_id`, a key of `materials`), and every material has exactly one
   `recommended` entry with a one-line `recommended_reason`. The recommended
   entry has the best data quality (each isotherm's `data_quality`:
-  `measured_tabulated` > `measured_fit` > `refit` > `secondary`), then the best
+  `measured_tabulated` > `measured_digitised` > `measured_fit` > `refit` >
+  `secondary`), then the best
   coverage of the material's usual components, then the widest range. A
   material gets a second entry only when it is a different product, form or
   data range a user can name: that entry's `variant`. Otherwise the better
   entry replaces the weaker one, whose key goes into the material's `aliases`
   so it keeps resolving. An entry's label is the material name, plus the
   variant in brackets; no author names.
-- **Reference values are printed numbers.** `reference_values.csv` in a paper
-  folder holds only numbers printed in the paper (tables, values stated in the
-  text), each with its table/figure/page. Anything derived is marked as such.
-  Never eyeball values off a plot; digitised curves go in `core/data/<paper>/`
-  and say so.
+- **Reference values are printed numbers where the paper prints them.**
+  `reference_values.csv` in a paper folder holds the numbers printed in the
+  paper (tables, values stated in the text), each with its table/figure/page.
+  Anything derived is marked as such. A value that the paper gives only in a
+  figure may be digitised with a tool calibrated on the axis ticks (never by
+  eye): its `source` names the figure and ends `(digitised)`, and its `note`
+  gives the tool, the axis calibration and the read uncertainty. Digitised
+  curves go in `core/data/<paper>/` and say so. The same applies to library
+  isotherm points (`source_points` of kind `digitised`, data quality
+  `measured_digitised`) when the source gives no table.
 - **Tolerances are regression bounds.** Set each from the measured error,
   rounded up modestly, with a comment giving the measured value. Never loosen a
   tolerance to hide a disagreement: document it in the paper's README.

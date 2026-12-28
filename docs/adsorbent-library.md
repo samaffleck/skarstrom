@@ -17,6 +17,7 @@ Legacy entries predate the curated library; their origin has not been verified a
 Each isotherm also records the **quality of its data**, best first:
 
 - **measured, data tabulated** — measured by the cited authors, and their tabulated data are stored with the entry;
+- **measured, data digitised from a figure** — measured by the cited authors, who give the data only as a figure; points digitised from that figure are stored with the entry;
 - **measured, fit only** — measured by the cited authors, who publish the fit but no table of the data;
 - **fitted to other authors' data** — the cited paper fitted data measured by another group (cited there);
 - **copied from an earlier paper** — the cited paper took the parameters from earlier work;
@@ -24,7 +25,7 @@ Each isotherm also records the **quality of its data**, best first:
 
 The recommended entry is the one with the best data quality, then the best coverage of the material's usual components, then the widest range. A legacy entry is never recommended while a sourced one exists.
 
-**Completeness:** 32 of 35 entries carry every required field (DOI, isotherm fit range, heat of adsorption, particle density, heat capacity, particle size, example decks; for a support solid DOI, density, heat capacity and thermal conductivity) as a sourced value or an explicit *not stated in source* note; the others are listed as incomplete below. **Tabulated source data:** 8 entries include equilibrium points tabulated in their source (tables, SI files or datasets — never digitised from plots), stored with the entry in `library.json`.
+**Completeness:** 32 of 35 entries carry every required field (DOI, isotherm fit range, heat of adsorption, particle density, heat capacity, particle size, example decks; for a support solid DOI, density, heat capacity and thermal conductivity) as a sourced value or an explicit *not stated in source* note; the others are listed as incomplete below. **Source data:** 8 entries include equilibrium points from their source, stored with the entry in `library.json`: tabulated (tables, SI files or datasets) or, where the source gives its measured data only as a figure, digitised from that figure (marked *digitised*, with the figure and the method).
 
 **Support solids** (family *support*; the library ships none at present) are the non-adsorbing walls and sheets of structured contactors. A support has no adsorbing component (every component uses the inert isotherm); mix it by mass with a sorbent in a structured layer's composition. Its density is the apparent density of the wall or sheet, with particle voidage 0 by convention, and it has no particle size; its required fields are density, heat capacity and thermal conductivity. Where the source tabulates a property against temperature, the table is listed under the entry; the engine uses the constant value at the reference temperature (300 K unless stated).
 
@@ -129,7 +130,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.0015 m | source | Table 1, particle radius 7.5e-4 m |
 | Thermal conductivity | 0.63 W/(m K) | repo deck/test | Not in source; value used by the Perez2019 decks |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** `Perez2019_A.json`, `Perez2019_B.json`, `Perez2019_C1.json`, `Perez2019_D1.json`, `Perez2019_E.json`, `Perez2019_F.json`
 
@@ -161,7 +162,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.0015 m | source | Table 2, particle radius 7.5e-4 m |
 | Thermal conductivity | 0.5 W/(m K) | repo deck/test | Not in source; value used by ferre\_2026.cpp |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** none. No bundled example deck uses this entry.
 
@@ -195,7 +196,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.0018 m | source | Table 1 |
 | Thermal conductivity | 0.15 W/(m K) | repo deck/test | Not in source; value used by the streb\_2021 decks |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** `Streb2021_A1.json`, `Streb2021_A3.json`
 
@@ -231,7 +232,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.00206 m | source | Table 1, average particle radius 1.03e-3 m (spheres of 1.6-2 mm, Section 2.1) |
 | Thermal conductivity | 0.15 W/(m K) | repo deck/test | Not in source; value used by the Vysyaraju2024 deck |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** `Vysyaraju2024_PSA_exp1.json`
 
@@ -263,7 +264,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.035 m | source | SI model-input table (value as printed) |
 | Thermal conductivity | 0.15 W/(m K) | repo deck/test | Not in source; value set by core/test/unit/test\_adsorbents.cpp |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** `Arora2021_LiLSX_PSA.json`, `Arora2021_LiLSX_PVSA.json`
 
@@ -294,7 +295,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.0015 m | source | Table 2, particle radius 7.5e-4 m |
 | Thermal conductivity | 0.5 W/(m K) | repo deck/test | Not in source; same value as the other Ferré entries (ferre\_2026.cpp) |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** none. No bundled example deck uses this entry.
 
@@ -332,7 +333,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.0015 m | source | Table 2, particle radius 7.5e-4 m |
 | Thermal conductivity | 0.5 W/(m K) | repo deck/test | Not in source; same value as the other Ferré entries (ferre\_2026.cpp) |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** none. No bundled example deck uses this entry.
 
@@ -364,7 +365,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.035 m | source | SI model-input table (value as printed) |
 | Thermal conductivity | 0.15 W/(m K) | repo deck/test | Not in source; value set by core/test/unit/test\_adsorbents.cpp |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** `Arora2021_LiLSX_PSA.json`, `Arora2021_LiLSX_PVSA.json`
 
@@ -401,7 +402,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.035 m | source | SI model-input table (value as printed) |
 | Thermal conductivity | 0.15 W/(m K) | repo deck/test | Not in source; value set by core/test/unit/test\_adsorbents.cpp |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** `Arora2021_LiLSX_PSA.json`, `Arora2021_LiLSX_PVSA.json`
 
@@ -484,7 +485,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.0015 m | source | Table 2, particle radius 7.5e-4 m |
 | Thermal conductivity | 0.5 W/(m K) | repo deck/test | Not in source; value used by ferre\_2026.cpp |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** `Ferre2026_NaYF.json`
 
@@ -516,7 +517,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.0015 m | source | Table 2, particle radius 7.5e-4 m |
 | Thermal conductivity | 0.5 W/(m K) | repo deck/test | Not in source; value used by ferre\_2026.cpp |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** none. No bundled example deck uses this entry.
 
@@ -697,7 +698,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.002 m | source | Table 1, pellet radius 1e-3 m |
 | Thermal conductivity | 0.15 W/(m K) | repo deck/test | Not in source; value set by core/test/unit/test\_adsorbents.cpp |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** none. No bundled example deck uses this entry (the Ward2024 deck lists an 'Activated Carbon' adsorbent but leaves it unconfigured).
 
@@ -729,7 +730,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.0015 m | source | Table 2, particle radius 7.5e-4 m |
 | Thermal conductivity | 0.5 W/(m K) | repo deck/test | Not in source; same value as the other Ferré entries (ferre\_2026.cpp) |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** none. No bundled example deck uses this entry.
 
@@ -761,7 +762,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.003 m | source | Table 1, particle radius 1.5e-3 m |
 | Thermal conductivity | 0.63 W/(m K) | source | Table 1, k\_s |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** `Ward2022_Q50ccm.json`, `Ward2022_Q100ccm.json`, `Ward2022_Q200ccm.json`
 
@@ -801,7 +802,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.004 m | source | ESM S.I. 3, particle radius 2e-3 m (silica gel) |
 | Thermal conductivity | 0.5 W/(m K) | engine default | Not in source; engine default |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** none. No bundled example deck uses this entry.
 
@@ -841,7 +842,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Thermal conductivity | 0.5 W/(m K) | engine default | Not stated in source (checked: Zhang 2021 Sections 2 and 4 and Supporting Information); engine default |
 | Particle diameter | — | not stated | Not stated in source (checked: Zhang 2021 Sections 2 and 4 and Supporting Information) |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** none. No bundled example deck uses this entry.
 
@@ -881,7 +882,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.002 m | source | Table 1, pellet radius 1e-3 m |
 | Thermal conductivity | 0.15 W/(m K) | repo deck/test | Not in source; value set by core/test/unit/test\_adsorbents.cpp |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** `Ward2024.json`
 
@@ -918,7 +919,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Thermal conductivity | 0.5 W/(m K) | engine default | Not stated in source (checked: Krishnamurthy 2020 Sections 2-10 and Tables 1-5); engine default |
 | Particle diameter | 0.0032 m | source | Section 2: 'The beads used had a diameter of 3.2 mm' |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** none. No bundled example deck uses this entry.
 
@@ -956,7 +957,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.001 m | source | Section 2: cylinders of 1 mm diameter, 1-3 mm long |
 | Thermal conductivity | 0.63 W/(m K) | repo deck/test | Not in source; value used by the Nguyen2023 decks |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** `Nguyen2023_Exp_I.json`, `Nguyen2023_Exp_II.json`, `Nguyen2023_Exp_III.json`, `Nguyen2023_Exp_IV.json`, `Nguyen2023_Exp_V.json`, `Nguyen2023_Exp_VI.json`, `Nguyen2023_Exp_VII.json`, `Nguyen2023_Exp_VIII.json`, `Nguyen2023_Exp_IX.json`, `Nguyen2023_Exp_X.json`
 
@@ -990,7 +991,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | — | repo deck/test | Not in the paper according to the repo fixture (the deck assumes 1.5 mm) |
 | Thermal conductivity | 0.63 W/(m K) | repo deck/test | Value used by the Nguyen\_2022 decks |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** `Nguyen2022_Fig4.json`, `Nguyen2022_Fig5.json`
 
@@ -1079,7 +1080,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.0015 m | source | Table 2, particle radius 7.5e-4 m |
 | Thermal conductivity | 0.5 W/(m K) | repo deck/test | Not in source; same value as the other Ferré entries (ferre\_2026.cpp) |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** none. No bundled example deck uses this entry.
 
@@ -1118,7 +1119,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.0015 m | source | Table 2, particle radius 7.5e-4 m |
 | Thermal conductivity | 0.5 W/(m K) | repo deck/test | Not in source; same value as the other Ferré entries (ferre\_2026.cpp) |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** none. No bundled example deck uses this entry.
 
@@ -1156,7 +1157,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.002491 m | derived | Equivalent-sphere diameter 6V/S of the Table 2 cylinder pellet (mean diameter 2.07 mm, mean length 4.20 mm) |
 | Thermal conductivity | 0.5 W/(m K) | engine default | Not stated in source (checked: Henrotin 2024 Sections 2.1-2.3 and 3.1, Tables 1-3, and the Supporting Information); engine default |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** `Henrotin2024_MIL160_Breakthrough.json`, `Henrotin2024_MIL160_Exp27.json`
 
@@ -1190,7 +1191,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.0015 m | source | Table 2, particle radius 7.5e-4 m |
 | Thermal conductivity | 0.5 W/(m K) | repo deck/test | Not in source; value used by ferre\_2026.cpp |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** none. No bundled example deck uses this entry.
 
@@ -1226,7 +1227,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | — | unknown | not recorded |
 | Thermal conductivity | 0.15 W/(m K) | unknown | unverified |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** none. No bundled example deck uses this entry.
 
@@ -1431,7 +1432,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Particle diameter | 0.0075 m | source | Table 1 |
 | Thermal conductivity | 0.5 W/(m K) | engine default | Not in source; engine default |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** none. No bundled example deck uses this entry.
 
@@ -1473,7 +1474,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Thermal conductivity | 0.5 W/(m K) | engine default | Not stated in source (checked: Grossmann 2025 Table 2, Sections 2.1-2.2 and Supporting Information; the sorbent is characterised in their ref 34); engine default |
 | Particle diameter | 0.003 m | source | Section 2.1.1: cylindrical Saint-Gobain SA6176 alumina pellets, 3 mm diameter and ~3 mm long |
 
-*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
 
 **Used by example decks:** none. No bundled example deck uses this entry.
 

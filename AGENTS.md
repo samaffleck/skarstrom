@@ -367,10 +367,16 @@ The pages under `docs/` are reference for agents. An agent reads them to run, bu
 - **Cite every adsorbent parameter.** A library entry must have a DOI and a table or figure reference for each value. If the source does not give a value, write `Not stated in source (checked: ...)`.
 - **One recommended entry per material.**
   - Each library entry belongs to a material (`materials` in `library.json`).
-  - Each material has exactly one `recommended` entry. Select it on data quality. The `data_quality` of each isotherm has this order: measured with tabulated data > measured, fit only > refit of the data of others > copied from an earlier paper.
+  - Each material has exactly one `recommended` entry. Select it on data quality. The `data_quality` of each isotherm has this order: measured with tabulated data > measured with data digitised from a figure > measured, fit only > refit of the data of others > copied from an earlier paper.
   - Add a second entry for a material only if it is a different product, form or data range that a user can name (its `variant`). If not, replace the weaker entry and put its key in the `aliases` of the material.
   - A label is the material name and the variant in brackets. Do not use author names.
-  - Paper reference values (`reference_values.csv`) must be numbers that the paper prints. Do not read values from a plot by eye. Do not commit PDFs or full-text extractions.
+  - Paper reference values (`reference_values.csv`) are numbers that the paper prints, if it prints them. If the paper gives a value only in a figure, you can digitise it.
+    - Use a digitising tool with a calibration on the axis ticks. Do not read values by eye.
+    - Write the figure and "(digitised)" in the `source` column, for example `Fig. 5a (digitised)`.
+    - In the `note` column, write the tool, the axis calibration and the read uncertainty.
+    - If the paper or its SI prints the number, use the printed number.
+  - Library isotherm data (`source_points`) can also be digitised from a figure of measured data, if the source gives no table. Use `kind: digitised` and `data_quality: measured_digitised`. The `ref` names the figure. The `note` gives the tool and the axis calibration.
+  - Do not commit PDFs or full-text extractions.
 - **Documentation code blocks run in CI.**
   - `python scripts/docs/run_doc_blocks.py` runs each ```` ```python ````, ```` ```bash ```` and ```` ```console ```` block in `docs/*.md` and `AGENTS.md` against the built package. CI runs it in the `Python wheel` job. Locally, run it after `pip install .`. Thus a doc cannot show a call that the engine does not accept.
   - The Python blocks of a page share one interpreter and one new temporary directory. They run in page order.

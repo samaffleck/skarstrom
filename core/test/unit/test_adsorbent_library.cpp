@@ -173,9 +173,10 @@ TEST(AdsorbentLibraryTest, EveryMaterialHasOneRecommendedEntryAndNamedVariants) 
 }
 
 // Each isotherm records the quality of its data; measured_tabulated goes with
-// the tabulated source data stored in the entry.
+// the tabulated source data stored in the entry, measured_digitised with
+// source data digitised from a figure.
 TEST(AdsorbentLibraryTest, EveryIsothermRecordsItsDataQuality) {
-  const std::set<std::string> levels{"measured_tabulated", "measured_fit", "refit", "secondary", "not_checked", "unknown"};
+  const std::set<std::string> levels{"measured_tabulated", "measured_digitised", "measured_fit", "refit", "secondary", "not_checked", "unknown"};
   for (const auto& e : Cat().lib.entries) {
     const auto& raw = Cat().RawEntry(e.key);
     ASSERT_TRUE(raw.HasMember("isotherms")) << e.key;
@@ -186,9 +187,9 @@ TEST(AdsorbentLibraryTest, EveryIsothermRecordsItsDataQuality) {
       EXPECT_TRUE(levels.count(dq)) << e.key << " " << comp << ": " << dq;
       EXPECT_EQ(dq == "unknown", e.IsLegacy()) << e.key << " " << comp;
       if (dq == "not_checked") EXPECT_TRUE(iso.HasMember("data_quality_note")) << e.key << " " << comp;
-      const bool measured_points = iso.HasMember("source_points") &&
-                                   std::string(iso["source_points"]["kind"].GetString()) == "measured";
-      EXPECT_EQ(dq == "measured_tabulated", measured_points) << e.key << " " << comp;
+      const std::string kind = iso.HasMember("source_points") ? iso["source_points"]["kind"].GetString() : "";
+      EXPECT_EQ(dq == "measured_tabulated", kind == "measured") << e.key << " " << comp;
+      EXPECT_EQ(dq == "measured_digitised", kind == "digitised") << e.key << " " << comp;
     }
   }
 }
@@ -434,7 +435,7 @@ TEST(AdsorbentLibraryTest, RequiredFieldsAreSourcedOrExplicitlyNotStated) {
   EXPECT_LE(incomplete, 4);
 }
 
-// Roadmap item 10, box 3: tabulated source points load, convert to SI and the
+// Roadmap item 10, box 3: source points (tabulated or digitised) load, convert to SI and the
 // engine isotherm evaluates to a finite goodness of fit at them.
 TEST(AdsorbentLibraryTest, SourcePointsLoadConvertAndGiveFiniteFitStatistics) {
   const auto& cat = Cat();
