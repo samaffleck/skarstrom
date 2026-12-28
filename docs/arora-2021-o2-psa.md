@@ -48,7 +48,7 @@ The same material is also in the curated [adsorbent library](adsorbent-library.m
 
 **Column.** A cylinder of 0.1 m diameter with one layer, *LiLSX Zeolite*:
 
-- The layer is 0.127 m long and has 160 cells with WENO advection (the default). The small net recovery needs a fine grid (see [Numerics](numerics.md#advection-schemes)).
+- The layer is 0.127 m long and has 160 cells with `weno_scaled` advection (the default). The small net recovery needs a fine grid (see [Numerics](numerics.md#advection-schemes)).
 - The bed void fraction is 0.35. It comes from the bulk density of 672.75 kg/m³ and the particle density of 1035 kg/m³ of the paper.
 - The particle diameter is 0.035 m, as the SI of the paper prints it.
 - The momentum model is *Darcy (Kozeny–Carman)*, because this deck is older than the Ergun option.

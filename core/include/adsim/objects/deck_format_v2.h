@@ -57,7 +57,8 @@ namespace adsim {
 
   inline constexpr int kDeckFormatVersion2 = 2;
   inline constexpr const char* kDeckFormatName = "skarstrom-deck";
-  inline constexpr const char* kDeckFormatV2SchemaUrl = "https://samaffleck.github.io/skarstrom/schema/deck-v2.json";
+  // The schema of the current format (kDeckFormatVersion), named in `$schema`.
+  inline constexpr const char* kDeckFormatSchemaUrl = "https://samaffleck.github.io/skarstrom/schema/deck-v3.json";
 
   // Where one registry entry is written in a version 2 document.
   struct DeckFilePlacement {
@@ -115,8 +116,10 @@ namespace adsim {
   // says in `report.notes` what changed that a user can see.
   using DeckMigration = void (*)(CEREAL_RAPIDJSON_NAMESPACE::Document& document, DeckLoadReport& report);
   // DeckMigrations()[i] upgrades format i + 2 to i + 3, so the current format
-  // is 2 + DeckMigrations().size() (kDeckFormatVersion). Empty while version 2
-  // is current. Every change of the schema increases the version and adds a
+  // is 2 + DeckMigrations().size() (kDeckFormatVersion):
+  //   2 -> 3: a left-out settings.advection_scheme becomes "weno", the default
+  //           of format 2 (format 3 defaults to "weno_scaled").
+  // Every change of the schema increases the version and adds a
   // migration, an additive one too (that migration does nothing), so a reader
   // can refuse every version above its own.
   const std::vector<DeckMigration>& DeckMigrations();

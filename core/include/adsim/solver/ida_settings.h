@@ -25,12 +25,12 @@
 
 namespace adsim {
 
-  // Convective face-reconstruction scheme for the species balance. WENO (the
-  // default) and van Leer are higher-order reconstructions of the interior
+  // Convective face-reconstruction scheme for the species balance. WENO
+  // and van Leer are higher-order reconstructions of the interior
   // face value; Upwind is first order (the default up to engine 0.4, and what a
   // deck saved before the setting existed runs with). Selecting a scheme changes only
   // how the face mole fraction is interpolated, not the conserved cell-centred
-  // state, so total species mass is unaffected. WENOScaled is WENO with an
+  // state, so total species mass is unaffected. WENOScaled (the default) is WENO with an
   // epsilon relative to the profile's scale (kWenoScaledRelativeEpsilon): it
   // keeps the dissipative linear weights on nearly flat profiles, for steep
   // reaction fronts where WENO and van Leer leave undamped ripples on the
@@ -86,9 +86,10 @@ namespace adsim {
     static constexpr double kDefaultTraceToleranceFactor = 1e-4;
 
     // Convective face-reconstruction scheme for the species balance. WENO
-    // reaches a grid-converged result on 4-10x fewer cells than Upwind
-    // (docs/numerics.md, "Advection schemes").
-    AdvectionScheme advection_scheme_ = AdvectionScheme::WENO;
+    // reaches a grid-converged result on 4-10x fewer cells than Upwind, and
+    // WENOScaled reaches the same limit with a smaller error in most KPIs and
+    // fewer steps (docs/numerics.md, "Advection schemes").
+    AdvectionScheme advection_scheme_ = AdvectionScheme::WENOScaled;
 
     // Bed-side pressure of every valve stream's flow law (see ValveBedPressure).
     ValveBedPressure valve_bed_pressure_ = ValveBedPressure::Face;
@@ -231,7 +232,7 @@ namespace adsim {
         ar(cereal::make_nvp("Advection_Scheme", advection_scheme_));
       } else if constexpr (Archive::is_loading::value) {
         // A deck saved before the setting existed (v < 2) was an upwind run:
-        // keep it one rather than move it to the newer WENO default.
+        // keep it one rather than move it to a newer default.
         advection_scheme_ = AdvectionScheme::Upwind;
       }
       if (version >= 3) {

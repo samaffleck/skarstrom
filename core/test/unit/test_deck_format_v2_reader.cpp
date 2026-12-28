@@ -155,7 +155,7 @@ void CheckRoundTrip(const std::string& name, const std::string& v1) {
   UserData read;
   DeckLoadReport report;
   ASSERT_NO_THROW(LoadDeck(read, text, &report));
-  EXPECT_EQ(report.source_format_version, 2);
+  EXPECT_EQ(report.source_format_version, kDeckFormatVersion);
   EXPECT_TRUE(report.notes.empty()) << report.notes.front();
 
   UserData ref;
@@ -493,7 +493,7 @@ TEST(DeckFormatV2Reader, DetectsTheFormat) {
   EXPECT_EQ(SaveV1(e), string_root);
   // Version 2.
   LoadDeck(e, Perez(), &report);
-  EXPECT_EQ(report.source_format_version, 2);
+  EXPECT_EQ(report.source_format_version, kDeckFormatVersion);
   // LoadDeckFlexible and LoadFromString read both.
   UserData f;
   LoadDeckFlexible(f, Perez());
@@ -642,6 +642,58 @@ TEST(DeckFormatV2Reader, ExpressionsReadBackAsTyped) {
 
 TEST(DeckFormatV2Reader, TheMigrationChainEndsAtTheCurrentFormat) {
   EXPECT_EQ(kDeckFormatVersion, kDeckFormatVersion2 + static_cast<int>(DeckMigrations().size()));
+}
+
+// The scheme of a deck text after a load, and the load's notes.
+AdvectionScheme SchemeOf(const std::string& text, std::vector<std::string>* notes = nullptr) {
+  UserData d;
+  DeckLoadReport report;
+  LoadDeck(d, text, &report);
+  if (notes) *notes = report.notes;
+  return d.settings.advection_scheme_;
+}
+
+// The default advection scheme is WENOScaled from format 3. A format 2
+// document that leaves the scheme out was a WENO run and stays one; a stored
+// scheme is never changed.
+TEST(DeckFormatV2Reader, ALeftOutAdvectionSchemeKeepsTheDefaultOfItsFormat) {
+  EXPECT_EQ(UserData{}.settings.advection_scheme_, AdvectionScheme::WENOScaled);
+  std::vector<std::string> notes;
+
+  // Format 3: the default of this engine, and nothing to report.
+  EXPECT_EQ(SchemeOf(Edit(Perez(), [](rj::Document& d) { d["settings"].RemoveMember("advection_scheme"); }), &notes),
+            AdvectionScheme::WENOScaled);
+  EXPECT_TRUE(notes.empty());
+
+  // Format 2, with the scheme or the whole section left out.
+  const std::string no_scheme = Edit(Perez(), [](rj::Document& d) {
+    d["format_version"].SetInt(2);
+    d["settings"].RemoveMember("advection_scheme");
+  });
+  const std::string no_settings = Edit(Perez(), [](rj::Document& d) {
+    d["format_version"].SetInt(2);
+    d.RemoveMember("settings");
+  });
+  for (const auto& text : {no_scheme, no_settings}) {
+    EXPECT_EQ(SchemeOf(text, &notes), AdvectionScheme::WENO);
+    ASSERT_EQ(notes.size(), 1u);
+    EXPECT_TRUE(Has(notes[0], "settings.advection_scheme")) << notes[0];
+    // The save is the current format and stores the scheme.
+    UserData d;
+    LoadDeck(d, text);
+    EXPECT_EQ(SchemeOf(SaveDeck(d), &notes), AdvectionScheme::WENO);
+    EXPECT_TRUE(notes.empty());
+  }
+
+  // Format 2 with a stored scheme.
+  EXPECT_EQ(SchemeOf(Edit(Perez(),
+                          [](rj::Document& d) {
+                            d["format_version"].SetInt(2);
+                            d["settings"]["advection_scheme"].SetString("upwind");
+                          }),
+                     &notes),
+            AdvectionScheme::Upwind);
+  EXPECT_TRUE(notes.empty());
 }
 
 // The registry of a deck, one line per entry: path, text and value.

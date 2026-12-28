@@ -46,7 +46,7 @@ The particle void fraction of the adsorbent is 0. The model of the paper holds g
 
 - 0.30 m long, 0.032 m diameter, with a 3.1 mm steel wall.
 - The wall ends have a fixed temperature of 298 K, the ambient temperature. This is the wall boundary condition of the paper. The paper does not give the ambient temperature. The thermocouples of the rig start near 25 °C.
-- The layer *13X* has 80 cells with WENO advection (the default). On this grid, the recovery is within 0.1 point of its grid-converged value (see [Numerics](numerics.md#advection-schemes)).
+- The layer *13X* has 80 cells with `weno_scaled` advection (the default). On this grid, the recovery is within 0.1 point of its grid-converged value (see [Numerics](numerics.md#advection-schemes)).
 - The bed void fraction is 0.41, the particle diameter is 1.5 mm, and the momentum model is *Darcy (Kozeny–Carman)*.
 - Dispersion uses the Ruthven correlation.
 - Heat transfer uses constant coefficients of 8.6 W m⁻² K⁻¹ (bed to wall) and 10 W m⁻² K⁻¹ (wall to ambient), with an axial thermal conductivity of 0.0903 W m⁻¹ K⁻¹.
