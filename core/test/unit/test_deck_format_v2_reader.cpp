@@ -9,9 +9,9 @@
 //
 // Round trip, on every example deck and every cycle template: load version 1,
 // write version 2, load it with LoadDeck. The deck read back must equal the
-// version 1 deck after ApplyDeckFixUps (which the version 2 reader applies):
-// the same registry entries with the same text and the same value, the same
-// structure (the deck view), the same bytes when written again, and, on a few
+// version 1 deck (both loads make the same fix-ups): the same registry
+// entries with the same text and the same value, the same structure (the
+// deck view), the same bytes when written again, and, on a few
 // short decks, bit-identical run results. Then every class of error gives its
 // message and the JSON pointer of the value at fault, and the migration
 // fixtures (test/deck_formats/vN) read as their committed expectations.
@@ -145,34 +145,21 @@ std::string ViewDifference(UserData& a, UserData& b) {
   return FirstDifference(x, y, "");
 }
 
-// The version 1 deck as the version 2 reader leaves it: with the fix-ups.
-void LoadReference(UserData& d, const std::string& v1) {
-  LoadDeck(d, v1);
-  EnsureIds(d);  // connection pair ids 1..N (a version 2 file has none)
-  // A user variable whose formula is a plain number reads back as that value:
-  // a version 2 file cannot tell the two apart.
-  for (auto& var : d.variable_registry.GetAll())
-    if (PlainNumber(var.value_expr)) var.value_expr.clear();
-  ApplyDeckFixUps(d);
-  d.EvaluateAllExpressions();
-}
-
 // Every check of the round trip of the version 1 deck text `v1`.
 void CheckRoundTrip(const std::string& name, const std::string& v1) {
   SCOPED_TRACE(name);
   UserData raw;
   LoadDeck(raw, v1);
-  // The version 2 text of the deck as loaded (the fix-ups not applied).
   const std::string text = SaveDeckV2(raw);
 
   UserData read;
   DeckLoadReport report;
   ASSERT_NO_THROW(LoadDeck(read, text, &report));
   EXPECT_EQ(report.source_format_version, 2);
-  read.EvaluateAllExpressions();
+  EXPECT_TRUE(report.notes.empty()) << report.notes.front();
 
   UserData ref;
-  LoadReference(ref, v1);
+  LoadDeck(ref, v1);
   ExpectSameRegistry(ref, read);
   // The structure: components, adsorbents, layers, steps, endpoints,
   // connections, KPI endpoints, reactions, degradation and datasets, with
@@ -193,18 +180,8 @@ void CheckRoundTrip(const std::string& name, const std::string& v1) {
   EXPECT_EQ(ref.sensitivity_study.outputs, read.sensitivity_study.outputs);
   EXPECT_EQ(ref.sensitivity_study.policy.settings, read.sensitivity_study.policy.settings);
 
-  // The same version 2 text as the reference, and a second read changes
-  // nothing.
-  const std::string again = SaveDeckV2(read);
-  EXPECT_EQ(again, SaveDeckV2(ref));
-  UserData twice;
-  DeckLoadReport second;
-  ASSERT_NO_THROW(LoadDeck(twice, again, &second));
-  EXPECT_EQ(SaveDeckV2(twice), again);
-  EXPECT_TRUE(second.notes.empty()) << second.notes.front();
-  // Only the fix-ups are reported, and only when they changed something.
-  if (SaveDeckV2(raw) == again) EXPECT_TRUE(report.notes.empty()) << report.notes.front();
-  else EXPECT_FALSE(report.notes.empty());
+  // The file reads back to its own bytes.
+  EXPECT_EQ(SaveDeckV2(read), text);
 }
 
 TEST(DeckFormatV2Reader, EveryExampleDeckRoundTrips) {
@@ -461,7 +438,7 @@ TEST(DeckFormatV2Reader, LoadTimeOfTheLargestDeck) {
 
 std::string Perez() {
   UserData d;
-  LoadReference(d, ReadText(kExamples / "Perez2019_D1.json"));
+  LoadDeck(d, ReadText(kExamples / "Perez2019_D1.json"));
   return SaveDeckV2(d);
 }
 
@@ -564,7 +541,7 @@ TEST(DeckFormatV2Reader, RefusesAnUnknownKey) {
 // In a dataset and its observable.
 TEST(DeckFormatV2Reader, RefusesAnUnknownKeyInADataset) {
   UserData d;
-  LoadReference(d, ReadText(kExamples / "Illustrative_Diluted_Bed.json"));
+  LoadDeck(d, ReadText(kExamples / "Illustrative_Diluted_Bed.json"));
   const std::string text = SaveDeckV2(d);
   Failure f = Load(Edit(text, [](rj::Document& doc) {
     doc["experimental_data"][0]["observable"].AddMember("wieght", 2.0, doc.GetAllocator());
@@ -642,7 +619,7 @@ TEST(DeckFormatV2Reader, ALeftOutValueKeepsItsDefault) {
 // A formula of a user variable and a quantity with a unit read back as typed.
 TEST(DeckFormatV2Reader, ExpressionsReadBackAsTyped) {
   UserData d;
-  LoadReference(d, ReadText(kExamples / "Perez2019_D1.json"));
+  LoadDeck(d, ReadText(kExamples / "Perez2019_D1.json"));
   build::AddVariable(d, "t_feed", "time", "", "feed time");
   build::AddVariable(d, "t_half", "time", "t_feed / 2", "");
   ParameterRegistry reg(d);
@@ -696,10 +673,10 @@ TEST(DeckFormatV2Reader, FrozenFixturesReadAsExpected) {
     const fs::path dir = kFixtures / ("v" + std::to_string(kDeckFormatVersion));
     fs::create_directories(dir);
     UserData perez;
-    LoadReference(perez, ReadText(kExamples / "Perez2019_D1.json"));
+    LoadDeck(perez, ReadText(kExamples / "Perez2019_D1.json"));
     std::ofstream(dir / "Perez2019_D1.json", std::ios::binary) << SaveDeckV2(perez);
     UserData rx;
-    LoadReference(rx, ReactionDeck());
+    LoadDeck(rx, ReactionDeck());
     std::ofstream(dir / "reactions.json", std::ios::binary) << SaveDeckV2(rx);
   }
   size_t fixtures = 0;

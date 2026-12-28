@@ -46,8 +46,8 @@ struct DeckLoadReport {
   // (before any migration).
   int source_format_version = 0;
   // Changes a user can see, one sentence each: a migration step, a renamed
-  // component, a value the load added or removed (ApplyDeckFixUps on a
-  // version 2 file). Empty when the deck is exactly what the file says.
+  // component, a value the load added or removed (ApplyDeckFixUps). Empty when
+  // the deck is exactly what the file says.
   std::vector<std::string> notes;
 };
 
@@ -66,11 +66,15 @@ private:
 
 // Load any supported deck text into `data`:
 //   * version 2 (or an older 2+ version, migrated): built with the deck
-//     builder, every value set through the parameter registry, then the
-//     expressions evaluated and ApplyDeckFixUps applied (deck_format_v2.h,
-//     ReadDeckFileV2);
-//   * version 1: the cereal archive, read exactly as before (component
-//     renames, the legacy KPI upgrade, endpoint id resolution).
+//     builder and every value set through the parameter registry
+//     (deck_format_v2.h, ReadDeckFileV2);
+//   * version 1: the cereal archive (component renames, the legacy KPI
+//     upgrade).
+// Both end with the same fix-ups, so a version 1 import and a load of its
+// version 2 save give the same deck, and that save reads back to its own
+// bytes: missing object ids assigned and connection pairs numbered in order,
+// KPI endpoint ids resolved, a user variable whose formula is a plain number
+// turned into that value, ApplyDeckFixUps, and the expressions evaluated.
 // Strong guarantee: on any error `data` is unchanged. On success the deck is
 // replaced as a whole (options that are not saved, such as model_options_,
 // start at their defaults, as for LoadFromString) and load_generation_ is
