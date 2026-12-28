@@ -273,7 +273,7 @@ If the pressure response is important, set $\alpha_P$ and $\beta_T$ yourself. Th
 **Properties.** On a liquid deck, each cell uses the liquid properties of the solvent at the cell temperature:
 
 - **Heat capacity:** the $C_{p,L}(T)$ of the solvent, as the molar heat capacity of each component, mixed as in [Mixture properties](#mixture-properties). The `constant` gas heat capacity mode continues to apply the constants of the user.
-- **Viscosity and conductivity:** the $\mu_L(T)$ and $k_L(T)$ of the solvent. The `constant` viscosity mode continues to apply the value of the user.
+- **Viscosity and conductivity:** the $\mu_L(T)$ and $k_L(T)$ of the solvent. The `constant` viscosity and conductivity modes continue to apply the values of the user.
 - **Diffusivity:** the Wilke–Chang diffusivity of each component in the solvent, $D_i = 7.4\times10^{-8} (\phi M_B)^{1/2} T / (\mu_B V_{A,i}^{0.6})$ (in cm² s⁻¹ with $M_B$ in g mol⁻¹, $\mu_B$ in cP and $V_A$ in cm³ mol⁻¹), in place of the Chapman–Enskog mixture rule.
 - **Density:** $\rho = \sum_i c_i M_i$ with the liquid $C$.
 
@@ -452,14 +452,15 @@ The larger differences for the heavier organics are differences between the two 
 
 **Kirchhoff heats of reaction** integrate the same heat capacities exactly: $\Delta H_r(T) = \Delta H_r(T_\mathrm{ref}) + \sum_i \nu_i \int_{T_\mathrm{ref}}^{T} C_{p,i}\thinspace dT$.
 
-### Constant gas heat capacity and viscosity
+### Constant gas heat capacity, viscosity and thermal conductivity {#constant-gas-heat-capacity-and-viscosity}
 
-Models in the literature often use fixed gas properties. For example, Yancy-Caballero et al. (2020) and Haghpanah et al. (2013) use $C_{p,g} = 30.7$ J mol⁻¹ K⁻¹ and $\mu = 1.72\times10^{-5}$ Pa s. Two fluid switches give these properties:
+Models in the literature often use fixed gas properties. For example, Yancy-Caballero et al. (2020) and Haghpanah et al. (2013) use $C_{p,g} = 30.7$ J mol⁻¹ K⁻¹ and $\mu = 1.72\times10^{-5}$ Pa s. Three fluid switches give constant properties:
 
 | Path | Values | Default | Effect of `constant` |
 |---|---|---|---|
 | `fluid.gas_heat_capacity_mode` | `ideal_gas` (0), `constant` (1); `coolprop` is an old name of `ideal_gas` and the registry accepts it | `ideal_gas` | The molar heat capacity of each component is `fluid.gas_heat_capacity[<component>]` [J mol⁻¹ K⁻¹, registry bounds 10 to 500]. $C_{p,i}$ is that value divided by $M_i$. |
 | `fluid.viscosity_mode` | `polynomial` (0), `constant` (1) | `polynomial` (the mole-fraction mean below) | Each cell has the mixture viscosity `fluid.viscosity` [Pa s, default 1.8 × 10⁻⁵, registry bounds 10⁻⁶ to 10⁻⁴], whatever its temperature and composition. |
+| `fluid.thermal_conductivity_mode` (*New in 0.27*) | `polynomial` (0), `constant` (1) | `polynomial` (the mole-fraction mean below) | Each cell has the mixture conductivity `fluid.thermal_conductivity` [W m⁻¹ K⁻¹, default 0.025, registry bounds 10⁻³ to 1], whatever its temperature and composition. A liquid also uses it. |
 
 - The mixing rule below does not change with the `constant` heat capacity. Thus equal values give that molar heat capacity at all compositions.
 - A new component starts with its ideal-gas heat capacity at 25 °C: the polynomial above at 298.15 K, rounded to 0.01 J mol⁻¹ K⁻¹ (`Fluid::DefaultGasHeatCapacity`). For example, 37.14 for CO₂ and 29.12 for N₂. You can change the value.

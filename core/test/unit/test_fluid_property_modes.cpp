@@ -3,12 +3,15 @@
 //   * gas_heat_capacity_mode_ CONSTANT: user molar C_p,i [J/(mol.K)] instead of
 //     CoolProp at the initial conditions;
 //   * viscosity_mode_ CONSTANT: one mixture viscosity [Pa.s] in every cell;
+//   * thermal_conductivity_mode_ CONSTANT: one mixture conductivity [W/(m.K)]
+//     in every cell (Schell 2013);
 //   * HeatOfAdsorptionConvention::ISOSTERIC_RT: the stored heat is -dU and the
 //     heat released per mole adsorbed is -dU + R*T at the local temperature.
 // Also: the defaults are unchanged, invalid constants fail the deck checks,
 // and the new fields survive a save -> load (older decks load with defaults).
 
 #include <cmath>
+#include <iomanip>
 #include <sstream>
 
 #include <cereal/archives/json.hpp>
@@ -22,6 +25,8 @@
 #include "adsim/equations/isotherm.h"
 #include "adsim/math/constants.h"
 #include "adsim/objects/deck_edit.h"
+#include "adsim/objects/deck_io.h"
+#include "adsim/parameters/parameter_registry.h"
 #include "adsim/solver/initial_conditions.h"
 
 namespace adsim {
@@ -126,6 +131,86 @@ namespace adsim {
       EXPECT_NEAR(eq.viscosity.var[n], expected, 1e-15) << "cell " << n;
   }
 
+  TEST_F(FluidPropertyModesTest, ConstantThermalConductivityFillsEveryCell) {
+    Build();
+    EXPECT_EQ(data.fluid.thermal_conductivity_mode_, GasThermalConductivityMode::POLYNOMIAL);
+    EXPECT_LT(data.fluid.ConstantThermalConductivity(), 0.0);
+    data.fluid.thermal_conductivity_mode_ = GasThermalConductivityMode::CONSTANT;
+    data.fluid.thermal_conductivity_ = 0.04;
+    Equations eq;
+    data.Initialise(eq);
+    for (auto& T : eq.fluid_temperature.var) T = 400.0;  // temperature does not matter
+    RunContext context(data, eq);
+    UpdateFluidThermalConductivity(context);
+    for (double k : eq.fluid_thermal_conductivity.var) EXPECT_DOUBLE_EQ(k, 0.04);
+
+    // The polynomial mode gives the temperature-dependent mixture value.
+    data.fluid.thermal_conductivity_mode_ = GasThermalConductivityMode::POLYNOMIAL;
+    UpdateFluidThermalConductivity(context);
+    const double expected = 0.15 * Fluid::GetComponentThermalConductivity(CO2, 400.0) +
+                            0.85 * Fluid::GetComponentThermalConductivity(N2, 400.0);
+    for (size_t n = 0; n < eq.fluid_thermal_conductivity.var.size(); ++n)
+      EXPECT_NEAR(eq.fluid_thermal_conductivity.var[n], expected, 1e-12) << "cell " << n;
+
+    // A deck file (format version 2) keeps the mode and the value.
+    data.fluid.thermal_conductivity_mode_ = GasThermalConductivityMode::CONSTANT;
+    const std::string deck = SaveDeck(data);
+    UserData copy;
+    LoadDeck(copy, deck);
+    EXPECT_EQ(copy.fluid.thermal_conductivity_mode_, GasThermalConductivityMode::CONSTANT);
+    EXPECT_DOUBLE_EQ(copy.fluid.thermal_conductivity_.Get(), 0.04);
+  }
+
+  // A run integrates a clone of the deck (Model::Compile), so a fluid
+  // parameter that Clone() loses is silently ignored by the solver. Clone goes
+  // through the frozen version 1 archive; a registry-only parameter needs its
+  // own line there.
+  TEST_F(FluidPropertyModesTest, CloneKeepsEveryFluidParameter) {
+    Build();
+    ParameterRegistry registry(data);
+    int changed = 0;
+    for (auto& p : registry.All()) {
+      if (p.Path().rfind("fluid.", 0) != 0 || p.Path() == "fluid.phase") continue;
+      const double before = p.GetValue();
+      const double upper = p.Info().upper;
+      p.SetValue(before == 0.0 ? 1.0 : (std::isfinite(upper) && before != upper ? 0.5 * (before + upper) : 0.5 * before));
+      if (p.GetValue() != before) ++changed;
+    }
+    EXPECT_GT(changed, 8);
+    ParameterRegistry original(data);
+    UserData copy = data.Clone();
+    ParameterRegistry cloned(copy);
+    for (const auto& p : original.All()) {
+      if (p.Path().rfind("fluid.", 0) != 0) continue;
+      const Parameter* q = cloned.Find(p.Path());
+      ASSERT_NE(q, nullptr) << p.Path();
+      EXPECT_EQ(q->GetValue(), p.GetValue()) << p.Path();
+    }
+  }
+
+  // A value set as text (a number or a formula) reaches the solver only after
+  // Fluid::EvaluateExpressions; a parameter it misses keeps its old value.
+  TEST_F(FluidPropertyModesTest, EveryFluidExpressionIsEvaluated) {
+    Build();
+    std::map<std::string, double> expected;
+    {
+      ParameterRegistry registry(data);
+      for (auto& p : registry.All()) {
+        if (p.Path().rfind("fluid.", 0) != 0 || p.Info().kind != ParameterKind::Expression) continue;
+        const double v = p.GetValue() == 0.0 ? 0.5 : 1.5 * p.GetValue();
+        std::ostringstream text;
+        text << std::setprecision(17) << v / 2.0 << " * 2";
+        p.SetText(text.str());
+        expected[p.Path()] = v;
+      }
+    }
+    ASSERT_EQ(expected.count("fluid.thermal_conductivity"), 1u);
+    std::string err;
+    ASSERT_TRUE(data.EvaluateAllExpressions(err)) << err;
+    ParameterRegistry evaluated(data);
+    for (const auto& [path, v] : expected) EXPECT_NEAR(evaluated.Get(path).GetValue(), v, 1e-12 * std::abs(v)) << path;
+  }
+
   TEST_F(FluidPropertyModesTest, NonPositiveConstantsFailTheChecks) {
     Build();
     std::string err;
@@ -145,6 +230,12 @@ namespace adsim {
     data.fluid.viscosity_ = 1.72e-5;
     err.clear();
     EXPECT_TRUE(data.fluid.PerformChecks(err)) << err;
+
+    data.fluid.thermal_conductivity_mode_ = GasThermalConductivityMode::CONSTANT;
+    data.fluid.thermal_conductivity_ = 0.0;
+    err.clear();
+    EXPECT_FALSE(data.fluid.PerformChecks(err));
+    EXPECT_NE(err.find("thermal conductivity"), std::string::npos) << err;
   }
 
   // A component added through the deck cascade gets an editable constant at

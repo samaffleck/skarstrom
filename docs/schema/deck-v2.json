@@ -1540,6 +1540,17 @@
           "$ref": "#/definitions/Value",
           "description": "constant gas viscosity [Pa.s]"
         },
+        "thermal_conductivity_mode": {
+          "enum": [
+            "polynomial",
+            "constant"
+          ],
+          "description": "gas thermal conductivity mode"
+        },
+        "thermal_conductivity": {
+          "$ref": "#/definitions/Value",
+          "description": "constant gas thermal conductivity [W/(m-K)]"
+        },
         "phase": {
           "enum": [
             "gas",

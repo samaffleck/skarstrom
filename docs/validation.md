@@ -16,7 +16,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 
 ## Summary
 
-124 cases from 19 publications; 518 asserted comparisons (0 outside their recorded tolerance) and 164 informational ones. Summary generated on 2026-12-19.
+131 cases from 20 publications; 571 asserted comparisons (0 outside their recorded tolerance) and 168 informational ones. Summary generated on 2026-12-28.
 
 | Publication | Cases | Against | Comparisons | Median error | Worst error |
 |---|---|---|---|---|---|
@@ -39,6 +39,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 | [Stampi-Bombelli et al. (2020)](#stampi-bombelli-2020) | 2 | reference | 5 | 1.57 % (rel. error)<br/>0.0341 (abs. error)<br/>6.35 degC (abs. error) | 1.57 % (rel. error)<br/>0.2 (abs. error)<br/>6.35 degC (abs. error) |
 | [Ferru et al. (2026)](#ferru-2026) | 4 | reference | 15 | 1.52 pp (abs. error)<br/>5.91 degC (abs. error)<br/>32.9 % (rel. error) | 3.61 pp (abs. error)<br/>6.04 degC (abs. error)<br/>1010 % (rel. error) |
 | [Luberti & Wright (2026)](#luberti-2026) | 28 | reference | 112 | 0.781 pp (abs. error)<br/>22.2 % (rel. error) | 26.2 pp (abs. error)<br/>35.4 % (rel. error) |
+| [Schell et al. (2013)](#schell-2013) | 7 | experiment, paper model | 53 | 2.7 K (RMSE)<br/>0.0863 bar (abs. error)<br/>1.39 pp (abs. error) | 6 K (RMSE)<br/>1.48 bar (abs. error)<br/>6.28 pp (abs. error) |
 
 ## Arora & Hasan (2021) {#arora-hasan-2021}
 
@@ -1379,6 +1380,111 @@ M. Luberti, A. Wright, Purification of krypton from an air separation unit krypt
     - paper's simulation (gPROMS) at cyclic steady state; 13X zeolite (Koestrolith 13X-K2), P_AD = 9.0 bar, non-isothermal, LDF mass transfer; Eq. 4 (BD and PU offgas)
 
 Input decks, assumptions and known discrepancies: [`core/test/papers/luberti_2026/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/luberti_2026/README.md).
+
+## Schell et al. (2013) {#schell-2013}
+
+J. Schell, N. Casas, D. Marx, M. Mazzotti, Precombustion CO2 Capture by Pressure Swing Adsorption (PSA): Comparison of Laboratory PSA Experiments and Simulations, Industrial & Engineering Chemistry Research 52 (2013) 8311-8322. [doi:10.1021/ie3026532](https://doi.org/10.1021/ie3026532)
+
+*System:* H2 PSA: CO2/H2 (50/50) on AP3-60 activated carbon in two 1.2 m columns at 10, 20 and 30 bar, with pressure equalisation, co-current feed pressurisation and a counter-current feed purge. *Compared against:* measured purity and recovery (Table 2), thermocouples (Fig. 6, digitised) and equalisation pressures (Fig. 7, digitised); the paper's own simulations (Figs. 7 and 9, digitised).
+
+**Findings.**
+
+- The engine reproduces the paper's own model: over the 20 bar runs with 20 to 100 s of adsorption, the purity and the recovery of H2 and CO2 agree to 1.5 percentage points (2.5 for the H2 recovery at 20 s), and the equalisation pressures at 10, 20 and 30 bar to 0.09 bar.
+- Against the experiment, the H2 purity is 1.2 to 3.2 points off and the H2 recovery 2.0 to 6.1 points (printed uncertainty 1.5 and 3.5 to 5.8 points). The paper's model has the same differences: the measured purity falls more quickly with the adsorption time than either model gives. The measured equalisation pressures are 0.5 to 1.5 bar higher than in both models.
+- The bed temperatures agree to 2.3 K (10 bar), 3.4 K (20 bar) and 4.0 K (30 bar) pooled RMSE for swings of up to 55 K. This is not an independent prediction: the authors selected the heat of adsorption of CO2, the blowdown rate and the 10 bar feed flow with these experiments. The paper's gas conductivity (0.04 W/(m K)) matters: the engine's mixture value for CO2/H2 (0.1) lowers the H2 recovery by 2.5 points, so the constant conductivity was added as an option.
+
+| Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
+|---|---|---|---|---|---|---|---|
+| Fig6_10bar_40s | bed temperature at z = 10 cm vs experiment | experiment | curve | digitised data | 1.98 K RMSE | 2.2 K | Fig. 6c (digitised symbols) |
+| Fig6_10bar_40s | bed temperature at z = 35 cm vs experiment | experiment | curve | digitised data | 2.41 K RMSE | 2.6 K | Fig. 6c (digitised symbols) |
+| Fig6_10bar_40s | bed temperature at z = 60 cm vs experiment | experiment | curve | digitised data | 3.93 K RMSE | 4.2 K | Fig. 6c (digitised symbols) |
+| Fig6_10bar_40s | bed temperature at z = 85 cm vs experiment | experiment | curve | digitised data | 0.538 K RMSE | 0.65 K | Fig. 6c (digitised symbols) |
+| Fig6_10bar_40s | bed temperature at z = 110 cm vs experiment | experiment | curve | digitised data | 1.43 K RMSE | 1.6 K | Fig. 6c (digitised symbols) |
+| Fig6_10bar_40s | pressure after equalisation vs experiment | experiment | 4.964 bar | 5.51 bar | 0.546 bar abs. error | 0.6 bar | Fig. 7 (digitised asterisk) |
+| Fig6_10bar_40s | pressure after equalisation vs paper model | paper model | 4.964 bar | 5 bar | 0.0359 bar abs. error | 0.08 bar | Fig. 7 (digitised circle) |
+| Fig6_20bar_40s | bed temperature at z = 10 cm vs experiment | experiment | curve | digitised data | 3.89 K RMSE | 4.1 K | Fig. 6b (digitised symbols) |
+| Fig6_20bar_40s | bed temperature at z = 35 cm vs experiment | experiment | curve | digitised data | 1.99 K RMSE | 2.2 K | Fig. 6b (digitised symbols) |
+| Fig6_20bar_40s | bed temperature at z = 60 cm vs experiment | experiment | curve | digitised data | 2.7 K RMSE | 2.9 K | Fig. 6b (digitised symbols) |
+| Fig6_20bar_40s | bed temperature at z = 85 cm vs experiment | experiment | curve | digitised data | 3.16 K RMSE | 3.4 K | Fig. 6b (digitised symbols) |
+| Fig6_20bar_40s | bed temperature at z = 110 cm vs experiment | experiment | curve | digitised data | 4.6 K RMSE | 4.9 K | Fig. 6b (digitised symbols) |
+| Fig6_20bar_40s | pressure after equalisation vs experiment | experiment | 8.604 bar | 9.5 bar | 0.896 bar abs. error | 1 bar | Fig. 7 (digitised asterisk) |
+| Fig6_20bar_40s | pressure after equalisation vs paper model | paper model | 8.604 bar | 8.69 bar | 0.0863 bar abs. error | 0.13 bar | Fig. 7 (digitised circle) |
+| Fig6_30bar_35s | bed temperature at z = 10 cm vs experiment | experiment | curve | digitised data | 2.58 K RMSE | 2.8 K | Fig. 6a (digitised symbols) |
+| Fig6_30bar_35s | bed temperature at z = 35 cm vs experiment | experiment | curve | digitised data | 2.2 K RMSE | 2.4 K | Fig. 6a (digitised symbols) |
+| Fig6_30bar_35s | bed temperature at z = 60 cm vs experiment | experiment | curve | digitised data | 4.05 K RMSE | 4.3 K | Fig. 6a (digitised symbols) |
+| Fig6_30bar_35s | bed temperature at z = 85 cm vs experiment | experiment | curve | digitised data | 4.1 K RMSE | 4.3 K | Fig. 6a (digitised symbols) |
+| Fig6_30bar_35s | bed temperature at z = 110 cm vs experiment | experiment | curve | digitised data | 6 K RMSE | 6.3 K | Fig. 6a (digitised symbols) |
+| Fig6_30bar_35s | pressure after equalisation vs experiment | experiment | 12.13 bar | 13.61 bar | 1.48 bar abs. error | 1.6 bar | Fig. 7 (digitised asterisk) |
+| Fig6_30bar_35s | pressure after equalisation vs paper model | paper model | 12.13 bar | 12.21 bar | 0.0761 bar abs. error | 0.12 bar | Fig. 7 (digitised circle) |
+| Table2_20bar_100s | H2 purity vs experiment | experiment | 74.98 % | 71.8 % | 3.18 pp abs. error | 3.4 pp | Table 2, t_ads = 100 s, p_high = 20 bar |
+| Table2_20bar_100s | H2 purity vs paper model | paper model | 74.98 % | 75.2 % | 0.218 pp abs. error | 0.35 pp | Fig. 9 (digitised line) |
+| Table2_20bar_100s | H2 purity vs repeat experiment | experiment | 74.98 % | 72.5 % | 2.48 pp abs. error | info | Table 2, t_ads = 100 s, p_high = 20 bar |
+| Table2_20bar_100s | H2 recovery vs experiment | experiment | 91.79 % | 93.8 % | 2.01 pp abs. error | 2.3 pp | Table 2, t_ads = 100 s, p_high = 20 bar |
+| Table2_20bar_100s | H2 recovery vs paper model | paper model | 91.79 % | 91.2 % | 0.586 pp abs. error | 0.75 pp | Fig. 9 (digitised line) |
+| Table2_20bar_100s | H2 recovery vs repeat experiment | experiment | 91.79 % | 95.4 % | 3.61 pp abs. error | info | Table 2, t_ads = 100 s, p_high = 20 bar |
+| Table2_20bar_100s | CO2 purity vs experiment | experiment | 89.41 % | 91.1 % | 1.69 pp abs. error | 1.9 pp | Table 2, t_ads = 100 s, p_high = 20 bar |
+| Table2_20bar_100s | CO2 purity vs paper model | paper model | 89.41 % | 88.9 % | 0.513 pp abs. error | 0.65 pp | Fig. 9 (digitised line) |
+| Table2_20bar_100s | CO2 purity vs repeat experiment | experiment | 89.41 % | 93.4 % | 3.99 pp abs. error | info | Table 2, t_ads = 100 s, p_high = 20 bar |
+| Table2_20bar_100s | CO2 recovery vs experiment | experiment | 69.38 % | 63.1 % | 6.28 pp abs. error | 6.6 pp | Table 2, t_ads = 100 s, p_high = 20 bar |
+| Table2_20bar_100s | CO2 recovery vs paper model | paper model | 69.38 % | 70 % | 0.625 pp abs. error | 0.8 pp | Fig. 9 (digitised line) |
+| Table2_20bar_100s | CO2 recovery vs repeat experiment | experiment | 69.38 % | 63.9 % | 5.48 pp abs. error | info | Table 2, t_ads = 100 s, p_high = 20 bar |
+| Table2_20bar_20s | H2 purity vs experiment | experiment | 92.23 % | 95.2 % | 2.97 pp abs. error | 3.2 pp | Table 2, t_ads = 20 s, p_high = 20 bar |
+| Table2_20bar_20s | H2 purity vs paper model | paper model | 92.23 % | 92.3 % | 0.0694 pp abs. error | 0.2 pp | Fig. 9 (digitised line) |
+| Table2_20bar_20s | H2 recovery vs experiment | experiment | 56.33 % | 62 % | 5.67 pp abs. error | 6 pp | Table 2, t_ads = 20 s, p_high = 20 bar |
+| Table2_20bar_20s | H2 recovery vs paper model | paper model | 56.33 % | 53.9 % | 2.43 pp abs. error | 2.6 pp | Fig. 9 (digitised line) |
+| Table2_20bar_20s | CO2 purity vs experiment | experiment | 68.56 % | 71.9 % | 3.34 pp abs. error | 3.6 pp | Table 2, t_ads = 20 s, p_high = 20 bar |
+| Table2_20bar_20s | CO2 purity vs paper model | paper model | 68.56 % | 67.3 % | 1.26 pp abs. error | 1.4 pp | Fig. 9 (digitised line) |
+| Table2_20bar_20s | CO2 recovery vs experiment | experiment | 95.26 % | 96.9 % | 1.64 pp abs. error | 1.8 pp | Table 2, t_ads = 20 s, p_high = 20 bar |
+| Table2_20bar_20s | CO2 recovery vs paper model | paper model | 95.26 % | 95.2 % | 0.0562 pp abs. error | 0.2 pp | Fig. 9 (digitised line) |
+| Table2_20bar_40s | H2 purity vs experiment | experiment | 92.22 % | 93.4 % | 1.18 pp abs. error | 1.4 pp | Table 2, t_ads = 40 s, p_high = 20 bar |
+| Table2_20bar_40s | H2 purity vs paper model | paper model | 92.22 % | 92 % | 0.216 pp abs. error | 0.35 pp | Fig. 9 (digitised line) |
+| Table2_20bar_40s | H2 recovery vs experiment | experiment | 76.94 % | 74.4 % | 2.54 pp abs. error | 2.8 pp | Table 2, t_ads = 40 s, p_high = 20 bar |
+| Table2_20bar_40s | H2 recovery vs paper model | paper model | 76.94 % | 77.2 % | 0.262 pp abs. error | 0.4 pp | Fig. 9 (digitised line) |
+| Table2_20bar_40s | CO2 purity vs experiment | experiment | 80.21 % | 78.7 % | 1.51 pp abs. error | 1.7 pp | Table 2, t_ads = 40 s, p_high = 20 bar |
+| Table2_20bar_40s | CO2 purity vs paper model | paper model | 80.21 % | 80.4 % | 0.185 pp abs. error | 0.3 pp | Fig. 9 (digitised line) |
+| Table2_20bar_40s | CO2 recovery vs experiment | experiment | 93.51 % | 94.8 % | 1.29 pp abs. error | 1.5 pp | Table 2, t_ads = 40 s, p_high = 20 bar |
+| Table2_20bar_40s | CO2 recovery vs paper model | paper model | 93.51 % | 93.3 % | 0.208 pp abs. error | 0.35 pp | Fig. 9 (digitised line) |
+| Table2_20bar_60s | H2 purity vs experiment | experiment | 90.09 % | 88.5 % | 1.59 pp abs. error | 1.8 pp | Table 2, t_ads = 60 s, p_high = 20 bar |
+| Table2_20bar_60s | H2 purity vs paper model | paper model | 90.09 % | 88.7 % | 1.39 pp abs. error | 1.6 pp | Fig. 9 (digitised line) |
+| Table2_20bar_60s | H2 recovery vs experiment | experiment | 86.94 % | 93 % | 6.06 pp abs. error | 6.4 pp | Table 2, t_ads = 60 s, p_high = 20 bar |
+| Table2_20bar_60s | H2 recovery vs paper model | paper model | 86.94 % | 86.6 % | 0.336 pp abs. error | 0.5 pp | Fig. 9 (digitised line) |
+| Table2_20bar_60s | CO2 purity vs experiment | experiment | 87.38 % | 92.6 % | 5.22 pp abs. error | 5.5 pp | Table 2, t_ads = 60 s, p_high = 20 bar |
+| Table2_20bar_60s | CO2 purity vs paper model | paper model | 87.38 % | 86.9 % | 0.476 pp abs. error | 0.6 pp | Fig. 9 (digitised line) |
+| Table2_20bar_60s | CO2 recovery vs experiment | experiment | 90.44 % | 88 % | 2.44 pp abs. error | 2.7 pp | Table 2, t_ads = 60 s, p_high = 20 bar |
+| Table2_20bar_60s | CO2 recovery vs paper model | paper model | 90.44 % | 89 % | 1.44 pp abs. error | 1.6 pp | Fig. 9 (digitised line) |
+
+??? note "Notes on these comparisons"
+
+    - RMSE over 53 digitised points
+    - RMSE over 52 digitised points
+    - RMSE over 46 digitised points
+    - RMSE over 36 digitised points
+    - RMSE over 56 digitised points
+    - RMSE over 48 digitised points
+    - RMSE over 55 digitised points
+    - RMSE over 27 digitised points
+    - RMSE over 37 digitised points
+    - RMSE over 40 digitised points
+    - RMSE over 42 digitised points
+    - RMSE over 45 digitised points
+    - measured at cyclic steady state; printed uncertainty +/- 1.5
+    - measured at cyclic steady state; printed uncertainty +/- 1.5; the paper ran this experiment twice
+    - measured at cyclic steady state; printed uncertainty +/- 3.5
+    - measured at cyclic steady state; printed uncertainty +/- 3.7; the paper ran this experiment twice
+    - measured at cyclic steady state; printed uncertainty +/- 5.1; CO2 value computed by difference from the H2 measurement
+    - measured at cyclic steady state; printed uncertainty +/- 5.4; CO2 value computed by difference from the H2 measurement; the paper ran this experiment twice
+    - measured at cyclic steady state; printed uncertainty +/- 3.5; CO2 value computed by difference from the H2 measurement
+    - measured at cyclic steady state; printed uncertainty +/- 3.7; CO2 value computed by difference from the H2 measurement; the paper ran this experiment twice
+    - measured at cyclic steady state; printed uncertainty +/- 5.8
+    - measured at cyclic steady state; printed uncertainty +/- 4.3; CO2 value computed by difference from the H2 measurement
+    - measured at cyclic steady state; printed uncertainty +/- 5.8; CO2 value computed by difference from the H2 measurement
+    - measured at cyclic steady state; printed uncertainty +/- 5.7
+    - measured at cyclic steady state; printed uncertainty +/- 4.7; CO2 value computed by difference from the H2 measurement
+    - measured at cyclic steady state; printed uncertainty +/- 5.7; CO2 value computed by difference from the H2 measurement
+    - measured at cyclic steady state; printed uncertainty +/- 5.5
+    - measured at cyclic steady state; printed uncertainty +/- 5.4; CO2 value computed by difference from the H2 measurement
+
+Input decks, assumptions and known discrepancies: [`core/test/papers/schell_2013/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/schell_2013/README.md).
 
 ## Reproducing this page
 

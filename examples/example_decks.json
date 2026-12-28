@@ -360,6 +360,13 @@
       "summary": "CO2/N2 VSA on 13X, configuration F"
     },
     {
+      "file": "Schell2013_20bar_40s.json",
+      "family": "Schell (2013)",
+      "family_key": "Schell2013",
+      "hidden": false,
+      "summary": "H2 PSA of CO2/H2 (50/50) on activated carbon AP3-60 at 20 bar with pressure equalisation, two beds"
+    },
+    {
       "file": "Streb2021_A1.json",
       "family": "Streb (2021)",
       "family_key": "Streb2021",

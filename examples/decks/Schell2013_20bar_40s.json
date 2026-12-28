@@ -1,0 +1,712 @@
+{
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v2.json",
+  "format": "skarstrom-deck",
+  "format_version": 2,
+  "info": {
+    "title": "Schell 2013 - H2 PSA, 20 bar, 40 s adsorption",
+    "description": "Two-bed PSA of CO2/H2 (50/50) on AP3-60 activated carbon with pressure equalisation: Schell, Casas, Marx & Mazzotti, Ind. Eng. Chem. Res. 52 (2013) 8311-8322, doi:10.1021/ie3026532.",
+    "author": ""
+  },
+  "fluid": {
+    "components": ["CarbonDioxide", "Hydrogen"],
+    "adsorbed_heat_capacity_mode": "gas_phase",
+    "heat_of_adsorption_convention": "isosteric",
+    "gas_heat_capacity_mode": "constant",
+    "viscosity_mode": "constant",
+    "viscosity": "1.46e-05",
+    "thermal_conductivity_mode": "constant",
+    "thermal_conductivity": "0.04",
+    "phase": "gas",
+    "equation_of_state": "ideal_gas",
+    "binary_interaction": {
+      "CarbonDioxide": {
+        "Hydrogen": "0"
+      }
+    },
+    "liquid_reference_temperature": "298.15",
+    "liquid_reference_pressure": "1e+05",
+    "liquid_molar_volume": "0",
+    "liquid_expansivity": "0",
+    "liquid_compressibility": "0",
+    "liquid_association_factor": "0",
+    "solute_molar_volume": {
+      "CarbonDioxide": "0",
+      "Hydrogen": "0"
+    },
+    "solute_diffusivity": {
+      "CarbonDioxide": "0",
+      "Hydrogen": "0"
+    },
+    "component_abstol": {
+      "CarbonDioxide": "0",
+      "Hydrogen": "0"
+    },
+    "adsorbed_heat_capacity": {
+      "CarbonDioxide": "37.14",
+      "Hydrogen": "28.84"
+    },
+    "gas_heat_capacity": {
+      "CarbonDioxide": "42.5",
+      "Hydrogen": "29"
+    }
+  },
+  "condensation": {
+    "wall_film": {
+      "enabled": {
+        "CarbonDioxide": false,
+        "Hydrogen": false
+      },
+      "rate_multiplier": "1",
+      "evaporation_holdup": "0.001"
+    },
+    "holdup": {
+      "enabled": {
+        "CarbonDioxide": false,
+        "Hydrogen": false
+      },
+      "rate_multiplier": "1",
+      "evaporation_holdup": "0.001",
+      "max_holdup": "0"
+    }
+  },
+  "adsorbents": [
+    {
+      "id": 1,
+      "name": "AP3-60",
+      "solid_density": "850",
+      "heat_capacity": "1000",
+      "thermal_conductivity": "0.15",
+      "particle_void_fraction": "0.567430025445293",
+      "mixing_rule": "none",
+      "isotherm": {
+        "CarbonDioxide": {
+          "kind": "arrhenius_sips",
+          "n_inf_a": "1.38",
+          "n_inf_b": "5628",
+          "k_A": "1.68e-08",
+          "k_B": "9159",
+          "c_ref": "0.83",
+          "c_amp": "0.113097335529233",
+          "c_beta": "0.106",
+          "c_Tref": "329"
+        },
+        "Hydrogen": {
+          "kind": "arrhenius_sips",
+          "n_inf_a": "6.66",
+          "n_inf_b": "0",
+          "k_A": "6.97e-10",
+          "k_B": "9826",
+          "c_ref": "0.96",
+          "c_amp": "0",
+          "c_beta": "0",
+          "c_Tref": "273"
+        }
+      },
+      "kinetics": {
+        "CarbonDioxide": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": false,
+              "micropore": false,
+              "lumped": true
+            },
+            "k": "0.15",
+            "activation_energy": "0"
+          }
+        },
+        "Hydrogen": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": false,
+              "micropore": false,
+              "lumped": true
+            },
+            "k": "1",
+            "activation_energy": "0"
+          }
+        }
+      },
+      "pore_structure": {
+        "pore_radius": "0"
+      },
+      "heat_of_adsorption": {
+        "CarbonDioxide": "21000",
+        "Hydrogen": "9800"
+      },
+      "heat_of_adsorption_mode": {
+        "CarbonDioxide": "constant",
+        "Hydrogen": "constant"
+      },
+      "isotherm_pressure_basis": {
+        "CarbonDioxide": "partial_pressure",
+        "Hydrogen": "partial_pressure"
+      }
+    }
+  ],
+  "bed": {
+    "ambient_temperature": "298.15",
+    "thermal_equilibrium_mode": "lte",
+    "shape": {
+      "kind": "cylinder",
+      "diameter": "0.025"
+    },
+    "particle_heat_transfer": {
+      "kind": "constant",
+      "particle_htc": "100"
+    },
+    "bottom_void": {
+      "enabled": false,
+      "volume": "1e-04",
+      "resistance_coefficient": "0"
+    },
+    "top_void": {
+      "enabled": false,
+      "volume": "1e-04",
+      "resistance_coefficient": "0"
+    }
+  },
+  "wall": {
+    "material": "ss316l",
+    "density": "8000",
+    "heat_capacity": "500",
+    "thermal_conductivity": "0",
+    "thickness": "0.0075",
+    "design_code": "asme_viii_1",
+    "design_pressure": "0",
+    "design_temperature": "293",
+    "weld_joint_efficiency": "1",
+    "corrosion_allowance": "0",
+    "vacuum_service": false,
+    "boundary": {
+      "kind": "zero_flux"
+    }
+  },
+  "layers": [
+    {
+      "id": 1,
+      "name": "AP3-60",
+      "kind": "packed",
+      "length": "1.2",
+      "cells": 60,
+      "bed_void_fraction": "0.435294117647059",
+      "particle_diameter": "0.003",
+      "momentum_model": "ergun",
+      "film_correlation": "wakao_funazkri",
+      "particle_shape": "sphere",
+      "dispersion": {
+        "kind": "constant",
+        "dispersion_coefficient": "0"
+      },
+      "heat_dispersion": {
+        "kind": "constant",
+        "heat_dispersion_coefficient": "0"
+      },
+      "internal_heat_transfer": {
+        "kind": "leva",
+        "leva_eta1": "0.813",
+        "leva_eta2": "0.9",
+        "leva_exp_coeff": "6"
+      },
+      "external_heat_transfer": {
+        "kind": "constant",
+        "external_htc": "5"
+      },
+      "mass_fraction": {
+        "1": "1"
+      }
+    }
+  ],
+  "initial": {
+    "pressure": "1e+05",
+    "temperature": "298.15",
+    "wall_temperature": "298.15",
+    "velocity": "0",
+    "wall_liquid_film": "0",
+    "liquid_holdup": "0",
+    "y": {
+      "CarbonDioxide": "0.5",
+      "Hydrogen": "0.5"
+    }
+  },
+  "cycle": {
+    "number_of_cycles": 150,
+    "step_time_mode": "time",
+    "steps": [
+      {
+        "id": 1,
+        "name": "Idle 2",
+        "time": "26",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "closed"
+        },
+        "top": {
+          "kind": "closed"
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 2,
+        "name": "Pressurisation",
+        "time": "24",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "pressure",
+          "direction": "inlet",
+          "id": 1,
+          "temperature": "298.15",
+          "pressure": {
+            "kind": "linear",
+            "end": "2e+06",
+            "use_step_time": true
+          },
+          "y": {
+            "CarbonDioxide": "0.5",
+            "Hydrogen": "0.5"
+          }
+        },
+        "top": {
+          "kind": "closed"
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 3,
+        "name": "Adsorption",
+        "time": "40",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "flow",
+          "direction": "inlet",
+          "streams": [
+            {
+              "kind": "flow",
+              "id": 2,
+              "name": "Feed",
+              "temperature": "298.15",
+              "flow": {
+                "kind": "volumetric_flow",
+                "volumetric_flow": "2e-05"
+              },
+              "y": {
+                "CarbonDioxide": "0.5",
+                "Hydrogen": "0.5"
+              }
+            }
+          ]
+        },
+        "top": {
+          "kind": "pressure",
+          "direction": "outlet",
+          "id": 3,
+          "pressure": "2e+06",
+          "temperature": "293",
+          "y": {
+            "CarbonDioxide": "0",
+            "Hydrogen": "0"
+          }
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 4,
+        "name": "Peq down",
+        "time": "3",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "flow",
+          "direction": "outlet",
+          "streams": [
+            {
+              "kind": "valve",
+              "id": 4,
+              "name": "Peq out",
+              "temperature": "293",
+              "pressure": "1e+06",
+              "y": {
+                "CarbonDioxide": "0",
+                "Hydrogen": "0"
+              },
+              "valve": {
+                "cv": "0.1",
+                "xt": "0.53",
+                "opening_start": "1",
+                "opening_ramp_time": "0",
+                "check_valve": false,
+                "law": "linear"
+              }
+            }
+          ]
+        },
+        "top": {
+          "kind": "closed"
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 5,
+        "name": "Blowdown",
+        "time": "50",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "pressure",
+          "direction": "outlet",
+          "id": 5,
+          "temperature": "293",
+          "pressure": {
+            "kind": "double_exponential",
+            "end": "1e+05",
+            "rate_1": "0.28",
+            "rate_2": "0.28",
+            "weight": "0.5"
+          },
+          "y": {
+            "CarbonDioxide": "0",
+            "Hydrogen": "0"
+          }
+        },
+        "top": {
+          "kind": "closed"
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 6,
+        "name": "Purge",
+        "time": "15",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "pressure",
+          "direction": "outlet",
+          "id": 7,
+          "pressure": "1e+05",
+          "temperature": "293",
+          "y": {
+            "CarbonDioxide": "0",
+            "Hydrogen": "0"
+          }
+        },
+        "top": {
+          "kind": "flow",
+          "direction": "inlet",
+          "streams": [
+            {
+              "kind": "flow",
+              "id": 6,
+              "name": "Purge feed",
+              "temperature": "298.15",
+              "flow": {
+                "kind": "volumetric_flow",
+                "volumetric_flow": "5e-05"
+              },
+              "y": {
+                "CarbonDioxide": "0.5",
+                "Hydrogen": "0.5"
+              }
+            }
+          ]
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 7,
+        "name": "Idle 1",
+        "time": "25",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "closed"
+        },
+        "top": {
+          "kind": "closed"
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 8,
+        "name": "Peq up",
+        "time": "3",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "flow",
+          "direction": "inlet",
+          "streams": [
+            {
+              "kind": "valve",
+              "id": 8,
+              "name": "Peq in",
+              "temperature": "298.15",
+              "pressure": "1e+06",
+              "y": {
+                "CarbonDioxide": "0.5",
+                "Hydrogen": "0.5"
+              },
+              "valve": {
+                "cv": "0.1",
+                "xt": "0.53",
+                "opening_start": "1",
+                "opening_ramp_time": "0",
+                "check_valve": false,
+                "law": "linear"
+              }
+            }
+          ]
+        },
+        "top": {
+          "kind": "closed"
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      }
+    ],
+    "connections": [
+      {
+        "endpoints": [4, 8]
+      }
+    ]
+  },
+  "energy_balance": {
+    "energy_balance_mode": "non_isothermal",
+    "isothermal_use_initial_temperature": true,
+    "isothermal_temperature": "298.15"
+  },
+  "settings": {
+    "init_step": "1e-10",
+    "min_step": "1e-15",
+    "max_step": "0",
+    "reltol": "1e-06",
+    "nonlin_conv_coef": "0.1",
+    "trace_tolerance_factor": "1e-04",
+    "max_order": 5,
+    "max_nonlin_iters": 15,
+    "max_conv_fails": 200,
+    "max_err_test_fails": 40,
+    "max_num_steps": 100000,
+    "max_iters_per_step": 50000,
+    "advection_scheme": "weno",
+    "valve_bed_pressure": "face",
+    "max_cycles_to_keep": 1,
+    "max_log_points_per_step": 200,
+    "thin_log": false,
+    "acceleration_method": "anderson",
+    "warn_pressure_step_change": true,
+    "warn_wall_thickness": true,
+    "warn_design_pressure": true,
+    "warn_vacuum": true,
+    "warn_design_temperature": true,
+    "warn_fluidisation": true,
+    "warn_channel_reynolds": true,
+    "warn_outlet_backflow": true,
+    "warn_connection_pressure": true,
+    "warn_pump_stall": true,
+    "warn_mole_fraction_sum": true,
+    "warn_mass_balance_stuck": true,
+    "warn_step_retries": true,
+    "warn_reaction_stiff": true,
+    "warn_supersaturation": true,
+    "warn_liquid_holdup": true,
+    "warn_energy_balance": true,
+    "warn_end_pressure_not_reached": true
+  },
+  "css": {
+    "method": "end_of_cycle_state",
+    "min_cycles": 5,
+    "molar_absolute_tolerance": "1e-04",
+    "molar_relative_tolerance": "1e-04",
+    "mass_balance_tolerance": "0.005",
+    "state_tolerance": "2e-05",
+    "consecutive_cycles": 3
+  },
+  "kpi": {
+    "reaction": {
+      "key_reactant": "none",
+      "product": {
+        "CarbonDioxide": false,
+        "Hydrogen": false
+      },
+      "basis": "catalyst_mass"
+    },
+    "breakthrough_fraction": "0.1",
+    "components": {
+      "CarbonDioxide": {
+        "tracked": true,
+        "feed": [1, 2, 6],
+        "product": [5, 7],
+        "recycle": []
+      },
+      "Hydrogen": {
+        "tracked": true,
+        "feed": [1, 2, 6],
+        "product": [3],
+        "recycle": []
+      }
+    }
+  },
+  "cost": {
+    "vessel_count": 1,
+    "train_count": 1,
+    "operating_days_per_year": 330,
+    "plant_life_years": "25",
+    "discount_rate": "0.08",
+    "electricity_cost_per_kWh": "0.04",
+    "maintenance_fraction": "0.03",
+    "overhead_fraction": "0.02",
+    "labour_cost_per_year": "50000",
+    "adsorbent_replacement_years": "5",
+    "vessel": {
+      "installation_factor": "4"
+    },
+    "heat_exchanger": {
+      "include": false,
+      "cost": "0"
+    },
+    "compressor": [
+      {
+        "label": "Compressor",
+        "rated_power": "100",
+        "reference_cost": "30000",
+        "reference_power": "100",
+        "cost_exponent": "0.67",
+        "count": 1
+      }
+    ],
+    "vacuum_pump": [
+      {
+        "label": "Vacuum pump",
+        "rated_power": "50",
+        "reference_cost": "20000",
+        "reference_power": "50",
+        "cost_exponent": "0.67",
+        "count": 1
+      }
+    ]
+  },
+  "lifetime": {
+    "replacement_rule": "interval",
+    "capacity_threshold": "0.7",
+    "max_activity_change": "0.02",
+    "max_epoch_years": "0.5",
+    "integrator": "heun"
+  },
+  "sensitivity": {
+    "seed": 1,
+    "trajectories": 10,
+    "levels": 4,
+    "threshold": "0.1",
+    "runs": 100,
+    "batch": 50,
+    "max_runs": 400,
+    "rel_tol": "0.1",
+    "bootstrap": 1000,
+    "require_css": true,
+    "cycles": 0
+  }
+}

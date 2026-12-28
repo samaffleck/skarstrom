@@ -409,6 +409,17 @@ namespace adsim {
     "User defined"
   };
 
+  // Source of the gas mixture thermal conductivity.
+  //   POLYNOMIAL - mole-fraction average of the pure-component k_i(T)
+  //                polynomials (default; thermal_conductivity_coefficients.h).
+  //   CONSTANT   - the user's mixture value thermal_conductivity_ [W/(m.K)],
+  //                the same in every cell at every temperature and composition.
+  // The registry names are "polynomial,constant".
+  enum class GasThermalConductivityMode {
+    POLYNOMIAL,
+    CONSTANT
+  };
+
   // The phase of the fluid in the bed. GAS uses the ideal-gas law; LIQUID a
   // weakly compressible liquid (WeaklyCompressibleLiquidEOS) with liquid
   // properties of the solvent (the deck's first component). Never renumber.
@@ -619,6 +630,7 @@ namespace adsim {
       for (auto& [c, p] : adsorbed_heat_capacity_) p.Evaluate(ctx);
       for (auto& [c, p] : gas_heat_capacity_) p.Evaluate(ctx);
       viscosity_.Evaluate(ctx);
+      thermal_conductivity_.Evaluate(ctx);
       wall_film_.rate_multiplier.Evaluate(ctx);
       wall_film_.evaporation_holdup.Evaluate(ctx);
       holdup_.rate_multiplier.Evaluate(ctx);
@@ -679,6 +691,12 @@ namespace adsim {
     // negative value when the viscosity comes from the polynomials.
     double ConstantViscosity() const {
       return viscosity_mode_ == ViscosityMode::CONSTANT ? viscosity_.Get() : -1.0;
+    }
+
+    // Gas mixture thermal conductivity [W/(m.K)] of the CONSTANT mode, or a
+    // negative value when the conductivity comes from the polynomials.
+    double ConstantThermalConductivity() const {
+      return thermal_conductivity_mode_ == GasThermalConductivityMode::CONSTANT ? thermal_conductivity_.Get() : -1.0;
     }
 
     // Pure-component gas-phase viscosity mu_i(T) [Pa-s] from a hard-coded degree-4
@@ -860,6 +878,9 @@ namespace adsim {
     std::unordered_map<std::string, ExpressionParam> gas_heat_capacity_{}; // [J/(mol-K)] - used when gas_heat_capacity_mode_ is CONSTANT
     ViscosityMode viscosity_mode_ = ViscosityMode::POLYNOMIAL;
     ExpressionParam viscosity_{1.8e-5}; // [Pa-s] - mixture value, used when viscosity_mode_ is CONSTANT
+    // Deck file format version 2 only (the registry); not in serialize below.
+    GasThermalConductivityMode thermal_conductivity_mode_ = GasThermalConductivityMode::POLYNOMIAL;
+    ExpressionParam thermal_conductivity_{0.025}; // [W/(m-K)] - mixture value, used when thermal_conductivity_mode_ is CONSTANT
     // Condensation on the inner wall (version 5; off by default).
     WallFilmCondensation wall_film_{};
     // Condensation on the solid, the liquid hold-up (version 6; off by default).

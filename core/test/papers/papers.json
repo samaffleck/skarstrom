@@ -260,6 +260,19 @@
         "The beds equalise at 3.6 bar at 9 bar, against the paper's 5.0 bar. A hand check with the paper's own isotherm puts a conserving equalisation of two identical beds at 4.3 bar or lower, so the paper's equalisation pressures, its closed mass balance and its isotherm do not agree. Imposing the paper's pressures reproduces Fig. 8 and halves the recovery gap, but it does not conserve the gas.",
         "The isothermal runs (25-26) are 26 recovery points below the paper (54 % against 79.7 %), an open disagreement. Run 26 passes through a plateau at cycles 4-6 (Kr recovery 57.0 %) before it settles at 50.8 %; the CSS check does not count a cycle whose state change is rising, so the run stops at cycle 23 on the default minimum cycles."
       ]
+    },
+    {
+      "id": "schell_2013",
+      "label": "Schell et al. (2013)",
+      "citation": "J. Schell, N. Casas, D. Marx, M. Mazzotti, Precombustion CO2 Capture by Pressure Swing Adsorption (PSA): Comparison of Laboratory PSA Experiments and Simulations, Industrial & Engineering Chemistry Research 52 (2013) 8311-8322.",
+      "doi": "10.1021/ie3026532",
+      "system": "H2 PSA: CO2/H2 (50/50) on AP3-60 activated carbon in two 1.2 m columns at 10, 20 and 30 bar, with pressure equalisation, co-current feed pressurisation and a counter-current feed purge",
+      "reference_kind": "measured purity and recovery (Table 2), thermocouples (Fig. 6, digitised) and equalisation pressures (Fig. 7, digitised); the paper's own simulations (Figs. 7 and 9, digitised)",
+      "findings": [
+        "The engine reproduces the paper's own model: over the 20 bar runs with 20 to 100 s of adsorption, the purity and the recovery of H2 and CO2 agree to 1.5 percentage points (2.5 for the H2 recovery at 20 s), and the equalisation pressures at 10, 20 and 30 bar to 0.09 bar.",
+        "Against the experiment, the H2 purity is 1.2 to 3.2 points off and the H2 recovery 2.0 to 6.1 points (printed uncertainty 1.5 and 3.5 to 5.8 points). The paper's model has the same differences: the measured purity falls more quickly with the adsorption time than either model gives. The measured equalisation pressures are 0.5 to 1.5 bar higher than in both models.",
+        "The bed temperatures agree to 2.3 K (10 bar), 3.4 K (20 bar) and 4.0 K (30 bar) pooled RMSE for swings of up to 55 K. This is not an independent prediction: the authors selected the heat of adsorption of CO2, the blowdown rate and the 10 bar feed flow with these experiments. The paper's gas conductivity (0.04 W/(m K)) matters: the engine's mixture value for CO2/H2 (0.1) lowers the H2 recovery by 2.5 points, so the constant conductivity was added as an option."
+      ]
     }
   ]
 }

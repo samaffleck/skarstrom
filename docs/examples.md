@@ -1,6 +1,6 @@
 # Examples
 
-This page lists the example scripts, the worked tutorials and the 67 example decks that ship with Skarstrom. Read [Getting Started](getting-started.md) first to install the package. [Python and the Command Line](python.md) describes the API that the scripts use.
+This page lists the example scripts, the worked tutorials and the 68 example decks that ship with Skarstrom. Read [Getting Started](getting-started.md) first to install the package. [Python and the Command Line](python.md) describes the API that the scripts use.
 
 Most example decks reproduce published adsorption studies. They are in `examples/decks/`, and the Python package bundles all of them (`skarstrom examples`, `skarstrom.examples.<name>`). An example deck is the quickest way to see a complete process: run it, examine its set-up (`skarstrom params deck.json --all`), and change it.
 
@@ -80,6 +80,7 @@ The runtimes are wall-clock times of a full run of the script on one core of a s
 | **Nguyen (2023)** | `Nguyen2023_Exp_I` … `Nguyen2023_Exp_X` | CO₂/N₂ VPSA on structured CALF-20: experiments I–V use the basic 4-step cycle, VI–X the 4-step cycle with light-product pressurisation (Table 2) |
 | **Nguyen (2025)** | `Nguyen2024_A0`, `Nguyen2024_B0` | The dry cases A0 and B0 (Table 1) of the humid-feed VSA experiments on structured CALF-20 (Adsorption 31 (2025) 45): the `Nguyen2023_Exp_VII` light-product-pressurisation deck at 0.96 bar and 22 °C. *New in 0.10.* |
 | **Perez (2019)** | `Perez2019_A`, `_B`, `_C1`, `_D1`, `_E`, `_F` | CO₂/N₂ VSA on zeolite 13X: A, B and C1 are the basic 4-step cycle, D1, E and F add light-product pressurisation (Table 3). `Perez2019_CaseStudy_Base` and `_Base_LPP` run A and D1 by devices on a 3-bed schedule ([case study](case-study-vsa.md), *New in 0.9.*) |
+| **Schell (2013)** | `Schell2013_20bar_40s` | H₂ PSA of CO₂/H₂ (50/50) on activated carbon AP3-60 at 20 bar: two beds with pressure equalisation, feed pressurisation and a feed purge (Table 2, 40 s of adsorption), from the [H₂ PSA validation](validation.md#schell-2013). *New in 0.27.* |
 | **Streb (2021)** | `Streb2021_A1` … `Streb2021_A7`, `Streb2021_B1`, `Streb2021_B2` | CO₂/CH₄ (A) and H₂/CO₂/CH₄ (B) breakthrough on zeolite 13X with thermocouple data, calibrated on A3 |
 | **Vysyaraju (2024)** | `Vysyaraju2024_PSA_exp1` | He/N₂ separation on binderless zeolite 5A, 5-step PSA |
 | **Ward (2022)** | `Ward2022_Q50ccm`, `Ward2022_Q100ccm`, `Ward2022_Q200ccm` | CO₂ breakthrough on activated carbon at three feed flow rates |

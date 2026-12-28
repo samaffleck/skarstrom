@@ -75,6 +75,7 @@ __all__ = [
     "Perez2019_D1",
     "Perez2019_E",
     "Perez2019_F",
+    "Schell2013_20bar_40s",
     "Streb2021_A1",
     "Streb2021_A2",
     "Streb2021_A3",
@@ -516,6 +517,13 @@ Perez2019_F = Example('Perez2019_F', 'Config F', 'Config F - Perez et al. (2019)
 Config F - Perez et al. (2019) four-step VSA cycle with light-product pressurisation,
 CO2/N2 on 13X."""
 
+Schell2013_20bar_40s = Example('Schell2013_20bar_40s', 'Schell 2013 - H2 PSA, 20 bar, 40 s adsorption', 'Two-bed PSA of CO2/H2 (50/50) on AP3-60 activated carbon with pressure equalisation: Schell, Casas, Marx & Mazzotti, Ind. Eng. Chem. Res. 52 (2013) 8311-8322, doi:10.1021/ie3026532.')
+"""Schell 2013 - H2 PSA, 20 bar, 40 s adsorption
+
+Two-bed PSA of CO2/H2 (50/50) on AP3-60 activated carbon with pressure equalisation:
+Schell, Casas, Marx & Mazzotti, Ind. Eng. Chem. Res. 52 (2013) 8311-8322,
+doi:10.1021/ie3026532."""
+
 Streb2021_A1 = Example('Streb2021_A1', 'Streb 2021 - Experiment A1', 'Binary CO2/CH4 separation breakthrough test based on Streb et al. 2021, experiment A1. This simulation models a breakthrough experiment for 13X zeolite in a lab-scale test rig at atmospheric pressure (1 bar). This is identical to experiment A3 except operated at lower pressure, allowing comparison of pressure effects on separation performance. The bed is initially saturated with helium and then fed with an equimolar binary mixture of CO2 and CH4. The adsorbent uses an Extended Sips2 isotherm model for both components and linear driving force models for mass transfer. The simulation includes coupled heat and mass transfer with internal and external heat transfer mechanisms. Wall heat transfer is neglected in this configuration. Experimental breakthrough data is included and can be plotted to validate the solver performance. This test demonstrates the ability to model competitive adsorption in binary systems at atmospheric pressure conditions.')
 """Streb 2021 - Experiment A1
 
@@ -726,6 +734,7 @@ ALL: Tuple[Example, ...] = (
     Perez2019_D1,
     Perez2019_E,
     Perez2019_F,
+    Schell2013_20bar_40s,
     Streb2021_A1,
     Streb2021_A2,
     Streb2021_A3,
