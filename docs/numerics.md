@@ -243,13 +243,144 @@ The measurements separate the possible causes:
 
 **Recommendation.** The step sizes of the previous cycle give no more than IDA's own estimate, and they need stored state. Do not add them. Two changes are worth a decision, and each one moves results within the errors above:
 
-1. A step-growth threshold between 1.2 and 1.5 as the default. It is the only remedy that saves steps on every deck, but on `Perez2019_A` it saves no time. Before the change, compare full runs to CSS on all the example decks, because the error can be larger (five times on `Vysyaraju2024_PSA_exp1`).
+1. A step-growth threshold between 1.2 and 1.5 as the default. It is the only remedy that saves steps on every deck, but on `Perez2019_A` it saves no time. The error can be larger (five times on `Vysyaraju2024_PSA_exp1`). [Full runs to CSS](#step-growth-threshold-full-runs-to-css) on all the example decks give 1.5 as the better value.
 2. `weno_scaled` for decks such as `Perez2019_A`, where the error-test failures are many. This is a change of the discretisation, so it needs a grid study.
 
 An `init_step` of 0 is a smaller gain that you can use now. `IDASettings::step_growth_threshold_` is a transient C++ switch (0 = IDA's default of 2). A deck does not store it.
 
 !!! note "New in 0.27"
     `IDASettings::step_growth_threshold_` and the `bench_step_start` tool.
+
+#### Step-growth threshold: full runs to CSS
+
+The section above measures one cycle at CSS on five decks. This section measures full runs, from the initial conditions to the CSS stop, on all 67 example decks. The variants are `step_growth_threshold_` = 1.2, 1.35 and 1.5, and 1.2 with `init_step` = 0. Nothing here changes a default.
+
+**Method.** `core/bench/bench_css_sweep.cpp` runs one deck with one variant and writes the counters, the KPIs of each cycle and the end state. `core/bench/css_sweep_report.py` compares the runs.
+
+- Each deck uses its own settings and its own CSS rule. The 25 decks with one cycle (breakthrough and single-cycle runs) run that cycle.
+- The two Arora decks and `FiveStepProductPurge` have no CSS rule. They use the end-of-cycle state test here, with a maximum of 500 cycles.
+- `Fernandez2015_RFR_Dry` and `Vysyaraju2024_PSA_exp1` stop at their own limit of 60 cycles before CSS. They ran again with a higher limit.
+- The reference runs use a relative tolerance of 10⁻⁸ (10⁻⁹ for `Fernandez2015_RFR_Dry`, whose own tolerance is 10⁻⁷). They cover 20 decks: those with the largest differences, and some typical ones.
+
+**Result.** All the runs completed, and no variant changed whether a deck reaches CSS. All 67 decks together:
+
+| Relative to the plain run | 1.2 | 1.35 | 1.5 | 1.2 and `init_step` = 0 |
+|---|---|---|---|---|
+| Integrator steps (plain: 15.5 million) | −24 % | −22 % | −18 % | −27 % |
+| Error-test failures (plain: 315,535) | × 3.0 | × 2.4 | × 2.1 | × 3.0 |
+| Newton failures (plain: 129,392) | −6 % | −5 % | −2 % | −6 % |
+| Residual evaluations | −11 % | −12 % | −11 % | −12 % |
+| Linear-solver setups | +11 % | +9 % | +6 % | −15 % |
+| Wall time, geometric mean of ten decks | −11 % | −9 % | −8 % | −16 % |
+| Decks with a different number of cycles to CSS | 7 | 3 | 2 | 5 |
+
+The wall times of the ten decks are medians of five runs, one run at a time, on a shared 4-core machine. The spread of the five runs is about 18 %, so the differences between the three thresholds are not significant. The three thresholds save the same number of residual evaluations. Thus the additional steps that a lower threshold saves do not become additional time: the rejected attempts and the setups use them up.
+
+**Accuracy.**
+
+- *Purity and recovery* change by 7×10⁻⁶ or less on all the decks and variants. This is less than the CSS tolerance (2×10⁻⁵).
+- *Productivity* changes by 2×10⁻⁵ (relative) or less, with two exceptions. On `Arora2021_LiLSX_PSA` the change is 4×10⁻⁵ after 500 cycles. On `Fernandez2015_RFR_Dry` it is 7×10⁻⁴, but there the "product" is the 0.1 % of the methane that does not react, and the recovery changes by less than 10⁻⁶. The plain run of that deck is not more accurate: its error against the reference is 3×10⁻⁴.
+- *Electrical energy* changes by 2×10⁻⁵ or less.
+- *Thermal energy and cooling duty* change by up to 4×10⁻⁴ on the TSA and DAC decks. This is more than the solver tolerance. The error of the plain run against the reference is up to 3×10⁻⁴ (`Illustrative_Humid_DAC_TVSA`, cooling duty) and that of the variants is up to 5×10⁻⁴ (`Illustrative_TSA_13X`, thermal energy, where the plain run has 7×10⁻⁵). These KPIs are quadratures, and the error test does not include the quadratures (`IDASettings::quadrature_error_control_` is off).
+- *End state.* The largest error of a differential unknown against the reference is 2×10⁻⁵ for the plain runs and 7×10⁻⁵ for the variants, both on `Vysyaraju2024_PSA_exp1` or `Fernandez2015_RFR_Dry`, for runs of the same number of cycles.
+
+**Cycles to CSS.** Most changes are one cycle. The exception is `Vysyaraju2024_PSA_exp1` with a threshold of 1.2: 88 cycles in place of 73. The deck has a short blowdown pulse. With a threshold of 1.2, the integration error changes the end-of-cycle state by up to 4×10⁻⁵ from cycle to cycle, which is more than the CSS tolerance, so the necessary three consecutive cycles come late. The run then saves 9 % of the steps, not 25 %. The thresholds of 1.35 and 1.5 stop after 73 and 72 cycles.
+
+**Paper validation.** The paper tests ran on a local build with each of the three thresholds as the default.
+
+| | Plain | 1.2 | 1.35 | 1.5 |
+|---|---|---|---|---|
+| Tests that pass | 137 of 137 | 136 | 136 | 136 |
+| Metrics within tolerance | 680 of 680 | 680 | 680 | 680 |
+| Rejected attempts per step in the worst cycle of `Fernandez2015Test.RFR_Wet_Fig6b` | 0.19 | 0.30 | 0.30 | 0.26 |
+
+- *Metrics.* The largest change of an error is 0.23 of its tolerance. It is on an error of 10⁻⁶ (`Dolat2025Test`, surface coverage at the start of hydrogenation). The other quantities move by 0.04 of their tolerance or less.
+- *The test that fails* is the same one for the three thresholds. Its metric does not change (148.4 K), but the run gets a `STEP_RETRIES` [run-health](run-health.md) warning, and the test does not permit one. The warning compares the rejected attempts with the accepted steps (limit 0.25). At 1.2 the number of rejected attempts stays the same and the number of steps falls by 39 %, so the ratio increases without a less healthy run. No example deck gets this warning.
+- *CSS stops.* The 28 runs of the Luberti 2026 tests stop up to 6 (1.2), 7 (1.35) and 9 (1.5) cycles earlier or later, of 23 to 64. Their KPIs stay within their tolerances.
+
+**Recommendation.** If the default changes, use **1.5**. Do not use 1.2.
+
+1. The three thresholds save the same time within the noise, about 10 %.
+2. 1.5 has the fewest side effects: the fewest error-test failures, and one-cycle changes of the CSS stop on two example decks only. 1.2 delays the CSS stop of `Vysyaraju2024_PSA_exp1` by 15 cycles.
+3. Before the change, make a decision on the `STEP_RETRIES` limit. Its value of 0.25 is for a threshold of 2, and one paper test gets the warning at each threshold.
+4. The accuracy does not prevent the change. If the thermal energy KPIs must be better than 5×10⁻⁴, put the quadratures in the error test. That applies to the plain run too.
+
+An `init_step` of 0 is the cheaper improvement: with 1.2 it saves 15 % of the setups, where the threshold alone adds 11 %. A threshold of 1.5 with an `init_step` of 0 is not measured.
+
+**Results for each deck.** The three values are for the thresholds 1.2 / 1.35 / 1.5. One value of *Cycles* means that all the runs have the same number. *Purity, recovery* (absolute), *Other KPIs* (relative) and *End state* (relative to the largest value of the field) are the largest differences of the three variants from the plain run, at the last cycle of each run. An end-state difference near 2×10⁻⁴ comes from a stop one cycle earlier or later. A dash means that the deck tracks no KPI. The wall times are medians of three runs of at most 15 cycles, with four runs at the same time on the shared machine. Their spread is about 20 %, so use them only for the sum of the decks. The rows of `Fernandez2015_RFR_Dry` and `Vysyaraju2024_PSA_exp1` are the runs with the higher cycle limit.
+
+| Deck | Cycles | Steps | Error-test failures | Newton failures | Wall time | Purity, recovery | Other KPIs | End state |
+|---|---|---|---|---|---|---|---|---|
+| `Arora2021_LiLSX_PSA` | 500 (no CSS) | 1,778,035: −26 / −23 / −20 % | 5,876 → 83,102 / 49,383 / 32,954 | 16,646 → 17,168 / 17,757 / 17,307 | +20 / +22 / +16 % | 2×10⁻⁶ | 4×10⁻⁵ | 4×10⁻⁶ |
+| `Arora2021_LiLSX_PVSA` | 500 (no CSS) | 2,048,288: −24 / −22 / −18 % | 19,474 → 120,199 / 85,356 / 63,674 | 14,312 → 14,457 / 15,324 / 15,623 | −29 / −32 / −4 % | 7×10⁻⁷ | 2×10⁻⁶ | 2×10⁻⁶ |
+| `Casas2012_Fig4_50_50_15bar_25C` | 1 | 4,170: −35 / −29 / −21 % | 15 → 184 / 126 / 91 | 63 → 63 / 72 / 76 | −57 / −55 / −3 % | – | – | 2×10⁻⁵ |
+| `Casas2012_Fig6_25_75_15bar_25C` | 1 | 4,506: −43 / −35 / −28 % | 16 → 156 / 123 / 84 | 53 → 62 / 77 / 74 | −56 / −51 / −18 % | – | – | 3×10⁻⁵ |
+| `Casas2012_Fig6_75_25_15bar_25C` | 1 | 4,370: −33 / −29 / −22 % | 40 → 213 / 137 / 87 | 57 → 46 / 54 / 60 | −25 / −14 / −16 % | – | – | 1×10⁻⁵ |
+| `Dolat2025_DFM_Cycle` | 5 | 8,561: −23 / −20 / −17 % | 223 → 749 / 621 / 483 | 10 → 16 / 28 / 22 | +2 / +8 / +1 % | 1×10⁻⁷ | 1×10⁻⁷ | 6×10⁻⁶ |
+| `Fernandez2015_LightOff` | 1 | 337: −19 / −19 / −17 % | 1 → 25 / 21 / 13 | 0 → 0 / 0 / 0 | +1 / 0 / 0 % | 7×10⁻⁹ | 1×10⁻⁸ | 3×10⁻¹⁴ |
+| `Fernandez2015_RFR_Dry` | 72 → 71 / 72 / 72 | 172,323: −35 / −30 / −25 % | 3,661 → 5,714 / 5,995 / 6,399 | 5,457 → 4,509 / 5,129 / 5,040 | −13 / +11 / −7 % | 9×10⁻⁷ | 7×10⁻⁴ | 5×10⁻⁵ |
+| `Ferre2026_NaYF` | 160 → 161 / 160 / 160 | 853,552: −27 / −24 / −19 % | 23,134 → 81,329 / 64,728 / 51,260 | 6,754 → 5,375 / 5,800 / 5,833 | −13 / −17 / −21 % | – | – | 2×10⁻⁴ |
+| `FiveStepProductPurge` | 96 | 240,097: −22 / −21 / −17 % | 9,848 → 18,287 / 16,674 / 16,731 | 2,502 → 3,093 / 2,896 / 2,621 | +1 / +14 / +9 % | – | – | 4×10⁻⁵ |
+| `Haghpanah2013_Fig5Benchmark` | 96 | 170,687: −25 / −24 / −20 % | 2,665 → 8,155 / 7,812 / 6,449 | 1,725 → 1,538 / 1,553 / 1,671 | −3 / +1 / +15 % | 8×10⁻⁷ | 1×10⁻⁶ | 2×10⁻⁶ |
+| `Haghpanah2013_PL002` | 219 | 487,918: −20 / −18 / −15 % | 17,553 → 38,217 / 33,009 / 29,432 | 2,642 → 2,423 / 2,364 / 2,617 | −4 / −5 / −20 % | 3×10⁻⁷ | 9×10⁻⁷ | 9×10⁻⁶ |
+| `Haghpanah2013_PL003` | 242 | 533,250: −20 / −19 / −16 % | 22,597 → 45,858 / 40,166 / 37,162 | 3,018 → 2,863 / 2,570 / 2,926 | +30 / −10 / −14 % | 5×10⁻⁷ | 2×10⁻⁵ | 8×10⁻⁶ |
+| `Haghpanah2013_PL005` | 183 | 428,688: −20 / −19 / −15 % | 13,649 → 32,300 / 28,282 / 25,528 | 2,701 → 2,667 / 2,674 / 2,648 | −1 / −4 / −3 % | 7×10⁻⁷ | 1×10⁻⁵ | 5×10⁻⁶ |
+| `Haghpanah2013_PL007` | 198 | 457,247: −22 / −21 / −17 % | 13,257 → 33,090 / 28,759 / 25,880 | 3,190 → 3,196 / 2,961 / 2,864 | −3 / −1 / −1 % | 2×10⁻⁶ | 8×10⁻⁶ | 8×10⁻⁶ |
+| `Haghpanah2013_PL010` | 145 → 145 / 146 / 145 | 346,092: −22 / −20 / −17 % | 9,524 → 24,273 / 21,658 / 18,665 | 2,779 → 2,543 / 2,424 / 2,562 | −3 / −14 / −2 % | 2×10⁻⁶ | 2×10⁻⁶ | 2×10⁻⁴ |
+| `Haghpanah2013_Sec61` | 514 → 515 / 514 / 514 | 854,031: −19 / −18 / −15 % | 35,854 → 75,808 / 67,903 / 63,325 | 1,820 → 1,213 / 1,217 / 1,351 | −2 / −9 / −6 % | 7×10⁻⁶ | 2×10⁻⁵ | 2×10⁻⁴ |
+| `Illustrative_DAC_Breakthrough` | 1 | 997: −19 / −17 / −12 % | 68 → 101 / 99 / 105 | 14 → 12 / 16 / 19 | −10 / −4 / −3 % | 2×10⁻⁷ | 2×10⁻⁷ | 2×10⁻⁶ |
+| `Illustrative_DAC_TVSA_Degradation` | 5 | 11,491: −21 / −20 / −17 % | 209 → 590 / 541 / 401 | 254 → 302 / 274 / 300 | −11 / −9 / −7 % | 9×10⁻⁷ | 1×10⁻⁴ | 3×10⁻⁶ |
+| `Illustrative_Diluted_Bed` | 1 | 1,847: −42 / −34 / −28 % | 2 → 54 / 32 / 25 | 13 → 11 / 9 / 10 | −34 / −27 / −20 % | – | – | 2×10⁻⁶ |
+| `Illustrative_Humid_DAC_Breakthrough` | 1 | 2,314: −36 / −28 / −22 % | 59 → 129 / 122 / 101 | 95 → 102 / 119 / 101 | −19 / −11 / −9 % | 6×10⁻⁷ | 2×10⁻⁶ | 6×10⁻⁶ |
+| `Illustrative_Humid_DAC_TVSA` | 12 | 31,130: −23 / −21 / −17 % | 658 → 1,951 / 1,517 / 1,195 | 252 → 207 / 206 / 211 | −9 / −10 / −9 % | 3×10⁻⁷ | 2×10⁻⁴ | 4×10⁻⁶ |
+| `Illustrative_Humid_DAC_TVSA_Holdup` | 17 | 52,906: −21 / −19 / −16 % | 2,087 → 4,176 / 3,787 / 3,470 | 782 → 748 / 718 / 770 | −16 / −11 / −22 % | 8×10⁻⁷ | 5×10⁻⁵ | 1×10⁻⁵ |
+| `Illustrative_Humid_DAC_TVSA_Wall_Film` | 12 | 34,543: −22 / −20 / −16 % | 958 → 2,347 / 2,087 / 1,623 | 271 → 210 / 257 / 266 | −9 / −24 / −12 % | 2×10⁻⁶ | 3×10⁻⁴ | 1×10⁻⁵ |
+| `Illustrative_TSA_13X` | 24 | 46,970: −31 / −28 / −22 % | 777 → 2,821 / 2,376 / 1,951 | 529 → 409 / 405 / 451 | −7 / −21 / −7 % | 2×10⁻⁷ | 4×10⁻⁴ | 6×10⁻⁶ |
+| `Nguyen2022_Fig4` | 1 | 774: −35 / −20 / −18 % | 6 → 23 / 12 / 25 | 6 → 6 / 5 / 4 | −51 / −46 / −45 % | – | – | 2×10⁻⁶ |
+| `Nguyen2022_Fig4_100pct` | 1 | 995: −43 / −40 / −27 % | 14 → 44 / 28 / 28 | 8 → 15 / 15 / 12 | −23 / −24 / −18 % | – | – | 1×10⁻⁶ |
+| `Nguyen2022_Fig4_50pct` | 1 | 764: −38 / −25 / −19 % | 8 → 19 / 33 / 18 | 3 → 5 / 2 / 3 | −29 / −4 / −17 % | – | – | 2×10⁻⁶ |
+| `Nguyen2022_Fig5` | 1 | 1,294: −32 / −27 / −19 % | 5 → 43 / 28 / 23 | 6 → 4 / 7 / 6 | −28 / −17 / −6 % | – | – | 2×10⁻⁶ |
+| `Nguyen2022_Fig5_30pct` | 1 | 1,519: −42 / −34 / −30 % | 5 → 63 / 44 / 28 | 12 → 8 / 12 / 8 | −27 / −23 / −28 % | – | – | 3×10⁻⁷ |
+| `Nguyen2022_Fig5_5pct` | 1 | 1,144: −42 / −36 / −34 % | 6 → 27 / 19 / 10 | 4 → 4 / 4 / 3 | −31 / −33 / −30 % | – | – | 2×10⁻⁶ |
+| `Nguyen2023_Exp_I` | 37 | 103,649: −29 / −26 / −20 % | 704 → 4,961 / 3,745 / 2,465 | 698 → 710 / 731 / 762 | −30 / −27 / −21 % | 4×10⁻⁷ | 6×10⁻⁷ | 5×10⁻⁶ |
+| `Nguyen2023_Exp_II` | 42 | 86,261: −29 / −26 / −20 % | 690 → 3,866 / 2,917 / 2,140 | 621 → 706 / 676 / 648 | −13 / −10 / −16 % | 3×10⁻⁷ | 5×10⁻⁷ | 1×10⁻⁵ |
+| `Nguyen2023_Exp_III` | 45 | 84,405: −29 / −27 / −21 % | 718 → 3,682 / 3,044 / 2,196 | 644 → 687 / 628 / 641 | −6 / −7 / +9 % | 6×10⁻⁷ | 8×10⁻⁷ | 8×10⁻⁶ |
+| `Nguyen2023_Exp_IV` | 46 | 81,972: −28 / −26 / −20 % | 665 → 3,500 / 3,023 / 2,159 | 603 → 624 / 635 / 579 | −16 / −12 / −1 % | 4×10⁻⁷ | 5×10⁻⁷ | 7×10⁻⁶ |
+| `Nguyen2023_Exp_IX` | 351 → 352 / 351 / 351 | 443,296: −28 / −25 / −21 % | 8,212 → 18,903 / 16,303 / 15,919 | 5,390 → 4,295 / 4,710 / 5,035 | −7 / −9 / −11 % | 8×10⁻⁷ | 6×10⁻⁷ | 3×10⁻⁵ |
+| `Nguyen2023_Exp_V` | 50 | 80,980: −30 / −27 / −21 % | 618 → 3,451 / 2,802 / 2,003 | 571 → 621 / 547 / 569 | −17 / +10 / −13 % | 9×10⁻⁷ | 1×10⁻⁶ | 1×10⁻⁵ |
+| `Nguyen2023_Exp_VI` | 73 | 137,367: −26 / −24 / −19 % | 1,939 → 5,626 / 4,498 / 3,481 | 1,695 → 1,280 / 1,469 / 1,464 | −3 / −4 / −3 % | 2×10⁻⁶ | 2×10⁻⁶ | 7×10⁻⁶ |
+| `Nguyen2023_Exp_VII` | 183 → 184 / 184 / 184 | 288,561: −26 / −24 / −20 % | 6,352 → 14,683 / 11,296 / 11,873 | 4,055 → 3,570 / 3,590 / 3,758 | +4 / −3 / −6 % | 2×10⁻⁶ | 2×10⁻⁶ | 3×10⁻⁵ |
+| `Nguyen2023_Exp_VIII` | 216 | 293,741: −26 / −24 / −20 % | 6,095 → 13,026 / 11,676 / 11,223 | 3,504 → 3,339 / 3,296 / 3,417 | −12 / −12 / −6 % | 2×10⁻⁶ | 2×10⁻⁶ | 8×10⁻⁶ |
+| `Nguyen2023_Exp_X` | 422 → 422 / 423 / 422 | 524,350: −28 / −25 / −21 % | 10,509 → 21,282 / 20,856 / 19,575 | 5,563 → 5,222 / 5,154 / 5,360 | −8 / +9 / −3 % | 5×10⁻⁶ | 6×10⁻⁶ | 2×10⁻⁵ |
+| `Nguyen2024_A0` | 38 | 79,675: −27 / −23 / −18 % | 493 → 3,353 / 1,510 / 1,193 | 553 → 641 / 619 / 590 | −12 / −3 / −3 % | 4×10⁻⁷ | 4×10⁻⁷ | 7×10⁻⁶ |
+| `Nguyen2024_B0` | 189 | 291,816: −27 / −24 / −20 % | 6,368 → 14,458 / 12,158 / 12,292 | 4,256 → 3,700 / 3,501 / 3,850 | −18 / −8 / −17 % | 4×10⁻⁶ | 5×10⁻⁶ | 1×10⁻⁵ |
+| `Perez2019_A` | 68 | 201,793: −21 / −19 / −16 % | 11,708 → 23,861 / 20,426 / 18,020 | 1,349 → 1,401 / 1,386 / 1,375 | −7 / −7 / −11 % | 8×10⁻⁷ | 1×10⁻⁶ | 2×10⁻⁶ |
+| `Perez2019_B` | 81 | 194,741: −20 / −18 / −15 % | 12,446 → 22,265 / 18,983 / 17,175 | 1,313 → 1,368 / 1,350 / 1,315 | −7 / −3 / −6 % | 2×10⁻⁶ | 4×10⁻⁶ | 2×10⁻⁶ |
+| `Perez2019_C1` | 99 | 171,122: −20 / −19 / −16 % | 10,610 → 17,144 / 15,087 / 13,901 | 1,138 → 1,138 / 1,157 / 1,183 | +2 / +10 / −7 % | 2×10⁻⁶ | 3×10⁻⁶ | 3×10⁻⁶ |
+| `Perez2019_CaseStudy_Base` | 49 | 150,685: −23 / −21 / −17 % | 7,690 → 17,205 / 14,869 / 12,523 | 1,130 → 1,252 / 1,177 / 1,298 | −4 / −3 / 0 % | 9×10⁻⁷ | 2×10⁻⁶ | 4×10⁻⁶ |
+| `Perez2019_CaseStudy_Base_LPP` | 94 | 190,232: −21 / −20 / −16 % | 4,056 → 12,058 / 11,063 / 9,024 | 1,823 → 1,459 / 1,602 / 1,727 | −1 / +1 / −5 % | 2×10⁻⁶ | 2×10⁻⁶ | 7×10⁻⁶ |
+| `Perez2019_D1` | 197 | 301,287: −24 / −22 / −19 % | 5,311 → 12,101 / 10,583 / 9,247 | 3,321 → 2,789 / 2,914 / 2,903 | −7 / −5 / −1 % | 1×10⁻⁶ | 2×10⁻⁶ | 4×10⁻⁶ |
+| `Perez2019_E` | 462 | 599,206: −25 / −23 / −19 % | 6,250 → 19,919 / 17,319 / 13,794 | 5,016 → 4,878 / 4,774 / 4,839 | −13 / −15 / −3 % | 2×10⁻⁶ | 2×10⁻⁶ | 4×10⁻⁶ |
+| `Perez2019_F` | 1016 | 1,195,088: −25 / −23 / −19 % | 9,500 → 32,865 / 27,772 / 20,926 | 8,633 → 8,083 / 8,198 / 8,891 | +3 / −4 / +6 % | 1×10⁻⁶ | 1×10⁻⁶ | 4×10⁻⁶ |
+| `Streb2021_A1` | 1 | 17,038: −31 / −27 / −22 % | 713 → 1,464 / 1,283 / 1,158 | 437 → 445 / 388 / 379 | −22 / −27 / −15 % | – | – | 4×10⁻⁶ |
+| `Streb2021_A2` | 1 | 12,351: −32 / −28 / −22 % | 363 → 1,126 / 1,011 / 840 | 243 → 201 / 258 / 243 | −21 / −4 / −28 % | – | – | 2×10⁻⁵ |
+| `Streb2021_A3` | 1 | 10,338: −30 / −26 / −20 % | 298 → 856 / 733 / 608 | 320 → 290 / 286 / 347 | −21 / −20 / −10 % | – | – | 2×10⁻⁶ |
+| `Streb2021_A4` | 1 | 8,939: −30 / −27 / −21 % | 219 → 652 / 538 / 489 | 228 → 335 / 300 / 306 | −15 / −17 / −11 % | – | – | 2×10⁻⁵ |
+| `Streb2021_A5` | 1 | 7,727: −33 / −28 / −22 % | 117 → 547 / 425 / 320 | 156 → 188 / 180 / 158 | −22 / −21 / −23 % | – | – | 1×10⁻⁵ |
+| `Streb2021_A6` | 1 | 9,543: −30 / −25 / −22 % | 212 → 784 / 643 / 488 | 178 → 133 / 171 / 179 | −17 / −11 / −2 % | – | – | 1×10⁻⁵ |
+| `Streb2021_A7` | 1 | 8,545: −29 / −25 / −19 % | 122 → 618 / 432 / 356 | 146 → 174 / 172 / 129 | +6 / −9 / −3 % | – | – | 2×10⁻⁵ |
+| `Streb2021_B1` | 1 | 17,229: −36 / −32 / −25 % | 74 → 421 / 348 / 232 | 1,591 → 1,833 / 1,874 / 1,826 | −11 / −8 / −12 % | – | – | 1×10⁻⁵ |
+| `Streb2021_B2` | 1 | 14,883: −32 / −29 / −23 % | 350 → 943 / 780 / 605 | 504 → 761 / 686 / 579 | −21 / −20 / −8 % | – | – | 7×10⁻⁶ |
+| `Vysyaraju2024_PSA_exp1` | 73 → 88 / 73 / 72 | 250,975: −9 / −23 / −20 % | 2,101 → 19,136 / 12,288 / 9,135 | 1,333 → 1,440 / 1,161 / 1,247 | 0 / −5 / −8 % | – | – | 9×10⁻⁵ |
+| `Ward2022_Q100ccm` | 1 | 1,685: −40 / −28 / −18 % | 8 → 41 / 29 / 36 | 10 → 12 / 11 / 11 | −29 / −15 / +12 % | – | – | 7×10⁻⁷ |
+| `Ward2022_Q200ccm` | 1 | 1,840: −39 / −31 / −27 % | 14 → 73 / 40 / 29 | 11 → 13 / 12 / 16 | −25 / −21 / −19 % | – | – | 1×10⁻⁶ |
+| `Ward2022_Q50ccm` | 1 | 1,702: −45 / −34 / −29 % | 8 → 22 / 32 / 32 | 10 → 8 / 11 / 10 | −52 / −28 / −38 % | – | – | 8×10⁻⁶ |
+| `Ward2024` | 160 | 516,356: −24 / −21 / −17 % | 10,136 → 40,068 / 33,784 / 26,311 | 3,063 → 2,700 / 2,897 / 3,000 | −11 / +21 / −2 % | 2×10⁻⁷ | 2×10⁻⁷ | 2×10⁻⁵ |
+| `WardPini2022_13X_PL003` | 193 | 316,303: −21 / −21 / −18 % | 5,280 → 16,438 / 16,006 / 12,968 | 2,841 → 2,932 / 2,033 / 2,217 | −7 / −8 / −7 % | 4×10⁻⁷ | 6×10⁻⁷ | 2×10⁻⁵ |
+| `WardPini2022_ZIF36FRL_PL007` | 166 → 165 / 166 / 166 | 273,852: −22 / −22 / −17 % | 3,483 → 14,446 / 12,623 / 9,356 | 2,018 → 1,183 / 1,317 / 1,555 | −3 / −12 / −4 % | 6×10⁻⁷ | 6×10⁻⁷ | 7×10⁻⁵ |
+
+!!! note "New in 0.27"
+    The `bench_css_sweep` tool.
 
 ### The linear solver and the Jacobian
 
