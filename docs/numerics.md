@@ -116,6 +116,123 @@ The deck stores the scheme as a solver setting (`"Advection_Scheme"` in `Solver_
 
 **Order of accuracy.** The method of manufactured solutions measures the order of the whole discretisation with every term active at once: a smooth, time-dependent solution for $P$, $y$, $u$, $q$ (and $T$) is substituted into the continuous equations, the remainder is added to the residuals as a source through a verification-only hook (`ModelOptions::manufactured_sources`, `adsim/equations/manufactured_sources.h`: not serialised, not reachable from a deck, Python or the web, and with no source set the results are bit-identical), and the discrete solution is compared with the chosen one on 20 to 160 cells ([verification](verification.md#test_manufactured_solutionscpp)). Isothermally, with dispersion, LDF kinetics on a Langmuir isotherm and Darcy flow, every field converges at order 1 with Upwind and order 2 with WENO and van Leer: the central dispersion, pressure and Darcy terms and the cell-centre sampling are second order, so WENO's third-order interior reconstruction shows only on coarse grids (interior error order 2.5 to 2.8 there). The bed-end faces take the upwind value in every scheme, which is first order wherever the profile has a slope at the bed end (as at the outlet of a breakthrough, where it caps the outlet-curve order at 1); with the zero end gradients the Danckwerts conditions impose on a dispersed profile it is second order. With the energy balance on, the temperature converges at the same orders (1 with Upwind; 2.0 to 2.25 with WENO and 1.95 to 2.03 with van Leer on 20 to 160 cells, still 2.0 from 320 to 640 cells), and the other fields keep their isothermal orders. When the face temperature was always the upwind value it converged at first order for every scheme, and on fine grids that error pulled the other fields of WENO and van Leer towards first order too. On a non-uniform grid (two layers whose cells differ in width by a factor of two) the cell fields keep these orders, in the maximum norm too; only the velocity of the interface face, set by a two-point pressure gradient at a face that is not midway between the cell centres, is first order at that one face.
 
+#### Grid study: `weno_scaled` against WENO
+
+This section compares `settings.advection_scheme` = `weno_scaled` with the default `weno` on 21 cyclic example decks, on six breakthrough decks and on the paper tests. Nothing here changes a default or a deck.
+
+**Method.** `scripts/verification/advection_scheme_study.py` runs the decks and writes the tables. *New in 0.27.*
+
+- *Decks.* All the `Perez2019_*` decks and the decks of the step-start study. The others are one or two decks of each other family: VSA (`Haghpanah2013_PL003`, `WardPini2022_13X_PL003`, `Nguyen2023_Exp_VI`, `Ward2024`), PSA and PVSA with a light product (`Vysyaraju2024_PSA_exp1`, `Ferre2026_NaYF`, `Arora2021_LiLSX_PVSA`), direct air capture (`Illustrative_DAC_TVSA_Degradation`, `Illustrative_Humid_DAC_TVSA`) and a reverse-flow reactor (`Fernandez2015_RFR_Dry`, which ships with `weno_scaled`).
+- *Grids.* Four or five grids for each deck. Each grid has twice the cells of the one before it.
+- *KPIs at CSS.* The state tolerance of the decks (2×10⁻⁵) leaves a KPI error of up to about 10⁻⁴ on a deck that goes slowly to CSS. This is as large as the difference between the schemes. Thus each run continues with a state tolerance of 2×10⁻⁷ and acceleration. The script uses Newton-Krylov acceleration, for a maximum of 400 cycles. Seven slow decks ran in this way. The other decks ran with Anderson acceleration and a maximum of 60 cycles, which was sufficient. The largest state change that remains is 2×10⁻⁶, but it is 10⁻⁵ on `Vysyaraju2024_PSA_exp1`.
+- *Reference.* Each scheme has its own reference: the Richardson extrapolation of its three finest grids. The two references are independent. Their difference is a check of the errors.
+- *Cost at equal error.* The cost of one cycle at CSS, at the grid on which each scheme has the smaller of the two errors on the deck's own grid. Steps × cells is the measure of the work, because the cost of a step is proportional to the number of cells.
+
+**Recovery and cost of one cycle at CSS.** Each pair is WENO / `weno_scaled`. The number in bold is the deck's own grid. The error, the steps and the failures are on that grid. A dash in the order column means that the three grids give no order between 0.5 and 4; the extrapolation then uses order 1.
+
+| Deck | Cells (range) | Order | Error of the recovery | Difference of the references | Steps | Error-test failures | Steps at equal error | Steps × cells at equal error |
+|---|---|---|---|---|---|---|---|---|
+| `Illustrative_TSA_13X` | **30** (15–240) | 2.6 / – | 5.6×10⁻⁴ / 4.3×10⁻⁴ | 7.7×10⁻⁶ | 2050 / 1885 (−8 %) | 44 / 32 | 0.87 | 0.76 |
+| `Illustrative_DAC_TVSA_Degradation` | **10** (10–80) | 1.4 / 1.4 | 1.7×10⁻² / 1.6×10⁻² | 1.4×10⁻⁴ | 2346 / 2295 (−2 %) | 48 / 38 | 0.96 | 0.92 |
+| `Haghpanah2013_Fig5Benchmark` | **10** (10–160) | 2.8 / 3.1 | 6.8×10⁻³ / 5.6×10⁻³ | 3.2×10⁻⁷ | 1772 / 1650 (−7 %) | 26 / 17 | 0.91 | 0.83 |
+| `WardPini2022_13X_PL003` | **10** (10–80) | 2.1 / 2.6 | 1.6×10⁻² / 1.5×10⁻² | 5.6×10⁻⁵ | 1657 / 1554 (−6 %) | 29 / 15 | 0.92 | 0.87 |
+| `Illustrative_Humid_DAC_TVSA` | **20** (10–80) | 2.0 / 2.1 | 3.3×10⁻⁴ / 2.9×10⁻⁴ | 9.1×10⁻⁷ | 2205 / 2002 (−9 %) | 36 / 19 | 0.89 | 0.82 |
+| `Perez2019_A` | **80** (20–320) | 2.4 / 3.0 | 1.7×10⁻⁴ / 1.0×10⁻⁴ | 1.1×10⁻⁷ | 3196 / 2025 (−37 %) | 178 / 20 | 0.61 | 0.49 |
+| `Nguyen2023_Exp_I` | **80** (20–320) | 1.7 / 2.0 | 3.6×10⁻⁴ / 2.0×10⁻⁴ | 4.7×10⁻⁶ | 3078 / 2535 (−18 %) | 17 / 20 | 0.76 | 0.54 |
+| `Nguyen2023_Exp_VI` | **80** (20–320) | 1.9 / 2.1 | 2.3×10⁻⁴ / 1.5×10⁻⁴ | 2.8×10⁻⁶ | 1855 / 1778 (−4 %) | 25 / 29 | 0.91 | 0.71 |
+| `Perez2019_CaseStudy_Base` | **80** (20–320) | 2.2 / 2.3 | 2.2×10⁻⁴ / 2.0×10⁻⁴ | 5.6×10⁻⁷ | 3279 / 1973 (−40 %) | 172 / 21 | 0.60 | 0.57 |
+| `Perez2019_CaseStudy_Base_LPP` | **80** (20–320) | 2.3 / 2.4 | 5.6×10⁻⁴ / 4.0×10⁻⁴ | 1.2×10⁻⁶ | 1992 / 1959 (−2 %) | 44 / 39 | 0.97 | 0.84 |
+| `Perez2019_C1` | **80** (20–320) | 3.0 / – | 5.6×10⁻⁴ / 2.2×10⁻⁵ | 1.2×10⁻⁵ | 1844 / 1137 (−38 %) | 118 / 8 | 0.51 | 0.18 |
+| `Perez2019_B` | **80** (20–320) | 2.6 / 3.6 | 2.9×10⁻⁴ / 7.4×10⁻⁵ | 4.6×10⁻⁷ | 2559 / 1626 (−36 %) | 170 / 34 | 0.56 | 0.33 |
+| `Perez2019_D1` | **80** (20–320) | 2.5 / – | 1.2×10⁻⁴ / 2.3×10⁻⁵ | 1.2×10⁻⁶ | 1564 / 1534 (−2 %) | 33 / 29 | 0.92 | 0.47 |
+| `Perez2019_E` | **80** (20–320) | – / 1.2 | 5.1×10⁻⁵ / 4.9×10⁻⁵ | 9.1×10⁻⁶ | 1382 / 1369 (−1 %) | 17 / 21 | 0.91 | 0.37 |
+| `Haghpanah2013_PL003` | **30** (15–120) | 2.0 / 2.4 | 6.5×10⁻⁴ / 3.2×10⁻⁴ | 1.2×10⁻⁵ | 2252 / 1866 (−17 %) | 102 / 33 | 0.75 | 0.53 |
+| `Vysyaraju2024_PSA_exp1` | **80** (20–320) | 0.9 / 0.9 | 3.8×10⁻³ / 3.8×10⁻³ | 3.3×10⁻⁵ | 3375 / 3272 (−3 %) | 28 / 19 | 0.96 | 0.94 |
+| `Ward2024` | **100** (25–400) | 1.1 / 1.3 | 7.9×10⁻⁴ / 6.6×10⁻⁴ | 1.6×10⁻⁵ | 3203 / 3071 (−4 %) | 64 / 50 | 0.90 | 0.77 |
+| `Ferre2026_NaYF` | **120** (30–240) | 1.1 / 1.1 | 1.1×10⁻³ / 9.7×10⁻⁴ | 4.3×10⁻⁵ | 5233 / 4810 (−8 %) | 135 / 140 | 0.84 | 0.74 |
+| `Arora2021_LiLSX_PVSA` | **100** (25–200) | 1.7 / 1.7 | 3.1×10⁻³ / 2.9×10⁻³ | 2.1×10⁻⁶ | 4294 / 3935 (−8 %) | 29 / 70 | 0.91 | 0.87 |
+| `Perez2019_F` | **80** (20–320) | – / 1.4 | 9.2×10⁻⁶ / 7.9×10⁻⁵ | 6.2×10⁻⁶ | 1214 / 1247 (+3 %) | 19 / 11 | – | – |
+
+- The recovery is that of CO<sub>2</sub>, of O<sub>2</sub> for `Arora2021_LiLSX_PVSA` and of He for `Vysyaraju2024_PSA_exp1`. The script adds the KPI tracking for `Ferre2026_NaYF` and `Vysyaraju2024_PSA_exp1`, which track none.
+- *Same limit.* The two references differ by 1.4×10⁻⁴ or less, which is much less than the grid error on the deck's own grid. Thus the two schemes converge to the same result. On `Perez2019_C1` and `Perez2019_F` the difference of the references is more than half of the smaller error. There the ratio of the errors is only approximate.
+- *Smaller error.* `weno_scaled` has the smaller recovery error on 19 of the 20 decks. The geometric mean of the ratio is 0.67. The gain is large on `Perez2019_B`, `C1` and `D1`, and less than 20 % on ten decks. The exception is `Perez2019_F` (8×10⁻⁵ against 9×10⁻⁶).
+- *Other KPIs.* The table has 20 of the 72 KPIs of these decks. For all of them, `weno_scaled` has the smaller error in 57, the larger error in 12, and in 3 both errors are less than 10⁻⁵. Seven of the 12 are purities. The largest increase of a purity error is 2×10⁻⁴ (`Arora2021_LiLSX_PVSA`, 3.0×10⁻³ to 3.2×10⁻³).
+- *Fewer steps.* The number of steps changes by −40 % to +3 %, with a geometric mean of −14 %. On the four decks with −36 to −40 %, WENO has 118 to 178 error-test failures in each cycle, and `weno_scaled` has 8 to 34. The gain does not go away on finer grids (−37 to −45 % on 160 and 320 cells).
+- *Cycles to CSS.* With the deck's own CSS rule, the two schemes stop within two cycles of each other in 48 of the 50 pairs of runs. The other two are `Perez2019_E` (7 cycles of 429) and `Perez2019_F` on 20 cells. The largest difference is 22 cycles of 895 (`Perez2019_F`).
+- *Bounds.* No cell mole fraction goes out of [0, 1] by more than about 10⁻⁶ with either scheme.
+
+**Reaction front.** WENO does not complete `Fernandez2015_RFR_Dry`. It stops with "too much work" in cycle 2 on 32 and on 64 cells. Its run on 128 cells did not finish, because the machine had no more memory. `weno_scaled` reaches CSS after 71, 72 and 70 cycles on 32, 64 and 128 cells. Its observed order is 1.6. On the deck's own 64 cells, the error of the methane conversion is 1×10⁻⁵ (limit 0.99878), and the error of the peak temperature is 8.6 K (limit 879.7 K).
+
+**CPU time.** The first ten cycles on the deck's own grid: medians of five runs that alternate between the schemes, on a shared 4-core machine with no other work from this study.
+
+| Deck | Steps | Residual evaluations | CPU time [s] | Spread of the CPU time |
+|---|---|---|---|---|
+| `Illustrative_TSA_13X` | 18706 / 18392 (−2 %) | 58374 / 59265 (+2 %) | 1.85 / 1.87 (+1 %) | 7 % / 2 % |
+| `Illustrative_DAC_TVSA_Degradation` | 23075 / 22497 (−3 %) | 52744 / 53883 (+2 %) | 1.50 / 1.46 (−3 %) | 9 % / 4 % |
+| `Haghpanah2013_Fig5Benchmark` | 18712 / 17747 (−5 %) | 38724 / 37537 (−3 %) | 0.82 / 0.80 (−2 %) | 1 % / 6 % |
+| `WardPini2022_13X_PL003` | 14798 / 14277 (−4 %) | 30646 / 31094 (+1 %) | 0.72 / 0.71 (−2 %) | 26 % / 3 % |
+| `Illustrative_Humid_DAC_TVSA` | 26710 / 23991 (−10 %) | 52988 / 46863 (−12 %) | 2.63 / 2.37 (−10 %) | 6 % / 18 % |
+| `Perez2019_A` | 21945 / 16739 (−24 %) | 44395 / 35743 (−19 %) | 5.18 / 3.94 (−24 %) | 1 % / 1 % |
+| `Nguyen2023_Exp_I` | 27509 / 25809 (−6 %) | 104403 / 106986 (+2 %) | 6.23 / 6.26 (0 %) | 1 % / 1 % |
+| `Nguyen2023_Exp_VI` | 20407 / 19239 (−6 %) | 59231 / 55351 (−7 %) | 4.67 / 4.54 (−3 %) | 1 % / 4 % |
+| `Perez2019_CaseStudy_Base` | 24938 / 16867 (−32 %) | 58738 / 40801 (−31 %) | 6.18 / 4.32 (−30 %) | 2 % / 4 % |
+| `Perez2019_CaseStudy_Base_LPP` | 22778 / 22578 (−1 %) | 49037 / 45997 (−6 %) | 5.87 / 5.72 (−3 %) | 1 % / 13 % |
+| `Perez2019_C1` | 13078 / 11052 (−15 %) | 27931 / 21313 (−24 %) | 3.45 / 2.83 (−18 %) | 1 % / 1 % |
+| `Perez2019_B` | 17568 / 13623 (−22 %) | 36171 / 28292 (−22 %) | 4.32 / 3.36 (−22 %) | 1 % / 4 % |
+| `Perez2019_D1` | 14362 / 14103 (−2 %) | 31720 / 29875 (−6 %) | 3.85 / 3.79 (−1 %) | 1 % / 1 % |
+| `Perez2019_E` | 12509 / 12730 (+2 %) | 26357 / 26719 (+1 %) | 3.45 / 3.49 (+1 %) | 1 % / 2 % |
+| `Haghpanah2013_PL003` | 18854 / 17852 (−5 %) | 37093 / 36695 (−1 %) | 1.73 / 1.66 (−4 %) | 1 % / 1 % |
+| `Vysyaraju2024_PSA_exp1` | 35671 / 35264 (−1 %) | 97765 / 94832 (−3 %) | 5.73 / 5.63 (−2 %) | 0 % / 1 % |
+| `Ward2024` | 29596 / 26597 (−10 %) | 75819 / 79360 (+5 %) | 7.01 / 6.87 (−2 %) | 11 % / 7 % |
+| `Ferre2026_NaYF` | 52718 / 50703 (−4 %) | 158455 / 160721 (+1 %) | 16.18 / 16.36 (+1 %) | 5 % / 3 % |
+| `Arora2021_LiLSX_PVSA` | 32130 / 30485 (−5 %) | 92257 / 72457 (−21 %) | 7.11 / 5.55 (−22 %) | 57 % / 44 % |
+| `Perez2019_F` | 11881 / 11816 (−1 %) | 24915 / 23243 (−7 %) | 3.32 / 3.26 (−2 %) | 7 % / 1 % |
+
+- The geometric mean of the CPU-time ratio is 0.92. The change is −18 to −30 % on `Perez2019_A`, `B`, `C1` and `CaseStudy_Base`, and −10 to +1 % on the other decks, but for `Arora2021_LiLSX_PVSA`. Its spread (44 to 57 %) is larger than its change (−22 %), so that value is only an indication.
+- The gain in the first cycles is smaller than at CSS: on `Perez2019_A` it is 24 % of the steps here and 37 % at CSS.
+- On some decks the steps decrease, but the residual evaluations do not (`Nguyen2023_Exp_I`, `Ward2024`). The time then does not decrease.
+- Before this measurement, single runs one after the other gave differences of −45 to +63 % for the same decks. Do not compare the schemes with single runs on a shared machine.
+
+**Breakthrough decks.** The outlet mole fractions on the deck's own grid, against the mean of the two schemes on four times the cells.
+
+| Deck | RMS error (worst component) | Steps | Error-test failures |
+|---|---|---|---|
+| `Casas2012_Fig4_50_50_15bar_25C` | 2.2×10⁻³ / 2.1×10⁻³ | 4170 / 4281 | 15 / 9 |
+| `Nguyen2022_Fig4` | 3.6×10⁻⁴ / 3.5×10⁻⁴ | 774 / 922 | 6 / 7 |
+| `Nguyen2022_Fig4_100pct` | 4.9×10⁻⁴ / 4.7×10⁻⁴ | 995 / 1019 | 14 / 9 |
+| `Ward2022_Q100ccm` | 2.3×10⁻³ / 2.1×10⁻³ | 1685 / 1665 | 8 / 7 |
+| `Illustrative_DAC_Breakthrough` | 4.1×10⁻⁶ / 3.9×10⁻⁶ | 997 / 1058 | 68 / 70 |
+| `Illustrative_Humid_DAC_Breakthrough` | 3.6×10⁻⁶ / 3.5×10⁻⁶ | 2314 / 1891 | 59 / 27 |
+
+The errors are the same or a little smaller. The steps change by −18 % to +19 %, thus there is no gain in time on these decks. No outlet curve goes above the maximum of the reference by more than 10⁻⁷.
+
+**Paper validation.** The paper tests ran on a local build that uses the scaled $\varepsilon$ in each WENO run. The stability maps of `Fernandez2015` did not run, because they use `weno_scaled` already.
+
+- All the tests pass, and all the 677 metrics (122 cases) stay in their tolerances.
+- The largest change of an error is 0.20 of its tolerance. It is an improvement: the CO<sub>2</sub> purity of `ZIF_PL010` (Ward and Pini 2022).
+- Of the 515 metrics that have a tolerance, 204 go nearer to the reference, 298 go further from it, and 13 do not change. Thus the paper tests do not show that one scheme is more accurate. Their errors come from the model and the data, not from the grid.
+
+**Other tests.** Four tests of the fast tier fail on that build. They examine the properties or the recorded values of the plain scheme:
+
+- `ManufacturedSolutions.WenoOrder`: the interior order of $y$ is 1.6 to 1.9, and the test must have 2.3. The order with the bed ends stays at 2.1.
+- `ManufacturedSolutions.NonUniformGridOrder`: the order of $T$ is 1.7, and the test must have 1.8.
+- `ReactionFrontAdvection.LinearisedFaceIsAntiDissipativeOnTheSteadyFront`: it examines the defect of plain WENO that `weno_scaled` removes.
+- `HumidDacTvsaHoldup.BothOffMatchesTheParityGolden`: recorded values of a WENO run, which move by up to 4×10⁻⁴ (relative).
+
+**Limits of the study.**
+
+- `Ferre2026_NaYF` and `Arora2021_LiLSX_PVSA` have no run on four times their cells, because it needs more than 8 GB of memory. The two Streb breakthrough decks were too slow on four times the cells and did not finish. The paper tests include them.
+- The decks that need more than 150 cycles have no cold run on their finer grids, and no deck has one on more than twice its cells, but for `Illustrative_Humid_DAC_TVSA` (12 cycles for both schemes on 80 cells). Those grids start from the CSS of the coarser grid.
+- The first run of `Illustrative_Humid_DAC_TVSA` on 80 cells with `weno_scaled` stopped with a Newton convergence failure, in an accelerated run from the state of the 40-cell grid. The same run with Newton-Krylov acceleration completed, and so did runs of the deck as shipped on 60, 80 and 100 cells.
+- The integrator tolerance (10⁻⁶) is the same in all the runs. Its own effect on the recovery (about 5×10⁻⁵ on a [test cycle](#convergence-of-the-results)) is common to both schemes.
+
+**Recommendation: make `weno_scaled` the default.** This is a proposal. The change is a separate decision.
+
+- *For.* The two schemes have the same limit. `weno_scaled` has the smaller error in most KPIs, no cyclic deck takes significantly more time (CPU time −30 to +1 %), four Perez2019 decks take 36 to 40 % fewer steps at CSS, and it runs the reaction front on which WENO stops. One default for all decks is also simpler than a list of decks.
+- *Against.* The gain is small on most decks: the median is 7.5 % fewer steps. A front that is not steep for its scale gets an overshoot of up to 5 % of the jump (above). The reconstruction is less accurate in the interior of a smooth profile.
+- *What the change moves.* On most decks, KPIs move by less than their present grid error (`Perez2019_F` is an exception: 8×10⁻⁵ in recovery). The largest change is 1×10⁻³ (relative, `Perez2019_C1`, productivity) on the decks with 20 cells or more, and 2×10⁻³ on the 10-cell decks. The four tests above, the stored results of the example decks and `validation.md` must be updated.
+- *The alternative* is to set `weno_scaled` in `Perez2019_A`, `Perez2019_B`, `Perez2019_C1` and `Perez2019_CaseStudy_Base` only. These decks get nearly all the gain in time.
+
 ### Time integration: SUNDIALS IDA
 
 After the discretisation, the model is a differential-algebraic system $F(t, \mathbf{y}, \dot{\mathbf{y}}) = 0$. **IDA** from SUNDIALS integrates it. IDA is a variable-order, variable-step **backward differentiation formula (BDF)** solver. At each step, IDA predicts the new state from a polynomial through the previous points. Then it corrects the prediction with a Newton iteration on the implicit BDF equations.
