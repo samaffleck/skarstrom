@@ -22,7 +22,12 @@ deck and scheme. `report` reads the JSON files and writes Markdown tables:
     f*    = f4 + (f4 - f2) / (2^p - 1)        Richardson extrapolation
     error = |f - f*|
 
-A sequence with no order in (0.5, 4) uses p = 1 for the extrapolation and is marked.
+A sequence with no order in (0.5, 4) uses p = 1 for the extrapolation, and its
+order is shown as a dash. The cost at equal error compares one cycle at CSS on
+the grids where both schemes have the error that the better one has on the
+deck's own grid (a power law between the runs). Its work is steps x cells: the
+wall time of a sweep that fills all cores is only indicative. For wall times,
+repeat the deck's own grid alone: `sweep --jobs 1 --factors 1 --out other`.
 
 Needs the skarstrom package (pip install . from the repository root).
 
@@ -179,7 +184,8 @@ def cmd_sweep(args) -> int:
             return
         with open(out / f"{deck}__{scheme}.log", "w") as log:
             try:
-                rc = subprocess.run([sys.executable, __file__, "run", deck, scheme, "--out", args.out],
+                rc = subprocess.run([sys.executable, __file__, "run", deck, scheme, "--out", args.out,
+                                     *(["--factors", *map(str, args.factors)] if args.factors else [])],
                                     stdout=log, stderr=log, timeout=args.timeout).returncode
             except subprocess.TimeoutExpired:
                 rc = "timeout"
@@ -187,6 +193,84 @@ def cmd_sweep(args) -> int:
 
     with ThreadPoolExecutor(args.jobs) as pool:
         list(pool.map(job, [(d, s) for d in args.decks or DECKS for s in SCHEMES]))
+    return 0
+
+
+def richardson(f1: float, f2: float, f4: float) -> tuple[float, float]:
+    """Observed order (nan outside 0.5 to 4) and extrapolated value of three grids, each twice as fine."""
+    a, b = f2 - f1, f4 - f2
+    p = math.log2(a / b) if b != 0.0 and a / b > 0.0 else math.nan
+    if not 0.5 < p < 4.0:
+        return math.nan, f4 + b
+    return p, f4 + b / (2.0**p - 1.0)
+
+
+def loglog(x: float, xs: list, ys: list) -> float:
+    """y at x on the piecewise power law through the points; nan outside xs. xs may fall or rise."""
+    pts = [(math.log(a), math.log(b)) for a, b in zip(xs, ys) if a > 0.0 and b > 0.0]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if min(x0, x1) <= math.log(x) <= max(x0, x1) and x0 != x1:
+            return math.exp(y0 + (y1 - y0) * (math.log(x) - x0) / (x1 - x0))
+    return math.nan
+
+
+def analyse(rows: list, kpi: str) -> dict:
+    """The grid sequence of one KPI: values, observed order, limit, errors."""
+    rows = [r for r in rows if kpi in r.get("refined", {}).get("kpis", {}) and r["refined"]["status"] != "failed"]
+    values = [r["refined"]["kpis"][kpi] for r in rows]
+    order, limit = richardson(*values[-3:]) if len(values) >= 3 else (math.nan, math.nan)
+    return {"rows": rows, "factors": [r["factor"] for r in rows], "values": values, "order": order, "limit": limit,
+            "errors": [abs(v - limit) for v in values]}
+
+
+def cost_ratio(a: dict, b: dict, target: float, power: int) -> float:
+    """Steps x cells^power of one cycle at CSS of b over that of a, each on the grid where its error is target."""
+    ca, cb = (loglog(target, x["errors"], [r["cycle"]["steps"] * r["cells"] ** power for r in x["rows"]])
+              for x in (a, b))
+    return cb / ca
+
+
+def cmd_report(args) -> int:
+    num = lambda v, f=".2g": "–" if v is None or not math.isfinite(v) else format(v, f)
+    pct = lambda new, old: num(100.0 * (new / old - 1.0) if old else math.nan, "+.0f")
+    data = {}
+    for path in Path(args.out).glob("*__*.json"):
+        deck, scheme = path.stem.split("__")
+        data.setdefault(deck, {})[scheme] = json.loads(path.read_text())
+    accuracy = ["| Deck | KPI | Grid factor of the finest run | Order | Error at the deck's grid | Limits differ by "
+                "| Steps at equal error | Steps × cells at equal error |", "|---|---|---|---|---|---|---|---|"]
+    cost = ["| Deck | Cells | Cycles to CSS | Steps to CSS | Error-test failures | Newton failures | Steps "
+            "| Wall time | Largest overshoot |", "|---|---|---|---|---|---|---|---|---|"]
+    for deck in (d for d in DECKS if len(data.get(d, {})) == 2):
+        runs = [data[deck][s] for s in SCHEMES]
+        names = sorted({k for r in runs for row in r for k in row.get("refined", {}).get("kpis", {})})
+        for kpi in names:
+            a, b = (analyse(r, kpi) for r in runs)
+            if not (a["values"] and b["values"]) or 1 not in a["factors"] or 1 not in b["factors"]:
+                continue
+            ea, eb = (x["errors"][x["factors"].index(1)] for x in (a, b))
+            scale = 1.0 if kpi.endswith(("purity", "recovery", "conversion", "temperature")) else abs(a["limit"])
+            target = min(ea, eb)
+            accuracy.append(f"| `{deck}` | {kpi} | {num(a['factors'][-1])} / {num(b['factors'][-1])} "
+                            f"| {num(a['order'])} / {num(b['order'])} | {num(ea / scale)} / {num(eb / scale)} "
+                            f"| {num(abs(a['limit'] - b['limit']) / scale)} "
+                            f"| {num(cost_ratio(a, b, target, 0))} "
+                            f"| {num(cost_ratio(a, b, target, 1))} |")
+        for ra, rb in zip(*runs):
+            ca, cb, ya, yb = ra.get("cold", {}), rb.get("cold", {}), ra.get("cycle", {}), rb.get("cycle", {})
+            pair = lambda x, y, k: f"{x.get(k, '–')} / {y.get(k, '–')}"
+            over = [max(0.0, -y.get("y_min", 0.0), y.get("y_max_minus_1", 0.0)) for y in (ya, yb)]
+            both = ya and yb
+            cost.append(f"| `{deck}` | {ra['cells']} | {pair(ca, cb, 'cycles')} | {pair(ca, cb, 'steps')} "
+                        f"| {pair(ya, yb, 'error_test_failures')} | {pair(ya, yb, 'convergence_failures')} "
+                        f"| {pair(ya, yb, 'steps')} ({pct(yb['steps'], ya['steps']) if both else '–'} %) "
+                        f"| {pct(yb['wall_s'], ya['wall_s']) if both else '–'} % | {num(over[0])} / {num(over[1])} |")
+    pairs = " / ".join(SCHEMES)
+    print(f"KPI errors and cost at equal error ({pairs}; ratios are {SCHEMES[1]} over {SCHEMES[0]}; purity, recovery "
+          "and conversion absolute, temperature in K, the others relative)\n")
+    print("\n".join(accuracy))
+    print(f"\nCost ({pairs}). From the failures on: one cycle at CSS\n")
+    print("\n".join(cost))
     return 0
 
 
@@ -204,10 +288,13 @@ def main(argv=None) -> int:
     p.set_defaults(func=cmd_run)
     p = sub.add_parser("sweep", help="the default decks, both schemes")
     p.add_argument("--decks", nargs="+")
+    p.add_argument("--factors", nargs="+", type=float)
     p.add_argument("--jobs", type=int, default=4)
     p.add_argument("--timeout", type=float, default=7200, help="seconds for one deck and scheme")
     p.add_argument("--force", action="store_true", help="run again what has a result file")
     p.set_defaults(func=cmd_sweep)
+    p = sub.add_parser("report", help="Markdown tables of the result files")
+    p.set_defaults(func=cmd_report)
     for p in sub.choices.values():
         p.add_argument("--out", default="advection_scheme_study")
     args = ap.parse_args(argv)
