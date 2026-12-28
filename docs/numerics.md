@@ -228,17 +228,15 @@ The measurements separate the possible causes:
 |---|---|---|---|---|---|
 | `init_step` = 10⁻⁶ s | −6 / −9 % | −3 / −5 % | +1 / 0 % | −4 / −14 % | −7 / −17 % |
 | `init_step` = 0 (IDA's estimate) | −6 / −10 % | −3 / −12 % | 0 / +3 % | −5 / −12 % | −10 / −18 % |
-| 0.1 × the step size where the ramp of the same cycle step ended in the previous cycle | −5 % / (a) | −3 / −9 % | −1 / −3 % | −2 / −4 % | −9 / −16 % |
-| 10⁻⁶ × the step time | −6 % / (a) | +2 / −3 % | +1 / −1 % | −4 / −5 % | −4 / −11 % |
+| 0.1 × the step size where the ramp of the same cycle step ended in the previous cycle | −5 / −8 % | −3 / −9 % | −1 / −3 % | −2 / −4 % | −9 / −16 % |
+| 10⁻⁶ × the step time | −6 / −10 % | +2 / −3 % | +1 / −1 % | −4 / −5 % | −4 / −11 % |
 | `step_growth_threshold_` = 1.5 | −21 / −9 % | −18 / −9 % | −17 / −3 % | −18 / −4 % | −26 / −19 % |
 | `step_growth_threshold_` = 1.2 | −25 / −11 % | −28 / −19 % | −21 / +5 % | −21 / −5 % | −34 / −26 % |
 | threshold 1.2 and `init_step` = 0 | −29 / −18 % | −30 / −25 % | −22 / 0 % | −27 / −11 % | −38 / −34 % |
 | `weno_scaled` | −11 / −10 % | −12 / −9 % | −37 / −36 % | −4 / +3 % | −7 / −12 % |
 | `weno_scaled` and threshold 1.2 | −33 / −14 % | −36 / −25 % | −57 / −45 % | −24 / +1 % | −34 / −26 % |
 
-(a) The five wall times were disturbed by other work on the machine.
-
-- **Accuracy.** With the same scheme, the largest error of a differential unknown at the end of the cycle (relative to the largest value of its field) is 4×10⁻⁷ to 2×10⁻⁶ for the plain runs and 4×10⁻⁷ to 1×10⁻⁵ for the variants. All purities and recoveries are within 1.5×10⁻⁶ of the reference. `weno_scaled` is a different discretisation: its KPIs differ from WENO by 7×10⁻⁵ to 3×10⁻⁴, and by 1.1×10⁻³ on the 10 cells of `Haghpanah2013_Fig5Benchmark`.
+- **Accuracy.** With the same scheme, the largest error of a differential unknown at the end of the cycle (relative to the largest value of its field; fields below 10⁻⁶ everywhere are not included) is 4×10⁻⁷ to 2×10⁻⁶ for the plain runs and 4×10⁻⁷ to 1×10⁻⁵ for the variants. All purities and recoveries are within 1.5×10⁻⁶ of the reference. `weno_scaled` is a different discretisation: its KPIs differ from WENO by 7×10⁻⁵ to 3×10⁻⁴, and by 1.1×10⁻³ on the 10 cells of `Haghpanah2013_Fig5Benchmark`.
 - **Error-test failures.** A lower threshold fails more error tests (`Perez2019_A`: 186 → 411 at 1.2), because it uses more of the permitted error. On that deck the failures use up the time that the fewer steps save.
 - **A deck with a pulse at a step start.** `Vysyaraju2024_PSA_exp1` replays a short blowdown pulse, which a large first step can miss. After 25 cycles from its initial state, an `init_step` of 0, 10⁻⁶ or 10⁻³ s changes its steps by −3 to +1 %, and the error stays at that of the plain run (about 10⁻⁵). The threshold of 1.2 takes 24 % fewer steps, but its error is 5×10⁻⁵ against 1×10⁻⁵ for the plain run.
 - **Not tested: a restart at a higher BDF order.** IDA has no public function for it. IDA raises the order at each of its first steps, so the low order is not what makes the ramp long.
