@@ -28,8 +28,8 @@ A sequence with no order in (0.5, 4) uses p = 1 for the extrapolation, and its
 order is shown as a dash. The cost at equal error compares one cycle at CSS on
 the grids where both schemes have the error that the better one has on the
 deck's own grid (a power law between the runs). Its work is steps x cells: the
-wall time of a sweep that fills all cores is only indicative. For wall times,
-repeat the deck's own grid alone: `sweep --jobs 1 --factors 1 --out other`.
+wall time of a sweep that fills all cores is only indicative. `timing` measures
+the time: runs that alternate between the schemes, alone on the machine.
 
 Needs the skarstrom package (pip install . from the repository root).
 
@@ -274,6 +274,38 @@ def cmd_breakthrough(args) -> int:
     return 0
 
 
+def cmd_timing(args) -> int:
+    print(f"The first {args.cycles} cycles on the deck's own grid, medians of {args.repeats} runs that alternate "
+          "between the schemes (" + " / ".join(SCHEMES) + ")\n")
+    print("| Deck | Steps | Residual evaluations | CPU time [s] | Wall time [s] | Spread of the CPU time |")
+    print("|---|---|---|---|---|---|")
+    logs = []
+    for deck in args.decks or DECKS:
+        cpu, wall, stats = {s: [] for s in SCHEMES}, {s: [] for s in SCHEMES}, {}
+        for i in range(args.repeats):
+            for scheme in SCHEMES if i % 2 == 0 else SCHEMES[::-1]:
+                sim = load(deck, scheme, 1)
+                sim.set("css.method", 0)
+                t0 = time.process_time()
+                result, w = timed(lambda: sim.run(cycles=args.cycles))
+                cpu[scheme].append(time.process_time() - t0), wall[scheme].append(w)
+                stats[scheme] = result.stats
+        a, b = SCHEMES
+
+        def cell(x, y, f):
+            return f"{x:{f}} / {y:{f}} ({100.0 * (y / x - 1.0):+.0f} %)"
+
+        medians = [statistics.median(cpu[s]) for s in SCHEMES]
+        logs.append(math.log(medians[1] / medians[0]))
+        spread = " / ".join(f"{100.0 * (max(cpu[s]) - min(cpu[s])) / m:.0f} %" for s, m in zip(SCHEMES, medians))
+        print(f"| `{deck}` | {cell(stats[a]['steps'], stats[b]['steps'], 'd')} "
+              f"| {cell(stats[a]['residual_evaluations'], stats[b]['residual_evaluations'], 'd')} "
+              f"| {cell(*medians, '.2f')} | {cell(*(statistics.median(wall[s]) for s in SCHEMES), '.2f')} "
+              f"| {spread} |", flush=True)
+    print(f"\nGeometric mean of the CPU-time ratios: {math.exp(statistics.mean(logs)):.2f}")
+    return 0
+
+
 def cmd_report(args) -> int:
     num = lambda v, f=".2g": "–" if v is None or not math.isfinite(v) else format(v, f)
     pct = lambda new, old: num(100.0 * (new / old - 1.0) if old else math.nan, "+.0f")
@@ -342,6 +374,11 @@ def main(argv=None) -> int:
     p = sub.add_parser("breakthrough", help="outlet curves of the one-cycle decks, both schemes")
     p.add_argument("--decks", nargs="+")
     p.set_defaults(func=cmd_breakthrough)
+    p = sub.add_parser("timing", help="CPU time on the decks' own grids, runs that alternate between the schemes")
+    p.add_argument("--decks", nargs="+")
+    p.add_argument("--cycles", type=int, default=10)
+    p.add_argument("--repeats", type=int, default=5)
+    p.set_defaults(func=cmd_timing)
     p = sub.add_parser("report", help="Markdown tables of the result files")
     p.add_argument("--kpi", nargs="+", help="only these KPIs, for example recovery")
     p.set_defaults(func=cmd_report)
