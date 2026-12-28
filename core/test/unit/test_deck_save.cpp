@@ -122,15 +122,73 @@ TEST(DeckSave, EveryExampleDeckSavesAndReadsBack) {
     SCOPED_TRACE(e.path().filename().string());
     ++decks;
     Simulation sim = Simulation::FromFile(e.path().string());
-    const std::string text = sim.SaveText();
-    ASSERT_TRUE(IsVersion2(text));
-    // The load applies ApplyDeckFixUps; a second save of the read deck is
-    // then stable.
-    UserData read;
-    ASSERT_NO_THROW(LoadDeck(read, text));
-    ExpectReadsBack(SaveDeck(read));
+    // The first save already reads back to its own bytes: the version 1 import
+    // and the version 2 load make the same fix-ups.
+    ExpectReadsBack(sim.SaveText());
+    // The same without the evaluation Simulation::Load adds.
+    UserData raw;
+    ASSERT_NO_THROW(LoadDeck(raw, ReadText(e.path())));
+    ExpectReadsBack(SaveDeck(raw));
   }
   EXPECT_GE(decks, 60u);
+}
+
+// What a version 1 archive can hold that a version 2 file cannot: each is
+// brought to one form by the import, so the first save reads back to its own
+// bytes.
+TEST(DeckSave, AVersion1ImportMakesTheFixUpsOfAVersion2Load) {
+  UserData d;
+  LoadDeck(d, ReadText(kDecks / "Illustrative_DAC_Breakthrough.json"));
+  const std::string component = d.fluid.components_.at(0);
+  const AdsorbentID used = d.bed.layers_.layers_.at(0).composition_.begin()->first;
+
+  // Heat capacities and the adsorbent's entries of a component left out, and
+  // entries of a component the fluid does not hold.
+  d.fluid.adsorbed_heat_capacity_.clear();
+  d.fluid.gas_heat_capacity_.erase(component);
+  auto& source = d.adsorbent_directory.Get(used).adsorption_source_;
+  source.RemoveComponent(component);
+  source.heat_of_adsorption_["Argon"] = 1.0e4;
+  // A user variable whose formula is a plain number (its value out of date).
+  build::AddVariable(d, "plain", "time", "60.0", "");
+  d.variable_registry.Find("plain")->value = 1.0;
+
+  UserData read;
+  DeckLoadReport report;
+  ASSERT_NO_THROW(LoadDeck(read, test::V1DeckText(d), &report));
+  EXPECT_EQ(report.source_format_version, 1);
+  EXPECT_EQ(report.notes.size(), 2u);  // values added, entries removed
+  EXPECT_EQ(read.fluid.adsorbed_heat_capacity_.size(), read.fluid.components_.size());
+  EXPECT_EQ(read.fluid.gas_heat_capacity_.count(component), 1u);
+  const auto& fixed = read.adsorbent_directory.Get(used).adsorption_source_;
+  EXPECT_EQ(fixed.heat_of_adsorption_.count("Argon"), 0u);
+  EXPECT_EQ(fixed.heat_of_adsorption_.count(component), 1u);
+  EXPECT_EQ(fixed.mass_transfer_models_.count(component), 1u);
+  EXPECT_EQ(read.variable_registry.Find("plain")->value, 60.0);
+  EXPECT_TRUE(read.variable_registry.Find("plain")->value_expr.empty());
+  ExpectReadsBack(SaveDeck(read));
+}
+
+// The connections are saved in the order of their pair ids, which a version 2
+// file does not hold: a load of either format numbers them 1..N in the order
+// their first endpoint appears.
+TEST(DeckSave, AVersion1ImportNumbersTheConnectionPairsInOrder) {
+  UserData d;
+  build::AddComponent(d, "Nitrogen");
+  std::vector<size_t> ends;
+  for (const char* name : {"A", "B", "C", "D"}) {
+    const size_t step = build::AddStep(d, name);
+    build::SetFlowBoundary(d, step, "top", "inlet");
+    ends.push_back(build::AddValveStream(d, step, "top", "Link", "constant"));
+  }
+  // The later steps first: they get the lower pair id.
+  build::Connect(d, ends[2], ends[3]);
+  build::Connect(d, ends[0], ends[1]);
+  d.EvaluateAllExpressions();
+  UserData read;
+  ASSERT_NO_THROW(LoadDeck(read, test::V1DeckText(d)));
+  ASSERT_EQ(GetConnectedEndpoints(read.cycle.step_list_).size(), 2u);
+  ExpectReadsBack(SaveDeck(read));
 }
 
 // A fresh deck leaves an adsorbent's price unset (NaN): the reader must still

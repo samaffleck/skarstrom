@@ -253,10 +253,21 @@ registry paths and the document.
 5. Refuse every key that is not a registry entry or structure of its object.
 6. Evaluate the expressions (`UserData::EvaluateAllExpressions`). An expression that does not
    evaluate is an error.
-7. Apply `adsim::ApplyDeckFixUps`: a gas heat capacity and an adsorbed-phase heat capacity for each
-   component that has none, and the per-component defaults of each adsorbent that a layer uses. A
-   version 1 load does not apply them (its bytes stay as they were); a run applies them to its copy
-   of the deck in both cases.
+7. Make the fix-ups of every load (below).
+
+Both formats end with the same fix-ups. Thus the first save of an imported version 1 deck reads back
+to its own bytes. The fix-ups are:
+
+- Assign the missing step, endpoint and layer ids. Number the connection pairs 1..N in the order
+  their first endpoint appears. A deck with a connection that is not a valid pair keeps its ids, and
+  the deck checks report the connection.
+- Resolve the KPI endpoint references to endpoint ids.
+- Change a user variable whose formula is a plain number into that value.
+- Apply `adsim::ApplyDeckFixUps`: a gas heat capacity and an adsorbed-phase heat capacity for each
+  component that has none, and the per-component defaults of each adsorbent that a layer uses. It
+  also removes the entries of components that the fluid does not hold. A run applies it again to its
+  copy of the deck.
+- Evaluate the expressions.
 
 A value that the document leaves out keeps the builder's default. A key with no place is never
 ignored: a misspelt key would otherwise drop a value without a message.
