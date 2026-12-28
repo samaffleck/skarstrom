@@ -6,16 +6,28 @@
  */
 #include "adsim/objects/deck_io.h"
 
+#include <algorithm>
+#include <cstdlib>
+#include <map>
+#include <set>
 #include <sstream>
 #include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include <cereal/archives/json.hpp>
 #include <cereal/external/rapidjson/document.h>
 #include <cereal/external/rapidjson/error/en.h>
 
+#include "adsim/boundary_conditions/boundary_conditions.h"
+#include "adsim/boundary_conditions/boundary_stream.h"
 #include "adsim/objects/component_migration.h"
+#include "adsim/objects/deck_edit.h"
 #include "adsim/objects/deck_format_v2.h"
 #include "adsim/objects/fluid.h"
+#include "adsim/parameters/parameter_registry.h"
+#include "deck_format_v2_internal.h"
 
 namespace adsim {
 
@@ -25,7 +37,8 @@ namespace rj = CEREAL_RAPIDJSON_NAMESPACE;
 
 [[noreturn]] void NotADeck(const std::string& why) { throw DeckLoadError("", "not a Skarstrom deck: " + why); }
 
-// Version 1: the cereal archive under `root`, read as before.
+// Version 1: the cereal archive under `root`, then the fix-ups of every load
+// (deck_v2::FinishLoad).
 void LoadV1(UserData& data, const std::string& input, const char* root, DeckLoadReport& report) {
   std::string json = input;
   // Which renamed components the text names, for the report.
@@ -38,15 +51,77 @@ void LoadV1(UserData& data, const std::string& input, const char* root, DeckLoad
     report.notes.push_back("Renamed components of an earlier engine: " + list + ".");
   }
   const bool string_root = std::string(root) == "simulation";
-  LoadUserDataTransactional(data, [&](UserData& loaded) {
+  UserData loaded;
+  LoadUserDataTransactional(loaded, [&](UserData& fresh) {
     std::istringstream iss(json);
     cereal::JSONInputArchive ar(iss);
-    if (string_root) ar(cereal::make_nvp("simulation", loaded));
-    else ar(loaded);
+    if (string_root) ar(cereal::make_nvp("simulation", fresh));
+    else ar(fresh);
   });
+  deck_v2::FinishLoad(loaded, report);
+  loaded.load_generation_ = data.load_generation_ + 1;
+  data = std::move(loaded);
+}
+
+// The whole text is one number.
+bool IsPlainNumber(const std::string& text) {
+  const char* begin = text.c_str();
+  char* end = nullptr;
+  std::strtod(begin, &end);
+  if (end == begin) return false;
+  while (*end == ' ' || *end == '\t') ++end;
+  return *end == '\0';
+}
+
+// Every connected endpoint has one partner, and at least one of the two is a
+// stream (what EnsureIds keeps; it disconnects any other).
+bool ConnectionsArePairs(UserData& data) {
+  struct Ends { int count = 0; bool stream = false; };
+  std::map<size_t, Ends> pairs;
+  for (const auto& h : data.cycle.Endpoints()) {
+    const Connection& c = h.stream ? h.stream->connection_ : h.pressure->connection_;
+    if (!c.IsConnected()) continue;
+    Ends& e = pairs[c.GetID()];
+    ++e.count;
+    e.stream = e.stream || h.stream;
+  }
+  return std::all_of(pairs.begin(), pairs.end(), [](const auto& p) { return p.second.count == 2 && p.second.stream; });
+}
+
+std::string Joined(const std::vector<std::string>& items) {
+  std::string out;
+  for (const auto& i : items) out += (out.empty() ? "" : ", ") + i;
+  return out;
 }
 
 }  // namespace
+
+void deck_v2::FinishLoad(UserData& data, DeckLoadReport& report) {
+  if (ConnectionsArePairs(data)) EnsureIds(data);
+  data.kpi_config.ResolveIds(data.cycle.step_list_);
+  for (auto& var : data.variable_registry.GetAll()) {
+    if (!IsPlainNumber(var.value_expr)) continue;
+    var.value = std::strtod(var.value_expr.c_str(), nullptr);
+    var.value_expr.clear();
+  }
+
+  std::set<std::string> paths;
+  {
+    ParameterRegistry before(data);
+    for (const auto& p : before.All()) paths.insert(p.Path());
+  }
+  ApplyDeckFixUps(data);
+  data.EvaluateAllExpressions();
+  std::vector<std::string> added;
+  ParameterRegistry after(data);
+  for (const auto& p : after.All())
+    if (!paths.erase(p.Path())) added.push_back(p.Path() + " = " + p.GetText());
+  if (!added.empty())
+    report.notes.push_back("Added the values a run needs that the file leaves out (ApplyDeckFixUps): " + Joined(added) + ".");
+  if (!paths.empty())
+    report.notes.push_back("Removed the entries of components the fluid does not hold (ApplyDeckFixUps): " +
+                           Joined(std::vector<std::string>(paths.begin(), paths.end())) + ".");
+}
 
 void LoadDeck(UserData& data, const std::string& text, DeckLoadReport* report) {
   DeckLoadReport local;
