@@ -2667,6 +2667,13 @@ namespace adsim {
     auto& temperature = state.fluid_temperature.var;
     auto& mole_fraction_map = state.mole_fraction;
 
+    // CONSTANT conductivity mode: the user's mixture value everywhere.
+    const double kg_const = udata->fluid.ConstantThermalConductivity();
+    if (kg_const > 0.0) {
+      std::fill(kg.begin(), kg.end(), kg_const);
+      return;
+    }
+
     // A liquid: the solvent's conductivity at the cell temperature.
     if (context.Eq().IsLiquid()) {
       const LiquidProperties& solvent = *udata->fluid.SolventLiquidProperties();

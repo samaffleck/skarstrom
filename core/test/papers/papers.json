@@ -44,7 +44,7 @@
     {
       "id": "haghpanah_2013",
       "label": "Haghpanah et al. (2013) / Glover et al. (2026)",
-      "citation": "R. Haghpanah, A. Majumder, R. Nilam, A. Rajendran, S. Farooq, I.A. Karimi, M. Amanullah, Multiobjective optimization of a four-step adsorption process for postcombustion CO2 capture via finite volume simulation, Industrial & Engineering Chemistry Research 52 (2013) 4249-4265; T. Glover, T. Papathanasiou, R. Pini, Accelerating simulation and optimisation of cyclic adsorption processes with differentiable programming, arXiv:2606.21523 (2026).",
+      "citation": "R. Haghpanah, A. Majumder, R. Nilam, A. Rajendran, S. Farooq, I.A. Karimi, M. Amanullah, Multiobjective optimization of a four-step adsorption process for postcombustion CO2 capture via finite volume simulation, Industrial & Engineering Chemistry Research 52 (2013) 4249-4265; A. Glover, M. M. Papathanasiou, R. Pini, Accelerating simulation and optimisation of cyclic adsorption processes with differentiable programming, arXiv:2606.21523 (2026).",
       "doi": "10.1021/ie302658y",
       "system": "CO2/N2 4-step PVSA on zeolite 13X (pressurisation, adsorption, forward blowdown, reverse evacuation)",
       "reference_kind": "paper's own model results (Sect. 6.1, Table 6); Glover et al.'s re-implementation of the same model (Table 4) and its CSS multiplier",
@@ -249,6 +249,21 @@
       ]
     },
     {
+      "id": "henrotin_2024",
+      "label": "Henrotin et al. (2024)",
+      "citation": "A. Henrotin, N. Heymans, M.E. Duprez, G. Mouchaham, C. Serre, D. Wong, R. Robinson, D. Mulrooney, J. Casaban, G. De Weireld, Lab-scale pilot for CO2 capture vacuum pressure swing adsorption: MIL-160(Al) vs zeolite 13X, Carbon Capture Science & Technology 12 (2024) 100224.",
+      "doi": "10.1016/j.ccst.2024.100224",
+      "system": "CO2/N2 (15/85) on zeolite 13X and MIL-160(Al) pellets in a 3-column pilot: breakthrough at 1.4 bar and the 3-bed 6-step dual-reflux VPSA (2 bar / 0.1 bar), five runs of Table 4",
+      "reference_kind": "measured pilot purity and recovery (Table 4; all 70 runs of SI Tables S2, S3 in the example script), measured breakthrough loadings (Section 3.1), the CO2 isotherm on 13X (Fig. 4), the breakthrough curves (Fig. 5) and one cycle of two runs (Figs. S4, S5), digitised; the authors' IAST numbers (Table 3) code to code; the energy is Eq. 6 on measured flows",
+      "findings": [
+        "The engine's IAST over the authors' fits reproduces their selectivities and breakthrough loadings to 0.3 %; the MIL-160(Al) working capacity of Table 3 is 3.5 % above the engine for every definition tried.",
+        "The bed values that the paper does not give (gas-to-wall coefficient, axial heat dispersion, heat capacity, CO2 rate) are fitted to the two breakthroughs of Fig. 5. The CO2 isotherm on 13X is our refit to Figs. 4 and 5, because the paper's fit loses too much loading above 40 C. The fitted fronts are 1 % (13X) and 10 % (MIL-160(Al)) late, the loadings are inside the measurement uncertainty (2.64 against 2.61 +/- 0.24 mmol/g, 1.43 against 1.41 +/- 0.27) and the peak temperatures agree to 3 C and 1 C. The 13X heat front reaches the 25 cm thermocouple about 35 s late.",
+        "The effective pump speed (3.57 m3/h), a dead volume at each end (0.38 and 0.95 L) and one CO2 rate coefficient for each adsorbent are fitted to the measured purity and recovery of 16 training runs. On the 54 held-out runs the RMSE is 4.1 points in purity and 5.4 in recovery (4.4 without one suspect run); the 13X runs are biased high by 3 to 4 points.",
+        "The cycle purity and recovery are within 9 points of the pilot in all five Table 4 runs; the recovery of the MIL-160(Al) runs with the highest recovery is 5 to 9 points low. The energy is within 19 % of the paper's Eq. 6 estimate.",
+        "One constant CO2 rate coefficient does not describe MIL-160(Al): the breakthrough needs 0.047 1/s and the cycles 0.0198 1/s. The cause is not known."
+      ]
+    },
+    {
       "id": "luberti_2026",
       "label": "Luberti & Wright (2026)",
       "citation": "M. Luberti, A. Wright, Purification of krypton from an air separation unit krypton-xenon concentrate by pressure swing adsorption, Adsorption 33 (2027) 3.",
@@ -259,6 +274,47 @@
         "Equalisation by connected valves, so the gas is conserved as in the paper (mass balance errors 0.001-0.01 %). At the paper's purge-to-feed ratios the engine reaches the target purity but recovers less krypton: 1.5-3.2 points less at 3 bar, 5.2-6.3 at 6 bar and 8.5-10.6 at 9 bar. The gap stays at matched purity (13X, 9 bar: 35.7 % against 45.0 % at 99.9 %).",
         "The beds equalise at 3.6 bar at 9 bar, against the paper's 5.0 bar. A hand check with the paper's own isotherm puts a conserving equalisation of two identical beds at 4.3 bar or lower, so the paper's equalisation pressures, its closed mass balance and its isotherm do not agree. Imposing the paper's pressures reproduces Fig. 8 and halves the recovery gap, but it does not conserve the gas.",
         "The isothermal runs (25-26) are 26 recovery points below the paper (54 % against 79.7 %), an open disagreement. Run 26 passes through a plateau at cycles 4-6 (Kr recovery 57.0 %) before it settles at 50.8 %; the CSS check does not count a cycle whose state change is rising, so the run stops at cycle 23 on the default minimum cycles."
+      ]
+    },
+    {
+      "id": "schell_2013",
+      "label": "Schell et al. (2013)",
+      "citation": "J. Schell, N. Casas, D. Marx, M. Mazzotti, Precombustion CO2 Capture by Pressure Swing Adsorption (PSA): Comparison of Laboratory PSA Experiments and Simulations, Industrial & Engineering Chemistry Research 52 (2013) 8311-8322.",
+      "doi": "10.1021/ie3026532",
+      "system": "H2 PSA: CO2/H2 (50/50) on AP3-60 activated carbon in two 1.2 m columns at 10, 20 and 30 bar, with pressure equalisation, co-current feed pressurisation and a counter-current feed purge",
+      "reference_kind": "measured purity and recovery (Table 2), thermocouples (Fig. 6, digitised) and equalisation pressures (Fig. 7, digitised); the paper's own simulations (Figs. 7 and 9, digitised)",
+      "findings": [
+        "The engine reproduces the paper's own model: over the 20 bar runs with 20 to 100 s of adsorption, the purity and the recovery of H2 and CO2 agree to 1.5 percentage points (2.5 for the H2 recovery at 20 s), and the equalisation pressures at 10, 20 and 30 bar to 0.09 bar.",
+        "Against the experiment, the H2 purity is 1.2 to 3.2 points off and the H2 recovery 2.0 to 6.1 points (printed uncertainty 1.5 and 3.5 to 5.8 points). The paper's model has the same differences: the measured purity falls more quickly with the adsorption time than either model gives. The measured equalisation pressures are 0.5 to 1.5 bar higher than in both models.",
+        "The bed temperatures agree to 2.3 K (10 bar), 3.4 K (20 bar) and 4.0 K (30 bar) pooled RMSE for swings of up to 55 K. This is not an independent prediction: the authors selected the heat of adsorption of CO2, the blowdown rate and the 10 bar feed flow with these experiments. The paper's gas conductivity (0.04 W/(m K)) matters: the engine's mixture value for CO2/H2 (0.1) lowers the H2 recovery by 2.5 points, so the constant conductivity was added as an option."
+      ]
+    },
+    {
+      "id": "yanez_2020",
+      "label": "Yáñez et al. (2020)",
+      "citation": "M. Yáñez, F. Relvas, A. Ortiz, D. Gorri, A. Mendes, I. Ortiz, PSA purification of waste hydrogen from ammonia plants to fuel cell grade, Separation and Purification Technology 240 (2020) 116334. Values from the open-access source of the same work: M. Yáñez, PhD thesis, Universidad de Cantabria (2019), Chapter 4.",
+      "doi": "10.1016/j.seppur.2019.116334",
+      "system": "H2 purification PSA: simulated ammonia purge gas (H2/N2/CH4/Ar 58/25/15/2) on zeolite 5A in four 0.345 m columns at 7 to 9 bar, with product purge, one pressure equalisation and product backfill; breakthrough of the same gases in He on the same zeolite",
+      "reference_kind": "measured H2 recovery and purity (Table 4.10); measured breakthrough curves and thermocouples and the author's Aspen simulation (Figs. 4.13, 4.15 and 4.16, digitised)",
+      "findings": [
+        "The PSA is a prediction with no fitted value: the thesis did not simulate it. The trends agree (correlation 0.99 and slope 1.0 for the H2 recovery of 27 runs), but the recovery is 9.2 points too low (standard deviation 2.1 points).",
+        "The product is too pure: the measured N2 + Ar is a median of 42 times the engine's value, in the correct order of the runs. This case is evidence for trends, not for an absolute recovery or a ppm purity.",
+        "The probable cause of the recovery difference is the last pressurisation. If the backfill valve is slow and the last 4 s are an equalisation with the producing bed, as one sentence of the thesis says, the difference is 1.5 points. The thesis gives no valve setting, so the tests do not use this variant.",
+        "The breakthrough times agree with the author's model to 2 to 6 % for H2, Ar and CH4 and to 11 to 12 % for N2. The measured times are later by a constant 11 to 15 s, which is probably the dead volume between the bed and the analyser (not given)."
+      ]
+    },
+    {
+      "id": "ferreira_2015",
+      "label": "Ferreira et al. (2015)",
+      "citation": "D. Ferreira, P. Bárcia, R. D. Whitley, A. Mendes, Single-Stage Vacuum Pressure Swing Adsorption for Producing High-Purity Oxygen from Air, Industrial & Engineering Chemistry Research 54 (2015) 9591-9604. Values from the open-access source of the same work: D. Ferreira, PhD thesis, Universidade do Porto (2016), Chapters III and IV.",
+      "doi": "10.1021/acs.iecr.5b02151",
+      "system": "Air separation VPSA: 99 % O2 from dry air (N2/O2/Ar 78/21/1) on AgLiLSX in two 0.404 m columns between 0.3 and 1.4 to 1.6 bar, with vacuum purge, pressure equalisation and product backfill; breakthrough of N2, O2, Ar and air on the same adsorbent",
+      "reference_kind": "measured O2 purity and recovery and the author's Aspen simulation (Tables 4.5 and 4.7); measured pressure history (Fig. 4.4, digitised); measured breakthrough times (Section 3.3.2)",
+      "findings": [
+        "The O2 purity agrees with the measurement to 0.15 points in all 34 lab runs (98.8 to 99.1 % O2, the remainder is Ar).",
+        "The O2 recovery has the correct trend (correlation 0.99) but it is 0.89 times the measured value in all the runs: 0.8 points of 6 to 10 %. The author's model does not have this difference. The cause is open: no single change in the attribution table closes it and keeps the purity.",
+        "The valve and pump coefficients are not printed. They were set with the measured pressure history of run 31 (RMSE 0.044 bar) and not changed for the other runs. No constant was set with a purity or a recovery.",
+        "The purity depends on the rate model: with the LDF constants that the author fitted to the breakthrough curves, the purity is 92 %. The macropore rate of the author's VPSA model gives 99.1 %."
       ]
     }
   ]

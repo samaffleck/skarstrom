@@ -33,6 +33,7 @@ __all__ = [
     "Fernandez2015_LightOff",
     "Fernandez2015_RFR_Dry",
     "Ferre2026_NaYF",
+    "Ferreira2015_O2_VPSA_run31",
     "FiveStepProductPurge",
     "Haghpanah2013_Fig5Benchmark",
     "Haghpanah2013_PL002",
@@ -41,6 +42,10 @@ __all__ = [
     "Haghpanah2013_PL007",
     "Haghpanah2013_PL010",
     "Haghpanah2013_Sec61",
+    "Henrotin2024_13X_Breakthrough",
+    "Henrotin2024_13X_Exp23",
+    "Henrotin2024_MIL160_Breakthrough",
+    "Henrotin2024_MIL160_Exp27",
     "Illustrative_DAC_Breakthrough",
     "Illustrative_DAC_TVSA_Degradation",
     "Illustrative_Diluted_Bed",
@@ -75,6 +80,7 @@ __all__ = [
     "Perez2019_D1",
     "Perez2019_E",
     "Perez2019_F",
+    "Schell2013_20bar_40s",
     "Streb2021_A1",
     "Streb2021_A2",
     "Streb2021_A3",
@@ -91,6 +97,7 @@ __all__ = [
     "Ward2024",
     "WardPini2022_13X_PL003",
     "WardPini2022_ZIF36FRL_PL007",
+    "Yanez2020_H2_PSA_8bar",
 ]
 
 Arora2021_LiLSX_PSA = Example('Arora2021_LiLSX_PSA', 'Arora 2021 - LiLSX PSA', '4-step Skarstrom PSA, air separation to O2, LiLSX adsorbent (Table 4)')
@@ -155,6 +162,14 @@ steps, Forward and Reverse, to cyclic steady state."""
 Ferre2026_NaYF = Example('Ferre2026_NaYF', 'Ferre 2026 - NaY(F)', '')
 """Ferre 2026 - NaY(F)"""
 
+Ferreira2015_O2_VPSA_run31 = Example('Ferreira2015_O2_VPSA_run31', 'Ferreira 2015 - O2 VPSA, run 31', 'Two-bed vacuum pressure swing adsorption on AgLiLSX that makes 99 % oxygen from dry air in one stage: Ferreira et al., Ind. Eng. Chem. Res. 54 (2015) 9591-9604, doi:10.1021/acs.iecr.5b02151; values from D. Ferreira, PhD thesis, Universidade do Porto (2016), Chapters III and IV.')
+"""Ferreira 2015 - O2 VPSA, run 31
+
+Two-bed vacuum pressure swing adsorption on AgLiLSX that makes 99 % oxygen from dry air
+in one stage: Ferreira et al., Ind. Eng. Chem. Res. 54 (2015) 9591-9604,
+doi:10.1021/acs.iecr.5b02151; values from D. Ferreira, PhD thesis, Universidade do Porto
+(2016), Chapters III and IV."""
+
 FiveStepProductPurge = Example('FiveStepProductPurge', 'Five-step CO2/N2 VSA with product purge (template)', "Template cycle, no literature source: a CO2/N2 vacuum swing cycle on a 13X-type adsorbent with five steps: feed, blowdown, evacuation, pressurisation and product purge. The feed is split into two sub-steps (Feed1, Feed2) so that each light-product connection draws from its own part of it: Feed1's light product pressurises the bed and Feed2's purges it. Six steps in the deck, five in the cycle.")
 """Five-step CO2/N2 VSA with product purge (template)
 
@@ -205,6 +220,56 @@ Haghpanah2013_Sec61 = Example('Haghpanah2013_Sec61', 'Haghpanah 2013 - Sect. 6.1
 
 Four-step CO2/N2 PVSA on zeolite 13X, reference design of Haghpanah et al. (2013), Sect.
 6.1 / Table 4: pressurisation, adsorption, forward blowdown, reverse evacuation."""
+
+Henrotin2024_13X_Breakthrough = Example('Henrotin2024_13X_Breakthrough', 'Henrotin 2024 - breakthrough on Zeolite 13X', "Breakthrough of 1 Nm3/h of 15/85 CO2/N2 through one column of the UMONS VPSA pilot (30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 at the run pressure. Isotherms: N2 from the authors' fit (SI Table S1); CO2 is OUR REFIT to the measured isotherm points (Fig. 4) and the breakthrough (Fig. 5), not SI Table S1. Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation.")
+"""Henrotin 2024 - breakthrough on Zeolite 13X
+
+Breakthrough of 1 Nm3/h of 15/85 CO2/N2 through one column of the UMONS VPSA pilot (30
+cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 at
+the run pressure. Isotherms: N2 from the authors' fit (SI Table S1); CO2 is OUR REFIT to
+the measured isotherm points (Fig. 4) and the breakthrough (Fig. 5), not SI Table S1.
+Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed
+and dead volumes are fitted to the pilot's measurements; the axial dispersion is the
+Ruthven correlation."""
+
+Henrotin2024_13X_Exp23 = Example('Henrotin2024_13X_Exp23', 'Henrotin 2024 - Zeolite 13X, experiment 23', "3-bed 6-step dual-reflux VPSA of the UMONS pilot, Henrotin et al. (2024), Fig. 2: adsorption, heavy reflux (HR), co-current evacuation, counter-current evacuation (the CO2 product), light reflux (LR), light product pressurisation (LPP). 1 Nm3/h of 15/85 CO2/N2 at 2 bar, evacuation to 0.1 bar. One bed is solved; the steps that run at the same time in the other two beds are linked by connections. Adsorption is split into Ads-1 (with another bed's LR) and Ads-2 (with another bed's LPP). The experiment's settings are the user variables t_ads, t_LR, t_co, Q_LR and p_co (SI Tables S2 and S3). Isotherms: N2 from the authors' fit (SI Table S1); CO2 is OUR REFIT to the measured isotherm points (Fig. 4) and the breakthrough (Fig. 5), not SI Table S1. Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation.")
+"""Henrotin 2024 - Zeolite 13X, experiment 23
+
+3-bed 6-step dual-reflux VPSA of the UMONS pilot, Henrotin et al. (2024), Fig. 2:
+adsorption, heavy reflux (HR), co-current evacuation, counter-current evacuation (the
+CO2 product), light reflux (LR), light product pressurisation (LPP). 1 Nm3/h of 15/85
+CO2/N2 at 2 bar, evacuation to 0.1 bar. One bed is solved; the steps that run at the
+same time in the other two beds are linked by connections. Adsorption is split into
+Ads-1 (with another bed's LR) and Ads-2 (with another bed's LPP). The experiment's
+settings are the user variables t_ads, t_LR, t_co, Q_LR and p_co (SI Tables S2 and S3).
+Isotherms: N2 from the authors' fit (SI Table S1); CO2 is OUR REFIT to the measured
+isotherm points (Fig. 4) and the breakthrough (Fig. 5), not SI Table S1. Mixtures by
+IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead
+volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven
+correlation."""
+
+Henrotin2024_MIL160_Breakthrough = Example('Henrotin2024_MIL160_Breakthrough', 'Henrotin 2024 - breakthrough on MIL-160(Al)', "Breakthrough of 1 Nm3/h of 15.4/84.6 CO2/N2 through one column of the UMONS VPSA pilot (30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 at the run pressure. Isotherms: the authors' fits (SI Table S1). Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation.")
+"""Henrotin 2024 - breakthrough on MIL-160(Al)
+
+Breakthrough of 1 Nm3/h of 15.4/84.6 CO2/N2 through one column of the UMONS VPSA pilot
+(30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2
+at the run pressure. Isotherms: the authors' fits (SI Table S1). Mixtures by IAST. Heat
+transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are
+fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation."""
+
+Henrotin2024_MIL160_Exp27 = Example('Henrotin2024_MIL160_Exp27', 'Henrotin 2024 - MIL-160(Al), experiment 27', "3-bed 6-step dual-reflux VPSA of the UMONS pilot, Henrotin et al. (2024), Fig. 2: adsorption, heavy reflux (HR), co-current evacuation, counter-current evacuation (the CO2 product), light reflux (LR), light product pressurisation (LPP). 1 Nm3/h of 15/85 CO2/N2 at 2 bar, evacuation to 0.1 bar. One bed is solved; the steps that run at the same time in the other two beds are linked by connections. Adsorption is split into Ads-1 (with another bed's LR) and Ads-2 (with another bed's LPP). The experiment's settings are the user variables t_ads, t_LR, t_co, Q_LR and p_co (SI Tables S2 and S3). Isotherms: the authors' fits (SI Table S1). Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation.")
+"""Henrotin 2024 - MIL-160(Al), experiment 27
+
+3-bed 6-step dual-reflux VPSA of the UMONS pilot, Henrotin et al. (2024), Fig. 2:
+adsorption, heavy reflux (HR), co-current evacuation, counter-current evacuation (the
+CO2 product), light reflux (LR), light product pressurisation (LPP). 1 Nm3/h of 15/85
+CO2/N2 at 2 bar, evacuation to 0.1 bar. One bed is solved; the steps that run at the
+same time in the other two beds are linked by connections. Adsorption is split into
+Ads-1 (with another bed's LR) and Ads-2 (with another bed's LPP). The experiment's
+settings are the user variables t_ads, t_LR, t_co, Q_LR and p_co (SI Tables S2 and S3).
+Isotherms: the authors' fits (SI Table S1). Mixtures by IAST. Heat transfer, heat
+capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the
+pilot's measurements; the axial dispersion is the Ruthven correlation."""
 
 Illustrative_DAC_Breakthrough = Example('Illustrative_DAC_Breakthrough', 'Illustrative DAC breakthrough - 400 ppm CO2 on Lewatit VP OC 1065', 'ILLUSTRATIVE, not a validated reproduction. Isothermal breakthrough of 400 ppm CO2 in N2 on the library adsorbent Lewatit VP OC 1065, with the dual-rate LDF (fast and slow site) and the series-resistance coefficient (film, macropore and micropore resistances with the capacity factor). Rate parameters are round numbers chosen to show an early front and a slow tail.')
 """Illustrative DAC breakthrough - 400 ppm CO2 on Lewatit VP OC 1065
@@ -516,6 +581,13 @@ Perez2019_F = Example('Perez2019_F', 'Config F', 'Config F - Perez et al. (2019)
 Config F - Perez et al. (2019) four-step VSA cycle with light-product pressurisation,
 CO2/N2 on 13X."""
 
+Schell2013_20bar_40s = Example('Schell2013_20bar_40s', 'Schell 2013 - H2 PSA, 20 bar, 40 s adsorption', 'Two-bed PSA of CO2/H2 (50/50) on AP3-60 activated carbon with pressure equalisation: Schell, Casas, Marx & Mazzotti, Ind. Eng. Chem. Res. 52 (2013) 8311-8322, doi:10.1021/ie3026532.')
+"""Schell 2013 - H2 PSA, 20 bar, 40 s adsorption
+
+Two-bed PSA of CO2/H2 (50/50) on AP3-60 activated carbon with pressure equalisation:
+Schell, Casas, Marx & Mazzotti, Ind. Eng. Chem. Res. 52 (2013) 8311-8322,
+doi:10.1021/ie3026532."""
+
 Streb2021_A1 = Example('Streb2021_A1', 'Streb 2021 - Experiment A1', 'Binary CO2/CH4 separation breakthrough test based on Streb et al. 2021, experiment A1. This simulation models a breakthrough experiment for 13X zeolite in a lab-scale test rig at atmospheric pressure (1 bar). This is identical to experiment A3 except operated at lower pressure, allowing comparison of pressure effects on separation performance. The bed is initially saturated with helium and then fed with an equimolar binary mixture of CO2 and CH4. The adsorbent uses an Extended Sips2 isotherm model for both components and linear driving force models for mass transfer. The simulation includes coupled heat and mass transfer with internal and external heat transfer mechanisms. Wall heat transfer is neglected in this configuration. Experimental breakthrough data is included and can be plotted to validate the solver performance. This test demonstrates the ability to model competitive adsorption in binary systems at atmospheric pressure conditions.')
 """Streb 2021 - Experiment A1
 
@@ -673,6 +745,14 @@ Four-step CO2/N2 PVSA with feed pressurisation on ZIF-36-FRL: the cost-optimal d
 Ward & Pini (2022), SI Table S3, at an evacuation pressure of 0.07 bar (p_H 5.52 bar,
 p_I 1 bar, v_F 1.17 m/s, L 2.39 m)."""
 
+Yanez2020_H2_PSA_8bar = Example('Yanez2020_H2_PSA_8bar', 'Yanez 2020 - H2 PSA, 8 bar, 75 s, P/F 0.09', 'Four-bed PSA on zeolite 5A that purifies hydrogen from ammonia purge gas (H2/N2/CH4/Ar 58/25/15/2) with one equalisation, product purge and product backfill: Yanez et al., Sep. Purif. Technol. 240 (2020) 116334, doi:10.1016/j.seppur.2019.116334; values from M. Yanez, PhD thesis, Universidad de Cantabria (2019).')
+"""Yanez 2020 - H2 PSA, 8 bar, 75 s, P/F 0.09
+
+Four-bed PSA on zeolite 5A that purifies hydrogen from ammonia purge gas (H2/N2/CH4/Ar
+58/25/15/2) with one equalisation, product purge and product backfill: Yanez et al.,
+Sep. Purif. Technol. 240 (2020) 116334, doi:10.1016/j.seppur.2019.116334; values from M.
+Yanez, PhD thesis, Universidad de Cantabria (2019)."""
+
 
 ALL: Tuple[Example, ...] = (
     Arora2021_LiLSX_PSA,
@@ -684,6 +764,7 @@ ALL: Tuple[Example, ...] = (
     Fernandez2015_LightOff,
     Fernandez2015_RFR_Dry,
     Ferre2026_NaYF,
+    Ferreira2015_O2_VPSA_run31,
     FiveStepProductPurge,
     Haghpanah2013_Fig5Benchmark,
     Haghpanah2013_PL002,
@@ -692,6 +773,10 @@ ALL: Tuple[Example, ...] = (
     Haghpanah2013_PL007,
     Haghpanah2013_PL010,
     Haghpanah2013_Sec61,
+    Henrotin2024_13X_Breakthrough,
+    Henrotin2024_13X_Exp23,
+    Henrotin2024_MIL160_Breakthrough,
+    Henrotin2024_MIL160_Exp27,
     Illustrative_DAC_Breakthrough,
     Illustrative_DAC_TVSA_Degradation,
     Illustrative_Diluted_Bed,
@@ -726,6 +811,7 @@ ALL: Tuple[Example, ...] = (
     Perez2019_D1,
     Perez2019_E,
     Perez2019_F,
+    Schell2013_20bar_40s,
     Streb2021_A1,
     Streb2021_A2,
     Streb2021_A3,
@@ -742,6 +828,7 @@ ALL: Tuple[Example, ...] = (
     Ward2024,
     WardPini2022_13X_PL003,
     WardPini2022_ZIF36FRL_PL007,
+    Yanez2020_H2_PSA_8bar,
 )
 """Every example deck, in name order."""
 
