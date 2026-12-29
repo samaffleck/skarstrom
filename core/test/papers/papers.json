@@ -273,6 +273,34 @@
         "Against the experiment, the H2 purity is 1.2 to 3.2 points off and the H2 recovery 2.0 to 6.1 points (printed uncertainty 1.5 and 3.5 to 5.8 points). The paper's model has the same differences: the measured purity falls more quickly with the adsorption time than either model gives. The measured equalisation pressures are 0.5 to 1.5 bar higher than in both models.",
         "The bed temperatures agree to 2.3 K (10 bar), 3.4 K (20 bar) and 4.0 K (30 bar) pooled RMSE for swings of up to 55 K. This is not an independent prediction: the authors selected the heat of adsorption of CO2, the blowdown rate and the 10 bar feed flow with these experiments. The paper's gas conductivity (0.04 W/(m K)) matters: the engine's mixture value for CO2/H2 (0.1) lowers the H2 recovery by 2.5 points, so the constant conductivity was added as an option."
       ]
+    },
+    {
+      "id": "yanez_2020",
+      "label": "Yáñez et al. (2020)",
+      "citation": "M. Yáñez, F. Relvas, A. Ortiz, D. Gorri, A. Mendes, I. Ortiz, PSA purification of waste hydrogen from ammonia plants to fuel cell grade, Separation and Purification Technology 240 (2020) 116334. Values from the open-access source of the same work: M. Yáñez, PhD thesis, Universidad de Cantabria (2019), Chapter 4.",
+      "doi": "10.1016/j.seppur.2019.116334",
+      "system": "H2 purification PSA: simulated ammonia purge gas (H2/N2/CH4/Ar 58/25/15/2) on zeolite 5A in four 0.345 m columns at 7 to 9 bar, with product purge, one pressure equalisation and product backfill; breakthrough of the same gases in He on the same zeolite",
+      "reference_kind": "measured H2 recovery and purity (Table 4.10); measured breakthrough curves and thermocouples and the author's Aspen simulation (Figs. 4.13, 4.15 and 4.16, digitised)",
+      "findings": [
+        "The PSA is a prediction with no fitted value: the thesis did not simulate it. The trends agree (correlation 0.99 and slope 1.0 for the H2 recovery of 27 runs), but the recovery is 9.2 points too low (standard deviation 2.1 points).",
+        "The product is too pure: the measured N2 + Ar is a median of 42 times the engine's value, in the correct order of the runs. This case is evidence for trends, not for an absolute recovery or a ppm purity.",
+        "The probable cause of the recovery difference is the last pressurisation. If the backfill valve is slow and the last 4 s are an equalisation with the producing bed, as one sentence of the thesis says, the difference is 1.5 points. The thesis gives no valve setting, so the tests do not use this variant.",
+        "The breakthrough times agree with the author's model to 2 to 6 % for H2, Ar and CH4 and to 11 to 12 % for N2. The measured times are later by a constant 11 to 15 s, which is probably the dead volume between the bed and the analyser (not given)."
+      ]
+    },
+    {
+      "id": "ferreira_2015",
+      "label": "Ferreira et al. (2015)",
+      "citation": "D. Ferreira, P. Bárcia, R. D. Whitley, A. Mendes, Single-Stage Vacuum Pressure Swing Adsorption for Producing High-Purity Oxygen from Air, Industrial & Engineering Chemistry Research 54 (2015) 9591-9604. Values from the open-access source of the same work: D. Ferreira, PhD thesis, Universidade do Porto (2016), Chapters III and IV.",
+      "doi": "10.1021/acs.iecr.5b02151",
+      "system": "Air separation VPSA: 99 % O2 from dry air (N2/O2/Ar 78/21/1) on AgLiLSX in two 0.404 m columns between 0.3 and 1.4 to 1.6 bar, with vacuum purge, pressure equalisation and product backfill; breakthrough of N2, O2, Ar and air on the same adsorbent",
+      "reference_kind": "measured O2 purity and recovery and the author's Aspen simulation (Tables 4.5 and 4.7); measured pressure history (Fig. 4.4, digitised); measured breakthrough times (Section 3.3.2)",
+      "findings": [
+        "The O2 purity agrees with the measurement to 0.15 points in all 34 lab runs (98.8 to 99.1 % O2, the remainder is Ar).",
+        "The O2 recovery has the correct trend (correlation 0.99) but it is 0.89 times the measured value in all the runs: 0.8 points of 6 to 10 %. The author's model does not have this difference. The cause is open: no single change in the attribution table closes it and keeps the purity.",
+        "The valve and pump coefficients are not printed. They were set with the measured pressure history of run 31 (RMSE 0.044 bar) and not changed for the other runs. No constant was set with a purity or a recovery.",
+        "The purity depends on the rate model: with the LDF constants that the author fitted to the breakthrough curves, the purity is 92 %. The macropore rate of the author's VPSA model gives 99.1 %."
+      ]
     }
   ]
 }

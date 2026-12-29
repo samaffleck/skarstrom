@@ -476,6 +476,7 @@ namespace adsim {
       {"Fernandez2015_LightOff", kNoClosure, 0.0},  // reactions
       {"Fernandez2015_RFR_Dry", kNoClosure, 0.0},  // reactions
       {"Ferre2026_NaYF", 6.099e-04, 1.2e-03},
+      {"Ferreira2015_O2_VPSA_run31", 2.195e-04, 4.4e-04},
       {"FiveStepProductPurge", -3.338e-05, 6.7e-05},
       {"Haghpanah2013_Fig5Benchmark", -2.489e-03, 5.0e-03},
       {"Haghpanah2013_PL002", -2.045e-03, 4.1e-03},
@@ -535,6 +536,7 @@ namespace adsim {
       {"Ward2024", -1.589e-04, 3.2e-04},
       {"WardPini2022_13X_PL003", -1.396e-02, 2.8e-02},
       {"WardPini2022_ZIF36FRL_PL007", -2.427e-03, 4.9e-03},
+      {"Yanez2020_H2_PSA_8bar", 1.608e-04, 3.2e-04},
     };
     // clang-format on
   }  // namespace
