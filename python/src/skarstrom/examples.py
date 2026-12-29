@@ -33,6 +33,7 @@ __all__ = [
     "Fernandez2015_LightOff",
     "Fernandez2015_RFR_Dry",
     "Ferre2026_NaYF",
+    "Ferreira2015_O2_VPSA_run31",
     "FiveStepProductPurge",
     "Haghpanah2013_Fig5Benchmark",
     "Haghpanah2013_PL002",
@@ -79,6 +80,7 @@ __all__ = [
     "Perez2019_D1",
     "Perez2019_E",
     "Perez2019_F",
+    "Schell2013_20bar_40s",
     "Streb2021_A1",
     "Streb2021_A2",
     "Streb2021_A3",
@@ -95,6 +97,7 @@ __all__ = [
     "Ward2024",
     "WardPini2022_13X_PL003",
     "WardPini2022_ZIF36FRL_PL007",
+    "Yanez2020_H2_PSA_8bar",
 ]
 
 Arora2021_LiLSX_PSA = Example('Arora2021_LiLSX_PSA', 'Arora 2021 - LiLSX PSA', '4-step Skarstrom PSA, air separation to O2, LiLSX adsorbent (Table 4)')
@@ -158,6 +161,14 @@ steps, Forward and Reverse, to cyclic steady state."""
 
 Ferre2026_NaYF = Example('Ferre2026_NaYF', 'Ferre 2026 - NaY(F)', '')
 """Ferre 2026 - NaY(F)"""
+
+Ferreira2015_O2_VPSA_run31 = Example('Ferreira2015_O2_VPSA_run31', 'Ferreira 2015 - O2 VPSA, run 31', 'Two-bed vacuum pressure swing adsorption on AgLiLSX that makes 99 % oxygen from dry air in one stage: Ferreira et al., Ind. Eng. Chem. Res. 54 (2015) 9591-9604, doi:10.1021/acs.iecr.5b02151; values from D. Ferreira, PhD thesis, Universidade do Porto (2016), Chapters III and IV.')
+"""Ferreira 2015 - O2 VPSA, run 31
+
+Two-bed vacuum pressure swing adsorption on AgLiLSX that makes 99 % oxygen from dry air
+in one stage: Ferreira et al., Ind. Eng. Chem. Res. 54 (2015) 9591-9604,
+doi:10.1021/acs.iecr.5b02151; values from D. Ferreira, PhD thesis, Universidade do Porto
+(2016), Chapters III and IV."""
 
 FiveStepProductPurge = Example('FiveStepProductPurge', 'Five-step CO2/N2 VSA with product purge (template)', "Template cycle, no literature source: a CO2/N2 vacuum swing cycle on a 13X-type adsorbent with five steps: feed, blowdown, evacuation, pressurisation and product purge. The feed is split into two sub-steps (Feed1, Feed2) so that each light-product connection draws from its own part of it: Feed1's light product pressurises the bed and Feed2's purges it. Six steps in the deck, five in the cycle.")
 """Five-step CO2/N2 VSA with product purge (template)
@@ -570,6 +581,13 @@ Perez2019_F = Example('Perez2019_F', 'Config F', 'Config F - Perez et al. (2019)
 Config F - Perez et al. (2019) four-step VSA cycle with light-product pressurisation,
 CO2/N2 on 13X."""
 
+Schell2013_20bar_40s = Example('Schell2013_20bar_40s', 'Schell 2013 - H2 PSA, 20 bar, 40 s adsorption', 'Two-bed PSA of CO2/H2 (50/50) on AP3-60 activated carbon with pressure equalisation: Schell, Casas, Marx & Mazzotti, Ind. Eng. Chem. Res. 52 (2013) 8311-8322, doi:10.1021/ie3026532.')
+"""Schell 2013 - H2 PSA, 20 bar, 40 s adsorption
+
+Two-bed PSA of CO2/H2 (50/50) on AP3-60 activated carbon with pressure equalisation:
+Schell, Casas, Marx & Mazzotti, Ind. Eng. Chem. Res. 52 (2013) 8311-8322,
+doi:10.1021/ie3026532."""
+
 Streb2021_A1 = Example('Streb2021_A1', 'Streb 2021 - Experiment A1', 'Binary CO2/CH4 separation breakthrough test based on Streb et al. 2021, experiment A1. This simulation models a breakthrough experiment for 13X zeolite in a lab-scale test rig at atmospheric pressure (1 bar). This is identical to experiment A3 except operated at lower pressure, allowing comparison of pressure effects on separation performance. The bed is initially saturated with helium and then fed with an equimolar binary mixture of CO2 and CH4. The adsorbent uses an Extended Sips2 isotherm model for both components and linear driving force models for mass transfer. The simulation includes coupled heat and mass transfer with internal and external heat transfer mechanisms. Wall heat transfer is neglected in this configuration. Experimental breakthrough data is included and can be plotted to validate the solver performance. This test demonstrates the ability to model competitive adsorption in binary systems at atmospheric pressure conditions.')
 """Streb 2021 - Experiment A1
 
@@ -727,6 +745,14 @@ Four-step CO2/N2 PVSA with feed pressurisation on ZIF-36-FRL: the cost-optimal d
 Ward & Pini (2022), SI Table S3, at an evacuation pressure of 0.07 bar (p_H 5.52 bar,
 p_I 1 bar, v_F 1.17 m/s, L 2.39 m)."""
 
+Yanez2020_H2_PSA_8bar = Example('Yanez2020_H2_PSA_8bar', 'Yanez 2020 - H2 PSA, 8 bar, 75 s, P/F 0.09', 'Four-bed PSA on zeolite 5A that purifies hydrogen from ammonia purge gas (H2/N2/CH4/Ar 58/25/15/2) with one equalisation, product purge and product backfill: Yanez et al., Sep. Purif. Technol. 240 (2020) 116334, doi:10.1016/j.seppur.2019.116334; values from M. Yanez, PhD thesis, Universidad de Cantabria (2019).')
+"""Yanez 2020 - H2 PSA, 8 bar, 75 s, P/F 0.09
+
+Four-bed PSA on zeolite 5A that purifies hydrogen from ammonia purge gas (H2/N2/CH4/Ar
+58/25/15/2) with one equalisation, product purge and product backfill: Yanez et al.,
+Sep. Purif. Technol. 240 (2020) 116334, doi:10.1016/j.seppur.2019.116334; values from M.
+Yanez, PhD thesis, Universidad de Cantabria (2019)."""
+
 
 ALL: Tuple[Example, ...] = (
     Arora2021_LiLSX_PSA,
@@ -738,6 +764,7 @@ ALL: Tuple[Example, ...] = (
     Fernandez2015_LightOff,
     Fernandez2015_RFR_Dry,
     Ferre2026_NaYF,
+    Ferreira2015_O2_VPSA_run31,
     FiveStepProductPurge,
     Haghpanah2013_Fig5Benchmark,
     Haghpanah2013_PL002,
@@ -784,6 +811,7 @@ ALL: Tuple[Example, ...] = (
     Perez2019_D1,
     Perez2019_E,
     Perez2019_F,
+    Schell2013_20bar_40s,
     Streb2021_A1,
     Streb2021_A2,
     Streb2021_A3,
@@ -800,6 +828,7 @@ ALL: Tuple[Example, ...] = (
     Ward2024,
     WardPini2022_13X_PL003,
     WardPini2022_ZIF36FRL_PL007,
+    Yanez2020_H2_PSA_8bar,
 )
 """Every example deck, in name order."""
 

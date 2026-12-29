@@ -52,6 +52,9 @@ namespace adsim {
             }
             scratch_ = std::make_unique<Simulation>(Simulation::FromJson(oss.str()));
             UserData& d = scratch_->Data();
+            // Not in the version 1 archive (see UserData::Clone).
+            d.fluid.thermal_conductivity_mode_ = live_.fluid.thermal_conductivity_mode_;
+            d.fluid.thermal_conductivity_ = live_.fluid.thermal_conductivity_;
             d.settings.css.method_ = CSSMethod::NONE;
             d.settings.acc_css.method_ = AccelerationMethod::NONE;
           }

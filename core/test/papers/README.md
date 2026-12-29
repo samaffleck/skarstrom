@@ -225,7 +225,7 @@ report.CheckCurve("outlet y_CO2", validation::FaceMoleFraction(solver, "CarbonDi
 Regenerate the summary and the docs page after a run:
 
 ```bash
-ctest --preset linux-release -R "(Arora2021|Casas2012|Ferre2026|Haghpanah2013|Nguyen2022|Nguyen2023|Perez2019|Streb2021|Vysyaraju2024|Ward2022|WardPini2022|WardPini2024)" -j2
+ctest --preset linux-release -R "(Arora2021|Casas2012|Ferre2026|Ferreira2015|Haghpanah2013|Nguyen2022|Nguyen2023|Perez2019|Schell2013|Streb2021|Vysyaraju2024|Ward2022|WardPini2022|WardPini2024|Yanez2020)" -j2
 python scripts/docs/gen_validation_page.py --merge build/linux-release/validation
 ```
 
@@ -303,6 +303,9 @@ component at the local temperature (NASA TM-4513 polynomials,
 | Nguyen et al. 2022 | constant per species from NIST: CO₂ 841, N₂ 1040, He 5200 J/(kg K); adsorbed phase = gas (thesis Table 2.2, the paper's Table 2) | `constant`: CO₂ 841 × 0.0440095 = 37.01, N₂ 1040 × 0.0280134 = 29.13, He 5200 × 0.004002602 = 20.81 J/(mol K); adsorbed phase constant, equal to the gas (He 0, does not adsorb) | none in this change (the deck has used these values since 2026-11-12; this row said `ideal_gas` in error) |
 | Nguyen et al. 2023 | constant per species from NIST: N₂ 1040, CO₂ 841 J/(kg K) (H₂O 4165, not in these decks); adsorbed phase = gas | `constant`: CO₂ 841 × 0.0440098 = 37.01, N₂ 1040 × 0.02801348 = 29.13 J/(mol K); adsorbed mode `gas_phase` (was constant 37.435 / 29.171) | every metric moves by < 0.01 pp or 0.03 % (largest: Exp. I recovery vs paper model 0.688 → 0.695 pp, bound 1.1) |
 | Estupiñan Perez et al. 2019 | constant 30.7 J/(mol K) for the gas ("standard"), adsorbed phase assumed equal | `constant` 30.7 J/(mol K), CO₂ and N₂ | ≤ 0.005 pp (largest: Config A recovery vs paper model 0.351 → 0.356 pp, bound 0.43; Config B purity vs experiment 0.691 → 0.693 pp, bound 0.7) |
+| Schell et al. 2013 | constant per species: CO₂ 42.5, H₂ 29.0 J/(mol K) (Table 3); adsorbed phase = gas | `constant` with the printed values; adsorbed mode `gas_phase` | new case (2026-12) |
+| Yáñez et al. 2020 | not stated ("taken as constants along the bed") | `constant`: ideal-gas values at 25 °C (PSA) and 40 °C (breakthrough) | new case (2026-12) |
+| Ferreira et al. 2015 | not stated | `constant`: ideal-gas values at 25 °C | new case (2026-12) |
 | Streb & Mazzotti 2021 | constant, average gas heat capacity; no value printed | `constant`: C_p0 at the feed temperature (set earlier; verified, not changed) | none in this change |
 | Vysyaraju et al. 2024 | constant per species from NIST: N₂ 1040, He 5193 J/(kg K); adsorbed phase = gas | `constant`: N₂ 1040 × 0.02801348 = 29.13, He 5193 × 0.004002602 = 20.79 J/(mol K) (adsorbed N₂ stays 29.1) | every metric moves by < 0.001 in its unit |
 | Ward & Pini 2022 | one constant 840 J/(kg K) for the CO₂/He gas and the adsorbed phase | `constant`: 840 J/(kg K) per component with its own molar mass, CO₂ 36.97, He 3.362 J/(mol K); the engine's mixture C_p (Σ y_i C_p,i / Σ y_i M_i) is then exactly 840 J/(kg K) for every composition | ≤ 0.1 pp: Q200 front-time error 1.724 → 1.735 % (bound 1.8 %), Q200 outlet NRMSE 0.1402 → 0.1410 (0.17), Q200 thermocouple RMSE 2.58 → 2.56 K |

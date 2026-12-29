@@ -220,7 +220,11 @@ namespace adsim::deck_v2 {
       const size_t purge = b::AddStep(d, "Purge");
       b::SetFlowBoundary(d, purge, "top", "inlet");
       const size_t purge_in = b::AddStream(d, purge, "top", "Purge in", "volumetric_flow", "constant");
-      b::AddPumpStream(d, purge, "top", "Blower", "constant", "adiabatic", "constant");
+      const size_t blower = b::AddPumpStream(d, purge, "top", "Blower", "constant", "adiabatic", "constant");
+      const size_t backfill = b::AddValveStream(d, purge, "top", "Backfill", "constant");
+      // Every kind of stream can draw from a buffer tank, not only a set flow.
+      b::SetBufferTank(d, blower, vent);
+      b::SetBufferTank(d, backfill, vent);
       b::SetClosed(d, purge, "bottom");
       b::Connect(d, product, purge_in);
 

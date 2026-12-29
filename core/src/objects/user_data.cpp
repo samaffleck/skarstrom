@@ -498,6 +498,12 @@ namespace adsim {
     copy.settings = settings;
     copy.model_options_ = model_options_;
     copy.load_generation_ = load_generation_;
+    // Parameters that only the registry and the version 2 deck format hold:
+    // the frozen version 1 archive above does not carry them. Add each new one
+    // here and in SimulationCycleMap::Begin (simulation.cpp); the test
+    // FluidPropertyModesTest.CloneKeepsEveryFluidParameter fails otherwise.
+    copy.fluid.thermal_conductivity_mode_ = fluid.thermal_conductivity_mode_;
+    copy.fluid.thermal_conductivity_ = fluid.thermal_conductivity_;
     return copy;
   }
 

@@ -1,0 +1,149 @@
+case,quantity,value,unit,source,note
+Breakthrough_N2,Nitrogen_time,468,s,"Section 3.3.2","printed in the text; measured"
+Breakthrough_O2,Oxygen_time,155,s,"Section 3.3.2","printed in the text; measured"
+Breakthrough_Ar,Argon_time,167,s,"Section 3.3.2","printed in the text; measured"
+Breakthrough_air,Oxygen_time,315,s,"Section 3.3.2, Fig. 3.12","printed in the text; measured"
+Breakthrough_air,Argon_time,323,s,"Section 3.3.2, Fig. 3.12","printed in the text; measured"
+Breakthrough_air,Nitrogen_time,510,s,"Section 3.3.2, Fig. 3.12","printed in the text; measured"
+Breakthrough_air_O2_bed,Argon_time,266,s,"Section 3.3.2, Fig. 3.14","printed in the text; measured"
+Breakthrough_air_O2_bed,Nitrogen_time,526,s,"Section 3.3.2, Fig. 3.14","printed in the text; measured"
+Run1,O2_purity,99.10,%,"Table 4.5, run 1 (t_PR 4 s, t_AD 6 s, t_B 0.5 s, F_PG 0.4 LSTP/min, P_H 1.6 bar)",measured
+Run1,O2_recovery,5.87,%,"Table 4.5, run 1 (t_PR 4 s, t_AD 6 s, t_B 0.5 s, F_PG 0.4 LSTP/min, P_H 1.6 bar)",measured
+Run1,O2_purity_model,99.03,%,"Table 4.5, run 1 (t_PR 4 s, t_AD 6 s, t_B 0.5 s, F_PG 0.4 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run1,O2_recovery_model,6.01,%,"Table 4.5, run 1 (t_PR 4 s, t_AD 6 s, t_B 0.5 s, F_PG 0.4 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run2,O2_purity,99.01,%,"Table 4.5, run 2 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.1 LSTP/min, P_H 1.5 bar)",measured
+Run2,O2_recovery,7.72,%,"Table 4.5, run 2 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.1 LSTP/min, P_H 1.5 bar)",measured
+Run2,O2_purity_model,99.01,%,"Table 4.5, run 2 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.1 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run2,O2_recovery_model,7.67,%,"Table 4.5, run 2 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.1 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run3,O2_purity,98.98,%,"Table 4.5, run 3 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",measured
+Run3,O2_recovery,7.33,%,"Table 4.5, run 3 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",measured
+Run3,O2_purity_model,98.88,%,"Table 4.5, run 3 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run3,O2_recovery_model,7.31,%,"Table 4.5, run 3 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run4,O2_purity,98.88,%,"Table 4.5, run 4 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.4 LSTP/min, P_H 1.6 bar)",measured
+Run4,O2_recovery,8.58,%,"Table 4.5, run 4 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.4 LSTP/min, P_H 1.6 bar)",measured
+Run4,O2_purity_model,98.90,%,"Table 4.5, run 4 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.4 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run4,O2_recovery_model,8.59,%,"Table 4.5, run 4 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.4 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run5,O2_purity,99.03,%,"Table 4.5, run 5 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run5,O2_recovery,7.76,%,"Table 4.5, run 5 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run5,O2_purity_model,99.04,%,"Table 4.5, run 5 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run5,O2_recovery_model,7.71,%,"Table 4.5, run 5 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run6,O2_purity,98.90,%,"Table 4.5, run 6 (t_PR 10 s, t_AD 12 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)",measured
+Run6,O2_recovery,9.49,%,"Table 4.5, run 6 (t_PR 10 s, t_AD 12 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)",measured
+Run6,O2_purity_model,98.92,%,"Table 4.5, run 6 (t_PR 10 s, t_AD 12 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run6,O2_recovery_model,9.69,%,"Table 4.5, run 6 (t_PR 10 s, t_AD 12 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run7,O2_purity,98.98,%,"Table 4.5, run 7 (t_PR 4 s, t_AD 12 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.6 bar)",measured
+Run7,O2_recovery,7.36,%,"Table 4.5, run 7 (t_PR 4 s, t_AD 12 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.6 bar)",measured
+Run7,O2_purity_model,98.96,%,"Table 4.5, run 7 (t_PR 4 s, t_AD 12 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run7,O2_recovery_model,7.31,%,"Table 4.5, run 7 (t_PR 4 s, t_AD 12 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run8,O2_purity,98.90,%,"Table 4.5, run 8 (t_PR 10 s, t_AD 12 s, t_B 1.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",measured
+Run8,O2_recovery,9.06,%,"Table 4.5, run 8 (t_PR 10 s, t_AD 12 s, t_B 1.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",measured
+Run8,O2_purity_model,98.89,%,"Table 4.5, run 8 (t_PR 10 s, t_AD 12 s, t_B 1.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run8,O2_recovery_model,9.15,%,"Table 4.5, run 8 (t_PR 10 s, t_AD 12 s, t_B 1.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run9,O2_purity,98.95,%,"Table 4.5, run 9 (t_PR 10 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run9,O2_recovery,8.46,%,"Table 4.5, run 9 (t_PR 10 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run9,O2_purity_model,99.02,%,"Table 4.5, run 9 (t_PR 10 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run9,O2_recovery_model,8.43,%,"Table 4.5, run 9 (t_PR 10 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run10,O2_purity,99.02,%,"Table 4.5, run 10 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",measured
+Run10,O2_recovery,7.42,%,"Table 4.5, run 10 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",measured
+Run10,O2_purity_model,99.04,%,"Table 4.5, run 10 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run10,O2_recovery_model,7.32,%,"Table 4.5, run 10 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run11,O2_purity,98.99,%,"Table 4.5, run 11 (t_PR 7 s, t_AD 9 s, t_B 0.5 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run11,O2_recovery,7.57,%,"Table 4.5, run 11 (t_PR 7 s, t_AD 9 s, t_B 0.5 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run11,O2_purity_model,99.01,%,"Table 4.5, run 11 (t_PR 7 s, t_AD 9 s, t_B 0.5 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run11,O2_recovery_model,7.55,%,"Table 4.5, run 11 (t_PR 7 s, t_AD 9 s, t_B 0.5 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run12,O2_purity,99.00,%,"Table 4.5, run 12 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.4 bar)",measured
+Run12,O2_recovery,8.04,%,"Table 4.5, run 12 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.4 bar)",measured
+Run12,O2_purity_model,99.05,%,"Table 4.5, run 12 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run12,O2_recovery_model,8.00,%,"Table 4.5, run 12 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run13,O2_purity,98.95,%,"Table 4.5, run 13 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)",measured
+Run13,O2_recovery,7.79,%,"Table 4.5, run 13 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)",measured
+Run13,O2_purity_model,98.95,%,"Table 4.5, run 13 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run13,O2_recovery_model,7.84,%,"Table 4.5, run 13 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run14,O2_purity,99.02,%,"Table 4.5, run 14 (t_PR 10 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.6 bar)",measured
+Run14,O2_recovery,7.63,%,"Table 4.5, run 14 (t_PR 10 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.6 bar)",measured
+Run14,O2_purity_model,99.05,%,"Table 4.5, run 14 (t_PR 10 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run14,O2_recovery_model,7.66,%,"Table 4.5, run 14 (t_PR 10 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run15,O2_purity,99.01,%,"Table 4.5, run 15 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)",measured
+Run15,O2_recovery,7.95,%,"Table 4.5, run 15 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)",measured
+Run15,O2_purity_model,99.07,%,"Table 4.5, run 15 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run15,O2_recovery_model,8.12,%,"Table 4.5, run 15 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run16,O2_purity,99.03,%,"Table 4.5, run 16 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run16,O2_recovery,7.68,%,"Table 4.5, run 16 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run16,O2_purity_model,99.04,%,"Table 4.5, run 16 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run16,O2_recovery_model,7.71,%,"Table 4.5, run 16 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run17,O2_purity,99.04,%,"Table 4.5, run 17 (t_PR 4 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run17,O2_recovery,7.01,%,"Table 4.5, run 17 (t_PR 4 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run17,O2_purity_model,99.07,%,"Table 4.5, run 17 (t_PR 4 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run17,O2_recovery_model,6.97,%,"Table 4.5, run 17 (t_PR 4 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run18,O2_purity,99.02,%,"Table 4.5, run 18 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run18,O2_recovery,7.70,%,"Table 4.5, run 18 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run18,O2_purity_model,99.04,%,"Table 4.5, run 18 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run18,O2_recovery_model,7.71,%,"Table 4.5, run 18 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run19,O2_purity,99.02,%,"Table 4.5, run 19 (t_PR 7 s, t_AD 9 s, t_B 1.5 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run19,O2_recovery,7.80,%,"Table 4.5, run 19 (t_PR 7 s, t_AD 9 s, t_B 1.5 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run19,O2_purity_model,99.06,%,"Table 4.5, run 19 (t_PR 7 s, t_AD 9 s, t_B 1.5 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run19,O2_recovery_model,7.72,%,"Table 4.5, run 19 (t_PR 7 s, t_AD 9 s, t_B 1.5 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run20,O2_purity,99.02,%,"Table 4.5, run 20 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.4 LSTP/min, P_H 1.5 bar)",measured
+Run20,O2_recovery,7.59,%,"Table 4.5, run 20 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.4 LSTP/min, P_H 1.5 bar)",measured
+Run20,O2_purity_model,99.03,%,"Table 4.5, run 20 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.4 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run20,O2_recovery_model,7.62,%,"Table 4.5, run 20 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.4 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run21,O2_purity,98.98,%,"Table 4.5, run 21 (t_PR 7 s, t_AD 12 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run21,O2_recovery,8.39,%,"Table 4.5, run 21 (t_PR 7 s, t_AD 12 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run21,O2_purity_model,98.95,%,"Table 4.5, run 21 (t_PR 7 s, t_AD 12 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run21,O2_recovery_model,8.40,%,"Table 4.5, run 21 (t_PR 7 s, t_AD 12 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run22,O2_purity,98.98,%,"Table 4.5, run 22 (t_PR 4 s, t_AD 12 s, t_B 1.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)",measured
+Run22,O2_recovery,8.26,%,"Table 4.5, run 22 (t_PR 4 s, t_AD 12 s, t_B 1.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)",measured
+Run22,O2_purity_model,99.00,%,"Table 4.5, run 22 (t_PR 4 s, t_AD 12 s, t_B 1.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run22,O2_recovery_model,8.20,%,"Table 4.5, run 22 (t_PR 4 s, t_AD 12 s, t_B 1.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run23,O2_purity,99.11,%,"Table 4.5, run 23 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",measured
+Run23,O2_recovery,6.15,%,"Table 4.5, run 23 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",measured
+Run23,O2_purity_model,99.10,%,"Table 4.5, run 23 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run23,O2_recovery_model,6.15,%,"Table 4.5, run 23 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run24,O2_purity,99.03,%,"Table 4.5, run 24 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run24,O2_recovery,7.69,%,"Table 4.5, run 24 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run24,O2_purity_model,99.04,%,"Table 4.5, run 24 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run24,O2_recovery_model,7.71,%,"Table 4.5, run 24 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run25,O2_purity,98.83,%,"Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)",measured
+Run25,O2_recovery,9.63,%,"Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)",measured
+Run25,O2_purity_model,98.86,%,"Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run25,O2_recovery_model,9.51,%,"Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run26,O2_purity,99.03,%,"Table 4.5, run 26 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.6 bar)",measured
+Run26,O2_recovery,7.44,%,"Table 4.5, run 26 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.6 bar)",measured
+Run26,O2_purity_model,99.03,%,"Table 4.5, run 26 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run26,O2_recovery_model,7.37,%,"Table 4.5, run 26 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run27,O2_purity,99.02,%,"Table 4.5, run 27 (t_PR 4 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)",measured
+Run27,O2_recovery,6.53,%,"Table 4.5, run 27 (t_PR 4 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)",measured
+Run27,O2_purity_model,99.01,%,"Table 4.5, run 27 (t_PR 4 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run27,O2_recovery_model,6.56,%,"Table 4.5, run 27 (t_PR 4 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run28,O2_purity,99.07,%,"Table 4.5, run 28 (t_PR 7 s, t_AD 6 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run28,O2_recovery,6.98,%,"Table 4.5, run 28 (t_PR 7 s, t_AD 6 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",measured
+Run28,O2_purity_model,99.07,%,"Table 4.5, run 28 (t_PR 7 s, t_AD 6 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run28,O2_recovery_model,6.95,%,"Table 4.5, run 28 (t_PR 7 s, t_AD 6 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)","the authors' Aspen Adsorption simulation"
+Run29,O2_purity,99.02,%,"Table 4.5, run 29 (t_PR 10 s, t_AD 6 s, t_B 1.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)",measured
+Run29,O2_recovery,8.35,%,"Table 4.5, run 29 (t_PR 10 s, t_AD 6 s, t_B 1.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)",measured
+Run29,O2_purity_model,99.04,%,"Table 4.5, run 29 (t_PR 10 s, t_AD 6 s, t_B 1.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run29,O2_recovery_model,8.40,%,"Table 4.5, run 29 (t_PR 10 s, t_AD 6 s, t_B 1.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run30,O2_purity,99.10,%,"Table 4.5, run 30 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)",measured
+Run30,O2_recovery,6.61,%,"Table 4.5, run 30 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)",measured
+Run30,O2_purity_model,99.14,%,"Table 4.5, run 30 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run30,O2_recovery_model,6.64,%,"Table 4.5, run 30 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run31,O2_purity,99.12,%,"Table 4.7, run 31 (t_PR 5 s, t_AD 6 s, t_B 1.2 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",measured
+Run31,O2_recovery,6.35,%,"Table 4.7, run 31 (t_PR 5 s, t_AD 6 s, t_B 1.2 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",measured
+Run31,O2_purity_model,99.07,%,"Table 4.7, run 31 (t_PR 5 s, t_AD 6 s, t_B 1.2 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run31,O2_recovery_model,6.25,%,"Table 4.7, run 31 (t_PR 5 s, t_AD 6 s, t_B 1.2 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)","the authors' Aspen Adsorption simulation"
+Run31,productivity,7.31,"m3/(h t)","Table 4.7, run 31 (t_PR 5 s, t_AD 6 s, t_B 1.2 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",measured
+Run32,O2_purity,99.12,%,"Table 4.7, run 32 (t_PR 5.5 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)",measured
+Run32,O2_recovery,6.49,%,"Table 4.7, run 32 (t_PR 5.5 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)",measured
+Run32,O2_purity_model,99.12,%,"Table 4.7, run 32 (t_PR 5.5 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run32,O2_recovery_model,7.03,%,"Table 4.7, run 32 (t_PR 5.5 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run32,productivity,6.7,"m3/(h t)","Table 4.7, run 32 (t_PR 5.5 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)",measured
+Run33,O2_purity,99.00,%,"Table 4.7, run 33 (t_PR 9 s, t_AD 8.5 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)",measured
+Run33,O2_recovery,8.34,%,"Table 4.7, run 33 (t_PR 9 s, t_AD 8.5 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)",measured
+Run33,O2_purity_model,99.05,%,"Table 4.7, run 33 (t_PR 9 s, t_AD 8.5 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run33,O2_recovery_model,8.57,%,"Table 4.7, run 33 (t_PR 9 s, t_AD 8.5 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run33,productivity,7.03,"m3/(h t)","Table 4.7, run 33 (t_PR 9 s, t_AD 8.5 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)",measured
+Run34,O2_purity,99.09,%,"Table 4.7, run 34 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.3 LSTP/min, P_H 1.4 bar)",measured
+Run34,O2_recovery,6.58,%,"Table 4.7, run 34 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.3 LSTP/min, P_H 1.4 bar)",measured
+Run34,O2_purity_model,99.15,%,"Table 4.7, run 34 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.3 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run34,O2_recovery_model,6.69,%,"Table 4.7, run 34 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.3 LSTP/min, P_H 1.4 bar)","the authors' Aspen Adsorption simulation"
+Run34,productivity,7.01,"m3/(h t)","Table 4.7, run 34 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.3 LSTP/min, P_H 1.4 bar)",measured
