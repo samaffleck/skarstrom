@@ -121,6 +121,10 @@ void ExpectEquivalent(const std::string& name, int cycles, int cells) {
     EXPECT_TRUE(Close(ka[i].purity, kb[i].purity, kRel, kAbs));
     EXPECT_TRUE(Close(ka[i].recovery, kb[i].recovery, kRel, kAbs));
     EXPECT_TRUE(Close(ka[i].productivity_mass, kb[i].productivity_mass, kRel, kAbs));
+    // Energy per kg of a component that is not in the product: the net product
+    // is round-off, and its sign decides between NaN (no product) and a value.
+    // The purity and the recovery above still compare the component.
+    if (std::abs(ka[i].purity) < kAbs && std::abs(kb[i].purity) < kAbs) continue;
     EXPECT_TRUE(Close(ka[i].energy_consumption, kb[i].energy_consumption, kRel, kAbs));
   }
   ExpectSameEndProfiles(ideal.Log(), zero.Log(), kRel);
