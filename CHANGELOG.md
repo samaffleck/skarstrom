@@ -8,6 +8,43 @@ root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+## [0.27.0] — 2026-12-29
+
+### Added — a grid study of `weno_scaled` against WENO
+- `scripts/verification/advection_scheme_study.py`: runs the example decks with
+  two advection schemes on a sequence of grids and reports the KPI errors at
+  cyclic steady state, the observed orders, the cost at equal error and the CPU
+  time.
+- `docs/numerics.md`, "Grid study: `weno_scaled` against WENO": 21 cyclic decks,
+  six breakthrough decks and the paper tests. Both schemes converge to the same
+  KPIs. `weno_scaled` has the smaller recovery error on 19 of 20 decks and takes
+  14 % fewer steps per cycle on average (up to 40 %). The section recommends it
+  as the default. No default changes.
+
+### Added — full runs to CSS with a lower step-growth threshold
+- `bench_css_sweep` (`core/bench/`): runs one deck to cyclic steady state with
+  one solver variant and writes the counters, the KPIs of each cycle and the end
+  state. `css_sweep_report.py` compares the runs of two variants.
+- `docs/numerics.md`, "Step-growth threshold: full runs to CSS": thresholds of
+  1.2, 1.35 and 1.5 on all example decks and the paper tests. They take 18-24 %
+  fewer steps and about 10 % less time. If the default changes, 1.5 is the value
+  to use. No default changes.
+
+### Fixed — a version 1 deck and its version 2 save load to the same deck
+- The import of a version 1 deck now ends with the same fix-ups as the load of a version 2 deck. Thus the first save of an imported deck reads back to its own bytes. Before, the reload could add `fluid.adsorbed_heat_capacity` (zeros), change the order of `cycle.connections`, or write a user variable's number in another form. Results do not change.
+- `DeckLoadReport::notes` now also lists the values that the import of a version 1 deck added or removed (`ApplyDeckFixUps`).
+
+### Added — why the start of a cycle step costs so many integrator steps
+- `bench_step_start` (`core/bench/`): records every attempted IDA step after a
+  cycle-step switch (size, order, limiting unknown and cell, failures) and
+  compares restart and step-growth variants at cyclic steady state against a
+  tight-tolerance reference. The library carries no instrumentation.
+- `IDASettings::step_growth_threshold_` (C++ only, off by default, not stored in
+  a deck): the ratio from which IDA grows its step, in place of SUNDIALS' 2. A
+  threshold of 1.2 takes 21-34 % fewer steps per cycle on five example decks.
+- `docs/numerics.md`, "The start of a cycle step": the diagnosis, the measured
+  remedies and a recommendation. No default changes.
+
 ## [0.26.1] — 2026-12-21
 
 ### Fixed — a save after a structural edit loads again
