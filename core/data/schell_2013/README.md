@@ -5,6 +5,8 @@ Curves read from the figures of J. Schell, N. Casas, D. Marx, M. Mazzotti,
 Laboratory PSA Experiments and Simulations*, Ind. Eng. Chem. Res. 52 (2013)
 8311–8322, doi:[10.1021/ie3026532](https://doi.org/10.1021/ie3026532).
 CO₂/H₂ (50/50) PSA on AP3-60 activated carbon, two 1.2 m columns.
+The ETH Research Collection gives the paper as "In Copyright – Non-Commercial Use
+Permitted".
 The validation cases are in `core/test/papers/schell_2013/`.
 
 **These are figure points read from the paper, not data files.** The paper and
