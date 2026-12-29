@@ -63,7 +63,7 @@ namespace adsim {
 
       UserData data;
       Build(data, c);
-      // The order under test is upwind's (the default is WENO).
+      // The order under test is upwind's (the default is WENOScaled).
       data.settings.advection_scheme_ = AdvectionScheme::Upwind;
 
       CoupledSolver solver{data};

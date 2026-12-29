@@ -35,7 +35,7 @@ namespace adsim {
   using namespace adsim::validation;
 
   // kUpwindNote: these runs set Upwind, the scheme every number below was
-  // measured with. With the default WENO the 20 -> 40 cell change of the
+  // measured with. With WENO the 20 -> 40 cell change of the
   // cycle recovery is 1.8e-5, below its error at the default reltol (5.2e-5),
   // so the "tolerance is not the dominant error" claim holds for upwind only;
   // and WENO takes more free steps (2153 on the breakthrough, 4414 on the
