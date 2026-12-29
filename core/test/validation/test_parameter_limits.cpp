@@ -147,7 +147,7 @@ namespace adsim {
         c.y_feed = y;
         UserData data;
         Build(data, c);
-        // The cumulants above are those of N upwind cells (the default is WENO).
+        // The cumulants above are those of N upwind cells (the default is WENOScaled).
         data.settings.advection_scheme_ = AdvectionScheme::Upwind;
         SetLdfCoefficient(data, k);
         const Curve r = RunCase(data, c);
@@ -518,7 +518,7 @@ namespace adsim {
       Build(data, c);
       // Measured with upwind, whose O(y) front sharpening is the same on 80 and
       // 160 cells; WENO's differs slightly (order 1.10 against the 1 +- 0.1
-      // asserted), so the run is upwind (the default is WENO).
+      // asserted), so the run is upwind (the default is WENOScaled).
       data.settings.advection_scheme_ = AdvectionScheme::Upwind;
       auto& source = PackingOf(data).adsorption_source_;
       auto isotherm = std::make_unique<ExtendedLangmuirIsotherm>();
