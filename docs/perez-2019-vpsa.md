@@ -98,7 +98,7 @@ print(k.purity, k.recovery, k.production_rate, k.productivity_mass)
 | KPI | Simulated | Experiment D1 | Repeat D2 | Paper's model |
 |---|---|---|---|---|
 | CO₂ purity | 94.31 % | 97.1 % | 94.5 % | 96.1 % |
-| CO₂ recovery | 88.62 % | 86.1 % | 83.4 % | 86.8 % |
+| CO₂ recovery | 88.63 % | 86.1 % | 83.4 % | 86.8 % |
 
 The production rate is 5.61 × 10⁻⁵ mol/s. The mass productivity is 1.52 × 10⁻⁵ kg CO₂ per kg adsorbent per second. The energy KPI is 0 because no pump has the power calculation on (see below).
 

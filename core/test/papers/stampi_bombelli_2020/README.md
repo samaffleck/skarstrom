@@ -104,7 +104,7 @@ Two inconsistencies inside the paper are noted, not resolved:
 | Jacket | T_wf per step | ambient 20 °C (steps 1–2); heating medium 95 °C with h_m = h_W (steps 3–4) |
 | Pressure drop | Ergun | Ergun |
 | Gas properties | constant C_g, μ | constant C_g (C_p0 at 20 °C); CoolProp mixture viscosity |
-| Numerics | finite volumes, TVD (van Leer), LSODES | finite volumes, WENO (the engine default), IDA |
+| Numerics | finite volumes, TVD (van Leer), LSODES | finite volumes, `weno_scaled` (the engine default), IDA |
 | Outlet in adsorption | p(z = L) = p_H | pressure outlet at 1 bar; backflow carries the bed-end composition (see [Run health](#run-health)) |
 
 ## Thermal energy

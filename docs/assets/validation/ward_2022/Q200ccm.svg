@@ -33,7 +33,7 @@
 <clipPath id="ward_2022-Q200ccm-light-0"><rect x="58" y="70" width="278" height="186"/></clipPath>
 <g clip-path="url(#ward_2022-Q200ccm-light-0)">
 <polyline points="58,256 61.9,255.5 69.4,256 103.7,256 107.4,255.5 109.5,252.7 110.8,247.4 112.5,193 114,75.7 115.9,72.1 119.6,71.4 129.2,71.2 192.1,71.4 227.5,70.5 254.8,71.2 335.3,71" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>
-<polyline points="58,256 108.2,256 109.7,255.7 110.5,254.4 111.4,246.6 112.1,226.4 114.2,83.3 114.9,70.1 336,70" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="58,256 108.2,256 109.8,255.7 110.5,254.3 111.5,246.2 112.1,225.9 114.2,82.2 114.9,70.1 336,70" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="58" cy="255.4" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
 <circle cx="106.8" cy="254.9" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
 <circle cx="113.3" cy="71.2" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
@@ -71,7 +71,7 @@
 <clipPath id="ward_2022-Q200ccm-light-1"><rect x="418" y="70" width="278" height="186"/></clipPath>
 <g clip-path="url(#ward_2022-Q200ccm-light-1)">
 <polyline points="418,243.2 424.3,243.2 426.3,236.2 427.2,226.1 429.8,109.8 430.5,92.1 431,86 432.1,82.8 433.7,86.3 440.6,148.2 443.2,162.4 449.1,186.5 453.7,197.6 459.1,205.7 464.7,211 471.9,215.3 486.1,222.3 505.1,228.1 525.9,231.9 537.5,232.2 560.1,233.6 593.9,233.6 631.4,234.5 673.2,234.8 696.7,234.5" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>
-<polyline points="418,245.6 419.4,245.4 421,244.5 425.2,240.4 426.2,238.2 426.8,234 429.9,104.4 430.9,84.7 432,78.7 433.7,86.9 440.8,149.9 443.7,167 446.9,180.7 451,193.1 456,202.6 462,209.9 469.7,215.6 482.2,221.4 498.1,226.9 512.9,230.1 529.7,232 548.1,233 572.5,233.5 696,233.7" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="418,245.6 419.3,245.4 421,244.5 425.1,240.4 426.2,238.3 426.7,234.2 429.9,104.6 430.9,84.8 432,78.5 433.7,86.9 440.8,149.8 443.6,166.7 446.9,180.6 451,193 456,202.6 462,209.8 469.6,215.5 482.5,221.6 498,226.9 512.1,230 529.1,232 547,233 572.8,233.5 696,233.7" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="418" cy="242.6" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
 <circle cx="423.3" cy="240.3" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
 <circle cx="429.2" cy="127.7" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
@@ -151,7 +151,7 @@
 <clipPath id="ward_2022-Q200ccm-light-2"><rect x="58" y="370" width="278" height="186"/></clipPath>
 <g clip-path="url(#ward_2022-Q200ccm-light-2)">
 <polyline points="58,550.5 74.1,550.5 108.6,551.4 111.5,549.5 112.5,543.7 113.3,524 114,453.7 115.1,435 119.1,419.1 124.5,403.7 127.8,397.4 131.8,391.7 136.5,386.4 141.2,382.5 147.7,379.1 161.5,374.3 178.2,371.9 224.2,370.5 263.7,370 335.8,370.5" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>
-<polyline points="58,556 58,438.3 58,554.7 58.4,552.3 59.6,551.7 73.2,552.7 111.4,552.7 112.8,548.9 113.6,539.4 114.7,448.9 115.9,436.4 120.9,415.5 126.5,401.1 130,394.9 134.1,389.4 138.1,385.2 143.5,381.1 151.6,377 159.7,374.5 171.7,372.3 185.5,371.1 224.1,370.2 336,370" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="58,556 58,438.3 58,554.7 58.4,552.4 59.5,551.7 73.9,552.7 109.7,553 111.4,552.7 112.8,548.8 113.6,538.5 114.6,449.4 115.8,436.9 120.3,417.5 123.6,407.7 127,400.2 130.3,394.4 134.7,388.6 139.2,384.3 143.1,381.3 151.1,377.2 160.1,374.4 171.8,372.3 186.1,371.1 226,370.1 336,370" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="58" cy="497.7" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
 <circle cx="65" cy="548" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>
 <circle cx="71.9" cy="548.3" r="3.5" fill="none" stroke="#257de0" stroke-width="1.5"/>

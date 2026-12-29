@@ -1265,20 +1265,20 @@
                                 "Cycle_Endpoint_Summary": {
                                     "cereal_class_version": 1,
                                     "Is_Valid": true,
-                                    "Total_Moles": 9.497539079497157,
-                                    "Average_Temperature": 305.12947994800109,
+                                    "Total_Moles": 9.497525940010352,
+                                    "Average_Temperature": 305.1294537025538,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.41632068559820437
+                                            "value": 0.4163198596085295
                                         },
                                         {
                                             "key": "Helium",
-                                            "value": 0.02786170212513112
+                                            "value": 0.027861731137067228
                                         },
                                         {
                                             "key": "Hydrogen",
-                                            "value": 0.5558176122766645
+                                            "value": 0.5558184092544034
                                         }
                                     ],
                                     "Source_Cycle_Index": 0
@@ -1361,8 +1361,8 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 10.89190048479924,
-                                                        "Average_Temperature": 298.1500000000001,
+                                                        "Total_Moles": 10.891900485248718,
+                                                        "Average_Temperature": 298.1499999999999,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "CarbonDioxide",

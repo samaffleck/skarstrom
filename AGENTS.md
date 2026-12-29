@@ -297,7 +297,7 @@ All values are in SI base units (Pa, K, mol/kg, J/mol, m, s).
 
 ### Deck schema and versioning
 
-- Each save writes deck file format version 2 (`"format": "skarstrom-deck"`). Its keys are the parameter registry paths. Refer to `docs/deck-file-format.md` and the schema `docs/schema/deck-v2.json`.
+- Each save writes deck file format version 3 (`"format": "skarstrom-deck"`). Its keys are the parameter registry paths. Refer to `docs/deck-file-format.md` and the schema `docs/schema/deck-v3.json`.
 - The engine also reads version 1 (the cereal JSON archive of `adsim::UserData`, root `value0` or `simulation`). Version 1 is import only. The bundled example decks are version 1 files.
 - A save does not change the deck. Two saves of one deck give the same bytes. A save after a run gives the same bytes as a save before the run.
 - An older engine possibly cannot load a deck from a newer engine. An engine before 0.24 cannot load a version 2 deck.
