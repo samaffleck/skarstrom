@@ -5207,6 +5207,9 @@
             },
             "valve": {
               "$ref": "#/definitions/Stream.valve"
+            },
+            "buffer_tank": {
+              "$ref": "#/definitions/Stream.buffer_tank"
             }
           },
           "required": [
@@ -5248,6 +5251,9 @@
             },
             "y": {
               "$ref": "#/definitions/Stream.y"
+            },
+            "buffer_tank": {
+              "$ref": "#/definitions/Stream.buffer_tank"
             }
           },
           "required": [
