@@ -658,6 +658,34 @@ TEST_F(DeckFormatV2, InflowCapsAreWrittenInTheirStream) {
   EXPECT_TRUE(defs["Stream.connection"]["properties"].HasMember("non_negative"));
 }
 
+// An inlet stream of every kind can draw from a buffer tank; the saved deck
+// must validate.
+TEST_F(DeckFormatV2, BufferTankOnEveryStreamKindValidates) {
+  UserData d;
+  for (const char* c : {"Hydrogen", "Nitrogen"}) build::AddComponent(d, c);
+  const AdsorbentID ads = build::AddAdsorbent(d, "Zeolite");
+  build::SetIsotherm(d, ads, "dual_site_langmuir_p", {"Nitrogen"});
+  build::SetBedShape(d, "cylinder");
+  build::SetLayerComposition(d, build::AddLayer(d, "Bed"), {{ads, 1.0}});
+  const size_t feed = build::AddStep(d, "Feed");
+  build::SetFlowBoundary(d, feed, "top", "outlet");
+  const size_t product = build::AddValveStream(d, feed, "top", "Product", "constant");
+  const size_t fill = build::AddStep(d, "Fill");
+  build::SetFlowBoundary(d, fill, "top", "inlet");
+  const size_t inlets[] = {build::AddStream(d, fill, "top", "Flow", "molar_flow", "constant"),
+                           build::AddValveStream(d, fill, "top", "Valve", "constant"),
+                           build::AddPumpStream(d, fill, "top", "Pump", "constant", "adiabatic", "constant")};
+  for (const size_t inlet : inlets) build::SetBufferTank(d, inlet, product);
+  const std::string text = SaveDeckV2(d);
+  rj::Document doc;
+  doc.Parse(text.c_str());
+  ASSERT_FALSE(doc.HasParseError());
+  EXPECT_EQ(Validate(doc), "");
+  const auto& streams = doc["cycle"]["steps"][1]["top"]["streams"];
+  ASSERT_EQ(streams.Size(), 3u);
+  for (const auto& s : streams.GetArray()) EXPECT_TRUE(s.HasMember("buffer_tank")) << s["name"].GetString();
+}
+
 // The schema's kind unions list every kind of every family.
 TEST_F(DeckFormatV2, SchemaHasEveryKind) {
   rj::Document schema;

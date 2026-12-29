@@ -254,6 +254,10 @@ namespace adsim {
 			error_message += "The constant gas viscosity must be positive. ";
 			return false;
 		}
+		if (thermal_conductivity_mode_ == GasThermalConductivityMode::CONSTANT && !(thermal_conductivity_.Get() > 0.0)) {
+			error_message += "The constant gas thermal conductivity must be positive. ";
+			return false;
+		}
 		if (!WallFilmChecks(error_message)) return false;
 		if (!HoldupChecks(error_message)) return false;
 		if (!LiquidChecks(error_message)) return false;

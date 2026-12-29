@@ -1097,6 +1097,11 @@ namespace adsim {
       EmplaceEnum("fluid.viscosity_mode", "", "fluid", "fluid", "gas viscosity mode",
                   fluid.viscosity_mode_, "polynomial,constant");
       Emplace("fluid.viscosity", "", "fluid", "fluid", "constant gas viscosity", "Pa.s", fluid.viscosity_, 1e-6, 1e-4);
+      // 0 = pure-component polynomials, 1 = constant mixture value (fluid.thermal_conductivity).
+      EmplaceEnum("fluid.thermal_conductivity_mode", "", "fluid", "fluid", "gas thermal conductivity mode",
+                  fluid.thermal_conductivity_mode_, "polynomial,constant");
+      Emplace("fluid.thermal_conductivity", "", "fluid", "fluid", "constant gas thermal conductivity", "W/(m-K)",
+              fluid.thermal_conductivity_, 1e-3, 1.0);
       // 0 = gas (ideal-gas law), 1 = liquid (weakly compressible liquid EOS).
       EmplaceEnum("fluid.phase", "", "fluid", "fluid", "fluid phase", fluid.phase_, "gas,liquid");
       // The gas equation of state: 0 = the ideal-gas law, 1 = Peng-Robinson,
