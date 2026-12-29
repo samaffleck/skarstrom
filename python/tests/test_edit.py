@@ -1,11 +1,11 @@
 """sim.edit: the engine's structural cascades (adsim/objects/deck_edit.h), and skarstrom.model_kinds()."""
 
 import json
-import re
 
 import pytest
 
 import skarstrom
+from deck_compare import text_value
 
 EX = skarstrom.examples
 
@@ -106,9 +106,7 @@ def test_streams_and_kind_switches(perez):
 
 
 def _deck(sim):
-    d = json.loads(sim.to_json())["simulation"]
-    d.pop("System_Information")  # the save counter moves on every save
-    return d
+    return json.loads(sim.to_json())
 
 
 def test_refused_edits_change_nothing(perez):
@@ -128,7 +126,8 @@ def test_refused_edits_change_nothing(perez):
 
 
 def _paths(sim):
-    return {p.path: p.text for p in sim.parameters()}
+    # A plain number compares by its value: a save writes its shortest form.
+    return {p.path: text_value(p.text) for p in sim.parameters()}
 
 
 def _assert_sound(sim, model_mismatch=None):
@@ -287,8 +286,8 @@ def test_reaction_cascades():
         sim.get(f"adsorbent[{ni.id}].reaction[{rid}].rate.order[Hydrogen]")
 
     # Refusals raise ValueError and change nothing.
-    def deck():  # each save bumps info.version
-        return re.sub(r'"Version": \d+', "", sim.to_json())
+    def deck():
+        return sim.to_json()
 
     before = deck()
     for call in (lambda: sim.edit.remove_reaction_denominator(ni, rid, 1),          # the last one
@@ -303,3 +302,32 @@ def test_reaction_cascades():
     assert deck() == before
     sim.edit.remove_reaction(ni, rid)
     assert [r.name for r in ni.reactions] == ["Reaction 1 2"]
+
+
+def _round_trips(sim, label):
+    text = sim.to_json()
+    try:
+        back = skarstrom.Simulation.from_json(text)
+    except Exception as e:  # noqa: BLE001 - report the edit that made the deck unloadable
+        pytest.fail(f"{label}: the save does not load: {e}")
+    assert back.to_json() == text, f"{label}: the reloaded deck saves to other bytes"
+
+
+@pytest.mark.parametrize("example", [pytest.param(e, id=e.name) for e in EX.ALL])
+def test_removals_and_moves_save_and_load_on_every_example(example):
+    # A component removal drops the component's KPI entry; a step move keeps the
+    # connections in load order. Each save after the edit loads again, to the same bytes.
+    base = example.load().to_json()
+    for component in skarstrom.Simulation.from_json(base).components:
+        sim = skarstrom.Simulation.from_json(base)
+        try:
+            sim.remove_component(component)
+        except ValueError:
+            continue  # a reaction uses it
+        _round_trips(sim, f"remove {component}")
+    n_steps = len(skarstrom.Simulation.from_json(base).steps)
+    for i in range(n_steps if n_steps > 1 else 0):
+        sim = skarstrom.Simulation.from_json(base)
+        step = sim.steps[i]
+        sim.edit.move_step(step, 1 if i == 0 else -1)
+        _round_trips(sim, f"move step {i}")

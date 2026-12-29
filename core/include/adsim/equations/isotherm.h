@@ -115,6 +115,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {}
   };
@@ -130,6 +132,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_k", k), cereal::make_nvp("IP_Q", Q));
@@ -147,6 +151,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_a", a), cereal::make_nvp("IP_b", b));
@@ -164,6 +170,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_a", a), cereal::make_nvp("IP_v", v));
@@ -183,6 +191,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_K_f", K_f), cereal::make_nvp("IP_n", n));
@@ -210,6 +220,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_q_sat", q_sat), cereal::make_nvp("IP_b", b),
@@ -236,6 +248,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_A1", A1), cereal::make_nvp("IP_A2", A2),
@@ -275,6 +289,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_n_inf_a", n_inf_a), cereal::make_nvp("IP_n_inf_b", n_inf_b),
@@ -308,6 +324,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_k1", k1), cereal::make_nvp("IP_k2", k2),
@@ -343,6 +361,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_q_m0", q_m0), cereal::make_nvp("IP_dH_m", dH_m),
@@ -381,6 +401,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_q_m", q_m), cereal::make_nvp("IP_C_E", C_E),
@@ -406,6 +428,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_q_sat1", q_sat1), cereal::make_nvp("IP_b1", b1),
@@ -426,6 +450,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_a", a), cereal::make_nvp("IP_b", b),
@@ -445,6 +471,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_q_sat", q_sat), cereal::make_nvp("IP_b", b),
@@ -470,6 +498,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_q_sat", q_sat), cereal::make_nvp("IP_x", x),
@@ -535,6 +565,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_T_0", T_0),
@@ -580,6 +612,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_q_sat", q_sat), cereal::make_nvp("IP_x", x),
@@ -643,6 +677,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_T_0_dry", T_0_dry), cereal::make_nvp("IP_q_s0_dry", q_s0_dry),
@@ -711,6 +747,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_m1", m1), cereal::make_nvp("IP_b1", b1),
@@ -730,6 +768,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_m1", m1), cereal::make_nvp("IP_b1", b1),
@@ -759,6 +799,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_m1", m1), cereal::make_nvp("IP_b1", b1),
@@ -790,6 +832,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_m1", m1), cereal::make_nvp("IP_b1", b1),
@@ -834,6 +878,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("IP_q_sb", q_sb), cereal::make_nvp("IP_b0_1", b0_1),
@@ -1020,6 +1066,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar) {}
   };
@@ -1050,6 +1098,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const /*version*/) {
       ar(

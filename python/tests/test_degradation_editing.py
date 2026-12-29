@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 import skarstrom as sk
+from deck_compare import text_value
 
 CO2, N2, O2 = "CarbonDioxide", "Nitrogen", "Oxygen"
 A_TEXT = "1364.97 / (0.21 * 1.01325)"  # 1/(s bar), Snackers et al. 2026
@@ -30,7 +31,8 @@ def _oxidative(sim):
 
 
 def _degradation_values(sim):
-    return {p.path: sim.get_text(p.path) for p in sim.parameters() if p.category == "degradation"}
+    # A plain number compares by its value: a save writes its shortest form.
+    return {p.path: text_value(sim.get_text(p.path)) for p in sim.parameters() if p.category == "degradation"}
 
 
 def test_registry_paths_values_and_tunable():

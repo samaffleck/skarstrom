@@ -32,6 +32,7 @@
 #include "adsim/objects/deck_io.h"
 #include "adsim/objects/user_data.h"
 #include "adsim/parameters/parameter_registry.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -49,9 +50,8 @@ std::string ReadText(const fs::path& p) {
 }
 
 std::string Save(UserData& d) {
-  d.info.sim_version = 0;
   std::string out;
-  SaveToString(d, out);
+  out = adsim::test::V1DeckText(d, "simulation");
   return out;
 }
 

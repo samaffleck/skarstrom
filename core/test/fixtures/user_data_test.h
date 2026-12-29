@@ -551,13 +551,8 @@ namespace adsim {
       std::string json_filename = test_name + ".json";
       std::filesystem::path json_path = test_dir / json_filename;
       
-      std::ifstream json_file(json_path);
-      if (!json_file.is_open()) {
-        throw std::runtime_error("Failed to open JSON file: " + json_path.string());
-      }
-      
-      cereal::JSONInputArchive archive(json_file);
-      archive(data);
+      // Any deck format (SaveSimulation writes version 2).
+      LoadFromJson(data, json_path.string());
     }
 
     // Returns total moles of component accumulated in the bed (gas + solid phase) during a step.

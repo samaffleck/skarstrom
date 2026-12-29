@@ -324,12 +324,13 @@ TEST(ModelCompile, ChunkedRunLeavesTheDeckUnchanged) {
 
 // ---- the save after a run (SaveText) ----------------------------------------
 //
-// Data() is untouched by a run, while the save after it still gives the bytes
-// a run and a save gave when the run wrote the deck: the stored run-save
-// baselines (test/fixtures/run_save_baseline, test_deck_run_save_baseline.cpp)
-// hold their hash. Arora 2021 PSA has endpoint summaries and gains the
-// adsorbed heat capacities (Initialise's fix-up) in the run; Perez 2019 LPP
-// has summaries and resolves its fraction-mode step times.
+// Data() is untouched by a run, and every save writes the deck itself (deck
+// file format version 2): the save after a run gives the bytes of the save
+// before it, which the stored run-save baselines (test/fixtures/
+// run_save_baseline, test_deck_run_save_baseline.cpp) hold the hash of.
+// Arora 2021 PSA has endpoint summaries and gains the adsorbed heat
+// capacities (Initialise's fix-up) in the run; Perez 2019 LPP has summaries
+// and resolves its fraction-mode step times. None of that is saved.
 
 namespace {
   std::string BaselineHash(const std::string& deck) {
@@ -360,27 +361,26 @@ TEST_P(SaveAfterRun, DeckUntouchedAndSaveGivesTheRunSaveBytes) {
   Simulation sim = Simulation::FromFile((kDecks / (deck + ".json")).string());
   Coarsen(sim.Data(), 10);  // as test_deck_run_save_baseline.cpp's Shorten
   sim.Data().cycle.number_of_cycles_ = 1;
-  const std::string before = Snapshot(sim.Data());
-  EXPECT_EQ(sim.SaveText(), before) << "without a run, the save is the deck";
+  const std::string deck_before = Snapshot(sim.Data());
+  const std::string before = sim.SaveText();
+  EXPECT_EQ(Snapshot(sim.Data()), deck_before) << "the save changed the deck";
+  EXPECT_EQ(sim.SaveText(), before) << "two saves differ";
+  EXPECT_EQ(sim.ToJson(), before) << "ToJson is not SaveText";
 
   ASSERT_TRUE(sim.Run(Quiet(1)).Ok());
-  EXPECT_EQ(FirstDifference(Snapshot(sim.Data()), before), "") << "the run wrote the deck";
+  EXPECT_EQ(FirstDifference(Snapshot(sim.Data()), deck_before), "") << "the run wrote the deck";
   const std::string after = sim.SaveText();
-  EXPECT_NE(after, before) << "the save after the run lacks what the run wrote";
-  EXPECT_NE(after.find("\"Is_Valid\": true"), std::string::npos);
+  EXPECT_EQ(FirstDifference(after, before), "") << "the run changed what a save writes";
+  EXPECT_EQ(after.find("Cycle_Endpoint_Summary"), std::string::npos);
 #if defined(__linux__) && defined(__x86_64__)
   EXPECT_EQ(Fnv1a64(after), BaselineHash(deck)) << "the save after a run differs from the run-save baseline";
 #endif
 
-  // An edit after the run: the deck is saved, not the run's copy.
+  // An edit after the run is saved.
   sim.SetParameter("css.min_cycles", 7);
-  EXPECT_EQ(FirstDifference(sim.SaveText(), Snapshot(sim.Data())), "");
-  // Save and ToJson count the save; SaveText does not.
-  const auto version = sim.Data().info.sim_version;
-  (void)sim.ToJson();
-  EXPECT_EQ(sim.Data().info.sim_version, version + 1);
-  (void)sim.SaveText();
-  EXPECT_EQ(sim.Data().info.sim_version, version + 1);
+  const std::string edited = sim.SaveText();
+  EXPECT_NE(edited, after);
+  EXPECT_NE(edited.find("\"min_cycles\": 7"), std::string::npos);
 }
 
 INSTANTIATE_TEST_SUITE_P(Decks, SaveAfterRun,
@@ -393,7 +393,7 @@ TEST(ModelCompile, SaveAfterRunKeepsTheDecksInfo) {
   sim.Data().info.title = "renamed after the run";  // info is not part of the check
   const std::string text = sim.SaveText();
   EXPECT_NE(text.find("renamed after the run"), std::string::npos);
-  EXPECT_NE(text.find("\"Is_Valid\": true"), std::string::npos) << "the run's summaries are saved";
+  EXPECT_EQ(text.find("Is_Valid"), std::string::npos) << "a save holds no run results";
   EXPECT_EQ(sim.LastModel()->Deck().info.title, "");
 }
 

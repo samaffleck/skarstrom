@@ -31,6 +31,7 @@
 #include <fstream>
 #include <sstream>
 #include "../fixtures/run_logs.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 
@@ -629,7 +630,7 @@ namespace adsim {
     outlet->temperature_profile_ = CreateInletTemperatureProfile(BoundaryValueType::LINEAR, 300.0, 7.0);
 
     std::string json;
-    SaveToString(data, json);
+    json = adsim::test::V1DeckText(data, "simulation");
     EXPECT_NE(json.find("\"Momentum_Model\": 1"), std::string::npos);
     EXPECT_NE(json.find("\"Energy_Balance_Mode\": 1"), std::string::npos);
     EXPECT_NE(json.find("\"Temperature_Profile\""), std::string::npos);
@@ -655,7 +656,7 @@ namespace adsim {
     // A Kozeny-Carman layer is recorded explicitly too (value 0).
     back.bed.layers_.layers_.front().momentum_model_ = MomentumModel::KarmenCozeny;
     std::string json2;
-    SaveToString(back, json2);
+    json2 = adsim::test::V1DeckText(back, "simulation");
     EXPECT_NE(json2.find("\"Momentum_Model\": 0"), std::string::npos);
     UserData back2;
     LoadFromString(back2, json2);
@@ -704,7 +705,7 @@ namespace adsim {
 
     // Re-saving records the legacy choices explicitly in the new format.
     std::string json;
-    SaveToString(data, json);
+    json = adsim::test::V1DeckText(data, "simulation");
     EXPECT_NE(json.find("\"Momentum_Model\": 0"), std::string::npos);
     EXPECT_NE(json.find("\"Energy_Balance_Mode\": 0"), std::string::npos);
   }

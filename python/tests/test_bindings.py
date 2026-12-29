@@ -75,7 +75,7 @@ def test_structural_edits():
     sim.remove_component("Argon")
     assert "Argon" not in sim.components
     def n_adsorbents():
-        return len(json.loads(sim.to_json())["simulation"]["Adsorbent_Directory"]["Adsorbents"])
+        return len(json.loads(sim.to_json())["adsorbents"])
     before = n_adsorbents()
     ads = sim.add_library_adsorbent("zeolite_13x_perez2019")
     assert ads > 0 and n_adsorbents() == before + 1

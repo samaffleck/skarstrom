@@ -236,7 +236,7 @@ namespace adsim {
     sim.SetParameterText(leaf, "isotherm");
     EXPECT_EQ(sim.GetParameter(leaf), 1.0);
 
-    Simulation loaded = Simulation::FromJson(sim.ToJson());
+    Simulation loaded = Simulation::FromJson(adsim::test::V1DeckText(sim.Data(), "simulation"));
     const auto& source = loaded.Data().adsorbent_directory.Get(col.ads_id).adsorption_source_;
     EXPECT_EQ(source.HeatOfAdsorptionModeOf("Oxygen"), HeatOfAdsorptionMode::Isotherm);
     EXPECT_EQ(source.HeatOfAdsorptionModeOf("Nitrogen"), HeatOfAdsorptionMode::Constant);
@@ -244,7 +244,7 @@ namespace adsim {
 
     // An archive from before the mode existed (AdsorptionSource version 1)
     // loads with every component in the constant mode.
-    std::string old = sim.ToJson();
+    std::string old = adsim::test::V1DeckText(sim.Data(), "simulation");
     const auto at = old.find("\"Adsorption_Source\"");
     ASSERT_NE(at, std::string::npos);
     const std::string v2 = "\"cereal_class_version\": 2,";

@@ -9,6 +9,7 @@ import json
 import pytest
 
 import skarstrom as sk
+from deck_compare import diff, normalise
 
 
 def _cold_wall_breakthrough(film: bool) -> sk.Simulation:
@@ -52,7 +53,10 @@ def test_round_trip_through_json():
     assert again.condensation.wall_film.enabled["Water"] is True
     assert again["condensation.wall_film.rate_multiplier"] == pytest.approx(0.5)
     assert again["initial.wall_liquid_film"] == pytest.approx(0.25)
-    assert json.loads(sim.to_json()) == json.loads(again.to_json())
+    # The load adds what the deck leaves out (zero adsorbed-phase heat capacities); a second
+    # save and load changes nothing.
+    assert diff(normalise(sim.to_json()), normalise(again.to_json())) == []
+    assert sk.Simulation(again.to_json()).to_json() == again.to_json()
 
 
 def test_a_second_condensing_component_is_refused():

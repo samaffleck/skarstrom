@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "adsim/solver/sensitivity.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace sensitivity {
@@ -368,7 +369,7 @@ TEST(Sensitivity, AStudyIsSavedWithTheDeck) {
   study.rel_tol = 0.05;
   study.bootstrap = 500;
 
-  const Simulation loaded = Simulation::FromJson(sim.ToJson());
+  const Simulation loaded = Simulation::FromJson(adsim::test::V1DeckText(sim.Data(), "simulation"));
   const Study& back = loaded.Data().sensitivity_study;
   ASSERT_EQ(back.inputs.size(), 2u);
   EXPECT_EQ(back.inputs[0].path, time);
@@ -401,7 +402,7 @@ TEST(Sensitivity, ADeckFromBeforeStudiesLoadsWithNone) {
   // root version. A version 3 load does not read the study.
   Simulation sim = Simulation::FromJson(ReadDeck("Arora2021_LiLSX_PSA.json"));
   sim.Data().sensitivity_study.inputs = {Uniform("step[1].time", 1, 2)};
-  std::string json = sim.ToJson();
+  std::string json = adsim::test::V1DeckText(sim.Data(), "simulation");
   const std::string v4 = "\"cereal_class_version\": 4";
   const auto root = json.find(v4);
   ASSERT_NE(root, std::string::npos);

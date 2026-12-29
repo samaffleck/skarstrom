@@ -23,6 +23,7 @@
 #include <cereal/external/rapidjson/document.h>
 #include "adsim/objects/liquid_properties.h"
 #include "adsim/parameters/parameter_registry.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -168,7 +169,7 @@ namespace {
     UserData a;
     MakeDeck(a);
     std::string json;
-    SaveToString(a, json);
+    json = adsim::test::V1DeckText(a, "simulation");
     UserData b;
     LoadFromString(b, json);
     EXPECT_TRUE(b.fluid.wall_film_.Enabled("Water"));
@@ -179,12 +180,10 @@ namespace {
     // A second load and save changes nothing (the first load also normalises
     // unrelated parts of a freshly built deck, as every load does).
     std::string once, twice;
-    b.info.sim_version = 0;  // the save stamps the engine's deck version
-    SaveToString(b, once);
+    once = adsim::test::V1DeckText(b, "simulation");
     UserData c;
     LoadFromString(c, once);
-    c.info.sim_version = 0;
-    SaveToString(c, twice);
+    twice = adsim::test::V1DeckText(c, "simulation");
     EXPECT_EQ(once, twice);
     EXPECT_TRUE(c.fluid.wall_film_.Enabled("Water"));
   }
@@ -194,7 +193,7 @@ namespace {
     UserData a;
     MakeDeck(a);
     std::string json;
-    SaveToString(a, json);
+    json = adsim::test::V1DeckText(a, "simulation");
     auto drop = [&](const std::string& key) {
       const size_t at = json.find("\"" + key + "\"");
       ASSERT_NE(at, std::string::npos) << key;

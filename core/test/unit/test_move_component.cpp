@@ -46,13 +46,10 @@ namespace adsim {
       return ss.str();
     }
 
-    // The saved deck; SaveToString counts saves in info.sim_version, which is
-    // put back so that two saves of the same deck compare equal.
+    // The saved deck.
     std::string Saved(UserData& data) {
-      const auto version = data.info.sim_version;
       std::string text;
       SaveToString(data, text);
-      data.info.sim_version = version;
       return text;
     }
 

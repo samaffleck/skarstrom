@@ -29,6 +29,7 @@
 #include "adsim/parameters/parameter_registry.h"
 #include "adsim/simulation.h"
 #include "adsim/solver/deck_warnings.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -337,7 +338,7 @@ TEST(DustyGasDeck, FormatRoundTripAndVersionOneDecks) {
   pores.permeability_ = 3e-17;
   d.adsorbent_directory.Get(b.ni).reaction_source_.Get(b.smr).effectiveness_.viscous_flow_ = false;
 
-  const std::string json = b.sim.ToJson();
+  const std::string json = adsim::test::V1DeckText(b.sim.Data(), "simulation");
   for (const char* key : {"\"Tortuosity\"", "\"Permeability\"", "\"Viscous_Flow\""})
     EXPECT_NE(json.find(key), std::string::npos) << key;
   {

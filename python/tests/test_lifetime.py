@@ -36,8 +36,8 @@ def test_registry_paths():
     again = skarstrom.Simulation(sim.to_json())
     assert again["lifetime.replacement_rule"] == 1
     assert again["lifetime.capacity_threshold"] == pytest.approx(0.6)
-    assert "\"Lifetime\"" in sim.to_json()
-    assert "\"Lifetime\"" not in skarstrom.examples.Perez2019_A.load().to_json()
+    saved = json.loads(sim.to_json())["lifetime"]
+    assert saved["replacement_rule"] == "threshold" and float(saved["capacity_threshold"]) == pytest.approx(0.6)
 
 
 def test_interval_run():

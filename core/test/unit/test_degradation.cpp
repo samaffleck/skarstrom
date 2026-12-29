@@ -37,6 +37,7 @@
 #include "adsim/simulation.h"
 #include "adsim/solver/cycle_state.h"
 #include "adsim/solver/state.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -559,7 +560,7 @@ std::string Resaved(const std::string& text) {
   UserData back;
   LoadDeckFlexible(back, text);
   std::string out;
-  SaveToString(back, out);
+  out = adsim::test::V1DeckText(back, "simulation");
   return std::regex_replace(out, std::regex("\"Version\": [0-9]+"), "\"Version\": 0");
 }
 
@@ -567,7 +568,7 @@ TEST(DegradationDeck, NoBlockWithoutDegradationAndRoundTripWithIt) {
   Simulation sim;
   const AdsorbentID ads = BuildDeck(sim);
   std::string first;
-  SaveToString(sim.Data(), first);
+  first = adsim::test::V1DeckText(sim.Data(), "simulation");
   const std::string plain = Resaved(first);
   EXPECT_EQ(plain.find("Degradation"), std::string::npos);
   EXPECT_EQ(Resaved(plain), plain);
@@ -576,7 +577,7 @@ TEST(DegradationDeck, NoBlockWithoutDegradationAndRoundTripWithIt) {
   AddOxidative(deg);
   deg.initial_activity_[kCO2].SetExpr("1");
   std::string saved;
-  SaveToString(sim.Data(), saved);
+  saved = adsim::test::V1DeckText(sim.Data(), "simulation");
   const std::string text = Resaved(saved);
   for (const char* key : {"\"Degradation\"", "\"Initial_Activity\"", "\"Mechanisms\"", "\"Activity_Order\"",
                           "\"Target\": \"CarbonDioxide\"", "adsim::PowerLawRate",

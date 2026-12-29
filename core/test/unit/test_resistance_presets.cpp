@@ -47,6 +47,7 @@
 #include "adsim/objects/porous_media.h"
 #include "adsim/simulation.h"
 #include "adsim/solver/deck_warnings.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -432,7 +433,7 @@ TEST(ResistancePresets, RoundTrip) {
        {kLegacyWard, kExamples / "Illustrative_DAC_Breakthrough.json", kExamples / "Perez2019_A.json"}) {
     SCOPED_TRACE(deck.string());
     Simulation sim = Simulation::FromFile(deck.string());
-    const std::string a = sim.ToJson();
+    const std::string a = adsim::test::V1DeckText(sim.Data(), "simulation");
     Simulation back;
     back.LoadJson(a);
     // The coefficient models (fast and slow sites) save the same after a reload.

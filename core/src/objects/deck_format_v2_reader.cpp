@@ -289,7 +289,6 @@ namespace adsim::deck_v2 {
         Settle();
         SetValues();
         Evaluate(CheckKeys());
-        Finish();
       }
 
     private:
@@ -372,9 +371,6 @@ namespace adsim::deck_v2 {
         ReadConnections();
         ReadTanks();
         ReadScopes();
-        // Connection pair ids 1..N in the order their first endpoint appears
-        // (the file has none).
-        EnsureIds(d_);
         ReadKpi();
         ReadCost();
         ReadSensitivity();
@@ -623,6 +619,27 @@ namespace adsim::deck_v2 {
               for (const auto& c : orders) o[c] = 1.0;
               const size_t at = block.mechanisms_.back().id_;
               Guard(Join(Join(ip, "rate"), "order"), [&] { build::SetDegradationOrders(d_, ads_id, at, o); });
+              // An LHHW rate: its denominators and their adsorption terms, as
+              // for a reaction.
+              if (kind == "lhhw") {
+                if (const rj::Value* dens = Member(*rate, "denominator")) {
+                  const std::string dp = Join(Join(ip, "rate"), "denominator");
+                  ExpectArray(*dens, dp);
+                  auto* l = dynamic_cast<LhhwRate*>(block.mechanisms_.back().rate_.get());
+                  std::string err;
+                  size_t added = 0;
+                  while (l && l->denominators_.size() < dens->Size())
+                    if (!AddDegradationDenominator(d_, ads_id, at, added, err)) Fail(dp, err);
+                  for (rj::SizeType k = 0; k < dens->Size(); ++k) {
+                    const rj::Value* terms = Member((*dens)[k], "adsorption");
+                    if (!terms) continue;
+                    ExpectArray(*terms, Join(Join(dp, k), "adsorption"));
+                    while (l && l->denominators_[k].adsorption_.size() < terms->Size())
+                      if (!AddDegradationAdsorptionTerm(d_, ads_id, at, k + 1, added, err))
+                        Fail(Join(Join(dp, k), "adsorption"), err);
+                  }
+                }
+              }
             }
           }
           for (rj::SizeType i = 0; i < list->Size(); ++i) block.mechanisms_[i].id_ = Id((*list)[i], "id", Join(mp, i));
@@ -1034,12 +1051,14 @@ namespace adsim::deck_v2 {
 
       // The writer's layout of the deck as built so far, without the measured
       // data (no registry entry is in a dataset, and its numbers are most of
-      // the text of a large deck).
+      // the text of a large deck). Unset (NaN) entries get their place too: a
+      // file can set a value that the deck built so far leaves unset (the
+      // price of an adsorbent).
       DeckFileV2 Layout() {
         std::vector<XYData> data;
         std::swap(data, d_.exp_data_.GetAllData());
         try {
-          DeckFileV2 layout = WriteDeckFileV2(d_);
+          DeckFileV2 layout = deck_v2::Write(d_, nullptr, /*place_unset=*/true);
           std::swap(data, d_.exp_data_.GetAllData());
           return layout;
         } catch (...) {
@@ -1167,30 +1186,6 @@ namespace adsim::deck_v2 {
           Fail(pl.pointer, "'" + e->GetExpr() + "' does not evaluate: " + e->LastError());
         }
       }
-
-      // ---- 5. counters and fix-ups ---------------------------------------------------------------
-
-      void Finish() {
-        ParameterRegistry before(d_);
-        std::set<std::string> paths;
-        for (const auto& p : before.All()) paths.insert(p.Path());
-        ApplyDeckFixUps(d_);
-        d_.EvaluateAllExpressions();
-        ParameterRegistry after(d_);
-        std::vector<std::string> added;
-        for (const auto& p : after.All())
-          if (!paths.erase(p.Path())) added.push_back(p.Path() + " = " + p.GetText());
-        auto list = [](const std::vector<std::string>& items) {
-          std::string out;
-          for (const auto& i : items) out += (out.empty() ? "" : ", ") + i;
-          return out;
-        };
-        if (!added.empty())
-          report_.notes.push_back("Added the values a run needs that the file leaves out (ApplyDeckFixUps): " + list(added) + ".");
-        if (!paths.empty())
-          report_.notes.push_back("Removed the entries of components the fluid does not hold (ApplyDeckFixUps): " +
-                                  list(std::vector<std::string>(paths.begin(), paths.end())) + ".");
-      }
     };
 
   }  // namespace
@@ -1202,7 +1197,7 @@ namespace adsim {
   void ReadDeckFileV2(UserData& data, const CEREAL_RAPIDJSON_NAMESPACE::Value& document, DeckLoadReport& report) {
     UserData loaded;
     deck_v2::Reader(document, loaded, report).Run();
-    loaded.kpi_config.ResolveIds(loaded.cycle.step_list_);
+    deck_v2::FinishLoad(loaded, report);
     loaded.load_generation_ = data.load_generation_ + 1;
     data = std::move(loaded);
   }

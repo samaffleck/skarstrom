@@ -101,6 +101,8 @@ namespace adsim {
         ar(cereal::make_nvp("Max_Pressure", max_pressure_));
     }
 
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void load(Archive& ar, std::uint32_t const version) {
       LoadFields(ar, version);

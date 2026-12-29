@@ -5,9 +5,12 @@ reported coefficient is the tag given, the deck round-trips through JSON, and
 the old parameter names keep working.
 """
 
+import json
+
 import pytest
 
 import skarstrom as sk
+from deck_compare import text_value
 
 TAGS = ["constant", "macropore", "macropore_knudsen", "haynes", "arrhenius", "macropore_capacity",
         "series_resistance"]
@@ -55,7 +58,8 @@ def test_set_rate_model_accepts_each_tag(tag, rate):
 
 
 def _values(sim):
-    return {p.path: sim.get_text(p.path) for p in sim.parameters() if not p.path.startswith("info.")}
+    # A plain number compares by its value: a save writes its shortest form.
+    return {p.path: text_value(sim.get_text(p.path)) for p in sim.parameters() if not p.path.startswith("info.")}
 
 
 def test_old_parameter_names_keep_working():
@@ -77,7 +81,8 @@ def test_old_parameter_names_keep_working():
     assert sim.get(a + "kinetics[CarbonDioxide].crystal_radius") == pytest.approx(1e-6)
     assert sim.get(a + "kinetics[CarbonDioxide].resistances.micropore") is True
     assert sim.get(a + "kinetics[CarbonDioxide].resistances.lumped") is False
-    assert '"Micropore": true' in sim.to_json()
+    saved = json.loads(sim.to_json())["adsorbents"][0]["kinetics"]["CarbonDioxide"]["coefficient"]
+    assert saved["resistances"]["micropore"] is True
 
 
 def test_switches_by_helper_and_path():

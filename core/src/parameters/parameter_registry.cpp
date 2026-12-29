@@ -129,8 +129,7 @@ namespace adsim {
 
   const std::vector<StaticField>& StaticFields() {
     static const std::vector<StaticField> fields = {
-      // info. sim_version is deliberately absent: it is a save counter, not an
-      // editable field (the web document emits it directly).
+      // info: the deck's title, description and author.
       StrField("info", "title", "title",
                [](const UserData& u) { return u.info.title; },
                [](UserData& u, const std::string& s) { u.info.title = s; }),

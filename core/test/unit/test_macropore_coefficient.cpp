@@ -24,6 +24,7 @@
 #include "adsim/objects/fluid.h"
 #include "adsim/objects/porous_media.h"
 #include "adsim/simulation.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -185,7 +186,7 @@ TEST(MacroporeCoefficient, Version1SwitchesLoadWithMolecularDiffusion) {
   const AdsorbentID a = build::AddAdsorbent(d, "13X");
   build::SetIsotherm(d, a, "henry", {kCO2});
   build::SetRateModel(d, a, kCO2, "ldf", "macropore_knudsen");
-  std::string json = sim.ToJson();
+  std::string json = adsim::test::V1DeckText(sim.Data(), "simulation");
   // The switch block's class version and its new key, as an older engine wrote them.
   const std::regex block(R"re(("Resistances":\s*\{\s*"cereal_class_version":\s*)3)re");
   ASSERT_TRUE(std::regex_search(json, block));
@@ -221,7 +222,7 @@ TEST(MacroporeCoefficient, RegistryLeafAndRoundTrip) {
     EXPECT_DOUBLE_EQ(sim.GetParameter(path), 1.6e-5) << kind;
     EXPECT_THROW(sim.SetParameterText(path, "2 [bar]"), std::invalid_argument) << kind;
 
-    const std::string json = sim.ToJson();
+    const std::string json = adsim::test::V1DeckText(sim.Data(), "simulation");
     EXPECT_NE(json.find("\"Molecular_Diffusion_Coefficient\""), std::string::npos) << kind;
     Simulation back;
     back.LoadJson(json);

@@ -20,6 +20,7 @@
 #include "adsim/objects/deck_view.h"
 #include "adsim/objects/user_data.h"
 #include "adsim/parameters/parameter_registry.h"
+#include "../fixtures/atomic_write.h"
 #include <cereal/external/rapidjson/document.h>
 
 namespace adsim {
@@ -165,7 +166,7 @@ namespace {
     UserData a;
     MakeDeck(a);
     std::string json;
-    SaveToString(a, json);
+    json = adsim::test::V1DeckText(a, "simulation");
     UserData b;
     LoadFromString(b, json);
     EXPECT_TRUE(b.fluid.holdup_.Enabled("Water"));
@@ -176,12 +177,10 @@ namespace {
     EXPECT_DOUBLE_EQ(b.ic.liquid_holdup.Get(), 12.5);
     EXPECT_FALSE(b.settings.warnings_.liquid_holdup);
     std::string once, twice;
-    b.info.sim_version = 0;
-    SaveToString(b, once);
+    once = adsim::test::V1DeckText(b, "simulation");
     UserData c;
     LoadFromString(c, once);
-    c.info.sim_version = 0;
-    SaveToString(c, twice);
+    twice = adsim::test::V1DeckText(c, "simulation");
     EXPECT_EQ(once, twice);
   }
 
@@ -191,7 +190,7 @@ namespace {
     UserData a;
     MakeDeck(a);
     std::string json;
-    SaveToString(a, json);
+    json = adsim::test::V1DeckText(a, "simulation");
     auto drop = [&](const std::string& key) {
       const size_t at = json.find("\"" + key + "\"");
       ASSERT_NE(at, std::string::npos) << key;

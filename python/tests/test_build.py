@@ -1,5 +1,6 @@
 """Tests for building a simulation from scratch (skarstrom.build and the builder methods)."""
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -266,7 +267,7 @@ def test_blake_kozeny_momentum_builds_and_round_trips():
     assert sim.describe()["layers"][0]["momentum"] == "blake_kozeny"
     assert layer.momentum_model == "blake_kozeny"
     assert sim.get("layer[13X].momentum_model") == 2
-    assert '"Momentum_Model": 2' in sim.to_json()
+    assert json.loads(sim.to_json())["layers"][0]["momentum_model"] == "blake_kozeny"
     copy = sk.Simulation.from_json(sim.to_json())
     assert copy.describe()["layers"][0]["momentum"] == "blake_kozeny"
     assert_same_deck(sim, copy)
@@ -290,7 +291,7 @@ def test_ruthven_dispersion_takes_no_diffusivity_and_round_trips():
     # Each component's mixture-averaged D_m,i: no input on the layer.
     assert "molecular_diffusion_coefficient" not in layer.fields
     assert "component_diffusivity" not in layer.fields
-    assert '"Molecular_Diffusion":' not in sim.to_json()  # the dispersion key (not ..._Coefficient)
+    assert json.loads(sim.to_json())["layers"][0]["dispersion"] == {"kind": "ruthven"}  # no diffusivity
     copy = sk.Simulation.from_json(sim.to_json())
     assert copy.describe()["layers"][0]["dispersion"] == "ruthven"
     assert_same_deck(sim, copy)
@@ -426,7 +427,7 @@ def test_constant_macropore_diffusivity_builds_and_round_trips():
         assert sim.get(path) == pytest.approx(1.6e-5)
         with pytest.raises(ValueError):
             kn.molecular_diffusion_coefficient = 2 * sk.ureg.bar
-        assert '"Molecular_Diffusion_Coefficient"' in sim.to_json()
+        assert '"molecular_diffusion_coefficient"' in sim.to_json()
         copy = sk.Simulation.from_json(sim.to_json())
         assert copy.adsorbents["13X"].kinetics["CO2"].molecular_diffusion_coefficient == pytest.approx(1.6e-5)
         assert_same_deck(sim, copy)
@@ -453,7 +454,8 @@ def test_knudsen_alone_builds_and_round_trips():
     assert "molecular_diffusion_coefficient" not in kn.fields
     with pytest.raises(ValueError):
         ads.set_rate_resistance("CO2", "knudsen", False)  # the macropore term needs one of the two
-    assert '"Molecular": false' in sim.to_json()
+    saved = json.loads(sim.to_json())["adsorbents"][0]["kinetics"]["CarbonDioxide"]["coefficient"]
+    assert saved["resistances"]["molecular"] is False
     script = sk.to_script(sim)
     assert "'molecular', False" in script
     ns = {}

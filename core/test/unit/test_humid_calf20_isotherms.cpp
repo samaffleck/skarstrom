@@ -36,6 +36,7 @@
 #include "adsim/simulation.h"
 #include "adsim/solver/cyclic_steady_state.h"
 #include "adsim/solver/isotherm_fit.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -373,7 +374,7 @@ TEST(HumidCalf20, KindsRegistryAndDeckRoundTrip) {
   sim.RefreshParameters();
 
   std::string dry_text;
-  SaveToString(d, dry_text);
+  dry_text = adsim::test::V1DeckText(d, "simulation");
   EXPECT_EQ(dry_text.find("IP_lambda1"), std::string::npos);
   EXPECT_NE(dry_text.find("IP_q_sb"), std::string::npos);
 
@@ -383,7 +384,7 @@ TEST(HumidCalf20, KindsRegistryAndDeckRoundTrip) {
   sim.SetParameter(base + "lambda3", 3.55);
   sim.SetParameterText("adsorbent[CALF-20].isotherm[Water].dU1", "-97.99 [kJ/mol]");
   std::string text;
-  SaveToString(d, text);
+  text = adsim::test::V1DeckText(d, "simulation");
   EXPECT_NE(text.find("IP_lambda1"), std::string::npos);
   UserData back;
   LoadDeckFlexible(back, text);
@@ -421,7 +422,7 @@ TEST(HumidCalf20, BundledDecksWriteNoWaterFactors) {
     UserData data;
     LoadDeckFlexible(data, original);
     std::string saved;
-    SaveToString(data, saved);
+    saved = adsim::test::V1DeckText(data, "simulation");
     EXPECT_EQ(saved.find("IP_lambda1"), std::string::npos) << e.path().filename();
     ++checked;
   }

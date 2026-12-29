@@ -76,9 +76,9 @@ def test_script_round_trip():
     exec(compile(script, "<dfm>", "exec"), ns)
     # The reactions and the capacities round-trip (an adsorbent with only inert isotherms
     # does not round-trip its empty isotherm parameter maps, which is not this test's subject).
-    d = [e for e in diff(normalise(sim.to_json()), normalise(ns["sim"].to_json())) if "Reaction_Source" in e[0]]
+    d = [e for e in diff(normalise(sim.to_json()), normalise(ns["sim"].to_json())) if "/reactions" in e[0] or "reference_capacit" in e[0]]
     assert not d, d[:5]
-    assert "Reference_Capacities" in sim.to_json()
+    assert "\"reference_capacity\"" in sim.to_json()
 
 
 def test_run_and_coverage():

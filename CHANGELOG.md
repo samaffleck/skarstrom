@@ -8,6 +8,94 @@ root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+## [0.27.0] — 2026-12-29
+
+### Added — a grid study of `weno_scaled` against WENO
+- `scripts/verification/advection_scheme_study.py`: runs the example decks with
+  two advection schemes on a sequence of grids and reports the KPI errors at
+  cyclic steady state, the observed orders, the cost at equal error and the CPU
+  time.
+- `docs/numerics.md`, "Grid study: `weno_scaled` against WENO": 21 cyclic decks,
+  six breakthrough decks and the paper tests. Both schemes converge to the same
+  KPIs. `weno_scaled` has the smaller recovery error on 19 of 20 decks and takes
+  14 % fewer steps per cycle on average (up to 40 %). The section recommends it
+  as the default. No default changes.
+
+### Added — full runs to CSS with a lower step-growth threshold
+- `bench_css_sweep` (`core/bench/`): runs one deck to cyclic steady state with
+  one solver variant and writes the counters, the KPIs of each cycle and the end
+  state. `css_sweep_report.py` compares the runs of two variants.
+- `docs/numerics.md`, "Step-growth threshold: full runs to CSS": thresholds of
+  1.2, 1.35 and 1.5 on all example decks and the paper tests. They take 18-24 %
+  fewer steps and about 10 % less time. If the default changes, 1.5 is the value
+  to use. No default changes.
+
+### Fixed — a version 1 deck and its version 2 save load to the same deck
+- The import of a version 1 deck now ends with the same fix-ups as the load of a version 2 deck. Thus the first save of an imported deck reads back to its own bytes. Before, the reload could add `fluid.adsorbed_heat_capacity` (zeros), change the order of `cycle.connections`, or write a user variable's number in another form. Results do not change.
+- `DeckLoadReport::notes` now also lists the values that the import of a version 1 deck added or removed (`ApplyDeckFixUps`).
+
+### Added — why the start of a cycle step costs so many integrator steps
+- `bench_step_start` (`core/bench/`): records every attempted IDA step after a
+  cycle-step switch (size, order, limiting unknown and cell, failures) and
+  compares restart and step-growth variants at cyclic steady state against a
+  tight-tolerance reference. The library carries no instrumentation.
+- `IDASettings::step_growth_threshold_` (C++ only, off by default, not stored in
+  a deck): the ratio from which IDA grows its step, in place of SUNDIALS' 2. A
+  threshold of 1.2 takes 21-34 % fewer steps per cycle on five example decks.
+- `docs/numerics.md`, "The start of a cycle step": the diagnosis, the measured
+  remedies and a recommendation. No default changes.
+
+## [0.26.1] — 2026-12-21
+
+### Fixed — a save after a structural edit loads again
+- Removing a component (`RemoveComponentFromDeck`, `sim.remove_component`) now also removes its entry from the KPI configuration. Before, the version 2 save wrote `kpi.components.<removed component>` and the load refused the file ("'Nitrogen' is not a component of this deck").
+- Moving a step (`MoveStep`, `sim.edit.move_step`) now renumbers the connection pair IDs in order of first appearance, as a load does. Before, a save after the move reloaded to a deck that saved to other bytes (the connections in another order).
+- An adsorbent that a cascade puts into a layer (`SeedLayerComposition` after `RemoveAdsorbentFromDeck`, and `AddSolidToLayer`) now gets default physics for each component that it has none for, as on a load. Before, an adsorbent with no isotherms saved with empty maps and reloaded with defaults, so the reloaded deck saved to other bytes.
+
+## [0.26.0] — 2026-12-20
+
+### Changed — every save writes deck file format version 2
+- Every save writes deck file format version 2, the registry-keyed format (`docs/deck-file-format.md`): `adsim::SaveDeck` (new; `SaveDeckV2` stays as an alias), `SaveToJson`, `SaveToString`, `Simulation::Save`, `Simulation::ToJson`, `Simulation::SaveText`, and in Python `sim.save()` and `sim.to_json()` (no change of the Python API). An engine before 0.24 cannot read the file.
+- Version 1 (the cereal archive) is import only: every load still reads it exactly as before, and the reader stays for at least 12 months. Open and save a version 1 deck to convert it. The bundled example decks and cycle templates stay version 1 files for now.
+- A save does not modify the deck, and two saves of one deck give the same bytes: the save counter (`SimulationInfo::sim_version`, `System_Information.Version` in version 1) is removed; a version 1 load reads and drops it.
+- A save after a run writes the deck itself, the same bytes as a save before the run. It no longer writes the run's copy of the deck (endpoint cycle summaries, resolved step times, the run's fix-ups); the run's results stay in the `Simulation`.
+- `adsim::SaveToJson` now throws `std::runtime_error` when the file cannot be written (it did nothing before).
+- Contributors: a new parameter goes to the parameter registry only. The cereal `serialize` functions read version 1 decks and are frozen.
+
+## [0.25.0] — 2026-12-19
+
+### Changed — Nguyen 2025 example decks
+- The `Nguyen2024_A0` and `Nguyen2024_B0` decks (Nguyen et al., Adsorption 31 (2025) 45, the dry cases) get the three changes of the Nguyen 2023 decks: a molar feed (the moles of the paper's feed velocity at 0.96 bar and 22 °C), check valves on the raffinate vents, and gas in the bed voids only (`particle_void_fraction` 0). B0's CO₂ recovery excess falls from 11.0 to 7.7 pp; A0's stays at about 10.4 pp. B0 reaches CSS in 189 cycles instead of 326.
+- The decks carry the measured column pressure over one CSS cycle (SI Figs. A.2 (b) and A.7 (b), digitised; `core/data/nguyen_2024/`) as bound experimental data, and the paper test compares it. All eight metrics of the two cases are now asserted as regression bounds.
+
+### Changed — Nguyen 2023 example decks
+- The `Nguyen2023_Exp_*` decks feed a molar flow (the moles of the paper's feed velocity at 1 bar and 293 K) instead of a velocity, because the rig meters its feed. The vents of the light-product-pressurisation decks (VI–X) have a check valve: without it, the Feed 1 vent back-fed ambient N₂ for more than half of the light product, and the CO₂ recovery was 6–8 pp above the experiments (now 2.9–5.7 pp). The decks hold the gas in the bed voids only (`particle_void_fraction` 0), as the paper's balances do (SI Table S2); the macropore rate keeps its particle voidage. CSS comes in fewer cycles (Exp. X: 422 instead of 1558).
+- The decks carry the measured column pressure over the CSS cycle (SI Figs. S1–S9 (c), digitised; `core/data/nguyen_2023/`) as bound experimental data, and the paper test compares it.
+
+### Changed — Nguyen 2022 example decks re-validated
+- The six `Nguyen2022_*` decks now follow the paper's solver and its open sources (the first author's thesis, Chapter 2, and the paper's SI): the wall ends are held at ambient (was zero flux), the particle diameter is 1.2 mm, the Sauter diameter of the SI's 1.0 mm × 1–3 mm extrudates (was an assumed 1.5 mm), and the gas viscosity is the paper's constant 1.812 × 10⁻⁵ Pa s. The Fig. 4 thermocouple peaks drop from 3.6–6.8 K to 0.7–3.7 K above the measurement and agree with the paper's model within 1.8 K. The CO₂ fronts move 1.6–3.2 % later.
+- The paper test also compares the thermocouple with the paper's model curves, the peak temperatures, and the isotherm with the measured CO₂ loading of each run. Every tolerance is reset from the measured error.
+
+### Added — pore-flux closure of the macropore term
+- The generic mass-transfer coefficient (`series_resistance`) has a new leaf `pore_flux_closure` while molecular diffusion is on: `dilute` (the default, the form of earlier versions: 1/D_i = 1/D_K,i + 1/D_m,i) or `stagnant` (the other components have zero net flux: 1/D_i = 1/D_K,i + S_i/D_m,i, with S_i the sum of the other components' mole fractions). The stagnant closure also applies to a constant `molecular_diffusion_coefficient`. S_i has a smooth floor, the new leaf `stagnant_fraction_floor` (default 0.01, listed only with `stagnant`). `slow_` leaves for a dual-rate slow site. The display equation, the kind descriptor and its manifest (`pore_flux_closures`), the Python `Kinetics` attributes and `to_script` have the closure.
+- A deck warning when the stagnant closure is on without Knudsen diffusion (D_i grows to D_m,i / floor for a pure component), and a deck error for a floor that is not positive.
+- A dusty-gas reference test (`test_pore_flux_closure_dgm.cpp`): a binary steady-slab dusty-gas solve that gives the error of each scalar closure over pore radius, pressure and composition. `docs/kinetic-models.md` ("Pore-flux closure") quotes the error map.
+
+### Changed — deck format
+- A version 1 save of a `series_resistance` model writes `Pore_Flux_Closure` and `Stagnant_Fraction_Floor` only when they are not the defaults, so decks that do not use the closure save unchanged (no class-version change); a deck without them loads with `dilute`. A version 2 file has the registry leaves; the JSON Schema has the new keys.
+
+### Fixed — Vysyaraju 2024 validation record
+- The Vysyaraju 2024 PSA case (`Vysyaraju2024_PSA_exp1`) is not bistable and no longer depends on the platform. Eight starts and solver settings (He or feed gas at 1 bar, N₂ at P_H, `reltol` 1e-5 and 1e-7, `max_step` 1 s, a coarser log) all reach He purity 99.9536-99.9537 % and recovery 63.139-63.142 %, and the case passes on Linux, macOS and Windows. The earlier platform dependence was the step-restart defect fixed in 0.4.0. The paper README said otherwise; it is corrected.
+- The He recovery, about twice the paper's (63.1 % against 31.3 %), is attributed to the deck's ADS feed velocity (0.005 m/s), which has no source in the paper. It is not caused by modelling 3 beds with one bed: at cyclic steady state the equalisation conserves moles. One-factor runs are in the paper README.
+- The tolerances of the case are reset from the measured errors (purity 2.4 → 1.98 and 0.084 → 0.074 pp, recovery 36 → 33.1 and 35 → 32.4 pp, DCB loading 0.049 → 0.044 and 0.029 → 0.021, peak temperature 0.56 → 0.25 K). The deck and the results are unchanged.
+
+### Added — surface diffusion in the macropore term
+- The generic mass-transfer coefficient (`series_resistance`) has a new switch `surface` under `macropore`: surface diffusion of the adsorbed phase in parallel with the pore diffusion. The macropore term becomes K τ R² / (c (ε_p D + τ K D_s)), i.e. k_macro = (c/R²)(ε_p D/(τ K) + D_s), with c = 15 (sphere), 8 (cylinder) or 3 (slab) and K the capacity factor of the model's mode. D_s = D_s0 exp(−E_s/(R T)) is one effective surface diffusivity, with the new leaves `surface_diffusivity` and `surface_activation_energy` (and `slow_` for a dual-rate slow site). The display equation and the deck view show the parallel form.
+- A deck warning when `surface` is on with the capacity-factor mode `none` (the surface term needs K), and a deck error for a negative `surface_diffusivity`.
+
+### Changed — deck format
+- `MassTransferResistances` and `MassTransferCoefficientSeriesResistance` are at cereal version 3. Decks from earlier versions load with `surface` off and the default surface leaves, so their results do not change; with `surface` on and D_s0 = 0 the coefficient is the same double as with it off. A version 1 save of a `series_resistance` model writes the new `Surface` switch and the `Surface_Diffusivity` and `Surface_Activation_Energy` values. A version 2 file writes `resistances.surface`, and `surface_diffusivity` and `surface_activation_energy` while the switch is on, and the version 2 reader reads them back; the JSON Schema has the new keys. A version 2 file without `resistances.surface` loads with the switch off. The example decks and adsorbent library files are re-saved with the new keys at their defaults; no value changes.
+
 ## [0.24.0] — 2026-12-18
 
 ### Added — deck file format version 2: the reader, format detection and the migration chain

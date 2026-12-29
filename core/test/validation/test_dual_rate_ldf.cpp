@@ -29,6 +29,7 @@
 #include "adsim/objects/model_kinds.h"
 #include "adsim/simulation.h"
 #include "adsim/solver/cycle_state.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 
@@ -310,7 +311,7 @@ TEST(DualRateLdf, DeckRoundTrip) {
   const AdsorbentID id = FirstAdsorbent(sim);
   const std::string kp = "adsorbent[" + std::to_string(id) + "].kinetics[CarbonDioxide].";
   sim.SetParameterText(kp + "slow_concentration_floor", "2e-3");
-  const std::string json = sim.ToJson();
+  const std::string json = adsim::test::V1DeckText(sim.Data(), "simulation");
   Simulation back = Simulation::FromJson(json);
   DualRateLinearDrivingForce* m = Dual(back, id, "CarbonDioxide");
   ASSERT_NE(m, nullptr);
@@ -325,7 +326,7 @@ TEST(DualRateLdf, DeckRoundTrip) {
     EXPECT_EQ(back.GetParameterText(p.Info().path), sim.GetParameterText(p.Info().path));
   }
   // The slow site survives a second round trip.
-  Simulation again = Simulation::FromJson(back.ToJson());
+  Simulation again = Simulation::FromJson(adsim::test::V1DeckText(back.Data(), "simulation"));
   ASSERT_NE(Dual(again, id, "CarbonDioxide"), nullptr);
   EXPECT_EQ(again.GetParameterText(kp + "slow_concentration_floor"), "2e-3");
 }

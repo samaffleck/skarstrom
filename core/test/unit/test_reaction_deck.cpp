@@ -32,6 +32,7 @@
 #include "adsim/parameters/parameter_registry.h"
 #include "adsim/simulation.h"
 #include "adsim/solver/deck_warnings.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -278,7 +279,7 @@ TEST(ReactionDeck, SerialisationRoundTrip) {
   ASSERT_TRUE(d.EvaluateAllExpressions(err)) << err;
 
   // Through this test's own archive and through the library's (ToJson).
-  for (const std::string& json : {Snapshot(d), b.sim.ToJson()}) {
+  for (const std::string& json : {Snapshot(d), adsim::test::V1DeckText(b.sim.Data(), "simulation")}) {
     EXPECT_NE(json.find("\"Reaction_Source\""), std::string::npos);
     UserData back;
     ASSERT_NO_THROW(LoadFromJsonText(back, json));
@@ -340,7 +341,7 @@ TEST(ReactionDeck, PoreRadiusLeafBoundsRoundTripAndOldArchives) {
   ASSERT_TRUE(d.EvaluateAllExpressions(err)) << err;
   EXPECT_EQ(d.adsorbent_directory.Get(b.ni).pore_structure_.pore_radius_.Get(), 5e-9);
 
-  const std::string json = b.sim.ToJson();
+  const std::string json = adsim::test::V1DeckText(b.sim.Data(), "simulation");
   EXPECT_NE(json.find("\"Pore_Structure\""), std::string::npos);
   UserData back;
   ASSERT_NO_THROW(LoadFromJsonText(back, json));

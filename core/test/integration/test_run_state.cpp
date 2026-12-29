@@ -161,10 +161,10 @@ TEST(RunState, RampsReadTheState) {
   const Checked c = ExpectRunDataInTheState(sim);
   EXPECT_GT(c.ramps, 0) << "the deck has no pressure ramp";
 
-  // A save after the run writes the run's summaries (valid), while the
-  // model's deck keeps the loaded ones; a second save gives the same bytes.
+  // A save writes the deck's input only (version 2): no run summaries, and
+  // a second save gives the same bytes.
   const std::string saved = sim.SaveText();
-  EXPECT_NE(saved.find("\"Is_Valid\": true"), std::string::npos);
+  EXPECT_EQ(saved.find("Cycle_Endpoint_Summary"), std::string::npos);
   EXPECT_EQ(sim.SaveText(), saved);
   ExpectRunDataInTheState(sim);
 }

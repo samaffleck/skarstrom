@@ -7,6 +7,7 @@
 // CoupledSolver run, so the facade is pinned to the engine's own numbers.
 
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -49,9 +50,10 @@ Simulation ShortPerez() {
 }  // namespace
 
 TEST(SimulationFacade, LoadsBothJsonRootsAndRoundTrips) {
-  Simulation a = Simulation::FromFile(Deck("Ward2022_Q100ccm.json"));  // "value0" root
-  const std::string json = a.ToJson();                                      // "simulation" root
-  ASSERT_NE(json.find("\"simulation\""), std::string::npos);
+  Simulation a = Simulation::FromFile(Deck("Ward2022_Q100ccm.json"));  // version 1, "value0" root
+  const std::string json = a.ToJson();                                      // version 2
+  ASSERT_NE(json.find("\"format\": \"skarstrom-deck\""), std::string::npos);
+  EXPECT_EQ(a.SaveText(), json);
 
   Simulation b = Simulation::FromJson(json);
   Simulation c = Simulation::FromJson(ReadFile(Deck("Ward2022_Q100ccm.json")));
@@ -62,7 +64,15 @@ TEST(SimulationFacade, LoadsBothJsonRootsAndRoundTrips) {
     for (const auto& p : a.Parameters().All()) {
       const Parameter* q = s->Parameters().Find(p.Path());
       ASSERT_NE(q, nullptr) << p.Path();
-      EXPECT_EQ(q->GetText(), p.GetText()) << p.Path();
+      // Version 2 writes a plain number in its shortest form ("8000" for
+      // "8e+03"): the same double. A formula keeps its text.
+      char* end = nullptr;
+      const std::string text = p.GetText();
+      const double number = std::strtod(text.c_str(), &end);
+      if (!text.empty() && end && *end == '\0' && p.Info().kind != ParameterKind::String)
+        EXPECT_TRUE(q->GetValue() == number || (std::isnan(number) && std::isnan(q->GetValue()))) << p.Path();
+      else
+        EXPECT_EQ(q->GetText(), text) << p.Path();
     }
   }
 

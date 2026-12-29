@@ -31,6 +31,7 @@
 #include "adsim/objects/manifests.h"
 #include "adsim/objects/reaction.h"
 #include "adsim/parameters/parameter_registry.h"
+#include "../fixtures/atomic_write.h"
 
 #include "../fixtures/user_data_test.h"
 
@@ -126,7 +127,7 @@ namespace adsim {
     data.fluid.solute_diffusivity_[kPfoa] = 5e-10;
     data.fluid.component_abstol_[kPfoa] = 1e-20;
     std::string text;
-    SaveToString(data, text);
+    text = adsim::test::V1DeckText(data, "simulation");
     EXPECT_NE(text.find("\"User_Components\""), std::string::npos);
 
     UserData loaded;
@@ -149,7 +150,7 @@ namespace adsim {
     // components, the diffusivities and the tolerances.
     BuildLiquidDeck();
     std::string text;
-    SaveToString(data, text);
+    text = adsim::test::V1DeckText(data, "simulation");
     rapidjson::Document doc;
     doc.Parse(text.c_str());
     ASSERT_FALSE(doc.HasParseError());

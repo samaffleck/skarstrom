@@ -218,6 +218,8 @@ namespace adsim {
       return base * mat_f * press_f * count;
     }
 
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template<class Archive>
     void serialize(Archive& ar) {
       ar(cereal::make_nvp("type", type),
@@ -240,6 +242,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template<class Archive>
     void serialize(Archive& ar) {
       ar(cereal::make_nvp("valves", valves));
@@ -281,6 +285,8 @@ namespace adsim {
       return volume * rho * cost_per_kg; // [£]
     }
 
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template<class Archive>
     void serialize(Archive& ar) {
       ar(cereal::make_nvp("length", length),
@@ -303,6 +309,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template<class Archive>
     void serialize(Archive& ar) {
       ar(cereal::make_nvp("pipe_segments", pipe_segments));
@@ -359,6 +367,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template<class Archive>
     void serialize(Archive& ar) {
       ar(cereal::make_nvp("installation_factor", installation_factor));
@@ -392,6 +402,8 @@ namespace adsim {
            * count;
     }
 
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template<class Archive>
     void serialize(Archive& ar) {
       ar(cereal::make_nvp("label", label),
@@ -425,6 +437,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template<class Archive>
     void serialize(Archive& ar) {
       ar(cereal::make_nvp("units", units));
@@ -443,6 +457,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template<class Archive>
     void serialize(Archive& ar) {
       ar(cereal::make_nvp("include", include),
@@ -629,6 +645,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template<class Archive>
     void serialize(Archive& ar) {
       ar(cereal::make_nvp("vessel_cost", vessel_cost_),

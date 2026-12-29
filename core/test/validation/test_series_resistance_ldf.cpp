@@ -177,7 +177,7 @@ TEST(SeriesResistanceLdf, RegistryLeavesAndRoundTrip) {
   EXPECT_THROW(sim.SetParameterText(kp + "crystal_radius", "2 [bar]"), std::invalid_argument);
 
   const std::string json = sim.ToJson();
-  EXPECT_NE(json.find("\"Crystal_Radius\""), std::string::npos);
+  EXPECT_NE(json.find("\"crystal_radius\""), std::string::npos);
   Simulation back;
   back.LoadJson(json);
   auto& m = back.Data().adsorbent_directory.Get(a).adsorption_source_.mass_transfer_models_.at(kCO2)->mtc_model_;

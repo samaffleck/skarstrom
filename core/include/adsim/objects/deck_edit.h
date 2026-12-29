@@ -74,8 +74,9 @@ bool AddComponentToDeck(UserData& data, const std::string& name, std::string& er
 // component (a nonzero coefficient, order or LHHW adsorption exponent; see
 // Reaction::UsesComponent), e.g. "Water is used by reactions SMR, WGS (on Ni
 // catalyst); remove them first". Exact-zero entries of the component are
-// dropped from the reactions. The reaction KPIs drop it too: a removed key
-// reactant clears them, a removed product leaves their product list. The
+// dropped from the reactions. The KPI configuration drops it too: its entry in
+// KPIConfig::per_component goes, a removed key reactant clears the reaction
+// KPIs and a removed product leaves their product list. The
 // degradation blocks drop it too: a mechanism that targets it is removed, its
 // orders, LHHW exponents and initial activity are erased.
 bool RemoveComponentFromDeck(UserData& data, const std::string& name, std::string& err);
@@ -151,7 +152,8 @@ bool EditUserComponent(UserData& data, const std::string& name, const UserCompon
 
 // Give an empty layer the lowest-id adsorbent of the directory at mass
 // fraction 1.0 (no-op when the directory is empty or the layer already holds
-// a solid).
+// a solid). The solid gets default physics for each component that it has
+// none for (AdsorptionSource::Initialise, as on a load).
 void SeedLayerComposition(UserData& data, MixedAdsorbentLayer& layer);
 
 // Blend edits. Each leaves the layer's mass fractions summing to 1, so a
@@ -170,7 +172,9 @@ void SeedLayerComposition(UserData& data, MixedAdsorbentLayer& layer);
 
 // Add solid `id` to the layer at `mass_fraction` (0 < w <= 1), scaling the
 // others by (1 - w). The first solid of an empty layer gets 1. A solid the
-// layer already holds is set as by SetLayerMassFraction.
+// layer already holds is set as by SetLayerMassFraction. An added solid gets
+// default physics for each component that it has none for
+// (AdsorptionSource::Initialise, as on a load).
 bool AddSolidToLayer(UserData& data, MixedAdsorbentLayer& layer, AdsorbentID id, double mass_fraction,
                      std::string& err);
 
@@ -355,6 +359,8 @@ bool DuplicateStep(UserData& data, size_t step_id, size_t& new_step_id, std::str
 
 // Move a step one place later (+1) or earlier (-1) in the cycle; KPI
 // references follow it and reaction scopes are unchanged (they hold step IDs).
+// Connection pair IDs are renumbered by first appearance (as EnsureIds), the
+// order that a load gives them.
 bool MoveStep(UserData& data, size_t step_id, int offset, std::string& err);
 
 // ---- streams --------------------------------------------------------------------------------

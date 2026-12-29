@@ -27,6 +27,7 @@
 
 #include "adsim/objects/porous_media.h"
 #include "adsim/simulation.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -139,7 +140,7 @@ TEST(ParticleShapeDecks, ExampleDecksAreSpheresAndRunBitwiseLikeV6Archives) {
     for (const auto& layer : current.Data().bed.layers_.layers_)
       EXPECT_EQ(layer.particle_shape_, ParticleShape::Sphere) << layer.name_;
     std::string v6;
-    const int removed = ToV6(current.ToJson(), v6);
+    const int removed = ToV6(adsim::test::V1DeckText(current.Data(), "simulation"), v6);
     EXPECT_EQ(removed, static_cast<int>(current.Data().bed.layers_.layers_.size()));
     Simulation old = Simulation::FromJson(v6);
     Shorten(current);

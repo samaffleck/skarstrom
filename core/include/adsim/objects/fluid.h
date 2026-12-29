@@ -528,6 +528,8 @@ namespace adsim {
     ExpressionParam molar_mass{0.0};  // [kg/mol]
     std::string formula;              // optional, display only
 
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const /*version*/) {
       ar(cereal::make_nvp("Name", name), cereal::make_nvp("Molar_Mass", molar_mass),
@@ -901,6 +903,8 @@ namespace adsim {
 
   private:
     friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
     template <class Archive>
     void serialize(Archive& ar, std::uint32_t const version) {
       ar(cereal::make_nvp("Components", components_));

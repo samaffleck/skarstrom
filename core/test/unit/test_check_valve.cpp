@@ -19,6 +19,7 @@
 #include "adsim/boundary_conditions/boundary_conditions.h"
 #include "adsim/boundary_conditions/boundary_stream.h"
 #include "adsim/boundary_conditions/step.h"
+#include "../fixtures/atomic_write.h"
 
 #include "../fixtures/run_logs.h"
 #include <gtest/gtest.h>
@@ -257,7 +258,7 @@ namespace adsim {
     Valve("Feed", BoundaryLocation::TOP).check_valve_ = true;
     data.settings.warnings_.outlet_backflow = false;
     std::string text;
-    SaveToString(data, text);
+    text = adsim::test::V1DeckText(data, "simulation");
     EXPECT_NE(text.find("\"Check_Valve\": true"), std::string::npos);
     UserData loaded;
     LoadFromJsonText(loaded, text);

@@ -138,8 +138,29 @@ namespace adsim::deck_v2 {
   };
 
   // The writer, reporting the shape of each object to `collector` (may be null).
-  DeckFileV2 Write(UserData& data, SchemaCollector* collector);
+  // `place_unset`: an unset (NaN) entry gets its place too, with an empty
+  // text as its value, and is listed in both `placements` and `unset`. The
+  // reader's layout uses it, so that a file can set a value the deck it builds
+  // leaves unset (an adsorbent's price); a save never does.
+  DeckFileV2 Write(UserData& data, SchemaCollector* collector, bool place_unset = false);
   // DeckFileSchema().
   std::string Schema();
+
+  // ---- the end of a load ---------------------------------------------------------
+
+  // What every load does to the deck it has read, whatever the format, so that
+  // a version 1 import and a version 2 load of its save give the same deck:
+  //   * the object ids: missing step, endpoint and layer ids are assigned and
+  //     the connection pairs are numbered 1..N in the order their first
+  //     endpoint appears (EnsureIds). A deck with a connection that is not a
+  //     pair keeps its ids: PerformChecks reports the connection;
+  //   * the KPI endpoint references are resolved to endpoint ids;
+  //   * a user variable whose formula is a plain number becomes that value;
+  //   * ApplyDeckFixUps, with the entries it adds or removes in the report;
+  //   * every expression is evaluated. One that fails keeps its last value (the
+  //     version 2 reader has refused it before this).
+  // A fix-up that only one format needs belongs in its reader; any other
+  // belongs here.
+  void FinishLoad(UserData& data, DeckLoadReport& report);
 
 }  // namespace adsim::deck_v2

@@ -204,8 +204,9 @@ struct Case {
 
   // A case from a deck file. Throws std::runtime_error when it cannot be read.
   static Case FromFile(const std::string& path, std::vector<DatasetRef> datasets = {});
-  // A case from a deck in memory (serialised now; later edits to `data` do
-  // not reach the case). Saving bumps data.info.sim_version, as every save does.
+  // A case from a deck in memory (saved now, in deck file format version 2;
+  // later edits to `data` do not reach the case). The save does not modify
+  // `data`.
   static Case FromData(UserData& data, std::vector<DatasetRef> datasets = {});
 };
 

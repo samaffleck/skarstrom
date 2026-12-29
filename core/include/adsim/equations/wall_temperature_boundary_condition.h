@@ -41,6 +41,8 @@ namespace adsim {
 
 	private:
 		friend class cereal::access;
+		// Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+		// deck field goes to the parameter registry and the version 2 layout, not here.
 		template <class Archive>
 		void serialize(Archive& ar, std::uint32_t const version) {}
 	};
@@ -55,6 +57,8 @@ namespace adsim {
 
 	private:
 		friend class cereal::access;
+		// Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+		// deck field goes to the parameter registry and the version 2 layout, not here.
 		template <class Archive>
 		void serialize(Archive& ar, std::uint32_t const version) {
 			ar(
@@ -71,6 +75,8 @@ namespace adsim {
 
 	private:
 		friend class cereal::access;
+		// Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+		// deck field goes to the parameter registry and the version 2 layout, not here.
 		template <class Archive>
 		void serialize(Archive& ar, std::uint32_t const version) {
 			ar(cereal::virtual_base_class<IWallTemperatureBoundaryCondition>(this));

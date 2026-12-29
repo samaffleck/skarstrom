@@ -19,6 +19,7 @@
 #include "adsim/objects/deck_builder.h"
 #include "adsim/simulation.h"
 #include "adsim/solver/kpis.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -228,7 +229,7 @@ TEST(DeckBuilder, BlakeKozenyMomentumBuildsSetsAndRoundTrips) {
   EXPECT_NE(ThrowMessage([&] { b.sim.SetParameterText("layer[13X].momentum_model", "darcy"); }).find("blake_kozeny"),
             std::string::npos);
 
-  const std::string json = b.sim.ToJson();
+  const std::string json = adsim::test::V1DeckText(b.sim.Data(), "simulation");
   EXPECT_NE(json.find("\"Momentum_Model\": 2"), std::string::npos);
   Simulation back;
   back.LoadJson(json);

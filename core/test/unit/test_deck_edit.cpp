@@ -20,6 +20,7 @@
 #include "adsim/objects/deck_edit.h"
 #include "adsim/objects/deck_io.h"
 #include "adsim/objects/user_data.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -48,9 +49,8 @@ TEST(DeckIo, LoadsBothRootShapes) {
   ASSERT_FALSE(a.fluid.components_.empty());
   ASSERT_FALSE(a.cycle.step_list_.empty());
 
-  // String-saved decks use the "simulation" root.
-  std::string text;
-  SaveToString(a, text);
+  // Version 1 string saves of earlier engines use the "simulation" root.
+  const std::string text = adsim::test::V1DeckText(a, "simulation");
   ASSERT_NE(text.find("\"simulation\""), std::string::npos);
   UserData b;
   LoadDeckFlexible(b, text);
@@ -149,7 +149,6 @@ namespace adsim {
 namespace {
 
 std::string SavedWithFixedVersion(UserData& data) {
-  data.info.sim_version = 0;  // SaveToString increments it
   std::string out;
   SaveToString(data, out);
   return out;
@@ -209,7 +208,7 @@ TEST(DeckEdit, CascadesLeaveNothingForInitialise) {
 
 namespace {
 
-// The deck as cereal writes it, without SaveToString's save-counter bump.
+// The deck as cereal writes it (a version 1 archive): every member.
 std::string Snapshot(UserData& data) {
   std::ostringstream out;
   {

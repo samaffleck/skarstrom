@@ -19,6 +19,7 @@
 #include "adsim/solver/cycle.h"
 #include "adsim/boundary_conditions/boundary_conditions.h"
 #include "adsim/boundary_conditions/boundary_stream.h"
+#include "../fixtures/atomic_write.h"
 
 // GTest includes
 #include <gtest/gtest.h>
@@ -53,7 +54,7 @@ namespace {
     return json;
   }
 
-  // Serialises without SaveToJson's sim_version bump, for before/after equality.
+  // The deck as a version 1 archive (every member), for before/after equality.
   std::string Snapshot(UserData& data) {
     std::ostringstream oss;
     {
@@ -144,7 +145,7 @@ namespace {
     UserData other;
     LoadFromJson(other, (kExamples / "Perez2019_D1.json").string());
     std::string good;
-    SaveToString(other, good);
+    good = adsim::test::V1DeckText(other, "simulation");
 
     UserData data;
     LoadFromJson(data, (kExamples / "Perez2019_A.json").string());
