@@ -348,7 +348,8 @@ Table 1 gives one constant heat capacity, 840 J/(kg K), for the CO₂/He gas and
 
 ### Grid and advection scheme (2026-11-04)
 
-The decks keep their 60 cells and now run WENO, the engine's default, instead
+The decks keep their 60 cells and now run WENO, the engine's default then (`weno_scaled`
+since 0.27), instead
 of first-order upwind. A grid study (10-160 cells, Richardson extrapolation;
 [Numerics](../../../../docs/numerics.md#advection-schemes)) found the CO2
 half-feed time within 0.5 % of its grid limit on about 23 WENO (40 upwind)

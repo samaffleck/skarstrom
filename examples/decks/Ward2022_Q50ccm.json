@@ -1050,16 +1050,16 @@
                                 "Cycle_Endpoint_Summary": {
                                     "cereal_class_version": 1,
                                     "Is_Valid": true,
-                                    "Total_Moles": 0.011277769072465114,
-                                    "Average_Temperature": 294.6699892066797,
+                                    "Total_Moles": 0.011277720537766823,
+                                    "Average_Temperature": 294.6726342625877,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.8660950107869833
+                                            "value": 0.8660953791560232
                                         },
                                         {
                                             "key": "Helium",
-                                            "value": 0.13390498921301664
+                                            "value": 0.1339046208439767
                                         }
                                     ],
                                     "Source_Cycle_Index": 0
@@ -1134,8 +1134,8 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 0.10262184265583517,
-                                                        "Average_Temperature": 292.99999999999997,
+                                                        "Total_Moles": 0.10262184263909552,
+                                                        "Average_Temperature": 293.0000000000006,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "CarbonDioxide",

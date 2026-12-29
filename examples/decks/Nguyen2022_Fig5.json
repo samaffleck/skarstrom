@@ -1240,20 +1240,20 @@
                                 "Cycle_Endpoint_Summary": {
                                     "cereal_class_version": 1,
                                     "Is_Valid": true,
-                                    "Total_Moles": 0.74352639106937,
-                                    "Average_Temperature": 295.94413834274476,
+                                    "Total_Moles": 0.7435265637142083,
+                                    "Average_Temperature": 295.9440406076697,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.10925643939180091
+                                            "value": 0.1092564722014978
                                         },
                                         {
                                             "key": "Helium",
-                                            "value": 0.0010443781158845959
+                                            "value": 0.0010443473717871599
                                         },
                                         {
                                             "key": "Nitrogen",
-                                            "value": 0.8896991824923144
+                                            "value": 0.889699180426715
                                         }
                                     ],
                                     "Source_Cycle_Index": 0
@@ -1336,12 +1336,12 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 0.7818869188812309,
-                                                        "Average_Temperature": 293.45,
+                                                        "Total_Moles": 0.7818869188803518,
+                                                        "Average_Temperature": 293.44999999999978,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "CarbonDioxide",
-                                                                "value": 0.15000000000000009
+                                                                "value": 0.14999999999999995
                                                             },
                                                             {
                                                                 "key": "Helium",
@@ -1349,7 +1349,7 @@
                                                             },
                                                             {
                                                                 "key": "Nitrogen",
-                                                                "value": 0.85
+                                                                "value": 0.8500000000000001
                                                             }
                                                         ],
                                                         "Source_Cycle_Index": 0

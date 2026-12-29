@@ -88,7 +88,7 @@ audit, its source is the main text, and the main text was not read here.
 | Temperature 293 K (feed, ambient, initial bed and wall) | `endpoint[N].temperature`, `bed.ambient_temperature`, `initial.*` | **assumption** | the SI prints none; the thermocouples of SI Figs. S1–S9 (a, b) read near 20 °C between cycles. Nguyen 2025 (same rig) prints 22 °C. Attribution run (5): ≤ 0.2 pp purity, ≤ 1.0 pp recovery |
 | Step times; blowdown t = ln(P_H/P_I) / 0.153 s (4-step); LPP cycle 50 / feed − 50 / 60 / 40 / 50 s | `step[N].time` | Table 1 (α_BD = 0.153 s⁻¹) and Table 2 | existing values, not re-checked. **SI Figs. S1–S9 (c) disagree** (see "Pressure history") |
 | Blowdown and evacuation profiles: exponential to P_I and P_L, factor 100 | `endpoint[N].pressure_exponential_*` | deck choice | the paper fits α_BD and α_EVAC (Table 1); its form is not in the SI. Attribution run (3) |
-| Grid: 80 cells, WENO; feed-loaded start | `layer[1].cells`, settings | deck choices | README "Grid and advection scheme" below |
+| Grid: 80 cells, `weno_scaled`; feed-loaded start | `layer[1].cells`, settings | deck choices | README "Grid and advection scheme" below |
 
 ## Model-form audit (protocol step 3)
 
@@ -386,7 +386,8 @@ cells, Richardson extrapolation; [Numerics](../../../../docs/numerics.md#advecti
 put the CO2 recovery 0.2 (I), 0.3 (V) and 0.35 pp (VI) below its grid limit
 there; 0.1 pp needs 170-340 upwind cells but 40-76 WENO cells (I 68, V 76,
 VI 40; II-IV lie between I and V, VII-X share VI's column). The decks now run
-WENO, the engine's default, on 80 cells.
+WENO, the engine's default then (`weno_scaled`
+since 0.27), on 80 cells.
 
 The decks also start from a feed-loaded bed (owner's decision, 2026-11-04):
 the feed gas (15 % CO2) with the loadings in equilibrium with it, instead of a

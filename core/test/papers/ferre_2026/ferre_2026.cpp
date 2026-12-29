@@ -86,7 +86,7 @@ namespace adsim {
       // Bed geometry / packing (Table 2). rho_b = rho_ads * (1 - eb).
       const double L = 1.0, r_in = 0.1445, r_out = 0.162, eb = 0.37;
       layer.domain_.length     = L;
-      layer.domain_.n_cells    = 120;  // grid-converged with the default WENO scheme (README.md "Grid")
+      layer.domain_.n_cells    = 120;  // grid-converged with WENO (README.md "Grid")
       layer.eb_                = eb;
       layer.particle_diameter_ = 2.0 * 7.5e-4;
       layer.composition_[ads_id] = 1.0;

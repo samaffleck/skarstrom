@@ -138,7 +138,7 @@ levels are written in that order.
 | Energy balance | gas, particle and heat of adsorption, wall exchange; the balance is written per void volume, divided by ε (Table 1) | the engine's LTE balance. **Open**: whether the paper's k_z and h_w are per void or per bed volume (a factor ε = 0.37) |
 | Adsorbed-phase heat capacity | not stated (U_s is "particle internal energy") | the engine default (adsorbed C_p = gas C_p0 at 25 °C). **Assumption**, checked in Step 6 |
 | Gas heat capacity | from the PR EoS (gPROMS property package, not stated) | ideal-gas C_p0 (5/2 R for Kr and Xe) |
-| Numerics | centred differences, 100 nodes, tolerances 10⁻⁶ | finite volumes, WENO, IDA |
+| Numerics | centred differences, 100 nodes, tolerances 10⁻⁶ | finite volumes, `weno_scaled`, IDA |
 
 ## Step 4: data
 

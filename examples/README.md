@@ -65,7 +65,7 @@ configuration).
 Runtimes: wall-clock time of a full run of each script (all cases, to cyclic
 steady state where the deck checks it) on one core of a shared 4-core Linux
 machine, so treat them as approximate. They are the times of the decks'
-grid-converged WENO settings and feed-loaded starts (2026-11-05, from the
+grid-converged settings and feed-loaded starts (2026-11-05, from the
 paper tests, which run the same cases); a quick look can lower `cells` or
 pass `--cycles`. Every script completed. `python/tests/test_examples.py`
 imports all scripts and runs each with fast options (`pytest python/tests`).

@@ -59,7 +59,7 @@ namespace adsim {
       _13X.domain_.length = length;
       _13X.particle_diameter_ = 2 * 7.5e-4;
       _13X.eb_ = eb;
-      _13X.domain_.n_cells = 80;  // grid-converged with the default WENO scheme (README.md "Grid")
+      _13X.domain_.n_cells = 80;  // grid-converged with WENO (README.md "Grid")
       // SI Eq. S5 is the Blake-Kozeny law (constant 150); the deck keeps Darcy /
       // Kozeny-Carman (180): the paper calls the pressure drop negligible and
       // the difference is 0.3 pp of recovery (README). ConfigD1_ConnectedBC

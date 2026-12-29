@@ -979,12 +979,12 @@
                                                     "Cycle_Endpoint_Summary": {
                                                         "cereal_class_version": 1,
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 0.16708853675830125,
-                                                        "Average_Temperature": 297.99999999999985,
+                                                        "Total_Moles": 0.16708647816092893,
+                                                        "Average_Temperature": 297.9999999999998,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "Helium",
-                                                                "value": 0.10000000000000008
+                                                                "value": 0.09999999999999995
                                                             },
                                                             {
                                                                 "key": "Nitrogen",
@@ -1209,16 +1209,16 @@
                                 },
                                 "Cycle_Endpoint_Summary": {
                                     "Is_Valid": true,
-                                    "Total_Moles": 0.013176670258755522,
-                                    "Average_Temperature": 299.03638943442476,
+                                    "Total_Moles": 0.013176880021901948,
+                                    "Average_Temperature": 299.0362672451235,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "Helium",
-                                            "value": 0.9995353586391864
+                                            "value": 0.9995537014848805
                                         },
                                         {
                                             "key": "Nitrogen",
-                                            "value": 0.0004646413608135955
+                                            "value": 0.00044629851511934977
                                         }
                                     ],
                                     "Source_Cycle_Index": 59
@@ -1290,16 +1290,16 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 0.041499016503487359,
-                                                        "Average_Temperature": 297.9999999999999,
+                                                        "Total_Moles": 0.04149901648786021,
+                                                        "Average_Temperature": 298.0000000000002,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "Helium",
-                                                                "value": 0.10000000000000005
+                                                                "value": 0.10000000000000002
                                                             },
                                                             {
                                                                 "key": "Nitrogen",
-                                                                "value": 0.8999999999999999
+                                                                "value": 0.9
                                                             }
                                                         ],
                                                         "Source_Cycle_Index": 59
@@ -1484,16 +1484,16 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 0.037963305738371626,
-                                                        "Average_Temperature": 298.7013620719618,
+                                                        "Total_Moles": 0.03795920788865236,
+                                                        "Average_Temperature": 298.7008210481686,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "Helium",
-                                                                "value": 0.999188736101404
+                                                                "value": 0.9992196235141503
                                                             },
                                                             {
                                                                 "key": "Nitrogen",
-                                                                "value": 0.0008112638985959728
+                                                                "value": 0.0007803764858497575
                                                             }
                                                         ],
                                                         "Source_Cycle_Index": 59
@@ -1740,16 +1740,16 @@
                                 },
                                 "Cycle_Endpoint_Summary": {
                                     "Is_Valid": true,
-                                    "Total_Moles": -0.19540641004504148,
-                                    "Average_Temperature": 286.52615147988777,
+                                    "Total_Moles": -0.19540356056742545,
+                                    "Average_Temperature": 286.52464856859288,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "Helium",
-                                            "value": 0.03934363223343008
+                                            "value": 0.03933991126018236
                                         },
                                         {
                                             "key": "Nitrogen",
-                                            "value": 0.9606563677665699
+                                            "value": 0.9606600887398177
                                         }
                                     ],
                                     "Source_Cycle_Index": 59
@@ -1860,16 +1860,16 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": -0.03796671081660196,
-                                                        "Average_Temperature": 298.7013585838182,
+                                                        "Total_Moles": -0.037962112066816409,
+                                                        "Average_Temperature": 298.7008216991136,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "Helium",
-                                                                "value": 0.9991837248205131
+                                                                "value": 0.9992147865909725
                                                             },
                                                             {
                                                                 "key": "Nitrogen",
-                                                                "value": 0.0008162751794867916
+                                                                "value": 0.0007852134090275383
                                                             }
                                                         ],
                                                         "Source_Cycle_Index": 59
