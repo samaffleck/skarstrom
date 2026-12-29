@@ -1116,7 +1116,8 @@ namespace adsim {
                         });
   }
 
-  void UpdateSolidTemperature(RunContext& context) {
+  template <class Areas>
+  static void UpdateSolidTemperatureWith(RunContext& context, const Areas& areas) {
     UserData* udata = &context.Data();
     auto& state = context.Eq();
     const auto& bed = udata->bed;
@@ -1237,7 +1238,7 @@ namespace adsim {
       // Solid share of the bed-to-wall exchange (1 - eb packed, all of it in a
       // structured layer); the gas carries the rest in UpdateFluidTemperature,
       // and the wall absorbs the sum.
-      double Hi = state.domain_vectors.WithWallFactor(4 * hi[i] * dV[i] / di[i], i);
+      double Hi = areas.Wall(i, 4 * hi[i] * dV[i] / di[i]);
       double Hw = (1.0 - wall_gas_share[i]) * Hi * (Ts[i] - Tw[i]);
 
       res_Ts[i] =
@@ -1264,6 +1265,11 @@ namespace adsim {
     // first_bed = 1 and last_bed = N-2 so this matches the legacy behaviour.
     res_Ts[0] = Ts[0] - Ts[first_bed];
     res_Ts[N - 1] = Ts[N - 1] - Ts[last_bed];
+  }
+
+  void UpdateSolidTemperature(RunContext& context) {
+    WithCellAreas(context.Eq().domain_vectors,
+                  [&](const auto& areas) { UpdateSolidTemperatureWith(context, areas); });
   }
 
   void UpdateParticleHeatTransferCoefficient(RunContext& context) {
