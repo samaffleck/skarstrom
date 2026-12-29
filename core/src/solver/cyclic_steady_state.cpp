@@ -1213,15 +1213,24 @@ namespace adsim {
     options.max_map_evaluations = newton_max_cycles_;
     options.nonnegative = true;
 
-    const FixedPointNewtonResult result = SolveFixedPointNewtonKrylov(
-        [&evaluator](const std::vector<double>& x, std::vector<double>& gx) { return evaluator.Evaluate(x, gx); },
-        x_end, layout.weights,
-        [&layout](const std::vector<double>& f) { return FieldMaxRms(layout, f); },
-        [&layout](std::vector<double>& x) { ProjectNewtonIterate(layout, x); },
-        options);
+    const auto norm = [&layout](const std::vector<double>& f) { return FieldMaxRms(layout, f); };
+    const auto project = [&layout](std::vector<double>& x) { ProjectNewtonIterate(layout, x); };
+    const bool assembled = newton_jacobian_ == NewtonJacobian::Assembled && evaluator.BeginJacobian();
+    const FixedPointNewtonResult result =
+        assembled ? SolveFixedPointNewtonDirect(
+                        [&evaluator](const std::vector<double>& x, std::vector<double>& gx, Eigen::MatrixXd* j) {
+                          return j ? evaluator.EvaluateWithJacobian(x, gx, *j) : evaluator.Evaluate(x, gx);
+                        },
+                        x_end, layout.weights, norm, project, options)
+                  : SolveFixedPointNewtonKrylov(
+                        [&evaluator](const std::vector<double>& x, std::vector<double>& gx) {
+                          return evaluator.Evaluate(x, gx);
+                        },
+                        x_end, layout.weights, norm, project, options);
 
     record.newton_iterations = result.newton_iterations;
     record.cycles = result.map_evaluations;
+    record.jacobians = result.jacobian_evaluations;
     record.residuals = result.residual_history;
     record.krylov_vectors = result.krylov_vectors;
     record.floquet_multiplier = result.dominant_multiplier;
@@ -1246,7 +1255,10 @@ namespace adsim {
 
     std::string summary = "Newton-Krylov: |F| " + FormatNumber(result.initial_residual) + " -> "
                         + FormatNumber(result.residual) + " in " + std::to_string(result.newton_iterations)
-                        + " Newton step(s) (Krylov vectors " + FormatList(result.krylov_vectors) + "), "
+                        + " Newton step(s) ("
+                        + (assembled ? std::to_string(result.jacobian_evaluations) + " assembled Jacobian(s)"
+                                     : "Krylov vectors " + FormatList(result.krylov_vectors))
+                        + "), "
                         + std::to_string(result.map_evaluations) + " extra cycles at reltol "
                         + FormatNumber(eval_reltol, 2);
     if (std::isfinite(result.dominant_multiplier))

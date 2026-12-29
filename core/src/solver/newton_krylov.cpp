@@ -271,4 +271,130 @@ namespace adsim {
     return result;
   }
 
+  FixedPointNewtonResult SolveFixedPointNewtonDirect(
+      const std::function<bool(const std::vector<double>&, std::vector<double>&, Eigen::MatrixXd*)>& map,
+      const std::vector<double>& x0, const std::vector<double>& weights,
+      const std::function<double(const std::vector<double>&)>& norm,
+      const std::function<void(std::vector<double>&)>& project, const FixedPointNewtonOptions& options) {
+    FixedPointNewtonResult result;
+    const size_t n = x0.size();
+    const Eigen::Index m = static_cast<Eigen::Index>(n);
+    result.x = x0;
+    if (n == 0 || weights.size() != n) {
+      result.outcome = "no unknowns";
+      return result;
+    }
+    const Eigen::Map<const Eigen::VectorXd> w(weights.data(), m);
+    auto budget = [&]() {
+      return options.max_map_evaluations > 0 ? options.max_map_evaluations - result.map_evaluations
+                                             : std::numeric_limits<int>::max();
+    };
+    auto scaled_residual = [&](const std::vector<double>& xv, const std::vector<double>& gv) -> Eigen::VectorXd {
+      return w.cwiseProduct(Eigen::Map<const Eigen::VectorXd>(gv.data(), m)
+                            - Eigen::Map<const Eigen::VectorXd>(xv.data(), m));
+    };
+    auto norm_of = [&](const Eigen::VectorXd& v) { return norm(std::vector<double>(v.data(), v.data() + v.size())); };
+
+    // I - J in the scaled unknowns u = w x, inverted; Broyden's updates act on
+    // the inverse.
+    Eigen::MatrixXd jacobian, inverse;
+    bool fresh = false;
+    auto evaluate_jacobian = [&](const std::vector<double>& at, std::vector<double>& g) {
+      ++result.map_evaluations;
+      ++result.jacobian_evaluations;
+      if (!map(at, g, &jacobian) || g.size() != n || jacobian.rows() != m || !jacobian.allFinite()) return false;
+      Eigen::MatrixXd a = -(w.asDiagonal() * jacobian * w.cwiseInverse().asDiagonal());
+      a.diagonal().array() += 1.0;
+      inverse = a.partialPivLu().inverse();
+      fresh = true;
+      return inverse.allFinite();
+    };
+
+    std::vector<double> x = x0, gx;
+    if (!evaluate_jacobian(x, gx)) {
+      result.outcome = "the cycle with the Jacobian from the start state failed";
+      return result;
+    }
+    Eigen::VectorXd f = scaled_residual(x, gx);
+    double r = norm_of(f);
+    result.initial_residual = result.residual = r;
+    result.residual_history.push_back(r);
+    result.gx = gx;
+
+    bool stopped = false;
+    bool renew = false;  // the last step's J did too little
+    for (int k = 0; k < options.max_newton_iterations && r > options.tolerance; ++k) {
+      if (budget() < (renew ? 2 : 1)) {
+        result.outcome = "cycle limit";
+        stopped = true;
+        break;
+      }
+      if (renew && !fresh && !evaluate_jacobian(x, gx)) {
+        result.outcome = "a cycle with the Jacobian failed";
+        stopped = true;
+        break;
+      }
+      renew = false;
+
+      bool accepted = false;
+      std::vector<double> xn(n), gn;
+      Eigen::VectorXd fn;
+      double rn = 0.0;
+      while (true) {
+        const Eigen::VectorXd du = inverse * f;
+        std::vector<double> d(n);
+        for (size_t i = 0; i < n; ++i) d[i] = du[static_cast<Eigen::Index>(i)] / weights[i];
+        double alpha = options.nonnegative ? GloverDamping(x, d, &weights, options.tolerance) : 1.0;
+        const int trials = fresh ? 1 + kDirectHalvings : 1;
+        for (int trial = 0; trial < trials && !accepted && budget() > 0; ++trial, alpha *= 0.5) {
+          for (size_t i = 0; i < n; ++i) xn[i] = x[i] + alpha * d[i];
+          if (project) project(xn);
+          ++result.map_evaluations;
+          if (!map(xn, gn, nullptr) || gn.size() != n) continue;
+          fn = scaled_residual(xn, gn);
+          rn = norm_of(fn);
+          if (rn < r) {
+            accepted = true;
+            result.damping.push_back(alpha);
+          }
+        }
+        if (accepted || fresh || budget() < 2) break;
+        if (!evaluate_jacobian(x, gx)) break;  // an old J: try again with a new one
+      }
+      if (!accepted) {
+        result.outcome = budget() > 0 ? "the Newton step did not reduce the residual" : "cycle limit";
+        stopped = true;
+        break;
+      }
+
+      // Broyden (good) update of the inverse of A = I - J, for F = G - x:
+      // A s = -y with s = u_new - u, y = F_new - F.
+      const Eigen::VectorXd s = w.cwiseProduct(Eigen::Map<const Eigen::VectorXd>(xn.data(), m)
+                                               - Eigen::Map<const Eigen::VectorXd>(x.data(), m));
+      const Eigen::VectorXd by = inverse * (f - fn);
+      const double denominator = s.dot(by);
+      if (std::abs(denominator) > 1e-8 * s.squaredNorm()) {
+        const Eigen::RowVectorXd sb = s.transpose() * inverse;
+        inverse += ((s - by) / denominator) * sb;
+      }
+      fresh = false;
+      renew = rn > kDirectReuseRatio * r;
+      x = xn;
+      gx = gn;
+      f = fn;
+      r = rn;
+      result.residual_history.push_back(r);
+      ++result.newton_iterations;
+      result.residual = r;
+      result.x = x;
+      result.gx = gx;
+    }
+    if (jacobian.size() > 0) result.dominant_multiplier = jacobian.eigenvalues().cwiseAbs().maxCoeff();
+
+    result.converged = result.residual <= options.tolerance;
+    if (result.converged) result.outcome = "converged";
+    else if (!stopped) result.outcome = "iteration limit";
+    return result;
+  }
+
 }  // namespace adsim

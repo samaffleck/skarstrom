@@ -121,6 +121,7 @@ namespace adsim {
     std::vector<int> krylov_vectors;       // per Newton step
     std::vector<double> damping;           // alpha of each accepted step
     int map_evaluations = 0;               // evaluations of G (cycle equivalents)
+    int jacobian_evaluations = 0;          // of those, with the Jacobian (the direct solver)
     int newton_iterations = 0;             // accepted steps
     // From the last GMRES solve (DominantMultiplierFromHessenberg).
     double dominant_multiplier = std::numeric_limits<double>::quiet_NaN();
@@ -141,5 +142,23 @@ namespace adsim {
       const std::function<double(const std::vector<double>&)>& norm,
       const std::function<void(std::vector<double>&)>& project,
       const FixedPointNewtonOptions& options, const std::vector<double>* g0 = nullptr);
+
+  // The same fixed point by Newton steps with the whole Jacobian J = dG/dx:
+  // each step solves (I - J) d = G(x) - x by an LU factorisation. `map` gives
+  // G(x), and J when its last argument is not null; the caller pays for that
+  // (cycle_jacobian.h: several plain cycles), so a J is kept as long as the
+  // steps it gives reduce |F| to kDirectReuseRatio or less, with Broyden's
+  // update after each step. Otherwise the next step takes a new one. A step that
+  // does not reduce |F| is taken again with a new J when the one it used was
+  // old, else halved up to kDirectHalvings times. Damping, projection, norm
+  // and the evaluation cap are those of SolveFixedPointNewtonKrylov;
+  // krylov_vectors stays empty.
+  inline constexpr double kDirectReuseRatio = 0.3;
+  inline constexpr int kDirectHalvings = 4;
+  FixedPointNewtonResult SolveFixedPointNewtonDirect(
+      const std::function<bool(const std::vector<double>&, std::vector<double>&, Eigen::MatrixXd*)>& map,
+      const std::vector<double>& x0, const std::vector<double>& weights,
+      const std::function<double(const std::vector<double>&)>& norm,
+      const std::function<void(std::vector<double>&)>& project, const FixedPointNewtonOptions& options);
 
 }  // namespace adsim

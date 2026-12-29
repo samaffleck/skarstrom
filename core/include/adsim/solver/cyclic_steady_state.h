@@ -14,6 +14,8 @@
 #include <vector>
 #include <string>
 
+#include <Eigen/Dense>
+
 // Cereal includes
 #include <cereal/types/unordered_map.hpp>
 #include <cereal/types/vector.hpp>
@@ -514,6 +516,16 @@ namespace adsim {
   //    10 settings.reltol, the live cycles' noise, when that is larger).
   //  * Without an evaluator (an engine-level CoupledSolver run, not one
   //    started through Simulation) it behaves as Anderson.
+  //  * With newton_jacobian_ = Assembled (a prototype, C++ only), a solve takes
+  //    the cycle map's whole Jacobian from one cycle (cycle_jacobian.h) in
+  //    place of the Krylov vectors, and factorises I - J
+  //    (SolveFixedPointNewtonDirect in newton_krylov.h). A deck outside the
+  //    scope of cycle_jacobian.h uses the finite differences.
+  enum class NewtonJacobian {
+    FiniteDifference,  // GMRES, one cycle for each product J v
+    Assembled          // the whole J, integrated along one cycle
+  };
+
   struct AccelerationNote {
     std::string skipped;  // set when a full three-cycle window is rejected: the reason
     std::string fit;      // set for every full window: the fitted coefficient and rates
@@ -541,6 +553,14 @@ namespace adsim {
     // to x, and the unknowns at its end. false when the cycle fails or a stop
     // was requested.
     virtual bool Evaluate(const std::vector<double>& x, std::vector<double>& gx) = 0;
+    // Prepares Evaluate and EvaluateWithJacobian for a solve with the whole
+    // Jacobian (after Begin). false when the evaluator or the deck has none;
+    // Evaluate then stays as it was.
+    virtual bool BeginJacobian() { return false; }
+    // As Evaluate, and J = dG/dx at x. Only after BeginJacobian returned true.
+    virtual bool EvaluateWithJacobian(const std::vector<double>&, std::vector<double>&, Eigen::MatrixXd&) {
+      return false;
+    }
     // The integrator's relative tolerance (settings.reltol of the run).
     virtual double RelativeTolerance() const = 0;
     // The relative tolerance of the evaluations that follow (<= 0: the
@@ -555,6 +575,7 @@ namespace adsim {
     int cycle = 0;                       // the cycle after which it ran (0-based)
     int newton_iterations = 0;           // accepted Newton steps
     int cycles = 0;                      // scratch cycles run (cycle equivalents)
+    int jacobians = 0;                   // of those, cycles that also gave the assembled Jacobian
     std::vector<double> residuals;       // |F| at each accepted iterate, the start first
     std::vector<int> krylov_vectors;     // per Newton step
     double floquet_multiplier = std::numeric_limits<double>::quiet_NaN();
@@ -590,6 +611,9 @@ namespace adsim {
     // Krylov vectors and the line search together (0: no limit). Not
     // serialised.
     int newton_max_cycles_ = kNewtonMaxCyclesPerSolve;
+    // Newton-Krylov: where a solve takes the cycle map's Jacobian from. Not
+    // serialised (a prototype).
+    NewtonJacobian newton_jacobian_ = NewtonJacobian::FiniteDifference;
 
     // Largest jump, in multiples of the last natural cycle-to-cycle step.
     static constexpr double kMaxStepMultiple = 20.0;
