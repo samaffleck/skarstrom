@@ -74,7 +74,7 @@ The deck ran first-order upwind advection on 30 cells. A grid study (10-160
 cells, Richardson extrapolation; [Numerics](../../../../docs/numerics.md#advection-schemes))
 put its CO2 recovery 0.9 pp below the grid limit there; 0.1 pp needs about
 360 upwind or 94 WENO cells. The deck now runs WENO, the engine's default then (`weno_scaled`
-since 0.27), on
+since 0.28), on
 100 cells (CSS after 155 cycles).
 
 Before: upwind, 30 cells; after: WENO, 100 cells, both at CSS (bold: changed

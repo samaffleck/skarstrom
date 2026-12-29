@@ -57,7 +57,7 @@ showed that the PSA deck's small net O2 recovery is very grid-sensitive: on
 30 upwind cells it was 4.5 % against a grid limit of about 7.5 %, and 0.1 pp
 needs about 550 upwind or 400 WENO cells (purity: 115 WENO cells). The PVSA
 recovery needs 86 WENO cells. The decks now run WENO, the engine's default then (`weno_scaled`
-since 0.27),
+since 0.28),
 on 160 (PSA) and 100 (PVSA) cells; the PSA recovery still carries about 0.3 pp
 of grid error there, accepted against the cost of 400 cells.
 

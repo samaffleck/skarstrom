@@ -246,7 +246,7 @@ What the attribution says:
 History: this study compared the decks of the time with the curves then in `core/data/nguyen_2022/Fig{4,5}/`, which are the paper's model lines (now `paper_model/`), not measurements, and its case names are the old ones. The grid result holds: 30 cells are converged.
 
 The decks keep their 30 cells and now run WENO, the engine's default then (`weno_scaled`
-since 0.27), instead
+since 0.28), instead
 of first-order upwind. A grid study (10-160 cells, Richardson extrapolation;
 [Numerics](../../../../docs/numerics.md#advection-schemes)) found the CO2
 half-feed time within 0.5 % of its grid limit on 10 (Fig. 4) and 21 (Fig. 5)

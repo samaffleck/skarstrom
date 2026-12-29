@@ -153,4 +153,4 @@ Every save writes deck file format version 2 (`adsim::SaveDeck`): a JSON documen
 - **A new parameter goes to the parameter registry only.** The version 2 writer places each registry entry by its path, so the new value is saved and read with no other change. A new kind goes to the kind descriptors and the deck builder.
 - **Do not add a field to a cereal `serialize` or `load` function.** These functions read version 1 decks (import only). Their `cereal_class_version` values and migrations are frozen, so that each version 1 deck continues to load.
 - **A change of the version 2 layout, or of the default of a value that a file can leave out,** increases `kDeckFormatVersion` and adds a migration (`adsim::DeckMigrations`).
-- An older engine possibly cannot load a deck from a newer engine. An engine before 0.24 cannot load a version 2 deck, and an engine before 0.27 cannot load a version 3 deck.
+- An older engine possibly cannot load a deck from a newer engine. An engine before 0.24 cannot load a version 2 deck, and an engine before 0.28 cannot load a version 3 deck.

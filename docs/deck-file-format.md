@@ -4,7 +4,7 @@
     Every save writes the plain JSON layout below. Version 1 is import only: the engine reads it
     and writes it no more.
 
-!!! note "Changed in 0.27"
+!!! note "Changed in 0.28"
     Every save writes version 3. It has the layout of version 2. Only the default of a left-out
     `settings.advection_scheme` differs: `weno_scaled` in version 3, `weno` in version 2.
 
@@ -17,8 +17,8 @@ cost, emission, lifetime and sensitivity sections.
 
 | Version | Written by | Read by |
 |---|---|---|
-| 3 | every save of 0.27 and later (below) | 0.27 and later |
-| 2 | every save of 0.25 and 0.26 | 0.24 and later (from 0.27 through a [migration](#format-versions-and-migrations)) |
+| 3 | every save of 0.28 and later (below) | 0.28 and later |
+| 2 | every save of 0.25 to 0.27 | 0.24 and later (from 0.28 through a [migration](#format-versions-and-migrations)) |
 | 1 | engines before 0.25 | every engine (import only from 0.25) |
 
 ## Saving a deck
@@ -52,7 +52,7 @@ Every save writes the current version, 3 (`adsim::SaveDeck`):
   that a person wrote can come back in another form: keys in the writer's order, plain numbers in
   their shortest form, values that the load added (`ApplyDeckFixUps`, below).
 - An older engine cannot read a file of a newer version: an engine before 0.24 refuses version 2, and
-  an engine before 0.27 refuses version 3.
+  an engine before 0.28 refuses version 3.
 
 ## Version 1: the cereal archive (import only)
 
@@ -314,7 +314,7 @@ at fault, and the message starts with `deck file <pointer>:`.
 
     | From | To | Change of the document |
     |---|---|---|
-    | 2 | 3 | *New in 0.27.* A left-out `settings.advection_scheme` becomes `weno`, the default of version 2, with a note in the report. A stored scheme does not change. |
+    | 2 | 3 | *New in 0.28.* A left-out `settings.advection_scheme` becomes `weno`, the default of version 2, with a note in the report. A stored scheme does not change. |
 
 - `LoadDeck` applies the migrations in order, then reads the result with the reader of the current
   version. Only the current reader exists.

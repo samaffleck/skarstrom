@@ -162,6 +162,9 @@ def _with_wall_film(sim: sk.Simulation) -> sk.Simulation:
         "vapour that passes its saturation pressure at the cold wall in the cooling step, releases its latent "
         "heat into the wall, and evaporates again as the wall warms.")
     sim.condensation.wall_film.enabled["Water"] = True
+    # With a wall film on this coarse grid, "weno_scaled" (the default) does not settle to cyclic steady state
+    # (https://github.com/samaffleck/skarstrom/issues/576).
+    sim.settings.advection_scheme = "weno"
     return sim
 
 

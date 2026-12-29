@@ -70,7 +70,7 @@ CO₂/N₂ separation reported by Perez et al. (2019).
 | Feed | 15 % CO₂ / 85 % N₂, 298 K, interstitial velocity of Table 3 × ε | Sect. 2, Table 3 | the deck converts v_feed (Table 3, interstitial) to superficial with ε = 0.41 |
 | Dead volume | none | Sect. 2: about 5 % of the column volume (12 cm³ of 240 cm³ measured for the DCB rig) | |
 | CSS | component balance to 0.5 % and end-of-cycle state change ≤ 2×10⁻⁵, on 3 consecutive cycles | Sect. 3: < 1 % for each species over 5 consecutive cycles, 80–150 cycles | |
-| Cells | 80, `weno_scaled` advection (WENO before 0.27, 30 upwind cells before 2026-11-04) | not printed | grid-converged: recovery within 0.1 pp of its grid limit |
+| Cells | 80, `weno_scaled` advection (WENO before 0.28, 30 upwind cells before 2026-11-04) | not printed | grid-converged: recovery within 0.1 pp of its grid limit |
 
 Bold entries differ from the paper's model. Optimisation set-up (Sect. 5.2, for
 WP11): decision variables t_ads 20–200 s, P_int 3–50 kPa, P_low 3–10 kPa,
@@ -291,7 +291,7 @@ grids; [Numerics](../../../../docs/numerics.md#advection-schemes)) showed that
 their recoveries were not grid-converged: on 30 upwind cells the CO2 recovery
 was 0.65 (A), 1.4 (B), 2.8 (C1), 1.3 (D1) and 1.4 pp (E) below its grid limit,
 and 0.1 pp needs 200 to over 1000 upwind cells. With WENO, the engine's
-default then (`weno_scaled` since 0.27), 23-65 cells reach 0.1 pp (A 49, B 51, C1 65, D1 26, E 23; F within
+default then (`weno_scaled` since 0.28), 23-65 cells reach 0.1 pp (A 49, B 51, C1 65, D1 26, E 23; F within
 0.1 pp from 20 cells), so every deck now runs WENO on 80 cells. Purity was
 already within about 0.1 pp at 30 upwind cells except for C1 (0.4 pp).
 

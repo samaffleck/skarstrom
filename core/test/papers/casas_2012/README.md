@@ -154,7 +154,7 @@ found the CO2 front converged on 20-40 cells under every scheme, but the
 light H2 front needs many more: its half-feed time is within 0.5 % of the
 grid limit on 230-710 upwind cells or 104-187 WENO cells. The decks now run
 WENO, the engine's default then (`weno_scaled`
-since 0.27), on 160 cells.
+since 0.28), on 160 cells.
 
 Before: upwind, 60 cells; after: WENO, 160 cells; both with the
 competitive-Sips trace-loading fix (bold: changed bound). The H2 breakthrough

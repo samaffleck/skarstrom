@@ -387,7 +387,7 @@ put the CO2 recovery 0.2 (I), 0.3 (V) and 0.35 pp (VI) below its grid limit
 there; 0.1 pp needs 170-340 upwind cells but 40-76 WENO cells (I 68, V 76,
 VI 40; II-IV lie between I and V, VII-X share VI's column). The decks now run
 WENO, the engine's default then (`weno_scaled`
-since 0.27), on 80 cells.
+since 0.28), on 80 cells.
 
 The decks also start from a feed-loaded bed (owner's decision, 2026-11-04):
 the feed gas (15 % CO2) with the loadings in equilibrium with it, instead of a
