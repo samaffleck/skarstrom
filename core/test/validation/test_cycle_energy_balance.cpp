@@ -485,6 +485,12 @@ namespace adsim {
       {"Haghpanah2013_PL007", -8.967e-04, 1.8e-03},
       {"Haghpanah2013_PL010", -6.666e-04, 1.3e-03},
       {"Haghpanah2013_Sec61", -3.742e-03, 7.5e-03},
+      {"Henrotin2024_13X_Breakthrough", -2.403e-09, 1.0e-05},
+      // The fitted bed voids of the Henrotin cycle decks are one well-mixed cell each, 10 and
+      // 25 cm long: the closure opens with the cell width (docs/energy-balance.md).
+      {"Henrotin2024_13X_Exp23", -4.402e-03, 8.8e-03},
+      {"Henrotin2024_MIL160_Breakthrough", -2.899e-08, 1.0e-05},
+      {"Henrotin2024_MIL160_Exp27", -6.746e-03, 1.35e-02},
       {"Illustrative_DAC_Breakthrough", kNoClosure, 0.0},  // isothermal
       {"Illustrative_DAC_TVSA_Degradation", -6.485e-04, 1.3e-03},
       {"Illustrative_Diluted_Bed", -2.558e-04, 5.1e-04},

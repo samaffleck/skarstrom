@@ -662,6 +662,8 @@ namespace adsim {
               power = Str(ps->power_ ? KindName(b::PumpPowerKinds(), static_cast<int>(ps->power_->GetType()))
                                      : std::string("constant"), a_);
               pump = Pump(ps->pump_.get(), ep);
+              // The setpoint's profile kind, while the setpoint is on.
+              if (ps->use_setpoint_) profile = Str(Profile(ps->setpoint_.get()), a_);
             }
             Set(s, "type", type, a_);
             Set(s, "flow", std::move(flow_kind), a_);

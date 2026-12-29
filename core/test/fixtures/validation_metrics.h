@@ -209,6 +209,9 @@ namespace adsim::validation {
   // ---------------------------------------------------------------------------
   // Published reference values (core/test/papers/<paper>/reference_values.csv)
   //   columns: case,quantity,value,unit,source,note
+  // A value read off a figure (only when the paper prints no number for it)
+  // has a source that names the figure and ends "(digitised)", and a note that
+  // gives the tool, the axis calibration and the read uncertainty.
   // ---------------------------------------------------------------------------
 
   struct RefValue {
@@ -240,6 +243,12 @@ namespace adsim::validation {
         r.unit = c[3];
         r.source = c[4];
         if (c.size() > 5) r.note = c[5];
+        if (r.source.find("(digitised)") != std::string::npos) {
+          EXPECT_NE(r.source.find("Fig"), std::string::npos)
+              << rel << " " << case_name << "/" << quantity << ": a digitised value names its figure";
+          EXPECT_FALSE(r.note.empty())
+              << rel << " " << case_name << "/" << quantity << ": a digitised value needs a note (tool, axis calibration, read uncertainty)";
+        }
         return r;
       }
     }

@@ -1,0 +1,144 @@
+{
+    "value0": {
+        "cereal_class_version": 6,
+        "Name": "MIL-160(Al) (Henrotin 2024)",
+        "Density": {
+            "cereal_class_version": 2,
+            "Value": 554.65,
+            "Expression": "554.65",
+            "DisplayUnitIndex": 0
+        },
+        "Specific_Heat_Capacity": {
+            "Value": 1070.0,
+            "Expression": "1.07e+03",
+            "DisplayUnitIndex": 0
+        },
+        "Thermal_Conductivity": {
+            "Value": 0.5,
+            "Expression": "0.5",
+            "DisplayUnitIndex": 0
+        },
+        "Adsorption_Source": {
+            "cereal_class_version": 2,
+            "Mass_Transfer_Models": [],
+            "Heat_Of_Adsorption": [
+                {
+                    "key": "CarbonDioxide",
+                    "value": {
+                        "Value": 30490.0,
+                        "Expression": "3.049e+04",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Nitrogen",
+                    "value": {
+                        "Value": 18630.0,
+                        "Expression": "1.863e+04",
+                        "DisplayUnitIndex": 0
+                    }
+                }
+            ],
+            "Isotherms": [
+                {
+                    "key": 0,
+                    "value": {
+                        "polymorphic_id": 2147483649,
+                        "polymorphic_name": "adsim::LangmuirIsotherm",
+                        "ptr_wrapper": {
+                            "valid": 1,
+                            "data": {
+                                "cereal_class_version": 2,
+                                "value0": {},
+                                "Isotherm_Params": [
+                                    {
+                                        "key": "CarbonDioxide",
+                                        "value": {
+                                            "cereal_class_version": 0,
+                                            "IP_m1": {
+                                                "Value": 6.17,
+                                                "Expression": "6.17",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_b1": {
+                                                "Value": 7.4e-11,
+                                                "Expression": "7.4e-11",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_q1": {
+                                                "Value": 30240.0,
+                                                "Expression": "3.024e+04",
+                                                "DisplayUnitIndex": 0
+                                            }
+                                        }
+                                    },
+                                    {
+                                        "key": "Nitrogen",
+                                        "value": {
+                                            "IP_m1": {
+                                                "Value": 4.71,
+                                                "Expression": "4.71",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_b1": {
+                                                "Value": 2.7300000000000006e-10,
+                                                "Expression": "2.7300000000000004e-10",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_q1": {
+                                                "Value": 18630.0,
+                                                "Expression": "1.863e+04",
+                                                "DisplayUnitIndex": 0
+                                            }
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            ],
+            "Isotherm_Map": [
+                {
+                    "key": "CarbonDioxide",
+                    "value": 0
+                },
+                {
+                    "key": "Nitrogen",
+                    "value": 0
+                }
+            ],
+            "Mixing_Rule": 1,
+            "Heat_Of_Adsorption_Mode": []
+        },
+        "Particle_Void_Fraction": {
+            "Value": 0.35,
+            "Expression": "0.35",
+            "DisplayUnitIndex": 0
+        },
+        "Reaction_Source": {
+            "cereal_class_version": 2,
+            "Reactions": [],
+            "Next_Reaction_ID": 0,
+            "Reference_Capacities": []
+        },
+        "Pore_Structure": {
+            "cereal_class_version": 2,
+            "Pore_Radius": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Tortuosity": {
+                "Value": 3.0,
+                "Expression": "3",
+                "DisplayUnitIndex": 0
+            },
+            "Permeability": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            }
+        }
+    }
+}
