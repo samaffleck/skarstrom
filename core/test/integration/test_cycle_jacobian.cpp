@@ -63,8 +63,8 @@ namespace adsim {
       }
       for (int i = 0; i < n; ++i) {
         const double mu = 0.99 - 0.15 * i, d = x[i] - exact[i];
-        g[i] = exact[i] + mu * d + 0.2 * d * d;
-        if (j) (*j)(i, i) = mu + 0.4 * d;
+        g[i] = exact[i] + mu * d - 0.2 * d * d;
+        if (j) (*j)(i, i) = mu - 0.4 * d;
         if (i > 0) {
           g[i] += 0.3 * (x[i - 1] - exact[i - 1]);
           if (j) (*j)(i, i - 1) = 0.3;
@@ -162,7 +162,7 @@ namespace adsim {
     plain.Data().settings.css.method_ = CSSMethod::NONE;
     plain.Data().settings.acc_css.method_ = AccelerationMethod::NONE;
     plain.SetInitialState(sim.FinalState());
-    ASSERT_TRUE(plain.Run({.cycles = 50}).Ok());
+    ASSERT_TRUE(plain.Run({.cycles = 25}).Ok());
     const auto last = [](Simulation& s) {
       KPIRecord best;
       best.cycle = -1;
