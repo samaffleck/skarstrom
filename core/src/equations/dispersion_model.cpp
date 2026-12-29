@@ -86,58 +86,62 @@ namespace adsim {
 	void DispersionModelRuthven::Update(Equations& state, const MixedAdsorbentLayer& layer) {
 		auto& Dx = state.axial_dispersion_coefficient.var;
 		const auto& u = state.velocity.var;
+		const auto& dv = state.domain_vectors;
 		const auto& eb = state.domain_vectors.eb;
 		const auto& dp = state.domain_vectors.dp;
 		MoleFractionWeightedMean(state, layer,
-			[&](int n, double dmi) { return 0.7 * dmi + (std::abs(u[n]) / eb[n]) * 0.5 * dp[n]; }, Dx);
+			[&](int n, double dmi) { return 0.7 * dmi + (std::abs(dv.CellVelocity(u, n)) / eb[n]) * 0.5 * dp[n]; }, Dx);
 	}
 
 	void DispersionModelRuthven::UpdateComponent(Equations& state, const MixedAdsorbentLayer& layer,
 	                                             const std::string& component, std::vector<double>& Dxi) {
 		const auto& u = state.velocity.var;
+		const auto& dv = state.domain_vectors;
 		const auto& eb = state.domain_vectors.eb;
 		const auto& dp = state.domain_vectors.dp;
 		const auto& Dmi = state.molecular_diffusion.at(component).var;
 		for (int n = layer.domain_.start_index; n <= layer.domain_.end_index; ++n) {
-			Dxi[n] = 0.7 * Dmi[n] + (std::abs(u[n]) / eb[n]) * 0.5 * dp[n];
+			Dxi[n] = 0.7 * Dmi[n] + (std::abs(dv.CellVelocity(u, n)) / eb[n]) * 0.5 * dp[n];
 		}
 	}
 
 	DispersionForm DispersionModelRuthven::Form(const Equations& state, int n) const {
 		DispersionForm f;
 		f.alpha = 0.7;
-		f.beta = (std::abs(state.velocity.var[n]) / state.domain_vectors.eb[n]) * 0.5 * state.domain_vectors.dp[n];
+		f.beta = (std::abs(state.domain_vectors.CellVelocity(state.velocity.var, n)) / state.domain_vectors.eb[n]) * 0.5 * state.domain_vectors.dp[n];
 		return f;
 	}
 
 	// D_ax = D_m + u_ch^2 D_h^2 / (kappa D_m) in cell n; D_m alone where the
 	// cell is not a channel.
-	double DispersionModelTaylorAris::TaylorAris(int n, double dm, const std::vector<double>& u,
+	double DispersionModelTaylorAris::TaylorAris(int n, double dm, const DomainVectors& dv, const std::vector<double>& u,
 	                                             const std::vector<double>& eb, const std::vector<double>& dh,
 	                                             const std::vector<double>& kappa) {
 		if (!(kappa[n] > 0.0) || !(dm > 0.0)) return dm;  // not a channel: molecular diffusion only
-		const double u_ch = std::abs(u[n]) / eb[n];
+		const double u_ch = std::abs(dv.CellVelocity(u, n)) / eb[n];
 		return dm + u_ch * u_ch * dh[n] * dh[n] / (kappa[n] * dm);
 	}
 
 	void DispersionModelTaylorAris::Update(Equations& state, const MixedAdsorbentLayer& layer) {
 		auto& Dx = state.axial_dispersion_coefficient.var;
 		const auto& u = state.velocity.var;
+		const auto& dv = state.domain_vectors;
 		const auto& eb = state.domain_vectors.eb;   // the open frontal area of a structured layer
 		const auto& dh = state.domain_vectors.hydraulic_diameter;
 		const auto& kappa = state.domain_vectors.taylor_aris_kappa;
-		MoleFractionWeightedMean(state, layer, [&](int n, double dmi) { return TaylorAris(n, dmi, u, eb, dh, kappa); }, Dx);
+		MoleFractionWeightedMean(state, layer, [&](int n, double dmi) { return TaylorAris(n, dmi, dv, u, eb, dh, kappa); }, Dx);
 	}
 
 	void DispersionModelTaylorAris::UpdateComponent(Equations& state, const MixedAdsorbentLayer& layer,
 	                                                const std::string& component, std::vector<double>& Dxi) {
 		const auto& u = state.velocity.var;
+		const auto& dv = state.domain_vectors;
 		const auto& eb = state.domain_vectors.eb;
 		const auto& dh = state.domain_vectors.hydraulic_diameter;
 		const auto& kappa = state.domain_vectors.taylor_aris_kappa;
 		const auto& Dmi = state.molecular_diffusion.at(component).var;
 		for (int n = layer.domain_.start_index; n <= layer.domain_.end_index; ++n) {
-			Dxi[n] = TaylorAris(n, Dmi[n], u, eb, dh, kappa);
+			Dxi[n] = TaylorAris(n, Dmi[n], dv, u, eb, dh, kappa);
 		}
 	}
 
@@ -146,7 +150,7 @@ namespace adsim {
 		f.alpha = 1.0;
 		const double kappa = state.domain_vectors.taylor_aris_kappa[n];
 		if (!(kappa > 0.0)) return f;  // not a channel: molecular diffusion only
-		const double u_ch = std::abs(state.velocity.var[n]) / state.domain_vectors.eb[n];
+		const double u_ch = std::abs(state.domain_vectors.CellVelocity(state.velocity.var, n)) / state.domain_vectors.eb[n];
 		const double dh = state.domain_vectors.hydraulic_diameter[n];
 		f.gamma = u_ch * u_ch * dh * dh / kappa;
 		f.epsilon = 1.0;
@@ -162,27 +166,29 @@ namespace adsim {
 
 	void DispersionModelEdwardsRichardson::Update(Equations& state, const MixedAdsorbentLayer& layer) {
 		const auto& u = state.velocity.var;
+		const auto& dv = state.domain_vectors;
 		const auto& eb = state.domain_vectors.eb;
 		const auto& dp = state.domain_vectors.dp;
 		MoleFractionWeightedMean(state, layer,
-			[&](int n, double dmi) { return Coefficient(dmi, std::abs(u[n]) / eb[n], dp[n]); },
+			[&](int n, double dmi) { return Coefficient(dmi, std::abs(dv.CellVelocity(u, n)) / eb[n], dp[n]); },
 			state.axial_dispersion_coefficient.var);
 	}
 
 	void DispersionModelEdwardsRichardson::UpdateComponent(Equations& state, const MixedAdsorbentLayer& layer,
 	                                                       const std::string& component, std::vector<double>& Dxi) {
 		const auto& u = state.velocity.var;
+		const auto& dv = state.domain_vectors;
 		const auto& eb = state.domain_vectors.eb;
 		const auto& dp = state.domain_vectors.dp;
 		const auto& Dmi = state.molecular_diffusion.at(component).var;
 		for (int n = layer.domain_.start_index; n <= layer.domain_.end_index; ++n)
-			Dxi[n] = Coefficient(Dmi[n], std::abs(u[n]) / eb[n], dp[n]);
+			Dxi[n] = Coefficient(Dmi[n], std::abs(dv.CellVelocity(u, n)) / eb[n], dp[n]);
 	}
 
 	DispersionForm DispersionModelEdwardsRichardson::Form(const Equations& state, int n) const {
 		DispersionForm f;
 		f.alpha = 0.73;
-		const double v = (std::abs(state.velocity.var[n]) / state.domain_vectors.eb[n]) * state.domain_vectors.dp[n];
+		const double v = (std::abs(state.domain_vectors.CellVelocity(state.velocity.var, n)) / state.domain_vectors.eb[n]) * state.domain_vectors.dp[n];
 		if (v > 0.0) {
 			// 0.5 v^2 / (v + 9.49 D), as Coefficient.
 			f.gamma = 0.5 * v * v;
@@ -198,28 +204,30 @@ namespace adsim {
 
 	void DispersionModelWakaoFunazkri::Update(Equations& state, const MixedAdsorbentLayer& layer) {
 		const auto& u = state.velocity.var;
+		const auto& dv = state.domain_vectors;
 		const auto& eb = state.domain_vectors.eb;
 		const auto& dp = state.domain_vectors.dp;
 		MoleFractionWeightedMean(state, layer,
-			[&](int n, double dmi) { return Coefficient(dmi, eb[n], std::abs(u[n]) / eb[n], dp[n]); },
+			[&](int n, double dmi) { return Coefficient(dmi, eb[n], std::abs(dv.CellVelocity(u, n)) / eb[n], dp[n]); },
 			state.axial_dispersion_coefficient.var);
 	}
 
 	void DispersionModelWakaoFunazkri::UpdateComponent(Equations& state, const MixedAdsorbentLayer& layer,
 	                                                   const std::string& component, std::vector<double>& Dxi) {
 		const auto& u = state.velocity.var;
+		const auto& dv = state.domain_vectors;
 		const auto& eb = state.domain_vectors.eb;
 		const auto& dp = state.domain_vectors.dp;
 		const auto& Dmi = state.molecular_diffusion.at(component).var;
 		for (int n = layer.domain_.start_index; n <= layer.domain_.end_index; ++n)
-			Dxi[n] = Coefficient(Dmi[n], eb[n], std::abs(u[n]) / eb[n], dp[n]);
+			Dxi[n] = Coefficient(Dmi[n], eb[n], std::abs(dv.CellVelocity(u, n)) / eb[n], dp[n]);
 	}
 
 	DispersionForm DispersionModelWakaoFunazkri::Form(const Equations& state, int n) const {
 		DispersionForm f;
 		const double eb = state.domain_vectors.eb[n];
 		f.alpha = 20.0 / eb;
-		f.beta = 0.5 * (std::abs(state.velocity.var[n]) / eb) * state.domain_vectors.dp[n];
+		f.beta = 0.5 * (std::abs(state.domain_vectors.CellVelocity(state.velocity.var, n)) / eb) * state.domain_vectors.dp[n];
 		return f;
 	}
 
@@ -229,11 +237,12 @@ namespace adsim {
 
 	void DispersionModelChungWen::Update(Equations& state, const MixedAdsorbentLayer& layer) {
 		const auto& u = state.velocity.var;
+		const auto& dv = state.domain_vectors;
 		const auto& re = state.reynolds_number.var;
 		const auto& dp = state.domain_vectors.dp;
 		auto& D = state.axial_dispersion_coefficient.var;
 		for (int n = layer.domain_.start_index; n <= layer.domain_.end_index; ++n)
-			D[n] = Coefficient(re[n], std::abs(u[n]), dp[n]);
+			D[n] = Coefficient(re[n], std::abs(dv.CellVelocity(u, n)), dp[n]);
 	}
 
 	void HeatDispersionModelRuthven::Update(Equations& state, const MixedAdsorbentLayer& layer) {
@@ -241,6 +250,7 @@ namespace adsim {
 		auto& Cpg = state.heat_capacity.var;
 		auto& rho = state.fluid_density.var;
 		auto& u = state.velocity.var;
+		const auto& dv = state.domain_vectors;
 
     auto& eb = state.domain_vectors.eb;
     auto& dp = state.domain_vectors.dp;
@@ -249,7 +259,7 @@ namespace adsim {
     auto end = layer.domain_.end_index;
 
 		for (int n = start; n <= end; ++n) {
-      double Dx = (std::abs(u[n]) / eb[n]) * 0.5 * dp[n];
+      double Dx = (std::abs(dv.CellVelocity(u, n)) / eb[n]) * 0.5 * dp[n];
       Lam[n] = Dx * Cpg[n] * rho[n];
     }
 	}

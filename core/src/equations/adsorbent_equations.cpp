@@ -530,8 +530,8 @@ namespace adsim {
     sink.assign(N, 0.0);
     if (film) {
       const auto& dL = state.wall_liquid_film.ddt_var;
-      const auto& di = state.domain_vectors.di;
-      for (size_t i = 1; i + 1 < dL.size(); ++i) sink[i] = 4.0 * dL[i] / di[i];
+      const auto& dv = state.domain_vectors;
+      for (size_t i = 1; i + 1 < dL.size(); ++i) sink[i] = dv.WithWallFactor(4.0 * dL[i] / dv.di[i], i);
     }
     if (holdup) {
       const auto& dL = state.liquid_holdup.ddt_var;
@@ -542,8 +542,13 @@ namespace adsim {
     return &sink;
   }
 
-  template <class EOS>
-  static void UpdatePressureWith(RunContext& context, const EOS& eos) {
+  // The balances below are templates on the area policy too (UniformArea or
+  // VaryingArea, domain.h). Each is the balance over the cell volume divided by
+  // the cell's mean area, so the flux density of a face enters times the ratio
+  // of the face area to the mean area (areas.Top, areas.Bottom): the two cells
+  // that share the face then exchange the same amount.
+  template <class EOS, class Areas>
+  static void UpdatePressureWith(RunContext& context, const EOS& eos, const Areas& areas) {
     UserData* udata = &context.Data();
     auto& fluid = udata->fluid;
     auto& bed = udata->bed;
@@ -598,8 +603,8 @@ namespace adsim {
       double u_e = u[n];
       double u_w = u[n - 1];
 
-      double F_e = eos.ConvectiveFlux(Pc, Tc, Pe, Te, u_e);
-      double F_w = eos.ConvectiveFlux(Pc, Tc, Pw, Tw, u_w);
+      double F_e = areas.Top(n, eos.ConvectiveFlux(Pc, Tc, Pe, Te, u_e));
+      double F_w = areas.Bottom(n, eos.ConvectiveFlux(Pc, Tc, Pw, Tw, u_w));
 
       // Total adsorption source: sum over every adsorbent present and every
       // component, each loading rate weighted by that adsorbent's bulk density.
@@ -640,7 +645,8 @@ namespace adsim {
   // This is exact for any EOS: it needs no derivative of C with respect to
   // P, T or y. The ideal-gas template above expands dC/dt / C into
   // dP/dt / P - dT/dt / T instead, which is equal once C = P / (R T).
-  static void UpdatePressureWith(RunContext& context, const RealGasEOS& /*eos*/) {
+  template <class Areas>
+  static void UpdatePressureWith(RunContext& context, const RealGasEOS& /*eos*/, const Areas& areas) {
     UserData* udata = &context.Data();
     auto& state = context.Eq();
     auto& domain_vectors = state.domain_vectors;
@@ -661,8 +667,8 @@ namespace adsim {
       const double Cc = detail::DenomFloor(C[n], kMinDenomConcentration);
       auto over_C = [&](double S) { return dx[n] * S / Cc; };
       const double acc = dx[n] * et[n] * ddt_C[n] / Cc;
-      const double F_e = u[n] * C_face[n] / Cc;
-      const double F_w = u[n - 1] * C_face[n - 1] / Cc;
+      const double F_e = areas.Top(n, u[n] * C_face[n] / Cc);
+      const double F_w = areas.Bottom(n, u[n - 1] * C_face[n - 1] / Cc);
       double rho_b_ddt_q = 0.0;
       for (const auto& ca : domain_vectors.cell_adsorbents[n])
         for (const auto* ddt_q : state.GetLoadingRateTerms(ca.id)) rho_b_ddt_q += ca.bulk_density * (*ddt_q)[n];
@@ -676,7 +682,10 @@ namespace adsim {
   void UpdatePressure(RunContext& context) {
     UserData* udata = &context.Data();
     WithEquationOfState(context.Eq().equation_of_state,
-                        [&](const auto& eos) { UpdatePressureWith(context, eos); });
+                        [&](const auto& eos) {
+                          WithCellAreas(context.Eq().domain_vectors,
+                                        [&](const auto& areas) { UpdatePressureWith(context, eos, areas); });
+                        });
   }
 
   // The real-gas terms of the energy balances (a cubic EOS; off otherwise),
@@ -799,8 +808,8 @@ namespace adsim {
     double HeatCapacity(int i, double T) const { return (*L)[i] * LiquidHeatCapacity(*liquid, T); }
   };
 
-  template <class EOS>
-  static void UpdateTemperatureWith(RunContext& context, const EOS& eos) {
+  template <class EOS, class Areas>
+  static void UpdateTemperatureWith(RunContext& context, const EOS& eos, const Areas& areas) {
     UserData* udata = &context.Data();
     if (udata->bed.equations_.thermal_equilibrium_mode_ == ThermalEquilibriumMode::NON_LOCAL) {
       UpdateFluidTemperature(context);
@@ -899,7 +908,8 @@ namespace adsim {
       double T_e = T_face[i];
       double T_w = T_face[i - 1];
 
-      double u_avr = 0.5 * (u_e + u_w);
+      // The mean flow of the cell over its mean area.
+      double u_avr = 0.5 * (areas.Top(i, u_e) + areas.Bottom(i, u_w));
 
       double F_e = rho[i] * Cpg[i] * u_avr * T_e;
       double F_w = rho[i] * Cpg[i] * u_avr * T_w;
@@ -930,7 +940,7 @@ namespace adsim {
       Se *= dV[i];
       double Acc = dV[i] * Cbed * ddt_T[i];
 
-      double Hi = 4 * hi[i] * dV[i] / di[i];
+      double Hi = areas.Wall(i, 4 * hi[i] * dV[i] / di[i]);
 
       // Conductive face fluxes [W/m2]: the half cells in series, over the
       // distance between the cell centres (FaceCoefficient), so the flux
@@ -946,7 +956,7 @@ namespace adsim {
       res_T[i] =
         Acc
         + (F_e - F_w) * A[i]
-        - (D_e - D_w) * A[i]
+        - (areas.Top(i, D_e) - areas.Bottom(i, D_w)) * A[i]
         + Hi * (T[i] - Tw[i])
         - work
         - Se
@@ -969,11 +979,14 @@ namespace adsim {
   void UpdateTemperature(RunContext& context) {
     UserData* udata = &context.Data();
     WithEquationOfState(context.Eq().equation_of_state,
-                        [&](const auto& eos) { UpdateTemperatureWith(context, eos); });
+                        [&](const auto& eos) {
+                          WithCellAreas(context.Eq().domain_vectors,
+                                        [&](const auto& areas) { UpdateTemperatureWith(context, eos, areas); });
+                        });
   }
 
-  template <class EOS>
-  static void UpdateFluidTemperatureWith(RunContext& context, const EOS& eos) {
+  template <class EOS, class Areas>
+  static void UpdateFluidTemperatureWith(RunContext& context, const EOS& eos, const Areas& areas) {
     UserData* udata = &context.Data();
     auto& state = context.Eq();
     const auto& fluid = udata->fluid;
@@ -1042,7 +1055,8 @@ namespace adsim {
       double u_w = u[i - 1];
       double T_e = T_face[i];
       double T_w = T_face[i - 1];
-      double u_avr = 0.5 * (u_e + u_w);
+      // The mean flow of the cell over its mean area.
+      double u_avr = 0.5 * (areas.Top(i, u_e) + areas.Bottom(i, u_w));
 
       double F_e = rho[i] * Cpg[i] * u_avr * T_e;
       double F_w = rho[i] * Cpg[i] * u_avr * T_w;
@@ -1065,7 +1079,7 @@ namespace adsim {
       // reaches the column wall only through the channel walls), the solid the
       // rest (see UpdateSolidTemperature and the NON_LOCAL branch of
       // UpdateWallTemperature, which absorbs the sum).
-      double Hi = 4 * hi[i] * dV[i] / di[i];
+      double Hi = areas.Wall(i, 4 * hi[i] * dV[i] / di[i]);
       double Hw = wall_gas_share[i] * Hi * (T[i] - Tw[i]);
 
       // Gas-to-solid heat transfer (hp is volumetric: W/(m3.K))
@@ -1082,7 +1096,7 @@ namespace adsim {
       res_T[i] =
         Acc
         + (F_e - F_w) * A[i]
-        - (D_e - D_w) * A[i]
+        - (areas.Top(i, D_e) - areas.Bottom(i, D_w)) * A[i]
         + Hw
         + Hp
         - work
@@ -1096,7 +1110,10 @@ namespace adsim {
   void UpdateFluidTemperature(RunContext& context) {
     UserData* udata = &context.Data();
     WithEquationOfState(context.Eq().equation_of_state,
-                        [&](const auto& eos) { UpdateFluidTemperatureWith(context, eos); });
+                        [&](const auto& eos) {
+                          WithCellAreas(context.Eq().domain_vectors,
+                                        [&](const auto& areas) { UpdateFluidTemperatureWith(context, eos, areas); });
+                        });
   }
 
   void UpdateSolidTemperature(RunContext& context) {
@@ -1166,7 +1183,8 @@ namespace adsim {
 
     // Axial conduction through the solid of a structured layer, whose channel
     // walls are continuous along the column (packed and void cells have
-    // lambda_s = 0). The conductance of the face between cells j and j + 1 is
+    // lambda_s = 0). No area ratio: a bed with a structured layer has a
+    // constant area (DomainVectors::Initialise). The conductance of the face between cells j and j + 1 is
     // that of the two half cells in series,
     //   G = 1 / (dx_j / (2 lambda_j) + dx_{j+1} / (2 lambda_{j+1})),
     // which on a uniform grid is the harmonic face mean of lambda over dx; it
@@ -1219,7 +1237,7 @@ namespace adsim {
       // Solid share of the bed-to-wall exchange (1 - eb packed, all of it in a
       // structured layer); the gas carries the rest in UpdateFluidTemperature,
       // and the wall absorbs the sum.
-      double Hi = 4 * hi[i] * dV[i] / di[i];
+      double Hi = state.domain_vectors.WithWallFactor(4 * hi[i] * dV[i] / di[i], i);
       double Hw = (1.0 - wall_gas_share[i]) * Hi * (Ts[i] - Tw[i]);
 
       res_Ts[i] =
@@ -1263,7 +1281,8 @@ namespace adsim {
     ZeroVoidCellsAndMirrorGhosts(state.particle_heat_transfer_coefficient.var, bed);
   }
 
-  void UpdateWallTemperature(RunContext& context) {
+  template <class Areas>
+  static void UpdateWallTemperatureWith(RunContext& context, const Areas& areas) {
     UserData* udata = &context.Data();
     auto& state = context.Eq();
     const auto& bed = udata->bed;
@@ -1333,6 +1352,8 @@ namespace adsim {
       // Both fluxes must share this denominator, otherwise the heat the wall
       // absorbs does not equal the heat the bed gives up (see
       // ClosedBedWallAndAmbientEnergyBalanceCloses in test/validation).
+      // The wall factor of a varying area scales both areas and the wall
+      // volume, so it cancels here.
       // Floor the annulus cross-section so a vanishingly thin wall (d_o -> d_i)
       // cannot drive this denominator to zero and spawn Inf/NaN. No-op for any
       // physical wall thickness (floor << real d_o^2 - d_i^2). See constants.h.
@@ -1363,9 +1384,10 @@ namespace adsim {
       const double kw_w = (i == 1) ? kw[i] : FaceCoefficient(kw[i - 1], dx[i - 1], kw[i], dx[i]);
       const double h_e = (i == N - 2) ? dx[i] : FaceSpacing(dx[i], dx[i + 1]);
       const double h_w = (i == 1) ? dx[i] : FaceSpacing(dx[i - 1], dx[i]);
-      const double conduction = (h_e == dx[i] && h_w == dx[i] && kw_e == kw[i] && kw_w == kw[i])
+      const double conduction = (h_e == dx[i] && h_w == dx[i] && kw_e == kw[i] && kw_w == kw[i] && areas.UniformWall(i))
         ? kw[i] / (dx[i] * dx[i]) * (Tw[i + 1] - 2 * Tw[i] + Tw[i - 1])
-        : (kw_e * (Tw[i + 1] - Tw[i]) / h_e - kw_w * (Tw[i] - Tw[i - 1]) / h_w) / dx[i];
+        : (areas.WallTop(i, kw_e * (Tw[i + 1] - Tw[i]) / h_e)
+           - areas.WallBottom(i, kw_w * (Tw[i] - Tw[i - 1]) / h_w)) / dx[i];
 
       res_Tw[i] = Acc - flux_i + flux_o - conduction;
 
@@ -1384,6 +1406,11 @@ namespace adsim {
     }
 
     bed.equations_.wall_temperature_boundary_condition_->Update(state);
+  }
+
+  void UpdateWallTemperature(RunContext& context) {
+    WithCellAreas(context.Eq().domain_vectors,
+                  [&](const auto& areas) { UpdateWallTemperatureWith(context, areas); });
   }
 
   void UpdateWallLiquidFilm(RunContext& context) {
@@ -1679,8 +1706,8 @@ namespace adsim {
     }
   }
 
-  template <class EOS>
-  static void UpdateMoleFractionWith(RunContext& context, Component component, const EOS& eos) {
+  template <class EOS, class Areas>
+  static void UpdateMoleFractionWith(RunContext& context, Component component, const EOS& eos, const Areas& areas) {
     UserData* udata = &context.Data();
     auto& state = context.Eq();
     auto& bed = udata->bed;
@@ -1898,10 +1925,10 @@ namespace adsim {
       double adsorption_source = over_C(rho_b_ddt_q);
 
       res_yi[n] =
-        acc                   // Accumulation
-        + (D_e - D_w)         // Diffusion
-        - (F_e - F_w)         // Convection
-        - adsorption_source;  // Source
+        acc                                           // Accumulation
+        + (areas.Top(n, D_e) - areas.Bottom(n, D_w))  // Diffusion
+        - (areas.Top(n, F_e) - areas.Bottom(n, F_w))  // Convection
+        - adsorption_source;                          // Source
 
       // The residual is minus the balance times R T dx / P, as the
       // adsorption source above.
@@ -1921,7 +1948,11 @@ namespace adsim {
   void UpdateMoleFraction(RunContext& context, Component component) {
     UserData* udata = &context.Data();
     WithEquationOfState(context.Eq().equation_of_state,
-                        [&](const auto& eos) { UpdateMoleFractionWith(context, component, eos); });
+                        [&](const auto& eos) {
+                          WithCellAreas(context.Eq().domain_vectors, [&](const auto& areas) {
+                            UpdateMoleFractionWith(context, component, eos, areas);
+                          });
+                        });
   }
 
   void UpdateMoleFractionFaceUpwind(RunContext& context, Component component) {
@@ -2622,7 +2653,7 @@ namespace adsim {
 
     size_t N = Re.size();
     for (size_t n = 1; n < N - 1; ++n) {
-      Re[n] = rho[n] * std::abs(u[n]) * dp[n] / vis[n];
+      Re[n] = rho[n] * std::abs(domain.CellVelocity(u, n)) * dp[n] / vis[n];
     }
 
     Re[0] = Re[1];
@@ -2942,7 +2973,7 @@ namespace adsim {
 
     auto& volumetric_flow_rate = state.volumetric_flow_rate.var;
     const auto& velocity = state.velocity.var;
-    const auto& A = domain_vectors.area;
+    const auto& A = domain_vectors.face_area;
 
     int N = volumetric_flow_rate.size();
     for (int n = 0; n < N; ++n) {

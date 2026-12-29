@@ -74,8 +74,35 @@ namespace adsim {
 
     std::vector<double> positions;   // dx[i] - cell width [m]
     std::vector<double> cell_width;   // dx[i] - cell width [m]
-    std::vector<double> area;         // A[i] - cross-sectional area [m2]
+    // A[i] - mean cross-sectional area of cell i, V[i] / dx[i] [m2]. The two
+    // ghost cells hold the area of the bed's end FACES (a boundary flow is the
+    // boundary velocity times this area), and a void cell the area of the bed
+    // end it touches.
+    std::vector<double> area;
     std::vector<double> volume;       // V[i] - cell volume [m3]
+    // A_f[n] - area of face n, between cells n and n + 1 [m2] (N - 1 entries).
+    std::vector<double> face_area;
+    // The area ratios of cell i: its top face and its bottom face over its
+    // mean area, a_e = A_f[i] / A[i] and a_w = A_f[i - 1] / A[i]. A face flux
+    // density times its ratio is the flux per mean area of the cell, so the
+    // two cells that share a face exchange the same amount. All 1 for a
+    // constant area, where the residuals do not read them (UniformArea).
+    std::vector<double> area_ratio_top;
+    std::vector<double> area_ratio_bottom;
+    // True when the bed has one cross-section over its length: the residuals
+    // then take the compile-time ratio 1 (WithCellAreas).
+    bool uniform_area = true;
+    // Factor w[i] on the wall of cell i: the inner wall area is w 4 V / d_i,
+    // the outer w 4 d_o V / d_i^2 and the wall volume w V (d_o^2 - d_i^2) / d_i^2.
+    // 1 for a constant area; the slant of the wall for a varying one.
+    std::vector<double> wall_factor;
+    // The conduction area of the wall ring at the top and the bottom face of
+    // cell i over the cell's wall volume per width (1 for a constant area).
+    std::vector<double> wall_ratio_top;
+    std::vector<double> wall_ratio_bottom;
+    // Outer area of the wall of cell i [m2], that of the wall balance's outer
+    // flux (4 d_o V / d_i^2; pi d_o dx for a cylinder).
+    std::vector<double> wall_outer_area;
     std::vector<double> permeability; // viscous permeability K [m2] (A = mu / K)
     std::vector<double> inertial_coefficient; // Ergun inertial beta [1/m] (B = beta * rho); 0 for Darcy
     std::vector<double> Cps;
@@ -166,9 +193,70 @@ namespace adsim {
     int bottom_void_cell_index = -1;
     int top_void_cell_index = -1;
 
+    // The face areas, the area ratios and the wall factors (Initialise calls it).
+    void InitialiseAreas(const Bed& bed);
+
     bool IsVoidCell(size_t i) const {
       return i < is_void_cell.size() && is_void_cell[i];
     }
+
+    // The superficial velocity of cell n that the closures read (the Reynolds
+    // number, the dispersion models), from the face velocities `u` (u[n] at
+    // the top face of cell n): the flow of the top face over the mean area of
+    // the cell, u_n A_f,n / A_n. A closure must take this value, not u[n]:
+    // where the area varies, the velocity of the face is not the cell's (they
+    // differ by dr / (2 r) in a radial bed). With a constant area it is u[n].
+    double CellVelocity(const std::vector<double>& u, size_t n) const {
+      return uniform_area ? u[n] : area_ratio_top[n] * u[n];
+    }
+
+    // The mean superficial velocity of cell n: the mean of the flows through
+    // its two faces over the mean area of the cell.
+    double MeanCellVelocity(const std::vector<double>& u, size_t n) const {
+      return uniform_area ? 0.5 * (u[n] + u[n - 1])
+                          : 0.5 * (area_ratio_top[n] * u[n] + area_ratio_bottom[n] * u[n - 1]);
+    }
+
+    // `x`, a quantity proportional to the wall of cell n that is written with
+    // the hydraulic diameter of the cell (4 V / d_i and its kin), with the
+    // cell's wall factor. x itself for a constant area.
+    double WithWallFactor(double x, size_t n) const { return uniform_area ? x : wall_factor[n] * x; }
   };
+
+  // The area ratios of the face fluxes, as a policy the residuals are
+  // templates on (dispatched once per call by WithCellAreas, as the equation
+  // of state is by WithEquationOfState). For a constant area every function
+  // returns its argument, so that instantiation is the arithmetic without
+  // ratios, bit for bit. A ratio of 1.0 read at run time would not be: where
+  // the compiler fuses a multiply and an add, one more factor changes which
+  // operations it fuses and so the last bit.
+  struct UniformArea {
+    static constexpr bool kVarying = false;
+    // The flux through the top / bottom face of cell n, per mean area of the cell.
+    static constexpr double Top(int, double flux) { return flux; }
+    static constexpr double Bottom(int, double flux) { return flux; }
+    // A bed-to-wall term, and a conductive flux through the wall ring.
+    static constexpr double Wall(int, double x) { return x; }
+    static constexpr double WallTop(int, double flux) { return flux; }
+    static constexpr double WallBottom(int, double flux) { return flux; }
+    static constexpr bool UniformWall(int) { return true; }
+  };
+
+  struct VaryingArea {
+    static constexpr bool kVarying = true;
+    const DomainVectors& dv;
+    double Top(int n, double flux) const { return dv.area_ratio_top[n] * flux; }
+    double Bottom(int n, double flux) const { return dv.area_ratio_bottom[n] * flux; }
+    double Wall(int n, double x) const { return dv.wall_factor[n] * x; }
+    double WallTop(int n, double flux) const { return dv.wall_ratio_top[n] * flux; }
+    double WallBottom(int n, double flux) const { return dv.wall_ratio_bottom[n] * flux; }
+    bool UniformWall(int n) const { return dv.wall_ratio_top[n] == 1.0 && dv.wall_ratio_bottom[n] == 1.0; }
+  };
+
+  template <class F>
+  decltype(auto) WithCellAreas(const DomainVectors& dv, F&& f) {
+    if (dv.uniform_area) return f(UniformArea{});
+    return f(VaryingArea{dv});
+  }
 
 } // end adsim namespace

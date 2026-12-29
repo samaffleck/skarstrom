@@ -80,9 +80,10 @@ namespace adsim {
 
   std::map<std::size_t, double> AdsorbentMasses(const UserData& data) {
     std::map<std::size_t, double> out;
-    const double area = data.bed.GetArea();
-    for (const auto& layer : data.bed.layers_.layers_) {
-      const double volume = layer.domain_.length * area;  // [m3 bed]
+    const auto& layers = data.bed.layers_.layers_;
+    for (size_t i = 0; i < layers.size(); ++i) {
+      const auto& layer = layers[i];
+      const double volume = layer.domain_.length * data.bed.GetLayerMeanArea(i);  // [m3 bed]
       for (const auto& [id, bulk_density] : layer.GetAdsorbentBulkDensities(data.adsorbent_directory))
         out[id] += volume * bulk_density;
     }

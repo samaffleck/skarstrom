@@ -72,12 +72,14 @@ namespace adsim {
       std::vector<int> packed = domain.bed_cell_indices;
       if (packed.empty())
         for (int i = 1; i + 1 < static_cast<int>(cells.size()); ++i) packed.push_back(i);
+      // The mean over the bed volume: with a constant area the cell widths are
+      // the weights (they differ from the volumes by a factor).
+      const std::vector<double>& weights = domain.uniform_area ? domain.cell_width : domain.volume;
       double lo = std::numeric_limits<double>::infinity(), hi = -lo, sum = 0.0, width = 0.0;
       for (int i : packed) {
         if (i < 0 || static_cast<size_t>(i) >= cells.size()) continue;
         const double p = cells[static_cast<size_t>(i)];
-        const double w = static_cast<size_t>(i) < domain.cell_width.size() ? domain.cell_width[static_cast<size_t>(i)]
-                                                                            : 1.0;
+        const double w = static_cast<size_t>(i) < weights.size() ? weights[static_cast<size_t>(i)] : 1.0;
         lo = std::min(lo, p);
         hi = std::max(hi, p);
         sum += w * p;

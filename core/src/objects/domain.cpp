@@ -10,6 +10,12 @@
 #include "adsim/objects/fluid.h"
 #include "adsim/objects/reactor_equations.h"
 
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <stdexcept>
+#include <variant>
+
 
 namespace adsim {
 
@@ -64,6 +70,12 @@ namespace adsim {
     double c_kw = bed.wall_.thermal_conductivity_;
     double c_cpw = bed.wall_.heat_capacity_;
     double c_rhow = bed.wall_.density_;
+
+    uniform_area = bed.HasUniformArea();
+    if (!uniform_area)
+      for (const auto& layer : bed.layers_.layers_)
+        if (layer.IsStructured())
+          throw std::invalid_argument("a bed with a varying cross-section cannot hold a structured layer (" + layer.name_ + ")");
 
     for (const auto& layer : bed.layers_.layers_) {
       double c_width = layer.domain_.GetCellWidth();
@@ -252,6 +264,8 @@ namespace adsim {
       positions[i] = positions[i - 1] + cell_width[i];
     }
 
+    InitialiseAreas(bed);
+
     // Bed-only plotting helpers. Cell indices in [first_bed, last_bed] are
     // the packed-bed cells; positions follow the global face-index convention
     // (positions[i] = i * cell_width[i+1]) shifted so face (first_bed - 1)
@@ -287,18 +301,107 @@ namespace adsim {
     }
   }
 
+  void DomainVectors::InitialiseAreas(const Bed& bed) {
+    const int N = static_cast<int>(cell_width.size());
+    face_area.assign(std::max(N - 1, 0), bed.GetArea());
+    area_ratio_top.assign(N, 1.0);
+    area_ratio_bottom.assign(N, 1.0);
+    wall_factor.assign(N, 1.0);
+    wall_ratio_top.assign(N, 1.0);
+    wall_ratio_bottom.assign(N, 1.0);
+    wall_outer_area.assign(N, 0.0);
+
+    if (!uniform_area) {
+      const int first_bed = bed.GetFirstBedCellIndex();
+      const int last_bed = bed.GetLastBedCellIndex();
+      const double shape_area = bed.GetArea();
+      // The cross-section keeps its form: d_i ~ sqrt(A).
+      auto hydraulic_diameter_of = [&](double a) { return bed.GetHydraulicDiameter() * std::sqrt(a / shape_area); };
+      const double two_t = 2 * bed.wall_.thickness_;
+      // Cross-section of the wall ring over the cross-section of the bed.
+      auto ring_ratio = [&](double d) { return ((d + two_t) * (d + two_t) - d * d) / (d * d); };
+
+      // Faces and cells of each layer, from the layer's bottom end.
+      double z0 = 0.0;
+      for (const auto& layer : bed.layers_.layers_) {
+        const int start = layer.domain_.start_index;
+        const double dz = layer.domain_.GetCellWidth();
+        for (int i = start; i <= layer.domain_.end_index; ++i) {
+          const double z_bottom = z0 + (i - start) * dz, z_top = z0 + (i - start + 1) * dz;
+          if (i == first_bed) face_area[i - 1] = bed.GetAreaAt(z_bottom);
+          face_area[i] = bed.GetAreaAt(z_top);
+          area[i] = bed.GetMeanArea(z_bottom, z_top);
+          volume[i] = layer.domain_.GetCellVolume(area[i]);
+        }
+        z0 += layer.domain_.length.Get();
+      }
+
+      // A void cell has the area of the bed end it touches, and so does the
+      // boundary face behind it; the ghost cells have that of the end faces.
+      const double bottom = face_area[first_bed - 1], top = face_area[last_bed];
+      auto set_void = [&](int idx, double a) {
+        if (idx <= 0) return;
+        area[idx] = a;
+        cell_width[idx] = a > 0.0 ? volume[idx] / a : 0.0;
+        dp[idx] = re_length[idx] = cell_width[idx];  // the placeholders of a void cell
+      };
+      set_void(bottom_void_cell_index, bottom);
+      set_void(top_void_cell_index, top);
+      face_area[0] = area[0] = bottom;
+      face_area[N - 2] = area[N - 1] = top;
+      for (int i = 1; i < N - 1; ++i) positions[i] = positions[i - 1] + cell_width[i];
+
+      for (int i = 0; i < N; ++i) {
+        di[i] = hydraulic_diameter_of(area[i]);
+        de[i] = di[i] + two_t;
+      }
+      for (int i = 1; i < N - 1; ++i) {
+        area_ratio_top[i] = face_area[i] / area[i];
+        area_ratio_bottom[i] = face_area[i - 1] / area[i];
+        // The slant length of the wall over the cell width.
+        if (!IsVoidCell(i)) {
+          const double slope = (hydraulic_diameter_of(face_area[i]) - hydraulic_diameter_of(face_area[i - 1])) / (2 * cell_width[i]);
+          wall_factor[i] = std::sqrt(1.0 + slope * slope);
+        }
+      }
+      wall_factor[0] = wall_factor[1];
+      wall_factor[N - 1] = wall_factor[N - 2];
+      // The wall ring at a face: the heat flow is k_w times the ring's
+      // cross-section times the gradient along the slant, dT / (w dz). One
+      // value per face, so the conduction along the wall conserves heat.
+      auto ring_at_face = [&](int face) {
+        const double w = 0.5 * (wall_factor[face] + wall_factor[face + 1]);
+        return face_area[face] * ring_ratio(hydraulic_diameter_of(face_area[face])) / w;
+      };
+      for (int i = 1; i < N - 1; ++i) {
+        const double ring = area[i] * ring_ratio(di[i]) * wall_factor[i];  // the cell's wall volume per width
+        if (!(ring > 0.0)) continue;
+        wall_ratio_top[i] = ring_at_face(i) / ring;
+        wall_ratio_bottom[i] = ring_at_face(i - 1) / ring;
+      }
+    }
+
+    const bool cylinder = std::holds_alternative<CylinderBed>(bed.shape_);
+    for (int i = 0; i < N; ++i) {
+      // The cylinder in the form that the logged duty has always had.
+      const double outer = cylinder ? std::numbers::pi * de[i] * cell_width[i] : 4 * de[i] * volume[i] / (di[i] * di[i]);
+      wall_outer_area[i] = WithWallFactor(outer, i);
+    }
+  }
+
   void DomainVectors::PopulateEnergySources(
       const std::map<size_t, EnergySource>& energy_sources, const Bed& bed) {
     std::fill(energy_source_power.begin(), energy_source_power.end(), 0.0);
 
-    for (const auto& layer : bed.layers_.layers_) {
+    for (size_t index = 0; index < bed.layers_.layers_.size(); ++index) {
+      const auto& layer = bed.layers_.layers_[index];
       auto it = energy_sources.find(layer.id_);
       if (it == energy_sources.end()) continue;
 
       const auto& src = it->second;
       if (!src.enabled_ || src.power_ == 0.0) continue;
 
-      double cell_volume = layer.domain_.GetCellVolume(bed.GetArea());
+      double cell_volume = layer.domain_.GetCellVolume(bed.GetLayerMeanArea(index));
       int n_cells = layer.domain_.n_cells;
       double V_layer = cell_volume * n_cells;
       double q_vol = src.power_ / V_layer;
