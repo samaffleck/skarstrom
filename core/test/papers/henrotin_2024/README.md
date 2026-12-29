@@ -219,10 +219,16 @@ The loadings are inside the measurement uncertainty. The simulated loading
 stops at 99 % of the feed CO₂ (the outlet approaches the feed slowly); the
 remaining 1 % adds about 0.02 mmol/g.
 
-- **13X**: the front and the loading agree. The bed is up to 6 K from the
-  25 cm thermocouple (RMSE), and the peak is 3 °C high.
+- **13X**: the CO₂ front and the loading agree. The heat front reaches 25 cm
+  about 35 s late (half of the rise: 521 s against 487 s). The 5 cm position
+  peaks 4 °C high and then cools too fast between 500 and 900 s.
 - **MIL-160(Al)**: the front is 18 s (10 %) late against the early edge of the
-  markers. The temperatures agree to 2 K.
+  markers, and it is less steep than the pilot's. The 5 cm position heats about
+  15 s early and peaks 4 °C high.
+- **The thermocouple RMSE of the suite is optimistic.** The suite compares one
+  marker for each time, so the steep part of a curve has little weight. Over all
+  the digitised markers, the RMSE at 5 / 25 cm is 6.7 / 11.1 K (13X) and
+  2.7 / 1.3 K (MIL-160(Al)).
 
 ### Cycles (Table 4)
 
@@ -323,10 +329,10 @@ Each adsorbent has one breakthrough: the outlet CO₂ and two thermocouples.
 | Value | Deck parameter | Fitted | Standard error | Bounds |
 |---|---|---|---|---|
 | effective vacuum pump speed (m³/h at suction) | `variable[S_vp]` (× 3600) | 3.57 | 17 % | 1.5-6.1 |
-| dead volume at the feed end (L) | `bed.bottom_void.volume` (× 1000) | 0.38 | 60 % | 0.05-1.5 |
-| dead volume at the product end (L) | `bed.top_void.volume` (× 1000) | 0.95 | 40 % | 0.05-3 |
-| CO₂ rate coefficient on 13X (1/s) | `adsorbent[1].kinetics[CarbonDioxide].k` | 0.0131 | 20 % | 0.003-0.3 |
-| CO₂ rate coefficient on MIL-160(Al) (1/s) | the same | 0.0198 | 17 % | 0.003-0.3 |
+| dead volume at the feed end (L) | `bed.bottom_void.volume` (× 1000) | 0.38 | 70 % | 0.05-1.5 |
+| dead volume at the product end (L) | `bed.top_void.volume` (× 1000) | 0.95 | 42 % | 0.05-3 |
+| CO₂ rate coefficient on 13X (1/s) | `adsorbent[1].kinetics[CarbonDioxide].k` | 0.0131 | 16 % | 0.003-0.3 |
+| CO₂ rate coefficient on MIL-160(Al) (1/s) | the same | 0.0198 | 15 % | 0.003-0.3 |
 
 - **Method.** Bounded least squares over 16 training runs, 8 per adsorbent,
   spread over the factor ranges of SI Tables S2 and S3 (13X 1, 3, 4, 7, 13, 19,
@@ -334,8 +340,15 @@ Each adsorbent has one breakthrough: the outlet CO₂ and two thermocouples.
   the CO₂ purity and recovery at CSS, weighted by their printed uncertainties.
   One pump and one set of columns serve both adsorbents, so the first three
   values are shared.
+- **Check with `skarstrom.calibrate`** (`python examples/henrotin_2024.py
+  --calibrate`, about 30 min). Started from the deck values, it gives
+  3.60 m³/h, 0.37 L, 0.97 L, 0.0126 1/s and 0.0195 1/s: all within 4 % of the
+  decks. The objective goes from 149.6 to 149.1 in the first iteration and then
+  does not change; the fit stops at its limit of 400 runs. The standard errors
+  in the table are from this fit. It starts at the deck values, so it does not
+  exclude a different optimum far from them.
 - **The dead volumes are not well determined.** Their standard errors are
-  40-60 %. The purity and the recovery react to the sum of several effects of
+  40-70 %. The purity and the recovery react to the sum of several effects of
   the ends; the split between the two ends is uncertain.
 - **The pump speed.** 3.57 m³/h is 59 % of the pump's rating (6.1 m³/h at
   1 atm). The gas reaches the pump through a flow meter, the PID valve and the
@@ -456,7 +469,7 @@ experiment 23, t_cn = 64 s, so the ramp is the same 30 s.)
 - **The speed curve of the vacuum pump.** The engine's pump speed is one value
   at all suction pressures, and it is fitted (3.57 m³/h). A measured speed curve
   of the pilot's pump at the bed would remove one fitted value.
-- **The dead volumes** have standard errors of 40-60 %. A measurement (for
+- **The dead volumes** have standard errors of 40-70 %. A measurement (for
   example a pressure equalisation of an empty column) would replace them.
 - **The 13X CO₂ isotherm above 40 °C** is not measured for this pellet. The
   refit takes it from the breakthrough.
