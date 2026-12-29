@@ -70,6 +70,8 @@ file and `simulation` for a string save.
   [Using the C++ Library](cpp-library.md#deck-files-and-versioning)).
 - The bundled example decks (`examples/decks/`) and the cycle templates (`data/cycles/`) are
   version 1 files until a later release converts them. They load as any other version 1 deck.
+  `Ferreira2015_O2_VPSA_run31.json`, `Schell2013_20bar_40s.json` and `Yanez2020_H2_PSA_8bar.json`
+  are version 3 files.
 
 ## Version 2: keyed on the parameter registry
 

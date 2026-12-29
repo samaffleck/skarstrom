@@ -14,6 +14,7 @@
 - Deck file format version 3: the layout of version 2 with the new default. A
   version 2 file that leaves `settings.advection_scheme` out loads as `weno`,
   as before, with a note in the load report. Earlier engines refuse a version 3
-  file. The schema is `docs/schema/deck-v3.json`; `deck-v2.json` stays for
+  file. Version 3 also covers the gas conductivity keys that this release adds
+  (`fluid.thermal_conductivity_mode`, `fluid.thermal_conductivity`). The schema is `docs/schema/deck-v3.json`; `deck-v2.json` stays for
   version 2 files. In C++, `kDeckFormatSchemaUrl` replaces
   `kDeckFormatV2SchemaUrl`.

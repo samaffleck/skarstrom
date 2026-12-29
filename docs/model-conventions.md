@@ -336,6 +336,7 @@ Examine these settings before you decide that two models disagree.
 | Number of cells | per layer | `layer[ID].cells` |
 | Gas heat capacity | ideal-gas $C_{p0,i}(T)$ per component (NASA polynomials), at the local temperature ([Equation of State](equation-of-state.md#gas-heat-capacity)) | `fluid.gas_heat_capacity_mode` (`"ideal_gas"`, `"constant"`), `fluid.gas_heat_capacity[C]` in J mol⁻¹ K⁻¹ |
 | Gas viscosity | mole-fraction average of pure-component $\mu_i(T)$ polynomials | `fluid.viscosity_mode` (`"polynomial"`, `"constant"`), `fluid.viscosity` in Pa s |
+| Gas thermal conductivity | mole-fraction average of pure-component $k_i(T)$ polynomials | `fluid.thermal_conductivity_mode` (`"polynomial"`, `"constant"`), `fluid.thermal_conductivity` in W m⁻¹ K⁻¹ (*New in 0.27*) |
 | Heat-of-adsorption form | isosteric | `fluid.heat_of_adsorption_convention` (`"isosteric"`, `"internal_energy"`, `"isosteric_rt"`, `"isosteric_rt_sensible"`; see [above](#heat-of-adsorption-sign)) |
 | Heat of adsorption value | the stored constant of each component | `adsorbent[ID].heat_of_adsorption_mode[C]` (`"constant"`, `"isotherm"`: the isosteric heat of the isotherm in each cell; [Energy Balance](energy-balance.md#heat-of-adsorption-from-the-isotherm)) |
 | Adsorbed-phase heat capacity | constant: a component that `add_component` adds starts at its ideal-gas $C_{p0,i}$ at 25 °C; a deck without a value uses 0 J mol⁻¹ K⁻¹ | `fluid.adsorbed_heat_capacity_mode` (`"constant"`, `"gas_phase"`), `fluid.adsorbed_heat_capacity[C]` |
@@ -352,6 +353,7 @@ Notes on the rows:
 - **Advection scheme and cells.** Upwind spreads the fronts. It needs several hundred cells to get the recovery within 0.1 percentage point. WENO gets the same on tens of cells ([Numerics](numerics.md#advection-schemes)). A reference code with first-order upwinding on 10-30 cells has numerical dispersion that the default of Skarstrom (`"weno_scaled"`) does not have. For a reference code with the WENO scheme of Jiang and Shu, set `"weno"`. To reproduce it, set `"upwind"` and the same number of cells, or refine the two grids. The scheme also sets the convective face temperature of the energy balance.
 - **Gas heat capacity.** In each cell, the engine mixes the component values on a molar basis: $C_{p,g} = \sum_i y_i M_i C_{p,i} / \sum_i y_i M_i$ (J kg⁻¹ K⁻¹). Many papers use a constant molar value (for example, 30.7 J mol⁻¹ K⁻¹ for each component). For such a paper, set `"constant"` and that value for each component.
 - **Viscosity.** The engine uses a constant `fluid.viscosity` (default 1.8×10⁻⁵ Pa s, bounds 10⁻⁶ to 10⁻⁴) in each cell, at all temperatures and compositions.
+- **Gas thermal conductivity.** The wall heat-transfer correlations (Leva, Dixon and others) are proportional to it. Hydrogen conducts heat much better than CO₂: at 25 °C, the mixture rule gives approximately 0.1 W m⁻¹ K⁻¹ for a 50/50 mixture. A paper that prints one value (for example, 0.04 W m⁻¹ K⁻¹ in Schell et al. 2013) thus gets a smaller coefficient from the same correlation. Set `"constant"` and the value of the paper (default 0.025 W m⁻¹ K⁻¹, bounds 10⁻³ to 1).
 - **Dispersion.** The dispersive flux is $\epsilon_b D_{ax}\thinspace C\thinspace \partial y/\partial z$. If a model multiplies $D_{ax}$ by $\epsilon_t$, or by no voidage, rescale its $D_{ax}$. No dispersive flux goes through the bed-end faces (Danckwerts inlet; [Mass Balance](mass-balance.md#inlet-and-outlet-conditions)).
     - Most models use one $D_{ax}$ for all components. This is frequently Ruthven's $0.7 D_m + 0.5\,d_p u/\epsilon_b$ with one printed $D_m$.
     - The dispersion correlations of Skarstrom (Ruthven, Taylor–Aris, Edwards–Richardson, Wakao–Funazkri) use the mixture-averaged $D_{m,i}$ of each component. $D_{m,i}$ changes as $T^{3/2}/P$ ([Transport Correlations](transport-correlations.md#molecular-diffusivity-of-each-component)).
@@ -366,6 +368,8 @@ for c in ("CO2", "N2"):
     sim.fluid.gas_heat_capacity[c] = 30.7          # J/(mol K)
 sim.fluid.viscosity_mode = "constant"
 sim.fluid.viscosity = 1.72e-5                      # Pa s
+sim.fluid.thermal_conductivity_mode = "constant"
+sim.fluid.thermal_conductivity = 0.04              # W/(m K)
 ```
 
 Then run the deck again on twice the cells. If a disagreement changes with the grid, it is a numerical disagreement.

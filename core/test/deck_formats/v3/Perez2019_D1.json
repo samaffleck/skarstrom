@@ -14,6 +14,8 @@
     "gas_heat_capacity_mode": "constant",
     "viscosity_mode": "polynomial",
     "viscosity": "1.8e-05",
+    "thermal_conductivity_mode": "polynomial",
+    "thermal_conductivity": "0.025",
     "phase": "gas",
     "equation_of_state": "ideal_gas",
     "binary_interaction": {

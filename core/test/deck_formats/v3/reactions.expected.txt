@@ -335,6 +335,8 @@ fluid.heat_of_adsorption_convention	0	0
 fluid.gas_heat_capacity_mode	0	0
 fluid.viscosity_mode	0	0
 fluid.viscosity	1.8e-05	1.8e-05
+fluid.thermal_conductivity_mode	0	0
+fluid.thermal_conductivity	0.025	0.025000000000000001
 fluid.phase	0	0
 fluid.equation_of_state	0	0
 fluid.binary_interaction[Methane][Water]	0	0

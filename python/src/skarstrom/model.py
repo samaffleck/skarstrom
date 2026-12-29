@@ -1830,6 +1830,11 @@ class Fluid(_Node):
     """"polynomial" (mole-fraction average of the pure-component fits) or "constant" (viscosity)."""
     viscosity = Real()
     """Gas mixture viscosity of the "constant" viscosity mode [Pa.s]."""
+    thermal_conductivity_mode = Choice()
+    """"polynomial" (mole-fraction average of the pure-component fits) or "constant" (thermal_conductivity).
+    *New in 0.27.*"""
+    thermal_conductivity = Real()
+    """Gas mixture thermal conductivity of the "constant" thermal conductivity mode [W/(m.K)]. *New in 0.27.*"""
     phase = Choice()
     """"gas" (ideal-gas law, the default) or "liquid" (a weakly compressible liquid; the first component is the
     solvent, whose liquid data give the heat capacity, viscosity, conductivity and the defaults below).

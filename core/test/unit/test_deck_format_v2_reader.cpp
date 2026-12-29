@@ -694,6 +694,32 @@ TEST(DeckFormatV2Reader, ALeftOutAdvectionSchemeKeepsTheDefaultOfItsFormat) {
                      &notes),
             AdvectionScheme::Upwind);
   EXPECT_TRUE(notes.empty());
+
+  // The migration leaves the gas conductivity alone: stored or left out, a
+  // format 2 file reads as before, and the save is format 3 with both keys.
+  const std::string constant = Edit(Perez(), [](rj::Document& d) {
+    d["format_version"].SetInt(2);
+    d["fluid"]["thermal_conductivity_mode"].SetString("constant");
+    d["fluid"]["thermal_conductivity"].SetString("0.05");
+  });
+  const std::string left_out = Edit(Perez(), [](rj::Document& d) {
+    d["format_version"].SetInt(2);
+    d["fluid"].RemoveMember("thermal_conductivity_mode");
+    d["fluid"].RemoveMember("thermal_conductivity");
+  });
+  for (const auto& text : {constant, left_out}) {
+    const bool stored = text == constant;
+    UserData d, saved;
+    LoadDeck(d, text);
+    const std::string save = SaveDeck(d);
+    EXPECT_TRUE(Has(save, "\"thermal_conductivity_mode\""));
+    LoadDeck(saved, save);
+    for (UserData* data : {&d, &saved}) {
+      EXPECT_EQ(data->fluid.thermal_conductivity_mode_,
+                stored ? GasThermalConductivityMode::CONSTANT : UserData{}.fluid.thermal_conductivity_mode_);
+      EXPECT_DOUBLE_EQ(ParameterRegistry(*data).Find("fluid.thermal_conductivity")->GetValue(), stored ? 0.05 : 0.025);
+    }
+  }
 }
 
 // The registry of a deck, one line per entry: path, text and value.

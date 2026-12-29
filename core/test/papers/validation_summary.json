@@ -1110,6 +1110,501 @@
       ]
     },
     {
+      "paper": "ferreira_2015",
+      "case": "Breakthrough_Ar",
+      "metrics": [
+        {
+          "quantity": "Argon breakthrough time vs experiment",
+          "simulated": 157.3615852,
+          "reference": 167,
+          "error": 0.05771505887,
+          "metric": "rel_error",
+          "tolerance": 0.065,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Section 3.3.2",
+          "note": "printed in the text; measured; engine: half of the feed mole fraction"
+        }
+      ]
+    },
+    {
+      "paper": "ferreira_2015",
+      "case": "Breakthrough_N2",
+      "metrics": [
+        {
+          "quantity": "Nitrogen breakthrough time vs experiment",
+          "simulated": 444.4873738,
+          "reference": 468,
+          "error": 0.05024065435,
+          "metric": "rel_error",
+          "tolerance": 0.055,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Section 3.3.2",
+          "note": "printed in the text; measured; engine: half of the feed mole fraction"
+        }
+      ]
+    },
+    {
+      "paper": "ferreira_2015",
+      "case": "Breakthrough_O2",
+      "metrics": [
+        {
+          "quantity": "Oxygen breakthrough time vs experiment",
+          "simulated": 143.6760342,
+          "reference": 155,
+          "error": 0.0730578441,
+          "metric": "rel_error",
+          "tolerance": 0.08,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Section 3.3.2",
+          "note": "printed in the text; measured; engine: half of the feed mole fraction"
+        }
+      ]
+    },
+    {
+      "paper": "ferreira_2015",
+      "case": "Breakthrough_air",
+      "metrics": [
+        {
+          "quantity": "Argon breakthrough time vs experiment",
+          "simulated": 300.0845827,
+          "reference": 323,
+          "error": 0.0709455645,
+          "metric": "rel_error",
+          "tolerance": 0.08,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Section 3.3.2, Fig. 3.12",
+          "note": "printed in the text; measured; engine: half of the feed mole fraction"
+        },
+        {
+          "quantity": "Nitrogen breakthrough time vs experiment",
+          "simulated": 525.9165316,
+          "reference": 510,
+          "error": 0.03120888547,
+          "metric": "rel_error",
+          "tolerance": 0.035,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Section 3.3.2, Fig. 3.12",
+          "note": "printed in the text; measured; engine: half of the feed mole fraction"
+        },
+        {
+          "quantity": "Oxygen breakthrough time vs experiment",
+          "simulated": 287.5981478,
+          "reference": 315,
+          "error": 0.08699000702,
+          "metric": "rel_error",
+          "tolerance": 0.095,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Section 3.3.2, Fig. 3.12",
+          "note": "printed in the text; measured; engine: half of the feed mole fraction"
+        }
+      ]
+    },
+    {
+      "paper": "ferreira_2015",
+      "case": "Breakthrough_air_O2_bed",
+      "metrics": [
+        {
+          "quantity": "Argon breakthrough time vs experiment",
+          "simulated": 281.0371488,
+          "reference": 266,
+          "error": 0.05653063462,
+          "metric": "rel_error",
+          "tolerance": 0.065,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Section 3.3.2, Fig. 3.14",
+          "note": "printed in the text; measured; engine: half of the feed mole fraction"
+        },
+        {
+          "quantity": "Nitrogen breakthrough time vs experiment",
+          "simulated": 536.737023,
+          "reference": 526,
+          "error": 0.02041259118,
+          "metric": "rel_error",
+          "tolerance": 0.025,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Section 3.3.2, Fig. 3.14",
+          "note": "printed in the text; measured; engine: half of the feed mole fraction"
+        }
+      ]
+    },
+    {
+      "paper": "ferreira_2015",
+      "case": "Run10",
+      "metrics": [
+        {
+          "quantity": "O2 purity vs experiment",
+          "simulated": 98.90052515,
+          "reference": 99.02,
+          "error": 0.1194748506,
+          "metric": "abs_error",
+          "tolerance": 0.15,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 10 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",
+          "note": "measured"
+        },
+        {
+          "quantity": "O2 recovery vs experiment",
+          "simulated": 6.533116149,
+          "reference": 7.42,
+          "error": 0.886883851,
+          "metric": "abs_error",
+          "tolerance": 0.94,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 10 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",
+          "note": "measured"
+        },
+        {
+          "quantity": "O2 purity vs paper model",
+          "simulated": 98.90052515,
+          "reference": 99.04,
+          "error": 0.1394748506,
+          "metric": "abs_error",
+          "tolerance": 0.17,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 10 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",
+          "note": "the authors' Aspen Adsorption simulation"
+        },
+        {
+          "quantity": "O2 recovery vs paper model",
+          "simulated": 6.533116149,
+          "reference": 7.32,
+          "error": 0.786883851,
+          "metric": "abs_error",
+          "tolerance": 0.84,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 10 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",
+          "note": "the authors' Aspen Adsorption simulation"
+        }
+      ]
+    },
+    {
+      "paper": "ferreira_2015",
+      "case": "Run24",
+      "metrics": [
+        {
+          "quantity": "O2 purity vs experiment",
+          "simulated": 99.03665192,
+          "reference": 99.03,
+          "error": 0.006651922932,
+          "metric": "abs_error",
+          "tolerance": 0.04,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 24 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",
+          "note": "measured"
+        },
+        {
+          "quantity": "O2 recovery vs experiment",
+          "simulated": 6.856845809,
+          "reference": 7.69,
+          "error": 0.8331541905,
+          "metric": "abs_error",
+          "tolerance": 0.88,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 24 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",
+          "note": "measured"
+        },
+        {
+          "quantity": "O2 purity vs paper model",
+          "simulated": 99.03665192,
+          "reference": 99.04,
+          "error": 0.003348077068,
+          "metric": "abs_error",
+          "tolerance": 0.03,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 24 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",
+          "note": "the authors' Aspen Adsorption simulation"
+        },
+        {
+          "quantity": "O2 recovery vs paper model",
+          "simulated": 6.856845809,
+          "reference": 7.71,
+          "error": 0.8531541905,
+          "metric": "abs_error",
+          "tolerance": 0.9,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 24 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar)",
+          "note": "the authors' Aspen Adsorption simulation"
+        }
+      ]
+    },
+    {
+      "paper": "ferreira_2015",
+      "case": "Run25",
+      "metrics": [
+        {
+          "quantity": "O2 purity vs experiment",
+          "simulated": 98.85138512,
+          "reference": 98.83,
+          "error": 0.02138511855,
+          "metric": "abs_error",
+          "tolerance": 0.05,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)",
+          "note": "measured"
+        },
+        {
+          "quantity": "O2 recovery vs experiment",
+          "simulated": 8.732446116,
+          "reference": 9.63,
+          "error": 0.8975538836,
+          "metric": "abs_error",
+          "tolerance": 0.95,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)",
+          "note": "measured"
+        },
+        {
+          "quantity": "O2 purity vs paper model",
+          "simulated": 98.85138512,
+          "reference": 98.86,
+          "error": 0.008614881455,
+          "metric": "abs_error",
+          "tolerance": 0.04,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)",
+          "note": "the authors' Aspen Adsorption simulation"
+        },
+        {
+          "quantity": "O2 recovery vs paper model",
+          "simulated": 8.732446116,
+          "reference": 9.51,
+          "error": 0.7775538836,
+          "metric": "abs_error",
+          "tolerance": 0.83,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar)",
+          "note": "the authors' Aspen Adsorption simulation"
+        }
+      ]
+    },
+    {
+      "paper": "ferreira_2015",
+      "case": "Run3",
+      "metrics": [
+        {
+          "quantity": "O2 purity vs experiment",
+          "simulated": 98.87721091,
+          "reference": 98.98,
+          "error": 0.1027890897,
+          "metric": "abs_error",
+          "tolerance": 0.13,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 3 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",
+          "note": "measured"
+        },
+        {
+          "quantity": "O2 recovery vs experiment",
+          "simulated": 6.500472722,
+          "reference": 7.33,
+          "error": 0.8295272776,
+          "metric": "abs_error",
+          "tolerance": 0.88,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 3 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",
+          "note": "measured"
+        },
+        {
+          "quantity": "O2 purity vs paper model",
+          "simulated": 98.87721091,
+          "reference": 98.88,
+          "error": 0.002789089702,
+          "metric": "abs_error",
+          "tolerance": 0.03,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 3 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",
+          "note": "the authors' Aspen Adsorption simulation"
+        },
+        {
+          "quantity": "O2 recovery vs paper model",
+          "simulated": 6.500472722,
+          "reference": 7.31,
+          "error": 0.8095272776,
+          "metric": "abs_error",
+          "tolerance": 0.85,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 3 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",
+          "note": "the authors' Aspen Adsorption simulation"
+        }
+      ]
+    },
+    {
+      "paper": "ferreira_2015",
+      "case": "Run30",
+      "metrics": [
+        {
+          "quantity": "O2 purity vs experiment",
+          "simulated": 99.15206359,
+          "reference": 99.1,
+          "error": 0.05206358687,
+          "metric": "abs_error",
+          "tolerance": 0.08,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 30 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)",
+          "note": "measured"
+        },
+        {
+          "quantity": "O2 recovery vs experiment",
+          "simulated": 5.843553904,
+          "reference": 6.61,
+          "error": 0.7664460961,
+          "metric": "abs_error",
+          "tolerance": 0.82,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 30 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)",
+          "note": "measured"
+        },
+        {
+          "quantity": "O2 purity vs paper model",
+          "simulated": 99.15206359,
+          "reference": 99.14,
+          "error": 0.01206358687,
+          "metric": "abs_error",
+          "tolerance": 0.04,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 30 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)",
+          "note": "the authors' Aspen Adsorption simulation"
+        },
+        {
+          "quantity": "O2 recovery vs paper model",
+          "simulated": 5.843553904,
+          "reference": 6.64,
+          "error": 0.7964460961,
+          "metric": "abs_error",
+          "tolerance": 0.85,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.5, run 30 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar)",
+          "note": "the authors' Aspen Adsorption simulation"
+        }
+      ]
+    },
+    {
+      "paper": "ferreira_2015",
+      "case": "Run31",
+      "metrics": [
+        {
+          "quantity": "O2 purity vs experiment",
+          "simulated": 99.09033259,
+          "reference": 99.12,
+          "error": 0.02966741242,
+          "metric": "abs_error",
+          "tolerance": 0.05,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.7, run 31 (t_PR 5 s, t_AD 6 s, t_B 1.2 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",
+          "note": "measured"
+        },
+        {
+          "quantity": "O2 recovery vs experiment",
+          "simulated": 5.538828633,
+          "reference": 6.35,
+          "error": 0.8111713674,
+          "metric": "abs_error",
+          "tolerance": 0.85,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.7, run 31 (t_PR 5 s, t_AD 6 s, t_B 1.2 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",
+          "note": "measured"
+        },
+        {
+          "quantity": "O2 purity vs paper model",
+          "simulated": 99.09033259,
+          "reference": 99.07,
+          "error": 0.02033258758,
+          "metric": "abs_error",
+          "tolerance": 0.05,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.7, run 31 (t_PR 5 s, t_AD 6 s, t_B 1.2 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",
+          "note": "the authors' Aspen Adsorption simulation"
+        },
+        {
+          "quantity": "O2 recovery vs paper model",
+          "simulated": 5.538828633,
+          "reference": 6.25,
+          "error": 0.7111713674,
+          "metric": "abs_error",
+          "tolerance": 0.75,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.7, run 31 (t_PR 5 s, t_AD 6 s, t_B 1.2 s, F_PG 0.1 LSTP/min, P_H 1.6 bar)",
+          "note": "the authors' Aspen Adsorption simulation"
+        },
+        {
+          "quantity": "column pressure over the cycle vs experiment",
+          "simulated": 0.04385297106,
+          "reference": 0,
+          "error": 0.04385297106,
+          "metric": "rmse",
+          "tolerance": 0.05,
+          "pass": true,
+          "units": "bar",
+          "error_units": "bar",
+          "source": "Fig. 4.4 (digitised symbols)",
+          "note": "the valve and pump coefficients are set with this curve; RMSE over 52 digitised points"
+        }
+      ]
+    },
+    {
       "paper": "ferru_2026",
       "case": "Fig10_CondensationWindow",
       "metrics": [
@@ -6947,6 +7442,789 @@
       ]
     },
     {
+      "paper": "schell_2013",
+      "case": "Fig6_10bar_40s",
+      "metrics": [
+        {
+          "quantity": "bed temperature at z = 10 cm vs experiment",
+          "simulated": 1.985475066,
+          "reference": 0,
+          "error": 1.985475066,
+          "metric": "rmse",
+          "tolerance": 2.2,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 6c (digitised symbols)",
+          "note": "RMSE over 53 digitised points"
+        },
+        {
+          "quantity": "bed temperature at z = 35 cm vs experiment",
+          "simulated": 2.402555034,
+          "reference": 0,
+          "error": 2.402555034,
+          "metric": "rmse",
+          "tolerance": 2.6,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 6c (digitised symbols)",
+          "note": "RMSE over 52 digitised points"
+        },
+        {
+          "quantity": "bed temperature at z = 60 cm vs experiment",
+          "simulated": 3.997330365,
+          "reference": 0,
+          "error": 3.997330365,
+          "metric": "rmse",
+          "tolerance": 4.2,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 6c (digitised symbols)",
+          "note": "RMSE over 46 digitised points"
+        },
+        {
+          "quantity": "bed temperature at z = 85 cm vs experiment",
+          "simulated": 0.5323036387,
+          "reference": 0,
+          "error": 0.5323036387,
+          "metric": "rmse",
+          "tolerance": 0.65,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 6c (digitised symbols)",
+          "note": "RMSE over 36 digitised points"
+        },
+        {
+          "quantity": "bed temperature at z = 110 cm vs experiment",
+          "simulated": 1.441305512,
+          "reference": 0,
+          "error": 1.441305512,
+          "metric": "rmse",
+          "tolerance": 1.6,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 6c (digitised symbols)",
+          "note": "RMSE over 56 digitised points"
+        },
+        {
+          "quantity": "pressure after equalisation vs experiment",
+          "simulated": 4.963835172,
+          "reference": 5.51,
+          "error": 0.546164828,
+          "metric": "abs_error",
+          "tolerance": 0.6,
+          "pass": true,
+          "units": "bar",
+          "error_units": "bar",
+          "source": "Fig. 7 (digitised asterisk)",
+          "note": ""
+        },
+        {
+          "quantity": "pressure after equalisation vs paper model",
+          "simulated": 4.963835172,
+          "reference": 5,
+          "error": 0.03616482804,
+          "metric": "abs_error",
+          "tolerance": 0.08,
+          "pass": true,
+          "units": "bar",
+          "error_units": "bar",
+          "source": "Fig. 7 (digitised circle)",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "paper": "schell_2013",
+      "case": "Fig6_20bar_40s",
+      "metrics": [
+        {
+          "quantity": "bed temperature at z = 10 cm vs experiment",
+          "simulated": 3.894524687,
+          "reference": 0,
+          "error": 3.894524687,
+          "metric": "rmse",
+          "tolerance": 4.1,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 6b (digitised symbols)",
+          "note": "RMSE over 36 digitised points"
+        },
+        {
+          "quantity": "bed temperature at z = 35 cm vs experiment",
+          "simulated": 1.993760874,
+          "reference": 0,
+          "error": 1.993760874,
+          "metric": "rmse",
+          "tolerance": 2.2,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 6b (digitised symbols)",
+          "note": "RMSE over 52 digitised points"
+        },
+        {
+          "quantity": "bed temperature at z = 60 cm vs experiment",
+          "simulated": 2.704855982,
+          "reference": 0,
+          "error": 2.704855982,
+          "metric": "rmse",
+          "tolerance": 2.9,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 6b (digitised symbols)",
+          "note": "RMSE over 48 digitised points"
+        },
+        {
+          "quantity": "bed temperature at z = 85 cm vs experiment",
+          "simulated": 3.187946136,
+          "reference": 0,
+          "error": 3.187946136,
+          "metric": "rmse",
+          "tolerance": 3.4,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 6b (digitised symbols)",
+          "note": "RMSE over 48 digitised points"
+        },
+        {
+          "quantity": "bed temperature at z = 110 cm vs experiment",
+          "simulated": 4.616002749,
+          "reference": 0,
+          "error": 4.616002749,
+          "metric": "rmse",
+          "tolerance": 4.9,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 6b (digitised symbols)",
+          "note": "RMSE over 55 digitised points"
+        },
+        {
+          "quantity": "pressure after equalisation vs experiment",
+          "simulated": 8.603393745,
+          "reference": 9.5,
+          "error": 0.8966062552,
+          "metric": "abs_error",
+          "tolerance": 1,
+          "pass": true,
+          "units": "bar",
+          "error_units": "bar",
+          "source": "Fig. 7 (digitised asterisk)",
+          "note": ""
+        },
+        {
+          "quantity": "pressure after equalisation vs paper model",
+          "simulated": 8.603393745,
+          "reference": 8.69,
+          "error": 0.08660625524,
+          "metric": "abs_error",
+          "tolerance": 0.13,
+          "pass": true,
+          "units": "bar",
+          "error_units": "bar",
+          "source": "Fig. 7 (digitised circle)",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "paper": "schell_2013",
+      "case": "Fig6_30bar_35s",
+      "metrics": [
+        {
+          "quantity": "bed temperature at z = 10 cm vs experiment",
+          "simulated": 2.587806349,
+          "reference": 0,
+          "error": 2.587806349,
+          "metric": "rmse",
+          "tolerance": 2.8,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 6a (digitised symbols)",
+          "note": "RMSE over 27 digitised points"
+        },
+        {
+          "quantity": "bed temperature at z = 35 cm vs experiment",
+          "simulated": 2.195286179,
+          "reference": 0,
+          "error": 2.195286179,
+          "metric": "rmse",
+          "tolerance": 2.4,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 6a (digitised symbols)",
+          "note": "RMSE over 37 digitised points"
+        },
+        {
+          "quantity": "bed temperature at z = 60 cm vs experiment",
+          "simulated": 4.067902121,
+          "reference": 0,
+          "error": 4.067902121,
+          "metric": "rmse",
+          "tolerance": 4.3,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 6a (digitised symbols)",
+          "note": "RMSE over 40 digitised points"
+        },
+        {
+          "quantity": "bed temperature at z = 85 cm vs experiment",
+          "simulated": 4.117826383,
+          "reference": 0,
+          "error": 4.117826383,
+          "metric": "rmse",
+          "tolerance": 4.3,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 6a (digitised symbols)",
+          "note": "RMSE over 42 digitised points"
+        },
+        {
+          "quantity": "bed temperature at z = 110 cm vs experiment",
+          "simulated": 6.030466232,
+          "reference": 0,
+          "error": 6.030466232,
+          "metric": "rmse",
+          "tolerance": 6.3,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 6a (digitised symbols)",
+          "note": "RMSE over 45 digitised points"
+        },
+        {
+          "quantity": "pressure after equalisation vs experiment",
+          "simulated": 12.13318143,
+          "reference": 13.61,
+          "error": 1.476818572,
+          "metric": "abs_error",
+          "tolerance": 1.6,
+          "pass": true,
+          "units": "bar",
+          "error_units": "bar",
+          "source": "Fig. 7 (digitised asterisk)",
+          "note": ""
+        },
+        {
+          "quantity": "pressure after equalisation vs paper model",
+          "simulated": 12.13318143,
+          "reference": 12.21,
+          "error": 0.07681857178,
+          "metric": "abs_error",
+          "tolerance": 0.12,
+          "pass": true,
+          "units": "bar",
+          "error_units": "bar",
+          "source": "Fig. 7 (digitised circle)",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "paper": "schell_2013",
+      "case": "Table2_20bar_100s",
+      "metrics": [
+        {
+          "quantity": "H2 purity vs experiment",
+          "simulated": 74.98392632,
+          "reference": 71.8,
+          "error": 3.183926322,
+          "metric": "abs_error",
+          "tolerance": 3.4,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 100 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 1.5"
+        },
+        {
+          "quantity": "H2 purity vs paper model",
+          "simulated": 74.98392632,
+          "reference": 75.2,
+          "error": 0.2160736779,
+          "metric": "abs_error",
+          "tolerance": 0.35,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Fig. 9 (digitised line)",
+          "note": ""
+        },
+        {
+          "quantity": "H2 purity vs repeat experiment",
+          "simulated": 74.98392632,
+          "reference": 72.5,
+          "error": 2.483926322,
+          "metric": "abs_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 100 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 1.5; the paper ran this experiment twice"
+        },
+        {
+          "quantity": "H2 recovery vs experiment",
+          "simulated": 91.78647258,
+          "reference": 93.8,
+          "error": 2.013527422,
+          "metric": "abs_error",
+          "tolerance": 2.3,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 100 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 3.5"
+        },
+        {
+          "quantity": "H2 recovery vs paper model",
+          "simulated": 91.78647258,
+          "reference": 91.2,
+          "error": 0.5864725776,
+          "metric": "abs_error",
+          "tolerance": 0.75,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Fig. 9 (digitised line)",
+          "note": ""
+        },
+        {
+          "quantity": "H2 recovery vs repeat experiment",
+          "simulated": 91.78647258,
+          "reference": 95.4,
+          "error": 3.613527422,
+          "metric": "abs_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 100 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 3.7; the paper ran this experiment twice"
+        },
+        {
+          "quantity": "CO2 purity vs experiment",
+          "simulated": 89.41314532,
+          "reference": 91.1,
+          "error": 1.686854682,
+          "metric": "abs_error",
+          "tolerance": 1.9,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 100 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 5.1; CO2 value computed by difference from the H2 measurement"
+        },
+        {
+          "quantity": "CO2 purity vs paper model",
+          "simulated": 89.41314532,
+          "reference": 88.9,
+          "error": 0.5131453175,
+          "metric": "abs_error",
+          "tolerance": 0.65,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Fig. 9 (digitised line)",
+          "note": ""
+        },
+        {
+          "quantity": "CO2 purity vs repeat experiment",
+          "simulated": 89.41314532,
+          "reference": 93.4,
+          "error": 3.986854682,
+          "metric": "abs_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 100 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 5.4; CO2 value computed by difference from the H2 measurement; the paper ran this experiment twice"
+        },
+        {
+          "quantity": "CO2 recovery vs experiment",
+          "simulated": 69.37888362,
+          "reference": 63.1,
+          "error": 6.278883617,
+          "metric": "abs_error",
+          "tolerance": 6.6,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 100 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 3.5; CO2 value computed by difference from the H2 measurement"
+        },
+        {
+          "quantity": "CO2 recovery vs paper model",
+          "simulated": 69.37888362,
+          "reference": 70,
+          "error": 0.6211163829,
+          "metric": "abs_error",
+          "tolerance": 0.8,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Fig. 9 (digitised line)",
+          "note": ""
+        },
+        {
+          "quantity": "CO2 recovery vs repeat experiment",
+          "simulated": 69.37888362,
+          "reference": 63.9,
+          "error": 5.478883617,
+          "metric": "abs_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 100 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 3.7; CO2 value computed by difference from the H2 measurement; the paper ran this experiment twice"
+        }
+      ]
+    },
+    {
+      "paper": "schell_2013",
+      "case": "Table2_20bar_20s",
+      "metrics": [
+        {
+          "quantity": "H2 purity vs experiment",
+          "simulated": 92.19058061,
+          "reference": 95.2,
+          "error": 3.009419386,
+          "metric": "abs_error",
+          "tolerance": 3.2,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 20 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 1.5"
+        },
+        {
+          "quantity": "H2 purity vs paper model",
+          "simulated": 92.19058061,
+          "reference": 92.3,
+          "error": 0.1094193863,
+          "metric": "abs_error",
+          "tolerance": 0.2,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Fig. 9 (digitised line)",
+          "note": ""
+        },
+        {
+          "quantity": "H2 recovery vs experiment",
+          "simulated": 56.32086199,
+          "reference": 62,
+          "error": 5.67913801,
+          "metric": "abs_error",
+          "tolerance": 6,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 20 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 5.8"
+        },
+        {
+          "quantity": "H2 recovery vs paper model",
+          "simulated": 56.32086199,
+          "reference": 53.9,
+          "error": 2.42086199,
+          "metric": "abs_error",
+          "tolerance": 2.6,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Fig. 9 (digitised line)",
+          "note": ""
+        },
+        {
+          "quantity": "CO2 purity vs experiment",
+          "simulated": 68.55500181,
+          "reference": 71.9,
+          "error": 3.344998192,
+          "metric": "abs_error",
+          "tolerance": 3.6,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 20 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 4.3; CO2 value computed by difference from the H2 measurement"
+        },
+        {
+          "quantity": "CO2 purity vs paper model",
+          "simulated": 68.55500181,
+          "reference": 67.3,
+          "error": 1.255001808,
+          "metric": "abs_error",
+          "tolerance": 1.4,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Fig. 9 (digitised line)",
+          "note": ""
+        },
+        {
+          "quantity": "CO2 recovery vs experiment",
+          "simulated": 95.22998891,
+          "reference": 96.9,
+          "error": 1.670011093,
+          "metric": "abs_error",
+          "tolerance": 1.8,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 20 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 5.8; CO2 value computed by difference from the H2 measurement"
+        },
+        {
+          "quantity": "CO2 recovery vs paper model",
+          "simulated": 95.22998891,
+          "reference": 95.2,
+          "error": 0.02998890694,
+          "metric": "abs_error",
+          "tolerance": 0.2,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Fig. 9 (digitised line)",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "paper": "schell_2013",
+      "case": "Table2_20bar_40s",
+      "metrics": [
+        {
+          "quantity": "H2 purity vs experiment",
+          "simulated": 92.21473021,
+          "reference": 93.4,
+          "error": 1.185269789,
+          "metric": "abs_error",
+          "tolerance": 1.4,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 40 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 1.5"
+        },
+        {
+          "quantity": "H2 purity vs paper model",
+          "simulated": 92.21473021,
+          "reference": 92,
+          "error": 0.2147302108,
+          "metric": "abs_error",
+          "tolerance": 0.35,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Fig. 9 (digitised line)",
+          "note": ""
+        },
+        {
+          "quantity": "H2 recovery vs experiment",
+          "simulated": 76.93678478,
+          "reference": 74.4,
+          "error": 2.536784784,
+          "metric": "abs_error",
+          "tolerance": 2.8,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 40 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 5.7"
+        },
+        {
+          "quantity": "H2 recovery vs paper model",
+          "simulated": 76.93678478,
+          "reference": 77.2,
+          "error": 0.263215216,
+          "metric": "abs_error",
+          "tolerance": 0.4,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Fig. 9 (digitised line)",
+          "note": ""
+        },
+        {
+          "quantity": "CO2 purity vs experiment",
+          "simulated": 80.214164,
+          "reference": 78.7,
+          "error": 1.514163997,
+          "metric": "abs_error",
+          "tolerance": 1.7,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 40 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 4.7; CO2 value computed by difference from the H2 measurement"
+        },
+        {
+          "quantity": "CO2 purity vs paper model",
+          "simulated": 80.214164,
+          "reference": 80.4,
+          "error": 0.185836003,
+          "metric": "abs_error",
+          "tolerance": 0.3,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Fig. 9 (digitised line)",
+          "note": ""
+        },
+        {
+          "quantity": "CO2 recovery vs experiment",
+          "simulated": 93.50637535,
+          "reference": 94.8,
+          "error": 1.293624647,
+          "metric": "abs_error",
+          "tolerance": 1.5,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 40 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 5.7; CO2 value computed by difference from the H2 measurement"
+        },
+        {
+          "quantity": "CO2 recovery vs paper model",
+          "simulated": 93.50637535,
+          "reference": 93.3,
+          "error": 0.2063753535,
+          "metric": "abs_error",
+          "tolerance": 0.35,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Fig. 9 (digitised line)",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "paper": "schell_2013",
+      "case": "Table2_20bar_60s",
+      "metrics": [
+        {
+          "quantity": "H2 purity vs experiment",
+          "simulated": 90.10859985,
+          "reference": 88.5,
+          "error": 1.608599847,
+          "metric": "abs_error",
+          "tolerance": 1.8,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 60 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 1.5"
+        },
+        {
+          "quantity": "H2 purity vs paper model",
+          "simulated": 90.10859985,
+          "reference": 88.7,
+          "error": 1.408599847,
+          "metric": "abs_error",
+          "tolerance": 1.6,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Fig. 9 (digitised line)",
+          "note": ""
+        },
+        {
+          "quantity": "H2 recovery vs experiment",
+          "simulated": 86.94398922,
+          "reference": 93,
+          "error": 6.056010778,
+          "metric": "abs_error",
+          "tolerance": 6.4,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 60 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 5.5"
+        },
+        {
+          "quantity": "H2 recovery vs paper model",
+          "simulated": 86.94398922,
+          "reference": 86.6,
+          "error": 0.3439892216,
+          "metric": "abs_error",
+          "tolerance": 0.5,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Fig. 9 (digitised line)",
+          "note": ""
+        },
+        {
+          "quantity": "CO2 purity vs experiment",
+          "simulated": 87.38578569,
+          "reference": 92.6,
+          "error": 5.214214313,
+          "metric": "abs_error",
+          "tolerance": 5.5,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 60 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 5.7; CO2 value computed by difference from the H2 measurement"
+        },
+        {
+          "quantity": "CO2 purity vs paper model",
+          "simulated": 87.38578569,
+          "reference": 86.9,
+          "error": 0.4857856872,
+          "metric": "abs_error",
+          "tolerance": 0.6,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Fig. 9 (digitised line)",
+          "note": ""
+        },
+        {
+          "quantity": "CO2 recovery vs experiment",
+          "simulated": 90.45687054,
+          "reference": 88,
+          "error": 2.456870541,
+          "metric": "abs_error",
+          "tolerance": 2.7,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2, t_ads = 60 s, p_high = 20 bar",
+          "note": "measured at cyclic steady state; printed uncertainty +/- 5.4; CO2 value computed by difference from the H2 measurement"
+        },
+        {
+          "quantity": "CO2 recovery vs paper model",
+          "simulated": 90.45687054,
+          "reference": 89,
+          "error": 1.456870541,
+          "metric": "abs_error",
+          "tolerance": 1.6,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Fig. 9 (digitised line)",
+          "note": ""
+        }
+      ]
+    },
+    {
       "paper": "stampi_bombelli_2020",
       "case": "CycleA_Base",
       "metrics": [
@@ -9609,6 +10887,772 @@
           "error_units": "-",
           "source": "Table 4, Maximum separation effectiveness, Mg-MOF-74 (single-adsorbent)",
           "note": "CO2 from the evacuation step per bed volume (V_bed = L A) per total cycle time (Sect. 4.2)"
+        }
+      ]
+    },
+    {
+      "paper": "yanez_2020",
+      "case": "Breakthrough_Ar_1bar",
+      "metrics": [
+        {
+          "quantity": "Ar half-height time vs experiment",
+          "simulated": 85.02347788,
+          "reference": 104.0909091,
+          "error": 0.1831805619,
+          "metric": "rel_error",
+          "tolerance": 0.2,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.13, 4.15, 4.16",
+          "note": "first time the curve reaches 0.01 (reference time interpolated from the digitised points)"
+        },
+        {
+          "quantity": "Ar half-height time vs paper model",
+          "simulated": 85.02347788,
+          "reference": 88.04347826,
+          "error": 0.0343012389,
+          "metric": "rel_error",
+          "tolerance": 0.04,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.15, 4.16",
+          "note": "first time the curve reaches 0.01 (reference time interpolated from the digitised points)"
+        },
+        {
+          "quantity": "Ar curve vs paper model",
+          "simulated": 0.03395421874,
+          "reference": 0,
+          "error": 0.03395421874,
+          "metric": "nrmse",
+          "tolerance": 0.04,
+          "pass": true,
+          "units": "-",
+          "error_units": "-",
+          "source": "Fig. 4.15, 4.16",
+          "note": "RMSE over the feed mole fraction"
+        }
+      ]
+    },
+    {
+      "paper": "yanez_2020",
+      "case": "Breakthrough_Ar_4p5bar",
+      "metrics": [
+        {
+          "quantity": "Ar half-height time vs experiment",
+          "simulated": 69.78857975,
+          "reference": 86.75,
+          "error": 0.1955206946,
+          "metric": "rel_error",
+          "tolerance": 0.21,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.13, 4.15, 4.16",
+          "note": "first time the curve reaches 0.01 (reference time interpolated from the digitised points)"
+        }
+      ]
+    },
+    {
+      "paper": "yanez_2020",
+      "case": "Breakthrough_CH4_1bar",
+      "metrics": [
+        {
+          "quantity": "CH4 half-height time vs experiment",
+          "simulated": 318.2844162,
+          "reference": 339.4444444,
+          "error": 0.06233723535,
+          "metric": "rel_error",
+          "tolerance": 0.07,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.13, 4.15, 4.16",
+          "note": "first time the curve reaches 0.075 (reference time interpolated from the digitised points)"
+        },
+        {
+          "quantity": "CH4 half-height time vs paper model",
+          "simulated": 318.2844162,
+          "reference": 325.042735,
+          "error": 0.02079209313,
+          "metric": "rel_error",
+          "tolerance": 0.03,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.15, 4.16",
+          "note": "first time the curve reaches 0.075 (reference time interpolated from the digitised points)"
+        },
+        {
+          "quantity": "CH4 curve vs paper model",
+          "simulated": 0.02533892138,
+          "reference": 0,
+          "error": 0.02533892138,
+          "metric": "nrmse",
+          "tolerance": 0.03,
+          "pass": true,
+          "units": "-",
+          "error_units": "-",
+          "source": "Fig. 4.15, 4.16",
+          "note": "RMSE over the feed mole fraction"
+        },
+        {
+          "quantity": "bed temperature at the bottom thermocouple vs experiment",
+          "simulated": 0.4694530059,
+          "reference": 0,
+          "error": 0.4694530059,
+          "metric": "rmse",
+          "tolerance": 0.55,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 4.15, 4.16",
+          "note": "RMSE over 70 digitised points"
+        },
+        {
+          "quantity": "bed temperature at the top thermocouple vs experiment",
+          "simulated": 0.2104493163,
+          "reference": 0,
+          "error": 0.2104493163,
+          "metric": "rmse",
+          "tolerance": 0.25,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 4.15, 4.16",
+          "note": "RMSE over 70 digitised points"
+        }
+      ]
+    },
+    {
+      "paper": "yanez_2020",
+      "case": "Breakthrough_CH4_4p5bar",
+      "metrics": [
+        {
+          "quantity": "CH4 half-height time vs experiment",
+          "simulated": 218.1180429,
+          "reference": 236.142132,
+          "error": 0.07632729037,
+          "metric": "rel_error",
+          "tolerance": 0.085,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.13, 4.15, 4.16",
+          "note": "first time the curve reaches 0.075 (reference time interpolated from the digitised points)"
+        }
+      ]
+    },
+    {
+      "paper": "yanez_2020",
+      "case": "Breakthrough_H2_1bar",
+      "metrics": [
+        {
+          "quantity": "H2 half-height time vs experiment",
+          "simulated": 28.67821392,
+          "reference": 42.40384615,
+          "error": 0.3236883792,
+          "metric": "rel_error",
+          "tolerance": 0.34,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.13, 4.15, 4.16",
+          "note": "first time the curve reaches 0.1 (reference time interpolated from the digitised points)"
+        },
+        {
+          "quantity": "H2 half-height time vs paper model",
+          "simulated": 28.67821392,
+          "reference": 30.14893617,
+          "error": 0.04878189539,
+          "metric": "rel_error",
+          "tolerance": 0.055,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.15, 4.16",
+          "note": "first time the curve reaches 0.1 (reference time interpolated from the digitised points)"
+        },
+        {
+          "quantity": "H2 curve vs paper model",
+          "simulated": 0.03300192064,
+          "reference": 0,
+          "error": 0.03300192064,
+          "metric": "nrmse",
+          "tolerance": 0.04,
+          "pass": true,
+          "units": "-",
+          "error_units": "-",
+          "source": "Fig. 4.15, 4.16",
+          "note": "RMSE over the feed mole fraction"
+        }
+      ]
+    },
+    {
+      "paper": "yanez_2020",
+      "case": "Breakthrough_H2_4p5bar",
+      "metrics": [
+        {
+          "quantity": "H2 half-height time vs experiment",
+          "simulated": 23.71134308,
+          "reference": 35.28855721,
+          "error": 0.3280727536,
+          "metric": "rel_error",
+          "tolerance": 0.345,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.13, 4.15, 4.16",
+          "note": "first time the curve reaches 0.1 (reference time interpolated from the digitised points)"
+        }
+      ]
+    },
+    {
+      "paper": "yanez_2020",
+      "case": "Breakthrough_N2_1bar",
+      "metrics": [
+        {
+          "quantity": "N2 half-height time vs experiment",
+          "simulated": 209.3647315,
+          "reference": 232.1911422,
+          "error": 0.09830870594,
+          "metric": "rel_error",
+          "tolerance": 0.11,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.13, 4.15, 4.16",
+          "note": "first time the curve reaches 0.125 (reference time interpolated from the digitised points)"
+        },
+        {
+          "quantity": "N2 half-height time vs paper model",
+          "simulated": 209.3647315,
+          "reference": 238.0825959,
+          "error": 0.1206214352,
+          "metric": "rel_error",
+          "tolerance": 0.13,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.15, 4.16",
+          "note": "first time the curve reaches 0.125 (reference time interpolated from the digitised points)"
+        },
+        {
+          "quantity": "N2 curve vs paper model",
+          "simulated": 0.1400133025,
+          "reference": 0,
+          "error": 0.1400133025,
+          "metric": "nrmse",
+          "tolerance": 0.15,
+          "pass": true,
+          "units": "-",
+          "error_units": "-",
+          "source": "Fig. 4.15, 4.16",
+          "note": "RMSE over the feed mole fraction"
+        },
+        {
+          "quantity": "bed temperature at the bottom thermocouple vs experiment",
+          "simulated": 0.3636176835,
+          "reference": 0,
+          "error": 0.3636176835,
+          "metric": "rmse",
+          "tolerance": 0.4,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 4.15, 4.16",
+          "note": "RMSE over 70 digitised points"
+        },
+        {
+          "quantity": "bed temperature at the top thermocouple vs experiment",
+          "simulated": 0.2471654013,
+          "reference": 0,
+          "error": 0.2471654013,
+          "metric": "rmse",
+          "tolerance": 0.3,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 4.15, 4.16",
+          "note": "RMSE over 70 digitised points"
+        }
+      ]
+    },
+    {
+      "paper": "yanez_2020",
+      "case": "Breakthrough_N2_4p5bar",
+      "metrics": [
+        {
+          "quantity": "N2 half-height time vs experiment",
+          "simulated": 143.4994056,
+          "reference": 155.3802281,
+          "error": 0.07646289805,
+          "metric": "rel_error",
+          "tolerance": 0.085,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.13, 4.15, 4.16",
+          "note": "first time the curve reaches 0.125 (reference time interpolated from the digitised points)"
+        }
+      ]
+    },
+    {
+      "paper": "yanez_2020",
+      "case": "Breakthrough_mixture_1bar",
+      "metrics": [
+        {
+          "quantity": "H2 half-height time vs experiment",
+          "simulated": 40.3155912,
+          "reference": 58.80608974,
+          "error": 0.3144316962,
+          "metric": "rel_error",
+          "tolerance": 0.33,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.13, 4.15, 4.16",
+          "note": "first time the curve reaches 0.1 (reference time interpolated from the digitised points)"
+        },
+        {
+          "quantity": "H2 half-height time vs paper model",
+          "simulated": 40.3155912,
+          "reference": 42.38772455,
+          "error": 0.0488852227,
+          "metric": "rel_error",
+          "tolerance": 0.06,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.15, 4.16",
+          "note": "first time the curve reaches 0.1 (reference time interpolated from the digitised points)"
+        },
+        {
+          "quantity": "H2 curve vs paper model",
+          "simulated": 0.1044120949,
+          "reference": 0,
+          "error": 0.1044120949,
+          "metric": "nrmse",
+          "tolerance": 0.12,
+          "pass": true,
+          "units": "-",
+          "error_units": "-",
+          "source": "Fig. 4.15, 4.16",
+          "note": "RMSE over the feed mole fraction"
+        },
+        {
+          "quantity": "Ar half-height time vs experiment",
+          "simulated": 113.0910041,
+          "reference": 133.3783784,
+          "error": 0.1521039206,
+          "metric": "rel_error",
+          "tolerance": 0.17,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.13, 4.15, 4.16",
+          "note": "first time the curve reaches 0.01 (reference time interpolated from the digitised points)"
+        },
+        {
+          "quantity": "Ar half-height time vs paper model",
+          "simulated": 113.0910041,
+          "reference": 119,
+          "error": 0.04965542775,
+          "metric": "rel_error",
+          "tolerance": 0.06,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.15, 4.16",
+          "note": "first time the curve reaches 0.01 (reference time interpolated from the digitised points)"
+        },
+        {
+          "quantity": "Ar curve vs paper model",
+          "simulated": 0.224055416,
+          "reference": 0,
+          "error": 0.224055416,
+          "metric": "nrmse",
+          "tolerance": 0.24,
+          "pass": true,
+          "units": "-",
+          "error_units": "-",
+          "source": "Fig. 4.15, 4.16",
+          "note": "RMSE over the feed mole fraction"
+        },
+        {
+          "quantity": "N2 half-height time vs experiment",
+          "simulated": 214.5371324,
+          "reference": 260.0987433,
+          "error": 0.1751704384,
+          "metric": "rel_error",
+          "tolerance": 0.19,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.13, 4.15, 4.16",
+          "note": "first time the curve reaches 0.125 (reference time interpolated from the digitised points)"
+        },
+        {
+          "quantity": "N2 half-height time vs paper model",
+          "simulated": 214.5371324,
+          "reference": 241.7083333,
+          "error": 0.1124131741,
+          "metric": "rel_error",
+          "tolerance": 0.125,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.15, 4.16",
+          "note": "first time the curve reaches 0.125 (reference time interpolated from the digitised points)"
+        },
+        {
+          "quantity": "N2 curve vs paper model",
+          "simulated": 0.1995838177,
+          "reference": 0,
+          "error": 0.1995838177,
+          "metric": "nrmse",
+          "tolerance": 0.21,
+          "pass": true,
+          "units": "-",
+          "error_units": "-",
+          "source": "Fig. 4.15, 4.16",
+          "note": "RMSE over the feed mole fraction"
+        },
+        {
+          "quantity": "CH4 half-height time vs experiment",
+          "simulated": 297.1557516,
+          "reference": 346.2371134,
+          "error": 0.1417565013,
+          "metric": "rel_error",
+          "tolerance": 0.155,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.13, 4.15, 4.16",
+          "note": "first time the curve reaches 0.075 (reference time interpolated from the digitised points)"
+        },
+        {
+          "quantity": "CH4 half-height time vs paper model",
+          "simulated": 297.1557516,
+          "reference": 305,
+          "error": 0.02571884731,
+          "metric": "rel_error",
+          "tolerance": 0.035,
+          "pass": true,
+          "units": "s",
+          "error_units": "-",
+          "source": "Fig. 4.15, 4.16",
+          "note": "first time the curve reaches 0.075 (reference time interpolated from the digitised points)"
+        },
+        {
+          "quantity": "CH4 curve vs paper model",
+          "simulated": 0.04389063194,
+          "reference": 0,
+          "error": 0.04389063194,
+          "metric": "nrmse",
+          "tolerance": 0.05,
+          "pass": true,
+          "units": "-",
+          "error_units": "-",
+          "source": "Fig. 4.15, 4.16",
+          "note": "RMSE over the feed mole fraction"
+        },
+        {
+          "quantity": "bed temperature at the bottom thermocouple vs experiment",
+          "simulated": 0.5549896578,
+          "reference": 0,
+          "error": 0.5549896578,
+          "metric": "rmse",
+          "tolerance": 0.6,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 4.15, 4.16",
+          "note": "RMSE over 70 digitised points"
+        },
+        {
+          "quantity": "bed temperature at the top thermocouple vs experiment",
+          "simulated": 0.4567709175,
+          "reference": 0,
+          "error": 0.4567709175,
+          "metric": "rmse",
+          "tolerance": 0.5,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 4.15, 4.16",
+          "note": "RMSE over 70 digitised points"
+        }
+      ]
+    },
+    {
+      "paper": "yanez_2020",
+      "case": "Table4.10_Run09",
+      "metrics": [
+        {
+          "quantity": "H2 recovery vs experiment",
+          "simulated": 52.73327555,
+          "reference": 62.1,
+          "error": 9.366724448,
+          "metric": "abs_error",
+          "tolerance": 9.6,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.10, run 9 (P_h 8 bar, t_ad 75 s, P/F 0.09)",
+          "note": "measured at cyclic steady state"
+        },
+        {
+          "quantity": "H2 purity vs experiment",
+          "simulated": 99.99656235,
+          "reference": 99.84,
+          "error": 0.1565623454,
+          "metric": "abs_error",
+          "tolerance": 0.17,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.10, run 9 (P_h 8 bar, t_ad 75 s, P/F 0.09)",
+          "note": "measured at cyclic steady state"
+        },
+        {
+          "quantity": "N2 + Ar in the H2 product vs experiment",
+          "simulated": 34.37644532,
+          "reference": 1551,
+          "error": 1516.623555,
+          "metric": "abs_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "ppm",
+          "error_units": "ppm",
+          "source": "Table 4.10, run 9 (P_h 8 bar, t_ad 75 s, P/F 0.09)",
+          "note": "measured at cyclic steady state; the engine's front is sharper than the measured one (README)"
+        }
+      ]
+    },
+    {
+      "paper": "yanez_2020",
+      "case": "Table4.10_Run12",
+      "metrics": [
+        {
+          "quantity": "H2 recovery vs experiment",
+          "simulated": 48.50373549,
+          "reference": 60.6,
+          "error": 12.09626451,
+          "metric": "abs_error",
+          "tolerance": 12.3,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.10, run 12 (P_h 7 bar, t_ad 60 s, P/F 0.09)",
+          "note": "measured at cyclic steady state"
+        },
+        {
+          "quantity": "H2 purity vs experiment",
+          "simulated": 99.99614351,
+          "reference": 99.82,
+          "error": 0.1761435138,
+          "metric": "abs_error",
+          "tolerance": 0.19,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.10, run 12 (P_h 7 bar, t_ad 60 s, P/F 0.09)",
+          "note": "measured at cyclic steady state"
+        },
+        {
+          "quantity": "N2 + Ar in the H2 product vs experiment",
+          "simulated": 38.56434197,
+          "reference": 1764,
+          "error": 1725.435658,
+          "metric": "abs_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "ppm",
+          "error_units": "ppm",
+          "source": "Table 4.10, run 12 (P_h 7 bar, t_ad 60 s, P/F 0.09)",
+          "note": "measured at cyclic steady state; the engine's front is sharper than the measured one (README)"
+        }
+      ]
+    },
+    {
+      "paper": "yanez_2020",
+      "case": "Table4.10_Run15",
+      "metrics": [
+        {
+          "quantity": "H2 recovery vs experiment",
+          "simulated": 26.61560361,
+          "reference": 37.4,
+          "error": 10.78439639,
+          "metric": "abs_error",
+          "tolerance": 11,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.10, run 15 (P_h 9 bar, t_ad 60 s, P/F 0.13)",
+          "note": "measured at cyclic steady state"
+        },
+        {
+          "quantity": "H2 purity vs experiment",
+          "simulated": 99.99996407,
+          "reference": 99.98,
+          "error": 0.01996406759,
+          "metric": "abs_error",
+          "tolerance": 0.03,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.10, run 15 (P_h 9 bar, t_ad 60 s, P/F 0.13)",
+          "note": "printed as +99.98: the value is a lower bound"
+        },
+        {
+          "quantity": "N2 + Ar in the H2 product vs experiment",
+          "simulated": 0.3593241218,
+          "reference": 100,
+          "error": 99.64067588,
+          "metric": "abs_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "ppm",
+          "error_units": "ppm",
+          "source": "Table 4.10, run 15 (P_h 9 bar, t_ad 60 s, P/F 0.13)",
+          "note": "below the detection limit: the value is an upper bound; the engine's front is sharper than the measured one (README)"
+        }
+      ]
+    },
+    {
+      "paper": "yanez_2020",
+      "case": "Table4.10_Run18",
+      "metrics": [
+        {
+          "quantity": "H2 recovery vs experiment",
+          "simulated": 65.3365741,
+          "reference": 75.4,
+          "error": 10.0634259,
+          "metric": "abs_error",
+          "tolerance": 10.3,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.10, run 18 (P_h 7 bar, t_ad 90 s, P/F 0.09)",
+          "note": "measured at cyclic steady state"
+        },
+        {
+          "quantity": "H2 purity vs experiment",
+          "simulated": 99.88037256,
+          "reference": 99.12,
+          "error": 0.7603725619,
+          "metric": "abs_error",
+          "tolerance": 0.8,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.10, run 18 (P_h 7 bar, t_ad 90 s, P/F 0.09)",
+          "note": "measured at cyclic steady state"
+        },
+        {
+          "quantity": "N2 + Ar in the H2 product vs experiment",
+          "simulated": 1196.072583,
+          "reference": 8820,
+          "error": 7623.927417,
+          "metric": "abs_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "ppm",
+          "error_units": "ppm",
+          "source": "Table 4.10, run 18 (P_h 7 bar, t_ad 90 s, P/F 0.09)",
+          "note": "measured at cyclic steady state; the engine's front is sharper than the measured one (README)"
+        }
+      ]
+    },
+    {
+      "paper": "yanez_2020",
+      "case": "Table4.10_Run21",
+      "metrics": [
+        {
+          "quantity": "H2 recovery vs experiment",
+          "simulated": 69.6332094,
+          "reference": 79.5,
+          "error": 9.866790601,
+          "metric": "abs_error",
+          "tolerance": 10.1,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.10, run 21 (P_h 8 bar, t_ad 90 s, P/F 0.04)",
+          "note": "measured at cyclic steady state"
+        },
+        {
+          "quantity": "H2 purity vs experiment",
+          "simulated": 99.61641972,
+          "reference": 98.27,
+          "error": 1.346419718,
+          "metric": "abs_error",
+          "tolerance": 1.4,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.10, run 21 (P_h 8 bar, t_ad 90 s, P/F 0.04)",
+          "note": "measured at cyclic steady state"
+        },
+        {
+          "quantity": "N2 + Ar in the H2 product vs experiment",
+          "simulated": 3830.72904,
+          "reference": 16043,
+          "error": 12212.27096,
+          "metric": "abs_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "ppm",
+          "error_units": "ppm",
+          "source": "Table 4.10, run 21 (P_h 8 bar, t_ad 90 s, P/F 0.04)",
+          "note": "measured at cyclic steady state; the engine's front is sharper than the measured one (README)"
+        }
+      ]
+    },
+    {
+      "paper": "yanez_2020",
+      "case": "Table4.10_Run24",
+      "metrics": [
+        {
+          "quantity": "H2 recovery vs experiment",
+          "simulated": 43.47589328,
+          "reference": 51.4,
+          "error": 7.924106719,
+          "metric": "abs_error",
+          "tolerance": 8.1,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.10, run 24 (P_h 9 bar, t_ad 90 s, P/F 0.16)",
+          "note": "measured at cyclic steady state"
+        },
+        {
+          "quantity": "H2 purity vs experiment",
+          "simulated": 99.99906465,
+          "reference": 99.98,
+          "error": 0.01906465494,
+          "metric": "abs_error",
+          "tolerance": 0.03,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 4.10, run 24 (P_h 9 bar, t_ad 90 s, P/F 0.16)",
+          "note": "measured at cyclic steady state"
+        },
+        {
+          "quantity": "N2 + Ar in the H2 product vs experiment",
+          "simulated": 9.353450621,
+          "reference": 245,
+          "error": 235.6465494,
+          "metric": "abs_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "ppm",
+          "error_units": "ppm",
+          "source": "Table 4.10, run 24 (P_h 9 bar, t_ad 90 s, P/F 0.16)",
+          "note": "measured at cyclic steady state; the engine's front is sharper than the measured one (README)"
         }
       ]
     }

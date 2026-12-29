@@ -14,7 +14,7 @@ at a benchmark design.
 > for Postcombustion CO₂ Capture Via Finite Volume Simulation.* Ind. Eng. Chem.
 > Res. 52 (2013) 4249–4265. DOI: [10.1021/ie302658y](https://doi.org/10.1021/ie302658y)
 
-> T. Glover, T. Papathanasiou, R. Pini. *Accelerating Simulation and
+> A. Glover, M. M. Papathanasiou, R. Pini. *Accelerating Simulation and
 > Optimisation of Cyclic Adsorption Processes with Differentiable Programming.*
 > arXiv:2606.21523 (2026).
 

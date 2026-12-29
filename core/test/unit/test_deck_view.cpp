@@ -669,6 +669,12 @@ TEST(Manifests, ExampleDeckManifestListsEveryDeck) {
     EXPECT_FALSE(std::string(d["title"].GetString()).empty());
     EXPECT_FALSE(std::string(d["summary"].GetString()).empty()) << d["file"].GetString();
     EXPECT_TRUE(d["hidden"].IsBool());
+    // The title and description come from the deck, in each file version.
+    const std::string file = d["file"].GetString();
+    if (file == "Schell2013_20bar_40s.json") {  // version 3
+      EXPECT_EQ(std::string(d["title"].GetString()), "Schell 2013 - H2 PSA, 20 bar, 40 s adsorption");
+      EXPECT_NE(std::string(d["description"].GetString()).find("AP3-60"), std::string::npos);
+    }
   }
 }
 
