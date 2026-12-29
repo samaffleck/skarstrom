@@ -127,6 +127,20 @@ namespace adsim {
     N_Vector residual = nullptr, tmp1 = nullptr, tmp2 = nullptr, tmp3 = nullptr;
     std::vector<sunindextype> pivots;
 
+    // y and y' of the last good cycle boundary. A cycle that fails leaves the
+    // integrator somewhere inside it, from where the consistent-IC solve of
+    // the next evaluation may not converge.
+    std::vector<double> good_y, good_yp;
+    void KeepBoundary() {
+      const sunindextype n = N_VGetLength(Y());
+      good_y.assign(N_VGetArrayPointer(Y()), N_VGetArrayPointer(Y()) + n);
+      good_yp.assign(N_VGetArrayPointer(Yp()), N_VGetArrayPointer(Yp()) + n);
+    }
+    void RestoreBoundary() {
+      std::copy(good_y.begin(), good_y.end(), N_VGetArrayPointer(Y()));
+      std::copy(good_yp.begin(), good_yp.end(), N_VGetArrayPointer(Yp()));
+    }
+
     std::deque<SensitivityPoint> history;  // newest first
     int skipped = 0;                       // accepted steps since the last sensitivity step
 
@@ -162,6 +176,7 @@ namespace adsim {
     tmp2 = N_VClone(Y());
     tmp3 = N_VClone(Y());
     pivots.resize(static_cast<size_t>(n));
+    KeepBoundary();
     return {};
   }
 
@@ -324,6 +339,7 @@ namespace adsim {
     if (y.size() != n || yp.size() != n) return false;
     std::copy(y.begin(), y.end(), N_VGetArrayPointer(impl_->Y()));
     std::copy(yp.begin(), yp.end(), N_VGetArrayPointer(impl_->Yp()));
+    impl_->KeepBoundary();
     return true;
   }
 
@@ -351,6 +367,7 @@ namespace adsim {
     if (!s.solver.RestartFromConsistentIC()) {
       const std::string w = s.solver.State().TakeResidualError();
       error = "the consistent initial condition failed" + (w.empty() ? std::string{} : ": " + w);
+      s.RestoreBoundary();
       return false;
     }
     if (jacobian) {
@@ -362,7 +379,11 @@ namespace adsim {
     }
     error = s.RunCycle(jacobian != nullptr);
     ++s.stats.cycles;
-    if (!error.empty()) return false;
+    if (!error.empty()) {
+      s.RestoreBoundary();
+      return false;
+    }
+    s.KeepBoundary();
     gx = Current();
     if (jacobian) {
       ++s.stats.jacobians;

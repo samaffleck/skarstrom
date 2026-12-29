@@ -344,7 +344,7 @@ namespace adsim {
         const Eigen::VectorXd du = inverse * f;
         std::vector<double> d(n);
         for (size_t i = 0; i < n; ++i) d[i] = du[static_cast<Eigen::Index>(i)] / weights[i];
-        double alpha = options.nonnegative ? GloverDamping(x, d, &weights, options.tolerance) : 1.0;
+        double alpha = 1.0;  // the projection alone keeps the iterate physical
         const int trials = fresh ? 1 + kDirectHalvings : 1;
         for (int trial = 0; trial < trials && !accepted && budget() > 0; ++trial, alpha *= 0.5) {
           for (size_t i = 0; i < n; ++i) xn[i] = x[i] + alpha * d[i];
@@ -353,7 +353,7 @@ namespace adsim {
           if (!map(xn, gn, nullptr) || gn.size() != n) continue;
           fn = scaled_residual(xn, gn);
           rn = norm_of(fn);
-          if (rn < r) {
+          if (rn < kDirectGrowth * r) {
             accepted = true;
             result.damping.push_back(alpha);
           }
@@ -362,7 +362,7 @@ namespace adsim {
         if (!evaluate_jacobian(x, gx)) break;  // an old J: try again with a new one
       }
       if (!accepted) {
-        result.outcome = budget() > 0 ? "the Newton step did not reduce the residual" : "cycle limit";
+        result.outcome = budget() > 0 ? "the Newton step increased the residual" : "cycle limit";
         stopped = true;
         break;
       }
@@ -385,9 +385,11 @@ namespace adsim {
       r = rn;
       result.residual_history.push_back(r);
       ++result.newton_iterations;
-      result.residual = r;
-      result.x = x;
-      result.gx = gx;
+      if (r < result.residual) {
+        result.residual = r;
+        result.x = x;
+        result.gx = gx;
+      }
     }
     if (jacobian.size() > 0) result.dominant_multiplier = jacobian.eigenvalues().cwiseAbs().maxCoeff();
 

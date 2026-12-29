@@ -630,6 +630,9 @@ namespace adsim {
     // Newton-Krylov (see the comment above AccelerationNote).
     static constexpr int kNewtonFirstCycle = 3;
     static constexpr int kNewtonMaxIterations = 8;
+    // The same with the assembled Jacobian, whose steps are cheap; its first
+    // solve does not wait for newton_start_change_ either.
+    static constexpr int kNewtonMaxDirectIterations = 20;
     static constexpr int kNewtonMaxKrylov = 30;
     static constexpr int kNewtonMaxCyclesPerSolve = 40;
     static constexpr double kNewtonStartChange = 0.05;

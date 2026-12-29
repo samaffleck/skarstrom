@@ -1171,7 +1171,8 @@ namespace adsim {
     // The first solve waits for the natural change to fall to
     // newton_start_change_: further out the map is too nonlinear for the
     // Newton steps to pay for their Krylov cycles.
-    if (attempt && newton_records_.empty() && newton_start_change_ > 0.0)
+    if (attempt && newton_records_.empty() && newton_start_change_ > 0.0
+        && newton_jacobian_ == NewtonJacobian::FiniteDifference)
       attempt = natural_change >= 0.0 && natural_change <= newton_start_change_;
     if (attempt && newton_settled_residual_ >= 0.0) {
       // After a converged solve: plain cycles, unless the natural change
@@ -1216,6 +1217,7 @@ namespace adsim {
     const auto norm = [&layout](const std::vector<double>& f) { return FieldMaxRms(layout, f); };
     const auto project = [&layout](std::vector<double>& x) { ProjectNewtonIterate(layout, x); };
     const bool assembled = newton_jacobian_ == NewtonJacobian::Assembled && evaluator.BeginJacobian();
+    if (assembled) options.max_newton_iterations = kNewtonMaxDirectIterations;
     const FixedPointNewtonResult result =
         assembled ? SolveFixedPointNewtonDirect(
                         [&evaluator](const std::vector<double>& x, std::vector<double>& gx, Eigen::MatrixXd* j) {

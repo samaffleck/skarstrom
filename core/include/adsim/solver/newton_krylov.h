@@ -148,11 +148,15 @@ namespace adsim {
   // G(x), and J when its last argument is not null; the caller pays for that
   // (cycle_jacobian.h: several plain cycles), so a J is kept as long as the
   // steps it gives reduce |F| to kDirectReuseRatio or less, with Broyden's
-  // update after each step. Otherwise the next step takes a new one. A step that
-  // does not reduce |F| is taken again with a new J when the one it used was
-  // old, else halved up to kDirectHalvings times. Damping, projection, norm
-  // and the evaluation cap are those of SolveFixedPointNewtonKrylov;
+  // update after each step. Otherwise the next step takes a new one. Far from
+  // the solution |F| often rises before it falls (a front that moves along the
+  // bed), so a step may raise it to kDirectGrowth times; the result is the best
+  // iterate. A step beyond that is taken again with a new J when the one it
+  // used was old, else halved up to kDirectHalvings times. No step is damped
+  // to stay non-negative: `project` clips it. (On Haghpanah 2013 Sec61, PL002
+  // and PL010, damping or a monotone |F| took up to twice the time.)
   // krylov_vectors stays empty.
+  inline constexpr double kDirectGrowth = 3.0;
   inline constexpr double kDirectReuseRatio = 0.3;
   inline constexpr int kDirectHalvings = 4;
   FixedPointNewtonResult SolveFixedPointNewtonDirect(
