@@ -851,10 +851,48 @@ Where a direction crosses such a corner, $F_y s$ from a difference quotient is n
 **What it means for a Newton–Krylov CSS solver.** IDAS forward sensitivities with a difference-quotient residual do not give $\Phi_x v$ on the PSA decks, because they fail across the step switches. Where they run, they cost several cycles for each direction. This is more than a finite difference of the cycle (one cycle for each direction, two if centred). The options are:
 
 1. A **finite-difference $J v$**, $(G(x + hv) - G(x))/h$, one plain cycle for each Krylov vector. It needs no change to the integrator and works across switches. It needs a step $h$ well above the noise of the integrator ($G$ at reltol 10⁻⁸ or tighter). The engine uses this option ([Newton–Krylov](#newtonkrylov)).
-2. A sensitivity residual that is **linear in $s$ by construction**: the product of an assembled $F_y$ and $F_{y'}$ (coloured, as the solver Jacobian already is) with $s$. Its corrector converges as well as the matrix that it uses, at the cost of one extra coloured evaluation for each step, for any number of directions. That pays only with many directions for each cycle.
+2. A sensitivity residual that is **linear in $s$ by construction**: the product of an assembled $F_y$ and $F_{y'}$ (coloured, as the solver Jacobian already is) with $s$. The [assembled cycle Jacobian](#assembled-cycle-jacobian-and-direct-newton-prototype) uses this option. It pays because it gives all directions in one cycle.
 3. **Smooth corners** (a smooth upwind switch and limiter), so that sensitivities exist. This changes the results of the model.
 
 The prototype stays internal. It covers a single bed without connections or buffer tanks.
+
+## Assembled cycle Jacobian and direct Newton (prototype)
+
+`CycleJacobian` in `adsim/solver/cycle_jacobian.h` (internal, C++ only) computes the full Jacobian $J = \partial G/\partial x$ of the cycle map along one cycle. It works across the step switches of a PSA cycle.
+
+**How it works.** The cycle runs as usual, on the steps that IDA selects. At the accepted points $t_n$ the prototype linearises the residual $F(t, y, y')$. The coloured difference quotient of the solver gives $F_y$ and $F_{y'}$. The sensitivity matrix $S = \partial y/\partial x$ then takes one implicit step of the variational equation, with the variable-step BDF weights $a_i$ on these points:
+
+$$
+(F_y + a_0 F_{y'})\,S_n = -F_{y'} \sum_{i \ge 1} a_i\,S_{n-i}
+$$
+
+- **There is no corrector iteration.** The equation is linear in $S$, so the corners of the residual cannot stop it. They stopped the IDAS sensitivities (see above).
+- **All columns share one band factorisation.** Each additional column costs only a substitution.
+- **A step switch needs no special solve.** The differential unknowns are continuous there. The BDF starts again at order 1, and that formula reads only the differential entries of $S$.
+- **$S$ has no error control.** It takes one step for each four accepted steps (`stride`), at order 3 or less (`max_order`). On Haghpanah 2013 Sec. 6.1 (210 unknowns), this agrees with a centred difference of the cycle to approximately 10⁻³ for a smooth direction. One Jacobian then costs approximately four to six plain cycles. With a sensitivity step at each accepted step, it costs 10-18, and the agreement is of the same order.
+
+**The Newton method.** With `newton_jacobian_ = NewtonJacobian::Assembled`, the [Newton–Krylov](#newtonkrylov) acceleration factorises $I - J$ and does not use GMRES (`SolveFixedPointNewtonDirect`). The unknowns, the scales, the projection and the final check are the same. These items are different:
+
+- The first solve does not wait for a small cycle-to-cycle change. It starts after the fourth cycle.
+- One $J$ serves subsequent steps, with Broyden updates, while each step decreases $\lVert F\rVert$ to 0.3 times its value or less.
+- A step can increase $\lVert F\rVert$ up to three times. Far from the CSS, a step that moves a front along the bed often does this. The solve returns the best iterate.
+
+An error in $J$ changes only the number of Newton steps. The residual $G(x) - x$ comes from plain cycles of the solver, and the run stops on the usual [state test](#state-test). Thus the accuracy of the result is that of the other methods.
+
+**Results.** Time to CSS from cold with the settings of each deck (one core, idle machine; direct Newton is the median of three runs). *Cycles* are the logged cycles plus the extra cycles. The second number counts a cycle that gives $J$ as one cycle.
+
+| Deck | Anderson: cycles | Anderson: time [s] | Direct Newton: cycles | Direct Newton: time [s] | Ratio |
+|---|---|---|---|---|---|
+| Haghpanah 2013 Sec. 6.1 | 382 | 73.0 | 8 + 20 | 6.9 | 10.6 |
+| Haghpanah 2013 PL002 | 143 | 34.6 | 8 + 12 | 6.3 | 5.5 |
+| Haghpanah 2013 PL010 | 134 | 32.2 | 8 + 12 | 8.0 | 4.0 |
+| Ward & Pini 2022 13X PL003 | 106 | 8.9 | 8 + 18 | 2.8 | 3.2 |
+
+- **The KPIs agree.** There are 27 example decks in the scope that have a CSS method. On the 25 of them that report CO₂ KPIs, the two methods give the same purity and recovery to 0.0002 (absolute). The largest difference is on Haghpanah 2013 Sec. 6.1. There the direct Newton result is the more accurate one. 300 more plain cycles move its recovery by less than 10⁻⁶, and that of Anderson by 1.4×10⁻⁴, to within 4×10⁻⁶ of the direct Newton value.
+- **The gain comes from slow decks.** In a survey of these 27 decks (one run each, two at a time), direct Newton was 2-10 times faster on most decks that need more than approximately 90 Anderson cycles (Ward 2024: 1.2 times). Where Anderson stops after 13-70 cycles, the ratio was 0.6 to 1.9. Two decks stop after five cycles, before a solve can start.
+- **All 25 solves converged.** After a step that made the cycle fail, the solve continued with a shorter step or a new $J$.
+
+**Limits.** The prototype covers a single bed without connected streams, buffer tanks or steps that end on a pressure. Other decks use the finite differences. One $J$ costs 3.6, 6.3 and 14.5 plain cycles on 30, 60 and 120 cells (Haghpanah 2013 Sec. 6.1), so the gain decreases on fine grids. The option is not in the deck file or in the Python package.
 
 ## Practical guidance
 
