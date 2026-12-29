@@ -257,7 +257,7 @@ class PumpStream:
     holds the bed-end pressure there: the valve shuts as the bed reaches the
     setpoint, and is fully open ``proportional_band`` [Pa] away from it (on
     the pump's side). A pump that cannot keep up runs at its full flow, so
-    the bed stays on its side of the setpoint. *New in 0.24.*
+    the bed stays on its side of the setpoint. *New in 0.28.*
     """
 
     name: str

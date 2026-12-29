@@ -30,14 +30,19 @@ the same time are represented by connections between the simultaneous steps:
     Ads-2 top "LPP valve out" <-> LPP top "LPP valve in" (light product pressurisation)
     LR bottom "LR pump"       -> HR bottom "HR in"      (heavy reflux gas, compressed to the bed)
 
-Two values of the pilot are not in the source; they are fitted to the pilot's own
-measurements (CALIBRATION below; the paper README, "Calibration"): the effective
-speed of the vacuum pump at the bed, and the dead volume at the feed end.
+Some values of the pilot are not in the source. They are fitted to the pilot's own
+measurements (BED and CALIBRATION below; the paper README, "Calibration"):
+
+  - the CO2 isotherm of 13X (our refit, not SI Table S1), the bed-to-wall coefficient,
+    the axial heat dispersion and the heat capacity: from the isotherm points (Fig. 4)
+    and the breakthroughs (Fig. 5);
+  - the CO2 rate coefficients, the effective speed of the vacuum pump at the bed and the
+    dead volumes at the two ends of the column: from 16 of the 70 cycle runs.
 
     python examples/henrotin_2024.py                      # the two breakthroughs and the five Table 4 runs
     python examples/henrotin_2024.py --case 13X_Exp23
     python examples/henrotin_2024.py --doe 13X --workers 4  # every run of SI Table S2 (13X) or S3 (MIL160)
-    python examples/henrotin_2024.py --calibrate --workers 4  # fit CALIBRATION to the training runs
+    python examples/henrotin_2024.py --calibrate --workers 4  # fit CALIBRATION and k_co2 to the training runs
     python examples/henrotin_2024.py --save-decks         # rewrite examples/decks/
 
 ``build("13X_Exp23")`` returns the configured simulation without running it
@@ -74,6 +79,14 @@ P_ATM = 1.01325e5                                      # Pa
 # ---- the two adsorbents -------------------------------------------------------------------
 # Table 2 (pellets) and SI Table S1 (isotherms: q_s [mmol/g], b0 [1/bar], dH [kJ/mol], form
 # q_s b0 exp(dH/(R T)) p / (1 + b0 exp(dH/(R T)) p)). Mixtures by IAST (Section 2.3).
+#
+# The CO2 isotherm of 13X is OUR REFIT, not SI Table S1. The Table S1 fit loses too much
+# capacity above 40 C: at 0.2 bar it keeps 52 % of its 20 C loading at 60 C, where published
+# isotherms of 13X keep 60-68 %. The bed reaches 92 C in the breakthrough; with the Table S1
+# fit the simulated front is early and too cold. The refit uses the digitised points of Fig. 4 (20, 30, 40 C)
+# and the breakthrough of Fig. 5 together (the paper README, "Calibration"). TABLE_S1_13X_CO2
+# keeps the authors' fit; the paper test compares it with the authors' IAST numbers.
+TABLE_S1_13X_CO2 = dict(m1=2.53, b1=1.84e-7, q1=42.45, m2=1.71, b2=1.89e-8, q2=56.64)
 ADSORBENTS = {
     "13X": dict(
         name="Zeolite 13X (Henrotin 2024)", label="Zeolite 13X",
@@ -81,10 +94,10 @@ ADSORBENTS = {
         bed_void=0.41,                       # Table 2, bed porosity
         pellet_d=1.61e-3, pellet_l=4.50e-3,  # m, Table 2, mean diameter and length (cylinders)
         mass=0.8002,                         # kg per column, Table 2
-        # ASSUMPTION: not stated in the source. 900 J/(kg K) and particle voidage 0.35 as for
-        # 13X pellets in Estupinan Perez et al. (2019), Table 1.
-        heat_capacity=900.0, particle_voidage=0.35,
-        co2=("dual_site_langmuir_p", dict(m1=2.53, b1=1.84e-7, q1=42.45, m2=1.71, b2=1.89e-8, q2=56.64)),
+        # ASSUMPTION: not stated in the source. Particle voidage 0.35 as for 13X pellets in
+        # Estupinan Perez et al. (2019), Table 1.
+        particle_voidage=0.35,
+        co2=("dual_site_langmuir_p", dict(m1=2.175, b1=2.095e-7, q1=40.85, m2=2.225, b2=3.102e-4, q2=30.67)),  # REFIT
         n2=("single_site_langmuir_p", dict(m1=2.81, b1=1.23e-5, q1=22.67)),
         hoa_co2=41.21,                       # kJ/mol, Table 3
         hoa_n2=22.67,                        # kJ/mol, Table S1 (Langmuir dH of N2)
@@ -92,14 +105,30 @@ ADSORBENTS = {
     "MIL160": dict(
         # The library entry: pellet density 554.65 kg/m3 (Table 2), the Table S1 Langmuir fits
         # with IAST, the heats of adsorption of Table 3 and Table S1. ASSUMPTION (in the entry):
-        # heat capacity 1070 J/(kg K) and particle voidage 0.35 are not stated in the source;
-        # they are the MIL-160(Al) values of Ferre et al. (2026), Table 2.
+        # particle voidage 0.35 is not stated in the source; it is the MIL-160(Al) value of
+        # Ferre et al. (2026), Table 2. The entry's heat capacity (1070 J/(kg K), the same
+        # source) is replaced by the fitted one of BED.
         library="mil_160_al_henrotin2024", label="MIL-160(Al)",
         particle_voidage=0.35,
         bed_void=0.30,
         pellet_d=2.07e-3, pellet_l=4.20e-3,
         mass=0.446,
     ),
+}
+
+# ---- the bed: transport and heat, fitted (the paper README, "Calibration") -------------------
+# Constant closures, fitted to the breakthrough of each adsorbent (Fig. 5: the outlet CO2 and
+# the two thermocouples). The axial mass dispersion is not fitted: it is the Ruthven correlation.
+#   internal_htc: gas to wall [W/(m2 K)]; heat_dispersion: axial [W/(m K)];
+#   heat_capacity: of the pellets [J/(kg K)], an effective value (the paper gives none);
+#   k_co2: linear-driving-force coefficient of CO2 [1/s], fitted to the cycle runs. One value
+#       serves the 13X breakthrough and cycles. The MIL-160(Al) breakthrough needs a value 2.4
+#       times that of its cycles (k_co2_breakthrough): an open mismatch of the model.
+#   k_n2: N2 is fast; the results do not depend on it at 1 1/s.
+BED = {
+    "13X": dict(internal_htc=3.16, heat_dispersion=0.206, heat_capacity=792.0, k_co2=0.0131, k_n2=1.0),
+    "MIL160": dict(internal_htc=3.43, heat_dispersion=0.384, heat_capacity=1145.0, k_co2=0.0198,
+                   k_co2_breakthrough=0.047, k_n2=1.0),
 }
 
 # ---- the pilot (Section 2.1) ----------------------------------------------------------------
@@ -122,25 +151,29 @@ CYCLE_DECK_CASE = {"13X": "13X_Exp23", "MIL160": "MIL160_Exp27"}
 EXPERIMENT_VARIABLES = ("t_ads", "t_LR", "t_co", "Q_LR", "p_co")
 
 # ---- the breakthroughs (Section 3.1) ---------------------------------------------------------
-# 1 Nm3/h of 15/85 CO2/N2; the column temperature after the front ("stabilized") and the inlet
-# pressure measured during the run, at which the authors evaluate IAST.
+# 1 Nm3/h of CO2/N2; the feed composition (15/85 on 13X, 15.4/84.6 on MIL-160(Al)) and the
+# inlet pressure of the run, at which the authors evaluate IAST. T_start is the thermocouple
+# reading of Fig. 5 at time 0. The feed and the ambient temperature are not stated; T_feed and
+# T_amb are fitted with BED.
 BREAKTHROUGHS = {
-    "Breakthrough_13X": dict(adsorbent="13X", T=273.15 + 28.4, p_in=1.39e5, time=9000.0),
-    "Breakthrough_MIL160": dict(adsorbent="MIL160", T=273.15 + 25.1, p_in=1.38e5, time=5000.0),
+    "Breakthrough_13X": dict(adsorbent="13X", y_co2=0.150, p_in=1.39e5, T_start=297.0, T_feed=301.0, T_amb=302.1,
+                             time=9000.0),
+    "Breakthrough_MIL160": dict(adsorbent="MIL160", y_co2=0.154, p_in=1.38e5, T_start=298.1, T_feed=296.0,
+                                T_amb=293.0, time=5000.0),
 }
 
 # ---- calibration (the paper README, "Calibration") ------------------------------------------
-# Two values that the source does not give, fitted to the pilot's measured purity and recovery
-# (SI Tables S2 and S3, 16 training runs) and checked on the column pressure of SI Figs. S4 and
-# S5 and on the other 54 runs. One pump and one set of columns serve both adsorbents, so both
-# values are shared.
+# Three values of the pilot that the source does not give, fitted together with the two CO2 rate
+# coefficients of BED to the measured purity and recovery of 16 training runs (SI Tables S2 and
+# S3), and checked on the pressure of SI Figs. S4 and S5 and on the other 54 runs. One pump and
+# one set of columns serve both adsorbents, so these three values are shared.
 #   vacuum_pump_speed: the effective pumping speed at the bed [m3/h at suction]. The HiScroll 6
 #       is rated 6.1 m3/h at atmospheric pressure; the flow meter, the Pirani gauge, the PID
 #       valve and the lines are in series with it (Section 2.1).
-#   feed_end_volume: a well-mixed dead volume at the bottom of each column [L]: the filter,
-#       the plenum and the lines to the valves (Section 2.1; not stated).
-# `--calibrate` (skarstrom.calibrate) gives 2.05 +/- 0.09 m3/h and 0.78 +/- 0.17 L.
-CALIBRATION = {"vacuum_pump_speed": 2.05, "feed_end_volume": 0.78}
+#   feed_end_volume, product_end_volume: well-mixed dead volumes at the bottom and at the top of
+#       each column [L]: the filters, the plenums and the lines to the valves (Section 2.1; not
+#       stated).
+CALIBRATION = {"vacuum_pump_speed": 3.57, "feed_end_volume": 0.38, "product_end_volume": 0.95}
 
 # ASSUMPTION (not stated in the source): the temperature of the feed, the ambient and the
 # initial bed during the cycle experiments. Figs. S4 and S5 show the beds at 13-21 C at the
@@ -167,11 +200,13 @@ def add_adsorbent(sim: sk.Simulation, key: str) -> str:
     if "library" in a:
         sim.add_library_adsorbent(a["library"])
         with open(sk.adsorbent_path(a["library"]), encoding="utf-8") as f:
-            return json.load(f)["value0"]["Name"]
+            name = json.load(f)["value0"]["Name"]
+        sim.adsorbents[name].heat_capacity = BED[key]["heat_capacity"] * u.J / (u.kg * u.K)
+        return name
     ads = sim.add_adsorbent(
         a["name"],
         solid_density=a["pellet_density"] * u.kg / u.m**3,
-        heat_capacity=a["heat_capacity"] * u.J / (u.kg * u.K),
+        heat_capacity=BED[key]["heat_capacity"] * u.J / (u.kg * u.K),
         thermal_conductivity=0.5 * u.W / (u.m * u.K),   # ASSUMPTION: engine default (no effect in LTE)
         particle_void_fraction=a["particle_voidage"],
     )
@@ -186,43 +221,39 @@ def add_adsorbent(sim: sk.Simulation, key: str) -> str:
     return a["name"]
 
 
-def set_rate_model(ads, particle_voidage: float) -> None:
-    # ASSUMPTION: the rate model is not in the source. Macropore-controlled LDF (tortuosity 3,
-    # the particle voidage), the model of the validated 13X decks of Perez et al. (2019).
-    for comp in ("CarbonDioxide", "Nitrogen"):
-        ads.set_rate_model(comp, "ldf", "macropore_capacity", tortuosity=3.0,
-                           macropore_void_fraction=particle_voidage)
+def set_rate_model(ads, k_co2, k_n2: float) -> None:
+    """Linear driving force with constant coefficients [1/s] (BED). ``k_co2`` can be the name of a user variable."""
+    ads.set_rate_model("CarbonDioxide", "ldf", "constant", k=k_co2 if isinstance(k_co2, str) else k_co2 / u.s)
+    ads.set_rate_model("Nitrogen", "ldf", "constant", k=k_n2 / u.s)
 
 
-def column(sim: sk.Simulation, key: str, T_amb: float) -> None:
+def column(sim: sk.Simulation, key: str, T_amb: float, k_co2: float) -> None:
     """The UMONS pilot column, 30 cm x 7.01 cm (Section 2.1), filled with one adsorbent (Table 2)."""
-    a = ADSORBENTS[key]
+    a, bed = ADSORBENTS[key], BED[key]
     name = add_adsorbent(sim, key)
     sim.bed.set_shape("cylinder", diameter=DIAMETER * u.m)
     sim.bed.ambient_temperature = T_amb * u.K
     sim.bed.set_thermal_equilibrium("lte")
     sim.bed.set_particle_heat_transfer("constant", particle_htc=100 * u.W / (u.m**2 * u.K))
-    for void in (sim.bed.bottom_void, sim.bed.top_void):
-        void.enabled = False
-        void.volume = 1e-4 * u.m**3
+    # CALIBRATION: the dead volumes at the two ends.
+    for void, volume in ((sim.bed.bottom_void, "feed_end_volume"), (sim.bed.top_void, "product_end_volume")):
+        void.enabled = True
+        void.volume = CALIBRATION[volume] / 1000.0 * u.m**3   # L -> m3
         void.resistance_coefficient = 0 * u.Pa * u.s / u.m
-    # CALIBRATION: the dead volume at the feed end; none at the top.
-    sim.bed.bottom_void.enabled = True
-    sim.bed.bottom_void.volume = CALIBRATION["feed_end_volume"] / 1000.0 * u.m**3   # L -> m3
-    # ASSUMPTION: the wall is not described. A 3 mm stainless-steel tube in still air.
+    # ASSUMPTION: the wall is not described. A 3 mm stainless-steel tube in still air, with no
+    # heat flow through its two ends.
     sim.wall.set_material("ss316l", density=7800 * u.kg / u.m**3, heat_capacity=502 * u.J / (u.kg * u.K),
                           thermal_conductivity=16 * u.W / (u.m * u.K))
     sim.wall.thickness = 3 * u.mm
-    sim.wall.set_boundary("fixed", fixed_temperature=T_amb * u.K)
+    sim.wall.set_boundary("zero_flux")
     d_p = equivalent_sphere_diameter(a["pellet_d"], a["pellet_l"])
     layer = sim.add_layer("Adsorbent", composition={name: 1.0}, momentum="ergun", length=LENGTH * u.m,
                           cells=CELLS, bed_void_fraction=a["bed_void"], particle_diameter=d_p * u.m)
-    set_rate_model(sim.adsorbents[name], a["particle_voidage"])
+    set_rate_model(sim.adsorbents[name], k_co2, bed["k_n2"])
     layer.set_dispersion("ruthven")
-    layer.set_heat_dispersion("constant", heat_dispersion_coefficient=0 * u.W / (u.m * u.K))
-    # ASSUMPTION: the heat-transfer coefficients are not in the source. Bed to wall 8.6 W/(m2 K)
-    # (Haghpanah et al. 2013, Table 3); wall to the still ambient air 10 W/(m2 K).
-    layer.set_internal_heat_transfer("constant", internal_htc=8.6 * u.W / (u.m**2 * u.K))
+    layer.set_heat_dispersion("constant", heat_dispersion_coefficient=bed["heat_dispersion"] * u.W / (u.m * u.K))
+    layer.set_internal_heat_transfer("constant", internal_htc=bed["internal_htc"] * u.W / (u.m**2 * u.K))
+    # ASSUMPTION: not in the source. Wall to the still ambient air 10 W/(m2 K).
     layer.set_external_heat_transfer("constant", external_htc=10 * u.W / (u.m**2 * u.K))
 
 
@@ -250,17 +281,28 @@ def new(title: str, description: str) -> sk.Simulation:
 
 # ---- breakthrough ---------------------------------------------------------------------------
 
+def isotherm_note(key: str) -> str:
+    """What the deck's description says about the isotherms and the fitted values."""
+    iso = ("Isotherms: N2 from the authors' fit (SI Table S1); CO2 is OUR REFIT to the measured isotherm points "
+           "(Fig. 4) and the breakthrough (Fig. 5), not SI Table S1." if key == "13X" else
+           "Isotherms: the authors' fits (SI Table S1).")
+    return (iso + " Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead "
+            "volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation.")
+
+
 def build_breakthrough(case: str) -> sk.Simulation:
     b = BREAKTHROUGHS[case]
-    a = ADSORBENTS[b["adsorbent"]]
+    a, bed = ADSORBENTS[b["adsorbent"]], BED[b["adsorbent"]]
+    feed = {"CarbonDioxide": b["y_co2"], "Nitrogen": 1.0 - b["y_co2"]}
+    percent = 100.0 * b["y_co2"]
     sim = new(f"Henrotin 2024 - breakthrough on {a['label']}",
-              "Breakthrough of 1 Nm3/h of 15/85 CO2/N2 through one column of the UMONS VPSA pilot "
-              "(30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 "
-              "at the run pressure and temperature. Isotherms: the authors' fits (SI Table S1) with IAST.")
-    column(sim, b["adsorbent"], b["T"])
+              f"Breakthrough of 1 Nm3/h of {percent:g}/{100.0 - percent:g} CO2/N2 through one column of the UMONS VPSA "
+              "pilot (30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 "
+              "at the run pressure. " + isotherm_note(b["adsorbent"]))
+    column(sim, b["adsorbent"], b["T_amb"], bed.get("k_co2_breakthrough", bed["k_co2"]))
     sim.initial_conditions.pressure = b["p_in"] * u.Pa
-    sim.initial_conditions.temperature = b["T"] * u.K
-    sim.initial_conditions.wall_temperature = b["T"] * u.K
+    sim.initial_conditions.temperature = b["T_start"] * u.K
+    sim.initial_conditions.wall_temperature = b["T_start"] * u.K
     sim.initial_conditions.velocity = 0 * u.m / u.s
     sim.initial_conditions.y["Nitrogen"] = 1.0
     sim.initial_conditions.y["CarbonDioxide"] = 0.0
@@ -268,9 +310,9 @@ def build_breakthrough(case: str) -> sk.Simulation:
     sim.cycle.number_of_cycles = 1
     step = sim.add_step("Breakthrough", time=b["time"] * u.s)
     step.bottom.set_streams("inlet", [
-        sk.Stream("Feed", flow=sk.molar_flow(1.0 * NM3H * u.mol / u.s), y=FEED, temperature=b["T"] * u.K)])
+        sk.Stream("Feed", flow=sk.molar_flow(1.0 * NM3H * u.mol / u.s), y=feed, temperature=b["T_feed"] * u.K)])
     # The authors report the inlet pressure; the outlet is held there (the Ergun drop is ~1 kPa).
-    step.top.set_pressure("outlet", b["p_in"] * u.Pa, y=FEED, temperature=b["T"] * u.K)
+    step.top.set_pressure("outlet", b["p_in"] * u.Pa, y=feed, temperature=b["T_feed"] * u.K)
     solver_settings(sim)
     sim.css.method = "none"
     return sim
@@ -309,8 +351,8 @@ def build_cycle(case: str) -> sk.Simulation:
               "0.1 bar. One bed is solved; the steps that run at the same time in the other two beds are linked "
               "by connections. Adsorption is split into Ads-1 (with another bed's LR) and Ads-2 (with another "
               "bed's LPP). The experiment's settings are the user variables t_ads, t_LR, t_co, Q_LR and p_co "
-              "(SI Tables S2 and S3). Isotherms: the authors' fits (SI Table S1) with IAST.")
-    column(sim, e["adsorbent"], T_CYCLE)
+              "(SI Tables S2 and S3). " + isotherm_note(e["adsorbent"]))
+    column(sim, e["adsorbent"], T_CYCLE, BED[e["adsorbent"]]["k_co2"])
     sim.initial_conditions.pressure = e["p_ads"] * u.bar
     sim.initial_conditions.temperature = T_CYCLE * u.K
     sim.initial_conditions.wall_temperature = T_CYCLE * u.K
@@ -480,8 +522,16 @@ def run_doe(adsorbent: str, workers: int) -> list[dict]:
 # (176 kWh/t) is half that of its neighbours while its recovery is 30 points lower, which
 # suggests a fault in the measured product flow.
 TRAINING = {"13X": (1, 3, 4, 7, 13, 19, 23, 26), "MIL160": (3, 6, 12, 18, 27, 31, 33, 36)}
-CALIBRATED = {"vacuum_pump_speed": ("variable[S_vp]", 1.0 / 3600.0, 3.0 / 3600.0, 3600.0),   # m3/s; m3/h
-              "feed_end_volume": ("bed.bottom_void.volume", 0.2e-3, 1.5e-3, 1e3)}            # m3; L
+# The five values: the shared ones of CALIBRATION, and one CO2 rate coefficient per adsorbent.
+# A calibration parameter is one path in every deck, so each training deck carries both rate
+# coefficients as user variables, and its adsorbent reads its own.
+CALIBRATED = {  # value: (registry path, lower, upper, search scale, factor from the SI unit)
+    "vacuum_pump_speed": ("variable[S_vp]", 1.5 / 3600.0, 6.1 / 3600.0, "log", 3600.0),       # m3/s; m3/h
+    "feed_end_volume": ("bed.bottom_void.volume", 0.05e-3, 1.5e-3, "log", 1e3),              # m3; L
+    "product_end_volume": ("bed.top_void.volume", 0.05e-3, 3e-3, "log", 1e3),
+    "k_co2 13X": ("variable[k_13X]", 0.003, 0.3, "log", 1.0),                                # 1/s
+    "k_co2 MIL160": ("variable[k_MIL160]", 0.003, 0.3, "log", 1.0),
+}
 STEADY = 10_000   # a cycle number beyond every run: the fit compares the cyclic steady state
 
 
@@ -491,6 +541,9 @@ def calibration_case(adsorbent: str, row: dict) -> cal.Case:
     case = f"{adsorbent}_Exp{int(row['n'])}"
     EXPERIMENTS.setdefault(case, dict(adsorbent=adsorbent, **{k: row[k] for k in DOE_SETTINGS}))
     sim = build_cycle(case)
+    for key in ADSORBENTS:
+        sim.add_variable(f"k_{key}", BED[key]["k_co2"])
+    set_rate_model(next(iter(sim.adsorbents)), f"k_{adsorbent}", BED[adsorbent]["k_n2"])
     for kpi in ("purity", "recovery"):
         sim.experimental_data.add(f"CO2_{kpi}", [STEADY], [row[kpi] / 100.0], x_label="cycle",
                                   y_label=f"{kpi} [-]", observable=sk.Observable(kpi, "CarbonDioxide"),
@@ -499,19 +552,20 @@ def calibration_case(adsorbent: str, row: dict) -> cal.Case:
 
 
 def calibrate(threads: int | None) -> "cal.CalibrationResult":
-    """Fit CALIBRATION to the training runs with skarstrom.calibrate; print the estimates."""
+    """Fit the values of CALIBRATED to the training runs with skarstrom.calibrate; print the estimates."""
     cases = [calibration_case(a, row) for a, runs in TRAINING.items() for row in doe(a) if int(row["n"]) in runs]
-    params = [cal.Parameter(path, lo, hi, start=CALIBRATION[key] / scale)
-              for key, (path, lo, hi, scale) in CALIBRATED.items()]
+    start = {**CALIBRATION, **{f"k_co2 {key}": BED[key]["k_co2"] for key in BED}}
+    params = [cal.Parameter(path, lo, hi, scale=scale, start=start[key] / factor)
+              for key, (path, lo, hi, scale, factor) in CALIBRATED.items()]
 
     def progress(info):
         print(f"  iteration {info['iteration']}: S = {info['objective']:.4g} ({info['simulations']} runs)", flush=True)
 
     result = sk.calibrate(cases, params, threads=threads, progress=progress, max_simulations=400)
     print(result.table())
-    for key, (path, _, _, scale) in CALIBRATED.items():
+    for key, (path, _, _, _, factor) in CALIBRATED.items():
         p = next(p for p in result.parameters if p.path == path)
-        print(f"  {key}: {p.value * scale:.3f} +/- {p.std_error * scale:.3f}")
+        print(f"  {key}: {p.value * factor:.4g} +/- {p.std_error * factor:.2g}")
     print(f"  stop: {result.stop_reason}")
     return result
 
@@ -534,7 +588,7 @@ def breakthrough_results(sim: sk.Simulation, case: str) -> dict:
     a = ADSORBENTS[b["adsorbent"]]
     y = sim.series("mole_fraction", "CarbonDioxide", location="top")
     t, yo = np.asarray(y.time), np.asarray(y.values)
-    loading = 1.0 * NM3H * float(np.trapezoid(FEED["CarbonDioxide"] - yo, t)) / a["mass"]   # mol/kg = mmol/g
+    loading = 1.0 * NM3H * float(np.trapezoid(b["y_co2"] - yo, t)) / a["mass"]   # mol/kg = mmol/g
     peaks = {z: float(np.max(sim.series("temperature", z=bed_z(sim, z)).values)) - 273.15 for z in THERMOCOUPLES}
     return {"loading": loading, "front_time": c.crossing_time(t, yo, 0.075),
             **{f"T_max_{round(100 * z)}cm_C": v for z, v in peaks.items()}}
@@ -545,7 +599,7 @@ def main(argv=None) -> int:
     ap.add_argument("--save-decks", action="store_true", help="write the decks to examples/decks/ and stop")
     ap.add_argument("--doe", choices=("13X", "MIL160"), help="run every experiment of SI Table S2 (13X) or S3 (MIL160)")
     ap.add_argument("--workers", type=int, default=1, help="parallel runs for --doe and --calibrate")
-    ap.add_argument("--calibrate", action="store_true", help="fit CALIBRATION to the TRAINING runs")
+    ap.add_argument("--calibrate", action="store_true", help="fit CALIBRATION and the CO2 rate coefficients to the TRAINING runs")
     args = ap.parse_args(argv)
     if args.calibrate:
         result = calibrate(args.workers)

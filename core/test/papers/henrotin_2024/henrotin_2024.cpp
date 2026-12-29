@@ -14,10 +14,13 @@
 // The decks are built by examples/henrotin_2024.py (`--save-decks`), which is
 // their complete description; this suite loads them as shipped:
 //
-//   Isotherms_<ads>        IAST over the authors' fits (SI Table S1), as the
-//                          blob of each deck holds them, against the IAST
-//                          numbers of Table 3 and Section 3.1 (code to code).
-//   Breakthrough_<ads>     1 Nm3/h of 15/85 CO2/N2 into a clean column
+//   Isotherms_<ads>        IAST over the authors' fits (SI Table S1) against
+//                          the IAST numbers of Table 3 and Section 3.1 (code
+//                          to code). The CO2 isotherm of the 13X decks is our
+//                          refit, so the 13X case puts the Table S1 fit back
+//                          for this check, and compares the refit with the
+//                          measured points of Fig. 4 (digitised).
+//   Breakthrough_<ads>     1 Nm3/h of CO2/N2 into a clean column
 //                          (Section 3.1): the Eq. 7 loading against the
 //                          measured one; the outlet CO2 and the two
 //                          thermocouples against Fig. 5 (digitised,
@@ -31,8 +34,10 @@
 //                          cycle with Figs. S4 and S5 (digitised): the column
 //                          pressure and the two thermocouples.
 //
-// The decks carry two values of the vacuum system that the source does not give,
-// fitted to the pilot's measured purity and recovery (README "Calibration").
+// The decks carry values that the source does not give, fitted to the pilot's own
+// measurements (README "Calibration"): the CO2 isotherm of 13X, the heat transfer and the
+// heat capacity (Figs. 4 and 5), the CO2 rate coefficients, the vacuum pump speed and the
+// two dead volumes (purity and recovery of 16 cycle runs).
 
 #include <gtest/gtest.h>
 
@@ -59,7 +64,7 @@ const std::string CO2 = "CarbonDioxide";
 const std::string N2 = "Nitrogen";
 constexpr double kInf = std::numeric_limits<double>::infinity();
 constexpr double kNm3h = 1.0 / 0.0224141 / 3600.0;  // mol/s per Nm3/h (0 C, 1 atm)
-constexpr double kFeedCO2 = 0.15;                   // Section 2.2
+constexpr double kFrontLevel = 0.075;               // the outlet y_CO2 of the front time
 
 std::string DeckPath(const std::string& name) {
   return (std::filesystem::current_path() / ".." / "examples" / "decks" / (name + ".json")).string();
@@ -119,11 +124,31 @@ const std::map<std::string, IsothermCase> kIsotherms = {
   {"MIL160", {"Henrotin2024_MIL160_Breakthrough", 273.15 + 25.1, 1.38e5, 0.154, 0.002, 0.04, 0.004, 0.005}},
 };
 
+// The CO2 fit of SI Table S1 for zeolite 13X (b0 in 1/bar): the 13X decks hold our refit.
+void SetTableS1Zeolite13X(Simulation& sim) {
+  const std::string iso = "adsorbent[1].isotherm[" + CO2 + "].";
+  sim.SetParameter(iso + "m1", 2.53);
+  sim.SetParameter(iso + "b1", 1.84e-7 * 1e-5);
+  sim.SetParameter(iso + "q1", 42.45e3);
+  sim.SetParameter(iso + "m2", 1.71);
+  sim.SetParameter(iso + "b2", 1.89e-8 * 1e-5);
+  sim.SetParameter(iso + "q2", 56.64e3);
+}
+
+// The refit against Fig. 4: temperature [C], RMSE bound [mmol/g].
+struct IsothermPoints {
+  int T;
+  double tol;
+};
+// measured: 0.028, 0.127, 0.114 (the Table S1 fit: 0.055, 0.128, 0.040)
+const std::vector<IsothermPoints> kZeolite13XPoints = {{20, 0.04}, {30, 0.15}, {40, 0.135}};
+
 // ---- breakthroughs ---------------------------------------------------------------------------
 
 struct BreakthroughCase {
   std::string deck;
   double mass;          // kg of adsorbent in the column, Table 2
+  double y_feed;        // CO2 in the feed, Section 3.1
   double tol_loading;   // abs, mmol/g
   // Against Fig. 5 (digitised): outlet y_CO2 NRMSE (/ feed), front time (y = 7.5 %, rel),
   // thermocouple RMSE [K] at 5 cm and at 25 cm.
@@ -133,13 +158,13 @@ struct BreakthroughCase {
 const std::map<std::string, BreakthroughCase> kBreakthroughs = {
   // measured (0.23.1.dev0): 2.602 against 2.61 +/- 0.24 (-0.008); Fig. 5: NRMSE 0.143, front
   // 555 s against 638 s (-0.129), thermocouple RMSE 4.10 K (5 cm), 11.28 K (25 cm)
-  {"13X", {"Henrotin2024_13X_Breakthrough", 0.8002, 0.05, 0.16, 0.15, 5.0, 12.5}},
+  {"13X", {"Henrotin2024_13X_Breakthrough", 0.8002, 0.150, 0.05, 0.16, 0.15, 5.0, 12.5}},
   // measured (0.23.1.dev0): 1.295 against 1.41 +/- 0.27 (-0.115); Fig. 5: NRMSE 0.106, front
   // 193 s against 174 s (+0.112), thermocouple RMSE 2.70 K (5 cm), 2.71 K (25 cm)
-  {"MIL160", {"Henrotin2024_MIL160_Breakthrough", 0.446, 0.15, 0.125, 0.13, 3.5, 3.5}},
+  {"MIL160", {"Henrotin2024_MIL160_Breakthrough", 0.446, 0.154, 0.15, 0.125, 0.13, 3.5, 3.5}},
 };
 
-// The outlet CO2 at which Eq. 7 stops: the paper stops at the feed's 15 %; the simulated
+// The outlet CO2 at which Eq. 7 stops: the paper stops at the CO2 of the feed; the simulated
 // outlet only approaches it, so the integral stops at 99 % of the feed.
 constexpr double kEndFraction = 0.99;
 
@@ -184,6 +209,11 @@ protected:
   void RunIsotherms(const std::string& ads) {
     const IsothermCase& ic = kIsotherms.at(ads);
     Simulation sim = Simulation::FromFile(DeckPath(ic.deck));
+    validation::CaseReport report(kPaper, "Isotherms_" + ads);
+    if (ads == "13X") {
+      CompareRefit(report, sim);
+      SetTableS1Zeolite13X(sim);
+    }
     const auto& all = sim.Data().adsorbent_directory.GetAll();
     ASSERT_EQ(all.size(), 1u);
     auto& source = all.begin()->second.adsorption_source_;
@@ -199,7 +229,6 @@ protected:
       return q;
     };
 
-    validation::CaseReport report(kPaper, "Isotherms_" + ads);
     const auto bt = iast(ic.T_bt, ic.P_bt, ic.y_bt);
     Check(report, "IAST CO2 loading at the breakthrough conditions", bt[0],
           Ref("Isotherms_" + ads, "IAST_CO2_loading_breakthrough"), ic.tol_bt, true);
@@ -216,6 +245,32 @@ protected:
           ic.tol_s2, true);
   }
 
+  // The CO2 isotherm of the 13X decks (our refit) against the measured points of Fig. 4.
+  static void CompareRefit(validation::CaseReport& report, Simulation& sim) {
+    auto& source = sim.Data().adsorbent_directory.GetAll().begin()->second.adsorption_source_;
+    const std::vector<IIsotherm*> isos = {source.FindIsotherm(CO2)};
+    ASSERT_NE(isos[0], nullptr);
+    auto& panel = report.AddPanel("CO2 isotherms on zeolite 13X (our refit)", "Pressure [bar]", "Loading [mmol/g]");
+    for (const auto& pts : kZeolite13XPoints) {
+      const std::string label = std::to_string(pts.T) + " °C";
+      validation::Series exp =
+          validation::LoadSeriesCsv("data/henrotin_2024/13X_CO2_isotherm_" + std::to_string(pts.T) + "C.csv");
+      for (double& p : exp.t) p *= 1e-5;  // Pa -> bar
+      validation::Series sim_q;
+      for (int i = 0; i <= 100; ++i) {
+        std::vector<double> q;
+        const double p = 0.01 * i;
+        // A pure component: IAST gives its own isotherm.
+        EXPECT_TRUE(EvalIastMixture(isos, {CO2}, pts.T + 273.15, std::max(p, 1e-6) * 1e5, {1.0}, q).converged);
+        sim_q.t.push_back(p);
+        sim_q.y.push_back(q[0]);
+      }
+      report.CheckCurve("CO2 isotherm at " + label + " (our refit)", sim_q, exp, pts.tol, "mmol/g",
+                        "Fig. 4, digitised");
+      panel.Simulated(label, sim_q).Measured(label, exp);
+    }
+  }
+
   void RunBreakthrough(const std::string& ads) {
     const BreakthroughCase& bc = kBreakthroughs.at(ads);
     const std::string name = "Breakthrough_" + ads;
@@ -227,16 +282,16 @@ protected:
     const validation::Series y = ToSeries(sim.Series("mole_fraction", CO2, SeriesLocation::Top));
     ASSERT_GT(y.t.size(), 2u);
     // Eq. 7: q = sum Q_feed (y_feed - y_out) dt / m_ads, until the outlet reaches the feed.
-    const double t_end = validation::CrossingTime(y, kEndFraction * kFeedCO2);
+    const double t_end = validation::CrossingTime(y, kEndFraction * bc.y_feed);
     ASSERT_TRUE(std::isfinite(t_end)) << name << ": the outlet never reaches " << kEndFraction << " of the feed";
     double integral = 0.0;
     for (size_t i = 1; i < y.t.size() && y.t[i - 1] < t_end; ++i) {
       const double t1 = std::min(y.t[i], t_end);
       const double y1 = y.t[i] <= t_end ? y.y[i] : validation::Interp(y, t_end);
-      integral += 0.5 * ((kFeedCO2 - y.y[i - 1]) + (kFeedCO2 - y1)) * (t1 - y.t[i - 1]);
+      integral += 0.5 * ((bc.y_feed - y.y[i - 1]) + (bc.y_feed - y1)) * (t1 - y.t[i - 1]);
     }
     const double loading = kNm3h * integral / bc.mass;  // mol/kg = mmol/g
-    const double t_front = validation::CrossingTime(y, 0.5 * kFeedCO2);
+    const double t_front = validation::CrossingTime(y, kFrontLevel);
     double t_max = 0.0;
     for (double z : {0.05, 0.25})  // the immersion-sleeve thermocouples (Section 2.1)
       t_max = std::max(t_max, validation::MaxValue(ToSeries(sim.Series("temperature", {}, SeriesLocation::Position, BedZ(sim, z)))));
@@ -247,8 +302,8 @@ protected:
     Check(report, "CO2 loading (Eq. 7)", loading, Ref(name, "CO2_loading"), bc.tol_loading, false,
           "integrated until the outlet reaches 99 % of the feed CO2");
     // The paper's breakthrough time is the first rise of the outlet CO2 (Fig. 5).
-    Check(report, "breakthrough time", validation::CrossingTime(y, 0.05 * kFeedCO2), Ref(name, "breakthrough_time"),
-          kInf, true, "simulated: outlet y_CO2 = 0.75 % (5 % of the feed); the paper does not define its level");
+    Check(report, "breakthrough time", validation::CrossingTime(y, 0.05 * bc.y_feed), Ref(name, "breakthrough_time"),
+          kInf, true, "simulated: outlet y_CO2 at 5 % of the feed; the paper does not define its level");
     Check(report, "peak temperature", t_max - 273.15, Ref(name, "max_temperature"), kInf, false,
           "simulated: the larger peak at 5 and 25 cm; the paper's thermocouple position is not stated");
 
@@ -256,8 +311,8 @@ protected:
     const std::string dir = "data/henrotin_2024/" + ads + "_";
     const std::string src = std::string("Fig. 5 (") + (ads == "13X" ? "a, c" : "b, d") + "), digitised";
     const validation::Series y_exp = validation::LoadSeriesCsv(dir + "y_CO2.csv");
-    report.CheckCurve("outlet y_CO2", y, y_exp, bc.tol_nrmse, "-", src, kFeedCO2);
-    report.CheckCrossingTime("CO2 front time (y_CO2 = y_feed/2)", y, y_exp, 0.5 * kFeedCO2, bc.tol_front, src);
+    report.CheckCurve("outlet y_CO2", y, y_exp, bc.tol_nrmse, "-", src, bc.y_feed);
+    report.CheckCrossingTime("CO2 front time (y_CO2 = 7.5 %)", y, y_exp, kFrontLevel, bc.tol_front, src);
     const validation::Series T_bottom = ToSeries(sim.Series("temperature", {}, SeriesLocation::Position, BedZ(sim, 0.05)));
     const validation::Series T_top = ToSeries(sim.Series("temperature", {}, SeriesLocation::Position, BedZ(sim, 0.25)));
     const validation::Series T_bottom_exp = validation::LoadSeriesCsv(dir + "T_bottom.csv");

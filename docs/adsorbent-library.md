@@ -1152,7 +1152,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | Heat of adsorption, CarbonDioxide | 30.49 kJ/mol | source | Table 3, CO2 heat of adsorption 30.49 kJ/mol (the Langmuir fit of SI Table S1 has dH = 30.24 kJ/mol) |
 | Heat of adsorption, Nitrogen | 18.63 kJ/mol | source | SI Table S1, Langmuir dH = 18.63 kJ/mol (the isosteric heat of the single-site fit; the paper prints no other N2 value) |
 | Particle density | 554.65 kg/m3 | source | Table 2, pellet density 554.65 +/- 7.56 kg/m3 |
-| Heat capacity | 1070 J/(kg K) | repo deck/test | Not stated in source (checked: Henrotin 2024 Sections 2.1-2.3 and 3.1, Tables 1-3, and the Supporting Information); 1070 J/(kg K), the MIL-160(Al) value of Ferre et al. (2026) Table 2 (entry mil\_160\_al\_ferre2026), as in the Henrotin 2024 example decks |
+| Heat capacity | 1070 J/(kg K) | repo deck/test | Not stated in source (checked: Henrotin 2024 Sections 2.1-2.3 and 3.1, Tables 1-3, and the Supporting Information); 1070 J/(kg K), the MIL-160(Al) value of Ferre et al. (2026) Table 2 (entry mil\_160\_al\_ferre2026). The Henrotin 2024 example decks use 1145 J/(kg K), fitted to the pilot breakthrough |
 | Particle voidage | 0.35 | repo deck/test | Not stated in source (checked: Henrotin 2024 Sections 2.1-2.3 and 3.1, Tables 1-3, and the Supporting Information); 0.35, the MIL-160(Al) value of Ferre et al. (2026) Table 2 (entry mil\_160\_al\_ferre2026), as in the Henrotin 2024 example decks |
 | Particle diameter | 0.002491 m | derived | Equivalent-sphere diameter 6V/S of the Table 2 cylinder pellet (mean diameter 2.07 mm, mean length 4.20 mm) |
 | Thermal conductivity | 0.5 W/(m K) | engine default | Not stated in source (checked: Henrotin 2024 Sections 2.1-2.3 and 3.1, Tables 1-3, and the Supporting Information); engine default |
@@ -1164,7 +1164,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 - Separate single-site Langmuir fits for CO2 and N2 (no shared saturation capacity), so the blob uses the IAST mixing rule, as the authors do (Section 2.3).
 - The isotherms are excess loadings; the engine reads them as absolute loadings. Below 2 bar the difference is small.
 - Checks: Section 3.2 quotes an N2 affinity of 0.057 1/bar at 20 C (Table S1 gives 0.0571). IAST over these fits gives the Section 3.1 breakthrough loading (1.41 mmol/g at 25.1 C, 1.38 bar) and, for 15/85 CO2/N2 at 20 C, IAST selectivities of 41.8 (0.1 bar) and 45.1 (2 bar) against 41.90 and 45.23 in Table 3; the competitive working capacity 0.1-2 bar is 1.90 mmol/g against 1.97 in Table 3.
-- The Henrotin 2024 paper tests (core/test/papers/henrotin\_2024/) run this entry with a macropore LDF (tortuosity 3, an assumption): the pilot breakthrough loading is 1.28 mmol/g against 1.41 +/- 0.27 measured, and the cycle purity of experiments 3, 27 and 36 is within 6 points of the pilot.
+- The Henrotin 2024 decks and paper tests (core/test/papers/henrotin\_2024/) run this entry with a heat capacity and constant CO2 rate coefficients that are fitted to the pilot: 0.047 1/s in the breakthrough and 0.0198 1/s in the cycles. One value does not describe both.
 
 ### MIL-160(Al) (CO2/CH4 to 8 bar, refit) {#mil-160-al-ferre2026}
 

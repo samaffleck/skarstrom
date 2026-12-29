@@ -12651,7 +12651,7 @@
         "heat_capacity": {
           "value": 1070.0,
           "provenance": "repo",
-          "ref": "Not stated in source (checked: Henrotin 2024 Sections 2.1-2.3 and 3.1, Tables 1-3, and the Supporting Information); 1070 J/(kg K), the MIL-160(Al) value of Ferre et al. (2026) Table 2 (entry mil_160_al_ferre2026), as in the Henrotin 2024 example decks"
+          "ref": "Not stated in source (checked: Henrotin 2024 Sections 2.1-2.3 and 3.1, Tables 1-3, and the Supporting Information); 1070 J/(kg K), the MIL-160(Al) value of Ferre et al. (2026) Table 2 (entry mil_160_al_ferre2026). The Henrotin 2024 example decks use 1145 J/(kg K), fitted to the pilot breakthrough"
         },
         "particle_voidage": {
           "value": 0.35,
@@ -12687,7 +12687,7 @@
         "Separate single-site Langmuir fits for CO2 and N2 (no shared saturation capacity), so the blob uses the IAST mixing rule, as the authors do (Section 2.3).",
         "The isotherms are excess loadings; the engine reads them as absolute loadings. Below 2 bar the difference is small.",
         "Checks: Section 3.2 quotes an N2 affinity of 0.057 1/bar at 20 C (Table S1 gives 0.0571). IAST over these fits gives the Section 3.1 breakthrough loading (1.41 mmol/g at 25.1 C, 1.38 bar) and, for 15/85 CO2/N2 at 20 C, IAST selectivities of 41.8 (0.1 bar) and 45.1 (2 bar) against 41.90 and 45.23 in Table 3; the competitive working capacity 0.1-2 bar is 1.90 mmol/g against 1.97 in Table 3.",
-        "The Henrotin 2024 paper tests (core/test/papers/henrotin_2024/) run this entry with a macropore LDF (tortuosity 3, an assumption): the pilot breakthrough loading is 1.28 mmol/g against 1.41 +/- 0.27 measured, and the cycle purity of experiments 3, 27 and 36 is within 6 points of the pilot."
+        "The Henrotin 2024 decks and paper tests (core/test/papers/henrotin_2024/) run this entry with a heat capacity and constant CO2 rate coefficients that are fitted to the pilot: 0.047 1/s in the breakthrough and 0.0198 1/s in the cycles. One value does not describe both."
       ],
       "recommended": true,
       "adsorbent": {

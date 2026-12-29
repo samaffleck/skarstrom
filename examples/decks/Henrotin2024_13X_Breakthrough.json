@@ -16,8 +16,8 @@
                             "DisplayUnitIndex": 0
                         },
                         "Specific_Heat_Capacity": {
-                            "Value": 900.0,
-                            "Expression": "9e+02",
+                            "Value": 792.0,
+                            "Expression": "792",
                             "DisplayUnitIndex": 0
                         },
                         "Thermal_Conductivity": {
@@ -44,7 +44,7 @@
                                                         "ptr_wrapper": {
                                                             "valid": 1,
                                                             "data": {
-                                                                "cereal_class_version": 2,
+                                                                "cereal_class_version": 3,
                                                                 "value0": {},
                                                                 "Film_Resistance_Factor": {
                                                                     "Value": 1.0,
@@ -92,18 +92,19 @@
                                                                     "DisplayUnitIndex": 0
                                                                 },
                                                                 "Resistances": {
-                                                                    "cereal_class_version": 2,
+                                                                    "cereal_class_version": 3,
                                                                     "Film": false,
-                                                                    "Macropore": true,
+                                                                    "Macropore": false,
                                                                     "Knudsen": false,
                                                                     "Micropore": false,
-                                                                    "Lumped": false,
-                                                                    "Molecular": true
+                                                                    "Lumped": true,
+                                                                    "Molecular": false,
+                                                                    "Surface": false
                                                                 },
-                                                                "Capacity_Factor_Mode": 2,
+                                                                "Capacity_Factor_Mode": 0,
                                                                 "Mass_Transfer_Coefficient": {
-                                                                    "Value": 0.5,
-                                                                    "Expression": "0.5",
+                                                                    "Value": 0.0131,
+                                                                    "Expression": "0.0131",
                                                                     "DisplayUnitIndex": 0
                                                                 },
                                                                 "Activation_Energy": {
@@ -114,6 +115,16 @@
                                                                 "Pore_Radius": {
                                                                     "Value": 1e-9,
                                                                     "Expression": "1e-09",
+                                                                    "DisplayUnitIndex": 0
+                                                                },
+                                                                "Surface_Diffusivity": {
+                                                                    "Value": 1e-10,
+                                                                    "Expression": "1e-10",
+                                                                    "DisplayUnitIndex": 0
+                                                                },
+                                                                "Surface_Activation_Energy": {
+                                                                    "Value": 0.0,
+                                                                    "Expression": "0",
                                                                     "DisplayUnitIndex": 0
                                                                 }
                                                             }
@@ -185,16 +196,17 @@
                                                                 },
                                                                 "Resistances": {
                                                                     "Film": false,
-                                                                    "Macropore": true,
+                                                                    "Macropore": false,
                                                                     "Knudsen": false,
                                                                     "Micropore": false,
-                                                                    "Lumped": false,
-                                                                    "Molecular": true
+                                                                    "Lumped": true,
+                                                                    "Molecular": false,
+                                                                    "Surface": false
                                                                 },
-                                                                "Capacity_Factor_Mode": 2,
+                                                                "Capacity_Factor_Mode": 0,
                                                                 "Mass_Transfer_Coefficient": {
-                                                                    "Value": 0.5,
-                                                                    "Expression": "0.5",
+                                                                    "Value": 1.0,
+                                                                    "Expression": "1",
                                                                     "DisplayUnitIndex": 0
                                                                 },
                                                                 "Activation_Energy": {
@@ -205,6 +217,16 @@
                                                                 "Pore_Radius": {
                                                                     "Value": 1e-9,
                                                                     "Expression": "1e-09",
+                                                                    "DisplayUnitIndex": 0
+                                                                },
+                                                                "Surface_Diffusivity": {
+                                                                    "Value": 1e-10,
+                                                                    "Expression": "1e-10",
+                                                                    "DisplayUnitIndex": 0
+                                                                },
+                                                                "Surface_Activation_Energy": {
+                                                                    "Value": 0.0,
+                                                                    "Expression": "0",
                                                                     "DisplayUnitIndex": 0
                                                                 }
                                                             }
@@ -221,7 +243,7 @@
                                     "key": "CarbonDioxide",
                                     "value": {
                                         "Value": 41210.0,
-                                        "Expression": "4.121e+04",
+                                        "Expression": "41210",
                                         "DisplayUnitIndex": 0
                                     }
                                 },
@@ -229,7 +251,7 @@
                                     "key": "Nitrogen",
                                     "value": {
                                         "Value": 22670.0,
-                                        "Expression": "2.267e+04",
+                                        "Expression": "22670",
                                         "DisplayUnitIndex": 0
                                     }
                                 }
@@ -262,7 +284,7 @@
                                                             },
                                                             "IP_q1": {
                                                                 "Value": 22670.0,
-                                                                "Expression": "2.267e+04",
+                                                                "Expression": "22670",
                                                                 "DisplayUnitIndex": 0
                                                             }
                                                         }
@@ -288,33 +310,33 @@
                                                         "value": {
                                                             "cereal_class_version": 0,
                                                             "IP_m1": {
-                                                                "Value": 2.53,
-                                                                "Expression": "2.53",
+                                                                "Value": 2.175,
+                                                                "Expression": "2.175",
                                                                 "DisplayUnitIndex": 0
                                                             },
                                                             "IP_b1": {
-                                                                "Value": 1.8400000000000002e-12,
-                                                                "Expression": "1.8400000000000002e-12",
+                                                                "Value": 2.0950000000000003e-12,
+                                                                "Expression": "2.0950000000000003e-12",
                                                                 "DisplayUnitIndex": 0
                                                             },
                                                             "IP_q1": {
-                                                                "Value": 42450.0,
-                                                                "Expression": "4.245e+04",
+                                                                "Value": 40850.0,
+                                                                "Expression": "40850",
                                                                 "DisplayUnitIndex": 0
                                                             },
                                                             "IP_m2": {
-                                                                "Value": 1.71,
-                                                                "Expression": "1.71",
+                                                                "Value": 2.225,
+                                                                "Expression": "2.225",
                                                                 "DisplayUnitIndex": 0
                                                             },
                                                             "IP_b2": {
-                                                                "Value": 1.8900000000000004e-13,
-                                                                "Expression": "1.8900000000000003e-13",
+                                                                "Value": 3.1020000000000004e-9,
+                                                                "Expression": "3.1020000000000002e-09",
                                                                 "DisplayUnitIndex": 0
                                                             },
                                                             "IP_q2": {
-                                                                "Value": 56640.0,
-                                                                "Expression": "5.664e+04",
+                                                                "Value": 30670.0,
+                                                                "Expression": "30670",
                                                                 "DisplayUnitIndex": 0
                                                             }
                                                         }
@@ -399,7 +421,7 @@
                 "Material": 1,
                 "Density": {
                     "Value": 7800.0,
-                    "Expression": "7.8e+03",
+                    "Expression": "7800",
                     "DisplayUnitIndex": 0
                 },
                 "Specific_Heat_Capacity": {
@@ -492,8 +514,8 @@
                                             "cereal_class_version": 0
                                         },
                                         "Constant_Longitudinal_Heat_Dispersion": {
-                                            "Value": 0.0,
-                                            "Expression": "0",
+                                            "Value": 0.206,
+                                            "Expression": "0.206",
                                             "DisplayUnitIndex": 0
                                         }
                                     }
@@ -510,8 +532,8 @@
                                             "cereal_class_version": 0
                                         },
                                         "Gas_Wall_Heat_Transfer_Coefficient": {
-                                            "Value": 8.6,
-                                            "Expression": "8.6",
+                                            "Value": 3.16,
+                                            "Expression": "3.16",
                                             "DisplayUnitIndex": 0
                                         }
                                     }
@@ -529,7 +551,7 @@
                                         },
                                         "Wall_Ambient_Heat_Transfer_Coefficient": {
                                             "Value": 10.0,
-                                            "Expression": "1e+01",
+                                            "Expression": "10",
                                             "DisplayUnitIndex": 0
                                         }
                                     }
@@ -592,18 +614,13 @@
                 "cereal_class_version": 2,
                 "Wall_Temperature_Boundary_Condition": {
                     "polymorphic_id": 2147483657,
-                    "polymorphic_name": "adsim::WallTemperatureBoundaryConditionFixed",
+                    "polymorphic_name": "adsim::WallTemperatureBoundaryConditionZeroFlux",
                     "ptr_wrapper": {
                         "valid": 1,
                         "data": {
                             "cereal_class_version": 1,
                             "value0": {
                                 "cereal_class_version": 0
-                            },
-                            "Fixed_Wall_Temperature": {
-                                "Value": 301.54999999999998,
-                                "Expression": "301.54999999999995",
-                                "DisplayUnitIndex": 0
                             }
                         }
                     }
@@ -621,7 +638,7 @@
                             },
                             "Particle_Heat_Transfer_Coefficient": {
                                 "Value": 100.0,
-                                "Expression": "1e+02",
+                                "Expression": "100",
                                 "DisplayUnitIndex": 0
                             }
                         }
@@ -636,16 +653,16 @@
                 }
             },
             "Ambient_Temperature": {
-                "Value": 301.54999999999998,
-                "Expression": "301.54999999999995",
+                "Value": 302.1,
+                "Expression": "302.1",
                 "DisplayUnitIndex": 0
             },
             "Bottom_Void": {
                 "cereal_class_version": 2,
                 "Enabled": true,
                 "Volume": {
-                    "Value": 0.00078,
-                    "Expression": "0.00078",
+                    "Value": 0.00038,
+                    "Expression": "0.00038",
                     "DisplayUnitIndex": 0
                 },
                 "Resistance_Coefficient": {
@@ -655,10 +672,10 @@
                 }
             },
             "Top_Void": {
-                "Enabled": false,
+                "Enabled": true,
                 "Volume": {
-                    "Value": 0.0001,
-                    "Expression": "0.0001",
+                    "Value": 0.00095,
+                    "Expression": "0.00095",
                     "DisplayUnitIndex": 0
                 },
                 "Resistance_Coefficient": {
@@ -836,18 +853,18 @@
         "Initial_Conditions": {
             "cereal_class_version": 5,
             "Initial_Temperature": {
-                "Value": 301.54999999999998,
-                "Expression": "301.54999999999995",
+                "Value": 297.0,
+                "Expression": "297",
                 "DisplayUnitIndex": 0
             },
             "Initial_Wall_Temperature": {
-                "Value": 301.54999999999998,
-                "Expression": "301.54999999999995",
+                "Value": 297.0,
+                "Expression": "297",
                 "DisplayUnitIndex": 0
             },
             "Initial_Pressure": {
                 "Value": 139000.0,
-                "Expression": "1.39e+05",
+                "Expression": "139000",
                 "DisplayUnitIndex": 0
             },
             "Initial_Velocity": {
@@ -893,7 +910,7 @@
                     "cereal_class_version": 6,
                     "Step_Time": {
                         "Value": 9000.0,
-                        "Expression": "9e+03",
+                        "Expression": "9000",
                         "DisplayUnitIndex": 0
                     },
                     "Top_Boundary_Condition": {
@@ -909,8 +926,8 @@
                                     "Boundary_Condition_Direction": 1
                                 },
                                 "Inlet_Temperature": {
-                                    "Value": 301.54999999999998,
-                                    "Expression": "301.54999999999995",
+                                    "Value": 301.0,
+                                    "Expression": "301",
                                     "DisplayUnitIndex": 0
                                 },
                                 "Inlet_Mole_Fraction": [
@@ -941,7 +958,7 @@
                                             "value0": {},
                                             "Constant_Value": {
                                                 "Value": 139000.0,
-                                                "Expression": "1.39e+05",
+                                                "Expression": "139000",
                                                 "DisplayUnitIndex": 0
                                             }
                                         }
@@ -1058,8 +1075,8 @@
                                                     "cereal_class_version": 5,
                                                     "Stream_Name": "Feed",
                                                     "Boundary_Temperature": {
-                                                        "Value": 301.54999999999998,
-                                                        "Expression": "301.54999999999995",
+                                                        "Value": 301.0,
+                                                        "Expression": "301",
                                                         "DisplayUnitIndex": 0
                                                     },
                                                     "Boundary_Mole_Fraction": [
@@ -1205,7 +1222,7 @@
                         },
                         "Heat_Transfer_Coefficient": {
                             "Value": 100.0,
-                            "Expression": "1e+02",
+                            "Expression": "100",
                             "DisplayUnitIndex": 0
                         },
                         "Exchanger_Area_Per_Volume": {
@@ -1215,7 +1232,7 @@
                         },
                         "Exchanger_Heat_Transfer_Coefficient": {
                             "Value": 100.0,
-                            "Expression": "1e+02",
+                            "Expression": "100",
                             "DisplayUnitIndex": 0
                         }
                     }
@@ -1260,12 +1277,12 @@
                 "CSS_Method": 0,
                 "molar_absolute_tolerance": {
                     "Value": 0.0001,
-                    "Expression": "0.0001",
+                    "Expression": "1e-04",
                     "DisplayUnitIndex": 0
                 },
                 "molar_relative_tolerance": {
                     "Value": 0.0001,
-                    "Expression": "0.0001",
+                    "Expression": "1e-04",
                     "DisplayUnitIndex": 0
                 },
                 "mass_balance_tolerance": {
@@ -1311,7 +1328,7 @@
             "Valve_Bed_Pressure": 0,
             "Trace_Tolerance_Factor": {
                 "Value": 0.0001,
-                "Expression": "0.0001",
+                "Expression": "1e-04",
                 "DisplayUnitIndex": 0
             }
         },
@@ -1322,9 +1339,9 @@
         "System_Information": {
             "cereal_class_version": 0,
             "Title": "Henrotin 2024 - breakthrough on Zeolite 13X",
-            "Description": "Breakthrough of 1 Nm3/h of 15/85 CO2/N2 through one column of the UMONS VPSA pilot (30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 at the run pressure and temperature. Isotherms: the authors' fits (SI Table S1) with IAST.",
+            "Description": "Breakthrough of 1 Nm3/h of 15/85 CO2/N2 through one column of the UMONS VPSA pilot (30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 at the run pressure. Isotherms: N2 from the authors' fit (SI Table S1); CO2 is OUR REFIT to the measured isotherm points (Fig. 4) and the breakthrough (Fig. 5), not SI Table S1. Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation.",
             "Author": "Henrotin et al. (2024)",
-            "Version": 2
+            "Version": 3
         },
         "KPI_Config": {
             "cereal_class_version": 5,

@@ -31,8 +31,8 @@ The paper reports experiments only. It has no process model; the isotherm fits
 |---|---|
 | `henrotin_2024.cpp` | GoogleTest suite `Henrotin2024Test`: one `TEST_F` per case below |
 | `reference_values.csv` | the published numbers the suite compares with (table / section of each) |
-| `../../../../examples/henrotin_2024.py` | builds every case from scratch; `--save-decks` writes the shipped decks; `--calibrate` fits the two calibrated values; `--doe` runs the SI tables |
-| `../../../data/henrotin_2024/` | the digitised curves of Figs. 5, S4 and S5 and the printed DOE tables (its README gives the method and the accuracy) |
+| `../../../../examples/henrotin_2024.py` | builds every case from scratch; `--save-decks` writes the shipped decks; `--calibrate` fits the values of the cycle runs (Calibration); `--doe` runs the SI tables |
+| `../../../data/henrotin_2024/` | the digitised curves of Figs. 4, 5, S4 and S5 and the printed DOE tables (its README gives the method and the accuracy) |
 | `examples/decks/Henrotin2024_*.json` | the four shipped decks (two breakthroughs, one cycle deck per adsorbent) |
 
 The suite loads the shipped decks. The script is their complete description:
@@ -46,8 +46,8 @@ variables (`t_ads`, `t_LR`, `t_co`, `Q_LR`, `p_co`).
 
 | Case | What | Compared with |
 |---|---|---|
-| `Isotherms_13X`, `Isotherms_MIL160` | IAST over the SI Table S1 fits, as the deck holds them | Table 3 (working capacity, selectivities) and the Section 3.1 IAST loadings: code to code |
-| `Breakthrough_13X`, `Breakthrough_MIL160` | 1 Nm³/h of 15/85 CO₂/N₂ into a clean column at the run's temperature and pressure | the Eq. 7 loading (measured); the Fig. 5 outlet CO₂ and the two thermocouples (digitised) |
+| `Isotherms_13X`, `Isotherms_MIL160` | IAST over the SI Table S1 fits; for 13X, also our refit of the CO₂ isotherm | Table 3 (working capacity, selectivities) and the Section 3.1 IAST loadings: code to code. The refit: the measured points of Fig. 4 (digitised) |
+| `Breakthrough_13X`, `Breakthrough_MIL160` | 1 Nm³/h of CO₂/N₂ into a clean column at the pressure of the run | the Eq. 7 loading (measured); the Fig. 5 outlet CO₂ and the two thermocouples (digitised) |
 | `Cycle_13X_Exp3`, `Cycle_13X_Exp23` | the cycle at experiments 3 and 23 of SI Table S2 | Table 4: purity, recovery (measured); energy, productivity (from the measured flows). Experiment 23: the Fig. S4 column pressure and thermocouples (digitised) |
 | `Cycle_MIL160_Exp3`, `_Exp27`, `_Exp36` | the cycle at experiments 3, 27 and 36 of SI Table S3 | Table 4, as above. Experiment 27: Fig. S5 |
 | (script) `--doe 13X`, `--doe MIL160` | all 70 runs of SI Tables S2 and S3 | the measured purity and recovery of each run (Calibration) |
@@ -58,8 +58,8 @@ variables (`t_ads`, `t_LR`, `t_co`, `Q_LR`, `p_co`).
 |---|---|
 | 1. Source | done: the paper and the SI read in full (2026-12) |
 | 2. Provenance | done: the tables below; every assumption is labelled |
-| 3. Model form | done; the vacuum system has two calibrated values (Calibration) |
-| 4. Data | done: printed numbers, the DOE tables, and curves digitised from Figs. 5, S4 and S5 (`core/data/henrotin_2024/`) |
+| 3. Model form | done; the 13X CO₂ isotherm is our refit, and the transport and the vacuum system have fitted values (Calibration) |
+| 4. Data | done: printed numbers, the DOE tables, and curves digitised from Figs. 4, 5, S4 and S5 (`core/data/henrotin_2024/`) |
 | 5. Metrics | done |
 | 6. Attribution | done for MIL-160(Al) experiment 27 and 13X experiment 23 |
 | 7. Report | this README; not on the showcase page (open items remain) |
@@ -75,7 +75,8 @@ surface) were read in full. They are kept outside the repository.
 
 Paths are the registry paths of the shipped decks (`skarstrom params <deck>
 --all`). An **assumption** is a value the paper does not state; it is in bold
-where it can change a result by more than the measurement uncertainty.
+where it can change a result by more than the measurement uncertainty. A
+**fitted** value comes from the pilot's own measurements (Calibration).
 
 ### Column and adsorbents
 
@@ -86,22 +87,24 @@ where it can change a result by more than the measurement uncertainty.
 | 1178.83 / 554.65 kg/m³ | `adsorbent[1].density` | Table 2, pellet density | |
 | 0.41 / 0.30 | `layer[1].bed_void_fraction` | Table 2, bed porosity | the authors' 1 − ρ_bulk/ρ_pellet |
 | 2.05 / 2.49 mm | `layer[1].particle_diameter` | Table 2 | derived: 6V/S of a cylinder of the mean diameter and length (1.61 × 4.50 mm; 2.07 × 4.20 mm) |
-| isotherms | `adsorbent[1].isotherm…` | SI Table S1 | 13X: CO₂ dual-site Langmuir, N₂ Langmuir; MIL-160(Al): Langmuir for both. b₀ in 1/bar converted to 1/Pa (× 1e-5) |
+| N₂ isotherms; CO₂ isotherm of MIL-160(Al) | `adsorbent[1].isotherm…` | SI Table S1 | Langmuir. b₀ in 1/bar converted to 1/Pa (× 1e-5) |
+| **CO₂ isotherm of 13X** | `adsorbent[1].isotherm[CarbonDioxide]…` | **fitted: our refit, not SI Table S1** | the authors' form (dual-site Langmuir): 2.175 mol/kg, 2.095e-7 1/bar, 40.85 kJ/mol; 2.225 mol/kg, 3.102e-4 1/bar, 30.67 kJ/mol |
 | IAST | `adsorbent[1].mixing_rule` | Section 2.3 | the authors' mixing rule |
 | CO₂ heat of adsorption 41.21 / 30.49 kJ/mol | `adsorbent[1].heat_of_adsorption[CarbonDioxide]` | Table 3 | |
 | N₂ heat of adsorption 22.67 / 18.63 kJ/mol | `adsorbent[1].heat_of_adsorption[Nitrogen]` | SI Table S1 | the Langmuir ΔH, the isosteric heat of the fit; no other value is printed |
-| 900 / 1070 J/(kg K) | `adsorbent[1].heat_capacity` | **assumption** (checked: Sections 2-3, Tables 1-3, SI) | 13X: Estupiñan Perez et al. (2019), Table 1. MIL-160(Al): Ferré et al. (2026), Table 2 |
-| particle voidage 0.35 | `adsorbent[1].particle_void_fraction` | **assumption** | the same two sources |
-| macropore LDF, tortuosity 3 | `adsorbent[1].mass_transfer…` | **assumption** | the rate model of the validated Perez 2019 decks; the paper reports "fast" kinetics only (Section 3.1) |
-| 3 mm 316L wall, 8.6 and 10 W/(m² K) | `bed.wall.*`, `layer[1].internal_htc`, `layer[1].external_htc` | **assumption** | the wall is not described; the columns have no temperature regulation (Section 3.1). 8.6: Haghpanah et al. (2013), Table 3; 10: still air |
-| Ergun, Ruthven dispersion, LTE | `layer[1].momentum_model`, … | - | engine defaults for a packed column |
+| 792 / 1145 J/(kg K) | `adsorbent[1].heat_capacity` | **fitted** | not in the paper (checked: Sections 2-3, Tables 1-3, SI). Published: 900 (13X, Estupiñan Perez et al. 2019, Table 1) and 1070 (MIL-160(Al), Ferré et al. 2026, Table 2) |
+| particle voidage 0.35 | `adsorbent[1].particle_void_fraction` | assumption | the same two sources |
+| **LDF with constant coefficients: CO₂ 0.0131 1/s (13X); 0.0198 1/s in the cycle and 0.047 1/s in the breakthrough (MIL-160(Al))** | `adsorbent[1].kinetics[CarbonDioxide].k` | **fitted** | the paper reports "fast" kinetics only (Section 3.1). N₂: 1 1/s, fast enough to have no effect |
+| 3.16 / 3.43 W/(m² K) gas to wall; 0.206 / 0.384 W/(m K) axial heat dispersion | `layer[1].internal_htc`, `layer[1].heat_dispersion_coefficient` | **fitted** | constant values |
+| 3 mm 316L wall, 10 W/(m² K) to the ambient air | `wall.*`, `layer[1].external_htc` | assumption | the wall is not described; the columns have no temperature regulation (Section 3.1). 10: still air. No heat flows through the two ends of the wall |
+| Ergun, Ruthven mass dispersion, LTE | `layer[1].momentum_model`, … | - | engine defaults for a packed column |
 
 The MIL-160(Al) decks load the library entry `mil_160_al_henrotin2024`
 (`data/adsorbents/library.json`; `add_library_adsorbent` in the script). The
 entry holds the isotherms, the pellet density, the heats of adsorption and the
-two assumptions (heat capacity, particle voidage) of this table; the script
-adds the rate model. The 13X fits are in the 13X decks only: the library has
-other 13X entries, and this one adds no new material.
+particle voidage of this table; the script replaces its heat capacity with the
+fitted one and adds the rate model. The 13X values are in the 13X decks only:
+the library has other 13X entries, and this one adds no new material.
 
 ### Operation
 
@@ -117,24 +120,26 @@ other 13X entries, and this one adds no new material.
 | LPP: from the bed in Ads-2 through a valve | `LPP valve out` ↔ `LPP valve in` | Fig. 2 | **assumption**: C_v 0.01 mol/(s bar); the LPP bed reaches 1.98-2.0 bar, as in Figs. S4, S5 |
 | co-evac to p_co: an exponential approach over the step | `Co-evac` top | Section 2.1 (vented, then pumped) | **assumption** on the shape |
 | cn-evac and LR: the vacuum pump behind a PID valve with the setpoint p_cn | `Cn pump`, `LR pump` (Pump streams with `setpoint` and `speed`) | Section 2.1 (one scroll pump, PID valve), Section 2.2 (0.1 bar at the pump inlet) | the setpoint approaches p_cn exponentially over 5 s; the power (5 kW) is large, so the speed limits the flow. Figs. S4, S5: the pump holds 0.1 bar only late in cn-evac and not in LR (0.15-0.2 bar) |
-| **effective pump speed 2.05 m³/h** | `variable[S_vp]` | **calibrated** (Calibration) | the HiScroll 6 is rated 6.1 m³/h at 1 atm; the gas reaches it through the flow meter, the PID valve and the lines |
-| **feed-end dead volume 0.78 L** | `bed.bottom_void.*` | **calibrated** (Calibration) | the filter, the plenum and the lines below each column; not stated. A well-mixed cell of the column's diameter |
-| 20 °C feed, ambient and initial bed | `bed.ambient_temperature`, … | **assumption** | Figs. S4, S5: the beds are at 13-21 °C at the end of LPP |
+| **effective pump speed 3.57 m³/h** | `variable[S_vp]` | **fitted** | the HiScroll 6 is rated 6.1 m³/h at 1 atm; the gas reaches it through the flow meter, the PID valve and the lines |
+| **dead volumes 0.38 L (feed end) and 0.95 L (product end)** | `bed.bottom_void.*`, `bed.top_void.*` | **fitted** | the filters, the plenums and the lines at the ends of each column; not stated. Each is a well-mixed cell of the column's diameter |
+| 20 °C feed, ambient and initial bed (cycles) | `bed.ambient_temperature`, … | **assumption** | Figs. S4, S5: the beds are at 13-21 °C at the end of LPP |
 | compressors 0.85, vacuum pumps 0.75, from/to 1 atm | the pumps | Eq. 6 | **assumption**: γ = 1.4 |
-| breakthrough: 28.4 °C, 1.39 bar (13X); 25.1 °C, 1.38 bar (MIL) | the breakthrough decks | Section 3.1 | the temperature "stabilized" after the front and the measured inlet pressure |
+| breakthrough: 1.39 bar, 15/85 (13X); 1.38 bar, 15.4/84.6 (MIL-160(Al)) | the breakthrough decks | Section 3.1 | the measured inlet pressure and the feed at which the authors evaluate IAST |
+| breakthrough: the bed starts at 23.9 / 25.0 °C | `initial_conditions.temperature` | Fig. 5 | the thermocouples at time 0 (digitised) |
+| breakthrough: feed at 27.9 / 22.9 °C, ambient at 29.0 / 19.9 °C | the feed stream, `bed.ambient_temperature` | **fitted** | not stated. The paper gives 28.4 / 25.1 °C for the bed after the front |
 
 ## 3. Model-form audit
 
 | Item | Paper (pilot) | Deck |
 |---|---|---|
-| Isotherm and mixing | Langmuir / dual-site Langmuir fits, IAST | the same (`single_site_langmuir_p`, `dual_site_langmuir_p`, mixing rule IAST) |
+| Isotherm and mixing | Langmuir / dual-site Langmuir fits, IAST | the same forms (`single_site_langmuir_p`, `dual_site_langmuir_p`, mixing rule IAST); the 13X CO₂ parameters are our refit |
 | Excess vs absolute | the fits are to gravimetric excess loadings | read as absolute loadings: the difference is small below 2 bar |
 | CO₂ fit range | CO₂ measured to 1 bar | the CO₂ partial pressure goes above 1 bar in the heavy-reflux step at 2 bar: the fit is extrapolated there, as in the authors' own Table 3 (2 bar) |
-| Rate | not modelled | macropore LDF (assumption) |
-| Heat | the pilot is not insulated or regulated | LTE, wall with internal and external coefficients (assumption) |
+| Rate | not modelled | LDF with a constant coefficient for each component (fitted) |
+| Heat | the pilot is not insulated or regulated | LTE; constant gas-to-wall coefficient and axial heat dispersion (fitted); wall to still air |
 | Product, LR, HR, LPP | tanks, flow controllers, back-pressure controllers | valves to the tank pressure, set flows, connections between the simultaneous steps |
-| **Vacuum system** | one scroll pump (6.1 m³/h) behind a PID-controlled valve; the pump cannot hold 0.1 bar during LR | a Pump stream with a pressure setpoint (New in 0.24) and one effective speed at all pressures, calibrated (Calibration). A real scroll pump's speed falls at low suction pressure |
-| Dead volume | filters, plenums and lines; not described | one well-mixed void at the feed end, calibrated; none at the top |
+| **Vacuum system** | one scroll pump (6.1 m³/h) behind a PID-controlled valve; the pump cannot hold 0.1 bar during LR | a Pump stream with a pressure setpoint (New in 0.28) and one effective speed at all pressures, fitted (Calibration). A real scroll pump's speed falls at low suction pressure |
+| Dead volume | filters, plenums and lines; not described | one well-mixed void at each end, fitted |
 | Energy | Eq. 6 on the measured flows | the same form on the simulated flows (`energy_consumption` KPI) |
 | Purity, recovery | Eqs. 3, 4: the CO₂ tank | the `Cn-evac` bottom over the two feed streams |
 
@@ -144,9 +149,10 @@ other 13X entries, and this one adds no new material.
 - `core/data/henrotin_2024/doe_*.csv` are SI Tables S2 and S3 as printed: the
   settings and the measured KPIs of all 70 cycle runs.
 - The curves are digitised (`core/data/henrotin_2024/`, with the method and the
-  accuracy in its README): the Fig. 5 breakthroughs (outlet CO₂, the thermocouples
-  at 5 and 25 cm) and one cycle of experiments 23 and 27 (Figs. S4, S5: the column
-  pressure and the two thermocouples).
+  accuracy in its README): the measured CO₂ points on 13X (Fig. 4), the Fig. 5
+  breakthroughs (outlet CO₂, the thermocouples at 5 and 25 cm) and one cycle of
+  experiments 23 and 27 (Figs. S4, S5: the column pressure and the two
+  thermocouples).
 
 ## 5. Metrics and errors
 
@@ -233,11 +239,8 @@ run-health warning. The decks carry the calibrated vacuum system
 
   The pressure is compared from the end of co-evac to the end of LR, where the
   vacuum pump sets it. The SI does not say which transducer gives it; the suite
-  compares the bottom of the bed. The simulated temperature swings are larger
-  and faster than the pilot's: the traces agree better if the simulation is
-  passed through a first-order lag of about 60 s, which suggests that the
-  thermocouples in their immersion sleeves respond slowly. The suite does not
-  apply a lag.
+  compares the bottom of the bed. The suite compares the simulated bed temperature with the
+  thermocouples directly, with no sensor model.
 - **Energy** is 4-36 % low. Two parts are known: (1) the paper divides by the
   measured CO₂, and the recoveries differ (above); (2) the paper applies Eq. 6
   to the measured flows at the setpoint pressures (`p` in bar, "before" and
@@ -249,75 +252,119 @@ run-health warning. The decks carry the calibrated vacuum system
 
 ## Calibration
 
-The a-priori deck held the light-reflux bed at 0.1 bar and had no dead volume.
-Its recovery was 5-35 points above the pilot in every Table 4 run
-(Attribution). The pilot's vacuum system is one scroll pump behind a PID valve
-(Section 2.1). Figs. S4 and S5 show that it holds 0.1 bar only late in cn-evac
-and never in LR (0.15-0.2 bar). The source does not give the speed of the pump
-at the bed, or the volume of the lines and the filters. These two values are
-fitted to the pilot's measured purity and recovery.
+The source does not describe the heat transfer, the mass-transfer rate, the
+vacuum line or the dead volumes, and the SI Table S1 fit of CO₂ on 13X does not
+hold at the temperatures of the bed. The decks take these values from the
+pilot's own measurements, in two stages.
+
+### Stage 1: the bed, from Figs. 4 and 5
+
+Each adsorbent has one breakthrough: the outlet CO₂ and two thermocouples.
+
+| Value | Deck parameter | 13X | MIL-160(Al) |
+|---|---|---|---|
+| CO₂ isotherm, site 1 (mol/kg; 1/bar; kJ/mol) | `adsorbent[1].isotherm[CarbonDioxide].m1, b1, q1` | 2.175; 2.095e-7; 40.85 | SI Table S1 (not fitted) |
+| CO₂ isotherm, site 2 | `…m2, b2, q2` | 2.225; 3.102e-4; 30.67 | - |
+| gas-to-wall coefficient (W/(m² K)) | `layer[1].internal_htc` | 3.16 | 3.43 |
+| axial heat dispersion (W/(m K)) | `layer[1].heat_dispersion_coefficient` | 0.206 | 0.384 |
+| heat capacity of the pellets (J/(kg K)) | `adsorbent[1].heat_capacity` | 792 | 1145 |
+| feed temperature of the breakthrough (°C) | the feed stream | 27.9 | 22.9 |
+| ambient temperature of the breakthrough (°C) | `bed.ambient_temperature` | 29.0 | 19.9 |
+| CO₂ rate coefficient (1/s) | `adsorbent[1].kinetics[CarbonDioxide].k` | 0.0096 (replaced in stage 2) | 0.047 (breakthrough deck only) |
+
+- **Method.** Bounded least squares. The residuals are the times at which the
+  outlet CO₂ rises through 12 levels, the times at which each thermocouple
+  rises through 5 levels, and the outlet CO₂ and the two temperatures after
+  the front. The scales are 15 s, 0.3 % CO₂ and 2 K (13X), and 8 s, 0.3 % and
+  1 K (MIL-160(Al)). The 13X fit also has the measured CO₂ points of Fig. 4
+  (scale 0.06 mmol/g). The columns had no dead volume in this stage. The fit
+  script is not committed.
+- **Not fitted.** The N₂ isotherms, the CO₂ heats of adsorption (Table 3), the
+  CO₂ isotherm of MIL-160(Al), the wall and the particle voidage. The axial
+  mass dispersion comes from the Ruthven correlation. A free constant value goes
+  to 0.01 m²/s, which is not physical for this bed.
+- **Why the 13X CO₂ isotherm is refitted.** The bed reaches 92 °C in the
+  breakthrough, and the isotherms were measured at 20-40 °C. At 0.2 bar, the
+  Table S1 fit keeps 52 % of its 20 °C loading at 60 °C. Published isotherms of
+  13X keep 60-68 % (Jaschik et al. 2020,
+  [10.1016/j.dib.2020.105638](https://doi.org/10.1016/j.dib.2020.105638);
+  Zabielska et al. 2018,
+  [10.24425/122952](https://doi.org/10.24425/122952); the library entry of
+  Estupiñan Perez et al. 2019). The refit keeps 65 %. These published values
+  are a check: they are not in the fit.
+- **What the refit costs.** The table under "Isotherms" compares the two fits
+  with the points of Fig. 4. The refit is better at 20 °C, equal at 30 °C and
+  worse at 40 °C.
+- **The breakthrough alone does not give an isotherm.** Without the points of
+  Fig. 4, the fit of the breakthrough improves a little, but the isotherm misses
+  the 20 °C points by 0.3-0.8 mmol/g.
+
+### Stage 2: the rate and the vacuum system, from 16 cycle runs
 
 | Value | Deck parameter | Fitted | Standard error | Bounds |
 |---|---|---|---|---|
-| effective vacuum pump speed (m³/h at suction) | `variable[S_vp]` (× 3600) | 2.05 | 0.09 | 1-3 |
-| feed-end dead volume (L) | `bed.bottom_void.volume` (× 1000) | 0.78 | 0.17 | 0.2-1.5 |
+| effective vacuum pump speed (m³/h at suction) | `variable[S_vp]` (× 3600) | 3.57 | 17 % | 1.5-6.1 |
+| dead volume at the feed end (L) | `bed.bottom_void.volume` (× 1000) | 0.38 | 60 % | 0.05-1.5 |
+| dead volume at the product end (L) | `bed.top_void.volume` (× 1000) | 0.95 | 40 % | 0.05-3 |
+| CO₂ rate coefficient on 13X (1/s) | `adsorbent[1].kinetics[CarbonDioxide].k` | 0.0131 | 20 % | 0.003-0.3 |
+| CO₂ rate coefficient on MIL-160(Al) (1/s) | the same | 0.0198 | 17 % | 0.003-0.3 |
 
-- **Method.** `skarstrom.calibrate` (`python examples/henrotin_2024.py
-  --calibrate --workers 4`): bounded Levenberg-Marquardt over 16 training runs,
-  8 per adsorbent, spread over the factor ranges of SI Tables S2 and S3 (13X 1,
-  3, 4, 7, 13, 19, 23, 26; MIL-160(Al) 3, 6, 12, 18, 27, 31, 33, 36). Each run
-  has two points, the CO₂ purity and recovery at CSS, weighted by their printed
-  uncertainties. Both values are shared: one pump and one set of columns serve
-  both adsorbents. The fit stopped at its budget of 400 runs, with the
-  objective flat to 0.1 % over the last 10 iterations. The correlation of the
-  two estimates is +0.37. The residual variance is 7.2: the model error is
-  about 2.7 times the printed measurement uncertainty.
-- **The choice of the two values.** One factor at a time, the pump speed and
-  the dead volume are the only values that move the recovery and the purity
-  by more than the uncertainty in most runs. The internal heat transfer
-  coefficient, the wall thickness and a dead volume at the top move them less. A lower pump speed lowers the recovery (CO₂ stays in
-  the LR bed and goes to the N₂ product); a dead volume at the feed end lowers
-  the purity (it holds N₂-rich gas that goes to the CO₂ product).
-- **MIL-160(Al) run 11 is not a training run.** Its measured energy
-  (176 kWh/t) is half that of its neighbours, and its recovery is 30 points
-  lower: probably a fault in the measured product flow. The model gives 86.4 %
-  against 54.8 %.
-- **The pump speed.** 2.05 m³/h is a third of the pump's rating (6.1 m³/h at
+- **Method.** Bounded least squares over 16 training runs, 8 per adsorbent,
+  spread over the factor ranges of SI Tables S2 and S3 (13X 1, 3, 4, 7, 13, 19,
+  23, 26; MIL-160(Al) 3, 6, 12, 18, 27, 31, 33, 36). Each run has two points,
+  the CO₂ purity and recovery at CSS, weighted by their printed uncertainties.
+  One pump and one set of columns serve both adsorbents, so the first three
+  values are shared.
+- **The dead volumes are not well determined.** Their standard errors are
+  40-60 %. The purity and the recovery react to the sum of several effects of
+  the ends; the split between the two ends is uncertain.
+- **The pump speed.** 3.57 m³/h is 59 % of the pump's rating (6.1 m³/h at
   1 atm). The gas reaches the pump through a flow meter, the PID valve and the
   lines, and a scroll pump's speed falls at low suction pressure. The engine's
-  speed is one value at all pressures. Alone, the pressure traces of Figs. S4
-  and S5 are matched best at 2.5-3 m³/h: then the simulated LR pressure falls
-  to the pilot's 0.15-0.2 bar, but the recovery is too high.
+  speed is one value at all pressures.
+- **The rate coefficients.** On 13X one value serves the breakthrough and the
+  cycles: with 0.0131 1/s in place of its own optimum (0.0096 1/s) and with the
+  two dead volumes, the breakthrough fits almost as well. **On MIL-160(Al) it
+  does not**: the breakthrough needs 0.047 1/s and the cycles need 0.0198 1/s.
+  With both coefficients held at their breakthrough values and the other three
+  values fitted again (a short fit), the recovery RMSE of the training runs is
+  8.2 points on 13X (mean error −7.2) and 11.9 on MIL-160(Al) (mean error +9.5).
+  The MIL-160(Al) breakthrough deck therefore has its own value. This is a mismatch of the model
+  that this work does not explain (Open items).
+- **MIL-160(Al) run 11 is not a training run.** Its measured energy
+  (176 kWh/t) is half that of its neighbours, and its recovery is 30 points
+  lower: probably a fault in the measured product flow. The model gives
+  79 % against 54.8 %.
 
 **Validation on all 70 runs** (`python examples/henrotin_2024.py --doe 13X
 --workers 4`, `--doe MIL160`), RMSE in points, the mean error in brackets:
 
 | Runs | Purity | Recovery |
 |---|---|---|
-| training, 16 | 4.3 (+1.3) | 6.2 (+1.6) |
-| held out, 13X, 20 | 5.6 (+4.7) | 7.3 (+5.5) |
-| held out, MIL-160(Al), 34 | 3.9 (−0.6) | 8.1 (+2.6) |
-| held out, MIL-160(Al) without run 11, 33 | 4.0 (−0.6) | 6.1 (+1.7) |
-| all 70 | 4.6 (+1.3) | 7.5 (+3.2) |
+| training, 16 | 3.5 (+0.2) | 5.3 (−0.2) |
+| held out, 13X, 20 | 4.3 (+3.8) | 4.5 (+3.1) |
+| held out, MIL-160(Al), 34 | 3.9 (−2.0) | 5.9 (+0.8) |
+| held out, MIL-160(Al) without run 11, 33 | 3.9 (−1.9) | 4.2 (0.0) |
+| all 70 | 4.0 (+0.2) | 5.4 (+1.2) |
+| all 70, with the a-priori bed and only the pump speed and a feed-end volume fitted | 4.5 (+1.3) | 7.5 (+3.2) |
 
-- The held-out errors are close to the training errors: the two values are
-  not over-fitted.
-- **13X** is biased: the model gives a purity 4.7 points and a recovery 5.5
-  points above the pilot. With one shared pump speed, the 13X runs would need
-  a slower pump than the MIL-160(Al) runs. A pump speed that changes with the
-  suction pressure, or a 13X-specific property (the isotherm above 40 °C, the
-  rate), can explain this. The source does not give either.
-- The largest held-out errors are in the recovery: 13X run 2 +13.2 and run 28
-  +10.0; MIL-160(Al) run 11 +31.6, run 13 +14.8 and run 7 −12.9.
+- The held-out errors are close to the training errors: the values are not
+  over-fitted.
+- **13X** is biased high: 3.8 points in purity and 3.1 in recovery on the
+  held-out runs.
+- The largest recovery errors are MIL-160(Al) run 11 (+24.1), run 31 (+12.9, a
+  training run) and run 36 (−8.9, a training run), and 13X run 18 (+8.0).
 - Every run reaches CSS.
 
 ## 6. Attribution
 
-These runs were made on the **a-priori deck**, before the calibration: the LR
-bottom held at p_cn, the cn-evac pressure ramped to p_cn in min(30 s, t_cn),
-and no dead volume. They show why the vacuum system was calibrated. One factor
-at a time from that deck, run to CSS. Each change is a few
-lines on top of `henrotin_2024.build(case)`; the scripts are not committed. Purity / recovery in %, energy in kWh/t.
+These runs were made on the **a-priori deck**, before the calibration: the SI
+Table S1 isotherms, a macropore LDF (tortuosity 3), 8.6 W/(m² K) from the gas to
+the wall, no axial heat dispersion, 900 / 1070 J/(kg K), the LR bottom held at
+p_cn, the cn-evac pressure ramped to p_cn in min(30 s, t_cn), and no dead
+volume. They show why the vacuum system was calibrated. One factor at a time
+from that deck, run to CSS; the scripts are not committed. Purity / recovery in
+%, energy in kWh/t.
 
 **MIL-160(Al) experiment 27** (pilot: 90.0 / 92.7 / 367.7):
 
@@ -361,8 +408,8 @@ experiment 23, t_cn = 64 s, so the ramp is the same 30 s.)
   product, and the recovery falls to the pilot's level: 91.8 % at 1.2 m³/h for
   MIL 27 (pilot 92.7 %), 81.6-93.0 % at 1.2-2.4 m³/h for 13X 23 (pilot 85.0 %).
   The speed that matches is lower than the pump's rating. With the pump alone,
-  the 13X purity rises to 92 % (pilot 79.7 %); the feed-end dead volume brings
-  it back down. Both values are now calibrated (Calibration).
+  the 13X purity rises to 92 % (pilot 79.7 %); a dead volume at the feed end
+  brings it back down. These values are now fitted (Calibration).
 - **The pilot's vacuum system at its rating does not explain it.** With the
   Cn-evac and LR bottoms drawn by a Pump stream at the rated 6.1 m³/h behind
   a pressure setpoint at p_cn (a 5 s exponential approach, a power large
@@ -380,18 +427,23 @@ experiment 23, t_cn = 64 s, so the ramp is the same 30 s.)
 
 ## Open items
 
+- **The CO₂ rate on MIL-160(Al).** The breakthrough needs a coefficient 2.4
+  times that of the cycles (0.047 against 0.0198 1/s). One constant coefficient
+  does not describe both. A rate that depends on the pressure (the breakthrough
+  is at 1.4 bar, the regeneration at 0.1-0.2 bar), or a loss of recovery that the
+  deck does not have, can explain this. The source does not show which.
+- **MIL-160(Al) experiment 27 is worse than before the refit** (Metrics), while
+  the set of runs is better.
 - **The speed curve of the vacuum pump.** The engine's pump speed is one value
-  at all suction pressures, and it is calibrated (2.05 m³/h). The 13X runs are
-  biased high (Calibration), and the pressure traces want a faster pump than
-  the KPIs. A measured speed curve of the pilot's pump at the bed would remove
-  one calibrated value.
-- **The 13X breakthrough front** is 13 % early, and the peak temperature 16 °C
-  low. The isotherm fits are extrapolated above 40 °C.
-- **The thermocouple response.** The pilot's thermocouples seem to lag the gas
-  by about 60 s; the suite compares the simulated gas temperature.
+  at all suction pressures, and it is fitted (3.57 m³/h). A measured speed curve
+  of the pilot's pump at the bed would remove one fitted value.
+- **The dead volumes** have standard errors of 40-60 %. A measurement (for
+  example a pressure equalisation of an empty column) would replace them.
+- **The 13X CO₂ isotherm above 40 °C** is not measured for this pellet. The
+  refit takes it from the breakthrough.
 - The co-evac shape (vent to the atmosphere, then pump) is an assumption.
-- The heat capacity, the particle voidage and the rate model of both pellets,
-  and the wall, are not in the source (assumptions above).
+- The particle voidage of both pellets and the wall are not in the source
+  (assumptions above).
 - The productivity basis (V_ads) is not stated.
 - The energy is 4-36 % below the paper. The paper evaluates Eq. 6 on measured
   flows that it does not print (Metrics).

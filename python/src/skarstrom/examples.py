@@ -210,14 +210,18 @@ Haghpanah2013_Sec61 = Example('Haghpanah2013_Sec61', 'Haghpanah 2013 - Sect. 6.1
 Four-step CO2/N2 PVSA on zeolite 13X, reference design of Haghpanah et al. (2013), Sect.
 6.1 / Table 4: pressurisation, adsorption, forward blowdown, reverse evacuation."""
 
-Henrotin2024_13X_Breakthrough = Example('Henrotin2024_13X_Breakthrough', 'Henrotin 2024 - breakthrough on Zeolite 13X', "Breakthrough of 1 Nm3/h of 15/85 CO2/N2 through one column of the UMONS VPSA pilot (30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 at the run pressure and temperature. Isotherms: the authors' fits (SI Table S1) with IAST.")
+Henrotin2024_13X_Breakthrough = Example('Henrotin2024_13X_Breakthrough', 'Henrotin 2024 - breakthrough on Zeolite 13X', "Breakthrough of 1 Nm3/h of 15/85 CO2/N2 through one column of the UMONS VPSA pilot (30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 at the run pressure. Isotherms: N2 from the authors' fit (SI Table S1); CO2 is OUR REFIT to the measured isotherm points (Fig. 4) and the breakthrough (Fig. 5), not SI Table S1. Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation.")
 """Henrotin 2024 - breakthrough on Zeolite 13X
 
 Breakthrough of 1 Nm3/h of 15/85 CO2/N2 through one column of the UMONS VPSA pilot (30
 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 at
-the run pressure and temperature. Isotherms: the authors' fits (SI Table S1) with IAST."""
+the run pressure. Isotherms: N2 from the authors' fit (SI Table S1); CO2 is OUR REFIT to
+the measured isotherm points (Fig. 4) and the breakthrough (Fig. 5), not SI Table S1.
+Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed
+and dead volumes are fitted to the pilot's measurements; the axial dispersion is the
+Ruthven correlation."""
 
-Henrotin2024_13X_Exp23 = Example('Henrotin2024_13X_Exp23', 'Henrotin 2024 - Zeolite 13X, experiment 23', "3-bed 6-step dual-reflux VPSA of the UMONS pilot, Henrotin et al. (2024), Fig. 2: adsorption, heavy reflux (HR), co-current evacuation, counter-current evacuation (the CO2 product), light reflux (LR), light product pressurisation (LPP). 1 Nm3/h of 15/85 CO2/N2 at 2 bar, evacuation to 0.1 bar. One bed is solved; the steps that run at the same time in the other two beds are linked by connections. Adsorption is split into Ads-1 (with another bed's LR) and Ads-2 (with another bed's LPP). The experiment's settings are the user variables t_ads, t_LR, t_co, Q_LR and p_co (SI Tables S2 and S3). Isotherms: the authors' fits (SI Table S1) with IAST.")
+Henrotin2024_13X_Exp23 = Example('Henrotin2024_13X_Exp23', 'Henrotin 2024 - Zeolite 13X, experiment 23', "3-bed 6-step dual-reflux VPSA of the UMONS pilot, Henrotin et al. (2024), Fig. 2: adsorption, heavy reflux (HR), co-current evacuation, counter-current evacuation (the CO2 product), light reflux (LR), light product pressurisation (LPP). 1 Nm3/h of 15/85 CO2/N2 at 2 bar, evacuation to 0.1 bar. One bed is solved; the steps that run at the same time in the other two beds are linked by connections. Adsorption is split into Ads-1 (with another bed's LR) and Ads-2 (with another bed's LPP). The experiment's settings are the user variables t_ads, t_LR, t_co, Q_LR and p_co (SI Tables S2 and S3). Isotherms: N2 from the authors' fit (SI Table S1); CO2 is OUR REFIT to the measured isotherm points (Fig. 4) and the breakthrough (Fig. 5), not SI Table S1. Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation.")
 """Henrotin 2024 - Zeolite 13X, experiment 23
 
 3-bed 6-step dual-reflux VPSA of the UMONS pilot, Henrotin et al. (2024), Fig. 2:
@@ -227,16 +231,22 @@ CO2/N2 at 2 bar, evacuation to 0.1 bar. One bed is solved; the steps that run at
 same time in the other two beds are linked by connections. Adsorption is split into
 Ads-1 (with another bed's LR) and Ads-2 (with another bed's LPP). The experiment's
 settings are the user variables t_ads, t_LR, t_co, Q_LR and p_co (SI Tables S2 and S3).
-Isotherms: the authors' fits (SI Table S1) with IAST."""
+Isotherms: N2 from the authors' fit (SI Table S1); CO2 is OUR REFIT to the measured
+isotherm points (Fig. 4) and the breakthrough (Fig. 5), not SI Table S1. Mixtures by
+IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead
+volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven
+correlation."""
 
-Henrotin2024_MIL160_Breakthrough = Example('Henrotin2024_MIL160_Breakthrough', 'Henrotin 2024 - breakthrough on MIL-160(Al)', "Breakthrough of 1 Nm3/h of 15/85 CO2/N2 through one column of the UMONS VPSA pilot (30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 at the run pressure and temperature. Isotherms: the authors' fits (SI Table S1) with IAST.")
+Henrotin2024_MIL160_Breakthrough = Example('Henrotin2024_MIL160_Breakthrough', 'Henrotin 2024 - breakthrough on MIL-160(Al)', "Breakthrough of 1 Nm3/h of 15.4/84.6 CO2/N2 through one column of the UMONS VPSA pilot (30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 at the run pressure. Isotherms: the authors' fits (SI Table S1). Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation.")
 """Henrotin 2024 - breakthrough on MIL-160(Al)
 
-Breakthrough of 1 Nm3/h of 15/85 CO2/N2 through one column of the UMONS VPSA pilot (30
-cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 at
-the run pressure and temperature. Isotherms: the authors' fits (SI Table S1) with IAST."""
+Breakthrough of 1 Nm3/h of 15.4/84.6 CO2/N2 through one column of the UMONS VPSA pilot
+(30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2
+at the run pressure. Isotherms: the authors' fits (SI Table S1). Mixtures by IAST. Heat
+transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are
+fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation."""
 
-Henrotin2024_MIL160_Exp27 = Example('Henrotin2024_MIL160_Exp27', 'Henrotin 2024 - MIL-160(Al), experiment 27', "3-bed 6-step dual-reflux VPSA of the UMONS pilot, Henrotin et al. (2024), Fig. 2: adsorption, heavy reflux (HR), co-current evacuation, counter-current evacuation (the CO2 product), light reflux (LR), light product pressurisation (LPP). 1 Nm3/h of 15/85 CO2/N2 at 2 bar, evacuation to 0.1 bar. One bed is solved; the steps that run at the same time in the other two beds are linked by connections. Adsorption is split into Ads-1 (with another bed's LR) and Ads-2 (with another bed's LPP). The experiment's settings are the user variables t_ads, t_LR, t_co, Q_LR and p_co (SI Tables S2 and S3). Isotherms: the authors' fits (SI Table S1) with IAST.")
+Henrotin2024_MIL160_Exp27 = Example('Henrotin2024_MIL160_Exp27', 'Henrotin 2024 - MIL-160(Al), experiment 27', "3-bed 6-step dual-reflux VPSA of the UMONS pilot, Henrotin et al. (2024), Fig. 2: adsorption, heavy reflux (HR), co-current evacuation, counter-current evacuation (the CO2 product), light reflux (LR), light product pressurisation (LPP). 1 Nm3/h of 15/85 CO2/N2 at 2 bar, evacuation to 0.1 bar. One bed is solved; the steps that run at the same time in the other two beds are linked by connections. Adsorption is split into Ads-1 (with another bed's LR) and Ads-2 (with another bed's LPP). The experiment's settings are the user variables t_ads, t_LR, t_co, Q_LR and p_co (SI Tables S2 and S3). Isotherms: the authors' fits (SI Table S1). Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation.")
 """Henrotin 2024 - MIL-160(Al), experiment 27
 
 3-bed 6-step dual-reflux VPSA of the UMONS pilot, Henrotin et al. (2024), Fig. 2:
@@ -246,7 +256,9 @@ CO2/N2 at 2 bar, evacuation to 0.1 bar. One bed is solved; the steps that run at
 same time in the other two beds are linked by connections. Adsorption is split into
 Ads-1 (with another bed's LR) and Ads-2 (with another bed's LPP). The experiment's
 settings are the user variables t_ads, t_LR, t_co, Q_LR and p_co (SI Tables S2 and S3).
-Isotherms: the authors' fits (SI Table S1) with IAST."""
+Isotherms: the authors' fits (SI Table S1). Mixtures by IAST. Heat transfer, heat
+capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the
+pilot's measurements; the axial dispersion is the Ruthven correlation."""
 
 Illustrative_DAC_Breakthrough = Example('Illustrative_DAC_Breakthrough', 'Illustrative DAC breakthrough - 400 ppm CO2 on Lewatit VP OC 1065', 'ILLUSTRATIVE, not a validated reproduction. Isothermal breakthrough of 400 ppm CO2 in N2 on the library adsorbent Lewatit VP OC 1065, with the dual-rate LDF (fast and slow site) and the series-resistance coefficient (film, macropore and micropore resistances with the capacity factor). Rate parameters are round numbers chosen to show an early front and a slow tail.')
 """Illustrative DAC breakthrough - 400 ppm CO2 on Lewatit VP OC 1065

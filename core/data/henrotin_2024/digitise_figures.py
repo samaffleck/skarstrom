@@ -1,8 +1,9 @@
-"""Digitise Henrotin et al. (2024): Fig. 5 (breakthroughs) and SI Figs. S4 and S5 (cycles).
+"""Digitise Henrotin et al. (2024): Fig. 4 (13X CO2 isotherms), Fig. 5 (breakthroughs), SI Figs. S4 and S5 (cycles).
 
 Usage: python digitise_figures.py PAPER.pdf SUPPORTING_INFORMATION.docx
 
 The paper and its SI are not in the repository. The script reads the embedded rasters:
+Fig. 4 is the second image of page 9 of the PDF (1800 x 925 px JPEG at 300 ppi);
 Fig. 5 is page 10 of the PDF (a 1800 x 894 px JPEG at 300 ppi, extracted with
 `pdfimages` of poppler-utils); Figs. S4 and S5 are word/media/image4.png and image5.png
 of the SI (1387 x 1046 px PNG). It writes the CSV files of this folder. See README.md
@@ -16,6 +17,7 @@ import tempfile
 import zipfile
 
 import numpy as np
+import scipy.ndimage as ndi
 from PIL import Image
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -59,6 +61,13 @@ CYCLE_SERIES = [
     ("MIL160_Exp27_T_top.csv", "image5.png", "S5T", "orange", "T [K]"),
     ("MIL160_Exp27_P.csv", "image5.png", "S5P", "blue", "P [Pa]"),
 ]
+# Fig. 4, left panel: the CO2 isotherms of zeolite 13X. Filled round markers, one colour per
+# temperature, over the fit lines of the same colour. x: bar; y: mmol/g.
+ISOTHERM_PANEL = dict(frame=(150, 884, 65, 801), x=((171.5, 0.0), (858.0, 1.0)), y=((71.0, 4.0), (735.0, 1.0)),
+                      legend=(625, 868, 595, 785))
+ISOTHERM_SERIES = [("13X_CO2_isotherm_20C.csv", 20), ("13X_CO2_isotherm_30C.csv", 30), ("13X_CO2_isotherm_40C.csv", 40)]
+MARKER = 8      # px: radius of the disk that keeps a marker and removes a fit line
+MARKER_AREA = 120  # px: a smaller patch is not a marker
 MARGIN = 4      # px inside the frame (the frame line and the tick marks)
 STEP = 6        # px between samples along x; and along y in a steep stretch
 RUN = 6         # px: a longer run in one column is a steep stretch
@@ -112,6 +121,36 @@ def digitise(img, panel, colour, panels=PANELS):
     return pts
 
 
+def isotherm_points(img, temperature):
+    """The marker centres of one isotherm, as (P [Pa], q [mol/kg]). A marker is what is left of
+    the colour after an opening with a disk: the line of the fit is thinner than the disk."""
+    r, g, b = (img[..., k].astype(int) for k in range(3))
+    mask = {20: (r > 90) & (r < 190) & (g > 170) & (b > 200),
+            30: (r < 70) & (g < 70) & (b > 200),
+            40: (r < 60) & (g < 60) & (b > 85) & (b < 170)}[temperature]
+    keep = np.zeros_like(mask)
+    x0, x1, y0, y1 = ISOTHERM_PANEL["frame"]
+    keep[y0:y1, x0:x1] = True
+    lx0, lx1, ly0, ly1 = ISOTHERM_PANEL["legend"]
+    keep[ly0:ly1, lx0:lx1] = False
+    yy, xx = np.mgrid[-MARKER:MARKER + 1, -MARKER:MARKER + 1]
+    labels, n = ndi.label(ndi.binary_opening(mask & keep, structure=xx ** 2 + yy ** 2 <= MARKER ** 2))
+    fx, fy = linear(ISOTHERM_PANEL["x"]), linear(ISOTHERM_PANEL["y"])
+    pts = []
+    for i in range(1, n + 1):
+        ys, xs = np.where(labels == i)
+        if ys.size >= MARKER_AREA:
+            pts.append((1e5 * fx(xs.mean()), fy(ys.mean())))
+    return sorted(pts)
+
+
+def write_isotherm(name, pts):
+    with open(HERE / name, "w", newline="") as f:
+        f.write("P [Pa], q [mol/kg]\n")
+        f.writelines(f"{p:.4g},{q:.4g}\n" for p, q in pts)
+    print(f"{name}: {len(pts)} points")
+
+
 def write(name, header, pts):
     with open(HERE / name, "w", newline="") as f:
         w = csv.writer(f, lineterminator="\n")
@@ -131,6 +170,11 @@ def main(pdf, si):
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["pdfimages", "-f", "10", "-l", "10", "-j", pdf, f"{tmp}/fig"], check=True)
         img = np.asarray(Image.open(f"{tmp}/fig-000.jpg").convert("RGB"))
+        subprocess.run(["pdfimages", "-f", "9", "-l", "9", "-j", pdf, f"{tmp}/iso"], check=True)
+        iso = np.asarray(Image.open(f"{tmp}/iso-001.jpg").convert("RGB"))
+    assert iso.shape == (925, 1800, 3), iso.shape
+    for name, temperature in ISOTHERM_SERIES:
+        write_isotherm(name, isotherm_points(iso, temperature))
     assert img.shape == (894, 1800, 3), img.shape
     for name, panel, colour, header in SERIES:
         write(name, header, digitise(img, panel, colour))

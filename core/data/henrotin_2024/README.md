@@ -19,6 +19,7 @@ runs. `examples/henrotin_2024.py --doe` and `--calibrate` read them.
 
 | Files | Figure | What | Units |
 |---|---|---|---|
+| `13X_CO2_isotherm_20C.csv`, `_30C.csv`, `_40C.csv` | Fig. 4, left panel | The measured CO₂ isotherm points on zeolite 13X | Pa, mol/kg |
 | `13X_y_CO2.csv`, `MIL160_y_CO2.csv` | Fig. 5 (a), (b) | Breakthrough: outlet CO₂ mole fraction, 1 Nm³/h of 15/85 CO₂/N₂ into a clean column | s, mole fraction |
 | `13X_T_bottom.csv`, `13X_T_top.csv` | Fig. 5 (c) | Breakthrough: the immersion-sleeve thermocouples at 5 cm (bottom) and 25 cm (top) above the bottom of the bed | s, K |
 | `MIL160_T_bottom.csv`, `MIL160_T_top.csv` | Fig. 5 (d) | As above, MIL-160(Al) | s, K |
@@ -28,7 +29,8 @@ runs. `examples/henrotin_2024.py --doe` and `--calibrate` read them.
 
 ## Method (`digitise_figures.py`)
 
-- **Sources.** Fig. 5 is the 1800 × 894 px JPEG (300 ppi) on page 10 of the PDF,
+- **Sources.** Fig. 4 is the second image of page 9 of the PDF, a 1800 × 925 px JPEG
+  (300 ppi). Fig. 5 is the 1800 × 894 px JPEG (300 ppi) on page 10 of the PDF,
   extracted without resampling (`pdfimages -j`). Figs. S4 and S5 are
   `word/media/image4.png` and `image5.png` of the SI (1387 × 1046 px).
 - **Axes.** Fig. 5: each panel is calibrated on its grid lines (13X: 0 and 6000 s;
@@ -44,6 +46,11 @@ runs. `examples/henrotin_2024.py --doe` and `--calibrate` read them.
   found. A short run (≤ 6 px, the line width) gives one point at its centre, every
   6 px along x. A longer run is a steep stretch (a front, a step change of pressure):
   it gives a point every 6 px along y.
+- **Isotherm points (Fig. 4).** The panel is calibrated on its grid lines (0 and 1 bar;
+  1 and 4 mmol/g). The markers are filled disks over the fit lines of the same colour. An
+  opening of the colour mask with a disk of 8 px radius removes the lines and keeps the
+  markers; a point is the centre of a marker. ±0.5 px is ±0.0007 bar and ±0.002 mmol/g.
+  A marker that a marker of a different colour covers is not in the files.
 - **Gaps.** The Fig. 5 curves are dashed: there are no points in the gaps. Where the
   bottom and top sensor curves cross, the curve drawn first is hidden for a few
   pixels. In Figs. S4 and S5 the red step-transition lines hide the curves for 3 px.
