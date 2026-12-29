@@ -117,9 +117,9 @@ struct IsothermCase {
 };
 
 const std::map<std::string, IsothermCase> kIsotherms = {
-  // measured (0.22.1): 0.0016, 0.0005, 0.0012, 0.0033
+  // measured: 0.0016, 0.0008, 0.0012, 0.0033 (the Table S1 fit)
   {"13X", {"Henrotin2024_13X_Breakthrough", 273.15 + 28.4, 1.39e5, 0.15, 0.003, 0.002, 0.003, 0.005}},
-  // measured (0.22.1): 0.0001, 0.0355, 0.0027, 0.0034. The working capacity is 3.5 % below
+  // measured: 0.0001, 0.0354, 0.0027, 0.0032. The working capacity is 3.5 % below
   // Table 3 although the selectivities agree (README "Isotherms").
   {"MIL160", {"Henrotin2024_MIL160_Breakthrough", 273.15 + 25.1, 1.38e5, 0.154, 0.002, 0.04, 0.004, 0.005}},
 };
@@ -140,7 +140,7 @@ struct IsothermPoints {
   int T;
   double tol;
 };
-// measured: 0.028, 0.127, 0.114 (the Table S1 fit: 0.055, 0.128, 0.040)
+// measured: 0.028, 0.129, 0.113 (the Table S1 fit: 0.055, 0.128, 0.040)
 const std::vector<IsothermPoints> kZeolite13XPoints = {{20, 0.04}, {30, 0.15}, {40, 0.135}};
 
 // ---- breakthroughs ---------------------------------------------------------------------------
@@ -156,12 +156,12 @@ struct BreakthroughCase {
 };
 
 const std::map<std::string, BreakthroughCase> kBreakthroughs = {
-  // measured (0.23.1.dev0): 2.602 against 2.61 +/- 0.24 (-0.008); Fig. 5: NRMSE 0.143, front
-  // 555 s against 638 s (-0.129), thermocouple RMSE 4.10 K (5 cm), 11.28 K (25 cm)
-  {"13X", {"Henrotin2024_13X_Breakthrough", 0.8002, 0.150, 0.05, 0.16, 0.15, 5.0, 12.5}},
-  // measured (0.23.1.dev0): 1.295 against 1.41 +/- 0.27 (-0.115); Fig. 5: NRMSE 0.106, front
-  // 193 s against 174 s (+0.112), thermocouple RMSE 2.70 K (5 cm), 2.71 K (25 cm)
-  {"MIL160", {"Henrotin2024_MIL160_Breakthrough", 0.446, 0.154, 0.15, 0.125, 0.13, 3.5, 3.5}},
+  // measured (0.27.1.dev0): 2.637 against 2.61 +/- 0.24 (+0.027); Fig. 5: NRMSE 0.028, front
+  // 646 s against 638 s (+0.014), thermocouple RMSE 3.46 K (5 cm), 5.87 K (25 cm)
+  {"13X", {"Henrotin2024_13X_Breakthrough", 0.8002, 0.150, 0.06, 0.045, 0.03, 4.5, 7.0}},
+  // measured (0.27.1.dev0): 1.429 against 1.41 +/- 0.27 (+0.019); Fig. 5: NRMSE 0.066, front
+  // 192 s against 174 s (+0.102), thermocouple RMSE 1.93 K (5 cm), 1.31 K (25 cm)
+  {"MIL160", {"Henrotin2024_MIL160_Breakthrough", 0.446, 0.154, 0.06, 0.085, 0.125, 2.75, 2.0}},
 };
 
 // The outlet CO2 at which Eq. 7 stops: the paper stops at the CO2 of the feed; the simulated
@@ -183,23 +183,23 @@ struct Experiment {
   double tol_P = 0.0, tol_T_bottom = 0.0, tol_T_top = 0.0;
 };
 
-// Regression bounds: the measured errors (0.23.1.dev0) plus a margin. The decks carry the
-// two calibrated values of the vacuum system (README "Calibration"). These five runs are
-// training runs of the calibration; examples/henrotin_2024.py --doe checks the 54 held-out runs.
-// The energy is 17-36 % below the paper's (README "Metrics").
+// Regression bounds: the measured errors (0.27.1.dev0) plus a margin. The decks carry the
+// fitted values of README "Calibration". These five runs are training runs of the calibration;
+// examples/henrotin_2024.py --doe checks the 54 held-out runs. The three MIL-160(Al) runs are
+// worse than with the earlier two-value fit, the set of 70 runs is better (README "Metrics").
 const std::map<std::string, Experiment> kExperiments = {
-  // measured: purity 89.73 (-4.77), recovery 60.35 (-4.15), energy 436.7 kWh/t (-0.174)
-  {"13X_Exp3", {"Henrotin2024_13X_Exp23", 147, 100, 26, 0.22, 0.6e5, 6.0, 5.5, 0.21}},
-  // measured: purity 86.38 (+6.68), recovery 90.88 (+5.88), energy 219.4 kWh/t (-0.357);
-  // Fig. S4: pressure RMSE 0.095 bar, thermocouple RMSE 4.74 K (5 cm), 3.12 K (25 cm)
-  {"13X_Exp23", {"Henrotin2024_13X_Exp23", 128, 40, 24, 0.3, 0.6e5, 7.5, 7.0, 0.39, "13X_Exp23", 0.115, 5.75, 4.25}},
-  // measured: purity 92.43 (-3.57), recovery 82.94 (-5.76), energy 301.3 kWh/t (-0.035)
-  {"MIL160_Exp3", {"Henrotin2024_MIL160_Exp27", 160, 100, 20, 0.2, 0.5e5, 4.5, 7.0, 0.07}},
-  // measured: purity 87.91 (-2.09), recovery 96.44 (+3.74), energy 238.7 kWh/t (-0.351);
-  // Fig. S5: pressure RMSE 0.108 bar, thermocouple RMSE 7.89 K (5 cm), 4.61 K (25 cm)
-  {"MIL160_Exp27", {"Henrotin2024_MIL160_Exp27", 130, 75, 20, 0.15, 0.6e5, 3.0, 5.0, 0.38, "MIL160_Exp27", 0.13, 9.0, 5.75}},
-  // measured: purity 76.50 (+1.20), recovery 97.75 (+2.45), energy 222.6 kWh/t (-0.319)
-  {"MIL160_Exp36", {"Henrotin2024_MIL160_Exp27", 100, 40, 20, 0.3, 0.6e5, 2.25, 3.5, 0.35}},
+  // measured: purity 91.58 (-2.92), recovery 57.94 (-6.56), energy 568.4 kWh/t (+0.076)
+  {"13X_Exp3", {"Henrotin2024_13X_Exp23", 147, 100, 26, 0.22, 0.6e5, 4.25, 8.0, 0.11}},
+  // measured: purity 83.34 (+3.64), recovery 86.39 (+1.39), energy 280.1 kWh/t (-0.179);
+  // Fig. S4: pressure RMSE 0.079 bar, thermocouple RMSE 3.81 K (5 cm), 3.57 K (25 cm)
+  {"13X_Exp23", {"Henrotin2024_13X_Exp23", 128, 40, 24, 0.3, 0.6e5, 5.0, 2.75, 0.215, "13X_Exp23", 0.1, 5.0, 4.5}},
+  // measured: purity 90.35 (-5.65), recovery 81.64 (-7.06), energy 369.9 kWh/t (+0.185)
+  {"MIL160_Exp3", {"Henrotin2024_MIL160_Exp27", 160, 100, 20, 0.2, 0.5e5, 7.0, 8.5, 0.22}},
+  // measured: purity 82.42 (-7.58), recovery 87.70 (-5.00), energy 322.4 kWh/t (-0.123);
+  // Fig. S5: pressure RMSE 0.086 bar, thermocouple RMSE 7.03 K (5 cm), 5.35 K (25 cm)
+  {"MIL160_Exp27", {"Henrotin2024_MIL160_Exp27", 130, 75, 20, 0.15, 0.6e5, 9.0, 6.25, 0.155, "MIL160_Exp27", 0.105, 8.25, 6.5}},
+  // measured: purity 72.01 (-3.29), recovery 86.40 (-8.90), energy 309.8 kWh/t (-0.053)
+  {"MIL160_Exp36", {"Henrotin2024_MIL160_Exp27", 100, 40, 20, 0.3, 0.6e5, 4.5, 10.25, 0.085}},
 };
 
 }  // namespace

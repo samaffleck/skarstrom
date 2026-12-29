@@ -163,11 +163,13 @@ productivity is recorded only: the paper divides by an adsorbent volume it does
 not state. The peak temperature is recorded only: the paper does not say
 exactly where its 91.6 °C thermocouple is.
 
-Measured with 0.23.1.dev0 (Linux, GCC); the isotherm rows with 0.22.1, which
-gives the same numbers. The suite asserts each number against a regression
+Measured with 0.27.1.dev0 (Linux, GCC). The suite asserts each number against a regression
 bound: the measured error plus a margin. A bound is not a claim of agreement.
 
 ### Isotherms (code to code, relative error)
+
+These rows use the SI Table S1 fits for both adsorbents: the suite puts the
+Table S1 fit of CO₂ back into the 13X deck.
 
 | Quantity | 13X: engine / paper | error | MIL-160(Al): engine / paper | error |
 |---|---|---|---|---|
@@ -182,72 +184,89 @@ tried (competitive or pure CO₂, 20-30 °C). The selectivities at both pressure
 so the two loadings that make the working capacity are each correct to 0.3 %;
 the Table 3 value is probably computed at other conditions. Not resolved.
 
+### The 13X CO₂ isotherm against Fig. 4
+
+RMSE against the measured points (digitised, mmol/g). The suite asserts the refit.
+
+| Temperature | Points | Our refit (the decks) | SI Table S1 |
+|---|---|---|---|
+| 20 °C | 8 | 0.028 | 0.055 |
+| 30 °C | 9 | 0.129 | 0.130 |
+| 40 °C | 10 | 0.113 | 0.041 |
+
 ### Breakthroughs
 
 | Quantity | 13X: engine / pilot | MIL-160(Al): engine / pilot |
 |---|---|---|
-| Eq. 7 CO₂ loading (mmol/g), asserted | 2.602 / 2.61 ± 0.24 (−0.01) | 1.295 / 1.41 ± 0.27 (−0.12) |
-| outlet CO₂ against Fig. 5, NRMSE, asserted | 0.143 | 0.106 |
-| front time at y = 7.5 % (s), asserted | 555 / 638 (−13 %) | 193 / 174 (+11 %) |
-| thermocouple at 5 cm against Fig. 5, RMSE (K), asserted | 4.1 | 2.7 |
-| thermocouple at 25 cm against Fig. 5, RMSE (K), asserted | 11.3 | 2.7 |
-| first rise of the outlet CO₂ (s), recorded | 514 / ~560 | 170 / 130 |
-| peak temperature (°C), recorded | 75.6 / 91.6 | 44.2 / 43.7 |
+| Eq. 7 CO₂ loading (mmol/g), asserted | 2.637 / 2.61 ± 0.24 (+0.03) | 1.429 / 1.41 ± 0.27 (+0.02) |
+| outlet CO₂ against Fig. 5, NRMSE, asserted | 0.028 | 0.066 |
+| front time at y = 7.5 % (s), asserted | 646 / 638 (+1.4 %) | 192 / 174 (+10 %) |
+| thermocouple at 5 cm against Fig. 5, RMSE (K), asserted | 3.5 | 1.9 |
+| thermocouple at 25 cm against Fig. 5, RMSE (K), asserted | 5.9 | 1.3 |
+| first rise of the outlet CO₂ (s), recorded | 589 / ~560 | 143 / 130 |
+| peak temperature (°C), recorded | 94.4 / 91.6 | 43.3 / 43.7 |
+
+The deck values are fitted to these two breakthroughs (Calibration, stage 1), so
+this table shows the quality of the fit. It is not an independent test.
 
 The printed breakthrough times (560 s, 130 s) are the first rise of the outlet
 CO₂ in Fig. 5, not the half-height. The suite records the simulated time at
 5 % of the feed against them, and asserts the half-height time against Fig. 5.
+The markers of Fig. 5 make a band 20-30 s wide at the front. The suite reads its
+early edge (638 s, 174 s); the centre of the band is at about 654 s and 182 s.
 
 The loadings are inside the measurement uncertainty. The simulated loading
 stops at 99 % of the feed CO₂ (the outlet approaches the feed slowly); the
 remaining 1 % adds about 0.02 mmol/g.
 
-- **13X**: the simulated front is 83 s (13 %) early and steeper than the
-  pilot's, and the 25 cm thermocouple peaks 16 °C low. The loading is right, so
-  the bed capacity is right; the front shape is not. The bed passes 75-90 °C
-  behind the front, and the SI Table S1 fits were measured at 20-40 °C: the
-  isotherm is extrapolated there. No transport parameter tried (the LDF
-  coefficient, the wall, the dead volume) moves the front to 638 s.
-- **MIL-160(Al)**: the front is 19 s (11 %) late and the loading is 8 % low,
-  inside the uncertainty. The temperatures agree to 2.7 K.
+- **13X**: the front and the loading agree. The bed is up to 6 K from the
+  25 cm thermocouple (RMSE), and the peak is 3 °C high.
+- **MIL-160(Al)**: the front is 18 s (10 %) late against the early edge of the
+  markers. The temperatures agree to 2 K.
 
 ### Cycles (Table 4)
 
 Purity and recovery in %, the error in points; energy in kWh/t CO₂, the error
-relative. All runs reach CSS (36-63 cycles, with Aitken acceleration) with no
-run-health warning. The decks carry the calibrated vacuum system
-(Calibration); all five runs are training runs of the calibration.
+relative. All runs reach CSS (39-60 cycles, with Aitken acceleration) with no
+run-health warning. All five runs are training runs of the calibration.
 
 | Experiment | Purity: engine / pilot | error | Recovery: engine / pilot | error | Energy: engine / paper | error |
 |---|---|---|---|---|---|---|
-| 13X 3 | 89.7 / 94.5 ± 1.9 | −4.8 | 60.3 / 64.5 ± 2.1 | −4.2 | 437 / 528.5 | −17 % |
-| 13X 23 | 86.4 / 79.7 ± 1.9 | +6.7 | 90.9 / 85.0 ± 2.8 | +5.9 | 219 / 341 | −36 % |
-| MIL 3 | 92.4 / 96.0 ± 1.8 | −3.6 | 82.9 / 88.7 ± 2.6 | −5.8 | 301 / 312.3 | −4 % |
-| MIL 27 | 87.9 / 90.0 ± 1.8 | −2.1 | 96.4 / 92.7 ± 2.8 | +3.7 | 239 / 367.7 | −35 % |
-| MIL 36 | 76.5 / 75.3 ± 2.0 | +1.2 | 97.7 / 95.3 ± 3.4 | +2.4 | 223 / 327 | −32 % |
+| 13X 3 | 91.6 / 94.5 ± 1.9 | −2.9 | 57.9 / 64.5 ± 2.1 | −6.6 | 568 / 528.5 | +8 % |
+| 13X 23 | 83.3 / 79.7 ± 1.9 | +3.6 | 86.4 / 85.0 ± 2.8 | +1.4 | 280 / 341 | −18 % |
+| MIL 3 | 90.4 / 96.0 ± 1.8 | −5.6 | 81.6 / 88.7 ± 2.6 | −7.1 | 370 / 312.3 | +18 % |
+| MIL 27 | 82.4 / 90.0 ± 1.8 | −7.6 | 87.7 / 92.7 ± 2.8 | −5.0 | 322 / 367.7 | −12 % |
+| MIL 36 | 72.0 / 75.3 ± 2.0 | −3.3 | 86.4 / 95.3 ± 3.4 | −8.9 | 310 / 327 | −5 % |
 
-- **Purity and recovery** are within 7 points in all five runs. Before the
-  calibration (the a-priori deck, Attribution) the recovery was 5-35 points
-  high in every run.
+- **Purity and recovery** are within 9 points in all five runs. Most of the
+  errors are larger than the printed uncertainty.
+- **The three MIL-160(Al) runs of this table are worse than with the earlier
+  fit** (the a-priori bed, with only the pump speed and a feed-end volume
+  fitted). That fit gave −3.6 / −5.8, −2.1 / +3.7 and +1.2 / +2.4 points for
+  experiments 3, 27 and 36. The present values are better on the set of
+  42 MIL-160(Al) runs: the recovery RMSE is 6.0 points against 7.8, and the
+  purity RMSE is 3.9 in both. Experiments 27 and 36 have the highest measured
+  recoveries, and the present fit is low there.
 - **The cycle traces** (Figs. S4, S5, one cycle of experiments 23 and 27):
 
   | Trace | 13X 23 | MIL 27 |
   |---|---|---|
-  | column pressure in cn-evac and LR, RMSE (bar) | 0.095 | 0.108 |
-  | thermocouple at 5 cm, RMSE (K) | 4.7 | 7.9 |
-  | thermocouple at 25 cm, RMSE (K) | 3.1 | 4.6 |
+  | column pressure in cn-evac and LR, RMSE (bar) | 0.079 | 0.086 |
+  | thermocouple at 5 cm, RMSE (K) | 3.8 | 7.0 |
+  | thermocouple at 25 cm, RMSE (K) | 3.6 | 5.4 |
 
-  The pressure is compared from the end of co-evac to the end of LR, where the
-  vacuum pump sets it. The SI does not say which transducer gives it; the suite
-  compares the bottom of the bed. The suite compares the simulated bed temperature with the
-  thermocouples directly, with no sensor model.
-- **Energy** is 4-36 % low. Two parts are known: (1) the paper divides by the
-  measured CO₂, and the recoveries differ (above); (2) the paper applies Eq. 6
-  to the measured flows at the setpoint pressures (`p` in bar, "before" and
-  "after" the machine), while the engine integrates the work over the
-  simulated pressures. The flows are not printed, so the remainder cannot be
-  split further. Recorded as an open item.
-- **Productivity** (recorded only) is 1.23-1.99 t/(m³ day) per column volume
+  These curves are not in the fit. The pressure is compared from the end of
+  co-evac to the end of LR, where the vacuum pump sets it. The SI does not say
+  which transducer gives it; the suite compares the bottom of the bed. The suite
+  compares the simulated bed temperature with the thermocouples directly, with
+  no sensor model.
+- **Energy** is 18 % low to 18 % high, and it is not in the fit. Two parts are
+  known: (1) the paper divides by the measured CO₂, and the recoveries differ
+  (above); (2) the paper applies Eq. 6 to the measured flows at the setpoint
+  pressures (`p` in bar, "before" and "after" the machine), while the engine
+  integrates the work over the simulated pressures. The flows are not printed,
+  so the remainder cannot be split further. Recorded as an open item.
+- **Productivity** (recorded only) is 1.18-1.79 t/(m³ day) per column volume
   against 1.43-2.11.
 
 ## Calibration
@@ -342,7 +361,7 @@ Each adsorbent has one breakthrough: the outlet CO₂ and two thermocouples.
 | Runs | Purity | Recovery |
 |---|---|---|
 | training, 16 | 3.5 (+0.2) | 5.3 (−0.2) |
-| held out, 13X, 20 | 4.3 (+3.8) | 4.5 (+3.1) |
+| held out, 13X, 20 | 4.3 (+3.8) | 4.6 (+3.1) |
 | held out, MIL-160(Al), 34 | 3.9 (−2.0) | 5.9 (+0.8) |
 | held out, MIL-160(Al) without run 11, 33 | 3.9 (−1.9) | 4.2 (0.0) |
 | all 70 | 4.0 (+0.2) | 5.4 (+1.2) |
@@ -352,7 +371,7 @@ Each adsorbent has one breakthrough: the outlet CO₂ and two thermocouples.
   over-fitted.
 - **13X** is biased high: 3.8 points in purity and 3.1 in recovery on the
   held-out runs.
-- The largest recovery errors are MIL-160(Al) run 11 (+24.1), run 31 (+12.9, a
+- The largest recovery errors are MIL-160(Al) run 11 (+24.2), run 31 (+12.9, a
   training run) and run 36 (−8.9, a training run), and 13X run 18 (+8.0).
 - Every run reaches CSS.
 
@@ -432,8 +451,8 @@ experiment 23, t_cn = 64 s, so the ramp is the same 30 s.)
   does not describe both. A rate that depends on the pressure (the breakthrough
   is at 1.4 bar, the regeneration at 0.1-0.2 bar), or a loss of recovery that the
   deck does not have, can explain this. The source does not show which.
-- **MIL-160(Al) experiment 27 is worse than before the refit** (Metrics), while
-  the set of runs is better.
+- **The recovery of the high-recovery MIL-160(Al) runs is low** (experiments 27
+  and 36, 5 and 9 points; Metrics), while the set of 42 runs has no mean error.
 - **The speed curve of the vacuum pump.** The engine's pump speed is one value
   at all suction pressures, and it is fitted (3.57 m³/h). A measured speed curve
   of the pilot's pump at the bed would remove one fitted value.
@@ -445,7 +464,7 @@ experiment 23, t_cn = 64 s, so the ramp is the same 30 s.)
 - The particle voidage of both pellets and the wall are not in the source
   (assumptions above).
 - The productivity basis (V_ads) is not stated.
-- The energy is 4-36 % below the paper. The paper evaluates Eq. 6 on measured
-  flows that it does not print (Metrics).
+- The energy is 18 % below to 18 % above the paper. The paper evaluates Eq. 6 on
+  measured flows that it does not print (Metrics).
 - The MIL-160(Al) working capacity of Table 3 is 3.5 % above the engine's
   IAST, although the selectivities agree (Metrics).
