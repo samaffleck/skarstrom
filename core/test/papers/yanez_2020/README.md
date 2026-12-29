@@ -97,7 +97,7 @@ What this shows:
   the measurement permits.
 - **The product is too pure.** The order of the impurities is correct (rank correlation
   0.92) and Ar is the first impurity, as in the experiment. But the measured N₂ + Ar is a
-  median of 42 times the engine's value. The engine predicts fuel-cell grade (99.97 %)
+  median of 42 times the engine's value (17 runs above the detection limit). The engine predicts fuel-cell grade (99.97 %)
   for runs that did not reach it.
 
 **Do not use this case as evidence for an absolute recovery or for a ppm purity.** It is
