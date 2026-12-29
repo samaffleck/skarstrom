@@ -29,7 +29,7 @@ The engine can find CSS automatically and stop the run early. Thus you do not ha
 | `css.molar_absolute_tolerance` | Molar Profile $\varepsilon_{abs}$ | 1×10⁻⁴ | (deprecated method) |
 | `css.molar_relative_tolerance` | Molar Profile $\varepsilon_{rel}$ | 1×10⁻⁴ | (deprecated method) |
 | `css.mass_balance_tolerance` | Mass Balance $\varepsilon_{mb}$ | 0.005 (0.5 %) | (deprecated methods) |
-| `settings.acceleration_method` | CSS acceleration method | `none` (0) | `none` (0), `aitken` (1), `anderson` (2), `newton_krylov` (3) |
+| `settings.acceleration_method` | CSS acceleration method | `none` (0) | `none` (0), `aitken` (1), `anderson` (2), `newton_krylov` (3), `newton` (4) |
 
 The tolerances are expressions. Thus a tolerance can refer to a user variable.
 
@@ -317,7 +317,7 @@ Up to 0.20 (CSS settings class version 2), the two mass-balance methods stopped 
 
 ## Accelerating the approach to CSS
 
-The approach to CSS is often a slow geometric decay. The **CSS acceleration method** (`settings.acceleration_method`, default `none`) moves the bed state towards the CSS between cycles. It has three methods: `aitken`, `anderson` and `newton_krylov`. Use an acceleration method together with a CSS method. Without a CSS method, the run still does each cycle.
+The approach to CSS is often a slow geometric decay. The **CSS acceleration method** (`settings.acceleration_method`, default `none`) moves the bed state towards the CSS between cycles. It has four methods: `aitken`, `anderson`, `newton_krylov` and `newton`. `newton` is much faster on decks without connected streams that need more than approximately 100 cycles. For the other decks, use `anderson` first. Use an acceleration method together with a CSS method. Without a CSS method, the run still does each cycle.
 
 **Aitken (Graves-Morris)** (`aitken`) operates as follows:
 
@@ -850,20 +850,20 @@ Where a direction crosses such a corner, $F_y s$ from a difference quotient is n
 
 **What it means for a Newton–Krylov CSS solver.** IDAS forward sensitivities with a difference-quotient residual do not give $\Phi_x v$ on the PSA decks, because they fail across the step switches. Where they run, they cost several cycles for each direction. This is more than a finite difference of the cycle (one cycle for each direction, two if centred). The options are:
 
-1. A **finite-difference $J v$**, $(G(x + hv) - G(x))/h$, one plain cycle for each Krylov vector. It needs no change to the integrator and works across switches. It needs a step $h$ well above the noise of the integrator ($G$ at reltol 10⁻⁸ or tighter). The engine uses this option ([Newton–Krylov](#newtonkrylov)).
-2. A sensitivity residual that is **linear in $s$ by construction**: the product of an assembled $F_y$ and $F_{y'}$ (coloured, as the solver Jacobian already is) with $s$. The [assembled cycle Jacobian](#assembled-cycle-jacobian-and-direct-newton-prototype) uses this option. It pays because it gives all directions in one cycle.
+1. A **finite-difference $J v$**, $(G(x + hv) - G(x))/h$, one plain cycle for each Krylov vector. It needs no change to the integrator and works across switches. It needs a step $h$ well above the noise of the integrator ($G$ at reltol 10⁻⁸ or tighter). The `newton_krylov` method uses this option ([Newton–Krylov](#newtonkrylov)).
+2. A sensitivity residual that is **linear in $s$ by construction**: the product of an assembled $F_y$ and $F_{y'}$ (coloured, as the solver Jacobian already is) with $s$. The [Newton](#newton-with-the-whole-cycle-jacobian) method uses this option. It pays because it gives all directions in one cycle.
 3. **Smooth corners** (a smooth upwind switch and limiter), so that sensitivities exist. This changes the results of the model.
 
 The prototype stays internal. It covers a single bed without connections or buffer tanks.
 
-## Assembled cycle Jacobian and direct Newton (prototype)
+## Newton with the whole cycle Jacobian
 
-`CycleJacobian` in `adsim/solver/cycle_jacobian.h` (internal, C++ only) computes the full Jacobian $J = \partial G/\partial x$ of the cycle map along one cycle. It works across the step switches of a PSA cycle.
+With `settings.acceleration_method = newton`, the solver computes the full Jacobian $J = \partial G/\partial x$ of the cycle map along one cycle, and solves $G(x) - x = 0$ with it. `CycleJacobian` in `adsim/solver/cycle_jacobian.h` (internal) computes $J$. It works across the step switches of a PSA cycle. *New in 0.21.*
 
-**How it works.** The cycle runs as usual, on the steps that IDA selects. At the accepted points $t_n$ the prototype linearises the residual $F(t, y, y')$. The coloured difference quotient of the solver gives $F_y$ and $F_{y'}$. The sensitivity matrix $S = \partial y/\partial x$ then takes one implicit step of the variational equation, with the variable-step BDF weights $a_i$ on these points:
+**How it works.** The cycle runs as usual, on the steps that IDA selects. At the accepted points $t_n$ the method linearises the residual $F(t, y, y')$. The coloured difference quotient of the solver gives $F_y$ and $F_{y'}$. The sensitivity matrix $S = \partial y/\partial x$ then takes one implicit step of the variational equation, with the variable-step BDF weights $a_i$ on these points:
 
 $$
-(F_y + a_0 F_{y'})\,S_n = -F_{y'} \sum_{i \ge 1} a_i\,S_{n-i}
+(F_y + a_0 F_{y'})\,S_n = -F_{y'} \sum_{i \ge 1} a_i\,S_{n-i} - F_u\,U_n
 $$
 
 - **There is no corrector iteration.** The equation is linear in $S$, so the corners of the residual cannot stop it. They stopped the IDAS sensitivities (see above).
@@ -871,29 +871,52 @@ $$
 - **A step switch needs no special solve.** The differential unknowns are continuous there. The BDF starts again at order 1, and that formula reads only the differential entries of $S$.
 - **$S$ has no error control.** It takes one step for each four accepted steps (`stride`), at order 3 or less (`max_order`). On Haghpanah 2013 Sec. 6.1 (210 unknowns), this agrees with a centred difference of the cycle to approximately 10⁻³ for a smooth direction. One Jacobian then costs approximately four to six plain cycles. With a sensitivity step at each accepted step, it costs 10-18, and the agreement is of the same order.
 
-**The Newton method.** With `newton_jacobian_ = NewtonJacobian::Assembled`, the [Newton–Krylov](#newtonkrylov) acceleration factorises $I - J$ and does not use GMRES (`SolveFixedPointNewtonDirect`). The unknowns, the scales, the projection and the final check are the same. These items are different:
+**Connected streams and buffer tanks.** A step can read the log of a different step: a connected stream replays the log of its partner, and a buffer tank delivers the averages of the log of its source. These values $u(t)$ go into the residual, and $U = \partial u/\partial x$ is their derivative. The last term of the equation contains them. There are two cases:
+
+- **The source step is earlier in the same cycle.** $U$ follows from $S$ at the bed end of the source step.
+- **The source step is later in the cycle.** The log is then that of the previous cycle. It is a part of the state that the cycle map moves, and the bed state alone does not define the next cycle. Thus the values of this log are unknowns too. The unknowns are the least-squares fit of each signal with up to 16 straight lines, one unknown for each node. Only the signals that the residual reads are unknowns. One additional cycle finds them. A jump moves the log together with the bed.
+
+The log keeps its shape around the fit. Thus the fixed point is that of the full log, and only the derivative is coarse. The start pressure of a ramp, which is the bed-end pressure at the start of the step, goes into $U$ in the same way.
+
+**The Newton method.** It is that of [Newton–Krylov](#newtonkrylov), but it factorises $I - J$ and does not use GMRES (`SolveFixedPointNewtonDirect`). The scales, the projection and the final check are the same. These items are different:
 
 - The first solve does not wait for a small cycle-to-cycle change. It starts after the fourth cycle.
 - One $J$ serves subsequent steps, with Broyden updates, while each step decreases $\lVert F\rVert$ to 0.3 times its value or less.
 - A step can increase $\lVert F\rVert$ up to three times. Far from the CSS, a step that moves a front along the bed often does this. The solve returns the best iterate.
+- Near the CSS, two steps in a row that do not halve $\lVert F\rVert$ with a new $J$ show the noise of the cycle itself. The solve then stops.
 
 An error in $J$ changes only the number of Newton steps. The residual $G(x) - x$ comes from plain cycles of the solver, and the run stops on the usual [state test](#state-test). Thus the accuracy of the result is that of the other methods.
 
-**Results.** Time to CSS from cold with the settings of each deck (one core, idle machine; direct Newton is the median of three runs). *Cycles* are the logged cycles plus the extra cycles. The second number counts a cycle that gives $J$ as one cycle.
+**Results without connected streams.** Time to CSS from cold with the settings of each deck (one core, idle machine; Newton is the median of three runs). *Cycles* are the logged cycles plus the extra cycles. The second number counts a cycle that gives $J$ as one cycle. These times, and the survey below, are from the version before the support of connected streams. The present version takes the same number of cycles on these four decks.
 
-| Deck | Anderson: cycles | Anderson: time [s] | Direct Newton: cycles | Direct Newton: time [s] | Ratio |
+| Deck | Anderson: cycles | Anderson: time [s] | Newton: cycles | Newton: time [s] | Ratio |
 |---|---|---|---|---|---|
 | Haghpanah 2013 Sec. 6.1 | 382 | 73.0 | 8 + 20 | 6.9 | 10.6 |
 | Haghpanah 2013 PL002 | 143 | 34.6 | 8 + 12 | 6.3 | 5.5 |
 | Haghpanah 2013 PL010 | 134 | 32.2 | 8 + 12 | 8.0 | 4.0 |
 | Ward & Pini 2022 13X PL003 | 106 | 8.9 | 8 + 18 | 2.8 | 3.2 |
 
-- **The KPIs agree.** There are 27 example decks in the scope that have a CSS method. On the 25 of them that report CO₂ KPIs, the two methods give the same purity and recovery to 0.0002 (absolute). The largest difference is on Haghpanah 2013 Sec. 6.1. There the direct Newton result is the more accurate one. 300 more plain cycles move its recovery by less than 10⁻⁶, and that of Anderson by 1.4×10⁻⁴, to within 4×10⁻⁶ of the direct Newton value.
-- **The gain comes from slow decks.** In a survey of these 27 decks (one run each, two at a time), direct Newton was 2-10 times faster on most decks that need more than approximately 90 Anderson cycles (Ward 2024: 1.2 times). Where Anderson stops after 13-70 cycles, the ratio was 0.6 to 1.9. Two decks stop after five cycles, before a solve can start.
-- **All 25 solves converged.** After a step that made the cycle fail, the solve continued with a shorter step or a new $J$.
+- **The KPIs agree.** There are 27 example decks without connected streams that have a CSS method. On the 25 of them that report CO₂ KPIs, the two methods give the same purity and recovery to 0.0002 (absolute). The largest difference is on Haghpanah 2013 Sec. 6.1. There the Newton result is the more accurate one. 300 more plain cycles move its recovery by less than 10⁻⁶, and that of Anderson by 1.4×10⁻⁴, to within 4×10⁻⁶ of the Newton value.
+- **The gain comes from slow decks.** In a survey of these 27 decks (one run each, two at a time), Newton was 2-10 times faster on most decks that need more than approximately 90 Anderson cycles (Ward 2024: 1.2 times). Where Anderson stops after 13-70 cycles, the ratio was 0.6 to 1.9. Two decks stop after five cycles, before a solve can start.
 
-**Limits.** The prototype covers a single bed without connected streams, buffer tanks or steps that end on a pressure. Other decks use the finite differences. One $J$ costs 3.6, 6.3 and 14.5 plain cycles on 30, 60 and 120 cells (Haghpanah 2013 Sec. 6.1), so the gain decreases on fine grids. The option is not in the deck file or in the Python package.
+**Results with connected streams.** One run each, two at a time. Repeated runs differed by up to 30 %.
 
+| Deck | Anderson: cycles | Anderson: time [s] | Newton: cycles | Newton: time [s] | Ratio |
+|---|---|---|---|---|---|
+| Perez 2019 F | 692 | 283 | 20 + 60 | 149 | 1.9 |
+| Perez 2019 E | 334 | 183 | 14 + 69 | 185 | 1.0 |
+| Perez 2019 D1 | 150 | 93 | 8 + 38 | 99 | 0.9 |
+| Nguyen 2023 X | 67 | 28 | 8 + 18 | 23 | 1.2 |
+| Nguyen 2023 IX | 56 | 23 | 8 + 15 | 22 | 1.1 |
+| Perez 2019 base case (LPP) | 34 | 26 | 8 + 7 | 18 | 1.4 |
+
+- **The gain is small.** Newton needs few cycles, but each $J$ costs approximately six plain cycles here, and a solve takes 2-13 of them. On faster decks (Nguyen 2023 VI-VIII, Nguyen 2024 A0 and B0: 17-41 Anderson cycles), the ratio was 0.5 to 1.4.
+- **The three slow Perez decks start badly.** From the bed after four cycles, the first Newton steps move the fronts too far and some cycles fail. On E and F the first solve does not converge, and a subsequent one does.
+- **The KPIs agree** with those of Anderson to 0.0002 (absolute) on all 11 connected example decks that have a CSS method and CO₂ KPIs.
+
+**Accuracy of $J$ with connected streams.** Against a centred difference of the cycle, on 10 cells, the error for a uniform change of the bed is approximately 10⁻³ on four decks. For a change of a replayed log it is 10⁻³ to 4×10⁻² on three of them. On Perez 2019 D1 the log has too little effect on the bed to measure it.
+
+**Limits.** A deck with a step that ends on a pressure uses the finite differences of `newton_krylov`. One $J$ costs 3.6, 6.3 and 14.5 plain cycles on 30, 60 and 120 cells (Haghpanah 2013 Sec. 6.1), so the gain decreases on fine grids. No example deck has a buffer tank. The tests cover the tank on one modified deck with 10 cells: the derivative and a run to CSS.
 ## Practical guidance
 
 - Set a large **Number of Cycles** (an upper limit) and let a CSS method stop the run when it converges.

@@ -26,6 +26,19 @@ def test_newton_krylov_is_a_choice():
     assert sim.get("settings.acceleration_method") == 3  # appended after Anderson
 
 
+def test_newton_takes_the_whole_jacobian():
+    sim = coarse_perez()
+    sim.settings.acceleration_method = "newton"
+    assert sim.get("settings.acceleration_method") == 4  # appended after Newton-Krylov
+    result = sim.run(cycles=6)
+    assert result.ok, result.message
+    solves = [c for c in sim.css_history() if c.newton_iterations >= 0]
+    assert solves, "a solve runs after the fourth cycle"
+    assert solves[0].cycle == 3
+    assert solves[0].newton_cycles > 0 and solves[0].newton_outcome
+    assert not solves[0].newton_krylov_vectors  # no Krylov solve
+
+
 def test_newton_krylov_reports_its_solve():
     sim = coarse_perez()
     sim.settings.acceleration_method = "newton_krylov"

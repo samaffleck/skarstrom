@@ -74,7 +74,7 @@ namespace adsim {
       }
 
       bool Evaluate(const std::vector<double>& x, std::vector<double>& gx) override {
-        if (!scratch_ || x.size() != index_.size()) return false;
+        if (!scratch_ || x.size() != (use_jacobian_ ? order_.size() : index_.size())) return false;
         if (stop_ && stop_()) return false;
         if (use_jacobian_) return EvaluateAssembled(x, gx, nullptr);
         // Every evaluation sets every unknown, so the start state is updated
@@ -120,8 +120,11 @@ namespace adsim {
             }
             if (order_.size() != entries.size() || order_.size() != index_.size())
               error = "its unknowns are not those of the solve";
-            else if (!jacobian_->SetRelativeTolerance(eval_reltol_) || !jacobian_->SetState(base_.y, base_.yp))
-              error = "it does not fit the run's state";
+            else if (!jacobian_->SetRelativeTolerance(eval_reltol_))
+              error = "its tolerance could not be set";
+            else jacobian_->SetState(base_, error);
+            // The values of the previous cycle's log come after them, in order.
+            while (error.empty() && order_.size() < jacobian_->Size()) order_.push_back(order_.size());
           }
         } catch (const std::exception& e) {
           error = e.what();
@@ -136,9 +139,19 @@ namespace adsim {
       }
 
       bool EvaluateWithJacobian(const std::vector<double>& x, std::vector<double>& gx, Eigen::MatrixXd& j) override {
-        if (!use_jacobian_ || x.size() != index_.size()) return false;
+        if (!use_jacobian_ || x.size() != order_.size()) return false;
         if (stop_ && stop_()) return false;
         return EvaluateAssembled(x, gx, &j);
+      }
+
+      std::vector<LogUnknown> LogUnknowns() const override {
+        return use_jacobian_ ? jacobian_->LogUnknowns() : std::vector<LogUnknown>{};
+      }
+
+      std::map<size_t, EndpointState> Logs(const std::vector<double>& values) override {
+        std::map<size_t, EndpointState> logs;
+        if (use_jacobian_) jacobian_->CopyLogs(values, logs);
+        return logs;
       }
 
       double RelativeTolerance() const override { return reltol_; }
@@ -636,7 +649,8 @@ namespace adsim {
 
     // The solver's CSS accelerator starts the run afresh; Newton-Krylov gets
     // its cycle map (scratch cycles, cancelled with the run).
-    if (data.settings.acc_css.method_ == AccelerationMethod::NEWTON_KRYLOV) {
+    if (data.settings.acc_css.method_ == AccelerationMethod::NEWTON_KRYLOV
+        || data.settings.acc_css.method_ == AccelerationMethod::NEWTON) {
       auto cancel = options.cancel;
       solver.Accelerator().SetCycleMap(std::make_shared<SimulationCycleMap>(
           data, overrides.reltol.value_or(data.settings.reltol),
@@ -770,7 +784,8 @@ namespace adsim {
       messages_.push_back({level, msg});
       if (chunked_on_message_) chunked_on_message_(level, msg);
     });
-    if (data.settings.acc_css.method_ == AccelerationMethod::NEWTON_KRYLOV) {
+    if (data.settings.acc_css.method_ == AccelerationMethod::NEWTON_KRYLOV
+        || data.settings.acc_css.method_ == AccelerationMethod::NEWTON) {
       // The cycle map of a chunked run: its Newton-Krylov solve runs inside
       // one Advance call (the solve's cycles are not chunked).
       chunked_->Accelerator().SetCycleMap(std::make_shared<SimulationCycleMap>(

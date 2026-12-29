@@ -65,7 +65,7 @@ namespace adsim {
     Eigen::VectorXd x;             // the approximate solution (zero start)
     int iterations = 0;            // operator applications (Krylov vectors)
     double residual = 0.0;         // |b - A x| (Euclidean), from the Givens recurrence
-    bool converged = false;        // residual <= tolerance
+    bool converged = false;        // residual <= tolerance (or at the noise, SolveFixedPointNewtonDirect)
     bool failed = false;           // an operator application failed (x is the best before it)
     // The (iterations x iterations) upper Hessenberg matrix of the Arnoldi
     // process: its eigenvalues (Ritz values) approximate those of A.
@@ -155,10 +155,15 @@ namespace adsim {
   // used was old, else halved up to kDirectHalvings times. No step is damped
   // to stay non-negative: `project` clips it. (On Haghpanah 2013 Sec61, PL002
   // and PL010, damping or a monotone |F| took up to twice the time.)
+  // Close to the solution, kDirectIdleSteps steps in a row that each took a
+  // new J and did not halve |F| end the solve: it then counts as converged when
+  // |F| is within kDirectNoise times the tolerance.
   // krylov_vectors stays empty.
   inline constexpr double kDirectGrowth = 3.0;
   inline constexpr double kDirectReuseRatio = 0.3;
   inline constexpr int kDirectHalvings = 4;
+  inline constexpr int kDirectIdleSteps = 2;
+  inline constexpr double kDirectNoise = 5.0;
   FixedPointNewtonResult SolveFixedPointNewtonDirect(
       const std::function<bool(const std::vector<double>&, std::vector<double>&, Eigen::MatrixXd*)>& map,
       const std::vector<double>& x0, const std::vector<double>& weights,

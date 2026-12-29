@@ -563,7 +563,7 @@ The check reads only the equation log. Thus the log keeps at least the cycles th
 | `css.state_tolerance` | 2×10⁻⁵ | End-of-cycle state; the step durations of Molar Profile |
 | `css.molar_absolute_tolerance`, `css.molar_relative_tolerance` | 10⁻⁴, 10⁻⁴ | Molar Profile |
 | `css.mass_balance_tolerance` | 0.005 | the two Mass Balance methods |
-| `settings.acceleration_method` | `none` | choices `none`, `aitken`, `anderson`, `newton_krylov` |
+| `settings.acceleration_method` | `none` | choices `none`, `aitken`, `anderson`, `newton_krylov`, `newton` |
 
 The three deprecated methods stay so that old decks run as before. A run with a deprecated method logs a warning at the start.
 

@@ -323,6 +323,7 @@ namespace adsim {
 
     bool stopped = false;
     bool renew = false;  // the last step's J did too little
+    int idle = 0;  // steps in a row, each with a new J, that did not halve the best |F|
     for (int k = 0; k < options.max_newton_iterations && r > options.tolerance; ++k) {
       if (budget() < (renew ? 2 : 1)) {
         result.outcome = "cycle limit";
@@ -377,6 +378,7 @@ namespace adsim {
         const Eigen::RowVectorXd sb = s.transpose() * inverse;
         inverse += ((s - by) / denominator) * sb;
       }
+      idle = fresh && rn > 0.5 * result.residual ? idle + 1 : 0;
       fresh = false;
       renew = rn > kDirectReuseRatio * r;
       x = xn;
@@ -390,12 +392,23 @@ namespace adsim {
         result.x = x;
         result.gx = gx;
       }
+      // Close to the solution a new J that does not help means that |F| is at
+      // the noise of the cycle itself.
+      if (idle >= kDirectIdleSteps && result.residual <= kDirectNoise * options.tolerance) {
+        result.converged = true;
+        break;
+      }
     }
     if (jacobian.size() > 0) result.dominant_multiplier = jacobian.eigenvalues().cwiseAbs().maxCoeff();
 
-    result.converged = result.residual <= options.tolerance;
-    if (result.converged) result.outcome = "converged";
-    else if (!stopped) result.outcome = "iteration limit";
+    if (result.residual <= options.tolerance) {
+      result.converged = true;
+      result.outcome = "converged";
+    } else if (result.converged) {
+      result.outcome = "converged to the noise of the cycle";
+    } else if (!stopped) {
+      result.outcome = "iteration limit";
+    }
     return result;
   }
 

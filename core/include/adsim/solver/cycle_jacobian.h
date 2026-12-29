@@ -9,7 +9,7 @@
 // The Jacobian of the cycle map, from assembled matrices (prototype).
 //
 // Internal header, for the prototype Newton method on the cyclic steady state
-// (AccelerateCyclicSteadyState::newton_jacobian_) and its tests.
+// (AccelerationMethod::NEWTON) and its tests.
 //
 // G maps the differential state x at the start of a cycle to the state one
 // cycle later. CycleJacobian runs one cycle from x exactly as the solver does
@@ -35,10 +35,23 @@
 // result is an approximation of dG/dx, good enough to steer a Newton method
 // whose residual G(x) - x is the engine's own cycle.
 //
-// Scope: a single bed without connected streams, buffer tanks, steps that end
-// on a pressure or sorbent degradation. Create refuses other decks.
+// Links between steps. A connected stream replays the log of its partner, and
+// a buffer tank delivers the averages of its source's log; both are known
+// functions u(t) that the residual F(t, y, y', u) reads. The derivative of a
+// log follows from S and the entries at its bed end, and enters the reading
+// step as F_u du/dx on the right-hand side. When the source step comes later
+// in the cycle than the step that reads it, the log is that of the previous
+// cycle: a part of the state of the cycle map beside y. Those signals are
+// unknowns too, by their least-squares fit with a few lines (LogUnknowns). The
+// log keeps the shape of the last cycle around the fit, so the fixed point is
+// that of the full log and only the derivative is a coarse one. The start pressure of
+// a ramp, which is the bed-end pressure at the step start, enters the same way.
+//
+// Scope: a deck without steps that end on a pressure. Create refuses others.
+// Sorbent degradation is held at the values of the deck copy.
 
 #include <cstddef>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -49,6 +62,15 @@ namespace adsim {
 
   class Equations;
   class UserData;
+  class CycleState;
+  struct EndpointState;
+
+  // An unknown that is a value of the previous cycle's log.
+  struct LogUnknown {
+    double value = 0.0;
+    double scale = 1.0;     // the size of its signal, larger for a node that stands for a short time
+    std::size_t group = 0;  // the values of one signal share a group
+  };
 
   struct CycleJacobianOptions {
     // Relative tolerance of the cycles (0: the deck's settings.reltol).
@@ -85,15 +107,24 @@ namespace adsim {
     CycleJacobian& operator=(const CycleJacobian&) = delete;
 
     // The unknowns: IDA's differential entries, as indices into the banded
-    // state vector (CycleState::differential_index), ascending.
+    // state vector (CycleState::differential_index), ascending, then the
+    // LogUnknowns (none on a deck without links to the previous cycle).
     const std::vector<std::size_t>& DifferentialIndex() const;
-    std::size_t Size() const { return DifferentialIndex().size(); }
+    std::vector<LogUnknown> LogUnknowns() const;
+    std::size_t Size() const;
     // The integrator's current values of the unknowns (the deck's initial
     // state before the first Evaluate).
     std::vector<double> Current() const;
-    // Replaces the whole banded state (y and y' of a CycleState), including
-    // the algebraic entries from which the next consistent-IC solve starts.
-    bool SetState(const std::vector<double>& y, const std::vector<double>& yp);
+    // Replaces the whole state (y and y', including the algebraic entries from
+    // which the next consistent-IC solve starts, and the logs) and calls
+    // BeginLogUnknowns. False when it does not fit (`error`).
+    bool SetState(const CycleState& start, std::string& error);
+    // Finds the signals that the cycle reads from the previous one, which
+    // takes a cycle of its own when there are links, and makes them unknowns.
+    // Until then the logs just follow from cycle to cycle.
+    bool BeginLogUnknowns(std::string& error);
+    // The logs behind the LogUnknowns, moved to `values`, by endpoint ID.
+    void CopyLogs(const std::vector<double>& values, std::map<std::size_t, EndpointState>& logs);
 
     // One cycle from the unknowns x: gx = G(x) and, unless null,
     // (*jacobian)(i, j) = dG_i / dx_j. False when the cycle fails (`error`).

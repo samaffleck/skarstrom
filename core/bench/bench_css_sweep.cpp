@@ -17,8 +17,8 @@
 //                     h=H       settings.init_step [s]; 0 is IDA's own estimate
 //                     reltol=R  relative tolerance (for reference runs)
 //                     acc=N     acceleration: 0 none, 1 Aitken, 2 Anderson,
-//                               3 Newton-Krylov, 4 Newton with the assembled
-//                               cycle Jacobian (NewtonJacobian::Assembled)
+//                               3 Newton-Krylov, 4 Newton (the whole
+//                               Jacobian of the cycle)
 //   --cycles N      at most N cycles (default: the deck's own number)
 //   --css           use the end-of-cycle state test on a deck that has no CSS
 //                   method (css.method none)
@@ -183,10 +183,8 @@ int main(int argc, char** argv) {
     using adsim::AccelerationMethod;
     constexpr AccelerationMethod kMethods[] = {AccelerationMethod::NONE, AccelerationMethod::AITKEN,
                                                AccelerationMethod::ANDERSON, AccelerationMethod::NEWTON_KRYLOV,
-                                               AccelerationMethod::NEWTON_KRYLOV};
+                                               AccelerationMethod::NEWTON};
     data.settings.acc_css.method_ = kMethods[o.acceleration];
-    data.settings.acc_css.newton_jacobian_ =
-        o.acceleration == 4 ? adsim::NewtonJacobian::Assembled : adsim::NewtonJacobian::FiniteDifference;
   }
 
   adsim::RunOptions run;
