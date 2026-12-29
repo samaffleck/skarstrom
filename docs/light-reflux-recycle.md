@@ -31,8 +31,8 @@ A recycle sends gas from one step back into a bed in another step. It makes a se
 To model reflux, [connect](connecting-beds.md) a producing step to a purge step. The purge inlet then follows the producing stream at each time in the step. It uses the most recent run of the producing step (see [the lag rule](connecting-beds.md#how-multi-bed-processes-are-represented)). The example deck `FiveStepProductPurge` connects the stream `Purge Stream` of step `Feed2` to the stream `Purge stream` of step `Purge` in this way.
 
 1. Give the two steps the **same step time**.
-2. **Producing step.** On the light-product end, set a **Flow** boundary with direction **outlet**. Add a stream for the product to reflux, for example a *None* stream with a set molar flow.
-3. **Purge (reflux) step.** On the same end of the bed that you purge, set a **Flow** boundary with direction **inlet**. Add a stream. Set the light-product composition as the first-cycle assumption.
+2. **Producing step.** On the light-product end, set a **Flow** boundary with direction **outlet**. Add a stream for the product to reflux, for example a *None* stream with a set molar flow. This flow is the reflux flow in each cycle (see [Two set-flow streams](connecting-beds.md#two-set-flow-streams)).
+3. **Purge (reflux) step.** On the same end of the bed that you purge, set a **Flow** boundary with direction **inlet**. Add a stream. Set the light-product composition as the first-cycle assumption. The flow of a *None* stream here is also only a first-cycle assumption.
 4. Connect the two streams (see [Making a connection](connecting-beds.md#making-a-connection)).
 
 The connected purge inlet then copies the **molar flow, temperature and composition** of the producing stream. Thus the engine refluxes the bed with the real product gas. The copied flow keeps its sign. Gas that flowed back into the producing bed comes out of the purged bed. Thus the connection conserves moles when the logs of the two steps agree. This occurs at cyclic steady state.

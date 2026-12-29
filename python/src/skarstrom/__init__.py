@@ -1347,8 +1347,11 @@ class Simulation:
         """Connect two endpoints so one supplies the other (light-product pressurisation, a purge
         drawn from another step's product). Each is an Endpoint, a single-endpoint step end, or an ID.
 
-        A set-flow stream in the pair replays its partner's logged flow. Two options limit that
-        replay; they are set on each set-flow stream of the pair (``endpoint.connection``):
+        A set-flow stream in the pair replays its partner's logged flow. When both ends are
+        set-flow streams, the outlet sets the flow of the pair (change its flow to change the
+        exchange) and the inlet replays it; the inlet's own flow is a first-cycle assumption.
+        Two options limit the replay; they are set on each set-flow stream of the pair
+        (``endpoint.connection``):
 
         - ``max_pressure``: the largest bed-end pressure the replayed inflow fills the bed to. At
           the cap the inflow drops to what the bed takes; the rest is not delivered (it stays in

@@ -421,6 +421,13 @@ namespace adsim {
     if (pump_) pump_->BindGas(state.equation_of_state);
   }
 
+  bool BoundaryStream::SetsConnectedFlow() const {
+    IBoundaryStream* partner = connection_.partner_stream_;
+    if (!partner || partner->GetType() != BoundaryStreamType::NONE) return false;
+    if (direction_ != partner->Direction()) return direction_ == BoundaryDirection::OUTLET;
+    return endpoint_id_ < partner->endpoint_id_;
+  }
+
   double BoundaryStream::GetMolarFlow(const Equations& state, double time, BoundaryLocation loc) {
     double mol_flow = 0.0;
     SetPumpSuction(pump_.get(), direction_, *this, state, time, loc);
@@ -442,7 +449,7 @@ namespace adsim {
       } else {
         mol_flow = boundary_flow_->GetMolarFlow(state, time, loc);
       }
-    } else if (!connection_.IsConnected()) {
+    } else if (!connection_.IsConnected() || SetsConnectedFlow()) {
       mol_flow = boundary_flow_->GetMolarFlow(state, time, loc);
     } else {
       const StreamData* partner = connection_.PartnerHistory(state.Run());

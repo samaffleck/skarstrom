@@ -68,13 +68,20 @@ namespace adsim {
     // The partner's log in `run` (State::endpoints[PartnerEndpointId()]),
     // or nullptr when there is no partner or it has no entry yet.
     const StreamData* PartnerHistory(const State& run) const;
+    // The partner when it is a flow stream, set and cleared with partner_
+    // (null for a pressure boundary). A set-flow stream asks its kind and
+    // direction, to know which stream of a set-flow pair sets the flow
+    // (BoundaryStream::SetsConnectedFlow).
+    IBoundaryStream* partner_stream_ = nullptr;
 
     // Options of the replay into a connected set-flow stream (BoundaryStream
     // without a device). They limit the gas the replay delivers into this
     // stream's bed; the partner's run, and so its log, is not changed.
     // Ignored on any other endpoint kind (PerformSpecificChecks refuses them
     // on valve and pump streams). Both off by default: the replay is then the
-    // partner's logged flow as it is, both ways.
+    // partner's logged flow as it is, both ways. Of two connected set-flow
+    // streams only one replays (BoundaryStream::SetsConnectedFlow); the
+    // options do nothing on the other.
     //
     // max_pressure_ [Pa], 0 = no cap: the replayed inflow is scaled by
     // InflowPressureCapWeight of this bed's end-face pressure, so the face is
