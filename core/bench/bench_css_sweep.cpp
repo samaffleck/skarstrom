@@ -16,6 +16,9 @@
 //                     fx=R      IDASettings::step_growth_threshold_
 //                     h=H       settings.init_step [s]; 0 is IDA's own estimate
 //                     reltol=R  relative tolerance (for reference runs)
+//                     acc=N     acceleration: 0 none, 1 Aitken, 2 Anderson,
+//                               3 Newton-Krylov, 4 Newton (the whole
+//                               Jacobian of the cycle)
 //   --cycles N      at most N cycles (default: the deck's own number)
 //   --css           use the end-of-cycle state test on a deck that has no CSS
 //                   method (css.method none)
@@ -25,6 +28,7 @@
 // file is written then too.
 
 #include "adsim/simulation.h"
+#include "adsim/solver/cyclic_steady_state.h"
 
 #include <algorithm>
 #include <cmath>
@@ -44,6 +48,7 @@ namespace {
     int cycles = 0;
     bool css = false;
     double threshold = 0.0, init_step = -1.0, reltol = 0.0;
+    int acceleration = -1;
   };
 
   void ParseVariant(Options& o) {
@@ -60,6 +65,7 @@ namespace {
       if (key == "fx") o.threshold = value;
       else if (key == "h") o.init_step = value;
       else if (key == "reltol") o.reltol = value;
+      else if (key == "acc" && value >= 0 && value <= 4) o.acceleration = static_cast<int>(value);
       else throw std::invalid_argument("unknown --variant item: " + item);
     }
   }
@@ -173,6 +179,13 @@ int main(int argc, char** argv) {
   if (o.init_step >= 0.0) data.settings.init_step = o.init_step;
   constexpr double kEndOfCycleState = 4;
   if (o.css && sim.GetParameter("css.method") == 0) sim.SetParameter("css.method", kEndOfCycleState);
+  if (o.acceleration >= 0) {
+    using adsim::AccelerationMethod;
+    constexpr AccelerationMethod kMethods[] = {AccelerationMethod::NONE, AccelerationMethod::AITKEN,
+                                               AccelerationMethod::ANDERSON, AccelerationMethod::NEWTON_KRYLOV,
+                                               AccelerationMethod::NEWTON};
+    data.settings.acc_css.method_ = kMethods[o.acceleration];
+  }
 
   adsim::RunOptions run;
   if (o.cycles > 0) run.cycles = o.cycles;

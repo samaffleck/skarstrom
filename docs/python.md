@@ -580,7 +580,7 @@ sim.kpi_table()            # the same as a pandas DataFrame
 sim.css_history()          # the deck's CSS check at every cycle: cycle, converged, error, tolerance, method,
                            # state_change, state_tolerance, balance_error, passing_cycles, required_cycles,
                            # distance_estimated, convergence_rate, distance, distance_ratio, distance_note,
-                           # floquet_multiplier and the newton_* fields of a Newton-Krylov acceleration
+                           # floquet_multiplier and the newton_* fields of a Newton-Krylov or Newton acceleration
 y = sim.series("mole_fraction", "CarbonDioxide", location="top")   # NumPy arrays y.time, y.values
 T = sim.series("temperature", z=0.25, cycle=-1)                     # at z = 0.25 m in the last logged cycle
 prof = sim.profile("adsorbed_concentration", "CarbonDioxide", cycle=-1, step=0)

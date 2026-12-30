@@ -258,8 +258,10 @@ namespace adsim {
     LoadFromJson(data, "../examples/decks/Perez2019_A.json");
     ParameterRegistry reg(data);
     Parameter& method = reg.Get("settings.acceleration_method");
-    ASSERT_EQ(method.Info().choices.size(), 4u);
+    ASSERT_EQ(method.Info().choices.size(), 5u);
     EXPECT_EQ(method.Info().choices[2], "anderson");
+    EXPECT_EQ(method.Info().choices[3], "newton_krylov");
+    EXPECT_EQ(method.Info().choices[4], "newton");
     method.SetText("anderson");
     EXPECT_EQ(data.settings.acc_css.method_, AccelerationMethod::ANDERSON);
     method.SetText("aitken");

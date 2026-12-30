@@ -780,6 +780,7 @@ namespace adsim {
           jump_cycles_.insert(cycle_index + 1);
           LogMessage(LogLevel::MEDIUM, "  CSS acceleration applied");
         } else {
+          accelerator_.UndoLogs(state);
           LogMessage(LogLevel::MEDIUM, "  CSS acceleration skipped (" + why + ")");
         }
       }
@@ -1050,6 +1051,7 @@ namespace adsim {
             jump_cycles_.insert(status_.GetCycleIndex() + 1);
             LogMessage(LogLevel::MEDIUM, "  CSS acceleration applied");
           } else {
+            accelerator_.UndoLogs(equations_);
             LogMessage(LogLevel::MEDIUM, "  CSS acceleration skipped (" + why + ")");
           }
         }

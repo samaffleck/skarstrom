@@ -162,8 +162,8 @@ namespace adsim {
     double distance = std::numeric_limits<double>::quiet_NaN();
     double distance_ratio = std::numeric_limits<double>::quiet_NaN();
     std::string distance_note;
-    // Newton-Krylov acceleration only (settings.acceleration_method
-    // newton_krylov): the solve made after this cycle
+    // Newton-Krylov and Newton acceleration only (settings.acceleration_method
+    // newton_krylov or newton; the Krylov vectors only for the first): the solve made after this cycle
     // (AccelerateCyclicSteadyState::NewtonRecords). -1
     // iterations: no solve. Residuals are in the state test's norm, the start
     // first; newton_cycles are the extra cycles it ran.

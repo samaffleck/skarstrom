@@ -848,8 +848,9 @@ class Settings(_Node):
     """Run health: warn when a step that ends on a pressure runs to its maximum time without reaching it
     (END_PRESSURE_NOT_REACHED). *New in 0.20.*"""
     acceleration_method = Choice()
-    """Cyclic-steady-state acceleration: "none", "aitken" (Graves-Morris extrapolation), "anderson" or
-    "newton_krylov" (Newton-Krylov with finite-difference Jacobian-vector products)."""
+    """Cyclic-steady-state acceleration: "none", "aitken" (Graves-Morris extrapolation), "anderson",
+    "newton_krylov" (Newton-Krylov with finite-difference Jacobian-vector products) or "newton" (Newton
+    with the whole Jacobian of the cycle, for decks that need many cycles)."""
 
 
 class CSS(_Node):

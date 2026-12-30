@@ -422,11 +422,20 @@ namespace adsim {
     if (pump_) pump_->BindGas(state.equation_of_state);
   }
 
+  ConnectedFlowRole FlowRoleInConnection(const ConnectedStreamEnd& stream, const ConnectedStreamEnd& partner) {
+    if (stream.type != BoundaryStreamType::NONE || partner.type != BoundaryStreamType::NONE)
+      return ConnectedFlowRole::NONE;
+    const bool sets = stream.direction != partner.direction ? stream.direction == BoundaryDirection::OUTLET
+                                                            : stream.endpoint_id < partner.endpoint_id;
+    return sets ? ConnectedFlowRole::SETS : ConnectedFlowRole::REPLAYS;
+  }
+
   bool BoundaryStream::SetsConnectedFlow() const {
     IBoundaryStream* partner = connection_.partner_stream_;
-    if (!partner || partner->GetType() != BoundaryStreamType::NONE) return false;
-    if (direction_ != partner->Direction()) return direction_ == BoundaryDirection::OUTLET;
-    return endpoint_id_ < partner->endpoint_id_;
+    if (!partner) return false;
+    return FlowRoleInConnection({BoundaryStreamType::NONE, direction_, endpoint_id_},
+                                {partner->GetType(), partner->Direction(), partner->endpoint_id_}) ==
+           ConnectedFlowRole::SETS;
   }
 
   double BoundaryStream::GetMolarFlow(const Equations& state, double time, BoundaryLocation loc) {

@@ -4945,7 +4945,8 @@
             "none",
             "aitken",
             "anderson",
-            "newton_krylov"
+            "newton_krylov",
+            "newton"
           ],
           "description": "CSS acceleration method"
         },
