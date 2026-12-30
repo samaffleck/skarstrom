@@ -26,7 +26,7 @@ digitised curves are in `core/data/schell_2013/` (refer to its README).
 | `Schell2013Performance.Table2/20bar_{20,40,60,100}s` | 20 bar, t_ads 20 to 100 s | Table 2 (experiment), Fig. 9 (the paper's model) |
 
 The paper measured no purity or recovery at 10 and 30 bar. The example deck is a
-deck file format version 2 file: version 1 cannot hold the constant gas conductivity.
+deck file format version 3 file: version 1 cannot hold the constant gas conductivity.
 
 ## Results
 
@@ -36,11 +36,11 @@ brackets.
 | t_ads | Quantity | Engine | Paper's model | Experiment |
 |---|---|---|---|---|
 | 20 s | H₂ purity / recovery | 92.2 / 56.3 | 92.3 / 53.9 | 95.2 (1.5) / 62.0 (5.8) |
-| | CO₂ purity / recovery | 68.6 / 95.3 | 67.3 / 95.2 | 71.9 (4.3) / 96.9 (5.8) |
+| | CO₂ purity / recovery | 68.6 / 95.2 | 67.3 / 95.2 | 71.9 (4.3) / 96.9 (5.8) |
 | 40 s | H₂ | 92.2 / 76.9 | 92.0 / 77.2 | 93.4 (1.5) / 74.4 (5.7) |
 | | CO₂ | 80.2 / 93.5 | 80.4 / 93.3 | 78.7 (4.7) / 94.8 (5.7) |
 | 60 s | H₂ | 90.1 / 86.9 | 88.7 / 86.6 | 88.5 (1.5) / 93.0 (5.5) |
-| | CO₂ | 87.4 / 90.4 | 86.9 / 89.0 | 92.6 (5.7) / 88.0 (5.4) |
+| | CO₂ | 87.4 / 90.5 | 86.9 / 89.0 | 92.6 (5.7) / 88.0 (5.4) |
 | 100 s | H₂ | 75.0 / 91.8 | 75.2 / 91.2 | 71.8 (1.5) / 93.8 (3.5); repeat 72.5 / 95.4 |
 | | CO₂ | 89.4 / 69.4 | 88.9 / 70.0 | 91.1 (5.1) / 63.1 (3.5); repeat 93.4 / 63.9 |
 
@@ -167,7 +167,8 @@ h_L = 20 W/(m² K) in all the steps (below) shows the size of the first two.
 
 One change at a time from the 20 bar, 40 s case (30 cells). To repeat one, set
 `SCHELL_OPT`, for example `SCHELL_OPT="cells=30 k_gas=0"` (the bounds then do not
-apply). T is the pooled RMSE of the five thermocouples.
+apply). T is the pooled RMSE of the five thermocouples. The table was made with `weno`,
+the engine's default before 0.28.
 
 | Change | H₂ purity [%] | H₂ recovery [%] | p after equalisation [bar] | T [K] |
 |---|---|---|---|---|

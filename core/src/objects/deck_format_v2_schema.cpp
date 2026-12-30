@@ -474,7 +474,7 @@ namespace adsim::deck_v2 {
     Allocator& a = doc.GetAllocator();
     Value root(rapidjson::kObjectType);
     view_json::Set(root, "$schema", "http://json-schema.org/draft-04/schema#", a);
-    view_json::Set(root, "id", kDeckFormatV2SchemaUrl, a);
+    view_json::Set(root, "id", kDeckFormatSchemaUrl, a);
     view_json::Set(root, "title", "Skarstrom deck, format version 2", a);
     view_json::Set(root, "description",
                    "A Skarstrom simulation deck. Values are text as the user wrote them (a number, a formula of user "

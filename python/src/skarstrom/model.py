@@ -793,7 +793,7 @@ class Settings(_Node):
     max_iters_per_step = Integer()
     """Maximum iterations per step."""
     advection_scheme = Choice()
-    """Advection discretisation: "weno" (the default), "van_leer", "upwind" or "weno_scaled" (steep reaction fronts)."""
+    """Advection discretisation: "weno_scaled" (the default), "weno", "van_leer" or "upwind"."""
     valve_bed_pressure = Choice()
     """Bed-side pressure of the valve law: "face" (the bed end) or "end_cell" (the last cell, as toPSAil)."""
     max_cycles_to_keep = Integer()

@@ -8,6 +8,99 @@ root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+## [0.28.0] — 2026-12-30
+
+### Changed — `weno_scaled` is the default advection scheme
+- The default of `settings.advection_scheme` is `weno_scaled` (it was `weno`),
+  in C++ (`IDASettings::advection_scheme_`), in Python and in every new deck.
+  Results move. In the grid study of `docs/numerics.md` both schemes converge
+  to the same KPIs; `weno_scaled` has the smaller recovery error on 19 of 20
+  decks and takes 14 % fewer steps per cycle on average. The largest KPI change
+  on the decks' own grids is 1×10⁻³ (relative) with 20 cells or more and 2×10⁻³
+  with 10 cells. Set `settings.advection_scheme` to `weno` to get the earlier
+  results. A deck that stores a scheme keeps it.
+- The bundled example decks, and the example scripts that build them, run
+  `weno_scaled`, except `Illustrative_Humid_DAC_TVSA_Holdup` and
+  `Illustrative_Humid_DAC_TVSA_Wall_Film`. With condensed water (hold-up or
+  wall film), `weno_scaled` can fail to reach cyclic steady state, so these two
+  decks stay on `weno` (#576). Select `weno` for such decks.
+- Deck file format version 3: the layout of version 2 with the new default. A
+  version 2 file that leaves `settings.advection_scheme` out loads as `weno`,
+  as before, with a note in the load report. Earlier engines refuse a version 3
+  file. Version 3 also covers the gas conductivity keys of this release
+  (`fluid.thermal_conductivity_mode`, `fluid.thermal_conductivity`). The schema
+  is `docs/schema/deck-v3.json`; `deck-v2.json` stays for version 2 files. In
+  C++, `kDeckFormatSchemaUrl` replaces
+  `kDeckFormatV2SchemaUrl`.
+
+### Fixed — duty of a heating jacket on a square or rectangular column
+- The logged heating-medium duty (`thermal_energy`, `cooling_duty`, `StepHeatDuty::medium_heat_in` and `medium_heat_out`) took the outer wall area $\pi d_o \Delta z$ for every bed shape. It now takes the outer area of the wall balance, $4 d_o V/d_i^2$, so the duty closes the energy balance for a `square` and a `rectangle` bed also. The old duty of the jacket was too low by a factor $\pi/4$ for a square column. Results for a `cylinder` do not change. The temperatures and the cycle energy balance were correct (#580).
+
+### Changed — the balances hold the area of each cell face
+- C++: the finite-volume balances, the masses, the KPI inventories and the grid remap can take a cross-section that varies along the bed (`DomainVectors::face_area`, `Bed::GetLayerMeanArea`). No bed shape of a deck has one, and the results of all decks are the same bit for bit. The only way to set one is the verification hook `Bed::area_profile_`.
+
+### Fixed — a warm start keeps the old flow of a connected set-flow pair
+- A connection can join two set-flow streams, for example a light-reflux draw and a light-reflux inlet. A change of the flow of such a pair now takes effect in a run that starts from an earlier cycle state. This applies to `sim.run(initial_state=...)`, `set_initial_state`, `run_cycle`, the warm-started optimiser and studies, and Newton–Krylov acceleration. Before, each stream replayed the log of the other, so no cycle after the first read the flow of the deck. A warm start kept the old flow, reached CSS and gave the old KPIs with no warning.
+
+### Changed — the outlet sets the flow of a connected set-flow pair
+- The outlet of such a pair uses its own flow in each cycle, and the inlet replays it (`BoundaryStream::SetsConnectedFlow`, and `docs/connecting-beds.md`, "Two set-flow streams"). Before, the step that ran first in the first cycle set the flow. Two kinds of deck give different results:
+    - decks with the inlet step before the outlet step and different flows on the two streams. The flow of the outlet now applies.
+    - decks with a velocity or a volumetric flow on the pair. The flow now follows the gas at the bed end in each cycle. Before, the moles of the first cycle stayed.
+- The replay options `max_pressure` and `non_negative` on the inlet no longer reduce the draw of the outlet in the next cycles. The gas that the inlet does not take is lost from the pair, as the documentation says.
+- Connections with a valve stream, a pump stream or a pressure boundary on one end do not change. No result of a bundled example deck changes.
+
+### Changed — digitised reference values and isotherm points are allowed
+- A paper's `reference_values.csv` can hold a value read off a figure when the paper prints no number for it. The value is digitised with a tool calibrated on the axis ticks (never by eye), its `source` names the figure and ends `(digitised)`, and its `note` gives the tool, the axis calibration and the read uncertainty. The paper-test fixture fails a digitised value without a figure or a note. A printed number still replaces a digitised one.
+- Adsorbent-library isotherms can store points digitised from a figure of measured data when the source gives no table: `source_points` of kind `digitised`, with the data quality `measured_digitised` (ranked between `measured_tabulated` and `measured_fit`). The `ref` must name the figure and the `note` must say that the points are digitised. `scripts/docs/gen_adsorbent_library.py`, the resolved-library schema and the `AdsorbentLibrary` tests accept the new kind and quality.
+
+### Added — Henrotin 2024 VPSA pilot validation and the MIL-160(Al) pellet adsorbent
+- The library entry `mil_160_al_henrotin2024`: MIL-160(Al) pellets (MOF Technologies) from Henrotin et al. (2024), Carbon Capture Sci. Technol. 12, 100224. It has the single-site Langmuir fits of CO2 and N2 (SI Table S1) with IAST, the pellet density and the heats of adsorption. It is now the recommended MIL-160(Al) entry. The Ferré 2026 entry becomes the variant "CO2/CH4 to 8 bar, refit".
+- The paper case `core/test/papers/henrotin_2024/` (`Henrotin2024Test`) checks the IAST numbers of Table 3, the two breakthroughs of Section 3.1 and five pilot runs of the 3-bed 6-step dual-reflux VPSA (Table 4: zeolite 13X experiments 3 and 23, MIL-160(Al) experiments 3, 27 and 36) against the measured purity and recovery. It also compares the CO2 isotherm of zeolite 13X (Fig. 4), the breakthrough curves (Fig. 5) and one cycle of experiments 23 and 27 (Figs. S4, S5: the column pressure and two thermocouples), digitised into `core/data/henrotin_2024/` with the script that digitises them.
+- The decks carry fitted values for what the source does not give. The CO2 isotherm of zeolite 13X is a refit to the paper's own measurements (Figs. 4 and 5), not the fit that the paper prints: the printed fit loses too much loading above 40 °C. The gas-to-wall coefficient, the axial heat dispersion and the heat capacity are fitted to the breakthroughs. The effective vacuum pump speed (a Pump stream with a pressure setpoint), a dead volume at each end and the CO2 rate coefficients are fitted to the purity and recovery of 16 pilot runs, and checked on the other 54 runs of SI Tables S2 and S3 (`python examples/henrotin_2024.py --doe 13X`, `--doe MIL160`): RMSE 4.1 points in purity, 5.4 in recovery. The MIL-160(Al) breakthrough and cycle decks have different CO2 rate coefficients: one value does not describe both.
+- Four example decks: `Henrotin2024_13X_Breakthrough`, `Henrotin2024_MIL160_Breakthrough`, `Henrotin2024_13X_Exp23` and `Henrotin2024_MIL160_Exp27`, built by `examples/henrotin_2024.py`. The MIL-160(Al) decks use the library entry.
+
+### Changed — the recommended MIL-160(Al) library entry
+- The material id `mil-160-al` now resolves to `mil_160_al_henrotin2024` (CO2/N2, measured on a commercial pellet), not to `mil_160_al_ferre2026` (CO2/CH4, a refit of another group's data). Code that adds MIL-160(Al) for CO2/CH4 by the material id must now name the key `mil_160_al_ferre2026`. The label of the Ferré entry is now "MIL-160(Al) (CO2/CH4 to 8 bar, refit)".
+
+### Added — pressure setpoint on a pump stream
+- A Pump stream can hold the bed-end pressure at a setpoint, as a PID control
+  valve in front of a pilot-plant vacuum pump does. Turn it on with
+  `endpoint[N].use_setpoint`. The setpoint is a pressure profile (`pressure`
+  or `pressure_<kind>_<field>`, as on a valve stream). The pump's flow (power,
+  speed and ultimate pressure) is scaled by a smooth proportional valve over
+  `endpoint[N].proportional_band` (default 1 % of the setpoint, at least
+  100 Pa), so a pump that cannot keep up runs at its full flow and the bed
+  stays above the setpoint. The logged power is scaled with the flow.
+  Builder: `build::SetPumpSetpoint(data, endpoint, profile)` (`"none"` turns
+  it off). Python: `sk.PumpStream(..., setpoint=..., proportional_band=...)`.
+  The deck format version 2 writes the setpoint as the stream's `pressure`.
+  `PumpBoundaryStream` is at class version 4; older decks load with the
+  setpoint off.
+
+### Fixed — deck schema: a buffer tank on a valve or pump inlet
+- The deck file schema (`docs/schema/deck-v2.json`) allowed `buffer_tank` on a set-flow stream only, so it rejected decks that the engine writes and reads with a valve or pump inlet on a buffer tank. The decks themselves were correct.
+
+### Added — validation against a measured O₂ VPSA (Ferreira et al. 2015)
+- 99 % oxygen from air in one stage on AgLiLSX: purity and recovery against the experiment and the author's model, the pressure history and breakthrough times (`core/test/papers/ferreira_2015/`). The purity agrees to 0.15 points in 34 runs; the recovery is 0.89 times the measured value.
+- Example deck `Ferreira2015_O2_VPSA_run31`: a two-bed O₂ VPSA with vacuum purge, pressure equalisation and product backfill.
+
+### Added — constant gas thermal conductivity
+- `fluid.thermal_conductivity_mode` (`polynomial`, `constant`) and `fluid.thermal_conductivity` [W/(m K)]: one mixture conductivity for every cell, as `fluid.viscosity_mode` does for the viscosity. A paper that prints one conductivity for its wall heat-transfer correlation can now be reproduced. The default is unchanged.
+
+### Fixed — title of an example deck in deck file format version 2
+- The example deck list (`skarstrom.examples`, the example deck manifest) read the title and description of version 1 files only.
+
+### Added — validation against a measured H₂ PSA (Schell et al. 2013)
+- CO₂/H₂ (50/50) on AP3-60 activated carbon at 10, 20 and 30 bar: purity and recovery, bed temperatures and equalisation pressures against the experiment and against the paper's own simulations (`core/test/papers/schell_2013/`).
+- Example deck `Schell2013_20bar_40s`: a two-bed H₂ PSA with pressure equalisation (the first example deck in deck file format version 2).
+
+### Added — validation against a measured four-bed H₂ PSA (Yáñez et al. 2020)
+- Hydrogen purification from ammonia purge gas (H₂/N₂/CH₄/Ar) on zeolite 5A at 7 to 9 bar: breakthrough curves against the experiment and the author's model, and recovery and purity against the experiment (`core/test/papers/yanez_2020/`). The trends agree; the H₂ recovery is 9 points too low, with a probable cause in the README.
+- Example deck `Yanez2020_H2_PSA_8bar`: an H₂ PSA with product purge, pressure equalisation and product backfill.
+
+### Fixed — Glover et al. (2026) citation
+- The full citation of arXiv:2606.21523 now gives the authors' initials as on the paper: A. Glover, M. M. Papathanasiou, R. Pini (it said T. Glover, T. Papathanasiou). Fixed in `core/test/papers/papers.json` (and so in the generated `docs/validation.md`), `core/test/papers/haghpanah_2013/README.md` and `examples/haghpanah_2013.py`.
+
 ## [0.27.0] — 2026-12-29
 
 ### Added — a grid study of `weno_scaled` against WENO

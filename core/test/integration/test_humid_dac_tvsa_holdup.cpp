@@ -130,6 +130,9 @@ TEST(HumidDacTvsaHoldup, ReachesCssWithTheWaterBalanceClosed) {
 TEST(HumidDacTvsaHoldup, FilmAndHoldupTogetherCloseTheWaterBalance) {
   Simulation sim = Simulation::FromFile(Deck().string());
   sim.SetParameter("condensation.wall_film.enabled[Water]", 1);
+  // WENO (the deck's scheme): with condensed water, WENOScaled (the default)
+  // can fail to settle to CSS (issue #576).
+  sim.Data().settings.advection_scheme_ = AdvectionScheme::WENO;
   std::string error;
   ASSERT_TRUE(sim.Check(error)) << error;
   ExpectWaterBalanceClosed(sim);
@@ -147,6 +150,8 @@ TEST(HumidDacTvsaHoldup, FilmAndHoldupTogetherCloseTheWaterBalance) {
 // change. The tolerance, 1e-5 relative (absolute below 1), only
 // allows for another compiler or platform: Apple clang differs from the
 // golden by up to 3e-8, at the solver's tolerance.
+// The golden is of a WENO run (the deck's scheme then), so the test selects
+// WENO: with WENOScaled the sums move by up to 4e-4 (relative).
 TEST(HumidDacTvsaHoldup, BothOffMatchesTheParityGolden) {
   const std::map<std::string, std::vector<double>> golden = {
     {"Illustrative_Humid_DAC_TVSA", {
@@ -167,6 +172,7 @@ TEST(HumidDacTvsaHoldup, BothOffMatchesTheParityGolden) {
   for (const auto& [name, expected] : golden) {
     Simulation sim = Simulation::FromFile((std::filesystem::current_path() / kDecks / (name + ".json")).string());
     ASSERT_FALSE(sim.Data().fluid.holdup_.Any()) << name;
+    sim.Data().settings.advection_scheme_ = AdvectionScheme::WENO;
     sim.SetParameter("layer[1].cells", 10);
     sim.SetParameter("cycle.number_of_cycles", 1);
     sim.SetParameter("css.method", 0);

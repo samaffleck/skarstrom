@@ -393,7 +393,7 @@ namespace adsim {
     static constexpr double kLineVolume = 4.31e-5;   // [m3] gas volume of the sampling line (+-0.12e-5)
     static constexpr double kLineVoidFraction = 0.99;
     static constexpr int kLineCells = 40;
-    static constexpr int kCells = 160;  // grid-converged with the default WENO scheme (README.md "Grid")
+    static constexpr int kCells = 160;  // grid-converged with WENO (README.md "Grid")
   };
 
   namespace {

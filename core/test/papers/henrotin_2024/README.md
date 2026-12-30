@@ -83,7 +83,7 @@ where it can change a result by more than the measurement uncertainty. A
 | Value | Deck parameter | Source | Note |
 |---|---|---|---|
 | 0.30 m, 7.01 cm | `layer[1].length`, `bed.diameter` | Section 2.1 | 1.157 L |
-| 30 cells, WENO | `layer[1].cells`, `settings.advection_scheme` | - | 30 vs 50 cells: see "Grid" below |
+| 30 cells, `weno_scaled` | `layer[1].cells`, `settings.advection_scheme` | - | 30 vs 50 cells: see "Grid" below |
 | 1178.83 / 554.65 kg/m³ | `adsorbent[1].density` | Table 2, pellet density | |
 | 0.41 / 0.30 | `layer[1].bed_void_fraction` | Table 2, bed porosity | the authors' 1 − ρ_bulk/ρ_pellet |
 | 2.05 / 2.49 mm | `layer[1].particle_diameter` | Table 2 | derived: 6V/S of a cylinder of the mean diameter and length (1.61 × 4.50 mm; 2.07 × 4.20 mm) |
@@ -395,8 +395,8 @@ Table S1 isotherms, a macropore LDF (tortuosity 3), 8.6 W/(m² K) from the gas t
 the wall, no axial heat dispersion, 900 / 1070 J/(kg K), the LR bottom held at
 p_cn, the cn-evac pressure ramped to p_cn in min(30 s, t_cn), and no dead
 volume. They show why the vacuum system was calibrated. One factor at a time
-from that deck, run to CSS; the scripts are not committed. Purity / recovery in
-%, energy in kWh/t.
+from that deck, run to CSS with `weno` (the engine's default before 0.28); the scripts
+are not committed. Purity / recovery in %, energy in kWh/t.
 
 **MIL-160(Al) experiment 27** (pilot: 90.0 / 92.7 / 367.7):
 

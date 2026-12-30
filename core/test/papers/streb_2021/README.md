@@ -536,7 +536,7 @@ front converged on 20-40 cells, while the CH4 half-feed time needs 120-170
 upwind or 110-150 WENO cells to be within 0.5 % of its grid limit (the
 thermal front and the light component's dispersion keep first-order
 behaviour, so the schemes differ little here). All cases now run WENO, the
-engine's default, on 160 cells.
+engine's default then (`weno_scaled` since 0.28), on 160 cells.
 
 Before: upwind, 60 cells; after: WENO, 160 cells (bold: changed bound). The
 CH4 fronts come 0.6-2.7 % later and the CO2 fronts move by less than 0.2 %; the

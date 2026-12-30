@@ -273,7 +273,7 @@ namespace adsim {
       auto& ads   = t.GetAdsorbent(ads_id);
 
       layer.domain_.length     = kL;
-      layer.domain_.n_cells    = 80;  // grid-converged with the default WENO scheme (README.md "Grid")
+      layer.domain_.n_cells    = 80;  // grid-converged with WENO (README.md "Grid")
       layer.eb_                = kEb;
       layer.particle_diameter_ = 2.0 * kRp;
       std::get<CylinderBed>(data.bed.shape_).diameter = 2.0 * kRin;

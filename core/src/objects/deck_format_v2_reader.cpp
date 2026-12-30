@@ -47,9 +47,27 @@
 
 namespace adsim {
 
+  namespace {
+
+    // 2 -> 3: the default advection scheme changed from WENO to WENOScaled. A
+    // format 2 document that leaves the scheme out was a WENO run: say so. (A
+    // `settings` that is not an object is the reader's error.)
+    void KeepWenoOfFormat2(CEREAL_RAPIDJSON_NAMESPACE::Document& doc, DeckLoadReport& report) {
+      namespace rj = CEREAL_RAPIDJSON_NAMESPACE;
+      auto& alloc = doc.GetAllocator();
+      if (!doc.HasMember("settings")) doc.AddMember("settings", rj::Value(rj::kObjectType), alloc);
+      rj::Value& settings = doc["settings"];
+      if (!settings.IsObject() || settings.HasMember("advection_scheme")) return;
+      settings.AddMember("advection_scheme", "weno", alloc);
+      report.notes.push_back("Set settings.advection_scheme to weno, the default of deck format 2, which the file "
+                             "leaves out.");
+    }
+
+  }  // namespace
+
   const std::vector<DeckMigration>& DeckMigrations() {
-    // kDeckMigrations[i] upgrades format i + 2 to i + 3. Version 2 is current.
-    static const std::vector<DeckMigration> chain = {};
+    // chain[i] upgrades format i + 2 to i + 3.
+    static const std::vector<DeckMigration> chain = {KeepWenoOfFormat2};
     return chain;
   }
 

@@ -266,7 +266,7 @@ def solver_settings(sim: sk.Simulation) -> None:
     s.max_conv_fails = 200
     s.max_err_test_fails = 40
     s.max_num_steps = 100000
-    s.advection_scheme = "weno"
+    s.advection_scheme = "weno_scaled"
     s.max_cycles_to_keep = 1
     s.max_log_points_per_step = 200
     sim.energy_balance.energy_balance_mode = "non_isothermal"
