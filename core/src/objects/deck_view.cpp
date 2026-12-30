@@ -593,19 +593,27 @@ namespace adsim {
       }
 
       // The connection of a stream (claims "endpoint[N].connection."): its
-      // pair id, the partner endpoint and the replay options of a set-flow
-      // stream; null when the stream is not connected.
-      Value StreamConnection(const IBoundaryStream& st, const std::string& ep) {
+      // pair id, the partner endpoint, which end of a set-flow pair sets the
+      // flow, and the replay options of a set-flow stream; null when the stream
+      // is not connected. `direction` is the direction of the stream's boundary.
+      Value StreamConnection(IBoundaryStream& st, BoundaryDirection direction, const std::string& ep) {
         const Connection& c = st.connection_;
         if (!c.IsConnected()) return Value();
         Value v(rapidjson::kObjectType);
         SetInt(v, "pair", static_cast<long long>(c.GetID()), a_);
         long long partner = 0;
+        ConnectedFlowRole role = ConnectedFlowRole::NONE;
         for (auto& h : d_.cycle.Endpoints()) {
           const Connection* o = h.stream ? &h.stream->connection_ : (h.pressure ? &h.pressure->connection_ : nullptr);
-          if (o && o != &c && o->IsConnected() && o->GetID() == c.GetID()) partner = static_cast<long long>(h.id);
+          if (!o || o == &c || !o->IsConnected() || o->GetID() != c.GetID()) continue;
+          partner = static_cast<long long>(h.id);
+          role = h.stream ? FlowRoleInConnection({st.GetType(), direction, st.endpoint_id_},
+                                                 {h.stream->GetType(), h.boundary->direction_, h.id})
+                          : ConnectedFlowRole::NONE;
         }
         SetInt(v, "partner_endpoint", partner, a_);
+        if (role == ConnectedFlowRole::NONE) SetNull(v, "flow_role", a_);
+        else Set(v, "flow_role", role == ConnectedFlowRole::SETS ? "sets" : "replays", a_);
         Set(v, "values", Values(ep + ".connection."), a_);
         return v;
       }
@@ -699,7 +707,7 @@ namespace adsim {
             Set(s, "power", std::move(power), a_);
             Set(s, "pump", std::move(pump), a_);
             Set(s, "buffer_tank", Tank(st->buffer_tank_, ep), a_);
-            Set(s, "connection", StreamConnection(*st, ep), a_);
+            Set(s, "connection", StreamConnection(*st, bc->direction_, ep), a_);
             Set(s, "values", Values(ep + "."), a_);
             streams.PushBack(s, a_);
           }
@@ -1214,10 +1222,11 @@ namespace adsim {
       }
     },
     "StreamConnection": {
-      "type": "object", "additionalProperties": false, "required": ["pair", "partner_endpoint", "values"],
+      "type": "object", "additionalProperties": false, "required": ["pair", "partner_endpoint", "flow_role", "values"],
       "properties": {
         "pair": {"type": "integer", "description": "the connection's pair id"},
         "partner_endpoint": {"type": "integer", "description": "endpoint id of the other end (0: none found)"},
+        "flow_role": {"type": ["string", "null"], "enum": ["sets", "replays", null], "description": "two connected set-flow streams: 'sets' for the stream that runs at its own flow, 'replays' for the stream that replays it (its own flow is the first-cycle assumption); null when the partner is a valve stream, a pump stream or a pressure boundary, or this stream is not a set-flow stream"},
         "values": {"$ref": "#/definitions/ValueList"}
       }
     },
