@@ -130,8 +130,8 @@ TEST(HumidDacTvsaHoldup, ReachesCssWithTheWaterBalanceClosed) {
 TEST(HumidDacTvsaHoldup, FilmAndHoldupTogetherCloseTheWaterBalance) {
   Simulation sim = Simulation::FromFile(Deck().string());
   sim.SetParameter("condensation.wall_film.enabled[Water]", 1);
-  // WENO: with a wall film on this coarse grid, WENOScaled (the default) and
-  // Upwind do not settle to CSS (issue #576).
+  // WENO (the deck's scheme): with condensed water, WENOScaled (the default)
+  // can fail to settle to CSS (issue #576).
   sim.Data().settings.advection_scheme_ = AdvectionScheme::WENO;
   std::string error;
   ASSERT_TRUE(sim.Check(error)) << error;

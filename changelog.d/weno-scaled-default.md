@@ -8,9 +8,10 @@
   with 10 cells. Set `settings.advection_scheme` to `weno` to get the earlier
   results. A deck that stores a scheme keeps it.
 - The bundled example decks, and the example scripts that build them, run
-  `weno_scaled`, except `Illustrative_Humid_DAC_TVSA_Wall_Film`. With a wall
-  film on a coarse grid, `weno_scaled` (like Upwind) does not reach cyclic
-  steady state, so this deck stays on `weno` (#576).
+  `weno_scaled`, except `Illustrative_Humid_DAC_TVSA_Holdup` and
+  `Illustrative_Humid_DAC_TVSA_Wall_Film`. With condensed water (hold-up or
+  wall film), `weno_scaled` can fail to reach cyclic steady state, so these two
+  decks stay on `weno` (#576). Select `weno` for such decks.
 - Deck file format version 3: the layout of version 2 with the new default. A
   version 2 file that leaves `settings.advection_scheme` out loads as `weno`,
   as before, with a note in the load report. Earlier engines refuse a version 3
