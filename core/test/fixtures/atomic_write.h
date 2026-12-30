@@ -185,11 +185,17 @@ namespace adsim::test {
   // Saves an example deck (examples/decks/) atomically: a concurrent reader
   // never sees a partly written file, and failures throw. The deck is saved in
   // the form that a load gives (a deck built in code lacks what a load adds,
-  // such as the per-component KPI entries) and with the named sources and sinks
-  // of the file. The result is the same on every run.
+  // such as the per-component KPI entries and the mode of each heat of
+  // adsorption) and with the named sources and sinks of the file. The result is
+  // the same on every run.
   inline void SaveDeckAtomically(const UserData& data, const std::filesystem::path& file_name) {
     UserData deck;
     LoadDeck(deck, SaveDeck(const_cast<UserData&>(data)), nullptr);  // at most gives missing ids
+    for (auto& [id, ads] : deck.adsorbent_directory.GetAll()) {
+      auto& source = deck.adsorbent_directory.Get(id).adsorption_source_;
+      for (const auto& [c, heat] : source.heat_of_adsorption_)
+        source.heat_of_adsorption_mode_.try_emplace(c, HeatOfAdsorptionMode::Constant);
+    }
     KeepLinesOfFile(deck, file_name);
     const std::string text = SaveDeck(deck);
     WriteFileAtomically(file_name, [&text](std::ostream& out) { out << text; });
