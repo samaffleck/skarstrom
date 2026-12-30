@@ -287,6 +287,14 @@ void SetPumpSetpoint(UserData& data, size_t endpoint, const std::string& profile
 // has run, the inlet uses its own values. `source` 0 removes the tank. An
 // endpoint with a connection cannot also have a buffer tank.
 void SetBufferTank(UserData& data, size_t endpoint, size_t source);
+// A named line outside the beds ("source": feeds inlets, "sink": takes
+// outlets; boundary_conditions/line.h). Returns its ID; its values are set
+// through the registry: line[ID].pressure, .temperature, .y[C] (0 at first).
+size_t AddLine(UserData& data, const std::string& kind, const std::string& name);
+// Take an endpoint's outside pressure, temperature and composition from a line
+// (0: its own values again). An endpoint with a connection or a buffer tank
+// cannot also have a line.
+void SetLine(UserData& data, size_t endpoint, size_t line);
 // The pump of a flow stream or pressure boundary ("none" removes it).
 void SetPump(UserData& data, size_t endpoint, const std::string& kind, const std::string& energy,
              const std::string& efficiency);

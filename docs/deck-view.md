@@ -35,6 +35,7 @@ The root of the view has these fields:
 | `bed` | The bed and its wall. |
 | `cycle` | `step_time_mode` and the `cycle.*` values. |
 | `steps` | Each step: `id`, `index`, `name`, `time_mode`, the `bottom` and `top` ends (with their streams, profiles, pumps and buffer tanks), `energy_sources`, `heating_medium` and `values`. |
+| `lines` | The [lines](boundary-conditions.md#lines-named-sources-and-sinks) (named sources and sinks) of the cycle: `id`, `name`, `kind` (`source` or `sink`), `endpoints` (the ids of its endpoints) and `values` (`line[ID].*`). A stream or a pressure end gives its line as `line` (`null`: none). A pressure end also gives its `name`. *New in 0.29.* |
 | `connections` | The connections between endpoints. |
 | `kpis` | The KPI configuration. The entry of each component also lists its `kpi[C].tracked` value. |
 | `reaction_kpi` | The reaction KPI configuration: `key_reactant`, `products`, `basis` and the `kpi.reaction.*` values. |

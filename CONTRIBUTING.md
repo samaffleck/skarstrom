@@ -59,9 +59,9 @@ it with Emscripten; `bash scripts/test_install_consumer.sh` checks
   (`core/test/validation/`) or a published reference (`core/test/papers/`),
   not one recorded from the current output.
 - A new parameter goes to the parameter registry only: every save writes deck
-  file format version 2, keyed on the registry. Do not add fields to the cereal
+  file format, keyed on the registry. Do not add fields to the cereal
   `serialize` / `load` functions, which read version 1 decks only. A change of
-  the version 2 layout bumps `kDeckFormatVersion` and adds a migration
+  the layout bumps `kDeckFormatVersion` and adds a migration
   (`docs/deck-file-format.md`).
 - The test suite re-saves the example decks (`examples/decks/`), some
   adsorbent files and the cycle templates, so that the committed files are

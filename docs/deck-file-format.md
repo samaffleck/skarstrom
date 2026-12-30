@@ -8,7 +8,11 @@
     Every save writes version 3. It has the layout of version 2. Only the default of a left-out
     `settings.advection_scheme` differs: `weno_scaled` in version 3, `weno` in version 2.
 
-On this page, *version 2* is also the name of the layout that versions 2 and 3 share, as in
+!!! note "Changed in 0.29"
+    Every save writes version 4. It adds the [lines of the cycle](#lines-version-4) and the name of
+    a pressure boundary to the layout of version 3.
+
+On this page, *version 2* is also the name of the layout that versions 2 to 4 share, as in
 `adsim::SaveDeckV2` and `adsim::ReadDeckFileV2`.
 
 A deck file is the JSON text of one simulation: components, adsorbents, the column and its layers,
@@ -17,7 +21,8 @@ cost, emission, lifetime and sensitivity sections.
 
 | Version | Written by | Read by |
 |---|---|---|
-| 3 | every save of 0.28 and later (below) | 0.28 and later |
+| 4 | every save of 0.29 and later (below) | 0.29 and later |
+| 3 | every save of 0.28 | 0.28 and later |
 | 2 | every save of 0.25 to 0.27 | 0.24 and later (from 0.28 through a [migration](#format-versions-and-migrations)) |
 | 1 | engines before 0.25 | every engine (import only from 0.25) |
 
@@ -27,11 +32,11 @@ cost, emission, lifetime and sensitivity sections.
     `adsim::SaveDeck` (`adsim/objects/deck_io.h`). `adsim::SaveDeckV2` is its former name and stays
     as an alias.
 
-Every save writes the current version, 3 (`adsim::SaveDeck`):
+Every save writes the current version, 4 (`adsim::SaveDeck`):
 
 | Entry point | Writes |
 |---|---|
-| `adsim::SaveDeck(data)` | the version 3 text |
+| `adsim::SaveDeck(data)` | the version 4 text |
 | `adsim::SaveToString(data, out)` | the same text into `out` |
 | `adsim::SaveToJson(data, path)` | the same text to a file; throws `std::runtime_error` when the file cannot be written |
 | `Simulation::SaveText()`, `Simulation::ToJson()` | the same text |
@@ -47,12 +52,12 @@ Every save writes the current version, 3 (`adsim::SaveDeck`):
   deck only. The run's results (KPIs, logs, endpoint cycle summaries) stay in the `Simulation` and
   are not saved. (A version 1 save after a run wrote the run's copy of the deck, with its endpoint
   summaries, resolved step times and the run's fix-ups.)
-- **A load and a save give the file back** for a version 3 file in the engine's own layout. A version
-  2 file comes back as version 3. A file
+- **A load and a save give the file back** for a version 4 file in the engine's own layout. A file
+  of version 2 or 3 comes back as version 4. A file
   that a person wrote can come back in another form: keys in the writer's order, plain numbers in
   their shortest form, values that the load added (`ApplyDeckFixUps`, below).
 - An older engine cannot read a file of a newer version: an engine before 0.24 refuses version 2, and
-  an engine before 0.28 refuses version 3.
+  an engine before 0.28 refuses version 3, and an engine before 0.29 refuses version 4.
 
 ## Version 1: the cereal archive (import only)
 
@@ -63,33 +68,34 @@ file and `simulation` for a string save.
 
 - **Import only.** `LoadDeck` reads it (below). No engine API writes it.
 - **Import window.** The version 1 reader stays for at least 12 months after 0.25, the first release
-  that saves version 2. Open a version 1 deck and save it to convert it.
+  that does not write it. Open a version 1 deck and save it to convert it.
 - **Class versions.** The `cereal_class_version` of each class and the migrations in its `load` /
   `serialize` function keep every version 1 deck loading. They are frozen: a new parameter goes to
-  the parameter registry and the version 2 layout only, not to a `serialize` function (see
+  the parameter registry and the version 2 and later layout only, not to a `serialize` function (see
   [Using the C++ Library](cpp-library.md#deck-files-and-versioning)).
 - The bundled example decks (`examples/decks/`) and the cycle templates (`data/cycles/`) are
   version 1 files until a later release converts them. They load as any other version 1 deck.
   `Ferreira2015_O2_VPSA_run31.json`, `Schell2013_20bar_40s.json` and `Yanez2020_H2_PSA_8bar.json`
-  are version 3 files.
+  are version 4 files.
 
-## Version 2: keyed on the parameter registry
+## Version 2 and later: keyed on the parameter registry
 
 !!! note "New in 0.23"
     `adsim::SaveDeckV2`, `adsim::WriteDeckFileV2` and `adsim::DeckFileSchema`
-    (`adsim/objects/deck_io.h`, `adsim/objects/deck_format_v2.h`). From 0.25 every save writes
-    version 2.
+    (`adsim/objects/deck_io.h`, `adsim/objects/deck_format_v2.h`). The names in the code that end
+    in `V2` are for this layout, not for one version of it.
 
-Version 2 is a plain JSON document whose keys are the names of the
+The versions 2 to 4 have the same layout. Version 4 adds [lines](#lines-version-4). The deck is a plain JSON document whose keys are the names of the
 [parameter registry](parameterisation.md), the same paths `sim.parameters()`, `sim["..."]` and the
-CLI's `--set` use. Its JSON Schema (draft 4) is `docs/schema/deck-v3.json` in the repository,
+CLI's `--set` use. Its JSON Schema (draft 4) is `docs/schema/deck-v4.json` in the repository,
 published with the documentation at
-[`schema/deck-v3.json`](schema/deck-v3.json); `adsim::DeckFileSchema()` emits it. The schema of
-version 2 files stays at [`schema/deck-v2.json`](schema/deck-v2.json) and does not change.
+[`schema/deck-v4.json`](schema/deck-v4.json); `adsim::DeckFileSchema()` emits it. The schemas of
+versions 2 and 3 stay at [`schema/deck-v2.json`](schema/deck-v2.json) and
+[`schema/deck-v3.json`](schema/deck-v3.json) and do not change.
 
 ### Rules
 
-- The root has `"format": "skarstrom-deck"` and `"format_version": 3`, and names the schema in
+- The root has `"format": "skarstrom-deck"` and `"format_version": 4`, and names the schema in
   `$schema` so an editor can validate and complete a hand-written deck.
 - Every registry entry is written once. Its family chooses the section and the rest of its path the
   key inside it:
@@ -101,6 +107,7 @@ version 2 files stays at [`schema/deck-v2.json`](schema/deck-v2.json) and does n
     | `adsorbent[1].isotherm[CarbonDioxide].b1` | `adsorbents[i].isotherm.CarbonDioxide.b1` |
     | `step[2].time` | `cycle.steps[i].time` |
     | `endpoint[5].y[Nitrogen]` | `.y.Nitrogen` of the stream or pressure boundary whose `id` is 5 |
+    | `line[1].pressure` | `cycle.lines[i].pressure`, where `cycle.lines[i].id` is 1 |
     | `endpoint[5].pump.efficiency` | `.pump.efficiency_model.efficiency` of endpoint 5 |
     | `kpi[CarbonDioxide].tracked` | `kpi.components.CarbonDioxide.tracked` |
     | `variable[t_feed]` | `variables[i].value`, where `variables[i].name` is `t_feed` |
@@ -133,13 +140,13 @@ version 2 files stays at [`schema/deck-v2.json`](schema/deck-v2.json) and does n
 
 ### Example
 
-The start of `Perez2019_D1` as version 3:
+The start of `Perez2019_D1` as version 4:
 
 ```json
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v3.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v4.json",
   "format": "skarstrom-deck",
-  "format_version": 3,
+  "format_version": 4,
   "info": {"title": "Perez 2019 - Configuration D1", "...": "..."},
   "fluid": {
     "components": ["CarbonDioxide", "Nitrogen"],
@@ -210,6 +217,40 @@ On the example decks a version 2 file is about one seventh of the size of the ve
 
 ### What the schema cannot check
 
+### Lines (version 4)
+
+!!! note "New in 0.29"
+    `cycle.lines`, the `line` of a stream or a pressure boundary and the `name` of a pressure
+    boundary.
+
+A [line](boundary-conditions.md#lines-named-sources-and-sinks) is a named source or sink. The cycle
+holds the list, and an endpoint refers to a line by its id:
+
+```json
+"cycle": {
+  "lines": [
+    {"id": 1, "name": "Feed", "kind": "source", "pressure": "2 [bar]", "temperature": "298.15",
+     "y": {"CarbonDioxide": "0.15", "Nitrogen": "0.85"}}
+  ],
+  "steps": [
+    {"id": 1, "name": "Feed", "time": "100",
+     "bottom": {"kind": "flow", "direction": "inlet", "streams": [
+       {"id": 1, "name": "Feed valve", "kind": "valve", "line": 1,
+        "pressure": {"kind": "exponential", "factor": "100"}, "valve": {"cv": "1"}}]}}
+  ]
+}
+```
+
+- The file holds each value that a line gives one time, at the line. It does not hold them at the
+  endpoint: `y`, `temperature`, the pressure of a valve, the suction pressure of an inlet pump and
+  the discharge pressure of an outlet pump. The profile object of a ramp stays without its `end`.
+- An endpoint with a `line` and one of these values is an error.
+- A deck without lines has no `lines` key. Then the file is the version 3 file with a new
+  `$schema` and `format_version`.
+- The `name` of a pressure boundary is written only when it is set.
+
+### What the schema does not check
+
 The schema gives every key and every kind's parameters, but not the rules between values: that a
 component key is in `fluid.components`, that ids are unique and references exist, that a layer's
 mass fractions sum to one, or that a layer closure kind is allowed on the layer's kind. The reader
@@ -244,9 +285,9 @@ are not used: the text decides.
   `adsim::LoadFromJson` (a file), `adsim::LoadFromString` (it now also accepts the `value0` root),
   `adsim::LoadFromJsonText`, `Simulation::Load`, `Simulation::LoadJson` and `Simulation::FromJson`.
   In Python, `skarstrom.Simulation(path | text)`, `Simulation.from_json` and `Simulation.load`
-  therefore read version 2 with no new argument.
+  therefore read every version with no new argument.
 
-### How version 2 is read
+### How version 2 and later are read
 
 The reader is the writer run backwards. The layout table of the writer is the only map between the
 registry paths and the document.
@@ -257,7 +298,7 @@ registry paths and the document.
    user variables, adsorbents with their isotherm, rate model, reaction and degradation kinds, the
    bed shape, the wall material and boundary, layers with their kind, composition and closure kinds,
    steps with their bed ends, streams, profiles and pumps, the heating-medium ramp, energy sources,
-   connections, buffer tanks, KPI endpoints, the cost units, the sensitivity study and the datasets.
+   connections, buffer tanks, lines, KPI endpoints, the cost units, the sensitivity study and the datasets.
    Every id in the file is kept. The id counters become the largest id of each kind.
 3. Set the choices, counts and switches through the parameter registry. These can change which
    other entries the registry lists, so this step repeats until nothing changes.
@@ -288,7 +329,7 @@ ignored: a misspelt key would otherwise drop a value without a message.
 
 ### Errors
 
-A version 2 document that does not read throws `adsim::DeckLoadError` (a `std::invalid_argument`,
+A document of version 2 or later that does not read throws `adsim::DeckLoadError` (a `std::invalid_argument`,
 a `ValueError` in Python). `DeckLoadError::Pointer()` is the JSON pointer (RFC 6901) of the value
 at fault, and the message starts with `deck file <pointer>:`.
 
@@ -299,6 +340,7 @@ at fault, and the message starts with `deck file <pointer>:`.
 | Unknown kind | `deck file /layers/0/dispersion/kind: unknown dispersion kind 'bogus'; one of: constant, ruthven` |
 | Unknown choice | `deck file /layers/0/momentum_model: unknown choice 'darcy' for layer[1].momentum_model; one of: kozeny_carman, ergun, blake_kozeny` |
 | Bad reference | `deck file /cycle/connections/0/endpoints/1: no endpoint with id 999` |
+| A value that the line gives | `deck file /cycle/steps/0/bottom/streams/0/temperature: the endpoint has a "line", which gives its temperature ...` |
 | Repeated id | `deck file /cycle/steps/1/id: a second step with id 1` |
 | Component not in `fluid.components` | `deck file /initial/y/Argon: 'Argon' is not a component of this deck (fluid.components)` |
 | Wrong JSON type | `deck file /layers/0/cells: expected an integer, found a string` |
@@ -311,12 +353,13 @@ at fault, and the message starts with `deck file <pointer>:`.
   Every change of the schema increases it, an additive change too.
 - Each increase adds one migration to `adsim::DeckMigrations()`
   (`adsim/objects/deck_format_v2.h`): entry i upgrades a parsed document of format i + 2 to i + 3
-  in place and adds a note to the report. Thus `kDeckFormatVersion` is
+  in place and, when a user can see the change, adds a note to the report. Thus `kDeckFormatVersion` is
   `2 + DeckMigrations().size()`. The migrations are:
 
     | From | To | Change of the document |
     |---|---|---|
     | 2 | 3 | *New in 0.28.* A left-out `settings.advection_scheme` becomes `weno`, the default of version 2, with a note in the report. A stored scheme does not change. |
+    | 3 | 4 | *New in 0.29.* None: version 4 adds optional keys only. |
 
 - `LoadDeck` applies the migrations in order, then reads the result with the reader of the current
   version. Only the current reader exists.
@@ -331,15 +374,15 @@ at fault, and the message starts with `deck file <pointer>:`.
 - Component renames (`Components::renamedComponents`) are not format changes. The version 1 path
   applies them to the text before cereal reads it (`MigrateRenamedComponents`).
 
-## Writing and reading version 2 from C++
+## Writing and reading a deck from C++
 
 ```cpp
 #include "adsim/objects/deck_io.h"
 
 adsim::UserData deck;
 adsim::DeckLoadReport report;
-adsim::LoadDeck(deck, text, &report);               // version 1, 2 or 3
-std::string v2 = adsim::SaveDeck(deck);             // the version 3 document (every save writes it)
+adsim::LoadDeck(deck, text, &report);               // version 1 to 4
+std::string v2 = adsim::SaveDeck(deck);             // the version 4 document (every save writes it)
 adsim::LoadDeck(deck, v2);                          // reads it back
 std::string schema = adsim::DeckFileSchema();       // its JSON Schema
 ```

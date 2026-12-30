@@ -335,6 +335,11 @@ namespace adsim {
     // valve or pump keeps its pressure/power-driven flow, evaluated at the
     // tank's temperature. Mutually exclusive with connection_.
     BufferTankSource buffer_tank_{};
+    // The line (named source or sink, boundary_conditions/line.h) that gives
+    // this endpoint its outside pressure, temperature and composition; 0 =
+    // none, the endpoint's own values. Mutually exclusive with connection_
+    // and buffer_tank_.
+    size_t line_id_ = 0;
 
     // Last step duration seen by Initialise. Buffer-tank inlets use this to
     // turn `total_moles` from the source into a constant molar flow rate.
@@ -380,6 +385,9 @@ namespace adsim {
 				ar(cereal::make_nvp("Endpoint_ID", endpoint_id_));
 			}
 			// version < 4: endpoint_id_ stays 0 and Cycle::EnsureIds assigns it on load.
+			// The line is in the deck file format only; a binary archive
+			// (UserData::Clone) carries it.
+			if constexpr (!cereal::traits::is_text_archive<Archive>::value) ar(cereal::make_nvp("Line_ID", line_id_));
 		}
 	};
 

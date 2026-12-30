@@ -180,6 +180,41 @@ class Editor:
         """Connect two endpoints under a fresh pair id."""
         self._do("connect", self._endpoint(a), self._endpoint(b))
 
+    # ---- lines (named sources and sinks) ---------------------------------------------------
+    def make_lines(self) -> int:
+        """Give the deck its lines: endpoints of one direction with the same outside pressure,
+        temperature and composition share one. An endpoint with a connection or a buffer tank
+        stays as it is. The results do not change. Returns how many lines were added. *New in 0.29.*"""
+        return int(self._do("make_lines"))
+
+    def set_endpoint_line(self, endpoint: Any, line: Any) -> None:
+        """Refer an endpoint to a line (``None``: to none). Unlike ``endpoint.set_line``, this
+        replaces a connection or a buffer tank. *New in 0.29.*"""
+        self._do("set_endpoint_line", self._endpoint(endpoint), 0 if line is None else self._line(line))
+
+    def rename_line(self, line: Any, name: str) -> None:
+        """Rename a line; the name of another line is refused. *New in 0.29.*"""
+        self._do("rename_line", self._line(line), name)
+
+    def remove_line(self, line: Any) -> None:
+        """Remove a line; its endpoints keep the values it gave them. *New in 0.29.*"""
+        self._do("remove_line", self._line(line))
+
+    def prune_lines(self) -> int:
+        """Drop the line references a run refuses (a missing line, a source on an outlet); returns
+        how many. *New in 0.29.*"""
+        return int(self._do("prune_lines"))
+
+    def _line(self, line: Any) -> int:
+        if isinstance(line, str):
+            line = self._sim.lines[line]
+        return int(getattr(line, "id", line))
+
+    def set_pressure_boundary_name(self, endpoint: Any, name: str) -> None:
+        """Name a pressure boundary (``""``: no name). A label only: results and references keep
+        the endpoint's ID and automatic name. *New in 0.29.*"""
+        self._do("set_pressure_boundary_name", self._endpoint(endpoint), name)
+
     # ---- kind switches ---------------------------------------------------------------------
     def set_isotherm_kind(self, adsorbent: Any, component: str, kind: str) -> None:
         """The isotherm of one component; shared parameters (same name and unit) are kept."""

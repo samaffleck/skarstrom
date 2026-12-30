@@ -58,7 +58,7 @@ namespace adsim {
   inline constexpr int kDeckFormatVersion2 = 2;
   inline constexpr const char* kDeckFormatName = "skarstrom-deck";
   // The schema of the current format (kDeckFormatVersion), named in `$schema`.
-  inline constexpr const char* kDeckFormatSchemaUrl = "https://samaffleck.github.io/skarstrom/schema/deck-v3.json";
+  inline constexpr const char* kDeckFormatSchemaUrl = "https://samaffleck.github.io/skarstrom/schema/deck-v4.json";
 
   // Where one registry entry is written in a version 2 document.
   struct DeckFilePlacement {
@@ -118,7 +118,9 @@ namespace adsim {
   // DeckMigrations()[i] upgrades format i + 2 to i + 3, so the current format
   // is 2 + DeckMigrations().size() (kDeckFormatVersion):
   //   2 -> 3: a left-out settings.advection_scheme becomes "weno", the default
-  //           of format 2 (format 3 defaults to "weno_scaled").
+  //           of format 2 (format 3 defaults to "weno_scaled");
+  //   3 -> 4: none; format 4 adds optional keys only (cycle.lines, an
+  //           endpoint's "line", the "name" of a pressure end).
   // Every change of the schema increases the version and adds a
   // migration, an additive one too (that migration does nothing), so a reader
   // can refuse every version above its own.
