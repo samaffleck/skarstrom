@@ -2618,28 +2618,28 @@
                                 "Cycle_Endpoint_Summary": {
                                     "cereal_class_version": 1,
                                     "Is_Valid": true,
-                                    "Total_Moles": 3.9420638176464828,
-                                    "Average_Temperature": 417.5425622571719,
+                                    "Total_Moles": 3.942063811086896,
+                                    "Average_Temperature": 417.5416243757145,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.004495551141482742
+                                            "value": 0.0044955488215690799
                                         },
                                         {
                                             "key": "Methane",
-                                            "value": 0.000005448800068467987
+                                            "value": 0.000005451132029046087
                                         },
                                         {
                                             "key": "Nitrogen",
-                                            "value": 0.7864442100084548
+                                            "value": 0.7864442099714158
                                         },
                                         {
                                             "key": "Oxygen",
-                                            "value": 0.2000656876829262
+                                            "value": 0.20006569230408736
                                         },
                                         {
                                             "key": "Water",
-                                            "value": 0.008989102367067858
+                                            "value": 0.008989097770898718
                                         }
                                     ],
                                     "Source_Cycle_Index": 59
@@ -2738,24 +2738,24 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 3.9420635969999888,
-                                                        "Average_Temperature": 293.1500000000007,
+                                                        "Total_Moles": 3.9420635970000075,
+                                                        "Average_Temperature": 293.1499999999998,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "CarbonDioxide",
-                                                                "value": 0.0000010000000000000004
+                                                                "value": 0.0000010000000000000013
                                                             },
                                                             {
                                                                 "key": "Methane",
-                                                                "value": 0.004499999999999998
+                                                                "value": 0.004500000000000002
                                                             },
                                                             {
                                                                 "key": "Nitrogen",
-                                                                "value": 0.7864442099999999
+                                                                "value": 0.7864442099999994
                                                             },
                                                             {
                                                                 "key": "Oxygen",
-                                                                "value": 0.2090547900000001
+                                                                "value": 0.20905479000000064
                                                             },
                                                             {
                                                                 "key": "Water",
@@ -2969,24 +2969,24 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": -3.9420635970000057,
-                                                        "Average_Temperature": 293.14999999999858,
+                                                        "Total_Moles": -3.94206359699999,
+                                                        "Average_Temperature": 293.1500000000005,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "CarbonDioxide",
-                                                                "value": 0.0000010000000000000053
+                                                                "value": 0.000001
                                                             },
                                                             {
                                                                 "key": "Methane",
-                                                                "value": 0.0045000000000000269
+                                                                "value": 0.004500000000000006
                                                             },
                                                             {
                                                                 "key": "Nitrogen",
-                                                                "value": 0.7864442100000004
+                                                                "value": 0.7864442100000001
                                                             },
                                                             {
                                                                 "key": "Oxygen",
-                                                                "value": 0.20905478999999944
+                                                                "value": 0.2090547899999999
                                                             },
                                                             {
                                                                 "key": "Water",
@@ -3206,28 +3206,28 @@
                                 },
                                 "Cycle_Endpoint_Summary": {
                                     "Is_Valid": true,
-                                    "Total_Moles": -3.9420638211069094,
-                                    "Average_Temperature": 417.5472791140847,
+                                    "Total_Moles": -3.942063831609003,
+                                    "Average_Temperature": 417.5457937769845,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.0044955480996516929
+                                            "value": 0.004495550072039016
                                         },
                                         {
                                             "key": "Methane",
-                                            "value": 0.000005451934787419082
+                                            "value": 0.0000054499988016562278
                                         },
                                         {
                                             "key": "Nitrogen",
-                                            "value": 0.7864442100452852
+                                            "value": 0.7864442100027095
                                         },
                                         {
                                             "key": "Oxygen",
-                                            "value": 0.2000656938019787
+                                            "value": 0.20006568991046776
                                         },
                                         {
                                             "key": "Water",
-                                            "value": 0.008989096118297022
+                                            "value": 0.008989100015982157
                                         }
                                     ],
                                     "Source_Cycle_Index": 59

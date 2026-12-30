@@ -1,0 +1,4 @@
+### Fixed — Taylor–Aris dispersion in square channels
+- A monolith with square channels now uses the Taylor–Aris coefficient of a square duct, κ = 119.382 in `D_ax = D_m + u_ch² D_h² / (κ D_m)`. Before, it used the coefficient of a circular tube, 192, which made the velocity term 38 % too small. The docs said that the difference was a few per cent. The constant is Aris's theory on the laminar profile of the square duct. `StructuredTransfer.TaylorArisCoefficientIsTaylorsAndArissResult` calculates it independently.
+- Results change only for a deck with a monolith layer that has `square` channels (the default shape) and `taylor_aris` dispersion. Circular channels (192) and laminates (840) do not change.
+- In the paper replications that use square channels (Fernández 2015, Ferru 2026), the compared results change by 0.06 % or less.

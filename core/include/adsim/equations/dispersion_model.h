@@ -226,9 +226,10 @@ namespace adsim {
 	// Taylor-Aris dispersion in laminar channels (structured layers), for each
 	// component:
 	//   D_ax,i = D_m,i + u_ch^2 D_h^2 / (kappa D_m,i),  u_ch = |u| / OFA,
-	// with kappa = 192 for a circular tube (Taylor 1953, Aris 1956; also used
-	// for square channels, an approximation) and 840 for parallel plates on
-	// D_h = 2 x gap (Aris 1956: 210 on the gap width). D_m,i is the
+	// with kappa = 192 for a circular tube (Taylor 1953, Aris 1956), 119.382
+	// for a square channel (Aris's theory on the square duct's laminar
+	// profile) and 840 for parallel plates on D_h = 2 x gap (Aris 1956: 210
+	// on the gap width). D_m,i is the
 	// component's mixture-averaged molecular diffusivity. A packed layer
 	// cannot use it (deck checks).
 	class DispersionModelTaylorAris : public IDispersionModel {
