@@ -28,6 +28,8 @@
 #include <cereal/external/rapidjson/writer.h>
 #include <gtest/gtest.h>
 
+#include "adsim/boundary_conditions/boundary_conditions.h"
+#include "adsim/boundary_conditions/boundary_stream.h"
 #include "adsim/equations/isotherm_kinds.h"
 #include "adsim/math/unit_parser.h"
 #include "adsim/objects/deck_builder.h"
@@ -442,6 +444,113 @@ TEST_F(DeckViewTest, StreamTypesAndEndKindsAreKindTags) {
       }
   }
   EXPECT_TRUE(seen.count("flow")) << "no example deck has a set-flow stream";
+}
+
+// The connection node of the stream with this endpoint id.
+const rapidjson::Value& ConnectionNode(const rapidjson::Document& view, size_t endpoint) {
+  static const rapidjson::Value kNone;
+  for (const auto& step : view["steps"].GetArray())
+    for (const char* end : {"bottom", "top"})
+      for (const auto& st : step[end]["streams"].GetArray())
+        if (st["endpoint"].GetUint64() == endpoint) return st["connection"];
+  return kNone;
+}
+
+// "sets", "replays", "null", or "missing" when the field is not there.
+std::string FlowRole(const rapidjson::Document& view, size_t endpoint) {
+  const auto& c = ConnectionNode(view, endpoint);
+  if (!c.IsObject() || !c.HasMember("flow_role")) return "missing";
+  return c["flow_role"].IsNull() ? "null" : c["flow_role"].GetString();
+}
+
+// The view says which stream of a set-flow pair sets the flow, and agrees with
+// the solver's SetsConnectedFlow once the checks before a run have copied the
+// directions to the streams. The view itself needs no check and no run: it is
+// taken right after the build, a load and an edit of a direction.
+TEST_F(DeckViewTest, ConnectionsSayWhichSetFlowStreamSetsTheFlow) {
+  struct Case { const char* first; const char* second; const char* first_role; const char* second_role; };
+  // The first stream has the lower endpoint id.
+  const Case cases[] = {{"outlet", "inlet", "sets", "replays"},
+                        {"inlet", "outlet", "replays", "sets"},
+                        {"outlet", "outlet", "sets", "replays"},
+                        {"inlet", "inlet", "sets", "replays"}};
+  const auto file = fs::temp_directory_path() / "skarstrom_deck_view_flow_role.json";
+  for (const Case& c : cases) {
+    SCOPED_TRACE(std::string(c.first) + " / " + c.second);
+    UserData data;
+    size_t ids[2];
+    const char* directions[2] = {c.first, c.second};
+    for (int i = 0; i < 2; ++i) {
+      const size_t step = build::AddStep(data, "Step " + std::to_string(i));
+      build::SetFlowBoundary(data, step, "top", directions[i]);
+      ids[i] = build::AddStream(data, step, "top", "Stream " + std::to_string(i), "molar_flow", "constant");
+    }
+    ASSERT_LT(ids[0], ids[1]);
+    build::Connect(data, ids[0], ids[1]);
+
+    auto expect_roles = [&](UserData& d, const char* first, const char* second, const char* when) {
+      SCOPED_TRACE(when);
+      rapidjson::Document view;
+      Parse(view, DeckView(d));
+      EXPECT_EQ(Validate(view), "");
+      EXPECT_EQ(FlowRole(view, ids[0]), first);
+      EXPECT_EQ(FlowRole(view, ids[1]), second);
+      // The solver's answer, with the directions as the checks before a run set them.
+      for (auto& h : d.cycle.Endpoints()) {
+        std::string error;
+        h.boundary->PerformChecks(error, d.fluid);
+      }
+      for (auto& h : d.cycle.Endpoints()) {
+        const auto* s = dynamic_cast<BoundaryStream*>(h.stream);
+        ASSERT_NE(s, nullptr);
+        EXPECT_EQ(s->SetsConnectedFlow(), FlowRole(view, h.id) == "sets") << "endpoint " << h.id;
+      }
+    };
+    expect_roles(data, c.first_role, c.second_role, "built");
+
+    SaveToJson(data, file.string());
+    UserData loaded;
+    LoadFromJson(loaded, file.string());
+    expect_roles(loaded, c.first_role, c.second_role, "loaded");
+
+    // Turn the first stream's boundary round, with no check before the view.
+    for (auto& h : loaded.cycle.Endpoints())
+      if (h.id == ids[0])
+        h.boundary->direction_ = h.boundary->direction_ == BoundaryDirection::INLET ? BoundaryDirection::OUTLET
+                                                                                    : BoundaryDirection::INLET;
+    const bool first_is_outlet = std::string(c.first) == "inlet";
+    const bool second_is_outlet = std::string(c.second) == "outlet";
+    const bool first_sets = first_is_outlet || !second_is_outlet;
+    expect_roles(loaded, first_sets ? "sets" : "replays", first_sets ? "replays" : "sets", "direction edited");
+  }
+  fs::remove(file);
+}
+
+// With any other partner a pressure sets the flow: no role on either end.
+TEST_F(DeckViewTest, AConnectionWithAPressureDrivenEndHasNoFlowRole) {
+  for (const std::string& partner : {std::string("valve"), std::string("pump"), std::string("pressure")}) {
+    SCOPED_TRACE(partner);
+    UserData data;
+    const size_t donor = build::AddStep(data, "Donor");
+    build::SetFlowBoundary(data, donor, "top", "outlet");
+    const size_t draw = build::AddStream(data, donor, "top", "Draw", "molar_flow", "constant");
+    const size_t receiver = build::AddStep(data, "Receiver");
+    size_t other = 0;
+    if (partner == "pressure") {
+      other = build::SetPressureBoundary(data, receiver, "top", "inlet", "constant");
+    } else {
+      build::SetFlowBoundary(data, receiver, "top", "inlet");
+      other = partner == "valve" ? build::AddValveStream(data, receiver, "top", "In", "constant")
+                                 : build::AddPumpStream(data, receiver, "top", "In", "constant", "isothermal", "constant");
+    }
+    build::Connect(data, draw, other);
+    rapidjson::Document view;
+    Parse(view, DeckView(data));
+    EXPECT_EQ(Validate(view), "");
+    EXPECT_EQ(ConnectionNode(view, draw)["partner_endpoint"].GetUint64(), other);
+    EXPECT_EQ(FlowRole(view, draw), "null");
+    if (partner != "pressure") EXPECT_EQ(FlowRole(view, other), "null");
+  }
 }
 
 // ---- manifests ------------------------------------------------------------------

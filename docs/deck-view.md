@@ -123,6 +123,19 @@ Change the lists as a whole. In Python, save a study into the deck with `sensiti
 
 `view_version` changes when the shape of the view changes incompatibly. Version 2 changed the `type` of a stream to its tag in the `stream` kind list (`flow`, `valve`, `pump`), the tag that `set_stream_kind` takes. Version 1 said `stream` for a set-flow stream.
 
+### Stream connections
+
+The `connection` of a stream is `null` when the stream is not connected. Otherwise it has these fields:
+
+| Field | Meaning |
+|---|---|
+| `pair` | The pair id of the connection |
+| `partner_endpoint` | The endpoint id of the other end (0 when none is found) |
+| `flow_role` | For [two connected set-flow streams](connecting-beds.md#two-set-flow-streams): `sets` for the stream that uses its own flow in each cycle, `replays` for the stream that replays it. The own flow of a stream that replays is only the first-cycle assumption. `null` when one end or the two ends are not set-flow streams (a valve stream, a pump stream or a pressure boundary). *New in 0.28* |
+| `values` | The registry values under `endpoint[N].connection.` |
+
+The view calculates `flow_role` from the deck with the rule that the solver uses (`FlowRoleInConnection`, `adsim/boundary_conditions/boundary_stream.h`). Thus it is correct immediately after a load or an edit, and a run is not necessary.
+
 ### Layers
 
 Each layer has these fields:
