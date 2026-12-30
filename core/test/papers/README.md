@@ -97,11 +97,17 @@ axis ranges and units, number of points. Their provenance is recorded per file
 in `core/data/<paper>/README.md`. **Measured data supplied with the paper (SI
 tables, data repositories) replace digitised points wherever they exist.**
 
-This differs from the rule for the [adsorbent library](../../../data/adsorbents/)
-(`AGENTS.md`): library parameters and `reference_values.csv` hold only numbers
-printed in the paper, never values read off a plot. Paper-validation curves may
-be digitised from figures when no measured data exist, and their README must
-say that they are digitised, from which figure, and how.
+Paper-validation curves may be digitised from figures when no measured data
+exist, and their README must say that they are digitised, from which figure,
+and how. The same holds for scalars in `reference_values.csv` and for
+isotherm points in the [adsorbent library](../../../data/adsorbents/)
+(`AGENTS.md`): a printed number is used where the paper prints one; otherwise
+the value may be digitised with a tool calibrated on the axis ticks (never
+read by eye). In `reference_values.csv` the `source` then names the figure and
+ends `(digitised)`, and the `note` gives the tool, the axis calibration and the
+read uncertainty. The test fixture fails a digitised value without a figure or
+a note. Library parameters (isotherm fits, heats, densities) stay numbers the
+source prints.
 
 ### 5. Metrics
 

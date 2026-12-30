@@ -128,6 +128,7 @@
           "type": "string",
           "enum": [
             "measured",
+            "digitised",
             "regenerated_from_fit"
           ]
         },
@@ -243,6 +244,7 @@
           "type": "string",
           "enum": [
             "measured_tabulated",
+            "measured_digitised",
             "measured_fit",
             "refit",
             "secondary",

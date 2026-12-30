@@ -1,8 +1,8 @@
 {
   "deck": "Ferreira2015_O2_VPSA_run31.json",
-  "load_save_is_file": false,
-  "fnv1a64": "ce07ddbd97684fa0",
-  "bytes": 22335,
+  "load_save_is_file": true,
+  "fnv1a64": "080b7ee8fc700f4d",
+  "bytes": 22342,
   "run_writes": [],
   "run_writes_numbers": []
 }

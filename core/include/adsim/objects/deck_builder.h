@@ -275,6 +275,11 @@ void SetTemperatureProfile(UserData& data, size_t endpoint, const std::string& p
 // `energy` and `efficiency` as SetPump. Returns its endpoint ID.
 size_t AddPumpStream(UserData& data, size_t step, const std::string& location, const std::string& name,
                      const std::string& power, const std::string& energy, const std::string& efficiency);
+// The pressure setpoint of a pump stream: "none" switches it off (and keeps
+// its profile), a ProfileKinds kind switches it on with that profile (a
+// constant, or a ramp from the bed-end pressure). The values are set through
+// the registry: endpoint[N].pressure..., endpoint[N].proportional_band.
+void SetPumpSetpoint(UserData& data, size_t endpoint, const std::string& profile);
 // Feed an inlet (a stream or a pressure boundary) from a buffer tank: it
 // draws a percentage (endpoint[N].buffer_tank.percentage, 100 % by default)
 // of the moles endpoint `source` produced in its step's last run, spread over

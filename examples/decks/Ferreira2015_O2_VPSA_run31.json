@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v2.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v3.json",
   "format": "skarstrom-deck",
-  "format_version": 2,
+  "format_version": 3,
   "info": {
     "title": "Ferreira 2015 - O2 VPSA, run 31",
     "description": "Two-bed vacuum pressure swing adsorption on AgLiLSX that makes 99 % oxygen from dry air in one stage: Ferreira et al., Ind. Eng. Chem. Res. 54 (2015) 9591-9604, doi:10.1021/acs.iecr.5b02151; values from D. Ferreira, PhD thesis, Universidade do Porto (2016), Chapters III and IV.",
@@ -730,7 +730,7 @@
     "max_err_test_fails": 40,
     "max_num_steps": 100000,
     "max_iters_per_step": 50000,
-    "advection_scheme": "weno",
+    "advection_scheme": "weno_scaled",
     "valve_bed_pressure": "face",
     "max_cycles_to_keep": 1,
     "max_log_points_per_step": 200,

@@ -16,7 +16,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 
 ## Summary
 
-157 cases from 22 publications; 650 asserted comparisons (0 outside their recorded tolerance) and 174 informational ones. Summary generated on 2026-12-29.
+166 cases from 23 publications; 692 asserted comparisons (0 outside their recorded tolerance) and 183 informational ones. Summary generated on 2026-12-30.
 
 | Publication | Cases | Against | Comparisons | Median error | Worst error |
 |---|---|---|---|---|---|
@@ -38,10 +38,11 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 | [Fernández et al. (2015)](#fernandez-2015) | 7 | experiment, reference | 14 | 0.568 % (NRMSE)<br/>64.1 K (RMSE)<br/>3 (count) | 15 % (NRMSE)<br/>148 K (RMSE)<br/>3 (count) |
 | [Stampi-Bombelli et al. (2020)](#stampi-bombelli-2020) | 2 | reference | 5 | 1.57 % (rel. error)<br/>0.0341 (abs. error)<br/>6.35 degC (abs. error) | 1.57 % (rel. error)<br/>0.2 (abs. error)<br/>6.35 degC (abs. error) |
 | [Ferru et al. (2026)](#ferru-2026) | 4 | reference | 15 | 1.52 pp (abs. error)<br/>5.91 degC (abs. error)<br/>32.9 % (rel. error) | 3.6 pp (abs. error)<br/>6.04 degC (abs. error)<br/>1010 % (rel. error) |
+| [Henrotin et al. (2024)](#henrotin-2024) | 9 | reference | 42 | 4.97 pp (abs. error)<br/>1.41 % (rel. error)<br/>1.93 K (RMSE)<br/>0.0188 mmol/g (abs. error)<br/>2.78 % (NRMSE) | 8.88 pp (abs. error)<br/>18.4 % (rel. error)<br/>7.03 K (RMSE)<br/>0.0275 mmol/g (abs. error)<br/>6.63 % (NRMSE) |
 | [Luberti & Wright (2026)](#luberti-2026) | 28 | reference | 112 | 0.78 pp (abs. error)<br/>22.2 % (rel. error) | 26.2 pp (abs. error)<br/>35.4 % (rel. error) |
 | [Schell et al. (2013)](#schell-2013) | 7 | experiment, paper model | 53 | 2.7 K (RMSE)<br/>0.0866 bar (abs. error)<br/>1.41 pp (abs. error) | 6.03 K (RMSE)<br/>1.48 bar (abs. error)<br/>6.28 pp (abs. error) |
 | [Yáñez et al. (2020)](#yanez-2020) | 15 | experiment, paper model | 46 | 9.83 % (rel. error)<br/>4.39 % (NRMSE)<br/>0.364 K (RMSE)<br/>1.35 pp (abs. error) | 32.8 % (rel. error)<br/>22.4 % (NRMSE)<br/>0.555 K (RMSE)<br/>12.1 pp (abs. error) |
-| [Ferreira et al. (2015)](#ferreira-2015) | 11 | experiment, paper model | 33 | 5.65 % (rel. error)<br/>0.139 pp (abs. error)<br/>0.0439 bar (RMSE) | 8.7 % (rel. error)<br/>0.898 pp (abs. error)<br/>0.0439 bar (RMSE) |
+| [Ferreira et al. (2015)](#ferreira-2015) | 11 | experiment, paper model | 33 | 5.76 % (rel. error)<br/>0.119 pp (abs. error)<br/>0.0438 bar (RMSE) | 8.67 % (rel. error)<br/>0.896 pp (abs. error)<br/>0.0438 bar (RMSE) |
 
 ## Arora & Hasan (2021) {#arora-hasan-2021}
 
@@ -1219,6 +1220,116 @@ N. Ferru, N. Antunes Morgado, A. Bardow, M. Mazzotti, Leveraging the phase chang
 
 Input decks, assumptions and known discrepancies: [`core/test/papers/ferru_2026/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ferru_2026/README.md).
 
+## Henrotin et al. (2024) {#henrotin-2024}
+
+A. Henrotin, N. Heymans, M.E. Duprez, G. Mouchaham, C. Serre, D. Wong, R. Robinson, D. Mulrooney, J. Casaban, G. De Weireld, Lab-scale pilot for CO2 capture vacuum pressure swing adsorption: MIL-160(Al) vs zeolite 13X, Carbon Capture Science & Technology 12 (2024) 100224. [doi:10.1016/j.ccst.2024.100224](https://doi.org/10.1016/j.ccst.2024.100224)
+
+*System:* CO2/N2 (15/85) on zeolite 13X and MIL-160(Al) pellets in a 3-column pilot: breakthrough at 1.4 bar and the 3-bed 6-step dual-reflux VPSA (2 bar / 0.1 bar), five runs of Table 4. *Compared against:* measured pilot purity and recovery (Table 4; all 70 runs of SI Tables S2, S3 in the example script), measured breakthrough loadings (Section 3.1), the CO2 isotherm on 13X (Fig. 4), the breakthrough curves (Fig. 5) and one cycle of two runs (Figs. S4, S5), digitised; the authors' IAST numbers (Table 3) code to code; the energy is Eq. 6 on measured flows.
+
+**Findings.**
+
+- The engine's IAST over the authors' fits reproduces their selectivities and breakthrough loadings to 0.3 %; the MIL-160(Al) working capacity of Table 3 is 3.5 % above the engine for every definition tried.
+- The bed values that the paper does not give (gas-to-wall coefficient, axial heat dispersion, heat capacity, CO2 rate) are fitted to the two breakthroughs of Fig. 5. The CO2 isotherm on 13X is our refit to Figs. 4 and 5, because the paper's fit loses too much loading above 40 C. The fitted fronts are 1 % (13X) and 10 % (MIL-160(Al)) late, the loadings are inside the measurement uncertainty (2.64 against 2.61 +/- 0.24 mmol/g, 1.43 against 1.41 +/- 0.27) and the peak temperatures agree to 3 C and 1 C. The 13X heat front reaches the 25 cm thermocouple about 35 s late.
+- The effective pump speed (3.57 m3/h), a dead volume at each end (0.38 and 0.95 L) and one CO2 rate coefficient for each adsorbent are fitted to the measured purity and recovery of 16 training runs. On the 54 held-out runs the RMSE is 4.1 points in purity and 5.4 in recovery (4.4 without one suspect run); the 13X runs are biased high by 3 to 4 points.
+- The cycle purity and recovery are within 9 points of the pilot in all five Table 4 runs; the recovery of the MIL-160(Al) runs with the highest recovery is 5 to 9 points low. The energy is within 19 % of the paper's Eq. 6 estimate.
+- One constant CO2 rate coefficient does not describe MIL-160(Al): the breakthrough needs 0.047 1/s and the cycles 0.0198 1/s. The cause is not known.
+
+| Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
+|---|---|---|---|---|---|---|---|
+| 13X_Exp23 | CO2 purity | reference | 83.35 % | 79.7 % | 3.65 pp abs. error | 5 pp | Table 4 and SI Table S2, experiment 23 |
+| 13X_Exp23 | CO2 recovery | reference | 86.42 % | 85 % | 1.42 pp abs. error | 2.75 pp | Table 4 and SI Table S2, experiment 23 |
+| 13X_Exp23 | specific energy | reference | 280 kWh/t | 341 kWh/t | 17.9 % rel. error | 21.5 % | Table 4 and SI Table S2, experiment 23 |
+| 13X_Exp23 | productivity | reference | 1.759 t/(m3 day) | 1.88 t/(m3 day) | 6.46 % rel. error | info | Table 4 and SI Table S2, experiment 23 |
+| 13X_Exp23 | column pressure in evacuation and light reflux | reference | curve | digitised data | 0.0788 bar RMSE | 0.1 bar | SI Fig. S4, digitised |
+| 13X_Exp23 | thermocouple T at 5 cm over the cycle | reference | curve | digitised data | 3.81 K RMSE | 5 K | SI Fig. S4, digitised |
+| 13X_Exp23 | thermocouple T at 25 cm over the cycle | reference | curve | digitised data | 3.58 K RMSE | 4.5 K | SI Fig. S4, digitised |
+| 13X_Exp3 | CO2 purity | reference | 91.58 % | 94.5 % | 2.92 pp abs. error | 4.25 pp | Table 4 and SI Table S2, experiment 3 |
+| 13X_Exp3 | CO2 recovery | reference | 57.95 % | 64.5 % | 6.55 pp abs. error | 8 pp | Table 4 and SI Table S2, experiment 3 |
+| 13X_Exp3 | specific energy | reference | 568.3 kWh/t | 528.5 kWh/t | 7.54 % rel. error | 11 % | Table 4 and SI Table S2, experiment 3 |
+| 13X_Exp3 | productivity | reference | 1.179 t/(m3 day) | 1.43 t/(m3 day) | 17.5 % rel. error | info | Table 4 and SI Table S2, experiment 3 |
+| Breakthrough_13X | CO2 loading (Eq. 7) | reference | 2.637 mmol/g | 2.61 mmol/g | 0.0275 mmol/g abs. error | 0.06 mmol/g | Section 3.1, Eq. 7 |
+| Breakthrough_13X | breakthrough time | reference | 589.2 s | 560 s | 5.21 % rel. error | info | Section 3.1 |
+| Breakthrough_13X | peak temperature | reference | 94.39 C | 91.6 C | 2.79 C abs. error | info | Section 3.1 |
+| Breakthrough_13X | outlet y_CO2 | reference | curve | digitised data | 2.78 % NRMSE | 4.5 % | Fig. 5 (a, c), digitised |
+| Breakthrough_13X | CO2 front time (y_CO2 = 7.5 %) | reference | 646.5 s | 637.5 s | 1.41 % rel. error | 3 % | Fig. 5 (a, c), digitised |
+| Breakthrough_13X | thermocouple T at 5 cm | reference | curve | digitised data | 3.46 K RMSE | 4.5 K | Fig. 5 (a, c), digitised |
+| Breakthrough_13X | thermocouple T at 25 cm | reference | curve | digitised data | 5.89 K RMSE | 7 K | Fig. 5 (a, c), digitised |
+| Breakthrough_MIL160 | CO2 loading (Eq. 7) | reference | 1.429 mmol/g | 1.41 mmol/g | 0.0188 mmol/g abs. error | 0.06 mmol/g | Section 3.1, Eq. 7 |
+| Breakthrough_MIL160 | breakthrough time | reference | 143.1 s | 130 s | 10.1 % rel. error | info | Section 3.1 |
+| Breakthrough_MIL160 | peak temperature | reference | 43.25 C | 43.7 C | 0.446 C abs. error | info | Section 3.1 |
+| Breakthrough_MIL160 | outlet y_CO2 | reference | curve | digitised data | 6.63 % NRMSE | 8.5 % | Fig. 5 (b, d), digitised |
+| Breakthrough_MIL160 | CO2 front time (y_CO2 = 7.5 %) | reference | 191.7 s | 173.8 s | 10.3 % rel. error | 12.5 % | Fig. 5 (b, d), digitised |
+| Breakthrough_MIL160 | thermocouple T at 5 cm | reference | curve | digitised data | 1.93 K RMSE | 2.75 K | Fig. 5 (b, d), digitised |
+| Breakthrough_MIL160 | thermocouple T at 25 cm | reference | curve | digitised data | 1.31 K RMSE | 2 K | Fig. 5 (b, d), digitised |
+| Isotherms_13X | CO2 isotherm at 20 °C (our refit) | reference | curve | digitised data | 0.0276 mmol/g RMSE | 0.04 mmol/g | Fig. 4, digitised |
+| Isotherms_13X | CO2 isotherm at 30 °C (our refit) | reference | curve | digitised data | 0.129 mmol/g RMSE | 0.15 mmol/g | Fig. 4, digitised |
+| Isotherms_13X | CO2 isotherm at 40 °C (our refit) | reference | curve | digitised data | 0.113 mmol/g RMSE | 0.135 mmol/g | Fig. 4, digitised |
+| Isotherms_13X | IAST CO2 loading at the breakthrough conditions | reference | 2.795 mmol/g | 2.79 mmol/g | 0.162 % rel. error | 0.3 % | Section 3.1 |
+| Isotherms_13X | competitive working capacity 0.1-2 bar | reference | 1.799 mmol/g | 1.8 mmol/g | 0.0812 % rel. error | 0.2 % | Table 3 |
+| Isotherms_13X | IAST selectivity at 0.1 bar | reference | 853.6 | 852.5 | 0.121 % rel. error | 0.3 % | Table 3 |
+| Isotherms_13X | IAST selectivity at 2 bar | reference | 873.9 | 871 | 0.331 % rel. error | 0.5 % | Table 3 |
+| Isotherms_MIL160 | IAST CO2 loading at the breakthrough conditions | reference | 1.41 mmol/g | 1.41 mmol/g | 0.00285 % rel. error | 0.2 % | Section 3.1 |
+| Isotherms_MIL160 | competitive working capacity 0.1-2 bar | reference | 1.9 mmol/g | 1.97 mmol/g | 3.54 % rel. error | 4 % | Table 3 |
+| Isotherms_MIL160 | IAST selectivity at 0.1 bar | reference | 41.79 | 41.9 | 0.264 % rel. error | 0.4 % | Table 3 |
+| Isotherms_MIL160 | IAST selectivity at 2 bar | reference | 45.08 | 45.23 | 0.321 % rel. error | 0.5 % | Table 3 |
+| MIL160_Exp27 | CO2 purity | reference | 82.42 % | 90 % | 7.58 pp abs. error | 9 pp | Table 4 and SI Table S3, experiment 27 |
+| MIL160_Exp27 | CO2 recovery | reference | 87.73 % | 92.7 % | 4.97 pp abs. error | 6.25 pp | Table 4 and SI Table S3, experiment 27 |
+| MIL160_Exp27 | specific energy | reference | 322.3 kWh/t | 367.7 kWh/t | 12.4 % rel. error | 15.5 % | Table 4, experiment 27 |
+| MIL160_Exp27 | productivity | reference | 1.785 t/(m3 day) | 2.11 t/(m3 day) | 15.4 % rel. error | info | Table 4 and SI Table S3, experiment 27 |
+| MIL160_Exp27 | column pressure in evacuation and light reflux | reference | curve | digitised data | 0.0863 bar RMSE | 0.105 bar | SI Fig. S5, digitised |
+| MIL160_Exp27 | thermocouple T at 5 cm over the cycle | reference | curve | digitised data | 7.03 K RMSE | 8.25 K | SI Fig. S5, digitised |
+| MIL160_Exp27 | thermocouple T at 25 cm over the cycle | reference | curve | digitised data | 5.35 K RMSE | 6.5 K | SI Fig. S5, digitised |
+| MIL160_Exp3 | CO2 purity | reference | 90.36 % | 96 % | 5.64 pp abs. error | 7 pp | Table 4 and SI Table S3, experiment 3 |
+| MIL160_Exp3 | CO2 recovery | reference | 81.67 % | 88.7 % | 7.03 pp abs. error | 8.5 pp | Table 4 and SI Table S3, experiment 3 |
+| MIL160_Exp3 | specific energy | reference | 369.8 kWh/t | 312.3 kWh/t | 18.4 % rel. error | 22 % | Table 4 and SI Table S3, experiment 3 |
+| MIL160_Exp3 | productivity | reference | 1.662 t/(m3 day) | 2 t/(m3 day) | 16.9 % rel. error | info | Table 4 and SI Table S3, experiment 3 |
+| MIL160_Exp36 | CO2 purity | reference | 72.02 % | 75.3 % | 3.28 pp abs. error | 4.5 pp | Table 4 and SI Table S3, experiment 36 |
+| MIL160_Exp36 | CO2 recovery | reference | 86.42 % | 95.3 % | 8.88 pp abs. error | 10.2 pp | Table 4 and SI Table S3, experiment 36 |
+| MIL160_Exp36 | specific energy | reference | 309.7 kWh/t | 327 kWh/t | 5.28 % rel. error | 8.5 % | Table 4 and SI Table S3, experiment 36 |
+| MIL160_Exp36 | productivity | reference | 1.759 t/(m3 day) | 2.06 t/(m3 day) | 14.6 % rel. error | info | Table 4 and SI Table S3, experiment 36 |
+
+??? note "Notes on these comparisons"
+
+    - measured, +/- 1.9 %
+    - measured, +/- 2.8 %
+    - Eq. 6 evaluated on the measured flows; simulated: the deck's compressors and vacuum pumps (Eq. 6 form, gamma = 1.4)
+    - Eq. 5, per adsorbent volume (V_ads not stated); simulated: per column volume (1.157 L); the paper's V_ads is not stated
+    - the simulated pressure at the bottom of the bed; RMSE over 71 digitised points
+    - RMSE over 413 digitised points
+    - RMSE over 278 digitised points
+    - measured, +/- 2.1 %
+    - Eq. 6 evaluated on the measured flows (adiabatic, efficiency 0.85 compression, 0.75 vacuum pump); simulated: the deck's compressors and vacuum pumps (Eq. 6 form, gamma = 1.4)
+    - measured: 2.61 +/- 0.24 mmol/g, from the outlet CO2 until it reaches the feed 15 %; integrated until the outlet reaches 99 % of the feed CO2
+    - measured, 'around 560 s'; the paper does not define the level: Fig. 5 shows it is the first rise of the outlet CO2 (the suite compares at 5 % of the feed); simulated: outlet y_CO2 at 5 % of the feed; the paper does not define its level
+    - measured, the thermocouple at about 2/3 of the column (the position is not stated exactly); simulated: the larger peak at 5 and 25 cm; the paper's thermocouple position is not stated
+    - RMSE over 109 digitised points; normalised by 0.15 -
+    - first time the curve reaches 0.075 (reference time interpolated from the digitised points)
+    - RMSE over 196 digitised points
+    - RMSE over 277 digitised points
+    - measured: 1.41 +/- 0.27 mmol/g; integrated until the outlet reaches 99 % of the feed CO2
+    - measured; the first rise of the outlet CO2 in Fig. 5 (the suite compares at 5 % of the feed); simulated: outlet y_CO2 at 5 % of the feed; the paper does not define its level
+    - measured; the thermocouple position is not stated; simulated: the larger peak at 5 and 25 cm; the paper's thermocouple position is not stated
+    - RMSE over 102 digitised points; normalised by 0.154 -
+    - RMSE over 117 digitised points
+    - RMSE over 127 digitised points
+    - RMSE over 8 digitised points
+    - RMSE over 9 digitised points
+    - RMSE over 10 digitised points
+    - IAST over the SI Table S1 fits, 15/85 CO2/N2 at 28.4 C and 1.39 bar (the authors' calculation)
+    - IAST, 15/85 CO2/N2 at 20 C, CO2 loading at 2 bar minus at 0.1 bar
+    - 15/85 CO2/N2 at 20 C
+    - IAST over the SI Table S1 fits, 15.4/84.6 CO2/N2 at 25.1 C and 1.38 bar (the authors' calculation)
+    - measured, +/- 1.8 %
+    - Eq. 6 evaluated on the measured flows; SI Table S3 prints 367.6; simulated: the deck's compressors and vacuum pumps (Eq. 6 form, gamma = 1.4)
+    - the simulated pressure at the bottom of the bed; RMSE over 70 digitised points
+    - RMSE over 377 digitised points
+    - RMSE over 260 digitised points
+    - measured, +/- 2.6 %
+    - measured, +/- 2.0 %
+    - measured, +/- 3.4 %
+
+Input decks, assumptions and known discrepancies: [`core/test/papers/henrotin_2024/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/henrotin_2024/README.md).
+
 ## Luberti & Wright (2026) {#luberti-2026}
 
 M. Luberti, A. Wright, Purification of krypton from an air separation unit krypton-xenon concentrate by pressure swing adsorption, Adsorption 33 (2027) 3. [doi:10.1007/s10450-026-00728-6](https://doi.org/10.1007/s10450-026-00728-6)
@@ -1586,39 +1697,39 @@ D. Ferreira, P. Bárcia, R. D. Whitley, A. Mendes, Single-Stage Vacuum Pressure 
 
 | Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
 |---|---|---|---|---|---|---|---|
-| Breakthrough_Ar | Argon breakthrough time vs experiment | experiment | 157.4 s | 167 s | 5.77 % rel. error | 6.5 % | Section 3.3.2 |
+| Breakthrough_Ar | Argon breakthrough time vs experiment | experiment | 157.4 s | 167 s | 5.76 % rel. error | 6.5 % | Section 3.3.2 |
 | Breakthrough_N2 | Nitrogen breakthrough time vs experiment | experiment | 444.5 s | 468 s | 5.02 % rel. error | 5.5 % | Section 3.3.2 |
-| Breakthrough_O2 | Oxygen breakthrough time vs experiment | experiment | 143.7 s | 155 s | 7.31 % rel. error | 8 % | Section 3.3.2 |
-| Breakthrough_air | Argon breakthrough time vs experiment | experiment | 300.1 s | 323 s | 7.09 % rel. error | 8 % | Section 3.3.2, Fig. 3.12 |
-| Breakthrough_air | Nitrogen breakthrough time vs experiment | experiment | 525.9 s | 510 s | 3.12 % rel. error | 3.5 % | Section 3.3.2, Fig. 3.12 |
-| Breakthrough_air | Oxygen breakthrough time vs experiment | experiment | 287.6 s | 315 s | 8.7 % rel. error | 9.5 % | Section 3.3.2, Fig. 3.12 |
-| Breakthrough_air_O2_bed | Argon breakthrough time vs experiment | experiment | 281 s | 266 s | 5.65 % rel. error | 6.5 % | Section 3.3.2, Fig. 3.14 |
-| Breakthrough_air_O2_bed | Nitrogen breakthrough time vs experiment | experiment | 536.7 s | 526 s | 2.04 % rel. error | 2.5 % | Section 3.3.2, Fig. 3.14 |
-| Run10 | O2 purity vs experiment | experiment | 98.9 % | 99.02 % | 0.119 pp abs. error | 0.15 pp | Table 4.5, run 10 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
-| Run10 | O2 recovery vs experiment | experiment | 6.533 % | 7.42 % | 0.887 pp abs. error | 0.94 pp | Table 4.5, run 10 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
-| Run10 | O2 purity vs paper model | paper model | 98.9 % | 99.04 % | 0.139 pp abs. error | 0.17 pp | Table 4.5, run 10 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
-| Run10 | O2 recovery vs paper model | paper model | 6.533 % | 7.32 % | 0.787 pp abs. error | 0.84 pp | Table 4.5, run 10 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
-| Run24 | O2 purity vs experiment | experiment | 99.04 % | 99.03 % | 0.00665 pp abs. error | 0.04 pp | Table 4.5, run 24 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar) |
-| Run24 | O2 recovery vs experiment | experiment | 6.857 % | 7.69 % | 0.833 pp abs. error | 0.88 pp | Table 4.5, run 24 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar) |
-| Run24 | O2 purity vs paper model | paper model | 99.04 % | 99.04 % | 0.00335 pp abs. error | 0.03 pp | Table 4.5, run 24 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar) |
-| Run24 | O2 recovery vs paper model | paper model | 6.857 % | 7.71 % | 0.853 pp abs. error | 0.9 pp | Table 4.5, run 24 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar) |
-| Run25 | O2 purity vs experiment | experiment | 98.85 % | 98.83 % | 0.0214 pp abs. error | 0.05 pp | Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar) |
-| Run25 | O2 recovery vs experiment | experiment | 8.732 % | 9.63 % | 0.898 pp abs. error | 0.95 pp | Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar) |
-| Run25 | O2 purity vs paper model | paper model | 98.85 % | 98.86 % | 0.00861 pp abs. error | 0.04 pp | Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar) |
-| Run25 | O2 recovery vs paper model | paper model | 8.732 % | 9.51 % | 0.778 pp abs. error | 0.83 pp | Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar) |
-| Run3 | O2 purity vs experiment | experiment | 98.88 % | 98.98 % | 0.103 pp abs. error | 0.13 pp | Table 4.5, run 3 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
-| Run3 | O2 recovery vs experiment | experiment | 6.5 % | 7.33 % | 0.83 pp abs. error | 0.88 pp | Table 4.5, run 3 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
-| Run3 | O2 purity vs paper model | paper model | 98.88 % | 98.88 % | 0.00279 pp abs. error | 0.03 pp | Table 4.5, run 3 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
-| Run3 | O2 recovery vs paper model | paper model | 6.5 % | 7.31 % | 0.81 pp abs. error | 0.85 pp | Table 4.5, run 3 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
-| Run30 | O2 purity vs experiment | experiment | 99.15 % | 99.1 % | 0.0521 pp abs. error | 0.08 pp | Table 4.5, run 30 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar) |
-| Run30 | O2 recovery vs experiment | experiment | 5.844 % | 6.61 % | 0.766 pp abs. error | 0.82 pp | Table 4.5, run 30 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar) |
-| Run30 | O2 purity vs paper model | paper model | 99.15 % | 99.14 % | 0.0121 pp abs. error | 0.04 pp | Table 4.5, run 30 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar) |
-| Run30 | O2 recovery vs paper model | paper model | 5.844 % | 6.64 % | 0.796 pp abs. error | 0.85 pp | Table 4.5, run 30 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar) |
-| Run31 | O2 purity vs experiment | experiment | 99.09 % | 99.12 % | 0.0297 pp abs. error | 0.05 pp | Table 4.7, run 31 (t_PR 5 s, t_AD 6 s, t_B 1.2 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
-| Run31 | O2 recovery vs experiment | experiment | 5.539 % | 6.35 % | 0.811 pp abs. error | 0.85 pp | Table 4.7, run 31 (t_PR 5 s, t_AD 6 s, t_B 1.2 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
-| Run31 | O2 purity vs paper model | paper model | 99.09 % | 99.07 % | 0.0203 pp abs. error | 0.05 pp | Table 4.7, run 31 (t_PR 5 s, t_AD 6 s, t_B 1.2 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
-| Run31 | O2 recovery vs paper model | paper model | 5.539 % | 6.25 % | 0.711 pp abs. error | 0.75 pp | Table 4.7, run 31 (t_PR 5 s, t_AD 6 s, t_B 1.2 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
-| Run31 | column pressure over the cycle vs experiment | experiment | curve | digitised data | 0.0439 bar RMSE | 0.05 bar | Fig. 4.4 (digitised symbols) |
+| Breakthrough_O2 | Oxygen breakthrough time vs experiment | experiment | 143.7 s | 155 s | 7.3 % rel. error | 8 % | Section 3.3.2 |
+| Breakthrough_air | Argon breakthrough time vs experiment | experiment | 300.2 s | 323 s | 7.04 % rel. error | 8 % | Section 3.3.2, Fig. 3.12 |
+| Breakthrough_air | Nitrogen breakthrough time vs experiment | experiment | 526 s | 510 s | 3.13 % rel. error | 3.5 % | Section 3.3.2, Fig. 3.12 |
+| Breakthrough_air | Oxygen breakthrough time vs experiment | experiment | 287.7 s | 315 s | 8.67 % rel. error | 9.5 % | Section 3.3.2, Fig. 3.12 |
+| Breakthrough_air_O2_bed | Argon breakthrough time vs experiment | experiment | 281.4 s | 266 s | 5.78 % rel. error | 6.5 % | Section 3.3.2, Fig. 3.14 |
+| Breakthrough_air_O2_bed | Nitrogen breakthrough time vs experiment | experiment | 536.8 s | 526 s | 2.05 % rel. error | 2.5 % | Section 3.3.2, Fig. 3.14 |
+| Run10 | O2 purity vs experiment | experiment | 98.95 % | 99.02 % | 0.0668 pp abs. error | 0.15 pp | Table 4.5, run 10 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
+| Run10 | O2 recovery vs experiment | experiment | 6.534 % | 7.42 % | 0.886 pp abs. error | 0.94 pp | Table 4.5, run 10 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
+| Run10 | O2 purity vs paper model | paper model | 98.95 % | 99.04 % | 0.0868 pp abs. error | 0.17 pp | Table 4.5, run 10 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
+| Run10 | O2 recovery vs paper model | paper model | 6.534 % | 7.32 % | 0.786 pp abs. error | 0.84 pp | Table 4.5, run 10 (t_PR 10 s, t_AD 6 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
+| Run24 | O2 purity vs experiment | experiment | 99.1 % | 99.03 % | 0.0654 pp abs. error | 0.07 pp | Table 4.5, run 24 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar) |
+| Run24 | O2 recovery vs experiment | experiment | 6.859 % | 7.69 % | 0.831 pp abs. error | 0.88 pp | Table 4.5, run 24 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar) |
+| Run24 | O2 purity vs paper model | paper model | 99.1 % | 99.04 % | 0.0554 pp abs. error | 0.06 pp | Table 4.5, run 24 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar) |
+| Run24 | O2 recovery vs paper model | paper model | 6.859 % | 7.71 % | 0.851 pp abs. error | 0.9 pp | Table 4.5, run 24 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar) |
+| Run25 | O2 purity vs experiment | experiment | 98.9 % | 98.83 % | 0.0694 pp abs. error | 0.08 pp | Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar) |
+| Run25 | O2 recovery vs experiment | experiment | 8.734 % | 9.63 % | 0.896 pp abs. error | 0.95 pp | Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar) |
+| Run25 | O2 purity vs paper model | paper model | 98.9 % | 98.86 % | 0.0394 pp abs. error | 0.04 pp | Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar) |
+| Run25 | O2 recovery vs paper model | paper model | 8.734 % | 9.51 % | 0.776 pp abs. error | 0.83 pp | Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar) |
+| Run3 | O2 purity vs experiment | experiment | 98.93 % | 98.98 % | 0.0507 pp abs. error | 0.13 pp | Table 4.5, run 3 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
+| Run3 | O2 recovery vs experiment | experiment | 6.502 % | 7.33 % | 0.828 pp abs. error | 0.88 pp | Table 4.5, run 3 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
+| Run3 | O2 purity vs paper model | paper model | 98.93 % | 98.88 % | 0.0493 pp abs. error | 0.06 pp | Table 4.5, run 3 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
+| Run3 | O2 recovery vs paper model | paper model | 6.502 % | 7.31 % | 0.808 pp abs. error | 0.85 pp | Table 4.5, run 3 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
+| Run30 | O2 purity vs experiment | experiment | 99.22 % | 99.1 % | 0.119 pp abs. error | 0.13 pp | Table 4.5, run 30 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar) |
+| Run30 | O2 recovery vs experiment | experiment | 5.847 % | 6.61 % | 0.763 pp abs. error | 0.82 pp | Table 4.5, run 30 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar) |
+| Run30 | O2 purity vs paper model | paper model | 99.22 % | 99.14 % | 0.0787 pp abs. error | 0.09 pp | Table 4.5, run 30 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar) |
+| Run30 | O2 recovery vs paper model | paper model | 5.847 % | 6.64 % | 0.793 pp abs. error | 0.85 pp | Table 4.5, run 30 (t_PR 4 s, t_AD 6 s, t_B 1.5 s, F_PG 0.4 LSTP/min, P_H 1.4 bar) |
+| Run31 | O2 purity vs experiment | experiment | 99.16 % | 99.12 % | 0.0394 pp abs. error | 0.05 pp | Table 4.7, run 31 (t_PR 5 s, t_AD 6 s, t_B 1.2 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
+| Run31 | O2 recovery vs experiment | experiment | 5.541 % | 6.35 % | 0.809 pp abs. error | 0.85 pp | Table 4.7, run 31 (t_PR 5 s, t_AD 6 s, t_B 1.2 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
+| Run31 | O2 purity vs paper model | paper model | 99.16 % | 99.07 % | 0.0894 pp abs. error | 0.1 pp | Table 4.7, run 31 (t_PR 5 s, t_AD 6 s, t_B 1.2 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
+| Run31 | O2 recovery vs paper model | paper model | 5.541 % | 6.25 % | 0.709 pp abs. error | 0.75 pp | Table 4.7, run 31 (t_PR 5 s, t_AD 6 s, t_B 1.2 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
+| Run31 | column pressure over the cycle vs experiment | experiment | curve | digitised data | 0.0438 bar RMSE | 0.05 bar | Fig. 4.4 (digitised symbols) |
 
 ??? note "Notes on these comparisons"
 

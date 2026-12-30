@@ -52,7 +52,8 @@ Time at half of the feed mole fraction [s].
 All 28 measured runs, 60 cells. The model has **no fitted value**: the thesis did not
 simulate the PSA (it has only regression models), so there is no author's model to
 compare with. "Variant" is the slow-backfill hypothesis below, 30 cells. The measured
-impurity 100 ppm is the detection limit.
+impurity 100 ppm is the detection limit. The table was made with `weno`, the engine's
+default before 0.28.
 
 | Run | P_h [bar] | t_ad [s] | P/F | H₂ recovery: engine | measured | variant | H₂ purity: engine | measured | N₂ + Ar [ppm]: engine | measured |
 |---|---|---|---|---|---|---|---|---|---|---|

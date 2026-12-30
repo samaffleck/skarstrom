@@ -16,8 +16,9 @@ and enforces the COMPLETENESS rule: for a sourced entry every required field
 particle size, example decks) is either sourced/derived or carries a ref
 beginning "Not stated in source (checked: ...)"; a field that could not be
 checked against the source must be listed in the entry's `unverified_fields`.
-Nothing may be silently missing. Tabulated source data (`source_points`, per
-isotherm) are validated and summarised.
+Nothing may be silently missing. Source data (`source_points`, per isotherm:
+tabulated, or digitised from a figure of measured data) are validated and
+summarised.
 
 It then GENERATES three files (never edit them by hand): docs/adsorbent-library.md,
 data/adsorbents/library.merged.json (the validated catalogue with every entry's
@@ -119,13 +120,16 @@ STATUSES = ["sourced", "legacy"]
 SCHEMA_VERSION = 3
 # Per-isotherm data quality, best first. measured_tabulated: measured by the
 # cited authors, and the entry holds their tabulated data (source_points);
-# measured_fit: measured by the cited authors, fit only; refit: the cited paper
+# measured_digitised: measured by the cited authors, who give the data only as
+# a figure, and the entry holds points digitised from it (source_points of kind
+# digitised); measured_fit: measured by the cited authors, fit only; refit: the cited paper
 # fitted data measured by others; secondary: the cited paper copied the
 # parameters from another paper; not_checked: the source has not yet been read
 # for this (needs a data_quality_note); unknown: legacy entries only.
-DATA_QUALITY = ["measured_tabulated", "measured_fit", "refit", "secondary", "not_checked", "unknown"]
+DATA_QUALITY = ["measured_tabulated", "measured_digitised", "measured_fit", "refit", "secondary", "not_checked", "unknown"]
 DATA_QUALITY_LABELS = {
     "measured_tabulated": "measured, data tabulated",
+    "measured_digitised": "measured, data digitised from a figure",
     "measured_fit": "measured, fit only",
     "refit": "fitted to other authors' data",
     "secondary": "copied from an earlier paper",
@@ -140,7 +144,12 @@ UNVERIFIABLE_FIELDS = ["T_range_K", "P_range_Pa", "heat_of_adsorption", "particl
 P_UNITS = {"Pa": 1, "kPa": 1e3, "MPa": 1e6, "bar": 1e5}
 Q_UNITS = {"mol/kg": 1, "mmol/g": 1}
 T_UNITS = {"K": 0, "C": 273.15}
-POINT_KINDS = ["measured", "regenerated_from_fit"]
+# measured: tabulated by the source (tables, SI files, datasets); digitised:
+# read off a figure of measured data with a digitising tool (the note says
+# which figure, the tool and the axis calibration); regenerated_from_fit:
+# computed from the source's own fit.
+POINT_KINDS = ["measured", "digitised", "regenerated_from_fit"]
+POINT_DATA_QUALITY = {"measured": "measured_tabulated", "digitised": "measured_digitised"}
 POINT_QUANTITIES = ["absolute", "as_measured", "excess"]
 # Catalogue property key -> (label, unit, blob field it must equal or None).
 PROPERTIES = {
@@ -381,8 +390,9 @@ def load_library(catalog=None):
             if dq == "not_checked" and not im.get("data_quality_note"):
                 err(k, f"isotherm {comp}: data_quality 'not_checked' needs a data_quality_note saying what is left to check")
             sp_kind = (im.get("source_points") or {}).get("kind")
-            if (dq == "measured_tabulated") != (sp_kind == "measured"):
-                err(k, f"isotherm {comp}: data_quality 'measured_tabulated' goes with, and only with, measured source_points")
+            for pk, pdq in POINT_DATA_QUALITY.items():
+                if (dq == pdq) != (sp_kind == pk):
+                    err(k, f"isotherm {comp}: data_quality '{pdq}' goes with, and only with, {pk} source_points")
             for rk, nk in (("T_range_K", "T_range_not_stated"), ("P_range_Pa", "P_range_not_stated")):
                 r = im.get(rk)
                 if r is None:
@@ -417,6 +427,11 @@ def load_library(catalog=None):
                     err(k, f"{where} needs a note (measured vs regenerated, what the data are)")
                 if sp.get("kind") == "regenerated_from_fit" and not re.search(r"regenerat", sp.get("note") or "", re.I):
                     err(k, f"{where}: regenerated points must say so in the note")
+                if sp.get("kind") == "digitised":
+                    if not re.search(r"digitis", sp.get("note") or "", re.I):
+                        err(k, f"{where}: digitised points must say so in the note (figure, tool, axis calibration)")
+                    if not re.search(r"\bFig", sp.get("ref") or ""):
+                        err(k, f"{where}: digitised points need a ref that names the figure (Fig. ...)")
                 n = len(sp["p"]) if isinstance(sp.get("p"), list) else -1
                 arrays_ok = n > 0 and all(isinstance(sp.get(a), list) and len(sp[a]) == n and all(is_num(x) for x in sp[a])
                                           for a in ("T", "p", "q"))
@@ -680,6 +695,7 @@ def render_docs(entries) -> str:
     out("Each isotherm also records the **quality of its data**, best first:")
     out("")
     out("- **measured, data tabulated** — measured by the cited authors, and their tabulated data are stored with the entry;")
+    out("- **measured, data digitised from a figure** — measured by the cited authors, who give the data only as a figure; points digitised from that figure are stored with the entry;")
     out("- **measured, fit only** — measured by the cited authors, who publish the fit but no table of the data;")
     out("- **fitted to other authors' data** — the cited paper fitted data measured by another group (cited there);")
     out("- **copied from an earlier paper** — the cited paper took the parameters from earlier work;")
@@ -689,7 +705,7 @@ def render_docs(entries) -> str:
     out("")
     complete = sum(1 for e in entries if e["meta"]["completeness"]["complete"])
     with_points = sum(1 for e in entries if any(i["source_points"] for i in e["meta"]["isotherms"]))
-    out(f"**Completeness:** {complete} of {len(entries)} entries carry every required field (DOI, isotherm fit range, heat of adsorption, particle density, heat capacity, particle size, example decks; for a support solid DOI, density, heat capacity and thermal conductivity) as a sourced value or an explicit *not stated in source* note; the others are listed as incomplete below. **Tabulated source data:** {with_points} entries include equilibrium points tabulated in their source (tables, SI files or datasets — never digitised from plots), stored with the entry in `library.json`.")
+    out(f"**Completeness:** {complete} of {len(entries)} entries carry every required field (DOI, isotherm fit range, heat of adsorption, particle density, heat capacity, particle size, example decks; for a support solid DOI, density, heat capacity and thermal conductivity) as a sourced value or an explicit *not stated in source* note; the others are listed as incomplete below. **Source data:** {with_points} entries include equilibrium points from their source, stored with the entry in `library.json`: tabulated (tables, SI files or datasets) or, where the source gives its measured data only as a figure, digitised from that figure (marked *digitised*, with the figure and the method).")
     out("")
     out("**Support solids** (family *support*; the library ships none at present) are the non-adsorbing walls and sheets of structured contactors. A support has no adsorbing component (every component uses the inert isotherm); mix it by mass with a sorbent in a structured layer's composition. Its density is the apparent density of the wall or sheet, with particle voidage 0 by convention, and it has no particle size; its required fields are density, heat capacity and thermal conductivity. Where the source tabulates a property against temperature, the table is listed under the entry; the engine uses the constant value at the reference temperature (300 K unless stated).")
     out("")
@@ -844,7 +860,7 @@ def render_entry(out, e) -> None:
             out(f"- {md(i['component'])}: {md(i['source_points']['note'])}")
         out("")
     else:
-        out("*No tabulated source data* (the source gives its equilibrium data only as plots, which are not digitised).")
+        out("*No source data* (not tabulated in the source, and not yet digitised from its figures).")
         out("")
     if m["example_decks"]:
         out(f"**Used by example decks:** {', '.join(f'`{d}`' for d in m['example_decks'])}")

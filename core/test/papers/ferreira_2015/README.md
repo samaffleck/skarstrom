@@ -34,7 +34,9 @@ The 15 runs of the larger prototype unit (Table 4.9) are not modelled.
 
 ## Results: VPSA
 
-All 34 runs, 40 cells, with one set of constants [%].
+All 34 runs, 40 cells, with one set of constants [%]. The table was made with `weno`, the
+engine's default before 0.28. The tests run `weno_scaled`, which gives up to 0.07 points
+more O₂ purity (see [Grid and advection scheme](#grid-and-advection-scheme)).
 
 | Run | t_PR / t_AD / t_B [s] | Purge [LSTP/min] | P_H [bar] | O₂ purity: engine | measured | author's model | O₂ recovery: engine | measured | author's model |
 |---|---|---|---|---|---|---|---|---|---|
@@ -225,9 +227,37 @@ Reading of the table:
   of run 31 is 6 % higher than 0.10 LSTP/min over the adsorbent gives, but in run 32 it
   is 2 % lower, so this is not systematic.
 
+## Grid and advection scheme
+
+O₂ purity of run 31 [%] (measured: 99.12, the author's model: 99.07):
+
+| Cells | `weno` | `weno_scaled` |
+|---|---|---|
+| 20 | 98.73 | – |
+| 40 (the test) | 99.09 | 99.16 |
+| 80 | 99.20 | 99.22 |
+| 160 | – | 99.23 |
+
+The other tested runs that moved out of their first bounds:
+
+| Run | `weno`, 40 cells | `weno_scaled`, 40 cells | `weno_scaled`, 80 cells | Measured | Author's model |
+|---|---|---|---|---|---|
+| 3 | 98.88 | 98.93 | 98.98 | 98.98 | 98.88 |
+| 24 | 99.04 | 99.10 | 99.15 | 99.03 | 99.04 |
+| 25 | 98.85 | 98.90 | 98.96 | 98.83 | 98.86 |
+| 30 | 99.15 | 99.22 | 99.27 | 99.10 | 99.14 |
+
+The purity increases as the grid gets finer. On 40 cells `weno_scaled` is nearer to the
+fine-grid value. The `weno` runs on 40 cells agree better with the author's model because
+their grid error offsets a part of the difference. The better agreement is thus not a
+better model.
+
 ## Bounds
 
-Each tolerance is the measured error rounded up (a regression bound, not a target).
+Each tolerance is the measured error rounded up (a regression bound, not a target). The
+bounds were set with `weno`. In 0.28, seven O₂ purity bounds of runs 3, 24, 25, 30 and 31
+were set again from the `weno_scaled` errors, for the reason in the section above. The
+recovery bounds did not change.
 
 ## Open items
 
