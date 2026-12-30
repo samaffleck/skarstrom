@@ -270,6 +270,44 @@ void DisconnectBoundary(UserData& data, IBoundaryCondition* bc);
 // same endpoint.
 bool ConnectEndpoints(UserData& data, size_t endpoint_a, size_t endpoint_b, std::string& err);
 
+// ---- lines (named sources and sinks) --------------------------------------------------
+// A line (boundary_conditions/line.h) gives the endpoints that refer to it one
+// outside pressure, temperature and composition, set at line[<id>].* in the
+// parameter registry. A source feeds inlets, a sink takes outlets. An endpoint
+// with a line has no connection and no buffer tank.
+
+// Add a line at the end of the cycle's list: 1 bar, 293 K, the first component
+// pure. The name is made unique; an empty one gives "Source 1", "Sink 1", ...
+// Returns its ID.
+size_t AddLine(UserData& data, LineKind kind, const std::string& name = "");
+// Remove a line. Its endpoints keep the values it gave them.
+bool RemoveLine(UserData& data, size_t line_id, std::string& err);
+// Refused for an empty name and for the name of another line.
+bool RenameLine(UserData& data, size_t line_id, const std::string& name, std::string& err);
+// Refer an endpoint to a line, or to none (`line_id` 0: it keeps the values
+// the line gave it). A connection is disconnected with its partner and a
+// buffer tank deactivated. Refused for a source on an outlet and a sink on an
+// inlet. ConnectEndpoints and build::SetBufferTank drop the line in turn.
+bool SetEndpointLine(UserData& data, size_t endpoint_id, size_t line_id, std::string& err);
+// Drop every line reference that Cycle::PerformChecks refuses (the line is
+// gone or of the wrong direction, or the endpoint has a connection or a buffer
+// tank). Returns how many. Call after a change of an end's direction.
+size_t PruneLines(UserData& data);
+// Give a deck without lines its lines: the endpoints of one direction with the
+// same outside pressure, temperature and composition (the same number or the
+// same expression text) share one. An
+// endpoint with a connection, a buffer tank or a line stays as it is. The
+// outside pressure is a valve's pressure (the end of its ramp), the suction or
+// discharge pressure of a pump, or the pressure of a boundary without a pump;
+// a set flow has none and joins the first line with its gas. A line takes the
+// name of its first stream that has one of its own (not "Stream 1"). The results
+// of the deck do not change. Returns how many lines were added.
+size_t MakeLinesFromDeck(UserData& data);
+
+// The user's name of a pressure boundary ("" : none). A label only: logs, KPIs
+// and references keep using the endpoint's id and automatic name.
+bool SetPressureBoundaryName(UserData& data, size_t endpoint_id, const std::string& name, std::string& err);
+
 // ---- identity and repair ------------------------------------------------------------
 
 // Stable IDs by first appearance: every step and endpoint whose ID is 0 or

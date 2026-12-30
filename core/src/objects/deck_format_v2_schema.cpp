@@ -234,8 +234,16 @@ namespace adsim::deck_v2 {
       b::SetFlowBoundary(d, press, "bottom", "inlet");
       const size_t molar = b::AddStream(d, press, "bottom", "Molar", "molar_flow", "exponential");
       b::SetBufferTank(d, molar, vent);
-      b::AddStream(d, press, "bottom", "Mass", "mass_flow", "log_linear");
+      const size_t mass = b::AddStream(d, press, "bottom", "Mass", "mass_flow", "log_linear");
       b::SetHeatingMedium(d, press, true, "constant");
+
+      // Lines: one on every kind of endpoint, and a named pressure boundary.
+      const size_t header = b::AddLine(d, "source", "Header"), exhaust = b::AddLine(d, "sink", "Exhaust");
+      b::SetLine(d, feed_in, header);
+      b::SetLine(d, mass, header);
+      b::SetLine(d, vent, exhaust);
+      b::SetLine(d, evacuation, exhaust);
+      SetPressureBoundaryName(d, feed_in, "Feed end", err);
 
       // KPIs, variables, a sensitivity study, emission factors and data.
       b::SetKPI(d, "CarbonDioxide", {feed_in}, {product}, {purge_in});
@@ -475,7 +483,7 @@ namespace adsim::deck_v2 {
     Value root(rapidjson::kObjectType);
     view_json::Set(root, "$schema", "http://json-schema.org/draft-04/schema#", a);
     view_json::Set(root, "id", kDeckFormatSchemaUrl, a);
-    view_json::Set(root, "title", "Skarstrom deck, format version 2", a);
+    view_json::Set(root, "title", "Skarstrom deck, format version " + std::to_string(kDeckFormatVersion), a);
     view_json::Set(root, "description",
                    "A Skarstrom simulation deck. Values are text as the user wrote them (a number, a formula of user "
                    "variables, either with a [unit]); counts are integers and choices their names. Keys are "

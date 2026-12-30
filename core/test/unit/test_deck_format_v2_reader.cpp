@@ -756,6 +756,14 @@ TEST(DeckFormatV2Reader, FrozenFixturesReadAsExpected) {
     UserData rx;
     LoadDeck(rx, ReactionDeck());
     std::ofstream(dir / "reactions.json", std::ios::binary) << SaveDeckV2(rx);
+    // Lines and a named pressure boundary (version 4).
+    UserData lines;
+    LoadDeck(lines, ReadText(kExamples / "Perez2019_A.json"));
+    MakeLinesFromDeck(lines);
+    std::string err;
+    for (const auto& h : lines.cycle.Endpoints())
+      if (h.pressure) SetPressureBoundaryName(lines, h.id, "Bed end", err);
+    std::ofstream(dir / "lines.json", std::ios::binary) << SaveDeckV2(lines);
   }
   size_t fixtures = 0;
   for (int n = kDeckFormatVersion2; n <= kDeckFormatVersion; ++n) {

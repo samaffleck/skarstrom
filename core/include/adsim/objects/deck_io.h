@@ -40,7 +40,9 @@ namespace adsim {
 // file of a higher version is refused; a lower version 2+ file is migrated.
 // Version 3 has the layout of version 2; only the default of a left-out
 // settings.advection_scheme differs (deck_format_v2.h, DeckMigrations).
-inline constexpr int kDeckFormatVersion = 3;
+// Version 4 adds the lines (cycle.lines, an endpoint's "line") and the name of
+// a pressure boundary; a version 3 file is a version 4 file without them.
+inline constexpr int kDeckFormatVersion = 4;
 
 // What a load read and what it changed.
 struct DeckLoadReport {
@@ -117,11 +119,11 @@ std::string SaveDeck(UserData& data);
 // save wrote version 2).
 inline std::string SaveDeckV2(UserData& data) { return SaveDeck(data); }
 
-// JSON Schema (draft 4) of the version 2 document. Its kind unions come from
+// JSON Schema (draft 4) of the document that SaveDeck writes. Its kind unions come from
 // the engine's kind descriptors and its keys from the parameter registry, so
 // a new kind or parameter is in the schema without an edit. The repository
-// keeps a copy in docs/schema/deck-v3.json (deck-v2.json is the frozen schema of
-// version 2).
+// keeps a copy in docs/schema/deck-v4.json (deck-v2.json and deck-v3.json are the
+// frozen schemas of versions 2 and 3).
 std::string DeckFileSchema();
 
 }  // namespace adsim

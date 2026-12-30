@@ -29,6 +29,7 @@
 // adsim includes
 #include "adsim/objects/component_migration.h"
 #include "adsim/solver/state.h"
+#include "adsim/boundary_conditions/line.h"
 #include "adsim/boundary_conditions/step.h"
 #include "adsim/boundary_conditions/connection.h"
 #include "adsim/objects/fluid.h"
@@ -140,6 +141,11 @@ namespace adsim {
 			// Buffer-tank / cycle-summary name: the stream name, or
 			// kPressureBoundaryEndpointName.
 			std::string summary_name;
+			// The name to show: the stream name, or a pressure boundary's
+			// own name (kPressureBoundaryEndpointName when it has none).
+			std::string label;
+			// The endpoint's line (0: none).
+			size_t& LineId() const { return stream ? stream->line_id_ : pressure->line_id_; }
 		};
 		// Every endpoint, in ID-assignment order.
 		std::vector<EndpointHandle> Endpoints();
@@ -149,6 +155,19 @@ namespace adsim {
 		// IDs). A source that resolves neither way is left for PerformChecks to
 		// report.
 		void ResolveBufferTankReferences();
+
+		// ---- Lines ------------------------------------------------------------
+		// The named sources and sinks of the cycle (boundary_conditions/line.h).
+		// Editing goes through objects/deck_edit.h (AddLine, SetEndpointLine).
+		Line* FindLine(size_t line_id);
+		// Where the line of `endpoint` writes: each parameter of the endpoint
+		// it gives, with the line's value. Empty for an endpoint without a line
+		// (or with an id that no line has; PerformChecks reports that).
+		std::vector<std::pair<ExpressionParam*, const ExpressionParam*>> LineTargets(const EndpointHandle& endpoint);
+		// Writes every line's values into the endpoints that refer to it (the
+		// expression text and its value). EvaluateExpressions runs it first.
+		void ApplyLines();
+
 		Step* FindStepById(size_t step_id);
 		// Index of the step with this ID, or -1.
 		int StepIndexById(size_t step_id) const;
@@ -157,6 +176,7 @@ namespace adsim {
 		StepTimeMode step_time_mode_ = StepTimeMode::ABSOLUTE;
 		ExpressionParam total_cycle_time_{100.0}; // [s] Used in FRACTION mode
 		std::vector<Step> step_list_;
+		std::vector<Line> lines_;
 
 		void EvaluateExpressions(const EvalContext& ctx);
 
@@ -174,6 +194,9 @@ namespace adsim {
           cereal::make_nvp("Total_Cycle_Time", total_cycle_time_)
         );
       }
+      // The lines are in the deck file format only; a binary archive
+      // (UserData::Clone) carries them.
+      if constexpr (!cereal::traits::is_text_archive<Archive>::value) ar(cereal::make_nvp("Lines", lines_));
     }
 
     // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
@@ -192,6 +215,7 @@ namespace adsim {
         );
         step_time_mode_ = static_cast<StepTimeMode>(mode);
       }
+      if constexpr (!cereal::traits::is_text_archive<Archive>::value) ar(cereal::make_nvp("Lines", lines_));
 
       // After all Steps/Connections are deserialized, rebuild the raw-pointer links.
       EnsureIds();

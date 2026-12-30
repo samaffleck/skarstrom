@@ -141,6 +141,13 @@ namespace adsim {
     // (State::endpoints[endpoint_id_]).
     CycleEndpointSummary cycle_summary_{};
     BufferTankSource buffer_tank_{};
+    // The line of this endpoint (see IBoundaryStream::line_id_). It gives the
+    // temperature, the composition and the pump's outside pressure; pressure_
+    // is the bed end's own.
+    size_t line_id_ = 0;
+    // The user's name of this boundary, a label: empty shows as
+    // kPressureBoundaryEndpointName. Results and references do not use it.
+    std::string name_{};
     double step_time_cached_ = 0.0;
 
 	private:
@@ -174,6 +181,10 @@ namespace adsim {
 				ar(cereal::make_nvp("Endpoint_ID", endpoint_id_));
 			}
 			// version < 4: endpoint_id_ stays 0 and Cycle::EnsureIds assigns it on load.
+			// The line and the name are in the deck file format only; a binary
+			// archive (UserData::Clone) carries them.
+			if constexpr (!cereal::traits::is_text_archive<Archive>::value)
+				ar(cereal::make_nvp("Line_ID", line_id_), cereal::make_nvp("Name", name_));
 		}
 	};
 

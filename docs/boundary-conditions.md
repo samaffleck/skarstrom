@@ -15,10 +15,11 @@ Each [step](cycles.md) has two boundary conditions: one at the **Top** ($z = L$)
 | Valve laws, check valve, opening ramp | `core/include/adsim/objects/valve.h`, `core/src/objects/valve.cpp` (`Valve`) |
 | Compressor, vacuum pump, liquid pump, efficiency and power models | `core/include/adsim/objects/compressor.h`, `core/src/objects/compressor.cpp` |
 | Buffer tank, inlet temperature and composition source | `core/include/adsim/boundary_conditions/buffer_tank_source.h`, `core/src/boundary_conditions/buffer_tank_source.cpp` (`SelectInletTemperature`, `SelectInletMoleFraction`) |
+| Lines (named sources and sinks) | `core/include/adsim/boundary_conditions/line.h` (`Line`), `core/src/solver/cycle.cpp` (`Cycle::LineTargets`, `Cycle::ApplyLines`), `core/include/adsim/objects/deck_edit.h` (`AddLine`, `SetEndpointLine`, `MakeLinesFromDeck`) |
 | Connection and its replay options | `core/include/adsim/boundary_conditions/connection.h`, `core/src/boundary_conditions/connection.cpp` |
 | Step checks (two inlets, profile ramp times, factors) | `core/src/solver/cycle.cpp` (`Cycle::PerformChecks`) |
 | Outlet backflow warning | `core/src/solver/operating_limits.cpp`, `kOutletBackflowFraction` in `core/include/adsim/solver/operating_limits.h` |
-| Parameter paths, units and bounds | `core/src/parameters/parameter_registry.cpp` (`AddBoundary`, `AddStream`, `AddProfile`, `AddPressureProfile`, `AddPump`, `AddBufferTank`, `AddConnectionReplay`). Kind tags: `core/src/objects/model_kinds.cpp` |
+| Parameter paths, units and bounds | `core/src/parameters/parameter_registry.cpp` (`AddBoundary`, `AddStream`, `AddProfile`, `AddPressureProfile`, `AddPump`, `AddBufferTank`, `AddConnectionReplay`, `AddLine`). Kind tags: `core/src/objects/model_kinds.cpp` |
 
 ### Symbols
 
@@ -622,6 +623,57 @@ evac.bottom.set_streams("outlet", [sk.PumpStream("Vacuum pump", power=100, setpo
                                                               discharge_pressure=1e5, speed=2e-4))])
 sim.run(cycles=1)
 ```
+
+---
+
+## Lines: named sources and sinks
+
+!!! note "New in 0.29"
+    Lines (`line[N].*`, `sim.lines`, `sim.add_line`, `endpoint.set_line`, `sim.edit.make_lines`) and
+    the name of a pressure boundary (`sim.edit.set_pressure_boundary_name`).
+
+A **line** is a named place outside the beds: the feed gas, a vent, a vacuum header. It has one pressure, one temperature and one composition. The steps that use the same line then use the same values, and you set each value one time. A **source** feeds inlets. A **sink** takes the gas of outlets.
+
+A line has no volume and no dynamics. Before each run, the engine copies its values to the endpoints that refer to it. A deck with lines thus gives the same results as a deck with the same values at each endpoint.
+
+| Parameter | Path | Unit | Default |
+|---|---|---|---|
+| Pressure | `line[N].pressure` | Pa | 100000 |
+| Temperature | `line[N].temperature` | K | 293 |
+| Composition | `line[N].y[<component>]` | - | the first component pure (`build::AddLine`, `sim.add_line`: 0) |
+
+The line sets these values of an endpoint:
+
+| Endpoint | From the pressure of the line | From the temperature and the composition of the line |
+|---|---|---|
+| Set-flow stream | nothing | temperature, composition |
+| Valve stream | the pressure outside the valve | temperature, composition |
+| Pump stream, or a boundary with a pump | the suction pressure (inlet) or the discharge pressure (outlet) | temperature, composition |
+| Pressure boundary | nothing: the boundary keeps its own pressure at the bed end | temperature, composition |
+
+- **Ramps.** A ramp keeps its shape and its ramp time on the endpoint. The line gives its final value.
+- **Setpoint.** A [pump setpoint](#pressure-setpoint-of-a-pump) is a pressure of the bed end, so it stays on the endpoint.
+- **Registry.** The registry lists a value that the line gives at the line only. For example, a feed valve with a line has no `endpoint[N].temperature`.
+- **Sinks.** Gas that flows back into the bed has the state of the bed end, not that of the sink. Only a backflow that feeds another stream of the same end uses the composition of the sink (see [Backflow through an outlet](#backflow-through-an-outlet)).
+- **Limits.** An inlet takes a source and an outlet takes a sink. An endpoint with a connection or a [buffer tank](#drawing-gas-from-another-step-buffer-tank) gets its gas from another step, so it cannot also have a line. The deck checks refuse these cases.
+
+```python
+import skarstrom as sk
+from skarstrom import ureg as u
+
+sim = sk.examples.Perez2019_A.load()
+sim.edit.make_lines()                         # equal endpoints of the deck share a line
+print(sim.lines)
+for line in sim.lines:
+    print(line.name, line.kind, line.pressure, [e.name for e in line.endpoints])
+
+vent = sim.add_line("Vent", "sink", pressure=1.013 * u.bar, y={"N2": 1.0})
+print(vent.id, sim.get("line[Vent].pressure"))
+```
+
+`make_lines` groups the endpoints of one direction that have the same outside pressure, temperature and composition. Two values are the same when they are the same number or the same expression text. Thus `1 [bar]` and `100000` give two lines. A line takes the name of its first stream that has a name. An endpoint with a connection or a buffer tank stays as it is. The results of the deck do not change. A deck from an earlier release has no lines until you make them.
+
+A pressure boundary has no stream name. Give it a name with `sim.edit.set_pressure_boundary_name(endpoint, "Product end")`. The name is a label for the views and the messages. The logs, the KPIs and the references do not use it.
 
 ---
 
