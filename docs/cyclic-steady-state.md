@@ -862,7 +862,7 @@ The prototype stays internal. It covers a single bed without connections or buff
 
 ## Newton with the whole cycle Jacobian
 
-With `settings.acceleration_method = newton`, the solver computes the full Jacobian $J = \partial G/\partial x$ of the cycle map along one cycle, and solves $G(x) - x = 0$ with it. `CycleJacobian` in `adsim/solver/cycle_jacobian.h` (internal) computes $J$. It works across the step switches of a PSA cycle. *New in 0.21.*
+With `settings.acceleration_method = newton`, the solver computes the full Jacobian $J = \partial G/\partial x$ of the cycle map along one cycle, and solves $G(x) - x = 0$ with it. `CycleJacobian` in `adsim/solver/cycle_jacobian.h` (internal) computes $J$. It works across the step switches of a PSA cycle. *New in 0.29.*
 
 **How it works.** The cycle runs as usual, on the steps that IDA selects. At the accepted points $t_n$ the method linearises the residual $F(t, y, y')$. The coloured difference quotient of the solver gives $F_y$ and $F_{y'}$. The sensitivity matrix $S = \partial y/\partial x$ then takes one implicit step of the variational equation, with the variable-step BDF weights $a_i$ on these points:
 
@@ -891,7 +891,7 @@ The log keeps its shape around the fit. Thus the fixed point is that of the full
 
 An error in $J$ changes only the number of Newton steps. The residual $G(x) - x$ comes from plain cycles of the solver, and the run stops on the usual [state test](#state-test). Thus the accuracy of the result is that of the other methods.
 
-**Results without connected streams.** Time to CSS from cold with the settings of each deck (one core, idle machine; Newton is the median of three runs). *Cycles* are the logged cycles plus the extra cycles. The second number counts a cycle that gives $J$ as one cycle. These times, and the survey below, are from the version before the support of connected streams. The present version takes the same number of cycles on these four decks.
+**Results without connected streams.** Time to CSS from cold with the settings of each deck (one core, idle machine; Newton is the median of three runs). *Cycles* are the logged cycles plus the extra cycles. The second number counts a cycle that gives $J$ as one cycle. These times, and the survey below, are from the version before the support of connected streams. The present version takes the same number of cycles on these four decks, to within one.
 
 | Deck | Anderson: cycles | Anderson: time [s] | Newton: cycles | Newton: time [s] | Ratio |
 |---|---|---|---|---|---|

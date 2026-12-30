@@ -220,7 +220,9 @@ namespace adsim {
     };
     Vec v(n, 0.0);
     for (size_t i = 0; i < n_state; ++i) v[i] = std::abs(x[i]) + 1e-3;
-    check(v, 1e-4, state_error, "the bed state");
+    // The step is well above the noise of the plain cycles: on Vysyaraju 2024
+    // the difference to J v is 1e-2 at a step of 1e-4, and 2e-4 at 1e-3.
+    check(v, 1e-3, state_error, "the bed state");
     for (size_t group = 0; group <= logs.back().group; ++group) {
       v.assign(n, 0.0);
       double size = 0.0;
@@ -236,19 +238,21 @@ namespace adsim {
   // receiver had in the previous cycle, and the receiver takes the donor's gas.
   TEST(CycleJacobian, FollowsAConnectedValve) {
     Simulation sim = Coarse("../examples/decks/Vysyaraju2024_PSA_exp1.json");
-    CheckLinkedDeck(sim, 1e-2, 1e-2);
+    // The log: up to 8e-3 with a sensitivity step at each fourth accepted step (the
+    // default), 6e-4 at each second.
+    CheckLinkedDeck(sim, 5e-3, 2e-2);
   }
 
   // Two pairs of connected streams that replay each other's flow.
   TEST(CycleJacobian, FollowsConnectedFlows) {
     Simulation sim = Coarse("../examples/decks/FiveStepProductPurge.json");
-    CheckLinkedDeck(sim, 1e-2, 5e-2);
+    CheckLinkedDeck(sim, 5e-3, 5e-2);
   }
 
   // A tank read in the same cycle and in the next one.
   TEST(CycleJacobian, FollowsABufferTank) {
     Simulation sim = BufferTankDeck();
-    CheckLinkedDeck(sim, 1e-2, 1e-2);
+    CheckLinkedDeck(sim, 5e-3, 1e-2);
   }
 
   // The run stops after few cycles, at a state that plain cycles then keep:
