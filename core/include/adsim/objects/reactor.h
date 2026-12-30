@@ -7,6 +7,7 @@
 #pragma once
 
 // STL includes
+#include <functional>
 #include <string>
 
 // adsim includes
@@ -42,6 +43,23 @@ namespace adsim {
 		double GetArea() const { return adsim::GetArea(shape_); }
 		double GetHydraulicDiameter() const { return adsim::GetHydraulicDiameter(shape_); }
 
+		// The cross-section along the bed. z [m] is the path coordinate from the
+		// bottom end of the bed (void regions not counted). Every volume and mass
+		// of the bed goes through these, so that they agree with the cells.
+		//
+		// True when the area does not depend on z (every bed shape of a deck).
+		bool HasUniformArea() const { return !area_profile_; }
+		// Area of the cross-section at z [m2].
+		double GetAreaAt(double z) const { return area_profile_ ? area_profile_(z) : GetArea(); }
+		// Mean area between z0 and z1 [m2] by Simpson's rule: exact for an area
+		// up to third order in z (a cone, an annulus crossed radially), and
+		// exactly the area where it is constant.
+		double GetMeanArea(double z0, double z1) const;
+		// Mean area of layer `index` [m2]: the volume of its cells over its length.
+		double GetLayerMeanArea(size_t index) const;
+		// The z of the bottom end of layer `index` [m].
+		double GetLayerStart(size_t index) const;
+
 		// Cell-index helpers. Indices refer to positions in the global cell
 		// array (size = GetNumberOfCells()). Returns -1 when the corresponding
 		// void is disabled.
@@ -71,6 +89,16 @@ namespace adsim {
 		ExpressionParam ambient_temperature_{293.0};
 		VoidRegion bottom_void_{};
 		VoidRegion top_void_{};
+
+		// VERIFICATION HOOK -- not a modelling feature: an area A(z) [m2] in
+		// place of the constant area of shape_. The cross-section keeps its
+		// form, so the hydraulic diameter scales with the square root of the
+		// area. Unserialised, and not reachable from a deck, the parameter
+		// registry or Python. Empty (the default): the area of shape_. A
+		// function that returns a constant sends the bed through the code of a
+		// varying area. Not for a bed with a structured layer: a straight
+		// channel has one cross-section (DomainVectors::Initialise throws).
+		std::function<double(double z)> area_profile_;
 
 		void EvaluateExpressions(const EvalContext& ctx) {
 			ambient_temperature_.Evaluate(ctx);
@@ -115,12 +143,35 @@ namespace adsim {
     return mass;
   }
 
+  inline double Bed::GetMeanArea(double z0, double z1) const {
+    if (HasUniformArea()) return GetArea();
+    const double mid = GetAreaAt(0.5 * (z0 + z1));
+    return mid + (GetAreaAt(z0) - 2.0 * mid + GetAreaAt(z1)) / 6.0;
+  }
+
+  inline double Bed::GetLayerStart(size_t index) const {
+    double z = 0.0;
+    for (size_t i = 0; i < index; ++i) z += layers_.layers_[i].domain_.length.Get();
+    return z;
+  }
+
+  inline double Bed::GetLayerMeanArea(size_t index) const {
+    if (HasUniformArea()) return GetArea();
+    const Domain& domain = layers_.layers_[index].domain_;
+    const double z0 = GetLayerStart(index), dz = domain.GetCellWidth();
+    // The mean over the cells, as the first cell plus the mean difference, so
+    // that a constant area comes back exactly.
+    const double first = GetMeanArea(z0, z0 + dz);
+    double difference = 0.0;
+    for (int k = 1; k < domain.n_cells; ++k) difference += GetMeanArea(z0 + k * dz, z0 + (k + 1) * dz) - first;
+    return first + difference / domain.n_cells;
+  }
+
   inline double GetAdsorbentMass(const Bed& bed, const AdsorbentDirectory& dir) {
     double mass = 0.0;
-    const double area = bed.GetArea();
 
-    for (const auto& layer : bed.layers_.layers_) {
-      mass += GetAdsorbentMass(layer, dir, area);
+    for (size_t i = 0; i < bed.layers_.layers_.size(); ++i) {
+      mass += GetAdsorbentMass(bed.layers_.layers_[i], dir, bed.GetLayerMeanArea(i));
     }
 
     return mass;

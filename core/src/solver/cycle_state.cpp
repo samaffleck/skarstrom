@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <limits>
 #include <sstream>
 #include <stdexcept>
@@ -331,10 +332,14 @@ namespace adsim {
       return static_cast<double>(segs.size());
     }
 
+    // Mean area of a layer segment between the fractions a and b of its length
+    // (empty: a constant area).
+    using SegmentArea = std::function<double(double a, double b)>;
+
     // Overlap-weighted piecewise-constant remap of one segment: keeps the sum
-    // of value x width (the cells of a layer are uniform). Exact copy when the
-    // counts agree.
-    void RemapSegment(const double* src, size_t n, double* dst, size_t m) {
+    // of value x volume, which is value x width for a constant area (the cells
+    // of a layer have one width). Exact copy when the counts agree.
+    void RemapSegment(const double* src, size_t n, double* dst, size_t m, const SegmentArea& area = {}) {
       if (n == m) {
         std::copy(src, src + n, dst);
         return;
@@ -342,6 +347,20 @@ namespace adsim {
       // On [0, n*m]: source cell i is [i m, (i+1) m), target cell j is [j n, (j+1) n).
       for (size_t j = 0; j < m; ++j) {
         const size_t lo = j * n, hi = (j + 1) * n;
+        if (area) {
+          // The weights are the volumes of the overlaps.
+          const double length = static_cast<double>(n * m);
+          double sum = 0.0, volume = 0.0;
+          for (size_t i = lo / m; i < n && i * m < hi; ++i) {
+            const size_t a = std::max(lo, i * m), b = std::min(hi, (i + 1) * m);
+            if (b <= a) continue;
+            const double v = static_cast<double>(b - a) * area(static_cast<double>(a) / length, static_cast<double>(b) / length);
+            sum += src[i] * v;
+            volume += v;
+          }
+          dst[j] = sum / volume;
+          continue;
+        }
         double acc = 0.0;
         for (size_t i = lo / m; i < n && i * m < hi; ++i) {
           const size_t a = std::max(lo, i * m), b = std::min(hi, (i + 1) * m);
@@ -362,12 +381,21 @@ namespace adsim {
     // Cell arrays remapped segment by segment; a segment with any missing
     // source entry stays missing (NaN) on the target.
     std::vector<double> RemapCells(const std::vector<double>& src, const std::vector<Segment>& from,
-                                   const std::vector<Segment>& to) {
+                                   const std::vector<Segment>& to, const Bed& bed) {
+      size_t layer = 0;
       std::vector<double> out(TotalCells(to), std::numeric_limits<double>::quiet_NaN());
       for (size_t s = 0; s < to.size(); ++s) {
+        SegmentArea area;
+        if (to[s].layer) {
+          if (!bed.HasUniformArea()) {
+            const double z0 = bed.GetLayerStart(layer), L = bed.layers_.layers_[layer].domain_.length.Get();
+            area = [&bed, z0, L](double x, double y) { return bed.GetMeanArea(z0 + x * L, z0 + y * L); };
+          }
+          ++layer;
+        }
         const double* a = src.data() + from[s].first;
         if (std::any_of(a, a + from[s].cells, [](double x) { return std::isnan(x); })) continue;
-        RemapSegment(a, from[s].cells, out.data() + to[s].first, to[s].cells);
+        RemapSegment(a, from[s].cells, out.data() + to[s].first, to[s].cells, area);
       }
       return out;
     }
@@ -459,9 +487,9 @@ namespace adsim {
         Write(t, RemapFaces(*f, state.y, from, to), out.y);
         Write(t, RemapFaces(*f, state.yp, from, to), out.yp);
       } else {
-        cells_y[k] = RemapCells(CellArray(*f, state.y, from_n), from, to);
+        cells_y[k] = RemapCells(CellArray(*f, state.y, from_n), from, to, data.bed);
         Write(t, cells_y[k], out.y);
-        Write(t, RemapCells(CellArray(*f, state.yp, from_n), from, to), out.yp);
+        Write(t, RemapCells(CellArray(*f, state.yp, from_n), from, to, data.bed), out.yp);
       }
     }
 
@@ -470,7 +498,7 @@ namespace adsim {
     // not the state's cell count is dropped.
     for (const auto& [id, targets] : state.activity)
       for (const auto& [target, values] : targets)
-        if (values.size() == from_n) out.activity[id][target] = RemapCells(values, from, to);
+        if (values.size() == from_n) out.activity[id][target] = RemapCells(values, from, to, data.bed);
 
     // A slow-site loading the state does not have (a dual-rate component whose
     // split was 1, or that was single-site, when the state was taken): the
@@ -512,8 +540,8 @@ namespace adsim {
       // gas's sensible heat (C T) and makes P = C R T the plain cell average
       // of P, which is monotone. Remapping C and T separately would not: their
       // product overshoots where the temperature varies.
-      const auto total2 = RemapCells(total, from, to);
-      const auto heat2 = RemapCells(heat, from, to);
+      const auto total2 = RemapCells(total, from, to, data.bed);
+      const auto heat2 = RemapCells(heat, from, to, data.bed);
       std::vector<double> T2(to_n, std::numeric_limits<double>::quiet_NaN());
       for (size_t c = 0; c < to_n; ++c)
         if (total2[c] > 0.0) T2[c] = heat2[c] / total2[c];
@@ -527,7 +555,7 @@ namespace adsim {
         if (!yf || !yt) continue;
         auto y = CellArray(*yf, state.y, from_n);
         for (size_t c = 0; c < from_n; ++c) y[c] *= total[c];
-        conc.push_back(RemapCells(y, from, to));
+        conc.push_back(RemapCells(y, from, to, data.bed));
         y_to.push_back(yt);
       }
       for (size_t s = 0; s < to.size(); ++s) {

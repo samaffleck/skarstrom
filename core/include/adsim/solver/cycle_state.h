@@ -174,7 +174,8 @@ namespace adsim {
   //
   // Within each layer every per-cell field is remapped by the overlap-weighted
   // piecewise-constant remap on the layer's uniform cells, which keeps each
-  // field's layer average (sum of value x cell width) and is monotone. The gas
+  // field's layer average (sum of value x cell volume, which is value x cell
+  // width for a constant area) and is monotone. The gas
   // is remapped as component concentrations c_i = C y_i (C the total gas
   // concentration, or P / (R T)); the remapped composition is y_i = c_i / sum c.
   // The fluid temperature is remapped weighted by the gas concentration (it
