@@ -9,7 +9,7 @@ A PSA or TSA plant has several beds. One bed produces while another bed regenera
 | Item | File and function |
 |---|---|
 | Connection, pair id, replay options | `core/include/adsim/boundary_conditions/connection.h` (`Connection`, `MakeMutualConnection`) |
-| Replay of a connected set-flow stream, pressure cap | `core/src/boundary_conditions/boundary_stream.cpp` (`BoundaryStream::GetMolarFlow`), `core/include/adsim/boundary_conditions/boundary_stream.h` (`InflowPressureCapWeight`, `InflowPressureCapBand`) |
+| Replay of a connected set-flow stream, flow of a set-flow pair, pressure cap | `core/src/boundary_conditions/boundary_stream.cpp` (`BoundaryStream::GetMolarFlow`, `BoundaryStream::SetsConnectedFlow`), `core/include/adsim/boundary_conditions/boundary_stream.h` (`InflowPressureCapWeight`, `InflowPressureCapBand`) |
 | Connected valve and pump streams | `core/src/boundary_conditions/boundary_stream.cpp` (`ValveBoundaryStream`, `PumpBoundaryStream`) |
 | Connect and disconnect in a deck | `core/include/adsim/objects/deck_edit.h` (`ConnectEndpoints`, `DisconnectPair`, `RepairConnections`) |
 | Checks before a run | `core/src/solver/cycle.cpp` (`Cycle::PerformChecks`, `CheckConnectionPartners`), `core/src/boundary_conditions/boundary_stream.cpp` (`NoReplayOptions`) |
@@ -40,6 +40,8 @@ The two steps of a connection are a pair. For example, a pressurisation step rec
 
     Before the partner runs once, the partner has no log. That side then uses the values of its own boundary (the *first-cycle assumptions*). This occurs only in the first cycle, and only on the side whose partner comes later.
 
+    One endpoint does not read a flow from its partner: the outlet of a [set-flow pair](#two-set-flow-streams). It uses its own flow in each cycle.
+
     At cyclic steady state, each run is the same as the previous run. Thus the lagged coupling gives the coupled solution. The first one or two cycles are approximate. The solution becomes self-consistent as the run approaches [cyclic steady state](cyclic-steady-state.md).
 
 !!! warning "Moles are conserved across a connection only at cyclic steady state"
@@ -47,14 +49,14 @@ The two steps of a connection are a pair. For example, a pressurisation step rec
 
     - A connected valve calculates its flow from the logged pressure of its partner. The two valves of a pair give equal and opposite flows only when the logs agree with the current runs.
     - A connected pressure inlet takes only the temperature and the composition from its partner. Its flow follows its own pressure profile, not the outflow of the partner.
-    - A connected *None* (set-flow) stream copies the logged flow of its partner. This flow is equal to the current flow of the partner only when the runs repeat.
+    - A connected *None* (set-flow) stream copies the logged flow of its partner. This flow is equal to the current flow of the partner only when the runs repeat. If the two ends are set-flow streams, only the inlet copies (see [Two set-flow streams](#two-set-flow-streams)).
     - The optional [replay options](#limiting-a-replayed-inflow) change the copied flow on purpose. With them, the moles do not balance, also at cyclic steady state.
 
     Before cyclic steady state, the gas that enters one bed through a connection is in general not the gas that left the other bed.
 
 ### Pressure order through a connection
 
-A connected endpoint replays the previous run of its partner. A flow stream replays the flow of its partner. A pressure boundary follows its own profile. Neither endpoint compares the pressures of the two beds. Thus gas can flow from the lower to the higher pressure. For example, a feed bed can fall below the pressure of the bed that its light product pressurises. The engine reports this flow but does not prevent it.
+A connected endpoint replays the previous run of its partner. A flow stream replays the flow of its partner, or sets the flow of a [set-flow pair](#two-set-flow-streams). A pressure boundary follows its own profile. Neither endpoint compares the pressures of the two beds. Thus gas can flow from the lower to the higher pressure. For example, a feed bed can fall below the pressure of the bed that its light product pressurises. The engine reports this flow but does not prevent it.
 
 The warning **Connection pressure** (`settings.warn_connection_pressure`, on by default) examines the last cycle at the end of a run. It reports a connected endpoint when both of these conditions are true:
 
@@ -69,12 +71,31 @@ Ambient gas can hide this effect. For example, an unchecked vent valve on the sa
 
 When the **Connection pressure** warning reports such a flow, the results of that connection are not physical. Use a pressure-driven connection for the transfer: a [valve stream on each side](pressure-equalization.md), as in `Perez2019_CaseStudy_Base_LPP`. Each valve then passes gas from the higher to the lower pressure by its own law, and the flow stops when the pressures are equal.
 
+### Two set-flow streams
+
+In most connections, one end gets its flow from a pressure: a valve stream, a pump stream or a pressure boundary. A set-flow (*None*) stream on the other end replays that flow. When the two ends are set-flow streams, no pressure sets the flow. The deck sets it, on one end:
+
+- **The outlet sets the flow of the pair.** It uses its own flow (`endpoint[N].molar_flow`, `endpoint[N].velocity`, and so on) in each cycle. It does not read the log of the inlet.
+- **The inlet replays the logged flow of the outlet.** The engine uses the flow of the inlet only as the first-cycle assumption, before the outlet runs once.
+- If the two streams have the same direction, the stream with the lower endpoint ID sets the flow. The other stream replays it.
+
+Thus, to change the flow, change the flow of the outlet. A change of the flow of the inlet does not change the cyclic steady state. To keep the two values equal, use one [user variable](python.md) in the two flows.
+
+The engine evaluates the flow of the outlet at each time. A velocity or a volumetric flow thus follows the gas at the bed end of the outlet. A run from an earlier [cycle state](cyclic-steady-state.md#warm-starts-after-an-edit) uses the flow of the deck, not the flow of the run that made the state.
+
+!!! note "Changed in 0.28"
+    Before, each end replayed the log of the other end. The step that ran first in the first cycle set the flow, and no later cycle read the flow of the deck. This had three effects:
+
+    - A warm-started run kept the flow of the earlier run after an edit.
+    - A velocity or a volumetric flow stayed at the moles of the first cycle.
+    - If the inlet step came before the outlet step, the flow of the inlet set the flow of the pair. The results of such a deck change if the two flows are different.
+
 ### Limiting a replayed inflow
 
 !!! note "New in 0.22"
     The replay options `endpoint[N].connection.max_pressure` and `endpoint[N].connection.non_negative`, and the `max_pressure` and `non_negative` arguments of `sim.connect`.
 
-A connected set-flow (*None*) stream replays the logged flow of its partner without change, in the two directions. Two options limit the gas that the replay delivers into the bed of the stream. The two options are off by default. With the two options off, the replay does not change.
+A connected set-flow (*None*) stream replays the logged flow of its partner without change, in the two directions. (The outlet of a [set-flow pair](#two-set-flow-streams) replays nothing, so the options have no effect on it.) Two options limit the gas that the replay delivers into the bed of the stream. The two options are off by default. With the two options off, the replay does not change.
 
 | Option | Parameter path | Unit | Default | Suggested bounds |
 |---|---|---|---|---|
@@ -160,6 +181,7 @@ What passes through the connection depends on the kind of the endpoint:
 | Connected endpoint | Reads from its partner |
 |--------------------|------------------------|
 | Flow stream (*None*, no device) | Molar flow (with its sign, or capped or forward only: see [Limiting a replayed inflow](#limiting-a-replayed-inflow)), temperature and composition |
+| Flow stream (*None*, no device), outlet whose partner is also a flow stream (*None*) | No flow: it sets the flow of the pair (see [Two set-flow streams](#two-set-flow-streams)) |
 | Valve stream | The pressure of the partner, as the driving pressure: the bed-end face pressure, or the end-cell pressure with `settings.valve_bed_pressure` = `end_cell`. At an inlet, also the temperature and the composition |
 | Pump stream | The face pressure of the partner, as the suction or discharge pressure. At an inlet, also the temperature and the composition |
 | Pressure boundary | Inlet temperature and composition |
