@@ -201,7 +201,8 @@ namespace adsim::deck_v2 {
       b::SetInternalHeatTransfer(d, laminate, "leva");
 
       // Steps: a pressure boundary with a ramp, a temperature ramp, a pump and
-      // a buffer tank; flow, valve and pump streams in and out; a closed end.
+      // a buffer tank; flow, valve and pump streams (one with a pressure
+      // setpoint) in and out; a closed end.
       const size_t feed = b::AddStep(d, "Feed");
       const size_t feed_in = b::SetPressureBoundary(d, feed, "bottom", "inlet", "linear");
       b::SetTemperatureProfile(d, feed_in, "linear");
@@ -210,7 +211,9 @@ namespace adsim::deck_v2 {
       const size_t product = b::AddValveStream(d, feed, "top", "Product", "exponential");
       const size_t vent = b::AddStream(d, feed, "top", "Vent", "velocity", "linear");
       b::SetPump(d, vent, "vacuum_pump", "isothermal", "vacuum_pump");
-      b::AddPumpStream(d, feed, "top", "Evacuation", "polynomial", "isothermal", "polynomial");
+      const size_t evacuation = b::AddPumpStream(d, feed, "top", "Evacuation", "polynomial", "isothermal", "polynomial");
+      // The pump stream's pressure setpoint, as a ramp.
+      b::SetPumpSetpoint(d, evacuation, "exponential");
       b::SetEnergySource(d, feed, packed, true);
       b::SetHeatingMedium(d, feed, true, "linear");
 
