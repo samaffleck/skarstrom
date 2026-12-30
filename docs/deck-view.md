@@ -131,7 +131,7 @@ The `connection` of a stream is `null` when the stream is not connected. Otherwi
 |---|---|
 | `pair` | The pair id of the connection |
 | `partner_endpoint` | The endpoint id of the other end (0 when none is found) |
-| `flow_role` | For [two connected set-flow streams](connecting-beds.md#two-set-flow-streams): `sets` for the stream that uses its own flow in each cycle, `replays` for the stream that replays it. The own flow of a stream that replays is only the first-cycle assumption. `null` when one end or the two ends are not set-flow streams (a valve stream, a pump stream or a pressure boundary). *New in 0.28* |
+| `flow_role` | For [two connected set-flow streams](connecting-beds.md#two-set-flow-streams): `sets` for the stream that uses its own flow in each cycle, `replays` for the stream that replays it. The own flow of a stream that replays is only the first-cycle assumption. `null` when one end or the two ends are not set-flow streams (a valve stream, a pump stream or a pressure boundary). *New in 0.29* |
 | `values` | The registry values under `endpoint[N].connection.` |
 
 The view calculates `flow_role` from the deck with the rule that the solver uses (`FlowRoleInConnection`, `adsim/boundary_conditions/boundary_stream.h`). Thus it is correct immediately after a load or an edit, and a run is not necessary.
