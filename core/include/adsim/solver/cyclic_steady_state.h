@@ -14,6 +14,8 @@
 #include <vector>
 #include <string>
 
+#include <Eigen/Dense>
+
 // Cereal includes
 #include <cereal/types/unordered_map.hpp>
 #include <cereal/types/vector.hpp>
@@ -22,6 +24,8 @@
 #include <cereal/cereal.hpp>
 
 #include "adsim/math/expression_param.h"
+#include "adsim/solver/cycle_jacobian.h"  // LogUnknown
+#include "adsim/solver/state.h"           // EndpointState
 
 
 namespace adsim {
@@ -59,14 +63,16 @@ namespace adsim {
     NONE,     // No acceleration (plain successive substitution)
     AITKEN,   // Aitken delta^2 / Graves-Morris vector extrapolation
     ANDERSON, // Anderson mixing over the last few cycles (see AccelerateCyclicSteadyState)
-    NEWTON_KRYLOV  // Newton-Krylov on G(x) - x = 0 with finite-difference J v (see AccelerateCyclicSteadyState)
+    NEWTON_KRYLOV,  // Newton-Krylov on G(x) - x = 0 with finite-difference J v (see AccelerateCyclicSteadyState)
+    NEWTON    // Newton on G(x) - x = 0 with the whole Jacobian of the cycle (cycle_jacobian.h)
   };
 
   static const char* AccelerationMethodList[] = {
     "None",
     "Aitken (Graves-Morris)",
     "Anderson",
-    "Newton-Krylov"
+    "Newton-Krylov",
+    "Newton"
   };
 
   struct CSSResult {
@@ -514,6 +520,16 @@ namespace adsim {
   //    10 settings.reltol, the live cycles' noise, when that is larger).
   //  * Without an evaluator (an engine-level CoupledSolver run, not one
   //    started through Simulation) it behaves as Anderson.
+  //
+  // Newton (AccelerationMethod::NEWTON) is the same solve, but it takes the
+  // cycle map's whole Jacobian from one cycle (cycle_jacobian.h) in place of
+  // the Krylov vectors and factorises I - J (SolveFixedPointNewtonDirect in
+  // newton_krylov.h). Its first solve does not wait for a small natural change.
+  // On a deck where a step reads another step's log from the previous cycle (a
+  // connected stream, a buffer tank), that log is an unknown too
+  // (CycleMapEvaluator::LogUnknowns), and a jump also moves it. A deck outside
+  // the scope of cycle_jacobian.h uses the finite differences.
+
   struct AccelerationNote {
     std::string skipped;  // set when a full three-cycle window is rejected: the reason
     std::string fit;      // set for every full window: the fitted coefficient and rates
@@ -541,6 +557,19 @@ namespace adsim {
     // to x, and the unknowns at its end. false when the cycle fails or a stop
     // was requested.
     virtual bool Evaluate(const std::vector<double>& x, std::vector<double>& gx) = 0;
+    // Prepares Evaluate and EvaluateWithJacobian for a solve with the whole
+    // Jacobian (after Begin). false when the evaluator or the deck has none;
+    // Evaluate then stays as it was.
+    virtual bool BeginJacobian() { return false; }
+    // As Evaluate, and J = dG/dx at x. Only after BeginJacobian returned true.
+    virtual bool EvaluateWithJacobian(const std::vector<double>&, std::vector<double>&, Eigen::MatrixXd&) {
+      return false;
+    }
+    // The unknowns after BeginJacobian that are values of the previous cycle's
+    // log. x and G(x) hold them after the unknowns of Begin.
+    virtual std::vector<LogUnknown> LogUnknowns() const { return {}; }
+    // The logs that hold `values` of these, by endpoint ID.
+    virtual std::map<std::size_t, EndpointState> Logs(const std::vector<double>&) { return {}; }
     // The integrator's relative tolerance (settings.reltol of the run).
     virtual double RelativeTolerance() const = 0;
     // The relative tolerance of the evaluations that follow (<= 0: the
@@ -555,10 +584,11 @@ namespace adsim {
     int cycle = 0;                       // the cycle after which it ran (0-based)
     int newton_iterations = 0;           // accepted Newton steps
     int cycles = 0;                      // scratch cycles run (cycle equivalents)
+    int jacobians = 0;                   // of those, cycles that also gave the assembled Jacobian
     std::vector<double> residuals;       // |F| at each accepted iterate, the start first
     std::vector<int> krylov_vectors;     // per Newton step
     double floquet_multiplier = std::numeric_limits<double>::quiet_NaN();
-    bool converged = false;              // |F| <= the Newton tolerance
+    bool converged = false;              // |F| <= the Newton tolerance, or at the noise of the cycle
     bool jumped = false;                 // a jump was proposed (subject to the re-seed probe)
     std::string outcome;
   };
@@ -582,7 +612,7 @@ namespace adsim {
     // Newton-Krylov: the first cycle (0-based) after which a solve may run.
     // Not serialised.
     int newton_first_cycle_ = kNewtonFirstCycle;
-    // Newton-Krylov: the first solve also waits until the natural
+    // Newton-Krylov only: the first solve also waits until the natural
     // cycle-to-cycle change (state-test norm) is at most this (0: no such
     // rule). Not serialised.
     double newton_start_change_ = kNewtonStartChange;
@@ -606,6 +636,8 @@ namespace adsim {
     // Newton-Krylov (see the comment above AccelerationNote).
     static constexpr int kNewtonFirstCycle = 3;
     static constexpr int kNewtonMaxIterations = 8;
+    // Newton (the whole Jacobian), whose steps are cheap.
+    static constexpr int kNewtonMaxDirectIterations = 20;
     static constexpr int kNewtonMaxKrylov = 30;
     static constexpr int kNewtonMaxCyclesPerSolve = 40;
     static constexpr double kNewtonStartChange = 0.05;
@@ -658,6 +690,10 @@ namespace adsim {
     bool Accelerate(Equations& state, int cycle_index, AccelerationNote* note = nullptr,
                     bool allow_jump = true);
 
+    // Accelerate returned true, but the re-seed was not committed: puts the
+    // endpoint logs that the jump moved back into the run's State.
+    void UndoLogs(Equations& state);
+
     // Newton-Krylov: the cycle map for the next run (nullptr: none, then the
     // method behaves as Anderson). Not serialised.
     void SetCycleMap(std::shared_ptr<CycleMapEvaluator> evaluator) { cycle_map_ = std::move(evaluator); }
@@ -700,6 +736,7 @@ namespace adsim {
     int newton_cooldown_ = 0;                  // Anderson cycles left before the next attempt
     double newton_settled_residual_ = -1.0;    // residual of the last converged solve (< 0: none)
     bool newton_tight_ = false;                // a solve did not converge: later ones run tighter
+    std::map<std::size_t, EndpointState> replaced_logs_;  // what the last jump moved (UndoLogs)
   };
 
 } // end adsim namespace

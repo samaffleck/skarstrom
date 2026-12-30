@@ -18,6 +18,7 @@
 #include <cereal/archives/json.hpp>
 
 #include "adsim/objects/deck_io.h"
+#include "adsim/solver/cycle_jacobian.h"
 #include "adsim/solver/cyclic_steady_state.h"
 #include "adsim/solver/kpis.h"
 #include "adsim/solver/parameterisation.h"
@@ -76,8 +77,9 @@ namespace adsim {
       }
 
       bool Evaluate(const std::vector<double>& x, std::vector<double>& gx) override {
-        if (!scratch_ || x.size() != index_.size()) return false;
+        if (!scratch_ || x.size() != (use_jacobian_ ? order_.size() : index_.size())) return false;
         if (stop_ && stop_()) return false;
+        if (use_jacobian_) return EvaluateAssembled(x, gx, nullptr);
         // Every evaluation sets every unknown, so the start state is updated
         // in place rather than copied.
         for (size_t i = 0; i < x.size(); ++i) base_.y[index_[i]] = x[i];
@@ -97,6 +99,64 @@ namespace adsim {
         return true;
       }
 
+      // Evaluations with the whole Jacobian run in an integrator of their own
+      // (cycle_jacobian.h) on another copy of the deck. All evaluations of the
+      // solve use it, so that G and its Jacobian are of the same map.
+      bool BeginJacobian() override {
+        use_jacobian_ = false;
+        if (jacobian_refused_) return false;
+        std::string error;
+        try {
+          if (!jacobian_) {
+            jacobian_deck_ = std::make_unique<Simulation>(Simulation::FromJson(scratch_->ToJson()));
+            CycleJacobianOptions options;
+            options.reltol = eval_reltol_;
+            jacobian_ = CycleJacobian::Create(jacobian_deck_->Data(), options, error);
+          }
+          if (jacobian_) {
+            // The solve's unknowns are the differential entries, in another order.
+            const std::vector<size_t>& entries = jacobian_->DifferentialIndex();
+            order_.clear();
+            for (const size_t entry : entries) {
+              const auto it = std::find(index_.begin(), index_.end(), entry);
+              if (it != index_.end()) order_.push_back(static_cast<size_t>(it - index_.begin()));
+            }
+            if (order_.size() != entries.size() || order_.size() != index_.size())
+              error = "its unknowns are not those of the solve";
+            else if (!jacobian_->SetRelativeTolerance(eval_reltol_))
+              error = "its tolerance could not be set";
+            else jacobian_->SetState(base_, error);
+            // The values of the previous cycle's log come after them, in order.
+            while (error.empty() && order_.size() < jacobian_->Size()) order_.push_back(order_.size());
+          }
+        } catch (const std::exception& e) {
+          error = e.what();
+        }
+        if (!error.empty()) {
+          jacobian_refused_ = true;
+          Log("  Newton: no assembled Jacobian (" + error + "); finite differences instead");
+          return false;
+        }
+        use_jacobian_ = true;
+        return true;
+      }
+
+      bool EvaluateWithJacobian(const std::vector<double>& x, std::vector<double>& gx, Eigen::MatrixXd& j) override {
+        if (!use_jacobian_ || x.size() != order_.size()) return false;
+        if (stop_ && stop_()) return false;
+        return EvaluateAssembled(x, gx, &j);
+      }
+
+      std::vector<LogUnknown> LogUnknowns() const override {
+        return use_jacobian_ ? jacobian_->LogUnknowns() : std::vector<LogUnknown>{};
+      }
+
+      std::map<size_t, EndpointState> Logs(const std::vector<double>& values) override {
+        std::map<size_t, EndpointState> logs;
+        if (use_jacobian_) jacobian_->CopyLogs(values, logs);
+        return logs;
+      }
+
       double RelativeTolerance() const override { return reltol_; }
 
       void SetEvaluationTolerance(double reltol) override {
@@ -109,6 +169,32 @@ namespace adsim {
       }
 
     private:
+      bool EvaluateAssembled(const std::vector<double>& x, std::vector<double>& gx, Eigen::MatrixXd* j) {
+        std::vector<double> start(order_.size()), end;
+        for (size_t k = 0; k < order_.size(); ++k) start[k] = x[order_[k]];
+        Eigen::MatrixXd phi;
+        std::string error;
+        try {
+          if (!jacobian_->Evaluate(start, end, j ? &phi : nullptr, error)) {
+            Log("  Newton: a cycle failed (" + error + ")");
+            return false;
+          }
+        } catch (const std::exception& e) {
+          Log(std::string("  Newton: a cycle failed (") + e.what() + ")");
+          return false;
+        }
+        gx.resize(x.size());
+        for (size_t k = 0; k < order_.size(); ++k) gx[order_[k]] = end[k];
+        if (j) {
+          j->resize(phi.rows(), phi.cols());
+          for (Eigen::Index c = 0; c < phi.cols(); ++c)
+            for (Eigen::Index r = 0; r < phi.rows(); ++r)
+              (*j)(static_cast<Eigen::Index>(order_[static_cast<size_t>(r)]),
+                   static_cast<Eigen::Index>(order_[static_cast<size_t>(c)])) = phi(r, c);
+        }
+        return true;
+      }
+
       UserData& live_;
       double reltol_;       // the live run's relative tolerance
       double eval_reltol_;  // the scratch cycles' (SetEvaluationTolerance)
@@ -117,6 +203,13 @@ namespace adsim {
       std::unique_ptr<Simulation> scratch_;
       CycleState base_;
       std::vector<size_t> index_;  // the unknowns' entries of CycleState::y
+      // BeginJacobian: the deck copy, its integrator (released first) and, for
+      // each of its unknowns, the place among the solve's.
+      std::unique_ptr<Simulation> jacobian_deck_;
+      std::unique_ptr<CycleJacobian> jacobian_;
+      std::vector<size_t> order_;
+      bool use_jacobian_ = false;
+      bool jacobian_refused_ = false;
     };
   }
 
@@ -559,7 +652,8 @@ namespace adsim {
 
     // The solver's CSS accelerator starts the run afresh; Newton-Krylov gets
     // its cycle map (scratch cycles, cancelled with the run).
-    if (data.settings.acc_css.method_ == AccelerationMethod::NEWTON_KRYLOV) {
+    if (data.settings.acc_css.method_ == AccelerationMethod::NEWTON_KRYLOV
+        || data.settings.acc_css.method_ == AccelerationMethod::NEWTON) {
       auto cancel = options.cancel;
       solver.Accelerator().SetCycleMap(std::make_shared<SimulationCycleMap>(
           data, overrides.reltol.value_or(data.settings.reltol),
@@ -693,7 +787,8 @@ namespace adsim {
       messages_.push_back({level, msg});
       if (chunked_on_message_) chunked_on_message_(level, msg);
     });
-    if (data.settings.acc_css.method_ == AccelerationMethod::NEWTON_KRYLOV) {
+    if (data.settings.acc_css.method_ == AccelerationMethod::NEWTON_KRYLOV
+        || data.settings.acc_css.method_ == AccelerationMethod::NEWTON) {
       // The cycle map of a chunked run: its Newton-Krylov solve runs inside
       // one Advance call (the solve's cycles are not chunked).
       chunked_->Accelerator().SetCycleMap(std::make_shared<SimulationCycleMap>(

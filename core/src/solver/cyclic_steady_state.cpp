@@ -674,6 +674,7 @@ namespace adsim {
     switch (method_) {
       case AccelerationMethod::AITKEN: return AccelerateAitken(state, cycle_index, note, allow_jump);
       case AccelerationMethod::ANDERSON: return AccelerateAnderson(state, cycle_index, note, allow_jump);
+      case AccelerationMethod::NEWTON:
       case AccelerationMethod::NEWTON_KRYLOV: return AccelerateNewtonKrylov(state, cycle_index, note, allow_jump);
       case AccelerationMethod::NONE: break;
     }
@@ -1110,7 +1111,8 @@ namespace adsim {
     // Keep an iterate physical, as a jump is: clip at zero and renormalise
     // the mole fractions of each cell to sum to one.
     void ProjectNewtonIterate(const NewtonLayout& layout, std::vector<double>& x) {
-      for (double& v : x) v = std::max(v, 0.0);
+      // The values of a log, after the unknowns, keep their sign.
+      for (size_t i = 0; i < layout.unknowns.size() && i < x.size(); ++i) x[i] = std::max(x[i], 0.0);
       for (const auto& [cell, indices] : layout.mole_fraction_cells) {
         double sum = 0.0;
         for (size_t i : indices) sum += x[i];
@@ -1129,6 +1131,11 @@ namespace adsim {
       for (size_t i = 0; i < v.size(); ++i) out += (i ? ", " : "") + std::to_string(v[i]);
       return out;
     }
+  }
+
+  void CSSAccelerator::UndoLogs(Equations& state) {
+    for (auto& [id, log] : replaced_logs_) state.Run().Endpoint(id) = std::move(log);
+    replaced_logs_.clear();
   }
 
   bool CSSAccelerator::AccelerateNewtonKrylov(Equations& state, int cycle_index, AccelerationNote* note,
@@ -1171,7 +1178,8 @@ namespace adsim {
     // The first solve waits for the natural change to fall to
     // newton_start_change_: further out the map is too nonlinear for the
     // Newton steps to pay for their Krylov cycles.
-    if (attempt && newton_records_.empty() && newton_start_change_ > 0.0)
+    if (attempt && newton_records_.empty() && newton_start_change_ > 0.0
+        && method_ == AccelerationMethod::NEWTON_KRYLOV)
       attempt = natural_change >= 0.0 && natural_change <= newton_start_change_;
     if (attempt && newton_settled_residual_ >= 0.0) {
       // After a converged solve: plain cycles, unless the natural change
@@ -1193,6 +1201,7 @@ namespace adsim {
     }
     AndersonStep(state, cycle_index, nullptr, false);
 
+    const std::string name = AccelerationMethodList[static_cast<int>(method_)];
     NewtonKrylovRecord record;
     record.cycle = cycle_index;
     CycleMapEvaluator& evaluator = *cycle_map_;
@@ -1200,7 +1209,7 @@ namespace adsim {
       record.outcome = "the cycle map could not start";
       newton_records_[cycle_index] = record;
       newton_cooldown_ = kNewtonCooldownCycles;
-      if (note) note->skipped = "Newton-Krylov: " + record.outcome;
+      if (note) note->skipped = name + ": " + record.outcome;
       return false;
     }
 
@@ -1213,15 +1222,43 @@ namespace adsim {
     options.max_map_evaluations = newton_max_cycles_;
     options.nonnegative = true;
 
-    const FixedPointNewtonResult result = SolveFixedPointNewtonKrylov(
-        [&evaluator](const std::vector<double>& x, std::vector<double>& gx) { return evaluator.Evaluate(x, gx); },
-        x_end, layout.weights,
-        [&layout](const std::vector<double>& f) { return FieldMaxRms(layout, f); },
-        [&layout](std::vector<double>& x) { ProjectNewtonIterate(layout, x); },
-        options);
+    const bool assembled = method_ == AccelerationMethod::NEWTON && evaluator.BeginJacobian();
+    // With the whole Jacobian, the parts of the previous cycle's log that the
+    // cycle reads are unknowns too. Each signal is a field of the norm.
+    NewtonLayout solve = layout;
+    if (assembled) {
+      options.max_newton_iterations = kNewtonMaxDirectIterations;
+      size_t group = std::numeric_limits<size_t>::max();
+      for (const LogUnknown& u : evaluator.LogUnknowns()) {
+        if (u.group != group) {
+          NewtonLayout::Field field;
+          field.begin = x_end.size();
+          field.weight = 1.0 / u.scale;
+          solve.fields.push_back(field);
+          group = u.group;
+        }
+        x_end.push_back(u.value);
+        solve.weights.push_back(1.0 / u.scale);
+        solve.fields.back().end = x_end.size();
+      }
+    }
+    const auto norm = [&solve](const std::vector<double>& f) { return FieldMaxRms(solve, f); };
+    const auto project = [&solve](std::vector<double>& x) { ProjectNewtonIterate(solve, x); };
+    const FixedPointNewtonResult result =
+        assembled ? SolveFixedPointNewtonDirect(
+                        [&evaluator](const std::vector<double>& x, std::vector<double>& gx, Eigen::MatrixXd* j) {
+                          return j ? evaluator.EvaluateWithJacobian(x, gx, *j) : evaluator.Evaluate(x, gx);
+                        },
+                        x_end, solve.weights, norm, project, options)
+                  : SolveFixedPointNewtonKrylov(
+                        [&evaluator](const std::vector<double>& x, std::vector<double>& gx) {
+                          return evaluator.Evaluate(x, gx);
+                        },
+                        x_end, solve.weights, norm, project, options);
 
     record.newton_iterations = result.newton_iterations;
     record.cycles = result.map_evaluations;
+    record.jacobians = result.jacobian_evaluations;
     record.residuals = result.residual_history;
     record.krylov_vectors = result.krylov_vectors;
     record.floquet_multiplier = result.dominant_multiplier;
@@ -1239,14 +1276,17 @@ namespace adsim {
     }
 
     // Jump to G of the best iterate when the solve improved on the start.
-    const bool jump = result.newton_iterations > 0 && result.gx.size() == n
+    const bool jump = result.newton_iterations > 0 && result.gx.size() == x_end.size()
                    && result.residual < result.initial_residual;
     record.jumped = jump;
     newton_records_[cycle_index] = record;
 
-    std::string summary = "Newton-Krylov: |F| " + FormatNumber(result.initial_residual) + " -> "
+    std::string summary = name + ": |F| " + FormatNumber(result.initial_residual) + " -> "
                         + FormatNumber(result.residual) + " in " + std::to_string(result.newton_iterations)
-                        + " Newton step(s) (Krylov vectors " + FormatList(result.krylov_vectors) + "), "
+                        + " Newton step(s) ("
+                        + (assembled ? std::to_string(result.jacobian_evaluations) + " assembled Jacobian(s)"
+                                     : "Krylov vectors " + FormatList(result.krylov_vectors))
+                        + "), "
                         + std::to_string(result.map_evaluations) + " extra cycles at reltol "
                         + FormatNumber(eval_reltol, 2);
     if (std::isfinite(result.dominant_multiplier))
@@ -1254,15 +1294,23 @@ namespace adsim {
     summary += " (" + result.outcome + ")";
     evaluator.Log("  " + summary);
     if (result.residual_history.size() > 1)
-      evaluator.Log("  Newton-Krylov residuals: " + FormatList(result.residual_history));
+      evaluator.Log("  " + name + " residuals: " + FormatList(result.residual_history));
     if (note) {
       note->fit = summary;
-      if (!jump) note->skipped = "Newton-Krylov: " + result.outcome;
+      if (!jump) note->skipped = name + ": " + result.outcome;
     }
     if (!jump) return false;
 
     for (size_t i = 0; i < n; ++i)
       equations[layout.unknowns[i].equation]->var[layout.unknowns[i].cell] = result.gx[i];
+    replaced_logs_.clear();
+    if (x_end.size() > n) {
+      const std::vector<double> values(result.gx.begin() + static_cast<std::ptrdiff_t>(n), result.gx.end());
+      for (auto& [id, log] : evaluator.Logs(values)) {
+        EndpointState& live = state.Run().Endpoint(id);
+        replaced_logs_[id] = std::exchange(live, std::move(log));
+      }
+    }
     newton_previous_jumped_ = true;
     previous_jumped_ = true;  // Anderson: the next cycle gives no pair
     return true;
