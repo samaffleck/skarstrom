@@ -344,12 +344,27 @@ namespace adsim {
     // round-off cannot dominate, floored at the solver's absolute tolerance on
     // loadings, 1e-8 mol/kg, so an inert bed's round-off loadings do not either),
     // the gas mole fractions (absolute) and the
-    // fluid, solid and wall temperatures (scaled by their RMS). On a deck with
+    // fluid, solid and wall temperatures (scaled by their RMS). The liquid film
+    // on the wall and the liquid hold-up on the solid enter through
+    // CondensateChange. On a deck with
     // a step that ends on a pressure (StepEndCondition), the step durations are
     // results of the state, so the change also includes StepDurationChange: a
     // cycle whose bed state settled but whose step lengths still move is not
     // at CSS. Returns a negative value when either cycle is not in the log.
     static double EndOfCycleStateChange(const EquationLog& logger, int cycle_index);
+
+    // The change of one condensed-water field (the wall liquid film [mol/m2] or
+    // the liquid hold-up [mol/m3]) between the ends of two cycles:
+    //   max(RMS(x_c - x_{c-1}) - abstol, 0) / max(RMS(x_c), abstol),
+    // with abstol the unknowns' absolute tolerance (kCondensateAbsTol). A bed or
+    // wall that is dry at the end of the cycle holds only integrator noise, of
+    // either sign and of any size up to about abstol. Divided by abstol alone,
+    // that noise had to repeat to state_tolerance * abstol (2e-11), which the
+    // integrator does not resolve, so the test could fail for ever (issue #576).
+    // A wet field keeps its own RMS as the scale; there the subtraction is
+    // abstol / RMS, e.g. 1e-6 at an RMS of 1.
+    static constexpr double kCondensateAbsTol = 1e-6;  // Equations::wall_liquid_film, liquid_holdup
+    static double CondensateChange(const std::vector<double>& current, const std::vector<double>& previous);
 
     // Relative cycle-to-cycle change of the step durations, on a deck with a
     // step that ends on a pressure: max over the steps of

@@ -240,14 +240,16 @@ The errors are the same or a little smaller. The steps change by −18 % to +19 
 - The first run of `Illustrative_Humid_DAC_TVSA` on 80 cells with `weno_scaled` stopped with a Newton convergence failure, in an accelerated run from the state of the 40-cell grid. The same run with Newton-Krylov acceleration completed, and so did runs of the deck as shipped on 60, 80 and 100 cells.
 - The integrator tolerance (10⁻⁶) is the same in all the runs. Its own effect on the recovery (about 5×10⁻⁵ on a [test cycle](#convergence-of-the-results)) is common to both schemes.
 
-**Known limitation: condensed water (hold-up or wall film).** With `weno_scaled`, a deck in which water condenses can fail to reach CSS. Its KPIs are constant to approximately six digits, but the state change of a cycle moves irregularly and does not stay below the CSS tolerance. The cause is not known ([issue #576](https://github.com/samaffleck/skarstrom/issues/576)). For a deck with `condensation.holdup.enabled[Component]` or `condensation.wall_film.enabled[Component]`, set `settings.advection_scheme` to `weno`. The two example decks with condensed water store `weno`:
+**Condensed water (hold-up or wall film).** The two example decks with condensed water store `weno`. All three schemes reach CSS at the same cycle on 20 cells:
 
 | Deck (20 cells) | `weno` | `van_leer` | `weno_scaled` |
 |---|---|---|---|
-| `Illustrative_Humid_DAC_TVSA_Wall_Film` | CSS at cycle 12 | CSS at cycle 12 | no CSS in 60 cycles; CSS at cycle 12 on 60 cells |
-| `Illustrative_Humid_DAC_TVSA_Holdup` | CSS at cycle 17 | CSS at cycle 17 | CSS at cycle 22 with `settings.reltol` = 10⁻⁶; no CSS in 60 cycles with 0.9, 0.99 or 1.1×10⁻⁶ or 10⁻⁷, or on 40 cells |
+| `Illustrative_Humid_DAC_TVSA_Wall_Film` | CSS at cycle 12 | CSS at cycle 12 | CSS at cycle 12 |
+| `Illustrative_Humid_DAC_TVSA_Holdup` | CSS at cycle 17 | CSS at cycle 17 | CSS at cycle 17 |
 
-A run of the hold-up deck with `weno_scaled` thus depends on the platform. The other illustrative temperature-swing decks, which have no condensed water, reach CSS at the same cycle with both schemes at 10⁻⁶, and with `weno_scaled` also at 0.99×10⁻⁶, 1.1×10⁻⁶ and 10⁻⁷. Upwind does not reach CSS in 40 cycles on the wall-film deck.
+With `weno_scaled` the CSS cycle is the same on 40 and 60 cells, and with `settings.reltol` = 10⁻⁷. *Changed in 0.29.* Before, these decks could fail to reach CSS with `weno_scaled` and Upwind: the state test read the integrator noise of the dry bed as a change ([Cyclic Steady State](cyclic-steady-state.md#state-test), [issue #576](https://github.com/samaffleck/skarstrom/issues/576)).
+
+The other illustrative temperature-swing decks, which have no condensed water, reach CSS at the same cycle with both schemes at 10⁻⁶, and with `weno_scaled` also at 0.99×10⁻⁶, 1.1×10⁻⁶ and 10⁻⁷.
 
 **Result: `weno_scaled` is the default.** *Changed in 0.28.* The points for and against the change were:
 
@@ -605,8 +607,8 @@ $\Delta_{\text{state}}$ (`CyclicSteadyState::EndOfCycleStateChange`) compares th
 | the loading of each component, and the slow-site loading of a dual-rate component | the RMS total loading, at least 10⁻⁸ mol/kg (the absolute tolerance of the loadings). Thus the round-off loadings of an inert packing give zero change |
 | the mole fraction of each component | 1 |
 | the fluid, solid and wall temperatures | their own RMS |
-| the wall liquid film | its RMS, at least 10⁻⁶ mol/m² |
-| the liquid hold-up | its RMS, at least 10⁻⁶ mol/m³ |
+| the wall liquid film | its RMS, at least 10⁻⁶ mol/m². Only the change above 10⁻⁶ mol/m² counts (`CondensateChange`) |
+| the liquid hold-up | its RMS, at least 10⁻⁶ mol/m³. Only the change above 10⁻⁶ mol/m³ counts (`CondensateChange`) |
 | the step durations, for a deck with a step that ends on a pressure | the relative change of each duration (`StepDurationChange`) |
 
 A liquid deck scales each trace component by its reference mole fraction and loading. A cycle whose $\Delta_{\text{state}}$ is more than 1.5 times that of the cycle before it, and more than $\max(10^{-6}, 0.25\,\varepsilon_{\text{state}})$, does not pass inside the window (`StateChangeRising`).
