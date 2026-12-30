@@ -141,6 +141,14 @@ namespace adsim::test {
 
   // ---- the example decks -----------------------------------------------------
 
+  // Removes the named sources and sinks of a deck: each endpoint keeps the
+  // values that its line gave it. For the tests of an endpoint's own values.
+  inline void RemoveAllLines(UserData& deck) {
+    std::string err;
+    while (!deck.cycle.lines_.empty())
+      if (!RemoveLine(deck, deck.cycle.lines_.back().id_, err)) throw std::runtime_error(err);
+  }
+
   // Gives `deck` the named sources and sinks (lines) of the deck file `file`.
   // The tests build a deck without them: the names of an example deck are in
   // its file only. Nothing happens if the deck has lines or the file has none.
@@ -163,8 +171,7 @@ namespace adsim::test {
     // Without the lines again, the endpoints have the values of the lines.
     UserData check;
     LoadDeck(check, SaveDeck(deck), nullptr);
-    while (!check.cycle.lines_.empty())
-      if (!RemoveLine(check, check.cycle.lines_.back().id_, err)) throw std::runtime_error(err);
+    RemoveAllLines(check);
     const std::string after = SaveDeck(check);
     if (after == before) return;
     size_t at = 0;

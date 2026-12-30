@@ -278,7 +278,7 @@ namespace adsim {
     AddStep("Depressurization", t2);
     AddClosedBC(BoundaryLocation::TOP, "Depressurization");
     AddPressureOutletBC(CreateLinearBoundaryValue(P2, t2),
-                        BoundaryLocation::BOTTOM, "Depressurization", {{O2, o2_purity}, {N2, 1 - o2_purity}});
+                        BoundaryLocation::BOTTOM, "Depressurization", {{O2, 0.21}, {N2, 0.79}});
 
     // Step 2 – Reverse purge: O2 product in at TOP, vent at BOTTOM (P3)
     AddStep("Purge", t3);
@@ -428,7 +428,7 @@ namespace adsim {
     AddStep("Depressurization", t2);
     AddClosedBC(BoundaryLocation::TOP, "Depressurization");
     AddPressureOutletBC(CreateLinearBoundaryValue(P2, t2),
-                        BoundaryLocation::BOTTOM, "Depressurization", {{O2, 0.9}, {N2, 0.1}});
+                        BoundaryLocation::BOTTOM, "Depressurization", {{O2, 0.21}, {N2, 0.79}});
 
     // Step 2 – Reverse purge: O2 product in at TOP (vacuum), vent at BOTTOM (P3)
     AddStep("Purge", t3);

@@ -55,10 +55,14 @@ def save_deck(sim: skarstrom.Simulation, name: str) -> Path:
     """
     path = DECKS / f"{name}.json"
     before = {p.path: p.value for p in sim.parameters()}
-    for line in skarstrom.Simulation(path).lines:
-        sim.add_line(line.name, line.kind, pressure=line.pressure, temperature=line.temperature, y=line.y.to_dict())
+    old = skarstrom.Simulation(path)
+    for line in old.lines:
+        new = sim.add_line(line.name, line.kind)
         for end in line.endpoints:
             sim.edit.set_endpoint_line(end.id, line.name)
+        for p in old.parameters():  # the values as written, so a formula stays a formula
+            if p.path.startswith(f"line[{line.id}]."):
+                sim[p.path.replace(f"line[{line.id}]", f"line[{new.id}]", 1)] = p.text
     text = sim.to_json()
     for line in list(sim.lines):
         sim.edit.remove_line(line)

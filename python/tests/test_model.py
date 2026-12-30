@@ -229,7 +229,7 @@ def test_groups(perez):
     assert perez.bed.diameter > 0 and perez.wall.thickness > 0
     for node in (perez.cycle, perez.settings, perez.css, perez.energy_balance, perez.info, perez.bed,
                  perez.wall, perez.steps[0], perez.steps[0].bottom, perez.layers[0], perez.adsorbents[0],
-                 perez.adsorbents[0].isotherm, perez.steps[0].bottom.y):
+                 perez.adsorbents[0].isotherm, perez.lines[0], perez.lines[0].y):
         assert repr(node)
 
 
@@ -287,7 +287,7 @@ def test_every_registry_parameter_is_reachable_as_an_attribute(example):
                   sim.initial_conditions, sim.fluid, sim.condensation, sim.cost, sim.study_settings, sim.kpi_tracked,
                   sim.reaction_kpi, sim.kpi_settings, sim.lifetime, sim.emissions):
         _walk(group, seen)
-    for coll in (sim.steps, sim.layers, sim.adsorbents):
+    for coll in (sim.steps, sim.layers, sim.adsorbents, sim.lines):
         for item in coll:
             _walk(item, seen)
     _walk(sim.variables, seen)
@@ -317,6 +317,7 @@ def test_declared_fields_document_the_registry_unit():
               "Adsorbent": lambda s: list(s.adsorbents), "Bed": lambda s: [s.bed], "Wall": lambda s: [s.wall],
               "Cycle": lambda s: [s.cycle], "Settings": lambda s: [s.settings], "CSS": lambda s: [s.css],
               "EnergyBalance": lambda s: [s.energy_balance], "Info": lambda s: [s.info],
+              "Line": lambda s: list(s.lines),
               "Endpoint": lambda s: [e for st in s.steps for end in (st.bottom, st.top) for e in end],
               "Pump": lambda s: [e.pump for st in s.steps for end in (st.bottom, st.top) for e in end
                                  if "pump" in e._tree.groups],

@@ -764,7 +764,7 @@ skarstrom examples copy NAME [DEST]         # copy it to edit
 
 `skarstrom run` prints the run status, the CSS result and the KPIs at the last cycle. The deck can be a file or the name of a bundled example (with or without `.json`). These options apply:
 
-- `--set` takes the same paths and values as Python, with units. You can use it more than one time, for example `--set "step[Feed].time=2 min" --set "endpoint[3].pressure=1.5 bar"`. An unknown path stops the command with the message "unknown parameter".
+- `--set` takes the same paths and values as Python, with units. You can use it more than one time, for example `--set "step[Feed].time=2 min" --set "line[Feed].temperature=25 degC"`. An unknown path stops the command with the message "unknown parameter".
 - `--cycles N` sets the cycle limit of the run.
 - `--csv DIR` writes `kpis.csv` (each cycle), `css.csv`, `run.json` and the CSV logs of the solver.
 - `--json` prints the summary as JSON: `deck`, `status`, `message`, `css_reached`, `css_cycle` (0-based, -1 without CSS), `cycles_run`, `wall_time_s`, `stats`, `kpis` (each tracked component in each cycle, `null` for undefined values), `css`, `step_end_pressures`, `warnings` (the operating limits of the last cycle, then the run-health messages), `healthy` and `run_health`. With `--degradation`, it also has `degradation`. It is the easiest way to drive the engine from a different program.

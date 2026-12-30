@@ -110,3 +110,18 @@ def test_case_study_constraints_are_parameters(case):
     sim["variable[n_beds]"] = 4
     assert sim.cycle.total_time == pytest.approx(4 * feed_time)
     assert sum(s.fraction for s in sim.steps) == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("family,case", [("perez_2019_case_study", "Base"), ("perez_2019_case_study", "Base_LPP"),
+                                         ("henrotin_2024", None)], ids=str)
+def test_save_deck_writes_the_same_file(family, case, tmp_path, monkeypatch):
+    """--save-decks keeps the named sources and sinks of the file, with their formulas as written."""
+    common = importlib.import_module("_common")
+    module = importlib.import_module(family)
+    for one, deck in module.DECKS.items():
+        if case is not None and one != case:
+            continue
+        shipped = (EXAMPLES / "decks" / f"{deck}.json").read_bytes()
+        (tmp_path / f"{deck}.json").write_bytes(shipped)
+        monkeypatch.setattr(common, "DECKS", tmp_path)
+        assert common.save_deck(module.build(one), deck).read_bytes() == shipped
