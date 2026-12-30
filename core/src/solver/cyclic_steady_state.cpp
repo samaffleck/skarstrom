@@ -632,10 +632,16 @@ namespace adsim {
       // The loading scale of the state test: the RMS total loading over the
       // cells that carry a loading, floored at the loadings' absolute
       // tolerance (1e-8 mol/kg).
+      // The fields are added in GetEquations() order, not in the order of the
+      // set: that is the order of their addresses, which differs from run to
+      // run, and with three or more loadings the order sets the last bit of
+      // the sum (issue #584).
       std::map<size_t, double> total_loading;
-      for (const Equation* eq : total_loading_fields)
+      for (const Equation* eq : state.GetEquations()) {
+        if (!total_loading_fields.count(eq)) continue;
         for (size_t c = 0; c < eq->var.size(); ++c)
           if (eq->IsActiveAt(c, void_mask) && eq->GetIDValue(c) != 0.0) total_loading[c] += eq->var[c];
+      }
       double loading_sq = 0.0;
       for (const auto& [c, q] : total_loading) loading_sq += q * q;
       scales.loading = std::max(
