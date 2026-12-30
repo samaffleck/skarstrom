@@ -81,7 +81,7 @@ namespace adsim {
 		for (int n = start; n <= end; ++n) {
       const double re = std::max(0.0, Re[n]); // Sometimes Re can go negative as density goes negative as mole fraction goes negative.
       const double h_w = DixonWallCoefficient(k_g[n], k_s[n], eb[n], dp[n], D_c[n], re);
-      const double vel = 0.5 * (u[n] + u[n - 1]);
+      const double vel = state.domain_vectors.MeanCellVelocity(u, n);
       const double k_e = DixonRadialConductivity(k_g[n], k_s[n], eb[n], dp[n], D_c[n], vel, rho_g[n], Cpg[n]);
       hi[n] = LumpedWallHeatTransferCoefficient(h_w, k_e, D_c[n]);
 		}
@@ -109,7 +109,7 @@ namespace adsim {
 		for (int n = layer.domain_.start_index; n <= layer.domain_.end_index; ++n) {
 			const double re = std::max(0.0, Re[n]);
 			const double h_w = LiFinlaysonWallNusselt(re, cylinders) * k_g[n] / dp[n];
-			const double vel = 0.5 * (u[n] + u[n - 1]);
+			const double vel = state.domain_vectors.MeanCellVelocity(u, n);
 			const double k_e = DixonRadialConductivity(k_g[n], k_s[n], eb[n], dp[n], D_c[n], vel, rho_g[n], Cpg[n]);
 			hi[n] = LumpedWallHeatTransferCoefficient(h_w, k_e, D_c[n]);
 		}

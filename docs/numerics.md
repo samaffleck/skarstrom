@@ -65,6 +65,20 @@ $$
 
 with $h$ the distance between the two cell centres and $k_{n+1/2}$ the cell-width-weighted harmonic mean, so that $k_{n+1/2}/h_{n+1/2} = 1/\left(\Delta z_n/2k_n + \Delta z_{n+1}/2k_{n+1}\right)$ is the conductance of the two half cells in series. In the component balance $\phi = y_i$ and $k = \varepsilon_b D_{ax}$, times the face concentration $P_{n+1/2}/(R\thinspace T_{n+1/2})$: the half cells in series of the product $\varepsilon_b D_{ax}$, which is $\varepsilon_b$ times the harmonic mean of $D_{ax}$ where the two cells have the same voidage. In the gas energy balance (LTE, and the gas of LTNE) $\phi = T$ and $k = \lambda_{ax}$, as for the [solid conduction](energy-balance.md) of a structured layer; in the [wall](wall-energy-balance.md) $\phi = T_w$ and $k = k_w$. Each balance takes the difference of its two face fluxes (the wall per unit volume, divided by $\Delta z_n$). The flux through a face is therefore the same for the two cells that share it, and dispersion and conduction move species and heat between cells without creating or destroying any, also at a layer interface where the cell width, the voidage or the coefficient jumps. A face that touches a void region carries no dispersion and no gas conduction ($D_{ax} = \lambda_{ax} = 0$ in the void, so the series conductance is zero); the wall conducts across it. The two bed-end faces of the wall span the end cell's own width, the ghost cell mirroring it. Before this was corrected (see the changelog) each cell divided the face gradient by its own width, the component balance also took the cell's own $\varepsilon_b$ and the gas conduction the arithmetic mean of $\lambda_{ax}$, so at an interface one cell lost a different amount from what its neighbour gained (with $\Delta z_n = 2\Delta z_{n+1}$, the finer cell gained twice what the coarser one lost).
 
+**Cross-section of the cells.** The balances contain the area of each face and the volume of each cell. Integrated over cell $n$ and divided by the volume $V_n = \bar A_n \Delta z_n$, each flux term is
+
+$$
+\frac{1}{A}\frac{\partial (A J)}{\partial z} \;\to\; \frac{a_{e,n} J_{n+1/2} - a_{w,n} J_{n-1/2}}{\Delta z_n},\qquad a_{e,n} = \frac{A_{n+1/2}}{\bar A_n},\quad a_{w,n} = \frac{A_{n-1/2}}{\bar A_n}
+$$
+
+- $A_{n+1/2}$ is the area of the face between cells $n$ and $n+1$. $\bar A_n$ is the mean area of cell $n$, that is, its volume divided by its width.
+- All face fluxes take the ratios: convection of moles and of heat, dispersion, and gas conduction. Thus the two cells that share a face exchange the same quantity, for an area that varies along the bed also.
+- In a non-conservative convective term $u\,\partial\phi/\partial z$, the velocity of the cell is the mean of its two face flows over its mean area, $\tfrac12(a_{e,n} u_{n+1/2} + a_{w,n} u_{n-1/2})$.
+- The momentum balance of a face does not change. It uses the superficial velocity at that face.
+- The closures (the Reynolds number and the dispersion models) use the velocity of the cell, $a_{e,n} u_{n+1/2}$.
+- Each bed shape that a deck can have (`cylinder`, `square`, `rectangle`) has a constant area. Then all ratios are 1. The engine compiles each residual two times (`WithCellAreas`, `adsim/objects/domain.h`), and the version for a constant area does not contain the ratios.
+- An area that varies along the bed is available only as a C++ hook for the verification tests (`Bed::area_profile_`). A deck, the parameter registry and Python cannot set it. A bed with a structured layer does not accept it.
+
 **Per-component dispersion.** *New in 0.15.* With a [coefficient per component](mass-balance.md#dispersion-with-a-coefficient-per-component) (every dispersion model but the Constant one), component $i$ has its own face coefficient $k_{i,f}$, the face value of $\varepsilon_b D_{ax,i}$ formed as above. Its flux through the face between cells $a$ and $b$ is
 
 $$

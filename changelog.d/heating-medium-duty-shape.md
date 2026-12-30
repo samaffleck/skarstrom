@@ -1,0 +1,5 @@
+### Fixed — duty of a heating jacket on a square or rectangular column
+- The logged heating-medium duty (`thermal_energy`, `cooling_duty`, `StepHeatDuty::medium_heat_in` and `medium_heat_out`) took the outer wall area $\pi d_o \Delta z$ for every bed shape. It now takes the outer area of the wall balance, $4 d_o V/d_i^2$, so the duty closes the energy balance for a `square` and a `rectangle` bed also. The old duty of the jacket was too low by a factor $\pi/4$ for a square column. Results for a `cylinder` do not change. The temperatures and the cycle energy balance were correct (#580).
+
+### Changed — the balances hold the area of each cell face
+- C++: the finite-volume balances, the masses, the KPI inventories and the grid remap can take a cross-section that varies along the bed (`DomainVectors::face_area`, `Bed::GetLayerMeanArea`). No bed shape of a deck has one, and the results of all decks are the same bit for bit. The only way to set one is the verification hook `Bed::area_profile_`.
