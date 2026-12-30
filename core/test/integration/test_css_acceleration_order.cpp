@@ -12,7 +12,7 @@
 //
 // The test builds the same state many times on a heap whose free blocks are
 // shuffled, so that the loading fields lie in different address orders, and
-// makes one jump from the same three end-of-cycle states each time.
+// makes the same jumps from the same end-of-cycle states each time.
 
 #include <algorithm>
 #include <functional>
@@ -33,6 +33,7 @@ namespace adsim {
 
   namespace {
     constexpr int kLayouts = 40;
+    constexpr int kJumps = 25;  // per layout: a single jump can round the difference away
 
     // Frees blocks of the size of a component field in a random order: the
     // allocator hands them out again in an order unrelated to the addresses.
@@ -61,13 +62,13 @@ namespace adsim {
 
     // The state after one jump from three end-of-cycle states that approach
     // their limit with the ratio 0.6, with irregular values in every cell.
-    std::vector<double> Jump(Equations& state, AccelerationMethod method, bool& jumped) {
+    std::vector<double> Jump(Equations& state, AccelerationMethod method, unsigned seed, bool& jumped) {
       CSSAccelerator acc;
       acc.method_ = method;
       jumped = false;
       double error = 1.0;
       for (int cycle = 2; cycle < 5; ++cycle, error *= 0.6) {
-        std::mt19937 values(7);
+        std::mt19937 values(seed);
         for (Equation* eq : state.GetEquations())
           for (double& v : eq->var) {
             const double base = 0.1 + static_cast<double>(values() % 100003) / 100003.0;
@@ -87,7 +88,7 @@ namespace adsim {
 
   TEST_P(CSSAccelerationOrder, TheJumpDoesNotDependOnTheAddressesOfTheFields) {
     UserData data;
-    LoadFromJson(data, "../examples/decks/Nguyen2022_Fig4.json");
+    LoadFromJson(data, "../examples/decks/Ferreira2015_O2_VPSA_run31.json");
     std::string error;
     ASSERT_TRUE(data.PerformChecks(error)) << error;
 
@@ -103,9 +104,13 @@ namespace adsim {
       ASSERT_GE(order.size(), 3u);  // GUARD: two terms commute
       orders.insert(order);
 
-      bool jumped = false;
-      const std::vector<double> x = Jump(*states.back(), GetParam(), jumped);
-      ASSERT_TRUE(jumped);
+      std::vector<double> x;
+      for (unsigned seed = 0; seed < kJumps; ++seed) {
+        bool jumped = false;
+        const std::vector<double> after = Jump(*states.back(), GetParam(), seed, jumped);
+        ASSERT_TRUE(jumped) << "seed " << seed;
+        x.insert(x.end(), after.begin(), after.end());
+      }
       if (i == 0) reference = x;
       ASSERT_EQ(x.size(), reference.size());
       EXPECT_TRUE(x == reference) << "layout " << i << " gives a different jump";  // bit for bit
