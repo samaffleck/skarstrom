@@ -114,8 +114,9 @@ The parts of a deck are typed objects over the parameter registry (`python/src/s
 from skarstrom import ureg as u
 sim.add_variable("t_feed", 60 * u.s, category="time")   # a user variable, usable in expressions
 sim.steps["Feed"].time = 2 * u.min             # steps by name or position; .by_id(n) by deck ID
-sim.steps[0].bottom.temperature = 298.15     # step end -> its stream/boundary (end[name|i] if several)
-sim.steps["Feed"].bottom.y["CO2"] = 0.15     # components: CoolProp names or formulas
+sim.steps[0].bottom.velocity = 0.4           # step end -> its stream/boundary (end[name|i] if several)
+sim.lines["Feed"].temperature = 298.15       # a named source or sink gives its streams T, y and pressure
+sim.lines["Feed"].y["CO2"] = 0.15            # components: CoolProp names or formulas
 sim.layers[0].length; sim.adsorbents["13X"].isotherm["CO2"].b1; sim.adsorbents[0].kinetics["CO2"]
 sim.variables["t_feed"]; sim.cycle.number_of_cycles; sim.bed; sim.wall; sim.settings; sim.css
 sim.energy_balance; sim.info
