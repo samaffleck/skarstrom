@@ -23,6 +23,7 @@ namespace adsim {
   ) {
     type_ = ValveConnection::CONNECTED;
     partner_ = &connected_stream.endpoint_id_;
+    partner_stream_ = &connected_stream;
     pair_id_ = id;
   }
 
@@ -32,6 +33,7 @@ namespace adsim {
   ) {
     type_ = ValveConnection::CONNECTED;
     partner_ = &connected_pressure_boundary.endpoint_id_;
+    partner_stream_ = nullptr;
     pair_id_ = id;
   }
 
@@ -39,12 +41,14 @@ namespace adsim {
   void Connection::DisconnectKeepID() {
     type_ = ValveConnection::NOT_CONNECTED;
     partner_ = nullptr;
+    partner_stream_ = nullptr;
   }
 
   // Resets id and the replay options (they belong to the pair)
   void Connection::Disconnect() {
     type_ = ValveConnection::NOT_CONNECTED;
     partner_ = nullptr;
+    partner_stream_ = nullptr;
     pair_id_ = 0;
     max_pressure_ = 0.0;
     non_negative_ = false;
