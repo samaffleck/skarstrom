@@ -1,8 +1,7 @@
 {
   "deck": "Streb2021_A6.json",
-  "load_save_is_file": true,
-  "fnv1a64": "2cb1a01967ec7bbd",
-  "bytes": 36034,
+  "fnv1a64": "04ab8b9a72cefb3b",
+  "bytes": 36277,
   "run_writes": [],
   "run_writes_numbers": []
 }

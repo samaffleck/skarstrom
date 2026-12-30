@@ -333,24 +333,6 @@ void Print(const Run& run, const Outcome& o) {
             << std::endl;
 }
 
-// The example deck, in deck file format version 3. The version 1 writer of the
-// other paper tests (test::SaveDeckAtomically) cannot hold the constant gas
-// conductivity, and a deck without it is a different model (H2 recovery
-// 74.4 % in place of 76.9 %). The saved file must read back to the
-// parameters of the run.
-void SaveExampleDeck(Simulation& sim, const std::string& path) {
-  const std::string text = sim.SaveText();
-  test::WriteFileAtomically(path, [&](std::ostream& out) { out << text; });
-  Simulation saved = Simulation::FromFile(path);
-  for (const auto& p : sim.Parameters().All()) {
-    const std::string want = sim.GetParameterText(p.Path()), got = saved.GetParameterText(p.Path());
-    if (p.Info().kind == ParameterKind::String)
-      EXPECT_EQ(got, want) << p.Path();
-    else if (got != want)  // the same number can have another text (1e-04, 0.0001)
-      EXPECT_EQ(saved.GetParameter(p.Path()), sim.GetParameter(p.Path())) << p.Path();
-  }
-}
-
 // Regression bounds: the measured error rounded up (README "Bounds").
 struct TemperatureCase {
   Run run;
@@ -394,7 +376,7 @@ void RunTemperatureCase(const TemperatureCase& c) {
                   FromCurve("fig7/p_peq_model.csv", c.run.p_high, "bar", "Fig. 7 (digitised circle)"), c.tol_p_model);
   // The reference run is the paper's example deck.
   if (c.run.name == std::string(k20bar.name) && !std::getenv("SCHELL_OPT"))
-    SaveExampleDeck(sim, "../examples/decks/Schell2013_20bar_40s.json");
+    test::SaveDeckAtomically(sim, "../examples/decks/Schell2013_20bar_40s.json");
 }
 
 }  // namespace

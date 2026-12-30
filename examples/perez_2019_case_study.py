@@ -336,9 +336,7 @@ def main(argv=None) -> int:
     for case in c.selected(args):
         sim = build(case)
         if args.save_decks:
-            path = c.DECKS / f"{DECKS[case]}.json"
-            sim.save(str(path))
-            print(f"saved {path}")
+            print(f"saved {c.save_deck(sim, DECKS[case])}")
             continue
         if args.cycles is not None:
             sim.cycle.number_of_cycles = int(args.cycles)

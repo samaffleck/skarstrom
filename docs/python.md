@@ -131,8 +131,9 @@ sim = skarstrom.examples.Perez2019_A.load()
 sim.steps                                       # the cycle's steps, in order
 sim.steps["Feed"].time = 120                    # a step by name...
 sim.steps[0].time                               # ...or by position (0-based)
-sim.steps["Feed"].bottom.temperature = 298.15   # the feed-end stream of that step
-sim.steps["Feed"].bottom.y["CO2"] = 0.15        # inlet mole fractions by component
+sim.steps["Feed"].bottom.velocity = 0.085       # the feed-end stream of that step
+sim.lines["Feed"].temperature = 298.15          # a named source or sink of the cycle
+sim.lines["Feed"].y["CO2"] = 0.15               # its mole fractions by component
 sim.steps["Blowdown"].top.pressure_exponential_end = 0.1 * u.bar
 sim.layers[0].length = 1.2 * u.m                # adsorbent layers, feed end first
 sim.layers[0].bed_void_fraction = 0.37
@@ -152,7 +153,7 @@ The rules:
 
 - **Attributes are the fields that each object of that kind has** (`time`, `length`, `temperature`).
 - **Brackets select the things that have a name in the deck**: steps, streams, layers and adsorbents by name, and components. An integer in brackets is a position. `sim.steps.by_id(3)` selects by the ID in the deck.
-- **Each step has a `bottom` (feed end, z = 0) and a `top`.** When that end has one stream or pressure boundary, its fields are available directly (`step.bottom.temperature`). When it has more than one, select one: `step.top["Purge stream"]` or `step.top[0]`.
+- **Each step has a `bottom` (feed end, z = 0) and a `top`.** When that end has one stream or pressure boundary, its fields are available directly (`step.bottom.velocity`). When it has more than one, select one: `step.top["Purge stream"]` or `step.top[0]`.
 - **A misspelt name causes an error.** A misspelt field, or a field that this deck does not have (`fraction` when the steps are timed, `velocity` on a pressure boundary), raises `AttributeError` with the fields that it has. An assignment never makes a new attribute.
 - **Components** are CoolProp names (`"CarbonDioxide"`). The usual formulas (`"CO2"`, `"N2"`, `"CH4"`, `"He"`...) also work.
 - **When you print an object**, it lists its values with units and string paths:
@@ -160,11 +161,16 @@ The rules:
 ```text
 >>> sim.steps["Feed"].bottom
 <steps['Feed'].bottom['Feed inlet'] (endpoint id 1)>
-  temperature         298 K        endpoint[1].temperature
-  velocity            0.08487 m/s  endpoint[1].velocity
-  y['CarbonDioxide']  0.15         endpoint[1].y[CarbonDioxide]
-  y['Nitrogen']       0.85         endpoint[1].y[Nitrogen]
+  velocity  0.08487 m/s  endpoint[1].velocity
+>>> sim.steps["Feed"].bottom.line
+<lines['Feed'] (source, id 1)>
+  pressure            95300 Pa  line[1].pressure
+  temperature         298 K     line[1].temperature
+  y['CarbonDioxide']  0.15      line[1].y[CarbonDioxide]
+  y['Nitrogen']       0.85      line[1].y[Nitrogen]
 ```
+
+*New in 0.29:* the example decks have named [sources and sinks](boundary-conditions.md#lines-named-sources-and-sinks). An endpoint that uses one has no `temperature` and no `y` of its own: set them on the source or sink (`sim.lines["Feed"].temperature`, `line[Feed].temperature`). In a deck without sources and sinks, set them on the stream (`step.bottom.temperature`, `endpoint[1].temperature`).
 
 Each object also has `fields` (its field names), `get(name, unit=None)`, `set(name, value, unit=None)`, `text(name)` (the expression of a value), `path(name)` (the string path, below) and `parameters()` (its entries of `sim.parameters()`, with units and bounds). The objects are typed. Thus editors complete the fields and show the unit of each field.
 
@@ -180,7 +186,7 @@ step.time = 120                       # 120 s
 step.time = 2 * u.min                 # a pint quantity
 step.set("time", 2, "min")            # a number and its unit
 step.get("time", unit="min")          # 2.0: read back in any unit
-step.bottom.temperature = u.Quantity(25, "degC")   # offset units (°C, °F) need Quantity()
+sim.lines["Feed"].temperature = u.Quantity(25, "degC")   # offset units (°C, °F) need Quantity()
 sim.layers[0].set("length", 1.2, "m")
 sim.adsorbents["13X"].heat_of_adsorption.set("CO2", 35, "kJ/mol")
 ```
@@ -227,7 +233,8 @@ Paths look like this:
 |---|---|
 | `cycle.number_of_cycles`, `cycle.total_time` | number of cycles; total cycle time (fraction mode) |
 | `step[2].time`, `step[2].fraction` | a step's duration or cycle fraction |
-| `endpoint[5].temperature`, `endpoint[5].y[CarbonDioxide]` | inlet temperature and mole fraction of a stream or pressure boundary |
+| `line[1].temperature`, `line[1].pressure`, `line[Feed].y[CarbonDioxide]` | values of a named source or sink |
+| `endpoint[5].temperature`, `endpoint[5].y[CarbonDioxide]` | inlet temperature and mole fraction of a stream or pressure boundary without a source or sink |
 | `endpoint[5].velocity`, `.molar_flow`, `.volumetric_flow`, `.mass_flow` | a stream's constant flow |
 | `endpoint[3].pressure` | a pressure boundary's constant pressure (`pressure_linear_end`, `pressure_exponential_end`, `pressure_log_linear_end` for ramps) |
 | `endpoint[5].pump.efficiency` | pump, compressor and vacuum-pump settings |

@@ -662,16 +662,15 @@ import skarstrom as sk
 from skarstrom import ureg as u
 
 sim = sk.examples.Perez2019_A.load()
-sim.edit.make_lines()                         # equal endpoints of the deck share a line
-print(sim.lines)
+print(sim.lines)                              # the example decks name their sources and sinks
 for line in sim.lines:
     print(line.name, line.kind, line.pressure, [e.name for e in line.endpoints])
 
-vent = sim.add_line("Vent", "sink", pressure=1.013 * u.bar, y={"N2": 1.0})
-print(vent.id, sim.get("line[Vent].pressure"))
+stack = sim.add_line("Stack", "sink", pressure=1.013 * u.bar, y={"N2": 1.0})
+print(stack.id, sim.get("line[Stack].pressure"))
 ```
 
-`make_lines` groups the endpoints of one direction that have the same outside pressure, temperature and composition. Two values are the same when they are the same number or the same expression text. Thus `1 [bar]` and `100000` give two lines. A line takes the name of its first stream that has a name. An endpoint with a connection or a buffer tank stays as it is. The results of the deck do not change. A deck from an earlier release has no lines until you make them.
+To make the lines of a deck that has none, call `sim.edit.make_lines()`. It groups the endpoints of one direction that have the same outside pressure, temperature and composition. Two values are the same when they are the same number or the same expression text. Thus `1 [bar]` and `100000` give two lines. A line takes the name of its first stream that has a name. An endpoint with a connection or a buffer tank stays as it is. The results of the deck do not change. A deck from an earlier release has no lines until you make them.
 
 A pressure boundary has no stream name. Give it a name with `sim.edit.set_pressure_boundary_name(endpoint, "Product end")`. The name is a label for the views and the messages. The logs, the KPIs and the references do not use it.
 

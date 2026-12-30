@@ -1,8 +1,7 @@
 {
   "deck": "Schell2013_20bar_40s.json",
-  "load_save_is_file": true,
-  "fnv1a64": "98563419d0fd21c7",
-  "bytes": 18116,
+  "fnv1a64": "921f4ec59b035ee1",
+  "bytes": 18160,
   "run_writes": [],
   "run_writes_numbers": []
 }

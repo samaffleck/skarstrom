@@ -300,6 +300,56 @@
   "cycle": {
     "number_of_cycles": 2000,
     "step_time_mode": "time",
+    "lines": [
+      {
+        "id": 1,
+        "name": "Vacuum",
+        "kind": "sink",
+        "pressure": "14000",
+        "temperature": "293",
+        "y": {
+          "Nitrogen": "0",
+          "Oxygen": "0",
+          "Argon": "0"
+        }
+      },
+      {
+        "id": 2,
+        "name": "Air",
+        "kind": "source",
+        "pressure": "160000",
+        "temperature": "298.15",
+        "y": {
+          "Nitrogen": "0.78",
+          "Oxygen": "0.21",
+          "Argon": "0.01"
+        }
+      },
+      {
+        "id": 3,
+        "name": "O2 product",
+        "kind": "sink",
+        "pressure": "160000",
+        "temperature": "293",
+        "y": {
+          "Nitrogen": "0",
+          "Oxygen": "0",
+          "Argon": "0"
+        }
+      },
+      {
+        "id": 4,
+        "name": "Buffer tank",
+        "kind": "sink",
+        "pressure": "160000",
+        "temperature": "293",
+        "y": {
+          "Nitrogen": "0",
+          "Oxygen": "0",
+          "Argon": "0"
+        }
+      }
+    ],
     "steps": [
       {
         "id": 1,
@@ -363,13 +413,7 @@
               "kind": "valve",
               "id": 2,
               "name": "Vacuum",
-              "temperature": "293",
-              "pressure": "14000",
-              "y": {
-                "Nitrogen": "0",
-                "Oxygen": "0",
-                "Argon": "0"
-              },
+              "line": 1,
               "valve": {
                 "cv": "0.025",
                 "xt": "0.53",
@@ -412,13 +456,7 @@
               "kind": "valve",
               "id": 3,
               "name": "Vacuum",
-              "temperature": "293",
-              "pressure": "14000",
-              "y": {
-                "Nitrogen": "0",
-                "Oxygen": "0",
-                "Argon": "0"
-              },
+              "line": 1,
               "valve": {
                 "cv": "0.025",
                 "xt": "0.53",
@@ -582,13 +620,7 @@
               "kind": "valve",
               "id": 7,
               "name": "Feed",
-              "temperature": "298.15",
-              "pressure": "160000",
-              "y": {
-                "Nitrogen": "0.78",
-                "Oxygen": "0.21",
-                "Argon": "0.01"
-              },
+              "line": 2,
               "valve": {
                 "cv": "0.047",
                 "xt": "0.53",
@@ -627,16 +659,11 @@
           "kind": "pressure",
           "direction": "inlet",
           "id": 8,
-          "temperature": "298.15",
+          "line": 2,
           "pressure": {
             "kind": "linear",
             "end": "160000",
             "use_step_time": true
-          },
-          "y": {
-            "Nitrogen": "0.78",
-            "Oxygen": "0.21",
-            "Argon": "0.01"
           }
         },
         "top": {
@@ -647,45 +674,30 @@
               "kind": "flow",
               "id": 9,
               "name": "Product",
-              "temperature": "293",
+              "line": 3,
               "flow": {
                 "kind": "molar_flow",
                 "molar_flow": "0.0002007673775319"
-              },
-              "y": {
-                "Nitrogen": "0",
-                "Oxygen": "0",
-                "Argon": "0"
               }
             },
             {
               "kind": "flow",
               "id": 10,
               "name": "Purge draw",
-              "temperature": "293",
+              "line": 4,
               "flow": {
                 "kind": "molar_flow",
                 "molar_flow": "7.43582879747777e-05"
-              },
-              "y": {
-                "Nitrogen": "0",
-                "Oxygen": "0",
-                "Argon": "0"
               }
             },
             {
               "kind": "flow",
               "id": 11,
               "name": "Backfill draw",
-              "temperature": "293",
+              "line": 4,
               "flow": {
                 "kind": "molar_flow",
                 "molar_flow": "0.00184"
-              },
-              "y": {
-                "Nitrogen": "0",
-                "Oxygen": "0",
-                "Argon": "0"
               }
             }
           ]

@@ -1,8 +1,7 @@
 {
   "deck": "Henrotin2024_13X_Exp23.json",
-  "load_save_is_file": true,
-  "fnv1a64": "d67c5c84bd390b6a",
-  "bytes": 27749,
+  "fnv1a64": "c60ab8ad85eb0895",
+  "bytes": 27571,
   "run_writes": [],
   "run_writes_numbers": []
 }
