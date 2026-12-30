@@ -111,6 +111,7 @@ from .model import (
     Isotherm,
     Kinetics,
     Layer,
+    Line,
     NodeMap,
     Settings,
     Step,
@@ -172,6 +173,7 @@ __all__ = [
     "OutletCondensation",
     "Kinetics",
     "Layer",
+    "Line",
     "NodeMap",
     "Parameter",
     "PolynomialPower",
@@ -818,16 +820,16 @@ class Simulation:
     def save(self, path: PathLike) -> None:
         """Write the deck (with any parameter changes) as a deck file.
 
-        The file is deck file format version 2, keyed on the parameter
+        The file is deck file format version 4, keyed on the parameter
         registry (docs/deck-file-format.md). The deck is not modified, two
         saves give the same bytes, and a save after a run writes the same
         bytes as a save before it (the run's results are not saved). An engine
-        before 0.24 cannot read the file.
+        before 0.29 cannot read the file.
         """
         self._sim.save(os.fspath(path))
 
     def to_json(self) -> str:
-        """The deck as deck file format version 2 text: the bytes ``save`` writes."""
+        """The deck as deck file format version 4 text: the bytes ``save`` writes."""
         return self._sim.to_json()
 
     def copy(self) -> "Simulation":
@@ -858,6 +860,11 @@ class Simulation:
     def steps(self) -> Collection[Step]:
         """The cycle's steps in order: ``sim.steps["Feed"]``, ``sim.steps[0]``."""
         return _model._steps(self)
+
+    @property
+    def lines(self) -> Collection[Line]:
+        """The cycle's named sources and sinks: ``sim.lines["Feed"].pressure``. *New in 0.29.*"""
+        return _model._lines(self)
 
     @property
     def layers(self) -> Collection[Layer]:
@@ -1343,12 +1350,31 @@ class Simulation:
             step.fraction = fraction
         return step
 
+    def add_line(self, name: str, kind: str = "source", pressure: Any = None, temperature: Any = None,
+                 y: Optional[Dict[str, Any]] = None) -> Line:
+        """A named line outside the beds that endpoints can share (``endpoint.set_line(line)``):
+        a ``"source"`` for inlets or a ``"sink"`` for outlets, with its ``pressure`` [Pa],
+        ``temperature`` [K] and composition ``y`` (for a sink: of a backflow that feeds another stream).
+        *New in 0.29.*"""
+        line_id = self._build("add_line", kind, name)
+        line = self.lines.by_id(line_id)
+        if pressure is not None:
+            line.pressure = pressure
+        if temperature is not None:
+            line.temperature = temperature
+        for component, value in (y or {}).items():
+            line.y[component] = value
+        return line
+
     def connect(self, a: Any, b: Any, max_pressure: Any = None, non_negative: bool = False) -> None:
         """Connect two endpoints so one supplies the other (light-product pressurisation, a purge
         drawn from another step's product). Each is an Endpoint, a single-endpoint step end, or an ID.
 
-        A set-flow stream in the pair replays its partner's logged flow. Two options limit that
-        replay; they are set on each set-flow stream of the pair (``endpoint.connection``):
+        A set-flow stream in the pair replays its partner's logged flow. When both ends are
+        set-flow streams, the outlet sets the flow of the pair (change its flow to change the
+        exchange) and the inlet replays it; the inlet's own flow is a first-cycle assumption.
+        Two options limit the replay; they are set on each set-flow stream of the pair
+        (``endpoint.connection``):
 
         - ``max_pressure``: the largest bed-end pressure the replayed inflow fills the bed to. At
           the cap the inflow drops to what the bed takes; the rest is not delivered (it stays in

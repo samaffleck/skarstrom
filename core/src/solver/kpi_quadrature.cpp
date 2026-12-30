@@ -170,10 +170,11 @@ namespace adsim {
 
     // Wall volume of cell i over its bed volume: (d_o^2 - d_i^2) / d_i^2,
     // with the wall balance's floored annulus, so the wall balance's terms
-    // times V_w are the bed balance's terms (4 h_i V / d_i (T - T_w)).
+    // times V_w are the bed balance's terms (4 h_i V / d_i (T - T_w)). With a
+    // varying area both carry the cell's wall factor.
     double WallVolumeRatio(const DomainVectors& dv, int i) {
       const double den = detail::DenomFloor(dv.de[i] * dv.de[i] - dv.di[i] * dv.di[i], constants::kMinDenomWallArea);
-      return den / (dv.di[i] * dv.di[i]);
+      return dv.WithWallFactor(den / (dv.di[i] * dv.di[i]), i);
     }
 
     // The column block's integrands at the current state (see ColumnTerm).
@@ -265,7 +266,7 @@ namespace adsim {
         // Condensation on the wall: [Dh_v(T_w) + int_Tw^T Cp_v] dL_w/dt over
         // the inner wall area A_w = 4 V / d_i.
         if (film_liquid) {
-          const double Aw = 4.0 * V / dv.di[i];
+          const double Aw = dv.WithWallFactor(4.0 * V / dv.di[i], i);
           const double dL = state.wall_liquid_film.ddt_var[i];
           const double h = LatentHeat(film_curve, Tw[i]) + fluid.MolarEnthalpyChange(*film_component, Tw[i], T[i]);
           latent += Aw * h * dL;
@@ -282,8 +283,10 @@ namespace adsim {
       const auto& kw = dv.kw;
       const auto& dx = dv.cell_width;
       const int a = 1, b = N - 2;
-      const double ends = dv.volume[a] * WallVolumeRatio(dv, a) * kw[a] * (Tw[0] - Tw[a]) / (dx[a] * dx[a])
-                        + dv.volume[b] * WallVolumeRatio(dv, b) * kw[b] * (Tw[N - 1] - Tw[b]) / (dx[b] * dx[b]);
+      const double end_a = dv.volume[a] * WallVolumeRatio(dv, a) * kw[a] * (Tw[0] - Tw[a]) / (dx[a] * dx[a]);
+      const double end_b = dv.volume[b] * WallVolumeRatio(dv, b) * kw[b] * (Tw[N - 1] - Tw[b]) / (dx[b] * dx[b]);
+      const double ends = dv.uniform_area ? end_a + end_b
+                                          : dv.wall_ratio_bottom[a] * end_a + dv.wall_ratio_top[b] * end_b;
       add(KpiQuadratureLayout::kWallEnds, ends);
     }
   }
@@ -476,7 +479,7 @@ namespace adsim {
         }
         // The wall liquid film of the condensing component: A_w L_w, with
         // A_w = 4 V / d_i the inner wall area of the cell.
-        if (film && n < static_cast<int>(film->size())) amount += 4.0 * (*film)[n] / dv.di[n];
+        if (film && n < static_cast<int>(film->size())) amount += dv.WithWallFactor(4.0 * (*film)[n] / dv.di[n], n);
         // The liquid hold-up on the solid, already per bed volume (0 in void cells).
         if (holdup && n < static_cast<int>(holdup->size()) && !dv.IsVoidCell(n)) amount += (*holdup)[n];
         total += dv.volume[n] * amount;
@@ -559,7 +562,7 @@ namespace adsim {
         if (holdup_liquid) e.holdup += V * state.liquid_holdup.var[n] * LiquidEnthalpy(*holdup_liquid, Ts[n]);
       }
       e.wall += V * WallVolumeRatio(dv, n) * dv.rho_w[n] * dv.Cpw[n] * (Tw[n] - Tref);
-      if (film_liquid) e.film += 4.0 * V / dv.di[n] * state.wall_liquid_film.var[n] * LiquidEnthalpy(*film_liquid, Tw[n]);
+      if (film_liquid) e.film += dv.WithWallFactor(4.0 * V / dv.di[n], n) * state.wall_liquid_film.var[n] * LiquidEnthalpy(*film_liquid, Tw[n]);
     }
     e.valid = std::isfinite(e.Total());
     return e;

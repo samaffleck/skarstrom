@@ -64,7 +64,7 @@ namespace adsim {
     layer.domain_.length = length;
     layer.particle_diameter_ = 0.002;
     layer.eb_ = eb;
-    layer.domain_.n_cells = 100;  // grid-converged with the default WENO scheme (README.md "Grid")
+    layer.domain_.n_cells = 100;  // grid-converged with WENO (README.md "Grid")
     layer.composition_[mof_id] = 1.0;
 
     double Di = 2 * 0.145;

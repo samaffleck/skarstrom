@@ -91,7 +91,7 @@ text, which was not read here. Deviations from this paper's SI are in bold.
 | h_in 8, h_out 10 W/(m² K) | `layer[1]` internal / external heat transfer | SI Table A.1 (fitted) | |
 | KPIs | feed = `Feed 1` + `Feed 2` bottom; product = evacuation bottom | this paper Eqs. 2–4 (p. 6) | transcribed earlier, not re-checked. Purity = CO₂ / (CO₂ + N₂) of the evacuation product; recovery = CO₂ in it / CO₂ fed in the adsorption steps; productivity = CO₂ in it / (m_ads / ρ_p · t_cycle) |
 | CSS | end-of-cycle state, ≥ 5 cycles; caps 50 (A0) and 250 (B0) | VII deck | A0 stops after 38 cycles, B0 after 189 (before 2026-12-19: 39 and 326) |
-| Grid | WENO, 80 cells | VII deck (grid-converged, Nguyen 2023 README) | |
+| Grid | `weno_scaled`, 80 cells | VII deck (grid-converged, Nguyen 2023 README) | |
 
 **Feed velocity.** Table 1 prints a "feed velocity" without saying whether it
 is superficial or interstitial. The Nguyen 2023 decks read it as interstitial,

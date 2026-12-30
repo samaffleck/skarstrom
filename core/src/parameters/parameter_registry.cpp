@@ -544,6 +544,7 @@ namespace adsim {
     void Emplace(const std::string& path, const std::string& alias, const std::string& category,
                  const std::string& subcategory, const std::string& name, const std::string& unit,
                  ExpressionParam& param, double lo, double hi) {
+      if (given_.count(&param)) return;
       auto& p = Add(Info(path, alias, category, subcategory, name, unit, ParameterKind::Expression, lo, hi));
       p.expr_ = &param;
       p.value_ = &param.Get();
@@ -609,7 +610,7 @@ namespace adsim {
       if (!kind) return;
       for (const auto& [name, param] : fields) {
         const KindParameter* d = kind->Find(name);
-        if (!d || !param) continue;
+        if (!d || !param || given_.count(param)) continue;
         const KindParameter p = adjust ? adjust(*d) : *d;
         Emplace(path_head + name, alias_head + name, category, sub, p.Label(), p.unit, *param, p.lower, p.upper);
         if (!p.tunable) out.back().info_.tunable = false;
@@ -658,6 +659,9 @@ namespace adsim {
     }
 
     // ---- cycle -----------------------------------------------------------
+    // The endpoint parameters that a line gives (Cycle::LineTargets): the
+    // line's own entries are the ones to set, so these are not listed.
+    std::set<const ExpressionParam*> given_;
     const Bed* bed_ = nullptr;  // layer names for energy-source aliases
     const Fluid* fluid_ = nullptr;  // mass-concentration units of the compositions (liquid decks)
 
@@ -702,7 +706,28 @@ namespace adsim {
         Emplace("cycle.total_time", "", "cycle", "cycle", "total cycle time", "s",
                 cycle.total_cycle_time_, 1.0, 10000.0);
       }
+      for (auto& line : cycle.lines_) AddLine(line);
+      for (const auto& h : cycle.Endpoints())
+        for (const auto& target : cycle.LineTargets(h)) given_.insert(target.first);
       for (auto& step : cycle.step_list_) AddStep(step, cycle.step_time_mode_);
+      given_.clear();
+    }
+
+    // A named source or sink: line[ID].pressure, .temperature and .y[C].
+    void AddLine(Line& line) {
+      const bool source = line.kind_ == LineKind::SOURCE;
+      const EndpointScope ls{Bracket("line", std::to_string(line.id_)), Bracket("line", line.name_), line.name_};
+      const std::string what = LineKindName(line.kind_);
+      Emplace(ls.path + ".pressure", ls.alias + ".pressure", "cycle", ls.subcategory, what + " pressure", "Pa",
+              line.pressure_, 1e4, 1e6);
+      Emplace(ls.path + ".temperature", ls.alias + ".temperature", "cycle", ls.subcategory,
+              what + (source ? " temperature" : " temperature (backflow)"), "K", line.temperature_, 273.0, 473.0);
+      for (auto* entry : InComponentOrder(line.mole_fraction_)) {
+        auto& [component, yi] = *entry;
+        Emplace(ls.path + ".y[" + component + "]", ls.alias + ".y[" + component + "]", "cycle", ls.subcategory,
+                component + (source ? " source mole fraction" : " sink mole fraction (backflow)"), "-", yi, 0.0, 1.0);
+        AllowMassConcentration(component);
+      }
     }
 
     struct EndpointScope {
@@ -848,6 +873,16 @@ namespace adsim {
         if (!inlet)
           Emplace(ep.path + ".pump.speed", ep.alias + ".pump.speed", "cycle", ep.subcategory,
                   "vacuum pump speed: largest suction volume flow (0: none)", "m3/s", p->speed_, 0.0, 1.0);
+        // The pressure setpoint: a control valve in front of the pump holds
+        // the bed-end pressure at the `pressure` profile.
+        EmplaceBool(ep.path + ".use_setpoint", ep.alias + ".use_setpoint", "cycle", ep.subcategory,
+                    "pump pressure setpoint (a control valve holds the bed-end pressure)", p->use_setpoint_);
+        if (p->use_setpoint_) {
+          AddPressureProfile(p->setpoint_.get(), ep, "pressure setpoint");
+          Emplace(ep.path + ".proportional_band", ep.alias + ".proportional_band", "cycle", ep.subcategory,
+                  "pressure setpoint: proportional band (0: 1 % of the setpoint, at least 100 Pa)", "Pa",
+                  p->proportional_band_, 0.0, 1e5);
+        }
       }
       AddBufferTank(stream->buffer_tank_, ep, dynamic_cast<BoundaryStream*>(stream) != nullptr);
     }
@@ -888,6 +923,7 @@ namespace adsim {
     void AddMoleFractions(ExpressionMap& y, const EndpointScope& ep, bool inlet) {
       for (auto* entry : InComponentOrder(y)) {
         auto& [component, yi] = *entry;
+        if (given_.count(&yi)) continue;
         Emplace(ep.path + ".y[" + component + "]", ep.alias + ".y[" + component + "]", "cycle", ep.subcategory,
                 component + (inlet ? " inlet mole fraction" : " backflow mole fraction"), "-", yi, 0.0, 1.0);
         AllowMassConcentration(component);
@@ -952,15 +988,16 @@ namespace adsim {
                   ep.path + ".pump.", ep.alias + ".pump.", "cycle", ep.subcategory);
     }
 
-    // A pressure (pressure boundary or valve) profile starts from the bed
-    // pressure, so its start is not listed; a ramp lasts the step unless
-    // <kind>_use_step_time is off, when <kind>_time is listed too (it must not
-    // exceed the step time; Cycle::PerformChecks).
-    void AddPressureProfile(IBoundaryValue* value, const EndpointScope& ep) {
+    // A pressure (pressure boundary, valve or pump setpoint) profile starts
+    // from the bed pressure, so its start is not listed; a ramp lasts the step
+    // unless <kind>_use_step_time is off, when <kind>_time is listed too (it
+    // must not exceed the step time; Cycle::PerformChecks). `what` names the
+    // value in the descriptions; the leaves are `pressure...` for all three.
+    void AddPressureProfile(IBoundaryValue* value, const EndpointScope& ep, const std::string& what = "pressure") {
       if (!value) return;
       if (auto* bv = dynamic_cast<ConstantBoundaryValue*>(value)) {
         Emplace(ep.path + ".pressure", ep.alias + ".pressure", "cycle", ep.subcategory,
-                "pressure (constant)", "Pa", bv->constant_value_, 1e4, 1e6);
+                what + " (constant)", "Pa", bv->constant_value_, 1e4, 1e6);
         return;
       }
       const KindDescriptor* kind = KindAt(ModelFamily::Profile, static_cast<size_t>(value->GetType()));
@@ -980,11 +1017,11 @@ namespace adsim {
         if (pname == "time") {
           if (!use_step_time) continue;
           EmplaceBool(head + "use_step_time", ahead + "use_step_time", "cycle", ep.subcategory,
-                      "pressure (" + short_label + " ramp over the step time)", *use_step_time);
+                      what + " (" + short_label + " ramp over the step time)", *use_step_time);
           if (*use_step_time) continue;
         }
         const bool quantity = d->unit == kProfileQuantityUnit;
-        Emplace(head + pname, ahead + pname, "cycle", ep.subcategory, "pressure (" + d->Label() + ")",
+        Emplace(head + pname, ahead + pname, "cycle", ep.subcategory, what + " (" + d->Label() + ")",
                 quantity ? "Pa" : d->unit, *param, quantity ? 1e4 : d->lower, quantity ? 1e6 : d->upper);
       }
     }
@@ -1097,6 +1134,11 @@ namespace adsim {
       EmplaceEnum("fluid.viscosity_mode", "", "fluid", "fluid", "gas viscosity mode",
                   fluid.viscosity_mode_, "polynomial,constant");
       Emplace("fluid.viscosity", "", "fluid", "fluid", "constant gas viscosity", "Pa.s", fluid.viscosity_, 1e-6, 1e-4);
+      // 0 = pure-component polynomials, 1 = constant mixture value (fluid.thermal_conductivity).
+      EmplaceEnum("fluid.thermal_conductivity_mode", "", "fluid", "fluid", "gas thermal conductivity mode",
+                  fluid.thermal_conductivity_mode_, "polynomial,constant");
+      Emplace("fluid.thermal_conductivity", "", "fluid", "fluid", "constant gas thermal conductivity", "W/(m-K)",
+              fluid.thermal_conductivity_, 1e-3, 1.0);
       // 0 = gas (ideal-gas law), 1 = liquid (weakly compressible liquid EOS).
       EmplaceEnum("fluid.phase", "", "fluid", "fluid", "fluid phase", fluid.phase_, "gas,liquid");
       // The gas equation of state: 0 = the ideal-gas law, 1 = Peng-Robinson,

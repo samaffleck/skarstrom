@@ -560,6 +560,10 @@ A study changes the deck between runs. A warm start from the CSS of the previous
 | Nguyen2023_Exp_VI | feed CO₂ 0.15 → 0.20 | 48 | 44 | 5e-6 / 5e-5 |
 | Nguyen2023_Exp_VI | cells × 1.5 (80 → 120) | 75 | 15 | 3e-6 / 9e-6 |
 
+**A change of the flow through a connection.** A connection can join two set-flow streams, for example a light-reflux draw and a light-reflux inlet. The outlet of such a pair reads its flow from the deck in each cycle, and the inlet replays it (see [Two set-flow streams](connecting-beds.md#two-set-flow-streams)). Thus a warm start with a new flow reaches the CSS of a cold start with that flow. If the inlet step comes before the outlet step, the first cycle still replays the flow in the state. The next cycles use the new flow. *Changed in 0.28:* before, a warm start kept the flow in the state, and the run reported CSS with the KPIs of the old flow. This had the same effect on the [warm-started optimisation and studies](#warm-started-optimisation-and-studies) and on a warm-started run with Newton–Krylov.
+
+The test `SetFlowConnection.*` (`core/test/integration/test_set_flow_connection.cpp`) compares a warm start and a cold start after a flow change. It covers the two step orders, a molar flow and a velocity, the optimiser and Newton–Krylov.
+
 The saving is largest when the edit leaves the bed near its old CSS, as with a grid refinement. An edit that moves the CSS a long distance still needs many cycles of slow approach. The largest differences come from the cycle where the stop rule stops each run, not from the start.
 
 ### Warm-started optimisation and studies

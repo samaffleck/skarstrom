@@ -1,4 +1,4 @@
-"""The version 2 deck file (in preparation) of every bundled deck validates against the engine's schema
+"""The version 2+ deck file of every bundled deck validates against the engine's schema
 (jsonschema, draft 4), and the committed copy of the schema is the engine's."""
 
 import json
@@ -10,7 +10,7 @@ import skarstrom as sk
 from skarstrom import _core
 
 DECKS = [pytest.param(e, id=e.name) for e in sk.examples.ALL]
-SCHEMA = pathlib.Path(__file__).resolve().parents[2] / "docs" / "schema" / "deck-v2.json"
+SCHEMA = pathlib.Path(__file__).resolve().parents[2] / "docs" / "schema" / "deck-v4.json"
 
 jsonschema = pytest.importorskip("jsonschema")
 
@@ -28,7 +28,7 @@ def test_v2_deck_validates_against_the_schema(example, validator):
     doc = json.loads(text)
     errors = sorted(validator.iter_errors(doc), key=lambda e: list(e.absolute_path))
     assert not errors, "\n".join(f"{list(e.absolute_path)}: {e.message[:200]}" for e in errors[:10])
-    assert doc["format"] == "skarstrom-deck" and doc["format_version"] == 2
+    assert doc["format"] == "skarstrom-deck" and doc["format_version"] == 4
 
 
 @pytest.mark.parametrize("example", DECKS[:3])

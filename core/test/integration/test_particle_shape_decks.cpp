@@ -143,6 +143,10 @@ TEST(ParticleShapeDecks, ExampleDecksAreSpheresAndRunBitwiseLikeV6Archives) {
     const int removed = ToV6(adsim::test::V1DeckText(current.Data(), "simulation"), v6);
     EXPECT_EQ(removed, static_cast<int>(current.Data().bed.layers_.layers_.size()));
     Simulation old = Simulation::FromJson(v6);
+    // The version 1 archive cannot hold the constant gas conductivity (a
+    // version 2 example deck can have it).
+    for (const char* path : {"fluid.thermal_conductivity_mode", "fluid.thermal_conductivity"})
+      old.SetParameter(path, current.GetParameter(path));
     Shorten(current);
     Shorten(old);
     ExpectSameRun(current, old);

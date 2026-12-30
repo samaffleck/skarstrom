@@ -978,19 +978,19 @@
                                                     "Cycle_Endpoint_Summary": {
                                                         "cereal_class_version": 1,
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 0.000010917886752820293,
-                                                        "Average_Temperature": 293.8151243753767,
+                                                        "Total_Moles": 0.00001094935851571347,
+                                                        "Average_Temperature": 293.79078761389709,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "CarbonDioxide",
-                                                                "value": 0.004238538860900564
+                                                                "value": 0.0042280712412260759
                                                             },
                                                             {
                                                                 "key": "Nitrogen",
-                                                                "value": 0.9957614611390995
+                                                                "value": 0.9957719287587739
                                                             }
                                                         ],
-                                                        "Source_Cycle_Index": 188
+                                                        "Source_Cycle_Index": 189
                                                     },
                                                     "Temperature_Profile": {
                                                         "polymorphic_id": 0
@@ -1091,19 +1091,19 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 0.01013817235178872,
-                                                        "Average_Temperature": 293.76312523049418,
+                                                        "Total_Moles": 0.010138226811455606,
+                                                        "Average_Temperature": 293.7413399228064,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "CarbonDioxide",
-                                                                "value": 0.00602759222641854
+                                                                "value": 0.006015353281839728
                                                             },
                                                             {
                                                                 "key": "Nitrogen",
-                                                                "value": 0.9939724077735814
+                                                                "value": 0.9939846467181603
                                                             }
                                                         ],
-                                                        "Source_Cycle_Index": 188
+                                                        "Source_Cycle_Index": 189
                                                     },
                                                     "Temperature_Profile": {
                                                         "polymorphic_id": 0
@@ -1255,19 +1255,19 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 0.0065037519428014938,
-                                                        "Average_Temperature": 295.1499999999999,
+                                                        "Total_Moles": 0.006503751942801495,
+                                                        "Average_Temperature": 295.14999999999989,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "CarbonDioxide",
-                                                                "value": 0.1499999999999998
+                                                                "value": 0.1500000000000001
                                                             },
                                                             {
                                                                 "key": "Nitrogen",
-                                                                "value": 0.8500000000000002
+                                                                "value": 0.8499999999999999
                                                             }
                                                         ],
-                                                        "Source_Cycle_Index": 188
+                                                        "Source_Cycle_Index": 189
                                                     },
                                                     "Temperature_Profile": {
                                                         "polymorphic_id": 0
@@ -1450,19 +1450,19 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 0.007865064688323634,
-                                                        "Average_Temperature": 296.16506898072029,
+                                                        "Total_Moles": 0.007864982755888435,
+                                                        "Average_Temperature": 296.1591917788238,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "CarbonDioxide",
-                                                                "value": 0.005883128958313365
+                                                                "value": 0.005878336136458783
                                                             },
                                                             {
                                                                 "key": "Nitrogen",
-                                                                "value": 0.9941168710416867
+                                                                "value": 0.9941216638635412
                                                             }
                                                         ],
-                                                        "Source_Cycle_Index": 188
+                                                        "Source_Cycle_Index": 189
                                                     },
                                                     "Temperature_Profile": {
                                                         "polymorphic_id": 0
@@ -1572,19 +1572,19 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 0.013918029157595234,
-                                                        "Average_Temperature": 295.1499999999982,
+                                                        "Total_Moles": 0.013918029157595127,
+                                                        "Average_Temperature": 295.1500000000024,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "CarbonDioxide",
-                                                                "value": 0.14999999999999986
+                                                                "value": 0.1500000000000006
                                                             },
                                                             {
                                                                 "key": "Nitrogen",
-                                                                "value": 0.8500000000000001
+                                                                "value": 0.8499999999999994
                                                             }
                                                         ],
-                                                        "Source_Cycle_Index": 188
+                                                        "Source_Cycle_Index": 189
                                                     },
                                                     "Temperature_Profile": {
                                                         "polymorphic_id": 0
@@ -1835,19 +1835,19 @@
                                 },
                                 "Cycle_Endpoint_Summary": {
                                     "Is_Valid": true,
-                                    "Total_Moles": 0.009568579486346846,
-                                    "Average_Temperature": 296.22838579227308,
+                                    "Total_Moles": 0.009568226872423636,
+                                    "Average_Temperature": 296.2296521545574,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.024032885069136826
+                                            "value": 0.024009546992998924
                                         },
                                         {
                                             "key": "Nitrogen",
-                                            "value": 0.9759671149308631
+                                            "value": 0.975990453007001
                                         }
                                     ],
-                                    "Source_Cycle_Index": 188
+                                    "Source_Cycle_Index": 189
                                 },
                                 "Inlet_Temperature_Profile": {
                                     "polymorphic_id": 0
@@ -2048,19 +2048,19 @@
                                 },
                                 "Cycle_Endpoint_Summary": {
                                     "Is_Valid": true,
-                                    "Total_Moles": -0.0029784120891949204,
-                                    "Average_Temperature": 288.3481521439018,
+                                    "Total_Moles": -0.0029786902104386168,
+                                    "Average_Temperature": 288.33920227036688,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.9360280626867463
+                                            "value": 0.9360313379301984
                                         },
                                         {
                                             "key": "Nitrogen",
-                                            "value": 0.06397193731325358
+                                            "value": 0.06396866206980141
                                         }
                                     ],
-                                    "Source_Cycle_Index": 188
+                                    "Source_Cycle_Index": 189
                                 },
                                 "Inlet_Temperature_Profile": {
                                     "polymorphic_id": 0
@@ -2231,19 +2231,19 @@
                                 },
                                 "Cycle_Endpoint_Summary": {
                                     "Is_Valid": true,
-                                    "Total_Moles": -0.010138434875377235,
-                                    "Average_Temperature": 293.763130143906,
+                                    "Total_Moles": -0.010138397073362407,
+                                    "Average_Temperature": 293.7413428243312,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.006027582500503175
+                                            "value": 0.006015338872082924
                                         },
                                         {
                                             "key": "Nitrogen",
-                                            "value": 0.9939724174994968
+                                            "value": 0.9939846611279171
                                         }
                                     ],
-                                    "Source_Cycle_Index": 188
+                                    "Source_Cycle_Index": 189
                                 },
                                 "Inlet_Temperature_Profile": {
                                     "polymorphic_id": 0
@@ -2362,7 +2362,7 @@
             },
             "max_cycles_to_keep": 1,
             "Maximum_Iterations_Per_Step": 50000,
-            "Advection_Scheme": 1,
+            "Advection_Scheme": 3,
             "Accelerate_Cyclic_Steady_State": {
                 "cereal_class_version": 0,
                 "Method": 0

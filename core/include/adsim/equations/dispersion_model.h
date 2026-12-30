@@ -29,6 +29,7 @@ namespace adsim {
 	class Equations;
 	class Adsorbent;
 	class MixedAdsorbentLayer;
+	struct DomainVectors;
 
 	static const char* AxialDispersionModeList[] = {
 		"Constant",						// 0 
@@ -241,8 +242,8 @@ namespace adsim {
 		DispersionForm Form(const Equations& state, int n) const override;
 
 	private:
-		static double TaylorAris(int n, double dm, const std::vector<double>& u, const std::vector<double>& eb,
-		                         const std::vector<double>& dh, const std::vector<double>& kappa);
+		static double TaylorAris(int n, double dm, const DomainVectors& dv, const std::vector<double>& u,
+		                         const std::vector<double>& eb, const std::vector<double>& dh, const std::vector<double>& kappa);
 
 		friend class cereal::access;
 		// Version 1 archive (deck import; adsorbent and cycle files): frozen. A new

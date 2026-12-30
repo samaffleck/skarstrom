@@ -629,9 +629,10 @@ namespace adsim {
     double CalculateAdsorbentFillCost(const Bed& bed, const AdsorbentDirectory& dir,
                                       const std::vector<AdsorbentID>* only = nullptr) const {
       double cost = 0.0;
-      const double area = bed.GetArea();
-      for (const auto& layer : bed.layers_.layers_) {
-        const double volume = layer.domain_.length * area; // [m3 bed]
+      const auto& layers = bed.layers_.layers_;
+      for (size_t i = 0; i < layers.size(); ++i) {
+        const auto& layer = layers[i];
+        const double volume = layer.domain_.length * bed.GetLayerMeanArea(i); // [m3 bed]
         for (const auto& [ads_id, bulk_density] : layer.GetAdsorbentBulkDensities(dir)) {
           if (only && std::find(only->begin(), only->end(), ads_id) == only->end()) continue;
           auto it = adsorbent_cost_per_kg.find(ads_id);

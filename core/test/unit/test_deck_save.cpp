@@ -48,7 +48,7 @@ std::string ReadText(const fs::path& p) {
 
 bool IsVersion2(const std::string& text) {
   return text.find("\"format\": \"skarstrom-deck\"") != std::string::npos &&
-         text.find("\"format_version\": 2") != std::string::npos;
+         text.find("\"format_version\": " + std::to_string(kDeckFormatVersion)) != std::string::npos;
 }
 
 // The text, its load and a second save are the same bytes.

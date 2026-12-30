@@ -394,6 +394,9 @@ def test_constant_gas_properties_and_isosteric_rt_build_and_round_trip():
     fl.gas_heat_capacity["N2"] = 30.7
     fl.viscosity_mode = "constant"
     fl.viscosity = "1.72e-5 Pa*s"
+    assert fl.thermal_conductivity_mode == "polynomial"
+    fl.thermal_conductivity_mode = "constant"
+    fl.thermal_conductivity = "0.04 W/(m*K)"
     fl.heat_of_adsorption_convention = "isosteric_rt"
     assert fl.viscosity == pytest.approx(1.72e-5)
     assert sim.get("fluid.heat_of_adsorption_convention") == 2
@@ -401,6 +404,8 @@ def test_constant_gas_properties_and_isosteric_rt_build_and_round_trip():
     assert copy.fluid.gas_heat_capacity_mode == "constant"
     assert copy.fluid.gas_heat_capacity["CO2"] == pytest.approx(30.7)
     assert copy.fluid.viscosity_mode == "constant"
+    assert copy.fluid.thermal_conductivity_mode == "constant"
+    assert copy.fluid.thermal_conductivity == pytest.approx(0.04)
     assert copy.fluid.heat_of_adsorption_convention == "isosteric_rt"
     assert_same_deck(sim, copy)
     script = sk.to_script(sim)

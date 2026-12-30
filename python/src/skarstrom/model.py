@@ -194,7 +194,7 @@ class _Index:
             segments = _split_path(p.path)
             self.root.insert(segments, p.path)
             kind, key = segments[0]
-            if key is not None and kind in ("step", "layer", "adsorbent"):
+            if key is not None and kind in ("step", "layer", "adsorbent", "line"):
                 rest = p.path[len(kind) + len(key) + 2 :]  # after "kind[key]"
                 if p.alias.startswith(kind + "[") and p.alias.endswith(rest) and p.alias != p.path:
                     self.names.setdefault((kind, key), p.alias[len(kind) + 1 : len(p.alias) - len(rest) - 1])
@@ -793,7 +793,7 @@ class Settings(_Node):
     max_iters_per_step = Integer()
     """Maximum iterations per step."""
     advection_scheme = Choice()
-    """Advection discretisation: "weno" (the default), "van_leer", "upwind" or "weno_scaled" (steep reaction fronts)."""
+    """Advection discretisation: "weno_scaled" (the default), "weno", "van_leer" or "upwind"."""
     valve_bed_pressure = Choice()
     """Bed-side pressure of the valve law: "face" (the bed end) or "end_cell" (the last cell, as toPSAil)."""
     max_cycles_to_keep = Integer()
@@ -955,6 +955,53 @@ class BufferTank(_Node):
                     if e.get("endpoint") == self._source_of and e.get("buffer_tank"):
                         return self._sim._endpoint(e["buffer_tank"])
         raise AttributeError(f"{self._label} has no source")
+
+
+class Line(_Node):
+    """A named source or sink outside the beds (:meth:`Simulation.add_line`): one pressure,
+    temperature and composition for every endpoint that refers to it. *New in 0.29.*"""
+
+    __slots__ = ("_id", "_name")
+
+    pressure = Real()
+    """Pressure outside the bed [Pa]: of a valve stream, the suction of an inlet's pump, the discharge of an outlet's."""
+    temperature = Real()
+    """Temperature of the gas that a source delivers [K]."""
+
+    def __init__(self, sim: "Simulation", tree: Optional[_Tree], label: str, id: int, name: str) -> None:
+        super().__init__(sim, tree, label)
+        object.__setattr__(self, "_id", id)
+        object.__setattr__(self, "_name", name)
+
+    def _refetch(self) -> Optional[_Node]:
+        return _lines(self._sim).by_id(self._id)
+
+    @property
+    def id(self) -> int:
+        """The line ID stored in the deck (``line[<id>]`` in string paths)."""
+        return self._id
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    @property
+    def kind(self) -> str:
+        """``"source"`` (feeds inlets) or ``"sink"`` (takes outlets)."""
+        return next(str(l["kind"]) for l in self._sim.describe()["lines"] if l["id"] == self._id)
+
+    @property
+    def y(self) -> ValueMap:
+        """Mole fractions by component [-]."""
+        return ValueMap(self._sim, self._tree_or_raise().maps.get("y", {}), f"{self._label}.y")
+
+    @property
+    def endpoints(self) -> List["Endpoint"]:
+        """The endpoints that refer to this line."""
+        return [self._sim._endpoint(e["endpoint"]) for e in _ends(self._sim) if e.get("line") == self._id]
+
+    def _header(self) -> str:
+        return f"<{self._label} ({self.kind}, id {self._id})>"
 
 
 class ConnectionOptions(_Node):
@@ -1165,7 +1212,7 @@ class Endpoint(_Node):
     mass_flow = Real()
     """Inlet mass flow [kg/s]."""
     pressure = Real()
-    """Constant boundary pressure [Pa]."""
+    """Constant boundary pressure [Pa] (on a pump stream with ``use_setpoint``: its pressure setpoint)."""
     pressure_linear_end = Real()
     """Boundary pressure at the end of a linear ramp [Pa]."""
     pressure_linear_use_step_time = Boolean()
@@ -1208,6 +1255,12 @@ class Endpoint(_Node):
     """Pump power polynomial e [W/Pa^4]."""
     power_poly_f = Real()
     """Pump power polynomial f [W/Pa^5]."""
+    use_setpoint = Boolean()
+    """A pump stream holds the bed-end pressure at a setpoint (the ``pressure`` values) with a control
+    valve in front of the pump. *New in 0.28.*"""
+    proportional_band = Real()
+    """Proportional band of a pump stream's pressure setpoint [Pa]: the valve is fully open this far
+    from the setpoint; 0 uses 1 % of the setpoint, at least 100 Pa. *New in 0.28.*"""
 
     def __init__(self, sim: "Simulation", tree: Optional[_Tree], label: str, id: int, name: str,
                  location: str, step: str) -> None:
@@ -1269,6 +1322,28 @@ class Endpoint(_Node):
         tank = BufferTank(self._sim, tree, f"{self._label}.buffer_tank")
         object.__setattr__(tank, "_source_of", self._id)
         return tank
+
+    @property
+    def line(self) -> Optional[Line]:
+        """The line that gives this endpoint its outside pressure, temperature and
+        composition, or ``None``. *New in 0.29.*"""
+        line = next((e["line"] for e in _ends(self._sim) if e["endpoint"] == self._id), None)
+        return None if line is None else _lines(self._sim).by_id(line)
+
+    def set_line(self, line: Any) -> "Endpoint":
+        """Take the outside pressure, temperature and composition from ``line`` (a
+        :class:`Line`, its name or its ID); ``None``: the endpoint's own values again.
+
+        The endpoint's own ``temperature``, ``y``, valve pressure and pump suction or
+        discharge pressure are then not listed: set them on the line. A ramp keeps its
+        shape and ends at the line's value. A pressure boundary keeps its pressure and
+        a pump stream its setpoint. An inlet takes a source, an outlet a sink. An
+        endpoint with a connection or a buffer tank cannot have a line. *New in 0.29.*
+        """
+        if isinstance(line, str):
+            line = _lines(self._sim)[line]
+        self._sim._build("set_line", self._id, 0 if line is None else int(getattr(line, "id", line)))
+        return self._sim._endpoint(self._id)
 
     @property
     def connection(self) -> Optional[ConnectionOptions]:
@@ -1831,6 +1906,11 @@ class Fluid(_Node):
     """"polynomial" (mole-fraction average of the pure-component fits) or "constant" (viscosity)."""
     viscosity = Real()
     """Gas mixture viscosity of the "constant" viscosity mode [Pa.s]."""
+    thermal_conductivity_mode = Choice()
+    """"polynomial" (mole-fraction average of the pure-component fits) or "constant" (thermal_conductivity).
+    *New in 0.27.*"""
+    thermal_conductivity = Real()
+    """Gas mixture thermal conductivity of the "constant" thermal conductivity mode [W/(m.K)]. *New in 0.27.*"""
     phase = Choice()
     """"gas" (ideal-gas law, the default) or "liquid" (a weakly compressible liquid; the first component is the
     solvent, whose liquid data give the heat capacity, viscosity, conductivity and the defaults below).
@@ -2832,6 +2912,24 @@ def _steps(sim: "Simulation") -> Collection[Step]:
             name = index.step_names[i] if i < len(index.step_names) else key
         items.append(Step(sim, tree, f"steps[{name!r}]", int(key), name, i))
     return Collection(items, "steps")
+
+
+def _lines(sim: "Simulation") -> Collection[Line]:
+    index = sim._index()
+    items = []
+    for key, tree in index.root.keyed.get("line", {}).items():
+        name = index.names.get(("line", key), key)
+        items.append(Line(sim, tree, f"lines[{name!r}]", int(key), name))
+    return Collection(items, "lines")
+
+
+def _ends(sim: "Simulation") -> List[Dict[str, Any]]:
+    """Every endpoint's entry in ``describe()``."""
+    out = []
+    for s in sim.describe()["steps"]:
+        for loc in ("bottom", "top"):
+            out += [e for e in [s[loc]] + s[loc].get("streams", []) if e.get("endpoint")]
+    return out
 
 
 def _layers(sim: "Simulation") -> Collection[Layer]:

@@ -19,7 +19,6 @@
 #include <algorithm>
 #include <unordered_map>
 #include <charconv>
-#include <numbers>
 
 namespace adsim {
 
@@ -108,7 +107,8 @@ namespace adsim {
     if (!medium) return flow;
 
     // The same outer-face term as the wall residual (UpdateWallTemperature),
-    // per unit time and over the true outer area pi d_o dx of each cell, with
+    // per unit time and over the outer wall area of each cell in that term
+    // (DomainVectors::wall_outer_area: 4 d_o V / d_i^2 for any shape), with
     // the coefficient the residual uses: h_m in every bed cell, 0 in a void
     // cell (UpdateExternalHeatTransferCoefficient). Taken from the medium, not
     // from the state's coefficient, which a log point taken before the step's
@@ -116,13 +116,12 @@ namespace adsim {
     const double T_m = medium->Temperature(time_in_step);
     const double h_m = medium->heat_transfer_coefficient_;
     const auto& Tw = state.wall_temperature.var;
-    const auto& d_o = state.domain_vectors.de;
-    const auto& dx = state.domain_vectors.cell_width;
+    const auto& outer_area = state.domain_vectors.wall_outer_area;
     const auto& is_void = state.domain_vectors.is_void_cell;
-    const size_t n = std::min({Tw.size(), d_o.size(), dx.size()});
+    const size_t n = std::min(Tw.size(), outer_area.size());
     for (size_t i = 1; i + 1 < n; ++i) {  // interior cells only
       if (i < is_void.size() && is_void[i]) continue;
-      const double q = std::numbers::pi * d_o[i] * dx[i] * h_m * (T_m - Tw[i]);
+      const double q = outer_area[i] * h_m * (T_m - Tw[i]);
       if (q > 0.0) flow.in += q;
       else flow.out -= q;
     }

@@ -251,6 +251,13 @@ class PumpStream:
     compression model and efficiency (a :class:`Pump`; its ``kind`` follows
     the direction and is ignored). ``y`` and ``temperature`` are the gas a
     compressor delivers.
+
+    ``setpoint`` (a pressure in Pa, or a pressure :class:`Profile` such as
+    ``sk.exponential(1e4)``) puts a control valve in front of the pump that
+    holds the bed-end pressure there: the valve shuts as the bed reaches the
+    setpoint, and is fully open ``proportional_band`` [Pa] away from it (on
+    the pump's side). A pump that cannot keep up runs at its full flow, so
+    the bed stays on its side of the setpoint. *New in 0.28.*
     """
 
     name: str
@@ -258,6 +265,8 @@ class PumpStream:
     pump: Optional[Pump] = None
     y: Optional[Dict[str, Any]] = None
     temperature: Any = None
+    setpoint: Any = None
+    proportional_band: Any = None
 
 
 @dataclass
@@ -411,6 +420,13 @@ def _set_streams(sim: "Simulation", step_id: int, location: str, direction: str,
                 _set_endpoint(sim, eid, "power", st.power)
             for name, value in pump.values.items():
                 _set_endpoint(sim, eid, f"pump.{name}", value)
+            if st.setpoint is not None:
+                prof = _profile(st.setpoint)
+                sim._build("set_pump_setpoint", eid, prof.kind)
+                _apply_profile(sim, eid, "pressure", prof)
+                _set_endpoint(sim, eid, "proportional_band", st.proportional_band)
+            elif st.proportional_band is not None:
+                raise ValueError("proportional_band= needs a setpoint=")
         else:
             raise TypeError("streams are skarstrom.Stream, skarstrom.ValveStream or skarstrom.PumpStream, "
                             f"not {type(st).__name__}")
@@ -843,6 +859,20 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
     cyc = sim.cycle
     for f in cyc.fields:
         w(f"{name}.cycle.{f} = {_literal(sim, cyc.path(f))}")
+    # Each endpoint is written with the values its line gives it, and then refers to the line.
+    own = sim
+    line_var: Dict[int, str] = {}
+    if d["lines"]:
+        own = sim.copy()
+        for line in d["lines"]:
+            own.edit.remove_line(line["id"])
+            node = sim.lines.by_id(line["id"])
+            v = _var("line_" + line["name"], taken)
+            line_var[line["id"]] = v
+            y = ", ".join(f"{c!r}: {_literal(sim, path)}" for c, path in node.y._paths.items())
+            w(f"{v} = {name}.add_line({line['name']!r}, {line['kind']!r}, "
+              f"pressure={_literal(sim, node.path('pressure'))}, "
+              f"temperature={_literal(sim, node.path('temperature'))}, y={{{y}}})")
     ep_expr: Dict[int, str] = {}
     step_taken: set = set(taken)
     for s in d["steps"]:
@@ -857,8 +887,8 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
             elif end["kind"] == "pressure":
                 eid = end["endpoint"]
                 ep_expr[eid] = f"{v}.{loc}"
-                w(f"{v}.{loc}.set_pressure({end['direction']!r}, {_profile_src(sim, eid, 'pressure', end['profile'])}"
-                  f"{_inlet_src(sim, eid, end['temperature_profile'])}{_pump_src(sim, eid, end['pump'])})")
+                w(f"{v}.{loc}.set_pressure({end['direction']!r}, {_profile_src(own, eid, 'pressure', end['profile'])}"
+                  f"{_inlet_src(own, eid, end['temperature_profile'])}{_pump_src(own, eid, end['pump'])})")
             else:
                 items = []
                 names = [st["name"] for st in end["streams"]]
@@ -868,27 +898,33 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
                     ep_expr[eid] = f"{v}.{loc}[{key}]"
                     if st["type"] == "valve":
                         items.append(f"    sk.ValveStream({st['name']!r}, "
-                                     f"pressure={_profile_src(sim, eid, 'pressure', st['profile'])}, "
-                                     f"cv={_literal(sim, f'endpoint[{eid}].valve.cv')}, "
-                                     f"xt={_literal(sim, f'endpoint[{eid}].valve.xt')}"
-                                     f"{', check_valve=True' if sim.get(f'endpoint[{eid}].valve.check_valve') else ''}"
-                                     f"{_valve_ramp_src(sim, eid)}"
-                                     f"{_valve_law_src(sim, eid)}"
-                                     f"{_inlet_src(sim, eid, st['temperature_profile'])}),")
+                                     f"pressure={_profile_src(own, eid, 'pressure', st['profile'])}, "
+                                     f"cv={_literal(own, f'endpoint[{eid}].valve.cv')}, "
+                                     f"xt={_literal(own, f'endpoint[{eid}].valve.xt')}"
+                                     f"{', check_valve=True' if own.get(f'endpoint[{eid}].valve.check_valve') else ''}"
+                                     f"{_valve_ramp_src(own, eid)}"
+                                     f"{_valve_law_src(own, eid)}"
+                                     f"{_inlet_src(own, eid, st['temperature_profile'])}),")
                     elif st["type"] == "flow":
-                        flow = f"sk.{st['flow']}({_profile_src(sim, eid, st['flow'], st['profile'])})"
+                        flow = f"sk.{st['flow']}({_profile_src(own, eid, st['flow'], st['profile'])})"
                         items.append(f"    sk.Stream({st['name']!r}, flow={flow}"
-                                     f"{_inlet_src(sim, eid, st['temperature_profile'])}"
-                                     f"{_pump_src(sim, eid, st['pump'])}),")
+                                     f"{_inlet_src(own, eid, st['temperature_profile'])}"
+                                     f"{_pump_src(own, eid, st['pump'])}),")
                     elif st["type"] == "pump":
                         if st["power"] == "polynomial":
-                            coeffs = ", ".join(f"{c}={_literal(sim, f'endpoint[{eid}].power_poly_{c}')}" for c in "abcdef")
+                            coeffs = ", ".join(f"{c}={_literal(own, f'endpoint[{eid}].power_poly_{c}')}" for c in "abcdef")
                             power = f"sk.polynomial_power({coeffs})"
                         else:
-                            power = _literal(sim, f"endpoint[{eid}].power")
-                        items.append(f"    sk.PumpStream({st['name']!r}, power={power}"
-                                     f"{_inlet_src(sim, eid, st['temperature_profile'])}"
-                                     f"{_pump_src(sim, eid, st['pump'])}),")
+                            power = _literal(own, f"endpoint[{eid}].power")
+                        setpoint = ""
+                        if st["profile"]:  # the setpoint's profile kind, while it is on
+                            setpoint = f", setpoint={_profile_src(own, eid, 'pressure', st['profile'])}"
+                            band = _literal(own, f"endpoint[{eid}].proportional_band")
+                            if band not in ("0.0", "0"):
+                                setpoint += f", proportional_band={band}"
+                        items.append(f"    sk.PumpStream({st['name']!r}, power={power}{setpoint}"
+                                     f"{_inlet_src(own, eid, st['temperature_profile'])}"
+                                     f"{_pump_src(own, eid, st['pump'])}),")
                     else:
                         items.append(f"    # stream {st['name']!r}: a type the builder does not create")
                 w(f"{v}.{loc}.set_streams({end['direction']!r}, [")
@@ -947,6 +983,14 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
                            if cap_path in paths and sim.get_text(cap_path) != "0" else "")
                     w(f"{ep_expr.get(eid, eid)}.set_buffer_tank({ep_expr.get(e['buffer_tank'], e['buffer_tank'])}, "
                       f"percentage={_literal(sim, f'endpoint[{eid}].buffer_tank.percentage')}{cap})")
+    for s in d["steps"]:
+        for loc in ("bottom", "top"):
+            end = s[loc]
+            for e in [end] + end.get("streams", []):
+                if e.get("line"):
+                    w(f"{ep_expr[e['endpoint']]}.set_line({line_var[e['line']]})")
+            if end["kind"] == "pressure" and end["name"]:
+                w(f"{name}.edit.set_pressure_boundary_name({ep_expr[end['endpoint']]}, {end['name']!r})")
     for k in d["kpis"]:
         feed = "[" + ", ".join(ep_expr.get(e, str(e)) for e in k["feed"]) + "]"
         product = "[" + ", ".join(ep_expr.get(e, str(e)) for e in k["product"]) + "]"

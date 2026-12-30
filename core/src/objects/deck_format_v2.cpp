@@ -171,7 +171,7 @@ namespace adsim::deck_v2 {
         {"wall", "wall.", "Wall", false, "Column wall: material, properties, design and its outer boundary."},
         {"layers", "layer[", "Layer", true, "Layers from the bottom (feed end) up."},
         {"initial", "initial.", "Initial", false, "Initial conditions."},
-        {"cycle", "cycle.", "Cycle", false, "The cycle: its steps, their bed ends and the connections between them."},
+        {"cycle", "cycle.", "Cycle", false, "The cycle: its lines (named sources and sinks), its steps, their bed ends and the connections between them."},
         {"energy_balance", "energy_balance.", "EnergyBalance", false, "Isothermal or non-isothermal operation."},
         {"settings", "settings.", "Settings", false, "Integrator, logging and run-warning settings."},
         {"css", "css.", "Css", false, "Cyclic steady state detection."},
@@ -427,12 +427,12 @@ namespace adsim::deck_v2 {
         root_.type = Node::Type::Object;
         Cursor root{&root_, "", "Deck", "", Shape::Object};
         if (collector_) collector_->Object("Deck", Shape::Object, "");
-        Struct(root, "$schema", Node::Make(Node::Type::String, kDeckFormatV2SchemaUrl),
+        Struct(root, "$schema", Node::Make(Node::Type::String, kDeckFormatSchemaUrl),
                {LeafSchema::Type::String, {}, "URL of the JSON Schema of this format version."});
         Struct(root, "format", Node::Make(Node::Type::String, kDeckFormatName),
                {LeafSchema::Type::Const, {kDeckFormatName}, "Identifies a Skarstrom deck file."});
-        Struct(root, "format_version", Node::Make(Node::Type::Integer, std::to_string(kDeckFormatVersion2)),
-               {LeafSchema::Type::Const, {std::to_string(kDeckFormatVersion2)}, "Format version of this file."});
+        Struct(root, "format_version", Node::Make(Node::Type::Integer, std::to_string(kDeckFormatVersion)),
+               {LeafSchema::Type::Const, {std::to_string(kDeckFormatVersion)}, "Format version of this file."});
         for (const Section& s : Sections()) {
           const std::string key = s.key;
           Cursor c = s.array ? Array(root, key, s.def) : Object(root, key, s.def);
@@ -941,9 +941,33 @@ namespace adsim::deck_v2 {
 
       void CycleSection(Cursor& c) {
         Claim(c, "cycle.", {});
+        Lines(c);
         Cursor steps = Array(c, "steps", "Step");
         for (auto& st : d_.cycle.step_list_) Step(steps, st);
         Connections(c);
+      }
+
+      void Lines(Cursor& cycle) {
+        if (d_.cycle.lines_.empty()) return;
+        Cursor lines = Array(cycle, "lines", "Line");
+        for (const auto& line : d_.cycle.lines_) {
+          Cursor l = Push(lines);
+          StructInt(l, "id", static_cast<long long>(line.id_), LeafSchema::Type::Id, "Line id.");
+          StructString(l, "name", line.name_);
+          StructString(l, "kind", LineKindName(line.kind_), LeafSchema::Type::Choice, {"source", "sink"},
+                       "A source feeds inlets; a sink takes outlets (its temperature and composition are those of a "
+                       "backflow).");
+          Claim(l, "line[" + std::to_string(line.id_) + "].", {});
+        }
+      }
+
+      // The endpoint's line, which gives its outside pressure, temperature and
+      // composition: those keys are then absent.
+      void LineRef(Cursor& endpoint, size_t line) {
+        if (!d_.cycle.FindLine(line)) return;
+        StructInt(endpoint, "line", static_cast<long long>(line), LeafSchema::Type::Id,
+                  "The line (cycle.lines) that gives this endpoint its outside pressure, temperature and composition; "
+                  "the endpoint does not have those keys then.");
       }
 
       void Step(Cursor& list, adsim::Step& st) {
@@ -1021,6 +1045,9 @@ namespace adsim::deck_v2 {
         if (pressure) {
           const std::string ep = "endpoint[" + std::to_string(pressure->endpoint_id_) + "].";
           StructInt(e, "id", static_cast<long long>(pressure->endpoint_id_), LeafSchema::Type::Id, "Endpoint id.");
+          if (!pressure->name_.empty())
+            StructString(e, "name", pressure->name_, LeafSchema::Type::String, {}, "The user's name of the boundary (a label).");
+          LineRef(e, pressure->line_id_);
           std::vector<Rule> rules;
           ProfileRule("pressure", pressure->pressure_.get(), rules);
           ProfileRule("temperature", pressure->temperature_profile_.get(), rules);
@@ -1040,6 +1067,7 @@ namespace adsim::deck_v2 {
           Cursor s = Push(streams, kind);
           StructInt(s, "id", static_cast<long long>(st->endpoint_id_), LeafSchema::Type::Id, "Endpoint id.");
           StructString(s, "name", st->name_);
+          LineRef(s, st->line_id_);
           std::vector<Rule> rules;
           ProfileRule("temperature", st->temperature_profile_.get(), rules);
           auto* bs = dynamic_cast<BoundaryStream*>(st.get());
@@ -1052,6 +1080,9 @@ namespace adsim::deck_v2 {
             rules.push_back(SlotRule("", {flow_tag}, {"flow"}));
           }
           if (vs) ProfileRule("pressure", vs->boundary_value_.get(), rules);
+          // A pump stream's pressure setpoint, listed while it is on.
+          IBoundaryValue* setpoint = ps && ps->use_setpoint_ ? ps->setpoint_.get() : nullptr;
+          if (setpoint) ProfileRule("pressure", setpoint, rules);
           if (ps && ps->power_) {
             power_tag = FamilyTag(ModelFamily::PumpPower, static_cast<size_t>(ps->power_->GetType()));
             rules.push_back(SlotRule("", SlotParameters(*FindKindSlot("PumpPower"), power_tag), {"power"}));
@@ -1063,6 +1094,7 @@ namespace adsim::deck_v2 {
             ProfileObject(f, flow_tag, bs->boundary_flow_->profile_.get());
           }
           if (vs) ProfileObject(s, "pressure", vs->boundary_value_.get());
+          if (setpoint) ProfileObject(s, "pressure", setpoint);
           if (!power_tag.empty()) Object(s, "power", "PumpPower", power_tag);
           if (bs) Pump(s, bs->pump_.get(), rules);
           if (ps) Pump(s, ps->pump_.get(), rules);

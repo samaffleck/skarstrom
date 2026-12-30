@@ -280,6 +280,8 @@ namespace adsim {
                              std::unordered_map<std::string, double>& y) const;
     bool PerformChecks(std::string& error_msg, const Fluid& fluid);
 		void SetDirection(BoundaryDirection dir) { direction_ = dir; }
+		// The parent boundary's direction (set by its PerformChecks and Initialise).
+		BoundaryDirection Direction() const { return direction_; }
 
     // The user-specified inlet temperature at `time` (seconds since step
     // start): temperature_ when the profile is constant, otherwise the ramp
@@ -333,6 +335,11 @@ namespace adsim {
     // valve or pump keeps its pressure/power-driven flow, evaluated at the
     // tank's temperature. Mutually exclusive with connection_.
     BufferTankSource buffer_tank_{};
+    // The line (named source or sink, boundary_conditions/line.h) that gives
+    // this endpoint its outside pressure, temperature and composition; 0 =
+    // none, the endpoint's own values. Mutually exclusive with connection_
+    // and buffer_tank_.
+    size_t line_id_ = 0;
 
     // Last step duration seen by Initialise. Buffer-tank inlets use this to
     // turn `total_moles` from the source into a constant molar flow rate.
@@ -378,6 +385,9 @@ namespace adsim {
 				ar(cereal::make_nvp("Endpoint_ID", endpoint_id_));
 			}
 			// version < 4: endpoint_id_ stays 0 and Cycle::EnsureIds assigns it on load.
+			// The line is in the deck file format only; a binary archive
+			// (UserData::Clone) carries it.
+			if constexpr (!cereal::traits::is_text_archive<Archive>::value) ar(cereal::make_nvp("Line_ID", line_id_));
 		}
 	};
 
@@ -439,6 +449,17 @@ namespace adsim {
     double GetPower(const State& run, double outlet_pressure, double molar_flow, double time) override;
 
     double GetMolarFlow(const Equations& state,double time, BoundaryLocation loc) override;
+    // True when this stream sets the flow of its connection: its partner is a
+    // set-flow stream too, so neither end gets a flow from a pressure. The
+    // outlet of such a pair then always runs at its own boundary_flow_ and
+    // the inlet replays it. If both replayed, no run after the first would
+    // read either flow: a warm start would keep the flow of the run its state
+    // came from, and a velocity or volume flow would stay at the moles of the
+    // first cycle. Of two streams with the same direction, the one with the
+    // lower endpoint ID sets the flow, so the pair still conserves moles.
+    // False when not connected, or when the partner is a valve, a pump or a
+    // pressure boundary: this stream then replays the partner's logged flow.
+    bool SetsConnectedFlow() const;
 		void EvaluateExpressions(const EvalContext& ctx) override {
 			IBoundaryStream::EvaluateExpressions(ctx);
 			if (boundary_flow_) boundary_flow_->EvaluateExpressions(ctx);
@@ -469,7 +490,9 @@ namespace adsim {
 	public:
 		PumpBoundaryStream();
 		BoundaryStreamType GetType() override { return BoundaryStreamType::PUMP; }
-		void Initialise(Equations& state, double step_time, BoundaryLocation location, BoundaryDirection dir) override { direction_ = dir; step_time_cached_ = step_time; }
+		// Starts the setpoint profile at the bed-end pressure, as a valve
+		// stream starts its pressure profile.
+		void Initialise(Equations& state, double step_time, BoundaryLocation location, BoundaryDirection dir) override;
 		bool PerformSpecificChecks(std::string& error_msg, const Fluid& fluid) override;
     double GetPower(const State& run, double outlet_pressure, double molar_flow, double time) override;
 
@@ -480,6 +503,8 @@ namespace adsim {
 			if (pump_) pump_->EvaluateExpressions(ctx);
 			ultimate_pressure_.Evaluate(ctx);
 			speed_.Evaluate(ctx);
+			if (setpoint_) setpoint_->EvaluateExpressions(ctx);
+			proportional_band_.Evaluate(ctx);
 		}
 
     std::unique_ptr<IPumpPowerModel> power_{};
@@ -496,6 +521,21 @@ namespace adsim {
     // near-unbounded flow a fixed power gives there. 0 turns it off (the
     // flow follows the power alone). Used on an OUTLET (vacuum pump) only.
     ExpressionParam speed_{0.0};
+    // Pressure setpoint: a control valve between the bed end and the pump
+    // holds the bed-end pressure at setpoint_ (a pressure profile, as a
+    // valve stream's) while the pump can move the gas that takes. The flow
+    // the pump drives (power, speed and ultimate pressure as above) is
+    // scaled by PumpSetpointWeight: 1 (valve fully open) while the bed is
+    // at least proportional_band_ on the pump's side of the setpoint (above
+    // it for a vacuum pump, below it for a compressor), 0 (valve shut) at
+    // the setpoint. A pump that cannot keep up so leaves the bed on the far
+    // side of the setpoint, at its full speed. Off (the pump alone sets the
+    // flow) when use_setpoint_ is false, which older decks load with.
+    bool use_setpoint_ = false;
+    std::unique_ptr<IBoundaryValue> setpoint_{};  // [Pa]
+    // Width of the controller's proportional band [Pa]. 0 uses the default
+    // PumpSetpointBand: 1 % of the setpoint, at least 100 Pa.
+    ExpressionParam proportional_band_{0.0};
 
 	protected:
 		double BedInletTemperature(const Equations& state, double time, BoundaryLocation loc) override;
@@ -509,6 +549,9 @@ namespace adsim {
 		// The discharge pressure of the vacuum pump at `time`: the connected
 		// stream's logged pressure once it has one, else the pump's own.
 		double VacuumDischargePressure(const State& run, const VacuumPump& vp, double time) const;
+		// The shaft power before the setpoint's throttle: the power model,
+		// scaled by the delivered share when the speed limits the flow.
+		double UnthrottledPower(const State& run, double pressure, double molar_flow, double time) const;
 
 		friend class cereal::access;
 		// Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
@@ -524,8 +567,44 @@ namespace adsim {
 			if (version >= 2) ar(cereal::make_nvp("Ultimate_Pressure", ultimate_pressure_));
 			// Version 3 added the pumping speed; older decks have none (off).
 			if (version >= 3) ar(cereal::make_nvp("Speed", speed_));
+			// Version 4 added the pressure setpoint; older decks have none (off).
+			if (version >= 4) {
+				ar(cereal::make_nvp("Use_Setpoint", use_setpoint_),
+				   cereal::make_nvp("Setpoint", setpoint_),
+				   cereal::make_nvp("Proportional_Band", proportional_band_));
+			}
+			if (!setpoint_) setpoint_ = std::make_unique<ConstantBoundaryValue>(kDefaultPumpSetpoint);
 		}
+		// The flow weight of the pressure setpoint at bed-end pressure P and
+		// `time` (1 without a setpoint).
+		double SetpointWeight(const State& run, double P, double time) const;
+
+	public:
+		// The default setpoint of a new pump stream [Pa].
+		static constexpr double kDefaultPumpSetpoint = 1e5;
 	};
+
+	// The proportional band of a pump's pressure setpoint p_set [Pa]: `band`
+	// when it is set (> 0), else 1 % of the setpoint, at least 100 Pa.
+	inline constexpr double kPumpSetpointRelativeBand = 1e-2;
+	inline constexpr double kPumpSetpointMinBand = 100.0;  // [Pa]
+	inline double PumpSetpointBand(double p_set, double band) {
+		if (band > 0.0) return band;
+		return std::max(kPumpSetpointMinBand, kPumpSetpointRelativeBand * std::abs(p_set));
+	}
+	// The opening of the control valve in front of a pump with a pressure
+	// setpoint p_set, at the bed-end pressure P: the C1 smoothstep
+	// x^2 (3 - 2 x) of x = (P - p_set) / band for a vacuum pump (outlet) and
+	// x = (p_set - P) / band for a compressor (inlet), clamped to [0, 1]. It
+	// is 1 at least one band from the setpoint on the pump's side and 0 at
+	// the setpoint and beyond, so the bed settles inside the band while the
+	// pump can keep up.
+	inline double PumpSetpointWeight(double P, double p_set, double band, bool outlet) {
+		const double x = (outlet ? (P - p_set) : (p_set - P)) / PumpSetpointBand(p_set, band);
+		if (x >= 1.0) return 1.0;
+		if (!(x > 0.0)) return 0.0;
+		return x * x * (3.0 - 2.0 * x);
+	}
 
 	// Smooth minimum of a vacuum pump's power-driven suction flow q_power and
 	// its pumping speed S (both m3/s): exactly min(q_power, S) when they
@@ -603,4 +682,4 @@ namespace adsim {
 CEREAL_CLASS_VERSION(adsim::IBoundaryStream, 5);
 CEREAL_CLASS_VERSION(adsim::BoundaryStream, 1);
 CEREAL_CLASS_VERSION(adsim::ValveBoundaryStream, 2);
-CEREAL_CLASS_VERSION(adsim::PumpBoundaryStream, 3);
+CEREAL_CLASS_VERSION(adsim::PumpBoundaryStream, 4);

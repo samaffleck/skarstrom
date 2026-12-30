@@ -112,7 +112,8 @@ def build(case: str = "FiveStepProductPurge") -> sk.Simulation:
         step.top.set_streams("outlet", [
             # The vent back-feeds N2 when the draw takes more gas than the bed supplies at the top.
             sk.ValveStream("Ambient Stream", pressure=1 * u.atm, cv=100.0, xt=0.53, y=N2, temperature=293 * u.K),
-            # The draw's flow is whatever the connected step takes from it.
+            # Feed 1's draw replays what the pressurisation takes. Feed 2's draw sets the purge flow
+            # (both ends of that connection are set-flow streams, and the outlet sets the flow).
             sk.Stream(draw, flow=sk.velocity(0 * u.m / u.s), y={}, temperature=293 * u.K),
         ])
         return step
@@ -163,7 +164,7 @@ def build(case: str = "FiveStepProductPurge") -> sk.Simulation:
     sim.settings.max_err_test_fails = 40
     sim.settings.max_num_steps = 100000
     sim.settings.max_iters_per_step = 50000
-    sim.settings.advection_scheme = "weno"
+    sim.settings.advection_scheme = "weno_scaled"
     sim.settings.max_cycles_to_keep = 1
     sim.settings.max_log_points_per_step = 200
     sim.settings.acceleration_method = "none"

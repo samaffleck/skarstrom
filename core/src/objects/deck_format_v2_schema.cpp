@@ -201,7 +201,8 @@ namespace adsim::deck_v2 {
       b::SetInternalHeatTransfer(d, laminate, "leva");
 
       // Steps: a pressure boundary with a ramp, a temperature ramp, a pump and
-      // a buffer tank; flow, valve and pump streams in and out; a closed end.
+      // a buffer tank; flow, valve and pump streams (one with a pressure
+      // setpoint) in and out; a closed end.
       const size_t feed = b::AddStep(d, "Feed");
       const size_t feed_in = b::SetPressureBoundary(d, feed, "bottom", "inlet", "linear");
       b::SetTemperatureProfile(d, feed_in, "linear");
@@ -210,14 +211,20 @@ namespace adsim::deck_v2 {
       const size_t product = b::AddValveStream(d, feed, "top", "Product", "exponential");
       const size_t vent = b::AddStream(d, feed, "top", "Vent", "velocity", "linear");
       b::SetPump(d, vent, "vacuum_pump", "isothermal", "vacuum_pump");
-      b::AddPumpStream(d, feed, "top", "Evacuation", "polynomial", "isothermal", "polynomial");
+      const size_t evacuation = b::AddPumpStream(d, feed, "top", "Evacuation", "polynomial", "isothermal", "polynomial");
+      // The pump stream's pressure setpoint, as a ramp.
+      b::SetPumpSetpoint(d, evacuation, "exponential");
       b::SetEnergySource(d, feed, packed, true);
       b::SetHeatingMedium(d, feed, true, "linear");
 
       const size_t purge = b::AddStep(d, "Purge");
       b::SetFlowBoundary(d, purge, "top", "inlet");
       const size_t purge_in = b::AddStream(d, purge, "top", "Purge in", "volumetric_flow", "constant");
-      b::AddPumpStream(d, purge, "top", "Blower", "constant", "adiabatic", "constant");
+      const size_t blower = b::AddPumpStream(d, purge, "top", "Blower", "constant", "adiabatic", "constant");
+      const size_t backfill = b::AddValveStream(d, purge, "top", "Backfill", "constant");
+      // Every kind of stream can draw from a buffer tank, not only a set flow.
+      b::SetBufferTank(d, blower, vent);
+      b::SetBufferTank(d, backfill, vent);
       b::SetClosed(d, purge, "bottom");
       b::Connect(d, product, purge_in);
 
@@ -227,8 +234,18 @@ namespace adsim::deck_v2 {
       b::SetFlowBoundary(d, press, "bottom", "inlet");
       const size_t molar = b::AddStream(d, press, "bottom", "Molar", "molar_flow", "exponential");
       b::SetBufferTank(d, molar, vent);
-      b::AddStream(d, press, "bottom", "Mass", "mass_flow", "log_linear");
+      const size_t mass = b::AddStream(d, press, "bottom", "Mass", "mass_flow", "log_linear");
       b::SetHeatingMedium(d, press, true, "constant");
+
+      // Lines: one on each kind of endpoint (a pressure boundary, a set flow, a
+      // valve and a pump), and a named pressure boundary.
+      const size_t header = b::AddLine(d, "source", "Header"), exhaust = b::AddLine(d, "sink", "Exhaust");
+      b::SetLine(d, feed_in, header);
+      b::SetLine(d, mass, header);
+      b::SetLine(d, b::AddValveStream(d, press, "bottom", "Header valve", "linear"), header);
+      b::SetLine(d, vent, exhaust);
+      b::SetLine(d, evacuation, exhaust);
+      SetPressureBoundaryName(d, feed_in, "Feed end", err);
 
       // KPIs, variables, a sensitivity study, emission factors and data.
       b::SetKPI(d, "CarbonDioxide", {feed_in}, {product}, {purge_in});
@@ -467,8 +484,8 @@ namespace adsim::deck_v2 {
     Allocator& a = doc.GetAllocator();
     Value root(rapidjson::kObjectType);
     view_json::Set(root, "$schema", "http://json-schema.org/draft-04/schema#", a);
-    view_json::Set(root, "id", kDeckFormatV2SchemaUrl, a);
-    view_json::Set(root, "title", "Skarstrom deck, format version 2", a);
+    view_json::Set(root, "id", kDeckFormatSchemaUrl, a);
+    view_json::Set(root, "title", "Skarstrom deck, format version " + std::to_string(kDeckFormatVersion), a);
     view_json::Set(root, "description",
                    "A Skarstrom simulation deck. Values are text as the user wrote them (a number, a formula of user "
                    "variables, either with a [unit]); counts are integers and choices their names. Keys are "

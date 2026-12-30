@@ -2152,24 +2152,24 @@
                                 "Cycle_Endpoint_Summary": {
                                     "cereal_class_version": 1,
                                     "Is_Valid": true,
-                                    "Total_Moles": 10.036317296302043,
-                                    "Average_Temperature": 306.6827735362884,
+                                    "Total_Moles": 10.036320589208021,
+                                    "Average_Temperature": 306.6816383040191,
                                     "Average_Mole_Fraction": [
                                         {
                                             "key": "CarbonDioxide",
-                                            "value": 0.041775979431547229
+                                            "value": 0.04177624265067678
                                         },
                                         {
                                             "key": "Helium",
-                                            "value": 0.019446422245085739
+                                            "value": 0.019446435697010969
                                         },
                                         {
                                             "key": "Hydrogen",
-                                            "value": 0.8824682494829325
+                                            "value": 0.8824679879691842
                                         },
                                         {
                                             "key": "Methane",
-                                            "value": 0.056309348840434637
+                                            "value": 0.05630933368312813
                                         }
                                     ],
                                     "Source_Cycle_Index": 0
@@ -2260,12 +2260,12 @@
                                                     },
                                                     "Cycle_Endpoint_Summary": {
                                                         "Is_Valid": true,
-                                                        "Total_Moles": 12.020220135879896,
-                                                        "Average_Temperature": 298.0000000000006,
+                                                        "Total_Moles": 12.020220138284288,
+                                                        "Average_Temperature": 298.0000000000007,
                                                         "Average_Mole_Fraction": [
                                                             {
                                                                 "key": "CarbonDioxide",
-                                                                "value": 0.1999999999999997
+                                                                "value": 0.19999999999999946
                                                             },
                                                             {
                                                                 "key": "Helium",
@@ -2273,11 +2273,11 @@
                                                             },
                                                             {
                                                                 "key": "Hydrogen",
-                                                                "value": 0.7500000000000004
+                                                                "value": 0.7500000000000006
                                                             },
                                                             {
                                                                 "key": "Methane",
-                                                                "value": 0.049999999999999929
+                                                                "value": 0.049999999999999867
                                                             }
                                                         ],
                                                         "Source_Cycle_Index": 0
@@ -2462,7 +2462,7 @@
             },
             "max_cycles_to_keep": 1,
             "Maximum_Iterations_Per_Step": 50000,
-            "Advection_Scheme": 1,
+            "Advection_Scheme": 3,
             "Accelerate_Cyclic_Steady_State": {
                 "cereal_class_version": 0,
                 "Method": 0

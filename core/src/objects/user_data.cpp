@@ -118,6 +118,9 @@ namespace adsim {
     const bool fraction_mode = cycle.step_time_mode_ == StepTimeMode::FRACTION;
     if (fraction_mode)
       visit("Cycle total time", [&] { cycle.total_cycle_time_.Evaluate(ctx); });
+    for (auto& line : cycle.lines_)
+      visit((line.kind_ == LineKind::SOURCE ? "Source '" : "Sink '") + line.name_ + "'",
+            [&] { line.EvaluateExpressions(ctx); });
     for (auto& step : cycle.step_list_) {
       const std::string s = "Step '" + step.step_name_ + "'";
       if (fraction_mode)
@@ -497,7 +500,14 @@ namespace adsim {
     // Options that are not serialised.
     copy.settings = settings;
     copy.model_options_ = model_options_;
+    copy.bed.area_profile_ = bed.area_profile_;
     copy.load_generation_ = load_generation_;
+    // Parameters that only the registry and the version 2 deck format hold:
+    // the frozen version 1 archive above does not carry them. Add each new one
+    // here and in SimulationCycleMap::Begin (simulation.cpp); the test
+    // FluidPropertyModesTest.CloneKeepsEveryFluidParameter fails otherwise.
+    copy.fluid.thermal_conductivity_mode_ = fluid.thermal_conductivity_mode_;
+    copy.fluid.thermal_conductivity_ = fluid.thermal_conductivity_;
     return copy;
   }
 

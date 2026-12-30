@@ -1024,6 +1024,11 @@ namespace adsim {
           title = MemberString(info->value, "Title");
           description = MemberString(info->value, "Description");
         }
+        // Deck file format version 2.
+        if (auto info = deck.FindMember("info"); info != deck.MemberEnd() && info->value.IsObject()) {
+          title = MemberString(info->value, "title");
+          description = MemberString(info->value, "description");
+        }
       }
 
       Value v(rapidjson::kObjectType);

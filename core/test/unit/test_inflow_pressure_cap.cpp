@@ -124,6 +124,7 @@ namespace adsim {
     // On an outlet stream "forward" is out of the bed: the replay of gas
     // into the bed is clipped instead.
     BoundaryStream outlet;
+    outlet.endpoint_id_ = 2;  // after the donor's: the donor sets the flow of this pair
     outlet.SetDirection(BoundaryDirection::OUTLET);
     outlet.connection_.MakeConnection(2, donor);
     outlet.connection_.non_negative_ = true;

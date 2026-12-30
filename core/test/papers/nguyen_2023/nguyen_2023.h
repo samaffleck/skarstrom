@@ -58,7 +58,7 @@ namespace adsim {
       _calf20.domain_.length = length;
       _calf20.particle_diameter_ = 1.0e-3; // ~1 mm pellet diameter (paper Section 2); r_p = 0.5 mm
       _calf20.eb_ = eb;
-      _calf20.domain_.n_cells = 80;  // grid-converged with the default WENO scheme (README.md "Grid")
+      _calf20.domain_.n_cells = 80;  // grid-converged with WENO (README.md "Grid")
       std::get<CylinderBed>(data.bed.shape_).diameter = Di;
 
       auto& _calf20_ads = GetAdsorbent(ads_id);

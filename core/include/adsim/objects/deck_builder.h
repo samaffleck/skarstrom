@@ -275,6 +275,11 @@ void SetTemperatureProfile(UserData& data, size_t endpoint, const std::string& p
 // `energy` and `efficiency` as SetPump. Returns its endpoint ID.
 size_t AddPumpStream(UserData& data, size_t step, const std::string& location, const std::string& name,
                      const std::string& power, const std::string& energy, const std::string& efficiency);
+// The pressure setpoint of a pump stream: "none" switches it off (and keeps
+// its profile), a ProfileKinds kind switches it on with that profile (a
+// constant, or a ramp from the bed-end pressure). The values are set through
+// the registry: endpoint[N].pressure..., endpoint[N].proportional_band.
+void SetPumpSetpoint(UserData& data, size_t endpoint, const std::string& profile);
 // Feed an inlet (a stream or a pressure boundary) from a buffer tank: it
 // draws a percentage (endpoint[N].buffer_tank.percentage, 100 % by default)
 // of the moles endpoint `source` produced in its step's last run, spread over
@@ -282,6 +287,14 @@ size_t AddPumpStream(UserData& data, size_t step, const std::string& location, c
 // has run, the inlet uses its own values. `source` 0 removes the tank. An
 // endpoint with a connection cannot also have a buffer tank.
 void SetBufferTank(UserData& data, size_t endpoint, size_t source);
+// A named line outside the beds ("source": feeds inlets, "sink": takes
+// outlets; boundary_conditions/line.h). Returns its ID; its values are set
+// through the registry: line[ID].pressure, .temperature, .y[C] (0 at first).
+size_t AddLine(UserData& data, const std::string& kind, const std::string& name);
+// Take an endpoint's outside pressure, temperature and composition from a line
+// (0: its own values again). An endpoint with a connection or a buffer tank
+// cannot also have a line.
+void SetLine(UserData& data, size_t endpoint, size_t line);
 // The pump of a flow stream or pressure boundary ("none" removes it).
 void SetPump(UserData& data, size_t endpoint, const std::string& kind, const std::string& energy,
              const std::string& efficiency);

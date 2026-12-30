@@ -111,7 +111,7 @@ with no source in the paper, or a known deviation.
 | **0.012** | `endpoint[1].valve.cv` | **assumption** | PRES feed valve; PRES reaches 15.095 bar |
 | **0.2** | `endpoint[4].valve.cv` | **assumption** | equalisation valve; PED and PER end at the same 7.016 bar |
 | **0.93 × P_H, pure He** | `initial.*` | **assumption** | start only; the CSS does not depend on it (see Determinism) |
-| WENO, 80 cells | `settings.advection_scheme`, `layer[1].cells` | numerics | grid study below |
+| `weno_scaled`, 80 cells | `settings.advection_scheme`, `layer[1].cells` | numerics | grid study below |
 | 0.5 s | `settings.max_step` | numerics | |
 | 60 | `cycle.number_of_cycles` | numerics | within 0.002 pp of the CSS (cycle 73) |
 
@@ -268,7 +268,7 @@ unit. All papers' settings: [../README.md](../README.md#gas-heat-capacity-per-pa
 The PSA deck ran first-order upwind advection on 30 cells. A grid study (10-160
 cells, Richardson extrapolation; [Numerics](../../../../docs/numerics.md#advection-schemes))
 found the He purity converged by 40 WENO cells. The deck now runs WENO, the
-engine's default, on 80 cells; the DCB cases keep 30 cells. Upwind on 30 cells
+engine's default then (`weno_scaled` since 0.28), on 80 cells; the DCB cases keep 30 cells. Upwind on 30 cells
 gave a purity of 99.36 % and a recovery of 63.06 %.
 
 ### Mole-conserving equalisation (2026-11)

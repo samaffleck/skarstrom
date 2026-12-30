@@ -769,6 +769,108 @@ namespace adsim {
   }
 
   // --------------------------------------------------------------------------
+  // Two connected set-flow streams: the outlet runs at its own flow, whatever
+  // its partner logged, and the inlet replays it. When both replayed, the deck
+  // values were dead after the first cycle (a warm start kept the old flow).
+  // --------------------------------------------------------------------------
+  TEST(ConnectedStreamTest, TheOutletOfASetFlowPairSetsTheFlow) {
+    const Equations state = MakeUniformBedState(1e5, 300.0);
+    auto set_flow = [](size_t id, BoundaryDirection dir, double molar_flow) {
+      auto s = std::make_unique<BoundaryStream>();
+      s->endpoint_id_ = id;
+      s->SetDirection(dir);
+      s->boundary_flow_ = std::make_unique<MolarFlowBoundaryValue>();
+      s->boundary_flow_->profile_ = std::make_unique<ConstantBoundaryValue>(molar_flow);
+      return s;
+    };
+    auto connect = [](IBoundaryStream& a, IBoundaryStream& b) {
+      a.connection_.MakeConnection(1, b);
+      b.connection_.MakeConnection(1, a);
+    };
+    // The last run of each end, at the top of its bed: 1 mol/s out of the
+    // outlet's bed and into the inlet's (an earlier value of the flow).
+    auto log = [&](size_t id, double axial) {
+      StreamData& h = state.Run().Endpoint(id).history;
+      h.Clear();
+      h.location_ = BoundaryLocation::TOP;
+      for (double t : {0.0, 10.0}) h.Log(axial, 300.0 * axial, 300.0, 1e5, 0.0, t, {}, {});
+    };
+    log(1, 1.0);
+    log(2, -1.0);
+
+    // The IDs do not matter for an outlet and an inlet.
+    for (const auto& [out_id, in_id] : {std::pair<size_t, size_t>{1, 2}, {2, 1}}) {
+      log(out_id, 1.0);
+      log(in_id, -1.0);
+      auto outlet = set_flow(out_id, BoundaryDirection::OUTLET, 3.0);
+      auto inlet = set_flow(in_id, BoundaryDirection::INLET, 5.0);
+      connect(*outlet, *inlet);
+      EXPECT_TRUE(outlet->SetsConnectedFlow());
+      EXPECT_FALSE(inlet->SetsConnectedFlow());
+      EXPECT_DOUBLE_EQ(outlet->GetMolarFlow(state, 5.0, BoundaryLocation::TOP), 3.0);
+      EXPECT_DOUBLE_EQ(inlet->GetMolarFlow(state, 5.0, BoundaryLocation::TOP), -1.0);
+      // The replay options limit what the inlet's bed takes, not the outlet.
+      outlet->connection_.max_pressure_ = 0.5e5;
+      inlet->connection_.max_pressure_ = 0.5e5;
+      EXPECT_DOUBLE_EQ(outlet->GetMolarFlow(state, 5.0, BoundaryLocation::TOP), 3.0);
+      EXPECT_EQ(inlet->GetMolarFlow(state, 5.0, BoundaryLocation::TOP), 0.0);
+      // Not connected: no pair.
+      outlet->connection_.Disconnect();
+      EXPECT_FALSE(outlet->SetsConnectedFlow());
+    }
+
+    // Two outlets: exactly one sets the flow (the lower ID), so what leaves
+    // its bed enters the other one.
+    auto first = set_flow(1, BoundaryDirection::OUTLET, 3.0);
+    auto second = set_flow(2, BoundaryDirection::OUTLET, 5.0);
+    connect(*first, *second);
+    log(1, 1.0);
+    EXPECT_TRUE(first->SetsConnectedFlow());
+    EXPECT_FALSE(second->SetsConnectedFlow());
+    EXPECT_DOUBLE_EQ(first->GetMolarFlow(state, 5.0, BoundaryLocation::TOP), 3.0);
+    EXPECT_DOUBLE_EQ(second->GetMolarFlow(state, 5.0, BoundaryLocation::TOP), -1.0);
+  }
+
+  // An end whose partner gets its flow from the pressures (a valve, a pump, a
+  // pressure boundary) replays it, also at an outlet: the usual light-product
+  // pressurisation connects a set-flow draw to a pressure inlet.
+  TEST(ConnectedStreamTest, AnOutletReplaysAPressureDrivenPartner) {
+    const Equations state = MakeUniformBedState(1e5, 300.0);
+    StreamData& h = state.Run().Endpoint(2).history;
+    h.Clear();
+    h.location_ = BoundaryLocation::TOP;
+    for (double t : {0.0, 10.0}) h.Log(-1.0, -300.0, 300.0, 1e5, 0.0, t, {}, {});  // 1 mol/s into the partner's bed
+
+    BoundaryStream draw;
+    draw.endpoint_id_ = 1;
+    draw.SetDirection(BoundaryDirection::OUTLET);
+    draw.boundary_flow_ = std::make_unique<MolarFlowBoundaryValue>();
+    draw.boundary_flow_->profile_ = std::make_unique<ConstantBoundaryValue>(3.0);
+    auto expect_replay = [&](const char* partner) {
+      EXPECT_FALSE(draw.SetsConnectedFlow()) << partner;
+      EXPECT_DOUBLE_EQ(draw.GetMolarFlow(state, 5.0, BoundaryLocation::TOP), 1.0) << partner;
+    };
+
+    ValveBoundaryStream valve;
+    valve.endpoint_id_ = 2;
+    valve.SetDirection(BoundaryDirection::INLET);
+    draw.connection_.MakeConnection(1, valve);
+    expect_replay("valve");
+
+    PumpBoundaryStream pump;
+    pump.endpoint_id_ = 2;
+    pump.SetDirection(BoundaryDirection::INLET);
+    draw.connection_.MakeConnection(1, pump);
+    expect_replay("pump");
+
+    // After a stream partner: the link to it must not stay.
+    PressureBoundaryCondition pressure;
+    pressure.endpoint_id_ = 2;
+    draw.connection_.MakeConnection(1, pressure);
+    expect_replay("pressure boundary");
+  }
+
+  // --------------------------------------------------------------------------
   // The same replay with a pressure boundary as the donor. Its log must record
   // the bed end it was taken at, as a stream's does: GetOutflow turns the
   // axial flow (positive upwards) into flow out of the bed by that end. A

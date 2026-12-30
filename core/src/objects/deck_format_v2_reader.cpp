@@ -47,9 +47,31 @@
 
 namespace adsim {
 
+  namespace {
+
+    // 2 -> 3: the default advection scheme changed from WENO to WENOScaled. A
+    // format 2 document that leaves the scheme out was a WENO run: say so. (A
+    // `settings` that is not an object is the reader's error.)
+    void KeepWenoOfFormat2(CEREAL_RAPIDJSON_NAMESPACE::Document& doc, DeckLoadReport& report) {
+      namespace rj = CEREAL_RAPIDJSON_NAMESPACE;
+      auto& alloc = doc.GetAllocator();
+      if (!doc.HasMember("settings")) doc.AddMember("settings", rj::Value(rj::kObjectType), alloc);
+      rj::Value& settings = doc["settings"];
+      if (!settings.IsObject() || settings.HasMember("advection_scheme")) return;
+      settings.AddMember("advection_scheme", "weno", alloc);
+      report.notes.push_back("Set settings.advection_scheme to weno, the default of deck format 2, which the file "
+                             "leaves out.");
+    }
+
+    // 3 -> 4: version 4 adds optional keys only (cycle.lines, an endpoint's
+    // "line", a pressure end's "name"), so the document does not change.
+    void NoChange(CEREAL_RAPIDJSON_NAMESPACE::Document&, DeckLoadReport&) {}
+
+  }  // namespace
+
   const std::vector<DeckMigration>& DeckMigrations() {
-    // kDeckMigrations[i] upgrades format i + 2 to i + 3. Version 2 is current.
-    static const std::vector<DeckMigration> chain = {};
+    // chain[i] upgrades format i + 2 to i + 3.
+    static const std::vector<DeckMigration> chain = {KeepWenoOfFormat2, NoChange};
     return chain;
   }
 
@@ -302,6 +324,7 @@ namespace adsim::deck_v2 {
         size_t source = 0;
       };
       std::vector<Deferred> tanks_;
+      std::vector<Deferred> line_refs_;  // source: the line
       struct Scope {
         std::string pointer;
         AdsorbentID adsorbent = 0;
@@ -367,9 +390,11 @@ namespace adsim::deck_v2 {
         ReadBed();
         ReadLayers();
         ReadInitial();
+        ReadLines();
         ReadCycle();
         ReadConnections();
         ReadTanks();
+        ReadLineRefs();
         ReadScopes();
         ReadKpi();
         ReadCost();
@@ -774,6 +799,47 @@ namespace adsim::deck_v2 {
           CheckComponents(keys, Join(p, "y"));
           KeepKeys(y, keys);
         }
+        if (Member(e, "line")) {
+          line_refs_.push_back({p, id, Id(e, "line", p)});
+          const rj::Value* t = Member(e, "temperature");
+          for (const char* key : {"y", "temperature"})
+            if (Member(e, key) && (std::string(key) == "y" || !t->IsObject()))
+              Fail(Join(p, key), std::string("the endpoint has a \"line\", which gives its ") +
+                                     (std::string(key) == "y" ? "composition" : "temperature") + "; remove one of the two");
+        }
+      }
+
+      void ReadLines() {
+        const rj::Value* cycle = Sec("cycle");
+        const rj::Value* list = cycle ? Member(*cycle, "lines") : nullptr;
+        if (!list) return;
+        ExpectArray(*list, "/cycle/lines");
+        std::set<size_t> ids;
+        for (rj::SizeType i = 0; i < list->Size(); ++i) {
+          const std::string p = Join("/cycle/lines", i);
+          const rj::Value& l = ExpectObject((*list)[i], p);
+          const size_t id = Id(l, "id", p);
+          if (!ids.insert(id).second) Fail(Join(p, "id"), "a second line with id " + std::to_string(id));
+          const std::string kind = Text(l, "kind", p), name = Text(l, "name", p);
+          Index({"source", "sink"}, kind, "line", Join(p, "kind"));
+          const size_t made = Guard(Join(p, "name"), [&] { return build::AddLine(d_, kind, name); });
+          Line& line = *d_.cycle.FindLine(made);
+          line.id_ = id;
+          if (Member(l, "y")) {
+            const auto keys = Keys(l, "y", p);
+            CheckComponents(keys, Join(p, "y"));
+            KeepKeys(line.mole_fraction_, keys);
+          }
+        }
+      }
+
+      // After the connections and buffer tanks, which a line excludes.
+      void ReadLineRefs() {
+        for (const auto& r : line_refs_) {
+          const std::string p = Join(r.pointer, "line");
+          if (!d_.cycle.FindLine(r.source)) Fail(p, "no line with id " + std::to_string(r.source));
+          Guard(p, [&] { build::SetLine(d_, r.endpoint, r.source); });
+        }
       }
 
       void ReadCycle() {
@@ -833,6 +899,7 @@ namespace adsim::deck_v2 {
           });
           Renumber(made, id);
           auto* bc = d_.cycle.FindEndpoint(id)->pressure;
+          bc->name_ = Text(*end, "name", p, false);
           EndpointDetails(*end, p, id, bc->mole_fraction_, true);
           return;
         }
@@ -875,6 +942,10 @@ namespace adsim::deck_v2 {
             const std::string energy = sub("energy", build::PumpEnergyKinds());
             const std::string efficiency = sub("efficiency_model", build::PumpEfficiencyKinds());
             made = Guard(q, [&] { return build::AddPumpStream(d_, sid, where, name, power_kind, energy, efficiency); });
+            // A pump stream's pressure setpoint: written as the stream's `pressure` while it is on.
+            const std::string setpoint = ProfileKind(st, "pressure", q);
+            if (!setpoint.empty())
+              Guard(Join(q, "pressure"), [&] { build::SetPumpSetpoint(d_, made, setpoint); });
           }
           Renumber(made, id);
           EndpointDetails(st, q, id, d_.cycle.FindEndpoint(id)->stream->mole_fraction, pump_allowed);

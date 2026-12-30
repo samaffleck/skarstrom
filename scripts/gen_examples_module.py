@@ -79,6 +79,9 @@ def get(name: str) -> Example:
 
 def deck_info(path: Path) -> tuple:
     deck = json.loads(path.read_text(encoding="utf-8"))
+    if "format_version" in deck:  # deck file format version 2
+        info = deck.get("info", {})
+        return str(info.get("title", "") or ""), str(info.get("description", "") or "")
     root = deck.get("value0", deck)
     info = root.get("System_Information", {}) if isinstance(root, dict) else {}
     return str(info.get("Title", "") or ""), str(info.get("Description", "") or "")

@@ -14,7 +14,7 @@ at a benchmark design.
 > for Postcombustion CO₂ Capture Via Finite Volume Simulation.* Ind. Eng. Chem.
 > Res. 52 (2013) 4249–4265. DOI: [10.1021/ie302658y](https://doi.org/10.1021/ie302658y)
 
-> T. Glover, T. Papathanasiou, R. Pini. *Accelerating Simulation and
+> A. Glover, M. M. Papathanasiou, R. Pini. *Accelerating Simulation and
 > Optimisation of Cyclic Adsorption Processes with Differentiable Programming.*
 > arXiv:2606.21523 (2026).
 
@@ -96,7 +96,7 @@ the registry paths of the shipped decks (`skarstrom params <deck> --all`).
 | Heat of adsorption | not specified | constant (above) |
 | Inlet composition / temperature | Danckwerts at the feed end (SI Table 2) | the engine's inlet boundary |
 | KPIs | boundary-flux integrals (H Eqs. 60–64, 66–71) | the engine's boundary-flux KPIs: purity and recovery of the evacuation product, CO₂ fed in pressurisation and adsorption, energy = time-integrated pump power per kg of CO₂ product (J/kg ÷ 3600 = kWh/t), productivity = CO₂ product per column volume per cycle time |
-| Scheme | WENO, 30 cells (optimisation), 1000 (Sect. 6.1 reference) | WENO, 30 cells (10 for Fig5Benchmark) |
+| Scheme | WENO, 30 cells (optimisation), 1000 (Sect. 6.1 reference) | `weno_scaled`, 30 cells (10 for Fig5Benchmark) |
 
 ### Grid
 

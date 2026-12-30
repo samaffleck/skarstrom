@@ -476,6 +476,7 @@ namespace adsim {
       {"Fernandez2015_LightOff", kNoClosure, 0.0},  // reactions
       {"Fernandez2015_RFR_Dry", kNoClosure, 0.0},  // reactions
       {"Ferre2026_NaYF", 6.099e-04, 1.2e-03},
+      {"Ferreira2015_O2_VPSA_run31", 2.195e-04, 4.4e-04},
       {"FiveStepProductPurge", -3.338e-05, 6.7e-05},
       {"Haghpanah2013_Fig5Benchmark", -2.489e-03, 5.0e-03},
       {"Haghpanah2013_PL002", -2.045e-03, 4.1e-03},
@@ -484,6 +485,12 @@ namespace adsim {
       {"Haghpanah2013_PL007", -8.967e-04, 1.8e-03},
       {"Haghpanah2013_PL010", -6.666e-04, 1.3e-03},
       {"Haghpanah2013_Sec61", -3.742e-03, 7.5e-03},
+      {"Henrotin2024_13X_Breakthrough", -2.403e-09, 1.0e-05},
+      // The fitted bed voids of the Henrotin cycle decks are one well-mixed cell each, 10 and
+      // 25 cm long: the closure opens with the cell width (docs/energy-balance.md).
+      {"Henrotin2024_13X_Exp23", -4.402e-03, 8.8e-03},
+      {"Henrotin2024_MIL160_Breakthrough", -2.899e-08, 1.0e-05},
+      {"Henrotin2024_MIL160_Exp27", -6.746e-03, 1.35e-02},
       {"Illustrative_DAC_Breakthrough", kNoClosure, 0.0},  // isothermal
       {"Illustrative_DAC_TVSA_Degradation", -6.485e-04, 1.3e-03},
       {"Illustrative_Diluted_Bed", -2.558e-04, 5.1e-04},
@@ -518,6 +525,7 @@ namespace adsim {
       {"Perez2019_D1", -8.939e-04, 1.8e-03},
       {"Perez2019_E", -1.310e-03, 2.7e-03},
       {"Perez2019_F", -1.438e-03, 2.9e-03},
+      {"Schell2013_20bar_40s", -3.184e-04, 6.4e-04},
       {"Streb2021_A1", -1.405e-06, 1.0e-05},
       {"Streb2021_A2", 4.319e-06, 1.0e-05},
       {"Streb2021_A3", -2.829e-10, 1.0e-05},
@@ -534,6 +542,7 @@ namespace adsim {
       {"Ward2024", -1.589e-04, 3.2e-04},
       {"WardPini2022_13X_PL003", -1.396e-02, 2.8e-02},
       {"WardPini2022_ZIF36FRL_PL007", -2.427e-03, 4.9e-03},
+      {"Yanez2020_H2_PSA_8bar", 1.608e-04, 3.2e-04},
     };
     // clang-format on
   }  // namespace

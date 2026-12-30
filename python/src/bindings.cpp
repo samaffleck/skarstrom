@@ -1870,6 +1870,9 @@ PYBIND11_MODULE(_core, m) {
         else if (op == "add_pump_stream")
           out = py::int_(b::AddPumpStream(d, id(0), str(1), str(2), str(3), str(4), str(5)));
         else if (op == "set_buffer_tank") b::SetBufferTank(d, id(0), id(1));
+        else if (op == "add_line") out = py::int_(b::AddLine(d, str(0), str(1)));  // kind, name
+        else if (op == "set_line") b::SetLine(d, id(0), id(1));
+        else if (op == "set_pump_setpoint") b::SetPumpSetpoint(d, id(0), str(1));
         else if (op == "set_temperature_profile") b::SetTemperatureProfile(d, id(0), str(1));
         else if (op == "set_pump") b::SetPump(d, id(0), str(1), str(2), str(3));
         else if (op == "set_valve_law") b::SetValveLaw(d, id(0), str(1));
@@ -1945,6 +1948,12 @@ PYBIND11_MODULE(_core, m) {
           ret_id(AddStream(d, id(0), side(1), static_cast<BoundaryStreamType>(kind(ModelFamily::Stream, 2)), new_id, err));
         else if (op == "remove_stream") ok = RemoveStream(d, id(0), side(1), id(2), err);
         else if (op == "connect") ok = ConnectEndpoints(d, id(0), id(1), err);
+        else if (op == "remove_line") ok = RemoveLine(d, id(0), err);
+        else if (op == "rename_line") ok = RenameLine(d, id(0), str(1), err);
+        else if (op == "set_endpoint_line") ok = SetEndpointLine(d, id(0), id(1), err);
+        else if (op == "make_lines") out = py::int_(MakeLinesFromDeck(d));
+        else if (op == "prune_lines") out = py::int_(PruneLines(d));
+        else if (op == "set_pressure_boundary_name") ok = SetPressureBoundaryName(d, id(0), str(1), err);
         else if (op == "ensure_ids") EnsureIds(d);
         else if (op == "repair_connections") out = py::int_(RepairConnections(d));
         else if (op == "prune_buffer_tanks") out = py::int_(PruneBufferTanks(d));
@@ -2147,8 +2156,7 @@ PYBIND11_MODULE(_core, m) {
         o.pretty = pretty;
         return adsim::DeckView(s.Data(), o);
       }, py::arg("pretty") = false)
-      // The deck as a version 2 deck file (objects/deck_format_v2.h; in
-      // preparation: saves still write version 1).
+      // The deck file text (objects/deck_format_v2.h), as to_json.
       .def("deck_file_v2", [](adsim::Simulation& s) { return adsim::SaveDeckV2(s.Data()); })
       // One endpoint profile sampled over its step (objects/profile_samples.h).
       .def("profile_samples", [](adsim::Simulation& s, size_t endpoint, const std::string& target, int n,
@@ -2356,6 +2364,10 @@ PYBIND11_MODULE(_core, m) {
           if (!t.IsActive() || t.source_endpoint_id_ == 0) return py::none();
           return py::int_(t.source_endpoint_id_);
         };
+        auto line_of = [&](size_t line) -> py::object {
+          if (!d.cycle.FindLine(line)) return py::none();
+          return py::int_(line);
+        };
         auto tprofile = [&](IBoundaryValue* v) -> std::string {
           return v ? kind(b::ProfileKinds(), static_cast<int>(v->GetType())) : std::string("constant");
         };
@@ -2366,6 +2378,8 @@ PYBIND11_MODULE(_core, m) {
             e["kind"] = "pressure";
             e["direction"] = dir;
             e["endpoint"] = p->endpoint_id_;
+            e["name"] = p->name_;
+            e["line"] = line_of(p->line_id_);
             e["profile"] = tprofile(p->pressure_.get());
             e["temperature_profile"] = tprofile(p->temperature_profile_.get());
             e["pump"] = pump_of(p->pump_.get());
@@ -2383,6 +2397,7 @@ PYBIND11_MODULE(_core, m) {
               const std::string stream_tag = stream_kind ? stream_kind->tag : std::string("unsupported");
               sd["name"] = st->name_;
               sd["endpoint"] = st->endpoint_id_;
+              sd["line"] = line_of(st->line_id_);
               sd["temperature_profile"] = tprofile(st->temperature_profile_.get());
               sd["buffer_tank"] = tank_of(st->buffer_tank_);
               if (auto* bs = dynamic_cast<BoundaryStream*>(st.get())) {
@@ -2399,6 +2414,8 @@ PYBIND11_MODULE(_core, m) {
                 sd["power"] = ps->power_ ? kind(b::PumpPowerKinds(), static_cast<int>(ps->power_->GetType()))
                                          : std::string("constant");
                 sd["pump"] = pump_of(ps->pump_.get());
+                // The pressure setpoint's profile kind, or None while it is off.
+                sd["profile"] = ps->use_setpoint_ ? py::object(py::str(tprofile(ps->setpoint_.get()))) : py::none();
               } else {
                 sd["type"] = stream_tag;
               }
@@ -2423,6 +2440,16 @@ PYBIND11_MODULE(_core, m) {
           steps.append(sd);
         }
         out["steps"] = steps;
+
+        py::list lines;
+        for (const auto& line : d.cycle.lines_) {
+          py::dict l;
+          l["id"] = line.id_;
+          l["name"] = line.name_;
+          l["kind"] = LineKindName(line.kind_);
+          lines.append(l);
+        }
+        out["lines"] = lines;
 
         // Connected pairs, by endpoint ID (each pair once).
         std::map<size_t, std::vector<size_t>> by_pair;
@@ -2544,7 +2571,7 @@ PYBIND11_MODULE(_core, m) {
 
   // Deck view schema and display manifests (adsim/objects/manifests.h), as JSON text.
   m.def("deck_view_schema", []() { return adsim::DeckViewSchema(); });
-  // JSON Schema of the version 2 deck file (in preparation).
+  // JSON Schema of the deck file.
   m.def("deck_file_schema", []() { return adsim::DeckFileSchema(); });
   m.def("kpi_manifest", []() { return adsim::KpiManifest(); });
   m.def("unit_manifest", []() { return adsim::UnitManifest(); });

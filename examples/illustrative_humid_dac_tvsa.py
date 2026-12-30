@@ -162,6 +162,9 @@ def _with_wall_film(sim: sk.Simulation) -> sk.Simulation:
         "vapour that passes its saturation pressure at the cold wall in the cooling step, releases its latent "
         "heat into the wall, and evaporates again as the wall warms.")
     sim.condensation.wall_film.enabled["Water"] = True
+    # With condensed water, "weno_scaled" (the default) can fail to settle to cyclic steady state
+    # (https://github.com/samaffleck/skarstrom/issues/576).
+    sim.settings.advection_scheme = "weno"
     return sim
 
 
@@ -179,6 +182,9 @@ def _with_holdup(sim: sk.Simulation) -> sk.Simulation:
         "CSS), releasing its latent heat in the bed, and the hold-up evaporates again in the heating step. The "
         "wall film is off.")
     sim.condensation.holdup.enabled["Water"] = True
+    # With condensed water, "weno_scaled" (the default) can fail to settle to cyclic steady state
+    # (https://github.com/samaffleck/skarstrom/issues/576).
+    sim.settings.advection_scheme = "weno"
     adsorption = sim.steps["Adsorption"]
     adsorption.medium.enabled = True
     adsorption.medium.temperature = u.Quantity(8, "degC")
