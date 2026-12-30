@@ -79,6 +79,8 @@ In most connections, one end gets its flow from a pressure: a valve stream, a pu
 - **The inlet replays the logged flow of the outlet.** The engine uses the flow of the inlet only as the first-cycle assumption, before the outlet runs once.
 - If the two streams have the same direction, the stream with the lower endpoint ID sets the flow. The other stream replays it.
 
+The [deck view](deck-view.md#stream-connections) gives this for each connected stream: its `connection.flow_role` is `sets` or `replays`. *New in 0.29.*
+
 Thus, to change the flow, change the flow of the outlet. A change of the flow of the inlet does not change the cyclic steady state. To keep the two values equal, use one [user variable](python.md) in the two flows.
 
 The engine evaluates the flow of the outlet at each time. A velocity or a volumetric flow thus follows the gas at the bed end of the outlet. A run from an earlier [cycle state](cyclic-steady-state.md#warm-starts-after-an-edit) uses the flow of the deck, not the flow of the run that made the state.

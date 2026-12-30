@@ -7,10 +7,12 @@
 #include "adsim/objects/deck_edit.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cassert>
 #include <cmath>
 #include <filesystem>
 #include <map>
+#include <set>
 #include <optional>
 #include <fstream>
 #include <sstream>
@@ -45,6 +47,7 @@ void ReconcileMoleFractions(UserData& data, const std::string& component, bool a
     }
   };
   touch(data.ic.mole_fraction);
+  for (auto& line : data.cycle.lines_) touch(line.mole_fraction_);
   for (auto& step : data.cycle.step_list_) {
     for (IBoundaryCondition* bc : {step.top_boundary_condition_.get(), step.bottom_boundary_condition_.get()}) {
       if (!bc) continue;
@@ -513,6 +516,13 @@ BufferTankSource& TankOf(const Cycle::EndpointHandle& h) {
   return h.stream ? h.stream->buffer_tank_ : h.pressure->buffer_tank_;
 }
 
+// `h` refers to no line; it keeps the values the line gave it.
+void DropLine(UserData& data, const Cycle::EndpointHandle& h) {
+  if (h.LineId() == 0) return;
+  data.cycle.ApplyLines();
+  h.LineId() = 0;
+}
+
 // Point `h`'s connection at `partner`'s stream data under pair id `id`.
 void LinkTo(const Cycle::EndpointHandle& h, const Cycle::EndpointHandle& partner, size_t id) {
   if (partner.stream) ConnectionOf(h).MakeConnection(id, *partner.stream);
@@ -624,6 +634,7 @@ struct InletState {
   ExpressionMap y;
   ExpressionParam temperature{293.0};
   std::unique_ptr<IBoundaryValue> temperature_profile;
+  size_t line = 0;
   bool set = false;
 };
 
@@ -661,6 +672,8 @@ bool ConnectEndpoints(UserData& data, size_t endpoint_a, size_t endpoint_b, std:
   }
   size_t id = 0;
   for (const auto& h : data.cycle.Endpoints()) id = std::max(id, ConnectionOf(h).GetID());
+  // The connection replaces the ends' lines: each keeps the values it had.
+  for (const auto* h : {&*a, &*b}) DropLine(data, *h);
   ++id;
   LinkTo(*a, *b, id);
   LinkTo(*b, *a, id);
@@ -690,6 +703,227 @@ size_t PruneBufferTanks(UserData& data) {
   return n;
 }
 
+// ---- lines -----------------------------------------------------------------------------
+
+namespace {
+
+Line* LineOrError(UserData& data, size_t line_id, std::string& err) {
+  data.cycle.EnsureIds();
+  Line* line = data.cycle.FindLine(line_id);
+  if (!line) err = "no line with ID " + std::to_string(line_id);
+  return line;
+}
+
+std::vector<std::string> LineNames(const UserData& data, size_t except = 0) {
+  std::vector<std::string> out;
+  for (const auto& l : data.cycle.lines_)
+    if (l.id_ != except) out.push_back(l.name_);
+  return out;
+}
+
+LineKind KindFor(const Cycle::EndpointHandle& h) {
+  return h.boundary->direction_ == BoundaryDirection::INLET ? LineKind::SOURCE : LineKind::SINK;
+}
+
+// The value a profile settles at (a constant's value, a ramp's end).
+const ExpressionParam* FinalValue(IBoundaryValue* profile) {
+  if (!profile) return nullptr;
+  for (const auto& [name, param] : ModelFields(profile))
+    if (name == "value" || name == "end") return param;
+  return nullptr;
+}
+
+const ExpressionParam& FinalTemperature(const Cycle::EndpointHandle& h) {
+  IBoundaryValue* ramp = h.stream ? h.stream->temperature_profile_.get() : h.pressure->temperature_profile_.get();
+  if (ramp && ramp->GetType() != BoundaryValueType::CONSTANT)
+    if (const ExpressionParam* end = FinalValue(ramp)) return *end;
+  return h.stream ? h.stream->temperature_ : h.pressure->temperature_;
+}
+
+// The pressure outside the bed that the endpoint holds: the suction or
+// discharge pressure of its pump, a valve's pressure, or the pressure a
+// boundary without a pump holds the bed end at. Null for a set flow.
+const ExpressionParam* OutsidePressure(const Cycle::EndpointHandle& h) {
+  IPump* pump = h.pressure ? h.pressure->pump_.get() : nullptr;
+  if (auto* s = dynamic_cast<BoundaryStream*>(h.stream)) pump = s->pump_.get();
+  if (auto* s = dynamic_cast<PumpBoundaryStream*>(h.stream)) pump = s->pump_.get();
+  if (pump && pump->use_pump_) {
+    const char* side = KindFor(h) == LineKind::SOURCE ? "suction_pressure" : "discharge_pressure";
+    for (const auto& [name, param] : ModelFields(pump))
+      if (name == side) return param;
+  }
+  if (auto* valve = dynamic_cast<ValveBoundaryStream*>(h.stream)) return FinalValue(valve->boundary_value_.get());
+  return h.pressure ? FinalValue(h.pressure->pressure_.get()) : nullptr;
+}
+
+// The same text, or two numbers of the same value ("1e5" and "100000").
+bool SameEntry(const ExpressionParam& a, const ExpressionParam& b) {
+  if (a.GetExpr() == b.GetExpr()) return true;
+  auto number = [](const std::string& text, double& out) {
+    char* end = nullptr;
+    out = std::strtod(text.c_str(), &end);
+    return end != text.c_str() && *end == '\0';
+  };
+  double x = 0.0, y = 0.0;
+  return number(a.GetExpr(), x) && number(b.GetExpr(), y) && x == y;
+}
+
+bool SameEntries(const ExpressionMap& a, const ExpressionMap& b) {
+  if (a.size() != b.size()) return false;
+  for (const auto& [component, value] : a) {
+    const auto it = b.find(component);
+    if (it == b.end() || !SameEntry(it->second, value)) return false;
+  }
+  return true;
+}
+
+// "Stream 3", the name a new stream gets.
+bool IsDefaultStreamName(const std::string& name) {
+  const std::string head = "Stream ";
+  return name.compare(0, head.size(), head) == 0 && name.size() > head.size() &&
+         name.find_first_not_of("0123456789", head.size()) == std::string::npos;
+}
+
+}  // namespace
+
+size_t AddLine(UserData& data, LineKind kind, const std::string& name) {
+  data.cycle.EnsureIds();
+  const std::vector<std::string> taken = LineNames(data);
+  Line line;
+  line.kind_ = kind;
+  std::string base = name;
+  for (size_t n = 1; base.empty(); ++n) {
+    const std::string candidate = (kind == LineKind::SOURCE ? "Source " : "Sink ") + std::to_string(n);
+    if (std::find(taken.begin(), taken.end(), candidate) == taken.end()) base = candidate;
+  }
+  line.name_ = UniqueName(taken, base);
+  SeedMoleFractions(data, line.mole_fraction_);
+  data.cycle.lines_.push_back(std::move(line));
+  data.cycle.EnsureIds();
+  return data.cycle.lines_.back().id_;
+}
+
+bool RemoveLine(UserData& data, size_t line_id, std::string& err) {
+  if (!LineOrError(data, line_id, err)) return false;
+  for (const auto& h : data.cycle.Endpoints())
+    if (h.LineId() == line_id) DropLine(data, h);
+  auto& lines = data.cycle.lines_;
+  lines.erase(std::remove_if(lines.begin(), lines.end(), [&](const Line& l) { return l.id_ == line_id; }), lines.end());
+  return true;
+}
+
+bool RenameLine(UserData& data, size_t line_id, const std::string& name, std::string& err) {
+  Line* line = LineOrError(data, line_id, err);
+  if (!line) return false;
+  if (name.empty()) {
+    err = "a line needs a name";
+    return false;
+  }
+  const auto taken = LineNames(data, line_id);
+  if (std::find(taken.begin(), taken.end(), name) != taken.end()) {
+    err = "the cycle already has a line named '" + name + "'";
+    return false;
+  }
+  line->name_ = name;
+  return true;
+}
+
+bool SetEndpointLine(UserData& data, size_t endpoint_id, size_t line_id, std::string& err) {
+  auto h = EndpointOrError(data, endpoint_id, err);
+  if (!h) return false;
+  if (line_id == 0) {
+    DropLine(data, *h);
+    return true;
+  }
+  const Line* line = LineOrError(data, line_id, err);
+  if (!line) return false;
+  if (line->kind_ != KindFor(*h)) {
+    err = "endpoint " + std::to_string(endpoint_id) + " ('" + h->log_name + "') is an " +
+          (KindFor(*h) == LineKind::SOURCE ? "inlet; it needs a source" : "outlet; it needs a sink") + ", and '" +
+          line->name_ + "' is a " + LineKindName(line->kind_);
+    return false;
+  }
+  DisconnectPair(data, ConnectionOf(*h));
+  TankOf(*h).Deactivate();
+  h->LineId() = line_id;
+  data.cycle.ApplyLines();
+  return true;
+}
+
+size_t PruneLines(UserData& data) {
+  data.cycle.ApplyLines();
+  size_t n = 0;
+  for (const auto& h : data.cycle.Endpoints()) {
+    if (h.LineId() == 0) continue;
+    const Line* line = data.cycle.FindLine(h.LineId());
+    if (line && line->kind_ == KindFor(h) && !ConnectionOf(h).IsConnected() && !TankOf(h).IsActive()) continue;
+    h.LineId() = 0;
+    ++n;
+  }
+  return n;
+}
+
+size_t MakeLinesFromDeck(UserData& data) {
+  data.cycle.EnsureIds();
+  size_t made = 0;
+  std::set<size_t> unnamed;  // the new lines that no stream has named yet
+  // The endpoints that name a pressure first, so that a set flow of the same
+  // gas joins their line.
+  const auto endpoints = data.cycle.Endpoints();
+  for (const bool with_pressure : {true, false}) {
+    for (const auto& h : endpoints) {
+      const ExpressionParam* pressure = OutsidePressure(h);
+      if ((pressure != nullptr) != with_pressure || h.LineId() != 0) continue;
+      if (ConnectionOf(h).IsConnected() || TankOf(h).IsActive()) continue;
+      const LineKind kind = KindFor(h);
+      const ExpressionParam& temperature = FinalTemperature(h);
+      const ExpressionMap& y = h.stream ? h.stream->mole_fraction : h.pressure->mole_fraction_;
+      size_t id = 0;
+      for (const Line& l : data.cycle.lines_) {
+        if (l.kind_ != kind || !SameEntry(l.temperature_, temperature) || !SameEntries(l.mole_fraction_, y)) continue;
+        if (pressure && !SameEntry(l.pressure_, *pressure)) continue;
+        id = l.id_;
+        break;
+      }
+      std::string name = h.stream ? h.stream->name_ : h.pressure->name_;
+      if (IsDefaultStreamName(name)) name.clear();
+      if (id == 0) {
+        id = AddLine(data, kind, name);
+        if (name.empty()) unnamed.insert(id);
+        Line& line = *data.cycle.FindLine(id);
+        line.temperature_ = temperature;
+        line.mole_fraction_ = y;
+        // A set flow names no pressure: take the one at the other end of its
+        // bed, else the initial pressure of the bed.
+        if (!pressure) {
+          const Step& s = *h.step;
+          IBoundaryCondition* other = s.top_boundary_condition_.get() == h.boundary ? s.bottom_boundary_condition_.get()
+                                                                                    : s.top_boundary_condition_.get();
+          if (auto* p = dynamic_cast<PressureBoundaryCondition*>(other)) pressure = FinalValue(p->pressure_.get());
+        }
+        line.pressure_ = pressure ? *pressure : data.ic.pressure;
+        ++made;
+      } else if (!name.empty() && unnamed.erase(id)) {
+        data.cycle.FindLine(id)->name_ = UniqueName(LineNames(data, id), name);
+      }
+      h.LineId() = id;
+    }
+  }
+  data.cycle.ApplyLines();
+  return made;
+}
+
+bool SetPressureBoundaryName(UserData& data, size_t endpoint_id, const std::string& name, std::string& err) {
+  auto h = EndpointOrError(data, endpoint_id, err);
+  if (!h) return false;
+  if (!h->pressure) {
+    err = "endpoint " + std::to_string(endpoint_id) + " ('" + h->log_name + "') is not a pressure boundary";
+    return false;
+  }
+  h->pressure->name_ = name;
+  return true;
+}
+
 void SyncKpiConfigToComponents(UserData& data) { data.kpi_config.SyncToComponents(data.fluid.components_); }
 
 void PruneKpiConfig(UserData& data) {
@@ -700,6 +934,7 @@ void PruneKpiConfig(UserData& data) {
 void FillDeckGaps(UserData& data) {
   const auto& comps = data.fluid.components_;
   ReconcileMoleFractionMap(data.ic.mole_fraction, comps);
+  for (auto& line : data.cycle.lines_) ReconcileMoleFractionMap(line.mole_fraction_, comps);
   for (const auto& h : data.cycle.Endpoints())
     ReconcileMoleFractionMap(h.stream ? h.stream->mole_fraction : h.pressure->mole_fraction_, comps);
   for (const auto& c : comps) {
@@ -1213,6 +1448,7 @@ InletState TakeInlet(IBoundaryCondition* bc) {
     s.y = p->mole_fraction_;
     s.temperature = p->temperature_;
     s.temperature_profile = std::move(p->temperature_profile_);
+    s.line = p->line_id_;
     s.set = true;
   } else if (auto* f = dynamic_cast<FlowBoundaryCondition*>(bc)) {
     if (!f->streams_.empty() && f->streams_.front()) {
@@ -1220,6 +1456,7 @@ InletState TakeInlet(IBoundaryCondition* bc) {
       s.y = st.mole_fraction;
       s.temperature = st.temperature_;
       s.temperature_profile = std::move(st.temperature_profile_);
+      s.line = st.line_id_;
       s.set = true;
     }
   }
@@ -1247,6 +1484,7 @@ bool SetBoundaryConditionKind(UserData& data, size_t step_id, BoundaryLocation s
       p->mole_fraction_ = std::move(inlet.y);
       p->temperature_ = inlet.temperature;
       p->temperature_profile_ = std::move(inlet.temperature_profile);
+      p->line_id_ = inlet.line;
     }
     SeedMoleFractions(data, p->mole_fraction_);
   } else if (auto* f = dynamic_cast<FlowBoundaryCondition*>(fresh.get())) {
@@ -1256,6 +1494,7 @@ bool SetBoundaryConditionKind(UserData& data, size_t step_id, BoundaryLocation s
       stream->mole_fraction = std::move(inlet.y);
       stream->temperature_ = inlet.temperature;
       stream->temperature_profile_ = std::move(inlet.temperature_profile);
+      stream->line_id_ = inlet.line;
     }
     SeedMoleFractions(data, stream->mole_fraction);
     f->streams_.push_back(std::move(stream));
@@ -1283,6 +1522,7 @@ bool SetStreamKind(UserData& data, size_t step_id, BoundaryLocation side, size_t
   fresh->temperature_profile_ = std::move(slot->temperature_profile_);
   fresh->mole_fraction = slot->mole_fraction;
   fresh->buffer_tank_ = slot->buffer_tank_;
+  fresh->line_id_ = slot->line_id_;
   // The tank's pressure cap acts on a set-flow inlet only: a valve or pump
   // sets its own flow.
   if (kind != BoundaryStreamType::NONE) fresh->buffer_tank_.max_pressure_ = 0.0;

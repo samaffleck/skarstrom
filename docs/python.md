@@ -406,6 +406,8 @@ What each part takes:
 | `step.set_heating_medium(temperature, heat_transfer_coefficient=, exchanger_area_per_volume=, exchanger_heat_transfer_coefficient=, enabled=True)` | a [heating medium](wall-energy-balance.md#heating-medium-jacket) for the step: a jacket on the wall and, with an exchanger area, an internal exchanger. `temperature` is a value or a profile, e.g. `sk.linear(400, start=300, time=600)`; its values are then `step[ID].medium.*`. `enabled=False` switches it off. *New in 0.19.* |
 | `sim.connect(a, b)` | two endpoints (an outlet stream feeding an inlet stream or pressure boundary of another step) |
 | `inlet.set_buffer_tank(source, percentage=)` | an inlet fed, time-averaged, with `percentage` % of what endpoint `source` produced in its last run; `None` removes it |
+| `sim.add_line(name, kind, pressure=, temperature=, y=)` | a named `"source"` or `"sink"` outside the beds, shared by the endpoints that refer to it ([Lines](boundary-conditions.md#lines-named-sources-and-sinks)); `sim.lines["Feed"].pressure` changes its values. *New in 0.29.* |
+| `endpoint.set_line(line)` | the outside pressure, temperature and composition of the endpoint come from `line`; `None` ends this. *New in 0.29.* |
 | `sim.kpi.track(component, feed=, product=, recycle=)` | endpoints or step ends (all their streams); `recycle` is optional |
 
 The builder helpers are in `python/src/skarstrom/build.py`:
@@ -571,7 +573,7 @@ sim.kpi_table()            # the same as a pandas DataFrame
 sim.css_history()          # the deck's CSS check at every cycle: cycle, converged, error, tolerance, method,
                            # state_change, state_tolerance, balance_error, passing_cycles, required_cycles,
                            # distance_estimated, convergence_rate, distance, distance_ratio, distance_note,
-                           # floquet_multiplier and the newton_* fields of a Newton-Krylov acceleration
+                           # floquet_multiplier and the newton_* fields of a Newton-Krylov or Newton acceleration
 y = sim.series("mole_fraction", "CarbonDioxide", location="top")   # NumPy arrays y.time, y.values
 T = sim.series("temperature", z=0.25, cycle=-1)                     # at z = 0.25 m in the last logged cycle
 prof = sim.profile("adsorbed_concentration", "CarbonDioxide", cycle=-1, step=0)

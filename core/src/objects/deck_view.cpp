@@ -187,6 +187,7 @@ namespace adsim {
         Set(cycle, "step_time_mode", ChoiceOf("cycle.step_time_mode"), a_);
         Set(cycle, "values", Values("cycle."), a_);
         Set(root, "cycle", std::move(cycle), a_);
+        Set(root, "lines", Lines(), a_);
         Set(root, "steps", Steps(), a_);
         Set(root, "connections", Connections(), a_);
         Set(root, "kpis", Kpis(), a_);
@@ -592,21 +593,51 @@ namespace adsim {
       }
 
       // The connection of a stream (claims "endpoint[N].connection."): its
-      // pair id, the partner endpoint and the replay options of a set-flow
-      // stream; null when the stream is not connected.
-      Value StreamConnection(const IBoundaryStream& st, const std::string& ep) {
+      // pair id, the partner endpoint, which end of a set-flow pair sets the
+      // flow, and the replay options of a set-flow stream; null when the stream
+      // is not connected. `direction` is the direction of the stream's boundary.
+      Value StreamConnection(IBoundaryStream& st, BoundaryDirection direction, const std::string& ep) {
         const Connection& c = st.connection_;
         if (!c.IsConnected()) return Value();
         Value v(rapidjson::kObjectType);
         SetInt(v, "pair", static_cast<long long>(c.GetID()), a_);
         long long partner = 0;
+        ConnectedFlowRole role = ConnectedFlowRole::NONE;
         for (auto& h : d_.cycle.Endpoints()) {
           const Connection* o = h.stream ? &h.stream->connection_ : (h.pressure ? &h.pressure->connection_ : nullptr);
-          if (o && o != &c && o->IsConnected() && o->GetID() == c.GetID()) partner = static_cast<long long>(h.id);
+          if (!o || o == &c || !o->IsConnected() || o->GetID() != c.GetID()) continue;
+          partner = static_cast<long long>(h.id);
+          role = h.stream ? FlowRoleInConnection({st.GetType(), direction, st.endpoint_id_},
+                                                 {h.stream->GetType(), h.boundary->direction_, h.id})
+                          : ConnectedFlowRole::NONE;
         }
         SetInt(v, "partner_endpoint", partner, a_);
+        if (role == ConnectedFlowRole::NONE) SetNull(v, "flow_role", a_);
+        else Set(v, "flow_role", role == ConnectedFlowRole::SETS ? "sets" : "replays", a_);
         Set(v, "values", Values(ep + ".connection."), a_);
         return v;
+      }
+
+      // The id of an endpoint's line, or null.
+      Value LineRef(size_t line) {
+        return d_.cycle.FindLine(line) ? Value(static_cast<int64_t>(line)) : Value();
+      }
+
+      Value Lines() {
+        Value list(rapidjson::kArrayType);
+        for (const auto& line : d_.cycle.lines_) {
+          Value l(rapidjson::kObjectType);
+          SetInt(l, "id", static_cast<long long>(line.id_), a_);
+          Set(l, "name", line.name_, a_);
+          Set(l, "kind", LineKindName(line.kind_), a_);
+          Value endpoints(rapidjson::kArrayType);
+          for (const auto& h : d_.cycle.Endpoints())
+            if (h.LineId() == line.id_) endpoints.PushBack(Value(static_cast<int64_t>(h.id)), a_);
+          Set(l, "endpoints", std::move(endpoints), a_);
+          Set(l, "values", Values("line[" + std::to_string(line.id_) + "]."), a_);
+          list.PushBack(l, a_);
+        }
+        return list;
       }
 
       Value End(IBoundaryCondition* bc, const char* location) {
@@ -626,6 +657,8 @@ namespace adsim {
         if (pressure) {
           const std::string ep = "endpoint[" + std::to_string(pressure->endpoint_id_) + "]";
           SetInt(e, "endpoint", static_cast<long long>(pressure->endpoint_id_), a_);
+          Set(e, "name", pressure->name_, a_);
+          Set(e, "line", LineRef(pressure->line_id_), a_);
           Set(e, "profile", Profile(pressure->pressure_.get()), a_);
           Set(e, "temperature_profile", Profile(pressure->temperature_profile_.get()), a_);
           Set(e, "pump", Pump(pressure->pump_.get(), ep), a_);
@@ -633,6 +666,8 @@ namespace adsim {
           Set(e, "values", Values(ep + "."), a_);
         } else {
           SetNull(e, "endpoint", a_);
+          SetNull(e, "name", a_);
+          SetNull(e, "line", a_);
           SetNull(e, "profile", a_);
           SetNull(e, "temperature_profile", a_);
           SetNull(e, "pump", a_);
@@ -646,6 +681,7 @@ namespace adsim {
             Value s(rapidjson::kObjectType);
             SetInt(s, "endpoint", static_cast<long long>(st->endpoint_id_), a_);
             Set(s, "name", st->name_, a_);
+            Set(s, "line", LineRef(st->line_id_), a_);
             Set(s, "temperature_profile", Profile(st->temperature_profile_.get()), a_);
             Value flow_kind, profile, power, pump;
             // The device's tag in the stream kind table, the one set_stream_kind
@@ -671,7 +707,7 @@ namespace adsim {
             Set(s, "power", std::move(power), a_);
             Set(s, "pump", std::move(pump), a_);
             Set(s, "buffer_tank", Tank(st->buffer_tank_, ep), a_);
-            Set(s, "connection", StreamConnection(*st, ep), a_);
+            Set(s, "connection", StreamConnection(*st, bc->direction_, ep), a_);
             Set(s, "values", Values(ep + "."), a_);
             streams.PushBack(s, a_);
           }
@@ -911,7 +947,7 @@ namespace adsim {
   "type": "object",
   "additionalProperties": false,
   "required": ["view_version", "engine_version", "info", "settings", "css", "energy_balance", "components", "fluid",
-               "initial_conditions", "adsorbents", "layers", "bed", "cycle", "steps", "connections", "kpis",
+               "initial_conditions", "adsorbents", "layers", "bed", "cycle", "lines", "steps", "connections", "kpis",
                "variables", "cost", "lifetime", "sensitivity", "experimental_data", "other"],
   "properties": {
     "view_version": {"type": "integer", "enum": [@VIEW_VERSION@]},
@@ -928,6 +964,7 @@ namespace adsim {
     "layers": {"type": "array", "items": {"$ref": "#/definitions/Layer"}},
     "bed": {"$ref": "#/definitions/Bed"},
     "cycle": {"$ref": "#/definitions/Cycle"},
+    "lines": {"type": "array", "items": {"$ref": "#/definitions/Line"}},
     "steps": {"type": "array", "items": {"$ref": "#/definitions/Step"}},
     "connections": {"type": "array", "items": {"$ref": "#/definitions/Connection"}},
     "kpis": {"type": "array", "items": {"$ref": "#/definitions/KpiConfig"}},
@@ -1185,20 +1222,22 @@ namespace adsim {
       }
     },
     "StreamConnection": {
-      "type": "object", "additionalProperties": false, "required": ["pair", "partner_endpoint", "values"],
+      "type": "object", "additionalProperties": false, "required": ["pair", "partner_endpoint", "flow_role", "values"],
       "properties": {
         "pair": {"type": "integer", "description": "the connection's pair id"},
         "partner_endpoint": {"type": "integer", "description": "endpoint id of the other end (0: none found)"},
+        "flow_role": {"type": ["string", "null"], "enum": ["sets", "replays", null], "description": "two connected set-flow streams: 'sets' for the stream that runs at its own flow, 'replays' for the stream that replays it (its own flow is the first-cycle assumption); null when the partner is a valve stream, a pump stream or a pressure boundary, or this stream is not a set-flow stream"},
         "values": {"$ref": "#/definitions/ValueList"}
       }
     },
     "Stream": {
       "type": "object", "additionalProperties": false,
-      "required": ["endpoint", "name", "temperature_profile", "type", "flow", "profile", "power", "pump",
+      "required": ["endpoint", "name", "line", "temperature_profile", "type", "flow", "profile", "power", "pump",
                    "buffer_tank", "connection", "values"],
       "properties": {
         "endpoint": {"type": "integer"},
         "name": {"type": "string"},
+        "line": {"type": ["integer", "null"], "description": "id of the line that gives the outside pressure, temperature and composition"},
         "temperature_profile": {"type": "string", "enum": @PROFILE@},
         "type": {"type": "string", "enum": @STREAM@},
         "flow": {"type": ["string", "null"], "enum": @FLOW@},
@@ -1213,19 +1252,34 @@ namespace adsim {
     "End": {
       "description": "One end of a step. A pressure end has its endpoint, profiles, pump, buffer tank and values; a flow end has streams; a closed end neither.",
       "type": "object", "additionalProperties": false,
-      "required": ["location", "kind", "direction", "endpoint", "profile", "temperature_profile", "pump",
+      "required": ["location", "kind", "direction", "endpoint", "name", "line", "profile", "temperature_profile", "pump",
                    "buffer_tank", "values", "streams"],
       "properties": {
         "location": {"type": "string", "enum": ["bottom", "top"]},
         "kind": {"type": "string", "enum": @BOUNDARY@},
         "direction": {"type": ["string", "null"], "enum": ["inlet", "outlet", null]},
         "endpoint": {"type": ["integer", "null"]},
+        "name": {"type": ["string", "null"], "description": "the user's name of a pressure end (empty: none)"},
+        "line": {"type": ["integer", "null"], "description": "id of the line of a pressure end"},
         "profile": {"type": ["string", "null"], "enum": @PROFILE_OR_NULL@},
         "temperature_profile": {"type": ["string", "null"], "enum": @PROFILE_OR_NULL@},
         "pump": {"oneOf": [{"$ref": "#/definitions/Pump"}, {"type": "null"}]},
         "buffer_tank": {"oneOf": [{"$ref": "#/definitions/BufferTank"}, {"type": "null"}]},
         "values": {"$ref": "#/definitions/ValueList"},
         "streams": {"type": "array", "items": {"$ref": "#/definitions/Stream"}}
+      }
+    },
+)JSON"
+        // Split again: MSVC limits one string literal to 16 KB.
+        R"JSON(    "Line": {
+      "description": "A named source (feeds inlets) or sink (takes outlets) outside the beds. Its values are those of every endpoint that refers to it.",
+      "type": "object", "additionalProperties": false, "required": ["id", "name", "kind", "endpoints", "values"],
+      "properties": {
+        "id": {"type": "integer"},
+        "name": {"type": "string"},
+        "kind": {"type": "string", "enum": ["source", "sink"]},
+        "endpoints": {"type": "array", "items": {"type": "integer"}, "description": "ids of the endpoints that refer to it"},
+        "values": {"$ref": "#/definitions/ValueList"}
       }
     },
     "EnergySource": {

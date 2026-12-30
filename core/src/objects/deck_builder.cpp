@@ -855,9 +855,31 @@ void SetBufferTank(UserData& data, size_t endpoint, size_t source) {
                                 "') is connected to another endpoint; it cannot also have a buffer tank");
   auto src = FindEndpoint(data, source);
   if (source == endpoint) throw std::invalid_argument("an endpoint cannot be its own buffer-tank source");
+  std::string err;
+  SetEndpointLine(data, endpoint, 0, err);  // the tank replaces the line
   tank.Activate(src.step->step_name_, src.summary_name);
   tank.source_step_id_ = src.step->id_;
   tank.source_endpoint_id_ = src.id;
+}
+
+size_t AddLine(UserData& data, const std::string& kind, const std::string& name) {
+  static const std::vector<std::string> kinds = {"source", "sink"};
+  for (const auto& l : data.cycle.lines_)
+    if (l.name_ == name) throw std::invalid_argument("the cycle already has a line named '" + name + "'");
+  const size_t id = adsim::AddLine(data, static_cast<LineKind>(KindIndex(kinds, kind, "line")), name);
+  for (auto& [component, y] : data.cycle.FindLine(id)->mole_fraction_) y = 0.0;
+  return id;
+}
+
+void SetLine(UserData& data, size_t endpoint, size_t line) {
+  auto h = FindEndpoint(data, endpoint);
+  const std::string who = "endpoint " + std::to_string(endpoint) + " ('" + h.log_name + "') ";
+  if (line != 0 && (h.stream ? h.stream->connection_ : h.pressure->connection_).IsConnected())
+    throw std::invalid_argument(who + "is connected to another endpoint; it cannot also have a line");
+  if (line != 0 && (h.stream ? h.stream->buffer_tank_ : h.pressure->buffer_tank_).IsActive())
+    throw std::invalid_argument(who + "draws from a buffer tank; it cannot also have a line");
+  std::string err;
+  if (!SetEndpointLine(data, endpoint, line, err)) throw std::invalid_argument(err);
 }
 
 void SetPump(UserData& data, size_t endpoint, const std::string& kind, const std::string& energy,

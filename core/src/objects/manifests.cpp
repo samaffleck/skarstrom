@@ -913,7 +913,7 @@ namespace adsim {
          {{"upwind", "Upwind (first order)"}, {"weno", "WENO (third order)"}, {"van_leer", "Van Leer (limited)"},
           {"weno_scaled", "WENO, scaled epsilon"}}},
         {"valve_bed_pressure", {{"face", "Bed-end face"}, {"end_cell", "End cell"}}},
-        {"acceleration_method", {{"newton_krylov", "Newton-Krylov"}}},
+        {"acceleration_method", {{"newton_krylov", "Newton-Krylov"}, {"newton", "Newton (whole Jacobian)"}}},
         {"method",
          {{"none", "None"}, {"end_of_cycle_state", "End-of-cycle state"},
           {"molar_profile", "Molar profile (deprecated)"},

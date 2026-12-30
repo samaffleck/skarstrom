@@ -335,6 +335,11 @@ namespace adsim {
     // valve or pump keeps its pressure/power-driven flow, evaluated at the
     // tank's temperature. Mutually exclusive with connection_.
     BufferTankSource buffer_tank_{};
+    // The line (named source or sink, boundary_conditions/line.h) that gives
+    // this endpoint its outside pressure, temperature and composition; 0 =
+    // none, the endpoint's own values. Mutually exclusive with connection_
+    // and buffer_tank_.
+    size_t line_id_ = 0;
 
     // Last step duration seen by Initialise. Buffer-tank inlets use this to
     // turn `total_moles` from the source into a constant molar flow rate.
@@ -380,6 +385,9 @@ namespace adsim {
 				ar(cereal::make_nvp("Endpoint_ID", endpoint_id_));
 			}
 			// version < 4: endpoint_id_ stays 0 and Cycle::EnsureIds assigns it on load.
+			// The line is in the deck file format only; a binary archive
+			// (UserData::Clone) carries it.
+			if constexpr (!cereal::traits::is_text_archive<Archive>::value) ar(cereal::make_nvp("Line_ID", line_id_));
 		}
 	};
 
@@ -431,6 +439,29 @@ namespace adsim {
 		}
 	};
 
+	// The part of a connected stream in setting the flow of its connection.
+	enum class ConnectedFlowRole {
+		NONE = 0,    // not a pair of set-flow streams: a pressure sets the flow
+		SETS = 1,    // runs at its own flow in every cycle
+		REPLAYS = 2  // replays the other stream; its own flow is the first-cycle assumption
+	};
+
+	// What the flow rule reads from one stream of a connection. `direction` is
+	// the direction of the parent boundary (IBoundaryCondition::direction_, the
+	// saved value). A stream's own Direction() is a copy that the boundary's
+	// PerformChecks and Initialise make, so it is stale after a load or an edit.
+	struct ConnectedStreamEnd {
+		BoundaryStreamType type = BoundaryStreamType::NONE;
+		BoundaryDirection direction = BoundaryDirection::OUTLET;
+		size_t endpoint_id = 0;
+	};
+
+	// The rule for which of two connected streams sets the flow, used by the
+	// solver (BoundaryStream::SetsConnectedFlow) and the deck view. Of two
+	// set-flow streams the outlet sets it; if they have the same direction, the
+	// one with the lower endpoint ID does. The result is the role of `stream`.
+	ConnectedFlowRole FlowRoleInConnection(const ConnectedStreamEnd& stream, const ConnectedStreamEnd& partner);
+
 	class BoundaryStream : public IBoundaryStream {
 	public:
 		BoundaryStream();
@@ -451,6 +482,8 @@ namespace adsim {
     // lower endpoint ID sets the flow, so the pair still conserves moles.
     // False when not connected, or when the partner is a valve, a pump or a
     // pressure boundary: this stream then replays the partner's logged flow.
+    // The rule is FlowRoleInConnection, with the streams' own directions: call
+    // it after the boundaries' PerformChecks or Initialise.
     bool SetsConnectedFlow() const;
 		void EvaluateExpressions(const EvalContext& ctx) override {
 			IBoundaryStream::EvaluateExpressions(ctx);

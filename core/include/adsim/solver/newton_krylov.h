@@ -65,7 +65,7 @@ namespace adsim {
     Eigen::VectorXd x;             // the approximate solution (zero start)
     int iterations = 0;            // operator applications (Krylov vectors)
     double residual = 0.0;         // |b - A x| (Euclidean), from the Givens recurrence
-    bool converged = false;        // residual <= tolerance
+    bool converged = false;        // residual <= tolerance (or at the noise, SolveFixedPointNewtonDirect)
     bool failed = false;           // an operator application failed (x is the best before it)
     // The (iterations x iterations) upper Hessenberg matrix of the Arnoldi
     // process: its eigenvalues (Ritz values) approximate those of A.
@@ -121,6 +121,7 @@ namespace adsim {
     std::vector<int> krylov_vectors;       // per Newton step
     std::vector<double> damping;           // alpha of each accepted step
     int map_evaluations = 0;               // evaluations of G (cycle equivalents)
+    int jacobian_evaluations = 0;          // of those, with the Jacobian (the direct solver)
     int newton_iterations = 0;             // accepted steps
     // From the last GMRES solve (DominantMultiplierFromHessenberg).
     double dominant_multiplier = std::numeric_limits<double>::quiet_NaN();
@@ -141,5 +142,32 @@ namespace adsim {
       const std::function<double(const std::vector<double>&)>& norm,
       const std::function<void(std::vector<double>&)>& project,
       const FixedPointNewtonOptions& options, const std::vector<double>* g0 = nullptr);
+
+  // The same fixed point by Newton steps with the whole Jacobian J = dG/dx:
+  // each step solves (I - J) d = G(x) - x by an LU factorisation. `map` gives
+  // G(x), and J when its last argument is not null; the caller pays for that
+  // (cycle_jacobian.h: several plain cycles), so a J is kept as long as the
+  // steps it gives reduce |F| to kDirectReuseRatio or less, with Broyden's
+  // update after each step. Otherwise the next step takes a new one. Far from
+  // the solution |F| often rises before it falls (a front that moves along the
+  // bed), so a step may raise it to kDirectGrowth times; the result is the best
+  // iterate. A step beyond that is taken again with a new J when the one it
+  // used was old, else halved up to kDirectHalvings times. No step is damped
+  // to stay non-negative: `project` clips it. (On Haghpanah 2013 Sec61, PL002
+  // and PL010, damping or a monotone |F| took up to twice the time.)
+  // Close to the solution, kDirectIdleSteps steps in a row that each took a
+  // new J and did not halve |F| end the solve: it then counts as converged when
+  // |F| is within kDirectNoise times the tolerance.
+  // krylov_vectors stays empty.
+  inline constexpr double kDirectGrowth = 3.0;
+  inline constexpr double kDirectReuseRatio = 0.3;
+  inline constexpr int kDirectHalvings = 4;
+  inline constexpr int kDirectIdleSteps = 2;
+  inline constexpr double kDirectNoise = 5.0;
+  FixedPointNewtonResult SolveFixedPointNewtonDirect(
+      const std::function<bool(const std::vector<double>&, std::vector<double>&, Eigen::MatrixXd*)>& map,
+      const std::vector<double>& x0, const std::vector<double>& weights,
+      const std::function<double(const std::vector<double>&)>& norm,
+      const std::function<void(std::vector<double>&)>& project, const FixedPointNewtonOptions& options);
 
 }  // namespace adsim

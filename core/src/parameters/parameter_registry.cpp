@@ -196,7 +196,7 @@ namespace adsim {
       IntField("settings", "acceleration_method", "CSS acceleration method",
                [](const UserData& u) { return (long long)static_cast<int>(u.settings.acc_css.method_); },
                [](UserData& u, long long x) { u.settings.acc_css.method_ = static_cast<AccelerationMethod>((int)x); },
-               "none,aitken,anderson,newton_krylov"),
+               "none,aitken,anderson,newton_krylov,newton"),
       // Advisory warnings a run reports (warning_settings.h).
       BoolField("settings", "warn_pressure_step_change", "warn on a constant pressure boundary far from the bed pressure",
                 [](const UserData& u) { return u.settings.warnings_.pressure_step_change; },
@@ -544,6 +544,7 @@ namespace adsim {
     void Emplace(const std::string& path, const std::string& alias, const std::string& category,
                  const std::string& subcategory, const std::string& name, const std::string& unit,
                  ExpressionParam& param, double lo, double hi) {
+      if (given_.count(&param)) return;
       auto& p = Add(Info(path, alias, category, subcategory, name, unit, ParameterKind::Expression, lo, hi));
       p.expr_ = &param;
       p.value_ = &param.Get();
@@ -609,7 +610,7 @@ namespace adsim {
       if (!kind) return;
       for (const auto& [name, param] : fields) {
         const KindParameter* d = kind->Find(name);
-        if (!d || !param) continue;
+        if (!d || !param || given_.count(param)) continue;
         const KindParameter p = adjust ? adjust(*d) : *d;
         Emplace(path_head + name, alias_head + name, category, sub, p.Label(), p.unit, *param, p.lower, p.upper);
         if (!p.tunable) out.back().info_.tunable = false;
@@ -658,6 +659,9 @@ namespace adsim {
     }
 
     // ---- cycle -----------------------------------------------------------
+    // The endpoint parameters that a line gives (Cycle::LineTargets): the
+    // line's own entries are the ones to set, so these are not listed.
+    std::set<const ExpressionParam*> given_;
     const Bed* bed_ = nullptr;  // layer names for energy-source aliases
     const Fluid* fluid_ = nullptr;  // mass-concentration units of the compositions (liquid decks)
 
@@ -702,7 +706,28 @@ namespace adsim {
         Emplace("cycle.total_time", "", "cycle", "cycle", "total cycle time", "s",
                 cycle.total_cycle_time_, 1.0, 10000.0);
       }
+      for (auto& line : cycle.lines_) AddLine(line);
+      for (const auto& h : cycle.Endpoints())
+        for (const auto& target : cycle.LineTargets(h)) given_.insert(target.first);
       for (auto& step : cycle.step_list_) AddStep(step, cycle.step_time_mode_);
+      given_.clear();
+    }
+
+    // A named source or sink: line[ID].pressure, .temperature and .y[C].
+    void AddLine(Line& line) {
+      const bool source = line.kind_ == LineKind::SOURCE;
+      const EndpointScope ls{Bracket("line", std::to_string(line.id_)), Bracket("line", line.name_), line.name_};
+      const std::string what = LineKindName(line.kind_);
+      Emplace(ls.path + ".pressure", ls.alias + ".pressure", "cycle", ls.subcategory, what + " pressure", "Pa",
+              line.pressure_, 1e4, 1e6);
+      Emplace(ls.path + ".temperature", ls.alias + ".temperature", "cycle", ls.subcategory,
+              what + (source ? " temperature" : " temperature (backflow)"), "K", line.temperature_, 273.0, 473.0);
+      for (auto* entry : InComponentOrder(line.mole_fraction_)) {
+        auto& [component, yi] = *entry;
+        Emplace(ls.path + ".y[" + component + "]", ls.alias + ".y[" + component + "]", "cycle", ls.subcategory,
+                component + (source ? " source mole fraction" : " sink mole fraction (backflow)"), "-", yi, 0.0, 1.0);
+        AllowMassConcentration(component);
+      }
     }
 
     struct EndpointScope {
@@ -898,6 +923,7 @@ namespace adsim {
     void AddMoleFractions(ExpressionMap& y, const EndpointScope& ep, bool inlet) {
       for (auto* entry : InComponentOrder(y)) {
         auto& [component, yi] = *entry;
+        if (given_.count(&yi)) continue;
         Emplace(ep.path + ".y[" + component + "]", ep.alias + ".y[" + component + "]", "cycle", ep.subcategory,
                 component + (inlet ? " inlet mole fraction" : " backflow mole fraction"), "-", yi, 0.0, 1.0);
         AllowMassConcentration(component);
