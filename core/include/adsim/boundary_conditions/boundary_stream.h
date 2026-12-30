@@ -280,6 +280,8 @@ namespace adsim {
                              std::unordered_map<std::string, double>& y) const;
     bool PerformChecks(std::string& error_msg, const Fluid& fluid);
 		void SetDirection(BoundaryDirection dir) { direction_ = dir; }
+		// The parent boundary's direction (set by its PerformChecks and Initialise).
+		BoundaryDirection Direction() const { return direction_; }
 
     // The user-specified inlet temperature at `time` (seconds since step
     // start): temperature_ when the profile is constant, otherwise the ramp
@@ -439,6 +441,17 @@ namespace adsim {
     double GetPower(const State& run, double outlet_pressure, double molar_flow, double time) override;
 
     double GetMolarFlow(const Equations& state,double time, BoundaryLocation loc) override;
+    // True when this stream sets the flow of its connection: its partner is a
+    // set-flow stream too, so neither end gets a flow from a pressure. The
+    // outlet of such a pair then always runs at its own boundary_flow_ and
+    // the inlet replays it. If both replayed, no run after the first would
+    // read either flow: a warm start would keep the flow of the run its state
+    // came from, and a velocity or volume flow would stay at the moles of the
+    // first cycle. Of two streams with the same direction, the one with the
+    // lower endpoint ID sets the flow, so the pair still conserves moles.
+    // False when not connected, or when the partner is a valve, a pump or a
+    // pressure boundary: this stream then replays the partner's logged flow.
+    bool SetsConnectedFlow() const;
 		void EvaluateExpressions(const EvalContext& ctx) override {
 			IBoundaryStream::EvaluateExpressions(ctx);
 			if (boundary_flow_) boundary_flow_->EvaluateExpressions(ctx);
