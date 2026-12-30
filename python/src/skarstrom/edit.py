@@ -238,7 +238,7 @@ class Editor:
                  site, tag, bool(on))
 
     def set_capacity_factor_mode(self, adsorbent: Any, component: str, mode: str, site: str = "fast") -> None:
-        """The capacity-factor mode (``"none"``, ``"slope"``, ``"secant"``, ``"fixed"``) of a
+        """The capacity-factor mode (``"slope"``, ``"secant"``) of a
         component's coefficient, on the ``"fast"`` or ``"slow"`` site."""
         self._do("set_capacity_factor_mode", self._adsorbent(adsorbent), self._sim._component(component),
                  site, mode)

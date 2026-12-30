@@ -54,10 +54,11 @@ constexpr double kMolPerLN = 1.0 / (22.414 * 60.0);  // 1 LSTP/min in mol/s
 struct Gas {
   std::string name;
   double q1, b1, h1, q2, b2, h2, k, cp;
+  double molar_mass, d_m;  // [kg/mol]; D_m at 1 bar and 25 degC [m2/s], Chapman-Enskog (N2-O2, O2-N2, Ar-O2)
 };
-const Gas kGases[] = {{N2, 0.729, 0.020e-3, 31.1, 2.66, 0.051e-3, 17.6, 0.13, 29.12},
-                      {O2, 3.79, 0.151e-3, 14.0, 0.0, 0.0, 0.0, 0.24, 29.38},
-                      {AR, 3.29, 0.134e-3, 15.0, 0.0, 0.0, 0.0, 0.23, 20.786}};
+const Gas kGases[] = {{N2, 0.729, 0.020e-3, 31.1, 2.66, 0.051e-3, 17.6, 0.13, 29.12, 0.0280135, 2.07e-5},
+                      {O2, 3.79, 0.151e-3, 14.0, 0.0, 0.0, 0.0, 0.24, 29.38, 0.0319988, 2.07e-5},
+                      {AR, 3.29, 0.134e-3, 15.0, 0.0, 0.0, 0.0, 0.23, 20.786, 0.039948, 1.97e-5}};
 
 struct Options {
   int cells = 40;            // the paper: 40 nodes
@@ -130,6 +131,20 @@ struct Column {
   double length, diameter, wall;  // [m]
 };
 
+// Eq. 4.5 and 4.6 as the lumped coefficient k(T, P) of each cell [1/s]:
+//   k = 60 eps_p / (tau d_p^2) / (1/D_K + 1/D_m),  D_K = (2/3) r_pore sqrt(8 R T / (pi M)),
+//   D_m = D_m(1 bar, 25 degC) (T / 298.15)^1.75 (1e5 / P).
+// It has no capacity factor, which every macropore term of the engine has. D_K
+// is 5 % of D_m at 1 bar: the binary D_m in place of the mixture's changes k by
+// less than 0.1 %.
+std::string MacroporeRate(const Gas& g, const Options& o) {
+  const double geometry = 60.0 * 0.605 * o.k_scale / (o.tortuosity * 0.00102 * 0.00102);
+  const double knudsen = (2.0 / 3.0) * 3.6e-9 * std::sqrt(8.0 * 8.314462618 / (3.14159265358979 * g.molar_mass));
+  char buf[160];
+  std::snprintf(buf, sizeof(buf), "%.6g/(1/(%.6g*sqrt(T)) + (P/1e5)/(%.3g*(T/298.15)^1.75))", geometry, knudsen, g.d_m);
+  return buf;
+}
+
 // AgLiLSX, the column and the transport models that both decks share.
 void BuildBed(Simulation& sim, const Column& c, bool helium, const Options& o, Values& v) {
   UserData& d = sim.Data();
@@ -140,7 +155,7 @@ void BuildBed(Simulation& sim, const Column& c, bool helium, const Options& o, V
   const AdsorbentID ads = build::AddAdsorbent(d, "AgLiLSX (Air Products)");
   build::SetIsotherm(d, ads, o.competition == 1 ? "extended_dual_site_langmuir_p" : "dual_site_langmuir_p", names);
   if (o.competition == 2) build::SetMixingRule(d, ads, "iast");
-  for (const auto& n : names) build::SetRateModel(d, ads, n, "ldf", o.kinetics ? "macropore_knudsen" : "constant");
+  for (const auto& n : names) build::SetRateModel(d, ads, n, "ldf", o.kinetics == 2 ? "macropore_knudsen" : "constant");
   build::SetBedShape(d, "cylinder");
   build::SetWallMaterial(d, "ss316l");
   build::SetWallBoundary(d, "zero_flux");
@@ -181,8 +196,10 @@ void BuildBed(Simulation& sim, const Column& c, bool helium, const Options& o, V
     // The heat of adsorption: the loading-weighted mean of the two sites of N2
     // at 1 bar and 25 degC, 0.62 and 0.15 mol/kg.
     v.emplace_back("adsorbent[1].heat_of_adsorption[" + g.name + "]", Num((g.name == N2 ? 28.5 : g.h1) * 1e3));
-    if (o.kinetics) {
-      v.insert(v.end(), {{kin + "capacity_factor_mode", o.kinetics == 2 ? "secant" : "none"},
+    if (o.kinetics == 1) {
+      v.emplace_back(kin + "k", MacroporeRate(g, o));
+    } else if (o.kinetics == 2) {
+      v.insert(v.end(), {{kin + "capacity_factor_mode", "secant"},
                          {kin + "tortuosity", Num(o.tortuosity / o.k_scale)},
                          {kin + "macropore_void_fraction", "0.605"},
                          {kin + "pore_radius", "3.6e-9"}});

@@ -101,7 +101,7 @@
                                                                     "Molecular": true,
                                                                     "Surface": false
                                                                 },
-                                                                "Capacity_Factor_Mode": 0,
+                                                                "Capacity_Factor_Mode": 1,
                                                                 "Mass_Transfer_Coefficient": {
                                                                     "Value": 0.5,
                                                                     "Expression": "0.5",
@@ -203,7 +203,7 @@
                                                                     "Molecular": true,
                                                                     "Surface": false
                                                                 },
-                                                                "Capacity_Factor_Mode": 0,
+                                                                "Capacity_Factor_Mode": 1,
                                                                 "Mass_Transfer_Coefficient": {
                                                                     "Value": 0.5,
                                                                     "Expression": "0.5",

@@ -2003,9 +2003,12 @@ PYBIND11_MODULE(_core, m) {
           } else {
             const std::string m = str(3);
             int mode = -1;
-            for (int i = 0; i < 4; ++i)
+            for (int i = 0; i < static_cast<int>(std::size(CapacityFactorModeList)); ++i)
               if (m == CapacityFactorModeList[i]) mode = i;
-            if (mode < 0) throw py::value_error("unknown capacity-factor mode '" + m + "'; one of: none, slope, secant, fixed");
+            if (m == "none" || m == "fixed")
+              throw py::value_error("the capacity-factor mode '" + m + "' was removed in 0.29: use 'slope' or 'secant'; for a "
+                                    "rate without a capacity factor, give the lumped coefficient k as an expression of T and P");
+            if (mode < 0) throw py::value_error("unknown capacity-factor mode '" + m + "'; one of: slope, secant");
             ok = SetCapacityFactorMode(d, id(0), str(1), site, static_cast<CapacityFactorMode>(mode), err);
           }
         }
@@ -2249,7 +2252,7 @@ PYBIND11_MODULE(_core, m) {
             // slow site only where it differs from the fast one.
             if (fast.contains("coefficient")) {
               const std::string mode = fast["capacity_factor_mode"].cast<std::string>();
-              const std::string preset_mode = coefficient == "macropore_capacity" ? "secant" : "none";
+              const std::string preset_mode = coefficient == "macropore_capacity" ? "secant" : "slope";
               if (coefficient == "series_resistance") r["resistances"] = fast["resistances"];
               if (coefficient == "series_resistance" || mode != preset_mode) r["capacity_factor_mode"] = mode;
             }

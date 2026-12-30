@@ -45,3 +45,22 @@ def test_bad_v2_deck_raises_with_its_place():
     doc["format_version"] = 99
     with pytest.raises(ValueError, match="saved by a newer Skarstrom"):
         sk.Simulation.from_json(json.dumps(doc))
+
+
+def test_a_removed_capacity_factor_mode_is_a_warning_of_each_run():
+    doc = json.loads(sk.examples.get("Perez2019_D1").load().to_json())
+    doc["format_version"] = 4
+    coefficient = doc["adsorbents"][0]["kinetics"]["CarbonDioxide"]["coefficient"]
+    coefficient["capacity_factor_mode"] = "none"
+    sim = sk.Simulation.from_json(json.dumps(doc))
+    kinetics = sim.adsorbents[0].kinetics
+    assert kinetics["CarbonDioxide"].capacity_factor_mode == "slope"
+    assert kinetics["Nitrogen"].capacity_factor_mode == "secant"
+    messages = []
+    sim.run(cycles=1, on_message=lambda level, text: messages.append(text))
+    warnings = [m for m in messages if "capacity factor K of 13X CarbonDioxide was 1 or a fixed value" in m]
+    assert len(warnings) == 1, messages
+    # The saved deck is of the current format, so its load gives no warning.
+    messages.clear()
+    sk.Simulation.from_json(sim.to_json()).run(cycles=1, on_message=lambda level, text: messages.append(text))
+    assert not any("capacity factor K of" in m for m in messages)

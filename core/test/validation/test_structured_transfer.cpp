@@ -75,6 +75,9 @@ namespace adsim {
       FilmCorrelation film = FilmCorrelation::WakaoFunazkri;  // packed layer's film correlation
       bool haynes = false;                           // Haynes rate coefficient (film + pore) instead
       double run_time = 600.0, reltol = 1e-8, max_step = 0.5;
+      // The capacity factor of the film and macropore terms, eps_p + rho_p dq*/dc
+      // (a Henry isotherm: the same in every cell).
+      double CapacityFactor() const { return ep + rho_s * henry_k * kR * kT; }
     };
 
     void Build(UserData& data, const ChannelDeck& d) {
@@ -290,9 +293,9 @@ namespace adsim {
       RunChannelDeck(d, [&](const UserData&, const CoupledSolver& solver) {
         const double k = Mid(solver.GetLog().GetComponentVariable(0, 0, ComponentVariableType::MASS_TRANSFER_COEFFICIENT, kTracer).values);
         const double D_eff = d.ep * d.dm_ldf / d.tortuosity;
-        const double expected = c.c * D_eff / (c.l * c.l);
+        const double expected = c.c * D_eff / (c.l * c.l * d.CapacityFactor());
         std::cout << "[LDF " << c.name << "] k " << k << " 1/s, Glueckauf " << expected << " 1/s\n";
-        EXPECT_NEAR(k, expected, 1e-12 * expected) << c.name;
+        EXPECT_NEAR(k, expected, 1e-8 * expected) << c.name;  // the slope is a difference quotient
       });
     }
   }
@@ -381,14 +384,14 @@ namespace adsim {
         const double nu_expected = number(c.film, re, cp * mu / kg);
         const double hp_expected = nu_expected * kg / dp * 6.0 * (1.0 - eb) / dp;
         const double sh_expected = number(c.film, re, sc);
-        // Haynes: 1/k = r_p / (3 k_f) + tau r_p^2 / (15 eps_p D_m), k_f = Sh D_m / d_p.
+        // Haynes: 1/k = K [r_p / (3 k_f) + tau r_p^2 / (15 eps_p D_m)], k_f = Sh D_m / d_p.
         const double rp = 0.5 * dp, kf = sh_expected * dm / dp;
-        const double k_expected = 1.0 / (rp / (3.0 * kf) + d.tortuosity * rp * rp / (15.0 * d.ep * dm));
+        const double k_expected = 1.0 / (d.CapacityFactor() * (rp / (3.0 * kf) + d.tortuosity * rp * rp / (15.0 * d.ep * dm)));
         std::cout << "[film " << c.name << "] Re " << re << " Nu " << hp / (kg / dp * 6.0 * (1.0 - eb) / dp)
                   << " (expected " << nu_expected << "), Sh " << sh << " (expected " << sh_expected << ")\n";
         EXPECT_NEAR(hp, hp_expected, 1e-10 * hp_expected) << c.name;
         EXPECT_NEAR(sh, sh_expected, 1e-12 * sh_expected) << c.name;
-        EXPECT_NEAR(k, k_expected, 1e-10 * k_expected) << c.name;
+        EXPECT_NEAR(k, k_expected, 1e-6 * k_expected) << c.name;  // K is at the feed temperature
         if (c.film == FilmCorrelation::WakaoFunazkri)  // the engine's fixed Sh before the choice existed
           EXPECT_EQ(sh, 2 + 1.1 * std::pow(sc, 0.3333333) * std::pow(re, 0.6));
         hp_by[static_cast<int>(c.film)] = hp;
@@ -430,6 +433,7 @@ namespace adsim {
       d.gap = 3.0e-4;
       d.molar_flow = 4.0e-3;
       d.henry_k = 2.4e-6;      // delta ~ 10
+      d.dm_ldf *= d.CapacityFactor();  // so that k keeps this value
       d.run_time = 80.0;
       d.max_step = 0.05;
       Moments m{0.0, 0.0, 0.0};
@@ -463,7 +467,7 @@ namespace adsim {
     const double v = u / et;
     const double delta = rho_b * d.henry_k * kR * kT / et;
     const double l = 0.5 * d.sheet;
-    const double k = 3.0 * d.ep * d.dm_ldf / (d.tortuosity * l * l);  // Glueckauf (1955) slab
+    const double k = 3.0 * d.ep * d.dm_ldf / (d.tortuosity * l * l * d.CapacityFactor());  // Glueckauf (1955) slab
     const double U = u / ofa, W = d.gap;
     const double Dm = fine.dm_tracer;
     const double D_ax = Dm + W * W * U * U / (210.0 * Dm);  // Aris (1956)

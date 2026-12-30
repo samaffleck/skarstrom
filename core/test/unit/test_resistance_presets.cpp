@@ -24,6 +24,7 @@
 #include <cmath>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <map>
 #include <regex>
@@ -41,6 +42,7 @@
 #include "adsim/equations/mass_transfer_model.h"
 #include "adsim/math/constants.h"
 #include "adsim/objects/deck_builder.h"
+#include "adsim/objects/deck_io.h"
 #include "adsim/objects/deck_edit.h"
 #include "adsim/objects/fluid.h"
 #include "adsim/objects/model_kinds.h"
@@ -167,7 +169,9 @@ using Factory = std::function<std::unique_ptr<IMassTransferCoefficientModel>()>;
 
 // The old class and its conversion on the same state: equal bit for bit, and
 // both leave the state's mole fractions and q* as they were.
-void ExpectSameCoefficient(const Factory& make, Geometry g, bool t_zero, Sorbent* sorbent, bool compile) {
+// (within `tolerance` relative when it is > 0).
+void ExpectSameCoefficient(const Factory& make, Geometry g, bool t_zero, Sorbent* sorbent, bool compile,
+                           double tolerance = 0.0) {
   SCOPED_TRACE(std::string(Name(g)) + (t_zero ? ", T = 0 cell" : "") + (sorbent ? ", isotherm" : "") +
                (compile ? ", compiled" : ""));
   auto legacy = make();
@@ -186,7 +190,16 @@ void ExpectSameCoefficient(const Factory& make, Geometry g, bool t_zero, Sorbent
   }
   a.Update(*legacy);
   b.Update(*generic);
-  EXPECT_TRUE(SameBits(a.K(), b.K())) << "old " << Dump(a.K()) << "\nnew " << Dump(b.K());
+  if (tolerance > 0.0) {
+    // A cell at T <= 0 (a Newton probe) is not compared: these old classes keep
+    // its last value, the series sum evaluates it unless a term divides by T.
+    const auto& T = a.eq.fluid_temperature.var;
+    for (std::size_t n = 0; n < a.K().size(); ++n) {
+      if (T[n] > 0.0) EXPECT_NEAR(a.K()[n], b.K()[n], tolerance * std::abs(a.K()[n])) << n;
+    }
+  } else {
+    EXPECT_TRUE(SameBits(a.K(), b.K())) << "old " << Dump(a.K()) << "\nnew " << Dump(b.K());
+  }
   for (const auto& c : {kCO2, kN2}) {
     EXPECT_TRUE(SameBits(a.eq.eq_ads_concentration.at(kAds).at(c).var, b.eq.eq_ads_concentration.at(kAds).at(c).var));
     EXPECT_TRUE(SameBits(a.eq.mole_fraction.at(c).var, b.eq.mole_fraction.at(c).var));
@@ -227,10 +240,15 @@ std::string VersionOne(const LegacySeriesResistanceV1& v1) {
   g->crystal_radius_ = v1.crystal_radius_;
   g->micropore_diffusivity_ = v1.micropore_diffusivity_;
   g->micropore_activation_energy_ = v1.micropore_activation_energy_;
-  g->capacity_factor_ = v1.capacity_factor_;
   g->concentration_floor_ = v1.concentration_floor_;
   std::unique_ptr<IMassTransferCoefficientModel> base = std::move(g);
   std::string text = Save(base);
+  if (v1.capacity_factor_.Get() != 0.0) {  // the current save holds 0
+    const std::string at = text;
+    text = std::regex_replace(text, std::regex("(\"Capacity_Factor\": \\{[^}]*\"Value\": )0(\\.0)?"),
+                              "$01" + ExpressionParam::FormatScalar(v1.capacity_factor_.Get()));
+    EXPECT_NE(text, at) << "Capacity_Factor not found in " << text;
+  }
   for (const char* field : {"Resistances", "Mass_Transfer_Coefficient", "Activation_Energy", "Pore_Radius",
                             "Surface_Diffusivity", "Surface_Activation_Energy"})
     text = std::regex_replace(text, std::regex(std::string(",\\s*\"") + field + "\": \\{[^}]*\\}"), "");
@@ -275,6 +293,8 @@ TEST(ResistancePresets, EachPresetEqualsItsOldKind) {
       for (bool compile : {false, true}) ExpectSameCoefficient(make, g, Ea != 0.0, nullptr, compile);
   }
   // macropore and macropore_knudsen, with the state's D_m and a constant one.
+  // Without an isotherm K = 1, the K these classes had; the series sum rounds
+  // differently.
   for (double Dm : {0.0, 1.6e-5}) {
     Factory macro = [Dm] {
       auto m = std::make_unique<MassTransferCoefficientMacropore>();
@@ -292,11 +312,11 @@ TEST(ResistancePresets, EachPresetEqualsItsOldKind) {
       return m;
     };
     for (Geometry g : kGeometries) {
-      ExpectSameCoefficient(macro, g, true, nullptr, false);
-      ExpectSameCoefficient(knudsen, g, true, nullptr, false);
+      ExpectSameCoefficient(macro, g, true, nullptr, false, 1e-14);
+      ExpectSameCoefficient(knudsen, g, true, nullptr, false, 1e-14);
     }
   }
-  // haynes (film + macropore).
+  // haynes (film + macropore), without an isotherm too.
   Factory haynes = [] {
     auto m = std::make_unique<MassTransferCoefficient_Haynes>();
     m->tortuosity_ = 2.5;
@@ -320,16 +340,15 @@ TEST(ResistancePresets, EachPresetEqualsItsOldKind) {
       ExpectSameCoefficient(capacity, g, true, &iast, false);
     }
   }
-  // series_resistance version 1 (every term, isotherm slope; and fixed K).
-  for (double fixed : {0.0, 40.0}) {
-    Factory series = [fixed] {
+  // series_resistance version 1 (every term, isotherm slope).
+  {
+    Factory series = [] {
       auto m = std::make_unique<LegacySeriesResistanceV1>();
       m->film_resistance_factor_ = 0.8;
       m->macropore_void_fraction_ = 0.33;
       m->crystal_radius_ = 1e-6;
       m->micropore_diffusivity_ = 2e-12;
       m->micropore_activation_energy_ = 2e4;
-      m->capacity_factor_ = fixed;
       return m;
     };
     for (Geometry g : kGeometries)
@@ -346,17 +365,17 @@ TEST(ResistancePresets, SeriesV1LoadsUnchanged) {
     const char* name;
     double f, tau, rc, Dc0, capacity;
     bool film, macro, micro;
-    CapacityFactorMode mode;
+    bool replaced = false;  // a fixed K on a gas-side term, now the slope
   };
   const std::vector<Pattern> patterns{
-      {"all on, slope", 1.0, 3.0, 1e-6, 2e-12, 0.0, true, true, true, CapacityFactorMode::SLOPE},
-      {"film off", 0.0, 3.0, 1e-6, 2e-12, 0.0, false, true, true, CapacityFactorMode::SLOPE},
-      {"macropore off", 1.0, 0.0, 1e-6, 2e-12, 0.0, true, false, true, CapacityFactorMode::SLOPE},
-      {"micropore off (r_c = 0)", 1.0, 3.0, 0.0, 2e-12, 0.0, true, true, false, CapacityFactorMode::SLOPE},
-      {"micropore off (D_c0 = 0)", 1.0, 3.0, 1e-6, 0.0, 0.0, true, true, false, CapacityFactorMode::SLOPE},
-      {"default (micropore off)", 1.0, 3.0, 0.0, 0.0, 0.0, true, true, false, CapacityFactorMode::SLOPE},
-      {"fixed K", 1.0, 3.0, 1e-6, 2e-12, 25.0, true, true, true, CapacityFactorMode::FIXED},
-      {"micropore only, fixed K", 0.0, 0.0, 1e-6, 2e-12, 25.0, false, false, true, CapacityFactorMode::FIXED},
+      {"all on, slope", 1.0, 3.0, 1e-6, 2e-12, 0.0, true, true, true},
+      {"film off", 0.0, 3.0, 1e-6, 2e-12, 0.0, false, true, true},
+      {"macropore off", 1.0, 0.0, 1e-6, 2e-12, 0.0, true, false, true},
+      {"micropore off (r_c = 0)", 1.0, 3.0, 0.0, 2e-12, 0.0, true, true, false},
+      {"micropore off (D_c0 = 0)", 1.0, 3.0, 1e-6, 0.0, 0.0, true, true, false},
+      {"default (micropore off)", 1.0, 3.0, 0.0, 0.0, 0.0, true, true, false},
+      {"fixed K", 1.0, 3.0, 1e-6, 2e-12, 25.0, true, true, true, true},
+      {"micropore only, fixed K", 0.0, 0.0, 1e-6, 2e-12, 25.0, false, false, true},
   };
   Sorbent sorbent(false);
   for (const auto& p : patterns) {
@@ -377,7 +396,8 @@ TEST(ResistancePresets, SeriesV1LoadsUnchanged) {
     EXPECT_EQ(g->resistances_.micropore, p.micro);
     EXPECT_FALSE(g->resistances_.knudsen);
     EXPECT_FALSE(g->resistances_.lumped);
-    EXPECT_EQ(g->CapacityMode(), p.mode);
+    EXPECT_EQ(g->CapacityMode(), CapacityFactorMode::SLOPE);
+    EXPECT_EQ(g->capacity_replaced_, p.replaced);
     // A switched-off term's zero sentinels become its defaults.
     EXPECT_GT(g->film_resistance_factor_.Get(), 0.0);
     EXPECT_GT(g->tortuosity_.Get(), 0.0);
@@ -385,7 +405,9 @@ TEST(ResistancePresets, SeriesV1LoadsUnchanged) {
     EXPECT_GT(g->micropore_diffusivity_.Get(), 0.0);
     if (!p.film) EXPECT_EQ(g->film_resistance_factor_.Get(), 1.0);
     if (!p.micro && p.rc == 0.0) EXPECT_EQ(g->crystal_radius_.Get(), 1e-6);
-    // The coefficient of the version-1 class, bit for bit.
+    // The coefficient of the version-1 class, bit for bit (a fixed K: of the
+    // same model with the slope).
+    v1.capacity_factor_ = 0.0;
     for (Geometry geo : kGeometries) {
       SCOPED_TRACE(Name(geo));
       CellState a(geo, true), b(geo, true);
@@ -401,6 +423,62 @@ TEST(ResistancePresets, SeriesV1LoadsUnchanged) {
 // ---------------------------------------------------------------------------
 // T4: round trip and the old tags
 // ---------------------------------------------------------------------------
+
+// The mode numbers 0 (none, K = 1) and 3 (fixed) of an archive become the
+// slope, and so does every old class without a capacity factor. The model
+// says so until the deck load has reported it.
+TEST(ResistancePresets, ArchivedUnitAndFixedCapacityLoadAsTheSlope) {
+  auto generic = std::make_unique<Generic>();
+  generic->ApplyPreset(T::MACROPORE);
+  std::unique_ptr<IMassTransferCoefficientModel> model = std::move(generic);
+  const std::string slope = Save(model);
+  const std::regex mode("(\"Capacity_Factor_Mode\": )1");
+  ASSERT_TRUE(std::regex_search(slope, mode)) << slope;
+  auto load = [](const std::string& text) { return dynamic_cast<const Generic&>(*Load(text)); };
+  for (const char* old : {"$010", "$013"}) {  // group 01, then the number
+    const Generic g = load(std::regex_replace(slope, mode, old));
+    EXPECT_EQ(g.CapacityMode(), CapacityFactorMode::SLOPE) << old;
+    EXPECT_TRUE(g.capacity_replaced_) << old;
+  }
+  EXPECT_FALSE(load(slope).capacity_replaced_);
+  const Generic secant = load(std::regex_replace(slope, mode, "$012"));
+  EXPECT_EQ(secant.CapacityMode(), CapacityFactorMode::SECANT);
+  EXPECT_FALSE(secant.capacity_replaced_);
+  // Without a gas-side term, 0 is the unused default.
+  std::unique_ptr<IMassTransferCoefficientModel> lumped = std::make_unique<Generic>();
+  const std::string text = Save(lumped);
+  EXPECT_NE(text.find("\"Capacity_Factor_Mode\": 0"), std::string::npos) << text;
+  EXPECT_EQ(load(text).CapacityMode(), CapacityFactorMode::SLOPE);
+  EXPECT_FALSE(load(text).capacity_replaced_);
+  // The old classes; a new model of the same name replaces nothing.
+  for (T type : {T::CONSTANT, T::ARRHENIUS, T::MACROPORE, T::MACROPORE_KNUDSEN, T::HAYNES_1973, T::MACROPORE_CAPACITY}) {
+    const bool unit = type == T::MACROPORE || type == T::MACROPORE_KNUDSEN || type == T::HAYNES_1973;
+    auto converted = ToResistances(CreateLegacyMassTransferCoefficientModel(type));
+    EXPECT_EQ(dynamic_cast<const Generic&>(*converted).capacity_replaced_, unit) << static_cast<int>(type);
+    auto fresh = CreateMassTransferCoefficientModel(type);
+    EXPECT_FALSE(dynamic_cast<const Generic&>(*fresh).capacity_replaced_) << static_cast<int>(type);
+  }
+}
+
+// The deck load warns once, and a run and a copy of the deck keep the warning.
+TEST(ResistancePresets, ReplacedCapacityIsALoadWarning) {
+  UserData d;
+  DeckLoadReport report;
+  std::ifstream in(kLegacyWard);
+  std::stringstream text;
+  text << in.rdbuf();
+  LoadDeck(d, text.str(), &report);
+  ASSERT_EQ(report.warnings.size(), 1u);
+  EXPECT_NE(report.warnings[0].find("CarbonDioxide"), std::string::npos) << report.warnings[0];
+  EXPECT_NE(report.warnings[0].find("the results are different"), std::string::npos) << report.warnings[0];
+  EXPECT_EQ(d.load_warnings_, report.warnings);
+  EXPECT_EQ(d.Clone().load_warnings_, report.warnings);
+  // The next save has the slope: nothing to warn about.
+  UserData again;
+  LoadDeck(again, SaveDeck(d), &report);
+  EXPECT_TRUE(report.warnings.empty());
+  EXPECT_TRUE(again.load_warnings_.empty());
+}
 
 TEST(ResistancePresets, RoundTrip) {
   // A model alone: v1 -> load -> save (v2) -> load -> save.
@@ -532,16 +610,16 @@ TEST(DeckEdit, ResistanceSwitchCascade) {
   EXPECT_FALSE(set("molecular", false));
   mode(CapacityFactorMode::SECANT);
   EXPECT_EQ(model().PresetTag(), "macropore_capacity");
-  mode(CapacityFactorMode::NONE);
+  mode(CapacityFactorMode::SLOPE);
   ASSERT_TRUE(set("film", true));
   EXPECT_EQ(model().PresetTag(), "haynes");
   model().film_resistance_factor_ = 2.0;
   EXPECT_EQ(model().PresetTag(), "custom");
   model().film_resistance_factor_ = 1.0;
   EXPECT_EQ(model().PresetTag(), "haynes");
+  mode(CapacityFactorMode::SECANT);
+  EXPECT_EQ(model().PresetTag(), "custom") << "haynes has the slope";
   mode(CapacityFactorMode::SLOPE);
-  EXPECT_EQ(model().PresetTag(), "custom");
-  mode(CapacityFactorMode::NONE);
 
   // Parameters survive a switch off and on.
   ASSERT_TRUE(set("macropore", false));
@@ -557,11 +635,8 @@ TEST(DeckEdit, ResistanceSwitchCascade) {
   EXPECT_TRUE(set("molecular", false)) << "already off with macropore";
   // film is now the only term: refused off.
   EXPECT_FALSE(set("film", false));
-  // The fixed mode with K <= 0 sets K to 1.
-  model().capacity_factor_ = 0.0;
-  mode(CapacityFactorMode::FIXED);
-  EXPECT_EQ(model().capacity_factor_.Get(), 1.0);
-  EXPECT_EQ(model().CapacityParameters(), std::vector<std::string>{"capacity_factor"});
+  // Film alone: K has the void fraction and the floor.
+  EXPECT_EQ(model().CapacityParameters(), (std::vector<std::string>{"macropore_void_fraction", "concentration_floor"}));
 
   // A kind switch to a preset keeps the parameters it does not show.
   std::string err;
@@ -706,12 +781,6 @@ TEST(ResistanceChecks, EachErrorAndWarning) {
   EXPECT_NE(check([&](Generic& m) { on(m, {"micropore"}); m.micropore_diffusivity_ = -1.0; }).first.find("micropore diffusivity"),
             std::string::npos);
   EXPECT_NE(check([&](Generic& m) { on(m, {"film"}); m.film_resistance_factor_ = -0.5; }).first.find("film resistance factor"),
-            std::string::npos);
-  EXPECT_NE(check([&](Generic& m) {
-              on(m, {"film"});
-              m.capacity_mode_ = static_cast<int>(CapacityFactorMode::FIXED);
-              m.capacity_factor_ = 0.0;
-            }).first.find("fixed capacity factor"),
             std::string::npos);
   // An off term's parameters are not checked.
   EXPECT_EQ(check([](Generic& m) { m.tortuosity_ = 0.0; m.crystal_radius_ = 0.0; }).first, "");

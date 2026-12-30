@@ -34,7 +34,7 @@ def test_one_kind_and_the_old_tags_as_presets():
     generic = kinds[-1]
     assert [r["tag"] for r in generic["resistances"]] == ["film", "macropore", "molecular", "knudsen", "surface", "micropore",
                                                          "lumped"]
-    assert [m["tag"] for m in generic["capacity_modes"]] == ["none", "slope", "secant", "fixed"]
+    assert [m["tag"] for m in generic["capacity_modes"]] == ["slope", "secant"]
     assert {p["tag"] for p in generic["presets"]} == set(TAGS[:-1])
 
 
@@ -102,7 +102,7 @@ def test_switches_by_helper_and_path():
     assert sim.adsorbents["13X"].kinetics["CarbonDioxide"].capacity_factor_mode == "slope"
     comp = sim.deck_view()["adsorbents"][0]["components"][0]
     assert comp["rate_coefficient"] == "series_resistance"
-    assert comp["preset"] == "custom" and comp["slow_preset"] == "custom"
+    assert comp["preset"] == "macropore" and comp["slow_preset"] == "custom"
     assert comp["equation"].startswith("\\begin{aligned}\\frac{1}{k_i} &= ")
 
 
@@ -112,8 +112,11 @@ def test_to_script_reproduces_custom_switches():
                        resistances=["film", "macropore", "micropore"], capacity_factor_mode="slope",
                        tortuosity=2.0, crystal_radius=2e-6, split=0.6)
     ads.set_rate_resistance("CarbonDioxide", "film", False, site="slow")
-    sim.edit.set_capacity_factor_mode(ads.id, "CarbonDioxide", "fixed", site="slow")
-    sim.adsorbents["13X"].kinetics["CarbonDioxide"].slow_capacity_factor = 25.0
+    sim.edit.set_capacity_factor_mode(ads.id, "CarbonDioxide", "secant", site="slow")
+    sim.adsorbents["13X"].kinetics["CarbonDioxide"].slow_concentration_floor = 2e-3
+    for removed in ("none", "fixed"):
+        with pytest.raises(ValueError, match="removed in 0.29"):
+            sim.edit.set_capacity_factor_mode(ads.id, "CarbonDioxide", removed, site="slow")
     ns = {}
     exec(compile(sk.to_script(sim), "<script>", "exec"), ns)
     assert _values(ns["sim"]) == _values(sim)

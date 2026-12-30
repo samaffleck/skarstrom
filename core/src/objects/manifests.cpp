@@ -800,7 +800,7 @@ namespace adsim {
             Set(pv, "tag", p.tag, a);
             Set(pv, "on", StrList(p.on, a), a);
             const auto m = static_cast<std::size_t>(p.capacity_mode);
-            Set(pv, "capacity_mode", m < k.capacity_modes.size() ? k.capacity_modes[m].tag : std::string("none"), a);
+            Set(pv, "capacity_mode", m < k.capacity_modes.size() ? k.capacity_modes[m].tag : std::string(), a);
             Value vals(rapidjson::kObjectType);
             for (const auto& [name, x] : p.values) Set(vals, name, Num(x), a);
             Set(pv, "values", std::move(vals), a);

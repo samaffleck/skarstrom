@@ -58,7 +58,7 @@ namespace adsim {
   inline constexpr int kDeckFormatVersion2 = 2;
   inline constexpr const char* kDeckFormatName = "skarstrom-deck";
   // The schema of the current format (kDeckFormatVersion), named in `$schema`.
-  inline constexpr const char* kDeckFormatSchemaUrl = "https://samaffleck.github.io/skarstrom/schema/deck-v4.json";
+  inline constexpr const char* kDeckFormatSchemaUrl = "https://samaffleck.github.io/skarstrom/schema/deck-v5.json";
 
   // Where one registry entry is written in a version 2 document.
   struct DeckFilePlacement {

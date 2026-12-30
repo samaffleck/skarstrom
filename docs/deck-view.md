@@ -186,7 +186,7 @@ Each component of an adsorbent has `rate_model` and `rate_coefficient`. The coef
 | Field | Meaning |
 |---|---|
 | `resistances` | The switch of each resistance: `{film, macropore, molecular, knudsen, micropore, lumped}` (booleans; *New in 0.12:* `molecular`) |
-| `capacity_factor_mode` | `none`, `slope`, `secant` or `fixed` |
+| `capacity_factor_mode` | `slope` or `secant` |
 | `preset` | The [preset](kinetic-models.md#presets) that the switches, the mode and the values match (a former kind: `constant`, `haynes`, ...), or `custom`. The engine calculates it each time. The deck does not store it |
 | `equation` | The LaTeX of the coefficient. If the adsorbent is in a packed layer, the packed form (sphere, or cylinder when the first packed layer that holds the adsorbent has cylinders). Else the slab form |
 | `equation_slab` | The slab form, if the adsorbent is in a packed layer and in a structured layer; else `null` |
