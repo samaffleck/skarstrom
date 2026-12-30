@@ -1395,7 +1395,7 @@
           "reference": 98.86,
           "error": 0.03847281968,
           "metric": "abs_error",
-          "tolerance": 0.04,
+          "tolerance": 0.05,
           "pass": true,
           "units": "%",
           "error_units": "%",

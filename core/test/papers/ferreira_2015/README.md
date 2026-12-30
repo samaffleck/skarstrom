@@ -259,6 +259,40 @@ bounds were set with `weno`. In 0.28, seven O₂ purity bounds of runs 3, 24, 25
 were set again from the `weno_scaled` errors, for the reason in the section above. The
 recovery bounds did not change.
 
+**Run 25, O₂ purity against the author's model: 0.05, set from the numerical spread.** The
+bound was 0.04, and the error in the committed results is 0.0385. Round-off alone moves the
+error up to 0.0435, so 0.04 was inside the spread:
+
+| Run 25, 40 cells, `weno_scaled` | Stop cycle | O₂ purity [%] | Largest error [points] |
+|---|---|---|---|
+| The test, Linux (GCC) | 124 | 98.8985 | 0.0385 |
+| The test, Windows (MSVC) | 105 | 98.8982 | 0.0382 |
+| Linux, round-off changed (29 runs, 11 different results) | 92 to 135 | 98.8966 to 98.9035 | 0.0435 |
+| Windows, round-off changed (13 runs, 6 different results) | 100 to 155 | 98.8941 to 98.9012 | 0.0412 |
+| Linux, no CSS acceleration, round-off changed (3 runs) | 181 to 183 | 98.8991 | 0.0391 |
+| Linux and Windows, `css.state_tolerance` 2×10⁻⁶, round-off changed (7 runs) | 211 to 252 | 98.8995 to 98.8998 | 0.0398 |
+
+"Round-off changed" is one of these changes: a different order of the three loadings in the
+sum that scales the acceleration, the maths library without its FMA instructions, or an
+initial pressure that is different by a factor of 1 ± 2.4×10⁻¹⁴ or less.
+
+- **Cause.** The Anderson acceleration amplifies a difference in the last bit. Thus the runs
+  make different jumps and stop at different cycles. Each stop obeys the CSS rule
+  (`css.state_tolerance` 2×10⁻⁵), and the purity is then up to 0.006 points from the
+  converged value. Without acceleration, the runs agree to 2×10⁻⁵ points.
+- **Two runs of one binary** could differ before
+  [#589](https://github.com/samaffleck/skarstrom/pull/589), because that sum used the order
+  of the memory addresses ([#584](https://github.com/samaffleck/skarstrom/issues/584)). One
+  of the three possible sums gives 98.9012 on Windows. This is the value with which the test
+  failed on some Windows CI runs. The order is now fixed, so one binary gives one value.
+- **The CPU model has no effect.** Two Linux runners (Intel, AMD) and three Windows runners
+  gave the same bits. Only a CPU without FMA gives a different value.
+- **A tighter CSS tolerance is not a solution.** The converged error is 0.0395 to 0.0398, so
+  the margin to 0.04 stays smaller than the spread, and the run takes twice as many cycles.
+
+The same type of change (five on each run, Linux) moves the purity of the other five runs by
+0.002 to 0.006 points. All of them stay in their bounds. Run 24 has the smallest margin, 0.002 points.
+
 ## Open items
 
 - The 11 % lower recovery in all 34 runs.
