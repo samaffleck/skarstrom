@@ -33,6 +33,7 @@
 #include "adsim/equations/isotherm_kinds.h"
 #include "adsim/math/unit_parser.h"
 #include "adsim/objects/deck_builder.h"
+#include "adsim/objects/deck_edit.h"
 #include "adsim/objects/deck_view.h"
 #include "adsim/objects/manifests.h"
 #include "adsim/objects/model_kinds.h"
@@ -551,6 +552,52 @@ TEST_F(DeckViewTest, AConnectionWithAPressureDrivenEndHasNoFlowRole) {
     EXPECT_EQ(FlowRole(view, draw), "null");
     if (partner != "pressure") EXPECT_EQ(FlowRole(view, other), "null");
   }
+}
+
+// Lines and connections in one deck: the set-flow pair keeps its roles, the
+// free endpoint shows its line, and a connected end that is put on a line loses
+// its connection (the two exclude each other).
+TEST_F(DeckViewTest, ASetFlowPairKeepsItsRolesInADeckWithLines) {
+  UserData data;
+  const size_t receiver = build::AddStep(data, "Purge");
+  build::SetFlowBoundary(data, receiver, "top", "inlet");
+  const size_t in = build::AddStream(data, receiver, "top", "In", "molar_flow", "constant");
+  build::SetFlowBoundary(data, receiver, "bottom", "outlet");
+  const size_t vent = build::AddValveStream(data, receiver, "bottom", "Vent", "constant");
+  const size_t donor = build::AddStep(data, "Feed");
+  build::SetFlowBoundary(data, donor, "top", "outlet");
+  const size_t draw = build::AddStream(data, donor, "top", "Draw", "molar_flow", "constant");
+  build::Connect(data, in, draw);
+  const size_t line = build::AddLine(data, "sink", "Vent header");
+  build::SetLine(data, vent, line);
+
+  auto expect_pair = [&](UserData& d, const char* when) {
+    SCOPED_TRACE(when);
+    rapidjson::Document view;
+    Parse(view, DeckView(d));
+    EXPECT_EQ(Validate(view), "");
+    ASSERT_EQ(view["lines"].Size(), 1u);
+    ASSERT_EQ(view["lines"][0]["endpoints"].Size(), 1u);
+    EXPECT_EQ(view["lines"][0]["endpoints"][0].GetUint64(), vent);
+    EXPECT_EQ(FlowRole(view, draw), "sets");
+    EXPECT_EQ(FlowRole(view, in), "replays");
+    EXPECT_TRUE(ConnectionNode(view, vent).IsNull());
+  };
+  expect_pair(data, "built");
+  const auto file = fs::temp_directory_path() / "skarstrom_deck_view_flow_role_lines.json";
+  SaveToJson(data, file.string());
+  UserData loaded;
+  LoadFromJson(loaded, file.string());
+  fs::remove(file);
+  expect_pair(loaded, "loaded");
+
+  std::string error;
+  ASSERT_TRUE(SetEndpointLine(data, draw, line, error)) << error;
+  rapidjson::Document view;
+  Parse(view, DeckView(data));
+  EXPECT_EQ(Validate(view), "");
+  EXPECT_TRUE(ConnectionNode(view, draw).IsNull());
+  EXPECT_TRUE(ConnectionNode(view, in).IsNull());
 }
 
 // ---- manifests ------------------------------------------------------------------
