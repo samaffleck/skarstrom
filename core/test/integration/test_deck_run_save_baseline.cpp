@@ -2,7 +2,7 @@
 //
 // What a save after a run writes, pinned per example deck.
 //
-// Every save writes deck file format version 2 (SaveDeck): the deck's input
+// Every save writes the current deck file format (SaveDeck): the deck's input
 // only. A run integrates a compiled copy of the deck and keeps its results in
 // its State, so a save after a run gives the same bytes as a save before it.
 // (While saves wrote version 1, a save after a run wrote the run's copy: its
@@ -14,7 +14,7 @@
 // For each deck:
 //   1. the version 1 reader -> version 1 archive (without the fix-ups that
 //      LoadDeck then makes) gives the bytes of the file, for every deck
-//      whose baseline says "load_save_is_file": true. (A version 2 file: a
+//      whose baseline says "load_save_is_file": true. (A file of the current format: a
 //      load and a save give its bytes.) Most example decks are version 1
 //      files, written by the test suite's version 1 writer
 //      (fixtures/atomic_write.h). A deck written by no test can be in an older
@@ -27,7 +27,7 @@
 //          save after the run differs from load -> shorten -> save in its
 //          structure (keys, array lengths, types, strings, booleans): what
 //          the run writes into the deck apart from numbers. Empty for every
-//          deck since saves write version 2. Checked on every platform.
+//          deck since saves write version 2 and later. Checked on every platform.
 //        - "run_writes_numbers": the paths at which only a number differs.
 //          Empty too; checked with the hash.
 //        - "fnv1a64" and "bytes": the hash and length of the save after the

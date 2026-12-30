@@ -8,11 +8,14 @@
 #include "adsim/solver/cycle.h"
 #include "adsim/boundary_conditions/boundary_conditions.h"
 #include "adsim/boundary_conditions/boundary_stream.h"
+#include "adsim/objects/model_kinds.h"
 
 #include <algorithm>
 #include <map>
 #include <unordered_set>
 #include <sstream>
+
+#include <cereal/archives/binary.hpp>
 
 
 namespace adsim {
@@ -239,6 +242,32 @@ namespace adsim {
 
     if (!CheckConnectionPartners(step_list_, error_message)) return false;
 
+    // An endpoint takes its gas from one place: a line of its own direction,
+    // a connected step or a buffer tank.
+    for (const EndpointHandle& h : Endpoints()) {
+      const size_t id = h.LineId();
+      if (id == 0) continue;
+      const std::string who = "Step '" + h.step->step_name_ + "' endpoint '" + h.label + "' ";
+      const Line* line = FindLine(id);
+      if (!line) {
+        error_message += who + "refers to line " + std::to_string(id) + ", which does not exist. ";
+        return false;
+      }
+      const bool inlet = h.boundary->direction_ == BoundaryDirection::INLET;
+      if (inlet != (line->kind_ == LineKind::SOURCE)) {
+        error_message += who + "is an " + (inlet ? "inlet" : "outlet") + ", but its line '" + line->name_ + "' is a " +
+                         LineKindName(line->kind_) + ". An inlet needs a source and an outlet a sink. ";
+        return false;
+      }
+      const bool connected = (h.stream ? h.stream->connection_ : h.pressure->connection_).IsConnected();
+      const bool tank = (h.stream ? h.stream->buffer_tank_ : h.pressure->buffer_tank_).IsActive();
+      if (connected || tank) {
+        error_message += who + "has both the line '" + line->name_ + "' and " +
+                         (connected ? "a connection to another step" : "a buffer tank") + ". Use only one. ";
+        return false;
+      }
+    }
+
     auto pairs = GetConnectedEndpoints(step_list_);
     for (const auto& ep : pairs) {
       auto& ep1 = ep.first;
@@ -412,6 +441,68 @@ namespace adsim {
     std::vector<size_t*> endpoint_ids;
     ForEachEndpointId(step_list_, [&](size_t& id) { endpoint_ids.push_back(&id); });
     AssignIds(endpoint_ids);
+    std::vector<size_t*> line_ids;
+    for (Line& l : lines_) line_ids.push_back(&l.id_);
+    AssignIds(line_ids);
+  }
+
+  // ---- Lines ---------------------------------------------------------------
+
+  Line* Cycle::FindLine(size_t line_id) {
+    if (line_id == 0) return nullptr;
+    for (Line& l : lines_)
+      if (l.id_ == line_id) return &l;
+    return nullptr;
+  }
+
+  std::vector<std::pair<ExpressionParam*, const ExpressionParam*>> Cycle::LineTargets(const EndpointHandle& endpoint) {
+    std::vector<std::pair<ExpressionParam*, const ExpressionParam*>> out;
+    const Line* line = FindLine(endpoint.LineId());
+    if (!line) return out;
+    // A constant profile's value, a ramp's end.
+    auto give = [&out](const ModelFieldList& fields, std::initializer_list<const char*> names,
+                       const ExpressionParam& value) {
+      for (const auto& [name, param] : fields)
+        for (const char* n : names)
+          if (param && name == n) out.emplace_back(param, &value);
+    };
+    ExpressionParam& temperature = endpoint.stream ? endpoint.stream->temperature_ : endpoint.pressure->temperature_;
+    IBoundaryValue* ramp =
+        endpoint.stream ? endpoint.stream->temperature_profile_.get() : endpoint.pressure->temperature_profile_.get();
+    if (ramp && ramp->GetType() != BoundaryValueType::CONSTANT) give(ModelFields(ramp), {"end"}, line->temperature_);
+    else out.emplace_back(&temperature, &line->temperature_);
+
+    ExpressionMap& y = endpoint.stream ? endpoint.stream->mole_fraction : endpoint.pressure->mole_fraction_;
+    for (const auto& [component, value] : line->mole_fraction_)
+      if (auto it = y.find(component); it != y.end()) out.emplace_back(&it->second, &value);
+
+    if (auto* valve = dynamic_cast<ValveBoundaryStream*>(endpoint.stream))
+      if (valve->boundary_value_) give(ModelFields(valve->boundary_value_.get()), {"value", "end"}, line->pressure_);
+
+    IPump* pump = endpoint.pressure ? endpoint.pressure->pump_.get() : nullptr;
+    if (auto* s = dynamic_cast<BoundaryStream*>(endpoint.stream)) pump = s->pump_.get();
+    if (auto* s = dynamic_cast<PumpBoundaryStream*>(endpoint.stream)) pump = s->pump_.get();
+    if (pump && pump->use_pump_)
+      give(ModelFields(pump),
+           {endpoint.boundary->direction_ == BoundaryDirection::INLET ? "suction_pressure" : "discharge_pressure"},
+           line->pressure_);
+    return out;
+  }
+
+  void Cycle::ApplyLines() {
+    if (lines_.empty()) return;
+    for (const EndpointHandle& h : Endpoints()) {
+      const Line* line = FindLine(h.LineId());
+      if (!line) continue;
+      // The endpoint holds the components of the line, no others.
+      ExpressionMap& y = h.stream ? h.stream->mole_fraction : h.pressure->mole_fraction_;
+      for (auto it = y.begin(); it != y.end();) it = line->mole_fraction_.count(it->first) ? std::next(it) : y.erase(it);
+      for (const auto& [component, value] : line->mole_fraction_) y.try_emplace(component);
+      for (const auto& [target, value] : LineTargets(h)) {
+        if (target->GetExpr() != value->GetExpr()) target->SetExpr(value->GetExpr());
+        target->Get() = value->Get();
+      }
+    }
   }
 
   std::vector<Cycle::EndpointHandle> Cycle::Endpoints() {
@@ -431,6 +522,7 @@ namespace adsim {
             h.location = bc->location_;
             h.log_name = s->name_;
             h.summary_name = s->name_;
+            h.label = s->name_;
             out.push_back(std::move(h));
           }
         } else if (auto* pbc = dynamic_cast<PressureBoundaryCondition*>(bc)) {
@@ -443,6 +535,7 @@ namespace adsim {
           h.location = bc->location_;
           h.log_name = Step::PressureEndpointName(step.step_name_, bc->location_);
           h.summary_name = kPressureBoundaryEndpointName;
+          h.label = pbc->name_.empty() ? std::string(kPressureBoundaryEndpointName) : pbc->name_;
           out.push_back(std::move(h));
         }
       }
@@ -511,17 +604,17 @@ namespace adsim {
   size_t Cycle::DuplicateStep(size_t index) {
     if (index >= step_list_.size()) return static_cast<size_t>(-1);
 
-    // Deep-copy via cereal JSON round-trip — handles every polymorphic BC
-    // variant (and any future ones) without needing a hand-written Clone().
-    // JSON is what the rest of the codebase already registers types with.
+    // Deep-copy via a cereal binary round trip (as UserData::Clone): it
+    // handles every polymorphic BC variant without a hand-written Clone(),
+    // and carries the fields that the frozen text archive does not (lines).
     Step copy;
     {
-      std::stringstream buf;
+      std::stringstream buf(std::ios::in | std::ios::out | std::ios::binary);
       {
-        cereal::JSONOutputArchive out(buf);
+        cereal::BinaryOutputArchive out(buf);
         out(step_list_[index]);
       }
-      cereal::JSONInputArchive in(buf);
+      cereal::BinaryInputArchive in(buf);
       in(copy);
     }
 
@@ -638,6 +731,8 @@ namespace adsim {
 
   void Cycle::EvaluateExpressions(const EvalContext& ctx) {
     total_cycle_time_.Evaluate(ctx);
+    for (Line& l : lines_) l.EvaluateExpressions(ctx);
+    ApplyLines();
     for (auto& step : step_list_) {
       step.EvaluateExpressions(ctx);
     }

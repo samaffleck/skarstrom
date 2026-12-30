@@ -118,6 +118,9 @@ namespace adsim {
     const bool fraction_mode = cycle.step_time_mode_ == StepTimeMode::FRACTION;
     if (fraction_mode)
       visit("Cycle total time", [&] { cycle.total_cycle_time_.Evaluate(ctx); });
+    for (auto& line : cycle.lines_)
+      visit((line.kind_ == LineKind::SOURCE ? "Source '" : "Sink '") + line.name_ + "'",
+            [&] { line.EvaluateExpressions(ctx); });
     for (auto& step : cycle.step_list_) {
       const std::string s = "Step '" + step.step_name_ + "'";
       if (fraction_mode)
