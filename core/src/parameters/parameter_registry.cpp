@@ -905,6 +905,8 @@ namespace adsim {
         Emplace(ep.path + ".buffer_tank.max_pressure", ep.alias + ".buffer_tank.max_pressure", "cycle",
                 ep.subcategory, "buffer tank: largest bed-end pressure the inflow fills to (0: no cap)", "Pa",
                 tank.max_pressure_, 0.0, 1e7);
+      EmplaceBool(ep.path + ".buffer_tank.heater", ep.alias + ".buffer_tank.heater", "cycle", ep.subcategory,
+                  "buffer tank: heater that brings the tank's gas to the inlet's own temperature", tank.heater_);
     }
 
     // The replay options of a connected set-flow stream: the pressure cap on

@@ -810,7 +810,9 @@ namespace adsim {
   // isothermal run): the step energy sources' powers times the step's
   // duration, plus the heat the step's heating medium passed into (thermal
   // energy) and out of (cooling duty) the column, through the jacket and any
-  // internal heat exchanger, integrated over the step. The
+  // internal heat exchanger, integrated over the step, plus the heat that the
+  // heaters of buffer-tank inlets put into (thermal energy) and took out of
+  // (cooling duty) the inlet gas. The
   // electrical energy (compressor and pump work) is separate.
 
   // Duration [s] of a logged step: from its first logged time (the step start)
@@ -839,10 +841,12 @@ namespace adsim {
   }
 
   struct StepThermalDuty {
-    double heating = 0.0;  // [J] heat supplied over the step (energy sources + medium)
-    double cooling = 0.0;  // [J] heat removed over the step (>= 0; energy sources + medium)
+    double heating = 0.0;  // [J] heat supplied over the step (energy sources + medium + inlet heaters)
+    double cooling = 0.0;  // [J] heat removed over the step (>= 0; energy sources + medium + inlet heaters)
     double medium_heating = 0.0;  // [J] the heating medium's share of `heating`
     double medium_cooling = 0.0;  // [J] the heating medium's share of `cooling`
+    double inlet_heater_heating = 0.0;  // [J] the buffer-tank inlet heaters' share of `heating`
+    double inlet_heater_cooling = 0.0;  // [J] the buffer-tank inlet heaters' share of `cooling`
   };
 
   // Heat supplied and removed over one step of the params' cycle [J]. Needs no
@@ -851,8 +855,9 @@ namespace adsim {
     const auto& eq_log = params.eq_log_;
     const StepHeatDuty& duty = eq_log.GetLog(params.cycle_index_, step_idx).heat_duty;
     const double dt = LoggedStepDuration(eq_log, params.cycle_index_, step_idx);
-    return {duty.heating_power * dt + duty.medium_heat_in, duty.cooling_power * dt + duty.medium_heat_out,
-            duty.medium_heat_in, duty.medium_heat_out};
+    return {duty.heating_power * dt + duty.medium_heat_in + duty.inlet_heater_heat_in,
+            duty.cooling_power * dt + duty.medium_heat_out + duty.inlet_heater_heat_out,
+            duty.medium_heat_in, duty.medium_heat_out, duty.inlet_heater_heat_in, duty.inlet_heater_heat_out};
   }
 
   // Heat supplied and removed over the whole cycle [J].
@@ -865,6 +870,8 @@ namespace adsim {
       total.cooling += d.cooling;
       total.medium_heating += d.medium_heating;
       total.medium_cooling += d.medium_cooling;
+      total.inlet_heater_heating += d.inlet_heater_heating;
+      total.inlet_heater_cooling += d.inlet_heater_cooling;
     }
     return total;
   }

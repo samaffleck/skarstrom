@@ -458,6 +458,17 @@ bool DeckSuppliesHeat(const UserData& data) {
       const EnergySource& src = entry.second;
       if (src.enabled_ && src.power_.Get() > 0.0) return true;
     }
+    // The heater of a buffer-tank inlet: it heats or cools with the tank's
+    // temperature, which only a run gives.
+    const auto heated = [](const BufferTankSource& tank) { return tank.IsActive() && tank.heater_; };
+    for (const IBoundaryCondition* bc : {step.bottom_boundary_condition_.get(), step.top_boundary_condition_.get()}) {
+      if (const auto* pressure = dynamic_cast<const PressureBoundaryCondition*>(bc)) {
+        if (heated(pressure->buffer_tank_)) return true;
+      } else if (const auto* flow = dynamic_cast<const FlowBoundaryCondition*>(bc)) {
+        for (const auto& stream : flow->streams_)
+          if (stream && heated(stream->buffer_tank_)) return true;
+      }
+    }
   }
   return false;
 }
