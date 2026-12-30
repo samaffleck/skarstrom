@@ -127,7 +127,7 @@ namespace adsim {
       UserData data;
       Build(data, c);
       // The reference adds upwind's numerical dispersion u dx / 2 (below), so
-      // the run is upwind (the default is WENO).
+      // the run is upwind (the default is WENOScaled).
       data.settings.advection_scheme_ = AdvectionScheme::Upwind;
 
       // Turn the CONSTANT dispersion model on. Build() installs a

@@ -333,7 +333,7 @@ void Print(const Run& run, const Outcome& o) {
             << std::endl;
 }
 
-// The example deck, in deck file format version 2. The version 1 writer of the
+// The example deck, in deck file format version 3. The version 1 writer of the
 // other paper tests (test::SaveDeckAtomically) cannot hold the constant gas
 // conductivity, and a deck without it is a different model (H2 recovery
 // 74.4 % in place of 76.9 %). The saved file must read back to the

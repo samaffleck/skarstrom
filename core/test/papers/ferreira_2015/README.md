@@ -29,12 +29,14 @@ digitised pressure history is in `core/data/ferreira_2015/` (refer to its README
 | `Ferreira2015Vpsa.LabUnit/Run31` | 5 s PR, 6 s AD, 1.2 s B, 1.6 bar | Table 4.7: experiment and model; Fig. 4.4: pressure history |
 | `Ferreira2015Vpsa.LabUnit/Run{3,10,24,25,30}` | the range of the experimental design | Table 4.5: experiment and model |
 
-`Run31` writes the example deck `Ferreira2015_O2_VPSA_run31` (deck file format version 2).
+`Run31` writes the example deck `Ferreira2015_O2_VPSA_run31` (deck file format version 3).
 The 15 runs of the larger prototype unit (Table 4.9) are not modelled.
 
 ## Results: VPSA
 
-All 34 runs, 40 cells, with one set of constants [%].
+All 34 runs, 40 cells, with one set of constants [%]. The table was made with `weno`, the
+engine's default before 0.28. The tests run `weno_scaled`, which gives up to 0.07 points
+more O₂ purity (see [Grid and advection scheme](#grid-and-advection-scheme)).
 
 | Run | t_PR / t_AD / t_B [s] | Purge [LSTP/min] | P_H [bar] | O₂ purity: engine | measured | author's model | O₂ recovery: engine | measured | author's model |
 |---|---|---|---|---|---|---|---|---|---|
@@ -176,7 +178,7 @@ One bed is simulated. The half cycle is t_E + t_B + t_PR + t_AD (Table 4.3).
 | **Wall** | quasi-steady balance, no heat capacity (Eq. 4.14) | heat capacity of steel | **no** |
 | **Gas-to-wall coefficient** | Eq. 4.12 | Li–Finlayson | **no** |
 | **Second bed, storage column, valves, pump** | all in the flowsheet, coefficients not printed | one bed, constant purge and backfill flow, coefficients set with Fig. 4.4 | **no** |
-| Numerics | quadratic upwind, 40 nodes | WENO, 40 cells | no |
+| Numerics | quadratic upwind, 40 nodes | scaled WENO, 40 cells | no |
 
 The breakthrough model of Chapter III has one temperature for the gas, the solid and the
 wall, and an overall heat transfer coefficient. Its mixture runs used IAST. The breakthrough tests here use the extended
@@ -191,7 +193,7 @@ chapters and does not discuss the difference. The deck follows the thesis.
 One change at a time from run 31 (40 cells). To repeat one, set `FERREIRA_OPT`, for
 example `FERREIRA_OPT="tortuosity=4"` (the bounds then do not apply), or use the probe
 `Ferreira2015Test.DISABLED_Attribution` with `FERREIRA_CASES`. Measured: 99.12 % and
-6.35 %.
+6.35 %. The table was made with `weno`, the engine's default before 0.28.
 
 | Change | O₂ purity [%] | O₂ recovery [%] | Feed [LSTP/min] |
 |---|---|---|---|
@@ -225,9 +227,37 @@ Reading of the table:
   of run 31 is 6 % higher than 0.10 LSTP/min over the adsorbent gives, but in run 32 it
   is 2 % lower, so this is not systematic.
 
+## Grid and advection scheme
+
+O₂ purity of run 31 [%] (measured: 99.12, the author's model: 99.07):
+
+| Cells | `weno` | `weno_scaled` |
+|---|---|---|
+| 20 | 98.73 | – |
+| 40 (the test) | 99.09 | 99.16 |
+| 80 | 99.20 | 99.22 |
+| 160 | – | 99.23 |
+
+The other tested runs that moved out of their first bounds:
+
+| Run | `weno`, 40 cells | `weno_scaled`, 40 cells | `weno_scaled`, 80 cells | Measured | Author's model |
+|---|---|---|---|---|---|
+| 3 | 98.88 | 98.93 | 98.98 | 98.98 | 98.88 |
+| 24 | 99.04 | 99.10 | 99.15 | 99.03 | 99.04 |
+| 25 | 98.85 | 98.90 | 98.96 | 98.83 | 98.86 |
+| 30 | 99.15 | 99.22 | 99.27 | 99.10 | 99.14 |
+
+The purity increases as the grid gets finer. On 40 cells `weno_scaled` is nearer to the
+fine-grid value. The `weno` runs on 40 cells agree better with the author's model because
+their grid error offsets a part of the difference. The better agreement is thus not a
+better model.
+
 ## Bounds
 
-Each tolerance is the measured error rounded up (a regression bound, not a target).
+Each tolerance is the measured error rounded up (a regression bound, not a target). The
+bounds were set with `weno`. In 0.28, seven O₂ purity bounds of runs 3, 24, 25, 30 and 31
+were set again from the `weno_scaled` errors, for the reason in the section above. The
+recovery bounds did not change.
 
 ## Open items
 

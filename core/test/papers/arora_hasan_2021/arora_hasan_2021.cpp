@@ -160,7 +160,7 @@ namespace adsim {
     // Create bed layer packed with LiLSX matching Arora 2021 SI Table S2.
     // L=0.127 m, r_in=0.05 m; eb derived from rho_b and LiLSX particle density.
     // Non-isothermal, non-adiabatic (pseudohomogeneous): bed-wall HTC=70 W/m²K, Kz=0.29 J/m/s/K.
-    // n_cells: grid-converged with the default WENO scheme (PSA 160, PVSA 100;
+    // n_cells: grid-converged with WENO (PSA 160, PVSA 100;
     // see README.md "Grid").
     LayerID SetUpArora2021BedLayer(UserDataTest& t, AdsorbentID lilsx_id, double rho_b, int n_cells) {
       const double L       = 0.127;   // m  (SI Table S2)

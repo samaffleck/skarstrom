@@ -305,8 +305,8 @@ switches off: `SUPERSATURATION` for the wet case (Fig. 6b).
 
 ### Numerics
 
-The reverse-flow decks use the **`weno_scaled`** advection scheme on 64 cells
-([numerics](../../../../docs/numerics.md)). WENO (the default)
+The reverse-flow decks use the **`weno_scaled`** advection scheme (the default) on 64 cells
+([numerics](../../../../docs/numerics.md)). Plain WENO
 and van Leer stall with "too much work" on the steep reaction front once the bed
 has ignited (engine issue [#348](https://github.com/samaffleck/skarstrom/issues/348)):
 WENO at 32 and 64 cells, van Leer at 64 cells and, for Fig. 3b and the wet case,

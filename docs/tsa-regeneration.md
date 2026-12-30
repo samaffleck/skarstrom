@@ -44,7 +44,7 @@ The library entry gives the fit range of the isotherm as 298–348 K and 0–1 b
 **Column.**
 
 - *Geometry.* A cylinder of 0.032 m diameter. Ambient temperature 298 K. One layer, *13X*:
-    - Length 0.30 m, 30 cells. With the default WENO advection, the recovery is grid-converged at approximately 20 cells.
+    - Length 0.30 m, 30 cells. With the default advection scheme (`weno_scaled`), the recovery is grid-converged at approximately 20 cells.
     - Bed void fraction 0.41, particle diameter 1.5 mm.
     - Momentum model *Ergun* (`layer[1].momentum_model` = `ergun`), the default for a new layer. The Perez2019 decks use *Darcy (Kozeny–Carman)*. See [What to try next](#5-what-to-try-next).
 - *Energy balance.* Non-isothermal, local thermal equilibrium, adsorbed-phase heat capacity 30.7 J mol⁻¹ K⁻¹. The layer has the same values as the Perez2019 decks:
@@ -104,8 +104,8 @@ k = next(k for k in sim.kpis(cycle=-1) if k.component == "CarbonDioxide")
 
 | KPI | Value |
 |---|---|
-| CO₂ purity | 86.18 % |
-| CO₂ recovery | 95.44 % |
+| CO₂ purity | 86.19 % |
+| CO₂ recovery | 95.45 % |
 | Production rate | 6.02 × 10⁻⁵ mol/s |
 | Productivity (mass) | 1.63 × 10⁻⁵ kg CO₂ per kg adsorbent per second |
 | Electrical energy | 0 |
@@ -175,7 +175,7 @@ F = sim.stream_series(1, "Heating Pressure Boundary Bottom", "molar_flow_rate")
 - **Heat with a hot purge.** Disable the Heating medium. Give the step a top **Flow** inlet of N₂ with a linear inlet temperature profile from 298 K to 423 K (see [inlet temperature profiles](boundary-conditions.md#inlet-temperature-profile)). The purge removes the CO₂ faster, but it dilutes the product.
 - **Add a vacuum.** Decrease the outlet pressure of Heating (`step[Heating].bottom.pressure`) for a temperature–vacuum swing. Give that boundary a vacuum pump with a power calculation, so that the electrical energy KPI includes the pump work.
 - **Use a direct air capture sorbent.** The library entry [APDES-NFC](adsorbent-library.md#apdes-nfc-stampi2020) is an amine sorbent with a temperature-dependent Toth isotherm for CO₂ from Stampi-Bombelli et al. (2020). Its rate constant is 2 × 10⁻⁴ s⁻¹. Thus its adsorption steps take hours, not minutes.
-- **Compare the momentum models.** Set the momentum model of the layer (`layer[13X].momentum_model`) to `kozeny_carman` (*Darcy (Kozeny–Carman)*), as in the Perez2019 decks. At 0.05 m/s through 1.5 mm particles, the inertial (Burke–Plummer) term of Ergun is small. Thus the results almost do not change. The run again reaches CSS at cycle 24, with a CO₂ purity of 86.19 % and a recovery of 95.44 %. Both models go through the abrupt step changes of this cycle without a solver retry.
+- **Compare the momentum models.** Set the momentum model of the layer (`layer[13X].momentum_model`) to `kozeny_carman` (*Darcy (Kozeny–Carman)*), as in the Perez2019 decks. At 0.05 m/s through 1.5 mm particles, the inertial (Burke–Plummer) term of Ergun is small. Thus the results almost do not change. The run again reaches CSS at cycle 24, with a CO₂ purity of 86.19 % and a recovery of 95.45 %. Both models go through the abrupt step changes of this cycle without a solver retry.
 - **Sweep the heating time** (`step[Heating].time`) in a [parametric study](parameterisation.md). Plot the recovery against the thermal energy (`k.thermal_energy`).
 
 ## 6. Humid feeds

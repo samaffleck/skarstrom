@@ -29,19 +29,19 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 
 | Comparison | Against | Error | Tolerance |
 |---|---|---|---|
-| thermocouples T1-T3 vs experiment (pooled) | experiment | 7.08 K RMSE | 7.8 K |
+| thermocouples T1-T3 vs experiment (pooled) | experiment | 7.09 K RMSE | 7.8 K |
 | pressure over one cycle vs experiment | experiment | 2.45 kPa RMSE | 2.7 kPa |
-| outlet y_CO2, adsorption vs experiment | experiment | 8.1 % NRMSE | 44 % |
+| outlet y_CO2, adsorption vs experiment | experiment | 8.05 % NRMSE | 44 % |
 | outlet flow, adsorption vs experiment | experiment | 3.83 % NRMSE | 100 % |
-| outlet y_CO2, blowdown vs experiment | experiment | 39.6 % NRMSE | 44 % |
+| outlet y_CO2, blowdown vs experiment | experiment | 39.4 % NRMSE | 44 % |
 | outlet flow, blowdown vs experiment | experiment | 90.4 % NRMSE | 100 % |
-| outlet y_CO2, evacuation vs experiment | experiment | 6.16 % NRMSE | 6.8 % |
-| outlet flow, evacuation vs experiment | experiment | 9.12 % NRMSE | 100 % |
-| CO2 purity vs experiment | experiment | 0.0545 pp abs. error | 0.16 pp |
-| CO2 recovery vs experiment | experiment | 3.22 pp abs. error | 3.6 pp |
-| CO2 purity vs paper model | paper model | 4.65 pp abs. error | 5.2 pp |
-| CO2 recovery vs paper model | paper model | 6.82 pp abs. error | 7.6 pp |
-| CO2 purity vs repeat experiment C2 | experiment | 1.15 pp abs. error | info |
+| outlet y_CO2, evacuation vs experiment | experiment | 6.13 % NRMSE | 6.8 % |
+| outlet flow, evacuation vs experiment | experiment | 9.15 % NRMSE | 100 % |
+| CO2 purity vs experiment | experiment | 0.0443 pp abs. error | 0.16 pp |
+| CO2 recovery vs experiment | experiment | 3.17 pp abs. error | 3.6 pp |
+| CO2 purity vs paper model | paper model | 4.66 pp abs. error | 5.2 pp |
+| CO2 recovery vs paper model | paper model | 6.77 pp abs. error | 7.6 pp |
+| CO2 purity vs repeat experiment C2 | experiment | 1.16 pp abs. error | info |
 | CO2 recovery vs repeat experiment C2 | experiment | 10.5 pp abs. error | info |
 
 ### ConfigD1
@@ -53,18 +53,18 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 |---|---|---|---|
 | thermocouples T1-T3 vs experiment (pooled) | experiment | 5.06 K RMSE | 5.6 K |
 | pressure over one cycle vs experiment | experiment | 5.96 kPa RMSE | 6.6 kPa |
-| outlet y_CO2, adsorption vs experiment | experiment | 9.04 % NRMSE | 13 % |
+| outlet y_CO2, adsorption vs experiment | experiment | 9.06 % NRMSE | 13 % |
 | outlet flow, adsorption vs experiment | experiment | 24.4 % NRMSE | 81 % |
 | outlet y_CO2, blowdown vs experiment | experiment | 11.1 % NRMSE | 13 % |
-| outlet flow, blowdown vs experiment | experiment | 73 % NRMSE | 81 % |
+| outlet flow, blowdown vs experiment | experiment | 73.1 % NRMSE | 81 % |
 | outlet y_CO2, evacuation vs experiment | experiment | 16.7 % NRMSE | 19 % |
 | outlet flow, evacuation vs experiment | experiment | 10.7 % NRMSE | 81 % |
 | CO2 purity vs experiment | experiment | 2.79 pp abs. error | 3.1 pp |
-| CO2 recovery vs experiment | experiment | 2.52 pp abs. error | 2.8 pp |
+| CO2 recovery vs experiment | experiment | 2.53 pp abs. error | 2.8 pp |
 | CO2 purity vs paper model | paper model | 1.79 pp abs. error | 2 pp |
-| CO2 recovery vs paper model | paper model | 1.82 pp abs. error | 2.1 pp |
-| CO2 purity vs repeat experiment D2 | experiment | 0.193 pp abs. error | info |
-| CO2 recovery vs repeat experiment D2 | experiment | 5.22 pp abs. error | info |
+| CO2 recovery vs paper model | paper model | 1.83 pp abs. error | 2.1 pp |
+| CO2 purity vs repeat experiment D2 | experiment | 0.194 pp abs. error | info |
+| CO2 recovery vs repeat experiment D2 | experiment | 5.23 pp abs. error | info |
 
 ### Published against simulated values
 
@@ -86,11 +86,11 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 
 | Comparison | Against | Error | Tolerance |
 |---|---|---|---|
-| outlet y_CO2 | experiment | 4.2 % NRMSE | 4.7 % |
+| outlet y_CO2 | experiment | 4.23 % NRMSE | 4.7 % |
 | outlet y_CH4 | experiment | 20.9 % NRMSE | 24 % |
-| CO2 front time (y_CO2 = y_feed/2) | experiment | 0.0153 % rel. error | 0.2 % |
+| CO2 front time (y_CO2 = y_feed/2) | experiment | 0.00495 % rel. error | 0.2 % |
 | CH4 front time (y_CH4 = y_feed/2) | experiment | 3 % rel. error | 3.4 % |
-| thermocouple T (5 positions, pooled) | experiment | 8.47 K RMSE | 9.4 K |
+| thermocouple T (5 positions, pooled) | experiment | 8.49 K RMSE | 9.4 K |
 
 ??? note "The same experiment with IAST (ExperimentA1 IAST, not asserted)"
 
@@ -101,7 +101,7 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
     |---|---|---|---|
     | outlet y_CO2 vs experiment (IAST) | experiment | 15.4 % NRMSE | info |
     | outlet y_CH4 vs experiment (IAST) | experiment | 17.4 % NRMSE | info |
-    | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 2.33 % rel. error | info |
+    | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 2.35 % rel. error | info |
     | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 1.41 % rel. error | info |
     | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | 12.6 K RMSE | info |
 
@@ -112,11 +112,11 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 
 | Comparison | Against | Error | Tolerance |
 |---|---|---|---|
-| outlet y_CO2 | experiment | 3.22 % NRMSE | 3.6 % |
+| outlet y_CO2 | experiment | 3.27 % NRMSE | 3.6 % |
 | outlet y_CH4 | experiment | 50 % NRMSE | 56 % |
-| CO2 front time (y_CO2 = y_feed/2) | experiment | 0.023 % rel. error | 0.2 % |
-| CH4 front time (y_CH4 = y_feed/2) | experiment | 9.42 % rel. error | 11 % |
-| thermocouple T (5 positions, pooled) | experiment | 7.81 K RMSE | 8.6 K |
+| CO2 front time (y_CO2 = y_feed/2) | experiment | 0.0322 % rel. error | 0.2 % |
+| CH4 front time (y_CH4 = y_feed/2) | experiment | 9.43 % rel. error | 11 % |
+| thermocouple T (5 positions, pooled) | experiment | 7.82 K RMSE | 8.6 K |
 
 ??? note "The same experiment with IAST (ExperimentA2 IAST, not asserted)"
 
@@ -128,7 +128,7 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
     | outlet y_CO2 vs experiment (IAST) | experiment | 24.7 % NRMSE | info |
     | outlet y_CH4 vs experiment (IAST) | experiment | 54.4 % NRMSE | info |
     | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 10.2 % rel. error | info |
-    | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 7.25 % rel. error | info |
+    | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 7.26 % rel. error | info |
     | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | 17.7 K RMSE | info |
 
 ### ExperimentA3
@@ -140,11 +140,11 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 |---|---|---|---|
 | outlet y_CO2 | experiment | 4.27 % NRMSE | 4.8 % |
 | outlet y_CH4 | experiment | 14.2 % NRMSE | 16 % |
-| CO2 front time (y_CO2 = y_feed/2) | experiment | 0.0414 % rel. error | 0.2 % |
+| CO2 front time (y_CO2 = y_feed/2) | experiment | 0.0323 % rel. error | 0.2 % |
 | CH4 front time (y_CH4 = y_feed/2) | experiment | 5.09 % rel. error | 5.6 % |
 | thermocouple T (5 positions, pooled) | experiment | 7.62 K RMSE | 8.4 K |
 | CH4 breakthrough time (y &gt; 0.01) | experiment (text, approx.) | 10.7 s abs. error | info |
-| CO2 breakthrough time (y &gt; 0.01) | experiment (text, approx.) | 2.14 s abs. error | info |
+| CO2 breakthrough time (y &gt; 0.01) | experiment (text, approx.) | 2.12 s abs. error | info |
 
 ??? note "The same experiment with IAST (ExperimentA3 IAST, not asserted)"
 
@@ -155,11 +155,11 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
     |---|---|---|---|
     | outlet y_CO2 vs experiment (IAST) | experiment | 11.4 % NRMSE | info |
     | outlet y_CH4 vs experiment (IAST) | experiment | 14.5 % NRMSE | info |
-    | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 8.38 % rel. error | info |
-    | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 2.85 % rel. error | info |
+    | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 8.39 % rel. error | info |
+    | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 2.86 % rel. error | info |
     | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | 9.22 K RMSE | info |
-    | CH4 breakthrough time (y &gt; 0.01) | experiment (text, approx.) | 7.47 s abs. error | info |
-    | CO2 breakthrough time (y &gt; 0.01) | experiment (text, approx.) | 34.9 s abs. error | info |
+    | CH4 breakthrough time (y &gt; 0.01) | experiment (text, approx.) | 7.49 s abs. error | info |
+    | CO2 breakthrough time (y &gt; 0.01) | experiment (text, approx.) | 35 s abs. error | info |
 
 ### ExperimentA4
 
@@ -170,7 +170,7 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 |---|---|---|---|
 | outlet y_CO2 | experiment | 2.17 % NRMSE | 2.4 % |
 | outlet y_CH4 | experiment | 3.96 % NRMSE | 4.4 % |
-| CO2 front time (y_CO2 = y_feed/2) | experiment | 0.032 % rel. error | 0.2 % |
+| CO2 front time (y_CO2 = y_feed/2) | experiment | 0.0361 % rel. error | 0.2 % |
 | CH4 front time (y_CH4 = y_feed/2) | experiment | 2.04 % rel. error | 2.3 % |
 | thermocouple T (5 positions, pooled) | experiment | 10.5 K RMSE | 12 K |
 
@@ -183,8 +183,8 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
     |---|---|---|---|
     | outlet y_CO2 vs experiment (IAST) | experiment | 14.2 % NRMSE | info |
     | outlet y_CH4 vs experiment (IAST) | experiment | 18.8 % NRMSE | info |
-    | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 7.67 % rel. error | info |
-    | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 4.41 % rel. error | info |
+    | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 7.68 % rel. error | info |
+    | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 4.4 % rel. error | info |
     | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | 10.6 K RMSE | info |
 
 ### ExperimentA5
@@ -195,9 +195,9 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 | Comparison | Against | Error | Tolerance |
 |---|---|---|---|
 | outlet y_CO2 | experiment | 4.46 % NRMSE | 5 % |
-| outlet y_CH4 | experiment | 20.3 % NRMSE | 23 % |
-| CO2 front time (y_CO2 = y_feed/2) | experiment | 0.028 % rel. error | 0.2 % |
-| CH4 front time (y_CH4 = y_feed/2) | experiment | 6.47 % rel. error | 7.2 % |
+| outlet y_CH4 | experiment | 20.2 % NRMSE | 23 % |
+| CO2 front time (y_CO2 = y_feed/2) | experiment | 0.0265 % rel. error | 0.2 % |
+| CH4 front time (y_CH4 = y_feed/2) | experiment | 6.48 % rel. error | 7.2 % |
 | thermocouple T (5 positions, pooled) | experiment | 10.7 K RMSE | 12 K |
 
 ??? note "The same experiment with IAST (ExperimentA5 IAST, not asserted)"
@@ -210,7 +210,7 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
     | outlet y_CO2 vs experiment (IAST) | experiment | 18.2 % NRMSE | info |
     | outlet y_CH4 vs experiment (IAST) | experiment | 28.5 % NRMSE | info |
     | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 12.6 % rel. error | info |
-    | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 4.5 % rel. error | info |
+    | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 4.51 % rel. error | info |
     | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | 12.4 K RMSE | info |
 
 ### ExperimentA6
@@ -220,10 +220,10 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 
 | Comparison | Against | Error | Tolerance |
 |---|---|---|---|
-| outlet y_CO2 | experiment | 2.54 % NRMSE | 2.8 % |
+| outlet y_CO2 | experiment | 2.53 % NRMSE | 2.8 % |
 | outlet y_CH4 | experiment | 12.8 % NRMSE | 15 % |
-| CO2 front time (y_CO2 = y_feed/2) | experiment | 0.0243 % rel. error | 0.2 % |
-| CH4 front time (y_CH4 = y_feed/2) | experiment | 0.444 % rel. error | 0.49 % |
+| CO2 front time (y_CO2 = y_feed/2) | experiment | 0.0149 % rel. error | 0.2 % |
+| CH4 front time (y_CH4 = y_feed/2) | experiment | 0.45 % rel. error | 0.49 % |
 | thermocouple T (5 positions, pooled) | experiment | 8.54 K RMSE | 9.4 K |
 
 ??? note "The same experiment with IAST (ExperimentA6 IAST, not asserted)"
@@ -235,8 +235,8 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
     |---|---|---|---|
     | outlet y_CO2 vs experiment (IAST) | experiment | 17.1 % NRMSE | info |
     | outlet y_CH4 vs experiment (IAST) | experiment | 20.8 % NRMSE | info |
-    | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 6.83 % rel. error | info |
-    | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 1.72 % rel. error | info |
+    | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 6.84 % rel. error | info |
+    | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 1.71 % rel. error | info |
     | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | 10.7 K RMSE | info |
 
 ### ExperimentA7
@@ -246,10 +246,10 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 
 | Comparison | Against | Error | Tolerance |
 |---|---|---|---|
-| outlet y_CO2 | experiment | 1.82 % NRMSE | 2 % |
+| outlet y_CO2 | experiment | 1.83 % NRMSE | 2 % |
 | outlet y_CH4 | experiment | 18.7 % NRMSE | 21 % |
-| CO2 front time (y_CO2 = y_feed/2) | experiment | 0.0279 % rel. error | 0.2 % |
-| CH4 front time (y_CH4 = y_feed/2) | experiment | 2.2 % rel. error | 2.5 % |
+| CO2 front time (y_CO2 = y_feed/2) | experiment | 0.0185 % rel. error | 0.2 % |
+| CH4 front time (y_CH4 = y_feed/2) | experiment | 2.19 % rel. error | 2.5 % |
 | thermocouple T (5 positions, pooled) | experiment | 8.42 K RMSE | 9.3 K |
 
 ??? note "The same experiment with IAST (ExperimentA7 IAST, not asserted)"
@@ -272,12 +272,12 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 
 | Comparison | Against | Error | Tolerance |
 |---|---|---|---|
-| outlet y_CO2 | experiment | 3.35 % NRMSE | 3.7 % |
+| outlet y_CO2 | experiment | 3.36 % NRMSE | 3.7 % |
 | outlet y_CH4 | experiment | 15.6 % NRMSE | 18 % |
-| CO2 front time (y_CO2 = y_feed/2) | experiment | 0.0481 % rel. error | 0.2 % |
+| CO2 front time (y_CO2 = y_feed/2) | experiment | 0.0351 % rel. error | 0.2 % |
 | CH4 front time (y_CH4 = y_feed/2) | experiment | 9.72 % rel. error | 11 % |
 | outlet y_H2 | experiment | 10.4 % NRMSE | 12 % |
-| thermocouple T (5 positions, pooled) | experiment | 8.67 K RMSE | 9.6 K |
+| thermocouple T (5 positions, pooled) | experiment | 8.69 K RMSE | 9.6 K |
 
 ??? note "The same experiment with IAST (ExperimentB1 IAST, not asserted)"
 
@@ -286,12 +286,12 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 
     | Comparison | Against | Error | Tolerance |
     |---|---|---|---|
-    | outlet y_CO2 vs experiment (IAST) | experiment | 4.08 % NRMSE | info |
+    | outlet y_CO2 vs experiment (IAST) | experiment | 4.1 % NRMSE | info |
     | outlet y_CH4 vs experiment (IAST) | experiment | 16.6 % NRMSE | info |
-    | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 0.34 % rel. error | info |
-    | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 9.73 % rel. error | info |
+    | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 0.353 % rel. error | info |
+    | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 9.72 % rel. error | info |
     | outlet y_H2 vs experiment (IAST) | experiment | 10.4 % NRMSE | info |
-    | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | 8.86 K RMSE | info |
+    | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | 8.88 K RMSE | info |
 
 ### ExperimentB2
 
@@ -302,7 +302,7 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 |---|---|---|---|
 | outlet y_CO2 | experiment | 1.25 % NRMSE | 1.4 % |
 | outlet y_CH4 | experiment | 28.5 % NRMSE | 32 % |
-| CO2 front time (y_CO2 = y_feed/2) | experiment | 0.0275 % rel. error | 0.2 % |
+| CO2 front time (y_CO2 = y_feed/2) | experiment | 0.0337 % rel. error | 0.2 % |
 | CH4 front time (y_CH4 = y_feed/2) | experiment | 15.6 % rel. error | 18 % |
 | outlet y_H2 | experiment | 11.1 % NRMSE | 13 % |
 | thermocouple T (5 positions, pooled) | experiment | 16.6 K RMSE | 19 K |
@@ -316,7 +316,7 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
     |---|---|---|---|
     | outlet y_CO2 vs experiment (IAST) | experiment | 10.1 % NRMSE | info |
     | outlet y_CH4 vs experiment (IAST) | experiment | 30.8 % NRMSE | info |
-    | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 2.35 % rel. error | info |
+    | CO2 front time (y_CO2 = y_feed/2) vs experiment (IAST) | experiment | 2.36 % rel. error | info |
     | CH4 front time (y_CH4 = y_feed/2) vs experiment (IAST) | experiment | 14.1 % rel. error | info |
     | outlet y_H2 vs experiment (IAST) | experiment | 11.3 % NRMSE | info |
     | thermocouple T (5 positions, pooled) vs experiment (IAST) | experiment | 16.8 K RMSE | info |
@@ -338,14 +338,14 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 | Comparison | Against | Error | Tolerance |
 |---|---|---|---|
 | outlet y_CO2 vs experiment | experiment | 34.9 % NRMSE | 39 % |
-| CO2 front time (y_CO2 = 0.5) vs experiment | experiment | 4.97 % rel. error | 5.5 % |
-| thermocouple T at z = 0.0715 m vs experiment | experiment | 0.988 K RMSE | 1.1 K |
+| CO2 front time (y_CO2 = 0.5) vs experiment | experiment | 4.98 % rel. error | 5.5 % |
+| thermocouple T at z = 0.0715 m vs experiment | experiment | 0.986 K RMSE | 1.1 K |
 | outlet volumetric flow vs experiment | experiment | 19.1 % NRMSE | 21 % |
 | outlet y_CO2 vs paper model | paper model | 11.3 % NRMSE | 13 % |
 | CO2 front time (y_CO2 = 0.5) vs paper model | paper model | 1.43 % rel. error | 1.6 % |
-| thermocouple T at z = 0.0715 m vs paper model | paper model | 0.346 K RMSE | 0.39 K |
-| outlet volumetric flow vs paper model | paper model | 11.3 % NRMSE | 13 % |
-| breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 27.4 s abs. error | info |
+| thermocouple T at z = 0.0715 m vs paper model | paper model | 0.352 K RMSE | 0.39 K |
+| outlet volumetric flow vs paper model | paper model | 11.4 % NRMSE | 13 % |
+| breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 27.5 s abs. error | info |
 | temperature rise at z = 0.0715 m | paper model (95% CI) | 2.06 K abs. error | info |
 
 ### Q200ccm
@@ -356,15 +356,15 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 | Comparison | Against | Error | Tolerance |
 |---|---|---|---|
 | outlet y_CO2 vs experiment | experiment | 24 % NRMSE | 27 % |
-| CO2 front time (y_CO2 = 0.5) vs experiment | experiment | 5.93 % rel. error | 6.6 % |
+| CO2 front time (y_CO2 = 0.5) vs experiment | experiment | 5.94 % rel. error | 6.6 % |
 | thermocouple T at z = 0.0715 m vs experiment | experiment | 1 K RMSE | 1.2 K |
 | outlet volumetric flow vs experiment | experiment | 10.1 % NRMSE | 12 % |
-| outlet y_CO2 vs paper model | paper model | 5.84 % NRMSE | 6.5 % |
-| CO2 front time (y_CO2 = 0.5) vs paper model | paper model | 0.687 % rel. error | 0.76 % |
-| thermocouple T at z = 0.0715 m vs paper model | paper model | 0.414 K RMSE | 0.46 K |
+| outlet y_CO2 vs paper model | paper model | 5.88 % NRMSE | 6.5 % |
+| CO2 front time (y_CO2 = 0.5) vs paper model | paper model | 0.692 % rel. error | 0.76 % |
+| thermocouple T at z = 0.0715 m vs paper model | paper model | 0.409 K RMSE | 0.46 K |
 | outlet volumetric flow vs paper model | paper model | 8.73 % NRMSE | 9.7 % |
-| breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 20.1 s abs. error | info |
-| temperature rise at z = 0.0715 m | paper model (95% CI) | 2.76 K abs. error | info |
+| breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 20.2 s abs. error | info |
+| temperature rise at z = 0.0715 m | paper model (95% CI) | 2.74 K abs. error | info |
 
 ### Q50ccm
 
@@ -374,14 +374,14 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 | Comparison | Against | Error | Tolerance |
 |---|---|---|---|
 | outlet y_CO2 vs experiment | experiment | 38.4 % NRMSE | 43 % |
-| CO2 front time (y_CO2 = 0.5) vs experiment | experiment | 4.72 % rel. error | 5.2 % |
-| thermocouple T at z = 0.0715 m vs experiment | experiment | 0.653 K RMSE | 0.72 K |
+| CO2 front time (y_CO2 = 0.5) vs experiment | experiment | 4.73 % rel. error | 5.2 % |
+| thermocouple T at z = 0.0715 m vs experiment | experiment | 0.652 K RMSE | 0.72 K |
 | outlet volumetric flow vs experiment | experiment | 26 % NRMSE | 29 % |
-| outlet y_CO2 vs paper model | paper model | 19.1 % NRMSE | 22 % |
-| CO2 front time (y_CO2 = 0.5) vs paper model | paper model | 1.93 % rel. error | 2.2 % |
-| thermocouple T at z = 0.0715 m vs paper model | paper model | 0.478 K RMSE | 0.53 K |
+| outlet y_CO2 vs paper model | paper model | 19.2 % NRMSE | 22 % |
+| CO2 front time (y_CO2 = 0.5) vs paper model | paper model | 1.94 % rel. error | 2.2 % |
+| thermocouple T at z = 0.0715 m vs paper model | paper model | 0.481 K RMSE | 0.53 K |
 | outlet volumetric flow vs paper model | paper model | 18.8 % NRMSE | 21 % |
-| breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 82.9 s abs. error | info |
+| breakthrough time (y_CO2,out = 0.5) | paper model (95% CI) | 83.1 s abs. error | info |
 | temperature rise at z = 0.0715 m | paper model (95% CI) | 2.17 K abs. error | info |
 
 ### Published against simulated values

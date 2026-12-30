@@ -444,7 +444,7 @@ const PsaRun kRuns[] = {{"Run01", 7, 90, 0.11}, {"Run02", 8, 75, 0.20}, {"Run03"
                      {"Run21", 8, 90, 0.04}, {"Run22", 8, 75, 0.06}, {"Run23", 9, 60, 0.17}, {"Run24", 9, 90, 0.16},
                      {"Opt1", 9, 84, 0.11},  {"Opt2", 9, 83, 0.08},  {"Opt2_1", 9, 83, 0.08, false}, {"Opt3", 7, 90, 0.09}};
 
-// The example deck, in deck file format version 2. The saved file must read
+// The example deck, in deck file format version 3. The saved file must read
 // back to the parameters of the run.
 void SaveExampleDeck(Simulation& sim, const std::string& path) {
   const std::string text = sim.SaveText();

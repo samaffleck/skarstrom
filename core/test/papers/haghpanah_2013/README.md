@@ -96,7 +96,7 @@ the registry paths of the shipped decks (`skarstrom params <deck> --all`).
 | Heat of adsorption | not specified | constant (above) |
 | Inlet composition / temperature | Danckwerts at the feed end (SI Table 2) | the engine's inlet boundary |
 | KPIs | boundary-flux integrals (H Eqs. 60–64, 66–71) | the engine's boundary-flux KPIs: purity and recovery of the evacuation product, CO₂ fed in pressurisation and adsorption, energy = time-integrated pump power per kg of CO₂ product (J/kg ÷ 3600 = kWh/t), productivity = CO₂ product per column volume per cycle time |
-| Scheme | WENO, 30 cells (optimisation), 1000 (Sect. 6.1 reference) | WENO, 30 cells (10 for Fig5Benchmark) |
+| Scheme | WENO, 30 cells (optimisation), 1000 (Sect. 6.1 reference) | `weno_scaled`, 30 cells (10 for Fig5Benchmark) |
 
 ### Grid
 

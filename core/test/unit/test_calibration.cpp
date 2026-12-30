@@ -32,6 +32,7 @@ constexpr int kCells = 12;
 const std::string kOutlet = "outlet_CO2_mole_fraction[-]_Qin=100[ccm]";
 const std::string kCapacity = "adsorbent[1].isotherm[CarbonDioxide].m2";       // 6.04 mol/kg in the deck
 const std::string kAffinity = "adsorbent[1].isotherm[CarbonDioxide].b2";      // 3.32e-6 m3/mol
+const std::string kDispersion = "layer[1].dispersion_coefficient";             // 9.5e-5 m2/s
 const std::string kFlow = "endpoint[1].volumetric_flow";                       // 1.667e-6 m3/s
 constexpr double kNoise = 0.01;                                                // [mol/mol]
 
@@ -300,17 +301,22 @@ TEST(Calibration, BootstrapIntervalsAreReproducible) {
 // ---- (b) shared and per-case parameters --------------------------------------------
 
 TEST(Calibration, SharedAndPerCaseParameters) {
-  // Two experiments at different flows: one capacity, an affinity each (synthetic).
-  const double m2 = 5.6, b2_a = 2.5e-6, b2_b = 5.0e-6, flow_b = 2.5e-6;
-  cal::Case a = SyntheticCase({{kCapacity, m2}, {kAffinity, b2_a}}, 21, "low flow");
-  cal::Case b = SyntheticCase({{kFlow, flow_b}, {kCapacity, m2}, {kAffinity, b2_b}}, 22, "high flow");
-  cal::Parameter b2 = cal::PerCase(kAffinity, 1e-6, 2e-5, cal::Scale::Log);
-  b2.case_initial = {3.32e-6, 3.32e-6};
-  cal::Problem p({a, b}, {cal::Shared(kCapacity, 3.0, 9.0, cal::Scale::Linear, 6.4), b2});
+  // Two experiments at different flows: one capacity, a dispersion coefficient
+  // each (synthetic). The breakthrough time gives the capacity and the width of
+  // each front its dispersion, so the data fix all three values: the condition
+  // number of J^T J is about 6 and the capacity is 5.609 +/- 0.030. An affinity
+  // per case in place of the dispersion gives 4e9 (weno_scaled) or 7e10 (WENO)
+  // and 4.5 +/- 204: round-off then decides if there are standard errors.
+  const double m2 = 5.6, d_a = 1e-3, d_b = 3e-3, flow_b = 2.5e-6;
+  cal::Case a = SyntheticCase({{kCapacity, m2}, {kDispersion, d_a}}, 21, "low flow");
+  cal::Case b = SyntheticCase({{kFlow, flow_b}, {kCapacity, m2}, {kDispersion, d_b}}, 22, "high flow");
+  cal::Parameter dispersion = cal::PerCase(kDispersion, 1e-5, 1e-2, cal::Scale::Log);
+  dispersion.case_initial = {3e-4, 3e-4};
+  cal::Problem p({a, b}, {cal::Shared(kCapacity, 3.0, 9.0, cal::Scale::Linear, 6.4), dispersion});
   ASSERT_EQ(p.Unknowns().size(), 3u);
   const cal::Result r = cal::Calibrate(p, Quick());
   ASSERT_TRUE(r.Ok()) << r.message;
-  const double truth[3] = {m2, b2_a, b2_b};
+  const double truth[3] = {m2, d_a, d_b};
   for (size_t i = 0; i < 3; ++i) {
     const auto& e = r.parameters[i];
     SCOPED_TRACE(e.label);
@@ -321,14 +327,14 @@ TEST(Calibration, SharedAndPerCaseParameters) {
   EXPECT_EQ(r.parameters[2].case_index, 1);
   EXPECT_EQ(r.datasets.size(), 2u);
   EXPECT_EQ(r.datasets[1].case_name, "high flow");
-  // Each calibrated deck has the shared value and its own affinity, and
+  // Each calibrated deck has the shared value and its own dispersion, and
   // keeps its own flow.
   ASSERT_EQ(r.calibrated_decks.size(), 2u);
   Simulation da = Simulation::FromJson(r.calibrated_decks[0]);
   Simulation db = Simulation::FromJson(r.calibrated_decks[1]);
   EXPECT_DOUBLE_EQ(da.GetParameter(kCapacity), db.GetParameter(kCapacity));
-  EXPECT_DOUBLE_EQ(da.GetParameter(kAffinity), r.parameters[1].estimate);
-  EXPECT_DOUBLE_EQ(db.GetParameter(kAffinity), r.parameters[2].estimate);
+  EXPECT_DOUBLE_EQ(da.GetParameter(kDispersion), r.parameters[1].estimate);
+  EXPECT_DOUBLE_EQ(db.GetParameter(kDispersion), r.parameters[2].estimate);
   EXPECT_DOUBLE_EQ(db.GetParameter(kFlow), flow_b);
 }
 

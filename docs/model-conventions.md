@@ -332,7 +332,7 @@ Examine these settings before you decide that two models disagree.
 
 | Setting | Skarstrom default | Parameter |
 |---|---|---|
-| Advection scheme for the species balance | WENO (third order) | `settings.advection_scheme`: `"upwind"`, `"weno"`, `"van_leer"`, `"weno_scaled"` (*New in 0.19*) |
+| Advection scheme for the species balance | WENO with a scaled ε, `"weno_scaled"` (*Changed in 0.28:* it was `"weno"`) | `settings.advection_scheme`: `"upwind"`, `"weno"`, `"van_leer"`, `"weno_scaled"` |
 | Number of cells | per layer | `layer[ID].cells` |
 | Gas heat capacity | ideal-gas $C_{p0,i}(T)$ per component (NASA polynomials), at the local temperature ([Equation of State](equation-of-state.md#gas-heat-capacity)) | `fluid.gas_heat_capacity_mode` (`"ideal_gas"`, `"constant"`), `fluid.gas_heat_capacity[C]` in J mol⁻¹ K⁻¹ |
 | Gas viscosity | mole-fraction average of pure-component $\mu_i(T)$ polynomials | `fluid.viscosity_mode` (`"polynomial"`, `"constant"`), `fluid.viscosity` in Pa s |
@@ -350,7 +350,7 @@ Examine these settings before you decide that two models disagree.
 
 Notes on the rows:
 
-- **Advection scheme and cells.** Upwind spreads the fronts. It needs several hundred cells to get the recovery within 0.1 percentage point. WENO gets the same on tens of cells ([Numerics](numerics.md#advection-schemes)). A reference code with first-order upwinding on 10-30 cells has numerical dispersion that the WENO default of Skarstrom does not have. To reproduce it, set `"upwind"` and the same number of cells, or refine the two grids. The scheme also sets the convective face temperature of the energy balance.
+- **Advection scheme and cells.** Upwind spreads the fronts. It needs several hundred cells to get the recovery within 0.1 percentage point. WENO gets the same on tens of cells ([Numerics](numerics.md#advection-schemes)). A reference code with first-order upwinding on 10-30 cells has numerical dispersion that the default of Skarstrom (`"weno_scaled"`) does not have. For a reference code with the WENO scheme of Jiang and Shu, set `"weno"`. To reproduce it, set `"upwind"` and the same number of cells, or refine the two grids. The scheme also sets the convective face temperature of the energy balance.
 - **Gas heat capacity.** In each cell, the engine mixes the component values on a molar basis: $C_{p,g} = \sum_i y_i M_i C_{p,i} / \sum_i y_i M_i$ (J kg⁻¹ K⁻¹). Many papers use a constant molar value (for example, 30.7 J mol⁻¹ K⁻¹ for each component). For such a paper, set `"constant"` and that value for each component.
 - **Viscosity.** The engine uses a constant `fluid.viscosity` (default 1.8×10⁻⁵ Pa s, bounds 10⁻⁶ to 10⁻⁴) in each cell, at all temperatures and compositions.
 - **Gas thermal conductivity.** The wall heat-transfer correlations (Leva, Dixon and others) are proportional to it. Hydrogen conducts heat much better than CO₂: at 25 °C, the mixture rule gives approximately 0.1 W m⁻¹ K⁻¹ for a 50/50 mixture. A paper that prints one value (for example, 0.04 W m⁻¹ K⁻¹ in Schell et al. 2013) thus gets a smaller coefficient from the same correlation. Set `"constant"` and the value of the paper (default 0.025 W m⁻¹ K⁻¹, bounds 10⁻³ to 1).

@@ -24,7 +24,7 @@ of the thesis. The thesis is not in this repository. The digitised curves are in
 | `Yanez2020Breakthrough/{H2,Ar,N2,CH4}_4p5bar` | one gas in He, 2.75 LN/min, 4.5 bar | Fig. 4.13: experiment |
 | `Yanez2020Psa.Table4_10/Run{09,12,15,18,21,24}` | PSA, 7 to 9 bar, t_ad 60 to 90 s, P/F 0.04 to 0.16 | Table 4.10: measured recovery and purity |
 
-`Run09` writes the example deck `Yanez2020_H2_PSA_8bar` (deck file format version 2).
+`Run09` writes the example deck `Yanez2020_H2_PSA_8bar` (deck file format version 3).
 
 ## Results: breakthrough
 
@@ -52,7 +52,8 @@ Time at half of the feed mole fraction [s].
 All 28 measured runs, 60 cells. The model has **no fitted value**: the thesis did not
 simulate the PSA (it has only regression models), so there is no author's model to
 compare with. "Variant" is the slow-backfill hypothesis below, 30 cells. The measured
-impurity 100 ppm is the detection limit.
+impurity 100 ppm is the detection limit. The table was made with `weno`, the engine's
+default before 0.28.
 
 | Run | P_h [bar] | t_ad [s] | P/F | H₂ recovery: engine | measured | variant | H₂ purity: engine | measured | N₂ + Ar [ppm]: engine | measured |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -182,7 +183,7 @@ One bed is simulated. Times for t_ad = 75 s.
 | Energy | gas and solid at one temperature in the printed equation; wall with h_i and h_o | LTE, the same wall | yes |
 | **Axial heat conduction** | assumed in the text, not in the printed equation, no value | 0 | **not known** |
 | **Dispersion** | constant, no value | Ruthven | **not known** |
-| Numerics | upwind, 60 nodes | WENO, 60 cells | no: upwind adds dispersion |
+| Numerics | upwind, 60 nodes | scaled WENO, 60 cells | no: upwind adds dispersion |
 | Dead volume | not in the model | not in the model | yes |
 
 IAST in place of the extended isotherm runs for the PSA (table below). The breakthrough
@@ -194,6 +195,7 @@ failure of the solver at the first cell).
 One change at a time from run 09 (30 cells). To repeat one, set `YANEZ_OPT`, for example
 `YANEZ_OPT="cells=30 q_scale=0.9"` (the bounds then do not apply), or use the probe
 `Yanez2020Test.DISABLED_Attribution` with `YANEZ_CASES`. Measured: 62.1 %, 1551 ppm N₂ + Ar.
+The table was made with `weno`, the engine's default before 0.28.
 
 | Change | H₂ recovery [%] | Ar [ppm] |
 |---|---|---|

@@ -33,7 +33,7 @@ from skarstrom import ureg as u  # pint units: 3.2 * u.cm, 40.98 * u.kJ / u.mol
 # purge flow is the paper's purge velocity factor gamma = v_purge / v_feed
 # turned into a molar flow at the purge pressure: n_purge = gamma n_feed P3/P1.
 # cells: the grid on which O2 purity and recovery are grid-converged with the
-# default WENO scheme (core/test/papers/arora_hasan_2021/README.md, "Grid").
+# WENO schemes (core/test/papers/arora_hasan_2021/README.md, "Grid").
 CYCLES = {
     #               product    high      depress. / purge   step times [s]               air feed     purge
     #               O2 spec    pressure  pressure           prod, depr, purge, press     [mol/s]      factor
@@ -142,7 +142,7 @@ def build(case: str) -> sk.Simulation:
     sim.settings.max_err_test_fails = 40
     sim.settings.max_num_steps = 100000
     sim.settings.max_iters_per_step = 50000
-    sim.settings.advection_scheme = "weno"
+    sim.settings.advection_scheme = "weno_scaled"
     sim.settings.max_cycles_to_keep = 1
     sim.settings.max_log_points_per_step = 200
     sim.settings.acceleration_method = "none"

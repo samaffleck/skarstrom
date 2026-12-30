@@ -418,7 +418,7 @@ const VpsaRun& FindRun(int number) {
   throw std::runtime_error("no run " + std::to_string(number));
 }
 
-// The example deck, in deck file format version 2. The saved file must read
+// The example deck, in deck file format version 3. The saved file must read
 // back to the parameters of the run.
 void SaveExampleDeck(Simulation& sim, const std::string& path) {
   const std::string text = sim.SaveText();
@@ -521,9 +521,9 @@ TEST_P(Ferreira2015Vpsa, LabUnit) {
 // the same coefficients. They span the factors of the experimental design. The
 // README has the engine's results for all 34 runs.
 INSTANTIATE_TEST_SUITE_P(Ferreira2015Test, Ferreira2015Vpsa,
-                         ::testing::Values(VpsaCase{31, 0.05, 0.85, 0.05, 0.75}, VpsaCase{3, 0.13, 0.88, 0.03, 0.85},
-                                           VpsaCase{10, 0.15, 0.94, 0.17, 0.84}, VpsaCase{24, 0.04, 0.88, 0.03, 0.90},
-                                           VpsaCase{25, 0.05, 0.95, 0.04, 0.83}, VpsaCase{30, 0.08, 0.82, 0.04, 0.85}),
+                         ::testing::Values(VpsaCase{31, 0.05, 0.85, 0.10, 0.75}, VpsaCase{3, 0.13, 0.88, 0.06, 0.85},
+                                           VpsaCase{10, 0.15, 0.94, 0.17, 0.84}, VpsaCase{24, 0.07, 0.88, 0.06, 0.90},
+                                           VpsaCase{25, 0.08, 0.95, 0.04, 0.83}, VpsaCase{30, 0.13, 0.82, 0.09, 0.85}),
                          [](const auto& info) { return "Run" + std::to_string(info.param.run); });
 
 class Ferreira2015Test : public ::testing::Test {};
