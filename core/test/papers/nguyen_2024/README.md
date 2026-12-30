@@ -80,7 +80,7 @@ text, which was not read here. Deviations from this paper's SI are in bold.
 | Particle voidage 0.35, tortuosity 3, pellet diameter 1 mm | `kinetics[C].*`, `layer[1].particle_diameter` | VII deck (Nguyen 2023) | not in SI Table A.1 |
 | Isotherm: competitive DSL (CO₂ and N₂) | `adsorbent[1].isotherm[C].*` | VII deck (Nguyen 2023 SI Table S1) | the SI prints no isotherm |
 | Heats of adsorption 38.0 / 15.0 kJ/mol | `adsorbent[1].heat_of_adsorption[C]` | VII deck | |
-| LDF: macropore, D_m from the state | `adsorbent[1].kinetics[C].*` | VII deck | SI Table A.1 D_m: attribution run (3) |
+| LDF: macropore with the capacity factor c/q*, D_m from the state | `adsorbent[1].kinetics[C].*` | VII deck (Nguyen 2023 SI Table S2); **assumption** for this paper | SI Table A.1 D_m: attribution run (3) |
 | Axial dispersion: Ruthven per component, D_m,i mixture-averaged | `layer[1]` dispersion | VII deck | **SI Table A.1: D_m = 1.496e-5 m²/s (printed unit "m s⁻²")**; attribution run (3) |
 | Viscosity | polynomial mixture value | VII deck | **SI Table A.1: 1.812e-5 kg/(m s), constant**; attribution run (3) |
 | Pressure drop | Kozeny–Carman (180) | VII deck | the Rajendran group uses Blake–Kozeny (150) (Nguyen 2023 SI Table S2); the SI prints no form; attribution run (4) |

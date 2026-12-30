@@ -2252,7 +2252,7 @@ class Kinetics(_Node):
     """Activation energy E_a of the lumped coefficient, k_L = k exp(-E_a / R T); 0 keeps k [J/mol]."""
     capacity_factor_mode = Choice()
     """How the capacity factor K of the film and macropore terms is taken: "none" (K = 1), "slope"
-    (max(rho_p dq*/dc, 1)), "secant" (max(rho_p q*/c, 1)) or "fixed" (``capacity_factor``)."""
+    (eps_p + rho_p dq*/dc), "secant" (eps_p + rho_p q*/c) or "fixed" (``capacity_factor``)."""
     tortuosity = Real()
     """Particle tortuosity of the macropore term [-]."""
     macropore_void_fraction = Real()

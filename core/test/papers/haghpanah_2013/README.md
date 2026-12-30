@@ -86,7 +86,7 @@ the registry paths of the shipped decks (`skarstrom params <deck> --all`).
 | Item | Paper | Deck |
 |---|---|---|
 | Isotherm and competition | competitive DSL, shared denominators per site (H Eqs. 37–39) | same |
-| Rate model | LDF, k from Eq. 40 with c_i/q_i\* | `macropore_capacity`, which caps c/(ρ_s q\*) at 1 (N₂ only reaches it; the cap changes no KPI by more than 0.01 pp: a constant k_N₂ = 42 1/s gives the same results) |
+| Rate model | LDF, k from Eq. 40 with c_i/q_i\* | `macropore_capacity`, whose capacity factor adds the pore gas: K = ε_p + ρ_s q\*/c (the paper has ρ_s q\*/c; the added ε_p changes no purity by more than 0.01 pp and no recovery by more than 0.05 pp) |
 | Gas holdup | ε only (Eqs. A.2–A.3) | ε_t = ε_b (`particle_void_fraction` 0) |
 | Axial dispersion | constant D_L per design (Eq. 42) | constant |
 | Axial conduction | constant K_z | constant |

@@ -309,7 +309,7 @@ TEST(SurfaceDiffusion, CoefficientMatchesTheParallelFluxFormula) {
   }
 }
 
-// The secant form: K = 1 / min(c / (rho_p q*), 1) from a Henry isotherm.
+// The secant form: K = eps_p + rho_p q* / c from a Henry isotherm.
 TEST(SurfaceDiffusion, SecantFormMatchesTheFormula) {
   HenryIsotherm iso(kCO2);
   iso.params_[kCO2].k = 2.0e-9;
@@ -325,8 +325,7 @@ TEST(SurfaceDiffusion, SecantFormMatchesTheFormula) {
   const double c_over_l2 = 60.0 / (2e-3 * 2e-3);
   for (int n = 1; n <= kCells - 2; ++n) {
     const double T = s.eq.fluid_temperature.var[n];
-    const double K = kR * T * rho_p * 2.0e-9 * std::exp(2.5e4 / (kR * T));  // rho_p q* / c
-    ASSERT_GT(K, 1.0);
+    const double K = 0.31 + kR * T * rho_p * 2.0e-9 * std::exp(2.5e4 / (kR * T));  // eps_p + rho_p q* / c
     const double D = s.eq.molecular_diffusion.at(kCO2).var[n];
     const double expected = c_over_l2 * (0.31 * D / (2.7 * K) + Ds0);
     EXPECT_NEAR(s.K()[n], expected, 1e-12 * expected) << n;

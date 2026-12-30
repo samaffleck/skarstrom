@@ -57,21 +57,19 @@ struct Deck {
 // The registry lists, for one site, exactly what the model's switches say.
 void ExpectAgrees(Deck& deck, MassTransferCoefficientSeriesResistance& m, const std::string& pre) {
   const KindDescriptor& kind = ResistanceKind();
+  const auto cap = m.CapacityParameters();
+  const auto in_mode = [&cap](const std::string& p) { return std::find(cap.begin(), cap.end(), p) != cap.end(); };
   for (const auto& r : kind.resistances) {
     const bool listed = r.parent.empty() || m.Enabled(r.parent);
     ASSERT_EQ(deck.Has(pre + "resistances." + r.tag), listed) << pre << r.tag;
     if (listed) EXPECT_EQ(deck.sim.Parameters().Get(deck.kp + pre + "resistances." + r.tag).GetValue() != 0.0, m.Enabled(r.tag));
-    for (const auto& p : r.parameters) EXPECT_EQ(deck.Has(pre + p), m.Enabled(r.tag)) << pre << p;
+    for (const auto& p : r.parameters) EXPECT_EQ(deck.Has(pre + p), m.Enabled(r.tag) || in_mode(p)) << pre << p;
   }
   EXPECT_EQ(deck.Has(pre + "capacity_factor_mode"), m.UsesCapacityFactor()) << pre;
   if (m.UsesCapacityFactor())
     EXPECT_EQ(static_cast<int>(deck.sim.Parameters().Get(deck.kp + pre + "capacity_factor_mode").GetValue()),
               static_cast<int>(m.CapacityMode()));
-  const auto cap = m.CapacityParameters();
-  for (const char* p : {"concentration_floor", "capacity_factor"}) {
-    const bool shown = std::find(cap.begin(), cap.end(), p) != cap.end();
-    EXPECT_EQ(deck.Has(pre + p), shown) << pre << p;
-  }
+  for (const char* p : {"concentration_floor", "capacity_factor"}) EXPECT_EQ(deck.Has(pre + p), in_mode(p)) << pre << p;
 }
 
 }  // namespace
@@ -119,6 +117,8 @@ TEST(ParameterRegistry, ResistanceSwitches) {
   deck.sim.SetParameterText(deck.kp + "capacity_factor_mode", "secant");
   EXPECT_EQ(m.CapacityMode(), CapacityFactorMode::SECANT);
   EXPECT_TRUE(deck.Has("concentration_floor"));
+  EXPECT_TRUE(deck.Has("macropore_void_fraction")) << "K holds eps_p with the film term alone too";
+  ExpectAgrees(deck, m, "");
   m.capacity_factor_ = 0.0;
   deck.sim.SetParameter(deck.kp + "capacity_factor_mode", 3.0);
   EXPECT_EQ(m.CapacityMode(), CapacityFactorMode::FIXED);
@@ -223,7 +223,7 @@ TEST(DeckView, KineticsCarryTheSwitchesPresetAndEquations) {
   EXPECT_STREQ(c2["preset"].GetString(), "macropore_capacity");
   EXPECT_STREQ(c2["capacity_factor_mode"].GetString(), "secant");
   EXPECT_EQ(std::string(c2["equation"].GetString()),
-            R"(\begin{aligned}\frac{1}{k_i} &= \frac{K\,\tau\,r_p^{2}}{15\,\varepsilon_p\,D_{m,i}} \\ K &= \max\!\left(\frac{\rho_p\,q_i^{*}}{c_i},\,1\right)\end{aligned})");
+            R"(\begin{aligned}\frac{1}{k_i} &= \frac{K\,\tau\,r_p^{2}}{15\,\varepsilon_p\,D_{m,i}} \\ K &= \varepsilon_p + \frac{\rho_p\,q_i^{*}}{c_i}\end{aligned})");
   EXPECT_TRUE(c2["slow_equation"].IsNull());
   EXPECT_TRUE(c2["slow_resistances"].IsNull());
 }

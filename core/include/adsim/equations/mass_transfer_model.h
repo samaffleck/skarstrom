@@ -100,10 +100,19 @@ namespace adsim {
 	// gas's capacity for the component. Stored as its integer value.
 	enum class CapacityFactorMode {
 		NONE = 0,    // K = 1
-		SLOPE = 1,   // K = max(rho_p dq*/dc, 1) at max(c, c_floor); the secant where the slope is <= 0
-		SECANT = 2,  // K = max(rho_p q*/c, 1) at max(c, c_floor); 1 where rho_p q* <= 0
-		FIXED = 3    // K = capacity_factor (not floored)
+		SLOPE = 1,   // K = eps_p + rho_p dq*/dc at max(c, c_floor); the secant where the slope is <= 0
+		SECANT = 2,  // K = eps_p + rho_p q*/c at max(c, c_floor); eps_p where rho_p q* <= 0
+		FIXED = 3    // K = capacity_factor
 	};
+
+	// The capacity factor of the slope and secant modes [-]: the capacity of the
+	// particle for the component per mole per m3 of gas, that of the gas in the
+	// macropores (eps_p) plus that of the solid, `solid_to_gas` = rho_p dq*/dc or
+	// rho_p q*/c. From the particle balance at local equilibrium,
+	//   (eps_p + rho_p dq*/dc) dc/dt = div(D_e grad c),
+	// so K never falls below eps_p, the hold-up of a pore that adsorbs nothing. A
+	// negative or non-finite solid_to_gas counts as 0.
+	double CapacityFactorWithHoldUp(double macropore_void_fraction, double solid_to_gas);
 
 	static const char* CapacityFactorModeList[] = {"none", "slope", "secant", "fixed"};
 
@@ -226,7 +235,7 @@ namespace adsim {
 	// (mass_transfer_legacy.h), so each gives the same double as before:
 	//   lumped only:                         k = k_L (constant: k)
 	//   macropore + molecular (+ knudsen), mode none: k = c D_eff / l^2 (Glueckauf c = 60 on d_p, 3 on l)
-	//   macropore, mode secant:              that times min(c / (rho_p q*), 1)
+	//   macropore, mode secant:              that over K = eps_p + rho_p q* / c
 	//   anything else:                       the series sum above.
 	// Every parameter is stored whatever its switch, so switching a term off
 	// and on again restores its values.
@@ -300,9 +309,13 @@ namespace adsim {
 		void SetClosure(PoreFluxClosure closure) { pore_flux_closure_ = static_cast<int>(closure); }
 		// K matters only with a gas-side term (film or macropore) on.
 		bool UsesCapacityFactor() const { const auto r = Resistances(); return r.film || r.macropore; }
+		// Whether K holds the pore hold-up eps_p (macropore_void_fraction): the
+		// slope and secant modes with a gas-side term on.
+		bool UsesPoreHoldUp() const;
 		// The parameters of the current mode: concentration_floor (slope,
-		// secant), capacity_factor (fixed), none (none); empty without a
-		// gas-side term.
+		// secant; macropore_void_fraction too while the macropore term, which
+		// lists it, is off), capacity_factor (fixed), none (none); empty
+		// without a gas-side term.
 		std::vector<std::string> CapacityParameters() const;
 		// The parameters of one resistance, in display order (empty for an
 		// unknown tag).
@@ -355,6 +368,8 @@ namespace adsim {
 		int pore_flux_closure_ = static_cast<int>(PoreFluxClosure::DILUTE);  // PoreFluxClosure
 
 	private:
+		// The void fraction's default where the stored value is not in (0, 1].
+		void DefaultVoidFractionIfOutOfRange();
 		// q* of this component at the state's current mole fractions into out;
 		// the state's q* (every component) is left as it was.
 		void EvaluateLoading(Equations& state, AdsorbentID ads_id, const Fluid& fluid, const std::string& component,

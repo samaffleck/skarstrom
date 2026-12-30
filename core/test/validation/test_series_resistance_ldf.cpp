@@ -8,7 +8,7 @@
 // Series-resistance LDF coefficient (MassTransferCoefficientType::SERIES_RESISTANCE):
 //
 //   1/k = f K r_p / (3 k_f) + K tau r_p^2 / (15 eps_p D_m) + r_c^2 / (15 D_c),
-//   D_c = D_c0 exp(-E_a / (kGasR T)),   K = rho_p dq*/dc (floored at 1).
+//   D_c = D_c0 exp(-E_a / (kGasR T)),   K = eps_p + rho_p dq*/dc.
 //
 // Checked here:
 //   * the descriptor, the registry leaves and the deck round trip;
@@ -211,7 +211,7 @@ TEST(SeriesResistanceLdf, KindSwitchFromHaynesKeepsTheSharedValues) {
 // ---------------------------------------------------------------------------
 
 TEST(SeriesResistanceLdf, TermsAndSumMatchTheHandCalculation) {
-  // Henry isotherm q* = k e^(Q/RT) y P: K = rho_p dq*/dc = rho_p k e^(Q/RT) kGasR T,
+  // Henry isotherm q* = k e^(Q/RT) y P: K = eps_p + rho_p dq*/dc = eps_p + rho_p k e^(Q/RT) kGasR T,
   // independent of P and y.
   HenryIsotherm iso(kCO2);
   iso.params_[kCO2].k = 2.0e-9;
@@ -221,7 +221,7 @@ TEST(SeriesResistanceLdf, TermsAndSumMatchTheHandCalculation) {
     for (double P : {1.0e5, 2.0e4}) {
       for (double y : {4e-4, 0.15}) {
         SCOPED_TRACE("T " + std::to_string(T) + " P " + std::to_string(P) + " y " + std::to_string(y));
-        const double K = kRho * 2.0e-9 * std::exp(2.5e4 / (kGasR * T)) * kGasR * T;
+        const double K = kEp + kRho * 2.0e-9 * std::exp(2.5e4 / (kGasR * T)) * kGasR * T;
         ASSERT_GT(K, 1.0);
         CellState s(T, P, y);
         auto m = Series();
@@ -273,22 +273,25 @@ TEST(SeriesResistanceLdf, CapacityFactorIsTheLangmuirSlope) {
     m.SetEquilibriumContext(&iso, kRho, nullptr);
     const double slope = kRho * 3.0 * bp * kGasR * T / ((1 + bp * p) * (1 + bp * p));
     ASSERT_GT(slope, 1.0) << p;
-    EXPECT_NEAR(s.Update(m) * Macro(slope), 1.0, 1e-5) << p;
+    EXPECT_NEAR(s.Update(m) * Macro(kEp + slope), 1.0, 1e-5) << p;
   }
 }
 
-TEST(SeriesResistanceLdf, CapacityFactorFloorAndConcentrationFloor) {
+TEST(SeriesResistanceLdf, CapacityFactorPoreHoldUpAndConcentrationFloor) {
   const double T = 298.15;
-  // A non-adsorbing component (zero slope and zero secant): K floors at 1.
+  // A non-adsorbing component (zero slope and zero secant): the pore gas alone, K = eps_p.
   HenryIsotherm none(kCO2);
   none.params_[kCO2].k = 0.0;
   {
     CellState s(T, 1e5, 0.1);
     auto m = Series();
     m.SetEquilibriumContext(&none, kRho, nullptr);
-    EXPECT_NEAR(s.Update(m) * (Film(1.0) + Macro(1.0)), 1.0, 1e-14);
+    EXPECT_NEAR(s.Update(m) * (Film(kEp) + Macro(kEp)), 1.0, 1e-14);
+    // The film term alone too: finite.
+    m.tortuosity_ = 0.0;
+    EXPECT_NEAR(s.Update(m) * Film(kEp), 1.0, 1e-14);
   }
-  // No isotherm context at all: K = 1 as well.
+  // No isotherm context at all: K = 1.
   {
     CellState s(T, 1e5, 0.1);
     auto m = Series();
@@ -299,11 +302,42 @@ TEST(SeriesResistanceLdf, CapacityFactorFloorAndConcentrationFloor) {
   HenryIsotherm iso(kCO2);
   iso.params_[kCO2].k = 2.0e-9;
   iso.params_[kCO2].Q = 2.5e4;
-  const double K = kRho * 2.0e-9 * std::exp(2.5e4 / (kGasR * T)) * kGasR * T;
+  const double K = kEp + kRho * 2.0e-9 * std::exp(2.5e4 / (kGasR * T)) * kGasR * T;
   CellState s(T, 1e5, 0.0);
   auto m = Series();
   m.SetEquilibriumContext(&iso, kRho, nullptr);
   EXPECT_NEAR(s.Update(m) * (Film(K) + Macro(K)), 1.0, 1e-5);
+}
+
+TEST(SeriesResistanceLdf, CapacityFactorWithHoldUpStaysPositive) {
+  // The pore gas plus the solid; a flat, falling or undefined isotherm leaves
+  // the pore gas, never zero or a non-finite value.
+  EXPECT_DOUBLE_EQ(CapacityFactorWithHoldUp(0.35, 500.0), 500.35);
+  EXPECT_DOUBLE_EQ(CapacityFactorWithHoldUp(0.35, 0.2), 0.55);  // below 1: no floor
+  for (double x : {0.0, -3.0, std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN()})
+    EXPECT_DOUBLE_EQ(CapacityFactorWithHoldUp(0.35, x), 0.35) << x;
+}
+
+TEST(SeriesResistanceLdf, FilmAloneListsAndChecksTheVoidFractionOfK) {
+  // K of the slope and secant modes reads macropore_void_fraction: with the
+  // film term alone it is a parameter of the mode, once, and must be in (0, 1].
+  MassTransferCoefficientSeriesResistance m;
+  std::string err;
+  ASSERT_TRUE(m.SetResistance("film", true, err)) << err;
+  ASSERT_TRUE(m.SetResistance("lumped", false, err)) << err;
+  using V = std::vector<std::string>;
+  EXPECT_EQ(m.CapacityParameters(), V{});  // none
+  m.macropore_void_fraction_ = 0.0;
+  m.SetCapacityMode(CapacityFactorMode::SECANT);
+  EXPECT_DOUBLE_EQ(m.macropore_void_fraction_.Get(), 0.35);  // out of range: the default
+  EXPECT_EQ(m.CapacityParameters(), (V{"macropore_void_fraction", "concentration_floor"}));
+  // Setting the mode it already has leaves a value set as text alone.
+  m.macropore_void_fraction_ = 2.0;
+  m.SetCapacityMode(CapacityFactorMode::SECANT);
+  EXPECT_DOUBLE_EQ(m.macropore_void_fraction_.Get(), 2.0);
+  m.macropore_void_fraction_ = 0.35;
+  ASSERT_TRUE(m.SetResistance("macropore", true, err)) << err;
+  EXPECT_EQ(m.CapacityParameters(), V{"concentration_floor"});  // the macropore term lists it
 }
 
 TEST(SeriesResistanceLdf, MicroporeTermFollowsArrhenius) {

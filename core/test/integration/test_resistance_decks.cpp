@@ -226,7 +226,7 @@ Simulation ShortDeck(const std::string& name) {
 TEST(ResistancePresets, DeckResultsUnchanged) {
   const std::vector<std::pair<std::string, T>> decks{
       {"FiveStepProductPurge", T::CONSTANT},
-      {"Nguyen2023_Exp_I", T::MACROPORE},
+      {"Illustrative_TSA_13X", T::MACROPORE},
       {"Perez2019_A", T::MACROPORE_CAPACITY},
       {"Ward2022_Q50ccm_haynes_ergun_yagi", T::HAYNES_1973},
       {"Illustrative_DAC_Breakthrough", T::SERIES_RESISTANCE},
