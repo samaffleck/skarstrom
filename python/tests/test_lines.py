@@ -56,13 +56,39 @@ def test_make_lines_keeps_the_results_and_round_trips(example):
     assert sk.Simulation.from_json(text).to_json() == text
     doc = json.loads(text)
     assert [l["id"] for l in doc["cycle"]["lines"]] == [l.id for l in sim.lines]
-    validator = pytest.importorskip("jsonschema").Draft4Validator(json.loads(_core.deck_file_schema()))
-    assert not [e.message for e in validator.iter_errors(doc)]
 
     rebuilt = {}
     exec(compile(sk.to_script(sim), "<lines>", "exec"), rebuilt)
     assert_same_deck(sim, rebuilt["sim"])
     assert rebuilt["sim"].lines.names == sim.lines.names
+
+
+def test_every_example_with_lines_validates_against_the_schema():
+    validator = pytest.importorskip("jsonschema").Draft4Validator(json.loads(_core.deck_file_schema()))
+    kinds = set()
+    for example in sk.examples.ALL:
+        sim = example.load()
+        sim.edit.make_lines()
+        doc = json.loads(sim.to_json())
+        errors = [f"{list(e.absolute_path)}: {e.message[:200]}" for e in validator.iter_errors(doc)]
+        assert not errors, (example.name, errors[:5])
+        for step in doc["cycle"]["steps"]:
+            for end in (step["bottom"], step["top"]):
+                kinds |= {e["kind"] for e in [end, *end.get("streams", [])] if "line" in e}
+    assert kinds >= {"pressure", "flow", "valve"}
+
+    # A pump, and ramps, whose final value the line gives.
+    sim = sk.examples.Perez2019_A.load()
+    source = sim.add_line("Header", "source", y={"N2": 1})
+    ends = sim.steps["Pressurisation"].bottom.set_streams("inlet", [
+        sk.PumpStream("Pump", power=100.0, pump=sk.Pump("compressor")),
+        sk.ValveStream("Ramped valve", pressure=sk.linear("2 bar"), cv=1.0,
+                       temperature=sk.linear(300, start=290, time=5)),
+    ])
+    for end in ends:
+        end.set_line(source)
+    errors = [e.message[:200] for e in validator.iter_errors(json.loads(sim.to_json()))]
+    assert not errors, errors
 
 
 def test_edits():

@@ -237,10 +237,12 @@ namespace adsim::deck_v2 {
       const size_t mass = b::AddStream(d, press, "bottom", "Mass", "mass_flow", "log_linear");
       b::SetHeatingMedium(d, press, true, "constant");
 
-      // Lines: one on every kind of endpoint, and a named pressure boundary.
+      // Lines: one on each kind of endpoint (a pressure boundary, a set flow, a
+      // valve and a pump), and a named pressure boundary.
       const size_t header = b::AddLine(d, "source", "Header"), exhaust = b::AddLine(d, "sink", "Exhaust");
       b::SetLine(d, feed_in, header);
       b::SetLine(d, mass, header);
+      b::SetLine(d, b::AddValveStream(d, press, "bottom", "Header valve", "linear"), header);
       b::SetLine(d, vent, exhaust);
       b::SetLine(d, evacuation, exhaust);
       SetPressureBoundaryName(d, feed_in, "Feed end", err);

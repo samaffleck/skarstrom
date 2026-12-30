@@ -1260,7 +1260,9 @@ namespace adsim {
         "streams": {"type": "array", "items": {"$ref": "#/definitions/Stream"}}
       }
     },
-    "Line": {
+)JSON"
+        // Split again: MSVC limits one string literal to 16 KB.
+        R"JSON(    "Line": {
       "description": "A named source (feeds inlets) or sink (takes outlets) outside the beds. Its values are those of every endpoint that refers to it.",
       "type": "object", "additionalProperties": false, "required": ["id", "name", "kind", "endpoints", "values"],
       "properties": {

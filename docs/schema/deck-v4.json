@@ -5268,6 +5268,10 @@
             },
             "buffer_tank": {
               "$ref": "#/definitions/Stream.buffer_tank"
+            },
+            "line": {
+              "$ref": "#/definitions/Id",
+              "description": "The line (cycle.lines) that gives this endpoint its outside pressure, temperature and composition; the endpoint does not have those keys then."
             }
           },
           "required": [
