@@ -12109,9 +12109,9 @@
       "metrics": [
         {
           "quantity": "H2 recovery vs experiment",
-          "simulated": 52.73325198,
+          "simulated": 52.73327555,
           "reference": 62.1,
-          "error": 9.36674802,
+          "error": 9.366724448,
           "metric": "abs_error",
           "tolerance": 9.6,
           "pass": true,
@@ -12122,9 +12122,9 @@
         },
         {
           "quantity": "H2 purity vs experiment",
-          "simulated": 99.99656207,
+          "simulated": 99.99656235,
           "reference": 99.84,
-          "error": 0.1565620736,
+          "error": 0.1565623454,
           "metric": "abs_error",
           "tolerance": 0.17,
           "pass": true,
@@ -12135,9 +12135,9 @@
         },
         {
           "quantity": "N2 + Ar in the H2 product vs experiment",
-          "simulated": 34.3791637,
+          "simulated": 34.37644532,
           "reference": 1551,
-          "error": 1516.620836,
+          "error": 1516.623555,
           "metric": "abs_error",
           "tolerance": null,
           "pass": true,
