@@ -8,6 +8,105 @@ root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+## [0.29.0] — 2026-12-31
+
+### Changed — the example decks name their sources and sinks
+- All 74 example decks are deck file format version 5 files. Before, 71 of them
+  were version 1 files. Version 1 still loads.
+- Every example deck has named sources and sinks (`cycle.lines`), for example
+  *Feed*, *Vent*, *CO2 product* and *O2 product*. The results of the decks do not
+  change.
+- A script that loads an example deck and sets the temperature, the composition
+  or the valve pressure of a stream must set them on its source or sink:
+  `sim.lines["Feed"].temperature`, not `sim.steps["Feed"].bottom.temperature`.
+  The old form raises an error that names the new place.
+
+### Fixed — Taylor–Aris dispersion in square channels
+- A monolith with square channels now uses the Taylor–Aris coefficient of a square duct, κ = 119.382 in `D_ax = D_m + u_ch² D_h² / (κ D_m)`. Before, it used the coefficient of a circular tube, 192, which made the velocity term 38 % too small. The docs said that the difference was a few per cent. The constant is Aris's theory on the laminar profile of the square duct. `StructuredTransfer.TaylorArisCoefficientIsTaylorsAndArissResult` calculates it independently.
+- Results change only for a deck with a monolith layer that has `square` channels (the default shape) and `taylor_aris` dispersion. Circular channels (192) and laminates (840) do not change.
+- In the paper replications that use square channels (Fernández 2015, Ferru 2026), the compared results change by 0.06 % or less.
+
+### Added — heater on a buffer-tank inlet
+- `endpoint[ID].buffer_tank.heater` (off by default) heats or cools the gas that
+  an inlet draws from a buffer tank to the inlet's own temperature, or to its
+  ramp. It works for set-flow, valve, pump and pressure inlets, upstream of a
+  compressor. Python: `inlet.buffer_tank.heater` and
+  `inlet.set_buffer_tank(source, heater=True)`.
+- The duty of the heater: the stream variable `heater_duty` [W], and its heat in
+  the `thermal_energy` (heating) and `cooling_duty` (cooling) KPIs and their
+  values per step. C++: `InletHeaterDuty`, `EndpointIntegrals::heater_heat_in` and
+  `heater_heat_out`, `StepHeatDuty::inlet_heater_heat_in` and
+  `inlet_heater_heat_out`.
+- The documentation now states which temperature applies to a buffer-tank inlet.
+  With the heater off, the tank's temperature applies and the inlet's own is
+  the first-cycle assumption only, as before (#581).
+
+### Changed — deck file format version 5
+- Every save writes deck file format version 5 (schema
+  `docs/schema/deck-v5.json`). Skarstrom 0.28 wrote version 3. Version 5 adds
+  optional keys only: `cycle.lines`, the `line` of an endpoint, the `name` of a
+  pressure boundary and the `heater` of an inlet's `buffer_tank`.
+- Decks of earlier versions load as before. Skarstrom 0.28 and earlier cannot
+  load a deck that this version saves.
+- Version 4 was only in development versions, without the `heater`.
+
+### Fixed — decks with condensed water can fail to reach CSS
+- The end-of-cycle state test read the integrator noise of a dry bed or wall as
+  a change of the liquid hold-up or the wall liquid film. A deck with condensed
+  water could thus fail to reach CSS, or stop many cycles late, with
+  `weno_scaled` or Upwind although its KPIs were constant. For these two fields
+  only the change above the absolute tolerance of the solver (1e-6 mol/m3 or
+  mol/m2) now counts. The CSS tolerances are unchanged, and the bundled decks
+  keep their CSS cycle and KPIs (#576).
+
+### Fixed — repeated runs of a deck with CSS acceleration can differ
+- The CSS acceleration (Aitken, Anderson, Newton-Krylov) added the loadings of
+  the components in the order of their memory addresses. With three or more
+  loadings, two runs of the same binary could thus differ in the last printed
+  digits. The loadings are now added in a fixed order, and repeated runs are
+  bit-identical. Decks without CSS acceleration, or with fewer than three
+  loadings, are not affected (#584).
+
+### Added — a Newton method for cyclic steady state with the full cycle Jacobian
+- `settings.acceleration_method = "newton"` (value 4, in the deck file, the CLI
+  and Python) solves for the cyclic steady state with the whole Jacobian of the
+  cycle. Four slow VSA decks without connected streams reach the same cyclic
+  steady state 3 to 11 times faster than with Anderson. Decks with connected
+  streams, and decks that need few cycles, gain little (0.5 to 2 times). The default stays `none`.
+- `CycleJacobian` (`adsim/solver/cycle_jacobian.h`, internal, C++ only) computes
+  that Jacobian along one cycle, from the solver's own coloured matrices. It
+  works across the step switches of a PSA cycle, and through connected streams
+  and buffer tanks. A deck with a step that ends on a pressure uses finite
+  differences instead.
+- `docs/cyclic-steady-state.md`, "Newton with the whole cycle Jacobian": the
+  method, the timings and the limits.
+- `bench_css_sweep` takes the acceleration method as a variant (`acc=N`).
+
+### Added — the deck view shows which end of a connected set-flow pair sets the flow
+- The `connection` of a stream in the deck view has the field `flow_role`. When the two ends of the connection are set-flow streams, it is `"sets"` on the stream that uses its own flow in each cycle and `"replays"` on the stream that replays it. It is `null` when one end is a valve stream, a pump stream or a pressure boundary. The view and the solver use one rule (`FlowRoleInConnection`), which the view evaluates with the directions of the boundaries. Thus the field is correct immediately after a load or an edit. No result changes.
+
+### Added — lines: named sources and sinks of a cycle
+- A cycle can hold **lines**: named sources and sinks with one pressure,
+  temperature and composition (`line[N].pressure`, `line[N].temperature`,
+  `line[N].y[<component>]`). An endpoint that refers to a line takes its
+  temperature and composition from it, a valve its outside pressure, and a pump
+  its suction pressure (inlet) or discharge pressure (outlet). A ramp keeps its
+  shape and ends at the value of the line. A pressure boundary keeps its own
+  pressure. The registry then lists these values at the line only.
+- The results of a deck do not change with lines. A deck without lines has the
+  same behaviour as before.
+- C++: `adsim::Line`, `Cycle::lines_` and, in `adsim/objects/deck_edit.h`,
+  `AddLine`, `RemoveLine`, `RenameLine`, `SetEndpointLine`, `PruneLines` and
+  `MakeLinesFromDeck` (it groups the equal endpoints of a deck). Builder:
+  `build::AddLine`, `build::SetLine`.
+- Python: `sim.add_line`, `sim.lines`, `endpoint.set_line`, `endpoint.line`, and
+  `sim.edit.make_lines`, `rename_line`, `remove_line`, `set_endpoint_line` and
+  `prune_lines`.
+- A pressure boundary can have a name, for views and messages only
+  (`SetPressureBoundaryName`, `sim.edit.set_pressure_boundary_name`).
+- Deck view: `lines`, the `line` of each stream and pressure end, and the `name`
+  of a pressure end.
+
 ## [0.28.0] — 2026-12-30
 
 ### Changed — `weno_scaled` is the default advection scheme
