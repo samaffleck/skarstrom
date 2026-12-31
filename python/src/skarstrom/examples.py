@@ -328,7 +328,7 @@ example. On cooling, the water-rich gas left by the heating step passes its satu
 pressure at the cold wall: condensation is not modelled, and the SUPERSATURATION
 run-health warning says so."""
 
-Illustrative_Humid_DAC_TVSA_Holdup = Example('Illustrative_Humid_DAC_TVSA_Holdup', 'Humid DAC TVSA with liquid hold-up (illustrative)', 'ILLUSTRATIVE, not a validated reproduction, and the hold-up model is not validated against measured in-bed condensation. The Illustrative_Humid_DAC_TVSA cycle (humid air adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with 20 C water, feed pressurisation) with water condensing on the solid as an immobile liquid hold-up, and chilled water (8 C) in the jacket and the internal exchanger during adsorption: the 20 C humid air is supersaturated against the cold bed, so once the sorbent near the feed end is loaded the excess vapour condenses there (about 35 mol/m3 at CSS), releasing its latent heat in the bed, and the hold-up evaporates again in the heating step. The wall film is off.')
+Illustrative_Humid_DAC_TVSA_Holdup = Example('Illustrative_Humid_DAC_TVSA_Holdup', 'Humid DAC TVSA with liquid hold-up (illustrative)', 'ILLUSTRATIVE, not a validated reproduction, and the hold-up model is not validated against measured in-bed condensation. The Illustrative_Humid_DAC_TVSA cycle (humid air adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with 20 C water, feed pressurisation) with water condensing on the solid as an immobile liquid hold-up, and chilled water (8 C) in the jacket and the internal exchanger during adsorption: the 20 C humid air is supersaturated against the cold bed, so once the sorbent near the feed end is loaded the excess vapour condenses there (about 41 mol/m3 at CSS), releasing its latent heat in the bed, and the hold-up evaporates again in the heating step. The wall film is off.')
 """Humid DAC TVSA with liquid hold-up (illustrative)
 
 ILLUSTRATIVE, not a validated reproduction, and the hold-up model is not validated
@@ -337,7 +337,7 @@ adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling 
 C water, feed pressurisation) with water condensing on the solid as an immobile liquid
 hold-up, and chilled water (8 C) in the jacket and the internal exchanger during
 adsorption: the 20 C humid air is supersaturated against the cold bed, so once the
-sorbent near the feed end is loaded the excess vapour condenses there (about 35 mol/m3
+sorbent near the feed end is loaded the excess vapour condenses there (about 41 mol/m3
 at CSS), releasing its latent heat in the bed, and the hold-up evaporates again in the
 heating step. The wall film is off."""
 
