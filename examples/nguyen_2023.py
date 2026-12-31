@@ -105,7 +105,7 @@ def build(case: str) -> sk.Simulation:
                           "m2": 4.597 * u.mol / u.kg, "b2": 7.466e-7 * u.m**3 / u.mol, "q2": 17.91 * u.kJ / u.mol},
     }, components=["CarbonDioxide", "Nitrogen"])
     for component in ("CarbonDioxide", "Nitrogen"):
-        calf20.set_rate_model(component, "ldf", "macropore", tortuosity=3.0, macropore_void_fraction=0.35)
+        calf20.set_rate_model(component, "ldf", "macropore_capacity", tortuosity=3.0, macropore_void_fraction=0.35)
     calf20.heat_of_adsorption["CarbonDioxide"] = 38 * u.kJ / u.mol
     calf20.heat_of_adsorption["Nitrogen"] = 15 * u.kJ / u.mol
 

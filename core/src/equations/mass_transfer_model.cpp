@@ -19,6 +19,13 @@
 
 namespace adsim {
 
+  double CapacityFactorWithHoldUp(double macropore_void_fraction, double solid_to_gas) {
+    // A flat, falling or undefined isotherm holds nothing more: the pore gas is
+    // what is left (> 0: the deck checks keep the void fraction in (0, 1]).
+    const double solid = std::isfinite(solid_to_gas) && solid_to_gas > 0.0 ? solid_to_gas : 0.0;
+    return macropore_void_fraction + solid;
+  }
+
   void MassTransferCoefficientConstant::UpdateMassTransferCoefficient(Equations& state, AdsorbentID ads_id, const Fluid& fluid, const std::string& component, MixedAdsorbentLayer& layer, const UserVariableRegistry* registry) {
     auto& mtc = state.mass_transfer_coefficient.at(ads_id).at(component).var;
     auto& T = state.fluid_temperature.var;
@@ -199,8 +206,7 @@ namespace adsim {
           : state.IsRealGas() ? std::max(y_scratch_[n], 0.0) * state.concentration.var[n]
           : std::max(y_scratch_[n], 0.0) * P[n] / (R * T[n]);
         const double c_eff = std::max(c, c_floor);
-        const double denom = rho_p * q_scratch_[n];
-        ratio = denom > 0.0 ? std::min(c_eff / denom, 1.0) : 1.0;
+        ratio = 1.0 / CapacityFactorWithHoldUp(ep, rho_p * q_scratch_[n] / c_eff);
       }
       mtc[n] = k_macro * ratio;
     }
@@ -331,8 +337,7 @@ namespace adsim {
       const double dc = (y_pert - y_eff) * to_c;
       double K = dc > 0.0 ? rho_p * (q_pert_[n] - q_base_[n]) / dc : 0.0;    // slope
       if (!(K > 0.0) || !std::isfinite(K)) K = c_eff > 0.0 ? rho_p * q_base_[n] / c_eff : 0.0;  // secant
-      if (!(K >= 1.0) || !std::isfinite(K)) K = 1.0;  // floor: never above the K = 1 coefficient
-      k_out[n] = K;
+      k_out[n] = CapacityFactorWithHoldUp(macropore_void_fraction_.Get(), K);
     }
   }
 
@@ -465,8 +470,22 @@ namespace adsim {
   }
 
   void MassTransferCoefficientSeriesResistance::SetCapacityMode(CapacityFactorMode mode) {
+    const bool held_up = UsesPoreHoldUp();
     capacity_mode_ = static_cast<int>(mode);
     if (mode == CapacityFactorMode::FIXED && !(capacity_factor_.Get() > 0.0)) capacity_factor_ = 1.0;
+    // Only when K starts to use it: a value just set as text is not evaluated
+    // yet. The macropore term sets its own default when it is switched on.
+    if (UsesPoreHoldUp() && !held_up && !Resistances().macropore) DefaultVoidFractionIfOutOfRange();
+  }
+
+  bool MassTransferCoefficientSeriesResistance::UsesPoreHoldUp() const {
+    const CapacityFactorMode mode = CapacityMode();
+    return UsesCapacityFactor() && (mode == CapacityFactorMode::SLOPE || mode == CapacityFactorMode::SECANT);
+  }
+
+  void MassTransferCoefficientSeriesResistance::DefaultVoidFractionIfOutOfRange() {
+    const double ep = macropore_void_fraction_.Get();
+    if (!(ep > 0.0 && ep <= 1.0)) macropore_void_fraction_ = 0.35;
   }
 
   bool MassTransferCoefficientSeriesResistance::SetResistance(const std::string& tag, bool on, std::string& err) {
@@ -509,13 +528,13 @@ namespace adsim {
     }
     const bool first_enable = on && !Enabled(tag);
     resistances_ = next;
+    if (first_enable && UsesPoreHoldUp()) DefaultVoidFractionIfOutOfRange();
     if (first_enable) {
       // Out-of-range values of the term just switched on take its defaults.
       if (tag == "film" && !(film_resistance_factor_.Get() > 0.0)) film_resistance_factor_ = 1.0;
       if (tag == "macropore") {
         if (!(tortuosity_.Get() > 0.0)) tortuosity_ = 3.0;
-        const double ep = macropore_void_fraction_.Get();
-        if (!(ep > 0.0 && ep <= 1.0)) macropore_void_fraction_ = 0.35;
+        DefaultVoidFractionIfOutOfRange();
       }
       if (tag == "knudsen" && !(pore_radius_.Get() > 0.0)) pore_radius_ = 1e-9;
       if (tag == "micropore") {
@@ -530,7 +549,11 @@ namespace adsim {
     if (!UsesCapacityFactor()) return {};
     switch (CapacityMode()) {
       case CapacityFactorMode::SLOPE:
-      case CapacityFactorMode::SECANT: return {"concentration_floor"};
+      case CapacityFactorMode::SECANT:
+        // K = eps_p + ...: the void fraction is a parameter of the mode when
+        // the macropore term does not already list it.
+        if (!Resistances().macropore) return {"macropore_void_fraction", "concentration_floor"};
+        return {"concentration_floor"};
       case CapacityFactorMode::FIXED: return {"capacity_factor"};
       default: return {};
     }
@@ -565,6 +588,7 @@ namespace adsim {
     // A switched-off term's zero sentinels become its defaults.
     if (!r.film && !(film_resistance_factor_.Get() > 0.0)) film_resistance_factor_ = 1.0;
     if (!r.macropore && !(tortuosity_.Get() > 0.0)) tortuosity_ = 3.0;
+    if (UsesPoreHoldUp() && !r.macropore) DefaultVoidFractionIfOutOfRange();
     if (!r.micropore) {
       if (!(crystal_radius_.Get() > 0.0)) crystal_radius_ = 1e-6;
       if (!(micropore_diffusivity_.Get() > 0.0)) micropore_diffusivity_ = 1e-13;
@@ -744,8 +768,9 @@ namespace adsim {
   }
 
   // The macropore term alone, secant mode: the former macropore_capacity kind
-  // (Haghpanah et al. 2013; Estupinan Perez et al. 2019, SI Eq. S4),
-  //   k_i = (15 eps_p D_m,i / (tau r_p^2)) * min(c_i / (rho_p q_i*), 1),
+  // (Haghpanah et al. 2013; Estupinan Perez et al. 2019, SI Eq. S4) with the
+  // pore gas hold-up eps_p added to the capacity,
+  //   k_i = (15 eps_p D_m,i / (tau r_p^2)) / K,   K = eps_p + rho_p q_i* / c_i,
   // with c and q* taken at max(c_i, c_floor) (q* re-evaluated there, every other
   // component at its actual value; the IAST mixture under the IAST rule).
   void MassTransferCoefficientSeriesResistance::UpdateMacroporeSecant(Equations& state, AdsorbentID ads_id, const Fluid& fluid, const std::string& component, MixedAdsorbentLayer& layer, const UserVariableRegistry* registry) {
@@ -829,8 +854,7 @@ namespace adsim {
           : state.IsRealGas() ? std::max(y_scratch_[n], 0.0) * state.concentration.var[n]
           : std::max(y_scratch_[n], 0.0) * P[n] / (R * T[n]);
         const double c_eff = std::max(c, c_floor);
-        const double denom = rho_p * q_floor[n];
-        ratio = denom > 0.0 ? std::min(c_eff / denom, 1.0) : 1.0;
+        ratio = 1.0 / CapacityFactorWithHoldUp(ep, rho_p * q_floor[n] / c_eff);
       }
       if (surface) mtc[n] = k_macro * ratio + c_ldf * SurfaceDiffusivity(T[n]) / (dp * dp);
       else mtc[n] = k_macro * ratio;
@@ -928,8 +952,7 @@ namespace adsim {
         K = dc > 0.0 ? rho_p * (q_pert_[n] - q_base_[n]) / dc : 0.0;    // slope
       }
       if (!(K > 0.0) || !std::isfinite(K)) K = c_eff > 0.0 ? rho_p * q_base_[n] / c_eff : 0.0;  // secant
-      if (!(K >= 1.0) || !std::isfinite(K)) K = 1.0;  // floor: never above the K = 1 coefficient
-      k_out[n] = K;
+      k_out[n] = CapacityFactorWithHoldUp(macropore_void_fraction_.Get(), K);
     }
   }
 
@@ -1160,8 +1183,14 @@ namespace adsim {
           if (g.CapacityMode() == CapacityFactorMode::NONE)
             warnings.push_back(where + ": surface diffusion is on with the capacity-factor mode none (K = 1): the"
                                " surface term in parallel with the pore term needs the capacity factor"
-                               " K = rho_p dq*/dc; choose the slope, secant or fixed mode.");
+                               " K = eps_p + rho_p dq*/dc; choose the slope, secant or fixed mode.");
         }
+      }
+      if (!r.macropore && g.UsesPoreHoldUp()) {
+        const double ep = g.macropore_void_fraction_.Get();
+        if (!(ep > 0.0 && ep <= 1.0))
+          error("the macropore void fraction must be in (0, 1] with the slope or secant capacity factor (it is " +
+                ExpressionParam::FormatScalar(ep) + ")");
       }
       if (r.micropore) {
         positive(g.crystal_radius_, "the crystal radius", "micropore");

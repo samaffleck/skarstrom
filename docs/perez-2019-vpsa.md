@@ -37,7 +37,7 @@ print(sim.components, sim.steps.names)
 **Adsorbents.** The adsorbent *13X* has these models:
 
 - the competitive (extended) dual-site Langmuir isotherm of the paper, in concentration form (`extended_dual_site_langmuir_c`);
-- a linear driving force whose coefficient is the macropore term times the capacity factor c / (ρ_p q\*) of the paper's model (the `macropore_capacity` preset of the series-resistance coefficient, tortuosity 3, macropore void fraction 0.35; see [Kinetic Rate Models](kinetic-models.md));
+- a linear driving force whose coefficient is the macropore term divided by the capacity factor K = ε_p + ρ_p q\*/c (the paper's model has ρ_p q\*/c; the `macropore_capacity` preset of the series-resistance coefficient, tortuosity 3, macropore void fraction 0.35; see [Kinetic Rate Models](kinetic-models.md));
 - heats of adsorption of 30.85 kJ/mol (CO₂) and 15.93 kJ/mol (N₂).
 
 The particle void fraction of the adsorbent is 0. The model of the paper holds gas in the bed voids only, so the macropore void fraction 0.35 enters the rate coefficient only. The library has the same parameters as [Zeolite 13X (Zeochem Z10-02, CO2/N2 to 1 bar)](adsorbent-library.md#zeolite-13x-perez2019).

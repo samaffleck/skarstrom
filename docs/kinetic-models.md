@@ -165,7 +165,7 @@ $$
 k_\text{macro} = \frac{c}{R^2}\left(\frac{\varepsilon_p\thinspace D}{\tau\thinspace K} + D_{s,i}\right),
 $$
 
-with $c/R^2 = 15/r_p^2$ (sphere), $8/r_f^2$ (cylinder) or $3/\ell^2$ (slab). $K = \rho_p\thinspace\partial q_i^*/\partial c_i$ is the capacity factor of the [capacity-factor mode](#capacity-factor-modes). $\rho_p$ is the particle density (`solid_density`, pores included), so the term has no $(1-\varepsilon_p)$ factor. $D_{s,i}$ is one **effective** surface diffusivity: a surface tortuosity, if any, is in its value. It has the leaves `surface_diffusivity` ($D_{s0}$) and `surface_activation_energy` ($E_s$). With $E_s = 0$ it is constant. A concentration dependence of $D_s$ (for example the Darken factor) is not in the engine.
+with $c/R^2 = 15/r_p^2$ (sphere), $8/r_f^2$ (cylinder) or $3/\ell^2$ (slab). $K$ is the capacity factor of the [capacity-factor mode](#capacity-factor-modes). $\rho_p$ is the particle density (`solid_density`, pores included), so the term has no $(1-\varepsilon_p)$ factor. $D_{s,i}$ is one **effective** surface diffusivity: a surface tortuosity, if any, is in its value. It has the leaves `surface_diffusivity` ($D_{s0}$) and `surface_activation_energy` ($E_s$). With $E_s = 0$ it is constant. A concentration dependence of $D_s$ (for example the Darken factor) is not in the engine.
 
 - With $D_{s0} = 0$ the coefficient is the same double as with `surface` off, in every form of the model.
 - The surface term needs $K$. With the capacity-factor mode `none` ($K = 1$), the surface flux is not weighted by the capacity of the solid, and the engine logs a deck warning at the start of the run. Use `slope`, `secant` or `fixed`.
@@ -288,6 +288,7 @@ The parameters are registry leaves with flat names, `adsorbent[A].kinetics[C].<n
 | `micropore_activation_energy` | micropore | $E_{a,c}$ | J mol⁻¹ | 0 |
 | `k` | lumped | $k$ (LDF2: kg mol⁻¹ s⁻¹) | s⁻¹ | 0.5 |
 | `activation_energy` | lumped | $E_a$ | J mol⁻¹ | 0 |
+| `macropore_void_fraction` | modes slope, secant (listed here only while macropore is off) | $\varepsilon_p$ of $K$ | – | 0.35 |
 | `concentration_floor` | modes slope, secant | $c_\text{floor}$ | mol m⁻³ | 10⁻³ |
 | `capacity_factor` | mode fixed | $K_\text{fix}$ | – | 0 (the selection of the fixed mode changes 0 to 1) |
 
@@ -317,7 +318,18 @@ The books are cited without page numbers.
 
 ### Capacity-factor modes
 
-$K$ [-] is the ratio of the capacity of the solid to the capacity of the gas for the component. With $K$, the film and macropore resistances are those of a solid-phase driving force.
+$K$ [-] is the capacity of the particle for the component, divided by the concentration of the gas. With $K$, the film and macropore resistances are those of a solid-phase driving force.
+
+The slope and secant modes add the two parts of this capacity: the gas in the macropores ($\varepsilon_p$) and the adsorbed phase. The form comes from the balance of a particle at local equilibrium between the pore gas and the solid:
+
+$$
+\left(\varepsilon_p + \rho_p\thinspace\frac{\partial q_i^*}{\partial c_i}\right)\frac{\partial c_i}{\partial t} = \frac{1}{r^2}\frac{\partial}{\partial r}\left(r^2\thinspace\frac{\varepsilon_p D}{\tau}\thinspace\frac{\partial c_i}{\partial r}\right)
+$$
+
+Thus $K$ cannot be smaller than $\varepsilon_p$, the value of a component that does not adsorb.
+
+!!! note "Changed in 0.29"
+    Earlier versions used $K = \max(\rho_p\thinspace\partial q_i^*/\partial c_i, 1)$ (slope) and $K = \max(\rho_p\thinspace q_i^*/c_i, 1)$ (secant). The limit of 1 had no physical basis. The two forms differ by $\varepsilon_p$ where the adsorbed phase dominates, so a strongly adsorbed component hardly changes.
 
 - $q_i^*$ is in mol kg⁻¹. $c_i = y_i P/(RT)$ is in mol per m³ of gas. $\rho_p$ is the particle density (`solid_density`).
 - With a [cubic equation of state](equation-of-state.md#real-gas-cubic-equation-of-state) *(new in 0.21)*, $c_i = y_i C$ with the real concentration $C$ of the cell, and the floor $c_\text{floor}$ applies to this $c_i$. On a liquid deck, $c_i = x_i C$ with $C$ from the liquid equation of state.
@@ -327,15 +339,16 @@ $K$ [-] is the ratio of the capacity of the solid to the capacity of the gas for
 | Mode | $K$ | Notes |
 | --- | --- | --- |
 | `none` | $1$ | The gas-side terms as written. |
-| `slope` | $\max\!\left(\rho_p\thinspace\dfrac{\partial q_i^*}{\partial c_i},\thinspace 1\right)$ | The local value from the Glueckauf derivation (Farooq & Ruthven, 1991). The engine uses a forward difference of the isotherm in $c_i$ (relative step 10⁻⁶). Where the slope is not positive, the engine uses the secant. |
-| `secant` | $\max\!\left(\dfrac{\rho_p\thinspace q_i^*}{c_i},\thinspace 1\right)$ | The form of Haghpanah et al. (2013) and of the papers that use their model (for example Estupiñan Perez et al. 2019, SI Eq. S4). |
-| `fixed` | $K_\text{fix}$ | For example, a published Henry constant. The engine does not apply a floor to this value. |
+| `slope` | $\varepsilon_p + \rho_p\thinspace\dfrac{\partial q_i^*}{\partial c_i}$ | The local value from the Glueckauf derivation (Farooq & Ruthven, 1991). The engine uses a forward difference of the isotherm in $c_i$ (relative step 10⁻⁶). Where the slope is not positive, the engine uses the secant. |
+| `secant` | $\varepsilon_p + \dfrac{\rho_p\thinspace q_i^*}{c_i}$ | The form of Haghpanah et al. (2013) and of the papers that use their model (for example Estupiñan Perez et al. 2019, SI Eq. S4), with the pore gas added. The papers have $\rho_p\thinspace q_i^*/c_i$ alone. |
+| `fixed` | $K_\text{fix}$ | For example, a published Henry constant. The engine uses this value as it is. |
 
 The slope and secant modes evaluate the isotherm at $\max(c_i, c_\text{floor})$, with each other component at its actual value (under the IAST mixing rule, the IAST mixture loading).
 
 - As $c_i \to 0$, $c_i$ and $q_i^*$ both go to zero, and their ratio goes to the Henry limit. The ratio $c_i/q_i^*$ of the state itself would be a $0/0$ that changes with the error of the solver.
 - The floor (default 10⁻³ mol m⁻³, approximately 2.5 Pa of partial pressure at room temperature) keeps the value finite and smooth.
-- Because $K \ge 1$ in these modes, $K$ cannot make the coefficient larger than the value at $K = 1$.
+- $\varepsilon_p$ is `macropore_void_fraction`, also when the macropore term is off and only the film term uses $K$. The deck checks need a value in (0, 1]. Thus $K$ is always above 0.
+- Where $\rho_p\thinspace q_i^*$ is zero, negative or not finite, $K = \varepsilon_p$.
 - For a strongly adsorbed component (CO₂ on 13X at 0.15 bar, $\rho_p q^*/c \approx 500$), the coefficient is orders of magnitude below the value without the capacity factor.
 
 ### Display equation
@@ -351,7 +364,7 @@ $$
 and `macropore_capacity` gives
 
 $$
-\begin{aligned}\frac{1}{k_i} &= \frac{K\,\tau\,r_p^{2}}{15\,\varepsilon_p\,D_{m,i}} \\ K &= \max\!\left(\frac{\rho_p\,q_i^{*}}{c_i},\,1\right)\end{aligned}
+\begin{aligned}\frac{1}{k_i} &= \frac{K\,\tau\,r_p^{2}}{15\,\varepsilon_p\,D_{m,i}} \\ K &= \varepsilon_p + \frac{\rho_p\,q_i^{*}}{c_i}\end{aligned}
 $$
 
 The geometry of the display equation:
@@ -385,7 +398,7 @@ The single-term presets reduce to the forms of the former kinds:
 - **arrhenius:** $k_i = k_0\thinspace e^{-E_a/RT}$.
 - **macropore:** $k_i = 60\thinspace D_\text{eff}/d_p^2$ with $D_\text{eff} = D\thinspace\varepsilon_p/\tau$ (cylinder: $8\thinspace D_\text{eff}/r_f^2$; slab: $3\thinspace D_\text{eff}/\ell^2$).
 - **macropore_knudsen:** the same, with $D = D_{B,i}$.
-- **macropore_capacity:** $k_i = \dfrac{c\thinspace\varepsilon_p D_{m,i}}{\tau\thinspace R^2}\thinspace\min\!\left(\dfrac{c_i}{\rho_p q_i^*},\thinspace 1\right)$, with $c\thinspace/R^2 = 15/r_p^2$ (sphere), $8/r_f^2$ (cylinder) or $3/\ell^2$ (slab). $c_i$ and $q_i^*$ are taken at $\max(c_i, c_\text{floor})$ as in the [secant mode](#capacity-factor-modes). The ratio is 1 where $\rho_p q_i^* \le 0$.
+- **macropore_capacity:** $k_i = \dfrac{c\thinspace\varepsilon_p D_{m,i}}{\tau\thinspace R^2}\left(\varepsilon_p + \dfrac{\rho_p q_i^*}{c_i}\right)^{-1}$, with $c\thinspace/R^2 = 15/r_p^2$ (sphere), $8/r_f^2$ (cylinder) or $3/\ell^2$ (slab). $c_i$ and $q_i^*$ are taken at $\max(c_i, c_\text{floor})$ as in the [secant mode](#capacity-factor-modes).
 - **haynes:** $k_i = \left(\dfrac{r_p}{3 k_f} + \dfrac{\tau\thinspace r_p^2}{15\thinspace\varepsilon_p D_{m,i}}\right)^{-1}$ (Haynes & Sarma, 1973).
 
 The engine evaluates each preset with the operations of the former class. Thus the coefficient is the same double.

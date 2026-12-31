@@ -400,8 +400,8 @@ TEST(DegradationCapacity, HysteresisBranchScales) {
 
 // The macropore coefficient with the capacity factor evaluates the isotherm
 // itself (not through UpdateIsothermAll): it sees the scaled q* too, so the
-// secant capacity K = rho_p q* / c falls by f and the coefficient k / K rises
-// by 1 / f.
+// solid's part of K = eps_p + rho_p q* / c falls by f. With k_0 the coefficient
+// at K = 1, k = k_0 / K, so K = k_0 / k and K_aged - eps_p = f (K_fresh - eps_p).
 TEST(DegradationCapacity, MacroporeCapacityCoefficientSeesTheScaledLoading) {
   Simulation sim;
   const AdsorbentID ads = BuildDeck(sim);
@@ -422,12 +422,20 @@ TEST(DegradationCapacity, MacroporeCapacityCoefficientSeesTheScaledLoading) {
     return eq.mass_transfer_coefficient.at(ads).at(kCO2).var;
   };
   const auto fresh = coefficient();
+  const auto* g = dynamic_cast<const MassTransferCoefficientSeriesResistance*>(src.mass_transfer_models_.at(kCO2)->mtc_model_.get());
+  ASSERT_NE(g, nullptr);
+  const double ep = g->macropore_void_fraction_.Get();
+  const auto geo = layer.GetDiffusionGeometry();
   const double f = 0.5;
   src.SetUniformActivity({{kCO2, f}});
   const auto aged = coefficient();
   for (int c = layer.domain_.start_index; c <= layer.domain_.end_index; ++c) {
     ASSERT_GT(fresh[c], 0.0);
-    EXPECT_NEAR(aged[c], fresh[c] / f, 1e-9 * fresh[c] / f) << c;
+    const double k0 = geo.c * eq.molecular_diffusion.at(kCO2).var[c] * ep /
+                      (g->tortuosity_.Get() * geo.length * geo.length);
+    const double solid = k0 / fresh[c] - ep;
+    ASSERT_GT(solid, 0.0);
+    EXPECT_NEAR(k0 / aged[c] - ep, f * solid, 1e-9 * solid) << c;
   }
   src.SetUniformActivity({});
   EXPECT_EQ(coefficient(), fresh);  // fresh again: bit for bit

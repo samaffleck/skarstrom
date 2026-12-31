@@ -282,12 +282,15 @@ namespace adsim {
     // skips a component whose supply over the cycle
     // is negligible: below kNegligibleThroughputFraction times the moles of all
     // components fed in the cycle, or below kNegligibleThroughputAbsolute. Such
-    // a component is not fed; its flows are round-off (an absent component takes
-    // round-off loadings under IAST), and the relative error of round-off is
-    // O(1), so testing it would fail the cycle at random. The threshold is
-    // relative because the cycle's scale (lab column or plant) sets what
-    // round-off is. A fed component, even a trace one, is far above it.
-    static constexpr double kNegligibleThroughputFraction = 1e-12;
+    // a component is not fed; its flows are noise (an absent component takes
+    // small loadings under IAST), and the relative error of noise is O(1), so
+    // testing it would fail the cycle at random. The threshold is relative
+    // because the cycle's scale (lab column or plant) sets the size of the
+    // noise. The noise is that of the solver, not of the arithmetic: with an
+    // isotherm-based capacity factor in the rate it was up to 4e-11 of the
+    // moles fed (test_css_absent_component.cpp). A component fed at 1 ppm is
+    // a factor of 1000 above the threshold.
+    static constexpr double kNegligibleThroughputFraction = 1e-9;
     static constexpr double kNegligibleThroughputAbsolute = 1e-30;  // mol
     static bool NegligibleThroughput(double component_moles_in, double total_moles_in);
     // The same test for a trace component of a liquid deck, one with a
@@ -295,7 +298,7 @@ namespace adsim {
     // the threshold is the smaller of the rule above and trace_floor, the
     // run-health cycle balance's trace floor (TraceBalanceFloor, kpi_history.h:
     // 1e-6 x_ref times the moles of all components fed). A 1 ng/L solute
-    // (x_ref ~ 4e-17) is far below 1e-12 of the feed, but it is solved to its
+    // (x_ref ~ 4e-17) is far below 1e-9 of the feed, but it is solved to its
     // own scale, so its balance is tested. A trace_floor that is not a
     // positive number gives the two-argument rule.
     static bool NegligibleThroughput(double component_moles_in, double total_moles_in, double trace_floor);
