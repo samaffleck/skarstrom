@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v4.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v5.json",
   "format": "skarstrom-deck",
-  "format_version": 4,
+  "format_version": 5,
   "info": {
     "title": "Yanez 2020 - H2 PSA, 8 bar, 75 s, P/F 0.09",
     "description": "Four-bed PSA on zeolite 5A that purifies hydrogen from ammonia purge gas (H2/N2/CH4/Ar 58/25/15/2) with one equalisation, product purge and product backfill: Yanez et al., Sep. Purif. Technol. 240 (2020) 116334, doi:10.1016/j.seppur.2019.116334; values from M. Yanez, PhD thesis, Universidad de Cantabria (2019).",
@@ -542,7 +542,8 @@
               "buffer_tank": {
                 "source_endpoint": 3,
                 "percentage": "100",
-                "max_pressure": "0"
+                "max_pressure": "0",
+                "heater": false
               },
               "y": {
                 "Hydrogen": "1",
@@ -664,7 +665,8 @@
               "pressure": "8e+05",
               "buffer_tank": {
                 "source_endpoint": 2,
-                "percentage": "100"
+                "percentage": "100",
+                "heater": false
               },
               "y": {
                 "Hydrogen": "1",
@@ -718,7 +720,8 @@
               "pressure": "8e+05",
               "buffer_tank": {
                 "source_endpoint": 2,
-                "percentage": "100"
+                "percentage": "100",
+                "heater": false
               },
               "y": {
                 "Hydrogen": "1",

@@ -32,6 +32,9 @@
 #include "adsim/math/general_functions.h"
 #include "adsim/objects/user_data.h"
 #include "adsim/solver/coupled_solver.h"
+#include "adsim/solver/kpi_history.h"
+#include "adsim/solver/kpi_quadrature.h"
+#include "adsim/solver/kpis.h"
 #include "adsim/solver/log.h"
 #include "../fixtures/run_logs.h"
 
@@ -431,6 +434,121 @@ TEST(BufferTankSolverTest, ValveInletUsesTankTemperatureAndCompositionFromCycle2
           << "Purge valve inlet O2 fraction, " << cyc << ", sample " << k;
     }
     EXPECT_GT(max_flow, 1e-5) << "valve inlet carried no flow, " << cyc;
+  }
+}
+
+namespace {
+
+constexpr double kCp = 30.0;  // [J/mol/K] both components, in the heater tests
+
+// The deck with the purge heated to `T_set` (heater off: the assumption only).
+void BuildHeaterDeck(UserData& data, double T_set, bool heater, bool valve) {
+  BuildBufferTankDeck(data);
+  if (valve) MakePurgeInletAValve(data);
+  data.fluid.gas_heat_capacity_mode_ = GasHeatCapacityMode::CONSTANT;
+  data.fluid.gas_heat_capacity_["Oxygen"] = kCp;
+  data.fluid.gas_heat_capacity_["Nitrogen"] = kCp;
+  data.settings.reltol = 1e-7;
+  auto& inlet = *dynamic_cast<FlowBoundaryCondition&>(*data.cycle.GetStep(kPurgeStep).top_boundary_condition_).streams_[0];
+  inlet.temperature_ = T_set;
+  inlet.buffer_tank_.heater_ = heater;
+}
+
+StepThermalDuty CycleDuty(const CoupledSolver& solver, int cycle) {
+  KPIParams p(solver.GetLog(), solver.GetBoundaryLog());
+  p.cycle_index_ = cycle;
+  return CalculateCycleThermalDuty(p);
+}
+
+}  // namespace
+
+// The heater of a tank inlet: the gas enters at the set temperature in every
+// cycle, and the duty is n Cp (T_set - T_tank), by hand from the moles that
+// entered and the tank's temperature. First law over the heater: the enthalpy
+// of the tank's gas plus the duty is the enthalpy that enters the bed. A set
+// temperature below the tank's gives a cooling duty.
+TEST(BufferTankSolverTest, HeaterBringsTheTankGasToTheSetTemperatureAndReportsItsDuty) {
+  for (const bool valve : {false, true}) {
+    for (const double T_set : {353.0, 273.0}) {
+      SCOPED_TRACE((valve ? "valve, " : "set flow, ") + std::to_string(T_set) + " K");
+      UserData data;
+      BuildHeaterDeck(data, T_set, true, valve);
+      CoupledSolver solver{data};
+      ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0);
+      const BoundaryLog& log = solver.GetBoundaryLog();
+      for (int c = 0; c < kNumCycles; ++c) {
+        SCOPED_TRACE("cycle " + std::to_string(c + 1));
+        const StreamData* purge = log.GetStreamData(c, kPurgeIdx, kPurgeStream);
+        ASSERT_NE(purge, nullptr);
+        for (double T : purge->temperature_boundary_) ASSERT_NEAR(T, T_set, 1e-9);
+        ASSERT_TRUE(purge->integrals_.valid);
+        const EndpointIntegrals& q = purge->integrals_;
+        ASSERT_GT(q.moles_in, 0.0);
+        const StepHeatDuty& duty = solver.GetLog().GetLog(c, kPurgeIdx).heat_duty;
+        const StepThermalDuty kpi = CycleDuty(solver, c);
+        const auto series = log.GetVariableData(c, kPurgeIdx, kPurgeStream, BoundaryVariableType::HEATER_DUTY);
+        ASSERT_EQ(series.variable_timeseries.size(), series.time.size());
+        if (c == 0) {  // the source has not run: no tank temperature, no duty
+          EXPECT_EQ(q.heater_heat_in + q.heater_heat_out, 0.0);
+          EXPECT_EQ(kpi.heating + kpi.cooling, 0.0);
+          continue;
+        }
+        const CycleEndpointSummary tank = ComputeSummary(*log.GetStreamData(c - 1, kFeedIdx, kFeedVentLogKey), c - 1);
+        const double moles = valve ? q.moles_in : kPurgePercent / 100.0 * tank.total_moles;
+        const double by_hand = moles * kCp * (T_set - tank.avg_temperature);
+        ASSERT_GT(std::abs(by_hand), 1e-3);
+        EXPECT_EQ(by_hand > 0.0, T_set > 300.0);
+        const double tol = 1e-5 * std::abs(by_hand);
+        EXPECT_NEAR(q.heater_heat_in, std::max(by_hand, 0.0), tol);
+        EXPECT_NEAR(q.heater_heat_out, std::max(-by_hand, 0.0), tol);
+        // The logged duty and the KPI's: a trapezoid over the logged points,
+        // so a valve's changing flow has its quadrature error.
+        const double tol_log = valve ? 1e-2 * std::abs(by_hand) : tol;
+        EXPECT_NEAR(duty.inlet_heater_heat_in - duty.inlet_heater_heat_out, by_hand, tol_log);
+        EXPECT_NEAR(IntegrateVariableInTime(series.variable_timeseries, series.time), by_hand, tol_log);
+        EXPECT_DOUBLE_EQ(kpi.heating, duty.inlet_heater_heat_in);
+        EXPECT_DOUBLE_EQ(kpi.cooling, duty.inlet_heater_heat_out);
+        EXPECT_DOUBLE_EQ(kpi.inlet_heater_heating, kpi.heating);
+        EXPECT_DOUBLE_EQ(kpi.inlet_heater_cooling, kpi.cooling);
+        // First law over the heater, from the energy balance's own enthalpies.
+        const StepBalance* b = log.GetStepBalance(c, kPurgeIdx);
+        ASSERT_NE(b, nullptr);
+        const double tank_enthalpy = q.moles_in * kCp * (tank.avg_temperature - kEnergyReferenceTemperature);
+        EXPECT_NEAR(tank_enthalpy + q.heater_heat_in - q.heater_heat_out, b->enthalpy_in,
+                    1e-6 * std::abs(b->enthalpy_in));
+        // The balance of the bed takes in what the heater delivers. The limit
+        // is the documented error of a steep temperature front on 10 cells
+        // (docs/energy-balance.md): an ordinary inlet at 353 K has it too.
+        // Without the duty the balance would be open by duty / scale.
+        const CycleEnergyBalance e = ComputeCycleEnergyBalance(solver.GetLog(), log, c, KPIIntegration::QUADRATURE);
+        ASSERT_TRUE(std::isfinite(e.error));
+        EXPECT_LT(std::abs(e.error), 5e-2);
+        EXPECT_GT(std::abs(by_hand) / e.scale, 4.0 * std::abs(e.error));
+      }
+    }
+  }
+}
+
+// Off (the default), the set temperature is the first-cycle assumption only: a
+// deck without a source run before gives the tank's temperature from cycle 2,
+// and there is no duty.
+TEST(BufferTankSolverTest, WithoutTheHeaterTheTankTemperatureAppliesAndThereIsNoDuty) {
+  UserData data;
+  BuildHeaterDeck(data, 353.0, false, false);
+  CoupledSolver solver{data};
+  ASSERT_GE(solver.IntegrateCycle(data.cycle, false), 0);
+  const BoundaryLog& log = solver.GetBoundaryLog();
+  for (int c = 0; c < kNumCycles; ++c) {
+    const StreamData* purge = log.GetStreamData(c, kPurgeIdx, kPurgeStream);
+    ASSERT_NE(purge, nullptr);
+    const double expected =
+        c == 0 ? 353.0 : ComputeSummary(*log.GetStreamData(c - 1, kFeedIdx, kFeedVentLogKey), c - 1).avg_temperature;
+    for (double T : purge->temperature_boundary_) ASSERT_NEAR(T, expected, 1e-9);
+    EXPECT_TRUE(purge->heater_duty_.empty());
+    const auto series = log.GetVariableData(c, kPurgeIdx, kPurgeStream, BoundaryVariableType::HEATER_DUTY);
+    ASSERT_EQ(series.variable_timeseries.size(), series.time.size());
+    for (double w : series.variable_timeseries) EXPECT_EQ(w, 0.0);
+    EXPECT_EQ(CycleDuty(solver, c).heating + CycleDuty(solver, c).cooling, 0.0);
   }
 }
 

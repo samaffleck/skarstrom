@@ -71,6 +71,19 @@ namespace adsim {
     ExpressionParam max_pressure_{0.0};
     bool HasMaxPressure() const { return max_pressure_.Get() > 0.0 || max_pressure_.HasExpression(); }
 
+    // A heater (or cooler) between the tank and the inlet: when on, the gas
+    // reaches the inlet at the consumer's own temperature (temperature_ and
+    // its profile), not at the tank's. It is upstream of the inlet's
+    // compressor, valve or bed end. Off by default: the tank's temperature
+    // applies and the consumer's own is only the first-cycle assumption. The
+    // duty is InletHeaterDuty (solver/kpi_quadrature.h).
+    bool heater_ = false;
+    // The temperature [K] of the gas the heater takes in (the tank's), or 0
+    // when there is no duty to count: no heater, or no tank gas yet in `run`.
+    double HeaterSourceTemperature(const State& run) const {
+      return active_ && heater_ && IsReady(run) ? GetTemperature(run) : 0.0;
+    }
+
     void EvaluateExpressions(const EvalContext& ctx) {
       percentage_.Evaluate(ctx);
       max_pressure_.Evaluate(ctx);
@@ -94,9 +107,10 @@ namespace adsim {
       // The pressure cap: written only when set (read only when present), so
       // a tank without one saves byte for byte as before (no class-version
       // bump; an older engine cannot read a deck that sets one). Binary
-      // archives carry it always.
+      // archives carry it always. The heater is in the deck file format only;
+      // a binary archive (UserData::Clone) carries it.
       if constexpr (!cereal::traits::is_text_archive<Archive>::value)
-        ar(cereal::make_nvp("Max_Pressure", max_pressure_));
+        ar(cereal::make_nvp("Max_Pressure", max_pressure_), cereal::make_nvp("Heater", heater_));
       else if (HasMaxPressure())
         ar(cereal::make_nvp("Max_Pressure", max_pressure_));
     }
@@ -114,7 +128,7 @@ namespace adsim {
       }
       // version < 3: IDs stay 0 and are resolved from the names on load.
       if constexpr (!cereal::traits::is_text_archive<Archive>::value) {
-        ar(cereal::make_nvp("Max_Pressure", max_pressure_));
+        ar(cereal::make_nvp("Max_Pressure", max_pressure_), cereal::make_nvp("Heater", heater_));
       } else {
         const char* next = ar.getNodeName();
         if (next && std::string(next) == "Max_Pressure") ar(cereal::make_nvp("Max_Pressure", max_pressure_));
@@ -148,7 +162,8 @@ namespace adsim {
   // IBoundaryStream kind and PressureBoundaryCondition), shared by the
   // residuals and Log() so the two can never pick different sources:
   //   1. an active buffer tank: its source summary once ready, otherwise the
-  //      user-specified first-cycle assumption;
+  //      user-specified first-cycle assumption. With the tank's heater on, the
+  //      temperature is the user-specified one in every cycle;
   //   2. an interacting-step connection with logged data: the connected
   //      stream's value at `time`;
   //   3. otherwise the user-specified value (also the first-cycle assumption

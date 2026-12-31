@@ -65,13 +65,14 @@ namespace adsim {
 
     // 3 -> 4: version 4 adds optional keys only (cycle.lines, an endpoint's
     // "line", a pressure end's "name"), so the document does not change.
+    // 4 -> 5: the same (the "heater" of a "buffer_tank").
     void NoChange(CEREAL_RAPIDJSON_NAMESPACE::Document&, DeckLoadReport&) {}
 
   }  // namespace
 
   const std::vector<DeckMigration>& DeckMigrations() {
     // chain[i] upgrades format i + 2 to i + 3.
-    static const std::vector<DeckMigration> chain = {KeepWenoOfFormat2, NoChange};
+    static const std::vector<DeckMigration> chain = {KeepWenoOfFormat2, NoChange, NoChange};
     return chain;
   }
 

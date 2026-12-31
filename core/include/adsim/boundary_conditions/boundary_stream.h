@@ -104,6 +104,11 @@ namespace adsim {
 		double pressure = 0.0;           // [Pa] bed-end face pressure
 		double power = 0.0;              // [W]
 		double end_cell_pressure = 0.0;  // [Pa]
+		// The heater of a buffer-tank inlet (BufferTankSource::heater_): the gas
+		// temperature before and after it [K], both 0 when it has no duty (no
+		// heater, no tank gas yet, an outlet, an isothermal run).
+		double heater_inlet_temperature = 0.0;
+		double heater_outlet_temperature = 0.0;
 		std::unordered_map<std::string, double> component_molar_flow{};  // [mol/s]
 		std::unordered_map<std::string, double> mole_fraction{};         // [-]
 	};
@@ -140,6 +145,8 @@ namespace adsim {
 		double energy = 0.0;                      // [J] integral of the pump / compressor power
 		double abs_axial_moles = 0.0;             // [mol] integral of |molar flow|
 		double temperature_weighted_moles = 0.0;  // [K mol] integral of T |molar flow|
+		double heater_heat_in = 0.0;              // [J] heat a buffer-tank inlet's heater gave the gas
+		double heater_heat_out = 0.0;             // [J] heat it took from the gas (>= 0; the set temperature is below the tank's)
 
 		// Net moles entering the bed (negative when gas left).
 		double NetMolesIn() const { return moles_in - moles_out; }
@@ -199,6 +206,10 @@ namespace adsim {
 		std::vector<double> pressure_boundary_{};
 		std::vector<double> end_cell_pressure_{};  // one entry per logged time (see LogEndCellPressure)
 		std::vector<double> electrical_power_{};
+		// Duty of a buffer-tank inlet's heater [W], positive when it heats the
+		// gas: one entry per logged time, logged with the equation log
+		// (EquationLog::LogState). Empty for an endpoint without a heater.
+		std::vector<double> heater_duty_{};
 		std::vector<double> time_series_{};
 		std::unordered_map<std::string, std::vector<double>> component_molar_flow_{};
 		std::unordered_map<std::string, std::vector<double>> mole_fraction_boundary_{};
@@ -333,7 +344,8 @@ namespace adsim {
     // mole_fraction, for every stream kind. A direct-flow BoundaryStream also
     // takes its molar flow from the summary (instead of boundary_flow_); a
     // valve or pump keeps its pressure/power-driven flow, evaluated at the
-    // tank's temperature. Mutually exclusive with connection_.
+    // tank's temperature. With the tank's heater on, the gas is at
+    // temperature_ instead. Mutually exclusive with connection_.
     BufferTankSource buffer_tank_{};
     // The line (named source or sink, boundary_conditions/line.h) that gives
     // this endpoint its outside pressure, temperature and composition; 0 =

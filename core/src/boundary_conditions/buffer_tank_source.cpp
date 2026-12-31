@@ -28,6 +28,7 @@ namespace adsim {
   void BufferTankSource::Deactivate() {
     active_ = false;
     max_pressure_ = 0.0;
+    heater_ = false;
   }
 
   bool BufferTankSource::PerformChecks(std::string& error_msg) const {
@@ -94,11 +95,12 @@ namespace adsim {
                                 double assumed_temperature,
                                 double time) {
     if (buffer_tank.IsActive()) {
-      if (buffer_tank.IsReady(run)) return buffer_tank.GetTemperature(run);
+      // The heater brings the tank's gas to the inlet's own temperature.
+      if (!buffer_tank.heater_ && buffer_tank.IsReady(run)) return buffer_tank.GetTemperature(run);
     } else if (const StreamData* partner = ConnectionData(run, connection)) {
       return partner->GetTemperature(time);
     }
-    return assumed_temperature; // First-cycle assumption / unconnected value
+    return assumed_temperature; // Heated tank gas / first-cycle assumption / unconnected value
   }
 
   double SelectInletMoleFraction(const State& run,

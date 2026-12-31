@@ -54,14 +54,16 @@ namespace adsim {
     TEMPERATURE,
     MOLAR_FLOW_RATE,
     COMPRESSOR_POWER,
-    PRESSURE  // the bed-end face pressure (a pressure boundary's set value)
+    PRESSURE,  // the bed-end face pressure (a pressure boundary's set value)
+    HEATER_DUTY  // the duty of a buffer-tank inlet's heater, positive when it heats the gas (0 without one)
   };
   
   inline constexpr std::string_view kBoundaryVariableTypeList[] = {
     "Temperature", 
     "Molar Flow Rate", 
     "Compressor Power",
-    "Pressure"
+    "Pressure",
+    "Heater Duty"
   };
   
   enum class BoundaryComponentVariableType {
@@ -388,7 +390,7 @@ namespace adsim {
   std::string PerAdsorbentVariableName(const std::string& component, ComponentVariableType type,
                                        const std::string& adsorbent_label);
 
-  // Heat put into the column during one step, as the solver applied it, in two
+  // Heat put into the column during one step, as the solver applied it, in
   // separate parts. All of it is 0 in an isothermal run, where neither the
   // energy sources nor the wall balance act.
   //  * Energy sources (heaters and coolers in the bed): constant powers over
@@ -406,6 +408,9 @@ namespace adsim {
   //    T_bed the gas temperature (LTE) or the eb / (1 - eb) mix of gas and
   //    solid (LTNE), signed and integrated the same way. Its share is also
   //    kept on its own (exchanger_heat_in / exchanger_heat_out).
+  //  * The heaters of the step's buffer-tank inlets (InletHeaterDuty): the heat
+  //    that brings the tank's gas to the inlet's set temperature, integrated the
+  //    same way. It enters the column with the inlet gas.
   struct StepHeatDuty {
     double heating_power = 0.0;    // [W] sum of the positive energy-source powers
     double cooling_power = 0.0;    // [W] magnitude of the negative ones (>= 0)
@@ -413,6 +418,8 @@ namespace adsim {
     double medium_heat_out = 0.0;  // [J] heat the column gave the medium over the step (>= 0)
     double exchanger_heat_in = 0.0;   // [J] the internal exchanger's share of medium_heat_in
     double exchanger_heat_out = 0.0;  // [J] the internal exchanger's share of medium_heat_out
+    double inlet_heater_heat_in = 0.0;   // [J] heat the buffer-tank inlet heaters gave the gas over the step
+    double inlet_heater_heat_out = 0.0;  // [J] heat they took from the gas over the step (>= 0)
   };
 
   // Instantaneous heat flow [W] from the running step's heating medium into the
@@ -623,6 +630,11 @@ namespace adsim {
     // Previous logged point of the current step, for integrating the medium duty.
     double medium_prev_t_ = 0.0;
     MediumHeatFlow medium_prev_flow_{};
+    // The inlet heaters' duties [W] at the previous logged point, and the fluid
+    // whose enthalpies they use (null when no inlet of the cycle has a heater).
+    double heater_prev_in_ = 0.0;
+    double heater_prev_out_ = 0.0;
+    std::shared_ptr<const Fluid> heater_fluid_{};
     // sum_n dV_n S_i,n at the previous logged point of the current step
     // (reaction_generation's trapezoid), per component.
     std::map<std::string, double> reaction_prev_rate_;

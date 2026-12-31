@@ -764,6 +764,12 @@ TEST(DeckFormatV2Reader, FrozenFixturesReadAsExpected) {
     for (const auto& h : lines.cycle.Endpoints())
       if (h.pressure) SetPressureBoundaryName(lines, h.id, "Bed end", err);
     std::ofstream(dir / "lines.json", std::ios::binary) << SaveDeckV2(lines);
+    // Tank inlets, one with a heater (version 5).
+    UserData heater;
+    LoadDeck(heater, ReadText(kExamples / "Yanez2020_H2_PSA_8bar.json"));
+    for (const auto& h : heater.cycle.Endpoints())
+      if (h.stream && h.stream->buffer_tank_.IsActive()) h.stream->buffer_tank_.heater_ = true;
+    std::ofstream(dir / "tank_heater.json", std::ios::binary) << SaveDeckV2(heater);
   }
   size_t fixtures = 0;
   for (int n = kDeckFormatVersion2; n <= kDeckFormatVersion; ++n) {
