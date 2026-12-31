@@ -455,6 +455,10 @@ TEST_F(Ganesan2026Test, EqualisationDirection) {
     ASSERT_TRUE(r[i].ok) << kNames[i] << ": " << r[i].message;
     Print(static_cast<Direction>(i), r[i]);
     ExpectSteady(r[i]);
+    // The two beds of an equalisation end at one pressure. The CSS test does not
+    // see this: it compares the bed at the end of the cycle.
+    EXPECT_NEAR(r[i].d1, r[i].e1, 0.005);
+    EXPECT_NEAR(r[i].d2, r[i].e2, 0.005);
   }
 
   // Regression bounds: the measured errors rounded up (README "Bounds").

@@ -104,8 +104,10 @@ One bed is simulated. A connection takes the gas of a donor step to its receiver
   first-cycle values.
 - **CH₄ steady state.** CH₄ needs many cycles (1/K_m = 7.7 h, 49 cycles). The runs use
   Anderson acceleration and stop at CSS (103 to 131 cycles). The test then examines the
-  moles of the last cycle: CH₄ and CO₂ close to 10⁻³ (measured 7×10⁻⁵). A start from
-  the feed gas at 1 bar gives the same purity to 0.01 points.
+  moles of the last cycle: CH₄ and CO₂ close to 10⁻³ (measured 7×10⁻⁵). It also examines
+  the end pressures of the two beds of each equalisation (equal to 0.005 bar), because the
+  CSS test does not see them (#605). A start from the feed gas at 1 bar gives the same
+  purity to 0.01 points.
 
 ## Isotherm fit
 
