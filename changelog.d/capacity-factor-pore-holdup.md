@@ -10,5 +10,10 @@
   fractions of the Nguyen 2022 breakthrough decks change by at most 0.0003.
 - The Nguyen 2023 and 2024 decks now use the secant capacity factor, as in Nguyen
   2023 (SI Table S2). They had K = 1, which was a transcription error.
+- The per-component balance of the CSS test now skips a component when the cycle
+  supplies less than 1e-9 of the moles fed (before, 1e-12). With an
+  isotherm-based capacity factor, a component that is in the deck but is not fed
+  gets numerical noise of up to 4e-11 of the feed, and its balance error of
+  order 1 went into `balance_error`.
 - With the film term on and the macropore term off, these modes list
   `macropore_void_fraction` as a parameter, and the deck check needs it in (0, 1].

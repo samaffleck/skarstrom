@@ -256,6 +256,12 @@ namespace adsim {
     EXPECT_NEAR(max_error, 0.02e-3 / 8.5e-3, 1e-12);  // N2 decides, as without Water
     EXPECT_LE(max_error, 0.005);
 
+    // The largest inflow of the absent Water in the deck of
+    // test_css_absent_component.cpp: noise of the solver, above the
+    // arithmetic's round-off. The same cycle fed with 1 ppm of it: tested.
+    EXPECT_TRUE(CyclicSteadyState::NegligibleThroughput(1.208e-12, 3.017e-2));
+    EXPECT_FALSE(CyclicSteadyState::NegligibleThroughput(3.017e-8, 3.017e-2));
+
     // The threshold scales with the cycle, so a plant-scale round-off is
     // skipped and a lab-scale fed trace is not.
     EXPECT_TRUE(CyclicSteadyState::NegligibleThroughput(1e-9, 1e4));
