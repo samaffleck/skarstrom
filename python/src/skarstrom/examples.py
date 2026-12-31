@@ -292,8 +292,8 @@ cooling with the medium ramped down to the cooling end temperature (variable T_c
 85 C) before air is let in again. The oxidation peaks at the first air contact after
 cooling. Flow, bed and exchanger are round numbers for the example."""
 
-Illustrative_Diluted_Bed = Example('Illustrative_Diluted_Bed', 'CO2 breakthrough, diluted bed (illustrative)', "ILLUSTRATIVE, not a validated reproduction. The Ward 2022 100 ccm CO2/He breakthrough on activated carbon (same bed, isotherm, kinetics and feed), with the adsorbent diluted by 30 % inert glass beads by mass in a single mixed layer (70/30 carbon/beads). The beads are an adsorbent whose components all have the inert isotherm. Their density (2500 kg/m3), heat capacity (840 J/kg/K) and conductivity (1.0 W/m/K) are nominal soda-lime glass values, not measured. The layer holds less carbon per bed volume than the Ward deck, so the breakthrough comes earlier; each solid's loading is logged separately (sim.series(..., adsorbent=...)).")
-"""CO2 breakthrough, diluted bed (illustrative)
+Illustrative_Diluted_Bed = Example('Illustrative_Diluted_Bed', 'CO2/He breakthrough, diluted bed (illustrative)', "ILLUSTRATIVE, not a validated reproduction. The Ward 2022 100 ccm CO2/He breakthrough on activated carbon (same bed, isotherm, kinetics and feed), with the adsorbent diluted by 30 % inert glass beads by mass in a single mixed layer (70/30 carbon/beads). The beads are an adsorbent whose components all have the inert isotherm. Their density (2500 kg/m3), heat capacity (840 J/kg/K) and conductivity (1.0 W/m/K) are nominal soda-lime glass values, not measured. The layer holds less carbon per bed volume than the Ward deck, so the breakthrough comes earlier; each solid's loading is logged separately (sim.series(..., adsorbent=...)).")
+"""CO2/He breakthrough, diluted bed (illustrative)
 
 ILLUSTRATIVE, not a validated reproduction. The Ward 2022 100 ccm CO2/He breakthrough on
 activated carbon (same bed, isotherm, kinetics and feed), with the adsorbent diluted by
@@ -683,8 +683,8 @@ deck (Experimental Data)."""
 Vysyaraju2024_PSA_exp1 = Example('Vysyaraju2024_PSA_exp1', 'He recovery 5-step PSA (Vysyaraju, 2024)', '')
 """He recovery 5-step PSA (Vysyaraju, 2024)"""
 
-Ward2022_Q100ccm = Example('Ward2022_Q100ccm', 'CO2 breakthrough (Ward, 2022)', "CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is initially saturated with helium and then fed with pure CO2. The adsorbent uses the paper's dual-site Langmuir isotherm and its linear driving force coefficient (Eqs. 6-7). The simulation includes coupled heat and mass transfer effects with wall heat transfer. The measured outlet composition, thermocouple and outlet flow of Fig. 2 are included as experimental data. Every value is the paper's own (nothing is fitted to the data); the ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K). This configuration tests the medium flow rate condition (100 ccm/min) of three flow rates studied.")
-"""CO2 breakthrough (Ward, 2022)
+Ward2022_Q100ccm = Example('Ward2022_Q100ccm', 'CO2/He breakthrough (Ward, 2022)', "CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is initially saturated with helium and then fed with pure CO2. The adsorbent uses the paper's dual-site Langmuir isotherm and its linear driving force coefficient (Eqs. 6-7). The simulation includes coupled heat and mass transfer effects with wall heat transfer. The measured outlet composition, thermocouple and outlet flow of Fig. 2 are included as experimental data. Every value is the paper's own (nothing is fitted to the data); the ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K). This configuration tests the medium flow rate condition (100 ccm/min) of three flow rates studied.")
+"""CO2/He breakthrough (Ward, 2022)
 
 CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a
 lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is
@@ -697,8 +697,8 @@ ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K
 configuration tests the medium flow rate condition (100 ccm/min) of three flow rates
 studied."""
 
-Ward2022_Q200ccm = Example('Ward2022_Q200ccm', 'CO2 breakthrough, 200 ccm (Ward, 2022)', "CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is initially saturated with helium and then fed with pure CO2. The adsorbent uses the paper's dual-site Langmuir isotherm and its linear driving force coefficient (Eqs. 6-7). The simulation includes coupled heat and mass transfer effects with wall heat transfer. The measured outlet composition, thermocouple and outlet flow of Fig. 2 are included as experimental data. Every value is the paper's own (nothing is fitted to the data); the ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K). This configuration tests the high flow rate condition (200 ccm/min) of three flow rates studied.")
-"""CO2 breakthrough, 200 ccm (Ward, 2022)
+Ward2022_Q200ccm = Example('Ward2022_Q200ccm', 'CO2/He breakthrough, 200 ccm (Ward, 2022)', "CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is initially saturated with helium and then fed with pure CO2. The adsorbent uses the paper's dual-site Langmuir isotherm and its linear driving force coefficient (Eqs. 6-7). The simulation includes coupled heat and mass transfer effects with wall heat transfer. The measured outlet composition, thermocouple and outlet flow of Fig. 2 are included as experimental data. Every value is the paper's own (nothing is fitted to the data); the ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K). This configuration tests the high flow rate condition (200 ccm/min) of three flow rates studied.")
+"""CO2/He breakthrough, 200 ccm (Ward, 2022)
 
 CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a
 lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is
@@ -711,8 +711,8 @@ ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K
 configuration tests the high flow rate condition (200 ccm/min) of three flow rates
 studied."""
 
-Ward2022_Q50ccm = Example('Ward2022_Q50ccm', 'CO2 breakthrough, 50 ccm (Ward, 2022)', "CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is initially saturated with helium and then fed with pure CO2. The adsorbent uses the paper's dual-site Langmuir isotherm and its linear driving force coefficient (Eqs. 6-7). The simulation includes coupled heat and mass transfer effects with wall heat transfer. The measured outlet composition, thermocouple and outlet flow of Fig. 2 are included as experimental data. Every value is the paper's own (nothing is fitted to the data); the ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K). This configuration tests the low flow rate condition (50 ccm/min) of three flow rates studied.")
-"""CO2 breakthrough, 50 ccm (Ward, 2022)
+Ward2022_Q50ccm = Example('Ward2022_Q50ccm', 'CO2/He breakthrough, 50 ccm (Ward, 2022)', "CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is initially saturated with helium and then fed with pure CO2. The adsorbent uses the paper's dual-site Langmuir isotherm and its linear driving force coefficient (Eqs. 6-7). The simulation includes coupled heat and mass transfer effects with wall heat transfer. The measured outlet composition, thermocouple and outlet flow of Fig. 2 are included as experimental data. Every value is the paper's own (nothing is fitted to the data); the ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K). This configuration tests the low flow rate condition (50 ccm/min) of three flow rates studied.")
+"""CO2/He breakthrough, 50 ccm (Ward, 2022)
 
 CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a
 lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is
