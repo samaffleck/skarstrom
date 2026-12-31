@@ -182,11 +182,21 @@ namespace adsim::test {
                              after.substr(at, 160) + "\ntest: " + before.substr(at, 160));
   }
 
+  // Gives `deck` the title of the deck file `file`. The title that users see (the
+  // example menus, skarstrom.examples) is in the file only, so a test that saves
+  // an example deck does not change it. Nothing happens if there is no file.
+  inline void KeepTitleOfFile(UserData& deck, const std::filesystem::path& file) {
+    if (!std::filesystem::exists(file)) return;
+    UserData old;
+    LoadFromJson(old, file.string());
+    if (!old.info.title.empty()) deck.info.title = old.info.title;
+  }
+
   // Saves an example deck (examples/decks/) atomically: a concurrent reader
   // never sees a partly written file, and failures throw. The deck is saved in
   // the form that a load gives (a deck built in code lacks what a load adds,
   // such as the per-component KPI entries and the mode of each heat of
-  // adsorption) and with the named sources and sinks of the file. The result is
+  // adsorption) and with the title and the named sources and sinks of the file. The result is
   // the same on every run.
   inline void SaveDeckAtomically(const UserData& data, const std::filesystem::path& file_name) {
     UserData deck;
@@ -197,6 +207,7 @@ namespace adsim::test {
         source.heat_of_adsorption_mode_.try_emplace(c, HeatOfAdsorptionMode::Constant);
     }
     KeepLinesOfFile(deck, file_name);
+    KeepTitleOfFile(deck, file_name);
     const std::string text = SaveDeck(deck);
     WriteFileAtomically(file_name, [&text](std::ostream& out) { out << text; });
   }

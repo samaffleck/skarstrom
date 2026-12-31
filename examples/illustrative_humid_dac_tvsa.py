@@ -70,7 +70,7 @@ def build(case: str = "TVSA") -> sk.Simulation:
     if case == "Holdup":
         return _with_holdup(build("TVSA"))
     sim = sk.Simulation.new(
-        title="Illustrative humid DAC TVSA - APDES-NFC, crossing water saturation",
+        title="Humid DAC TVSA, APDES-NFC (illustrative)",
         description="ILLUSTRATIVE, not a validated reproduction. Five-step temperature-vacuum swing cycle for direct "
                     "air capture on the library adsorbent APDES-NFC (GAB water, humid Toth CO2): humid air "
                     "(400 ppm CO2, 49 % RH at 20 C) adsorption, evacuation to 0.2 bar, heating with a 95 C medium "
@@ -154,7 +154,7 @@ def build(case: str = "TVSA") -> sk.Simulation:
 
 def _with_wall_film(sim: sk.Simulation) -> sk.Simulation:
     """The TVSA cycle with water condensing on the inner wall (a static liquid film)."""
-    sim.info.title = "Illustrative humid DAC TVSA with a wall film - APDES-NFC, condensation on the wall"
+    sim.info.title = "Humid DAC TVSA with wall condensation, APDES-NFC (illustrative)"
     sim.info.description = (
         "ILLUSTRATIVE, not a validated reproduction. The Illustrative_Humid_DAC_TVSA cycle (humid air adsorption "
         "on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with 20 C water, feed "
@@ -171,7 +171,7 @@ def _with_wall_film(sim: sk.Simulation) -> sk.Simulation:
 def _with_holdup(sim: sk.Simulation) -> sk.Simulation:
     """The TVSA cycle with water condensing on the solid (an immobile liquid hold-up; the wall film is off) and a
     chilled-water (8 C) adsorption step, so that the bed condenses near the feed end."""
-    sim.info.title = "Illustrative humid DAC TVSA with a liquid hold-up - APDES-NFC, condensation on the solid"
+    sim.info.title = "Humid DAC TVSA with liquid hold-up, APDES-NFC (illustrative)"
     sim.info.description = (
         "ILLUSTRATIVE, not a validated reproduction, and the hold-up model is not validated against measured "
         "in-bed condensation. The Illustrative_Humid_DAC_TVSA cycle (humid air adsorption on APDES-NFC, "

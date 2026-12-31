@@ -6,7 +6,7 @@ This tutorial runs the bundled deck `Perez2019_D1` and explains its setup and it
 
 **Goal.** Do these tasks:
 
-1. Run a five-step vacuum swing adsorption (VPSA) cycle that captures CO₂ from a 15 % CO₂ / 85 % N₂ flue gas on zeolite 13X.
+1. Run a four-step vacuum swing adsorption (VPSA) cycle with light-product pressurisation that captures CO₂ from a 15 % CO₂ / 85 % N₂ flue gas on zeolite 13X.
 2. Examine how a step connection makes the **light-product pressurisation** (LPP).
 3. Run the cycle to **cyclic steady state** (CSS).
 4. Compare the purity and the recovery with the experiment.
@@ -53,7 +53,7 @@ The particle void fraction of the adsorbent is 0. The model of the paper holds g
 
 **Initial Conditions.** Pure N₂ at 98.6 kPa and 298 K. The loadings are in equilibrium with this gas (the solver calculates them from the initial gas). The experiments started from a column saturated with N₂. Thus you can compare the purity of the first cycles with Fig. 7a of the paper. A start with the feed gas (15 % CO₂) reaches the same cyclic steady state in fewer cycles (87 instead of 197 for this deck). To try it, set `initial.y[CarbonDioxide]` to 0.15 and `initial.y[Nitrogen]` to 0.85.
 
-**Cycle.** Five steps, 360 s per cycle (`skarstrom params Perez2019_D1.json` lists the step times, flows and pressures with their parameter paths):
+**Cycle.** Five steps (the feed step is in two parts), 360 s per cycle (`skarstrom params Perez2019_D1.json` lists the step times, flows and pressures with their parameter paths):
 
 | Step | Time | Bottom (feed end) | Top (light end) |
 |------|------|-------------------|-----------------|

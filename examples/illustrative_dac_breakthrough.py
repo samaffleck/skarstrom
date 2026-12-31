@@ -37,7 +37,7 @@ FEED_CO2 = 400e-6          # mole fraction
 def build(case: str = "DAC") -> sk.Simulation:
     """The illustrative DAC breakthrough, ready to run (there is one case, "DAC")."""
     sim = sk.Simulation.new(
-        title="Illustrative DAC breakthrough - 400 ppm CO2 on Lewatit VP OC 1065",
+        title="DAC breakthrough, Lewatit VP OC 1065 (illustrative)",
         description="ILLUSTRATIVE, not a validated reproduction. Isothermal breakthrough of 400 ppm CO2 in N2 on the "
                     "library adsorbent Lewatit VP OC 1065, with the dual-rate LDF (fast and slow site) and the "
                     "series-resistance coefficient (film, macropore and micropore resistances with the capacity "

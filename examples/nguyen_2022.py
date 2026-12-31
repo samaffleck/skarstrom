@@ -78,8 +78,9 @@ def build(case: str) -> sk.Simulation:
     fig_label = "Fig. 4" if k["fig"] == "Fig4" else "Fig. 5"
     T = (k["temperature"] + 273.15) * u.K
     P = k["pressure"] * 1e5 * u.Pa
+    composition = "pure CO2" if k["percent"] == 100 else f"{k['percent']} % CO2"
     sim = sk.Simulation.new(
-        title=f"Nguyen 2022 - {fig_label}, {k['what']}",
+        title=f"CO2/{'He' if k['fig'] == 'Fig4' else 'N2'} breakthrough, CALF-20, {composition} (Nguyen, 2022)",
         description=f"CO2 breakthrough on CALF-20 (Nguyen et al. 2022, {fig_label}): {k['what']} fed at {k['flow']} "
                     "cm3/min into a column full of helium. The measured outlet composition and the thermocouple 1.82 cm "
                     "from the outlet, re-digitised from the paper's figure, are bound to the deck (Experimental Data).",

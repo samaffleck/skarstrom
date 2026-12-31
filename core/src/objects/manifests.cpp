@@ -1009,6 +1009,8 @@ namespace adsim {
       if (!on_disk.count(file)) throw std::runtime_error("example deck manifest: " + file + " is not in " + decks_dir);
       const std::string family = MemberString(d, "family");
       if (family.empty()) throw std::runtime_error("example deck manifest: " + file + " has no \"family\"");
+      const std::string application = MemberString(d, "application");
+      if (application.empty()) throw std::runtime_error("example deck manifest: " + file + " has no \"application\"");
 
       // Title and description from the deck itself.
       Document deck;
@@ -1038,6 +1040,7 @@ namespace adsim {
       Set(v, "family", family, a);
       const std::string family_key = MemberString(d, "family_key");
       Set(v, "family_key", family_key.empty() ? family : family_key, a);
+      Set(v, "application", application, a);
       const auto hidden = d.FindMember("hidden");
       Set(v, "hidden", hidden != d.MemberEnd() && hidden->value.IsBool() && hidden->value.GetBool(), a);
       Set(v, "summary", MemberString(d, "summary"), a);

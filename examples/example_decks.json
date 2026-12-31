@@ -1,9 +1,10 @@
 {
-  "description": "The example decks in examples/decks/: the family each belongs to (`family`, the label front ends group by; `family_key`, the AuthorYear key the CLI and the example scripts use), whether front ends hide it from their example lists, and a one-line summary. Titles and descriptions are read from the decks. Every deck must be listed (ExampleDeckManifest checks).",
+  "description": "The example decks in examples/decks/: the family each belongs to (`family`, the source; `family_key`, the AuthorYear key the CLI and the example scripts use), its application (`application`, the label front ends group by), whether front ends hide it from their example lists, and a one-line summary. Titles and descriptions are read from the decks. Every deck must be listed (ExampleDeckManifest checks).",
   "version": 1,
   "decks": [
     {
       "file": "Arora2021_LiLSX_PSA.json",
+      "application": "Oxygen from air",
       "family": "Arora (2021)",
       "family_key": "Arora2021",
       "hidden": false,
@@ -11,6 +12,7 @@
     },
     {
       "file": "Arora2021_LiLSX_PVSA.json",
+      "application": "Oxygen from air",
       "family": "Arora (2021)",
       "family_key": "Arora2021",
       "hidden": false,
@@ -18,6 +20,7 @@
     },
     {
       "file": "Casas2012_Fig4_50_50_15bar_25C.json",
+      "application": "Breakthrough",
       "family": "Casas (2012)",
       "family_key": "Casas2012",
       "hidden": false,
@@ -25,6 +28,7 @@
     },
     {
       "file": "Casas2012_Fig6_25_75_15bar_25C.json",
+      "application": "Breakthrough",
       "family": "Casas (2012)",
       "family_key": "Casas2012",
       "hidden": false,
@@ -32,6 +36,7 @@
     },
     {
       "file": "Casas2012_Fig6_75_25_15bar_25C.json",
+      "application": "Breakthrough",
       "family": "Casas (2012)",
       "family_key": "Casas2012",
       "hidden": false,
@@ -39,6 +44,7 @@
     },
     {
       "file": "Dolat2025_DFM_Cycle.json",
+      "application": "Reactions",
       "family": "Dolat (2025)",
       "family_key": "Dolat2025",
       "hidden": false,
@@ -46,6 +52,7 @@
     },
     {
       "file": "Fernandez2015_LightOff.json",
+      "application": "Reactions",
       "family": "Fernandez (2015)",
       "family_key": "Fernandez2015",
       "hidden": false,
@@ -53,6 +60,7 @@
     },
     {
       "file": "Fernandez2015_RFR_Dry.json",
+      "application": "Reactions",
       "family": "Fernandez (2015)",
       "family_key": "Fernandez2015",
       "hidden": false,
@@ -60,6 +68,7 @@
     },
     {
       "file": "Ferre2026_NaYF.json",
+      "application": "Biogas upgrading",
       "family": "Ferre (2026)",
       "family_key": "Ferre2026",
       "hidden": false,
@@ -67,6 +76,7 @@
     },
     {
       "file": "Ferreira2015_O2_VPSA_run31.json",
+      "application": "Oxygen from air",
       "family": "Ferreira (2015)",
       "family_key": "Ferreira2015",
       "hidden": false,
@@ -74,6 +84,7 @@
     },
     {
       "file": "FiveStepProductPurge.json",
+      "application": "CO2 capture",
       "family": "Other",
       "family_key": "FiveStepProductPurge",
       "hidden": true,
@@ -81,6 +92,7 @@
     },
     {
       "file": "Haghpanah2013_Fig5Benchmark.json",
+      "application": "CO2 capture",
       "family": "Haghpanah (2013)",
       "family_key": "Haghpanah2013",
       "hidden": false,
@@ -88,6 +100,7 @@
     },
     {
       "file": "Haghpanah2013_PL002.json",
+      "application": "CO2 capture",
       "family": "Haghpanah (2013)",
       "family_key": "Haghpanah2013",
       "hidden": false,
@@ -95,6 +108,7 @@
     },
     {
       "file": "Haghpanah2013_PL003.json",
+      "application": "CO2 capture",
       "family": "Haghpanah (2013)",
       "family_key": "Haghpanah2013",
       "hidden": false,
@@ -102,6 +116,7 @@
     },
     {
       "file": "Haghpanah2013_PL005.json",
+      "application": "CO2 capture",
       "family": "Haghpanah (2013)",
       "family_key": "Haghpanah2013",
       "hidden": false,
@@ -109,6 +124,7 @@
     },
     {
       "file": "Haghpanah2013_PL007.json",
+      "application": "CO2 capture",
       "family": "Haghpanah (2013)",
       "family_key": "Haghpanah2013",
       "hidden": false,
@@ -116,6 +132,7 @@
     },
     {
       "file": "Haghpanah2013_PL010.json",
+      "application": "CO2 capture",
       "family": "Haghpanah (2013)",
       "family_key": "Haghpanah2013",
       "hidden": false,
@@ -123,6 +140,7 @@
     },
     {
       "file": "Haghpanah2013_Sec61.json",
+      "application": "CO2 capture",
       "family": "Haghpanah (2013)",
       "family_key": "Haghpanah2013",
       "hidden": false,
@@ -130,6 +148,7 @@
     },
     {
       "file": "Henrotin2024_13X_Breakthrough.json",
+      "application": "Breakthrough",
       "family": "Henrotin (2024)",
       "family_key": "Henrotin2024",
       "hidden": false,
@@ -137,6 +156,7 @@
     },
     {
       "file": "Henrotin2024_13X_Exp23.json",
+      "application": "CO2 capture",
       "family": "Henrotin (2024)",
       "family_key": "Henrotin2024",
       "hidden": false,
@@ -144,6 +164,7 @@
     },
     {
       "file": "Henrotin2024_MIL160_Breakthrough.json",
+      "application": "Breakthrough",
       "family": "Henrotin (2024)",
       "family_key": "Henrotin2024",
       "hidden": false,
@@ -151,6 +172,7 @@
     },
     {
       "file": "Henrotin2024_MIL160_Exp27.json",
+      "application": "CO2 capture",
       "family": "Henrotin (2024)",
       "family_key": "Henrotin2024",
       "hidden": false,
@@ -158,6 +180,7 @@
     },
     {
       "file": "Illustrative_DAC_Breakthrough.json",
+      "application": "Direct air capture",
       "family": "Illustrative",
       "family_key": "Illustrative",
       "hidden": false,
@@ -165,6 +188,7 @@
     },
     {
       "file": "Illustrative_DAC_TVSA_Degradation.json",
+      "application": "Direct air capture",
       "family": "Illustrative",
       "family_key": "Illustrative",
       "hidden": false,
@@ -172,6 +196,7 @@
     },
     {
       "file": "Illustrative_Diluted_Bed.json",
+      "application": "Breakthrough",
       "family": "Illustrative",
       "family_key": "Illustrative",
       "hidden": false,
@@ -179,6 +204,7 @@
     },
     {
       "file": "Illustrative_Humid_DAC_Breakthrough.json",
+      "application": "Direct air capture",
       "family": "Illustrative",
       "family_key": "Illustrative",
       "hidden": false,
@@ -186,6 +212,7 @@
     },
     {
       "file": "Illustrative_Humid_DAC_TVSA.json",
+      "application": "Direct air capture",
       "family": "Illustrative",
       "family_key": "Illustrative",
       "hidden": false,
@@ -193,6 +220,7 @@
     },
     {
       "file": "Illustrative_Humid_DAC_TVSA_Wall_Film.json",
+      "application": "Direct air capture",
       "family": "Illustrative",
       "family_key": "Illustrative",
       "hidden": false,
@@ -200,6 +228,7 @@
     },
     {
       "file": "Illustrative_Humid_DAC_TVSA_Holdup.json",
+      "application": "Direct air capture",
       "family": "Illustrative",
       "family_key": "Illustrative",
       "hidden": false,
@@ -207,6 +236,7 @@
     },
     {
       "file": "Illustrative_TSA_13X.json",
+      "application": "CO2 capture",
       "family": "Illustrative",
       "family_key": "Illustrative",
       "hidden": true,
@@ -214,6 +244,7 @@
     },
     {
       "file": "Nguyen2022_Fig4.json",
+      "application": "Breakthrough",
       "family": "Nguyen (2022)",
       "family_key": "Nguyen2022",
       "hidden": false,
@@ -221,6 +252,7 @@
     },
     {
       "file": "Nguyen2022_Fig5.json",
+      "application": "Breakthrough",
       "family": "Nguyen (2022)",
       "family_key": "Nguyen2022",
       "hidden": false,
@@ -228,6 +260,7 @@
     },
     {
       "file": "Nguyen2022_Fig4_100pct.json",
+      "application": "Breakthrough",
       "family": "Nguyen (2022)",
       "family_key": "Nguyen2022",
       "hidden": false,
@@ -235,6 +268,7 @@
     },
     {
       "file": "Nguyen2022_Fig4_50pct.json",
+      "application": "Breakthrough",
       "family": "Nguyen (2022)",
       "family_key": "Nguyen2022",
       "hidden": false,
@@ -242,6 +276,7 @@
     },
     {
       "file": "Nguyen2022_Fig5_30pct.json",
+      "application": "Breakthrough",
       "family": "Nguyen (2022)",
       "family_key": "Nguyen2022",
       "hidden": false,
@@ -249,6 +284,7 @@
     },
     {
       "file": "Nguyen2022_Fig5_5pct.json",
+      "application": "Breakthrough",
       "family": "Nguyen (2022)",
       "family_key": "Nguyen2022",
       "hidden": false,
@@ -256,6 +292,7 @@
     },
     {
       "file": "Nguyen2023_Exp_I.json",
+      "application": "CO2 capture",
       "family": "Nguyen (2023)",
       "family_key": "Nguyen2023",
       "hidden": false,
@@ -263,6 +300,7 @@
     },
     {
       "file": "Nguyen2023_Exp_II.json",
+      "application": "CO2 capture",
       "family": "Nguyen (2023)",
       "family_key": "Nguyen2023",
       "hidden": false,
@@ -270,6 +308,7 @@
     },
     {
       "file": "Nguyen2023_Exp_III.json",
+      "application": "CO2 capture",
       "family": "Nguyen (2023)",
       "family_key": "Nguyen2023",
       "hidden": false,
@@ -277,6 +316,7 @@
     },
     {
       "file": "Nguyen2023_Exp_IV.json",
+      "application": "CO2 capture",
       "family": "Nguyen (2023)",
       "family_key": "Nguyen2023",
       "hidden": false,
@@ -284,6 +324,7 @@
     },
     {
       "file": "Nguyen2023_Exp_IX.json",
+      "application": "CO2 capture",
       "family": "Nguyen (2023)",
       "family_key": "Nguyen2023",
       "hidden": false,
@@ -291,6 +332,7 @@
     },
     {
       "file": "Nguyen2023_Exp_V.json",
+      "application": "CO2 capture",
       "family": "Nguyen (2023)",
       "family_key": "Nguyen2023",
       "hidden": false,
@@ -298,6 +340,7 @@
     },
     {
       "file": "Nguyen2023_Exp_VI.json",
+      "application": "CO2 capture",
       "family": "Nguyen (2023)",
       "family_key": "Nguyen2023",
       "hidden": false,
@@ -305,6 +348,7 @@
     },
     {
       "file": "Nguyen2023_Exp_VII.json",
+      "application": "CO2 capture",
       "family": "Nguyen (2023)",
       "family_key": "Nguyen2023",
       "hidden": false,
@@ -312,6 +356,7 @@
     },
     {
       "file": "Nguyen2023_Exp_VIII.json",
+      "application": "CO2 capture",
       "family": "Nguyen (2023)",
       "family_key": "Nguyen2023",
       "hidden": false,
@@ -319,6 +364,7 @@
     },
     {
       "file": "Nguyen2023_Exp_X.json",
+      "application": "CO2 capture",
       "family": "Nguyen (2023)",
       "family_key": "Nguyen2023",
       "hidden": false,
@@ -326,6 +372,7 @@
     },
     {
       "file": "Nguyen2024_A0.json",
+      "application": "CO2 capture",
       "family": "Nguyen (2025)",
       "family_key": "Nguyen2024",
       "hidden": false,
@@ -333,6 +380,7 @@
     },
     {
       "file": "Nguyen2024_B0.json",
+      "application": "CO2 capture",
       "family": "Nguyen (2025)",
       "family_key": "Nguyen2024",
       "hidden": false,
@@ -340,6 +388,7 @@
     },
     {
       "file": "Perez2019_A.json",
+      "application": "CO2 capture",
       "family": "Perez (2019)",
       "family_key": "Perez2019",
       "hidden": false,
@@ -347,6 +396,7 @@
     },
     {
       "file": "Perez2019_B.json",
+      "application": "CO2 capture",
       "family": "Perez (2019)",
       "family_key": "Perez2019",
       "hidden": false,
@@ -354,6 +404,7 @@
     },
     {
       "file": "Perez2019_C1.json",
+      "application": "CO2 capture",
       "family": "Perez (2019)",
       "family_key": "Perez2019",
       "hidden": false,
@@ -361,6 +412,7 @@
     },
     {
       "file": "Perez2019_CaseStudy_Base.json",
+      "application": "CO2 capture",
       "family": "Perez (2019)",
       "family_key": "Perez2019",
       "hidden": false,
@@ -368,6 +420,7 @@
     },
     {
       "file": "Perez2019_CaseStudy_Base_LPP.json",
+      "application": "CO2 capture",
       "family": "Perez (2019)",
       "family_key": "Perez2019",
       "hidden": false,
@@ -375,13 +428,15 @@
     },
     {
       "file": "Perez2019_D1.json",
+      "application": "CO2 capture",
       "family": "Perez (2019)",
       "family_key": "Perez2019",
       "hidden": false,
-      "summary": "Five-step CO2/N2 VSA on 13X, configuration D1"
+      "summary": "Four-step CO2/N2 VSA with light product pressurisation on 13X, configuration D1"
     },
     {
       "file": "Perez2019_E.json",
+      "application": "CO2 capture",
       "family": "Perez (2019)",
       "family_key": "Perez2019",
       "hidden": false,
@@ -389,6 +444,7 @@
     },
     {
       "file": "Perez2019_F.json",
+      "application": "CO2 capture",
       "family": "Perez (2019)",
       "family_key": "Perez2019",
       "hidden": false,
@@ -396,6 +452,7 @@
     },
     {
       "file": "Schell2013_20bar_40s.json",
+      "application": "Hydrogen purification",
       "family": "Schell (2013)",
       "family_key": "Schell2013",
       "hidden": false,
@@ -403,6 +460,7 @@
     },
     {
       "file": "Streb2021_A1.json",
+      "application": "Breakthrough",
       "family": "Streb (2021)",
       "family_key": "Streb2021",
       "hidden": false,
@@ -410,6 +468,7 @@
     },
     {
       "file": "Streb2021_A2.json",
+      "application": "Breakthrough",
       "family": "Streb (2021)",
       "family_key": "Streb2021",
       "hidden": false,
@@ -417,6 +476,7 @@
     },
     {
       "file": "Streb2021_A3.json",
+      "application": "Breakthrough",
       "family": "Streb (2021)",
       "family_key": "Streb2021",
       "hidden": false,
@@ -424,6 +484,7 @@
     },
     {
       "file": "Streb2021_A4.json",
+      "application": "Breakthrough",
       "family": "Streb (2021)",
       "family_key": "Streb2021",
       "hidden": false,
@@ -431,6 +492,7 @@
     },
     {
       "file": "Streb2021_A5.json",
+      "application": "Breakthrough",
       "family": "Streb (2021)",
       "family_key": "Streb2021",
       "hidden": false,
@@ -438,6 +500,7 @@
     },
     {
       "file": "Streb2021_A6.json",
+      "application": "Breakthrough",
       "family": "Streb (2021)",
       "family_key": "Streb2021",
       "hidden": false,
@@ -445,6 +508,7 @@
     },
     {
       "file": "Streb2021_A7.json",
+      "application": "Breakthrough",
       "family": "Streb (2021)",
       "family_key": "Streb2021",
       "hidden": false,
@@ -452,6 +516,7 @@
     },
     {
       "file": "Streb2021_B1.json",
+      "application": "Breakthrough",
       "family": "Streb (2021)",
       "family_key": "Streb2021",
       "hidden": false,
@@ -459,6 +524,7 @@
     },
     {
       "file": "Streb2021_B2.json",
+      "application": "Breakthrough",
       "family": "Streb (2021)",
       "family_key": "Streb2021",
       "hidden": false,
@@ -466,6 +532,7 @@
     },
     {
       "file": "Vysyaraju2024_PSA_exp1.json",
+      "application": "Helium recovery",
       "family": "Vysyaraju (2024)",
       "family_key": "Vysyaraju2024",
       "hidden": false,
@@ -473,6 +540,7 @@
     },
     {
       "file": "Ward2022_Q100ccm.json",
+      "application": "Breakthrough",
       "family": "Ward (2022)",
       "family_key": "Ward2022",
       "hidden": false,
@@ -480,6 +548,7 @@
     },
     {
       "file": "Ward2022_Q200ccm.json",
+      "application": "Breakthrough",
       "family": "Ward (2022)",
       "family_key": "Ward2022",
       "hidden": false,
@@ -487,6 +556,7 @@
     },
     {
       "file": "Ward2022_Q50ccm.json",
+      "application": "Breakthrough",
       "family": "Ward (2022)",
       "family_key": "Ward2022",
       "hidden": false,
@@ -494,6 +564,7 @@
     },
     {
       "file": "Ward2024.json",
+      "application": "CO2 capture",
       "family": "Ward (2024)",
       "family_key": "Ward2024",
       "hidden": false,
@@ -501,6 +572,7 @@
     },
     {
       "file": "WardPini2022_13X_PL003.json",
+      "application": "CO2 capture",
       "family": "Ward & Pini (2022)",
       "family_key": "WardPini2022",
       "hidden": false,
@@ -508,6 +580,7 @@
     },
     {
       "file": "WardPini2022_ZIF36FRL_PL007.json",
+      "application": "CO2 capture",
       "family": "Ward & Pini (2022)",
       "family_key": "WardPini2022",
       "hidden": false,
@@ -515,6 +588,7 @@
     },
     {
       "file": "Yanez2020_H2_PSA_8bar.json",
+      "application": "Hydrogen purification",
       "family": "Yáñez (2020)",
       "family_key": "Yanez2020",
       "hidden": false,

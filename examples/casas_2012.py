@@ -31,9 +31,9 @@ from skarstrom import ureg as u  # pint units: 3.2 * u.cm, 40.98 * u.kJ / u.mol
 
 # Feed CO2 mole fraction (the rest is H2) and the reference case name of each experiment.
 EXPERIMENTS = {
-    "Fig4_50_50": dict(y_co2=0.5, ref="Fig4_Reference_50_50_15bar_25C", figure="Fig. 4 (reference, 50/50, 15 bar, 25 C)"),
-    "Fig6_25_75": dict(y_co2=0.25, ref="Fig6_25_75_15bar_25C", figure="Fig. 6 (25/75, 15 bar, 25 C)"),
-    "Fig6_75_25": dict(y_co2=0.75, ref="Fig6_75_25_15bar_25C", figure="Fig. 6 (75/25, 15 bar, 25 C)"),
+    "Fig4_50_50": dict(y_co2=0.5, ref="Fig4_Reference_50_50_15bar_25C"),
+    "Fig6_25_75": dict(y_co2=0.25, ref="Fig6_25_75_15bar_25C"),
+    "Fig6_75_25": dict(y_co2=0.75, ref="Fig6_75_25_15bar_25C"),
 }
 PRESSURE = 15 * u.bar          # total pressure, held at the outlet
 TEMPERATURE = 298.15 * u.K     # feed, initial and ambient temperature (25 C)
@@ -76,7 +76,7 @@ def build(case: str) -> sk.Simulation:
     exp = EXPERIMENTS[case]
     y_co2 = exp["y_co2"]
     sim = sk.Simulation.new(
-        title=f"Casas 2012 - {exp['figure']}",
+        title=f"CO2/H2 breakthrough, activated carbon, {round(100 * y_co2)}/{round(100 * (1 - y_co2))} feed (Casas, 2012)",
         description=f"Binary CO2/H2 breakthrough on AP3-60 activated carbon (Casas et al. 2012): a "
                     f"{round(100 * y_co2)}/{round(100 * (1 - y_co2))} CO2/H2 feed at 15 bar and 25 C into a "
                     "column filled with helium.",

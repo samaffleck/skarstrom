@@ -55,6 +55,12 @@ EXPERIMENTS = {
     "B2": dict(pressure=10, temperature=298.0, flow=10, flow_factor=0.889, time=3350.0, ternary=True),
 }
 
+# What tells the experiments apart in the deck titles.
+TITLE_CONDITIONS = {
+    "A1": "1 bar", "A2": "10 bar, 10 cm3/s", "A3": "10 bar, 20 cm3/s", "A4": "10 bar, 40 cm3/s", "A5": "25 bar",
+    "A6": "10 bar, 45 C", "A7": "10 bar, 65 C", "B1": "1 bar", "B2": "10 bar",
+}
+
 # Densities of the 13X beads and the packed bed (Table 1) give both voidages.
 SKELETAL_DENSITY = 2359.0       # [kg/m3]
 PARTICLE_DENSITY = 1085.0       # [kg/m3]
@@ -78,7 +84,8 @@ def build(case: str) -> sk.Simulation:
     T = exp["temperature"] * u.K
     P = exp["pressure"] * u.bar
     feed_name = "ternary H2/CO2/CH4 75:20:5" if ternary else "binary CO2/CH4 50:50"
-    sim = sk.Simulation.new(title=f"Streb 2021 - Experiment {case}",
+    sim = sk.Simulation.new(title=f"{'H2/CO2/CH4' if ternary else 'CO2/CH4'} breakthrough, 13X, exp. {case}, "
+                                  f"{TITLE_CONDITIONS[case]} (Streb, 2021)",
                             description=f"Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment {case}, {feed_name}) "
                                         "into a column full of helium.",
                             author="Skarstrom examples")

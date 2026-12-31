@@ -272,6 +272,11 @@ def solver_settings(sim: sk.Simulation) -> None:
     sim.energy_balance.energy_balance_mode = "non_isothermal"
 
 
+def short_label(adsorbent: dict) -> str:
+    """The adsorbent as the deck titles write it ("13X", "MIL-160(Al)")."""
+    return adsorbent["label"].removeprefix("Zeolite ")
+
+
 def new(title: str, description: str) -> sk.Simulation:
     sim = sk.Simulation.new(title=title, description=description, author="Henrotin et al. (2024)")
     sim.add_component("CarbonDioxide")
@@ -295,7 +300,7 @@ def build_breakthrough(case: str) -> sk.Simulation:
     a, bed = ADSORBENTS[b["adsorbent"]], BED[b["adsorbent"]]
     feed = {"CarbonDioxide": b["y_co2"], "Nitrogen": 1.0 - b["y_co2"]}
     percent = 100.0 * b["y_co2"]
-    sim = new(f"Henrotin 2024 - breakthrough on {a['label']}",
+    sim = new(f"CO2/N2 breakthrough, {short_label(a)}, {percent:.0f} % CO2 (Henrotin, 2024)",
               f"Breakthrough of 1 Nm3/h of {percent:g}/{100.0 - percent:g} CO2/N2 through one column of the UMONS VPSA "
               "pilot (30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 "
               "at the run pressure. " + isotherm_note(b["adsorbent"]))
@@ -344,7 +349,7 @@ def pilot_vacuum_pump(name: str, T) -> sk.PumpStream:
 def build_cycle(case: str) -> sk.Simulation:
     e = EXPERIMENTS[case]
     a = ADSORBENTS[e["adsorbent"]]
-    sim = new(f"Henrotin 2024 - {a['label']}, experiment {case.split('Exp')[1]}",
+    sim = new(f"CO2 capture 6-step dual-reflux PVSA, {short_label(a)}, exp. {case.split('Exp')[1]} (Henrotin, 2024)",
               "3-bed 6-step dual-reflux VPSA of the UMONS pilot, Henrotin et al. (2024), Fig. 2: adsorption, "
               "heavy reflux (HR), co-current evacuation, counter-current evacuation (the CO2 product), light "
               "reflux (LR), light product pressurisation (LPP). 1 Nm3/h of 15/85 CO2/N2 at 2 bar, evacuation to "

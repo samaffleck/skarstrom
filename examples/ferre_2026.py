@@ -66,7 +66,7 @@ def build(case: str = "NaY_F") -> sk.Simulation:
     if case != "NaY_F":
         raise KeyError(f"no case {case!r}; the only case is 'NaY_F'")
     op = OPERATING_POINT
-    sim = sk.Simulation.new(title="Ferre 2026 - NaY(F)", description="", author="Ferre et al. (2026)")
+    sim = sk.Simulation.new(title="Biogas upgrading 4-step PVSA, NaY (Ferre, 2026)", description="", author="Ferre et al. (2026)")
 
     # ---- fluid ----------------------------------------------------------------------------
     sim.add_component("CarbonDioxide")

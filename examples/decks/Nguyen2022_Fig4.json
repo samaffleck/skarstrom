@@ -3,7 +3,7 @@
   "format": "skarstrom-deck",
   "format_version": 5,
   "info": {
-    "title": "Nguyen 2022 - Fig. 4, 70 % CO2 in He",
+    "title": "CO2/He breakthrough, CALF-20, 70 % CO2 (Nguyen, 2022)",
     "description": "CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 4): 70 % CO2 in He fed at 50 cm3/min into a column full of helium. The measured outlet composition and the thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to the deck (Experimental Data).",
     "author": "Sam Affleck"
   },

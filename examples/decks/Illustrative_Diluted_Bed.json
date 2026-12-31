@@ -3,7 +3,7 @@
   "format": "skarstrom-deck",
   "format_version": 5,
   "info": {
-    "title": "Illustrative diluted bed - CO2 breakthrough on activated carbon mixed with glass beads",
+    "title": "CO2 breakthrough, activated carbon diluted with glass beads (illustrative)",
     "description": "ILLUSTRATIVE, not a validated reproduction. The Ward 2022 100 ccm CO2/He breakthrough on activated carbon (same bed, isotherm, kinetics and feed), with the adsorbent diluted by 30 % inert glass beads by mass in a single mixed layer (70/30 carbon/beads). The beads are an adsorbent whose components all have the inert isotherm. Their density (2500 kg/m3), heat capacity (840 J/kg/K) and conductivity (1.0 W/m/K) are nominal soda-lime glass values, not measured. The layer holds less carbon per bed volume than the Ward deck, so the breakthrough comes earlier; each solid's loading is logged separately (sim.series(..., adsorbent=...)).",
     "author": "Skarstrom examples"
   },

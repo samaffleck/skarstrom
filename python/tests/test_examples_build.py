@@ -2,8 +2,8 @@
 
 An example module (examples/<family>.py) that defines ``build(case)`` and
 ``DECKS`` (case -> deck name in examples/decks/) is checked case by case: the
-simulation it builds, without loading any deck, must have the deck's structure
-and values (title and description aside). The script gives each stream its own
+simulation it builds, without loading any deck, must have the deck's title,
+structure and values (the description aside). The script gives each stream its own
 values; the deck gives them through its named sources and sinks, so the test
 compares the deck without those. So the examples are complete,
 explicit descriptions of the validated decks, and they cannot drift from them.
@@ -41,6 +41,7 @@ def test_example_builds_its_deck(family, case, deck):
     module = importlib.import_module(family)
     built = module.build(case)
     shipped = without_lines(skarstrom.examples.get(deck))
+    assert built.info.title == skarstrom.examples.get(deck).title
     differences = diff(normalise(built.to_json(), ignore_info=True), normalise(shipped.to_json(), ignore_info=True),
                        rel=0)
     assert differences == [], f"{family}.build({case!r}) differs from {deck}: {differences[:8]}"

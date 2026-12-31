@@ -3,7 +3,7 @@
   "format": "skarstrom-deck",
   "format_version": 5,
   "info": {
-    "title": "Ward & Pini 2022 - ZIF-36-FRL, p_L = 0.07 bar",
+    "title": "CO2 capture 4-step PVSA, ZIF-36-FRL, minimum cost (Ward & Pini, 2022)",
     "description": "Four-step CO2/N2 PVSA with feed pressurisation on ZIF-36-FRL: the cost-optimal design of Ward & Pini (2022), SI Table S3, at an evacuation pressure of 0.07 bar (p_H 5.52 bar, p_I 1 bar, v_F 1.17 m/s, L 2.39 m).",
     "author": "Skarstrom validation"
   },

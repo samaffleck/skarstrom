@@ -101,7 +101,7 @@ def build(case: str) -> sk.Simulation:
     """The breakthrough experiment at one feed flow ("50", "100" or "200" ccm), ready to run."""
     cfg = FLOW_RATES[case]
     sim = sk.Simulation.new(
-        title=f"Ward 2022 - {case} ccm Flow Rate",
+        title=f"CO2 breakthrough, activated carbon, {case} ccm (Ward, 2022)",
         description=f"CO2 breakthrough on activated carbon (Ward & Pini 2022), {SPEED[case]} flow rate "
                     f"({case} ccm): pure CO2 fed into a bed initially full of helium.",
         author="Skarstrom examples",

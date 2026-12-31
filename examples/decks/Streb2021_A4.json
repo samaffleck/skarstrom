@@ -3,7 +3,7 @@
   "format": "skarstrom-deck",
   "format_version": 5,
   "info": {
-    "title": "Streb 2021 - Experiment A4",
+    "title": "CO2/CH4 breakthrough, 13X, exp. A4, 10 bar, 40 cm3/s (Streb, 2021)",
     "description": "Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment A4: 25 C, 10 bar, 40 cm3/s, binary CO2/CH4 50:50) into a column full of helium, with the decks' calibration on A3 and this experiment's flow factor (README, \"Calibration on A3\"). The digitised outlet mole fractions and the five centre-line thermocouples are bound to the deck (Experimental Data).",
     "author": "Sam Affleck"
   },

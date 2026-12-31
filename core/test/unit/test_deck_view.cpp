@@ -822,13 +822,14 @@ TEST(Manifests, ExampleDeckManifestListsEveryDeck) {
   EXPECT_EQ(doc.Size(), ExampleDecks().size());
   for (const auto& d : doc.GetArray()) {
     EXPECT_FALSE(std::string(d["family"].GetString()).empty());
+    EXPECT_FALSE(std::string(d["application"].GetString()).empty());
     EXPECT_FALSE(std::string(d["title"].GetString()).empty());
     EXPECT_FALSE(std::string(d["summary"].GetString()).empty()) << d["file"].GetString();
     EXPECT_TRUE(d["hidden"].IsBool());
     // The title and description come from the deck, in each file version.
     const std::string file = d["file"].GetString();
     if (file == "Schell2013_20bar_40s.json") {  // version 4
-      EXPECT_EQ(std::string(d["title"].GetString()), "Schell 2013 - H2 PSA, 20 bar, 40 s adsorption");
+      EXPECT_EQ(std::string(d["title"].GetString()), "H2 purification PSA, activated carbon, 20 bar (Schell, 2013)");
       EXPECT_NE(std::string(d["description"].GetString()).find("AP3-60"), std::string::npos);
     }
   }

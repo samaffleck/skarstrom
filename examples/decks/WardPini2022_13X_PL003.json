@@ -3,7 +3,7 @@
   "format": "skarstrom-deck",
   "format_version": 5,
   "info": {
-    "title": "Ward & Pini 2022 - zeolite 13X, p_L = 0.03 bar",
+    "title": "CO2 capture 4-step PVSA, 13X, minimum cost (Ward & Pini, 2022)",
     "description": "Four-step CO2/N2 PVSA with feed pressurisation on zeolite 13X: the cost-optimal design of Ward & Pini (2022), SI Table S2, at an evacuation pressure of 0.03 bar (p_H 4.72 bar, p_I 0.781 bar, v_F 1.7 m/s, L 3.56 m).",
     "author": "Skarstrom validation"
   },
