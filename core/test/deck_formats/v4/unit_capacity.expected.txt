@@ -114,6 +114,7 @@ endpoint[4].y[Argon]	0.01	0.01
 endpoint[4].molar_flow	7.43582879747777e-05	7.43582879747777e-05
 endpoint[4].buffer_tank.percentage	100	100
 endpoint[4].buffer_tank.max_pressure	0	0
+endpoint[4].buffer_tank.heater	false	0
 step[3].medium.enabled	false	0
 step[3].medium.temperature	293	293
 step[3].medium.heat_transfer_coefficient	100	100
@@ -156,6 +157,7 @@ endpoint[6].y[Argon]	0.01	0.01
 endpoint[6].molar_flow	0.0092	0.0091999999999999998
 endpoint[6].buffer_tank.percentage	100	100
 endpoint[6].buffer_tank.max_pressure	0	0
+endpoint[6].buffer_tank.heater	false	0
 step[5].medium.enabled	false	0
 step[5].medium.temperature	293	293
 step[5].medium.heat_transfer_coefficient	100	100
