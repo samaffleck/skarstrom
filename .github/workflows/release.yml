@@ -174,10 +174,15 @@ jobs:
           - { name: macOS x86_64, runner: macos-15-intel, archs: x86_64 }
           - { name: Windows x64, runner: windows-2022, archs: AMD64 }
     steps:
-      - name: Enable long paths (Windows)
+      # autocrlf off: the files are those of the sdist, byte for byte (the
+      # tests compare example decks). It also applies to a release commit
+      # without the .gitattributes line for the decks.
+      - name: Long paths, and no line-ending conversion (Windows)
         if: runner.os == 'Windows'
         shell: bash
-        run: git config --global core.longpaths true
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.version.outputs.sha }}
