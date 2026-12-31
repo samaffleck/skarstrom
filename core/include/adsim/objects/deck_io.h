@@ -44,9 +44,11 @@ namespace adsim {
 // a pressure boundary; a version 3 file is a version 4 file without them.
 // Version 5 adds the heater of a buffer-tank inlet (buffer_tank.heater); a
 // version 4 file is a version 5 file with every heater off.
-// Version 6 adds the bed shape "tapered"; the layout of every other deck is
-// that of version 5.
-inline constexpr int kDeckFormatVersion = 6;
+// Version 6 has no capacity-factor modes "none" (K = 1) and "fixed": a version 5
+// file with one of them loads with "slope" and a report warning.
+// Version 7 adds the bed shape "tapered"; the layout of every other deck is
+// that of version 6.
+inline constexpr int kDeckFormatVersion = 7;
 
 // What a load read and what it changed.
 struct DeckLoadReport {
@@ -57,6 +59,9 @@ struct DeckLoadReport {
   // component, a value the load added or removed (ApplyDeckFixUps). Empty when
   // the deck is exactly what the file says.
   std::vector<std::string> notes;
+  // Changes that change the results of the deck, one sentence each. LoadDeck
+  // keeps them in UserData::load_warnings_, and each run logs them at its start.
+  std::vector<std::string> warnings;
 };
 
 // A deck file that cannot be read. `Pointer()` is the JSON pointer (RFC 6901)
@@ -126,8 +131,8 @@ inline std::string SaveDeckV2(UserData& data) { return SaveDeck(data); }
 // JSON Schema (draft 4) of the document that SaveDeck writes. Its kind unions come from
 // the engine's kind descriptors and its keys from the parameter registry, so
 // a new kind or parameter is in the schema without an edit. The repository
-// keeps a copy in docs/schema/deck-v6.json (deck-v2.json to deck-v5.json
-// are the frozen schemas of versions 2 to 5).
+// keeps a copy in docs/schema/deck-v7.json (deck-v2.json to deck-v6.json are the
+// frozen schemas of versions 2 to 6).
 std::string DeckFileSchema();
 
 }  // namespace adsim

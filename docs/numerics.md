@@ -77,7 +77,7 @@ $$
 - The momentum balance of a face does not change. It uses the superficial velocity at that face.
 - The closures (the Reynolds number and the dispersion models) use the velocity of the cell, $a_{e,n} u_{n+1/2}$.
 - The bed shapes `cylinder`, `square` and `rectangle` have a constant area. Then all ratios are 1. The engine compiles each residual two times (`WithCellAreas`, `adsim/objects/domain.h`), and the version for a constant area does not contain the ratios.
-- The bed shape [`tapered`](deck-file-format.md#tapered-bed-shape-version-6) (*New in 0.30.*) has an area that varies along the bed. It always uses the ratios, also when its two diameters are equal.
+- The bed shape [`tapered`](deck-file-format.md#tapered-bed-shape-version-7) (*New in 0.30.*) has an area that varies along the bed. It always uses the ratios, also when its two diameters are equal.
 - Any other area function is available only as a C++ hook for the verification tests (`Bed::area_profile_`). A deck, the parameter registry and Python cannot set it.
 - A bed with a structured layer does not accept an area that varies along the bed.
 

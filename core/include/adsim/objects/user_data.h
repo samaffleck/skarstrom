@@ -194,7 +194,7 @@ namespace adsim {
     // double), so the copy saves to the same bytes. The connections and
     // buffer-tank sources of the copy point into the copy (Cycle's load
     // rebuilds them). The members that are not serialised but are options of
-    // the deck are copied too: model_options_, load_generation_ and the
+    // the deck are copied too: model_options_, load_generation_, load_warnings_ and the
     // solver settings (IDASettings, whose run switches are not saved).
     // Run-time caches (layer cells, the fluid's molar masses, histories) are
     // not: a run builds them on its copy.
@@ -229,6 +229,10 @@ namespace adsim {
     
     // Incremented on every load/deserialisation to invalidate cached references
     size_t load_generation_ = 0;
+
+    // What the load of an older file changed in the results of this deck
+    // (DeckLoadReport::warnings). Not saved; a run logs them at its start.
+    std::vector<std::string> load_warnings_;
 
     // Verification and test switches of this model (not serialised, not
     // reachable from a deck, Python or the web). See

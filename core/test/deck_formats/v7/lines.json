@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v6.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v7.json",
   "format": "skarstrom-deck",
-  "format_version": 6,
+  "format_version": 7,
   "info": {
     "title": "Config A",
     "description": "Config A - Perez et al. (2019) basic four-step VSA cycle, CO2/N2 on 13X.",
@@ -171,9 +171,8 @@
     "ambient_temperature": "298",
     "thermal_equilibrium_mode": "lte",
     "shape": {
-      "kind": "tapered",
-      "bottom_diameter": "0.04",
-      "top_diameter": "2.5 [cm]"
+      "kind": "cylinder",
+      "diameter": "0.032"
     },
     "particle_heat_transfer": {
       "kind": "constant",
@@ -254,6 +253,52 @@
   "cycle": {
     "number_of_cycles": 250,
     "step_time_mode": "time",
+    "lines": [
+      {
+        "id": 1,
+        "name": "Feed",
+        "kind": "source",
+        "pressure": "95300",
+        "temperature": "298",
+        "y": {
+          "CarbonDioxide": "0.15",
+          "Nitrogen": "0.85"
+        }
+      },
+      {
+        "id": 2,
+        "name": "Vent",
+        "kind": "sink",
+        "pressure": "95300",
+        "temperature": "293",
+        "y": {
+          "CarbonDioxide": "0",
+          "Nitrogen": "1"
+        }
+      },
+      {
+        "id": 3,
+        "name": "Blowdown",
+        "kind": "sink",
+        "pressure": "1e+05",
+        "temperature": "293",
+        "y": {
+          "CarbonDioxide": "0",
+          "Nitrogen": "1"
+        }
+      },
+      {
+        "id": 4,
+        "name": "CO2 product",
+        "kind": "sink",
+        "pressure": "1e+05",
+        "temperature": "293",
+        "y": {
+          "CarbonDioxide": "0",
+          "Nitrogen": "1"
+        }
+      }
+    ],
     "steps": [
       {
         "id": 1,
@@ -268,14 +313,10 @@
               "kind": "flow",
               "id": 1,
               "name": "Feed inlet",
-              "temperature": "298",
+              "line": 1,
               "flow": {
                 "kind": "velocity",
                 "velocity": "0.08486999999999999"
-              },
-              "y": {
-                "CarbonDioxide": "0.15",
-                "Nitrogen": "0.85"
               }
             }
           ]
@@ -284,12 +325,9 @@
           "kind": "pressure",
           "direction": "outlet",
           "id": 2,
-          "pressure": "95300",
-          "temperature": "293",
-          "y": {
-            "CarbonDioxide": "0",
-            "Nitrogen": "1"
-          }
+          "name": "Bed end",
+          "line": 2,
+          "pressure": "95300"
         },
         "medium": {
           "enabled": false,
@@ -318,16 +356,13 @@
           "kind": "pressure",
           "direction": "outlet",
           "id": 3,
-          "temperature": "293",
+          "name": "Bed end",
+          "line": 3,
           "pressure": {
             "kind": "exponential",
             "end": "6000",
             "use_step_time": true,
             "factor": "100"
-          },
-          "y": {
-            "CarbonDioxide": "0",
-            "Nitrogen": "1"
           }
         },
         "medium": {
@@ -354,17 +389,14 @@
           "kind": "pressure",
           "direction": "outlet",
           "id": 4,
-          "temperature": "293",
+          "name": "Bed end",
+          "line": 4,
           "pressure": {
             "kind": "double_exponential",
             "end": "3200",
             "rate_1": "0.019",
             "rate_2": "0.101",
             "weight": "0.5"
-          },
-          "y": {
-            "CarbonDioxide": "0",
-            "Nitrogen": "1"
           }
         },
         "top": {
@@ -394,15 +426,12 @@
           "kind": "pressure",
           "direction": "inlet",
           "id": 5,
-          "temperature": "298",
+          "name": "Bed end",
+          "line": 1,
           "pressure": {
             "kind": "linear",
             "end": "95300",
             "use_step_time": true
-          },
-          "y": {
-            "CarbonDioxide": "0.15",
-            "Nitrogen": "0.85"
           }
         },
         "top": {

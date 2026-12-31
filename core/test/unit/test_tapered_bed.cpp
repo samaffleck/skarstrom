@@ -170,19 +170,19 @@ TEST(TaperedBed, RegistryAndDeckFileRoundTrip) {
   EXPECT_TRUE(std::holds_alternative<TaperedBed>(data.Clone().bed.shape_));
 }
 
-// Version 6 only adds a shape: a version 5 file gives the same deck, no note.
-TEST(TaperedBed, AVersion5FileLoadsWithoutAChange) {
+// Version 7 only adds a shape: a version 6 file gives the same deck, no note.
+TEST(TaperedBed, AVersion6FileLoadsWithoutAChange) {
   UserData data = TwoLayerDeck(6, 8);
   const std::string now = SavedOnceLoaded(data);
   std::string old = now;
   const std::string key = "\"format_version\": ";
   const size_t at = old.find(key + std::to_string(kDeckFormatVersion));
   ASSERT_NE(at, std::string::npos);
-  old.replace(at, key.size() + 1, key + "5");
+  old.replace(at, key.size() + 1, key + "6");
   UserData back;
   DeckLoadReport report;
   LoadDeck(back, old, &report);
-  EXPECT_EQ(report.source_format_version, 5);
+  EXPECT_EQ(report.source_format_version, 6);
   EXPECT_TRUE(report.notes.empty());
   EXPECT_EQ(SaveDeck(back), now);
 }

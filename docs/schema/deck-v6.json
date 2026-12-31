@@ -362,8 +362,7 @@
           "enum": [
             "cylinder",
             "square",
-            "rectangle",
-            "tapered"
+            "rectangle"
           ]
         }
       },
@@ -419,28 +418,6 @@
             "length": {
               "$ref": "#/definitions/Value",
               "description": "length [m]"
-            }
-          },
-          "required": [
-            "kind"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "enum": [
-                "tapered"
-              ]
-            },
-            "bottom_diameter": {
-              "$ref": "#/definitions/Value",
-              "description": "bottom diameter [m]"
-            },
-            "top_diameter": {
-              "$ref": "#/definitions/Value",
-              "description": "top diameter [m]"
             }
           },
           "required": [
@@ -4219,10 +4196,6 @@
               "$ref": "#/definitions/Value",
               "description": "micropore diffusion activation energy [J/mol]"
             },
-            "capacity_factor": {
-              "$ref": "#/definitions/Value",
-              "description": "fixed capacity factor (the fixed mode sets 0 to 1)"
-            },
             "concentration_floor": {
               "$ref": "#/definitions/Value",
               "description": "capacity-factor concentration floor [mol/m3]"
@@ -4279,10 +4252,6 @@
               "$ref": "#/definitions/Value",
               "description": "slow site: micropore diffusion activation energy [J/mol]"
             },
-            "slow_capacity_factor": {
-              "$ref": "#/definitions/Value",
-              "description": "slow site: fixed capacity factor (the fixed mode sets 0 to 1)"
-            },
             "slow_concentration_floor": {
               "$ref": "#/definitions/Value",
               "description": "slow site: capacity-factor concentration floor [mol/m3]"
@@ -4323,10 +4292,8 @@
             },
             "capacity_factor_mode": {
               "enum": [
-                "none",
                 "slope",
-                "secant",
-                "fixed"
+                "secant"
               ],
               "description": "capacity factor mode"
             },
@@ -4342,10 +4309,8 @@
             },
             "slow_capacity_factor_mode": {
               "enum": [
-                "none",
                 "slope",
-                "secant",
-                "fixed"
+                "secant"
               ],
               "description": "slow-site capacity factor mode"
             }

@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v6.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v7.json",
   "format": "skarstrom-deck",
-  "format_version": 6,
+  "format_version": 7,
   "info": {
     "title": "Streb 2021 - Experiment A2",
     "description": "Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment A2: 25 C, 10 bar, 10 cm3/s, binary CO2/CH4 50:50) into a column full of helium, with the decks' calibration on A3 and this experiment's flow factor (README, \"Calibration on A3\"). The digitised outlet mole fractions and the five centre-line thermocouples are bound to the deck (Experimental Data).",

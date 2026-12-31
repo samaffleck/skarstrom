@@ -253,6 +253,52 @@
   "cycle": {
     "number_of_cycles": 260,
     "step_time_mode": "time",
+    "lines": [
+      {
+        "id": 1,
+        "name": "Feed",
+        "kind": "source",
+        "pressure": "98600",
+        "temperature": "298",
+        "y": {
+          "CarbonDioxide": "0.15",
+          "Nitrogen": "0.85"
+        }
+      },
+      {
+        "id": 2,
+        "name": "Vent",
+        "kind": "sink",
+        "pressure": "98600",
+        "temperature": "293",
+        "y": {
+          "CarbonDioxide": "0",
+          "Nitrogen": "1"
+        }
+      },
+      {
+        "id": 3,
+        "name": "Blowdown",
+        "kind": "sink",
+        "pressure": "1e+05",
+        "temperature": "293",
+        "y": {
+          "CarbonDioxide": "0",
+          "Nitrogen": "1"
+        }
+      },
+      {
+        "id": 4,
+        "name": "CO2 product",
+        "kind": "sink",
+        "pressure": "1e+05",
+        "temperature": "293",
+        "y": {
+          "CarbonDioxide": "0",
+          "Nitrogen": "1"
+        }
+      }
+    ],
     "steps": [
       {
         "id": 1,
@@ -267,14 +313,10 @@
               "kind": "flow",
               "id": 1,
               "name": "Feed 1 inlet",
-              "temperature": "298",
+              "line": 1,
               "flow": {
                 "kind": "velocity",
                 "velocity": "0.032799999999999996"
-              },
-              "y": {
-                "CarbonDioxide": "0.15",
-                "Nitrogen": "0.85"
               }
             }
           ]
@@ -287,12 +329,7 @@
               "kind": "valve",
               "id": 2,
               "name": "Feed 1 ambient Stream",
-              "temperature": "293",
-              "pressure": "98600",
-              "y": {
-                "CarbonDioxide": "0",
-                "Nitrogen": "1"
-              },
+              "line": 2,
               "valve": {
                 "cv": "10",
                 "xt": "0.53",
@@ -350,14 +387,10 @@
               "kind": "flow",
               "id": 4,
               "name": "Feed 2 inlet",
-              "temperature": "298",
+              "line": 1,
               "flow": {
                 "kind": "velocity",
                 "velocity": "0.032799999999999996"
-              },
-              "y": {
-                "CarbonDioxide": "0.15",
-                "Nitrogen": "0.85"
               }
             }
           ]
@@ -370,12 +403,7 @@
               "kind": "valve",
               "id": 5,
               "name": "Feed 2 ambient Stream",
-              "temperature": "293",
-              "pressure": "98600",
-              "y": {
-                "CarbonDioxide": "0",
-                "Nitrogen": "1"
-              },
+              "line": 2,
               "valve": {
                 "cv": "10",
                 "xt": "0.53",
@@ -414,16 +442,12 @@
           "kind": "pressure",
           "direction": "outlet",
           "id": 6,
-          "temperature": "293",
+          "line": 3,
           "pressure": {
             "kind": "exponential",
             "end": "7200",
             "use_step_time": true,
             "factor": "100"
-          },
-          "y": {
-            "CarbonDioxide": "0",
-            "Nitrogen": "1"
           }
         },
         "medium": {
@@ -450,17 +474,13 @@
           "kind": "pressure",
           "direction": "outlet",
           "id": 7,
-          "temperature": "293",
+          "line": 4,
           "pressure": {
             "kind": "double_exponential",
             "end": "3000",
             "rate_1": "0.019",
             "rate_2": "0.101",
             "weight": "0.5"
-          },
-          "y": {
-            "CarbonDioxide": "0",
-            "Nitrogen": "1"
           }
         },
         "top": {

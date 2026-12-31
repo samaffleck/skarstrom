@@ -1359,7 +1359,7 @@ bool SetCapacityFactorMode(UserData& data, AdsorbentID adsorbent, const std::str
                            CapacityFactorMode mode, std::string& err) {
   MassTransferCoefficientSeriesResistance* g = ResistanceSite(data, adsorbent, component, site, err);
   if (!g) return false;
-  if (static_cast<int>(mode) < 0 || mode > CapacityFactorMode::FIXED)
+  if (static_cast<int>(mode) < 0 || mode > CapacityFactorMode::SECANT)
     return BadKind(err, "capacity-factor mode", static_cast<int>(mode));
   g->SetCapacityMode(mode);
   return true;

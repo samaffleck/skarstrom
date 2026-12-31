@@ -110,6 +110,7 @@ adsorbent[1].kinetics[CarbonDioxide].resistances.micropore	false	0
 adsorbent[1].kinetics[CarbonDioxide].resistances.lumped	false	0
 adsorbent[1].kinetics[CarbonDioxide].pore_flux_closure	0	0
 adsorbent[1].kinetics[CarbonDioxide].capacity_factor_mode	0	0
+adsorbent[1].kinetics[CarbonDioxide].concentration_floor	0.001	0.001
 adsorbent[1].kinetics[Helium].resistances.film	false	0
 adsorbent[1].kinetics[Helium].resistances.macropore	false	0
 adsorbent[1].kinetics[Helium].resistances.micropore	false	0

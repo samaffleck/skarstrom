@@ -468,7 +468,7 @@ bool SetMassTransferResistance(UserData& data, AdsorbentID adsorbent, const std:
                                MassTransferSite site, const std::string& tag, bool on, std::string& err);
 
 // The capacity-factor mode of a component's coefficient model (fast or slow
-// site); the fixed mode with capacity_factor <= 0 sets it to 1.
+// site).
 bool SetCapacityFactorMode(UserData& data, AdsorbentID adsorbent, const std::string& component, MassTransferSite site,
                            CapacityFactorMode mode, std::string& err);
 

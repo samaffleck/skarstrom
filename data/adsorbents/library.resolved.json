@@ -477,6 +477,12 @@
               "label": "capacity factor mode",
               "unit": "-",
               "value": 0.0
+            },
+            {
+              "name": "concentration_floor",
+              "label": "capacity-factor concentration floor",
+              "unit": "mol/m3",
+              "value": 0.001
             }
           ]
         },
@@ -520,6 +526,12 @@
               "label": "capacity factor mode",
               "unit": "-",
               "value": 0.0
+            },
+            {
+              "name": "concentration_floor",
+              "label": "capacity-factor concentration floor",
+              "unit": "mol/m3",
+              "value": 0.001
             }
           ]
         }
@@ -7859,6 +7871,12 @@
               "label": "capacity factor mode",
               "unit": "-",
               "value": 0.0
+            },
+            {
+              "name": "concentration_floor",
+              "label": "capacity-factor concentration floor",
+              "unit": "mol/m3",
+              "value": 0.001
             }
           ]
         }
@@ -9443,6 +9461,12 @@
               "label": "capacity factor mode",
               "unit": "-",
               "value": 0.0
+            },
+            {
+              "name": "concentration_floor",
+              "label": "capacity-factor concentration floor",
+              "unit": "mol/m3",
+              "value": 0.001
             }
           ]
         },
@@ -9486,6 +9510,12 @@
               "label": "capacity factor mode",
               "unit": "-",
               "value": 0.0
+            },
+            {
+              "name": "concentration_floor",
+              "label": "capacity-factor concentration floor",
+              "unit": "mol/m3",
+              "value": 0.001
             }
           ]
         }
@@ -9820,6 +9850,12 @@
               "label": "capacity factor mode",
               "unit": "-",
               "value": 0.0
+            },
+            {
+              "name": "concentration_floor",
+              "label": "capacity-factor concentration floor",
+              "unit": "mol/m3",
+              "value": 0.001
             }
           ]
         },
@@ -9863,6 +9899,12 @@
               "label": "capacity factor mode",
               "unit": "-",
               "value": 0.0
+            },
+            {
+              "name": "concentration_floor",
+              "label": "capacity-factor concentration floor",
+              "unit": "mol/m3",
+              "value": 0.001
             }
           ]
         }

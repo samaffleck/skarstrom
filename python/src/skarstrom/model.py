@@ -2280,8 +2280,9 @@ class Kinetics(_Node):
     activation_energy = Real()
     """Activation energy E_a of the lumped coefficient, k_L = k exp(-E_a / R T); 0 keeps k [J/mol]."""
     capacity_factor_mode = Choice()
-    """How the capacity factor K of the film and macropore terms is taken: "none" (K = 1), "slope"
-    (eps_p + rho_p dq*/dc), "secant" (eps_p + rho_p q*/c) or "fixed" (``capacity_factor``)."""
+    """How the capacity factor K of the film and macropore terms is taken: "slope" (eps_p +
+    rho_p dq*/dc, the default) or "secant" (eps_p + rho_p q*/c). *Changed in 0.30:* "none" (K = 1) and
+    "fixed" (``capacity_factor``) were removed."""
     tortuosity = Real()
     """Particle tortuosity of the macropore term [-]."""
     macropore_void_fraction = Real()
@@ -2315,8 +2316,6 @@ class Kinetics(_Node):
     """Micropore diffusivity pre-exponential D_c0 of the micropore term [m2/s]."""
     micropore_activation_energy = Real()
     """Activation energy E_a of the micropore diffusivity D_c = D_c0 exp(-E_a / R T) [J/mol]."""
-    capacity_factor = Real()
-    """Capacity factor K of the "fixed" capacity-factor mode [-]."""
     split = Real()
     """Fast-site fraction phi of the equilibrium loading in the ``dual_rate_ldf`` model [-]; 1 is the plain LDF."""
     slow_k = Real()
@@ -2353,8 +2352,6 @@ class Kinetics(_Node):
     """Slow-site value of ``micropore_diffusivity`` in the ``dual_rate_ldf`` model: micropore diffusivity D_c0 [m2/s]."""
     slow_micropore_activation_energy = Real()
     """Slow-site value of ``micropore_activation_energy`` in the ``dual_rate_ldf`` model: micropore activation energy E_a [J/mol]."""
-    slow_capacity_factor = Real()
-    """Slow-site value of ``capacity_factor`` in the ``dual_rate_ldf`` model: fixed capacity factor K [-]."""
 
 
 class Reaction(Group):
@@ -2716,8 +2713,8 @@ class Adsorbent(_Node):
         ``resistances`` switches on exactly the terms named (``"film"``, ``"macropore"``,
         ``"molecular"``, ``"knudsen"``, ``"surface"``, ``"micropore"``, ``"lumped"``) and the others off; the
         macropore term keeps molecular diffusion on (for Knudsen diffusion alone, switch
-        ``"molecular"`` off after with ``set_rate_resistance``); ``capacity_factor_mode`` is ``"none"``,
-        ``"slope"``, ``"secant"`` or ``"fixed"``. Both apply to the two sites of a dual-rate model. Then
+        ``"molecular"`` off after with ``set_rate_resistance``); ``capacity_factor_mode`` is ``"slope"``
+        (the default, *new in 0.30*) or ``"secant"``. Both apply to the two sites of a dual-rate model. Then
         ``values`` set the parameters of the enabled terms (a parameter of a switched-off term raises
         AttributeError); ``pore_flux_closure`` (``"dilute"`` or ``"stagnant"``, *new in 0.25*) is set
         before the others, so ``stagnant_fraction_floor`` can follow in the same call."""

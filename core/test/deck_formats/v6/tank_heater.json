@@ -322,6 +322,60 @@
   "cycle": {
     "number_of_cycles": 400,
     "step_time_mode": "time",
+    "lines": [
+      {
+        "id": 1,
+        "name": "Feed",
+        "kind": "source",
+        "pressure": "8e+05",
+        "temperature": "298.15",
+        "y": {
+          "Hydrogen": "0.58",
+          "Nitrogen": "0.25",
+          "Methane": "0.15",
+          "Argon": "0.02"
+        }
+      },
+      {
+        "id": 2,
+        "name": "H2 product",
+        "kind": "sink",
+        "pressure": "8e+05",
+        "temperature": "293",
+        "y": {
+          "Hydrogen": "0",
+          "Nitrogen": "0",
+          "Methane": "0",
+          "Argon": "0"
+        }
+      },
+      {
+        "id": 3,
+        "name": "Buffer tank",
+        "kind": "sink",
+        "pressure": "8e+05",
+        "temperature": "293",
+        "y": {
+          "Hydrogen": "0",
+          "Nitrogen": "0",
+          "Methane": "0",
+          "Argon": "0"
+        }
+      },
+      {
+        "id": 4,
+        "name": "Off-gas",
+        "kind": "sink",
+        "pressure": "1e+05",
+        "temperature": "293",
+        "y": {
+          "Hydrogen": "0",
+          "Nitrogen": "0",
+          "Methane": "0",
+          "Argon": "0"
+        }
+      }
+    ],
     "steps": [
       {
         "id": 1,
@@ -336,16 +390,10 @@
               "kind": "flow",
               "id": 1,
               "name": "Feed",
-              "temperature": "298.15",
+              "line": 1,
               "flow": {
                 "kind": "molar_flow",
                 "molar_flow": "0.00148716575949555"
-              },
-              "y": {
-                "Hydrogen": "0.58",
-                "Nitrogen": "0.25",
-                "Methane": "0.15",
-                "Argon": "0.02"
               }
             }
           ]
@@ -358,14 +406,7 @@
               "kind": "valve",
               "id": 2,
               "name": "Product",
-              "temperature": "293",
-              "pressure": "8e+05",
-              "y": {
-                "Hydrogen": "0",
-                "Nitrogen": "0",
-                "Methane": "0",
-                "Argon": "0"
-              },
+              "line": 2,
               "valve": {
                 "cv": "0.02",
                 "xt": "0.53",
@@ -379,16 +420,10 @@
               "kind": "flow",
               "id": 3,
               "name": "Purge draw",
-              "temperature": "293",
+              "line": 3,
               "flow": {
                 "kind": "molar_flow",
                 "molar_flow": "0.0001338449183546"
-              },
-              "y": {
-                "Hydrogen": "0",
-                "Nitrogen": "0",
-                "Methane": "0",
-                "Argon": "0"
               }
             }
           ]
@@ -471,14 +506,7 @@
               "kind": "valve",
               "id": 5,
               "name": "Off-gas",
-              "temperature": "293",
-              "pressure": "1e+05",
-              "y": {
-                "Hydrogen": "0",
-                "Nitrogen": "0",
-                "Methane": "0",
-                "Argon": "0"
-              },
+              "line": 4,
               "valve": {
                 "cv": "0.02",
                 "xt": "0.53",
@@ -517,14 +545,8 @@
           "kind": "pressure",
           "direction": "outlet",
           "id": 7,
-          "pressure": "1e+05",
-          "temperature": "293",
-          "y": {
-            "Hydrogen": "0",
-            "Nitrogen": "0",
-            "Methane": "0",
-            "Argon": "0"
-          }
+          "line": 4,
+          "pressure": "1e+05"
         },
         "top": {
           "kind": "flow",

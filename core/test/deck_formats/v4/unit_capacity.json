@@ -1,0 +1,858 @@
+{
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v4.json",
+  "format": "skarstrom-deck",
+  "format_version": 4,
+  "info": {
+    "title": "Ferreira 2015 - O2 VPSA, run 31",
+    "description": "Two-bed vacuum pressure swing adsorption on AgLiLSX that makes 99 % oxygen from dry air in one stage: Ferreira et al., Ind. Eng. Chem. Res. 54 (2015) 9591-9604, doi:10.1021/acs.iecr.5b02151; values from D. Ferreira, PhD thesis, Universidade do Porto (2016), Chapters III and IV.",
+    "author": ""
+  },
+  "fluid": {
+    "components": ["Nitrogen", "Oxygen", "Argon"],
+    "adsorbed_heat_capacity_mode": "constant",
+    "heat_of_adsorption_convention": "isosteric",
+    "gas_heat_capacity_mode": "constant",
+    "viscosity_mode": "polynomial",
+    "viscosity": "1.8e-05",
+    "thermal_conductivity_mode": "polynomial",
+    "thermal_conductivity": "0.025",
+    "phase": "gas",
+    "equation_of_state": "ideal_gas",
+    "binary_interaction": {
+      "Nitrogen": {
+        "Oxygen": "0",
+        "Argon": "0"
+      },
+      "Oxygen": {
+        "Argon": "0"
+      }
+    },
+    "liquid_reference_temperature": "298.15",
+    "liquid_reference_pressure": "1e+05",
+    "liquid_molar_volume": "0",
+    "liquid_expansivity": "0",
+    "liquid_compressibility": "0",
+    "liquid_association_factor": "0",
+    "solute_molar_volume": {
+      "Nitrogen": "0",
+      "Oxygen": "0",
+      "Argon": "0"
+    },
+    "solute_diffusivity": {
+      "Nitrogen": "0",
+      "Oxygen": "0",
+      "Argon": "0"
+    },
+    "component_abstol": {
+      "Nitrogen": "0",
+      "Oxygen": "0",
+      "Argon": "0"
+    },
+    "adsorbed_heat_capacity": {
+      "Nitrogen": "29.12",
+      "Oxygen": "29.38",
+      "Argon": "20.79"
+    },
+    "gas_heat_capacity": {
+      "Nitrogen": "29.12",
+      "Oxygen": "29.38",
+      "Argon": "20.786"
+    }
+  },
+  "condensation": {
+    "wall_film": {
+      "enabled": {
+        "Nitrogen": false,
+        "Oxygen": false,
+        "Argon": false
+      },
+      "rate_multiplier": "1",
+      "evaporation_holdup": "0.001"
+    },
+    "holdup": {
+      "enabled": {
+        "Nitrogen": false,
+        "Oxygen": false,
+        "Argon": false
+      },
+      "rate_multiplier": "1",
+      "evaporation_holdup": "0.001",
+      "max_holdup": "0"
+    }
+  },
+  "adsorbents": [
+    {
+      "id": 1,
+      "name": "AgLiLSX (Air Products)",
+      "solid_density": "1218",
+      "heat_capacity": "1172",
+      "thermal_conductivity": "0.5",
+      "particle_void_fraction": "0.605",
+      "mixing_rule": "none",
+      "isotherm": {
+        "Nitrogen": {
+          "kind": "extended_dual_site_langmuir_p",
+          "m1": "0.729",
+          "b1": "2e-10",
+          "q1": "31100",
+          "m2": "2.66",
+          "b2": "5.1e-10",
+          "q2": "17600",
+          "lambda1": "0",
+          "lambda2": "0",
+          "lambda3": "0",
+          "gamma2": "0"
+        },
+        "Oxygen": {
+          "kind": "extended_dual_site_langmuir_p",
+          "m1": "3.79",
+          "b1": "1.51e-09",
+          "q1": "14000",
+          "m2": "0",
+          "b2": "0",
+          "q2": "0",
+          "lambda1": "0",
+          "lambda2": "0",
+          "lambda3": "0",
+          "gamma2": "0"
+        },
+        "Argon": {
+          "kind": "extended_dual_site_langmuir_p",
+          "m1": "3.29",
+          "b1": "1.34e-09",
+          "q1": "15000",
+          "m2": "0",
+          "b2": "0",
+          "q2": "0",
+          "lambda1": "0",
+          "lambda2": "0",
+          "lambda3": "0",
+          "gamma2": "0"
+        }
+      },
+      "kinetics": {
+        "Nitrogen": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": true,
+              "molecular": true,
+              "knudsen": true,
+              "surface": false,
+              "micropore": false,
+              "lumped": false
+            },
+            "tortuosity": "3",
+            "macropore_void_fraction": "0.605",
+            "molecular_diffusion_coefficient": "0",
+            "pore_radius": "3.6e-09",
+            "pore_flux_closure": "dilute",
+            "capacity_factor_mode": "none"
+          }
+        },
+        "Oxygen": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": true,
+              "molecular": true,
+              "knudsen": true,
+              "surface": false,
+              "micropore": false,
+              "lumped": false
+            },
+            "tortuosity": "3",
+            "macropore_void_fraction": "0.605",
+            "molecular_diffusion_coefficient": "0",
+            "pore_radius": "3.6e-09",
+            "pore_flux_closure": "dilute",
+            "capacity_factor_mode": "none"
+          }
+        },
+        "Argon": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": true,
+              "molecular": true,
+              "knudsen": true,
+              "surface": false,
+              "micropore": false,
+              "lumped": false
+            },
+            "tortuosity": "3",
+            "macropore_void_fraction": "0.605",
+            "molecular_diffusion_coefficient": "0",
+            "pore_radius": "3.6e-09",
+            "pore_flux_closure": "dilute",
+            "capacity_factor_mode": "none"
+          }
+        }
+      },
+      "pore_structure": {
+        "pore_radius": "0"
+      },
+      "heat_of_adsorption": {
+        "Nitrogen": "28500",
+        "Oxygen": "14000",
+        "Argon": "15000"
+      },
+      "heat_of_adsorption_mode": {
+        "Nitrogen": "constant",
+        "Oxygen": "constant",
+        "Argon": "constant"
+      },
+      "isotherm_pressure_basis": {
+        "Nitrogen": "partial_pressure",
+        "Oxygen": "partial_pressure",
+        "Argon": "partial_pressure"
+      }
+    }
+  ],
+  "bed": {
+    "ambient_temperature": "298.15",
+    "thermal_equilibrium_mode": "lte",
+    "shape": {
+      "kind": "cylinder",
+      "diameter": "0.042"
+    },
+    "particle_heat_transfer": {
+      "kind": "constant",
+      "particle_htc": "100"
+    },
+    "bottom_void": {
+      "enabled": false,
+      "volume": "1e-04",
+      "resistance_coefficient": "0"
+    },
+    "top_void": {
+      "enabled": false,
+      "volume": "1e-04",
+      "resistance_coefficient": "0"
+    }
+  },
+  "wall": {
+    "material": "ss316l",
+    "density": "8000",
+    "heat_capacity": "500",
+    "thermal_conductivity": "16",
+    "thickness": "0.002",
+    "design_code": "asme_viii_1",
+    "design_pressure": "0",
+    "design_temperature": "293",
+    "weld_joint_efficiency": "1",
+    "corrosion_allowance": "0",
+    "vacuum_service": false,
+    "boundary": {
+      "kind": "zero_flux"
+    }
+  },
+  "layers": [
+    {
+      "id": 1,
+      "name": "AgLiLSX",
+      "kind": "packed",
+      "length": "0.404",
+      "cells": 40,
+      "bed_void_fraction": "0.36",
+      "particle_diameter": "0.00102",
+      "momentum_model": "ergun",
+      "film_correlation": "wakao_funazkri",
+      "particle_shape": "sphere",
+      "dispersion": {
+        "kind": "edwards_richardson"
+      },
+      "heat_dispersion": {
+        "kind": "constant",
+        "heat_dispersion_coefficient": "0.3"
+      },
+      "internal_heat_transfer": {
+        "kind": "li_finlayson"
+      },
+      "external_heat_transfer": {
+        "kind": "constant",
+        "external_htc": "10"
+      },
+      "mass_fraction": {
+        "1": "1"
+      }
+    }
+  ],
+  "initial": {
+    "pressure": "160000",
+    "temperature": "298.15",
+    "wall_temperature": "298.15",
+    "velocity": "0",
+    "wall_liquid_film": "0",
+    "liquid_holdup": "0",
+    "y": {
+      "Nitrogen": "0",
+      "Oxygen": "0.99",
+      "Argon": "0.01"
+    }
+  },
+  "cycle": {
+    "number_of_cycles": 2000,
+    "step_time_mode": "time",
+    "steps": [
+      {
+        "id": 1,
+        "name": "Equalisation down",
+        "time": "4",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "closed"
+        },
+        "top": {
+          "kind": "flow",
+          "direction": "outlet",
+          "streams": [
+            {
+              "kind": "valve",
+              "id": 1,
+              "name": "To bed",
+              "temperature": "293",
+              "pressure": "84800",
+              "y": {
+                "Nitrogen": "0",
+                "Oxygen": "0",
+                "Argon": "0"
+              },
+              "valve": {
+                "cv": "0.05",
+                "xt": "0.53",
+                "opening_start": "1",
+                "opening_ramp_time": "0",
+                "check_valve": false,
+                "law": "linear"
+              }
+            }
+          ]
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 2,
+        "name": "Evacuation",
+        "time": "6.2",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "flow",
+          "direction": "outlet",
+          "streams": [
+            {
+              "kind": "valve",
+              "id": 2,
+              "name": "Vacuum",
+              "temperature": "293",
+              "pressure": "14000",
+              "y": {
+                "Nitrogen": "0",
+                "Oxygen": "0",
+                "Argon": "0"
+              },
+              "valve": {
+                "cv": "0.025",
+                "xt": "0.53",
+                "opening_start": "1",
+                "opening_ramp_time": "0",
+                "check_valve": false,
+                "law": "linear"
+              }
+            }
+          ]
+        },
+        "top": {
+          "kind": "closed"
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 3,
+        "name": "Vacuum purge",
+        "time": "6",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "flow",
+          "direction": "outlet",
+          "streams": [
+            {
+              "kind": "valve",
+              "id": 3,
+              "name": "Vacuum",
+              "temperature": "293",
+              "pressure": "14000",
+              "y": {
+                "Nitrogen": "0",
+                "Oxygen": "0",
+                "Argon": "0"
+              },
+              "valve": {
+                "cv": "0.025",
+                "xt": "0.53",
+                "opening_start": "1",
+                "opening_ramp_time": "0",
+                "check_valve": false,
+                "law": "linear"
+              }
+            }
+          ]
+        },
+        "top": {
+          "kind": "flow",
+          "direction": "inlet",
+          "streams": [
+            {
+              "kind": "flow",
+              "id": 4,
+              "name": "Purge",
+              "temperature": "298.15",
+              "flow": {
+                "kind": "molar_flow",
+                "molar_flow": "7.43582879747777e-05"
+              },
+              "buffer_tank": {
+                "source_endpoint": 10,
+                "percentage": "100",
+                "max_pressure": "0"
+              },
+              "y": {
+                "Nitrogen": "0",
+                "Oxygen": "0.99",
+                "Argon": "0.01"
+              }
+            }
+          ]
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 4,
+        "name": "Equalisation up",
+        "time": "4",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "closed"
+        },
+        "top": {
+          "kind": "flow",
+          "direction": "inlet",
+          "streams": [
+            {
+              "kind": "valve",
+              "id": 5,
+              "name": "From bed",
+              "temperature": "298.15",
+              "pressure": "84800",
+              "y": {
+                "Nitrogen": "0",
+                "Oxygen": "0.99",
+                "Argon": "0.01"
+              },
+              "valve": {
+                "cv": "0.05",
+                "xt": "0.53",
+                "opening_start": "1",
+                "opening_ramp_time": "0",
+                "check_valve": false,
+                "law": "linear"
+              }
+            }
+          ]
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 5,
+        "name": "Backfill",
+        "time": "1.2",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "closed"
+        },
+        "top": {
+          "kind": "flow",
+          "direction": "inlet",
+          "streams": [
+            {
+              "kind": "flow",
+              "id": 6,
+              "name": "Backfill",
+              "temperature": "298.15",
+              "flow": {
+                "kind": "molar_flow",
+                "molar_flow": "0.0092"
+              },
+              "buffer_tank": {
+                "source_endpoint": 11,
+                "percentage": "100",
+                "max_pressure": "0"
+              },
+              "y": {
+                "Nitrogen": "0",
+                "Oxygen": "0.99",
+                "Argon": "0.01"
+              }
+            }
+          ]
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 6,
+        "name": "Pressurisation",
+        "time": "5",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "flow",
+          "direction": "inlet",
+          "streams": [
+            {
+              "kind": "valve",
+              "id": 7,
+              "name": "Feed",
+              "temperature": "298.15",
+              "pressure": "160000",
+              "y": {
+                "Nitrogen": "0.78",
+                "Oxygen": "0.21",
+                "Argon": "0.01"
+              },
+              "valve": {
+                "cv": "0.047",
+                "xt": "0.53",
+                "opening_start": "1",
+                "opening_ramp_time": "0",
+                "check_valve": false,
+                "law": "linear"
+              }
+            }
+          ]
+        },
+        "top": {
+          "kind": "closed"
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 7,
+        "name": "Adsorption",
+        "time": "6",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "pressure",
+          "direction": "inlet",
+          "id": 8,
+          "temperature": "298.15",
+          "pressure": {
+            "kind": "linear",
+            "end": "160000",
+            "use_step_time": true
+          },
+          "y": {
+            "Nitrogen": "0.78",
+            "Oxygen": "0.21",
+            "Argon": "0.01"
+          }
+        },
+        "top": {
+          "kind": "flow",
+          "direction": "outlet",
+          "streams": [
+            {
+              "kind": "flow",
+              "id": 9,
+              "name": "Product",
+              "temperature": "293",
+              "flow": {
+                "kind": "molar_flow",
+                "molar_flow": "0.0002007673775319"
+              },
+              "y": {
+                "Nitrogen": "0",
+                "Oxygen": "0",
+                "Argon": "0"
+              }
+            },
+            {
+              "kind": "flow",
+              "id": 10,
+              "name": "Purge draw",
+              "temperature": "293",
+              "flow": {
+                "kind": "molar_flow",
+                "molar_flow": "7.43582879747777e-05"
+              },
+              "y": {
+                "Nitrogen": "0",
+                "Oxygen": "0",
+                "Argon": "0"
+              }
+            },
+            {
+              "kind": "flow",
+              "id": 11,
+              "name": "Backfill draw",
+              "temperature": "293",
+              "flow": {
+                "kind": "molar_flow",
+                "molar_flow": "0.00184"
+              },
+              "y": {
+                "Nitrogen": "0",
+                "Oxygen": "0",
+                "Argon": "0"
+              }
+            }
+          ]
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      }
+    ],
+    "connections": [
+      {
+        "endpoints": [1, 5]
+      }
+    ]
+  },
+  "energy_balance": {
+    "energy_balance_mode": "non_isothermal",
+    "isothermal_use_initial_temperature": true,
+    "isothermal_temperature": "298.15"
+  },
+  "settings": {
+    "init_step": "1e-10",
+    "min_step": "1e-15",
+    "max_step": "0",
+    "reltol": "1e-06",
+    "nonlin_conv_coef": "0.1",
+    "trace_tolerance_factor": "1e-04",
+    "max_order": 5,
+    "max_nonlin_iters": 15,
+    "max_conv_fails": 200,
+    "max_err_test_fails": 40,
+    "max_num_steps": 100000,
+    "max_iters_per_step": 50000,
+    "advection_scheme": "weno_scaled",
+    "valve_bed_pressure": "face",
+    "max_cycles_to_keep": 1,
+    "max_log_points_per_step": 200,
+    "thin_log": false,
+    "acceleration_method": "anderson",
+    "warn_pressure_step_change": true,
+    "warn_wall_thickness": true,
+    "warn_design_pressure": true,
+    "warn_vacuum": true,
+    "warn_design_temperature": true,
+    "warn_fluidisation": true,
+    "warn_channel_reynolds": true,
+    "warn_outlet_backflow": true,
+    "warn_connection_pressure": true,
+    "warn_pump_stall": true,
+    "warn_mole_fraction_sum": true,
+    "warn_mass_balance_stuck": true,
+    "warn_step_retries": true,
+    "warn_reaction_stiff": true,
+    "warn_supersaturation": true,
+    "warn_liquid_holdup": true,
+    "warn_energy_balance": true,
+    "warn_end_pressure_not_reached": true
+  },
+  "css": {
+    "method": "end_of_cycle_state",
+    "min_cycles": 5,
+    "molar_absolute_tolerance": "1e-04",
+    "molar_relative_tolerance": "1e-04",
+    "mass_balance_tolerance": "0.005",
+    "state_tolerance": "2e-05",
+    "consecutive_cycles": 3
+  },
+  "kpi": {
+    "reaction": {
+      "key_reactant": "none",
+      "product": {
+        "Nitrogen": false,
+        "Oxygen": false,
+        "Argon": false
+      },
+      "basis": "catalyst_mass"
+    },
+    "breakthrough_fraction": "0.1",
+    "components": {
+      "Nitrogen": {
+        "tracked": true,
+        "feed": [7, 8],
+        "product": [9],
+        "recycle": []
+      },
+      "Oxygen": {
+        "tracked": true,
+        "feed": [7, 8],
+        "product": [9],
+        "recycle": []
+      },
+      "Argon": {
+        "tracked": true,
+        "feed": [7, 8],
+        "product": [9],
+        "recycle": []
+      }
+    }
+  },
+  "cost": {
+    "vessel_count": 1,
+    "train_count": 1,
+    "operating_days_per_year": 330,
+    "plant_life_years": "25",
+    "discount_rate": "0.08",
+    "electricity_cost_per_kWh": "0.04",
+    "maintenance_fraction": "0.03",
+    "overhead_fraction": "0.02",
+    "labour_cost_per_year": "50000",
+    "adsorbent_replacement_years": "5",
+    "vessel": {
+      "installation_factor": "4"
+    },
+    "heat_exchanger": {
+      "include": false,
+      "cost": "0"
+    },
+    "compressor": [
+      {
+        "label": "Compressor",
+        "rated_power": "100",
+        "reference_cost": "30000",
+        "reference_power": "100",
+        "cost_exponent": "0.67",
+        "count": 1
+      }
+    ],
+    "vacuum_pump": [
+      {
+        "label": "Vacuum pump",
+        "rated_power": "50",
+        "reference_cost": "20000",
+        "reference_power": "50",
+        "cost_exponent": "0.67",
+        "count": 1
+      }
+    ]
+  },
+  "lifetime": {
+    "replacement_rule": "interval",
+    "capacity_threshold": "0.7",
+    "max_activity_change": "0.02",
+    "max_epoch_years": "0.5",
+    "integrator": "heun"
+  },
+  "sensitivity": {
+    "seed": 1,
+    "trajectories": 10,
+    "levels": 4,
+    "threshold": "0.1",
+    "runs": 100,
+    "batch": 50,
+    "max_runs": 400,
+    "rel_tol": "0.1",
+    "bootstrap": 1000,
+    "require_css": true,
+    "cycles": 0
+  }
+}

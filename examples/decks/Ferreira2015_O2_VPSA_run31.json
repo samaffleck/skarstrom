@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v6.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v7.json",
   "format": "skarstrom-deck",
-  "format_version": 6,
+  "format_version": 7,
   "info": {
     "title": "Ferreira 2015 - O2 VPSA, run 31",
     "description": "Two-bed vacuum pressure swing adsorption on AgLiLSX that makes 99 % oxygen from dry air in one stage: Ferreira et al., Ind. Eng. Chem. Res. 54 (2015) 9591-9604, doi:10.1021/acs.iecr.5b02151; values from D. Ferreira, PhD thesis, Universidade do Porto (2016), Chapters III and IV.",
@@ -137,19 +137,12 @@
             "kind": "series_resistance",
             "resistances": {
               "film": false,
-              "macropore": true,
-              "molecular": true,
-              "knudsen": true,
-              "surface": false,
+              "macropore": false,
               "micropore": false,
-              "lumped": false
+              "lumped": true
             },
-            "tortuosity": "3",
-            "macropore_void_fraction": "0.605",
-            "molecular_diffusion_coefficient": "0",
-            "pore_radius": "3.6e-09",
-            "pore_flux_closure": "dilute",
-            "capacity_factor_mode": "none"
+            "k": "1.16301e+07/(1/(6.59804e-08*sqrt(T)) + (P/1e5)/(2.07e-05*(T/298.15)^1.75))",
+            "activation_energy": "0"
           }
         },
         "Oxygen": {
@@ -158,19 +151,12 @@
             "kind": "series_resistance",
             "resistances": {
               "film": false,
-              "macropore": true,
-              "molecular": true,
-              "knudsen": true,
-              "surface": false,
+              "macropore": false,
               "micropore": false,
-              "lumped": false
+              "lumped": true
             },
-            "tortuosity": "3",
-            "macropore_void_fraction": "0.605",
-            "molecular_diffusion_coefficient": "0",
-            "pore_radius": "3.6e-09",
-            "pore_flux_closure": "dilute",
-            "capacity_factor_mode": "none"
+            "k": "1.16301e+07/(1/(6.1735e-08*sqrt(T)) + (P/1e5)/(2.07e-05*(T/298.15)^1.75))",
+            "activation_energy": "0"
           }
         },
         "Argon": {
@@ -179,19 +165,12 @@
             "kind": "series_resistance",
             "resistances": {
               "film": false,
-              "macropore": true,
-              "molecular": true,
-              "knudsen": true,
-              "surface": false,
+              "macropore": false,
               "micropore": false,
-              "lumped": false
+              "lumped": true
             },
-            "tortuosity": "3",
-            "macropore_void_fraction": "0.605",
-            "molecular_diffusion_coefficient": "0",
-            "pore_radius": "3.6e-09",
-            "pore_flux_closure": "dilute",
-            "capacity_factor_mode": "none"
+            "k": "1.16301e+07/(1/(5.52524e-08*sqrt(T)) + (P/1e5)/(1.97e-05*(T/298.15)^1.75))",
+            "activation_energy": "0"
           }
         }
       },

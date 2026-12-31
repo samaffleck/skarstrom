@@ -10,8 +10,8 @@
   (`bed.derived`: `bed_volume`, `adsorbent_mass`) for every shape. C++:
   `Bed::GetPackedVolume`, `Bed::GetLength`.
 
-### Changed — deck file format version 6
-- Every save writes deck file format version 6 (schema
-  `docs/schema/deck-v6.json`). It adds the bed shape kind `tapered`. Decks of
-  versions 1 to 5 load as before. The example decks are version 6 files.
+### Changed — deck file format version 7
+- Every save writes deck file format version 7 (schema
+  `docs/schema/deck-v7.json`). It adds the bed shape kind `tapered`. Decks of
+  versions 1 to 6 load as before. The example decks are version 7 files.
   Skarstrom 0.29 and earlier cannot load a deck that this version saves.

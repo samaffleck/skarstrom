@@ -103,14 +103,13 @@ struct DacDeck : UserDataTest {
   void SetRateModels(Variant variant, AdsorbentID ads_id) {
     auto& models = GetAdsorbent(ads_id).adsorption_source_.mass_transfer_models_;
     AddLinearDrivingForceModel(ads_id, "Nitrogen", 0.1);
-    auto series = [](double dc0, double rc, double capacity) {
+    auto series = [](double dc0, double rc) {
       auto m = std::make_unique<MassTransferCoefficientSeriesResistance>();
       m->tortuosity_ = 3.0;
       m->macropore_void_fraction_ = 0.338;
       m->crystal_radius_ = rc;
       m->micropore_diffusivity_ = dc0;
       m->micropore_activation_energy_ = 2.0e4;
-      m->capacity_factor_ = capacity;
       m->AdoptVersion1Switches();  // terms switched off by zero parameters, as in the version-1 model
       return m;
     };
@@ -125,8 +124,8 @@ struct DacDeck : UserDataTest {
     }
     const bool reduced = variant == Variant::DualSeriesReduced;
     auto dual = std::make_unique<DualRateLinearDrivingForce>();
-    dual->mtc_model_ = series(reduced ? 0.0 : kFastDc0, reduced ? 0.0 : kCrystalRadius, reduced ? 1.0 : 0.0);
-    dual->slow_mtc_model_ = series(reduced ? 0.0 : kSlowDc0, reduced ? 0.0 : kCrystalRadius, reduced ? 1.0 : 0.0);
+    dual->mtc_model_ = series(reduced ? 0.0 : kFastDc0, reduced ? 0.0 : kCrystalRadius);
+    dual->slow_mtc_model_ = series(reduced ? 0.0 : kSlowDc0, reduced ? 0.0 : kCrystalRadius);
     dual->split_ = reduced ? 1.0 : kSplit;
     models["CarbonDioxide"] = std::move(dual);
   }
@@ -201,7 +200,7 @@ TEST(DacKineticsBreakthrough, FastFrontAndSlowTailWithClosedBalances) {
   EXPECT_LT(t50, 0.5 * t95);
 }
 
-TEST(DacKineticsBreakthrough, UnitSplitUnitCapacityNoMicroporeIsLdfHaynesBitForBit) {
+TEST(DacKineticsBreakthrough, UnitSplitNoMicroporeIsLdfHaynesBitForBit) {
   RunResult ra, rb;
   Simulation haynes = RunVariant(Variant::LdfHaynes, "ldf_haynes", ra);
   Simulation reduced = RunVariant(Variant::DualSeriesReduced, "dual_series_reduced", rb);

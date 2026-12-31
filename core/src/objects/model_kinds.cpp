@@ -93,7 +93,6 @@ K ResistanceModel() {
        {"crystal_radius", "m", 1e-6, 1e-9, 1e-4, true, "micropore (crystal) radius"},
        {"micropore_diffusivity", "m2/s", 1e-13, 1e-20, 1e-8, true, "micropore diffusivity pre-exponential factor"},
        {"micropore_activation_energy", "J/mol", 0.0, 0.0, 1e5, true, "micropore diffusion activation energy"},
-       {"capacity_factor", "-", 0.0, 0.0, 1e5, true, "fixed capacity factor (the fixed mode sets 0 to 1)"},
        {"concentration_floor", "mol/m3", 1e-3, 0.0, 10.0, true, "capacity-factor concentration floor"},
        {"k", "1/s", 0.5, 1e-4, 100.0, true, "mass transfer coefficient"},
        {"activation_energy", "J/mol", 0.0, 0.0, 1e5, true, "MTC activation energy"},
@@ -143,10 +142,8 @@ K ResistanceModel() {
   lumped.source = "Glueckauf (1955)";
   k.resistances = {film, macro, molecular, knudsen, surface, micro, lumped};
   k.capacity_modes = {
-      {"none", "none (K = 1)", ""},
       {"slope", "isotherm slope", R"(K = \varepsilon_p + \rho_p\,\frac{\partial q_i^{*}}{\partial c_i})"},
-      {"secant", "isotherm secant", R"(K = \varepsilon_p + \frac{\rho_p\,q_i^{*}}{c_i})"},
-      {"fixed", "fixed value", R"(K = K_{fix})"}};
+      {"secant", "isotherm secant", R"(K = \varepsilon_p + \frac{\rho_p\,q_i^{*}}{c_i})"}};
   // The pore-flux closures of the molecular part of the pore diffusivity
   // (PoreFluxClosure order); the stagnant line is S_i, its floor in the text.
   k.pore_flux_closures = {
@@ -162,7 +159,7 @@ K ResistanceModel() {
                 {"film", "macropore", "molecular"},
                 0,
                 {{"film_resistance_factor", 1.0}, {"molecular_diffusion_coefficient", 0.0}}},
-               {"macropore_capacity", {"macropore", "molecular"}, 2, {}}};
+               {"macropore_capacity", {"macropore", "molecular"}, 1, {}}};
   return k;
 }
 
@@ -832,7 +829,6 @@ ModelFieldList ResistanceFields(MassTransferCoefficientSeriesResistance* c) {
           {"crystal_radius", &c->crystal_radius_},
           {"micropore_diffusivity", &c->micropore_diffusivity_},
           {"micropore_activation_energy", &c->micropore_activation_energy_},
-          {"capacity_factor", &c->capacity_factor_},
           {"concentration_floor", &c->concentration_floor_},
           {"k", &c->k_},
           {"activation_energy", &c->activation_energy_},
@@ -1082,7 +1078,6 @@ std::string MassTransferEquationLatex(const MassTransferCoefficientSeriesResista
   const auto closure = static_cast<std::size_t>(model.Closure());
   const bool stagnant = model.Closure() == PoreFluxClosure::STAGNANT;
   const char* pore_d = molecular && knudsen ? "D_{B,i}" : knudsen ? "D_{K,i}" : stagnant ? "D_{S,i}" : "D_{m,i}";
-  const CapacityFactorMode mode = model.UsesCapacityFactor() ? model.CapacityMode() : CapacityFactorMode::NONE;
   std::vector<std::string> terms, wheres;
   for (const ResistanceDescriptor& r : kind.resistances) {
     if (!model.Enabled(r.tag)) continue;
@@ -1094,7 +1089,7 @@ std::string MassTransferEquationLatex(const MassTransferCoefficientSeriesResista
       for (const ResistanceDescriptor& child : kind.resistances)
         if (child.parent == r.tag && model.Enabled(child.tag) && !child.Fragments(shape).parent_term.empty())
           term = child.Fragments(shape).parent_term;
-      ReplaceAll(term, "{K}", r.scaled_by_capacity && mode != CapacityFactorMode::NONE ? "K\\," : "");
+      ReplaceAll(term, "{K}", r.scaled_by_capacity ? "K\\," : "");
       ReplaceAll(term, "{D}", pore_d);
       terms.push_back(term);
     }
@@ -1116,8 +1111,8 @@ std::string MassTransferEquationLatex(const MassTransferCoefficientSeriesResista
   if (terms.empty()) return "";
   if (closure < kind.pore_flux_closures.size() && !kind.pore_flux_closures[closure].latex.empty())
     AppendLines(kind.pore_flux_closures[closure].latex, wheres);
-  const auto m = static_cast<std::size_t>(mode);
-  if (m < kind.capacity_modes.size() && !kind.capacity_modes[m].latex.empty())
+  const auto m = static_cast<std::size_t>(model.CapacityMode());
+  if (model.UsesCapacityFactor() && m < kind.capacity_modes.size() && !kind.capacity_modes[m].latex.empty())
     AppendLines(kind.capacity_modes[m].latex, wheres);
   std::string eq = "\\frac{1}{k_i} = ";
   for (std::size_t i = 0; i < terms.size(); ++i) eq += (i ? " + " : "") + terms[i];

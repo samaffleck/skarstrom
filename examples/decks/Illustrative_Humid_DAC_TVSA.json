@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v6.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v7.json",
   "format": "skarstrom-deck",
-  "format_version": 6,
+  "format_version": 7,
   "info": {
     "title": "Illustrative humid DAC TVSA - APDES-NFC, crossing water saturation",
     "description": "ILLUSTRATIVE, not a validated reproduction. Five-step temperature-vacuum swing cycle for direct air capture on the library adsorbent APDES-NFC (GAB water, humid Toth CO2): humid air (400 ppm CO2, 49 % RH at 20 C) adsorption, evacuation to 0.2 bar, heating with a 95 C medium at 0.2 bar (water and CO2 product at the feed end), closed cooling with 20 C water, feed pressurisation. Step times, vacuum and medium are round numbers for the example. On cooling, the water-rich gas left by the heating step passes its saturation pressure at the cold wall: condensation is not modelled, and the SUPERSATURATION run-health warning says so.",

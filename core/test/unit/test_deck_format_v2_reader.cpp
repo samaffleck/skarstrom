@@ -26,6 +26,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -443,7 +444,7 @@ std::string Perez() {
   return SaveDeckV2(d);
 }
 
-std::string Edit(const std::string& text, void (*edit)(rj::Document&)) {
+std::string Edit(const std::string& text, const std::function<void(rj::Document&)>& edit) {
   rj::Document doc;
   doc.Parse<rj::kParseFullPrecisionFlag>(text.c_str());
   edit(doc);
@@ -723,6 +724,85 @@ TEST(DeckFormatV2Reader, ALeftOutAdvectionSchemeKeepsTheDefaultOfItsFormat) {
   }
 }
 
+// Format 6 has no capacity-factor modes "none" (K = 1) and "fixed" (K a
+// number). A format 5 document with one of them, or with a gas-side term and no
+// mode, takes the slope, on the fast and the slow site, and the load warns; the
+// other modes and a lumped coefficient do not change.
+TEST(DeckFormatV2Reader, AUnitOrFixedCapacityFactorBecomesTheSlope) {
+  UserData d;
+  build::AddComponent(d, "Methane");
+  build::AddComponent(d, "Nitrogen");
+  const AdsorbentID a = build::AddAdsorbent(d, "AC");
+  build::SetIsotherm(d, a, "henry", {"Methane", "Nitrogen"});
+  build::SetRateModel(d, a, "Methane", "dual_rate_ldf", "macropore");
+  build::SetRateModel(d, a, "Nitrogen", "ldf", "constant");
+  const std::string current = SaveDeck(d);
+
+  struct Sites {
+    CapacityFactorMode fast, slow;
+    std::vector<std::string> warnings;
+  };
+  // `text` loaded; a format 5 edit of the Methane coefficient first, if any.
+  auto load = [&current](const std::function<void(rj::Value&, rj::Document&)>& edit) {
+    const std::string text = !edit ? current : Edit(current, [&](rj::Document& doc) {
+      doc["format_version"].SetInt(5);
+      edit(doc["adsorbents"][0]["kinetics"]["Methane"]["coefficient"], doc);
+    });
+    UserData back;
+    DeckLoadReport report;
+    LoadDeck(back, text, &report);
+    EXPECT_EQ(back.load_warnings_, report.warnings);
+    auto& models = back.adsorbent_directory.GetAll().begin()->second.adsorption_source_.mass_transfer_models_;
+    const auto& fast = dynamic_cast<MassTransferCoefficientSeriesResistance&>(*models.at("Methane")->mtc_model_);
+    const auto& slow = dynamic_cast<MassTransferCoefficientSeriesResistance&>(*models.at("Methane")->SlowCoefficientModel());
+    const auto& lumped = dynamic_cast<MassTransferCoefficientSeriesResistance&>(*models.at("Nitrogen")->mtc_model_);
+    EXPECT_EQ(lumped.PresetTag(), "constant");
+    EXPECT_EQ(lumped.CapacityMode(), CapacityFactorMode::SLOPE);
+    return Sites{fast.CapacityMode(), slow.CapacityMode(), report.warnings};
+  };
+
+  // The current format: the default is the slope.
+  Sites s = load(nullptr);
+  EXPECT_EQ(s.fast, CapacityFactorMode::SLOPE);
+  EXPECT_EQ(s.slow, CapacityFactorMode::SLOPE);
+  EXPECT_TRUE(s.warnings.empty());
+
+  // Format 5 with stored modes: slope and secant stay.
+  s = load([](rj::Value& c, rj::Document&) { c["slow_capacity_factor_mode"].SetString("secant"); });
+  EXPECT_EQ(s.fast, CapacityFactorMode::SLOPE);
+  EXPECT_EQ(s.slow, CapacityFactorMode::SECANT);
+  EXPECT_TRUE(s.warnings.empty());
+
+  // none on the fast site and no mode on the slow one.
+  s = load([](rj::Value& c, rj::Document&) {
+    c["capacity_factor_mode"].SetString("none");
+    for (const char* k : {"slow_capacity_factor_mode", "concentration_floor", "slow_concentration_floor"}) c.RemoveMember(k);
+  });
+  EXPECT_EQ(s.fast, CapacityFactorMode::SLOPE);
+  EXPECT_EQ(s.slow, CapacityFactorMode::SLOPE);
+  ASSERT_EQ(s.warnings.size(), 1u);
+  EXPECT_TRUE(Has(s.warnings[0], "the capacity factor K of AC Methane, AC Methane (slow site) was 1 or a fixed value"))
+      << s.warnings[0];
+
+  // fixed with its value.
+  s = load([](rj::Value& c, rj::Document& doc) {
+    c["capacity_factor_mode"].SetString("fixed");
+    c.AddMember("capacity_factor", "25", doc.GetAllocator());
+    c.RemoveMember("concentration_floor");
+  });
+  EXPECT_EQ(s.fast, CapacityFactorMode::SLOPE);
+  ASSERT_EQ(s.warnings.size(), 1u);
+  EXPECT_TRUE(Has(s.warnings[0], "K of AC Methane was")) << s.warnings[0];
+
+  // The current format refuses the old names.
+  for (const char* old : {"none", "fixed"}) {
+    const Failure f = Load(Edit(current, [old](rj::Document& doc) {
+      doc["adsorbents"][0]["kinetics"]["Methane"]["coefficient"]["capacity_factor_mode"].SetString(rj::StringRef(old));
+    }));
+    EXPECT_TRUE(Has(f.pointer, "capacity_factor_mode")) << f.pointer << ": " << f.message;
+  }
+}
+
 // The registry of a deck, one line per entry: path, text and value.
 std::string Dump(UserData& d) {
   ParameterRegistry reg(d);
@@ -771,7 +851,7 @@ TEST(DeckFormatV2Reader, FrozenFixturesReadAsExpected) {
     for (const auto& h : heater.cycle.Endpoints())
       if (h.stream && h.stream->buffer_tank_.IsActive()) h.stream->buffer_tank_.heater_ = true;
     std::ofstream(dir / "tank_heater.json", std::ios::binary) << SaveDeckV2(heater);
-    // A tapered bed (version 6).
+    // A tapered bed (version 7).
     UserData tapered;
     LoadDeck(tapered, ReadText(kExamples / "Perez2019_A.json"));
     build::SetBedShape(tapered, "tapered");
