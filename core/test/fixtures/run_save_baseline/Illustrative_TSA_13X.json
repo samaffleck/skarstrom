@@ -1,8 +1,7 @@
 {
   "deck": "Illustrative_TSA_13X.json",
-  "load_save_is_file": true,
-  "fnv1a64": "ca3174d3859f521a",
-  "bytes": 14274,
+  "fnv1a64": "3c358423bea3844f",
+  "bytes": 14546,
   "run_writes": [],
   "run_writes_numbers": []
 }

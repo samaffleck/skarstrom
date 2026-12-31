@@ -53,6 +53,7 @@ namespace rj = CEREAL_RAPIDJSON_NAMESPACE;
 namespace fs = std::filesystem;
 
 const fs::path kExamples = fs::current_path() / ".." / "examples" / "decks";
+const fs::path kV1Fixtures = fs::current_path() / "test" / "deck_formats" / "v1";
 const fs::path kCommittedSchema = fs::current_path() / ".." / "docs" / "schema" / "deck-v6.json";
 
 std::string ReadText(const fs::path& p) {
@@ -265,7 +266,7 @@ protected:
     // Structure is ids, names, kinds and the other values the registry does
     // not list, never a registry value under another name.
     static const std::set<std::string> structural = {
-        "$schema", "format", "format_version", "id", "name", "kind", "direction", "components", "category",
+        "$schema", "format", "format_version", "id", "name", "kind", "line", "direction", "components", "category",
         "description", "effectiveness_mode", "key_component", "step_scope", "steps", "target", "material",
         "source_endpoint", "endpoints", "feed", "product", "recycle", "path", "distribution", "lower", "upper",
         "mode", "mean", "sd", "outputs", "text", "x_label", "y_label", "x", "y", "variable", "component",
@@ -434,6 +435,10 @@ TEST_F(DeckFormatV2, EveryExampleDeckIsWrittenCompletelyAndValidates) {
   const auto decks = ExampleDecks();
   ASSERT_GE(decks.size(), 30u);
   for (const auto& path : decks) CheckDeck(path.stem().string(), ReadText(path));
+  // The version 1 fixtures have no sources and sinks: each stream has its own
+  // temperature, composition and pressure.
+  for (const char* name : {"Perez2019_D1", "Arora2021_LiLSX_PSA", "Illustrative_Diluted_Bed", "Illustrative_DAC_TVSA_Degradation"})
+    CheckDeck(std::string("v1 ") + name, ReadText(kV1Fixtures / (std::string(name) + ".json")));
 }
 
 // No example deck has every reaction rate kind, a degradation block of every
@@ -556,10 +561,19 @@ TEST_F(DeckFormatV2, RegistryPathsLandWhereTheLayoutSays) {
   EXPECT_EQ(at["wall.fixed_temperature"], "/wall/boundary/fixed_temperature");
   EXPECT_EQ(at["step[1].time"], "/cycle/steps/0/time");
   EXPECT_EQ(at["endpoint[1].velocity"], "/cycle/steps/0/bottom/streams/0/flow/velocity");
-  EXPECT_EQ(at["endpoint[1].y[CarbonDioxide]"], "/cycle/steps/0/bottom/streams/0/y/CarbonDioxide");
+  EXPECT_EQ(at["line[1].y[CarbonDioxide]"], "/cycle/lines/0/y/CarbonDioxide");
   EXPECT_EQ(at["endpoint[2].valve.cv"], "/cycle/steps/0/top/streams/0/valve/cv");
   EXPECT_EQ(at["kpi[CarbonDioxide].tracked"], "/kpi/components/CarbonDioxide/tracked");
   EXPECT_EQ(at["cost.compressor[1].rated_power"], "/cost/compressor/0/rated_power");
+  {
+    // A stream without a source has its own composition.
+    test::RemoveAllLines(d);
+    const DeckFileV2 own = WriteDeckFileV2(d);
+    const auto y = std::find_if(own.placements.begin(), own.placements.end(),
+                                [](const auto& p) { return p.path == "endpoint[1].y[CarbonDioxide]"; });
+    ASSERT_NE(y, own.placements.end());
+    EXPECT_EQ(y->pointer, "/cycle/steps/0/bottom/streams/0/y/CarbonDioxide");
+  }
   // A pressure ramp nests in its profile object.
   bool ramp = false;
   for (const auto& [path, pointer] : at)

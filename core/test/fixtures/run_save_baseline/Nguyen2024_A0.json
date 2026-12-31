@@ -1,8 +1,7 @@
 {
   "deck": "Nguyen2024_A0.json",
-  "load_save_is_file": true,
-  "fnv1a64": "63f03355b53af43c",
-  "bytes": 21722,
+  "fnv1a64": "5c76af475cc40f50",
+  "bytes": 21891,
   "run_writes": [],
   "run_writes_numbers": []
 }

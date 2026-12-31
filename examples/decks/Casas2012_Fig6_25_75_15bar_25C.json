@@ -1,1714 +1,486 @@
 {
-    "value0": {
-        "cereal_class_version": 4,
-        "Adsorbent_Directory": {
-            "cereal_class_version": 1,
-            "Adsorbents": [
-                {
-                    "key": 1,
-                    "value": {
-                        "cereal_class_version": 6,
-                        "Name": "AP3-60",
-                        "Density": {
-                            "cereal_class_version": 2,
-                            "Value": 850.0,
-                            "Expression": "8.5e+02",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Specific_Heat_Capacity": {
-                            "Value": 1000.0,
-                            "Expression": "1e+03",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Thermal_Conductivity": {
-                            "Value": 0.15,
-                            "Expression": "0.15",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Adsorption_Source": {
-                            "cereal_class_version": 2,
-                            "Mass_Transfer_Models": [
-                                {
-                                    "key": "CarbonDioxide",
-                                    "value": {
-                                        "polymorphic_id": 2147483649,
-                                        "polymorphic_name": "adsim::LinearDrivingForce",
-                                        "ptr_wrapper": {
-                                            "valid": 1,
-                                            "data": {
-                                                "cereal_class_version": 1,
-                                                "value0": {
-                                                    "Mass_Transfer_Coefficient_Model": {
-                                                        "polymorphic_id": 2147483650,
-                                                        "polymorphic_name": "adsim::MassTransferCoefficientSeriesResistance",
-                                                        "ptr_wrapper": {
-                                                            "valid": 1,
-                                                            "data": {
-                                                                "cereal_class_version": 3,
-                                                                "value0": {},
-                                                                "Film_Resistance_Factor": {
-                                                                    "Value": 1.0,
-                                                                    "Expression": "1",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Tortuosity": {
-                                                                    "Value": 3.0,
-                                                                    "Expression": "3",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Macropore_Void_Fraction": {
-                                                                    "Value": 0.35,
-                                                                    "Expression": "0.35",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Molecular_Diffusion_Coefficient": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Crystal_Radius": {
-                                                                    "Value": 0.000001,
-                                                                    "Expression": "1e-06",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Micropore_Diffusivity": {
-                                                                    "Value": 1e-13,
-                                                                    "Expression": "1e-13",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Micropore_Activation_Energy": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Capacity_Factor": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Concentration_Floor": {
-                                                                    "Value": 0.001,
-                                                                    "Expression": "0.001",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Resistances": {
-                                                                    "cereal_class_version": 3,
-                                                                    "Film": false,
-                                                                    "Macropore": false,
-                                                                    "Knudsen": false,
-                                                                    "Micropore": false,
-                                                                    "Lumped": true,
-                                                                    "Molecular": false,
-                                                                    "Surface": false
-                                                                },
-                                                                "Capacity_Factor_Mode": 0,
-                                                                "Mass_Transfer_Coefficient": {
-                                                                    "Value": 0.15,
-                                                                    "Expression": "0.15",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Activation_Energy": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Pore_Radius": {
-                                                                    "Value": 1e-9,
-                                                                    "Expression": "1e-09",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Surface_Diffusivity": {
-                                                                    "Value": 1e-10,
-                                                                    "Expression": "1e-10",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Surface_Activation_Energy": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                },
-                                {
-                                    "key": "Helium",
-                                    "value": {
-                                        "polymorphic_id": 1,
-                                        "ptr_wrapper": {
-                                            "valid": 1,
-                                            "data": {
-                                                "value0": {
-                                                    "Mass_Transfer_Coefficient_Model": {
-                                                        "polymorphic_id": 2,
-                                                        "ptr_wrapper": {
-                                                            "valid": 1,
-                                                            "data": {
-                                                                "value0": {},
-                                                                "Film_Resistance_Factor": {
-                                                                    "Value": 1.0,
-                                                                    "Expression": "1",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Tortuosity": {
-                                                                    "Value": 3.0,
-                                                                    "Expression": "3",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Macropore_Void_Fraction": {
-                                                                    "Value": 0.35,
-                                                                    "Expression": "0.35",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Molecular_Diffusion_Coefficient": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Crystal_Radius": {
-                                                                    "Value": 0.000001,
-                                                                    "Expression": "1e-06",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Micropore_Diffusivity": {
-                                                                    "Value": 1e-13,
-                                                                    "Expression": "1e-13",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Micropore_Activation_Energy": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Capacity_Factor": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Concentration_Floor": {
-                                                                    "Value": 0.001,
-                                                                    "Expression": "0.001",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Resistances": {
-                                                                    "Film": false,
-                                                                    "Macropore": false,
-                                                                    "Knudsen": false,
-                                                                    "Micropore": false,
-                                                                    "Lumped": true,
-                                                                    "Molecular": false,
-                                                                    "Surface": false
-                                                                },
-                                                                "Capacity_Factor_Mode": 0,
-                                                                "Mass_Transfer_Coefficient": {
-                                                                    "Value": 0.5,
-                                                                    "Expression": "0.5",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Activation_Energy": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Pore_Radius": {
-                                                                    "Value": 1e-9,
-                                                                    "Expression": "1e-09",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Surface_Diffusivity": {
-                                                                    "Value": 1e-10,
-                                                                    "Expression": "1e-10",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Surface_Activation_Energy": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                },
-                                {
-                                    "key": "Hydrogen",
-                                    "value": {
-                                        "polymorphic_id": 1,
-                                        "ptr_wrapper": {
-                                            "valid": 1,
-                                            "data": {
-                                                "value0": {
-                                                    "Mass_Transfer_Coefficient_Model": {
-                                                        "polymorphic_id": 2,
-                                                        "ptr_wrapper": {
-                                                            "valid": 1,
-                                                            "data": {
-                                                                "value0": {},
-                                                                "Film_Resistance_Factor": {
-                                                                    "Value": 1.0,
-                                                                    "Expression": "1",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Tortuosity": {
-                                                                    "Value": 3.0,
-                                                                    "Expression": "3",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Macropore_Void_Fraction": {
-                                                                    "Value": 0.35,
-                                                                    "Expression": "0.35",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Molecular_Diffusion_Coefficient": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Crystal_Radius": {
-                                                                    "Value": 0.000001,
-                                                                    "Expression": "1e-06",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Micropore_Diffusivity": {
-                                                                    "Value": 1e-13,
-                                                                    "Expression": "1e-13",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Micropore_Activation_Energy": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Capacity_Factor": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Concentration_Floor": {
-                                                                    "Value": 0.001,
-                                                                    "Expression": "0.001",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Resistances": {
-                                                                    "Film": false,
-                                                                    "Macropore": false,
-                                                                    "Knudsen": false,
-                                                                    "Micropore": false,
-                                                                    "Lumped": true,
-                                                                    "Molecular": false,
-                                                                    "Surface": false
-                                                                },
-                                                                "Capacity_Factor_Mode": 0,
-                                                                "Mass_Transfer_Coefficient": {
-                                                                    "Value": 1.0,
-                                                                    "Expression": "1",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Activation_Energy": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Pore_Radius": {
-                                                                    "Value": 1e-9,
-                                                                    "Expression": "1e-09",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Surface_Diffusivity": {
-                                                                    "Value": 1e-10,
-                                                                    "Expression": "1e-10",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Surface_Activation_Energy": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            ],
-                            "Heat_Of_Adsorption": [
-                                {
-                                    "key": "CarbonDioxide",
-                                    "value": {
-                                        "Value": 26000.0,
-                                        "Expression": "2.6e+04",
-                                        "DisplayUnitIndex": 0
-                                    }
-                                },
-                                {
-                                    "key": "Helium",
-                                    "value": {
-                                        "Value": 0.0,
-                                        "Expression": "0",
-                                        "DisplayUnitIndex": 0
-                                    }
-                                },
-                                {
-                                    "key": "Hydrogen",
-                                    "value": {
-                                        "Value": 9800.0,
-                                        "Expression": "9.8e+03",
-                                        "DisplayUnitIndex": 0
-                                    }
-                                }
-                            ],
-                            "Isotherms": [
-                                {
-                                    "key": 2,
-                                    "value": {
-                                        "polymorphic_id": 2147483651,
-                                        "polymorphic_name": "adsim::InertIsotherm",
-                                        "ptr_wrapper": {
-                                            "valid": 1,
-                                            "data": {
-                                                "cereal_class_version": 2,
-                                                "value0": {},
-                                                "ISO_Params": [
-                                                    {
-                                                        "key": "Helium",
-                                                        "value": {
-                                                            "cereal_class_version": 0
-                                                        }
-                                                    }
-                                                ]
-                                            }
-                                        }
-                                    }
-                                },
-                                {
-                                    "key": 19,
-                                    "value": {
-                                        "polymorphic_id": 2147483652,
-                                        "polymorphic_name": "adsim::ArrheniusSipsIsotherm",
-                                        "ptr_wrapper": {
-                                            "valid": 1,
-                                            "data": {
-                                                "cereal_class_version": 2,
-                                                "value0": {},
-                                                "Isotherm_Params": [
-                                                    {
-                                                        "key": "CarbonDioxide",
-                                                        "value": {
-                                                            "cereal_class_version": 0,
-                                                            "IP_n_inf_a": {
-                                                                "Value": 1.38286,
-                                                                "Expression": "1.38286",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_n_inf_b": {
-                                                                "Value": 5625.93,
-                                                                "Expression": "5625.93",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_k_A": {
-                                                                "Value": 1.6814e-8,
-                                                                "Expression": "1.6814e-08",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_k_B": {
-                                                                "Value": 9160.22,
-                                                                "Expression": "9160.22",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_c_ref": {
-                                                                "Value": 0.832365,
-                                                                "Expression": "0.832365",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_c_amp": {
-                                                                "Value": 0.116571,
-                                                                "Expression": "0.116571",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_c_beta": {
-                                                                "Value": 0.0928714,
-                                                                "Expression": "0.0928714",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_c_Tref": {
-                                                                "Value": 330.129,
-                                                                "Expression": "330.129",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    },
-                                                    {
-                                                        "key": "Hydrogen",
-                                                        "value": {
-                                                            "IP_n_inf_a": {
-                                                                "Value": 6.66,
-                                                                "Expression": "6.66",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_n_inf_b": {
-                                                                "Value": 0.0,
-                                                                "Expression": "0",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_k_A": {
-                                                                "Value": 6.6886e-10,
-                                                                "Expression": "6.6886e-10",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_k_B": {
-                                                                "Value": 9954.73,
-                                                                "Expression": "9954.73",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_c_ref": {
-                                                                "Value": 0.96,
-                                                                "Expression": "0.96",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_c_amp": {
-                                                                "Value": 0.0,
-                                                                "Expression": "0",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_c_beta": {
-                                                                "Value": 0.0,
-                                                                "Expression": "0",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_c_Tref": {
-                                                                "Value": 298.15,
-                                                                "Expression": "298.15",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    }
-                                                ]
-                                            }
-                                        }
-                                    }
-                                }
-                            ],
-                            "Isotherm_Map": [
-                                {
-                                    "key": "CarbonDioxide",
-                                    "value": 19
-                                },
-                                {
-                                    "key": "Helium",
-                                    "value": 2
-                                },
-                                {
-                                    "key": "Hydrogen",
-                                    "value": 19
-                                }
-                            ],
-                            "Mixing_Rule": 0,
-                            "Heat_Of_Adsorption_Mode": [
-                                {
-                                    "key": "CarbonDioxide",
-                                    "value": 0
-                                },
-                                {
-                                    "key": "Helium",
-                                    "value": 0
-                                },
-                                {
-                                    "key": "Hydrogen",
-                                    "value": 0
-                                }
-                            ]
-                        },
-                        "Particle_Void_Fraction": {
-                            "Value": 0.5685279187817258,
-                            "Expression": "0.5685279187817258",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Reaction_Source": {
-                            "cereal_class_version": 2,
-                            "Reactions": [],
-                            "Next_Reaction_ID": 0,
-                            "Reference_Capacities": []
-                        },
-                        "Pore_Structure": {
-                            "cereal_class_version": 2,
-                            "Pore_Radius": {
-                                "Value": 0.0,
-                                "Expression": "0",
-                                "DisplayUnitIndex": 0
-                            },
-                            "Tortuosity": {
-                                "Value": 3.0,
-                                "Expression": "3",
-                                "DisplayUnitIndex": 0
-                            },
-                            "Permeability": {
-                                "Value": 0.0,
-                                "Expression": "0",
-                                "DisplayUnitIndex": 0
-                            }
-                        }
-                    }
-                }
-            ],
-            "Next_ID": 1
-        },
-        "Bed": {
-            "cereal_class_version": 4,
-            "Shape": {
-                "index": 0,
-                "data": {
-                    "cereal_class_version": 0,
-                    "Diameter": {
-                        "Value": 0.025,
-                        "Expression": "0.025",
-                        "DisplayUnitIndex": 0
-                    }
-                }
-            },
-            "Wall": {
-                "cereal_class_version": 4,
-                "Material": 1,
-                "Density": {
-                    "Value": 8000.0,
-                    "Expression": "8e+03",
-                    "DisplayUnitIndex": 0
-                },
-                "Specific_Heat_Capacity": {
-                    "Value": 500.0,
-                    "Expression": "5e+02",
-                    "DisplayUnitIndex": 0
-                },
-                "Thermal_Conductivity": {
-                    "Value": 0.0,
-                    "Expression": "0",
-                    "DisplayUnitIndex": 0
-                },
-                "Wall_Thickness": {
-                    "Value": 0.0075,
-                    "Expression": "0.0075",
-                    "DisplayUnitIndex": 0
-                },
-                "Design_Pressure": {
-                    "Value": 0.0,
-                    "Expression": "0",
-                    "DisplayUnitIndex": 0
-                },
-                "Design_Temperature": {
-                    "Value": 293.0,
-                    "Expression": "293",
-                    "DisplayUnitIndex": 0
-                },
-                "Weld_Joint_Efficiency": {
-                    "Value": 1.0,
-                    "Expression": "1",
-                    "DisplayUnitIndex": 0
-                },
-                "Vacuum_Service": false,
-                "Design_Code": 0,
-                "Corrosion_Allowance": {
-                    "Value": 0.0,
-                    "Expression": "0",
-                    "DisplayUnitIndex": 0
-                }
-            },
-            "Layers": {
-                "cereal_class_version": 1,
-                "Layers": [
-                    {
-                        "cereal_class_version": 7,
-                        "Name": "AP3-60",
-                        "Domain": {
-                            "cereal_class_version": 0,
-                            "Number_Of_Cells": 160,
-                            "Length": {
-                                "Value": 1.2,
-                                "Expression": "1.2",
-                                "DisplayUnitIndex": 0
-                            }
-                        },
-                        "Bed_Void_Fraction": {
-                            "Value": 0.403,
-                            "Expression": "0.403",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Particle_Diameter": {
-                            "Value": 0.003,
-                            "Expression": "0.003",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Momentum_Model": 0,
-                        "Layer_Equations": {
-                            "cereal_class_version": 1,
-                            "Dispersion_Model": {
-                                "polymorphic_id": 2147483653,
-                                "polymorphic_name": "adsim::DispersionModelRuthven",
-                                "ptr_wrapper": {
-                                    "valid": 1,
-                                    "data": {
-                                        "cereal_class_version": 3,
-                                        "value0": {
-                                            "cereal_class_version": 0
-                                        }
-                                    }
-                                }
-                            },
-                            "Heat_Dispersion_Model": {
-                                "polymorphic_id": 2147483654,
-                                "polymorphic_name": "adsim::HeatDispersionModelConstant",
-                                "ptr_wrapper": {
-                                    "valid": 1,
-                                    "data": {
-                                        "cereal_class_version": 1,
-                                        "value0": {
-                                            "cereal_class_version": 0
-                                        },
-                                        "Constant_Longitudinal_Heat_Dispersion": {
-                                            "Value": 0.0,
-                                            "Expression": "0",
-                                            "DisplayUnitIndex": 0
-                                        }
-                                    }
-                                }
-                            },
-                            "Internal_Heat_Transfer_Model": {
-                                "polymorphic_id": 2147483655,
-                                "polymorphic_name": "adsim::InternalHeatTransferModel_Leva",
-                                "ptr_wrapper": {
-                                    "valid": 1,
-                                    "data": {
-                                        "cereal_class_version": 1,
-                                        "value0": {
-                                            "cereal_class_version": 0
-                                        },
-                                        "Leva_eta1": {
-                                            "Value": 41.13,
-                                            "Expression": "41.13",
-                                            "DisplayUnitIndex": 0
-                                        },
-                                        "Leva_eta2": {
-                                            "Value": 0.32,
-                                            "Expression": "0.32",
-                                            "DisplayUnitIndex": 0
-                                        },
-                                        "Leva_exp_coeff": {
-                                            "Value": 6.0,
-                                            "Expression": "6",
-                                            "DisplayUnitIndex": 0
-                                        }
-                                    }
-                                }
-                            },
-                            "External_Heat_Transfer_Model": {
-                                "polymorphic_id": 2147483656,
-                                "polymorphic_name": "adsim::ConstantExternalHeatTransferModel",
-                                "ptr_wrapper": {
-                                    "valid": 1,
-                                    "data": {
-                                        "cereal_class_version": 1,
-                                        "value0": {
-                                            "cereal_class_version": 0
-                                        },
-                                        "Wall_Ambient_Heat_Transfer_Coefficient": {
-                                            "Value": 5.0,
-                                            "Expression": "5",
-                                            "DisplayUnitIndex": 0
-                                        }
-                                    }
-                                }
-                            },
-                            "Thermal_Equilibrium_Mode": 0,
-                            "Particle_Heat_Transfer_Model": {
-                                "polymorphic_id": 0
-                            }
-                        },
-                        "Composition": [
-                            {
-                                "key": 1,
-                                "value": {
-                                    "Value": 1.0,
-                                    "Expression": "1",
-                                    "DisplayUnitIndex": 0
-                                }
-                            }
-                        ],
-                        "ID": 1,
-                        "Kind": 0,
-                        "Structured_Geometry": {
-                            "cereal_class_version": 2,
-                            "Channel_Shape": 0,
-                            "Cell_Density": {
-                                "Value": 620000.0,
-                                "Expression": "6.2e+05",
-                                "DisplayUnitIndex": 0
-                            },
-                            "Wall_Thickness": {
-                                "Value": 0.000165,
-                                "Expression": "0.000165",
-                                "DisplayUnitIndex": 0
-                            },
-                            "Sheet_Thickness": {
-                                "Value": 0.0002,
-                                "Expression": "0.0002",
-                                "DisplayUnitIndex": 0
-                            },
-                            "Gap": {
-                                "Value": 0.0002,
-                                "Expression": "0.0002",
-                                "DisplayUnitIndex": 0
-                            },
-                            "Washcoat_Thickness": {
-                                "Value": 0.0,
-                                "Expression": "0",
-                                "DisplayUnitIndex": 0
-                            },
-                            "Entrance_Effects": false
-                        },
-                        "Film_Correlation": 0,
-                        "Particle_Shape": 0
-                    }
-                ],
-                "Next_Layer_ID": 1
-            },
-            "Equations": {
-                "cereal_class_version": 2,
-                "Wall_Temperature_Boundary_Condition": {
-                    "polymorphic_id": 2147483657,
-                    "polymorphic_name": "adsim::WallTemperatureBoundaryConditionZeroFlux",
-                    "ptr_wrapper": {
-                        "valid": 1,
-                        "data": {
-                            "cereal_class_version": 1,
-                            "value0": {
-                                "cereal_class_version": 0
-                            }
-                        }
-                    }
-                },
-                "Thermal_Equilibrium_Mode": 0,
-                "Particle_Heat_Transfer_Model": {
-                    "polymorphic_id": 2147483658,
-                    "polymorphic_name": "adsim::ConstantParticleHeatTransferModel",
-                    "ptr_wrapper": {
-                        "valid": 1,
-                        "data": {
-                            "cereal_class_version": 1,
-                            "value0": {
-                                "cereal_class_version": 0
-                            },
-                            "Particle_Heat_Transfer_Coefficient": {
-                                "Value": 100.0,
-                                "Expression": "1e+02",
-                                "DisplayUnitIndex": 0
-                            }
-                        }
-                    }
-                },
-                "Energy_Balance_Mode": 0,
-                "Isothermal_Temperature_From_Initial_Conditions": true,
-                "Isothermal_Temperature": {
-                    "Value": 298.15,
-                    "Expression": "298.15",
-                    "DisplayUnitIndex": 0
-                }
-            },
-            "Ambient_Temperature": {
-                "Value": 298.15,
-                "Expression": "298.15",
-                "DisplayUnitIndex": 0
-            },
-            "Bottom_Void": {
-                "cereal_class_version": 2,
-                "Enabled": false,
-                "Volume": {
-                    "Value": 0.0001,
-                    "Expression": "0.0001",
-                    "DisplayUnitIndex": 0
-                },
-                "Resistance_Coefficient": {
-                    "Value": 0.0,
-                    "Expression": "0",
-                    "DisplayUnitIndex": 0
-                }
-            },
-            "Top_Void": {
-                "Enabled": false,
-                "Volume": {
-                    "Value": 0.0001,
-                    "Expression": "0.0001",
-                    "DisplayUnitIndex": 0
-                },
-                "Resistance_Coefficient": {
-                    "Value": 0.0,
-                    "Expression": "0",
-                    "DisplayUnitIndex": 0
-                }
-            }
-        },
-        "Fluid": {
-            "cereal_class_version": 8,
-            "Components": [
-                "CarbonDioxide",
-                "Hydrogen",
-                "Helium"
-            ],
-            "Adsorbed_Heat_Capacity": [
-                {
-                    "key": "CarbonDioxide",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                },
-                {
-                    "key": "Helium",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                },
-                {
-                    "key": "Hydrogen",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                }
-            ],
-            "Adsorbed_Heat_Capacity_Mode": 0,
-            "Heat_Of_Adsorption_Convention": 0,
-            "Gas_Heat_Capacity_Mode": 1,
-            "Gas_Heat_Capacity": [
-                {
-                    "key": "CarbonDioxide",
-                    "value": {
-                        "Value": 38.73,
-                        "Expression": "38.73",
-                        "DisplayUnitIndex": 0
-                    }
-                },
-                {
-                    "key": "Helium",
-                    "value": {
-                        "Value": 20.79,
-                        "Expression": "20.79",
-                        "DisplayUnitIndex": 0
-                    }
-                },
-                {
-                    "key": "Hydrogen",
-                    "value": {
-                        "Value": 29.06,
-                        "Expression": "29.06",
-                        "DisplayUnitIndex": 0
-                    }
-                }
-            ],
-            "Viscosity_Mode": 0,
-            "Viscosity": {
-                "Value": 0.000018,
-                "Expression": "1.8e-05",
-                "DisplayUnitIndex": 0
-            },
-            "Wall_Film_Components": [],
-            "Wall_Film_Rate_Multiplier": {
-                "Value": 1.0,
-                "Expression": "1",
-                "DisplayUnitIndex": 0
-            },
-            "Wall_Film_Evaporation_Holdup": {
-                "Value": 0.001,
-                "Expression": "0.001",
-                "DisplayUnitIndex": 0
-            },
-            "Holdup_Components": [],
-            "Holdup_Rate_Multiplier": {
-                "Value": 1.0,
-                "Expression": "1",
-                "DisplayUnitIndex": 0
-            },
-            "Holdup_Evaporation_Holdup": {
-                "Value": 0.001,
-                "Expression": "0.001",
-                "DisplayUnitIndex": 0
-            },
-            "Holdup_Max_Holdup": {
-                "Value": 0.0,
-                "Expression": "0",
-                "DisplayUnitIndex": 0
-            },
-            "Phase": 0,
-            "Liquid_Reference_Temperature": {
-                "Value": 298.15,
-                "Expression": "298.15",
-                "DisplayUnitIndex": 0
-            },
-            "Liquid_Reference_Pressure": {
-                "Value": 100000.0,
-                "Expression": "1e+05",
-                "DisplayUnitIndex": 0
-            },
-            "Liquid_Molar_Volume": {
-                "Value": 0.0,
-                "Expression": "0",
-                "DisplayUnitIndex": 0
-            },
-            "Liquid_Expansivity": {
-                "Value": 0.0,
-                "Expression": "0",
-                "DisplayUnitIndex": 0
-            },
-            "Liquid_Compressibility": {
-                "Value": 0.0,
-                "Expression": "0",
-                "DisplayUnitIndex": 0
-            },
-            "Liquid_Association_Factor": {
-                "Value": 0.0,
-                "Expression": "0",
-                "DisplayUnitIndex": 0
-            },
-            "Solute_Molar_Volume": [
-                {
-                    "key": "CarbonDioxide",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                },
-                {
-                    "key": "Helium",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                },
-                {
-                    "key": "Hydrogen",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                }
-            ],
-            "User_Components": [],
-            "Solute_Diffusivity": [
-                {
-                    "key": "CarbonDioxide",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                },
-                {
-                    "key": "Helium",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                },
-                {
-                    "key": "Hydrogen",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                }
-            ],
-            "Component_Abstol": [
-                {
-                    "key": "CarbonDioxide",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                },
-                {
-                    "key": "Helium",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                },
-                {
-                    "key": "Hydrogen",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                }
-            ]
-        },
-        "Initial_Conditions": {
-            "cereal_class_version": 5,
-            "Initial_Temperature": {
-                "Value": 298.15,
-                "Expression": "298.15",
-                "DisplayUnitIndex": 0
-            },
-            "Initial_Wall_Temperature": {
-                "Value": 298.15,
-                "Expression": "298.15",
-                "DisplayUnitIndex": 0
-            },
-            "Initial_Pressure": {
-                "Value": 1500000.0,
-                "Expression": "1.5e+06",
-                "DisplayUnitIndex": 0
-            },
-            "Initial_Velocity": {
-                "Value": 0.0,
-                "Expression": "0",
-                "DisplayUnitIndex": 0
-            },
-            "Initial_Composition": [
-                {
-                    "key": "CarbonDioxide",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                },
-                {
-                    "key": "Helium",
-                    "value": {
-                        "Value": 1.0,
-                        "Expression": "1",
-                        "DisplayUnitIndex": 0
-                    }
-                },
-                {
-                    "key": "Hydrogen",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                }
-            ],
-            "Adsorbed_Concentration": [],
-            "Initial_Wall_Liquid_Film": {
-                "Value": 0.0,
-                "Expression": "0",
-                "DisplayUnitIndex": 0
-            },
-            "Initial_Liquid_Holdup": {
-                "Value": 0.0,
-                "Expression": "0",
-                "DisplayUnitIndex": 0
-            }
-        },
-        "Cycle": {
-            "cereal_class_version": 2,
-            "Number_Of_Cycles": 1,
-            "Step_List": [
-                {
-                    "cereal_class_version": 6,
-                    "Step_Time": {
-                        "Value": 1800.0,
-                        "Expression": "1.8e+03",
-                        "DisplayUnitIndex": 0
-                    },
-                    "Top_Boundary_Condition": {
-                        "polymorphic_id": 2147483659,
-                        "polymorphic_name": "adsim::PressureBoundaryCondition",
-                        "ptr_wrapper": {
-                            "id": 2147483649,
-                            "data": {
-                                "cereal_class_version": 5,
-                                "value0": {
-                                    "cereal_class_version": 0,
-                                    "Boundary_Condition_Location": 0,
-                                    "Boundary_Condition_Direction": 1
-                                },
-                                "Inlet_Temperature": {
-                                    "Value": 293.0,
-                                    "Expression": "293",
-                                    "DisplayUnitIndex": 0
-                                },
-                                "Inlet_Mole_Fraction": [
-                                    {
-                                        "key": "CarbonDioxide",
-                                        "value": {
-                                            "Value": 0.0,
-                                            "Expression": "0",
-                                            "DisplayUnitIndex": 0
-                                        }
-                                    },
-                                    {
-                                        "key": "Helium",
-                                        "value": {
-                                            "Value": 1.0,
-                                            "Expression": "1",
-                                            "DisplayUnitIndex": 0
-                                        }
-                                    },
-                                    {
-                                        "key": "Hydrogen",
-                                        "value": {
-                                            "Value": 0.0,
-                                            "Expression": "0",
-                                            "DisplayUnitIndex": 0
-                                        }
-                                    }
-                                ],
-                                "Boundary_Pressure": {
-                                    "polymorphic_id": 2147483660,
-                                    "polymorphic_name": "adsim::ConstantBoundaryValue",
-                                    "ptr_wrapper": {
-                                        "valid": 1,
-                                        "data": {
-                                            "cereal_class_version": 2,
-                                            "value0": {},
-                                            "Constant_Value": {
-                                                "Value": 1500000.0,
-                                                "Expression": "1.5e+06",
-                                                "DisplayUnitIndex": 0
-                                            }
-                                        }
-                                    }
-                                },
-                                "Boundary_Condition_Connection": {
-                                    "cereal_class_version": 1,
-                                    "Connection_Type": 0,
-                                    "Pair_ID": 0
-                                },
-                                "Pump": {
-                                    "polymorphic_id": 2147483661,
-                                    "polymorphic_name": "adsim::Compressor",
-                                    "ptr_wrapper": {
-                                        "valid": 1,
-                                        "data": {
-                                            "cereal_class_version": 2,
-                                            "value0": {
-                                                "cereal_class_version": 3,
-                                                "Use_Pump": false,
-                                                "Polytropic_Index": {
-                                                    "Value": 1.4,
-                                                    "Expression": "1.4",
-                                                    "DisplayUnitIndex": 0
-                                                },
-                                                "Energy_Equation": {
-                                                    "polymorphic_id": 2147483662,
-                                                    "polymorphic_name": "adsim::IsothermalCompressorEnergyModel",
-                                                    "ptr_wrapper": {
-                                                        "valid": 1,
-                                                        "data": {
-                                                            "cereal_class_version": 1,
-                                                            "value0": {
-                                                                "cereal_class_version": 0
-                                                            }
-                                                        }
-                                                    }
-                                                },
-                                                "Efficiency_Model": {
-                                                    "polymorphic_id": 2147483663,
-                                                    "polymorphic_name": "adsim::ConstantPumpEfficiencyModel",
-                                                    "ptr_wrapper": {
-                                                        "valid": 1,
-                                                        "data": {
-                                                            "cereal_class_version": 2,
-                                                            "value0": {
-                                                                "cereal_class_version": 0
-                                                            },
-                                                            "Efficiency": {
-                                                                "Value": 0.7,
-                                                                "Expression": "0.7",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            },
-                                            "Suction_Pressure": {
-                                                "Value": 100000.0,
-                                                "Expression": "1e+05",
-                                                "DisplayUnitIndex": 0
-                                            }
-                                        }
-                                    }
-                                },
-                                "Buffer_Tank_Source": {
-                                    "cereal_class_version": 3,
-                                    "Active": false,
-                                    "Percentage": {
-                                        "Value": 100.0,
-                                        "Expression": "1e+02",
-                                        "DisplayUnitIndex": 0
-                                    },
-                                    "Source_Step_Name": "",
-                                    "Source_Endpoint_Name": "",
-                                    "Source_Step_ID": 0,
-                                    "Source_Endpoint_ID": 0
-                                },
-                                "Cycle_Endpoint_Summary": {
-                                    "cereal_class_version": 1,
-                                    "Is_Valid": true,
-                                    "Total_Moles": 9.871085125025316,
-                                    "Average_Temperature": 302.5406494665147,
-                                    "Average_Mole_Fraction": [
-                                        {
-                                            "key": "CarbonDioxide",
-                                            "value": 0.17196776627237218
-                                        },
-                                        {
-                                            "key": "Helium",
-                                            "value": 0.026807323020047816
-                                        },
-                                        {
-                                            "key": "Hydrogen",
-                                            "value": 0.80122491070758
-                                        }
-                                    ],
-                                    "Source_Cycle_Index": 0
-                                },
-                                "Inlet_Temperature_Profile": {
-                                    "polymorphic_id": 0
-                                },
-                                "Endpoint_ID": 2
-                            }
-                        }
-                    },
-                    "Bottom_Boundary_Condition": {
-                        "polymorphic_id": 2147483664,
-                        "polymorphic_name": "adsim::FlowBoundaryCondition",
-                        "ptr_wrapper": {
-                            "id": 2147483650,
-                            "data": {
-                                "cereal_class_version": 1,
-                                "value0": {
-                                    "Boundary_Condition_Location": 1,
-                                    "Boundary_Condition_Direction": 0
-                                },
-                                "Boundary_Stream_List": [
-                                    {
-                                        "polymorphic_id": 2147483665,
-                                        "polymorphic_name": "adsim::BoundaryStream",
-                                        "ptr_wrapper": {
-                                            "valid": 1,
-                                            "data": {
-                                                "cereal_class_version": 1,
-                                                "value0": {
-                                                    "cereal_class_version": 5,
-                                                    "Stream_Name": "CO2/H2 Feed",
-                                                    "Boundary_Temperature": {
-                                                        "Value": 298.15,
-                                                        "Expression": "298.15",
-                                                        "DisplayUnitIndex": 0
-                                                    },
-                                                    "Boundary_Mole_Fraction": [
-                                                        {
-                                                            "key": "CarbonDioxide",
-                                                            "value": {
-                                                                "Value": 0.25,
-                                                                "Expression": "0.25",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        },
-                                                        {
-                                                            "key": "Helium",
-                                                            "value": {
-                                                                "Value": 0.0,
-                                                                "Expression": "0",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        },
-                                                        {
-                                                            "key": "Hydrogen",
-                                                            "value": {
-                                                                "Value": 0.75,
-                                                                "Expression": "0.75",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    ],
-                                                    "Boundary_Connection": {
-                                                        "Connection_Type": 0,
-                                                        "Pair_ID": 0
-                                                    },
-                                                    "Buffer_Tank_Source": {
-                                                        "Active": false,
-                                                        "Percentage": {
-                                                            "Value": 100.0,
-                                                            "Expression": "1e+02",
-                                                            "DisplayUnitIndex": 0
-                                                        },
-                                                        "Source_Step_Name": "",
-                                                        "Source_Endpoint_Name": "",
-                                                        "Source_Step_ID": 0,
-                                                        "Source_Endpoint_ID": 0
-                                                    },
-                                                    "Cycle_Endpoint_Summary": {
-                                                        "Is_Valid": true,
-                                                        "Total_Moles": 10.891872975876895,
-                                                        "Average_Temperature": 298.15000000000028,
-                                                        "Average_Mole_Fraction": [
-                                                            {
-                                                                "key": "CarbonDioxide",
-                                                                "value": 0.24999999999999979
-                                                            },
-                                                            {
-                                                                "key": "Helium",
-                                                                "value": 0.0
-                                                            },
-                                                            {
-                                                                "key": "Hydrogen",
-                                                                "value": 0.7500000000000003
-                                                            }
-                                                        ],
-                                                        "Source_Cycle_Index": 0
-                                                    },
-                                                    "Temperature_Profile": {
-                                                        "polymorphic_id": 0
-                                                    },
-                                                    "Endpoint_ID": 1
-                                                },
-                                                "Boundary_Flow": {
-                                                    "polymorphic_id": 2147483666,
-                                                    "polymorphic_name": "adsim::VolumetricFlowBoundaryValue",
-                                                    "ptr_wrapper": {
-                                                        "valid": 1,
-                                                        "data": {
-                                                            "cereal_class_version": 2,
-                                                            "value0": {},
-                                                            "Profile": {
-                                                                "polymorphic_id": 12,
-                                                                "ptr_wrapper": {
-                                                                    "valid": 1,
-                                                                    "data": {
-                                                                        "value0": {},
-                                                                        "Constant_Value": {
-                                                                            "Value": 0.00001,
-                                                                            "Expression": "1e-05",
-                                                                            "DisplayUnitIndex": 0
-                                                                        }
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                },
-                                                "Pump": {
-                                                    "polymorphic_id": 13,
-                                                    "ptr_wrapper": {
-                                                        "valid": 1,
-                                                        "data": {
-                                                            "value0": {
-                                                                "Use_Pump": false,
-                                                                "Polytropic_Index": {
-                                                                    "Value": 1.4,
-                                                                    "Expression": "1.4",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Energy_Equation": {
-                                                                    "polymorphic_id": 14,
-                                                                    "ptr_wrapper": {
-                                                                        "valid": 1,
-                                                                        "data": {
-                                                                            "value0": {}
-                                                                        }
-                                                                    }
-                                                                },
-                                                                "Efficiency_Model": {
-                                                                    "polymorphic_id": 15,
-                                                                    "ptr_wrapper": {
-                                                                        "valid": 1,
-                                                                        "data": {
-                                                                            "value0": {},
-                                                                            "Efficiency": {
-                                                                                "Value": 0.7,
-                                                                                "Expression": "0.7",
-                                                                                "DisplayUnitIndex": 0
-                                                                            }
-                                                                        }
-                                                                    }
-                                                                }
-                                                            },
-                                                            "Suction_Pressure": {
-                                                                "Value": 100000.0,
-                                                                "Expression": "1e+05",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                ]
-                            }
-                        }
-                    },
-                    "Step_Name": "Feed",
-                    "Energy_Sources": [],
-                    "Step_Fraction": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    },
-                    "ID": 1,
-                    "Heating_Medium": {
-                        "cereal_class_version": 1,
-                        "Enabled": false,
-                        "Temperature": {
-                            "Value": 293.0,
-                            "Expression": "293",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Temperature_Profile": {
-                            "polymorphic_id": 0
-                        },
-                        "Heat_Transfer_Coefficient": {
-                            "Value": 100.0,
-                            "Expression": "1e+02",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Exchanger_Area_Per_Volume": {
-                            "Value": 0.0,
-                            "Expression": "0",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Exchanger_Heat_Transfer_Coefficient": {
-                            "Value": 100.0,
-                            "Expression": "1e+02",
-                            "DisplayUnitIndex": 0
-                        }
-                    }
-                }
-            ],
-            "Step_Time_Mode": 0,
-            "Total_Cycle_Time": {
-                "Value": 100.0,
-                "Expression": "1e+02",
-                "DisplayUnitIndex": 0
-            }
-        },
-        "Solver_Settings": {
-            "cereal_class_version": 8,
-            "Maximum_Number_Of_Steps": 100000,
-            "Initial_Step_Size": {
-                "Value": 1e-10,
-                "Expression": "1e-10",
-                "DisplayUnitIndex": 0
-            },
-            "Minimum_Step_Size": {
-                "Value": 1e-15,
-                "Expression": "1e-15",
-                "DisplayUnitIndex": 0
-            },
-            "Maximum_Step_Size": {
-                "Value": 0.0,
-                "Expression": "0",
-                "DisplayUnitIndex": 0
-            },
-            "Relative_Tolerance": {
-                "Value": 0.000001,
-                "Expression": "1e-06",
-                "DisplayUnitIndex": 0
-            },
-            "Maximum_Backwards_Difference_Formula_Order": 5,
-            "Maximum_Nonlinear_Itterations_Per_Step": 15,
-            "Maximum_Nonlinear_Convergence_Failures": 200,
-            "Maximum_Error_Test_Failures": 40,
-            "Cyclic_Steady_State": {
-                "cereal_class_version": 3,
-                "CSS_Method": 0,
-                "molar_absolute_tolerance": {
-                    "Value": 0.0001,
-                    "Expression": "0.0001",
-                    "DisplayUnitIndex": 0
-                },
-                "molar_relative_tolerance": {
-                    "Value": 0.0001,
-                    "Expression": "0.0001",
-                    "DisplayUnitIndex": 0
-                },
-                "mass_balance_tolerance": {
-                    "Value": 0.005,
-                    "Expression": "0.005",
-                    "DisplayUnitIndex": 0
-                },
-                "min_cycles": 5,
-                "state_tolerance": {
-                    "Value": 0.00002,
-                    "Expression": "2e-05",
-                    "DisplayUnitIndex": 0
-                },
-                "consecutive_cycles": 3
-            },
-            "max_cycles_to_keep": 1,
-            "Maximum_Iterations_Per_Step": 50000,
-            "Advection_Scheme": 3,
-            "Accelerate_Cyclic_Steady_State": {
-                "cereal_class_version": 0,
-                "Method": 0
-            },
-            "Maximum_Log_Points_Per_Step": 200,
-            "Warnings": {
-                "cereal_class_version": 8,
-                "Pressure_Step_Change": true,
-                "Wall_Thickness": true,
-                "Design_Pressure": true,
-                "Vacuum": true,
-                "Design_Temperature": true,
-                "Fluidisation": true,
-                "Channel_Reynolds": true,
-                "Mole_Fraction_Sum": true,
-                "Mass_Balance_Stuck": true,
-                "Step_Retries": true,
-                "Outlet_Backflow": true,
-                "Reaction_Stiff": true,
-                "Connection_Pressure": true,
-                "Supersaturation": true,
-                "Liquid_Holdup": true,
-                "Energy_Balance": true
-            },
-            "Valve_Bed_Pressure": 0,
-            "Trace_Tolerance_Factor": {
-                "Value": 0.0001,
-                "Expression": "0.0001",
-                "DisplayUnitIndex": 0
-            }
-        },
-        "Experimental_Data": {
-            "cereal_class_version": 1,
-            "Data": []
-        },
-        "System_Information": {
-            "cereal_class_version": 0,
-            "Title": "Casas 2012 - Fig. 6 (25/75, 15 bar, 25 C)",
-            "Description": "Binary CO2/H2 breakthrough on AP3-60 activated carbon (Casas et al. 2012). CO2-lean 25/75 CO2/H2 feed at 15 bar and 25 C, predicted with the same isotherm and transport parameters fitted to the 50/50 reference case.",
-            "Author": "Sam Affleck",
-            "Version": 3
-        },
-        "KPI_Config": {
-            "cereal_class_version": 5,
-            "Per_Component": [
-                {
-                    "cereal_class_version": 2,
-                    "Product_Component": "CarbonDioxide",
-                    "Tracked": false,
-                    "Feed_Endpoints": [],
-                    "Product_Endpoints": [],
-                    "Recycle_Endpoints": []
-                },
-                {
-                    "Product_Component": "Hydrogen",
-                    "Tracked": false,
-                    "Feed_Endpoints": [],
-                    "Product_Endpoints": [],
-                    "Recycle_Endpoints": []
-                },
-                {
-                    "Product_Component": "Helium",
-                    "Tracked": false,
-                    "Feed_Endpoints": [],
-                    "Product_Endpoints": [],
-                    "Recycle_Endpoints": []
-                }
-            ],
-            "Reaction": {
-                "cereal_class_version": 0,
-                "Key_Reactant": "",
-                "Products": [],
-                "Space_Time_Yield_Basis": 0
-            },
-            "Breakthrough_Fraction": 0.1
-        },
-        "Variable_Registry": {
-            "cereal_class_version": 1,
-            "Variables": []
-        },
-        "Cost_Estimator": {
-            "vessel_cost": {
-                "installation_factor": 4.0
-            },
-            "compressors": {
-                "units": [
-                    {
-                        "label": "Compressor",
-                        "rated_power_kW": 100.0,
-                        "reference_cost": 30000.0,
-                        "reference_power_kW": 100.0,
-                        "cost_exponent": 0.67,
-                        "count": 1
-                    }
-                ]
-            },
-            "vacuum_pumps": {
-                "units": [
-                    {
-                        "label": "Vacuum pump",
-                        "rated_power_kW": 50.0,
-                        "reference_cost": 20000.0,
-                        "reference_power_kW": 50.0,
-                        "cost_exponent": 0.67,
-                        "count": 1
-                    }
-                ]
-            },
-            "pipework_cost": {
-                "pipe_segments": []
-            },
-            "valve_cost": {
-                "valves": []
-            },
-            "heat_exchanger_cost": {
-                "include": false,
-                "cost": 0.0
-            },
-            "adsorbent_cost_per_kg": [],
-            "adsorbent_replacement_years": 5.0,
-            "vessel_count": 1,
-            "train_count": 1,
-            "operating_days_per_year": 330,
-            "plant_life_years": 25.0,
-            "discount_rate": 0.08,
-            "electricity_cost_per_kWh": 0.04,
-            "maintenance_fraction": 0.03,
-            "overhead_fraction": 0.02,
-            "labour_cost_per_year": 50000.0
-        },
-        "Sensitivity_Study": {
-            "cereal_class_version": 0,
-            "Inputs": [],
-            "Outputs": [],
-            "Policy": {
-                "cereal_class_version": 0,
-                "Require_CSS": true,
-                "Cycles": 0,
-                "Settings": []
-            },
-            "Seed": 1,
-            "Trajectories": 10,
-            "Levels": 4,
-            "Threshold": 0.1,
-            "Runs": 100,
-            "Batch": 50,
-            "Max_Runs": 400,
-            "Rel_Tol": 0.1,
-            "Bootstrap": 1000
-        }
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v6.json",
+  "format": "skarstrom-deck",
+  "format_version": 6,
+  "info": {
+    "title": "Casas 2012 - Fig. 6 (25/75, 15 bar, 25 C)",
+    "description": "Binary CO2/H2 breakthrough on AP3-60 activated carbon (Casas et al. 2012). CO2-lean 25/75 CO2/H2 feed at 15 bar and 25 C, predicted with the same isotherm and transport parameters fitted to the 50/50 reference case.",
+    "author": "Sam Affleck"
+  },
+  "fluid": {
+    "components": ["CarbonDioxide", "Hydrogen", "Helium"],
+    "adsorbed_heat_capacity_mode": "constant",
+    "heat_of_adsorption_convention": "isosteric",
+    "gas_heat_capacity_mode": "constant",
+    "viscosity_mode": "polynomial",
+    "viscosity": "1.8e-05",
+    "thermal_conductivity_mode": "polynomial",
+    "thermal_conductivity": "0.025",
+    "phase": "gas",
+    "equation_of_state": "ideal_gas",
+    "binary_interaction": {
+      "CarbonDioxide": {
+        "Hydrogen": "0",
+        "Helium": "0"
+      },
+      "Hydrogen": {
+        "Helium": "0"
+      }
+    },
+    "liquid_reference_temperature": "298.15",
+    "liquid_reference_pressure": "1e+05",
+    "liquid_molar_volume": "0",
+    "liquid_expansivity": "0",
+    "liquid_compressibility": "0",
+    "liquid_association_factor": "0",
+    "solute_molar_volume": {
+      "CarbonDioxide": "0",
+      "Hydrogen": "0",
+      "Helium": "0"
+    },
+    "solute_diffusivity": {
+      "CarbonDioxide": "0",
+      "Hydrogen": "0",
+      "Helium": "0"
+    },
+    "component_abstol": {
+      "CarbonDioxide": "0",
+      "Hydrogen": "0",
+      "Helium": "0"
+    },
+    "adsorbed_heat_capacity": {
+      "CarbonDioxide": "0",
+      "Hydrogen": "0",
+      "Helium": "0"
+    },
+    "gas_heat_capacity": {
+      "CarbonDioxide": "38.73",
+      "Hydrogen": "29.06",
+      "Helium": "20.79"
     }
+  },
+  "condensation": {
+    "wall_film": {
+      "enabled": {
+        "CarbonDioxide": false,
+        "Hydrogen": false,
+        "Helium": false
+      },
+      "rate_multiplier": "1",
+      "evaporation_holdup": "0.001"
+    },
+    "holdup": {
+      "enabled": {
+        "CarbonDioxide": false,
+        "Hydrogen": false,
+        "Helium": false
+      },
+      "rate_multiplier": "1",
+      "evaporation_holdup": "0.001",
+      "max_holdup": "0"
+    }
+  },
+  "adsorbents": [
+    {
+      "id": 1,
+      "name": "AP3-60",
+      "solid_density": "850",
+      "heat_capacity": "1000",
+      "thermal_conductivity": "0.15",
+      "particle_void_fraction": "0.5685279187817258",
+      "mixing_rule": "none",
+      "isotherm": {
+        "CarbonDioxide": {
+          "kind": "arrhenius_sips",
+          "n_inf_a": "1.38286",
+          "n_inf_b": "5625.93",
+          "k_A": "1.6814e-08",
+          "k_B": "9160.22",
+          "c_ref": "0.832365",
+          "c_amp": "0.116571",
+          "c_beta": "0.0928714",
+          "c_Tref": "330.129"
+        },
+        "Hydrogen": {
+          "kind": "arrhenius_sips",
+          "n_inf_a": "6.66",
+          "n_inf_b": "0",
+          "k_A": "6.6886e-10",
+          "k_B": "9954.73",
+          "c_ref": "0.96",
+          "c_amp": "0",
+          "c_beta": "0",
+          "c_Tref": "298.15"
+        },
+        "Helium": {
+          "kind": "inert"
+        }
+      },
+      "kinetics": {
+        "CarbonDioxide": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": false,
+              "micropore": false,
+              "lumped": true
+            },
+            "k": "0.15",
+            "activation_energy": "0"
+          }
+        },
+        "Hydrogen": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": false,
+              "micropore": false,
+              "lumped": true
+            },
+            "k": "1",
+            "activation_energy": "0"
+          }
+        },
+        "Helium": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": false,
+              "micropore": false,
+              "lumped": true
+            },
+            "k": "0.5",
+            "activation_energy": "0"
+          }
+        }
+      },
+      "pore_structure": {
+        "pore_radius": "0"
+      },
+      "heat_of_adsorption": {
+        "CarbonDioxide": "26000",
+        "Hydrogen": "9800",
+        "Helium": "0"
+      },
+      "heat_of_adsorption_mode": {
+        "CarbonDioxide": "constant",
+        "Hydrogen": "constant",
+        "Helium": "constant"
+      },
+      "isotherm_pressure_basis": {
+        "CarbonDioxide": "partial_pressure",
+        "Hydrogen": "partial_pressure",
+        "Helium": "partial_pressure"
+      }
+    }
+  ],
+  "bed": {
+    "ambient_temperature": "298.15",
+    "thermal_equilibrium_mode": "lte",
+    "shape": {
+      "kind": "cylinder",
+      "diameter": "0.025"
+    },
+    "particle_heat_transfer": {
+      "kind": "constant",
+      "particle_htc": "100"
+    },
+    "bottom_void": {
+      "enabled": false,
+      "volume": "1e-04",
+      "resistance_coefficient": "0"
+    },
+    "top_void": {
+      "enabled": false,
+      "volume": "1e-04",
+      "resistance_coefficient": "0"
+    }
+  },
+  "wall": {
+    "material": "ss316l",
+    "density": "8000",
+    "heat_capacity": "500",
+    "thermal_conductivity": "0",
+    "thickness": "0.0075",
+    "design_code": "asme_viii_1",
+    "design_pressure": "0",
+    "design_temperature": "293",
+    "weld_joint_efficiency": "1",
+    "corrosion_allowance": "0",
+    "vacuum_service": false,
+    "boundary": {
+      "kind": "zero_flux"
+    }
+  },
+  "layers": [
+    {
+      "id": 1,
+      "name": "AP3-60",
+      "kind": "packed",
+      "length": "1.2",
+      "cells": 160,
+      "bed_void_fraction": "0.403",
+      "particle_diameter": "0.003",
+      "momentum_model": "kozeny_carman",
+      "film_correlation": "wakao_funazkri",
+      "particle_shape": "sphere",
+      "dispersion": {
+        "kind": "ruthven"
+      },
+      "heat_dispersion": {
+        "kind": "constant",
+        "heat_dispersion_coefficient": "0"
+      },
+      "internal_heat_transfer": {
+        "kind": "leva",
+        "leva_eta1": "41.13",
+        "leva_eta2": "0.32",
+        "leva_exp_coeff": "6"
+      },
+      "external_heat_transfer": {
+        "kind": "constant",
+        "external_htc": "5"
+      },
+      "mass_fraction": {
+        "1": "1"
+      }
+    }
+  ],
+  "initial": {
+    "pressure": "1500000",
+    "temperature": "298.15",
+    "wall_temperature": "298.15",
+    "velocity": "0",
+    "wall_liquid_film": "0",
+    "liquid_holdup": "0",
+    "y": {
+      "CarbonDioxide": "0",
+      "Hydrogen": "0",
+      "Helium": "1"
+    }
+  },
+  "cycle": {
+    "number_of_cycles": 1,
+    "step_time_mode": "time",
+    "lines": [
+      {
+        "id": 1,
+        "name": "Feed",
+        "kind": "source",
+        "pressure": "1500000",
+        "temperature": "298.15",
+        "y": {
+          "CarbonDioxide": "0.25",
+          "Hydrogen": "0.75",
+          "Helium": "0"
+        }
+      },
+      {
+        "id": 2,
+        "name": "Outlet",
+        "kind": "sink",
+        "pressure": "1500000",
+        "temperature": "293",
+        "y": {
+          "CarbonDioxide": "0",
+          "Hydrogen": "0",
+          "Helium": "1"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "id": 1,
+        "name": "Feed",
+        "time": "1800",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "flow",
+          "direction": "inlet",
+          "streams": [
+            {
+              "kind": "flow",
+              "id": 1,
+              "name": "CO2/H2 Feed",
+              "line": 1,
+              "flow": {
+                "kind": "volumetric_flow",
+                "volumetric_flow": "1e-05"
+              }
+            }
+          ]
+        },
+        "top": {
+          "kind": "pressure",
+          "direction": "outlet",
+          "id": 2,
+          "line": 2,
+          "pressure": "1500000"
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      }
+    ]
+  },
+  "energy_balance": {
+    "energy_balance_mode": "non_isothermal",
+    "isothermal_use_initial_temperature": true,
+    "isothermal_temperature": "298.15"
+  },
+  "settings": {
+    "init_step": "1e-10",
+    "min_step": "1e-15",
+    "max_step": "0",
+    "reltol": "1e-06",
+    "nonlin_conv_coef": "0.1",
+    "trace_tolerance_factor": "1e-04",
+    "max_order": 5,
+    "max_nonlin_iters": 15,
+    "max_conv_fails": 200,
+    "max_err_test_fails": 40,
+    "max_num_steps": 100000,
+    "max_iters_per_step": 50000,
+    "advection_scheme": "weno_scaled",
+    "valve_bed_pressure": "face",
+    "max_cycles_to_keep": 1,
+    "max_log_points_per_step": 200,
+    "thin_log": false,
+    "acceleration_method": "none",
+    "warn_pressure_step_change": true,
+    "warn_wall_thickness": true,
+    "warn_design_pressure": true,
+    "warn_vacuum": true,
+    "warn_design_temperature": true,
+    "warn_fluidisation": true,
+    "warn_channel_reynolds": true,
+    "warn_outlet_backflow": true,
+    "warn_connection_pressure": true,
+    "warn_pump_stall": true,
+    "warn_mole_fraction_sum": true,
+    "warn_mass_balance_stuck": true,
+    "warn_step_retries": true,
+    "warn_reaction_stiff": true,
+    "warn_supersaturation": true,
+    "warn_liquid_holdup": true,
+    "warn_energy_balance": true,
+    "warn_end_pressure_not_reached": true
+  },
+  "css": {
+    "method": "none",
+    "min_cycles": 5,
+    "molar_absolute_tolerance": "1e-04",
+    "molar_relative_tolerance": "1e-04",
+    "mass_balance_tolerance": "0.005",
+    "state_tolerance": "2e-05",
+    "consecutive_cycles": 3
+  },
+  "kpi": {
+    "reaction": {
+      "key_reactant": "none",
+      "product": {
+        "CarbonDioxide": false,
+        "Hydrogen": false,
+        "Helium": false
+      },
+      "basis": "catalyst_mass"
+    },
+    "breakthrough_fraction": "0.1",
+    "components": {
+      "CarbonDioxide": {
+        "tracked": false,
+        "feed": [],
+        "product": [],
+        "recycle": []
+      },
+      "Hydrogen": {
+        "tracked": false,
+        "feed": [],
+        "product": [],
+        "recycle": []
+      },
+      "Helium": {
+        "tracked": false,
+        "feed": [],
+        "product": [],
+        "recycle": []
+      }
+    }
+  },
+  "cost": {
+    "vessel_count": 1,
+    "train_count": 1,
+    "operating_days_per_year": 330,
+    "plant_life_years": "25",
+    "discount_rate": "0.08",
+    "electricity_cost_per_kWh": "0.04",
+    "maintenance_fraction": "0.03",
+    "overhead_fraction": "0.02",
+    "labour_cost_per_year": "50000",
+    "adsorbent_replacement_years": "5",
+    "vessel": {
+      "installation_factor": "4"
+    },
+    "heat_exchanger": {
+      "include": false,
+      "cost": "0"
+    },
+    "compressor": [
+      {
+        "label": "Compressor",
+        "rated_power": "100",
+        "reference_cost": "30000",
+        "reference_power": "100",
+        "cost_exponent": "0.67",
+        "count": 1
+      }
+    ],
+    "vacuum_pump": [
+      {
+        "label": "Vacuum pump",
+        "rated_power": "50",
+        "reference_cost": "20000",
+        "reference_power": "50",
+        "cost_exponent": "0.67",
+        "count": 1
+      }
+    ]
+  },
+  "lifetime": {
+    "replacement_rule": "interval",
+    "capacity_threshold": "0.7",
+    "max_activity_change": "0.02",
+    "max_epoch_years": "0.5",
+    "integrator": "heun"
+  },
+  "sensitivity": {
+    "seed": 1,
+    "trajectories": 10,
+    "levels": 4,
+    "threshold": "0.1",
+    "runs": 100,
+    "batch": 50,
+    "max_runs": 400,
+    "rel_tol": "0.1",
+    "bootstrap": 1000,
+    "require_css": true,
+    "cycles": 0
+  }
 }

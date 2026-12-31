@@ -1,8 +1,7 @@
 {
   "deck": "Illustrative_DAC_TVSA_Degradation.json",
-  "load_save_is_file": true,
-  "fnv1a64": "fd4ef9a10de0efe1",
-  "bytes": 19097,
+  "fnv1a64": "49a9b3a2a8791d52",
+  "bytes": 19171,
   "run_writes": [],
   "run_writes_numbers": []
 }

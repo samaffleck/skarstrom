@@ -7,7 +7,7 @@ import pytest
 import skarstrom as sk
 from skarstrom import _core
 
-from deck_compare import diff, normalise, parameter_diff
+from deck_compare import diff, normalise, parameter_diff, without_lines
 
 DECKS = [sk.examples.Perez2019_A, sk.examples.Schell2013_20bar_40s, sk.examples.FiveStepProductPurge]
 
@@ -21,8 +21,17 @@ def kpis(sim):
     return [(k.component, k.purity, k.recovery, k.energy_consumption) for k in sim.kpis(cycle=-1)]
 
 
+@pytest.mark.parametrize("example", sk.examples.ALL, ids=lambda e: e.name)
+def test_every_example_names_its_sources_and_sinks(example):
+    sim = example.load()
+    names = sim.lines.names
+    assert names and len(set(names)) == len(names)
+    assert {"source", "sink"} == {line.kind for line in sim.lines}
+    assert all(line.endpoints for line in sim.lines)
+
+
 def test_a_line_gives_an_endpoint_its_values():
-    sim = sk.examples.Perez2019_A.load()
+    sim = without_lines(sk.examples.Perez2019_A)
     inlet = sim.steps["Feed"].bottom
     assert inlet.line is None
     line = sim.add_line("Feed gas", "source", pressure="2 bar", temperature=300,
@@ -33,8 +42,13 @@ def test_a_line_gives_an_endpoint_its_values():
     inlet = sim.steps["Feed"].bottom.endpoints[0]
     assert inlet.line.id == line.id and [e.id for e in line.endpoints] == [inlet.id]
     assert f"endpoint[{inlet.id}].temperature" not in {p.path for p in sim.parameters()}
-    with pytest.raises(AttributeError):
+    # An access at the endpoint names the place of the value.
+    with pytest.raises(AttributeError, match=r"sim\.lines\['Feed gas'\]\.temperature"):
         inlet.temperature
+    with pytest.raises(AttributeError, match=r"sim\.lines\['Feed gas'\]\.y"):
+        inlet.y["CO2"] = 0.1
+    with pytest.raises(KeyError, match=rf"line\[{line.id}\]\.y\[Nitrogen\]"):
+        sim[f"endpoint[{inlet.id}].y[Nitrogen]"] = 0.1
     inlet.set_line(None)
     assert inlet.line is None and inlet.temperature == 300.0  # it keeps the values the line gave it
     with pytest.raises(ValueError, match="already"):
@@ -43,7 +57,7 @@ def test_a_line_gives_an_endpoint_its_values():
 
 @pytest.mark.parametrize("example", DECKS, ids=lambda e: e.name)
 def test_make_lines_keeps_the_results_and_round_trips(example):
-    plain, sim = example.load(), example.load()
+    plain, sim = without_lines(example), without_lines(example)
     made = sim.edit.make_lines()
     assert made == len(sim.lines) > 0
     assert sim.edit.make_lines() == 0
@@ -68,7 +82,6 @@ def test_every_example_with_lines_validates_against_the_schema():
     kinds = set()
     for example in sk.examples.ALL:
         sim = example.load()
-        sim.edit.make_lines()
         doc = json.loads(sim.to_json())
         errors = [f"{list(e.absolute_path)}: {e.message[:200]}" for e in validator.iter_errors(doc)]
         assert not errors, (example.name, errors[:5])
@@ -93,7 +106,6 @@ def test_every_example_with_lines_validates_against_the_schema():
 
 def test_edits():
     sim = sk.examples.Perez2019_A.load()
-    sim.edit.make_lines()
     line = sim.lines[0]
     users = [e.id for e in line.endpoints]
     sim.edit.rename_line(line, "Header")

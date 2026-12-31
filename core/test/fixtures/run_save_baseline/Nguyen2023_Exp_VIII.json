@@ -1,8 +1,7 @@
 {
   "deck": "Nguyen2023_Exp_VIII.json",
-  "load_save_is_file": true,
-  "fnv1a64": "d3eb73747d842ffb",
-  "bytes": 18798,
+  "fnv1a64": "83f567c0f14ca7ef",
+  "bytes": 18970,
   "run_writes": [],
   "run_writes_numbers": []
 }

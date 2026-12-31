@@ -81,10 +81,8 @@ file and `simulation` for a string save.
   `serialize` function keep every version 1 deck loading. They are frozen: a new parameter goes to
   the parameter registry and the version 2 and later layout only, not to a `serialize` function (see
   [Using the C++ Library](cpp-library.md#deck-files-and-versioning)).
-- The bundled example decks (`examples/decks/`) and the cycle templates (`data/cycles/`) are
-  version 1 files until a later release converts them. They load as any other version 1 deck.
-  `Ferreira2015_O2_VPSA_run31.json`, `Schell2013_20bar_40s.json` and `Yanez2020_H2_PSA_8bar.json`
-  are version 6 files.
+- The bundled example decks (`examples/decks/`) are version 6 files. The cycle templates
+  (`data/cycles/`) are not decks: each one is the version 1 archive of a cycle only.
 
 ## Version 2 and later: keyed on the parameter registry
 
@@ -393,7 +391,8 @@ at fault, and the message starts with `deck file <pointer>:`.
 - Each version keeps frozen fixtures in `core/test/deck_formats/v<N>/`: a deck file of that
   version and the registry values it must give (`<name>.expected.txt`). The test
   `DeckFormatV2Reader.FrozenFixturesReadAsExpected` loads every fixture through the chain and
-  compares. A new version adds its migration and its own fixtures and keeps the older ones.
+  compares. The version 1 fixtures are four example decks as they were before their conversion. A new version
+  adds its migration and its own fixtures and keeps the older ones.
   `ADSIM_UPDATE_DECK_FORMAT_FIXTURES=1` (run from `core/`) rewrites the expectations; do this only
   for an intended change.
 - Component renames (`Components::renamedComponents`) are not format changes. The version 1 path

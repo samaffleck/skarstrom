@@ -444,21 +444,6 @@ const PsaRun kRuns[] = {{"Run01", 7, 90, 0.11}, {"Run02", 8, 75, 0.20}, {"Run03"
                      {"Run21", 8, 90, 0.04}, {"Run22", 8, 75, 0.06}, {"Run23", 9, 60, 0.17}, {"Run24", 9, 90, 0.16},
                      {"Opt1", 9, 84, 0.11},  {"Opt2", 9, 83, 0.08},  {"Opt2_1", 9, 83, 0.08, false}, {"Opt3", 7, 90, 0.09}};
 
-// The example deck, in deck file format version 3. The saved file must read
-// back to the parameters of the run.
-void SaveExampleDeck(Simulation& sim, const std::string& path) {
-  const std::string text = sim.SaveText();
-  test::WriteFileAtomically(path, [&](std::ostream& out) { out << text; });
-  Simulation saved = Simulation::FromFile(path);
-  for (const auto& p : sim.Parameters().All()) {
-    const std::string want = sim.GetParameterText(p.Path()), got = saved.GetParameterText(p.Path());
-    if (p.Info().kind == ParameterKind::String)
-      EXPECT_EQ(got, want) << p.Path();
-    else if (got != want)  // the same number can have another text (1e-04, 0.0001)
-      EXPECT_EQ(saved.GetParameter(p.Path()), sim.GetParameter(p.Path())) << p.Path();
-  }
-}
-
 // ---------------------------------------------------------- asserted cases
 // Regression bounds: the measured error rounded up (README "Bounds").
 struct OutletBound {
@@ -564,7 +549,7 @@ TEST_P(Yanez2020Psa, Table4_10) {
   // CH4 is below the detection limit (100 ppm) in every measured run.
   if (Reference(kPaper, c.run, "CH4").value <= 100.0) EXPECT_LT(r.ch4, 100.0);
   // The reference run is the paper's example deck.
-  if (c.run == "Run09" && !std::getenv("YANEZ_OPT")) SaveExampleDeck(sim, "../examples/decks/Yanez2020_H2_PSA_8bar.json");
+  if (c.run == "Run09" && !std::getenv("YANEZ_OPT")) test::SaveDeckAtomically(sim, "../examples/decks/Yanez2020_H2_PSA_8bar.json");
 }
 
 // The six runs span the factors of the experimental design: 7 to 9 bar, 60 to

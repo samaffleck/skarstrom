@@ -1,8 +1,7 @@
 {
   "deck": "FiveStepProductPurge.json",
-  "load_save_is_file": false,
-  "fnv1a64": "5a1fa08e995d3931",
-  "bytes": 19268,
+  "fnv1a64": "bf8beda7b6f5d303",
+  "bytes": 19235,
   "run_writes": [],
   "run_writes_numbers": []
 }

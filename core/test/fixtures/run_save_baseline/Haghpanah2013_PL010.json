@@ -1,8 +1,7 @@
 {
   "deck": "Haghpanah2013_PL010.json",
-  "load_save_is_file": true,
-  "fnv1a64": "fdbb7b201b541ff5",
-  "bytes": 16050,
+  "fnv1a64": "9e3413e07d140f79",
+  "bytes": 16285,
   "run_writes": [],
   "run_writes_numbers": []
 }

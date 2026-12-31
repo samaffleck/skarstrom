@@ -256,20 +256,20 @@
     "lines": [
       {
         "id": 1,
-        "name": "Sink 1",
-        "kind": "sink",
+        "name": "Feed",
+        "kind": "source",
         "pressure": "95300",
-        "temperature": "293",
+        "temperature": "298",
         "y": {
-          "CarbonDioxide": "0",
-          "Nitrogen": "1"
+          "CarbonDioxide": "0.15",
+          "Nitrogen": "0.85"
         }
       },
       {
         "id": 2,
-        "name": "Sink 2",
+        "name": "Vent",
         "kind": "sink",
-        "pressure": "6000",
+        "pressure": "95300",
         "temperature": "293",
         "y": {
           "CarbonDioxide": "0",
@@ -278,9 +278,9 @@
       },
       {
         "id": 3,
-        "name": "Sink 3",
+        "name": "Blowdown",
         "kind": "sink",
-        "pressure": "3200",
+        "pressure": "1e+05",
         "temperature": "293",
         "y": {
           "CarbonDioxide": "0",
@@ -289,13 +289,13 @@
       },
       {
         "id": 4,
-        "name": "Feed inlet",
-        "kind": "source",
-        "pressure": "95300",
-        "temperature": "298",
+        "name": "CO2 product",
+        "kind": "sink",
+        "pressure": "1e+05",
+        "temperature": "293",
         "y": {
-          "CarbonDioxide": "0.15",
-          "Nitrogen": "0.85"
+          "CarbonDioxide": "0",
+          "Nitrogen": "1"
         }
       }
     ],
@@ -313,7 +313,7 @@
               "kind": "flow",
               "id": 1,
               "name": "Feed inlet",
-              "line": 4,
+              "line": 1,
               "flow": {
                 "kind": "velocity",
                 "velocity": "0.08486999999999999"
@@ -326,7 +326,7 @@
           "direction": "outlet",
           "id": 2,
           "name": "Bed end",
-          "line": 1,
+          "line": 2,
           "pressure": "95300"
         },
         "medium": {
@@ -357,7 +357,7 @@
           "direction": "outlet",
           "id": 3,
           "name": "Bed end",
-          "line": 2,
+          "line": 3,
           "pressure": {
             "kind": "exponential",
             "end": "6000",
@@ -390,7 +390,7 @@
           "direction": "outlet",
           "id": 4,
           "name": "Bed end",
-          "line": 3,
+          "line": 4,
           "pressure": {
             "kind": "double_exponential",
             "end": "3200",
@@ -427,7 +427,7 @@
           "direction": "inlet",
           "id": 5,
           "name": "Bed end",
-          "line": 4,
+          "line": 1,
           "pressure": {
             "kind": "linear",
             "end": "95300",

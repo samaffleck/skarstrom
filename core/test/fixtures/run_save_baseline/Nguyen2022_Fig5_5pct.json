@@ -1,8 +1,7 @@
 {
   "deck": "Nguyen2022_Fig5_5pct.json",
-  "load_save_is_file": true,
-  "fnv1a64": "5c2db42cb7286a77",
-  "bytes": 22703,
+  "fnv1a64": "bf428f9799a4349f",
+  "bytes": 22946,
   "run_writes": [],
   "run_writes_numbers": []
 }

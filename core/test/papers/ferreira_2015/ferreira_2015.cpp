@@ -435,21 +435,6 @@ const VpsaRun& FindRun(int number) {
   throw std::runtime_error("no run " + std::to_string(number));
 }
 
-// The example deck, in deck file format version 3. The saved file must read
-// back to the parameters of the run.
-void SaveExampleDeck(Simulation& sim, const std::string& path) {
-  const std::string text = sim.SaveText();
-  test::WriteFileAtomically(path, [&](std::ostream& out) { out << text; });
-  Simulation saved = Simulation::FromFile(path);
-  for (const auto& p : sim.Parameters().All()) {
-    const std::string want = sim.GetParameterText(p.Path()), got = saved.GetParameterText(p.Path());
-    if (p.Info().kind == ParameterKind::String)
-      EXPECT_EQ(got, want) << p.Path();
-    else if (got != want)  // the same number can have another text (1e-04, 0.0001)
-      EXPECT_EQ(saved.GetParameter(p.Path()), sim.GetParameter(p.Path())) << p.Path();
-  }
-}
-
 // ---------------------------------------------------------- asserted cases
 // Regression bounds: the measured error rounded up (README "Bounds").
 struct BreakthroughCase {
@@ -531,7 +516,7 @@ TEST_P(Ferreira2015Vpsa, LabUnit) {
       .Simulated("column 1", simulated)
       .Measured("column 1", measured);
   // The reference run is the paper's example deck.
-  if (!std::getenv("FERREIRA_OPT")) SaveExampleDeck(sim, "../examples/decks/Ferreira2015_O2_VPSA_run31.json");
+  if (!std::getenv("FERREIRA_OPT")) test::SaveDeckAtomically(sim, "../examples/decks/Ferreira2015_O2_VPSA_run31.json");
 }
 
 // Run 31 sets the valve and pump coefficients; the others are predictions with

@@ -114,8 +114,9 @@ The parts of a deck are typed objects over the parameter registry (`python/src/s
 from skarstrom import ureg as u
 sim.add_variable("t_feed", 60 * u.s, category="time")   # a user variable, usable in expressions
 sim.steps["Feed"].time = 2 * u.min             # steps by name or position; .by_id(n) by deck ID
-sim.steps[0].bottom.temperature = 298.15     # step end -> its stream/boundary (end[name|i] if several)
-sim.steps["Feed"].bottom.y["CO2"] = 0.15     # components: CoolProp names or formulas
+sim.steps[0].bottom.velocity = 0.4           # step end -> its stream/boundary (end[name|i] if several)
+sim.lines["Feed"].temperature = 298.15       # a named source or sink gives its streams T, y and pressure
+sim.lines["Feed"].y["CO2"] = 0.15            # components: CoolProp names or formulas
 sim.layers[0].length; sim.adsorbents["13X"].isotherm["CO2"].b1; sim.adsorbents[0].kinetics["CO2"]
 sim.variables["t_feed"]; sim.cycle.number_of_cycles; sim.bed; sim.wall; sim.settings; sim.css
 sim.energy_balance; sim.info
@@ -298,7 +299,7 @@ All values are in SI base units (Pa, K, mol/kg, J/mol, m, s).
 ### Deck schema and versioning
 
 - Each save writes deck file format version 6 (`"format": "skarstrom-deck"`). Its keys are the parameter registry paths. Refer to `docs/deck-file-format.md` and the schema `docs/schema/deck-v6.json`.
-- The engine also reads version 1 (the cereal JSON archive of `adsim::UserData`, root `value0` or `simulation`). Version 1 is import only. The bundled example decks are version 1 files, but `Ferreira2015_O2_VPSA_run31.json`, `Schell2013_20bar_40s.json` and `Yanez2020_H2_PSA_8bar.json` are version 6.
+- The engine also reads version 1 (the cereal JSON archive of `adsim::UserData`, root `value0` or `simulation`). Version 1 is import only. The bundled example decks are version 6 files.
 - A save does not change the deck. Two saves of one deck give the same bytes. A save after a run gives the same bytes as a save before the run.
 - An older engine possibly cannot load a deck from a newer engine. An engine before 0.29 cannot load a version 6 deck.
 - Do not edit a structure manually if you do not understand it. Change values through the parameter registry.
@@ -400,6 +401,7 @@ The pages under `docs/` are reference for agents. An agent reads them to run, bu
 - **The test suite re-saves the example decks. The files stay equal to its output.**
   - The tests write `examples/decks/*.json`, some `data/adsorbents/*.json` and `data/cycles/*.json`. We commit these files, so that the decks that ship are the decks that the tests run.
   - The save is deterministic: the maps are written in key order and the decks are written in the form that a load gives (`test::SaveDeckAtomically`). Thus a second run of the suite makes no change.
+  - The named sources and sinks (`cycle.lines`) of an example deck are in its file only. The test builds the deck without them, and the save keeps those of the file. If the test changes a value that a source or sink holds, the save stops with an error: change the value in the file too.
   - After a change that moves the numbers in a deck, run the tests and commit the changed files with the change. CI fails if the tests change a file in `examples/` or `data/`.
   - A change of the order of entries in a file is never a change of a result. Do not change a tolerance or a value by hand to remove a diff.
 - **Data file names must be shell-safe** (`[A-Za-z0-9._,=+@-]`). The `DataFileNamesAreShellSafe` test examines them.
