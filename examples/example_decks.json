@@ -1,5 +1,5 @@
 {
-  "description": "The example decks in examples/decks/: the family each belongs to (`family`, the source; `family_key`, the AuthorYear key the CLI and the example scripts use), its application (`application`, the label front ends group by), whether front ends hide it from their example lists, and a one-line summary. Titles and descriptions are read from the decks. Every deck must be listed (ExampleDeckManifest checks).",
+  "description": "The example decks in examples/decks/: the family each belongs to (`family`, the source; `family_key`, the AuthorYear key the CLI and the example scripts use), its application (`application`, the label front ends group by), whether front ends hide it from their example lists, and a one-line summary. `variant_of` names the deck that an example repeats with other operating conditions or fitted coefficients (same components, adsorbent, column and cycle): front ends list that deck only, and still open the variant by name. Titles and descriptions are read from the decks. Every deck must be listed (ExampleDeckManifest checks).",
   "version": 1,
   "decks": [
     {
@@ -32,6 +32,7 @@
       "family": "Casas (2012)",
       "family_key": "Casas2012",
       "hidden": false,
+      "variant_of": "Casas2012_Fig4_50_50_15bar_25C",
       "summary": "CO2/H2 breakthrough on activated carbon, 25/75 feed at 15 bar and 25 C"
     },
     {
@@ -40,6 +41,7 @@
       "family": "Casas (2012)",
       "family_key": "Casas2012",
       "hidden": false,
+      "variant_of": "Casas2012_Fig4_50_50_15bar_25C",
       "summary": "CO2/H2 breakthrough on activated carbon, 75/25 feed at 15 bar and 25 C"
     },
     {
@@ -96,6 +98,7 @@
       "family": "Haghpanah (2013)",
       "family_key": "Haghpanah2013",
       "hidden": false,
+      "variant_of": "Haghpanah2013_Sec61",
       "summary": "Four-step CO2/N2 PVSA on zeolite 13X: Fig. 5 benchmark"
     },
     {
@@ -104,6 +107,7 @@
       "family": "Haghpanah (2013)",
       "family_key": "Haghpanah2013",
       "hidden": false,
+      "variant_of": "Haghpanah2013_Sec61",
       "summary": "Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design, P_L = 0.02 bar"
     },
     {
@@ -112,6 +116,7 @@
       "family": "Haghpanah (2013)",
       "family_key": "Haghpanah2013",
       "hidden": false,
+      "variant_of": "Haghpanah2013_Sec61",
       "summary": "Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design, P_L = 0.03 bar"
     },
     {
@@ -120,6 +125,7 @@
       "family": "Haghpanah (2013)",
       "family_key": "Haghpanah2013",
       "hidden": false,
+      "variant_of": "Haghpanah2013_Sec61",
       "summary": "Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design, P_L = 0.05 bar"
     },
     {
@@ -128,6 +134,7 @@
       "family": "Haghpanah (2013)",
       "family_key": "Haghpanah2013",
       "hidden": false,
+      "variant_of": "Haghpanah2013_Sec61",
       "summary": "Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design, P_L = 0.07 bar"
     },
     {
@@ -136,6 +143,7 @@
       "family": "Haghpanah (2013)",
       "family_key": "Haghpanah2013",
       "hidden": false,
+      "variant_of": "Haghpanah2013_Sec61",
       "summary": "Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design, P_L = 0.10 bar"
     },
     {
@@ -264,6 +272,7 @@
       "family": "Nguyen (2022)",
       "family_key": "Nguyen2022",
       "hidden": false,
+      "variant_of": "Nguyen2022_Fig4",
       "summary": "CO2/He breakthrough on CALF-20, pure CO2 (Fig. 4)"
     },
     {
@@ -272,6 +281,7 @@
       "family": "Nguyen (2022)",
       "family_key": "Nguyen2022",
       "hidden": false,
+      "variant_of": "Nguyen2022_Fig4",
       "summary": "CO2/He breakthrough on CALF-20, 50 % CO2 (Fig. 4)"
     },
     {
@@ -280,6 +290,7 @@
       "family": "Nguyen (2022)",
       "family_key": "Nguyen2022",
       "hidden": false,
+      "variant_of": "Nguyen2022_Fig5",
       "summary": "CO2/N2 breakthrough on CALF-20, 30 % CO2 (Fig. 5)"
     },
     {
@@ -288,6 +299,7 @@
       "family": "Nguyen (2022)",
       "family_key": "Nguyen2022",
       "hidden": false,
+      "variant_of": "Nguyen2022_Fig5",
       "summary": "CO2/N2 breakthrough on CALF-20, 5 % CO2 (Fig. 5)"
     },
     {
@@ -304,6 +316,7 @@
       "family": "Nguyen (2023)",
       "family_key": "Nguyen2023",
       "hidden": false,
+      "variant_of": "Nguyen2023_Exp_I",
       "summary": "Four-step CO2/N2 VPSA cycle on CALF-20, experiment II"
     },
     {
@@ -312,6 +325,7 @@
       "family": "Nguyen (2023)",
       "family_key": "Nguyen2023",
       "hidden": false,
+      "variant_of": "Nguyen2023_Exp_I",
       "summary": "Four-step CO2/N2 VPSA cycle on CALF-20, experiment III"
     },
     {
@@ -320,6 +334,7 @@
       "family": "Nguyen (2023)",
       "family_key": "Nguyen2023",
       "hidden": false,
+      "variant_of": "Nguyen2023_Exp_I",
       "summary": "Four-step CO2/N2 VPSA cycle on CALF-20, experiment IV"
     },
     {
@@ -328,6 +343,7 @@
       "family": "Nguyen (2023)",
       "family_key": "Nguyen2023",
       "hidden": false,
+      "variant_of": "Nguyen2023_Exp_VI",
       "summary": "Four-step CO2/N2 VPSA cycle with light product pressurisation on CALF-20, experiment IX"
     },
     {
@@ -336,6 +352,7 @@
       "family": "Nguyen (2023)",
       "family_key": "Nguyen2023",
       "hidden": false,
+      "variant_of": "Nguyen2023_Exp_I",
       "summary": "Four-step CO2/N2 VPSA cycle on CALF-20, experiment V"
     },
     {
@@ -352,6 +369,7 @@
       "family": "Nguyen (2023)",
       "family_key": "Nguyen2023",
       "hidden": false,
+      "variant_of": "Nguyen2023_Exp_VI",
       "summary": "Four-step CO2/N2 VPSA cycle with light product pressurisation on CALF-20, experiment VII"
     },
     {
@@ -360,6 +378,7 @@
       "family": "Nguyen (2023)",
       "family_key": "Nguyen2023",
       "hidden": false,
+      "variant_of": "Nguyen2023_Exp_VI",
       "summary": "Four-step CO2/N2 VPSA cycle with light product pressurisation on CALF-20, experiment VIII"
     },
     {
@@ -368,6 +387,7 @@
       "family": "Nguyen (2023)",
       "family_key": "Nguyen2023",
       "hidden": false,
+      "variant_of": "Nguyen2023_Exp_VI",
       "summary": "Four-step CO2/N2 VPSA cycle with light product pressurisation on CALF-20, experiment X"
     },
     {
@@ -376,6 +396,7 @@
       "family": "Nguyen (2025)",
       "family_key": "Nguyen2024",
       "hidden": false,
+      "variant_of": "Nguyen2023_Exp_VI",
       "summary": "Four-step CO2/N2 VSA cycle with light product pressurisation on CALF-20, dry case A0 (case study 1) of the humid-feed paper"
     },
     {
@@ -384,6 +405,7 @@
       "family": "Nguyen (2025)",
       "family_key": "Nguyen2024",
       "hidden": false,
+      "variant_of": "Nguyen2023_Exp_VI",
       "summary": "Four-step CO2/N2 VSA cycle with light product pressurisation on CALF-20, dry case B0 (case study 2) of the humid-feed paper"
     },
     {
@@ -400,6 +422,7 @@
       "family": "Perez (2019)",
       "family_key": "Perez2019",
       "hidden": false,
+      "variant_of": "Perez2019_A",
       "summary": "CO2/N2 VSA on 13X, configuration B"
     },
     {
@@ -408,6 +431,7 @@
       "family": "Perez (2019)",
       "family_key": "Perez2019",
       "hidden": false,
+      "variant_of": "Perez2019_A",
       "summary": "Four-step CO2/N2 VSA on 13X, configuration C1"
     },
     {
@@ -440,6 +464,7 @@
       "family": "Perez (2019)",
       "family_key": "Perez2019",
       "hidden": false,
+      "variant_of": "Perez2019_D1",
       "summary": "CO2/N2 VSA on 13X, configuration E"
     },
     {
@@ -448,6 +473,7 @@
       "family": "Perez (2019)",
       "family_key": "Perez2019",
       "hidden": false,
+      "variant_of": "Perez2019_D1",
       "summary": "CO2/N2 VSA on 13X, configuration F"
     },
     {
@@ -464,6 +490,7 @@
       "family": "Streb (2021)",
       "family_key": "Streb2021",
       "hidden": false,
+      "variant_of": "Streb2021_A3",
       "summary": "Binary CO2/CH4 breakthrough, case A1 (1 bar)"
     },
     {
@@ -472,6 +499,7 @@
       "family": "Streb (2021)",
       "family_key": "Streb2021",
       "hidden": false,
+      "variant_of": "Streb2021_A3",
       "summary": "Binary CO2/CH4 breakthrough, case A2 (10 bar, 10 cm3/s)"
     },
     {
@@ -488,6 +516,7 @@
       "family": "Streb (2021)",
       "family_key": "Streb2021",
       "hidden": false,
+      "variant_of": "Streb2021_A3",
       "summary": "Binary CO2/CH4 breakthrough, case A4 (10 bar, 40 cm3/s)"
     },
     {
@@ -496,6 +525,7 @@
       "family": "Streb (2021)",
       "family_key": "Streb2021",
       "hidden": false,
+      "variant_of": "Streb2021_A3",
       "summary": "Binary CO2/CH4 breakthrough, case A5 (25 bar)"
     },
     {
@@ -504,6 +534,7 @@
       "family": "Streb (2021)",
       "family_key": "Streb2021",
       "hidden": false,
+      "variant_of": "Streb2021_A3",
       "summary": "Binary CO2/CH4 breakthrough, case A6 (45 C)"
     },
     {
@@ -512,6 +543,7 @@
       "family": "Streb (2021)",
       "family_key": "Streb2021",
       "hidden": false,
+      "variant_of": "Streb2021_A3",
       "summary": "Binary CO2/CH4 breakthrough, case A7 (65 C)"
     },
     {
@@ -520,6 +552,7 @@
       "family": "Streb (2021)",
       "family_key": "Streb2021",
       "hidden": false,
+      "variant_of": "Streb2021_B2",
       "summary": "Ternary H2/CO2/CH4 breakthrough, case B1 (1 bar)"
     },
     {
@@ -552,6 +585,7 @@
       "family": "Ward (2022)",
       "family_key": "Ward2022",
       "hidden": false,
+      "variant_of": "Ward2022_Q100ccm",
       "summary": "CO2 breakthrough at 200 ccm"
     },
     {
@@ -560,6 +594,7 @@
       "family": "Ward (2022)",
       "family_key": "Ward2022",
       "hidden": false,
+      "variant_of": "Ward2022_Q100ccm",
       "summary": "CO2 breakthrough at 50 ccm"
     },
     {

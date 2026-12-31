@@ -38,9 +38,9 @@ CYCLES = {
     #               product    high      depress. / purge   step times [s]               air feed     purge
     #               O2 spec    pressure  pressure           prod, depr, purge, press     [mol/s]      factor
     "LiLSX_PSA":  dict(o2_spec=0.85, n2_spec=1.0 - 0.85, p_high=3.5e5, p_low=1.0e5, times=(3.0, 1.0, 1.4, 1.0), feed=0.23, gamma=1.97,
-                       title="O2 production 4-step PSA, LiLSX (Arora, 2021)", cycle="PSA", cells=160),
+                       title="O2 production 4-step PSA (Arora, 2021)", cycle="PSA", cells=160),
     "LiLSX_PVSA": dict(o2_spec=0.9, n2_spec=0.1, p_high=3.5e5, p_low=0.5e5, times=(3.2, 1.0, 1.3, 1.0), feed=0.25, gamma=2.32,
-                       title="O2 production 4-step PVSA, LiLSX (Arora, 2021)", cycle="PVSA", cells=100),
+                       title="O2 production 4-step PVSA (Arora, 2021)", cycle="PVSA", cells=100),
 }
 
 # n2_spec is the N2 fraction of the recycled product exactly as the deck stores it.

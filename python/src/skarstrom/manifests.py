@@ -12,7 +12,7 @@ Front ends read these instead of keeping their own copies (see
     sk.check_unit("kPa", "pressure")
     sk.warning_manifest()         # advisory warnings: switch, default, message template
     sk.component_manifest()       # formula, molar mass, CAS, heat-capacity source
-    sk.example_manifest()         # example decks: title, family, hidden, summary
+    sk.example_manifest()         # example decks: title, application, variant_of, summary
     sk.series_manifest()          # bed series variables: key, log name, unit, per-adsorbent
 """
 
@@ -135,7 +135,10 @@ def _example_manifest_path() -> Optional[str]:
 
 def example_manifest() -> List[Dict[str, Any]]:
     """The example decks: ``file``, ``name``, ``title``, ``family`` (display label, e.g.
-    ``"Perez (2019)"``), ``family_key`` (``"Perez2019"``), ``application`` (e.g. ``"CO2 capture"``), ``hidden``, ``summary`` and ``description``. Raises FileNotFoundError when the package has no manifest."""
+    ``"Perez (2019)"``), ``family_key`` (``"Perez2019"``), ``application`` (e.g. ``"CO2 capture"``), ``hidden``,
+    ``variant_of`` (the name of the deck that this one repeats with other operating conditions,
+    ``""`` for none), ``summary`` and ``description``. For a list of distinct examples, take the
+    decks without ``variant_of``. Raises FileNotFoundError when the package has no manifest."""
     path = _example_manifest_path()
     decks = os.path.join(_data_dir(), "decks")
     if path is None or not os.path.isdir(decks):

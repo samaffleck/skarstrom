@@ -61,7 +61,7 @@ def build(case: str = "PSA_Exp1") -> sk.Simulation:
     if case != "PSA_Exp1":
         raise KeyError(f"no case {case!r}; the only case is 'PSA_Exp1'")
     sim = sk.Simulation.new(
-        title="He recovery 5-step PSA, 5A, exp. 1 (Vysyaraju, 2024)",
+        title="He recovery 5-step PSA (Vysyaraju, 2024)",
         description="Five-step He/N2 PSA with pressure equalisation on binderless zeolite 5A, "
                     "experiment 1 of Vysyaraju et al. (2024).",
         author="Skarstrom examples",

@@ -149,7 +149,7 @@ The start of `Perez2019_D1` as version 5:
   "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v5.json",
   "format": "skarstrom-deck",
   "format_version": 5,
-  "info": {"title": "CO2 capture 4-step VSA with LPP, 13X, config. D1 (Perez, 2019)", "...": "..."},
+  "info": {"title": "CO2 capture 4-step VSA with LPP (Perez, 2019)", "...": "..."},
   "fluid": {
     "components": ["CarbonDioxide", "Nitrogen"],
     "viscosity_mode": "polynomial",

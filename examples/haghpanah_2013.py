@@ -78,8 +78,8 @@ def build(case: str) -> sk.Simulation:
     d = DESIGNS[case]
     p_h, p_i, p_l = d["p_h"] * u.bar, d["p_i"] * u.bar, d["p_l"] * u.bar
     v_feed = d["v_feed"] * u.m / u.s
-    label = {"Sec61": "reference design", "Fig5Benchmark": "Glover benchmark"}.get(case, f"{d['p_l']:.2f} bar evacuation")
-    sim = sk.Simulation.new(title=f"CO2 capture 4-step PVSA, 13X, {label} (Haghpanah, 2013)", author="Skarstrom examples",
+    label = {"Sec61": "", "Fig5Benchmark": ", Glover benchmark"}.get(case, f", {d['p_l']:.2f} bar evacuation")
+    sim = sk.Simulation.new(title=f"CO2 capture 4-step PVSA{label} (Haghpanah, 2013)", author="Skarstrom examples",
                             description=f"Case {case} of the four-step CO2/N2 PVSA on 13X of Haghpanah et al. (2013).")
 
     # ---- fluid: constant properties (Table 3) ---------------------------------------

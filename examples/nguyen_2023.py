@@ -75,7 +75,7 @@ def build(case: str) -> sk.Simulation:
     exp = EXPERIMENTS[case]
     cycle = "Four-step LPP cycle" if exp["lpp"] else "Basic four-step cycle"
     sim = sk.Simulation.new(
-        title=f"CO2 capture 4-step VPSA{' with LPP' if exp['lpp'] else ''}, CALF-20, exp. {case} (Nguyen, 2023)",
+        title=f"CO2 capture 4-step VPSA{' with LPP' if exp['lpp'] else ''}{'' if case in ('I', 'VI') else f', exp. {case}'} (Nguyen, 2023)",
         description=f"{cycle} for a binary CO2/N2 VPSA cycle using CALF-20 (Nguyen et al. 2023), experiment {case}.",
         author="Skarstrom examples",
     )

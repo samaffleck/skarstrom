@@ -35,7 +35,7 @@ FEED = {"Nitrogen": 0.85, "CarbonDioxide": 0.15}     # flue gas, mole fractions
 def build(case: str = "TSA") -> sk.Simulation:
     """The illustrative TSA cycle, ready to run (there is one case, "TSA")."""
     sim = sk.Simulation.new(
-        title="CO2 capture 4-step TSA, 13X (illustrative)",
+        title="CO2 capture 4-step TSA (illustrative)",
         description="ILLUSTRATIVE, not a validated reproduction. Four-step indirectly heated TSA (adsorption, "
                     "heating with a 150 C medium in a jacket and an internal exchanger with CO2 product at "
                     "the feed end, cooling with 25 C water, feed pressurisation) for a 15 % CO2 / 85 % N2 "

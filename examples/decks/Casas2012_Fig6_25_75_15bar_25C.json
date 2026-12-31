@@ -3,7 +3,7 @@
   "format": "skarstrom-deck",
   "format_version": 5,
   "info": {
-    "title": "CO2/H2 breakthrough, activated carbon, 25/75 feed (Casas, 2012)",
+    "title": "CO2/H2 breakthrough, 25/75 feed (Casas, 2012)",
     "description": "Binary CO2/H2 breakthrough on AP3-60 activated carbon (Casas et al. 2012). CO2-lean 25/75 CO2/H2 feed at 15 bar and 25 C, predicted with the same isotherm and transport parameters fitted to the 50/50 reference case.",
     "author": "Sam Affleck"
   },

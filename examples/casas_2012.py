@@ -75,8 +75,9 @@ def build(case: str) -> sk.Simulation:
     """The simulation of one experiment ("Fig4_50_50", "Fig6_25_75" or "Fig6_75_25"), ready to run."""
     exp = EXPERIMENTS[case]
     y_co2 = exp["y_co2"]
+    feed = "" if y_co2 == 0.5 else f", {round(100 * y_co2)}/{round(100 * (1 - y_co2))} feed"
     sim = sk.Simulation.new(
-        title=f"CO2/H2 breakthrough, activated carbon, {round(100 * y_co2)}/{round(100 * (1 - y_co2))} feed (Casas, 2012)",
+        title=f"CO2/H2 breakthrough{feed} (Casas, 2012)",
         description=f"Binary CO2/H2 breakthrough on AP3-60 activated carbon (Casas et al. 2012): a "
                     f"{round(100 * y_co2)}/{round(100 * (1 - y_co2))} CO2/H2 feed at 15 bar and 25 C into a "
                     "column filled with helium.",

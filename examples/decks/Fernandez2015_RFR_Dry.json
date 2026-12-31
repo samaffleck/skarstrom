@@ -3,7 +3,7 @@
   "format": "skarstrom-deck",
   "format_version": 5,
   "info": {
-    "title": "Methane combustion reverse-flow reactor, Pd monolith (Fernandez, 2015)",
+    "title": "Methane combustion reverse-flow reactor (Fernandez, 2015)",
     "description": "Bench reverse-flow reactor of Pd/cordierite monolith between two inert monoliths (Fernandez et al., Fuel Process. Technol. 133 (2015) 202, Sect. 2.3, Fig. 4b): 4500 ppm CH4 in air, switching time 300 s, the LHHW rate of Eq. 1, LTNE, square channels. Two steps, Forward and Reverse, to cyclic steady state.",
     "author": ""
   },

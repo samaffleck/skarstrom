@@ -100,7 +100,7 @@ def build(case: str) -> sk.Simulation:
     sim = paper.build(cfg["configuration"])
     for step in reversed(sim.steps.names):
         sim.edit.remove_step(step)
-    sim.info.title = f"CO2 capture 4-step VSA{' with LPP' if cfg['lpp'] else ''}, 13X, plant case study (Perez, 2019)"
+    sim.info.title = f"CO2 capture 4-step VSA{' with LPP' if cfg['lpp'] else ''}, plant case study (Perez, 2019)"
     sim.info.description = description(case)
     sim.layers[0].set_momentum("ergun")   # the blower and pump see the full Ergun pressure drop
     # The case study's site: ambient and wall ends at 293 K (the paper replication

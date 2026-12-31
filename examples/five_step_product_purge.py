@@ -49,7 +49,7 @@ def build(case: str = "FiveStepProductPurge") -> sk.Simulation:
     if case != "FiveStepProductPurge":
         raise KeyError(f"no case {case!r}; the only case is 'FiveStepProductPurge'")
     sim = sk.Simulation.new(
-        title='CO2 capture 5-step VSA with product purge, 13X (template)',
+        title='CO2 capture 5-step VSA with product purge (template)',
         description=("Template cycle, no literature source: a CO2/N2 vacuum swing cycle on a 13X-type adsorbent "
                      "with five steps: feed, blowdown, evacuation, pressurisation and product purge. The feed is "
                      "split into two sub-steps (Feed1, Feed2) so that each light-product connection draws from "

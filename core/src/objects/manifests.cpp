@@ -1002,6 +1002,9 @@ namespace adsim {
     auto& a = out.GetAllocator();
     Value list(rapidjson::kArrayType);
     std::set<std::string> listed;
+    struct Variant { std::string file, main, application; };
+    std::vector<Variant> variants;
+    std::map<std::string, std::string> application_of_main;  // the decks a front end lists
     for (const auto& d : manifest["decks"].GetArray()) {
       const std::string file = MemberString(d, "file");
       if (file.empty()) throw std::runtime_error("example deck manifest: an entry has no \"file\"");
@@ -1043,6 +1046,10 @@ namespace adsim {
       Set(v, "application", application, a);
       const auto hidden = d.FindMember("hidden");
       Set(v, "hidden", hidden != d.MemberEnd() && hidden->value.IsBool() && hidden->value.GetBool(), a);
+      const std::string variant_of = MemberString(d, "variant_of");
+      Set(v, "variant_of", variant_of, a);
+      if (!variant_of.empty()) variants.push_back({file, variant_of + ".json", application});
+      else if (!v["hidden"].GetBool()) application_of_main[file] = application;
       Set(v, "summary", MemberString(d, "summary"), a);
       Set(v, "description", description, a);
       list.PushBack(v, a);
@@ -1051,6 +1058,17 @@ namespace adsim {
       if (!listed.count(file))
         throw std::runtime_error("example deck manifest: " + file + " in " + decks_dir + " is not listed in " +
                                  manifest_path);
+    // A front end lists the main deck in place of its variants, so it must be a
+    // listed deck of the same group.
+    for (const auto& [file, main, application] : variants) {
+      const auto it = application_of_main.find(main);
+      if (it == application_of_main.end())
+        throw std::runtime_error("example deck manifest: " + file + " is a variant of " + main +
+                                 ", which is not a listed deck (missing, hidden or a variant itself)");
+      if (it->second != application)
+        throw std::runtime_error("example deck manifest: " + file + " has the application \"" + application +
+                                 "\", but " + main + " has \"" + it->second + "\"");
+    }
     return Write(list, options.pretty);
   }
 

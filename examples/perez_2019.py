@@ -101,7 +101,7 @@ def build(case: str) -> sk.Simulation:
     """The simulation of one configuration ("A", "B", "C1", "D1", "E" or "F"), ready to run."""
     cfg = CONFIGURATIONS[case]
     sim = sk.Simulation.new(
-        title=f"CO2 capture 4-step VSA{' with LPP' if cfg['lpp'] else ''}, 13X, config. {case} (Perez, 2019)",
+        title=f"CO2 capture 4-step VSA{' with LPP' if cfg['lpp'] else ''}{'' if case in ('A', 'D1') else f', config. {case}'} (Perez, 2019)",
         description=f"Configuration {case} of Estupinan Perez et al. (2019), CO2/N2 VSA on 13X, "
                     f"{'with light-product pressurisation' if cfg['lpp'] else 'basic four-step cycle'}.",
         author="Skarstrom examples",
