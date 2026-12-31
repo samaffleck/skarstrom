@@ -47,6 +47,32 @@ def load(name: str, cycles: Optional[int] = None) -> skarstrom.Simulation:
     return sim
 
 
+def save_deck(sim: skarstrom.Simulation, name: str) -> Path:
+    """Write an example deck, with the named sources and sinks that its file has.
+
+    The scripts give each stream its own values. The names are in the file only. Fails if a source
+    or a sink of the file does not have the values of its streams: change it in the file first.
+    """
+    path = DECKS / f"{name}.json"
+    before = {p.path: p.value for p in sim.parameters()}
+    old = skarstrom.Simulation(path)
+    for line in old.lines:
+        new = sim.add_line(line.name, line.kind)
+        for end in line.endpoints:
+            sim.edit.set_endpoint_line(end.id, line.name)
+        for p in old.parameters():  # the values as written, so a formula stays a formula
+            if p.path.startswith(f"line[{line.id}]."):
+                sim[p.path.replace(f"line[{line.id}]", f"line[{new.id}]", 1)] = p.text
+    text = sim.to_json()
+    for line in list(sim.lines):
+        sim.edit.remove_line(line)
+    changed = [p.path for p in sim.parameters() if repr(p.value) != repr(before.get(p.path))]
+    if changed:
+        raise SystemExit(f"{path.name}: a source or sink does not have the values of its streams: {changed[:5]}")
+    path.write_text(text, encoding="utf-8", newline="\n")
+    return path
+
+
 def run(sim: skarstrom.Simulation, label: str, quiet: bool = False) -> skarstrom.RunResult:
     """Run a deck and print a one-line status (raises if the run fails)."""
     t0 = time.perf_counter()

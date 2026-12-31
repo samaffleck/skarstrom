@@ -24,9 +24,10 @@
 
 #include <cereal/archives/json.hpp>
 
+#include "adsim/objects/deck_edit.h"
+#include "adsim/objects/deck_io.h"
 #include "adsim/objects/porous_media.h"
 #include "adsim/objects/user_data.h"
-#include "adsim/solver/state.h"
 
 namespace adsim::test {
 
@@ -111,13 +112,11 @@ namespace adsim::test {
 
   // ---- the version 1 deck writer of the test suite ---------------------------
   //
-  // The engine saves deck file format version 2 only (SaveDeck, deck_io.h).
-  // The bundled example decks (examples/decks/*.json) are version 1 files
-  // until they are converted, and the tests that write them write version 1:
-  // cereal's archive of the deck with the root "value0", the bytes the
-  // engine's SaveToJson wrote before every save wrote version 2. The save
-  // counter (System_Information.Version) is the constant 3 that
-  // SimulationInfo writes.
+  // The engine saves the current deck file format only (SaveDeck, deck_io.h).
+  // The tests of the version 1 reader need version 1 texts: cereal's archive of
+  // the deck with the root "value0", the bytes the engine's SaveToJson wrote
+  // before every save wrote version 2. The save counter
+  // (System_Information.Version) is the constant 3 that SimulationInfo writes.
 
   // The deck as a version 1 archive: root "value0" (the file form) or
   // "simulation" (the string form earlier engines' SaveToString wrote).
@@ -140,58 +139,75 @@ namespace adsim::test {
     });
   }
 
-  // Saves a deck in the form every load gives it, atomically, as a version 1
-  // archive. A deck that a test builds in code lacks what a load adds:
-  // resolved KPI endpoint IDs, the per-component KPI entries and the default
-  // gas heat capacities. The committed example decks are in the loaded form,
-  // so the tests that write them write that form too: the deck is saved to
-  // text, loaded into a fresh deck (the version 1 path), evaluated as
-  // Simulation::Load does, and saved. `data` is left as it was. The result is
-  // the same on every run. SaveDeckTextAtomically does the same from a
-  // version 1 text.
-  inline void SaveDeckTextAtomically(const std::string& text, const std::filesystem::path& file_name) {
-    UserData loaded;
-    LoadUserDataTransactional(loaded, [&](UserData& fresh) {
-      std::istringstream in(text);
-      cereal::JSONInputArchive archive(in);
-      archive(fresh);
-    });
-    loaded.EvaluateAllExpressions();
-    SaveToJsonAtomically(loaded, file_name);
+  // ---- the example decks -----------------------------------------------------
+
+  // Removes the named sources and sinks of a deck: each endpoint keeps the
+  // values that its line gave it. For the tests of an endpoint's own values.
+  inline void RemoveAllLines(UserData& deck) {
+    std::string err;
+    while (!deck.cycle.lines_.empty())
+      if (!RemoveLine(deck, deck.cycle.lines_.back().id_, err)) throw std::runtime_error(err);
   }
 
+  // Gives `deck` the named sources and sinks (lines) of the deck file `file`.
+  // The tests build a deck without them: the names of an example deck are in
+  // its file only. Nothing happens if the deck has lines or the file has none.
+  //
+  // A line must hold the values that its endpoints have in `deck`, so that the
+  // file is the deck that the test runs. If they differ (the test has changed a
+  // feed, say), this throws: change the line in the file too.
+  inline void KeepLinesOfFile(UserData& deck, const std::filesystem::path& file) {
+    if (!deck.cycle.lines_.empty() || !std::filesystem::exists(file)) return;
+    UserData old;
+    LoadFromJson(old, file.string());
+    if (old.cycle.lines_.empty()) return;
+    const std::string before = SaveDeck(deck);
+    deck.cycle.lines_ = old.cycle.lines_;
+    deck.cycle.EnsureIds();
+    std::string err;
+    for (const auto& h : old.cycle.Endpoints())
+      if (h.LineId() != 0 && !SetEndpointLine(deck, h.id, h.LineId(), err))
+        throw std::runtime_error(file.filename().string() + ": " + err);
+    // Without the lines again, the endpoints have the values of the lines.
+    UserData check;
+    LoadDeck(check, SaveDeck(deck), nullptr);
+    RemoveAllLines(check);
+    const std::string after = SaveDeck(check);
+    if (after == before) return;
+    size_t at = 0;
+    while (at < after.size() && at < before.size() && after[at] == before[at]) ++at;
+    at = at < 60 ? 0 : at - 60;
+    throw std::runtime_error("the sources and sinks (cycle.lines) of " + file.string() +
+                             " do not have the values of the deck that the test writes; change them there too.\nfile: " +
+                             after.substr(at, 160) + "\ntest: " + before.substr(at, 160));
+  }
+
+  // Saves an example deck (examples/decks/) atomically: a concurrent reader
+  // never sees a partly written file, and failures throw. The deck is saved in
+  // the form that a load gives (a deck built in code lacks what a load adds,
+  // such as the per-component KPI entries and the mode of each heat of
+  // adsorption) and with the named sources and sinks of the file. The result is
+  // the same on every run.
   inline void SaveDeckAtomically(const UserData& data, const std::filesystem::path& file_name) {
-    SaveDeckTextAtomically(V1DeckText(data), file_name);
+    UserData deck;
+    LoadDeck(deck, SaveDeck(const_cast<UserData&>(data)), nullptr);  // at most gives missing ids
+    for (auto& [id, ads] : deck.adsorbent_directory.GetAll()) {
+      auto& source = deck.adsorbent_directory.Get(id).adsorption_source_;
+      for (const auto& [c, heat] : source.heat_of_adsorption_)
+        source.heat_of_adsorption_mode_.try_emplace(c, HeatOfAdsorptionMode::Constant);
+    }
+    KeepLinesOfFile(deck, file_name);
+    const std::string text = SaveDeck(deck);
+    WriteFileAtomically(file_name, [&text](std::ostream& out) { out << text; });
   }
 
-  // As above, for a Simulation right after its run, with the deck unchanged
-  // since the run: the run's copy of the deck (its resolved step times,
-  // evaluated run-time expressions and Initialise fix-ups) with the deck's
-  // SimulationInfo and the endpoint summaries the run left in its State. This
-  // is what a save after a run wrote while saves wrote version 1, so the
-  // example decks that the paper tests write keep their bytes. Without a run
-  // it is the deck. A template, so this header need not include simulation.h
-  // (whose names would clash with the helpers of the tests that include it).
+  // As above, for a Simulation: the file holds the input of the deck, the same
+  // before and after a run. A template, so this header need not include
+  // simulation.h (whose names would clash with the helpers of the tests that
+  // include it).
   template <class Sim, class = decltype(std::declval<const Sim&>().LastModel())>
   void SaveDeckAtomically(const Sim& sim, const std::filesystem::path& file_name) {
-    const auto model = sim.LastModel();
-    if (!model) {
-      SaveDeckTextAtomically(V1DeckText(sim.Data()), file_name);
-      return;
-    }
-    UserData& run = model->RunDeck();
-    struct Restore {
-      UserData& d;
-      SimulationInfo info;
-      std::vector<std::pair<CycleEndpointSummary*, CycleEndpointSummary>> summaries;
-      ~Restore() {
-        d.info = std::move(info);
-        for (auto& [target, value] : summaries) *target = std::move(value);
-      }
-    } restore{run, run.info, {}};
-    run.info = sim.Data().info;
-    if (const auto* state = sim.LastRunState()) restore.summaries = WriteRunSummaries(*state, run.cycle);
-    SaveDeckTextAtomically(V1DeckText(run), file_name);
+    SaveDeckAtomically(sim.Data(), file_name);
   }
 
   // SaveAdsorbentToJSON (adsim/objects/porous_media.h) through

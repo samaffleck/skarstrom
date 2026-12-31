@@ -191,7 +191,7 @@ def test_component_aliases_come_from_the_component_manifest():
         assert name in comps, alias
     # The typed objects resolve a formula through the same table.
     sim = sk.examples.Perez2019_A.load()
-    assert sim.steps[0].bottom.y["CO2"] == sim.steps[0].bottom.y["CarbonDioxide"]
+    assert sim.lines[0].y["CO2"] == sim.lines[0].y["CarbonDioxide"]
 
 
 def test_python_keeps_no_copy_of_the_manifests():

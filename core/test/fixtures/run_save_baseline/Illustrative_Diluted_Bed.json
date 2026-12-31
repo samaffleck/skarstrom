@@ -1,8 +1,7 @@
 {
   "deck": "Illustrative_Diluted_Bed.json",
-  "load_save_is_file": false,
-  "fnv1a64": "6e1d44e287b0bad4",
-  "bytes": 16454,
+  "fnv1a64": "1f8d8468e35de708",
+  "bytes": 16705,
   "run_writes": [],
   "run_writes_numbers": []
 }
