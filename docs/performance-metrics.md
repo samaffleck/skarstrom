@@ -71,22 +71,25 @@ $E_{\text{total}}$ is the sum, over all steps and endpoints, of the compressor a
 
 `energy_consumption` is the original name of this KPI, and its meaning does not change. It is the electrical energy, the same value as `electrical_energy`. This applies in the KPI records, the sensitivity outputs (`Component.energy_consumption` or `Component.electrical_energy`), the optimiser objectives and the electricity cost of the cost estimate. Decks and scripts that use it do not change. It is undefined (`nan`) exactly when the cycle has no net product.
 
-**Thermal Energy** (`thermal_energy`): the specific thermal energy. It is the heat that goes into the bed over the cycle, for each unit mass of net product:
+**Thermal Energy** (`thermal_energy`): the specific thermal energy. It is the heat that goes into the bed and into its heated inlet gas over the cycle, for each unit mass of net product:
 
 $$
-\text{Thermal Energy} = \frac{\sum_{s} \left(Q^{+}_{s}\thinspace t_s + Q_{m,\text{in},s}\right)}{n_{\text{product}}\thinspace M} \quad \left[\frac{\text{J}}{\text{kg}}\right]
+\text{Thermal Energy} = \frac{\sum_{s} \left(Q^{+}_{s}\thinspace t_s + Q_{m,\text{in},s} + Q_{h,\text{in},s}\right)}{n_{\text{product}}\thinspace M} \quad \left[\frac{\text{J}}{\text{kg}}\right]
 $$
 
 - $Q^{+}_{s}$ is the total power of the heating [energy sources](energy-balance.md#energy-source-heating-cooling) of step $s$ (the sources with a positive power). The solver reads the power at the start of the step.
 - $t_s$ is the logged duration of the step: from its first logged time to the start of the next step, or to the end of the cycle (`LoggedStepDuration` in `adsim/solver/kpis.h`). For a step that ends on a pressure, it is the actual length of the step.
 - $Q_{m,\text{in},s}$ is the heat that the [heating medium](wall-energy-balance.md#heating-medium-jacket) of the step put into the column, through the jacket and each internal heat exchanger. It is the trapezoid integral over the logged points of the step (the [medium duty](wall-energy-balance.md#medium-duty)). It is 0 for a step without a medium.
+- $Q_{h,\text{in},s}$ is the heat that the [heaters of the buffer-tank inlets](boundary-conditions.md#heater-on-a-buffer-tank-inlet) of the step put into the inlet gas. It is the trapezoid integral over the logged points of the step. It is 0 for a step without such a heater. *New in 0.29.*
 
-**Cooling Duty** (`cooling_duty`): the heat that the cooling energy sources (negative power) and the heating medium remove over the cycle, for each unit mass of net product. The KPI is a **positive** magnitude, with the same formula with $|Q^{-}_{s}|$ and $Q_{m,\text{out},s}$. It is for information only: the thermal energy does not subtract it.
+The thermal energy does not include the heat of other hot inlet gas. If you calculate a regeneration heat from the inlet streams, do not add the thermal energy to it: the heat of the buffer-tank heaters is in both.
+
+**Cooling Duty** (`cooling_duty`): the heat that the cooling energy sources (negative power), the heating medium and the heaters of the buffer-tank inlets remove over the cycle, for each unit mass of net product. The KPI is a **positive** magnitude, with the same formula with $|Q^{-}_{s}|$, $Q_{m,\text{out},s}$ and $Q_{h,\text{out},s}$. It is for information only: the thermal energy does not subtract it.
 
 Rules for the thermal energy and the cooling duty (`StepHeatDuty` in `core/src/solver/log.cpp`):
 
 - They use the source powers and medium heat flows that the solver applied. Thus, a disabled source or medium counts nothing.
-- They are 0 in an isothermal run, because neither a source nor a medium has an effect.
+- They are 0 in an isothermal run, because a source, a medium and an inlet heater have no effect.
 - They are defined and undefined exactly as the electrical energy (`nan` when the cycle has no net product).
 - Each record also has `step_thermal_energy` and `step_cooling_duty`: the share of each step, in the step order of the deck. Their sums are the cycle values.
 - The electrical energy, the thermal energy and the cooling duty are separate values. None includes another.
@@ -126,8 +129,8 @@ $A$ is the bed cross-section, $L$ the layer length, $\varepsilon_b$ the void fra
 | KPI | What it counts | Field | Unit |
 |---|---|---|---|
 | Electrical energy | compressor and vacuum-pump work | `electrical_energy` (also `energy_consumption`) | J/kg |
-| Thermal energy | heat supplied by the heating energy sources and the heating medium | `thermal_energy` | J/kg |
-| Cooling duty | heat removed by the cooling energy sources and the heating medium, positive | `cooling_duty` | J/kg |
+| Thermal energy | heat supplied by the heating energy sources, the heating medium and the heaters of buffer-tank inlets | `thermal_energy` | J/kg |
+| Cooling duty | heat removed by the cooling energy sources, the heating medium and the heaters of buffer-tank inlets, positive | `cooling_duty` | J/kg |
 
 The three are in **J per kg of net product**. They are separate. Add them only if your comparison needs the sum. Electricity and heat do not have the same value. Thus, a plant study usually gives them weights, for example it converts heat to primary energy or to cost. To convert:
 

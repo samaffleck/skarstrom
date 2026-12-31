@@ -941,6 +941,9 @@ class BufferTank(_Node):
     """Share of the source endpoint's moles (from its step's last run) the inlet draws [%]."""
     max_pressure = Real()
     """Set-flow inlets: largest bed-end pressure the tank's inflow fills the bed to; 0: no cap [Pa]."""
+    heater = Boolean()
+    """Heater (or cooler) that brings the tank's gas to the inlet's own ``temperature``. Off by
+    default: the gas then keeps the tank's temperature. *New in 0.29.*"""
 
     def _refetch(self) -> Optional[_Node]:
         return _endpoint(self._sim, self._source_of).buffer_tank
@@ -1357,7 +1360,7 @@ class Endpoint(_Node):
         return node
 
     def set_buffer_tank(self, source: Optional["Endpoint"], percentage: Any = 100,
-                        max_pressure: Any = None) -> "Endpoint":
+                        max_pressure: Any = None, heater: Optional[bool] = None) -> "Endpoint":
         """Feed this inlet from a buffer tank holding what ``source`` (another
         endpoint, usually a product outlet) produced in its step's last run.
 
@@ -1370,12 +1373,20 @@ class Endpoint(_Node):
         ``max_pressure`` (set-flow inlets only) caps the bed-end pressure the
         tank's inflow fills the bed to: at the cap the inflow drops to what
         the bed takes, and the rest stays in the tank. ``None`` or 0: no cap.
+
+        ``heater=True`` heats or cools the tank's gas to the inlet's own
+        ``temperature`` (or its ramp). Its duty is the ``heater_duty`` of
+        ``sim.stream_series`` [W] and is part of the ``thermal_energy`` (heating) and
+        ``cooling_duty`` (cooling) KPIs. ``None`` keeps the switch as it is (off for a
+        new tank). *New in 0.29.*
         """
         self._sim._build("set_buffer_tank", self._id, 0 if source is None else int(getattr(source, "id", source)))
         if source is not None:
             self._sim.set(f"endpoint[{self._id}].buffer_tank.percentage", percentage)
             if max_pressure is not None:
                 self._sim.set(f"endpoint[{self._id}].buffer_tank.max_pressure", max_pressure)
+            if heater is not None:
+                self._sim.set(f"endpoint[{self._id}].buffer_tank.heater", bool(heater))
         return self._sim._endpoint(self._id)
 
     def set_pump(self, pump: Any) -> "Endpoint":

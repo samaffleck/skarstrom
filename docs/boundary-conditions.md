@@ -134,7 +134,7 @@ $$
 
 The engine selects the composition and the temperature of each inlet stream in this order (`SelectInletTemperature`, `SelectInletMoleFraction`):
 
-1. A stream with a [buffer tank](#drawing-gas-from-another-step-buffer-tank) takes the tank values after the first run of the source step.
+1. A stream with a [buffer tank](#drawing-gas-from-another-step-buffer-tank) takes the tank values after the first run of the source step. With the [heater](#heater-on-a-buffer-tank-inlet) of the tank on, it takes only the composition of the tank. Its temperature is the value that you entered.
 2. A [connected](connecting-beds.md) stream takes the logged values of its partner after the first run of the partner.
 3. In all other cases, the stream takes the values that you entered. These values are also the first-cycle assumption of a tank or a connection.
 
@@ -170,7 +170,7 @@ $t$ is the time since the start of the step. Thus the ramp starts again each tim
 
 The registry paths of a ramp are `endpoint[N].temperature_<kind>_<field>`, for example `endpoint[N].temperature_linear_start`, `_end` and `_time` (see [Profile parameter paths](#profile-parameter-paths)).
 
-The profile replaces only the temperature that you entered. When a [buffer tank](#drawing-gas-from-another-step-buffer-tank) or a connected stream feeds the inlet, the gas keeps the temperature of that source. The profile is then the first-cycle assumption. In an [isothermal](energy-balance.md#isothermal-mode) run, the inlet temperatures have no effect: all stream gas is at the isothermal temperature.
+The profile replaces only the temperature that you entered. When a [buffer tank](#drawing-gas-from-another-step-buffer-tank) or a connected stream feeds the inlet, the gas keeps the temperature of that source. The profile is then the first-cycle assumption. The [heater](#heater-on-a-buffer-tank-inlet) of a buffer tank changes this: the profile then applies in every cycle. In an [isothermal](energy-balance.md#isothermal-mode) run, the inlet temperatures have no effect: all stream gas is at the isothermal temperature.
 
 ### Heating and cooling the column
 
@@ -681,12 +681,65 @@ A pressure boundary has no stream name. Give it a name with `sim.edit.set_pressu
 
 An inlet can take the gas that *another step produced*, instead of values that you enter. Set **Use buffer tank from another step** under **Inlet Source**. Then select the source step and endpoint, and set the percentage of the moles of that step to draw (`endpoint[N].buffer_tank.percentage`, 0 to 100 %, default 100). In Python, use `inlet.set_buffer_tank(source, percentage=)`. An endpoint with a connection cannot have a buffer tank.
 
-The averaged [light reflux and recycle](light-reflux-recycle.md) use the buffer tank. That page gives the averaging equations. Before the first run of the source step, the inlet uses its own temperature, composition and flow (the first-cycle assumption).
+The averaged [light reflux and recycle](light-reflux-recycle.md) use the buffer tank. That page gives the averaging equations. Before the first run of the source step, the inlet uses its own temperature, composition and flow (the first-cycle assumption). After that run, the gas enters at the temperature of the tank, and `endpoint[N].temperature` has no effect. To bring the gas to `endpoint[N].temperature`, set the [heater](#heater-on-a-buffer-tank-inlet) to on.
 
 | Inlet | Takes from the tank |
 |---|---|
 | Set-flow stream | the flow, the temperature and the composition |
 | Valve stream, Pump stream or Pressure inlet | the temperature and the composition only. The flow follows the valve law, the pump power or the boundary pressure. |
+
+### Heater on a buffer-tank inlet
+
+!!! note "New in 0.29"
+    `endpoint[N].buffer_tank.heater`, the `heater` argument of `set_buffer_tank`, and the stream variable `heater_duty`.
+
+A heater between the tank and the inlet brings the gas of the tank to the set temperature of the inlet. For example, it heats the gas of a cooling step before that gas regenerates the bed. Set `endpoint[N].buffer_tank.heater` to `true` (default `false`).
+
+- **Temperature.** The gas enters at `endpoint[N].temperature`, or at its [profile](#inlet-temperature-profile), in every cycle. The composition and the flow come from the tank as before.
+- **Cooling.** If the set temperature is below the temperature of the tank, the heater is a cooler.
+- **Inlets.** The heater operates on a set-flow stream, a valve stream, a pump stream and a Pressure inlet. It is upstream of the valve and of the compressor. A compressor then draws the gas at the set temperature.
+
+The duty is the change of the enthalpy of the gas that enters the bed:
+
+$$
+\dot Q = \sum_i \dot n_i \left[h_i(T_\text{set}) - h_i(T_\text{tank})\right]
+$$
+
+| Symbol | Meaning | Unit |
+|---|---|---|
+| $\dot Q$ | duty, positive when the heater heats the gas (`InletHeaterDuty` in `core/src/solver/kpi_quadrature.cpp`) | W |
+| $\dot n_i$ | molar flow of component $i$ into the bed | mol/s |
+| $h_i$ | molar enthalpy of the energy balance. A real gas adds its residual enthalpy at the bed-end pressure. | J/mol |
+| $T_\text{set}$ | temperature of the inlet | K |
+| $T_\text{tank}$ | mean temperature of the source endpoint in its last run | K |
+
+The duty is 0 in these conditions:
+
+- The source step has not run. There is no tank temperature. The gas enters at the set temperature and the engine does not count its heat.
+- Gas leaves the bed through the inlet.
+- The run is [isothermal](energy-balance.md#isothermal-mode).
+
+The engine reports the duty in these places:
+
+- `sim.stream_series(step, stream, "heater_duty")`: the duty in W against time.
+- The KPIs [`thermal_energy` and `cooling_duty`](performance-metrics.md#energy-the-three-figures-and-their-units), and their values for each step.
+- C++: `EndpointIntegrals::heater_heat_in` and `heater_heat_out` [J] for each endpoint, `StepHeatDuty::inlet_heater_heat_in` and `inlet_heater_heat_out` [J] for each step, and `StepThermalDuty::inlet_heater_heating` and `inlet_heater_cooling` [J].
+
+The heater has no power limit, no efficiency and no pressure drop.
+
+```python
+import skarstrom as sk
+
+sim = sk.Simulation.new(title="heated tank gas")
+sim.add_component("Nitrogen")
+cool = sim.add_step("Cool", time=20)
+cool.top.set_streams("outlet", [sk.Stream("Warm gas", flow=sk.velocity(0.02))])
+regenerate = sim.add_step("Regenerate", time=20)
+regenerate.top.set_streams("inlet", [sk.Stream("Hot gas", flow=sk.velocity(0.02), y={"Nitrogen": 1.0}, temperature=353.15)])
+inlet = regenerate.top["Hot gas"]
+inlet.set_buffer_tank(cool.top["Warm gas"], heater=True)
+print(inlet.buffer_tank.heater, inlet.temperature)   # True 353.15
+```
 
 ### Pressure cap on a buffer-tank inlet
 

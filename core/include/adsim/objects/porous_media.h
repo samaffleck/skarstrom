@@ -824,9 +824,10 @@ namespace adsim {
     double GetChannelNusselt() const;
     // Taylor-Aris coefficient kappa of D_ax = D_m + u_ch^2 D_h^2 / (kappa D_m)
     // on the channel's own D_h: 192 for a circular tube (Taylor 1953, Aris
-    // 1956), also used for square channels (an approximation); 840 for
-    // parallel plates (Aris 1956: 210 on the gap width, D_h = 2 x gap).
-    // 0 for a packed bed.
+    // 1956); 119.382 for a square channel (Aris's theory on the square duct's
+    // laminar profile, D_h = side; derived in test_structured_transfer.cpp);
+    // 840 for parallel plates (Aris 1956: 210 on the gap width,
+    // D_h = 2 x gap). 0 for a packed bed.
     double GetTaylorArisKappa() const;
 
     // Diffusion geometry of the linear-driving-force rate coefficients

@@ -54,6 +54,11 @@ namespace adsim {
 
     domain = state.domain_vectors;
     eos_ = fluid.EquationOfStateForRun();
+    heater_fluid_.reset();
+    for (const auto& h : cycle.Endpoints()) {
+      const BufferTankSource& tank = h.stream ? h.stream->buffer_tank_ : h.pressure->buffer_tank_;
+      if (tank.IsActive() && tank.heater_ && !heater_fluid_) heater_fluid_ = std::make_shared<const Fluid>(fluid);
+    }
     non_local_ = bed.equations_.thermal_equilibrium_mode_ == ThermalEquilibriumMode::NON_LOCAL;
     per_adsorbent_ = HasMixedCell(domain);
     mass_series_molar_mass_.clear();
@@ -205,6 +210,31 @@ namespace adsim {
           sim_log.heat_duty.exchanger_heat_in += 0.5 * (medium_prev_flow_.exchanger_in + flow.exchanger_in) * dt;
           sim_log.heat_duty.exchanger_heat_out += 0.5 * (medium_prev_flow_.exchanger_out + flow.exchanger_out) * dt;
         }
+      }
+      // The buffer-tank inlet heaters' duty, integrated the same way. It is
+      // also logged with the endpoint's stream log (StreamData::heater_duty_),
+      // whose other values follow at the same time (Step::LogOutletConditions).
+      if (heater_fluid_ && state.CurrentStep()) {
+        double heat_in = 0.0, heat_out = 0.0;
+        Step& step = const_cast<Step&>(*state.CurrentStep());  // sampling evaluates its flow laws
+        const auto endpoints = step.LoggedEndpoints(state.Run());
+        std::vector<EndpointSample> samples;
+        step.SampleEndpoints(state, t - step_start, samples);
+        for (size_t k = 0; k < samples.size(); ++k) {
+          const double duty = InletHeaterDuty(*heater_fluid_, state, samples[k], endpoints[k].location);
+          endpoints[k].data->heater_duty_.push_back(duty);
+          if (duty > 0.0) heat_in += duty;
+          else heat_out -= duty;
+        }
+        if (!is_new_step) {
+          const double dt = t - medium_prev_t_;
+          if (dt > 0.0) {
+            sim_log.heat_duty.inlet_heater_heat_in += 0.5 * (heater_prev_in_ + heat_in) * dt;
+            sim_log.heat_duty.inlet_heater_heat_out += 0.5 * (heater_prev_out_ + heat_out) * dt;
+          }
+        }
+        heater_prev_in_ = heat_in;
+        heater_prev_out_ = heat_out;
       }
       // The reactions' generation, integrated the same way (the previous
       // point's time is medium_prev_t_, read before it is updated).
@@ -1297,6 +1327,9 @@ namespace adsim {
     case BoundaryVariableType::MOLAR_FLOW_RATE: return stream_data.molar_flow_;
     case BoundaryVariableType::COMPRESSOR_POWER: return stream_data.electrical_power_;
     case BoundaryVariableType::PRESSURE: return stream_data.pressure_boundary_;
+    case BoundaryVariableType::HEATER_DUTY:
+      return stream_data.heater_duty_.empty() ? std::vector<double>(stream_data.time_series_.size(), 0.0)
+                                              : stream_data.heater_duty_;
     default: return std::vector<double>();
     }
   }
@@ -1329,6 +1362,7 @@ namespace adsim {
       case BoundaryVariableType::MOLAR_FLOW_RATE: return "[mol/s]";
       case BoundaryVariableType::COMPRESSOR_POWER: return "[W]";
       case BoundaryVariableType::PRESSURE: return "[Pa]";
+      case BoundaryVariableType::HEATER_DUTY: return "[W]";
       default: return "[-]";
     }
   }

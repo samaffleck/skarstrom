@@ -723,8 +723,8 @@ TEST(DeckFormatV2Reader, ALeftOutAdvectionSchemeKeepsTheDefaultOfItsFormat) {
   }
 }
 
-// Format 5 has no capacity-factor modes "none" (K = 1) and "fixed" (K a
-// number). A format 4 document with one of them, or with a gas-side term and no
+// Format 6 has no capacity-factor modes "none" (K = 1) and "fixed" (K a
+// number). A format 5 document with one of them, or with a gas-side term and no
 // mode, takes the slope, on the fast and the slow site, and the load warns; the
 // other modes and a lumped coefficient do not change.
 TEST(DeckFormatV2Reader, AUnitOrFixedCapacityFactorBecomesTheSlope) {
@@ -741,10 +741,10 @@ TEST(DeckFormatV2Reader, AUnitOrFixedCapacityFactorBecomesTheSlope) {
     CapacityFactorMode fast, slow;
     std::vector<std::string> warnings;
   };
-  // `text` loaded; a format 4 edit of the Methane coefficient first, if any.
+  // `text` loaded; a format 5 edit of the Methane coefficient first, if any.
   auto load = [&current](const std::function<void(rj::Value&, rj::Document&)>& edit) {
     const std::string text = !edit ? current : Edit(current, [&](rj::Document& doc) {
-      doc["format_version"].SetInt(4);
+      doc["format_version"].SetInt(5);
       edit(doc["adsorbents"][0]["kinetics"]["Methane"]["coefficient"], doc);
     });
     UserData back;
@@ -766,7 +766,7 @@ TEST(DeckFormatV2Reader, AUnitOrFixedCapacityFactorBecomesTheSlope) {
   EXPECT_EQ(s.slow, CapacityFactorMode::SLOPE);
   EXPECT_TRUE(s.warnings.empty());
 
-  // Format 4 with stored modes: slope and secant stay.
+  // Format 5 with stored modes: slope and secant stay.
   s = load([](rj::Value& c, rj::Document&) { c["slow_capacity_factor_mode"].SetString("secant"); });
   EXPECT_EQ(s.fast, CapacityFactorMode::SLOPE);
   EXPECT_EQ(s.slow, CapacityFactorMode::SECANT);
@@ -844,6 +844,12 @@ TEST(DeckFormatV2Reader, FrozenFixturesReadAsExpected) {
     for (const auto& h : lines.cycle.Endpoints())
       if (h.pressure) SetPressureBoundaryName(lines, h.id, "Bed end", err);
     std::ofstream(dir / "lines.json", std::ios::binary) << SaveDeckV2(lines);
+    // Tank inlets, one with a heater (version 5).
+    UserData heater;
+    LoadDeck(heater, ReadText(kExamples / "Yanez2020_H2_PSA_8bar.json"));
+    for (const auto& h : heater.cycle.Endpoints())
+      if (h.stream && h.stream->buffer_tank_.IsActive()) h.stream->buffer_tank_.heater_ = true;
+    std::ofstream(dir / "tank_heater.json", std::ios::binary) << SaveDeckV2(heater);
   }
   size_t fixtures = 0;
   for (int n = kDeckFormatVersion2; n <= kDeckFormatVersion; ++n) {

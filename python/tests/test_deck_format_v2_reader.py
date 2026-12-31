@@ -49,7 +49,7 @@ def test_bad_v2_deck_raises_with_its_place():
 
 def test_a_removed_capacity_factor_mode_is_a_warning_of_each_run():
     doc = json.loads(sk.examples.get("Perez2019_D1").load().to_json())
-    doc["format_version"] = 4
+    doc["format_version"] = 5
     coefficient = doc["adsorbents"][0]["kinetics"]["CarbonDioxide"]["coefficient"]
     coefficient["capacity_factor_mode"] = "none"
     sim = sk.Simulation.from_json(json.dumps(doc))

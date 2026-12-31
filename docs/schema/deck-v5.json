@@ -1183,6 +1183,10 @@
         "percentage": {
           "$ref": "#/definitions/Value",
           "description": "buffer tank: share of the source endpoint's moles drawn [%]"
+        },
+        "heater": {
+          "type": "boolean",
+          "description": "buffer tank: heater that brings the tank's gas to the inlet's own temperature"
         }
       },
       "additionalProperties": false
@@ -4192,6 +4196,10 @@
               "$ref": "#/definitions/Value",
               "description": "micropore diffusion activation energy [J/mol]"
             },
+            "capacity_factor": {
+              "$ref": "#/definitions/Value",
+              "description": "fixed capacity factor (the fixed mode sets 0 to 1)"
+            },
             "concentration_floor": {
               "$ref": "#/definitions/Value",
               "description": "capacity-factor concentration floor [mol/m3]"
@@ -4248,6 +4256,10 @@
               "$ref": "#/definitions/Value",
               "description": "slow site: micropore diffusion activation energy [J/mol]"
             },
+            "slow_capacity_factor": {
+              "$ref": "#/definitions/Value",
+              "description": "slow site: fixed capacity factor (the fixed mode sets 0 to 1)"
+            },
             "slow_concentration_floor": {
               "$ref": "#/definitions/Value",
               "description": "slow site: capacity-factor concentration floor [mol/m3]"
@@ -4288,8 +4300,10 @@
             },
             "capacity_factor_mode": {
               "enum": [
+                "none",
                 "slope",
-                "secant"
+                "secant",
+                "fixed"
               ],
               "description": "capacity factor mode"
             },
@@ -4305,8 +4319,10 @@
             },
             "slow_capacity_factor_mode": {
               "enum": [
+                "none",
                 "slope",
-                "secant"
+                "secant",
+                "fixed"
               ],
               "description": "slow-site capacity factor mode"
             }
@@ -5347,6 +5363,10 @@
         "percentage": {
           "$ref": "#/definitions/Value",
           "description": "buffer tank: share of the source endpoint's moles drawn [%]"
+        },
+        "heater": {
+          "type": "boolean",
+          "description": "buffer tank: heater that brings the tank's gas to the inlet's own temperature"
         },
         "max_pressure": {
           "$ref": "#/definitions/Value",

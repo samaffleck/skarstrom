@@ -18,7 +18,9 @@
 //  3. Taylor-Aris dispersion: Taylor (1953, Proc. R. Soc. A 219, 186),
 //     K = a^2 U^2 / (48 D) in a tube of radius a; Aris (1956, Proc. R. Soc.
 //     A 235, 67), K = W^2 U^2 / (210 D) between plates W apart; both with the
-//     molecular term D added.
+//     molecular term D added. A square duct has no such short closed form:
+//     its coefficient is Aris's theory on the duct's exact laminar profile,
+//     summed as a Fourier series (SquareDuctKappa).
 //  4. Glueckauf (1955, Trans. Faraday Soc. 51, 1540) linear driving force:
 //     k = 15 D / r^2 for a sphere of radius r, 3 D / l^2 for a slab of
 //     half-thickness l.
@@ -222,14 +224,56 @@ namespace adsim {
     }
   }
 
+  // The Taylor-Aris coefficient of a square duct of side a, K = a^2 U^2 /
+  // (kappa D). Aris (1956): with v = u / U and lengths over a,
+  //   lap g = v - 1,  dg/dn = 0 on the walls,  1 / kappa = -mean((v - 1) g).
+  // The laminar profile (lap v = const, v = 0 on the walls of the unit square):
+  //   v = A sum_{m,n odd} sin(m pi x) sin(n pi y) / (m n (m^2 + n^2)),
+  // with A from mean(v) = 1 and mean(sin(m pi x)) = 2 / (m pi). The cosines
+  // cos(i pi x) cos(j pi y) meet the wall condition of g, so with c_ij the mean
+  // of v times such a cosine, and mean(sin(m pi x) cos(i pi x)) =
+  // 2 m / (pi (m^2 - i^2)) for even i (0 for odd i),
+  //   1 / kappa = sum_{(i,j) != (0,0)} w_i w_j c_ij^2 / (pi^2 (i^2 + j^2)),
+  // w_0 = 1 and w_i = 2 otherwise (Parseval).
+  double SquareDuctKappa() {
+    constexpr double kPi = 3.14159265358979323846;
+    constexpr int kSines = 401, kCosines = 80;
+    double inverse_A = 0.0;
+    for (int m = 1; m <= kSines; m += 2)
+      for (int n = 1; n <= kSines; n += 2)
+        inverse_A += 4.0 / (kPi * kPi * m * m * n * n * (1.0 * m * m + 1.0 * n * n));
+    double inverse_kappa = 0.0;
+    for (int i = 0; i <= kCosines; i += 2) {
+      for (int j = 0; j <= kCosines; j += 2) {
+        if (i == 0 && j == 0) continue;
+        double c = 0.0;
+        for (int m = 1; m <= kSines; m += 2)
+          for (int n = 1; n <= kSines; n += 2)
+            c += 4.0 / (kPi * kPi * (1.0 * m * m + 1.0 * n * n) * (m * m - i * i) * (n * n - j * j));
+        c /= inverse_A;
+        inverse_kappa += (i ? 2.0 : 1.0) * (j ? 2.0 : 1.0) * c * c / (kPi * kPi * (i * i + j * j));
+      }
+    }
+    return 1.0 / inverse_kappa;
+  }
+
   // 3. Taylor-Aris: the logged axial dispersion coefficient against Taylor's
-  //    radius form (circular channels) and Aris's gap form (plates), with the
-  //    channel velocity u / OFA from the logged superficial velocity.
+  //    radius form (circular channels), Aris's gap form (plates) and Aris's
+  //    theory on the square duct's profile (square channels; the engine's
+  //    constant has six digits), with the channel velocity u / OFA from the
+  //    logged superficial velocity.
   TEST(StructuredTransfer, TaylorArisCoefficientIsTaylorsAndArissResult) {
-    for (LayerKind kind : {LayerKind::Monolith, LayerKind::Laminate}) {
+    struct Channel { LayerKind kind; ChannelShape shape; const char* name; double tolerance; };
+    const double square_kappa = SquareDuctKappa();
+    std::cout << "[Taylor-Aris] square duct kappa " << square_kappa << "\n";
+    for (const Channel& channel : {Channel{LayerKind::Monolith, ChannelShape::Circular, "circular", 1e-12},
+                                   Channel{LayerKind::Monolith, ChannelShape::Square, "square", 1e-6},
+                                   Channel{LayerKind::Laminate, ChannelShape::Square, "laminate", 1e-12}}) {
+      SCOPED_TRACE(channel.name);
+      const LayerKind kind = channel.kind;
       ChannelDeck d;
       d.kind = kind;
-      d.shape = ChannelShape::Circular;
+      d.shape = channel.shape;
       d.gap = 4.0e-4;
       d.sheet = 2.0e-4;
       d.molar_flow = kind == LayerKind::Laminate ? 1.0e-1 : 2.0e-2;
@@ -250,6 +294,10 @@ namespace adsim {
         // Each component's coefficient on its own molecular diffusivity D_m,i;
         // the logged value is the mixture's sum_i y_i D_ax,i.
         auto taylor_aris = [&](double D) {
+          if (kind == LayerKind::Monolith && channel.shape == ChannelShape::Square) {
+            const double a = layer.GetHydraulicDiameter();  // channel side
+            return D + a * a * U * U / (square_kappa * D);  // Aris (1956), square duct
+          }
           if (kind == LayerKind::Monolith) {
             const double a = 0.5 * layer.GetHydraulicDiameter();  // tube radius
             return D + a * a * U * U / (48.0 * D);                 // Taylor (1953)
@@ -264,10 +312,10 @@ namespace adsim {
           expected += y * taylor_aris(dm);
         }
         const double D = log.GetComponentVariable(0, 0, ComponentVariableType::MOLECULAR_DIFFUSION, kCarrier).values.back()[n];
-        std::cout << "[Taylor-Aris " << LayerKindList[static_cast<int>(kind)] << "] U " << U << " m/s, D_ax "
+        std::cout << "[Taylor-Aris " << channel.name << "] U " << U << " m/s, D_ax "
                   << D_logged << " m2/s, analytic " << expected << "\n";
         ASSERT_GT(expected, 2.0 * D) << "the convective term must matter";
-        EXPECT_NEAR(D_logged, expected, 1e-12 * expected);
+        EXPECT_NEAR(D_logged, expected, channel.tolerance * expected);
       });
     }
   }

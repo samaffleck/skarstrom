@@ -10,7 +10,7 @@ import skarstrom as sk
 from skarstrom import _core
 
 DECKS = [pytest.param(e, id=e.name) for e in sk.examples.ALL]
-SCHEMA = pathlib.Path(__file__).resolve().parents[2] / "docs" / "schema" / "deck-v5.json"
+SCHEMA = pathlib.Path(__file__).resolve().parents[2] / "docs" / "schema" / "deck-v6.json"
 
 jsonschema = pytest.importorskip("jsonschema")
 
@@ -28,7 +28,7 @@ def test_v2_deck_validates_against_the_schema(example, validator):
     doc = json.loads(text)
     errors = sorted(validator.iter_errors(doc), key=lambda e: list(e.absolute_path))
     assert not errors, "\n".join(f"{list(e.absolute_path)}: {e.message[:200]}" for e in errors[:10])
-    assert doc["format"] == "skarstrom-deck" and doc["format_version"] == 5
+    assert doc["format"] == "skarstrom-deck" and doc["format_version"] == 6
 
 
 @pytest.mark.parametrize("example", DECKS[:3])

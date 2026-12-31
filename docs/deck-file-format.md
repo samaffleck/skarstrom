@@ -9,11 +9,16 @@
     `settings.advection_scheme` differs: `weno_scaled` in version 3, `weno` in version 2.
 
 !!! note "Changed in 0.29"
-    Every save writes version 5. Version 4 adds the [lines of the cycle](#lines-version-4) and the name
-    of a pressure boundary to the layout of version 3. Version 5 is version 4 without the
-    capacity-factor modes `none` and `fixed`.
+    Version 4 adds the [lines of the cycle](#lines-version-4) and the name of
+    a pressure boundary to the layout of version 3.
 
-On this page, *version 2* is also the name of the layout that versions 2 to 5 share, as in
+    Version 5 adds the
+    [heater of a buffer-tank inlet](#heater-of-a-buffer-tank-inlet-version-5) to version 4.
+
+    Every save writes version 6. It is version 5 without the capacity-factor modes `none` and
+    `fixed`.
+
+On this page, *version 2* is also the name of the layout that versions 2 to 6 share, as in
 `adsim::SaveDeckV2` and `adsim::ReadDeckFileV2`.
 
 A deck file is the JSON text of one simulation: components, adsorbents, the column and its layers,
@@ -22,8 +27,9 @@ cost, emission, lifetime and sensitivity sections.
 
 | Version | Written by | Read by |
 |---|---|---|
-| 5 | every save of 0.29 and later (below) | 0.29 and later |
-| 4 | development versions of 0.29 | 0.29 and later (through a [migration](#format-versions-and-migrations)) |
+| 6 | every save of 0.29 and later (below) | 0.29 and later |
+| 5 | development versions of 0.29 only | 0.29 and later (through a [migration](#format-versions-and-migrations)) |
+| 4 | development versions of 0.29 only | 0.29 and later |
 | 3 | every save of 0.28 | 0.28 and later |
 | 2 | every save of 0.25 to 0.27 | 0.24 and later (from 0.28 through a [migration](#format-versions-and-migrations)) |
 | 1 | engines before 0.25 | every engine (import only from 0.25) |
@@ -34,11 +40,11 @@ cost, emission, lifetime and sensitivity sections.
     `adsim::SaveDeck` (`adsim/objects/deck_io.h`). `adsim::SaveDeckV2` is its former name and stays
     as an alias.
 
-Every save writes the current version, 5 (`adsim::SaveDeck`):
+Every save writes the current version, 6 (`adsim::SaveDeck`):
 
 | Entry point | Writes |
 |---|---|
-| `adsim::SaveDeck(data)` | the version 5 text |
+| `adsim::SaveDeck(data)` | the version 6 text |
 | `adsim::SaveToString(data, out)` | the same text into `out` |
 | `adsim::SaveToJson(data, path)` | the same text to a file; throws `std::runtime_error` when the file cannot be written |
 | `Simulation::SaveText()`, `Simulation::ToJson()` | the same text |
@@ -54,12 +60,12 @@ Every save writes the current version, 5 (`adsim::SaveDeck`):
   deck only. The run's results (KPIs, logs, endpoint cycle summaries) stay in the `Simulation` and
   are not saved. (A version 1 save after a run wrote the run's copy of the deck, with its endpoint
   summaries, resolved step times and the run's fix-ups.)
-- **A load and a save give the file back** for a version 5 file in the engine's own layout. A file
-  of version 2, 3 or 4 comes back as version 5. A file
+- **A load and a save give the file back** for a version 6 file in the engine's own layout. A file
+  of version 2 to 5 comes back as version 6. A file
   that a person wrote can come back in another form: keys in the writer's order, plain numbers in
   their shortest form, values that the load added (`ApplyDeckFixUps`, below).
 - An older engine cannot read a file of a newer version: an engine before 0.24 refuses version 2, and
-  an engine before 0.28 refuses version 3, and an engine before 0.29 refuses versions 4 and 5.
+  an engine before 0.28 refuses version 3, and an engine before 0.29 refuses versions 4 to 6.
 
 ## Version 1: the cereal archive (import only)
 
@@ -78,7 +84,7 @@ file and `simulation` for a string save.
 - The bundled example decks (`examples/decks/`) and the cycle templates (`data/cycles/`) are
   version 1 files until a later release converts them. They load as any other version 1 deck.
   `Ferreira2015_O2_VPSA_run31.json`, `Schell2013_20bar_40s.json` and `Yanez2020_H2_PSA_8bar.json`
-  are version 5 files.
+  are version 6 files.
 
 ## Version 2 and later: keyed on the parameter registry
 
@@ -87,17 +93,18 @@ file and `simulation` for a string save.
     (`adsim/objects/deck_io.h`, `adsim/objects/deck_format_v2.h`). The names in the code that end
     in `V2` are for this layout, not for one version of it.
 
-The versions 2 to 5 have the same layout. Version 4 adds [lines](#lines-version-4). The deck is a plain JSON document whose keys are the names of the
+The versions 2 to 6 have the same layout. Version 4 adds [lines](#lines-version-4). Version 5 adds the [heater of a buffer-tank inlet](#heater-of-a-buffer-tank-inlet-version-5). The deck is a plain JSON document whose keys are the names of the
 [parameter registry](parameterisation.md), the same paths `sim.parameters()`, `sim["..."]` and the
-CLI's `--set` use. Its JSON Schema (draft 4) is `docs/schema/deck-v5.json` in the repository,
+CLI's `--set` use. Its JSON Schema (draft 4) is `docs/schema/deck-v6.json` in the repository,
 published with the documentation at
-[`schema/deck-v5.json`](schema/deck-v5.json); `adsim::DeckFileSchema()` emits it. The schemas of
-versions 2 to 4 stay at [`schema/deck-v2.json`](schema/deck-v2.json),
-[`schema/deck-v3.json`](schema/deck-v3.json) and [`schema/deck-v4.json`](schema/deck-v4.json) and do not change.
+[`schema/deck-v6.json`](schema/deck-v6.json); `adsim::DeckFileSchema()` emits it. The schemas of
+versions 2 to 5 stay at [`schema/deck-v2.json`](schema/deck-v2.json),
+[`schema/deck-v3.json`](schema/deck-v3.json), [`schema/deck-v4.json`](schema/deck-v4.json) and
+[`schema/deck-v5.json`](schema/deck-v5.json) and do not change.
 
 ### Rules
 
-- The root has `"format": "skarstrom-deck"` and `"format_version": 5`, and names the schema in
+- The root has `"format": "skarstrom-deck"` and `"format_version": 6`, and names the schema in
   `$schema` so an editor can validate and complete a hand-written deck.
 - Every registry entry is written once. Its family chooses the section and the rest of its path the
   key inside it:
@@ -142,13 +149,13 @@ versions 2 to 4 stay at [`schema/deck-v2.json`](schema/deck-v2.json),
 
 ### Example
 
-The start of `Perez2019_D1` as version 5:
+The start of `Perez2019_D1` as version 6:
 
 ```json
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v5.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v6.json",
   "format": "skarstrom-deck",
-  "format_version": 5,
+  "format_version": 6,
   "info": {"title": "Perez 2019 - Configuration D1", "...": "..."},
   "fluid": {
     "components": ["CarbonDioxide", "Nitrogen"],
@@ -250,6 +257,20 @@ holds the list, and an endpoint refers to a line by its id:
 - A deck without lines has no `lines` key. Then the file is the version 3 file with a new
   `$schema` and `format_version`.
 - The `name` of a pressure boundary is written only when it is set.
+
+### Heater of a buffer-tank inlet (version 5)
+
+!!! note "New in 0.29"
+    `heater` in the `buffer_tank` of a stream or a pressure boundary.
+
+The [heater](boundary-conditions.md#heater-on-a-buffer-tank-inlet) is a switch of the tank:
+
+```json
+"buffer_tank": {"source_endpoint": 3, "percentage": "100", "max_pressure": "0", "heater": true}
+```
+
+- Every save writes the key for an inlet that has a buffer tank. A left-out `heater` is `false`.
+- A deck without a buffer tank is the version 4 file with a new `$schema` and `format_version`.
 
 ### What the schema does not check
 
@@ -362,7 +383,8 @@ at fault, and the message starts with `deck file <pointer>:`.
     |---|---|---|
     | 2 | 3 | *New in 0.28.* A left-out `settings.advection_scheme` becomes `weno`, the default of version 2, with a note in the report. A stored scheme does not change. |
     | 3 | 4 | *New in 0.29.* None: version 4 adds optional keys only. |
-    | 4 | 5 | *New in 0.29.* The capacity-factor modes `none` (K = 1) and `fixed` (`capacity_factor`) are gone. A rate coefficient with a film or macropore term and one of these modes, or no mode, gets `capacity_factor_mode` `slope`. **Its results change.** The report has a warning that names the coefficients, and each run logs this warning at its start. |
+    | 4 | 5 | *New in 0.29.* None: version 5 adds an optional key only. |
+    | 5 | 6 | *New in 0.29.* The capacity-factor modes `none` (K = 1) and `fixed` (`capacity_factor`) are gone. A rate coefficient with a film or macropore term and one of these modes, or no mode, gets `capacity_factor_mode` `slope`. **Its results change.** The report has a warning that names the coefficients, and each run logs this warning at its start. |
 
 - `LoadDeck` applies the migrations in order, then reads the result with the reader of the current
   version. Only the current reader exists.
@@ -385,7 +407,7 @@ at fault, and the message starts with `deck file <pointer>:`.
 adsim::UserData deck;
 adsim::DeckLoadReport report;
 adsim::LoadDeck(deck, text, &report);               // version 1 to 4
-std::string v2 = adsim::SaveDeck(deck);             // the version 5 document (every save writes it)
+std::string v2 = adsim::SaveDeck(deck);             // the version 6 document (every save writes it)
 adsim::LoadDeck(deck, v2);                          // reads it back
 std::string schema = adsim::DeckFileSchema();       // its JSON Schema
 ```

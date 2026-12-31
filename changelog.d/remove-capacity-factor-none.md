@@ -14,9 +14,9 @@
 - For a published rate without a capacity factor, write the lumped coefficient
   `k` as an expression of T and P. The deck `Ferreira2015_O2_VPSA_run31` now does
   this for Eq. 4.5 of the thesis.
-- Deck file format version 5: the layout of version 4 without these modes.
-  Earlier engines refuse a version 5 file. The schema is
-  `docs/schema/deck-v5.json`.
+- Deck file format version 6: the layout of version 5 without these modes.
+  Earlier engines refuse a version 6 file. The schema is
+  `docs/schema/deck-v6.json`.
 - The numbers of the modes in C++ and in `set` by number are now 0 (`slope`) and
   1 (`secant`). The names do not change.
 - The library entries Zeolite 13X (Perez 2019), CALF-20 (Nguyen 2022 and 2023)

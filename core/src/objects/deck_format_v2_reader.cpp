@@ -65,13 +65,14 @@ namespace adsim {
 
     // 3 -> 4: version 4 adds optional keys only (cycle.lines, an endpoint's
     // "line", a pressure end's "name"), so the document does not change.
+    // 4 -> 5: the same (the "heater" of a "buffer_tank").
     void NoChange(CEREAL_RAPIDJSON_NAMESPACE::Document&, DeckLoadReport&) {}
 
-    // 4 -> 5: the capacity-factor modes "none" (K = 1) and "fixed" (K a number)
+    // 5 -> 6: the capacity-factor modes "none" (K = 1) and "fixed" (K a number)
     // are gone, and the default mode is "slope". A gas-side term with one of
-    // them (or with no mode: none was the default of version 4) takes the slope
+    // them (or with no mode: none was the default of version 5) takes the slope
     // form, which changes the results: a warning of the report.
-    void SlopeCapacityOfFormat4(CEREAL_RAPIDJSON_NAMESPACE::Document& doc, DeckLoadReport& report) {
+    void SlopeCapacityOfFormat5(CEREAL_RAPIDJSON_NAMESPACE::Document& doc, DeckLoadReport& report) {
       namespace rj = CEREAL_RAPIDJSON_NAMESPACE;
       auto& alloc = doc.GetAllocator();
       // The member of an object that is itself an object, else null. (Another
@@ -121,7 +122,7 @@ namespace adsim {
 
   const std::vector<DeckMigration>& DeckMigrations() {
     // chain[i] upgrades format i + 2 to i + 3.
-    static const std::vector<DeckMigration> chain = {KeepWenoOfFormat2, NoChange, SlopeCapacityOfFormat4};
+    static const std::vector<DeckMigration> chain = {KeepWenoOfFormat2, NoChange, NoChange, SlopeCapacityOfFormat5};
     return chain;
   }
 
