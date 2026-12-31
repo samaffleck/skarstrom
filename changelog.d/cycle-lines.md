@@ -19,10 +19,3 @@
   (`SetPressureBoundaryName`, `sim.edit.set_pressure_boundary_name`).
 - Deck view: `lines`, the `line` of each stream and pressure end, and the `name`
   of a pressure end.
-
-### Changed — deck file format version 4
-- Every save writes deck file format version 4 (schema
-  `docs/schema/deck-v4.json`). It adds optional keys only: `cycle.lines`, the
-  `line` of an endpoint and the `name` of a pressure boundary. Decks of
-  versions 1 to 3 load as before. Skarstrom 0.28 and earlier cannot load a deck
-  that this version saves.
