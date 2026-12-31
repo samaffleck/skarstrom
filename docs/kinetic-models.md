@@ -326,7 +326,7 @@ $$
 
 Thus $K$ cannot be smaller than $\varepsilon_p$, the value of a component that does not adsorb.
 
-!!! note "Changed in 0.29"
+!!! note "Changed in 0.30"
     Earlier versions used $K = \max(\rho_p\thinspace\partial q_i^*/\partial c_i, 1)$ (slope) and $K = \max(\rho_p\thinspace q_i^*/c_i, 1)$ (secant). The limit of 1 had no physical basis. The two forms differ by $\varepsilon_p$ where the adsorbed phase dominates, so a strongly adsorbed component hardly changes.
 
 - $q_i^*$ is in mol kg⁻¹. $c_i = y_i P/(RT)$ is in mol per m³ of gas. $\rho_p$ is the particle density (`solid_density`).
@@ -339,7 +339,7 @@ Thus $K$ cannot be smaller than $\varepsilon_p$, the value of a component that d
 | `slope` | $\varepsilon_p + \rho_p\thinspace\dfrac{\partial q_i^*}{\partial c_i}$ | The local value from the Glueckauf derivation (Farooq & Ruthven, 1991). The engine uses a forward difference of the isotherm in $c_i$ (relative step 10⁻⁶). Where the slope is not positive, the engine uses the secant. |
 | `secant` | $\varepsilon_p + \dfrac{\rho_p\thinspace q_i^*}{c_i}$ | The form of Haghpanah et al. (2013) and of the papers that use their model (for example Estupiñan Perez et al. 2019, SI Eq. S4), with the pore gas added. The papers have $\rho_p\thinspace q_i^*/c_i$ alone. |
 
-!!! warning "Removed in 0.29: the modes `none` and `fixed`"
+!!! warning "Removed in 0.30: the modes `none` and `fixed`"
     The modes `none` ($K = 1$) and `fixed` ($K$ a number, `capacity_factor`) are gone, and `slope` is the default of new models and of the presets `macropore`, `macropore_knudsen` and `haynes`, which had `none`. $K = 1$ says that a particle holds only the gas of its own volume, which is not true for an adsorbent: the film and macropore terms are then too fast by the factor $K$. One number is correct for a linear isotherm only, and there `slope` gives it. A deck of an earlier version with one of these modes loads with `slope`: its results change, and each run logs a warning. For a published rate without a capacity factor, write the lumped coefficient `k` as an [expression](global-variables.md) of $T$ and $P$ (see the deck `Ferreira2015_O2_VPSA_run31`).
 
 The two modes evaluate the isotherm at $\max(c_i, c_\text{floor})$, with each other component at its actual value (under the IAST mixing rule, the IAST mixture loading).

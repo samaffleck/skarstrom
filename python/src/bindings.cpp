@@ -2006,7 +2006,7 @@ PYBIND11_MODULE(_core, m) {
             for (int i = 0; i < static_cast<int>(std::size(CapacityFactorModeList)); ++i)
               if (m == CapacityFactorModeList[i]) mode = i;
             if (m == "none" || m == "fixed")
-              throw py::value_error("the capacity-factor mode '" + m + "' was removed in 0.29: use 'slope' or 'secant'; for a "
+              throw py::value_error("the capacity-factor mode '" + m + "' was removed in 0.30: use 'slope' or 'secant'; for a "
                                     "rate without a capacity factor, give the lumped coefficient k as an expression of T and P");
             if (mode < 0) throw py::value_error("unknown capacity-factor mode '" + m + "'; one of: slope, secant");
             ok = SetCapacityFactorMode(d, id(0), str(1), site, static_cast<CapacityFactorMode>(mode), err);

@@ -20,3 +20,12 @@
   and Activated Carbon (Ward 2022) had K = 1 and now have `slope`. The example
   decks `Illustrative_TSA_13X` and `Illustrative_Diluted_Bed` change with them.
   The other example decks keep the form of their paper.
+
+### Changed — deck file format version 6
+- Every save writes deck file format version 6 (schema
+  `docs/schema/deck-v6.json`). It is version 5 without the capacity-factor modes
+  `none` and `fixed`. Skarstrom 0.29 and earlier cannot load a deck that this
+  version saves.
+- Decks of earlier versions load. A deck with one of the two modes gives
+  different results (see above).
+- All 74 example decks are deck file format version 6 files.

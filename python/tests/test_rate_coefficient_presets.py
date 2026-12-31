@@ -115,7 +115,7 @@ def test_to_script_reproduces_custom_switches():
     sim.edit.set_capacity_factor_mode(ads.id, "CarbonDioxide", "secant", site="slow")
     sim.adsorbents["13X"].kinetics["CarbonDioxide"].slow_concentration_floor = 2e-3
     for removed in ("none", "fixed"):
-        with pytest.raises(ValueError, match="removed in 0.29"):
+        with pytest.raises(ValueError, match="removed in 0.30"):
             sim.edit.set_capacity_factor_mode(ads.id, "CarbonDioxide", removed, site="slow")
     ns = {}
     exec(compile(sk.to_script(sim), "<script>", "exec"), ns)

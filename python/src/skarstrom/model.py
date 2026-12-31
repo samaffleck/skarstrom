@@ -2272,7 +2272,7 @@ class Kinetics(_Node):
     """Activation energy E_a of the lumped coefficient, k_L = k exp(-E_a / R T); 0 keeps k [J/mol]."""
     capacity_factor_mode = Choice()
     """How the capacity factor K of the film and macropore terms is taken: "slope" (eps_p +
-    rho_p dq*/dc, the default) or "secant" (eps_p + rho_p q*/c). *Changed in 0.29:* "none" (K = 1) and
+    rho_p dq*/dc, the default) or "secant" (eps_p + rho_p q*/c). *Changed in 0.30:* "none" (K = 1) and
     "fixed" (``capacity_factor``) were removed."""
     tortuosity = Real()
     """Particle tortuosity of the macropore term [-]."""
@@ -2705,7 +2705,7 @@ class Adsorbent(_Node):
         ``"molecular"``, ``"knudsen"``, ``"surface"``, ``"micropore"``, ``"lumped"``) and the others off; the
         macropore term keeps molecular diffusion on (for Knudsen diffusion alone, switch
         ``"molecular"`` off after with ``set_rate_resistance``); ``capacity_factor_mode`` is ``"slope"``
-        (the default, *new in 0.29*) or ``"secant"``. Both apply to the two sites of a dual-rate model. Then
+        (the default, *new in 0.30*) or ``"secant"``. Both apply to the two sites of a dual-rate model. Then
         ``values`` set the parameters of the enabled terms (a parameter of a switched-off term raises
         AttributeError); ``pore_flux_closure`` (``"dilute"`` or ``"stagnant"``, *new in 0.25*) is set
         before the others, so ``stagnant_fraction_floor`` can follow in the same call."""
