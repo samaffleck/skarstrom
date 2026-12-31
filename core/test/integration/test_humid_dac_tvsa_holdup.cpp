@@ -9,9 +9,9 @@
 // internal exchanger during adsorption. The 20 C humid air (p_w = 1.15 kPa)
 // is supersaturated against the cold bed (p_sat(8 C) = 1.07 kPa): once the
 // sorbent near the feed end is loaded, the excess vapour condenses there
-// (about 35 mol/m3 of bed at CSS, at z = 1.75 cm, at the end of adsorption),
+// (about 41 mol/m3 of bed at CSS, at z = 1.75 cm, at the end of adsorption),
 // and the hold-up evaporates again in the heating step. LIQUID_HOLDUP stays
-// silent (L / L_max 1.1e-3, 0.06 % of the void), and so does SUPERSATURATION:
+// silent (L / L_max 1.3e-3, 0.08 % of the void), and so does SUPERSATURATION:
 // water condenses, so it is judged only on the gas at the end of each step.
 //
 // The deck is built by examples/illustrative_humid_dac_tvsa.py, case
@@ -130,9 +130,6 @@ TEST(HumidDacTvsaHoldup, ReachesCssWithTheWaterBalanceClosed) {
 TEST(HumidDacTvsaHoldup, FilmAndHoldupTogetherCloseTheWaterBalance) {
   Simulation sim = Simulation::FromFile(Deck().string());
   sim.SetParameter("condensation.wall_film.enabled[Water]", 1);
-  // WENO (the deck's scheme): with condensed water, WENOScaled (the default)
-  // can fail to settle to CSS (issue #576).
-  sim.Data().settings.advection_scheme_ = AdvectionScheme::WENO;
   std::string error;
   ASSERT_TRUE(sim.Check(error)) << error;
   ExpectWaterBalanceClosed(sim);

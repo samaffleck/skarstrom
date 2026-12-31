@@ -492,7 +492,7 @@
     "max_err_test_fails": 40,
     "max_num_steps": 100000,
     "max_iters_per_step": 50000,
-    "advection_scheme": "weno",
+    "advection_scheme": "weno_scaled",
     "valve_bed_pressure": "face",
     "max_cycles_to_keep": 1,
     "max_log_points_per_step": 200,
