@@ -360,6 +360,14 @@ and LPP-recovery residuals above are recorded, not hidden.
 Earlier changes, kept for their measurements. Statements in them about the
 LPP connection are superseded by "LPP over-recovery" above.
 
+### Capacity factor of the rate (2026-12-30)
+
+The macropore term of the deck had no capacity factor (K = 1), which is not the paper's
+form. It now has K = ε_p + ρ_s q*/c (SI Table S2 has q*/c; the engine adds the gas in the
+macropores). The rate is still much faster than the steps, so the results move little:
+purity by at most 0.03 pp, recovery by at most 0.08 pp and productivity by at most 0.14 %.
+No bound changed.
+
 ### Dispersion per component (2026-11-17)
 
 The engine's Ruthven model now gives each component its own coefficient

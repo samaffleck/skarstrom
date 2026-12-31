@@ -297,6 +297,11 @@ the main text).
 
 ## History
 
+### Capacity factor of the rate (2026-12-30)
+
+The rate has the capacity factor of the Nguyen (2023) decks (before: K = 1). A0: purity
+−0.005 pp, recovery −0.15 pp. B0: −0.002 pp and −0.03 pp. No bound changed.
+
 ### Re-validation without the main text (2026-12-19)
 
 The SI and the publisher correction were read in full; the main text was not
