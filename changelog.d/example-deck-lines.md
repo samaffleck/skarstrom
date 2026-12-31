@@ -1,6 +1,6 @@
 ### Changed — the example decks name their sources and sinks
-- The 71 example decks that were version 1 files are deck file format version 5,
-  as the other three. Version 1 still loads.
+- All 74 example decks are deck file format version 6 files. Before, 71 of them
+  were version 1 files. Version 1 still loads.
 - Every example deck has named sources and sinks (`cycle.lines`), for example
   *Feed*, *Vent*, *CO2 product* and *O2 product*. The results of the decks do not
   change.
