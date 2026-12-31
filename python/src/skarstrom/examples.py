@@ -100,18 +100,18 @@ __all__ = [
     "Yanez2020_H2_PSA_8bar",
 ]
 
-Arora2021_LiLSX_PSA = Example('Arora2021_LiLSX_PSA', 'Arora 2021 - LiLSX PSA', '4-step Skarstrom PSA, air separation to O2, LiLSX adsorbent (Table 4)')
-"""Arora 2021 - LiLSX PSA
+Arora2021_LiLSX_PSA = Example('Arora2021_LiLSX_PSA', 'O2 production 4-step PSA (Arora, 2021)', '4-step Skarstrom PSA, air separation to O2, LiLSX adsorbent (Table 4)')
+"""O2 production 4-step PSA (Arora, 2021)
 
 4-step Skarstrom PSA, air separation to O2, LiLSX adsorbent (Table 4)"""
 
-Arora2021_LiLSX_PVSA = Example('Arora2021_LiLSX_PVSA', 'Arora 2021 - LiLSX PVSA', '4-step Skarstrom PVSA, air separation to O2, LiLSX adsorbent (Table 4)')
-"""Arora 2021 - LiLSX PVSA
+Arora2021_LiLSX_PVSA = Example('Arora2021_LiLSX_PVSA', 'O2 production 4-step PVSA (Arora, 2021)', '4-step Skarstrom PVSA, air separation to O2, LiLSX adsorbent (Table 4)')
+"""O2 production 4-step PVSA (Arora, 2021)
 
 4-step Skarstrom PVSA, air separation to O2, LiLSX adsorbent (Table 4)"""
 
-Casas2012_Fig4_50_50_15bar_25C = Example('Casas2012_Fig4_50_50_15bar_25C', 'Casas 2012 - Fig. 4 (reference, 50/50, 15 bar, 25 C)', 'Binary CO2/H2 breakthrough on AP3-60 activated carbon, reproducing the reference experiment of Casas et al. (2012), Fig. 4: an equimolar CO2/H2 feed at 15 bar and 25 C. The bed is initially pressurised with inert helium and then fed the CO2/H2 mixture at a constant superficial flow of 10 cm3/s. A competitive Sips isotherm (parameters from the companion equilibrium study, Schell et al. 2012) describes the equilibrium; mass transfer uses lumped LDF coefficients fitted in the paper.')
-"""Casas 2012 - Fig. 4 (reference, 50/50, 15 bar, 25 C)
+Casas2012_Fig4_50_50_15bar_25C = Example('Casas2012_Fig4_50_50_15bar_25C', 'CO2/H2 breakthrough (Casas, 2012)', 'Binary CO2/H2 breakthrough on AP3-60 activated carbon, reproducing the reference experiment of Casas et al. (2012), Fig. 4: an equimolar CO2/H2 feed at 15 bar and 25 C. The bed is initially pressurised with inert helium and then fed the CO2/H2 mixture at a constant superficial flow of 10 cm3/s. A competitive Sips isotherm (parameters from the companion equilibrium study, Schell et al. 2012) describes the equilibrium; mass transfer uses lumped LDF coefficients fitted in the paper.')
+"""CO2/H2 breakthrough (Casas, 2012)
 
 Binary CO2/H2 breakthrough on AP3-60 activated carbon, reproducing the reference
 experiment of Casas et al. (2012), Fig. 4: an equimolar CO2/H2 feed at 15 bar and 25 C.
@@ -120,22 +120,22 @@ constant superficial flow of 10 cm3/s. A competitive Sips isotherm (parameters f
 companion equilibrium study, Schell et al. 2012) describes the equilibrium; mass
 transfer uses lumped LDF coefficients fitted in the paper."""
 
-Casas2012_Fig6_25_75_15bar_25C = Example('Casas2012_Fig6_25_75_15bar_25C', 'Casas 2012 - Fig. 6 (25/75, 15 bar, 25 C)', 'Binary CO2/H2 breakthrough on AP3-60 activated carbon (Casas et al. 2012). CO2-lean 25/75 CO2/H2 feed at 15 bar and 25 C, predicted with the same isotherm and transport parameters fitted to the 50/50 reference case.')
-"""Casas 2012 - Fig. 6 (25/75, 15 bar, 25 C)
+Casas2012_Fig6_25_75_15bar_25C = Example('Casas2012_Fig6_25_75_15bar_25C', 'CO2/H2 breakthrough, 25/75 feed (Casas, 2012)', 'Binary CO2/H2 breakthrough on AP3-60 activated carbon (Casas et al. 2012). CO2-lean 25/75 CO2/H2 feed at 15 bar and 25 C, predicted with the same isotherm and transport parameters fitted to the 50/50 reference case.')
+"""CO2/H2 breakthrough, 25/75 feed (Casas, 2012)
 
 Binary CO2/H2 breakthrough on AP3-60 activated carbon (Casas et al. 2012). CO2-lean
 25/75 CO2/H2 feed at 15 bar and 25 C, predicted with the same isotherm and transport
 parameters fitted to the 50/50 reference case."""
 
-Casas2012_Fig6_75_25_15bar_25C = Example('Casas2012_Fig6_75_25_15bar_25C', 'Casas 2012 - Fig. 6 (75/25, 15 bar, 25 C)', 'Binary CO2/H2 breakthrough on AP3-60 activated carbon (Casas et al. 2012). CO2-rich 75/25 CO2/H2 feed at 15 bar and 25 C, predicted with the same isotherm and transport parameters fitted to the 50/50 reference case.')
-"""Casas 2012 - Fig. 6 (75/25, 15 bar, 25 C)
+Casas2012_Fig6_75_25_15bar_25C = Example('Casas2012_Fig6_75_25_15bar_25C', 'CO2/H2 breakthrough, 75/25 feed (Casas, 2012)', 'Binary CO2/H2 breakthrough on AP3-60 activated carbon (Casas et al. 2012). CO2-rich 75/25 CO2/H2 feed at 15 bar and 25 C, predicted with the same isotherm and transport parameters fitted to the 50/50 reference case.')
+"""CO2/H2 breakthrough, 75/25 feed (Casas, 2012)
 
 Binary CO2/H2 breakthrough on AP3-60 activated carbon (Casas et al. 2012). CO2-rich
 75/25 CO2/H2 feed at 15 bar and 25 C, predicted with the same isotherm and transport
 parameters fitted to the 50/50 reference case."""
 
-Dolat2025_DFM_Cycle = Example('Dolat2025_DFM_Cycle', 'Dolat 2025 - CO2 capture and methanation on a NiRu-Ca/Al dual function material', "Cyclic CO2 capture and methanation on 2.0 g of 15Ni-1Ru-10CaO/Al2O3 DFM at 380 C, 1 atm, isothermal (Dolat et al., Comput. Chem. Eng. 2025, doi:10.1016/j.compchemeng.2025.109537): adsorption of 12.2 % CO2/N2 for 1200 s, N2 purge for 900 s, hydrogenation in 10 % H2/N2 for 1800 s. The paper's coverage kinetics as reactions with adsorbed species on a solid with inert isotherms, switched by step (the per-step reaction scope); Omega(T) from Table 3 through the variable T_bed.")
-"""Dolat 2025 - CO2 capture and methanation on a NiRu-Ca/Al dual function material
+Dolat2025_DFM_Cycle = Example('Dolat2025_DFM_Cycle', 'CO2 capture and methanation (Dolat, 2025)', "Cyclic CO2 capture and methanation on 2.0 g of 15Ni-1Ru-10CaO/Al2O3 DFM at 380 C, 1 atm, isothermal (Dolat et al., Comput. Chem. Eng. 2025, doi:10.1016/j.compchemeng.2025.109537): adsorption of 12.2 % CO2/N2 for 1200 s, N2 purge for 900 s, hydrogenation in 10 % H2/N2 for 1800 s. The paper's coverage kinetics as reactions with adsorbed species on a solid with inert isotherms, switched by step (the per-step reaction scope); Omega(T) from Table 3 through the variable T_bed.")
+"""CO2 capture and methanation (Dolat, 2025)
 
 Cyclic CO2 capture and methanation on 2.0 g of 15Ni-1Ru-10CaO/Al2O3 DFM at 380 C, 1 atm,
 isothermal (Dolat et al., Comput. Chem. Eng. 2025,
@@ -144,34 +144,34 @@ for 900 s, hydrogenation in 10 % H2/N2 for 1800 s. The paper's coverage kinetics
 reactions with adsorbed species on a solid with inert isotherms, switched by step (the
 per-step reaction scope); Omega(T) from Table 3 through the variable T_bed."""
 
-Fernandez2015_LightOff = Example('Fernandez2015_LightOff', 'Fernandez 2015 - methane light-off on a Pd monolith catalyst', 'Isothermal fixed bed of ground Pd/cordierite monolith diluted in glass: 1000 ppm CH4 in air at 450 C, WHSV 0.98 m3(n.t.p.)/(kg min), the LHHW rate of Fernandez et al., Fuel Process. Technol. 133 (2015) 202 (Eq. 1). A steady catalytic bed.')
-"""Fernandez 2015 - methane light-off on a Pd monolith catalyst
+Fernandez2015_LightOff = Example('Fernandez2015_LightOff', 'Methane light-off (Fernandez, 2015)', 'Isothermal fixed bed of ground Pd/cordierite monolith diluted in glass: 1000 ppm CH4 in air at 450 C, WHSV 0.98 m3(n.t.p.)/(kg min), the LHHW rate of Fernandez et al., Fuel Process. Technol. 133 (2015) 202 (Eq. 1). A steady catalytic bed.')
+"""Methane light-off (Fernandez, 2015)
 
 Isothermal fixed bed of ground Pd/cordierite monolith diluted in glass: 1000 ppm CH4 in
 air at 450 C, WHSV 0.98 m3(n.t.p.)/(kg min), the LHHW rate of Fernandez et al., Fuel
 Process. Technol. 133 (2015) 202 (Eq. 1). A steady catalytic bed."""
 
-Fernandez2015_RFR_Dry = Example('Fernandez2015_RFR_Dry', 'Fernandez 2015 - reverse-flow monolith reactor, lean methane (dry)', 'Bench reverse-flow reactor of Pd/cordierite monolith between two inert monoliths (Fernandez et al., Fuel Process. Technol. 133 (2015) 202, Sect. 2.3, Fig. 4b): 4500 ppm CH4 in air, switching time 300 s, the LHHW rate of Eq. 1, LTNE, square channels. Two steps, Forward and Reverse, to cyclic steady state.')
-"""Fernandez 2015 - reverse-flow monolith reactor, lean methane (dry)
+Fernandez2015_RFR_Dry = Example('Fernandez2015_RFR_Dry', 'Methane combustion reverse-flow reactor (Fernandez, 2015)', 'Bench reverse-flow reactor of Pd/cordierite monolith between two inert monoliths (Fernandez et al., Fuel Process. Technol. 133 (2015) 202, Sect. 2.3, Fig. 4b): 4500 ppm CH4 in air, switching time 300 s, the LHHW rate of Eq. 1, LTNE, square channels. Two steps, Forward and Reverse, to cyclic steady state.')
+"""Methane combustion reverse-flow reactor (Fernandez, 2015)
 
 Bench reverse-flow reactor of Pd/cordierite monolith between two inert monoliths
 (Fernandez et al., Fuel Process. Technol. 133 (2015) 202, Sect. 2.3, Fig. 4b): 4500 ppm
 CH4 in air, switching time 300 s, the LHHW rate of Eq. 1, LTNE, square channels. Two
 steps, Forward and Reverse, to cyclic steady state."""
 
-Ferre2026_NaYF = Example('Ferre2026_NaYF', 'Ferre 2026 - NaY(F)', '')
-"""Ferre 2026 - NaY(F)"""
+Ferre2026_NaYF = Example('Ferre2026_NaYF', 'Biogas upgrading 4-step PVSA (Ferre, 2026)', '')
+"""Biogas upgrading 4-step PVSA (Ferre, 2026)"""
 
-Ferreira2015_O2_VPSA_run31 = Example('Ferreira2015_O2_VPSA_run31', 'Ferreira 2015 - O2 VPSA, run 31', 'Two-bed vacuum pressure swing adsorption on AgLiLSX that makes 99 % oxygen from dry air in one stage: Ferreira et al., Ind. Eng. Chem. Res. 54 (2015) 9591-9604, doi:10.1021/acs.iecr.5b02151; values from D. Ferreira, PhD thesis, Universidade do Porto (2016), Chapters III and IV.')
-"""Ferreira 2015 - O2 VPSA, run 31
+Ferreira2015_O2_VPSA_run31 = Example('Ferreira2015_O2_VPSA_run31', 'O2 production VPSA (Ferreira, 2015)', 'Two-bed vacuum pressure swing adsorption on AgLiLSX that makes 99 % oxygen from dry air in one stage: Ferreira et al., Ind. Eng. Chem. Res. 54 (2015) 9591-9604, doi:10.1021/acs.iecr.5b02151; values from D. Ferreira, PhD thesis, Universidade do Porto (2016), Chapters III and IV.')
+"""O2 production VPSA (Ferreira, 2015)
 
 Two-bed vacuum pressure swing adsorption on AgLiLSX that makes 99 % oxygen from dry air
 in one stage: Ferreira et al., Ind. Eng. Chem. Res. 54 (2015) 9591-9604,
 doi:10.1021/acs.iecr.5b02151; values from D. Ferreira, PhD thesis, Universidade do Porto
 (2016), Chapters III and IV."""
 
-FiveStepProductPurge = Example('FiveStepProductPurge', 'Five-step CO2/N2 VSA with product purge (template)', "Template cycle, no literature source: a CO2/N2 vacuum swing cycle on a 13X-type adsorbent with five steps: feed, blowdown, evacuation, pressurisation and product purge. The feed is split into two sub-steps (Feed1, Feed2) so that each light-product connection draws from its own part of it: Feed1's light product pressurises the bed and Feed2's purges it. Six steps in the deck, five in the cycle.")
-"""Five-step CO2/N2 VSA with product purge (template)
+FiveStepProductPurge = Example('FiveStepProductPurge', 'CO2 capture 5-step VSA with product purge (template)', "Template cycle, no literature source: a CO2/N2 vacuum swing cycle on a 13X-type adsorbent with five steps: feed, blowdown, evacuation, pressurisation and product purge. The feed is split into two sub-steps (Feed1, Feed2) so that each light-product connection draws from its own part of it: Feed1's light product pressurises the bed and Feed2's purges it. Six steps in the deck, five in the cycle.")
+"""CO2 capture 5-step VSA with product purge (template)
 
 Template cycle, no literature source: a CO2/N2 vacuum swing cycle on a 13X-type
 adsorbent with five steps: feed, blowdown, evacuation, pressurisation and product purge.
@@ -179,50 +179,50 @@ The feed is split into two sub-steps (Feed1, Feed2) so that each light-product
 connection draws from its own part of it: Feed1's light product pressurises the bed and
 Feed2's purges it. Six steps in the deck, five in the cycle."""
 
-Haghpanah2013_Fig5Benchmark = Example('Haghpanah2013_Fig5Benchmark', 'Haghpanah 2013 - Glover 2026 benchmark design', 'Four-step CO2/N2 PVSA on zeolite 13X (Haghpanah et al. 2013 model) at the CSS benchmark design of Glover et al. (2026), Fig. 5, on 10 cells.')
-"""Haghpanah 2013 - Glover 2026 benchmark design
+Haghpanah2013_Fig5Benchmark = Example('Haghpanah2013_Fig5Benchmark', 'CO2 capture 4-step PVSA, Glover benchmark (Haghpanah, 2013)', 'Four-step CO2/N2 PVSA on zeolite 13X (Haghpanah et al. 2013 model) at the CSS benchmark design of Glover et al. (2026), Fig. 5, on 10 cells.')
+"""CO2 capture 4-step PVSA, Glover benchmark (Haghpanah, 2013)
 
 Four-step CO2/N2 PVSA on zeolite 13X (Haghpanah et al. 2013 model) at the CSS benchmark
 design of Glover et al. (2026), Fig. 5, on 10 cells."""
 
-Haghpanah2013_PL002 = Example('Haghpanah2013_PL002', 'Haghpanah 2013 - P_L = 0.02 bar', 'Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design of Haghpanah et al. (2013), Table 6, at an evacuation pressure of 0.02 bar (Glover et al. 2026, Table S2).')
-"""Haghpanah 2013 - P_L = 0.02 bar
+Haghpanah2013_PL002 = Example('Haghpanah2013_PL002', 'CO2 capture 4-step PVSA, 0.02 bar evacuation (Haghpanah, 2013)', 'Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design of Haghpanah et al. (2013), Table 6, at an evacuation pressure of 0.02 bar (Glover et al. 2026, Table S2).')
+"""CO2 capture 4-step PVSA, 0.02 bar evacuation (Haghpanah, 2013)
 
 Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design of Haghpanah et al. (2013),
 Table 6, at an evacuation pressure of 0.02 bar (Glover et al. 2026, Table S2)."""
 
-Haghpanah2013_PL003 = Example('Haghpanah2013_PL003', 'Haghpanah 2013 - P_L = 0.03 bar', 'Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design of Haghpanah et al. (2013), Table 6, at an evacuation pressure of 0.03 bar (Glover et al. 2026, Table S2).')
-"""Haghpanah 2013 - P_L = 0.03 bar
+Haghpanah2013_PL003 = Example('Haghpanah2013_PL003', 'CO2 capture 4-step PVSA, 0.03 bar evacuation (Haghpanah, 2013)', 'Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design of Haghpanah et al. (2013), Table 6, at an evacuation pressure of 0.03 bar (Glover et al. 2026, Table S2).')
+"""CO2 capture 4-step PVSA, 0.03 bar evacuation (Haghpanah, 2013)
 
 Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design of Haghpanah et al. (2013),
 Table 6, at an evacuation pressure of 0.03 bar (Glover et al. 2026, Table S2)."""
 
-Haghpanah2013_PL005 = Example('Haghpanah2013_PL005', 'Haghpanah 2013 - P_L = 0.05 bar', 'Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design of Haghpanah et al. (2013), Table 6, at an evacuation pressure of 0.05 bar (Glover et al. 2026, Table S2).')
-"""Haghpanah 2013 - P_L = 0.05 bar
+Haghpanah2013_PL005 = Example('Haghpanah2013_PL005', 'CO2 capture 4-step PVSA, 0.05 bar evacuation (Haghpanah, 2013)', 'Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design of Haghpanah et al. (2013), Table 6, at an evacuation pressure of 0.05 bar (Glover et al. 2026, Table S2).')
+"""CO2 capture 4-step PVSA, 0.05 bar evacuation (Haghpanah, 2013)
 
 Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design of Haghpanah et al. (2013),
 Table 6, at an evacuation pressure of 0.05 bar (Glover et al. 2026, Table S2)."""
 
-Haghpanah2013_PL007 = Example('Haghpanah2013_PL007', 'Haghpanah 2013 - P_L = 0.07 bar', 'Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design of Haghpanah et al. (2013), Table 6, at an evacuation pressure of 0.07 bar (Glover et al. 2026, Table S2).')
-"""Haghpanah 2013 - P_L = 0.07 bar
+Haghpanah2013_PL007 = Example('Haghpanah2013_PL007', 'CO2 capture 4-step PVSA, 0.07 bar evacuation (Haghpanah, 2013)', 'Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design of Haghpanah et al. (2013), Table 6, at an evacuation pressure of 0.07 bar (Glover et al. 2026, Table S2).')
+"""CO2 capture 4-step PVSA, 0.07 bar evacuation (Haghpanah, 2013)
 
 Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design of Haghpanah et al. (2013),
 Table 6, at an evacuation pressure of 0.07 bar (Glover et al. 2026, Table S2)."""
 
-Haghpanah2013_PL010 = Example('Haghpanah2013_PL010', 'Haghpanah 2013 - P_L = 0.10 bar', 'Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design of Haghpanah et al. (2013), Table 6, at an evacuation pressure of 0.10 bar (Glover et al. 2026, Table S2).')
-"""Haghpanah 2013 - P_L = 0.10 bar
+Haghpanah2013_PL010 = Example('Haghpanah2013_PL010', 'CO2 capture 4-step PVSA, 0.10 bar evacuation (Haghpanah, 2013)', 'Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design of Haghpanah et al. (2013), Table 6, at an evacuation pressure of 0.10 bar (Glover et al. 2026, Table S2).')
+"""CO2 capture 4-step PVSA, 0.10 bar evacuation (Haghpanah, 2013)
 
 Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design of Haghpanah et al. (2013),
 Table 6, at an evacuation pressure of 0.10 bar (Glover et al. 2026, Table S2)."""
 
-Haghpanah2013_Sec61 = Example('Haghpanah2013_Sec61', 'Haghpanah 2013 - Sect. 6.1 reference design', 'Four-step CO2/N2 PVSA on zeolite 13X, reference design of Haghpanah et al. (2013), Sect. 6.1 / Table 4: pressurisation, adsorption, forward blowdown, reverse evacuation.')
-"""Haghpanah 2013 - Sect. 6.1 reference design
+Haghpanah2013_Sec61 = Example('Haghpanah2013_Sec61', 'CO2 capture 4-step PVSA (Haghpanah, 2013)', 'Four-step CO2/N2 PVSA on zeolite 13X, reference design of Haghpanah et al. (2013), Sect. 6.1 / Table 4: pressurisation, adsorption, forward blowdown, reverse evacuation.')
+"""CO2 capture 4-step PVSA (Haghpanah, 2013)
 
 Four-step CO2/N2 PVSA on zeolite 13X, reference design of Haghpanah et al. (2013), Sect.
 6.1 / Table 4: pressurisation, adsorption, forward blowdown, reverse evacuation."""
 
-Henrotin2024_13X_Breakthrough = Example('Henrotin2024_13X_Breakthrough', 'Henrotin 2024 - breakthrough on Zeolite 13X', "Breakthrough of 1 Nm3/h of 15/85 CO2/N2 through one column of the UMONS VPSA pilot (30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 at the run pressure. Isotherms: N2 from the authors' fit (SI Table S1); CO2 is OUR REFIT to the measured isotherm points (Fig. 4) and the breakthrough (Fig. 5), not SI Table S1. Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation.")
-"""Henrotin 2024 - breakthrough on Zeolite 13X
+Henrotin2024_13X_Breakthrough = Example('Henrotin2024_13X_Breakthrough', 'CO2/N2 breakthrough, 13X (Henrotin, 2024)', "Breakthrough of 1 Nm3/h of 15/85 CO2/N2 through one column of the UMONS VPSA pilot (30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 at the run pressure. Isotherms: N2 from the authors' fit (SI Table S1); CO2 is OUR REFIT to the measured isotherm points (Fig. 4) and the breakthrough (Fig. 5), not SI Table S1. Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation.")
+"""CO2/N2 breakthrough, 13X (Henrotin, 2024)
 
 Breakthrough of 1 Nm3/h of 15/85 CO2/N2 through one column of the UMONS VPSA pilot (30
 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 at
@@ -232,8 +232,8 @@ Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pum
 and dead volumes are fitted to the pilot's measurements; the axial dispersion is the
 Ruthven correlation."""
 
-Henrotin2024_13X_Exp23 = Example('Henrotin2024_13X_Exp23', 'Henrotin 2024 - Zeolite 13X, experiment 23', "3-bed 6-step dual-reflux VPSA of the UMONS pilot, Henrotin et al. (2024), Fig. 2: adsorption, heavy reflux (HR), co-current evacuation, counter-current evacuation (the CO2 product), light reflux (LR), light product pressurisation (LPP). 1 Nm3/h of 15/85 CO2/N2 at 2 bar, evacuation to 0.1 bar. One bed is solved; the steps that run at the same time in the other two beds are linked by connections. Adsorption is split into Ads-1 (with another bed's LR) and Ads-2 (with another bed's LPP). The experiment's settings are the user variables t_ads, t_LR, t_co, Q_LR and p_co (SI Tables S2 and S3). Isotherms: N2 from the authors' fit (SI Table S1); CO2 is OUR REFIT to the measured isotherm points (Fig. 4) and the breakthrough (Fig. 5), not SI Table S1. Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation.")
-"""Henrotin 2024 - Zeolite 13X, experiment 23
+Henrotin2024_13X_Exp23 = Example('Henrotin2024_13X_Exp23', 'CO2 capture 6-step dual-reflux PVSA, 13X (Henrotin, 2024)', "3-bed 6-step dual-reflux VPSA of the UMONS pilot, Henrotin et al. (2024), Fig. 2: adsorption, heavy reflux (HR), co-current evacuation, counter-current evacuation (the CO2 product), light reflux (LR), light product pressurisation (LPP). 1 Nm3/h of 15/85 CO2/N2 at 2 bar, evacuation to 0.1 bar. One bed is solved; the steps that run at the same time in the other two beds are linked by connections. Adsorption is split into Ads-1 (with another bed's LR) and Ads-2 (with another bed's LPP). The experiment's settings are the user variables t_ads, t_LR, t_co, Q_LR and p_co (SI Tables S2 and S3). Isotherms: N2 from the authors' fit (SI Table S1); CO2 is OUR REFIT to the measured isotherm points (Fig. 4) and the breakthrough (Fig. 5), not SI Table S1. Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation.")
+"""CO2 capture 6-step dual-reflux PVSA, 13X (Henrotin, 2024)
 
 3-bed 6-step dual-reflux VPSA of the UMONS pilot, Henrotin et al. (2024), Fig. 2:
 adsorption, heavy reflux (HR), co-current evacuation, counter-current evacuation (the
@@ -248,8 +248,8 @@ IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and 
 volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven
 correlation."""
 
-Henrotin2024_MIL160_Breakthrough = Example('Henrotin2024_MIL160_Breakthrough', 'Henrotin 2024 - breakthrough on MIL-160(Al)', "Breakthrough of 1 Nm3/h of 15.4/84.6 CO2/N2 through one column of the UMONS VPSA pilot (30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 at the run pressure. Isotherms: the authors' fits (SI Table S1). Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation.")
-"""Henrotin 2024 - breakthrough on MIL-160(Al)
+Henrotin2024_MIL160_Breakthrough = Example('Henrotin2024_MIL160_Breakthrough', 'CO2/N2 breakthrough, MIL-160(Al) (Henrotin, 2024)', "Breakthrough of 1 Nm3/h of 15.4/84.6 CO2/N2 through one column of the UMONS VPSA pilot (30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 at the run pressure. Isotherms: the authors' fits (SI Table S1). Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation.")
+"""CO2/N2 breakthrough, MIL-160(Al) (Henrotin, 2024)
 
 Breakthrough of 1 Nm3/h of 15.4/84.6 CO2/N2 through one column of the UMONS VPSA pilot
 (30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2
@@ -257,8 +257,8 @@ at the run pressure. Isotherms: the authors' fits (SI Table S1). Mixtures by IAS
 transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are
 fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation."""
 
-Henrotin2024_MIL160_Exp27 = Example('Henrotin2024_MIL160_Exp27', 'Henrotin 2024 - MIL-160(Al), experiment 27', "3-bed 6-step dual-reflux VPSA of the UMONS pilot, Henrotin et al. (2024), Fig. 2: adsorption, heavy reflux (HR), co-current evacuation, counter-current evacuation (the CO2 product), light reflux (LR), light product pressurisation (LPP). 1 Nm3/h of 15/85 CO2/N2 at 2 bar, evacuation to 0.1 bar. One bed is solved; the steps that run at the same time in the other two beds are linked by connections. Adsorption is split into Ads-1 (with another bed's LR) and Ads-2 (with another bed's LPP). The experiment's settings are the user variables t_ads, t_LR, t_co, Q_LR and p_co (SI Tables S2 and S3). Isotherms: the authors' fits (SI Table S1). Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation.")
-"""Henrotin 2024 - MIL-160(Al), experiment 27
+Henrotin2024_MIL160_Exp27 = Example('Henrotin2024_MIL160_Exp27', 'CO2 capture 6-step dual-reflux PVSA, MIL-160(Al) (Henrotin, 2024)', "3-bed 6-step dual-reflux VPSA of the UMONS pilot, Henrotin et al. (2024), Fig. 2: adsorption, heavy reflux (HR), co-current evacuation, counter-current evacuation (the CO2 product), light reflux (LR), light product pressurisation (LPP). 1 Nm3/h of 15/85 CO2/N2 at 2 bar, evacuation to 0.1 bar. One bed is solved; the steps that run at the same time in the other two beds are linked by connections. Adsorption is split into Ads-1 (with another bed's LR) and Ads-2 (with another bed's LPP). The experiment's settings are the user variables t_ads, t_LR, t_co, Q_LR and p_co (SI Tables S2 and S3). Isotherms: the authors' fits (SI Table S1). Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation.")
+"""CO2 capture 6-step dual-reflux PVSA, MIL-160(Al) (Henrotin, 2024)
 
 3-bed 6-step dual-reflux VPSA of the UMONS pilot, Henrotin et al. (2024), Fig. 2:
 adsorption, heavy reflux (HR), co-current evacuation, counter-current evacuation (the
@@ -271,8 +271,8 @@ Isotherms: the authors' fits (SI Table S1). Mixtures by IAST. Heat transfer, hea
 capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the
 pilot's measurements; the axial dispersion is the Ruthven correlation."""
 
-Illustrative_DAC_Breakthrough = Example('Illustrative_DAC_Breakthrough', 'Illustrative DAC breakthrough - 400 ppm CO2 on Lewatit VP OC 1065', 'ILLUSTRATIVE, not a validated reproduction. Isothermal breakthrough of 400 ppm CO2 in N2 on the library adsorbent Lewatit VP OC 1065, with the dual-rate LDF (fast and slow site) and the series-resistance coefficient (film, macropore and micropore resistances with the capacity factor). Rate parameters are round numbers chosen to show an early front and a slow tail.')
-"""Illustrative DAC breakthrough - 400 ppm CO2 on Lewatit VP OC 1065
+Illustrative_DAC_Breakthrough = Example('Illustrative_DAC_Breakthrough', 'DAC breakthrough (illustrative)', 'ILLUSTRATIVE, not a validated reproduction. Isothermal breakthrough of 400 ppm CO2 in N2 on the library adsorbent Lewatit VP OC 1065, with the dual-rate LDF (fast and slow site) and the series-resistance coefficient (film, macropore and micropore resistances with the capacity factor). Rate parameters are round numbers chosen to show an early front and a slow tail.')
+"""DAC breakthrough (illustrative)
 
 ILLUSTRATIVE, not a validated reproduction. Isothermal breakthrough of 400 ppm CO2 in N2
 on the library adsorbent Lewatit VP OC 1065, with the dual-rate LDF (fast and slow site)
@@ -280,8 +280,8 @@ and the series-resistance coefficient (film, macropore and micropore resistances
 the capacity factor). Rate parameters are round numbers chosen to show an early front
 and a slow tail."""
 
-Illustrative_DAC_TVSA_Degradation = Example('Illustrative_DAC_TVSA_Degradation', 'Illustrative DAC TVSA with oxidative degradation - Lewatit VP OC 1065', 'ILLUSTRATIVE, not a validated reproduction. Temperature-vacuum swing cycle for direct air capture on the library adsorbent Lewatit VP OC 1065 with its oxidative degradation mechanism (Snackers et al. 2026: first order in O2 and in the CO2 activity). Dry air (21 % O2, 400 ppm CO2) pressurisation and adsorption (5.63 h), blowdown to 0.01 bar, heating (250 s) and desorption (4.84 h) with a 100 C medium at 0.01 bar, closed oxygen-free cooling with the medium ramped down to the cooling end temperature (variable T_cool_end, 85 C) before air is let in again. The oxidation peaks at the first air contact after cooling. Flow, bed and exchanger are round numbers for the example.')
-"""Illustrative DAC TVSA with oxidative degradation - Lewatit VP OC 1065
+Illustrative_DAC_TVSA_Degradation = Example('Illustrative_DAC_TVSA_Degradation', 'DAC TVSA with sorbent degradation (illustrative)', 'ILLUSTRATIVE, not a validated reproduction. Temperature-vacuum swing cycle for direct air capture on the library adsorbent Lewatit VP OC 1065 with its oxidative degradation mechanism (Snackers et al. 2026: first order in O2 and in the CO2 activity). Dry air (21 % O2, 400 ppm CO2) pressurisation and adsorption (5.63 h), blowdown to 0.01 bar, heating (250 s) and desorption (4.84 h) with a 100 C medium at 0.01 bar, closed oxygen-free cooling with the medium ramped down to the cooling end temperature (variable T_cool_end, 85 C) before air is let in again. The oxidation peaks at the first air contact after cooling. Flow, bed and exchanger are round numbers for the example.')
+"""DAC TVSA with sorbent degradation (illustrative)
 
 ILLUSTRATIVE, not a validated reproduction. Temperature-vacuum swing cycle for direct
 air capture on the library adsorbent Lewatit VP OC 1065 with its oxidative degradation
@@ -292,8 +292,8 @@ cooling with the medium ramped down to the cooling end temperature (variable T_c
 85 C) before air is let in again. The oxidation peaks at the first air contact after
 cooling. Flow, bed and exchanger are round numbers for the example."""
 
-Illustrative_Diluted_Bed = Example('Illustrative_Diluted_Bed', 'Illustrative diluted bed - CO2 breakthrough on activated carbon mixed with glass beads', "ILLUSTRATIVE, not a validated reproduction. The Ward 2022 100 ccm CO2/He breakthrough on activated carbon (same bed, isotherm, kinetics and feed), with the adsorbent diluted by 30 % inert glass beads by mass in a single mixed layer (70/30 carbon/beads). The beads are an adsorbent whose components all have the inert isotherm. Their density (2500 kg/m3), heat capacity (840 J/kg/K) and conductivity (1.0 W/m/K) are nominal soda-lime glass values, not measured. The layer holds less carbon per bed volume than the Ward deck, so the breakthrough comes earlier; each solid's loading is logged separately (sim.series(..., adsorbent=...)).")
-"""Illustrative diluted bed - CO2 breakthrough on activated carbon mixed with glass beads
+Illustrative_Diluted_Bed = Example('Illustrative_Diluted_Bed', 'CO2/He breakthrough, diluted bed (illustrative)', "ILLUSTRATIVE, not a validated reproduction. The Ward 2022 100 ccm CO2/He breakthrough on activated carbon (same bed, isotherm, kinetics and feed), with the adsorbent diluted by 30 % inert glass beads by mass in a single mixed layer (70/30 carbon/beads). The beads are an adsorbent whose components all have the inert isotherm. Their density (2500 kg/m3), heat capacity (840 J/kg/K) and conductivity (1.0 W/m/K) are nominal soda-lime glass values, not measured. The layer holds less carbon per bed volume than the Ward deck, so the breakthrough comes earlier; each solid's loading is logged separately (sim.series(..., adsorbent=...)).")
+"""CO2/He breakthrough, diluted bed (illustrative)
 
 ILLUSTRATIVE, not a validated reproduction. The Ward 2022 100 ccm CO2/He breakthrough on
 activated carbon (same bed, isotherm, kinetics and feed), with the adsorbent diluted by
@@ -304,8 +304,8 @@ glass values, not measured. The layer holds less carbon per bed volume than the 
 deck, so the breakthrough comes earlier; each solid's loading is logged separately
 (sim.series(..., adsorbent=...))."""
 
-Illustrative_Humid_DAC_Breakthrough = Example('Illustrative_Humid_DAC_Breakthrough', 'Illustrative humid DAC breakthrough - 400 ppm CO2 and 49 % RH on APDES-NFC', 'ILLUSTRATIVE, not a validated reproduction. Non-isothermal breakthrough of 400 ppm CO2 in humid N2 (y_H2O = 0.0115, 49 % RH at 20 degC, 1 bar) on the library adsorbent APDES-NFC: GAB water isotherm, humid Toth CO2 isotherm that reads the adsorbed water loading, LDF kinetics and heats of adsorption from the entry (Stampi-Bombelli et al. 2020, corrected 2022). Feed (50 cm3/s through an 8 cm column, 0.01 m/s), column diameter and wall heat transfer as in that paper; the bed length and the step time are chosen for the example. Water saturates the bed first and releases its heat of sorption; the CO2 front follows with the humid capacity.')
-"""Illustrative humid DAC breakthrough - 400 ppm CO2 and 49 % RH on APDES-NFC
+Illustrative_Humid_DAC_Breakthrough = Example('Illustrative_Humid_DAC_Breakthrough', 'Humid DAC breakthrough (illustrative)', 'ILLUSTRATIVE, not a validated reproduction. Non-isothermal breakthrough of 400 ppm CO2 in humid N2 (y_H2O = 0.0115, 49 % RH at 20 degC, 1 bar) on the library adsorbent APDES-NFC: GAB water isotherm, humid Toth CO2 isotherm that reads the adsorbed water loading, LDF kinetics and heats of adsorption from the entry (Stampi-Bombelli et al. 2020, corrected 2022). Feed (50 cm3/s through an 8 cm column, 0.01 m/s), column diameter and wall heat transfer as in that paper; the bed length and the step time are chosen for the example. Water saturates the bed first and releases its heat of sorption; the CO2 front follows with the humid capacity.')
+"""Humid DAC breakthrough (illustrative)
 
 ILLUSTRATIVE, not a validated reproduction. Non-isothermal breakthrough of 400 ppm CO2
 in humid N2 (y_H2O = 0.0115, 49 % RH at 20 degC, 1 bar) on the library adsorbent
@@ -316,8 +316,8 @@ and wall heat transfer as in that paper; the bed length and the step time are ch
 the example. Water saturates the bed first and releases its heat of sorption; the CO2
 front follows with the humid capacity."""
 
-Illustrative_Humid_DAC_TVSA = Example('Illustrative_Humid_DAC_TVSA', 'Illustrative humid DAC TVSA - APDES-NFC, crossing water saturation', 'ILLUSTRATIVE, not a validated reproduction. Five-step temperature-vacuum swing cycle for direct air capture on the library adsorbent APDES-NFC (GAB water, humid Toth CO2): humid air (400 ppm CO2, 49 % RH at 20 C) adsorption, evacuation to 0.2 bar, heating with a 95 C medium at 0.2 bar (water and CO2 product at the feed end), closed cooling with 20 C water, feed pressurisation. Step times, vacuum and medium are round numbers for the example. On cooling, the water-rich gas left by the heating step passes its saturation pressure at the cold wall: condensation is not modelled, and the SUPERSATURATION run-health warning says so.')
-"""Illustrative humid DAC TVSA - APDES-NFC, crossing water saturation
+Illustrative_Humid_DAC_TVSA = Example('Illustrative_Humid_DAC_TVSA', 'Humid DAC TVSA (illustrative)', 'ILLUSTRATIVE, not a validated reproduction. Five-step temperature-vacuum swing cycle for direct air capture on the library adsorbent APDES-NFC (GAB water, humid Toth CO2): humid air (400 ppm CO2, 49 % RH at 20 C) adsorption, evacuation to 0.2 bar, heating with a 95 C medium at 0.2 bar (water and CO2 product at the feed end), closed cooling with 20 C water, feed pressurisation. Step times, vacuum and medium are round numbers for the example. On cooling, the water-rich gas left by the heating step passes its saturation pressure at the cold wall: condensation is not modelled, and the SUPERSATURATION run-health warning says so.')
+"""Humid DAC TVSA (illustrative)
 
 ILLUSTRATIVE, not a validated reproduction. Five-step temperature-vacuum swing cycle for
 direct air capture on the library adsorbent APDES-NFC (GAB water, humid Toth CO2): humid
@@ -328,8 +328,8 @@ example. On cooling, the water-rich gas left by the heating step passes its satu
 pressure at the cold wall: condensation is not modelled, and the SUPERSATURATION
 run-health warning says so."""
 
-Illustrative_Humid_DAC_TVSA_Holdup = Example('Illustrative_Humid_DAC_TVSA_Holdup', 'Illustrative humid DAC TVSA with a liquid hold-up - APDES-NFC, condensation on the solid', 'ILLUSTRATIVE, not a validated reproduction, and the hold-up model is not validated against measured in-bed condensation. The Illustrative_Humid_DAC_TVSA cycle (humid air adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with 20 C water, feed pressurisation) with water condensing on the solid as an immobile liquid hold-up, and chilled water (8 C) in the jacket and the internal exchanger during adsorption: the 20 C humid air is supersaturated against the cold bed, so once the sorbent near the feed end is loaded the excess vapour condenses there (about 41 mol/m3 at CSS), releasing its latent heat in the bed, and the hold-up evaporates again in the heating step. The wall film is off.')
-"""Illustrative humid DAC TVSA with a liquid hold-up - APDES-NFC, condensation on the solid
+Illustrative_Humid_DAC_TVSA_Holdup = Example('Illustrative_Humid_DAC_TVSA_Holdup', 'Humid DAC TVSA with liquid hold-up (illustrative)', 'ILLUSTRATIVE, not a validated reproduction, and the hold-up model is not validated against measured in-bed condensation. The Illustrative_Humid_DAC_TVSA cycle (humid air adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with 20 C water, feed pressurisation) with water condensing on the solid as an immobile liquid hold-up, and chilled water (8 C) in the jacket and the internal exchanger during adsorption: the 20 C humid air is supersaturated against the cold bed, so once the sorbent near the feed end is loaded the excess vapour condenses there (about 41 mol/m3 at CSS), releasing its latent heat in the bed, and the hold-up evaporates again in the heating step. The wall film is off.')
+"""Humid DAC TVSA with liquid hold-up (illustrative)
 
 ILLUSTRATIVE, not a validated reproduction, and the hold-up model is not validated
 against measured in-bed condensation. The Illustrative_Humid_DAC_TVSA cycle (humid air
@@ -341,8 +341,8 @@ sorbent near the feed end is loaded the excess vapour condenses there (about 41 
 at CSS), releasing its latent heat in the bed, and the hold-up evaporates again in the
 heating step. The wall film is off."""
 
-Illustrative_Humid_DAC_TVSA_Wall_Film = Example('Illustrative_Humid_DAC_TVSA_Wall_Film', 'Illustrative humid DAC TVSA with a wall film - APDES-NFC, condensation on the wall', 'ILLUSTRATIVE, not a validated reproduction. The Illustrative_Humid_DAC_TVSA cycle (humid air adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with 20 C water, feed pressurisation) with water condensing on the inner wall as a static liquid film: the film takes the vapour that passes its saturation pressure at the cold wall in the cooling step, releases its latent heat into the wall, and evaporates again as the wall warms.')
-"""Illustrative humid DAC TVSA with a wall film - APDES-NFC, condensation on the wall
+Illustrative_Humid_DAC_TVSA_Wall_Film = Example('Illustrative_Humid_DAC_TVSA_Wall_Film', 'Humid DAC TVSA with wall condensation (illustrative)', 'ILLUSTRATIVE, not a validated reproduction. The Illustrative_Humid_DAC_TVSA cycle (humid air adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with 20 C water, feed pressurisation) with water condensing on the inner wall as a static liquid film: the film takes the vapour that passes its saturation pressure at the cold wall in the cooling step, releases its latent heat into the wall, and evaporates again as the wall warms.')
+"""Humid DAC TVSA with wall condensation (illustrative)
 
 ILLUSTRATIVE, not a validated reproduction. The Illustrative_Humid_DAC_TVSA cycle (humid
 air adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with
@@ -351,8 +351,8 @@ liquid film: the film takes the vapour that passes its saturation pressure at th
 wall in the cooling step, releases its latent heat into the wall, and evaporates again
 as the wall warms."""
 
-Illustrative_TSA_13X = Example('Illustrative_TSA_13X', 'Illustrative TSA - CO2/N2 on 13X', "ILLUSTRATIVE, not a validated reproduction. Four-step indirectly heated TSA (adsorption, heating with a 150 C medium in a jacket and an internal exchanger with CO2 product at the feed end, cooling with 25 C water, feed pressurisation) for a 15 % CO2 / 85 % N2 flue gas. Adsorbent: library entry Zeolite 13X (Perez 2019); column, wall and heat transfer from the Perez2019 decks. Operating conditions are round numbers for the docs tutorial; heating goes above the isotherm's 298-348 K fit range.")
-"""Illustrative TSA - CO2/N2 on 13X
+Illustrative_TSA_13X = Example('Illustrative_TSA_13X', 'CO2 capture 4-step TSA (illustrative)', "ILLUSTRATIVE, not a validated reproduction. Four-step indirectly heated TSA (adsorption, heating with a 150 C medium in a jacket and an internal exchanger with CO2 product at the feed end, cooling with 25 C water, feed pressurisation) for a 15 % CO2 / 85 % N2 flue gas. Adsorbent: library entry Zeolite 13X (Perez 2019); column, wall and heat transfer from the Perez2019 decks. Operating conditions are round numbers for the docs tutorial; heating goes above the isotherm's 298-348 K fit range.")
+"""CO2 capture 4-step TSA (illustrative)
 
 ILLUSTRATIVE, not a validated reproduction. Four-step indirectly heated TSA (adsorption,
 heating with a 150 C medium in a jacket and an internal exchanger with CO2 product at
@@ -361,150 +361,150 @@ flue gas. Adsorbent: library entry Zeolite 13X (Perez 2019); column, wall and he
 transfer from the Perez2019 decks. Operating conditions are round numbers for the docs
 tutorial; heating goes above the isotherm's 298-348 K fit range."""
 
-Nguyen2022_Fig4 = Example('Nguyen2022_Fig4', 'Nguyen 2022 - Fig. 4, 70 % CO2 in He', "CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 4): 70 % CO2 in He fed at 50 cm3/min into a column full of helium. The measured outlet composition and the thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to the deck (Experimental Data).")
-"""Nguyen 2022 - Fig. 4, 70 % CO2 in He
+Nguyen2022_Fig4 = Example('Nguyen2022_Fig4', 'CO2/He breakthrough (Nguyen, 2022)', "CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 4): 70 % CO2 in He fed at 50 cm3/min into a column full of helium. The measured outlet composition and the thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to the deck (Experimental Data).")
+"""CO2/He breakthrough (Nguyen, 2022)
 
 CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 4): 70 % CO2 in He fed at 50
 cm3/min into a column full of helium. The measured outlet composition and the
 thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to
 the deck (Experimental Data)."""
 
-Nguyen2022_Fig4_100pct = Example('Nguyen2022_Fig4_100pct', 'Nguyen 2022 - Fig. 4, pure CO2 (balance He)', "CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 4): pure CO2 (balance He) fed at 50 cm3/min into a column full of helium. The measured outlet composition and the thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to the deck (Experimental Data).")
-"""Nguyen 2022 - Fig. 4, pure CO2 (balance He)
+Nguyen2022_Fig4_100pct = Example('Nguyen2022_Fig4_100pct', 'CO2/He breakthrough, pure CO2 (Nguyen, 2022)', "CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 4): pure CO2 (balance He) fed at 50 cm3/min into a column full of helium. The measured outlet composition and the thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to the deck (Experimental Data).")
+"""CO2/He breakthrough, pure CO2 (Nguyen, 2022)
 
 CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 4): pure CO2 (balance He) fed at
 50 cm3/min into a column full of helium. The measured outlet composition and the
 thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to
 the deck (Experimental Data)."""
 
-Nguyen2022_Fig4_50pct = Example('Nguyen2022_Fig4_50pct', 'Nguyen 2022 - Fig. 4, 50 % CO2 in He', "CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 4): 50 % CO2 in He fed at 50 cm3/min into a column full of helium. The measured outlet composition and the thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to the deck (Experimental Data).")
-"""Nguyen 2022 - Fig. 4, 50 % CO2 in He
+Nguyen2022_Fig4_50pct = Example('Nguyen2022_Fig4_50pct', 'CO2/He breakthrough, 50 % CO2 (Nguyen, 2022)', "CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 4): 50 % CO2 in He fed at 50 cm3/min into a column full of helium. The measured outlet composition and the thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to the deck (Experimental Data).")
+"""CO2/He breakthrough, 50 % CO2 (Nguyen, 2022)
 
 CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 4): 50 % CO2 in He fed at 50
 cm3/min into a column full of helium. The measured outlet composition and the
 thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to
 the deck (Experimental Data)."""
 
-Nguyen2022_Fig5 = Example('Nguyen2022_Fig5', 'Nguyen 2022 - Fig. 5, 15 % CO2 in N2', "CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 5): 15 % CO2 in N2 fed at 100 cm3/min into a column full of helium. The measured outlet composition and the thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to the deck (Experimental Data).")
-"""Nguyen 2022 - Fig. 5, 15 % CO2 in N2
+Nguyen2022_Fig5 = Example('Nguyen2022_Fig5', 'CO2/N2 breakthrough (Nguyen, 2022)', "CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 5): 15 % CO2 in N2 fed at 100 cm3/min into a column full of helium. The measured outlet composition and the thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to the deck (Experimental Data).")
+"""CO2/N2 breakthrough (Nguyen, 2022)
 
 CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 5): 15 % CO2 in N2 fed at 100
 cm3/min into a column full of helium. The measured outlet composition and the
 thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to
 the deck (Experimental Data)."""
 
-Nguyen2022_Fig5_30pct = Example('Nguyen2022_Fig5_30pct', 'Nguyen 2022 - Fig. 5, 30 % CO2 in N2', "CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 5): 30 % CO2 in N2 fed at 100 cm3/min into a column full of helium. The measured outlet composition and the thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to the deck (Experimental Data).")
-"""Nguyen 2022 - Fig. 5, 30 % CO2 in N2
+Nguyen2022_Fig5_30pct = Example('Nguyen2022_Fig5_30pct', 'CO2/N2 breakthrough, 30 % CO2 (Nguyen, 2022)', "CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 5): 30 % CO2 in N2 fed at 100 cm3/min into a column full of helium. The measured outlet composition and the thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to the deck (Experimental Data).")
+"""CO2/N2 breakthrough, 30 % CO2 (Nguyen, 2022)
 
 CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 5): 30 % CO2 in N2 fed at 100
 cm3/min into a column full of helium. The measured outlet composition and the
 thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to
 the deck (Experimental Data)."""
 
-Nguyen2022_Fig5_5pct = Example('Nguyen2022_Fig5_5pct', 'Nguyen 2022 - Fig. 5, 5 % CO2 in N2', "CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 5): 5 % CO2 in N2 fed at 100 cm3/min into a column full of helium. The measured outlet composition and the thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to the deck (Experimental Data).")
-"""Nguyen 2022 - Fig. 5, 5 % CO2 in N2
+Nguyen2022_Fig5_5pct = Example('Nguyen2022_Fig5_5pct', 'CO2/N2 breakthrough, 5 % CO2 (Nguyen, 2022)', "CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 5): 5 % CO2 in N2 fed at 100 cm3/min into a column full of helium. The measured outlet composition and the thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to the deck (Experimental Data).")
+"""CO2/N2 breakthrough, 5 % CO2 (Nguyen, 2022)
 
 CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 5): 5 % CO2 in N2 fed at 100
 cm3/min into a column full of helium. The measured outlet composition and the
 thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to
 the deck (Experimental Data)."""
 
-Nguyen2023_Exp_I = Example('Nguyen2023_Exp_I', 'Nguyen 2023 - Experiment I.', 'Basic four-step cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment I in the paper.')
-"""Nguyen 2023 - Experiment I.
+Nguyen2023_Exp_I = Example('Nguyen2023_Exp_I', 'CO2 capture 4-step VPSA (Nguyen, 2023)', 'Basic four-step cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment I in the paper.')
+"""CO2 capture 4-step VPSA (Nguyen, 2023)
 
 Basic four-step cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from
 https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment
 I in the paper."""
 
-Nguyen2023_Exp_II = Example('Nguyen2023_Exp_II', 'Nguyen 2023 - Experiment II.', 'Basic four-step cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment II in the paper.')
-"""Nguyen 2023 - Experiment II.
+Nguyen2023_Exp_II = Example('Nguyen2023_Exp_II', 'CO2 capture 4-step VPSA, exp. II (Nguyen, 2023)', 'Basic four-step cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment II in the paper.')
+"""CO2 capture 4-step VPSA, exp. II (Nguyen, 2023)
 
 Basic four-step cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from
 https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment
 II in the paper."""
 
-Nguyen2023_Exp_III = Example('Nguyen2023_Exp_III', 'Nguyen 2023 - Experiment III.', 'Basic four-step cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment III in the paper.')
-"""Nguyen 2023 - Experiment III.
+Nguyen2023_Exp_III = Example('Nguyen2023_Exp_III', 'CO2 capture 4-step VPSA, exp. III (Nguyen, 2023)', 'Basic four-step cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment III in the paper.')
+"""CO2 capture 4-step VPSA, exp. III (Nguyen, 2023)
 
 Basic four-step cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from
 https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment
 III in the paper."""
 
-Nguyen2023_Exp_IV = Example('Nguyen2023_Exp_IV', 'Nguyen 2023 - Experiment IV.', 'Basic four-step cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment IV in the paper.')
-"""Nguyen 2023 - Experiment IV.
+Nguyen2023_Exp_IV = Example('Nguyen2023_Exp_IV', 'CO2 capture 4-step VPSA, exp. IV (Nguyen, 2023)', 'Basic four-step cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment IV in the paper.')
+"""CO2 capture 4-step VPSA, exp. IV (Nguyen, 2023)
 
 Basic four-step cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from
 https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment
 IV in the paper."""
 
-Nguyen2023_Exp_IX = Example('Nguyen2023_Exp_IX', 'Nguyen 2023 - Experiment IX.', 'Four-step LPP cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment IX in the paper.')
-"""Nguyen 2023 - Experiment IX.
+Nguyen2023_Exp_IX = Example('Nguyen2023_Exp_IX', 'CO2 capture 4-step VPSA with LPP, exp. IX (Nguyen, 2023)', 'Four-step LPP cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment IX in the paper.')
+"""CO2 capture 4-step VPSA with LPP, exp. IX (Nguyen, 2023)
 
 Four-step LPP cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from
 https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment
 IX in the paper."""
 
-Nguyen2023_Exp_V = Example('Nguyen2023_Exp_V', 'Nguyen 2023 - Experiment V.', 'Basic four-step cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment V in the paper.')
-"""Nguyen 2023 - Experiment V.
+Nguyen2023_Exp_V = Example('Nguyen2023_Exp_V', 'CO2 capture 4-step VPSA, exp. V (Nguyen, 2023)', 'Basic four-step cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment V in the paper.')
+"""CO2 capture 4-step VPSA, exp. V (Nguyen, 2023)
 
 Basic four-step cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from
 https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment
 V in the paper."""
 
-Nguyen2023_Exp_VI = Example('Nguyen2023_Exp_VI', 'Nguyen 2023 - Experiment VI.', 'Four-step LPP cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment VI in the paper.')
-"""Nguyen 2023 - Experiment VI.
+Nguyen2023_Exp_VI = Example('Nguyen2023_Exp_VI', 'CO2 capture 4-step VPSA with LPP (Nguyen, 2023)', 'Four-step LPP cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment VI in the paper.')
+"""CO2 capture 4-step VPSA with LPP (Nguyen, 2023)
 
 Four-step LPP cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from
 https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment
 VI in the paper."""
 
-Nguyen2023_Exp_VII = Example('Nguyen2023_Exp_VII', 'Nguyen 2023 - Experiment VII.', 'Four-step LPP cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment VII in the paper.')
-"""Nguyen 2023 - Experiment VII.
+Nguyen2023_Exp_VII = Example('Nguyen2023_Exp_VII', 'CO2 capture 4-step VPSA with LPP, exp. VII (Nguyen, 2023)', 'Four-step LPP cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment VII in the paper.')
+"""CO2 capture 4-step VPSA with LPP, exp. VII (Nguyen, 2023)
 
 Four-step LPP cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from
 https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment
 VII in the paper."""
 
-Nguyen2023_Exp_VIII = Example('Nguyen2023_Exp_VIII', 'Nguyen 2023 - Experiment VIII.', 'Four-step LPP cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment VIII in the paper.')
-"""Nguyen 2023 - Experiment VIII.
+Nguyen2023_Exp_VIII = Example('Nguyen2023_Exp_VIII', 'CO2 capture 4-step VPSA with LPP, exp. VIII (Nguyen, 2023)', 'Four-step LPP cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment VIII in the paper.')
+"""CO2 capture 4-step VPSA with LPP, exp. VIII (Nguyen, 2023)
 
 Four-step LPP cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from
 https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment
 VIII in the paper."""
 
-Nguyen2023_Exp_X = Example('Nguyen2023_Exp_X', 'Nguyen 2023 - Experiment X.', 'Four-step LPP cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment X in the paper.')
-"""Nguyen 2023 - Experiment X.
+Nguyen2023_Exp_X = Example('Nguyen2023_Exp_X', 'CO2 capture 4-step VPSA with LPP, exp. X (Nguyen, 2023)', 'Four-step LPP cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment X in the paper.')
+"""CO2 capture 4-step VPSA with LPP, exp. X (Nguyen, 2023)
 
 Four-step LPP cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from
 https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment
 X in the paper."""
 
-Nguyen2024_A0 = Example('Nguyen2024_A0', 'Nguyen 2024 - Case 1, dry (A0).', 'Four-step LPP CO2/N2 VSA cycle on CALF-20, dry feed, case study 1 (A0) of Table 1 of https://doi.org/10.1007/s10450-025-00600-z, built from the Nguyen2023_Exp_VII deck at P_H = 0.96 bar and 22 C.')
-"""Nguyen 2024 - Case 1, dry (A0).
+Nguyen2024_A0 = Example('Nguyen2024_A0', 'CO2 capture 4-step VSA with LPP, case A0 (Nguyen, 2025)', 'Four-step LPP CO2/N2 VSA cycle on CALF-20, dry feed, case study 1 (A0) of Table 1 of https://doi.org/10.1007/s10450-025-00600-z, built from the Nguyen2023_Exp_VII deck at P_H = 0.96 bar and 22 C.')
+"""CO2 capture 4-step VSA with LPP, case A0 (Nguyen, 2025)
 
 Four-step LPP CO2/N2 VSA cycle on CALF-20, dry feed, case study 1 (A0) of Table 1 of
 https://doi.org/10.1007/s10450-025-00600-z, built from the Nguyen2023_Exp_VII deck at
 P_H = 0.96 bar and 22 C."""
 
-Nguyen2024_B0 = Example('Nguyen2024_B0', 'Nguyen 2024 - Case 2, dry (B0).', 'Four-step LPP CO2/N2 VSA cycle on CALF-20, dry feed, case study 2 (B0) of Table 1 of https://doi.org/10.1007/s10450-025-00600-z, built from the Nguyen2023_Exp_VII deck at P_H = 0.96 bar and 22 C.')
-"""Nguyen 2024 - Case 2, dry (B0).
+Nguyen2024_B0 = Example('Nguyen2024_B0', 'CO2 capture 4-step VSA with LPP, case B0 (Nguyen, 2025)', 'Four-step LPP CO2/N2 VSA cycle on CALF-20, dry feed, case study 2 (B0) of Table 1 of https://doi.org/10.1007/s10450-025-00600-z, built from the Nguyen2023_Exp_VII deck at P_H = 0.96 bar and 22 C.')
+"""CO2 capture 4-step VSA with LPP, case B0 (Nguyen, 2025)
 
 Four-step LPP CO2/N2 VSA cycle on CALF-20, dry feed, case study 2 (B0) of Table 1 of
 https://doi.org/10.1007/s10450-025-00600-z, built from the Nguyen2023_Exp_VII deck at
 P_H = 0.96 bar and 22 C."""
 
-Perez2019_A = Example('Perez2019_A', 'Config A', 'Config A - Perez et al. (2019) basic four-step VSA cycle, CO2/N2 on 13X.')
-"""Config A
+Perez2019_A = Example('Perez2019_A', 'CO2 capture 4-step VSA (Perez, 2019)', 'Config A - Perez et al. (2019) basic four-step VSA cycle, CO2/N2 on 13X.')
+"""CO2 capture 4-step VSA (Perez, 2019)
 
 Config A - Perez et al. (2019) basic four-step VSA cycle, CO2/N2 on 13X."""
 
-Perez2019_B = Example('Perez2019_B', 'Config B', 'Config B - Perez et al. (2019) basic four-step VSA cycle, CO2/N2 on 13X.')
-"""Config B
+Perez2019_B = Example('Perez2019_B', 'CO2 capture 4-step VSA, config. B (Perez, 2019)', 'Config B - Perez et al. (2019) basic four-step VSA cycle, CO2/N2 on 13X.')
+"""CO2 capture 4-step VSA, config. B (Perez, 2019)
 
 Config B - Perez et al. (2019) basic four-step VSA cycle, CO2/N2 on 13X."""
 
-Perez2019_C1 = Example('Perez2019_C1', 'Perez 2019 - Configuration C1', 'Four-step pressure swing adsorption cycle for CO2/N2 separation based on Perez et al. 2019, configuration C1. This is a standard PSA cycle configuration using 13X zeolite adsorbent. The cycle consists of feed, blowdown, evacuation, and pressurisation steps. During the feed step, a CO2/N2 mixture enters at the bottom of the bed and exits at the top. The blowdown step reduces pressure at the top outlet, followed by evacuation at the bottom to achieve deep vacuum conditions. Pressurisation occurs at the bottom inlet using the feed gas composition. This configuration represents a typical four-step PSA process for gas separation applications.')
-"""Perez 2019 - Configuration C1
+Perez2019_C1 = Example('Perez2019_C1', 'CO2 capture 4-step VSA, config. C1 (Perez, 2019)', 'Four-step pressure swing adsorption cycle for CO2/N2 separation based on Perez et al. 2019, configuration C1. This is a standard PSA cycle configuration using 13X zeolite adsorbent. The cycle consists of feed, blowdown, evacuation, and pressurisation steps. During the feed step, a CO2/N2 mixture enters at the bottom of the bed and exits at the top. The blowdown step reduces pressure at the top outlet, followed by evacuation at the bottom to achieve deep vacuum conditions. Pressurisation occurs at the bottom inlet using the feed gas composition. This configuration represents a typical four-step PSA process for gas separation applications.')
+"""CO2 capture 4-step VSA, config. C1 (Perez, 2019)
 
 Four-step pressure swing adsorption cycle for CO2/N2 separation based on Perez et al.
 2019, configuration C1. This is a standard PSA cycle configuration using 13X zeolite
@@ -515,8 +515,8 @@ bottom to achieve deep vacuum conditions. Pressurisation occurs at the bottom in
 using the feed gas composition. This configuration represents a typical four-step PSA
 process for gas separation applications."""
 
-Perez2019_CaseStudy_Base = Example('Perez2019_CaseStudy_Base', 'Perez 2019 case study - base case', 'Case-study base deck: configuration A of Estupinan Perez et al. (2019), CO2/N2 VSA on 13X, run by devices on a 4-step n-bed schedule (fraction mode, n_beds = 3): feed (1/n), blowdown and evacuation on one vacuum pump (1/n), pressurisation from the feed header through a valve. Feed by a blower, vent valve to the atmosphere. Ergun momentum (the validated Perez2019 decks use Kozeny-Carman). The pump and valves are sized to reach the step-end pressures the validated deck Perez2019_A reaches at cyclic steady state (blowdown 7.2 kPa, evacuation 4.0 kPa), not the nominal end values of its imposed profiles, which it does not reach in the step time. The pressurisation valve opens from 0.1 of C_v to fully open over 20 s (variable[valve_ramp_start], variable[valve_ramp_time]). Settings the case study varies: variable[n_beds], variable[t_feed], variable[feed_velocity], variable[blowdown_share], variable[vacuum_pump_power], variable[vp_eta_max], variable[vp_alpha], variable[blower_efficiency], variable[cv_vent], variable[p_atm], variable[p_evac_floor], variable[purity_target], variable[recovery_target], variable[valve_ramp_start], variable[valve_ramp_time], variable[cv_pressurisation], variable[p_feed_header]. p_evac_floor, purity_target and recovery_target are constraint values, not used by the run.')
-"""Perez 2019 case study - base case
+Perez2019_CaseStudy_Base = Example('Perez2019_CaseStudy_Base', 'CO2 capture 4-step VSA, plant case study (Perez, 2019)', 'Case-study base deck: configuration A of Estupinan Perez et al. (2019), CO2/N2 VSA on 13X, run by devices on a 4-step n-bed schedule (fraction mode, n_beds = 3): feed (1/n), blowdown and evacuation on one vacuum pump (1/n), pressurisation from the feed header through a valve. Feed by a blower, vent valve to the atmosphere. Ergun momentum (the validated Perez2019 decks use Kozeny-Carman). The pump and valves are sized to reach the step-end pressures the validated deck Perez2019_A reaches at cyclic steady state (blowdown 7.2 kPa, evacuation 4.0 kPa), not the nominal end values of its imposed profiles, which it does not reach in the step time. The pressurisation valve opens from 0.1 of C_v to fully open over 20 s (variable[valve_ramp_start], variable[valve_ramp_time]). Settings the case study varies: variable[n_beds], variable[t_feed], variable[feed_velocity], variable[blowdown_share], variable[vacuum_pump_power], variable[vp_eta_max], variable[vp_alpha], variable[blower_efficiency], variable[cv_vent], variable[p_atm], variable[p_evac_floor], variable[purity_target], variable[recovery_target], variable[valve_ramp_start], variable[valve_ramp_time], variable[cv_pressurisation], variable[p_feed_header]. p_evac_floor, purity_target and recovery_target are constraint values, not used by the run.')
+"""CO2 capture 4-step VSA, plant case study (Perez, 2019)
 
 Case-study base deck: configuration A of Estupinan Perez et al. (2019), CO2/N2 VSA on
 13X, run by devices on a 4-step n-bed schedule (fraction mode, n_beds = 3): feed (1/n),
@@ -536,8 +536,8 @@ variable[valve_ramp_time], variable[cv_pressurisation], variable[p_feed_header].
 p_evac_floor, purity_target and recovery_target are constraint values, not used by the
 run."""
 
-Perez2019_CaseStudy_Base_LPP = Example('Perez2019_CaseStudy_Base_LPP', 'Perez 2019 case study - base case with LPP', 'Case-study base deck: configuration D1 of Estupinan Perez et al. (2019), CO2/N2 VSA on 13X, run by devices on a 6-step n-bed schedule (fraction mode, n_beds = 3): feed (1/n), blowdown and evacuation on one vacuum pump (1/n), LPP through a valve from the partner bed in its feed 1, idle. Feed by a blower, vent valve to the atmosphere. Ergun momentum (the validated Perez2019 decks use Kozeny-Carman). The pump and valves are sized to reach the step-end pressures the validated deck Perez2019_D1 reaches at cyclic steady state (blowdown 8.2 kPa, evacuation 3.1 kPa), not the nominal end values of its imposed profiles, which it does not reach in the step time. The LPP valve (both ends) opens from 0.2 of C_v to fully open over 8 s (variable[valve_ramp_start], variable[valve_ramp_time]). Settings the case study varies: variable[n_beds], variable[t_feed], variable[feed_velocity], variable[blowdown_share], variable[vacuum_pump_power], variable[vp_eta_max], variable[vp_alpha], variable[blower_efficiency], variable[cv_vent], variable[p_atm], variable[p_evac_floor], variable[purity_target], variable[recovery_target], variable[valve_ramp_start], variable[valve_ramp_time], variable[cv_lpp], variable[feed1_share]. p_evac_floor, purity_target and recovery_target are constraint values, not used by the run.')
-"""Perez 2019 case study - base case with LPP
+Perez2019_CaseStudy_Base_LPP = Example('Perez2019_CaseStudy_Base_LPP', 'CO2 capture 4-step VSA with LPP, plant case study (Perez, 2019)', 'Case-study base deck: configuration D1 of Estupinan Perez et al. (2019), CO2/N2 VSA on 13X, run by devices on a 6-step n-bed schedule (fraction mode, n_beds = 3): feed (1/n), blowdown and evacuation on one vacuum pump (1/n), LPP through a valve from the partner bed in its feed 1, idle. Feed by a blower, vent valve to the atmosphere. Ergun momentum (the validated Perez2019 decks use Kozeny-Carman). The pump and valves are sized to reach the step-end pressures the validated deck Perez2019_D1 reaches at cyclic steady state (blowdown 8.2 kPa, evacuation 3.1 kPa), not the nominal end values of its imposed profiles, which it does not reach in the step time. The LPP valve (both ends) opens from 0.2 of C_v to fully open over 8 s (variable[valve_ramp_start], variable[valve_ramp_time]). Settings the case study varies: variable[n_beds], variable[t_feed], variable[feed_velocity], variable[blowdown_share], variable[vacuum_pump_power], variable[vp_eta_max], variable[vp_alpha], variable[blower_efficiency], variable[cv_vent], variable[p_atm], variable[p_evac_floor], variable[purity_target], variable[recovery_target], variable[valve_ramp_start], variable[valve_ramp_time], variable[cv_lpp], variable[feed1_share]. p_evac_floor, purity_target and recovery_target are constraint values, not used by the run.')
+"""CO2 capture 4-step VSA with LPP, plant case study (Perez, 2019)
 
 Case-study base deck: configuration D1 of Estupinan Perez et al. (2019), CO2/N2 VSA on
 13X, run by devices on a 6-step n-bed schedule (fraction mode, n_beds = 3): feed (1/n),
@@ -556,40 +556,40 @@ variable[purity_target], variable[recovery_target], variable[valve_ramp_start],
 variable[valve_ramp_time], variable[cv_lpp], variable[feed1_share]. p_evac_floor,
 purity_target and recovery_target are constraint values, not used by the run."""
 
-Perez2019_D1 = Example('Perez2019_D1', 'Perez 2019 - Configuration D1', 'Five-step pressure swing adsorption cycle for CO2/N2 separation based on Perez et al. 2019, configuration D1. This cycle features feed splitting with two separate feed steps, allowing for product stream recycling. The cycle uses 13X zeolite adsorbent and includes inter-step connections where the low-pressure product stream from the first feed step is recycled and used for bed pressurisation, improving process efficiency. The cycle consists of two feed steps, blowdown, evacuation, and pressurisation steps. Feed 1 has dual outlets allowing product stream splitting, while Feed 2 operates with a single outlet. The simulation demonstrates a more complex PSA cycle configuration with stream connections between steps.')
-"""Perez 2019 - Configuration D1
+Perez2019_D1 = Example('Perez2019_D1', 'CO2 capture 4-step VSA with LPP (Perez, 2019)', 'Four-step vacuum swing adsorption cycle with light-product pressurisation (LPP) for CO2/N2 separation based on Perez et al. 2019, configuration D1. This cycle features feed splitting with two separate feed steps, allowing for product stream recycling. The cycle uses 13X zeolite adsorbent and includes inter-step connections where the low-pressure product stream from the first feed step is recycled and used for bed pressurisation, improving process efficiency. The cycle consists of two feed steps, blowdown, evacuation, and pressurisation steps. Feed 1 has dual outlets allowing product stream splitting, while Feed 2 operates with a single outlet. The simulation demonstrates a more complex PSA cycle configuration with stream connections between steps.')
+"""CO2 capture 4-step VSA with LPP (Perez, 2019)
 
-Five-step pressure swing adsorption cycle for CO2/N2 separation based on Perez et al.
-2019, configuration D1. This cycle features feed splitting with two separate feed steps,
-allowing for product stream recycling. The cycle uses 13X zeolite adsorbent and includes
-inter-step connections where the low-pressure product stream from the first feed step is
-recycled and used for bed pressurisation, improving process efficiency. The cycle
-consists of two feed steps, blowdown, evacuation, and pressurisation steps. Feed 1 has
-dual outlets allowing product stream splitting, while Feed 2 operates with a single
-outlet. The simulation demonstrates a more complex PSA cycle configuration with stream
-connections between steps."""
+Four-step vacuum swing adsorption cycle with light-product pressurisation (LPP) for
+CO2/N2 separation based on Perez et al. 2019, configuration D1. This cycle features feed
+splitting with two separate feed steps, allowing for product stream recycling. The cycle
+uses 13X zeolite adsorbent and includes inter-step connections where the low-pressure
+product stream from the first feed step is recycled and used for bed pressurisation,
+improving process efficiency. The cycle consists of two feed steps, blowdown,
+evacuation, and pressurisation steps. Feed 1 has dual outlets allowing product stream
+splitting, while Feed 2 operates with a single outlet. The simulation demonstrates a
+more complex PSA cycle configuration with stream connections between steps."""
 
-Perez2019_E = Example('Perez2019_E', 'Config E', 'Config E - Perez et al. (2019) four-step VSA cycle with light-product pressurisation, CO2/N2 on 13X.')
-"""Config E
+Perez2019_E = Example('Perez2019_E', 'CO2 capture 4-step VSA with LPP, config. E (Perez, 2019)', 'Config E - Perez et al. (2019) four-step VSA cycle with light-product pressurisation, CO2/N2 on 13X.')
+"""CO2 capture 4-step VSA with LPP, config. E (Perez, 2019)
 
 Config E - Perez et al. (2019) four-step VSA cycle with light-product pressurisation,
 CO2/N2 on 13X."""
 
-Perez2019_F = Example('Perez2019_F', 'Config F', 'Config F - Perez et al. (2019) four-step VSA cycle with light-product pressurisation, CO2/N2 on 13X.')
-"""Config F
+Perez2019_F = Example('Perez2019_F', 'CO2 capture 4-step VSA with LPP, config. F (Perez, 2019)', 'Config F - Perez et al. (2019) four-step VSA cycle with light-product pressurisation, CO2/N2 on 13X.')
+"""CO2 capture 4-step VSA with LPP, config. F (Perez, 2019)
 
 Config F - Perez et al. (2019) four-step VSA cycle with light-product pressurisation,
 CO2/N2 on 13X."""
 
-Schell2013_20bar_40s = Example('Schell2013_20bar_40s', 'Schell 2013 - H2 PSA, 20 bar, 40 s adsorption', 'Two-bed PSA of CO2/H2 (50/50) on AP3-60 activated carbon with pressure equalisation: Schell, Casas, Marx & Mazzotti, Ind. Eng. Chem. Res. 52 (2013) 8311-8322, doi:10.1021/ie3026532.')
-"""Schell 2013 - H2 PSA, 20 bar, 40 s adsorption
+Schell2013_20bar_40s = Example('Schell2013_20bar_40s', 'H2 purification PSA (Schell, 2013)', 'Two-bed PSA of CO2/H2 (50/50) on AP3-60 activated carbon with pressure equalisation: Schell, Casas, Marx & Mazzotti, Ind. Eng. Chem. Res. 52 (2013) 8311-8322, doi:10.1021/ie3026532.')
+"""H2 purification PSA (Schell, 2013)
 
 Two-bed PSA of CO2/H2 (50/50) on AP3-60 activated carbon with pressure equalisation:
 Schell, Casas, Marx & Mazzotti, Ind. Eng. Chem. Res. 52 (2013) 8311-8322,
 doi:10.1021/ie3026532."""
 
-Streb2021_A1 = Example('Streb2021_A1', 'Streb 2021 - Experiment A1', 'Binary CO2/CH4 separation breakthrough test based on Streb et al. 2021, experiment A1. This simulation models a breakthrough experiment for 13X zeolite in a lab-scale test rig at atmospheric pressure (1 bar). This is identical to experiment A3 except operated at lower pressure, allowing comparison of pressure effects on separation performance. The bed is initially saturated with helium and then fed with an equimolar binary mixture of CO2 and CH4. The adsorbent uses an Extended Sips2 isotherm model for both components and linear driving force models for mass transfer. The simulation includes coupled heat and mass transfer with internal and external heat transfer mechanisms. Wall heat transfer is neglected in this configuration. Experimental breakthrough data is included and can be plotted to validate the solver performance. This test demonstrates the ability to model competitive adsorption in binary systems at atmospheric pressure conditions.')
-"""Streb 2021 - Experiment A1
+Streb2021_A1 = Example('Streb2021_A1', 'CO2/CH4 breakthrough, exp. A1 (Streb, 2021)', 'Binary CO2/CH4 separation breakthrough test based on Streb et al. 2021, experiment A1. This simulation models a breakthrough experiment for 13X zeolite in a lab-scale test rig at atmospheric pressure (1 bar). This is identical to experiment A3 except operated at lower pressure, allowing comparison of pressure effects on separation performance. The bed is initially saturated with helium and then fed with an equimolar binary mixture of CO2 and CH4. The adsorbent uses an Extended Sips2 isotherm model for both components and linear driving force models for mass transfer. The simulation includes coupled heat and mass transfer with internal and external heat transfer mechanisms. Wall heat transfer is neglected in this configuration. Experimental breakthrough data is included and can be plotted to validate the solver performance. This test demonstrates the ability to model competitive adsorption in binary systems at atmospheric pressure conditions.')
+"""CO2/CH4 breakthrough, exp. A1 (Streb, 2021)
 
 Binary CO2/CH4 separation breakthrough test based on Streb et al. 2021, experiment A1.
 This simulation models a breakthrough experiment for 13X zeolite in a lab-scale test rig
@@ -603,8 +603,8 @@ neglected in this configuration. Experimental breakthrough data is included and 
 plotted to validate the solver performance. This test demonstrates the ability to model
 competitive adsorption in binary systems at atmospheric pressure conditions."""
 
-Streb2021_A2 = Example('Streb2021_A2', 'Streb 2021 - Experiment A2', 'Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment A2: 25 C, 10 bar, 10 cm3/s, binary CO2/CH4 50:50) into a column full of helium, with the decks\' calibration on A3 and this experiment\'s flow factor (README, "Calibration on A3"). The digitised outlet mole fractions and the five centre-line thermocouples are bound to the deck (Experimental Data).')
-"""Streb 2021 - Experiment A2
+Streb2021_A2 = Example('Streb2021_A2', 'CO2/CH4 breakthrough, exp. A2 (Streb, 2021)', 'Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment A2: 25 C, 10 bar, 10 cm3/s, binary CO2/CH4 50:50) into a column full of helium, with the decks\' calibration on A3 and this experiment\'s flow factor (README, "Calibration on A3"). The digitised outlet mole fractions and the five centre-line thermocouples are bound to the deck (Experimental Data).')
+"""CO2/CH4 breakthrough, exp. A2 (Streb, 2021)
 
 Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment A2: 25 C, 10 bar, 10
 cm3/s, binary CO2/CH4 50:50) into a column full of helium, with the decks' calibration
@@ -612,8 +612,8 @@ on A3 and this experiment's flow factor (README, "Calibration on A3"). The digit
 outlet mole fractions and the five centre-line thermocouples are bound to the deck
 (Experimental Data)."""
 
-Streb2021_A3 = Example('Streb2021_A3', 'Streb 2021 - Experiment A3', 'Binary CO2/CH4 separation breakthrough test based on Streb et al. 2021, experiment A3. This simulation models a breakthrough experiment for 13X zeolite in a lab-scale test rig at elevated pressure (10 bar). The bed is initially saturated with helium and then fed with an equimolar binary mixture of CO2 and CH4. The adsorbent uses an Extended Sips2 isotherm model for both components and linear driving force models for mass transfer. The simulation includes coupled heat and mass transfer with internal and external heat transfer mechanisms. Wall heat transfer is neglected in this configuration. Experimental breakthrough data is included and can be plotted to validate the solver performance. This test demonstrates the ability to model competitive adsorption in binary systems at high pressure conditions.')
-"""Streb 2021 - Experiment A3
+Streb2021_A3 = Example('Streb2021_A3', 'CO2/CH4 breakthrough (Streb, 2021)', 'Binary CO2/CH4 separation breakthrough test based on Streb et al. 2021, experiment A3. This simulation models a breakthrough experiment for 13X zeolite in a lab-scale test rig at elevated pressure (10 bar). The bed is initially saturated with helium and then fed with an equimolar binary mixture of CO2 and CH4. The adsorbent uses an Extended Sips2 isotherm model for both components and linear driving force models for mass transfer. The simulation includes coupled heat and mass transfer with internal and external heat transfer mechanisms. Wall heat transfer is neglected in this configuration. Experimental breakthrough data is included and can be plotted to validate the solver performance. This test demonstrates the ability to model competitive adsorption in binary systems at high pressure conditions.')
+"""CO2/CH4 breakthrough (Streb, 2021)
 
 Binary CO2/CH4 separation breakthrough test based on Streb et al. 2021, experiment A3.
 This simulation models a breakthrough experiment for 13X zeolite in a lab-scale test rig
@@ -626,8 +626,8 @@ breakthrough data is included and can be plotted to validate the solver performa
 This test demonstrates the ability to model competitive adsorption in binary systems at
 high pressure conditions."""
 
-Streb2021_A4 = Example('Streb2021_A4', 'Streb 2021 - Experiment A4', 'Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment A4: 25 C, 10 bar, 40 cm3/s, binary CO2/CH4 50:50) into a column full of helium, with the decks\' calibration on A3 and this experiment\'s flow factor (README, "Calibration on A3"). The digitised outlet mole fractions and the five centre-line thermocouples are bound to the deck (Experimental Data).')
-"""Streb 2021 - Experiment A4
+Streb2021_A4 = Example('Streb2021_A4', 'CO2/CH4 breakthrough, exp. A4 (Streb, 2021)', 'Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment A4: 25 C, 10 bar, 40 cm3/s, binary CO2/CH4 50:50) into a column full of helium, with the decks\' calibration on A3 and this experiment\'s flow factor (README, "Calibration on A3"). The digitised outlet mole fractions and the five centre-line thermocouples are bound to the deck (Experimental Data).')
+"""CO2/CH4 breakthrough, exp. A4 (Streb, 2021)
 
 Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment A4: 25 C, 10 bar, 40
 cm3/s, binary CO2/CH4 50:50) into a column full of helium, with the decks' calibration
@@ -635,8 +635,8 @@ on A3 and this experiment's flow factor (README, "Calibration on A3"). The digit
 outlet mole fractions and the five centre-line thermocouples are bound to the deck
 (Experimental Data)."""
 
-Streb2021_A5 = Example('Streb2021_A5', 'Streb 2021 - Experiment A5', 'Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment A5: 25 C, 25 bar, 20 cm3/s, binary CO2/CH4 50:50) into a column full of helium, with the decks\' calibration on A3 and this experiment\'s flow factor (README, "Calibration on A3"). The digitised outlet mole fractions and the five centre-line thermocouples are bound to the deck (Experimental Data).')
-"""Streb 2021 - Experiment A5
+Streb2021_A5 = Example('Streb2021_A5', 'CO2/CH4 breakthrough, exp. A5 (Streb, 2021)', 'Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment A5: 25 C, 25 bar, 20 cm3/s, binary CO2/CH4 50:50) into a column full of helium, with the decks\' calibration on A3 and this experiment\'s flow factor (README, "Calibration on A3"). The digitised outlet mole fractions and the five centre-line thermocouples are bound to the deck (Experimental Data).')
+"""CO2/CH4 breakthrough, exp. A5 (Streb, 2021)
 
 Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment A5: 25 C, 25 bar, 20
 cm3/s, binary CO2/CH4 50:50) into a column full of helium, with the decks' calibration
@@ -644,8 +644,8 @@ on A3 and this experiment's flow factor (README, "Calibration on A3"). The digit
 outlet mole fractions and the five centre-line thermocouples are bound to the deck
 (Experimental Data)."""
 
-Streb2021_A6 = Example('Streb2021_A6', 'Streb 2021 - Experiment A6', 'Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment A6: 45 C, 10 bar, 20 cm3/s, binary CO2/CH4 50:50) into a column full of helium, with the decks\' calibration on A3 and this experiment\'s flow factor (README, "Calibration on A3"). The digitised outlet mole fractions and the five centre-line thermocouples are bound to the deck (Experimental Data).')
-"""Streb 2021 - Experiment A6
+Streb2021_A6 = Example('Streb2021_A6', 'CO2/CH4 breakthrough, exp. A6 (Streb, 2021)', 'Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment A6: 45 C, 10 bar, 20 cm3/s, binary CO2/CH4 50:50) into a column full of helium, with the decks\' calibration on A3 and this experiment\'s flow factor (README, "Calibration on A3"). The digitised outlet mole fractions and the five centre-line thermocouples are bound to the deck (Experimental Data).')
+"""CO2/CH4 breakthrough, exp. A6 (Streb, 2021)
 
 Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment A6: 45 C, 10 bar, 20
 cm3/s, binary CO2/CH4 50:50) into a column full of helium, with the decks' calibration
@@ -653,8 +653,8 @@ on A3 and this experiment's flow factor (README, "Calibration on A3"). The digit
 outlet mole fractions and the five centre-line thermocouples are bound to the deck
 (Experimental Data)."""
 
-Streb2021_A7 = Example('Streb2021_A7', 'Streb 2021 - Experiment A7', 'Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment A7: 65 C, 10 bar, 20 cm3/s, binary CO2/CH4 50:50) into a column full of helium, with the decks\' calibration on A3 and this experiment\'s flow factor (README, "Calibration on A3"). The digitised outlet mole fractions and the five centre-line thermocouples are bound to the deck (Experimental Data).')
-"""Streb 2021 - Experiment A7
+Streb2021_A7 = Example('Streb2021_A7', 'CO2/CH4 breakthrough, exp. A7 (Streb, 2021)', 'Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment A7: 65 C, 10 bar, 20 cm3/s, binary CO2/CH4 50:50) into a column full of helium, with the decks\' calibration on A3 and this experiment\'s flow factor (README, "Calibration on A3"). The digitised outlet mole fractions and the five centre-line thermocouples are bound to the deck (Experimental Data).')
+"""CO2/CH4 breakthrough, exp. A7 (Streb, 2021)
 
 Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment A7: 65 C, 10 bar, 20
 cm3/s, binary CO2/CH4 50:50) into a column full of helium, with the decks' calibration
@@ -662,8 +662,8 @@ on A3 and this experiment's flow factor (README, "Calibration on A3"). The digit
 outlet mole fractions and the five centre-line thermocouples are bound to the deck
 (Experimental Data)."""
 
-Streb2021_B1 = Example('Streb2021_B1', 'Streb 2021 - Experiment B1', 'Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment B1: 25 C, 1 bar, 20 cm3/s, ternary H2/CO2/CH4 75:20:5) into a column full of helium, with the decks\' calibration on A3 and this experiment\'s flow factor (README, "Calibration on A3"). The digitised outlet mole fractions and the five centre-line thermocouples are bound to the deck (Experimental Data).')
-"""Streb 2021 - Experiment B1
+Streb2021_B1 = Example('Streb2021_B1', 'H2/CO2/CH4 breakthrough, exp. B1 (Streb, 2021)', 'Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment B1: 25 C, 1 bar, 20 cm3/s, ternary H2/CO2/CH4 75:20:5) into a column full of helium, with the decks\' calibration on A3 and this experiment\'s flow factor (README, "Calibration on A3"). The digitised outlet mole fractions and the five centre-line thermocouples are bound to the deck (Experimental Data).')
+"""H2/CO2/CH4 breakthrough, exp. B1 (Streb, 2021)
 
 Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment B1: 25 C, 1 bar, 20
 cm3/s, ternary H2/CO2/CH4 75:20:5) into a column full of helium, with the decks'
@@ -671,8 +671,8 @@ calibration on A3 and this experiment's flow factor (README, "Calibration on A3"
 digitised outlet mole fractions and the five centre-line thermocouples are bound to the
 deck (Experimental Data)."""
 
-Streb2021_B2 = Example('Streb2021_B2', 'Streb 2021 - Experiment B2', 'Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment B2: 25 C, 10 bar, 10 cm3/s, ternary H2/CO2/CH4 75:20:5) into a column full of helium, with the decks\' calibration on A3 and this experiment\'s flow factor (README, "Calibration on A3"). The digitised outlet mole fractions and the five centre-line thermocouples are bound to the deck (Experimental Data).')
-"""Streb 2021 - Experiment B2
+Streb2021_B2 = Example('Streb2021_B2', 'H2/CO2/CH4 breakthrough (Streb, 2021)', 'Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment B2: 25 C, 10 bar, 10 cm3/s, ternary H2/CO2/CH4 75:20:5) into a column full of helium, with the decks\' calibration on A3 and this experiment\'s flow factor (README, "Calibration on A3"). The digitised outlet mole fractions and the five centre-line thermocouples are bound to the deck (Experimental Data).')
+"""H2/CO2/CH4 breakthrough (Streb, 2021)
 
 Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment B2: 25 C, 10 bar, 10
 cm3/s, ternary H2/CO2/CH4 75:20:5) into a column full of helium, with the decks'
@@ -680,11 +680,11 @@ calibration on A3 and this experiment's flow factor (README, "Calibration on A3"
 digitised outlet mole fractions and the five centre-line thermocouples are bound to the
 deck (Experimental Data)."""
 
-Vysyaraju2024_PSA_exp1 = Example('Vysyaraju2024_PSA_exp1', 'Vysyaraju 2024 - PSA exp1', '')
-"""Vysyaraju 2024 - PSA exp1"""
+Vysyaraju2024_PSA_exp1 = Example('Vysyaraju2024_PSA_exp1', 'He recovery 5-step PSA (Vysyaraju, 2024)', '')
+"""He recovery 5-step PSA (Vysyaraju, 2024)"""
 
-Ward2022_Q100ccm = Example('Ward2022_Q100ccm', 'Ward 2022 - 100 ccm Flow Rate', "CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is initially saturated with helium and then fed with pure CO2. The adsorbent uses the paper's dual-site Langmuir isotherm and its linear driving force coefficient (Eqs. 6-7). The simulation includes coupled heat and mass transfer effects with wall heat transfer. The measured outlet composition, thermocouple and outlet flow of Fig. 2 are included as experimental data. Every value is the paper's own (nothing is fitted to the data); the ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K). This configuration tests the medium flow rate condition (100 ccm/min) of three flow rates studied.")
-"""Ward 2022 - 100 ccm Flow Rate
+Ward2022_Q100ccm = Example('Ward2022_Q100ccm', 'CO2/He breakthrough (Ward, 2022)', "CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is initially saturated with helium and then fed with pure CO2. The adsorbent uses the paper's dual-site Langmuir isotherm and its linear driving force coefficient (Eqs. 6-7). The simulation includes coupled heat and mass transfer effects with wall heat transfer. The measured outlet composition, thermocouple and outlet flow of Fig. 2 are included as experimental data. Every value is the paper's own (nothing is fitted to the data); the ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K). This configuration tests the medium flow rate condition (100 ccm/min) of three flow rates studied.")
+"""CO2/He breakthrough (Ward, 2022)
 
 CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a
 lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is
@@ -697,8 +697,8 @@ ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K
 configuration tests the medium flow rate condition (100 ccm/min) of three flow rates
 studied."""
 
-Ward2022_Q200ccm = Example('Ward2022_Q200ccm', 'Ward 2022 - 200 ccm Flow Rate', "CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is initially saturated with helium and then fed with pure CO2. The adsorbent uses the paper's dual-site Langmuir isotherm and its linear driving force coefficient (Eqs. 6-7). The simulation includes coupled heat and mass transfer effects with wall heat transfer. The measured outlet composition, thermocouple and outlet flow of Fig. 2 are included as experimental data. Every value is the paper's own (nothing is fitted to the data); the ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K). This configuration tests the high flow rate condition (200 ccm/min) of three flow rates studied.")
-"""Ward 2022 - 200 ccm Flow Rate
+Ward2022_Q200ccm = Example('Ward2022_Q200ccm', 'CO2/He breakthrough, 200 ccm (Ward, 2022)', "CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is initially saturated with helium and then fed with pure CO2. The adsorbent uses the paper's dual-site Langmuir isotherm and its linear driving force coefficient (Eqs. 6-7). The simulation includes coupled heat and mass transfer effects with wall heat transfer. The measured outlet composition, thermocouple and outlet flow of Fig. 2 are included as experimental data. Every value is the paper's own (nothing is fitted to the data); the ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K). This configuration tests the high flow rate condition (200 ccm/min) of three flow rates studied.")
+"""CO2/He breakthrough, 200 ccm (Ward, 2022)
 
 CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a
 lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is
@@ -711,8 +711,8 @@ ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K
 configuration tests the high flow rate condition (200 ccm/min) of three flow rates
 studied."""
 
-Ward2022_Q50ccm = Example('Ward2022_Q50ccm', 'Ward 2022 - 50 ccm Flow Rate', "CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is initially saturated with helium and then fed with pure CO2. The adsorbent uses the paper's dual-site Langmuir isotherm and its linear driving force coefficient (Eqs. 6-7). The simulation includes coupled heat and mass transfer effects with wall heat transfer. The measured outlet composition, thermocouple and outlet flow of Fig. 2 are included as experimental data. Every value is the paper's own (nothing is fitted to the data); the ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K). This configuration tests the low flow rate condition (50 ccm/min) of three flow rates studied.")
-"""Ward 2022 - 50 ccm Flow Rate
+Ward2022_Q50ccm = Example('Ward2022_Q50ccm', 'CO2/He breakthrough, 50 ccm (Ward, 2022)', "CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is initially saturated with helium and then fed with pure CO2. The adsorbent uses the paper's dual-site Langmuir isotherm and its linear driving force coefficient (Eqs. 6-7). The simulation includes coupled heat and mass transfer effects with wall heat transfer. The measured outlet composition, thermocouple and outlet flow of Fig. 2 are included as experimental data. Every value is the paper's own (nothing is fitted to the data); the ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K). This configuration tests the low flow rate condition (50 ccm/min) of three flow rates studied.")
+"""CO2/He breakthrough, 50 ccm (Ward, 2022)
 
 CO2 breakthrough curve test based on Ward et al. 2022 for activated carbon in a
 lab-scale test rig. This is a binary CO2/He breakthrough simulation where the bed is
@@ -725,28 +725,28 @@ ambient and wall-end temperature is 293 K, an assumption (Table 1 prints 291.4 K
 configuration tests the low flow rate condition (50 ccm/min) of three flow rates
 studied."""
 
-Ward2024 = Example('Ward2024', 'Ward 2024', 'Four-step pressure swing adsorption cycle for CO2/N2 separation based on Ward & Pini 2024. ')
-"""Ward 2024
+Ward2024 = Example('Ward2024', 'CO2 capture 4-step VSA (Ward, 2024)', 'Four-step pressure swing adsorption cycle for CO2/N2 separation based on Ward & Pini 2024. ')
+"""CO2 capture 4-step VSA (Ward, 2024)
 
 Four-step pressure swing adsorption cycle for CO2/N2 separation based on Ward & Pini
 2024."""
 
-WardPini2022_13X_PL003 = Example('WardPini2022_13X_PL003', 'Ward & Pini 2022 - zeolite 13X, p_L = 0.03 bar', 'Four-step CO2/N2 PVSA with feed pressurisation on zeolite 13X: the cost-optimal design of Ward & Pini (2022), SI Table S2, at an evacuation pressure of 0.03 bar (p_H 4.72 bar, p_I 0.781 bar, v_F 1.7 m/s, L 3.56 m).')
-"""Ward & Pini 2022 - zeolite 13X, p_L = 0.03 bar
+WardPini2022_13X_PL003 = Example('WardPini2022_13X_PL003', 'CO2 capture 4-step PVSA, 13X (Ward & Pini, 2022)', 'Four-step CO2/N2 PVSA with feed pressurisation on zeolite 13X: the cost-optimal design of Ward & Pini (2022), SI Table S2, at an evacuation pressure of 0.03 bar (p_H 4.72 bar, p_I 0.781 bar, v_F 1.7 m/s, L 3.56 m).')
+"""CO2 capture 4-step PVSA, 13X (Ward & Pini, 2022)
 
 Four-step CO2/N2 PVSA with feed pressurisation on zeolite 13X: the cost-optimal design
 of Ward & Pini (2022), SI Table S2, at an evacuation pressure of 0.03 bar (p_H 4.72 bar,
 p_I 0.781 bar, v_F 1.7 m/s, L 3.56 m)."""
 
-WardPini2022_ZIF36FRL_PL007 = Example('WardPini2022_ZIF36FRL_PL007', 'Ward & Pini 2022 - ZIF-36-FRL, p_L = 0.07 bar', 'Four-step CO2/N2 PVSA with feed pressurisation on ZIF-36-FRL: the cost-optimal design of Ward & Pini (2022), SI Table S3, at an evacuation pressure of 0.07 bar (p_H 5.52 bar, p_I 1 bar, v_F 1.17 m/s, L 2.39 m).')
-"""Ward & Pini 2022 - ZIF-36-FRL, p_L = 0.07 bar
+WardPini2022_ZIF36FRL_PL007 = Example('WardPini2022_ZIF36FRL_PL007', 'CO2 capture 4-step PVSA, ZIF-36-FRL (Ward & Pini, 2022)', 'Four-step CO2/N2 PVSA with feed pressurisation on ZIF-36-FRL: the cost-optimal design of Ward & Pini (2022), SI Table S3, at an evacuation pressure of 0.07 bar (p_H 5.52 bar, p_I 1 bar, v_F 1.17 m/s, L 2.39 m).')
+"""CO2 capture 4-step PVSA, ZIF-36-FRL (Ward & Pini, 2022)
 
 Four-step CO2/N2 PVSA with feed pressurisation on ZIF-36-FRL: the cost-optimal design of
 Ward & Pini (2022), SI Table S3, at an evacuation pressure of 0.07 bar (p_H 5.52 bar,
 p_I 1 bar, v_F 1.17 m/s, L 2.39 m)."""
 
-Yanez2020_H2_PSA_8bar = Example('Yanez2020_H2_PSA_8bar', 'Yanez 2020 - H2 PSA, 8 bar, 75 s, P/F 0.09', 'Four-bed PSA on zeolite 5A that purifies hydrogen from ammonia purge gas (H2/N2/CH4/Ar 58/25/15/2) with one equalisation, product purge and product backfill: Yanez et al., Sep. Purif. Technol. 240 (2020) 116334, doi:10.1016/j.seppur.2019.116334; values from M. Yanez, PhD thesis, Universidad de Cantabria (2019).')
-"""Yanez 2020 - H2 PSA, 8 bar, 75 s, P/F 0.09
+Yanez2020_H2_PSA_8bar = Example('Yanez2020_H2_PSA_8bar', 'H2 purification PSA (Yanez, 2020)', 'Four-bed PSA on zeolite 5A that purifies hydrogen from ammonia purge gas (H2/N2/CH4/Ar 58/25/15/2) with one equalisation, product purge and product backfill: Yanez et al., Sep. Purif. Technol. 240 (2020) 116334, doi:10.1016/j.seppur.2019.116334; values from M. Yanez, PhD thesis, Universidad de Cantabria (2019).')
+"""H2 purification PSA (Yanez, 2020)
 
 Four-bed PSA on zeolite 5A that purifies hydrogen from ammonia purge gas (H2/N2/CH4/Ar
 58/25/15/2) with one equalisation, product purge and product backfill: Yanez et al.,

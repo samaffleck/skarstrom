@@ -3,7 +3,7 @@
   "format": "skarstrom-deck",
   "format_version": 7,
   "info": {
-    "title": "Nguyen 2024 - Case 2, dry (B0).",
+    "title": "CO2 capture 4-step VSA with LPP, case B0 (Nguyen, 2025)",
     "description": "Four-step LPP CO2/N2 VSA cycle on CALF-20, dry feed, case study 2 (B0) of Table 1 of https://doi.org/10.1007/s10450-025-00600-z, built from the Nguyen2023_Exp_VII deck at P_H = 0.96 bar and 22 C.",
     "author": "Sam Affleck"
   },

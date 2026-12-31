@@ -72,7 +72,7 @@ def build(case: str = "FourStepPSA") -> sk.Simulation:
     if case != "FourStepPSA":
         raise KeyError(f"no case {case!r}; the only case is 'FourStepPSA'")
     sim = sk.Simulation.new(
-        title="Ward 2024",
+        title="CO2 capture 4-step VSA (Ward, 2024)",
         description="Four-step VSA for CO2/N2 separation on Mg-MOF-74, based on Ward & Pini (2024).",
         author="Skarstrom examples",
     )

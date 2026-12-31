@@ -3,7 +3,7 @@
   "format": "skarstrom-deck",
   "format_version": 7,
   "info": {
-    "title": "Schell 2013 - H2 PSA, 20 bar, 40 s adsorption",
+    "title": "H2 purification PSA (Schell, 2013)",
     "description": "Two-bed PSA of CO2/H2 (50/50) on AP3-60 activated carbon with pressure equalisation: Schell, Casas, Marx & Mazzotti, Ind. Eng. Chem. Res. 52 (2013) 8311-8322, doi:10.1021/ie3026532.",
     "author": ""
   },

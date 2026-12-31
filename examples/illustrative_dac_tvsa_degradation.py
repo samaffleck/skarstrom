@@ -61,7 +61,7 @@ def build(case: str = "TVSA") -> sk.Simulation:
     if case not in DECKS:
         raise ValueError(f"unknown case {case!r}; choose from {sorted(DECKS)}")
     sim = sk.Simulation.new(
-        title="Illustrative DAC TVSA with oxidative degradation - Lewatit VP OC 1065",
+        title="DAC TVSA with sorbent degradation (illustrative)",
         description="ILLUSTRATIVE, not a validated reproduction. Temperature-vacuum swing cycle for direct air "
                     "capture on the library adsorbent Lewatit VP OC 1065 with its oxidative degradation mechanism "
                     "(Snackers et al. 2026: first order in O2 and in the CO2 activity). Dry air (21 % O2, 400 ppm "
