@@ -67,8 +67,9 @@ namespace adsim {
     EXPECT_GT(change(2.1 * kAbsTol, kAbsTol), kStateTolerance);
   }
 
-  // Slow tier: the two decks to CSS with weno_scaled. With weno they stop at
-  // cycles 12 and 17; before the fix they ran on past cycle 26 or stopped late.
+  // Slow tier: the two decks to CSS with weno_scaled (their own scheme, set
+  // here so that the test does not depend on it). They stop at cycles 12 and
+  // 17, as with weno; before the fix they ran on past cycle 26 or stopped late.
   TEST(CSSCondensedWaterDecks, WallFilmReachesCssWithWenoScaled) {
     ExpectReachesCss("Illustrative_Humid_DAC_TVSA_Wall_Film", 14);
   }
