@@ -522,8 +522,8 @@ TEST_P(Ferreira2015Vpsa, LabUnit) {
 // Run 31 sets the valve and pump coefficients; the others are predictions with
 // the same coefficients. They span the factors of the experimental design. The
 // README has the engine's results for all 34 runs. Run 25, O2 purity vs paper
-// model: the error is 0.0385 (Linux), and round-off alone moves it up to 0.0435
-// (README "Bounds"), so its bound is 0.05.
+// model: the converged error is 0.0404, and round-off alone moves the error up
+// to 0.044 (README "Bounds"), so its bound is 0.05.
 INSTANTIATE_TEST_SUITE_P(Ferreira2015Test, Ferreira2015Vpsa,
                          ::testing::Values(VpsaCase{31, 0.05, 0.85, 0.10, 0.75}, VpsaCase{3, 0.13, 0.88, 0.06, 0.85},
                                            VpsaCase{10, 0.15, 0.94, 0.17, 0.84}, VpsaCase{24, 0.07, 0.88, 0.06, 0.90},
