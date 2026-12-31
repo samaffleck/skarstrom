@@ -69,7 +69,7 @@ audit, its source is the main text, and the main text was not read here.
 | N₂: q_sb 2.687, q_sd 4.597 mol/kg; b₀ = d₀ = 7.466e-7 m³/mol; ΔU −17.91 kJ/mol | `adsorbent[1].isotherm[Nitrogen].*` | **SI Table S1** (checked) | equal energy scheme (EES): both sites share b₀ and ΔU |
 | Isotherm temperature law b = b₀ exp(−ΔU/RT) | extended DSL, concentration form | **SI Table S2** (checked) | |
 | Gas held in the bed voids only (ε_t = ε = 0.4) | `adsorbent[1].particle_void_fraction` = 0 | **SI Table S2** (mass balances: (RT/P)(1−ε)/ε ∂q/∂t) | **changed 2026-12** from 0.35 (ε_t = 0.61); see the model-form audit |
-| LDF k = 15 ε_p D_p / r_p² · c/q*, D_p = D_m/τ | `kinetics[C]` macropore LDF, τ = 3, ε_p = 0.35 | form: **SI Table S2** (checked); τ, ε_p, D_m: Table 1 | τ = 3 and ε_p = 0.35: existing values, not re-checked |
+| LDF k = 15 ε_p D_p / r_p² · c/q*, D_p = D_m/τ | `kinetics[C]` = `macropore_capacity`, τ = 3, ε_p = 0.35 | form: **SI Table S2** (checked); τ, ε_p, D_m: Table 1 | τ = 3 and ε_p = 0.35: existing values, not re-checked |
 | Particle diameter 1 mm (r_p = 0.5 mm) | `layer[1].particle_diameter` | Sect. 2 | existing value, not re-checked |
 | Adsorbent mass 36.0 g, particle density 570 kg/m³ | `adsorbent[1].solid_density` = 570; length | Table 1 | existing values, not re-checked. The same numbers are in SI Table A.1 of Nguyen et al. (2025) (same rig, `../nguyen_2024/`) |
 | Bed voidage 0.4 | `layer[1].bed_void_fraction` | Table 1 | existing value, not re-checked |
@@ -98,7 +98,7 @@ SI Table S2 against the deck, line by line.
 |---|---|---|---|
 | Isotherm | DSL; N₂ by the equal energy scheme (Table S1). Table S2 prints the single-component form | extended (competitive) DSL, `extended_dual_site_langmuir_c` | kept. The EES of Table S1 only has a meaning in the competitive form (for one component it is a single Langmuir site). The main text's statement on the competition (Sect. 2) is not re-checked |
 | Gas holdup | gas in the bed voids only: (RT/P)(1−ε)/ε ∂q/∂t | was ε_t = ε_b + (1−ε_b) ε_p = 0.61 | **changed**: `particle_void_fraction` = 0, macropore ε_p = 0.35 kept in the rate (docs/model-conventions.md "Total voidage") |
-| Rate | LDF, k = 15 ε_p D_p/r_p² · c/q*, D_p = D_m/τ | macropore LDF, same form | match (the D_m value is in Table 1: open item) |
+| Rate | LDF, k = 15 ε_p D_p/r_p² · c/q*, D_p = D_m/τ | `macropore_capacity`: K = ε_p + ρ_s q*/c | match, with ε_p added (the D_m value is in Table 1: open item). **Changed 2026-12-30**: the deck had the macropore term without c/q* (K = 1), and this row said that the forms matched |
 | Axial dispersion | constant D_L (Table 1) | Ruthven per component (0.7 D_m,i + v r_p) | **not matched**: the D_L value is in Table 1. Open item |
 | Axial heat conduction | K_z/ε ∂²T/∂z², constant | constant 0.4 W/(m K) | match (value: Table 1) |
 | Energy balance | [(1−ε)/ε (ρ_s C_ps + C_pa Σq)] ∂T/∂t … − (1−ε)/ε C_pa T Σ∂q/∂t + (1−ε)/ε Σ(−ΔH)∂q/∂t | isosteric heat, C_pa = C_pg (gas_phase mode) | match: with C_pa = C_pg the paper's form equals the engine's isosteric convention (docs/model-conventions.md "Heat of adsorption sign") |
@@ -359,6 +359,14 @@ and LPP-recovery residuals above are recorded, not hidden.
 
 Earlier changes, kept for their measurements. Statements in them about the
 LPP connection are superseded by "LPP over-recovery" above.
+
+### Capacity factor of the rate (2026-12-30)
+
+The macropore term of the deck had no capacity factor (K = 1), which is not the paper's
+form. It now has K = ε_p + ρ_s q*/c (SI Table S2 has q*/c; the engine adds the gas in the
+macropores). The rate is still much faster than the steps, so the results move little:
+purity by at most 0.03 pp, recovery by at most 0.08 pp and productivity by at most 0.14 %.
+No bound changed.
 
 ### Dispersion per component (2026-11-17)
 

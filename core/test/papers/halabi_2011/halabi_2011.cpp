@@ -321,7 +321,7 @@ Outcome RunCase(const Case& c) {
     // Ch. 8, Eq. 6: k = 15 eps_p D_p / (r_p^2 [eps_p + (1 - eps_p) rho_p R T dq*/dp]),
     // D_p = 1.1e-6 m2/s, eps_p = 0.4, tortuosity 1 (ch. 8, Table 12). The
     // engine's macropore term with the isotherm-slope capacity factor is
-    // 15 eps_p D / (tau r_p^2 K), K = rho_p R T dq*/dp; D = (1 - eps_p) D_p
+    // 15 eps_p D / (tau r_p^2 K), K = eps_p + rho_p R T dq*/dp; D = (1 - eps_p) D_p
     // makes it Eq. 6 within 1 % (K > 70 below 1 bar; README, "Uptake").
     const std::string kp = "adsorbent[K-HTC].kinetics[CarbonDioxide].";
     sim.SetParameterText(kp + "resistances.macropore", "1");

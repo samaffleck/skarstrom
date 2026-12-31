@@ -109,8 +109,8 @@ namespace adsim {
       dsl->params_[N2].q2 = 17.91e3; // J/mol
       AddIsotherm({ CO2, N2 }, ads_id, std::move(dsl));
 
-      AddLinearDrivingForceModel_Macropore(ads_id, CO2, 3, 0.35);
-      AddLinearDrivingForceModel_Macropore(ads_id, N2, 3, 0.35);
+      AddLinearDrivingForceModel_MacroporeCapacity(ads_id, CO2, 3, 0.35);
+      AddLinearDrivingForceModel_MacroporeCapacity(ads_id, N2, 3, 0.35);
 
       SetHOA(ads_id, CO2, 38.0e3);
       SetHOA(ads_id, N2, 15.0e3);

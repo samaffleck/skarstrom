@@ -144,8 +144,8 @@ K ResistanceModel() {
   k.resistances = {film, macro, molecular, knudsen, surface, micro, lumped};
   k.capacity_modes = {
       {"none", "none (K = 1)", ""},
-      {"slope", "isotherm slope", R"(K = \max\!\left(\rho_p\,\frac{\partial q_i^{*}}{\partial c_i},\,1\right))"},
-      {"secant", "isotherm secant", R"(K = \max\!\left(\frac{\rho_p\,q_i^{*}}{c_i},\,1\right))"},
+      {"slope", "isotherm slope", R"(K = \varepsilon_p + \rho_p\,\frac{\partial q_i^{*}}{\partial c_i})"},
+      {"secant", "isotherm secant", R"(K = \varepsilon_p + \frac{\rho_p\,q_i^{*}}{c_i})"},
       {"fixed", "fixed value", R"(K = K_{fix})"}};
   // The pore-flux closures of the molecular part of the pore diffusivity
   // (PoreFluxClosure order); the stagnant line is S_i, its floor in the text.

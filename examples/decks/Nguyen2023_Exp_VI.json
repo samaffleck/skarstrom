@@ -124,7 +124,8 @@
             "macropore_void_fraction": "0.35",
             "molecular_diffusion_coefficient": "0",
             "pore_flux_closure": "dilute",
-            "capacity_factor_mode": "none"
+            "capacity_factor_mode": "secant",
+            "concentration_floor": "0.001"
           }
         },
         "Nitrogen": {
@@ -144,7 +145,8 @@
             "macropore_void_fraction": "0.35",
             "molecular_diffusion_coefficient": "0",
             "pore_flux_closure": "dilute",
-            "capacity_factor_mode": "none"
+            "capacity_factor_mode": "secant",
+            "concentration_floor": "0.001"
           }
         }
       },
