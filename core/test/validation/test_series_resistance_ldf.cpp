@@ -13,10 +13,10 @@
 // Checked here:
 //   * the descriptor, the registry leaves and the deck round trip;
 //   * each term and their sum against the closed forms at a few states, with
-//     K from the isotherm slope (Henry and Langmuir), fixed, and the floor;
+//     K from the isotherm slope (Henry and Langmuir), and the floor;
 //   * the Arrhenius temperature dependence of the micropore term;
-//   * with K = 1 and no micropore term the coefficient is haynes bit for bit,
-//     per cell and over a whole run of a packed-bed example deck;
+//   * with K = 1 (no isotherm) and no micropore term the coefficient is the
+//     former haynes class bit for bit;
 //   * a short breakthrough with all three terms (qualitative, logged).
 
 #include "validation_helpers.h"
@@ -52,8 +52,7 @@ const double kGasR = constants::kIdealGasConstant;
 
 // A uniform state at (T, P, y) with the transport properties the coefficient reads.
 // The switches and mode of the version-1 rules from the current values (a
-// term on while its parameter is not zero; K from the isotherm slope unless
-// capacity_factor > 0), without replacing any value: the tests below switch
+// term on while its parameter is not zero; K from the isotherm slope), without replacing any value: the tests below switch
 // terms by zeroing their parameters, as the first version of the model did.
 void V1Switches(MassTransferCoefficientSeriesResistance& m) {
   m.resistances_.film = m.film_resistance_factor_.Get() > 0.0;
@@ -61,7 +60,7 @@ void V1Switches(MassTransferCoefficientSeriesResistance& m) {
   m.resistances_.knudsen = false;
   m.resistances_.micropore = m.crystal_radius_.Get() > 0.0 && m.micropore_diffusivity_.Get() > 0.0;
   m.resistances_.lumped = false;
-  m.capacity_mode_ = static_cast<int>(m.capacity_factor_.Get() > 0.0 ? CapacityFactorMode::FIXED : CapacityFactorMode::SLOPE);
+  m.capacity_mode_ = static_cast<int>(CapacityFactorMode::SLOPE);
 }
 
 struct CellState {
@@ -140,7 +139,7 @@ TEST(SeriesResistanceLdf, DescriptorAppendsTheKind) {
   EXPECT_EQ(k->label, MassTransferCoefficientTypeList[static_cast<size_t>(MassTransferCoefficientType::SERIES_RESISTANCE)]);
   for (const char* p : {"film_resistance_factor", "tortuosity", "macropore_void_fraction",
                         "molecular_diffusion_coefficient", "crystal_radius", "micropore_diffusivity",
-                        "micropore_activation_energy", "capacity_factor", "concentration_floor"})
+                        "micropore_activation_energy", "concentration_floor"})
     EXPECT_NE(k->Find(p), nullptr) << p;
   EXPECT_EQ(k->Find("crystal_radius")->unit, "m");
   EXPECT_EQ(k->Find("micropore_diffusivity")->unit, "m2/s");
@@ -166,11 +165,11 @@ TEST(SeriesResistanceLdf, RegistryLeavesAndRoundTrip) {
   EXPECT_EQ(sim.Parameters().Find(kp + "crystal_radius"), nullptr);
   for (const char* t : {"film", "macropore", "micropore"}) sim.SetParameterText(kp + "resistances." + t, "true");
   sim.SetParameterText(kp + "resistances.lumped", "false");
-  sim.SetParameterText(kp + "capacity_factor_mode", "fixed");
+  sim.SetParameterText(kp + "capacity_factor_mode", "secant");
   sim.SetParameterText(kp + "crystal_radius", "1.5 [um]");
   sim.SetParameterText(kp + "micropore_diffusivity", "2e-12 [m2/s]");
   sim.SetParameterText(kp + "micropore_activation_energy", "20 [kJ/mol]");
-  sim.SetParameter(kp + "capacity_factor", 250.0);
+  sim.SetParameter(kp + "concentration_floor", 2e-3);
   sim.SetParameter(kp + "film_resistance_factor", 0.5);
   EXPECT_DOUBLE_EQ(sim.GetParameter(kp + "crystal_radius"), 1.5e-6);
   EXPECT_DOUBLE_EQ(sim.GetParameter(kp + "micropore_activation_energy"), 2e4);
@@ -182,7 +181,7 @@ TEST(SeriesResistanceLdf, RegistryLeavesAndRoundTrip) {
   back.LoadJson(json);
   auto& m = back.Data().adsorbent_directory.Get(a).adsorption_source_.mass_transfer_models_.at(kCO2)->mtc_model_;
   ASSERT_EQ(m->GetModelType(), MassTransferCoefficientType::SERIES_RESISTANCE);
-  for (const char* p : {"crystal_radius", "micropore_diffusivity", "micropore_activation_energy", "capacity_factor",
+  for (const char* p : {"crystal_radius", "micropore_diffusivity", "micropore_activation_energy", "concentration_floor",
                         "film_resistance_factor", "tortuosity", "macropore_void_fraction"})
     EXPECT_EQ(back.GetParameter(kp + p), sim.GetParameter(kp + p)) << p;
 }
@@ -249,9 +248,6 @@ TEST(SeriesResistanceLdf, TermsAndSumMatchTheHandCalculation) {
         m.tortuosity_ = kTau;
         const double sum = Film(K) + Macro(K) + Micro(rc, Dc0, Ea, T);
         EXPECT_NEAR(s.Update(m) * sum, 1.0, tol);
-        // A fixed capacity factor replaces the slope: exact.
-        m.capacity_factor_ = 50.0;
-        EXPECT_NEAR(s.Update(m) * (Film(50.0) + Macro(50.0) + Micro(rc, Dc0, Ea, T)), 1.0, 1e-14);
       }
     }
   }
@@ -326,10 +322,11 @@ TEST(SeriesResistanceLdf, FilmAloneListsAndChecksTheVoidFractionOfK) {
   ASSERT_TRUE(m.SetResistance("film", true, err)) << err;
   ASSERT_TRUE(m.SetResistance("lumped", false, err)) << err;
   using V = std::vector<std::string>;
-  EXPECT_EQ(m.CapacityParameters(), V{});  // none
   m.macropore_void_fraction_ = 0.0;
-  m.SetCapacityMode(CapacityFactorMode::SECANT);
-  EXPECT_DOUBLE_EQ(m.macropore_void_fraction_.Get(), 0.35);  // out of range: the default
+  ASSERT_TRUE(m.SetResistance("lumped", true, err) && m.SetResistance("film", false, err) &&
+              m.SetResistance("film", true, err) && m.SetResistance("lumped", false, err))
+      << err;
+  EXPECT_DOUBLE_EQ(m.macropore_void_fraction_.Get(), 0.35);  // out of range: the default when film starts to use K
   EXPECT_EQ(m.CapacityParameters(), (V{"macropore_void_fraction", "concentration_floor"}));
   // Setting the mode it already has leaves a value set as text alone.
   m.macropore_void_fraction_ = 2.0;
@@ -365,10 +362,10 @@ TEST(SeriesResistanceLdf, MicroporeTermFollowsArrhenius) {
   m.micropore_activation_energy_ = 0.0;
   CellState a(280.0, 1e5, 0.1), b(373.15, 1e5, 0.1);
   EXPECT_EQ(a.Update(m), b.Update(m));
-  // r_c = 0 or D_c0 = 0 drops the term: back to film + macropore.
+  // r_c = 0 or D_c0 = 0 drops the term: back to film + macropore (K = 1: no
+  // isotherm).
   m.film_resistance_factor_ = 1.0;
   m.tortuosity_ = kTau;
-  m.capacity_factor_ = 1.0;
   m.crystal_radius_ = 0.0;
   EXPECT_NEAR(a.Update(m) * (Film(1.0) + Macro(1.0)), 1.0, 1e-14);
   m.crystal_radius_ = rc;
@@ -380,9 +377,7 @@ TEST(SeriesResistanceLdf, MicroporeTermFollowsArrhenius) {
 // Reduction to haynes, bit for bit
 // ---------------------------------------------------------------------------
 
-TEST(SeriesResistanceLdf, UnitCapacityAndNoMicroporeIsHaynesPerCell) {
-  HenryIsotherm iso(kCO2);
-  iso.params_[kCO2].k = 2.0e-9;
+TEST(SeriesResistanceLdf, FilmAndMacroporeWithoutAnIsothermIsHaynesPerCell) {
   for (bool structured : {false, true}) {
     for (double T : {280.0, 298.15, 350.0}) {
       CellState s(T, 1e5, 0.15);
@@ -396,102 +391,9 @@ TEST(SeriesResistanceLdf, UnitCapacityAndNoMicroporeIsHaynesPerCell) {
       h.macropore_void_fraction_ = 0.2;
       auto m = Series();
       m.macropore_void_fraction_ = 0.2;
-      m.capacity_factor_ = 1.0;
-      m.SetEquilibriumContext(&iso, kRho, nullptr);
       EXPECT_EQ(s.Update(m), s.Update(h)) << T << " structured " << structured;
     }
   }
-}
-
-namespace {
-
-// Ward 2022 (CO2/He breakthrough on activated carbon, haynes LDF for every
-// component) on 15 cells over a shortened feed step.
-Simulation ShortWard() {
-  // The Ward 2022 100 ccm deck as saved before it took the paper's model forms
-  // (2026-11-30), which still uses the Haynes coefficient.
-  Simulation sim = Simulation::FromFile(
-      (std::filesystem::current_path() / "test" / "fixtures" / "legacy" / "Ward2022_Q100ccm_haynes_ergun_yagi.json").string());
-  sim.SetParameter("cycle.number_of_cycles", 1);
-  sim.SetParameter("css.method", 0);
-  sim.SetParameter("step[1].time", std::min(sim.GetParameter("step[1].time"), 600.0));
-  for (auto& layer : sim.Data().bed.layers_.layers_) layer.domain_.n_cells = 15;
-  return sim;
-}
-
-// Every haynes coefficient switched to series_resistance (tortuosity and
-// macropore void fraction carry over), with the given capacity factor.
-int ConvertHaynes(Simulation& sim, double capacity_factor) {
-  UserData& d = sim.Data();
-  int converted = 0;
-  for (const auto& [id, ads] : d.adsorbent_directory.GetAll()) {
-    auto& models = d.adsorbent_directory.Get(id).adsorption_source_.mass_transfer_models_;
-    for (auto& [c, model] : models) {
-      if (!model || !model->mtc_model_ || CoefficientPreset(model->mtc_model_.get()) != MassTransferCoefficientType::HAYNES_1973)
-        continue;
-      std::string err;
-      EXPECT_TRUE(SetMassTransferKind(d, id, c, model->GetModelType(), MassTransferCoefficientType::SERIES_RESISTANCE, err))
-          << err;
-      auto* s = dynamic_cast<MassTransferCoefficientSeriesResistance*>(models.at(c)->mtc_model_.get());
-      EXPECT_NE(s, nullptr);
-      if (s) {  // the version-1 rule: K fixed when capacity_factor > 0, else the isotherm slope
-        s->capacity_factor_ = capacity_factor;
-        s->capacity_mode_ = static_cast<int>(capacity_factor > 0.0 ? CapacityFactorMode::FIXED : CapacityFactorMode::SLOPE);
-      }
-      ++converted;
-    }
-  }
-  sim.RefreshParameters();
-  return converted;
-}
-
-void ExpectSameLogs(const EquationLog& a, const EquationLog& b) {
-  const auto& la = a.GetSimulationLog();
-  const auto& lb = b.GetSimulationLog();
-  ASSERT_EQ(la.size(), lb.size());
-  for (const auto& [cycle, steps] : la) {
-    ASSERT_TRUE(lb.count(cycle));
-    for (const auto& [step, log] : steps) {
-      SCOPED_TRACE("cycle " + std::to_string(cycle) + " step " + std::to_string(step));
-      const Log& other = lb.at(cycle).at(step);
-      ASSERT_EQ(log.step_data.times, other.step_data.times);
-      ASSERT_EQ(log.variables.size(), other.variables.size());
-      for (const auto& [type, v] : log.variables) EXPECT_EQ(v.values, other.variables.at(type).values) << v.variable_name;
-      ASSERT_EQ(log.component_variables.size(), other.component_variables.size());
-      for (const auto& [comp, vars] : log.component_variables) {
-        ASSERT_EQ(vars.size(), other.component_variables.at(comp).size()) << comp;
-        for (const auto& [type, v] : vars)
-          EXPECT_EQ(v.values, other.component_variables.at(comp).at(type).values) << v.variable_name;
-      }
-    }
-  }
-}
-
-}  // namespace
-
-TEST(SeriesResistanceLdf, UnitCapacityAndNoMicroporeIsHaynesOverARun) {
-  Simulation haynes = ShortWard();
-  Simulation series = ShortWard();
-  ASSERT_GT(ConvertHaynes(series, 1.0), 0);
-  const RunResult a = haynes.Run();
-  const RunResult b = series.Run();
-  ASSERT_TRUE(a.Ok()) << a.message;
-  ASSERT_TRUE(b.Ok()) << b.message;
-  EXPECT_EQ(a.stats.num_steps, b.stats.num_steps);
-  EXPECT_EQ(a.stats.num_res_evals, b.stats.num_res_evals);
-  EXPECT_EQ(a.stats.num_nonlin_iters, b.stats.num_nonlin_iters);
-  const auto ka = haynes.KPIs();
-  const auto kb = series.KPIs();
-  ASSERT_EQ(ka.size(), kb.size());
-  for (size_t i = 0; i < ka.size(); ++i) {
-    EXPECT_EQ(ka[i].purity, kb[i].purity);
-    EXPECT_EQ(ka[i].recovery, kb[i].recovery);
-    EXPECT_EQ(ka[i].productivity_mass, kb[i].productivity_mass);
-    EXPECT_EQ(ka[i].energy_consumption, kb[i].energy_consumption);
-    EXPECT_EQ(ka[i].mass_balance_error, kb[i].mass_balance_error);
-  }
-  ExpectSameLogs(haynes.Log(), series.Log());
-  EXPECT_EQ(haynes.FinalState().y, series.FinalState().y);
 }
 
 // ---------------------------------------------------------------------------

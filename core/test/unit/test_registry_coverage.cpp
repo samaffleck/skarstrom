@@ -202,6 +202,7 @@ const std::vector<Exception>& Exceptions() {
       // Legacy.
       {R"(.*/(Boundary_Pressure|Setpoint)/ptr_wrapper/data/Proportional_Gain$)", "unused field kept for the archive layout of the exponential profile"},
       {R"(^/simulation/Bed/Layers/Layers\[\]/Layer_Equations/Thermal_Equilibrium_Mode$)", "moved to the bed (bed.thermal_equilibrium_mode); discarded on load"},
+      {R"(.*/(Slow_)?Mass_Transfer_Coefficient_Model/ptr_wrapper/data/Capacity_Factor$)", "value of the former capacity-factor mode fixed, kept as 0 for the archive layout"},
       // Run results and caches.
       {R"(.*/Cycle_Endpoint_Summary/.*)", "result of the last run (buffer tank source data)"},
   };
@@ -219,19 +220,17 @@ bool Excepted(const std::string& path) {
 std::set<std::string> Uncovered(UserData& d) {
   const std::string deck = Save(d);
   // A value is covered when a pass changes it. The first pass marks the deck
-  // as it is. The parameters of a switched-off mass-transfer resistance and
-  // of another capacity-factor mode are listed once their switch or mode is
-  // on, so two more passes start from every resistance switched on (through
-  // the cascades), with the slope and the fixed mode, and with every pump
-  // stream's pressure setpoint on. Each pass compares a
-  // reloaded copy with itself (the deck's maps are unordered).
+  // as it is. The parameters of a switched-off mass-transfer resistance are
+  // listed once their switch is on, so a second pass starts from every
+  // resistance switched on (through the cascades) and with every pump stream's
+  // pressure setpoint on. Each pass compares a reloaded copy with itself (the
+  // deck's maps are unordered).
   std::set<std::string> unchanged;
-  for (int pass = 0; pass < 3; ++pass) {
+  for (int pass = 0; pass < 2; ++pass) {
     UserData copy;
     LoadDeckFlexible(copy, deck);
     const std::string before = Save(copy);
     if (pass > 0) {
-      const CapacityFactorMode mode = pass == 1 ? CapacityFactorMode::SLOPE : CapacityFactorMode::FIXED;
       for (auto& [id, ads] : copy.adsorbent_directory.GetAll())
         for (auto& [c, m] : ads.adsorption_source_.mass_transfer_models_)
           for (MassTransferSite site : {MassTransferSite::Fast, MassTransferSite::Slow}) {
@@ -239,7 +238,6 @@ std::set<std::string> Uncovered(UserData& d) {
             std::string err;
             for (const char* t : {"film", "macropore", "molecular", "knudsen", "surface", "micropore", "lumped"})
               SetMassTransferResistance(copy, id, c, site, t, true, err);
-            SetCapacityFactorMode(copy, id, c, site, mode, err);
           }
       // A pump stream's setpoint and band are listed once the setpoint is on.
       for (auto& step : copy.cycle.step_list_)

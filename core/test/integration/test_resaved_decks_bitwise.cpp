@@ -26,6 +26,7 @@
 
 #include "adsim/equations/mass_transfer_model.h"
 #include "adsim/simulation.h"
+#include "../fixtures/former_kind.h"
 
 namespace adsim {
 namespace {
@@ -41,7 +42,7 @@ std::unique_ptr<IMassTransferCoefficientModel> ToLegacy(IMassTransferCoefficient
   auto* g = dynamic_cast<Generic*>(m);
   EXPECT_NE(g, nullptr);
   if (!g) return nullptr;
-  switch (g->PresetType()) {
+  switch (test::FormerKind(*g)) {
     case T::CONSTANT: {
       auto c = std::make_unique<MassTransferCoefficientConstant>();
       c->constant_mtc_ = g->k_;
@@ -53,27 +54,11 @@ std::unique_ptr<IMassTransferCoefficientModel> ToLegacy(IMassTransferCoefficient
       c->activation_energy_ = g->activation_energy_;
       return c;
     }
-    case T::MACROPORE: {
-      auto c = std::make_unique<MassTransferCoefficientMacropore>();
-      c->tortuosity_ = g->tortuosity_;
-      c->macropore_void_fraction_ = g->macropore_void_fraction_;
-      c->molecular_diffusion_coefficient_ = g->molecular_diffusion_coefficient_;
-      return c;
-    }
-    case T::MACROPORE_KNUDSEN: {
-      auto c = std::make_unique<MassTransferCoefficientMacroporeKnudsen>();
-      c->pore_radius_ = g->pore_radius_;
-      c->tortuosity_ = g->tortuosity_;
-      c->macropore_void_fraction_ = g->macropore_void_fraction_;
-      c->molecular_diffusion_coefficient_ = g->molecular_diffusion_coefficient_;
-      return c;
-    }
-    case T::HAYNES_1973: {
-      auto c = std::make_unique<MassTransferCoefficient_Haynes>();
-      c->tortuosity_ = g->tortuosity_;
-      c->macropore_void_fraction_ = g->macropore_void_fraction_;
-      return c;
-    }
+    case T::MACROPORE:
+    case T::MACROPORE_KNUDSEN:
+    case T::HAYNES_1973:
+      ADD_FAILURE() << "FormerKind gives no class without a capacity factor";
+      return nullptr;
     case T::MACROPORE_CAPACITY: {
       auto c = std::make_unique<MassTransferCoefficientMacroporeCapacity>();
       c->tortuosity_ = g->tortuosity_;
@@ -86,8 +71,7 @@ std::unique_ptr<IMassTransferCoefficientModel> ToLegacy(IMassTransferCoefficient
       // Only a switch set the version-1 zeros can express.
       const auto r = g->Resistances();
       if (r.knudsen || r.lumped) return nullptr;  // no old class expresses it: keep the generic model
-      EXPECT_EQ(g->CapacityMode(),
-                g->capacity_factor_.Get() > 0.0 ? CapacityFactorMode::FIXED : CapacityFactorMode::SLOPE);
+      EXPECT_EQ(g->CapacityMode(), CapacityFactorMode::SLOPE);
       auto c = std::make_unique<LegacySeriesResistanceV1>();
       c->film_resistance_factor_ = r.film ? g->film_resistance_factor_ : ExpressionParam(0.0);
       c->tortuosity_ = r.macropore ? g->tortuosity_ : ExpressionParam(0.0);
@@ -96,7 +80,6 @@ std::unique_ptr<IMassTransferCoefficientModel> ToLegacy(IMassTransferCoefficient
       c->crystal_radius_ = r.micropore ? g->crystal_radius_ : ExpressionParam(0.0);
       c->micropore_diffusivity_ = g->micropore_diffusivity_;
       c->micropore_activation_energy_ = g->micropore_activation_energy_;
-      c->capacity_factor_ = g->capacity_factor_;
       c->concentration_floor_ = g->concentration_floor_;
       return c;
     }

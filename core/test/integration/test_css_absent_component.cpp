@@ -21,7 +21,7 @@
 // cycle 313, and its balance error differed from the dry deck's on 156 cycles
 // (from cycle 19; 1.0 or up to 1e5 where the dry deck had 0.08 down to 1e-3).
 //
-// With the capacity factor in the rate (the deck since 0.29) both decks reach
+// With the capacity factor in the rate (the deck since 0.30) both decks reach
 // CSS at cycle 197. Water's inflow is then noise of the solver, up to 4.0e-11
 // of the moles fed in the cycle (6.5e-12 with the slope form), so a limit of
 // 1e-12 tested Water on 16 of the 197 cycles. The limit is 1e-9.

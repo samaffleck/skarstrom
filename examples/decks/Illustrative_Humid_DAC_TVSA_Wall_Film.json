@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v5.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v6.json",
   "format": "skarstrom-deck",
-  "format_version": 5,
+  "format_version": 6,
   "info": {
     "title": "Humid DAC TVSA with wall condensation (illustrative)",
     "description": "ILLUSTRATIVE, not a validated reproduction. The Illustrative_Humid_DAC_TVSA cycle (humid air adsorption on APDES-NFC, evacuation, heating with a 95 C medium, closed cooling with 20 C water, feed pressurisation) with water condensing on the inner wall as a static liquid film: the film takes the vapour that passes its saturation pressure at the cold wall in the cooling step, releases its latent heat into the wall, and evaporates again as the wall warms.",

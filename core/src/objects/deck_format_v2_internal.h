@@ -163,4 +163,8 @@ namespace adsim::deck_v2 {
   // belongs here.
   void FinishLoad(UserData& data, DeckLoadReport& report);
 
+  // The load warning for the rate coefficients (named "<adsorbent>
+  // <component>") whose K of 1, or fixed K, became the slope form.
+  std::string CapacityReplacedWarning(const std::vector<std::string>& coefficients);
+
 }  // namespace adsim::deck_v2
