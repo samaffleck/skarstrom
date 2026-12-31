@@ -64,7 +64,7 @@ The runtimes are wall-clock times of a full run of the script on one core of a s
 
 - [O₂ PSA (Arora 2021)](arora-2021-o2-psa.md): a four-step Skarstrom cycle for medical oxygen on LiLSX, and how to read purity and recovery when product is recycled.
 - [Case study: CO₂ VSA base decks](case-study-vsa.md): the Perez 2019 cycles run by a blower, valves and a vacuum pump on an n-bed schedule, with each plant constraint as a parameter.
-- [CO₂ VPSA with LPP (Perez 2019)](perez-2019-vpsa.md): a five-step vacuum swing cycle on zeolite 13X with light-product pressurisation, run to CSS and compared with experiment.
+- [CO₂ VPSA with LPP (Perez 2019)](perez-2019-vpsa.md): a four-step vacuum swing cycle on zeolite 13X with light-product pressurisation, run to CSS and compared with experiment.
 - [TSA regeneration](tsa-regeneration.md): an illustrative temperature swing cycle heated and cooled by a heating medium (a jacket and an internal heat exchanger).
 
 ## Bundled example decks

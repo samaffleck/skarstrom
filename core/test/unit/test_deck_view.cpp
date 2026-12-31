@@ -822,16 +822,45 @@ TEST(Manifests, ExampleDeckManifestListsEveryDeck) {
   EXPECT_EQ(doc.Size(), ExampleDecks().size());
   for (const auto& d : doc.GetArray()) {
     EXPECT_FALSE(std::string(d["family"].GetString()).empty());
+    EXPECT_FALSE(std::string(d["application"].GetString()).empty());
     EXPECT_FALSE(std::string(d["title"].GetString()).empty());
     EXPECT_FALSE(std::string(d["summary"].GetString()).empty()) << d["file"].GetString();
     EXPECT_TRUE(d["hidden"].IsBool());
+    EXPECT_TRUE(d["variant_of"].IsString());
     // The title and description come from the deck, in each file version.
     const std::string file = d["file"].GetString();
     if (file == "Schell2013_20bar_40s.json") {  // version 4
-      EXPECT_EQ(std::string(d["title"].GetString()), "Schell 2013 - H2 PSA, 20 bar, 40 s adsorption");
+      EXPECT_EQ(std::string(d["title"].GetString()), "H2 purification PSA (Schell, 2013)");
       EXPECT_NE(std::string(d["description"].GetString()).find("AP3-60"), std::string::npos);
     }
   }
+}
+
+// A front end lists the main deck in place of its variants, so a variant must
+// name a listed deck of its own application.
+TEST(Manifests, ExampleDeckVariantsNameAListedMainDeck) {
+  namespace fs = std::filesystem;
+  const fs::path dir = fs::temp_directory_path() / "adsim_example_variants";
+  fs::remove_all(dir);
+  fs::create_directories(dir / "decks");
+  for (const char* name : {"Main", "Other"}) std::ofstream(dir / "decks" / (std::string(name) + ".json")) << "{}";
+  const auto manifest = [&](const std::string& main_extra, const std::string& other_application,
+                            const std::string& variant_of) {
+    std::ofstream(dir / "m.json") << R"({"decks": [{"file": "Other.json", "family": "F", "application": ")"
+                                  << other_application << R"(", "variant_of": ")" << variant_of
+                                  << R"("}, {"file": "Main.json", "family": "F", "application": "A")" << main_extra
+                                  << "}]}";
+    return ExampleDeckManifest((dir / "m.json").string(), (dir / "decks").string());
+  };
+  rapidjson::Document doc;
+  Parse(doc, manifest("", "A", "Main"));
+  EXPECT_STREQ(doc[0]["variant_of"].GetString(), "Main");
+  EXPECT_STREQ(doc[1]["variant_of"].GetString(), "");
+  EXPECT_THROW(manifest("", "B", "Main"), std::runtime_error);     // another application
+  EXPECT_THROW(manifest("", "A", "Missing"), std::runtime_error);  // no such deck
+  EXPECT_THROW(manifest("", "A", "Other"), std::runtime_error);    // itself
+  EXPECT_THROW(manifest(R"(, "hidden": true)", "A", "Main"), std::runtime_error);
+  fs::remove_all(dir);
 }
 
 TEST(Manifests, ComponentsHaveFormulaAndMolarMass) {

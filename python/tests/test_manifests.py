@@ -1,5 +1,6 @@
 """The deck view, its schema and the display manifests (adsim/objects/deck_view.h, manifests.h)."""
 
+import json
 import math
 import os
 
@@ -126,8 +127,31 @@ def test_example_manifest_covers_the_bundled_decks():
     assert {r["name"] for r in rows} == {e.name for e in sk.examples.ALL}
     perez = next(r for r in rows if r["name"] == "Perez2019_A")
     assert perez["family"] == "Perez (2019)" and perez["family_key"] == "Perez2019"
+    assert perez["application"] == "CO2 capture"
+    assert perez["title"] == "CO2 capture 4-step VSA (Perez, 2019)"
     assert perez["summary"] and perez["hidden"] is False
     assert next(r for r in rows if r["name"] == "Illustrative_TSA_13X")["hidden"] is True
+
+
+def test_example_variants_repeat_the_process_of_their_main_deck():
+    rows = {r["name"]: r for r in sk.example_manifest()}
+    variants = {n: r["variant_of"] for n, r in rows.items() if r["variant_of"]}
+    assert variants["Ward2022_Q50ccm"] == "Ward2022_Q100ccm"
+    assert rows["Ward2022_Q100ccm"]["variant_of"] == ""
+
+    def process(name):
+        with open(sk.examples.get(name).path, encoding="utf-8") as f:
+            deck = json.load(f)
+        solids = [(a["name"], a["isotherm"]) for a in deck["adsorbents"]]
+        steps = [s["name"] for s in deck["cycle"]["steps"]]
+        # From the source lines: the fluid also lists components that the run does not feed.
+        feed = {c for line in deck["cycle"]["lines"] for c, y in line.get("y", {}).items() if y}
+        return solids, steps, feed, deck["bed"]["shape"], len(deck["cycle"].get("connections", []))
+
+    for name, main in variants.items():
+        a, b = process(name), process(main)
+        # A subset: the pure CO2 run (Nguyen2022_Fig4_100pct) feeds no helium.
+        assert a[:2] == b[:2] and a[3:] == b[3:] and a[2] <= b[2], f"{name} vs {main}"
 
 
 def test_kpi_manifest_covers_every_emitted_kpi_field():
@@ -177,7 +201,20 @@ def test_every_example_file_in_the_manifest_exists():
         assert r["file"] == r["name"] + ".json"
         assert sk.examples.get(r["name"]).path.endswith(r["file"])
         assert os.path.isfile(sk.examples.get(r["name"]).path), r["file"]
-        assert r["title"] and r["family"] and r["family_key"], r["name"]
+        assert r["title"] and r["family"] and r["family_key"] and r["application"], r["name"]
+
+
+def test_example_titles_name_the_process_and_the_source():
+    # "<process>, <adsorbent>, <case> (<author>, <year>)": menus show the titles.
+    rows = sk.example_manifest()
+    assert len({r["title"] for r in rows}) == len(rows)
+    for r in rows:
+        source = r["title"].rpartition(" (")[2]
+        if r["family_key"] == "Illustrative":
+            assert source == "illustrative)", r["name"]
+        elif r["family"] != "Other":  # a template without a source
+            author, year = r["family"][:-1].split(" (")
+            assert source == f"{author.replace('á', 'a').replace('ñ', 'n')}, {year})", r["name"]
 
 
 def test_component_aliases_come_from_the_component_manifest():

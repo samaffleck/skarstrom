@@ -78,7 +78,8 @@ def build(case: str) -> sk.Simulation:
     T = exp["temperature"] * u.K
     P = exp["pressure"] * u.bar
     feed_name = "ternary H2/CO2/CH4 75:20:5" if ternary else "binary CO2/CH4 50:50"
-    sim = sk.Simulation.new(title=f"Streb 2021 - Experiment {case}",
+    sim = sk.Simulation.new(title=f"{'H2/CO2/CH4' if ternary else 'CO2/CH4'} breakthrough"
+                                  f"{'' if case in ('A3', 'B2') else f', exp. {case}'} (Streb, 2021)",
                             description=f"Breakthrough on zeolite 13X (Streb & Mazzotti 2021, experiment {case}, {feed_name}) "
                                         "into a column full of helium.",
                             author="Skarstrom examples")

@@ -882,7 +882,7 @@ namespace adsim {
 
   TEST_F(Perez2019Test, ConfigD1) {
     data.info.title = "Perez 2019 - Configuration D1";
-    data.info.description = "Five-step pressure swing adsorption cycle for CO2/N2 separation based on Perez et al. 2019, configuration D1. "
+    data.info.description = "Four-step vacuum swing adsorption cycle with light-product pressurisation (LPP) for CO2/N2 separation based on Perez et al. 2019, configuration D1. "
                             "This cycle features feed splitting with two separate feed steps, allowing for product stream recycling. "
                             "The cycle uses 13X zeolite adsorbent and includes inter-step connections where the low-pressure product stream "
                             "from the first feed step is recycled and used for bed pressurisation, improving process efficiency. "
