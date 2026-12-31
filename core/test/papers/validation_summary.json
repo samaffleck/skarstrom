@@ -1980,6 +1980,438 @@
       ]
     },
     {
+      "paper": "ganesan_2026",
+      "case": "BothTopToBottom",
+      "metrics": [
+        {
+          "quantity": "CH4 purity vs experiment",
+          "simulated": 90.77459034,
+          "reference": 95.3,
+          "error": 4.525409664,
+          "metric": "abs_error",
+          "tolerance": 4.7,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2",
+          "note": ""
+        },
+        {
+          "quantity": "CH4 purity vs paper model",
+          "simulated": 90.77459034,
+          "reference": 95.22,
+          "error": 4.445409664,
+          "metric": "abs_error",
+          "tolerance": 4.6,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2",
+          "note": "the paper's simulation at 298 K"
+        },
+        {
+          "quantity": "CO2 in the tail gas vs experiment",
+          "simulated": 94.04214387,
+          "reference": 87.75,
+          "error": 6.292143872,
+          "metric": "abs_error",
+          "tolerance": 6.5,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 3",
+          "note": ""
+        },
+        {
+          "quantity": "CH4 recovery vs experiment",
+          "simulated": 96.40391994,
+          "reference": 91.32,
+          "error": 5.083919939,
+          "metric": "abs_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 3",
+          "note": "not independent of the compositions; the measured value follows from the compositions, so it is not an independent measurement"
+        }
+      ]
+    },
+    {
+      "paper": "ganesan_2026",
+      "case": "BothTopToBottom_LinePressureDrop",
+      "metrics": [
+        {
+          "quantity": "CO2 in the tail gas vs experiment",
+          "simulated": 93.75302351,
+          "reference": 87.75,
+          "error": 6.003023505,
+          "metric": "abs_error",
+          "tolerance": 6.2,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 3",
+          "note": ""
+        },
+        {
+          "quantity": "CO2 in the tail gas vs paper model with the pressure drop",
+          "simulated": 93.75302351,
+          "reference": 88.13,
+          "error": 5.623023505,
+          "metric": "abs_error",
+          "tolerance": 5.8,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "SI, Table S.I. 11",
+          "note": "the paper's simulation with 0.05 bar in the top-to-bottom line"
+        }
+      ]
+    },
+    {
+      "paper": "ganesan_2026",
+      "case": "DirectionEffect",
+      "metrics": [
+        {
+          "quantity": "change of the CH4 purity, E2 top to bottom, vs experiment",
+          "simulated": -0.6964146729,
+          "reference": -0.64,
+          "error": 0.05641467293,
+          "metric": "abs_error",
+          "tolerance": 0.4,
+          "pass": true,
+          "units": "pp",
+          "error_units": "pp",
+          "source": "Table 2",
+          "note": "derived: 95.69 - 96.33"
+        },
+        {
+          "quantity": "change of the CH4 purity, E1 and E2 top to bottom, vs experiment",
+          "simulated": -0.8912589924,
+          "reference": -1.03,
+          "error": 0.1387410076,
+          "metric": "abs_error",
+          "tolerance": 0.4,
+          "pass": true,
+          "units": "pp",
+          "error_units": "pp",
+          "source": "Table 2",
+          "note": "derived: 95.30 - 96.33"
+        },
+        {
+          "quantity": "change of the CH4 purity, E2 top to bottom, vs paper model",
+          "simulated": -0.6964146729,
+          "reference": -0.88,
+          "error": 0.1835853271,
+          "metric": "abs_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "pp",
+          "error_units": "pp",
+          "source": "Table 2",
+          "note": "derived: 95.60 - 96.48"
+        },
+        {
+          "quantity": "change of the CH4 purity, E1 and E2 top to bottom, vs paper model",
+          "simulated": -0.8912589924,
+          "reference": -1.26,
+          "error": 0.3687410076,
+          "metric": "abs_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "pp",
+          "error_units": "pp",
+          "source": "Table 2",
+          "note": "derived: 95.22 - 96.48"
+        }
+      ]
+    },
+    {
+      "paper": "ganesan_2026",
+      "case": "E2TopToBottom",
+      "metrics": [
+        {
+          "quantity": "CH4 purity vs experiment",
+          "simulated": 90.96943466,
+          "reference": 95.69,
+          "error": 4.720565344,
+          "metric": "abs_error",
+          "tolerance": 4.9,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2",
+          "note": ""
+        },
+        {
+          "quantity": "CH4 purity vs paper model",
+          "simulated": 90.96943466,
+          "reference": 95.6,
+          "error": 4.630565344,
+          "metric": "abs_error",
+          "tolerance": 4.8,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2",
+          "note": "the paper's simulation at 298 K"
+        },
+        {
+          "quantity": "CO2 in the tail gas vs experiment",
+          "simulated": 94.08058461,
+          "reference": 89.8,
+          "error": 4.280584613,
+          "metric": "abs_error",
+          "tolerance": 4.4,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 3",
+          "note": ""
+        },
+        {
+          "quantity": "CH4 recovery vs experiment",
+          "simulated": 96.41066705,
+          "reference": 92.9,
+          "error": 3.510667053,
+          "metric": "abs_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 3",
+          "note": "not independent of the compositions; the measured value follows from the compositions, so it is not an independent measurement"
+        }
+      ]
+    },
+    {
+      "paper": "ganesan_2026",
+      "case": "E2TopToBottom_LinePressureDrop",
+      "metrics": [
+        {
+          "quantity": "CO2 in the tail gas vs experiment",
+          "simulated": 93.92517861,
+          "reference": 89.8,
+          "error": 4.125178614,
+          "metric": "abs_error",
+          "tolerance": 4.3,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 3",
+          "note": ""
+        },
+        {
+          "quantity": "CO2 in the tail gas vs paper model with the pressure drop",
+          "simulated": 93.92517861,
+          "reference": 90.08,
+          "error": 3.845178614,
+          "metric": "abs_error",
+          "tolerance": 4,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "SI, Table S.I. 11",
+          "note": "the paper's simulation with 0.05 bar in the top-to-bottom line"
+        }
+      ]
+    },
+    {
+      "paper": "ganesan_2026",
+      "case": "IsothermFit",
+      "metrics": [
+        {
+          "quantity": "CH4 loading, dual-site fit vs multi-site Langmuir",
+          "simulated": 0.1059439672,
+          "reference": 0,
+          "error": 0.1059439672,
+          "metric": "rel_error",
+          "tolerance": 0.11,
+          "pass": true,
+          "units": "-",
+          "error_units": "-",
+          "source": "SI, Table S.I. 4",
+          "note": "RMS of the relative error over 290-306 K, 0.05-3 bar, all compositions"
+        },
+        {
+          "quantity": "CO2 loading, dual-site fit vs multi-site Langmuir",
+          "simulated": 0.01690748615,
+          "reference": 0,
+          "error": 0.01690748615,
+          "metric": "rel_error",
+          "tolerance": 0.018,
+          "pass": true,
+          "units": "-",
+          "error_units": "-",
+          "source": "SI, Table S.I. 4",
+          "note": "RMS of the relative error over 290-306 K, 0.05-3 bar, all compositions"
+        }
+      ]
+    },
+    {
+      "paper": "ganesan_2026",
+      "case": "TopToTop",
+      "metrics": [
+        {
+          "quantity": "CH4 purity vs experiment",
+          "simulated": 91.66584933,
+          "reference": 96.33,
+          "error": 4.664150671,
+          "metric": "abs_error",
+          "tolerance": 4.8,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2",
+          "note": ""
+        },
+        {
+          "quantity": "CH4 purity vs paper model",
+          "simulated": 91.66584933,
+          "reference": 96.48,
+          "error": 4.814150671,
+          "metric": "abs_error",
+          "tolerance": 5,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 2",
+          "note": "the paper's simulation at 298 K"
+        },
+        {
+          "quantity": "CO2 in the tail gas vs experiment",
+          "simulated": 94.21101273,
+          "reference": 90.11,
+          "error": 4.101012732,
+          "metric": "abs_error",
+          "tolerance": 4.3,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 3",
+          "note": ""
+        },
+        {
+          "quantity": "CH4 recovery vs experiment",
+          "simulated": 96.44158903,
+          "reference": 93.07,
+          "error": 3.371589031,
+          "metric": "abs_error",
+          "tolerance": null,
+          "pass": true,
+          "units": "%",
+          "error_units": "%",
+          "source": "Table 3",
+          "note": "follows from the feed, product and tail-gas compositions to 0.01 points: not an independent measurement; the measured value follows from the compositions, so it is not an independent measurement"
+        },
+        {
+          "quantity": "pressure after D1 vs experiment",
+          "simulated": 1.914896095,
+          "reference": 1.77,
+          "error": 0.1448960948,
+          "metric": "abs_error",
+          "tolerance": 0.15,
+          "pass": true,
+          "units": "bar",
+          "error_units": "bar",
+          "source": "Fig. 2a (digitised)",
+          "note": "colour segmentation of the 300 dpi figure; axes calibrated on the grid lines (0 and 3.5 bar, 0 and 560 s); read uncertainty 0.02 bar"
+        },
+        {
+          "quantity": "pressure after D2 vs experiment",
+          "simulated": 1.017997153,
+          "reference": 1.21,
+          "error": 0.1920028471,
+          "metric": "abs_error",
+          "tolerance": 0.2,
+          "pass": true,
+          "units": "bar",
+          "error_units": "bar",
+          "source": "Fig. 2a (digitised)",
+          "note": "colour segmentation of the 300 dpi figure; axes calibrated on the grid lines (0 and 3.5 bar, 0 and 560 s); read uncertainty 0.02 bar"
+        },
+        {
+          "quantity": "pressure after D1 vs paper model",
+          "simulated": 1.914896095,
+          "reference": 1.83,
+          "error": 0.08489609483,
+          "metric": "abs_error",
+          "tolerance": 0.09,
+          "pass": true,
+          "units": "bar",
+          "error_units": "bar",
+          "source": "Fig. 2a (digitised)",
+          "note": "the paper's simulation; colour segmentation of the 300 dpi figure; axes calibrated on the grid lines; read uncertainty 0.02 bar"
+        },
+        {
+          "quantity": "pressure after D2 vs paper model",
+          "simulated": 1.017997153,
+          "reference": 1.16,
+          "error": 0.1420028471,
+          "metric": "abs_error",
+          "tolerance": 0.15,
+          "pass": true,
+          "units": "bar",
+          "error_units": "bar",
+          "source": "Fig. 2a (digitised)",
+          "note": "the paper's simulation; colour segmentation of the 300 dpi figure; axes calibrated on the grid lines; read uncertainty 0.02 bar"
+        },
+        {
+          "quantity": "bed pressure over one cycle vs experiment",
+          "simulated": 0.1689311315,
+          "reference": 0,
+          "error": 0.1689311315,
+          "metric": "rmse",
+          "tolerance": 0.18,
+          "pass": true,
+          "units": "bar",
+          "error_units": "bar",
+          "source": "Fig. 2a (digitised)",
+          "note": "RMSE over 129 digitised points"
+        },
+        {
+          "quantity": "bed temperature at x/L = 0.15 vs experiment",
+          "simulated": 3.890390455,
+          "reference": 0,
+          "error": 3.890390455,
+          "metric": "rmse",
+          "tolerance": 4.1,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 2b (digitised)",
+          "note": "RMSE over 74 digitised points"
+        },
+        {
+          "quantity": "bed temperature at x/L = 0.40 vs experiment",
+          "simulated": 3.183837364,
+          "reference": 0,
+          "error": 3.183837364,
+          "metric": "rmse",
+          "tolerance": 3.4,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 2b (digitised)",
+          "note": "RMSE over 60 digitised points"
+        },
+        {
+          "quantity": "bed temperature at x/L = 0.625 vs experiment",
+          "simulated": 1.268110173,
+          "reference": 0,
+          "error": 1.268110173,
+          "metric": "rmse",
+          "tolerance": 1.4,
+          "pass": true,
+          "units": "K",
+          "error_units": "K",
+          "source": "Fig. 2b (digitised)",
+          "note": "RMSE over 107 digitised points"
+        }
+      ]
+    },
+    {
       "paper": "haghpanah_2013",
       "case": "Fig5Benchmark",
       "metrics": [

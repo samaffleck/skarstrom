@@ -413,6 +413,7 @@ These papers are compared on the [Validation](validation.md) page, but their val
 - [Schell et al. (2013)](validation.md#schell-2013): H2 PSA: CO2/H2 (50/50) on AP3-60 activated carbon in two 1.2 m columns at 10, 20 and 30 bar, with pressure equalisation, co-current feed pressurisation and a counter-current feed purge
 - [Yáñez et al. (2020)](validation.md#yanez-2020): H2 purification PSA: simulated ammonia purge gas (H2/N2/CH4/Ar 58/25/15/2) on zeolite 5A in four 0.345 m columns at 7 to 9 bar, with product purge, one pressure equalisation and product backfill; breakthrough of the same gases in He on the same zeolite
 - [Ferreira et al. (2015)](validation.md#ferreira-2015): Air separation VPSA: 99 % O2 from dry air (N2/O2/Ar 78/21/1) on AgLiLSX in two 0.404 m columns between 0.3 and 1.4 to 1.6 bar, with vacuum purge, pressure equalisation and product backfill; breakthrough of N2, O2, Ar and air on the same adsorbent
+- [Ganesan & Grande (2026)](validation.md#ganesan-2026): Biogas upgrading PSA: CH4/CO2 60/40 on the carbon molecular sieve KP-407 (a kinetic separation) in four 0.257 m columns between 3 and 0.16 bar, a 7-step cycle with two pressure equalisations, each top to top or top to bottom
 
 ## Regenerating this page
 

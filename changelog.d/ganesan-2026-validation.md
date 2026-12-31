@@ -1,0 +1,2 @@
+### Added — validation against a measured four-bed biogas PSA (Ganesan & Grande 2026)
+- CH₄/CO₂ 60/40 on the carbon molecular sieve KP-407, a kinetic separation, in which only the direction of the two pressure equalisations changes (`core/test/papers/ganesan_2026/`). The engine predicts the change of the CH₄ purity with the direction to 0.14 percentage points. The purity itself is 4.5 to 4.7 points too low with the parameters that the paper prints; the README has the attribution.
