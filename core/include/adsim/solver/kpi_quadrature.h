@@ -34,6 +34,9 @@
 
 namespace adsim {
 
+  class Fluid;
+  struct EndpointSample;
+  enum class BoundaryLocation;
   class UserData;
   class Equations;
   class State;
@@ -133,8 +136,9 @@ namespace adsim {
     int Face(int end, int component) const { return end * n_components + component; }
     // Endpoint block k: moles in, moles out, component in (n), component out
     // (n), pump energy, integral of |molar flow|, integral of T |molar flow|,
-    // enthalpy in, enthalpy out, gross enthalpy (sum_c |n_c| |h_c - h_c,ref|).
-    int BlockSize() const { return 8 + 2 * n_components; }
+    // enthalpy in, enthalpy out, gross enthalpy (sum_c |n_c| |h_c - h_c,ref|),
+    // heat in and heat out of a buffer-tank inlet's heater (InletHeaterDuty).
+    int BlockSize() const { return 10 + 2 * n_components; }
     int Block(int k) const { return 2 * n_components + kColumnTerms + k * BlockSize(); }
     static int In() { return 0; }
     static int Out() { return 1; }
@@ -146,6 +150,8 @@ namespace adsim {
     int EnthalpyIn() const { return 5 + 2 * n_components; }
     int EnthalpyOut() const { return 6 + 2 * n_components; }
     int EnthalpyAbs() const { return 7 + 2 * n_components; }
+    int HeaterIn() const { return 8 + 2 * n_components; }
+    int HeaterOut() const { return 9 + 2 * n_components; }
     // Degradation block (after the endpoint blocks; empty without mechanisms).
     DegradationQuadratureLayout degradation;
     int DegradationStart() const { return 2 * n_components + kColumnTerms + max_endpoints * BlockSize(); }
@@ -162,6 +168,17 @@ namespace adsim {
     // (max_endpoints from what remains of `size`).
     static KpiQuadratureLayout ForSize(const UserData& user_data, const Equations& equations, int size);
   };
+
+  // Duty [W] of the heater of a buffer-tank inlet (BufferTankSource::heater_) at
+  // one sample of the endpoint, positive when it heats the gas:
+  //   sum_c n_c (h_c(T_out) - h_c(T_in)),
+  // n_c the component flows into the bed, T_in the tank's temperature, T_out the
+  // inlet's set temperature (before any compressor) and h_c the enthalpy of the
+  // energy balance (a real gas adds h_bar_c^R, at the bed-end pressure). 0
+  // without a heater, before the tank has gas, in an isothermal run and while
+  // gas leaves the bed through the inlet.
+  double InletHeaterDuty(const Fluid& fluid, const Equations& equations, const EndpointSample& sample,
+                         BoundaryLocation location);
 
   // Writes the integrands at the current state of the run's equations into
   // out[0 .. layout.Size()). The state must be unpacked with its independent

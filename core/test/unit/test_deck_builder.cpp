@@ -17,8 +17,10 @@
 #include <gtest/gtest.h>
 
 #include "adsim/objects/deck_builder.h"
+#include "adsim/objects/deck_io.h"
 #include "adsim/simulation.h"
 #include "adsim/solver/kpis.h"
+#include "adsim/solver/sensitivity.h"
 #include "../fixtures/atomic_write.h"
 
 namespace adsim {
@@ -508,6 +510,18 @@ TEST(DeckBuilder, BufferTanksDrawFromAnotherEndpoint) {
   b.sim.RefreshParameters();
   b.sim.SetParameterText("step[Pressurisation].bottom.buffer_tank.percentage", "40 [%]");
   EXPECT_DOUBLE_EQ(b.sim.GetParameter("step[Pressurisation].bottom.buffer_tank.percentage"), 40.0);
+  // The heater: off by default, saved and copied with the deck, and a heat
+  // supply for the default study outputs.
+  const std::string heater = "step[Pressurisation].bottom.buffer_tank.heater";
+  EXPECT_EQ(b.sim.GetParameter(heater), 0.0);
+  const bool heated_before = sensitivity::DeckSuppliesHeat(d);
+  b.sim.SetParameterText(heater, "true");
+  EXPECT_FALSE(heated_before);
+  EXPECT_TRUE(sensitivity::DeckSuppliesHeat(d));
+  UserData loaded;
+  LoadDeck(loaded, SaveDeck(d));
+  EXPECT_TRUE(loaded.cycle.FindEndpoint(b.press_end)->pressure->buffer_tank_.heater_);
+  EXPECT_TRUE(d.Clone().cycle.FindEndpoint(b.press_end)->pressure->buffer_tank_.heater_);
   std::string error;
   ASSERT_TRUE(b.sim.Check(error)) << error;
   RunOptions options;

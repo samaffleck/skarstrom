@@ -388,6 +388,10 @@ namespace adsim {
     sample.pressure = pressure;
     sample.power = power;
     sample.end_cell_pressure = P[i + d];
+    if (direction_ == BoundaryDirection::INLET && !isothermal_temperature_) {
+      sample.heater_inlet_temperature = buffer_tank_.HeaterSourceTemperature(state.Run());
+      if (sample.heater_inlet_temperature > 0.0) sample.heater_outlet_temperature = suction_temperature;
+    }
     sample.component_molar_flow = std::move(component_molar_flow);
     sample.mole_fraction = std::move(mole_fraction);
     return sample;

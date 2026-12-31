@@ -371,6 +371,26 @@ namespace adsim {
     }
   }
 
+  double InletHeaterDuty(const Fluid& fluid, const Equations& equations, const EndpointSample& sample,
+                         BoundaryLocation location) {
+    const double T_in = sample.heater_inlet_temperature, T_out = sample.heater_outlet_temperature;
+    if (!(T_in > 0.0)) return 0.0;
+    const double sign = location == BoundaryLocation::BOTTOM ? 1.0 : -1.0;
+    if (!(sign * sample.molar_flow > 0.0)) return 0.0;
+    const auto h_in = EndpointResidualEnthalpies(equations, sample.pressure, T_in, sample.component_molar_flow);
+    const auto h_out = EndpointResidualEnthalpies(equations, sample.pressure, T_out, sample.component_molar_flow);
+    const bool residual = !h_in.empty() && !h_out.empty();
+    double duty = 0.0;
+    for (size_t c = 0; c < fluid.components_.size(); ++c) {
+      const auto it = sample.component_molar_flow.find(fluid.components_[c]);
+      if (it == sample.component_molar_flow.end()) continue;
+      double dh = fluid.FluidMolarEnthalpyChange(fluid.components_[c], T_in, T_out);
+      if (residual) dh += h_out[c] - h_in[c];
+      duty += sign * it->second * dh;
+    }
+    return duty;
+  }
+
   void EvaluateKpiQuadratureIntegrands(UserData& user_data, Equations& equations, double t_relative,
                                        const KpiQuadratureLayout& layout, double* out) {
     const int size = layout.Size();
@@ -443,6 +463,9 @@ namespace adsim {
         b[layout.EnthalpyOut()] += std::max(-e, 0.0) * h;
         b[layout.EnthalpyAbs()] += std::abs(e * h);
       }
+      const double heater = InletHeaterDuty(user_data.fluid, equations, s, endpoints[k].location);
+      b[layout.HeaterIn()] = std::max(heater, 0.0);
+      b[layout.HeaterOut()] = std::max(-heater, 0.0);
     }
   }
 
@@ -615,6 +638,8 @@ namespace adsim {
         ints.energy = b[layout.Energy()];
         ints.abs_axial_moles = b[layout.AbsMoles()];
         ints.temperature_weighted_moles = b[layout.TemperatureMoles()];
+        ints.heater_heat_in = b[layout.HeaterIn()];
+        ints.heater_heat_out = b[layout.HeaterOut()];
         balance.enthalpy_in += b[layout.EnthalpyIn()];
         balance.enthalpy_out += b[layout.EnthalpyOut()];
         balance.enthalpy_abs += b[layout.EnthalpyAbs()];

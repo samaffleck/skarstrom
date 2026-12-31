@@ -37,7 +37,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 | [Dolat et al. (2025)](#dolat-2025) | 5 | experiment, paper model, reference | 20 | 11 % (NRMSE)<br/>8.88 % (rel. error)<br/>2.54e-6 (abs. error) | 501 % (NRMSE)<br/>10.7 % (rel. error)<br/>0.0766 (abs. error) |
 | [Fernández et al. (2015)](#fernandez-2015) | 7 | experiment, reference | 14 | 0.568 % (NRMSE)<br/>64.1 K (RMSE)<br/>3 (count) | 15 % (NRMSE)<br/>148 K (RMSE)<br/>3 (count) |
 | [Stampi-Bombelli et al. (2020)](#stampi-bombelli-2020) | 2 | reference | 5 | 1.57 % (rel. error)<br/>0.0341 (abs. error)<br/>6.35 degC (abs. error) | 1.57 % (rel. error)<br/>0.2 (abs. error)<br/>6.35 degC (abs. error) |
-| [Ferru et al. (2026)](#ferru-2026) | 4 | reference | 15 | 1.52 pp (abs. error)<br/>5.91 degC (abs. error)<br/>32.9 % (rel. error) | 3.6 pp (abs. error)<br/>6.04 degC (abs. error)<br/>1010 % (rel. error) |
+| [Ferru et al. (2026)](#ferru-2026) | 4 | reference | 15 | 1.52 pp (abs. error)<br/>5.91 degC (abs. error)<br/>32.9 % (rel. error) | 3.61 pp (abs. error)<br/>6.04 degC (abs. error)<br/>1010 % (rel. error) |
 | [Henrotin et al. (2024)](#henrotin-2024) | 9 | reference | 42 | 4.97 pp (abs. error)<br/>1.41 % (rel. error)<br/>1.93 K (RMSE)<br/>0.0188 mmol/g (abs. error)<br/>2.78 % (NRMSE) | 8.88 pp (abs. error)<br/>18.4 % (rel. error)<br/>7.03 K (RMSE)<br/>0.0275 mmol/g (abs. error)<br/>6.63 % (NRMSE) |
 | [Luberti & Wright (2026)](#luberti-2026) | 28 | reference | 112 | 0.78 pp (abs. error)<br/>22.2 % (rel. error) | 26.2 pp (abs. error)<br/>35.4 % (rel. error) |
 | [Schell et al. (2013)](#schell-2013) | 7 | experiment, paper model | 53 | 2.7 K (RMSE)<br/>0.0866 bar (abs. error)<br/>1.41 pp (abs. error) | 6.03 K (RMSE)<br/>1.48 bar (abs. error)<br/>6.28 pp (abs. error) |
@@ -1101,7 +1101,7 @@ J. Fernández, P. Marín, F.V. Díez, S. Ordóñez, Coal mine ventilation air me
 | LightOff | Fig2b_w8000: CH4 conversion vs Eq. 1 plug flow | reference | curve | digitised data | 0.0838 % NRMSE | 0.11 % | Eq. 1, Sect. 3.2 constants |
 | LightOff | Fig2b_w23000: CH4 conversion vs experiment | experiment | curve | digitised data | 3.32 % NRMSE | 3.6 % | Fig. 2 (digitised) |
 | LightOff | Fig2b_w23000: CH4 conversion vs Eq. 1 plug flow | reference | curve | digitised data | 0.0216 % NRMSE | 0.03 % | Eq. 1, Sect. 3.2 constants |
-| RFR_Dry_Fig3a_tsw600_y5400 | thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | curve | digitised data | 33.8 K RMSE | 37 K | Figs. 3-4 (digitised) |
+| RFR_Dry_Fig3a_tsw600_y5400 | thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | curve | digitised data | 33.9 K RMSE | 37 K | Figs. 3-4 (digitised) |
 | RFR_Dry_Fig3b_tsw100_y3600 | thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | curve | digitised data | 109 K RMSE | 118 K | Figs. 3-4 (digitised) |
 | RFR_Dry_Fig4a_tsw300_y3600 | thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | curve | digitised data | 31.6 K RMSE | 35 K | Figs. 3-4 (digitised) |
 | RFR_Dry_Fig4b_tsw300_y4500 | thermocouple RMSE vs experiment (Fig. 3/4, mid half-cycle) | experiment | curve | digitised data | 64.1 K RMSE | 70 K | Figs. 3-4 (digitised) |
@@ -1176,30 +1176,30 @@ N. Ferru, N. Antunes Morgado, A. Bardow, M. Mazzotti, Leveraging the phase chang
 | Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
 |---|---|---|---|---|---|---|---|
 | Fig10_CondensationWindow | x_loss 2.0: persistent condensate film (mean over the depth, end of step) | reference | 5.837 % | 6 % | 0.163 pp abs. error | 0.2 pp | Sect. 4.2.2, p. 12: 'a condensate film of about 6 % of the pore volume forms across the entire contactor depth and persists well beyond the time at which the step-like wave front reaches the end of the channel' |
-| Fig10_CondensationWindow | x_loss 2.0: condensate peak near the inlet | reference | 8.395 % | 12 % | 3.6 pp abs. error | 3.7 pp | Sect. 4.2.2, p. 12: 'a condensate peak does form near the inlet, reaching a condensed-liquid volume equivalent to approximately 12 % of the solid pore volume' |
+| Fig10_CondensationWindow | x_loss 2.0: condensate peak near the inlet | reference | 8.394 % | 12 % | 3.61 pp abs. error | 3.7 pp | Sect. 4.2.2, p. 12: 'a condensate peak does form near the inlet, reaching a condensed-liquid volume equivalent to approximately 12 % of the solid pore volume' |
 | Fig10_CondensationWindow | bed temperature behind the front (saturated steam at 180 mbar) | reference | 57.8 degC | 57.8 degC | 0.00311 degC abs. error | 0.01 degC | Sect. 4.2.2, p. 12: 'the temperature immediately reduces at the inlet from the injection level to that of saturated steam at 180 mbar (T ~ 57.8 C)' |
 | Fig10_CondensationWindow | x_loss 2.0: CO2 partial pressure in the pulse | reference | 162.9 mbar | 160 mbar | 1.84 % rel. error | 2 % | Sect. 4.2.2, p. 12: 'the broader pulse on the right panel, which reaches approximately 160 mbar' |
 | Fig10_CondensationWindow | x_loss 2.0: CO2 mole fraction in the pulse (wet basis) | reference | 90.52 % | 89 % | 1.52 pp abs. error | 1.6 pp | Sect. 4.2.2, p. 12: 'the CO2 purity within this pulse is seen to reach high values (approx. 89% for x_loss = 2.0), not only relative to air impurities but also relative to water vapor' |
-| Fig10_CondensationWindow | x_loss 0.5: transient condensate peak | reference | 3.26e-13 % | 4 % | 4 pp abs. error | info | Sect. 4.2.2, p. 12: 'the cold surface near the inlet rapidly condenses an amount of liquid equivalent to approximately 4 % of the pore volume'; 'a peak of roughly 4 % of eps_p' |
+| Fig10_CondensationWindow | x_loss 0.5: transient condensate peak | reference | 3.23e-13 % | 4 % | 4 pp abs. error | info | Sect. 4.2.2, p. 12: 'the cold surface near the inlet rapidly condenses an amount of liquid equivalent to approximately 4 % of the pore volume'; 'a peak of roughly 4 % of eps_p' |
 | Fig10_CondensationWindow | x_loss 0.5: CO2 partial pressure in the pulse | reference | 162 mbar | 10 mbar | 1520 % rel. error | info | Sect. 4.2.2, p. 12: 'the approx. 10 mbar peak in the left panel of Fig. 11' |
 | ReferenceCycle_DryToth | CO2 captured per cycle (Eq. 11) | reference | 0.584 kg | 0.85 kg | 31.3 % rel. error | 32 % | Table 2, RH = 50 % row (the reference cycle of Sect. 2.3; Table 1, T_A = 25 C row, prints the same values) |
 | ReferenceCycle_DryToth | specific water loss (Eq. 15 / Eq. 11) | reference | 5.627 kg/kg | 5.7 kg/kg | 1.28 % rel. error | 1.5 % | Table 2, RH = 50 % row |
 | ReferenceCycle_DryToth | relative water loss (Eq. 15 / steam) | reference | 0.1445 kg/kg | 0.21 kg/kg | 31.2 % rel. error | 32 % | Table 2, RH = 50 % row |
 | ReferenceCycle_DryToth | largest desorption temperature | reference | 71.96 degC | 78 degC | 6.04 degC abs. error | 6.1 degC | Table 2, RH = 50 % row, T_D max. |
 | ReferenceCycle_DryToth | net water loss per cycle | reference | 3.286 kg | 4.9 kg | 32.9 % rel. error | 34 % | Sect. 2.3, p. 4: 'the net water loss amounts to 4.9 kg per cycle, equivalent to around 20 % of the mass of steam injected' |
-| ReferenceCycle_DryToth | induction period of desorption (CO2 outflow at 10 % of its peak) | reference | 5.668 min | 10 min | 4.33 min abs. error | info | Sect. 2.3, p. 4: 'Induction period: In the first 10 min of desorption, zero outflow is observed for both CO2 and H2O' |
+| ReferenceCycle_DryToth | induction period of desorption (CO2 outflow at 10 % of its peak) | reference | 5.667 min | 10 min | 4.33 min abs. error | info | Sect. 2.3, p. 4: 'Induction period: In the first 10 min of desorption, zero outflow is observed for both CO2 and H2O' |
 | ReferenceCycle_DryToth | water fed with the air | reference | 0.1279 mol/s | 0.15 mol/s | 14.7 % rel. error | info | Sect. 2.3, p. 4: 'more water flows out of the column in the first 10 min of adsorption (~0.4 mol s-1) than is being fed into the column (0.15 mol s-1)' |
 | ReferenceCycle_Wadst | CO2 captured per cycle (Eq. 11) | reference | 0.04782 kg | 0.85 kg | 94.4 % rel. error | 95 % | Table 2, RH = 50 % row (the reference cycle of Sect. 2.3; Table 1, T_A = 25 C row, prints the same values) |
 | ReferenceCycle_Wadst | specific water loss (Eq. 15 / Eq. 11) | reference | 63.3 kg/kg | 5.7 kg/kg | 1010 % rel. error | 1050 % | Table 2, RH = 50 % row |
 | ReferenceCycle_Wadst | relative water loss (Eq. 15 / steam) | reference | 0.1331 kg/kg | 0.21 kg/kg | 36.6 % rel. error | 37 % | Table 2, RH = 50 % row |
 | ReferenceCycle_Wadst | largest desorption temperature | reference | 72.09 degC | 78 degC | 5.91 degC abs. error | 6 degC | Table 2, RH = 50 % row, T_D max. |
 | ReferenceCycle_Wadst | net water loss per cycle | reference | 3.027 kg | 4.9 kg | 38.2 % rel. error | 39 % | Sect. 2.3, p. 4: 'the net water loss amounts to 4.9 kg per cycle, equivalent to around 20 % of the mass of steam injected' |
-| ReferenceCycle_Wadst | induction period of desorption (CO2 outflow at 10 % of its peak) | reference | 8.576 min | 10 min | 1.42 min abs. error | info | Sect. 2.3, p. 4: 'Induction period: In the first 10 min of desorption, zero outflow is observed for both CO2 and H2O' |
+| ReferenceCycle_Wadst | induction period of desorption (CO2 outflow at 10 % of its peak) | reference | 8.572 min | 10 min | 1.43 min abs. error | info | Sect. 2.3, p. 4: 'Induction period: In the first 10 min of desorption, zero outflow is observed for both CO2 and H2O' |
 | ReferenceCycle_Wadst | water fed with the air | reference | 0.1279 mol/s | 0.15 mol/s | 14.7 % rel. error | info | Sect. 2.3, p. 4: 'more water flows out of the column in the first 10 min of adsorption (~0.4 mol s-1) than is being fed into the column (0.15 mol s-1)' |
 | Table2_HumiditySweep | RH10: CO2 captured per cycle | reference | 1.103 kg | 1.03 kg | 7.07 % rel. error | info | Table 2, RH = 10 % row |
 | Table2_HumiditySweep | RH10: relative water loss | reference | 0.1961 kg/kg | 0.36 kg/kg | 45.5 % rel. error | info | Table 2, RH = 10 % row |
 | Table2_HumiditySweep | RH10: largest desorption temperature | reference | 74.42 degC | 91 degC | 16.6 degC abs. error | info | Table 2, RH = 10 % row |
-| Table2_HumiditySweep | RH90: CO2 captured per cycle | reference | 0.1983 kg | 0.73 kg | 72.8 % rel. error | info | Table 2, RH = 90 % row |
+| Table2_HumiditySweep | RH90: CO2 captured per cycle | reference | 0.1982 kg | 0.73 kg | 72.8 % rel. error | info | Table 2, RH = 90 % row |
 | Table2_HumiditySweep | RH90: relative water loss | reference | 0.08888 kg/kg | 0.14 kg/kg | 36.5 % rel. error | info | Table 2, RH = 90 % row |
 | Table2_HumiditySweep | RH90: largest desorption temperature | reference | 69.34 degC | 71 degC | 1.66 degC abs. error | info | Table 2, RH = 90 % row |
 
@@ -1665,7 +1665,7 @@ M. Yáñez, F. Relvas, A. Ortiz, D. Gorri, A. Mendes, I. Ortiz, PSA purification
 | Table4.10_Run21 | N2 + Ar in the H2 product vs experiment | experiment | 3831 ppm | 16040 ppm | 12200 ppm abs. error | info | Table 4.10, run 21 (P_h 8 bar, t_ad 90 s, P/F 0.04) |
 | Table4.10_Run24 | H2 recovery vs experiment | experiment | 43.48 % | 51.4 % | 7.92 pp abs. error | 8.1 pp | Table 4.10, run 24 (P_h 9 bar, t_ad 90 s, P/F 0.16) |
 | Table4.10_Run24 | H2 purity vs experiment | experiment | 100 % | 99.98 % | 0.0191 pp abs. error | 0.03 pp | Table 4.10, run 24 (P_h 9 bar, t_ad 90 s, P/F 0.16) |
-| Table4.10_Run24 | N2 + Ar in the H2 product vs experiment | experiment | 9.354 ppm | 245 ppm | 236 ppm abs. error | info | Table 4.10, run 24 (P_h 9 bar, t_ad 90 s, P/F 0.16) |
+| Table4.10_Run24 | N2 + Ar in the H2 product vs experiment | experiment | 9.353 ppm | 245 ppm | 236 ppm abs. error | info | Table 4.10, run 24 (P_h 9 bar, t_ad 90 s, P/F 0.16) |
 
 ??? note "Notes on these comparisons"
 

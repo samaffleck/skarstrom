@@ -294,6 +294,7 @@ namespace adsim {
       {"molar_flow_rate", BoundaryVariableType::MOLAR_FLOW_RATE},
       {"compressor_power", BoundaryVariableType::COMPRESSOR_POWER},
       {"pressure", BoundaryVariableType::PRESSURE},
+      {"heater_duty", BoundaryVariableType::HEATER_DUTY},
     };
     constexpr StreamComponentName kStreamComponent[] = {
       {"mole_fraction", BoundaryComponentVariableType::MOLE_FRACTION},
