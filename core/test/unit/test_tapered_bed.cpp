@@ -26,6 +26,7 @@
 #include "adsim/objects/user_data.h"
 #include "adsim/objects/wall_design.h"
 #include "adsim/parameters/parameter_registry.h"
+#include "adsim/solver/cost_estimator.h"
 
 namespace adsim {
 namespace {
@@ -106,6 +107,39 @@ TEST(TaperedBed, ChecksRefuseABadDiameterAndAStructuredLayer) {
   build::SetBedShape(data, "cylinder");
   error.clear();
   EXPECT_TRUE(data.bed.PerformChecks(data.adsorbent_directory, error)) << error;
+}
+
+TEST(TaperedBed, VesselCostTakesTheLateralAreaOfTheCone) {
+  const VesselCost cost;
+  UserData data = Tapered();
+  const auto& wall = data.bed.wall_;
+  const double steel = wall.thickness_ * GetWallMaterialProperties(wall.material).density;  // [kg/m2]
+  const double price = kVesselMaterialCost.at(wall.material) * cost.installation_factor;    // [1/kg]
+  const double slant = std::sqrt(1.0 + 0.25 * (kTop - kBottom) * (kTop - kBottom));
+  const double lateral = 0.5 * kPi * (kBottom + kTop) * slant;
+  const double heads = 1.09 * 0.25 * kPi * (kBottom * kBottom + kTop * kTop);
+  const double exact = (lateral + heads) * steel * price;
+  EXPECT_NEAR(cost.CalculateCost(data.bed), exact, 1e-13 * exact);
+}
+
+// The shapes of a constant area keep their cost bit for bit: the expression
+// with one diameter.
+TEST(TaperedBed, VesselCostOfTheOtherShapesIsUnchanged) {
+  const VesselCost cost;
+  for (const char* kind : {"cylinder", "square", "rectangle"}) {
+    UserData data = TwoLayerDeck(6, 8);
+    build::SetBedShape(data, kind);
+    const auto& bed = data.bed;
+    const double D = bed.GetHydraulicDiameter(), t_w = bed.wall_.thickness_;
+    const double rho = GetWallMaterialProperties(bed.wall_.material).density;
+    double L = 0.0;
+    for (const auto& layer : bed.layers_.layers_) L += layer.domain_.length;
+    const double mass_shell = std::numbers::pi * D * L * t_w * rho;
+    const double mass_heads = 2.0 * 1.09 * (std::numbers::pi / 4.0) * D * D * t_w * rho;
+    const double vessel_mass = mass_shell + mass_heads;
+    const double cost_per_kg = kVesselMaterialCost.at(bed.wall_.material);
+    EXPECT_EQ(cost.CalculateCost(bed), vessel_mass * cost_per_kg * cost.installation_factor) << kind;
+  }
 }
 
 TEST(TaperedBed, HasNoWallDesign) {

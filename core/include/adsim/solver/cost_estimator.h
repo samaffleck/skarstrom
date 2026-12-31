@@ -362,6 +362,16 @@ namespace adsim {
       const double vessel_mass = mass_shell + mass_heads;
       const double cost_per_kg = kVesselMaterialCost.at(mat);
 
+      // Tapered bed: the lateral area of the cone, and at each end a head of
+      // that end's diameter.
+      if (const auto* taper = std::get_if<TaperedBed>(&bed.shape_)) {
+        const double d_b = taper->bottom_diameter, d_t = taper->top_diameter;
+        const double slant = std::hypot(L, 0.5 * (d_t - d_b));
+        const double area = std::numbers::pi * 0.5 * (d_b + d_t) * slant
+                          + 1.09 * (std::numbers::pi / 4.0) * (d_b * d_b + d_t * d_t); // [m²]
+        return area * t_w * rho * cost_per_kg * installation_factor; // [£]
+      }
+
       return vessel_mass * cost_per_kg * installation_factor; // [£]
     }
 

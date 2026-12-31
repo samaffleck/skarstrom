@@ -76,8 +76,10 @@ $$
 - In a non-conservative convective term $u\,\partial\phi/\partial z$, the velocity of the cell is the mean of its two face flows over its mean area, $\tfrac12(a_{e,n} u_{n+1/2} + a_{w,n} u_{n-1/2})$.
 - The momentum balance of a face does not change. It uses the superficial velocity at that face.
 - The closures (the Reynolds number and the dispersion models) use the velocity of the cell, $a_{e,n} u_{n+1/2}$.
-- Each bed shape that a deck can have (`cylinder`, `square`, `rectangle`) has a constant area. Then all ratios are 1. The engine compiles each residual two times (`WithCellAreas`, `adsim/objects/domain.h`), and the version for a constant area does not contain the ratios.
-- An area that varies along the bed is available only as a C++ hook for the verification tests (`Bed::area_profile_`). A deck, the parameter registry and Python cannot set it. A bed with a structured layer does not accept it.
+- The bed shapes `cylinder`, `square` and `rectangle` have a constant area. Then all ratios are 1. The engine compiles each residual two times (`WithCellAreas`, `adsim/objects/domain.h`), and the version for a constant area does not contain the ratios.
+- The bed shape [`tapered`](deck-file-format.md#tapered-bed-shape-version-6) (*New in 0.29.*) has an area that varies along the bed. It always uses the ratios, also when its two diameters are equal.
+- Any other area function is available only as a C++ hook for the verification tests (`Bed::area_profile_`). A deck, the parameter registry and Python cannot set it.
+- A bed with a structured layer does not accept an area that varies along the bed.
 
 **Per-component dispersion.** *New in 0.15.* With a [coefficient per component](mass-balance.md#dispersion-with-a-coefficient-per-component) (every dispersion model but the Constant one), component $i$ has its own face coefficient $k_{i,f}$, the face value of $\varepsilon_b D_{ax,i}$ formed as above. Its flux through the face between cells $a$ and $b$ is
 

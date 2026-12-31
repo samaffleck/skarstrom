@@ -3,7 +3,8 @@
   `bed.top_diameter` [m]. The diameter is linear from the bottom end to the top
   end of the packed bed. The balances, the wall, the adsorbent mass and the KPIs
   use the area of each cell face and the volume of each cell. A tapered bed holds
-  packed layers only. Python: `sim.bed.set_shape("tapered", bottom_diameter=...,
+  packed layers only. The vessel cost uses the lateral area of the cone and a
+  head of each end's diameter. Python: `sim.bed.set_shape("tapered", bottom_diameter=...,
   top_diameter=...)`. C++: `adsim::TaperedBed`.
 - The deck view gives the volume and the adsorbent mass of the packed bed
   (`bed.derived`: `bed_volume`, `adsorbent_mass`) for every shape. C++:
