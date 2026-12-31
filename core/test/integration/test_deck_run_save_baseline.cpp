@@ -12,15 +12,8 @@
 // saved decks alone must give the same bytes.
 //
 // For each deck:
-//   1. the version 1 reader -> version 1 archive (without the fix-ups that
-//      LoadDeck then makes) gives the bytes of the file, for every deck
-//      whose baseline says "load_save_is_file": true. (A file of the current format: a
-//      load and a save give its bytes.) Most example decks are version 1
-//      files, written by the test suite's version 1 writer
-//      (fixtures/atomic_write.h). A deck written by no test can be in an older
-//      schema, which a load migrates; its baseline says false, and the test
-//      checks that it still differs (so a re-save of the deck must update the
-//      baseline too).
+//   1. a load and a save give the bytes of the file. (The test suite writes
+//      most example decks: fixtures/atomic_write.h.)
 //   2. load -> shorten -> run -> save is compared with the baseline file
 //      test/fixtures/run_save_baseline/<deck>.json:
 //        - "run_writes": the JSON paths (array indices as "*") at which the
@@ -62,7 +55,6 @@
 #include <string>
 #include <vector>
 
-#include <cereal/archives/json.hpp>
 #include <cereal/external/rapidjson/document.h>
 #include <cereal/external/rapidjson/prettywriter.h>
 #include <cereal/external/rapidjson/stringbuffer.h>
@@ -91,27 +83,6 @@ std::string ReadFile(const std::filesystem::path& p) {
   std::stringstream ss;
   ss << ifs.rdbuf();
   return ss.str();
-}
-
-// The version 1 archive (cereal's JSON with the root "value0"): the bytes of
-// a committed example deck.
-std::string Snapshot(UserData& data) {
-  std::ostringstream oss;
-  {
-    cereal::JSONOutputArchive ar(oss);
-    ar(data);
-  }
-  return oss.str();
-}
-
-// Reads a version 1 archive (root "value0") as it is, without the fix-ups
-// LoadDeck then makes.
-void ReadArchive(UserData& data, const std::string& text) {
-  LoadUserDataTransactional(data, [&](UserData& fresh) {
-    std::istringstream in(text);
-    cereal::JSONInputArchive ar(in);
-    ar(fresh);
-  });
 }
 
 std::uint64_t Fnv1a64(const std::string& s) {
@@ -205,7 +176,6 @@ std::vector<std::string> DeckNames() {
 
 struct Baseline {
   bool found = false;
-  bool load_save_is_file = true;
   std::string hash;
   std::uint64_t bytes = 0;
   Writes run_writes;
@@ -220,7 +190,6 @@ Baseline ReadBaseline(const std::string& deck) {
   doc.Parse(text.c_str());
   if (doc.HasParseError() || !doc.IsObject()) return b;
   b.found = true;
-  if (doc.HasMember("load_save_is_file")) b.load_save_is_file = doc["load_save_is_file"].GetBool();
   if (doc.HasMember("fnv1a64")) b.hash = doc["fnv1a64"].GetString();
   if (doc.HasMember("bytes")) b.bytes = doc["bytes"].GetUint64();
   if (doc.HasMember("run_writes"))
@@ -237,8 +206,6 @@ void WriteBaseline(const std::string& deck, const Baseline& b) {
   w.StartObject();
   w.Key("deck");
   w.String((deck + ".json").c_str());
-  w.Key("load_save_is_file");
-  w.Bool(b.load_save_is_file);
   w.Key("fnv1a64");
   w.String(b.hash.c_str());
   w.Key("bytes");
@@ -272,29 +239,13 @@ TEST_P(RunSaveBaseline, RunThenSaveGivesTheBaselineBytes) {
   ASSERT_TRUE(write || stored.found) << "no baseline " << (kBaseline / (deck + ".json")).string()
                                      << " (set ADSIM_WRITE_RUN_SAVE_BASELINE=1 to write it)";
 
-  // 1. load -> save gives the file (or, for a deck in an older schema, not).
-  bool load_save_is_file = false;
+  // 1. load -> save gives the file.
   {
-    std::string saved;
-    if (file_text.find("\"format_version\"") != std::string::npos) {  // a version 2 file: the normal load and save
-      Simulation v2;
-      ASSERT_NO_THROW(v2.Load(path.string()));
-      saved = v2.SaveText();
-    } else {
-      UserData archive;
-      ASSERT_NO_THROW(ReadArchive(archive, file_text));
-      archive.EvaluateAllExpressions();
-      saved = Snapshot(archive);
-    }
-    load_save_is_file = saved == file_text;
-    if (!write) {
-      if (stored.load_save_is_file)
-        EXPECT_EQ(FirstDifference(saved, file_text), "") << "load -> save does not give the file"
-            << " (a last-digit difference on one platform only usually means fused multiply-add:"
-            << " see ADSIM_NO_FP_CONTRACT in the root CMakeLists.txt)";
-      else
-        EXPECT_FALSE(load_save_is_file) << "load -> save now gives the file: set load_save_is_file in the baseline";
-    }
+    Simulation sim;
+    ASSERT_NO_THROW(sim.Load(path.string()));
+    EXPECT_EQ(FirstDifference(sim.SaveText(), file_text), "") << "load -> save does not give the file"
+        << " (a last-digit difference on one platform only usually means fused multiply-add:"
+        << " see ADSIM_NO_FP_CONTRACT in the root CMakeLists.txt)";
   }
 
   // 2. load -> shorten -> save, and the same with a run before the save.
@@ -315,9 +266,8 @@ TEST_P(RunSaveBaseline, RunThenSaveGivesTheBaselineBytes) {
   const std::string after = sim.SaveText();
   EXPECT_EQ(FirstDifference(after, before), "") << "a run changes what a save writes";
   {
-    // The save reads back to the deck that was saved: the version 1 file,
-    // loaded and shortened. Equal version 2 texts mean equal registry values
-    // and texts.
+    // The save reads back to the deck that was saved: the file, loaded and
+    // shortened. Equal texts mean equal registry values and texts.
     UserData reread;
     ASSERT_NO_THROW(LoadDeck(reread, after));
     Simulation ref;
@@ -334,7 +284,6 @@ TEST_P(RunSaveBaseline, RunThenSaveGivesTheBaselineBytes) {
               result.wall_time_s, after.size());
 
   Baseline now;
-  now.load_save_is_file = load_save_is_file;
   now.hash = Hex(Fnv1a64(after));
   now.bytes = after.size();
   now.run_writes = RunWrites(before, after);

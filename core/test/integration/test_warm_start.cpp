@@ -159,8 +159,8 @@ TEST(WarmStart, ReachesTheColdCssAfterTypicalEdits) {
                           [](Simulation& s) { s.SetParameter("step[1].time", 1.1 * s.GetParameter("step[1].time")); }},
                          {"feed CO2 0.15 -> 0.20",
                           [](Simulation& s) {
-                            s.SetParameter("endpoint[1].y[CarbonDioxide]", 0.20);
-                            s.SetParameter("endpoint[1].y[Nitrogen]", 0.80);
+                            s.SetParameter("line[1].y[CarbonDioxide]", 0.20);
+                            s.SetParameter("line[1].y[Nitrogen]", 0.80);
                           }},
                          {"cells 6 -> 9",
                           [](Simulation& s) {

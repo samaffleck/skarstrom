@@ -1,8 +1,7 @@
 {
   "deck": "Illustrative_Humid_DAC_TVSA.json",
-  "load_save_is_file": true,
-  "fnv1a64": "d8334977d966b7d0",
-  "bytes": 15787,
+  "fnv1a64": "92ec57e31f2222eb",
+  "bytes": 15876,
   "run_writes": [],
   "run_writes_numbers": []
 }

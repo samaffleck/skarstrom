@@ -3,7 +3,9 @@
 An example module (examples/<family>.py) that defines ``build(case)`` and
 ``DECKS`` (case -> deck name in examples/decks/) is checked case by case: the
 simulation it builds, without loading any deck, must have the deck's structure
-and values (title and description aside). So the examples are complete,
+and values (title and description aside). The script gives each stream its own
+values; the deck gives them through its named sources and sinks, so the test
+compares the deck without those. So the examples are complete,
 explicit descriptions of the validated decks, and they cannot drift from them.
 """
 
@@ -14,7 +16,7 @@ from pathlib import Path
 import pytest
 
 import skarstrom
-from deck_compare import diff, normalise, parameter_diff
+from deck_compare import diff, normalise, parameter_diff, without_lines
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 pytestmark = pytest.mark.skipif(not EXAMPLES.is_dir(), reason="examples/ not found (not a repository checkout)")
@@ -38,7 +40,7 @@ def _families():
 def test_example_builds_its_deck(family, case, deck):
     module = importlib.import_module(family)
     built = module.build(case)
-    shipped = skarstrom.examples.get(deck).load()
+    shipped = without_lines(skarstrom.examples.get(deck))
     differences = diff(normalise(built.to_json(), ignore_info=True), normalise(shipped.to_json(), ignore_info=True),
                        rel=0)
     assert differences == [], f"{family}.build({case!r}) differs from {deck}: {differences[:8]}"
@@ -108,3 +110,18 @@ def test_case_study_constraints_are_parameters(case):
     sim["variable[n_beds]"] = 4
     assert sim.cycle.total_time == pytest.approx(4 * feed_time)
     assert sum(s.fraction for s in sim.steps) == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("family,case", [("perez_2019_case_study", "Base"), ("perez_2019_case_study", "Base_LPP"),
+                                         ("henrotin_2024", None)], ids=str)
+def test_save_deck_writes_the_same_file(family, case, tmp_path, monkeypatch):
+    """--save-decks keeps the named sources and sinks of the file, with their formulas as written."""
+    common = importlib.import_module("_common")
+    module = importlib.import_module(family)
+    for one, deck in module.DECKS.items():
+        if case is not None and one != case:
+            continue
+        shipped = (EXAMPLES / "decks" / f"{deck}.json").read_bytes()
+        (tmp_path / f"{deck}.json").write_bytes(shipped)
+        monkeypatch.setattr(common, "DECKS", tmp_path)
+        assert common.save_deck(module.build(one), deck).read_bytes() == shipped

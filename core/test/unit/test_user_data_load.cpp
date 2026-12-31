@@ -124,7 +124,8 @@ namespace {
 
     // A different deck that fails after Bed/Fluid/Cycle/... have been read.
     const auto bad = WriteTempFile("adsim_g04_bad_deck.json",
-      BreakKey(ReadFile(kExamples / "Perez2019_D1.json"), "System_Information"));
+      BreakKey(ReadFile(std::filesystem::current_path() / "test" / "deck_formats" / "v1" / "Perez2019_D1.json"),
+               "System_Information"));
 
     EXPECT_ANY_THROW(LoadFromJson(data, bad.string()));
     EXPECT_EQ(Snapshot(data), before);
