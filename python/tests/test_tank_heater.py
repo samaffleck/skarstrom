@@ -30,7 +30,7 @@ def test_the_heater_round_trips_and_is_off_by_default():
     source, percentage = inlet.buffer_tank.source, inlet.buffer_tank.percentage
     inlet = inlet.set_buffer_tank(source, percentage=percentage, heater=True)
     assert inlet.buffer_tank.heater is True
-    assert json.loads(sim.to_json())["format_version"] == 5
+    assert json.loads(sim.to_json())["format_version"] == 6
     assert_same_deck(sim, sk.Simulation.from_json(sim.to_json()))
     script = sk.to_script(sim)
     assert "heater=True" in script

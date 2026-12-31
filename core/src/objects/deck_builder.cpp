@@ -215,7 +215,7 @@ const std::vector<std::string>& ThermalEquilibriumKinds() {
   return k;
 }
 const std::vector<std::string>& BedShapeKinds() {
-  static const std::vector<std::string> k{"cylinder", "square", "rectangle"};
+  static const std::vector<std::string> k{"cylinder", "square", "rectangle", "tapered"};
   return k;
 }
 const std::vector<std::string>& WallMaterialKinds() {
@@ -628,7 +628,8 @@ void SetBedShape(UserData& data, const std::string& kind) {
   switch (KindIndex(BedShapeKinds(), kind, "bed shape")) {
     case 0: data.bed.shape_ = CylinderBed{}; break;
     case 1: data.bed.shape_ = SquareBed{}; break;
-    default: data.bed.shape_ = RectangularBed{}; break;
+    case 2: data.bed.shape_ = RectangularBed{}; break;
+    default: data.bed.shape_ = TaperedBed{}; break;
   }
 }
 

@@ -9,7 +9,7 @@ The engine is the static library `adsim` (CMake target `Adsim::adsim`), written 
 | `adsim/simulation.h` | `adsim::Simulation`: load a deck, get and set parameters, run (blocking or in slices), and read the KPIs, the CSS history, time series and axial profiles. The Python package wraps this class. |
 | `adsim/solver/model.h` | `adsim::Model`: the compiled copy of a deck that a run integrates (`Model::Compile`), and `RunOverrides`. *New in 0.21.* Refer to [A run does not write the deck](#a-run-does-not-write-the-deck). |
 | `adsim/solver/state.h` | `adsim::State`: the data that a run writes and that is not part of the deck (endpoint logs and summaries, ramp start values, warm starts). *New in 0.24.* Refer to [Run data: the State](#run-data-the-state). |
-| `adsim/objects/user_data.h` | `adsim::UserData`, the full deck (fluid, adsorbents, bed, cycle, settings), and `LoadFromJson` / `SaveToJson` / `SaveToString` / `LoadFromString` (the saves write deck file format version 5). |
+| `adsim/objects/user_data.h` | `adsim::UserData`, the full deck (fluid, adsorbents, bed, cycle, settings), and `LoadFromJson` / `SaveToJson` / `SaveToString` / `LoadFromString` (the saves write deck file format version 6). |
 | `adsim/objects/deck_io.h` | `LoadDeck` (reads every deck format: version 2, or a version 1 cereal archive with the root `"simulation"` or `"value0"`), `SaveDeck` (writes version 2) and `DeckFileSchema`. See [Deck File Format](deck-file-format.md). |
 | `adsim/objects/deck_edit.h` | Structural edits that keep a deck consistent: add or remove a component (with each mole-fraction map and adsorbent), add or remove adsorbents and library adsorbents, add, remove and move layers, steps and streams, switch a model to a different kind and keep the parameters that the two kinds share, connect and disconnect endpoints, stable IDs, connection repair, and the fill-in of the entries that the run initialisation would fill. With the parameter registry, these edits are the full editing API of a deck. |
 | `adsim/objects/model_kinds.h` | One descriptor for each model kind (tag, label, ordered parameters with unit, default, bounds and tunable flag; for isotherms also the IAST family and the fitter flags), and `ModelFields`, which binds the parameters of a live model to those names. |
@@ -148,9 +148,9 @@ CI builds the engine with native WebAssembly exceptions on each pull request. On
 
 ## Deck files and versioning
 
-Every save writes deck file format version 5 (`adsim::SaveDeck`): a JSON document keyed on the parameter registry. [Deck File Format](deck-file-format.md) gives its layout, its schema and its migrations.
+Every save writes deck file format version 6 (`adsim::SaveDeck`): a JSON document keyed on the parameter registry. [Deck File Format](deck-file-format.md) gives its layout, its schema and its migrations.
 
 - **A new parameter goes to the parameter registry only.** The writer places each registry entry by its path, so the new value is saved and read with no other change. A new kind goes to the kind descriptors and the deck builder.
 - **Do not add a field to a cereal `serialize` or `load` function.** These functions read version 1 decks (import only). Their `cereal_class_version` values and migrations are frozen, so that each version 1 deck continues to load.
 - **A change of the layout, or of the default of a value that a file can leave out,** increases `kDeckFormatVersion` and adds a migration (`adsim::DeckMigrations`).
-- An older engine possibly cannot load a deck from a newer engine. An engine before 0.24 cannot load a version 2 deck, an engine before 0.28 cannot load a version 3 deck, and an engine before 0.29 cannot load a version 4 or version 5 deck.
+- An older engine possibly cannot load a deck from a newer engine. An engine before 0.24 cannot load a version 2 deck, an engine before 0.28 cannot load a version 3 deck, and an engine before 0.29 cannot load a deck of version 4, 5 or 6.

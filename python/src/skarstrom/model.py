@@ -1632,6 +1632,10 @@ class Bed(_Node):
     """Width of a square or rectangular column [m]."""
     length = Real()
     """Depth of a rectangular column [m] (bed length is per layer: layers[i].length)."""
+    bottom_diameter = Real()
+    """Inner diameter at the bottom end of a tapered column [m]. *New in 0.29.*"""
+    top_diameter = Real()
+    """Inner diameter at the top end of a tapered column [m]. *New in 0.29.*"""
     ambient_temperature = Real()
     """Ambient temperature outside the wall [K]."""
     thermal_equilibrium_mode = Choice()
@@ -1650,7 +1654,12 @@ class Bed(_Node):
         return VoidRegion(self._sim, self._tree_or_raise().groups.get("top_void", _Tree()), "bed.top_void")
 
     def set_shape(self, kind: str, **values: Value) -> "Bed":
-        """``"cylinder"`` (diameter), ``"square"`` (width) or ``"rectangle"`` (width, length)."""
+        """``"cylinder"`` (diameter), ``"square"`` (width), ``"rectangle"`` (width, length) or
+        ``"tapered"`` (bottom_diameter, top_diameter).
+
+        A tapered bed is a circular cone: the diameter is linear from the bottom end to the top end
+        of the packed bed. It holds packed layers only. *New in 0.29.*
+        """
         self._sim._build("set_bed_shape", kind)
         bed = self._sim.bed
         _apply(bed, values)
