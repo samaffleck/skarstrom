@@ -261,19 +261,21 @@ recovery bounds did not change.
 
 **Run 25, O₂ purity against the author's model: 0.05, set from the numerical spread.** The
 bound was 0.04, and the error in the committed results is 0.0385. Round-off alone moves the
-error up to 0.0435, so 0.04 was inside the spread:
+error up to 0.0441, so 0.04 was inside the spread:
 
 | Run 25, 40 cells, `weno_scaled` | Stop cycle | O₂ purity [%] | Largest error [points] |
 |---|---|---|---|
 | The test, Linux (GCC) | 124 | 98.8985 | 0.0385 |
 | The test, Windows (MSVC) | 105 | 98.8982 | 0.0382 |
+| The test, macOS (Apple clang, arm64) | 95 | 98.8965 | 0.0365 |
 | Linux, round-off changed (29 runs, 11 different results) | 92 to 135 | 98.8966 to 98.9035 | 0.0435 |
 | Windows, round-off changed (13 runs, 6 different results) | 100 to 155 | 98.8941 to 98.9012 | 0.0412 |
+| macOS, round-off changed (10 runs, 3 different results) | 95 to 119 | 98.8965 to 98.9041 | 0.0441 |
 | Linux, no CSS acceleration, round-off changed (3 runs) | 181 to 183 | 98.8991 | 0.0391 |
-| Linux and Windows, `css.state_tolerance` 2×10⁻⁶, round-off changed (7 runs) | 211 to 252 | 98.8995 to 98.8998 | 0.0398 |
+| All three platforms, `css.state_tolerance` 2×10⁻⁶, round-off changed (8 runs) | 211 to 252 | 98.8995 to 98.8998 | 0.0398 |
 
 "Round-off changed" is one of these changes: a different order of the three loadings in the
-sum that scales the acceleration, the maths library without its FMA instructions, or an
+sum that scales the acceleration, the maths library without its FMA instructions (not on macOS), or an
 initial pressure that is different by a factor of 1 ± 2.4×10⁻¹⁴ or less.
 
 - **Cause.** The Anderson acceleration amplifies a difference in the last bit. Thus the runs
