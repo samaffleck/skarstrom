@@ -37,8 +37,8 @@ sim["variable[t_feed]"] = "40 [s]"
 sim["step[Feed].time"] = "t_feed"          # both steps now follow t_feed
 sim["step[Blowdown].time"] = "t_feed"
 sim["endpoint[2].pressure"] = "P_high / 2"
-sim["endpoint[1].y[CarbonDioxide]"] = "y_feed"       # an inlet composition
-sim["endpoint[1].y[Nitrogen]"] = "1 - y_feed"
+sim["line[Feed].y[CarbonDioxide]"] = "y_feed"        # the composition of a source
+sim["line[Feed].y[Nitrogen]"] = "1 - y_feed"
 ```
 
 Use the name of a variable in any numeric field. For example, use `P_high` as the final value of a pressure profile. Use `t_feed` in two step times to keep the two times equal.

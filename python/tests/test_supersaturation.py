@@ -13,8 +13,8 @@ def _humid_dac(y_water):
     sim = sk.examples.Illustrative_Humid_DAC_Breakthrough.load()
     sim["layer[1].cells"] = 10
     sim["step[1].time"] = 300.0
-    sim["endpoint[1].y[Water]"] = y_water
-    sim["endpoint[1].y[Nitrogen]"] = 1.0 - y_water - 0.0004
+    sim["line[1].y[Water]"] = y_water
+    sim["line[1].y[Nitrogen]"] = 1.0 - y_water - 0.0004
     return sim
 
 

@@ -10,6 +10,7 @@
 #include <limits>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <set>
 #include <stdexcept>
 #include <unordered_map>
@@ -2081,7 +2082,17 @@ namespace adsim {
 
   Parameter& ParameterRegistry::Get(std::string_view path) {
     if (Parameter* p = Find(path)) return *p;
-    throw std::out_of_range("no parameter '" + std::string(path) + "' in this deck");
+    std::string what = "no parameter '" + std::string(path) + "' in this deck";
+    // A value that a line gives is listed at the line only: name it.
+    size_t id = 0;
+    int end = 0;
+    const std::string text(path);
+    if (std::sscanf(text.c_str(), "endpoint[%zu]%n", &id, &end) == 1 && end > 0)
+      if (const auto h = data_.cycle.FindEndpoint(id); h && h->LineId() != 0) {
+        const std::string at = "line[" + std::to_string(h->LineId()) + "]" + text.substr(end);
+        if (Find(at)) what += "; its source or sink gives it: '" + at + "'";
+      }
+    throw std::out_of_range(what);
   }
 
   std::vector<Parameter*> ParameterRegistry::Tunable() {

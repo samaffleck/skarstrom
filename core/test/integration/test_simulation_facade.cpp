@@ -50,13 +50,15 @@ Simulation ShortPerez() {
 }  // namespace
 
 TEST(SimulationFacade, LoadsBothJsonRootsAndRoundTrips) {
-  Simulation a = Simulation::FromFile(Deck("Ward2022_Q100ccm.json"));  // version 1, "value0" root
+  const std::string v1 =  // version 1, "value0" root
+      (std::filesystem::current_path() / "test" / "deck_formats" / "v1" / "Perez2019_D1.json").string();
+  Simulation a = Simulation::FromFile(v1);
   const std::string json = a.ToJson();                                      // version 2
   ASSERT_NE(json.find("\"format\": \"skarstrom-deck\""), std::string::npos);
   EXPECT_EQ(a.SaveText(), json);
 
   Simulation b = Simulation::FromJson(json);
-  Simulation c = Simulation::FromJson(ReadFile(Deck("Ward2022_Q100ccm.json")));
+  Simulation c = Simulation::FromJson(ReadFile(v1));
   for (Simulation* s : {&b, &c}) {
     EXPECT_EQ(s->Components(), a.Components());
     EXPECT_EQ(s->StepNames(), a.StepNames());
@@ -130,16 +132,16 @@ TEST(SimulationFacade, ParametersTakeQuantitiesInCheckedUnits) {
   sim.SetParameterText(time, "2 min");
   EXPECT_DOUBLE_EQ(sim.GetParameter(time), 120.0);
   EXPECT_EQ(sim.GetParameterText(time), "2 [min]");
-  sim.SetParameterText("endpoint[1].temperature", "25 degC");
-  EXPECT_DOUBLE_EQ(sim.GetParameter("endpoint[1].temperature"), 298.15);
+  sim.SetParameterText("line[1].temperature", "25 degC");
+  EXPECT_DOUBLE_EQ(sim.GetParameter("line[1].temperature"), 298.15);
   sim.SetParameterText("endpoint[2].pressure", "1.2 bar");
   EXPECT_DOUBLE_EQ(sim.GetParameter("endpoint[2].pressure"), 1.2e5);
   sim.SetParameterText("adsorbent[1].heat_capacity", "0.92 kJ/(kg-K)");
   EXPECT_DOUBLE_EQ(sim.GetParameter("adsorbent[1].heat_capacity"), 920.0);
 
   // A Real parameter (a mole fraction) converts to a number.
-  sim.SetParameterText("endpoint[1].y[CarbonDioxide]", "15 %");
-  EXPECT_DOUBLE_EQ(sim.GetParameter("endpoint[1].y[CarbonDioxide]"), 0.15);
+  sim.SetParameterText("line[1].y[CarbonDioxide]", "15 %");
+  EXPECT_DOUBLE_EQ(sim.GetParameter("line[1].y[CarbonDioxide]"), 0.15);
 
   // The wrong dimension is an error that names both, and changes nothing.
   try {
@@ -151,8 +153,8 @@ TEST(SimulationFacade, ParametersTakeQuantitiesInCheckedUnits) {
     EXPECT_NE(what.find("pressure"), std::string::npos) << what;
   }
   EXPECT_DOUBLE_EQ(sim.GetParameter(time), 120.0);
-  EXPECT_THROW(sim.SetParameterText("endpoint[1].y[CarbonDioxide]", "3 K"), std::invalid_argument);
-  EXPECT_THROW(sim.SetParameterText("endpoint[1].temperature", "2*1 [bar]"), std::invalid_argument);
+  EXPECT_THROW(sim.SetParameterText("line[1].y[CarbonDioxide]", "3 K"), std::invalid_argument);
+  EXPECT_THROW(sim.SetParameterText("line[1].temperature", "2*1 [bar]"), std::invalid_argument);
 
   // Plain numbers and formulas are untouched.
   sim.SetParameterText(time, "90");

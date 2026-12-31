@@ -96,10 +96,10 @@ namespace adsim {
     }
   }
 
-  // The same through a whole deck: a shipped deck with Hexane added to its
+  // The same through a whole deck: a version 1 deck with Hexane added to its
   // component list does not load, and the error names Hexane.
   TEST(FluidTests, DeckWithHexaneFailsToLoad) {
-    std::ifstream in("../examples/decks/Arora2021_LiLSX_PSA.json");
+    std::ifstream in("test/deck_formats/v1/Arora2021_LiLSX_PSA.json");
     ASSERT_TRUE(in) << "run from core/";
     std::stringstream ss;
     ss << in.rdbuf();

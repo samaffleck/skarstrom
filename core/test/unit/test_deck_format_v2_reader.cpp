@@ -188,6 +188,7 @@ TEST(DeckFormatV2Reader, EveryExampleDeckRoundTrips) {
   const auto decks = JsonFiles(kExamples);
   ASSERT_GE(decks.size(), 30u);
   for (const auto& path : decks) CheckRoundTrip(path.stem().string(), ReadText(path));
+  for (const auto& path : JsonFiles(kFixtures / "v1")) CheckRoundTrip("v1 " + path.stem().string(), ReadText(path));
 }
 
 // A cycle template (data/cycles) is a cycle archive: it is put in a deck with
@@ -363,7 +364,7 @@ TEST(DeckFormatV2Reader, IdsAreKeptAndCountersDerived) {
 // numbers, bit for bit.
 void CheckSameRun(const std::string& deck, int cells) {
   SCOPED_TRACE(deck);
-  const std::string v1 = ReadText(kExamples / (deck + ".json"));
+  const std::string v1 = ReadText(kFixtures / "v1" / (deck + ".json"));
   auto shorten = [&](UserData& d) {
     ParameterRegistry reg(d);
     for (auto& p : reg.All())
@@ -408,11 +409,11 @@ TEST(DeckFormatV2Reader, ShortRunsAreBitIdentical) {
   CheckSameRun("Illustrative_DAC_TVSA_Degradation", 10);  // degradation, heating medium
 }
 
-// The load time of the largest example deck, version 1 against version 2
+// The load time of the largest version 1 fixture, version 1 against version 2
 // (printed; the version 2 load must not be slower by more than a few times).
 TEST(DeckFormatV2Reader, LoadTimeOfTheLargestDeck) {
   fs::path largest;
-  for (const auto& p : JsonFiles(kExamples))
+  for (const auto& p : JsonFiles(kFixtures / "v1"))
     if (largest.empty() || fs::file_size(p) > fs::file_size(largest)) largest = p;
   const std::string v1 = ReadText(largest);
   UserData d;
@@ -479,7 +480,7 @@ Failure Load(const std::string& text) {
 bool Has(const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; }
 
 TEST(DeckFormatV2Reader, DetectsTheFormat) {
-  const std::string v1 = ReadText(kExamples / "Perez2019_D1.json");
+  const std::string v1 = ReadText(kFixtures / "v1" / "Perez2019_D1.json");
   DeckLoadReport report;
   UserData d;
   LoadDeck(d, v1, &report);
@@ -742,7 +743,8 @@ std::string Dump(UserData& d) {
 
 // Each frozen fixture test/deck_formats/v<N>/<name>.json (a deck of format
 // N) loads through the migration chain and gives the committed registry
-// values (<name>.expected.txt). A new format adds its migration, keeps the
+// values (<name>.expected.txt). The version 1 fixtures are example decks as they
+// were before the conversion to the current format. A new format adds its migration, keeps the
 // older fixtures and adds its own.
 TEST(DeckFormatV2Reader, FrozenFixturesReadAsExpected) {
   const bool update = std::getenv("ADSIM_UPDATE_DECK_FORMAT_FIXTURES") != nullptr;
@@ -759,7 +761,6 @@ TEST(DeckFormatV2Reader, FrozenFixturesReadAsExpected) {
     // Lines and a named pressure boundary (version 4).
     UserData lines;
     LoadDeck(lines, ReadText(kExamples / "Perez2019_A.json"));
-    MakeLinesFromDeck(lines);
     std::string err;
     for (const auto& h : lines.cycle.Endpoints())
       if (h.pressure) SetPressureBoundaryName(lines, h.id, "Bed end", err);
@@ -780,7 +781,7 @@ TEST(DeckFormatV2Reader, FrozenFixturesReadAsExpected) {
     std::ofstream(dir / "tapered.json", std::ios::binary) << SaveDeckV2(tapered);
   }
   size_t fixtures = 0;
-  for (int n = kDeckFormatVersion2; n <= kDeckFormatVersion; ++n) {
+  for (int n = 1; n <= kDeckFormatVersion; ++n) {
     const fs::path dir = kFixtures / ("v" + std::to_string(n));
     if (!fs::exists(dir)) continue;
     for (const auto& path : JsonFiles(dir)) {

@@ -454,13 +454,13 @@ TEST(DeckRoundTrip, RunDoesNotDependOnMapOrderInTheDeck) {
   for (const char* name : {"Perez2019_A.json", "Casas2012_Fig4_50_50_15bar_25C.json", "Streb2021_A1.json"}) {
     SCOPED_TRACE(name);
     const std::string deck = (kExamples / name).string();
-    const std::string reversed_json = WithMapsReversed(ReadFile(deck));
 
     // The reversal must reach the loaded deck: it changes the iteration order
     // of the unordered maps. (Saves write every map in key order, so the
     // saved text is the same.)
     UserData a, b;
     LoadFromJson(a, deck);
+    const std::string reversed_json = WithMapsReversed(Snapshot(a));
     ASSERT_NO_THROW(LoadFromJsonText(b, reversed_json));
     ASSERT_NE(IterationOrder(a), IterationOrder(b)) << "reversing the deck's maps changed nothing";
 

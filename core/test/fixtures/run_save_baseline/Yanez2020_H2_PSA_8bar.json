@@ -1,8 +1,7 @@
 {
   "deck": "Yanez2020_H2_PSA_8bar.json",
-  "load_save_is_file": true,
-  "fnv1a64": "6c7485ec879f571a",
-  "bytes": 23661,
+  "fnv1a64": "6a3c8b071df61119",
+  "bytes": 23850,
   "run_writes": [],
   "run_writes_numbers": []
 }

@@ -1,8 +1,7 @@
 {
   "deck": "Streb2021_A2.json",
-  "load_save_is_file": true,
-  "fnv1a64": "412db980e4065b21",
-  "bytes": 35643,
+  "fnv1a64": "42f2b66b01fdc7e7",
+  "bytes": 35886,
   "run_writes": [],
   "run_writes_numbers": []
 }

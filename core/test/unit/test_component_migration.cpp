@@ -154,11 +154,12 @@ TEST(ComponentMigration, LeavesOtherDecksUnchanged) {
   EXPECT_EQ(not_json, R"({"Air": )");
 }
 
-// A shipped CO2/N2 deck saved with Air in place of Nitrogen loads, through
+// A CO2/N2 deck saved (version 1) with Air in place of Nitrogen loads, through
 // every load function, to the same deck as the original.
 TEST(ComponentMigration, OldAirDeckLoadsAsTheNitrogenDeck) {
-  const std::string n2_json = ReadFile(kExamples / "Ward2024.json");
-  ASSERT_FALSE(n2_json.empty());
+  UserData deck;
+  LoadFromJson(deck, (kExamples / "Ward2024.json").string());
+  const std::string n2_json = Snapshot(deck);
   const std::string air_json = ReplaceAll(n2_json, "\"Nitrogen\"", "\"Air\"");
   ASSERT_NE(air_json, n2_json);
 
