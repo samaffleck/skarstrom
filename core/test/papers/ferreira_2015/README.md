@@ -288,7 +288,10 @@ less, or (Linux, 2 of the runs) the maths library without its FMA and AVX2 instr
   ([#584](https://github.com/samaffleck/skarstrom/issues/584)). Thus the test failed on some
   Windows CI runs only. Now one binary gives one value, but this value is different on each
   platform.
-- **The CPU model has no effect.** On Linux, an Intel Xeon and an AMD EPYC runner gave the same results.
+- **The CPU model has no effect.** An Intel Xeon and an AMD EPYC gave the same results on
+  Linux, and also on Windows.
+- **macOS.** The spread was not measured there with this rate expression. The test passes
+  there (CI, Apple clang, arm64).
 - **A tighter CSS tolerance is not a solution.** It removes most of the spread, but the
   converged error is itself more than 0.04.
 
