@@ -814,7 +814,7 @@ namespace adsim {
 	double MixedAdsorbentLayer::GetTaylorArisKappa() const {
 		switch (kind_) {
 			case LayerKind::Packed: return 0.0;
-			case LayerKind::Monolith: return 192.0;
+			case LayerKind::Monolith: return structured_.channel_shape_ == ChannelShape::Circular ? 192.0 : 119.382;
 			case LayerKind::Laminate: return 840.0;
 		}
 		return 0.0;
