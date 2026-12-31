@@ -63,6 +63,7 @@ $$
 - The engine sets a negative $y_{i,\text{in}}$ to zero, then normalises the mole fractions to a sum of 1.
 - Only a *None* (set-flow) stream takes its flow from the tank. A *valve* stream, a *pump* stream and a pressure inlet take only the temperature and the composition of the tank (see [Boundary Conditions](boundary-conditions.md#drawing-gas-from-another-step-buffer-tank)).
 - With `max_pressure`, the tank inflow of a set-flow inlet stops at that bed-end pressure. The gas that the tank does not deliver stays in the tank. See [Limiting a replayed inflow](connecting-beds.md#limiting-a-replayed-inflow) for the weight. *New in 0.22.*
+- With `endpoint[N].buffer_tank.heater`, the gas enters at the temperature that you set on the inlet, not at $T_\text{in}$. The engine reports the duty. See [Heater on a buffer-tank inlet](boundary-conditions.md#heater-on-a-buffer-tank-inlet). *New in 0.29.*
 
 !!! warning "Limits of the buffer tank"
     - The buffer tank is a **time-averaged re-injection model**. It is not a vessel with its own volume or pressure dynamics.

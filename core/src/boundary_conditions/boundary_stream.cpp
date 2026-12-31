@@ -159,6 +159,10 @@ namespace adsim {
     sample.temperature = temperature;
     sample.pressure = boundary_pressure;
     sample.end_cell_pressure = P[i + d];
+    if (direction_ == BoundaryDirection::INLET && !isothermal_temperature_) {
+      sample.heater_inlet_temperature = buffer_tank_.HeaterSourceTemperature(run);
+      if (sample.heater_inlet_temperature > 0.0) sample.heater_outlet_temperature = InletTemperature(run, time);
+    }
     sample.component_molar_flow = std::move(component_molar_flow);
     sample.mole_fraction = std::move(logged_mole_fraction);
     return sample;
@@ -791,6 +795,7 @@ namespace adsim {
     pressure_boundary_.clear();
     end_cell_pressure_.clear();
     electrical_power_.clear();
+    heater_duty_.clear();
     time_series_.clear();
     component_molar_flow_.clear();
     mole_fraction_boundary_.clear();

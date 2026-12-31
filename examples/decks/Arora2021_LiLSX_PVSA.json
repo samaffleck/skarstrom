@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v4.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v5.json",
   "format": "skarstrom-deck",
-  "format_version": 4,
+  "format_version": 5,
   "info": {
     "title": "Arora 2021 - LiLSX PVSA",
     "description": "4-step Skarstrom PVSA, air separation to O2, LiLSX adsorbent (Table 4)",

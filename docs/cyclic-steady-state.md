@@ -103,8 +103,16 @@ The RMS is over the cells. The fields $f$ and their scales $s_f$ are:
 | Slow-site loading of a dual-rate LDF component | as the loading |
 | Gas mole fraction of each component | 1 |
 | Fluid, solid and wall temperature | RMS of the field |
-| Liquid film on the wall (only when a component condenses on the wall) | RMS of the field, at least 10⁻⁶ mol/m² |
-| Liquid hold-up on the solid (only when a component condenses on the solid) | RMS of the field, at least 10⁻⁶ mol/m³ |
+| Liquid film on the wall (only when a component condenses on the wall) | RMS of the field, at least 10⁻⁶ mol/m² (see below) |
+| Liquid hold-up on the solid (only when a component condenses on the solid) | RMS of the field, at least 10⁻⁶ mol/m³ (see below) |
+
+For the two liquid fields, only the change above the absolute tolerance $a$ of the solver counts ($a$ = 10⁻⁶ mol/m² for the film, 10⁻⁶ mol/m³ for the hold-up). *Changed in 0.29.* The term is (`CyclicSteadyState::CondensateChange`):
+
+$$
+\frac{\max\left(\operatorname{RMS}\left(x^{\,c} - x^{\,c-1}\right) - a,\thickspace 0\right)}{\max\left(\operatorname{RMS}(x^{\,c}),\thickspace a\right)}
+$$
+
+A bed or a wall that is dry at the end of the cycle holds only integrator noise, up to approximately $a$. Without the subtraction, the test asked this noise to repeat to $\varepsilon_{\text{state}}\,a$ (2×10⁻¹¹ at the default), and a deck could fail to reach CSS although its KPIs were constant. For a wet field with an RMS of 1, the subtraction is 10⁻⁶.
 
 The total loading is the scale of each loading. Thus the round-off of a trace component cannot control the test. The floor of 10⁻⁸ mol/kg is the absolute tolerance of the solver on the loadings. Thus the round-off loadings of an inert packing do not control the test either. The loadings hold almost all of the inventory of a component. Thus the state test measures the drift that the balance can hide. The state test does not include the pressure or the total gas concentration.
 

@@ -118,6 +118,9 @@ set(ADSIM_SLOW_TESTS
     # wall film and the hold-up both on.
     "HumidDacTvsaHoldup.ReachesCssWithTheWaterBalanceClosed"
     "HumidDacTvsaHoldup.FilmAndHoldupTogetherCloseTheWaterBalance"
+    # The two decks with condensed water to CSS with weno_scaled (issue #576;
+    # ~8 s each). CSSCondensedWater.* has the quick checks of the norm.
+    "CSSCondensedWaterDecks.*"
     # A lower step-growth threshold (IDASettings::step_growth_threshold_): fewer
     # steps, the same result (four runs of five cycles, a check of an opt-in).
     "StepGrowthThreshold.*"

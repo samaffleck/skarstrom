@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v4.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v5.json",
   "format": "skarstrom-deck",
-  "format_version": 4,
+  "format_version": 5,
   "info": {
     "title": "Dolat 2025 - CO2 capture and methanation on a NiRu-Ca/Al dual function material",
     "description": "Cyclic CO2 capture and methanation on 2.0 g of 15Ni-1Ru-10CaO/Al2O3 DFM at 380 C, 1 atm, isothermal (Dolat et al., Comput. Chem. Eng. 2025, doi:10.1016/j.compchemeng.2025.109537): adsorption of 12.2 % CO2/N2 for 1200 s, N2 purge for 900 s, hydrogenation in 10 % H2/N2 for 1800 s. The paper's coverage kinetics as reactions with adsorbed species on a solid with inert isotherms, switched by step (the per-step reaction scope); Omega(T) from Table 3 through the variable T_bed.",

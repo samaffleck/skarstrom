@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v4.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v5.json",
   "format": "skarstrom-deck",
-  "format_version": 4,
+  "format_version": 5,
   "info": {
     "title": "Henrotin 2024 - breakthrough on MIL-160(Al)",
     "description": "Breakthrough of 1 Nm3/h of 15.4/84.6 CO2/N2 through one column of the UMONS VPSA pilot (30 cm x 7.01 cm), Henrotin et al. (2024), Section 3.1. The bed starts clean, full of N2 at the run pressure. Isotherms: the authors' fits (SI Table S1). Mixtures by IAST. Heat transfer, heat capacity, CO2 rate coefficient, vacuum pump speed and dead volumes are fitted to the pilot's measurements; the axial dispersion is the Ruthven correlation.",

@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v4.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v5.json",
   "format": "skarstrom-deck",
-  "format_version": 4,
+  "format_version": 5,
   "info": {
     "title": "Illustrative DAC TVSA with oxidative degradation - Lewatit VP OC 1065",
     "description": "ILLUSTRATIVE, not a validated reproduction. Temperature-vacuum swing cycle for direct air capture on the library adsorbent Lewatit VP OC 1065 with its oxidative degradation mechanism (Snackers et al. 2026: first order in O2 and in the CO2 activity). Dry air (21 % O2, 400 ppm CO2) pressurisation and adsorption (5.63 h), blowdown to 0.01 bar, heating (250 s) and desorption (4.84 h) with a 100 C medium at 0.01 bar, closed oxygen-free cooling with the medium ramped down to the cooling end temperature (variable T_cool_end, 85 C) before air is let in again. The oxidation peaks at the first air contact after cooling. Flow, bed and exchanger are round numbers for the example.",

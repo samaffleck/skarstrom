@@ -217,6 +217,31 @@ namespace adsim {
     return out;
   }
 
+  namespace {
+    // RMS over the finite cells of a row, and of the difference of two rows.
+    double RowRms(const std::vector<double>& x) {
+      double s = 0.0; size_t n = 0;
+      for (double v : x) if (std::isfinite(v)) { s += v * v; ++n; }
+      return n ? std::sqrt(s / static_cast<double>(n)) : 0.0;
+    }
+
+    double RowRmsDifference(const std::vector<double>& a, const std::vector<double>& b) {
+      double s = 0.0; size_t n = 0;
+      const size_t m = std::min(a.size(), b.size());
+      for (size_t i = 0; i < m; ++i) {
+        const double d = a[i] - b[i];
+        if (std::isfinite(d)) { s += d * d; ++n; }
+      }
+      return n ? std::sqrt(s / static_cast<double>(n)) : 0.0;
+    }
+  }
+
+  double CyclicSteadyState::CondensateChange(const std::vector<double>& current,
+                                             const std::vector<double>& previous) {
+    const double resolved = RowRmsDifference(current, previous) - kCondensateAbsTol;
+    return std::max(resolved, 0.0) / std::max(RowRms(current), kCondensateAbsTol);
+  }
+
   double CyclicSteadyState::EndOfCycleStateChange(const EquationLog& logger, int cycle_index) {
     if (cycle_index < 1) return -1.0;
     const int last_step = static_cast<int>(logger.sys_data.step_list_.size()) - 1;
@@ -240,55 +265,27 @@ namespace adsim {
       auto it = c->second.find(type);
       return it == c->second.end() ? nullptr : &it->second;
     };
-    // RMS over the finite cells of a row, and of the difference of two rows.
-    auto rms = [](const std::vector<double>& x) {
-      double s = 0.0; size_t n = 0;
-      for (double v : x) if (std::isfinite(v)) { s += v * v; ++n; }
-      return n ? std::sqrt(s / static_cast<double>(n)) : 0.0;
-    };
-    auto rms_diff = [](const std::vector<double>& a, const std::vector<double>& b) {
-      double s = 0.0; size_t n = 0;
-      const size_t m = std::min(a.size(), b.size());
-      for (size_t i = 0; i < m; ++i) {
-        const double d = a[i] - b[i];
-        if (std::isfinite(d)) { s += d * d; ++n; }
-      }
-      return n ? std::sqrt(s / static_cast<double>(n)) : 0.0;
-    };
 
     double change = 0.0;
     auto add = [&](const std::vector<double>* a, const std::vector<double>* b, double scale) {
       if (!a || !b || a->size() != b->size()) return;
       if (!(scale > 1e-300)) return;  // an all-zero field (e.g. no loading) cannot drift
-      change = std::max(change, rms_diff(*a, *b) / scale);
+      change = std::max(change, RowRmsDifference(*a, *b) / scale);
     };
 
     for (VariableType type : {VariableType::TEMPERATURE, VariableType::SOLID_TEMPERATURE,
                               VariableType::WALL_TEMPERATURE}) {
       const auto* a = last_row(bulk(curr, type));
       const auto* b = last_row(bulk(prev, type));
-      if (a) add(a, b, rms(*a));
+      if (a) add(a, b, RowRms(*a));
     }
 
-    // The wall liquid film (logged only when a component condenses on the
-    // wall). Its scale is floored at the unknown's absolute tolerance
-    // (1e-6 mol/m2, Equations::wall_liquid_film): a dry wall holds only
-    // round-off, which must not read as an O(1) change.
-    {
-      constexpr double kFilmAbsTol = 1e-6;  // [mol/m2]
-      const auto* a = last_row(bulk(curr, VariableType::WALL_LIQUID_FILM));
-      const auto* b = last_row(bulk(prev, VariableType::WALL_LIQUID_FILM));
-      if (a) add(a, b, std::max(rms(*a), kFilmAbsTol));
-    }
-
-    // The liquid hold-up on the solid (logged only when a component
-    // condenses on the solid), floored likewise at its absolute tolerance
-    // (1e-6 mol/m3, Equations::liquid_holdup): a dry bed holds only round-off.
-    {
-      constexpr double kHoldupAbsTol = 1e-6;  // [mol/m3]
-      const auto* a = last_row(bulk(curr, VariableType::LIQUID_HOLDUP));
-      const auto* b = last_row(bulk(prev, VariableType::LIQUID_HOLDUP));
-      if (a) add(a, b, std::max(rms(*a), kHoldupAbsTol));
+    // The wall liquid film and the liquid hold-up on the solid (each logged
+    // only when a component condenses there): the resolved change only.
+    for (VariableType type : {VariableType::WALL_LIQUID_FILM, VariableType::LIQUID_HOLDUP}) {
+      const auto* a = last_row(bulk(curr, type));
+      const auto* b = last_row(bulk(prev, type));
+      if (a && b && a->size() == b->size()) change = std::max(change, CondensateChange(*a, *b));
     }
 
     const auto& components = logger.sys_data.components_;
@@ -305,7 +302,7 @@ namespace adsim {
     // round-off (1e-26 to 1e-22 mol/kg, of either sign), which divided by its own RMS
     // read as an O(1) change and kept the state test from ever passing.
     constexpr double kLoadingAbsTol = 1e-8;  // [mol/kg]
-    const double loading_scale = std::max(rms(total_loading), kLoadingAbsTol);
+    const double loading_scale = std::max(RowRms(total_loading), kLoadingAbsTol);
     // A liquid deck measures each trace component against its own scale:
     // its reference mole fraction x_ref and loading q*(x_ref)
     // (Equations::ScaleTraceTolerances). With weight 1 and the total loading,

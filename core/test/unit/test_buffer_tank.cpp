@@ -453,4 +453,92 @@ namespace adsim {
     }
   }
 
+  // The tank's heater (BufferTankSource::heater_): the gas reaches the inlet at
+  // the inlet's own temperature, with the tank's composition, for every kind of
+  // inlet. It is upstream of a compressor. The sample gives the temperatures on
+  // both sides of it, and none before the tank has gas or in an isothermal run.
+  TEST(BufferTankHeaterTest, EveryKindOfInletIsAtItsSetTemperature) {
+    const double P_bed = 3e5, T_set = 400.0;
+    const Equations state = MakeBedState(P_bed, 320.0, 0.21);
+    CycleEndpointSummary& summary = state.Run().Endpoint(kTankSource).summary;
+    const auto heated_tank = [&](BufferTankSource& tank) {
+      tank.Activate("Src", "Stream 1");
+      tank.source_endpoint_id_ = kTankSource;
+      tank.heater_ = true;
+    };
+
+    BoundaryStream set_flow;
+    set_flow.boundary_flow_ = std::make_unique<MolarFlowBoundaryValue>();  // the fixture has no bed area for a velocity
+    ValveBoundaryStream valve;
+    valve.valve_.cv_ = 1.0;
+    valve.boundary_value_ = std::make_unique<ConstantBoundaryValue>(5e5);
+    PumpBoundaryStream pump;
+    dynamic_cast<ConstantPumpPowerModel&>(*pump.power_).power_ = 2000.0;
+    auto& comp = dynamic_cast<Compressor&>(*pump.pump_);
+    comp.suction_pressure_ = 1e5;
+    comp.energy_eq_ = CreateCompressorEnergyModel(CompressorEnergyType::ADIABATIC);
+
+    for (IBoundaryStream* s : {static_cast<IBoundaryStream*>(&set_flow), static_cast<IBoundaryStream*>(&valve),
+                               static_cast<IBoundaryStream*>(&pump)}) {
+      SCOPED_TRACE(static_cast<int>(s->GetType()));
+      s->SetDirection(BoundaryDirection::INLET);
+      s->temperature_ = T_set;
+      s->mole_fraction = kAssumedY;
+      s->step_time_cached_ = 10.0;
+      heated_tank(s->buffer_tank_);
+      const double T_bed_inlet = s == &pump ? comp.CalculateOutletTemperature(P_bed, T_set) : T_set;
+
+      summary = MakeTankSummary();
+      summary.is_valid = true;
+      const InletView v = ViewInlet(*s, state, BoundaryLocation::BOTTOM);
+      EXPECT_GT(v.n, 0.0);
+      EXPECT_NEAR(v.T, T_bed_inlet, 1e-9);
+      EXPECT_NEAR(v.y_o2, 0.35, 1e-12);
+      EndpointSample sample = s->Sample(state, 2.0, BoundaryLocation::BOTTOM);
+      EXPECT_NEAR(sample.temperature, T_bed_inlet, 1e-9);
+      EXPECT_DOUBLE_EQ(sample.heater_inlet_temperature, 340.0);
+      EXPECT_DOUBLE_EQ(sample.heater_outlet_temperature, T_set);
+
+      s->isothermal_temperature_ = 310.0;
+      EXPECT_EQ(s->Sample(state, 2.0, BoundaryLocation::BOTTOM).heater_inlet_temperature, 0.0);
+      s->isothermal_temperature_.reset();
+      s->buffer_tank_.heater_ = false;
+      EXPECT_EQ(s->Sample(state, 2.0, BoundaryLocation::BOTTOM).heater_inlet_temperature, 0.0);
+      EXPECT_NEAR(s->InletTemperature(state.Run(), 2.0), 340.0, 1e-12);
+      s->buffer_tank_.heater_ = true;
+      summary.is_valid = false;  // the source has not run
+      EXPECT_EQ(s->Sample(state, 2.0, BoundaryLocation::BOTTOM).heater_inlet_temperature, 0.0);
+      EXPECT_NEAR(s->InletTemperature(state.Run(), 2.0), T_set, 1e-12);
+    }
+
+    // A pressure inlet, with the set temperature a ramp.
+    PressureBoundaryCondition bc;
+    bc.location_ = BoundaryLocation::BOTTOM;
+    bc.direction_ = BoundaryDirection::INLET;
+    bc.mole_fraction_ = kAssumedY;
+    bc.pressure_ = std::make_unique<ConstantBoundaryValue>(P_bed);
+    auto ramp = std::make_unique<LinearBoundaryValue>();
+    ramp->start_value_ = 350.0;
+    ramp->end_value_ = 450.0;
+    ramp->ramp_time_ = 10.0;
+    bc.temperature_profile_ = std::move(ramp);
+    heated_tank(bc.buffer_tank_);
+    Equations flowing = MakeBedState(P_bed, 320.0, 0.21);
+    flowing.Run().Endpoint(kTankSource).summary = MakeTankSummary();
+    flowing.Run().Endpoint(kTankSource).summary.is_valid = true;
+    flowing.molar_flow_rate.var.assign(kCells + 1, 0.1);
+    const EndpointSample sample = bc.Sample(flowing, 5.0);
+    EXPECT_NEAR(sample.temperature, 400.0, 1e-9);
+    EXPECT_DOUBLE_EQ(sample.heater_inlet_temperature, 340.0);
+    EXPECT_NEAR(sample.heater_outlet_temperature, 400.0, 1e-9);
+  }
+
+  TEST(BufferTankHeaterTest, RemovingTheTankRemovesTheHeater) {
+    BufferTankSource tank;
+    tank.Activate("Src", "Stream 1");
+    tank.heater_ = true;
+    tank.Deactivate();
+    EXPECT_FALSE(tank.heater_);
+  }
+
 } // end adsim namespace
