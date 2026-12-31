@@ -240,7 +240,7 @@ The errors are the same or a little smaller. The steps change by −18 % to +19 
 - The first run of `Illustrative_Humid_DAC_TVSA` on 80 cells with `weno_scaled` stopped with a Newton convergence failure, in an accelerated run from the state of the 40-cell grid. The same run with Newton-Krylov acceleration completed, and so did runs of the deck as shipped on 60, 80 and 100 cells.
 - The integrator tolerance (10⁻⁶) is the same in all the runs. Its own effect on the recovery (about 5×10⁻⁵ on a [test cycle](#convergence-of-the-results)) is common to both schemes.
 
-**Condensed water (hold-up or wall film).** The two example decks with condensed water run `weno_scaled`, as the other decks do. *Changed in 0.29* (they stored `weno`). All three schemes reach CSS at the same cycle on 20 cells:
+**Condensed water (hold-up or wall film).** The two example decks with condensed water run `weno_scaled`, as the other decks do. *Changed in 0.30* (they stored `weno`). All three schemes reach CSS at the same cycle on 20 cells:
 
 | Deck (20 cells) | `weno` | `van_leer` | `weno_scaled` |
 |---|---|---|---|
