@@ -1,3166 +1,705 @@
 {
-    "value0": {
-        "cereal_class_version": 4,
-        "Adsorbent_Directory": {
-            "cereal_class_version": 1,
-            "Adsorbents": [
-                {
-                    "key": 1,
-                    "value": {
-                        "cereal_class_version": 6,
-                        "Name": "CALF-20",
-                        "Density": {
-                            "cereal_class_version": 2,
-                            "Value": 570.0,
-                            "Expression": "5.7e+02",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Specific_Heat_Capacity": {
-                            "Value": 1350.0,
-                            "Expression": "1.35e+03",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Thermal_Conductivity": {
-                            "Value": 0.63,
-                            "Expression": "0.63",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Adsorption_Source": {
-                            "cereal_class_version": 2,
-                            "Mass_Transfer_Models": [
-                                {
-                                    "key": "CarbonDioxide",
-                                    "value": {
-                                        "polymorphic_id": 2147483649,
-                                        "polymorphic_name": "adsim::LinearDrivingForce",
-                                        "ptr_wrapper": {
-                                            "valid": 1,
-                                            "data": {
-                                                "cereal_class_version": 1,
-                                                "value0": {
-                                                    "Mass_Transfer_Coefficient_Model": {
-                                                        "polymorphic_id": 2147483650,
-                                                        "polymorphic_name": "adsim::MassTransferCoefficientSeriesResistance",
-                                                        "ptr_wrapper": {
-                                                            "valid": 1,
-                                                            "data": {
-                                                                "cereal_class_version": 3,
-                                                                "value0": {},
-                                                                "Film_Resistance_Factor": {
-                                                                    "Value": 1.0,
-                                                                    "Expression": "1",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Tortuosity": {
-                                                                    "Value": 3.0,
-                                                                    "Expression": "3",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Macropore_Void_Fraction": {
-                                                                    "Value": 0.35,
-                                                                    "Expression": "0.35",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Molecular_Diffusion_Coefficient": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Crystal_Radius": {
-                                                                    "Value": 0.000001,
-                                                                    "Expression": "1e-06",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Micropore_Diffusivity": {
-                                                                    "Value": 1e-13,
-                                                                    "Expression": "1e-13",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Micropore_Activation_Energy": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Capacity_Factor": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Concentration_Floor": {
-                                                                    "Value": 0.001,
-                                                                    "Expression": "0.001",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Resistances": {
-                                                                    "cereal_class_version": 3,
-                                                                    "Film": false,
-                                                                    "Macropore": true,
-                                                                    "Knudsen": false,
-                                                                    "Micropore": false,
-                                                                    "Lumped": false,
-                                                                    "Molecular": true,
-                                                                    "Surface": false
-                                                                },
-                                                                "Capacity_Factor_Mode": 2,
-                                                                "Mass_Transfer_Coefficient": {
-                                                                    "Value": 0.5,
-                                                                    "Expression": "0.5",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Activation_Energy": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Pore_Radius": {
-                                                                    "Value": 1e-9,
-                                                                    "Expression": "1e-09",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Surface_Diffusivity": {
-                                                                    "Value": 1e-10,
-                                                                    "Expression": "1e-10",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Surface_Activation_Energy": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                },
-                                {
-                                    "key": "Nitrogen",
-                                    "value": {
-                                        "polymorphic_id": 1,
-                                        "ptr_wrapper": {
-                                            "valid": 1,
-                                            "data": {
-                                                "value0": {
-                                                    "Mass_Transfer_Coefficient_Model": {
-                                                        "polymorphic_id": 2,
-                                                        "ptr_wrapper": {
-                                                            "valid": 1,
-                                                            "data": {
-                                                                "value0": {},
-                                                                "Film_Resistance_Factor": {
-                                                                    "Value": 1.0,
-                                                                    "Expression": "1",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Tortuosity": {
-                                                                    "Value": 3.0,
-                                                                    "Expression": "3",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Macropore_Void_Fraction": {
-                                                                    "Value": 0.35,
-                                                                    "Expression": "0.35",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Molecular_Diffusion_Coefficient": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Crystal_Radius": {
-                                                                    "Value": 0.000001,
-                                                                    "Expression": "1e-06",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Micropore_Diffusivity": {
-                                                                    "Value": 1e-13,
-                                                                    "Expression": "1e-13",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Micropore_Activation_Energy": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Capacity_Factor": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Concentration_Floor": {
-                                                                    "Value": 0.001,
-                                                                    "Expression": "0.001",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Resistances": {
-                                                                    "Film": false,
-                                                                    "Macropore": true,
-                                                                    "Knudsen": false,
-                                                                    "Micropore": false,
-                                                                    "Lumped": false,
-                                                                    "Molecular": true,
-                                                                    "Surface": false
-                                                                },
-                                                                "Capacity_Factor_Mode": 2,
-                                                                "Mass_Transfer_Coefficient": {
-                                                                    "Value": 0.5,
-                                                                    "Expression": "0.5",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Activation_Energy": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Pore_Radius": {
-                                                                    "Value": 1e-9,
-                                                                    "Expression": "1e-09",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Surface_Diffusivity": {
-                                                                    "Value": 1e-10,
-                                                                    "Expression": "1e-10",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Surface_Activation_Energy": {
-                                                                    "Value": 0.0,
-                                                                    "Expression": "0",
-                                                                    "DisplayUnitIndex": 0
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            ],
-                            "Heat_Of_Adsorption": [
-                                {
-                                    "key": "CarbonDioxide",
-                                    "value": {
-                                        "Value": 38000.0,
-                                        "Expression": "3.8e+04",
-                                        "DisplayUnitIndex": 0
-                                    }
-                                },
-                                {
-                                    "key": "Nitrogen",
-                                    "value": {
-                                        "Value": 15000.0,
-                                        "Expression": "1.5e+04",
-                                        "DisplayUnitIndex": 0
-                                    }
-                                }
-                            ],
-                            "Isotherms": [
-                                {
-                                    "key": 9,
-                                    "value": {
-                                        "polymorphic_id": 2147483651,
-                                        "polymorphic_name": "adsim::ExtendedDualSiteLangmuirIsotherm_Concentration",
-                                        "ptr_wrapper": {
-                                            "valid": 1,
-                                            "data": {
-                                                "cereal_class_version": 2,
-                                                "value0": {},
-                                                "Isotherm_Params": [
-                                                    {
-                                                        "key": "CarbonDioxide",
-                                                        "value": {
-                                                            "cereal_class_version": 0,
-                                                            "IP_m1": {
-                                                                "Value": 2.687,
-                                                                "Expression": "2.687",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_b1": {
-                                                                "Value": 5.742e-7,
-                                                                "Expression": "5.742e-07",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_q1": {
-                                                                "Value": 35180.0,
-                                                                "Expression": "3.518e+04",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_m2": {
-                                                                "Value": 4.597,
-                                                                "Expression": "4.597",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_b2": {
-                                                                "Value": 3.684e-9,
-                                                                "Expression": "3.684e-09",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_q2": {
-                                                                "Value": 35030.0,
-                                                                "Expression": "3.503e+04",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    },
-                                                    {
-                                                        "key": "Nitrogen",
-                                                        "value": {
-                                                            "IP_m1": {
-                                                                "Value": 2.687,
-                                                                "Expression": "2.687",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_b1": {
-                                                                "Value": 7.466e-7,
-                                                                "Expression": "7.466e-07",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_q1": {
-                                                                "Value": 17910.0,
-                                                                "Expression": "1.791e+04",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_m2": {
-                                                                "Value": 4.597,
-                                                                "Expression": "4.597",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_b2": {
-                                                                "Value": 7.466e-7,
-                                                                "Expression": "7.466e-07",
-                                                                "DisplayUnitIndex": 0
-                                                            },
-                                                            "IP_q2": {
-                                                                "Value": 17910.0,
-                                                                "Expression": "1.791e+04",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    }
-                                                ]
-                                            }
-                                        }
-                                    }
-                                }
-                            ],
-                            "Isotherm_Map": [
-                                {
-                                    "key": "CarbonDioxide",
-                                    "value": 9
-                                },
-                                {
-                                    "key": "Nitrogen",
-                                    "value": 9
-                                }
-                            ],
-                            "Mixing_Rule": 0,
-                            "Heat_Of_Adsorption_Mode": [
-                                {
-                                    "key": "CarbonDioxide",
-                                    "value": 0
-                                },
-                                {
-                                    "key": "Nitrogen",
-                                    "value": 0
-                                }
-                            ]
-                        },
-                        "Particle_Void_Fraction": {
-                            "Value": 0.0,
-                            "Expression": "0",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Reaction_Source": {
-                            "cereal_class_version": 2,
-                            "Reactions": [],
-                            "Next_Reaction_ID": 0,
-                            "Reference_Capacities": []
-                        },
-                        "Pore_Structure": {
-                            "cereal_class_version": 2,
-                            "Pore_Radius": {
-                                "Value": 0.0,
-                                "Expression": "0",
-                                "DisplayUnitIndex": 0
-                            },
-                            "Tortuosity": {
-                                "Value": 3.0,
-                                "Expression": "3",
-                                "DisplayUnitIndex": 0
-                            },
-                            "Permeability": {
-                                "Value": 0.0,
-                                "Expression": "0",
-                                "DisplayUnitIndex": 0
-                            }
-                        }
-                    }
-                }
-            ],
-            "Next_ID": 1
-        },
-        "Bed": {
-            "cereal_class_version": 4,
-            "Shape": {
-                "index": 0,
-                "data": {
-                    "cereal_class_version": 0,
-                    "Diameter": {
-                        "Value": 0.021,
-                        "Expression": "0.021",
-                        "DisplayUnitIndex": 0
-                    }
-                }
-            },
-            "Wall": {
-                "cereal_class_version": 4,
-                "Material": 1,
-                "Density": {
-                    "Value": 7800.0,
-                    "Expression": "7.8e+03",
-                    "DisplayUnitIndex": 0
-                },
-                "Specific_Heat_Capacity": {
-                    "Value": 502.0,
-                    "Expression": "502",
-                    "DisplayUnitIndex": 0
-                },
-                "Thermal_Conductivity": {
-                    "Value": 10.0,
-                    "Expression": "1e+01",
-                    "DisplayUnitIndex": 0
-                },
-                "Wall_Thickness": {
-                    "Value": 0.002,
-                    "Expression": "0.002",
-                    "DisplayUnitIndex": 0
-                },
-                "Design_Pressure": {
-                    "Value": 0.0,
-                    "Expression": "0",
-                    "DisplayUnitIndex": 0
-                },
-                "Design_Temperature": {
-                    "Value": 293.0,
-                    "Expression": "293",
-                    "DisplayUnitIndex": 0
-                },
-                "Weld_Joint_Efficiency": {
-                    "Value": 1.0,
-                    "Expression": "1",
-                    "DisplayUnitIndex": 0
-                },
-                "Vacuum_Service": false,
-                "Design_Code": 0,
-                "Corrosion_Allowance": {
-                    "Value": 0.0,
-                    "Expression": "0",
-                    "DisplayUnitIndex": 0
-                }
-            },
-            "Layers": {
-                "cereal_class_version": 1,
-                "Layers": [
-                    {
-                        "cereal_class_version": 7,
-                        "Name": "CALF-20",
-                        "Domain": {
-                            "cereal_class_version": 0,
-                            "Number_Of_Cells": 80,
-                            "Length": {
-                                "Value": 0.3039120526877103,
-                                "Expression": "0.3039120526877103",
-                                "DisplayUnitIndex": 0
-                            }
-                        },
-                        "Bed_Void_Fraction": {
-                            "Value": 0.4,
-                            "Expression": "0.4",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Particle_Diameter": {
-                            "Value": 0.001,
-                            "Expression": "0.001",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Momentum_Model": 0,
-                        "Layer_Equations": {
-                            "cereal_class_version": 1,
-                            "Dispersion_Model": {
-                                "polymorphic_id": 2147483652,
-                                "polymorphic_name": "adsim::DispersionModelRuthven",
-                                "ptr_wrapper": {
-                                    "valid": 1,
-                                    "data": {
-                                        "cereal_class_version": 3,
-                                        "value0": {
-                                            "cereal_class_version": 0
-                                        }
-                                    }
-                                }
-                            },
-                            "Heat_Dispersion_Model": {
-                                "polymorphic_id": 2147483653,
-                                "polymorphic_name": "adsim::HeatDispersionModelConstant",
-                                "ptr_wrapper": {
-                                    "valid": 1,
-                                    "data": {
-                                        "cereal_class_version": 1,
-                                        "value0": {
-                                            "cereal_class_version": 0
-                                        },
-                                        "Constant_Longitudinal_Heat_Dispersion": {
-                                            "Value": 0.4,
-                                            "Expression": "0.4",
-                                            "DisplayUnitIndex": 0
-                                        }
-                                    }
-                                }
-                            },
-                            "Internal_Heat_Transfer_Model": {
-                                "polymorphic_id": 2147483654,
-                                "polymorphic_name": "adsim::ConstantInternalHeatTransferModel",
-                                "ptr_wrapper": {
-                                    "valid": 1,
-                                    "data": {
-                                        "cereal_class_version": 1,
-                                        "value0": {
-                                            "cereal_class_version": 0
-                                        },
-                                        "Gas_Wall_Heat_Transfer_Coefficient": {
-                                            "Value": 8.0,
-                                            "Expression": "8",
-                                            "DisplayUnitIndex": 0
-                                        }
-                                    }
-                                }
-                            },
-                            "External_Heat_Transfer_Model": {
-                                "polymorphic_id": 2147483655,
-                                "polymorphic_name": "adsim::ConstantExternalHeatTransferModel",
-                                "ptr_wrapper": {
-                                    "valid": 1,
-                                    "data": {
-                                        "cereal_class_version": 1,
-                                        "value0": {
-                                            "cereal_class_version": 0
-                                        },
-                                        "Wall_Ambient_Heat_Transfer_Coefficient": {
-                                            "Value": 10.0,
-                                            "Expression": "1e+01",
-                                            "DisplayUnitIndex": 0
-                                        }
-                                    }
-                                }
-                            },
-                            "Thermal_Equilibrium_Mode": 0,
-                            "Particle_Heat_Transfer_Model": {
-                                "polymorphic_id": 0
-                            }
-                        },
-                        "Composition": [
-                            {
-                                "key": 1,
-                                "value": {
-                                    "Value": 1.0,
-                                    "Expression": "1",
-                                    "DisplayUnitIndex": 0
-                                }
-                            }
-                        ],
-                        "ID": 1,
-                        "Kind": 0,
-                        "Structured_Geometry": {
-                            "cereal_class_version": 2,
-                            "Channel_Shape": 0,
-                            "Cell_Density": {
-                                "Value": 620000.0,
-                                "Expression": "6.2e+05",
-                                "DisplayUnitIndex": 0
-                            },
-                            "Wall_Thickness": {
-                                "Value": 0.000165,
-                                "Expression": "0.000165",
-                                "DisplayUnitIndex": 0
-                            },
-                            "Sheet_Thickness": {
-                                "Value": 0.0002,
-                                "Expression": "0.0002",
-                                "DisplayUnitIndex": 0
-                            },
-                            "Gap": {
-                                "Value": 0.0002,
-                                "Expression": "0.0002",
-                                "DisplayUnitIndex": 0
-                            },
-                            "Washcoat_Thickness": {
-                                "Value": 0.0,
-                                "Expression": "0",
-                                "DisplayUnitIndex": 0
-                            },
-                            "Entrance_Effects": false
-                        },
-                        "Film_Correlation": 0,
-                        "Particle_Shape": 0
-                    }
-                ],
-                "Next_Layer_ID": 1
-            },
-            "Equations": {
-                "cereal_class_version": 2,
-                "Wall_Temperature_Boundary_Condition": {
-                    "polymorphic_id": 2147483656,
-                    "polymorphic_name": "adsim::WallTemperatureBoundaryConditionZeroFlux",
-                    "ptr_wrapper": {
-                        "valid": 1,
-                        "data": {
-                            "cereal_class_version": 1,
-                            "value0": {
-                                "cereal_class_version": 0
-                            }
-                        }
-                    }
-                },
-                "Thermal_Equilibrium_Mode": 0,
-                "Particle_Heat_Transfer_Model": {
-                    "polymorphic_id": 2147483657,
-                    "polymorphic_name": "adsim::ConstantParticleHeatTransferModel",
-                    "ptr_wrapper": {
-                        "valid": 1,
-                        "data": {
-                            "cereal_class_version": 1,
-                            "value0": {
-                                "cereal_class_version": 0
-                            },
-                            "Particle_Heat_Transfer_Coefficient": {
-                                "Value": 100.0,
-                                "Expression": "1e+02",
-                                "DisplayUnitIndex": 0
-                            }
-                        }
-                    }
-                },
-                "Energy_Balance_Mode": 0,
-                "Isothermal_Temperature_From_Initial_Conditions": true,
-                "Isothermal_Temperature": {
-                    "Value": 298.15,
-                    "Expression": "298.15",
-                    "DisplayUnitIndex": 0
-                }
-            },
-            "Ambient_Temperature": {
-                "Value": 295.15,
-                "Expression": "295.15",
-                "DisplayUnitIndex": 0
-            },
-            "Bottom_Void": {
-                "cereal_class_version": 2,
-                "Enabled": false,
-                "Volume": {
-                    "Value": 0.0001,
-                    "Expression": "0.0001",
-                    "DisplayUnitIndex": 0
-                },
-                "Resistance_Coefficient": {
-                    "Value": 0.0,
-                    "Expression": "0",
-                    "DisplayUnitIndex": 0
-                }
-            },
-            "Top_Void": {
-                "Enabled": false,
-                "Volume": {
-                    "Value": 0.0001,
-                    "Expression": "0.0001",
-                    "DisplayUnitIndex": 0
-                },
-                "Resistance_Coefficient": {
-                    "Value": 0.0,
-                    "Expression": "0",
-                    "DisplayUnitIndex": 0
-                }
-            }
-        },
-        "Fluid": {
-            "cereal_class_version": 8,
-            "Components": [
-                "CarbonDioxide",
-                "Nitrogen"
-            ],
-            "Adsorbed_Heat_Capacity": [
-                {
-                    "key": "CarbonDioxide",
-                    "value": {
-                        "Value": 37.435,
-                        "Expression": "37.435",
-                        "DisplayUnitIndex": 0
-                    }
-                },
-                {
-                    "key": "Nitrogen",
-                    "value": {
-                        "Value": 29.171,
-                        "Expression": "29.171",
-                        "DisplayUnitIndex": 0
-                    }
-                }
-            ],
-            "Adsorbed_Heat_Capacity_Mode": 1,
-            "Heat_Of_Adsorption_Convention": 0,
-            "Gas_Heat_Capacity_Mode": 1,
-            "Gas_Heat_Capacity": [
-                {
-                    "key": "CarbonDioxide",
-                    "value": {
-                        "Value": 37.0122418,
-                        "Expression": "37.0122418",
-                        "DisplayUnitIndex": 0
-                    }
-                },
-                {
-                    "key": "Nitrogen",
-                    "value": {
-                        "Value": 29.1340192,
-                        "Expression": "29.1340192",
-                        "DisplayUnitIndex": 0
-                    }
-                }
-            ],
-            "Viscosity_Mode": 0,
-            "Viscosity": {
-                "Value": 0.000018,
-                "Expression": "1.8e-05",
-                "DisplayUnitIndex": 0
-            },
-            "Wall_Film_Components": [],
-            "Wall_Film_Rate_Multiplier": {
-                "Value": 1.0,
-                "Expression": "1",
-                "DisplayUnitIndex": 0
-            },
-            "Wall_Film_Evaporation_Holdup": {
-                "Value": 0.001,
-                "Expression": "0.001",
-                "DisplayUnitIndex": 0
-            },
-            "Holdup_Components": [],
-            "Holdup_Rate_Multiplier": {
-                "Value": 1.0,
-                "Expression": "1",
-                "DisplayUnitIndex": 0
-            },
-            "Holdup_Evaporation_Holdup": {
-                "Value": 0.001,
-                "Expression": "0.001",
-                "DisplayUnitIndex": 0
-            },
-            "Holdup_Max_Holdup": {
-                "Value": 0.0,
-                "Expression": "0",
-                "DisplayUnitIndex": 0
-            },
-            "Phase": 0,
-            "Liquid_Reference_Temperature": {
-                "Value": 298.15,
-                "Expression": "298.15",
-                "DisplayUnitIndex": 0
-            },
-            "Liquid_Reference_Pressure": {
-                "Value": 100000.0,
-                "Expression": "1e+05",
-                "DisplayUnitIndex": 0
-            },
-            "Liquid_Molar_Volume": {
-                "Value": 0.0,
-                "Expression": "0",
-                "DisplayUnitIndex": 0
-            },
-            "Liquid_Expansivity": {
-                "Value": 0.0,
-                "Expression": "0",
-                "DisplayUnitIndex": 0
-            },
-            "Liquid_Compressibility": {
-                "Value": 0.0,
-                "Expression": "0",
-                "DisplayUnitIndex": 0
-            },
-            "Liquid_Association_Factor": {
-                "Value": 0.0,
-                "Expression": "0",
-                "DisplayUnitIndex": 0
-            },
-            "Solute_Molar_Volume": [
-                {
-                    "key": "CarbonDioxide",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                },
-                {
-                    "key": "Nitrogen",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                }
-            ],
-            "User_Components": [],
-            "Solute_Diffusivity": [
-                {
-                    "key": "CarbonDioxide",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                },
-                {
-                    "key": "Nitrogen",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                }
-            ],
-            "Component_Abstol": [
-                {
-                    "key": "CarbonDioxide",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                },
-                {
-                    "key": "Nitrogen",
-                    "value": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    }
-                }
-            ]
-        },
-        "Initial_Conditions": {
-            "cereal_class_version": 5,
-            "Initial_Temperature": {
-                "Value": 295.15,
-                "Expression": "295.15",
-                "DisplayUnitIndex": 0
-            },
-            "Initial_Wall_Temperature": {
-                "Value": 295.15,
-                "Expression": "295.15",
-                "DisplayUnitIndex": 0
-            },
-            "Initial_Pressure": {
-                "Value": 96000.0,
-                "Expression": "9.6e+04",
-                "DisplayUnitIndex": 0
-            },
-            "Initial_Velocity": {
-                "Value": 0.0,
-                "Expression": "0",
-                "DisplayUnitIndex": 0
-            },
-            "Initial_Composition": [
-                {
-                    "key": "CarbonDioxide",
-                    "value": {
-                        "Value": 0.15,
-                        "Expression": "0.15",
-                        "DisplayUnitIndex": 0
-                    }
-                },
-                {
-                    "key": "Nitrogen",
-                    "value": {
-                        "Value": 0.85,
-                        "Expression": "0.85",
-                        "DisplayUnitIndex": 0
-                    }
-                }
-            ],
-            "Adsorbed_Concentration": [],
-            "Initial_Wall_Liquid_Film": {
-                "Value": 0.0,
-                "Expression": "0",
-                "DisplayUnitIndex": 0
-            },
-            "Initial_Liquid_Holdup": {
-                "Value": 0.0,
-                "Expression": "0",
-                "DisplayUnitIndex": 0
-            }
-        },
-        "Cycle": {
-            "cereal_class_version": 2,
-            "Number_Of_Cycles": 250,
-            "Step_List": [
-                {
-                    "cereal_class_version": 6,
-                    "Step_Time": {
-                        "Value": 50.0,
-                        "Expression": "5e+01",
-                        "DisplayUnitIndex": 0
-                    },
-                    "Top_Boundary_Condition": {
-                        "polymorphic_id": 2147483658,
-                        "polymorphic_name": "adsim::FlowBoundaryCondition",
-                        "ptr_wrapper": {
-                            "id": 2147483649,
-                            "data": {
-                                "cereal_class_version": 1,
-                                "value0": {
-                                    "cereal_class_version": 0,
-                                    "Boundary_Condition_Location": 0,
-                                    "Boundary_Condition_Direction": 1
-                                },
-                                "Boundary_Stream_List": [
-                                    {
-                                        "polymorphic_id": 2147483659,
-                                        "polymorphic_name": "adsim::ValveBoundaryStream",
-                                        "ptr_wrapper": {
-                                            "valid": 1,
-                                            "data": {
-                                                "cereal_class_version": 2,
-                                                "value0": {
-                                                    "cereal_class_version": 5,
-                                                    "Stream_Name": "Feed 1 ambient Stream",
-                                                    "Boundary_Temperature": {
-                                                        "Value": 293.0,
-                                                        "Expression": "293",
-                                                        "DisplayUnitIndex": 0
-                                                    },
-                                                    "Boundary_Mole_Fraction": [
-                                                        {
-                                                            "key": "CarbonDioxide",
-                                                            "value": {
-                                                                "Value": 0.0,
-                                                                "Expression": "0",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        },
-                                                        {
-                                                            "key": "Nitrogen",
-                                                            "value": {
-                                                                "Value": 1.0,
-                                                                "Expression": "1",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    ],
-                                                    "Boundary_Connection": {
-                                                        "cereal_class_version": 1,
-                                                        "Connection_Type": 0,
-                                                        "Pair_ID": 0
-                                                    },
-                                                    "Buffer_Tank_Source": {
-                                                        "cereal_class_version": 3,
-                                                        "Active": false,
-                                                        "Percentage": {
-                                                            "Value": 100.0,
-                                                            "Expression": "1e+02",
-                                                            "DisplayUnitIndex": 0
-                                                        },
-                                                        "Source_Step_Name": "",
-                                                        "Source_Endpoint_Name": "",
-                                                        "Source_Step_ID": 0,
-                                                        "Source_Endpoint_ID": 0
-                                                    },
-                                                    "Cycle_Endpoint_Summary": {
-                                                        "cereal_class_version": 1,
-                                                        "Is_Valid": true,
-                                                        "Total_Moles": 0.00001198835466179694,
-                                                        "Average_Temperature": 294.0975321191773,
-                                                        "Average_Mole_Fraction": [
-                                                            {
-                                                                "key": "CarbonDioxide",
-                                                                "value": 0.004517380503367177
-                                                            },
-                                                            {
-                                                                "key": "Nitrogen",
-                                                                "value": 0.9954826194966329
-                                                            }
-                                                        ],
-                                                        "Source_Cycle_Index": 185
-                                                    },
-                                                    "Temperature_Profile": {
-                                                        "polymorphic_id": 0
-                                                    },
-                                                    "Endpoint_ID": 2
-                                                },
-                                                "Valve": {
-                                                    "cereal_class_version": 3,
-                                                    "CV": {
-                                                        "Value": 10.0,
-                                                        "Expression": "1e+01",
-                                                        "DisplayUnitIndex": 0
-                                                    },
-                                                    "Xt": {
-                                                        "Value": 0.53,
-                                                        "Expression": "0.53",
-                                                        "DisplayUnitIndex": 0
-                                                    },
-                                                    "Opening_Start": {
-                                                        "Value": 1.0,
-                                                        "Expression": "1",
-                                                        "DisplayUnitIndex": 0
-                                                    },
-                                                    "Opening_Ramp_Time": {
-                                                        "Value": 0.0,
-                                                        "Expression": "0",
-                                                        "DisplayUnitIndex": 0
-                                                    },
-                                                    "Law": 0
-                                                },
-                                                "Boundary_Value": {
-                                                    "polymorphic_id": 2147483660,
-                                                    "polymorphic_name": "adsim::ConstantBoundaryValue",
-                                                    "ptr_wrapper": {
-                                                        "valid": 1,
-                                                        "data": {
-                                                            "cereal_class_version": 2,
-                                                            "value0": {},
-                                                            "Constant_Value": {
-                                                                "Value": 96000.0,
-                                                                "Expression": "9.6e+04",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    }
-                                                },
-                                                "Check_Valve": true
-                                            }
-                                        }
-                                    },
-                                    {
-                                        "polymorphic_id": 2147483661,
-                                        "polymorphic_name": "adsim::BoundaryStream",
-                                        "ptr_wrapper": {
-                                            "valid": 1,
-                                            "data": {
-                                                "cereal_class_version": 1,
-                                                "value0": {
-                                                    "Stream_Name": "LPP Stream",
-                                                    "Boundary_Temperature": {
-                                                        "Value": 293.0,
-                                                        "Expression": "293",
-                                                        "DisplayUnitIndex": 0
-                                                    },
-                                                    "Boundary_Mole_Fraction": [
-                                                        {
-                                                            "key": "CarbonDioxide",
-                                                            "value": {
-                                                                "Value": 0.0,
-                                                                "Expression": "0",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        },
-                                                        {
-                                                            "key": "Nitrogen",
-                                                            "value": {
-                                                                "Value": 0.0,
-                                                                "Expression": "0",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    ],
-                                                    "Boundary_Connection": {
-                                                        "Connection_Type": 1,
-                                                        "Pair_ID": 1
-                                                    },
-                                                    "Buffer_Tank_Source": {
-                                                        "Active": false,
-                                                        "Percentage": {
-                                                            "Value": 100.0,
-                                                            "Expression": "1e+02",
-                                                            "DisplayUnitIndex": 0
-                                                        },
-                                                        "Source_Step_Name": "",
-                                                        "Source_Endpoint_Name": "",
-                                                        "Source_Step_ID": 0,
-                                                        "Source_Endpoint_ID": 0
-                                                    },
-                                                    "Cycle_Endpoint_Summary": {
-                                                        "Is_Valid": true,
-                                                        "Total_Moles": 0.010139343720978134,
-                                                        "Average_Temperature": 293.96747662209278,
-                                                        "Average_Mole_Fraction": [
-                                                            {
-                                                                "key": "CarbonDioxide",
-                                                                "value": 0.00643984688696536
-                                                            },
-                                                            {
-                                                                "key": "Nitrogen",
-                                                                "value": 0.9935601531130347
-                                                            }
-                                                        ],
-                                                        "Source_Cycle_Index": 185
-                                                    },
-                                                    "Temperature_Profile": {
-                                                        "polymorphic_id": 0
-                                                    },
-                                                    "Endpoint_ID": 3
-                                                },
-                                                "Boundary_Flow": {
-                                                    "polymorphic_id": 2147483662,
-                                                    "polymorphic_name": "adsim::VelocityBoundaryValue",
-                                                    "ptr_wrapper": {
-                                                        "valid": 1,
-                                                        "data": {
-                                                            "cereal_class_version": 2,
-                                                            "value0": {},
-                                                            "Profile": {
-                                                                "polymorphic_id": 12,
-                                                                "ptr_wrapper": {
-                                                                    "valid": 1,
-                                                                    "data": {
-                                                                        "value0": {},
-                                                                        "Constant_Value": {
-                                                                            "Value": 0.0,
-                                                                            "Expression": "0",
-                                                                            "DisplayUnitIndex": 0
-                                                                        }
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                },
-                                                "Pump": {
-                                                    "polymorphic_id": 2147483663,
-                                                    "polymorphic_name": "adsim::Compressor",
-                                                    "ptr_wrapper": {
-                                                        "valid": 1,
-                                                        "data": {
-                                                            "cereal_class_version": 2,
-                                                            "value0": {
-                                                                "cereal_class_version": 3,
-                                                                "Use_Pump": false,
-                                                                "Polytropic_Index": {
-                                                                    "Value": 1.4,
-                                                                    "Expression": "1.4",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Energy_Equation": {
-                                                                    "polymorphic_id": 2147483664,
-                                                                    "polymorphic_name": "adsim::IsothermalCompressorEnergyModel",
-                                                                    "ptr_wrapper": {
-                                                                        "valid": 1,
-                                                                        "data": {
-                                                                            "cereal_class_version": 1,
-                                                                            "value0": {
-                                                                                "cereal_class_version": 0
-                                                                            }
-                                                                        }
-                                                                    }
-                                                                },
-                                                                "Efficiency_Model": {
-                                                                    "polymorphic_id": 2147483665,
-                                                                    "polymorphic_name": "adsim::ConstantPumpEfficiencyModel",
-                                                                    "ptr_wrapper": {
-                                                                        "valid": 1,
-                                                                        "data": {
-                                                                            "cereal_class_version": 2,
-                                                                            "value0": {
-                                                                                "cereal_class_version": 0
-                                                                            },
-                                                                            "Efficiency": {
-                                                                                "Value": 0.7,
-                                                                                "Expression": "0.7",
-                                                                                "DisplayUnitIndex": 0
-                                                                            }
-                                                                        }
-                                                                    }
-                                                                }
-                                                            },
-                                                            "Suction_Pressure": {
-                                                                "Value": 100000.0,
-                                                                "Expression": "1e+05",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                ]
-                            }
-                        }
-                    },
-                    "Bottom_Boundary_Condition": {
-                        "polymorphic_id": 10,
-                        "ptr_wrapper": {
-                            "id": 2147483650,
-                            "data": {
-                                "value0": {
-                                    "Boundary_Condition_Location": 1,
-                                    "Boundary_Condition_Direction": 0
-                                },
-                                "Boundary_Stream_List": [
-                                    {
-                                        "polymorphic_id": 13,
-                                        "ptr_wrapper": {
-                                            "valid": 1,
-                                            "data": {
-                                                "value0": {
-                                                    "Stream_Name": "Feed 1 inlet",
-                                                    "Boundary_Temperature": {
-                                                        "Value": 295.15,
-                                                        "Expression": "295.15",
-                                                        "DisplayUnitIndex": 0
-                                                    },
-                                                    "Boundary_Mole_Fraction": [
-                                                        {
-                                                            "key": "CarbonDioxide",
-                                                            "value": {
-                                                                "Value": 0.15,
-                                                                "Expression": "0.15",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        },
-                                                        {
-                                                            "key": "Nitrogen",
-                                                            "value": {
-                                                                "Value": 0.85,
-                                                                "Expression": "0.85",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    ],
-                                                    "Boundary_Connection": {
-                                                        "Connection_Type": 0,
-                                                        "Pair_ID": 0
-                                                    },
-                                                    "Buffer_Tank_Source": {
-                                                        "Active": false,
-                                                        "Percentage": {
-                                                            "Value": 100.0,
-                                                            "Expression": "1e+02",
-                                                            "DisplayUnitIndex": 0
-                                                        },
-                                                        "Source_Step_Name": "",
-                                                        "Source_Endpoint_Name": "",
-                                                        "Source_Step_ID": 0,
-                                                        "Source_Endpoint_ID": 0
-                                                    },
-                                                    "Cycle_Endpoint_Summary": {
-                                                        "Is_Valid": true,
-                                                        "Total_Moles": 0.006503751942801524,
-                                                        "Average_Temperature": 295.14999999999756,
-                                                        "Average_Mole_Fraction": [
-                                                            {
-                                                                "key": "CarbonDioxide",
-                                                                "value": 0.15000000000000017
-                                                            },
-                                                            {
-                                                                "key": "Nitrogen",
-                                                                "value": 0.8499999999999998
-                                                            }
-                                                        ],
-                                                        "Source_Cycle_Index": 185
-                                                    },
-                                                    "Temperature_Profile": {
-                                                        "polymorphic_id": 0
-                                                    },
-                                                    "Endpoint_ID": 1
-                                                },
-                                                "Boundary_Flow": {
-                                                    "polymorphic_id": 2147483666,
-                                                    "polymorphic_name": "adsim::MolarFlowBoundaryValue",
-                                                    "ptr_wrapper": {
-                                                        "valid": 1,
-                                                        "data": {
-                                                            "cereal_class_version": 2,
-                                                            "value0": {},
-                                                            "Profile": {
-                                                                "polymorphic_id": 12,
-                                                                "ptr_wrapper": {
-                                                                    "valid": 1,
-                                                                    "data": {
-                                                                        "value0": {},
-                                                                        "Constant_Value": {
-                                                                            "Value": 0.00013007503885602986,
-                                                                            "Expression": "0.00013007503885602986",
-                                                                            "DisplayUnitIndex": 0
-                                                                        }
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                },
-                                                "Pump": {
-                                                    "polymorphic_id": 15,
-                                                    "ptr_wrapper": {
-                                                        "valid": 1,
-                                                        "data": {
-                                                            "value0": {
-                                                                "Use_Pump": false,
-                                                                "Polytropic_Index": {
-                                                                    "Value": 1.4,
-                                                                    "Expression": "1.4",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Energy_Equation": {
-                                                                    "polymorphic_id": 16,
-                                                                    "ptr_wrapper": {
-                                                                        "valid": 1,
-                                                                        "data": {
-                                                                            "value0": {}
-                                                                        }
-                                                                    }
-                                                                },
-                                                                "Efficiency_Model": {
-                                                                    "polymorphic_id": 17,
-                                                                    "ptr_wrapper": {
-                                                                        "valid": 1,
-                                                                        "data": {
-                                                                            "value0": {},
-                                                                            "Efficiency": {
-                                                                                "Value": 0.7,
-                                                                                "Expression": "0.7",
-                                                                                "DisplayUnitIndex": 0
-                                                                            }
-                                                                        }
-                                                                    }
-                                                                }
-                                                            },
-                                                            "Suction_Pressure": {
-                                                                "Value": 100000.0,
-                                                                "Expression": "1e+05",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                ]
-                            }
-                        }
-                    },
-                    "Step_Name": "Feed 1",
-                    "Energy_Sources": [],
-                    "Step_Fraction": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    },
-                    "ID": 1,
-                    "Heating_Medium": {
-                        "cereal_class_version": 1,
-                        "Enabled": false,
-                        "Temperature": {
-                            "Value": 293.0,
-                            "Expression": "293",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Temperature_Profile": {
-                            "polymorphic_id": 0
-                        },
-                        "Heat_Transfer_Coefficient": {
-                            "Value": 100.0,
-                            "Expression": "1e+02",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Exchanger_Area_Per_Volume": {
-                            "Value": 0.0,
-                            "Expression": "0",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Exchanger_Heat_Transfer_Coefficient": {
-                            "Value": 100.0,
-                            "Expression": "1e+02",
-                            "DisplayUnitIndex": 0
-                        }
-                    }
-                },
-                {
-                    "Step_Time": {
-                        "Value": 107.0,
-                        "Expression": "107",
-                        "DisplayUnitIndex": 0
-                    },
-                    "Top_Boundary_Condition": {
-                        "polymorphic_id": 10,
-                        "ptr_wrapper": {
-                            "id": 2147483651,
-                            "data": {
-                                "value0": {
-                                    "Boundary_Condition_Location": 0,
-                                    "Boundary_Condition_Direction": 1
-                                },
-                                "Boundary_Stream_List": [
-                                    {
-                                        "polymorphic_id": 11,
-                                        "ptr_wrapper": {
-                                            "valid": 1,
-                                            "data": {
-                                                "value0": {
-                                                    "Stream_Name": "Feed 2 ambient Stream",
-                                                    "Boundary_Temperature": {
-                                                        "Value": 293.0,
-                                                        "Expression": "293",
-                                                        "DisplayUnitIndex": 0
-                                                    },
-                                                    "Boundary_Mole_Fraction": [
-                                                        {
-                                                            "key": "CarbonDioxide",
-                                                            "value": {
-                                                                "Value": 0.0,
-                                                                "Expression": "0",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        },
-                                                        {
-                                                            "key": "Nitrogen",
-                                                            "value": {
-                                                                "Value": 1.0,
-                                                                "Expression": "1",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    ],
-                                                    "Boundary_Connection": {
-                                                        "Connection_Type": 0,
-                                                        "Pair_ID": 0
-                                                    },
-                                                    "Buffer_Tank_Source": {
-                                                        "Active": false,
-                                                        "Percentage": {
-                                                            "Value": 100.0,
-                                                            "Expression": "1e+02",
-                                                            "DisplayUnitIndex": 0
-                                                        },
-                                                        "Source_Step_Name": "",
-                                                        "Source_Endpoint_Name": "",
-                                                        "Source_Step_ID": 0,
-                                                        "Source_Endpoint_ID": 0
-                                                    },
-                                                    "Cycle_Endpoint_Summary": {
-                                                        "Is_Valid": true,
-                                                        "Total_Moles": 0.007866288666693717,
-                                                        "Average_Temperature": 296.16361148925508,
-                                                        "Average_Mole_Fraction": [
-                                                            {
-                                                                "key": "CarbonDioxide",
-                                                                "value": 0.006092973700144834
-                                                            },
-                                                            {
-                                                                "key": "Nitrogen",
-                                                                "value": 0.9939070262998552
-                                                            }
-                                                        ],
-                                                        "Source_Cycle_Index": 185
-                                                    },
-                                                    "Temperature_Profile": {
-                                                        "polymorphic_id": 0
-                                                    },
-                                                    "Endpoint_ID": 5
-                                                },
-                                                "Valve": {
-                                                    "CV": {
-                                                        "Value": 10.0,
-                                                        "Expression": "1e+01",
-                                                        "DisplayUnitIndex": 0
-                                                    },
-                                                    "Xt": {
-                                                        "Value": 0.53,
-                                                        "Expression": "0.53",
-                                                        "DisplayUnitIndex": 0
-                                                    },
-                                                    "Opening_Start": {
-                                                        "Value": 1.0,
-                                                        "Expression": "1",
-                                                        "DisplayUnitIndex": 0
-                                                    },
-                                                    "Opening_Ramp_Time": {
-                                                        "Value": 0.0,
-                                                        "Expression": "0",
-                                                        "DisplayUnitIndex": 0
-                                                    },
-                                                    "Law": 0
-                                                },
-                                                "Boundary_Value": {
-                                                    "polymorphic_id": 12,
-                                                    "ptr_wrapper": {
-                                                        "valid": 1,
-                                                        "data": {
-                                                            "value0": {},
-                                                            "Constant_Value": {
-                                                                "Value": 96000.0,
-                                                                "Expression": "9.6e+04",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    }
-                                                },
-                                                "Check_Valve": true
-                                            }
-                                        }
-                                    }
-                                ]
-                            }
-                        }
-                    },
-                    "Bottom_Boundary_Condition": {
-                        "polymorphic_id": 10,
-                        "ptr_wrapper": {
-                            "id": 2147483652,
-                            "data": {
-                                "value0": {
-                                    "Boundary_Condition_Location": 1,
-                                    "Boundary_Condition_Direction": 0
-                                },
-                                "Boundary_Stream_List": [
-                                    {
-                                        "polymorphic_id": 13,
-                                        "ptr_wrapper": {
-                                            "valid": 1,
-                                            "data": {
-                                                "value0": {
-                                                    "Stream_Name": "Feed 2 inlet",
-                                                    "Boundary_Temperature": {
-                                                        "Value": 295.15,
-                                                        "Expression": "295.15",
-                                                        "DisplayUnitIndex": 0
-                                                    },
-                                                    "Boundary_Mole_Fraction": [
-                                                        {
-                                                            "key": "CarbonDioxide",
-                                                            "value": {
-                                                                "Value": 0.15,
-                                                                "Expression": "0.15",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        },
-                                                        {
-                                                            "key": "Nitrogen",
-                                                            "value": {
-                                                                "Value": 0.85,
-                                                                "Expression": "0.85",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    ],
-                                                    "Boundary_Connection": {
-                                                        "Connection_Type": 0,
-                                                        "Pair_ID": 0
-                                                    },
-                                                    "Buffer_Tank_Source": {
-                                                        "Active": false,
-                                                        "Percentage": {
-                                                            "Value": 100.0,
-                                                            "Expression": "1e+02",
-                                                            "DisplayUnitIndex": 0
-                                                        },
-                                                        "Source_Step_Name": "",
-                                                        "Source_Endpoint_Name": "",
-                                                        "Source_Step_ID": 0,
-                                                        "Source_Endpoint_ID": 0
-                                                    },
-                                                    "Cycle_Endpoint_Summary": {
-                                                        "Is_Valid": true,
-                                                        "Total_Moles": 0.01391802915759519,
-                                                        "Average_Temperature": 295.1500000000011,
-                                                        "Average_Mole_Fraction": [
-                                                            {
-                                                                "key": "CarbonDioxide",
-                                                                "value": 0.14999999999999964
-                                                            },
-                                                            {
-                                                                "key": "Nitrogen",
-                                                                "value": 0.8500000000000003
-                                                            }
-                                                        ],
-                                                        "Source_Cycle_Index": 185
-                                                    },
-                                                    "Temperature_Profile": {
-                                                        "polymorphic_id": 0
-                                                    },
-                                                    "Endpoint_ID": 4
-                                                },
-                                                "Boundary_Flow": {
-                                                    "polymorphic_id": 18,
-                                                    "ptr_wrapper": {
-                                                        "valid": 1,
-                                                        "data": {
-                                                            "value0": {},
-                                                            "Profile": {
-                                                                "polymorphic_id": 12,
-                                                                "ptr_wrapper": {
-                                                                    "valid": 1,
-                                                                    "data": {
-                                                                        "value0": {},
-                                                                        "Constant_Value": {
-                                                                            "Value": 0.00013007503885602986,
-                                                                            "Expression": "0.00013007503885602986",
-                                                                            "DisplayUnitIndex": 0
-                                                                        }
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                },
-                                                "Pump": {
-                                                    "polymorphic_id": 15,
-                                                    "ptr_wrapper": {
-                                                        "valid": 1,
-                                                        "data": {
-                                                            "value0": {
-                                                                "Use_Pump": false,
-                                                                "Polytropic_Index": {
-                                                                    "Value": 1.4,
-                                                                    "Expression": "1.4",
-                                                                    "DisplayUnitIndex": 0
-                                                                },
-                                                                "Energy_Equation": {
-                                                                    "polymorphic_id": 16,
-                                                                    "ptr_wrapper": {
-                                                                        "valid": 1,
-                                                                        "data": {
-                                                                            "value0": {}
-                                                                        }
-                                                                    }
-                                                                },
-                                                                "Efficiency_Model": {
-                                                                    "polymorphic_id": 17,
-                                                                    "ptr_wrapper": {
-                                                                        "valid": 1,
-                                                                        "data": {
-                                                                            "value0": {},
-                                                                            "Efficiency": {
-                                                                                "Value": 0.7,
-                                                                                "Expression": "0.7",
-                                                                                "DisplayUnitIndex": 0
-                                                                            }
-                                                                        }
-                                                                    }
-                                                                }
-                                                            },
-                                                            "Suction_Pressure": {
-                                                                "Value": 100000.0,
-                                                                "Expression": "1e+05",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                ]
-                            }
-                        }
-                    },
-                    "Step_Name": "Feed 2",
-                    "Energy_Sources": [],
-                    "Step_Fraction": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    },
-                    "ID": 2,
-                    "Heating_Medium": {
-                        "Enabled": false,
-                        "Temperature": {
-                            "Value": 293.0,
-                            "Expression": "293",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Temperature_Profile": {
-                            "polymorphic_id": 0
-                        },
-                        "Heat_Transfer_Coefficient": {
-                            "Value": 100.0,
-                            "Expression": "1e+02",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Exchanger_Area_Per_Volume": {
-                            "Value": 0.0,
-                            "Expression": "0",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Exchanger_Heat_Transfer_Coefficient": {
-                            "Value": 100.0,
-                            "Expression": "1e+02",
-                            "DisplayUnitIndex": 0
-                        }
-                    }
-                },
-                {
-                    "Step_Time": {
-                        "Value": 60.0,
-                        "Expression": "6e+01",
-                        "DisplayUnitIndex": 0
-                    },
-                    "Top_Boundary_Condition": {
-                        "polymorphic_id": 2147483667,
-                        "polymorphic_name": "adsim::PressureBoundaryCondition",
-                        "ptr_wrapper": {
-                            "id": 2147483653,
-                            "data": {
-                                "cereal_class_version": 5,
-                                "value0": {
-                                    "Boundary_Condition_Location": 0,
-                                    "Boundary_Condition_Direction": 1
-                                },
-                                "Inlet_Temperature": {
-                                    "Value": 293.0,
-                                    "Expression": "293",
-                                    "DisplayUnitIndex": 0
-                                },
-                                "Inlet_Mole_Fraction": [
-                                    {
-                                        "key": "CarbonDioxide",
-                                        "value": {
-                                            "Value": 0.0,
-                                            "Expression": "0",
-                                            "DisplayUnitIndex": 0
-                                        }
-                                    },
-                                    {
-                                        "key": "Nitrogen",
-                                        "value": {
-                                            "Value": 1.0,
-                                            "Expression": "1",
-                                            "DisplayUnitIndex": 0
-                                        }
-                                    }
-                                ],
-                                "Boundary_Pressure": {
-                                    "polymorphic_id": 2147483668,
-                                    "polymorphic_name": "adsim::ExponentialBoundaryValue",
-                                    "ptr_wrapper": {
-                                        "valid": 1,
-                                        "data": {
-                                            "cereal_class_version": 4,
-                                            "value0": {},
-                                            "End_Value": {
-                                                "Value": 4600.0,
-                                                "Expression": "4.6e+03",
-                                                "DisplayUnitIndex": 0
-                                            },
-                                            "Start_Value": {
-                                                "Value": 1.0,
-                                                "Expression": "1",
-                                                "DisplayUnitIndex": 0
-                                            },
-                                            "Proportional_Gain": 0.95,
-                                            "Step_Time": {
-                                                "Value": 60.0,
-                                                "Expression": "6e+01",
-                                                "DisplayUnitIndex": 0
-                                            },
-                                            "Factor": {
-                                                "Value": 100.0,
-                                                "Expression": "1e+02",
-                                                "DisplayUnitIndex": 0
-                                            },
-                                            "Use_Step_Time": true
-                                        }
-                                    }
-                                },
-                                "Boundary_Condition_Connection": {
-                                    "Connection_Type": 0,
-                                    "Pair_ID": 0
-                                },
-                                "Pump": {
-                                    "polymorphic_id": 15,
-                                    "ptr_wrapper": {
-                                        "valid": 1,
-                                        "data": {
-                                            "value0": {
-                                                "Use_Pump": false,
-                                                "Polytropic_Index": {
-                                                    "Value": 1.4,
-                                                    "Expression": "1.4",
-                                                    "DisplayUnitIndex": 0
-                                                },
-                                                "Energy_Equation": {
-                                                    "polymorphic_id": 16,
-                                                    "ptr_wrapper": {
-                                                        "valid": 1,
-                                                        "data": {
-                                                            "value0": {}
-                                                        }
-                                                    }
-                                                },
-                                                "Efficiency_Model": {
-                                                    "polymorphic_id": 17,
-                                                    "ptr_wrapper": {
-                                                        "valid": 1,
-                                                        "data": {
-                                                            "value0": {},
-                                                            "Efficiency": {
-                                                                "Value": 0.7,
-                                                                "Expression": "0.7",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            },
-                                            "Suction_Pressure": {
-                                                "Value": 100000.0,
-                                                "Expression": "1e+05",
-                                                "DisplayUnitIndex": 0
-                                            }
-                                        }
-                                    }
-                                },
-                                "Buffer_Tank_Source": {
-                                    "Active": false,
-                                    "Percentage": {
-                                        "Value": 100.0,
-                                        "Expression": "1e+02",
-                                        "DisplayUnitIndex": 0
-                                    },
-                                    "Source_Step_Name": "",
-                                    "Source_Endpoint_Name": "",
-                                    "Source_Step_ID": 0,
-                                    "Source_Endpoint_ID": 0
-                                },
-                                "Cycle_Endpoint_Summary": {
-                                    "Is_Valid": true,
-                                    "Total_Moles": 0.009566870660644656,
-                                    "Average_Temperature": 296.06407647421636,
-                                    "Average_Mole_Fraction": [
-                                        {
-                                            "key": "CarbonDioxide",
-                                            "value": 0.023940054056666408
-                                        },
-                                        {
-                                            "key": "Nitrogen",
-                                            "value": 0.9760599459433337
-                                        }
-                                    ],
-                                    "Source_Cycle_Index": 185
-                                },
-                                "Inlet_Temperature_Profile": {
-                                    "polymorphic_id": 0
-                                },
-                                "Endpoint_ID": 6
-                            }
-                        }
-                    },
-                    "Bottom_Boundary_Condition": {
-                        "polymorphic_id": 2147483669,
-                        "polymorphic_name": "adsim::ClosedBoundaryCondition",
-                        "ptr_wrapper": {
-                            "id": 2147483654,
-                            "data": {
-                                "cereal_class_version": 1,
-                                "value0": {
-                                    "Boundary_Condition_Location": 1,
-                                    "Boundary_Condition_Direction": 1
-                                }
-                            }
-                        }
-                    },
-                    "Step_Name": "Blowdown",
-                    "Energy_Sources": [],
-                    "Step_Fraction": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    },
-                    "ID": 3,
-                    "Heating_Medium": {
-                        "Enabled": false,
-                        "Temperature": {
-                            "Value": 293.0,
-                            "Expression": "293",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Temperature_Profile": {
-                            "polymorphic_id": 0
-                        },
-                        "Heat_Transfer_Coefficient": {
-                            "Value": 100.0,
-                            "Expression": "1e+02",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Exchanger_Area_Per_Volume": {
-                            "Value": 0.0,
-                            "Expression": "0",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Exchanger_Heat_Transfer_Coefficient": {
-                            "Value": 100.0,
-                            "Expression": "1e+02",
-                            "DisplayUnitIndex": 0
-                        }
-                    }
-                },
-                {
-                    "Step_Time": {
-                        "Value": 40.0,
-                        "Expression": "4e+01",
-                        "DisplayUnitIndex": 0
-                    },
-                    "Top_Boundary_Condition": {
-                        "polymorphic_id": 21,
-                        "ptr_wrapper": {
-                            "id": 2147483655,
-                            "data": {
-                                "value0": {
-                                    "Boundary_Condition_Location": 0,
-                                    "Boundary_Condition_Direction": 1
-                                }
-                            }
-                        }
-                    },
-                    "Bottom_Boundary_Condition": {
-                        "polymorphic_id": 19,
-                        "ptr_wrapper": {
-                            "id": 2147483656,
-                            "data": {
-                                "value0": {
-                                    "Boundary_Condition_Location": 1,
-                                    "Boundary_Condition_Direction": 1
-                                },
-                                "Inlet_Temperature": {
-                                    "Value": 293.0,
-                                    "Expression": "293",
-                                    "DisplayUnitIndex": 0
-                                },
-                                "Inlet_Mole_Fraction": [
-                                    {
-                                        "key": "CarbonDioxide",
-                                        "value": {
-                                            "Value": 0.0,
-                                            "Expression": "0",
-                                            "DisplayUnitIndex": 0
-                                        }
-                                    },
-                                    {
-                                        "key": "Nitrogen",
-                                        "value": {
-                                            "Value": 1.0,
-                                            "Expression": "1",
-                                            "DisplayUnitIndex": 0
-                                        }
-                                    }
-                                ],
-                                "Boundary_Pressure": {
-                                    "polymorphic_id": 20,
-                                    "ptr_wrapper": {
-                                        "valid": 1,
-                                        "data": {
-                                            "value0": {},
-                                            "End_Value": {
-                                                "Value": 3100.0,
-                                                "Expression": "3.1e+03",
-                                                "DisplayUnitIndex": 0
-                                            },
-                                            "Start_Value": {
-                                                "Value": 1.0,
-                                                "Expression": "1",
-                                                "DisplayUnitIndex": 0
-                                            },
-                                            "Proportional_Gain": 0.95,
-                                            "Step_Time": {
-                                                "Value": 40.0,
-                                                "Expression": "4e+01",
-                                                "DisplayUnitIndex": 0
-                                            },
-                                            "Factor": {
-                                                "Value": 100.0,
-                                                "Expression": "1e+02",
-                                                "DisplayUnitIndex": 0
-                                            },
-                                            "Use_Step_Time": true
-                                        }
-                                    }
-                                },
-                                "Boundary_Condition_Connection": {
-                                    "Connection_Type": 0,
-                                    "Pair_ID": 0
-                                },
-                                "Pump": {
-                                    "polymorphic_id": 15,
-                                    "ptr_wrapper": {
-                                        "valid": 1,
-                                        "data": {
-                                            "value0": {
-                                                "Use_Pump": false,
-                                                "Polytropic_Index": {
-                                                    "Value": 1.4,
-                                                    "Expression": "1.4",
-                                                    "DisplayUnitIndex": 0
-                                                },
-                                                "Energy_Equation": {
-                                                    "polymorphic_id": 16,
-                                                    "ptr_wrapper": {
-                                                        "valid": 1,
-                                                        "data": {
-                                                            "value0": {}
-                                                        }
-                                                    }
-                                                },
-                                                "Efficiency_Model": {
-                                                    "polymorphic_id": 17,
-                                                    "ptr_wrapper": {
-                                                        "valid": 1,
-                                                        "data": {
-                                                            "value0": {},
-                                                            "Efficiency": {
-                                                                "Value": 0.7,
-                                                                "Expression": "0.7",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            },
-                                            "Suction_Pressure": {
-                                                "Value": 100000.0,
-                                                "Expression": "1e+05",
-                                                "DisplayUnitIndex": 0
-                                            }
-                                        }
-                                    }
-                                },
-                                "Buffer_Tank_Source": {
-                                    "Active": false,
-                                    "Percentage": {
-                                        "Value": 100.0,
-                                        "Expression": "1e+02",
-                                        "DisplayUnitIndex": 0
-                                    },
-                                    "Source_Step_Name": "",
-                                    "Source_Endpoint_Name": "",
-                                    "Source_Step_ID": 0,
-                                    "Source_Endpoint_ID": 0
-                                },
-                                "Cycle_Endpoint_Summary": {
-                                    "Is_Valid": true,
-                                    "Total_Moles": -0.002977633930770361,
-                                    "Average_Temperature": 288.38135057840716,
-                                    "Average_Mole_Fraction": [
-                                        {
-                                            "key": "CarbonDioxide",
-                                            "value": 0.9360060010990976
-                                        },
-                                        {
-                                            "key": "Nitrogen",
-                                            "value": 0.06399399890090243
-                                        }
-                                    ],
-                                    "Source_Cycle_Index": 185
-                                },
-                                "Inlet_Temperature_Profile": {
-                                    "polymorphic_id": 0
-                                },
-                                "Endpoint_ID": 7
-                            }
-                        }
-                    },
-                    "Step_Name": "Evacuation",
-                    "Energy_Sources": [],
-                    "Step_Fraction": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    },
-                    "ID": 4,
-                    "Heating_Medium": {
-                        "Enabled": false,
-                        "Temperature": {
-                            "Value": 293.0,
-                            "Expression": "293",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Temperature_Profile": {
-                            "polymorphic_id": 0
-                        },
-                        "Heat_Transfer_Coefficient": {
-                            "Value": 100.0,
-                            "Expression": "1e+02",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Exchanger_Area_Per_Volume": {
-                            "Value": 0.0,
-                            "Expression": "0",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Exchanger_Heat_Transfer_Coefficient": {
-                            "Value": 100.0,
-                            "Expression": "1e+02",
-                            "DisplayUnitIndex": 0
-                        }
-                    }
-                },
-                {
-                    "Step_Time": {
-                        "Value": 50.0,
-                        "Expression": "5e+01",
-                        "DisplayUnitIndex": 0
-                    },
-                    "Top_Boundary_Condition": {
-                        "polymorphic_id": 19,
-                        "ptr_wrapper": {
-                            "id": 2147483657,
-                            "data": {
-                                "value0": {
-                                    "Boundary_Condition_Location": 0,
-                                    "Boundary_Condition_Direction": 0
-                                },
-                                "Inlet_Temperature": {
-                                    "Value": 295.15,
-                                    "Expression": "295.15",
-                                    "DisplayUnitIndex": 0
-                                },
-                                "Inlet_Mole_Fraction": [
-                                    {
-                                        "key": "CarbonDioxide",
-                                        "value": {
-                                            "Value": 0.0,
-                                            "Expression": "0",
-                                            "DisplayUnitIndex": 0
-                                        }
-                                    },
-                                    {
-                                        "key": "Nitrogen",
-                                        "value": {
-                                            "Value": 1.0,
-                                            "Expression": "1",
-                                            "DisplayUnitIndex": 0
-                                        }
-                                    }
-                                ],
-                                "Boundary_Pressure": {
-                                    "polymorphic_id": 2147483670,
-                                    "polymorphic_name": "adsim::LinearBoundaryValue",
-                                    "ptr_wrapper": {
-                                        "valid": 1,
-                                        "data": {
-                                            "cereal_class_version": 4,
-                                            "value0": {},
-                                            "End_Value": {
-                                                "Value": 96000.0,
-                                                "Expression": "9.6e+04",
-                                                "DisplayUnitIndex": 0
-                                            },
-                                            "Start_Value": {
-                                                "Value": 3100.0,
-                                                "Expression": "3.1e+03",
-                                                "DisplayUnitIndex": 0
-                                            },
-                                            "Ramp_Time": {
-                                                "Value": 50.0,
-                                                "Expression": "5e+01",
-                                                "DisplayUnitIndex": 0
-                                            },
-                                            "Use_Step_Time": true
-                                        }
-                                    }
-                                },
-                                "Boundary_Condition_Connection": {
-                                    "Connection_Type": 1,
-                                    "Pair_ID": 1
-                                },
-                                "Pump": {
-                                    "polymorphic_id": 15,
-                                    "ptr_wrapper": {
-                                        "valid": 1,
-                                        "data": {
-                                            "value0": {
-                                                "Use_Pump": false,
-                                                "Polytropic_Index": {
-                                                    "Value": 1.4,
-                                                    "Expression": "1.4",
-                                                    "DisplayUnitIndex": 0
-                                                },
-                                                "Energy_Equation": {
-                                                    "polymorphic_id": 16,
-                                                    "ptr_wrapper": {
-                                                        "valid": 1,
-                                                        "data": {
-                                                            "value0": {}
-                                                        }
-                                                    }
-                                                },
-                                                "Efficiency_Model": {
-                                                    "polymorphic_id": 17,
-                                                    "ptr_wrapper": {
-                                                        "valid": 1,
-                                                        "data": {
-                                                            "value0": {},
-                                                            "Efficiency": {
-                                                                "Value": 0.7,
-                                                                "Expression": "0.7",
-                                                                "DisplayUnitIndex": 0
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            },
-                                            "Suction_Pressure": {
-                                                "Value": 100000.0,
-                                                "Expression": "1e+05",
-                                                "DisplayUnitIndex": 0
-                                            }
-                                        }
-                                    }
-                                },
-                                "Buffer_Tank_Source": {
-                                    "Active": false,
-                                    "Percentage": {
-                                        "Value": 100.0,
-                                        "Expression": "1e+02",
-                                        "DisplayUnitIndex": 0
-                                    },
-                                    "Source_Step_Name": "",
-                                    "Source_Endpoint_Name": "",
-                                    "Source_Step_ID": 0,
-                                    "Source_Endpoint_ID": 0
-                                },
-                                "Cycle_Endpoint_Summary": {
-                                    "Is_Valid": true,
-                                    "Total_Moles": -0.01013946187975535,
-                                    "Average_Temperature": 293.967480711401,
-                                    "Average_Mole_Fraction": [
-                                        {
-                                            "key": "CarbonDioxide",
-                                            "value": 0.006439834482473207
-                                        },
-                                        {
-                                            "key": "Nitrogen",
-                                            "value": 0.9935601655175267
-                                        }
-                                    ],
-                                    "Source_Cycle_Index": 185
-                                },
-                                "Inlet_Temperature_Profile": {
-                                    "polymorphic_id": 0
-                                },
-                                "Endpoint_ID": 8
-                            }
-                        }
-                    },
-                    "Bottom_Boundary_Condition": {
-                        "polymorphic_id": 21,
-                        "ptr_wrapper": {
-                            "id": 2147483658,
-                            "data": {
-                                "value0": {
-                                    "Boundary_Condition_Location": 1,
-                                    "Boundary_Condition_Direction": 1
-                                }
-                            }
-                        }
-                    },
-                    "Step_Name": "Pressurisation",
-                    "Energy_Sources": [],
-                    "Step_Fraction": {
-                        "Value": 0.0,
-                        "Expression": "0",
-                        "DisplayUnitIndex": 0
-                    },
-                    "ID": 5,
-                    "Heating_Medium": {
-                        "Enabled": false,
-                        "Temperature": {
-                            "Value": 293.0,
-                            "Expression": "293",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Temperature_Profile": {
-                            "polymorphic_id": 0
-                        },
-                        "Heat_Transfer_Coefficient": {
-                            "Value": 100.0,
-                            "Expression": "1e+02",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Exchanger_Area_Per_Volume": {
-                            "Value": 0.0,
-                            "Expression": "0",
-                            "DisplayUnitIndex": 0
-                        },
-                        "Exchanger_Heat_Transfer_Coefficient": {
-                            "Value": 100.0,
-                            "Expression": "1e+02",
-                            "DisplayUnitIndex": 0
-                        }
-                    }
-                }
-            ],
-            "Step_Time_Mode": 0,
-            "Total_Cycle_Time": {
-                "Value": 100.0,
-                "Expression": "1e+02",
-                "DisplayUnitIndex": 0
-            }
-        },
-        "Solver_Settings": {
-            "cereal_class_version": 8,
-            "Maximum_Number_Of_Steps": 100000,
-            "Initial_Step_Size": {
-                "Value": 1e-10,
-                "Expression": "1e-10",
-                "DisplayUnitIndex": 0
-            },
-            "Minimum_Step_Size": {
-                "Value": 1e-15,
-                "Expression": "1e-15",
-                "DisplayUnitIndex": 0
-            },
-            "Maximum_Step_Size": {
-                "Value": 2.0,
-                "Expression": "2",
-                "DisplayUnitIndex": 0
-            },
-            "Relative_Tolerance": {
-                "Value": 0.000001,
-                "Expression": "1e-06",
-                "DisplayUnitIndex": 0
-            },
-            "Maximum_Backwards_Difference_Formula_Order": 5,
-            "Maximum_Nonlinear_Itterations_Per_Step": 15,
-            "Maximum_Nonlinear_Convergence_Failures": 200,
-            "Maximum_Error_Test_Failures": 40,
-            "Cyclic_Steady_State": {
-                "cereal_class_version": 3,
-                "CSS_Method": 4,
-                "molar_absolute_tolerance": {
-                    "Value": 0.0001,
-                    "Expression": "0.0001",
-                    "DisplayUnitIndex": 0
-                },
-                "molar_relative_tolerance": {
-                    "Value": 0.0001,
-                    "Expression": "0.0001",
-                    "DisplayUnitIndex": 0
-                },
-                "mass_balance_tolerance": {
-                    "Value": 0.005,
-                    "Expression": "0.005",
-                    "DisplayUnitIndex": 0
-                },
-                "min_cycles": 5,
-                "state_tolerance": {
-                    "Value": 0.00002,
-                    "Expression": "2e-05",
-                    "DisplayUnitIndex": 0
-                },
-                "consecutive_cycles": 3
-            },
-            "max_cycles_to_keep": 1,
-            "Maximum_Iterations_Per_Step": 50000,
-            "Advection_Scheme": 3,
-            "Accelerate_Cyclic_Steady_State": {
-                "cereal_class_version": 0,
-                "Method": 0
-            },
-            "Maximum_Log_Points_Per_Step": 200,
-            "Warnings": {
-                "cereal_class_version": 8,
-                "Pressure_Step_Change": true,
-                "Wall_Thickness": true,
-                "Design_Pressure": true,
-                "Vacuum": true,
-                "Design_Temperature": true,
-                "Fluidisation": true,
-                "Channel_Reynolds": true,
-                "Mole_Fraction_Sum": true,
-                "Mass_Balance_Stuck": true,
-                "Step_Retries": true,
-                "Outlet_Backflow": true,
-                "Reaction_Stiff": true,
-                "Connection_Pressure": true,
-                "Supersaturation": true,
-                "Liquid_Holdup": true,
-                "Energy_Balance": true
-            },
-            "Valve_Bed_Pressure": 0,
-            "Trace_Tolerance_Factor": {
-                "Value": 0.0001,
-                "Expression": "0.0001",
-                "DisplayUnitIndex": 0
-            }
-        },
-        "Experimental_Data": {
-            "cereal_class_version": 1,
-            "Data": [
-                {
-                    "cereal_class_version": 1,
-                    "Name": "pressure_FigA7b",
-                    "x_data": [
-                        0.0,
-                        1.2,
-                        1.6,
-                        2.9,
-                        3.3,
-                        4.5,
-                        4.9,
-                        6.1,
-                        6.5,
-                        7.8,
-                        8.2,
-                        9.8,
-                        11.0,
-                        11.4,
-                        13.1,
-                        15.9,
-                        19.2,
-                        22.4,
-                        25.7,
-                        29.0,
-                        32.2,
-                        32.6,
-                        34.3,
-                        35.9,
-                        37.5,
-                        38.8,
-                        39.2,
-                        40.4,
-                        40.8,
-                        42.0,
-                        42.4,
-                        43.7,
-                        44.1,
-                        45.3,
-                        45.7,
-                        46.9,
-                        47.3,
-                        48.6,
-                        49.0,
-                        50.6,
-                        51.8,
-                        52.2,
-                        53.4,
-                        53.9,
-                        55.1,
-                        55.5,
-                        56.7,
-                        57.1,
-                        58.3,
-                        58.8,
-                        60.0,
-                        60.4,
-                        61.6,
-                        62.0,
-                        63.2,
-                        63.6,
-                        64.9,
-                        65.3,
-                        66.9,
-                        68.1,
-                        68.5,
-                        71.4,
-                        71.8,
-                        73.0,
-                        73.4,
-                        75.1,
-                        76.7,
-                        77.9,
-                        78.3,
-                        81.2,
-                        84.5,
-                        87.7,
-                        91.0,
-                        94.2,
-                        97.5,
-                        100.8,
-                        104.0,
-                        107.3,
-                        110.6,
-                        113.8,
-                        117.1,
-                        120.4,
-                        123.6,
-                        126.9,
-                        130.2,
-                        133.4,
-                        136.7,
-                        139.9,
-                        143.2,
-                        146.5,
-                        149.7,
-                        153.0,
-                        153.4,
-                        154.6,
-                        155.0,
-                        156.7,
-                        157.9,
-                        158.3,
-                        159.5,
-                        159.9,
-                        161.2,
-                        161.6,
-                        162.8,
-                        163.2,
-                        164.4,
-                        164.8,
-                        166.1,
-                        166.5,
-                        167.7,
-                        168.1,
-                        169.3,
-                        169.7,
-                        171.0,
-                        171.4,
-                        172.6,
-                        173.0,
-                        174.2,
-                        174.6,
-                        175.8,
-                        176.3,
-                        177.9,
-                        179.1,
-                        179.5,
-                        180.7,
-                        181.2,
-                        182.4,
-                        182.8,
-                        184.4,
-                        185.6,
-                        186.0,
-                        187.7,
-                        189.3,
-                        190.9,
-                        192.2,
-                        195.4,
-                        198.7,
-                        202.0,
-                        205.2,
-                        208.5,
-                        211.8,
-                        215.0,
-                        218.3,
-                        221.5,
-                        224.8,
-                        228.1,
-                        231.3,
-                        234.6,
-                        237.9,
-                        241.1,
-                        241.5,
-                        242.8,
-                        243.2,
-                        244.8,
-                        246.0,
-                        246.4,
-                        247.7,
-                        248.1,
-                        249.3,
-                        249.7,
-                        250.9,
-                        251.3,
-                        252.5,
-                        253.0,
-                        254.2,
-                        254.6,
-                        255.8,
-                        256.2,
-                        257.4,
-                        257.9,
-                        259.1,
-                        259.5,
-                        260.7,
-                        261.1,
-                        262.3,
-                        262.7,
-                        264.0,
-                        264.4,
-                        265.6,
-                        266.0,
-                        267.2,
-                        267.6,
-                        268.9,
-                        269.3,
-                        270.5,
-                        270.9,
-                        272.1,
-                        272.5,
-                        273.8,
-                        274.2,
-                        275.4,
-                        275.8,
-                        277.0,
-                        277.4,
-                        278.7,
-                        279.1,
-                        280.3,
-                        280.7,
-                        281.9,
-                        282.3,
-                        283.6,
-                        284.0,
-                        285.2,
-                        285.6,
-                        286.8,
-                        287.2,
-                        288.5,
-                        288.9,
-                        290.1,
-                        290.5,
-                        291.7,
-                        292.1,
-                        293.3,
-                        293.8,
-                        295.0,
-                        295.4,
-                        296.6,
-                        297.0,
-                        298.2,
-                        298.7,
-                        299.9,
-                        300.3,
-                        301.5,
-                        301.9,
-                        303.1,
-                        303.5,
-                        304.8,
-                        305.2,
-                        306.4,
-                        306.8,
-                        308.0,
-                        308.4,
-                        309.7,
-                        310.1,
-                        311.3,
-                        311.7,
-                        312.9,
-                        313.3,
-                        314.6,
-                        315.0,
-                        316.2,
-                        316.6,
-                        318.2,
-                        319.5,
-                        322.7,
-                        326.0,
-                        329.3,
-                        332.5,
-                        335.8,
-                        339.0,
-                        342.3,
-                        345.6,
-                        348.8,
-                        352.1,
-                        355.4,
-                        358.6,
-                        361.9,
-                        365.2,
-                        368.4,
-                        371.7,
-                        374.9,
-                        378.2,
-                        381.5,
-                        384.7,
-                        388.0,
-                        391.3,
-                        394.5,
-                        397.8,
-                        401.1,
-                        404.3,
-                        407.6,
-                        410.9,
-                        414.1,
-                        417.4,
-                        420.6,
-                        423.9,
-                        427.2,
-                        430.4,
-                        433.7,
-                        437.0,
-                        440.2,
-                        443.5,
-                        446.8,
-                        450.0,
-                        453.3,
-                        456.5,
-                        459.8,
-                        463.1,
-                        466.3,
-                        469.6,
-                        472.9,
-                        476.1,
-                        479.4,
-                        482.7,
-                        485.9,
-                        489.2,
-                        492.5,
-                        495.7,
-                        499.0,
-                        499.4,
-                        500.6,
-                        501.0,
-                        502.7,
-                        503.9
-                    ],
-                    "y_data": [
-                        0.9911,
-                        0.9624,
-                        0.9107,
-                        0.8992,
-                        0.9452,
-                        0.9222,
-                        0.882,
-                        0.8705,
-                        0.9107,
-                        0.8934,
-                        0.859,
-                        0.882,
-                        0.8647,
-                        0.8475,
-                        0.836,
-                        0.836,
-                        0.8274,
-                        0.8274,
-                        0.836,
-                        0.8475,
-                        0.8475,
-                        0.8705,
-                        0.859,
-                        0.8877,
-                        0.8705,
-                        0.882,
-                        0.9049,
-                        0.9164,
-                        0.8877,
-                        0.8992,
-                        0.9279,
-                        0.9394,
-                        0.9107,
-                        0.9222,
-                        0.9509,
-                        0.9624,
-                        0.9337,
-                        0.9452,
-                        0.9739,
-                        0.9566,
-                        0.9681,
-                        0.9911,
-                        1.0026,
-                        0.9739,
-                        0.9854,
-                        1.0141,
-                        1.0256,
-                        0.9969,
-                        1.0084,
-                        1.0371,
-                        1.0486,
-                        1.0198,
-                        1.0313,
-                        1.0601,
-                        1.0716,
-                        1.0428,
-                        1.0543,
-                        1.0888,
-                        1.0658,
-                        1.0773,
-                        1.0945,
-                        1.0945,
-                        0.9969,
-                        0.9566,
-                        1.0945,
-                        0.9452,
-                        1.0888,
-                        0.9566,
-                        0.9394,
-                        0.948,
-                        0.9452,
-                        0.948,
-                        0.948,
-                        0.9423,
-                        0.9452,
-                        0.948,
-                        0.9452,
-                        0.9452,
-                        0.9452,
-                        0.9423,
-                        0.948,
-                        0.9423,
-                        0.9452,
-                        0.9452,
-                        0.9423,
-                        0.9452,
-                        0.9452,
-                        0.9423,
-                        0.9423,
-                        0.948,
-                        0.9452,
-                        0.9452,
-                        0.79,
-                        0.6636,
-                        0.9452,
-                        0.5717,
-                        0.497,
-                        0.8992,
-                        0.7268,
-                        0.4338,
-                        0.3763,
-                        0.6119,
-                        0.5257,
-                        0.3304,
-                        0.3016,
-                        0.4568,
-                        0.3936,
-                        0.2672,
-                        0.2384,
-                        0.3419,
-                        0.3074,
-                        0.2212,
-                        0.1982,
-                        0.2729,
-                        0.2442,
-                        0.1867,
-                        0.1695,
-                        0.2155,
-                        0.1982,
-                        0.158,
-                        0.181,
-                        0.1695,
-                        0.1408,
-                        0.1293,
-                        0.158,
-                        0.1465,
-                        0.1178,
-                        0.135,
-                        0.1235,
-                        0.1063,
-                        0.1178,
-                        0.0948,
-                        0.1063,
-                        0.0948,
-                        0.0833,
-                        0.0747,
-                        0.0689,
-                        0.0661,
-                        0.0632,
-                        0.0575,
-                        0.0575,
-                        0.0546,
-                        0.0517,
-                        0.0517,
-                        0.046,
-                        0.0431,
-                        0.0431,
-                        0.0402,
-                        0.0373,
-                        0.1063,
-                        0.158,
-                        0.0373,
-                        0.1982,
-                        0.2384,
-                        0.0661,
-                        0.1465,
-                        0.2729,
-                        0.3074,
-                        0.1925,
-                        0.227,
-                        0.3419,
-                        0.3763,
-                        0.2672,
-                        0.3016,
-                        0.4108,
-                        0.4395,
-                        0.3361,
-                        0.3706,
-                        0.4683,
-                        0.497,
-                        0.3993,
-                        0.4338,
-                        0.5257,
-                        0.5487,
-                        0.4625,
-                        0.4913,
-                        0.5717,
-                        0.6004,
-                        0.52,
-                        0.5487,
-                        0.6234,
-                        0.6406,
-                        0.5717,
-                        0.6004,
-                        0.6579,
-                        0.6809,
-                        0.6177,
-                        0.6406,
-                        0.6981,
-                        0.7096,
-                        0.6636,
-                        0.6809,
-                        0.7268,
-                        0.7441,
-                        0.6981,
-                        0.7153,
-                        0.7556,
-                        0.7728,
-                        0.7326,
-                        0.7498,
-                        0.79,
-                        0.8015,
-                        0.7613,
-                        0.7785,
-                        0.8188,
-                        0.8302,
-                        0.79,
-                        0.8073,
-                        0.8417,
-                        0.8532,
-                        0.8188,
-                        0.836,
-                        0.8705,
-                        0.8877,
-                        0.8475,
-                        0.859,
-                        0.8992,
-                        0.9164,
-                        0.8762,
-                        0.8877,
-                        0.9337,
-                        0.9452,
-                        0.9049,
-                        0.9164,
-                        0.9566,
-                        0.9739,
-                        0.9394,
-                        0.9509,
-                        0.9854,
-                        0.9969,
-                        0.9566,
-                        0.9739,
-                        1.0084,
-                        1.0198,
-                        0.9854,
-                        0.9969,
-                        1.0313,
-                        1.0428,
-                        1.0141,
-                        1.0256,
-                        1.0543,
-                        1.0371,
-                        1.0543,
-                        1.0601,
-                        1.0572,
-                        1.0572,
-                        1.0601,
-                        1.0572,
-                        1.0572,
-                        1.0572,
-                        1.0572,
-                        1.0572,
-                        1.0572,
-                        1.0572,
-                        1.0572,
-                        1.0543,
-                        1.0543,
-                        1.0572,
-                        1.0572,
-                        1.0572,
-                        1.0543,
-                        1.0543,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0543,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0486,
-                        1.0515,
-                        1.0486,
-                        1.0486,
-                        1.0486,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0515,
-                        1.0486,
-                        1.0515,
-                        1.0543,
-                        1.0026,
-                        0.9796,
-                        1.0486,
-                        0.9624,
-                        0.9394
-                    ],
-                    "x_label": "Time [s]",
-                    "y_label": "Pressure [bar]",
-                    "Observable": {
-                        "cereal_class_version": 0,
-                        "Kind": "bulk",
-                        "Variable": "pressure",
-                        "Component": "",
-                        "Location": "top",
-                        "Z": 0.0,
-                        "Cycle": -1,
-                        "Cycle_Offset": 0,
-                        "X_Unit": "s",
-                        "X_Scale": 1.0,
-                        "Y_Unit": "bar",
-                        "Uncertainty": [],
-                        "Weight": 1.0
-                    }
-                }
-            ]
-        },
-        "System_Information": {
-            "cereal_class_version": 0,
-            "Title": "Nguyen 2024 - Case 2, dry (B0).",
-            "Description": "Four-step LPP CO2/N2 VSA cycle on CALF-20, dry feed, case study 2 (B0) of Table 1 of https://doi.org/10.1007/s10450-025-00600-z, built from the Nguyen2023_Exp_VII deck at P_H = 0.96 bar and 22 C.",
-            "Author": "Sam Affleck",
-            "Version": 3
-        },
-        "KPI_Config": {
-            "cereal_class_version": 5,
-            "Per_Component": [
-                {
-                    "cereal_class_version": 2,
-                    "Product_Component": "CarbonDioxide",
-                    "Tracked": true,
-                    "Feed_Endpoints": [
-                        {
-                            "cereal_class_version": 1,
-                            "Step": 0,
-                            "Endpoint": "Feed 1 inlet",
-                            "Location": 1,
-                            "Step_ID": 1,
-                            "Endpoint_ID": 1
-                        },
-                        {
-                            "Step": 1,
-                            "Endpoint": "Feed 2 inlet",
-                            "Location": 1,
-                            "Step_ID": 2,
-                            "Endpoint_ID": 4
-                        }
-                    ],
-                    "Product_Endpoints": [
-                        {
-                            "Step": 3,
-                            "Endpoint": "Evacuation Pressure Boundary Bottom",
-                            "Location": 1,
-                            "Step_ID": 4,
-                            "Endpoint_ID": 7
-                        }
-                    ],
-                    "Recycle_Endpoints": []
-                },
-                {
-                    "Product_Component": "Nitrogen",
-                    "Tracked": false,
-                    "Feed_Endpoints": [],
-                    "Product_Endpoints": [],
-                    "Recycle_Endpoints": []
-                }
-            ],
-            "Reaction": {
-                "cereal_class_version": 0,
-                "Key_Reactant": "",
-                "Products": [],
-                "Space_Time_Yield_Basis": 0
-            },
-            "Breakthrough_Fraction": 0.1
-        },
-        "Variable_Registry": {
-            "cereal_class_version": 1,
-            "Variables": []
-        },
-        "Cost_Estimator": {
-            "vessel_cost": {
-                "installation_factor": 4.0
-            },
-            "compressors": {
-                "units": [
-                    {
-                        "label": "Compressor",
-                        "rated_power_kW": 100.0,
-                        "reference_cost": 30000.0,
-                        "reference_power_kW": 100.0,
-                        "cost_exponent": 0.67,
-                        "count": 1
-                    }
-                ]
-            },
-            "vacuum_pumps": {
-                "units": [
-                    {
-                        "label": "Vacuum pump",
-                        "rated_power_kW": 50.0,
-                        "reference_cost": 20000.0,
-                        "reference_power_kW": 50.0,
-                        "cost_exponent": 0.67,
-                        "count": 1
-                    }
-                ]
-            },
-            "pipework_cost": {
-                "pipe_segments": []
-            },
-            "valve_cost": {
-                "valves": []
-            },
-            "heat_exchanger_cost": {
-                "include": false,
-                "cost": 0.0
-            },
-            "adsorbent_cost_per_kg": [],
-            "adsorbent_replacement_years": 5.0,
-            "vessel_count": 1,
-            "train_count": 1,
-            "operating_days_per_year": 330,
-            "plant_life_years": 25.0,
-            "discount_rate": 0.08,
-            "electricity_cost_per_kWh": 0.04,
-            "maintenance_fraction": 0.03,
-            "overhead_fraction": 0.02,
-            "labour_cost_per_year": 50000.0
-        },
-        "Sensitivity_Study": {
-            "cereal_class_version": 0,
-            "Inputs": [],
-            "Outputs": [],
-            "Policy": {
-                "cereal_class_version": 0,
-                "Require_CSS": true,
-                "Cycles": 0,
-                "Settings": []
-            },
-            "Seed": 1,
-            "Trajectories": 10,
-            "Levels": 4,
-            "Threshold": 0.1,
-            "Runs": 100,
-            "Batch": 50,
-            "Max_Runs": 400,
-            "Rel_Tol": 0.1,
-            "Bootstrap": 1000
-        }
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v5.json",
+  "format": "skarstrom-deck",
+  "format_version": 5,
+  "info": {
+    "title": "Nguyen 2024 - Case 2, dry (B0).",
+    "description": "Four-step LPP CO2/N2 VSA cycle on CALF-20, dry feed, case study 2 (B0) of Table 1 of https://doi.org/10.1007/s10450-025-00600-z, built from the Nguyen2023_Exp_VII deck at P_H = 0.96 bar and 22 C.",
+    "author": "Sam Affleck"
+  },
+  "fluid": {
+    "components": ["CarbonDioxide", "Nitrogen"],
+    "adsorbed_heat_capacity_mode": "gas_phase",
+    "heat_of_adsorption_convention": "isosteric",
+    "gas_heat_capacity_mode": "constant",
+    "viscosity_mode": "polynomial",
+    "viscosity": "1.8e-05",
+    "thermal_conductivity_mode": "polynomial",
+    "thermal_conductivity": "0.025",
+    "phase": "gas",
+    "equation_of_state": "ideal_gas",
+    "binary_interaction": {
+      "CarbonDioxide": {
+        "Nitrogen": "0"
+      }
+    },
+    "liquid_reference_temperature": "298.15",
+    "liquid_reference_pressure": "1e+05",
+    "liquid_molar_volume": "0",
+    "liquid_expansivity": "0",
+    "liquid_compressibility": "0",
+    "liquid_association_factor": "0",
+    "solute_molar_volume": {
+      "CarbonDioxide": "0",
+      "Nitrogen": "0"
+    },
+    "solute_diffusivity": {
+      "CarbonDioxide": "0",
+      "Nitrogen": "0"
+    },
+    "component_abstol": {
+      "CarbonDioxide": "0",
+      "Nitrogen": "0"
+    },
+    "adsorbed_heat_capacity": {
+      "CarbonDioxide": "37.435",
+      "Nitrogen": "29.171"
+    },
+    "gas_heat_capacity": {
+      "CarbonDioxide": "37.0122418",
+      "Nitrogen": "29.1340192"
     }
+  },
+  "condensation": {
+    "wall_film": {
+      "enabled": {
+        "CarbonDioxide": false,
+        "Nitrogen": false
+      },
+      "rate_multiplier": "1",
+      "evaporation_holdup": "0.001"
+    },
+    "holdup": {
+      "enabled": {
+        "CarbonDioxide": false,
+        "Nitrogen": false
+      },
+      "rate_multiplier": "1",
+      "evaporation_holdup": "0.001",
+      "max_holdup": "0"
+    }
+  },
+  "adsorbents": [
+    {
+      "id": 1,
+      "name": "CALF-20",
+      "solid_density": "570",
+      "heat_capacity": "1350",
+      "thermal_conductivity": "0.63",
+      "particle_void_fraction": "0",
+      "mixing_rule": "none",
+      "isotherm": {
+        "CarbonDioxide": {
+          "kind": "extended_dual_site_langmuir_c",
+          "m1": "2.687",
+          "b1": "5.742e-07",
+          "q1": "35180",
+          "m2": "4.597",
+          "b2": "3.684e-09",
+          "q2": "35030",
+          "lambda1": "0",
+          "lambda2": "0",
+          "lambda3": "0",
+          "gamma2": "0"
+        },
+        "Nitrogen": {
+          "kind": "extended_dual_site_langmuir_c",
+          "m1": "2.687",
+          "b1": "7.466e-07",
+          "q1": "17910",
+          "m2": "4.597",
+          "b2": "7.466e-07",
+          "q2": "17910",
+          "lambda1": "0",
+          "lambda2": "0",
+          "lambda3": "0",
+          "gamma2": "0"
+        }
+      },
+      "kinetics": {
+        "CarbonDioxide": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": true,
+              "molecular": true,
+              "knudsen": false,
+              "surface": false,
+              "micropore": false,
+              "lumped": false
+            },
+            "tortuosity": "3",
+            "macropore_void_fraction": "0.35",
+            "molecular_diffusion_coefficient": "0",
+            "pore_flux_closure": "dilute",
+            "capacity_factor_mode": "secant",
+            "concentration_floor": "0.001"
+          }
+        },
+        "Nitrogen": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": true,
+              "molecular": true,
+              "knudsen": false,
+              "surface": false,
+              "micropore": false,
+              "lumped": false
+            },
+            "tortuosity": "3",
+            "macropore_void_fraction": "0.35",
+            "molecular_diffusion_coefficient": "0",
+            "pore_flux_closure": "dilute",
+            "capacity_factor_mode": "secant",
+            "concentration_floor": "0.001"
+          }
+        }
+      },
+      "pore_structure": {
+        "pore_radius": "0"
+      },
+      "heat_of_adsorption": {
+        "CarbonDioxide": "38000",
+        "Nitrogen": "15000"
+      },
+      "heat_of_adsorption_mode": {
+        "CarbonDioxide": "constant",
+        "Nitrogen": "constant"
+      },
+      "isotherm_pressure_basis": {
+        "CarbonDioxide": "partial_pressure",
+        "Nitrogen": "partial_pressure"
+      }
+    }
+  ],
+  "bed": {
+    "ambient_temperature": "295.15",
+    "thermal_equilibrium_mode": "lte",
+    "shape": {
+      "kind": "cylinder",
+      "diameter": "0.021"
+    },
+    "particle_heat_transfer": {
+      "kind": "constant",
+      "particle_htc": "100"
+    },
+    "bottom_void": {
+      "enabled": false,
+      "volume": "1e-04",
+      "resistance_coefficient": "0"
+    },
+    "top_void": {
+      "enabled": false,
+      "volume": "1e-04",
+      "resistance_coefficient": "0"
+    }
+  },
+  "wall": {
+    "material": "ss316l",
+    "density": "7800",
+    "heat_capacity": "502",
+    "thermal_conductivity": "10",
+    "thickness": "0.002",
+    "design_code": "asme_viii_1",
+    "design_pressure": "0",
+    "design_temperature": "293",
+    "weld_joint_efficiency": "1",
+    "corrosion_allowance": "0",
+    "vacuum_service": false,
+    "boundary": {
+      "kind": "zero_flux"
+    }
+  },
+  "layers": [
+    {
+      "id": 1,
+      "name": "CALF-20",
+      "kind": "packed",
+      "length": "0.3039120526877103",
+      "cells": 80,
+      "bed_void_fraction": "0.4",
+      "particle_diameter": "0.001",
+      "momentum_model": "kozeny_carman",
+      "film_correlation": "wakao_funazkri",
+      "particle_shape": "sphere",
+      "dispersion": {
+        "kind": "ruthven"
+      },
+      "heat_dispersion": {
+        "kind": "constant",
+        "heat_dispersion_coefficient": "0.4"
+      },
+      "internal_heat_transfer": {
+        "kind": "constant",
+        "internal_htc": "8"
+      },
+      "external_heat_transfer": {
+        "kind": "constant",
+        "external_htc": "10"
+      },
+      "mass_fraction": {
+        "1": "1"
+      }
+    }
+  ],
+  "initial": {
+    "pressure": "96000",
+    "temperature": "295.15",
+    "wall_temperature": "295.15",
+    "velocity": "0",
+    "wall_liquid_film": "0",
+    "liquid_holdup": "0",
+    "y": {
+      "CarbonDioxide": "0.15",
+      "Nitrogen": "0.85"
+    }
+  },
+  "cycle": {
+    "number_of_cycles": 250,
+    "step_time_mode": "time",
+    "lines": [
+      {
+        "id": 1,
+        "name": "Feed",
+        "kind": "source",
+        "pressure": "96000",
+        "temperature": "295.15",
+        "y": {
+          "CarbonDioxide": "0.15",
+          "Nitrogen": "0.85"
+        }
+      },
+      {
+        "id": 2,
+        "name": "Vent",
+        "kind": "sink",
+        "pressure": "96000",
+        "temperature": "293",
+        "y": {
+          "CarbonDioxide": "0",
+          "Nitrogen": "1"
+        }
+      },
+      {
+        "id": 3,
+        "name": "Blowdown",
+        "kind": "sink",
+        "pressure": "1e+05",
+        "temperature": "293",
+        "y": {
+          "CarbonDioxide": "0",
+          "Nitrogen": "1"
+        }
+      },
+      {
+        "id": 4,
+        "name": "CO2 product",
+        "kind": "sink",
+        "pressure": "1e+05",
+        "temperature": "293",
+        "y": {
+          "CarbonDioxide": "0",
+          "Nitrogen": "1"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "id": 1,
+        "name": "Feed 1",
+        "time": "50",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "flow",
+          "direction": "inlet",
+          "streams": [
+            {
+              "kind": "flow",
+              "id": 1,
+              "name": "Feed 1 inlet",
+              "line": 1,
+              "flow": {
+                "kind": "molar_flow",
+                "molar_flow": "0.00013007503885602986"
+              }
+            }
+          ]
+        },
+        "top": {
+          "kind": "flow",
+          "direction": "outlet",
+          "streams": [
+            {
+              "kind": "valve",
+              "id": 2,
+              "name": "Feed 1 ambient Stream",
+              "line": 2,
+              "valve": {
+                "cv": "10",
+                "xt": "0.53",
+                "opening_start": "1",
+                "opening_ramp_time": "0",
+                "check_valve": true,
+                "law": "linear"
+              }
+            },
+            {
+              "kind": "flow",
+              "id": 3,
+              "name": "LPP Stream",
+              "temperature": "293",
+              "flow": {
+                "kind": "velocity",
+                "velocity": "0"
+              },
+              "y": {
+                "CarbonDioxide": "0",
+                "Nitrogen": "0"
+              },
+              "connection": {
+                "max_pressure": "0",
+                "non_negative": false
+              }
+            }
+          ]
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 2,
+        "name": "Feed 2",
+        "time": "107",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "flow",
+          "direction": "inlet",
+          "streams": [
+            {
+              "kind": "flow",
+              "id": 4,
+              "name": "Feed 2 inlet",
+              "line": 1,
+              "flow": {
+                "kind": "molar_flow",
+                "molar_flow": "0.00013007503885602986"
+              }
+            }
+          ]
+        },
+        "top": {
+          "kind": "flow",
+          "direction": "outlet",
+          "streams": [
+            {
+              "kind": "valve",
+              "id": 5,
+              "name": "Feed 2 ambient Stream",
+              "line": 2,
+              "valve": {
+                "cv": "10",
+                "xt": "0.53",
+                "opening_start": "1",
+                "opening_ramp_time": "0",
+                "check_valve": true,
+                "law": "linear"
+              }
+            }
+          ]
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 3,
+        "name": "Blowdown",
+        "time": "60",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "closed"
+        },
+        "top": {
+          "kind": "pressure",
+          "direction": "outlet",
+          "id": 6,
+          "line": 3,
+          "pressure": {
+            "kind": "exponential",
+            "end": "4600",
+            "use_step_time": true,
+            "factor": "100"
+          }
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 4,
+        "name": "Evacuation",
+        "time": "40",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "pressure",
+          "direction": "outlet",
+          "id": 7,
+          "line": 4,
+          "pressure": {
+            "kind": "exponential",
+            "end": "3100",
+            "use_step_time": true,
+            "factor": "100"
+          }
+        },
+        "top": {
+          "kind": "closed"
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 5,
+        "name": "Pressurisation",
+        "time": "50",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "closed"
+        },
+        "top": {
+          "kind": "pressure",
+          "direction": "inlet",
+          "id": 8,
+          "temperature": "295.15",
+          "pressure": {
+            "kind": "linear",
+            "end": "96000",
+            "use_step_time": true
+          },
+          "y": {
+            "CarbonDioxide": "0",
+            "Nitrogen": "1"
+          }
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      }
+    ],
+    "connections": [
+      {
+        "endpoints": [3, 8]
+      }
+    ]
+  },
+  "energy_balance": {
+    "energy_balance_mode": "non_isothermal",
+    "isothermal_use_initial_temperature": true,
+    "isothermal_temperature": "298.15"
+  },
+  "settings": {
+    "init_step": "1e-10",
+    "min_step": "1e-15",
+    "max_step": "2",
+    "reltol": "1e-06",
+    "nonlin_conv_coef": "0.1",
+    "trace_tolerance_factor": "1e-04",
+    "max_order": 5,
+    "max_nonlin_iters": 15,
+    "max_conv_fails": 200,
+    "max_err_test_fails": 40,
+    "max_num_steps": 100000,
+    "max_iters_per_step": 50000,
+    "advection_scheme": "weno_scaled",
+    "valve_bed_pressure": "face",
+    "max_cycles_to_keep": 1,
+    "max_log_points_per_step": 200,
+    "thin_log": false,
+    "acceleration_method": "none",
+    "warn_pressure_step_change": true,
+    "warn_wall_thickness": true,
+    "warn_design_pressure": true,
+    "warn_vacuum": true,
+    "warn_design_temperature": true,
+    "warn_fluidisation": true,
+    "warn_channel_reynolds": true,
+    "warn_outlet_backflow": true,
+    "warn_connection_pressure": true,
+    "warn_pump_stall": true,
+    "warn_mole_fraction_sum": true,
+    "warn_mass_balance_stuck": true,
+    "warn_step_retries": true,
+    "warn_reaction_stiff": true,
+    "warn_supersaturation": true,
+    "warn_liquid_holdup": true,
+    "warn_energy_balance": true,
+    "warn_end_pressure_not_reached": true
+  },
+  "css": {
+    "method": "end_of_cycle_state",
+    "min_cycles": 5,
+    "molar_absolute_tolerance": "1e-04",
+    "molar_relative_tolerance": "1e-04",
+    "mass_balance_tolerance": "0.005",
+    "state_tolerance": "2e-05",
+    "consecutive_cycles": 3
+  },
+  "kpi": {
+    "reaction": {
+      "key_reactant": "none",
+      "product": {
+        "CarbonDioxide": false,
+        "Nitrogen": false
+      },
+      "basis": "catalyst_mass"
+    },
+    "breakthrough_fraction": "0.1",
+    "components": {
+      "CarbonDioxide": {
+        "tracked": true,
+        "feed": [1, 4],
+        "product": [7],
+        "recycle": []
+      },
+      "Nitrogen": {
+        "tracked": false,
+        "feed": [],
+        "product": [],
+        "recycle": []
+      }
+    }
+  },
+  "cost": {
+    "vessel_count": 1,
+    "train_count": 1,
+    "operating_days_per_year": 330,
+    "plant_life_years": "25",
+    "discount_rate": "0.08",
+    "electricity_cost_per_kWh": "0.04",
+    "maintenance_fraction": "0.03",
+    "overhead_fraction": "0.02",
+    "labour_cost_per_year": "50000",
+    "adsorbent_replacement_years": "5",
+    "vessel": {
+      "installation_factor": "4"
+    },
+    "heat_exchanger": {
+      "include": false,
+      "cost": "0"
+    },
+    "compressor": [
+      {
+        "label": "Compressor",
+        "rated_power": "100",
+        "reference_cost": "30000",
+        "reference_power": "100",
+        "cost_exponent": "0.67",
+        "count": 1
+      }
+    ],
+    "vacuum_pump": [
+      {
+        "label": "Vacuum pump",
+        "rated_power": "50",
+        "reference_cost": "20000",
+        "reference_power": "50",
+        "cost_exponent": "0.67",
+        "count": 1
+      }
+    ]
+  },
+  "lifetime": {
+    "replacement_rule": "interval",
+    "capacity_threshold": "0.7",
+    "max_activity_change": "0.02",
+    "max_epoch_years": "0.5",
+    "integrator": "heun"
+  },
+  "sensitivity": {
+    "seed": 1,
+    "trajectories": 10,
+    "levels": 4,
+    "threshold": "0.1",
+    "runs": 100,
+    "batch": 50,
+    "max_runs": 400,
+    "rel_tol": "0.1",
+    "bootstrap": 1000,
+    "require_css": true,
+    "cycles": 0
+  },
+  "experimental_data": [
+    {
+      "name": "pressure_FigA7b",
+      "x_label": "Time [s]",
+      "y_label": "Pressure [bar]",
+      "observable": {
+        "kind": "bulk",
+        "variable": "pressure",
+        "component": "",
+        "location": "top",
+        "z": 0,
+        "cycle": -1,
+        "cycle_offset": 0,
+        "x_unit": "s",
+        "x_scale": 1,
+        "y_unit": "bar",
+        "weight": 1
+      },
+      "x": [0, 1.2, 1.6, 2.9, 3.3, 4.5, 4.9, 6.1, 6.5, 7.8, 8.2, 9.8, 11, 11.4, 13.1, 15.9, 19.2, 22.4, 25.7, 29, 32.2, 32.6, 34.3, 35.9, 37.5, 38.8, 39.2, 40.4, 40.8, 42, 42.4, 43.7, 44.1, 45.3, 45.7, 46.9, 47.3, 48.6, 49, 50.6, 51.8, 52.2, 53.4, 53.9, 55.1, 55.5, 56.7, 57.1, 58.3, 58.8, 60, 60.4, 61.6, 62, 63.2, 63.6, 64.9, 65.3, 66.9, 68.1, 68.5, 71.4, 71.8, 73, 73.4, 75.1, 76.7, 77.9, 78.3, 81.2, 84.5, 87.7, 91, 94.2, 97.5, 100.8, 104, 107.3, 110.6, 113.8, 117.1, 120.4, 123.6, 126.9, 130.2, 133.4, 136.7, 139.9, 143.2, 146.5, 149.7, 153, 153.4, 154.6, 155, 156.7, 157.9, 158.3, 159.5, 159.9, 161.2, 161.6, 162.8, 163.2, 164.4, 164.8, 166.1, 166.5, 167.7, 168.1, 169.3, 169.7, 171, 171.4, 172.6, 173, 174.2, 174.6, 175.8, 176.3, 177.9, 179.1, 179.5, 180.7, 181.2, 182.4, 182.8, 184.4, 185.6, 186, 187.7, 189.3, 190.9, 192.2, 195.4, 198.7, 202, 205.2, 208.5, 211.8, 215, 218.3, 221.5, 224.8, 228.1, 231.3, 234.6, 237.9, 241.1, 241.5, 242.8, 243.2, 244.8, 246, 246.4, 247.7, 248.1, 249.3, 249.7, 250.9, 251.3, 252.5, 253, 254.2, 254.6, 255.8, 256.2, 257.4, 257.9, 259.1, 259.5, 260.7, 261.1, 262.3, 262.7, 264, 264.4, 265.6, 266, 267.2, 267.6, 268.9, 269.3, 270.5, 270.9, 272.1, 272.5, 273.8, 274.2, 275.4, 275.8, 277, 277.4, 278.7, 279.1, 280.3, 280.7, 281.9, 282.3, 283.6, 284, 285.2, 285.6, 286.8, 287.2, 288.5, 288.9, 290.1, 290.5, 291.7, 292.1, 293.3, 293.8, 295, 295.4, 296.6, 297, 298.2, 298.7, 299.9, 300.3, 301.5, 301.9, 303.1, 303.5, 304.8, 305.2, 306.4, 306.8, 308, 308.4, 309.7, 310.1, 311.3, 311.7, 312.9, 313.3, 314.6, 315, 316.2, 316.6, 318.2, 319.5, 322.7, 326, 329.3, 332.5, 335.8, 339, 342.3, 345.6, 348.8, 352.1, 355.4, 358.6, 361.9, 365.2, 368.4, 371.7, 374.9, 378.2, 381.5, 384.7, 388, 391.3, 394.5, 397.8, 401.1, 404.3, 407.6, 410.9, 414.1, 417.4, 420.6, 423.9, 427.2, 430.4, 433.7, 437, 440.2, 443.5, 446.8, 450, 453.3, 456.5, 459.8, 463.1, 466.3, 469.6, 472.9, 476.1, 479.4, 482.7, 485.9, 489.2, 492.5, 495.7, 499, 499.4, 500.6, 501, 502.7, 503.9],
+      "y": [0.9911, 0.9624, 0.9107, 0.8992, 0.9452, 0.9222, 0.882, 0.8705, 0.9107, 0.8934, 0.859, 0.882, 0.8647, 0.8475, 0.836, 0.836, 0.8274, 0.8274, 0.836, 0.8475, 0.8475, 0.8705, 0.859, 0.8877, 0.8705, 0.882, 0.9049, 0.9164, 0.8877, 0.8992, 0.9279, 0.9394, 0.9107, 0.9222, 0.9509, 0.9624, 0.9337, 0.9452, 0.9739, 0.9566, 0.9681, 0.9911, 1.0026, 0.9739, 0.9854, 1.0141, 1.0256, 0.9969, 1.0084, 1.0371, 1.0486, 1.0198, 1.0313, 1.0601, 1.0716, 1.0428, 1.0543, 1.0888, 1.0658, 1.0773, 1.0945, 1.0945, 0.9969, 0.9566, 1.0945, 0.9452, 1.0888, 0.9566, 0.9394, 0.948, 0.9452, 0.948, 0.948, 0.9423, 0.9452, 0.948, 0.9452, 0.9452, 0.9452, 0.9423, 0.948, 0.9423, 0.9452, 0.9452, 0.9423, 0.9452, 0.9452, 0.9423, 0.9423, 0.948, 0.9452, 0.9452, 0.79, 0.6636, 0.9452, 0.5717, 0.497, 0.8992, 0.7268, 0.4338, 0.3763, 0.6119, 0.5257, 0.3304, 0.3016, 0.4568, 0.3936, 0.2672, 0.2384, 0.3419, 0.3074, 0.2212, 0.1982, 0.2729, 0.2442, 0.1867, 0.1695, 0.2155, 0.1982, 0.158, 0.181, 0.1695, 0.1408, 0.1293, 0.158, 0.1465, 0.1178, 0.135, 0.1235, 0.1063, 0.1178, 0.0948, 0.1063, 0.0948, 0.0833, 0.0747, 0.0689, 0.0661, 0.0632, 0.0575, 0.0575, 0.0546, 0.0517, 0.0517, 0.046, 0.0431, 0.0431, 0.0402, 0.0373, 0.1063, 0.158, 0.0373, 0.1982, 0.2384, 0.0661, 0.1465, 0.2729, 0.3074, 0.1925, 0.227, 0.3419, 0.3763, 0.2672, 0.3016, 0.4108, 0.4395, 0.3361, 0.3706, 0.4683, 0.497, 0.3993, 0.4338, 0.5257, 0.5487, 0.4625, 0.4913, 0.5717, 0.6004, 0.52, 0.5487, 0.6234, 0.6406, 0.5717, 0.6004, 0.6579, 0.6809, 0.6177, 0.6406, 0.6981, 0.7096, 0.6636, 0.6809, 0.7268, 0.7441, 0.6981, 0.7153, 0.7556, 0.7728, 0.7326, 0.7498, 0.79, 0.8015, 0.7613, 0.7785, 0.8188, 0.8302, 0.79, 0.8073, 0.8417, 0.8532, 0.8188, 0.836, 0.8705, 0.8877, 0.8475, 0.859, 0.8992, 0.9164, 0.8762, 0.8877, 0.9337, 0.9452, 0.9049, 0.9164, 0.9566, 0.9739, 0.9394, 0.9509, 0.9854, 0.9969, 0.9566, 0.9739, 1.0084, 1.0198, 0.9854, 0.9969, 1.0313, 1.0428, 1.0141, 1.0256, 1.0543, 1.0371, 1.0543, 1.0601, 1.0572, 1.0572, 1.0601, 1.0572, 1.0572, 1.0572, 1.0572, 1.0572, 1.0572, 1.0572, 1.0572, 1.0543, 1.0543, 1.0572, 1.0572, 1.0572, 1.0543, 1.0543, 1.0515, 1.0515, 1.0515, 1.0515, 1.0515, 1.0515, 1.0515, 1.0543, 1.0515, 1.0515, 1.0515, 1.0515, 1.0515, 1.0515, 1.0515, 1.0515, 1.0515, 1.0515, 1.0515, 1.0515, 1.0515, 1.0515, 1.0515, 1.0515, 1.0486, 1.0515, 1.0486, 1.0486, 1.0486, 1.0515, 1.0515, 1.0515, 1.0515, 1.0486, 1.0515, 1.0543, 1.0026, 0.9796, 1.0486, 0.9624, 0.9394]
+    }
+  ]
 }

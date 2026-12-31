@@ -6,6 +6,7 @@ import math
 import pytest
 
 import skarstrom as sk
+from deck_compare import without_lines
 
 FIELDS = ["purity", "recovery", "productivity_mass", "productivity_volume", "production_rate"]
 
@@ -35,7 +36,7 @@ def test_uncounted_inflow_diagnostic(name, vent_gas, expect_inflow):
     B and C1 decks. D1's vent valves back-feed, but their gas is N2, so no CO2 enters there.
     With the vents' composition all zero (`vent_gas` False) the back-fed gas is the bed-end gas,
     and about 0.4 % of the CO2 feed enters through them."""
-    sim = getattr(sk.examples, name).load()
+    sim = without_lines(getattr(sk.examples, name))
     # Start from a feed-loaded bed (the decks start from N2, as the rig did): in two cycles
     # from N2 the top of the bed holds no CO2, so the vents could back-feed none.
     sim["initial.y[CarbonDioxide]"] = 0.15

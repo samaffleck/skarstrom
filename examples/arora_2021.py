@@ -173,7 +173,7 @@ def add_cycle(sim: sk.Simulation, cfg: dict) -> None:
 
     # 2. Reverse depressurisation: top closed, the feed end vents to the low pressure.
     depressurization = sim.add_step("Depressurization", time=t_depr * u.s)
-    depressurization.bottom.set_pressure("outlet", sk.linear(p_low * u.Pa), y=product, temperature=293 * u.K)
+    depressurization.bottom.set_pressure("outlet", sk.linear(p_low * u.Pa), y=AIR, temperature=293 * u.K)
     depressurization.top.set_closed()
 
     # 3. Reverse purge: O2 product in at the top, waste out of the bottom.

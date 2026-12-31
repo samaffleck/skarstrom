@@ -609,9 +609,7 @@ def main(argv=None) -> int:
         return 0
     if args.save_decks:
         for case, deck in DECKS.items():
-            path = c.DECKS / f"{deck}.json"
-            build(case).save(str(path))
-            print(f"wrote {path}")
+            print(f"wrote {c.save_deck(build(case), deck)}")
         return 0
     for case in c.selected(args):
         sim = build(case)

@@ -1396,6 +1396,15 @@ class Endpoint(_Node):
         build._apply_pump(self._sim, self._id, pump)
         return self._sim._endpoint(self._id)
 
+    def _missing(self, name: str) -> str:
+        line = self.line
+        text = super()._missing(name)
+        if line is None or name not in ("temperature", "y", "pressure"):
+            return text
+        if name == "pressure" and "valve" not in self._tree_or_raise().groups:
+            return text
+        return f"{text}; the {line.kind} {line.name!r} gives it: sim.lines[{line.name!r}].{name}"
+
     def _map(self, name: str) -> ValueMap:
         paths = self._tree_or_raise().maps.get(name)
         if paths is None:

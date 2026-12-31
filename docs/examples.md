@@ -69,6 +69,8 @@ The runtimes are wall-clock times of a full run of the script on one core of a s
 
 ## Bundled example decks
 
+Each deck names the [sources and sinks](boundary-conditions.md#lines-named-sources-and-sinks) of its cycle, for example *Feed*, *Vent* and *CO2 product*: `sim.lines` lists them.
+
 | Family | Decks | What they are |
 |---|---|---|
 | **Arora (2021)** | `Arora2021_LiLSX_PSA`, `Arora2021_LiLSX_PVSA` | O₂ from air on LiLSX zeolite, 4-step PSA and vacuum PSA (Table 4) |

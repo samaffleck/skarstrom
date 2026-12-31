@@ -24,6 +24,7 @@
 #include "adsim/objects/deck_io.h"
 #include "adsim/objects/user_data.h"
 #include "adsim/parameters/parameter_registry.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -31,9 +32,11 @@ namespace {
 const std::filesystem::path kExamples = std::filesystem::current_path() / ".." / "examples" / "decks";
 
 // Perez2019_A: CarbonDioxide + Nitrogen, pressure boundaries and a flow stream.
+// Without its sources and sinks: each stream has its own mole fractions.
 UserData LoadPerez() {
   UserData data;
   LoadFromJson(data, (kExamples / "Perez2019_A.json").string());
+  test::RemoveAllLines(data);
   return data;
 }
 
