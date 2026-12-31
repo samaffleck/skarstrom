@@ -87,7 +87,12 @@ namespace adsim {
       EXPECT_TRUE(std::isfinite(mtc[n])) << "cell " << n;
       EXPECT_GT(mtc[n], 0.0) << "cell " << n;
       if (model == DiffusionMTC::Macropore) {
-        EXPECT_NEAR(mtc[n], 60.0 * Dm[n] * ep / tortuosity / (dp * dp), 1e-12 * mtc[n]) << "cell " << n;
+        // K = eps_p + rho_p dq*/dc of the Langmuir isotherm above, dc = dp / (R T).
+        const double RT = 8.314462618 * T[n];
+        const double b = 3e-11 * std::exp(35000.0 / RT);
+        const double slope = 5.0 * b / ((1.0 + b * P[n]) * (1.0 + b * P[n])) * RT;
+        const double K = ep + t.data.adsorbent_directory.Get(ads_id).solid_density_.Get() * slope;
+        EXPECT_NEAR(mtc[n], 60.0 * Dm[n] * ep / tortuosity / (dp * dp * K), 1e-6 * mtc[n]) << "cell " << n;
       }
     }
 

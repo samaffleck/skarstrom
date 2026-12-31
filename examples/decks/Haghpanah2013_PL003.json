@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v5.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v6.json",
   "format": "skarstrom-deck",
-  "format_version": 5,
+  "format_version": 6,
   "info": {
     "title": "Haghpanah 2013 - P_L = 0.03 bar",
     "description": "Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design of Haghpanah et al. (2013), Table 6, at an evacuation pressure of 0.03 bar (Glover et al. 2026, Table S2).",

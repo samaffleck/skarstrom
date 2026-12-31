@@ -465,22 +465,12 @@ namespace adsim {
   }
 
   CapacityFactorMode MassTransferCoefficientSeriesResistance::CapacityMode() const {
-    if (capacity_mode_ < 0 || capacity_mode_ > static_cast<int>(CapacityFactorMode::FIXED)) return CapacityFactorMode::NONE;
+    if (capacity_mode_ < 0 || capacity_mode_ > static_cast<int>(CapacityFactorMode::SECANT)) return CapacityFactorMode::SLOPE;
     return static_cast<CapacityFactorMode>(capacity_mode_);
   }
 
   void MassTransferCoefficientSeriesResistance::SetCapacityMode(CapacityFactorMode mode) {
-    const bool held_up = UsesPoreHoldUp();
     capacity_mode_ = static_cast<int>(mode);
-    if (mode == CapacityFactorMode::FIXED && !(capacity_factor_.Get() > 0.0)) capacity_factor_ = 1.0;
-    // Only when K starts to use it: a value just set as text is not evaluated
-    // yet. The macropore term sets its own default when it is switched on.
-    if (UsesPoreHoldUp() && !held_up && !Resistances().macropore) DefaultVoidFractionIfOutOfRange();
-  }
-
-  bool MassTransferCoefficientSeriesResistance::UsesPoreHoldUp() const {
-    const CapacityFactorMode mode = CapacityMode();
-    return UsesCapacityFactor() && (mode == CapacityFactorMode::SLOPE || mode == CapacityFactorMode::SECANT);
   }
 
   void MassTransferCoefficientSeriesResistance::DefaultVoidFractionIfOutOfRange() {
@@ -528,7 +518,7 @@ namespace adsim {
     }
     const bool first_enable = on && !Enabled(tag);
     resistances_ = next;
-    if (first_enable && UsesPoreHoldUp()) DefaultVoidFractionIfOutOfRange();
+    if (first_enable && UsesCapacityFactor()) DefaultVoidFractionIfOutOfRange();
     if (first_enable) {
       // Out-of-range values of the term just switched on take its defaults.
       if (tag == "film" && !(film_resistance_factor_.Get() > 0.0)) film_resistance_factor_ = 1.0;
@@ -547,16 +537,10 @@ namespace adsim {
 
   std::vector<std::string> MassTransferCoefficientSeriesResistance::CapacityParameters() const {
     if (!UsesCapacityFactor()) return {};
-    switch (CapacityMode()) {
-      case CapacityFactorMode::SLOPE:
-      case CapacityFactorMode::SECANT:
-        // K = eps_p + ...: the void fraction is a parameter of the mode when
-        // the macropore term does not already list it.
-        if (!Resistances().macropore) return {"macropore_void_fraction", "concentration_floor"};
-        return {"concentration_floor"};
-      case CapacityFactorMode::FIXED: return {"capacity_factor"};
-      default: return {};
-    }
+    // K = eps_p + ...: the void fraction is a parameter of K when the macropore
+    // term does not already list it.
+    if (!Resistances().macropore) return {"macropore_void_fraction", "concentration_floor"};
+    return {"concentration_floor"};
   }
 
   const std::vector<std::string>& MassTransferCoefficientSeriesResistance::ResistanceParameters(const std::string& tag) {
@@ -579,16 +563,15 @@ namespace adsim {
   }
 
   void MassTransferCoefficientSeriesResistance::AdoptVersion1Switches() {
-    // Version 1: a term is off when its parameter is zero; K from the slope
-    // unless capacity_factor > 0.
+    // Version 1: a term is off when its parameter is zero; K from the slope.
     const MassTransferResistances r = Only(film_resistance_factor_.Get() > 0.0, tortuosity_.Get() > 0.0, false,
                                            crystal_radius_.Get() > 0.0 && micropore_diffusivity_.Get() > 0.0, false);
     resistances_ = r;
-    capacity_mode_ = static_cast<int>(capacity_factor_.Get() > 0.0 ? CapacityFactorMode::FIXED : CapacityFactorMode::SLOPE);
+    capacity_mode_ = static_cast<int>(CapacityFactorMode::SLOPE);
     // A switched-off term's zero sentinels become its defaults.
     if (!r.film && !(film_resistance_factor_.Get() > 0.0)) film_resistance_factor_ = 1.0;
     if (!r.macropore && !(tortuosity_.Get() > 0.0)) tortuosity_ = 3.0;
-    if (UsesPoreHoldUp() && !r.macropore) DefaultVoidFractionIfOutOfRange();
+    if (UsesCapacityFactor() && !r.macropore) DefaultVoidFractionIfOutOfRange();
     if (!r.micropore) {
       if (!(crystal_radius_.Get() > 0.0)) crystal_radius_ = 1e-6;
       if (!(micropore_diffusivity_.Get() > 0.0)) micropore_diffusivity_ = 1e-13;
@@ -597,7 +580,7 @@ namespace adsim {
 
   void MassTransferCoefficientSeriesResistance::ApplyPreset(MassTransferCoefficientType preset) {
     if (preset == MassTransferCoefficientType::SERIES_RESISTANCE) return;  // custom: as it is
-    capacity_mode_ = static_cast<int>(CapacityFactorMode::NONE);
+    capacity_mode_ = static_cast<int>(CapacityFactorMode::SLOPE);
     pore_flux_closure_ = static_cast<int>(PoreFluxClosure::DILUTE);  // every preset is the dilute form
     switch (preset) {
       case MassTransferCoefficientType::CONSTANT:
@@ -634,7 +617,7 @@ namespace adsim {
     if (r == Only(false, false, false, false, true)) return ActivationEnergyIsZero() ? T::CONSTANT : T::ARRHENIUS;
     // Every preset is the dilute closure; the stagnant one is custom.
     if (Closure() != PoreFluxClosure::DILUTE) return T::SERIES_RESISTANCE;
-    if (mode == CapacityFactorMode::NONE) {
+    if (mode == CapacityFactorMode::SLOPE) {
       if (r == Only(false, true, false, false, false)) return T::MACROPORE;
       if (r == Only(false, true, true, false, false)) return T::MACROPORE_KNUDSEN;
       if (r == Only(true, true, false, false, false) && IsNumber(film_resistance_factor_, 1.0) &&
@@ -664,7 +647,7 @@ namespace adsim {
     film_resistance_factor_.Evaluate(ctx); tortuosity_.Evaluate(ctx); macropore_void_fraction_.Evaluate(ctx);
     molecular_diffusion_coefficient_.Evaluate(ctx); crystal_radius_.Evaluate(ctx);
     micropore_diffusivity_.Evaluate(ctx); micropore_activation_energy_.Evaluate(ctx);
-    capacity_factor_.Evaluate(ctx); concentration_floor_.Evaluate(ctx);
+    concentration_floor_.Evaluate(ctx);
     k_.Evaluate(ctx); activation_energy_.Evaluate(ctx); pore_radius_.Evaluate(ctx);
     surface_diffusivity_.Evaluate(ctx); surface_activation_energy_.Evaluate(ctx);
     stagnant_fraction_floor_.Evaluate(ctx);
@@ -684,10 +667,6 @@ namespace adsim {
       UpdateLumped(state, ads_id, component, layer, registry);
     } else if (Closure() != PoreFluxClosure::DILUTE) {
       UpdateSeries(state, ads_id, fluid, component, layer, registry);
-    } else if (mode == CapacityFactorMode::NONE && r == Only(false, true, false, false, false)) {
-      UpdateMacropore(state, ads_id, fluid, component, layer, false);
-    } else if (mode == CapacityFactorMode::NONE && r == Only(false, true, true, false, false)) {
-      UpdateMacropore(state, ads_id, fluid, component, layer, true);
     } else if (mode == CapacityFactorMode::SECANT && r == Only(false, true, false, false, false)) {
       UpdateMacroporeSecant(state, ads_id, fluid, component, layer, registry);
     } else {
@@ -722,48 +701,6 @@ namespace adsim {
       const double k0 = k_.EvaluateAt(ctx);
       const double Ea = activation_energy_.EvaluateAt(ctx);
       mtc[n] = k0 * std::exp(-Ea / (R * T[n]));
-    }
-  }
-
-  // The macropore term alone, mode none: the former macropore and
-  // macropore_knudsen kinds, k = c D_eff / l^2 (Glueckauf 1955: sphere 60 / d_p^2,
-  // slab 3 / l^2).
-  void MassTransferCoefficientSeriesResistance::UpdateMacropore(Equations& state, AdsorbentID ads_id, const Fluid& fluid, const std::string& component, MixedAdsorbentLayer& layer, bool knudsen) {
-    auto& mtc = state.mass_transfer_coefficient.at(ads_id).at(component).var;
-    auto& T = state.fluid_temperature.var;
-    auto& Dmi = state.molecular_diffusion.at(component).var;
-    double ep = macropore_void_fraction_;
-    const auto geo = layer.GetDiffusionGeometry();
-    const double c_ldf = geo.c;
-    double dp = geo.length;
-    double tortuosity = tortuosity_;
-    const double Dm_const = molecular_diffusion_coefficient_;  // > 0: constant D_m in place of the state's
-    // Surface diffusion in parallel: k = c (eps_p D / tau + D_s) / l^2 (K = 1).
-    const bool surface = SurfaceDiffusion();
-
-    if (knudsen) {
-      double R = constants::kIdealGasConstant;
-      double Mr = fluid.molar_mass_.at(component);
-      for (int n = layer.domain_.start_index; n <= layer.domain_.end_index; ++n) {
-        // Newton iterates can probe T < 0; skip just this cell rather than
-        // abandoning the sweep and leaving the remaining cells stale.
-        if (T[n] < 0)
-          continue;
-        double Dki = (2.0 / 3.0) * pore_radius_ * sqrt(8.0 * R * T[n] / (constants::kPI * Mr));
-        double Dki_eff = Dki * ep / tortuosity;
-        double Dmi_eff = (Dm_const > 0.0 ? Dm_const : Dmi[n]) * ep / tortuosity;
-        double Di_eff = 1.0 / ((1.0 / Dki_eff) + (1.0 / Dmi_eff));
-        if (surface) mtc[n] = c_ldf * (Di_eff + SurfaceDiffusivity(T[n])) / (dp * dp);
-        else mtc[n] = c_ldf * Di_eff / (dp * dp);
-      }
-      return;
-    }
-    for (int n = layer.domain_.start_index; n <= layer.domain_.end_index; ++n) {
-      if (T[n] < 0)
-        continue;
-      double Dmi_eff = (Dm_const > 0.0 ? Dm_const : Dmi[n]) * ep / tortuosity;
-      if (surface) mtc[n] = c_ldf * (Dmi_eff + SurfaceDiffusivity(T[n])) / (dp * dp);
-      else mtc[n] = c_ldf * Dmi_eff / (dp * dp);
     }
   }
 
@@ -906,11 +843,6 @@ namespace adsim {
     k_out.assign(yi.size(), 1.0);
 
     const CapacityFactorMode mode = CapacityMode();
-    if (mode == CapacityFactorMode::NONE) return;
-    if (mode == CapacityFactorMode::FIXED) {
-      std::fill(k_out.begin() + start, k_out.begin() + end + 1, capacity_factor_.Get());
-      return;
-    }
     const double rho_p = solid_density_;
     if (!isotherm_ || !(rho_p > 0.0)) return;  // no isotherm context: K = 1
 
@@ -1085,17 +1017,20 @@ namespace adsim {
       g->activation_energy_ = c->activation_energy_;
     } else if (auto* c = dynamic_cast<MassTransferCoefficientMacropore*>(model.get())) {
       g->ApplyPreset(T::MACROPORE);
+      g->capacity_replaced_ = true;  // the old class had no capacity factor (K = 1)
       g->tortuosity_ = c->tortuosity_;
       g->macropore_void_fraction_ = c->macropore_void_fraction_;
       g->molecular_diffusion_coefficient_ = c->molecular_diffusion_coefficient_;
     } else if (auto* c = dynamic_cast<MassTransferCoefficientMacroporeKnudsen*>(model.get())) {
       g->ApplyPreset(T::MACROPORE_KNUDSEN);
+      g->capacity_replaced_ = true;
       g->pore_radius_ = c->pore_radius_;
       g->tortuosity_ = c->tortuosity_;
       g->macropore_void_fraction_ = c->macropore_void_fraction_;
       g->molecular_diffusion_coefficient_ = c->molecular_diffusion_coefficient_;
     } else if (auto* c = dynamic_cast<MassTransferCoefficient_Haynes*>(model.get())) {
       g->ApplyPreset(T::HAYNES_1973);
+      g->capacity_replaced_ = true;
       g->tortuosity_ = c->tortuosity_;
       g->macropore_void_fraction_ = c->macropore_void_fraction_;
     } else if (auto* c = dynamic_cast<MassTransferCoefficientMacroporeCapacity*>(model.get())) {
@@ -1112,9 +1047,10 @@ namespace adsim {
       g->crystal_radius_ = c->crystal_radius_;
       g->micropore_diffusivity_ = c->micropore_diffusivity_;
       g->micropore_activation_energy_ = c->micropore_activation_energy_;
-      g->capacity_factor_ = c->capacity_factor_;
       g->concentration_floor_ = c->concentration_floor_;
       g->AdoptVersion1Switches();
+      g->capacity_replaced_ = g->UsesCapacityFactor() &&
+                              (c->capacity_factor_.HasExpression() || c->capacity_factor_.Get() > 0.0);
     } else {
       return model;  // not a coefficient class this function knows: left as it is
     }
@@ -1137,7 +1073,11 @@ namespace adsim {
   std::unique_ptr<IMassTransferCoefficientModel> CreateMassTransferCoefficientModel(MassTransferCoefficientType type) {
     // The tag of the generic model: its defaults (the lumped term only).
     if (type == MassTransferCoefficientType::SERIES_RESISTANCE) return std::make_unique<Generic>();
-    return ToResistances(CreateLegacyMassTransferCoefficientModel(type));
+    // The old class's default values with the preset's switches and mode. A new
+    // model replaces nothing.
+    auto model = ToResistances(CreateLegacyMassTransferCoefficientModel(type));
+    if (auto* g = dynamic_cast<Generic*>(model.get())) g->capacity_replaced_ = false;
+    return model;
   }
 
   namespace {
@@ -1180,16 +1120,12 @@ namespace adsim {
         if (r.surface) {
           const double ds = g.surface_diffusivity_.Get();
           if (ds < 0.0 || std::isnan(ds)) error("the surface diffusivity must not be negative");
-          if (g.CapacityMode() == CapacityFactorMode::NONE)
-            warnings.push_back(where + ": surface diffusion is on with the capacity-factor mode none (K = 1): the"
-                               " surface term in parallel with the pore term needs the capacity factor"
-                               " K = eps_p + rho_p dq*/dc; choose the slope, secant or fixed mode.");
         }
       }
-      if (!r.macropore && g.UsesPoreHoldUp()) {
+      if (!r.macropore && g.UsesCapacityFactor()) {
         const double ep = g.macropore_void_fraction_.Get();
         if (!(ep > 0.0 && ep <= 1.0))
-          error("the macropore void fraction must be in (0, 1] with the slope or secant capacity factor (it is " +
+          error("the macropore void fraction must be in (0, 1] with the film resistance on: it is part of the capacity factor (it is " +
                 ExpressionParam::FormatScalar(ep) + ")");
       }
       if (r.micropore) {
@@ -1198,8 +1134,6 @@ namespace adsim {
       }
       if (r.lumped && (g.k_.Get() < 0.0 || std::isnan(g.k_.Get())))
         error("the lumped mass transfer coefficient must not be negative");
-      if (g.UsesCapacityFactor() && g.CapacityMode() == CapacityFactorMode::FIXED && !(g.capacity_factor_.Get() > 0.0))
-        error("the fixed capacity factor must be positive");
       if (ldf2 && (r.film || r.macropore || r.micropore))
         warnings.push_back(where + ": a second-order LDF with a physical resistance on: the resistances give a"
                            " coefficient in 1/s, but the second-order rate constant is in kg/(mol s).");

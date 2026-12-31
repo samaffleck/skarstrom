@@ -161,7 +161,6 @@ Generic Make(const std::vector<std::string>& tags, CapacityFactorMode mode) {
   for (const auto& t : tags) m.Switch(t) = true;
   m.resistances_.lumped = std::find(tags.begin(), tags.end(), "lumped") != tags.end();
   m.SetCapacityMode(mode);
-  if (mode == CapacityFactorMode::FIXED) m.capacity_factor_ = 40.0;
   m.tortuosity_ = 2.7;
   m.macropore_void_fraction_ = 0.31;
   m.pore_radius_ = 5e-9;
@@ -178,16 +177,14 @@ struct Case {
   std::vector<std::string> tags;
   CapacityFactorMode mode;
 };
-// Every evaluation form: macropore alone with mode none (with and without
+// Every evaluation form: macropore alone with K = 1 (with and without
 // Knudsen), with the secant mode, and the series sum.
 const std::vector<Case> kCases{
-    {"macropore, none", {"macropore", "molecular"}, CapacityFactorMode::NONE},
-    {"macropore + knudsen, none", {"macropore", "molecular", "knudsen"}, CapacityFactorMode::NONE},
-    {"knudsen only, none", {"macropore", "knudsen"}, CapacityFactorMode::NONE},
-    {"macropore, secant", {"macropore", "molecular"}, CapacityFactorMode::SECANT},
     {"macropore, slope", {"macropore", "molecular"}, CapacityFactorMode::SLOPE},
-    {"macropore, fixed", {"macropore", "molecular"}, CapacityFactorMode::FIXED},
-    {"film + macropore, none", {"film", "macropore", "molecular"}, CapacityFactorMode::NONE},
+    {"macropore + knudsen, slope", {"macropore", "molecular", "knudsen"}, CapacityFactorMode::SLOPE},
+    {"knudsen only, slope", {"macropore", "knudsen"}, CapacityFactorMode::SLOPE},
+    {"macropore, secant", {"macropore", "molecular"}, CapacityFactorMode::SECANT},
+    {"film + macropore, slope", {"film", "macropore", "molecular"}, CapacityFactorMode::SLOPE},
     {"film + macropore + micropore, slope", {"film", "macropore", "molecular", "micropore"}, CapacityFactorMode::SLOPE},
     {"macropore + knudsen + lumped, secant", {"macropore", "molecular", "knudsen", "lumped"}, CapacityFactorMode::SECANT},
 };
@@ -287,15 +284,14 @@ TEST(SurfaceDiffusion, CoefficientMatchesTheParallelFluxFormula) {
     CellState s(g, false);
     const auto geo = s.layer.GetDiffusionGeometry();
     const double c_over_l2 = geo.c / (geo.length * geo.length);
-    for (CapacityFactorMode mode : {CapacityFactorMode::NONE, CapacityFactorMode::FIXED}) {
-      SCOPED_TRACE(static_cast<int>(mode));
-      Generic m = Make({"macropore", "molecular"}, mode);
+    {
+      const double K = 1.0;  // no isotherm; SecantFormMatchesTheFormula has another K
+      Generic m = Make({"macropore", "molecular"}, CapacityFactorMode::SLOPE);
       std::string err;
       ASSERT_TRUE(m.SetResistance("surface", true, err)) << err;
       m.surface_diffusivity_ = Ds0;
       m.surface_activation_energy_ = Es;
       s.Update(m);
-      const double K = mode == CapacityFactorMode::FIXED ? 40.0 : 1.0;
       for (int n = 1; n <= kCells - 2; ++n) {
         const double T = s.eq.fluid_temperature.var[n];
         const double D = s.eq.molecular_diffusion.at(kCO2).var[n];
@@ -337,11 +333,11 @@ TEST(SurfaceDiffusion, LargeSurfaceDiffusivityDominates) {
     SCOPED_TRACE(Name(g));
     CellState s(g, false);
     const auto geo = s.layer.GetDiffusionGeometry();
-    Generic m = Make({"macropore", "molecular"}, CapacityFactorMode::FIXED);
+    Generic m = Make({"macropore", "molecular"}, CapacityFactorMode::SLOPE);
     std::string err;
     ASSERT_TRUE(m.SetResistance("surface", true, err)) << err;
     double previous = std::numeric_limits<double>::infinity();
-    for (double Ds : {1e-8, 1e-6, 1e-4, 1e-2}) {
+    for (double Ds : {1e-8, 1e-6, 1e-4, 1e-2, 1.0}) {
       m.surface_diffusivity_ = Ds;
       s.Update(m);
       const double surface_only = geo.c * Ds / (geo.length * geo.length);
@@ -371,7 +367,7 @@ TEST(SurfaceDiffusion, ArrheniusTemperatureDependence) {
   EXPECT_NEAR(std::log(m.SurfaceDiffusivity(400.0) / m.SurfaceDiffusivity(300.0)), 1.8e4 / kR * (1.0 / 300.0 - 1.0 / 400.0),
               1e-12);
   // A surface-dominated coefficient follows it.
-  Generic k = Make({"macropore", "molecular"}, CapacityFactorMode::FIXED);
+  Generic k = Make({"macropore", "molecular"}, CapacityFactorMode::SLOPE);
   std::string err;
   ASSERT_TRUE(k.SetResistance("surface", true, err)) << err;
   k.surface_diffusivity_ = 10.0;  // the pore term is then < 1e-5 of the surface term
@@ -476,11 +472,11 @@ TEST(SurfaceDiffusion, OlderArchivesLoadWithSurfaceOff) {
   EXPECT_FALSE(g->SurfaceDiffusion());
   EXPECT_EQ(g->surface_diffusivity_.Get(), 1e-10);  // the default
   EXPECT_EQ(g->surface_activation_energy_.Get(), 0.0);
-  EXPECT_EQ(g->PresetTag(), "custom");  // macropore, slope
+  EXPECT_EQ(g->PresetTag(), "macropore");
   EXPECT_TRUE(g->MolecularDiffusion());
 }
 
-TEST(SurfaceDiffusion, DeckCheckAndWarning) {
+TEST(SurfaceDiffusion, DeckCheck) {
   auto check = [](CapacityFactorMode mode, double Ds) {
     auto model = CreateMassTransferModel(MassTransferModelType::LDF);
     auto g = std::make_unique<Generic>(Make({"macropore", "molecular"}, mode));
@@ -495,36 +491,13 @@ TEST(SurfaceDiffusion, DeckCheckAndWarning) {
     for (const auto& s : warnings) w += s + "\n";
     return std::make_pair(e, w);
   };
-  const auto none = check(CapacityFactorMode::NONE, 1e-9);
-  EXPECT_EQ(none.first, "");
-  EXPECT_NE(none.second.find("surface diffusion is on with the capacity-factor mode none"), std::string::npos)
-      << none.second;
-  for (CapacityFactorMode mode : {CapacityFactorMode::SLOPE, CapacityFactorMode::SECANT, CapacityFactorMode::FIXED}) {
+  for (CapacityFactorMode mode : {CapacityFactorMode::SLOPE, CapacityFactorMode::SECANT}) {
     const auto r = check(mode, 1e-9);
     EXPECT_EQ(r.first, "");
     EXPECT_EQ(r.second, "") << static_cast<int>(mode);
   }
   EXPECT_EQ(check(CapacityFactorMode::SLOPE, 0.0).first, "") << "D_s = 0 is allowed";
   EXPECT_NE(check(CapacityFactorMode::SLOPE, -1e-9).first.find("surface diffusivity"), std::string::npos);
-
-  // In a deck: a run-start deck warning.
-  Simulation sim = Simulation::FromFile((kExamples / "Illustrative_Diluted_Bed.json").string());
-  bool switched = false;
-  for (auto& [id, ads] : sim.Data().adsorbent_directory.GetAll())
-    for (auto& [c, m] : ads.adsorption_source_.mass_transfer_models_) {
-      auto* g = dynamic_cast<Generic*>(m->mtc_model_.get());
-      if (!g || !g->Enabled("macropore") || g->CapacityMode() != CapacityFactorMode::NONE) continue;
-      std::string err;
-      ASSERT_TRUE(SetMassTransferResistance(sim.Data(), id, c, MassTransferSite::Fast, "surface", true, err)) << err;
-      switched = true;
-    }
-  ASSERT_TRUE(switched);
-  std::string error;
-  EXPECT_TRUE(sim.Data().PerformChecks(error)) << error;
-  const auto warnings = MassTransferWarnings(sim.Data().adsorbent_directory, sim.Data().bed);
-  bool found = false;
-  for (const auto& w : warnings) found = found || w.find("surface diffusion") != std::string::npos;
-  EXPECT_TRUE(found);
 }
 
 TEST(SurfaceDiffusion, DisplayEquation) {
@@ -544,9 +517,6 @@ TEST(SurfaceDiffusion, DisplayEquation) {
   EXPECT_NE(arrhenius.find(R"(D_{s,i} &= D_{s0}\,e^{-E_s/RT})"), std::string::npos) << arrhenius;
   EXPECT_NE(MassTransferEquationLatex(m, DiffusionShape::Slab).find(R"({3\left(\varepsilon_p)"), std::string::npos);
   EXPECT_NE(MassTransferEquationLatex(m, DiffusionShape::Cylinder).find(R"({8\left(\varepsilon_p)"), std::string::npos);
-  // Mode none: no K in the term.
-  m.SetCapacityMode(CapacityFactorMode::NONE);
-  EXPECT_NE(MassTransferEquationLatex(m, DiffusionShape::Sphere).find(R"(\tau\,D_{s,i})"), std::string::npos);
   // The descriptor.
   const KindDescriptor& kind = ResistanceKind();
   const ResistanceDescriptor* surface = nullptr;

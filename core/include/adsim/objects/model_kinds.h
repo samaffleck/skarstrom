@@ -82,7 +82,7 @@ DiffusionShape LayerDiffusionShape(const MixedAdsorbentLayer& layer);
 // label, the term it refines, whether the capacity factor K multiplies it, its
 // parameters (names in the kind's `parameters`, display order) and the LaTeX
 // fragments of its term per particle shape. Placeholders in the fragments:
-// {K} becomes "K\," when the capacity-factor mode is not none and the term is
+// {K} becomes "K\," when the term is
 // scaled by capacity (else nothing); {D} becomes the pore diffusivity: D_{m,i}
 // (molecular diffusion), D_{S,i} (molecular, stagnant pore-flux closure),
 // D_{K,i} (Knudsen diffusion) or D_{B,i} (both). A

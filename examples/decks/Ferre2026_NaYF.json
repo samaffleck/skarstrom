@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v5.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v6.json",
   "format": "skarstrom-deck",
-  "format_version": 5,
+  "format_version": 6,
   "info": {
     "title": "Ferre 2026 - NaY(F)",
     "description": "",

@@ -209,7 +209,7 @@ TEST(Manifests, ChoiceLabels) {
   EXPECT_EQ(ChoiceLabel("adsorbent[1].mixing_rule", "iast"), "IAST");
   EXPECT_EQ(ChoiceLabel("adsorbent[1].mixing_rule", "none"), "None");
   EXPECT_EQ(ChoiceLabel("adsorbent[2].kinetics[CarbonDioxide].capacity_factor_mode", "secant"),
-            FindKind(ModelFamily::RateCoefficient, "series_resistance")->capacity_modes[2].label);
+            FindKind(ModelFamily::RateCoefficient, "series_resistance")->capacity_modes[1].label);
   EXPECT_EQ(ChoiceLabel("fluid.gas_heat_capacity_mode", "constant"), "Constant");
   EXPECT_EQ(ChoiceLabel("kpi.reaction.key_reactant", "CarbonDioxide"), "CarbonDioxide");
   EXPECT_EQ(ChoiceLabel("energy_balance.energy_balance_mode", "non_isothermal"), "Non-isothermal");

@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v5.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v6.json",
   "format": "skarstrom-deck",
-  "format_version": 5,
+  "format_version": 6,
   "info": {
     "title": "Streb 2021 - Experiment A1",
     "description": "Binary CO2/CH4 separation breakthrough test based on Streb et al. 2021, experiment A1. This simulation models a breakthrough experiment for 13X zeolite in a lab-scale test rig at atmospheric pressure (1 bar). This is identical to experiment A3 except operated at lower pressure, allowing comparison of pressure effects on separation performance. The bed is initially saturated with helium and then fed with an equimolar binary mixture of CO2 and CH4. The adsorbent uses an Extended Sips2 isotherm model for both components and linear driving force models for mass transfer. The simulation includes coupled heat and mass transfer with internal and external heat transfer mechanisms. Wall heat transfer is neglected in this configuration. Experimental breakthrough data is included and can be plotted to validate the solver performance. This test demonstrates the ability to model competitive adsorption in binary systems at atmospheric pressure conditions.",

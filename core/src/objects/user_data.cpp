@@ -502,6 +502,7 @@ namespace adsim {
     copy.model_options_ = model_options_;
     copy.bed.area_profile_ = bed.area_profile_;
     copy.load_generation_ = load_generation_;
+    copy.load_warnings_ = load_warnings_;
     // Parameters that only the registry and the version 2 deck format hold:
     // the frozen version 1 archive above does not carry them. Add each new one
     // here and in SimulationCycleMap::Begin (simulation.cpp); the test
