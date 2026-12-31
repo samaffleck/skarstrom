@@ -65,13 +65,64 @@ namespace adsim {
 
     // 3 -> 4: version 4 adds optional keys only (cycle.lines, an endpoint's
     // "line", a pressure end's "name"), so the document does not change.
+    // 4 -> 5: the same (the "heater" of a "buffer_tank").
     void NoChange(CEREAL_RAPIDJSON_NAMESPACE::Document&, DeckLoadReport&) {}
+
+    // 5 -> 6: the capacity-factor modes "none" (K = 1) and "fixed" (K a number)
+    // are gone, and the default mode is "slope". A gas-side term with one of
+    // them (or with no mode: none was the default of version 5) takes the slope
+    // form, which changes the results: a warning of the report.
+    void SlopeCapacityOfFormat5(CEREAL_RAPIDJSON_NAMESPACE::Document& doc, DeckLoadReport& report) {
+      namespace rj = CEREAL_RAPIDJSON_NAMESPACE;
+      auto& alloc = doc.GetAllocator();
+      // The member of an object that is itself an object, else null. (Another
+      // type is the reader's error.)
+      auto object = [](rj::Value& v, const std::string& key) -> rj::Value* {
+        const auto it = v.FindMember(key.c_str());
+        return it != v.MemberEnd() && it->value.IsObject() ? &it->value : nullptr;
+      };
+      auto on = [](const rj::Value* resistances, const char* tag) {
+        if (!resistances) return false;
+        const auto it = resistances->FindMember(tag);
+        return it != resistances->MemberEnd() && it->value.IsBool() && it->value.GetBool();
+      };
+      const auto adsorbents = doc.FindMember("adsorbents");
+      if (adsorbents == doc.MemberEnd() || !adsorbents->value.IsArray()) return;
+      std::vector<std::string> changed;
+      for (auto& a : adsorbents->value.GetArray()) {
+        rj::Value* kinetics = a.IsObject() ? object(a, "kinetics") : nullptr;
+        if (!kinetics) continue;
+        for (auto& k : kinetics->GetObject()) {
+          rj::Value* coefficient = k.value.IsObject() ? object(k.value, "coefficient") : nullptr;
+          if (!coefficient) continue;
+          for (const std::string pre : {"", "slow_"}) {
+            const std::string key = pre + "capacity_factor_mode";
+            const rj::Value* resistances = object(*coefficient, pre + "resistances");
+            const bool gas_side = on(resistances, "film") || on(resistances, "macropore");
+            const auto mode = coefficient->FindMember(key.c_str());
+            const bool given = mode != coefficient->MemberEnd();
+            if (given && !mode->value.IsString()) continue;
+            const std::string text = given ? mode->value.GetString() : "none";
+            if (text != "none" && text != "fixed") continue;
+            coefficient->RemoveMember(key.c_str());
+            coefficient->RemoveMember((pre + "capacity_factor").c_str());
+            if (!gas_side) continue;
+            coefficient->AddMember(rj::Value(key.c_str(), alloc), rj::Value("slope"), alloc);
+            const auto name = a.FindMember("name");
+            changed.push_back((name != a.MemberEnd() && name->value.IsString() ? name->value.GetString() + std::string(" ")
+                                                                               : std::string()) +
+                              k.name.GetString() + (pre.empty() ? "" : " (slow site)"));
+          }
+        }
+      }
+      if (!changed.empty()) report.warnings.push_back(deck_v2::CapacityReplacedWarning(changed));
+    }
 
   }  // namespace
 
   const std::vector<DeckMigration>& DeckMigrations() {
     // chain[i] upgrades format i + 2 to i + 3.
-    static const std::vector<DeckMigration> chain = {KeepWenoOfFormat2, NoChange};
+    static const std::vector<DeckMigration> chain = {KeepWenoOfFormat2, NoChange, NoChange, SlopeCapacityOfFormat5};
     return chain;
   }
 

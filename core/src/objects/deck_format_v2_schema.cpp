@@ -148,7 +148,6 @@ namespace adsim::deck_v2 {
       for (MassTransferSite site : {MassTransferSite::Fast, MassTransferSite::Slow}) {
         for (const char* t : {"film", "macropore", "molecular", "knudsen", "surface", "micropore", "lumped"})
           SetMassTransferResistance(d, ads, "CarbonDioxide", site, t, true, err);
-        SetCapacityFactorMode(d, ads, "CarbonDioxide", site, CapacityFactorMode::FIXED, err);
       }
       // The stagnant pore-flux closure on both sites (its floor is a key).
       {

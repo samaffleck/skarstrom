@@ -58,6 +58,22 @@ void LoadV1(UserData& data, const std::string& input, const char* root, DeckLoad
     if (string_root) ar(cereal::make_nvp("simulation", fresh));
     else ar(fresh);
   });
+  // Coefficients whose K = 1 or fixed K the archive's loader made the slope.
+  std::vector<std::string> replaced;
+  for (auto& [id, ads] : loaded.adsorbent_directory.GetAll())
+    for (auto& [component, model] : ads.adsorption_source_.mass_transfer_models_) {
+      if (!model) continue;
+      auto check = [&](IMassTransferCoefficientModel* m, const char* site) {
+        auto* g = dynamic_cast<MassTransferCoefficientSeriesResistance*>(m);
+        if (!g || !g->capacity_replaced_) return;
+        g->capacity_replaced_ = false;
+        replaced.push_back(ads.name_ + " " + component + site);
+      };
+      check(model->mtc_model_.get(), "");
+      check(model->SlowCoefficientModel(), " (slow site)");
+    }
+  std::sort(replaced.begin(), replaced.end());
+  if (!replaced.empty()) report.warnings.push_back(deck_v2::CapacityReplacedWarning(replaced));
   deck_v2::FinishLoad(loaded, report);
   loaded.load_generation_ = data.load_generation_ + 1;
   data = std::move(loaded);
@@ -123,6 +139,12 @@ void deck_v2::FinishLoad(UserData& data, DeckLoadReport& report) {
                            Joined(std::vector<std::string>(paths.begin(), paths.end())) + ".");
 }
 
+std::string deck_v2::CapacityReplacedWarning(const std::vector<std::string>& coefficients) {
+  return "Warning: this deck is from an earlier version, in which the capacity factor K of " + Joined(coefficients) +
+         " was 1 or a fixed value. This version does not have these options: K is now eps_p + rho_p dq*/dc (the "
+         "slope), and the results are different.";
+}
+
 void LoadDeck(UserData& data, const std::string& text, DeckLoadReport* report) {
   DeckLoadReport local;
   DeckLoadReport& r = report ? *report : local;
@@ -158,6 +180,7 @@ void LoadDeck(UserData& data, const std::string& text, DeckLoadReport* report) {
       doc["format_version"].SetInt(n + 1);
     }
     ReadDeckFileV2(data, doc, r);
+    data.load_warnings_ = r.warnings;
     return;
   }
 
@@ -167,6 +190,7 @@ void LoadDeck(UserData& data, const std::string& text, DeckLoadReport* report) {
     if (root == "value0" || root == "simulation") {
       r.source_format_version = 1;
       LoadV1(data, text, root == "value0" ? "value0" : "simulation", r);
+      data.load_warnings_ = r.warnings;
       return;
     }
   }

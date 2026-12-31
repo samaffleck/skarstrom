@@ -282,12 +282,15 @@ namespace adsim {
     // skips a component whose supply over the cycle
     // is negligible: below kNegligibleThroughputFraction times the moles of all
     // components fed in the cycle, or below kNegligibleThroughputAbsolute. Such
-    // a component is not fed; its flows are round-off (an absent component takes
-    // round-off loadings under IAST), and the relative error of round-off is
-    // O(1), so testing it would fail the cycle at random. The threshold is
-    // relative because the cycle's scale (lab column or plant) sets what
-    // round-off is. A fed component, even a trace one, is far above it.
-    static constexpr double kNegligibleThroughputFraction = 1e-12;
+    // a component is not fed; its flows are noise (an absent component takes
+    // small loadings under IAST), and the relative error of noise is O(1), so
+    // testing it would fail the cycle at random. The threshold is relative
+    // because the cycle's scale (lab column or plant) sets the size of the
+    // noise. The noise is that of the solver, not of the arithmetic: with an
+    // isotherm-based capacity factor in the rate it was up to 4e-11 of the
+    // moles fed (test_css_absent_component.cpp). A component fed at 1 ppm is
+    // a factor of 1000 above the threshold.
+    static constexpr double kNegligibleThroughputFraction = 1e-9;
     static constexpr double kNegligibleThroughputAbsolute = 1e-30;  // mol
     static bool NegligibleThroughput(double component_moles_in, double total_moles_in);
     // The same test for a trace component of a liquid deck, one with a
@@ -295,7 +298,7 @@ namespace adsim {
     // the threshold is the smaller of the rule above and trace_floor, the
     // run-health cycle balance's trace floor (TraceBalanceFloor, kpi_history.h:
     // 1e-6 x_ref times the moles of all components fed). A 1 ng/L solute
-    // (x_ref ~ 4e-17) is far below 1e-12 of the feed, but it is solved to its
+    // (x_ref ~ 4e-17) is far below 1e-9 of the feed, but it is solved to its
     // own scale, so its balance is tested. A trace_floor that is not a
     // positive number gives the two-argument rule.
     static bool NegligibleThroughput(double component_moles_in, double total_moles_in, double trace_floor);
@@ -344,12 +347,27 @@ namespace adsim {
     // round-off cannot dominate, floored at the solver's absolute tolerance on
     // loadings, 1e-8 mol/kg, so an inert bed's round-off loadings do not either),
     // the gas mole fractions (absolute) and the
-    // fluid, solid and wall temperatures (scaled by their RMS). On a deck with
+    // fluid, solid and wall temperatures (scaled by their RMS). The liquid film
+    // on the wall and the liquid hold-up on the solid enter through
+    // CondensateChange. On a deck with
     // a step that ends on a pressure (StepEndCondition), the step durations are
     // results of the state, so the change also includes StepDurationChange: a
     // cycle whose bed state settled but whose step lengths still move is not
     // at CSS. Returns a negative value when either cycle is not in the log.
     static double EndOfCycleStateChange(const EquationLog& logger, int cycle_index);
+
+    // The change of one condensed-water field (the wall liquid film [mol/m2] or
+    // the liquid hold-up [mol/m3]) between the ends of two cycles:
+    //   max(RMS(x_c - x_{c-1}) - abstol, 0) / max(RMS(x_c), abstol),
+    // with abstol the unknowns' absolute tolerance (kCondensateAbsTol). A bed or
+    // wall that is dry at the end of the cycle holds only integrator noise, of
+    // either sign and of any size up to about abstol. Divided by abstol alone,
+    // that noise had to repeat to state_tolerance * abstol (2e-11), which the
+    // integrator does not resolve, so the test could fail for ever (issue #576).
+    // A wet field keeps its own RMS as the scale; there the subtraction is
+    // abstol / RMS, e.g. 1e-6 at an RMS of 1.
+    static constexpr double kCondensateAbsTol = 1e-6;  // Equations::wall_liquid_film, liquid_holdup
+    static double CondensateChange(const std::vector<double>& current, const std::vector<double>& previous);
 
     // Relative cycle-to-cycle change of the step durations, on a deck with a
     // step that ends on a pressure: max over the steps of

@@ -117,8 +117,7 @@ struct State {
   }
 };
 
-Generic Model(bool film, bool macropore, bool knudsen, bool micropore, CapacityFactorMode mode,
-              double fixed_k = 0.0) {
+Generic Model(bool film, bool macropore, bool knudsen, bool micropore, CapacityFactorMode mode) {
   Generic m;
   MassTransferResistances r;
   r.film = film;
@@ -128,7 +127,6 @@ Generic Model(bool film, bool macropore, bool knudsen, bool micropore, CapacityF
   r.lumped = false;
   m.resistances_ = r;
   m.capacity_mode_ = static_cast<int>(mode);
-  m.capacity_factor_ = fixed_k;
   m.tortuosity_ = kTau;
   m.macropore_void_fraction_ = kEp;
   m.molecular_diffusion_coefficient_ = 0.0;  // the state's D_m
@@ -141,7 +139,7 @@ double Rel(double a, double b) { return std::abs(a - b) / std::abs(b); }
 // d_p). Sphere V/S = r_p / 3: k = 6 Sh D / d_p^2. Cylinder V/S = r_f / 2:
 // k = 4 Sh D / d_p^2, so k is proportional to Sh.
 TEST(ParticleShape, CylinderFilmCoefficient) {
-  auto m = Model(true, false, false, false, CapacityFactorMode::NONE);
+  auto m = Model(true, false, false, false, CapacityFactorMode::SLOPE);
   State sphere(ParticleShape::Sphere), cyl(ParticleShape::Cylinder);
   EXPECT_LT(Rel(sphere.Update(m), 6.0 * kSh * kDm / (kDp * kDp)), 1e-14);
   const double k = cyl.Update(m);
@@ -150,18 +148,18 @@ TEST(ParticleShape, CylinderFilmCoefficient) {
   EXPECT_LT(Rel(cyl.Update(m), 2.0 * k), 1e-14);
 }
 
-// Macropore only: k = 8 eps_p D / (tau r_f^2), times 1/K with a capacity
-// factor; mode none (the macropore-alone path) and fixed K (the series path).
+// Macropore only: k = 8 eps_p D / (tau K r_f^2), with K = 1 (no isotherm), on
+// the series path (slope) and the macropore-alone path (secant).
 TEST(ParticleShape, CylinderMacroporeCoefficient) {
   const double expected = 8.0 * kEp * kDm / (kTau * kRf * kRf);
   State cyl(ParticleShape::Cylinder);
-  auto none = Model(false, true, false, false, CapacityFactorMode::NONE);
-  EXPECT_LT(Rel(cyl.Update(none), expected), 1e-14);
-  auto fixed = Model(false, true, false, false, CapacityFactorMode::FIXED, 2.5);
-  EXPECT_LT(Rel(cyl.Update(fixed), expected / 2.5), 1e-14);
+  auto unit = Model(false, true, false, false, CapacityFactorMode::SLOPE);
+  EXPECT_LT(Rel(cyl.Update(unit), expected), 1e-14);
+  auto secant = Model(false, true, false, false, CapacityFactorMode::SECANT);
+  EXPECT_LT(Rel(cyl.Update(secant), expected), 1e-14);
 
   State sphere(ParticleShape::Sphere);
-  EXPECT_LT(Rel(sphere.Update(none), 15.0 * kEp * kDm / (kTau * 0.25 * kDp * kDp)), 1e-14);
+  EXPECT_LT(Rel(sphere.Update(unit), 15.0 * kEp * kDm / (kTau * 0.25 * kDp * kDp)), 1e-14);
 }
 
 // Film and macropore in series; Knudsen enters through D; the micropore term
@@ -170,7 +168,7 @@ TEST(ParticleShape, CylinderSeriesTerms) {
   State cyl(ParticleShape::Cylinder);
   const double kf = kSh * kDm / kDp;
   const double film = kRf / (2.0 * kf);
-  auto fm = Model(true, true, false, false, CapacityFactorMode::NONE);
+  auto fm = Model(true, true, false, false, CapacityFactorMode::SLOPE);
   EXPECT_LT(Rel(cyl.Update(fm), 1.0 / (film + kTau * kRf * kRf / (8.0 * kEp * kDm))), 1e-14);
 
   fm.resistances_.knudsen = true;
@@ -180,7 +178,7 @@ TEST(ParticleShape, CylinderSeriesTerms) {
   const double Db = 1.0 / (1.0 / Dk + 1.0 / kDm);
   EXPECT_LT(Rel(cyl.Update(fm), 1.0 / (film + kTau * kRf * kRf / (8.0 * kEp * Db))), 1e-14);
 
-  auto micro = Model(false, false, false, true, CapacityFactorMode::NONE);
+  auto micro = Model(false, false, false, true, CapacityFactorMode::SLOPE);
   State sphere(ParticleShape::Sphere);
   EXPECT_EQ(cyl.Update(micro), sphere.Update(micro));
 }

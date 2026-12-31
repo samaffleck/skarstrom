@@ -25,6 +25,7 @@
 #include "adsim/objects/deck_view.h"
 #include "adsim/objects/user_data.h"
 #include "adsim/parameters/parameter_registry.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 namespace {
@@ -204,7 +205,7 @@ TEST(CycleLines, Cascades) {
 TEST(CycleLines, ChecksRefuseABadReference) {
   UserData d = LoadExample("Perez2019_A.json");
   std::string err;
-  ASSERT_GT(MakeLinesFromDeck(d), 0u);
+  ASSERT_FALSE(d.cycle.lines_.empty());
   ASSERT_TRUE(d.PerformChecks(err)) << err;
   auto endpoints = d.cycle.Endpoints();
   const auto it = std::find_if(endpoints.begin(), endpoints.end(), [](const auto& h) { return h.LineId() != 0; });
@@ -250,6 +251,7 @@ TEST(CycleLines, MakeLinesKeepsEveryValueOfTheExampleDecks) {
     SCOPED_TRACE(entry.path().string());
     UserData file, d;
     LoadDeck(file, ReadText(entry.path()));
+    test::RemoveAllLines(file);
     LoadDeck(d, SaveDeck(file));  // numbers in the text form of a save
     EXPECT_TRUE(d.cycle.lines_.empty());
     const std::string before = EndpointValues(d.Clone());
@@ -319,6 +321,7 @@ std::string Replaced(std::string text, const std::string& from, const std::strin
 TEST(CycleLines, DeckFile) {
   UserData d = LoadExample("Perez2019_A.json");
   std::string err;
+  test::RemoveAllLines(d);
   EXPECT_EQ(SaveDeck(d).find("\"lines\""), std::string::npos);  // no key without lines
   MakeLinesFromDeck(d);
   size_t boundary = 0;
@@ -342,7 +345,6 @@ TEST(CycleLines, DeckFile) {
 
 TEST(CycleLines, DeckView) {
   UserData d = LoadExample("Perez2019_A.json");
-  MakeLinesFromDeck(d);
   const std::string view = DeckView(d);
   EXPECT_NE(view.find("\"lines\""), std::string::npos);
   EXPECT_NE(view.find("line[1].pressure"), std::string::npos);

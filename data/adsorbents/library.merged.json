@@ -463,7 +463,7 @@
                                 "Micropore": false,
                                 "Lumped": false
                               },
-                              "Capacity_Factor_Mode": 0,
+                              "Capacity_Factor_Mode": 1,
                               "Mass_Transfer_Coefficient": {
                                 "Value": 0.5,
                                 "Expression": "0.5",
@@ -553,7 +553,7 @@
                                 "Micropore": false,
                                 "Lumped": false
                               },
-                              "Capacity_Factor_Mode": 0,
+                              "Capacity_Factor_Mode": 1,
                               "Mass_Transfer_Coefficient": {
                                 "Value": 0.5,
                                 "Expression": "0.5",
@@ -8796,7 +8796,7 @@
                                 "Micropore": false,
                                 "Lumped": false
                               },
-                              "Capacity_Factor_Mode": 0,
+                              "Capacity_Factor_Mode": 1,
                               "Mass_Transfer_Coefficient": {
                                 "Value": 0.5,
                                 "Expression": "0.5",
@@ -10363,7 +10363,7 @@
                                 "Micropore": false,
                                 "Lumped": false
                               },
-                              "Capacity_Factor_Mode": 0,
+                              "Capacity_Factor_Mode": 1,
                               "Mass_Transfer_Coefficient": {
                                 "Value": 0.5,
                                 "Expression": "0.5",
@@ -10453,7 +10453,7 @@
                                 "Micropore": false,
                                 "Lumped": false
                               },
-                              "Capacity_Factor_Mode": 0,
+                              "Capacity_Factor_Mode": 1,
                               "Mass_Transfer_Coefficient": {
                                 "Value": 0.5,
                                 "Expression": "0.5",
@@ -10808,7 +10808,7 @@
                                 "Micropore": false,
                                 "Lumped": false
                               },
-                              "Capacity_Factor_Mode": 0,
+                              "Capacity_Factor_Mode": 1,
                               "Mass_Transfer_Coefficient": {
                                 "Value": 0.5,
                                 "Expression": "0.5",
@@ -10898,7 +10898,7 @@
                                 "Micropore": false,
                                 "Lumped": false
                               },
-                              "Capacity_Factor_Mode": 0,
+                              "Capacity_Factor_Mode": 1,
                               "Mass_Transfer_Coefficient": {
                                 "Value": 0.5,
                                 "Expression": "0.5",

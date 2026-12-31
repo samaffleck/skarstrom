@@ -102,7 +102,7 @@ TEST(DeckSave, ASaveDoesNotModifyTheDeckAndHasNoCounter) {
 // The save counter of a version 1 file is read and dropped: decks that
 // differ only in it load to the same deck.
 TEST(DeckSave, TheVersion1SaveCounterIsDropped) {
-  const std::string v1 = ReadText(kDecks / "Perez2019_D1.json");
+  const std::string v1 = ReadText(fs::current_path() / "test" / "deck_formats" / "v1" / "Perez2019_D1.json");
   const std::string field = "\"Version\": 3";
   const auto at = v1.find(field);
   ASSERT_NE(at, std::string::npos);
@@ -122,8 +122,7 @@ TEST(DeckSave, EveryExampleDeckSavesAndReadsBack) {
     SCOPED_TRACE(e.path().filename().string());
     ++decks;
     Simulation sim = Simulation::FromFile(e.path().string());
-    // The first save already reads back to its own bytes: the version 1 import
-    // and the version 2 load make the same fix-ups.
+    // The first save already reads back to its own bytes.
     ExpectReadsBack(sim.SaveText());
     // The same without the evaluation Simulation::Load adds.
     UserData raw;

@@ -100,9 +100,10 @@ def test_bare_numbers_are_si_and_quantities_convert(perez):
     feed.set("time", 1.5, unit="min")
     assert feed.time == 90.0
     assert feed.get("time", unit="min") == pytest.approx(1.5)
-    feed.bottom.temperature = "25 degC"
-    assert feed.bottom.temperature == pytest.approx(298.15)
-    assert feed.bottom.get("temperature", unit="degC") == pytest.approx(25.0)
+    source = perez.lines["Feed"]
+    source.temperature = "25 degC"
+    assert source.temperature == pytest.approx(298.15)
+    assert source.get("temperature", unit="degC") == pytest.approx(25.0)
     perez.adsorbents[0].heat_capacity = "0.92 kJ/(kg*K)"
     assert perez.adsorbents[0].heat_capacity == pytest.approx(920.0)
     perez.set("endpoint[2].pressure", "1.2 bar")
@@ -143,8 +144,8 @@ def test_pint_quantities():
     feed = sim.steps["Feed"]
     feed.time = 2 * ureg.minute
     assert feed.time == pytest.approx(120.0)
-    feed.bottom.temperature = ureg.Quantity(25, ureg.degC)
-    assert feed.bottom.temperature == pytest.approx(298.15)
+    sim.lines["Feed"].temperature = ureg.Quantity(25, ureg.degC)
+    assert sim.lines["Feed"].temperature == pytest.approx(298.15)
     sim.layers[0].length = 120 * ureg.cm
     assert sim.layers[0].length == pytest.approx(1.2)
     sim.adsorbents[0].isotherm["CO2"].b1 = 1e-3 * ureg("m**3/mol")
@@ -175,18 +176,18 @@ def test_step_ends_and_streams():
     sim = EX.FiveStepProductPurge.load()
     feed = sim.steps["Feed1"]
     assert feed.bottom.name == "Feed 1 inlet"
-    feed.bottom.temperature = 300  # one stream: fields are direct
-    assert feed.bottom["Feed 1 inlet"].temperature == 300.0
+    feed.bottom.velocity = 0.5  # one stream: fields are direct
+    assert feed.bottom["Feed 1 inlet"].velocity == 0.5
     top = feed.top
     assert len(top) == 2 and top.endpoints.names == ["Ambient Stream", "Feed 1 Press Stream"]
     with pytest.raises(AttributeError, match="choose one"):
-        top.temperature
+        top.valve
     assert top[0].name == "Ambient Stream" and top["Feed 1 Press Stream"].location == "top"
     assert all(e.step == "Feed1" for e in top)
 
 
 def test_mole_fractions_accept_component_formulas(perez):
-    y = perez.steps["Feed"].bottom.y
+    y = perez.lines["Feed"].y
     assert set(y.keys()) == {"Nitrogen", "CarbonDioxide"}
     y["CO2"] = 0.2
     y["N2"] = "80 %"
@@ -228,17 +229,15 @@ def test_groups(perez):
     assert perez.bed.diameter > 0 and perez.wall.thickness > 0
     for node in (perez.cycle, perez.settings, perez.css, perez.energy_balance, perez.info, perez.bed,
                  perez.wall, perez.steps[0], perez.steps[0].bottom, perez.layers[0], perez.adsorbents[0],
-                 perez.adsorbents[0].isotherm, perez.steps[0].bottom.y):
+                 perez.adsorbents[0].isotherm, perez.lines[0], perez.lines[0].y):
         assert repr(node)
 
 
 def test_user_variables(tmp_path):
     deck = json.loads(open(EX.Perez2019_A.path, encoding="utf-8").read())
-    root = deck.get("value0", deck)
-    root["Variable_Registry"]["Variables"] = [
-        {"cereal_class_version": 3, "Name": "t_feed", "Value": 100.0, "ValueExpr": "", "Description": "",
-         "UnitCategory": 1},
-        {"Name": "k_any", "Value": 2.0, "ValueExpr": "", "Description": "", "UnitCategory": 8},
+    deck["variables"] = [
+        {"name": "t_feed", "category": "time", "value": "100"},
+        {"name": "k_any", "category": "custom", "value": "2"},
     ]
     sim = skarstrom.Simulation(json.dumps(deck))
     v = sim.variables
@@ -288,7 +287,7 @@ def test_every_registry_parameter_is_reachable_as_an_attribute(example):
                   sim.initial_conditions, sim.fluid, sim.condensation, sim.cost, sim.study_settings, sim.kpi_tracked,
                   sim.reaction_kpi, sim.kpi_settings, sim.lifetime, sim.emissions):
         _walk(group, seen)
-    for coll in (sim.steps, sim.layers, sim.adsorbents):
+    for coll in (sim.steps, sim.layers, sim.adsorbents, sim.lines):
         for item in coll:
             _walk(item, seen)
     _walk(sim.variables, seen)
@@ -318,6 +317,7 @@ def test_declared_fields_document_the_registry_unit():
               "Adsorbent": lambda s: list(s.adsorbents), "Bed": lambda s: [s.bed], "Wall": lambda s: [s.wall],
               "Cycle": lambda s: [s.cycle], "Settings": lambda s: [s.settings], "CSS": lambda s: [s.css],
               "EnergyBalance": lambda s: [s.energy_balance], "Info": lambda s: [s.info],
+              "Line": lambda s: list(s.lines),
               "Endpoint": lambda s: [e for st in s.steps for end in (st.bottom, st.top) for e in end],
               "Pump": lambda s: [e.pump for st in s.steps for end in (st.bottom, st.top) for e in end
                                  if "pump" in e._tree.groups],
@@ -349,11 +349,11 @@ def test_object_helpers_do_not_shadow_registry_fields():
 
 def test_index_refreshes_after_structural_edits():
     sim = EX.Perez2019_A.load()
-    assert "Argon" not in sim.steps["Feed"].bottom.y
+    assert "Argon" not in sim.lines["Feed"].y
     sim.add_component("Argon")
-    assert "Argon" in sim.steps["Feed"].bottom.y
+    assert "Argon" in sim.lines["Feed"].y
     sim.remove_component("Argon")
-    assert "Argon" not in sim.steps["Feed"].bottom.y
+    assert "Argon" not in sim.lines["Feed"].y
 
 
 def test_nan_free_reads():

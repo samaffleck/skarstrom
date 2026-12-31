@@ -84,7 +84,7 @@ Conditions and the measured CO₂ loadings: thesis Table A2.1 (= SI Table S1).
 | Gas holdup | bed voidage only | Eqs. 1–3 | the adsorbent's particle voidage is 0 in the deck |
 | Particle diameter | **1.2 mm (derived)** | SI Fig. S1: cylinders 1.0 mm in diameter, 1.0–3.0 mm long | Sauter diameter 6V/S = 1.5 d L / (L + d/2) at the mean length L = 2.0 mm: 1.5 × 1.0 × 2.0 / 2.5 = 1.2 mm (1.0 mm at L = 1 mm, 1.29 mm at L = 3 mm). The r_p of the paper's model is not printed **[published text]**. Was 1.5 mm (an assumption). Sensitivity: below |
 | Isotherm | extended dual-site Langmuir, concentration form, equal-energy-site N₂ | Table 3, Eq. 20 | parameters copied unchanged |
-| LDF coefficient | macropore with the capacity factor, D_m 1.496 × 10⁻⁵ m²/s | Eq. 5, Table 2 | engine preset `macropore_capacity` (k = 15 ε_p D_m c / (τ r_p² ρ_p q*)). Eq. 5 writes D_p; D_p = D_m / τ is the form of the paper's solver |
+| LDF coefficient | macropore with the capacity factor, D_m 1.496 × 10⁻⁵ m²/s | Eq. 5, Table 2 | engine preset `macropore_capacity` (k = 15 ε_p D_m / (τ r_p² K), with K = ε_p + ρ_p q*/c; the paper has ρ_p q*/c). Eq. 5 writes D_p; D_p = D_m / τ is the form of the paper's solver |
 | Heats of adsorption | 38, 15 kJ/mol | Fig. 2d (isosteric, about 37.5 and 15 kJ/mol) | read from the figure. Table 2 does not list the values of the paper's model **[published text]** |
 | Gas heat capacity | constant: CO₂ 841, N₂ 1040, He 5200 J/(kg K), used per mole | Table 2 (NIST) | 37.01, 29.13, 20.81 J/(mol K) |
 | Adsorbed-phase heat capacity | equal to the gas's | Table 2 ("assumed") | Sect. 5.4 calls it "of the adsorbent" in one sentence; Table 2 and Eq. 8 make it the adsorbed phase |

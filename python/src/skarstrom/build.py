@@ -981,6 +981,8 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
                     cap_path = f"endpoint[{eid}].buffer_tank.max_pressure"
                     cap = (f", max_pressure={_literal(sim, cap_path)}"
                            if cap_path in paths and sim.get_text(cap_path) != "0" else "")
+                    if sim.get(f"endpoint[{eid}].buffer_tank.heater"):
+                        cap += ", heater=True"
                     w(f"{ep_expr.get(eid, eid)}.set_buffer_tank({ep_expr.get(e['buffer_tank'], e['buffer_tank'])}, "
                       f"percentage={_literal(sim, f'endpoint[{eid}].buffer_tank.percentage')}{cap})")
     for s in d["steps"]:

@@ -1,8 +1,7 @@
 {
   "deck": "Arora2021_LiLSX_PSA.json",
-  "load_save_is_file": true,
-  "fnv1a64": "918d9d33c3094de7",
-  "bytes": 18060,
+  "fnv1a64": "21a3b7cd1a1c2b04",
+  "bytes": 18318,
   "run_writes": [],
   "run_writes_numbers": []
 }

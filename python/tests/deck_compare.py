@@ -12,7 +12,7 @@ steps in a reaction's step scope, endpoints in connections, KPIs and buffer
 tanks); :func:`normalise` writes names in their place. A plain-number text
 compares by its double ("1e+02" is "100": a save writes the shortest form).
 
-A version 1 deck (the cereal archive of the bundled example files) is
+A version 1 deck (a cereal archive) is
 normalised as before: polymorphic type numbering, embedded results, the
 start and duration of a pressure ramp, an unused pump's values and an
 inactive buffer tank are removed too.
@@ -255,6 +255,14 @@ def diff(a: Any, b: Any, path: str = "", rel: float = 1e-12) -> List[Tuple[str, 
     elif not _close(a, b, rel):
         out.append((path, a, b))
     return out
+
+
+def without_lines(example: Any) -> Any:
+    """An example deck with its values at each endpoint, not at named sources and sinks."""
+    sim = example.load()
+    for line in list(sim.lines):
+        sim.edit.remove_line(line)
+    return sim
 
 
 def endpoint_alias(sim: Any, endpoint_id: int) -> str:

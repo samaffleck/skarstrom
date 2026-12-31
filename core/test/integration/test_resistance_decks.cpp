@@ -7,8 +7,8 @@
 
 // Decks run with the generic mass-transfer coefficient model give the same
 // results, bit for bit, as with the old coefficient classes they store
-// (mass_transfer_legacy.h): one example deck per old kind, and a reactive
-// mixed layer. Each deck is loaded (its coefficients become the generic
+// (mass_transfer_legacy.h): one example deck per old kind that has an equal
+// generic model (FormerKind), and a reactive mixed layer. Each deck is loaded (its coefficients become the generic
 // model) and run; the reference run puts the equivalent old class back in
 // every slot first. Short runs (2 cycles, 10 cells per layer, CSS off): the
 // assertion is identity, which a short run shows as well as a long one.
@@ -24,6 +24,7 @@
 #include "adsim/equations/mass_transfer_model.h"
 #include "adsim/objects/deck_builder.h"
 #include "adsim/simulation.h"
+#include "../fixtures/former_kind.h"
 
 namespace adsim {
 namespace {
@@ -32,9 +33,6 @@ using Generic = MassTransferCoefficientSeriesResistance;
 using T = MassTransferCoefficientType;
 
 const std::filesystem::path kExamples = std::filesystem::current_path() / ".." / "examples" / "decks";
-// Decks saved in an older form, kept as fixtures (the Ward 2022 deck before it
-// took the paper's model forms, 2026-11-30, is the one that stores Haynes).
-const std::filesystem::path kLegacy = std::filesystem::current_path() / "test" / "fixtures" / "legacy";
 
 // The old class equivalent to a generic model's preset (the reverse of
 // ToResistances). A model that matches no old class fails the test.
@@ -42,7 +40,7 @@ std::unique_ptr<IMassTransferCoefficientModel> ToLegacy(IMassTransferCoefficient
   auto* g = dynamic_cast<Generic*>(m);
   EXPECT_NE(g, nullptr);
   if (!g) return nullptr;
-  switch (g->PresetType()) {
+  switch (test::FormerKind(*g)) {
     case T::CONSTANT: {
       auto c = std::make_unique<MassTransferCoefficientConstant>();
       c->constant_mtc_ = g->k_;
@@ -54,27 +52,11 @@ std::unique_ptr<IMassTransferCoefficientModel> ToLegacy(IMassTransferCoefficient
       c->activation_energy_ = g->activation_energy_;
       return c;
     }
-    case T::MACROPORE: {
-      auto c = std::make_unique<MassTransferCoefficientMacropore>();
-      c->tortuosity_ = g->tortuosity_;
-      c->macropore_void_fraction_ = g->macropore_void_fraction_;
-      c->molecular_diffusion_coefficient_ = g->molecular_diffusion_coefficient_;
-      return c;
-    }
-    case T::MACROPORE_KNUDSEN: {
-      auto c = std::make_unique<MassTransferCoefficientMacroporeKnudsen>();
-      c->pore_radius_ = g->pore_radius_;
-      c->tortuosity_ = g->tortuosity_;
-      c->macropore_void_fraction_ = g->macropore_void_fraction_;
-      c->molecular_diffusion_coefficient_ = g->molecular_diffusion_coefficient_;
-      return c;
-    }
-    case T::HAYNES_1973: {
-      auto c = std::make_unique<MassTransferCoefficient_Haynes>();
-      c->tortuosity_ = g->tortuosity_;
-      c->macropore_void_fraction_ = g->macropore_void_fraction_;
-      return c;
-    }
+    case T::MACROPORE:
+    case T::MACROPORE_KNUDSEN:
+    case T::HAYNES_1973:
+      ADD_FAILURE() << "FormerKind gives no class without a capacity factor";
+      return nullptr;
     case T::MACROPORE_CAPACITY: {
       auto c = std::make_unique<MassTransferCoefficientMacroporeCapacity>();
       c->tortuosity_ = g->tortuosity_;
@@ -87,8 +69,7 @@ std::unique_ptr<IMassTransferCoefficientModel> ToLegacy(IMassTransferCoefficient
       // Only a switch set the version-1 zeros can express.
       const auto r = g->Resistances();
       EXPECT_FALSE(r.knudsen || r.lumped);
-      EXPECT_EQ(g->CapacityMode(),
-                g->capacity_factor_.Get() > 0.0 ? CapacityFactorMode::FIXED : CapacityFactorMode::SLOPE);
+      EXPECT_EQ(g->CapacityMode(), CapacityFactorMode::SLOPE);
       auto c = std::make_unique<LegacySeriesResistanceV1>();
       c->film_resistance_factor_ = r.film ? g->film_resistance_factor_ : ExpressionParam(0.0);
       c->tortuosity_ = r.macropore ? g->tortuosity_ : ExpressionParam(0.0);
@@ -97,7 +78,6 @@ std::unique_ptr<IMassTransferCoefficientModel> ToLegacy(IMassTransferCoefficient
       c->crystal_radius_ = r.micropore ? g->crystal_radius_ : ExpressionParam(0.0);
       c->micropore_diffusivity_ = g->micropore_diffusivity_;
       c->micropore_activation_energy_ = g->micropore_activation_energy_;
-      c->capacity_factor_ = g->capacity_factor_;
       c->concentration_floor_ = g->concentration_floor_;
       return c;
     }
@@ -212,9 +192,7 @@ void ExpectSameRun(Simulation& generic, Simulation& legacy) {
 }
 
 Simulation ShortDeck(const std::string& name) {
-  const std::filesystem::path file = std::filesystem::exists(kExamples / (name + ".json")) ? kExamples / (name + ".json")
-                                                                                          : kLegacy / (name + ".json");
-  Simulation sim = Simulation::FromFile(file.string());
+  Simulation sim = Simulation::FromFile((kExamples / (name + ".json")).string());
   sim.SetParameter("css.method", 0);
   sim.SetParameter("cycle.number_of_cycles", std::min(2.0, sim.GetParameter("cycle.number_of_cycles")));
   for (auto& layer : sim.Data().bed.layers_.layers_) layer.domain_.n_cells = 10;
@@ -226,9 +204,7 @@ Simulation ShortDeck(const std::string& name) {
 TEST(ResistancePresets, DeckResultsUnchanged) {
   const std::vector<std::pair<std::string, T>> decks{
       {"FiveStepProductPurge", T::CONSTANT},
-      {"Nguyen2023_Exp_I", T::MACROPORE},
       {"Perez2019_A", T::MACROPORE_CAPACITY},
-      {"Ward2022_Q50ccm_haynes_ergun_yagi", T::HAYNES_1973},
       {"Illustrative_DAC_Breakthrough", T::SERIES_RESISTANCE},
   };
   for (const auto& [name, kind] : decks) {
@@ -240,7 +216,7 @@ TEST(ResistancePresets, DeckResultsUnchanged) {
     for (auto& [id, ads] : generic.Data().adsorbent_directory.GetAll())
       for (auto& [c, m] : ads.adsorption_source_.mass_transfer_models_) {
         ASSERT_NE(dynamic_cast<Generic*>(m->mtc_model_.get()), nullptr) << c;
-        has_kind = has_kind || static_cast<Generic*>(m->mtc_model_.get())->PresetType() == kind;
+        has_kind = has_kind || test::FormerKind(m->mtc_model_.get()) == kind;
       }
     EXPECT_TRUE(has_kind);
     ASSERT_GT(ToLegacy(legacy.Data()), 0);

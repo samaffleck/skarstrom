@@ -1,8 +1,7 @@
 {
   "deck": "Fernandez2015_RFR_Dry.json",
-  "load_save_is_file": true,
-  "fnv1a64": "ec1931880c9109f1",
-  "bytes": 21003,
+  "fnv1a64": "9f214c28121f56be",
+  "bytes": 20806,
   "run_writes": [],
   "run_writes_numbers": []
 }

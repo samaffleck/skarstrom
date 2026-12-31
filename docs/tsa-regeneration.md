@@ -211,7 +211,7 @@ print(f"mid-bed temperature peak {T.values.max():.1f} K at {T.time[T.values.argm
 # mid-bed temperature peak 300.1 K at 11 min
 ```
 
-To try the dry case, set the water of the feed to zero and the nitrogen to the balance: `sim.steps[0].bottom.y["Water"] = 0` and `sim.steps[0].bottom.y["Nitrogen"] = 0.9996`.
+To try the dry case, set the water of the source *Humid air* to zero and the nitrogen to the balance: `sim.lines["Humid air"].y["Water"] = 0` and `sim.lines["Humid air"].y["Nitrogen"] = 0.9996`.
 
 ## 7. A humid cycle that crosses saturation
 

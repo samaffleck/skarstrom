@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v4.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v6.json",
   "format": "skarstrom-deck",
-  "format_version": 4,
+  "format_version": 6,
   "info": {
     "title": "Schell 2013 - H2 PSA, 20 bar, 40 s adsorption",
     "description": "Two-bed PSA of CO2/H2 (50/50) on AP3-60 activated carbon with pressure equalisation: Schell, Casas, Marx & Mazzotti, Ind. Eng. Chem. Res. 52 (2013) 8311-8322, doi:10.1021/ie3026532.",
@@ -237,6 +237,41 @@
   "cycle": {
     "number_of_cycles": 150,
     "step_time_mode": "time",
+    "lines": [
+      {
+        "id": 1,
+        "name": "Feed",
+        "kind": "source",
+        "pressure": "2e+06",
+        "temperature": "298.15",
+        "y": {
+          "CarbonDioxide": "0.5",
+          "Hydrogen": "0.5"
+        }
+      },
+      {
+        "id": 2,
+        "name": "H2 product",
+        "kind": "sink",
+        "pressure": "2e+06",
+        "temperature": "293",
+        "y": {
+          "CarbonDioxide": "0",
+          "Hydrogen": "0"
+        }
+      },
+      {
+        "id": 3,
+        "name": "CO2 product",
+        "kind": "sink",
+        "pressure": "1e+05",
+        "temperature": "293",
+        "y": {
+          "CarbonDioxide": "0",
+          "Hydrogen": "0"
+        }
+      }
+    ],
     "steps": [
       {
         "id": 1,
@@ -273,15 +308,11 @@
           "kind": "pressure",
           "direction": "inlet",
           "id": 1,
-          "temperature": "298.15",
+          "line": 1,
           "pressure": {
             "kind": "linear",
             "end": "2e+06",
             "use_step_time": true
-          },
-          "y": {
-            "CarbonDioxide": "0.5",
-            "Hydrogen": "0.5"
           }
         },
         "top": {
@@ -315,14 +346,10 @@
               "kind": "flow",
               "id": 2,
               "name": "Feed",
-              "temperature": "298.15",
+              "line": 1,
               "flow": {
                 "kind": "volumetric_flow",
                 "volumetric_flow": "2e-05"
-              },
-              "y": {
-                "CarbonDioxide": "0.5",
-                "Hydrogen": "0.5"
               }
             }
           ]
@@ -331,12 +358,8 @@
           "kind": "pressure",
           "direction": "outlet",
           "id": 3,
-          "pressure": "2e+06",
-          "temperature": "293",
-          "y": {
-            "CarbonDioxide": "0",
-            "Hydrogen": "0"
-          }
+          "line": 2,
+          "pressure": "2e+06"
         },
         "medium": {
           "enabled": false,
@@ -410,17 +433,13 @@
           "kind": "pressure",
           "direction": "outlet",
           "id": 5,
-          "temperature": "293",
+          "line": 3,
           "pressure": {
             "kind": "double_exponential",
             "end": "1e+05",
             "rate_1": "0.28",
             "rate_2": "0.28",
             "weight": "0.5"
-          },
-          "y": {
-            "CarbonDioxide": "0",
-            "Hydrogen": "0"
           }
         },
         "top": {
@@ -450,12 +469,8 @@
           "kind": "pressure",
           "direction": "outlet",
           "id": 7,
-          "pressure": "1e+05",
-          "temperature": "293",
-          "y": {
-            "CarbonDioxide": "0",
-            "Hydrogen": "0"
-          }
+          "line": 3,
+          "pressure": "1e+05"
         },
         "top": {
           "kind": "flow",
@@ -465,14 +480,10 @@
               "kind": "flow",
               "id": 6,
               "name": "Purge feed",
-              "temperature": "298.15",
+              "line": 1,
               "flow": {
                 "kind": "volumetric_flow",
                 "volumetric_flow": "5e-05"
-              },
-              "y": {
-                "CarbonDioxide": "0.5",
-                "Hydrogen": "0.5"
               }
             }
           ]

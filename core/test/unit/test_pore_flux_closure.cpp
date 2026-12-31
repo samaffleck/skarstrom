@@ -127,13 +127,12 @@ bool SameBits(const std::vector<double>& a, const std::vector<double>& b) {
   return a.size() == b.size() && std::memcmp(a.data(), b.data(), a.size() * sizeof(double)) == 0;
 }
 
-Generic Make(const std::vector<std::string>& tags, CapacityFactorMode mode) {
+Generic Make(const std::vector<std::string>& tags, CapacityFactorMode mode, double K = 40.0) {
   Generic m;
   for (const auto& t : tags) m.Switch(t) = true;
   m.resistances_.lumped = false;
   for (const auto& t : tags) m.resistances_.lumped = m.resistances_.lumped || t == "lumped";
   m.SetCapacityMode(mode);
-  if (mode == CapacityFactorMode::FIXED) m.capacity_factor_ = 40.0;
   m.tortuosity_ = 2.7;
   m.macropore_void_fraction_ = 0.31;
   m.pore_radius_ = 5e-9;
@@ -184,10 +183,10 @@ TEST(PoreFluxClosure, StagnantFractionFloor) {
 TEST(PoreFluxClosure, DiluteIsTodaysCoefficientBitForBit) {
   struct Case { std::vector<std::string> tags; CapacityFactorMode mode; };
   const std::vector<Case> cases{
-      {{"macropore", "molecular"}, CapacityFactorMode::NONE},
-      {{"macropore", "molecular", "knudsen"}, CapacityFactorMode::NONE},
-      {{"film", "macropore", "molecular"}, CapacityFactorMode::NONE},
-      {{"macropore", "molecular", "knudsen", "lumped"}, CapacityFactorMode::FIXED},
+      {{"macropore", "molecular"}, CapacityFactorMode::SLOPE},
+      {{"macropore", "molecular", "knudsen"}, CapacityFactorMode::SLOPE},
+      {{"film", "macropore", "molecular"}, CapacityFactorMode::SLOPE},
+      {{"macropore", "molecular", "knudsen", "lumped"}, CapacityFactorMode::SECANT},
   };
   for (const auto& c : cases)
     for (Geometry g : kGeometries)
@@ -201,7 +200,7 @@ TEST(PoreFluxClosure, DiluteIsTodaysCoefficientBitForBit) {
         b.Update(dilute);
         EXPECT_TRUE(SameBits(a.K(), b.K()));
       }
-  Generic knudsen = Make({"macropore", "knudsen"}, CapacityFactorMode::NONE);
+  Generic knudsen = Make({"macropore", "knudsen"}, CapacityFactorMode::SLOPE);
   Generic stored = knudsen;
   stored.SetClosure(PoreFluxClosure::STAGNANT);
   EXPECT_EQ(stored.Closure(), PoreFluxClosure::DILUTE) << "no molecular diffusion: no effect";
@@ -211,7 +210,7 @@ TEST(PoreFluxClosure, DiluteIsTodaysCoefficientBitForBit) {
   EXPECT_TRUE(SameBits(a.K(), b.K()));
 }
 
-// k = c eps_p D / (tau l^2) with 1/D = 1/D_K + S/D_m (mode none, macropore alone).
+// k = c eps_p D / (tau l^2) with 1/D = 1/D_K + S/D_m (no isotherm: K = 1; macropore alone).
 TEST(PoreFluxClosure, StagnantMatchesTheClosedForm) {
   for (Geometry g : kGeometries)
     for (bool ternary : {false, true})
@@ -221,7 +220,7 @@ TEST(PoreFluxClosure, StagnantMatchesTheClosedForm) {
                        (Dm_const > 0 ? ", constant D_m" : ""));
           Generic m = Make(knudsen ? std::vector<std::string>{"macropore", "molecular", "knudsen"}
                                    : std::vector<std::string>{"macropore", "molecular"},
-                           CapacityFactorMode::NONE);
+                           CapacityFactorMode::SLOPE);
           m.molecular_diffusion_coefficient_ = Dm_const;
           m.SetClosure(PoreFluxClosure::STAGNANT);
           m.stagnant_fraction_floor_ = 0.02;
@@ -244,7 +243,7 @@ TEST(PoreFluxClosure, StagnantMatchesTheClosedForm) {
 
 // The ternary S_i is the others' sum, not 1 - y_i.
 TEST(PoreFluxClosure, TernaryUsesTheOthersSum) {
-  Generic m = Make({"macropore", "molecular"}, CapacityFactorMode::NONE);
+  Generic m = Make({"macropore", "molecular"}, CapacityFactorMode::SLOPE);
   m.SetClosure(PoreFluxClosure::STAGNANT);
   m.molecular_diffusion_coefficient_ = 1e-5;
   CellState s(Geometry::Sphere, true);
@@ -267,7 +266,7 @@ TEST(PoreFluxClosure, PureComponentLimits) {
   for (bool knudsen : {false, true}) {
     Generic m = Make(knudsen ? std::vector<std::string>{"macropore", "molecular", "knudsen"}
                              : std::vector<std::string>{"macropore", "molecular"},
-                     CapacityFactorMode::NONE);
+                     CapacityFactorMode::SLOPE);
     m.SetClosure(PoreFluxClosure::STAGNANT);
     m.molecular_diffusion_coefficient_ = Dm;
     CellState s(Geometry::Sphere, false);
@@ -334,7 +333,7 @@ TEST(PoreFluxClosure, PresetsAndSwitches) {
 }
 
 TEST(PoreFluxClosure, Archives) {
-  Generic m = Make({"macropore", "molecular", "knudsen"}, CapacityFactorMode::NONE);
+  Generic m = Make({"macropore", "molecular", "knudsen"}, CapacityFactorMode::SLOPE);
   // The defaults write no new keys (decks save unchanged).
   const std::string plain = Save(m);
   EXPECT_EQ(plain.find("Pore_Flux_Closure"), std::string::npos);
@@ -379,7 +378,7 @@ TEST(PoreFluxClosure, DeckCheckAndWarning) {
     auto model = CreateMassTransferModel(MassTransferModelType::LDF);
     auto g = std::make_unique<Generic>(Make(knudsen ? std::vector<std::string>{"macropore", "molecular", "knudsen"}
                                                     : std::vector<std::string>{"macropore", "molecular"},
-                                            CapacityFactorMode::NONE));
+                                            CapacityFactorMode::SLOPE));
     g->SetClosure(PoreFluxClosure::STAGNANT);
     g->stagnant_fraction_floor_ = floor;
     model->mtc_model_ = std::move(g);
@@ -418,7 +417,7 @@ TEST(PoreFluxClosure, DeckCheckAndWarning) {
 }
 
 TEST(PoreFluxClosure, DisplayEquation) {
-  Generic m = Make({"macropore", "molecular"}, CapacityFactorMode::NONE);
+  Generic m = Make({"macropore", "molecular"}, CapacityFactorMode::SLOPE);
   EXPECT_EQ(MassTransferEquationLatex(m, DiffusionShape::Sphere).find("S_i"), std::string::npos);
   m.SetClosure(PoreFluxClosure::STAGNANT);
   const std::string molecular = MassTransferEquationLatex(m, DiffusionShape::Sphere);

@@ -28,6 +28,7 @@
 #include "adsim/solver/cycle_jacobian.h"
 #include "adsim/solver/cyclic_steady_state.h"
 #include "adsim/solver/newton_krylov.h"
+#include "../fixtures/atomic_write.h"
 
 namespace adsim {
 
@@ -57,6 +58,7 @@ namespace adsim {
     // its temperature and composition in the next one.
     Simulation BufferTankDeck() {
       Simulation sim = Coarse("../examples/decks/Vysyaraju2024_PSA_exp1.json");
+      test::RemoveAllLines(sim.Data());  // a stream takes its gas from a source or from a tank
       auto& steps = sim.Data().cycle.step_list_;
       const auto stream = [](std::shared_ptr<IBoundaryCondition>& bc) {
         return dynamic_cast<FlowBoundaryCondition&>(*bc).streams_.at(0).get();

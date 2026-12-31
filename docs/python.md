@@ -131,8 +131,9 @@ sim = skarstrom.examples.Perez2019_A.load()
 sim.steps                                       # the cycle's steps, in order
 sim.steps["Feed"].time = 120                    # a step by name...
 sim.steps[0].time                               # ...or by position (0-based)
-sim.steps["Feed"].bottom.temperature = 298.15   # the feed-end stream of that step
-sim.steps["Feed"].bottom.y["CO2"] = 0.15        # inlet mole fractions by component
+sim.steps["Feed"].bottom.velocity = 0.085       # the feed-end stream of that step
+sim.lines["Feed"].temperature = 298.15          # a named source or sink of the cycle
+sim.lines["Feed"].y["CO2"] = 0.15               # its mole fractions by component
 sim.steps["Blowdown"].top.pressure_exponential_end = 0.1 * u.bar
 sim.layers[0].length = 1.2 * u.m                # adsorbent layers, feed end first
 sim.layers[0].bed_void_fraction = 0.37
@@ -152,7 +153,7 @@ The rules:
 
 - **Attributes are the fields that each object of that kind has** (`time`, `length`, `temperature`).
 - **Brackets select the things that have a name in the deck**: steps, streams, layers and adsorbents by name, and components. An integer in brackets is a position. `sim.steps.by_id(3)` selects by the ID in the deck.
-- **Each step has a `bottom` (feed end, z = 0) and a `top`.** When that end has one stream or pressure boundary, its fields are available directly (`step.bottom.temperature`). When it has more than one, select one: `step.top["Purge stream"]` or `step.top[0]`.
+- **Each step has a `bottom` (feed end, z = 0) and a `top`.** When that end has one stream or pressure boundary, its fields are available directly (`step.bottom.velocity`). When it has more than one, select one: `step.top["Purge stream"]` or `step.top[0]`.
 - **A misspelt name causes an error.** A misspelt field, or a field that this deck does not have (`fraction` when the steps are timed, `velocity` on a pressure boundary), raises `AttributeError` with the fields that it has. An assignment never makes a new attribute.
 - **Components** are CoolProp names (`"CarbonDioxide"`). The usual formulas (`"CO2"`, `"N2"`, `"CH4"`, `"He"`...) also work.
 - **When you print an object**, it lists its values with units and string paths:
@@ -160,11 +161,16 @@ The rules:
 ```text
 >>> sim.steps["Feed"].bottom
 <steps['Feed'].bottom['Feed inlet'] (endpoint id 1)>
-  temperature         298 K        endpoint[1].temperature
-  velocity            0.08487 m/s  endpoint[1].velocity
-  y['CarbonDioxide']  0.15         endpoint[1].y[CarbonDioxide]
-  y['Nitrogen']       0.85         endpoint[1].y[Nitrogen]
+  velocity  0.08487 m/s  endpoint[1].velocity
+>>> sim.steps["Feed"].bottom.line
+<lines['Feed'] (source, id 1)>
+  pressure            95300 Pa  line[1].pressure
+  temperature         298 K     line[1].temperature
+  y['CarbonDioxide']  0.15      line[1].y[CarbonDioxide]
+  y['Nitrogen']       0.85      line[1].y[Nitrogen]
 ```
+
+*New in 0.29:* the example decks have named [sources and sinks](boundary-conditions.md#lines-named-sources-and-sinks). An endpoint that uses one has no `temperature` and no `y` of its own: set them on the source or sink (`sim.lines["Feed"].temperature`, `line[Feed].temperature`). In a deck without sources and sinks, set them on the stream (`step.bottom.temperature`, `endpoint[1].temperature`).
 
 Each object also has `fields` (its field names), `get(name, unit=None)`, `set(name, value, unit=None)`, `text(name)` (the expression of a value), `path(name)` (the string path, below) and `parameters()` (its entries of `sim.parameters()`, with units and bounds). The objects are typed. Thus editors complete the fields and show the unit of each field.
 
@@ -180,7 +186,7 @@ step.time = 120                       # 120 s
 step.time = 2 * u.min                 # a pint quantity
 step.set("time", 2, "min")            # a number and its unit
 step.get("time", unit="min")          # 2.0: read back in any unit
-step.bottom.temperature = u.Quantity(25, "degC")   # offset units (°C, °F) need Quantity()
+sim.lines["Feed"].temperature = u.Quantity(25, "degC")   # offset units (°C, °F) need Quantity()
 sim.layers[0].set("length", 1.2, "m")
 sim.adsorbents["13X"].heat_of_adsorption.set("CO2", 35, "kJ/mol")
 ```
@@ -227,7 +233,8 @@ Paths look like this:
 |---|---|
 | `cycle.number_of_cycles`, `cycle.total_time` | number of cycles; total cycle time (fraction mode) |
 | `step[2].time`, `step[2].fraction` | a step's duration or cycle fraction |
-| `endpoint[5].temperature`, `endpoint[5].y[CarbonDioxide]` | inlet temperature and mole fraction of a stream or pressure boundary |
+| `line[1].temperature`, `line[1].pressure`, `line[Feed].y[CarbonDioxide]` | values of a named source or sink |
+| `endpoint[5].temperature`, `endpoint[5].y[CarbonDioxide]` | inlet temperature and mole fraction of a stream or pressure boundary without a source or sink |
 | `endpoint[5].velocity`, `.molar_flow`, `.volumetric_flow`, `.mass_flow` | a stream's constant flow |
 | `endpoint[3].pressure` | a pressure boundary's constant pressure (`pressure_linear_end`, `pressure_exponential_end`, `pressure_log_linear_end` for ramps) |
 | `endpoint[5].pump.efficiency` | pump, compressor and vacuum-pump settings |
@@ -389,7 +396,7 @@ What each part takes:
 | `sim.add_adsorbent(name, **values)` | `solid_density`, `heat_capacity`, `thermal_conductivity`, `particle_void_fraction`; new components get an inert isotherm and a constant LDF rate |
 | `ads.set_isotherm(kind, {component: {param: value}}, components=None)` | `build_kinds()["isotherm"]`; the parameters are those of `skarstrom.isotherm_parameters(kind)`. Components given together share one (competitive) isotherm |
 | `ads.set_mixing_rule(kind)` | `none` (each isotherm on its own) or `iast` (Ideal Adsorbed Solution Theory over the pure isotherms; see [Isotherms](isotherms.md#mixture-loadings-the-mixing-rule-and-iast)); also the field `ads.mixing_rule` |
-| `ads.set_rate_model(component, model, coefficient, resistances=None, capacity_factor_mode=None, **values)` | model `ldf`, `ldf2` or `dual_rate_ldf` (`split`, slow-site `slow_<name>` values); coefficient `series_resistance` (the [resistance model](kinetic-models.md#mass-transfer-coefficient): lumped term only until `resistances=[...]` switches terms on) or a preset: `constant` (k), `arrhenius`, `macropore`, `macropore_knudsen`, `haynes`, `macropore_capacity`; `capacity_factor_mode` `none`, `slope`, `secant` or `fixed`. *New in 0.9:* `resistances=`, `capacity_factor_mode=` |
+| `ads.set_rate_model(component, model, coefficient, resistances=None, capacity_factor_mode=None, **values)` | model `ldf`, `ldf2` or `dual_rate_ldf` (`split`, slow-site `slow_<name>` values); coefficient `series_resistance` (the [resistance model](kinetic-models.md#mass-transfer-coefficient): lumped term only until `resistances=[...]` switches terms on) or a preset: `constant` (k), `arrhenius`, `macropore`, `macropore_knudsen`, `haynes`, `macropore_capacity`; `capacity_factor_mode` `slope` (the default) or `secant`. *New in 0.9:* `resistances=`, `capacity_factor_mode=` |
 | `ads.set_rate_resistance(component, tag, on=True, site="fast")` | Switch one resistance (`film`, `macropore`, `molecular`, `knudsen`, `micropore`, `lumped`) on or off; `site="slow"` for a dual-rate slow site. *New in 0.9;* `molecular` *new in 0.12.* |
 | `ads.add_reaction(name, nu, kind="power_law", basis=None, effectiveness=None, key_component=None, adsorption_terms=0, denominators=None, **values)` | a [reaction](reactions.md) on the adsorbent; `nu` maps components to coefficients (< 0 reactant); `kind` `power_law`, `reversible_power_law`, `lhhw` or `expression`; `basis` `partial_pressure` or `concentration`; `effectiveness` `constant` or `thiele` (with `key_component`); `denominators` the term count of each `lhhw` denominator, one per kind of site (*New in 0.14.*). A key `"<C>*"` in `nu` is the component adsorbed on this solid, and `ads.reference_capacity["<C>"]` its reference capacity in mol/kg (see [Adsorbed species](reactions.md#adsorbed-species); *New in 0.19.*). Returns a `Reaction` whose `set_kind`, `set_stoichiometry`, `set_basis`, `set_effectiveness`, `set_steps` (the steps a reaction runs in; *New in 0.19*), `add_denominator`, `add_adsorption_term(denominator=1)` and rate-law values (`rx.rate.pre_exp_factor`, `rx.rate.denominator[k].adsorption[j].energy`) change it. *New in 0.9.* |
 | `sim.bed.set_shape(kind, **values)` | `cylinder` (diameter), `square` (width), `rectangle` (width, length) |
@@ -405,7 +412,7 @@ What each part takes:
 | `step.add_energy_source(layer, power=)` | heats (positive) or cools a layer during the step [W] |
 | `step.set_heating_medium(temperature, heat_transfer_coefficient=, exchanger_area_per_volume=, exchanger_heat_transfer_coefficient=, enabled=True)` | a [heating medium](wall-energy-balance.md#heating-medium-jacket) for the step: a jacket on the wall and, with an exchanger area, an internal exchanger. `temperature` is a value or a profile, e.g. `sk.linear(400, start=300, time=600)`; its values are then `step[ID].medium.*`. `enabled=False` switches it off. *New in 0.19.* |
 | `sim.connect(a, b)` | two endpoints (an outlet stream feeding an inlet stream or pressure boundary of another step) |
-| `inlet.set_buffer_tank(source, percentage=)` | an inlet fed, time-averaged, with `percentage` % of what endpoint `source` produced in its last run; `None` removes it |
+| `inlet.set_buffer_tank(source, percentage=)` | an inlet fed, time-averaged, with `percentage` % of what endpoint `source` produced in its last run; `None` removes it. `heater=True` brings the gas to the `temperature` of the inlet ([heater](boundary-conditions.md#heater-on-a-buffer-tank-inlet), *New in 0.29.*) |
 | `sim.add_line(name, kind, pressure=, temperature=, y=)` | a named `"source"` or `"sink"` outside the beds, shared by the endpoints that refer to it ([Lines](boundary-conditions.md#lines-named-sources-and-sinks)); `sim.lines["Feed"].pressure` changes its values. *New in 0.29.* |
 | `endpoint.set_line(line)` | the outside pressure, temperature and composition of the endpoint come from `line`; `None` ends this. *New in 0.29.* |
 | `sim.kpi.track(component, feed=, product=, recycle=)` | endpoints or step ends (all their streams); `recycle` is optional |
@@ -588,7 +595,7 @@ for s in sim.streams():                                              # every end
 - **Series** are one cycle long. They start at `t = 0` at the start of that cycle. `location` is `"top"`, `"bottom"` or `"position"` (implied by `z=`, in metres from the bottom of the column). `cycle=-1` is the last logged cycle.
 - **Bed ends.** `"bottom"` ($z = 0$) and `"top"` ($z = L$) are the physical boundary values, not the value of a cell. For pressure, temperature and mole fraction, they are the logged values of the endpoint of the step at that end, the same numbers as `stream_series`. At an inlet, this is the value that the boundary sets (the feed composition, the feed temperature after a compressor, the set pressure). At an outlet, it is the value at the bed-end face. A closed end, and each other variable, gives the face value. For face variables (velocity, flow rates), this is the boundary face itself. Between a bed end and the centre of the end cell, `z=` interpolates between the two.
 - **Positions.** The solver stores cell variables at the cell centres. It stores velocity, volumetric and molar flow rate and the approach to fluidisation at the cell faces. Each end of the column also has a ghost cell that only holds the boundary condition. For a cell variable, `profile(...).z` is `sim.positions` (cell centres, no ghost cells). For a face variable, it is `sim.face_positions` (from 0 to the column length, and `profile(...).faces` is `True`). Void regions are also cells. Thus positions start at the bottom of the bottom void.
-- **Variable names.** `skarstrom.bulk_variables()` (pressure, temperature, velocity, ...) and `skarstrom.component_variables()` (mole_fraction, adsorbed_concentration, ...) list the names that `series` and `profile` accept. `stream_series` accepts `temperature`, `molar_flow_rate`, `compressor_power` and `pressure` (the bed-end face pressure, or the set value of a pressure boundary), or `mole_fraction` and `molar_flow` with a component.
+- **Variable names.** `skarstrom.bulk_variables()` (pressure, temperature, velocity, ...) and `skarstrom.component_variables()` (mole_fraction, adsorbed_concentration, ...) list the names that `series` and `profile` accept. `stream_series` accepts `temperature`, `molar_flow_rate`, `compressor_power`, `pressure` (the bed-end face pressure, or the set value of a pressure boundary) and `heater_duty` (the heater of a buffer-tank inlet in W, 0 without one, *New in 0.29.*), or `mole_fraction` and `molar_flow` with a component.
 - **Mixed layers.** In a layer of more than one solid, `adsorbed_concentration` (and the other `skarstrom.per_adsorbent_variables()`) is the mass-weighted sum over the solids, per kg of solid. `adsorbent="13X"` (a name, a deck ID or `sim.adsorbents[...]`) gives the loading of one solid per kg of that solid, and 0 where the solid is absent. `sim.series_adsorbents()` lists the names. When the bed has a mixed layer, the log and `save_logs` also hold these series, as `"<component> Adsorbed Concentration (<adsorbent>)"`.
 - **Reactions.** *New in 0.9.* `sim.series("reaction_rate", reaction="SMR")` and `sim.profile("reaction_rate", reaction="SMR", step=0)` give the rate of one reaction on its solid, eta r in mol/(kg of that solid s), and 0 where the solid is absent. `reaction=` takes the name or the ID of the reaction. Add `adsorbent=` when the reaction is on more than one solid. `sim.series_reactions()` lists the reactions, and `skarstrom.reaction_variables()` lists the names. The rate has no boundary value: `"top"` and `"bottom"` are the last and first packed cell. The totals of the reactions are `reaction_heat` (bulk, W/m³) and `reaction_source` (per component, mol/(m³ s)). `save_logs` and the `--csv` logs of the CLI write one CSV for each reaction and solid, `"<reaction> Rate (<solid>)"`. A reaction with an adsorbed species also logs `"<C> Reaction Loading Source (<solid>)"`. `sim.coverage(adsorbent, component, location="top", z=None, cycle=-1)` gives the coverage theta = q / q_ref of the adsorbed species of the solid (`time`, `values`, `reference_capacity`). *New in 0.19.*
 - **Wall liquid film.** *New in 0.19.* With a component condensing on the wall (`sim.condensation.wall_film.enabled["Water"] = True`, see [Condensation on the wall](mass-balance.md#condensation-on-the-wall)), the bulk series `wall_liquid_film` is the film on the inner wall in mol per m² of wall. A deck without the film does not log it.
@@ -757,7 +764,7 @@ skarstrom examples copy NAME [DEST]         # copy it to edit
 
 `skarstrom run` prints the run status, the CSS result and the KPIs at the last cycle. The deck can be a file or the name of a bundled example (with or without `.json`). These options apply:
 
-- `--set` takes the same paths and values as Python, with units. You can use it more than one time, for example `--set "step[Feed].time=2 min" --set "endpoint[3].pressure=1.5 bar"`. An unknown path stops the command with the message "unknown parameter".
+- `--set` takes the same paths and values as Python, with units. You can use it more than one time, for example `--set "step[Feed].time=2 min" --set "line[Feed].temperature=25 degC"`. An unknown path stops the command with the message "unknown parameter".
 - `--cycles N` sets the cycle limit of the run.
 - `--csv DIR` writes `kpis.csv` (each cycle), `css.csv`, `run.json` and the CSV logs of the solver.
 - `--json` prints the summary as JSON: `deck`, `status`, `message`, `css_reached`, `css_cycle` (0-based, -1 without CSS), `cycles_run`, `wall_time_s`, `stats`, `kpis` (each tracked component in each cycle, `null` for undefined values), `css`, `step_end_pressures`, `warnings` (the operating limits of the last cycle, then the run-health messages), `healthy` and `run_health`. With `--degradation`, it also has `degradation`. It is the easiest way to drive the engine from a different program.

@@ -1,8 +1,7 @@
 {
   "deck": "Illustrative_DAC_Breakthrough.json",
-  "load_save_is_file": true,
-  "fnv1a64": "a735b356746d9f19",
-  "bytes": 12831,
+  "fnv1a64": "f72f067019ead87b",
+  "bytes": 13081,
   "run_writes": [],
   "run_writes_numbers": []
 }

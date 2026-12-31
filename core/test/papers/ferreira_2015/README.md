@@ -149,8 +149,8 @@ One bed is simulated. The half cycle is t_E + t_B + t_PR + t_AD (Table 4.3).
 | 0.3 W/(m K) | `layer[1].heat_dispersion_coefficient` | Table 4.2 | |
 | q_max, b∞, ΔH | `adsorbent[1].isotherm[C].*` | Table 3.3 = Table 4.1 | values in `ferreira_2015.cpp`. N₂ has two sites. b is in 10⁻³ bar⁻¹ for all (the heading of Table 4.1 has a misprint for the second N₂ site) |
 | **28.5**, 14.0, 15.0 kJ/mol | `adsorbent[1].heat_of_adsorption[C]` | Table 4.1 | N₂, O₂, Ar. **N₂ is derived**: the mean of 31.1 and 17.6 kJ/mol, weighted with the loadings at 1 bar and 25 °C |
-| 3.6×10⁻⁹ m, 0.605 | `adsorbent[1].kinetics[C].pore_radius`, `macropore_void_fraction` | Table 4.2 | VPSA: macropore LDF, Eq. 4.5 and 4.6 |
-| **3** | `adsorbent[1].kinetics[C].tortuosity` | not printed | **assumption** (the usual value) |
+| 3.6×10⁻⁹ m, 0.605 | in `adsorbent[1].kinetics[C].k` | Table 4.2 | VPSA: macropore LDF, Eq. 4.5 and 4.6 |
+| **3** (tortuosity) | in `adsorbent[1].kinetics[C].k` | not printed | **assumption** (the usual value) |
 | 0.13, 0.24, 0.23 s⁻¹ | `adsorbent[1].kinetics[C].k` | Table 3.6 | N₂, O₂, Ar. Breakthrough only: the author fitted them to these experiments |
 | **Li–Finlayson** | `layer[1]` internal heat transfer | – | **deviation**: the thesis has its own Nusselt correlation (Eq. 4.12). No effect (attribution table) |
 | **10 W/(m² K)** | `layer[1].external_htc` | not printed | **assumption**: no effect (attribution table) |
@@ -171,7 +171,7 @@ One bed is simulated. The half cycle is t_E + t_B + t_PR + t_AD (Table 4.3).
 | Item | Thesis (Chapter IV) | Deck | Same? |
 |---|---|---|---|
 | Isotherm | extended dual-site Langmuir | the same | yes |
-| Rate | LDF with the macropore diffusivity, no capacity factor (Eq. 4.5) | `macropore_knudsen`, `capacity_factor_mode` none | yes, but for the tortuosity |
+| Rate | LDF with the macropore diffusivity, no capacity factor (Eq. 4.5) | lumped `k` = Eq. 4.5 as an expression of T and P | yes, but for the tortuosity |
 | Gas, pressure drop | ideal, Ergun | the same | yes |
 | Dispersion | Edwards–Richardson (Eq. 4.2) | the same | yes |
 | **Energy** | gas and solid at different temperatures | one temperature (LTE) | **no** |
@@ -186,7 +186,10 @@ isotherm.
 
 The macropore LDF of Eq. 4.5 has no capacity factor (the slope of the isotherm). It is
 much faster than the fitted breakthrough constants. The thesis uses the two in different
-chapters and does not discuss the difference. The deck follows the thesis.
+chapters and does not discuss the difference. The deck follows the thesis. The macropore
+term of the engine always has a capacity factor, so the deck writes Eq. 4.5 as the
+lumped coefficient `k(T, P)` of each cell, with the binary D_m at 1 bar and 25 °C
+(2.07×10⁻⁵ m²/s; Ar 1.97×10⁻⁵) scaled by T^1.75/P.
 
 ## Attribution runs
 

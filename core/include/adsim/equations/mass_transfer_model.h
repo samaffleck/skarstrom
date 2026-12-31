@@ -97,15 +97,24 @@ namespace adsim {
 
 	// How the generic coefficient model scales its gas-side resistances (film,
 	// macropore) by the capacity factor K, the ratio of the solid's to the
-	// gas's capacity for the component. Stored as its integer value.
+	// gas's capacity for the component. The index of CapacityFactorModeList. A
+	// version 1 archive stores the value + 1. Its former modes none (0, K = 1)
+	// and fixed (3, K = a number) load as SLOPE (capacity_replaced_).
 	enum class CapacityFactorMode {
-		NONE = 0,    // K = 1
-		SLOPE = 1,   // K = max(rho_p dq*/dc, 1) at max(c, c_floor); the secant where the slope is <= 0
-		SECANT = 2,  // K = max(rho_p q*/c, 1) at max(c, c_floor); 1 where rho_p q* <= 0
-		FIXED = 3    // K = capacity_factor (not floored)
+		SLOPE = 0,   // K = eps_p + rho_p dq*/dc at max(c, c_floor); the secant where the slope is <= 0
+		SECANT = 1   // K = eps_p + rho_p q*/c at max(c, c_floor); eps_p where rho_p q* <= 0
 	};
 
-	static const char* CapacityFactorModeList[] = {"none", "slope", "secant", "fixed"};
+	// The capacity factor of the slope and secant modes [-]: the capacity of the
+	// particle for the component per mole per m3 of gas, that of the gas in the
+	// macropores (eps_p) plus that of the solid, `solid_to_gas` = rho_p dq*/dc or
+	// rho_p q*/c. From the particle balance at local equilibrium,
+	//   (eps_p + rho_p dq*/dc) dc/dt = div(D_e grad c),
+	// so K never falls below eps_p, the hold-up of a pore that adsorbs nothing. A
+	// negative or non-finite solid_to_gas counts as 0.
+	double CapacityFactorWithHoldUp(double macropore_void_fraction, double solid_to_gas);
+
+	static const char* CapacityFactorModeList[] = {"slope", "secant"};
 
 	// How the molecular part of the macropore term's pore diffusivity sees the
 	// other components' fluxes. The engine keeps one scalar D_i per component;
@@ -221,13 +230,14 @@ namespace adsim {
 	// doi:10.1021/acs.iecr.4c01392) for direct-air-capture breakthrough curves.
 	//
 	// Every older coefficient kind is a preset of this model (PresetType): a
-	// switch set, a mode and its parameter values. The single-term presets
-	// are evaluated in the operation order of the classes they replace
+	// switch set, a mode and its parameter values. Two single-term forms are
+	// evaluated in the operation order of the classes they replace
 	// (mass_transfer_legacy.h), so each gives the same double as before:
-	//   lumped only:                         k = k_L (constant: k)
-	//   macropore + molecular (+ knudsen), mode none: k = c D_eff / l^2 (Glueckauf c = 60 on d_p, 3 on l)
-	//   macropore, mode secant:              that times min(c / (rho_p q*), 1)
-	//   anything else:                       the series sum above.
+	//   lumped only:              k = k_L (constant: k)
+	//   macropore, mode secant:   k = c D_eff / (l^2 K) (Glueckauf c = 60 on d_p, 3 on l)
+	//   anything else:            the series sum above.
+	// The former kinds macropore, macropore_knudsen and haynes had no capacity
+	// factor (K = 1); their presets take the slope.
 	// Every parameter is stored whatever its switch, so switching a term off
 	// and on again restores its values.
 	//
@@ -284,7 +294,6 @@ namespace adsim {
 		// Returns false (err set) when refused.
 		bool SetResistance(const std::string& tag, bool on, std::string& err);
 		CapacityFactorMode CapacityMode() const;
-		// Sets the mode; fixed with capacity_factor <= 0 sets it to 1.
 		void SetCapacityMode(CapacityFactorMode mode);
 		// The macropore term's pore diffusion in effect (Resistances()).
 		bool MolecularDiffusion() const { return Resistances().molecular; }
@@ -300,8 +309,8 @@ namespace adsim {
 		void SetClosure(PoreFluxClosure closure) { pore_flux_closure_ = static_cast<int>(closure); }
 		// K matters only with a gas-side term (film or macropore) on.
 		bool UsesCapacityFactor() const { const auto r = Resistances(); return r.film || r.macropore; }
-		// The parameters of the current mode: concentration_floor (slope,
-		// secant), capacity_factor (fixed), none (none); empty without a
+		// The parameters of K: concentration_floor (macropore_void_fraction too
+		// while the macropore term, which lists it, is off); empty without a
 		// gas-side term.
 		std::vector<std::string> CapacityParameters() const;
 		// The parameters of one resistance, in display order (empty for an
@@ -309,8 +318,7 @@ namespace adsim {
 		static const std::vector<std::string>& ResistanceParameters(const std::string& tag);
 		// Sets the switches and mode a version-1 model meant: a term is on when
 		// its parameter is not zero (film_resistance_factor, tortuosity,
-		// crystal_radius and micropore_diffusivity), K from the isotherm slope
-		// unless capacity_factor > 0. A switched-off term's zero sentinels then
+		// crystal_radius and micropore_diffusivity), K from the isotherm slope. A switched-off term's zero sentinels then
 		// become that term's defaults, which cannot change results: the term
 		// is off. Used when a version-1 archive is loaded.
 		void AdoptVersion1Switches();
@@ -338,8 +346,7 @@ namespace adsim {
 		ExpressionParam crystal_radius_{1e-6};              // r_c [m]
 		ExpressionParam micropore_diffusivity_{1e-13};      // D_c0 [m2/s]
 		ExpressionParam micropore_activation_energy_{0.0};  // E_a,c [J/mol]
-		ExpressionParam capacity_factor_{0.0};              // K [-] in the fixed mode
-		ExpressionParam concentration_floor_{1e-3};         // c_floor [mol/m3] of the slope and secant modes
+		ExpressionParam concentration_floor_{1e-3};         // c_floor [mol/m3] of K
 		ExpressionParam k_{0.5};                            // lumped k [1/s] (LDF2: kg/(mol s))
 		ExpressionParam activation_energy_{0.0};            // lumped E_a [J/mol]; 0: k_L = k
 		ExpressionParam pore_radius_{1e-9};                 // Knudsen pore radius [m]
@@ -351,10 +358,16 @@ namespace adsim {
 		ExpressionParam stagnant_fraction_floor_{0.01};
 
 		MassTransferResistances resistances_;               // the stored switches
-		int capacity_mode_ = static_cast<int>(CapacityFactorMode::NONE);  // CapacityFactorMode
+		int capacity_mode_ = static_cast<int>(CapacityFactorMode::SLOPE);  // CapacityFactorMode
 		int pore_flux_closure_ = static_cast<int>(PoreFluxClosure::DILUTE);  // PoreFluxClosure
+		// Transient: this model came from a file or class of an earlier version
+		// with K = 1 or a fixed K on a gas-side term, which is now the slope: its
+		// results change. The deck load reports and clears it.
+		bool capacity_replaced_ = false;
 
 	private:
+		// The void fraction's default where the stored value is not in (0, 1].
+		void DefaultVoidFractionIfOutOfRange();
 		// q* of this component at the state's current mole fractions into out;
 		// the state's q* (every component) is left as it was.
 		void EvaluateLoading(Equations& state, AdsorbentID ads_id, const Fluid& fluid, const std::string& component,
@@ -362,8 +375,6 @@ namespace adsim {
 		// The evaluation forms (see the class comment).
 		void UpdateLumped(Equations& state, AdsorbentID ads_id, const std::string& component, MixedAdsorbentLayer& layer,
 		                  const UserVariableRegistry* registry);
-		void UpdateMacropore(Equations& state, AdsorbentID ads_id, const Fluid& fluid, const std::string& component,
-		                     MixedAdsorbentLayer& layer, bool knudsen);
 		void UpdateMacroporeSecant(Equations& state, AdsorbentID ads_id, const Fluid& fluid, const std::string& component,
 		                           MixedAdsorbentLayer& layer, const UserVariableRegistry* registry);
 		void UpdateSeries(Equations& state, AdsorbentID ads_id, const Fluid& fluid, const std::string& component,
@@ -380,6 +391,8 @@ namespace adsim {
 
 		template <class Archive, class Self>
 		static void Fields(Archive& ar, Self& s, std::uint32_t const version) {
+			// The value of the former mode fixed: kept in the frozen layout as 0.
+			ExpressionParam fixed_capacity{0.0};
 			ar(
 				cereal::virtual_base_class<IMassTransferCoefficientModel>(&s),
 				cereal::make_nvp("Film_Resistance_Factor", s.film_resistance_factor_),
@@ -389,21 +402,35 @@ namespace adsim {
 				cereal::make_nvp("Crystal_Radius", s.crystal_radius_),
 				cereal::make_nvp("Micropore_Diffusivity", s.micropore_diffusivity_),
 				cereal::make_nvp("Micropore_Activation_Energy", s.micropore_activation_energy_),
-				cereal::make_nvp("Capacity_Factor", s.capacity_factor_),
+				cereal::make_nvp("Capacity_Factor", fixed_capacity),
 				cereal::make_nvp("Concentration_Floor", s.concentration_floor_)
 			);
 			// v2: explicit switches and mode, the lumped and Knudsen parameters.
-			if (version >= 2)
-				ar(cereal::make_nvp("Resistances", s.resistances_),
-				   cereal::make_nvp("Capacity_Factor_Mode", s.capacity_mode_),
-				   cereal::make_nvp("Mass_Transfer_Coefficient", s.k_),
+			if (version >= 2) {
+				ar(cereal::make_nvp("Resistances", s.resistances_));
+				// The archive numbers the modes from 1. Its 0 was the mode none
+				// (K = 1) and 3 the mode fixed; both are now the slope. Without a
+				// gas-side term 0 is the unused default.
+				const bool unused = !s.UsesCapacityFactor() && s.CapacityMode() == CapacityFactorMode::SLOPE;
+				int mode = unused ? 0 : s.capacity_mode_ + 1;
+				ar(cereal::make_nvp("Capacity_Factor_Mode", mode));
+				if constexpr (Archive::is_loading::value) {
+					const bool known = mode == 1 || mode == 2;
+					s.capacity_mode_ = known ? mode - 1 : static_cast<int>(CapacityFactorMode::SLOPE);
+					s.capacity_replaced_ = !known && s.UsesCapacityFactor();
+				}
+				ar(cereal::make_nvp("Mass_Transfer_Coefficient", s.k_),
 				   cereal::make_nvp("Activation_Energy", s.activation_energy_),
 				   cereal::make_nvp("Pore_Radius", s.pore_radius_));
+			}
 			// v3: the surface-diffusion parameters (older archives keep the
 			// defaults; their surface switch is off).
 			if (version >= 3)
 				ar(cereal::make_nvp("Surface_Diffusivity", s.surface_diffusivity_),
 				   cereal::make_nvp("Surface_Activation_Energy", s.surface_activation_energy_));
+			// Version 1 fixed K with a value above 0.
+			if constexpr (Archive::is_loading::value)
+				if (version < 2) s.capacity_replaced_ = fixed_capacity.HasExpression() || fixed_capacity.Get() > 0.0;
 			// The pore-flux closure and its floor are written only when they
 			// are not the defaults (dilute; the number 0.01), and read only
 			// when present, so a deck that does not use them saves and loads
@@ -438,14 +465,19 @@ namespace adsim {
 		void load(Archive& ar, std::uint32_t const version) {
 			Fields(ar, *this, version);
 			// v1: the switches and mode follow from the zero sentinels.
-			if (version < 2) AdoptVersion1Switches();
+			if (version < 2) {
+				AdoptVersion1Switches();
+				capacity_replaced_ = capacity_replaced_ && UsesCapacityFactor();
+			}
 		}
 	};
 
 	// The generic coefficient model equivalent to `model`: the model itself
 	// when it already is one (or null), else a MassTransferCoefficientSeriesResistance
-	// with the switches, mode and values of the old class's preset, which
-	// gives the same coefficient bit for bit (mass_transfer_legacy.h).
+	// with the switches, mode and values of the old class's preset
+	// (mass_transfer_legacy.h). It gives the same coefficient bit for bit,
+	// except where the old class had K = 1 or a fixed K: those take the slope
+	// (capacity_replaced_).
 	std::unique_ptr<IMassTransferCoefficientModel> ToResistances(std::unique_ptr<IMassTransferCoefficientModel> model);
 
 	class IMassTransferModel {
@@ -626,13 +658,11 @@ namespace adsim {
 	// parameter out of range (tortuosity <= 0, macropore void fraction outside
 	// (0, 1], pore radius, crystal radius or micropore diffusivity <= 0,
 	// lumped k < 0, film_resistance_factor < 0, surface_diffusivity < 0,
-	// stagnant_fraction_floor <= 0 under the stagnant closure); the fixed
-	// capacity-factor mode with capacity_factor <= 0. A lumped k = 0 is
+	// stagnant_fraction_floor <= 0 under the stagnant closure). A lumped k = 0 is
 	// allowed (no uptake), and so is D_s = 0 (no surface flux).
 	// Warnings: film on with film_resistance_factor = 0; a second-order LDF
 	// with a physical resistance on (its coefficient is in 1/s, while the
-	// LDF2 rate constant is in kg/(mol s)); surface diffusion on with the
-	// capacity-factor mode none (the surface term needs K); the stagnant
+	// LDF2 rate constant is in kg/(mol s)); the stagnant
 	// pore-flux closure without Knudsen diffusion (D_m / floor for a pure
 	// component).
 	void CheckMassTransferModel(const IMassTransferModel& model, const std::string& where,

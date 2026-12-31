@@ -820,16 +820,16 @@ class Simulation:
     def save(self, path: PathLike) -> None:
         """Write the deck (with any parameter changes) as a deck file.
 
-        The file is deck file format version 4, keyed on the parameter
+        The file is deck file format version 6, keyed on the parameter
         registry (docs/deck-file-format.md). The deck is not modified, two
         saves give the same bytes, and a save after a run writes the same
         bytes as a save before it (the run's results are not saved). An engine
-        before 0.29 cannot read the file.
+        before 0.30 cannot read the file.
         """
         self._sim.save(os.fspath(path))
 
     def to_json(self) -> str:
-        """The deck as deck file format version 4 text: the bytes ``save`` writes."""
+        """The deck as deck file format version 6 text: the bytes ``save`` writes."""
         return self._sim.to_json()
 
     def copy(self) -> "Simulation":

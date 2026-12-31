@@ -418,11 +418,10 @@ TEST(HumidCalf20, BundledDecksWriteNoWaterFactors) {
     std::stringstream ss;
     ss << in.rdbuf();
     const std::string original = ss.str();
-    if (original.find("DualSiteLangmuirIsotherm") == std::string::npos) continue;
     UserData data;
     LoadDeckFlexible(data, original);
-    std::string saved;
-    saved = adsim::test::V1DeckText(data, "simulation");
+    const std::string saved = adsim::test::V1DeckText(data, "simulation");
+    if (saved.find("DualSiteLangmuirIsotherm") == std::string::npos) continue;
     EXPECT_EQ(saved.find("IP_lambda1"), std::string::npos) << e.path().filename();
     ++checked;
   }

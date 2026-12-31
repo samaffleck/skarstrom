@@ -16,14 +16,20 @@
 // and N2 under IAST, and (in one of the two runs) an inert Water at mole
 // fraction 0 everywhere.
 //
-// Measured at the shipped 80 cells: both decks reach CSS at cycle 274. With
-// the 1e-30 mol rule the deck with Water stopped at cycle 313, and its balance
-// error differed from the dry deck's on 156 cycles (from cycle 19; 1.0 or up
-// to 1e5 where the dry deck had 0.08 down to 1e-3). At 30 cells the absent
-// component's flows stay below 1e-30 mol and the old rule passes too, so the
-// test keeps the shipped grid.
+// Measured at the shipped 80 cells, with K = 1 in the rate: both decks reached
+// CSS at cycle 274. With the 1e-30 mol rule the deck with Water stopped at
+// cycle 313, and its balance error differed from the dry deck's on 156 cycles
+// (from cycle 19; 1.0 or up to 1e5 where the dry deck had 0.08 down to 1e-3).
 //
-// Slow tier (ADSIM_SLOW_TESTS): two runs of 275 cycles, side by side (about
+// With the capacity factor in the rate (the deck since 0.30) both decks reach
+// CSS at cycle 197. Water's inflow is then noise of the solver, up to 4.0e-11
+// of the moles fed in the cycle (6.5e-12 with the slope form), so a limit of
+// 1e-12 tested Water on 16 of the 197 cycles. The limit is 1e-9.
+//
+// At 30 cells and K = 1 the absent component's flows stay below 1e-30 mol and
+// the 1e-30 mol rule passes too, so the test keeps the shipped grid.
+//
+// Slow tier (ADSIM_SLOW_TESTS): two runs of 200 cycles, side by side (about
 // 10 min on two cores).
 
 #include <algorithm>

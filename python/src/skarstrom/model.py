@@ -941,6 +941,9 @@ class BufferTank(_Node):
     """Share of the source endpoint's moles (from its step's last run) the inlet draws [%]."""
     max_pressure = Real()
     """Set-flow inlets: largest bed-end pressure the tank's inflow fills the bed to; 0: no cap [Pa]."""
+    heater = Boolean()
+    """Heater (or cooler) that brings the tank's gas to the inlet's own ``temperature``. Off by
+    default: the gas then keeps the tank's temperature. *New in 0.29.*"""
 
     def _refetch(self) -> Optional[_Node]:
         return _endpoint(self._sim, self._source_of).buffer_tank
@@ -1357,7 +1360,7 @@ class Endpoint(_Node):
         return node
 
     def set_buffer_tank(self, source: Optional["Endpoint"], percentage: Any = 100,
-                        max_pressure: Any = None) -> "Endpoint":
+                        max_pressure: Any = None, heater: Optional[bool] = None) -> "Endpoint":
         """Feed this inlet from a buffer tank holding what ``source`` (another
         endpoint, usually a product outlet) produced in its step's last run.
 
@@ -1370,12 +1373,20 @@ class Endpoint(_Node):
         ``max_pressure`` (set-flow inlets only) caps the bed-end pressure the
         tank's inflow fills the bed to: at the cap the inflow drops to what
         the bed takes, and the rest stays in the tank. ``None`` or 0: no cap.
+
+        ``heater=True`` heats or cools the tank's gas to the inlet's own
+        ``temperature`` (or its ramp). Its duty is the ``heater_duty`` of
+        ``sim.stream_series`` [W] and is part of the ``thermal_energy`` (heating) and
+        ``cooling_duty`` (cooling) KPIs. ``None`` keeps the switch as it is (off for a
+        new tank). *New in 0.29.*
         """
         self._sim._build("set_buffer_tank", self._id, 0 if source is None else int(getattr(source, "id", source)))
         if source is not None:
             self._sim.set(f"endpoint[{self._id}].buffer_tank.percentage", percentage)
             if max_pressure is not None:
                 self._sim.set(f"endpoint[{self._id}].buffer_tank.max_pressure", max_pressure)
+            if heater is not None:
+                self._sim.set(f"endpoint[{self._id}].buffer_tank.heater", bool(heater))
         return self._sim._endpoint(self._id)
 
     def set_pump(self, pump: Any) -> "Endpoint":
@@ -1384,6 +1395,15 @@ class Endpoint(_Node):
 
         build._apply_pump(self._sim, self._id, pump)
         return self._sim._endpoint(self._id)
+
+    def _missing(self, name: str) -> str:
+        line = self.line
+        text = super()._missing(name)
+        if line is None or name not in ("temperature", "y", "pressure"):
+            return text
+        if name == "pressure" and "valve" not in self._tree_or_raise().groups:
+            return text
+        return f"{text}; the {line.kind} {line.name!r} gives it: sim.lines[{line.name!r}].{name}"
 
     def _map(self, name: str) -> ValueMap:
         paths = self._tree_or_raise().maps.get(name)
@@ -2251,8 +2271,9 @@ class Kinetics(_Node):
     activation_energy = Real()
     """Activation energy E_a of the lumped coefficient, k_L = k exp(-E_a / R T); 0 keeps k [J/mol]."""
     capacity_factor_mode = Choice()
-    """How the capacity factor K of the film and macropore terms is taken: "none" (K = 1), "slope"
-    (max(rho_p dq*/dc, 1)), "secant" (max(rho_p q*/c, 1)) or "fixed" (``capacity_factor``)."""
+    """How the capacity factor K of the film and macropore terms is taken: "slope" (eps_p +
+    rho_p dq*/dc, the default) or "secant" (eps_p + rho_p q*/c). *Changed in 0.30:* "none" (K = 1) and
+    "fixed" (``capacity_factor``) were removed."""
     tortuosity = Real()
     """Particle tortuosity of the macropore term [-]."""
     macropore_void_fraction = Real()
@@ -2286,8 +2307,6 @@ class Kinetics(_Node):
     """Micropore diffusivity pre-exponential D_c0 of the micropore term [m2/s]."""
     micropore_activation_energy = Real()
     """Activation energy E_a of the micropore diffusivity D_c = D_c0 exp(-E_a / R T) [J/mol]."""
-    capacity_factor = Real()
-    """Capacity factor K of the "fixed" capacity-factor mode [-]."""
     split = Real()
     """Fast-site fraction phi of the equilibrium loading in the ``dual_rate_ldf`` model [-]; 1 is the plain LDF."""
     slow_k = Real()
@@ -2324,8 +2343,6 @@ class Kinetics(_Node):
     """Slow-site value of ``micropore_diffusivity`` in the ``dual_rate_ldf`` model: micropore diffusivity D_c0 [m2/s]."""
     slow_micropore_activation_energy = Real()
     """Slow-site value of ``micropore_activation_energy`` in the ``dual_rate_ldf`` model: micropore activation energy E_a [J/mol]."""
-    slow_capacity_factor = Real()
-    """Slow-site value of ``capacity_factor`` in the ``dual_rate_ldf`` model: fixed capacity factor K [-]."""
 
 
 class Reaction(Group):
@@ -2687,8 +2704,8 @@ class Adsorbent(_Node):
         ``resistances`` switches on exactly the terms named (``"film"``, ``"macropore"``,
         ``"molecular"``, ``"knudsen"``, ``"surface"``, ``"micropore"``, ``"lumped"``) and the others off; the
         macropore term keeps molecular diffusion on (for Knudsen diffusion alone, switch
-        ``"molecular"`` off after with ``set_rate_resistance``); ``capacity_factor_mode`` is ``"none"``,
-        ``"slope"``, ``"secant"`` or ``"fixed"``. Both apply to the two sites of a dual-rate model. Then
+        ``"molecular"`` off after with ``set_rate_resistance``); ``capacity_factor_mode`` is ``"slope"``
+        (the default, *new in 0.30*) or ``"secant"``. Both apply to the two sites of a dual-rate model. Then
         ``values`` set the parameters of the enabled terms (a parameter of a switched-off term raises
         AttributeError); ``pore_flux_closure`` (``"dilute"`` or ``"stagnant"``, *new in 0.25*) is set
         before the others, so ``stagnant_fraction_floor`` can follow in the same call."""

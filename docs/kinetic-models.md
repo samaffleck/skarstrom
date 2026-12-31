@@ -165,10 +165,9 @@ $$
 k_\text{macro} = \frac{c}{R^2}\left(\frac{\varepsilon_p\thinspace D}{\tau\thinspace K} + D_{s,i}\right),
 $$
 
-with $c/R^2 = 15/r_p^2$ (sphere), $8/r_f^2$ (cylinder) or $3/\ell^2$ (slab). $K = \rho_p\thinspace\partial q_i^*/\partial c_i$ is the capacity factor of the [capacity-factor mode](#capacity-factor-modes). $\rho_p$ is the particle density (`solid_density`, pores included), so the term has no $(1-\varepsilon_p)$ factor. $D_{s,i}$ is one **effective** surface diffusivity: a surface tortuosity, if any, is in its value. It has the leaves `surface_diffusivity` ($D_{s0}$) and `surface_activation_energy` ($E_s$). With $E_s = 0$ it is constant. A concentration dependence of $D_s$ (for example the Darken factor) is not in the engine.
+with $c/R^2 = 15/r_p^2$ (sphere), $8/r_f^2$ (cylinder) or $3/\ell^2$ (slab). $K$ is the capacity factor of the [capacity-factor mode](#capacity-factor-modes). $\rho_p$ is the particle density (`solid_density`, pores included), so the term has no $(1-\varepsilon_p)$ factor. $D_{s,i}$ is one **effective** surface diffusivity: a surface tortuosity, if any, is in its value. It has the leaves `surface_diffusivity` ($D_{s0}$) and `surface_activation_energy` ($E_s$). With $E_s = 0$ it is constant. A concentration dependence of $D_s$ (for example the Darken factor) is not in the engine.
 
 - With $D_{s0} = 0$ the coefficient is the same double as with `surface` off, in every form of the model.
-- The surface term needs $K$. With the capacity-factor mode `none` ($K = 1$), the surface flux is not weighted by the capacity of the solid, and the engine logs a deck warning at the start of the run. Use `slope`, `secant` or `fixed`.
 - A negative `surface_diffusivity` is a deck error.
 
 !!! note "New in 0.24"
@@ -288,8 +287,8 @@ The parameters are registry leaves with flat names, `adsorbent[A].kinetics[C].<n
 | `micropore_activation_energy` | micropore | $E_{a,c}$ | J mol⁻¹ | 0 |
 | `k` | lumped | $k$ (LDF2: kg mol⁻¹ s⁻¹) | s⁻¹ | 0.5 |
 | `activation_energy` | lumped | $E_a$ | J mol⁻¹ | 0 |
-| `concentration_floor` | modes slope, secant | $c_\text{floor}$ | mol m⁻³ | 10⁻³ |
-| `capacity_factor` | mode fixed | $K_\text{fix}$ | – | 0 (the selection of the fixed mode changes 0 to 1) |
+| `macropore_void_fraction` | film (listed here only while macropore is off) | $\varepsilon_p$ of $K$ | – | 0.35 |
+| `concentration_floor` | film, macropore | $c_\text{floor}$ | mol m⁻³ | 10⁻³ |
 
 These defaults are those of the generic model. A [preset](#presets) that you give to `set_rate_model` starts from its own values (see the presets table).
 
@@ -317,25 +316,38 @@ The books are cited without page numbers.
 
 ### Capacity-factor modes
 
-$K$ [-] is the ratio of the capacity of the solid to the capacity of the gas for the component. With $K$, the film and macropore resistances are those of a solid-phase driving force.
+$K$ [-] is the capacity of the particle for the component, divided by the concentration of the gas. With $K$, the film and macropore resistances are those of a solid-phase driving force.
+
+The two modes add the two parts of this capacity: the gas in the macropores ($\varepsilon_p$) and the adsorbed phase. The form comes from the balance of a particle at local equilibrium between the pore gas and the solid:
+
+$$
+\left(\varepsilon_p + \rho_p\thinspace\frac{\partial q_i^*}{\partial c_i}\right)\frac{\partial c_i}{\partial t} = \frac{1}{r^2}\frac{\partial}{\partial r}\left(r^2\thinspace\frac{\varepsilon_p D}{\tau}\thinspace\frac{\partial c_i}{\partial r}\right)
+$$
+
+Thus $K$ cannot be smaller than $\varepsilon_p$, the value of a component that does not adsorb.
+
+!!! note "Changed in 0.30"
+    Earlier versions used $K = \max(\rho_p\thinspace\partial q_i^*/\partial c_i, 1)$ (slope) and $K = \max(\rho_p\thinspace q_i^*/c_i, 1)$ (secant). The limit of 1 had no physical basis. The two forms differ by $\varepsilon_p$ where the adsorbed phase dominates, so a strongly adsorbed component hardly changes.
 
 - $q_i^*$ is in mol kg⁻¹. $c_i = y_i P/(RT)$ is in mol per m³ of gas. $\rho_p$ is the particle density (`solid_density`).
 - With a [cubic equation of state](equation-of-state.md#real-gas-cubic-equation-of-state) *(new in 0.21)*, $c_i = y_i C$ with the real concentration $C$ of the cell, and the floor $c_\text{floor}$ applies to this $c_i$. On a liquid deck, $c_i = x_i C$ with $C$ from the liquid equation of state.
 - The isotherm inside $K$ reads its own [pressure basis](isotherms.md#partial-pressure-or-fugacity-the-isotherm-pressure-basis): $y_i P$ by default, $\phi_i y_i P$ on the fugacity basis.
-- The mode is the leaf `capacity_factor_mode` (`none`, `slope`, `secant`, `fixed`). The registry shows this leaf only while film or macropore is on.
+- The mode is the leaf `capacity_factor_mode` (`slope`, `secant`). The default is `slope`. The registry shows this leaf only while film or macropore is on.
 
 | Mode | $K$ | Notes |
 | --- | --- | --- |
-| `none` | $1$ | The gas-side terms as written. |
-| `slope` | $\max\!\left(\rho_p\thinspace\dfrac{\partial q_i^*}{\partial c_i},\thinspace 1\right)$ | The local value from the Glueckauf derivation (Farooq & Ruthven, 1991). The engine uses a forward difference of the isotherm in $c_i$ (relative step 10⁻⁶). Where the slope is not positive, the engine uses the secant. |
-| `secant` | $\max\!\left(\dfrac{\rho_p\thinspace q_i^*}{c_i},\thinspace 1\right)$ | The form of Haghpanah et al. (2013) and of the papers that use their model (for example Estupiñan Perez et al. 2019, SI Eq. S4). |
-| `fixed` | $K_\text{fix}$ | For example, a published Henry constant. The engine does not apply a floor to this value. |
+| `slope` | $\varepsilon_p + \rho_p\thinspace\dfrac{\partial q_i^*}{\partial c_i}$ | The local value from the Glueckauf derivation (Farooq & Ruthven, 1991). The engine uses a forward difference of the isotherm in $c_i$ (relative step 10⁻⁶). Where the slope is not positive, the engine uses the secant. |
+| `secant` | $\varepsilon_p + \dfrac{\rho_p\thinspace q_i^*}{c_i}$ | The form of Haghpanah et al. (2013) and of the papers that use their model (for example Estupiñan Perez et al. 2019, SI Eq. S4), with the pore gas added. The papers have $\rho_p\thinspace q_i^*/c_i$ alone. |
 
-The slope and secant modes evaluate the isotherm at $\max(c_i, c_\text{floor})$, with each other component at its actual value (under the IAST mixing rule, the IAST mixture loading).
+!!! warning "Removed in 0.30: the modes `none` and `fixed`"
+    The modes `none` ($K = 1$) and `fixed` ($K$ a number, `capacity_factor`) are gone, and `slope` is the default of new models and of the presets `macropore`, `macropore_knudsen` and `haynes`, which had `none`. $K = 1$ says that a particle holds only the gas of its own volume, which is not true for an adsorbent: the film and macropore terms are then too fast by the factor $K$. One number is correct for a linear isotherm only, and there `slope` gives it. A deck of an earlier version with one of these modes loads with `slope`: its results change, and each run logs a warning. For a published rate without a capacity factor, write the lumped coefficient `k` as an [expression](global-variables.md) of $T$ and $P$ (see the deck `Ferreira2015_O2_VPSA_run31`).
+
+The two modes evaluate the isotherm at $\max(c_i, c_\text{floor})$, with each other component at its actual value (under the IAST mixing rule, the IAST mixture loading).
 
 - As $c_i \to 0$, $c_i$ and $q_i^*$ both go to zero, and their ratio goes to the Henry limit. The ratio $c_i/q_i^*$ of the state itself would be a $0/0$ that changes with the error of the solver.
 - The floor (default 10⁻³ mol m⁻³, approximately 2.5 Pa of partial pressure at room temperature) keeps the value finite and smooth.
-- Because $K \ge 1$ in these modes, $K$ cannot make the coefficient larger than the value at $K = 1$.
+- $\varepsilon_p$ is `macropore_void_fraction`, also when the macropore term is off and only the film term uses $K$. The deck checks need a value in (0, 1]. Thus $K$ is always above 0.
+- Where $\rho_p\thinspace q_i^*$ is zero, negative or not finite, $K = \varepsilon_p$.
 - For a strongly adsorbed component (CO₂ on 13X at 0.15 bar, $\rho_p q^*/c \approx 500$), the coefficient is orders of magnitude below the value without the capacity factor.
 
 ### Display equation
@@ -345,13 +357,13 @@ The kinetics entry of the deck view has `equation` (fast site) and `slow_equatio
 The equation is always in the series form, also for a single term. The definitions of the terms that are on, and of the mode, follow it. Each definition is on its own line, aligned on the equals sign. With the film term on in a packed layer, the lines after $k_f$ are the Sherwood number of the [film correlation](transport-correlations.md#packed-bed-film-correlations) of the layer, and the Reynolds and Schmidt numbers that it uses. For example, the `haynes` preset on packed spheres with the default Wakao–Funazkri correlation gives
 
 $$
-\begin{aligned}\frac{1}{k_i} &= f_{film}\,\frac{r_p}{3\,k_f} + \frac{\tau\,r_p^{2}}{15\,\varepsilon_p\,D_{m,i}} \\ k_f &= \frac{Sh\,D_{m,i}}{d_p} \\ Sh &= 2 + 1.1\,Sc^{1/3}\,Re^{0.6} \\ Re &= \frac{\rho_g\,u\,d_p}{\mu} \\ Sc &= \frac{\mu}{\rho_g\,D_{m,i}}\end{aligned}
+\begin{aligned}\frac{1}{k_i} &= f_{film}\,\frac{K\,r_p}{3\,k_f} + \frac{K\,\tau\,r_p^{2}}{15\,\varepsilon_p\,D_{m,i}} \\ k_f &= \frac{Sh\,D_{m,i}}{d_p} \\ Sh &= 2 + 1.1\,Sc^{1/3}\,Re^{0.6} \\ Re &= \frac{\rho_g\,u\,d_p}{\mu} \\ Sc &= \frac{\mu}{\rho_g\,D_{m,i}} \\ K &= \varepsilon_p + \rho_p\,\frac{\partial q_i^{*}}{\partial c_i}\end{aligned}
 $$
 
 and `macropore_capacity` gives
 
 $$
-\begin{aligned}\frac{1}{k_i} &= \frac{K\,\tau\,r_p^{2}}{15\,\varepsilon_p\,D_{m,i}} \\ K &= \max\!\left(\frac{\rho_p\,q_i^{*}}{c_i},\,1\right)\end{aligned}
+\begin{aligned}\frac{1}{k_i} &= \frac{K\,\tau\,r_p^{2}}{15\,\varepsilon_p\,D_{m,i}} \\ K &= \varepsilon_p + \frac{\rho_p\,q_i^{*}}{c_i}\end{aligned}
 $$
 
 The geometry of the display equation:
@@ -371,10 +383,10 @@ A preset is a name for a set of switches, a mode and some fixed values. The form
 | --- | --- | --- | --- | --- | --- |
 | `constant` | lumped | – | $E_a = 0$ | `k` | $k = 0.5$ s⁻¹ |
 | `arrhenius` | lumped | – | ($E_a \ne 0$) | `k` ($k_0$; the former `pre_exp_factor`), `activation_energy` | $k = 120$ s⁻¹, $E_a = 10^4$ J mol⁻¹ |
-| `macropore` | macropore, molecular | none | | `tortuosity`, `macropore_void_fraction`, `molecular_diffusion_coefficient` | $\tau = 3$, $\varepsilon_p = 0.35$ |
-| `macropore_knudsen` | macropore, molecular, knudsen | none | | the macropore leaves and `pore_radius` | $\tau = 3$, $\varepsilon_p = 0.2$, $r_\text{pore} = 10^{-9}$ m |
+| `macropore` | macropore, molecular | slope | | `tortuosity`, `macropore_void_fraction`, `molecular_diffusion_coefficient`, `concentration_floor` | $\tau = 3$, $\varepsilon_p = 0.35$ |
+| `macropore_knudsen` | macropore, molecular, knudsen | slope | | the `macropore` leaves and `pore_radius` | $\tau = 3$, $\varepsilon_p = 0.2$, $r_\text{pore} = 10^{-9}$ m |
 | `macropore_capacity` | macropore, molecular | secant | | the macropore leaves and `concentration_floor` | $\tau = 3$, $\varepsilon_p = 0.35$, $c_\text{floor} = 10^{-3}$ mol m⁻³ |
-| `haynes` | film, macropore, molecular | none | $f_\text{film} = 1$, constant $D_m$ = 0 | `film_resistance_factor`, the macropore leaves | $\tau = 3$, $\varepsilon_p = 0.2$ |
+| `haynes` | film, macropore, molecular | slope | $f_\text{film} = 1$, constant $D_m$ = 0 | `film_resistance_factor`, the macropore leaves | $\tau = 3$, $\varepsilon_p = 0.2$ |
 | `custom` | any other set | any | | the leaves of each term that is on, and of the mode | |
 
 `set_rate_model(component, model, preset)` replaces the values of the component with the start values of the preset (`RateCoefficients` in `model_kinds.cpp`). Give other values as keyword arguments in the same call. `set_rate_model(component, model, "series_resistance")` gives the generic model with the lumped term only ($k = 0.5$ s⁻¹, $E_a = 0$), unless you also give `resistances=`.
@@ -385,7 +397,7 @@ The single-term presets reduce to the forms of the former kinds:
 - **arrhenius:** $k_i = k_0\thinspace e^{-E_a/RT}$.
 - **macropore:** $k_i = 60\thinspace D_\text{eff}/d_p^2$ with $D_\text{eff} = D\thinspace\varepsilon_p/\tau$ (cylinder: $8\thinspace D_\text{eff}/r_f^2$; slab: $3\thinspace D_\text{eff}/\ell^2$).
 - **macropore_knudsen:** the same, with $D = D_{B,i}$.
-- **macropore_capacity:** $k_i = \dfrac{c\thinspace\varepsilon_p D_{m,i}}{\tau\thinspace R^2}\thinspace\min\!\left(\dfrac{c_i}{\rho_p q_i^*},\thinspace 1\right)$, with $c\thinspace/R^2 = 15/r_p^2$ (sphere), $8/r_f^2$ (cylinder) or $3/\ell^2$ (slab). $c_i$ and $q_i^*$ are taken at $\max(c_i, c_\text{floor})$ as in the [secant mode](#capacity-factor-modes). The ratio is 1 where $\rho_p q_i^* \le 0$.
+- **macropore_capacity:** $k_i = \dfrac{c\thinspace\varepsilon_p D_{m,i}}{\tau\thinspace R^2}\left(\varepsilon_p + \dfrac{\rho_p q_i^*}{c_i}\right)^{-1}$, with $c\thinspace/R^2 = 15/r_p^2$ (sphere), $8/r_f^2$ (cylinder) or $3/\ell^2$ (slab). $c_i$ and $q_i^*$ are taken at $\max(c_i, c_\text{floor})$ as in the [secant mode](#capacity-factor-modes).
 - **haynes:** $k_i = \left(\dfrac{r_p}{3 k_f} + \dfrac{\tau\thinspace r_p^2}{15\thinspace\varepsilon_p D_{m,i}}\right)^{-1}$ (Haynes & Sarma, 1973).
 
 The engine evaluates each preset with the operations of the former class. Thus the coefficient is the same double.
@@ -430,7 +442,7 @@ kin = ads.kinetics["CO2"]
 print(kin.pore_flux_closure, kin.stagnant_fraction_floor)
 ```
 
-Surface diffusion in parallel with the pore diffusion (with a capacity-factor mode other than `none`):
+Surface diffusion in parallel with the pore diffusion:
 
 ```python
 ads.set_rate_model("CO2", "ldf", "series_resistance", resistances=["macropore", "surface"],
@@ -461,7 +473,7 @@ Direct-air-capture sorbents (amine-functionalised resins, aluminas and silicas) 
 - **Rate model.** Use [dual-rate LDF](#dual-rate-linear-driving-force) when the measured breakthrough or uptake curve has the tail. $\varphi$ is the fraction of the capacity that loads fast, and $k_{i,1} \gg k_{i,2}$. Stampi-Bombelli et al. (2024, [doi:10.1021/acs.iecr.4c01392](https://doi.org/10.1021/acs.iecr.4c01392)) fit breakthrough curves of amine-functionalised sorbents at DAC conditions with two rates. A single LDF is sufficient when the outlet gets to the feed in one front.
 - **Coefficient.** Switch on the physical [resistances](#resistances) (film, macropore, micropore, with $K$ from the isotherm slope) when the rate constants must follow from particle and transport properties, not from a fit. An example is to scale a laboratory column to a different particle size or temperature. Use the lumped term alone (the `constant` [preset](#presets)) when you have fitted values of $k_{i,1}$ and $k_{i,2}$. The slow site can use a different $D_{c,0}$ or $r_c$ from the fast site.
 
-See also Stampi-Bombelli and Mazzotti (2024) on DAC process modelling. The two models reduce to the first-order LDF with the [`haynes` preset](#presets), bit for bit, under these conditions: $\varphi = 1$, the capacity-factor mode `none`, the micropore and lumped terms off, $f_\text{film} = 1$ and `molecular_diffusion_coefficient` = 0. The bundled deck `Illustrative_DAC_Breakthrough` (400 ppm CO₂ in N₂ on the Lewatit VP OC 1065 library entry) uses the two together. Its rate parameters are illustrative, not fitted.
+See also Stampi-Bombelli and Mazzotti (2024) on DAC process modelling. The two models reduce to the first-order LDF with the [`haynes` preset](#presets), bit for bit, under these conditions: $\varphi = 1$, the same capacity-factor mode, the micropore and lumped terms off, $f_\text{film} = 1$ and `molecular_diffusion_coefficient` = 0. The bundled deck `Illustrative_DAC_Breakthrough` (400 ppm CO₂ in N₂ on the Lewatit VP OC 1065 library entry) uses the two together. Its rate parameters are illustrative, not fitted.
 
 ---
 

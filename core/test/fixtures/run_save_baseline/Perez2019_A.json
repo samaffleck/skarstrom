@@ -1,8 +1,7 @@
 {
   "deck": "Perez2019_A.json",
-  "load_save_is_file": true,
-  "fnv1a64": "c311c7f14551f96a",
-  "bytes": 14340,
+  "fnv1a64": "47f011c631790020",
+  "bytes": 14733,
   "run_writes": [],
   "run_writes_numbers": []
 }

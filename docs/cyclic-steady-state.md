@@ -103,8 +103,16 @@ The RMS is over the cells. The fields $f$ and their scales $s_f$ are:
 | Slow-site loading of a dual-rate LDF component | as the loading |
 | Gas mole fraction of each component | 1 |
 | Fluid, solid and wall temperature | RMS of the field |
-| Liquid film on the wall (only when a component condenses on the wall) | RMS of the field, at least 10⁻⁶ mol/m² |
-| Liquid hold-up on the solid (only when a component condenses on the solid) | RMS of the field, at least 10⁻⁶ mol/m³ |
+| Liquid film on the wall (only when a component condenses on the wall) | RMS of the field, at least 10⁻⁶ mol/m² (see below) |
+| Liquid hold-up on the solid (only when a component condenses on the solid) | RMS of the field, at least 10⁻⁶ mol/m³ (see below) |
+
+For the two liquid fields, only the change above the absolute tolerance $a$ of the solver counts ($a$ = 10⁻⁶ mol/m² for the film, 10⁻⁶ mol/m³ for the hold-up). *Changed in 0.29.* The term is (`CyclicSteadyState::CondensateChange`):
+
+$$
+\frac{\max\left(\operatorname{RMS}\left(x^{\,c} - x^{\,c-1}\right) - a,\thickspace 0\right)}{\max\left(\operatorname{RMS}(x^{\,c}),\thickspace a\right)}
+$$
+
+A bed or a wall that is dry at the end of the cycle holds only integrator noise, up to approximately $a$. Without the subtraction, the test asked this noise to repeat to $\varepsilon_{\text{state}}\,a$ (2×10⁻¹¹ at the default), and a deck could fail to reach CSS although its KPIs were constant. For a wet field with an RMS of 1, the subtraction is 10⁻⁶.
 
 The total loading is the scale of each loading. Thus the round-off of a trace component cannot control the test. The floor of 10⁻⁸ mol/kg is the absolute tolerance of the solver on the loadings. Thus the round-off loadings of an inert packing do not control the test either. The loadings hold almost all of the inventory of a component. Thus the state test measures the drift that the balance can hide. The state test does not include the pressure or the total gas concentration.
 
@@ -181,12 +189,12 @@ $G_i$ is the net amount of component $i$ that the reactions make in the bed over
 
 The test skips a component that the cycle does not feed and the reactions do not make. A component counts as not fed when its inflow plus its production over the cycle is below one of these limits:
 
-- 10⁻¹² times the moles of all components that the cycle feeds,
+- 10⁻⁹ times the moles of all components that the cycle feeds,
 - 10⁻³⁰ mol.
 
-The limit is relative because the round-off of a flow scales with the cycle. A lab column and a plant have different round-off. A fed component, even a trace at parts per million, is many orders of magnitude above the limit. The limit is important mainly with the IAST [mixing rule](isotherms.md#mixture-loadings-the-mixing-rule-and-iast). A component that is in the deck, but has mole fraction 0 everywhere, gets round-off loadings. Its flows are then round-off, but not exactly zero, and their relative error is of order 1. Without the limit, that error makes the test fail at random, and the run reaches CSS only by chance. The solver logs each skipped component one time in each run, at the Low level: *CSS: component Water: negligible throughput, mass balance not tested*. The limit does not change the Mass Balance (Total) test or the state test.
+The limit is relative because the numerical noise of a flow scales with the cycle. A lab column and a plant have different noise. A component that is fed at 1 part per million is a factor of 1000 above the limit. The limit is important mainly with the IAST [mixing rule](isotherms.md#mixture-loadings-the-mixing-rule-and-iast). A component that is in the deck, but has mole fraction 0 everywhere, gets very small loadings. Its flows are then numerical noise (up to 4 × 10⁻¹¹ of the feed in a test deck), not exactly zero, and their relative error is of order 1. Without the limit, that error makes the test fail at random, and the run reaches CSS only by chance. The solver logs each skipped component one time in each run, at the Low level: *CSS: component Water: negligible throughput, mass balance not tested*. The limit does not change the Mass Balance (Total) test or the state test.
 
-On a **liquid deck**, a component can have a trace reference mole fraction $x_{\text{ref},i}$ (its largest inlet or initial mole fraction, see the state test above). Such a component has a lower limit, if that value is smaller: $10^{-6}\,x_{\text{ref},i}$ times the moles of all components fed in the cycle. This is the round-off floor of the [run-health cycle balance](run-health.md), so the two checks agree. A 1 ng/L solute ($x \approx 4\times10^{-17}$) supplies much less than $10^{-12}$ of the feed, but the solver solves it to its own scale. Thus the test includes its balance, and the run reaches CSS only when that balance closes too. Gas decks, and liquid decks with trace scaling off (`settings.trace_tolerance_factor` 0 and no `fluid.component_abstol`), keep the limits of the list above.
+On a **liquid deck**, a component can have a trace reference mole fraction $x_{\text{ref},i}$ (its largest inlet or initial mole fraction, see the state test above). Such a component has a lower limit, if that value is smaller: $10^{-6}\,x_{\text{ref},i}$ times the moles of all components fed in the cycle. This is the round-off floor of the [run-health cycle balance](run-health.md), so the two checks agree. A 1 ng/L solute ($x \approx 4\times10^{-17}$) supplies much less than $10^{-9}$ of the feed, but the solver solves it to its own scale. Thus the test includes its balance, and the run reaches CSS only when that balance closes too. Gas decks, and liquid decks with trace scaling off (`settings.trace_tolerance_factor` 0 and no `fluid.component_abstol`), keep the limits of the list above.
 
 Both balance tests integrate the flux through the two bed faces (the face flux of the species balance). They use the trapezoid rule over each logged point: each accepted solver step and each fill-in point. The solver adds to the integral as it writes the log. Thus the integral does not depend on which rows the log keeps. The balance tests do not use the KPI integrals. The reported KPIs and their `mass_balance_error` use the quadratures that the solver integrates together with the solution, with the trapezoid rule as a fallback ([Performance Metrics](performance-metrics.md#how-the-kpis-are-integrated-and-the-mole-balance)). The quadratures start again from zero at each step of each cycle.
 
