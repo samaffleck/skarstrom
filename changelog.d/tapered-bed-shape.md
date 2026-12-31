@@ -14,4 +14,4 @@
 - Every save writes deck file format version 6 (schema
   `docs/schema/deck-v6.json`). It adds the bed shape kind `tapered`. Decks of
   versions 1 to 5 load as before. The example decks are version 6 files.
-  Skarstrom 0.28 and earlier cannot load a deck that this version saves.
+  Skarstrom 0.29 and earlier cannot load a deck that this version saves.

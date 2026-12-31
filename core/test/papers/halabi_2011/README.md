@@ -73,7 +73,7 @@ Registry paths use the deck's names (`adsorbent[K-HTC]`, `adsorbent[Rh catalyst]
 
 Ch. 8, Eq. 6: k = 15 ε_p D_p / (r_p² [ε_p + (1 − ε_p) ρ_p R T ∂q*/∂p_CO₂]).
 The engine's macropore term with the isotherm-slope capacity factor is
-k = 15 ε_p D / (τ r_p² K), with K = ρ_p ∂q*/∂c = ρ_p R T ∂q*/∂p. With D = (1 − ε_p) D_p
+k = 15 ε_p D / (τ r_p² K), with K = ε_p + ρ_p ∂q*/∂c = ε_p + ρ_p R T ∂q*/∂p. With D = (1 − ε_p) D_p
 the two agree up to a factor 1 + ε_p / ((1 − ε_p) K). For this isotherm K is above 70
 at every CO₂ partial pressure below 1 bar (about 380 at 0.024 bar), so the difference
 is below 1 %. The

@@ -97,16 +97,15 @@ TEST(MacroporeCoefficient, ConstantDiffusivityReplacesTheStateValue) {
 }
 
 TEST(MacroporeCoefficient, CapacityFactorWithConstantDiffusivity) {
-  // Henry isotherm q* = k e^(Q/RT) P y: the capacity ratio c / (rho_p q*) =
-  // 1 / (R T rho_p k e^(Q/RT)) is independent of P and y, so with a constant
+  // Henry isotherm q* = k e^(Q/RT) P y: the capacity factor K = eps_p +
+  // rho_p q* / c = eps_p + R T rho_p k e^(Q/RT) is independent of P and y, so with a constant
   // D_m the whole coefficient is.
   HenryIsotherm iso(kCO2);
   iso.params_[kCO2].k = 2.0e-9;
   iso.params_[kCO2].Q = 2.5e4;
   const double rho_p = 1100.0;
   const double R = constants::kIdealGasConstant;
-  const double ratio = 1.0 / (R * kT * rho_p * 2.0e-9 * std::exp(2.5e4 / (R * kT)));
-  ASSERT_LT(ratio, 1.0);  // not capped
+  const double ratio = 1.0 / (kEp + R * kT * rho_p * 2.0e-9 * std::exp(2.5e4 / (R * kT)));
 
   MassTransferCoefficientMacroporeCapacity m;
   m.tortuosity_ = kTau;

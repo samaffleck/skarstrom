@@ -176,7 +176,7 @@ The `values` of a structured layer still have `particle_diameter`. No closure th
 
 `shape` is the kind of the bed shape (`cylinder`, `square`, `rectangle`, `tapered`). `values` holds the dimensions of this shape.
 
-!!! note "New in 0.29"
+!!! note "New in 0.30"
     The shape `tapered` and the bed field `derived`.
 
 `derived` lists read-only values, with the same fields as the `derived` list of a layer. The engine calculates them from the volumes of the cells that the solver uses. `value` is `null` for a deck without a layer.

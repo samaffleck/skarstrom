@@ -183,7 +183,7 @@ The engine has no separate macropore or surface concentration.
 The **capacity-factor** macropore rate is the `macropore_capacity` preset of the series-resistance coefficient model (`set_rate_model(C, "ldf", "macropore_capacity", ...)`: the macropore term with the `secant` capacity-factor mode). For spherical particles:
 
 $$
-k_i = \frac{15\thinspace \epsilon_p D_{m,i}}{\tau\thinspace r_p^2}\thinspace \frac{c_i}{\rho_s\thinspace q_i^*},
+k_i = \frac{15\thinspace \epsilon_p D_{m,i}}{\tau\thinspace r_p^2}\left(\epsilon_p + \frac{\rho_s\thinspace q_i^*}{c_i}\right)^{-1},
 \qquad c_i = \frac{y_i P}{R T}
 $$
 
@@ -194,7 +194,7 @@ The terms of the formula:
 - $\rho_s$ is the `solid_density` of the adsorbent (the particle density above).
 - $\epsilon_p$ is `kinetics[C].macropore_void_fraction`, not `particle_void_fraction`.
 - $D_{m,i}$ is the molecular diffusivity of the component in the mixture, or `kinetics[C].molecular_diffusion_coefficient` if that value is above 0.
-- The ratio $c_i/(\rho_s q_i^*)$ has a maximum of 1.
+- The $\epsilon_p$ in the bracket is the gas in the macropores ([Capacity-factor modes](kinetic-models.md#capacity-factor-modes)). Many papers use $\rho_s q_i^*/c_i$ alone. The difference is small when $\rho_s q_i^*/c_i$ is much larger than $\epsilon_p$.
 - For a cylindrical particle, $15/r_p^2$ becomes $8/r_f^2$. For a structured layer (slab), it becomes $3/l^2$ (`MixedAdsorbentLayer::GetDiffusionGeometry`).
 
 Thus the engine does not calculate the rate at the feed composition or at a pore-gas composition. It uses the local bulk gas of each cell at each instant.

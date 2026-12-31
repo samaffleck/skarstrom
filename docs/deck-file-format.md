@@ -14,6 +14,7 @@
 
     Version 5 adds the [heater of a buffer-tank inlet](#heater-of-a-buffer-tank-inlet-version-5) to version 4.
 
+!!! note "Changed in 0.30"
     Every save writes version 6. It adds the [tapered bed shape](#tapered-bed-shape-version-6) to version 5.
 
 On this page, *version 2* is also the name of the layout that versions 2 to 6 share, as in
@@ -25,8 +26,8 @@ cost, emission, lifetime and sensitivity sections.
 
 | Version | Written by | Read by |
 |---|---|---|
-| 6 | every save of 0.29 and later (below) | 0.29 and later |
-| 5 | development versions of 0.29 only | 0.29 and later |
+| 6 | every save of 0.30 and later (below) | 0.30 and later |
+| 5 | every save of 0.29 | 0.29 and later |
 | 4 | development versions of 0.29 only | 0.29 and later |
 | 3 | every save of 0.28 | 0.28 and later |
 | 2 | every save of 0.25 to 0.27 | 0.24 and later (from 0.28 through a [migration](#format-versions-and-migrations)) |
@@ -63,7 +64,7 @@ Every save writes the current version, 6 (`adsim::SaveDeck`):
   that a person wrote can come back in another form: keys in the writer's order, plain numbers in
   their shortest form, values that the load added (`ApplyDeckFixUps`, below).
 - An older engine cannot read a file of a newer version: an engine before 0.24 refuses version 2, and
-  an engine before 0.28 refuses version 3, and an engine before 0.29 refuses versions 4 to 6.
+  an engine before 0.28 refuses version 3, an engine before 0.29 refuses versions 4 and 5, and an engine before 0.30 refuses version 6.
 
 ## Version 1: the cereal archive (import only)
 
@@ -270,7 +271,7 @@ The [heater](boundary-conditions.md#heater-on-a-buffer-tank-inlet) is a switch o
 
 ### Tapered bed shape (version 6)
 
-!!! note "New in 0.29"
+!!! note "New in 0.30"
     The `kind` `tapered` of `bed.shape`.
 
 The kinds of `bed.shape` are:
@@ -423,7 +424,7 @@ at fault, and the message starts with `deck file <pointer>:`.
     | 2 | 3 | *New in 0.28.* A left-out `settings.advection_scheme` becomes `weno`, the default of version 2, with a note in the report. A stored scheme does not change. |
     | 3 | 4 | *New in 0.29.* None: version 4 adds optional keys only. |
     | 4 | 5 | *New in 0.29.* None: version 5 adds an optional key only. |
-    | 5 | 6 | *New in 0.29.* None: version 6 adds a kind of bed shape only. |
+    | 5 | 6 | *New in 0.30.* None: version 6 adds a kind of bed shape only. |
 
 - `LoadDeck` applies the migrations in order, then reads the result with the reader of the current
   version. Only the current reader exists.

@@ -95,9 +95,6 @@ TEST(HumidDacTvsaWallFilm, FilmTakesTheVapourAboveSaturationAtTheWall) {
 TEST(HumidDacTvsaWallFilm, ReachesCssWithTheWaterBalanceClosed) {
   const std::filesystem::path deck = std::filesystem::current_path() / kDecks / "Illustrative_Humid_DAC_TVSA_Wall_Film.json";
   Simulation sim = Simulation::FromFile(deck.string());
-  // WENO: with a wall film on this coarse grid, WENOScaled (the default) and
-  // Upwind do not settle to CSS (issue #576).
-  sim.Data().settings.advection_scheme_ = AdvectionScheme::WENO;
   const RunResult r = sim.Run();
   ASSERT_TRUE(r.Ok()) << r.message;
   EXPECT_TRUE(r.css_reached) << r.message;

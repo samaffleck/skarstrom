@@ -31,16 +31,16 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 |---|---|---|---|
 | thermocouples T1-T3 vs experiment (pooled) | experiment | 7.09 K RMSE | 7.8 K |
 | pressure over one cycle vs experiment | experiment | 2.45 kPa RMSE | 2.7 kPa |
-| outlet y_CO2, adsorption vs experiment | experiment | 8.05 % NRMSE | 44 % |
-| outlet flow, adsorption vs experiment | experiment | 3.83 % NRMSE | 100 % |
+| outlet y_CO2, adsorption vs experiment | experiment | 8.04 % NRMSE | 44 % |
+| outlet flow, adsorption vs experiment | experiment | 3.85 % NRMSE | 100 % |
 | outlet y_CO2, blowdown vs experiment | experiment | 39.4 % NRMSE | 44 % |
-| outlet flow, blowdown vs experiment | experiment | 90.4 % NRMSE | 100 % |
+| outlet flow, blowdown vs experiment | experiment | 90.5 % NRMSE | 100 % |
 | outlet y_CO2, evacuation vs experiment | experiment | 6.13 % NRMSE | 6.8 % |
-| outlet flow, evacuation vs experiment | experiment | 9.15 % NRMSE | 100 % |
-| CO2 purity vs experiment | experiment | 0.0443 pp abs. error | 0.16 pp |
-| CO2 recovery vs experiment | experiment | 3.17 pp abs. error | 3.6 pp |
+| outlet flow, evacuation vs experiment | experiment | 9.14 % NRMSE | 100 % |
+| CO2 purity vs experiment | experiment | 0.045 pp abs. error | 0.16 pp |
+| CO2 recovery vs experiment | experiment | 3.16 pp abs. error | 3.6 pp |
 | CO2 purity vs paper model | paper model | 4.66 pp abs. error | 5.2 pp |
-| CO2 recovery vs paper model | paper model | 6.77 pp abs. error | 7.6 pp |
+| CO2 recovery vs paper model | paper model | 6.76 pp abs. error | 7.6 pp |
 | CO2 purity vs repeat experiment C2 | experiment | 1.16 pp abs. error | info |
 | CO2 recovery vs repeat experiment C2 | experiment | 10.5 pp abs. error | info |
 
@@ -54,9 +54,9 @@ This page puts the results of Skarstrom next to the figures of the papers it is 
 | thermocouples T1-T3 vs experiment (pooled) | experiment | 5.06 K RMSE | 5.6 K |
 | pressure over one cycle vs experiment | experiment | 5.96 kPa RMSE | 6.6 kPa |
 | outlet y_CO2, adsorption vs experiment | experiment | 9.06 % NRMSE | 13 % |
-| outlet flow, adsorption vs experiment | experiment | 24.4 % NRMSE | 81 % |
+| outlet flow, adsorption vs experiment | experiment | 24.5 % NRMSE | 81 % |
 | outlet y_CO2, blowdown vs experiment | experiment | 11.1 % NRMSE | 13 % |
-| outlet flow, blowdown vs experiment | experiment | 73.1 % NRMSE | 81 % |
+| outlet flow, blowdown vs experiment | experiment | 73.2 % NRMSE | 81 % |
 | outlet y_CO2, evacuation vs experiment | experiment | 16.7 % NRMSE | 19 % |
 | outlet flow, evacuation vs experiment | experiment | 10.7 % NRMSE | 81 % |
 | CO2 purity vs experiment | experiment | 2.79 pp abs. error | 3.1 pp |

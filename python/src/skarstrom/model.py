@@ -1642,9 +1642,9 @@ class Bed(_Node):
     length = Real()
     """Depth of a rectangular column [m] (bed length is per layer: layers[i].length)."""
     bottom_diameter = Real()
-    """Inner diameter at the bottom end of a tapered column [m]. *New in 0.29.*"""
+    """Inner diameter at the bottom end of a tapered column [m]. *New in 0.30.*"""
     top_diameter = Real()
-    """Inner diameter at the top end of a tapered column [m]. *New in 0.29.*"""
+    """Inner diameter at the top end of a tapered column [m]. *New in 0.30.*"""
     ambient_temperature = Real()
     """Ambient temperature outside the wall [K]."""
     thermal_equilibrium_mode = Choice()
@@ -1667,7 +1667,7 @@ class Bed(_Node):
         ``"tapered"`` (bottom_diameter, top_diameter).
 
         A tapered bed is a circular cone: the diameter is linear from the bottom end to the top end
-        of the packed bed. It holds packed layers only. *New in 0.29.*
+        of the packed bed. It holds packed layers only. *New in 0.30.*
         """
         self._sim._build("set_bed_shape", kind)
         bed = self._sim.bed
@@ -2281,7 +2281,7 @@ class Kinetics(_Node):
     """Activation energy E_a of the lumped coefficient, k_L = k exp(-E_a / R T); 0 keeps k [J/mol]."""
     capacity_factor_mode = Choice()
     """How the capacity factor K of the film and macropore terms is taken: "none" (K = 1), "slope"
-    (max(rho_p dq*/dc, 1)), "secant" (max(rho_p q*/c, 1)) or "fixed" (``capacity_factor``)."""
+    (eps_p + rho_p dq*/dc), "secant" (eps_p + rho_p q*/c) or "fixed" (``capacity_factor``)."""
     tortuosity = Real()
     """Particle tortuosity of the macropore term [-]."""
     macropore_void_fraction = Real()

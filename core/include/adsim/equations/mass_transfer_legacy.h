@@ -140,7 +140,8 @@ namespace adsim {
 
 	// Macropore-diffusion LDF coefficient with the capacity factor of the
 	// Haghpanah et al. (2013) / Estupinan Perez et al. (2019, SI Eq. S4) model,
-	//   k_i = (15 eps_p D_m,i / (tau r_p^2)) * c_i / (rho_p q_i*),
+	//   k_i = (15 eps_p D_m,i / (tau r_p^2)) / K,   K = eps_p + rho_p q_i* / c_i
+	// (the papers have K = rho_p q_i* / c_i; eps_p is the gas in the pores),
 	// the macropore coefficient scaled by the ratio of the gas-phase to the
 	// adsorbed-phase capacity (mol per m3 of gas over mol per m3 of particle).
 	// For a strongly adsorbed component it is orders of magnitude below the plain
@@ -148,8 +149,8 @@ namespace adsim {
 	// c and q* vanish and their ratio tends to 1 / (rho_p K_H), so the ratio is
 	// taken at max(c_i, c_floor), with the isotherm re-evaluated at that
 	// concentration (every other component at its actual value), which stays
-	// finite and smooth where the state's own c / q* is 0 / 0. The ratio is
-	// capped at 1 (the plain macropore coefficient). Under the adsorbent's IAST
+	// finite and smooth where the state's own c / q* is 0 / 0. K
+	// is at least eps_p (CapacityFactorWithHoldUp). Under the adsorbent's IAST
 	// mixing rule, q* is the IAST mixture loading at that state (all of the
 	// adsorbent's components solved together), not the component's own
 	// isotherm on its own.
@@ -240,11 +241,11 @@ namespace adsim {
 	//         + r_c^2 / (15 D_c),        D_c = D_c0 exp(-E_a / (R T)),
 	// with k_f = Sh D_m / d_p from the layer's film correlation (as haynes),
 	// and for a structured layer (slab of half-thickness l) the haynes slab
-	// form: (V/S) / k_f and tau l^2 / (3 eps_p D_m). K = rho_p dq*/dc, the
-	// slope of the isotherm (q* per kg, c in mol per m3 of gas, rho_p the
+	// form: (V/S) / k_f and tau l^2 / (3 eps_p D_m). K = eps_p + rho_p dq*/dc, the
+	// pore hold-up and the slope of the isotherm (q* per kg, c in mol per m3 of gas, rho_p the
 	// particle density), by a forward difference at max(c, c_floor); where the
-	// slope is not positive the secant rho_p q*/c is used, and K is floored at
-	// 1 (the haynes coefficient), as macropore_capacity caps its ratio. A
+	// slope is not positive the secant rho_p q*/c is used, as in
+	// macropore_capacity. A
 	// capacity_factor > 0 fixes K instead. Each term is switched off by its
 	// parameter: film_resistance_factor = 0, tortuosity = 0 (D_p = D_m / tau
 	// infinite), crystal_radius = 0 or micropore_diffusivity = 0. With the

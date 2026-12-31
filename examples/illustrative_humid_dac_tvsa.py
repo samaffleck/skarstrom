@@ -32,7 +32,7 @@ immobile liquid hold-up per m3 of bed (condensation.holdup; the wall film is off
 with chilled water (8 C) in the jacket and the internal exchanger during the adsorption
 step. The 20 C humid air (p_w = 1.15 kPa) meets a bed held near 8 C (p_sat = 1.07 kPa):
 once the sorbent near the feed end is loaded, the excess vapour condenses there as a
-hold-up (about 35 mol/m3 at CSS, 0.06 % of the void), and it evaporates again early in
+hold-up (about 41 mol/m3 at CSS, 0.08 % of the void), and it evaporates again early in
 the heating step. It is not validated against measured in-bed condensation.
 
 The feed, the column diameter and the bed-to-wall and wall-to-ambient
@@ -162,9 +162,6 @@ def _with_wall_film(sim: sk.Simulation) -> sk.Simulation:
         "vapour that passes its saturation pressure at the cold wall in the cooling step, releases its latent "
         "heat into the wall, and evaporates again as the wall warms.")
     sim.condensation.wall_film.enabled["Water"] = True
-    # With condensed water, "weno_scaled" (the default) can fail to settle to cyclic steady state
-    # (https://github.com/samaffleck/skarstrom/issues/576).
-    sim.settings.advection_scheme = "weno"
     return sim
 
 
@@ -178,13 +175,10 @@ def _with_holdup(sim: sk.Simulation) -> sk.Simulation:
         "evacuation, heating with a 95 C medium, closed cooling with 20 C water, feed pressurisation) with water "
         "condensing on the solid as an immobile liquid hold-up, and chilled water (8 C) in the jacket and the "
         "internal exchanger during adsorption: the 20 C humid air is supersaturated against the cold bed, so "
-        "once the sorbent near the feed end is loaded the excess vapour condenses there (about 35 mol/m3 at "
+        "once the sorbent near the feed end is loaded the excess vapour condenses there (about 41 mol/m3 at "
         "CSS), releasing its latent heat in the bed, and the hold-up evaporates again in the heating step. The "
         "wall film is off.")
     sim.condensation.holdup.enabled["Water"] = True
-    # With condensed water, "weno_scaled" (the default) can fail to settle to cyclic steady state
-    # (https://github.com/samaffleck/skarstrom/issues/576).
-    sim.settings.advection_scheme = "weno"
     adsorption = sim.steps["Adsorption"]
     adsorption.medium.enabled = True
     adsorption.medium.temperature = u.Quantity(8, "degC")
