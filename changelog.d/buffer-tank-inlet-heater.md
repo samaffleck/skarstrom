@@ -15,6 +15,9 @@
 
 ### Changed — deck file format version 5
 - Every save writes deck file format version 5 (schema
-  `docs/schema/deck-v5.json`). It adds one optional key: the `heater` of an
-  inlet's `buffer_tank`. Decks of versions 1 to 4 load as before. Skarstrom 0.28
-  and earlier cannot load a deck that this version saves.
+  `docs/schema/deck-v5.json`). Skarstrom 0.28 wrote version 3. Version 5 adds
+  optional keys only: `cycle.lines`, the `line` of an endpoint, the `name` of a
+  pressure boundary and the `heater` of an inlet's `buffer_tank`.
+- Decks of earlier versions load as before. Skarstrom 0.28 and earlier cannot
+  load a deck that this version saves.
+- Version 4 was only in development versions, without the `heater`.
