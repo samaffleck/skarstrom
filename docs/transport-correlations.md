@@ -101,7 +101,8 @@ $$
 
 - $\phi$ is the open frontal area, and $D_h$ is the hydraulic diameter.
 - $\kappa = 192$ for a circular tube. This is Taylor's $a^2 U^2/(48 D)$ on the radius $a = D_h/2$.
-- Square channels also use 192. This is an approximation: the exact coefficient of a square duct is different by a few per cent.
+- $\kappa = 119.382$ for a square channel, on the channel side ($D_h$ equals the side). The laminar profile of a square duct has no short closed form, so this is a numerical result of Aris's theory: $1/\kappa = -\overline{(v-1)\,g}$, with $\nabla^2 g = v - 1$ and zero flux of $g$ at the walls. $v$ is the velocity divided by its mean, and the lengths are divided by the side. In the form $1 + f\,Pe^2/210$ (Lee et al. 2021, $Pe$ on the channel height), $f = 210/\kappa = 1.759$.
+    - *Changed in 0.29.* Earlier versions used 192 for a square channel. That value made the velocity term 38 % too small.
 - $\kappa = 840$ for parallel plates. This is Aris's $W^2 U^2/(210 D)$ on the gap $W$, with $D_h = 2W$.
 - The model takes no input.
 - The deck checks refuse this model on a packed layer, and refuse Ruthven's packed-bed model on a structured layer. When a layer changes to a structured kind (`build::SetLayerKind`), the engine installs this model.
@@ -711,6 +712,7 @@ $$
 - R. D. Hawthorn, AIChE Symp. Ser. 70(137) (1974) 428: developing-flow Nu in monolith channels.
 - G. I. Taylor, Proc. R. Soc. Lond. A 219 (1953) 186–203: dispersion in a tube.
 - R. Aris, Proc. R. Soc. Lond. A 235 (1956) 67–77: the molecular term and the parallel-plate result.
+- G. Lee, A. Luner, J. Marzuola and D. M. Harris, "Dispersion control in pressure-driven flow through bowed rectangular microchannels", Microfluid. Nanofluid. 25 (2021) 34, doi:10.1007/s10404-021-02436-9: the dispersion factor $f$ of a rectangular channel and the equations that give it.
 - N. Wakao and T. Funazkri, Chem. Eng. Sci. 33 (1978) 1375–1384: the packed-bed film correlation.
 - E. Glueckauf, Trans. Faraday Soc. 51 (1955) 1540–1551: the linear driving force, [Kinetic Models](kinetic-models.md).
 - M. Kaviany, *Principles of Heat Transfer in Porous Media*, 2nd ed., Springer, 1995: the parallel arrangement of the effective thermal conductivity, the channel conduction model above (section *not confirmed*: book not available to check).
