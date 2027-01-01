@@ -46,6 +46,8 @@ The kind tag is the name in decks, in `ads.set_isotherm(kind, ...)`, in `sim.edi
 | `extended_single_site_langmuir_c` | Extended Single Site Langmuir (Concentration) | [Extended Langmuir](#extended-competitive-langmuir) | yes | pure limit | yes | - |
 | `extended_dual_site_langmuir_p` | Extended Dual Site Langmuir | [Extended Langmuir](#extended-competitive-langmuir) | yes | pure limit¹ | - | yes |
 | `extended_dual_site_langmuir_c` | Extended Dual Site Langmuir (Concentration) | [Extended Langmuir](#extended-competitive-langmuir) | yes | pure limit¹ | yes | - |
+| `multi_site_langmuir_p` | Multi-Site Langmuir (Nitta 1984) | [Multi-Site Langmuir](#multi-site-langmuir-nitta-1984) | - | yes | - | yes |
+| `extended_multi_site_langmuir_p` | Extended Multi-Site Langmuir (Nitta 1984) | [Multi-Site Langmuir](#multi-site-langmuir-nitta-1984) | yes | pure limit | - | - |
 | `anti_langmuir` | Anti-Langmuir | [Anti-Langmuir](#anti-langmuir) | - | yes | - | - |
 | `freundlich` | Freundlich | [Freundlich](#freundlich) | - | yes² | - | yes |
 | `freundlich_c` | Freundlich (Concentration) | [Freundlich in concentration](#freundlich-in-concentration) | - | yes² | yes | yes |
@@ -185,7 +187,55 @@ The dual-site extended form adds a second competitive term with its own denomina
 - A component with a different kind is not in the denominator, even when that kind is also competitive.
 - A component on a different adsorbent (in a [mixed layer](mixed-layers.md)) is never in the denominator.
 - Example: CO₂ on `extended_dual_site_langmuir_p` and N₂ on `extended_single_site_langmuir_p` do **not** compete. To couple them, give them the same kind.
-- The same rule applies to each competitive kind (Extended Sips 2, Arrhenius Sips and Extended Langmuir–Freundlich below).
+- The same rule applies to each competitive kind (Extended Multi-Site Langmuir, Extended Sips 2, Arrhenius Sips and Extended Langmuir–Freundlich below).
+
+---
+
+## Multi-Site Langmuir (Nitta 1984)
+
+!!! note "New in 0.30"
+
+One molecule of component $i$ occupies $a_i$ sites of a homogeneous surface. The model is from Nitta, Shigetomi, Kuro-oka and Katayama, *J. Chem. Eng. Japan* 17 (1984) 45, [doi:10.1252/jcej.17.45](https://doi.org/10.1252/jcej.17.45). The engine has the form without interactions between adsorbed molecules. There are two kinds with the same parameters:
+
+- `multi_site_langmuir_p`: each component on its own.
+- `extended_multi_site_langmuir_p`: the components compete for the same sites.
+
+$$
+\frac{q_i^*}{q_{max,i}} = K_i P_i \thinspace v^{a_i}, \qquad
+v = 1 - \sum_{j \in \mathcal{S}(i)} \frac{q_j^*}{q_{max,j}}, \qquad
+K_i = K_{0,i} \exp\negthinspace \left(\frac{\Delta H_i}{R T}\right)
+$$
+
+For `multi_site_langmuir_p`, the sum has only component $i$. With $a_i = 1$ for all components, the kinds are the (extended) single-site Langmuir.
+
+| Symbol | Description | Unit |
+|--------|-------------|------|
+| $q_{max}$ (`q_max`) | Saturation capacity | mol kg⁻¹ |
+| $K_0$ (`K0`) | Pre-exponential affinity | Pa⁻¹ |
+| $\Delta H$ (`dH`) | Heat of adsorption, a positive number | J mol⁻¹ |
+| $a$ (`a`) | Number of sites that one molecule occupies, 1 or more | - |
+
+**How the engine solves it.** The equation is implicit. The engine finds one unknown for each cell, the vacant fraction $v$, for any number of components:
+
+$$
+\sum_{j \in \mathcal{S}(i)} K_j P_j \thinspace v^{a_j} = 1 - v
+$$
+
+For $P_j \ge 0$ there is exactly one root in $0 < v \le 1$. The engine uses a Newton iteration with bisection as the safeguard. The integrator can make a small negative partial pressure. The root can then be above 1, where the engine replaces $v^{a}$ with its tangent $1 + a (v - 1)$. Thus the loading is smooth through $P_i = 0$.
+
+**Derivatives.** With $D = 1 + \sum_k a_k K_k P_k v^{a_k - 1}$, the derivative of the vacant fraction is $\partial v / \partial P_j = -K_j v^{a_j} / D$. In C++, `EvalMultiSiteLangmuir` (`isotherm.h`) gives the loadings with their analytic derivatives in the partial pressures and the temperature.
+
+**Isosteric heat.** The loadings depend on $T$ and $P_i$ only through $K_i P_i$. Thus the isosteric heat of component $i$ is $\Delta H_i$ at every loading, also in a mixture. The heat-of-adsorption mode `isotherm` uses this value.
+
+**Thermodynamic consistency.** The competitive kind is thermodynamically consistent only if the site density $a_i \thinspace q_{max,i}$ is the same for all components that compete. Published parameter sets frequently do not obey this condition. The engine accepts them and runs with the parameters as given. It gives a deck warning if the values of $a_i \thinspace q_{max,i}$ on one adsorbent differ by more than 1 %.
+
+<!-- no-run: a fragment; give your own adsorbent -->
+```python
+ads.set_isotherm("extended_multi_site_langmuir_p", {
+    "CO2": {"q_max": 4.71, "K0": 5.15e-9, "dH": 23387, "a": 1.84},
+    "CH4": {"q_max": 4.03, "K0": 1.31e-9, "dH": 20065, "a": 2.77},
+})
+```
 
 ---
 
@@ -859,7 +909,7 @@ $$
 
 **How the engine solves it.** In each cell and at each residual evaluation, the engine finds $\psi$ by a bracketed Newton iteration on $\ln \sum_i x_i$. The iteration starts from the previous value of the cell.
 
-- **Closed forms of $\psi$.** The spreading-pressure integral has a closed form for Henry, the Langmuir and dual-site Langmuir kinds (the two bases), Freundlich, Sips, dual-site Sips, Sips 2, Arrhenius Sips, Extended Langmuir–Freundlich, Anti-Langmuir, the GAB kinds and Cubic-Langmuir.
+- **Closed forms of $\psi$.** The spreading-pressure integral has a closed form for Henry, the Langmuir and dual-site Langmuir kinds (the two bases), Freundlich, Sips, dual-site Sips, Sips 2, Arrhenius Sips, Extended Langmuir–Freundlich, Anti-Langmuir, the GAB kinds, Cubic-Langmuir and Multi-Site Langmuir ($\psi = q_{max}[(1 - a)(1 - v) - a \ln v]$).
 - **Toth.** Toth and Toth 2 have no elementary integral. With $w = (b p)^v$ and $u = w/(1+w)$, the integral is an incomplete beta function, $\psi = (q_s/v) \int_0^u x^{1/v - 1}/(1 - x)\,dx$. The engine sums it as a series: in $u$ for $w \le 1$, and in $1/(1+w)$ with the digamma function above. The sum is accurate to a few units in the last place.
 - **Redlich–Peterson.** The engine uses a 48-point Gauss–Legendre rule in $\ln p$ over $[\ln P - \ln 10^{10},\ \ln P]$. Below that window, the engine uses a linear isotherm, which adds $q(10^{-10} P)$. In one solve, each Redlich–Peterson component keeps the last point that it evaluated. $\psi$ at a pressure near that point is the value at that point plus a short Gauss–Legendre integral. The integral has 4 to 16 nodes for each chunk. The chunk length comes from the distance $\pi/v$ of the singularities of the integrand in $\ln p$. The result agrees with the full rule to round-off.
 - **The inverse.** The inverse $\psi_i \mapsto P_i^\circ$ is analytic for Henry, the single-site Langmuir kinds, Freundlich, the Sips family (Sips, Sips 2, Arrhenius Sips, Extended Langmuir–Freundlich) and Anti-Langmuir. For the other kinds, the engine uses a Newton iteration.

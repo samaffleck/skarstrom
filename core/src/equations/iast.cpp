@@ -53,6 +53,8 @@ namespace adsim {
     //                                              / (1 + B1 P + B2 P^2 + B3 P^3)     c4 = qsd, c5 = D
     //                                            + qsd D P / (1 + D P),
     //                                          B_j = b_j / (RT)^j, D = d / (RT), floored at 0
+    //   MULTI_SITE_LANGMUIR_P (extended or     q = qm theta, theta = K P (1 - theta)^a   c0 = qm, c1 = K, c2 = a
+    //     not)
     //   INERT                                  q = 0
 
     // The pure-component form of each kind is its descriptor's IAST family
@@ -106,6 +108,19 @@ namespace adsim {
     double CubicHenry(const double* c) { return c[0] * c[1] + c[4] * c[5]; }
     double CubicPsi(const double* c, double P) {
       return c[0] * std::log1p(P * (c[1] + P * (c[2] + P * c[3]))) + c[4] * std::log1p(c[5] * P);
+    }
+
+    // Multi-site Langmuir: the coverage theta = K P v^a, and from
+    // d ln P = (1 / theta + a / (1 - theta)) d theta
+    //   psi = qm [(1 - a) theta - a ln(1 - theta)].
+    double MultiSiteCoverage(const double* c, double P) {
+      double x = c[1] * P;
+      const double v = MultiSiteLangmuirVacancy(1, &x, &c[2]);
+      return x * MultiSiteLangmuirSiteFactor(v, c[2]);
+    }
+    double MultiSitePsi(const double* c, double P) {
+      const double theta = MultiSiteCoverage(c, P);
+      return c[0] * ((1.0 - c[2]) * theta - c[2] * std::log1p(-theta));
     }
 
     // ---- Gauss-Legendre quadrature for the kinds without a closed-form integral ----
@@ -299,7 +314,8 @@ namespace adsim {
       switch (FamilyOf(iso.kind)) {
         case Family::DualSiteLangmuir: return iso.c[0] * iso.c[1] + iso.c[2] * iso.c[3];
         case Family::RedlichPeterson: return iso.c[0];
-        case Family::Toth: return iso.c[0] * iso.c[1];
+        case Family::Toth:
+        case Family::MultiSiteLangmuir: return iso.c[0] * iso.c[1];
         case Family::Gab: return iso.c[0] * iso.c[1] * iso.c[2] * iso.c[3];
         case Family::CubicLangmuir:
           if (CubicHenry(iso.c) > 0.0) return CubicHenry(iso.c);
@@ -500,6 +516,12 @@ namespace adsim {
         c[3] = 1.0 / SaturationPressure(ref.component, T);
         break;
       }
+      case K::MULTI_SITE_LANGMUIR_P:
+      case K::EXTENDED_MULTI_SITE_LANGMUIR_P:  // q_max, K0, dH, a
+        c[0] = p[0];
+        c[1] = p[1] * std::exp(p[2] / RT);
+        c[2] = p[3];
+        break;
       case K::CUBIC_LANGMUIR: {  // q_sb, b0_1, b0_2, b0_3, dU1, q_sd, d0, dU2 on C = P/(RT)
         const double e1 = std::exp(-p[4] / RT);
         c[0] = p[0];
@@ -794,6 +816,7 @@ namespace adsim {
         return c[0] * bp / std::pow(1.0 + std::pow(bp, c[2]), 1.0 / c[2]);
       }
       case Family::Gab: return GabLoading(c[0], c[1], c[2], c[3] * P);
+      case Family::MultiSiteLangmuir: return c[0] * MultiSiteCoverage(c, P);
       case Family::CubicLangmuir: {
         if (!(P > 0.0)) return CubicHenry(c) * P;
         const double q = CubicRaw(c, P);
@@ -825,6 +848,7 @@ namespace adsim {
       case Family::RedlichPeterson: return SpreadingPressureByQuadrature(iso, P);
       case Family::Toth: return TothSpreadingPressure(c, P);
       case Family::Gab: return GabSpreadingPressure(c[0], c[1], c[2], c[3] * P);
+      case Family::MultiSiteLangmuir: return MultiSitePsi(c, P);
       case Family::CubicLangmuir:
         // Closed form while the loading is non-negative from 0 to P (a
         // positive Henry slope; a parameter set with a negative raw loading
@@ -865,6 +889,7 @@ namespace adsim {
       case Family::Toth:
       case Family::Gab:
       case Family::CubicLangmuir:
+      case Family::MultiSiteLangmuir:
         return InvertByNewton(iso, psi, guess);
     }
     return kNaN;
@@ -905,7 +930,8 @@ namespace adsim {
       case Family::DualSiteSips: return SipsTermDiluteSlope(c, c + 6) + SipsTermDiluteSlope(c + 3, c + 9);
       case Family::AntiLangmuir: return c[0];
       case Family::RedlichPeterson: return c[0];
-      case Family::Toth: return c[0] * c[1];
+      case Family::Toth:
+      case Family::MultiSiteLangmuir: return c[0] * c[1];
       case Family::Gab: return c[0] * c[1] * c[2] * c[3];
       case Family::CubicLangmuir: return std::max(CubicHenry(c), 0.0);
     }

@@ -590,10 +590,17 @@ std::vector<KindParameter> Sips2() {
           {"T_ref", "K", 298.0, 273.0, 473.0}};
 }
 
+std::vector<KindParameter> MultiSiteP() {
+  return {{"q_max", "mol/kg", 4.0, 0.01, 50.0},
+          {"K0", "1/Pa", 1e-9, 1e-15, 1e-3},
+          {"dH", "J/mol", 2e4, 0.0, 1e5},
+          {"a", "-", 2.0, 1.0, 20.0}};
+}
+
 std::vector<IsothermKindDescriptor> BuildIsothermKinds() {
   using T = IsothermType;
   using F = IastFamily;
-  std::vector<IsothermKindDescriptor> k(static_cast<std::size_t>(T::TOTH_CATSO) + 1);
+  std::vector<IsothermKindDescriptor> k(static_cast<std::size_t>(T::EXTENDED_MULTI_SITE_LANGMUIR_P) + 1);
   auto put = [&](IsothermKindDescriptor d) { k[static_cast<std::size_t>(d.type)] = std::move(d); };
 
   put(Iso(T::SINGLE_SITE_LANGMUIR_P, "single_site_langmuir_p", "Single Site Langmuir", F::Langmuir, LangmuirP(1e-11)));
@@ -730,8 +737,14 @@ std::vector<IsothermKindDescriptor> BuildIsothermKinds() {
            {"x_m", "-", 0.43, 0.0, 1.0},
            {"S", "-", 20.0, 0.0, 1e3}}));
 
+  put(Iso(T::MULTI_SITE_LANGMUIR_P, "multi_site_langmuir_p", "Multi-Site Langmuir (Nitta 1984)",
+          F::MultiSiteLangmuir, MultiSiteP()));
+  put(Iso(T::EXTENDED_MULTI_SITE_LANGMUIR_P, "extended_multi_site_langmuir_p",
+          "Extended Multi-Site Langmuir (Nitta 1984)", F::MultiSiteLangmuir, MultiSiteP()));
+
   for (T t : {T::EXTENDED_SINGLE_SITE_LANGMUIR_P, T::EXTENDED_SINGLE_SITE_LANGMUIR_C, T::EXTENDED_DUAL_SITE_LANGMUIR_P,
-              T::EXTENDED_DUAL_SITE_LANGMUIR_C, T::EXTENDED_SIPS_2, T::ARRHENIUS_SIPS, T::EXTENDED_LANGMUIR_FREUNDLICH})
+              T::EXTENDED_DUAL_SITE_LANGMUIR_C, T::EXTENDED_SIPS_2, T::ARRHENIUS_SIPS, T::EXTENDED_LANGMUIR_FREUNDLICH,
+              T::EXTENDED_MULTI_SITE_LANGMUIR_P})
     k[static_cast<std::size_t>(t)].competitive = true;
   for (T t : {T::TOTH_WADST, T::TOTH_HUMID, T::TOTH_CATSO}) k[static_cast<std::size_t>(t)].water_coupled = true;
   // The isotherm fitter's kinds (in its list order), and those whose
@@ -740,7 +753,8 @@ std::vector<IsothermKindDescriptor> BuildIsothermKinds() {
   for (T t : {T::HENRY, T::SINGLE_SITE_LANGMUIR_P, T::DUAL_SITE_LANGMUIR_P, T::SINGLE_SITE_LANGMUIR_C,
               T::DUAL_SITE_LANGMUIR_C, T::EXTENDED_SINGLE_SITE_LANGMUIR_P, T::EXTENDED_DUAL_SITE_LANGMUIR_P,
               T::FREUNDLICH, T::SIPS, T::DUAL_SITE_SIPS, T::TOTH, T::SIPS_2, T::EXTENDED_SIPS_2, T::TOTH_2, T::GAB,
-              T::GAB_YOUNG, T::TOTH_WADST, T::TOTH_HUMID, T::CUBIC_LANGMUIR, T::FREUNDLICH_C, T::TOTH_CATSO})
+              T::GAB_YOUNG, T::TOTH_WADST, T::TOTH_HUMID, T::CUBIC_LANGMUIR, T::FREUNDLICH_C, T::TOTH_CATSO,
+              T::MULTI_SITE_LANGMUIR_P})
   {
     auto& d = k[static_cast<std::size_t>(t)];
     d.fittable = true;
@@ -749,7 +763,7 @@ std::vector<IsothermKindDescriptor> BuildIsothermKinds() {
   for (T t : {T::HENRY, T::SINGLE_SITE_LANGMUIR_P, T::DUAL_SITE_LANGMUIR_P, T::SINGLE_SITE_LANGMUIR_C,
               T::DUAL_SITE_LANGMUIR_C, T::EXTENDED_SINGLE_SITE_LANGMUIR_P, T::EXTENDED_DUAL_SITE_LANGMUIR_P,
               T::SIPS_2, T::EXTENDED_SIPS_2, T::TOTH_2, T::GAB, T::GAB_YOUNG, T::TOTH_WADST, T::TOTH_HUMID,
-              T::CUBIC_LANGMUIR, T::TOTH_CATSO})
+              T::CUBIC_LANGMUIR, T::TOTH_CATSO, T::MULTI_SITE_LANGMUIR_P})
     k[static_cast<std::size_t>(t)].temperature_dependent = true;
   // A pure kind and its competitive form share their parameter layout.
   const std::pair<T, T> pairs[] = {
@@ -758,6 +772,7 @@ std::vector<IsothermKindDescriptor> BuildIsothermKinds() {
       {T::DUAL_SITE_LANGMUIR_P, T::EXTENDED_DUAL_SITE_LANGMUIR_P},
       {T::DUAL_SITE_LANGMUIR_C, T::EXTENDED_DUAL_SITE_LANGMUIR_C},
       {T::SIPS_2, T::EXTENDED_SIPS_2},
+      {T::MULTI_SITE_LANGMUIR_P, T::EXTENDED_MULTI_SITE_LANGMUIR_P},
   };
   for (const auto& [a, b] : pairs) {
     auto& da = k[static_cast<std::size_t>(a)];

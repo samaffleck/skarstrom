@@ -159,6 +159,39 @@ namespace adsim {
   }
 
 
+  namespace {
+    // The competitive multi-site Langmuir is thermodynamically consistent only
+    // if a q_max (the site density) is the same for every component.
+    void MultiSiteLangmuirConsistency(const Adsorbent& ads, const Fluid& fluid, std::vector<std::string>& warnings) {
+      constexpr double kRelativeSpread = 0.01;  // printed parameters are rounded
+      const auto& source = ads.adsorption_source_;
+      const IIsotherm* iso = nullptr;
+      std::vector<std::pair<std::string, double>> sites;
+      for (const auto& component : fluid.components_) {
+        auto it = source.IsothermMap().find(component);
+        if (it == source.IsothermMap().end() || it->second != IsothermType::EXTENDED_MULTI_SITE_LANGMUIR_P) continue;
+        iso = source.FindIsotherm(component);
+        const auto* x = dynamic_cast<const ExtendedMultiSiteLangmuirIsotherm*>(iso);
+        if (!x) continue;
+        auto p = x->params_.find(component);
+        if (p != x->params_.end()) sites.emplace_back(component, p->second.a.Get() * p->second.q_max.Get());
+      }
+      if (sites.size() < 2) return;
+      const auto [lo, hi] = std::minmax_element(sites.begin(), sites.end(),
+                                                [](const auto& a, const auto& b) { return a.second < b.second; });
+      if (!(hi->second - lo->second > kRelativeSpread * std::abs(hi->second))) return;
+      std::ostringstream ss;
+      ss << std::setprecision(3) << "Warning: adsorbent '" << ads.name_ << "' uses the competitive isotherm '"
+         << isothermModelNames[static_cast<int>(IsothermType::EXTENDED_MULTI_SITE_LANGMUIR_P)]
+         << "' with different site densities a q_max: ";
+      for (size_t i = 0; i < sites.size(); ++i)
+        ss << (i ? ", " : "") << sites[i].first << " " << sites[i].second << " mol/kg";
+      ss << ". The mixture isotherm is thermodynamically consistent only if a q_max is the same for every"
+            " component; the run uses the parameters as given.";
+      warnings.push_back(ss.str());
+    }
+  } // namespace
+
   std::vector<std::string> MixingRuleWarnings(const AdsorbentDirectory& adsorbents, const Fluid& fluid) {
     std::vector<std::string> warnings;
     std::vector<AdsorbentID> ids;
@@ -167,7 +200,10 @@ namespace adsim {
     for (AdsorbentID id : ids) {
       const Adsorbent& ads = adsorbents.Get(id);
       const auto& source = ads.adsorption_source_;
-      if (source.mixing_rule_ != MixingRule::IAST) continue;
+      if (source.mixing_rule_ != MixingRule::IAST) {
+        MultiSiteLangmuirConsistency(ads, fluid, warnings);
+        continue;
+      }
       std::map<IsothermType, std::vector<std::string>> extended;
       for (const auto& component : fluid.components_) {
         auto it = source.IsothermMap().find(component);

@@ -47,6 +47,9 @@ namespace adsim {
   // components uses an extended (competitive) isotherm kind: IAST evaluates
   // every isotherm in its pure-component limit, so the kind's own competition
   // term is not applied and the plain kind with the same parameters is meant.
+  // Without IAST, one warning per adsorbent whose components on the competitive
+  // multi-site Langmuir have site densities a q_max that differ by more than
+  // 1 %: the mixture isotherm is then not thermodynamically consistent.
   std::vector<std::string> MixingRuleWarnings(const AdsorbentDirectory& adsorbents, const Fluid& fluid);
 
   // The warnings of CheckLayerComposition (porous_media.h) for every layer, in
