@@ -49,7 +49,9 @@ def test_limits_add_their_penalties_and_every_evaluation_reports_its_measures(si
     for a, b in zip(plain.evaluations, held.evaluations):
         assert a["x"] == b["x"]  # the first points do not depend on the costs
         lim = b["limits"]
-        assert set(lim) == {"fluidisation", "min_pressure", "pressure_drop", "healthy", "css"}
+        assert set(lim) == {"fluidisation", "min_pressure", "pressure_drop", "healthy", "css", "dew_point",
+                            "water_ppmv"}
+        assert math.isnan(lim["dew_point"]) and math.isnan(lim["water_ppmv"])  # no water in this deck
         assert math.isfinite(lim["min_pressure"]) and math.isfinite(lim["pressure_drop"])
         assert lim["css"] is False  # two cycles: no CSS
         assert isinstance(b["run_health"], list)
@@ -115,7 +117,8 @@ def test_optimise_problem_matches_optimise(sim):
 def test_problem_manifest():
     m = opt.problem_manifest()
     assert set(m["sections"]) == {"variables", "objectives", "constraints", "limits", "options"}
-    assert [lim["key"] for lim in m["limits"]] == ["fluidisation", "min_pressure", "pressure_drop", "healthy_css"]
+    assert [lim["key"] for lim in m["limits"]] == ["fluidisation", "min_pressure", "pressure_drop", "healthy_css",
+                                                 "dew_point", "water_ppmv"]
     keys = {x["key"] for x in m["metrics"]}
     assert {"purity", "recovery", "cost_per_kg_life", "end_pressure_bottom", "conversion"} <= keys
     lifetime = [x["key"] for x in m["metrics"] if x["kind"] == "lifetime"]
