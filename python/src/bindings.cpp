@@ -2351,7 +2351,7 @@ PYBIND11_MODULE(_core, m) {
           l["internal_heat_transfer"] =
               kind(b::InternalHeatTransferKinds(), static_cast<int>(le.internal_heat_transfer_model_->GetModelType()));
           l["external_heat_transfer"] =
-              kind(b::ExternalHeatTransferKinds(), static_cast<int>(le.external_heat_transfer_model_->GetModelType()));
+              kind(adsim::KindTags(adsim::ModelFamily::ExternalHeatTransfer), static_cast<int>(le.external_heat_transfer_model_->GetModelType()));
           py::list comp;
           // The evaluated fractions; a fraction that is a formula also has its
           // text in composition_expressions (by adsorbent id).

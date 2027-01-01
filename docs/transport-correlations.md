@@ -11,7 +11,7 @@ Each closure is a constant value or an empirical correlation. A correlation make
 | Axial dispersion | each layer | `layer.set_dispersion(kind, **values)` | `constant`, `ruthven`, `taylor_aris`, `edwards_richardson`, `wakao_funazkri`, `chung_wen` |
 | Axial thermal conductivity | each layer | `layer.set_heat_dispersion(kind, **values)` | `constant`, `ruthven`, `krupiczka`, `zehner_schlunder`, `channel` (`yagi_kunii`: legacy) |
 | Internal (bed–wall) heat transfer | each layer | `layer.set_internal_heat_transfer(kind, **values)` | `constant`, `dixon`, `leva`, `li_finlayson`, `martin_nilles` |
-| External (wall–ambient) heat transfer | each layer | `layer.set_external_heat_transfer(kind, **values)` | `constant`, `holman`, `churchill_bernstein`, `churchill_chu_vertical`, `churchill_chu_horizontal`, `yang_vertical_cylinder`, `mixed_convection_vertical`, `mixed_convection_horizontal` |
+| External (wall–ambient) heat transfer | each layer | `layer.set_external_heat_transfer(kind, **values)` | `constant`, `churchill_bernstein`, `churchill_chu_vertical`, `churchill_chu_horizontal`, `yang_vertical_cylinder`, `mixed_convection_vertical`, `mixed_convection_horizontal` (`holman`: legacy) |
 | Gas–particle heat transfer (LTNE) | the bed | `sim.bed.set_particle_heat_transfer(kind, **values)` | `constant`, `film` |
 | Film correlation (Sh and Nu) | each packed layer | `layer.film_correlation = kind` (registry `layer[ID].film_correlation`) | `wakao_funazkri`, `gunn`, `ranz_marshall`, `wilson_geankoplis` |
 
@@ -444,11 +444,11 @@ The wall–ambient coefficient $h_o$ in the [wall energy balance](wall-energy-ba
 | Kind | Parameters |
 |---|---|
 | `constant` | `external_htc` [W m⁻² K⁻¹], default 0, bounds 0 to 10⁴ |
-| `holman` | `holman_c`, `holman_m`, `holman_n`, `external_velocity` |
 | `churchill_bernstein` | `external_velocity` |
 | `churchill_chu_vertical`, `churchill_chu_horizontal` | none |
 | `yang_vertical_cylinder` | none |
 | `mixed_convection_vertical`, `mixed_convection_horizontal` | `external_velocity`, `mixed_convection_exponent` |
+| `holman` (legacy) | `holman_c`, `holman_m`, `holman_n`, `external_velocity` |
 
 ### Constant
 
@@ -462,7 +462,13 @@ Input: `layer[ID].external_htc` [W m⁻² K⁻¹].
 
 ### Holman (2008)
 
-Kind `holman`. Forced convection of air over the outer surface of the column, as a power law in the Reynolds and Prandtl numbers of the air:
+Kind `holman` (legacy). For a new deck, use [`churchill_bernstein`](#churchill-and-bernstein-1977-cylinder-in-crossflow).
+
+- **Why it is legacy:** the default constants are the form for turbulent flow in a pipe, not for air that crosses a column. For a small column they give a heat loss that is too low. For a column 30 mm across in air at 0.5 m/s, `holman` gives $h_o \approx 5$ W m⁻² K⁻¹ and `churchill_bernstein` gives approximately 14 W m⁻² K⁻¹.
+- **Existing decks:** a deck that uses the kind loads and gives the same results. `build_kinds()` does not list the kind.
+- **Custom power law:** `layer.set_external_heat_transfer("holman", ...)` continues to accept the kind, with your values of $c$, $m$ and $n$.
+
+Forced convection of air over the outer surface of the column, as a power law in the Reynolds and Prandtl numbers of the air:
 
 $$
 h_o = \frac{\mathrm{Nu}\thinspace k_{air}}{d_e}, \qquad \mathrm{Nu} = c\thinspace \mathrm{Re}_{air}^{\thinspace m}\thinspace \mathrm{Pr}_{air}^{\thinspace n}, \qquad \mathrm{Re}_{air} = \frac{d_e\thinspace v_{ext}\thinspace \rho_{air}}{\mu_{air}}
@@ -477,7 +483,7 @@ $d_e = d_i + 2\thinspace t_w$ is the external column diameter, and $\mathrm{Pr}_
 | Reynolds exponent $m$ | 0.8 | 0.1 to 1 | `layer[ID].holman_m` |
 | Prandtl exponent $n$ | 1/3 | 0.1 to 1 | `layer[ID].holman_n` |
 
-The default constants give $\mathrm{Nu} = 0.027\thinspace\mathrm{Re}^{0.8}\mathrm{Pr}^{1/3}$. This is the form of a turbulent-flow correlation, not of a cylinder in cross-flow. To model cross-flow, use the [Churchill–Bernstein kind](#churchill-and-bernstein-1977-cylinder-in-crossflow), or set $c$ and $m$ from a cylinder correlation for the Reynolds number range of the column.
+The default constants give $\mathrm{Nu} = 0.027\thinspace\mathrm{Re}^{0.8}\mathrm{Pr}^{1/3}$. This is the form for turbulent flow in a pipe, not for a cylinder in cross-flow. To model cross-flow, use the [Churchill–Bernstein kind](#churchill-and-bernstein-1977-cylinder-in-crossflow), or set $c$ and $m$ from a cylinder correlation for the Reynolds number range of the column.
 
 ### Churchill and Bernstein (1977): cylinder in crossflow
 

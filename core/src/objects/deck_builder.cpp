@@ -208,7 +208,17 @@ const std::vector<std::string>& HeatDispersionKinds() {
   return k;
 }
 const std::vector<std::string>& InternalHeatTransferKinds() { return KindTags(ModelFamily::InternalHeatTransfer); }
-const std::vector<std::string>& ExternalHeatTransferKinds() { return KindTags(ModelFamily::ExternalHeatTransfer); }
+// Offered kinds only: holman (legacy) still loads and SetExternalHeatTransfer
+// still accepts it, but it is not listed.
+const std::vector<std::string>& ExternalHeatTransferKinds() {
+  static const std::vector<std::string> k = [] {
+    std::vector<std::string> out;
+    for (const auto& d : KindDescriptors(ModelFamily::ExternalHeatTransfer))
+      if (!d.legacy) out.push_back(d.tag);
+    return out;
+  }();
+  return k;
+}
 const std::vector<std::string>& ParticleHeatTransferKinds() { return KindTags(ModelFamily::ParticleHeatTransfer); }
 const std::vector<std::string>& ThermalEquilibriumKinds() {
   static const std::vector<std::string> k{"lte", "ltne"};
@@ -733,7 +743,7 @@ void SetInternalHeatTransfer(UserData& data, size_t layer, const std::string& ki
 
 void SetExternalHeatTransfer(UserData& data, size_t layer, const std::string& kind) {
   GetLayer(data, layer).equations_.external_heat_transfer_model_ = CreateExternalHeatTransferModel(
-      KindEnum<ExternalHeatTransferType>(ExternalHeatTransferKinds(), kind, "external heat transfer"));
+      KindEnum<ExternalHeatTransferType>(KindTags(ModelFamily::ExternalHeatTransfer), kind, "external heat transfer"));
 }
 
 // ---- cycle ----------------------------------------------------------------------------------
