@@ -22,7 +22,12 @@
 //                        end-of-run operating limits, their switch in the
 //                        deck's settings, default and message template
 //   ExampleDeckManifest  the example decks: file, title, family (display label)
-//                        and family_key (AuthorYear), hidden flag, summary (declared in examples/example_decks.json)
+//                        and family_key (AuthorYear), application (the label
+//                        front ends group by), hidden flag, variant_of (the name
+//                        of the deck it repeats with other operating
+//                        conditions, "" for none: front ends list only decks
+//                        without it) and summary (declared in
+//                        examples/example_decks.json)
 //   ComponentManifest()  the components a deck can use: formula, molar mass,
 //                        CAS number, property source and whether the gas heat
 //                        capacity follows the temperature
@@ -149,10 +154,10 @@ namespace adsim {
   // ---- example decks ---------------------------------------------------------
 
   // Reads the example-deck manifest (examples/example_decks.json: file,
-  // family label, family_key, hidden, summary) and adds each deck's title and description from
+  // family label, family_key, application, hidden, summary) and adds each deck's title and description from
   // the deck in `decks_dir`. Throws std::runtime_error when the manifest is
-  // malformed, a listed deck is missing, or a deck in `decks_dir` is not
-  // listed.
+  // malformed, a listed deck is missing, a deck in `decks_dir` is not listed,
+  // or a `variant_of` does not name a listed main deck of the same application.
   std::string ExampleDeckManifest(const std::string& manifest_path, const std::string& decks_dir,
                                   const ManifestOptions& options = {});
 

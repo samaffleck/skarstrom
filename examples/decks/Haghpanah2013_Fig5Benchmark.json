@@ -3,7 +3,7 @@
   "format": "skarstrom-deck",
   "format_version": 6,
   "info": {
-    "title": "Haghpanah 2013 - Glover 2026 benchmark design",
+    "title": "CO2 capture 4-step PVSA, Glover benchmark (Haghpanah, 2013)",
     "description": "Four-step CO2/N2 PVSA on zeolite 13X (Haghpanah et al. 2013 model) at the CSS benchmark design of Glover et al. (2026), Fig. 5, on 10 cells.",
     "author": "Skarstrom validation"
   },

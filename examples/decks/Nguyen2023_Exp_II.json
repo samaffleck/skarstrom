@@ -3,7 +3,7 @@
   "format": "skarstrom-deck",
   "format_version": 6,
   "info": {
-    "title": "Nguyen 2023 - Experiment II.",
+    "title": "CO2 capture 4-step VPSA, exp. II (Nguyen, 2023)",
     "description": "Basic four-step cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment II in the paper.",
     "author": "Sam Affleck"
   },

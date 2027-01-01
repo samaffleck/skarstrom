@@ -3,7 +3,7 @@
   "format": "skarstrom-deck",
   "format_version": 6,
   "info": {
-    "title": "Casas 2012 - Fig. 4 (reference, 50/50, 15 bar, 25 C)",
+    "title": "CO2/H2 breakthrough (Casas, 2012)",
     "description": "Binary CO2/H2 breakthrough on AP3-60 activated carbon, reproducing the reference experiment of Casas et al. (2012), Fig. 4: an equimolar CO2/H2 feed at 15 bar and 25 C. The bed is initially pressurised with inert helium and then fed the CO2/H2 mixture at a constant superficial flow of 10 cm3/s. A competitive Sips isotherm (parameters from the companion equilibrium study, Schell et al. 2012) describes the equilibrium; mass transfer uses lumped LDF coefficients fitted in the paper.",
     "author": "Sam Affleck"
   },
