@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <filesystem>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -41,6 +42,7 @@
 #include "adsim/objects/model_kinds.h"
 #include "adsim/objects/reactor.h"
 #include "adsim/objects/user_data.h"
+#include "adsim/simulation.h"
 #include "adsim/solver/deck_warnings.h"
 
 namespace adsim {
@@ -412,6 +414,17 @@ TEST(ForcedConvection, HolmanIsLegacy) {
   EXPECT_DOUBLE_EQ(h->c.Get(), 0.027);
   EXPECT_DOUBLE_EQ(h->m.Get(), 0.8);
   EXPECT_NEAR(h->n.Get(), 1.0 / 3.0, 1e-9);
+}
+
+// An existing deck that stores holman: the deck view and its schema name it.
+TEST(ForcedConvection, DeckViewNamesHolmanOfAnExistingDeck) {
+  const auto deck = std::filesystem::current_path() / ".." / "examples" / "decks" / "Ward2022_Q100ccm.json";
+  Simulation sim = Simulation::FromFile(deck.string());
+  std::string view = DeckView(sim.Data());
+  view.erase(std::remove_if(view.begin(), view.end(), [](unsigned char ch) { return std::isspace(ch); }), view.end());
+  EXPECT_NE(view.find("\"external_heat_transfer\":\"holman\""), std::string::npos);
+  EXPECT_EQ(view.find("\"external_heat_transfer\":\"churchill_chu_vertical\""), std::string::npos);
+  EXPECT_NE(DeckViewSchema().find("\"holman\""), std::string::npos);
 }
 
 // Switching holman <-> churchill_bernstein keeps the shared external velocity.

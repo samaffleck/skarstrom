@@ -849,6 +849,20 @@ def test_legacy_yagi_kunii_layer_is_named():
     assert {"krupiczka", "zehner_schlunder"} <= set(sk.build_kinds()["heat_dispersion"])
 
 
+def test_legacy_holman_layer_is_named():
+    # holman is not offered, but a deck that uses it is named, its script
+    # builds it again, and the kinds after it keep their names.
+    sim = sk.examples.Ward2022_Q100ccm.load()
+    assert {layer["external_heat_transfer"] for layer in sim.describe()["layers"]} == {"holman"}
+    assert "set_external_heat_transfer('holman'" in sk.to_script(sim).replace('"', "'")
+    offered = sk.build_kinds()["external_heat_transfer"]
+    assert "holman" not in offered
+    layer = sim.layers[0]
+    for kind in [*offered, "holman"]:
+        layer.set_external_heat_transfer(kind)
+        assert sim.describe()["layers"][0]["external_heat_transfer"] == kind
+
+
 def test_valve_stream_law_and_liquid_kpi_outputs():
     sim = sk.examples.Perez2019_A.load()
     step = sim.steps[0]
