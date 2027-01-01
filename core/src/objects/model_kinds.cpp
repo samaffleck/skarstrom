@@ -276,12 +276,16 @@ const std::vector<K>& ExternalHeatTransfer() {
       {"constant",
        "Constant",
        {{"external_htc", "W/m2-K", 0.0, 0.0, 1e4, true, "external heat transfer coefficient"}}},
+      // Legacy: not offered. The default constants are the turbulent in-pipe form,
+      // not a column in crossflow (churchill_bernstein). Kept for old decks and
+      // for scripts that set their own constants.
       {"holman",
        "Holman (2008)",
        {{"holman_c", "-", 0.027, 0.001, 1.0, true, "Holman coefficient (c)"},
         {"holman_m", "-", 0.8, 0.1, 1.0, true, "Holman Re exponent (m)"},
         {"holman_n", "-", 0.3333333333, 0.1, 1.0, true, "Holman Pr exponent (n)"},
-        {"external_velocity", "m/s", 0.5, 0.0, 10.0, true, "external velocity"}}},
+        {"external_velocity", "m/s", 0.5, 0.0, 10.0, true, "external velocity"}},
+       true},
       // Natural convection to still air (Churchill and Chu 1975); no parameters.
       {"churchill_chu_vertical", "Churchill and Chu (1975), vertical column", {}},
       {"churchill_chu_horizontal", "Churchill and Chu (1975), horizontal column", {}},

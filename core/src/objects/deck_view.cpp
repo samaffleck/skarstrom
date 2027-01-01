@@ -462,7 +462,7 @@ namespace adsim {
           Set(v, "dispersion", model(b::DispersionKinds(), le.dispersion_model_), a_);
           Set(v, "heat_dispersion", model(KindTags(ModelFamily::HeatDispersion), le.heat_dispersion_model_), a_);
           Set(v, "internal_heat_transfer", model(b::InternalHeatTransferKinds(), le.internal_heat_transfer_model_), a_);
-          Set(v, "external_heat_transfer", model(b::ExternalHeatTransferKinds(), le.external_heat_transfer_model_), a_);
+          Set(v, "external_heat_transfer", model(KindTags(ModelFamily::ExternalHeatTransfer), le.external_heat_transfer_model_), a_);
 
           Value comp(rapidjson::kArrayType);
           for (const auto& [ads_id, fraction] : layer.composition_) {
@@ -1482,7 +1482,7 @@ namespace adsim {
       {"@DISPERSION@", JsonList(b::DispersionKinds(), true)},
       {"@HEAT_DISPERSION@", JsonList(KindTags(ModelFamily::HeatDispersion), true)},
       {"@INTERNAL_HEAT_TRANSFER@", JsonList(b::InternalHeatTransferKinds(), true)},
-      {"@EXTERNAL_HEAT_TRANSFER@", JsonList(b::ExternalHeatTransferKinds(), true)},
+      {"@EXTERNAL_HEAT_TRANSFER@", JsonList(KindTags(ModelFamily::ExternalHeatTransfer), true)},
       {"@WALL_MATERIAL@", JsonList(b::WallMaterialKinds())},
       {"@WALL_BOUNDARY@", JsonList(b::WallBoundaryKinds())},
       {"@BED_SHAPE@", JsonList(b::BedShapeKinds())},

@@ -2240,13 +2240,14 @@ class Layer(_Node):
         return self._set_model("set_internal_heat_transfer", kind, values)
 
     def set_external_heat_transfer(self, kind: str, **values: Value) -> "Layer":
-        """Wall-to-ambient heat transfer: ``"constant"`` (external_htc), ``"holman"``
-        (holman_c, holman_m, holman_n, external_velocity), ``"churchill_bernstein"`` (air crossing
-        the column, a cylinder in crossflow; external_velocity), natural convection to still air,
+        """Wall-to-ambient heat transfer: ``"constant"`` (external_htc), ``"churchill_bernstein"``
+        (air crossing the column, a cylinder in crossflow; external_velocity), natural convection to still air,
         ``"churchill_chu_vertical"``, ``"churchill_chu_horizontal"`` or ``"yang_vertical_cylinder"``
         (a vertical column at any height-to-diameter ratio; no values), or natural and forced
         convection together, ``"mixed_convection_vertical"`` or ``"mixed_convection_horizontal"``
-        (external_velocity, mixed_convection_exponent)."""
+        (external_velocity, mixed_convection_exponent). ``"holman"`` (legacy; holman_c, holman_m,
+        holman_n, external_velocity) has the default constants of turbulent flow in a pipe, not of
+        air that crosses a column: use ``"churchill_bernstein"``."""
         return self._set_model("set_external_heat_transfer", kind, values)
 
     @property

@@ -23,9 +23,13 @@
 // slender-column deck warning. The solver-level checks are in
 // validation/test_natural_convection_solver.cpp.
 
+#include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <filesystem>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include <cereal/archives/json.hpp>
 #include <gtest/gtest.h>
@@ -34,9 +38,11 @@
 #include "adsim/equations/heat_transfer_model.h"
 #include "adsim/objects/deck_builder.h"
 #include "adsim/objects/deck_edit.h"
+#include "adsim/objects/deck_view.h"
 #include "adsim/objects/model_kinds.h"
 #include "adsim/objects/reactor.h"
 #include "adsim/objects/user_data.h"
+#include "adsim/simulation.h"
 #include "adsim/solver/deck_warnings.h"
 
 namespace adsim {
@@ -258,9 +264,10 @@ TEST(MixedConvection, MonotoneAndContinuous) {
 
 TEST(NaturalConvection, KindsAndFactory) {
   const auto& tags = build::ExternalHeatTransferKinds();
-  ASSERT_EQ(tags.size(), 8u);
-  EXPECT_EQ(tags[6], "mixed_convection_vertical");
-  EXPECT_EQ(tags[7], "mixed_convection_horizontal");
+  // The offered kinds: every kind but the legacy holman.
+  EXPECT_EQ(tags, (std::vector<std::string>{"constant", "churchill_chu_vertical", "churchill_chu_horizontal",
+                                            "yang_vertical_cylinder", "churchill_bernstein",
+                                            "mixed_convection_vertical", "mixed_convection_horizontal"}));
   for (auto t : {ExternalHeatTransferType::MIXED_CONVECTION_VERTICAL, ExternalHeatTransferType::MIXED_CONVECTION_HORIZONTAL}) {
     auto m = CreateExternalHeatTransferModel(t);
     ASSERT_TRUE(m);
@@ -271,11 +278,6 @@ TEST(NaturalConvection, KindsAndFactory) {
     EXPECT_EQ(f[1].first, "mixed_convection_exponent");
     EXPECT_DOUBLE_EQ(f[1].second->Get(), 3.0);
   }
-  EXPECT_EQ(tags[1], "holman");
-  EXPECT_EQ(tags[2], "churchill_chu_vertical");
-  EXPECT_EQ(tags[3], "churchill_chu_horizontal");
-  EXPECT_EQ(tags[4], "yang_vertical_cylinder");
-  EXPECT_EQ(tags[5], "churchill_bernstein");
   auto cb = CreateExternalHeatTransferModel(ExternalHeatTransferType::CHURCHILL_BERNSTEIN);
   ASSERT_TRUE(cb);
   EXPECT_EQ(cb->GetModelType(), ExternalHeatTransferType::CHURCHILL_BERNSTEIN);
@@ -384,6 +386,45 @@ TEST(NaturalConvection, SlenderColumnWarning) {
   Bed iso = SmallBed(T::CHURCHILL_CHU_VERTICAL, 1.0, 0.03);
   iso.equations_.energy_balance_mode_ = EnergyBalanceMode::ISOTHERMAL;
   EXPECT_TRUE(NaturalConvectionWarnings(iso).empty());
+}
+
+// holman is legacy: not offered, still accepted by the builder with its own
+// parameters, and named in the deck view and its schema. Each kind is named by
+// its enum value over every tag, so the kinds after holman keep their names.
+TEST(ForcedConvection, HolmanIsLegacy) {
+  for (const KindDescriptor& k : KindDescriptors(ModelFamily::ExternalHeatTransfer))
+    EXPECT_EQ(k.legacy, k.tag == "holman") << k.tag;
+
+  UserData d;
+  d.bed = SmallBed(ExternalHeatTransferType::CONSTANT, 1.0, 0.03);
+  const LayerID id = d.bed.layers_.layers_.front().id_;
+  for (const KindDescriptor& k : KindDescriptors(ModelFamily::ExternalHeatTransfer)) {
+    SCOPED_TRACE(k.tag);
+    build::SetExternalHeatTransfer(d, id, k.tag);
+    std::string view = DeckView(d);
+    view.erase(std::remove_if(view.begin(), view.end(), [](unsigned char ch) { return std::isspace(ch); }), view.end());
+    EXPECT_NE(view.find("\"external_heat_transfer\":\"" + k.tag + "\""), std::string::npos);
+    EXPECT_NE(DeckViewSchema().find("\"" + k.tag + "\""), std::string::npos);
+  }
+
+  build::SetExternalHeatTransfer(d, id, "holman");
+  auto* h = dynamic_cast<ExternalHeatTransferModel_Holman*>(
+      d.bed.layers_.layers_.front().equations_.external_heat_transfer_model_.get());
+  ASSERT_TRUE(h);
+  EXPECT_DOUBLE_EQ(h->c.Get(), 0.027);
+  EXPECT_DOUBLE_EQ(h->m.Get(), 0.8);
+  EXPECT_NEAR(h->n.Get(), 1.0 / 3.0, 1e-9);
+}
+
+// An existing deck that stores holman: the deck view and its schema name it.
+TEST(ForcedConvection, DeckViewNamesHolmanOfAnExistingDeck) {
+  const auto deck = std::filesystem::current_path() / ".." / "examples" / "decks" / "Ward2022_Q100ccm.json";
+  Simulation sim = Simulation::FromFile(deck.string());
+  std::string view = DeckView(sim.Data());
+  view.erase(std::remove_if(view.begin(), view.end(), [](unsigned char ch) { return std::isspace(ch); }), view.end());
+  EXPECT_NE(view.find("\"external_heat_transfer\":\"holman\""), std::string::npos);
+  EXPECT_EQ(view.find("\"external_heat_transfer\":\"churchill_chu_vertical\""), std::string::npos);
+  EXPECT_NE(DeckViewSchema().find("\"holman\""), std::string::npos);
 }
 
 // Switching holman <-> churchill_bernstein keeps the shared external velocity.

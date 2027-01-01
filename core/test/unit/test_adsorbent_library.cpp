@@ -30,6 +30,7 @@
 #include <gtest/gtest.h>
 #include <cereal/external/rapidjson/document.h>
 
+#include "adsim/math/constants.h"
 #include "adsim/objects/adsorbent_library.h"
 #include "adsim/objects/porous_media.h"
 #include "adsim/objects/user_data.h"
@@ -497,6 +498,60 @@ TEST(AdsorbentLibraryTest, SourcePointsLoadConvertAndGiveFiniteFitStatistics) {
   const auto& tif = cat.RawEntry("tifsix_3_ni_low2024")["isotherms"][0]["source_points"];
   EXPECT_STREQ(tif["units"]["T"].GetString(), "C");  // AIF _units_temperature degC
   EXPECT_DOUBLE_EQ(tif["T"][0].GetDouble() + 273.15, 288.15);
+}
+
+// MSC CT-350 (Marcinek 2021): the numbers the entry states about itself. The
+// Table 1 fit reproduces every SI point above 0.9 bar (rms per isotherm, worst
+// point), is poor below it, and the stored heats are the slope of ln p against
+// 1/T at a constant 0.5 mol/kg through the SI points.
+TEST(AdsorbentLibraryTest, CMSCT350FitAndHeatsFollowTheSourcePoints) {
+  const auto& cat = Cat();
+  const AdsorbentLibraryEntry* e = nullptr;
+  for (const auto& x : cat.lib.entries)
+    if (x.key == "cms_ct350_marcinek2021") e = &x;
+  ASSERT_NE(e, nullptr);
+  Adsorbent ads;
+  LoadBlob(*e, ads);
+  for (const auto& im : cat.RawEntry(e->key)["isotherms"].GetArray()) {
+    const std::string c = im["component"].GetString();
+    const auto& sp = im["source_points"];
+    ASSERT_STREQ(sp["units"]["p"].GetString(), "bar");
+    ASSERT_STREQ(sp["units"]["T"].GetString(), "C");
+    ASSERT_EQ(sp["p"].Size(), c == "Oxygen" ? 72u : 63u);
+    std::vector<double> inv_T, ln_p;
+    for (double T_C : {20.0, 40.0, 60.0}) {
+      SCOPED_TRACE(c + " " + std::to_string(T_C));
+      const double T = T_C + 273.15;
+      double sum = 0.0, worst = 0.0, worst_low = 0.0;
+      int n = 0;
+      double p0 = 0.0, w0 = 0.0;
+      const double w_ref = 0.5;
+      for (rapidjson::SizeType i = 0; i < sp["p"].Size(); ++i) {
+        if (sp["T"][i].GetDouble() != T_C) continue;
+        const double p = sp["p"][i].GetDouble(), w = sp["q"][i].GetDouble();
+        const double err = std::abs(Loading(ads, c, T, p * 1e5) / w - 1.0);
+        if (p > 0.9) { sum += err * err; worst = std::max(worst, err); ++n; }
+        else worst_low = std::max(worst_low, err);
+        if (w0 > 0.0 && w0 < w_ref && w >= w_ref) {
+          inv_T.push_back(1.0 / T);
+          ln_p.push_back(std::log(p0) + std::log(w_ref / w0) / std::log(w / w0) * std::log(p / p0));
+        }
+        p0 = p; w0 = w;
+      }
+      ASSERT_GE(n, 9);
+      EXPECT_LT(std::sqrt(sum / n), 0.012);
+      EXPECT_LT(worst, 0.021);
+      EXPECT_GT(worst_low, 0.10);  // the range_note's warning still holds
+    }
+    ASSERT_EQ(inv_T.size(), 3u);
+    const double mx = (inv_T[0] + inv_T[1] + inv_T[2]) / 3.0, my = (ln_p[0] + ln_p[1] + ln_p[2]) / 3.0;
+    double sxy = 0.0, sxx = 0.0;
+    for (int i = 0; i < 3; ++i) { sxy += (inv_T[i] - mx) * (ln_p[i] - my); sxx += (inv_T[i] - mx) * (inv_T[i] - mx); }
+    const double stored = ads.adsorption_source_.heat_of_adsorption_.at(c).Get();
+    EXPECT_NEAR(-constants::kIdealGasConstant * sxy / sxx, stored, 50.0) << c;
+    // The fit implies the same heat near that loading (about 1.5 bar at 20 C).
+    EXPECT_NEAR(IsostericHeat(ads.adsorption_source_.GetIsotherm(c).get(), c, 293.15, 1.5e5, 1.0), stored, 0.05 * stored) << c;
+  }
 }
 
 }  // namespace adsim

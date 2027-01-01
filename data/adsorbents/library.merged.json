@@ -68,8 +68,8 @@
     "carbon-molecular-sieve": {
       "name": "Carbon molecular sieve",
       "family": "carbon",
-      "recommended": "cms_3kt_zhang2021",
-      "recommended_reason": "The only entry: measured by the authors (CH4, O2 and N2 at 308 K). It is an equilibrium description of a kinetically selective sorbent.",
+      "recommended": "cms_ct350_marcinek2021",
+      "recommended_reason": "Measured by the authors on a named commercial sieve for N2 generation (O2 and N2, 20-60 C, 0-20 bar), with the data tabulated and the particle properties printed. The CMS-3KT variant is a fit at one temperature (308 K); use it for CH4. Both are equilibrium descriptions of kinetically selective sorbents.",
       "aliases": []
     },
     "mg-mof-74": {
@@ -257,6 +257,10 @@
     "zhang2021": {
       "citation": "Zhang, J., Liu, H., Zhou, F., Li, X., Wei, K., Song, J. (2021). Enrichment of Oxygen-Containing Low-Concentration Coalbed Methane with CMS-3KT as the Adsorbent. ACS Omega 6, 6914-6923.",
       "doi": "10.1021/acsomega.0c06148"
+    },
+    "marcinek2021": {
+      "citation": "Marcinek, A., Möller, A., Guderian, J., Bathen, D. (2021). Dynamic simulation of high-purity twin-bed N2-PSA plants. Adsorption 27, 1149-1173 (incl. Supplementary Information).",
+      "doi": "10.1007/s10450-021-00320-0"
     }
   },
   "entries": [
@@ -9326,11 +9330,739 @@
       }
     },
     {
+      "key": "cms_ct350_marcinek2021",
+      "file": "cms_ct350_marcinek2021.json",
+      "label": "Carbon molecular sieve (MSC CT-350, O2/N2 to 20 bar)",
+      "material": "Carbon molecular sieve Shirasagi MSC CT-350 (CarboTech), cylindrical pellets",
+      "material_id": "carbon-molecular-sieve",
+      "variant": "MSC CT-350, O2/N2 to 20 bar",
+      "status": "sourced",
+      "applications": [
+        "nitrogen generation from air (N2 PSA)"
+      ],
+      "components": [
+        "Oxygen",
+        "Nitrogen"
+      ],
+      "sources": [
+        {
+          "id": "marcinek2021",
+          "refs": "Table 1 and eqs 8-11 (Sips fits), Section 2 (isotherm range, IAST), Table 2 and Fig. 2 (heats of adsorption), Table 3 (voidages, particle radius, conductivity, heat capacity); SI Table 17 (pellet, bulk density), SI Tables 18-19 (isotherm points)"
+        }
+      ],
+      "isotherms": [
+        {
+          "component": "Oxygen",
+          "ref": "Table 1, temperature-dependent Sips (eqs 8-11), O2 row",
+          "data_quality": "measured_tabulated",
+          "T_range_K": [
+            293.15,
+            333.15
+          ],
+          "P_range_Pa": [
+            0,
+            2000000
+          ],
+          "range_note": "Gravimetric pure-gas isotherms at 20, 40 and 60 C, 0-20 bar abs (Section 2). The fit is good only above about 0.9 bar: rms error 0.6-1.0 % and at most 2.1 % against SI Table 18 there. Below 0.9 bar the rms error is 10-26 %; at 20 C the fit is 51 % high at 0.0094 bar. Do not use the pure-gas loading of this fit at trace partial pressures without a check.",
+          "source_points": {
+            "kind": "measured",
+            "quantity": "as_measured",
+            "units": {
+              "p": "bar",
+              "q": "mmol/g",
+              "T": "C"
+            },
+            "source": "marcinek2021",
+            "ref": "Supplementary Information (10450_2021_320_MOESM1_ESM.docx), Table 18",
+            "note": "Gravimetric (magnetic suspension balance, sample volume from helium buoyancy) pure-gas points as tabulated, the data that the Table 1 parameters were fitted to. The table prints the loading in mol/g; the values here are 1000 times the printed ones. The paper does not say whether the loading is excess or absolute.",
+            "T": [
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60
+            ],
+            "p": [
+              0.00942,
+              0.0146,
+              0.0205,
+              0.0291,
+              0.03956,
+              0.0797,
+              0.1511,
+              0.2045,
+              0.354,
+              0.554,
+              0.964,
+              1.469,
+              1.969,
+              2.979,
+              3.989,
+              5.004,
+              7.529,
+              10.049,
+              12.569,
+              15.079,
+              17.594,
+              18.599,
+              19.609,
+              19.809,
+              0.00962,
+              0.01424,
+              0.01944,
+              0.02932,
+              0.04216,
+              0.0791,
+              0.1535,
+              0.2031,
+              0.345,
+              0.55,
+              0.955,
+              1.46,
+              1.96,
+              2.97,
+              3.98,
+              4.985,
+              7.51,
+              10.03,
+              12.54,
+              15.055,
+              17.565,
+              18.565,
+              19.565,
+              20.035,
+              0.00916,
+              0.01426,
+              0.01968,
+              0.03034,
+              0.0456,
+              0.0939,
+              0.1545,
+              0.1937,
+              0.349,
+              0.549,
+              0.954,
+              1.464,
+              1.964,
+              2.974,
+              3.979,
+              4.994,
+              7.514,
+              10.039,
+              12.549,
+              15.059,
+              17.569,
+              18.569,
+              19.564,
+              20.034
+            ],
+            "q": [
+              0.004209,
+              0.006723,
+              0.009653,
+              0.01384,
+              0.01887,
+              0.03736,
+              0.06895,
+              0.09253,
+              0.1455,
+              0.2223,
+              0.3564,
+              0.4994,
+              0.6219,
+              0.8285,
+              0.9977,
+              1.141,
+              1.424,
+              1.638,
+              1.808,
+              1.948,
+              2.066,
+              2.108,
+              2.149,
+              2.157,
+              0.00339,
+              0.004682,
+              0.006385,
+              0.008982,
+              0.01284,
+              0.02357,
+              0.04465,
+              0.05884,
+              0.09447,
+              0.1458,
+              0.2395,
+              0.3456,
+              0.4397,
+              0.6025,
+              0.7414,
+              0.8627,
+              1.109,
+              1.302,
+              1.459,
+              1.591,
+              1.704,
+              1.745,
+              1.784,
+              1.803,
+              0.002679,
+              0.003848,
+              0.005382,
+              0.007729,
+              0.01088,
+              0.02001,
+              0.03188,
+              0.03905,
+              0.06483,
+              0.09969,
+              0.1652,
+              0.2405,
+              0.3095,
+              0.4348,
+              0.5446,
+              0.643,
+              0.8489,
+              1.017,
+              1.159,
+              1.28,
+              1.385,
+              1.425,
+              1.463,
+              1.482
+            ]
+          }
+        },
+        {
+          "component": "Nitrogen",
+          "ref": "Table 1, temperature-dependent Sips (eqs 8-11), N2 row",
+          "data_quality": "measured_tabulated",
+          "T_range_K": [
+            293.15,
+            333.15
+          ],
+          "P_range_Pa": [
+            0,
+            2000000
+          ],
+          "range_note": "Gravimetric pure-gas isotherms at 20, 40 and 60 C, 0-20 bar abs (Section 2); SI Table 19 ends at 20.0 bar (20 C), 12.5 bar (40 C) and 15.1 bar (60 C). The fit is good only above about 0.9 bar: rms error 0.4-1.2 % and at most 1.8 % against SI Table 19 there. Below 0.9 bar the rms error is 16-31 %; at 20 C the fit is 77 % high at 0.0091 bar. Do not use the pure-gas loading of this fit at trace partial pressures without a check.",
+          "source_points": {
+            "kind": "measured",
+            "quantity": "as_measured",
+            "units": {
+              "p": "bar",
+              "q": "mmol/g",
+              "T": "C"
+            },
+            "source": "marcinek2021",
+            "ref": "Supplementary Information (10450_2021_320_MOESM1_ESM.docx), Table 19",
+            "note": "Gravimetric (magnetic suspension balance, sample volume from helium buoyancy) pure-gas points as tabulated, the data that the Table 1 parameters were fitted to. The table prints the loading in mol/g; the values here are 1000 times the printed ones. The paper does not say whether the loading is excess or absolute.",
+            "T": [
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              20,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              40,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60,
+              60
+            ],
+            "p": [
+              0.00908,
+              0.01718,
+              0.03284,
+              0.05982,
+              0.1015,
+              0.1847,
+              0.25,
+              0.545,
+              0.95,
+              1.46,
+              1.97,
+              2.975,
+              3.99,
+              5.0,
+              7.52,
+              10.04,
+              12.555,
+              15.06,
+              17.56,
+              18.555,
+              20.025,
+              0.00888,
+              0.01184,
+              0.01842,
+              0.0332,
+              0.06,
+              0.0947,
+              0.1387,
+              0.1681,
+              0.1969,
+              0.3575,
+              0.415,
+              0.545,
+              0.945,
+              1.45,
+              1.95,
+              2.965,
+              3.965,
+              4.975,
+              7.495,
+              10.015,
+              12.52,
+              0.00914,
+              0.01634,
+              0.01934,
+              0.03062,
+              0.0596,
+              0.1003,
+              0.1469,
+              0.2069,
+              0.29,
+              0.35,
+              0.55,
+              0.955,
+              1.46,
+              1.965,
+              2.97,
+              3.98,
+              4.99,
+              7.52,
+              10.04,
+              12.55,
+              15.065
+            ],
+            "q": [
+              0.004844,
+              0.01106,
+              0.02022,
+              0.03799,
+              0.06074,
+              0.1034,
+              0.1314,
+              0.2471,
+              0.3779,
+              0.5125,
+              0.6253,
+              0.8053,
+              0.9461,
+              1.064,
+              1.287,
+              1.452,
+              1.58,
+              1.683,
+              1.767,
+              1.796,
+              1.837,
+              0.003425,
+              0.005339,
+              0.008254,
+              0.01365,
+              0.02254,
+              0.03484,
+              0.04964,
+              0.06136,
+              0.07353,
+              0.1232,
+              0.1392,
+              0.171,
+              0.2654,
+              0.367,
+              0.4551,
+              0.6038,
+              0.7253,
+              0.829,
+              1.032,
+              1.189,
+              1.313,
+              0.00248,
+              0.004925,
+              0.006832,
+              0.01028,
+              0.01728,
+              0.02913,
+              0.03738,
+              0.04819,
+              0.06126,
+              0.08503,
+              0.1257,
+              0.1955,
+              0.2727,
+              0.342,
+              0.4606,
+              0.5571,
+              0.6401,
+              0.814,
+              0.9507,
+              1.062,
+              1.156
+            ]
+          }
+        }
+      ],
+      "heat_of_adsorption": {
+        "Oxygen": {
+          "value": 17900.0,
+          "provenance": "derived",
+          "ref": "Constant-loading (isosteric) heat at 0.5 mol/kg: slope of ln p against 1/T through the SI Table 18 points at 20, 40 and 60 C (ln p interpolated linearly in ln w), 17.9 kJ/mol. Fig. 2 and Table 2 print lower values (13.9 kJ/mol at 0.5 mol/kg and 20 C) because the paper takes the slope at constant coverage w/w_s(T), not at constant loading (see notes)"
+        },
+        "Nitrogen": {
+          "value": 17700.0,
+          "provenance": "derived",
+          "ref": "Constant-loading (isosteric) heat at 0.5 mol/kg: slope of ln p against 1/T through the SI Table 19 points at 20, 40 and 60 C (ln p interpolated linearly in ln w), 17.7 kJ/mol. Fig. 2 and Table 2 print lower values (13.0 kJ/mol at 0.5 mol/kg and 20 C) because the paper takes the slope at constant coverage w/w_s(T), not at constant loading (see notes)"
+        }
+      },
+      "properties": {
+        "particle_density": {
+          "value": 1195.0,
+          "provenance": "derived",
+          "ref": "Bulk density / (1 - inter-particle voidage) = 712.005 / (1 - 0.404) = 1195 kg/m3 (SI Table 17, left adsorber; Table 3). The right adsorber (710.247 g/l) gives 1192 kg/m3. The source prints no particle density"
+        },
+        "heat_capacity": {
+          "value": 880.0,
+          "provenance": "source",
+          "ref": "Table 3, adsorbent specific heat capacity 880 J/(kg K)"
+        },
+        "particle_voidage": {
+          "value": 0.234,
+          "provenance": "source",
+          "ref": "Table 3, intra-particle voidage 0.234 m3 void per m3 pellet"
+        },
+        "particle_diameter": {
+          "value": 0.00166,
+          "provenance": "derived",
+          "ref": "2 x adsorbent particle radius 0.830 mm (Table 3; statistical analysis of 100 pellets, Section 2). SI Table 17 gives a pellet diameter of 1.8 +/- 0.2 mm for the cylinders"
+        },
+        "thermal_conductivity": {
+          "value": 0.675,
+          "provenance": "source",
+          "ref": "Table 3, adsorbent thermal conductivity k_sz 0.675 W/(m K) (listed in the paper's symbols as the effective axial solid-phase conductivity)"
+        }
+      },
+      "example_decks": [],
+      "example_deck_note": "No bundled example deck uses this entry.",
+      "notes": [
+        "Mapping to the engine's Sips 2 kind: A1 = w_s0, A2 = -chi, B1 = b0 exp(-Q/(R T0)) (b0 in 1/bar converted to 1/Pa), B2 = Q, C1 = 1/n0, C2 = alpha, T_ref = T0. The two gases have separate fits and saturation capacities, so mixtures use the IAST mixing rule, as in the paper (Section 2).",
+        "The source does not print the reference temperature T0 of eqs 9-11. The entry uses T0 = 293.15 K, which a check against the SI points identifies: above 0.9 bar the Table 1 parameters reproduce them with an rms error of 0.3-0.9 % per isotherm with T0 = 293.15 K, against 24-31 % with 273.15 K and 6-9 % with 298.15 K.",
+        "The exponent has a different temperature form: the paper has 1/n = 1/n0 + alpha (1 - T0/T) (eq 11) and Sips 2 has 1/n = C1 + C2 (T/T_ref - 1). The two agree at 20 C. At 1.6 bar the loading differs by at most 0.5 % between 5 and 45 C and by 1.2 % at 60 C; the difference grows at lower pressure (O2 at 0.1 bar: 1.1 % at 45 C, 2.8 % at 60 C). The errors in the range notes are those of the engine form.",
+        "The heats in the paper (Fig. 2, Table 2) are Clausius-Clapeyron slopes at constant coverage w/w_s(T) (SI eqs 21-26). Because w_s falls with temperature, they are lower than the isosteric heat, which is the slope at constant loading and is what the engine's default heat-of-adsorption convention expects. The SI points give 17.7-18.1 kJ/mol for O2 and 17.3-18.6 kJ/mol for N2 at constant loadings of 0.2-1.0 mol/kg. To repeat the paper's own model, set the heats from Table 2. The Sips parameter Q (12.22 and 11.87 kJ/mol) is the constant-coverage value at half coverage, not an isosteric heat.",
+        "The paper compares IAST over these fits with measured 20/80 O2/N2 loadings at 1-10 bar (Section 2, Fig. 3): the largest relative error is 11.2 % at 20 C, 1.84 % at 40 C and 5.07 % at 60 C.",
+        "Air separation on this sieve is kinetic (O2 enters the micropores faster than N2); no mass-transfer constant is bundled. The paper prints micropore rate parameters that the authors fitted to their PSA runs (Section 2.2, for the quadratic driving force of eqs 4-5: sorption frequency factor 1.208e-6 m2/s and activation energy 1.62 kJ/mol for O2, 8.186e-5 m2/s and 25.10 kJ/mol for N2). With this equilibrium description alone there is almost no O2/N2 selectivity."
+      ],
+      "recommended": true,
+      "adsorbent": {
+        "value0": {
+          "cereal_class_version": 6,
+          "Name": "MSC CT-350 (Marcinek 2021)",
+          "Density": {
+            "cereal_class_version": 2,
+            "Value": 1195.0,
+            "Expression": "1195",
+            "DisplayUnitIndex": 0
+          },
+          "Specific_Heat_Capacity": {
+            "Value": 880.0,
+            "Expression": "8.8e+02",
+            "DisplayUnitIndex": 0
+          },
+          "Thermal_Conductivity": {
+            "Value": 0.675,
+            "Expression": "0.675",
+            "DisplayUnitIndex": 0
+          },
+          "Adsorption_Source": {
+            "cereal_class_version": 2,
+            "Mass_Transfer_Models": [],
+            "Heat_Of_Adsorption": [
+              {
+                "key": "Nitrogen",
+                "value": {
+                  "Value": 17700.0,
+                  "Expression": "1.77e+04",
+                  "DisplayUnitIndex": 0
+                }
+              },
+              {
+                "key": "Oxygen",
+                "value": {
+                  "Value": 17900.0,
+                  "Expression": "1.79e+04",
+                  "DisplayUnitIndex": 0
+                }
+              }
+            ],
+            "Isotherms": [
+              {
+                "key": 13,
+                "value": {
+                  "polymorphic_id": 2147483649,
+                  "polymorphic_name": "adsim::Sips2Isotherm",
+                  "ptr_wrapper": {
+                    "valid": 1,
+                    "data": {
+                      "cereal_class_version": 2,
+                      "value0": {},
+                      "Isotherm_Params": [
+                        {
+                          "key": "Nitrogen",
+                          "value": {
+                            "cereal_class_version": 0,
+                            "IP_A1": {
+                              "Value": 2.707,
+                              "Expression": "2.707",
+                              "DisplayUnitIndex": 0
+                            },
+                            "IP_A2": {
+                              "Value": -1.146,
+                              "Expression": "-1.146",
+                              "DisplayUnitIndex": 0
+                            },
+                            "IP_B1": {
+                              "Value": 9.24664633047936e-09,
+                              "Expression": "9.24664633047936e-09",
+                              "DisplayUnitIndex": 0
+                            },
+                            "IP_B2": {
+                              "Value": 11870.0,
+                              "Expression": "1.187e+04",
+                              "DisplayUnitIndex": 0
+                            },
+                            "IP_C1": {
+                              "Value": 0.8438818565400843,
+                              "Expression": "0.8438818565400843",
+                              "DisplayUnitIndex": 0
+                            },
+                            "IP_C2": {
+                              "Value": 0.2263,
+                              "Expression": "0.2263",
+                              "DisplayUnitIndex": 0
+                            },
+                            "IP_T_ref": {
+                              "Value": 293.15,
+                              "Expression": "293.15",
+                              "DisplayUnitIndex": 0
+                            }
+                          }
+                        },
+                        {
+                          "key": "Oxygen",
+                          "value": {
+                            "IP_A1": {
+                              "Value": 3.384,
+                              "Expression": "3.384",
+                              "DisplayUnitIndex": 0
+                            },
+                            "IP_A2": {
+                              "Value": -1.104,
+                              "Expression": "-1.104",
+                              "DisplayUnitIndex": 0
+                            },
+                            "IP_B1": {
+                              "Value": 6.2722296244828945e-09,
+                              "Expression": "6.2722296244828945e-09",
+                              "DisplayUnitIndex": 0
+                            },
+                            "IP_B2": {
+                              "Value": 12220.0,
+                              "Expression": "1.222e+04",
+                              "DisplayUnitIndex": 0
+                            },
+                            "IP_C1": {
+                              "Value": 0.8928571428571428,
+                              "Expression": "0.8928571428571428",
+                              "DisplayUnitIndex": 0
+                            },
+                            "IP_C2": {
+                              "Value": 0.3341,
+                              "Expression": "0.3341",
+                              "DisplayUnitIndex": 0
+                            },
+                            "IP_T_ref": {
+                              "Value": 293.15,
+                              "Expression": "293.15",
+                              "DisplayUnitIndex": 0
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ],
+            "Isotherm_Map": [
+              {
+                "key": "Nitrogen",
+                "value": 13
+              },
+              {
+                "key": "Oxygen",
+                "value": 13
+              }
+            ],
+            "Mixing_Rule": 1,
+            "Heat_Of_Adsorption_Mode": []
+          },
+          "Particle_Void_Fraction": {
+            "Value": 0.234,
+            "Expression": "0.234",
+            "DisplayUnitIndex": 0
+          },
+          "Reaction_Source": {
+            "cereal_class_version": 2,
+            "Reactions": [],
+            "Next_Reaction_ID": 0,
+            "Reference_Capacities": []
+          },
+          "Pore_Structure": {
+            "cereal_class_version": 2,
+            "Pore_Radius": {
+              "Value": 0.0,
+              "Expression": "0",
+              "DisplayUnitIndex": 0
+            },
+            "Tortuosity": {
+              "Value": 3.0,
+              "Expression": "3",
+              "DisplayUnitIndex": 0
+            },
+            "Permeability": {
+              "Value": 0.0,
+              "Expression": "0",
+              "DisplayUnitIndex": 0
+            }
+          }
+        }
+      }
+    },
+    {
       "key": "cms_3kt_zhang2021",
       "file": "cms_3kt_zhang2021.json",
-      "label": "Carbon molecular sieve",
+      "label": "Carbon molecular sieve (CMS-3KT, CH4/O2/N2 at 308 K)",
       "material": "Carbon molecular sieve CMS-3KT (Gongyi Tenglong)",
       "material_id": "carbon-molecular-sieve",
+      "variant": "CMS-3KT, CH4/O2/N2 at 308 K",
       "status": "sourced",
       "applications": [
         "coal-bed methane enrichment (CH4/O2/N2)"
@@ -9440,7 +10172,7 @@
         "Non-competitive Sips per component, q = q_m (b p)^(1/n) / (1 + (b p)^(1/n)), exactly the engine's Sips kind; b converted from MPa^-1 to 1/Pa.",
         "CMS separations are kinetic (O2 > N2 >> CH4, Table 2 diffusion time constants); no mass-transfer constant is bundled."
       ],
-      "recommended": true,
+      "recommended": false,
       "adsorbent": {
         "value0": {
           "cereal_class_version": 6,
