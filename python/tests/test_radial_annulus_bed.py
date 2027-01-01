@@ -16,6 +16,7 @@ def _annulus(**values):
     for layer in sim.layers:
         layer.cells = 10
     sim.bed.set_shape("radial_annulus", **{"inner_radius": "25 cm", "height": 0.01, **values})
+    sim.wall.set_boundary("zero_flux")
     return sim
 
 
