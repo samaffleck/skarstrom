@@ -193,7 +193,7 @@ The dual-site extended form adds a second competitive term with its own denomina
 
 ## Multi-Site Langmuir (Nitta 1984)
 
-!!! note "New in 0.30"
+!!! note "New in 0.31"
 
 One molecule of component $i$ occupies $a_i$ sites of a homogeneous surface. The model is from Nitta, Shigetomi, Kuro-oka and Katayama, *J. Chem. Eng. Japan* 17 (1984) 45, [doi:10.1252/jcej.17.45](https://doi.org/10.1252/jcej.17.45). The engine has the form without interactions between adsorbed molecules. There are two kinds with the same parameters:
 

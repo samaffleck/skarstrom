@@ -69,7 +69,7 @@ The fitter counts two temperatures as different when they differ by more than 0.
 - The CO₂-with-water kinds `toth_wadst`, `toth_humid` and `toth_catso`.
 - The type V water isotherm `cubic_langmuir`.
 - Freundlich in concentration, `freundlich_c`.
-- Multi-site Langmuir, `multi_site_langmuir_p` (*New in 0.30.*). The fitter searches $a$ from 1 to 20.
+- Multi-site Langmuir, `multi_site_langmuir_p` (*New in 0.31.*). The fitter searches $a$ from 1 to 20.
 
 The other kinds (`inert`, `anti_langmuir`, `redlich_peterson`, `arrhenius_sips`, `extended_langmuir_freundlich`, `extended_single_site_langmuir_c`, `extended_dual_site_langmuir_c`, `extended_multi_site_langmuir_p`) have no default set-up. `skarstrom.fit_isotherm` refuses them with a `ValueError`. In C++, `isofit::Fit` can fit them if you give a full `ParamSpec` list with bounds. An extended kind fits its pure-component limit (one component).
 
