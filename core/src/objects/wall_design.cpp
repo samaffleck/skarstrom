@@ -203,15 +203,16 @@ namespace adsim {
   }
 
   std::optional<WallDesignInput> WallDesignInputFor(const Bed& bed) {
+    // A radial annulus: its outer shell, a cylinder of inner diameter 2 r_o and
+    // the height of the bed.
     const auto* cyl = std::get_if<CylinderBed>(&bed.shape_);
-    if (!cyl) return std::nullopt;
+    if (!cyl && !bed.RadialAnnulus()) return std::nullopt;
     const auto& w = bed.wall_;
     WallDesignInput in;
     in.code = w.design_code_;
     in.material = w.material;
-    in.inner_diameter = cyl->diameter.Get();
-    in.length = 0.0;
-    for (const auto& layer : bed.layers_.layers_) in.length += layer.domain_.length.Get();
+    in.inner_diameter = cyl ? cyl->diameter.Get() : bed.GetHydraulicDiameter();
+    in.length = bed.GetShellHeight();
     in.design_pressure = w.design_pressure_.Get();
     in.design_temperature = w.design_temperature_.Get();
     in.joint_efficiency = w.weld_joint_efficiency_.Get();

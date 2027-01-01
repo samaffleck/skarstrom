@@ -47,8 +47,8 @@ namespace adsim {
 // Version 6 has no capacity-factor modes "none" (K = 1) and "fixed": a version 5
 // file with one of them loads with "slope" and a report warning.
 // Version 7 adds the bed shape "tapered"; the layout of every other deck is
-// that of version 6.
-inline constexpr int kDeckFormatVersion = 7;
+// that of version 6. Version 8 adds the bed shape "radial_annulus" in the same way.
+inline constexpr int kDeckFormatVersion = 8;
 
 // What a load read and what it changed.
 struct DeckLoadReport {
@@ -131,8 +131,8 @@ inline std::string SaveDeckV2(UserData& data) { return SaveDeck(data); }
 // JSON Schema (draft 4) of the document that SaveDeck writes. Its kind unions come from
 // the engine's kind descriptors and its keys from the parameter registry, so
 // a new kind or parameter is in the schema without an edit. The repository
-// keeps a copy in docs/schema/deck-v7.json (deck-v2.json to deck-v6.json are the
-// frozen schemas of versions 2 to 6).
+// keeps a copy in docs/schema/deck-v8.json (deck-v2.json to deck-v7.json are the
+// frozen schemas of versions 2 to 7).
 std::string DeckFileSchema();
 
 }  // namespace adsim

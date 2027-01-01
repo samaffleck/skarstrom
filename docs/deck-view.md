@@ -174,10 +174,10 @@ The `values` of a structured layer still have `particle_diameter`. No closure th
 
 ### Bed
 
-`shape` is the kind of the bed shape (`cylinder`, `square`, `rectangle`, `tapered`). `values` holds the dimensions of this shape.
+`shape` is the kind of the bed shape (`cylinder`, `square`, `rectangle`, `tapered`, `radial_annulus`). `values` holds the dimensions of this shape.
 
 !!! note "New in 0.30"
-    The shape `tapered` and the bed field `derived`.
+    The shapes `tapered` and `radial_annulus`, and the bed field `derived`.
 
 `derived` lists read-only values, with the same fields as the `derived` list of a layer. The engine calculates them from the volumes of the cells that the solver uses. `value` is `null` for a deck without a layer.
 
@@ -185,6 +185,7 @@ The `values` of a structured layer still have `particle_diameter`. No closure th
 |---|---|---|
 | `bed_volume` | Volume of the packed bed; void regions are not included | m³ |
 | `adsorbent_mass` | Mass of all the solids in the layers | kg |
+| `outer_radius` | Outer radius of the packing: `bed.inner_radius` plus the sum of the layer lengths. Only for the shape `radial_annulus` | m |
 
 ### Parameter symbols
 

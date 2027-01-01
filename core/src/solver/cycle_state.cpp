@@ -400,6 +400,26 @@ namespace adsim {
       return out;
     }
 
+    // A field of the wall (its temperature, its liquid film) of a radial
+    // annulus. The wall is the outer shell on the outermost bed cell, and the
+    // other cells hold values of no wall: the shell's value goes from the
+    // outermost cell to the outermost cell, not into a mean of cells.
+    void KeepShellValue(const std::string& field, const std::vector<double>& src, const std::vector<Segment>& from,
+                        const std::vector<Segment>& to, const Bed& bed, std::vector<double>& out) {
+      const RadialAnnulusBed* annulus = bed.RadialAnnulus();
+      if (!annulus || (field != "Wall Temperature" && field != "Wall Liquid Film")) return;
+      auto outermost = [&](const std::vector<Segment>& segs) {
+        size_t cell = 0;
+        for (const Segment& s : segs)
+          if (s.layer) {
+            if (annulus->Inward()) return s.first;
+            cell = s.first + s.cells - 1;
+          }
+        return cell;
+      };
+      out[outermost(to)] = src[outermost(from)];
+    }
+
     // A face field (faces between cells c and c + 1) interpolated linearly in
     // the segment coordinate.
     std::vector<double> RemapFaces(const CycleStateField& f, const std::vector<double>& v,
@@ -487,9 +507,15 @@ namespace adsim {
         Write(t, RemapFaces(*f, state.y, from, to), out.y);
         Write(t, RemapFaces(*f, state.yp, from, to), out.yp);
       } else {
-        cells_y[k] = RemapCells(CellArray(*f, state.y, from_n), from, to, data.bed);
+        auto remap = [&](const std::vector<double>& v) {
+          const std::vector<double> src = CellArray(*f, v, from_n);
+          std::vector<double> dst = RemapCells(src, from, to, data.bed);
+          KeepShellValue(t.name, src, from, to, data.bed, dst);
+          return dst;
+        };
+        cells_y[k] = remap(state.y);
         Write(t, cells_y[k], out.y);
-        Write(t, RemapCells(CellArray(*f, state.yp, from_n), from, to, data.bed), out.yp);
+        Write(t, remap(state.yp), out.yp);
       }
     }
 

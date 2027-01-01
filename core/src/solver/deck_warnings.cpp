@@ -372,14 +372,16 @@ namespace adsim {
     std::vector<std::string> warnings;
     if (bed.equations_.IsIsothermal()) return warnings;
     bool vertical = false;
-    for (const auto& layer : bed.layers_.layers_) {
+    for (size_t i = 0; i < bed.layers_.layers_.size(); ++i) {
+      // Only the outermost layer of a radial annulus touches the wall.
+      if (bed.RadialAnnulus() && i != bed.GetOutermostLayerIndex()) continue;
+      const auto& layer = bed.layers_.layers_[i];
       const auto* cc = dynamic_cast<const ExternalHeatTransferModel_ChurchillChu*>(
           layer.equations_.external_heat_transfer_model_.get());
       if (cc && cc->Vertical()) vertical = true;
     }
     if (!vertical) return warnings;
-    double height = 0.0;
-    for (const auto& layer : bed.layers_.layers_) height += layer.domain_.length.Get();
+    const double height = bed.GetShellHeight();
     const double d_o = bed.GetHydraulicDiameter() + 2.0 * bed.wall_.thickness_;
     if (!(height > 0.0) || !(d_o > 0.0)) return warnings;
     const double T_inf = bed.ambient_temperature_;

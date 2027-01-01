@@ -154,6 +154,13 @@ namespace adsim {
     return out;
   }
 
+  std::vector<double> CellCentreRadii(const DomainVectors& domain) {
+    const auto& r = domain.face_radius;
+    std::vector<double> out;
+    for (size_t i = 1; i < r.size(); ++i) out.push_back(0.5 * (r[i - 1] + r[i]));
+    return out;
+  }
+
   bool IsFaceRow(const DomainVectors& domain, size_t row_size) {
     return !domain.positions.empty() && row_size == domain.positions.size();
   }
@@ -183,6 +190,9 @@ namespace adsim {
     const double z_bottom = faces.front();
     const double z_top = faces.back();
     const double zq = std::clamp(z_pos, z_bottom, z_top);
+    // The wall of a radial annulus is its outer shell, at one temperature: the
+    // series is that temperature at every location.
+    const bool one_wall = domain.shell_cell >= 0 && !var.is_component && var.bulk == VariableType::WALL_TEMPERATURE;
 
     const auto& cycle_log = sim_log.at(cycle);
     // Logged times are absolute solver times: re-base them on the cycle start
@@ -233,6 +243,8 @@ namespace adsim {
             case ParamSpatialLoc::Top: value = row.back(); break;
             case ParamSpatialLoc::Position: value = Interp(faces.data(), row.data(), row.size(), zq); break;
           }
+        } else if (one_wall && static_cast<size_t>(domain.shell_cell) < row.size()) {
+          value = row[static_cast<size_t>(domain.shell_cell)];
         } else if (row.size() == centres.size() + 2) {
           const size_t n = centres.size();  // interior cells, row[1..n]
           if (n == 0) {  // ghost cells only (no bed cells): nothing in between

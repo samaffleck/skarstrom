@@ -248,3 +248,5 @@ $$
 $$
 
 with $\rho_b$ the bulk density of the packing, $\rho_g$ the gas density and $g$ the acceleration of gravity (`UpdateApproachToFluidisation`). Above 1, an unrestrained bed in upward flow lifts. At the end of a run, the solver gives a warning if any step of the last cycle goes above 1 (refer to [Wall Design and Operating Limits](wall-design.md#operating-limit-warnings)).
+
+*New in 0.30.* In a [radial annulus bed](deck-file-format.md#radial-annulus-bed-shape-version-8), the gas flow is normal to gravity. The ratio is then not defined: all its values are NaN, and there is no warning.

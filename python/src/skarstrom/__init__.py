@@ -820,7 +820,7 @@ class Simulation:
     def save(self, path: PathLike) -> None:
         """Write the deck (with any parameter changes) as a deck file.
 
-        The file is deck file format version 7, keyed on the parameter
+        The file is deck file format version 8, keyed on the parameter
         registry (docs/deck-file-format.md). The deck is not modified, two
         saves give the same bytes, and a save after a run writes the same
         bytes as a save before it (the run's results are not saved). An engine
@@ -829,7 +829,7 @@ class Simulation:
         self._sim.save(os.fspath(path))
 
     def to_json(self) -> str:
-        """The deck as deck file format version 7 text: the bytes ``save`` writes."""
+        """The deck as deck file format version 8 text: the bytes ``save`` writes."""
         return self._sim.to_json()
 
     def copy(self) -> "Simulation":
@@ -1506,6 +1506,18 @@ class Simulation:
         the ``z`` of a face variable's :meth:`profile` (velocity, flow rates)."""
         return self._sim.face_positions
 
+    @property
+    def radii(self) -> Optional[np.ndarray]:
+        """The radius of each of :attr:`positions` [m] in a radial annulus bed (NaN in a
+        void region); None for every other bed. *New in 0.30.*"""
+        return self._sim.radii
+
+    @property
+    def face_radii(self) -> Optional[np.ndarray]:
+        """The radius of each of :attr:`face_positions` [m] in a radial annulus bed (NaN at the
+        far face of a void region); None for every other bed. *New in 0.30.*"""
+        return self._sim.face_radii
+
     def kpis(self, cycle: Optional[int] = None) -> List[KPIRecord]:
         """KPIs of every tracked component: every cycle of the run (whatever
         ``settings.max_cycles_to_keep`` is), or one (-1 = the last logged cycle). Cycles the log no longer holds come from the record
@@ -1697,6 +1709,8 @@ class Simulation:
         variable (velocity, volumetric and molar flow rate, approach to
         fluidisation). The bed-end values are :meth:`series` with
         ``location="bottom"`` or ``"top"``. ``adsorbent`` and ``reaction`` as in :meth:`series`.
+        ``radius`` [m] is the radius of each ``z`` in a radial annulus bed (:attr:`radii` or
+        :attr:`face_radii`), None for every other bed.
         """
         return self._sim.profile(variable, component or "", cycle, step, _adsorbent_arg(adsorbent),
                                  _reaction_arg(reaction))

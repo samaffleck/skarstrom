@@ -192,7 +192,8 @@ namespace adsim::deck_v2 {
   const std::vector<std::pair<std::string, std::vector<std::string>>>& BedShapeParameters() {
     static const std::vector<std::pair<std::string, std::vector<std::string>>> p = {
         {"cylinder", {"diameter"}}, {"square", {"width"}}, {"rectangle", {"width", "length"}},
-        {"tapered", {"bottom_diameter", "top_diameter"}}};
+        {"tapered", {"bottom_diameter", "top_diameter"}},
+        {"radial_annulus", {"inner_radius", "height", "flow_direction"}}};
     return p;
   }
 

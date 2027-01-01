@@ -552,6 +552,9 @@ namespace adsim {
         Value list(rapidjson::kArrayType);
         AddDerived(list, "bed_volume", "packed bed volume", "m3", volume);
         AddDerived(list, "adsorbent_mass", "adsorbent mass", "kg", mass);
+        if (const auto* annulus = d_.bed.RadialAnnulus())
+          AddDerived(list, "outer_radius", "outer radius", "m",
+                     layers.empty() ? std::nan("") : annulus->GetOuterRadius(d_.bed.GetLength()));
         return list;
       }
 
@@ -1198,7 +1201,7 @@ namespace adsim {
       "properties": {
         "key": {"type": "string", "enum": ["open_frontal_area", "hydraulic_diameter", "specific_surface",
                                            "diffusion_length", "channel_count", "washcoat_fraction",
-                                           "bed_volume", "adsorbent_mass"]},
+                                           "bed_volume", "adsorbent_mass", "outer_radius"]},
         "label": {"type": "string"},
         "unit": {"type": "string"},
         "value": {"type": ["number", "null"], "description": "SI value; null when the geometry gives none"}
@@ -1224,7 +1227,7 @@ namespace adsim {
         "top_void": {"$ref": "#/definitions/Node"},
         "values": {"$ref": "#/definitions/ValueList"},
         "derived": {"type": "array", "items": {"$ref": "#/definitions/DerivedValue"},
-                    "description": "read-only bed_volume and adsorbent_mass of the packed bed"},
+                    "description": "read-only bed_volume and adsorbent_mass of the packed bed, and the outer_radius of a radial annulus"},
         "wall": {"$ref": "#/definitions/Wall"}
       }
     },

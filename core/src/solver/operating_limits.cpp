@@ -168,6 +168,8 @@ namespace adsim {
 
     const auto& dom = log.GetDomain();
     const auto& bed_cells = dom.bed_cell_indices;
+    // The cells with a wall: in a radial annulus the outermost one only.
+    const std::vector<int> wall_cells = dom.shell_cell >= 0 ? std::vector<int>{dom.shell_cell} : bed_cells;
     // The column's cells: packed and void, no ghosts.
     std::vector<int> column_cells = bed_cells;
     if (dom.bottom_void_cell_index > 0) column_cells.push_back(dom.bottom_void_cell_index);
@@ -235,7 +237,7 @@ namespace adsim {
         track(s.max_pressure, from_start.max_pressure, p, t, true);
         track(s.min_pressure, from_start.min_pressure, p, t, false);
       });
-      scan(rows(VariableType::WALL_TEMPERATURE), bed_cells, [&](size_t t, int, double T) {
+      scan(rows(VariableType::WALL_TEMPERATURE), wall_cells, [&](size_t t, int, double T) {
         if (std::isfinite(T)) track(s.max_wall_temperature, from_start.max_wall_temperature, T, t, true);
       });
       scan(rows(VariableType::APPROACH_TO_FLUIDISATION), bed_faces, [&](size_t t, int n, double a) {

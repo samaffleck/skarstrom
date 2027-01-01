@@ -1043,6 +1043,11 @@ namespace adsim {
       } else if (auto* taper = std::get_if<TaperedBed>(&bed.shape_)) {
         Emplace("bed.bottom_diameter", "", "bed", "geometry", "bottom diameter", "m", taper->bottom_diameter, 0.01, 1.0);
         Emplace("bed.top_diameter", "", "bed", "geometry", "top diameter", "m", taper->top_diameter, 0.01, 1.0);
+      } else if (auto* annulus = std::get_if<RadialAnnulusBed>(&bed.shape_)) {
+        Emplace("bed.inner_radius", "", "bed", "geometry", "inner radius", "m", annulus->inner_radius, 0.01, 5.0);
+        Emplace("bed.height", "", "bed", "geometry", "height", "m", annulus->height, 0.01, 30.0);
+        EmplaceEnum("bed.flow_direction", "", "bed", "geometry", "direction from the bottom end to the top end",
+                    annulus->flow_direction, "inward,outward");
       }
 
       emitted_adsorbents.clear();

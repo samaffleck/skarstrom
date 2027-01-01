@@ -7,7 +7,9 @@
 #include "../pch.h"
 #include "adsim/objects/reactor.h"
 #include "adsim/equations/dispersion_model.h"
+#include "adsim/equations/heat_transfer_model.h"
 #include "adsim/equations/mass_transfer_model.h"
+#include "adsim/equations/wall_temperature_boundary_condition.h"
 
 #include <set>
 #include <sstream>
@@ -63,6 +65,43 @@ namespace adsim {
           taper_ok = false;
         }
       if (!taper_ok) return false;
+    }
+
+    // A radial annulus: the same, and a wall that is the outer shell only. It
+    // has one wall temperature, so no end to hold at a temperature, and it is
+    // the side of no tube, so the tube correlations for h_i do not apply.
+    if (const auto* annulus = RadialAnnulus()) {
+      bool annulus_ok = true;
+      auto fail = [&](const std::string& message) {
+        errorMsg += "Error: " + message + "\n";
+        annulus_ok = false;
+      };
+      for (const auto& [name, value] : {std::pair{"inner radius", annulus->inner_radius.Get()}, std::pair{"height", annulus->height.Get()}})
+        if (!(value > 0.0)) {
+          std::ostringstream os;
+          os << "The " << name << " of the radial annulus bed is " << value << " m; it must be positive.";
+          fail(os.str());
+        }
+      for (const auto& layer : layers_.layers_)
+        if (layer.IsStructured())
+          fail("Layer \"" + layer.name_ + "\" is a " + LayerKindList[static_cast<int>(layer.kind_)] +
+               ", whose channels have one cross-section over their length; a radial annulus bed holds packed layers only.");
+      const auto& outermost = layers_.layers_[GetOutermostLayerIndex()];
+      const auto* hi = outermost.equations_.internal_heat_transfer_model_.get();
+      if (!dynamic_cast<const ConstantInternalHeatTransferModel*>(hi)) {
+        const char* used = dynamic_cast<const InternalHeatTransferModel_Dixon*>(hi)          ? "Dixon's coefficient"
+                           : dynamic_cast<const InternalHeatTransferModel_Leva*>(hi)         ? "Leva's coefficient"
+                           : dynamic_cast<const InternalHeatTransferModel_LiFinlayson*>(hi)  ? "Li and Finlayson's coefficient"
+                           : dynamic_cast<const InternalHeatTransferModel_MartinNilles*>(hi) ? "Martin and Nilles's coefficient"
+                                                                                             : "no constant coefficient";
+        fail("Layer \"" + outermost.name_ + "\", the outermost layer of the radial annulus bed, uses " + used +
+             " for the bed-to-wall heat transfer. The packed-bed correlations are for a tube with flow along its wall;"
+             " use a constant coefficient (constant).");
+      }
+      if (dynamic_cast<const WallTemperatureBoundaryConditionFixed*>(equations_.wall_temperature_boundary_condition_.get()))
+        fail("The wall of a radial annulus bed is its outer shell, at one temperature, and has no end to hold at a fixed"
+             " temperature; use the zero-flux wall boundary (zero_flux).");
+      if (!annulus_ok) return false;
     }
 
     // Closures that belong to one kind of layer. On a structured layer:

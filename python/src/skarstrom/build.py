@@ -784,7 +784,8 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
     w("# ---- column ----------------------------------------------------------------------")
     bed, wall = sim.bed, sim.wall
     b = d["bed"]
-    shape_fields = [f for f in ("diameter", "width", "length", "bottom_diameter", "top_diameter") if f in bed.fields]
+    shape_fields = [f for f in ("diameter", "width", "length", "bottom_diameter", "top_diameter",
+                                "inner_radius", "height", "flow_direction") if f in bed.fields]
     shape_kw = ", ".join(f"{f}={_literal(sim, bed.path(f))}" for f in shape_fields)
     w(f"{name}.bed.set_shape({b['shape']!r}{', ' + shape_kw if shape_kw else ''})")
     w(f"{name}.bed.ambient_temperature = {_literal(sim, bed.path('ambient_temperature'))}")

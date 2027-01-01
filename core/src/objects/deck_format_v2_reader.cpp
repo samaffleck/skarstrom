@@ -67,6 +67,7 @@ namespace adsim {
     // "line", a pressure end's "name"), so the document does not change.
     // 4 -> 5: the same (the "heater" of a "buffer_tank").
     // 6 -> 7: the same (the bed shape kind "tapered").
+    // 7 -> 8: the same (the bed shape kind "radial_annulus").
     void NoChange(CEREAL_RAPIDJSON_NAMESPACE::Document&, DeckLoadReport&) {}
 
     // 5 -> 6: the capacity-factor modes "none" (K = 1) and "fixed" (K a number)
@@ -123,7 +124,7 @@ namespace adsim {
 
   const std::vector<DeckMigration>& DeckMigrations() {
     // chain[i] upgrades format i + 2 to i + 3.
-    static const std::vector<DeckMigration> chain = {KeepWenoOfFormat2, NoChange, NoChange, SlopeCapacityOfFormat5, NoChange};
+    static const std::vector<DeckMigration> chain = {KeepWenoOfFormat2, NoChange, NoChange, SlopeCapacityOfFormat5, NoChange, NoChange};
     return chain;
   }
 

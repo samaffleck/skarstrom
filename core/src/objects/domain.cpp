@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <stdexcept>
 #include <variant>
@@ -310,6 +311,10 @@ namespace adsim {
     wall_ratio_top.assign(N, 1.0);
     wall_ratio_bottom.assign(N, 1.0);
     wall_outer_area.assign(N, 0.0);
+    face_radius.clear();
+    shell_cell = -1;
+    shell_height = 0.0;
+    const RadialAnnulusBed* annulus = bed.RadialAnnulus();
 
     if (!uniform_area) {
       const int first_bed = bed.GetFirstBedCellIndex();
@@ -351,18 +356,37 @@ namespace adsim {
       face_area[N - 2] = area[N - 1] = top;
       for (int i = 1; i < N - 1; ++i) positions[i] = positions[i - 1] + cell_width[i];
 
-      for (int i = 0; i < N; ++i) {
-        di[i] = hydraulic_diameter_of(area[i]);
-        de[i] = di[i] + two_t;
-      }
+      // The wall diameters; those of a radial annulus are its shell's in every
+      // cell, as Initialise set them.
+      if (!annulus)
+        for (int i = 0; i < N; ++i) {
+          di[i] = hydraulic_diameter_of(area[i]);
+          de[i] = di[i] + two_t;
+        }
       for (int i = 1; i < N - 1; ++i) {
         area_ratio_top[i] = face_area[i] / area[i];
         area_ratio_bottom[i] = face_area[i - 1] / area[i];
         // The slant length of the wall over the cell width.
-        if (!IsVoidCell(i)) {
+        if (!annulus && !IsVoidCell(i)) {
           const double slope = (hydraulic_diameter_of(face_area[i]) - hydraulic_diameter_of(face_area[i - 1])) / (2 * cell_width[i]);
           wall_factor[i] = std::sqrt(1.0 + slope * slope);
         }
+      }
+      if (annulus) {
+        // One wall, the outer shell, on the outermost bed cell. The others
+        // (and the void regions) have none: no wall area, no wall volume and
+        // no conduction along the wall.
+        const double length = bed.GetLength();
+        shell_cell = annulus->Inward() ? first_bed : last_bed;
+        shell_height = annulus->height.Get();
+        const double r_o = annulus->GetOuterRadius(length);
+        wall_factor.assign(N, 0.0);
+        wall_factor[shell_cell] = std::numbers::pi * r_o * r_o * shell_height / volume[shell_cell];
+        wall_ratio_top.assign(N, 0.0);
+        wall_ratio_bottom.assign(N, 0.0);
+        face_radius.assign(N - 1, std::numeric_limits<double>::quiet_NaN());
+        const double z0 = positions[first_bed - 1];
+        for (int i = first_bed - 1; i <= last_bed; ++i) face_radius[i] = annulus->GetRadiusAt(positions[i] - z0, length);
       }
       wall_factor[0] = wall_factor[1];
       wall_factor[N - 1] = wall_factor[N - 2];
@@ -373,7 +397,7 @@ namespace adsim {
         const double w = 0.5 * (wall_factor[face] + wall_factor[face + 1]);
         return face_area[face] * ring_ratio(hydraulic_diameter_of(face_area[face])) / w;
       };
-      for (int i = 1; i < N - 1; ++i) {
+      for (int i = 1; i < N - 1 && !annulus; ++i) {
         const double ring = area[i] * ring_ratio(di[i]) * wall_factor[i];  // the cell's wall volume per width
         if (!(ring > 0.0)) continue;
         wall_ratio_top[i] = ring_at_face(i) / ring;

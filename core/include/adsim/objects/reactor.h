@@ -41,17 +41,33 @@ namespace adsim {
 		void RemoveComponent(const std::string& component, const AdsorbentDirectory& dir);
 
 		// Area and hydraulic diameter of the cross-section; for a tapered bed the
-		// mean area and the diameter of that area.
-		double GetArea() const { return adsim::GetArea(shape_); }
-		double GetHydraulicDiameter() const { return adsim::GetHydraulicDiameter(shape_); }
+		// mean area and the diameter of that area, for a radial annulus the mean
+		// area over the radial depth and the inner diameter of the outer shell.
+		double GetArea() const { return adsim::GetArea(shape_, GetLength()); }
+		double GetHydraulicDiameter() const { return adsim::GetHydraulicDiameter(shape_, GetLength()); }
+
+		// The radial annulus, or nullptr for a bed whose gas flows along its axis.
+		const RadialAnnulusBed* RadialAnnulus() const { return std::get_if<RadialAnnulusBed>(&shape_); }
+		// Height of the vessel's shell [m]: the packed length, or the height of a
+		// radial annulus (whose packed length is its radial depth).
+		double GetShellHeight() const { return RadialAnnulus() ? RadialAnnulus()->height.Get() : GetLength(); }
+		// Index of the layer at the outer radius of a radial annulus: the one that
+		// touches the shell. The bottom layer of an inward bed, the top one of an
+		// outward bed.
+		size_t GetOutermostLayerIndex() const {
+			return RadialAnnulus() && RadialAnnulus()->Inward() ? 0 : layers_.layers_.size() - 1;
+		}
 
 		// The cross-section along the bed. z [m] is the path coordinate from the
 		// bottom end of the bed (void regions not counted). Every volume and mass
 		// of the bed goes through these, so that they agree with the cells.
 		//
 		// True when the shape has one area over its length: every shape but the
-		// tapered one, also when its two diameters are equal.
-		bool HasUniformArea() const { return !area_profile_ && !std::holds_alternative<TaperedBed>(shape_); }
+		// tapered one (also when its two diameters are equal) and the radial
+		// annulus.
+		bool HasUniformArea() const {
+			return !area_profile_ && !std::holds_alternative<TaperedBed>(shape_) && !RadialAnnulus();
+		}
 		// Area of the cross-section at z [m2].
 		double GetAreaAt(double z) const;
 		// Mean area between z0 and z1 [m2] by Simpson's rule: exact for an area
@@ -153,6 +169,7 @@ namespace adsim {
   inline double Bed::GetAreaAt(double z) const {
     if (area_profile_) return area_profile_(z);
     if (const auto* taper = std::get_if<TaperedBed>(&shape_)) return taper->GetAreaAt(z / GetLength());
+    if (const auto* annulus = RadialAnnulus()) return annulus->GetAreaAt(z, GetLength());
     return GetArea();
   }
 

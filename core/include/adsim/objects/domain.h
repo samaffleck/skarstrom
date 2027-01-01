@@ -94,12 +94,21 @@ namespace adsim {
     bool uniform_area = true;
     // Factor w[i] on the wall of cell i: the inner wall area is w 4 V / d_i,
     // the outer w 4 d_o V / d_i^2 and the wall volume w V (d_o^2 - d_i^2) / d_i^2.
-    // 1 for a constant area; the slant of the wall for a varying one.
+    // 1 for a constant area; the slant of the wall for a varying one; for a
+    // radial annulus pi r_o^2 H / V in the outermost bed cell, which makes the
+    // three those of the outer shell, and 0 in every other cell.
     std::vector<double> wall_factor;
     // The conduction area of the wall ring at the top and the bottom face of
     // cell i over the cell's wall volume per width (1 for a constant area).
     std::vector<double> wall_ratio_top;
     std::vector<double> wall_ratio_bottom;
+    // Radial annulus only: the radius of each face [m] (N - 1 entries; NaN at
+    // the far face of a void region, which has no radius), the outermost bed
+    // cell, whose wall temperature is that of the shell, and the height of the
+    // shell [m]. Empty, -1 and 0 for every other bed.
+    std::vector<double> face_radius;
+    int shell_cell = -1;
+    double shell_height = 0.0;
     // Outer area of the wall of cell i [m2], that of the wall balance's outer
     // flux (4 d_o V / d_i^2; pi d_o dx for a cylinder).
     std::vector<double> wall_outer_area;
@@ -198,6 +207,20 @@ namespace adsim {
 
     bool IsVoidCell(size_t i) const {
       return i < is_void_cell.size() && is_void_cell[i];
+    }
+
+    // True when the bed is a radial annulus and cell i has no wall: every cell
+    // but the outermost one.
+    bool HasNoWall(int i) const { return shell_cell >= 0 && i != shell_cell; }
+
+    // Height of the column wall [m], the length scale of natural convection on
+    // it: the sum of the bed cell widths (the lumped void regions have no
+    // length), or the height of a radial annulus.
+    double WallHeight() const {
+      if (shell_cell >= 0) return shell_height;
+      double height = 0.0;
+      for (int i : bed_cell_indices) height += cell_width[i];
+      return height;
     }
 
     // The superficial velocity of cell n that the closures read (the Reynolds

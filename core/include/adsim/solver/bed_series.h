@@ -92,6 +92,11 @@ namespace adsim {
   // positions of the domain.
   std::vector<double> CellCentrePositions(const DomainVectors& domain);
 
+  // The radius of each of these centres [m] in a radial annulus, the mean of
+  // the radii of the cell's two faces (NaN in a void region); empty for every
+  // other bed.
+  std::vector<double> CellCentreRadii(const DomainVectors& domain);
+
   // True when a logged row of `row_size` values lives on the faces (velocity,
   // flow rates), false when it lives on the cells (ghost cells included).
   bool IsFaceRow(const DomainVectors& domain, size_t row_size);
