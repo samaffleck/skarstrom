@@ -69,6 +69,8 @@ namespace adsim {
     CUBIC_LANGMUIR,
     FREUNDLICH_C,  // appended: stored enum values never change
     TOTH_CATSO,
+    MULTI_SITE_LANGMUIR_P,
+    EXTENDED_MULTI_SITE_LANGMUIR_P,
   };
 
   static const char* isothermModelNames[] = {
@@ -99,14 +101,16 @@ namespace adsim {
     "Toth humid (CO2 with water, Stampi-Bombelli 2020)",
     "Cubic-Langmuir (type V water, Nguyen 2024)",
     "Freundlich (Concentration)",
-    "Toth CATSO (CO2 with water, Grossmann 2025)"
+    "Toth CATSO (CO2 with water, Grossmann 2025)",
+    "Multi-Site Langmuir (Nitta 1984)",
+    "Extended Multi-Site Langmuir (Nitta 1984)"
   };
 
   // The names are indexed by IsothermType, so inserting a value mid-enum
   // without adding the matching name would silently mislabel every isotherm
   // after it in the GUI and the web contract.
   static_assert(std::size(isothermModelNames) ==
-                    static_cast<size_t>(IsothermType::TOTH_CATSO) + 1,
+                    static_cast<size_t>(IsothermType::EXTENDED_MULTI_SITE_LANGMUIR_P) + 1,
                 "isothermModelNames must have one entry per IsothermType");
 
   class InertIsothermParameters {
@@ -889,6 +893,65 @@ namespace adsim {
     }
   };
 
+  // Multi-site Langmuir of Nitta, Shigetomi, Kuro-oka and Katayama, "An
+  // adsorption isotherm of multi-site occupancy model for homogeneous
+  // surface", J. Chem. Eng. Japan 17 (1984) 45, doi:10.1252/jcej.17.45, without
+  // adsorbate-adsorbate interactions. One molecule of component i occupies a_i
+  // sites:
+  //   q_i / q_max,i = K_i p_i v^{a_i},   v = 1 - sum_j q_j / q_max,j,
+  //   K_i = K0_i exp(dH_i / (R T)),      p_i = P y_i,
+  // with v the vacant fraction of the sites. dH is the heat of adsorption as a
+  // positive number. The loading depends on T and p_i only through K_i p_i, so
+  // the isosteric heat is dH at every loading, in a mixture too. a = 1 is the
+  // (extended) single-site Langmuir. A mixture is thermodynamically consistent
+  // only if a_i q_max,i (the site density) is the same for every component;
+  // the engine accepts other values with a deck warning (deck_warnings.h).
+  class MultiSiteLangmuirIsothermParameters {
+  public:
+    ExpressionParam q_max{4.0};   // [mol/kg]
+    ExpressionParam K0{1.0e-9};   // [1/Pa]
+    ExpressionParam dH{2.0e4};    // [J/mol]
+    ExpressionParam a{2.0};       // [-] sites per molecule
+
+    void EvaluateExpressions(const EvalContext& ctx) {
+      q_max.Evaluate(ctx); K0.Evaluate(ctx); dH.Evaluate(ctx); a.Evaluate(ctx);
+    }
+
+  private:
+    friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
+    template <class Archive>
+    void serialize(Archive& ar, std::uint32_t const version) {
+      ar(cereal::make_nvp("IP_q_max", q_max), cereal::make_nvp("IP_K0", K0),
+         cereal::make_nvp("IP_dH", dH), cereal::make_nvp("IP_a", a));
+    }
+  };
+
+  // The vacant fraction v of the multi-site Langmuir: the root of
+  //   sum_j c_j phi_j(v) = 1 - v,   c_j = K_j p_j,   phi_j(v) = v^{a_j}.
+  // For c_j >= 0 there is exactly one root, in (0, 1] (Newton with a
+  // second-order correction, and bisection as the safeguard). Slightly negative c_j (integrator excursions) put the
+  // root at or just above 1; there phi_j is its tangent 1 + a_j (v - 1), so the
+  // loading is C1 through p = 0. A negative sum S = sum_{c_j < 0} a_j |c_j|
+  // above 1/2 is limited to 1 - 1 / (4 S) (the negative c_j are scaled in
+  // place), which keeps the root unique and finite for any input.
+  // phi receives phi_j(v).
+  double MultiSiteLangmuirVacancy(int n, double* c, const double* a, double* phi);
+  // phi(v) as above: v^a for v <= 1, 1 + a (v - 1) above.
+  double MultiSiteLangmuirSiteFactor(double v, double a);
+
+  // Loadings q_i [mol/kg] of the multi-site Langmuir mixture at T [K] and
+  // partial pressures p_i [Pa], with their analytic derivatives:
+  // dq_dp[i * n + j] = dq_i / dp_j [mol/(kg Pa)] and dq_dT[i] at constant
+  // partial pressures [mol/(kg K)].
+  struct MultiSiteLangmuirDerivatives {
+    double v = 1.0;
+    std::vector<double> q, dq_dp, dq_dT;
+  };
+  MultiSiteLangmuirDerivatives EvalMultiSiteLangmuir(const std::vector<MultiSiteLangmuirIsothermParameters>& ips,
+                                                     double T, const std::vector<double>& p);
+
   // Namespace for isotherm functions
   namespace IsothermFunction {
     void Henry(double& qi, double T, double P, double yi, const HenryIsothermParameters& ips);
@@ -933,6 +996,8 @@ namespace adsim {
     // dry functions above exactly.
     void DualSiteLangmuir(double& qi, double T, double P, double yi, double q_w, const DualSiteLangmuirIsothermParameters& ips);
     void DualSiteLangmuir_Concentration(double& qi, double T, double P, double yi, double q_w, const DualSiteLangmuirIsothermParametersConcentration& ips);
+    // Single-component multi-site Langmuir (MultiSiteLangmuirIsothermParameters).
+    void MultiSiteLangmuir(double& qi, double T, double P, double yi, const MultiSiteLangmuirIsothermParameters& ips);
     // Cubic-Langmuir (type V) water isotherm, CubicLangmuirIsothermParameters.
     void CubicLangmuir(double& qi, double T, double P, double yi, const CubicLangmuirIsothermParameters& ips);
   }
@@ -1305,6 +1370,23 @@ namespace adsim {
     void Update(IsothermUpdateParams& state) override;
   };
 
+  // Multi-site Langmuir, each component on its own; see
+  // MultiSiteLangmuirIsothermParameters.
+  class MultiSiteLangmuirIsotherm : public ParamIsotherm<MultiSiteLangmuirIsothermParameters, IsothermType::MULTI_SITE_LANGMUIR_P> {
+  public:
+    using ParamIsotherm::ParamIsotherm;
+    void Update(IsothermUpdateParams& state) override;
+  };
+
+  // Competitive multi-site Langmuir: the components of this isotherm share the
+  // vacant fraction v, one scalar root per cell.
+  class ExtendedMultiSiteLangmuirIsotherm : public ParamIsotherm<MultiSiteLangmuirIsothermParameters, IsothermType::EXTENDED_MULTI_SITE_LANGMUIR_P> {
+  public:
+    using ParamIsotherm::ParamIsotherm;
+    void Update(IsothermUpdateParams& state) override;
+    void UpdateAll(IsothermUpdateParams& state, const std::vector<std::string>& components) override;
+  };
+
   // Factory Functions
   inline std::unique_ptr<IIsotherm> CreateIsotherm(IsothermType type, std::string component) {
     switch (type) {
@@ -1336,6 +1418,8 @@ namespace adsim {
     case IsothermType::CUBIC_LANGMUIR: return std::make_unique<CubicLangmuirIsotherm>(component);
     case IsothermType::FREUNDLICH_C: return std::make_unique<FreundlichIsotherm_Concentration>(component);
     case IsothermType::TOTH_CATSO: return std::make_unique<TothCatsoIsotherm>(component);
+    case IsothermType::MULTI_SITE_LANGMUIR_P: return std::make_unique<MultiSiteLangmuirIsotherm>(component);
+    case IsothermType::EXTENDED_MULTI_SITE_LANGMUIR_P: return std::make_unique<ExtendedMultiSiteLangmuirIsotherm>(component);
     default: return nullptr;
     }
   }
@@ -1365,6 +1449,8 @@ CEREAL_CLASS_VERSION(adsim::TothHumidIsotherm, 1);
 CEREAL_CLASS_VERSION(adsim::CubicLangmuirIsotherm, 1);
 CEREAL_CLASS_VERSION(adsim::FreundlichIsotherm_Concentration, 1);
 CEREAL_CLASS_VERSION(adsim::TothCatsoIsotherm, 1);
+CEREAL_CLASS_VERSION(adsim::MultiSiteLangmuirIsotherm, 1);
+CEREAL_CLASS_VERSION(adsim::ExtendedMultiSiteLangmuirIsotherm, 1);
 CEREAL_CLASS_VERSION(adsim::ExtendedLangmuirIsotherm, 2);
 CEREAL_CLASS_VERSION(adsim::DualSiteLangmuirIsotherm, 2);
 CEREAL_CLASS_VERSION(adsim::ExtendedDualSiteLangmuirIsotherm, 2);

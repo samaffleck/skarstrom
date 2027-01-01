@@ -269,6 +269,13 @@ bool DefaultSpecs(IsothermType type, const std::vector<Point>& pts,
       affinity("b1", "q1", false);
       energy("q1");
       break;
+    case T::MULTI_SITE_LANGMUIR_P:
+      capacity("q_max", 0.5);
+      affinity("K0", "dH", false);
+      energy("dH");
+      exponent("a", 1.0, 20.0, 2.0);
+      out.back().note = "sites per molecule (1: single-site Langmuir)";
+      break;
     case T::SINGLE_SITE_LANGMUIR_C:
       capacity("m1", 0.5);
       affinity("b1", "q1", true);

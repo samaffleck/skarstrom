@@ -2039,7 +2039,9 @@
             "toth_humid",
             "cubic_langmuir",
             "freundlich_c",
-            "toth_catso"
+            "toth_catso",
+            "multi_site_langmuir_p",
+            "extended_multi_site_langmuir_p"
           ]
         }
       },
@@ -3121,6 +3123,66 @@
             "S": {
               "$ref": "#/definitions/Value",
               "description": "S"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "multi_site_langmuir_p"
+              ]
+            },
+            "q_max": {
+              "$ref": "#/definitions/Value",
+              "description": "q_max [mol/kg]"
+            },
+            "K0": {
+              "$ref": "#/definitions/Value",
+              "description": "K0 [1/Pa]"
+            },
+            "dH": {
+              "$ref": "#/definitions/Value",
+              "description": "dH [J/mol]"
+            },
+            "a": {
+              "$ref": "#/definitions/Value",
+              "description": "a"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "extended_multi_site_langmuir_p"
+              ]
+            },
+            "q_max": {
+              "$ref": "#/definitions/Value",
+              "description": "q_max [mol/kg]"
+            },
+            "K0": {
+              "$ref": "#/definitions/Value",
+              "description": "K0 [1/Pa]"
+            },
+            "dH": {
+              "$ref": "#/definitions/Value",
+              "description": "dH [J/mol]"
+            },
+            "a": {
+              "$ref": "#/definitions/Value",
+              "description": "a"
             }
           },
           "required": [

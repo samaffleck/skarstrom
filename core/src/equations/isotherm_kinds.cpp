@@ -239,6 +239,20 @@ IsothermFields(IIsotherm* iso, const std::string& component) {
         add("b_H2O", p.b_H2O); add("K", p.K); add("x_m", p.x_m); add("S", p.S); } }
       break;
     }
+    case T::MULTI_SITE_LANGMUIR_P: {
+      auto* c = dynamic_cast<MultiSiteLangmuirIsotherm*>(iso);
+      if (c) { auto it = c->params_.find(component); if (it != c->params_.end()) {
+        add("q_max", it->second.q_max); add("K0", it->second.K0);
+        add("dH", it->second.dH); add("a", it->second.a); } }
+      break;
+    }
+    case T::EXTENDED_MULTI_SITE_LANGMUIR_P: {
+      auto* c = dynamic_cast<ExtendedMultiSiteLangmuirIsotherm*>(iso);
+      if (c) { auto it = c->params_.find(component); if (it != c->params_.end()) {
+        add("q_max", it->second.q_max); add("K0", it->second.K0);
+        add("dH", it->second.dH); add("a", it->second.a); } }
+      break;
+    }
     // No `default`: -Wswitch flags a new IsothermType missing its param layout.
   }
   return out;
@@ -275,6 +289,8 @@ bool IsSupportedIsothermKind(IsothermType t) {
     case T::CUBIC_LANGMUIR:
     case T::FREUNDLICH_C:
     case T::TOTH_CATSO:
+    case T::MULTI_SITE_LANGMUIR_P:
+    case T::EXTENDED_MULTI_SITE_LANGMUIR_P:
       return true;
   }
   return false;  // out-of-range value; every enumerator is listed above (-Wswitch)
@@ -359,6 +375,8 @@ void EnsureIsothermComponent(IIsotherm* iso, const std::string& c) {
     case T::CUBIC_LANGMUIR: if (auto* p = dynamic_cast<CubicLangmuirIsotherm*>(iso)) (void)p->params_[c]; break;
     case T::FREUNDLICH_C: if (auto* p = dynamic_cast<FreundlichIsotherm_Concentration*>(iso)) (void)p->params_[c]; break;
     case T::TOTH_CATSO: if (auto* p = dynamic_cast<TothCatsoIsotherm*>(iso)) (void)p->params_[c]; break;
+    case T::MULTI_SITE_LANGMUIR_P: if (auto* p = dynamic_cast<MultiSiteLangmuirIsotherm*>(iso)) (void)p->params_[c]; break;
+    case T::EXTENDED_MULTI_SITE_LANGMUIR_P: if (auto* p = dynamic_cast<ExtendedMultiSiteLangmuirIsotherm*>(iso)) (void)p->params_[c]; break;
   }
 }
 
@@ -397,6 +415,8 @@ double EvalIsotherm(IIsotherm* iso, const std::string& c, double T, double P, do
     case K::CUBIC_LANGMUIR: if (auto* x = dynamic_cast<CubicLangmuirIsotherm*>(iso)) IF::CubicLangmuir(q, T, P, yi, x->params_[c]); break;
     case K::FREUNDLICH_C: if (auto* x = dynamic_cast<FreundlichIsotherm_Concentration*>(iso)) IF::Freundlich_Concentration(q, T, P, yi, x->params_[c]); break;
     case K::TOTH_CATSO: if (auto* x = dynamic_cast<TothCatsoIsotherm*>(iso)) IF::TothCatso(q, T, P, yi, x_water, x->params_[c]); break;
+    case K::MULTI_SITE_LANGMUIR_P: if (auto* x = dynamic_cast<MultiSiteLangmuirIsotherm*>(iso)) IF::MultiSiteLangmuir(q, T, P, yi, x->params_[c]); break;
+    case K::EXTENDED_MULTI_SITE_LANGMUIR_P: if (auto* x = dynamic_cast<ExtendedMultiSiteLangmuirIsotherm*>(iso)) IF::MultiSiteLangmuir(q, T, P, yi, x->params_[c]); break;
   }
   return q;
 }
@@ -407,6 +427,15 @@ double IsostericHeat(IIsotherm* iso, const std::string& c, double T, double P, d
   // partials by central differences of EvalIsotherm (relative steps 1e-4).
   const double p = P * yi;
   if (!iso || !(p > 0.0) || !(T > 0.0)) return std::numeric_limits<double>::quiet_NaN();
+  // Multi-site Langmuir: q depends on T and p through K0 exp(dH/(R T)) p only,
+  // so the heat is dH exactly.
+  auto multi_site = [&](const auto* x) {
+    const auto it = x->params_.find(c);
+    return it != x->params_.end() && it->second.K0 > 0.0 ? it->second.dH.Get()
+                                                         : std::numeric_limits<double>::quiet_NaN();
+  };
+  if (auto* x = dynamic_cast<const MultiSiteLangmuirIsotherm*>(iso)) return multi_site(x);
+  if (auto* x = dynamic_cast<const ExtendedMultiSiteLangmuirIsotherm*>(iso)) return multi_site(x);
   const double hT = 1e-4 * T, hl = 1e-4;
   const double qw = q_water;
   // The water partial pressure is held: the humidity at T +- hT follows p_sat.

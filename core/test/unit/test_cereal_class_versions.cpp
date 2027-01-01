@@ -160,6 +160,8 @@ const std::vector<Pinned>& PinnedVersions() {
       ADSIM_PIN(adsim::GabYoungIsotherm, 1),
       ADSIM_PIN(adsim::TothWadstIsotherm, 1),
       ADSIM_PIN(adsim::TothHumidIsotherm, 1),
+      ADSIM_PIN(adsim::MultiSiteLangmuirIsotherm, 1),
+      ADSIM_PIN(adsim::ExtendedMultiSiteLangmuirIsotherm, 1),
       ADSIM_PIN(adsim::ExtendedLangmuirIsotherm, 2),
       ADSIM_PIN(adsim::DualSiteLangmuirIsotherm, 2),
       ADSIM_PIN(adsim::ExtendedDualSiteLangmuirIsotherm, 2),
