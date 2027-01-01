@@ -634,4 +634,64 @@ TEST(AdsorbentLibrarySources, MIL160Al_Henrotin2024) {
   EXPECT_NEAR(2.73e-5 * std::exp(18.63e3 / (R * 293.15)), 0.057, 0.001);
 }
 
+// ---------------------------------------------------------------------------
+// Marcinek, Moeller, Guderian, Bathen (2021) Adsorption 27, 1149-1173.
+// https://doi.org/10.1007/s10450-021-00320-0  (CC BY 4.0)
+// Carbon molecular sieve Shirasagi MSC CT-350. Table 1: temperature-dependent
+// Sips (eqs 8-11), w_s = w_s0 exp[chi (1 - T/T0)],
+// b = b0 exp[Q/(R T0) (T0/T - 1)], 1/n = 1/n0 + alpha (1 - T0/T).
+// The first two are the Sips 2 forms exactly; the engine writes the exponent
+// with (T/T_ref - 1), so the two agree at T0 and differ slightly away from it.
+// T0 is not printed: 293.15 K, the only value that reproduces SI Tables 18-19.
+// ---------------------------------------------------------------------------
+TEST(AdsorbentLibrarySources, CMSCT350_Marcinek2021) {
+  const double R = constants::kIdealGasConstant, T0 = 293.15;
+  Adsorbent a;
+  a.name_ = "MSC CT-350 (Marcinek 2021)";
+  a.solid_density_ = 1195.0;  // bulk 712.005 g/l (SI Table 17) / (1 - 0.404) (Table 3)
+  EXPECT_NEAR(712.005 / (1.0 - 0.404), 1195.0, 0.5);
+  a.ep_ = 0.234;                   // Table 3
+  a.heat_capacity_ = 880.0;        // Table 3
+  a.thermal_conductivity_ = 0.675; // Table 3
+  a.adsorption_source_.mixing_rule_ = MixingRule::IAST;
+
+  auto sips = std::make_unique<Sips2Isotherm>(O2);
+  auto set = [&](const std::string& c, double w_s0, double chi, double b0_bar, double Q, double n0, double alpha) {
+    auto& p = sips->params_[c];
+    p.A1 = w_s0;                                         // 1e3 x the printed kmol/kg
+    p.A2 = -chi;
+    p.B1 = b0_bar * 1e-5 * std::exp(-Q / (R * T0));      // 1/bar -> 1/Pa, referenced to 1/T = 0
+    p.B2 = Q;                                            // printed kJ/kmol == J/mol
+    p.C1 = 1.0 / n0;
+    p.C2 = alpha;
+    p.T_ref = T0;
+  };
+  set(O2, 3.384, 1.104, 9.436e-2, 1.222e4, 1.120, 3.341e-1);
+  set(N2, 2.707, 1.146, 1.205e-1, 1.187e4, 1.185, 2.263e-1);
+  a.adsorption_source_.AddIsotherm({O2, N2}, std::move(sips));
+
+  // Isosteric heats at 0.5 mol/kg from the SI points (library.json; checked in
+  // AdsorbentLibraryTest.CMSCT350FitAndHeatsFollowTheSourcePoints).
+  a.adsorption_source_.heat_of_adsorption_[O2] = 17.9e3;
+  a.adsorption_source_.heat_of_adsorption_[N2] = 17.7e3;
+
+  Adsorbent b;
+  SaveAndReload(a, "cms_ct350_marcinek2021", b);
+  ExpectSameScalars(a, b);
+  EXPECT_EQ(b.adsorption_source_.mixing_rule_, MixingRule::IAST);
+
+  // Printed points of SI Tables 18 (O2) and 19 (N2) above 0.9 bar; the worst
+  // point of the fit there is 2.1 % off (O2, 40 C, 1.96 bar).
+  struct Point { const std::string& c; double T_C, p_bar, w; };
+  for (const Point& pt : {Point{O2, 20, 0.964, 0.3564}, Point{O2, 20, 7.529, 1.424}, Point{O2, 20, 19.809, 2.157},
+                          Point{O2, 40, 1.96, 0.4397},  Point{O2, 40, 7.51, 1.109},  Point{O2, 40, 20.035, 1.803},
+                          Point{O2, 60, 1.964, 0.3095}, Point{O2, 60, 7.514, 0.8489}, Point{O2, 60, 20.034, 1.482},
+                          Point{N2, 20, 0.95, 0.3779},  Point{N2, 20, 7.52, 1.287},  Point{N2, 20, 20.025, 1.837},
+                          Point{N2, 40, 1.95, 0.4551},  Point{N2, 40, 7.495, 1.032}, Point{N2, 40, 12.52, 1.313},
+                          Point{N2, 60, 1.965, 0.3420}, Point{N2, 60, 7.52, 0.8140}, Point{N2, 60, 15.065, 1.156}}) {
+    const double q = EvalIsotherm(b.adsorption_source_.GetIsotherm(pt.c).get(), pt.c, pt.T_C + 273.15, pt.p_bar * 1e5, 1.0);
+    EXPECT_NEAR(q, pt.w, 0.021 * pt.w) << pt.c << " " << pt.T_C << " C " << pt.p_bar << " bar";
+  }
+}
+
 }  // namespace adsim

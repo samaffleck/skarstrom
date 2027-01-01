@@ -1,0 +1,184 @@
+{
+    "value0": {
+        "cereal_class_version": 6,
+        "Name": "MSC CT-350 (Marcinek 2021)",
+        "Density": {
+            "cereal_class_version": 2,
+            "Value": 1195.0,
+            "Expression": "1195",
+            "DisplayUnitIndex": 0
+        },
+        "Specific_Heat_Capacity": {
+            "Value": 880.0,
+            "Expression": "8.8e+02",
+            "DisplayUnitIndex": 0
+        },
+        "Thermal_Conductivity": {
+            "Value": 0.675,
+            "Expression": "0.675",
+            "DisplayUnitIndex": 0
+        },
+        "Adsorption_Source": {
+            "cereal_class_version": 2,
+            "Mass_Transfer_Models": [],
+            "Heat_Of_Adsorption": [
+                {
+                    "key": "Nitrogen",
+                    "value": {
+                        "Value": 17700.0,
+                        "Expression": "1.77e+04",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Oxygen",
+                    "value": {
+                        "Value": 17900.0,
+                        "Expression": "1.79e+04",
+                        "DisplayUnitIndex": 0
+                    }
+                }
+            ],
+            "Isotherms": [
+                {
+                    "key": 13,
+                    "value": {
+                        "polymorphic_id": 2147483649,
+                        "polymorphic_name": "adsim::Sips2Isotherm",
+                        "ptr_wrapper": {
+                            "valid": 1,
+                            "data": {
+                                "cereal_class_version": 2,
+                                "value0": {},
+                                "Isotherm_Params": [
+                                    {
+                                        "key": "Nitrogen",
+                                        "value": {
+                                            "cereal_class_version": 0,
+                                            "IP_A1": {
+                                                "Value": 2.707,
+                                                "Expression": "2.707",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_A2": {
+                                                "Value": -1.146,
+                                                "Expression": "-1.146",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_B1": {
+                                                "Value": 9.24664633047936e-9,
+                                                "Expression": "9.24664633047936e-09",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_B2": {
+                                                "Value": 11870.0,
+                                                "Expression": "1.187e+04",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_C1": {
+                                                "Value": 0.8438818565400843,
+                                                "Expression": "0.8438818565400843",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_C2": {
+                                                "Value": 0.2263,
+                                                "Expression": "0.2263",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_T_ref": {
+                                                "Value": 293.15,
+                                                "Expression": "293.15",
+                                                "DisplayUnitIndex": 0
+                                            }
+                                        }
+                                    },
+                                    {
+                                        "key": "Oxygen",
+                                        "value": {
+                                            "IP_A1": {
+                                                "Value": 3.384,
+                                                "Expression": "3.384",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_A2": {
+                                                "Value": -1.104,
+                                                "Expression": "-1.104",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_B1": {
+                                                "Value": 6.2722296244828949e-9,
+                                                "Expression": "6.2722296244828945e-09",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_B2": {
+                                                "Value": 12220.0,
+                                                "Expression": "1.222e+04",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_C1": {
+                                                "Value": 0.8928571428571428,
+                                                "Expression": "0.8928571428571428",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_C2": {
+                                                "Value": 0.3341,
+                                                "Expression": "0.3341",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_T_ref": {
+                                                "Value": 293.15,
+                                                "Expression": "293.15",
+                                                "DisplayUnitIndex": 0
+                                            }
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            ],
+            "Isotherm_Map": [
+                {
+                    "key": "Nitrogen",
+                    "value": 13
+                },
+                {
+                    "key": "Oxygen",
+                    "value": 13
+                }
+            ],
+            "Mixing_Rule": 1,
+            "Heat_Of_Adsorption_Mode": []
+        },
+        "Particle_Void_Fraction": {
+            "Value": 0.234,
+            "Expression": "0.234",
+            "DisplayUnitIndex": 0
+        },
+        "Reaction_Source": {
+            "cereal_class_version": 2,
+            "Reactions": [],
+            "Next_Reaction_ID": 0,
+            "Reference_Capacities": []
+        },
+        "Pore_Structure": {
+            "cereal_class_version": 2,
+            "Pore_Radius": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Tortuosity": {
+                "Value": 3.0,
+                "Expression": "3",
+                "DisplayUnitIndex": 0
+            },
+            "Permeability": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            }
+        }
+    }
+}

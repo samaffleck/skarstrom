@@ -2,7 +2,7 @@
 
 # Adsorbent Library
 
-Skarstrom ships a curated library of **22** materials (35 entries: 34 sourced, 1 legacy) in `data/adsorbents/`. Every material has one **recommended** entry, chosen for the quality of its experimental data; that is the entry you get when you add the material by its id. A material has a second entry only as a *variant*: a different product, form or data range, named in the entry's label. Every sourced entry cites the publication (DOI and table/figure) its parameters were transcribed from, and every property records its provenance:
+Skarstrom ships a curated library of **22** materials (36 entries: 35 sourced, 1 legacy) in `data/adsorbents/`. Every material has one **recommended** entry, chosen for the quality of its experimental data; that is the entry you get when you add the material by its id. A material has a second entry only as a *variant*: a different product, form or data range, named in the entry's label. Every sourced entry cites the publication (DOI and table/figure) its parameters were transcribed from, and every property records its provenance:
 
 - **source** — transcribed from the cited table or figure;
 - **derived** — computed from cited values (the formula is given);
@@ -25,7 +25,7 @@ Each isotherm also records the **quality of its data**, best first:
 
 The recommended entry is the one with the best data quality, then the best coverage of the material's usual components, then the widest range. A legacy entry is never recommended while a sourced one exists.
 
-**Completeness:** 32 of 35 entries carry every required field (DOI, isotherm fit range, heat of adsorption, particle density, heat capacity, particle size, example decks; for a support solid DOI, density, heat capacity and thermal conductivity) as a sourced value or an explicit *not stated in source* note; the others are listed as incomplete below. **Source data:** 8 entries include equilibrium points from their source, stored with the entry in `library.json`: tabulated (tables, SI files or datasets) or, where the source gives its measured data only as a figure, digitised from that figure (marked *digitised*, with the figure and the method).
+**Completeness:** 33 of 36 entries carry every required field (DOI, isotherm fit range, heat of adsorption, particle density, heat capacity, particle size, example decks; for a support solid DOI, density, heat capacity and thermal conductivity) as a sourced value or an explicit *not stated in source* note; the others are listed as incomplete below. **Source data:** 9 entries include equilibrium points from their source, stored with the entry in `library.json`: tabulated (tables, SI files or datasets) or, where the source gives its measured data only as a figure, digitised from that figure (marked *digitised*, with the figure and the method).
 
 **Support solids** (family *support*; the library ships none at present) are the non-adsorbing walls and sheets of structured contactors. A support has no adsorbing component (every component uses the inert isotherm); mix it by mass with a sorbent in a structured layer's composition. Its density is the apparent density of the wall or sheet, with particle voidage 0 by convention, and it has no particle size; its required fields are density, heat capacity and thermal conductivity. Where the source tabulates a property against temperature, the table is listed under the entry; the engine uses the constant value at the reference temperature (300 K unless stated).
 
@@ -85,7 +85,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | [Zeolite NaTMA-Y](#material-zeolite-natma-y) | `zeolite-natma-y` | zeolite | [Zeolite NaTMA-Y](#zeolite-natma-y-azzan2023) | CarbonDioxide, Nitrogen, Hydrogen | [10.1021/acs.jced.3c00504](https://doi.org/10.1021/acs.jced.3c00504) | — |
 | [Activated carbon](#material-activated-carbon) | `activated-carbon` | carbon | [Chemviron AP3-60](#ap3-60-schell2012) | CarbonDioxide, Hydrogen | [10.1007/s10450-011-9382-y](https://doi.org/10.1007/s10450-011-9382-y), [10.1007/s10450-012-9389-z](https://doi.org/10.1007/s10450-012-9389-z) | [CO2/N2 to 1 bar](#activated-carbon), [CO2/CH4 to 8 bar, refit](#activated-carbon-ferre2026), [CO2, 293-313 K](#activated-carbon-ward2022) |
 | [Silica gel](#material-silica-gel) | `silica-gel` | silica | [Silica gel](#silica-gel-ganesan2026) | CarbonDioxide, Methane | [10.1007/s10450-026-00702-2](https://doi.org/10.1007/s10450-026-00702-2), [10.1016/j.jcou.2018.08.001](https://doi.org/10.1016/j.jcou.2018.08.001) | — |
-| [Carbon molecular sieve](#material-carbon-molecular-sieve) | `carbon-molecular-sieve` | carbon | [Carbon molecular sieve](#cms-3kt-zhang2021) | Methane, Oxygen, Nitrogen | [10.1021/acsomega.0c06148](https://doi.org/10.1021/acsomega.0c06148) | — |
+| [Carbon molecular sieve](#material-carbon-molecular-sieve) | `carbon-molecular-sieve` | carbon | [MSC CT-350, O2/N2 to 20 bar](#cms-ct350-marcinek2021) | Oxygen, Nitrogen | [10.1007/s10450-021-00320-0](https://doi.org/10.1007/s10450-021-00320-0) | [CMS-3KT, CH4/O2/N2 at 308 K](#cms-3kt-zhang2021) |
 | [Mg-MOF-74](#material-mg-mof-74) | `mg-mof-74` | MOF | [Mg-MOF-74](#mg-mof-74) | CarbonDioxide, Nitrogen | [10.1021/acs.iecr.4c01345](https://doi.org/10.1021/acs.iecr.4c01345) | — |
 | [CPO-27-Ni (Ni-MOF-74)](#material-cpo-27-ni) | `cpo-27-ni` | MOF | [CPO-27-Ni (Ni-MOF-74)](#cpo-27-ni-krishnamurthy2020) | CarbonDioxide, Nitrogen | [10.1007/s10450-019-00162-x](https://doi.org/10.1007/s10450-019-00162-x) | — |
 | [CALF-20](#material-calf-20) | `calf-20` | MOF | [structured, phase inversion](#calf-20-nguyen2023) | CarbonDioxide, Nitrogen | [10.1016/j.cej.2022.139550](https://doi.org/10.1016/j.cej.2022.139550) | [powder](#calf-20-nguyen2022), [structured, with water](#calf-20-nguyen2024-humid) |
@@ -813,11 +813,55 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 
 ## Carbon molecular sieve {#material-carbon-molecular-sieve}
 
-**Material id:** `carbon-molecular-sieve` · **Family:** carbon · **Recommended:** [Carbon molecular sieve](#cms-3kt-zhang2021). The only entry: measured by the authors (CH4, O2 and N2 at 308 K). It is an equilibrium description of a kinetically selective sorbent.
+**Material id:** `carbon-molecular-sieve` · **Family:** carbon · **Recommended:** [Carbon molecular sieve (MSC CT-350, O2/N2 to 20 bar)](#cms-ct350-marcinek2021). Measured by the authors on a named commercial sieve for N2 generation (O2 and N2, 20-60 C, 0-20 bar), with the data tabulated and the particle properties printed. The CMS-3KT variant is a fit at one temperature (308 K); use it for CH4. Both are equilibrium descriptions of kinetically selective sorbents.
 
-### Carbon molecular sieve {#cms-3kt-zhang2021}
+### Carbon molecular sieve (MSC CT-350, O2/N2 to 20 bar) {#cms-ct350-marcinek2021}
 
-**Recommended** · **Material:** Carbon molecular sieve CMS-3KT (Gongyi Tenglong) · **Applications:** coal-bed methane enrichment (CH4/O2/N2) · **Library key:** `cms_3kt_zhang2021` · **File:** `cms_3kt_zhang2021.json`
+**Recommended** · **Material:** Carbon molecular sieve Shirasagi MSC CT-350 (CarboTech), cylindrical pellets · **Applications:** nitrogen generation from air (N2 PSA) · **Library key:** `cms_ct350_marcinek2021` · **File:** `cms_ct350_marcinek2021.json`
+
+**Sources**
+
+- Marcinek, A., Möller, A., Guderian, J., Bathen, D. (2021). Dynamic simulation of high-purity twin-bed N2-PSA plants. Adsorption 27, 1149-1173 (incl. Supplementary Information). [doi:10.1007/s10450-021-00320-0](https://doi.org/10.1007/s10450-021-00320-0) — Table 1 and eqs 8-11 (Sips fits), Section 2 (isotherm range, IAST), Table 2 and Fig. 2 (heats of adsorption), Table 3 (voidages, particle radius, conductivity, heat capacity); SI Table 17 (pellet, bulk density), SI Tables 18-19 (isotherm points)
+
+| Component | Isotherm | Parameters | T range of fit | P range of fit | Data quality | Ref. |
+|---|---|---|---|---|---|---|
+| Oxygen | Sips 2 | A1 = 3.384; A2 = -1.104; B1 = 6.2722e-9; B2 = 12220; C1 = 0.892857; C2 = 0.3341; T\_ref = 293.15 | 293.15–333.15 K | 0–20 bar | measured, data tabulated | Table 1, temperature-dependent Sips (eqs 8-11), O2 row |
+| Nitrogen | Sips 2 | A1 = 2.707; A2 = -1.146; B1 = 9.2466e-9; B2 = 11870; C1 = 0.843882; C2 = 0.2263; T\_ref = 293.15 | 293.15–333.15 K | 0–20 bar | measured, data tabulated | Table 1, temperature-dependent Sips (eqs 8-11), N2 row |
+
+*Fit ranges.* Oxygen: Gravimetric pure-gas isotherms at 20, 40 and 60 C, 0-20 bar abs (Section 2). The fit is good only above about 0.9 bar: rms error 0.6-1.0 % and at most 2.1 % against SI Table 18 there. Below 0.9 bar the rms error is 10-26 %; at 20 C the fit is 51 % high at 0.0094 bar. Do not use the pure-gas loading of this fit at trace partial pressures without a check. Nitrogen: Gravimetric pure-gas isotherms at 20, 40 and 60 C, 0-20 bar abs (Section 2); SI Table 19 ends at 20.0 bar (20 C), 12.5 bar (40 C) and 15.1 bar (60 C). The fit is good only above about 0.9 bar: rms error 0.4-1.2 % and at most 1.8 % against SI Table 19 there. Below 0.9 bar the rms error is 16-31 %; at 20 C the fit is 77 % high at 0.0091 bar. Do not use the pure-gas loading of this fit at trace partial pressures without a check.
+
+| Quantity | Value | Provenance | Reference |
+|---|---|---|---|
+| Heat of adsorption, Oxygen | 17.9 kJ/mol | derived | Constant-loading (isosteric) heat at 0.5 mol/kg: slope of ln p against 1/T through the SI Table 18 points at 20, 40 and 60 C (ln p interpolated linearly in ln w), 17.9 kJ/mol. Fig. 2 and Table 2 print lower values (13.9 kJ/mol at 0.5 mol/kg and 20 C) because the paper takes the slope at constant coverage w/w\_s(T), not at constant loading (see notes) |
+| Heat of adsorption, Nitrogen | 17.7 kJ/mol | derived | Constant-loading (isosteric) heat at 0.5 mol/kg: slope of ln p against 1/T through the SI Table 19 points at 20, 40 and 60 C (ln p interpolated linearly in ln w), 17.7 kJ/mol. Fig. 2 and Table 2 print lower values (13.0 kJ/mol at 0.5 mol/kg and 20 C) because the paper takes the slope at constant coverage w/w\_s(T), not at constant loading (see notes) |
+| Particle density | 1195 kg/m3 | derived | Bulk density / (1 - inter-particle voidage) = 712.005 / (1 - 0.404) = 1195 kg/m3 (SI Table 17, left adsorber; Table 3). The right adsorber (710.247 g/l) gives 1192 kg/m3. The source prints no particle density |
+| Heat capacity | 880 J/(kg K) | source | Table 3, adsorbent specific heat capacity 880 J/(kg K) |
+| Particle voidage | 0.234 | source | Table 3, intra-particle voidage 0.234 m3 void per m3 pellet |
+| Particle diameter | 0.00166 m | derived | 2 x adsorbent particle radius 0.830 mm (Table 3; statistical analysis of 100 pellets, Section 2). SI Table 17 gives a pellet diameter of 1.8 +/- 0.2 mm for the cylinders |
+| Thermal conductivity | 0.675 W/(m K) | source | Table 3, adsorbent thermal conductivity k\_sz 0.675 W/(m K) (listed in the paper's symbols as the effective axial solid-phase conductivity) |
+
+**Tabulated source data** (stored in `library.json`)
+
+| Component | Points | Temperatures [K] | Quantity | Data | Transcribed from |
+|---|---|---|---|---|---|
+| Oxygen | 72 | 293.15, 313.15, 333.15 | as measured | measured | Supplementary Information (10450\_2021\_320\_MOESM1\_ESM.docx), Table 18 |
+| Nitrogen | 63 | 293.15, 313.15, 333.15 | as measured | measured | Supplementary Information (10450\_2021\_320\_MOESM1\_ESM.docx), Table 19 |
+
+- Oxygen: Gravimetric (magnetic suspension balance, sample volume from helium buoyancy) pure-gas points as tabulated, the data that the Table 1 parameters were fitted to. The table prints the loading in mol/g; the values here are 1000 times the printed ones. The paper does not say whether the loading is excess or absolute.
+- Nitrogen: Gravimetric (magnetic suspension balance, sample volume from helium buoyancy) pure-gas points as tabulated, the data that the Table 1 parameters were fitted to. The table prints the loading in mol/g; the values here are 1000 times the printed ones. The paper does not say whether the loading is excess or absolute.
+
+**Used by example decks:** none. No bundled example deck uses this entry.
+
+- Mapping to the engine's Sips 2 kind: A1 = w\_s0, A2 = -chi, B1 = b0 exp(-Q/(R T0)) (b0 in 1/bar converted to 1/Pa), B2 = Q, C1 = 1/n0, C2 = alpha, T\_ref = T0. The two gases have separate fits and saturation capacities, so mixtures use the IAST mixing rule, as in the paper (Section 2).
+- The source does not print the reference temperature T0 of eqs 9-11. The entry uses T0 = 293.15 K, which a check against the SI points identifies: above 0.9 bar the Table 1 parameters reproduce them with an rms error of 0.3-0.9 % per isotherm with T0 = 293.15 K, against 24-31 % with 273.15 K and 6-9 % with 298.15 K.
+- The exponent has a different temperature form: the paper has 1/n = 1/n0 + alpha (1 - T0/T) (eq 11) and Sips 2 has 1/n = C1 + C2 (T/T\_ref - 1). The two agree at 20 C. At 1.6 bar the loading differs by at most 0.5 % between 5 and 45 C and by 1.2 % at 60 C; the difference grows at lower pressure (O2 at 0.1 bar: 1.1 % at 45 C, 2.8 % at 60 C). The errors in the range notes are those of the engine form.
+- The heats in the paper (Fig. 2, Table 2) are Clausius-Clapeyron slopes at constant coverage w/w\_s(T) (SI eqs 21-26). Because w\_s falls with temperature, they are lower than the isosteric heat, which is the slope at constant loading and is what the engine's default heat-of-adsorption convention expects. The SI points give 17.7-18.1 kJ/mol for O2 and 17.3-18.6 kJ/mol for N2 at constant loadings of 0.2-1.0 mol/kg. To repeat the paper's own model, set the heats from Table 2. The Sips parameter Q (12.22 and 11.87 kJ/mol) is the constant-coverage value at half coverage, not an isosteric heat.
+- The paper compares IAST over these fits with measured 20/80 O2/N2 loadings at 1-10 bar (Section 2, Fig. 3): the largest relative error is 11.2 % at 20 C, 1.84 % at 40 C and 5.07 % at 60 C.
+- Air separation on this sieve is kinetic (O2 enters the micropores faster than N2); no mass-transfer constant is bundled. The paper prints micropore rate parameters that the authors fitted to their PSA runs (Section 2.2, for the quadratic driving force of eqs 4-5: sorption frequency factor 1.208e-6 m2/s and activation energy 1.62 kJ/mol for O2, 8.186e-5 m2/s and 25.10 kJ/mol for N2). With this equilibrium description alone there is almost no O2/N2 selectivity.
+
+### Carbon molecular sieve (CMS-3KT, CH4/O2/N2 at 308 K) {#cms-3kt-zhang2021}
+
+**Variant** · **Material:** Carbon molecular sieve CMS-3KT (Gongyi Tenglong) · **Applications:** coal-bed methane enrichment (CH4/O2/N2) · **Library key:** `cms_3kt_zhang2021` · **File:** `cms_3kt_zhang2021.json`
 
 **Sources**
 
