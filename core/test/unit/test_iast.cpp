@@ -105,6 +105,8 @@ std::vector<Case> AllCases() {
       {IsothermType::TOTH_2, {{"q_sat", 3.715}, {"x", 0.1}, {"T_0", 324.0}, {"b0", 2e-5}, {"dH0", 2e4}, {"w0", 0.5}, {"alpha", 0.3}}},
       {IsothermType::ARRHENIUS_SIPS, {{"n_inf_a", 1.0}, {"n_inf_b", 3e3}, {"k_A", 1e-8}, {"k_B", 2e4}, {"c_ref", 0.9}, {"c_amp", 0.1}, {"c_beta", 0.05}, {"c_Tref", 298.15}}},
       {IsothermType::ANTI_LANGMUIR, {{"a", 1e-6}, {"b", 5e-7}}},
+      {IsothermType::MULTI_SITE_LANGMUIR_P, {{"q_max", 4.71}, {"K0", 5.15e-9}, {"dH", 23387.0}, {"a", 1.84}}},
+      {IsothermType::EXTENDED_MULTI_SITE_LANGMUIR_P, {{"q_max", 4.71}, {"K0", 5.15e-9}, {"dH", 23387.0}, {"a", 1.84}}},
   };
 }
 
@@ -517,7 +519,7 @@ TEST(Iast, CompetitiveKindsAndTheirPureCounterparts) {
     auto pa = Make(t, values), pb = Make(other, values);
     EXPECT_DOUBLE_EQ(EvalIsotherm(pa.get(), kComp, kT, 1e5, 1.0), EvalIsotherm(pb.get(), kComp, kT, 1e5, 1.0));
   }
-  EXPECT_EQ(competitive, 7);
+  EXPECT_EQ(competitive, 8);
   IsothermType none{};
   EXPECT_FALSE(PairedIsothermKind(IsothermType::ARRHENIUS_SIPS, none));
   EXPECT_FALSE(PairedIsothermKind(IsothermType::EXTENDED_LANGMUIR_FREUNDLICH, none));
