@@ -52,6 +52,14 @@ namespace adsim {
     if (last_bed >= 0 && last_bed < N) var[N - 1] = var[last_bed];
   }
 
+  // A radial annulus has one wall, the outer shell on its outermost bed cell:
+  // the wall coefficients of every other cell are 0, as in a void cell.
+  static inline void ZeroCellsWithoutWall(std::vector<double>& var, const DomainVectors& dv) {
+    if (dv.shell_cell < 0) return;
+    for (int i = 0; i < static_cast<int>(var.size()); ++i)
+      if (dv.HasNoWall(i)) var[i] = 0.0;
+  }
+
   // The running step's heating medium on the wall's outer face, or nullptr
   // when the step has none (or no step is set): the wall then exchanges heat
   // with Bed::ambient_temperature_ through each layer's external coefficient.
@@ -2746,6 +2754,7 @@ namespace adsim {
       eq->Update(state, layer, bed.wall_);
     }
 
+    ZeroCellsWithoutWall(state.internal_heat_transfer_coefficient.var, state.domain_vectors);
     ZeroVoidCellsAndMirrorGhosts(state.internal_heat_transfer_coefficient.var, bed);
   }
 
@@ -2768,6 +2777,7 @@ namespace adsim {
       }
     }
 
+    ZeroCellsWithoutWall(state.external_heat_transfer_coefficient.var, state.domain_vectors);
     ZeroVoidCellsAndMirrorGhosts(state.external_heat_transfer_coefficient.var, bed);
   }
 
@@ -3075,6 +3085,12 @@ namespace adsim {
     const auto& dx = domain_vectors.cell_width;
     
     int N = approach_to_fluidisation.size();
+    // Radial flow is normal to gravity: no gas velocity lifts the bed against
+    // its weight, and the ratio has no meaning.
+    if (bed.RadialAnnulus()) {
+      std::fill(approach_to_fluidisation.begin(), approach_to_fluidisation.end(), std::numeric_limits<double>::quiet_NaN());
+      return;
+    }
     for (int n = 0; n < N; ++n) {
       double dPdx_max = -(rho_b[n] - rho[n]) * g;
       approach_to_fluidisation[n] = dPdx[n] / dPdx_max;    

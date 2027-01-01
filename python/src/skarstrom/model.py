@@ -1645,6 +1645,14 @@ class Bed(_Node):
     """Inner diameter at the bottom end of a tapered column [m]. *New in 0.30.*"""
     top_diameter = Real()
     """Inner diameter at the top end of a tapered column [m]. *New in 0.30.*"""
+    inner_radius = Real()
+    """Inner radius of a radial annulus bed [m]; the outer radius is this plus the sum of the layer
+    lengths. *New in 0.30.*"""
+    height = Real()
+    """Packed height of a radial annulus bed [m]. *New in 0.30.*"""
+    flow_direction = Choice()
+    """Direction from the bottom end to the top end of a radial annulus bed: ``"inward"`` (the bottom
+    end is at the outer radius) or ``"outward"`` (at the inner radius). *New in 0.30.*"""
     ambient_temperature = Real()
     """Ambient temperature outside the wall [K]."""
     thermal_equilibrium_mode = Choice()
@@ -1663,11 +1671,17 @@ class Bed(_Node):
         return VoidRegion(self._sim, self._tree_or_raise().groups.get("top_void", _Tree()), "bed.top_void")
 
     def set_shape(self, kind: str, **values: Value) -> "Bed":
-        """``"cylinder"`` (diameter), ``"square"`` (width), ``"rectangle"`` (width, length) or
-        ``"tapered"`` (bottom_diameter, top_diameter).
+        """``"cylinder"`` (diameter), ``"square"`` (width), ``"rectangle"`` (width, length),
+        ``"tapered"`` (bottom_diameter, top_diameter) or ``"radial_annulus"`` (inner_radius, height,
+        flow_direction).
 
         A tapered bed is a circular cone: the diameter is linear from the bottom end to the top end
         of the packed bed. It holds packed layers only. *New in 0.30.*
+
+        A radial annulus is a radial-flow bed: the gas crosses the packing between the inner radius
+        and the outer radius. The layers are rings, so their lengths are radial depths. ``flow_direction``
+        is ``"inward"`` (the default: the bottom end and the first layer are at the outer radius) or
+        ``"outward"``. It holds packed layers only. *New in 0.30.*
         """
         self._sim._build("set_bed_shape", kind)
         bed = self._sim.bed

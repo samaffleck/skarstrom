@@ -346,11 +346,10 @@ namespace adsim {
       const WallMaterial mat = bed.wall_.material;
       const double rho = GetWallMaterialProperties(mat).density; // [kg/m³]
 
-      // Total column length = sum of layer lengths
-      double L = 0.0;
-      for (const auto& layer : bed.layers_.layers_) {
-        L += layer.domain_.length;
-      }
+      // Total column length = sum of layer lengths. Radial annulus: the outer
+      // shell, of diameter D = 2 r_o and the height of the bed. The screens
+      // and the centre pipe are not in the cost.
+      const double L = bed.GetShellHeight();
 
       // Shell mass: cylinder
       const double mass_shell = std::numbers::pi * D * L * t_w * rho; // [kg]

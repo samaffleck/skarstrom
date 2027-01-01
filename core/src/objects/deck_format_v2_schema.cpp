@@ -278,7 +278,8 @@ namespace adsim::deck_v2 {
 
     // The other shapes: a square column in fraction step-time mode with
     // other components (so a choice of component names is not taken for a
-    // fixed list), a rectangular one and a tapered one.
+    // fixed list), a rectangular one, a tapered one and a
+    // radial annulus.
     UserData ProbeFractions(const char* shape) {
       namespace b = build;
       UserData d;
@@ -474,7 +475,7 @@ namespace adsim::deck_v2 {
       UserData p = ProbeEverything();
       Write(p, &collector);
     }
-    for (const char* shape : {"square", "rectangle", "tapered"}) {
+    for (const char* shape : {"square", "rectangle", "tapered", "radial_annulus"}) {
       UserData p = ProbeFractions(shape);
       Write(p, &collector);
     }

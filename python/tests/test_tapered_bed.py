@@ -19,7 +19,7 @@ def _tapered(bottom="4 cm", top=0.025):
 
 
 def test_the_shape_round_trips():
-    assert sk.build_kinds()["bed_shape"][-1] == "tapered"
+    assert "tapered" in sk.build_kinds()["bed_shape"]
     sim = _tapered()
     assert sim.bed.bottom_diameter == pytest.approx(0.04) and sim.bed.top_diameter == 0.025
     assert "diameter" not in sim.bed.fields

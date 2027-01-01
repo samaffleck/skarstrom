@@ -1043,6 +1043,10 @@ namespace adsim {
 
   std::vector<double> Simulation::FacePositions() const { return Log().GetDomain().positions; }
 
+  std::vector<double> Simulation::Radii() const { return CellCentreRadii(Log().GetDomain()); }
+
+  std::vector<double> Simulation::FaceRadii() const { return Log().GetDomain().face_radius; }
+
   const KPIHistory& Simulation::KPIHistoryRecords() const {
     static const KPIHistory kEmpty{};
     if (solver_) return solver_->GetKPIHistory();
@@ -1576,6 +1580,7 @@ namespace adsim {
     const DomainVectors& domain = Log().GetDomain();
     p.faces = !e.values.empty() && IsFaceRow(domain, e.values.front().size());
     p.z = p.faces ? domain.positions : CellCentrePositions(domain);
+    p.radius = p.faces ? domain.face_radius : CellCentreRadii(domain);
     const size_t first = p.faces ? 0 : 1;
     p.time = e.times;
     p.rows = e.values.size();
@@ -1585,6 +1590,12 @@ namespace adsim {
       const auto& row = e.values[t];
       for (size_t i = 0; i < p.cols && first + i < row.size(); ++i) p.values[t * p.cols + i] = row[first + i];
     }
+    // A radial annulus has one wall temperature, the shell's at the outermost
+    // bed cell; the other cells have no wall.
+    if (variable == "wall_temperature" && !p.faces)
+      for (size_t i = 0; i < p.cols; ++i)
+        if (domain.HasNoWall(static_cast<int>(first + i)))
+          for (size_t t = 0; t < p.rows; ++t) p.values[t * p.cols + i] = std::numeric_limits<double>::quiet_NaN();
     return p;
   }
 

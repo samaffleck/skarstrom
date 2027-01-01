@@ -39,6 +39,7 @@ Conditions and limits:
 
 - The material is the wall material (`sim.wall.set_material(kind)`). The kinds (`skarstrom.build_kinds()["wall_material"]`) are `ss316l`, `ss304`, `ss304l`, `carbon_steel_a106`, `carbon_steel_a53`, `hastelloy_c276`, `inconel_625`, `aluminium_6061`, `titanium_gr2` and `custom`. The allowable stress $S$ comes from the ASME II-D tables of the listed materials. Thus the engine cannot size a `custom` wall.
 - The formulas are for cylindrical columns only. For a `square`, `rectangle` or `tapered` bed, the design is not valid.
+- *New in 0.30.* For a [`radial_annulus` bed](deck-file-format.md#radial-annulus-bed-shape-version-8), the design is for the outer shell: $d_i$ is two times the outer radius of the packing, and $L$ is `bed.height`.
 - The design is **in use** when the design pressure is above 0 or vacuum service is on (`BedWall::DesignInUse`). The design checks of a run occur only when the design is in use.
 
 How to size the wall:

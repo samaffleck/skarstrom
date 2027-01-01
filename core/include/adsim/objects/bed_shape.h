@@ -9,6 +9,7 @@
 // STL includes
 #include <cassert>
 #include <cmath>
+#include <type_traits>
 #include <variant>
 
 // Cereal includes
@@ -154,16 +155,82 @@ namespace adsim {
     }
   };
 
+  // The direction from the bottom end to the top end of a radial bed, which is
+  // the direction of a positive velocity. It says which end is at the outer
+  // radius; the direction of the gas in a step comes from its two ends, as in
+  // every bed.
+  enum class RadialFlowDirection { Inward, Outward };
+
+  // A radial-flow bed: the packing fills the annulus between the inner radius
+  // and the outer one, and the gas crosses it radially over the whole height.
+  // The layers are rings, so the sum L of their lengths is the radial depth and
+  // the outer radius is inner_radius + L. Hence every function takes L. The
+  // wall of this bed is the outer shell, of inner radius r_o and height H.
+  struct RadialAnnulusBed {
+    ExpressionParam inner_radius{0.1}; // [m]
+    ExpressionParam height{1.0};       // [m] the packed height
+    RadialFlowDirection flow_direction = RadialFlowDirection::Inward;
+
+    bool Inward() const { return flow_direction == RadialFlowDirection::Inward; }
+
+    double GetOuterRadius(double bed_length) const { return inner_radius.Get() + bed_length; }
+
+    // At the distance z from the bottom end [m].
+    double GetRadiusAt(double z, double bed_length) const {
+      return Inward() ? GetOuterRadius(bed_length) - z : inner_radius.Get() + z;
+    }
+
+    double GetAreaAt(double z, double bed_length) const {
+      return 2.0 * constants::kPI * GetRadiusAt(z, bed_length) * height.Get();
+    }
+
+    // Mean over the radial depth: pi (r_o^2 - r_i^2) H / L.
+    double GetArea(double bed_length) const {
+      return constants::kPI * (2.0 * inner_radius.Get() + bed_length) * height.Get();
+    }
+
+    void EvaluateExpressions(const EvalContext& ctx) {
+      inner_radius.Evaluate(ctx);
+      height.Evaluate(ctx);
+    }
+
+  private:
+    friend class cereal::access;
+    // The variant of the version 1 archive needs it. No version 1 file has
+    // this shape.
+    template <class Archive>
+    void serialize(Archive& ar, std::uint32_t const version) {
+      ar(
+        cereal::make_nvp("Inner_Radius", inner_radius),
+        cereal::make_nvp("Height", height),
+        cereal::make_nvp("Flow_Direction", flow_direction)
+      );
+    }
+  };
+
   // build::BedShapeKinds() has the same order: the index is the kind. A new
   // shape goes at the end.
-  using BedShape = std::variant<CylinderBed, SquareBed, RectangularBed, TaperedBed>;
+  using BedShape = std::variant<CylinderBed, SquareBed, RectangularBed, TaperedBed, RadialAnnulusBed>;
 
-  inline double GetArea(const BedShape& shape) {
-    return std::visit([](const auto& s) { return s.GetArea(); }, shape);
+  // `bed_length` is the sum of the layer lengths; only the radial annulus reads
+  // it (Bed::GetArea and Bed::GetHydraulicDiameter give it).
+  inline double GetArea(const BedShape& shape, double bed_length) {
+    if (const auto* annulus = std::get_if<RadialAnnulusBed>(&shape)) return annulus->GetArea(bed_length);
+    return std::visit([](const auto& s) -> double {
+      if constexpr (std::is_same_v<std::decay_t<decltype(s)>, RadialAnnulusBed>) return 0.0;  // above
+      else return s.GetArea();
+    }, shape);
   }
 
-  inline double GetHydraulicDiameter(const BedShape& shape) {
-    return std::visit([](const auto& s) { return s.GetHydraulicDiameter(); }, shape);
+  // The hydraulic diameter of the cross-section, which for these shapes is the
+  // inner diameter d_i of the wall. A radial annulus: the inner diameter of
+  // its outer shell, 2 r_o.
+  inline double GetHydraulicDiameter(const BedShape& shape, double bed_length) {
+    if (const auto* annulus = std::get_if<RadialAnnulusBed>(&shape)) return 2.0 * annulus->GetOuterRadius(bed_length);
+    return std::visit([](const auto& s) -> double {
+      if constexpr (std::is_same_v<std::decay_t<decltype(s)>, RadialAnnulusBed>) return 0.0;  // above
+      else return s.GetHydraulicDiameter();
+    }, shape);
   }
 
   inline void EvaluateBedShapeExpressions(BedShape& shape, const EvalContext& ctx) {

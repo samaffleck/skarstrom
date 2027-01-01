@@ -1473,6 +1473,10 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("step", &adsim::AxialProfile::step)
       .def_readonly("faces", &adsim::AxialProfile::faces)
       .def_property_readonly("z", [](const adsim::AxialProfile& p) { return ToArray(p.z); })
+      .def_property_readonly("radius", [](const adsim::AxialProfile& p) -> py::object {
+        if (p.radius.empty()) return py::none();
+        return ToArray(p.radius);
+      })
       .def_property_readonly("time", [](const adsim::AxialProfile& p) { return ToArray(p.time); })
       .def_property_readonly("values",
                              [](const adsim::AxialProfile& p) { return ToArray2D(p.values, p.rows, p.cols); })
@@ -1685,6 +1689,16 @@ PYBIND11_MODULE(_core, m) {
       .def_property_readonly("steps", &adsim::Simulation::StepNames)
       .def_property_readonly("positions", [](const adsim::Simulation& s) { return ToArray(s.Positions()); })
       .def_property_readonly("face_positions", [](const adsim::Simulation& s) { return ToArray(s.FacePositions()); })
+      .def_property_readonly("radii", [](const adsim::Simulation& s) -> py::object {
+        const auto r = s.Radii();
+        if (r.empty()) return py::none();
+        return ToArray(r);
+      })
+      .def_property_readonly("face_radii", [](const adsim::Simulation& s) -> py::object {
+        const auto r = s.FaceRadii();
+        if (r.empty()) return py::none();
+        return ToArray(r);
+      })
       .def("streams", [](const adsim::Simulation& s) {
         py::list out;
         for (const auto& st : s.Streams()) {

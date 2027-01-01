@@ -16,7 +16,7 @@
 // others, and each registry entry is set back from the document at the place
 // the writer gave it. The registry must then read the same as the original.
 //
-// The committed docs/schema/deck-v7.json must equal DeckFileSchema(); run the
+// The committed docs/schema/deck-v8.json must equal DeckFileSchema(); run the
 // tests with ADSIM_UPDATE_DECK_SCHEMA=1 to rewrite it.
 
 #include <algorithm>
@@ -54,7 +54,7 @@ namespace fs = std::filesystem;
 
 const fs::path kExamples = fs::current_path() / ".." / "examples" / "decks";
 const fs::path kV1Fixtures = fs::current_path() / "test" / "deck_formats" / "v1";
-const fs::path kCommittedSchema = fs::current_path() / ".." / "docs" / "schema" / "deck-v7.json";
+const fs::path kCommittedSchema = fs::current_path() / ".." / "docs" / "schema" / "deck-v8.json";
 
 std::string ReadText(const fs::path& p) {
   std::ifstream in(p, std::ios::binary);
@@ -747,7 +747,7 @@ TEST(DeckFormatV2Schema, CommittedCopyIsCurrent) {
   size_t line = 1, at = 0;
   while (at < committed.size() && at < schema.size() && committed[at] == schema[at]) line += committed[at++] == '\n';
   EXPECT_TRUE(committed == schema)
-      << "docs/schema/deck-v7.json differs from DeckFileSchema() from line " << line
+      << "docs/schema/deck-v8.json differs from DeckFileSchema() from line " << line
       << "; run this test with ADSIM_UPDATE_DECK_SCHEMA=1 from core/ to rewrite it, and commit it";
 }
 

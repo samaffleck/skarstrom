@@ -19,9 +19,12 @@
     Version 6 is version 5 without the capacity-factor modes `none` and
     `fixed`.
 
-    Every save writes version 7. It adds the [tapered bed shape](#tapered-bed-shape-version-7) to version 6.
+    Version 7 adds the [tapered bed shape](#tapered-bed-shape-version-7) to version 6.
 
-On this page, *version 2* is also the name of the layout that versions 2 to 7 share, as in
+    Every save writes version 8. It adds the
+    [radial annulus bed shape](#radial-annulus-bed-shape-version-8) to version 7.
+
+On this page, *version 2* is also the name of the layout that versions 2 to 8 share, as in
 `adsim::SaveDeckV2` and `adsim::ReadDeckFileV2`.
 
 A deck file is the JSON text of one simulation: components, adsorbents, the column and its layers,
@@ -48,7 +51,7 @@ Every save writes the current version, 6 (`adsim::SaveDeck`):
 
 | Entry point | Writes |
 |---|---|
-| `adsim::SaveDeck(data)` | the version 7 text |
+| `adsim::SaveDeck(data)` | the version 8 text |
 | `adsim::SaveToString(data, out)` | the same text into `out` |
 | `adsim::SaveToJson(data, path)` | the same text to a file; throws `std::runtime_error` when the file cannot be written |
 | `Simulation::SaveText()`, `Simulation::ToJson()` | the same text |
@@ -64,13 +67,13 @@ Every save writes the current version, 6 (`adsim::SaveDeck`):
   deck only. The run's results (KPIs, logs, endpoint cycle summaries) stay in the `Simulation` and
   are not saved. (A version 1 save after a run wrote the run's copy of the deck, with its endpoint
   summaries, resolved step times and the run's fix-ups.)
-- **A load and a save give the file back** for a version 7 file in the engine's own layout. A file
-  of version 2 to 6 comes back as version 7. A file
+- **A load and a save give the file back** for a version 8 file in the engine's own layout. A file
+  of version 2 to 7 comes back as version 8. A file
   that a person wrote can come back in another form: keys in the writer's order, plain numbers in
   their shortest form, values that the load added (`ApplyDeckFixUps`, below).
 - An older engine cannot read a file of a newer version: an engine before 0.24 refuses version 2, and
   an engine before 0.28 refuses version 3, an engine before 0.29 refuses versions 4 and 5,
-  and an engine before 0.30 refuses versions 6 and 7.
+  and an engine before 0.30 refuses versions 6, 7 and 8.
 
 ## Version 1: the cereal archive (import only)
 
@@ -86,7 +89,7 @@ file and `simulation` for a string save.
   `serialize` function keep every version 1 deck loading. They are frozen: a new parameter goes to
   the parameter registry and the version 2 and later layout only, not to a `serialize` function (see
   [Using the C++ Library](cpp-library.md#deck-files-and-versioning)).
-- The bundled example decks (`examples/decks/`) are version 7 files. The cycle templates
+- The bundled example decks (`examples/decks/`) are version 8 files. The cycle templates
   (`data/cycles/`) are not decks: each one is the version 1 archive of a cycle only.
 
 ## Version 2 and later: keyed on the parameter registry
@@ -96,18 +99,19 @@ file and `simulation` for a string save.
     (`adsim/objects/deck_io.h`, `adsim/objects/deck_format_v2.h`). The names in the code that end
     in `V2` are for this layout, not for one version of it.
 
-The versions 2 to 7 have the same layout. Version 4 adds [lines](#lines-version-4). Version 5 adds the [heater of a buffer-tank inlet](#heater-of-a-buffer-tank-inlet-version-5). Version 6 removes two [capacity-factor modes](#format-versions-and-migrations). Version 7 adds the [tapered bed shape](#tapered-bed-shape-version-7). The deck is a plain JSON document whose keys are the names of the
+The versions 2 to 8 have the same layout. Version 4 adds [lines](#lines-version-4). Version 5 adds the [heater of a buffer-tank inlet](#heater-of-a-buffer-tank-inlet-version-5). Version 6 removes two [capacity-factor modes](#format-versions-and-migrations). Version 7 adds the [tapered bed shape](#tapered-bed-shape-version-7). Version 8 adds the [radial annulus bed shape](#radial-annulus-bed-shape-version-8). The deck is a plain JSON document whose keys are the names of the
 [parameter registry](parameterisation.md), the same paths `sim.parameters()`, `sim["..."]` and the
-CLI's `--set` use. Its JSON Schema (draft 4) is `docs/schema/deck-v7.json` in the repository,
+CLI's `--set` use. Its JSON Schema (draft 4) is `docs/schema/deck-v8.json` in the repository,
 published with the documentation at
-[`schema/deck-v7.json`](schema/deck-v7.json); `adsim::DeckFileSchema()` emits it. The schemas of
-versions 2 to 6 stay at [`schema/deck-v2.json`](schema/deck-v2.json),
+[`schema/deck-v8.json`](schema/deck-v8.json); `adsim::DeckFileSchema()` emits it. The schemas of
+versions 2 to 7 stay at [`schema/deck-v2.json`](schema/deck-v2.json),
 [`schema/deck-v3.json`](schema/deck-v3.json), [`schema/deck-v4.json`](schema/deck-v4.json),
-[`schema/deck-v5.json`](schema/deck-v5.json) and [`schema/deck-v6.json`](schema/deck-v6.json) and do not change.
+[`schema/deck-v5.json`](schema/deck-v5.json), [`schema/deck-v6.json`](schema/deck-v6.json) and
+[`schema/deck-v7.json`](schema/deck-v7.json) and do not change.
 
 ### Rules
 
-- The root has `"format": "skarstrom-deck"` and `"format_version": 7`, and names the schema in
+- The root has `"format": "skarstrom-deck"` and `"format_version": 8`, and names the schema in
   `$schema` so an editor can validate and complete a hand-written deck.
 - Every registry entry is written once. Its family chooses the section and the rest of its path the
   key inside it:
@@ -152,13 +156,13 @@ versions 2 to 6 stay at [`schema/deck-v2.json`](schema/deck-v2.json),
 
 ### Example
 
-The start of `Perez2019_D1` as version 7:
+The start of `Perez2019_D1` as version 8:
 
 ```json
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v7.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v8.json",
   "format": "skarstrom-deck",
-  "format_version": 7,
+  "format_version": 8,
   "info": {"title": "CO2 capture 4-step VSA with LPP (Perez, 2019)", "...": "..."},
   "fluid": {
     "components": ["CarbonDioxide", "Nitrogen"],
@@ -288,6 +292,9 @@ The kinds of `bed.shape` are:
 | `square` | `width` | m | 0.1 | 0.01 to 1 |
 | `rectangle` | `width`, `length` (the two sides of the cross-section) | m | 0.1, 0.1 | 0.01 to 1 |
 | `tapered` | `bottom_diameter`, `top_diameter` | m | 0.1, 0.1 | 0.01 to 1 |
+| `radial_annulus` | `inner_radius` | m | 0.1 | 0.01 to 5 |
+| | `height` | m | 1 | 0.01 to 30 |
+| | `flow_direction`: `inward` or `outward` | – | `inward` | – |
 
 ```json
 "bed": {"shape": {"kind": "tapered", "bottom_diameter": "0.5", "top_diameter": "0.8"}, "...": "..."}
@@ -317,6 +324,90 @@ $$
   (monolith or laminate).
 - The [wall design](wall-design.md) is not available for a tapered bed.
 - A deck with a different shape is the version 6 file with a new `$schema` and `format_version`.
+
+### Radial annulus bed shape (version 8)
+
+!!! note "New in 0.30"
+    The `kind` `radial_annulus` of `bed.shape`.
+
+A radial annulus is a radial-flow bed (`adsim::RadialAnnulusBed`, `adsim/objects/bed_shape.h`). The
+packing fills the space between an inner radius and an outer radius. The gas crosses it in the radial
+direction over the full height.
+
+```json
+"bed": {"shape": {"kind": "radial_annulus", "inner_radius": "0.5", "height": "6", "flow_direction": "inward"}, "...": "..."}
+```
+
+$$
+r_o = r_i + L, \qquad A(r) = 2\pi r H, \qquad V = \pi\left(r_o^2 - r_i^2\right)H
+$$
+
+| Symbol | Meaning | Unit |
+|---|---|---|
+| $r_i$ | `inner_radius`: the inner radius of the packing | m |
+| $H$ | `height`: the packed height | m |
+| $L$ | Radial depth of the packing: the sum of the layer lengths. Void regions are not included | m |
+| $r_o$ | Outer radius. The deck does not store it. The [deck view](deck-view.md#bed) gives it as `outer_radius` | m |
+| $z$ | Distance from the bottom end of the packed bed | m |
+| $r$ | Radius at $z$: $r_o - z$ for `inward`, $r_i + z$ for `outward` | m |
+| $A$ | Area that the gas crosses at the radius $r$ | m² |
+| $V$ | Volume of the packed bed | m³ |
+
+`flow_direction` is the direction from the bottom end to the top end of the bed. A positive velocity has
+this direction. It is not the direction of the gas in a step: the two ends of each step set that.
+
+| `flow_direction` | Bottom end ($z = 0$) | Top end ($z = L$) |
+|---|---|---|
+| `inward` | $r_o$ | $r_i$ |
+| `outward` | $r_i$ | $r_o$ |
+
+**Geometry**
+
+- The layers are rings. The length of a layer is its radial depth. The first layer is at the bottom end:
+  the outermost ring of an `inward` bed, the innermost ring of an `outward` bed.
+- The bottom and top [void regions](getting-started.md) are the gas space around the packing and the
+  centre pipe. For an `inward` bed, the bottom void is the outer gap and the top void is the centre pipe.
+  A first value for the volume of the centre pipe is $\pi r_i^2 H$.
+- A `velocity` of a stream is the superficial velocity at its bed end. The same velocity gives a different
+  flow at the two ends. Use a molar, volumetric or mass flow to set the quantity of gas.
+- The pressure drop per metre is the mean along the radial path. The largest local value is at the inner
+  radius.
+
+**Wall.** The wall is the outer shell: a cylinder of inner diameter $2 r_o$ and height $H$. It has one
+temperature. Refer to [Radial annulus beds](wall-energy-balance.md#radial-annulus-beds).
+
+**Checks.** The deck checks (`Bed::PerformChecks`) refuse:
+
+- an `inner_radius` or a `height` that is not positive;
+- a structured layer (monolith or laminate);
+- a bed-to-wall coefficient that is not `constant` in the outermost layer. `dixon`, `leva`,
+  `li_finlayson` and `martin_nilles` are for a tube with flow along its wall;
+- the wall boundary `fixed`, because the shell has no end.
+
+**Results**
+
+- `profile(...).radius`, `sim.radii` and `sim.face_radii` give the radius of each position. Refer to
+  [Python](python.md#results). `z` stays the distance from the bottom end of the column.
+- [`approach_to_fluidisation`](momentum-balance.md#approach-to-fluidisation) is not defined, because the
+  gas flow is normal to gravity. Its values are NaN, and the run gives no fluidisation warning.
+
+**Limits of the model**
+
+- The flow is uniform along the height. There is no model of the flow distribution in the centre pipe and
+  the outer gap.
+- There is no temperature or composition gradient along the height. There is no heat loss through the two
+  heads.
+- The parts of the packing above and below the perforated part of the screens (dead zones) are not in the
+  model. $H$ is the height that the gas crosses.
+- The screens are not in the model: they have no heat capacity and no cost. The `resistance_coefficient` of
+  a void region can give their pressure drop.
+- The dispersion and film correlations come from axial beds. The engine uses them with the local velocity.
+- The bed does not move, and no gap from settling is in the model.
+- The heat loss to the shell uses the mean temperature of the outermost cell. Thus it changes with the cell
+  size where the temperature gradient at the outer radius is steep. Increase the number of cells to examine
+  this.
+
+A deck with a different shape is the version 7 file with a new `$schema` and `format_version`.
 
 ### What the schema does not check
 
@@ -432,6 +523,7 @@ at fault, and the message starts with `deck file <pointer>:`.
     | 4 | 5 | *New in 0.29.* None: version 5 adds an optional key only. |
     | 5 | 6 | *New in 0.30.* The capacity-factor modes `none` (K = 1) and `fixed` (`capacity_factor`) are gone. A rate coefficient with a film or macropore term and one of these modes, or no mode, gets `capacity_factor_mode` `slope`. **Its results change.** The report has a warning that names the coefficients, and each run logs this warning at its start. |
     | 6 | 7 | *New in 0.30.* None: version 7 adds a kind of bed shape only. |
+    | 7 | 8 | *New in 0.30.* None: version 8 adds a kind of bed shape only. |
 
 - `LoadDeck` applies the migrations in order, then reads the result with the reader of the current
   version. Only the current reader exists.
@@ -454,8 +546,8 @@ at fault, and the message starts with `deck file <pointer>:`.
 
 adsim::UserData deck;
 adsim::DeckLoadReport report;
-adsim::LoadDeck(deck, text, &report);               // version 1 to 7
-std::string v2 = adsim::SaveDeck(deck);             // the version 7 document (every save writes it)
+adsim::LoadDeck(deck, text, &report);               // version 1 to 8
+std::string v2 = adsim::SaveDeck(deck);             // the version 8 document (every save writes it)
 adsim::LoadDeck(deck, v2);                          // reads it back
 std::string schema = adsim::DeckFileSchema();       // its JSON Schema
 ```

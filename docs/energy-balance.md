@@ -74,7 +74,7 @@ Notes on the terms:
 - **Convection.** The convective term uses the face temperature that the selected advection scheme reconstructs. The mole fractions use the same scheme.
 - **Conduction.** Each face has one conductive flux: the two half cells in series over the distance between the cell centres. Thus heat is conserved where the cell width or $\lambda$ changes at a layer interface ([Numerics](numerics.md#spatial-discretisation-cell-centred-finite-volumes)). No heat goes through the two bed ends by conduction. No heat goes by conduction through the gas across a face between the bed and a void region, where $\lambda = 0$.
 - **Wall.** The term $\tfrac{4 h_i}{d_i}(T - T_w)$ couples this equation to the [wall energy balance](wall-energy-balance.md).
-- **Cross-section.** The convective and conductive terms are for a constant cross-section. For an area that varies along the bed (a [tapered bed](deck-file-format.md#tapered-bed-shape-version-7)), each face flux takes the ratio of the face area to the mean area of the cell ([Numerics](numerics.md#spatial-discretisation-cell-centred-finite-volumes)).
+- **Cross-section.** The convective and conductive terms are for a constant cross-section. For an area that varies along the bed (a [tapered bed](deck-file-format.md#tapered-bed-shape-version-7) or a [radial annulus bed](deck-file-format.md#radial-annulus-bed-shape-version-8)), each face flux takes the ratio of the face area to the mean area of the cell ([Numerics](numerics.md#spatial-discretisation-cell-centred-finite-volumes)).
 - **Closures.** $\lambda$ and $h_i$ are constants, or they come from the [transport correlations](transport-correlations.md).
 
 ### Liquid fluid

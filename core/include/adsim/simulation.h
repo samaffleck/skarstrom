@@ -201,6 +201,9 @@ namespace adsim {
     int step = 0;
     bool faces = false;          // true: z are face positions, false: cell centres
     std::vector<double> z;       // [m] from the bottom of the column
+    // Radial annulus only: the radius of each point [m], NaN in a void region.
+    // Empty for every other bed.
+    std::vector<double> radius;
     std::vector<double> time;    // [s], absolute solver time
     std::vector<double> values;
     size_t rows = 0;
@@ -491,6 +494,10 @@ namespace adsim {
     // Cell-face positions [m], from 0 (bottom) to the column length (top):
     // the z of a face variable's Profile.
     std::vector<double> FacePositions() const;
+    // The radius of each of these points [m] in a radial annulus (NaN in a
+    // void region); empty for every other bed.
+    std::vector<double> Radii() const;
+    std::vector<double> FaceRadii() const;
 
     // KPIs of every tracked component at every cycle of the run (cycle-major),
     // not only the logged ones: a cycle still in the log is computed from it,

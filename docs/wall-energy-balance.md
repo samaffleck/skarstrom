@@ -70,6 +70,30 @@ Notes:
 - **Thin wall.** The engine puts a small lower limit on $d_o^2 - d_i^2$ (`constants::kMinDenomWallArea`). Thus a wall of almost zero thickness does not give a division by zero. The limit has no effect for a physical wall.
 - **Isothermal run.** In an [isothermal run](energy-balance.md#isothermal-mode), the wall stays at the isothermal temperature and the engine does not solve this equation.
 
+### Radial annulus beds
+
+!!! note "New in 0.30"
+    The bed shape `radial_annulus`.
+
+The wall of a [radial annulus bed](deck-file-format.md#radial-annulus-bed-shape-version-8) is its outer shell. The shell has one temperature. It exchanges heat with the outermost cell of the packing only.
+
+| Quantity | Value |
+|---|---|
+| $d_i$, $d_o$ | $2 r_o$, $2(r_o + t_w)$ |
+| Inner area, outer area | $2\pi r_o H$, $2\pi (r_o + t_w) H$ |
+| Wall volume | $\pi\left((r_o + t_w)^2 - r_o^2\right) H$ |
+
+- The outermost cell is the first cell of an `inward` bed and the last cell of an `outward` bed.
+- In all other cells, $h_i$ and $h_o$ are 0. These cells have no wall. There is no conduction along the wall.
+- The engine uses the heat transfer models of the outermost layer. The models of the other layers have no effect.
+- $h_i$ must be `constant`. It is an overall coefficient: it includes the gas gap and the screen between the packing and the shell.
+- All the kinds of $h_o$ apply. Their height is $H$ and their diameter is $d_o$. A [heating medium](#medium-duty) on the outer face applies to the shell.
+- $h_o = 0$ makes the vessel adiabatic to the surroundings.
+- When a void region is between the packing and the shell, the shell exchanges heat with the packing, not with the gas in the void region.
+- The heat loss uses the mean temperature of the outermost cell. Thus it changes with the cell size where the temperature gradient there is steep.
+- Heat loss through the two heads and the heat capacity of the screens are not in the model.
+- In the results, the series `wall_temperature` is the temperature of the shell at each location. The profile `wall_temperature` has this value in the outermost cell and NaN in the other cells.
+
 ### Liquid film on the inner wall
 
 !!! note "New in 0.19"

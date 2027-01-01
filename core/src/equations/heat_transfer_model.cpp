@@ -222,12 +222,10 @@ namespace adsim {
     auto& ho = state.external_heat_transfer_coefficient.var;
     const auto& Tw = state.wall_temperature.var;
     const auto& de = state.domain_vectors.de;
-    const auto& dx = state.domain_vectors.cell_width;
 
     // The wall runs along every layer, so a vertical column is one plate of
     // the bed's height (all layers; the lumped void regions have no length).
-    double height = 0.0;
-    for (int i : state.domain_vectors.bed_cell_indices) height += dx[i];
+    const double height = state.domain_vectors.WallHeight();
 
     for (int i = layer.domain_.start_index; i <= layer.domain_.end_index; ++i) {
       const double T_wall = Tw[i] > 0.0 ? Tw[i] : ambient_temperature;
@@ -241,11 +239,9 @@ namespace adsim {
     auto& ho = state.external_heat_transfer_coefficient.var;
     const auto& Tw = state.wall_temperature.var;
     const auto& de = state.domain_vectors.de;
-    const auto& dx = state.domain_vectors.cell_width;
 
     // One cylinder of the bed's height (all layers), as churchill_chu_vertical.
-    double height = 0.0;
-    for (int i : state.domain_vectors.bed_cell_indices) height += dx[i];
+    const double height = state.domain_vectors.WallHeight();
 
     for (int i = layer.domain_.start_index; i <= layer.domain_.end_index; ++i) {
       const double T_wall = Tw[i] > 0.0 ? Tw[i] : ambient_temperature;
@@ -272,11 +268,9 @@ namespace adsim {
     auto& ho = state.external_heat_transfer_coefficient.var;
     const auto& Tw = state.wall_temperature.var;
     const auto& de = state.domain_vectors.de;
-    const auto& dx = state.domain_vectors.cell_width;
 
     // One cylinder of the bed's height (all layers), as yang_vertical_cylinder.
-    double height = 0.0;
-    for (int i : state.domain_vectors.bed_cell_indices) height += dx[i];
+    const double height = state.domain_vectors.WallHeight();
 
     const double v = external_velocity;
     const double n = exponent;

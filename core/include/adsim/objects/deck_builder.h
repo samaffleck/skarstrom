@@ -42,7 +42,7 @@
 //                          "mixed_convection_horizontal"
 //   particle heat transfer "constant", "film"
 //   thermal equilibrium  "lte", "ltne"
-//   bed shape            "cylinder", "square", "rectangle", "tapered"
+//   bed shape            "cylinder", "square", "rectangle", "tapered", "radial_annulus"
 //   wall material        "custom", "ss316l", "ss304", "ss304l", "carbon_steel_a106",
 //                        "carbon_steel_a53", "hastelloy_c276", "inconel_625",
 //                        "aluminium_6061", "titanium_gr2"

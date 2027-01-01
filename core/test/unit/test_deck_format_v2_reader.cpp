@@ -859,6 +859,17 @@ TEST(DeckFormatV2Reader, FrozenFixturesReadAsExpected) {
     reg.Get("bed.bottom_diameter").SetText("0.04");
     reg.Get("bed.top_diameter").SetText("2.5 [cm]");
     std::ofstream(dir / "tapered.json", std::ios::binary) << SaveDeckV2(tapered);
+    // Radial annulus beds in both orientations (version 8).
+    for (const char* direction : {"inward", "outward"}) {
+      UserData annulus;
+      LoadDeck(annulus, ReadText(kExamples / "Perez2019_A.json"));
+      build::SetBedShape(annulus, "radial_annulus");
+      ParameterRegistry values(annulus);
+      values.Get("bed.inner_radius").SetText("25 [cm]");
+      values.Get("bed.height").SetText("0.5");
+      values.Get("bed.flow_direction").SetText(direction);
+      std::ofstream(dir / ("radial_annulus_" + std::string(direction) + ".json"), std::ios::binary) << SaveDeckV2(annulus);
+    }
   }
   size_t fixtures = 0;
   for (int n = 1; n <= kDeckFormatVersion; ++n) {

@@ -58,7 +58,7 @@ namespace adsim {
   inline constexpr int kDeckFormatVersion2 = 2;
   inline constexpr const char* kDeckFormatName = "skarstrom-deck";
   // The schema of the current format (kDeckFormatVersion), named in `$schema`.
-  inline constexpr const char* kDeckFormatSchemaUrl = "https://samaffleck.github.io/skarstrom/schema/deck-v7.json";
+  inline constexpr const char* kDeckFormatSchemaUrl = "https://samaffleck.github.io/skarstrom/schema/deck-v8.json";
 
   // Where one registry entry is written in a version 2 document.
   struct DeckFilePlacement {
@@ -126,7 +126,8 @@ namespace adsim {
   //   5 -> 6: a capacity-factor mode "none" or "fixed", and a left-out one of
   //           a gas-side term, becomes "slope", with a warning (the results
   //           change);
-  //   6 -> 7: none; format 7 adds a bed shape kind only ("tapered").
+  //   6 -> 7: none; format 7 adds a bed shape kind only ("tapered");
+  //   7 -> 8: none; format 8 adds a bed shape kind only ("radial_annulus").
   // Every change of the schema increases the version and adds a
   // migration, an additive one too (that migration does nothing), so a reader
   // can refuse every version above its own.
