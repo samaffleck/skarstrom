@@ -85,10 +85,11 @@ TEST_P(Annuli, ACycleKeepsTheMoles) {
   Simulation sim = Simulation::FromFile("../examples/decks/" + std::string(deck) + ".json");
   auto& data = sim.Data();
   for (auto& layer : data.bed.layers_.layers_) {
-    layer.domain_.n_cells = std::min(layer.domain_.n_cells, 15);
+    layer.domain_.n_cells = std::min(layer.domain_.n_cells, 30);
     build::SetInternalHeatTransfer(data, layer.id_, "constant");
     dynamic_cast<ConstantInternalHeatTransferModel&>(*layer.equations_.internal_heat_transfer_model_).heat_transfer_coefficient_ = 20.0;
   }
+  build::SetWallBoundary(data, "zero_flux");
   data.settings.css.method_ = CSSMethod::NONE;
   // An area ratio of 5 and the volume of the cylinder.
   const double L = data.bed.GetLength(), volume = data.bed.GetPackedVolume(), r_i = 0.25 * L;
@@ -113,6 +114,9 @@ TEST_P(Annuli, ACycleKeepsTheMoles) {
   std::printf("[%s] annulus: cycle balance %.2e, step balance %.2e, energy %.2e\n", deck, moles, step_moles, energy);
   EXPECT_LT(moles, 2e-6);
   EXPECT_LT(step_moles, 5e-6);
+  // The error of the grid: the cylinder of the same deck has 7e-4 on 30 cells,
+  // and every shape falls to about 1e-4 on 60.
+  EXPECT_LT(energy, 2e-3);
 }
 
 INSTANTIATE_TEST_SUITE_P(

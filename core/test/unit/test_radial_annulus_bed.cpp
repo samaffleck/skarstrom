@@ -197,13 +197,19 @@ TEST_P(RadialAnnulus, NaturalConvectionReadsTheHeight) {
   auto& layers = data.bed.layers_.layers_;
   build::SetExternalHeatTransfer(data, layers[outermost].id_, "churchill_chu_vertical");
   EXPECT_TRUE(NaturalConvectionWarnings(data.bed).empty());  // 2.5 m wide, 3 m high
-  auto& shape = std::get<RadialAnnulusBed>(data.bed.shape_);
-  shape.height = 2000.0;  // too slender for a plate
-  EXPECT_EQ(NaturalConvectionWarnings(data.bed).size(), 1u);
-  build::SetExternalHeatTransfer(data, layers[outermost].id_, "constant");
-  build::SetExternalHeatTransfer(data, layers[1 - outermost].id_, "churchill_chu_vertical");
-  EXPECT_TRUE(NaturalConvectionWarnings(data.bed).empty());
-  shape.height = kHeight;
+  {
+    // 0.14 m wide and 3 m high: too slender for a plate. A plate as high as the
+    // radial depth (0.02 m) would not be.
+    UserData slender = Annulus(GetParam());
+    auto& slender_layers = slender.bed.layers_.layers_;
+    std::get<RadialAnnulusBed>(slender.bed.shape_).inner_radius = 0.05;
+    for (auto& layer : slender_layers) layer.domain_.length = 0.01;
+    build::SetExternalHeatTransfer(slender, slender_layers[outermost].id_, "churchill_chu_vertical");
+    EXPECT_EQ(NaturalConvectionWarnings(slender.bed).size(), 1u);
+    build::SetExternalHeatTransfer(slender, slender_layers[outermost].id_, "constant");
+    build::SetExternalHeatTransfer(slender, slender_layers[1 - outermost].id_, "churchill_chu_vertical");
+    EXPECT_TRUE(NaturalConvectionWarnings(slender.bed).empty());
+  }
 
   build::SetExternalHeatTransfer(data, layers[outermost].id_, "churchill_chu_vertical");
   Equations eq;

@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v7.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v8.json",
   "format": "skarstrom-deck",
-  "format_version": 7,
+  "format_version": 8,
   "info": {
     "title": "H2 purification PSA (Schell, 2013)",
     "description": "Two-bed PSA of CO2/H2 (50/50) on AP3-60 activated carbon with pressure equalisation: Schell, Casas, Marx & Mazzotti, Ind. Eng. Chem. Res. 52 (2013) 8311-8322, doi:10.1021/ie3026532.",

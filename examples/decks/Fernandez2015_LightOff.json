@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v7.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v8.json",
   "format": "skarstrom-deck",
-  "format_version": 7,
+  "format_version": 8,
   "info": {
     "title": "Methane light-off (Fernandez, 2015)",
     "description": "Isothermal fixed bed of ground Pd/cordierite monolith diluted in glass: 1000 ppm CH4 in air at 450 C, WHSV 0.98 m3(n.t.p.)/(kg min), the LHHW rate of Fernandez et al., Fuel Process. Technol. 133 (2015) 202 (Eq. 1). A steady catalytic bed.",

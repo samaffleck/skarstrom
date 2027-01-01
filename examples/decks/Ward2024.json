@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v7.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v8.json",
   "format": "skarstrom-deck",
-  "format_version": 7,
+  "format_version": 8,
   "info": {
     "title": "CO2 capture 4-step VSA (Ward, 2024)",
     "description": "Four-step pressure swing adsorption cycle for CO2/N2 separation based on Ward & Pini 2024. ",
