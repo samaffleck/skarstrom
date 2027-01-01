@@ -36,7 +36,7 @@ from typing import Any, Callable, Dict, List, Mapping, NamedTuple, Optional, Seq
 
 import numpy as np
 
-from . import _core, calibration, examples, optimisation, sensitivity, units
+from . import _core, calibration, examples, humidity, optimisation, sensitivity, units
 from .calibration import CalibrationResult, calibrate
 from .manifests import (
     check_unit,
@@ -221,6 +221,7 @@ __all__ = [
     "examples",
     "exponential",
     "fit_isotherm",
+    "humidity",
     "pure_fugacity_coefficient",
     "ideal_gas_heat_capacity",
     "ideal_gas_heat_capacity_reference",

@@ -47,6 +47,7 @@
 #include "adsim/solver/optimisation.h"
 #include "adsim/solver/optimisation_driver.h"
 #include "adsim/solver/outlet_condensation.h"
+#include "adsim/objects/humidity.h"
 #include "adsim/solver/parameterisation.h"
 #include "adsim/solver/sensitivity.h"
 #include "adsim/solver/state_cache.h"
@@ -3464,4 +3465,48 @@ PYBIND11_MODULE(_core, m) {
        "wraps them.");
   }
   // ---- end lifetime ----
+  // ---- humidity ----
+  // adsim/objects/humidity.h, elementwise over numbers and arrays. `curve` is
+  // "auto", "liquid" or "ice". The package wraps these in skarstrom.humidity.
+  {
+    namespace hum = adsim::humidity;
+    using Array = py::array_t<double>;
+    const auto parse_curve = [](const std::string& curve) {
+      if (curve == "auto") return hum::SaturationCurve::AUTOMATIC;
+      if (curve == "liquid") return hum::SaturationCurve::LIQUID;
+      if (curve == "ice") return hum::SaturationCurve::ICE;
+      throw py::value_error("unknown saturation curve '" + curve + "': use 'auto', 'liquid' or 'ice'");
+    };
+    const auto def_one = [&](const char* name, double (*f)(double, hum::SaturationCurve)) {
+      m.def(name, [f, parse_curve](const Array& a, const std::string& curve) -> py::object {
+        const auto c = parse_curve(curve);
+        return py::vectorize([f, c](double x) { return f(x, c); })(a);
+      });
+    };
+    const auto def_two = [&](const char* name, double (*f)(double, double, hum::SaturationCurve)) {
+      m.def(name, [f, parse_curve](const Array& a, const Array& b, const std::string& curve) -> py::object {
+        const auto c = parse_curve(curve);
+        return py::vectorize([f, c](double x, double y) { return f(x, y, c); })(a, b);
+      });
+    };
+    const auto def_three = [&](const char* name, double (*f)(double, double, double, hum::SaturationCurve)) {
+      m.def(name, [f, parse_curve](const Array& a, const Array& b, const Array& d,
+                                   const std::string& curve) -> py::object {
+        const auto c = parse_curve(curve);
+        return py::vectorize([f, c](double x, double y, double z) { return f(x, y, z, c); })(a, b, d);
+      });
+    };
+    def_one("humidity_saturation_pressure", &hum::SaturationPressure);
+    def_one("humidity_saturation_temperature", &hum::SaturationTemperature);
+    def_three("humidity_relative_humidity", &hum::RelativeHumidity);
+    def_three("humidity_mole_fraction_from_relative_humidity", &hum::MoleFractionFromRelativeHumidity);
+    def_two("humidity_dew_or_frost_point", &hum::DewOrFrostPoint);
+    def_two("humidity_mole_fraction_from_dew_or_frost_point", &hum::MoleFractionFromDewOrFrostPoint);
+    m.def("humidity_ppmv", py::vectorize(&hum::Ppmv));
+    m.def("humidity_mole_fraction_from_ppmv", py::vectorize(&hum::MoleFractionFromPpmv));
+    m.def("humidity_grams_per_kg_dry_gas", py::vectorize(&hum::GramsPerKgDryGas));
+    m.def("humidity_mole_fraction_from_grams_per_kg_dry_gas",
+          py::vectorize(&hum::MoleFractionFromGramsPerKgDryGas));
+  }
+  // ---- end humidity ----
 }
