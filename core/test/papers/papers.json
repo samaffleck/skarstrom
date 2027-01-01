@@ -316,6 +316,21 @@
         "The valve and pump coefficients are not printed. They were set with the measured pressure history of run 31 (RMSE 0.044 bar) and not changed for the other runs. No constant was set with a purity or a recovery.",
         "The purity depends on the rate model: with the LDF constants that the author fitted to the breakthrough curves, the purity is 92 %. The macropore rate of the author's VPSA model gives 99.1 %."
       ]
+    },
+    {
+      "id": "ganesan_2026",
+      "label": "Ganesan & Grande (2026)",
+      "citation": "S. Ganesan, C.A. Grande, Impact of pressure equalization direction on product purity in Pressure Swing Adsorption (PSA) process, Adsorption 32 (2026) 36.",
+      "doi": "10.1007/s10450-026-00702-2",
+      "system": "Biogas upgrading PSA: CH4/CO2 60/40 on the carbon molecular sieve KP-407 (a kinetic separation) in four 0.257 m columns between 3 and 0.16 bar, a 7-step cycle with two pressure equalisations, each top to top or top to bottom",
+      "reference_kind": "measured CH4 purity, CH4 recovery and tail-gas purity and the authors' gPROMS simulation (Tables 2 and 3, Table S.I. 11); measured pressure and temperature histories (Fig. 2, digitised)",
+      "findings": [
+        "The change of the CH4 purity with the equalisation direction agrees with the experiment: -0.70 and -0.89 points against -0.64 and -1.03 (one and two equalisations top to bottom).",
+        "The CH4 purity itself is 4.5 to 4.7 points too low (90.8 to 91.7 % against 95.3 to 96.3 %) with the parameters that the paper prints. No value was fitted. Do not use this case as evidence for an absolute purity.",
+        "The cause of the purity difference is open. The CO2 loadings in the paper's own Fig. 3 are much lower than its printed CO2 isotherm permits, and an independent measurement of the same sieve gives a Henry constant 6.6 times smaller. With that isotherm and 15 times the printed rate constants the purity is within 1.1 points, but the temperature swing near the feed end is then twice the measured one.",
+        "The multi-site Langmuir isotherm of the paper is a dual-site Langmuir fit here, because the engine does not have the form (RMS error 11 % for CH4, 1.7 % for CO2). A change of 10 % in the CH4 loading changes the purity by 0.04 points.",
+        "A line pressure drop of 0.05 bar lowers the tail-gas purity, as in the paper, but only by 0.2 to 0.3 points; the paper's simulation gives 0.8 to 3.3 points."
+      ]
     }
   ]
 }

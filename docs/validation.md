@@ -16,7 +16,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 
 ## Summary
 
-166 cases from 23 publications; 692 asserted comparisons (0 outside their recorded tolerance) and 183 informational ones. Summary generated on 2026-12-31.
+173 cases from 24 publications; 717 asserted comparisons (0 outside their recorded tolerance) and 188 informational ones. Summary generated on 2026-12-31.
 
 | Publication | Cases | Against | Comparisons | Median error | Worst error |
 |---|---|---|---|---|---|
@@ -43,6 +43,7 @@ Skarstrom is checked against published adsorption studies by automated tests. Ev
 | [Schell et al. (2013)](#schell-2013) | 7 | experiment, paper model | 53 | 2.7 K (RMSE)<br/>0.0866 bar (abs. error)<br/>1.41 pp (abs. error) | 6.03 K (RMSE)<br/>1.48 bar (abs. error)<br/>6.28 pp (abs. error) |
 | [Yáñez et al. (2020)](#yanez-2020) | 15 | experiment, paper model | 46 | 9.83 % (rel. error)<br/>4.39 % (NRMSE)<br/>0.364 K (RMSE)<br/>1.35 pp (abs. error) | 32.8 % (rel. error)<br/>22.4 % (NRMSE)<br/>0.555 K (RMSE)<br/>12.1 pp (abs. error) |
 | [Ferreira et al. (2015)](#ferreira-2015) | 11 | experiment, paper model | 33 | 5.76 % (rel. error)<br/>0.116 pp (abs. error)<br/>0.0439 bar (RMSE) | 8.67 % (rel. error)<br/>0.895 pp (abs. error)<br/>0.0439 bar (RMSE) |
+| [Ganesan & Grande (2026)](#ganesan-2026) | 7 | experiment, paper model, reference | 25 | 4.63 pp (abs. error)<br/>0.0564 pp (abs. error)<br/>1.69 % (rel. error)<br/>0.142 bar (abs. error)<br/>1.27 K (RMSE) | 6.29 pp (abs. error)<br/>0.139 pp (abs. error)<br/>10.6 % (rel. error)<br/>0.192 bar (abs. error)<br/>3.89 K (RMSE) |
 
 ## Arora & Hasan (2021) {#arora-hasan-2021}
 
@@ -1739,6 +1740,73 @@ D. Ferreira, P. Bárcia, R. D. Whitley, A. Mendes, Single-Stage Vacuum Pressure 
     - the valve and pump coefficients are set with this curve; RMSE over 52 digitised points
 
 Input decks, assumptions and known discrepancies: [`core/test/papers/ferreira_2015/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ferreira_2015/README.md).
+
+## Ganesan & Grande (2026) {#ganesan-2026}
+
+S. Ganesan, C.A. Grande, Impact of pressure equalization direction on product purity in Pressure Swing Adsorption (PSA) process, Adsorption 32 (2026) 36. [doi:10.1007/s10450-026-00702-2](https://doi.org/10.1007/s10450-026-00702-2)
+
+*System:* Biogas upgrading PSA: CH4/CO2 60/40 on the carbon molecular sieve KP-407 (a kinetic separation) in four 0.257 m columns between 3 and 0.16 bar, a 7-step cycle with two pressure equalisations, each top to top or top to bottom. *Compared against:* measured CH4 purity, CH4 recovery and tail-gas purity and the authors' gPROMS simulation (Tables 2 and 3, Table S.I. 11); measured pressure and temperature histories (Fig. 2, digitised).
+
+**Findings.**
+
+- The change of the CH4 purity with the equalisation direction agrees with the experiment: -0.70 and -0.89 points against -0.64 and -1.03 (one and two equalisations top to bottom).
+- The CH4 purity itself is 4.5 to 4.7 points too low (90.8 to 91.7 % against 95.3 to 96.3 %) with the parameters that the paper prints. No value was fitted. Do not use this case as evidence for an absolute purity.
+- The cause of the purity difference is open. The CO2 loadings in the paper's own Fig. 3 are much lower than its printed CO2 isotherm permits, and an independent measurement of the same sieve gives a Henry constant 6.6 times smaller. With that isotherm and 15 times the printed rate constants the purity is within 1.1 points, but the temperature swing near the feed end is then twice the measured one.
+- The multi-site Langmuir isotherm of the paper is a dual-site Langmuir fit here, because the engine does not have the form (RMS error 11 % for CH4, 1.7 % for CO2). A change of 10 % in the CH4 loading changes the purity by 0.04 points.
+- A line pressure drop of 0.05 bar lowers the tail-gas purity, as in the paper, but only by 0.2 to 0.3 points; the paper's simulation gives 0.8 to 3.3 points.
+
+| Case | Quantity | Against | Simulated | Reference | Error | Tolerance | Source |
+|---|---|---|---|---|---|---|---|
+| BothTopToBottom | CH4 purity vs experiment | experiment | 90.77 % | 95.3 % | 4.53 pp abs. error | 4.7 pp | Table 2 |
+| BothTopToBottom | CH4 purity vs paper model | paper model | 90.77 % | 95.22 % | 4.45 pp abs. error | 4.6 pp | Table 2 |
+| BothTopToBottom | CO2 in the tail gas vs experiment | experiment | 94.04 % | 87.75 % | 6.29 pp abs. error | 6.5 pp | Table 3 |
+| BothTopToBottom | CH4 recovery vs experiment | experiment | 96.4 % | 91.32 % | 5.08 pp abs. error | info | Table 3 |
+| BothTopToBottom_LinePressureDrop | CO2 in the tail gas vs experiment | experiment | 93.75 % | 87.75 % | 6 pp abs. error | 6.2 pp | Table 3 |
+| BothTopToBottom_LinePressureDrop | CO2 in the tail gas vs paper model with the pressure drop | paper model | 93.75 % | 88.13 % | 5.62 pp abs. error | 5.8 pp | SI, Table S.I. 11 |
+| DirectionEffect | change of the CH4 purity, E2 top to bottom, vs experiment | experiment | -0.6964 pp | -0.64 pp | 0.0564 pp abs. error | 0.4 pp | Table 2 |
+| DirectionEffect | change of the CH4 purity, E1 and E2 top to bottom, vs experiment | experiment | -0.8913 pp | -1.03 pp | 0.139 pp abs. error | 0.4 pp | Table 2 |
+| DirectionEffect | change of the CH4 purity, E2 top to bottom, vs paper model | paper model | -0.6964 pp | -0.88 pp | 0.184 pp abs. error | info | Table 2 |
+| DirectionEffect | change of the CH4 purity, E1 and E2 top to bottom, vs paper model | paper model | -0.8913 pp | -1.26 pp | 0.369 pp abs. error | info | Table 2 |
+| E2TopToBottom | CH4 purity vs experiment | experiment | 90.97 % | 95.69 % | 4.72 pp abs. error | 4.9 pp | Table 2 |
+| E2TopToBottom | CH4 purity vs paper model | paper model | 90.97 % | 95.6 % | 4.63 pp abs. error | 4.8 pp | Table 2 |
+| E2TopToBottom | CO2 in the tail gas vs experiment | experiment | 94.08 % | 89.8 % | 4.28 pp abs. error | 4.4 pp | Table 3 |
+| E2TopToBottom | CH4 recovery vs experiment | experiment | 96.41 % | 92.9 % | 3.51 pp abs. error | info | Table 3 |
+| E2TopToBottom_LinePressureDrop | CO2 in the tail gas vs experiment | experiment | 93.93 % | 89.8 % | 4.13 pp abs. error | 4.3 pp | Table 3 |
+| E2TopToBottom_LinePressureDrop | CO2 in the tail gas vs paper model with the pressure drop | paper model | 93.93 % | 90.08 % | 3.85 pp abs. error | 4 pp | SI, Table S.I. 11 |
+| IsothermFit | CH4 loading, dual-site fit vs multi-site Langmuir | reference | 0.1059 | 0 | 10.6 % rel. error | 11 % | SI, Table S.I. 4 |
+| IsothermFit | CO2 loading, dual-site fit vs multi-site Langmuir | reference | 0.01691 | 0 | 1.69 % rel. error | 1.8 % | SI, Table S.I. 4 |
+| TopToTop | CH4 purity vs experiment | experiment | 91.67 % | 96.33 % | 4.66 pp abs. error | 4.8 pp | Table 2 |
+| TopToTop | CH4 purity vs paper model | paper model | 91.67 % | 96.48 % | 4.81 pp abs. error | 5 pp | Table 2 |
+| TopToTop | CO2 in the tail gas vs experiment | experiment | 94.21 % | 90.11 % | 4.1 pp abs. error | 4.3 pp | Table 3 |
+| TopToTop | CH4 recovery vs experiment | experiment | 96.44 % | 93.07 % | 3.37 pp abs. error | info | Table 3 |
+| TopToTop | pressure after D1 vs experiment | experiment | 1.915 bar | 1.77 bar | 0.145 bar abs. error | 0.15 bar | Fig. 2a (digitised) |
+| TopToTop | pressure after D2 vs experiment | experiment | 1.018 bar | 1.21 bar | 0.192 bar abs. error | 0.2 bar | Fig. 2a (digitised) |
+| TopToTop | pressure after D1 vs paper model | paper model | 1.915 bar | 1.83 bar | 0.0849 bar abs. error | 0.09 bar | Fig. 2a (digitised) |
+| TopToTop | pressure after D2 vs paper model | paper model | 1.018 bar | 1.16 bar | 0.142 bar abs. error | 0.15 bar | Fig. 2a (digitised) |
+| TopToTop | bed pressure over one cycle vs experiment | experiment | curve | digitised data | 0.169 bar RMSE | 0.18 bar | Fig. 2a (digitised) |
+| TopToTop | bed temperature at x/L = 0.15 vs experiment | experiment | curve | digitised data | 3.89 K RMSE | 4.1 K | Fig. 2b (digitised) |
+| TopToTop | bed temperature at x/L = 0.40 vs experiment | experiment | curve | digitised data | 3.18 K RMSE | 3.4 K | Fig. 2b (digitised) |
+| TopToTop | bed temperature at x/L = 0.625 vs experiment | experiment | curve | digitised data | 1.27 K RMSE | 1.4 K | Fig. 2b (digitised) |
+
+??? note "Notes on these comparisons"
+
+    - the paper's simulation at 298 K
+    - not independent of the compositions; the measured value follows from the compositions, so it is not an independent measurement
+    - the paper's simulation with 0.05 bar in the top-to-bottom line
+    - derived: 95.69 - 96.33
+    - derived: 95.30 - 96.33
+    - derived: 95.60 - 96.48
+    - derived: 95.22 - 96.48
+    - RMS of the relative error over 290-306 K, 0.05-3 bar, all compositions
+    - follows from the feed, product and tail-gas compositions to 0.01 points: not an independent measurement; the measured value follows from the compositions, so it is not an independent measurement
+    - colour segmentation of the 300 dpi figure; axes calibrated on the grid lines (0 and 3.5 bar, 0 and 560 s); read uncertainty 0.02 bar
+    - the paper's simulation; colour segmentation of the 300 dpi figure; axes calibrated on the grid lines; read uncertainty 0.02 bar
+    - RMSE over 129 digitised points
+    - RMSE over 74 digitised points
+    - RMSE over 60 digitised points
+    - RMSE over 107 digitised points
+
+Input decks, assumptions and known discrepancies: [`core/test/papers/ganesan_2026/README.md`](https://github.com/samaffleck/skarstrom/blob/main/core/test/papers/ganesan_2026/README.md).
 
 ## Reproducing this page
 

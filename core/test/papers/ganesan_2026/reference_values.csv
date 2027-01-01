@@ -1,0 +1,25 @@
+case,quantity,value,unit,source,note
+TopToTop,CH4_purity_exp,96.33,%,Table 2,
+TopToTop,CH4_purity_model,96.48,%,Table 2,"the paper's simulation at 298 K"
+TopToTop,CH4_recovery_exp,93.07,%,Table 3,"follows from the feed, product and tail-gas compositions to 0.01 points: not an independent measurement"
+TopToTop,CO2_tail_exp,90.11,%,Table 3,
+TopToTop,P_after_D1_exp,1.77,bar,Fig. 2a (digitised),"colour segmentation of the 300 dpi figure; axes calibrated on the grid lines (0 and 3.5 bar, 0 and 560 s); read uncertainty 0.02 bar"
+TopToTop,P_after_D2_exp,1.21,bar,Fig. 2a (digitised),"colour segmentation of the 300 dpi figure; axes calibrated on the grid lines (0 and 3.5 bar, 0 and 560 s); read uncertainty 0.02 bar"
+TopToTop,P_after_D1_model,1.83,bar,Fig. 2a (digitised),"the paper's simulation; colour segmentation of the 300 dpi figure; axes calibrated on the grid lines; read uncertainty 0.02 bar"
+TopToTop,P_after_D2_model,1.16,bar,Fig. 2a (digitised),"the paper's simulation; colour segmentation of the 300 dpi figure; axes calibrated on the grid lines; read uncertainty 0.02 bar"
+E2TopToBottom,CH4_purity_exp,95.69,%,Table 2,
+E2TopToBottom,CH4_purity_model,95.60,%,Table 2,"the paper's simulation at 298 K"
+E2TopToBottom,CH4_recovery_exp,92.90,%,Table 3,"not independent of the compositions"
+E2TopToBottom,CO2_tail_exp,89.80,%,Table 3,
+E2TopToBottom,CO2_tail_model_no_dP,90.91,%,"SI, Table S.I. 11","the paper's simulation without the line pressure drop"
+E2TopToBottom,CO2_tail_model_dP,90.08,%,"SI, Table S.I. 11","the paper's simulation with 0.05 bar in the top-to-bottom line"
+BothTopToBottom,CH4_purity_exp,95.30,%,Table 2,
+BothTopToBottom,CH4_purity_model,95.22,%,Table 2,"the paper's simulation at 298 K"
+BothTopToBottom,CH4_recovery_exp,91.32,%,Table 3,"not independent of the compositions"
+BothTopToBottom,CO2_tail_exp,87.75,%,Table 3,
+BothTopToBottom,CO2_tail_model_no_dP,91.43,%,"SI, Table S.I. 11","the paper's simulation without the line pressure drop"
+BothTopToBottom,CO2_tail_model_dP,88.13,%,"SI, Table S.I. 11","the paper's simulation with 0.05 bar in the top-to-bottom line"
+DirectionEffect,E2_exp,-0.64,pp,Table 2,"derived: 95.69 - 96.33"
+DirectionEffect,Both_exp,-1.03,pp,Table 2,"derived: 95.30 - 96.33"
+DirectionEffect,E2_model,-0.88,pp,Table 2,"derived: 95.60 - 96.48"
+DirectionEffect,Both_model,-1.26,pp,Table 2,"derived: 95.22 - 96.48"
