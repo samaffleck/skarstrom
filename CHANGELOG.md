@@ -8,6 +8,144 @@ root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+## [0.30.0] — 2027-01-01
+
+### Added — radial annulus bed shape
+- `radial_annulus` is a new bed shape for radial-flow beds: the gas crosses a ring of
+  packing between `bed.inner_radius` and the outer radius, over `bed.height` [m].
+  The layer lengths are radial depths, and the outer radius is the inner radius plus
+  their sum. `bed.flow_direction` (`inward`, the default, or `outward`) is the direction
+  from the bottom end to the top end. The balances, the adsorbent mass and the KPIs use
+  the area of each cell face and the volume of each cell. The wall is the outer shell:
+  one temperature, coupled to the outermost cell. The wall design and the vessel cost
+  are those of the shell. The deck checks refuse a structured layer, a bed-to-wall
+  correlation in the outermost layer and a fixed wall end temperature. Python:
+  `sim.bed.set_shape("radial_annulus", inner_radius=..., height=..., flow_direction=...)`.
+  C++: `adsim::RadialAnnulusBed`.
+- The results give the radius of each position of a radial annulus bed. Python:
+  `profile(...).radius`, `sim.radii`, `sim.face_radii`. C++: `AxialProfile::radius`,
+  `Simulation::Radii`, `Simulation::FaceRadii`. The deck view gives `outer_radius` in
+  `bed.derived`.
+
+### Changed — deck file format version 8
+- Every save writes deck file format version 8 (schema `docs/schema/deck-v8.json`). It
+  adds the bed shape kind `radial_annulus`. Decks of versions 1 to 7 load as before. The
+  example decks are version 8 files. Skarstrom 0.29 and earlier cannot load a deck that
+  this version saves.
+- C++: `adsim::GetArea(shape, bed_length)` and `adsim::GetHydraulicDiameter(shape,
+  bed_length)` take the length of the packed bed. `Bed::GetArea` and
+  `Bed::GetHydraulicDiameter` do not change.
+
+### Added — validation against a measured four-bed biogas PSA (Ganesan & Grande 2026)
+- CH₄/CO₂ 60/40 on the carbon molecular sieve KP-407, a kinetic separation, in which only the direction of the two pressure equalisations changes (`core/test/papers/ganesan_2026/`). The engine predicts the change of the CH₄ purity with the direction to 0.14 percentage points. The purity itself is 4.5 to 4.7 points too low with the parameters that the paper prints; the README has the attribution.
+
+### Added — tapered bed shape
+- `tapered` is a new bed shape: a circular cone with `bed.bottom_diameter` and
+  `bed.top_diameter` [m]. The diameter is linear from the bottom end to the top
+  end of the packed bed. The balances, the wall, the adsorbent mass and the KPIs
+  use the area of each cell face and the volume of each cell. A tapered bed holds
+  packed layers only. The vessel cost uses the lateral area of the cone and a
+  head of each end's diameter. Python: `sim.bed.set_shape("tapered", bottom_diameter=...,
+  top_diameter=...)`. C++: `adsim::TaperedBed`.
+- The deck view gives the volume and the adsorbent mass of the packed bed
+  (`bed.derived`: `bed_volume`, `adsorbent_mass`) for every shape. C++:
+  `Bed::GetPackedVolume`, `Bed::GetLength`.
+
+### Changed — deck file format version 7
+- Every save writes deck file format version 7 (schema
+  `docs/schema/deck-v7.json`). It adds the bed shape kind `tapered`. Decks of
+  versions 1 to 6 load as before. The example decks are version 7 files.
+  Skarstrom 0.29 and earlier cannot load a deck that this version saves.
+
+### Fixed — Ferreira 2015 run 25 fails on Windows
+- The bound of the O₂ purity of run 25 against the author's model
+  (`Ferreira2015Vpsa.LabUnit/Run25`) is now 0.05 points (it was 0.04). The
+  converged error is 0.0404 points. Round-off alone moves the error between 0.035
+  and 0.044 points, because the Anderson acceleration amplifies it and the run
+  stops at a different cycle. The paper README has the measured spread. No result
+  changes.
+
+### Changed — the example decks have titles that tell what they are
+- The title of each example deck gives the separation, the process and the
+  source, for example *CO2 capture 4-step VSA (Perez, 2019)* (before:
+  *Config A*). The adsorbent or the case is in the title only where it tells two
+  decks apart. The file names, and thus `skarstrom.examples.<name>` and the names
+  on the command line, do not change.
+
+### Added — the application of each example deck
+- `skarstrom.example_manifest()` and `ExampleDeckManifest` give an `application`
+  for each example deck (*CO2 capture*, *Breakthrough*, *Oxygen from air*, ...).
+  A front end can group the decks by it.
+
+### Added — `variant_of` in the example manifest
+- `skarstrom.example_manifest()` and `ExampleDeckManifest` give a `variant_of`
+  for each example deck: the name of the deck that it repeats with other
+  operating conditions, or `""`. 35 decks are variants, for example
+  `Ward2022_Q50ccm` of `Ward2022_Q100ccm`. A front end can thus list only the
+  distinct examples. All decks stay available by name.
+
+### Removed — the capacity-factor modes `none` (K = 1) and `fixed`
+- `capacity_factor_mode` has the values `slope` and `secant`. The modes `none`
+  and `fixed`, and the parameter `capacity_factor`, are gone (C++:
+  `CapacityFactorMode::NONE` and `FIXED`). K = 1 says that a particle holds only
+  the gas of its own volume. This is not true for an adsorbent, and it makes the
+  film and macropore terms too fast by the factor K. One number is correct for a
+  linear isotherm only, and there `slope` gives it.
+- The default is `slope`, K = ε_p + ρ_p ∂q\*/∂c. This includes the presets
+  `macropore`, `macropore_knudsen` and `haynes`, which had `none`: a script that
+  uses them gives different results.
+- **An existing deck with `none` or `fixed` gives different results.** It loads
+  with `slope`. `DeckLoadReport::warnings` names the coefficients, and each run
+  logs the warning at its start.
+- For a published rate without a capacity factor, write the lumped coefficient
+  `k` as an expression of T and P. The deck `Ferreira2015_O2_VPSA_run31` now does
+  this for Eq. 4.5 of the thesis.
+- The numbers of the modes in C++ and in `set` by number are now 0 (`slope`) and
+  1 (`secant`). The names do not change.
+- The library entries Zeolite 13X (Perez 2019), CALF-20 (Nguyen 2022 and 2023)
+  and Activated Carbon (Ward 2022) had K = 1 and now have `slope`. The example
+  decks `Illustrative_TSA_13X` and `Illustrative_Diluted_Bed` change with them.
+  The other example decks keep the form of their paper.
+
+### Changed — deck file format version 6
+- Every save writes deck file format version 6 (schema
+  `docs/schema/deck-v6.json`). It is version 5 without the capacity-factor modes
+  `none` and `fixed`. Skarstrom 0.29 and earlier cannot load a deck that this
+  version saves.
+- Decks of earlier versions load. A deck with one of the two modes gives
+  different results (see above).
+- All 74 example decks are deck file format version 6 files.
+
+### Changed — the example decks with condensed water run `weno_scaled`
+- `Illustrative_Humid_DAC_TVSA_Holdup`, `Illustrative_Humid_DAC_TVSA_Wall_Film`
+  and the script that builds them now use the default advection scheme. They
+  were on `weno` because of #576, which is fixed. The CSS cycles stay the same
+  (17 and 12). The CO2 purity moves from 5.476 to 5.472 % (hold-up) and from
+  13.8855 to 13.8857 % (wall film), and the CO2 recovery from 91.054 to
+  91.048 % and from 76.969 to 76.974 %. The largest local hold-up moves from 35
+  to 41 mol/m3 of bed. It is sensitive to the grid: on 80 cells it is 77 mol/m3
+  with `weno` and 76 mol/m3 with `weno_scaled`.
+
+### Changed — the capacity factor includes the gas in the macropores
+- The `slope` and `secant` capacity factors of the film and macropore terms are
+  now K = ε_p + ρ_p ∂q\*/∂c and K = ε_p + ρ_p q\*/c, from the balance of the
+  particle at local equilibrium. Before, they were max(ρ_p ∂q\*/∂c, 1) and
+  max(ρ_p q\*/c, 1); the limit of 1 had no physical basis. This includes the
+  `macropore_capacity` preset. The modes `none` and `fixed` do not change.
+- The results of the example decks change very little. CO₂ purity changes by at
+  most 0.01 percentage points, recovery by at most 0.05 points and energy by at
+  most 0.1 % (Haghpanah 2013, Perez 2019, Ward & Pini 2022). The outlet mole
+  fractions of the Nguyen 2022 breakthrough decks change by at most 0.0003.
+- The Nguyen 2023 and 2024 decks now use the secant capacity factor, as in Nguyen
+  2023 (SI Table S2). They had K = 1, which was a transcription error.
+- The per-component balance of the CSS test now skips a component when the cycle
+  supplies less than 1e-9 of the moles fed (before, 1e-12). With an
+  isotherm-based capacity factor, a component that is in the deck but is not fed
+  gets numerical noise of up to 4e-11 of the feed, and its balance error of
+  order 1 went into `balance_error`.
+- With the film term on and the macropore term off, these modes list
+  `macropore_void_fraction` as a parameter, and the deck check needs it in (0, 1].
+
 ## [0.29.0] — 2026-12-31
 
 ### Changed — the example decks name their sources and sinks
