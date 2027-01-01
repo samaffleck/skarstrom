@@ -108,6 +108,30 @@ namespace adsim {
     double bv50 = std::numeric_limits<double>::quiet_NaN();                           // [-]
     double carbon_use_rate = std::numeric_limits<double>::quiet_NaN();                // [kg/m3]
 
+    // ---- Drying KPIs (solver/kpi_drying.h) ----------------------------------
+    // The water in the gas that leaves through the component's product
+    // endpoints. NaN without water in the fluid and on a liquid deck. Each dew
+    // point is at the line pressure (the bed-end pressure of the endpoint)
+    // and, with the suffix _atm, at 1 atm. Below 0.01 degC it is the frost
+    // point, or the dew point over supercooled water
+    // (KPIConfig::dew_point_curve), and never below KPIConfig::dew_point_floor.
+    //   product_water_ppmv  water of the mixed product over the cycle: moles of
+    //                       water over all moles                      [ppmv]
+    //   product_dew_point   dew point of that mixed gas; the line pressure is
+    //                       the flow-weighted mean                       [K]
+    //   dew_point_mean      time average of the outlet dew point over the
+    //                       product steps: what the average of a hygrometer
+    //                       record gives. Far below product_dew_point when
+    //                       the water leaves in a short peak              [K]
+    //   dew_point_max       the highest outlet dew point over those steps [K]
+    double product_water_ppmv = std::numeric_limits<double>::quiet_NaN();
+    double product_dew_point = std::numeric_limits<double>::quiet_NaN();
+    double product_dew_point_atm = std::numeric_limits<double>::quiet_NaN();
+    double dew_point_mean = std::numeric_limits<double>::quiet_NaN();
+    double dew_point_mean_atm = std::numeric_limits<double>::quiet_NaN();
+    double dew_point_max = std::numeric_limits<double>::quiet_NaN();
+    double dew_point_max_atm = std::numeric_limits<double>::quiet_NaN();
+
     // ---- Net CO2 removal (solver/emissions.h, the deck's emission factors) --
     // Defined only for the CarbonDioxide product when every emission factor
     // the process uses is set; NaN otherwise, with the unset factors in

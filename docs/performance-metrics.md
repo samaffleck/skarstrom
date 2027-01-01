@@ -251,13 +251,64 @@ sim["kpi.breakthrough_fraction"] = 0.05    # the carbon use rate at 5 % breakthr
 print(sim.get("kpi.breakthrough_fraction"))
 ```
 
+## Drying KPIs
+
+!!! note "New in 0.31"
+    The seven KPIs of this section, the stream variables `water_ppmv`, `dew_point` and `dew_point_atm`, the optimiser limits `dew_point` and `water_ppmv`, and the step summary fields `max_product_dew_point` and `max_product_water_ppmv`.
+
+A gas deck that has the component `Water` also gets the water content and the dew point of the product gas. The KPIs are in the record of each tracked component. They describe the gas that leaves through the KPI product endpoints of that component. For a dryer, track the dry gas (for example nitrogen), not the water.
+
+| KPI | Meaning | Pressure |
+|---|---|---|
+| `product_water_ppmv` | The mixed product of the cycle: $10^6\thinspace y_\text{mix}$, with $y_\text{mix} = N_{w} / N$ | - |
+| `product_dew_point` | The dew point of the mixed product | Line |
+| `product_dew_point_atm` | The dew point of the mixed product | 1 atm |
+| `dew_point_mean` | The time average of the outlet dew point over the product steps | Line |
+| `dew_point_mean_atm` | The time average of the outlet dew point over the product steps | 1 atm |
+| `dew_point_max` | The highest outlet dew point over the product steps | Line |
+| `dew_point_max_atm` | The highest outlet dew point over the product steps | 1 atm |
+
+$N_w$ and $N$ are the moles of water and of all the gas that leave through the product endpoints. They are the net [quadrature](#how-the-kpis-are-integrated-and-the-mole-balance) moles, as for the purity.
+
+- **Line pressure.** This is the pressure at the bed end of the product endpoint. With a valve, it is the pressure upstream of the valve. `dew_point_mean` and `dew_point_max` use the pressure at the same instant as the water content. `product_dew_point` uses the flow-weighted mean line pressure.
+- **1 atm.** The names that end in `_atm` are for the gas expanded to 101325 Pa. The dew point at 1 atm is lower than the dew point at a higher line pressure.
+- **Curve.** At and above 0.01 °C, the value is the dew point over liquid water. Below it, the value is the frost point, over ice. Refer to [Humidity](humidity.md#saturation-curves).
+- **Floor.** A KPI counts each dew point below −100 °C (173.15 K) as −100 °C, also for a gas without water. Below this value, the solver tolerances set the water content. The stream series have no floor.
+- **Backflow.** Times at which gas goes into the bed through the product endpoint do not count in the average and the maximum.
+- **Precision.** The average is the trapezoid integral over the logged samples, and the maximum is the highest logged sample. Thus the log interval sets their precision.
+- The values are `nan` when the product gas log has no water, when the component has no feed or product endpoint, and on a liquid deck.
+
+**The time average is not the dew point of the mixed product.** The saturation pressure is almost exponential in the temperature. Thus a short wet period at the end of the step sets the water content of the mixed product, but changes the time average by a few degrees only. Example at 1 atm: a gas at −60 °C for 75 % of the step and at −20 °C for 25 % has a time average of −50 °C. The mixed product has a frost point of −33.4 °C. A reported average also depends on the lower limit of the hygrometer. Before you compare with a measured or published dew point, find out which of the values it is, its pressure and its curve.
+
+The stream series give the same quantities against time, for each endpoint and not only for the product:
+
+<!-- long: one cycle of the humid-air deck -->
+```python
+import skarstrom
+from skarstrom import humidity
+
+sim = skarstrom.examples.Illustrative_Humid_DAC_TVSA.load()
+sim.run(cycles=1)
+k = sim.kpis(cycle=-1)[0]
+print(k.component, k.product_water_ppmv, k.product_dew_point, k.dew_point_mean_atm)
+s = sim.streams()[0]
+ppmv = sim.stream_series(s["step"], s["name"], "water_ppmv")       # [ppmv]
+line = sim.stream_series(s["step"], s["name"], "dew_point")        # [K] at the line pressure
+atm = sim.stream_series(s["step"], s["name"], "dew_point_atm")     # [K] at 1 atm
+```
+
+To hold the product to a specification in an optimisation:
+
+- `opt.limit("dew_point", u.Quantity(-40, "degC"))` and `opt.limit("water_ppmv", 100)` bound the highest value over the product steps ([Operating limits and the optimisation problem](parameterisation.md#operating-limits-and-the-optimisation-problem)).
+- `opt.at_most("Nitrogen", "product_water_ppmv", 100)` bounds the mixed product. `opt.at_most` accepts each KPI of this section.
+
 ## Reading the results
 
 After a run, `sim.kpis()` gives one record for each tracked component and each cycle of the run. It gives all cycles, not only the logged cycles, because the solver records the KPIs at the end of each cycle. A record has the fields of [the table below](#every-kpi-field-and-its-unit), for example **purity**, **recovery**, **productivity_mass**, **productivity_volume**, **energy_consumption**, **production_rate**, **electrical_energy** (the same value as energy_consumption), **thermal_energy**, **cooling_duty**, **step_thermal_energy**, **step_cooling_duty** and the diagnostics **uncounted_inflow** and **uncounted_inflow_fraction**.
 
 - `sim.kpis(cycle=-1)` gives only the last cycle. `sim.kpi_table()` gives a pandas DataFrame.
 - `skarstrom run deck.json` prints the KPIs of the last cycle.
-- `--csv DIR` writes all cycles to `kpis.csv`. Its `energy [J/kg]` column is the electrical energy. The columns `electrical energy [J/kg]`, `thermal energy [J/kg]` and `cooling duty [J/kg]` come after it, then the liquid, net-removal and reaction columns. The `uncounted inflow fraction [mol/mol]` column is the last.
+- `--csv DIR` writes all cycles to `kpis.csv`. Its `energy [J/kg]` column is the electrical energy. The columns `electrical energy [J/kg]`, `thermal energy [J/kg]` and `cooling duty [J/kg]` come after it, then the liquid, net-removal, drying and reaction columns. The drying columns are there only when a record has a value. The `uncounted inflow fraction [mol/mol]` column is the last.
 - **Cycle numbers.** `sim.kpis()` starts the cycle numbers at 0, thus cycle 49 is the 50th cycle. The `cycle` column of `kpis.csv`, the CLI text and the solver log start at 1 (*CSS reached at cycle 50*).
 
 **Uncounted inflow.** `uncounted_inflow` [mol per cycle] and `uncounted_inflow_fraction` [mol/mol] are diagnostics, not performance values.
@@ -292,6 +343,13 @@ The units are the units of the KPI manifest (`skarstrom.kpi_manifest()`, field `
 | `net_removal_efficiency` | Net removal efficiency (*New in 0.20.*) | – (dimensionless) |
 | `net_removal_rate` | Net removal rate (*New in 0.20.*) | kg/s |
 | `ncrc` | Net CO2 removal cost (*New in 0.20.*) | 1/kg (currency per kg) |
+| `product_water_ppmv` | Product water content (*New in 0.31.*) | ppmv |
+| `product_dew_point` | Product dew point (*New in 0.31.*) | K |
+| `product_dew_point_atm` | Product dew point (1 atm) (*New in 0.31.*) | K |
+| `dew_point_mean` | Mean dew point (*New in 0.31.*) | K |
+| `dew_point_mean_atm` | Mean dew point (1 atm) (*New in 0.31.*) | K |
+| `dew_point_max` | Maximum dew point (*New in 0.31.*) | K |
+| `dew_point_max_atm` | Maximum dew point (1 atm) (*New in 0.31.*) | K |
 | `conversion` | Conversion | mol/mol |
 | `selectivity` | Selectivity | mol/mol |
 | `reaction_yield` | Yield | mol/mol |

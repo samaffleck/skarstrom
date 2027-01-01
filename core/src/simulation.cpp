@@ -295,6 +295,9 @@ namespace adsim {
       {"compressor_power", BoundaryVariableType::COMPRESSOR_POWER},
       {"pressure", BoundaryVariableType::PRESSURE},
       {"heater_duty", BoundaryVariableType::HEATER_DUTY},
+      {"water_ppmv", BoundaryVariableType::WATER_PPMV},
+      {"dew_point", BoundaryVariableType::DEW_POINT},
+      {"dew_point_atm", BoundaryVariableType::DEW_POINT_ATM},
     };
     constexpr StreamComponentName kStreamComponent[] = {
       {"mole_fraction", BoundaryComponentVariableType::MOLE_FRACTION},

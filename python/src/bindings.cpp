@@ -509,6 +509,8 @@ py::dict EvaluationToDict(const adsim::OptimizationEvaluation& e, const std::vec
   limits["fluidisation"] = e.measures.fluidisation;
   limits["min_pressure"] = e.measures.min_pressure;
   limits["pressure_drop"] = e.measures.pressure_drop_per_metre;
+  limits["dew_point"] = e.measures.dew_point;
+  limits["water_ppmv"] = e.measures.water_ppmv;
   limits["healthy"] = std::isnan(e.measures.healthy) ? py::object(py::none()) : py::object(py::bool_(e.measures.healthy > 0));
   limits["css"] = std::isnan(e.measures.css) ? py::object(py::none()) : py::object(py::bool_(e.measures.css > 0));
   d["limits"] = limits;
@@ -1224,6 +1226,20 @@ PYBIND11_MODULE(_core, m) {
                "Net removal rate [kg/s], one column; NaN when undefined.")
       .def_readonly("ncrc", &adsim::KPIRecord::ncrc,
                "Net CO2 removal cost [1/kg] (currency per kg): the LCOC per kg of net removal; NaN when undefined.")
+      .def_readonly("product_water_ppmv", &adsim::KPIRecord::product_water_ppmv,
+               "Product water content [ppmv]; NaN without water in the product gas. New in 0.31")
+      .def_readonly("product_dew_point", &adsim::KPIRecord::product_dew_point,
+               "Product dew point [K]; NaN without water in the product gas. New in 0.31")
+      .def_readonly("product_dew_point_atm", &adsim::KPIRecord::product_dew_point_atm,
+               "Product dew point (1 atm) [K]; NaN without water in the product gas. New in 0.31")
+      .def_readonly("dew_point_mean", &adsim::KPIRecord::dew_point_mean,
+               "Mean dew point [K]; NaN without water in the product gas. New in 0.31")
+      .def_readonly("dew_point_mean_atm", &adsim::KPIRecord::dew_point_mean_atm,
+               "Mean dew point (1 atm) [K]; NaN without water in the product gas. New in 0.31")
+      .def_readonly("dew_point_max", &adsim::KPIRecord::dew_point_max,
+               "Maximum dew point [K]; NaN without water in the product gas. New in 0.31")
+      .def_readonly("dew_point_max_atm", &adsim::KPIRecord::dew_point_max_atm,
+               "Maximum dew point (1 atm) [K]; NaN without water in the product gas. New in 0.31")
       .def_readonly("emissions_missing", &adsim::KPIRecord::emissions_missing,
                "The emission factors the net removal needs and the deck lacks (emissions.* leaves).")
       .def_readonly("emissions_excluded", &adsim::KPIRecord::emissions_excluded,
@@ -1299,6 +1315,13 @@ PYBIND11_MODULE(_core, m) {
         d["net_removal_efficiency"] = k.net_removal_efficiency;
         d["net_removal_rate"] = k.net_removal_rate;
         d["ncrc"] = k.ncrc;
+        d["product_water_ppmv"] = k.product_water_ppmv;
+        d["product_dew_point"] = k.product_dew_point;
+        d["product_dew_point_atm"] = k.product_dew_point_atm;
+        d["dew_point_mean"] = k.dew_point_mean;
+        d["dew_point_mean_atm"] = k.dew_point_mean_atm;
+        d["dew_point_max"] = k.dew_point_max;
+        d["dew_point_max_atm"] = k.dew_point_max_atm;
         d["emissions_missing"] = k.emissions_missing;
         d["emissions_excluded"] = k.emissions_excluded;
         d["mass_balance_error"] = k.mass_balance_error;
@@ -1385,6 +1408,8 @@ PYBIND11_MODULE(_core, m) {
       .def_readonly("max_wall_temperature", &adsim::StepOperatingSummary::max_wall_temperature)
       .def_readonly("max_approach_to_fluidisation", &adsim::StepOperatingSummary::max_approach_to_fluidisation)
       .def_readonly("max_pressure_drop_per_metre", &adsim::StepOperatingSummary::max_pressure_drop_per_metre)
+      .def_readonly("max_product_dew_point", &adsim::StepOperatingSummary::max_product_dew_point)
+      .def_readonly("max_product_water_ppmv", &adsim::StepOperatingSummary::max_product_water_ppmv)
       .def_readonly("fluidisation_position", &adsim::StepOperatingSummary::fluidisation_position)
       .def_readonly("fluidisation_time", &adsim::StepOperatingSummary::fluidisation_time)
       .def("__repr__", [](const adsim::StepOperatingSummary& s) {

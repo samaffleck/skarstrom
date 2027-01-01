@@ -5,6 +5,7 @@
 #include "adsim/equations/equation_of_state.h"
 #include "adsim/equations/equation.h"
 #include "adsim/boundary_conditions/boundary_stream.h"
+#include "adsim/solver/kpi_config.h"
 #include "adsim/solver/kpi_quadrature.h"
 
 // STL includes
@@ -55,7 +56,13 @@ namespace adsim {
     MOLAR_FLOW_RATE,
     COMPRESSOR_POWER,
     PRESSURE,  // the bed-end face pressure (a pressure boundary's set value)
-    HEATER_DUTY  // the duty of a buffer-tank inlet's heater, positive when it heats the gas (0 without one)
+    HEATER_DUTY, // the duty of a buffer-tank inlet's heater, positive when it heats the gas (0 without one)
+    // The water in the stream's gas (kpi_drying.h; NaN without water in the
+    // fluid): its content, and its dew or frost point at the bed-end pressure
+    // and at 1 atm. Calculated from the logged mole fraction and pressure.
+    WATER_PPMV,
+    DEW_POINT,
+    DEW_POINT_ATM
   };
   
   inline constexpr std::string_view kBoundaryVariableTypeList[] = {
@@ -63,7 +70,10 @@ namespace adsim {
     "Molar Flow Rate", 
     "Compressor Power",
     "Pressure",
-    "Heater Duty"
+    "Heater Duty",
+    "Water Content",
+    "Dew Point",
+    "Dew Point (1 atm)"
   };
   
   enum class BoundaryComponentVariableType {
@@ -274,6 +284,8 @@ namespace adsim {
     
     int max_cycles_to_keep_ = 1;
     SystemData sys_data;
+    // The curve of the dew point series (the deck's KPIConfig::dew_point_curve).
+    DewPointCurve dew_point_curve_ = DewPointCurve::FROST;
     std::unordered_map<std::string, std::vector<std::string>> stream_names{};
     
   private:
@@ -297,7 +309,8 @@ namespace adsim {
 
   std::vector<double> GetBoundaryVariableVector(
     BoundaryVariableType variable, 
-    const StreamData& stream_data);
+    const StreamData& stream_data,
+    DewPointCurve dew_point_curve = DewPointCurve::FROST);
   
   [[nodiscard]]
   const std::vector<double>& GetBoundaryComponentVariableVector(

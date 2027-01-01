@@ -5,7 +5,7 @@
 
 This page describes the functions that convert the water content of a gas between a mole fraction and the units of gas drying. A deck stores mole fractions only. Use these functions to calculate a mole fraction for a deck, or to convert a result.
 
-The functions are for water only. The solver does not call them. The [condensation models](mass-balance.md#condensation-on-the-wall) use the liquid curve at all temperatures, also below 0 °C.
+The functions are for water only. The solver does not call them. The [drying KPIs](performance-metrics.md#drying-kpis) and the stream variables `water_ppmv`, `dew_point` and `dew_point_atm` use them on the results of a run. The [condensation models](mass-balance.md#condensation-on-the-wall) use the liquid curve at all temperatures, also below 0 °C. When the gas goes below 0 °C in the logged cycles of a run with such a model for water, the run log gives a note.
 
 ```python
 import skarstrom

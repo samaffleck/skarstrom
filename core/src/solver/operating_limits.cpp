@@ -11,8 +11,10 @@
 #include "adsim/objects/wall_design.h"
 #include "adsim/solver/log.h"
 #include "adsim/solver/bed_series.h"
+#include "adsim/solver/kpi_drying.h"
 #include "adsim/boundary_conditions/boundary_conditions.h"
 
+#include <algorithm>
 #include <map>
 
 #include <cmath>
@@ -273,6 +275,27 @@ namespace adsim {
       if (times.size() <= 1) from_start = {};
       inherited.push_back(from_start);
       report.steps.push_back(std::move(s));
+    }
+
+    // The wettest product gas of each step, from the endpoints' own logs (the
+    // last cycle the run integrated).
+    if (run && cycle_it == std::prev(sim_log.end()) && !data.fluid.IsLiquid()) {
+      for (const auto& c : data.kpi_config.per_component) {
+        if (!c.tracked || c.product_component == "Water") continue;
+        for (KPIEndpointRef ep : c.product_endpoints) {
+          if (!ep.Resolve(steps)) continue;
+          const auto s = std::find_if(report.steps.begin(), report.steps.end(),
+                                      [&](const StepOperatingSummary& x) { return x.step == ep.step_index; });
+          if (s == report.steps.end()) continue;
+          const EndpointDryness e =
+              ComputeEndpointDryness(*LogOf(run, ep.endpoint_id), ep.location, data.kpi_config.dew_point_curve,
+                                     data.kpi_config.dew_point_floor);
+          if (!(e.max_dew_point <= s->max_product_dew_point) && std::isfinite(e.max_dew_point))
+            s->max_product_dew_point = e.max_dew_point;
+          if (!(e.max_ppmv <= s->max_product_water_ppmv) && std::isfinite(e.max_ppmv))
+            s->max_product_water_ppmv = e.max_ppmv;
+        }
+      }
     }
 
     // A warning switched off in the deck's settings is not reported.

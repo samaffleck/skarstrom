@@ -67,7 +67,7 @@ def test_limit_helpers():
     assert opt.limit("healthy_css").kind == "healthy_css"
     with pytest.raises(ValueError, match="unknown operating limit"):
         opt.limit("vacuum", 1.0)
-    assert set(opt.LIMITS) == {"fluidisation", "min_pressure", "pressure_drop", "healthy_css"}
+    assert set(opt.LIMITS) == {"fluidisation", "min_pressure", "pressure_drop", "healthy_css", "dew_point", "water_ppmv"}
 
 
 def test_operating_limits_report_the_pressure_drop_per_metre(sim):

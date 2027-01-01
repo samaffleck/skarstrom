@@ -106,10 +106,12 @@ LIFETIME_KPIS = ("cost_per_kg_life", "cost_per_kg_life_undiscounted", "net_remov
 KPIS = ("purity", "recovery", "productivity_mass", "productivity_volume", "energy_consumption",
         "electrical_energy", "production_rate", "thermal_energy", "cooling_duty", "bed_volumes_treated", "bv10",
         "bv50", "carbon_use_rate", "net_removal_efficiency", "net_removal_rate", "ncrc", "conversion",
-        "selectivity", "reaction_yield", "space_time_yield", "peak_temperature") + LIFETIME_KPIS
+        "selectivity", "reaction_yield", "space_time_yield", "peak_temperature", "product_water_ppmv",
+        "product_dew_point", "product_dew_point_atm", "dew_point_mean", "dew_point_mean_atm", "dew_point_max",
+        "dew_point_max_atm") + LIFETIME_KPIS
 # The operating limits a candidate can be held to (Limit): the measure, its sense and unit.
 LIMITS = {"fluidisation": ("<=", ""), "min_pressure": (">=", "Pa"), "pressure_drop": ("<=", "Pa/m"),
-          "healthy_css": (">=", "")}
+          "healthy_css": (">=", ""), "dew_point": ("<=", "K"), "water_ppmv": ("<=", "ppmv")}
 # The lifetime options: run options (as Simulation.run_lifetime) and deck settings (lifetime.<key>).
 _LIFETIME_RUN_OPTIONS = ("replacement", "integrator", "fixed_cycles", "reuse_lives", "max_epochs")
 _LIFETIME_SETTINGS = ("max_activity_change", "capacity_threshold", "max_epoch_years")
@@ -157,10 +159,15 @@ class Limit:
     ``kind`` is one of :data:`LIMITS`: ``fluidisation`` (the largest approach
     to fluidisation over the steps <= ``target``), ``min_pressure`` (the
     lowest bed pressure >= ``target``, Pa), ``pressure_drop`` (the largest
-    bed pressure drop per metre <= ``target``, Pa/m) or ``healthy_css`` (the
+    bed pressure drop per metre <= ``target``, Pa/m), ``healthy_css`` (the
     run-health checks passed and the run reached CSS; ``target`` is not
-    used). The pressure limits count the violation as a fraction of the
-    target, so ``penalty`` does not depend on the unit.
+    used), ``dew_point`` (the highest dew or frost point of the product gas
+    over the product steps, at the line pressure, <= ``target``, K) or
+    ``water_ppmv`` (its highest water content <= ``target``, ppmv). The
+    pressure limits and ``water_ppmv`` count the violation as a fraction of
+    the target, so ``penalty`` does not depend on the unit. ``dew_point``
+    counts it in K. To bound the mixed product or the time average, use
+    :func:`at_most` with ``product_water_ppmv`` or ``dew_point_mean``.
     """
 
     kind: str
@@ -174,7 +181,8 @@ class Limit:
 
 def limit(kind: str, target: Any = 1.0, penalty: float = 1.0) -> Limit:
     """``Limit(kind, target, penalty)``: an operating limit. ``target`` is in
-    SI units (Pa, Pa/m) or a pint Quantity."""
+    SI units (Pa, Pa/m, K; ppmv for ``water_ppmv``) or a pint Quantity, e.g.
+    ``limit("dew_point", u.Quantity(-40, "degC"))``."""
     if units.is_quantity(target):
         target = float(target.to_base_units().magnitude)
     return Limit(kind, float(target), float(penalty))

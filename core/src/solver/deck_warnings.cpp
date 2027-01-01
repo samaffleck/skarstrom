@@ -20,6 +20,7 @@
 #include "adsim/equations/wall_temperature_boundary_condition.h"
 #include "adsim/equations/mass_transfer_model.h"
 #include "adsim/solver/initial_conditions.h"
+#include "adsim/solver/log.h"
 #include "adsim/solver/run_health.h"
 
 #include <algorithm>
@@ -671,6 +672,35 @@ namespace adsim {
       }
     }
     return warnings;
+  }
+
+  std::vector<std::string> SubZeroCondensationNotes(const Fluid& fluid, const EquationLog& log) {
+    constexpr double kFreezing = 273.15;  // [K]
+    const bool holdup = fluid.holdup_.Enabled("Water"), film = fluid.wall_film_.Enabled("Water");
+    if (fluid.IsLiquid() || (!holdup && !film)) return {};
+    double lowest = kFreezing;
+    int at_step = -1;
+    for (const auto& [cycle, steps] : log.GetSimulationLog()) {
+      (void)cycle;
+      for (const auto& [step, entry] : steps) {
+        const auto it = entry.variables.find(VariableType::TEMPERATURE);
+        if (it == entry.variables.end()) continue;
+        for (const auto& row : it->second.values)
+          for (size_t i = 1; i + 1 < row.size(); ++i)  // without the two ghost cells
+            if (row[i] < lowest) {
+              lowest = row[i];
+              at_step = step;
+            }
+      }
+    }
+    if (at_step < 0) return {};
+    const auto& names = log.sys_data.step_list_;
+    const std::string step = at_step < static_cast<int>(names.size()) ? names[static_cast<size_t>(at_step)] : "?";
+    return {"Note: the gas falls to " + Fixed(lowest - 273.15, 1) + " degC in step \"" + step + "\", and the "
+            + (holdup && film ? "liquid hold-up and the wall film of water use"
+                              : holdup ? "liquid hold-up of water uses" : "wall film of water uses")
+            + " the saturation curve of liquid water at all temperatures. Below 0 degC the condensed water is"
+              " supercooled water, not ice: ice and its heat of fusion are not modelled."};
   }
 
   std::vector<std::string> ViscousMacroporeWarnings(const AdsorbentDirectory& adsorbents, const Bed& bed, const Fluid& fluid,

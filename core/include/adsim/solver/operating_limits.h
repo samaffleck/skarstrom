@@ -97,6 +97,14 @@ namespace adsim {
     // time counts, the first row of the step too. NaN when the column has
     // fewer than two cells or nothing is logged.
     double max_pressure_drop_per_metre = std::numeric_limits<double>::quiet_NaN();  // [Pa/m]
+    // The wettest product gas of the step: the highest dew or frost point at
+    // the line pressure and the highest water content over the logged times of
+    // the product endpoints of every tracked component but water
+    // (ComputeEndpointDryness, kpi_drying.h). From the endpoints' own logs, so
+    // for the last logged cycle only. NaN in a step without a product
+    // endpoint, without water in the fluid and on a liquid deck.
+    double max_product_dew_point = std::numeric_limits<double>::quiet_NaN();   // [K]
+    double max_product_water_ppmv = std::numeric_limits<double>::quiet_NaN();  // [ppmv]
   };
 
   enum class OperatingLimit {
