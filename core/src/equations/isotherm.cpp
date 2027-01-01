@@ -1270,21 +1270,22 @@ namespace adsim {
     double lo = 0.0, hi = 1.0;  // g(lo) < 0 <= g(hi)
     if (!(v > lo && v < hi)) v = 0.5;
     for (int it = 0; it < 200; ++it) {
-      const double lv = std::log(v);
-      double g = v - 1.0, dg = 1.0, d2g = 0.0;
+      const double lv = std::log(v), iv = 1.0 / v;
+      double g = v - 1.0, s1 = 0.0, s2 = 0.0;
       for (int j = 0; j < n; ++j) {
         phi[j] = std::exp(a[j] * lv);
-        const double t = c[j] * phi[j], dt = a[j] * t / v;
+        const double t = c[j] * phi[j], at = a[j] * t;
         g += t;
-        dg += dt;
-        d2g += (a[j] - 1.0) * dt / v;
+        s1 += at;
+        s2 += (a[j] - 1.0) * at;
       }
       if (g < 0.0) lo = v; else hi = v;
       // Newton with the second-order (Halley) correction: cubic convergence
-      // for no more exponentials.
-      const double newton = g / dg;
-      const double next = v - newton / std::max(0.5, 1.0 - 0.5 * newton * d2g / dg);
-      const double x = (next - v) / v;
+      // for no more exponentials. It is written with two divisions in each
+      // iteration, because the divisions cost as much as the exponentials.
+      const double dg = 1.0 + s1 * iv, d2g = s2 * iv * iv, dg2 = dg * dg;
+      const double next = v - g * dg / std::max(0.5 * dg2, dg2 - 0.5 * g * d2g);
+      const double x = (next - v) * iv;
       if (std::abs(x) <= 1e-6) {
         // The error after this step is below roundoff, and so is that of the
         // second-order expansion of (1 + x)^a.
