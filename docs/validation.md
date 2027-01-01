@@ -1715,7 +1715,7 @@ D. Ferreira, P. Bárcia, R. D. Whitley, A. Mendes, Single-Stage Vacuum Pressure 
 | Run24 | O2 recovery vs paper model | paper model | 6.859 % | 7.71 % | 0.851 pp abs. error | 0.9 pp | Table 4.5, run 24 (t_PR 7 s, t_AD 9 s, t_B 1 s, F_PG 0.25 LSTP/min, P_H 1.5 bar) |
 | Run25 | O2 purity vs experiment | experiment | 98.9 % | 98.83 % | 0.0696 pp abs. error | 0.08 pp | Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar) |
 | Run25 | O2 recovery vs experiment | experiment | 8.735 % | 9.63 % | 0.895 pp abs. error | 0.95 pp | Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar) |
-| Run25 | O2 purity vs paper model | paper model | 98.9 % | 98.86 % | 0.0396 pp abs. error | 0.04 pp | Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar) |
+| Run25 | O2 purity vs paper model | paper model | 98.9 % | 98.86 % | 0.0396 pp abs. error | 0.05 pp | Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar) |
 | Run25 | O2 recovery vs paper model | paper model | 8.735 % | 9.51 % | 0.775 pp abs. error | 0.83 pp | Table 4.5, run 25 (t_PR 10 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.4 bar) |
 | Run3 | O2 purity vs experiment | experiment | 98.93 % | 98.98 % | 0.0505 pp abs. error | 0.13 pp | Table 4.5, run 3 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |
 | Run3 | O2 recovery vs experiment | experiment | 6.502 % | 7.33 % | 0.828 pp abs. error | 0.88 pp | Table 4.5, run 3 (t_PR 4 s, t_AD 12 s, t_B 0.5 s, F_PG 0.1 LSTP/min, P_H 1.6 bar) |

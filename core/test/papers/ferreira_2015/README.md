@@ -262,6 +262,47 @@ bounds were set with `weno`. In 0.28, seven O₂ purity bounds of runs 3, 24, 25
 were set again from the `weno_scaled` errors, for the reason in the section above. The
 recovery bounds did not change.
 
+**Run 25, O₂ purity against the author's model: 0.05, set from the numerical spread.** The
+bound was 0.04. The converged error of the engine is 0.0404, and round-off alone moves the
+error between 0.035 and 0.044:
+
+| Run 25, 40 cells, `weno_scaled` | Stop cycle | O₂ purity [%] | Largest error [points] |
+|---|---|---|---|
+| The test, Linux (GCC) | 117 | 98.8996 | 0.0396 |
+| The test, Windows (MSVC) | 103 | 98.9008 | 0.0408 |
+| Linux, round-off changed (14 runs) | 97 to 131 | 98.8981 to 98.9032 | 0.0432 |
+| Windows, round-off changed (10 runs) | 95 to 118 | 98.8946 to 98.9035 | 0.0435 |
+| Linux, no CSS acceleration (2 runs, one with round-off changed) | 183 | 98.8997 | 0.0397 |
+| Linux, `css.state_tolerance` 2×10⁻⁶ (2 runs, one with round-off changed) | 215 and 235 | 98.9003 and 98.9004 | 0.0404 |
+
+"Round-off changed" is an initial pressure that is different by a factor of 1 ± 2.4×10⁻¹⁴ or
+less, or (Linux, 2 of the runs) the maths library without its FMA and AVX2 instructions.
+
+- **Cause.** The Anderson acceleration amplifies a difference in the last bit. Thus the runs
+  make different jumps and stop at different cycles. Each stop obeys the CSS rule
+  (`css.state_tolerance` 2×10⁻⁵), and the purity is then up to 0.006 points from the
+  converged value. Without acceleration, the two runs agree to 1×10⁻⁵ points.
+- **Two runs of one binary** could differ before
+  [#589](https://github.com/samaffleck/skarstrom/pull/589), because the scale of the
+  acceleration added the loadings in the order of their memory addresses
+  ([#584](https://github.com/samaffleck/skarstrom/issues/584)). Thus the test failed on some
+  Windows CI runs only. Now one binary gives one value, but this value is different on each
+  platform.
+- **The CPU model has no effect.** An Intel Xeon and an AMD EPYC gave the same results on
+  Linux, and also on Windows.
+- **macOS.** The spread was not measured there with this rate expression. The test passes
+  there (CI, Apple clang, arm64).
+- **A tighter CSS tolerance is not a solution.** It removes most of the spread, but the
+  converged error is itself more than 0.04.
+
+The table is for the rate expression `k(T, P)` of
+[#597](https://github.com/samaffleck/skarstrom/pull/597). With the macropore rate model that
+the deck had before, the errors were 0.034 to 0.044 on the three platforms (52 runs).
+
+Four initial pressures of the same type (Linux) move the purity of runs 3, 24, 30 and 31 by
+0.001 to 0.003 points. All of them stay in their bounds. Run 24 has the smallest margin,
+0.003 points.
+
 ## Open items
 
 - The 11 % lower recovery in all 34 runs.
