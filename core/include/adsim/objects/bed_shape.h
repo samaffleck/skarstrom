@@ -8,6 +8,7 @@
 
 // STL includes
 #include <cassert>
+#include <cmath>
 #include <variant>
 
 // Cereal includes
@@ -106,7 +107,56 @@ namespace adsim {
     }
   };
 
-  using BedShape = std::variant<CylinderBed, SquareBed, RectangularBed>;
+  // A circular cone: the diameter is linear in the height, from the bottom end
+  // to the top end of the packed bed (all its layers; void regions not
+  // counted). Bed::GetAreaAt gives the cross-section along it.
+  struct TaperedBed {
+    ExpressionParam bottom_diameter{0.1}; // [m]
+    ExpressionParam top_diameter{0.1};    // [m]
+
+    // At the fraction x of the bed length, from 0 (bottom) to 1 (top) [m].
+    double GetDiameterAt(double x) const {
+      return bottom_diameter.Get() + (top_diameter.Get() - bottom_diameter.Get()) * x;
+    }
+
+    double GetAreaAt(double x) const {
+      const double d = GetDiameterAt(x);
+      return (constants::kPI / 4.0) * d * d;
+    }
+
+    // Mean over the length: the volume of the frustum over its height.
+    double GetArea() const {
+      const double b = bottom_diameter.Get(), t = top_diameter.Get();
+      assert(b > 0.0 && t > 0.0);
+      return (constants::kPI / 12.0) * (b * b + b * t + t * t);
+    }
+
+    // The diameter of the mean area.
+    double GetHydraulicDiameter() const {
+      return std::sqrt(4.0 * GetArea() / constants::kPI);
+    }
+
+    void EvaluateExpressions(const EvalContext& ctx) {
+      bottom_diameter.Evaluate(ctx);
+      top_diameter.Evaluate(ctx);
+    }
+
+  private:
+    friend class cereal::access;
+    // The variant of the version 1 archive needs it. No version 1 file has
+    // this shape.
+    template <class Archive>
+    void serialize(Archive& ar, std::uint32_t const version) {
+      ar(
+        cereal::make_nvp("Bottom_Diameter", bottom_diameter),
+        cereal::make_nvp("Top_Diameter", top_diameter)
+      );
+    }
+  };
+
+  // build::BedShapeKinds() has the same order: the index is the kind. A new
+  // shape goes at the end.
+  using BedShape = std::variant<CylinderBed, SquareBed, RectangularBed, TaperedBed>;
 
   inline double GetArea(const BedShape& shape) {
     return std::visit([](const auto& s) { return s.GetArea(); }, shape);

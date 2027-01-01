@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v6.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v7.json",
   "format": "skarstrom-deck",
-  "format_version": 6,
+  "format_version": 7,
   "info": {
     "title": "CO2/N2 breakthrough, 5 % CO2 (Nguyen, 2022)",
     "description": "CO2 breakthrough on CALF-20 (Nguyen et al. 2022, Fig. 5): 5 % CO2 in N2 fed at 100 cm3/min into a column full of helium. The measured outlet composition and the thermocouple 1.82 cm from the outlet, re-digitised from the paper's figure, are bound to the deck (Experimental Data).",

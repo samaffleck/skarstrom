@@ -851,6 +851,14 @@ TEST(DeckFormatV2Reader, FrozenFixturesReadAsExpected) {
     for (const auto& h : heater.cycle.Endpoints())
       if (h.stream && h.stream->buffer_tank_.IsActive()) h.stream->buffer_tank_.heater_ = true;
     std::ofstream(dir / "tank_heater.json", std::ios::binary) << SaveDeckV2(heater);
+    // A tapered bed (version 7).
+    UserData tapered;
+    LoadDeck(tapered, ReadText(kExamples / "Perez2019_A.json"));
+    build::SetBedShape(tapered, "tapered");
+    ParameterRegistry reg(tapered);
+    reg.Get("bed.bottom_diameter").SetText("0.04");
+    reg.Get("bed.top_diameter").SetText("2.5 [cm]");
+    std::ofstream(dir / "tapered.json", std::ios::binary) << SaveDeckV2(tapered);
   }
   size_t fixtures = 0;
   for (int n = 1; n <= kDeckFormatVersion; ++n) {

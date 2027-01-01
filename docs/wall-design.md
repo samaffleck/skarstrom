@@ -38,7 +38,7 @@ Other symbols on this page:
 Conditions and limits:
 
 - The material is the wall material (`sim.wall.set_material(kind)`). The kinds (`skarstrom.build_kinds()["wall_material"]`) are `ss316l`, `ss304`, `ss304l`, `carbon_steel_a106`, `carbon_steel_a53`, `hastelloy_c276`, `inconel_625`, `aluminium_6061`, `titanium_gr2` and `custom`. The allowable stress $S$ comes from the ASME II-D tables of the listed materials. Thus the engine cannot size a `custom` wall.
-- The formulas are for cylindrical columns only. For a `square` or `rectangle` bed, the design is not valid.
+- The formulas are for cylindrical columns only. For a `square`, `rectangle` or `tapered` bed, the design is not valid.
 - The design is **in use** when the design pressure is above 0 or vacuum service is on (`BedWall::DesignInUse`). The design checks of a run occur only when the design is in use.
 
 How to size the wall:

@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v6.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v7.json",
   "format": "skarstrom-deck",
-  "format_version": 6,
+  "format_version": 7,
   "info": {
     "title": "CO2 capture 4-step VPSA, exp. II (Nguyen, 2023)",
     "description": "Basic four-step cycle for a binary CO2/N2 VPSA cycle using CALF-20 taken from https://doi.org/10.1016/j.cej.2022.139550. This configuration corresponds to experiment II in the paper.",

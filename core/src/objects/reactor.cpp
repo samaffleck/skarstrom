@@ -10,6 +10,8 @@
 #include "adsim/equations/mass_transfer_model.h"
 
 #include <set>
+#include <sstream>
+#include <utility>
 
 
 namespace adsim {
@@ -42,6 +44,26 @@ namespace adsim {
       }
     }
     if (!geometry_ok) return false;
+
+    // A tapered bed: both diameters positive, and no structured layer (a
+    // straight channel has one cross-section over its length).
+    if (const auto* taper = std::get_if<TaperedBed>(&shape_)) {
+      bool taper_ok = true;
+      for (const auto& [name, value] : {std::pair{"bottom", taper->bottom_diameter.Get()}, std::pair{"top", taper->top_diameter.Get()}})
+        if (!(value > 0.0)) {
+          std::ostringstream os;
+          os << "Error: The " << name << " diameter of the tapered bed is " << value << " m; it must be positive.\n";
+          errorMsg += os.str();
+          taper_ok = false;
+        }
+      for (const auto& layer : layers_.layers_)
+        if (layer.IsStructured()) {
+          errorMsg += "Error: Layer \"" + layer.name_ + "\" is a " + LayerKindList[static_cast<int>(layer.kind_)] +
+                      ", whose channels have one cross-section over their length; a tapered bed holds packed layers only.\n";
+          taper_ok = false;
+        }
+      if (!taper_ok) return false;
+    }
 
     // Closures that belong to one kind of layer. On a structured layer:
     // Ruthven's packed-bed dispersion (Taylor-Aris replaces it), the packed-bed

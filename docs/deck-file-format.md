@@ -16,10 +16,12 @@
     [heater of a buffer-tank inlet](#heater-of-a-buffer-tank-inlet-version-5) to version 4.
 
 !!! note "Changed in 0.30"
-    Every save writes version 6. It is version 5 without the capacity-factor modes `none` and
+    Version 6 is version 5 without the capacity-factor modes `none` and
     `fixed`.
 
-On this page, *version 2* is also the name of the layout that versions 2 to 6 share, as in
+    Every save writes version 7. It adds the [tapered bed shape](#tapered-bed-shape-version-7) to version 6.
+
+On this page, *version 2* is also the name of the layout that versions 2 to 7 share, as in
 `adsim::SaveDeckV2` and `adsim::ReadDeckFileV2`.
 
 A deck file is the JSON text of one simulation: components, adsorbents, the column and its layers,
@@ -28,7 +30,8 @@ cost, emission, lifetime and sensitivity sections.
 
 | Version | Written by | Read by |
 |---|---|---|
-| 6 | every save of 0.30 and later (below) | 0.30 and later |
+| 7 | every save of 0.30 and later (below) | 0.30 and later |
+| 6 | development versions of 0.30 only | 0.30 and later |
 | 5 | every save of 0.29 | 0.29 and later (from 0.30 through a [migration](#format-versions-and-migrations)) |
 | 4 | development versions of 0.29 only | 0.29 and later |
 | 3 | every save of 0.28 | 0.28 and later |
@@ -45,7 +48,7 @@ Every save writes the current version, 6 (`adsim::SaveDeck`):
 
 | Entry point | Writes |
 |---|---|
-| `adsim::SaveDeck(data)` | the version 6 text |
+| `adsim::SaveDeck(data)` | the version 7 text |
 | `adsim::SaveToString(data, out)` | the same text into `out` |
 | `adsim::SaveToJson(data, path)` | the same text to a file; throws `std::runtime_error` when the file cannot be written |
 | `Simulation::SaveText()`, `Simulation::ToJson()` | the same text |
@@ -61,13 +64,13 @@ Every save writes the current version, 6 (`adsim::SaveDeck`):
   deck only. The run's results (KPIs, logs, endpoint cycle summaries) stay in the `Simulation` and
   are not saved. (A version 1 save after a run wrote the run's copy of the deck, with its endpoint
   summaries, resolved step times and the run's fix-ups.)
-- **A load and a save give the file back** for a version 6 file in the engine's own layout. A file
-  of version 2 to 5 comes back as version 6. A file
+- **A load and a save give the file back** for a version 7 file in the engine's own layout. A file
+  of version 2 to 6 comes back as version 7. A file
   that a person wrote can come back in another form: keys in the writer's order, plain numbers in
   their shortest form, values that the load added (`ApplyDeckFixUps`, below).
 - An older engine cannot read a file of a newer version: an engine before 0.24 refuses version 2, and
   an engine before 0.28 refuses version 3, an engine before 0.29 refuses versions 4 and 5,
-  and an engine before 0.30 refuses version 6.
+  and an engine before 0.30 refuses versions 6 and 7.
 
 ## Version 1: the cereal archive (import only)
 
@@ -83,7 +86,7 @@ file and `simulation` for a string save.
   `serialize` function keep every version 1 deck loading. They are frozen: a new parameter goes to
   the parameter registry and the version 2 and later layout only, not to a `serialize` function (see
   [Using the C++ Library](cpp-library.md#deck-files-and-versioning)).
-- The bundled example decks (`examples/decks/`) are version 6 files. The cycle templates
+- The bundled example decks (`examples/decks/`) are version 7 files. The cycle templates
   (`data/cycles/`) are not decks: each one is the version 1 archive of a cycle only.
 
 ## Version 2 and later: keyed on the parameter registry
@@ -93,18 +96,18 @@ file and `simulation` for a string save.
     (`adsim/objects/deck_io.h`, `adsim/objects/deck_format_v2.h`). The names in the code that end
     in `V2` are for this layout, not for one version of it.
 
-The versions 2 to 6 have the same layout. Version 4 adds [lines](#lines-version-4). Version 5 adds the [heater of a buffer-tank inlet](#heater-of-a-buffer-tank-inlet-version-5). The deck is a plain JSON document whose keys are the names of the
+The versions 2 to 7 have the same layout. Version 4 adds [lines](#lines-version-4). Version 5 adds the [heater of a buffer-tank inlet](#heater-of-a-buffer-tank-inlet-version-5). Version 6 removes two [capacity-factor modes](#format-versions-and-migrations). Version 7 adds the [tapered bed shape](#tapered-bed-shape-version-7). The deck is a plain JSON document whose keys are the names of the
 [parameter registry](parameterisation.md), the same paths `sim.parameters()`, `sim["..."]` and the
-CLI's `--set` use. Its JSON Schema (draft 4) is `docs/schema/deck-v6.json` in the repository,
+CLI's `--set` use. Its JSON Schema (draft 4) is `docs/schema/deck-v7.json` in the repository,
 published with the documentation at
-[`schema/deck-v6.json`](schema/deck-v6.json); `adsim::DeckFileSchema()` emits it. The schemas of
-versions 2 to 5 stay at [`schema/deck-v2.json`](schema/deck-v2.json),
-[`schema/deck-v3.json`](schema/deck-v3.json), [`schema/deck-v4.json`](schema/deck-v4.json) and
-[`schema/deck-v5.json`](schema/deck-v5.json) and do not change.
+[`schema/deck-v7.json`](schema/deck-v7.json); `adsim::DeckFileSchema()` emits it. The schemas of
+versions 2 to 6 stay at [`schema/deck-v2.json`](schema/deck-v2.json),
+[`schema/deck-v3.json`](schema/deck-v3.json), [`schema/deck-v4.json`](schema/deck-v4.json),
+[`schema/deck-v5.json`](schema/deck-v5.json) and [`schema/deck-v6.json`](schema/deck-v6.json) and do not change.
 
 ### Rules
 
-- The root has `"format": "skarstrom-deck"` and `"format_version": 6`, and names the schema in
+- The root has `"format": "skarstrom-deck"` and `"format_version": 7`, and names the schema in
   `$schema` so an editor can validate and complete a hand-written deck.
 - Every registry entry is written once. Its family chooses the section and the rest of its path the
   key inside it:
@@ -149,13 +152,13 @@ versions 2 to 5 stay at [`schema/deck-v2.json`](schema/deck-v2.json),
 
 ### Example
 
-The start of `Perez2019_D1` as version 6:
+The start of `Perez2019_D1` as version 7:
 
 ```json
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v6.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v7.json",
   "format": "skarstrom-deck",
-  "format_version": 6,
+  "format_version": 7,
   "info": {"title": "CO2 capture 4-step VSA with LPP (Perez, 2019)", "...": "..."},
   "fluid": {
     "components": ["CarbonDioxide", "Nitrogen"],
@@ -272,6 +275,49 @@ The [heater](boundary-conditions.md#heater-on-a-buffer-tank-inlet) is a switch o
 - Every save writes the key for an inlet that has a buffer tank. A left-out `heater` is `false`.
 - A deck without a buffer tank is the version 4 file with a new `$schema` and `format_version`.
 
+### Tapered bed shape (version 7)
+
+!!! note "New in 0.30"
+    The `kind` `tapered` of `bed.shape`.
+
+The kinds of `bed.shape` are:
+
+| `kind` | Keys (each also a registry path `bed.<key>`) | Unit | Default | Registry bounds |
+|---|---|---|---|---|
+| `cylinder` | `diameter` | m | 0.1 | 0.01 to 1 |
+| `square` | `width` | m | 0.1 | 0.01 to 1 |
+| `rectangle` | `width`, `length` (the two sides of the cross-section) | m | 0.1, 0.1 | 0.01 to 1 |
+| `tapered` | `bottom_diameter`, `top_diameter` | m | 0.1, 0.1 | 0.01 to 1 |
+
+```json
+"bed": {"shape": {"kind": "tapered", "bottom_diameter": "0.5", "top_diameter": "0.8"}, "...": "..."}
+```
+
+A tapered bed is a circular cone (`adsim::TaperedBed`, `adsim/objects/bed_shape.h`):
+
+$$
+D(z) = D_b + (D_t - D_b)\frac{z}{L}, \qquad V = \frac{\pi L}{12}\left(D_b^2 + D_b D_t + D_t^2\right)
+$$
+
+| Symbol | Meaning | Unit |
+|---|---|---|
+| $D_b$, $D_t$ | `bottom_diameter` and `top_diameter`: the inner diameters at the bottom end and the top end of the packed bed | m |
+| $L$ | Length of the packed bed: the sum of the layer lengths. Void regions are not included | m |
+| $z$ | Distance from the bottom end of the packed bed | m |
+| $V$ | Volume of the packed bed | m³ |
+
+- The slope of the cone is the same in all layers.
+- The area of each cell face, the volume of each cell and the wall diameter of each cell are those of the
+  cone. The wall area includes the slant of the wall.
+- A void region keeps its volume and has the area of the bed end that it touches.
+- A `velocity` of a stream is the superficial velocity at its bed end. The same velocity gives a different
+  flow at the two ends. Use a molar, volumetric or mass flow to set the quantity of gas.
+- A tapered bed with equal diameters gives the results of the cylinder to rounding, not bit for bit.
+- The deck checks (`Bed::PerformChecks`) refuse a diameter that is not positive and a structured layer
+  (monolith or laminate).
+- The [wall design](wall-design.md) is not available for a tapered bed.
+- A deck with a different shape is the version 6 file with a new `$schema` and `format_version`.
+
 ### What the schema does not check
 
 The schema gives every key and every kind's parameters, but not the rules between values: that a
@@ -385,6 +431,7 @@ at fault, and the message starts with `deck file <pointer>:`.
     | 3 | 4 | *New in 0.29.* None: version 4 adds optional keys only. |
     | 4 | 5 | *New in 0.29.* None: version 5 adds an optional key only. |
     | 5 | 6 | *New in 0.30.* The capacity-factor modes `none` (K = 1) and `fixed` (`capacity_factor`) are gone. A rate coefficient with a film or macropore term and one of these modes, or no mode, gets `capacity_factor_mode` `slope`. **Its results change.** The report has a warning that names the coefficients, and each run logs this warning at its start. |
+    | 6 | 7 | *New in 0.30.* None: version 7 adds a kind of bed shape only. |
 
 - `LoadDeck` applies the migrations in order, then reads the result with the reader of the current
   version. Only the current reader exists.
@@ -407,8 +454,8 @@ at fault, and the message starts with `deck file <pointer>:`.
 
 adsim::UserData deck;
 adsim::DeckLoadReport report;
-adsim::LoadDeck(deck, text, &report);               // version 1 to 4
-std::string v2 = adsim::SaveDeck(deck);             // the version 6 document (every save writes it)
+adsim::LoadDeck(deck, text, &report);               // version 1 to 7
+std::string v2 = adsim::SaveDeck(deck);             // the version 7 document (every save writes it)
 adsim::LoadDeck(deck, v2);                          // reads it back
 std::string schema = adsim::DeckFileSchema();       // its JSON Schema
 ```

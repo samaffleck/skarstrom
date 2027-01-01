@@ -32,7 +32,7 @@ The root of the view has these fields:
 | `fluid`, `initial_conditions`, `condensation` | The registry values under `fluid.`, `initial.` and `condensation.`. |
 | `adsorbents` | Each adsorbent: `id`, `name`, `mixing_rule`, `reactions`, `values`, and `components` (the isotherm kind and the rate-model kinds of each component; refer to [Kinetics entries](#kinetics-entries)). |
 | `layers` | Each layer: kind, transport models, composition, `values` and `derived` (refer to [Layers](#layers)). |
-| `bed` | The bed and its wall. |
+| `bed` | The bed and its wall. `derived` lists the volume and the adsorbent mass of the packed bed (refer to [Bed](#bed)). |
 | `cycle` | `step_time_mode` and the `cycle.*` values. |
 | `steps` | Each step: `id`, `index`, `name`, `time_mode`, the `bottom` and `top` ends (with their streams, profiles, pumps and buffer tanks), `energy_sources`, `heating_medium` and `values`. |
 | `lines` | The [lines](boundary-conditions.md#lines-named-sources-and-sinks) (named sources and sinks) of the cycle: `id`, `name`, `kind` (`source` or `sink`), `endpoints` (the ids of its endpoints) and `values` (`line[ID].*`). A stream or a pressure end gives its line as `line` (`null`: none). A pressure end also gives its `name`. *New in 0.29.* |
@@ -171,6 +171,20 @@ The `values` of a structured layer still have `particle_diameter`. No closure th
 
 !!! note "New in 0.13"
     The layer field `derived`.
+
+### Bed
+
+`shape` is the kind of the bed shape (`cylinder`, `square`, `rectangle`, `tapered`). `values` holds the dimensions of this shape.
+
+!!! note "New in 0.30"
+    The shape `tapered` and the bed field `derived`.
+
+`derived` lists read-only values, with the same fields as the `derived` list of a layer. The engine calculates them from the volumes of the cells that the solver uses. `value` is `null` for a deck without a layer.
+
+| Key | Meaning | Unit |
+|---|---|---|
+| `bed_volume` | Volume of the packed bed; void regions are not included | m³ |
+| `adsorbent_mass` | Mass of all the solids in the layers | kg |
 
 ### Parameter symbols
 

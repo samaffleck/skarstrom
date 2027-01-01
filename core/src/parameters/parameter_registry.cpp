@@ -1040,6 +1040,9 @@ namespace adsim {
       } else if (auto* rect = std::get_if<RectangularBed>(&bed.shape_)) {
         Emplace("bed.width", "", "bed", "geometry", "width", "m", rect->width, 0.01, 1.0);
         Emplace("bed.length", "", "bed", "geometry", "length", "m", rect->length, 0.01, 1.0);
+      } else if (auto* taper = std::get_if<TaperedBed>(&bed.shape_)) {
+        Emplace("bed.bottom_diameter", "", "bed", "geometry", "bottom diameter", "m", taper->bottom_diameter, 0.01, 1.0);
+        Emplace("bed.top_diameter", "", "bed", "geometry", "top diameter", "m", taper->top_diameter, 0.01, 1.0);
       }
 
       emitted_adsorbents.clear();

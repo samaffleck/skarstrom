@@ -40,6 +40,8 @@ namespace adsim {
 		int GetNumberOfCells() const;
 		void RemoveComponent(const std::string& component, const AdsorbentDirectory& dir);
 
+		// Area and hydraulic diameter of the cross-section; for a tapered bed the
+		// mean area and the diameter of that area.
 		double GetArea() const { return adsim::GetArea(shape_); }
 		double GetHydraulicDiameter() const { return adsim::GetHydraulicDiameter(shape_); }
 
@@ -47,10 +49,11 @@ namespace adsim {
 		// bottom end of the bed (void regions not counted). Every volume and mass
 		// of the bed goes through these, so that they agree with the cells.
 		//
-		// True when the area does not depend on z (every bed shape of a deck).
-		bool HasUniformArea() const { return !area_profile_; }
+		// True when the shape has one area over its length: every shape but the
+		// tapered one, also when its two diameters are equal.
+		bool HasUniformArea() const { return !area_profile_ && !std::holds_alternative<TaperedBed>(shape_); }
 		// Area of the cross-section at z [m2].
-		double GetAreaAt(double z) const { return area_profile_ ? area_profile_(z) : GetArea(); }
+		double GetAreaAt(double z) const;
 		// Mean area between z0 and z1 [m2] by Simpson's rule: exact for an area
 		// up to third order in z (a cone, an annulus crossed radially), and
 		// exactly the area where it is constant.
@@ -59,6 +62,10 @@ namespace adsim {
 		double GetLayerMeanArea(size_t index) const;
 		// The z of the bottom end of layer `index` [m].
 		double GetLayerStart(size_t index) const;
+		// Length of the packed bed, the sum of its layers [m].
+		double GetLength() const { return GetLayerStart(layers_.layers_.size()); }
+		// Volume of the packed bed, the sum of its cells [m3].
+		double GetPackedVolume() const;
 
 		// Cell-index helpers. Indices refer to positions in the global cell
 		// array (size = GetNumberOfCells()). Returns -1 when the corresponding
@@ -91,7 +98,7 @@ namespace adsim {
 		VoidRegion top_void_{};
 
 		// VERIFICATION HOOK -- not a modelling feature: an area A(z) [m2] in
-		// place of the constant area of shape_. The cross-section keeps its
+		// place of the area of shape_. The cross-section keeps its
 		// form, so the hydraulic diameter scales with the square root of the
 		// area. Unserialised, and not reachable from a deck, the parameter
 		// registry or Python. Empty (the default): the area of shape_. A
@@ -141,6 +148,19 @@ namespace adsim {
     const double bulk_density = layer.GetBulkDensity(dir);
     const double mass = volume * bulk_density;
     return mass;
+  }
+
+  inline double Bed::GetAreaAt(double z) const {
+    if (area_profile_) return area_profile_(z);
+    if (const auto* taper = std::get_if<TaperedBed>(&shape_)) return taper->GetAreaAt(z / GetLength());
+    return GetArea();
+  }
+
+  inline double Bed::GetPackedVolume() const {
+    double volume = 0.0;
+    for (size_t i = 0; i < layers_.layers_.size(); ++i)
+      volume += layers_.layers_[i].domain_.length.Get() * GetLayerMeanArea(i);
+    return volume;
   }
 
   inline double Bed::GetMeanArea(double z0, double z1) const {

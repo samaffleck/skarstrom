@@ -34,7 +34,7 @@ $$
 \epsilon_t\frac{\partial C}{\partial t} + \frac{\partial (uC)}{\partial z} + \sum_k \rho_{b,k}\sum_{i=1}^{N}\frac{\partial q_{i,k}}{\partial t} = \sum_{i=1}^{N} S_i
 $$
 
-This is the form for a constant cross-section $A$, as all bed shapes of a deck have. For an area that varies along the bed, the flux terms of this balance and of the component balance are $\frac{1}{A}\frac{\partial (A J)}{\partial z}$, with $J$ the flux per unit area. The solver uses the area of each face ([Numerics](numerics.md#spatial-discretisation-cell-centred-finite-volumes)). The mass of each adsorbent and the moles in the bed are sums over the cell volumes.
+This is the form for a constant cross-section $A$. For an area that varies along the bed (a [tapered bed](deck-file-format.md#tapered-bed-shape-version-7)), the flux terms of this balance and of the component balance are $\frac{1}{A}\frac{\partial (A J)}{\partial z}$, with $J$ the flux per unit area. The solver uses the area of each face ([Numerics](numerics.md#spatial-discretisation-cell-centred-finite-volumes)). The mass of each adsorbent and the moles in the bed are sums over the cell volumes.
 
 The solver divides this form by $C$. For an ideal gas, $C = P/(RT)$, and the balance becomes
 

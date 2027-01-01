@@ -60,6 +60,7 @@ The bed [energy balance](energy-balance.md) has the same exchange with the oppos
 Notes:
 
 - **Non-circular columns.** For a square or rectangular column, $d_i$ is the hydraulic diameter of the cross-section and $d_o = d_i + 2\thinspace t_w$. The wall terms keep the form above. Per unit length of column, the bed-side term $\tfrac{4 h_i}{d_i}(T - T_w)$ times the cross-section area is the true perimeter of the cross-section times $h_i (T - T_w)$. The logged [medium duty](#medium-duty) uses the outer area $\pi d_o \Delta z$. This area is exact for a circular column only.
+- **Tapered columns.** *New in 0.30.* In a [tapered bed](deck-file-format.md#tapered-bed-shape-version-7), $d_i$ of a cell is the diameter of its mean area, and $d_o = d_i + 2\thinspace t_w$. The inner area, the outer area and the volume of the wall of the cell are multiplied by the slant $\sqrt{1 + ((D_t - D_b)/(2L))^2}$ of the cone. The conduction along the wall uses the area of the wall ring at each face.
 - **Coefficients.** $h_i$ and $h_o$ are constants, or they come from the [transport correlations](transport-correlations.md#internal-heat-transfer-coefficient). The engine calculates them in each cell of the layer. The kinds are:
     - internal: `constant`, `dixon`, `leva`, `li_finlayson`, `martin_nilles` (all except `constant` are for packed layers only);
     - external: `constant`, `holman`, `churchill_chu_vertical`, `churchill_chu_horizontal`, `yang_vertical_cylinder`, `churchill_bernstein`, `mixed_convection_vertical`, `mixed_convection_horizontal`.

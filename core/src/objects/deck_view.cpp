@@ -7,6 +7,8 @@
 #include "adsim/objects/deck_view.h"
 
 #include <algorithm>
+#include <cmath>
+#include <exception>
 #include <map>
 #include <string>
 #include <string_view>
@@ -516,12 +518,7 @@ namespace adsim {
         Value list(rapidjson::kArrayType);
         const LayerGeometry g = LayerGeometrySummary(layer, d_.bed.GetArea());
         auto add = [&](const char* key, const char* label, const char* unit, double value) {
-          Value e(rapidjson::kObjectType);
-          Set(e, "key", key, a_);
-          Set(e, "label", label, a_);
-          Set(e, "unit", unit, a_);
-          Set(e, "value", Num(value), a_);
-          list.PushBack(e, a_);
+          AddDerived(list, key, label, unit, value);
         };
         if (!layer.IsStructured()) {
           add("open_frontal_area", "bed void fraction", "-", g.open_fraction);
@@ -539,6 +536,34 @@ namespace adsim {
         return list;
       }
 
+      // The read-only packed volume and adsorbent mass of the bed, as the
+      // entries of DerivedGeometry: the values of the solver's cells. Null
+      // for a deck without a layer or with a geometry that gives none.
+      Value DerivedBed() {
+        const auto& layers = d_.bed.layers_.layers_;
+        double volume = std::nan(""), mass = std::nan("");
+        if (!layers.empty() && std::all_of(layers.begin(), layers.end(), [](const auto& l) { return l.domain_.n_cells > 0; })) {
+          volume = d_.bed.GetPackedVolume();
+          try {
+            mass = GetAdsorbentMass(d_.bed, d_.adsorbent_directory);
+          } catch (const std::exception&) {  // a composition that names no adsorbent of the deck
+          }
+        }
+        Value list(rapidjson::kArrayType);
+        AddDerived(list, "bed_volume", "packed bed volume", "m3", volume);
+        AddDerived(list, "adsorbent_mass", "adsorbent mass", "kg", mass);
+        return list;
+      }
+
+      void AddDerived(Value& list, const char* key, const char* label, const char* unit, double value) {
+        Value e(rapidjson::kObjectType);
+        Set(e, "key", key, a_);
+        Set(e, "label", label, a_);
+        Set(e, "unit", unit, a_);
+        Set(e, "value", Num(value), a_);
+        list.PushBack(e, a_);
+      }
+
       Value Bed() {
         namespace b = build;
         Value bed(rapidjson::kObjectType);
@@ -552,6 +577,7 @@ namespace adsim {
         Set(bed, "bottom_void", Node("bed.bottom_void."), a_);
         Set(bed, "top_void", Node("bed.top_void."), a_);
         Set(bed, "values", Values("bed."), a_);
+        Set(bed, "derived", DerivedBed(), a_);
 
         Value wall(rapidjson::kObjectType);
         Set(wall, "material", KindName(b::WallMaterialKinds(), static_cast<int>(d_.bed.wall_.material)), a_);
@@ -1171,7 +1197,8 @@ namespace adsim {
       "type": "object", "additionalProperties": false, "required": ["key", "label", "unit", "value"],
       "properties": {
         "key": {"type": "string", "enum": ["open_frontal_area", "hydraulic_diameter", "specific_surface",
-                                           "diffusion_length", "channel_count", "washcoat_fraction"]},
+                                           "diffusion_length", "channel_count", "washcoat_fraction",
+                                           "bed_volume", "adsorbent_mass"]},
         "label": {"type": "string"},
         "unit": {"type": "string"},
         "value": {"type": ["number", "null"], "description": "SI value; null when the geometry gives none"}
@@ -1187,7 +1214,8 @@ namespace adsim {
     },
     "Bed": {
       "type": "object", "additionalProperties": false,
-      "required": ["shape", "thermal_equilibrium", "particle_heat_transfer", "bottom_void", "top_void", "values", "wall"],
+      "required": ["shape", "thermal_equilibrium", "particle_heat_transfer", "bottom_void", "top_void", "values", "derived",
+                   "wall"],
       "properties": {
         "shape": {"type": "string", "enum": @BED_SHAPE@},
         "thermal_equilibrium": {"type": "string", "enum": @THERMAL_EQUILIBRIUM@},
@@ -1195,6 +1223,8 @@ namespace adsim {
         "bottom_void": {"$ref": "#/definitions/Node"},
         "top_void": {"$ref": "#/definitions/Node"},
         "values": {"$ref": "#/definitions/ValueList"},
+        "derived": {"type": "array", "items": {"$ref": "#/definitions/DerivedValue"},
+                    "description": "read-only bed_volume and adsorbent_mass of the packed bed"},
         "wall": {"$ref": "#/definitions/Wall"}
       }
     },

@@ -1,7 +1,7 @@
 {
-  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v6.json",
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v7.json",
   "format": "skarstrom-deck",
-  "format_version": 6,
+  "format_version": 7,
   "info": {
     "title": "CO2 capture 4-step PVSA, 0.05 bar evacuation (Haghpanah, 2013)",
     "description": "Four-step CO2/N2 PVSA on zeolite 13X: minimum-energy design of Haghpanah et al. (2013), Table 6, at an evacuation pressure of 0.05 bar (Glover et al. 2026, Table S2).",
