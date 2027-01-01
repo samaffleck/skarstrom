@@ -116,16 +116,20 @@ TEST(MultiSiteLangmuir, VacancyIsRobust) {
       for (double c2 : {-1e6, -0.6, -1e-3, -1e-12, 0.0, 1e-12, 1e-3, 1.0, 1e3, 1e12}) {
         double c[] = {c1, c2};
         const double a[] = {a1, 2.77};
-        const double v = MultiSiteLangmuirVacancy(2, c, a);
+        double phi[2];
+        const double v = MultiSiteLangmuirVacancy(2, c, a, phi);
         ASSERT_TRUE(std::isfinite(v) && v > 0.0) << a1 << " " << c1 << " " << c2;
-        const double t1 = c[0] * MultiSiteLangmuirSiteFactor(v, a[0]);
-        const double t2 = c[1] * MultiSiteLangmuirSiteFactor(v, a[1]);
+        for (int j = 0; j < 2; ++j)
+          EXPECT_NEAR(phi[j], MultiSiteLangmuirSiteFactor(v, a[j]), 1e-12 * std::fabs(phi[j])) << a1 << " " << c1 << " " << c2;
+        const double t1 = c[0] * phi[0];
+        const double t2 = c[1] * phi[1];
         EXPECT_NEAR(t1 + t2 + v, 1.0, 1e-12 * (1.0 + std::fabs(t1) + std::fabs(t2) + v)) << a1 << " " << c1 << " " << c2;
         if (c1 >= -1e-2 && c2 >= -1e-2) EXPECT_TRUE(c[0] == c1 && c[1] == c2);  // not limited
       }
   double c = std::numeric_limits<double>::quiet_NaN();
   const double a = 2.0;
-  EXPECT_TRUE(std::isnan(MultiSiteLangmuirVacancy(1, &c, &a)));
+  double phi = 0.0;
+  EXPECT_TRUE(std::isnan(MultiSiteLangmuirVacancy(1, &c, &a, &phi)));
 }
 
 // dq/dp and dq/dT against central differences, with zero and negative partial

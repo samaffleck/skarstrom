@@ -1245,7 +1245,7 @@ namespace adsim {
     }
   } // namespace
 
-  double MultiSiteLangmuirVacancy(int n, double* c, const double* a) {
+  double MultiSiteLangmuirVacancy(int n, double* c, const double* a, double* phi) {
     const double scale = MultiSiteNegativeScale(n, c, a).s;
     double sum = 0.0, slope = 1.0, a_max = 1.0;
     bool negative = false;
@@ -1255,40 +1255,54 @@ namespace adsim {
       slope += a[j] * c[j];  // g'(1), > 0 by the limit on the negative c_j
       a_max = std::max(a_max, a[j]);
     }
+    auto finish = [&](double v) {
+      for (int j = 0; j < n; ++j) phi[j] = MultiSiteLangmuirSiteFactor(v, a[j]);
+      return v;
+    };
     // g(v) = v - 1 + sum_j c_j phi_j(v), g(0) = -1, g(1) = sum. For sum <= 0 the
     // root is at v >= 1, where g is linear.
-    if (!(sum > 0.0)) return 1.0 - sum / slope;  // NaN passes through
-    // For c_j >= 0 and a_j >= 1, g is increasing and convex: from a start at or
-    // above the root Newton descends onto it. Two such starts: the Newton step
-    // from v = 1, and sum^(-1/a_max) (from sum v^a_max <= 1 - v <= 1).
+    if (!(sum > 0.0)) return finish(1.0 - sum / slope);  // NaN passes through
+    // For c_j >= 0 and a_j >= 1, g is increasing and convex, and the root is
+    // below both the Newton step from v = 1 and sum^(-1/a_max) (from
+    // sum v^a_max <= 1 - v <= 1).
     double v = 1.0 - sum / slope;
     if (!negative && sum > 1.0) v = std::min(v, std::pow(sum, -1.0 / a_max));
     double lo = 0.0, hi = 1.0;  // g(lo) < 0 <= g(hi)
     if (!(v > lo && v < hi)) v = 0.5;
     for (int it = 0; it < 200; ++it) {
       const double lv = std::log(v);
-      double g = v - 1.0, dg = 1.0;
+      double g = v - 1.0, dg = 1.0, d2g = 0.0;
       for (int j = 0; j < n; ++j) {
-        const double t = c[j] * std::exp(a[j] * lv);
+        phi[j] = std::exp(a[j] * lv);
+        const double t = c[j] * phi[j], dt = a[j] * t / v;
         g += t;
-        dg += a[j] * t / v;
+        dg += dt;
+        d2g += (a[j] - 1.0) * dt / v;
       }
       if (g < 0.0) lo = v; else hi = v;
-      const double next = v - g / dg;
-      // Quadratic convergence: after a step of 1e-9 v the error is below roundoff.
-      if (std::abs(next - v) <= 1e-9 * v) return next;
+      // Newton with the second-order (Halley) correction: cubic convergence
+      // for no more exponentials.
+      const double newton = g / dg;
+      const double next = v - newton / std::max(0.5, 1.0 - 0.5 * newton * d2g / dg);
+      const double x = (next - v) / v;
+      if (std::abs(x) <= 1e-6) {
+        // The error after this step is below roundoff, and so is that of the
+        // second-order expansion of (1 + x)^a.
+        for (int j = 0; j < n; ++j) phi[j] *= 1.0 + a[j] * x * (1.0 + 0.5 * (a[j] - 1.0) * x);
+        return next;
+      }
       v = next > lo && next < hi ? next : 0.5 * (lo + hi);
-      if (!(hi - lo > 1e-16 * hi)) return v;
+      if (!(hi - lo > 1e-16 * hi)) break;
     }
-    return v;
+    return finish(v);
   }
 
   void IsothermFunction::MultiSiteLangmuir(double& qi, double T, double P, double yi,
                                            const MultiSiteLangmuirIsothermParameters& ips) {
     const double a = ips.a;
-    double c = ips.K0 * ExpOverRT(T, ips.dH) * (P * yi);
-    const double v = MultiSiteLangmuirVacancy(1, &c, &a);
-    qi = ips.q_max * c * MultiSiteLangmuirSiteFactor(v, a);
+    double c = ips.K0 * ExpOverRT(T, ips.dH) * (P * yi), phi = 1.0;
+    MultiSiteLangmuirVacancy(1, &c, &a, &phi);
+    qi = ips.q_max * c * phi;
   }
 
   MultiSiteLangmuirDerivatives EvalMultiSiteLangmuir(const std::vector<MultiSiteLangmuirIsothermParameters>& ips,
@@ -1304,11 +1318,10 @@ namespace adsim {
     const std::vector<double> c_in = c;
     const NegativeScale ns = MultiSiteNegativeScale(static_cast<int>(n), c.data(), a.data());
     MultiSiteLangmuirDerivatives out;
-    const double v = out.v = MultiSiteLangmuirVacancy(static_cast<int>(n), c.data(), a.data());
     std::vector<double> phi(n), dphi(n);
+    const double v = out.v = MultiSiteLangmuirVacancy(static_cast<int>(n), c.data(), a.data(), phi.data());
     double D = 1.0;  // dg/dv
     for (size_t j = 0; j < n; ++j) {
-      phi[j] = MultiSiteLangmuirSiteFactor(v, a[j]);
       dphi[j] = v <= 1.0 ? a[j] * std::pow(v, a[j] - 1.0) : a[j];
       D += c[j] * dphi[j];
     }
@@ -1356,7 +1369,7 @@ namespace adsim {
     // vacant fraction is bit-identical whichever components are requested.
     struct Term { const std::vector<double>* yi; double q_max, K0, dH; };
     std::vector<Term> terms;
-    std::vector<double> a, c(params_.size());
+    std::vector<double> a, c(params_.size()), phi(params_.size());
     terms.reserve(params_.size());
     a.reserve(params_.size());
     for (const auto& [comp, p] : params_) {
@@ -1373,9 +1386,9 @@ namespace adsim {
     for (int n = state.start_index; n <= state.end_index; ++n) {
       for (size_t j = 0; j < terms.size(); ++j)
         c[j] = terms[j].K0 * ExpOverRT(state.T[n], terms[j].dH) * (state.P[n] * (*terms[j].yi)[n]);
-      const double v = MultiSiteLangmuirVacancy(static_cast<int>(c.size()), c.data(), a.data());
+      MultiSiteLangmuirVacancy(static_cast<int>(c.size()), c.data(), a.data(), phi.data());
       for (const auto& out : outputs)
-        (*out.qi_sat)[n] = terms[out.term].q_max * c[out.term] * MultiSiteLangmuirSiteFactor(v, a[out.term]);
+        (*out.qi_sat)[n] = terms[out.term].q_max * c[out.term] * phi[out.term];
     }
   }
 

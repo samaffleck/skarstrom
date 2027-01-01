@@ -930,13 +930,14 @@ namespace adsim {
 
   // The vacant fraction v of the multi-site Langmuir: the root of
   //   sum_j c_j phi_j(v) = 1 - v,   c_j = K_j p_j,   phi_j(v) = v^{a_j}.
-  // For c_j >= 0 there is exactly one root, in (0, 1] (Newton, with bisection
-  // as the safeguard). Slightly negative c_j (integrator excursions) put the
+  // For c_j >= 0 there is exactly one root, in (0, 1] (Newton with a
+  // second-order correction, and bisection as the safeguard). Slightly negative c_j (integrator excursions) put the
   // root at or just above 1; there phi_j is its tangent 1 + a_j (v - 1), so the
   // loading is C1 through p = 0. A negative sum S = sum_{c_j < 0} a_j |c_j|
   // above 1/2 is limited to 1 - 1 / (4 S) (the negative c_j are scaled in
   // place), which keeps the root unique and finite for any input.
-  double MultiSiteLangmuirVacancy(int n, double* c, const double* a);
+  // phi receives phi_j(v).
+  double MultiSiteLangmuirVacancy(int n, double* c, const double* a, double* phi);
   // phi(v) as above: v^a for v <= 1, 1 + a (v - 1) above.
   double MultiSiteLangmuirSiteFactor(double v, double a);
 

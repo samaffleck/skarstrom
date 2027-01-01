@@ -114,9 +114,9 @@ namespace adsim {
     // d ln P = (1 / theta + a / (1 - theta)) d theta
     //   psi = qm [(1 - a) theta - a ln(1 - theta)].
     double MultiSiteCoverage(const double* c, double P) {
-      double x = c[1] * P;
-      const double v = MultiSiteLangmuirVacancy(1, &x, &c[2]);
-      return x * MultiSiteLangmuirSiteFactor(v, c[2]);
+      double x = c[1] * P, phi = 1.0;
+      MultiSiteLangmuirVacancy(1, &x, &c[2], &phi);
+      return x * phi;
     }
     double MultiSitePsi(const double* c, double P) {
       const double theta = MultiSiteCoverage(c, P);
