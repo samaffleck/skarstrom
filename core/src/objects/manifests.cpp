@@ -66,6 +66,13 @@ namespace adsim {
         {"reaction_yield", "higher"},
         {"space_time_yield", "higher"},
         {"peak_temperature", "lower"},
+        {"product_water_ppmv", "lower"},
+        {"product_dew_point", "lower"},
+        {"product_dew_point_atm", "lower"},
+        {"dew_point_mean", "lower"},
+        {"dew_point_mean_atm", "lower"},
+        {"dew_point_max", "lower"},
+        {"dew_point_max_atm", "lower"},
         {"cost_per_kg_life", "lower"},
         {"cost_per_kg_life_undiscounted", "lower"},
         {"net_removal_efficiency", "higher"},
@@ -138,6 +145,30 @@ namespace adsim {
         {"ncrc", "Net CO2 removal cost", "NCRC", "1/kg", "emissions",
          "The levelised cost of the cost estimate (annualised CAPEX and annual OPEX) per kg of net CO2 removed, "
          "in the deck's currency per kg. NaN when the net removal is undefined or not positive."},
+        // Drying KPIs (solver/kpi_drying.h; NaN without water in the product gas).
+        {"product_water_ppmv", "Product water content", "product water", "ppmv", "drying",
+         "Moles of water per million moles of the gas that leaves through the product endpoints, mixed over "
+         "the cycle (ppmv). NaN without water in the fluid."},
+        {"product_dew_point", "Product dew point", "product dew point", "K", "drying",
+         "Dew point of the mixed product gas at the line pressure (the flow-weighted mean bed-end pressure of "
+         "the product endpoints). Below 0.01 degC it is the frost point, or the dew point over supercooled "
+         "water (the dew point curve of the KPI settings)."},
+        {"product_dew_point_atm", "Product dew point (1 atm)", "product dew point (1 atm)", "K", "drying",
+         "Dew point of the mixed product gas at 1 atm. Below 0.01 degC it is the frost point, or the dew point "
+         "over supercooled water (the dew point curve of the KPI settings)."},
+        {"dew_point_mean", "Mean dew point", "mean dew point", "K", "drying",
+         "Time average of the outlet dew point over the product steps, at the line pressure: the average of a "
+         "hygrometer record, not the dew point of the mixed product. Below 0.01 degC it is the frost point, or "
+         "the dew point over supercooled water (the dew point curve of the KPI settings)."},
+        {"dew_point_mean_atm", "Mean dew point (1 atm)", "mean dew point (1 atm)", "K", "drying",
+         "Time average of the outlet dew point over the product steps, at 1 atm. Below 0.01 degC it is the "
+         "frost point, or the dew point over supercooled water (the dew point curve of the KPI settings)."},
+        {"dew_point_max", "Maximum dew point", "max dew point", "K", "drying",
+         "Highest outlet dew point over the product steps, at the line pressure. Below 0.01 degC it is the "
+         "frost point, or the dew point over supercooled water (the dew point curve of the KPI settings)."},
+        {"dew_point_max_atm", "Maximum dew point (1 atm)", "max dew point (1 atm)", "K", "drying",
+         "Highest outlet dew point over the product steps, at 1 atm. Below 0.01 degC it is the frost point, or "
+         "the dew point over supercooled water (the dew point curve of the KPI settings)."},
         // Reaction KPIs (KPIConfig::reaction): only on the key reactant's and the products' records.
         {"conversion", "Conversion", "conversion", "mol/mol", "reaction",
          "Moles of the key reactant the reactions consumed per mole of it fed, over the cycle (key reactant's "
@@ -1338,8 +1369,8 @@ namespace adsim {
     Set(sections, "limits",
         Section(true, false,
                 "Operating limits (a key of `limits`): penalty x violation is added to the cost; the pressure "
-                "limits count the violation as a fraction of the target.",
-                {{"kind", "string", true, NoDefault(), {"fluidisation", "min_pressure", "pressure_drop", "healthy_css"},
+                "limits and water_ppmv count the violation as a fraction of the target.",
+                {{"kind", "string", true, NoDefault(), {"fluidisation", "min_pressure", "pressure_drop", "healthy_css", "dew_point", "water_ppmv"},
                   "", "The limit."},
                  {"target", "number", false, NoDefault(), {}, "the limit's unit",
                   "The bound (required except for healthy_css, which keeps its measure >= 1)."},
@@ -1430,7 +1461,13 @@ namespace adsim {
          "The largest bed pressure drop per metre over the logged times of the steps of the last cycle "
          "(StepOperatingSummary::max_pressure_drop_per_metre)."},
         {"healthy_css", ">=", "", false,
-         "1 when the run-health checks passed and the run reached its cyclic steady state, else 0; kept >= 1."}};
+         "1 when the run-health checks passed and the run reached its cyclic steady state, else 0; kept >= 1."},
+        {"dew_point", "<=", "K", false,
+         "The highest dew or frost point of the product gas over the product steps of the last cycle, at the line "
+         "pressure (StepOperatingSummary::max_product_dew_point)."},
+        {"water_ppmv", "<=", "ppmv", true,
+         "The highest water content of the product gas over the product steps of the last cycle, in ppmv "
+         "(StepOperatingSummary::max_product_water_ppmv)."}};
     static_assert(std::size(limit_info) == std::size(kOptimisationLimitList));
     Value limits(rapidjson::kArrayType);
     for (const auto& l : limit_info) {

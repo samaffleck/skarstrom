@@ -91,6 +91,14 @@ namespace adsim {
     THERMAL_PER_KG_LIFE,
     PRODUCT_KG_LIFE,
     SORBENT_USED_KG_LIFE,
+    // Drying KPIs (KPIRecord; NaN without water in the product gas).
+    PRODUCT_WATER_PPMV,
+    PRODUCT_DEW_POINT,
+    PRODUCT_DEW_POINT_ATM,
+    DEW_POINT_MEAN,
+    DEW_POINT_MEAN_ATM,
+    DEW_POINT_MAX,
+    DEW_POINT_MAX_ATM,
     // Aliases last: an enumerator after them would take the alias's value + 1.
     ELECTRICAL_ENERGY = ENERGY_CONSUMPTION
   };
@@ -132,7 +140,14 @@ namespace adsim {
     "Lifetime electrical energy",
     "Lifetime thermal energy",
     "Lifetime product",
-    "Lifetime sorbent used"
+    "Lifetime sorbent used",
+    "Product water content",
+    "Product dew point",
+    "Product dew point (1 atm)",
+    "Mean dew point",
+    "Mean dew point (1 atm)",
+    "Maximum dew point",
+    "Maximum dew point (1 atm)"
   };
 
   // The key of a KPI type as the KPI records and the manifests name it
@@ -211,6 +226,13 @@ namespace adsim {
       case KPIType::COOLING_DUTY: return "[J/kg]";
       case KPIType::CARBON_USE_RATE: return "[kg/m3]";
       case KPIType::PEAK_TEMPERATURE: return "[K]";
+      case KPIType::PRODUCT_WATER_PPMV: return "[ppmv]";
+      case KPIType::PRODUCT_DEW_POINT:
+      case KPIType::PRODUCT_DEW_POINT_ATM:
+      case KPIType::DEW_POINT_MEAN:
+      case KPIType::DEW_POINT_MEAN_ATM:
+      case KPIType::DEW_POINT_MAX:
+      case KPIType::DEW_POINT_MAX_ATM: return "[K]";
       case KPIType::END_PRESSURE_BOTTOM:
       case KPIType::END_PRESSURE_TOP:
       case KPIType::END_PRESSURE_MIN:
@@ -272,12 +294,20 @@ namespace adsim {
   //   healthy_css    the run-health checks passed and the run reached its
   //                  cyclic steady state (the measure 1, else 0, kept >= 1;
   //                  the target is not used)
+  //   dew_point      the highest dew point of the product gas over the product
+  //                  steps, at the line pressure <= target [K]
+  //                  (StepOperatingSummary::max_product_dew_point)
+  //   water_ppmv     the highest water content of the product gas over the
+  //                  product steps <= target [ppmv]
+  //                  (StepOperatingSummary::max_product_water_ppmv)
+  // Those two check the peak. A bound on the mixed product or on the time
+  // average is a constraint on the KPI (product_water_ppmv, dew_point_mean).
   // The measures are those of the last logged cycle (Simulation::
   // OperatingLimits) and of the run (RunResult::healthy, css_reached).
-  enum class OptimisationLimit { FLUIDISATION, MIN_PRESSURE, PRESSURE_DROP, HEALTHY_CSS };
+  enum class OptimisationLimit { FLUIDISATION, MIN_PRESSURE, PRESSURE_DROP, HEALTHY_CSS, DEW_POINT, WATER_PPMV };
 
   inline constexpr std::string_view kOptimisationLimitList[] = {"fluidisation", "min_pressure", "pressure_drop",
-                                                                "healthy_css"};
+                                                                "healthy_css",  "dew_point",    "water_ppmv"};
 
   // The limit of a key of kOptimisationLimitList. Throws std::invalid_argument.
   OptimisationLimit OptimisationLimitFromKey(std::string_view key);
@@ -294,6 +324,8 @@ namespace adsim {
     double fluidisation = std::numeric_limits<double>::quiet_NaN();             // [-]
     double min_pressure = std::numeric_limits<double>::quiet_NaN();             // [Pa]
     double pressure_drop_per_metre = std::numeric_limits<double>::quiet_NaN();  // [Pa/m]
+    double dew_point = std::numeric_limits<double>::quiet_NaN();                // [K]
+    double water_ppmv = std::numeric_limits<double>::quiet_NaN();               // [ppmv]
     double healthy = std::numeric_limits<double>::quiet_NaN();  // 1: no run-health warning; 0: a warning
     double css = std::numeric_limits<double>::quiet_NaN();      // 1: the run reached CSS; 0: it did not
 
@@ -311,7 +343,8 @@ namespace adsim {
   // side of the limit's bound (0 when it holds). The pressure limits count it
   // as a fraction of |target| (of 1 for a zero target), so the penalty does
   // not depend on the unit (a run 2 kPa under a 10 kPa floor violates it by
-  // 0.2); fluidisation and healthy_css count it as it is.
+  // 0.2), and so does water_ppmv; fluidisation, dew_point (in K) and
+  // healthy_css count it as it is.
   double LimitViolation(const LimitTerm& term, double value);
 
   class OptimizationCostFunction {

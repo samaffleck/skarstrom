@@ -1291,6 +1291,8 @@ namespace adsim {
       Set(limits, "fluidisation", Num(e.measures.fluidisation), a);
       Set(limits, "min_pressure", Num(e.measures.min_pressure), a);
       Set(limits, "pressure_drop", Num(e.measures.pressure_drop_per_metre), a);
+      Set(limits, "dew_point", Num(e.measures.dew_point), a);
+      Set(limits, "water_ppmv", Num(e.measures.water_ppmv), a);
       auto verdict = [&](double v) {
         Value b;
         if (!std::isnan(v)) b.SetBool(v > 0.0);

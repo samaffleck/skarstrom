@@ -191,7 +191,7 @@ $$
 - Downward flow pushes the bed down and gives negative values.
 - If the bed is held down (a hold-down plate or a spring), set `settings.warn_fluidisation` to off. If not, decrease the flow, make the pressure change slower, or reverse the flow direction of the step.
 
-Each step summary in `sim.operating_limits().steps` (`StepOperatingSummary`) has these fields: `step`, `step_name`, `max_pressure`, `min_pressure` (absolute, Pa), `max_wall_temperature` (K), `max_approach_to_fluidisation`, `fluidisation_position` (m from the bottom of the bed), `fluidisation_time` (s into the step) and `max_pressure_drop_per_metre`.
+Each step summary in `sim.operating_limits().steps` (`StepOperatingSummary`) has these fields: `step`, `step_name`, `max_pressure`, `min_pressure` (absolute, Pa), `max_wall_temperature` (K), `max_approach_to_fluidisation`, `fluidisation_position` (m from the bottom of the bed), `fluidisation_time` (s into the step), `max_pressure_drop_per_metre`, `max_product_dew_point` (K) and `max_product_water_ppmv`.
 
 `max_pressure_drop_per_metre` (Pa/m, *New in 0.21.*) is the largest bed pressure drop per metre over the logged times of the step:
 
@@ -200,6 +200,8 @@ $$
 $$
 
 $z_\text{first}$ and $z_\text{last}$ are the centres of the first and the last cell of the column (packed and void cells: the end points of `sim.profile("pressure")`). This value gives no warning. The `pressure_drop` limit of the optimiser bounds it ([Operating limits and the optimisation problem](parameterisation.md#operating-limits-and-the-optimisation-problem)).
+
+`max_product_dew_point` (at the line pressure) and `max_product_water_ppmv` (*New in 0.31.*) are the highest values of the product gas over the step, for the product endpoints of all tracked components other than water. They are `nan` for a step without a product endpoint and for a gas without water. They give no warning. The `dew_point` and `water_ppmv` limits of the optimiser bound them. Refer to [Drying KPIs](performance-metrics.md#drying-kpis).
 
 Limits of the checks:
 

@@ -359,8 +359,10 @@ A cycle can get its purity and recovery and still be a cycle that you cannot ope
 | `min_pressure` | The lowest bed pressure over the steps [Pa] | ≥ target | relative to the target |
 | `pressure_drop` | The largest bed pressure drop per metre over the logged times of the steps, \(\lvert P(z_\text{last}) - P(z_\text{first})\rvert / (z_\text{last} - z_\text{first})\) between the end cells of the column [Pa/m] | ≤ target | relative to the target |
 | `healthy_css` | 1 when the [run-health checks](run-health.md) passed and the run reached its cyclic steady state, else 0 | ≥ 1 | as it is |
+| `dew_point` | The highest dew or frost point of the product gas over the product steps, at the line pressure [K] ([Drying KPIs](performance-metrics.md#drying-kpis)). *New in 0.31.* | ≤ target | in K |
+| `water_ppmv` | The highest water content of the product gas over the product steps [ppmv]. *New in 0.31.* | ≤ target | relative to the target |
 
-The pressure limits give the violation as a fraction of the target. Thus, the penalty does not depend on the unit. Example: a run that goes 2 kPa below a 10 kPa minimum has a violation of 0.2. If the measure of a limit is undefined (a failed run), the candidate costs 10¹⁰, as for an undefined KPI. With `opt.pareto`, the limits are part of the feasibility rule.
+The pressure limits and `water_ppmv` give the violation as a fraction of the target. Thus, the penalty does not depend on the unit. Example: a run that goes 2 kPa below a 10 kPa minimum has a violation of 0.2. If the measure of a limit is undefined (a failed run), the candidate costs 10¹⁰, as for an undefined KPI. With `opt.pareto`, the limits are part of the feasibility rule.
 
 <!-- long: three runs of the VSA deck -->
 ```python
@@ -385,7 +387,7 @@ best["feasible"], best["limits"], best["run_health"]
 
 Each evaluation reports these entries, also when the problem has no limits:
 
-- `limits`: the measures `fluidisation`, `min_pressure`, `pressure_drop`, `healthy` and `css`,
+- `limits`: the measures `fluidisation`, `min_pressure`, `pressure_drop`, `healthy`, `css`, `dew_point` and `water_ppmv`,
 - `run_health`: the codes of its run-health warnings,
 - `feasible`: the optimiser accepted the run, and each constraint and limit is satisfied.
 

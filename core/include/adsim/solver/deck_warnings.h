@@ -17,6 +17,7 @@ namespace adsim {
   class AdsorbentDirectory;
   class Bed;
   class Cycle;
+  class EquationLog;
   class Fluid;
   class InitialConditions;
 
@@ -162,6 +163,15 @@ namespace adsim {
   // Expressions must already be evaluated.
   std::vector<std::string> SupersaturationWarnings(const Cycle& cycle, const Bed& bed, const Fluid& fluid,
                                                    const InitialConditions& ic);
+
+  // One note when water condenses in the run (condensation.holdup or
+  // condensation.wall_film on for Water) and the gas goes below 0 degC at a
+  // logged point of a logged cycle: the condensation models keep the
+  // saturation curve of liquid water there, so they give supercooled water,
+  // not ice, and overstate the saturation pressure (by about 10 % at -10 degC and 48 % at -40
+  // degC). It names the lowest gas temperature and its step. Logged at the
+  // end of a run.
+  std::vector<std::string> SubZeroCondensationNotes(const Fluid& fluid, const EquationLog& log);
 
   // Viscous flow in the macropores (not modelled; docs/kinetic-models.md):
   // one warning per component of an adsorbent that a layer uses, whose

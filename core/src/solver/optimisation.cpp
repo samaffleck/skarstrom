@@ -44,6 +44,13 @@ namespace adsim {
         case KPIType::REACTION_YIELD: return k.reaction_yield;
         case KPIType::SPACE_TIME_YIELD: return k.space_time_yield;
         case KPIType::PEAK_TEMPERATURE: return k.peak_temperature;
+        case KPIType::PRODUCT_WATER_PPMV: return k.product_water_ppmv;
+        case KPIType::PRODUCT_DEW_POINT: return k.product_dew_point;
+        case KPIType::PRODUCT_DEW_POINT_ATM: return k.product_dew_point_atm;
+        case KPIType::DEW_POINT_MEAN: return k.dew_point_mean;
+        case KPIType::DEW_POINT_MEAN_ATM: return k.dew_point_mean_atm;
+        case KPIType::DEW_POINT_MAX: return k.dew_point_max;
+        case KPIType::DEW_POINT_MAX_ATM: return k.dew_point_max_atm;
         case KPIType::LCOC: return kNaN;
         default: return kNaN;  // the step KPI types: StepKPIValue
       }
@@ -390,6 +397,13 @@ namespace adsim {
         {KPIType::THERMAL_PER_KG_LIFE, "thermal_per_kg_life"},
         {KPIType::PRODUCT_KG_LIFE, "product_kg"},
         {KPIType::SORBENT_USED_KG_LIFE, "sorbent_used_kg"},
+        {KPIType::PRODUCT_WATER_PPMV, "product_water_ppmv"},
+        {KPIType::PRODUCT_DEW_POINT, "product_dew_point"},
+        {KPIType::PRODUCT_DEW_POINT_ATM, "product_dew_point_atm"},
+        {KPIType::DEW_POINT_MEAN, "dew_point_mean"},
+        {KPIType::DEW_POINT_MEAN_ATM, "dew_point_mean_atm"},
+        {KPIType::DEW_POINT_MAX, "dew_point_max"},
+        {KPIType::DEW_POINT_MAX_ATM, "dew_point_max_atm"},
     };
 
   }  // namespace
@@ -437,6 +451,8 @@ namespace adsim {
       case OptimisationLimit::FLUIDISATION: return fluidisation;
       case OptimisationLimit::MIN_PRESSURE: return min_pressure;
       case OptimisationLimit::PRESSURE_DROP: return pressure_drop_per_metre;
+      case OptimisationLimit::DEW_POINT: return dew_point;
+      case OptimisationLimit::WATER_PPMV: return water_ppmv;
       case OptimisationLimit::HEALTHY_CSS:
         if (std::isnan(healthy) || std::isnan(css)) return kNaN;
         return healthy > 0.0 && css > 0.0 ? 1.0 : 0.0;
@@ -452,6 +468,10 @@ namespace adsim {
       if (std::isfinite(s.min_pressure) && !(s.min_pressure >= m.min_pressure)) m.min_pressure = s.min_pressure;
       if (std::isfinite(s.max_pressure_drop_per_metre) && !(s.max_pressure_drop_per_metre <= m.pressure_drop_per_metre))
         m.pressure_drop_per_metre = s.max_pressure_drop_per_metre;
+      if (std::isfinite(s.max_product_dew_point) && !(s.max_product_dew_point <= m.dew_point))
+        m.dew_point = s.max_product_dew_point;
+      if (std::isfinite(s.max_product_water_ppmv) && !(s.max_product_water_ppmv <= m.water_ppmv))
+        m.water_ppmv = s.max_product_water_ppmv;
     }
     m.healthy = healthy ? 1.0 : 0.0;
     m.css = css_reached ? 1.0 : 0.0;
@@ -460,10 +480,12 @@ namespace adsim {
 
   double LimitViolation(const LimitTerm& term, double value) {
     switch (term.kind) {
-      case OptimisationLimit::FLUIDISATION: return std::max(0.0, value - term.target);
+      case OptimisationLimit::FLUIDISATION:
+      case OptimisationLimit::DEW_POINT: return std::max(0.0, value - term.target);
       case OptimisationLimit::MIN_PRESSURE:
         return std::max(0.0, term.target - value) / (term.target != 0.0 ? std::abs(term.target) : 1.0);
       case OptimisationLimit::PRESSURE_DROP:
+      case OptimisationLimit::WATER_PPMV:
         return std::max(0.0, value - term.target) / (term.target != 0.0 ? std::abs(term.target) : 1.0);
       case OptimisationLimit::HEALTHY_CSS: return std::max(0.0, 1.0 - value);
     }

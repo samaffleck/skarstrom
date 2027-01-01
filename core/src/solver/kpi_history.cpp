@@ -14,6 +14,7 @@
 #include "adsim/objects/user_data.h"
 #include "adsim/solver/bed_series.h"
 #include "adsim/solver/emissions.h"
+#include "adsim/solver/kpi_drying.h"
 #include "adsim/solver/kpi_quadrature.h"
 #include "adsim/solver/kpis.h"
 #include "adsim/solver/log.h"
@@ -40,6 +41,14 @@ namespace adsim {
         {"net_removal_efficiency", &KPIRecord::net_removal_efficiency, "-"},
         {"net_removal_rate", &KPIRecord::net_removal_rate, "kg/s"},
         {"ncrc", &KPIRecord::ncrc, "1/kg"},
+        // Drying KPIs (NaN without water in the product gas).
+        {"product_water_ppmv", &KPIRecord::product_water_ppmv, "ppmv"},
+        {"product_dew_point", &KPIRecord::product_dew_point, "K"},
+        {"product_dew_point_atm", &KPIRecord::product_dew_point_atm, "K"},
+        {"dew_point_mean", &KPIRecord::dew_point_mean, "K"},
+        {"dew_point_mean_atm", &KPIRecord::dew_point_mean_atm, "K"},
+        {"dew_point_max", &KPIRecord::dew_point_max, "K"},
+        {"dew_point_max_atm", &KPIRecord::dew_point_max_atm, "K"},
         // Reaction KPIs (NaN without a reaction KPI configuration).
         {"conversion", &KPIRecord::conversion, "mol/mol"},
         {"selectivity", &KPIRecord::selectivity, "mol/mol"},
@@ -539,6 +548,15 @@ namespace adsim {
         r.bv10 = bt.bv10;
         r.bv50 = bt.bv50;
         r.carbon_use_rate = bt.carbon_use_rate;
+
+        const DryingKPIs dry = ComputeDryingKPIs(p, config.dew_point_curve, config.dew_point_floor);
+        r.product_water_ppmv = dry.product_water_ppmv;
+        r.product_dew_point = dry.product_dew_point;
+        r.product_dew_point_atm = dry.product_dew_point_atm;
+        r.dew_point_mean = dry.dew_point_mean;
+        r.dew_point_mean_atm = dry.dew_point_mean_atm;
+        r.dew_point_max = dry.dew_point_max;
+        r.dew_point_max_atm = dry.dew_point_max_atm;
       }
       r.mass_balance_error =
           CycleMassBalanceError(eq_log, b_log, cycle, cfg.product_component, KPIIntegration::QUADRATURE);

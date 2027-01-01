@@ -372,6 +372,12 @@ namespace adsim {
     }
   };
 
+  // The saturation curve of the dew point results below the triple point of
+  // water (0.01 degC): the frost point (over ice, what most hygrometers
+  // report), or the dew point over supercooled liquid water. At and above the
+  // triple point both are the dew point over liquid water.
+  enum class DewPointCurve { FROST = 0, LIQUID = 1 };
+
   // KPI configuration container: one ComponentKPIConfig per fluid component the
   // user may track, and the reaction KPIs. Synchronised with the fluid
   // component list on demand.
@@ -383,6 +389,11 @@ namespace adsim {
     // older decks load the default.
     static constexpr double kDefaultBreakthroughFraction = 0.1;
     double breakthrough_fraction = kDefaultBreakthroughFraction;  // [-] in (0, 1)
+    // The drying KPIs (solver/kpi_drying.h): the curve of every dew point
+    // result, and the lowest dew point that the KPIs count, -100 degC.
+    DewPointCurve dew_point_curve = DewPointCurve::FROST;
+    static constexpr double kDefaultDewPointFloor = 173.15;
+    double dew_point_floor = kDefaultDewPointFloor;  // [K]
 
     // Ensure there is exactly one entry per component name (in the given order),
     // creating missing entries (tracked=false by default) and removing entries

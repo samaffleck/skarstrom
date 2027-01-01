@@ -99,6 +99,7 @@ def test_net_kpis_in_manifest_and_csv():
     assert rows["ncrc"]["better"] == "lower"
     from skarstrom import cli
     keys = [f for f, _ in cli.KPI_CSV_FIELDS]
+    keys = [key for key in keys if key not in cli.KPI_DRYING_KEYS]
     assert keys[-3:] == ["net_removal_efficiency", "net_removal_rate", "ncrc"]
     assert "ncrc_life" not in keys
     from skarstrom import sensitivity as sa

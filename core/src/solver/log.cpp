@@ -6,6 +6,7 @@
  */
 #include "../pch.h"
 #include "adsim/solver/log.h"
+#include "adsim/solver/kpi_drying.h"
 #include "adsim/boundary_conditions/step.h"
 
 #include <sstream>
@@ -1226,6 +1227,7 @@ namespace adsim {
     sys_data.adsorbent_mass = GetAdsorbentMass(bed, user_data.adsorbent_directory);
     sys_data.total_cycle_time = cycle.GetTotalSimulationTime();
     sys_data.molar_mass = fluid.molar_mass_;
+    dew_point_curve_ = user_data.kpi_config.dew_point_curve;
   }
 
   void BoundaryLog::EvictOldCyclesIfNeeded() {
@@ -1303,7 +1305,7 @@ namespace adsim {
     const BoundaryLogEntry* entry = FindEntry(cycle_idx, step_idx, stream_name);
     if (!entry) return BoundaryVariableData{};
     return MakeVariableData(*entry, stream_name,
-      GetBoundaryVariableVector(variable, entry->stream_data),
+      GetBoundaryVariableVector(variable, entry->stream_data, dew_point_curve_),
       std::string(kBoundaryVariableTypeList[static_cast<int>(variable)]), GetVariableUnits(variable));
   }
 
@@ -1321,7 +1323,13 @@ namespace adsim {
       std::string(kBoundaryComponentVariableTypeList[static_cast<int>(variable)]), GetComponentVariableUnits(variable));
   }
 
-  std::vector<double> GetBoundaryVariableVector(BoundaryVariableType variable, const StreamData& stream_data) {
+  std::vector<double> GetBoundaryVariableVector(BoundaryVariableType variable, const StreamData& stream_data,
+                                                DewPointCurve dew_point_curve) {
+    // One value per logged time: NaN without water in the gas.
+    auto filled = [&](std::vector<double> v) {
+      v.resize(stream_data.time_series_.size(), std::numeric_limits<double>::quiet_NaN());
+      return v;
+    };
     switch (variable) {
     case BoundaryVariableType::TEMPERATURE: return stream_data.temperature_boundary_;
     case BoundaryVariableType::MOLAR_FLOW_RATE: return stream_data.molar_flow_;
@@ -1330,6 +1338,11 @@ namespace adsim {
     case BoundaryVariableType::HEATER_DUTY:
       return stream_data.heater_duty_.empty() ? std::vector<double>(stream_data.time_series_.size(), 0.0)
                                               : stream_data.heater_duty_;
+    case BoundaryVariableType::WATER_PPMV: return filled(WaterPpmvSeries(stream_data));
+    case BoundaryVariableType::DEW_POINT:
+      return filled(DewPointSeries(stream_data, dew_point_curve, DewPointPressure::LINE));
+    case BoundaryVariableType::DEW_POINT_ATM:
+      return filled(DewPointSeries(stream_data, dew_point_curve, DewPointPressure::ATMOSPHERE));
     default: return std::vector<double>();
     }
   }
@@ -1363,6 +1376,9 @@ namespace adsim {
       case BoundaryVariableType::COMPRESSOR_POWER: return "[W]";
       case BoundaryVariableType::PRESSURE: return "[Pa]";
       case BoundaryVariableType::HEATER_DUTY: return "[W]";
+      case BoundaryVariableType::WATER_PPMV: return "[ppmv]";
+      case BoundaryVariableType::DEW_POINT: return "[K]";
+      case BoundaryVariableType::DEW_POINT_ATM: return "[K]";
       default: return "[-]";
     }
   }

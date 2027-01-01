@@ -801,6 +801,8 @@ namespace adsim {
       // fluidisation (see operating_limits.h).
       for (const auto& w : CheckOperatingLimits(user_data_, equation_log_).warnings)
         LogMessage(LogLevel::LOW, w.message);
+      for (const auto& w : SubZeroCondensationNotes(user_data_.fluid, equation_log_))
+        LogMessage(LogLevel::LOW, w);
       // Run health (run_health.h): the warnings of every cycle, once.
       for (const auto& w : run_health_.Report().warnings)
         LogMessage(LogLevel::LOW, w.message);
@@ -835,6 +837,8 @@ namespace adsim {
       LogMessage(LogLevel::LOW, ss.str());
       for (const auto& w : CheckOperatingLimits(user_data_, equation_log_).warnings)
         LogMessage(LogLevel::LOW, w.message);
+      for (const auto& w : SubZeroCondensationNotes(user_data_.fluid, equation_log_))
+        LogMessage(LogLevel::LOW, w);
       for (const auto& w : run_health_.Report().warnings)
         LogMessage(LogLevel::LOW, w.message);
     } else {
