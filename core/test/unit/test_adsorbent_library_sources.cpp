@@ -264,6 +264,56 @@ TEST(AdsorbentLibrarySources, TriamineGraftedAlumina_Grossmann2025) {
   ExpectSameScalars(a, b);
 }
 
+// ---------------------------------------------------------------------------
+// Santos, Sousa, Relvas, Mendes (2026) Ind. Eng. Chem. Res. 65, 17315.
+// https://doi.org/10.1021/acs.iecr.6c00750  (CC BY 4.0)
+// Water: Toth-Aranovich-Donohue, Table 6 + Eqs. 2-4. Hydrogen: Langmuir, Table 5
+// + Eqs. 1 and 3, b1 = b1_0 exp(Q1/(R T0) (T0/T - 1)) with T0 = 273.15 K. Bulk
+// density: SI Table S3; bed porosity (assumed by the authors): text of Eq. 20.
+// ---------------------------------------------------------------------------
+TEST(AdsorbentLibrarySources, ActivatedAlumina_Santos2026) {
+  Adsorbent a;
+  a.name_ = "Activated Alumina (Santos 2026)";
+  a.solid_density_ = 1315.7;  // 789.43 / (1 - 0.4)
+  // cp, conductivity, particle voidage: not stated in the source -> engine defaults.
+
+  auto water = std::make_unique<TothAdIsotherm>(WATER);
+  auto& w = water->params_[WATER];
+  w.q_m = 13.5;
+  w.T_0 = 273.15;
+  w.b2_0 = 3262.0 * 1e-5;  // bar^-1 -> 1/Pa
+  w.Q2 = 46.17e3;
+  w.f0 = 0.286;
+  w.alpha = 0.0073;
+  w.b3_0 = 7.1 * 1e-5;     // bar^-1 -> 1/Pa
+  w.Q3 = 41.37e3;
+  w.n = 23.6;
+  a.adsorption_source_.AddIsotherm({WATER}, std::move(water));
+
+  auto h2 = std::make_unique<LangmuirIsotherm>(H2);
+  h2->params_[H2].m1 = 0.057;
+  h2->params_[H2].b1 = 0.1178e-5 * std::exp(-17.26e3 / (constants::kIdealGasConstant * 273.15));
+  h2->params_[H2].q1 = 17.26e3;
+  a.adsorption_source_.AddIsotherm({H2}, std::move(h2));
+
+  a.adsorption_source_.heat_of_adsorption_[WATER] = 46.17e3;  // Table 6, Q2
+  a.adsorption_source_.heat_of_adsorption_[H2] = 17.26e3;     // Table 5, Q1
+
+  Adsorbent b;
+  SaveAndReload(a, "activated_alumina_santos2026", b);
+  ExpectSameScalars(a, b);
+
+  // The Conclusion gives 0.02 mol/kg of H2 at 8 bar, and SI Table S4 the water
+  // loadings of breakthrough runs at 28.5 C: 5.41 (50 % RH) and 9.50 mol/kg (80 %).
+  const auto q = [&](const std::string& c, double T, double p) {
+    return EvalIsotherm(b.adsorption_source_.GetIsotherm(c).get(), c, T, p, 1.0);
+  };
+  EXPECT_NEAR(q(H2, 293.15, 8e5), 0.0205, 1e-4);
+  const double p_sat = SaturationPressure(WATER, 301.65);
+  EXPECT_NEAR(q(WATER, 301.65, 0.5 * p_sat), 5.41, 0.21);  // the RMSE of the fit
+  EXPECT_NEAR(q(WATER, 301.65, 0.8 * p_sat), 9.50, 0.21);
+}
+
 // A library adsorbent with a Water isotherm, loaded into a deck without Water,
 // must not leave an empty isotherm object of the water kind behind (it broke
 // the deck -> script round trip). Initialise removes the stale component.

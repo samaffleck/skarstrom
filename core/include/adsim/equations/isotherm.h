@@ -71,6 +71,7 @@ namespace adsim {
     TOTH_CATSO,
     MULTI_SITE_LANGMUIR_P,
     EXTENDED_MULTI_SITE_LANGMUIR_P,
+    TOTH_AD,
   };
 
   static const char* isothermModelNames[] = {
@@ -103,14 +104,15 @@ namespace adsim {
     "Freundlich (Concentration)",
     "Toth CATSO (CO2 with water, Grossmann 2025)",
     "Multi-Site Langmuir (Nitta 1984)",
-    "Extended Multi-Site Langmuir (Nitta 1984)"
+    "Extended Multi-Site Langmuir (Nitta 1984)",
+    "Toth-Aranovich-Donohue (water, Santos 2026)"
   };
 
   // The names are indexed by IsothermType, so inserting a value mid-enum
   // without adding the matching name would silently mislabel every isotherm
   // after it in the GUI and the web contract.
   static_assert(std::size(isothermModelNames) ==
-                    static_cast<size_t>(IsothermType::EXTENDED_MULTI_SITE_LANGMUIR_P) + 1,
+                    static_cast<size_t>(IsothermType::TOTH_AD) + 1,
                 "isothermModelNames must have one entry per IsothermType");
 
   class InertIsothermParameters {
@@ -952,6 +954,75 @@ namespace adsim {
   MultiSiteLangmuirDerivatives EvalMultiSiteLangmuir(const std::vector<MultiSiteLangmuirIsothermParameters>& ips,
                                                      double T, const std::vector<double>& p);
 
+  // Toth isotherm with the multilayer factor of Aranovich and Donohue, for water
+  // on a desiccant with capillary condensation, as Santos, Sousa, Relvas and
+  // Mendes, Ind. Eng. Chem. Res. (2026), doi:10.1021/acs.iecr.6c00750, write it
+  // (Eqs. 2-4):
+  //   q = q_m b2 p / (1 + (b2 p)^f)^(1/f) * 1 / (1 - b3 p)^n,   p = P y,
+  //   b_k(T) = bk_0 exp(Q_k / (R T_0) (T_0 / T - 1)),  f(T) = f0 + alpha (1 - T_0 / T),
+  // so bk_0 is b_k at T_0. The defaults are that paper's water on activated
+  // alumina (Table 6, bar^-1 -> Pa^-1). The pole at b3 p = 1 is far above the
+  // saturation pressure for that set (18 to 23 times, 0 to 120 C); TothAdFactor
+  // removes it, because a solver iterate can pass it.
+  class TothAdIsothermParameters {
+  public:
+    ExpressionParam q_m{13.5};      // [mol/kg]
+    ExpressionParam T_0{273.15};    // [K]
+    ExpressionParam b2_0{3.262e-2}; // [1/Pa]
+    ExpressionParam Q2{46170.0};    // [J/mol]
+    ExpressionParam f0{0.286};      // [-]
+    ExpressionParam alpha{0.0073};  // [-]
+    ExpressionParam b3_0{7.1e-5};   // [1/Pa]
+    ExpressionParam Q3{41370.0};    // [J/mol]
+    ExpressionParam n{23.6};        // [-]
+
+    void EvaluateExpressions(const EvalContext& ctx) {
+      q_m.Evaluate(ctx); T_0.Evaluate(ctx); b2_0.Evaluate(ctx); Q2.Evaluate(ctx);
+      f0.Evaluate(ctx); alpha.Evaluate(ctx); b3_0.Evaluate(ctx); Q3.Evaluate(ctx);
+      n.Evaluate(ctx);
+    }
+
+  private:
+    friend class cereal::access;
+    // Version 1 archive (deck import; adsorbent and cycle files): frozen. A new
+    // deck field goes to the parameter registry and the version 2 layout, not here.
+    template <class Archive>
+    void serialize(Archive& ar, std::uint32_t const version) {
+      ar(cereal::make_nvp("IP_q_m", q_m), cereal::make_nvp("IP_T_0", T_0),
+         cereal::make_nvp("IP_b2_0", b2_0), cereal::make_nvp("IP_Q2", Q2),
+         cereal::make_nvp("IP_f0", f0), cereal::make_nvp("IP_alpha", alpha),
+         cereal::make_nvp("IP_b3_0", b3_0), cereal::make_nvp("IP_Q3", Q3),
+         cereal::make_nvp("IP_n", n));
+    }
+  };
+
+  // The constants of TothAdIsothermParameters at T: b2, b3 [1/Pa], f [-].
+  struct TothAdConstants { double b2, b3, f; };
+  TothAdConstants TothAdConstantsAt(double T, const TothAdIsothermParameters& ips);
+
+  // The multilayer factor g(u) = (1 - u)^-n at u = b3 p and its slope dg/du. It
+  // is exact for 0 <= u <= u_c (TothAdLimit); above, g is its tangent at u_c, so
+  // the loading stays finite, C1 and increasing through the pole at u = 1. For
+  // u < 0 (integrator excursions) g = 1, the Toth isotherm: p g(b3 p) is still C1.
+  struct TothAdFactorValue { double g, dg; };
+  TothAdFactorValue TothAdFactor(double u, double n);
+  // u_c: where g reaches kTothAdMaxFactor, and at most kTothAdMaxU. For n = 23.6
+  // u_c = 0.25, about five times the saturation pressure of water for the
+  // default set.
+  inline constexpr double kTothAdMaxFactor = 1e3;
+  inline constexpr double kTothAdMaxU = 0.95;
+  double TothAdLimit(double n);
+
+  // The loading [mol/kg] with its analytic derivatives: dq_dP at constant y and
+  // T, dq_dy at constant P and T, dq_dT at constant P and y. They include the
+  // smoothed mole fraction of the Toth power (IsothermFunction::Toth).
+  struct TothAdDerivatives { double q, dq_dP, dq_dy, dq_dT; };
+  TothAdDerivatives EvalTothAd(const TothAdIsothermParameters& ips, double T, double P, double yi);
+  // Isosteric heat R T^2 (d ln p / dT)_q [J/mol] at partial pressure p > 0 [Pa]:
+  //   [Q2 / (1 + w) + Q3 G - R T^2 f' (ln(1 + w) / f^2 - w ln(b2 p) / (f (1 + w)))]
+  //     / [1 / (1 + w) + G],   w = (b2 p)^f,  G = d ln g / d ln p,  f' = alpha T_0 / T^2.
+  double TothAdIsostericHeat(const TothAdIsothermParameters& ips, double T, double p);
+
   // Namespace for isotherm functions
   namespace IsothermFunction {
     void Henry(double& qi, double T, double P, double yi, const HenryIsothermParameters& ips);
@@ -998,6 +1069,8 @@ namespace adsim {
     void DualSiteLangmuir_Concentration(double& qi, double T, double P, double yi, double q_w, const DualSiteLangmuirIsothermParametersConcentration& ips);
     // Single-component multi-site Langmuir (MultiSiteLangmuirIsothermParameters).
     void MultiSiteLangmuir(double& qi, double T, double P, double yi, const MultiSiteLangmuirIsothermParameters& ips);
+    // Toth-Aranovich-Donohue isotherm, TothAdIsothermParameters.
+    void TothAd(double& qi, double T, double P, double yi, const TothAdIsothermParameters& ips);
     // Cubic-Langmuir (type V) water isotherm, CubicLangmuirIsothermParameters.
     void CubicLangmuir(double& qi, double T, double P, double yi, const CubicLangmuirIsothermParameters& ips);
   }
@@ -1387,6 +1460,13 @@ namespace adsim {
     void UpdateAll(IsothermUpdateParams& state, const std::vector<std::string>& components) override;
   };
 
+  // Toth-Aranovich-Donohue; see TothAdIsothermParameters.
+  class TothAdIsotherm : public ParamIsotherm<TothAdIsothermParameters, IsothermType::TOTH_AD> {
+  public:
+    using ParamIsotherm::ParamIsotherm;
+    void Update(IsothermUpdateParams& state) override;
+  };
+
   // Factory Functions
   inline std::unique_ptr<IIsotherm> CreateIsotherm(IsothermType type, std::string component) {
     switch (type) {
@@ -1420,6 +1500,7 @@ namespace adsim {
     case IsothermType::TOTH_CATSO: return std::make_unique<TothCatsoIsotherm>(component);
     case IsothermType::MULTI_SITE_LANGMUIR_P: return std::make_unique<MultiSiteLangmuirIsotherm>(component);
     case IsothermType::EXTENDED_MULTI_SITE_LANGMUIR_P: return std::make_unique<ExtendedMultiSiteLangmuirIsotherm>(component);
+    case IsothermType::TOTH_AD: return std::make_unique<TothAdIsotherm>(component);
     default: return nullptr;
     }
   }
@@ -1451,6 +1532,7 @@ CEREAL_CLASS_VERSION(adsim::FreundlichIsotherm_Concentration, 1);
 CEREAL_CLASS_VERSION(adsim::TothCatsoIsotherm, 1);
 CEREAL_CLASS_VERSION(adsim::MultiSiteLangmuirIsotherm, 1);
 CEREAL_CLASS_VERSION(adsim::ExtendedMultiSiteLangmuirIsotherm, 1);
+CEREAL_CLASS_VERSION(adsim::TothAdIsotherm, 1);
 CEREAL_CLASS_VERSION(adsim::ExtendedLangmuirIsotherm, 2);
 CEREAL_CLASS_VERSION(adsim::DualSiteLangmuirIsotherm, 2);
 CEREAL_CLASS_VERSION(adsim::ExtendedDualSiteLangmuirIsotherm, 2);

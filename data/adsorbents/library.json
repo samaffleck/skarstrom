@@ -11,6 +11,7 @@
     "zeolite-natma-y": {"name": "Zeolite NaTMA-Y", "family": "zeolite", "recommended": "zeolite_natma_y_azzan2023", "recommended_reason": "The only entry for this material.", "aliases": []},
     "activated-carbon": {"name": "Activated carbon", "family": "carbon", "recommended": "ap3_60_schell2012", "recommended_reason": "Measured by the authors on a named commercial carbon (CO2 at 298-413 K up to 21 MPa, H2 up to 14 MPa), with the data tabulated.", "aliases": []},
     "silica-gel": {"name": "Silica gel", "family": "silica", "recommended": "silica_gel_ganesan2026", "recommended_reason": "The only entry for this material.", "aliases": []},
+    "activated-alumina": {"name": "Activated alumina", "family": "alumina", "recommended": "activated_alumina_santos2026", "recommended_reason": "The only entry for this material.", "aliases": []},
     "carbon-molecular-sieve": {"name": "Carbon molecular sieve", "family": "carbon", "recommended": "cms_ct350_marcinek2021", "recommended_reason": "Measured by the authors on a named commercial sieve for N2 generation (O2 and N2, 20-60 C, 0-20 bar), with the data tabulated and the particle properties printed. The CMS-3KT variant is a fit at one temperature (308 K); use it for CH4. Both are equilibrium descriptions of kinetically selective sorbents.", "aliases": []},
     "mg-mof-74": {"name": "Mg-MOF-74", "family": "MOF", "recommended": "mg_mof_74", "recommended_reason": "The only entry for this material.", "aliases": []},
     "cpo-27-ni": {"name": "CPO-27-Ni (Ni-MOF-74)", "family": "MOF", "recommended": "cpo_27_ni_krishnamurthy2020", "recommended_reason": "The only entry for this material.", "aliases": []},
@@ -129,6 +130,10 @@
     "marcinek2021": {
       "citation": "Marcinek, A., Möller, A., Guderian, J., Bathen, D. (2021). Dynamic simulation of high-purity twin-bed N2-PSA plants. Adsorption 27, 1149-1173 (incl. Supplementary Information).",
       "doi": "10.1007/s10450-021-00320-0"
+    },
+    "santos2026": {
+      "citation": "Santos, T.M.R., Sousa, J.M., Relvas, F., Mendes, A. (2026). High-Performing Vacuum-Pressure Swing Adsorption Unit for Drying Hydrogen from Water Electrolysis. Industrial & Engineering Chemistry Research 65, 17315-17332 (incl. Supporting Information).",
+      "doi": "10.1021/acs.iecr.6c00750"
     }
   },
   "entries": [
@@ -1283,7 +1288,7 @@
         "Water uses the engine kind 'gab' (Eq. 12, Table 5: q_m = 3.51 mmol/g, c = 2.73, k_G = 0.867) in relative humidity with temperature-independent constants (dH_m = dH_C = dH_K = 0), as the authors do (water isotherms at 15, 25 and 35 C collapse in relative humidity). The paper does not state its saturation-pressure correlation (Not stated in source (checked: Sections 2.3.3 and 3.2.2, Eq. 12, Table 5, SI; the paper states only that the vapor pressure sets the temperature dependence)); the engine uses CoolProp. The GAB gives 3.463 mol/kg = 0.986 q_m at x = 0.43, the monolayer point of p. 7170.",
         "CO2 uses the engine kind 'toth_catso' (Eqs. 14-18): dry site = Table 4, wet site and water terms = Table 6 (CATSO column). The kind keeps the paper's two reference temperatures and its b0 (the affinity at T0), so the values are stored as printed (kPa^-1 -> 1/Pa): dry T_0 = 308 K (printed as 308, not 308.15), q_s0 = 1.17 mol/kg, chi = 0.49, b0 = 2960 kPa^-1 = 2.96 1/Pa, dH = 77800 J/mol, t0 = 0.25, alpha = 0.19; wet T_0 = 298.15 K (Section 2.3.4), q_s0 = 0.60 mol/kg, chi = 0.2, b0 = 40 kPa^-1 = 0.04 1/Pa, dH = 0, t0 = 1.0, alpha = 6.2; b_H2O = 0.064, K = 2.28, x_m = 0.43, S = 20 (chosen by the authors). The water terms use the relative humidity of the gas, as the paper does; b_H2O is stored per unit relative humidity (the paper gives no unit: Not stated in source (checked: Table 6, Eq. 15)). Table 6 gives no CI for t0,wet and dH_wet.", "WADST (Eq. 13), for reference (Tables 4 and 6, WADST column): dry site = Table 4; wet q_s,0 1.62 mol/kg, chi 2.3, b0 31 kPa^-1, t0 1.0, alpha 4.9, dH 0 (T0 = 298.15 K); A = 2.8 mol/kg. The authors find it overestimates the CO2 uptake above about 50 % RH and cannot show the decrease at 10 % RH (Section 3.4); the engine kind toth_wadst takes it with its single T_0 after an exact re-referencing of the wet site.", "SI Table S1 prints measured CO2 uptakes at 400 ppm: at 298 K dry 0.48, 10 % RH 0.47, 20 % 0.6, 40 % 0.74, 50 % 0.74, 70 % 0.76, 90 % 0.76 mmol/g; at 308 K dry 0.47, 20 % 0.61, 40 % 0.67, 50 % 0.66. The dry Toth reproduces 0.48 at 298 K (0.4855 mol/kg at 40.5 Pa) but gives 0.406 against 0.47 at 308 K (the b0 CI is about +/-80 %); the stored CATSO isotherm gives 0.4713 mol/kg at 10 % RH (the measured dip to 0.47) and 0.7290 at 50 % RH (0.74) at 298.15 K and 40.5 Pa.",
         "The water heat is the average isosteric heat of the isotherms (Clausius-Clapeyron, ca. 45 kJ/mol; ca. 59 kJ/mol at zero coverage), not a calorimetric value; the paper gives no uncertainty or data table for it.",
-        "The material is an amine-functionalised alumina; no plain activated-alumina source with an engine-supported model was found."
+        "The material is an amine-functionalised alumina. For a plain activated alumina (a desiccant), use activated_alumina_santos2026."
       ]
     },
     {
@@ -1744,6 +1749,44 @@
         "The heats in the paper (Fig. 2, Table 2) are Clausius-Clapeyron slopes at constant coverage w/w_s(T) (SI eqs 21-26). Because w_s falls with temperature, they are lower than the isosteric heat, which is the slope at constant loading and is what the engine's default heat-of-adsorption convention expects. The SI points give 17.7-18.1 kJ/mol for O2 and 17.3-18.6 kJ/mol for N2 at constant loadings of 0.2-1.0 mol/kg. To repeat the paper's own model, set the heats from Table 2. The Sips parameter Q (12.22 and 11.87 kJ/mol) is the constant-coverage value at half coverage, not an isosteric heat.",
         "The paper compares IAST over these fits with measured 20/80 O2/N2 loadings at 1-10 bar (Section 2, Fig. 3): the largest relative error is 11.2 % at 20 C, 1.84 % at 40 C and 5.07 % at 60 C.",
         "Air separation on this sieve is kinetic (O2 enters the micropores faster than N2); no mass-transfer constant is bundled. The paper prints micropore rate parameters that the authors fitted to their PSA runs (Section 2.2, for the quadratic driving force of eqs 4-5: sorption frequency factor 1.208e-6 m2/s and activation energy 1.62 kJ/mol for O2, 8.186e-5 m2/s and 25.10 kJ/mol for N2). With this equilibrium description alone there is almost no O2/N2 selectivity."
+      ]
+    },
+    {
+      "key": "activated_alumina_santos2026",
+      "file": "activated_alumina_santos2026.json",
+      "label": "Activated alumina",
+      "material": "Activated alumina beads (Induceramic)",
+      "material_id": "activated-alumina",
+      "status": "sourced",
+      "applications": ["hydrogen drying", "gas drying"],
+      "components": ["Water", "Hydrogen"],
+      "sources": [
+        {"id": "santos2026", "refs": "Table 6 and Eqs. 2-4 (water), Table 5 and Eqs. 1 and 3 (hydrogen), Eq. 20 (bed porosity) and Table 10 (bead size); SI Table S3 (bulk density), SI Table S4 (breakthrough loadings, used as a check)"}
+      ],
+      "isotherms": [
+        {"component": "Water", "ref": "Table 6, Toth-Aranovich-Donohue (Eqs. 2-4, T0 = 273.15 K)", "data_quality": "measured_fit", "T_range_K": [293.15, 313.15], "P_range_Pa": null, "range_note": "Volumetric isotherms at 20, 30 and 40 C (Fig. 5a), fit RMSE 0.21 mol/kg (Table 6). The lowest measured points are at about 1 % relative humidity, approximately 40 Pa (Fig. 7, read by eye), so the loading below that is an extrapolation: 5 ppm of water at 7.8 bar is 4 Pa. Do not use the Henry constant of this fit without a check.", "P_range_not_stated": "Not stated in source (checked: main text, Table 6 and the captions of Figs. 5 and 7; the range is only in the figures)"},
+        {"component": "Hydrogen", "ref": "Table 5, Langmuir (Eqs. 1 and 3, T0 = 273.15 K)", "data_quality": "measured_fit", "T_range_K": [293.15, 313.15], "P_range_Pa": null, "range_note": "Volumetric isotherms at 20, 30 and 40 C (Fig. 5b), fit RMSE 0.0003 mol/kg (Table 5). The authors say that q_m is only an empirical fitting parameter, because the pressure range is limited.", "P_range_not_stated": "Not stated in source (checked: main text, Table 5 and the caption of Fig. 5; the range is only in the figure)"}
+      ],
+      "heat_of_adsorption": {
+        "Water": {"value": 46170.0, "provenance": "source", "ref": "Table 6, Q2 = 46.17 kJ/mol: the isosteric heat of the fit at low loading. It falls to 42.7 kJ/mol at 7 mol/kg (see notes)"},
+        "Hydrogen": {"value": 17260.0, "provenance": "source", "ref": "Table 5, Q1 = 17.26 kJ/mol"}
+      },
+      "properties": {
+        "particle_density": {"value": 1315.7, "provenance": "derived", "ref": "Bulk density / (1 - bed porosity) = 789.43 / (1 - 0.4) = 1315.7 kg/m3 (SI Table S3; the bed porosity 0.4 is assumed by the authors, text of Eq. 20). The source prints no particle density. Use a bed void fraction of 0.4 to get the printed bulk density"},
+        "heat_capacity": {"value": 500.0, "provenance": "default", "ref": "Not stated in source (checked: Santos 2026 main text, Tables 5-6 and 10, and Supporting Information Tables S1-S4); engine default"},
+        "particle_voidage": {"value": 0.35, "provenance": "default", "ref": "Not stated in source (checked: Santos 2026 main text, Tables 5-6 and 10, and Supporting Information Tables S1-S4); engine default"},
+        "particle_diameter": {"value": 0.00084, "provenance": "source", "ref": "Main text, scale-up section and Table 10: bead size 0.84 mm in the laboratory bed"},
+        "thermal_conductivity": {"value": 0.5, "provenance": "default", "ref": "Not stated in source (checked: Santos 2026 main text, Tables 5-6 and 10, and Supporting Information Tables S1-S4); engine default"}
+      },
+      "example_decks": [],
+      "example_deck_note": "No bundled example deck uses this entry.",
+      "notes": [
+        "Water uses the engine kind toth_ad with the printed values (bar^-1 converted to 1/Pa, kJ to J): q_m 13.5 mol/kg, b2_0 3262 bar^-1, Q2 46.17 kJ/mol, f0 0.286, alpha 0.0073, b3_0 7.1 bar^-1, Q3 41.37 kJ/mol, n 23.6, T_0 273.15 K.",
+        "Hydrogen uses the single-site Langmuir kind: m1 = q_m, q1 = Q1, b1 = b1_0 exp(-Q1/(R T0)), because the paper gives b1_0 at T0 = 273.15 K and the engine kind has its pre-exponential at infinite temperature.",
+        "The water fit gives 5.56 mol/kg at 28.5 C and 50 % relative humidity and 9.3 mol/kg at 80 %; the breakthrough runs of SI Table S4 give 5.41 and 9.50 mol/kg.",
+        "The isosteric heat of the water fit is 46 kJ/mol at low loading and 42.7 kJ/mol at 7 mol/kg, close to the heat of vaporisation. To use the loading-dependent value, set the heat-of-adsorption mode isotherm.",
+        "The entry uses the mixing rule none: water and hydrogen adsorb independently. The paper gives pure isotherms only. The two kinds also work with the mixing rule iast.",
+        "The isotherm points are only in figures and are not digitised here. The paper gives no mass-transfer coefficient, so the entry has none."
       ]
     }
   ]

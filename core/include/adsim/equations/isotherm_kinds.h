@@ -59,12 +59,13 @@ inline constexpr auto kAllIsothermTypes = std::to_array<IsothermType>({
     IsothermType::TOTH_WADST, IsothermType::TOTH_HUMID,
     IsothermType::CUBIC_LANGMUIR, IsothermType::FREUNDLICH_C,
     IsothermType::TOTH_CATSO,
-    IsothermType::MULTI_SITE_LANGMUIR_P, IsothermType::EXTENDED_MULTI_SITE_LANGMUIR_P});
+    IsothermType::MULTI_SITE_LANGMUIR_P, IsothermType::EXTENDED_MULTI_SITE_LANGMUIR_P,
+    IsothermType::TOTH_AD});
 
 // A kind missing from this list is rejected by KindFromString. Keep the list a permutation of the
 // enum: one entry per IsothermType, each exactly once.
 static_assert(kAllIsothermTypes.size() ==
-                  static_cast<std::size_t>(IsothermType::EXTENDED_MULTI_SITE_LANGMUIR_P) + 1,
+                  static_cast<std::size_t>(IsothermType::TOTH_AD) + 1,
               "kAllIsothermTypes must list every IsothermType");
 static_assert(
     [] {

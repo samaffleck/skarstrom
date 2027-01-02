@@ -424,6 +424,38 @@ bool DefaultSpecs(IsothermType type, const std::vector<Point>& pts,
       exponent("w0", 0.05, 2.0, 1.0);
       tdep("alpha", -5.0, 5.0);
       break;
+    case T::TOTH_AD: {
+      // b2_0 and b3_0 are already the values at T_0, the mean data temperature.
+      // The factor (1 - b3 p)^-n needs data near saturation: without them
+      // b3_0, Q3 and n are not identifiable. The search starts at a vapour that
+      // condenses (both heats near a heat of vaporisation, the factor about 3 at
+      // the largest pressure) on a heterogeneous surface (f < 1), and the bounds
+      // keep it out of the corner where a homogeneous Toth term with a huge
+      // capacity stands in for the multilayer factor.
+      capacity("q_m", 0.01);
+      reference_t("T_0");
+      affinity("b2_0", nullptr, false);
+      out.back().note = "affinity at T_0";
+      energy("Q2");
+      if (multi_t) out.back().value = 4.5e4;
+      exponent("f0", 0.05, 1.0, 0.4);
+      tdep("alpha", -1.0, 1.0);
+      ParamSpec b3;
+      b3.name = "b3_0";
+      b3.scale = Scale::Log;
+      b3.lower = 1e-3 / s.p_max;
+      b3.upper = 0.95 / s.p_max;
+      b3.value = 0.05 / s.p_max;
+      b3.note = "value at T_0; needs data near saturation";
+      out.push_back(b3);
+      energy("Q3");
+      if (multi_t) out.back().value = 4.5e4;
+      // Well below the pole the data fix mainly n b3: in log space that valley
+      // is straight, and the local search follows it.
+      exponent("n", 0.5, 100.0, 20.0);
+      out.back().scale = Scale::Log;
+      break;
+    }
     case T::GAB: {
       // q = q_m C K x / ((1 - K x)(1 - K x + C K x)), x = p / p_sat: the
       // monolayer q_m is typically a third to a half of the loading near

@@ -44,7 +44,7 @@ namespace adsim {
   // isotherm holds no parameters for.
   struct PureIsothermRef {
     IsothermType kind = IsothermType::INERT;
-    double p[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    double p[9] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
     std::string component;  // the GAB kinds look up its saturation pressure
   };
   // Throws std::invalid_argument for an isotherm IAST cannot mix (a
@@ -91,7 +91,8 @@ namespace adsim {
   // for Henry, Langmuir and dual-site Langmuir (both bases), Freundlich, Sips,
   // dual-site Sips, Sips 2, Arrhenius Sips, anti-Langmuir, GAB, multi-site
   // Langmuir and Cubic-Langmuir (for a positive Henry slope); an incomplete-beta series for Toth and
-  // Toth 2; Gauss-Legendre quadrature in ln p for Redlich-Peterson. 0 for inert.
+  // Toth 2; Gauss-Legendre quadrature in ln p for Redlich-Peterson; the Toth
+  // form plus a Gauss-Legendre correction for Toth-Aranovich-Donohue. 0 for inert.
   double ReducedSpreadingPressure(const PureIsotherm& iso, double P);
 
   // The pressure P° [Pa] at which the pure isotherm reaches reduced spreading
@@ -120,6 +121,7 @@ namespace adsim {
   struct IastPsiAnchor {
     double s = std::numeric_limits<double>::quiet_NaN();
     double psi = 0.0;
+    double psi_full = 0.0;  // psi at the last full integration
   };
 
   // Scratch space reused across cells (no allocation inside the solve).

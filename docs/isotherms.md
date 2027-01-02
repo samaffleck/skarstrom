@@ -60,6 +60,7 @@ The kind tag is the name in decks, in `ads.set_isotherm(kind, ...)`, in `sim.edi
 | `toth` | Toth | [Toth](#toth) | - | yes | yes | yes |
 | `toth_2` | Toth 2 | [Toth 2](#toth-2-temperature-dependent) | - | yes | yes | yes |
 | `extended_langmuir_freundlich` | Extended Langmuir-Freundlich | [Extended Langmuir–Freundlich](#extended-langmuirfreundlich-temperature-dependent) | yes | pure limit | - | - |
+| `toth_ad` | Toth-Aranovich-Donohue (water, Santos 2026) | [Toth–Aranovich–Donohue](#totharanovichdonohue-water-on-a-desiccant) | - | yes | - | yes |
 | `gab` | GAB | [GAB and BET](#gab-and-bet-water-and-other-vapours) | - | yes | - | yes |
 | `gab_young` | GAB (Young 2021 energies) | [GAB and BET](#gab-and-bet-water-and-other-vapours) | - | yes | - | yes |
 | `toth_wadst` | Toth WADST (CO2 with water, Young 2021) | [CO2 with adsorbed water](#co2-with-adsorbed-water-toth-wadst-and-humid-toth) | - | no | - | yes |
@@ -77,12 +78,12 @@ The kind tag is the name in decks, in `ads.set_isotherm(kind, ...)`, in `sim.edi
 
 > **Which temperature.** In a simulation, the engine evaluates each isotherm at the **solid temperature** $T_s$ of the cell. This also applies to the concentration $C_i = P y_i/(R T)$ of the concentration forms. Under local thermal equilibrium, $T_s$ is the single bed temperature. Under [local thermal non-equilibrium](energy-balance.md#local-thermal-non-equilibrium-ltne), $T_s$ is the temperature of the solid, not of the gas.
 
-> **Mole fractions near zero.** Some kinds calculate their partial pressure from a smoothed mole fraction, $P_i = P\,\tilde y_i$. These kinds are Freundlich, Freundlich in concentration, Sips, Sips 2, Dual Site Sips, Redlich–Peterson, Toth, Toth 2, `toth_wadst`, `toth_humid` and `toth_catso`. $\tilde y_i$ is a smooth $\max(y_i, 0)$: $\tilde y_i = \tau \ln(1 + e^{y_i/\tau})$ with $\tau = 10^{-6}$ (`softplus`, `kSoftplusTau` in `isotherm.cpp`).
+> **Mole fractions near zero.** Some kinds calculate their partial pressure from a smoothed mole fraction, $P_i = P\,\tilde y_i$. These kinds are Freundlich, Freundlich in concentration, Sips, Sips 2, Dual Site Sips, Redlich–Peterson, Toth, Toth 2, `toth_ad`, `toth_wadst`, `toth_humid` and `toth_catso`. $\tilde y_i$ is a smooth $\max(y_i, 0)$: $\tilde y_i = \tau \ln(1 + e^{y_i/\tau})$ with $\tau = 10^{-6}$ (`softplus`, `kSoftplusTau` in `isotherm.cpp`).
 >
 > - $\tilde y_i = y_i$ exactly for $y_i > 4\times10^{-5}$, and $\tilde y_i = 0$ for $y_i < -4\times10^{-5}$.
 > - Between these limits, the difference from $y_i$ is important only at trace levels. At $y_i = 0$, $\tilde y_i = \tau \ln 2 \approx 6.9\times10^{-7}$. Thus a kind that uses $\tilde y_i$ in its numerator has a loading that is not zero at $y_i = 0$. At $y_i = 10^{-6}$, $\tilde y_i$ is 31 % above $y_i$. At $y_i = 10^{-5}$, the relative difference is $5\times10^{-6}$.
 > - Freundlich, Freundlich in concentration, Sips, Sips 2, Dual Site Sips and Redlich–Peterson use $\tilde y_i$ in the numerator too.
-> - Toth, Toth 2, `toth_wadst`, `toth_humid` and `toth_catso` use $\tilde y_i$ only inside the power, $(b P \tilde y_i)^v$. They use $y_i$ in the linear factor $b P y_i$ of the numerator. Thus their loading is exactly 0 at $y_i = 0$, and it follows the Henry line through 0. Before 0.19, Toth, Toth 2, `toth_wadst` and `toth_catso` also used $\tilde y_i$ in the numerator. The loading at $y_i = 0$ was then not zero. A component that was absent from the cycle took up and released loading as the pressure and temperature changed, and its gas mole fraction moved away from zero by up to approximately $10^{-5}$.
+> - Toth, Toth 2, `toth_ad`, `toth_wadst`, `toth_humid` and `toth_catso` use $\tilde y_i$ only inside the power, $(b P \tilde y_i)^v$. They use $y_i$ in the linear factor $b P y_i$ of the numerator. Thus their loading is exactly 0 at $y_i = 0$, and it follows the Henry line through 0. Before 0.19, Toth, Toth 2, `toth_wadst` and `toth_catso` also used $\tilde y_i$ in the numerator. The loading at $y_i = 0$ was then not zero. A component that was absent from the cycle took up and released loading as the pressure and temperature changed, and its gas mole fraction moved away from zero by up to approximately $10^{-5}$.
 > - Henry, all Langmuir kinds, Anti-Langmuir, the GAB kinds and Cubic-Langmuir use $y_i$ itself.
 > - The competitive Sips kinds and Extended Langmuir–Freundlich use a different continuation: see [Competitive Sips kinds near zero mole fraction](#competitive-sips-kinds-near-zero-mole-fraction).
 > - Under the [IAST mixing rule](#mixture-loadings-the-mixing-rule-and-iast), the engine evaluates the pure isotherms at the partial pressure without this smoothing.
@@ -456,6 +457,61 @@ $$
 | $\Delta H_0$ | `dH0` | Isosteric heat parameter | J mol⁻¹ |
 | $w_0$ | `w0` | Exponent at $T_0$ | - |
 | $\alpha$ | `alpha` | Exponent temperature coefficient | - |
+
+---
+
+## Toth–Aranovich–Donohue (water on a desiccant)
+
+!!! note "New in 0.31"
+
+Kind `toth_ad`. A Toth isotherm multiplied by the multilayer factor of Aranovich and Donohue. It describes water on a mesoporous desiccant, for example activated alumina: a steep start, a plateau and then the strong rise of capillary condensation. The engine has the form of Santos, Sousa, Relvas and Mendes, *Ind. Eng. Chem. Res.* 65 (2026) 17315, [doi:10.1021/acs.iecr.6c00750](https://doi.org/10.1021/acs.iecr.6c00750) (Eqs. 2–4):
+
+$$
+q_i^* = \frac{q_m\thinspace b_2 \thinspace P_i}{\left[1 + \left(b_2 \thinspace P_i\right)^{f}\right]^{1/f}} \cdot \frac{1}{\left(1 - b_3 \thinspace P_i\right)^{n}}
+$$
+
+$$
+b_k = b_{k,0} \exp\negthinspace \left[\frac{Q_k}{R T_0}\left(\frac{T_0}{T} - 1\right)\right] \thinspace (k = 2, 3), \qquad
+f = f_0 + \alpha\left(1 - \frac{T_0}{T}\right)
+$$
+
+| Symbol | Name | Description | Unit | Default |
+|--------|------|-------------|------|---------|
+| $q_m$ | `q_m` | Capacity of the Toth term | mol kg⁻¹ | 13.5 |
+| $T_0$ | `T_0` | Reference temperature | K | 273.15 |
+| $b_{2,0}$ | `b2_0` | Affinity of the Toth term at $T_0$ | Pa⁻¹ | 0.03262 |
+| $Q_2$ | `Q2` | Heat of the Toth term | J mol⁻¹ | 46170 |
+| $f_0$ | `f0` | Toth exponent at $T_0$ | - | 0.286 |
+| $\alpha$ | `alpha` | Temperature coefficient of the exponent | - | 0.0073 |
+| $b_{3,0}$ | `b3_0` | Affinity of the multilayer term at $T_0$ | Pa⁻¹ | 7.1×10⁻⁵ |
+| $Q_3$ | `Q3` | Heat of the multilayer term | J mol⁻¹ | 41370 |
+| $n$ | `n` | Exponent of the multilayer term | - | 23.6 |
+
+The defaults are water on activated alumina (Table 6 of the paper, fitted to measurements at 20, 30 and 40 °C). The library entry [activated alumina](adsorbent-library.md#activated-alumina-santos2026) has these values and the hydrogen isotherm of the same paper.
+
+**Limits of the alumina parameters.**
+
+- **Trace water.** The lowest measured points are at approximately 1 % relative humidity (approximately 40 Pa). Below that, the loading is an extrapolation. For example, 5 ppm of water at 7.8 bar is 4 Pa. Compare the isotherm with measured data before you use it to predict a very low dew point.
+- **Henry constant.** With $f_0 = 0.286$, the slope at zero pressure is $q_m b_2$, which is very large. The isotherm leaves its Henry line far below the measured range. Do not use the Henry constant without a check.
+
+**The pole.** The formula has a pole at $b_3 P_i = 1$. For the alumina parameters, the pole is at 18 to 23 times the saturation pressure of water (0 to 120 °C). A real state does not reach it, but an iterate of the solver can. Thus the engine uses the exact factor only for $b_3 P_i \le u_c$. Here $u_c$ is the value at which the factor is 1000, and it is 0.95 or less (`TothAdLimit`). For $n = 23.6$, $u_c$ = 0.25. Above $u_c$, the factor follows its tangent. For $P_i < 0$, the factor is 1. The loading is finite, smooth (continuous slope) and increasing everywhere. The isotherm does not model condensation above saturation.
+
+**Isosteric heat.** With $w = (b_2 P_i)^f$ and $G = n b_3 P_i/(1 - b_3 P_i)$:
+
+$$
+q_{st} = \frac{\dfrac{Q_2}{1 + w} + Q_3 G - R T^2 f' \left[\dfrac{\ln(1 + w)}{f^2} - \dfrac{w \ln(b_2 P_i)}{f (1 + w)}\right]}{\dfrac{1}{1 + w} + G}, \qquad f' = \frac{\alpha T_0}{T^2}
+$$
+
+The heat-of-adsorption mode `isotherm` uses this value. For the alumina parameters at 28.5 °C, it is 46 kJ mol⁻¹ at low loading and 42.7 kJ mol⁻¹ at 7 mol kg⁻¹. In C++, `EvalTothAd` and `TothAdIsostericHeat` (`isotherm.h`) give the analytic derivatives and this heat.
+
+**Mixtures.** The kind is not competitive. Under the default mixing rule, water adsorbs independently of the other components. Under the [IAST mixing rule](#mixture-loadings-the-mixing-rule-and-iast), it is a pure isotherm like the others, for example with a Langmuir isotherm for hydrogen.
+
+```python
+import skarstrom as sk
+
+q = sk.evaluate_isotherm("toth_ad", {}, pressure=[100.0, 1000.0, 2000.0], temperature=301.65)
+print(q)   # 0.840, 3.26 and 5.70 mol/kg
+```
 
 ---
 
@@ -912,6 +968,7 @@ $$
 - **Closed forms of $\psi$.** The spreading-pressure integral has a closed form for Henry, the Langmuir and dual-site Langmuir kinds (the two bases), Freundlich, Sips, dual-site Sips, Sips 2, Arrhenius Sips, Extended Langmuir–Freundlich, Anti-Langmuir, the GAB kinds, Cubic-Langmuir and Multi-Site Langmuir ($\psi = q_{max}[(1 - a)(1 - v) - a \ln v]$).
 - **Toth.** Toth and Toth 2 have no elementary integral. With $w = (b p)^v$ and $u = w/(1+w)$, the integral is an incomplete beta function, $\psi = (q_s/v) \int_0^u x^{1/v - 1}/(1 - x)\,dx$. The engine sums it as a series: in $u$ for $w \le 1$, and in $1/(1+w)$ with the digamma function above. The sum is accurate to a few units in the last place.
 - **Redlich–Peterson.** The engine uses a 48-point Gauss–Legendre rule in $\ln p$ over $[\ln P - \ln 10^{10},\ \ln P]$. Below that window, the engine uses a linear isotherm, which adds $q(10^{-10} P)$. In one solve, each Redlich–Peterson component keeps the last point that it evaluated. $\psi$ at a pressure near that point is the value at that point plus a short Gauss–Legendre integral. The integral has 4 to 16 nodes for each chunk. The chunk length comes from the distance $\pi/v$ of the singularities of the integrand in $\ln p$. The result agrees with the full rule to round-off.
+- **Toth–Aranovich–Donohue.** The engine writes $\psi = \psi_{Toth} + \int_0^P q_{Toth}\thinspace(g - 1)/p\,dp$, where $g = (1 - b_3 p)^{-n}$. The first term has the form above. The second term uses a 48-point Gauss–Legendre rule in $\ln v$ with $v = -\ln(1 - b_3 p)$, which removes the pole. Near the last evaluated point, the engine adds a short integral, as for Redlich–Peterson.
 - **The inverse.** The inverse $\psi_i \mapsto P_i^\circ$ is analytic for Henry, the single-site Langmuir kinds, Freundlich, the Sips family (Sips, Sips 2, Arrhenius Sips, Extended Langmuir–Freundlich) and Anti-Langmuir. For the other kinds, the engine uses a Newton iteration.
 - **Failure.** If the iteration on $\psi$ does not converge, the loadings of the cell are NaN.
 - **Kinds without an IAST form.** A kind without an IAST form is an error. The engine never uses it as inert. The deck checks refuse the CO₂-with-water kinds (`toth_wadst`, `toth_humid`, `toth_catso`) and a dual-site Langmuir with its [water factors](#water-on-calf-20-cubic-langmuir-and-dual-site-langmuir-water-factors) set.

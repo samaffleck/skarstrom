@@ -106,6 +106,7 @@ std::vector<Case> AllCases() {
       {IsothermType::ARRHENIUS_SIPS, {{"n_inf_a", 1.0}, {"n_inf_b", 3e3}, {"k_A", 1e-8}, {"k_B", 2e4}, {"c_ref", 0.9}, {"c_amp", 0.1}, {"c_beta", 0.05}, {"c_Tref", 298.15}}},
       {IsothermType::ANTI_LANGMUIR, {{"a", 1e-6}, {"b", 5e-7}}},
       {IsothermType::MULTI_SITE_LANGMUIR_P, {{"q_max", 4.71}, {"K0", 5.15e-9}, {"dH", 23387.0}, {"a", 1.84}}},
+      {IsothermType::TOTH_AD, {{"q_m", 13.5}, {"T_0", 273.15}, {"b2_0", 3.262e-2}, {"Q2", 46170.0}, {"f0", 0.286}, {"alpha", 0.0073}, {"b3_0", 7.1e-5}, {"Q3", 41370.0}, {"n", 23.6}}},
       {IsothermType::EXTENDED_MULTI_SITE_LANGMUIR_P, {{"q_max", 4.71}, {"K0", 5.15e-9}, {"dH", 23387.0}, {"a", 1.84}}},
   };
 }

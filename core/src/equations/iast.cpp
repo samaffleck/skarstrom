@@ -55,6 +55,7 @@ namespace adsim {
     //                                          B_j = b_j / (RT)^j, D = d / (RT), floored at 0
     //   MULTI_SITE_LANGMUIR_P (extended or     q = qm theta, theta = K P (1 - theta)^a   c0 = qm, c1 = K, c2 = a
     //     not)
+    //   TOTH_AD                                q = Toth(qm, b2, f) g(b3 P)            c0 = qm, c1 = b2, c2 = f, c3 = b3, c4 = n
     //   INERT                                  q = 0
 
     // The pure-component form of each kind is its descriptor's IAST family
@@ -233,6 +234,44 @@ namespace adsim {
       return qs / v * (std::log1p(w) - kEulerGamma - Digamma(a) - T);
     }
 
+    // ---- Toth-Aranovich-Donohue -------------------------------------------------
+    //
+    // q = T(p) g(b3 p), T the Toth loading and g the multilayer factor
+    // (TothAdFactor). Up to p_c = u_c / b3, where g is the exact power,
+    //     psi(P) = psi_Toth(P) + ∫_0^P T(p) (g - 1) / p dp,
+    // the first term closed as above. With v = -ln(1 - b3 p), g = e^{n v} has no
+    // pole, and in ln v the second integrand is
+    //     T(p) (e^{n v} - 1) v / (e^v - 1),
+    // smooth and falling at least as fast as v below its peak. A Gauss rule on
+    // ten decades therefore converges fast; below them the integrand is a power
+    // of v of at least one, and its value bounds the tail (below 1e-10 of psi).
+    // Above p_c, g is linear and the rest is an increment in ln p.
+    double TothAdLoading(const double* c, double P) {
+      const double bp = c[1] * P;
+      return c[0] * bp / std::pow(1.0 + std::pow(bp, c[2]), 1.0 / c[2]) * TothAdFactor(c[3] * P, c[4]).g;
+    }
+    double TothAdPsi(const double* c, double P) {  // P <= p_c
+      const double n = c[4], V = -std::log1p(-c[3] * P);
+      double correction = 0.0;
+      if (n > 0.0 && V > 0.0) {
+        auto integrand = [&](double v) {
+          const double p = -std::expm1(-v) / c[3], bp = c[1] * p;
+          return c[0] * bp / std::pow(1.0 + std::pow(bp, c[2]), 1.0 / c[2]) * std::expm1(n * v) * v / std::expm1(v);
+        };
+        // For f > 1 the singularities of the Toth term, at a distance pi / f
+        // from the real axis, need shorter panels.
+        const auto& g = Gauss();
+        const int panels = static_cast<int>(std::ceil(std::min(std::max(c[2], 1.0), 10.0)));
+        const double half = 0.5 * kLogWindow / panels;
+        for (int k = 0; k < panels; ++k) {
+          const double mid = std::log(V) - (2 * k + 1) * half;
+          for (int i = 0; i < kGaussN; ++i) correction += half * g.w[i] * integrand(std::exp(mid + half * g.x[i]));
+        }
+        correction += integrand(V * std::exp(-kLogWindow));
+      }
+      return TothSpreadingPressure(c, P) + correction;
+    }
+
     // ---- anchored increments of the quadrature (SolveIast) -----------------------
     //
     // One IAST solve inverts psi_i many times (a Newton iteration in ln P per
@@ -250,8 +289,9 @@ namespace adsim {
     // is exact to roundoff, so the anchored psi equals the full quadrature to
     // roundoff, and the solve's result is unchanged to its own tolerance.
 
-    // The chunk length h for a kind whose psi is a quadrature (Redlich-Peterson),
-    // 0 otherwise (no anchoring: the closed forms are as cheap as an increment).
+    // The chunk length h for a kind whose psi is a quadrature (Redlich-Peterson,
+    // Toth-Aranovich-Donohue), 0 otherwise (no anchoring: the closed forms are as
+    // cheap as an increment).
     double AnchorChunk(const PureIsotherm& iso) {
       if (iso.kind == IsothermType::INERT) return 0.0;
       switch (FamilyOf(iso.kind)) {
@@ -259,8 +299,20 @@ namespace adsim {
           const double v = iso.c[2];
           return (v > 0.0 && std::isfinite(v)) ? 2.0 / std::max(1.0, v) : 0.0;
         }
+        case Family::TothAd: {
+          // The Toth term as above, and the pole of g at ln p = -ln b3, at a
+          // real distance of at least -ln u_c from the exact branch.
+          const double f = iso.c[2];
+          return (f > 0.0 && std::isfinite(f)) ? std::min(2.0 / std::max(1.0, f), -0.5 * std::log(TothAdLimit(iso.c[4])))
+                                               : 0.0;
+        }
         default: return 0.0;
       }
+    }
+    // The pressure [Pa] of a kink in q'(p), which no increment may cross
+    // (infinite: none).
+    double KinkPressure(const PureIsotherm& iso) {
+      return iso.kind == IsothermType::TOTH_AD && iso.c[3] > 0.0 ? TothAdLimit(iso.c[4]) / iso.c[3] : kInf;
     }
 
     template <int N>
@@ -293,17 +345,24 @@ namespace adsim {
     // the full quadrature, which becomes the new anchor.
     double AnchoredPsi(const PureIsotherm& iso, double P, double s, IastPsiAnchor* anchor) {
       const double h = anchor ? AnchorChunk(iso) : 0.0;
-      if (h > 0.0 && std::isfinite(anchor->s) && std::abs(s - anchor->s) <= 2.0 * h) {
+      if (h > 0.0 && std::isfinite(anchor->s) && std::abs(s - anchor->s) <= 2.0 * h &&
+          (P > KinkPressure(iso)) == (std::exp(anchor->s) > KinkPressure(iso))) {
         // Move the anchor along: the next point (a Newton iterate, or the
         // next outer iteration's P°) is usually closer to this one.
-        anchor->psi += QuadratureIncrement(iso, anchor->s, s, h);
-        anchor->s = s;
-        return anchor->psi;
+        const double psi = anchor->psi + QuadratureIncrement(iso, anchor->s, s, h);
+        // The multilayer factor makes psi fall by orders of magnitude over a
+        // few steps. The roundoff of the anchor would then dominate, so a full
+        // integration replaces it.
+        if (iso.kind != IsothermType::TOTH_AD || psi >= 0.5 * anchor->psi_full) {
+          anchor->psi = psi;
+          anchor->s = s;
+          return psi;
+        }
       }
       const double psi = RawPsi(iso, P);
       if (h > 0.0 && std::isfinite(psi) && std::isfinite(s)) {
         anchor->s = s;
-        anchor->psi = psi;
+        anchor->psi = anchor->psi_full = psi;
       }
       return psi;
     }
@@ -315,6 +374,7 @@ namespace adsim {
         case Family::DualSiteLangmuir: return iso.c[0] * iso.c[1] + iso.c[2] * iso.c[3];
         case Family::RedlichPeterson: return iso.c[0];
         case Family::Toth:
+        case Family::TothAd:
         case Family::MultiSiteLangmuir: return iso.c[0] * iso.c[1];
         case Family::Gab: return iso.c[0] * iso.c[1] * iso.c[2] * iso.c[3];
         case Family::CubicLangmuir:
@@ -397,7 +457,7 @@ namespace adsim {
                                   " mixing rule none");
     ref.kind = kind;
     ref.component = component;
-    for (size_t i = 0; i < fields.size() && i < 8; ++i) ref.p[i] = fields[i].second->Get();
+    for (size_t i = 0; i < fields.size() && i < std::size(ref.p); ++i) ref.p[i] = fields[i].second->Get();
     const std::string error = IastFreundlichExponentError(kind, ref.p, component);
     if (!error.empty()) throw std::invalid_argument(error);
     return ref;
@@ -498,6 +558,15 @@ namespace adsim {
         c[0] = p[0] * std::exp(p[1] * (1.0 - T / T_0));
         c[1] = p[3] * std::exp(p[4] / (R * T_0) * (T_0 / T - 1.0));
         c[2] = p[5] + p[6] * (1.0 - T_0 / T);
+        break;
+      }
+      case K::TOTH_AD: {  // q_m, T_0, b2_0, Q2, f0, alpha, b3_0, Q3, n (TothAdConstantsAt)
+        const double T_0 = p[1], x = (T_0 / T - 1.0) / (R * T_0);
+        c[0] = p[0];
+        c[1] = p[2] * std::exp(p[3] * x);
+        c[2] = p[4] + p[5] * (1.0 - T_0 / T);
+        c[3] = p[6] * std::exp(p[7] * x);
+        c[4] = p[8];
         break;
       }
       case K::GAB:  // q_m0, dH_m, C0, dH_C, K0, dH_K
@@ -817,6 +886,7 @@ namespace adsim {
       }
       case Family::Gab: return GabLoading(c[0], c[1], c[2], c[3] * P);
       case Family::MultiSiteLangmuir: return c[0] * MultiSiteCoverage(c, P);
+      case Family::TothAd: return TothAdLoading(c, P);
       case Family::CubicLangmuir: {
         if (!(P > 0.0)) return CubicHenry(c) * P;
         const double q = CubicRaw(c, P);
@@ -849,6 +919,12 @@ namespace adsim {
       case Family::Toth: return TothSpreadingPressure(c, P);
       case Family::Gab: return GabSpreadingPressure(c[0], c[1], c[2], c[3] * P);
       case Family::MultiSiteLangmuir: return MultiSitePsi(c, P);
+      case Family::TothAd: {
+        const double p_c = KinkPressure(iso);
+        if (P <= p_c) return TothAdPsi(c, P);
+        if (!std::isfinite(P)) return kInf;
+        return TothAdPsi(c, p_c) + QuadratureIncrement(iso, std::log(p_c), std::log(P), 2.0 / std::max(1.0, c[2]));
+      }
       case Family::CubicLangmuir:
         // Closed form while the loading is non-negative from 0 to P (a
         // positive Henry slope; a parameter set with a negative raw loading
@@ -890,6 +966,7 @@ namespace adsim {
       case Family::Gab:
       case Family::CubicLangmuir:
       case Family::MultiSiteLangmuir:
+      case Family::TothAd:
         return InvertByNewton(iso, psi, guess);
     }
     return kNaN;
@@ -931,6 +1008,7 @@ namespace adsim {
       case Family::AntiLangmuir: return c[0];
       case Family::RedlichPeterson: return c[0];
       case Family::Toth:
+      case Family::TothAd:
       case Family::MultiSiteLangmuir: return c[0] * c[1];
       case Family::Gab: return c[0] * c[1] * c[2] * c[3];
       case Family::CubicLangmuir: return std::max(CubicHenry(c), 0.0);
@@ -1062,6 +1140,14 @@ namespace adsim {
     for (int i = 0; i < n; ++i) {
       if (!(yv[i] > kIastMinMoleFraction)) continue;
       const double Pl = yv[i] * P, Ph = Y * P;
+      if (isos[i].kind == IsothermType::TOTH_AD) {
+        // 1 <= g(p) <= g(P) for p <= P gives closed bounds of psi, in place of
+        // two quadratures.
+        const double* c = isos[i].c;
+        lo = std::max(lo, isos[i].scale * TothSpreadingPressure(c, Pl));
+        hi = std::max(hi, isos[i].scale * TothSpreadingPressure(c, Ph) * TothAdFactor(c[3] * Ph, c[4]).g);
+        continue;
+      }
       lo = std::max(lo, isos[i].scale * AnchoredPsi(isos[i], Pl, std::log(Pl), &anchor[i]));
       hi = std::max(hi, isos[i].scale * AnchoredPsi(isos[i], Ph, std::log(Ph), &anchor[i]));
     }
@@ -1081,6 +1167,13 @@ namespace adsim {
       for (int i = 0; i < n; ++i) {
         if (!(yv[i] > kIastMinMoleFraction)) continue;
         const double Pi = AnchoredInverse(isos[i], psi / isos[i].scale, p0[i], anchor[i]);
+        if (Pi == kInf) {
+          // The closed inverse of a small capacity overflows at a high psi
+          // (hydrogen next to condensing water): the component is displaced, x = 0.
+          p0[i] = std::numeric_limits<double>::max();
+          q0[i] = 1.0;
+          continue;
+        }
         const double qi = PureLoading(isos[i], Pi);
         if (!(Pi > 0.0) || !(qi > 0.0) || !std::isfinite(Pi)) { S = kNaN; return; }
         p0[i] = Pi;
