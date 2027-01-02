@@ -77,6 +77,7 @@ ISOTHERM_KINDS = [
     "extended_langmuir_freundlich", "gab", "gab_young", "toth_wadst", "toth_humid",
     "cubic_langmuir", "freundlich_c", "toth_catso",
     "multi_site_langmuir_p", "extended_multi_site_langmuir_p",
+    "toth_ad",
 ]
 # Display labels (mirror isothermModelNames in isotherm.h).
 ISOTHERM_LABELS = {
@@ -110,6 +111,7 @@ ISOTHERM_LABELS = {
     "toth_catso": "Toth CATSO (CO2 with water, Grossmann 2025)",
     "multi_site_langmuir_p": "Multi-Site Langmuir (Nitta 1984)",
     "extended_multi_site_langmuir_p": "Extended Multi-Site Langmuir (Nitta 1984)",
+    "toth_ad": "Toth-Aranovich-Donohue (water, Santos 2026)",
 }
 
 FAMILIES = ["zeolite", "carbon", "MOF", "silica", "alumina", "amine", "other", "support"]

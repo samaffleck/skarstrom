@@ -1,0 +1,191 @@
+{
+    "value0": {
+        "cereal_class_version": 6,
+        "Name": "Activated Alumina (Santos 2026)",
+        "Density": {
+            "cereal_class_version": 2,
+            "Value": 1315.7,
+            "Expression": "1315.7",
+            "DisplayUnitIndex": 0
+        },
+        "Specific_Heat_Capacity": {
+            "Value": 500.0,
+            "Expression": "5e+02",
+            "DisplayUnitIndex": 0
+        },
+        "Thermal_Conductivity": {
+            "Value": 0.5,
+            "Expression": "0.5",
+            "DisplayUnitIndex": 0
+        },
+        "Adsorption_Source": {
+            "cereal_class_version": 2,
+            "Mass_Transfer_Models": [],
+            "Heat_Of_Adsorption": [
+                {
+                    "key": "Hydrogen",
+                    "value": {
+                        "Value": 17260.0,
+                        "Expression": "1.726e+04",
+                        "DisplayUnitIndex": 0
+                    }
+                },
+                {
+                    "key": "Water",
+                    "value": {
+                        "Value": 46170.0,
+                        "Expression": "4.617e+04",
+                        "DisplayUnitIndex": 0
+                    }
+                }
+            ],
+            "Isotherms": [
+                {
+                    "key": 0,
+                    "value": {
+                        "polymorphic_id": 2147483649,
+                        "polymorphic_name": "adsim::LangmuirIsotherm",
+                        "ptr_wrapper": {
+                            "valid": 1,
+                            "data": {
+                                "cereal_class_version": 2,
+                                "value0": {},
+                                "Isotherm_Params": [
+                                    {
+                                        "key": "Hydrogen",
+                                        "value": {
+                                            "cereal_class_version": 0,
+                                            "IP_m1": {
+                                                "Value": 0.057,
+                                                "Expression": "0.057",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_b1": {
+                                                "Value": 5.896162952039432e-10,
+                                                "Expression": "5.896162952039432e-10",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_q1": {
+                                                "Value": 17260.0,
+                                                "Expression": "1.726e+04",
+                                                "DisplayUnitIndex": 0
+                                            }
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                },
+                {
+                    "key": 30,
+                    "value": {
+                        "polymorphic_id": 2147483650,
+                        "polymorphic_name": "adsim::TothAdIsotherm",
+                        "ptr_wrapper": {
+                            "valid": 1,
+                            "data": {
+                                "cereal_class_version": 1,
+                                "value0": {},
+                                "Isotherm_Params": [
+                                    {
+                                        "key": "Water",
+                                        "value": {
+                                            "cereal_class_version": 0,
+                                            "IP_q_m": {
+                                                "Value": 13.5,
+                                                "Expression": "13.5",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_T_0": {
+                                                "Value": 273.15,
+                                                "Expression": "273.15",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_b2_0": {
+                                                "Value": 0.03262,
+                                                "Expression": "0.03262",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_Q2": {
+                                                "Value": 46170.0,
+                                                "Expression": "4.617e+04",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_f0": {
+                                                "Value": 0.286,
+                                                "Expression": "0.286",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_alpha": {
+                                                "Value": 0.0073,
+                                                "Expression": "0.0073",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_b3_0": {
+                                                "Value": 0.000071,
+                                                "Expression": "7.1e-05",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_Q3": {
+                                                "Value": 41370.0,
+                                                "Expression": "4.137e+04",
+                                                "DisplayUnitIndex": 0
+                                            },
+                                            "IP_n": {
+                                                "Value": 23.6,
+                                                "Expression": "23.6",
+                                                "DisplayUnitIndex": 0
+                                            }
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            ],
+            "Isotherm_Map": [
+                {
+                    "key": "Hydrogen",
+                    "value": 0
+                },
+                {
+                    "key": "Water",
+                    "value": 30
+                }
+            ],
+            "Mixing_Rule": 0,
+            "Heat_Of_Adsorption_Mode": []
+        },
+        "Particle_Void_Fraction": {
+            "Value": 0.35,
+            "Expression": "0.35",
+            "DisplayUnitIndex": 0
+        },
+        "Reaction_Source": {
+            "cereal_class_version": 2,
+            "Reactions": [],
+            "Next_Reaction_ID": 0,
+            "Reference_Capacities": []
+        },
+        "Pore_Structure": {
+            "cereal_class_version": 2,
+            "Pore_Radius": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            },
+            "Tortuosity": {
+                "Value": 3.0,
+                "Expression": "3",
+                "DisplayUnitIndex": 0
+            },
+            "Permeability": {
+                "Value": 0.0,
+                "Expression": "0",
+                "DisplayUnitIndex": 0
+            }
+        }
+    }
+}

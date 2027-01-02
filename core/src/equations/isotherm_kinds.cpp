@@ -253,6 +253,13 @@ IsothermFields(IIsotherm* iso, const std::string& component) {
         add("dH", it->second.dH); add("a", it->second.a); } }
       break;
     }
+    case T::TOTH_AD: {
+      auto* c = dynamic_cast<TothAdIsotherm*>(iso);
+      if (c) { auto it = c->params_.find(component); if (it != c->params_.end()) { auto& p = it->second;
+        add("q_m", p.q_m); add("T_0", p.T_0); add("b2_0", p.b2_0); add("Q2", p.Q2); add("f0", p.f0);
+        add("alpha", p.alpha); add("b3_0", p.b3_0); add("Q3", p.Q3); add("n", p.n); } }
+      break;
+    }
     // No `default`: -Wswitch flags a new IsothermType missing its param layout.
   }
   return out;
@@ -291,6 +298,7 @@ bool IsSupportedIsothermKind(IsothermType t) {
     case T::TOTH_CATSO:
     case T::MULTI_SITE_LANGMUIR_P:
     case T::EXTENDED_MULTI_SITE_LANGMUIR_P:
+    case T::TOTH_AD:
       return true;
   }
   return false;  // out-of-range value; every enumerator is listed above (-Wswitch)
@@ -377,6 +385,7 @@ void EnsureIsothermComponent(IIsotherm* iso, const std::string& c) {
     case T::TOTH_CATSO: if (auto* p = dynamic_cast<TothCatsoIsotherm*>(iso)) (void)p->params_[c]; break;
     case T::MULTI_SITE_LANGMUIR_P: if (auto* p = dynamic_cast<MultiSiteLangmuirIsotherm*>(iso)) (void)p->params_[c]; break;
     case T::EXTENDED_MULTI_SITE_LANGMUIR_P: if (auto* p = dynamic_cast<ExtendedMultiSiteLangmuirIsotherm*>(iso)) (void)p->params_[c]; break;
+    case T::TOTH_AD: if (auto* p = dynamic_cast<TothAdIsotherm*>(iso)) (void)p->params_[c]; break;
   }
 }
 
@@ -417,6 +426,7 @@ double EvalIsotherm(IIsotherm* iso, const std::string& c, double T, double P, do
     case K::TOTH_CATSO: if (auto* x = dynamic_cast<TothCatsoIsotherm*>(iso)) IF::TothCatso(q, T, P, yi, x_water, x->params_[c]); break;
     case K::MULTI_SITE_LANGMUIR_P: if (auto* x = dynamic_cast<MultiSiteLangmuirIsotherm*>(iso)) IF::MultiSiteLangmuir(q, T, P, yi, x->params_[c]); break;
     case K::EXTENDED_MULTI_SITE_LANGMUIR_P: if (auto* x = dynamic_cast<ExtendedMultiSiteLangmuirIsotherm*>(iso)) IF::MultiSiteLangmuir(q, T, P, yi, x->params_[c]); break;
+    case K::TOTH_AD: if (auto* x = dynamic_cast<TothAdIsotherm*>(iso)) IF::TothAd(q, T, P, yi, x->params_[c]); break;
   }
   return q;
 }
@@ -436,6 +446,11 @@ double IsostericHeat(IIsotherm* iso, const std::string& c, double T, double P, d
   };
   if (auto* x = dynamic_cast<const MultiSiteLangmuirIsotherm*>(iso)) return multi_site(x);
   if (auto* x = dynamic_cast<const ExtendedMultiSiteLangmuirIsotherm*>(iso)) return multi_site(x);
+  // Toth-Aranovich-Donohue: the closed form.
+  if (auto* x = dynamic_cast<const TothAdIsotherm*>(iso)) {
+    const auto it = x->params_.find(c);
+    return it != x->params_.end() ? TothAdIsostericHeat(it->second, T, p) : std::numeric_limits<double>::quiet_NaN();
+  }
   const double hT = 1e-4 * T, hl = 1e-4;
   const double qw = q_water;
   // The water partial pressure is held: the humidity at T +- hT follows p_sat.

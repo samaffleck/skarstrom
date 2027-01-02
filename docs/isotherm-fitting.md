@@ -58,7 +58,7 @@ The fitter counts two temperatures as different when they differ by more than 0.
 
 ## Models
 
-`skarstrom.isotherm_kinds()` lists the 22 kinds that have a default fit set-up:
+`skarstrom.isotherm_kinds()` lists the 23 kinds that have a default fit set-up:
 
 - Henry (`henry`).
 - Single-site and dual-site Langmuir, partial-pressure and concentration forms (`single_site_langmuir_p`, `dual_site_langmuir_p`, `single_site_langmuir_c`, `dual_site_langmuir_c`).
@@ -70,6 +70,7 @@ The fitter counts two temperatures as different when they differ by more than 0.
 - The type V water isotherm `cubic_langmuir`.
 - Freundlich in concentration, `freundlich_c`.
 - Multi-site Langmuir, `multi_site_langmuir_p` (*New in 0.31.*). The fitter searches $a$ from 1 to 20.
+- Toth–Aranovich–Donohue, `toth_ad` (*New in 0.31.*). The data must go near saturation. Without such data, the fitter cannot find `b3_0`, `Q3` and `n`. The fitter searches $f_0$ from 0.05 to 1 and $n$ from 0.5 to 100. `q_m`, `b2_0` and `f0` are strongly correlated: with a few per cent of noise in the data, very different sets fit equally well. Examine the standard errors, and hold `q_m` with `fixed` if its value is not plausible.
 
 The other kinds (`inert`, `anti_langmuir`, `redlich_peterson`, `arrhenius_sips`, `extended_langmuir_freundlich`, `extended_single_site_langmuir_c`, `extended_dual_site_langmuir_c`, `extended_multi_site_langmuir_p`) have no default set-up. `skarstrom.fit_isotherm` refuses them with a `ValueError`. In C++, `isofit::Fit` can fit them if you give a full `ParamSpec` list with bounds. An extended kind fits its pure-component limit (one component).
 
@@ -119,7 +120,7 @@ A name in `fixed`, `initial` or `bounds` that the kind does not have causes a `V
 - **Bounds.** The bounds go over several decades around what the data can resolve. These are search ranges, not material properties. The fitter searches positive scale parameters (capacities and affinities) on a log scale. It searches exponents and energies on a linear scale.
 - **Arrhenius pairs.** Some terms have the form $b\thinspace e^{Q/RT}$: Henry $k$ / $Q$, Langmuir $b_k$ / $q_k$, Multi-Site Langmuir $K_0$ / $\Delta H$, Sips 2 $B_1$ / $B_2$, GAB $q_{m0}$ / $\Delta H_m$, $C_0$ / $\Delta H_C$ and $K_0$ / $\Delta H_K$, and the `toth_wadst` $b_0$ / $\Delta H$ of each site. For these terms, the fitter searches the pre-exponential as its value at the reference temperature, $b\thinspace e^{Q/(R T_{ref})}$. Its bounds apply to that value. `cubic_langmuir` pairs $b_{0,j}$ with $\Delta U_1$ and $d_0$ with $\Delta U_2$ in the same way, with the sign of the paper, $e^{-\Delta U/(R T_{ref})}$. $T_{ref}$ is the mean data temperature, rounded to 0.01 K (the result gives it as `t_ref`). The pairing separates the affinity from the heat, and the search is much better conditioned.
 - **Single temperature.** With data at one temperature, the fitter cannot find the temperature-dependence parameters. Thus it holds them fixed. It holds the energies ($Q$, $q_k$, $B_2$, $\Delta H_0$, $\Delta H$, $\Delta H_C$, $\Delta H_K$) and the coefficients ($A_2$, $C_2$, $x$, $\chi$, $\alpha$) at 0. The affinity at the data temperature is then equal to the fitted pre-exponential. It holds $G$ of `gab_young` at its default. If you know the heat from a different source, give it in `fixed`.
-- **Reference temperatures.** The fitter holds the reference temperatures at the mean data temperature: `T_ref` (Sips 2), `T_0` (Toth 2, `toth_humid`, `toth_wadst`) and `T_0_dry`, `T_0_wet` (`toth_catso`).
+- **Reference temperatures.** The fitter holds the reference temperatures at the mean data temperature: `T_ref` (Sips 2), `T_0` (Toth 2, `toth_ad`, `toth_humid`, `toth_wadst`) and `T_0_dry`, `T_0_wet` (`toth_catso`).
 
 ## The fit
 

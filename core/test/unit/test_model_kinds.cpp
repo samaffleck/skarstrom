@@ -234,7 +234,7 @@ TEST(ModelKinds, IsothermDescriptorsMatchTheIsothermClasses) {
                               T::EXTENDED_DUAL_SITE_LANGMUIR_P, T::FREUNDLICH, T::SIPS, T::DUAL_SITE_SIPS, T::TOTH,
                               T::SIPS_2, T::EXTENDED_SIPS_2, T::TOTH_2, T::GAB, T::GAB_YOUNG, T::TOTH_WADST,
                               T::TOTH_HUMID, T::CUBIC_LANGMUIR, T::FREUNDLICH_C, T::TOTH_CATSO,
-                              T::MULTI_SITE_LANGMUIR_P};
+                              T::MULTI_SITE_LANGMUIR_P, T::TOTH_AD};
   EXPECT_EQ(isofit::FittableKinds(), fit);
 }
 

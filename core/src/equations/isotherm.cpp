@@ -1393,6 +1393,68 @@ namespace adsim {
     }
   }
 
+  // ---- Toth-Aranovich-Donohue (Santos et al. 2026, Eqs. 2-4) ----------------------
+
+  TothAdConstants TothAdConstantsAt(double T, const TothAdIsothermParameters& ips) {
+    const double T_0 = ips.T_0, x = (T_0 / T - 1.0) / (constants::kIdealGasConstant * T_0);
+    return { ips.b2_0 * std::exp(ips.Q2 * x), ips.b3_0 * std::exp(ips.Q3 * x), ips.f0 + ips.alpha * (1.0 - T_0 / T) };
+  }
+
+  double TothAdLimit(double n) {
+    return std::min(kTothAdMaxU, 1.0 - std::pow(kTothAdMaxFactor, -1.0 / n));
+  }
+
+  TothAdFactorValue TothAdFactor(double u, double n) {
+    if (u <= 0.0) return { 1.0, 0.0 };
+    if (u <= kTothAdMaxU) {
+      const double g = std::exp(-n * std::log1p(-u));
+      if (g <= kTothAdMaxFactor) return { g, n * g / (1.0 - u) };
+    }
+    const double u_c = TothAdLimit(n);  // NaN passes through
+    const double g_c = std::exp(-n * std::log1p(-u_c)), slope = n * g_c / (1.0 - u_c);
+    return { g_c + slope * (u - u_c), slope };
+  }
+
+  void IsothermFunction::TothAd(double& qi, double T, double P, double yi, const TothAdIsothermParameters& ips) {
+    // y~ = softplus(y) only inside the power; the linear factor uses y itself,
+    // so q = 0 at y = 0 (see Toth above).
+    const TothAdConstants k = TothAdConstantsAt(T, ips);
+    const double w = safe_pow(k.b2 * P * softplus(yi, kSoftplusTau), k.f);
+    const double p = P * yi;
+    qi = ips.q_m * (k.b2 * p) / safe_pow(1.0 + w, 1.0 / k.f) * TothAdFactor(k.b3 * p, ips.n).g;
+  }
+
+  TothAdDerivatives EvalTothAd(const TothAdIsothermParameters& ips, double T, double P, double yi) {
+    const TothAdConstants k = TothAdConstantsAt(T, ips);
+    const double RT2 = constants::kIdealGasConstant * T * T, T_0 = ips.T_0;
+    const double y_pos = softplus(yi, kSoftplusTau);
+    const double lx = std::log(std::max(k.b2 * P * y_pos, 1e-300));
+    const double w = std::exp(k.f * lx), theta = w / (1.0 + w);
+    const double p = P * yi, u = k.b3 * p;
+    const auto [g, dg] = TothAdFactor(u, ips.n);
+    const double G = u * dg / g;                                             // d ln g / d ln p
+    const double slope = ips.q_m * k.b2 * std::exp(-std::log1p(w) / k.f) * g;  // q / p
+    // d ln y~ / dy: the logistic function over y~ (0 where y~ underflows).
+    const double dly = y_pos > 0.0 ? 1.0 / ((1.0 + std::exp(-yi / kSoftplusTau)) * y_pos) : 0.0;
+    const double df = ips.alpha * T_0 / (T * T);
+    const double dlnq_dT = -(ips.Q2 * (1.0 - theta) + ips.Q3 * G) / RT2 +
+                           df * (std::log1p(w) / k.f - theta * lx) / k.f;
+    return { slope * p, slope * yi * (1.0 - theta + G), slope * P * (1.0 - yi * theta * dly + G), slope * p * dlnq_dT };
+  }
+
+  double TothAdIsostericHeat(const TothAdIsothermParameters& ips, double T, double p) {
+    const TothAdDerivatives d = EvalTothAd(ips, T, p, 1.0);
+    return -constants::kIdealGasConstant * T * T * d.dq_dT / (p * d.dq_dP);
+  }
+
+  void TothAdIsotherm::Update(IsothermUpdateParams& state) {
+    auto& qi_sat = state.qi_sat_map.at(state.component).var;
+    const auto& yi = state.yi_map.at(state.component).var;
+    const auto& params = params_[state.component];
+    for (int n = state.start_index; n <= state.end_index; ++n)
+      IsothermFunction::TothAd(qi_sat[n], state.T[n], state.P[n], yi[n], params);
+  }
+
   // ---- Cubic-Langmuir (type V) water isotherm -----------------------------------
 
   CubicLangmuirConstants CubicLangmuirConstantsAt(double T, const CubicLangmuirIsothermParameters& ips) {
@@ -1467,6 +1529,7 @@ namespace adsim {
 CEREAL_REGISTER_TYPE(adsim::HenryIsotherm)
 CEREAL_REGISTER_TYPE(adsim::MultiSiteLangmuirIsotherm)
 CEREAL_REGISTER_TYPE(adsim::ExtendedMultiSiteLangmuirIsotherm)
+CEREAL_REGISTER_TYPE(adsim::TothAdIsotherm)
 CEREAL_REGISTER_TYPE(adsim::InertIsotherm)
 CEREAL_REGISTER_TYPE(adsim::LangmuirIsotherm)
 CEREAL_REGISTER_TYPE(adsim::AntiLangmuirIsotherm)
@@ -1517,6 +1580,7 @@ CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::CubicLangmuirIsoth
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::TothCatsoIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::MultiSiteLangmuirIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::ExtendedMultiSiteLangmuirIsotherm)
+CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::TothAdIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::ExtendedLangmuirIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::DualSiteLangmuirIsotherm)
 CEREAL_REGISTER_POLYMORPHIC_RELATION(adsim::IIsotherm, adsim::ExtendedDualSiteLangmuirIsotherm)
