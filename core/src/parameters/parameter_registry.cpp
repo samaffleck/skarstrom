@@ -1283,7 +1283,13 @@ namespace adsim {
         Emplace(lp + ".mass_fraction[" + std::to_string(ads_id) + "]", la + ".mass_fraction[" + an + "]", "layer", ln,
                 an + " mass fraction", "-", fraction, 0.0, 1.0);
       }
+      // The inert core of core-shell pellets (packed spheres). A structured
+      // layer lists the ratio, which must be 0 there, so that it can be reset.
+      E("core_radius_ratio", "core radius ratio of the pellet (0 = no core)", "-", layer.core_radius_ratio_, 0.0, 0.95);
       if (!layer.IsStructured()) {
+        // 0 = not set (an error with a core).
+        E("core_density", "density of the pellet core", "kg/m3", layer.core_density_, 500.0, 10000.0);
+        E("core_heat_capacity", "heat capacity of the pellet core", "J/(kg-K)", layer.core_heat_capacity_, 100.0, 2000.0);
         // A packed bed.
         E("bed_void_fraction", "bed void fraction", "-", layer.eb_, 0.2, 0.8);
         E("particle_diameter", "particle diameter", "m", layer.particle_diameter_, 1e-5, 0.01);

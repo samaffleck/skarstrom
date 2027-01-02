@@ -3350,6 +3350,18 @@
           "type": "integer",
           "description": "number of cells"
         },
+        "core_radius_ratio": {
+          "$ref": "#/definitions/Value",
+          "description": "core radius ratio of the pellet (0 = no core)"
+        },
+        "core_density": {
+          "$ref": "#/definitions/Value",
+          "description": "density of the pellet core [kg/m3]"
+        },
+        "core_heat_capacity": {
+          "$ref": "#/definitions/Value",
+          "description": "heat capacity of the pellet core [J/(kg-K)]"
+        },
         "bed_void_fraction": {
           "$ref": "#/definitions/Value",
           "description": "bed void fraction"

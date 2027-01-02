@@ -325,7 +325,7 @@ namespace adsim {
             if (!(limit > 0.0)) {
               // Auto: the pore volume the adsorbed phase does not fill.
               const double qi = q && i < static_cast<int>(q->size()) ? std::max((*q)[i], 0.0) : 0.0;
-              limit = std::max((1.0 - dv.eb[i]) * dv.ep[i] * rho_L - dv.bulk_density[i] * qi, 0.0);
+              limit = std::max((1.0 - dv.eb[i]) * dv.ep[i] * rho_L - dv.adsorbent_bulk_density[i] * qi, 0.0);
             }
             offer(ratio, L[i] / std::max(limit, kDry), step, i, t, L[i], limit);
             if (rho_L > 0.0 && dv.et[i] > 0.0)

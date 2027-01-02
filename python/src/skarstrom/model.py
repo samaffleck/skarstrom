@@ -2094,6 +2094,15 @@ class Layer(_Node):
     V/S = r_p / 3) or "cylinder" (an infinite cylinder of radius r_f = d_p / 2; k = 8 D / r_f^2,
     V/S = r_f / 2). Pressure drop, dispersion and the film correlations keep d_p as an equivalent-sphere
     diameter. See docs/kinetic-models.md."""
+    core_radius_ratio = Real()
+    """Core-shell pellets: the radius of an inert, non-porous core divided by the pellet radius, kappa = R_c / R_p [-]
+    (0 = no core, the default; less than 1). ``particle_diameter`` stays the outer diameter, and the layer's
+    adsorbents form the shell. Packed spheres only. See docs/kinetic-models.md. New in 0.32."""
+    core_density = Real()
+    """Density of the pellet core [kg/m3]. Required with a core; not used, and not saved, without one. New in 0.32."""
+    core_heat_capacity = Real()
+    """Heat capacity of the pellet core [J/(kg-K)]. Required with a core; not used, and not saved, without one.
+    New in 0.32."""
     momentum_model = Choice()
     """Pressure-drop model: "kozeny_carman" (Darcy, constant 180), "ergun" (viscous + inertial terms) or
     "blake_kozeny" (Darcy, constant 150: Ergun's viscous term without the inertial one)."""

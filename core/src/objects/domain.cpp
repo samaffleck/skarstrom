@@ -34,6 +34,7 @@ namespace adsim {
     inertial_coefficient.resize(N);
     Cps.resize(N);
     bulk_density.resize(N);
+    adsorbent_bulk_density.resize(N);
     et.resize(N);
     eb.resize(N);
     ep.resize(N);
@@ -86,6 +87,7 @@ namespace adsim {
       double c_beta = layer.GetInertialCoefficient();
       double c_heat_cap = layer.GetEffectiveHeatCapacity(dir);
       double c_bulk_density = layer.GetBulkDensity(dir);
+      const double c_adsorbent_bulk_density = layer.GetAdsorbentBulkDensity(dir);
       double c_ep = layer.GetEffectiveParticleVoidFraction(dir);
       double c_et = layer.GetTotalVoidFraction(dir);
       double c_eb = layer.GetVoidFraction();  // eb_, or the open frontal area of a structured layer
@@ -119,6 +121,7 @@ namespace adsim {
         inertial_coefficient[i] = c_beta;
         Cps[i] = c_heat_cap;
         bulk_density[i] = c_bulk_density;
+        adsorbent_bulk_density[i] = c_adsorbent_bulk_density;
         et[i] = c_et;
         eb[i] = c_eb;
         ep[i] = c_ep;
@@ -139,7 +142,8 @@ namespace adsim {
         de[i] = c_de;
 
         // Per-adsorbent packing decomposition: bulk density of each adsorbent k
-        // in this cell is (1 - eb) * rho_mix * w_k; these sum to bulk_density[i].
+        // in this cell is (1 - eb) * rho_mix * w_k; these sum to
+        // adsorbent_bulk_density[i].
         cell_adsorbents[i].clear();
         cell_adsorbents[i].reserve(layer.composition_.size());
         for (const auto& [ads_id, frac] : layer.composition_) {
@@ -171,6 +175,7 @@ namespace adsim {
       inertial_coefficient[dst] = inertial_coefficient[src];
       Cps[dst] = Cps[src];
       bulk_density[dst] = bulk_density[src];
+      adsorbent_bulk_density[dst] = adsorbent_bulk_density[src];
       et[dst] = et[src];
       eb[dst] = eb[src];
       ep[dst] = ep[src];
@@ -214,6 +219,7 @@ namespace adsim {
       inertial_coefficient[idx] = 0.0;
       Cps[idx] = 0.0;
       bulk_density[idx] = 0.0;
+      adsorbent_bulk_density[idx] = 0.0;
       et[idx] = 1.0;
       eb[idx] = 1.0;
       ep[idx] = 0.0;

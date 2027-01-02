@@ -74,6 +74,9 @@ layer[1].length	1	1
 layer[1].cells	30	30
 layer[1].mass_fraction[1]	0.5	0.5
 layer[1].mass_fraction[2]	0.5	0.5
+layer[1].core_radius_ratio	0	0
+layer[1].core_density	0	0
+layer[1].core_heat_capacity	0	0
 layer[1].bed_void_fraction	0.37	0.37
 layer[1].particle_diameter	0.001	0.001
 layer[1].momentum_model	1	1

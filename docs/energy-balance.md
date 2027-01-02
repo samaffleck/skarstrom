@@ -55,7 +55,7 @@ $$
 | $u$             | Superficial velocity                                | m s⁻¹          |
 | $\epsilon_t$    | Total void fraction (bed and intra-particle)        | –              |
 | $\rho_g$        | Gas density                                         | kg m⁻³         |
-| $\rho_b$        | Bulk density of the solids of the layer, $\sum_k \rho_{b,k}$ | kg m⁻³         |
+| $\rho_b$        | Bulk density of the solids of the layer, $\sum_k \rho_{b,k}$, plus the cores of [core-shell pellets](kinetic-models.md#core-shell-pellets) | kg m⁻³         |
 | $\rho_{b,k}$    | Bulk density of solid $k$ in the layer (mass of solid $k$ per bed volume) | kg m⁻³ |
 | $\lambda$       | Effective axial thermal conductivity                | W m⁻¹ K⁻¹      |
 | $h_i$           | Internal (bed-to-wall) heat transfer coefficient    | W m⁻² K⁻¹      |

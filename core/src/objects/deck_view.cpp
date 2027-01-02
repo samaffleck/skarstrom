@@ -236,6 +236,7 @@ namespace adsim {
         bool packed = false, structured = false;
         DiffusionShape shape = DiffusionShape::Sphere;
         FilmCorrelation film = FilmCorrelation::WakaoFunazkri;
+        bool core = false;  // that layer's pellets have a core
       };
       Shapes LayerShapes(AdsorbentID id) {
         Shapes s;
@@ -245,6 +246,7 @@ namespace adsim {
           if (!s.packed) {
             s.shape = LayerDiffusionShape(layer);
             s.film = layer.film_correlation_;
+            s.core = layer.HasCore();
           }
           s.packed = true;
         }
@@ -271,9 +273,9 @@ namespace adsim {
         Set(cv, pre + "resistances", std::move(r), a_);
         Set(cv, pre + "capacity_factor_mode", std::string(CapacityFactorModeList[static_cast<int>(g->CapacityMode())]), a_);
         Set(cv, pre + "preset", g->PresetTag(), a_);
-        const auto [packed, structured, shape, film] = LayerShapes(id);
+        const auto [packed, structured, shape, film, core] = LayerShapes(id);
         Set(cv, pre + "equation",
-            packed ? MassTransferEquationLatex(*g, shape, &film) : MassTransferEquationLatex(*g, DiffusionShape::Slab), a_);
+            packed ? MassTransferEquationLatex(*g, shape, &film, core) : MassTransferEquationLatex(*g, DiffusionShape::Slab), a_);
         if (packed && structured) Set(cv, pre + "equation_slab", MassTransferEquationLatex(*g, DiffusionShape::Slab), a_);
         else SetNull(cv, pre + "equation_slab", a_);
       }

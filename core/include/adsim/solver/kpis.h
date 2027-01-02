@@ -426,7 +426,7 @@ namespace adsim {
   // sum_i value[i] * volume[i] * factor[i] over the interior cells between the
   // first and the last logged instant (0 when nothing was logged). The factor
   // turns the per-cell value into an amount: the void fraction for a gas
-  // concentration, the bulk density for an adsorbed loading.
+  // concentration, the adsorbent bulk density for an adsorbed loading.
   static double AccumulatedInBed(
     const adsim::VariableLogEntry& variable,
     const std::vector<double>& volume,
@@ -470,7 +470,7 @@ namespace adsim {
   ) {
     const auto& domain = logger.GetDomain();
     return AccumulatedInBed(logger.GetComponentVariable(cycle_index, step_index, variable_type, component),
-                            domain.volume, domain.bulk_density);
+                            domain.volume, domain.adsorbent_bulk_density);
   }
 
   // Net moles leaving the bed across the selected product endpoints. Signed sum:

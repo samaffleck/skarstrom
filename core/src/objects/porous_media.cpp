@@ -656,6 +656,19 @@ namespace adsim {
 					", so it takes no part in the run. Remove it from the layer's composition."});
 			}
 		}
+		// The effectiveness factors of the reactions are those of a full sphere.
+		if (layer.HasCore())
+			for (const auto& [id, w] : layer.composition_) {
+				if (!dir.Contains(id)) continue;
+				for (const auto& reaction : dir.Get(id).reaction_source_.reactions_) {
+					const EffectivenessMode mode = reaction.effectiveness_.mode_;
+					if (mode != EffectivenessMode::Thiele && mode != EffectivenessMode::DustyGas) continue;
+					issues.push_back({Severity::Error, "Error: Layer " + ln + " has pellets with a core (core_radius_ratio = " +
+						number(layer.core_radius_ratio_.Get()) + "), but adsorbent \"" + dir.Get(id).name_ + "\" has a reaction with the " +
+						(mode == EffectivenessMode::Thiele ? "Thiele" : "dusty-gas") + " effectiveness factor, which is that of a full"
+						" sphere. Use a constant effectiveness factor, or set core_radius_ratio to 0."});
+				}
+			}
 		if (!skip_sum && !(std::abs(total - 1.0) <= kCompositionSumTolerance)) {
 			// Formulas are shown with their values, so the user sees which
 			// variable value broke the sum.
@@ -838,6 +851,11 @@ namespace adsim {
 			g.c = 60.0;
 			g.length = particle_diameter_.Get();
 			g.volume_to_surface = particle_diameter_.Get() / 6.0;
+			if (HasCore()) {
+				g.core = true;
+				g.c = 4.0 * ShellLdfFactor(core_radius_ratio_.Get());
+				g.volume_to_surface *= 1.0 - GetCoreVolumeFraction();
+			}
 		}
 		return g;
 	}
@@ -858,7 +876,8 @@ namespace adsim {
 
 	std::vector<std::string> CheckLayerGeometry(const MixedAdsorbentLayer& layer) {
 		std::vector<std::string> errors;
-		if (!layer.IsStructured()) return errors;
+		const double kappa = layer.core_radius_ratio_.Get();
+		if (!layer.IsStructured() && kappa == 0.0) return errors;
 		const std::string ln = "Error: Layer \"" + layer.name_ + "\" (" + LayerKindList[static_cast<int>(layer.kind_)] + "): ";
 		auto number = [](double v) {
 			std::ostringstream ss;
@@ -869,6 +888,22 @@ namespace adsim {
 		auto positive = [&](const char* what, double v) {
 			if (!(v > 0.0)) errors.push_back(ln + what + " must be greater than 0, not " + number(v) + ".");
 		};
+		// An inert core: packed spheres only.
+		if (kappa != 0.0) {
+			if (layer.IsStructured()) {
+				errors.push_back(ln + "a pellet core (core_radius_ratio = " + number(kappa) +
+				                 ") needs a packed layer of spheres. Set core_radius_ratio to 0.");
+			} else {
+				if (layer.particle_shape_ != ParticleShape::Sphere)
+					errors.push_back(ln + "a pellet core (core_radius_ratio = " + number(kappa) +
+					                 ") needs spherical particles. Set particle_shape to sphere, or core_radius_ratio to 0.");
+				if (!(kappa > 0.0 && kappa < 1.0))
+					errors.push_back(ln + "the core radius ratio is " + number(kappa) + "; it must be at least 0 and less than 1.");
+				positive("the core density (core_density, with core_radius_ratio > 0)", layer.core_density_.Get());
+				positive("the core heat capacity (core_heat_capacity, with core_radius_ratio > 0)", layer.core_heat_capacity_.Get());
+			}
+		}
+		if (!layer.IsStructured()) return errors;
 		if (!(g.washcoat_thickness_.Get() >= 0.0))
 			errors.push_back(ln + "the washcoat thickness must not be negative, not " + number(g.washcoat_thickness_.Get()) + ".");
 		if (layer.kind_ == LayerKind::Monolith) {
@@ -939,18 +974,24 @@ namespace adsim {
 		for (const auto& [id, phi] : GetSolidVolumeFractions(dir)) {
 			ep += phi * dir.Get(id).ep_;
 		}
+		if (HasCore()) return (1.0 - GetCoreVolumeFraction()) * (GetTotalMassFraction() * ep);
 		return GetTotalMassFraction() * ep;
 	}
 
 	double MixedAdsorbentLayer::GetEffectiveSolidDensity(const AdsorbentDirectory& dir) const {
-		return GetTotalMassFraction() * GetMixtureSolidDensity(dir);
+		const double shell = GetTotalMassFraction() * GetMixtureSolidDensity(dir);
+		if (!HasCore()) return shell;
+		const double phi = GetCoreVolumeFraction();
+		return (1.0 - phi) * shell + phi * core_density_.Get();
 	}
 
 	std::map<AdsorbentID, double> MixedAdsorbentLayer::GetAdsorbentBulkDensities(const AdsorbentDirectory& dir) const {
 		// rho_b,k = (1 - eb) * rho_mix * w_k: the mass of adsorbent k per bed volume.
-		// These sum to GetBulkDensity() = (1 - eb) * W * rho_mix.
+		// These sum to GetAdsorbentBulkDensity() = (1 - eb) * W * rho_mix.
 		const double rho_mix = GetMixtureSolidDensity(dir);
-		const double solid_fraction = 1.0 - GetVoidFraction();
+		// With a core, the shell material only: the factor (1 - phi).
+		double solid_fraction = 1.0 - GetVoidFraction();
+		if (HasCore()) solid_fraction *= 1.0 - GetCoreVolumeFraction();
 		std::map<AdsorbentID, double> rho_b;
 		for (const auto& [id, frac] : composition_) {
 			rho_b[id] = solid_fraction * (rho_mix * frac);
@@ -962,6 +1003,13 @@ namespace adsim {
 		double cp = 0.0;
 		for (const auto& [id, frac] : composition_) {
 			cp += frac * dir.Get(id).heat_capacity_;
+		}
+		if (HasCore()) {
+			// The mass-weighted mean of the shell and the core.
+			const double phi = GetCoreVolumeFraction();
+			const double shell = (1.0 - phi) * GetMixtureSolidDensity(dir);
+			const double core = phi * core_density_.Get();
+			if (shell + core > 0.0) cp = (shell * cp + core * core_heat_capacity_.Get()) / (shell + core);
 		}
 		return cp;
 	}

@@ -74,6 +74,9 @@ layer[1].length	0.286	0.28599999999999998
 layer[1].cells	60	60
 layer[1].mass_fraction[1]	0.7	0.69999999999999996
 layer[1].mass_fraction[2]	0.3	0.29999999999999999
+layer[1].core_radius_ratio	0	0
+layer[1].core_density	0	0
+layer[1].core_heat_capacity	0	0
 layer[1].bed_void_fraction	0.456	0.45600000000000002
 layer[1].particle_diameter	0.003	0.0030000000000000001
 layer[1].momentum_model	1	1

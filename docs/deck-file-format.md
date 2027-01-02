@@ -71,6 +71,11 @@ Every save writes the current version, 6 (`adsim::SaveDeck`):
   of version 2 to 7 comes back as version 8. A file
   that a person wrote can come back in another form: keys in the writer's order, plain numbers in
   their shortest form, values that the load added (`ApplyDeckFixUps`, below).
+- **The core of a pellet is in the file only when there is one.** A save leaves out `core_radius_ratio`,
+  `core_density` and `core_heat_capacity` of a layer while `core_radius_ratio` is the number 0
+  ([core-shell pellets](kinetic-models.md#core-shell-pellets), *new in 0.32*). Thus a deck without a
+  core has the same bytes as before. An engine before 0.32 refuses a deck with a core: the keys are
+  unknown to it.
 - An older engine cannot read a file of a newer version: an engine before 0.24 refuses version 2, and
   an engine before 0.28 refuses version 3, an engine before 0.29 refuses versions 4 and 5,
   and an engine before 0.30 refuses versions 6, 7 and 8.

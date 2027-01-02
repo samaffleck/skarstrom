@@ -645,6 +645,18 @@ namespace adsim {
     "Cylinder"   // 1
   };
 
+  // Linear-driving-force constant of a spherical shell R_c < r < R_p with an
+  // impermeable core, on the pellet radius: k = F D / R_p^2, kappa = R_c / R_p,
+  //   F = 15 (1 + kappa + kappa^2)
+  //       / [(1 - kappa)^2 (1 + 3 kappa + 6 kappa^2 + 5 kappa^3)].
+  // F(0) = 15 (Glueckauf's sphere); F -> 3 / (1 - kappa)^2, the slab, for a
+  // thin shell. Derivation: docs/kinetic-models.md, "Core-shell pellets".
+  inline double ShellLdfFactor(double kappa) {
+    const double t = 1.0 - kappa;
+    return 15.0 * (1.0 + kappa * (1.0 + kappa)) /
+           (t * t * (1.0 + kappa * (3.0 + kappa * (6.0 + 5.0 * kappa))));
+  }
+
   // Factor c of the packed specific surface area a_v = c (1 - eb) / d_p:
   // 6 for spheres, 4 for infinite cylinders of diameter d_p. The solver
   // (domain.cpp) and MixedAdsorbentLayer::GetSpecificSurfaceArea share it.
@@ -730,6 +742,17 @@ namespace adsim {
     // Shape of the packed particles (ParticleShape). Not used by a structured
     // layer; kept for switching back to packed.
     ParticleShape particle_shape_ = ParticleShape::Sphere;
+    // Core-shell pellets: every sphere of the layer has an inert, non-porous
+    // core of radius R_c = kappa R_p, and the layer's solids form the porous
+    // shell around it. kappa = 0 (the default) is the plain pellet. The solids'
+    // own properties (density, heat capacity, void fraction, isotherm per kg)
+    // stay those of the shell material; the getters below give the whole
+    // pellet. The core density and heat capacity have no default: 0 = not set,
+    // an error when kappa > 0 (CheckLayerGeometry). Not in the version 1
+    // archive: UserData::Clone copies them (CopyCore).
+    ExpressionParam core_radius_ratio_{0.0};    // kappa = R_c / R_p [-], 0 <= kappa < 1
+    ExpressionParam core_density_{0.0};         // [kg/m3]
+    ExpressionParam core_heat_capacity_{0.0};   // [J/(kg-K)]
     // Default for a newly constructed layer is Ergun; archives older than
     // MixedAdsorbentLayer v3 load as KarmenCozeny (see serialize).
     MomentumModel momentum_model_ = MomentumModel::Ergun;
@@ -751,9 +774,26 @@ namespace adsim {
 
     bool IsStructured() const { return kind_ != LayerKind::Packed; }
 
+    // True when the packed pellets have a core (kappa != 0).
+    bool HasCore() const { return !IsStructured() && core_radius_ratio_.Get() != 0.0; }
+    // Core volume fraction of the pellet, phi = kappa^3 (0 without a core).
+    double GetCoreVolumeFraction() const {
+      if (!HasCore()) return 0.0;
+      const double kappa = core_radius_ratio_.Get();
+      return kappa * kappa * kappa;
+    }
+    void CopyCore(const MixedAdsorbentLayer& from) {
+      core_radius_ratio_ = from.core_radius_ratio_;
+      core_density_ = from.core_density_;
+      core_heat_capacity_ = from.core_heat_capacity_;
+    }
+
     void EvaluateExpressions(const EvalContext& ctx) {
       eb_.Evaluate(ctx);
       particle_diameter_.Evaluate(ctx);
+      core_radius_ratio_.Evaluate(ctx);
+      core_density_.Evaluate(ctx);
+      core_heat_capacity_.Evaluate(ctx);
       domain_.EvaluateExpressions(ctx);
       equations_.EvaluateExpressions(ctx);
       structured_.EvaluateExpressions(ctx);
@@ -785,10 +825,18 @@ namespace adsim {
       return e + (1 - e) * GetEffectiveParticleVoidFraction(dir);
     }
 
-    // Layer bulk density (1 - eb) * rho_s [kg adsorbent / m3 bed]; equals the
-    // sum of GetAdsorbentBulkDensities().
+    // Layer bulk density (1 - eb) * rho_s [kg solid / m3 bed], the cores of
+    // core-shell pellets included: the weight and the thermal mass of the bed.
     double GetBulkDensity(const AdsorbentDirectory& dir) const {
       return (1 - GetVoidFraction()) * GetEffectiveSolidDensity(dir);
+    }
+
+    // The same without the cores [kg adsorbent / m3 bed], the sum of
+    // GetAdsorbentBulkDensities(): the mass that a loading [mol/kg] is per.
+    // Equal to GetBulkDensity without a core.
+    double GetAdsorbentBulkDensity(const AdsorbentDirectory& dir) const {
+      if (!HasCore()) return GetBulkDensity(dir);
+      return (1 - GetVoidFraction()) * (1 - GetCoreVolumeFraction()) * GetTotalMassFraction() * GetMixtureSolidDensity(dir);
     }
 
     // Viscous permeability K [m2] (A = mu / K) and inertial coefficient
@@ -836,7 +884,9 @@ namespace adsim {
     // the radius l = r_f = d_p / 2; a slab (monolith wall, laminate sheet or
     // washcoat) c = 3 on its half-thickness l. volume_to_surface is the
     // solid's V/S for the film resistance: r_p / 3 for a sphere, r_f / 2 for
-    // a cylinder, l for a slab. `shape` says which; every shape but the
+    // a cylinder, l for a slab. Spheres with a core: c = 4 F(kappa)
+    // (ShellLdfFactor) and V = the shell volume, V/S = (1 - kappa^3) r_p / 3.
+    // `shape` says which; every shape but the
     // sphere has c on the radius or half-thickness `length`.
     enum class Shape { Sphere, Cylinder, Slab };
     struct DiffusionGeometry {
@@ -844,12 +894,21 @@ namespace adsim {
       double length = 0.0;             // [m]
       double volume_to_surface = 0.0;  // [m]
       Shape shape = Shape::Sphere;
+      bool core = false;               // spheres with an inert core
+      // The constant on the sphere's radius, k = c_r D / r_p^2: 15, or
+      // F(kappa) with a core.
+      double OnRadius() const { return 0.25 * c; }
     };
     DiffusionGeometry GetDiffusionGeometry() const;
 
     // Effective material properties. composition_ holds mass fractions w_k:
     // rho_s = 1 / sum_k(w_k / rho_k); eps_p and k_s are weighted by the solid
     // volume fractions phi_k = w_k * rho_s / rho_k; Cp_s = sum_k w_k Cp_k.
+    // With a core of volume fraction phi = kappa^3, the values of the pellet:
+    //   eps_p = (1 - phi) eps_shell
+    //   rho   = (1 - phi) rho_shell + phi rho_core
+    //   Cp    = [(1 - phi) rho_shell Cp_shell + phi rho_core Cp_core] / rho.
+    // The thermal conductivity stays that of the shell.
     double GetEffectiveParticleVoidFraction(const AdsorbentDirectory& dir) const;
     double GetEffectiveSolidDensity(const AdsorbentDirectory& dir) const;
     double GetEffectiveHeatCapacity(const AdsorbentDirectory& dir) const;
@@ -857,9 +916,10 @@ namespace adsim {
 
     // Solid-volume fraction phi_k of each adsorbent (sums to 1).
     std::map<AdsorbentID, double> GetSolidVolumeFractions(const AdsorbentDirectory& dir) const;
-    // Per-adsorbent bulk density rho_b,k = (1 - eb) * rho_mix * w_k [kg of k / m3 bed].
+    // Per-adsorbent bulk density rho_b,k = (1 - eb) * rho_mix * w_k [kg of k / m3 bed];
+    // with a core (1 - eb) * (1 - phi) * rho_mix * w_k, the shell material only.
     std::map<AdsorbentID, double> GetAdsorbentBulkDensities(const AdsorbentDirectory& dir) const;
-    // Mixture particle density 1 / sum_k(w_k / rho_k) with w normalised to sum 1.
+    // Mixture density of the solids (the shell's with a core) 1 / sum_k(w_k / rho_k) with w normalised to sum 1.
     double GetMixtureSolidDensity(const AdsorbentDirectory& dir) const;
     // W = sum_k w_k (1 for a valid composition; not normalised).
     double GetTotalMassFraction() const;
@@ -935,7 +995,9 @@ namespace adsim {
   // column's, Bed::GetArea) gives the monolith channel count.
   LayerGeometry LayerGeometrySummary(const MixedAdsorbentLayer& layer, double cross_section_area);
 
-  // Errors of a layer's geometry (structured kinds; none for packed): open
+  // Errors of a layer's geometry. Packed: a core (core_radius_ratio) outside
+  // 0 <= kappa < 1, on cylinders, or without a positive density and heat
+  // capacity. Structured: a core; open
   // fraction outside (0, 1), a non-positive hydraulic diameter or diffusion
   // length (the walls and washcoat leave no channel: w + 2 t_wc >= p, or
   // 2 t_wc >= gap), or a non-positive input. Each message starts "Error: ".

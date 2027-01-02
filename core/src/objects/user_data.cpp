@@ -167,6 +167,9 @@ namespace adsim {
       const std::string l = "Layer '" + layer.name_ + "'";
       visit(l + " bed void fraction", [&] { layer.eb_.Evaluate(ctx); });
       visit(l + " particle diameter", [&] { layer.particle_diameter_.Evaluate(ctx); });
+      visit(l + " core radius ratio", [&] { layer.core_radius_ratio_.Evaluate(ctx); });
+      visit(l + " core density", [&] { layer.core_density_.Evaluate(ctx); });
+      visit(l + " core heat capacity", [&] { layer.core_heat_capacity_.Evaluate(ctx); });
       visit(l + " length", [&] { layer.domain_.EvaluateExpressions(ctx); });
       visit(l + " structured geometry", [&] { layer.structured_.EvaluateExpressions(ctx); });
       visit(l + " mass fractions", [&] {
@@ -506,9 +509,12 @@ namespace adsim {
     // Parameters that only the registry and the version 2 deck format hold:
     // the frozen version 1 archive above does not carry them. Add each new one
     // here and in SimulationCycleMap::Begin (simulation.cpp); the test
-    // FluidPropertyModesTest.CloneKeepsEveryFluidParameter fails otherwise.
+    // FluidPropertyModesTest.CloneKeepsEveryFluidParameter (and
+    // CoreShell.CloneKeepsTheCore) fails otherwise.
     copy.fluid.thermal_conductivity_mode_ = fluid.thermal_conductivity_mode_;
     copy.fluid.thermal_conductivity_ = fluid.thermal_conductivity_;
+    for (size_t i = 0; i < bed.layers_.layers_.size(); ++i)
+      copy.bed.layers_.layers_[i].CopyCore(bed.layers_.layers_[i]);
     return copy;
   }
 

@@ -198,17 +198,20 @@ protected:
     EXPECT_STREQ(doc["format"].GetString(), kDeckFormatName);
     EXPECT_EQ(doc["format_version"].GetInt(), kDeckFormatVersion);
 
-    // Every registry entry once: written or unset (NaN).
+    // Every registry entry once: written, unset (NaN) or omitted (the core
+    // values of a layer whose pellets have no core).
     ParameterRegistry reg(d);
     std::map<std::string, const DeckFilePlacement*> placed;
     for (const auto& p : file.placements) EXPECT_TRUE(placed.emplace(p.path, &p).second) << "twice: " << p.path;
     std::set<std::string> unset(file.unset.begin(), file.unset.end());
+    const std::set<std::string> omitted(file.omitted.begin(), file.omitted.end());
+    for (const auto& path : omitted) EXPECT_NE(path.find("].core_"), std::string::npos) << path;
     for (const auto& p : reg.All()) {
-      const bool written = placed.count(p.Path()) > 0;
-      EXPECT_NE(written, unset.count(p.Path()) > 0) << p.Path();
+      const int places = static_cast<int>(placed.count(p.Path()) + unset.count(p.Path()) + omitted.count(p.Path()));
+      EXPECT_EQ(places, 1) << p.Path();
       if (unset.count(p.Path())) EXPECT_TRUE(std::isnan(p.GetValue())) << "not unset: " << p.Path();
     }
-    EXPECT_EQ(placed.size() + unset.size(), reg.Size());
+    EXPECT_EQ(placed.size() + unset.size() + omitted.size(), reg.Size());
 
     // Each placement holds the entry's value; a number keeps its double and
     // any other text is kept as written.
@@ -378,9 +381,10 @@ protected:
     ParameterRegistry reg(copy);
     double next = 7.123456789e5;
     int strings = 0;
-    const std::set<std::string> unset(file.unset.begin(), file.unset.end());
+    std::set<std::string> unset(file.unset.begin(), file.unset.end());
+    unset.insert(file.omitted.begin(), file.omitted.end());
     for (auto& p : reg.All()) {
-      if (unset.count(p.Path())) continue;  // stays unset
+      if (unset.count(p.Path())) continue;  // stays unset or without a core
       switch (p.Info().kind) {
         case ParameterKind::Real:
         case ParameterKind::Expression: p.SetValue(next); next += 1.0; break;

@@ -23,6 +23,7 @@
 #include <map>
 #include <optional>
 #include <stdexcept>
+#include <set>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -486,6 +487,8 @@ namespace adsim::deck_v2 {
       Pool pool_;
       SchemaCollector* collector_;
       bool place_unset_;
+      // Entries a save leaves out although they have a value (see Layers).
+      std::set<std::string> omitted_;
       Node root_;
       DeckFileV2 out_;
 
@@ -663,6 +666,10 @@ namespace adsim::deck_v2 {
       // Writes `p` (leaf `leaf` below `owner`) at its place.
       void Place(Cursor owner, const Parameter& p, std::string_view leaf, const std::vector<Rule>& rules) {
         std::optional<Node> value = Render(p);
+        if (omitted_.count(p.Path()) && !place_unset_ && !collector_) {
+          out_.omitted.push_back(p.Path());
+          return;
+        }
         if (!value) {
           out_.unset.push_back(p.Path());
           if (!place_unset_) return;
@@ -920,6 +927,10 @@ namespace adsim::deck_v2 {
           StructString(l, "name", layer.name_);
           StructString(l, "kind", KindName(build::LayerKinds(), static_cast<int>(layer.kind_)), LeafSchema::Type::Choice,
                        build::LayerKinds(), "Packed particles or a structured (monolith, laminate) layer.");
+          // Pellets without a core: the core's values are left out, so that
+          // the file is the one written before they existed.
+          if (!layer.core_radius_ratio_.HasExpression() && layer.core_radius_ratio_.Get() == 0.0)
+            for (const char* leaf : {"core_radius_ratio", "core_density", "core_heat_capacity"}) omitted_.insert(lp + leaf);
           std::vector<Rule> rules;
           std::vector<std::tuple<std::string, std::string, std::string>> slots;  // key, definition, tag
           auto& le = layer.equations_;

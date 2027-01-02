@@ -81,11 +81,15 @@ $$
 
 The conductivity is a plain volume average. This value is an upper bound for a random packing of beads. Thus be careful with the axial heat conduction of a blend whose conductivities are very different. Only the solids of the composition go into the conductivity. In a structured layer, a substrate that is not in the composition adds nothing to the solid conductivity.
 
-These items belong to the **layer**, not to a solid: the bed voidage $\varepsilon_b$, the particle diameter, and the models for pressure drop, dispersion and heat transfer. A mixture has one of each. The bulk density of the layer, and of each solid in it (the mass of solid $k$ per bed volume, `GetAdsorbentBulkDensities`), are
+With [core-shell pellets](kinetic-models.md#core-shell-pellets) *(new in 0.32)*, the solids of the composition form the shell, and the mass fractions are per kg of shell. The rules above give the shell material. The engine then adds the core to the density, the heat capacity and the particle voidage. All the pellets of a layer have the same core: a layer cannot mix core-shell pellets with plain beads.
+
+These items belong to the **layer**, not to a solid: the bed voidage $\varepsilon_b$, the particle diameter, the core of the pellets, and the models for pressure drop, dispersion and heat transfer. A mixture has one of each. The bulk density of the layer, and of each solid in it (the mass of solid $k$ per bed volume, `GetAdsorbentBulkDensities`), are
 
 $$
 \rho_b = (1-\varepsilon_b)\,\rho_{mix}, \qquad \rho_{b,k} = w_k\,\rho_b, \qquad \sum_k \rho_{b,k} = \rho_b .
 $$
+
+With a core of volume fraction $\phi = \kappa^3$ in each pellet, $\rho_{b,k} = (1-\varepsilon_b)\,(1-\phi)\,w_k\,\rho_{mix}$. The sum of these is the shell only. $\rho_b$ also includes the cores.
 
 Each solid has its **own loading** $q_{i,k}$ (mol per kg of solid $k$) in each cell. Its own isotherm and its own [rate model](kinetic-models.md) control this loading. The balances sum over the solids, each solid at its own bulk density:
 

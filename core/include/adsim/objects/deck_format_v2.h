@@ -74,6 +74,9 @@ namespace adsim {
     std::string text;                           // the document
     std::vector<DeckFilePlacement> placements;  // registry order
     std::vector<std::string> unset;             // registry paths not written: unset (NaN) values
+    // Registry paths not written although they have a value: the core inputs of
+    // a layer whose pellets have no core (core_radius_ratio the number 0).
+    std::vector<std::string> omitted;
     // JSON pointers of the structural values: ids, names, kinds, components,
     // endpoint references, connections, data series and the other values the
     // registry does not list.
