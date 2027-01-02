@@ -34,6 +34,7 @@ FAST = {
     "illustrative_dac_breakthrough": [],
     "illustrative_humid_dac_tvsa": ["--cycles", "2"],
     "illustrative_dac_tvsa_degradation": ["--cycles", "2"],
+    "illustrative_heatless_dryer": ["--cycles", "2"],
     "five_step_product_purge": ["--cycles", "2"],
     "optimise_nsga2": ["--pop", "4", "--gen", "1", "--workers", "2", "--cycles", "2"],
     "perez_2019_case_study_optimise": ["--deck", "Base", "--pop", "2", "--gen", "1", "--workers", "1",
@@ -64,3 +65,21 @@ def test_example_runs(name, capsys):
     assert mod.main(FAST[name] + ["--no-plot", "-q"]) == 0
     out = capsys.readouterr().out
     assert "completed" in out or "reached_css" in out
+
+
+def test_heatless_dryer_dries_to_a_frost_point_and_more_purge_dries_more():
+    """The dryer deck reaches CSS with no warning, far below 0 C, on a coarse grid (10 cells for speed)."""
+    import skarstrom
+
+    points = []
+    for ratio in (1.5, 2.0):
+        sim = skarstrom.examples.Illustrative_Heatless_Dryer.load()
+        sim["layer[1].cells"] = 10
+        sim["variable[purge_ratio]"] = ratio
+        result = sim.run()
+        assert result.css_reached and result.healthy, (result.message, result.warnings)
+        points.append(sim.kpis(cycle=-1)[0])
+    low, high = points
+    assert high.dew_point_max < 273.15 - 25
+    assert high.product_dew_point < low.product_dew_point - 5
+    assert high.recovery < low.recovery

@@ -49,6 +49,7 @@ __all__ = [
     "Illustrative_DAC_Breakthrough",
     "Illustrative_DAC_TVSA_Degradation",
     "Illustrative_Diluted_Bed",
+    "Illustrative_Heatless_Dryer",
     "Illustrative_Humid_DAC_Breakthrough",
     "Illustrative_Humid_DAC_TVSA",
     "Illustrative_Humid_DAC_TVSA_Holdup",
@@ -303,6 +304,20 @@ kg/m3), heat capacity (840 J/kg/K) and conductivity (1.0 W/m/K) are nominal soda
 glass values, not measured. The layer holds less carbon per bed volume than the Ward
 deck, so the breakthrough comes earlier; each solid's loading is logged separately
 (sim.series(..., adsorbent=...))."""
+
+Illustrative_Heatless_Dryer = Example('Illustrative_Heatless_Dryer', 'Air drying 2-bed heatless PSA, activated alumina (illustrative)', 'ILLUSTRATIVE, not a validated reproduction. A heatless twin-tower (Skarstrom cycle) dryer for compressed air at 7 bar, 35 C and 60 % relative humidity on the library activated alumina (Santos 2026): adsorption, blowdown to 1 bar, purge with dry product at 1 bar, and pressurisation with dry product. One bed is solved, and connections give it the gas of the other tower. The volumetric purge-to-feed ratio of 2, the feed velocity, the bed radius and the minutes-long half-cycle (5 min) follow the alumina air dryer simulation of Chihara and Suzuki, J. Chem. Eng. Japan 16 (1983) 53-61, doi:10.1252/jcej.16.53. Dry air is N2, inert on the alumina (the source of the isotherm has no air data). The water rate is a Glueckauf estimate for macropore diffusion in 2 mm beads, not a measured value.')
+"""Air drying 2-bed heatless PSA, activated alumina (illustrative)
+
+ILLUSTRATIVE, not a validated reproduction. A heatless twin-tower (Skarstrom cycle)
+dryer for compressed air at 7 bar, 35 C and 60 % relative humidity on the library
+activated alumina (Santos 2026): adsorption, blowdown to 1 bar, purge with dry product
+at 1 bar, and pressurisation with dry product. One bed is solved, and connections give
+it the gas of the other tower. The volumetric purge-to-feed ratio of 2, the feed
+velocity, the bed radius and the minutes-long half-cycle (5 min) follow the alumina air
+dryer simulation of Chihara and Suzuki, J. Chem. Eng. Japan 16 (1983) 53-61,
+doi:10.1252/jcej.16.53. Dry air is N2, inert on the alumina (the source of the isotherm
+has no air data). The water rate is a Glueckauf estimate for macropore diffusion in 2 mm
+beads, not a measured value."""
 
 Illustrative_Humid_DAC_Breakthrough = Example('Illustrative_Humid_DAC_Breakthrough', 'Humid DAC breakthrough (illustrative)', 'ILLUSTRATIVE, not a validated reproduction. Non-isothermal breakthrough of 400 ppm CO2 in humid N2 (y_H2O = 0.0115, 49 % RH at 20 degC, 1 bar) on the library adsorbent APDES-NFC: GAB water isotherm, humid Toth CO2 isotherm that reads the adsorbed water loading, LDF kinetics and heats of adsorption from the entry (Stampi-Bombelli et al. 2020, corrected 2022). Feed (50 cm3/s through an 8 cm column, 0.01 m/s), column diameter and wall heat transfer as in that paper; the bed length and the step time are chosen for the example. Water saturates the bed first and releases its heat of sorption; the CO2 front follows with the humid capacity.')
 """Humid DAC breakthrough (illustrative)
@@ -780,6 +795,7 @@ ALL: Tuple[Example, ...] = (
     Illustrative_DAC_Breakthrough,
     Illustrative_DAC_TVSA_Degradation,
     Illustrative_Diluted_Bed,
+    Illustrative_Heatless_Dryer,
     Illustrative_Humid_DAC_Breakthrough,
     Illustrative_Humid_DAC_TVSA,
     Illustrative_Humid_DAC_TVSA_Holdup,

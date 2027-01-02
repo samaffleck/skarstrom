@@ -76,6 +76,7 @@ nav:
       - "CO₂ VPSA with LPP (Perez 2019)": perez-2019-vpsa.md
       - "Case Study: CO₂ VSA Base Decks": case-study-vsa.md
       - TSA Regeneration: tsa-regeneration.md
+      - Heatless Air Dryer: heatless-dryer.md
   - Model:
       - Governing Equations: equations.md
       - Mass Balance: mass-balance.md

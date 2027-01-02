@@ -211,6 +211,14 @@
       "summary": "Illustrative CO2 breakthrough on activated carbon diluted with 30 % inert glass beads by mass in a mixed layer (not a validated reproduction)"
     },
     {
+      "file": "Illustrative_Heatless_Dryer.json",
+      "application": "Air drying",
+      "family": "Illustrative",
+      "family_key": "Illustrative",
+      "hidden": false,
+      "summary": "Illustrative heatless twin-tower (Skarstrom cycle) dryer for compressed air at 7 bar on activated alumina, with a dry-product purge and the product dew point KPIs (not a validated reproduction)"
+    },
+    {
       "file": "Illustrative_Humid_DAC_Breakthrough.json",
       "application": "Direct air capture",
       "family": "Illustrative",

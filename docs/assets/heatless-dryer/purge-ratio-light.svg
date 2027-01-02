@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" role="img">
+<title>Purge ratio of the heatless dryer</title>
+<text x="58" y="18" fill="#191919" font-size="13" font-weight="600">Product frost or dew point</text>
+<rect x="62" y="32" width="14" height="10" fill="#257de0"/>
+<text x="86" y="41" fill="#666666" font-size="12">7 bar</text>
+<rect x="140" y="32" width="14" height="10" fill="#f47230"/>
+<text x="164" y="41" fill="#666666" font-size="12">1 atm</text>
+<line x1="58" y1="54" x2="80" y2="54" stroke="#666666" stroke-width="2"/>
+<text x="86" y="58" fill="#666666" font-size="12">Skarstrom</text>
+<line x1="58" y1="256" x2="336" y2="256" stroke="#e4e4e4" stroke-width="1"/>
+<text x="52" y="260" fill="#666666" font-size="11" text-anchor="end">−60</text>
+<line x1="58" y1="209.5" x2="336" y2="209.5" stroke="#e4e4e4" stroke-width="1"/>
+<text x="52" y="213.5" fill="#666666" font-size="11" text-anchor="end">−40</text>
+<line x1="58" y1="163" x2="336" y2="163" stroke="#e4e4e4" stroke-width="1"/>
+<text x="52" y="167" fill="#666666" font-size="11" text-anchor="end">−20</text>
+<line x1="58" y1="116.5" x2="336" y2="116.5" stroke="#e4e4e4" stroke-width="1"/>
+<text x="52" y="120.5" fill="#666666" font-size="11" text-anchor="end">0</text>
+<line x1="58" y1="70" x2="336" y2="70" stroke="#e4e4e4" stroke-width="1"/>
+<text x="52" y="74" fill="#666666" font-size="11" text-anchor="end">20</text>
+<line x1="58" y1="256" x2="58" y2="260" stroke="#9a9a9a" stroke-width="1"/>
+<text x="58" y="273" fill="#666666" font-size="11" text-anchor="middle">1.0</text>
+<line x1="150.7" y1="256" x2="150.7" y2="260" stroke="#9a9a9a" stroke-width="1"/>
+<text x="150.7" y="273" fill="#666666" font-size="11" text-anchor="middle">1.5</text>
+<line x1="243.3" y1="256" x2="243.3" y2="260" stroke="#9a9a9a" stroke-width="1"/>
+<text x="243.3" y="273" fill="#666666" font-size="11" text-anchor="middle">2.0</text>
+<line x1="336" y1="256" x2="336" y2="260" stroke="#9a9a9a" stroke-width="1"/>
+<text x="336" y="273" fill="#666666" font-size="11" text-anchor="middle">2.5</text>
+<line x1="58" y1="256" x2="336" y2="256" stroke="#9a9a9a" stroke-width="1"/>
+<text x="197" y="292" fill="#666666" font-size="12" text-anchor="middle">purge ratio [-]</text>
+<text x="14" y="163" fill="#666666" font-size="12" text-anchor="middle" transform="rotate(-90 14 163)">temperature [°C]</text>
+<clipPath id="heatless-dryer-light-0"><rect x="58" y="70" width="278" height="186"/></clipPath>
+<g clip-path="url(#heatless-dryer-light-0)">
+<polyline points="58,112.2 104.3,138.2 150.7,160.6 197,179.4 243.3,195.5 336,220.3" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="58,163.7 104.3,185.3 150.7,204.5 197,220.6 243.3,234.4 336,256" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="58" cy="112.2" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="104.3" cy="138.2" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="150.7" cy="160.6" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="197" cy="179.4" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="243.3" cy="195.5" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="336" cy="220.3" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="58" cy="163.7" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="104.3" cy="185.3" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="150.7" cy="204.5" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="197" cy="220.6" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="243.3" cy="234.4" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="336" cy="256" r="3.5" fill="#f47230" stroke="#f47230" stroke-width="1.5"/>
+</g>
+<text x="418" y="18" fill="#191919" font-size="13" font-weight="600">Dry air delivered</text>
+<line x1="418" y1="37" x2="440" y2="37" stroke="#666666" stroke-width="2"/>
+<text x="446" y="41" fill="#666666" font-size="12">Skarstrom</text>
+<line x1="418" y1="256" x2="696" y2="256" stroke="#e4e4e4" stroke-width="1"/>
+<text x="412" y="260" fill="#666666" font-size="11" text-anchor="end">70</text>
+<line x1="418" y1="205.2" x2="696" y2="205.2" stroke="#e4e4e4" stroke-width="1"/>
+<text x="412" y="209.2" fill="#666666" font-size="11" text-anchor="end">75</text>
+<line x1="418" y1="154.5" x2="696" y2="154.5" stroke="#e4e4e4" stroke-width="1"/>
+<text x="412" y="158.5" fill="#666666" font-size="11" text-anchor="end">80</text>
+<line x1="418" y1="103.8" x2="696" y2="103.8" stroke="#e4e4e4" stroke-width="1"/>
+<text x="412" y="107.8" fill="#666666" font-size="11" text-anchor="end">85</text>
+<line x1="418" y1="53" x2="696" y2="53" stroke="#e4e4e4" stroke-width="1"/>
+<text x="412" y="57" fill="#666666" font-size="11" text-anchor="end">90</text>
+<line x1="418" y1="256" x2="418" y2="260" stroke="#9a9a9a" stroke-width="1"/>
+<text x="418" y="273" fill="#666666" font-size="11" text-anchor="middle">1.0</text>
+<line x1="510.7" y1="256" x2="510.7" y2="260" stroke="#9a9a9a" stroke-width="1"/>
+<text x="510.7" y="273" fill="#666666" font-size="11" text-anchor="middle">1.5</text>
+<line x1="603.3" y1="256" x2="603.3" y2="260" stroke="#9a9a9a" stroke-width="1"/>
+<text x="603.3" y="273" fill="#666666" font-size="11" text-anchor="middle">2.0</text>
+<line x1="696" y1="256" x2="696" y2="260" stroke="#9a9a9a" stroke-width="1"/>
+<text x="696" y="273" fill="#666666" font-size="11" text-anchor="middle">2.5</text>
+<line x1="418" y1="256" x2="696" y2="256" stroke="#9a9a9a" stroke-width="1"/>
+<text x="557" y="292" fill="#666666" font-size="12" text-anchor="middle">purge ratio [-]</text>
+<text x="374" y="154.5" fill="#666666" font-size="12" text-anchor="middle" transform="rotate(-90 374 154.5)">% of the feed</text>
+<clipPath id="heatless-dryer-light-1"><rect x="418" y="53" width="278" height="203"/></clipPath>
+<g clip-path="url(#heatless-dryer-light-1)">
+<polyline points="418,78.2 464.3,107.3 510.7,136.2 557,165.1 603.3,193.9 696,251.5" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="418" cy="78.2" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="464.3" cy="107.3" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="510.7" cy="136.2" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="557" cy="165.1" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="603.3" cy="193.9" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="696" cy="251.5" r="3.5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+</g>
+</svg>
