@@ -51,6 +51,14 @@ namespace adsim {
         case KPIType::DEW_POINT_MEAN_ATM: return k.dew_point_mean_atm;
         case KPIType::DEW_POINT_MAX: return k.dew_point_max;
         case KPIType::DEW_POINT_MAX_ATM: return k.dew_point_max_atm;
+        case KPIType::PLANT_TRAINS: return k.plant_trains;
+        case KPIType::PLANT_TRAINS_INSTALLED: return k.plant_trains_installed;
+        case KPIType::PLANT_VESSEL_DIAMETER: return k.plant_vessel_diameter;
+        case KPIType::PLANT_VESSELS: return k.plant_vessels;
+        case KPIType::PLANT_BED_VOLUME: return k.plant_bed_volume;
+        case KPIType::PLANT_ADSORBENT_MASS: return k.plant_adsorbent_mass;
+        case KPIType::PLANT_INERT_MASS: return k.plant_inert_mass;
+        case KPIType::PLANT_FOOTPRINT: return k.plant_footprint;
         case KPIType::LCOC: return kNaN;
         default: return kNaN;  // the step KPI types: StepKPIValue
       }
@@ -404,6 +412,14 @@ namespace adsim {
         {KPIType::DEW_POINT_MEAN_ATM, "dew_point_mean_atm"},
         {KPIType::DEW_POINT_MAX, "dew_point_max"},
         {KPIType::DEW_POINT_MAX_ATM, "dew_point_max_atm"},
+        {KPIType::PLANT_TRAINS, "plant_trains"},
+        {KPIType::PLANT_TRAINS_INSTALLED, "plant_trains_installed"},
+        {KPIType::PLANT_VESSEL_DIAMETER, "plant_vessel_diameter"},
+        {KPIType::PLANT_VESSELS, "plant_vessels"},
+        {KPIType::PLANT_BED_VOLUME, "plant_bed_volume"},
+        {KPIType::PLANT_ADSORBENT_MASS, "plant_adsorbent_mass"},
+        {KPIType::PLANT_INERT_MASS, "plant_inert_mass"},
+        {KPIType::PLANT_FOOTPRINT, "plant_footprint"},
     };
 
   }  // namespace

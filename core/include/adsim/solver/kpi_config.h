@@ -2,6 +2,8 @@
 
 // STL includes
 #include <algorithm>
+#include <cmath>
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -378,6 +380,23 @@ namespace adsim {
   // triple point both are the dew point over liquid water.
   enum class DewPointCurve { FROST = 0, LIQUID = 1 };
 
+  // Plant size (solver/plant_size.h): the plant that the simulated column is
+  // scaled to. Every value is optional; unset is NaN and the deck file leaves
+  // it out. The plant-size KPIs need the feed flow and at least one of the two
+  // limits that set the vessel diameter.
+  struct PlantSizeConfig {
+    static constexpr double kUnset = std::numeric_limits<double>::quiet_NaN();
+    double feed_flow = kUnset;               // [mol/s] feed of the plant, all components
+    double max_diameter = kUnset;            // [m] largest vessel (inner) diameter
+    double min_length_to_diameter = kUnset;  // [-] smallest bed length over vessel diameter
+    double beds_per_train = kUnset;          // [-] a whole number; unset: cost.vessel_count
+
+    // True when the inputs the plant-size KPIs need are given.
+    bool IsSet() const {
+      return !std::isnan(feed_flow) && !(std::isnan(max_diameter) && std::isnan(min_length_to_diameter));
+    }
+  };
+
   // KPI configuration container: one ComponentKPIConfig per fluid component the
   // user may track, and the reaction KPIs. Synchronised with the fluid
   // component list on demand.
@@ -394,6 +413,8 @@ namespace adsim {
     DewPointCurve dew_point_curve = DewPointCurve::FROST;
     static constexpr double kDefaultDewPointFloor = 173.15;
     double dew_point_floor = kDefaultDewPointFloor;  // [K]
+    // The plant size (kpi.plant.*), unset by default.
+    PlantSizeConfig plant{};
 
     // Ensure there is exactly one entry per component name (in the given order),
     // creating missing entries (tracked=false by default) and removing entries

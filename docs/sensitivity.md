@@ -94,6 +94,7 @@ An output is a `"Component.kpi"` name. `sa.kpi_names()` lists the KPIs.
 - **Reaction KPIs.** `conversion`, `selectivity`, `reaction_yield`, `space_time_yield` and `peak_temperature` (refer to [Reactions](reactions.md) and [Reaction KPIs](performance-metrics.md#reaction-kpis)). Conversion and peak temperature are defined on the key reactant of the reaction KPI configuration of the deck. Selectivity, yield and space-time yield are defined on each product. The value is NaN on other components and on a deck without reactions.
 - **Liquid breakthrough KPIs.** `bed_volumes_treated`, `bv10`, `bv50` and `carbon_use_rate`. The value is `nan` on a gas deck (refer to [Performance metrics](performance-metrics.md#breakthrough-kpis-of-a-liquid-deck)).
 - **Drying KPIs.** *New in 0.31.* `product_water_ppmv`, `product_dew_point`, `dew_point_mean` and `dew_point_max`, and the dew points with `_atm`. The value is `nan` without water in the product gas (refer to [Drying KPIs](performance-metrics.md#drying-kpis)).
+- **Plant-size KPIs.** *New in 0.32.* `plant_trains` and the other `plant_*` KPIs. The value is `nan` without the `kpi.plant.*` inputs (refer to [Plant size](performance-metrics.md#plant-size)).
 - **Step-end pressures.** The output is `"step[<ID or name>].end_pressure_bottom"`, and also `_top`, `_min`, `_mean` and `_max` (`sa.step_output_names()`). Refer to [Step-end pressures](performance-metrics.md#step-end-pressures).
 
 ### Threads: repeatable parallel runs

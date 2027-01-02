@@ -99,6 +99,16 @@ namespace adsim {
     DEW_POINT_MEAN_ATM,
     DEW_POINT_MAX,
     DEW_POINT_MAX_ATM,
+    // Plant size (KPIRecord; NaN without the plant inputs). PLANT_TRAINS is
+    // the smooth one; the others but the diameter step with the rounded trains.
+    PLANT_TRAINS,
+    PLANT_TRAINS_INSTALLED,
+    PLANT_VESSEL_DIAMETER,
+    PLANT_VESSELS,
+    PLANT_BED_VOLUME,
+    PLANT_ADSORBENT_MASS,
+    PLANT_INERT_MASS,
+    PLANT_FOOTPRINT,
     // Aliases last: an enumerator after them would take the alias's value + 1.
     ELECTRICAL_ENERGY = ENERGY_CONSUMPTION
   };
@@ -147,7 +157,15 @@ namespace adsim {
     "Mean dew point",
     "Mean dew point (1 atm)",
     "Maximum dew point",
-    "Maximum dew point (1 atm)"
+    "Maximum dew point (1 atm)",
+    "Plant trains",
+    "Plant trains (installed)",
+    "Plant vessel diameter",
+    "Plant vessels",
+    "Plant bed volume",
+    "Plant adsorbent mass",
+    "Plant inert mass",
+    "Plant footprint"
   };
 
   // The key of a KPI type as the KPI records and the manifests name it
@@ -233,6 +251,11 @@ namespace adsim {
       case KPIType::DEW_POINT_MEAN_ATM:
       case KPIType::DEW_POINT_MAX:
       case KPIType::DEW_POINT_MAX_ATM: return "[K]";
+      case KPIType::PLANT_VESSEL_DIAMETER: return "[m]";
+      case KPIType::PLANT_BED_VOLUME: return "[m3]";
+      case KPIType::PLANT_ADSORBENT_MASS: return "[kg]";
+      case KPIType::PLANT_INERT_MASS: return "[kg]";
+      case KPIType::PLANT_FOOTPRINT: return "[m2]";
       case KPIType::END_PRESSURE_BOTTOM:
       case KPIType::END_PRESSURE_TOP:
       case KPIType::END_PRESSURE_MIN:

@@ -1816,8 +1816,28 @@ class ReactionKPI(_Node):
         return _reaction_kpi(self._sim)
 
 
+class PlantSettings(_Node):
+    """The plant that the simulated column is scaled to (``kpi.plant.*``). Every value is unset
+    (nan) by default. The plant-size KPIs need ``feed_flow`` and at least one of ``max_diameter``
+    and ``min_length_to_diameter``. *New in 0.32.*"""
+
+    feed_flow = Real()
+    """Feed of the whole plant, all components together [mol/s]."""
+    max_diameter = Real()
+    """Largest permitted inner diameter of a vessel [m]."""
+    min_length_to_diameter = Real()
+    """Smallest permitted ratio of the bed length to the vessel diameter [-]."""
+    beds_per_train = Real()
+    """Beds of one train [-], rounded to a whole number. Unset: ``cost.vessel_count``."""
+
+
 class KPISettings(_Node):
-    """The KPI settings that are not per component (``kpi.breakthrough_fraction``)."""
+    """The KPI settings that are not per component (``kpi.breakthrough_fraction``, ``kpi.plant.*``)."""
+
+    @property
+    def plant(self) -> PlantSettings:
+        """The plant-size inputs: ``sim.kpi_settings.plant.feed_flow = 6500``. *New in 0.32.*"""
+        return PlantSettings(self._sim, self._tree_or_raise().groups.get("plant", _Tree()), f"{self._label}.plant")
 
     breakthrough_fraction = Real()
     """Outlet c/c_feed at which the carbon use rate reads the bed volumes treated (liquid decks) [-].

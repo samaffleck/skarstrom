@@ -152,6 +152,10 @@ KPI_LIQUID_KEYS = ("bed_volumes_treated", "bv10", "bv50", "carbon_use_rate")
 # the product gas), so the file of any other deck does not change.
 KPI_DRYING_KEYS = ("product_water_ppmv", "product_dew_point", "product_dew_point_atm", "dew_point_mean",
                    "dew_point_mean_atm", "dew_point_max", "dew_point_max_atm")
+# The plant-size columns: in the run table and in kpis.csv only when the deck sets the kpi.plant.*
+# inputs, so the file of any other deck does not change.
+KPI_PLANT_KEYS = ("plant_trains", "plant_trains_installed", "plant_vessel_diameter", "plant_vessels",
+                  "plant_bed_volume", "plant_adsorbent_mass", "plant_inert_mass", "plant_footprint")
 # The net CO2 removal columns: in the run table only when the deck sets an emission factor and some
 # record has a value.
 KPI_NET_KEYS = ("net_removal_efficiency", "net_removal_rate", "ncrc")
@@ -308,7 +312,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             # The net removal columns only when the deck sets an emission factor.
             net = _emission_factors_set(sim)
             fields = [(f, h) for f, h in KPI_FIELDS
-                      if (f not in KPI_LIQUID_KEYS + KPI_DRYING_KEYS + KPI_NET_KEYS
+                      if (f not in KPI_LIQUID_KEYS + KPI_DRYING_KEYS + KPI_PLANT_KEYS + KPI_NET_KEYS
                           or any(math.isfinite(getattr(k, f)) for k in final))
                       and (f not in KPI_NET_KEYS or net)]
             for k in final:
@@ -335,7 +339,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         with open(os.path.join(args.csv, "kpis.csv"), "w", newline="") as f:
             w = csv.writer(f)
             dry = any(math.isfinite(getattr(k, key)) for k in kpis for key in KPI_DRYING_KEYS)
-            columns = [c for c in KPI_CSV_FIELDS if dry or c[0] not in KPI_DRYING_KEYS]
+            plant = any(k.plant_kpis for k in kpis)
+            columns = [c for c in KPI_CSV_FIELDS if (dry or c[0] not in KPI_DRYING_KEYS)
+                       and (plant or c[0] not in KPI_PLANT_KEYS)]
             columns += _reaction_csv_fields(kpis) + KPI_CSV_DIAGNOSTIC_FIELDS
             w.writerow(["cycle", "component", "valid"] + [h for _, h in columns])
             for k in kpis:

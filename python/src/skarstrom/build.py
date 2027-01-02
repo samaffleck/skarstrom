@@ -1004,6 +1004,10 @@ def to_script(sim: "Simulation", name: str = "sim") -> str:
     if rx.get("key_reactant"):
         basis = "" if rx["basis"] == "catalyst_mass" else f", basis={rx['basis']!r}"
         w(f"{name}.kpi.track_reaction({rx['key_reactant']!r}, products={list(rx['products'])!r}{basis})")
+    plant = sim.kpi_settings.plant
+    for f in plant.fields:
+        if not math.isnan(getattr(plant, f)):
+            w(f"{name}.kpi_settings.plant.{f} = {_literal(sim, plant.path(f))}")
 
     w("")
     w("# ---- solver, cyclic steady state, energy balance --------------------------------------")

@@ -257,6 +257,7 @@ namespace adsim::deck_v2 {
       d.sensitivity_study.policy.settings.emplace_back("css.min_cycles", "3");
       d.emissions.electricity = 0.2;
       d.emissions.adsorbent[ads] = 1.0;
+      d.kpi_config.plant = {1.0, 1.0, 1.0, 1.0};  // kpi.plant.*, absent when unset
       d.cost_estimator.adsorbent_cost_per_kg[ads] = 10.0;
       XYData xy;
       xy.name = "breakthrough";

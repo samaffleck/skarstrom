@@ -153,7 +153,9 @@ TEST(OptimizationCostFunctionTest, KPIIndicesAreStable) {
                 static_cast<int>(KPIType::SORBENT_USED_KG_LIFE) == 36);
   static_assert(static_cast<int>(KPIType::PRODUCT_WATER_PPMV) == 37 &&
                 static_cast<int>(KPIType::DEW_POINT_MAX_ATM) == 43);
-  static_assert(std::size(kKPITypeList) == 44 && std::size(kKPIVariableTypeList) == 12);
+  static_assert(static_cast<int>(KPIType::PLANT_TRAINS) == 44 &&
+                static_cast<int>(KPIType::PLANT_FOOTPRINT) == 51);
+  static_assert(std::size(kKPITypeList) == 52 && std::size(kKPIVariableTypeList) == 12);
   EXPECT_EQ(kKPITypeList[static_cast<int>(KPIType::THERMAL_ENERGY)], "Thermal Energy");
   EXPECT_EQ(GetKPIUnits(KPIVariableType::COOLING_DUTY), "[J/kg]");
   EXPECT_EQ(GetKPIUnits(KPIVariableType::CARBON_USE_RATE), "[kg/m3]");
