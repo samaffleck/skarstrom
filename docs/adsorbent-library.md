@@ -843,7 +843,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 
 *No source data* (not tabulated in the source, and not yet digitised from its figures).
 
-**Used by example decks:** none. No bundled example deck uses this entry.
+**Used by example decks:** `Illustrative_Heatless_Dryer.json`
 
 - Water uses the engine kind toth\_ad with the printed values (bar^-1 converted to 1/Pa, kJ to J): q\_m 13.5 mol/kg, b2\_0 3262 bar^-1, Q2 46.17 kJ/mol, f0 0.286, alpha 0.0073, b3\_0 7.1 bar^-1, Q3 41.37 kJ/mol, n 23.6, T\_0 273.15 K.
 - Hydrogen uses the single-site Langmuir kind: m1 = q\_m, q1 = Q1, b1 = b1\_0 exp(-Q1/(R T0)), because the paper gives b1\_0 at T0 = 273.15 K and the engine kind has its pre-exponential at infinite temperature.
