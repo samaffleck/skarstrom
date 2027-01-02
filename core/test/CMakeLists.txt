@@ -101,6 +101,10 @@ set(ADSIM_SLOW_TESTS
     # Grid sequencing: coarse-to-fine warm starts against a cold fine grid on
     # six decks, three paths each (fine grid half the deck's; 0.1-3 min per deck).
     "*GridSequencing.*"
+    # Core-shell pellets on Haghpanah2013_Fig5Benchmark at 15 cells: the
+    # balances at CSS, and a Newton-Krylov run against the plain run (two runs
+    # to CSS, ~35 s).
+    "CoreShellRuns.BalancesCloseAtCssAndNewtonKrylovAgrees"
     # An inert trace in Nguyen2023_Exp_VII stays at round-off: 20 cycles of the
     # shipped deck, the growth it guards against shows from cycle ~10 (~15 s).
     "LppTrace.*"

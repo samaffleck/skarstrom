@@ -55,6 +55,8 @@ The packed-layer parameters that the laws read are:
 | `layer[ID].particle_diameter` | $d_p$ | m | 10⁻⁵ to 0.01 |
 | `layer[ID].momentum_model` | — | - | 0, 1, 2 (table above) |
 
+The laws do not read the core of a [core-shell pellet](kinetic-models.md#core-shell-pellets). $d_p$ is the outer diameter.
+
 #### Darcy's law with the Kozeny–Carman permeability
 
 $$
@@ -247,6 +249,6 @@ $$
 \frac{-\partial P/\partial z}{(\rho_b - \rho_g)\thinspace g}
 $$
 
-with $\rho_b$ the bulk density of the packing, $\rho_g$ the gas density and $g$ the acceleration of gravity (`UpdateApproachToFluidisation`). Above 1, an unrestrained bed in upward flow lifts. At the end of a run, the solver gives a warning if any step of the last cycle goes above 1 (refer to [Wall Design and Operating Limits](wall-design.md#operating-limit-warnings)).
+with $\rho_b$ the bulk density of the packing (with the cores of [core-shell pellets](kinetic-models.md#core-shell-pellets), *new in 0.32*), $\rho_g$ the gas density and $g$ the acceleration of gravity (`UpdateApproachToFluidisation`). Above 1, an unrestrained bed in upward flow lifts. At the end of a run, the solver gives a warning if any step of the last cycle goes above 1 (refer to [Wall Design and Operating Limits](wall-design.md#operating-limit-warnings)).
 
 *New in 0.30.* In a [radial annulus bed](deck-file-format.md#radial-annulus-bed-shape-version-8), the gas flow is normal to gravity. The ratio is then not defined: all its values are NaN, and there is no warning.

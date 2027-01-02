@@ -257,6 +257,107 @@ Other parts of the model:
 - The engine has no pressure-drop correlation for a specific shape.
 - A structured layer ignores the particle shape.
 
+#### Core-shell pellets
+
+!!! note "New in 0.32"
+    The layer inputs `core_radius_ratio`, `core_density` and `core_heat_capacity`.
+
+A core-shell pellet is a sphere of radius $r_p$ with an inert, non-porous core of radius $R_c$. The adsorbent is the porous shell between $R_c$ and $r_p$. The path of diffusion is shorter than in a plain pellet of the same size. The pressure drop does not change, because the outside of the pellet does not change.
+
+| Path | Symbol | Unit | Registry bounds | Default |
+| --- | --- | --- | --- | --- |
+| `layer[L].core_radius_ratio` | $\kappa = R_c/r_p$ | – | 0 to 0.95 (the run accepts $0 \le \kappa < 1$) | 0 (no core) |
+| `layer[L].core_density` | $\rho_c$ | kg m⁻³ | 500 to 10000 | not set (0) |
+| `layer[L].core_heat_capacity` | $C_{p,c}$ | J kg⁻¹ K⁻¹ | 100 to 2000 | not set (0) |
+
+- `particle_diameter` stays the outer diameter of the pellet.
+- All the properties of the adsorbent stay those of the **shell material**: `solid_density`, `heat_capacity`, `particle_void_fraction`, the isotherm (mol per kg of shell) and the kinetics.
+- With a core, you must give the core density and the core heat capacity. They have no default.
+- Without a core, the engine does not use the two core properties, and a saved deck does not hold the three inputs.
+
+```python
+cored = skarstrom.examples.Perez2019_A.load()
+layer = cored.layers[0]
+layer.core_radius_ratio = 0.6       # the core is 0.6 of the pellet radius
+layer.core_density = 3900           # [kg/m3]
+layer.core_heat_capacity = 880      # [J/(kg-K)]
+print(cored.run(cycles=2).status)
+```
+
+**Rate coefficient.** The macropore and surface terms use the factor $F(\kappa)$ in place of 15, on the outer radius $r_p$ (`ShellLdfFactor` in `core/include/adsim/objects/porous_media.h`):
+
+$$
+k = F(\kappa)\thinspace\frac{D}{r_p^2}, \qquad F(\kappa) = \frac{15\thinspace(1 + \kappa + \kappa^2)}{(1-\kappa)^2\thinspace(1 + 3\kappa + 6\kappa^2 + 5\kappa^3)}
+$$
+
+| $\kappa$ | $\kappa^3$ | $F$ | $F/15$ | $3/(1-\kappa)^2$ |
+| --- | --- | --- | --- | --- |
+| 0 | 0.000 | 15 | 1.00 | 3.0 |
+| 0.2 | 0.008 | 15.5 | 1.03 | 4.7 |
+| 0.4 | 0.064 | 18.7 | 1.25 | 8.3 |
+| 0.5 | 0.125 | 22.7 | 1.51 | 12.0 |
+| 0.6 | 0.216 | 30.4 | 2.03 | 18.7 |
+| 0.7 | 0.343 | 47.1 | 3.14 | 33.3 |
+| 0.8 | 0.512 | 93.4 | 6.22 | 75.0 |
+| 0.9 | 0.729 | 333.1 | 22.20 | 300.0 |
+| 0.95 | 0.857 | 1263 | 84.19 | 1200.0 |
+
+The film term uses the shell volume for each outer surface, $V/S = (1-\kappa^3)\thinspace r_p/3$. The micropore term and the lumped coefficient do not change. Write a lumped `k` for the pellet that you have: the engine does not correct it for the core.
+
+**Derivation.** This is a derivation from the linear driving force assumption, not a formula from a paper. The assumption is an uptake rate that is equal at each point of the shell. With $x = r/r_p$:
+
+1. The balance of the shell is $\dfrac{D}{r_p^2}\thinspace\dfrac{1}{x^2}\dfrac{d}{dx}\left(x^2\thinspace\dfrac{dq}{dx}\right) = s$, with $s = d\bar q/dt$. The core is impermeable: $dq/dx = 0$ at $x = \kappa$. At the surface, $q(1) = q_s$.
+2. One integration gives $\dfrac{dq}{dx} = \dfrac{s\thinspace r_p^2}{3D}\left(x - \dfrac{\kappa^3}{x^2}\right)$.
+3. A second integration gives $q_s - q(x) = \dfrac{s\thinspace r_p^2}{3D}\left[\dfrac{1 - x^2}{2} + \kappa^3\left(1 - \dfrac{1}{x}\right)\right]$.
+4. The mean over the shell volume is $q_s - \bar q = \dfrac{3}{1-\kappa^3}\displaystyle\int_\kappa^1 (q_s - q)\thinspace x^2\thinspace dx = \dfrac{s\thinspace r_p^2}{D}\thinspace\dfrac{1 - 5\kappa^3 + 9\kappa^5 - 5\kappa^6}{15\thinspace(1-\kappa^3)}$.
+5. Thus $F = \dfrac{15\thinspace(1-\kappa^3)}{1 - 5\kappa^3 + 9\kappa^5 - 5\kappa^6}$. The factors $(1-\kappa)^3$ of the denominator and $(1-\kappa)$ of the numerator give the form above.
+
+The limits are $F(0) = 15$, the sphere, and $F \to 3/(1-\kappa)^2$ for a thin shell, the slab of half-thickness $r_p - R_c$. The slowest mode of the diffusion equation in the shell decays at the rate $\lambda^2 D/r_p^2$, where $\lambda$ is the first positive root of $\tan[\lambda(1-\kappa)] = -\kappa\lambda$. $F$ is 15/π² = 1.52 times this rate for the sphere. The ratio decreases to 12/π² = 1.22 for the thin shell. Thus the linear driving force has a smaller error for a shell than for a plain sphere. `core/test/unit/test_core_shell.cpp` compares $F$ and the decay rate with a finite-volume solution of the shell.
+
+**Whole-pellet properties.** With $\phi = \kappa^3$ and the subscript $s$ for the shell material (the [mixture](mixed-layers.md#mixing-rules) of the solids of the layer):
+
+$$
+\varepsilon_p = (1-\phi)\thinspace\varepsilon_{p,s}, \qquad
+\rho_p = (1-\phi)\thinspace\rho_s + \phi\thinspace\rho_c, \qquad
+C_{ps} = \frac{(1-\phi)\thinspace\rho_s\thinspace C_{ps,s} + \phi\thinspace\rho_c\thinspace C_{p,c}}{\rho_p}
+$$
+
+| Quantity | Basis with a core | Function or parameter |
+| --- | --- | --- |
+| Loading $q$, isotherm, rate of uptake, rate of a reaction | kg of shell | `GetAdsorbentBulkDensities` |
+| Adsorbed phase in the mass and energy balances | Shell mass per bed volume, $(1-\varepsilon_b)(1-\phi)\rho_s$ | `GetAdsorbentBulkDensity` |
+| $\rho_p$ and $\varepsilon_p$ inside the capacity factor $K$ | Shell material | `solid_density`, `macropore_void_fraction` |
+| Gas in the pores (total voidage) | Whole pellet, $(1-\phi)\thinspace\varepsilon_{p,s}$ | `GetEffectiveParticleVoidFraction` |
+| Heat capacity of the bed, [approach to fluidisation](momentum-balance.md#approach-to-fluidisation) | Whole-pellet bulk density, $\rho_b = (1-\varepsilon_b)\thinspace\rho_p$ | `GetBulkDensity` |
+| Solid thermal conductivity | Shell material | `GetEffectiveThermalConductivity` |
+| Pressure drop, dispersion, $a_v$, Sh and Nu | Outer diameter $d_p$, no change | `particle_diameter` |
+| `productivity_mass`, the adsorbent mass of the bed (`adsorbent_mass`), `carbon_use_rate` | kg of whole pellet, core included | `GetAdsorbentMass` |
+| Space-time yield of a catalyst | kg of shell | [Reaction KPIs](performance-metrics.md#reaction-kpis) |
+| Adsorbent cost (`cost.adsorbent[A].cost_per_kg`), embodied emissions (`emissions.adsorbent[A]`) | kg of shell. The core has no cost and no emissions. | `GetAdsorbentBulkDensities` |
+
+**Limits of the model:**
+
+- The pellet has one temperature. The engine does not calculate the conduction of heat between the core and the shell.
+- The solid conductivity is that of the shell. For a core that conducts well, give `thermal_conductivity` the value of the whole pellet.
+- The core belongs to the layer. All the pellets of a layer have the same core. Thus core-shell pellets and plain beads cannot be in one mixed layer. Use two layers, or an average pellet.
+- Cylinders and structured layers cannot have a core: the run stops with an error.
+- The `thiele` and `dusty_gas` [effectiveness factors](reactions.md#effectiveness-factor) are those of a full sphere. With a core, the run stops with an error. Use `constant`.
+- The core does not adsorb and has no pores. For a porous inert core, this model does not apply.
+
+**An equivalent plain pellet.** A plain pellet gives the same run if you convert each input to the whole pellet by hand. Use this to compare with a code that has no core. With $w = (1-\phi)\rho_s/\rho_p$, the mass fraction of the shell:
+
+| Input | Value for the plain pellet |
+| --- | --- |
+| `solid_density`, `heat_capacity` | $\rho_p$, $C_{ps}$ (above) |
+| `particle_void_fraction`, `macropore_void_fraction` | $(1-\phi)$ times the shell value |
+| Each saturation loading of the isotherm | $w$ times the shell value |
+| `tortuosity` | $15/F$ times the shell value |
+| `surface_diffusivity` | $F/15$ times the shell value |
+
+The loadings of the plain pellet are then per kg of whole pellet, and the adsorbent cost is per kg of whole pellet.
+
+#### Diffusivities, temperatures and porosities
+
 **Molecular diffusivity.** By default (`molecular_diffusion_coefficient` = 0), $D_{m,i}$ is the value that the engine calculates in each cell ([Transport Correlations](transport-correlations.md#molecular-diffusivity-of-each-component)):
 
 - **Gas.** The engine uses the local gas temperature and pressure. In a two-component gas, $D_{m,i}$ is the Chapman–Enskog binary diffusivity $D_{12}$ (the self-diffusivity for one component). With three or more components, it is Wilke's equation over the binary $D_{ij}$, with the mole fractions of the other components as weights: $D_{m,i} = \sum_{j\ne i} y_j \big/ \sum_{j\ne i} (y_j/D_{ij})$. Wilke's equation is the effective diffusivity of $i$ through a stagnant mixture of the others (Wilke 1950). Blanc's law is its limit for a trace of $i$. The [pore-flux closure](#pore-flux-closure) sets how the macropore term uses $D_{m,i}$. This value changes as $1/P$. At an evacuation pressure of 3–10 kPa, it is 10–33 times its value at 1 bar, and so is the macropore coefficient.
@@ -368,6 +469,7 @@ $$
 
 The geometry of the display equation:
 
+- If the pellets of the layer have a [core](#core-shell-pellets), the film term has the factor $(1-\kappa^3)$, and the macropore and surface terms have $F$ in place of 15. The definition of $F$ is one of the lines. *New in 0.32.*
 - If the adsorbent is in a packed layer, the deck view uses the fragments and the film correlation of that layer (sphere or cylinder). With several packed layers, it uses the first layer that holds the adsorbent.
 - If the adsorbent is only in structured layers, the deck view uses the slab fragments.
 - If the adsorbent is in the two types of layer, `equation` is the packed form and `equation_slab` is the slab form.

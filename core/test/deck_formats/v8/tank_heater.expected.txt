@@ -249,6 +249,9 @@ bed.diameter	0.027	0.027
 layer[1].length	0.345	0.34499999999999997
 layer[1].cells	60	60
 layer[1].mass_fraction[1]	1	1
+layer[1].core_radius_ratio	0	0
+layer[1].core_density	0	0
+layer[1].core_heat_capacity	0	0
 layer[1].bed_void_fraction	0.588801739528384	0.58880173952838399
 layer[1].particle_diameter	0.00206	0.0020600000000000002
 layer[1].momentum_model	1	1

@@ -122,6 +122,8 @@ $$
 
 $A$ is the bed cross-section, $L$ the layer length, $\varepsilon_b$ the void fraction of the layer (the open frontal area of a structured layer) and $\rho_{mix}$ the mixture solid density of the layer ([Mixed Adsorbent Layers](mixed-layers.md)). The mass includes inert solids: the diluent of a mixed layer (for example glass beads) and each layer that is fully inert. The space-time yield of the [reaction KPIs](#reaction-kpis) divides by the catalyst mass only.
 
+With [core-shell pellets](kinetic-models.md#core-shell-pellets) *(new in 0.32)*, $\rho_{mix}$ is the density of the whole pellet. Thus the mass includes the cores, and `productivity_mass` is per kg of whole pellet. The adsorbent cost and the embodied emissions use the shell mass only. `sorbent_used_kg` counts the cores in the first fill only, as it does for each solid that the run does not replace.
+
 > **Electrical Energy needs compression power.** If you want a non-zero electrical energy, enable **Calculate pump power** (or use a pump device) on the [boundary conditions](boundary-conditions.md#pumps-compressors-and-vacuum-pumps) that do work: pressurisation, blowdown and evacuation. Set their efficiency and energy models.
 
 ### Energy: the three figures and their units

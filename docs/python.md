@@ -453,7 +453,7 @@ print(mono.describe()["layers"][0]["kind"], channels.cell_density, sheets.gap)
 
 | Kind | Fields |
 |---|---|
-| `packed` | `bed_void_fraction`, `particle_diameter`, `particle_shape`, `momentum_model`, `film_correlation` |
+| `packed` | `bed_void_fraction`, `particle_diameter`, `particle_shape`, `momentum_model`, `film_correlation`, and for [core-shell pellets](kinetic-models.md#core-shell-pellets) `core_radius_ratio`, `core_density` [kg/m³], `core_heat_capacity` [J/(kg K)] (*New in 0.32.*) |
 | `monolith` | `channel_shape` (`square` or `circular`), `cell_density` [1/m²], `wall_thickness` [m], `washcoat_thickness` [m], `entrance_effects` |
 | `laminate` | `sheet_thickness` [m], `gap` [m], `washcoat_thickness` [m], `entrance_effects` |
 

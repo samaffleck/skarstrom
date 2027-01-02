@@ -115,7 +115,12 @@ namespace adsim {
     std::vector<double> permeability; // viscous permeability K [m2] (A = mu / K)
     std::vector<double> inertial_coefficient; // Ergun inertial beta [1/m] (B = beta * rho); 0 for Darcy
     std::vector<double> Cps;
+    // Solid mass per bed volume [kg/m3], the cores of core-shell pellets
+    // included: the weight and the thermal mass of the bed.
     std::vector<double> bulk_density;
+    // Adsorbent mass per bed volume [kg/m3], what an aggregate loading
+    // [mol/kg] is per: bulk_density without the cores (equal without a core).
+    std::vector<double> adsorbent_bulk_density;
     std::vector<double> et;
     std::vector<double> eb;
     std::vector<double> ep;
@@ -159,11 +164,11 @@ namespace adsim {
     // Per-adsorbent decomposition of the packing, used by the source terms so
     // each adsorbent contributes its own (rho_b,k * dq_k/dt) without an
     // effective isotherm. For a single-adsorbent cell, the single entry's
-    // bulk_density equals `bulk_density[i]` and dH_ads equals `dH`.
+    // bulk_density equals `adsorbent_bulk_density[i]` and dH_ads equals `dH`.
     struct CellAdsorbent {
       AdsorbentID id;
       double mass_fraction;  // w_k in this cell's layer [-]
-      double bulk_density;   // (1 - eb) * rho_mix * w_k  [kg adsorbent k / m3 bed]
+      double bulk_density;   // (1 - eb) * rho_mix * w_k  [kg adsorbent k / m3 bed]; with a core times (1 - kappa^3)
     };
     std::vector<std::vector<CellAdsorbent>> cell_adsorbents; // per cell; empty in void/ghost cells
     // Heat of adsorption per adsorbent per component, per cell [J/mol].

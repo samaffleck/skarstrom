@@ -56,6 +56,8 @@ namespace adsim {
             // Not in the version 1 archive (see UserData::Clone).
             d.fluid.thermal_conductivity_mode_ = live_.fluid.thermal_conductivity_mode_;
             d.fluid.thermal_conductivity_ = live_.fluid.thermal_conductivity_;
+            for (size_t i = 0; i < live_.bed.layers_.layers_.size(); ++i)
+              d.bed.layers_.layers_[i].CopyCore(live_.bed.layers_.layers_[i]);
             d.settings.css.method_ = CSSMethod::NONE;
             d.settings.acc_css.method_ = AccelerationMethod::NONE;
           }

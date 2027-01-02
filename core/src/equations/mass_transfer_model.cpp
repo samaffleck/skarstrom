@@ -101,7 +101,7 @@ namespace adsim {
     auto& T = state.fluid_temperature.var;
     auto& Dmi = state.molecular_diffusion.at(component).var;
     double ep = macropore_void_fraction_;
-    const auto geo = layer.GetDiffusionGeometry();  // Glueckauf (1955): sphere 60 / d_p^2, slab 3 / l^2
+    const auto geo = layer.GetDiffusionGeometry();  // Glueckauf (1955): sphere 60 / d_p^2 (4 F(kappa) with a core), slab 3 / l^2
     const double c_ldf = geo.c;
     double dp = geo.length;
     double tortuosity = tortuosity_;
@@ -131,7 +131,7 @@ namespace adsim {
     const double R = constants::kIdealGasConstant;
 
     const double ep = macropore_void_fraction_;
-    const auto geo = layer.GetDiffusionGeometry();  // Glueckauf (1955): sphere 60 / d_p^2, slab 3 / l^2
+    const auto geo = layer.GetDiffusionGeometry();  // Glueckauf (1955): sphere 60 / d_p^2 (4 F(kappa) with a core), slab 3 / l^2
     const double c_ldf = geo.c;
     const double dp = geo.length;
     const double tortuosity = tortuosity_;
@@ -243,12 +243,14 @@ namespace adsim {
     }
     double dp = layer.particle_diameter_;
     double rp = dp / 2.0;
+    const auto geo = layer.GetDiffusionGeometry();
+    const double c_r = geo.OnRadius();  // 15; F(kappa) with a core
 
     int N = mtc.size();
     for (int n = layer.domain_.start_index; n <= layer.domain_.end_index; ++n) {
       double kf = Sh[n] * Dmi[n] / dp;
-      double film = rp / (3.0 * kf);
-      double molecular = tortuosity_ * rp * rp / (15.0 * ep * Dmi[n]);
+      double film = geo.core ? geo.volume_to_surface / kf : rp / (3.0 * kf);
+      double molecular = tortuosity_ * rp * rp / (c_r * ep * Dmi[n]);
       mtc[n] = 1.0 / (film + molecular);
     }
   }
@@ -372,6 +374,7 @@ namespace adsim {
     const auto geo = layer.GetDiffusionGeometry();
     const double l = geo.length;
     const double c_geo = geo.c;
+    const double c_r = geo.OnRadius();  // spheres: 15; F(kappa) with a core
     const double dh = structured ? layer.GetHydraulicDiameter() : 0.0;
     const double dp = layer.particle_diameter_;
     const double rp = dp / 2.0;
@@ -395,9 +398,9 @@ namespace adsim {
       } else {
         if (film_on) {
           const double kf = Sh[n] * Dmi[n] / dp;
-          film = rp / (3.0 * kf);
+          film = geo.core ? geo.volume_to_surface / kf : rp / (3.0 * kf);
         }
-        if (macro_on) macro = tau * rp * rp / (15.0 * ep * Dp);
+        if (macro_on) macro = tau * rp * rp / (c_r * ep * Dp);
       }
       if (micro_on) micro = rc * rc / (15.0 * Dc0 * std::exp(-Ea / (R * T[n])));
       mtc[n] = 1.0 / ((f_film * K) * film + K * macro + micro);
@@ -940,6 +943,7 @@ namespace adsim {
     const auto geo = layer.GetDiffusionGeometry();
     const double l = geo.length;
     const double c_geo = geo.c;
+    const double c_r = geo.OnRadius();  // spheres: 15; F(kappa) with a core
     const double dh = structured ? layer.GetHydraulicDiameter() : 0.0;
     const double dp = layer.particle_diameter_;
     const double rp = dp / 2.0;
@@ -984,11 +988,11 @@ namespace adsim {
       } else {
         if (r.film) {
           const double kf = Sh[n] * Dmi[n] / dp;
-          film = rp / (3.0 * kf);
+          film = geo.core ? geo.volume_to_surface / kf : rp / (3.0 * kf);
         }
         if (r.macropore) {
-          if (surface) macro = tau * rp * rp / (15.0 * ep * Dp + 15.0 * tau * K * Ds);
-          else macro = tau * rp * rp / (15.0 * ep * Dp);
+          if (surface) macro = tau * rp * rp / (c_r * ep * Dp + c_r * tau * K * Ds);
+          else macro = tau * rp * rp / (c_r * ep * Dp);
         }
       }
       if (r.micropore) micro = rc * rc / (15.0 * Dc0 * std::exp(-Ea / (R * T[n])));

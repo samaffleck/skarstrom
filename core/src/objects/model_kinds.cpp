@@ -1099,7 +1099,8 @@ std::string Aligned(std::string line) {
 }  // namespace
 
 std::string MassTransferEquationLatex(const MassTransferCoefficientSeriesResistance& model, DiffusionShape shape,
-                                      const FilmCorrelation* film) {
+                                      const FilmCorrelation* film, bool core) {
+  core = core && shape == DiffusionShape::Sphere;
   const KindDescriptor& kind = ResistanceKind();
   const bool molecular = model.MolecularDiffusion();
   const bool knudsen = model.KnudsenDiffusion();
@@ -1119,10 +1120,18 @@ std::string MassTransferEquationLatex(const MassTransferCoefficientSeriesResista
       for (const ResistanceDescriptor& child : kind.resistances)
         if (child.parent == r.tag && model.Enabled(child.tag) && !child.Fragments(shape).parent_term.empty())
           term = child.Fragments(shape).parent_term;
+      if (core && r.tag == "film") ReplaceAll(term, "{K}r_p", R"(\left(1 - \kappa^{3}\right){K}r_p)");
+      if (core && r.tag == "macropore") {
+        ReplaceAll(term, R"({15\,)", R"({F\,)");
+        ReplaceAll(term, R"({15\left()", R"({F\left()");
+      }
       ReplaceAll(term, "{K}", r.scaled_by_capacity ? "K\\," : "");
       ReplaceAll(term, "{D}", pore_d);
       terms.push_back(term);
     }
+    if (core && r.tag == "macropore")
+      wheres.push_back(R"(F = \frac{15\left(1 + \kappa + \kappa^{2}\right)}{\left(1 - \kappa\right)^{2})"
+                       R"(\left(1 + 3\,\kappa + 6\,\kappa^{2} + 5\,\kappa^{3}\right)})");
     // Both pore diffusivities: the Bosanquet mean, before the D_K line.
     if (r.tag == "knudsen" && molecular)
       wheres.push_back(stagnant ? R"(\frac{1}{D_{B,i}} = \frac{1}{D_{K,i}} + \frac{S_i}{D_{m,i}})"
@@ -1160,7 +1169,8 @@ DiffusionShape LayerDiffusionShape(const MixedAdsorbentLayer& layer) {
 std::string MassTransferEquationLatex(const MassTransferCoefficientSeriesResistance& model,
                                       const MixedAdsorbentLayer& layer) {
   const DiffusionShape shape = LayerDiffusionShape(layer);
-  return MassTransferEquationLatex(model, shape, shape == DiffusionShape::Slab ? nullptr : &layer.film_correlation_);
+  return MassTransferEquationLatex(model, shape, shape == DiffusionShape::Slab ? nullptr : &layer.film_correlation_,
+                                   layer.HasCore());
 }
 
 }  // namespace adsim

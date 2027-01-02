@@ -170,6 +170,8 @@ $$
 | $\varepsilon_p$ | `particle_void_fraction` of the adsorbent | – |
 | $r_p$ | `pore_structure.pore_radius` of the adsorbent (default 0 = not set) | m |
 
+The two diffusion modes need plain pellets. With [core-shell pellets](kinetic-models.md#core-shell-pellets) *(new in 0.32)*, the deck checks give an error. Use `constant`.
+
 **Key reactant.** The key reactant A is `key_component`. It must be a reactant of the reaction, or the deck checks give an error. Give it with `rx.set_effectiveness(mode, key_component=...)`, with `key_component=` in `add_reaction`, or as the last argument of `sim.edit.set_reaction_effectiveness`. `SetStoichiometricCoefficient` clears a key that stops being a reactant. Then give the key again.
 
 - A reaction that runs backwards at the surface ($r_s < 0$) has the same treatment, with A as the product.

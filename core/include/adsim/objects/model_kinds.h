@@ -290,10 +290,13 @@ const KindDescriptor& ResistanceKind();
 // on in a packed shape, the correlation's Sh, Re and Sc after k_f), then the
 // closure's S_i line, then the capacity mode's. Each line is aligned on
 // its first " = " ("&="), the whole inside \begin{aligned} ... \end{aligned}.
+// With `core` (spheres with an inert core, kappa = R_c / r_p) the film term
+// has the factor (1 - kappa^3) and the macropore term F(kappa) in place of 15,
+// with the definition of F.
 // Without definitions, the one line alone. Empty when no enabled term has a
 // fragment for the shape.
 std::string MassTransferEquationLatex(const MassTransferCoefficientSeriesResistance& model, DiffusionShape shape,
-                                      const FilmCorrelation* film = nullptr);
+                                      const FilmCorrelation* film = nullptr, bool core = false);
 // The definition lines of a packed layer's film correlation: Sh, Re and Sc.
 std::vector<std::string> FilmCorrelationLatex(FilmCorrelation c);
 // The same for the shape and film correlation of `layer` (LayerDiffusionShape;
