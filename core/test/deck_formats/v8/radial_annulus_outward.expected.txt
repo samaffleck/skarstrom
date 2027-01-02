@@ -266,6 +266,10 @@ kpi.reaction.product[CarbonDioxide]	false	0
 kpi.reaction.product[Nitrogen]	false	0
 kpi.reaction.basis	0	0
 kpi.breakthrough_fraction	0.1	0.10000000000000001
+kpi.plant.feed_flow	nan	nan
+kpi.plant.max_diameter	nan	nan
+kpi.plant.min_length_to_diameter	nan	nan
+kpi.plant.beds_per_train	nan	nan
 cost.vessel_count	1	1
 cost.train_count	1	1
 cost.operating_days_per_year	330	330

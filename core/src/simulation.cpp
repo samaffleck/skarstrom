@@ -22,6 +22,7 @@
 #include "adsim/solver/cyclic_steady_state.h"
 #include "adsim/solver/kpis.h"
 #include "adsim/solver/parameterisation.h"
+#include "adsim/solver/plant_size.h"
 
 namespace adsim {
 
@@ -1076,6 +1077,8 @@ namespace adsim {
     std::vector<KPIRecord> out = ComputeCycleKPIs(data_->kpi_config, data_->cycle.step_list_, Log(), Boundaries(), c);
     // The net CO2 removal of the deck's current emission factors.
     ApplyNetRemovalKPIs(out, *data_, Log().sys_data.adsorbent_mass, Log().sys_data.CycleTime(c));
+    // The plant size of the deck's current kpi.plant.* inputs.
+    ApplyPlantSizeKPIs(out, *data_, Log(), Boundaries(), c);
     return out;
   }
 

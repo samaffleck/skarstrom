@@ -39,7 +39,7 @@ The root of the view has these fields:
 | `connections` | The connections between endpoints. |
 | `kpis` | The KPI configuration. The entry of each component also lists its `kpi[C].tracked` value. |
 | `reaction_kpi` | The reaction KPI configuration: `key_reactant`, `products`, `basis` and the `kpi.reaction.*` values. |
-| `kpi_settings` | `kpi.breakthrough_fraction`. *New in 0.19.* |
+| `kpi_settings` | `kpi.breakthrough_fraction` (*New in 0.19.*) and the [plant size](performance-metrics.md#plant-size) inputs `kpi.plant.*` (*New in 0.32.*). |
 | `variables` | The user variables. |
 | `cost` | The cost estimate (`cost.*`). |
 | `lifetime` | The [lifetime-run](degradation.md#lifetime-runs) settings (`lifetime.*`). *New in 0.20.* |

@@ -360,7 +360,7 @@ def test_nan_free_reads():
     sim = EX.Perez2019_A.load()
     for p in sim.parameters():
         # The emission factors and the adsorbent prices are unset (NaN) until given: unset is not 0
-        # (performance-metrics.md).
-        if p.kind in ("real", "expression") and not p.path.startswith("emissions.") \
+        # (performance-metrics.md). So are the plant-size inputs.
+        if p.kind in ("real", "expression") and not p.path.startswith(("emissions.", "kpi.plant.")) \
                 and not p.path.endswith(".cost_per_kg"):
             assert isinstance(sim.get(p.path), float) and not math.isnan(sim.get(p.path))

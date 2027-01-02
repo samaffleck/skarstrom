@@ -3254,6 +3254,9 @@
           "$ref": "#/definitions/Value",
           "description": "breakthrough fraction of the carbon use rate"
         },
+        "plant": {
+          "$ref": "#/definitions/Kpi.plant"
+        },
         "components": {
           "$ref": "#/definitions/Kpi.components"
         }
@@ -3265,6 +3268,28 @@
       "additionalProperties": {
         "$ref": "#/definitions/KpiComponent"
       }
+    },
+    "Kpi.plant": {
+      "type": "object",
+      "properties": {
+        "feed_flow": {
+          "$ref": "#/definitions/Value",
+          "description": "feed flow of the plant [mol/s]"
+        },
+        "max_diameter": {
+          "$ref": "#/definitions/Value",
+          "description": "maximum vessel diameter [m]"
+        },
+        "min_length_to_diameter": {
+          "$ref": "#/definitions/Value",
+          "description": "minimum bed length over vessel diameter"
+        },
+        "beds_per_train": {
+          "$ref": "#/definitions/Value",
+          "description": "beds per train (unset: cost.vessel_count)"
+        }
+      },
+      "additionalProperties": false
     },
     "Kpi.reaction": {
       "type": "object",

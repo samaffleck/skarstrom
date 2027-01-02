@@ -194,8 +194,11 @@ namespace adsim {
         Set(root, "connections", Connections(), a_);
         Set(root, "kpis", Kpis(), a_);
         Set(root, "reaction_kpi", ReactionKpi(), a_);
-        // The KPI settings that are not per component (kpi.breakthrough_fraction).
-        Set(root, "kpi_settings", Node("kpi.breakthrough_fraction"), a_);
+        // The KPI settings that are not per component (kpi.breakthrough_fraction, kpi.plant.*).
+        Value kpi_settings = Node("kpi.breakthrough_fraction");
+        for (const auto* p : pool_.Claim("kpi.plant."))
+          kpi_settings["values"].PushBack(ParameterValue(*p, "kpi.", a_), a_);
+        Set(root, "kpi_settings", std::move(kpi_settings), a_);
         Set(root, "variables", Variables(), a_);
         Set(root, "cost", Node("cost."), a_);
         Set(root, "lifetime", Node("lifetime."), a_);

@@ -18,6 +18,7 @@
 #include "adsim/solver/kpi_quadrature.h"
 #include "adsim/solver/kpis.h"
 #include "adsim/solver/log.h"
+#include "adsim/solver/plant_size.h"
 
 namespace adsim {
 
@@ -49,6 +50,15 @@ namespace adsim {
         {"dew_point_mean_atm", &KPIRecord::dew_point_mean_atm, "K"},
         {"dew_point_max", &KPIRecord::dew_point_max, "K"},
         {"dew_point_max_atm", &KPIRecord::dew_point_max_atm, "K"},
+        // Plant size (NaN without the plant inputs).
+        {"plant_trains", &KPIRecord::plant_trains, "-"},
+        {"plant_trains_installed", &KPIRecord::plant_trains_installed, "-"},
+        {"plant_vessel_diameter", &KPIRecord::plant_vessel_diameter, "m"},
+        {"plant_vessels", &KPIRecord::plant_vessels, "-"},
+        {"plant_bed_volume", &KPIRecord::plant_bed_volume, "m3"},
+        {"plant_adsorbent_mass", &KPIRecord::plant_adsorbent_mass, "kg"},
+        {"plant_inert_mass", &KPIRecord::plant_inert_mass, "kg"},
+        {"plant_footprint", &KPIRecord::plant_footprint, "m2"},
         // Reaction KPIs (NaN without a reaction KPI configuration).
         {"conversion", &KPIRecord::conversion, "mol/mol"},
         {"selectivity", &KPIRecord::selectivity, "mol/mol"},
@@ -597,8 +607,10 @@ namespace adsim {
                           const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
                           const UserData* data) {
     records_[cycle] = ComputeCycleKPIs(config, steps, eq_log, b_log, cycle);
-    if (data)
+    if (data) {
       ApplyNetRemovalKPIs(records_[cycle], *data, eq_log.sys_data.adsorbent_mass, eq_log.sys_data.CycleTime(cycle));
+      ApplyPlantSizeKPIs(records_[cycle], *data, eq_log, b_log, cycle);
+    }
     step_pressures_[cycle] = ComputeStepEndPressures(steps, eq_log, b_log, cycle);
   }
 

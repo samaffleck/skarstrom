@@ -147,6 +147,27 @@ namespace adsim {
     std::vector<std::string> emissions_missing;
     std::vector<std::string> emissions_excluded;
 
+    // ---- Plant size (solver/plant_size.h) -----------------------------------
+    // The plant that treats KPIConfig::plant.feed_flow with trains of the
+    // simulated column. `plant_kpis` is true on a valid record when the
+    // inputs are set; otherwise it is false and every field is NaN.
+    //   plant_trains            plant feed over the mean feed of one train [-]
+    //   plant_trains_installed  plant_trains rounded up                    [-]
+    //   plant_vessel_diameter   inner diameter of each vessel              [m]
+    //   plant_vessels           installed trains times the beds per train  [-]
+    //   plant_bed_volume, plant_adsorbent_mass, plant_inert_mass
+    //                           of all the installed vessels          [m3, kg]
+    //   plant_footprint         cross-section of all the vessels          [m2]
+    bool plant_kpis = false;
+    double plant_trains = std::numeric_limits<double>::quiet_NaN();
+    double plant_trains_installed = std::numeric_limits<double>::quiet_NaN();
+    double plant_vessel_diameter = std::numeric_limits<double>::quiet_NaN();
+    double plant_vessels = std::numeric_limits<double>::quiet_NaN();
+    double plant_bed_volume = std::numeric_limits<double>::quiet_NaN();
+    double plant_adsorbent_mass = std::numeric_limits<double>::quiet_NaN();
+    double plant_inert_mass = std::numeric_limits<double>::quiet_NaN();
+    double plant_footprint = std::numeric_limits<double>::quiet_NaN();
+
     // Cycle mole balance of the component [-]: (moles that entered through
     // every endpoint of every step, net, minus the change of the column's gas
     // and adsorbed inventory over the cycle) over the moles that entered,
@@ -363,7 +384,8 @@ namespace adsim {
     // Compute and keep the KPIs and step-end pressures of `cycle` (replaces
     // an earlier record of it).
     // With `data`, the records also carry the net CO2 removal KPIs of its
-    // emission factors (solver/emissions.h, ApplyNetRemovalKPIs).
+    // emission factors (solver/emissions.h, ApplyNetRemovalKPIs) and the
+    // plant-size KPIs (solver/plant_size.h, ApplyPlantSizeKPIs).
     void Record(const KPIConfig& config, const std::vector<Step>& steps,
                 const EquationLog& eq_log, const BoundaryLog& b_log, int cycle,
                 const UserData* data = nullptr);

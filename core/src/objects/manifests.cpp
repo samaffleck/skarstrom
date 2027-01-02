@@ -73,6 +73,14 @@ namespace adsim {
         {"dew_point_mean_atm", "lower"},
         {"dew_point_max", "lower"},
         {"dew_point_max_atm", "lower"},
+        {"plant_trains", "lower"},
+        {"plant_trains_installed", "lower"},
+        {"plant_vessel_diameter", "lower"},
+        {"plant_vessels", "lower"},
+        {"plant_bed_volume", "lower"},
+        {"plant_adsorbent_mass", "lower"},
+        {"plant_inert_mass", "lower"},
+        {"plant_footprint", "lower"},
         {"cost_per_kg_life", "lower"},
         {"cost_per_kg_life_undiscounted", "lower"},
         {"net_removal_efficiency", "higher"},
@@ -169,6 +177,25 @@ namespace adsim {
         {"dew_point_max_atm", "Maximum dew point (1 atm)", "max dew point (1 atm)", "K", "drying",
          "Highest outlet dew point over the product steps, at 1 atm. Below 0.01 degC it is the frost point, or "
          "the dew point over supercooled water (the dew point curve of the KPI settings)."},
+        // Plant size (solver/plant_size.h; NaN without the kpi.plant.* inputs).
+        {"plant_trains", "Plant trains", "plant trains", "-", "plant",
+         "Plant feed (kpi.plant.feed_flow) over the mean feed of one train at the simulated velocity: a real "
+         "number, for optimisation. NaN without the kpi.plant.* inputs."},
+        {"plant_trains_installed", "Plant trains (installed)", "installed trains", "-", "plant",
+         "The plant trains rounded up to a whole number."},
+        {"plant_vessel_diameter", "Plant vessel diameter", "vessel diameter", "m", "plant",
+         "Inner diameter of each vessel: the largest that kpi.plant.max_diameter and "
+         "kpi.plant.min_length_to_diameter permit at the simulated bed length."},
+        {"plant_vessels", "Plant vessels", "vessels", "-", "plant",
+         "Installed trains times the beds per train."},
+        {"plant_bed_volume", "Plant bed volume", "plant bed volume", "m3", "plant",
+         "Packed bed volume of all the installed vessels."},
+        {"plant_adsorbent_mass", "Plant adsorbent mass", "plant adsorbent", "kg", "plant",
+         "Mass of the solids that adsorb or react, in all the installed vessels."},
+        {"plant_inert_mass", "Plant inert mass", "plant inert", "kg", "plant",
+         "Mass of the solids with only Inert isotherms and no reactions, in all the installed vessels."},
+        {"plant_footprint", "Plant footprint", "footprint", "m2", "plant",
+         "Inner cross-section of all the installed vessels, without walls or the space between them."},
         // Reaction KPIs (KPIConfig::reaction): only on the key reactant's and the products' records.
         {"conversion", "Conversion", "conversion", "mol/mol", "reaction",
          "Moles of the key reactant the reactions consumed per mole of it fed, over the cycle (key reactant's "

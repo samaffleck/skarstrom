@@ -1842,6 +1842,20 @@ namespace adsim {
       Emplace("kpi.breakthrough_fraction", "", "kpi", "kpi", "breakthrough fraction of the carbon use rate", "-",
               kpi.breakthrough_fraction, 1e-3, 0.999);
       out.back().info_.tunable = false;
+
+      // The plant size (solver/plant_size.h). Unset (NaN) by default, and
+      // then absent from the deck file.
+      auto plant = [&](const char* leaf, const char* name, const char* unit, const char* symbol, double& v, double lo,
+                       double hi) {
+        EmplaceSetting(std::string("kpi.plant.") + leaf, "kpi", "plant size", name, unit, v, lo, hi);
+        out.back().info_.symbol = symbol;
+      };
+      plant("feed_flow", "feed flow of the plant", "mol/s", "F_{plant}", kpi.plant.feed_flow, 1.0, 1e5);
+      plant("max_diameter", "maximum vessel diameter", "m", "D_{max}", kpi.plant.max_diameter, 0.5, 6.0);
+      plant("min_length_to_diameter", "minimum bed length over vessel diameter", "-", "(L/D)_{min}",
+            kpi.plant.min_length_to_diameter, 0.5, 5.0);
+      plant("beds_per_train", "beds per train (unset: cost.vessel_count)", "-", "N_{bed}", kpi.plant.beds_per_train,
+            1.0, 16.0);
     }
 
     // The cost estimate (solver/cost_estimator.h): cost.*. Money in the

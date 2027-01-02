@@ -1285,6 +1285,25 @@ PYBIND11_MODULE(_core, m) {
                "Peak temperature position [m]; NaN when undefined.")
       .def_readonly("peak_temperature_time", &adsim::KPIRecord::peak_temperature_time,
                "Peak temperature time [s]; NaN when undefined.")
+      // Plant size (kpi.plant.*).
+      .def_readonly("plant_kpis", &adsim::KPIRecord::plant_kpis,
+                    "True when the plant-size inputs (kpi.plant.*) are set; the plant_* KPIs are NaN otherwise. New in 0.32")
+      .def_readonly("plant_trains", &adsim::KPIRecord::plant_trains,
+                    "Trains of the plant, a real number [-]; NaN without the kpi.plant.* inputs. New in 0.32")
+      .def_readonly("plant_trains_installed", &adsim::KPIRecord::plant_trains_installed,
+                    "The trains rounded up to a whole number [-]; NaN without the kpi.plant.* inputs. New in 0.32")
+      .def_readonly("plant_vessel_diameter", &adsim::KPIRecord::plant_vessel_diameter,
+                    "Inner diameter of each vessel [m]; NaN without the kpi.plant.* inputs. New in 0.32")
+      .def_readonly("plant_vessels", &adsim::KPIRecord::plant_vessels,
+                    "Installed trains times the beds per train [-]; NaN without the kpi.plant.* inputs. New in 0.32")
+      .def_readonly("plant_bed_volume", &adsim::KPIRecord::plant_bed_volume,
+                    "Packed bed volume of all the vessels [m3]; NaN without the kpi.plant.* inputs. New in 0.32")
+      .def_readonly("plant_adsorbent_mass", &adsim::KPIRecord::plant_adsorbent_mass,
+                    "Adsorbent of all the vessels [kg]; NaN without the kpi.plant.* inputs. New in 0.32")
+      .def_readonly("plant_inert_mass", &adsim::KPIRecord::plant_inert_mass,
+                    "Inert solid of all the vessels [kg]; NaN without the kpi.plant.* inputs. New in 0.32")
+      .def_readonly("plant_footprint", &adsim::KPIRecord::plant_footprint,
+                    "Inner cross-section of all the vessels [m2]; NaN without the kpi.plant.* inputs. New in 0.32")
       .def("as_dict", [](const adsim::KPIRecord& k) {
         py::dict d;
         d["cycle"] = k.cycle;
@@ -1335,6 +1354,17 @@ PYBIND11_MODULE(_core, m) {
         d["energy_stored_change"] = k.energy_stored_change;
         d["uncounted_inflow"] = k.uncounted_inflow;
         d["uncounted_inflow_fraction"] = k.uncounted_inflow_fraction;
+        // The plant-size KPIs only with the kpi.plant.* inputs, for the same reason.
+        if (k.plant_kpis) {
+          d["plant_trains"] = k.plant_trains;
+          d["plant_trains_installed"] = k.plant_trains_installed;
+          d["plant_vessel_diameter"] = k.plant_vessel_diameter;
+          d["plant_vessels"] = k.plant_vessels;
+          d["plant_bed_volume"] = k.plant_bed_volume;
+          d["plant_adsorbent_mass"] = k.plant_adsorbent_mass;
+          d["plant_inert_mass"] = k.plant_inert_mass;
+          d["plant_footprint"] = k.plant_footprint;
+        }
         // The reaction KPIs only on the records that carry them, so a deck
         // without reactions keeps its keys.
         if (k.reaction_kpis) {

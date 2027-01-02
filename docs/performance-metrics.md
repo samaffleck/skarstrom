@@ -6,7 +6,7 @@ sim = skarstrom.examples.Perez2019_A.load()
 sim.run()
 -->
 
-This page defines each key performance indicator (KPI) of a cycle: the equation, the field name, the unit and the source in the engine. It also describes the reaction and liquid KPIs, the emissions and net CO2 removal, the step-end pressures, how the solver integrates the KPIs, and the degradation integrals. Read [Boundary Conditions](boundary-conditions.md) and [Cyclic Steady State](cyclic-steady-state.md) first.
+This page defines each key performance indicator (KPI) of a cycle: the equation, the field name, the unit and the source in the engine. It also describes the reaction, liquid, drying and plant-size KPIs, the emissions and net CO2 removal, the step-end pressures, how the solver integrates the KPIs, and the degradation integrals. Read [Boundary Conditions](boundary-conditions.md) and [Cyclic Steady State](cyclic-steady-state.md) first.
 
 Skarstrom calculates the standard PSA/TSA KPIs for a product component over a cycle: purity, recovery, productivity, specific electrical energy and production rate. Use them to compare designs, and in the [parametric study](parameterisation.md#parametric-study), the [optimiser](parameterisation.md#optimisation) and the [sensitivity study](sensitivity.md).
 
@@ -302,13 +302,93 @@ To hold the product to a specification in an optimisation:
 - `opt.limit("dew_point", u.Quantity(-40, "degC"))` and `opt.limit("water_ppmv", 100)` bound the highest value over the product steps ([Operating limits and the optimisation problem](parameterisation.md#operating-limits-and-the-optimisation-problem)).
 - `opt.at_most("Nitrogen", "product_water_ppmv", 100)` bounds the mixed product. `opt.at_most` accepts each KPI of this section.
 
+## Plant size
+
+!!! note "New in 0.32"
+    The `kpi.plant.*` inputs (`sim.kpi_settings.plant`) and the eight `plant_*` KPIs of this section.
+
+A deck simulates one bed. These KPIs scale that bed to the plant that treats a given feed: trains, vessels and bed volume. The engine calculates them from the log after the cycle (`core/src/solver/plant_size.cpp`). They do not change the simulation, the cost estimate or the other KPIs.
+
+The inputs are optional. They are values of the deck, and a deck file has only the inputs that are set.
+
+| Path | Symbol | Meaning | Unit | Default |
+|---|---|---|---|---|
+| `kpi.plant.feed_flow` | $F_\text{plant}$ | The feed of the plant: all components together | mol/s | unset |
+| `kpi.plant.max_diameter` | $D_\text{max}$ | The largest inner diameter of a vessel | m | unset |
+| `kpi.plant.min_length_to_diameter` | $(L/D)_\text{min}$ | The smallest ratio of bed length to vessel diameter | – | unset |
+| `kpi.plant.beds_per_train` | $N_\text{bed}$ | The beds of one train. The engine rounds the value to a whole number. | – | unset: `cost.vessel_count` |
+
+Set `feed_flow` and one or both of the two diameter limits. Without them, there are no plant KPIs: the values are `nan`, and `as_dict()`, the CLI table and `kpis.csv` do not list them.
+
+- **Why a molar flow.** The KPIs count the feed in moles. Thus the value needs no reference pressure or temperature. For a volumetric flow $\dot V$ at $P$ and $T$, use $P \dot V / (R T)$.
+- **Beds per train.** A train is the group of beds that share one schedule. For a cycle with more than one bed, set the number of beds that the schedule staggers, for example 2 for a twin-tower Skarstrom cycle, or the cycle time divided by the feed time if one bed is always on feed.
+
+### The equations
+
+The vessel has the largest diameter that the limits permit at the simulated bed length $L$:
+
+$$
+D = \min\left(D_\text{max},\thinspace \frac{L}{(L/D)_\text{min}}\right), \qquad s = \frac{\pi D^2 / 4}{A}
+$$
+
+$A$ is the inner cross-section of the simulated bed, and $s$ is the number of simulated beds that have the area of one vessel. The trains follow from the mean feed of one train:
+
+$$
+N_\text{train} = \frac{F_\text{plant}}{N_\text{bed}\thinspace s\thinspace \bar f}, \qquad \bar f = \frac{1}{t_\text{cycle}} \sum_\text{feed endpoints} N_\text{in}
+$$
+
+$N_\text{in}$ is the net moles of all components that go into the bed through a KPI feed endpoint of the tracked component in the cycle. The installed plant has a whole number of trains, $\lceil N_\text{train} \rceil$, and $N_\text{vessel} = N_\text{bed} \lceil N_\text{train} \rceil$ vessels.
+
+| KPI | Value |
+|---|---|
+| `plant_trains` | $N_\text{train}$, a real number |
+| `plant_trains_installed` | $\lceil N_\text{train} \rceil$ |
+| `plant_vessel_diameter` | $D$ |
+| `plant_vessels` | $N_\text{vessel}$ |
+| `plant_bed_volume` | $N_\text{vessel}\thinspace s\thinspace V_\text{bed}$: the packed volume, with all layers and voids |
+| `plant_adsorbent_mass` | $N_\text{vessel}\thinspace s\thinspace m$, with the mass $m$ of the solids that adsorb or react |
+| `plant_inert_mass` | $N_\text{vessel}\thinspace s\thinspace m$, with the mass $m$ of the solids that have only `Inert` isotherms and no reactions |
+| `plant_footprint` | $N_\text{vessel}\thinspace \pi D^2 / 4$ |
+
+Use `plant_trains` for an optimisation. The rounded values change in steps.
+
+### Assumptions
+
+- **Equal velocity.** Each vessel has the same flow for each unit of area as the simulated bed, and the same bed length, layers and cycle. Thus it has the same pressure drop, purity and recovery.
+- **No maldistribution.** The flow is uniform over the cross-section of each vessel. The wall heat transfer of the simulated column also applies to the plant. For a large vessel, simulate a column with the applicable wall (for example an adiabatic wall), not a laboratory column with heat loss.
+- **Full diameter.** Each vessel has the diameter $D$. The engine does not decrease the diameter after it rounds the trains up. Thus the installed plant has a spare capacity of $\lceil N_\text{train} \rceil / N_\text{train} - 1$.
+- **Footprint.** The value is the inner cross-section only. It does not include the vessel walls, the space between vessels, or the machines.
+- **Tapered bed.** $D$ is the diameter of the larger end. The vessel keeps the ratio of the two end diameters.
+- **Radial-flow bed.** The KPIs are `nan`. The area of the flow changes with the radius, and this scaling does not apply.
+- **Cost.** The [cost estimate](degradation.md#lifetime-cost) does not use these KPIs. It uses `cost.vessel_count` and `cost.train_count`.
+
+The same scaling (vessels of a fixed $L/D$, trains from the plant feed over the feed of one train, rounded up) is in Liao, Wright and Li (2025), [doi:10.69997/sct.147467](https://doi.org/10.69997/sct.147467). The test `core/test/unit/test_plant_size.cpp` compares the KPIs with their 188 trains of 4 columns. The paper does not give the feed of its plant. Thus the test uses the trains of their other designs to find the feed, and it agrees with the 188 trains to 3 %.
+
+```python
+import skarstrom
+from skarstrom import ureg as u
+
+sim = skarstrom.examples.Perez2019_A.load()
+plant = sim.kpi_settings.plant
+plant.feed_flow = 2 * u.kmol / u.s
+plant.max_diameter = 4.0                    # [m]
+plant.min_length_to_diameter = 1.0
+plant.beds_per_train = 4
+sim.run(cycles=3)
+k = next(k for k in sim.kpis(cycle=-1) if k.component == "CarbonDioxide")
+print(k.plant_trains, k.plant_trains_installed, k.plant_vessels, k.plant_vessel_diameter)
+print(k.plant_bed_volume, k.plant_adsorbent_mass, k.plant_footprint)
+```
+
+On the command line: `skarstrom run deck.json --set kpi.plant.feed_flow=2000 --set kpi.plant.max_diameter=4`. In an optimisation: `opt.minimise("CarbonDioxide", "plant_trains")`, or `opt.at_most("CarbonDioxide", "plant_trains", 10)` as a limit.
+
 ## Reading the results
 
 After a run, `sim.kpis()` gives one record for each tracked component and each cycle of the run. It gives all cycles, not only the logged cycles, because the solver records the KPIs at the end of each cycle. A record has the fields of [the table below](#every-kpi-field-and-its-unit), for example **purity**, **recovery**, **productivity_mass**, **productivity_volume**, **energy_consumption**, **production_rate**, **electrical_energy** (the same value as energy_consumption), **thermal_energy**, **cooling_duty**, **step_thermal_energy**, **step_cooling_duty** and the diagnostics **uncounted_inflow** and **uncounted_inflow_fraction**.
 
 - `sim.kpis(cycle=-1)` gives only the last cycle. `sim.kpi_table()` gives a pandas DataFrame.
 - `skarstrom run deck.json` prints the KPIs of the last cycle.
-- `--csv DIR` writes all cycles to `kpis.csv`. Its `energy [J/kg]` column is the electrical energy. The columns `electrical energy [J/kg]`, `thermal energy [J/kg]` and `cooling duty [J/kg]` come after it, then the liquid, net-removal, drying and reaction columns. The drying columns are there only when a record has a value. The `uncounted inflow fraction [mol/mol]` column is the last.
+- `--csv DIR` writes all cycles to `kpis.csv`. Its `energy [J/kg]` column is the electrical energy. The columns `electrical energy [J/kg]`, `thermal energy [J/kg]` and `cooling duty [J/kg]` come after it, then the liquid, net-removal, drying, plant-size and reaction columns. The drying columns are there only when a record has a value, and the plant-size columns only when their inputs are set. The `uncounted inflow fraction [mol/mol]` column is the last.
 - **Cycle numbers.** `sim.kpis()` starts the cycle numbers at 0, thus cycle 49 is the 50th cycle. The `cycle` column of `kpis.csv`, the CLI text and the solver log start at 1 (*CSS reached at cycle 50*).
 
 **Uncounted inflow.** `uncounted_inflow` [mol per cycle] and `uncounted_inflow_fraction` [mol/mol] are diagnostics, not performance values.
@@ -350,6 +430,14 @@ The units are the units of the KPI manifest (`skarstrom.kpi_manifest()`, field `
 | `dew_point_mean_atm` | Mean dew point (1 atm) (*New in 0.31.*) | K |
 | `dew_point_max` | Maximum dew point (*New in 0.31.*) | K |
 | `dew_point_max_atm` | Maximum dew point (1 atm) (*New in 0.31.*) | K |
+| `plant_trains` | Plant trains (*New in 0.32.*) | – (dimensionless) |
+| `plant_trains_installed` | Plant trains (installed) (*New in 0.32.*) | – (dimensionless) |
+| `plant_vessel_diameter` | Plant vessel diameter (*New in 0.32.*) | m |
+| `plant_vessels` | Plant vessels (*New in 0.32.*) | – (dimensionless) |
+| `plant_bed_volume` | Plant bed volume (*New in 0.32.*) | m3 |
+| `plant_adsorbent_mass` | Plant adsorbent mass (*New in 0.32.*) | kg |
+| `plant_inert_mass` | Plant inert mass (*New in 0.32.*) | kg |
+| `plant_footprint` | Plant footprint (*New in 0.32.*) | m2 |
 | `conversion` | Conversion | mol/mol |
 | `selectivity` | Selectivity | mol/mol |
 | `reaction_yield` | Yield | mol/mol |
@@ -390,7 +478,7 @@ The units are the units of the KPI manifest (`skarstrom.kpi_manifest()`, field `
 
 A KPI that is undefined for the run is `nan` (`null` in JSON output). An example is a purity when the cycle has no product.
 
-A record also has these fields, which are not KPIs: `cycle`, `component`, `valid`, `reaction_kpis`, `space_time_yield_unit`, `emissions_missing` and `emissions_excluded`.
+A record also has these fields, which are not KPIs: `cycle`, `component`, `valid`, `reaction_kpis`, `plant_kpis` (true when the [plant size](#plant-size) inputs are set. *New in 0.32.*), `space_time_yield_unit`, `emissions_missing` and `emissions_excluded`.
 
 **Lifetime KPIs.** `cost_per_kg_life`, `cost_per_kg_life_undiscounted`, `net_removed_kg_life`, `net_removal_efficiency_life`, `ncrc_life`, `ncrc_life_undiscounted`, `productivity_life`, `energy_per_kg_life`, `thermal_per_kg_life`, `product_kg` and `sorbent_used_kg` are **lifetime KPIs**.
 

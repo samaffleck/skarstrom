@@ -108,7 +108,8 @@ KPIS = ("purity", "recovery", "productivity_mass", "productivity_volume", "energ
         "bv50", "carbon_use_rate", "net_removal_efficiency", "net_removal_rate", "ncrc", "conversion",
         "selectivity", "reaction_yield", "space_time_yield", "peak_temperature", "product_water_ppmv",
         "product_dew_point", "product_dew_point_atm", "dew_point_mean", "dew_point_mean_atm", "dew_point_max",
-        "dew_point_max_atm") + LIFETIME_KPIS
+        "dew_point_max_atm", "plant_trains", "plant_trains_installed", "plant_vessel_diameter", "plant_vessels",
+        "plant_bed_volume", "plant_adsorbent_mass", "plant_inert_mass", "plant_footprint") + LIFETIME_KPIS
 # The operating limits a candidate can be held to (Limit): the measure, its sense and unit.
 LIMITS = {"fluidisation": ("<=", ""), "min_pressure": (">=", "Pa"), "pressure_drop": ("<=", "Pa/m"),
           "healthy_css": (">=", ""), "dew_point": ("<=", "K"), "water_ppmv": ("<=", "ppmv")}

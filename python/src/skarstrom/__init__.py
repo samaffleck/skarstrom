@@ -972,7 +972,8 @@ class Simulation:
     @property
     def kpi_settings(self) -> "_model.KPISettings":
         """The KPI settings that are not per component: ``sim.kpi_settings.breakthrough_fraction = 0.05``
-        (``kpi.breakthrough_fraction``, the carbon use rate's breakthrough fraction; *New in 0.19*)."""
+        (``kpi.breakthrough_fraction``, the carbon use rate's breakthrough fraction; *New in 0.19*) and the
+        plant-size inputs ``sim.kpi_settings.plant.feed_flow = 6500`` (``kpi.plant.*``; *New in 0.32*)."""
         return _model._kpi_settings(self)
 
     @property
