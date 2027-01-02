@@ -1,0 +1,785 @@
+{
+  "$schema": "https://samaffleck.github.io/skarstrom/schema/deck-v8.json",
+  "format": "skarstrom-deck",
+  "format_version": 8,
+  "info": {
+    "title": "Air drying 2-bed heatless PSA, activated alumina (illustrative)",
+    "description": "ILLUSTRATIVE, not a validated reproduction. A heatless twin-tower (Skarstrom cycle) dryer for compressed air at 7 bar, 35 C and 60 % relative humidity on the library activated alumina (Santos 2026): adsorption, blowdown to 1 bar, purge with dry product at 1 bar, and pressurisation with dry product. One bed is solved, and connections give it the gas of the other tower. The volumetric purge-to-feed ratio of 2, the feed velocity, the bed radius and the minutes-long half-cycle (5 min) follow the alumina air dryer simulation of Chihara and Suzuki, J. Chem. Eng. Japan 16 (1983) 53-61, doi:10.1252/jcej.16.53. Dry air is N2, inert on the alumina (the source of the isotherm has no air data). The water rate is a Glueckauf estimate for macropore diffusion in 2 mm beads, not a measured value.",
+    "author": "Skarstrom examples"
+  },
+  "variables": [
+    {
+      "name": "P_feed",
+      "category": "pressure",
+      "value": "7e+05"
+    },
+    {
+      "name": "P_purge",
+      "category": "pressure",
+      "value": "1e+05"
+    },
+    {
+      "name": "v_feed",
+      "category": "velocity",
+      "value": "0.25"
+    },
+    {
+      "name": "purge_ratio",
+      "category": "dimensionless",
+      "value": "2"
+    },
+    {
+      "name": "t_blowdown",
+      "category": "time",
+      "value": "30"
+    },
+    {
+      "name": "t_purge",
+      "category": "time",
+      "value": "240"
+    },
+    {
+      "name": "t_pressurisation",
+      "category": "time",
+      "value": "30"
+    }
+  ],
+  "fluid": {
+    "components": ["Nitrogen", "Water"],
+    "adsorbed_heat_capacity_mode": "constant",
+    "heat_of_adsorption_convention": "isosteric",
+    "gas_heat_capacity_mode": "ideal_gas",
+    "viscosity_mode": "polynomial",
+    "viscosity": "1.8e-05",
+    "thermal_conductivity_mode": "polynomial",
+    "thermal_conductivity": "0.025",
+    "phase": "gas",
+    "equation_of_state": "ideal_gas",
+    "binary_interaction": {
+      "Nitrogen": {
+        "Water": "0"
+      }
+    },
+    "liquid_reference_temperature": "298.15",
+    "liquid_reference_pressure": "1e+05",
+    "liquid_molar_volume": "0",
+    "liquid_expansivity": "0",
+    "liquid_compressibility": "0",
+    "liquid_association_factor": "0",
+    "solute_molar_volume": {
+      "Nitrogen": "0",
+      "Water": "0"
+    },
+    "solute_diffusivity": {
+      "Nitrogen": "0",
+      "Water": "0"
+    },
+    "component_abstol": {
+      "Nitrogen": "0",
+      "Water": "0"
+    },
+    "adsorbed_heat_capacity": {
+      "Nitrogen": "29.12",
+      "Water": "33.59"
+    },
+    "gas_heat_capacity": {
+      "Nitrogen": "29.12",
+      "Water": "33.59"
+    }
+  },
+  "condensation": {
+    "wall_film": {
+      "enabled": {
+        "Nitrogen": false,
+        "Water": false
+      },
+      "rate_multiplier": "1",
+      "evaporation_holdup": "0.001"
+    },
+    "holdup": {
+      "enabled": {
+        "Nitrogen": false,
+        "Water": false
+      },
+      "rate_multiplier": "1",
+      "evaporation_holdup": "0.001",
+      "max_holdup": "0"
+    }
+  },
+  "adsorbents": [
+    {
+      "id": 1,
+      "name": "Activated Alumina (Santos 2026)",
+      "solid_density": "1315.7",
+      "heat_capacity": "1260",
+      "thermal_conductivity": "0.5",
+      "particle_void_fraction": "0.35",
+      "mixing_rule": "none",
+      "isotherm": {
+        "Nitrogen": {
+          "kind": "inert"
+        },
+        "Water": {
+          "kind": "toth_ad",
+          "q_m": "13.5",
+          "T_0": "273.15",
+          "b2_0": "0.03262",
+          "Q2": "46170",
+          "f0": "0.286",
+          "alpha": "0.0073",
+          "b3_0": "7.1e-05",
+          "Q3": "41370",
+          "n": "23.6"
+        }
+      },
+      "kinetics": {
+        "Nitrogen": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": false,
+              "micropore": false,
+              "lumped": true
+            },
+            "k": "0.5",
+            "activation_energy": "0"
+          }
+        },
+        "Water": {
+          "kind": "ldf",
+          "coefficient": {
+            "kind": "series_resistance",
+            "resistances": {
+              "film": false,
+              "macropore": true,
+              "molecular": true,
+              "knudsen": false,
+              "surface": false,
+              "micropore": false,
+              "lumped": false
+            },
+            "tortuosity": "3",
+            "macropore_void_fraction": "0.35",
+            "molecular_diffusion_coefficient": "0",
+            "pore_flux_closure": "dilute",
+            "capacity_factor_mode": "secant",
+            "concentration_floor": "0.001"
+          }
+        }
+      },
+      "pore_structure": {
+        "pore_radius": "0"
+      },
+      "heat_of_adsorption": {
+        "Nitrogen": "0",
+        "Water": "46170"
+      },
+      "heat_of_adsorption_mode": {
+        "Nitrogen": "constant",
+        "Water": "constant"
+      },
+      "isotherm_pressure_basis": {
+        "Nitrogen": "partial_pressure",
+        "Water": "partial_pressure"
+      }
+    }
+  ],
+  "bed": {
+    "ambient_temperature": "298.15",
+    "thermal_equilibrium_mode": "lte",
+    "shape": {
+      "kind": "cylinder",
+      "diameter": "0.2"
+    },
+    "particle_heat_transfer": {
+      "kind": "constant",
+      "particle_htc": "100"
+    },
+    "bottom_void": {
+      "enabled": false,
+      "volume": "1e-04",
+      "resistance_coefficient": "0"
+    },
+    "top_void": {
+      "enabled": false,
+      "volume": "1e-04",
+      "resistance_coefficient": "0"
+    }
+  },
+  "wall": {
+    "material": "ss316l",
+    "density": "7990",
+    "heat_capacity": "500",
+    "thermal_conductivity": "16.3",
+    "thickness": "0.004",
+    "design_code": "asme_viii_1",
+    "design_pressure": "0",
+    "design_temperature": "293",
+    "weld_joint_efficiency": "1",
+    "corrosion_allowance": "0",
+    "vacuum_service": false,
+    "boundary": {
+      "kind": "zero_flux"
+    }
+  },
+  "layers": [
+    {
+      "id": 1,
+      "name": "Activated alumina",
+      "kind": "packed",
+      "length": "1.5",
+      "cells": 30,
+      "bed_void_fraction": "0.4",
+      "particle_diameter": "0.002",
+      "momentum_model": "ergun",
+      "film_correlation": "wakao_funazkri",
+      "particle_shape": "sphere",
+      "dispersion": {
+        "kind": "constant",
+        "dispersion_coefficient": "0"
+      },
+      "heat_dispersion": {
+        "kind": "constant",
+        "heat_dispersion_coefficient": "0"
+      },
+      "internal_heat_transfer": {
+        "kind": "constant",
+        "internal_htc": "40"
+      },
+      "external_heat_transfer": {
+        "kind": "constant",
+        "external_htc": "10"
+      },
+      "mass_fraction": {
+        "1": "1"
+      }
+    }
+  ],
+  "initial": {
+    "pressure": "7e+05",
+    "temperature": "308.15",
+    "wall_temperature": "308.15",
+    "velocity": "0",
+    "wall_liquid_film": "0",
+    "liquid_holdup": "0",
+    "y": {
+      "Nitrogen": "0.9998",
+      "Water": "2e-04"
+    }
+  },
+  "cycle": {
+    "number_of_cycles": 400,
+    "step_time_mode": "time",
+    "lines": [
+      {
+        "id": 1,
+        "name": "Humid air source",
+        "kind": "source",
+        "pressure": "P_feed",
+        "temperature": "308.15",
+        "y": {
+          "Nitrogen": "0.995175",
+          "Water": "0.004825"
+        }
+      },
+      {
+        "id": 2,
+        "name": "Dry air sink",
+        "kind": "sink",
+        "pressure": "P_feed",
+        "temperature": "308.15",
+        "y": {
+          "Nitrogen": "1",
+          "Water": "0"
+        }
+      },
+      {
+        "id": 3,
+        "name": "Exhaust sink",
+        "kind": "sink",
+        "pressure": "P_purge",
+        "temperature": "308.15",
+        "y": {
+          "Nitrogen": "1",
+          "Water": "0"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "id": 1,
+        "name": "Adsorption 1",
+        "time": "t_blowdown",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "flow",
+          "direction": "inlet",
+          "streams": [
+            {
+              "kind": "flow",
+              "id": 1,
+              "name": "Humid air",
+              "line": 1,
+              "flow": {
+                "kind": "velocity",
+                "velocity": "v_feed"
+              }
+            }
+          ]
+        },
+        "top": {
+          "kind": "flow",
+          "direction": "outlet",
+          "streams": [
+            {
+              "kind": "valve",
+              "id": 2,
+              "name": "Dry air",
+              "line": 2,
+              "valve": {
+                "cv": "50",
+                "xt": "0.7",
+                "opening_start": "1",
+                "opening_ramp_time": "0",
+                "check_valve": true,
+                "law": "linear"
+              }
+            }
+          ]
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 2,
+        "name": "Adsorption 2",
+        "time": "t_purge",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "flow",
+          "direction": "inlet",
+          "streams": [
+            {
+              "kind": "flow",
+              "id": 3,
+              "name": "Humid air",
+              "line": 1,
+              "flow": {
+                "kind": "velocity",
+                "velocity": "v_feed"
+              }
+            }
+          ]
+        },
+        "top": {
+          "kind": "flow",
+          "direction": "outlet",
+          "streams": [
+            {
+              "kind": "valve",
+              "id": 4,
+              "name": "Dry air",
+              "line": 2,
+              "valve": {
+                "cv": "50",
+                "xt": "0.7",
+                "opening_start": "1",
+                "opening_ramp_time": "0",
+                "check_valve": true,
+                "law": "linear"
+              }
+            },
+            {
+              "kind": "flow",
+              "id": 5,
+              "name": "Purge supply",
+              "temperature": "308.15",
+              "flow": {
+                "kind": "velocity",
+                "velocity": "purge_ratio * v_feed * P_purge / P_feed"
+              },
+              "y": {
+                "Nitrogen": "1",
+                "Water": "0"
+              },
+              "connection": {
+                "max_pressure": "0",
+                "non_negative": false
+              }
+            }
+          ]
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 3,
+        "name": "Adsorption 3",
+        "time": "t_pressurisation",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "flow",
+          "direction": "inlet",
+          "streams": [
+            {
+              "kind": "flow",
+              "id": 6,
+              "name": "Humid air",
+              "line": 1,
+              "flow": {
+                "kind": "velocity",
+                "velocity": "v_feed"
+              }
+            }
+          ]
+        },
+        "top": {
+          "kind": "flow",
+          "direction": "outlet",
+          "streams": [
+            {
+              "kind": "valve",
+              "id": 7,
+              "name": "Dry air",
+              "line": 2,
+              "valve": {
+                "cv": "50",
+                "xt": "0.7",
+                "opening_start": "1",
+                "opening_ramp_time": "0",
+                "check_valve": true,
+                "law": "linear"
+              }
+            },
+            {
+              "kind": "flow",
+              "id": 8,
+              "name": "Pressurisation supply",
+              "temperature": "308.15",
+              "flow": {
+                "kind": "velocity",
+                "velocity": "0"
+              },
+              "y": {
+                "Nitrogen": "1",
+                "Water": "0"
+              },
+              "connection": {
+                "max_pressure": "0",
+                "non_negative": false
+              }
+            }
+          ]
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 4,
+        "name": "Blowdown",
+        "time": "t_blowdown",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "pressure",
+          "direction": "outlet",
+          "id": 9,
+          "line": 3,
+          "pressure": {
+            "kind": "exponential",
+            "end": "P_purge",
+            "use_step_time": true,
+            "factor": "100"
+          }
+        },
+        "top": {
+          "kind": "closed"
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 5,
+        "name": "Purge",
+        "time": "t_purge",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "pressure",
+          "direction": "outlet",
+          "id": 11,
+          "line": 3,
+          "pressure": "P_purge"
+        },
+        "top": {
+          "kind": "flow",
+          "direction": "inlet",
+          "streams": [
+            {
+              "kind": "flow",
+              "id": 10,
+              "name": "Purge air",
+              "temperature": "308.15",
+              "flow": {
+                "kind": "velocity",
+                "velocity": "purge_ratio * v_feed"
+              },
+              "y": {
+                "Nitrogen": "1",
+                "Water": "0"
+              },
+              "connection": {
+                "max_pressure": "0",
+                "non_negative": false
+              }
+            }
+          ]
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      },
+      {
+        "id": 6,
+        "name": "Pressurisation",
+        "time": "t_pressurisation",
+        "isotherm_branch": "adsorption",
+        "bottom": {
+          "kind": "closed"
+        },
+        "top": {
+          "kind": "pressure",
+          "direction": "inlet",
+          "id": 12,
+          "temperature": "308.15",
+          "pressure": {
+            "kind": "linear",
+            "end": "P_feed",
+            "use_step_time": true
+          },
+          "y": {
+            "Nitrogen": "1",
+            "Water": "0"
+          }
+        },
+        "medium": {
+          "enabled": false,
+          "temperature": "293",
+          "heat_transfer_coefficient": "100",
+          "exchanger_area_per_volume": "0",
+          "exchanger_heat_transfer_coefficient": "100"
+        },
+        "end_condition": {
+          "enabled": false,
+          "bed_end": "bottom",
+          "direction": "auto",
+          "pressure": "1e+05",
+          "point": "face"
+        }
+      }
+    ],
+    "connections": [
+      {
+        "endpoints": [5, 10]
+      },
+      {
+        "endpoints": [8, 12]
+      }
+    ]
+  },
+  "energy_balance": {
+    "energy_balance_mode": "non_isothermal",
+    "isothermal_use_initial_temperature": true,
+    "isothermal_temperature": "298.15"
+  },
+  "settings": {
+    "init_step": "1e-10",
+    "min_step": "1e-15",
+    "max_step": "0",
+    "reltol": "1e-06",
+    "nonlin_conv_coef": "0.1",
+    "trace_tolerance_factor": "1e-04",
+    "max_order": 5,
+    "max_nonlin_iters": 15,
+    "max_conv_fails": 200,
+    "max_err_test_fails": 40,
+    "max_num_steps": 100000,
+    "max_iters_per_step": 50000,
+    "advection_scheme": "weno_scaled",
+    "valve_bed_pressure": "face",
+    "max_cycles_to_keep": 1,
+    "max_log_points_per_step": 200,
+    "thin_log": false,
+    "acceleration_method": "anderson",
+    "warn_pressure_step_change": true,
+    "warn_wall_thickness": true,
+    "warn_design_pressure": true,
+    "warn_vacuum": true,
+    "warn_design_temperature": true,
+    "warn_fluidisation": true,
+    "warn_channel_reynolds": true,
+    "warn_outlet_backflow": true,
+    "warn_connection_pressure": true,
+    "warn_pump_stall": true,
+    "warn_mole_fraction_sum": true,
+    "warn_mass_balance_stuck": true,
+    "warn_step_retries": true,
+    "warn_reaction_stiff": true,
+    "warn_supersaturation": true,
+    "warn_liquid_holdup": true,
+    "warn_energy_balance": true,
+    "warn_end_pressure_not_reached": true
+  },
+  "css": {
+    "method": "end_of_cycle_state",
+    "min_cycles": 5,
+    "molar_absolute_tolerance": "1e-04",
+    "molar_relative_tolerance": "1e-04",
+    "mass_balance_tolerance": "0.005",
+    "state_tolerance": "2e-05",
+    "consecutive_cycles": 3
+  },
+  "kpi": {
+    "reaction": {
+      "key_reactant": "none",
+      "product": {
+        "Nitrogen": false,
+        "Water": false
+      },
+      "basis": "catalyst_mass"
+    },
+    "breakthrough_fraction": "0.1",
+    "components": {
+      "Nitrogen": {
+        "tracked": true,
+        "feed": [1, 3, 6],
+        "product": [2, 4, 7],
+        "recycle": []
+      },
+      "Water": {
+        "tracked": false,
+        "feed": [],
+        "product": [],
+        "recycle": []
+      }
+    }
+  },
+  "cost": {
+    "vessel_count": 1,
+    "train_count": 1,
+    "operating_days_per_year": 330,
+    "plant_life_years": "25",
+    "discount_rate": "0.08",
+    "electricity_cost_per_kWh": "0.04",
+    "maintenance_fraction": "0.03",
+    "overhead_fraction": "0.02",
+    "labour_cost_per_year": "50000",
+    "adsorbent_replacement_years": "5",
+    "vessel": {
+      "installation_factor": "4"
+    },
+    "heat_exchanger": {
+      "include": false,
+      "cost": "0"
+    },
+    "compressor": [
+      {
+        "label": "Compressor",
+        "rated_power": "100",
+        "reference_cost": "30000",
+        "reference_power": "100",
+        "cost_exponent": "0.67",
+        "count": 1
+      }
+    ],
+    "vacuum_pump": [
+      {
+        "label": "Vacuum pump",
+        "rated_power": "50",
+        "reference_cost": "20000",
+        "reference_power": "50",
+        "cost_exponent": "0.67",
+        "count": 1
+      }
+    ]
+  },
+  "lifetime": {
+    "replacement_rule": "interval",
+    "capacity_threshold": "0.7",
+    "max_activity_change": "0.02",
+    "max_epoch_years": "0.5",
+    "integrator": "heun"
+  },
+  "sensitivity": {
+    "seed": 1,
+    "trajectories": 10,
+    "levels": 4,
+    "threshold": "0.1",
+    "runs": 100,
+    "batch": 50,
+    "max_runs": 400,
+    "rel_tol": "0.1",
+    "bootstrap": 1000,
+    "require_css": true,
+    "cycles": 0
+  }
+}

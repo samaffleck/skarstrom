@@ -8431,8 +8431,10 @@
           ]
         }
       ],
-      "example_decks": [],
-      "example_deck_note": "No bundled example deck uses this entry.",
+      "example_decks": [
+        "Illustrative_Heatless_Dryer.json"
+      ],
+      "example_deck_note": "",
       "completeness": {
         "complete": true,
         "missing": [],

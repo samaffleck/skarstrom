@@ -1778,8 +1778,7 @@
         "particle_diameter": {"value": 0.00084, "provenance": "source", "ref": "Main text, scale-up section and Table 10: bead size 0.84 mm in the laboratory bed"},
         "thermal_conductivity": {"value": 0.5, "provenance": "default", "ref": "Not stated in source (checked: Santos 2026 main text, Tables 5-6 and 10, and Supporting Information Tables S1-S4); engine default"}
       },
-      "example_decks": [],
-      "example_deck_note": "No bundled example deck uses this entry.",
+      "example_decks": ["Illustrative_Heatless_Dryer.json"],
       "notes": [
         "Water uses the engine kind toth_ad with the printed values (bar^-1 converted to 1/Pa, kJ to J): q_m 13.5 mol/kg, b2_0 3262 bar^-1, Q2 46.17 kJ/mol, f0 0.286, alpha 0.0073, b3_0 7.1 bar^-1, Q3 41.37 kJ/mol, n 23.6, T_0 273.15 K.",
         "Hydrogen uses the single-site Langmuir kind: m1 = q_m, q1 = Q1, b1 = b1_0 exp(-Q1/(R T0)), because the paper gives b1_0 at T0 = 273.15 K and the engine kind has its pre-exponential at infinite temperature.",

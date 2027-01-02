@@ -494,6 +494,7 @@ namespace adsim {
       {"Illustrative_DAC_Breakthrough", kNoClosure, 0.0},  // isothermal
       {"Illustrative_DAC_TVSA_Degradation", -6.485e-04, 1.3e-03},
       {"Illustrative_Diluted_Bed", -2.558e-04, 5.1e-04},
+      {"Illustrative_Heatless_Dryer", -1.333e-04, 2.7e-04},
       {"Illustrative_Humid_DAC_Breakthrough", 2.956e-08, 1.0e-05},
       {"Illustrative_Humid_DAC_TVSA", -1.823e-06, 1.0e-05},
       {"Illustrative_Humid_DAC_TVSA_Holdup", -2.764e-04, 5.5e-04},
