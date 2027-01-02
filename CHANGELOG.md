@@ -8,6 +8,84 @@ root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+## [0.31.0] — 2027-01-02
+
+### Added — a heatless air dryer example
+- The example deck `Illustrative_Heatless_Dryer`: a twin-tower pressure swing
+  (Skarstrom cycle) dryer for compressed air at 7 bar and 35 °C on the library
+  activated alumina, with a dry-product purge at 1 bar. It is illustrative, not
+  a validation. `examples/illustrative_heatless_dryer.py` builds it.
+- The docs page *Heatless Air Dryer*: the cycle, the source of each value, and
+  the product dew point and delivered air against the purge ratio.
+
+### Added — water isotherm for desiccants and an activated alumina
+- `toth_ad` is a new isotherm kind: the Toth isotherm with the multilayer factor of
+  Aranovich and Donohue, for water on a desiccant with capillary condensation (Santos
+  et al. 2026, doi:10.1021/acs.iecr.6c00750). Parameters: `q_m`, `T_0`, `b2_0`, `Q2`,
+  `f0`, `alpha`, `b3_0`, `Q3`, `n`. It works with IAST, and `fit_isotherm` fits it.
+- The library entry `activated_alumina_santos2026` (material `activated-alumina`):
+  water and hydrogen on activated alumina beads, 20-40 C, from the same paper. Below
+  approximately 1 % relative humidity the water loading is an extrapolation. The entry
+  has no rate constants, and the paper gives no heat capacity.
+
+### Added — product dew point and water content (ppmv)
+- KPIs for the gas at the product endpoints of a deck with water:
+  `product_water_ppmv`, and the dew point of the mixed product
+  (`product_dew_point`), its time average (`dew_point_mean`) and its maximum
+  (`dew_point_max`), each at the line pressure and at 1 atm (`_atm`). Below
+  0.01 °C the value is the frost point.
+- Stream variables `water_ppmv`, `dew_point` and `dew_point_atm`, and the step
+  summary fields `max_product_dew_point` and `max_product_water_ppmv` of
+  `sim.operating_limits()`.
+- Optimiser limits `dew_point` [K] and `water_ppmv` on the wettest product gas.
+- A note in the run log when a deck with water condensation (liquid hold-up or
+  wall film) reaches a gas temperature below 0 °C: those models use the curve of
+  liquid water. See `docs/performance-metrics.md`. Existing results are
+  unchanged.
+
+### Added — humidity conversions for water in a gas
+- `adsim/objects/humidity.h` and the Python module `skarstrom.humidity` convert
+  between the mole fraction of water and the relative humidity, dew point, frost
+  point, ppmv and g of water per kg of dry gas. The frost point uses the IAPWS
+  sublimation equation (doi:10.1063/1.3657937). The condensation models and all
+  results are unchanged. See `docs/humidity.md`.
+
+### Added — multi-site Langmuir isotherm
+- `multi_site_langmuir_p` and the competitive `extended_multi_site_langmuir_p` are new
+  isotherm kinds (Nitta et al. 1984, doi:10.1252/jcej.17.45): one molecule occupies `a`
+  sites. Parameters: `q_max`, `K0`, `dH`, `a`. With `a` = 1 they are the single-site and
+  extended single-site Langmuir. Both work with IAST (pure limit); `fit_isotherm` fits
+  the pure kind.
+- A deck whose components on the competitive kind have different `a` `q_max` (not
+  thermodynamically consistent) runs, with a warning.
+
+### Deprecated — the external heat transfer kind `holman`
+- `holman` is a legacy kind. `build_kinds()` and
+  `build::ExternalHeatTransferKinds()` do not list it, and its entry in
+  `model_kinds()` has `legacy` set to true. Use `churchill_bernstein` for air
+  that crosses the column.
+- The default constants, Nu = 0.027 Re^0.8 Pr^(1/3), are the form for turbulent
+  flow in a pipe, not for a cylinder in cross-flow. They give a heat loss that is
+  too low for a small column.
+- Decks that use `holman` load, run and give the same results.
+  `layer.set_external_heat_transfer("holman", ...)` continues to accept the kind,
+  for example for a power law with your own constants.
+
+### Added — library entry for the carbon molecular sieve MSC CT-350
+- The library entry `cms_ct350_marcinek2021`: Shirasagi MSC CT-350 (O2 and N2,
+  20-60 C, 0-20 bar) from Marcinek et al. (2021), Adsorption 27, 1149. It has
+  the temperature-dependent Sips fits (`sips_2`) with IAST, the 135 tabulated
+  isotherm points, isosteric heats derived from those points, and the printed
+  heat capacity, conductivity, voidage and particle size. The fit is good only
+  above approximately 0.9 bar of a pure gas. The entry has no rate constants.
+
+### Changed — the recommended carbon molecular sieve library entry
+- `cms_ct350_marcinek2021` is now the recommended entry of the material
+  `carbon-molecular-sieve`. Thus `sim.add_library_adsorbent("carbon-molecular-sieve")`
+  adds MSC CT-350 (O2 and N2), not CMS-3KT. For CMS-3KT (CH4, O2 and N2 at
+  308 K), use the key `cms_3kt_zhang2021`. The label of that entry is now
+  "Carbon molecular sieve (CMS-3KT, CH4/O2/N2 at 308 K)".
+
 ## [0.30.0] — 2027-01-01
 
 ### Added — radial annulus bed shape
