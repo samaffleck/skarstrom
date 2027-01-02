@@ -2041,7 +2041,8 @@
             "freundlich_c",
             "toth_catso",
             "multi_site_langmuir_p",
-            "extended_multi_site_langmuir_p"
+            "extended_multi_site_langmuir_p",
+            "toth_ad"
           ]
         }
       },
@@ -3183,6 +3184,56 @@
             "a": {
               "$ref": "#/definitions/Value",
               "description": "a"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "toth_ad"
+              ]
+            },
+            "q_m": {
+              "$ref": "#/definitions/Value",
+              "description": "q_m [mol/kg]"
+            },
+            "T_0": {
+              "$ref": "#/definitions/Value",
+              "description": "T_0 [K]"
+            },
+            "b2_0": {
+              "$ref": "#/definitions/Value",
+              "description": "b2_0 [1/Pa]"
+            },
+            "Q2": {
+              "$ref": "#/definitions/Value",
+              "description": "Q2 [J/mol]"
+            },
+            "f0": {
+              "$ref": "#/definitions/Value",
+              "description": "f0"
+            },
+            "alpha": {
+              "$ref": "#/definitions/Value",
+              "description": "alpha"
+            },
+            "b3_0": {
+              "$ref": "#/definitions/Value",
+              "description": "b3_0 [1/Pa]"
+            },
+            "Q3": {
+              "$ref": "#/definitions/Value",
+              "description": "Q3 [J/mol]"
+            },
+            "n": {
+              "$ref": "#/definitions/Value",
+              "description": "n"
             }
           },
           "required": [

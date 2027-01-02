@@ -491,7 +491,7 @@ The defaults are water on activated alumina (Table 6 of the paper, fitted to mea
 
 **Limits of the alumina parameters.**
 
-- **Trace water.** The lowest measured points are at approximately 1 % relative humidity (approximately 40 Pa). Below that, the loading is an extrapolation. For example, 5 ppm of water at 7.8 bar is 4 Pa. Compare the isotherm with measured data before you use it to predict a very low dew point.
+- **Trace water.** The measured points of the paper (Figs. 5a and 7) do not reach the ppm range. The loading there is an extrapolation. For example, 5 ppm of water at 7.8 bar is 4 Pa. Compare the isotherm with measured data before you use it to predict a very low dew point.
 - **Henry constant.** With $f_0 = 0.286$, the slope at zero pressure is $q_m b_2$, which is very large. The isotherm leaves its Henry line far below the measured range. Do not use the Henry constant without a check.
 
 **The pole.** The formula has a pole at $b_3 P_i = 1$. For the alumina parameters, the pole is at 18 to 23 times the saturation pressure of water (0 to 120 °C). A real state does not reach it, but an iterate of the solver can. Thus the engine uses the exact factor only for $b_3 P_i \le u_c$. Here $u_c$ is the value at which the factor is 1000, and it is 0.95 or less (`TothAdLimit`). For $n = 23.6$, $u_c$ = 0.25. Above $u_c$, the factor follows its tangent. For $P_i < 0$, the factor is 1. The loading is finite, smooth (continuous slope) and increasing everywhere. The isotherm does not model condensation above saturation.

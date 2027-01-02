@@ -2,7 +2,7 @@
 
 # Adsorbent Library
 
-Skarstrom ships a curated library of **22** materials (36 entries: 35 sourced, 1 legacy) in `data/adsorbents/`. Every material has one **recommended** entry, chosen for the quality of its experimental data; that is the entry you get when you add the material by its id. A material has a second entry only as a *variant*: a different product, form or data range, named in the entry's label. Every sourced entry cites the publication (DOI and table/figure) its parameters were transcribed from, and every property records its provenance:
+Skarstrom ships a curated library of **23** materials (37 entries: 36 sourced, 1 legacy) in `data/adsorbents/`. Every material has one **recommended** entry, chosen for the quality of its experimental data; that is the entry you get when you add the material by its id. A material has a second entry only as a *variant*: a different product, form or data range, named in the entry's label. Every sourced entry cites the publication (DOI and table/figure) its parameters were transcribed from, and every property records its provenance:
 
 - **source** — transcribed from the cited table or figure;
 - **derived** — computed from cited values (the formula is given);
@@ -25,7 +25,7 @@ Each isotherm also records the **quality of its data**, best first:
 
 The recommended entry is the one with the best data quality, then the best coverage of the material's usual components, then the widest range. A legacy entry is never recommended while a sourced one exists.
 
-**Completeness:** 33 of 36 entries carry every required field (DOI, isotherm fit range, heat of adsorption, particle density, heat capacity, particle size, example decks; for a support solid DOI, density, heat capacity and thermal conductivity) as a sourced value or an explicit *not stated in source* note; the others are listed as incomplete below. **Source data:** 9 entries include equilibrium points from their source, stored with the entry in `library.json`: tabulated (tables, SI files or datasets) or, where the source gives its measured data only as a figure, digitised from that figure (marked *digitised*, with the figure and the method).
+**Completeness:** 34 of 37 entries carry every required field (DOI, isotherm fit range, heat of adsorption, particle density, heat capacity, particle size, example decks; for a support solid DOI, density, heat capacity and thermal conductivity) as a sourced value or an explicit *not stated in source* note; the others are listed as incomplete below. **Source data:** 9 entries include equilibrium points from their source, stored with the entry in `library.json`: tabulated (tables, SI files or datasets) or, where the source gives its measured data only as a figure, digitised from that figure (marked *digitised*, with the figure and the method).
 
 **Support solids** (family *support*; the library ships none at present) are the non-adsorbing walls and sheets of structured contactors. A support has no adsorbing component (every component uses the inert isotherm); mix it by mass with a sorbent in a structured layer's composition. Its density is the apparent density of the wall or sheet, with particle voidage 0 by convention, and it has no particle size; its required fields are density, heat capacity and thermal conductivity. Where the source tabulates a property against temperature, the table is listed under the entry; the engine uses the constant value at the reference temperature (300 K unless stated).
 
@@ -85,6 +85,7 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 | [Zeolite NaTMA-Y](#material-zeolite-natma-y) | `zeolite-natma-y` | zeolite | [Zeolite NaTMA-Y](#zeolite-natma-y-azzan2023) | CarbonDioxide, Nitrogen, Hydrogen | [10.1021/acs.jced.3c00504](https://doi.org/10.1021/acs.jced.3c00504) | — |
 | [Activated carbon](#material-activated-carbon) | `activated-carbon` | carbon | [Chemviron AP3-60](#ap3-60-schell2012) | CarbonDioxide, Hydrogen | [10.1007/s10450-011-9382-y](https://doi.org/10.1007/s10450-011-9382-y), [10.1007/s10450-012-9389-z](https://doi.org/10.1007/s10450-012-9389-z) | [CO2/N2 to 1 bar](#activated-carbon), [CO2/CH4 to 8 bar, refit](#activated-carbon-ferre2026), [CO2, 293-313 K](#activated-carbon-ward2022) |
 | [Silica gel](#material-silica-gel) | `silica-gel` | silica | [Silica gel](#silica-gel-ganesan2026) | CarbonDioxide, Methane | [10.1007/s10450-026-00702-2](https://doi.org/10.1007/s10450-026-00702-2), [10.1016/j.jcou.2018.08.001](https://doi.org/10.1016/j.jcou.2018.08.001) | — |
+| [Activated alumina](#material-activated-alumina) | `activated-alumina` | alumina | [Activated alumina](#activated-alumina-santos2026) | Water, Hydrogen | [10.1021/acs.iecr.6c00750](https://doi.org/10.1021/acs.iecr.6c00750) | — |
 | [Carbon molecular sieve](#material-carbon-molecular-sieve) | `carbon-molecular-sieve` | carbon | [MSC CT-350, O2/N2 to 20 bar](#cms-ct350-marcinek2021) | Oxygen, Nitrogen | [10.1007/s10450-021-00320-0](https://doi.org/10.1007/s10450-021-00320-0) | [CMS-3KT, CH4/O2/N2 at 308 K](#cms-3kt-zhang2021) |
 | [Mg-MOF-74](#material-mg-mof-74) | `mg-mof-74` | MOF | [Mg-MOF-74](#mg-mof-74) | CarbonDioxide, Nitrogen | [10.1021/acs.iecr.4c01345](https://doi.org/10.1021/acs.iecr.4c01345) | — |
 | [CPO-27-Ni (Ni-MOF-74)](#material-cpo-27-ni) | `cpo-27-ni` | MOF | [CPO-27-Ni (Ni-MOF-74)](#cpo-27-ni-krishnamurthy2020) | CarbonDioxide, Nitrogen | [10.1007/s10450-019-00162-x](https://doi.org/10.1007/s10450-019-00162-x) | — |
@@ -811,6 +812,48 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 
 ---
 
+## Activated alumina {#material-activated-alumina}
+
+**Material id:** `activated-alumina` · **Family:** alumina · **Recommended:** [Activated alumina](#activated-alumina-santos2026). The only entry for this material.
+
+### Activated alumina {#activated-alumina-santos2026}
+
+**Recommended** · **Material:** Activated alumina beads (Induceramic) · **Applications:** hydrogen drying, gas drying · **Library key:** `activated_alumina_santos2026` · **File:** `activated_alumina_santos2026.json`
+
+**Sources**
+
+- Santos, T.M.R., Sousa, J.M., Relvas, F., Mendes, A. (2026). High-Performing Vacuum-Pressure Swing Adsorption Unit for Drying Hydrogen from Water Electrolysis. Industrial &amp; Engineering Chemistry Research 65, 17315-17332 (incl. Supporting Information). [doi:10.1021/acs.iecr.6c00750](https://doi.org/10.1021/acs.iecr.6c00750) — Table 6 and Eqs. 2-4 (water), Table 5 and Eqs. 1 and 3 (hydrogen), Eq. 20 (bed porosity) and Table 10 (bead size); SI Table S3 (bulk density), SI Table S4 (breakthrough loadings, used as a check)
+
+| Component | Isotherm | Parameters | T range of fit | P range of fit | Data quality | Ref. |
+|---|---|---|---|---|---|---|
+| Water | Toth-Aranovich-Donohue (water, Santos 2026) | q\_m = 13.5; T\_0 = 273.15; b2\_0 = 0.03262; Q2 = 46170; f0 = 0.286; alpha = 0.0073; b3\_0 = 7.1e-5; Q3 = 41370; n = 23.6 | 293.15–313.15 K | not stated | measured, fit only | Table 6, Toth-Aranovich-Donohue (Eqs. 2-4, T0 = 273.15 K) |
+| Hydrogen | Single Site Langmuir | m1 = 0.057; b1 = 5.8962e-10; q1 = 17260 | 293.15–313.15 K | not stated | measured, fit only | Table 5, Langmuir (Eqs. 1 and 3, T0 = 273.15 K) |
+
+*Fit ranges.* Water: P range: Not stated in source (checked: main text, Table 6 and the captions of Figs. 5 and 7; the range is only in the figures) Water: Volumetric isotherms at 20, 30 and 40 C (Fig. 5a), fit RMSE 0.21 mol/kg (Table 6). The measured points (Figs. 5a and 7) do not reach the ppm range, so the loading there is an extrapolation: 5 ppm of water at 7.8 bar is 4 Pa. Do not use the Henry constant of this fit without a check. Hydrogen: P range: Not stated in source (checked: main text, Table 5 and the caption of Fig. 5; the range is only in the figure) Hydrogen: Volumetric isotherms at 20, 30 and 40 C (Fig. 5b), fit RMSE 0.0003 mol/kg (Table 5). The authors say that q\_m is only an empirical fitting parameter, because the pressure range is limited.
+
+| Quantity | Value | Provenance | Reference |
+|---|---|---|---|
+| Heat of adsorption, Water | 46.17 kJ/mol | source | Table 6, Q2 = 46.17 kJ/mol: the isosteric heat of the fit at low loading. It falls to 42.7 kJ/mol at 7 mol/kg (see notes) |
+| Heat of adsorption, Hydrogen | 17.26 kJ/mol | source | Table 5, Q1 = 17.26 kJ/mol |
+| Particle density | 1315.7 kg/m3 | derived | Bulk density / (1 - bed porosity) = 789.43 / (1 - 0.4) = 1315.7 kg/m3 (SI Table S3; the bed porosity 0.4 is assumed by the authors, text of Eq. 20). The source prints no particle density. Use a bed void fraction of 0.4 to get the printed bulk density |
+| Heat capacity | 500 J/(kg K) | engine default | Not stated in source (checked: Santos 2026 main text, Tables 5-6 and 10, and Supporting Information Tables S1-S4); engine default |
+| Particle voidage | 0.35 | engine default | Not stated in source (checked: Santos 2026 main text, Tables 5-6 and 10, and Supporting Information Tables S1-S4); engine default |
+| Particle diameter | 8.4e-4 m | source | Main text, scale-up section and Table 10: bead size 0.84 mm in the laboratory bed |
+| Thermal conductivity | 0.5 W/(m K) | engine default | Not stated in source (checked: Santos 2026 main text, Tables 5-6 and 10, and Supporting Information Tables S1-S4); engine default |
+
+*No source data* (not tabulated in the source, and not yet digitised from its figures).
+
+**Used by example decks:** none. No bundled example deck uses this entry.
+
+- Water uses the engine kind toth\_ad with the printed values (bar^-1 converted to 1/Pa, kJ to J): q\_m 13.5 mol/kg, b2\_0 3262 bar^-1, Q2 46.17 kJ/mol, f0 0.286, alpha 0.0073, b3\_0 7.1 bar^-1, Q3 41.37 kJ/mol, n 23.6, T\_0 273.15 K.
+- Hydrogen uses the single-site Langmuir kind: m1 = q\_m, q1 = Q1, b1 = b1\_0 exp(-Q1/(R T0)), because the paper gives b1\_0 at T0 = 273.15 K and the engine kind has its pre-exponential at infinite temperature.
+- The water fit gives 5.56 mol/kg at 28.5 C and 50 % relative humidity and 9.3 mol/kg at 80 %; the breakthrough runs of SI Table S4 give 5.41 and 9.50 mol/kg.
+- The isosteric heat of the water fit is 46 kJ/mol at low loading and 42.7 kJ/mol at 7 mol/kg, close to the heat of vaporisation. To use the loading-dependent value, set the heat-of-adsorption mode isotherm.
+- The entry uses the mixing rule none: water and hydrogen adsorb independently. The paper gives pure isotherms only. The two kinds also work with the mixing rule iast.
+- The isotherm points are only in figures and are not digitised here. The paper gives no mass-transfer coefficient, so the entry has none.
+
+---
+
 ## Carbon molecular sieve {#material-carbon-molecular-sieve}
 
 **Material id:** `carbon-molecular-sieve` · **Family:** carbon · **Recommended:** [Carbon molecular sieve (MSC CT-350, O2/N2 to 20 bar)](#cms-ct350-marcinek2021). Measured by the authors on a named commercial sieve for N2 generation (O2 and N2, 20-60 C, 0-20 bar), with the data tabulated and the particle properties printed. The CMS-3KT variant is a fit at one temperature (308 K); use it for CH4. Both are equilibrium descriptions of kinetically selective sorbents.
@@ -1527,4 +1570,4 @@ print(entry["label"], iso["kind_label"], [(p["name"], p["unit"]) for p in iso["p
 - WADST (Eq. 13), for reference (Tables 4 and 6, WADST column): dry site = Table 4; wet q\_s,0 1.62 mol/kg, chi 2.3, b0 31 kPa^-1, t0 1.0, alpha 4.9, dH 0 (T0 = 298.15 K); A = 2.8 mol/kg. The authors find it overestimates the CO2 uptake above about 50 % RH and cannot show the decrease at 10 % RH (Section 3.4); the engine kind toth\_wadst takes it with its single T\_0 after an exact re-referencing of the wet site.
 - SI Table S1 prints measured CO2 uptakes at 400 ppm: at 298 K dry 0.48, 10 % RH 0.47, 20 % 0.6, 40 % 0.74, 50 % 0.74, 70 % 0.76, 90 % 0.76 mmol/g; at 308 K dry 0.47, 20 % 0.61, 40 % 0.67, 50 % 0.66. The dry Toth reproduces 0.48 at 298 K (0.4855 mol/kg at 40.5 Pa) but gives 0.406 against 0.47 at 308 K (the b0 CI is about +/-80 %); the stored CATSO isotherm gives 0.4713 mol/kg at 10 % RH (the measured dip to 0.47) and 0.7290 at 50 % RH (0.74) at 298.15 K and 40.5 Pa.
 - The water heat is the average isosteric heat of the isotherms (Clausius-Clapeyron, ca. 45 kJ/mol; ca. 59 kJ/mol at zero coverage), not a calorimetric value; the paper gives no uncertainty or data table for it.
-- The material is an amine-functionalised alumina; no plain activated-alumina source with an engine-supported model was found.
+- The material is an amine-functionalised alumina. For a plain activated alumina (a desiccant), use activated\_alumina\_santos2026.
